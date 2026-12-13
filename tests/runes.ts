@@ -8,7 +8,7 @@ import { RUNES } from '../src/game/data/runes';
 import { SPELLS, spellFor, spellRow } from '../src/game/data/spells';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
-import { DISCOVERY_XP, FIZZLE_MANA, giveHint, MANA_TRICKLE_STEPS } from '../src/game/runes';
+import { DISCOVERY_XP, FIZZLE_MANA, giveHint } from '../src/game/runes';
 import { actorsHere, newWorld } from '../src/game/world';
 
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);
@@ -154,11 +154,9 @@ w.mage.x = imp.x - 30; w.mage.y = imp.y;
 play(w, 'mana 100; face e; cast; wait 30');
 assert.equal(imp.x, well.x - well.solid!.halfW - imp.feet.halfW);
 
-// mana trickles back, one point at a time, and stops at the top of the bar
+// mana does not come back by itself: food and potions restore it (tests/tower.ts)
 w = newWorld();
-play(w, `mana 98; wait ${MANA_TRICKLE_STEPS * 2}`);
-assert.equal(w.mage.mana, 100);
-play(w, `wait ${MANA_TRICKLE_STEPS * 2}`);
-assert.equal(w.mage.mana, 100);
+play(w, 'mana 40; wait 600');
+assert.equal(w.mage.mana, 40);
 
 console.log('runes ok');

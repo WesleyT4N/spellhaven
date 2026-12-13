@@ -5,6 +5,7 @@
 // To add one: implement Overlay in its own file in this folder and push it onto the play scene's stack
 // (scene.overlays.push(...)), usually in answer to an event or a key.
 import type { Ctx } from '../../engine/gfx';
+import type { GameEvent } from '../../game/events';
 import type { UiInput } from '../controls';
 
 export interface Overlay {
@@ -14,6 +15,8 @@ export interface Overlay {
   draw(c: Ctx): void;
   /** Text, drawn sharp on the real canvas in the same coordinates. Only the top overlay's text is drawn. */
   drawText?(c: Ctx): void;
+  /** What the World reported on a step this overlay asked for (a trade, a repair), so it can say what came of it. */
+  onEvents?(events: readonly GameEvent[]): void;
 }
 
 export class OverlayStack {

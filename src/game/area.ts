@@ -11,7 +11,7 @@ import { alive, type Actor, type Dir, type Feet } from './actors';
 
 export const TILE = 32;
 
-export const TERRAINS = ['grass', 'dirt', 'cobble', 'water', 'forest'] as const;
+export const TERRAINS = ['grass', 'dirt', 'cobble', 'water', 'forest', 'planks'] as const;
 export type Terrain = typeof TERRAINS[number];
 
 /**

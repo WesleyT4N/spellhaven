@@ -4,6 +4,8 @@
 // notes that float over the world.)
 import { view, type Ctx } from '../engine/gfx';
 import { STEP_HZ } from '../game/clock';
+import { itemRow } from '../game/data/items';
+import { recipeRow } from '../game/data/recipes';
 import { RUNES } from '../game/data/runes';
 import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
@@ -21,6 +23,11 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'spell-hinted') return 'A hint was written in your grimoire.';
   if (e.type === 'rune-locked') return 'That rune is still dark.';
   if (e.type === 'rune-unlocked') return `A new rune wakes: ${RUNES.find(r => r.id === e.rune)?.name ?? e.rune}.`;
+  if (e.type === 'brew-ready') return `Your ${itemRow(recipeRow(e.recipe)?.makes ?? '')?.name.toLowerCase() ?? 'potion'} is ready at the bench.`;
+  if (e.type === 'repaired') return 'The alchemy bench is mended. You can brew potions now.';
+  if (e.type === 'act-refused' && (e.act === 'use' || e.act === 'collect')) {
+    return e.reason === 'full' ? 'You do not need that right now.' : e.reason === 'items' ? 'You have none left.' : e.reason === 'not-ready' ? 'The potion is still brewing.' : null;
+  }
   return null;
 }
 

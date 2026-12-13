@@ -345,6 +345,18 @@
     "bottom": 4
    },
    "note": "9-slice; portrait art goes inside, inset 2px"
+  },
+  "icon_honey": {
+   "w": 9,
+   "h": 11
+  },
+  "icon_salt": {
+   "w": 11,
+   "h": 8
+  },
+  "icon_pie": {
+   "w": 11,
+   "h": 8
   }
  }
 }

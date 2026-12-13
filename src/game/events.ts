@@ -6,10 +6,18 @@
 import type { ActorKind, Dir } from './actors';
 import type { Effect, Tag, Target } from './effects';
 import type { Hit } from './hitFeel';
+import type { Act } from './intent';
 import type { Reward } from './progress';
 
 /** Why a cast did not start: no runes pressed, a combination that means nothing, or too little mana. */
 export type FizzleReason = 'empty' | 'unknown' | 'mana';
+
+/**
+ * Why something the player asked for at the store, the bench or from the bag did not happen: not standing at it,
+ * the store is shut, too little gold, not enough of an item, the bench is not repaired (or already is), a brew is
+ * already on, nothing is ready, nothing to restore, the mage is busy, or there is no such thing.
+ */
+export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown';
 
 export type GameEvent =
   // casting and spells
@@ -52,6 +60,18 @@ export type GameEvent =
   | { type: 'mage-woke'; x: number; y: number; from: { x: number; y: number } }
   // requests and rewards (stream G)
   // alchemy, repair and store (stream H)
+  | { type: 'mana-restored'; actor: string; amount: number; mana: number; source: string; x: number; y: number }
+  | { type: 'bought'; item: string; gold: number }
+  | { type: 'sold'; item: string; gold: number }
+  | { type: 'repaired'; repair: string; prop: string; x: number; y: number }
+  | { type: 'brew-started'; recipe: string; readyAt: number; x: number; y: number }
+  | { type: 'brew-ready'; recipe: string }
+  | { type: 'brew-collected'; recipe: string; item: string; x: number; y: number }
+  | { type: 'use-start'; actor: string; item: string; steps: number; x: number; y: number }
+  | { type: 'use-cancelled'; actor: string; item: string }
+  | { type: 'item-used'; actor: string; item: string; x: number; y: number }
+  | { type: 'quick-set'; slot: number; item: string }
+  | { type: 'act-refused'; act: Act['kind']; reason: RefuseReason }
   // defense night (stream I)
   ;
 

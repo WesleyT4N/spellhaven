@@ -7,7 +7,7 @@ import { STEP_HZ } from './clock';
 import { spellRow, type SpellRow } from './data/spells';
 import { landEffect, type Source, type Target } from './effects';
 import { eventsOf, type GameEvent } from './events';
-import { noteCast, stepMana } from './runes';
+import { noteCast } from './runes';
 import { actorsHere, areaHere, findActor, type World } from './world';
 
 /** A spell in flight. (x, y) is the spot on the ground under it. */
@@ -59,7 +59,6 @@ export function stepSpells(world: World, events: GameEvent[]): void {
     }
   }
   stepShots(world, events);
-  stepMana(world);
 }
 
 /** A spell goes off from an actor, the way they face. */

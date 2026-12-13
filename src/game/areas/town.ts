@@ -30,10 +30,14 @@ town.props = [
   tree(1, 2, 3.5), tree(2, 14.5, 3), tree(3, 1.5, 12.5), tree(4, 27, 5), tree(5, 37.5, 16), tree(6, 14, 21),
   tree(7, 34, 3), tree(8, 38.5, 5.5), tree(9, 25, 21.5), tree(10, 10, 6),
   prop('sign-forest', 'sign', 35.5, 10.4, 32, 48, 44, { halfW: 4, up: 4, down: 1 }),
+  // the general store's stall, at the north-west corner of the square (stream H). A stand-in for a store building
+  prop('stall', 'stall', 13.3, 9.3, 96, 96, 88, { halfW: 40, up: 20, down: 2 }, 'store'),
 ];
 
 // Walking off the east end of the road leads into the forest (the other half is in forest.ts).
 town.exits = [
+  // the tower's door: walking up to it leads inside (the other half is in tower.ts)
+  { id: 'to-tower', x0: 7 * TILE - 9, y0: 10.1 * TILE, x1: 7 * TILE + 9, y1: 10.1 * TILE + 8, to: 'tower', at: { x: 6.5 * TILE, y: 9 * TILE - 30 }, dir: 'north' },
   { id: 'to-forest', x0: COLS * TILE - 14, y0: 10.5 * TILE, x1: COLS * TILE, y1: 12.5 * TILE, to: 'forest', at: { x: 1.5 * TILE, y: 11.5 * TILE }, dir: 'east' },
 ];
 

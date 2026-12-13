@@ -4,7 +4,7 @@
 import { H, view } from '../engine/gfx';
 import { castTapped, moveAxis, tapped, wasPressed } from '../engine/input';
 import type { Intent } from '../game/intent';
-import { runeSlotAt } from './hud';
+import { quickSlotAt, runeSlotAt } from './hud';
 
 /** What a menu sees in one step. */
 export interface UiInput {
@@ -13,6 +13,8 @@ export interface UiInput {
   confirm: boolean; cancel: boolean;
   /** Where the screen was tapped or clicked this step, in game pixels, or null. */
   tap: { x: number; y: number } | null;
+  /** A quick-item key pressed this step (0 or 1), for the bag screen to put the chosen item in that slot. */
+  quick?: number | null;
 }
 export const NO_UI: Readonly<UiInput> = Object.freeze({ up: false, down: false, left: false, right: false, confirm: false, cancel: false, tap: null });
 
@@ -58,7 +60,7 @@ export function readControls(): Controls {
       dodge: wasPressed('ShiftLeft', 'ShiftRight') || onDodge,
       rune: firstPressed(RUNE_KEYS) ?? slot,
       interact: wasPressed('KeyE'),
-      quick: firstPressed(QUICK_KEYS),
+      quick: firstPressed(QUICK_KEYS) ?? (tap ? quickSlotAt(tap) : null), // H: a tap or click on a quick slot uses it
       saved: wasPressed('KeyR'),
     },
     ui: {
@@ -66,6 +68,7 @@ export function readControls(): Controls {
       left: wasPressed('KeyA', 'ArrowLeft'), right: wasPressed('KeyD', 'ArrowRight'),
       confirm: wasPressed('Enter', 'Space', 'KeyE'), cancel: wasPressed('Escape'),
       tap,
+      quick: firstPressed(QUICK_KEYS),
     },
     pause: wasPressed('Escape'),
     bag: wasPressed('KeyB'),

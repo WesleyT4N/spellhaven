@@ -11,7 +11,13 @@ import { areaH, areaW, canStand, exitAt, moveActor, propAt, terrainAtPx } from '
 import { AREAS } from '../src/game/areas';
 import { town } from '../src/game/areas/town';
 import { addItem, countItem, HOME, newBag, removeItem, ripe } from '../src/game/bag';
-import { ITEMS } from '../src/game/data/items';
+import { ITEMS, itemRow } from '../src/game/data/items';
+import { recipeRow, RECIPES } from '../src/game/data/recipes';
+import { repairRow } from '../src/game/data/repairs';
+import { BENCH_USE, canBrew } from '../src/game/alchemy';
+import { QUICK_SLOTS, USE_WALK } from '../src/game/consume';
+import { STORE_USE, storeOpen } from '../src/game/store';
+import { gameMinutes } from '../src/game/tower';
 import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
 import { RUNES } from '../src/game/data/runes';
@@ -20,7 +26,7 @@ import { landEffect, TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
-import { IDLE, type Intent } from '../src/game/intent';
+import { IDLE, type Act, type Intent } from '../src/game/intent';
 import { HIT_FEEL, liveSteps, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, WALK_SPEED } from '../src/game/mage';
 import { monsterRow } from '../src/game/data/monsters';
@@ -466,7 +472,7 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
 /** A session with XP already earned on some seeds, so the fourth rune is in play in about half the games. */
 const headStart = (w: World, s: number): void => { if (s % 2) w.progress.xp = 30; };
 
-check('mana only goes where the rules say: a cast costs its spell, a fizzle a little, and it trickles back', fc.tuple(seed, session), ([s, steps]) => {
+check('mana only goes where the rules say: a cast costs its spell, a fizzle a little, and only food and potions give it back', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
   headStart(w, s);
   for (const i of steps) {
@@ -481,8 +487,8 @@ check('mana only goes where the rules say: a cast costs its spell, a fizzle a li
       if (e.reason === 'mana') assert.ok(before < spellFor(e.combo)!.mana);
       if (e.reason === 'empty') assert.equal(e.combo.length, 0);
     }
-    const gained = w.mage.mana - (before - spent);
-    assert.ok(gained === 0 || gained === 1, `mana moved by ${w.mage.mana - before} with ${spent} spent`);
+    const restored = eventsOf(events, 'mana-restored').reduce((n, e) => n + e.amount, 0);
+    assert.equal(w.mage.mana, before - spent + restored, `mana moved by ${w.mage.mana - before} with ${spent} spent and ${restored} restored`);
     assert.ok(Number.isInteger(w.mage.mana));
   }
 });
@@ -684,5 +690,99 @@ check('the bag never holds less than nothing and keeps count',
       assert.ok(Object.values(bag.items).every(c => c > 0), 'no empty stacks are kept');
     }
   });
+
+// --- the store, the bench and eating (stream H) ----------------------------------------------------------------
+const anyItem = fc.constantFrom(...ITEMS.map(i => i.id), 'nothing');
+const towerOp = fc.oneof(
+  fc.record({ kind: fc.constant('act' as const), act: fc.oneof(
+    fc.record({ kind: fc.constant('buy' as const), item: anyItem }),
+    fc.record({ kind: fc.constant('sell' as const), item: anyItem }),
+    fc.record({ kind: fc.constant('repair' as const), repair: fc.constantFrom('bench', 'roof') }),
+    fc.record({ kind: fc.constant('brew' as const), recipe: fc.constantFrom(...RECIPES.map(r => r.id), 'soup') }),
+    fc.record({ kind: fc.constant('collect' as const) }),
+    fc.record({ kind: fc.constant('use' as const), item: anyItem }),
+    fc.record({ kind: fc.constant('quick' as const), slot: fc.integer({ min: -1, max: 2 }), item: anyItem }),
+  ) as fc.Arbitrary<Act> }),
+  fc.record({ kind: fc.constant('press' as const), quick: fc.constantFrom(0, 1), dodge: fc.boolean(), interact: fc.boolean() }),
+  fc.record({ kind: fc.constant('walk' as const), x: axis, y: axis, steps: fc.integer({ min: 1, max: 50 }) }),
+  fc.record({ kind: fc.constant('pass' as const), minutes: fc.integer({ min: 0, max: 400 }) }),
+  fc.record({ kind: fc.constant('go' as const), to: fc.constantFrom('stall', 'bench') }),
+  fc.record({ kind: fc.constant('hurt' as const), hp: fc.integer({ min: 1, max: 100 }), mana: fc.integer({ min: 0, max: 100 }) }),
+);
+
+check('trading, mending, brewing and eating never make or lose anything: gold and the bag move only as the events say',
+  fc.tuple(seed, fc.integer({ min: 0, max: 200 }), fc.array(towerOp, { maxLength: 60 })), ([s, gold, ops]) => {
+    const w = newWorld(s);
+    w.monsters.calm = true;
+    w.progress.gold = gold;
+    for (const i of ITEMS) if (s % 3 !== 0 || i.buy === null) addItem(w.bag, i.id, (s >> 3) % 5);
+    let brewing: string | null = null, readySaid = false;
+    const stepChecked = (intent: Intent): void => {
+      const gold0 = w.progress.gold, bag0 = { ...w.bag.items }, hp0 = w.mage.hp, pos0 = { x: w.mage.x, y: w.mage.y }, state0 = w.mage.state, area0 = w.mage.area;
+      const events = stepWorld(w, intent);
+      // gold: in from sales, out for purchases and the repair, and nothing else
+      let dGold = 0;
+      const dBag: Record<string, number> = {};
+      const bag = (item: string, n: number): void => { dBag[item] = (dBag[item] ?? 0) + n; };
+      for (const e of events) {
+        if (e.type === 'bought') { dGold -= e.gold; bag(e.item, 1); assert.equal(e.gold, itemRow(e.item)!.buy); assert.ok(storeOpen(w)); }
+        if (e.type === 'sold') { dGold += e.gold; bag(e.item, -1); assert.equal(e.gold, itemRow(e.item)!.sell); }
+        if (e.type === 'repaired') { const r = repairRow(e.repair)!; dGold -= r.gold; for (const i of r.items) bag(i.item, -i.count); }
+        if (e.type === 'brew-started') {
+          assert.equal(brewing, null, 'one brew at a time');
+          assert.ok(canBrew(w), 'no brewing on a broken bench');
+          brewing = e.recipe; readySaid = false;
+          for (const i of recipeRow(e.recipe)!.ingredients) bag(i.item, -i.count);
+          assert.equal(e.readyAt, gameMinutes(w) + recipeRow(e.recipe)!.brewMinutes);
+        }
+        if (e.type === 'brew-ready') { assert.equal(e.recipe, brewing); assert.ok(!readySaid, 'said once'); readySaid = true; assert.ok(gameMinutes(w) >= w.tower.brew!.readyAt); }
+        if (e.type === 'brew-collected') { assert.equal(e.recipe, brewing); assert.ok(readySaid, 'nothing is taken before it is ready'); bag(e.item, 1); assert.equal(e.item, recipeRow(e.recipe)!.makes); brewing = null; }
+        if (e.type === 'item-used') { bag(e.item, -1); assert.ok(itemRow(e.item)!.use); }
+      }
+      assert.equal(w.progress.gold, gold0 + dGold, 'gold moved without an event');
+      assert.ok(w.progress.gold >= 0);
+      for (const i of ITEMS) assert.equal(countItem(w.bag, i.id), (bag0[i.id] ?? 0) + (dBag[i.id] ?? 0), `${i.id} moved without an event`);
+      assert.ok(Object.values(w.bag.items).every(c => c > 0));
+      assert.equal(w.tower.brew?.recipe ?? null, brewing);
+      if (w.tower.brew) assert.equal(w.tower.brew.ready, readySaid);
+      // the bars: nothing eaten is wasted past the top, and nothing here hurts him
+      assert.ok(w.mage.hp >= hp0 && w.mage.hp <= w.mage.maxHp && w.mage.mana >= 0 && w.mage.mana <= w.mage.maxMana);
+      // eating: he is in the middle of exactly one thing he still has, and only ambles
+      assert.equal(w.mage.state === 'use', w.mage.using !== null);
+      if (w.mage.using) assert.ok(countItem(w.bag, w.mage.using) > 0, 'he is eating something he has');
+      if (state0 === 'use' && w.mage.state === 'use' && w.mage.area === area0) {
+        assert.ok(Math.hypot(w.mage.x - pos0.x, w.mage.y - pos0.y) <= WALK_SPEED * USE_WALK / STEP_HZ + 1e-9, 'no faster than an amble while eating');
+      }
+      assert.ok(w.tower.quick.length === QUICK_SLOTS && w.tower.quick.every(q => q === null || !!itemRow(q)?.use));
+      assert.ok(w.tower.quick[0] === null || w.tower.quick[0] !== w.tower.quick[1], 'the two slots never hold the same thing');
+    };
+    for (const op of ops) {
+      if (op.kind === 'act') stepChecked({ ...IDLE, act: op.act });
+      else if (op.kind === 'press') stepChecked({ ...IDLE, quick: op.quick, dodge: op.dodge, interact: op.interact });
+      else if (op.kind === 'walk') for (let i = 0; i < op.steps; i++) stepChecked({ ...IDLE, x: op.x, y: op.y });
+      else if (op.kind === 'pass') { w.time.minutes += op.minutes; while (w.time.minutes >= 24 * 60) { w.time.minutes -= 24 * 60; w.time.day++; } stepChecked(IDLE); }
+      else if (op.kind === 'hurt') { w.mage.hp = Math.min(w.mage.maxHp, op.hp); w.mage.mana = Math.min(w.mage.maxMana, op.mana); }
+      else {
+        const [area, use] = op.to === 'stall' ? ['town', STORE_USE] : ['tower', BENCH_USE];
+        const p = AREAS[area].props.find(q => q.use === use)!;
+        if (w.mage.state === 'use') continue;
+        w.mage.area = area; w.mage.x = p.x; w.mage.y = p.y + 12; w.mage.vx = w.mage.vy = 0; w.mage.dir = 'north';
+        assert.ok(canStand(AREAS[area], w.mage.x, w.mage.y, WALKER_FEET), `he can stand at the ${op.to}`);
+      }
+    }
+    // and all of it survives a save
+    assert.deepEqual(JSON.parse(JSON.stringify(w)), w);
+  });
+
+check('buying and selling back never turns a profit', fc.tuple(fc.integer({ min: 0, max: 300 }), fc.array(fc.tuple(fc.boolean(), fc.constantFrom(...ITEMS.filter(i => i.buy !== null).map(i => i.id))), { maxLength: 80 })), ([gold, trades]) => {
+  const w = newWorld(1);
+  w.monsters.calm = true;
+  const stall = town.props.find(p => p.use === STORE_USE)!;
+  w.mage.x = stall.x; w.mage.y = stall.y + 12; w.mage.dir = 'north';
+  w.progress.gold = gold;
+  for (const [buying, item] of trades) stepWorld(w, { ...IDLE, act: buying ? { kind: 'buy', item } : { kind: 'sell', item } });
+  const worth = w.progress.gold + ITEMS.reduce((n, i) => n + countItem(w.bag, i.id) * (i.buy ?? 0), 0);
+  assert.ok(w.progress.gold <= gold && worth <= gold, `${gold} gold became ${w.progress.gold} and goods worth ${worth}`);
+});
 
 console.log(`properties ok (${RUNS} runs each)`);

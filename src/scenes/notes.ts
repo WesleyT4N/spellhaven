@@ -21,9 +21,9 @@ export const NOTE_STEPS = 60, NOTE_RISE = 18;
 /** Start the notes a step's events call for. */
 export function notesFromEvents(list: Note[], events: readonly GameEvent[]): void {
   for (const e of events) {
-    if (e.type !== 'gathered') continue;
+    if (e.type !== 'gathered' && e.type !== 'brew-collected') continue;
     const row = ITEMS.find(i => i.id === e.item);
-    if (row) list.push({ text: `+${e.count} ${row.name}`, icon: row.icon, x: e.x, y: e.y - 22, t: 0 });
+    if (row) list.push({ text: `+${e.type === 'gathered' ? e.count : 1} ${row.name}`, icon: row.icon, x: e.x, y: e.y - (e.type === 'gathered' ? 22 : 56), t: 0 });
   }
 }
 

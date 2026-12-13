@@ -6,6 +6,7 @@
 // and for a sound an optional playback rate. To give a new event a sound, add a case to soundsForEvents.
 // The functions that choose are pure, so tests/sound.ts checks them in Node.
 import musicTable from '../../assets/audio/music.json';
+import { itemRow } from '../game/data/items';
 import soundTable from '../../assets/audio/sounds.json';
 import { isMuted, playMusic, playSound, setMusicDuck, setMuted } from '../engine/audio';
 import { SPELLS } from '../game/data/spells';
@@ -42,6 +43,11 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
       case 'interact': out.add('interact'); break;
       case 'area-changed': out.add('area-change'); break;
+      case 'bought': out.add('coin'); break;
+      case 'repaired': out.add('repair'); break;
+      case 'brew-started': out.add('brew-start'); break;
+      case 'brew-ready': out.add('brew-ready'); break;
+      case 'item-used': out.add(itemRow(e.item)?.consume === 'eat' ? 'eat' : 'drink'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');

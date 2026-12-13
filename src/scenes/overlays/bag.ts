@@ -1,8 +1,10 @@
-// The bag screen: every stack in the bag on a grid, and what the chosen one is. It only shows the bag for now:
-// using, dropping and selling an item arrive with the systems that need them. Works by key and by tap.
+// The bag screen: every stack in the bag on a grid, and what the chosen one is. Food and potions can be eaten or
+// drunk from here (confirm), or put in a quick slot (the Q and F keys); both are asked of the rules as an `Act`.
+// Selling is done at the store. Works by key and by tap.
 import { assetImage } from '../../engine/assets';
 import { H, view, type Ctx } from '../../engine/gfx';
 import { ITEMS, type ItemRow } from '../../game/data/items';
+import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { inRect, kitSprite, label, panel, type Rect } from '../ui';
@@ -34,7 +36,8 @@ export class BagOverlay implements Overlay {
   /** The chosen slot, 0 to BAG_COLS * BAG_ROWS - 1. */
   selected = 0;
 
-  constructor(private world: World) {}
+  /** `act` hands the play scene something to ask the rules for; without it the screen only shows the bag. */
+  constructor(private world: World, private act?: (a: Act) => void) {}
 
   private box(): Rect {
     const w = PAD * 4 + GRID_W + SIDE_W + 8, h = 30 + GRID_H + PAD * 3 + 6;
@@ -47,8 +50,26 @@ export class BagOverlay implements Overlay {
     return { x: g.x + PAD + (i % BAG_COLS) * (SLOT + GAP), y: g.y + PAD + Math.floor(i / BAG_COLS) * (SLOT + GAP), w: SLOT, h: SLOT };
   }
 
+  /** The three buttons under a usable item: use it, or put it in quick slot Q or F. */
+  private buttons(): Rect[] {
+    const s = this.sideBox(), y = s.y + s.h - 52;
+    return [{ x: s.x + 8, y, w: 58, h: 22 }, { x: s.x + 70, y, w: 34, h: 22 }, { x: s.x + 108, y, w: 34, h: 22 }];
+  }
+  private usable(): ItemRow | null {
+    const row = bagStacks(this.world)[this.selected]?.row;
+    return this.act && row?.use ? row : null;
+  }
+
   update(ui: UiInput): 'close' | void {
     if (ui.cancel) return 'close';
+    const usable = this.usable();
+    if (usable && this.act) {
+      const btn = this.buttons(), tapped = ui.tap ? btn.findIndex(b => inRect(ui.tap!, b)) : -1;
+      // eating or drinking shuts the bag, so he can be seen doing it
+      if (ui.confirm || tapped === 0) { this.act({ kind: 'use', item: usable.id }); return 'close'; }
+      const slot = ui.quick ?? (tapped > 0 ? tapped - 1 : null);
+      if (slot !== null) { this.act({ kind: 'quick', slot, item: usable.id }); return; }
+    }
     const col = this.selected % BAG_COLS, row = Math.floor(this.selected / BAG_COLS);
     if (ui.left && col > 0) this.selected--;
     if (ui.right && col < BAG_COLS - 1) this.selected++;
@@ -85,6 +106,10 @@ export class BagOverlay implements Overlay {
       panel(c, 'slot_42', { x: side.x + 10, y: side.y + 10, w: 42, h: 42 });
       this.itemIcon(c, chosen.row, side.x + 31, side.y + 30);
     }
+    if (this.usable()) {
+      const quick = this.world.tower.quick;
+      this.buttons().forEach((b, i) => panel(c, i === 0 || quick[i - 1] === chosen!.row.id ? 'button_primary' : 'button_secondary', b));
+    }
   }
 
   drawText(c: Ctx): void {
@@ -107,6 +132,10 @@ export class BagOverlay implements Overlay {
     c.font = '16px "Jersey 10", monospace';
     const lines = wrap(chosen.row.about, side.w - 20, s => c.measureText(s).width);
     lines.forEach((line, i) => label(c, line, side.x + 10, side.y + 72 + i * 14));
+    if (this.usable()) {
+      const names = [chosen.row.consume === 'drink' ? 'Drink' : 'Eat', 'Q', 'F'];
+      this.buttons().forEach((b, i) => label(c, names[i], b.x + b.w / 2, b.y + 15, { align: 'center', color: 'cream' }));
+    }
     label(c, `Sells for ${chosen.row.sell} gold`, side.x + 10, side.y + side.h - 12, { color: 'text_muted' });
   }
 }
