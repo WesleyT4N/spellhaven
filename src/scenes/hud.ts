@@ -27,13 +27,13 @@ const MENU_GAP = 40;
 const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - i) * MENU_GAP;
 const MENU_Y = H - 56;
 const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ? 24 : 14);
-/** The play keys, bottom left with a keyboard: walk, cast, dodge, use and mute. They are hints and not menus, so
- *  they are quieter than the menu buttons: a column of bare glyphs, each with its keycap to the right, faded. */
+/** The play keys, bottom left with a keyboard: walk, cast, dodge and use. They are hints and not menus, so
+ *  they are quieter than the menu buttons: a column of small bare glyphs, each with its key written to the right with no keycap round it, faded. */
 const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
   { sprite: 'key_walk', key: 'WASD' }, { sprite: 'key_cast', key: 'Space' }, { sprite: 'key_dodge', key: 'Shift' },
-  { sprite: 'key_use', key: 'E' }, { sprite: 'key_mute', key: 'M' },
+  { sprite: 'key_use', key: 'E' },
 ];
-const PLAY_GAP = 21, PLAY_ALPHA = 0.7, PLAY_X = 8;
+const PLAY_GAP = 13, PLAY_ALPHA = 0.7, PLAY_X = 8;
 /** The top of a play key's row: the last row sits at the bottom of the screen. */
 const playY = (i: number): number => H - 8 - (PLAY_KEYS.length - i) * PLAY_GAP;
 
@@ -66,11 +66,7 @@ export function drawHud(c: Ctx, world: World): void {
       panel(c, 'keycap', { x: x + 15 - w / 2, y: MENU_Y + 34, w, h: 12 });
     });
     c.globalAlpha = PLAY_ALPHA;
-    PLAY_KEYS.forEach((k, i) => {
-      const w = keycapW(k.key);
-      icon(c, k.sprite, PLAY_X, playY(i));
-      panel(c, 'keycap', { x: PLAY_X + 26, y: playY(i) + 5, w, h: 12 });
-    });
+    PLAY_KEYS.forEach((k, i) => icon(c, k.sprite, PLAY_X, playY(i)));
     c.globalAlpha = 1;
     return;
   }
@@ -99,6 +95,6 @@ export function drawHudText(c: Ctx, world: World): void {
   RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
   MENU_KEYS.forEach((m, i) => label(c, m.key, menuX(i) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
   c.globalAlpha = PLAY_ALPHA;
-  PLAY_KEYS.forEach((k, i) => label(c, k.key, PLAY_X + 26 + keycapW(k.key) / 2 + 0.5, playY(i) + 14, { size: 12, align: 'center' }));
+  PLAY_KEYS.forEach((k, i) => label(c, k.key, PLAY_X + 15, playY(i) + 9, { size: 12, outline: true }));
   c.globalAlpha = 1;
 }
