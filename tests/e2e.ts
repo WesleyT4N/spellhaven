@@ -23,7 +23,7 @@ try {
   assert.ok(colours > 30, `the screen shows the town (${colours} colours sampled)`);
 
   // the same script gives the same world in the browser build and in Node, to the last number
-  const script = 'walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; tp 24.5 12.2; face n; interact';
+  const script = 'walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 24.5 12.2; face n; interact';
   await game.run(script);
   const node = newWorld(5);
   play(node, script);
@@ -36,7 +36,7 @@ try {
   await game.run('cast; wait 37');
   assert.ok(await game.hook(r => r.fx()) > 0, 'a spell going off starts an effect');
   // the fizzle in the script put a note on screen, and the grimoire opens over the world and shuts by its own key
-  assert.ok((await game.hook(r => r.toasts())).some((n: string) => /fizzle/.test(n)), 'a fizzle says so');
+  assert.ok((await game.hook(r => r.toasts())).some((n: string) => /Not enough mana/.test(n)), 'a fizzle says so');
   await game.run('grimoire; shot grimoire');
   assert.equal(await game.hook(r => r.overlays()), 1);
   await game.run('grimoire');
