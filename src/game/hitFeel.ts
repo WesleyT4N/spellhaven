@@ -5,7 +5,7 @@
 //
 // Only hits the mage deals or takes pause the game. A monster hurting a villager, or (later) a ward hurting a
 // monster, still gets a tier and its sparks, but the world does not stop for it.
-import { canStand } from './area';
+import { roomNear } from './area';
 import { STEP_HZ } from './clock';
 import type { Tag } from './effects';
 import { eventsOf, type GameEvent } from './events';
@@ -150,13 +150,7 @@ function wake(world: World, events: GameEvent[]): void {
   const m = world.mage, area = areaHere(world), others = actorsHere(world);
   const from = { x: m.x, y: m.y };
   m.hp = m.maxHp;
-  let spot = area.start;
-  // look outward from the start in rings until there is room to stand
-  search: for (let r = 0; r <= 12; r++) for (let i = 0; i < Math.max(1, r * 8); i++) {
-    const a = (i / Math.max(1, r * 8)) * Math.PI * 2;
-    const p = { x: area.start.x + Math.round(Math.cos(a) * r * 8), y: area.start.y + Math.round(Math.sin(a) * r * 8) };
-    if (canStand(area, p.x, p.y, m.feet, others, m)) { spot = p; break search; }
-  }
+  const spot = roomNear(area, area.start.x, area.start.y, m.feet, others, m);
   m.x = spot.x; m.y = spot.y; m.dir = 'south';
   events.push({ type: 'mage-woke', x: m.x, y: m.y, from });
 }

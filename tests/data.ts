@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { AREAS } from '../src/game/areas';
 import { ITEMS } from '../src/game/data/items';
 import { MONSTERS } from '../src/game/data/monsters';
+import { PLANTS } from '../src/game/data/plants';
 import { RECIPES } from '../src/game/data/recipes';
 import { REQUESTS, type Goal } from '../src/game/data/requests';
 import { RUNES } from '../src/game/data/runes';
@@ -26,7 +27,7 @@ const effects = (list: Effect[]): void => {
 const sheet = (name: string | undefined): void => { if (name !== undefined) assert.ok(name in EFFECTS, `effect sheet "${name}"`); };
 const reward = (r: Reward): void => { for (const i of r.items ?? []) item(i.item); };
 
-unique('rune', RUNES); unique('spell', SPELLS); unique('item', ITEMS); unique('monster', MONSTERS);
+unique('rune', RUNES); unique('spell', SPELLS); unique('item', ITEMS); unique('monster', MONSTERS); unique('plant', PLANTS);
 unique('villager', VILLAGERS); unique('request', REQUESTS); unique('recipe', RECIPES); unique('ward', WARDS);
 
 for (const r of RUNES) { assert.ok(TAGS.includes(r.tag)); asset(`ui/kit/${r.icon}_20.png`); asset(`ui/kit/${r.icon}_30.png`); }
@@ -44,7 +45,8 @@ for (const s of SPELLS) {
   if (s.shape.kind === 'shot') assert.ok(s.shape.speed > 0 && s.shape.range > 0 && s.fx.shot, `${s.id}: a shot needs a speed, a range and a sheet`);
 }
 
-for (const i of ITEMS) { asset(`ui/kit/${i.icon}.png`); assert.ok(i.sell >= 0 && (i.buy === null || i.buy >= i.sell), `${i.id}: the store never pays more than it charges`); effects(i.use ?? []); }
+for (const i of ITEMS) { asset(`ui/kit/${i.icon}.png`); assert.ok(i.sell >= 0 && (i.buy === null || i.buy >= i.sell), `${i.id}: the store never pays more than it charges`); effects(i.use ?? []); assert.ok(i.about.length > 0, `${i.id} says what it is`); }
+for (const p of PLANTS) { item(p.item); asset(p.sprite); asset(p.picked); assert.ok(Number.isInteger(p.min) && Number.isInteger(p.max) && p.min >= 1 && p.max >= p.min && p.regrowDays >= 1, `${p.id}: gives something and grows back`); }
 for (const m of MONSTERS) {
   asset(m.sprite); assert.ok(m.hp > 0 && m.speed > 0 && m.damage >= 0);
   assert.ok(TAGS.includes(m.tag) && m.notice > m.range && m.range > 0 && m.radius > 0 && m.windup > 0 && m.strike > 0 && m.recover > 0 && m.shove >= 0, `${m.id}: its numbers make sense`);
@@ -53,7 +55,11 @@ for (const m of MONSTERS) {
 for (const v of VILLAGERS) { asset(v.sprite); assert.ok(v.hp > 0 && AREAS[v.area], `${v.id} lives in an area that exists`); }
 for (const area of Object.values(AREAS)) {
   for (const s of area.spawns) if (s.monster) assert.ok(MONSTERS.some(m => m.id === s.monster), `spawn ${s.id}: monster "${s.monster}"`);
-  for (const p of area.props) if (p.sprite) asset(p.sprite);
+  for (const p of area.props) {
+    if (p.sprite) asset(p.sprite);
+    if (p.plant) assert.ok(PLANTS.some(r => r.id === p.plant), `${area.id}: ${p.id} grows "${p.plant}"`);
+    else assert.ok(p.sprite, `${area.id}: ${p.id} has a sprite`);
+  }
 }
 
 const goal = (g: Goal): void => {

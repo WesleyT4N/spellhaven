@@ -27,6 +27,7 @@ export type GameEvent =
   // day loop and save (stream B)
   // villagers and talk (stream C)
   // forest and gathering (stream D)
+  | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number }
   // monsters and hit feel (stream E)
   | { type: 'monster-noticed'; actor: string; row: string; x: number; y: number }
   | { type: 'monster-windup'; actor: string; row: string; x: number; y: number; steps: number }

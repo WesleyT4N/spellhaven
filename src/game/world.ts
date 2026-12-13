@@ -5,7 +5,7 @@
 // stepWorld(world, intent) advances every system one step, in a fixed order, and returns what happened. It is
 // the only thing that changes a World during play, so a test and the game always agree.
 import { alive, vecOf, type Actor } from './actors';
-import { exitAt, type Area } from './area';
+import { exitAt, roomNear, type Area } from './area';
 import { AREAS, areaOf } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
 import { newDefense, stepDefense, type DefenseState } from './defense';
@@ -23,13 +23,13 @@ import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 2;
+export const WORLD_VERSION = 3;
 
 /** What changes on one area during play. */
 export interface AreaState {
   /** Villagers and monsters standing in the area. The mage is not in this list (see actorsHere). */
   actors: Actor[];
-  /** Per-prop state by prop id (a lit hearth, watered crops). Nothing writes it yet. */
+  /** Per-prop state by prop id (a lit hearth, watered crops). Gathering keeps the day a spot was picked here. */
   props: Record<string, Record<string, number>>;
 }
 
@@ -124,14 +124,18 @@ function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
   if (best) events.push(best);
 }
 
-/** The mage stepped onto an exit: move him to the other area. Shots in flight are dropped. */
+/** The mage stepped onto an exit: move him to the other area. Shots and globs in flight are dropped. */
 function stepExits(world: World, events: GameEvent[]): void {
   const m = world.mage;
   const exit = exitAt(areaHere(world), m.x, m.y);
   if (!exit || !AREAS[exit.to]) return;
   const from = m.area;
-  m.area = exit.to; m.x = exit.at.x; m.y = exit.at.y;
+  m.area = exit.to;
+  // somebody may be standing where the road comes in: arrive beside them, not inside them
+  const at = roomNear(areaHere(world), exit.at.x, exit.at.y, m.feet, actorsHere(world), m);
+  m.x = at.x; m.y = at.y;
   if (exit.dir) m.dir = exit.dir;
   world.spells.shots = [];
+  world.monsters.spits = []; // (stream E) globs in flight stay behind too
   events.push({ type: 'area-changed', from, to: exit.to });
 }

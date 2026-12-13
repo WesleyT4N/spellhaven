@@ -272,4 +272,17 @@ function fireballLands(w: World): GameEvent[] {
   assert.ok(eventsOf(play(w, 'calm off; wait 5'), 'monster-noticed').length === 1);
 }
 
+// coming back from the forest with a monster standing where the road comes in: he arrives beside it, not inside it
+{
+  const w = newWorld(2);
+  w.monsters.calm = true;
+  play(w, 'tp 37 11.5; walk e 80');
+  assert.equal(w.mage.area, 'forest');
+  const at = { x: 39 * 32 - 8, y: 11.5 * 32 };
+  spawnMonster(w, 'town', 'lantern-shade', 'gatecrasher', at.x, at.y);
+  play(w, 'walk w 80');
+  assert.equal(w.mage.area, 'town', 'one step onto the road back, and he stays in town');
+  assert.ok(canStand(town, w.mage.x, w.mage.y, w.mage.feet, actorsHere(w), w.mage), 'there is room where he arrived');
+}
+
 console.log('monsters ok');

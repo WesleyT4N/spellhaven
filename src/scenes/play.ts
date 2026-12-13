@@ -7,8 +7,10 @@ import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import type { Actor, Dir } from '../game/actors';
 import { areaH, areaW, tileAt, type Prop } from '../game/area';
+import { ripe } from '../game/bag';
 import { STEP_HZ } from '../game/clock';
 import { MONSTERS } from '../game/data/monsters';
+import { plantRow } from '../game/data/plants';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
@@ -18,6 +20,8 @@ import { readControls, type Controls } from './controls';
 import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
 import { drawMonster, drawSpits, drawWarnings } from './monsterView';
+import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
+import { BagOverlay } from './overlays/bag';
 import { OverlayStack } from './overlays/overlay';
 import { PauseOverlay } from './overlays/pause';
 import type { Scene } from './scene';
@@ -36,12 +40,18 @@ interface Clip { sheet: string; frames: number; fps: number }
 
 /** Villagers and monsters are one 48px frame each for now, with their feet at this point. */
 const STANDEE_FOOT = { x: 24, y: 43 };
+/** How many steps the screen takes to come up from black after walking into another area. */
+const FADE_STEPS = 24;
 const SPRITES: Record<string, string> = Object.fromEntries([...VILLAGERS, ...MONSTERS].map(r => [r.id, r.sprite]));
 
 export class PlayScene implements Scene {
   world: World;
   /** Effects playing in the world. Looks only: not part of the World and not saved. */
   fx: Fx[] = [];
+  /** Pickup notes floating over the world. Looks only, like fx. */
+  notes: Note[] = [];
+  /** Steps left of the fade up from black after changing area. */
+  fade = 0;
   overlays = new OverlayStack();
   /** The screen kick, flashes, recoil and damage numbers (looks only). */
   feel = new HitFeelView();
@@ -57,15 +67,22 @@ export class PlayScene implements Scene {
   /** One step with the given controls. Returns the World's events (none while an overlay is open). */
   step(controls: Controls): GameEvent[] {
     if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
-    if (this.overlays.open) { this.overlays.update(controls.ui); return []; }
+    if (this.overlays.open) {
+      // the bag key closes the bag screen it opened
+      if (controls.bag && this.overlays.top instanceof BagOverlay) this.overlays.pop();
+      else this.overlays.update(controls.ui);
+      return [];
+    }
     if (controls.pause) { this.overlays.push(new PauseOverlay()); return []; }
+    if (controls.bag) { this.overlays.push(new BagOverlay(this.world)); return []; }
     const live = liveSteps(this.world);
     const events = stepWorld(this.world, controls.intent);
     this.onEvents(events);
     // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
     const frozen = liveSteps(this.world) === live;
-    if (!frozen) stepFx(this.fx);
+    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); }
     this.feel.step(frozen);
+    if (this.fade > 0) this.fade--;
     return events;
   }
 
@@ -73,7 +90,10 @@ export class PlayScene implements Scene {
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.fx, events);
     this.feel.onEvents(events, this.fx, this.world.mage.id);
-    if (events.some(e => e.type === 'area-changed' || e.type === 'mage-woke')) this.fx.length = 0;
+    notesFromEvents(this.notes, events);
+    if (events.some(e => e.type === 'mage-woke')) this.fx.length = 0;
+    // a new area: nothing playing follows him there, and the screen comes up from black
+    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.fade = FADE_STEPS; }
     for (const event of events) this.recent.push({ step: this.world.step, event });
     if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
   }
@@ -97,14 +117,19 @@ export class PlayScene implements Scene {
     order.sort((a, b) => a.y - b.y);
     for (const t of order) {
       if (t === world.mage) this.feel.actor(c, world.mage, g => this.drawMage(g));
-      else if ('sprite' in t) sprite(c, t.sprite, t.x - t.foot.x, t.y - t.foot.y);
+      else if ('sprite' in t) sprite(c, this.propSprite(t), t.x - t.foot.x, t.y - t.foot.y);
       else if (t.kind === 'monster') drawMonster(c, world, t, this.feel);
       else this.feel.actor(c, t, g => this.drawStandee(g, t));
     }
     drawFx(c, this.fx, shots, 'front');
     drawSpits(c, world);
+    drawNotes(c, this.notes);
     if (this.showDebug) this.drawSolids(c);
     c.restore();
+    if (this.fade > 0) {
+      c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
+      c.fillRect(0, 0, view.w, H);
+    }
     drawHud(c, world);
     this.overlays.draw(c);
   }
@@ -112,7 +137,7 @@ export class PlayScene implements Scene {
   drawText(c: Ctx): void {
     this.feel.drawText(c, this.camera());
     if (this.overlays.open) this.overlays.drawText(c);
-    else drawHudText(c);
+    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c); }
     if (this.showDebug) this.drawDebugText(c);
   }
 
@@ -125,6 +150,13 @@ export class PlayScene implements Scene {
       const t = tileAt(area, tx, ty) ?? { terrain: 'cobble', index: 0 };
       cell(c, `tiles/${t.terrain}.png`, (t.index % 4) * TILE, Math.floor(t.index / 4) * TILE, TILE, TILE, tx * TILE, ty * TILE);
     }
+  }
+
+  /** A gathering spot shows its plant, or what is left while it grows back. Anything else has one sprite. */
+  private propSprite(p: Prop): string {
+    if (!p.plant) return p.sprite;
+    const row = plantRow(p.plant);
+    return ripe(this.world, this.world.mage.area, p) ? row.sprite : row.picked;
   }
 
   private drawMage(c: Ctx): void {

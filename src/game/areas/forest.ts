@@ -1,0 +1,92 @@
+// The forest: the second area, east of the town along its road. One map as big as the town (decided). Its ground,
+// props, gathering spots and spawn points as data (see ../area.ts for the shapes).
+//
+// The layout, where it joins the town and what grows here are stand-ins: the design leaves them open. The forest
+// floor is thick with trees; the grass is clearings, joined by a dirt path. Herbs grow in the clearings and redcaps
+// under the trees.
+import { cornerAt, newArea, paint, TILE, type Area, type Prop } from '../area';
+
+export const COLS = 40;
+export const ROWS = 24;
+
+const forest: Area = newArea('forest', COLS, ROWS);
+paint(forest, 'forest', 0, 0, COLS, ROWS);
+// clearings (each terrain needs a strip of grass between it and the next)
+paint(forest, 'grass', 0, 9, 31, 14);    // along the path from the town
+paint(forest, 'grass', 5, 6, 15, 17);    // the west glade
+paint(forest, 'grass', 15, 1, 28, 6);    // the pond clearing
+paint(forest, 'grass', 15, 6, 21, 9);    // up to the pond
+paint(forest, 'grass', 10, 14, 15, 20);  // down to the grove
+paint(forest, 'grass', 6, 18, 20, 22);   // the south grove
+paint(forest, 'grass', 28, 5, 38, 18);   // the far clearing, where the monsters are
+paint(forest, 'dirt', 0, 11, 30, 12);    // the path in from the town
+paint(forest, 'dirt', 18, 5, 19, 11);    // branch north to the pond
+paint(forest, 'dirt', 12, 12, 13, 19);   // branch south to the grove
+paint(forest, 'water', 23, 2, 26, 5);    // the pond
+
+const at = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid']): Prop =>
+  ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid });
+const oak = (id: string, tx: number, ty: number): Prop => at(id, 'tree', tx, ty, 64, 80, 74, { halfW: 8, up: 8, down: 2 });
+const pine = (id: string, tx: number, ty: number): Prop => at(id, 'pine', tx, ty, 64, 96, 90, { halfW: 7, up: 8, down: 2 });
+const bush = (n: number, tx: number, ty: number): Prop => at(`bush-${n}`, 'bush', tx, ty, 32, 32, 27, { halfW: 11, up: 8, down: 1 });
+const rock = (n: number, tx: number, ty: number): Prop => at(`rock-${n}`, 'rock', tx, ty, 32, 32, 27, { halfW: 13, up: 10, down: 1 });
+const stump = (n: number, tx: number, ty: number): Prop => at(`stump-${n}`, 'stump', tx, ty, 32, 32, 27, { halfW: 11, up: 9, down: 1 });
+/** A gathering spot: walked over, picked with the interact key. Its sprite follows the plant (data/plants.ts). */
+const plant = (id: string, row: string, tx: number, ty: number): Prop =>
+  ({ id, sprite: '', x: Math.round(tx * TILE), y: Math.round(ty * TILE), w: 32, h: 32, foot: { x: 16, y: 27 }, use: 'gather', plant: row });
+
+/** A number from 0 to 1 that is always the same for the same tile, so the trees stand in the same places every time. */
+const hash = (tx: number, ty: number, salt: number): number => {
+  let h = (tx * 374761393 + ty * 668265263 + salt * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+// Trees fill the forest floor: one on about half of the tiles whose four corners are all forest floor, a little
+// off-centre. A tree blocks only its trunk, so there is always a way between them.
+const trees: Prop[] = [];
+for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+  const deep = [[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => cornerAt(forest, tx + dx, ty + dy) === 'forest');
+  if (!deep || hash(tx, ty, 1) > 0.5) continue;
+  const x = tx + 0.5 + (hash(tx, ty, 2) - 0.5) * 0.4, y = Math.max(1.2, ty + 0.75 + (hash(tx, ty, 3) - 0.5) * 0.3);
+  trees.push(hash(tx, ty, 4) < 0.55 ? pine(`pine-${tx}-${ty}`, x, y) : oak(`oak-${tx}-${ty}`, x, y));
+}
+
+forest.props = [
+  ...trees,
+  // the way back to town
+  at('sign-town', 'sign', 2.5, 10.4, 32, 48, 44, { halfW: 4, up: 4, down: 1 }),
+  // the west glade
+  oak('glade-oak', 8, 8.5), stump(1, 13.5, 8), bush(1, 6.5, 15.5), rock(1, 14, 16),
+  plant('herb-1', 'herb-patch', 7, 10), plant('herb-2', 'herb-patch', 9.5, 14.5), plant('herb-3', 'herb-patch', 14, 9.5),
+  // the pond clearing
+  bush(2, 16.5, 3), rock(2, 27, 3.4), rock(3, 21.3, 7.6), stump(2, 21, 2.4),
+  plant('herb-4', 'herb-patch', 21.5, 4.5), plant('herb-5', 'herb-patch', 27.2, 5.2), plant('herb-6', 'herb-patch', 16.5, 6),
+  // the south grove
+  bush(3, 18.5, 19.5), stump(3, 8, 21), rock(4, 15.5, 21.4), oak('grove-oak', 17, 21),
+  plant('herb-7', 'herb-patch', 8.5, 19.4), plant('shroom-1', 'shroom-ring', 18.5, 21.2), plant('shroom-2', 'shroom-ring', 7.2, 21.6),
+  // the far clearing
+  rock(5, 30, 7), rock(6, 36.5, 16.5), bush(4, 37, 6.5), stump(4, 29.5, 16.5), bush(5, 33, 17.3),
+  plant('herb-8', 'herb-patch', 36.5, 8), plant('herb-9', 'herb-patch', 31, 16),
+  // under the trees
+  plant('shroom-3', 'shroom-ring', 3.5, 4.5), plant('shroom-4', 'shroom-ring', 2.5, 19.5), plant('shroom-5', 'shroom-ring', 24.5, 17.5),
+  plant('shroom-6', 'shroom-ring', 31.5, 2.5), plant('shroom-7', 'shroom-ring', 25, 21.5), plant('shroom-8', 'shroom-ring', 36, 21.5),
+];
+
+// Walking off the west end of the path leads back to the town's east road (the other half is in town.ts).
+forest.exits = [
+  { id: 'to-town', x0: 0, y0: 10 * TILE, x1: 14, y1: 13 * TILE, to: 'town', at: { x: 39 * TILE - 8, y: 11.5 * TILE }, dir: 'west' },
+];
+
+// placeholder monster spawns. Which appear on which days is not decided.
+forest.spawns = [
+  { id: 'far-1', x: 33 * TILE, y: 9 * TILE, monster: 'bramble-imp' },
+  { id: 'far-2', x: 35 * TILE, y: 13 * TILE, monster: 'capling' },
+  { id: 'far-3', x: 31.5 * TILE, y: 13.5 * TILE, monster: 'lantern-shade' },
+  { id: 'grove-1', x: 16 * TILE, y: 19.5 * TILE, monster: 'bramble-imp' },
+];
+
+/** On the path, just inside the forest. */
+forest.start = { x: 1.5 * TILE, y: 11.5 * TILE };
+
+export { forest };

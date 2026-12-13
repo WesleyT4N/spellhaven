@@ -57,6 +57,23 @@ try {
   const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });
   assert.ok(sparks > 0, 'a hit starts a spark');
 
+  // the forest: the road leads there, a herb is picked with a note over it, and the bag screen shows it
+  await game.hook(r => r.reset(5));
+  await game.run('tp 37 11.5; walk e 80; shot forest');
+  assert.equal(await game.hook(r => r.world.mage.area), 'forest');
+  await game.run('tp 7 10.7; face n; interact; wait 10; shot gathered');
+  const herbs = await game.hook(r => r.world.bag.items.herb);
+  assert.ok(herbs >= 1 && await game.hook(r => r.notes()) === 1, 'a herb is in the bag and a note floats up');
+  const forestNode = newWorld(5);
+  play(forestNode, 'tp 37 11.5; walk e 80; tp 7 10.7; face n; interact; wait 10');
+  assert.deepEqual(JSON.parse(await game.hook(r => JSON.stringify(r.world))), JSON.parse(JSON.stringify(forestNode)), 'gathering plays the same in Node');
+  await game.run('bag; shot bag');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  await game.run('bag');
+  assert.equal(await game.hook(r => r.overlays()), 0, 'the bag key closes the bag screen');
+  await game.run('bag; ui cancel');
+  assert.equal(await game.hook(r => r.overlays()), 0);
+
   // real keys on the game's own clock: D walks east, Escape pauses and unpauses
   await game.hook(r => { r.reset(5); r.manual(false); });
   const x0 = await game.hook(r => r.world.mage.x);
@@ -69,6 +86,10 @@ try {
   await game.page.keyboard.press('Escape');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('Escape');
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyB');
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyB');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
 
   assert.deepEqual(game.errors, [], 'no page errors along the way');
