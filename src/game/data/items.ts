@@ -1,5 +1,5 @@
 // Everything that can be in the bag. Every row carries a buy and a sell price because the store sells basics and
-// buys what was gathered. Rows and prices are placeholders; the icons are the ones the UI kit has.
+// buys what was gathered. Rows, prices and descriptions are placeholders; the icons are the ones the UI kit has.
 import type { Effect } from '../effects';
 
 export interface ItemRow {
@@ -7,6 +7,8 @@ export interface ItemRow {
   name: string;
   /** UI kit sprite name. */
   icon: string;
+  /** A line or two for the bag screen. */
+  about: string;
   /** What the store charges, or null if it does not sell it. */
   buy: number | null;
   /** What the store pays for it. */
@@ -16,10 +18,10 @@ export interface ItemRow {
 }
 
 export const ITEMS: ItemRow[] = [
-  { id: 'herb', name: 'Herb', icon: 'icon_herb', buy: null, sell: 4 },
-  { id: 'shroom', name: 'Mushroom', icon: 'icon_shroom', buy: null, sell: 5 },
-  { id: 'ore', name: 'Ore', icon: 'icon_ore', buy: null, sell: 8 },
-  { id: 'bread', name: 'Bread', icon: 'icon_bread', buy: 10, sell: 5, use: [{ tag: 'heal', heal: 10 }] },
-  { id: 'potion-red', name: 'Healing potion', icon: 'icon_potion_red', buy: null, sell: 20, use: [{ tag: 'heal', heal: 40 }] },
-  { id: 'potion-blue', name: 'Mana potion', icon: 'icon_potion_blue', buy: null, sell: 20 },
+  { id: 'herb', about: 'A leafy green herb from the forest clearings. Grows back in a couple of days.', name: 'Herb', icon: 'icon_herb', buy: null, sell: 4 },
+  { id: 'shroom', about: 'A red-capped forest mushroom. They like the shade under the trees.', name: 'Redcap', icon: 'icon_shroom', buy: null, sell: 5 },
+  { id: 'ore', about: 'A lump of rock with metal in it.', name: 'Ore', icon: 'icon_ore', buy: null, sell: 8 },
+  { id: 'bread', about: 'A fresh loaf. Eating it restores a little health.', name: 'Bread', icon: 'icon_bread', buy: 10, sell: 5, use: [{ tag: 'heal', heal: 10 }] },
+  { id: 'potion-red', about: 'A brewed potion that restores a lot of health.', name: 'Healing potion', icon: 'icon_potion_red', buy: null, sell: 20, use: [{ tag: 'heal', heal: 40 }] },
+  { id: 'potion-blue', about: 'A brewed potion that restores mana.', name: 'Mana potion', icon: 'icon_potion_blue', buy: null, sell: 20 },
 ];
