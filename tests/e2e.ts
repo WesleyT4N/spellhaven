@@ -72,6 +72,15 @@ try {
   assert.ok(await game.hook(r => r.world.mage.hp < r.world.mage.maxHp && r.world.monsters.feel.frozen > 0), 'the mage was hurt and the world paused for it');
   const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });
   assert.ok(sparks > 0, 'a hit starts a spark');
+  // talking to a villager opens the talk box over a waiting world; confirm finishes the line, then closes the box
+  await game.hook(r => r.reset(5));
+  const talk = await game.run('tp 15.7 10.8; face e; interact');
+  assert.ok(talk.some(l => l.startsWith('talk villager=maren')), 'Maren says a line');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  await game.run('wait 5; shot talk; ui confirm');
+  assert.equal(await game.hook(r => r.overlays()), 1, 'the first confirm shows the whole line');
+  await game.run('ui confirm');
+  assert.equal(await game.hook(r => [r.overlays(), r.world.step, r.world.villagers.byId.maren.friendship].join()), '0,1,10');
 
   // the forest: the road leads there, a herb is picked with a note over it, and the bag screen shows it
   await game.hook(r => r.reset(5));
