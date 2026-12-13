@@ -3,11 +3,16 @@ import { H, view, type Ctx } from '../engine/gfx';
 import { moveAxis, stick, touchActive } from '../engine/input';
 import { RUNES, type RuneRow } from '../game/data/runes';
 import { MAX_RUNES, spellFor } from '../game/data/spells';
+import { brewLeft } from '../game/alchemy';
+import { countItem } from '../game/bag';
+import { itemRow } from '../game/data/items';
+import { recipeRow } from '../game/data/recipes';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
+import { assetImage } from '../engine/assets';
 import { drawTracker, drawTrackerText } from './requestView';
 import { isPushed, touchButtons, type TouchButton } from './touch';
-import { bar, icon, kit, label, panel } from './ui';
+import { bar, icon, kit, kitSprite, label, panel } from './ui';
 
 /** Where the rune bar sits: four slots, bottom middle. */
 const SLOT_GAP = 40;
@@ -17,6 +22,48 @@ const SLOT_Y = H - 62;
 export function runeSlotAt(p: { x: number; y: number }): number | null {
   const i = RUNES.findIndex((_, k) => p.x >= slotX(k) && p.x < slotX(k) + 34 && p.y >= SLOT_Y && p.y < SLOT_Y + 34);
   return i < 0 ? null : i;
+}
+
+/** The two quick-item slots, under the health and mana bars (stream H). */
+const QUICK = 30;
+const quickBox = (i: number): { x: number; y: number } => ({ x: 70 + i * (QUICK + 4), y: 54 });
+/** Which quick slot a point of the screen is on (0 or 1), or null. controls.ts uses it so a tap or click uses that slot. */
+export function quickSlotAt(p: { x: number; y: number }): number | null {
+  for (let i = 0; i < 2; i++) { const b = quickBox(i); if (p.x >= b.x && p.x < b.x + QUICK && p.y >= b.y && p.y < b.y + QUICK) return i; }
+  return null;
+}
+/** "2:10" for 130 game minutes. */
+const hoursText = (minutes: number): string => `${Math.floor(minutes / 60)}:${String(Math.ceil(minutes) % 60).padStart(2, '0')}`;
+
+/** Gold, the quick slots and the brew timer: the part of the HUD that belongs to the store and the bench (stream H). */
+function drawPurse(c: Ctx, world: World): void {
+  panel(c, 'panel_parchment_flat', { x: 8, y: 54, w: 58, h: 20 });
+  icon(c, 'icon_coin', 15, 61);
+  world.tower.quick.forEach((id, i) => {
+    const b = quickBox(i), row = id ? itemRow(id) : undefined;
+    panel(c, 'slot_34', { x: b.x, y: b.y, w: QUICK, h: QUICK });
+    if (!row) return;
+    // an item that has run out stays in its slot, faded, until more turn up
+    if (countItem(world.bag, row.id) < 1) c.globalAlpha = 0.35;
+    const img = assetImage(kitSprite(row.icon));
+    if (img) c.drawImage(img, Math.round(b.x + QUICK / 2 - img.width), Math.round(b.y + QUICK / 2 - img.height), img.width * 2, img.height * 2);
+    c.globalAlpha = 1;
+  });
+  const brew = world.tower.brew, makes = brew ? itemRow(recipeRow(brew.recipe)?.makes ?? '') : undefined;
+  if (brew && makes) {
+    panel(c, 'panel_parchment_flat', { x: 8, y: 78, w: 58, h: 20 });
+    icon(c, makes.icon, 13, 82);
+  }
+}
+function drawPurseText(c: Ctx, world: World): void {
+  label(c, String(world.progress.gold), 60, 69, { align: 'right' });
+  world.tower.quick.forEach((id, i) => {
+    const b = quickBox(i);
+    if (!touchActive()) label(c, i ? 'F' : 'Q', b.x + 3, b.y + 10, { size: 12, outline: true });
+    if (id) label(c, String(countItem(world.bag, id)), b.x + QUICK - 3, b.y + QUICK - 3, { align: 'right', outline: true });
+  });
+  const left = brewLeft(world);
+  if (left !== null) label(c, left > 0 ? hoursText(left) : 'Ready', 60, 93, { align: 'right', color: left > 0 ? 'text' : 'good' });
 }
 
 /** The menu buttons, bottom right with a keyboard: the symbol of each menu and the key that opens it. They are
@@ -61,6 +108,7 @@ export function drawHud(c: Ctx, world: World): void {
   panel(c, 'panel_parchment', { x: 8, y: 8, w: 126, h: 42 });
   bar(c, 'icon_heart', 'hp', 17, 16, m.hp / m.maxHp);
   bar(c, 'icon_mana_drop', 'mana', 17, 29, m.mana / m.maxMana);
+  drawPurse(c, world); // H: gold, quick slots, brew timer
   // the requests he has taken, top right
   drawTracker(c, world);
 
@@ -106,6 +154,7 @@ const comboY = (touch: boolean): number => (touch ? H - 34 : SLOT_Y - 26);
 export function drawHudText(c: Ctx, world: World): void {
   // what the combination makes, once he has cast it; a combination he has not tried shows only its runes
   const s = world.spells, spell = spellFor(s.combo), touch = touchActive();
+  drawPurseText(c, world); // H
   drawTrackerText(c, world);
   if (spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, view.w / 2, comboY(touch) - 5, { align: 'center', outline: true });
   if (touch) {

@@ -45,10 +45,14 @@ town.props = [
   // the inn cat: by the door on most days, up on the inn roof (drawn 46 pixels above her spot) while Wick's request is open
   staged('cat-ground', 'cat', [''], 14.9, 10.5, 32, 32, 29),
   staged('cat-roof', '', ['cat-stuck'], 16.5, 9.05, 32, 32, 29 + 46),
+  // the general store's stall, on the north side of the square between the two huts (stream H). A stand-in for a store building
+  prop('stall', 'stall', 19.6, 9.3, 96, 96, 88, { halfW: 40, up: 20, down: 2 }, 'store'),
 ];
 
 // Walking off the east end of the road leads into the forest (the other half is in forest.ts).
 town.exits = [
+  // the tower's door: walking up to it leads inside (the other half is in tower.ts)
+  { id: 'to-tower', x0: 7 * TILE - 9, y0: 10.1 * TILE, x1: 7 * TILE + 9, y1: 10.1 * TILE + 8, to: 'tower', at: { x: 144, y: 232 }, dir: 'north' },
   { id: 'to-forest', x0: COLS * TILE - 14, y0: 10.5 * TILE, x1: COLS * TILE, y1: 12.5 * TILE, to: 'forest', at: { x: 1.5 * TILE, y: 11.5 * TILE }, dir: 'east' },
 ];
 

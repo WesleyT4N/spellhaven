@@ -3,6 +3,7 @@
 import { assetImage } from '../engine/assets';
 import type { Ctx } from '../engine/gfx';
 import { vecOf } from '../game/actors';
+import { itemRow } from '../game/data/items';
 import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { EFFECTS, fxFrame, spawnFx, type EffectName, type Fx } from '../game/fx';
@@ -12,6 +13,9 @@ import { STAFF_H, type Shot } from '../game/spells';
 const STAFF_X = 13;
 
 /** Start the effects a step's events call for. */
+/** How far above his feet the mage's mouth and the top of his hat are. */
+const MOUTH_H = 24, HEAD_H = 40;
+
 export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
   for (const e of events) {
     if (e.type === 'cast-start') {
@@ -37,6 +41,13 @@ export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
     } else if (e.type === 'shot-burst') {
       const burst = spellRow(e.spell).fx.burst;
       if (burst) spawnFx(list, burst, e.x, e.y - STAFF_H);
+    } else if (e.type === 'repaired') {
+      spawnFx(list, 'mend-burst', e.x, e.y);
+    } else if (e.type === 'item-used') {
+      // crumbs at the mouth for food; hearts or drops over the head for a potion, by what it restores
+      const row = itemRow(e.item);
+      if (row?.consume === 'eat') spawnFx(list, 'eat-crumbs', e.x, e.y - MOUTH_H);
+      else spawnFx(list, row?.use?.some(f => f.heal) ? 'drink-heal' : 'drink-mana', e.x, e.y - HEAD_H);
     }
   }
 }

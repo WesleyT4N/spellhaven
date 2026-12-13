@@ -525,6 +525,96 @@
    ],
    "layer": "front",
    "note": "The \"!\" over a monster that noticed someone. Anchor = just above its head. Drawn by scripts/hitfx.py."
+  },
+  "brew-bubbles": {
+   "file": "fx/brew-bubbles.png",
+   "frameWidth": 32,
+   "frameHeight": 40,
+   "frames": 12,
+   "columns": 6,
+   "fps": 10,
+   "loop": true,
+   "anchor": [
+    16,
+    34
+   ],
+   "layer": "front",
+   "note": "Bubbles over the cauldron while a potion brews. Anchor = the cauldron mouth. Drawn by scripts/tower.py."
+  },
+  "brew-ready": {
+   "file": "fx/brew-ready.png",
+   "frameWidth": 32,
+   "frameHeight": 40,
+   "frames": 8,
+   "columns": 4,
+   "fps": 10,
+   "loop": true,
+   "anchor": [
+    16,
+    26
+   ],
+   "layer": "front",
+   "note": "Glint over the cauldron when the potion is ready. Anchor = the cauldron mouth. Drawn by scripts/tower.py."
+  },
+  "mend-burst": {
+   "file": "fx/mend-burst.png",
+   "frameWidth": 72,
+   "frameHeight": 64,
+   "frames": 8,
+   "columns": 4,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    36,
+    54
+   ],
+   "layer": "front",
+   "note": "Dust and stars when the bench is mended. Anchor = the foot of the bench. Drawn by scripts/tower.py."
+  },
+  "drink-heal": {
+   "file": "fx/drink-heal.png",
+   "frameWidth": 40,
+   "frameHeight": 44,
+   "frames": 8,
+   "columns": 4,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    20,
+    40
+   ],
+   "layer": "front",
+   "note": "Hearts rising after a healing potion. Anchor = the top of the head. Drawn by scripts/tower.py."
+  },
+  "drink-mana": {
+   "file": "fx/drink-mana.png",
+   "frameWidth": 40,
+   "frameHeight": 44,
+   "frames": 8,
+   "columns": 4,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    20,
+    40
+   ],
+   "layer": "front",
+   "note": "Drops rising after a mana potion. Anchor = the top of the head. Drawn by scripts/tower.py."
+  },
+  "eat-crumbs": {
+   "file": "fx/eat-crumbs.png",
+   "frameWidth": 32,
+   "frameHeight": 28,
+   "frames": 6,
+   "columns": 6,
+   "fps": 14,
+   "loop": false,
+   "anchor": [
+    16,
+    8
+   ],
+   "layer": "front",
+   "note": "Crumbs from a bite of food. Anchor = the mouth. Drawn by scripts/tower.py."
   }
  }
 }

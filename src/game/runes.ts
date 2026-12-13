@@ -13,12 +13,6 @@ import type { World } from './world';
 export const FIZZLE_MANA = 3;
 /** XP for the first cast of a spell. Placeholder. */
 export const DISCOVERY_XP = 5;
-/**
- * One mana comes back every this many steps. Placeholder: decided is that food and potions restore mana, and
- * neither is in the game yet, so this trickle keeps the bar usable until they are.
- */
-export const MANA_TRICKLE_STEPS = 120;
-
 /** Can the mage press this rune yet? */
 export const runeKnown = (world: World, rune: RuneRow): boolean => !rune.unlock || unlocked(world, rune.unlock);
 /** Has the mage cast this spell before? */
@@ -86,10 +80,4 @@ export function giveHint(world: World, events: GameEvent[], spell: string): bool
   s.hinted.push(spell);
   events.push({ type: 'spell-hinted', spell });
   return true;
-}
-
-/** The slow trickle of mana (see MANA_TRICKLE_STEPS). */
-export function stepMana(world: World): void {
-  const m = world.mage;
-  if (world.step % MANA_TRICKLE_STEPS === 0 && m.mana < m.maxMana) m.mana = Math.min(m.maxMana, m.mana + 1);
 }

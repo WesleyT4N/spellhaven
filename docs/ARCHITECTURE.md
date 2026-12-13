@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at f80d86e (2026-12-13).
+How the game is put together, one section per system. Describes `main` at fba1887 (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -16,6 +16,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Actors and the mage](#actors-and-the-mage)
 - [Runes and the grimoire](#runes-and-the-grimoire)
 - [Villagers and talk](#villagers-and-talk)
+- [The store, the alchemy bench and eating](#the-store-the-alchemy-bench-and-eating)
 - [Requests](#requests)
 - [Spells and the effect pipeline](#spells-and-the-effect-pipeline)
 - [Monsters](#monsters)
@@ -44,7 +45,7 @@ flowchart LR
   rules -- "events" --> scene
   subgraph rules ["Rules (game/), no drawing, no DOM"]
     world["World<br/>world.ts"]
-    systems["mage, runes, spells, effects, bag,<br/>monsters, hit feel, villagers, requests,<br/>one file per system"]
+    systems["mage, runes, spells, effects, bag, store,<br/>alchemy, monsters, hit feel, villagers, requests,<br/>one file per system"]
     areas["Areas<br/>area.ts, areas/"]
     data["Content tables<br/>data/"]
     systems --> world
@@ -52,7 +53,7 @@ flowchart LR
     systems --> data
   end
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]
-  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, hud.ts, worldFx.ts, monsterView.ts,<br/>hitFeelView.ts, requestView.ts, engine/gfx.ts"]
+  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, hud.ts, worldFx.ts, monsterView.ts,<br/>hitFeelView.ts, requestView.ts, towerView.ts, engine/gfx.ts"]
   assets["assets/<br/>through engine/assets.ts"] --> draw
   scene -- "events, each step" --> sound["Sound<br/>scenes/sound.ts, engine/audio.ts"]
   assets --> sound
@@ -72,8 +73,8 @@ flowchart LR
   scenes --> overlays["overlays/<br/>menus"]
   src --> engine["engine/<br/>assets, drawing, input, audio"]
   src --> dev["dev/<br/>script, text map, browser hook"]
-  artsrc -. "scripts/tiles.py" .-> assets
-  scr["scripts/hitfx.py"] -. "draws the hit effect sheets" .-> assets
+  artsrc -. "scripts/tiles.py, scripts/tower.py" .-> assets
+  scr["scripts/hitfx.py, tower.py, icons.py"] -. "draw effect sheets and icons" .-> assets
   artsrc -. "scripts/requestart.py" .-> assets
   assets -. "read by" .-> engine
   scenes --> game
@@ -90,22 +91,23 @@ flowchart LR
 | `src/game/world.ts` | The `World` type, `newWorld()`, `stepWorld()` with the step order, interacting and exits |
 | `src/game/events.ts`, `intent.ts`, `clock.ts`, `rng.ts` | The event list, the `Intent`, the step rate, seeded random numbers |
 | `src/game/actors.ts`, `mage.ts` | The shared actor shape with HP; the mage |
-| `src/game/area.ts`, `areas/` | The `Area` type, ground, collision and exits; `areas/town.ts` and `areas/forest.ts` are the two maps as data and `areas/index.ts` lists every area |
+| `src/game/area.ts`, `areas/` | The `Area` type, ground, collision and exits; `areas/town.ts`, `areas/forest.ts` and `areas/tower.ts` (the room inside the mage's tower) are the maps as data and `areas/index.ts` lists every area |
 | `src/game/runes.ts`, `spells.ts`, `effects.ts`, `fx.ts` | Rune presses, the combination, fizzles, the grimoire and unlocks; what a cast does; the one effect pipeline; effect-sheet frame maths |
 | `src/game/progress.ts`, `bag.ts` | Gold, XP, unlocks and `grant()`; item stacks, gathering spots and what was gathered this trip |
 | `src/game/monsters.ts`, `hitFeel.ts` | Monster behaviour and the Capling's globs; hit tiers, the hit pause, slow motion and the mage's knockout |
 | `src/game/villagers.ts` | Villagers: their routes through the day, talking, friendship, injury and death |
 | `src/game/requests.ts` | Requests: which are open, taking one, counting what was asked for, paying out, and what a villager says about theirs |
-| `src/game/time.ts`, `tower.ts`, `defense.ts` | One file per system still to be built. Each holds its slot of the World and its line in the step order, and does nothing yet |
-| `src/game/data/` | Content tables: `runes`, `spells`, `items`, `plants`, `monsters`, `villagers`, `requests`, `recipes`, `wards` |
-| `src/scenes/` | `scene.ts` (the `Scene` interface), `play.ts` (the play scene and camera), `hud.ts`, `controls.ts` (keys and touch to `Intent`), `touch.ts` (where the touch buttons sit and which one a finger is on), `worldFx.ts` (events to effects), `notes.ts` (pickup notes), `monsterView.ts` (monsters, warning rings, globs), `hitFeelView.ts` (screen kick, flashes, recoil, sparks, damage numbers), `sound.ts` (events to sounds and music), `toasts.ts` (events to lines of text at the top of the screen), `requestView.ts` (props a request has changed, the fallen tree, the marks over villagers and the board, the HUD's request tracker), `requestText.ts` (a request's reward in words), `ui.ts` (parchment drawing helpers) |
-| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `bag.ts` (the bag screen), `grimoire.ts` (the spells found so far), `talk.ts` (the talk box), `requests.ts` (the request board and the request log) |
+| `src/game/tower.ts`, `store.ts`, `alchemy.ts`, `consume.ts` | `tower.ts` holds `world.tower` and `stepTower`, which carries out what a menu asked for; the store's trades; the bench's repair and brewing; eating, drinking and the quick slots |
+| `src/game/time.ts`, `defense.ts` | One file per system still to be built. Each holds its slot of the World and its line in the step order, and does nothing yet |
+| `src/game/data/` | Content tables: `runes`, `spells`, `items`, `plants`, `monsters`, `villagers`, `requests`, `recipes`, `repairs`, `wards` |
+| `src/scenes/` | `scene.ts` (the `Scene` interface), `play.ts` (the play scene and camera), `hud.ts`, `controls.ts` (keys and touch to `Intent`), `touch.ts` (where the touch buttons sit and which one a finger is on), `worldFx.ts` (events to effects), `notes.ts` (pickup notes), `monsterView.ts` (monsters, warning rings, globs), `hitFeelView.ts` (screen kick, flashes, recoil, sparks, damage numbers), `towerView.ts` (the bench's sprite and what rises from its cauldron), `sound.ts` (events to sounds and music), `toasts.ts` (events to lines of text at the top of the screen), `requestView.ts` (props a request has changed, the fallen tree, the marks over villagers and the board, the HUD's request tracker), `requestText.ts` (a request's reward in words), `ui.ts` (parchment drawing helpers) |
+| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `bag.ts` (the bag screen), `grimoire.ts` (the spells found so far), `talk.ts` (the talk box), `requests.ts` (the request board and the request log), `store.ts` (the store's buy and sell screen), `bench.ts` (the alchemy bench's screen) |
 | `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, the touch stick, taps), `audio.ts` (sound and music playback) |
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
 | `src/dev/lab/` | The asset lab, dev build only: `catalogue.ts` (what it lists and how tweaks are written back, pure), `lab.ts` (the lab scene and its two side panels), `playground.ts` (the test ground's setup, pure), `dom.ts` (panel elements), `index.ts` (opening, closing, `window.runesteadLab`) |
 | `assets/` | Art, UI kit, fonts, sounds and music as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
-| `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews, and `requests/`, the PixelLab images the request props are built from) |
-| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `hitfx.py` (draws the hit effect sheets), `requestart.py` (builds the request props' looks from `art-src/requests/`, and draws five item icons and the requests menu button), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk) |
+| `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews, and `requests/`, the PixelLab images the request props are built from, and `tower/`, the tower room's tiles and the eating clip's rows) |
+| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `hitfx.py` (draws the hit effect sheets), `requestart.py` (builds the request props' looks from `art-src/requests/`, and draws five item icons and the requests menu button), `tower.py` (builds the round tower room's picture, the unmended bench from the mended one, the mage's eating clip and the alchemy effect sheets), `icons.py` (draws the store's item icons into the UI kit), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk) |
 | `tests/` | Node tests for `src/game/` and for the sound choices in `src/scenes/sound.ts`, the asset lab's catalogue, the touch buttons' layout, property tests, and two browser tests, run with tsx |
 
 Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
@@ -152,7 +154,7 @@ The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide 
 | Part of the World | Holds today | Type lives in |
 | --- | --- | --- |
 | `version`, `step`, `rng` | Save version, steps played, the random number state | `world.ts`, `rng.ts` |
-| `mage` | An actor plus the area he is in, his velocity, the dodge's rest counter, mana (spent by casts), and the cast in progress | `mage.ts` |
+| `mage` | An actor plus the area he is in, his velocity, the dodge's rest counter, mana (spent by casts, restored by food and potions), the cast in progress, and the item he is eating or drinking (`using`) | `mage.ts` |
 | `areas[id]` | Per area: the villagers and monsters standing there, and a per-prop state record, where a gathering spot keeps the day it was picked and a prop a request has changed keeps its `stage` | `world.ts` (`AreaState`) |
 | `spells` | The runes pressed so far, whether that combination has been cast, the spells he has found, the hints he holds, and the shots in flight | `spells.ts` |
 | `progress`, `bag` | Gold, XP, unlock flags; item counts, and how many of them were gathered on this trip out of town | `progress.ts`, `bag.ts` |
@@ -160,7 +162,8 @@ The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide 
 | `villagers` | The day the villagers last saw, and per villager: friendship points, what they have said, where they are on their route, and whether they have died | `villagers.ts` |
 | `monsters` | Each monster's brain (home, target, where its hit is aimed, knockback), the globs in the air, the hit-feel state (pause and slow-motion steps left, frozen steps so far, presses kept, knockout timer) and the `calm` switch | `monsters.ts`, `hitFeel.ts` |
 | `requests` | The day requests last saw, and per request that has opened: its status, whether the mage took it, a count for each thing it asks for, the day it opened and ended, and whether its villager has said their piece. Also the deeds done (see [Requests](#requests)) | `requests.ts` |
-| `tower`, `defense` | Empty slots | The file of the same name |
+| `tower` | The brew on the bench (recipe, the game minute it began and the one it is ready, whether it is ready) and the two quick slots | `tower.ts`, `alchemy.ts` |
+| `defense` | An empty slot | `defense.ts` |
 
 The camera, the effects that are playing, the notes on screen and which overlay is open are not in the World. They belong to the play scene and are not saved.
 
@@ -173,13 +176,13 @@ flowchart TD
   hp -- "live: intent plus kept presses<br/>(nothing while knocked out)" --> t
   t["stepTime<br/>the clock (does nothing yet)"] --> r["readRunes<br/>XP unlocks a rune, a rune key adds to the combination"]
   r --> m["stepMage<br/>walk with easing, dodge, start a cast or fizzle, finish a cast"]
-  m --> s["stepSpells<br/>finished casts go off and are noted in the grimoire,<br/>shots move and land, mana trickles back"]
+  m --> s["stepSpells<br/>finished casts go off and are noted in the grimoire,<br/>shots move and land"]
   s --> v["stepVillagers<br/>deaths, the morning's rest, walking their routes"]
   v --> n["stepMonsters: think, move, strike, read the hits<br/>stepDefense (nothing yet)"]
   n --> x["stepInteract<br/>what the interact key reached"]
   x --> k["stepTalk<br/>a villager it reached says a line"]
   k --> g["stepBag<br/>picks the gathering spot interact reached"]
-  g --> q["stepRequests<br/>new day: requests open and run out. Count this step's events,<br/>spoil, finish and pay<br/>stepTower (nothing yet)"]
+  g --> q["stepRequests<br/>new day: requests open and run out. Count this step's events,<br/>spoil, finish and pay<br/>stepTower: a brew comes ready, the bench hands over a potion,<br/>what a menu asked for (intent.act), a quick slot pressed"]
   q --> e["stepExits<br/>walking into another area"]
   e --> d["remove actors at zero HP"]
   d --> out["events for this step"]
@@ -221,10 +224,17 @@ On a frozen step `world.step` still counts up but nothing else changes; `liveSte
 | `area-changed` | The mage walked through an exit |
 | `granted` | `grant()` paid out a reward |
 | `gathered` | A gathering spot was picked (same step as its `interact` and `granted`) |
+| `bought`, `sold` | One item changed hands at the store, with the gold it cost or paid |
+| `repaired` | A tower repair was paid for (the `granted` that follows carries its unlock) |
+| `brew-started`, `brew-ready`, `brew-collected` | The bench took the ingredients; the game minute the brew is ready was reached (once); the mage took the potion |
+| `use-start`, `use-cancelled`, `item-used` | The mage began to eat or drink; a dodge broke it off and the item was kept; he finished and the item is gone (its effects land the same step) |
+| `mana-restored` | An effect gave an actor mana |
+| `quick-set` | An item was put in a quick slot |
+| `act-refused` | Something a menu or a quick slot asked for was turned down, with why: `far`, `closed`, `gold`, `items`, `locked`, `done`, `brewing`, `not-ready`, `full`, `busy` or `unknown` |
 
 ## Areas
 
-`src/game/area.ts` defines an `Area`: one map the mage can walk on. It is fixed data and is never saved. `src/game/areas/town.ts` is the town and `areas/forest.ts` the forest, each a 40 by 24 tile map (1280 by 768 map pixels), and `areas/index.ts` lists every area by id. Both layouts and their collision boxes are stand-ins.
+`src/game/area.ts` defines an `Area`: one map the mage can walk on. It is fixed data and is never saved. `src/game/areas/town.ts` is the town and `areas/forest.ts` the forest, each a 40 by 24 tile map (1280 by 768 map pixels); `areas/tower.ts` is the one small round room inside the mage's tower, 9 by 8 tiles and smaller than the screen, so the play scene centres it. The room is one picture drawn as a prop (the round floor and the curved wall behind it), and a ring of unseen solid props (`edge-...`) leaves only the circle to walk on. `areas/index.ts` lists every area by id. All the layouts and their collision boxes are stand-ins.
 
 Terrain is stored on the tile corners, and each tile is picked from a 16-tile atlas by which of its four corners are that terrain (corner tiles, also called Wang tiles): index = NW×1 + NE×2 + SW×4 + SE×8. Each atlas blends one terrain with grass, so different terrains need a strip of grass between them. `tests/area.ts` checks this for every area.
 
@@ -241,7 +251,7 @@ flowchart LR
   spawns["area.spawns<br/>named spots, some naming a monster"] --> place["placeMonsters (monsters.ts)"]
 ```
 
-A `Prop` is something that stands still: a sprite, the point where it meets the ground, an optional `solid` box, an optional `use` name that the interact key reports, optional `stages` (other sprites a request can switch it to, see [Requests](#requests)), and an optional `plant` that makes it a gathering spot (next section). An `Exit` moves the mage to a spot in another area when his feet enter its strip; shots in flight are dropped. Exits come in pairs: the east end of the town's road leads to the west end of the forest's path and back. `tests/forest.ts` walks every area from its start and checks that each exit, spawn point and usable prop can be reached. `actorAt` finds the living actor at a point, which is how a shot finds its target.
+A `Prop` is something that stands still: a sprite, the point where it meets the ground, an optional `solid` box, an optional `use` name that the interact key reports, optional `stages` (other sprites a request can switch it to, see [Requests](#requests)), and an optional `plant` that makes it a gathering spot (next section). An `Exit` moves the mage to a spot in another area when his feet enter its strip; shots in flight are dropped. Exits come in pairs: the east end of the town's road leads to the west end of the forest's path and back, and the strip under the tower's door leads into the tower room, whose doormat leads back out. `tests/forest.ts` walks every area from its start and checks that each exit, spawn point and usable prop can be reached. `actorAt` finds the living actor at a point, which is how a shot finds its target.
 
 ## The forest, the bag and gathering
 
@@ -341,7 +351,7 @@ flowchart TD
 
 - **Repeating.** The combination stays loaded after a cast, so pressing cast again repeats the spell. The next rune press starts a new combination, as does a third press on a full one.
 - **Fizzles.** Decided: a failed spell wastes a small bit of mana. A combination with no row in the spell table costs `FIZZLE_MANA` and clears the runes. Decided: the same rune twice casts an empowered version of that rune's spell, so today every combination has a row and this fizzle cannot happen in play; it is kept for combinations that mean nothing later (`tests/runes.ts` takes a row out to check it). Pressing cast with no runes, or with too little mana, costs nothing.
-- **Mana.** A spell's mana is spent as its cast starts. Decided is that food and potions restore mana; neither exists yet, so as a placeholder one point trickles back every `MANA_TRICKLE_STEPS` (two seconds).
+- **Mana.** A spell's mana is spent as its cast starts. It does not come back by itself: food and potions restore it ([the store, the alchemy bench and eating](#the-store-the-alchemy-bench-and-eating)).
 - **The grimoire.** `world.spells.known` lists the spells the mage has cast, in the order he found them. The first cast of a spell reports `spell-discovered` and pays `DISCOVERY_XP` through `grant()`.
 - **Hints.** Decided: the player experiments freely, and villagers and requests sometimes hint at a combination. `giveHint(world, events, spellId)` is what they call: it puts the spell in `world.spells.hinted` and reports `spell-hinted`, and the grimoire shows that spell's hint line until he casts it. Nothing calls it yet but the dev script.
 - **Unlocks.** A rune row may name an `unlock` flag, and is locked until `world.progress.unlocks` holds it. A row with an `unlockXp` is unlocked by `readRunes` when the XP total reaches it, whatever earned the XP. Decided: the mage starts with three runes and the fourth is unlocked by XP. Wind as the fourth, 30 XP as the total and 5 XP per discovery are placeholders (six of the nine spells the first three runes make reach it, and request XP will reach it sooner).
@@ -435,6 +445,45 @@ On screen: using the board in the square opens the request board (`overlays/requ
 Still to come: Old Fen's request to ward the gates needs the defense night's wards to call `noteDeed`; fish and thorns can only be bought once the store exists (thorns also drop from Bramble Imps). Until the day loop lands the calendar stays on day 1, so only Wick's lantern can be reached without the dev command `day`.
 
 Placeholders: every line, title, day, reward and count, where each prop stands, the cat's name, and the J key.
+
+## The store, the alchemy bench and eating
+
+`src/game/store.ts`, `alchemy.ts`, `consume.ts` and `tower.ts`, with the tables `data/items.ts`, `data/recipes.ts` and `data/repairs.ts`. This is the loop that turns what the mage gathers into gold, and gold and gathered things into potions: sell at the store, buy food and the ingredients that do not grow, mend the bench, brew, and eat or drink to get health and mana back. Mana does not come back by itself.
+
+```mermaid
+flowchart LR
+  forest["Gathering<br/>herb, redcap"] --> bag["world.bag"]
+  bag -- "sell" --> gold["world.progress.gold"]
+  gold -- "buy: honey, moon salt,<br/>bread, berry pie" --> bag
+  gold -- "40 gold, 3 herbs, 2 redcaps" --> repair["repair the bench<br/>unlock flag: brewing"]
+  bag --> repair
+  repair --> brew["brew a recipe<br/>ingredients leave the bag,<br/>ready 3 game hours later"]
+  bag --> brew
+  brew -- "collect" --> bag
+  bag -- "eat or drink:<br/>bag screen, Q, F" --> use["0.6 s, then the item's effects<br/>land on the mage (landEffect)"]
+  use --> bars["HP and mana"]
+```
+
+Every one of these is asked for, never done, by the screen: a menu puts an `Act` on the step's `Intent` and `stepTower` checks it against the World. Each rule checks for itself that the mage is standing at the right prop (`nearUse`: within reach of a prop whose `use` is `store` or `bench`), so an act sent from anywhere else is refused with `far`. A refusal is an `act-refused` event with its reason and changes nothing.
+
+The store (`store.ts`) is a stall on the town square with no keeper yet. It is open from 6 AM to 6 PM. `buy` takes one of an item with a buy price for that much gold; `sell` takes one of anything in the bag and pays its sell price through `grant()`. Every sell price is below the buy price.
+
+The bench (`alchemy.ts`) stands in the tower room, broken. `repair` takes the row's gold and items and grants its unlock flag. `startBrew` takes a recipe's ingredients and writes down the game minute it will be ready. One brew runs at a time. Time is `gameMinutes(world)`: the day and the minute of the day as one number, so a brew runs across midnight and is simply ready if the mage comes back days later. `stepBrew` reports `brew-ready` once when that minute comes, and pressing interact at the bench then hands over the potion (`collectBrew`). The clock does not run yet, so today a brew only finishes when a test or the dev script moves the time.
+
+```mermaid
+stateDiagram-v2
+  [*] --> broken
+  broken --> empty: repair (gold and items)
+  empty --> brewing: brew (ingredients)
+  brewing --> ready: gameMinutes reaches readyAt
+  ready --> empty: interact at the bench (the potion goes in the bag)
+```
+
+Eating and drinking (`consume.ts`) is a mage state, `use`, like a cast: `beginUse` starts it from standing or walking, he ambles at 40% of walk speed for 36 steps, and only then (`finishUse`) is the item taken from the bag and its effects landed on him through `landEffect`, which is where `mana` on an effect restores mana. It is refused when he has none, when it would restore nothing (`full`), and while he casts, dodges or is down (`busy`). A dodge breaks it off and the item is kept; a hit pause holds it like everything else; a knockout drops it. The two quick slots (`world.tower.quick`) hold item ids, fill themselves with the first food or potion he picks up, keep their item when he runs out, and are set from the bag screen.
+
+The screens: `overlays/store.ts` has a Buy and a Sell list with the chosen item's line and what it restores beside it, and trades one at a time. `overlays/bench.ts` shows the repair and what it costs against what he has, then the recipes with their ingredients, then the brew's progress. `scenes/towerView.ts` picks the bench's sprite (broken or mended) and draws the looping bubbles or glint over its cauldron, timed by the World's step count. The mage's `consume` clip plays once over the 36 steps, for food and potions alike; crumbs, hearts or drops (`worldFx.ts`) show which it was.
+
+Stand-ins: the stall and having no keeper, the room's layout, every price, both recipes and their three hours, the repair's cost, the store's hours, the 0.6 seconds and the amble, and one shared clip for eating and drinking.
 
 ## Spells and the effect pipeline
 
@@ -584,12 +633,14 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | --- | --- |
 | `runes.ts` | Fire, water, earth, wind, under the working names Ember, Tide, Root, Gale. Wind carries the unlock flag and its XP total |
 | `spells.ts` | Fourteen spells: one per rune, an empowered one per rune pressed twice and one per pair of different runes, each with its grimoire line and its hint |
-| `items.ts` | Eleven placeholder items (firewood, thorns, turnips, fish and stew came with the requests), each with a buy and a sell price and a line for the bag screen |
+| `items.ts` | Fourteen items: gathered things (herb, redcap, ore, firewood), what the requests brought (thorns, turnips, fish, stew), two brewing ingredients the store sells (honey, moon salt), bread and berry pie, and the two potions. Each has a sell price, a buy price if the store stocks it (honey, moon salt, bread, pie, fish, thorns), a line for the bag screen, and for food and potions the effects it lands on whoever eats or drinks it. Prices and amounts are placeholders |
 | `plants.ts` | What grows at a gathering spot: herb patch, redcap cluster and deadwood (firewood) |
 | `monsters.ts` | Bramble Imp, Capling, Lantern Shade: HP, speed, behavior, damage and its tag, notice distance, range, hit radius, wind-up, strike and recover steps, poise, knockback and drops. Every number is a placeholder |
 | `villagers.ts` | The starting five: name, role, HP, the route from their daytime spot to their evening one, and their lines of talk |
 | `requests.ts` | The ten requests: who asks, when, the lines, the goal and its other solutions, the reward and hearts |
-| `recipes.ts`, `wards.ts` | The row shapes only, no rows |
+| `recipes.ts` | Healing potion (2 herbs and a honey) and mana potion (2 redcaps and a moon salt), three game hours each. Placeholders |
+| `repairs.ts` | The one tower repair: the alchemy bench, for 40 gold, 3 herbs and 2 redcaps, which unlocks brewing. The cost is a placeholder |
+| `wards.ts` | The row shape only, no rows |
 
 ## Input and controls
 
@@ -603,12 +654,13 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Runes | 1, 2, 3, 4 (fire, water, earth, wind), or click a slot of the rune bar | The four round rune buttons around Cast. One turns yellow while its rune is in the combination, and is grey while its rune is locked |
 | Cast the runes pressed | Space | The red Cast button. The spell goes the way the mage faces |
 | Dodge step | Shift (either) | The blue Dodge button |
-| Interact: talk to a villager, use a prop (the board in the square opens the request board), pick a plant | E | The green Use button |
+| Interact: talk to a villager, use a prop (the board in the square opens the request board, the stall the store, the bench in the tower its screen), pick a plant | E | The green Use button |
 | Grimoire | G opens and shuts it | The book button, top right, opens and shuts it (Close can be tapped too) |
 | Bag screen | B, and B or Esc to close it | The bag button, top right, opens and shuts it (tapping outside it closes it too) |
 | Request log | J opens and shuts it | The note button, top right, opens and shuts it (tapping outside it closes it too). The HUD's list of taken requests moves down under the menu buttons |
 | Pause | Esc | The pause button, top right |
-| Quick items, saved combination | Q and F, R. In the `Intent`, read by nothing yet | Not in yet |
+| Quick items: eat or drink what is in the slot | Q and F, or click a slot under the bars | Tap a slot under the bars |
+| Saved combination | R. In the `Intent`, read by nothing yet | Not in yet |
 | In a menu | WASD or arrows, Enter or Space or E to confirm, Esc to go back | Tap |
 | Mute and unmute | M | Not in yet |
 | Dev overlay (dev build) | ` | |
@@ -644,7 +696,9 @@ A `Scene` (`src/scenes/scene.ts`) has `update()`, `draw(layer)` and an optional 
 flowchart TD
   c["readControls()"] --> o{"overlay open?"}
   o -- yes --> top["top overlay.update(ui)<br/>(G shuts the grimoire)<br/>the World waits"]
-  top --> menu["sound.inMenu: move, confirm<br/>and back sounds, music turned down"]
+  top --> asked{"did the menu ask<br/>the rules for something?"}
+  asked -- "yes, and it is still open" --> one["stepWorld once with only that act,<br/>onEvents, and the menu hears the events"]
+  asked -- no --> menu["sound.inMenu: move, confirm<br/>and back sounds, music turned down"]
   o -- no --> p{"pause pressed?"}
   p -- yes --> push["push PauseOverlay,<br/>sound.menuOpened"]
   p -- no --> b{"bag pressed?"}
@@ -658,7 +712,9 @@ flowchart TD
   ev --> fx["stepFx, stepNotes (not on a step frozen by a hit pause)<br/>stepToasts, HitFeelView.step"]
 ```
 
-Overlays (`src/scenes/overlays/`) are the menus that open over the play scene. They stack: the top one takes the input, and while any is open the World is not stepped and effects freeze. An overlay returns `'close'` from `update` to be popped. Every open overlay's sprites are drawn, bottom to top, and only the top one's text. The pause menu is the pattern for the rest: it works by key and by tap. The bag screen (`overlays/bag.ts`) shows every stack in the bag on a 6 by 4 grid, in item-table order, with the chosen item's name, description and sell price beside it (the count is on the slot). An empty slot shows nothing beside it; an empty pack says "Nothing yet." Its header carries the close hint: the keys, or "Tap outside: close" once a touch has been seen. It only shows the bag: using, dropping and selling arrive with the systems that need them. The bag key closes it as well as Esc. The grimoire (`overlays/grimoire.ts`) reads `world.spells` and lists every spell in the table, showing the runes, name, line and mana cost of the ones the mage has cast, the hint of the ones he has been hinted at, and question marks for the rest, with the count of spells found at the bottom. Its height follows the spell table (20 pixels a row, so the 14 spells fit the 384 pixel screen). G closes it as well as Esc, which a hint in its header says with a keyboard; the Close button is for a tap. The talk box (`overlays/talk.ts`) is pushed by the play scene when the rules report a `talk` event. It shows the villager's south-facing frame as a portrait, their name, role and hearts, and types the line out; confirm or a tap shows the whole line, then closes the box, and cancel closes it at once.
+Overlays (`src/scenes/overlays/`) are the menus that open over the play scene. They stack: the top one takes the input, and while any is open the World is not stepped and effects freeze. An overlay returns `'close'` from `update` to be popped. Every open overlay's sprites are drawn, bottom to top, and only the top one's text. The pause menu is the pattern for the rest: it works by key and by tap. The bag screen (`overlays/bag.ts`) shows every stack in the bag on a 6 by 4 grid, in item-table order, with the chosen item's name, description and sell price beside it (the count is on the slot). An empty slot shows nothing beside it; an empty pack says "Nothing yet." Its header carries the close hint: the keys, or "Tap outside: close" once a touch has been seen. For food and potions it has an Eat or Drink button (confirm does the same, and shuts the bag so he can be seen eating) and Q and F buttons that put the item in a quick slot. Selling is done at the store. The bag key closes it as well as Esc. The grimoire (`overlays/grimoire.ts`) reads `world.spells` and lists every spell in the table, showing the runes, name, line and mana cost of the ones the mage has cast, the hint of the ones he has been hinted at, and question marks for the rest, with the count of spells found at the bottom. Its height follows the spell table (20 pixels a row, so the 14 spells fit the 384 pixel screen). G closes it as well as Esc, which a hint in its header says with a keyboard; the Close button is for a tap. The talk box (`overlays/talk.ts`) is pushed by the play scene when the rules report a `talk` event. It shows the villager's south-facing frame as a portrait, their name, role and hearts, and types the line out; confirm or a tap shows the whole line, then closes the box, and cancel closes it at once. The store's and the bench's screens are in [their own section](#the-store-the-alchemy-bench-and-eating).
+
+A menu never changes the World itself. It calls the play scene's `ask(act)`, and the act goes on the next step's `Intent` (`intent.act`), where `stepTower` checks it and carries it out or refuses it. If the menu is still open, the scene steps the World once with nothing but that act and hands the step's events to the menu's `onEvents`, which is how the store shows "Bought Honey" or "Not enough gold".
 
 Draw order, back to front:
 
@@ -666,7 +722,7 @@ Draw order, back to front:
 flowchart LR
   g["Ground tiles<br/>the visible ones only"] --> b["Warning rings and glob shadows,<br/>effects marked behind"]
   b --> t["Props, actors and the mage<br/>sorted by ground line y"]
-  t --> f["Effects marked front,<br/>shots and globs in flight"]
+  t --> f["The bench's bubbles or glint,<br/>effects marked front,<br/>shots and globs in flight"]
   f --> n["Pickup note icons"]
   n --> d["Dev overlay boxes<br/>dev build only"]
   d --> fade["Fade from black<br/>after a new area"]
@@ -675,7 +731,7 @@ flowchart LR
   ov --> x["Text<br/>drawText, on the real canvas"]
 ```
 
-Sorting by ground line is what lets the mage walk behind a hut and in front of it. A gathering spot draws its plant's sprite, or its picked sprite while it grows back. Walking into another area switches at once in the rules (he arrives at the exit's spot, or the nearest free spot if somebody is standing there, through `roomNear` in `area.ts`); the scene then brings the screen up from black over 24 steps and drops the effects and notes that were playing. A pickup note (`scenes/notes.ts`) is the item's icon and "+2 Herb" floating up from a spot for a second; like effects, notes belong to the scene and are not saved. A villager is drawn from their own sheets: the frame for the way they face while they stand, and their six-frame walk clip in that direction while they walk (`assets/villagers/villagers.json` gives the layout all five share). A villager or monster that has lost HP gets a small bar over its head. The whole world layer is shifted by the screen kick; the HUD is not. Damage numbers are drawn with the text, over the world. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the rune bar bottom middle (one slot per rune, ringed while it is in the combination, an empty stone while it is locked), the combination so far above it with the name and cost of what it makes once the mage has cast that spell (only the runes until then), and bottom right the three menu buttons (grimoire, pack, pause), each a kit sprite with a keycap under it naming its key, and bottom left four play keys (walk, cast, dodge, use) as quieter hints: a column of small bare glyphs, each with its key written to the right (no keycap), drawn faded. All of these show the keys and are not pressed themselves; once a touch has been seen they, and the rune bar's slots, give way to the touch stick and the [touch buttons](#touch-buttons), and the combination drops to the bottom edge. The rune keys are on the rune slots; the mute key and the dev keys are shown nowhere. `src/scenes/toasts.ts` turns some events into a line of text at the top of the screen for three seconds (a fizzle and why, a new spell, a rune unlocking); like the effects, the list belongs to the scene and is not saved. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
+Sorting by ground line is what lets the mage walk behind a hut and in front of it. A gathering spot draws its plant's sprite, or its picked sprite while it grows back. Walking into another area switches at once in the rules (he arrives at the exit's spot, or the nearest free spot if somebody is standing there, through `roomNear` in `area.ts`); the scene then brings the screen up from black over 24 steps and drops the effects and notes that were playing. A pickup note (`scenes/notes.ts`) is the item's icon and "+2 Herb" floating up from a spot for a second (a potion taken from the bench gets one too); like effects, notes belong to the scene and are not saved. A villager is drawn from their own sheets: the frame for the way they face while they stand, and their six-frame walk clip in that direction while they walk (`assets/villagers/villagers.json` gives the layout all five share). A villager or monster that has lost HP gets a small bar over its head. The whole world layer is shifted by the screen kick; the HUD is not. Damage numbers are drawn with the text, over the world. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, under them the gold, the two quick slots (Q and F, each with the item's icon and how many are left) and, while a potion brews, a chip with the time left or "Ready"; the rune bar bottom middle (one slot per rune, ringed while it is in the combination, an empty stone while it is locked), the combination so far above it with the name and cost of what it makes once the mage has cast that spell (only the runes until then), and bottom right the three menu buttons (grimoire, pack, pause), each a kit sprite with a keycap under it naming its key, and bottom left four play keys (walk, cast, dodge, use) as quieter hints: a column of small bare glyphs, each with its key written to the right (no keycap), drawn faded. All of these show the keys and are not pressed themselves; once a touch has been seen they, and the rune bar's slots, give way to the touch stick and the [touch buttons](#touch-buttons), and the combination drops to the bottom edge. The rune keys are on the rune slots; the mute key and the dev keys are shown nowhere. `src/scenes/toasts.ts` turns some events into a line of text at the top of the screen for three seconds (a fizzle and why, a new spell, a rune unlocking, a potion ready, the bench mended, why he cannot eat or drink just now); like the effects, the list belongs to the scene and is not saved. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
 
 ## Sound
 
@@ -705,7 +761,9 @@ flowchart LR
 | `hit`, or `mage-hurt` when it is the mage | `actor-hurt` |
 | `monster-die` | `actor-died` for a monster |
 | `interact`, `area-change` | The events of the same name |
-| `coin`, `pickup` | `granted` with gold, with items |
+| `coin`, `pickup` | `granted` with gold (a sale pays through `grant`), with items; `coin` also for `bought` |
+| `repair`, `brew-start`, `brew-ready` | `repaired`, `brew-started`, `brew-ready` |
+| `eat`, `drink` | `item-used`, by whether the item is eaten or drunk |
 | `footstep` | Every 18 steps while the mage walks, at four slightly different pitches in turn |
 | `rune-select` | `rune-pressed` |
 | `fizzle` | `spell-fizzled` |
@@ -738,7 +796,7 @@ The systems still to be built each have a file, a slot in the World and a line i
 | Monsters and hit feel (built) | `monsters.ts` and `hitFeel.ts` (`world.monsters`), `stepMonsters`, and `stepHitPause` at the top of `stepWorld` | `data/monsters.ts` | Monster hits go through `landEffect`. A new `Intent` press must be added to the kept presses in `hitFeel.ts`, or it is lost when pressed during a hit pause |
 | Sound | None: `scenes/sound.ts` reacts to events in `PlayScene.onEvents` | `assets/audio/sounds.json`, `music.json` | A new event's sound is one case in `soundsForEvents`; an area's track is one entry in `AREA_MUSIC` |
 | Requests and rewards (in, see [its section](#requests)) | `requests.ts` (`world.requests`), `stepRequests`, which runs after everything it watches | `data/requests.ts` | A new request is a row. A prop it changes needs `stages`; something a later system does for a request reports it with `noteDeed` |
-| Alchemy, repair and store | `tower.ts` (`world.tower`), `stepTower` | `data/recipes.ts`, `data/items.ts` | `world.progress.gold`, `world.bag` |
+| Alchemy, repair and store (in, see [its section](#the-store-the-alchemy-bench-and-eating)) | `tower.ts` (`world.tower`), `stepTower`, with `store.ts`, `alchemy.ts` and `consume.ts` | `data/recipes.ts`, `data/repairs.ts`, `data/items.ts` | A new thing a menu can ask for is one more `Act` in `intent.ts` and one case in `stepTower`. A new food or potion is an item row with `consume` and `use`. Brewing is timed by `gameMinutes(world)`, so it follows whatever moves `world.time` |
 | Defense night | `defense.ts` (`world.defense`), `stepDefense` | `data/wards.ts` | A ward lands effects through `landEffect` |
 | Touch controls | None | | `scenes/touch.ts`, `scenes/controls.ts`, `scenes/hud.ts`, `engine/input.ts` |
 
@@ -746,7 +804,7 @@ A new event is one line in the `GameEvent` union. A new overlay is one file in `
 
 ## Verification tools
 
-Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `dodge`, `rune <n>`, `interact`, and the edits `face <dir>`, `tp <tx> <ty>`, `area <id>` (put the mage where an area starts him), `day <n>` (move the calendar on), `mana <n>`, `xp <n>`, `hint <spell>`, `take <request>`, `deed <name>`, `give <item> <n>`, `calm` (monsters stand still; `calm off` wakes them) and `set <path> <number>` (write a number into the World, as in `set time.minutes 1080` to make it evening). Sixty steps are one second.
+Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `dodge`, `rune <n>`, `interact`, and the edits `face <dir>`, `tp <tx> <ty>`, `area <id>` (put the mage where an area starts him), `day <n>` (move the calendar on), `mana <n>`, `xp <n>`, `hint <spell>`, `take <request>`, `deed <name>`, `give <item> <n>`, `calm` (monsters stand still; `calm off` wakes them) and `set <path> <number>` (write a number into the World, as in `set time.minutes 1080` to make it evening). For the store and the bench: the edits `gold <n>`, `give <item> [n]` and `pass <minutes>` (move the clock on, across midnight if need be), and `buy <item>`, `sell <item>`, `repair`, `brew <recipe>`, `collect`, `use <item>`, `quickset <n> <item>`, which ask the rules as the menus do, and `quick <n>`, which presses a quick-item key. Sixty steps are one second.
 
 ```mermaid
 flowchart LR
@@ -772,7 +830,7 @@ flowchart LR
 
 `npm run drive` also drives the [asset lab](#asset-lab): `lab <tab> [entry]` opens it (`lab close` leaves), `labstep <n>` advances it, `labcast <spell>` casts a spell in its test ground, `labview zoom=3 bg=dark dir=south` sets the view, and `labset <file> <path> <value>` tweaks a value. While the lab is open, `shot` saves the whole page with its panels.
 
-The player build has none of the hook. `src/dev/ascii.ts` holds the text map and the one-line summary. On the map `g` is a gathering spot that can be picked and `,` one that is growing back and `o` an obstacle; the summary ends with the day, what is in the bag and the open requests with their counts (a `*` marks one he has taken).
+The player build has none of the hook. `src/dev/ascii.ts` holds the text map and the one-line summary. On the map `g` is a gathering spot that can be picked and `,` one that is growing back and `o` an obstacle; the summary ends with the day, what is in the bag and the open requests with their counts (a `*` marks one he has taken), then the bench (empty, brewing with the minutes left, or ready) and the quick slots.
 
 ## Asset lab
 
@@ -857,17 +915,18 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/area.ts` | For every area: each tile has art and touches one non-grass terrain, the start, spawns and exits are standable, solid props block. Actors block each other and the dead do not, sliding, exit strips |
 | `tests/mage.ts` | Easing up to walk speed, sliding to a stop, eased turns, the same top speed on a diagonal, facing, the eased slow walk and locked facing through a cast and its two events, a cast dropping a run to the shuffle, sliding along the well, a villager in the way. The dodge step: its event, distance, locked direction, rest time, invulnerable window, a dodge interrupting a cast and its spell never going off, a resting dodge not interrupting, a cast pressed mid-dodge starting as it ends, stopping flush at a wall, and nothing at zero HP |
 | `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, an effect marked `follow` staying on the mage and stopping with his cast, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
-| `tests/runes.ts` | That the toasts stay one short line and the grimoire fits the screen. Combinations in either order, the same rune twice casting a dearer and stronger spell of the same kind with effect sheets of its own, repeating a cast, starting over, what each kind of fizzle costs, mana spent, discovery and its XP paid once, hints, wind unlocking at its XP total, every spell castable from its runes, a push moving a monster and not a villager and stopping at the well, the mana trickle |
+| `tests/runes.ts` | That the toasts stay one short line and the grimoire fits the screen. Combinations in either order, the same rune twice casting a dearer and stronger spell of the same kind with effect sheets of its own, repeating a cast, starting over, what each kind of fizzle costs, mana spent, discovery and its XP paid once, hints, wind unlocking at its XP total, every spell castable from its runes, a push moving a monster and not a villager and stopping at the well, and mana not coming back by itself |
 | `tests/monsters.ts` | Each monster notices, warns, strikes and can be dodged; tiers; the hit pause freezes everything and keeps a press; the gap between pauses; stagger and knockback; aggro when hit from afar; the finishing blow, slow motion and drops; a villager's hit does not pause; the knockout and waking; the leash; `calm` |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
 | `tests/forest.ts` | The forest is as big as the town. In every area each exit, spawn point and usable prop can be walked to, and exits come in pairs. Walking the road to the forest and back, picking a herb and a redcap, a picked spot giving nothing until its day, the trip count, a save round trip with picked spots, the bag screen's stacks, moves and closing |
 | `tests/villagers.ts` | Every route leg is clear of props and water and every line fits the talk box. Standing at work by day, walking home in the evening and back, turning round mid-leg, waiting for the mage, a new morning (everyone in place, never on top of the mage, the hurt rest), staying home while hurt and the heal spell ending it, which line is said when, the daily friendship, hearts, death |
 | `tests/requests.ts` | The table: every villager, prop, item and spell a request names exists and every line fits its box. Each of the ten requests played through each of its solutions, the hint, the reward and the hearts, the prop stages, a spoiled request, running out, the villager dying, taking from the board and by talk, what a villager says when, the fallen tree blocking the road and going, and a save round trip |
-| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants, each villager's two sheets). No two spells share a combination, every spell is found by its runes in either order, every rune alone is a spell. No two spells share an effect sheet. Each monster's numbers make sense. The mage has a clip for each action (walk, dodge step, throw, channel, cast-walk, cast-strafe, knockout) and each monster its six, and each clip's sheet exists at the size its layout says |
+| `tests/tower.ts` | The recipe, repair and price tables hang together (every recipe needs something bought and something gathered, nothing sells back at a profit). The store: buying, selling, each refusal, shut at night, out of reach. The bench: refused while broken, the repair's cost, a brew taking its ingredients, one at a time, ready on the minute and said once, waiting over a night, running over midnight, surviving a save, taken with interact. Eating and drinking: refused when it would restore nothing, the item kept until he finishes, what each restores, the slow amble, a dodge breaking it off, no cast mid-bite. Quick slots filling themselves, swapping, and saying so when empty. The tower's door both ways. The store and bench screens asking the rules |
+| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants, each villager's two sheets). No two spells share a combination, every spell is found by its runes in either order, every rune alone is a spell. No two spells share an effect sheet. Each monster's numbers make sense. The mage has a clip for each action (walk, dodge step, throw, channel, cast-walk, cast-strafe, knockout, eating) and each monster its six, and each clip's sheet exists at the size its layout says |
 | `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), a dodge's whoosh alone when it cuts a cast short, footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
 | `tests/lab.ts` | The asset lab's catalogue against the real `assets/`: every PNG, mage clip and effect is listed, every frame the lab draws is inside its sheet, made-up sound tables and character sheets are picked up, tweaks keep object identity and undo, every JSON asset is written back byte for byte and a tweak is a one-line diff, the save endpoint refuses anything but existing JSON under `assets/`. The test ground: its targets stand free near the mage, every spell in the table casts from its presses without fizzling, dead dummies and healed villagers come back, slow motion keeps presses. Two properties: written JSON always parses back to the data, and any run of tweaks can be undone |
 | `tests/properties.ts` | Property tests, below |
-| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fight warns, hits, pauses the World and starts a spark, a fizzle puts a line on screen, the grimoire opens and shuts, using the board opens the request board, a note is taken and shows in the log, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, talking to a villager opens the talk box and confirm closes it, real key presses walk, dodge, press a rune, cast, pause and open the bag, a click on the rune bar presses a rune, and real touches with the clock running: the dodge button dodges without casting and interrupts a cast, open ground casts nothing, rune buttons and Cast make a spell, the stick walks while another finger dodges, the bag, grimoire and pause buttons open and close their screens, and Use talks to a villager. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fight warns, hits, pauses the World and starts a spark, a fizzle puts a line on screen, the grimoire opens and shuts, using the board opens the request board, a note is taken and shows in the log, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, the store opens at its stall and Enter buys, the bench is mended and brews from its screen and the potion is taken and drunk, talking to a villager opens the talk box and confirm closes it, real key presses walk, dodge, press a rune, cast, pause and open the bag, a click on the rune bar presses a rune, and real touches with the clock running: the dodge button dodges without casting and interrupts a cast, open ground casts nothing, rune buttons and Cast make a spell, the stick walks while another finger dodges, the bag, grimoire and pause buttons open and close their screens, and Use talks to a villager. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it |
 | `tests/touch.ts` | The touch buttons on every screen shape from 4:3 to 21:9: all eleven are whole on screen and right of the middle, none overlap, every pixel drawn on a button presses it and nothing beyond its slop does |
 | `tests/labBrowser.ts` | Also `npm run test:e2e`: F2 opens the lab over the game, it lists every asset in the build, every effect, clip and sprite folder draws, a tweak by hook and by typing changes the picture at once and can be undone, tweaks survive closing the lab, a spell cast in the test ground goes off and hurts a dummy, a real key tap at quarter speed is not lost, the game underneath does not move, `#lab/...` opens one entry, and the player build has no lab |
 
@@ -882,7 +941,7 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 | The same seed and the same presses give the same game | Random sessions |
 | A World saved and loaded at any step plays on identically, and holds nothing JSON cannot | Random sessions and cut points |
 | Every cast that starts ends exactly once: it goes off exactly its cast time later in steps really played, or a dodge cancels it or a knockout drops it and it never goes off. Exactly the casts that were not cut short go off | Random sessions |
-| Mana only moves as the rules say: a cast costs exactly its spell and never starts on too little, a meaningless combination costs the fizzle, and at most one point trickles back a step | Random sessions, half with the fourth rune unlocked |
+| Mana only moves as the rules say: a cast costs exactly its spell and never starts on too little, a meaningless combination costs the fizzle, and it only comes back through a `mana-restored` event | Random sessions, half with the fourth rune unlocked |
 | Each spell is discovered once and pays its XP once, a spell that has gone off is in the grimoire, the cast is always the spell the runes make, a locked rune is never pressed, and a rune is unlocked exactly when its XP total is reached | Random sessions, half with the fourth rune unlocked |
 | The order two runes are pressed in never matters: the same events and the same World either way, and the spell is the one the table gives for the pair | Every pair of runes, random seeds and facings |
 | A standable point is on the map, out of water and clear of props. A move goes all the way or not at all on each axis and never ends somewhere unstandable. Two actors never overlap | Random points and moves in the town |
@@ -894,6 +953,8 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 | A shot fired from anywhere bursts exactly once, within its range, and lands an effect only if it hit something | Random spots and facings |
 | Walking between areas, the mage always arrives somewhere he can stand and not on an exit, each change is reported once, and no shot follows him | Random sessions starting at every doorway |
 | A gathering spot pays out exactly when it is ripe, through `grant`, with a count its row allows; it grows back on its day and picking one never changes another; the bag holds exactly what the events say, through saves and items taken out; the trip is never more than the bag and ends at home | Random runs of picking, nights, saves and selling over every spot |
+| Trading, mending, brewing and eating never make or lose anything: gold and every item count move exactly as the step's events say and never go below nothing, a purchase costs its price and only while the store is open, there is one brew at a time and only on a mended bench, it is ready exactly when its minute comes and says so once, nothing is taken before then, he only ever eats something he has and only at an amble, the bars never overflow, the quick slots hold two different usable items, and all of it survives a save | Random runs of menu requests (real and made-up items, recipes and repairs), quick-slot presses, dodges, walks, jumps of the clock and trips between the stall and the bench |
+| Buying and selling back never turns a profit | Random runs of trades from random purses |
 | HP never leaves its bar, `hurt` and `mend` report exactly what changed, the dead stay dead. Damage only crosses teams, healing does not, each death is reported once, and the hurt and healed events add up to the HP. A push never moves a friend, never goes further than it says, always moves away from its source and never leaves anyone inside anything | Random amounts and random effects |
 | Requests keep their books: a request is only ever open between its days, ends once and stays ended, pays exactly its row through `grant` and friendship and pays once, its progress never passes what it asks, what it put on the map is there exactly while it is open, and a prop's stage is always one it has | Random sessions of casting at the request props, talking, taking and nights passing, starting on any day |
 | Effects always show a frame their sheet has. Random numbers stay in range and replay from their seed. The bag never goes below nothing and matches a simple model | Random inputs |
@@ -902,4 +963,4 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, fighting the three monsters, casting rune spells, the grimoire, requests and pausing: villagers giving a spell hint outside a request, food and potions to restore mana, a saved combination (the R key is read by nothing), the day cycle (so villagers only change spots when a test or the dev script moves the clock), portrait art for villagers, monsters facing any way but south, what a knockout costs, using, dropping or selling what is in the bag, alchemy, the tower, the defense night, saving to the browser, a title screen, quick items and muting by touch, room for a phone's notch at the screen's edges, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town, the forest and the tower room, gathering, trading at the store, mending the bench and brewing, eating and drinking, fighting the three monsters, casting rune spells, the grimoire, requests and pausing: villagers giving a spell hint outside a request, a keeper at the store, giving food to a villager outside a request, sleeping in the tower's bed, a saved combination (the R key is read by nothing), the day cycle (so villagers only change spots, the store only shuts and a brew only finishes when a test or the dev script moves the clock), portrait art for villagers, monsters facing any way but south, what a knockout costs, dropping what is in the bag, tower repairs beyond the bench, more than two recipes, the defense night, saving to the browser, a title screen, quick items and muting by touch, room for a phone's notch at the screen's edges, and the desktop and Android builds. When one of these lands, give it its own section here.
