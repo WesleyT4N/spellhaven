@@ -17,7 +17,8 @@ runestead/
     assetUrls.ts hands every file under assets/ to the asset registry
     flags.ts     build flags (DEV_TOOLS)
     engine/      assets.ts (registry), gfx.ts (screen size, sprite and 9-slice drawing), input.ts (keys, touch)
-    game/        town.ts (the map and what stands on it), mage.ts (the player's rules)
+    game/        town.ts (the map and what stands on it), mage.ts (the player's rules), fx.ts (effects playing
+                 in the world), spells.ts (what a cast does), clock.ts (the step rate)
     scenes/      scene.ts (the Scene interface), town.ts (the town screen and HUD)
   tests/         Node tests for src/game/, run with tsx
 ```
@@ -40,9 +41,13 @@ Everything standing in the town (props, villagers, monsters) is a `Thing`: a spr
 
 `src/game/mage.ts` holds his position, facing (8 directions) and state: idle, walk or cast. `stepMage(mage, intent)` moves him one axis at a time so he slides along walls, and a cast roots him until its clip ends. His sheets are described by `assets/characters/mage/mage.json`.
 
+## Spells and effects
+
+`src/game/fx.ts` keeps the list of effects playing in the world: a sheet name from `assets/fx/effects.json`, a position, how long it has played and how long it lives. `src/game/spells.ts` decides what a cast does. `stepMage` reports when a cast starts and ends; the rune circle plays around the mage's feet for the cast, and the selected spell goes off as it ends. The three spells (fireball, water sprinkle, heal) are stand-ins for the rune system so the effects can be seen: none changes anything in the world. A fireball is a `Shot` that flies the way the mage faces and bursts on something solid or at the end of its range.
+
 ## Scenes and HUD
 
-A `Scene` has `update()`, `draw(layer)` and an optional `drawText(screen)`. `TownScene` draws the visible tiles, then things and the mage sorted by their ground line, then the HUD from the UI kit: 9-slice panels and bars with margins read from `assets/ui/kit.json`.
+A `Scene` has `update()`, `draw(layer)` and an optional `drawText(screen)`. `TownScene` draws the visible tiles, then the effects marked `behind`, then things and the mage sorted by their ground line, then the effects marked `front`, then the HUD from the UI kit: 9-slice panels and bars with margins read from `assets/ui/kit.json`.
 
 ## Testing and CI
 
@@ -50,4 +55,4 @@ A `Scene` has `update()`, `draw(layer)` and an optional `drawText(screen)`. `Tow
 
 ## Not here yet
 
-Everything in the design doc beyond walking around: requests, runes and spellcrafting, health and mana (the HUD bars show fixed numbers), day cycle, villager behaviour, combat, the mine, saves, sound, and the desktop and Android builds.
+Everything in the design doc beyond walking around: requests, runes and spellcrafting (the three spells are stand-ins), spells that affect anything, health and mana (the HUD bars show fixed numbers), day cycle, villager behaviour, combat, the mine, saves, sound, and the desktop and Android builds.

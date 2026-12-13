@@ -1,0 +1,53 @@
+// Spell effects in the world: which sheets are playing, where, and for how long. Pure data stepped with the
+// rest of the rules; src/scenes/town.ts draws it. The sheets and their layout come from assets/fx/effects.json.
+import sheet from '../../assets/fx/effects.json';
+import { STEP_HZ } from './clock';
+
+export interface EffectDef {
+  file: string;
+  frameWidth: number; frameHeight: number;
+  frames: number; columns: number; fps: number;
+  loop: boolean;
+  /** The point in a frame that goes on the effect's position (the caster's feet, a staff tip, a hit point). */
+  anchor: number[];
+  /** Whether it draws under or over the characters. */
+  layer: string;
+}
+export type EffectName = keyof typeof sheet.effects;
+export const EFFECTS: Record<EffectName, EffectDef> = sheet.effects;
+
+/** One effect playing in the world. */
+export interface Fx {
+  name: EffectName;
+  x: number; y: number;
+  /** Steps played so far. */
+  t: number;
+  /** Steps until it is removed. */
+  life: number;
+  /** Mirror it left to right (the sheets that have a direction face right). */
+  flip?: boolean;
+  /** Turn it about its anchor, in radians clockwise from facing right. */
+  angle?: number;
+}
+
+/** How many steps one pass through an effect's frames takes. */
+export const fxSteps = (name: EffectName): number => Math.round(EFFECTS[name].frames * STEP_HZ / EFFECTS[name].fps);
+
+/** Start an effect. It plays through once unless `life` (in steps) says otherwise; looping sheets wrap. */
+export function spawnFx(list: Fx[], name: EffectName, x: number, y: number, opts: Partial<Pick<Fx, 'life' | 'flip' | 'angle'>> = {}): Fx {
+  const fx: Fx = { name, x, y, t: 0, life: fxSteps(name), ...opts };
+  list.push(fx);
+  return fx;
+}
+
+/** The sheet frame an effect is showing. */
+export function fxFrame(fx: Fx): number {
+  const d = EFFECTS[fx.name];
+  const f = Math.floor(fx.t * d.fps / STEP_HZ);
+  return d.loop ? f % d.frames : Math.min(d.frames - 1, f);
+}
+
+/** Advance every effect one step and drop the finished ones. */
+export function stepFx(list: Fx[]): void {
+  for (let i = list.length - 1; i >= 0; i--) if (++list[i].t >= list[i].life) list.splice(i, 1);
+}

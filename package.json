@@ -10,7 +10,7 @@
     "build:prod": "tsc --noEmit && vite build --mode prod && node scripts/artifact.mjs dist-prod",
     "typecheck": "tsc --noEmit && tsc -p tests --noEmit",
     "preview": "vite preview",
-    "test": "tsx tests/town.ts && tsx tests/mage.ts",
+    "test": "tsx tests/town.ts && tsx tests/mage.ts && tsx tests/spells.ts",
     "tiles": "python3 scripts/tiles.py"
   },
   "devDependencies": {

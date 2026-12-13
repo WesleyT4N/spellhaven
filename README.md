@@ -13,7 +13,7 @@ npm install
 npm run dev        # then open the address it prints
 ```
 
-Walk with WASD or the arrow keys, cast with Space. On a touch screen, drag on the left half to walk and tap the right half to cast. In the dev build the ` key shows what blocks walking.
+Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water sprinkle, heal) and cast it with Space. On a touch screen, drag on the left half to walk and tap the right half to cast; picking a spell by touch is not in yet. In the dev build the ` key shows what blocks walking.
 
 | Command | What it does |
 | --- | --- |
@@ -21,7 +21,7 @@ Walk with WASD or the arrow keys, cast with Space. On a touch screen, drag on th
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run typecheck` | Type-check the game and the tests |
-| `npm test` | The town map and mage rules, run in Node |
+| `npm test` | The town map, mage rules and spells, run in Node |
 | `npm run tiles` | Rebuild the terrain atlases in `assets/tiles/` (needs Python with Pillow) |
 
 ## Stack

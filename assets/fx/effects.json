@@ -1,0 +1,125 @@
+{
+ "note": "Native-pixel sheets, transparent, frames left-to-right then top-to-bottom. No character drawn in. Made in PixelLab's effects workbench by the spell effects thread. Read by src/game/fx.ts.",
+ "effects": {
+  "cast-circle-ground": {
+   "file": "fx/cast-circle-ground.png",
+   "frameWidth": 96,
+   "frameHeight": 80,
+   "frames": 32,
+   "columns": 6,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    48,
+    56
+   ],
+   "layer": "behind",
+   "note": "Anchor = caster feet. Draw under the caster while a spell charges."
+  },
+  "cast-circle-motes": {
+   "file": "fx/cast-circle-motes.png",
+   "frameWidth": 96,
+   "frameHeight": 80,
+   "frames": 32,
+   "columns": 6,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    48,
+    56
+   ],
+   "layer": "front",
+   "note": "Anchor = caster feet. Draw over the caster, in step with cast_circle_ground."
+  },
+  "staff-glow": {
+   "file": "fx/staff-glow.png",
+   "frameWidth": 24,
+   "frameHeight": 24,
+   "frames": 16,
+   "columns": 4,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    12,
+    12
+   ],
+   "layer": "front",
+   "note": "Anchor = staff tip. For the south-facing mage the tip is at feet + (13,-18)."
+  },
+  "fireball-shot": {
+   "file": "fx/fireball-shot.png",
+   "frameWidth": 48,
+   "frameHeight": 24,
+   "frames": 8,
+   "columns": 3,
+   "fps": 14,
+   "loop": true,
+   "anchor": [
+    36,
+    12
+   ],
+   "layer": "front",
+   "note": "Faces right; anchor = centre of the ball. The game moves and rotates/flips it."
+  },
+  "fireball-impact": {
+   "file": "fx/fireball-impact.png",
+   "frameWidth": 64,
+   "frameHeight": 64,
+   "frames": 12,
+   "columns": 4,
+   "fps": 14,
+   "loop": false,
+   "anchor": [
+    32,
+    34
+   ],
+   "layer": "front",
+   "note": "Anchor = hit point. Play once where the shot lands."
+  },
+  "water-sprinkle": {
+   "file": "fx/water-sprinkle.png",
+   "frameWidth": 108,
+   "frameHeight": 84,
+   "frames": 20,
+   "columns": 5,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    42,
+    46
+   ],
+   "layer": "front",
+   "note": "Sprays right; anchor = staff tip. Puddle centre is at anchor + (38,22). Flip for left."
+  },
+  "heal-ring": {
+   "file": "fx/heal-ring.png",
+   "frameWidth": 80,
+   "frameHeight": 84,
+   "frames": 24,
+   "columns": 5,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    40,
+    66
+   ],
+   "layer": "behind",
+   "note": "Anchor = target feet. Draw under the target."
+  },
+  "heal-plus": {
+   "file": "fx/heal-plus.png",
+   "frameWidth": 80,
+   "frameHeight": 84,
+   "frames": 24,
+   "columns": 5,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    40,
+    66
+   ],
+   "layer": "front",
+   "note": "Anchor = target feet. Draw over the target, in step with heal_ring. The green glow line round the body in the preview is not in the sheet: draw it in engine (1px #c6ea7a outline for about 1.5 s)."
+  }
+ }
+}

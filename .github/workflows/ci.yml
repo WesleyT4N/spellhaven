@@ -31,5 +31,5 @@ jobs:
         run: npm run build
       - name: Player build
         run: npm run build:prod
-      - name: Town map and mage rules
+      - name: Town map, mage rules and spells
         run: npm test

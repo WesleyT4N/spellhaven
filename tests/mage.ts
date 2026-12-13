@@ -32,6 +32,7 @@ const cx = m.x;
 for (let i = 0; i < CAST_STEPS - 1; i++) stepMage(m, { x: 1, y: 0, cast: false });
 assert.equal(m.state, 'cast');
 assert.equal(m.x, cx);
+assert.equal(stepMage(m, { x: 1, y: 0, cast: false }), 'cast-end');
 stepMage(m, { x: 1, y: 0, cast: false });
 assert.equal(m.state, 'walk');
 

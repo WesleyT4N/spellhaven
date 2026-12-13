@@ -11,7 +11,7 @@ What art is in the repo, where it came from, and what is still a placeholder. Th
 | `assets/props/` | Tower, hut, tree, well, request board | In use. |
 | `assets/ui/kit/`, `assets/ui/kit.json` | The 49-sprite wood and parchment UI kit, with sizes, 9-slice margins, colours and fonts | The style is decided. The rune names and icons (Ember, Tide, Root, Gale) are placeholders. |
 | `assets/ui/fonts/` | Jersey 10 and Silkscreen | SIL Open Font License. |
-| `assets/fx/samples/` | Twelve sample spell effect sheets (three takes each of cast, fire, water, heal), layout in `samples.json` | Placeholders, not drawn in the game. Each has the mage drawn into it, and the final effects have not been picked. Game-ready sheets without the mage still need exporting. |
+| `assets/fx/` | Eight spell effect sheets with no character drawn in, and `effects.json` (frame size, count, columns, fps, loop, anchor point, layer): rune cast circle (ground and motes), staff glow, fireball shot and impact, water sprinkle, heal ring and plus | Drawn in the game by three stand-in spells. The staff glow is not used yet (its staff-tip position is only known for the south-facing mage), and the heal's green body outline is meant to be drawn by the engine and is not yet. |
 | `docs/town-mock.png` | The art thread's town mock-up that the map layout is modelled on | Reference only. |
 
 ## Derived terrain tiles
