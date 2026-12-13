@@ -22,6 +22,14 @@
 //   deed <name>          report a deed a request waits for, as another system would (an edit)
 //   give <item> <n>      put items in the bag (an edit)
 //   set <path> <value>   write a number into the World, such as `set time.minutes 1080` (an edit, not a key)
+//   gold <n>             add gold (an edit)
+//   give <item> [n]      put items in the bag (an edit)
+//   pass <minutes>       move the clock on that many game minutes (an edit: a brew finishes on the next step)
+//   buy <item>, sell <item>     ask the store for one trade, as its screen does (only works at the stall)
+//   repair [id]          ask for a tower repair, as the bench's screen does (only works at the bench; default `bench`)
+//   brew <recipe>        ask the bench to start a brew; `collect` takes the finished potion
+//   use <item>           eat or drink an item from the bag, as the bag screen does
+//   quick <n>            press quick-item key n (1 or 2); `quickset <n> <item>` puts an item in that slot
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
 import { DIRS, vecOf, type Dir } from '../game/actors';
@@ -32,6 +40,7 @@ import type { GameEvent } from '../game/events';
 import { IDLE, type Intent } from '../game/intent';
 import { DAY_END, DAY_START } from '../game/time';
 import { addItem } from '../game/bag';
+import { itemRow } from '../game/data/items';
 import { requestRow } from '../game/data/requests';
 import { noteDeed } from '../game/requests';
 import { giveHint } from '../game/runes';
@@ -104,10 +113,23 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
     else if (cmd === 'xp') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.xp += n; } }); }
     else if (cmd === 'hint') { const id = a ?? ''; spellRow(id); ops.push({ kind: 'edit', run: w => { giveHint(w, [], id); } }); }
+    else if (cmd === 'gold') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.gold = Math.max(0, w.progress.gold + n); } }); }
+    else if (cmd === 'give') {
+      const id = a ?? '', n = b === undefined ? 1 : num(b, line);
+      if (!itemRow(id)) throw new Error(`"${line}": "${id}" is not an item`);
+      ops.push({ kind: 'edit', run: w => { addItem(w.bag, id, n); } });
+    } else if (cmd === 'pass') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.time.minutes += n; } }); }
+    else if (cmd === 'buy') press({ act: { kind: 'buy', item: a ?? '' } });
+    else if (cmd === 'sell') press({ act: { kind: 'sell', item: a ?? '' } });
+    else if (cmd === 'repair') press({ act: { kind: 'repair', repair: a ?? 'bench' } });
+    else if (cmd === 'brew') press({ act: { kind: 'brew', recipe: a ?? '' } });
+    else if (cmd === 'collect') press({ act: { kind: 'collect' } });
+    else if (cmd === 'use') press({ act: { kind: 'use', item: a ?? '' } });
+    else if (cmd === 'quick') press({ quick: num(a, line) - 1 });
+    else if (cmd === 'quickset') press({ act: { kind: 'quick', slot: num(a, line) - 1, item: b ?? '' } });
     else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
     else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
-    else if (cmd === 'give') { const id = a ?? '', n = b === undefined ? 1 : num(b, line); ops.push({ kind: 'edit', run: w => { addItem(w.bag, id, n); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, give, set)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, buy, sell, repair, brew, collect, use, quick, quickset)`);
   }
   return ops;
 }

@@ -18,6 +18,8 @@ export interface Effect {
   heal?: number;
   /** How far, in pixels, an actor on the other side is shoved away from whoever landed it. */
   push?: number;
+  /** Mana given back to an actor on the same side that has a mana bar (the mage). Food and potions carry it. */
+  mana?: number;
 }
 
 /** What an effect lands on: an actor or a prop by id, or a tile of the area the mage is in. */
@@ -32,7 +34,7 @@ export interface Source { id: string; team: Team }
 /**
  * Land one effect on one target at (x, y). Always emits 'effect-landed'. On an actor it also changes HP:
  * damage only hurts the other side, and not while the target's `invuln` is counting down (a dodge step), and heal only mends the same side (placeholder rules, no friendly fire).
- * A push shoves an actor on the other side away from the source, as far as there is room.
+ * A push shoves an actor on the other side away from the source, as far as there is room. Mana goes to the mage only, from his own side.
  */
 export function landEffect(world: World, events: GameEvent[], effect: Effect, source: Source, target: Target, x: number, y: number): void {
   events.push({ type: 'effect-landed', effect, source: source.id, target, x, y });
@@ -48,6 +50,11 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   if (effect.heal && a.team === source.team) {
     const amount = mend(a, effect.heal);
     if (amount > 0) events.push({ type: 'actor-healed', actor: a.id, amount, hp: a.hp, source: source.id, x: a.x, y: a.y });
+  }
+  if (effect.mana && a.team === source.team && a === world.mage) {
+    const m = world.mage, amount = Math.max(0, Math.min(m.maxMana - m.mana, effect.mana));
+    m.mana += amount;
+    if (amount > 0) events.push({ type: 'mana-restored', actor: m.id, amount, mana: m.mana, source: source.id, x: m.x, y: m.y });
   }
 }
 

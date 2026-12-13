@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { readText, removeText, storageKept, writeText } from '../src/engine/storage';
 import { canStand } from '../src/game/area';
-import { town } from '../src/game/areas/town';
+import { tower } from '../src/game/areas/tower';
 import { STEP_HZ } from '../src/game/clock';
 import { eventsOf } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
@@ -18,7 +18,7 @@ import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/worl
 import { skyColour } from '../src/scenes/day';
 
 /** A script that walks the mage to the tower door, the stand-in bed. */
-const TO_BED = 'tp 7 10.4; face n';
+const TO_BED = 'area tower; tp 5.6 5.4; face e';
 
 // the clock: a new game is day 1 at 6 AM, a game minute is 63 steps, and a whole day is about 20 real minutes
 let w = newWorld(1);
@@ -48,7 +48,7 @@ assert.deepEqual(events.filter(e => e.type === 'day-ended' || e.type === 'day-st
   { type: 'day-started', day: 2, late: false },
 ]);
 assert.deepEqual(w.time, { day: 2, minutes: DAY_START, tick: 0, late: false, dawnGold: 7, dawnXp: 3 });
-assert.deepEqual([w.mage.hp, w.mage.mana, w.mage.area, w.mage.x, w.mage.y], [w.mage.maxHp, w.mage.maxMana, 'town', town.start.x, town.start.y]);
+assert.deepEqual([w.mage.hp, w.mage.mana, w.mage.area, w.mage.x, w.mage.y], [w.mage.maxHp, w.mage.maxMana, 'tower', tower.start.x, tower.start.y]);
 // the next day's summary counts only that day's earnings
 grant(w, [], { gold: 5 });
 events = play(w, `${TO_BED}; sleep`);
@@ -79,10 +79,12 @@ assert.equal(w.time.day, 4);
 // waking with someone standing on his spot: he wakes beside them, not inside them
 w = newWorld(1);
 const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
-maren.x = town.start.x; maren.y = town.start.y;
+w.areas.town.actors.splice(w.areas.town.actors.indexOf(maren), 1);
+w.areas.tower.actors.push(maren);
+maren.x = tower.start.x; maren.y = tower.start.y;
 play(w, `${TO_BED}; sleep`);
-assert.ok(canStand(town, w.mage.x, w.mage.y, w.mage.feet, w.areas.town.actors, w.mage));
-assert.ok(Math.hypot(w.mage.x - town.start.x, w.mage.y - town.start.y) <= 32);
+assert.ok(canStand(tower, w.mage.x, w.mage.y, w.mage.feet, w.areas.tower.actors, w.mage));
+assert.ok(Math.hypot(w.mage.x - tower.start.x, w.mage.y - tower.start.y) <= 32);
 
 // the week: seven days, the defense night on the seventh
 assert.deepEqual([1, 7, 8, 14, 15].map(dayOfWeek), [1, 7, 1, 7, 1]);

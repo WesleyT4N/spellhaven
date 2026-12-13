@@ -1,11 +1,59 @@
-// Stream H (alchemy, repair and store) owns this file. Foundations only gives it a slot in the World and a place in the step
-// order, so the stream can fill both without touching world.ts.
+// The tower's slot in the World and its line in the step. Stream H (alchemy, repair and store) owns this file.
+//
+// It holds what the bench is brewing and the two quick-item slots, and it is where everything chosen in a menu
+// (an `Act` on the intent) is checked and carried out: a trade at the store (store.ts), a repair or a brew at the
+// bench (alchemy.ts), eating or drinking something (consume.ts). A menu can only ask; the rules here decide, so a
+// test, a script and the screen all go through the same checks.
+import type { Prop } from './area';
+import { areaOf } from './areas';
+import { collectBrew, newBrewState, startBrew, repair, stepBrew, type Brew } from './alchemy';
+import { beginUse, fillQuick, setQuick } from './consume';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
-import type { World } from './world';
+import { buy, sell } from './store';
+import { REACH, REACH_RADIUS, type World } from './world';
 
-export interface TowerState {}
-export const newTower = (): TowerState => ({});
+export interface TowerState {
+  /** What is on the bench: brewing, or ready and waiting to be collected. Null when the bench is empty. */
+  brew: Brew | null;
+  /** The two quick-item slots (the Q and F keys): an item id each, or null while empty. */
+  quick: Array<string | null>;
+}
+export const newTower = (): TowerState => ({ brew: newBrewState(), quick: [null, null] });
 
-/** Called once per step by stepWorld. Nothing to do yet. */
-export function stepTower(_world: World, _intent: Intent, _events: GameEvent[]): void {}
+/** Game minutes since the first midnight. It only ever goes up, through nights and late wakes, so times can be compared. */
+export const gameMinutes = (world: World): number => (world.time.day - 1) * 24 * 60 + world.time.minutes;
+
+/** The prop with this `use` within the mage's reach, whichever way he faces, or null. Menus stay open while he stands there. */
+export function nearUse(world: World, use: string): Prop | null {
+  const m = world.mage;
+  for (const p of areaOf(m.area).props) {
+    if (p.use !== use) continue;
+    const s = p.solid ?? { halfW: 0, up: 0, down: 0 };
+    const dx = Math.max(p.x - s.halfW - m.x, 0, m.x - (p.x + s.halfW)), dy = Math.max(p.y - s.up - m.y, 0, m.y - (p.y + s.down));
+    if (Math.hypot(dx, dy) <= REACH + REACH_RADIUS) return p;
+  }
+  return null;
+}
+
+/** Called once per step by stepWorld, after stepInteract and stepBag. */
+export function stepTower(world: World, intent: Intent, events: GameEvent[]): void {
+  stepBrew(world, events);
+  // interacting with the bench while a potion waits on it picks the potion up; anything else opens its screen (the scene does that)
+  if (events.some(e => e.type === 'interact' && e.use === 'bench') && world.tower.brew?.ready) collectBrew(world, events);
+  const act = intent.act;
+  if (act) {
+    if (act.kind === 'buy') buy(world, events, act.item);
+    else if (act.kind === 'sell') sell(world, events, act.item);
+    else if (act.kind === 'repair') repair(world, events, act.repair);
+    else if (act.kind === 'brew') startBrew(world, events, act.recipe);
+    else if (act.kind === 'collect') collectBrew(world, events);
+    else if (act.kind === 'use') beginUse(world, events, act.item);
+    else if (act.kind === 'quick') setQuick(world, events, act.slot, act.item);
+  }
+  fillQuick(world);
+  if (intent.quick !== null) {
+    const item = world.tower.quick[intent.quick];
+    if (item) beginUse(world, events, item);
+  }
+}

@@ -96,7 +96,8 @@ for (const area of Object.values(AREAS)) {
   for (const p of area.props) {
     if (p.sprite) asset(p.sprite);
     if (p.plant) assert.ok(PLANTS.some(r => r.id === p.plant), `${area.id}: ${p.id} grows "${p.plant}"`);
-    else assert.ok(p.sprite || p.stages?.some(Boolean), `${area.id}: ${p.id} has a sprite`);
+    // (an `edge-` prop is an unseen piece of wall: solid, with nothing to draw)
+    else assert.ok(p.sprite || p.stages?.some(Boolean) || (p.id.startsWith('edge-') && p.solid), `${area.id}: ${p.id} has a sprite`);
     for (const s of p.stages ?? []) if (s) asset(s); // every other look a request gives it is a real file
   }
 }

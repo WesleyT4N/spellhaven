@@ -42,10 +42,10 @@ export const DAY_SECONDS = (DAY_END - DAY_START) * STEPS_PER_MINUTE / STEP_HZ;
 
 /** Decided: the MVP is one week, and its defense night is the seventh day. */
 export const WEEK_DAYS = 7, DEFENSE_DAY = 7;
-/** Where the mage wakes. A stand-in: the town's start spot, until the tower has an inside with a bed. */
-export const HOME_AREA = 'town';
-/** The prop `use` that counts as a bed. A stand-in: the tower's door. */
-export const BED_USE = 'tower-door';
+/** Where the mage wakes: the tower's room, at the spot the area starts him. */
+export const HOME_AREA = 'tower';
+/** The prop `use` that counts as a bed: the one in the tower's room. */
+export const BED_USE = 'bed';
 
 export const newTime = (): TimeState => ({ day: 1, minutes: DAY_START, tick: 0, late: false, dawnGold: 0, dawnXp: 0 });
 

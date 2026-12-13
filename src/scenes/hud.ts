@@ -3,11 +3,16 @@ import { H, view, type Ctx } from '../engine/gfx';
 import { moveAxis, stick, touchActive } from '../engine/input';
 import { RUNES, type RuneRow } from '../game/data/runes';
 import { MAX_RUNES, spellFor } from '../game/data/spells';
+import { brewLeft } from '../game/alchemy';
+import { countItem } from '../game/bag';
+import { itemRow } from '../game/data/items';
+import { recipeRow } from '../game/data/recipes';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
+import { assetImage } from '../engine/assets';
 import { drawTracker, drawTrackerText } from './requestView';
 import { isPushed, touchButtons, type TouchButton } from './touch';
-import { bar, icon, kit, label, panel } from './ui';
+import { bar, icon, kit, kitSprite, label, panel } from './ui';
 
 /** Where the rune bar sits: four slots, bottom middle. */
 const SLOT_GAP = 40;
@@ -19,6 +24,48 @@ export function runeSlotAt(p: { x: number; y: number }): number | null {
   return i < 0 ? null : i;
 }
 
+/** The two quick-item slots, under the health and mana bars (stream H). */
+const QUICK = 30;
+const quickBox = (i: number): { x: number; y: number } => ({ x: 70 + i * (QUICK + 4), y: 54 });
+/** Which quick slot a point of the screen is on (0 or 1), or null. controls.ts uses it so a tap or click uses that slot. */
+export function quickSlotAt(p: { x: number; y: number }): number | null {
+  for (let i = 0; i < 2; i++) { const b = quickBox(i); if (p.x >= b.x && p.x < b.x + QUICK && p.y >= b.y && p.y < b.y + QUICK) return i; }
+  return null;
+}
+/** "2:10" for 130 game minutes. */
+const hoursText = (minutes: number): string => `${Math.floor(minutes / 60)}:${String(Math.ceil(minutes) % 60).padStart(2, '0')}`;
+
+/** Gold, the quick slots and the brew timer: the part of the HUD that belongs to the store and the bench (stream H). */
+function drawPurse(c: Ctx, world: World): void {
+  panel(c, 'panel_parchment_flat', { x: 8, y: 54, w: 58, h: 20 });
+  icon(c, 'icon_coin', 15, 61);
+  world.tower.quick.forEach((id, i) => {
+    const b = quickBox(i), row = id ? itemRow(id) : undefined;
+    panel(c, 'slot_34', { x: b.x, y: b.y, w: QUICK, h: QUICK });
+    if (!row) return;
+    // an item that has run out stays in its slot, faded, until more turn up
+    if (countItem(world.bag, row.id) < 1) c.globalAlpha = 0.35;
+    const img = assetImage(kitSprite(row.icon));
+    if (img) c.drawImage(img, Math.round(b.x + QUICK / 2 - img.width), Math.round(b.y + QUICK / 2 - img.height), img.width * 2, img.height * 2);
+    c.globalAlpha = 1;
+  });
+  const brew = world.tower.brew, makes = brew ? itemRow(recipeRow(brew.recipe)?.makes ?? '') : undefined;
+  if (brew && makes) {
+    panel(c, 'panel_parchment_flat', { x: 8, y: 78, w: 58, h: 20 });
+    icon(c, makes.icon, 13, 82);
+  }
+}
+function drawPurseText(c: Ctx, world: World): void {
+  label(c, String(world.progress.gold), 60, 69, { align: 'right' });
+  world.tower.quick.forEach((id, i) => {
+    const b = quickBox(i);
+    if (!touchActive()) label(c, i ? 'F' : 'Q', b.x + 3, b.y + 10, { size: 12, outline: true });
+    if (id) label(c, String(countItem(world.bag, id)), b.x + QUICK - 3, b.y + QUICK - 3, { align: 'right', outline: true });
+  });
+  const left = brewLeft(world);
+  if (left !== null) label(c, left > 0 ? hoursText(left) : 'Ready', 60, 93, { align: 'right', color: left > 0 ? 'text' : 'good' });
+}
+
 /** The menu buttons, bottom right with a keyboard: the symbol of each menu and the key that opens it. They are
  *  the same three sprites the touch controls use for their menu buttons. Keep the keys in step with controls.ts. */
 const MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
@@ -27,7 +74,16 @@ const MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
 const MENU_GAP = 40;
 const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - i) * MENU_GAP;
 const MENU_Y = H - 56;
-const keycapW = (key: string): number => (key.length > 1 ? 24 : 14);
+const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ? 24 : 14);
+/** The play keys, bottom left with a keyboard: walk, cast, dodge and use. They are hints and not menus, so
+ *  they are quieter than the menu buttons: a column of small bare glyphs, each with its key written to the right with no keycap round it, faded. */
+const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
+  { sprite: 'key_walk', key: 'WASD' }, { sprite: 'key_cast', key: 'Space' }, { sprite: 'key_dodge', key: 'Shift' },
+  { sprite: 'key_use', key: 'E' },
+];
+const PLAY_GAP = 13, PLAY_ALPHA = 0.7, PLAY_X = 8;
+/** The top of a play key's row: the last row sits at the bottom of the screen. */
+const playY = (i: number): number => H - 8 - (PLAY_KEYS.length - i) * PLAY_GAP;
 
 const runeOf = (id: string): RuneRow | undefined => RUNES.find(r => r.id === id);
 
@@ -52,6 +108,7 @@ export function drawHud(c: Ctx, world: World): void {
   panel(c, 'panel_parchment', { x: 8, y: 8, w: 126, h: 42 });
   bar(c, 'icon_heart', 'hp', 17, 16, m.hp / m.maxHp);
   bar(c, 'icon_mana_drop', 'mana', 17, 29, m.mana / m.maxMana);
+  drawPurse(c, world); // H: gold, quick slots, brew timer
   // the requests he has taken, top right
   drawTracker(c, world);
 
@@ -78,6 +135,9 @@ export function drawHud(c: Ctx, world: World): void {
       icon(c, m.sprite, x, MENU_Y);
       panel(c, 'keycap', { x: x + 15 - w / 2, y: MENU_Y + 34, w, h: 12 });
     });
+    c.globalAlpha = PLAY_ALPHA;
+    PLAY_KEYS.forEach((k, i) => icon(c, k.sprite, PLAY_X, playY(i)));
+    c.globalAlpha = 1;
     return;
   }
   // touch controls: the walk stick bottom left (it sits under the thumb while held), and the buttons on the right
@@ -94,6 +154,7 @@ const comboY = (touch: boolean): number => (touch ? H - 34 : SLOT_Y - 26);
 export function drawHudText(c: Ctx, world: World): void {
   // what the combination makes, once he has cast it; a combination he has not tried shows only its runes
   const s = world.spells, spell = spellFor(s.combo), touch = touchActive();
+  drawPurseText(c, world); // H
   drawTrackerText(c, world);
   if (spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, view.w / 2, comboY(touch) - 5, { align: 'center', outline: true });
   if (touch) {
@@ -109,4 +170,7 @@ export function drawHudText(c: Ctx, world: World): void {
   // the rune keys, and the key on each menu button's keycap
   RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
   MENU_KEYS.forEach((m, i) => label(c, m.key, menuX(i) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
+  c.globalAlpha = PLAY_ALPHA;
+  PLAY_KEYS.forEach((k, i) => label(c, k.key, PLAY_X + 15, playY(i) + 9, { size: 12, outline: true }));
+  c.globalAlpha = 1;
 }
