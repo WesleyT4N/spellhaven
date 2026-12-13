@@ -1,0 +1,124 @@
+// Sound: the tables name real files, every event that should make a sound does, footsteps keep time with the
+// walk, the music follows the place and the hour, and choosing sounds never changes the World.
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { play } from '../src/dev/script';
+import { audioState, clearAudioLog } from '../src/engine/audio';
+import type { GameEvent } from '../src/game/events';
+import { IDLE } from '../src/game/intent';
+import { newWorld, stepWorld } from '../src/game/world';
+import { NO_UI } from '../src/scenes/controls';
+import { FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, footstepAt, musicFor, soundsForEvents, type SoundName } from '../src/scenes/sound';
+
+const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
+
+// every row names a file that exists, with a sensible volume, and a track's loop sits inside it
+for (const [name, row] of Object.entries(SOUNDS)) {
+  asset(row.file);
+  assert.ok(row.file.startsWith('audio/sfx/'), `${name} is under audio/sfx/, where short sounds are decoded from`);
+  assert.ok(row.volume > 0 && row.volume <= 1, `${name} volume`);
+}
+for (const [name, row] of Object.entries(MUSIC)) {
+  asset(row.file);
+  assert.ok(row.volume > 0 && row.volume <= 1, `${name} volume`);
+  assert.ok(row.loopStart >= 0 && row.loopEnd > row.loopStart + 20, `${name} loops over at least 20 seconds`);
+}
+
+// a fireball: the charge as the cast starts, the whoosh as it goes off, then the burst and the hit together
+let w = newWorld(5);
+const heard: Array<{ step: number; sounds: SoundName[] }> = [];
+const run = (script: string): GameEvent[] => {
+  const events: GameEvent[] = [];
+  for (const op of script.split(';')) {
+    // one step at a time, so each step's sounds are known
+    const m = /^\s*wait (\d+)\s*$/.exec(op);
+    for (let i = 0; i < (m ? Number(m[1]) : 1); i++) {
+      const got = play(w, m ? 'wait 1' : op);
+      const sounds = soundsForEvents(got);
+      if (sounds.length) heard.push({ step: w.step, sounds });
+      events.push(...got);
+    }
+  }
+  return events;
+};
+run('tp 34 8.6; face ne; rune 1; cast; wait 70');
+assert.deepEqual(heard.map(h => h.sounds), [['cast-charge'], ['spell-fire'], ['impact-fire', 'hit']]);
+assert.equal(heard[1].step - heard[0].step, 36, 'the whoosh comes a cast time after the charge');
+
+// a second fireball kills the monster: its poof joins the burst. Each sound plays once per step however many events ask
+heard.length = 0;
+run('cast; wait 70');
+assert.deepEqual(heard[2].sounds, ['impact-fire', 'hit', 'monster-die']);
+assert.deepEqual(soundsForEvents([
+  { type: 'actor-hurt', actor: 'a', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
+  { type: 'actor-hurt', actor: 'b', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
+]), ['hit']);
+
+// the other stand-in spells, the mage being hurt, interacting, changing area and being paid
+heard.length = 0;
+run('rune 2; cast; wait 40; rune 3; cast; wait 40');
+assert.deepEqual(heard.map(h => h.sounds), [['cast-charge'], ['spell-water'], ['cast-charge'], ['spell-heal']]);
+assert.deepEqual(soundsForEvents([{ type: 'actor-hurt', actor: 'mage', amount: 5, hp: 95, tag: 'force', source: 'imp', x: 0, y: 0 }]), ['mage-hurt']);
+assert.deepEqual(soundsForEvents([{ type: 'interact', target: { kind: 'tile', tx: 0, ty: 0 }, use: 'board' }]), ['interact']);
+assert.deepEqual(soundsForEvents([{ type: 'area-changed', from: 'town', to: 'forest' }]), ['area-change']);
+assert.deepEqual(soundsForEvents([{ type: 'granted', reward: { gold: 5, items: [{ item: 'herb', count: 1 }] } }]), ['coin', 'pickup']);
+assert.deepEqual(soundsForEvents([{ type: 'granted', reward: { xp: 5 } }]), []);
+assert.deepEqual(soundsForEvents([]), []);
+
+// footsteps: one as the walk begins, then one every FOOTSTEP_EVERY steps, and none standing still or casting
+w = newWorld(5);
+let feet: number[] = [];
+for (let i = 0; i < 60; i++) { stepWorld(w, { ...IDLE, x: 1 }); if (footstepAt(w)) feet.push(i); }
+assert.deepEqual(feet, [0, 18, 36, 54]);
+assert.equal(FOOTSTEP_EVERY, 18);
+feet = [];
+for (let i = 0; i < 60; i++) { stepWorld(w, i === 0 ? { ...IDLE, cast: true } : IDLE); if (footstepAt(w)) feet.push(i); }
+assert.deepEqual(feet, []);
+
+// music: the town by day and by night, and an area's own track when it has one
+w = newWorld(5);
+assert.equal(musicFor(w), 'town-day');
+w.time.minutes = 20 * 60;
+assert.equal(musicFor(w), 'town-night');
+w.time.minutes = 5 * 60 + 59;
+assert.equal(musicFor(w), 'town-night');
+w.time.minutes = 6 * 60;
+assert.equal(musicFor(w), 'town-day');
+w.mage.area = 'forest';
+w.time.minutes = 23 * 60;
+assert.equal(musicFor(w), 'forest');
+
+// the director asks the engine for the right files and never touches the World. In Node nothing can play, so
+// every request is logged as not heard.
+w = newWorld(5);
+const twin = newWorld(5);
+const director = new SoundDirector();
+clearAudioLog();
+for (let i = 0; i < 80; i++) {
+  const intent = i === 1 ? { ...IDLE, rune: 1 } : i === 2 ? { ...IDLE, cast: true } : i > 40 ? { ...IDLE, x: 1 } : IDLE;
+  director.afterStep(w, stepWorld(w, intent));
+  stepWorld(twin, intent);
+}
+assert.deepEqual(w, twin, 'playing sounds leaves the World as it was');
+let state = audioState();
+assert.equal(state.running, false);
+assert.equal(state.wanted, MUSIC['town-day'].file);
+assert.deepEqual(state.log.filter(e => e.kind === 'music').map(e => e.path), [MUSIC['town-day'].file], 'the track is asked for once, not every step');
+assert.deepEqual(state.log.filter(e => e.kind === 'sfx').map(e => e.path.replace('audio/sfx/', '').replace('.mp3', '')),
+  ['rune-select', 'cast-charge', 'spell-water', 'footstep', 'footstep', 'footstep']);
+assert.ok(state.log.every(e => !e.heard));
+
+// menus: opening, moving, confirming and backing out each have a sound, and the music drops while one is open
+clearAudioLog();
+director.menuOpened(w);
+assert.equal(audioState().duck < 1, true);
+director.inMenu(w, { ...NO_UI, down: true }, false);
+director.inMenu(w, NO_UI, false);
+director.inMenu(w, { ...NO_UI, confirm: true }, true);
+assert.equal(audioState().duck, 1);
+director.menuOpened(w);
+director.inMenu(w, { ...NO_UI, cancel: true }, true);
+state = audioState();
+assert.deepEqual(state.log.map(e => e.path), ['ui-open', 'ui-move', 'ui-confirm', 'ui-open', 'ui-close'].map(n => SOUNDS[n as SoundName].file));
+
+console.log('sound ok');

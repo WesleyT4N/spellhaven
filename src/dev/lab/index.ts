@@ -13,9 +13,14 @@ let under: Scene | null = null;
 const isTab = (v: unknown): v is Tab => TABS.includes(v as Tab);
 const isOpen = (): boolean => lab !== null && getScene() === lab;
 
+/** The address is a convenience: a page inside a sandboxed frame (a published build) may not change it. */
+function setHash(url: string): void {
+  try { history.replaceState(null, '', url); } catch { /* not allowed here */ }
+}
+
 function writeHash(): void {
   if (!lab) return;
-  history.replaceState(null, '', `#lab/${lab.tab}/${encodeURIComponent(lab.pick[lab.tab])}`);
+  setHash(`#lab/${lab.tab}/${encodeURIComponent(lab.pick[lab.tab])}`);
 }
 
 export function openLab(tab?: string, key?: string): void {
@@ -33,7 +38,7 @@ export function closeLab(): void {
   if (!lab || !isOpen()) return;
   lab.hide();
   if (under) setScene(under);
-  history.replaceState(null, '', location.pathname + location.search);
+  setHash(location.pathname + location.search);
   document.getElementById('game')?.focus();
 }
 

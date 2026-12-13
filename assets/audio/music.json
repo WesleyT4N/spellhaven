@@ -1,0 +1,26 @@
+{
+  "town-day": {
+    "file": "audio/music/town-day.mp3",
+    "volume": 0.5,
+    "loopStart": 1.0,
+    "loopEnd": 50.9929
+  },
+  "town-night": {
+    "file": "audio/music/town-night.mp3",
+    "volume": 0.5,
+    "loopStart": 1.0,
+    "loopEnd": 59.2821
+  },
+  "forest": {
+    "file": "audio/music/forest.mp3",
+    "volume": 0.5,
+    "loopStart": 1.0,
+    "loopEnd": 58.1211
+  },
+  "defense-night": {
+    "file": "audio/music/defense-night.mp3",
+    "volume": 0.5,
+    "loopStart": 1.0,
+    "loopEnd": 52.1946
+  }
+}

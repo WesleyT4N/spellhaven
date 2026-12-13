@@ -1,5 +1,6 @@
 import './assetUrls';
 import { loadFont, loadImages } from './engine/assets';
+import { initAudio } from './engine/audio';
 import { H, setView, view } from './engine/gfx';
 import { endStep, initInput, releaseAll } from './engine/input';
 import { dev, installDevHook } from './dev/hook';
@@ -70,6 +71,7 @@ function frame(now: number): void {
 
 async function boot(): Promise<void> {
   initInput(canvas);
+  initAudio();
   window.addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
   fit();

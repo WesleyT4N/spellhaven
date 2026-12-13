@@ -5,7 +5,7 @@
 //   npm run drive -- "tp 31 9; face n; cast; wait 30; shot fireball; wait 60; state"
 //   npm run drive -- --seed 7 --size 960x576 "pause; shot paused; ui confirm; debug; shot debug"
 //
-// On top of the script language in src/dev/script.ts (walk, wait, cast, rune, interact, face, tp, area, day), the driver adds:
+// On top of the script language in src/dev/script.ts (walk, wait, cast, dodge, rune, interact, face, tp, area, day), the driver adds:
 //   shot <name>      save shots/<name>.png (the game canvas)
 //   state            print one line saying where the game is
 //   map              print the area as text
@@ -14,6 +14,7 @@
 //   ui <what>        one menu input: confirm, cancel, up, down, left, right
 //   tap <x> <y>      tap a point of the screen, in game pixels
 //   debug            toggle the dev overlay (collision boxes, state, recent events)
+//   audio            print the music and the sounds asked for since the last reset
 //   lab <tab> [key]  open the asset lab on a tab (sprites, anims, fx, sounds) and an entry; `lab close` leaves it
 //   labstep <n>      advance the lab n steps
 //   labview <k=v>... lab view settings, e.g. `labview zoom=3 bg=dark dir=south stand=staff`
@@ -28,7 +29,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 
-const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'ui', 'tap', 'debug', 'lab', 'labstep', 'labview', 'labset'];
+const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'ui', 'tap', 'debug', 'audio', 'lab', 'labstep', 'labview', 'labset'];
 /** "20" is a number, "true" a switch, anything else text. */
 const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
 
@@ -92,6 +93,12 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       else if (cmd === 'pause') await hook(r => r.pause());
       else if (cmd === 'bag') await hook(r => r.bag());
       else if (cmd === 'debug') await hook(r => r.debug());
+      else if (cmd === 'audio') {
+        const a = await hook(r => r.audio());
+        const name = (p: string): string => p.replace(/^audio\/(sfx|music)\//, '').replace('.mp3', '');
+        out.push(`audio ${a.running ? 'running' : 'not started'}${a.muted ? ', muted' : ''} | music ${a.wanted ? name(a.wanted) : 'none'} | ` +
+          a.log.filter((e: { kind: string }) => e.kind === 'sfx').map((e: { path: string }) => name(e.path)).join(' '));
+      }
       else if (cmd === 'ui') await page.evaluate(k => (window as any).runestead.ui({ [k]: true }), a);
       else if (cmd === 'lab') {
         if (a === 'close') await page.evaluate(() => (window as any).runesteadLab.close());
