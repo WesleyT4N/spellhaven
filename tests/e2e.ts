@@ -32,6 +32,10 @@ try {
   assert.deepEqual(JSON.parse(browser), JSON.parse(JSON.stringify(node)), 'the browser and Node agree');
   assert.equal(await game.hook(r => r.describe()), describe(node));
   assert.ok(node.areas.town.actors.some(a => a.hp < a.maxHp), 'the script hurt a monster');
+  // the script ended by reading the board in the square: the request board is open over the world
+  assert.equal(await game.hook(r => r.overlays()), 1, 'using the board opens the request board');
+  await game.run('shot board; ui cancel');
+  assert.equal(await game.hook(r => r.overlays()), 0);
 
   // effects play from the events, and the world waits while the pause menu is open
   await game.run('cast; wait 37');
@@ -81,6 +85,15 @@ try {
   assert.equal(await game.hook(r => r.overlays()), 1, 'the first confirm shows the whole line');
   await game.run('ui confirm');
   assert.equal(await game.hook(r => [r.overlays(), r.world.step, r.world.villagers.byId.maren.friendship].join()), '0,1,10');
+
+  // requests: on day 2 the board holds notes, confirm takes the first, and the log (J) lists it once the world steps
+  await game.hook(r => r.reset(5));
+  await game.run('calm; day 1; wait 1; tp 24.5 12.2; face n; interact; ui confirm; shot board-taken; ui cancel; wait 2');
+  assert.ok(await game.hook(r => r.world.time.day === 2 && r.world.requests.byId['tobin-plots']?.taken === true), 'the first note on the board was taken');
+  await game.run('requests; shot request-log');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  await game.run('requests');
+  assert.equal(await game.hook(r => r.overlays()), 0, 'the requests key closes the log');
 
   // the forest: the road leads there, a herb is picked with a note over it, and the bag screen shows it
   await game.hook(r => r.reset(5));

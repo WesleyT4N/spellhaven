@@ -15,7 +15,7 @@ import type { Intent } from './intent';
 import { newMage, stepMage, type Mage } from './mage';
 import { newMonsters, placeMonsters, stepMonsters, type MonstersState } from './monsters';
 import { newProgress, type Progress } from './progress';
-import { newRequests, stepRequests, type RequestsState } from './requests';
+import { newRequests, placeRequests, stepRequests, type RequestsState } from './requests';
 import { newRng, type Rng } from './rng';
 import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
 import { newTime, stepTime, type TimeState } from './time';
@@ -23,7 +23,7 @@ import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 4;
+export const WORLD_VERSION = 5;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -63,6 +63,7 @@ export function newWorld(seed = 1): World {
   };
   placeVillagers(world);
   placeMonsters(world);
+  placeRequests(world);
   return world;
 }
 
@@ -92,7 +93,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepInteract(world, intent, events);  //    what the interact key reached
   stepTalk(world, events);              // C: a villager it reached says a line
   stepBag(world, intent, events);       // D: gathering
-  stepRequests(world, events);          // G: reads this step's events
+  stepRequests(world, intent, events);  // G: reads this step's events
   stepTower(world, intent, events);     // H: brewing, repairs, the store
   stepExits(world, events);             //    walking into another area
   const here = stateHere(world);

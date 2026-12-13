@@ -78,6 +78,8 @@ export function castSpell(world: World, events: GameEvent[], caster: Actor, row:
     land({ kind: 'tile', tx: Math.floor(cx / TILE), ty: Math.floor(cy / TILE) }, cx, cy);
   } else {
     for (const a of actorsHere(world)) if (alive(a) && Math.hypot(a.x - caster.x, a.y - caster.y) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
+    // and on the props inside the circle, as a spray does, so a wide spell reaches a whole field of plots
+    for (const p of areaHere(world).props) if (Math.hypot(p.x - caster.x, p.y - caster.y) <= shape.radius + (p.solid?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
   }
 }
 

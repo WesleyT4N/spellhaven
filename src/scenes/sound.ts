@@ -42,6 +42,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
       case 'interact': out.add('interact'); break;
       case 'area-changed': out.add('area-change'); break;
+      case 'request-taken': out.add('request-new'); break;
+      case 'request-done': out.add('request-done'); break;
+      case 'request-failed': if (e.reason === 'spoiled') out.add('request-spoiled'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');
