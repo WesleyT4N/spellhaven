@@ -7,6 +7,7 @@
 //
 // On top of the script language in src/dev/script.ts (walk, wait, cast, dodge, rune, interact, face, tp, area, day, mana, xp, hint, take, deed, give), the driver adds:
 //   shot <name>      save shots/<name>.png (the game canvas)
+//   mapshot <name>   save shots/<name>.png: the whole area the mage is in, ground and props, at one pixel a pixel
 //   state            print one line saying where the game is
 //   map              print the area as text
 //   pause            press the pause key
@@ -31,7 +32,7 @@
 //
 // The game's own clock is stopped while a script runs, so every run with the same seed gives the same result.
 // tests/e2e.ts uses openGame() from this file.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -39,7 +40,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 
 /** Where the touch stick is pushed for each direction. */
 const STICK: Record<string, [number, number]> = { n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1] };
-const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'ui', 'tap', 'touch', 'press', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset'];
+const DRIVER_ONLY = ['shot', 'mapshot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'ui', 'tap', 'touch', 'press', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset'];
 /** "20" is a number, "true" a switch, anything else text. */
 const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
 
@@ -97,6 +98,11 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
         mkdirSync(outDir, { recursive: true });
         const path = `${outDir}/${a ?? 'shot'}.png`;
         await shot(path);
+        out.push(`saved ${path}`);
+      } else if (cmd === 'mapshot') {
+        mkdirSync(outDir, { recursive: true });
+        const path = `${outDir}/${a ?? 'map'}.png`;
+        writeFileSync(path, Buffer.from((await hook(r => r.areaShot() as string)).split(',')[1], 'base64'));
         out.push(`saved ${path}`);
       } else if (cmd === 'state') out.push(await hook(r => r.describe()));
       else if (cmd === 'map') out.push(await hook(r => r.map()));

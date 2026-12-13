@@ -2,11 +2,12 @@
 // overlays. It owns the World and is the only thing that steps it. Each step it reads the controls, steps the
 // World (unless an overlay is open), and turns the events that come back into effects and sounds.
 import { assetData } from '../engine/assets';
-import { cell, sprite, view, H, TILE, type Ctx } from '../engine/gfx';
+import { cell, sprite, spriteCentred, view, H, TILE, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import { vecOf, type Actor, type Dir } from '../game/actors';
-import { areaH, areaW, tileAt, type Prop } from '../game/area';
+import { areaH, areaW, type Prop } from '../game/area';
+import { decalAt, groundLayers } from '../game/ground';
 import { ripe } from '../game/bag';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
@@ -215,7 +216,7 @@ export class PlayScene implements Scene {
     const cam = this.camera(), world = this.world, shots = world.spells.shots, kick = this.feel.offset();
     c.save();
     c.translate(-cam.x + kick.x, -cam.y + kick.y);
-    this.drawGround(c, cam);
+    this.drawGround(c, cam, view.w, H);
     drawWarnings(c, world);
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
@@ -251,14 +252,25 @@ export class PlayScene implements Scene {
     if (this.showDebug) this.drawDebugText(c);
   }
 
-  private drawGround(c: Ctx, cam: { x: number; y: number }): void {
+  /** Dev tools: the whole of the area the mage is in, ground and props, onto a canvas the size of the area. */
+  drawAreaMap(c: Ctx): void {
     const area = areaHere(this.world);
-    const x0 = Math.max(0, Math.floor(cam.x / TILE)), x1 = Math.min(area.cols - 1, Math.floor((cam.x + view.w) / TILE));
-    const y0 = Math.max(0, Math.floor(cam.y / TILE)), y1 = Math.min(area.rows - 1, Math.floor((cam.y + H) / TILE));
+    this.drawGround(c, { x: 0, y: 0 }, areaW(area), areaH(area));
+    for (const p of [...area.props].sort((a, b) => a.y - b.y)) sprite(c, this.propSprite(p), p.x - p.foot.x, p.y - p.foot.y);
+  }
+
+  /** The ground under a w by h window whose top-left corner is at `cam`: each tile's layers, then the details. */
+  private drawGround(c: Ctx, cam: { x: number; y: number }, w: number, h: number): void {
+    const area = areaHere(this.world);
+    const x0 = Math.max(0, Math.floor(cam.x / TILE)), x1 = Math.min(area.cols - 1, Math.floor((cam.x + w) / TILE));
+    const y0 = Math.max(0, Math.floor(cam.y / TILE)), y1 = Math.min(area.rows - 1, Math.floor((cam.y + h) / TILE));
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      // plain grass is tile 0 of every atlas; the cobble one is used for it
-      const t = tileAt(area, tx, ty) ?? { terrain: 'cobble', index: 0 };
-      cell(c, `tiles/${t.terrain}.png`, (t.index % 4) * TILE, Math.floor(t.index / 4) * TILE, TILE, TILE, tx * TILE, ty * TILE);
+      for (const l of groundLayers(area, tx, ty)) cell(c, l.sheet, l.sx, l.sy, TILE, TILE, tx * TILE, ty * TILE);
+    }
+    // the small details go on afterwards, because one may reach over the edge of its tile (so look a tile further out)
+    for (let ty = Math.max(0, y0 - 1); ty <= Math.min(area.rows - 1, y1 + 1); ty++) for (let tx = Math.max(0, x0 - 1); tx <= Math.min(area.cols - 1, x1 + 1); tx++) {
+      const d = decalAt(area, tx, ty);
+      if (d) spriteCentred(c, d.sprite, d.x, d.y);
     }
   }
 

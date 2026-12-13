@@ -29,6 +29,12 @@ export function sprite(c: Ctx, path: string, x: number, y: number): void {
   if (img) c.drawImage(img, Math.round(x), Math.round(y));
 }
 
+/** Draw a whole image asset with its middle at (x, y). */
+export function spriteCentred(c: Ctx, path: string, x: number, y: number): void {
+  const img = assetImage(path);
+  if (img) c.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2));
+}
+
 /** Draw one cell of a sheet asset. */
 export function cell(c: Ctx, path: string, sx: number, sy: number, w: number, h: number, x: number, y: number): void {
   const img = assetImage(path);

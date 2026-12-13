@@ -4,25 +4,25 @@
 // The layout, where it joins the town and what grows here are stand-ins: the design leaves them open. The forest
 // floor is thick with trees; the grass is clearings, joined by a dirt path. Herbs grow in the clearings and redcaps
 // under the trees.
-import { cornerAt, newArea, paint, TILE, type Area, type Prop } from '../area';
+import { blob, cornerAt, newArea, paint, patch, stroke, TILE, type Area, type Prop } from '../area';
 
 export const COLS = 40;
 export const ROWS = 24;
 
 const forest: Area = newArea('forest', COLS, ROWS);
 paint(forest, 'forest', 0, 0, COLS, ROWS);
-// clearings (each terrain needs a strip of grass between it and the next)
-paint(forest, 'grass', 0, 9, 31, 14);    // along the path from the town
-paint(forest, 'grass', 5, 6, 15, 17);    // the west glade
-paint(forest, 'grass', 15, 1, 28, 6);    // the pond clearing
-paint(forest, 'grass', 15, 6, 21, 9);    // up to the pond
-paint(forest, 'grass', 10, 14, 15, 20);  // down to the grove
-paint(forest, 'grass', 6, 18, 20, 22);   // the south grove
-paint(forest, 'grass', 28, 5, 38, 18);   // the far clearing, where the monsters are
-paint(forest, 'dirt', 0, 11, 30, 12);    // the path in from the town
-paint(forest, 'dirt', 18, 5, 19, 11);    // branch north to the pond
-paint(forest, 'dirt', 12, 12, 13, 19);   // branch south to the grove
-paint(forest, 'water', 23, 2, 26, 5);    // the pond
+// clearings, each with a ragged edge
+patch(forest, 'grass', 0, 9, 31, 14);    // along the path from the town
+patch(forest, 'grass', 5, 6, 15, 17);    // the west glade
+patch(forest, 'grass', 15, 1, 28, 6);    // the pond clearing
+patch(forest, 'grass', 15, 6, 21, 9);    // up to the pond
+patch(forest, 'grass', 10, 14, 15, 20);  // down to the grove
+patch(forest, 'grass', 6, 18, 20, 22);   // the south grove
+patch(forest, 'grass', 28, 5, 38, 18);   // the far clearing, where the monsters are
+stroke(forest, 'dirt', [[0, 11.5], [6, 11.9], [12, 11.2], [18, 11.7], [24, 11.2], [30.5, 11.6]], 2);  // the path in from the town, winding
+stroke(forest, 'dirt', [[18.4, 11.5], [18.9, 8.5], [18.2, 6.5], [19.5, 4.8]], 1.6);                   // a footpath north to the pond
+stroke(forest, 'dirt', [[12.4, 11.6], [12.9, 15], [12.2, 17.5], [12.8, 19.6]], 1.6);                  // a footpath south to the grove
+blob(forest, 'water', 24.5, 3.5, 2.1, 1.9);                                                           // the pond
 
 const at = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid']): Prop =>
   ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid });
