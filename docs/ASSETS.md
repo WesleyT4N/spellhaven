@@ -35,7 +35,7 @@ A build must be a single self-contained page so it can be published as a claude.
 
 ## Adding an asset
 
-Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf` and `.json` under `assets/` on the next build. Paths are relative to `assets/`. A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up, and `tests/data.ts` that every sheet a spell names exists). Source art that gets processed goes in `art-src/` with a script in `scripts/`. Then add or update its row in the table above, with where it came from and whether it is a placeholder.
+Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf` and `.json` under `assets/` on the next build. It then shows in the asset lab (F2 in the dev build, see [ARCHITECTURE.md](ARCHITECTURE.md#asset-lab)) with no further step: look at it there, and tweak its numbers there when it has a JSON entry. Paths are relative to `assets/`. A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up, and `tests/data.ts` that every sheet a spell names exists). Source art that gets processed goes in `art-src/` with a script in `scripts/`. Then add or update its row in the table above, with where it came from and whether it is a placeholder.
 
 ## Derived terrain tiles
 

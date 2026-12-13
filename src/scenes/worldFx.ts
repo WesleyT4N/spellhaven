@@ -35,7 +35,7 @@ export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
 }
 
 /** Draw one frame of an effect sheet with its anchor at (x, y). */
-function drawFrame(c: Ctx, name: EffectName, frame: number, x: number, y: number, flip?: boolean, angle?: number): void {
+export function drawFrame(c: Ctx, name: EffectName, frame: number, x: number, y: number, flip?: boolean, angle?: number): void {
   const d = EFFECTS[name];
   const img = assetImage(d.file);
   if (!img) return;

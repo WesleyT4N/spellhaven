@@ -1,6 +1,6 @@
 # Runestead architecture
 
-How the game is put together, one section per system. Describes `main` at ff03a81 (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 7f86f89 (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -19,6 +19,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Scenes, overlays and HUD](#scenes-overlays-and-hud)
 - [Where each system plugs in](#where-each-system-plugs-in)
 - [Verification tools](#verification-tools)
+- [Asset lab](#asset-lab)
 - [Build and publish](#build-and-publish)
 - [Testing and CI](#testing-and-ci)
 - [Not here yet](#not-here-yet)
@@ -87,12 +88,13 @@ flowchart LR
 | `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu) |
 | `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, touch, taps) |
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
+| `src/dev/lab/` | The asset lab, dev build only: `catalogue.ts` (what it lists and how tweaks are written back, pure), `lab.ts` (the lab scene and its two side panels), `dom.ts` (panel elements), `index.ts` (opening, closing, `window.runesteadLab`) |
 | `assets/` | Art, UI kit and fonts as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
 | `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews) |
-| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser) |
-| `tests/` | Node tests for `src/game/`, property tests, and one browser test, run with tsx |
+| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk) |
+| `tests/` | Node tests for `src/game/` and the lab's catalogue, property tests, and two browser tests, run with tsx |
 
-Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes.
+Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes. `src/dev/lab/catalogue.ts` imports nothing, so it runs in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
 
 ## Assets
 
@@ -102,7 +104,7 @@ Art is real files under `assets/`, read through one registry, `src/engine/assets
 flowchart TD
   files["assets/**/*.png, *.ttf"] --> glob["src/assetUrls.ts<br/>Vite import.meta.glob ?url"]
   meta["assets/**/*.json<br/>mage.json, effects.json, kit.json"] --> glob
-  glob --> reg["engine/assets.ts, the one registry<br/>assetUrl, assetData, assetImage, assetPaths"]
+  glob --> reg["engine/assets.ts, the one registry<br/>assetUrl, assetData, assetImage,<br/>assetPaths, assetDataPaths"]
   reg --> boot["main.ts boot<br/>loadImages() + loadFont()"]
   boot --> draw["drawing code reads images synchronously<br/>assetImage('props/well.png')"]
   meta -- "effects.json imported directly" --> fxts["game/fx.ts<br/>needs frame counts in Node too"]
@@ -283,6 +285,7 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Pause | Esc | Not in yet |
 | In a menu | WASD or arrows, Enter or Space or E to confirm, Esc to go back | Tap |
 | Dev overlay (dev build) | ` | |
+| Asset lab (dev build) | F2 opens it and goes back to the game | |
 
 The keys are placeholders until the controls are designed.
 
@@ -363,13 +366,52 @@ flowchart LR
 | `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `ui(input)`, `overlays()`, `fx()` |
 | The dev overlay (` key, dev build) | Collision boxes, exits and feet drawn over the world, plus where the game is and the last eight events |
 
+`npm run drive` also drives the [asset lab](#asset-lab): `lab <tab> [entry]` opens it (`lab close` leaves), `labstep <n>` advances it, `labview zoom=3 bg=dark dir=south` sets the view, and `labset <file> <path> <value>` tweaks a value. While the lab is open, `shot` saves the whole page with its panels.
+
 The player build has none of the hook. `src/dev/ascii.ts` holds the text map and the one-line summary.
+
+## Asset lab
+
+`src/dev/lab/`, dev build only. One screen to look at every sprite, character animation, spell effect and sound the game ships, and to tweak the numbers kept beside them. Open it with F2 or by adding `#lab` to the address (`#lab/fx/fireball-impact` opens one entry); F2 goes back to the game where it was left.
+
+![The asset lab on the Effects tab](media/lab.png)
+
+The lab names no asset. `catalogue.ts` sorts what the asset registry holds into four lists, so anything dropped under `assets/` shows up on the next build:
+
+| Tab | Lists | Found by |
+| --- | --- | --- |
+| Sprites | Every PNG, by folder. A folder heading shows the whole folder at once | The file extension |
+| Animations | Each clip of each character sheet, in all its directions or one | A JSON file with a `cell` size and clips that name a `sheet` (the layout of `characters/mage/mage.json`) |
+| Effects | Each entry of the effect table | JSON entries with `file`, `frameWidth`, `frameHeight` and `frames`, that `game/fx.ts` also knows |
+| Sounds | Each entry of a sound table, and each audio file no table names | JSON entries whose `file` or `files` name audio, and `.mp3`, `.ogg`, `.wav` paths in the registry |
+
+```mermaid
+flowchart LR
+  reg["engine/assets.ts<br/>assetPaths, assetDataPaths, assetData"] --> cat["catalogue.ts<br/>buildCatalogue: sprites, clips, effects, sounds"]
+  cat --> scene["LabScene (lab.ts)<br/>draws on the game canvas"]
+  cat --> panels["Side panels (DOM)<br/>lists, view controls, settings"]
+  panels -- "setAt: edits the object in place" --> json["the JSON objects the game reads<br/>effects.json, mage.json"]
+  json --> scene
+  json -. "same objects" .-> game["PlayScene, game/fx.ts"]
+  panels -- "POST /__lab/save" --> save["scripts/labSave.ts<br/>npm run dev only"]
+  save -- "formatLike: same layout, one-line diff" --> disk["assets/**/*.json"]
+  panels -- "Copy JSON" --> clip["clipboard, on a built page"]
+  hook["window.runesteadLab<br/>npm run drive: lab, labstep, labview, labset"] --> scene
+```
+
+- `LabScene` is a `Scene` like the play scene, so it draws on the same canvas at whole-pixel zoom. Effects are drawn by the game's own `drawFrame` and `fxFrame`, so what the lab shows is what play shows. Character frames come from `clipFrame` in the catalogue, which repeats the arithmetic of `PlayScene.drawMage`; `tests/lab.ts` holds the two together.
+- An effect can be played with the mage standing in (feet or staff tip on the anchor), flipped, turned, slowed, stepped a frame at a time, and with other effects playing along in step (the cast circle's two layers). Marks show the anchor, the feet point and the frame box.
+- The settings panel is built from the entry's own fields: every number, switch and text gets an input. A field another stream adds (a scale, a volume) appears with no change here. A tweak is written into the object the game already holds, so it also shows in play until the page reloads. A tweak that makes an effect's layout run off its sheet is called out.
+- Saving: under `npm run dev`, "Save to file" posts the whole JSON file to `/__lab/save` and `scripts/labSave.ts` rewrites it in the layout it already had, so the diff is the tweak. The endpoint writes only JSON files that already exist under `assets/`. A built page has no server, so there the button is off and "Copy JSON" gives the file's text.
+- The Sounds tab plays files with a plain `Audio` element, at the `volume` and `rate` a sound's table entry gives it, and not through a game sound engine. It is untried with real audio: no sound is in `assets/` yet.
+- What is not editable: anything kept in code and not in a JSON asset (the one-frame villagers' and monsters' feet point in `play.ts`, the content tables in `src/game/data/`), and colours or scale, which no asset has a field for.
+- `window.runesteadLab` is the lab's hook: `open(tab, entry)`, `close()`, `isOpen()`, `list(tab)`, `step(n)`, `view({...})`, `set(file, path, value)`, `dirty()`, `save(file)`, `state()`.
 
 ## Build and publish
 
 | Command | Output |
 | --- | --- |
-| `npm run dev` | Vite dev server with live reload |
+| `npm run dev` | Vite dev server with live reload. Also the only way of running the game in which the asset lab can save tweaks to disk (`scripts/labSave.ts`, a Vite plugin that exists only in the dev server) |
 | `npm run build` | Type-check, then `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off (`--mode prod`) |
 | `npm run tiles` | Rebuild `assets/tiles/` from `art-src/tiles/` (Python with Pillow) |
@@ -389,8 +431,10 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
 | `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files) |
+| `tests/lab.ts` | The asset lab's catalogue against the real `assets/`: every PNG, mage clip and effect is listed, every frame the lab draws is inside its sheet, made-up sound tables and character sheets are picked up, tweaks keep object identity and undo, every JSON asset is written back byte for byte and a tweak is a one-line diff, the save endpoint refuses anything but existing JSON under `assets/`. Two properties: written JSON always parses back to the data, and any run of tweaks can be undone |
 | `tests/properties.ts` | Property tests, below |
 | `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, real key presses walk and pause |
+| `tests/labBrowser.ts` | Also `npm run test:e2e`: F2 opens the lab over the game, it lists every asset in the build, every effect, clip and sprite folder draws, a tweak by hook and by typing changes the picture at once and can be undone, tweaks survive closing the lab, `#lab/...` opens one entry, and the player build has no lab |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
 

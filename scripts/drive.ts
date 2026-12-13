@@ -13,6 +13,11 @@
 //   ui <what>        one menu input: confirm, cancel, up, down, left, right
 //   tap <x> <y>      tap a point of the screen, in game pixels
 //   debug            toggle the dev overlay (collision boxes, state, recent events)
+//   lab <tab> [key]  open the asset lab on a tab (sprites, anims, fx, sounds) and an entry; `lab close` leaves it
+//   labstep <n>      advance the lab n steps
+//   labview <k=v>... lab view settings, e.g. `labview zoom=3 bg=dark dir=south stand=staff`
+//   labset <file> <path> <value>   tweak a value, e.g. `labset fx/effects.json effects.fireball-shot.fps 20`
+// While the lab is open, `shot` saves the whole page, panels included.
 //
 // The game's own clock is stopped while a script runs, so every run with the same seed gives the same result.
 // tests/e2e.ts uses openGame() from this file.
@@ -22,7 +27,9 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 
-const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'ui', 'tap', 'debug'];
+const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'ui', 'tap', 'debug', 'lab', 'labstep', 'labview', 'labset'];
+/** "20" is a number, "true" a switch, anything else text. */
+const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
 
 export interface Game {
   browser: Browser;
@@ -55,7 +62,11 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
   const hook = <T>(fn: (r: any) => T): Promise<T> => page.evaluate(`(${fn.toString()})(window.runestead)`) as Promise<T>;
   // two frames, so the canvas shows the state after the last step
   const settle = (): Promise<void> => page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
-  const shot = async (path: string): Promise<void> => { await settle(); await page.locator('#game').screenshot({ path }); };
+  const shot = async (path: string): Promise<void> => {
+    await settle();
+    if (await page.evaluate(() => !!(window as any).runesteadLab?.isOpen())) await page.screenshot({ path });
+    else await page.locator('#game').screenshot({ path });
+  };
 
   async function run(script: string): Promise<string[]> {
     const out: string[] = [];
@@ -67,7 +78,7 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       out.push(...await page.evaluate(s => (window as any).runestead.run(s) as string[], text));
     };
     for (const line of script.split(/[;\n]/).map(s => s.trim()).filter(Boolean)) {
-      const [cmd, a, b] = line.split(/\s+/);
+      const [cmd, a, b, ...more] = line.split(/\s+/);
       if (!DRIVER_ONLY.includes(cmd)) { pending.push(line); continue; }
       await flush();
       if (cmd === 'shot') {
@@ -80,6 +91,13 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       else if (cmd === 'pause') await hook(r => r.pause());
       else if (cmd === 'debug') await hook(r => r.debug());
       else if (cmd === 'ui') await page.evaluate(k => (window as any).runestead.ui({ [k]: true }), a);
+      else if (cmd === 'lab') {
+        if (a === 'close') await page.evaluate(() => (window as any).runesteadLab.close());
+        else await page.evaluate(([tab, key]) => (window as any).runesteadLab.open(tab, key), [a, b]);
+        out.push(JSON.stringify(await page.evaluate(() => (window as any).runesteadLab.state())));
+      } else if (cmd === 'labstep') await page.evaluate(n => (window as any).runesteadLab.step(n), Number(a ?? 1));
+      else if (cmd === 'labview') await page.evaluate(o => (window as any).runesteadLab.view(o), Object.fromEntries([a, b, ...more].filter(Boolean).map(kv => { const [k, v] = kv.split('='); return [k, k === 'along' ? v.split(',') : value(v)]; })));
+      else if (cmd === 'labset') await page.evaluate(([file, path, v]) => (window as any).runesteadLab.set(file, path, v), [a, b, value(more.join(' '))] as [string, string, number | boolean | string]);
       else if (cmd === 'tap') await page.evaluate(p => (window as any).runestead.ui({ tap: p }), { x: Number(a), y: Number(b) });
     }
     await flush();
@@ -99,7 +117,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const game = await openGame({ seed, width, height, file });
   try {
     for (const line of await game.run(args.join(' '))) console.log(line);
-    console.log(await game.hook(r => r.describe()));
+    // the last line says where the game is; a script that ends in the lab has no game running to describe
+    if (!await game.page.evaluate(() => !!(window as any).runesteadLab?.isOpen())) console.log(await game.hook(r => r.describe()));
     if (game.errors.length) { console.error(`page errors:\n${game.errors.join('\n')}`); process.exitCode = 1; }
   } finally {
     await game.close();

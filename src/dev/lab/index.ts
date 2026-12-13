@@ -1,0 +1,78 @@
+// Opening and closing the asset lab (lab.ts), and `window.runesteadLab`, the hook that lets a script or the
+// console drive it. Dev build only: main.ts calls installLab() behind the DEV_TOOLS flag.
+//
+//   F2                 open the lab, or go back to the game
+//   #lab               open the page straight in the lab; #lab/fx/fireball-impact opens one entry
+import { getScene, setScene, type Scene } from '../../scenes/scene';
+import { LabScene, TABS, type Tab } from './lab';
+
+let lab: LabScene | null = null;
+/** The scene the lab was opened over. */
+let under: Scene | null = null;
+
+const isTab = (v: unknown): v is Tab => TABS.includes(v as Tab);
+const isOpen = (): boolean => lab !== null && getScene() === lab;
+
+function writeHash(): void {
+  if (!lab) return;
+  history.replaceState(null, '', `#lab/${lab.tab}/${encodeURIComponent(lab.pick[lab.tab])}`);
+}
+
+export function openLab(tab?: string, key?: string): void {
+  // one LabScene for the life of the page, so tweaks and the "as it was" copies survive closing and reopening
+  lab ??= new LabScene(closeLab, writeHash);
+  if (!isOpen()) {
+    under = getScene();
+    setScene(lab);
+    lab.show();
+  }
+  lab.select(isTab(tab) ? tab : lab.tab, key);
+}
+
+export function closeLab(): void {
+  if (!lab || !isOpen()) return;
+  lab.hide();
+  if (under) setScene(under);
+  history.replaceState(null, '', location.pathname + location.search);
+  document.getElementById('game')?.focus();
+}
+
+export function installLab(): void {
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'F2') return;
+    e.preventDefault();
+    if (isOpen()) closeLab(); else openLab();
+  });
+  const hook = {
+    /** Open the lab, on a tab ('sprites', 'anims', 'fx', 'sounds') and an entry of it. */
+    open: openLab,
+    close: closeLab,
+    isOpen,
+    /** The keys a tab lists (folders of sprites end in "/*"). */
+    list(tab: Tab): string[] { lab ??= new LabScene(closeLab, writeHash); return lab.items(tab).map(i => i.key); },
+    /** Advance the lab n steps, for when the game's clock is stopped (window.runestead.manual()). */
+    step(n = 1): void { for (let i = 0; i < n; i++) lab?.update(); },
+    /** View settings: runesteadLab.view({ zoom: 3, bg: 'dark', paused: true, speed: 0.5, dir: 'south' }). */
+    view(o: Partial<Pick<LabScene, 'zoom' | 'bg' | 'paused' | 'speed' | 'dir' | 'grid' | 'marks' | 'stand' | 'flip' | 'angle' | 't'>> & { along?: string[] }): void {
+      if (!lab) return;
+      const { along, ...rest } = o;
+      Object.assign(lab, rest);
+      if (along) lab.along = new Set(along);
+      lab.refresh();
+    },
+    /** Tweak one value: runesteadLab.set('fx/effects.json', 'effects.fireball-shot.fps', 20). */
+    set(json: string, path: string, value: number | boolean | string): void { lab?.set(json, path, value); lab?.refresh(); },
+    /** Unsaved tweaks, by file. */
+    dirty: (): Record<string, string[]> => lab?.dirty() ?? {},
+    /** Write a file back through the dev server (npm run dev). */
+    save: (json: string): Promise<boolean> => lab?.save(json) ?? Promise.resolve(false),
+    state: (): object => (lab ? { open: isOpen(), tab: lab.tab, pick: lab.pick[lab.tab], t: lab.t, canSave: lab.canSave } : { open: false }),
+  };
+  (window as unknown as { runesteadLab: typeof hook }).runesteadLab = hook;
+  const fromHash = (): void => {
+    const m = /^#lab(?:\/(\w+))?(?:\/(.+))?$/.exec(location.hash);
+    if (m) openLab(m[1], m[2] && decodeURIComponent(m[2]));
+  };
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+}
