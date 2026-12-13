@@ -99,6 +99,6 @@ assert.throws(() => parseScript('jump 3'), /unknown command/);
 assert.throws(() => parseScript('walk sideways 3'), /not a direction/);
 assert.throws(() => parseScript('wait soon'), /expected a number/);
 assert.throws(() => parseScript('hint nonsense'), /no spell/);
-assert.match(describe(newWorld()), /^step 0 \| town \| mage at 704,512/);
+assert.match(describe(newWorld()), /^step 0 \| day 1 6:00 AM \| town \| mage at 704,512/);
 
 console.log('world ok');

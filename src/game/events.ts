@@ -45,6 +45,8 @@ export type GameEvent =
   | { type: 'spell-discovered'; spell: string }
   | { type: 'spell-hinted'; spell: string }
   // day loop and save (stream B)
+  | { type: 'day-ended'; day: number; reason: 'slept' | 'passed-out'; minutes: number; gold: number; xp: number }
+  | { type: 'day-started'; day: number; late: boolean }
   // villagers and talk (stream C)
   | { type: 'talk'; villager: string; line: string; request?: string; about?: 'thanks' | 'sorry' | 'ask' | 'remind' }
   | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
