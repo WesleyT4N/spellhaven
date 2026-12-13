@@ -8,7 +8,7 @@ import { alive, vecOf, type Actor } from './actors';
 import { exitAt, roomNear, type Area } from './area';
 import { AREAS, areaOf } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
-import { newDefense, stepDefense, type DefenseState } from './defense';
+import { newDefense, nightOn, stepDefense, type DefenseState } from './defense';
 import type { GameEvent } from './events';
 import { stepHitPause } from './hitFeel';
 import type { Intent } from './intent';
@@ -87,9 +87,9 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   readRunes(world, intent, events);     // A: rune presses
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
+  stepDefense(world, intent, events);   // I: placing defenses, traps and wards firing, the night's waves (before the monsters, so their hits are read this step)
   stepVillagers(world, events);         // C
   stepMonsters(world, events);          // E
-  stepDefense(world, events);           // I: wards, traps and waves
   stepInteract(world, intent, events);  //    what the interact key reached
   stepTalk(world, events);              // C: a villager it reached says a line
   stepBag(world, intent, events);       // D: gathering
@@ -130,7 +130,7 @@ function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
 function stepExits(world: World, events: GameEvent[]): void {
   const m = world.mage;
   const exit = exitAt(areaHere(world), m.x, m.y);
-  if (!exit || !AREAS[exit.to]) return;
+  if (!exit || !AREAS[exit.to] || nightOn(world)) return; // I: nobody leaves the town on the defense night
   const from = m.area;
   m.area = exit.to;
   // somebody may be standing where the road comes in: arrive beside them, not inside them

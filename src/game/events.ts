@@ -15,9 +15,10 @@ export type FizzleReason = 'empty' | 'unknown' | 'mana';
 /**
  * Why something the player asked for at the store, the bench or from the bag did not happen: not standing at it,
  * the store is shut, too little gold, not enough of an item, the bench is not repaired (or already is), a brew is
- * already on, nothing is ready, nothing to restore, the mage is busy, or there is no such thing.
+ * already on, nothing is ready, nothing to restore (or no room for more), the mage is busy, there is no such thing, or
+ * (a defense) it cannot stand on that spot.
  */
-export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown';
+export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown' | 'spot';
 
 export type GameEvent =
   // casting and spells
@@ -45,7 +46,7 @@ export type GameEvent =
   | { type: 'spell-discovered'; spell: string }
   | { type: 'spell-hinted'; spell: string }
   // day loop and save (stream B)
-  | { type: 'day-ended'; day: number; reason: 'slept' | 'passed-out'; minutes: number; gold: number; xp: number }
+  | { type: 'day-ended'; day: number; reason: 'slept' | 'passed-out' | 'defended' | 'overrun'; minutes: number; gold: number; xp: number }
   | { type: 'day-started'; day: number; late: boolean }
   // villagers and talk (stream C)
   | { type: 'talk'; villager: string; line: string; request?: string; about?: 'thanks' | 'sorry' | 'ask' | 'remind' }
@@ -81,6 +82,21 @@ export type GameEvent =
   | { type: 'quick-set'; slot: number; item: string }
   | { type: 'act-refused'; act: Act['kind']; reason: RefuseReason }
   // defense night (stream I)
+  | { type: 'defenses-unlocked' }
+  | { type: 'defense-placed'; id: string; ward: string; x: number; y: number }
+  | { type: 'defense-lifted'; id: string; ward: string; x: number; y: number; refund: boolean }
+  | { type: 'defense-fired'; id: string; ward: string; x: number; y: number; left: number }
+  | { type: 'defense-spent'; id: string; ward: string; x: number; y: number }
+  | { type: 'actor-slowed'; actor: string; source: string; steps: number; x: number; y: number }
+  | { type: 'bell-rang'; day: number }
+  | { type: 'villager-sheltered'; villager: string; x: number; y: number }
+  | { type: 'night-started'; day: number }
+  | { type: 'wave-started'; wave: number; of: number }
+  | { type: 'monster-arrived'; actor: string; row: string; gate: string; x: number; y: number }
+  | { type: 'monster-fled'; actor: string; row: string; x: number; y: number }
+  | { type: 'barrier-raised'; id: string; x: number; y: number; across: boolean }
+  | { type: 'barrier-broken'; id: string; x: number; y: number; across: boolean }
+  | { type: 'night-ended'; day: number; result: 'won' | 'lost'; killed: number; innHp: number; reward: Reward; lostGold: number; hurt: string[]; died: string[] }
   ;
 
 export type EventType = GameEvent['type'];

@@ -406,6 +406,22 @@
   "icon_pie": {
    "w": 11,
    "h": 8
+  },
+  "icon_ward_trap": {
+   "w": 12,
+   "h": 12
+  },
+  "icon_ward_frost": {
+   "w": 10,
+   "h": 12
+  },
+  "icon_ward_barrier": {
+   "w": 14,
+   "h": 12
+  },
+  "touch_defenses": {
+   "w": 31,
+   "h": 33
   }
  }
 }

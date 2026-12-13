@@ -1,0 +1,125 @@
+// How the defense night looks: the defenses standing in the town, a raised barrier, the frost on a slowed monster,
+// the effects for what the defenses do, and the HUD's panel for the night (the inn's health bar, the wave, and
+// on the day itself how long until dusk). Reads the World and draws; it holds no state. The sprites are laid out
+// by assets/defenses/defenses.json.
+import { assetData, assetImage } from '../engine/assets';
+import { cell, H, view, type Ctx } from '../engine/gfx';
+import { touchActive } from '../engine/input';
+import type { Actor } from '../game/actors';
+import { STEP_HZ } from '../game/clock';
+import { wardRow } from '../game/data/wards';
+import { WAVE_COUNT } from '../game/data/waves';
+import { DEFENSE, INN_DOOR, innHealth, minutesToNight, TOWN, type Placed } from '../game/defense';
+import type { GameEvent } from '../game/events';
+import { EFFECTS, spawnFx, type Fx } from '../game/fx';
+import { clockText } from '../game/time';
+import { stateHere, type World } from '../game/world';
+import { timeText } from './overlays/bench';
+import { kitColor, kitSprite, label, panel } from './ui';
+
+/** assets/defenses/defenses.json: one strip of frames per look; a sheet with `rows` has one row per state. */
+interface Look { file: string; w: number; h: number; frames: number; fps: number; foot: [number, number]; rows?: number }
+interface DefenseSheet { sprites: Record<string, Look> }
+const look = (name: string): Look | undefined => assetData<DefenseSheet>('defenses/defenses.json')?.sprites[name];
+
+function drawLook(c: Ctx, name: string, x: number, y: number, t: number, row = 0): void {
+  const s = look(name);
+  if (!s) return;
+  const frame = Math.floor(t * s.fps / STEP_HZ) % s.frames;
+  cell(c, s.file, frame * s.w, Math.min(row, (s.rows ?? 1) - 1) * s.h, s.w, s.h, Math.round(x) - s.foot[0], Math.round(y) - s.foot[1]);
+}
+
+const raised = (world: World, p: Placed): boolean => world.areas[TOWN].actors.some(a => a.id === p.id);
+
+/** Under the characters: trap runes glowing on the ground (fewer embers as its bursts are used), and barriers still asleep. */
+export function drawDefensesGround(c: Ctx, world: World): void {
+  if (world.mage.area !== TOWN) return;
+  for (const p of world.defense.placed) {
+    const row = wardRow(p.ward);
+    if (row?.kind === 'trap') drawLook(c, 'trap', p.x, p.y, world.step, row.charges - p.charges);
+    else if (row?.kind === 'barrier' && !raised(world, p)) drawLook(c, p.across ? 'barrier-seed' : 'barrier-seed-along', p.x, p.y, world.step);
+  }
+}
+
+/** The frost wards, which stand up and so are drawn in order with the characters. */
+export function wardsStanding(world: World): Placed[] {
+  return world.mage.area === TOWN ? world.defense.placed.filter(p => wardRow(p.ward)?.kind === 'ward') : [];
+}
+/** One frost ward: bright, or dim once most of its pulses are spent. */
+export function drawWard(c: Ctx, world: World, p: Placed): void {
+  const row = wardRow(p.ward);
+  drawLook(c, 'ward', p.x, p.y, world.step, row && p.charges * 3 <= row.charges ? 1 : 0);
+}
+
+/** A raised barrier, with a health bar once it is hurt. The inn's door is part of the inn's picture: nothing is drawn for it. */
+export function drawDefenseActor(c: Ctx, a: Actor): void {
+  if (a.id === INN_DOOR.id) return;
+  const name = a.row === 'barrier' ? 'barrier' : 'barrier-along', s = look(name);
+  // the roots thin out as it is broken down: whole, cracked, nearly through
+  const worn = a.hp > a.maxHp * 0.66 ? 0 : a.hp > a.maxHp * 0.33 ? 1 : 2;
+  drawLook(c, name, a.x, a.y + a.feet.halfD, 0, worn);
+  if (a.hp >= a.maxHp || !s) return;
+  const x = Math.round(a.x) - 12, y = Math.round(a.y + a.feet.halfD) - s.foot[1] - 5;
+  c.fillStyle = kitColor('ink');
+  c.fillRect(x - 1, y - 1, 26, 5);
+  c.fillStyle = kitColor('good', '#2f8a4a');
+  c.fillRect(x, y, Math.ceil(24 * a.hp / a.maxHp), 3);
+}
+
+/** Over the characters: frost clinging to every monster a ward has slowed. */
+export function drawSlowed(c: Ctx, world: World): void {
+  const d = EFFECTS['slowed'], img = assetImage(d.file);
+  if (!img) return;
+  for (const a of stateHere(world).actors) {
+    if (a.kind !== 'monster' || !world.monsters.brains[a.id]?.slow) continue;
+    const f = Math.floor(world.step * d.fps / STEP_HZ) % d.frames;
+    c.drawImage(img, (f % d.columns) * d.frameWidth, Math.floor(f / d.columns) * d.frameHeight, d.frameWidth, d.frameHeight,
+      Math.round(a.x) - d.anchor[0], Math.round(a.y) - d.anchor[1], d.frameWidth, d.frameHeight);
+  }
+}
+
+/** Start the effects a step's events call for. */
+export function defenseFx(list: Fx[], events: readonly GameEvent[]): void {
+  for (const e of events) {
+    if (e.type === 'defense-placed') spawnFx(list, 'ward-set', e.x, e.y);
+    else if (e.type === 'defense-lifted') spawnFx(list, 'death-puff', e.x, e.y);
+    else if (e.type === 'defense-fired') spawnFx(list, e.ward === 'trap' ? 'trap-burst' : 'ward-pulse', e.x, e.y);
+    else if (e.type === 'defense-spent') spawnFx(list, 'death-puff', e.x, e.y);
+    else if (e.type === 'barrier-raised') spawnFx(list, e.across ? 'barrier-rise' : 'barrier-rise-along', e.x, e.y);
+    else if (e.type === 'barrier-broken') spawnFx(list, e.across ? 'barrier-break' : 'barrier-break-along', e.x, e.y);
+    else if (e.type === 'monster-arrived') spawnFx(list, 'gate-smoke', e.x, e.y);
+    else if (e.type === 'monster-fled') spawnFx(list, 'gate-smoke', e.x, e.y);
+  }
+}
+
+// --- the HUD -------------------------------------------------------------------------------------------------
+
+/** Top middle; with touch buttons on screen it moves left on a narrow screen, clear of the menu buttons. */
+const hudBox = (): { x: number; y: number; w: number; h: number } =>
+  ({ x: Math.min(Math.round(view.w / 2) - 90, touchActive() ? view.w - 375 : Infinity), y: 8, w: 180, h: 42 });
+
+/** The night's panel, top middle: the inn's health bar while the night is on; on its day, a note of when dusk comes. */
+export function drawNightHud(c: Ctx, world: World): void {
+  const inn = innHealth(world), b = hudBox();
+  if (inn) {
+    panel(c, 'panel_parchment', b);
+    panel(c, 'bar_frame_10', { x: b.x + 10, y: b.y + 24, w: b.w - 20, h: 10 });
+    const share = Math.max(0, Math.min(1, inn.hp / inn.max));
+    const img = assetImage(kitSprite(`bar_fill_${share > 0.5 ? 'good' : 'hp'}_6`)), w = Math.round((b.w - 24) * share);
+    if (img && w > 0) c.drawImage(img, 0, 0, 4, 6, b.x + 12, b.y + 26, w, 6);
+  } else if (minutesToNight(world) !== null) panel(c, 'panel_parchment_flat', { x: b.x, y: b.y, w: b.w, h: 22 });
+}
+
+export function drawNightText(c: Ctx, world: World): void {
+  const n = world.defense.night, b = hudBox(), mid = b.x + b.w / 2, left = minutesToNight(world);
+  if (n) {
+    label(c, 'The inn', b.x + 10, b.y + 18);
+    label(c, n.wave ? `Wave ${n.wave} of ${WAVE_COUNT}` : 'Night falls', b.x + b.w - 10, b.y + 18, { align: 'right', color: 'text_muted' });
+    if (n.phase !== 'fight') {
+      label(c, n.phase === 'won' ? 'The inn held!' : 'The inn has fallen', view.w / 2, H / 2 - 24, { size: 48, align: 'center', outline: true, color: n.phase === 'won' ? 'highlight' : 'hp' });
+      label(c, n.phase === 'won' ? 'The monsters slink back into the woods.' : 'The night is lost.', view.w / 2, H / 2, { align: 'center', outline: true });
+    }
+  } else if (left !== null) {
+    label(c, world.time.minutes >= DEFENSE.bell ? `Night falls in ${timeText(left)}` : `Monsters come at ${clockText(DEFENSE.start)}`, mid, b.y + 15, { align: 'center' });
+  }
+}

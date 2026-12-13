@@ -58,6 +58,7 @@ export function installDevHook(): void {
     bag(): void { dev.manual = true; play().step(controls({ bag: true })); },
     /** One step with the request log key pressed (opens the log, or closes it). */
     requests(): void { dev.manual = true; play().step(controls({ requests: true })); },
+    defenses(): void { dev.manual = true; play().step(controls({ defenses: true })); },
     /** One step of menu input for the top overlay: runestead.ui({ confirm: true }) or ({ tap: { x, y } }). */
     ui(input: Partial<UiInput>): void {
       dev.manual = true;

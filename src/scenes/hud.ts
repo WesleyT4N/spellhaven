@@ -7,6 +7,8 @@ import { brewLeft } from '../game/alchemy';
 import { countItem } from '../game/bag';
 import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
+import { DEFENSES_UNLOCK } from '../game/defense';
+import { unlocked } from '../game/progress';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { assetImage } from '../engine/assets';
@@ -68,11 +70,15 @@ function drawPurseText(c: Ctx, world: World): void {
 
 /** The menu buttons, bottom right with a keyboard: the symbol of each menu and the key that opens it. They are
  *  the same three sprites the touch controls use for their menu buttons. Keep the keys in step with controls.ts. */
-const MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
+const BASE_MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
   { sprite: 'touch_book', key: 'G' }, { sprite: 'touch_bag', key: 'B' }, { sprite: 'touch_requests', key: 'J' }, { sprite: 'touch_pause', key: 'Esc' },
 ];
+/** The defenses button joins them, on the left, once the mage can set defenses. */
+const DEFENSES_KEY = { sprite: 'touch_defenses', key: 'C' };
+const menuKeys = (world: World): ReadonlyArray<{ sprite: string; key: string }> =>
+  (unlocked(world, DEFENSES_UNLOCK) ? [DEFENSES_KEY, ...BASE_MENU_KEYS] : BASE_MENU_KEYS);
 const MENU_GAP = 40;
-const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - i) * MENU_GAP;
+const menuX = (i: number, n: number): number => view.w - 10 - 31 - (n - 1 - i) * MENU_GAP;
 const MENU_Y = H - 56;
 const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ? 24 : 14);
 /** The play keys, bottom left with a keyboard: walk, cast, dodge and use. They are hints and not menus, so
@@ -130,8 +136,9 @@ export function drawHud(c: Ctx, world: World): void {
   }
 
   if (!touch) {
-    MENU_KEYS.forEach((m, i) => {
-      const x = menuX(i), w = keycapW(m.key);
+    const menu = menuKeys(world);
+    menu.forEach((m, i) => {
+      const x = menuX(i, menu.length), w = keycapW(m.key);
       icon(c, m.sprite, x, MENU_Y);
       panel(c, 'keycap', { x: x + 15 - w / 2, y: MENU_Y + 34, w, h: 12 });
     });
@@ -169,7 +176,8 @@ export function drawHudText(c: Ctx, world: World): void {
   }
   // the rune keys, and the key on each menu button's keycap
   RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
-  MENU_KEYS.forEach((m, i) => label(c, m.key, menuX(i) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
+  const menu = menuKeys(world);
+  menu.forEach((m, i) => label(c, m.key, menuX(i, menu.length) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
   c.globalAlpha = PLAY_ALPHA;
   PLAY_KEYS.forEach((k, i) => label(c, k.key, PLAY_X + 15, playY(i) + 9, { size: 12, outline: true }));
   c.globalAlpha = 1;

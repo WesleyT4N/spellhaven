@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at 60e8192 (2026-12-13).
+How the game is put together, one section per system. Describes `main` at a9a6e7b (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -22,6 +22,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Requests](#requests)
 - [Spells and the effect pipeline](#spells-and-the-effect-pipeline)
 - [Monsters](#monsters)
+- [The defense night](#the-defense-night)
 - [Hit feel and the knockout](#hit-feel-and-the-knockout)
 - [Content tables](#content-tables)
 - [Input and controls](#input-and-controls)
@@ -104,16 +105,16 @@ flowchart LR
 | `src/game/villagers.ts` | Villagers: their routes through the day, talking, friendship, injury and death |
 | `src/game/requests.ts` | Requests: which are open, taking one, counting what was asked for, paying out, and what a villager says about theirs |
 | `src/game/tower.ts`, `store.ts`, `alchemy.ts`, `consume.ts` | `tower.ts` holds `world.tower` and `stepTower`, which carries out what a menu asked for; the store's trades; the bench's repair and brewing; eating, drinking and the quick slots |
-| `src/game/defense.ts` | The one system still to be built. It holds its slot of the World and its line in the step order, and does nothing yet |
-| `src/game/data/` | Content tables: `runes`, `spells`, `items`, `plants`, `monsters`, `villagers`, `requests`, `recipes`, `repairs`, `wards` |
-| `src/scenes/` | `scene.ts` (the `Scene` interface), `title.ts` (the title screen), `play.ts` (the play scene and camera), `hud.ts`, `day.ts` (the time-of-day tint and the clock), `controls.ts` (keys and touch to `Intent`), `touch.ts` (where the touch buttons sit and which one a finger is on), `worldFx.ts` (events to effects), `notes.ts` (pickup notes), `monsterView.ts` (monsters, warning rings, globs), `hitFeelView.ts` (screen kick, flashes, recoil, sparks, damage numbers), `towerView.ts` (the bench's sprite and what rises from its cauldron), `sound.ts` (events to sounds and music), `toasts.ts` (events to lines of text at the top of the screen), `requestView.ts` (props a request has changed, the fallen tree, the marks over villagers and the board, the HUD's request tracker), `requestText.ts` (a request's reward in words), `saving.ts` (the save slot), `menu.ts` (a column of buttons), `ui.ts` (parchment drawing helpers) |
-| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `bag.ts` (the bag screen), `grimoire.ts` (the spells found so far), `talk.ts` (the talk box), `requests.ts` (the request board and the request log), `store.ts` (the store's buy and sell screen), `bench.ts` (the alchemy bench's screen), `sleep.ts` (the question at the bed), `daySummary.ts` (the page between two days) |
+| `src/game/defense.ts` | The defense night: placing and taking back defenses, the way monsters walk to the inn, the evening the villagers shelter, the waves, and how the night is won and lost |
+| `src/game/data/` | Content tables: `runes`, `spells`, `items`, `plants`, `monsters`, `villagers`, `requests`, `recipes`, `repairs`, `wards`, `waves` |
+| `src/scenes/` | `scene.ts` (the `Scene` interface), `title.ts` (the title screen), `play.ts` (the play scene and camera), `hud.ts`, `day.ts` (the time-of-day tint and the clock), `controls.ts` (keys and touch to `Intent`), `touch.ts` (where the touch buttons sit and which one a finger is on), `worldFx.ts` (events to effects), `defenseView.ts` (the defenses, their effects and the night's panel), `notes.ts` (pickup notes), `monsterView.ts` (monsters, warning rings, globs), `hitFeelView.ts` (screen kick, flashes, recoil, sparks, damage numbers), `towerView.ts` (the bench's sprite and what rises from its cauldron), `sound.ts` (events to sounds and music), `toasts.ts` (events to lines of text at the top of the screen), `requestView.ts` (props a request has changed, the fallen tree, the marks over villagers and the board, the HUD's request tracker), `requestText.ts` (a request's reward in words), `saving.ts` (the save slot), `menu.ts` (a column of buttons), `ui.ts` (parchment drawing helpers) |
+| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `bag.ts` (the bag screen), `grimoire.ts` (the spells found so far), `talk.ts` (the talk box), `requests.ts` (the request board and the request log), `store.ts` (the store's buy and sell screen), `bench.ts` (the alchemy bench's screen), `sleep.ts` (the question at the bed), `daySummary.ts` (the page between two days), `defenses.ts` (the defenses screen) |
 | `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, the touch stick, taps), `audio.ts` (sound and music playback), `storage.ts` (text kept between visits) |
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
 | `src/dev/lab/` | The asset lab, dev build only: `catalogue.ts` (what it lists and how tweaks are written back, pure), `lab.ts` (the lab scene and its two side panels), `playground.ts` (the test ground's setup, pure), `dom.ts` (panel elements), `index.ts` (opening, closing, `window.runesteadLab`) |
 | `assets/` | Art, UI kit, fonts, sounds and music as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
-| `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews, and `requests/`, the PixelLab images the request props are built from, and `tower/`, the tower room's tiles and the eating clip's rows) |
-| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `title.py` (builds the title screen's logo, shine, sparkle and smoke sheets), `hitfx.py` (draws the hit effect sheets), `signs.py` (draws the building signs from `art-src/signs/blank.png`), `requestart.py` (builds the request props' looks from `art-src/requests/`, and draws five item icons and the requests menu button), `tower.py` (builds the round tower room's picture, the unmended bench from the mended one, the mage's eating clip and the alchemy effect sheets), `icons.py` (draws the store's item icons into the UI kit), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk) |
+| `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews, and `requests/`, the PixelLab images the request props are built from, and `tower/`, the tower room's tiles and the eating clip's rows, and `defenses/`, the frost crystal and the root wall) |
+| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `title.py` (builds the title screen's logo, shine, sparkle and smoke sheets), `hitfx.py` (draws the hit effect sheets), `signs.py` (draws the building signs from `art-src/signs/blank.png`), `requestart.py` (builds the request props' looks from `art-src/requests/`, and draws five item icons and the requests menu button), `tower.py` (builds the round tower room's picture, the unmended bench from the mended one, the mage's eating clip and the alchemy effect sheets), `icons.py` (draws the store's item icons into the UI kit), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk); `defenseart.py` (builds the defenses' sprites, their effect sheets and their icons from `art-src/defenses/`) |
 | `tests/` | Node tests for `src/game/` and for the sound choices in `src/scenes/sound.ts`, the asset lab's catalogue, the touch buttons' layout, property tests, and two browser tests, run with tsx |
 
 Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
@@ -169,7 +170,7 @@ The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide 
 | `monsters` | Each monster's brain (home, target, where its hit is aimed, knockback), the globs in the air, the hit-feel state (pause and slow-motion steps left, frozen steps so far, presses kept, knockout timer) and the `calm` switch | `monsters.ts`, `hitFeel.ts` |
 | `requests` | The day requests last saw, and per request that has opened: its status, whether the mage took it, a count for each thing it asks for, the day it opened and ended, and whether its villager has said their piece. Also the deeds done (see [Requests](#requests)) | `requests.ts` |
 | `tower` | The brew on the bench (recipe, the game minute it began and the one it is ready, whether it is ready) and the two quick slots | `tower.ts`, `alchemy.ts` |
-| `defense` | An empty slot | `defense.ts` |
+| `defense` | The defenses standing in the town, the night in progress (wave, monsters out, the inn's health), the villagers inside the inn, and the last night's result | `defense.ts` |
 
 The camera, the effects that are playing, the notes on screen and which overlay is open are not in the World. They belong to the play scene and are not saved.
 
@@ -183,8 +184,9 @@ flowchart TD
   t["stepTime<br/>the clock, going to bed, the change of day"] --> r["readRunes<br/>XP unlocks a rune, a rune key adds to the combination"]
   r --> m["stepMage<br/>walk with easing, dodge, start a cast or fizzle, finish a cast"]
   m --> s["stepSpells<br/>finished casts go off and are noted in the grimoire,<br/>shots move and land"]
-  s --> v["stepVillagers<br/>deaths, the morning's rest, walking their routes"]
-  v --> n["stepMonsters: think, move, strike, read the hits<br/>stepDefense (nothing yet)"]
+  s --> df["stepDefense<br/>day 5 unlocks, placing and taking back, traps and wards fire,<br/>the bell and the walk to the inn, dusk, the waves, the night's end"]
+  df --> v["stepVillagers<br/>deaths, the morning's rest, walking their routes"]
+  v --> n["stepMonsters: think, move, strike, read the hits"]
   n --> x["stepInteract<br/>what the interact key reached"]
   x --> k["stepTalk<br/>a villager it reached says a line"]
   k --> g["stepBag<br/>picks the gathering spot interact reached"]
@@ -230,14 +232,22 @@ On a frozen step `world.step` still counts up but nothing else changes; `liveSte
 | `area-changed` | The mage walked through an exit |
 | `granted` | `grant()` paid out a reward |
 | `gathered` | A gathering spot was picked (same step as its `interact` and `granted`) |
-| `day-ended`, `day-started` | The mage went to bed or passed out, and the next morning began (both in the same step, in that order) |
+| `day-ended`, `day-started` | The mage went to bed or passed out, or a defense night was over, and the next morning began (both in the same step, in that order) |
 | `bought`, `sold` | One item changed hands at the store, with the gold it cost or paid |
 | `repaired` | A tower repair was paid for (the `granted` that follows carries its unlock) |
 | `brew-started`, `brew-ready`, `brew-collected` | The bench took the ingredients; the game minute the brew is ready was reached (once); the mage took the potion |
 | `use-start`, `use-cancelled`, `item-used` | The mage began to eat or drink; a dodge broke it off and the item was kept; he finished and the item is gone (its effects land the same step) |
 | `mana-restored` | An effect gave an actor mana |
 | `quick-set` | An item was put in a quick slot |
-| `act-refused` | Something a menu or a quick slot asked for was turned down, with why: `far`, `closed`, `gold`, `items`, `locked`, `done`, `brewing`, `not-ready`, `full`, `busy` or `unknown` |
+| `act-refused` | Something a menu or a quick slot asked for was turned down, with why: `far`, `closed`, `gold`, `items`, `locked`, `done`, `brewing`, `not-ready`, `full`, `busy`, `spot` (a defense cannot stand there) or `unknown` |
+| `defenses-unlocked` | Day 5 began (or a later day, for a World that skipped it): defenses can be placed |
+| `defense-placed`, `defense-lifted` | A defense was set down and paid for; one was taken back, with whether its materials were refunded |
+| `defense-fired`, `defense-spent` | A trap burst or a ward pulsed, with the firings it has left; its last one was used and it is gone |
+| `actor-slowed` | An effect with `slow` reached a monster |
+| `bell-rang`, `villager-sheltered` | 6 PM on a defense day; a villager went into the inn |
+| `night-started`, `wave-started`, `monster-arrived`, `monster-fled` | Dusk on a defense day; a wave's first group is due; one of its monsters walked in at a gate; a monster left alive when the night was won ran off |
+| `barrier-raised`, `barrier-broken` | A root barrier came up (at dusk, or when placed mid-fight); monsters broke one down |
+| `night-ended` | The night was decided: `won` or `lost`, with the monsters beaten, the inn's health, the reward, the gold lost and the villagers hurt and killed. `day-ended` follows four seconds later with the reason `defended` or `overrun` |
 
 ## The day loop
 
@@ -257,7 +267,7 @@ The night is not a state the World is ever left in: `endDay` closes one day and 
 
 `stepTime` runs first in the step, so every other system can read `day-started` in the step it happens and do its morning work there (a counter that ticks down overnight, a villager going back to work). For the time of day they read `world.time` through `phaseOf` (day, evening from 6 PM, night from 9 PM). The week is derived from the day count: `dayOfWeek`, `weekOf`, `isDefenseDay` and `daysToDefense`, with the defense night on the seventh day. Days keep counting after day 7; nothing ends the week yet.
 
-Going to bed is an `Intent`: `sleep` is honoured only when a bed is within reach (`nearBed`). The player never presses it directly. Using the bed reports `interact`, the play scene opens the sleep question, and a yes puts `sleep` on the next step's intent.
+Going to bed is an `Intent`: `sleep` is honoured only when a bed is within reach (`nearBed`), and not at all on a defense day until its night is over (the bed says so). That day is ended by `defense.ts` instead, through the same `endDay`, with the reason `defended` or `overrun`. The player never presses it directly. Using the bed reports `interact`, the play scene opens the sleep question, and a yes puts `sleep` on the next step's intent.
 
 ```mermaid
 sequenceDiagram
@@ -482,7 +492,7 @@ A goal is built from these kinds, and `any` and `all` nest, so a request can hav
 | `items` | The mage talks to the villager with that many of the item in the bag; they are taken |
 | `defeat` | The named actor dies |
 | `push` | The named actor has been pushed that far in total |
-| `deed` | Another system called `noteDeed(world, name)`. The defense night's wards will; today only the dev command `deed` does |
+| `deed` | Another system called `noteDeed(world, name)`. Placing a defense within 240 pixels of a gate notes `ward-east-gate` or `ward-south-gate` (and the dev command `deed` notes anything) |
 | `any`, `all` | One of its parts is met; all of them are |
 
 ```mermaid
@@ -524,7 +534,7 @@ flowchart TD
 
 On screen: using the board in the square opens the request board (`overlays/requests.ts`), where confirm or a second tap takes the picked note. J opens the request log, which lists what he has taken with its hint and progress, and what has ended. The HUD lists up to three taken requests with their counts on the right, under the clock, and a mark floats over the board and over a villager with something to say.
 
-Still to come: Old Fen's request to ward the gates needs the defense night's wards to call `noteDeed`; fish and thorns can only be bought once the store exists (thorns also drop from Bramble Imps). Until the day loop lands the calendar stays on day 1, so only Wick's lantern can be reached without the dev command `day`.
+Old Fen's request to ward the gates is finished by placing a defense near each gate (see [The defense night](#the-defense-night)). Still to come: fish and thorns can only be bought once the store exists (thorns also drop from Bramble Imps). Until the day loop lands the calendar stays on day 1, so only Wick's lantern can be reached without the dev command `day`.
 
 Placeholders: every line, title, day, reward and count, where each prop stands, the cat's name, and the J key.
 
@@ -655,7 +665,8 @@ The wind-up is the warning that makes a hit fair. The monster stops, and where t
 - Monsters walk straight at their target with `moveActor` and slide along whatever is in the way. There is no path finding.
 - A hit knocks a monster back (more for a harder hit, less for a heavy monster) through `moveActor`, so it never ends up inside anything. A hit at or above the row's `poise` also staggers it and cancels its wind-up: a fireball interrupts an Imp or a Capling, not a Lantern Shade.
 - A monster that dies rolls its drops with the World's random numbers and pays them straight into the bag through `grant()`. That is a stand-in until drops lie on the ground to be picked up.
-- `spawnMonster(world, area, row, id, x, y)` adds one during play (for the defense night). `world.monsters.calm = true` (or `calm` in a script) makes them all stand still, for tests of other things.
+- A monster of the defense night has `march` set on its brain and follows different rules while it has nobody to fight: see [The defense night](#the-defense-night). A `slow` effect (the frost ward) sets `brain.slow`, and a slowed monster walks at 45% speed until it runs out.
+- `spawnMonster(world, area, row, id, x, y)` adds one during play (the defense night's waves use it). `world.monsters.calm = true` (or `calm` in a script) makes them all stand still, for tests of other things.
 - Where monsters start is a stand-in: three at the town's forest edge, and four in the forest's far clearing and south grove. Which appear where, and on which days, is not decided.
 
 Drawing is in `src/scenes/monsterView.ts`. Every action has its own strip of frames, described by `assets/monsters/<id>/<id>.json` (the same shape as the mage's sheet), and the clip shown follows the monster's state:
@@ -670,6 +681,61 @@ Drawing is in `src/scenes/monsterView.ts`. Every action has its own strip of fra
 | (removed from the World) | `death` | Once, by the scene: `remainsFromEvents` notes each `actor-died`, `drawRemains` plays the clip where it fell, then a dust puff and a fade. Like effects, these are never saved |
 
 Standing is the only clip shared between states, since noticing and catching its breath are both just standing. Monsters face south only for now. A slam or a glob also gets a warning ring on the ground at `brain.aim`, and a glob in the air is drawn on an arc over its shadow.
+
+## The defense night
+
+`src/game/defense.ts`, with the tables `data/wards.ts` and `data/waves.ts`. Decided in the design: night 7 is the defense night, it is lost when monsters break into the inn, the villagers shelter there, there are three defenses (a damage trap, a slowing ward, a barrier that blocks a path), day 5 unlocks them with the fourth rune and day 6 is for getting ready. Everything else here is a placeholder Claude picked, marked as such below.
+
+`world.defense` holds the defenses standing (`placed`), the night in progress (`night`, null on every other step), the villagers inside the inn (`sheltered`, their actors taken off the map), and the last night's day and result. `stepDefense` runs before the villagers and the monsters each step.
+
+```mermaid
+flowchart TD
+  d5["Day 5, first step<br/>defenses-unlocked, the last rune wakes"] --> prep["Days 5 to 7: the mage sets defenses<br/>intent.act place / lift"]
+  prep --> bell["Day 7, 6 PM: bell-rang<br/>villagers walk to the inn and go in"]
+  bell --> dusk["9 PM: night-started<br/>mage brought to town, exits shut,<br/>the inn's door becomes an actor, barriers rise"]
+  dusk --> waves["Waves by the clock<br/>monsters walk in at the gates and march on the inn"]
+  waves --> won{"all waves in and none left,<br/>or 12:40 AM reached?"}
+  waves --> lost{"the door at zero HP?"}
+  won -- yes --> w["won: reward, a heart from everyone,<br/>monsters left run off"]
+  lost -- yes --> l["lost: everyone inside is hurt (some die),<br/>a quarter of the gold is taken"]
+  w --> end["night-ended, then four seconds later<br/>endDay('defended' or 'overrun'): day 8, mage in the tower"]
+  l --> end
+```
+
+**Defenses.** A defense is a row of `data/wards.ts` and a `Placed` record: where it is, which way a barrier runs, and how many firings it has left. The defenses screen (`scenes/overlays/defenses.ts`, the C key or the crystal touch button, from day 5) asks through `intent.act`, like the store: `{ kind: 'place', ward }` sets one down 30 pixels in front of the mage and takes its cost from the bag; `{ kind: 'lift' }` takes back the nearest one within reach, and returns the cost if it has never fired. `placeRefusal` says why not: `locked`, `far` (not in the town), `busy`, `full` (eight stand already), `items`, or `spot` (the footprint must be clear ground, off water, exits and the inn's doorstep, and clear of other defenses). Placing one within 240 pixels of a gate notes the deed Old Fen's request waits for.
+
+| Defense | What it does |
+| --- | --- |
+| Ember trap | A rune on the ground. When a monster is within 16 pixels it lands its effect on every monster within 34, through `landEffect`, then rests 50 steps. Three bursts and it is gone |
+| Frost ward | A standing crystal. Once a second it lands a `slow` effect on every monster within 64 pixels that is up to something (a monster dozing where it lives does not wake it). Thirty pulses |
+| Root barrier | Nothing but a row of sprouts until dusk on the defense night, when it rises as an `obstacle` actor on the town's side with 90 HP, across the way the mage was facing when he set it. Monsters strike it like anything else, and a heal that reaches it mends it. Unbroken ones sink back in the morning and rise again next time. It blocks the mage and his shots too |
+
+Traps and wards work on any day, on any monster in the town.
+
+**The way to the inn.** Monsters of the night do not chase by line of sight; they follow a flow field. `buildField` runs Dijkstra outward from the inn's doorstep over half-tile cells (cells where a monster could not stand are closed) and stores each cell's walking distance. A cell under a raised barrier stays open but costs forty cells more, so the field leads round a barrier when there is a way round within about twenty tiles, and through it when there is none. `wayToInn(world, x, y)` is the neighbouring cell with the smallest distance (from a spot between cells, the nearest cell that has a way), and says when a barrier stands on it. Fields are cached by the set of barriers standing and are never saved.
+
+```mermaid
+flowchart LR
+  idle["A marching monster with nobody to fight<br/>marchOn()"] --> near{"someone on the town's side<br/>within half its notice distance?"}
+  near -- yes --> fight["fight them<br/>(gives up after 50 steps if it cannot get at them)"]
+  near -- no --> door{"the inn's door in reach?"}
+  door -- yes --> siege["strike the door"]
+  door -- no --> way["wayToInn"]
+  way -- "open ground" --> walk["walk to the next cell<br/>(sidestep someone in the way)"]
+  way -- "a barrier's cell" --> wall["strike that barrier"]
+```
+
+A brain with `march` set gets these rules in `monsters.ts` in place of the leash and the walk home; the rest of the state machine (notice, approach, wind-up, strike, recover, stagger) is the same, so the mage can fight, dodge and interrupt them as in the forest. A chaser's dash at the door that other monsters stood in the way of still lands, so a crowd at the door all count.
+
+**The evening.** At 6 PM on a defense day the bell rings and `stepVillagers` hands the villagers over (`sheltering`): `stepShelter` walks each one along the same flow field to the inn's door and takes them off the map into `sheltered`. While the mage is not in the town they go in at once. The bed refuses sleep all that day (`nightAhead`).
+
+**The night.** At 9 PM `beginNight` brings the mage to the town if he is elsewhere, puts anyone still outside into the inn, adds the inn's door as an `obstacle` actor on the town's side with 800 HP just inside the doorway, and raises the barriers. `stepExits` lets nobody leave while a night is on. `stepNight` then sends the rows of `data/waves.ts` by the clock: each row's monsters walk in one by one at its gate, 45 steps apart. The night is won when every wave has arrived and no monster of it is left, or at 12:40 AM with the door still standing; it is lost the moment the door reaches zero HP. Four seconds after it is decided, `endNight` clears the night's actors, lets the living villagers out and calls `endDay`, so the next morning starts like any other (and is saved).
+
+A save in the middle of the night holds all of it: the night's counters are in `world.defense.night`, and the door, the barriers and the monsters are ordinary actors with ordinary brains.
+
+On screen (`scenes/defenseView.ts`): the trap's rune and a sleeping barrier's sprouts lie on the ground, wards and raised barriers are sorted with the characters, a slowed monster wears frost, and a panel at the top of the screen shows the hours until dusk on the day and the inn's health bar and the wave on the night. The day summary has its own lines for a night held and a night lost. The sprites are laid out by `assets/defenses/defenses.json` and built by `scripts/defenseart.py`.
+
+Placeholders, none of them decided: every cost, charge, radius and HP in `wards.ts`; the waves, their times and the two gates; the bell at 6 PM, dusk at 9 PM and the end at 12:40 AM; the inn's 800 HP; eight defenses at once; the reward for winning (150 gold, 60 XP and 100 friendship points with every villager); what losing costs (20 HP to each villager inside, so one already badly hurt dies, and a quarter of the mage's gold); the knockout on the night (six seconds down, then up at the inn's door with half his HP, as often as it happens); day 5 unlocking whichever runes are still locked; the mage being fetched to the town at dusk; the C key. The night's balance has not been played by a person. Monsters appear at the gates in a puff of smoke; they do not walk in from off the map.
 
 ## Hit feel and the knockout
 
@@ -703,9 +769,9 @@ flowchart TD
 | Damage numbers | Look | Pop up in the UI font, larger for a higher tier, red when the mage is the one hurt |
 | Warnings | Rule and look | The wind-up state, with a ring on the ground where a slam or a glob will land |
 
-`noteHits` reads the step's `actor-hurt` events at the end of `stepMonsters`, so it sees spells and monster hits. Anything that lands damage later in the step (a ward in `stepDefense`) gets no `hit` event yet.
+`noteHits` reads the step's `actor-hurt` events at the end of `stepMonsters`, so it sees spells, monster hits and the defenses' traps (`stepDefense` runs earlier in the step). A trap's hit is a `hit` like any other but never pauses the game, since the mage neither dealt nor took it.
 
-**Knockout.** At zero HP the mage is not removed like other actors. `noteHits` drops his cast, reports `mage-down` and starts a 90-step timer; until it runs out `stepHitPause` hands the rest of the step an idle intent, and since he is not alive nothing targets him and he blocks nobody. Then he wakes with full HP at the area's start (or the nearest free ground) and `mage-woke` is reported. That is a placeholder: the design has him wake in the tower the next morning without some of what he gathered, which the day loop and the bag can do from `mage-woke`. He is drawn with his own `knockout` clip: he falls the way he was facing, once, and lies on its last frame until he wakes.
+**Knockout.** At zero HP the mage is not removed like other actors. `noteHits` drops his cast, reports `mage-down` and starts a 90-step timer; until it runs out `stepHitPause` hands the rest of the step an idle intent, and since he is not alive nothing targets him and he blocks nobody. Then he wakes with full HP at the area's start (or the nearest free ground) and `mage-woke` is reported. On a defense night the knockout is longer and he wakes by the inn with half his HP (`feel.downFor` holds how long this knockout lasts, for the falling clip). That is a placeholder: the design has him wake in the tower the next morning without some of what he gathered, which the day loop and the bag can do from `mage-woke`. He is drawn with his own `knockout` clip: he falls the way he was facing, once, and lies on its last frame until he wakes.
 
 ## Content tables
 
@@ -722,7 +788,8 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | `requests.ts` | The ten requests: who asks, when, the lines, the goal and its other solutions, the reward and hearts |
 | `recipes.ts` | Healing potion (2 herbs and a honey) and mana potion (2 redcaps and a moon salt), three game hours each. Placeholders |
 | `repairs.ts` | The one tower repair: the alchemy bench, for 40 gold, 3 herbs and 2 redcaps, which unlocks brewing. The cost is a placeholder |
-| `wards.ts` | The row shape only, no rows |
+| `wards.ts` | The three defenses: Ember trap (18 fire damage in a burst, three bursts), Frost ward (slows monsters within two tiles, thirty pulses) and Root barrier (a wall with 90 HP), each with its cost in items. Every number is a placeholder |
+| `waves.ts` | The two gates monsters come in by, and the night's five waves: which monster, how many, at which gate, how many game minutes after dusk. Placeholders |
 
 ## Input and controls
 
@@ -740,6 +807,7 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Grimoire | G opens and shuts it | The book button, top right, opens and shuts it (Close can be tapped too) |
 | Bag screen | B, and B or Esc to close it | The bag button, top right, opens and shuts it (tapping outside it closes it too) |
 | Request log | J opens and shuts it | The note button, top right, opens and shuts it (tapping outside it closes it too). The clock, and the HUD's list of taken requests under it, move down under the menu buttons |
+| Defenses screen (from day 5) | C opens and shuts it | The crystal button, top right, which appears once defenses are unlocked |
 | Pause | Esc | The pause button, top right |
 | Quick items: eat or drink what is in the slot | Q and F, or click a slot under the bars | Tap a slot under the bars |
 | Saved combination | R. In the `Intent`, read by nothing yet | Not in yet |
@@ -759,11 +827,11 @@ flowchart LR
   down --> tap["a Tap, for one step"]
   tap --> at["touchButtonAt(tap)<br/>scenes/touch.ts"]
   at -- "cast, dodge, use, rune0 to rune3" --> intent["Intent"]
-  at -- "pause, bag, grimoire" --> menus["Controls.pause, bag, grimoire"]
+  at -- "pause, bag, grimoire, requests, defenses" --> menus["Controls.pause, bag, grimoire,<br/>requests, defenses"]
   stick --> intent
 ```
 
-- The buttons sit on two arcs around Cast, bottom right, in the order of the HUD mockup: the rune buttons on the inner arc, then Dodge and Use on the outer one. The three menu buttons are top right. Everything is right of the middle of the screen on every screen shape, so the stick never takes a touch meant for a button (`tests/touch.ts`).
+- The buttons sit on two arcs around Cast, bottom right, in the order of the HUD mockup: the rune buttons on the inner arc, then Dodge and Use on the outer one. The menu buttons are top right; the defenses button joins them on the left once the play scene calls `showTouchDefenses(true)` (from day 5). Everything is right of the middle of the screen on every screen shape, so the stick never takes a touch meant for a button (`tests/touch.ts`).
 - A finger counts within `TOUCH_SLOP` (6 game pixels) of a button's edge. Between two buttons the nearer edge wins, so a pixel drawn on a button always presses that button.
 - A touch on open ground presses nothing. Only the Cast button casts.
 - On a phone held sideways a game pixel is about one CSS pixel, so the rune buttons are 39 pixels across and Cast is 61. The sizes and the layout are placeholders until they have been played on real phones.
@@ -806,9 +874,9 @@ Draw order, back to front:
 
 ```mermaid
 flowchart LR
-  g["Ground tiles<br/>the visible ones only"] --> b["Warning rings and glob shadows,<br/>effects marked behind"]
-  b --> t["Props, actors and the mage<br/>sorted by ground line y"]
-  t --> f["The bench's bubbles or glint,<br/>effects marked front,<br/>shots and globs in flight"]
+  g["Ground tiles<br/>the visible ones only"] --> b["Trap runes and sleeping barriers,<br/>warning rings and glob shadows,<br/>effects marked behind"]
+  b --> t["Props, actors, frost wards, raised barriers<br/>and the mage, sorted by ground line y"]
+  t --> f["The bench's bubbles or glint,<br/>frost on slowed monsters,<br/>effects marked front,<br/>shots and globs in flight"]
   f --> n["Pickup note icons"]
   n --> d["Dev overlay boxes<br/>dev build only"]
   d --> sky["Time-of-day tint<br/>day.ts, over the whole world"]
@@ -856,7 +924,11 @@ flowchart LR
 | `fizzle` | `spell-fizzled` |
 | `ui-open`, `ui-move`, `ui-confirm`, `ui-close` | A menu opened, the cursor moved, a menu closed by confirm or by cancel |
 
-`request-done`, `day-start`, `talk` and the `defense-night` track are in the tables with nothing playing them yet; they are for the request, day loop, talk and defense systems.
+| `ward-set`, `ward-pulse`, `barrier-rise`, `barrier-break` | `defense-placed`, a ward's `defense-fired` (a trap's plays `impact-fire`), `barrier-raised`, `barrier-broken`. Taking a defense back plays `pickup` |
+| `bell`, `wave-horn` | `bell-rang` and `night-started`; `wave-started` |
+| `night-won`, `night-lost` | `night-ended`, by its result |
+
+While a defense night is on, `musicFor` plays the `defense-night` track whatever the hour. `day-start` and `talk` are in the tables with nothing playing them yet; they are for the day loop and talk.
 
 Music: `musicFor` picks the area's own track if `AREA_MUSIC` lists one (the forest does), otherwise the town's day track, or its night track from 8 PM to 6 AM (placeholder hours, read from the clock in `world.time`). Asking for the track that is already playing does nothing, so the director asks every step. A change of track fades over about a second. While a menu is open the music drops to 45%.
 
@@ -884,14 +956,14 @@ The systems still to be built each have a file, a slot in the World and a line i
 | Sound | None: `scenes/sound.ts` reacts to events in `PlayScene.onEvents` | `assets/audio/sounds.json`, `music.json` | A new event's sound is one case in `soundsForEvents`; an area's track is one entry in `AREA_MUSIC` |
 | Requests and rewards (in, see [its section](#requests)) | `requests.ts` (`world.requests`), `stepRequests`, which runs after everything it watches | `data/requests.ts` | A new request is a row. A prop it changes needs `stages`; something a later system does for a request reports it with `noteDeed` |
 | Alchemy, repair and store (in, see [its section](#the-store-the-alchemy-bench-and-eating)) | `tower.ts` (`world.tower`), `stepTower`, with `store.ts`, `alchemy.ts` and `consume.ts` | `data/recipes.ts`, `data/repairs.ts`, `data/items.ts` | A new thing a menu can ask for is one more `Act` in `intent.ts` and one case in `stepTower`. A new food or potion is an item row with `consume` and `use`. Brewing is timed by `gameMinutes(world)`, so it follows whatever moves `world.time` |
-| Defense night | `defense.ts` (`world.defense`), `stepDefense` | `data/wards.ts` | A ward lands effects through `landEffect` |
+| Defense night (in, see [its section](#the-defense-night)) | `defense.ts` (`world.defense`), `stepDefense`, which runs before the villagers and the monsters | `data/wards.ts`, `data/waves.ts` | A new defense is a row (a kind of `trap`, `ward` or `barrier`), an icon and a sprite in `assets/defenses/defenses.json`. A new wave is a row. A new field directly under `world.defense` needs no save upgrade (`newDefense()` fills it) |
 | Touch controls | None | | `scenes/touch.ts`, `scenes/controls.ts`, `scenes/hud.ts`, `engine/input.ts` |
 
 A new event is one line in the `GameEvent` union. A new overlay is one file in `scenes/overlays/`. A change to a shared shape (`World`, `Actor`, `Intent`, `Effect`, `Area`) should bump `WORLD_VERSION` when it changes what a save holds.
 
 ## Verification tools
 
-Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `dodge`, `rune <n>`, `interact`, `sleep` (only works at the bed, and skips the question), and the edits `face <dir>`, `tp <tx> <ty>`, `area <id>` (put the mage where an area starts him), `day <n>` (move the calendar on), `clock <h:mm>` (24-hour; `clock 0:59` is a minute before passing out), `mana <n>`, `xp <n>`, `hint <spell>`, `take <request>`, `deed <name>`, `give <item> <n>`, `calm` (monsters stand still; `calm off` wakes them) and `set <path> <number>` (write a number into the World, as in `set time.minutes 1080` to make it evening). For the store and the bench: the edits `gold <n>`, `give <item> [n]` and `pass <minutes>` (move the clock on, across midnight if need be), and `buy <item>`, `sell <item>`, `repair`, `brew <recipe>`, `collect`, `use <item>`, `quickset <n> <item>`, which ask the rules as the menus do, and `quick <n>`, which presses a quick-item key. Sixty steps are one second.
+Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `dodge`, `rune <n>`, `interact`, `sleep` (only works at the bed, and skips the question), and the edits `face <dir>`, `tp <tx> <ty>`, `area <id>` (put the mage where an area starts him), `day <n>` (move the calendar on), `clock <h:mm>` (24-hour; `clock 0:59` is a minute before passing out), `mana <n>`, `xp <n>`, `hint <spell>`, `take <request>`, `deed <name>`, `give <item> <n>`, `place <trap, ward or barrier>` and `lift` (ask the rules as the defenses screen does), `calm` (monsters stand still; `calm off` wakes them) and `set <path> <number>` (write a number into the World, as in `set time.minutes 1080` to make it evening). For the store and the bench: the edits `gold <n>`, `give <item> [n]` and `pass <minutes>` (move the clock on, across midnight if need be), and `buy <item>`, `sell <item>`, `repair`, `brew <recipe>`, `collect`, `use <item>`, `quickset <n> <item>`, which ask the rules as the menus do, and `quick <n>`, which presses a quick-item key. Sixty steps are one second.
 
 ```mermaid
 flowchart LR
@@ -911,8 +983,8 @@ flowchart LR
 | --- | --- |
 | `play(world, text)` | Writing a test as a short script and asserting on the events and the World |
 | `npm run sim -- "<script>"` | The rules alone, from a terminal: prints each event with its step and a one-line summary. `--map` prints the area as text, `--json` the World, `--seed n` picks the seed |
-| `npm run drive -- "<script>"` | The real dev build in a headless browser, with the game's clock stopped so every run is the same. Adds `shot <name>` (saves `shots/<name>.png`), `state`, `map`, `pause`, `bag`, `grimoire`, `requests`, `ui <confirm, cancel, up, down, left, right>`, `tap <x> <y>`, `debug`, `title` (go to the title screen), and real fingers: `touch <x> <y> [steps]`, `press <button> [steps]` (a touch button by id), `stick <dir> <steps>` and `live <n>`, which send pointer events to the canvas and step the game through `readControls()` as play does. `--size 844x390` gives a phone held sideways. And `audio` (prints the music and the sounds asked for). Needs `npm run build` first |
-| `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `bag()`, `grimoire()`, `requests()`, `ui(input)`, `overlays()`, `fx()`, `notes()`, `toasts()`, `live(n)` (steps through the real input path), `finger(at, steps, to)` (a real touch on the canvas), `touchButtons()`, `audio()` (whether audio is running, the music, the output level and the last sounds asked for), `mute()`, and for scenes and saves `scene()`, `title()`, `leave()`, `saved()`, `clearSave()` |
+| `npm run drive -- "<script>"` | The real dev build in a headless browser, with the game's clock stopped so every run is the same. Adds `shot <name>` (saves `shots/<name>.png`), `state`, `map`, `pause`, `bag`, `grimoire`, `requests`, `defenses`, `ui <confirm, cancel, up, down, left, right>`, `tap <x> <y>`, `debug`, `title` (go to the title screen), and real fingers: `touch <x> <y> [steps]`, `press <button> [steps]` (a touch button by id), `stick <dir> <steps>` and `live <n>`, which send pointer events to the canvas and step the game through `readControls()` as play does. `--size 844x390` gives a phone held sideways. And `audio` (prints the music and the sounds asked for). Needs `npm run build` first |
+| `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `bag()`, `grimoire()`, `requests()`, `defenses()`, `ui(input)`, `overlays()`, `fx()`, `notes()`, `toasts()`, `live(n)` (steps through the real input path), `finger(at, steps, to)` (a real touch on the canvas), `touchButtons()`, `audio()` (whether audio is running, the music, the output level and the last sounds asked for), `mute()`, and for scenes and saves `scene()`, `title()`, `leave()`, `saved()`, `clearSave()` |
 | The dev overlay (` key, dev build) | Collision boxes, exits and feet drawn over the world, plus where the game is and the last eight events |
 
 `npm run drive` also drives the [asset lab](#asset-lab): `lab <tab> [entry]` opens it (`lab close` leaves), `labstep <n>` advances it, `labcast <spell>` casts a spell in its test ground, `labview zoom=3 bg=dark dir=south` sets the view, and `labset <file> <path> <value>` tweaks a value. While the lab is open, `shot` saves the whole page with its panels.
@@ -989,6 +1061,7 @@ flowchart LR
 | `npm run title` | Redraw `assets/ui/title/`: the logo, whose letters are brush strokes written out in the script, and the sparkle and smoke sheets (Python with Pillow) |
 | `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` and their entries in `effects.json` (Python with Pillow) |
 | `npm run signs` | Redraw the building signs `assets/props/sign-<name>.png` from `art-src/signs/blank.png` and the icons in `scripts/signs.py` (Python with Pillow) |
+| `npm run defenseart` | Rebuild the defenses' sprites in `assets/defenses/`, their effect sheets in `assets/fx/` and their icons in the UI kit, from `art-src/defenses/` and `scripts/defenseart.py` (Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio: trims and levels the sound effects, finds each track's loop and writes the loop points into `music.json` (Python with numpy, and ffmpeg) |
 
 `vite-plugin-singlefile` packs the code and every asset (as data URLs) into `index.html` (about 5.4 MB, of which the music is about 4 MB), so a build can be published as a claude.ai artifact page. `vite.config.ts` sets `__DEV_TOOLS__`, which `src/flags.ts` exposes as `DEV_TOOLS`; the prod build drops the dev code. After each build, `scripts/artifact.mjs` also writes `artifact.html` beside it: the canvas, styles and scripts without the outer page.
@@ -1012,12 +1085,13 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/villagers.ts` | Every route leg is clear of props and water and every line fits the talk box. Standing at work by day, walking home in the evening and back, turning round mid-leg, waiting for the mage, a new morning (everyone in place, never on top of the mage, the hurt rest), staying home while hurt and the heal spell ending it, which line is said when, the daily friendship, hearts, death |
 | `tests/requests.ts` | The table: every villager, prop, item and spell a request names exists and every line fits its box. Each of the ten requests played through each of its solutions, the hint, the reward and the hearts, the prop stages, a spoiled request, running out, the villager dying, taking from the board and by talk, what a villager says when, the fallen tree blocking the road and going, and a save round trip |
 | `tests/tower.ts` | The recipe, repair and price tables hang together (every recipe needs something bought and something gathered, nothing sells back at a profit). The store: buying, selling, each refusal, shut at night, out of reach. The bench: refused while broken, the repair's cost, a brew taking its ingredients, one at a time, ready on the minute and said once, waiting over a night, running over midnight, surviving a save, taken with interact. Eating and drinking: refused when it would restore nothing, the item kept until he finishes, what each restores, the slow amble, a dodge breaking it off, no cast mid-bite. Quick slots filling themselves, swapping, and saying so when empty. The tower's door both ways. The store and bench screens asking the rules |
+| `tests/defense.ts` | The ward and wave tables hang together and the night ends before 1 AM. Day 5 unlocks defenses and the last rune. Placing: the cost, each refusal, the limit, taking one back with and without a refund, Old Fen's two deeds. A trap's three bursts and its hit; a ward slowing a monster. The defense day: no bed, the bell, everyone inside by dusk. Dusk: the mage brought to town, the inn's door, the exits shut. A night nobody defends is lost (a hurt villager dies, gold is taken, the next day begins); beating every monster wins it with the reward and a heart from everyone; holding out until the end wins it and the monsters run. A barrier makes the way longer and a walled-in monster breaks exactly one. The knockout on the night, a save in the middle of it, and the defenses screen |
 | `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants, each villager's two sheets). No two spells share a combination, every spell is found by its runes in either order, every rune alone is a spell. No two spells share an effect sheet. Each monster's numbers make sense. The mage has a clip for each action (walk, dodge step, throw, channel, cast-walk, cast-strafe, knockout, eating) and each monster its six, and each clip's sheet exists at the size its layout says |
-| `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), a dodge's whoosh alone when it cuts a cast short, footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
+| `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), a dodge's whoosh alone when it cuts a cast short, footsteps keep time with the walk, the music follows the area and the hour and turns to the battle track on a defense night, the defenses' and the night's sounds, menu sounds, and playing sounds leaves the World unchanged |
 | `tests/lab.ts` | The asset lab's catalogue against the real `assets/`: every PNG, mage clip and effect is listed, every frame the lab draws is inside its sheet, made-up sound tables and character sheets are picked up, tweaks keep object identity and undo, every JSON asset is written back byte for byte and a tweak is a one-line diff, the save endpoint refuses anything but existing JSON under `assets/`. The test ground: its targets stand free near the mage, every spell in the table casts from its presses without fizzling, dead dummies and healed villagers come back, slow motion keeps presses. Two properties: written JSON always parses back to the data, and any run of tweaks can be undone |
 | `tests/properties.ts` | Property tests, below |
-| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fight warns, hits, pauses the World and starts a spark, a fizzle puts a line on screen, the grimoire opens and shuts, using the board opens the request board, a note is taken and shows in the log, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, the store opens at its stall and Enter buys, the bench is mended and brews from its screen and the potion is taken and drunk, talking to a villager opens the talk box and confirm closes it, real key presses walk, dodge, press a rune, cast, pause and open the bag, a click on the rune bar presses a rune, and real touches with the clock running: the dodge button dodges without casting and interrupts a cast, open ground casts nothing, rune buttons and Cast make a spell, the stick walks while another finger dodges, the bag, grimoire and pause buttons open and close their screens, and Use talks to a villager. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it Then the day loop: the title screen with no save, a new game saving its first morning, the bed asking, sleeping into the summary with the morning saved, leaving mid-cast and Continue after a page reload giving the identical World, Save and quit, and New game asking twice |
-| `tests/touch.ts` | The touch buttons on every screen shape from 4:3 to 21:9: all eleven are whole on screen and right of the middle, none overlap, every pixel drawn on a button presses it and nothing beyond its slop does |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the defenses screen stays shut until day 5, then opens by its key and sets a trap down, dusk on day 7 puts everyone in the inn and brings the first wave, a fight warns, hits, pauses the World and starts a spark, a fizzle puts a line on screen, the grimoire opens and shuts, using the board opens the request board, a note is taken and shows in the log, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, the store opens at its stall and Enter buys, the bench is mended and brews from its screen and the potion is taken and drunk, talking to a villager opens the talk box and confirm closes it, real key presses walk, dodge, press a rune, cast, pause and open the bag, a click on the rune bar presses a rune, and real touches with the clock running: the dodge button dodges without casting and interrupts a cast, open ground casts nothing, rune buttons and Cast make a spell, the stick walks while another finger dodges, the bag, grimoire and pause buttons open and close their screens, and Use talks to a villager. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it Then the day loop: the title screen with no save, a new game saving its first morning, the bed asking, sleeping into the summary with the morning saved, leaving mid-cast and Continue after a page reload giving the identical World, Save and quit, and New game asking twice |
+| `tests/touch.ts` | The touch buttons on every screen shape from 4:3 to 21:9: all eleven are whole on screen and right of the middle, none overlap, every pixel drawn on a button presses it and nothing beyond its slop does. The same with the defenses button shown |
 | `tests/labBrowser.ts` | Also `npm run test:e2e`: F2 opens the lab over the game, it lists every asset in the build, every effect, clip and sprite folder draws, a tweak by hook and by typing changes the picture at once and can be undone, tweaks survive closing the lab, a spell cast in the test ground goes off and hurts a dummy, a real key tap at quarter speed is not lost, the game underneath does not move, `#lab/...` opens one entry, and the player build has no lab |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
@@ -1050,6 +1124,9 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 | Trading, mending, brewing and eating never make or lose anything: gold and every item count move exactly as the step's events say and never go below nothing, a purchase costs its price and only while the store is open, there is one brew at a time and only on a mended bench, it is ready exactly when its minute comes and says so once, nothing is taken before then, he only ever eats something he has and only at an amble, the bars never overflow, the quick slots hold two different usable items, and all of it survives a save | Random runs of menu requests (real and made-up items, recipes and repairs), quick-slot presses, dodges, walks, jumps of the clock and trips between the stall and the bench |
 | Buying and selling back never turns a profit | Random runs of trades from random purses |
 | HP never leaves its bar, `hurt` and `mend` report exactly what changed, the dead stay dead. Damage only crosses teams, healing does not, each death is reported once, and the hurt and healed events add up to the HP. A push never moves a friend, never goes further than it says, always moves away from its source and never leaves anyone inside anything | Random amounts and random effects |
+| Placing and taking back defenses keeps the books: every ask gets exactly one answer, placing takes exactly the cost and a refusal nothing, a refund is the cost or nothing, the refusal is the one `placeRefusal` gives, a placed defense stands on clear ground off the inn's doorstep, and never more than eight stand | Random runs of placing each defense anywhere in the town facing any way, taking back, and items given |
+| Whatever barriers stand, there is a way to the inn from both gates and from anywhere a walker can stand, every step of it is nearer the inn, and following it ends at the inn's door | Random sets of up to twelve barriers, random starting points |
+| A defense night always ends: it is decided once, the day ends after that and before 1 AM with the matching reason, nobody leaves the town meanwhile, the next morning finds the mage home and whole on day 8, no monster, door or barrier of the night is left on the map, and every villager is back unless the night killed them | Random defenses, random held play looped through the whole night, random starting HP (a tenth of the usual runs: each plays a whole night) |
 | Requests keep their books: a request is only ever open between its days, ends once and stays ended, pays exactly its row through `grant` and friendship and pays once, its progress never passes what it asks, what it put on the map is there exactly while it is open, and a prop's stage is always one it has | Random sessions of casting at the request props, talking, taking and nights passing, starting on any day |
 | Effects always show a frame their sheet has. Random numbers stay in range and replay from their seed. The bag never goes below nothing and matches a simple model | Random inputs |
 
@@ -1057,4 +1134,4 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town, the tower's hill, the forest and the tower room, gathering, trading at the store, mending the bench and brewing, eating and drinking, fighting the three monsters, casting rune spells, the grimoire, requests, pausing, the day loop and saving: villagers giving a spell hint outside a request, a keeper at the store, giving food to a villager outside a request, a saved combination (the R key is read by nothing), portrait art for villagers, monsters facing any way but south, what a knockout costs, dropping what is in the bag, tower repairs beyond the bench, more than two recipes, the defense night and the end of the week, naming the town, quick items and muting by touch, room for a phone's notch at the screen's edges, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town, the tower's hill, the forest and the tower room, gathering, trading at the store, mending the bench and brewing, eating and drinking, fighting the three monsters, casting rune spells, the grimoire, requests, pausing, the day loop, saving and the defense night: villagers giving a spell hint outside a request, a keeper at the store, giving food to a villager outside a request, a saved combination (the R key is read by nothing), portrait art for villagers, monsters facing any way but south, what a knockout costs, dropping what is in the bag, tower repairs beyond the bench, more than two recipes, what the week after the first defense night holds (the days go on and day 14 is another night with the same waves), a defense night's monsters walking in from off the map instead of appearing at a gate, naming the town, quick items and muting by touch, room for a phone's notch at the screen's edges, and the desktop and Android builds. When one of these lands, give it its own section here.

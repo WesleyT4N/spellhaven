@@ -36,7 +36,10 @@ export type Act =
   | { kind: 'brew'; recipe: string }
   | { kind: 'collect' }
   | { kind: 'use'; item: string }
-  | { kind: 'quick'; slot: number; item: string };
+  | { kind: 'quick'; slot: number; item: string }
+  // defense night (stream I): set a defense down in front of the mage, or take back the nearest one
+  | { kind: 'place'; ward: string }
+  | { kind: 'lift' };
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */
 export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, rune: null, interact: false, quick: null, saved: false });

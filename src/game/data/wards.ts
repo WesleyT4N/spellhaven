@@ -1,16 +1,43 @@
-// The placeable defenses. Stream I owns this table and fills the rows. Foundations only fixes the shape.
-// Decided: a damage trap, a slowing ward and a barrier that blocks a path.
+// The placeable defenses. Stream I (defense night) owns this table. Decided: a damage trap, a slowing ward and a
+// barrier that blocks a path. Every name, number and cost is a placeholder. How each one works is in ../defense.ts.
 import type { Effect } from '../effects';
 
 export interface WardRow {
   id: string;
   name: string;
   kind: 'trap' | 'ward' | 'barrier';
-  /** What it lands on a monster that steps in. A barrier lands nothing. */
+  /** UI kit sprite name, for the defenses screen. */
+  icon: string;
+  /** A line or two for the defenses screen. */
+  about: string;
+  /** What it lands on each monster it reaches when it fires. A barrier lands nothing. */
   effects: Effect[];
-  /** How many times it fires before it is spent. */
+  /** How many times it fires before it is spent: bursts for a trap, pulses for a ward. A barrier has none. */
   charges: number;
+  /** A trap goes off when a monster's feet come this close; a ward reaches every monster this close. Pixels. */
+  radius: number;
+  /** How far a trap's burst reaches, in pixels. */
+  burst?: number;
+  /** Steps between two firings. */
+  every: number;
+  /** A barrier's health once it is raised. */
+  hp?: number;
   cost: Array<{ item: string; count: number }>;
 }
 
-export const WARDS: WardRow[] = [];
+export const WARDS: WardRow[] = [
+  { id: 'trap', name: 'Ember trap', kind: 'trap', icon: 'icon_ward_trap',
+    about: 'A rune that bursts into flame under the first monster to step on it. Three bursts.',
+    effects: [{ tag: 'fire', damage: 18 }], charges: 3, radius: 16, burst: 34, every: 50,
+    cost: [{ item: 'thorn', count: 2 }, { item: 'firewood', count: 1 }] },
+  { id: 'ward', name: 'Frost ward', kind: 'ward', icon: 'icon_ward_frost',
+    about: 'A standing crystal that slows every monster near it until its light runs out.',
+    effects: [{ tag: 'water', slow: 80 }], charges: 30, radius: 64, every: 60,
+    cost: [{ item: 'shroom', count: 2 }, { item: 'salt', count: 1 }] },
+  { id: 'barrier', name: 'Root barrier', kind: 'barrier', icon: 'icon_ward_barrier',
+    about: 'Sleeping roots that rise into a wall on the defense night. Monsters go round it, or must break it.',
+    effects: [], charges: 0, radius: 0, every: 0, hp: 90,
+    cost: [{ item: 'herb', count: 3 }, { item: 'firewood', count: 2 }] },
+];
+
+export const wardRow = (id: string): WardRow | undefined => WARDS.find(w => w.id === id);

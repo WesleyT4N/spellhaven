@@ -89,6 +89,20 @@ try {
   assert.ok(await game.hook(r => r.world.mage.hp < r.world.mage.maxHp && r.world.monsters.feel.frozen > 0), 'the mage was hurt and the world paused for it');
   const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });
   assert.ok(sparks > 0, 'a hit starts a spark');
+  // the defense night: the defenses screen opens by its key from day 5 and sets a trap down; at dusk on day 7 the
+  // inn gets its health bar, the villagers are inside, a wave walks in, and it all draws with no errors
+  await game.hook(r => r.reset(5));
+  await game.run('defenses');
+  assert.equal(await game.hook(r => r.overlays()), 0, 'no defenses screen before they are unlocked');
+  await game.run('calm; day 4; give thorn 4; give firewood 4; wait 1; tp 24 17.5; face s; defenses; shot defenses');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  const set = await game.run('ui confirm; wait 20');
+  assert.ok(set.some(l => l.startsWith('defense-placed')), 'confirm sets the chosen defense down');
+  assert.deepEqual(await game.hook(r => [r.overlays(), r.world.defense.placed.length, r.fx() > 0]), [0, 1, true]);
+  const dusk = await game.run('calm off; day 2; clock 20:59; wait 70; wait 420; shot night');
+  assert.ok(dusk.some(l => l.startsWith('night-started')) && dusk.some(l => l.startsWith('monster-arrived')), 'night fell and the first wave came');
+  assert.ok(await game.hook(r => r.world.defense.night.innHp > 0 && r.world.defense.sheltered.length === 5));
+  await game.hook(r => r.reset(5));
   // talking to a villager opens the talk box over a waiting world; confirm finishes the line, then closes the box
   await game.hook(r => r.reset(5));
   const talk = await game.run('tp 20.5 12.4; face e; interact');

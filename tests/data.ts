@@ -112,7 +112,7 @@ const goal = (g: Goal): void => {
 };
 for (const r of REQUESTS) { assert.ok(VILLAGERS.some(v => v.id === r.from)); assert.ok(r.day >= 1 && r.openDays >= 1); goal(r.goal); reward(r.reward); }
 for (const r of RECIPES) { item(r.makes); r.ingredients.forEach(i => item(i.item)); assert.ok(r.brewMinutes > 0); }
-for (const wd of WARDS) { effects(wd.effects); wd.cost.forEach(c => item(c.item)); assert.ok(wd.charges > 0); }
+for (const wd of WARDS) { effects(wd.effects); wd.cost.forEach(c => item(c.item)); asset(`ui/kit/${wd.icon}.png`); assert.ok(wd.kind === 'barrier' ? (wd.hp ?? 0) > 0 : wd.charges > 0, `${wd.id}: it fires, or it stands`); }
 
 console.log('data ok');
 

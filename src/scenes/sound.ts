@@ -10,6 +10,7 @@ import { itemRow } from '../game/data/items';
 import soundTable from '../../assets/audio/sounds.json';
 import { isMuted, playMusic, playSound, setMusicDuck, setMuted } from '../engine/audio';
 import { SPELLS } from '../game/data/spells';
+import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
@@ -51,6 +52,16 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'request-taken': out.add('request-new'); break;
       case 'request-done': out.add('request-done'); break;
       case 'request-failed': if (e.reason === 'spoiled') out.add('request-spoiled'); break;
+      // the defense night (stream I)
+      case 'defense-placed': out.add('ward-set'); break;
+      case 'defense-lifted': out.add('pickup'); break;
+      case 'defense-fired': out.add(e.ward === 'trap' ? 'impact-fire' : 'ward-pulse'); break;
+      case 'bell-rang': out.add('bell'); break;
+      case 'night-started': out.add('bell'); break;
+      case 'wave-started': out.add('wave-horn'); break;
+      case 'barrier-raised': out.add('barrier-rise'); break;
+      case 'barrier-broken': out.add('barrier-break'); break;
+      case 'night-ended': out.add(e.result === 'won' ? 'night-won' : 'night-lost'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');
@@ -75,6 +86,7 @@ const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest' };
 
 /** The track for where and when the mage is. */
 export function musicFor(world: World): MusicName {
+  if (nightOn(world)) return 'defense-night';
   const here = AREA_MUSIC[world.mage.area];
   if (here) return here;
   const m = world.time.minutes;

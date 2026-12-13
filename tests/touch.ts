@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { H, MAX_ASPECT, MIN_ASPECT, setView, view } from '../src/engine/gfx';
 import { RUNES } from '../src/game/data/runes';
-import { touchButtonAt, touchButtons, TOUCH_SLOP } from '../src/scenes/touch';
+import { showTouchDefenses, touchButtonAt, touchButtons, TOUCH_SLOP } from '../src/scenes/touch';
 
 for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   setView(aspect);
@@ -32,6 +32,17 @@ for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   assert.equal(touchButtonAt({ x: 40, y: H - 40 }), null);
   assert.equal(touchButtonAt({ x: view.w / 2, y: H / 2 }), null);
 }
+// the defenses button joins the menu buttons once defenses are unlocked, and the layout still holds
+showTouchDefenses(true);
+for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
+  setView(aspect);
+  const all = touchButtons(), d = all.find(b => b.id === 'defenses')!;
+  assert.equal(all.length, 12);
+  assert.ok(d.x - d.hit >= view.w / 2 && d.y - d.r >= 0, 'the defenses button is on screen, clear of the stick\'s half');
+  for (const o of all) if (o !== d) assert.ok(Math.hypot(o.x - d.x, o.y - d.y) >= o.r + d.r + 2, `the defenses button overlaps ${o.id} on a ${view.w} wide screen`);
+  assert.equal(touchButtonAt({ x: d.x, y: d.y })?.id, 'defenses');
+}
+showTouchDefenses(false);
 setView(5 / 3);
 
 console.log('touch ok');

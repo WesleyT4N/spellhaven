@@ -1,0 +1,83 @@
+{
+ "note": "The defense night's sprites: one strip of frames per look, one row per state. Read by src/scenes/defenseView.ts. Built by scripts/defenseart.py.",
+ "sprites": {
+  "ward": {
+   "file": "defenses/ward.png",
+   "w": 48,
+   "h": 64,
+   "frames": 8,
+   "fps": 8,
+   "foot": [
+    24,
+    57
+   ],
+   "rows": 2,
+   "note": "The frost ward. Row 2 is dim: most of its pulses are spent. Crystal from PixelLab, base and glint drawn by scripts/defenseart.py."
+  },
+  "trap": {
+   "file": "defenses/trap.png",
+   "w": 40,
+   "h": 24,
+   "frames": 8,
+   "fps": 8,
+   "foot": [
+    20,
+    12
+   ],
+   "rows": 3,
+   "note": "The ember trap, flat on the ground. Rows: three, two and one burst left. Drawn by scripts/defenseart.py (a stand-in)."
+  },
+  "barrier": {
+   "file": "defenses/barrier.png",
+   "w": 96,
+   "h": 48,
+   "frames": 1,
+   "fps": 1,
+   "foot": [
+    48,
+    43
+   ],
+   "rows": 3,
+   "note": "A raised root barrier across the way. Rows: whole, cracked, nearly through. Wall from PixelLab, the breaks cut by scripts/defenseart.py."
+  },
+  "barrier-along": {
+   "file": "defenses/barrier-along.png",
+   "w": 32,
+   "h": 112,
+   "frames": 1,
+   "fps": 1,
+   "foot": [
+    16,
+    110
+   ],
+   "rows": 3,
+   "note": "A raised root barrier along the way: root stakes (PixelLab) set in a row by scripts/defenseart.py. Rows: whole, cracked, nearly through."
+  },
+  "barrier-seed": {
+   "file": "defenses/barrier-seed.png",
+   "w": 96,
+   "h": 16,
+   "frames": 4,
+   "fps": 4,
+   "foot": [
+    48,
+    9
+   ],
+   "rows": 1,
+   "note": "A barrier asleep until the defense night, across the way. Drawn by scripts/defenseart.py (a stand-in)."
+  },
+  "barrier-seed-along": {
+   "file": "defenses/barrier-seed-along.png",
+   "w": 16,
+   "h": 80,
+   "frames": 4,
+   "fps": 4,
+   "foot": [
+    8,
+    40
+   ],
+   "rows": 1,
+   "note": "A barrier asleep until the defense night, along the way. Drawn by scripts/defenseart.py (a stand-in)."
+  }
+ }
+}

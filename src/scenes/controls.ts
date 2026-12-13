@@ -35,6 +35,8 @@ export interface Controls {
   mute?: boolean;
   /** The request log key was pressed. */
   requests?: boolean;
+  /** The defenses key was pressed. */
+  defenses?: boolean;
 }
 
 const RUNE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
@@ -81,5 +83,6 @@ export function readControls(): Controls {
     grimoire: wasPressed('KeyG') || on.has('grimoire'),
     mute: wasPressed('KeyM'),
     requests: wasPressed('KeyJ') || on.has('requests'),
+    defenses: wasPressed('KeyC') || on.has('defenses'),
   };
 }

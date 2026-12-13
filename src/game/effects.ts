@@ -18,6 +18,8 @@ export interface Effect {
   heal?: number;
   /** How far, in pixels, an actor on the other side is shoved away from whoever landed it. */
   push?: number;
+  /** Steps an actor on the other side walks slowly for (monsters only; a ward carries it). */
+  slow?: number;
   /** Mana given back to an actor on the same side that has a mana bar (the mage). Food and potions carry it. */
   mana?: number;
 }
@@ -45,6 +47,13 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
     const amount = hurt(a, effect.damage);
     if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y });
     if (a.hp <= 0) events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: source.id, x: a.x, y: a.y });
+  }
+  if (effect.slow && a.hp > 0 && a.team !== source.team) {
+    const brain = world.monsters.brains[a.id];
+    if (brain) {
+      brain.slow = Math.max(brain.slow ?? 0, effect.slow);
+      events.push({ type: 'actor-slowed', actor: a.id, source: source.id, steps: effect.slow, x: a.x, y: a.y });
+    }
   }
   if (effect.push && a.hp > 0 && a.team !== source.team) shove(world, events, a, source, effect.push);
   if (effect.heal && a.team === source.team) {
