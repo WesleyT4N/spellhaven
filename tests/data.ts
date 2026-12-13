@@ -83,7 +83,7 @@ console.log('data ok');
 {
   const mage = JSON.parse(readFileSync(new URL('../assets/characters/mage/mage.json', import.meta.url), 'utf8'));
   assert.equal(mage.rows.length, 8);
-  for (const clip of ['walk', 'cast', 'channel', 'castWalk']) {
+  for (const clip of ['walk', 'dodge', 'cast', 'channel', 'castWalk']) {
     assert.ok(mage[clip].frames > 0 && mage[clip].fps > 0, clip);
     asset(mage[clip].sheet);
   }

@@ -35,7 +35,7 @@ interface MageSheet {
   foot: { x: number; y: number };
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
-  walk: Clip;
+  walk: Clip; dodge: Clip;
   /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
   cast: Clip; channel: Clip; castWalk: Clip;
 }
@@ -177,12 +177,22 @@ export class PlayScene implements Scene {
       cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
       return;
     }
-    // each action has its own clip: walking, shuffling through a cast, throwing a shot, raising the staff
-    const clip = m.state === 'walk' ? s.walk : this.shuffling ? s.castWalk
+    // each action has its own clip: walking, the dodge step, shuffling through a cast, throwing a shot, raising the staff
+    const clip = m.state === 'walk' ? s.walk : m.state === 'dodge' ? s.dodge : this.shuffling ? s.castWalk
       : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
-    const played = Math.floor(m.t * clip.fps / STEP_HZ);
-    const frame = clip.hold ? Math.min(played, clip.frames - 1) : played % clip.frames;
-    cell(c, clip.sheet, frame * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
+    // walking and the casts loop; the dodge and the channel play once and hold their last frame
+    const at = Math.floor(m.t * clip.fps / STEP_HZ);
+    const frame = m.state === 'dodge' || clip.hold ? Math.min(at, clip.frames - 1) : at % clip.frames;
+    const row = s.rows.indexOf(m.dir) * s.cell;
+    if (m.state === 'dodge') {
+      // a trail: two fading copies of him where he was a few steps ago
+      for (const [back, alpha] of [[5, 0.2], [2.5, 0.4]]) {
+        c.globalAlpha = alpha;
+        cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x - m.vx * back, y - m.vy * back);
+      }
+      c.globalAlpha = 1;
+    }
+    cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x, y);
   }
 
   /** A villager or monster: one frame, with a small health bar over it once it is hurt. */

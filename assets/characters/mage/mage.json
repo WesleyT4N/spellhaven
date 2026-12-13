@@ -1,57 +1,17 @@
 {
   "note": "PixelLab character c48ffc83-a9c7-4810-b610-631bc2b2dbfa (white hair, blue robe). The feet sit at (32, 52) in a 64px cell.",
   "cell": 64,
-  "foot": {
-    "x": 32,
-    "y": 52
-  },
+  "foot": { "x": 32, "y": 52 },
   "idle": {
     "sheet": "characters/mage/idle.png",
     "cell": 48,
     "note": "one 48px frame per direction, in a row; drawn centred in the 64px cell",
-    "columns": [
-      "south",
-      "south-east",
-      "east",
-      "north-east",
-      "north",
-      "north-west",
-      "west",
-      "south-west"
-    ]
+    "columns": ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"]
   },
-  "rows": [
-    "south",
-    "east",
-    "north",
-    "west",
-    "south-east",
-    "north-east",
-    "north-west",
-    "south-west"
-  ],
-  "walk": {
-    "sheet": "characters/mage/walk.png",
-    "frames": 6,
-    "fps": 10
-  },
-  "cast": {
-    "sheet": "characters/mage/cast.png",
-    "frames": 6,
-    "fps": 10,
-    "note": "the throw, for spells that fly (fireball, magma shot); a small flame is baked into the hand, which suits both"
-  },
-  "channel": {
-    "sheet": "characters/mage/channel.png",
-    "frames": 6,
-    "fps": 10,
-    "hold": true,
-    "note": "staff raised, for sprays and auras; plays once and holds its last frame. The west row is the east row mirrored."
-  },
-  "castWalk": {
-    "sheet": "characters/mage/cast-walk.png",
-    "frames": 6,
-    "fps": 10,
-    "note": "the slow shuffle while a cast is running"
-  }
+  "rows": ["south", "east", "north", "west", "south-east", "north-east", "north-west", "south-west"],
+  "walk": { "sheet": "characters/mage/walk.png", "frames": 6, "fps": 10 },
+  "dodge": { "sheet": "characters/mage/dodge.png", "frames": 4, "fps": 17, "note": "the dodge step: played once over its 14 steps, not looped" },
+  "cast": { "sheet": "characters/mage/cast.png", "frames": 6, "fps": 10, "note": "the throw, for spells that fly (fireball, magma shot); a small flame is baked into the hand, which suits both" },
+  "channel": { "sheet": "characters/mage/channel.png", "frames": 6, "fps": 10, "hold": true, "note": "staff raised, for sprays and auras; plays once and holds its last frame. The west row is the east row mirrored." },
+  "castWalk": { "sheet": "characters/mage/cast-walk.png", "frames": 6, "fps": 10, "note": "the slow shuffle while a cast is running" }
 }

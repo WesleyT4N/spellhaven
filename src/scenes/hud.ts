@@ -57,5 +57,5 @@ export function drawHudText(c: Ctx, world: World): void {
   }
   if (touchActive()) return;
   RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
-  label(c, 'WASD or arrows: walk     1 2 3 4: runes     Space: cast     G: grimoire     E: use     B: pack     Esc: pause     M: mute', view.w / 2, H - 9, { align: 'center', outline: true });
+  label(c, 'WASD or arrows: walk     1 2 3 4: runes     Space: cast     Shift: dodge     G: grimoire     E: use     B: pack     Esc: pause     M: mute', view.w / 2, H - 9, { align: 'center', outline: true });
 }

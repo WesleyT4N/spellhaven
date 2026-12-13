@@ -24,6 +24,7 @@ export type GameEvent =
   | { type: 'actor-pushed'; actor: string; source: string; x: number; y: number; dx: number; dy: number }
   // the world
   | { type: 'interact'; target: Target; use: string }
+  | { type: 'dodge-start'; actor: string; x: number; y: number; dir: Dir }
   | { type: 'area-changed'; from: string; to: string }
   | { type: 'granted'; reward: Reward }
   // runes and spells (stream A)

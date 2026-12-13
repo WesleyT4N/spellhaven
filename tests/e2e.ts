@@ -81,7 +81,7 @@ try {
   await game.run('bag; ui cancel');
   assert.equal(await game.hook(r => r.overlays()), 0);
 
-  // real keys on the game's own clock: D walks east, Escape pauses and unpauses
+  // real keys on the game's own clock: D walks east, Shift dodges, Escape pauses and unpauses
   await game.hook(r => { r.reset(5); r.manual(false); });
   const x0 = await game.hook(r => r.world.mage.x);
   await game.page.keyboard.down('KeyD');
@@ -90,6 +90,11 @@ try {
   const walked = await game.hook(r => ({ x: r.world.mage.x, step: r.world.step, dir: r.world.mage.dir }));
   assert.equal(walked.dir, 'east');
   assert.ok(walked.x - x0 <= walked.step * WALK_SPEED / 60 + 1e-6, 'never faster than a walk');
+  await game.page.keyboard.down('ShiftLeft');
+  await game.page.waitForFunction(() => (window as any).runestead.world.mage.dodgeCd > 0, undefined, { timeout: 5000 });
+  await game.page.keyboard.up('ShiftLeft');
+  await game.page.waitForFunction(() => (window as any).runestead.world.mage.state !== 'dodge', undefined, { timeout: 5000 });
+  assert.ok(await game.hook(r => r.world.mage.x) > walked.x, 'he dodged the way he faced');
   // a rune by key, a second by clicking its slot in the HUD, then Space casts what the two make; G is the grimoire
   await game.page.keyboard.press('Digit2');
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water', undefined, { timeout: 5000 });

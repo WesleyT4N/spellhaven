@@ -31,7 +31,7 @@ export interface Source { id: string; team: Team }
 
 /**
  * Land one effect on one target at (x, y). Always emits 'effect-landed'. On an actor it also changes HP:
- * damage only hurts the other side and heal only mends the same side (placeholder rules, no friendly fire).
+ * damage only hurts the other side, and not while the target's `invuln` is counting down (a dodge step), and heal only mends the same side (placeholder rules, no friendly fire).
  * A push shoves an actor on the other side away from the source, as far as there is room.
  */
 export function landEffect(world: World, events: GameEvent[], effect: Effect, source: Source, target: Target, x: number, y: number): void {
@@ -39,7 +39,7 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   if (target.kind !== 'actor') return;
   const a = findActor(world, target.id);
   if (!a || a.hp <= 0) return;
-  if (effect.damage && a.team !== source.team) {
+  if (effect.damage && a.team !== source.team && a.invuln <= 0) {
     const amount = hurt(a, effect.damage);
     if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y });
     if (a.hp <= 0) events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: source.id, x: a.x, y: a.y });

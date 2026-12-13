@@ -4,7 +4,7 @@ What art and audio is in the repo, where it came from, and what is still a place
 
 | Folder | What | Status |
 | --- | --- | --- |
-| `assets/characters/mage/` | The mage: `idle.png` (8 directions, 48px), and four clips of 8 rows of 6 frames in 64px cells: `walk.png`, `cast.png` (the throw, for spells that fly), `channel.png` (staff raised, for sprays and auras; plays once and holds) and `cast-walk.png` (the slow shuffle during a cast); `mage.json` (layout) | Final look. Each casting action has its own clip. The throw has a small flame baked into the hand, which suits the two spells that use it (Fireball and the magma shot, both fire). The west row of the channel is the east row mirrored, and its north row comes from a second PixelLab run. No idle animation yet. |
+| `assets/characters/mage/` | The mage: `idle.png` (8 directions, 48px), and four clips of 8 rows of 6 frames in 64px cells: `walk.png`, `cast.png` (the throw, for spells that fly), `channel.png` (staff raised, for sprays and auras; plays once and holds) and `cast-walk.png` (the slow shuffle during a cast); `dodge.png` (the dodge step, 8 rows of 4 frames, 64px cells); `mage.json` (layout) | Final look. Each action has its own clip. The throw has a small flame baked into the hand, which suits the two spells that use it (Fireball and the magma shot, both fire). The west row of the channel is the east row mirrored, and its north row comes from a second PixelLab run. No idle animation yet. |
 | `assets/villagers/` | The starting five, facing south only: Maren, Tobin, Isolde, Wick, Old Fen | One frame each. No other directions or animations yet. |
 | `assets/monsters/` | Bramble Imp, Capling, Lantern Shade, facing south only | The three monsters are confirmed. One frame each, standing still. |
 | `assets/tiles/` | Four 16-tile terrain atlases (32px): dirt, cobble, water, forest floor, each blended with grass | Built by `scripts/tiles.py` from the previews in `art-src/tiles/`. Four tiles per atlas are derived, see below. |
@@ -95,7 +95,7 @@ All in the flow `kIqzHoYzVJDHQNH1greC` ("Game sound set"). Generation ids:
 
 ## PixelLab ids
 
-- Mage (final look, 8 directions): character `c48ffc83-a9c7-4810-b610-631bc2b2dbfa`. Walk animation group `0ce90d18-27ae-4c11-9f91-73c09eb749ff`, cast (the throw) `b5a5d6a3-a60d-4e26-834a-0d9a49c96448`, channel `b856404b-6e9c-4a59-8e84-daeda98731ed` (north row from `2747771f-21b4-4a2a-821d-abbfb17b15ed`), cast-walk `408e43b1-3740-43f8-a4b5-61f0ddc905dd`.
+- Mage (final look, 8 directions): character `c48ffc83-a9c7-4810-b610-631bc2b2dbfa`. Walk animation group `0ce90d18-27ae-4c11-9f91-73c09eb749ff`, cast (the throw) `b5a5d6a3-a60d-4e26-834a-0d9a49c96448`, channel `b856404b-6e9c-4a59-8e84-daeda98731ed` (north row from `2747771f-21b4-4a2a-821d-abbfb17b15ed`), cast-walk `408e43b1-3740-43f8-a4b5-61f0ddc905dd`, dodge step (custom v3 animation, 4 frames) `591b634e-c716-4e24-b52e-37c231d8eddb`.
 - Style anchor for new characters: `ebcc969e-b18a-47dd-9d53-44b9c17c3d48`.
 - Villagers: Maren `b409a1a7-3382-4249-9e13-8bbd3d3d9d71`, Tobin `d4c82b14-011f-4906-8485-25342f382d5f`, Isolde `d5332704-d5b6-412d-87f6-30208216fced`, Wick `d2c76e2f-f8c7-4e9f-be1e-40865d82916a`, Old Fen `e0fadc78-3a7f-4bcf-9a3e-6fe42ffe3d88`.
 - Monsters: Bramble Imp `d50b2077-064a-4837-b50d-f7988bddc54f`, Capling `62714706-3f46-44b9-a72c-3331540627da`, Lantern Shade `5d6a157d-3350-472d-b2e8-448bd24997c7`.

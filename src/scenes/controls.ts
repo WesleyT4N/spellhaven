@@ -46,6 +46,7 @@ export function readControls(): Controls {
     intent: {
       x: axis.x, y: axis.y,
       cast: wasPressed('Space') || (castTapped() && slot === null),
+      dodge: wasPressed('ShiftLeft', 'ShiftRight'),
       rune: firstPressed(RUNE_KEYS) ?? slot,
       interact: wasPressed('KeyE'),
       quick: firstPressed(QUICK_KEYS),

@@ -1,6 +1,6 @@
 # Runestead architecture
 
-How the game is put together, one section per system. Describes `main` at 1c904dd (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 21c2db0 (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -141,7 +141,7 @@ The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide 
 | Part of the World | Holds today | Type lives in |
 | --- | --- | --- |
 | `version`, `step`, `rng` | Save version, steps played, the random number state | `world.ts`, `rng.ts` |
-| `mage` | An actor plus the area he is in, mana (spent by casts), and the cast in progress | `mage.ts` |
+| `mage` | An actor plus the area he is in, his velocity, the dodge's rest counter, mana (spent by casts), and the cast in progress | `mage.ts` |
 | `areas[id]` | Per area: the villagers and monsters standing there, and a per-prop state record, where a gathering spot keeps the day it was picked | `world.ts` (`AreaState`) |
 | `spells` | The runes pressed so far, whether that combination has been cast, the spells he has found, the hints he holds, and the shots in flight | `spells.ts` |
 | `progress`, `bag` | Gold, XP, unlock flags; item counts, and how many of them were gathered on this trip out of town | `progress.ts`, `bag.ts` |
@@ -156,7 +156,7 @@ The camera, the effects that are playing, the notes on screen and which overlay 
 flowchart TD
   i["Intent for this step"] --> t
   t["stepTime<br/>the clock (does nothing yet)"] --> r["readRunes<br/>XP unlocks a rune, a rune key adds to the combination"]
-  r --> m["stepMage<br/>walk, start a cast or fizzle, finish a cast"]
+  r --> m["stepMage<br/>walk with easing, dodge, start a cast or fizzle, finish a cast"]
   m --> s["stepSpells<br/>finished casts go off and are noted in the grimoire,<br/>shots move and land, mana trickles back"]
   s --> v["stepVillagers, stepMonsters, stepDefense<br/>(do nothing yet)"]
   v --> x["stepInteract<br/>what the interact key reached"]
@@ -185,6 +185,7 @@ Only the area the mage is in is stepped. Rules must use the World's own random n
 | `rune-unlocked` | The XP total a rune needs was reached |
 | `spell-fizzled` | Cast was pressed and no cast began: no runes (`empty`), a combination that means nothing (`unknown`), or too little mana (`mana`) |
 | `spell-discovered`, `spell-hinted` | The mage cast a spell for the first time; he was given a hint for one |
+| `dodge-start` | The mage begins a dodge step |
 | `interact` | The interact key reached an actor or a usable prop |
 | `area-changed` | The mage walked through an exit |
 | `granted` | `grant()` paid out a reward |
@@ -246,25 +247,41 @@ stateDiagram-v2
 
 ## Actors and the mage
 
-`src/game/actors.ts`. The mage, villagers and monsters are all an `Actor`: an id, a kind, a team, the data-table row it came from, a position, a facing (8 directions), a state with a step counter, HP, and the feet box it stands on. Spells, collision and drawing treat them alike. `hurt` and `mend` are the only way HP changes and keep it between zero and the maximum. An actor at zero HP is dead, stops blocking, and is removed from its area at the end of the step.
+`src/game/actors.ts`. The mage, villagers and monsters are all an `Actor`: an id, a kind, a team, the data-table row it came from, a position, a facing (8 directions), a state with a step counter, HP, an `invuln` counter, and the feet box it stands on. Spells, collision and drawing treat them alike. `hurt` and `mend` are the only way HP changes and keep it between zero and the maximum. While an actor's `invuln` is above zero, `landEffect` lands no damage on it; whoever sets the counter counts it down (`stepMage` does for the mage, nothing does yet for anyone else). An actor at zero HP is dead, stops blocking, and is removed from its area at the end of the step.
 
 Villagers are placed at their daytime spots by `villagers.ts` and monsters on spawn points by `monsters.ts`, both from the tables in `data/`. They stand still.
 
-`src/game/mage.ts` adds the area he is in, mana, and the cast in progress.
+`src/game/mage.ts` adds the area he is in, a velocity (`vx`, `vy`, map pixels per step), the dodge's rest counter, mana, and the cast in progress.
 
 ```mermaid
 stateDiagram-v2
   [*] --> idle
   idle --> walk: direction held
-  walk --> idle: released
+  walk --> idle: released (he slides to a stop)
   idle --> cast: cast pressed and beginCast gives a spell (cast-start)
   walk --> cast: cast pressed and beginCast gives a spell (cast-start)
   idle --> idle: cast pressed and it fizzles (spell-fizzled)
   cast --> cast: direction held, he shuffles and does not turn
   cast --> idle: after the spell's castSteps (cast-end)
+  idle --> dodge: dodge pressed and rested (dodge-start)
+  walk --> dodge: dodge pressed and rested (dodge-start)
+  dodge --> idle: after DODGE_STEPS
 ```
 
-A diagonal covers the same ground per second as a straight line. When cast is pressed, `beginCast` in `runes.ts` either returns the spell row the runes make, with its mana already spent, or reports a fizzle and the mage carries on as he was. A cast lasts the spell row's `castSteps`. Spells are aimed by facing, in eight directions: the way he faces when cast is pressed is the way the spell goes, and he cannot turn until it has gone off. During the cast he walks at `CAST_WALK` (0.4) of his walking speed, so he can back away from something while still casting at it. Nothing hurts the mage yet, so his health bar stays full. The sheets are described by `assets/characters/mage/mage.json` and drawn by `PlayScene.drawMage`, which picks one clip per action: `walk` when walking, `castWalk` on any step of a cast in which he moved, `cast` (the throw) for a spell whose shape is a shot, and `channel` (staff raised, played once and held) for sprays and auras.
+**Walking has momentum.** `steer(world, intent, topSpeed, turn)` is the one way the mage walks. Each step it moves his velocity toward the held direction at `topSpeed` (or toward zero when nothing is held) by a fixed amount, in a straight line, then moves him by that velocity. He reaches `WALK_SPEED` (96 px/s) in `ACCEL_STEPS` (6) and slides to a stop in `STOP_STEPS` (7), so starts, stops and turns are eased and a reversal passes through a standstill. A diagonal tops out at the same speed as a straight line. He faces the held direction at once (unless `turn` is false). `state` follows the keys, not the velocity: he is `idle` as soon as the direction is released, while he is still sliding. Anything that should slow his walk calls `steer` with a lower top speed.
+
+```mermaid
+flowchart LR
+  intent["Intent x, y"] --> target["target velocity<br/>direction x topSpeed, or zero"]
+  target --> ease["steer: velocity closes on the target<br/>by at most one step of acceleration"]
+  dodge["dodge: velocity = facing x dodgeSpeed(t)"] --> move
+  ease --> move["moveMage: moveActor in pieces of 2px or less"]
+  move --> hit["an axis that hits something<br/>loses its speed, the other slides on"]
+```
+
+**The dodge step.** Dodge (Shift) starts a 14-step hop (`DODGE_STEPS`, about 0.23 s) in the held direction, or the way he faces when nothing is held. The direction is locked, and his speed follows `dodgeSpeed(t)`: 400 px/s on the first step, easing in a straight line down to walking speed on the last, a little under two tiles in all. He then comes out at a walk and steers as usual. For the first `DODGE_INVULN` steps (10, 0.17 s) his `invuln` is set, so no damage lands on him. He cannot dodge again until `DODGE_REST` steps (24, 0.4 s) after one ends (`dodgeCd`), cannot dodge during a cast, and a cast pressed during a dodge is ignored. A fast move is made in pieces of 2px or less, so a dodge stops flush against a wall and cannot skip past anything. With no HP left he does nothing. All the numbers are placeholders picked for feel. The dodge has its own clip (`dodge.png`, 4 frames at 17 fps), which `PlayScene.drawMage` plays once over the dodge, with a trail of two fading copies of the same frame behind him. Touch has no dodge button yet.
+
+**Casting.** When cast is pressed, `beginCast` in `runes.ts` either returns the spell row the runes make, with its mana already spent, or reports a fizzle and the mage carries on as he was. A cast lasts the spell row's `castSteps`. Spells are aimed by facing, in eight directions: the way he faces when cast is pressed is the way the spell goes, and he cannot turn until it has gone off. During the cast he walks through `steer` at `CAST_WALK` (0.4) of his walking speed with turning off, so he can back away from something while still casting at it; whatever speed he had when the cast began drops to that at once. Nothing hurts the mage yet, so his health bar stays full. The sheets are described by `assets/characters/mage/mage.json` and drawn by `PlayScene.drawMage`, which picks one clip per action: `walk` when walking, `dodge` for the dodge step, `castWalk` on any step of a cast in which he moved, `cast` (the throw) for a spell whose shape is a shot, and `channel` (staff raised, played once and held) for sprays and auras.
 
 ## Runes and the grimoire
 
@@ -375,6 +392,7 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Cast the runes pressed | Space | Tap the right half |
 | Runes | 1, 2, 3, 4 (fire, water, earth, wind), or click a slot of the rune bar | Tap a slot of the rune bar (a stopgap until touch has its own rune buttons) |
 | Grimoire | G opens and shuts it | Not in yet (Close can be tapped) |
+| Dodge step | Shift (either) | Not in yet |
 | Interact | E | Not in yet |
 | Quick items, saved combination | Q and F, R. In the `Intent`, read by nothing yet | Not in yet |
 | Bag screen | B, and B or Esc to close it | Not in yet (tapping outside it closes it) |
@@ -493,7 +511,7 @@ A new event is one line in the `GameEvent` union. A new overlay is one file in `
 
 ## Verification tools
 
-Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `rune <n>`, `interact`, and the edits `face <dir>`, `tp <tx> <ty>`, `area <id>` (put the mage where an area starts him), `day <n>` (move the calendar on), `mana <n>`, `xp <n>` and `hint <spell>`. Sixty steps are one second.
+Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `dodge`, `rune <n>`, `interact`, and the edits `face <dir>`, `tp <tx> <ty>`, `area <id>` (put the mage where an area starts him), `day <n>` (move the calendar on), `mana <n>`, `xp <n>` and `hint <spell>`. Sixty steps are one second.
 
 ```mermaid
 flowchart LR
@@ -541,21 +559,21 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | Test | Checks |
 | --- | --- |
 | `tests/area.ts` | For every area: each tile has art and touches one non-grass terrain, the start, spawns and exits are standable, solid props block. Actors block each other and the dead do not, sliding, exit strips |
-| `tests/mage.ts` | Walk speed straight and diagonal, facing, the slow walk and locked facing through a cast and its two events, sliding along the well, a villager in the way |
+| `tests/mage.ts` | Easing up to walk speed, sliding to a stop, eased turns, the same top speed on a diagonal, facing, the eased slow walk and locked facing through a cast and its two events, a cast dropping a run to the shuffle, sliding along the well, a villager in the way. The dodge step: its event, distance, locked direction, rest time, invulnerable window, no dodge out of a cast, stopping flush at a wall, and nothing at zero HP |
 | `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
 | `tests/runes.ts` | Combinations in either order, repeating a cast, starting over, what each kind of fizzle costs, mana spent, discovery and its XP paid once, hints, wind unlocking at its XP total, every spell castable from its runes, a push moving a monster and not a villager and stopping at the well, the mana trickle |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
 | `tests/forest.ts` | The forest is as big as the town. In every area each exit, spawn point and usable prop can be walked to, and exits come in pairs. Walking the road to the forest and back, picking a herb and a redcap, a picked spot giving nothing until its day, the trip count, a save round trip with picked spots, the bag screen's stacks, moves and closing |
-| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants). No two spells share a combination, every spell is found by its runes in either order, every rune alone is a spell. The mage has a clip for each action (walk, throw, channel, cast-walk) and each clip's sheet exists |
+| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants). No two spells share a combination, every spell is found by its runes in either order, every rune alone is a spell. The mage has a clip for each action (walk, dodge step, throw, channel, cast-walk) and each clip's sheet exists |
 | `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
 | `tests/properties.ts` | Property tests, below |
-| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fizzle puts a line on screen, the grimoire opens and shuts, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, real key presses walk, press a rune, cast, pause and open the bag, and a click on the rune bar presses a rune. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fizzle puts a line on screen, the grimoire opens and shuts, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, real key presses walk, dodge, press a rune, cast, pause and open the bag, and a click on the rune bar presses a rune. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
 
 | Property | Over |
 | --- | --- |
-| The world stays sound: the mage is never inside anything, never moves faster than a walk, through a cast he only shuffles and never turns, HP and mana stay in their bars, no dead actor is left standing, no shot leaves the map, the combination holds at most two runes and never a locked one | Random sessions of presses |
+| The world stays sound: the mage is never inside anything, never moves faster than a walk unless dodging and never faster than a dodge, his velocity never snaps while walking, a dodge runs its full length and is reported once, through a cast he only shuffles and never turns, HP and mana stay in their bars, no dead actor is left standing, no shot leaves the map, the combination holds at most two runes and never a locked one | Random sessions of presses |
 | The same seed and the same presses give the same game | Random sessions |
 | A World saved and loaded at any step plays on identically, and holds nothing JSON cannot | Random sessions and cut points |
 | Every cast that starts goes off exactly once, exactly its cast time later | Random sessions |
@@ -563,6 +581,8 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 | Each spell is discovered once and pays its XP once, a spell that has gone off is in the grimoire, the cast is always the spell the runes make, a locked rune is never pressed, and a rune is unlocked exactly when its XP total is reached | Random sessions, half with the fourth rune unlocked |
 | The order two runes are pressed in never matters: the same events and the same World either way, and the spell is the one the table gives for the pair | Every pair of runes, random seeds and facings |
 | A standable point is on the map, out of water and clear of props. A move goes all the way or not at all on each axis and never ends somewhere unstandable. Two actors never overlap | Random points and moves in the town |
+| A dodge from any spot, in any direction, at any run-up speed and with anything held never ends a step inside something, never goes further than its speed curve, and never passes through ground he could not stand on | Random spots, facings and held directions |
+| No damage of any size or tag lands on the mage in the first part of a dodge, and the same hit lands once the window has passed | Random moments, amounts and tags |
 | A shot fired from anywhere bursts exactly once, within its range, and lands an effect only if it hit something | Random spots and facings |
 | Walking between areas, the mage always arrives somewhere he can stand and not on an exit, each change is reported once, and no shot follows him | Random sessions starting at every doorway |
 | A gathering spot pays out exactly when it is ripe, through `grant`, with a count its row allows; it grows back on its day and picking one never changes another; the bag holds exactly what the events say, through saves and items taken out; the trip is never more than the bag and ends at home | Random runs of picking, nights, saves and selling over every spot |
