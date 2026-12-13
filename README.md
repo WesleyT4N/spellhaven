@@ -28,5 +28,5 @@ Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water s
 
 The same as [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel): TypeScript and plain Canvas 2D with no engine, built by Vite into one self-contained HTML file. Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set up here yet.
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is laid out.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the systems fit together and where the code lives, with diagrams. Kept current: a change to the structure updates it in the same PR.
 - [docs/ASSETS.md](docs/ASSETS.md): what art is in the repo, where it came from and what is still a placeholder.
