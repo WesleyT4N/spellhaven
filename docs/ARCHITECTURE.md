@@ -429,7 +429,7 @@ The player build has none of the hook. `src/dev/ascii.ts` holds the text map and
 | `npm run tiles` | Rebuild `assets/tiles/` from `art-src/tiles/` (Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio: trims and levels the sound effects, finds each track's loop and writes the loop points into `music.json` (Python with numpy, and ffmpeg) |
 
-`vite-plugin-singlefile` packs the code and every asset (as data URLs) into `index.html` (about 5.4 MB, a little over half of it music), so a build can be published as a claude.ai artifact page. `vite.config.ts` sets `__DEV_TOOLS__`, which `src/flags.ts` exposes as `DEV_TOOLS`; the prod build drops the dev code. After each build, `scripts/artifact.mjs` also writes `artifact.html` beside it: the canvas, styles and scripts without the outer page.
+`vite-plugin-singlefile` packs the code and every asset (as data URLs) into `index.html` (about 5.4 MB, of which the music is about 4 MB), so a build can be published as a claude.ai artifact page. `vite.config.ts` sets `__DEV_TOOLS__`, which `src/flags.ts` exposes as `DEV_TOOLS`; the prod build drops the dev code. After each build, `scripts/artifact.mjs` also writes `artifact.html` beside it: the canvas, styles and scripts without the outer page.
 
 Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set up here.
 
