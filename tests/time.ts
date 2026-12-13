@@ -55,7 +55,7 @@ assert.deepEqual(eventsOf(events, 'day-ended')[0], { type: 'day-ended', day: 2, 
 
 // still awake at 1 AM: he passes out wherever he is, mid-cast or not, and wakes late with half his mana
 w = newWorld(1);
-play(w, 'clock 0:59; walk e 30; cast; wait 20');
+play(w, 'clock 0:59; walk e 30; rune 1; cast; wait 20');
 assert.equal(w.mage.state, 'cast');
 events = play(w, `wait ${STEPS_PER_MINUTE}`);
 assert.deepEqual(eventsOf(events, 'day-ended').map(e => e.reason), ['passed-out']);
@@ -105,7 +105,7 @@ assert.throws(() => play(newWorld(), 'clock noon'), /expected a time/);
 // --- saves ---------------------------------------------------------------------------------------------------
 // save text reads back as the same World, mid-cast with a shot in flight and the clock part way through a minute
 w = newWorld(3);
-play(w, 'walk e 40; cast; wait 37; walk s 5; cast; wait 10');
+play(w, 'walk e 40; rune 1; cast; wait 37; walk s 5; rune 1; cast; wait 10');
 assert.ok(w.spells.shots.length === 1 && w.mage.state === 'cast' && w.time.tick > 0);
 let loaded = loadSave(saveText(w))!;
 assert.deepEqual(loaded, w);
@@ -116,8 +116,8 @@ assert.equal(loaded.time.day, 2);
 
 // what is not a save is refused, quietly
 const text = saveText(newWorld(2));
-for (const bad of ['', 'not json', 'null', '[]', '{}', '{"game":"runestead"}', '{"game":"other","version":2,"world":{}}',
-  text.replace('"game":"runestead"', '"game":"chess"'), text.slice(0, text.length / 2)]) assert.equal(loadSave(bad), null, bad.slice(0, 40));
+for (const bad of ['', 'not json', 'null', '[]', '{}', '{"game":"spellhaven"}', '{"game":"other","version":2,"world":{}}',
+  text.replace('"game":"spellhaven"', '"game":"chess"'), text.slice(0, text.length / 2)]) assert.equal(loadSave(bad), null, bad.slice(0, 40));
 const edit = (change: (save: { version: number; world: Record<string, any> }) => void): World | null => {
   const save = JSON.parse(text);
   change(save);

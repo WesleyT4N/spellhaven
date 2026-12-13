@@ -7,6 +7,9 @@ import type { ActorKind, Dir } from './actors';
 import type { Effect, Tag, Target } from './effects';
 import type { Reward } from './progress';
 
+/** Why a cast did not start: no runes pressed, a combination that means nothing, or too little mana. */
+export type FizzleReason = 'empty' | 'unknown' | 'mana';
+
 export type GameEvent =
   // casting and spells
   | { type: 'cast-start'; actor: string; spell: string; x: number; y: number; steps: number }
@@ -18,11 +21,19 @@ export type GameEvent =
   | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number }
   | { type: 'actor-healed'; actor: string; amount: number; hp: number; source: string; x: number; y: number }
   | { type: 'actor-died'; actor: string; kind: ActorKind; row: string; source: string; x: number; y: number }
+  | { type: 'actor-pushed'; actor: string; source: string; x: number; y: number; dx: number; dy: number }
   // the world
   | { type: 'interact'; target: Target; use: string }
+  | { type: 'dodge-start'; actor: string; x: number; y: number; dir: Dir }
   | { type: 'area-changed'; from: string; to: string }
   | { type: 'granted'; reward: Reward }
   // runes and spells (stream A)
+  | { type: 'rune-pressed'; rune: string; combo: string[] }
+  | { type: 'rune-locked'; rune: string }
+  | { type: 'rune-unlocked'; rune: string }
+  | { type: 'spell-fizzled'; actor: string; reason: FizzleReason; combo: string[]; x: number; y: number }
+  | { type: 'spell-discovered'; spell: string }
+  | { type: 'spell-hinted'; spell: string }
   // day loop and save (stream B)
   | { type: 'day-ended'; day: number; reason: 'slept' | 'passed-out'; minutes: number; gold: number; xp: number }
   | { type: 'day-started'; day: number; late: boolean }

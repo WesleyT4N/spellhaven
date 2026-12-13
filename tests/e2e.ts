@@ -1,6 +1,7 @@
-// The built game in a real (headless) browser: it boots without errors, draws, takes real key presses, and
-// plays out exactly as the same script does in Node. Needs `npm run build` first. Uses scripts/drive.ts.
+// The built game in a real (headless) browser: it boots without errors, draws, takes real key presses, plays
+// sound, and plays out exactly as the same script does in Node. Needs `npm run build` first. Uses scripts/drive.ts.
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { openGame } from '../scripts/drive';
 import { describe } from '../src/dev/ascii';
 import { play } from '../src/dev/script';
@@ -22,7 +23,7 @@ try {
   assert.ok(colours > 30, `the screen shows the town (${colours} colours sampled)`);
 
   // the same script gives the same world in the browser build and in Node, to the last number
-  const script = 'walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; cast; wait 40; tp 24.5 12.2; face n; interact';
+  const script = 'walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 24.5 12.2; face n; interact';
   await game.run(script);
   const node = newWorld(5);
   play(node, script);
@@ -34,6 +35,13 @@ try {
   // effects play from the events, and the world waits while the pause menu is open
   await game.run('cast; wait 37');
   assert.ok(await game.hook(r => r.fx()) > 0, 'a spell going off starts an effect');
+  // the fizzle in the script put a note on screen, and the grimoire opens over the world and shuts by its own key
+  assert.ok((await game.hook(r => r.toasts())).some((n: string) => /Not enough mana/.test(n)), 'a fizzle says so');
+  await game.run('grimoire; shot grimoire');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  await game.run('grimoire');
+  assert.equal(await game.hook(r => r.overlays()), 0);
+
   const stepBefore = await game.hook(r => r.world.step);
   await game.run('pause; shot paused');
   assert.equal(await game.hook(r => r.overlays()), 1);
@@ -48,6 +56,13 @@ try {
   const w = await game.page.evaluate(() => { const cv = document.getElementById('game') as HTMLCanvasElement; return cv.width / (cv.height / 384); });
   await game.run(`tap ${Math.round(w / 2)} 212`);
   assert.equal(await game.hook(r => r.overlays()), 0);
+
+  // sound: the script's sounds were asked for, but nothing can play before the player's first key press or touch
+  const quiet = await game.hook(r => r.audio());
+  assert.equal(quiet.running, false, 'no audio before a key press');
+  assert.equal(quiet.wanted, 'audio/music/town-day.mp3');
+  assert.ok(quiet.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
+  assert.ok(quiet.log.every((e: { heard: boolean }) => !e.heard));
 
   // the forest: the road leads there, a herb is picked with a note over it, and the bag screen shows it
   await game.hook(r => r.reset(5));
@@ -66,7 +81,7 @@ try {
   await game.run('bag; ui cancel');
   assert.equal(await game.hook(r => r.overlays()), 0);
 
-  // real keys on the game's own clock: D walks east, Escape pauses and unpauses
+  // real keys on the game's own clock: D walks east, Shift dodges, Escape pauses and unpauses
   await game.hook(r => { r.reset(5); r.manual(false); });
   const x0 = await game.hook(r => r.world.mage.x);
   await game.page.keyboard.down('KeyD');
@@ -75,6 +90,24 @@ try {
   const walked = await game.hook(r => ({ x: r.world.mage.x, step: r.world.step, dir: r.world.mage.dir }));
   assert.equal(walked.dir, 'east');
   assert.ok(walked.x - x0 <= walked.step * WALK_SPEED / 60 + 1e-6, 'never faster than a walk');
+  await game.page.keyboard.down('ShiftLeft');
+  await game.page.waitForFunction(() => (window as any).runestead.world.mage.dodgeCd > 0, undefined, { timeout: 5000 });
+  await game.page.keyboard.up('ShiftLeft');
+  await game.page.waitForFunction(() => (window as any).runestead.world.mage.state !== 'dodge', undefined, { timeout: 5000 });
+  assert.ok(await game.hook(r => r.world.mage.x) > walked.x, 'he dodged the way he faced');
+  // a rune by key, a second by clicking its slot in the HUD, then Space casts what the two make; G is the grimoire
+  await game.page.keyboard.press('Digit2');
+  await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water', undefined, { timeout: 5000 });
+  const box = (await game.page.locator('#game').boundingBox())!;
+  const scale = box.height / 384;
+  await game.page.mouse.click(box.x + (w / 2 - 77 + 2 * 40 + 17) * scale, box.y + (384 - 62 + 17) * scale);
+  await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water,earth', undefined, { timeout: 5000 });
+  await game.page.keyboard.press('Space');
+  await game.page.waitForFunction(() => (window as any).runestead.world.spells.known.includes('heal'), undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyG');
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyG');
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
   await game.page.keyboard.press('Escape');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('Escape');
@@ -83,6 +116,19 @@ try {
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyB');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+
+  // those key presses started the audio: every sound decoded, the town's music looping, a cast heard, and
+  // real signal reaching the output until the mute key silences it
+  await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return a.running && a.music === 'audio/music/town-day.mp3'; }, undefined, { timeout: 5000 });
+  const sfxFiles = readdirSync(new URL('../assets/audio/sfx/', import.meta.url)).length;
+  await game.page.waitForFunction(n => (window as any).runestead.audio().decoded >= n + 1, sfxFiles, { timeout: 5000 });
+  await game.page.keyboard.press('Space');
+  await game.page.waitForFunction(() => (window as any).runestead.audio().log.some((e: any) => e.path === 'audio/sfx/cast-charge.mp3' && e.heard), undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).runestead.audio().level > 0.02, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyM');
+  await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return a.muted && a.level === 0; }, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyM');
+  await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return !a.muted && a.level > 0.02; }, undefined, { timeout: 5000 });
 
   // the title screen: with no save it offers only a new game, which starts day 1 and saves that first morning
   await game.hook(r => { r.clearSave(); r.title(); });
@@ -106,7 +152,7 @@ try {
   assert.deepEqual(await game.hook(r => [r.overlays(), r.world.step]), [0, frozen], 'the summary closes and no time passed under it');
 
   // leaving saves the day where it is, and after the page is loaded again Continue picks it up exactly there
-  await game.run('walk e 45; cast; wait 10');
+  await game.run('walk e 45; rune 1; cast; wait 10');
   await game.hook(r => r.leave());
   const left = await game.hook(r => JSON.stringify(r.world));
   assert.equal(JSON.parse(left).mage.state, 'cast', 'saved mid-cast');

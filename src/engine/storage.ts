@@ -10,7 +10,7 @@ function local(): Storage | null {
   store = null;
   try {
     const s = globalThis.localStorage;
-    const probe = '__runestead_probe__';
+    const probe = '__spellhaven_probe__';
     s.setItem(probe, '1');
     s.removeItem(probe);
     store = s;

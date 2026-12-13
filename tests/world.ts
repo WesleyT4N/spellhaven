@@ -42,7 +42,7 @@ AREAS['test-a'] = a; AREAS['test-b'] = b;
 try {
   w = newWorld();
   w.mage.area = 'test-a'; w.mage.x = 300; w.mage.y = 100;
-  let events = play(w, 'face e; cast; wait 36; walk e 60');
+  let events = play(w, 'face e; rune 1; cast; wait 36; walk e 60');
   assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'test-a', to: 'test-b' }]);
   assert.equal(w.mage.area, 'test-b');
   assert.equal(w.spells.shots.length, 0);
@@ -56,11 +56,11 @@ try {
 
 // a save is the World as JSON: a loaded copy plays on exactly as the original does, mid-cast and mid-flight
 w = newWorld(3);
-play(w, 'walk e 40; cast; wait 37; walk s 5; cast; wait 10');
+play(w, 'walk e 40; rune 1; cast; wait 37; walk s 5; cast; wait 10');
 assert.ok(w.spells.shots.length === 1 && w.mage.state === 'cast');
 const loaded = JSON.parse(JSON.stringify(w));
 assert.deepEqual(loaded, w);
-const rest = 'wait 40; walk nw 90; rune 3; cast; wait 50; interact';
+const rest = 'wait 40; walk nw 90; rune 3; rune 2; cast; wait 50; rune 1; rune 1; cast; interact';
 assert.deepEqual(play(loaded, rest), play(w, rest));
 assert.deepEqual(loaded, w);
 
@@ -93,11 +93,12 @@ assert.deepEqual(log, ['note', 'note', 'board']);
 assert.ok(!stack.open);
 
 // the dev script: steps add up, and mistakes are reported
-const ops = parseScript('walk ne 10; wait 5\ncast; rune 2; interact; face w; tp 3 4');
+const ops = parseScript('walk ne 10; wait 5\ncast; rune 2; interact; face w; tp 3 4; mana 50; xp 10; hint heal');
 assert.equal(ops.reduce((n, op) => n + (op.kind === 'steps' ? op.n : 0), 0), 18);
 assert.throws(() => parseScript('jump 3'), /unknown command/);
 assert.throws(() => parseScript('walk sideways 3'), /not a direction/);
 assert.throws(() => parseScript('wait soon'), /expected a number/);
+assert.throws(() => parseScript('hint nonsense'), /no spell/);
 assert.match(describe(newWorld()), /^step 0 \| day 1 6:00 AM \| town \| mage at 416,416/);
 
 console.log('world ok');

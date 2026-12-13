@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Build assets/audio/ from the generated source audio (docs/ASSETS.md says where the sources came from).
+
+    python3 scripts/audio.py <source folder>        # or: npm run audio -- <source folder>
+
+The source folder holds sfx/<name>.mp3 and music/<name>.mp3 as downloaded. Needs ffmpeg and numpy.
+
+Sound effects: silence is cut from both ends, the level is raised so the peak sits just under full scale, the
+ends get a very short fade so nothing clicks, and the result is a mono MP3 in assets/audio/sfx/.
+
+Music: a generated track does not loop by itself, so this finds the two moments, about a minute apart, where the
+track sounds most like itself, and writes the stretch between them with a second of the track on either side.
+The last quarter second before the loop's end is cross-faded into what comes before the loop's start, so playing
+on from the end and jumping back to the start sound the same. A track that never repeats itself is looped
+nearly whole instead, ending where its beat lines up with its start, with a 2.5 second cross-fade. The loop points (seconds into the written file) go
+into assets/audio/music.json as loopStart and loopEnd, which is what the game plays between.
+"""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "assets" / "audio"
+RATE = 44100
+PAD = 1.0  # seconds of track kept before the loop start and after the loop end
+FADE = 0.25  # seconds of cross-fade before the loop end, when the track repeats itself
+LONG_FADE = 2.5  # and when it does not
+REPEATS = 0.4  # a match this good or better counts as the track repeating itself
+
+
+def decode(path: Path, channels: int) -> np.ndarray:
+    """A file as float samples, shape (n, channels)."""
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", str(channels), "-ar", str(RATE), "-"],
+        check=True, capture_output=True).stdout
+    return np.frombuffer(raw, dtype=np.float32).reshape(-1, channels).copy()
+
+
+def encode(samples: np.ndarray, path: Path, bitrate: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", str(samples.shape[1]), "-ar", str(RATE), "-i", "-",
+         "-codec:a", "libmp3lame", "-b:a", bitrate, "-map_metadata", "-1", str(path)],
+        check=True, input=samples.astype(np.float32).tobytes())
+
+
+def build_sfx(src: Path) -> dict:
+    """Trim, level and fade one effect. Returns what was measured."""
+    x = decode(src, 1)[:, 0]
+    peak = float(np.abs(x).max())
+    if peak < 0.01:
+        raise SystemExit(f"{src.name} is silent (peak {peak:.4f})")
+    # the sound is where the smoothed level is within 40 dB of the peak
+    win = int(RATE * 0.005)
+    level = np.sqrt(np.convolve(x * x, np.ones(win) / win, mode="same"))
+    loud = np.nonzero(level > level.max() * 0.01)[0]
+    start = max(0, loud[0] - win)
+    end = min(len(x), loud[-1] + int(RATE * 0.03))
+    y = x[start:end] * (0.89 / peak)  # peak at -1 dB
+    fin, fout = int(RATE * 0.003), min(int(RATE * 0.03), len(y) // 2)
+    y[:fin] *= np.linspace(0, 1, fin)
+    y[-fout:] *= np.linspace(1, 0, fout)
+    encode(y.reshape(-1, 1), OUT / "sfx" / src.name, "96k")
+    return {"seconds": round(len(y) / RATE, 3), "source_peak": round(peak, 3)}
+
+
+def features(mono: np.ndarray, hop: int) -> np.ndarray:
+    """What each moment sounds like: the spectrum in 48 bands, one unit-length row per hop."""
+    n = 4096
+    frames = 1 + (len(mono) - n) // hop
+    window = np.hanning(n)
+    edges = np.unique(np.geomspace(3, n // 2, 49).astype(int))
+    rows = np.empty((frames, len(edges) - 1), dtype=np.float32)
+    for i in range(frames):
+        mag = np.abs(np.fft.rfft(mono[i * hop:i * hop + n] * window))
+        rows[i] = np.log1p(40 * np.add.reduceat(mag, edges[:-1])[:len(edges) - 1])
+    rows -= rows.mean(axis=0)
+    rows /= np.linalg.norm(rows, axis=1, keepdims=True) + 1e-9
+    return rows
+
+
+def find_loop(mono: np.ndarray) -> tuple[int, int, float]:
+    """The loop's start and end in samples, and how alike the two moments are (1 is identical)."""
+    hop = 1024
+    f = features(mono, hop)
+    per_s = RATE / hop
+    half = int(2.5 * per_s)  # compare five seconds around each moment
+    total = len(mono) / RATE
+    starts = np.arange(int(max(PAD, 2.0) * per_s) + half, int(16 * per_s))
+    ends = np.arange(int(48 * per_s), int((total - PAD - 1.5) * per_s) - half)
+    best = (-1.0, 0, 0)
+    offsets = np.arange(-half, half + 1)
+    for s in starts:
+        # how alike the stretch around s is to the stretch around each candidate end
+        sim = np.zeros(len(ends), dtype=np.float32)
+        for k in offsets:
+            sim += f[ends + k] @ f[s + k]
+        sim /= len(offsets)
+        i = int(sim.argmax())
+        if sim[i] > best[0]:
+            best = (float(sim[i]), int(s), int(ends[i]))
+    score, s, e = best
+    s, e = s * hop + 2048, e * hop + 2048
+    # line the two moments up to the sample: slide the end until the waveforms agree best
+    span, reach = int(RATE * 0.5), 2048
+    a = mono[s:s + span]
+    lags = range(-reach, reach + 1, 4)
+    corr = [float(np.dot(a, mono[e + lag:e + lag + span])) for lag in lags]
+    e += lags[int(np.argmax(corr))]
+    return s, e, score
+
+
+def find_beat_loop(mono: np.ndarray) -> tuple[int, int]:
+    """For a track that never repeats: loop nearly all of it, ending where the beat lines up with the start."""
+    hop = 512
+    n = 2048
+    frames = 1 + (len(mono) - n) // hop
+    window = np.hanning(n)
+    mags = np.array([np.abs(np.fft.rfft(mono[i * hop:i * hop + n] * window)) for i in range(frames)])
+    # where notes start: how much louder each band got since the last hop
+    onset = np.maximum(0, np.diff(np.log1p(40 * mags), axis=0)).sum(axis=1)
+    onset = (onset - onset.mean()) / (onset.std() + 1e-9)
+    per_s = RATE / hop
+    half = int(4 * per_s)
+    # stop before the track's own ending: the last moment as loud as the track usually is, less two seconds
+    win = int(RATE * 0.5)
+    level = np.sqrt(np.convolve(mono * mono, np.ones(win) / win, mode="same"))
+    last = np.nonzero(level > np.median(level) * 0.5)[0][-1] / RATE
+    s = int(5.0 * per_s)
+    ends = np.arange(int((last - 12) * per_s), int((last - 2) * per_s) - half)
+    a = onset[s - half:s + half]
+    scores = [float(np.dot(a, onset[e - half:e + half])) for e in ends]
+    e = int(ends[int(np.argmax(scores))])
+    return s * hop, e * hop
+
+
+def build_music(src: Path) -> dict:
+    x = decode(src, 2)
+    s, e, score = find_loop(x.mean(axis=1))
+    fade_s = FADE
+    if score < REPEATS:
+        s, e = find_beat_loop(x.mean(axis=1))
+        fade_s = LONG_FADE
+    pad, fade = int(PAD * RATE), int(fade_s * RATE)
+    y = x[s - pad:e + pad].copy()
+    length = e - s
+    # the last stretch before the loop end turns into what came before the loop start (equal power)
+    r = np.linspace(0, 1, fade).reshape(-1, 1)
+    y[pad + length - fade:pad + length] = (
+        x[e - fade:e] * np.cos(r * np.pi / 2) + x[s - fade:s] * np.sin(r * np.pi / 2))
+    # and after the loop end comes what follows the loop start, so a decoder that is a few milliseconds off still joins up
+    y[pad + length:] = x[s:s + pad]
+    y[:int(0.02 * RATE)] *= np.linspace(0, 1, int(0.02 * RATE)).reshape(-1, 1)
+    y *= 0.89 / float(np.abs(y).max())
+    encode(y, OUT / "music" / src.name, "112k")
+    return {"loopStart": round(PAD, 4), "loopEnd": round(PAD + length / RATE, 4), "match": round(score, 3), "fade": fade_s,
+            "source_from": round(s / RATE, 2), "source_to": round(e / RATE, 2)}
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    src = Path(sys.argv[1])
+    for f in sorted((src / "sfx").glob("*.mp3")):
+        print(f"sfx   {f.stem:<14} {build_sfx(f)}")
+    table_path = OUT / "music.json"
+    table = json.loads(table_path.read_text()) if table_path.exists() else {}
+    for f in sorted((src / "music").glob("*.mp3")):
+        info = build_music(f)
+        print(f"music {f.stem:<14} {info}")
+        row = table.setdefault(f.stem, {"file": f"audio/music/{f.name}", "volume": 0.5})
+        row["loopStart"], row["loopEnd"] = info["loopStart"], info["loopEnd"]
+    table_path.write_text(json.dumps(table, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

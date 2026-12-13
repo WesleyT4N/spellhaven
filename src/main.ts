@@ -1,8 +1,10 @@
 import './assetUrls';
 import { loadFont, loadImages } from './engine/assets';
+import { initAudio } from './engine/audio';
 import { H, setView, view } from './engine/gfx';
 import { endStep, initInput, releaseAll } from './engine/input';
 import { dev, installDevHook } from './dev/hook';
+import { installLab } from './dev/lab';
 import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { getScene, setScene } from './scenes/scene';
@@ -69,6 +71,7 @@ function frame(now: number): void {
 
 async function boot(): Promise<void> {
   initInput(canvas);
+  initAudio();
   window.addEventListener('resize', fit);
   // a hidden or closing page is the player leaving: let go of the keys and let the scene save
   document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); getScene()?.leave?.(); } });
@@ -76,7 +79,7 @@ async function boot(): Promise<void> {
   fit();
   await Promise.all([loadImages(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
   setScene(new TitleScene());
-  if (DEV_TOOLS) installDevHook();
+  if (DEV_TOOLS) { installDevHook(); installLab(); }
   canvas.focus();
   last = performance.now();
   requestAnimationFrame(frame);

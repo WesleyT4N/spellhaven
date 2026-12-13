@@ -109,7 +109,7 @@ assert.equal(eventsOf(events, 'gathered').length, 1, 'it grew back');
 assert.equal(ripeOn(w, 'forest', herb1), w.time.day + herbRow.regrowDays);
 // other spots are not touched by picking this one, and he cannot gather mid-cast or from too far away
 assert.ok(forest.props.filter(p => p.plant && p.id !== 'herb-1').every(p => ripe(w, 'forest', p)));
-assert.deepEqual(eventsOf(play(w, 'tp 9.5 15.2; face n; cast; interact; wait 40'), 'gathered'), []);
+assert.deepEqual(eventsOf(play(w, 'tp 9.5 15.2; face n; rune 1; cast; interact; wait 40'), 'gathered'), []);
 assert.deepEqual(eventsOf(play(w, 'tp 9.5 17; face n; interact'), 'gathered'), []);
 assert.equal(eventsOf(play(w, 'tp 9.5 15.2; face n; interact'), 'gathered').length, 1);
 // a redcap

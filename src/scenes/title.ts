@@ -61,10 +61,9 @@ export class TitleScene implements Scene {
 
   drawText(c: Ctx): void {
     const mid = view.w / 2;
-    label(c, 'Runestead', mid, 120, { size: 96, align: 'center', outline: true, color: 'highlight' });
-    label(c, 'The town needs a mage', mid, 150, { size: 20, align: 'center', outline: true });
+    label(c, 'Spellhaven', mid, 120, { size: 96, align: 'center', outline: true, color: 'highlight' });
     drawButtonText(c, this.buttons(), this.labels(), this.menu.index);
-    label(c, savesKept() ? 'The game saves each morning and when you leave' : 'This page cannot keep a save: it lasts until the page closes',
-      mid, H - 12, { align: 'center', outline: true, size: 14 });
+    // only a warning goes here: where the page has no storage, a save lasts until the page closes
+    if (!savesKept()) label(c, 'This page cannot keep a save: it lasts until the page closes', mid, H - 12, { align: 'center', outline: true, size: 14 });
   }
 }

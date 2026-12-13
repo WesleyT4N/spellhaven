@@ -7,7 +7,7 @@ import { AREAS } from './areas';
 import { newTime } from './time';
 import { newWorld, WORLD_VERSION, type World } from './world';
 
-const GAME = 'runestead';
+const GAME = 'spellhaven';
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

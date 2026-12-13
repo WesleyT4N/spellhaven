@@ -5,6 +5,7 @@
 //   walk <dir> <steps>   hold a direction (n, ne, e, se, s, sw, w, nw, or north, up, left ...)
 //   wait <steps>         let time pass
 //   cast                 press cast
+//   dodge                press dodge (the dodge step)
 //   rune <n>             press rune key n (1 to 4)
 //   interact             press interact
 //   sleep                go to bed (only works next to the bed; no question asked)
@@ -13,14 +14,19 @@
 //   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
 //   area <id>            put the mage where an area starts him (an edit, not a walk through an exit)
 //   day <n>              move the calendar on n days (an edit: nothing else a night does happens)
+//   mana <n>             set the mage's mana (an edit)
+//   xp <n>               add XP (an edit; a rune unlocked by XP opens on the next step)
+//   hint <spell>         give the mage the hint for a spell, as a villager would (an edit)
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
 import { DIRS, vecOf, type Dir } from '../game/actors';
 import { TILE } from '../game/area';
 import { AREAS } from '../game/areas';
+import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { IDLE, type Intent } from '../game/intent';
 import { DAY_END, DAY_START } from '../game/time';
+import { giveHint } from '../game/runes';
 import { stepWorld, type World } from '../game/world';
 
 export type Op =
@@ -55,6 +61,7 @@ export function parseScript(text: string): Op[] {
       ops.push({ kind: 'steps', n: num(b, line), intent: { ...IDLE, x: Math.sign(v.x), y: Math.sign(v.y) } });
     } else if (cmd === 'wait') ops.push({ kind: 'steps', n: num(a, line), intent: { ...IDLE } });
     else if (cmd === 'cast') press({ cast: true });
+    else if (cmd === 'dodge') press({ dodge: true });
     else if (cmd === 'rune') press({ rune: num(a, line) - 1 });
     else if (cmd === 'interact') press({ interact: true });
     else if (cmd === 'sleep') press({ sleep: true });
@@ -76,7 +83,10 @@ export function parseScript(text: string): Op[] {
     } else if (cmd === 'day') {
       const n = num(a, line);
       ops.push({ kind: 'edit', run: w => { w.time.day += n; } });
-    } else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, sleep, clock, face, tp, area, day)`);
+    } else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
+    else if (cmd === 'xp') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.xp += n; } }); }
+    else if (cmd === 'hint') { const id = a ?? ''; spellRow(id); ops.push({ kind: 'edit', run: w => { giveHint(w, [], id); } }); }
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, sleep, clock, face, tp, area, day, mana, xp, hint)`);
   }
   return ops;
 }

@@ -4,7 +4,7 @@ import { readText, removeText, storageKept, writeText } from '../engine/storage'
 import { loadSave, saveText } from '../game/save';
 import type { World } from '../game/world';
 
-const SLOT = 'runestead.save';
+const SLOT = 'spellhaven.save';
 
 /** Write the save. Returns false if it will not outlast the page (see engine/storage.ts). */
 export const saveGame = (world: World): boolean => writeText(SLOT, saveText(world));

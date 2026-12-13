@@ -1,6 +1,7 @@
 // The dev hook: `window.runestead` in the dev build, so a browser automation script (scripts/drive.mjs) or a
 // person at the console can drive the real game step by step and read its state. The player build has none of
 // this. Driving the game through the hook goes through the play scene, so effects and overlays behave as in play.
+import { audioState, clearAudioLog } from '../engine/audio';
 import { IDLE, type Intent } from '../game/intent';
 import { newWorld, type World } from '../game/world';
 import type { GameEvent } from '../game/events';
@@ -32,6 +33,7 @@ export function installDevHook(): void {
     /** Start a fresh game with a seed, with the clock stopped. */
     reset(seed = 1): string {
       dev.manual = true;
+      clearAudioLog();
       setScene(new PlayScene(newWorld(seed)));
       return describe(play().world);
     },
@@ -67,6 +69,10 @@ export function installDevHook(): void {
     /** The saved World as the game would load it, or null. */
     saved: (): World | null => loadGame(),
     clearSave: (): void => clearSave(),
+    /** One step with the grimoire key pressed (opens the grimoire, or shuts it). */
+    grimoire(): void { dev.manual = true; play().step(controls({ grimoire: true })); },
+    /** The lines of text at the top of the screen (a fizzle, a new spell). */
+    toasts: (): string[] => play().toasts.map(n => n.text),
     /** Show or hide the dev overlay (the ` key). */
     debug(): void { play().step(controls({ debug: true })); },
     describe: (): string => describe(play().world),
@@ -77,6 +83,10 @@ export function installDevHook(): void {
     notes: (): number => play().notes.length,
     /** How many effects are playing. */
     fx: (): number => play().fx.length,
+    /** Where sound stands: whether audio is running, the music, and the last sounds asked for (engine/audio.ts). */
+    audio: audioState,
+    /** One step with the mute key pressed. */
+    mute(): void { play().step({ intent: { ...IDLE }, ui: NO_UI, pause: false, bag: false, debug: false, mute: true }); },
   };
   (window as unknown as { runestead: typeof hook }).runestead = hook;
 }
