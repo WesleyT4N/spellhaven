@@ -332,9 +332,11 @@ check('villagers keep to their routes, never walk into the mage, never run, and 
           assert.ok(Math.abs(rec.to - rec.from) <= 1 && rec.from >= 0 && rec.to >= 0 && rec.from < v.route.length && rec.to < v.route.length);
           assert.ok(segmentGap(a!, v.route[rec.from], v.route[rec.to]) < 1e-6, 'on the leg of the route they are walking');
           if (rec.from === rec.to) assert.deepEqual({ x: a!.x, y: a!.y }, v.route[rec.from]);
-          assert.ok(Math.abs(a!.x - w.mage.x) >= a!.feet.halfW + w.mage.feet.halfW || Math.abs(a!.y - w.mage.y) >= a!.feet.halfD + w.mage.feet.halfD, 'not standing in the mage');
+          // (while the mage is indoors or away, a villager is simply put where the hour says, so neither check applies)
+          const away = w.mage.area !== v.area;
+          assert.ok(away || Math.abs(a!.x - w.mage.x) >= a!.feet.halfW + w.mage.feet.halfW || Math.abs(a!.y - w.mage.y) >= a!.feet.halfD + w.mage.feet.halfD, 'not standing in the mage');
           const was = before.get(v.id);
-          if (was && !morning) assert.ok(Math.hypot(a!.x - was.x, a!.y - was.y) <= VILLAGER_SPEED / STEP_HZ + 1e-9, 'never faster than a villager walks');
+          if (was && !morning && !away) assert.ok(Math.hypot(a!.x - was.x, a!.y - was.y) <= VILLAGER_SPEED / STEP_HZ + 1e-9, 'never faster than a villager walks');
           assert.ok(rec.friendship >= 0 && rec.friendship <= MAX_HEARTS * HEART_POINTS && hearts(w, v.id) === Math.floor(rec.friendship / HEART_POINTS));
         }
         morning = false;

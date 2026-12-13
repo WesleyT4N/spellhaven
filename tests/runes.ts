@@ -160,3 +160,18 @@ play(w, 'mana 40; wait 600');
 assert.equal(w.mage.mana, 40);
 
 console.log('runes ok');
+
+// what the screen says about it stays short: a toast is one sentence, and the grimoire lists every spell without
+// running off the 384 pixel screen
+{
+  const { toastFor } = await import('../src/scenes/toasts');
+  const { grimoireHeight } = await import('../src/scenes/overlays/grimoire');
+  const { H } = await import('../src/engine/gfx');
+  const lines = [
+    toastFor({ type: 'spell-discovered', actor: 'mage', spell: 'fireball' } as never),
+    ...(['empty', 'mana', 'unknown'] as const).map(reason => toastFor({ type: 'spell-fizzled', actor: 'mage', reason, combo: [], x: 0, y: 0 } as never)),
+  ];
+  assert.equal(lines[0], 'New spell: Fireball.');
+  for (const line of lines) assert.ok(line && line.split('. ').length <= 2 && line.length <= 32, `"${line}" is a short toast`);
+  assert.ok(grimoireHeight() <= H, 'the grimoire fits the screen');
+}

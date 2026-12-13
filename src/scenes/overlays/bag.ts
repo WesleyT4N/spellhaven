@@ -2,6 +2,7 @@
 // drunk from here (confirm), or put in a quick slot (the Q and F keys); both are asked of the rules as an `Act`.
 // Selling is done at the store. Works by key and by tap.
 import { assetImage } from '../../engine/assets';
+import { touchActive } from '../../engine/input';
 import { H, view, type Ctx } from '../../engine/gfx';
 import { ITEMS, type ItemRow } from '../../game/data/items';
 import type { Act } from '../../game/intent';
@@ -115,20 +116,18 @@ export class BagOverlay implements Overlay {
   drawText(c: Ctx): void {
     const b = this.box(), side = this.sideBox(), stacks = bagStacks(this.world);
     label(c, 'Pack', b.x + PAD + 4, b.y + 22, { size: 24, color: 'cream', outline: true });
-    label(c, 'Esc or B: close', b.x + b.w - PAD - 4, b.y + 20, { align: 'right', color: 'cream', outline: true });
+    label(c, touchActive() ? 'Tap outside: close' : 'Esc or B: close', b.x + b.w - PAD - 4, b.y + 20, { align: 'right', color: 'cream', outline: true });
     stacks.slice(0, BAG_COLS * BAG_ROWS).forEach((s, i) => {
       const r = this.slot(i);
       label(c, String(s.count), r.x + SLOT - 3, r.y + SLOT - 3, { align: 'right', outline: true });
     });
     const chosen = stacks[this.selected];
     if (!chosen) {
-      const empty = stacks.length ? 'An empty slot.' : 'Nothing yet. Herbs and redcaps grow in the forest, east of town.';
-      c.font = '16px "Jersey 10", monospace';
-      wrap(empty, side.w - 20, s => c.measureText(s).width).forEach((line, i) => label(c, line, side.x + 10, side.y + 24 + i * 14, { color: 'text_muted' }));
+      // an empty slot says nothing; an empty pack says so
+      if (!stacks.length) label(c, 'Nothing yet.', side.x + 10, side.y + 24, { color: 'text_muted' });
       return;
     }
-    label(c, chosen.row.name, side.x + 60, side.y + 28, { size: 24 });
-    label(c, `In the pack: ${chosen.count}`, side.x + 60, side.y + 44, { color: 'text_muted' });
+    label(c, chosen.row.name, side.x + 60, side.y + 36, { size: 24 });
     c.font = '16px "Jersey 10", monospace';
     const lines = wrap(chosen.row.about, side.w - 20, s => c.measureText(s).width);
     lines.forEach((line, i) => label(c, line, side.x + 10, side.y + 72 + i * 14));

@@ -18,8 +18,8 @@ const TOAST_STEPS = 3 * STEP_HZ, MAX_TOASTS = 3;
 
 /** The line an event puts on screen, if any. */
 export function toastFor(e: GameEvent): string | null {
-  if (e.type === 'spell-fizzled') return e.reason === 'empty' ? 'Press a rune first, then cast.' : e.reason === 'mana' ? 'Not enough mana.' : 'The runes fizzle. That combination does nothing.';
-  if (e.type === 'spell-discovered') return `New spell: ${spellRow(e.spell).name}. It is in your grimoire.`;
+  if (e.type === 'spell-fizzled') return e.reason === 'empty' ? 'Press a rune first, then cast.' : e.reason === 'mana' ? 'Not enough mana.' : 'The runes fizzle.';
+  if (e.type === 'spell-discovered') return `New spell: ${spellRow(e.spell).name}.`;
   if (e.type === 'spell-hinted') return 'A hint was written in your grimoire.';
   if (e.type === 'rune-locked') return 'That rune is still dark.';
   if (e.type === 'rune-unlocked') return `A new rune wakes: ${RUNES.find(r => r.id === e.rune)?.name ?? e.rune}.`;
