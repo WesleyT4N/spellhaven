@@ -8,6 +8,12 @@
 import { assetData, assetDataPaths, assetImage, assetPaths, assetUrl } from '../../engine/assets';
 import { cell, view, H, TILE, type Ctx } from '../../engine/gfx';
 import { tapped } from '../../engine/input';
+import { SPELLS, spellRow } from '../../game/data/spells';
+import type { Intent } from '../../game/intent';
+import { readControls, type Controls } from '../../scenes/controls';
+import { PlayScene } from '../../scenes/play';
+import { formatEvent } from '../ascii';
+import { mergeControls, newRange, spellPresses, tendRange, type Range } from './playground';
 import { STEP_HZ } from '../../game/clock';
 import { EFFECTS, fxFrame, fxSteps, type EffectName } from '../../game/fx';
 import { STAFF_H } from '../../game/spells';
@@ -20,9 +26,9 @@ import {
 } from './catalogue';
 import { button, check, choice, h, row } from './dom';
 
-export const TABS = ['sprites', 'anims', 'fx', 'sounds'] as const;
+export const TABS = ['sprites', 'anims', 'fx', 'sounds', 'play'] as const;
 export type Tab = typeof TABS[number];
-const TAB_NAMES: Record<Tab, string> = { sprites: 'Sprites', anims: 'Animations', fx: 'Effects', sounds: 'Sounds' };
+const TAB_NAMES: Record<Tab, string> = { sprites: 'Sprites', anims: 'Animations', fx: 'Effects', sounds: 'Sounds', play: 'Test ground' };
 type Background = 'grass' | 'dark' | 'light' | 'checker';
 const LEFT_W = 220, RIGHT_W = 320;
 /** How far to the side of the caster the staff tip is (worldFx.ts uses the same number). */
@@ -39,7 +45,7 @@ export class LabScene implements Scene {
   catalogue: Catalogue = buildCatalogue(assetPaths(''), Object.fromEntries(assetDataPaths('').map(p => [p, assetData(p)])));
   tab: Tab = 'fx';
   /** The picked entry of each tab. */
-  pick: Record<Tab, string> = { sprites: '', anims: '', fx: '', sounds: '' };
+  pick: Record<Tab, string> = { sprites: '', anims: '', fx: '', sounds: '', play: '' };
   /** Steps played, at the chosen speed. */
   t = 0;
   speed = 1;
@@ -73,10 +79,26 @@ export class LabScene implements Scene {
   private tiles: Array<{ key: string; x: number; y: number; w: number; h: number }> = [];
   private audio: HTMLAudioElement | null = null;
 
+  // ---- the test ground: the real game, set up for trying spells ----
+  /** Its own play scene and World, apart from the game the lab was opened over. Made when the tab first opens. */
+  ground: { scene: PlayScene; range: Range } | null = null;
+  /** Mana never runs out. */
+  mana = true;
+  /** Targets that die, and a villager that is healed, come back after a moment. */
+  respawn = true;
+  /** The last few events of the test ground, newest last. */
+  log: string[] = [];
+  /** Presses waiting to be played, one a step (a spell button's runes and cast). */
+  private queue: Intent[] = [];
+  /** Keys read since the game last took a step (in slow motion it takes fewer steps than the keys are read). */
+  private pending: Controls | null = null;
+  private owed = 0;
+  private logEl = h('pre', { style: 'white-space: pre-wrap; margin: 4px 0; min-height: 11em' });
+
   constructor(private onClose: () => void, private onPick: () => void = () => {}) {
     // typing in a panel must not reach the game's keys (which also swallow Space and the arrows); F2 still closes
     for (const el of [this.left, this.right]) el.addEventListener('keydown', e => { if (e.code !== 'F2') e.stopPropagation(); });
-    for (const tab of TABS) this.pick[tab] = this.items(tab).find(i => !i.group)?.key ?? '';
+    for (const tab of TABS) this.pick[tab] = tab === 'play' ? '' : this.items(tab).find(i => !i.group)?.key ?? '';
     if (location.protocol.startsWith('http')) {
       fetch('/__lab/ping').then(r => r.json()).then(j => { this.canSave = !!(j as { ok?: boolean }).ok; }, () => { this.canSave = false; }).then(() => this.buildRight());
     } else this.canSave = false;
@@ -95,6 +117,7 @@ export class LabScene implements Scene {
     if (tab === 'anims') return c.clips.map(e => ({ key: `${e.json}#${e.clip}`, text: e.name }));
     if (tab === 'fx') return c.effects.filter(e => e.name in EFFECTS).map(e => ({ key: e.name, text: e.name }));
     if (tab === 'sounds') return c.sounds.map(e => ({ key: e.name, text: e.name }));
+    if (tab === 'play') return SPELLS.map(s => ({ key: s.id, text: `${s.name}  (${s.runes.join(' + ')})` }));
     const out: Item[] = [];
     let group: string | null = null;
     for (const s of c.sprites) {
@@ -107,6 +130,11 @@ export class LabScene implements Scene {
   select(tab: Tab, key?: string): void {
     this.tab = tab;
     if (key !== undefined && this.items(tab).some(i => i.key === key)) this.pick[tab] = key;
+    if (tab === 'play') {
+      if (!this.ground) this.resetGround();
+      // picking a spell from the list casts it
+      if (key !== undefined && this.pick.play === key) this.queue.push(...spellPresses(spellRow(key)));
+    }
     this.t = 0;
     this.along.clear();
     this.status = '';
@@ -114,6 +142,32 @@ export class LabScene implements Scene {
     this.buildLeft();
     this.buildRight();
     this.onPick();
+  }
+
+  /** Start the test ground afresh. */
+  resetGround(): void {
+    const { world, range } = newRange();
+    this.ground = { scene: new PlayScene(world), range };
+    this.queue = [];
+    this.pending = null;
+    this.log = [];
+    this.logEl.textContent = '';
+  }
+
+  /** One step of the test ground, with the keys read since its last step and any queued spell presses. */
+  stepGround(): void {
+    const g = this.ground;
+    if (!g) return;
+    let controls = this.pending ?? readControls();
+    this.pending = null;
+    const queued = g.scene.overlays.open ? undefined : this.queue.shift();
+    if (queued) controls = { ...controls, intent: { ...controls.intent, rune: queued.rune ?? controls.intent.rune, cast: queued.cast || controls.intent.cast } };
+    const events = g.scene.step(controls);
+    tendRange(g.scene.world, g.range, { mana: this.mana, respawn: this.respawn });
+    if (!events.length) return;
+    this.log.push(...events.map(e => `${g.scene.world.step}: ${formatEvent(e)}`.slice(0, 110)));
+    this.log.splice(0, Math.max(0, this.log.length - 12));
+    this.logEl.textContent = this.log.join('\n');
   }
 
   // ---- the files being edited ----
@@ -211,10 +265,30 @@ export class LabScene implements Scene {
     const redo = <T>(set: (v: T) => void) => (v: T): void => { set(v); this.buildRight(); };
     const kids: Array<Node | false> = [
       h('div', { class: 'row' }, button('Back to the game (F2)', this.onClose)),
+    ];
+    if (this.tab === 'play') {
+      kids.push(
+        h('h2', {}, 'Test ground'),
+        h('div', { class: 'muted' }, 'The real game with three target dummies and a hurt villager. Play it with the game keys: WASD walks, 1 to 4 press runes, Space casts, Shift dodges, G opens the grimoire. Or click a spell on the left to cast it.'),
+        row('Speed', ...choice<number>([[0.1, '0.1x'], [0.25, '1/4'], [0.5, '1/2'], [1, '1x']], this.speed > 1 ? 1 : this.speed, redo(v => { this.speed = v; }))),
+        row('Play', button(this.paused ? 'Play' : 'Pause', () => { this.paused = !this.paused; this.buildRight(); }),
+          button('step >', () => { this.paused = true; this.stepGround(); this.buildRight(); })),
+        row('Mana', check('never runs out', this.mana, redo(v => { this.mana = v; }))),
+        row('Targets', check('come back after a moment', this.respawn, redo(v => { this.respawn = v; }))),
+        h('div', { class: 'row' },
+          button('Start again', () => { this.resetGround(); this.buildRight(); }),
+          button('Collision boxes', () => { this.pending = { ...(this.pending ?? readControls()), debug: true }; if (this.paused) this.stepGround(); })),
+        h('h2', {}, 'What happened'),
+        this.logEl,
+      );
+      this.right.replaceChildren(...kids.filter((k): k is Node => k !== false));
+      return;
+    }
+    kids.push(
       h('h2', {}, 'View'),
       row('Zoom', ...choice<number>([[0, 'fit'], [1, '1x'], [2, '2x'], [3, '3x'], [4, '4x'], [6, '6x']], this.zoom, redo(v => { this.zoom = v; }))),
       row('Behind', ...choice<Background>([['grass', 'grass'], ['dark', 'dark'], ['light', 'light'], ['checker', 'checker']], this.bg, redo(v => { this.bg = v; }))),
-    ];
+    );
     if (this.tab === 'anims' || this.tab === 'fx') kids.push(
       row('Speed', ...choice<number>([[0.1, '0.1x'], [0.25, '1/4'], [0.5, '1/2'], [1, '1x'], [2, '2x']], this.speed, redo(v => { this.speed = v; }))),
       row('Play', button(this.paused ? 'Play' : 'Pause', () => { this.paused = !this.paused; this.buildRight(); }),
@@ -347,6 +421,13 @@ export class LabScene implements Scene {
   }
 
   update(): void {
+    if (this.tab === 'play') {
+      const now = readControls();
+      this.pending = this.pending ? mergeControls(this.pending, now) : now;
+      if (this.paused) return;
+      for (this.owed += Math.min(1, this.speed); this.owed >= 1; this.owed--) this.stepGround();
+      return;
+    }
     if (!this.paused) this.t += this.speed;
     const tap = tapped();
     if (tap && this.tab === 'sprites') {
@@ -408,10 +489,23 @@ export class LabScene implements Scene {
     this.notes = [];
     this.tiles = [];
     const s = this.stage(), cx = Math.round(s.x + s.w / 2), cy = Math.round(s.y + s.h / 2) + 10;
+    if (this.tab === 'play') { this.onStage(c, s, () => this.ground?.scene.draw(c)); return; }
     if (this.tab === 'sprites') this.drawSprites(c, s, cx, cy);
     else if (this.tab === 'anims') this.drawAnim(c, cx, cy);
     else if (this.tab === 'fx') this.drawEffect(c, cx, cy);
     else { this.drawBackground(c, 1, 0, 0); this.drawSound(); }
+  }
+
+  /** Draw the play scene between the panels: for as long as it draws, the screen is as wide as the stage. */
+  private onStage(c: Ctx, s: { x: number; w: number }, draw: () => void): void {
+    const full = view.w;
+    c.save();
+    c.beginPath();
+    c.rect(s.x, 0, s.w, H);
+    c.clip();
+    c.translate(s.x, 0);
+    view.w = s.w;
+    try { draw(); } finally { view.w = full; c.restore(); }
   }
 
   private drawSprites(c: Ctx, s: { x: number; y: number; w: number; h: number }, cx: number, cy: number): void {
@@ -540,6 +634,11 @@ export class LabScene implements Scene {
 
   drawText(c: Ctx): void {
     const s = this.stage();
+    if (this.tab === 'play') {
+      this.onStage(c, s, () => this.ground?.scene.drawText(c));
+      if (this.paused || this.speed < 1) label(c, this.paused ? 'paused' : `${this.speed}x speed`, s.x + s.w - 8, 16, { align: 'right', outline: true, size: 16, color: 'highlight' });
+      return;
+    }
     this.info.forEach((line, i) => label(c, line, s.x + s.w / 2, 18 + i * 14, { align: 'center', outline: true, size: i ? 12 : 16 }));
     for (const n of this.notes) label(c, n.text, n.x, n.y, { align: 'center', outline: true, size: 12 });
     const dirty = Object.keys(this.dirty());

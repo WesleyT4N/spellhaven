@@ -10,7 +10,17 @@ import { saveAsset } from '../scripts/labSave';
 import {
   buildCatalogue, changes, clipFrame, effectProblems, fields, formatLike, getAt, restore, savePath, setAt, type Json, type JsonObject,
 } from '../src/dev/lab/catalogue';
+import { mergeControls, newRange, RESPAWN_STEPS, spellPresses, tendRange } from '../src/dev/lab/playground';
+import { hurt, mend, type Actor } from '../src/game/actors';
+import { canStand } from '../src/game/area';
+import { AREAS } from '../src/game/areas';
 import { STEP_HZ } from '../src/game/clock';
+import { RUNES } from '../src/game/data/runes';
+import { SPELLS } from '../src/game/data/spells';
+import { eventsOf, type GameEvent } from '../src/game/events';
+import { IDLE, type Intent } from '../src/game/intent';
+import { runeKnown } from '../src/game/runes';
+import { stepWorld } from '../src/game/world';
 import { EFFECTS } from '../src/game/fx';
 
 const ASSETS = new URL('../assets/', import.meta.url).pathname;
@@ -150,5 +160,62 @@ fc.assert(fc.property(anyJson, fc.array(fc.tuple(fc.nat(), fc.oneof(fc.integer()
   assert.deepEqual(v, was);
   assert.deepEqual(changes(v, was), []);
 }), runs);
+
+// ---- the test ground ----
+{
+  const { world, range } = newRange(3);
+  const here = world.areas[world.mage.area].actors;
+  assert.deepEqual(here.map(a => a.id), ['lab:dummy-0', 'lab:dummy-1', 'lab:dummy-2', 'lab:patient'], 'only the targets stand in the test ground');
+  for (const rune of RUNES) assert.ok(runeKnown(world, rune), `${rune.id} can be pressed`);
+  for (const a of here) {
+    assert.ok(canStand(AREAS[world.mage.area], a.x, a.y, a.feet, [world.mage, ...here], a), `${a.id} stands somewhere free`);
+    assert.ok(Math.hypot(a.x - world.mage.x, a.y - world.mage.y) < 120, `${a.id} is near the mage`);
+  }
+  const patient = here.find(a => a.id === 'lab:patient')!;
+  assert.ok(patient.hp < patient.maxHp, 'the villager starts hurt, so a heal shows');
+
+  // every spell in the table can be cast from its button, back to back, with mana that never runs out
+  const step = (intent: Intent): GameEvent[] => { const ev = stepWorld(world, intent); tendRange(world, range, { mana: true, respawn: true }); return ev; };
+  for (const row of SPELLS) {
+    const events = [...spellPresses(row).flatMap(step), ...Array.from({ length: row.castSteps + 2 }, () => step({ ...IDLE })).flat()];
+    assert.equal(eventsOf(events, 'spell-fizzled').length, 0, `${row.id} does not fizzle`);
+    assert.deepEqual(eventsOf(events, 'spell-cast').map(e => e.spell), [row.id], `${row.id} goes off once`);
+    assert.equal(world.mage.mana, world.mage.maxMana);
+  }
+
+  // a dummy that dies stands up again after a moment, and a healed villager is hurt again
+  const fresh = newRange(3), w = fresh.world, actors = (): Actor[] => w.areas[w.mage.area].actors;
+  const tick = (n: number): void => { for (let i = 0; i < n; i++) { stepWorld(w, { ...IDLE }); tendRange(w, fresh.range, { mana: true, respawn: true }); } };
+  hurt(actors().find(a => a.id === 'lab:dummy-0')!, 999);
+  mend(actors().find(a => a.id === 'lab:patient')!, 999);
+  tick(2);
+  assert.ok(!actors().some(a => a.id === 'lab:dummy-0'), 'the dead dummy is gone');
+  tick(RESPAWN_STEPS - 5);
+  assert.ok(!actors().some(a => a.id === 'lab:dummy-0'), 'and stays gone for a moment');
+  tick(10);
+  const back = actors().find(a => a.id === 'lab:dummy-0')!;
+  assert.equal(back.hp, back.maxHp, 'then it is back at full health');
+  const again = actors().find(a => a.id === 'lab:patient')!;
+  assert.ok(again.hp < again.maxHp, 'and the villager is hurt again');
+  // with the switches off nothing is touched
+  const plain = newRange(3);
+  hurt(plain.world.areas.town.actors[0], 999);
+  plain.world.mage.mana = 1;
+  for (let i = 0; i < RESPAWN_STEPS * 2; i++) { stepWorld(plain.world, { ...IDLE }); tendRange(plain.world, plain.range, { mana: false, respawn: false }); }
+  assert.equal(plain.world.areas.town.actors.length, 3);
+  assert.ok(plain.world.mage.mana < 5);
+  // the test ground's World is still a plain save
+  assert.deepEqual(JSON.parse(JSON.stringify(w)), w);
+}
+
+// slow motion: presses read between two game steps are not lost, and held directions are the latest
+{
+  const none = { intent: { ...IDLE }, ui: { confirm: false, tap: null as { x: number; y: number } | null }, pause: false };
+  const a = { ...none, intent: { ...IDLE, x: 1, rune: 2 }, pause: true };
+  const b = { ...none, intent: { ...IDLE, x: -1, cast: true, rune: 0 }, ui: { confirm: true, tap: { x: 5, y: 6 } } };
+  assert.deepEqual(mergeControls(a, b), { intent: { ...IDLE, x: -1, cast: true, rune: 2 }, ui: { confirm: true, tap: { x: 5, y: 6 } }, pause: true });
+  assert.deepEqual(mergeControls(none, none), none);
+  assert.deepEqual(mergeControls({ grimoire: undefined as boolean | undefined }, { grimoire: true }), { grimoire: true });
+}
 
 console.log('lab: ok');

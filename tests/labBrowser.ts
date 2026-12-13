@@ -78,6 +78,30 @@ try {
   await game.run('labview t=6');
   assert.equal((await stage()).hash, before.hash, 'undoing brings the picture back');
 
+  // the test ground: the real game beside the panels, with its own World; a spell button casts through the rune keys
+  const under = await (async () => { await game.page.keyboard.press('F2'); const n = await game.hook(r => r.world.step); await game.page.keyboard.press('F2'); return n; })();
+  await game.run('lab play; labview paused=false; labstep 3');
+  assert.equal(await lab(l => l.world.step), 3);
+  assert.equal(await lab(l => l.world.areas.town.actors.length), 4, 'three dummies and a villager');
+  await game.run('labcast steam; labstep 60; shot lab-ground');
+  assert.ok((await lab(l => l.log() as string[])).some(line => line.includes('spell-cast actor=mage spell=steam')), 'the spell went off');
+  assert.ok((await stage()).colours > 30, 'the town is drawn between the panels');
+  await game.run('labcast fireball; labstep 80');
+  assert.ok(await lab(l => l.world.areas.town.actors.some((a: any) => a.hp < a.maxHp && a.kind === 'monster')), 'the fireball hurt the dummy he faces');
+  // real keys at quarter speed, on the game's own clock: a quick tap is not lost between two slow steps
+  await lab(l => l.view({ speed: 0.25 }));
+  await game.hook(r => r.manual(false));
+  await game.page.locator('#game').focus();
+  await game.page.keyboard.press('Digit3');
+  await game.page.waitForFunction(() => (window as any).runesteadLab.log().some((l: string) => l.includes('rune-pressed rune=earth')), undefined, { timeout: 5000 });
+  await game.hook(r => r.manual(true));
+  await lab(l => l.view({ speed: 1 }));
+  // the game the lab was opened over did not move
+  await game.page.keyboard.press('F2');
+  assert.equal(await game.hook(r => r.world.step), under);
+  await game.page.keyboard.press('F2');
+  assert.deepEqual(game.errors, []);
+
   // the address opens one entry directly
   const file = pathToFileURL(resolve('dist/index.html')).href;
   await game.page.goto('about:blank');

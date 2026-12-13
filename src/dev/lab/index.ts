@@ -49,7 +49,7 @@ export function installLab(): void {
     if (isOpen()) closeLab(); else openLab();
   });
   const hook = {
-    /** Open the lab, on a tab ('sprites', 'anims', 'fx', 'sounds') and an entry of it. */
+    /** Open the lab, on a tab ('sprites', 'anims', 'fx', 'sounds', 'play') and an entry of it. */
     open: openLab,
     close: closeLab,
     isOpen,
@@ -58,13 +58,19 @@ export function installLab(): void {
     /** Advance the lab n steps, for when the game's clock is stopped (window.runestead.manual()). */
     step(n = 1): void { for (let i = 0; i < n; i++) lab?.update(); },
     /** View settings: runesteadLab.view({ zoom: 3, bg: 'dark', paused: true, speed: 0.5, dir: 'south' }). */
-    view(o: Partial<Pick<LabScene, 'zoom' | 'bg' | 'paused' | 'speed' | 'dir' | 'grid' | 'marks' | 'stand' | 'flip' | 'angle' | 't'>> & { along?: string[] }): void {
+    view(o: Partial<Pick<LabScene, 'zoom' | 'bg' | 'paused' | 'speed' | 'dir' | 'grid' | 'marks' | 'stand' | 'flip' | 'angle' | 't' | 'mana' | 'respawn'>> & { along?: string[] }): void {
       if (!lab) return;
       const { along, ...rest } = o;
       Object.assign(lab, rest);
       if (along) lab.along = new Set(along);
       lab.refresh();
     },
+    /** Test ground: cast a spell by its id in the spell table, as its runes and then cast. */
+    cast(spell: string): void { openLab('play', spell); },
+    /** Test ground: its World (plain data), or null before the tab has been opened. */
+    get world(): unknown { return lab?.ground?.scene.world ?? null; },
+    /** Test ground: the last few events as text. */
+    log: (): string[] => [...(lab?.log ?? [])],
     /** Tweak one value: runesteadLab.set('fx/effects.json', 'effects.fireball-shot.fps', 20). */
     set(json: string, path: string, value: number | boolean | string): void { lab?.set(json, path, value); lab?.refresh(); },
     /** Unsaved tweaks, by file. */

@@ -15,18 +15,25 @@ const STAFF_X = 13;
 export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
   for (const e of events) {
     if (e.type === 'cast-start') {
-      // the rune circle plays around the caster's feet for the length of the cast
-      spawnFx(list, 'cast-circle-ground', e.x, e.y, { life: e.steps });
-      spawnFx(list, 'cast-circle-motes', e.x, e.y, { life: e.steps });
+      // the rune circle plays around the caster's feet for the length of the cast, and moves with him
+      spawnFx(list, 'cast-circle-ground', e.x, e.y, { life: e.steps, follow: true });
+      spawnFx(list, 'cast-circle-motes', e.x, e.y, { life: e.steps, follow: true });
     } else if (e.type === 'spell-cast') {
-      const cast = spellRow(e.spell).fx.cast;
+      const row = spellRow(e.spell), cast = row.fx.cast;
       if (!cast) continue;
       // staff effects spray right from the staff tip; facing west they are mirrored
-      const left = vecOf(e.dir).x < 0;
+      const v = vecOf(e.dir), left = v.x < 0;
       for (const name of cast.sheets) {
-        if (cast.at === 'staff') spawnFx(list, name, e.x + (left ? -STAFF_X : STAFF_X), e.y - STAFF_H, { flip: left });
+        // an aimed staff effect is turned to the way he faces instead, and starts a staff's reach that way
+        if (cast.at === 'staff' && cast.aim) spawnFx(list, name, e.x + v.x * STAFF_X, e.y - STAFF_H + v.y * STAFF_X, { angle: Math.atan2(v.y, v.x) });
+        else if (cast.at === 'staff') spawnFx(list, name, e.x + (left ? -STAFF_X : STAFF_X), e.y - STAFF_H, { flip: left });
+        // a target effect plays on the ground at the middle of the spray
+        else if (cast.at === 'target' && row.shape.kind === 'spray') spawnFx(list, name, e.x + v.x * row.shape.dist, e.y + v.y * row.shape.dist);
         else spawnFx(list, name, e.x, e.y);
       }
+    } else if (e.type === 'spell-fizzled') {
+      // a puff of smoke at the staff, unless there was nothing to cast
+      if (e.reason !== 'empty') spawnFx(list, 'fizzle-puff', e.x, e.y - STAFF_H);
     } else if (e.type === 'shot-burst') {
       const burst = spellRow(e.spell).fx.burst;
       if (burst) spawnFx(list, burst, e.x, e.y - STAFF_H);
