@@ -27,7 +27,7 @@ interface MageSheet {
   foot: { x: number; y: number };
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
-  walk: Clip; cast: Clip; roll: Clip;
+  walk: Clip; cast: Clip; dodge: Clip;
 }
 interface Clip { sheet: string; frames: number; fps: number }
 
@@ -123,9 +123,9 @@ export class PlayScene implements Scene {
       return;
     }
     const clip = s[m.state];
-    // walking and casting loop; the roll plays once and holds its last frame
+    // walking and casting loop; the dodge plays once and holds its last frame
     const at = Math.floor(m.t * clip.fps / STEP_HZ);
-    const frame = m.state === 'roll' ? Math.min(at, clip.frames - 1) : at % clip.frames;
+    const frame = m.state === 'dodge' ? Math.min(at, clip.frames - 1) : at % clip.frames;
     cell(c, clip.sheet, frame * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
   }
 

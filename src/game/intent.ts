@@ -6,8 +6,8 @@ export interface Intent {
   x: number; y: number;
   /** Cast was pressed this step. */
   cast: boolean;
-  /** Roll (the dodge) was pressed this step. */
-  roll: boolean;
+  /** Dodge (the quick dodge step) was pressed this step. */
+  dodge: boolean;
   /** A rune slot pressed this step (0 to 3), or null. Until the rune system lands it picks a stand-in spell. */
   rune: number | null;
   /** Interact (talk, use, pick up) was pressed this step. */
@@ -19,4 +19,4 @@ export interface Intent {
 }
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */
-export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, roll: false, rune: null, interact: false, quick: null, saved: false });
+export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, rune: null, interact: false, quick: null, saved: false });

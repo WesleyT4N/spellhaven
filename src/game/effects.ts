@@ -28,7 +28,7 @@ export interface Source { id: string; team: Team }
 
 /**
  * Land one effect on one target at (x, y). Always emits 'effect-landed'. On an actor it also changes HP:
- * damage only hurts the other side, and not while the target's `invuln` is counting down (a dodge roll), and heal only mends the same side (placeholder rules, no friendly fire).
+ * damage only hurts the other side, and not while the target's `invuln` is counting down (a dodge step), and heal only mends the same side (placeholder rules, no friendly fire).
  */
 export function landEffect(world: World, events: GameEvent[], effect: Effect, source: Source, target: Target, x: number, y: number): void {
   events.push({ type: 'effect-landed', effect, source: source.id, target, x, y });

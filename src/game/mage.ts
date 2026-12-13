@@ -1,4 +1,4 @@
-// The player's mage: an actor with a velocity, mana, a cast and a dodge roll. Pure rules, stepped with one Intent per step; drawing lives
+// The player's mage: an actor with a velocity, mana, a cast and a dodge step. Pure rules, stepped with one Intent per step; drawing lives
 // in src/scenes/play.ts.
 import { dirOf, newActor, setState, vecOf, type Actor } from './actors';
 import { moveActor } from './area';
@@ -11,11 +11,11 @@ import { actorsHere, areaHere, type World } from './world';
 
 export interface Mage extends Actor {
   kind: 'mage';
-  state: 'idle' | 'walk' | 'cast' | 'roll';
-  /** How fast he is moving, in map pixels per step. Walking eases it toward the held direction; a roll sets it. */
+  state: 'idle' | 'walk' | 'cast' | 'dodge';
+  /** How fast he is moving, in map pixels per step. Walking eases it toward the held direction; a dodge sets it. */
   vx: number; vy: number;
-  /** Steps until he can roll again (0 when ready). */
-  rollCd: number;
+  /** Steps until he can dodge again (0 when ready). */
+  dodgeCd: number;
   /** The id of the area he is in. */
   area: string;
   mana: number; maxMana: number;
@@ -29,13 +29,13 @@ export const WALK_SPEED = 96;
 /** Steps to reach top speed from a standstill, and to slide to a stop once the direction is released. */
 export const ACCEL_STEPS = 6, STOP_STEPS = 7;
 /**
- * The dodge roll: ROLL_STEPS long, starting at ROLL_SPEED (px/s) and easing down to WALK_SPEED, in one locked
- * direction. He cannot be hurt for its first ROLL_INVULN steps, and cannot roll again until ROLL_REST steps
+ * The dodge step, a quick hop out of the way: DODGE_STEPS long, starting at DODGE_SPEED (px/s) and easing down to WALK_SPEED, in one locked
+ * direction. He cannot be hurt for its first DODGE_INVULN steps, and cannot dodge again until DODGE_REST steps
  * after it ends. All four are placeholders picked for feel.
  */
-export const ROLL_STEPS = 18, ROLL_SPEED = 300, ROLL_INVULN = 12, ROLL_REST = 30;
-/** The furthest he can move along one axis in one step (the first step of a roll). */
-export const MAX_STEP_DIST = ROLL_SPEED / STEP_HZ;
+export const DODGE_STEPS = 10, DODGE_SPEED = 360, DODGE_INVULN = 8, DODGE_REST = 24;
+/** The furthest he can move along one axis in one step (the first step of a dodge). */
+export const MAX_STEP_DIST = DODGE_SPEED / STEP_HZ;
 /** A move longer than this is made in pieces, so a fast mage stops flush against a wall and never skips past one. */
 const MOVE_PIECE = 2;
 
@@ -45,7 +45,7 @@ export const MAGE_HP = 100, MAGE_MANA = 100;
 export function newMage(area: string): Mage {
   const { x, y } = areaOf(area).start;
   return { ...newActor({ id: 'mage', kind: 'mage', team: 'town', x, y, maxHp: MAGE_HP }), kind: 'mage', state: 'idle',
-    area, vx: 0, vy: 0, rollCd: 0, mana: MAGE_MANA, maxMana: MAGE_MANA, casting: null, castSteps: 0 };
+    area, vx: 0, vy: 0, dodgeCd: 0, mana: MAGE_MANA, maxMana: MAGE_MANA, casting: null, castSteps: 0 };
 }
 
 /** Move the mage by his velocity, in short pieces. An axis that hits something loses its speed. */
@@ -88,18 +88,18 @@ export function steer(world: World, intent: Intent, topSpeed: number, turn = tru
   moveMage(world);
 }
 
-/** The speed of a roll (map pixels per step) on its step `t`, counted from 0: fast out, easing down to a walk on its last step. */
-export const rollSpeed = (t: number): number => (ROLL_SPEED + (WALK_SPEED - ROLL_SPEED) * t / (ROLL_STEPS - 1)) / STEP_HZ;
+/** The speed of a dodge (map pixels per step) on its step `t`, counted from 0: fast out, easing down to a walk on its last step. */
+export const dodgeSpeed = (t: number): number => (DODGE_SPEED + (WALK_SPEED - DODGE_SPEED) * t / (DODGE_STEPS - 1)) / STEP_HZ;
 
 /**
  * Advance the mage one step. Emits 'cast-start' when a cast begins and 'cast-end' when it finishes (the spell
- * goes off as it finishes: spells.ts reads that event later in the same step), and 'roll-start' when he rolls.
+ * goes off as it finishes: spells.ts reads that event later in the same step), and 'dodge-start' when he dodges.
  */
 export function stepMage(world: World, intent: Intent, events: GameEvent[]): void {
   const m = world.mage;
   m.t++;
   if (m.invuln > 0) m.invuln--;
-  if (m.rollCd > 0) m.rollCd--;
+  if (m.dodgeCd > 0) m.dodgeCd--;
   // a mage with no HP left does nothing and goes nowhere
   if (m.hp <= 0) { m.vx = m.vy = 0; return; }
   if (m.state === 'cast') {
@@ -110,16 +110,16 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
     m.state = 'idle'; m.t = 0; m.casting = null;
     return;
   }
-  if (m.state === 'roll') {
-    if (m.t < ROLL_STEPS) { roll(world); return; }
-    // the roll is over: he comes out of it at a walk, and this step steers as usual
+  if (m.state === 'dodge') {
+    if (m.t < DODGE_STEPS) { dodgeStep(world); return; }
+    // the dodge is over: he comes out of it at a walk, and this step steers as usual
     m.state = 'idle'; m.t = 0;
-  } else if (intent.roll && m.rollCd === 0) {
-    // roll the way the stick points, or the way he faces when nothing is held
+  } else if (intent.dodge && m.dodgeCd === 0) {
+    // dodge the way the stick points, or the way he faces when nothing is held
     m.dir = dirOf(intent.x, intent.y) ?? m.dir;
-    m.state = 'roll'; m.t = 0; m.rollCd = ROLL_STEPS + ROLL_REST; m.invuln = Math.max(m.invuln, ROLL_INVULN);
-    events.push({ type: 'roll-start', actor: m.id, x: m.x, y: m.y, dir: m.dir });
-    roll(world);
+    m.state = 'dodge'; m.t = 0; m.dodgeCd = DODGE_STEPS + DODGE_REST; m.invuln = Math.max(m.invuln, DODGE_INVULN);
+    events.push({ type: 'dodge-start', actor: m.id, x: m.x, y: m.y, dir: m.dir });
+    dodgeStep(world);
     return;
   }
   if (intent.cast) {
@@ -133,9 +133,9 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   steer(world, intent, WALK_SPEED);
 }
 
-/** One step of a roll: his facing is locked and the roll's own speed curve replaces his velocity. */
-function roll(world: World): void {
-  const m = world.mage, v = vecOf(m.dir), speed = rollSpeed(m.t);
+/** One step of a dodge: his facing is locked and the dodge's own speed curve replaces his velocity. */
+function dodgeStep(world: World): void {
+  const m = world.mage, v = vecOf(m.dir), speed = dodgeSpeed(m.t);
   m.vx = v.x * speed; m.vy = v.y * speed;
   moveMage(world);
 }
