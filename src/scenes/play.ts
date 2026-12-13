@@ -1,0 +1,157 @@
+// The play scene: the area the mage is in, drawn with a camera that follows him, under the HUD and any open
+// overlays. It owns the World and is the only thing that steps it. Each step it reads the controls, steps the
+// World (unless an overlay is open), and turns the events that come back into effects.
+import { assetData } from '../engine/assets';
+import { cell, sprite, view, H, TILE, type Ctx } from '../engine/gfx';
+import { describe, formatEvent } from '../dev/ascii';
+import { DEV_TOOLS } from '../flags';
+import type { Actor, Dir } from '../game/actors';
+import { areaH, areaW, tileAt, type Prop } from '../game/area';
+import { STEP_HZ } from '../game/clock';
+import { MONSTERS } from '../game/data/monsters';
+import { VILLAGERS } from '../game/data/villagers';
+import type { GameEvent } from '../game/events';
+import { stepFx, type Fx } from '../game/fx';
+import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
+import { readControls, type Controls } from './controls';
+import { drawHud, drawHudText } from './hud';
+import { OverlayStack } from './overlays/overlay';
+import { PauseOverlay } from './overlays/pause';
+import type { Scene } from './scene';
+import { kitColor, label } from './ui';
+import { drawFx, fxFromEvents } from './worldFx';
+
+/** assets/characters/mage/mage.json */
+interface MageSheet {
+  cell: number;
+  foot: { x: number; y: number };
+  idle: { sheet: string; cell: number; columns: Dir[] };
+  rows: Dir[];
+  walk: Clip; cast: Clip;
+}
+interface Clip { sheet: string; frames: number; fps: number }
+
+/** Villagers and monsters are one 48px frame each for now, with their feet at this point. */
+const STANDEE_FOOT = { x: 24, y: 43 };
+const SPRITES: Record<string, string> = Object.fromEntries([...VILLAGERS, ...MONSTERS].map(r => [r.id, r.sprite]));
+
+export class PlayScene implements Scene {
+  world: World;
+  /** Effects playing in the world. Looks only: not part of the World and not saved. */
+  fx: Fx[] = [];
+  overlays = new OverlayStack();
+  /** The last few events, newest last, for the dev overlay and the dev hook. */
+  recent: Array<{ step: number; event: GameEvent }> = [];
+  private sheet = assetData<MageSheet>('characters/mage/mage.json');
+  private showDebug = false;
+
+  constructor(world: World = newWorld((Date.now() & 0x7fffffff) || 1)) { this.world = world; }
+
+  update(): void { this.step(readControls()); }
+
+  /** One step with the given controls. Returns the World's events (none while an overlay is open). */
+  step(controls: Controls): GameEvent[] {
+    if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
+    if (this.overlays.open) { this.overlays.update(controls.ui); return []; }
+    if (controls.pause) { this.overlays.push(new PauseOverlay()); return []; }
+    const events = stepWorld(this.world, controls.intent);
+    this.onEvents(events);
+    stepFx(this.fx);
+    return events;
+  }
+
+  /** React to what the rules reported. Each stream adds its own line (sounds, notes, opening an overlay). */
+  private onEvents(events: GameEvent[]): void {
+    fxFromEvents(this.fx, events);
+    if (events.some(e => e.type === 'area-changed')) this.fx.length = 0;
+    for (const event of events) this.recent.push({ step: this.world.step, event });
+    if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
+  }
+
+  /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. */
+  private camera(): { x: number; y: number } {
+    const area = areaHere(this.world), m = this.world.mage;
+    const clamp = (v: number, max: number): number => Math.round(Math.max(0, Math.min(max, v)));
+    return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H) };
+  }
+
+  draw(c: Ctx): void {
+    const cam = this.camera(), world = this.world, shots = world.spells.shots;
+    c.save();
+    c.translate(-cam.x, -cam.y);
+    this.drawGround(c, cam);
+    drawFx(c, this.fx, shots, 'behind');
+    // things further down the screen draw later, so the mage can walk behind a hut and in front of it
+    const order: Array<Prop | Actor> = [...areaHere(world).props, ...stateHere(world).actors, world.mage];
+    order.sort((a, b) => a.y - b.y);
+    for (const t of order) {
+      if (t === world.mage) this.drawMage(c);
+      else if ('sprite' in t) sprite(c, t.sprite, t.x - t.foot.x, t.y - t.foot.y);
+      else this.drawStandee(c, t);
+    }
+    drawFx(c, this.fx, shots, 'front');
+    if (this.showDebug) this.drawSolids(c);
+    c.restore();
+    drawHud(c, world);
+    this.overlays.draw(c);
+  }
+
+  drawText(c: Ctx): void {
+    if (this.overlays.open) this.overlays.drawText(c);
+    else drawHudText(c);
+    if (this.showDebug) this.drawDebugText(c);
+  }
+
+  private drawGround(c: Ctx, cam: { x: number; y: number }): void {
+    const area = areaHere(this.world);
+    const x0 = Math.max(0, Math.floor(cam.x / TILE)), x1 = Math.min(area.cols - 1, Math.floor((cam.x + view.w) / TILE));
+    const y0 = Math.max(0, Math.floor(cam.y / TILE)), y1 = Math.min(area.rows - 1, Math.floor((cam.y + H) / TILE));
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      // plain grass is tile 0 of every atlas; the cobble one is used for it
+      const t = tileAt(area, tx, ty) ?? { terrain: 'cobble', index: 0 };
+      cell(c, `tiles/${t.terrain}.png`, (t.index % 4) * TILE, Math.floor(t.index / 4) * TILE, TILE, TILE, tx * TILE, ty * TILE);
+    }
+  }
+
+  private drawMage(c: Ctx): void {
+    const s = this.sheet, m = this.world.mage;
+    if (!s) return;
+    const x = m.x - s.foot.x, y = m.y - s.foot.y;
+    if (m.state === 'idle') {
+      const pad = (s.cell - s.idle.cell) / 2;
+      cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
+      return;
+    }
+    const clip = s[m.state];
+    const frame = Math.floor(m.t * clip.fps / STEP_HZ) % clip.frames;
+    cell(c, clip.sheet, frame * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
+  }
+
+  /** A villager or monster: one frame, with a small health bar over it once it is hurt. */
+  private drawStandee(c: Ctx, a: Actor): void {
+    sprite(c, SPRITES[a.row] ?? '', a.x - STANDEE_FOOT.x, a.y - STANDEE_FOOT.y);
+    if (a.hp >= a.maxHp) return;
+    const x = Math.round(a.x) - 12, y = Math.round(a.y) - STANDEE_FOOT.y - 4;
+    c.fillStyle = kitColor('ink');
+    c.fillRect(x - 1, y - 1, 26, 5);
+    c.fillStyle = kitColor('hp', '#c00');
+    c.fillRect(x, y, Math.ceil(24 * a.hp / a.maxHp), 3);
+  }
+
+  /** Dev overlay (` key): what blocks walking, exits, and every actor's feet. */
+  private drawSolids(c: Ctx): void {
+    const area = areaHere(this.world);
+    c.fillStyle = 'rgba(200, 53, 47, 0.45)';
+    for (const t of area.props) if (t.solid) c.fillRect(t.x - t.solid.halfW, t.y - t.solid.up, t.solid.halfW * 2, t.solid.up + t.solid.down);
+    c.fillStyle = 'rgba(47, 111, 192, 0.45)';
+    for (const e of area.exits) c.fillRect(e.x0, e.y0, e.x1 - e.x0, e.y1 - e.y0);
+    c.fillStyle = 'rgba(255, 227, 122, 0.8)';
+    for (const a of [...stateHere(this.world).actors, this.world.mage]) c.fillRect(a.x - a.feet.halfW, a.y - a.feet.halfD, a.feet.halfW * 2, a.feet.halfD * 2);
+  }
+
+  /** Dev overlay (` key): where the game is and the last few events. */
+  private drawDebugText(c: Ctx): void {
+    const lines = [...describe(this.world).split(' | '), ...this.recent.map(r => `${r.step}: ${formatEvent(r.event)}`.slice(0, 90))];
+    lines.forEach((line, i) => label(c, line, 142, 18 + i * 12, { size: 12, outline: true }));
+  }
+}

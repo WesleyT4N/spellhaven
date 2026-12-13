@@ -4,3 +4,4 @@ dist-prod
 .DS_Store
 __pycache__/
 test-results
+shots

@@ -1,0 +1,107 @@
+// Drive the real game in a headless browser: run a script against the dev build, print what happened and save
+// screenshots. This is how to check that something looks and behaves right without a person at the keyboard.
+//
+//   npm run build
+//   npm run drive -- "tp 31 9; face n; cast; wait 30; shot fireball; wait 60; state"
+//   npm run drive -- --seed 7 --size 960x576 "pause; shot paused; ui confirm; debug; shot debug"
+//
+// On top of the script language in src/dev/script.ts (walk, wait, cast, rune, interact, face, tp), the driver adds:
+//   shot <name>      save shots/<name>.png (the game canvas)
+//   state            print one line saying where the game is
+//   map              print the area as text
+//   pause            press the pause key
+//   ui <what>        one menu input: confirm, cancel, up, down, left, right
+//   tap <x> <y>      tap a point of the screen, in game pixels
+//   debug            toggle the dev overlay (collision boxes, state, recent events)
+//
+// The game's own clock is stopped while a script runs, so every run with the same seed gives the same result.
+// tests/e2e.ts uses openGame() from this file.
+import { mkdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium, type Browser, type Page } from 'playwright';
+
+const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'ui', 'tap', 'debug'];
+
+export interface Game {
+  browser: Browser;
+  page: Page;
+  /** Page errors and console errors seen so far. */
+  errors: string[];
+  /** Run a script. Returns the lines it printed (events, state, map). */
+  run(script: string): Promise<string[]>;
+  /** Evaluate against the dev hook: game.hook(r => r.describe()). */
+  hook<T>(fn: (r: any) => T): Promise<T>;
+  /** Save the canvas as a PNG. */
+  shot(path: string): Promise<void>;
+  close(): Promise<void>;
+}
+
+export async function openGame(o: { seed?: number; width?: number; height?: number; file?: string; outDir?: string } = {}): Promise<Game> {
+  const file = resolve(o.file ?? 'dist/index.html');
+  if (!existsSync(file)) throw new Error(`${file} is missing: run "npm run build" first`);
+  const outDir = o.outDir ?? 'shots';
+  const browser = await chromium.launch();
+  // 1280 by 768 is the game's 640 by 384 screen at exactly 2x
+  const page = await browser.newPage({ viewport: { width: o.width ?? 1280, height: o.height ?? 768 }, deviceScaleFactor: 1 });
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(pathToFileURL(file).href);
+  await page.waitForFunction(() => 'runestead' in window, undefined, { timeout: 15000 });
+  await page.evaluate(seed => (window as any).runestead.reset(seed), o.seed ?? 1);
+
+  const hook = <T>(fn: (r: any) => T): Promise<T> => page.evaluate(`(${fn.toString()})(window.runestead)`) as Promise<T>;
+  // two frames, so the canvas shows the state after the last step
+  const settle = (): Promise<void> => page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+  const shot = async (path: string): Promise<void> => { await settle(); await page.locator('#game').screenshot({ path }); };
+
+  async function run(script: string): Promise<string[]> {
+    const out: string[] = [];
+    let pending: string[] = [];
+    const flush = async (): Promise<void> => {
+      if (!pending.length) return;
+      const text = pending.join(';');
+      pending = [];
+      out.push(...await page.evaluate(s => (window as any).runestead.run(s) as string[], text));
+    };
+    for (const line of script.split(/[;\n]/).map(s => s.trim()).filter(Boolean)) {
+      const [cmd, a, b] = line.split(/\s+/);
+      if (!DRIVER_ONLY.includes(cmd)) { pending.push(line); continue; }
+      await flush();
+      if (cmd === 'shot') {
+        mkdirSync(outDir, { recursive: true });
+        const path = `${outDir}/${a ?? 'shot'}.png`;
+        await shot(path);
+        out.push(`saved ${path}`);
+      } else if (cmd === 'state') out.push(await hook(r => r.describe()));
+      else if (cmd === 'map') out.push(await hook(r => r.map()));
+      else if (cmd === 'pause') await hook(r => r.pause());
+      else if (cmd === 'debug') await hook(r => r.debug());
+      else if (cmd === 'ui') await page.evaluate(k => (window as any).runestead.ui({ [k]: true }), a);
+      else if (cmd === 'tap') await page.evaluate(p => (window as any).runestead.ui({ tap: p }), { x: Number(a), y: Number(b) });
+    }
+    await flush();
+    return out;
+  }
+
+  return { browser, page, errors, run, hook, shot, close: () => browser.close() };
+}
+
+// run from the command line
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const args = process.argv.slice(2);
+  const opt = (name: string): string | undefined => { const i = args.indexOf(name); if (i < 0) return undefined; return args.splice(i, 2)[1]; };
+  const seed = Number(opt('--seed') ?? 1);
+  const [width, height] = (opt('--size') ?? '1280x768').split('x').map(Number);
+  const file = opt('--file');
+  const game = await openGame({ seed, width, height, file });
+  try {
+    for (const line of await game.run(args.join(' '))) console.log(line);
+    console.log(await game.hook(r => r.describe()));
+    if (game.errors.length) { console.error(`page errors:\n${game.errors.join('\n')}`); process.exitCode = 1; }
+  } finally {
+    await game.close();
+  }
+}

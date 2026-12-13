@@ -1,0 +1,74 @@
+// A tiny script language for driving the game by hand, used by every verification tool: Node tests
+// (play), `npm run sim` (scripts/sim.ts), and the browser hook that `npm run drive` talks to (dev/hook.ts).
+// Pure: it imports only the rules, so it runs in Node.
+//
+//   walk <dir> <steps>   hold a direction (n, ne, e, se, s, sw, w, nw, or north, up, left ...)
+//   wait <steps>         let time pass
+//   cast                 press cast
+//   rune <n>             press rune key n (1 to 4)
+//   interact             press interact
+//   face <dir>           turn the mage without moving (an edit, not a key)
+//   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
+//
+// Commands are separated by ; or new lines. 60 steps are one second.
+import { DIRS, vecOf, type Dir } from '../game/actors';
+import { TILE } from '../game/area';
+import type { GameEvent } from '../game/events';
+import { IDLE, type Intent } from '../game/intent';
+import { stepWorld, type World } from '../game/world';
+
+export type Op =
+  | { kind: 'steps'; n: number; intent: Intent }
+  | { kind: 'edit'; run: (world: World) => void };
+
+const SHORT: Record<string, Dir> = {
+  n: 'north', ne: 'north-east', e: 'east', se: 'south-east', s: 'south', sw: 'south-west', w: 'west', nw: 'north-west',
+  up: 'north', down: 'south', left: 'west', right: 'east',
+};
+
+function dir(word: string | undefined, line: string): Dir {
+  const d = SHORT[word ?? ''] ?? (DIRS as readonly string[]).find(x => x === word);
+  if (!d) throw new Error(`"${line}": "${word}" is not a direction`);
+  return d as Dir;
+}
+
+function num(word: string | undefined, line: string): number {
+  const n = Number(word);
+  if (word === undefined || !Number.isFinite(n)) throw new Error(`"${line}": expected a number, got "${word}"`);
+  return n;
+}
+
+/** Turn script text into steps and edits. Throws on anything it does not understand. */
+export function parseScript(text: string): Op[] {
+  const ops: Op[] = [];
+  const press = (intent: Partial<Intent>): void => { ops.push({ kind: 'steps', n: 1, intent: { ...IDLE, ...intent } }); };
+  for (const line of text.split(/[;\n]/).map(s => s.trim()).filter(Boolean)) {
+    const [cmd, a, b] = line.split(/\s+/);
+    if (cmd === 'walk') {
+      const v = vecOf(dir(a, line));
+      ops.push({ kind: 'steps', n: num(b, line), intent: { ...IDLE, x: Math.sign(v.x), y: Math.sign(v.y) } });
+    } else if (cmd === 'wait') ops.push({ kind: 'steps', n: num(a, line), intent: { ...IDLE } });
+    else if (cmd === 'cast') press({ cast: true });
+    else if (cmd === 'rune') press({ rune: num(a, line) - 1 });
+    else if (cmd === 'interact') press({ interact: true });
+    else if (cmd === 'face') { const d = dir(a, line); ops.push({ kind: 'edit', run: w => { w.mage.dir = d; } }); }
+    else if (cmd === 'tp') {
+      const x = num(a, line) * TILE, y = num(b, line) * TILE;
+      ops.push({ kind: 'edit', run: w => { w.mage.x = x; w.mage.y = y; } });
+    } else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, face, tp)`);
+  }
+  return ops;
+}
+
+/** Run parsed ops. `step` advances the game one step with an intent and returns that step's events. */
+export function runOps(ops: Op[], world: () => World, step: (intent: Intent) => GameEvent[]): GameEvent[] {
+  const events: GameEvent[] = [];
+  for (const op of ops) {
+    if (op.kind === 'edit') op.run(world());
+    else for (let i = 0; i < op.n; i++) events.push(...step(op.intent));
+  }
+  return events;
+}
+
+/** Run a script straight on a World with stepWorld (no scene). Returns every event it caused. */
+export const play = (world: World, text: string): GameEvent[] => runOps(parseScript(text), () => world, intent => stepWorld(world, intent));

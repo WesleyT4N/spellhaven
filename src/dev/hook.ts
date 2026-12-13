@@ -1,0 +1,61 @@
+// The dev hook: `window.runestead` in the dev build, so a browser automation script (scripts/drive.mjs) or a
+// person at the console can drive the real game step by step and read its state. The player build has none of
+// this. Driving the game through the hook goes through the play scene, so effects and overlays behave as in play.
+import { IDLE, type Intent } from '../game/intent';
+import { newWorld, type World } from '../game/world';
+import type { GameEvent } from '../game/events';
+import { NO_UI, type UiInput } from '../scenes/controls';
+import { PlayScene } from '../scenes/play';
+import { getScene, setScene } from '../scenes/scene';
+import { asciiMap, describe, formatEvent } from './ascii';
+import { parseScript, runOps } from './script';
+
+/** While true, main.ts stops stepping the game on its own: only the hook's step() and run() advance it. */
+export const dev = { manual: false };
+
+function play(): PlayScene {
+  const s = getScene();
+  if (!(s instanceof PlayScene)) throw new Error('the play scene is not the active scene');
+  return s;
+}
+
+export function installDevHook(): void {
+  const stepOnce = (intent: Intent): GameEvent[] => play().step({ intent, ui: NO_UI, pause: false, debug: false });
+  const hook = {
+    /** The live World (plain data: JSON.stringify it to copy it out). */
+    get world(): World { return play().world; },
+    /** Stop (true) or resume (false) the game's own clock. */
+    manual(on = true): void { dev.manual = on; },
+    /** Start a fresh game with a seed, with the clock stopped. */
+    reset(seed = 1): string {
+      dev.manual = true;
+      setScene(new PlayScene(newWorld(seed)));
+      return describe(play().world);
+    },
+    /** Advance n steps with one intent held. Returns the events. */
+    step(n = 1, intent: Partial<Intent> = {}): GameEvent[] {
+      dev.manual = true;
+      const events: GameEvent[] = [];
+      for (let i = 0; i < n; i++) events.push(...stepOnce({ ...IDLE, ...intent }));
+      return events;
+    },
+    /** Run a script (see dev/script.ts). Returns the events as lines of text. */
+    run(script: string): string[] {
+      dev.manual = true;
+      return runOps(parseScript(script), () => play().world, stepOnce).map(formatEvent);
+    },
+    /** One step with the pause key pressed (opens the pause menu, or closes the top overlay). */
+    pause(): void { dev.manual = true; play().step({ intent: { ...IDLE }, ui: { ...NO_UI, cancel: true }, pause: true, debug: false }); },
+    /** One step of menu input for the top overlay: runestead.ui({ confirm: true }) or ({ tap: { x, y } }). */
+    ui(input: Partial<UiInput>): void { dev.manual = true; play().step({ intent: { ...IDLE }, ui: { ...NO_UI, ...input }, pause: false, debug: false }); },
+    /** Show or hide the dev overlay (the ` key). */
+    debug(): void { play().step({ intent: { ...IDLE }, ui: NO_UI, pause: false, debug: true }); },
+    describe: (): string => describe(play().world),
+    map: (): string => asciiMap(play().world),
+    /** How many overlays are open. */
+    overlays: (): number => play().overlays.count,
+    /** How many effects are playing. */
+    fx: (): number => play().fx.length,
+  };
+  (window as unknown as { runestead: typeof hook }).runestead = hook;
+}

@@ -1,4 +1,4 @@
-// A scene is one screen of the game (for now there is only the town). main.ts steps the active scene at a fixed
+// A scene is one screen of the game (for now there is only the play scene). main.ts steps the active scene at a fixed
 // rate and draws it once per frame.
 import type { Ctx } from '../engine/gfx';
 

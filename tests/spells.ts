@@ -1,9 +1,13 @@
-// Casting: the rune circle plays during the cast, and each placeholder spell starts its effects when it goes off.
+// Spells and effects: the effect sheets add up, and each stand-in spell lands what its row says through the one
+// effect pipeline.
 import assert from 'node:assert/strict';
+import { play } from '../src/dev/script';
+import { town } from '../src/game/areas/town';
+import { landEffect } from '../src/game/effects';
+import { eventsOf, type GameEvent } from '../src/game/events';
 import { EFFECTS, fxFrame, fxSteps, spawnFx, stepFx, type Fx } from '../src/game/fx';
-import { CAST_STEPS, newMage, stepMage } from '../src/game/mage';
-import { castEnd, castStart, newSpells, SHOT_RANGE, stepSpells } from '../src/game/spells';
-import { things } from '../src/game/town';
+import { spellRow } from '../src/game/data/spells';
+import { newWorld } from '../src/game/world';
 
 // every sheet's layout adds up
 for (const [name, d] of Object.entries(EFFECTS)) {
@@ -20,43 +24,81 @@ assert.equal(fxFrame(once), EFFECTS['fireball-impact'].frames - 1);
 stepFx(list);
 assert.equal(list.length, 0);
 
-// stepMage reports the cast's start and end, and the circle lasts exactly that long
-const names = (s: { fx: Fx[] }): string[] => s.fx.map(f => f.name).sort();
-let m = newMage(), s = newSpells();
-assert.equal(stepMage(m, { x: 0, y: 0, cast: true }), 'cast-start');
-castStart(s, m);
-assert.deepEqual(names(s), ['cast-circle-ground', 'cast-circle-motes']);
-let ended = 0;
-for (let i = 0; i < CAST_STEPS; i++) {
-  if (stepMage(m, { x: 0, y: 0, cast: false }) === 'cast-end') ended++;
-  stepSpells(s);
-}
-assert.equal(ended, 1);
-assert.equal(s.fx.length, 0, 'the circle is gone when the cast ends');
+const fireball = spellRow('fireball');
+if (fireball.shape.kind !== 'shot') throw new Error('fireball is a shot');
+const types = (events: GameEvent[]): string[] => events.map(e => e.type);
 
-// fireball: flies the way he faces, bursts at the end of its range
-m.dir = 'east';
-castEnd(s, m);
-assert.deepEqual(names(s), ['fireball-shot']);
-let steps = 0;
-while (s.shots.length) { stepSpells(s); assert.ok(++steps < 600); }
-assert.deepEqual(names(s), ['fireball-impact']);
-assert.ok(Math.abs(s.fx[0].x - (m.x + SHOT_RANGE)) <= 4, 'it bursts at the end of its range');
+// fireball: goes off when the cast ends, flies the way he faces, bursts at the end of its range on nothing
+let w = newWorld();
+let events = play(w, 'tp 5 5; face east; cast; wait 36');
+assert.deepEqual(types(events), ['cast-start', 'cast-end', 'spell-cast']);
+assert.equal(w.spells.shots.length, 1);
+events = play(w, 'wait 120');
+assert.deepEqual(types(events), ['shot-burst']);
+const burst = eventsOf(events, 'shot-burst')[0];
+assert.equal(burst.target, null);
+assert.ok(Math.abs(burst.x - (5 * 32 + fireball.shape.range)) <= 4 && burst.y === 5 * 32, 'it bursts at the end of its range');
+assert.equal(w.spells.shots.length, 0);
 
-// fireball: bursts early on something solid (the well, fired from just west of it)
-const well = things.find(t => t.id === 'well')!;
-m = newMage(); s = newSpells();
-m.x = well.x - 60; m.y = well.y - 8; m.dir = 'east';
-castEnd(s, m);
-while (s.shots.length) stepSpells(s);
-assert.ok(s.fx[0].x < well.x, 'the well stops it');
+// fireball: bursts early on something solid and lands fire on it (the well, fired from just west of it)
+const well = town.props.find(t => t.id === 'well')!;
+w = newWorld();
+w.mage.x = well.x - 60; w.mage.y = well.y - 8;
+events = play(w, 'face east; cast; wait 120');
+assert.ok(eventsOf(events, 'shot-burst')[0].x < well.x, 'the well stops it');
+assert.deepEqual(eventsOf(events, 'effect-landed').map(e => [e.effect.tag, e.target]), [['fire', { kind: 'prop', id: 'well' }]]);
 
-// sprinkle mirrors when he faces west; heal plays both of its layers on him
-s = newSpells(); s.selected = 'sprinkle'; m.dir = 'north-west';
-castEnd(s, m);
-assert.ok(s.fx[0].flip && s.fx[0].x < m.x);
-s = newSpells(); s.selected = 'heal';
-castEnd(s, m);
-assert.deepEqual(names(s), ['heal-plus', 'heal-ring']);
+// fireball: hurts a monster, and a second one kills it and takes it off the map
+w = newWorld();
+const imp = w.areas.town.actors.find(a => a.row === 'bramble-imp')!;
+w.mage.x = imp.x - 80; w.mage.y = imp.y;
+events = play(w, 'face east; cast; wait 80');
+assert.deepEqual(eventsOf(events, 'actor-hurt').map(e => [e.actor, e.amount, e.hp, e.tag]), [[imp.id, 10, 10, 'fire']]);
+assert.equal(imp.hp, 10);
+events = play(w, 'cast; wait 80');
+assert.deepEqual(eventsOf(events, 'actor-died').map(e => [e.actor, e.kind, e.row]), [[imp.id, 'monster', 'bramble-imp']]);
+assert.ok(!w.areas.town.actors.includes(imp), 'the dead are taken off the map');
+
+// fireball: lands on a villager but does not hurt them (no friendly fire for now)
+w = newWorld();
+const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
+w.mage.x = maren.x - 80; w.mage.y = maren.y;
+events = play(w, 'face east; cast; wait 80');
+assert.deepEqual(eventsOf(events, 'effect-landed').map(e => e.target), [{ kind: 'actor', id: 'maren' }]);
+assert.equal(maren.hp, maren.maxHp);
+assert.equal(eventsOf(events, 'actor-hurt').length, 0);
+
+// sprinkle: lands water on whoever stands in front, and on the tile there
+w = newWorld();
+w.mage.x = maren.x - 30; w.mage.y = maren.y;
+events = play(w, 'rune 2; face east; cast; wait 36');
+assert.equal(w.spells.selected, 'sprinkle');
+const wet = eventsOf(events, 'effect-landed');
+assert.ok(wet.every(e => e.effect.tag === 'water'));
+assert.ok(wet.some(e => e.target.kind === 'actor' && e.target.id === 'maren'), 'Maren gets wet');
+assert.deepEqual(wet.filter(e => e.target.kind === 'tile').map(e => e.target), [{ kind: 'tile', tx: Math.floor(maren.x / 32), ty: Math.floor(maren.y / 32) }]);
+
+// heal: mends the hurt on his side within reach, and nobody else
+w = newWorld();
+const m2 = w.areas.town.actors.find(a => a.id === 'maren')!;
+m2.hp = 5; w.mage.hp = 95;
+w.mage.x = m2.x - 30; w.mage.y = m2.y;
+events = play(w, 'rune 3; cast; wait 36');
+assert.deepEqual(eventsOf(events, 'actor-healed').map(e => [e.actor, e.amount]).sort(), [['mage', 5], ['maren', 15]]);
+assert.equal(w.areas.town.actors.find(a => a.id === 'fen')!.hp, 30);
+
+// the pipeline itself: damage only crosses sides, heal only stays on one, and neither passes the ends of the bar
+w = newWorld();
+const ev: GameEvent[] = [];
+const shade = w.areas.town.actors.find(a => a.row === 'lantern-shade')!;
+landEffect(w, ev, { tag: 'force', damage: 999 }, { id: 'x', team: 'wild' }, { kind: 'actor', id: shade.id }, 0, 0);
+assert.equal(shade.hp, shade.maxHp, 'a monster does not hurt a monster');
+landEffect(w, ev, { tag: 'heal', heal: 5 }, { id: 'mage', team: 'town' }, { kind: 'actor', id: shade.id }, 0, 0);
+landEffect(w, ev, { tag: 'force', damage: 999 }, { id: 'mage', team: 'town' }, { kind: 'actor', id: shade.id }, 0, 0);
+assert.equal(shade.hp, 0);
+assert.deepEqual(eventsOf(ev, 'actor-hurt').map(e => e.amount), [shade.maxHp]);
+assert.equal(eventsOf(ev, 'actor-died').length, 1);
+landEffect(w, ev, { tag: 'force', damage: 1 }, { id: 'mage', team: 'town' }, { kind: 'actor', id: shade.id }, 0, 0);
+assert.equal(eventsOf(ev, 'actor-died').length, 1, 'the dead do not die twice');
 
 console.log('spells ok');

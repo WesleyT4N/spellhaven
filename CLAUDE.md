@@ -26,7 +26,9 @@ Also:
 
 ## Code rules the docs rely on
 
-- `src/game/` is pure rules: no drawing, no DOM, no imports from `src/engine/` or `src/scenes/`. It must run in Node, and new rules get a test in `tests/`.
+- `src/game/` is pure rules: no drawing, no DOM, no imports from `src/engine/`, `src/scenes/` or `src/dev/`. It must run in Node, and new rules get a test in `tests/`. A core rule (movement, collision, HP, anything every system leans on) also gets a property in `tests/properties.ts`.
+- Everything that changes during play lives in the `World` as plain JSON-safe data and changes only inside `stepWorld`. Rules use `rand(world.rng)`, never `Math.random` or the clock.
+- Check behaviour yourself before calling it done: `npm run sim` for the rules, `npm run drive` for the real build with screenshots (see "Verification tools" in the architecture doc).
 - `src/engine/` never imports from `src/game/` or `src/scenes/`.
 - Art is files under `assets/`, read through `src/engine/assets.ts`. Never write art into the code.
 
@@ -36,4 +38,5 @@ Also:
 npm run typecheck
 npm test
 npm run build
+npm run test:e2e   # after the build
 ```

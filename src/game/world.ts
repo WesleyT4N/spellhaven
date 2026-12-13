@@ -1,0 +1,134 @@
+// The World: everything that changes during play, in one plain object. It holds only data (numbers, strings,
+// arrays, plain objects), so it can be written out as JSON and read back, which is all a save is. The camera,
+// the effects that are playing and which menu is open are not here: they belong to the scene.
+//
+// stepWorld(world, intent) advances every system one step, in a fixed order, and returns what happened. It is
+// the only thing that changes a World during play, so a test and the game always agree.
+import { alive, vecOf, type Actor } from './actors';
+import { exitAt, type Area } from './area';
+import { AREAS, areaOf } from './areas';
+import { newBag, stepBag, type BagState } from './bag';
+import { newDefense, stepDefense, type DefenseState } from './defense';
+import type { GameEvent } from './events';
+import type { Intent } from './intent';
+import { newMage, stepMage, type Mage } from './mage';
+import { newMonsters, placeMonsters, stepMonsters, type MonstersState } from './monsters';
+import { newProgress, type Progress } from './progress';
+import { newRequests, stepRequests, type RequestsState } from './requests';
+import { newRng, type Rng } from './rng';
+import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
+import { newTime, stepTime, type TimeState } from './time';
+import { newTower, stepTower, type TowerState } from './tower';
+import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
+
+/** Bump when the World's shape changes, so an older save can be upgraded by its version. */
+export const WORLD_VERSION = 1;
+
+/** What changes on one area during play. */
+export interface AreaState {
+  /** Villagers and monsters standing in the area. The mage is not in this list (see actorsHere). */
+  actors: Actor[];
+  /** Per-prop state by prop id (a lit hearth, watered crops). Nothing writes it yet. */
+  props: Record<string, Record<string, number>>;
+}
+
+export interface World {
+  version: number;
+  /** Steps played since the game began. */
+  step: number;
+  rng: Rng;
+  mage: Mage;
+  /** One entry per area in AREAS. */
+  areas: Record<string, AreaState>;
+  // One slot per system. Each type lives in its own file, owned by the stream named there.
+  time: TimeState;
+  spells: SpellsState;
+  villagers: VillagersState;
+  monsters: MonstersState;
+  requests: RequestsState;
+  bag: BagState;
+  tower: TowerState;
+  defense: DefenseState;
+  progress: Progress;
+}
+
+export function newWorld(seed = 1): World {
+  const areas: Record<string, AreaState> = {};
+  for (const id of Object.keys(AREAS)) areas[id] = { actors: [], props: {} };
+  const world: World = {
+    version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
+    time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
+    bag: newBag(), tower: newTower(), defense: newDefense(), progress: newProgress(),
+  };
+  placeVillagers(world);
+  placeMonsters(world);
+  return world;
+}
+
+/** The area the mage is in. Only this area is stepped. */
+export const areaHere = (world: World): Area => areaOf(world.mage.area);
+export const stateHere = (world: World): AreaState => world.areas[world.mage.area];
+/** Every actor in the mage's area, the mage included. */
+export const actorsHere = (world: World): Actor[] => [world.mage, ...stateHere(world).actors];
+/** An actor in the mage's area by id. */
+export const findActor = (world: World, id: string): Actor | undefined =>
+  id === world.mage.id ? world.mage : stateHere(world).actors.find(a => a.id === id);
+
+/** Advance the world one step (1 / STEP_HZ seconds). The order below is fixed; each stream fills its own line. */
+export function stepWorld(world: World, intent: Intent): GameEvent[] {
+  const events: GameEvent[] = [];
+  world.step++;
+  // hit pause (stream E) goes here: while a hit freezes the world, return before anything moves
+  stepTime(world, events);              // B: the clock
+  readRunes(world, intent, events);     // A: rune presses
+  stepMage(world, intent, events);      //    walking and casting
+  stepSpells(world, events);            // A: spells going off, shots in flight
+  stepVillagers(world, events);         // C
+  stepMonsters(world, events);          // E
+  stepDefense(world, events);           // I: wards, traps and waves
+  stepInteract(world, intent, events);  //    what the interact key reached
+  stepBag(world, intent, events);       // D: gathering
+  stepRequests(world, events);          // G: reads this step's events
+  stepTower(world, intent, events);     // H: brewing, repairs, the store
+  stepExits(world, events);             //    walking into another area
+  const here = stateHere(world);
+  if (here.actors.some(a => !alive(a))) here.actors = here.actors.filter(alive);
+  return events;
+}
+
+/** How far in front of the mage the interact key reaches, and how close to that point something must be. */
+export const REACH = 16, REACH_RADIUS = 20;
+
+/** Interact was pressed: report the nearest actor or usable prop in front of the mage, if there is one. */
+function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
+  const m = world.mage;
+  if (!intent.interact || m.state === 'cast') return;
+  const v = vecOf(m.dir);
+  const px = m.x + v.x * REACH, py = m.y + v.y * REACH;
+  let best: GameEvent | null = null, bestD = REACH_RADIUS;
+  for (const a of stateHere(world).actors) {
+    const d = Math.hypot(a.x - px, a.y - py);
+    if (alive(a) && d < bestD) { bestD = d; best = { type: 'interact', target: { kind: 'actor', id: a.id }, use: a.kind }; }
+  }
+  for (const p of areaHere(world).props) {
+    if (!p.use) continue;
+    // distance to the ground the prop blocks (or to its base point if it blocks none)
+    const s = p.solid ?? { halfW: 0, up: 0, down: 0 };
+    const dx = Math.max(p.x - s.halfW - px, 0, px - (p.x + s.halfW)), dy = Math.max(p.y - s.up - py, 0, py - (p.y + s.down));
+    const d = Math.hypot(dx, dy);
+    if (d < bestD) { bestD = d; best = { type: 'interact', target: { kind: 'prop', id: p.id }, use: p.use }; }
+  }
+  if (best) events.push(best);
+}
+
+/** The mage stepped onto an exit: move him to the other area. Shots in flight are dropped. */
+function stepExits(world: World, events: GameEvent[]): void {
+  const m = world.mage;
+  const exit = exitAt(areaHere(world), m.x, m.y);
+  if (!exit || !AREAS[exit.to]) return;
+  const from = m.area;
+  m.area = exit.to; m.x = exit.at.x; m.y = exit.at.y;
+  if (exit.dir) m.dir = exit.dir;
+  world.spells.shots = [];
+  events.push({ type: 'area-changed', from, to: exit.to });
+}

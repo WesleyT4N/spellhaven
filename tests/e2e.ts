@@ -1,0 +1,70 @@
+// The built game in a real (headless) browser: it boots without errors, draws, takes real key presses, and
+// plays out exactly as the same script does in Node. Needs `npm run build` first. Uses scripts/drive.ts.
+import assert from 'node:assert/strict';
+import { openGame } from '../scripts/drive';
+import { describe } from '../src/dev/ascii';
+import { play } from '../src/dev/script';
+import { WALK_SPEED } from '../src/game/mage';
+import { newWorld } from '../src/game/world';
+
+const game = await openGame({ seed: 5, outDir: 'shots/e2e' });
+try {
+  // it booted, and the canvas holds a picture and not one flat colour
+  assert.deepEqual(game.errors, []);
+  const colours = await game.page.evaluate(async () => {
+    await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    const cv = document.getElementById('game') as HTMLCanvasElement;
+    const px = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height).data;
+    const seen = new Set<number>();
+    for (let i = 0; i < px.length; i += 4 * 97) seen.add((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]);
+    return seen.size;
+  });
+  assert.ok(colours > 30, `the screen shows the town (${colours} colours sampled)`);
+
+  // the same script gives the same world in the browser build and in Node, to the last number
+  const script = 'walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; cast; wait 40; tp 24.5 12.2; face n; interact';
+  await game.run(script);
+  const node = newWorld(5);
+  play(node, script);
+  const browser = await game.hook(r => JSON.stringify(r.world));
+  assert.deepEqual(JSON.parse(browser), JSON.parse(JSON.stringify(node)), 'the browser and Node agree');
+  assert.equal(await game.hook(r => r.describe()), describe(node));
+  assert.ok(node.areas.town.actors.some(a => a.hp < a.maxHp), 'the script hurt a monster');
+
+  // effects play from the events, and the world waits while the pause menu is open
+  await game.run('cast; wait 37');
+  assert.ok(await game.hook(r => r.fx()) > 0, 'a spell going off starts an effect');
+  const stepBefore = await game.hook(r => r.world.step);
+  await game.run('pause; shot paused');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  await game.hook(r => r.step(30, { x: 1 }));
+  assert.equal(await game.hook(r => r.world.step), stepBefore, 'the world does not step under an overlay');
+  await game.run('ui confirm');
+  assert.equal(await game.hook(r => r.overlays()), 0);
+
+  // tapping the pause menu's button closes it too, and a tap elsewhere does not
+  await game.run('pause; tap 10 10');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  const w = await game.page.evaluate(() => { const cv = document.getElementById('game') as HTMLCanvasElement; return cv.width / (cv.height / 384); });
+  await game.run(`tap ${Math.round(w / 2)} 212`);
+  assert.equal(await game.hook(r => r.overlays()), 0);
+
+  // real keys on the game's own clock: D walks east, Escape pauses and unpauses
+  await game.hook(r => { r.reset(5); r.manual(false); });
+  const x0 = await game.hook(r => r.world.mage.x);
+  await game.page.keyboard.down('KeyD');
+  await game.page.waitForFunction(x => (window as any).runestead.world.mage.x > x + 20, x0, { timeout: 5000 });
+  await game.page.keyboard.up('KeyD');
+  const walked = await game.hook(r => ({ x: r.world.mage.x, step: r.world.step, dir: r.world.mage.dir }));
+  assert.equal(walked.dir, 'east');
+  assert.ok(walked.x - x0 <= walked.step * WALK_SPEED / 60 + 1e-6, 'never faster than a walk');
+  await game.page.keyboard.press('Escape');
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('Escape');
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+
+  assert.deepEqual(game.errors, [], 'no page errors along the way');
+  console.log('e2e ok');
+} finally {
+  await game.close();
+}
