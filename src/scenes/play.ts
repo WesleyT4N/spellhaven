@@ -14,12 +14,12 @@ import { plantRow } from '../game/data/plants';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
-import { isDown, liveSteps } from '../game/hitFeel';
+import { HIT_FEEL, isDown, liveSteps } from '../game/hitFeel';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
 import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
-import { drawMonster, drawSpits, drawWarnings } from './monsterView';
+import { drawMonster, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { BagOverlay } from './overlays/bag';
 import { OverlayStack } from './overlays/overlay';
@@ -35,7 +35,7 @@ interface MageSheet {
   foot: { x: number; y: number };
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
-  walk: Clip; cast: Clip; dodge: Clip;
+  walk: Clip; cast: Clip; dodge: Clip; knockout: Clip;
 }
 interface Clip { sheet: string; frames: number; fps: number }
 
@@ -56,6 +56,8 @@ export class PlayScene implements Scene {
   overlays = new OverlayStack();
   /** The screen kick, flashes, recoil and damage numbers (looks only). */
   feel = new HitFeelView();
+  /** Monsters that have died, playing their death where they fell (looks only). */
+  remains: Remains[] = [];
   /** Plays the sounds and music for what happens. Not part of the World. */
   sound = new SoundDirector();
   /** The last few events, newest last, for the dev overlay and the dev hook. */
@@ -88,6 +90,7 @@ export class PlayScene implements Scene {
     const frozen = liveSteps(this.world) === live;
     if (!frozen) { stepFx(this.fx); stepNotes(this.notes); }
     this.feel.step(frozen);
+    if (!frozen) stepRemains(this.remains, this.fx);
     if (this.fade > 0) this.fade--;
     return events;
   }
@@ -96,6 +99,7 @@ export class PlayScene implements Scene {
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.fx, events);
     this.feel.onEvents(events, this.fx, this.world.mage.id);
+    remainsFromEvents(this.remains, events);
     this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
     if (events.some(e => e.type === 'mage-woke')) this.fx.length = 0;
@@ -118,6 +122,7 @@ export class PlayScene implements Scene {
     c.translate(-cam.x + kick.x, -cam.y + kick.y);
     this.drawGround(c, cam);
     drawWarnings(c, world);
+    drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
     // things further down the screen draw later, so the mage can walk behind a hut and in front of it
     const order: Array<Prop | Actor> = [...areaHere(world).props, ...stateHere(world).actors, world.mage];
@@ -171,13 +176,9 @@ export class PlayScene implements Scene {
     if (!s) return;
     const x = m.x - s.foot.x, y = m.y - s.foot.y;
     if (isDown(this.world)) {
-      // knocked out: the standing frame laid on its side (a stand-in until he has a clip for it)
-      const pad = (s.cell - s.idle.cell) / 2;
-      c.save();
-      c.translate(Math.round(m.x), Math.round(m.y) - 6);
-      c.rotate(Math.PI / 2);
-      cell(c, s.idle.sheet, s.idle.columns.indexOf('south') * s.idle.cell, 0, s.idle.cell, s.idle.cell, -s.foot.x + pad, -s.foot.y + pad + 6);
-      c.restore();
+      // knocked out: he falls the way he was facing, once, and lies there until he wakes
+      const clip = s.knockout, fallen = HIT_FEEL.down - this.world.monsters.feel.down;
+      cell(c, clip.sheet, Math.min(clip.frames - 1, Math.floor(fallen * clip.fps / STEP_HZ)) * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
       return;
     }
     if (m.state === 'idle') {

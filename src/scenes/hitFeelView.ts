@@ -43,7 +43,6 @@ export class HitFeelView {
         const spark = `hit-spark-${e.tag}`;
         spawnFx(fx, tier === 0 || !(spark in EFFECTS) ? 'hit-light' : spark as EffectName, e.x + e.dx * 3, e.y - BODY + e.dy * 3);
         if (tier >= 2) spawnFx(fx, 'hit-ring', e.x, e.y);
-        if (e.died && e.actor !== mage) spawnFx(fx, 'death-puff', e.x, e.y);
         // a second number on the same actor in quick succession starts higher, so the two can both be read
         const crowd = this.pops.filter(p => p.t < 20 && Math.abs(p.x - e.x) < 16).length;
         this.pops.push({ text: String(Math.round(e.amount)), x: e.x, y: e.y - 40 - crowd * 14, t: 0, tier, mine: e.actor === mage, side: e.dx || (this.pops.length % 2 ? 1 : -1) });

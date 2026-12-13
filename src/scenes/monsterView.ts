@@ -1,19 +1,20 @@
-// Drawing monsters: each is one 48px frame for now, so what it is doing is shown by moving and squashing that
-// frame (a hop while it walks, a crouch and a blink while it winds up, a stretch as it strikes), plus the warning
-// ring on the ground where its hit will land and the Capling's glob in the air. Everything is read from the World
-// each frame; nothing here is saved.
-import { assetImage } from '../engine/assets';
-import { sprite, type Ctx } from '../engine/gfx';
+// Drawing monsters: each has a strip of frames per action (idle, walk, wind-up, attack, hurt, death) described by
+// assets/monsters/<id>/<id>.json, and the clip shown follows its state. On top of that come the warning ring on
+// the ground where its hit will land, the wind-up's shake and blink, the Capling's glob in the air, and the death
+// clip the scene plays where a monster fell. Everything is read from the World each frame except those deaths.
+import { assetData, assetImage } from '../engine/assets';
+import { cell, sprite, type Ctx } from '../engine/gfx';
 import type { Actor } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import { monsterRow } from '../game/data/monsters';
-import { EFFECTS, type EffectName } from '../game/fx';
+import type { GameEvent } from '../game/events';
+import { EFFECTS, spawnFx, type EffectName, type Fx } from '../game/fx';
 import { MONSTER, spitAt } from '../game/monsters';
 import { stateHere, type World } from '../game/world';
 import type { HitFeelView } from './hitFeelView';
 import { kitColor } from './ui';
 
-/** Where a monster's feet are in its 48px frame. */
+/** Where a monster's feet are in its single 48px frame (only drawn if its sheet is missing). */
 const FOOT = { x: 24, y: 43 };
 /** How high a glob flies at the top of its arc, and how high it leaves the Capling, in pixels. */
 const SPIT_ARC = 30, SPIT_FROM = 14;
@@ -50,41 +51,48 @@ export function drawSpits(c: Ctx, world: World): void {
   }
 }
 
-/** One monster, posed by its state, with a small health bar once it is hurt. */
+/** assets/monsters/<id>/<id>.json: one strip of 56px frames per action. */
+interface Clip { sheet: string; frames: number; fps: number }
+interface MonsterSheet { cell: number; foot: { x: number; y: number }; idle: Clip; walk: Clip; windup: Clip; attack: Clip; hurt: Clip; death: Clip }
+const sheetOf = (row: string): MonsterSheet | undefined => assetData<MonsterSheet>(`monsters/${row}/${row}.json`);
+/** The frame of a clip `t` steps in: looping, or played once and held on its last frame. */
+const looped = (clip: Clip, t: number): number => Math.floor(t * clip.fps / STEP_HZ) % clip.frames;
+const once = (clip: Clip, t: number): number => Math.min(clip.frames - 1, Math.floor(t * clip.fps / STEP_HZ));
+const lengthOf = (clip: Clip): number => Math.ceil(clip.frames * STEP_HZ / clip.fps);
+
+/**
+ * Which clip and frame a monster shows. Every action has its own clip: walking, winding up, attacking, being
+ * staggered. Standing uses the idle clip, and so do noticing someone and catching its breath, which are both
+ * just standing there.
+ */
+function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: number } {
+  const row = monsterRow(a.row), t = a.t;
+  if (a.state === 'windup') return { clip: s.windup, frame: Math.min(s.windup.frames - 1, Math.floor(t / row.windup * s.windup.frames)) };
+  if (a.state === 'strike') return { clip: s.attack, frame: once(s.attack, t) };
+  // the attack clip runs on into the recovery, then it stands and breathes
+  if (a.state === 'recover' && row.strike + t < lengthOf(s.attack)) return { clip: s.attack, frame: once(s.attack, row.strike + t) };
+  if (a.state === 'stagger') return { clip: s.hurt, frame: Math.min(s.hurt.frames - 1, Math.floor(t / MONSTER.stagger * s.hurt.frames)) };
+  const brain = world.monsters.brains[a.id];
+  const moving = a.state === 'approach' || (a.state === 'idle' && brain && Math.hypot(a.x - brain.home.x, a.y - brain.home.y) > 2);
+  return moving ? { clip: s.walk, frame: looped(s.walk, t) } : { clip: s.idle, frame: looped(s.idle, t) };
+}
+
+/** One monster, in the clip for what it is doing, with a small health bar once it is hurt. */
 export function drawMonster(c: Ctx, world: World, a: Actor, feel: HitFeelView): void {
-  const row = monsterRow(a.row);
-  let sx = 1, sy = 1, dx = 0, dy = 0, flash = false;
-  const t = a.t;
-  if (a.state === 'idle' || a.state === 'approach') {
-    const brain = world.monsters.brains[a.id];
-    const moving = a.state === 'approach' || (brain && Math.hypot(a.x - brain.home.x, a.y - brain.home.y) > 2);
-    // walking is a hop (the heavy one only sways); standing still it breathes
-    if (moving) dy = row.behavior === 'brute' ? Math.round(Math.sin(t * 0.12) * 1.5) : -Math.abs(Math.sin(t * (row.speed / 400))) * 3;
-    else sy = 1 + Math.sin(t / 22) * 0.025;
-  } else if (a.state === 'notice') {
-    dy = -Math.sin(Math.PI * Math.min(1, t / MONSTER.notice)) * 5;
-  } else if (a.state === 'windup') {
-    // the warning: it sinks into a crouch, shakes, and blinks white faster and faster
-    const k = Math.min(1, t / row.windup);
-    sx = 1 + 0.16 * k; sy = 1 - 0.16 * k;
-    dx = k > 0.3 ? (Math.floor(t / 2) % 2 ? 1 : -1) : 0;
-    flash = t % (k > 0.66 ? 4 : 8) < 2;
-  } else if (a.state === 'strike') {
-    const k = Math.min(1, t / 4);
-    sx = 1 - 0.12 * k; sy = 1 + 0.16 * k;
-    if (row.behavior === 'brute') { sx = 1 + 0.2 * k; sy = 1 - 0.18 * k; }
-  } else if (a.state === 'recover') {
-    sy = 0.95 + 0.05 * Math.min(1, t / row.recover);
-  } else if (a.state === 'stagger') {
-    dx = Math.floor(t / 2) % 2 ? 1 : -1;
-    sx = 0.94; sy = 1.06;
+  const row = monsterRow(a.row), s = sheetOf(a.row);
+  let dx = 0, dy = 0, flash = false;
+  if (a.state === 'notice') dy = -Math.sin(Math.PI * Math.min(1, a.t / MONSTER.notice)) * 5;
+  else if (a.state === 'windup') {
+    // the warning on top of the clip: it shakes, and blinks white faster and faster
+    const k = Math.min(1, a.t / row.windup);
+    dx = k > 0.3 ? (Math.floor(a.t / 2) % 2 ? 1 : -1) : 0;
+    flash = a.t % (k > 0.66 ? 4 : 8) < 2;
   }
   feel.actor(c, a, g => {
-    g.save();
-    g.translate(Math.round(a.x + dx), Math.round(a.y + dy));
-    g.scale(sx, sy);
-    sprite(g, row.sprite, -FOOT.x, -FOOT.y);
-    g.restore();
+    const x = Math.round(a.x + dx), y = Math.round(a.y + dy);
+    if (!s) { sprite(g, row.sprite, x - FOOT.x, y - FOOT.y); return; }
+    const p = pose(world, a, s);
+    cell(g, p.clip.sheet, p.frame * s.cell, 0, s.cell, s.cell, x - s.foot.x, y - s.foot.y);
   }, flash);
   if (a.hp >= a.maxHp) return;
   const x = Math.round(a.x) - 12, y = Math.round(a.y) - FOOT.y - 4;
@@ -92,4 +100,37 @@ export function drawMonster(c: Ctx, world: World, a: Actor, feel: HitFeelView): 
   c.fillRect(x - 1, y - 1, 26, 5);
   c.fillStyle = kitColor('hp', '#c00');
   c.fillRect(x, y, Math.ceil(24 * a.hp / a.maxHp), 3);
+}
+
+/** A monster that has died: the rules have removed it, and the scene plays its death where it fell. Never saved. */
+export interface Remains { row: string; x: number; y: number; t: number }
+/** Steps the last frame of a death fades out over. */
+const FADE = 24;
+
+export function remainsFromEvents(list: Remains[], events: readonly GameEvent[]): void {
+  for (const e of events) {
+    if (e.type === 'actor-died' && e.kind === 'monster') list.push({ row: e.row, x: e.x, y: e.y, t: 0 });
+    else if (e.type === 'area-changed' || e.type === 'mage-woke') list.length = 0;
+  }
+}
+
+/** Advance the deaths one step (not on a step frozen by a hit pause). A puff of dust marks where each one ends. */
+export function stepRemains(list: Remains[], fx: Fx[]): void {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const r = list[i], s = sheetOf(r.row), len = s ? lengthOf(s.death) : 0;
+    if (r.t === len) spawnFx(fx, 'death-puff', r.x, r.y);
+    if (++r.t > len + FADE) list.splice(i, 1);
+  }
+}
+
+/** Under the living: each death clip played once, then its last frame fading away. */
+export function drawRemains(c: Ctx, list: readonly Remains[]): void {
+  for (const r of list) {
+    const s = sheetOf(r.row);
+    if (!s) continue;
+    const len = lengthOf(s.death);
+    c.globalAlpha = r.t <= len ? 1 : Math.max(0, 1 - (r.t - len) / FADE);
+    cell(c, s.death.sheet, once(s.death, r.t) * s.cell, 0, s.cell, s.cell, Math.round(r.x) - s.foot.x, Math.round(r.y) - s.foot.y);
+  }
+  c.globalAlpha = 1;
 }

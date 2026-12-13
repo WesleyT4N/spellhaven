@@ -358,7 +358,18 @@ The wind-up is the warning that makes a hit fair. The monster stops, and where t
 - `spawnMonster(world, area, row, id, x, y)` adds one during play (for the defense night). `world.monsters.calm = true` (or `calm` in a script) makes them all stand still, for tests of other things.
 - Where monsters start is a stand-in: three at the town's forest edge, and four in the forest's far clearing and south grove. Which appear where, and on which days, is not decided.
 
-Drawing is in `src/scenes/monsterView.ts`. Each monster is still one frame, so its state is shown by moving and squashing that frame: a hop while it walks, a crouch that shakes and blinks white through the wind-up, a stretch on the strike. A slam or a glob also gets a warning ring on the ground at `brain.aim`, and a glob in the air is drawn on an arc over its shadow.
+Drawing is in `src/scenes/monsterView.ts`. Every action has its own strip of frames, described by `assets/monsters/<id>/<id>.json` (the same shape as the mage's sheet), and the clip shown follows the monster's state:
+
+| State | Clip | How it plays |
+| --- | --- | --- |
+| `idle`, `notice`, the end of `recover` | `idle` | Loops. Noticing adds a small hop under the "!" |
+| `approach`, and `idle` while walking home | `walk` | Loops |
+| `windup` | `windup` | Once, spread over that monster's whole wind-up, with a shake and a white blink that speeds up |
+| `strike`, then into `recover` | `attack` | Once, from the strike on |
+| `stagger` | `hurt` | Once, over the stagger |
+| (removed from the World) | `death` | Once, by the scene: `remainsFromEvents` notes each `actor-died`, `drawRemains` plays the clip where it fell, then a dust puff and a fade. Like effects, these are never saved |
+
+Standing is the only clip shared between states, since noticing and catching its breath are both just standing. Monsters face south only for now. A slam or a glob also gets a warning ring on the ground at `brain.aim`, and a glob in the air is drawn on an arc over its shadow.
 
 ## Hit feel and the knockout
 
@@ -376,7 +387,7 @@ flowchart TD
   hit --> view["hitFeelView.ts"]
   view --> kick["screen kick and shudder"]
   view --> flash["white flash and recoil of whoever was struck"]
-  view --> spark["spark by tag and tier, ground ring, death puff"]
+  view --> spark["spark by tag and tier, ground ring"]
   view --> num["damage number"]
 ```
 
@@ -388,13 +399,13 @@ flowchart TD
 | Knockback and stagger | Rule (`monsters.ts`) | Monsters are really pushed, and can lose their wind-up. The mage and villagers only recoil on screen for now |
 | Screen kick | Look | The view jumps 3, 4.5 or 6 pixels the way the hit travelled and settles in 14 steps, with a one-pixel shudder while a pause holds |
 | Flash and recoil | Look | Whoever was struck is drawn white, solid for 5 steps and then blinking, and shifted along the hit. The white copy is made on a scratch canvas |
-| Impact spark | Look | `hit-light` for a light hit, `hit-spark-<tag>` for the rest, plus `hit-ring` on the ground under a big one and `death-puff` where a monster died. Frame 0 is the hit frame, and effects do not advance during a pause, so it stays up for as long as the world stands still |
+| Impact spark | Look | `hit-light` for a light hit, `hit-spark-<tag>` for the rest, plus `hit-ring` on the ground under a big one. Frame 0 is the hit frame, and effects do not advance during a pause, so it stays up for as long as the world stands still |
 | Damage numbers | Look | Pop up in the UI font, larger for a higher tier, red when the mage is the one hurt |
 | Warnings | Rule and look | The wind-up state, with a ring on the ground where a slam or a glob will land |
 
 `noteHits` reads the step's `actor-hurt` events at the end of `stepMonsters`, so it sees spells and monster hits. Anything that lands damage later in the step (a ward in `stepDefense`) gets no `hit` event yet.
 
-**Knockout.** At zero HP the mage is not removed like other actors. `noteHits` drops his cast, reports `mage-down` and starts a 90-step timer; until it runs out `stepHitPause` hands the rest of the step an idle intent, and since he is not alive nothing targets him and he blocks nobody. Then he wakes with full HP at the area's start (or the nearest free ground) and `mage-woke` is reported. That is a placeholder: the design has him wake in the tower the next morning without some of what he gathered, which the day loop and the bag can do from `mage-woke`. He is drawn as his standing frame laid on its side, also a stand-in.
+**Knockout.** At zero HP the mage is not removed like other actors. `noteHits` drops his cast, reports `mage-down` and starts a 90-step timer; until it runs out `stepHitPause` hands the rest of the step an idle intent, and since he is not alive nothing targets him and he blocks nobody. Then he wakes with full HP at the area's start (or the nearest free ground) and `mage-woke` is reported. That is a placeholder: the design has him wake in the tower the next morning without some of what he gathered, which the day loop and the bag can do from `mage-woke`. He is drawn with his own `knockout` clip: he falls the way he was facing, once, and lies on its last frame until he wakes.
 
 ## Content tables
 
@@ -590,7 +601,7 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/monsters.ts` | Each monster notices, warns, strikes and can be dodged; tiers; the hit pause freezes everything and keeps a press; the gap between pauses; stagger and knockback; aggro when hit from afar; the finishing blow, slow motion and drops; a villager's hit does not pause; the knockout and waking; the leash; `calm` |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
 | `tests/forest.ts` | The forest is as big as the town. In every area each exit, spawn point and usable prop can be walked to, and exits come in pairs. Walking the road to the forest and back, picking a herb and a redcap, a picked spot giving nothing until its day, the trip count, a save round trip with picked spots, the bag screen's stacks, moves and closing |
-| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants), and each monster's numbers make sense |
+| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants), each monster's numbers make sense, and each monster's six action strips and the mage's clips exist at the size their sheet says |
 | `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
 | `tests/properties.ts` | Property tests, below |
 | `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fight warns, hits, pauses the World and starts a spark, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, real key presses walk, dodge, pause and open the bag. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it |
@@ -619,4 +630,4 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, fighting the three monsters, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, the day cycle, villager behaviour, monster walk and attack animations, what a knockout costs, using, dropping or selling what is in the bag, alchemy, the tower, the defense night, saving to the browser, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, fighting the three monsters, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, the day cycle, villager behaviour, monsters facing any way but south, what a knockout costs, using, dropping or selling what is in the bag, alchemy, the tower, the defense night, saving to the browser, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.

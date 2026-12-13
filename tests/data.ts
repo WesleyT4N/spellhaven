@@ -1,6 +1,6 @@
 // The content tables agree with each other and with the assets, so a bad row fails here and not in play.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { AREAS } from '../src/game/areas';
 import { ITEMS } from '../src/game/data/items';
 import { MONSTERS } from '../src/game/data/monsters';
@@ -52,6 +52,23 @@ for (const m of MONSTERS) {
   assert.ok(TAGS.includes(m.tag) && m.notice > m.range && m.range > 0 && m.radius > 0 && m.windup > 0 && m.strike > 0 && m.recover > 0 && m.shove >= 0, `${m.id}: its numbers make sense`);
   for (const d of m.drops) { item(d.item); assert.ok(d.chance >= 0 && d.chance <= 1); }
 }
+// every action has its own strip of frames: each monster's six, and the mage's, are there and as long as their sheet says
+const ACTIONS = ['idle', 'walk', 'windup', 'attack', 'hurt', 'death'];
+function strips(json: string, clips: string[], rows: number): void {
+  asset(json);
+  const sheet = JSON.parse(readFileSync(new URL(`../assets/${json}`, import.meta.url), 'utf8'));
+  for (const name of clips) {
+    const clip = sheet[name];
+    assert.ok(clip && clip.frames > 0 && clip.fps > 0, `${json}: a ${name} clip`);
+    asset(clip.sheet);
+    const png = readFileSync(new URL(`../assets/${clip.sheet}`, import.meta.url));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [clip.frames * sheet.cell, rows * sheet.cell], `${clip.sheet} is ${clip.frames} frames by ${rows} rows`);
+  }
+  assert.equal(sheet.rows.length, rows);
+}
+for (const m of MONSTERS) strips(`monsters/${m.id}/${m.id}.json`, ACTIONS, 1);
+assert.equal(new Set(MONSTERS.flatMap(m => ACTIONS.map(a => `monsters/${m.id}/${a}.png`))).size, MONSTERS.length * ACTIONS.length);
+strips('characters/mage/mage.json', ['walk', 'cast', 'dodge', 'knockout'], 8);
 for (const v of VILLAGERS) { asset(v.sprite); assert.ok(v.hp > 0 && AREAS[v.area], `${v.id} lives in an area that exists`); }
 for (const area of Object.values(AREAS)) {
   for (const s of area.spawns) if (s.monster) assert.ok(MONSTERS.some(m => m.id === s.monster), `spawn ${s.id}: monster "${s.monster}"`);
