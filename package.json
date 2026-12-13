@@ -1,8 +1,8 @@
 {
-  "name": "runestead",
+  "name": "spellhaven",
   "private": true,
   "version": "0.1.0",
-  "description": "Runestead",
+  "description": "Spellhaven",
   "type": "module",
   "scripts": {
     "dev": "vite",

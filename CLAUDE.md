@@ -1,4 +1,4 @@
-# Runestead
+# Spellhaven
 
 A cozy wizard life sim on the same stack as Spell VS Steel: TypeScript, plain Canvas 2D, Vite, one-file build. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing code; it is the map of the systems and folders.
 
