@@ -4,6 +4,7 @@ import { initAudio } from './engine/audio';
 import { H, setView, view } from './engine/gfx';
 import { endStep, initInput, releaseAll } from './engine/input';
 import { dev, installDevHook } from './dev/hook';
+import { installLab } from './dev/lab';
 import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { PlayScene } from './scenes/play';
@@ -76,7 +77,7 @@ async function boot(): Promise<void> {
   fit();
   await Promise.all([loadImages(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
   setScene(new PlayScene());
-  if (DEV_TOOLS) installDevHook();
+  if (DEV_TOOLS) { installDevHook(); installLab(); }
   canvas.focus();
   last = performance.now();
   requestAnimationFrame(frame);
