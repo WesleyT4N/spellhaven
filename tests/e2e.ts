@@ -49,6 +49,16 @@ try {
   await game.run(`tap ${Math.round(w / 2)} 212`);
   assert.equal(await game.hook(r => r.overlays()), 0);
 
+  // talking to a villager opens the talk box over a waiting world; confirm finishes the line, then closes the box
+  await game.hook(r => r.reset(5));
+  const talk = await game.run('tp 15.7 10.8; face e; interact');
+  assert.ok(talk.some(l => l.startsWith('talk villager=maren')), 'Maren says a line');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  await game.run('wait 5; shot talk; ui confirm');
+  assert.equal(await game.hook(r => r.overlays()), 1, 'the first confirm shows the whole line');
+  await game.run('ui confirm');
+  assert.equal(await game.hook(r => [r.overlays(), r.world.step, r.world.villagers.byId.maren.friendship].join()), '0,1,10');
+
   // real keys on the game's own clock: D walks east, Escape pauses and unpauses
   await game.hook(r => { r.reset(5); r.manual(false); });
   const x0 = await game.hook(r => r.world.mage.x);

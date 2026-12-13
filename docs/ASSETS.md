@@ -5,7 +5,7 @@ What art is in the repo, where it came from, and what is still a placeholder. Th
 | Folder | What | Status |
 | --- | --- | --- |
 | `assets/characters/mage/` | The mage: `idle.png` (8 directions, 48px), `walk.png` and `cast.png` (8 rows of 6 frames, 64px cells), `mage.json` (layout) | Final look. The cast clip has a small flame baked into the hand, which will clash with non-fire runes. No idle animation yet. |
-| `assets/villagers/` | The starting five, facing south only: Maren, Tobin, Isolde, Wick, Old Fen | One frame each. No other directions or animations yet. |
+| `assets/villagers/` | The starting five, facing south only: Maren, Tobin, Isolde, Wick, Old Fen | One frame each, also used as the portrait in the talk box. No other directions, walk animation or portrait art yet, so a walking villager slides with a one-pixel bob. |
 | `assets/monsters/` | Bramble Imp, Capling, Lantern Shade, facing south only | The three monsters are confirmed. One frame each, standing still. |
 | `assets/tiles/` | Four 16-tile terrain atlases (32px): dirt, cobble, water, forest floor, each blended with grass | Built by `scripts/tiles.py` from the previews in `art-src/tiles/`. Four tiles per atlas are derived, see below. |
 | `assets/props/` | Tower, hut, tree, well, request board | In use. |

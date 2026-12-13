@@ -19,7 +19,7 @@ import { newRng, type Rng } from './rng';
 import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
 import { newTime, stepTime, type TimeState } from './time';
 import { newTower, stepTower, type TowerState } from './tower';
-import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
+import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
 export const WORLD_VERSION = 1;
@@ -87,6 +87,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepMonsters(world, events);          // E
   stepDefense(world, events);           // I: wards, traps and waves
   stepInteract(world, intent, events);  //    what the interact key reached
+  stepTalk(world, events);              // C: a villager it reached says a line
   stepBag(world, intent, events);       // D: gathering
   stepRequests(world, events);          // G: reads this step's events
   stepTower(world, intent, events);     // H: brewing, repairs, the store

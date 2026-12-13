@@ -10,13 +10,14 @@ import { areaH, areaW, tileAt, type Prop } from '../game/area';
 import { STEP_HZ } from '../game/clock';
 import { MONSTERS } from '../game/data/monsters';
 import { VILLAGERS } from '../game/data/villagers';
-import type { GameEvent } from '../game/events';
+import { eventsOf, type GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
 import { drawHud, drawHudText } from './hud';
 import { OverlayStack } from './overlays/overlay';
 import { PauseOverlay } from './overlays/pause';
+import { TalkOverlay } from './overlays/talk';
 import type { Scene } from './scene';
 import { kitColor, label } from './ui';
 import { drawFx, fxFromEvents } from './worldFx';
@@ -64,6 +65,7 @@ export class PlayScene implements Scene {
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.fx, events);
     if (events.some(e => e.type === 'area-changed')) this.fx.length = 0;
+    for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line)); // C
     for (const event of events) this.recent.push({ step: this.world.step, event });
     if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
   }
@@ -129,7 +131,9 @@ export class PlayScene implements Scene {
 
   /** A villager or monster: one frame, with a small health bar over it once it is hurt. */
   private drawStandee(c: Ctx, a: Actor): void {
-    sprite(c, SPRITES[a.row] ?? '', a.x - STANDEE_FOOT.x, a.y - STANDEE_FOOT.y);
+    // stand-in for a walk animation: a walker bobs up a pixel on every other beat
+    const bob = a.state === 'walk' && Math.floor(a.t / 8) % 2 ? 1 : 0;
+    sprite(c, SPRITES[a.row] ?? '', a.x - STANDEE_FOOT.x, a.y - STANDEE_FOOT.y - bob);
     if (a.hp >= a.maxHp) return;
     const x = Math.round(a.x) - 12, y = Math.round(a.y) - STANDEE_FOOT.y - 4;
     c.fillStyle = kitColor('ink');

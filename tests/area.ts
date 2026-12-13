@@ -34,8 +34,8 @@ for (const area of Object.values(AREAS)) {
 assert.ok(!canStand(town, 31.5 * TILE, 19.5 * TILE, WALKER_FEET), 'the pond is not walkable');
 assert.ok(!canStand(town, -5, 100, WALKER_FEET) && !canStand(town, 100, areaH(town) + 5, WALKER_FEET), 'the map edge blocks');
 assert.ok(blocksShot(town, -1, 50) && !blocksShot(town, 31.5 * TILE, 19.5 * TILE), 'the edge stops a shot, water does not');
-for (const v of VILLAGERS) for (const spot of [v.day, v.evening]) {
-  assert.ok(canStand(AREAS[v.area], spot.x, spot.y, WALKER_FEET), `${v.id} can stand at both daily spots`);
+for (const v of VILLAGERS) for (const spot of v.route) {
+  assert.ok(canStand(AREAS[v.area], spot.x, spot.y, WALKER_FEET), `${v.id} can stand at every point of their route`);
 }
 
 // a small made-up area: actors block each other, the dead do not, and movement slides

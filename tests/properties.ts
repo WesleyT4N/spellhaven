@@ -14,10 +14,12 @@ import { STEP_HZ } from '../src/game/clock';
 import { SPELLS } from '../src/game/data/spells';
 import { landEffect, TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
+import { VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Intent } from '../src/game/intent';
 import { WALK_SPEED } from '../src/game/mage';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
+import { addFriendship, HEART_POINTS, hearts, injured, isEvening, MAX_HEARTS, VILLAGER_SPEED } from '../src/game/villagers';
 import { actorsHere, newWorld, stepWorld, type World } from '../src/game/world';
 
 const RUNS = Number(process.env.FC_RUNS ?? 150);
@@ -144,6 +146,93 @@ check('a facing and its vector agree', fc.tuple(axis, axis), ([x, y]) => {
   const v = vecOf(d!);
   assert.ok(Math.abs(Math.hypot(v.x, v.y) - 1) < 1e-12, 'unit length');
   assert.deepEqual([Math.sign(v.x), Math.sign(v.y)], [x, y]);
+});
+
+// --- villagers ----------------------------------------------------------------------------------------------
+/** A stretch of play with things happening to the town around it: the clock jumps, a night passes, someone is hit. */
+const townStretch = fc.record({
+  play: stretch,
+  clock: fc.option(fc.integer({ min: 0, max: 24 * 60 - 1 }), { nil: undefined }),
+  night: fc.boolean(),
+  knock: fc.option(fc.record({ who: fc.nat(VILLAGERS.length - 1), damage: fc.integer({ min: 1, max: 20 }), heal: fc.boolean() }), { nil: undefined }),
+});
+const intentsOf = (p: { hold: number; x: number; y: number; press: string }): Intent[] => {
+  const held: Intent = { ...IDLE, x: p.x, y: p.y };
+  const first: Intent = { ...held, cast: p.press === 'cast', interact: p.press === 'interact', rune: p.press.startsWith('rune') ? Number(p.press[4]) : null };
+  return [first, ...Array.from({ length: p.hold - 1 }, () => held)];
+};
+const segmentGap = (p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }): number => {
+  const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+  const t = len2 ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2)) : 0;
+  return Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y)));
+};
+const villagerOf = (w: World, id: string) => w.areas.town.actors.find(a => a.id === id);
+
+check('villagers keep to their routes, never walk into the mage, never run, and the dead stay dead',
+  fc.tuple(seed, fc.array(townStretch, { minLength: 1, maxLength: 25 })), ([s, parts]) => {
+    const w = newWorld(s);
+    const gone = new Set<string>();
+    for (const part of parts) {
+      if (part.clock !== undefined) w.time.minutes = part.clock;
+      if (part.night) w.time.day++;
+      if (part.knock) {
+        const id = VILLAGERS[part.knock.who].id, target = villagerOf(w, id);
+        if (target) landEffect(w, [], part.knock.heal ? { tag: 'heal', heal: part.knock.damage } : { tag: 'force', damage: part.knock.damage },
+          { id: 'x', team: part.knock.heal ? 'town' : 'wild' }, { kind: 'actor', id }, target.x, target.y);
+      }
+      let morning = part.night;
+      for (const intent of intentsOf(part.play)) {
+        const before = new Map(VILLAGERS.map(v => [v.id, villagerOf(w, v.id)]).map(([id, a]) => [id as string, a ? { x: (a as any).x, y: (a as any).y } : null]));
+        stepWorld(w, intent);
+        for (const v of VILLAGERS) {
+          const rec = w.villagers.byId[v.id], a = villagerOf(w, v.id);
+          assert.equal(rec.dead, !a, 'a record is dead exactly when its actor is gone');
+          if (gone.has(v.id)) assert.ok(rec.dead, 'the dead stay dead');
+          if (rec.dead) { gone.add(v.id); continue; }
+          assert.ok(a!.hp > 0 && a!.hp <= a!.maxHp);
+          assert.ok(Math.abs(rec.to - rec.from) <= 1 && rec.from >= 0 && rec.to >= 0 && rec.from < v.route.length && rec.to < v.route.length);
+          assert.ok(segmentGap(a!, v.route[rec.from], v.route[rec.to]) < 1e-6, 'on the leg of the route they are walking');
+          if (rec.from === rec.to) assert.deepEqual({ x: a!.x, y: a!.y }, v.route[rec.from]);
+          assert.ok(Math.abs(a!.x - w.mage.x) >= a!.feet.halfW + w.mage.feet.halfW || Math.abs(a!.y - w.mage.y) >= a!.feet.halfD + w.mage.feet.halfD, 'not standing in the mage');
+          const was = before.get(v.id);
+          if (was && !morning) assert.ok(Math.hypot(a!.x - was.x, a!.y - was.y) <= VILLAGER_SPEED / STEP_HZ + 1e-9, 'never faster than a villager walks');
+          assert.ok(rec.friendship >= 0 && rec.friendship <= MAX_HEARTS * HEART_POINTS && hearts(w, v.id) === Math.floor(rec.friendship / HEART_POINTS));
+        }
+        morning = false;
+      }
+    }
+    assert.deepEqual(JSON.parse(JSON.stringify(w)), w, 'and it all saves');
+  });
+
+check('left alone, every living villager ends up where the hour and their health say', fc.tuple(seed, fc.array(townStretch, { maxLength: 12 }), fc.integer({ min: 0, max: 24 * 60 - 1 })), ([s, parts, minutes]) => {
+  const w = newWorld(s);
+  for (const part of parts) {
+    if (part.clock !== undefined) w.time.minutes = part.clock;
+    if (part.knock && !part.knock.heal) { const a = villagerOf(w, VILLAGERS[part.knock.who].id); if (a) a.hp = Math.max(1, a.hp - part.knock.damage); }
+    playAll(w, intentsOf(part.play));
+  }
+  // the mage steps out of everyone's way, to the middle of the square
+  w.mage.x = town.start.x; w.mage.y = town.start.y; w.mage.state = 'idle'; w.mage.casting = null;
+  w.time.minutes = minutes;
+  const longest = Math.max(...VILLAGERS.map(v => v.route.reduce((n, p, i, r) => i ? n + Math.hypot(p.x - r[i - 1].x, p.y - r[i - 1].y) : 0, 0)));
+  playAll(w, Array.from({ length: Math.ceil(longest / (VILLAGER_SPEED / STEP_HZ)) + 5 }, () => IDLE));
+  for (const v of VILLAGERS) {
+    const a = villagerOf(w, v.id)!;
+    const spot = injured(a) || isEvening(w) ? v.route[v.route.length - 1] : v.route[0];
+    assert.deepEqual({ x: a.x, y: a.y, state: a.state }, { ...spot, state: 'idle' }, `${v.id} at ${minutes} minutes`);
+  }
+});
+
+check('hearts follow the points, which never leave zero to five hearts', fc.array(fc.tuple(fc.nat(VILLAGERS.length - 1), fc.integer({ min: -300, max: 300 })), { maxLength: 40 }), ops => {
+  const w = newWorld(), model: Record<string, number> = {}, events: GameEvent[] = [];
+  for (const [who, points] of ops) {
+    const id = VILLAGERS[who].id, before = model[id] ?? 0, n = events.length;
+    model[id] = Math.max(0, Math.min(MAX_HEARTS * HEART_POINTS, before + points));
+    addFriendship(w, events, id, points);
+    assert.equal(w.villagers.byId[id].friendship, model[id]);
+    assert.equal(events.length, n + (model[id] === before ? 0 : 1), 'reported exactly when it changed');
+    assert.equal(hearts(w, id), Math.floor(model[id] / HEART_POINTS));
+  }
 });
 
 // --- spells and the effect pipeline -------------------------------------------------------------------------

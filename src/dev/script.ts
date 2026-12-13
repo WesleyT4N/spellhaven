@@ -9,6 +9,7 @@
 //   interact             press interact
 //   face <dir>           turn the mage without moving (an edit, not a key)
 //   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
+//   set <path> <value>   write a number into the World, such as `set time.minutes 1080` (an edit, not a key)
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
 import { DIRS, vecOf, type Dir } from '../game/actors';
@@ -55,7 +56,16 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'tp') {
       const x = num(a, line) * TILE, y = num(b, line) * TILE;
       ops.push({ kind: 'edit', run: w => { w.mage.x = x; w.mage.y = y; } });
-    } else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, face, tp)`);
+    } else if (cmd === 'set') {
+      const keys = (a ?? '').split('.'), value = num(b, line);
+      ops.push({ kind: 'edit', run: w => {
+        let at: any = w;
+        for (const k of keys.slice(0, -1)) at = at?.[k];
+        const last = keys[keys.length - 1];
+        if (typeof at?.[last] !== 'number') throw new Error(`"${line}": "${a}" is not a number in the World`);
+        at[last] = value;
+      } });
+    } else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, face, tp, set)`);
   }
   return ops;
 }
