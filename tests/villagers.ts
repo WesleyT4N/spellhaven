@@ -142,7 +142,7 @@ assert.equal(eventsOf(play(w, 'tp 20.5 12.4; face e; interact'), 'friendship').l
 // an evening line at home, and a hurt line when hurt
 w.time.minutes = EVENING_STARTS;
 wait(w, LONG);
-assert.equal(eventsOf(play(w, 'tp 21.34 11.9; face n; interact'), 'talk')[0].line, row.talk.evening);
+assert.equal(eventsOf(play(w, 'tp 22.5 11.9; face n; interact'), 'talk')[0].line, row.talk.evening);
 landEffect(w, [], { tag: 'force', damage: 1 }, wild, { kind: 'actor', id: 'maren' }, 0, 0);
 assert.equal(eventsOf(play(w, 'interact'), 'talk')[0].line, row.talk.hurt);
 // talking to nobody, or to a monster, says nothing

@@ -27,7 +27,7 @@ function worldOn(day: number, script = ''): World {
 const has = <T extends GameEvent['type']>(events: GameEvent[], type: T, request: string): boolean =>
   eventsOf(events, type).some(e => (e as { request?: string }).request === request);
 /** Talk to a villager twice from just below their day spot: the first talk is hello, the second is about requests. */
-const SPOT: Record<string, string> = { wick: 'tp 20.1 17.1', tobin: 'tp 7.5 23.1', maren: 'tp 21.3 13', fen: 'tp 26.2 13.8', isolde: 'tp 33.875 10.66' };
+const SPOT: Record<string, string> = { wick: 'tp 20.1 17.1', tobin: 'tp 7.5 23.1', maren: 'tp 21.3 13', fen: 'tp 26.2 13.8', isolde: 'tp 34.66 10.66' };
 const meet = (who: string): string => `${SPOT[who]}; face n; interact; wait 2`;
 const talk = (who: string): string => `${SPOT[who]}; face n; interact; wait 2`;
 
@@ -259,7 +259,7 @@ for (const [name, runes] of [['earth', 'rune 3'], ['wind', 'rune 4']] as const) 
   assert.equal(status(w, 'wick-cat'), 'open');
   assert.ok(w.requests.byId['wick-cat'].taken, 'he asked about the cat once the lantern was asked');
   assert.deepEqual([propStage(w, 'town', 'cat-roof'), propStage(w, 'town', 'cat-ground')], [1, 1], 'the cat is on the roof');
-  assert.ok(has(play(w, `tp 23.1 11.9; face n; ${runes}; cast; wait 60`), 'request-done', 'wick-cat'), `${name} gets her down`);
+  assert.ok(has(play(w, `tp 24.1 11.9; face n; ${runes}; cast; wait 60`), 'request-done', 'wick-cat'), `${name} gets her down`);
   assert.deepEqual([propStage(w, 'town', 'cat-roof'), propStage(w, 'town', 'cat-ground')], [0, 0], 'and she is back by the door');
   assert.equal(hearts(w, 'wick'), 2, 'the cat is worth two hearts');
 }

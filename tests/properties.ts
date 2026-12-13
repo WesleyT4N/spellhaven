@@ -661,7 +661,7 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
 /** Spots a request is solved from: in front of each thing a request is about and each villager, and by the board. */
 const requestSpots = [
   [18, 15.15, 'east'], [6.5, 22.35, 'north'], [5, 22.6, 'north'], [18.6, 12.7, 'north'], [10, 25.1, 'north'], [32.2, 11.5, 'north'], [36, 14.6, 'north'],
-  [23.1, 11.9, 'north'], [20.1, 17.1, 'north'], [7.5, 23.1, 'north'], [21.3, 13, 'north'], [26.2, 13.8, 'north'], [33.875, 10.66, 'north'], [27.6, 12.7, 'north'],
+  [24.1, 11.9, 'north'], [20.1, 17.1, 'north'], [7.5, 23.1, 'north'], [21.3, 13, 'north'], [26.2, 13.8, 'north'], [34.66, 10.66, 'north'], [27.6, 12.7, 'north'],
 ] as const;
 const requestOp = fc.oneof(
   { weight: 9, arbitrary: fc.record({ kind: fc.constant('cast' as const), spot: fc.nat(requestSpots.length - 1), runes: fc.array(runeIndexOf(), { minLength: 1, maxLength: 2 }) }) },

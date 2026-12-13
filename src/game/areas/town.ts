@@ -47,20 +47,20 @@ const staged = (id: string, sprite: string, stages: string[], tx: number, ty: nu
 const plot = (n: number, tx: number, ty: number): Prop => staged(`plot-${n}`, 'plot-dry', ['plot-wet'], tx, ty, 32, 32, 22);
 
 /**
- * The four buildings. Each is drawn about five to seven tiles wide, so a door is taller than the people who use
+ * The four buildings, all drawn front on (facing south). Each is five to seven tiles wide, so a door is taller than the people who use
  * it. A building blocks the ground under its walls; `DOORS` says where somebody stands at each front door.
  */
-const inn = prop('inn', 'inn', 22.5, 10.9, 225, 213, 112, 200, { halfW: 95, up: 64, down: 0 });
-const cottage = prop('cottage', 'cottage', 13.5, 10.5, 165, 159, 82, 156, { halfW: 68, up: 52, down: 0 });
-const smithy = prop('smithy', 'smithy', 36.5, 9.7, 203, 186, 101, 170, { halfW: 88, up: 56, down: 0 });
+const inn = prop('inn', 'inn', 22.5, 10.9, 203, 172, 101, 170, { halfW: 96, up: 60, down: 0 });
+const cottage = prop('cottage', 'cottage', 13.5, 10.5, 172, 164, 86, 162, { halfW: 75, up: 52, down: 0 });
+const smithy = prop('smithy', 'smithy', 36.5, 9.7, 203, 180, 101, 174, { halfW: 82, up: 56, down: 0 });
 const farmhouse = prop('farmhouse', 'farmhouse', 16, 22.6, 180, 175, 90, 172, { halfW: 72, up: 56, down: 0 });
 
 /** Where to stand at each building's front door (and at the smithy's anvil), in map pixels. */
 export const DOORS = {
-  inn: { x: inn.x - 37, y: inn.y + 8 },
-  cottage: { x: cottage.x - 15, y: cottage.y + 8 },
-  smithy: { x: smithy.x - 31, y: smithy.y + 8 },
-  anvil: { x: smithy.x - 84, y: smithy.y + 12 },
+  inn: { x: inn.x, y: inn.y + 8 },
+  cottage: { x: cottage.x, y: cottage.y + 8 },
+  smithy: { x: smithy.x, y: smithy.y + 8 },
+  anvil: { x: smithy.x - 59, y: smithy.y + 12 },
   farmhouse: { x: farmhouse.x - 3, y: farmhouse.y + 8 },
 };
 
@@ -94,9 +94,9 @@ town.props = [
   staged('forge', 'forge', ['forge-hot'], 32.2, 10.6, 64, 64, 56, { halfW: 22, up: 18, down: 2 }),      // Isolde's, beside the smithy
   plot(1, 5, 21.6), plot(2, 6.5, 21.6), plot(3, 8, 21.6), plot(4, 5, 23.1), plot(5, 6.5, 23.1), plot(6, 8, 23.1),
   staged('cabbages', 'cabbages', ['cabbages-beetles', 'cabbages-burnt'], 10, 24.2, 64, 32, 27, { halfW: 24, up: 8, down: 1 }),
-  // the inn cat: by the door on most days, up on the inn roof (drawn 130 pixels above her spot) while Wick's request is open
-  staged('cat-ground', 'cat', [''], 22.3, 11.35, 32, 32, 29),
-  staged('cat-roof', '', ['cat-stuck'], 23.1, 10.95, 32, 32, 29 + 130),
+  // the inn cat: by the door on most days, up on the inn roof (drawn 115 pixels above her spot) while Wick's request is open
+  staged('cat-ground', 'cat', [''], 23.5, 11.35, 32, 32, 29),
+  staged('cat-roof', '', ['cat-stuck'], 24.1, 10.95, 32, 32, 29 + 115),
 ];
 
 // Walking off the east end of the road leads into the forest, and off the west end of the lane to the tower's
