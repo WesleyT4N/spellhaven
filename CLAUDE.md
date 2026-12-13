@@ -31,6 +31,7 @@ Also:
 - Check behaviour yourself before calling it done: `npm run sim` for the rules, `npm run drive` for the real build with screenshots (see "Verification tools" in the architecture doc).
 - `src/engine/` never imports from `src/game/` or `src/scenes/`.
 - Art is files under `assets/`, read through `src/engine/assets.ts`. Never write art into the code.
+- Every character action (walk, cast, roll, hurt, attack and so on) has its own sprite animation. Never reuse one action's clip for another, not even as a stand-in.
 
 ## Checks
 
