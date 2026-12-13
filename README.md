@@ -13,7 +13,7 @@ npm install
 npm run dev        # then open the address it prints
 ```
 
-The game opens on a title screen: Enter starts a new game, or continues the saved one. Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water sprinkle, heal) and cast it with Space. E interacts with what is in front of the mage: at the tower's door it asks whether to go to bed, which ends the day (nothing else answers yet). A day lasts about 20 minutes, and a mage still up at 1 AM passes out. Esc pauses, and the pause menu can save and quit; the game also saves each morning and when the page is hidden or closed. On a touch screen, drag on the left half to walk and tap the right half to cast; picking a spell, interacting and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events.
+The game opens on a title screen: Enter starts a new game, or continues the saved one. Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water sprinkle, heal) and cast it with Space. E interacts with what is in front of the mage: it picks herbs and redcaps in the forest, which is east along the town's road, and at the tower's door it asks whether to go to bed, which ends the day. A day lasts about 20 minutes, and a mage still up at 1 AM passes out. B opens the bag. Esc pauses, and the pause menu can save and quit; the game also saves each morning and when the page is hidden or closed. On a touch screen, drag on the left half to walk and tap the right half to cast; picking a spell, interacting, the bag and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events.
 
 | Command | What it does |
 | --- | --- |
@@ -21,7 +21,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run typecheck` | Type-check the game, the tests and the scripts |
-| `npm test` | The rules in Node: areas, mage, spells, the world, the day loop and saves, the content tables, and property tests |
+| `npm test` | The rules in Node: areas, mage, spells, the world, the day loop and saves, the forest and gathering, the content tables, and property tests |
 | `npm run test:e2e` | The dev build in a headless browser (run `npm run build` first) |
 | `npm run sim -- "walk e 60; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |

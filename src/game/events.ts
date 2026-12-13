@@ -25,9 +25,10 @@ export type GameEvent =
   // runes and spells (stream A)
   // day loop and save (stream B)
   | { type: 'day-ended'; day: number; reason: 'slept' | 'passed-out'; minutes: number; gold: number; xp: number }
-  | { type: 'day-started'; day: number; late: boolean };
+  | { type: 'day-started'; day: number; late: boolean }
   // villagers and talk (stream C)
   // forest and gathering (stream D)
+  | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number };
   // monsters and hit feel (stream E)
   // requests and rewards (stream G)
   // alchemy, repair and store (stream H)

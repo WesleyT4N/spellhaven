@@ -28,7 +28,7 @@ export const WORLD_VERSION = 2;
 export interface AreaState {
   /** Villagers and monsters standing in the area. The mage is not in this list (see actorsHere). */
   actors: Actor[];
-  /** Per-prop state by prop id (a lit hearth, watered crops). Nothing writes it yet. */
+  /** Per-prop state by prop id (a lit hearth, watered crops). Gathering keeps the day a spot was picked here. */
   props: Record<string, Record<string, number>>;
 }
 

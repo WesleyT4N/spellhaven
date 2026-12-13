@@ -7,9 +7,12 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, hurt, mend, newActor, vecOf, WALKER_FEET, type Dir } from '../src/game/actors';
-import { areaH, areaW, canStand, moveActor, propAt, terrainAtPx } from '../src/game/area';
+import { areaH, areaW, canStand, exitAt, moveActor, propAt, terrainAtPx } from '../src/game/area';
+import { AREAS } from '../src/game/areas';
 import { town } from '../src/game/areas/town';
-import { addItem, countItem, newBag, removeItem } from '../src/game/bag';
+import { addItem, countItem, HOME, newBag, removeItem, ripe } from '../src/game/bag';
+import { ITEMS } from '../src/game/data/items';
+import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
 import { SPELLS } from '../src/game/data/spells';
 import { landEffect, TAGS } from '../src/game/effects';
@@ -20,7 +23,7 @@ import { WALK_SPEED } from '../src/game/mage';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
 import { loadSave, saveText } from '../src/game/save';
 import { DAY_END, DAY_START, HOME_AREA, LATE_WAKE, nearBed, STEPS_PER_MINUTE } from '../src/game/time';
-import { actorsHere, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { actorsHere, areaHere, newWorld, REACH, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 
 const RUNS = Number(process.env.FC_RUNS ?? 150);
 const check = <T>(name: string, arb: fc.Arbitrary<T>, prop: (v: T) => void, runs = RUNS): void => {
@@ -67,15 +70,15 @@ check('whatever the player presses, the world stays sound', fc.tuple(seed, sessi
     const where = (): string => describe(w);
     assert.equal(w.step, before.step + 1);
     // the mage never ends a step somewhere he could not stand, and never moves faster than a walk
-    assert.ok(canStand(town, w.mage.x, w.mage.y, w.mage.feet, actorsHere(w), w.mage), `standing in something: ${where()}`);
-    assert.ok(Math.abs(w.mage.x - before.x) <= STEP_DIST + 1e-9 && Math.abs(w.mage.y - before.y) <= STEP_DIST + 1e-9, `moved too far: ${where()}`);
+    assert.ok(canStand(areaHere(w), w.mage.x, w.mage.y, w.mage.feet, actorsHere(w), w.mage), `standing in something: ${where()}`);
+    if (w.mage.area === before.area) assert.ok(Math.abs(w.mage.x - before.x) <= STEP_DIST + 1e-9 && Math.abs(w.mage.y - before.y) <= STEP_DIST + 1e-9, `moved too far: ${where()}`);
     if (w.mage.state === 'cast') assert.ok(w.mage.x === before.x && w.mage.y === before.y, 'a cast roots him');
     // HP and mana stay inside their bars, and nobody dead is left standing
     for (const a of actorsHere(w)) assert.ok(a.hp >= 0 && a.hp <= a.maxHp && Number.isFinite(a.x) && Number.isFinite(a.y), `bad actor ${a.id}: ${where()}`);
     assert.ok(w.areas[w.mage.area].actors.every(alive));
     assert.ok(w.mage.mana >= 0 && w.mage.mana <= w.mage.maxMana);
     // shots are on the map with range left, and the selected spell exists
-    for (const shot of w.spells.shots) assert.ok(shot.left > 0 && shot.x >= 0 && shot.y >= 0 && shot.x <= areaW(town) && shot.y <= areaH(town), `stray shot: ${where()}`);
+    for (const shot of w.spells.shots) assert.ok(shot.left > 0 && shot.x >= 0 && shot.y >= 0 && shot.x <= areaW(areaHere(w)) && shot.y <= areaH(areaHere(w)), `stray shot: ${where()}`);
     assert.ok(SPELLS.some(sp => sp.id === w.spells.selected));
     // every cast that starts ends, in order: never two starts without an end between
     assert.ok(eventsOf(events, 'cast-start').length + eventsOf(events, 'cast-end').length <= 1);
@@ -292,6 +295,83 @@ check('an effect always shows a frame its sheet has', fc.tuple(fc.constantFrom(.
   const f = fxFrame({ name, t });
   assert.ok(Number.isInteger(f) && f >= 0 && f < EFFECTS[name].frames);
 });
+
+// --- the forest and gathering -------------------------------------------------------------------------------
+/** Every way into an area: the spot each exit arrives at, and where the area starts him. */
+const doorways = Object.values(AREAS).flatMap(a => [{ area: a.id, ...a.start }, ...a.exits.map(e => ({ area: e.to, x: e.at.x, y: e.at.y }))]);
+check('walking between areas, he always arrives somewhere he can stand and nothing follows him',
+  fc.tuple(seed, fc.constantFrom(...doorways), session), ([s, door, steps]) => {
+    const w = newWorld(s);
+    w.mage.area = door.area; w.mage.x = door.x; w.mage.y = door.y;
+    for (const i of steps) {
+      const from = w.mage.area;
+      const events = stepWorld(w, i);
+      const moved = eventsOf(events, 'area-changed');
+      assert.ok(AREAS[w.mage.area], 'he is in an area that exists');
+      assert.ok(canStand(areaHere(w), w.mage.x, w.mage.y, w.mage.feet, actorsHere(w), w.mage), `standing in something: ${describe(w)}`);
+      if (w.mage.area === from) assert.equal(moved.length, 0);
+      else {
+        assert.deepEqual(moved, [{ type: 'area-changed', from, to: w.mage.area }], 'one change, reported once');
+        assert.equal(w.spells.shots.length, 0, 'shots do not follow');
+        assert.equal(exitAt(areaHere(w), w.mage.x, w.mage.y), null, 'he does not arrive on an exit');
+      }
+      // what the bag remembers of the trip is never more than it holds
+      for (const [item, n] of Object.entries(w.bag.trip)) assert.ok(n > 0 && n <= countItem(w.bag, item));
+    }
+  });
+
+/** Every gathering spot in the game. */
+const spots = Object.values(AREAS).flatMap(a => a.props.filter(p => p.plant).map(p => ({ area: a.id, prop: p })));
+const gatherOp = fc.oneof(
+  { weight: 5, arbitrary: fc.record({ kind: fc.constant('pick' as const), spot: fc.nat(spots.length - 1) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('night' as const), days: fc.integer({ min: 1, max: 3 }) }) },
+  { weight: 1, arbitrary: fc.record({ kind: fc.constant('save' as const) }) },
+  { weight: 1, arbitrary: fc.record({ kind: fc.constant('sell' as const), item: fc.constantFrom('herb', 'shroom'), n: fc.integer({ min: 1, max: 3 }) }) },
+);
+check('a gathering spot pays out exactly when it is ripe, grows back on its day, and the bag holds what the events say',
+  fc.tuple(seed, fc.array(gatherOp, { maxLength: 60 })), ([s, ops]) => {
+    let w = newWorld(s);
+    for (const a of Object.keys(w.areas)) w.areas[a].actors = []; // nobody standing on a spot
+    const pickedDay = new Map<string, number>(), have: Record<string, number> = {};
+    for (const op of ops) {
+      if (op.kind === 'night') { w.time.day += op.days; continue; }
+      if (op.kind === 'save') { const copy: World = JSON.parse(JSON.stringify(w)); assert.deepEqual(copy, w); w = copy; continue; }
+      if (op.kind === 'sell') {
+        const ok = removeItem(w.bag, op.item, op.n);
+        assert.equal(ok, (have[op.item] ?? 0) >= op.n);
+        if (ok) have[op.item] -= op.n;
+        continue;
+      }
+      // stand just south of the spot, face it and press interact
+      const { area, prop } = spots[op.spot], row = plantRow(prop.plant!), id = `${area}:${prop.id}`;
+      w.mage.area = area; w.mage.x = prop.x; w.mage.y = prop.y + REACH; w.mage.dir = 'north';
+      const last = pickedDay.get(id);
+      const shouldBeRipe = last === undefined || w.time.day >= last + row.regrowDays;
+      assert.equal(ripe(w, area, prop), shouldBeRipe);
+      const events = stepWorld(w, { ...IDLE, interact: true });
+      const got = eventsOf(events, 'gathered');
+      assert.equal(got.length, shouldBeRipe ? 1 : 0, shouldBeRipe ? 'a ripe spot pays out' : 'a picked spot gives nothing');
+      if (shouldBeRipe) {
+        assert.ok(got[0].prop === prop.id && got[0].item === row.item && Number.isInteger(got[0].count) && got[0].count >= row.min && got[0].count <= row.max);
+        assert.deepEqual(eventsOf(events, 'granted').map(e => e.reward), [{ items: [{ item: row.item, count: got[0].count }] }]);
+        have[row.item] = (have[row.item] ?? 0) + got[0].count;
+        pickedDay.set(id, w.time.day);
+        assert.ok(!ripe(w, area, prop), 'it is picked now');
+      } else assert.equal(eventsOf(events, 'granted').length, 0);
+      for (const item of ITEMS) assert.equal(countItem(w.bag, item.id), have[item.id] ?? 0, `the bag's ${item.id} count`);
+      for (const [item, n] of Object.entries(w.bag.trip)) assert.ok(n > 0 && n <= countItem(w.bag, item), 'the trip is part of the bag');
+      // picking one spot never changes another
+      for (const o of spots) if (o !== spots[op.spot]) {
+        const d = pickedDay.get(`${o.area}:${o.prop.id}`);
+        assert.equal(ripe(w, o.area, o.prop), d === undefined || w.time.day >= d + plantRow(o.prop.plant!).regrowDays);
+      }
+    }
+    // home again: one step there ends the trip, and the bag keeps everything
+    w.mage.area = HOME; w.mage.x = AREAS[HOME].start.x; w.mage.y = AREAS[HOME].start.y;
+    stepWorld(w, IDLE);
+    assert.deepEqual(w.bag.trip, {});
+    for (const item of ITEMS) assert.equal(countItem(w.bag, item.id), have[item.id] ?? 0);
+  });
 
 // --- small pieces -------------------------------------------------------------------------------------------
 check('random numbers stay in range and replay from their seed', fc.tuple(seed, fc.integer({ min: 1, max: 1000 })), ([s, n]) => {
