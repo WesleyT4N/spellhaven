@@ -5,6 +5,7 @@
 // curved wall behind it. The map under it is a plain rectangle, so the round wall is a ring of unseen solid props
 // (`edge-...`) that leave only the circle to walk on. The layout is a stand-in.
 import { newArea, paint, TILE, type Area, type Prop } from '../area';
+import { TOWER_DOOR } from './hill';
 
 export const COLS = 9;
 export const ROWS = 8;
@@ -51,9 +52,9 @@ tower.props = [
   { id: 'mat', sprite: 'props/doormat.png', x: W / 2, y: H - 40, w: 48, h: 32, foot: { x: 24, y: 0 } },
 ];
 
-// Walking down through the doorway, at the bottom of the room, leads out to the tower's door in town (the other half is in town.ts).
+// Walking down through the doorway, at the bottom of the room, leads out to the tower's door on the hill (the other half is in hill.ts).
 tower.exits = [
-  { id: 'to-town', x0: W / 2 - 16, y0: H - 7, x1: W / 2 + 16, y1: H, to: 'town', at: { x: 7 * TILE, y: 10.1 * TILE + 22 }, dir: 'south' },
+  { id: 'to-hill', x0: W / 2 - 16, y0: H - 7, x1: W / 2 + 16, y1: H, to: 'hill', at: { x: TOWER_DOOR.x, y: TOWER_DOOR.y + 12 }, dir: 'south' },
 ];
 
 /** In the middle of the floor. */

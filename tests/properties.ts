@@ -178,7 +178,7 @@ function fightWorld(s: number, near: { x: number; y: number }): World {
   return w;
 }
 /** A standable point within reach of the placeholder monsters, and not on top of one. */
-const nearMonsters = standableIn(26 * 32, 2 * 32, 39 * 32, 14 * 32).filter(p => canStand(town, p.x, p.y, WALKER_FEET, newWorld().areas.town.actors));
+const nearMonsters = standableIn(36 * 32, 2 * 32, 47 * 32, 14 * 32).filter(p => canStand(town, p.x, p.y, WALKER_FEET, newWorld().areas.town.actors));
 
 check('whatever the player presses, the world stays sound', fc.tuple(seed, session), ([s, steps]) => playSound(newWorld(s), steps));
 
@@ -671,8 +671,8 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
 // --- requests -------------------------------------------------------------------------------------------------
 /** Spots a request is solved from: in front of each thing a request is about and each villager, and by the board. */
 const requestSpots = [
-  [16.5, 12.65, 'east'], [6, 20.35, 'north'], [4.5, 20.6, 'north'], [13.9, 10.5, 'north'], [10, 21.5, 'north'], [29.4, 14.8, 'north'], [31.5, 12.6, 'north'],
-  [16.5, 10, 'north'], [21.5, 16.1, 'north'], [7, 21.1, 'north'], [16.5, 11.4, 'north'], [25.6, 11, 'north'], [27.5, 13.8, 'north'], [24.5, 12.1, 'north'],
+  [18, 15.15, 'east'], [6.5, 22.35, 'north'], [5, 22.6, 'north'], [18.6, 12.7, 'north'], [10, 25.1, 'north'], [32.2, 11.5, 'north'], [36, 14.6, 'north'],
+  [24.1, 11.9, 'north'], [20.1, 17.1, 'north'], [7.5, 23.1, 'north'], [21.3, 13, 'north'], [25.4, 13.8, 'north'], [34.66, 10.66, 'north'], [26.7, 12.7, 'north'],
 ] as const;
 const requestOp = fc.oneof(
   { weight: 9, arbitrary: fc.record({ kind: fc.constant('cast' as const), spot: fc.nat(requestSpots.length - 1), runes: fc.array(runeIndexOf(), { minLength: 1, maxLength: 2 }) }) },

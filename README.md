@@ -28,6 +28,7 @@ Walk with WASD or the arrow keys. Press one or two runes with 1, 2, 3 and 4 (fir
 | `npm run tiles` | Rebuild the terrain atlases in `assets/tiles/` (needs Python with Pillow) |
 | `npm run requestart` | Rebuild the request props' looks, five item icons and the requests menu button from `art-src/requests/` (needs Python with Pillow) |
 | `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` (needs Python with Pillow) |
+| `npm run signs` | Redraw the building signs in `assets/props/` (needs Python with Pillow) |
 | `npm run tower` | Rebuild the round tower room's picture, the mage's eating clip and the alchemy effect sheets (needs Python with Pillow) |
 | `npm run icons` | Redraw the store's item icons in the UI kit (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |

@@ -7,7 +7,7 @@ import { BREWING, brewLeft, brewProgress, canBrew } from '../src/game/alchemy';
 import { TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
 import { tower } from '../src/game/areas/tower';
-import { town } from '../src/game/areas/town';
+import { hill } from '../src/game/areas/hill';
 import { countItem } from '../src/game/bag';
 import { STEP_HZ } from '../src/game/clock';
 import { USE_STEPS, USE_WALK } from '../src/game/consume';
@@ -23,7 +23,7 @@ import { NO_UI } from '../src/scenes/controls';
 import { BenchOverlay } from '../src/scenes/overlays/bench';
 import { StoreOverlay } from '../src/scenes/overlays/store';
 
-const AT_STALL = 'calm; tp 19.6 9.8; face n', AT_BENCH = 'area tower; tp 3.125 3.3; face n';
+const AT_STALL = 'calm; tp 28.8 12.1; face n', AT_BENCH = 'area tower; tp 3.125 3.3; face n';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string): World => { const w = newWorld(3); play(w, script); return w; };
 
@@ -188,15 +188,15 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
 {
   assert.equal(AREAS.tower, tower);
   assert.ok(tower.props.some(p => p.use === 'bench') && tower.props.some(p => p.use === 'bed'));
-  const door = town.exits.find(e => e.to === 'tower')!, out = tower.exits.find(e => e.to === 'town')!;
-  const w = fresh(`calm; tp ${door.x0 / TILE + 0.28} ${door.y1 / TILE + 0.5}; walk n 60`);
+  const door = hill.exits.find(e => e.to === 'tower')!, out = tower.exits.find(e => e.to === 'hill')!;
+  const w = fresh(`calm; area hill; tp ${door.x0 / TILE + 0.28} ${door.y1 / TILE + 0.5}; walk n 60`);
   assert.equal(w.mage.area, 'tower');
   play(w, 'walk s 90');
-  assert.equal(w.mage.area, 'town');
+  assert.equal(w.mage.area, 'hill');
   // he comes out below the door strip and does not walk straight back in
   assert.ok(w.mage.y > door.y1, 'out of the door');
   play(w, 'wait 30');
-  assert.equal(w.mage.area, 'town');
+  assert.equal(w.mage.area, 'hill');
   assert.ok(out.at.y > door.y1);
 }
 

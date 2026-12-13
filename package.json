@@ -13,6 +13,7 @@
     "test": "tsx tests/area.ts && tsx tests/mage.ts && tsx tests/spells.ts && tsx tests/runes.ts && tsx tests/monsters.ts && tsx tests/world.ts && tsx tests/forest.ts && tsx tests/villagers.ts && tsx tests/tower.ts && tsx tests/requests.ts && tsx tests/data.ts && tsx tests/sound.ts && tsx tests/lab.ts && tsx tests/touch.ts && tsx tests/properties.ts",
     "tiles": "python3 scripts/tiles.py",
     "hitfx": "python3 scripts/hitfx.py",
+    "signs": "python3 scripts/signs.py",
     "requestart": "python3 scripts/requestart.py",
     "icons": "python3 scripts/icons.py",
     "tower": "python3 scripts/tower.py",

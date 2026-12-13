@@ -2,6 +2,7 @@
 // the evening, and friendship is shown as hearts. The spots, the route between them, the HP and every line of
 // talk are placeholders (the lines are drafts for Wes to edit).
 import { TILE } from '../area';
+import { DOORS } from '../areas/town';
 
 export interface Point { x: number; y: number }
 
@@ -38,7 +39,7 @@ const row = (id: string, name: string, role: string, route: Point[], talk: Villa
   ({ id, name, role, sprite: `villagers/${id}`, hp: 30, area: 'town', route, talk });
 
 export const VILLAGERS: VillagerRow[] = [
-  row('maren', 'Maren', 'Innkeeper', [at(16.5, 10.8), at(16, 9.6)], {
+  row('maren', 'Maren', 'Innkeeper', [at(21.3, 12.4), DOORS.inn], {
     hello: 'So you are the new mage. I am Maren. I keep the inn, and most days the town as well. Welcome.',
     day: [
       'If anyone needs a hand they pin a note on the board by the well. Have a look when you can.',
@@ -48,7 +49,7 @@ export const VILLAGERS: VillagerRow[] = [
     evening: 'Supper is on. Get some rest, mage. The town will still need you in the morning.',
     hurt: 'It is only a scratch. A few days off my feet and I will be behind the counter again.',
   }),
-  row('fen', 'Old Fen', 'Retired adventurer', [at(25.6, 10.4), at(24, 9.6)], {
+  row('fen', 'Old Fen', 'Retired adventurer', [at(25.4, 13.2), at(22, 13.6), { x: DOORS.cottage.x, y: 13.6 * TILE }, DOORS.cottage], {
     hello: 'A mage in the tower again. Hm. I am Fen. I knew the last one, a long time ago.',
     day: [
       'That tower has stood through worse than you would think. Its walls remember how.',
@@ -58,7 +59,7 @@ export const VILLAGERS: VillagerRow[] = [
     evening: 'These old bones know when the dark is coming. Sleep while you can.',
     hurt: 'I have had worse and walked home on it. Still, I would not turn down a mending.',
   }),
-  row('isolde', 'Isolde', 'Blacksmith', [at(27.5, 13.2), at(23.2, 12.6), at(22.6, 9.6)], {
+  row('isolde', 'Isolde', 'Blacksmith', [DOORS.anvil, DOORS.smithy], {
     hello: 'Isolde. I work the forge. If it is iron you need, ask me. If it is magic, I will be asking you.',
     day: [
       'The gate hinges are next on my list. They are older than I am.',
@@ -68,7 +69,7 @@ export const VILLAGERS: VillagerRow[] = [
     evening: 'Forge is banked for the night. Come by tomorrow.',
     hurt: 'I can still swing a hammer. Maybe not today.',
   }),
-  row('wick', 'Wick', "Maren's grandchild", [at(21.5, 15.5), at(21.5, 10.6), at(17.2, 10.6), at(17.2, 9.6)], {
+  row('wick', 'Wick', "Maren's grandchild", [at(20.1, 16.5), at(20.1, 11.2)], {
     hello: 'Are you the mage? A real one? I am Wick! Can you really do magic?',
     day: [
       'Do the fire one again! Not near me. Over there.',
@@ -78,7 +79,7 @@ export const VILLAGERS: VillagerRow[] = [
     evening: 'Gran says it is bedtime. It is not even properly dark!',
     hurt: 'It hurts a bit. I did not cry. Much.',
   }),
-  row('tobin', 'Tobin', 'Farmer', [at(7, 20.5), at(8.5, 17.9)], {
+  row('tobin', 'Tobin', 'Farmer', [at(7.5, 22.5), DOORS.farmhouse], {
     hello: 'Tobin. I farm the plot by the west lane. Glad to have a mage about. The last few seasons were hard.',
     day: [
       'The soil is good here if it gets its water. That is always the if.',

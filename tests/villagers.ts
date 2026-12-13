@@ -74,24 +74,24 @@ w = newWorld();
 w.time.minutes = EVENING_STARTS;
 wait(w, 150);
 const wick = actor(w, 'wick')!;
-assert.equal(wick.x, 21.5 * TILE, 'Wick is still on the first leg, heading north');
-assert.ok(wick.y < 15.5 * TILE && wick.dir === 'north');
+assert.equal(wick.x, 20.1 * TILE, 'Wick is still on the first leg, heading north');
+assert.ok(wick.y < 16.5 * TILE && wick.dir === 'north');
 w.time.minutes = 12 * 60;
 wait(w, 10);
-assert.ok(wick.x === 21.5 * TILE && (wick.dir as string) === 'south');
+assert.ok(wick.x === 20.1 * TILE && (wick.dir as string) === 'south');
 wait(w, 150);
-assert.deepEqual([wick.x, wick.y], [21.5 * TILE, 15.5 * TILE]);
+assert.deepEqual([wick.x, wick.y], [20.1 * TILE, 16.5 * TILE]);
 
 // the mage in the way makes a villager wait, and they carry on once he moves
 w = newWorld();
 w.time.minutes = EVENING_STARTS;
-w.mage.x = 21.5 * TILE; w.mage.y = 13 * TILE;
+w.mage.x = 20.1 * TILE; w.mage.y = 13 * TILE;
 wait(w, LONG);
 const waiting = actor(w, 'wick')!;
 assert.ok(waiting.y > w.mage.y + 7 && waiting.y < w.mage.y + 12 && waiting.state === 'idle', 'Wick waits just short of the mage');
 w.mage.x = 13 * TILE;
 wait(w, LONG);
-assert.deepEqual([waiting.x, waiting.y], [17.2 * TILE, 9.6 * TILE]);
+assert.deepEqual([waiting.x, waiting.y], [20.1 * TILE, 11.2 * TILE]);
 
 // a new morning puts everyone at work at once, and a hurt villager gets some HP back
 w = newWorld();
@@ -112,11 +112,11 @@ w.time.day = 3; stepWorld(w, IDLE);
 assert.equal(actor(w, 'tobin')!.hp, 25);
 wait(w, LONG);
 assert.equal(actor(w, 'tobin')!.y, villagerRow('tobin')!.route.at(-1)!.y, 'still home');
-play(w, 'tp 8.5 18.6; face n; rune 2; rune 3; cast; wait 60');
+play(w, 'tp 15.9 23.6; face n; rune 2; rune 3; cast; wait 60');
 assert.equal(actor(w, 'tobin')!.hp, 30, 'the heal spell mends him');
 w.mage.x = 13 * TILE; w.mage.y = 13 * TILE;
 wait(w, LONG);
-assert.deepEqual([actor(w, 'tobin')!.x, actor(w, 'tobin')!.y], [7 * TILE, 20.5 * TILE], 'and he goes back to the field');
+assert.deepEqual([actor(w, 'tobin')!.x, actor(w, 'tobin')!.y], [7.5 * TILE, 22.5 * TILE], 'and he goes back to the field');
 
 // a morning never puts a villager on top of the mage: they start from the next point of their route
 w = newWorld();
@@ -129,7 +129,7 @@ assert.ok(canStand(AREAS.town, maren.x, maren.y, maren.feet, [w.mage]), 'Maren i
 
 // talking: the first line is a hello, later ones go round the daytime lines, and the villager turns to the mage
 w = newWorld();
-events = play(w, 'tp 15.7 10.8; face e; interact');
+events = play(w, 'tp 20.5 12.4; face e; interact');
 const row = villagerRow('maren')!;
 assert.deepEqual(eventsOf(events, 'talk'), [{ type: 'talk', villager: 'maren', line: row.talk.hello }]);
 assert.deepEqual(eventsOf(events, 'friendship'), [{ type: 'friendship', villager: 'maren', gained: CHAT_POINTS, points: CHAT_POINTS, hearts: 0 }]);
@@ -138,11 +138,11 @@ const said = [1, 2, 3, 4].map(() => eventsOf(play(w, 'interact'), 'talk')[0].lin
 assert.deepEqual(said, [...row.talk.day, row.talk.day[0]]);
 assert.equal(w.villagers.byId.maren.friendship, CHAT_POINTS, 'only the first talk of a day counts');
 w.time.day = 2;
-assert.equal(eventsOf(play(w, 'tp 15.7 10.8; face e; interact'), 'friendship').length, 1, 'and it counts again the next day');
+assert.equal(eventsOf(play(w, 'tp 20.5 12.4; face e; interact'), 'friendship').length, 1, 'and it counts again the next day');
 // an evening line at home, and a hurt line when hurt
 w.time.minutes = EVENING_STARTS;
 wait(w, LONG);
-assert.equal(eventsOf(play(w, 'tp 16 10.3; face n; interact'), 'talk')[0].line, row.talk.evening);
+assert.equal(eventsOf(play(w, 'tp 22.5 11.9; face n; interact'), 'talk')[0].line, row.talk.evening);
 landEffect(w, [], { tag: 'force', damage: 1 }, wild, { kind: 'actor', id: 'maren' }, 0, 0);
 assert.equal(eventsOf(play(w, 'interact'), 'talk')[0].line, row.talk.hurt);
 // talking to nobody, or to a monster, says nothing

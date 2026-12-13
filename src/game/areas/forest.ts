@@ -77,7 +77,7 @@ forest.props = [
 
 // Walking off the west end of the path leads back to the town's east road (the other half is in town.ts).
 forest.exits = [
-  { id: 'to-town', x0: 0, y0: 10 * TILE, x1: 14, y1: 13 * TILE, to: 'town', at: { x: 39 * TILE - 8, y: 11.5 * TILE }, dir: 'west' },
+  { id: 'to-town', x0: 0, y0: 10 * TILE, x1: 14, y1: 13 * TILE, to: 'town', at: { x: 47 * TILE - 8, y: 12 * TILE }, dir: 'west' },
 ];
 
 // placeholder monster spawns. Which appear on which days is not decided.

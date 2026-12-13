@@ -152,7 +152,7 @@ export const REQUESTS: RequestRow[] = [
       { kind: 'push', actor: 'fallen-tree', dist: 56 },
     ] },
     reward: { gold: 30, xp: XP }, hearts: 1,
-    spawn: { id: 'fallen-tree', row: 'fallen-tree', x: 31.5 * TILE, y: 11.5 * TILE, hp: 20, feet: { halfW: 28, halfD: 6 } },
+    spawn: { id: 'fallen-tree', row: 'fallen-tree', x: 36 * TILE, y: 13.5 * TILE, hp: 20, feet: { halfW: 28, halfD: 6 } },
   },
   {
     id: 'wick-cat', title: 'The cat on the roof', from: 'wick', source: 'talk', day: 5, openDays: 3, area: 'town',

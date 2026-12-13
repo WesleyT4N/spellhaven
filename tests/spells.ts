@@ -83,7 +83,7 @@ assert.deepEqual(wet.filter(e => e.target.kind === 'tile').map(e => e.target), [
 w = newWorld();
 const m2 = w.areas.town.actors.find(a => a.id === 'maren')!;
 m2.hp = 5; w.mage.hp = 95;
-w.mage.x = m2.x - 30; w.mage.y = m2.y;
+w.mage.x = m2.x; w.mage.y = m2.y - 24; // on her way home, so she waits in reach instead of walking off hurt
 events = play(w, 'rune 3; rune 2; cast; wait 36');
 assert.deepEqual(eventsOf(events, 'actor-healed').map(e => [e.actor, e.amount]).sort(), [['mage', 5], ['maren', 15]]);
 assert.equal(w.areas.town.actors.find(a => a.id === 'fen')!.hp, 30);
