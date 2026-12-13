@@ -147,7 +147,7 @@ export class LabScene implements Scene {
   /** Start the test ground afresh. */
   resetGround(): void {
     const { world, range } = newRange();
-    this.ground = { scene: new PlayScene(world), range };
+    this.ground = { scene: new PlayScene(world, { keep: false }), range };
     this.queue = [];
     this.pending = null;
     this.log = [];

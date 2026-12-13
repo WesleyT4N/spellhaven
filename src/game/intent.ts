@@ -16,6 +16,9 @@ export interface Intent {
   quick: number | null;
   /** The saved-combination key was pressed this step. Nothing reads it yet. */
   saved: boolean;
+  /** Go to bed and sleep until morning. It only works next to a bed (see time.ts); the play scene sets it once the
+   *  player has said yes at the bed. */
+  sleep?: boolean;
   /**
    * Something chosen in a menu: a trade at the store, a repair or a brew at the bench, an item used from the bag.
    * The play scene sets it for one step once the player has chosen; tower.ts checks it and carries it out.

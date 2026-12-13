@@ -18,8 +18,10 @@ import { VILLAGERS } from '../game/data/villagers';
 import { eventsOf, type GameEvent } from '../game/events';
 import { followFx, spawnFx, stepFx, type Fx } from '../game/fx';
 import { HIT_FEEL, isDown, liveSteps } from '../game/hitFeel';
+import { BED_USE, HOME_AREA } from '../game/time';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
+import { drawClock, drawClockText, drawDaylight } from './day';
 import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
 import { drawMonster, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
@@ -31,11 +33,15 @@ import { benchSprite, drawBench } from './towerView';
 import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
 import { OverlayStack } from './overlays/overlay';
+import { DaySummaryOverlay } from './overlays/daySummary';
 import { PauseOverlay } from './overlays/pause';
+import { SleepOverlay } from './overlays/sleep';
+import { saveGame } from './saving';
+import { setScene, type Scene } from './scene';
+import { TitleScene } from './title';
 import { BoardOverlay, RequestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
 import { drawObstacle, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
-import type { Scene } from './scene';
 import { SoundDirector } from './sound';
 import { kitColor, label } from './ui';
 import { drawFx, fxFromEvents } from './worldFx';
@@ -94,6 +100,8 @@ export class PlayScene implements Scene {
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
   private villagerSheet = assetData<VillagerSheet>('villagers/villagers.json');
   private showDebug = false;
+  /** The player said yes at the bed: the next step's intent asks to sleep. */
+  private wantSleep = false;
   /** Requests chosen on the board, waiting to be pressed: one goes into each step's intent (looks to the rules like a key). */
   private takes: string[] = [];
   /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
@@ -103,7 +111,9 @@ export class PlayScene implements Scene {
   /** Menus call this to ask the rules for something. */
   readonly ask = (act: Act): void => { this.pendingAct = act; };
 
-  constructor(world: World = newWorld((Date.now() & 0x7fffffff) || 1)) { this.world = world; }
+  /** `keep: false` is for a scene that is not the player's game (the asset lab's test ground): it never saves. */
+  constructor(world: World = newWorld((Date.now() & 0x7fffffff) || 1), private opts: { keep?: boolean } = {}) { this.world = world; }
+  private save(): void { if (this.opts.keep !== false) saveGame(this.world); }
 
   update(): void { this.step(readControls()); }
 
@@ -132,14 +142,16 @@ export class PlayScene implements Scene {
       }
       return [];
     }
-    if (controls.pause) { this.overlays.push(new PauseOverlay()); this.sound.menuOpened(this.world); return []; }
+    if (controls.pause) { this.overlays.push(new PauseOverlay(() => this.quit())); this.sound.menuOpened(this.world); return []; }
     if (controls.bag) { this.overlays.push(new BagOverlay(this.world, this.ask)); this.sound.menuOpened(this.world); return []; }
     if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     if (controls.requests) { this.overlays.push(new RequestLogOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
     const take = this.takes.shift();
-    const events = stepWorld(this.world, this.takeAct(take ? { ...controls.intent, take } : controls.intent));
+    const intent = this.takeAct({ ...controls.intent, ...(take ? { take } : {}), ...(this.wantSleep ? { sleep: true } : {}) });
+    this.wantSleep = false;
+    const events = stepWorld(this.world, intent);
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
     followFx(this.fx, this.world.mage);
@@ -188,6 +200,25 @@ export class PlayScene implements Scene {
     this.onTowerEvents(events); // H
     for (const event of events) this.recent.push({ step: this.world.step, event });
     if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
+    this.onDayEvents(events);
+  }
+
+  /** Day loop (stream B): the bed asks before the mage sleeps, and each new morning is saved and summed up. */
+  private onDayEvents(events: GameEvent[]): void {
+    for (const e of events) {
+      if (e.type === 'interact' && e.use === BED_USE) this.overlays.push(new SleepOverlay(this.world.time.minutes, () => { this.wantSleep = true; }));
+      if (e.type === 'day-ended') { this.fx.length = 0; this.notes.length = 0; this.fade = 0; this.overlays.push(new DaySummaryOverlay(e, this.world)); }
+      if (e.type === 'day-started') this.save();
+    }
+  }
+
+  /** The page is being hidden or closed: save, so the day can be picked up where it was left. */
+  leave(): void { this.save(); }
+
+  /** Save and go back to the title screen (the pause menu's button). */
+  private quit(): void {
+    this.save();
+    setScene(new TitleScene());
   }
 
   /** Stream H: using the stall opens the store (by day), using the bench opens its screen unless a potion was just picked up. */
@@ -212,7 +243,21 @@ export class PlayScene implements Scene {
   }
 
   draw(c: Ctx): void {
-    const cam = this.camera(), world = this.world, shots = world.spells.shots, kick = this.feel.offset();
+    const world = this.world;
+    this.drawWorld(c, this.camera());
+    if (world.mage.area !== HOME_AREA) drawDaylight(c, world.time.minutes); // the tower's room is lit from inside
+    if (this.fade > 0) {
+      c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
+      c.fillRect(0, 0, view.w, H);
+    }
+    drawHud(c, world);
+    drawClock(c, world);
+    this.overlays.draw(c);
+  }
+
+  /** The area and everything standing in it, seen from a camera, with no tint and no HUD. The title screen draws the town with this too. */
+  drawWorld(c: Ctx, cam: { x: number; y: number }): void {
+    const world = this.world, shots = world.spells.shots, kick = this.feel.offset();
     c.save();
     c.translate(-cam.x + kick.x, -cam.y + kick.y);
     this.drawGround(c, cam);
@@ -236,18 +281,12 @@ export class PlayScene implements Scene {
     drawRequestMarks(c, world);
     if (this.showDebug) this.drawSolids(c);
     c.restore();
-    if (this.fade > 0) {
-      c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
-      c.fillRect(0, 0, view.w, H);
-    }
-    drawHud(c, world);
-    this.overlays.draw(c);
   }
 
   drawText(c: Ctx): void {
     this.feel.drawText(c, this.camera());
     if (this.overlays.open) this.overlays.drawText(c);
-    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); }
+    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); }
     if (this.showDebug) this.drawDebugText(c);
   }
 

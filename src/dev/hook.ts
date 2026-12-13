@@ -9,7 +9,9 @@ import { newWorld, type World } from '../game/world';
 import type { GameEvent } from '../game/events';
 import { NO_UI, type Controls, type UiInput } from '../scenes/controls';
 import { PlayScene } from '../scenes/play';
+import { clearSave, loadGame } from '../scenes/saving';
 import { getScene, setScene } from '../scenes/scene';
+import { TitleScene } from '../scenes/title';
 import { touchButtons, type TouchButton } from '../scenes/touch';
 import { asciiMap, describe, formatEvent } from './ascii';
 import { parseScript, runOps } from './script';
@@ -57,7 +59,21 @@ export function installDevHook(): void {
     /** One step with the request log key pressed (opens the log, or closes it). */
     requests(): void { dev.manual = true; play().step(controls({ requests: true })); },
     /** One step of menu input for the top overlay: runestead.ui({ confirm: true }) or ({ tap: { x, y } }). */
-    ui(input: Partial<UiInput>): void { dev.manual = true; play().step(controls({ ui: { ...NO_UI, ...input } })); },
+    ui(input: Partial<UiInput>): void {
+      dev.manual = true;
+      const s = getScene(), ui = { ...NO_UI, ...input };
+      if (s instanceof TitleScene) s.step(ui);
+      else play().step(controls({ ui }));
+    },
+    /** Which scene is showing. */
+    scene: (): 'title' | 'play' => getScene() instanceof TitleScene ? 'title' : 'play',
+    /** Go to the title screen without saving, with the clock stopped. */
+    title(): void { dev.manual = true; setScene(new TitleScene()); },
+    /** What the page being hidden or closed does (the play scene saves). */
+    leave(): void { getScene()?.leave?.(); },
+    /** The saved World as the game would load it, or null. */
+    saved: (): World | null => loadGame(),
+    clearSave: (): void => clearSave(),
     /** One step with the grimoire key pressed (opens the grimoire, or shuts it). */
     grimoire(): void { dev.manual = true; play().step(controls({ grimoire: true })); },
     /** Advance n steps through the real input path (keys and touches read as in play), with the clock stopped. */

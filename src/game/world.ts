@@ -83,7 +83,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   const live = stepHitPause(world, intent, events); // E: null while a hit pause holds the world, else the intent to play
   if (!live) return events;
   intent = live;
-  stepTime(world, events);              // B: the clock
+  stepTime(world, intent, events);      // B: the clock, sleeping and the change of day
   readRunes(world, intent, events);     // A: rune presses
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
