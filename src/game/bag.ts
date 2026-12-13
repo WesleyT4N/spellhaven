@@ -1,14 +1,31 @@
-// The bag: items stacked by kind. Stream D (forest and gathering) owns this file and grows it (gathering spots,
-// what was picked up on this trip). Foundations only gives it the stack and a place in the step order.
+// The bag and gathering. Stream D (forest and gathering) owns this file.
+//
+// The bag is items stacked by kind. A gathering spot is a Prop with a `plant` (a row of data/plants.ts): when the
+// interact key reaches one that is ripe, it pays its item out through grant() and remembers the day it was picked
+// in the area's prop state. It is ripe again once its row's regrowDays have passed, so nothing has to tick: the
+// calendar (time.ts) moving on is what grows it back.
+//
+// The bag also remembers what was gathered on this trip out of town, for the knockout rule (lose some of what was
+// gathered) to read. Coming home clears it.
+import type { Prop } from './area';
+import { areaOf } from './areas';
+import { plantRow } from './data/plants';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
+import { grant } from './progress';
+import { rand } from './rng';
 import type { World } from './world';
 
 export interface BagState {
   /** Count by item id (data/items.ts). An item with none left has no key. */
   items: Record<string, number>;
+  /** Of those, how many were gathered since the mage last left home. Never more than `items` holds. */
+  trip: Record<string, number>;
 }
-export const newBag = (): BagState => ({ items: {} });
+export const newBag = (): BagState => ({ items: {}, trip: {} });
+
+/** The area where a trip ends: being here clears `trip`. */
+export const HOME = 'town';
 
 export const countItem = (bag: BagState, item: string): number => bag.items[item] ?? 0;
 
@@ -22,8 +39,48 @@ export function removeItem(bag: BagState, item: string, count = 1): boolean {
   if (count <= 0 || have < count) return false;
   if (have === count) delete bag.items[item];
   else bag.items[item] = have - count;
+  // what is left of this trip's haul cannot be more than what is left in the bag
+  if (bag.trip[item] !== undefined) {
+    if (have === count) delete bag.trip[item];
+    else bag.trip[item] = Math.min(bag.trip[item], have - count);
+  }
   return true;
 }
 
-/** Called once per step by stepWorld. Nothing to do yet. */
-export function stepBag(_world: World, _intent: Intent, _events: GameEvent[]): void {}
+/** The prop-state key holding the day a spot was last picked. */
+const PICKED = 'pickedDay';
+
+/** Can this gathering spot be picked today? False for a prop that is not a gathering spot. */
+export function ripe(world: World, area: string, prop: Prop): boolean {
+  if (!prop.plant) return false;
+  const picked = world.areas[area].props[prop.id]?.[PICKED];
+  return picked === undefined || world.time.day >= picked + plantRow(prop.plant).regrowDays;
+}
+
+/** The day a picked spot can be picked again, or null if it is ripe now (or is not a gathering spot). */
+export function ripeOn(world: World, area: string, prop: Prop): number | null {
+  if (!prop.plant || ripe(world, area, prop)) return null;
+  return world.areas[area].props[prop.id][PICKED] + plantRow(prop.plant).regrowDays;
+}
+
+/** Called once per step by stepWorld, after stepInteract: picks the spot the interact key reached, if it is ripe. */
+export function stepBag(world: World, _intent: Intent, events: GameEvent[]): void {
+  const bag = world.bag, here = world.mage.area;
+  if (here === HOME) {
+    if (Object.keys(bag.trip).length) bag.trip = {};
+  }
+  // read only what was reported before this line: grant() below adds to the same list
+  const reached = events.filter(e => e.type === 'interact');
+  for (const e of reached) {
+    if (e.type !== 'interact' || e.target.kind !== 'prop') continue;
+    const id = e.target.id;
+    const prop = areaOf(here).props.find(p => p.id === id);
+    if (!prop?.plant || !ripe(world, here, prop)) continue;
+    const row = plantRow(prop.plant);
+    const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1));
+    world.areas[here].props[prop.id] = { ...world.areas[here].props[prop.id], [PICKED]: world.time.day };
+    grant(world, events, { items: [{ item: row.item, count }] });
+    if (here !== HOME) bag.trip[row.item] = (bag.trip[row.item] ?? 0) + count;
+    events.push({ type: 'gathered', prop: prop.id, plant: row.id, item: row.item, count, x: prop.x, y: prop.y });
+  }
+}

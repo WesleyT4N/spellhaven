@@ -31,7 +31,7 @@ jobs:
         run: npm run build
       - name: Player build
         run: npm run build:prod
-      - name: Rules in Node (areas, mage, spells, world, data, properties)
+      - name: Rules in Node (areas, mage, spells, world, forest, data, properties)
         run: npm test
       - name: Install the browser for the end-to-end test
         run: npx playwright install --with-deps chromium

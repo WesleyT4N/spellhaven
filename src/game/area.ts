@@ -27,6 +27,8 @@ export interface Prop {
   foot: { x: number; y: number };
   solid?: { halfW: number; up: number; down: number };
   use?: string;
+  /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */
+  plant?: string;
 }
 
 /** A strip of ground (map pixels, edges included) that moves the mage to a spot in another area. */
