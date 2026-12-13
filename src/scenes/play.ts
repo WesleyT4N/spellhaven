@@ -15,9 +15,12 @@ import { spellRow } from '../game/data/spells';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
 import { followFx, stepFx, type Fx } from '../game/fx';
+import { HIT_FEEL, isDown, liveSteps } from '../game/hitFeel';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
+import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
+import { drawMonster, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { BagOverlay } from './overlays/bag';
 import { GrimoireOverlay } from './overlays/grimoire';
@@ -35,7 +38,7 @@ interface MageSheet {
   foot: { x: number; y: number };
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
-  walk: Clip; dodge: Clip;
+  walk: Clip; dodge: Clip; knockout: Clip;
   /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
   cast: Clip; channel: Clip; castWalk: Clip; castStrafe: Clip;
 }
@@ -58,6 +61,10 @@ export class PlayScene implements Scene {
   /** Lines of text shown at the top of the screen for a moment (a fizzle, a new spell). Not saved either. */
   toasts: Toast[] = [];
   overlays = new OverlayStack();
+  /** The screen kick, flashes, recoil and damage numbers (looks only). */
+  feel = new HitFeelView();
+  /** Monsters that have died, playing their death where they fell (looks only). */
+  remains: Remains[] = [];
   /** Plays the sounds and music for what happens. Not part of the World. */
   sound = new SoundDirector();
   /** The last few events, newest last, for the dev overlay and the dev hook. */
@@ -89,12 +96,16 @@ export class PlayScene implements Scene {
     if (controls.bag) { this.overlays.push(new BagOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     const mx = this.world.mage.x, my = this.world.mage.y;
+    const live = liveSteps(this.world);
     const events = stepWorld(this.world, controls.intent);
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
     followFx(this.fx, this.world.mage);
-    stepFx(this.fx);
-    stepNotes(this.notes);
+    // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
+    const frozen = liveSteps(this.world) === live;
+    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); }
+    this.feel.step(frozen);
+    if (!frozen) stepRemains(this.remains, this.fx);
     if (this.fade > 0) this.fade--;
     stepToasts(this.toasts);
     return events;
@@ -112,8 +123,11 @@ export class PlayScene implements Scene {
   /** React to what the rules reported. Each stream adds its own line (notes, opening an overlay). */
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.fx, events);
+    this.feel.onEvents(events, this.fx, this.world.mage.id);
+    remainsFromEvents(this.remains, events);
     this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
+    if (events.some(e => e.type === 'mage-woke')) this.fx.length = 0;
     toastsFromEvents(this.toasts, events);
     // a new area: nothing playing follows him there, and the screen comes up from black
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.fade = FADE_STEPS; }
@@ -129,20 +143,24 @@ export class PlayScene implements Scene {
   }
 
   draw(c: Ctx): void {
-    const cam = this.camera(), world = this.world, shots = world.spells.shots;
+    const cam = this.camera(), world = this.world, shots = world.spells.shots, kick = this.feel.offset();
     c.save();
-    c.translate(-cam.x, -cam.y);
+    c.translate(-cam.x + kick.x, -cam.y + kick.y);
     this.drawGround(c, cam);
+    drawWarnings(c, world);
+    drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
     // things further down the screen draw later, so the mage can walk behind a hut and in front of it
     const order: Array<Prop | Actor> = [...areaHere(world).props, ...stateHere(world).actors, world.mage];
     order.sort((a, b) => a.y - b.y);
     for (const t of order) {
-      if (t === world.mage) this.drawMage(c);
+      if (t === world.mage) this.feel.actor(c, world.mage, g => this.drawMage(g));
       else if ('sprite' in t) sprite(c, this.propSprite(t), t.x - t.foot.x, t.y - t.foot.y);
-      else this.drawStandee(c, t);
+      else if (t.kind === 'monster') drawMonster(c, world, t, this.feel);
+      else this.feel.actor(c, t, g => this.drawStandee(g, t));
     }
     drawFx(c, this.fx, shots, 'front');
+    drawSpits(c, world);
     drawNotes(c, this.notes);
     if (this.showDebug) this.drawSolids(c);
     c.restore();
@@ -155,6 +173,7 @@ export class PlayScene implements Scene {
   }
 
   drawText(c: Ctx): void {
+    this.feel.drawText(c, this.camera());
     if (this.overlays.open) this.overlays.drawText(c);
     else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); }
     if (this.showDebug) this.drawDebugText(c);
@@ -182,6 +201,12 @@ export class PlayScene implements Scene {
     const s = this.sheet, m = this.world.mage;
     if (!s) return;
     const x = m.x - s.foot.x, y = m.y - s.foot.y;
+    if (isDown(this.world)) {
+      // knocked out: he falls the way he was facing, once, and lies there until he wakes
+      const clip = s.knockout, fallen = HIT_FEEL.down - this.world.monsters.feel.down;
+      cell(c, clip.sheet, Math.min(clip.frames - 1, Math.floor(fallen * clip.fps / STEP_HZ)) * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
+      return;
+    }
     if (m.state === 'idle') {
       const pad = (s.cell - s.idle.cell) / 2;
       cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);

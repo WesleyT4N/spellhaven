@@ -10,6 +10,7 @@
 //   interact             press interact
 //   face <dir>           turn the mage without moving (an edit, not a key)
 //   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
+//   calm                 monsters stand still and ignore everyone from here on; `calm off` wakes them (an edit)
 //   area <id>            put the mage where an area starts him (an edit, not a walk through an exit)
 //   day <n>              move the calendar on n days (an edit: nothing else a night does happens)
 //   mana <n>             set the mage's mana (an edit)
@@ -72,10 +73,11 @@ export function parseScript(text: string): Op[] {
     } else if (cmd === 'day') {
       const n = num(a, line);
       ops.push({ kind: 'edit', run: w => { w.time.day += n; } });
-    } else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
+    } else if (cmd === 'calm') { const on = a !== 'off'; ops.push({ kind: 'edit', run: w => { w.monsters.calm = on; } }); }
+    else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
     else if (cmd === 'xp') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.xp += n; } }); }
     else if (cmd === 'hint') { const id = a ?? ''; spellRow(id); ops.push({ kind: 'edit', run: w => { giveHint(w, [], id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, face, tp, area, day, mana, xp, hint)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, face, tp, calm, area, day, mana, xp, hint)`);
   }
   return ops;
 }

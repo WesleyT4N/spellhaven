@@ -154,3 +154,16 @@ export function exitAt(a: Area, x: number, y: number): Exit | null {
   for (const e of a.exits) if (x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1) return e;
   return null;
 }
+
+/**
+ * The spot nearest (x, y) where feet can stand, looking outward in rings 8 pixels apart: (x, y) itself when it is
+ * free. Never a spot on an exit, so an arrival is not sent straight back. Falls back to (x, y) if nothing is free.
+ */
+export function roomNear(a: Area, x: number, y: number, feet: Feet, others: readonly Actor[] = [], self?: Actor): { x: number; y: number } {
+  for (let r = 0; r <= 12; r++) for (let i = 0; i < Math.max(1, r * 8); i++) {
+    const turn = (i / Math.max(1, r * 8)) * Math.PI * 2;
+    const p = { x: x + Math.round(Math.cos(turn) * r * 8), y: y + Math.round(Math.sin(turn) * r * 8) };
+    if (canStand(a, p.x, p.y, feet, others, self) && !exitAt(a, p.x, p.y)) return p;
+  }
+  return { x, y };
+}

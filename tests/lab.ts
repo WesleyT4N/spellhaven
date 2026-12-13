@@ -21,6 +21,7 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { IDLE, type Intent } from '../src/game/intent';
 import { runeKnown } from '../src/game/runes';
 import { stepWorld } from '../src/game/world';
+import { liveSteps } from '../src/game/hitFeel';
 import { EFFECTS } from '../src/game/fx';
 
 const ASSETS = new URL('../assets/', import.meta.url).pathname;
@@ -45,7 +46,11 @@ assert.deepEqual(cat.effects.map(e => e.name).sort(), Object.keys(EFFECTS).sort(
 assert.ok(cat.effects.every(e => e.json === 'fx/effects.json' && e.table === 'effects'));
 const mageClips = cat.clips.filter(c => c.json === 'characters/mage/mage.json').map(c => c.clip);
 for (const clip of ['cast', 'idle', 'walk']) assert.ok(mageClips.includes(clip), `the mage's ${clip} clip is listed`);
-assert.ok(cat.clips.every(c => c.dirs.length === 8), 'the mage has all eight directions in every clip');
+assert.ok(cat.clips.filter(c => c.json === 'characters/mage/mage.json').every(c => c.dirs.length === 8), 'the mage has all eight directions in every clip');
+// the monsters' sheets have the same shape, so they are listed too, facing south only
+const impClips = cat.clips.filter(c => c.json === 'monsters/bramble-imp/bramble-imp.json');
+assert.deepEqual(impClips.map(c => c.clip).sort(), ['attack', 'death', 'hurt', 'idle', 'walk', 'windup']);
+assert.ok(impClips.every(c => c.dirs.length === 1 && c.dirs[0] === 'south'));
 
 // every frame of every clip, in every direction, is inside its sheet
 for (const c of cat.clips) {
@@ -175,7 +180,14 @@ fc.assert(fc.property(anyJson, fc.array(fc.tuple(fc.nat(), fc.oneof(fc.integer()
   assert.ok(patient.hp < patient.maxHp, 'the villager starts hurt, so a heal shows');
 
   // every spell in the table can be cast from its button, back to back, with mana that never runs out
-  const step = (intent: Intent): GameEvent[] => { const ev = stepWorld(world, intent); tendRange(world, range, { mana: true, respawn: true }); return ev; };
+  // one step really played: a hit pause freezes the world for a few steps, and a press made meanwhile is kept
+  const step = (intent: Intent): GameEvent[] => {
+    for (let press = intent; ; press = { ...IDLE }) {
+      const live = liveSteps(world), ev = stepWorld(world, press);
+      tendRange(world, range, { mana: true, respawn: true });
+      if (liveSteps(world) > live) return ev;
+    }
+  };
   for (const row of SPELLS) {
     const events = [...spellPresses(row).flatMap(step), ...Array.from({ length: row.castSteps + 2 }, () => step({ ...IDLE })).flat()];
     assert.equal(eventsOf(events, 'spell-fizzled').length, 0, `${row.id} does not fizzle`);

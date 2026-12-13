@@ -23,7 +23,8 @@ try {
   assert.ok(colours > 30, `the screen shows the town (${colours} colours sampled)`);
 
   // the same script gives the same world in the browser build and in Node, to the last number
-  const script = 'walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 24.5 12.2; face n; interact';
+  // (monsters are kept calm here so the fireball finds its target; the fight further down runs them)
+  const script = 'calm; walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 24.5 12.2; face n; interact';
   await game.run(script);
   const node = newWorld(5);
   play(node, script);
@@ -63,6 +64,14 @@ try {
   assert.equal(quiet.wanted, 'audio/music/town-day.mp3');
   assert.ok(quiet.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
   assert.ok(quiet.log.every((e: { heard: boolean }) => !e.heard));
+
+  // a fight draws: monsters wind up and hit, the hit pause holds the world, and sparks and numbers play with no errors
+  await game.hook(r => r.reset(5));
+  const fight = await game.run('tp 36.5 8.3; wait 150; shot fight');
+  assert.ok(fight.some(l => l.startsWith('monster-windup')) && fight.some(l => l.startsWith('hit ')), 'the monsters warned and hit');
+  assert.ok(await game.hook(r => r.world.mage.hp < r.world.mage.maxHp && r.world.monsters.feel.frozen > 0), 'the mage was hurt and the world paused for it');
+  const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });
+  assert.ok(sparks > 0, 'a hit starts a spark');
 
   // the forest: the road leads there, a herb is picked with a note over it, and the bag screen shows it
   await game.hook(r => r.reset(5));

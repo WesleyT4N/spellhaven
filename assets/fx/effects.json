@@ -330,6 +330,201 @@
    ],
    "layer": "front",
    "note": "Anchor = caster feet. Sand billows out and scatters."
+  },
+  "hit-spark-force": {
+   "file": "fx/hit-spark-force.png",
+   "frameWidth": 48,
+   "frameHeight": 48,
+   "frames": 6,
+   "columns": 6,
+   "fps": 20,
+   "loop": false,
+   "anchor": [
+    24,
+    24
+   ],
+   "layer": "front",
+   "note": "Impact spark for a force hit. Anchor = hit point. Frame 0 is the hit frame. Drawn by scripts/hitfx.py."
+  },
+  "hit-spark-fire": {
+   "file": "fx/hit-spark-fire.png",
+   "frameWidth": 48,
+   "frameHeight": 48,
+   "frames": 6,
+   "columns": 6,
+   "fps": 20,
+   "loop": false,
+   "anchor": [
+    24,
+    24
+   ],
+   "layer": "front",
+   "note": "Impact spark for a fire hit. Anchor = hit point. Frame 0 is the hit frame. Drawn by scripts/hitfx.py."
+  },
+  "hit-spark-water": {
+   "file": "fx/hit-spark-water.png",
+   "frameWidth": 48,
+   "frameHeight": 48,
+   "frames": 6,
+   "columns": 6,
+   "fps": 20,
+   "loop": false,
+   "anchor": [
+    24,
+    24
+   ],
+   "layer": "front",
+   "note": "Impact spark for a water hit. Anchor = hit point. Frame 0 is the hit frame. Drawn by scripts/hitfx.py."
+  },
+  "hit-spark-earth": {
+   "file": "fx/hit-spark-earth.png",
+   "frameWidth": 48,
+   "frameHeight": 48,
+   "frames": 6,
+   "columns": 6,
+   "fps": 20,
+   "loop": false,
+   "anchor": [
+    24,
+    24
+   ],
+   "layer": "front",
+   "note": "Impact spark for a earth hit. Anchor = hit point. Frame 0 is the hit frame. Drawn by scripts/hitfx.py."
+  },
+  "hit-spark-wind": {
+   "file": "fx/hit-spark-wind.png",
+   "frameWidth": 48,
+   "frameHeight": 48,
+   "frames": 6,
+   "columns": 6,
+   "fps": 20,
+   "loop": false,
+   "anchor": [
+    24,
+    24
+   ],
+   "layer": "front",
+   "note": "Impact spark for a wind hit. Anchor = hit point. Frame 0 is the hit frame. Drawn by scripts/hitfx.py."
+  },
+  "hit-light": {
+   "file": "fx/hit-light.png",
+   "frameWidth": 24,
+   "frameHeight": 24,
+   "frames": 4,
+   "columns": 4,
+   "fps": 20,
+   "loop": false,
+   "anchor": [
+    12,
+    12
+   ],
+   "layer": "front",
+   "note": "Tick for a light hit. Anchor = hit point. Drawn by scripts/hitfx.py."
+  },
+  "hit-ring": {
+   "file": "fx/hit-ring.png",
+   "frameWidth": 88,
+   "frameHeight": 48,
+   "frames": 6,
+   "columns": 6,
+   "fps": 20,
+   "loop": false,
+   "anchor": [
+    44,
+    24
+   ],
+   "layer": "behind",
+   "note": "Ground ring under a big hit. Anchor = the feet of whoever was hit. Drawn by scripts/hitfx.py."
+  },
+  "death-puff": {
+   "file": "fx/death-puff.png",
+   "frameWidth": 56,
+   "frameHeight": 56,
+   "frames": 8,
+   "columns": 4,
+   "fps": 14,
+   "loop": false,
+   "anchor": [
+    28,
+    40
+   ],
+   "layer": "front",
+   "note": "Dust where a monster died. Anchor = its feet. Drawn by scripts/hitfx.py."
+  },
+  "warn-ring-large": {
+   "file": "fx/warn-ring-large.png",
+   "frameWidth": 76,
+   "frameHeight": 42,
+   "frames": 6,
+   "columns": 6,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    38,
+    21
+   ],
+   "layer": "behind",
+   "note": "Warning on the ground where a slam will land (radius 34). Anchor = its centre. Drawn by scripts/hitfx.py."
+  },
+  "warn-ring-small": {
+   "file": "fx/warn-ring-small.png",
+   "frameWidth": 42,
+   "frameHeight": 24,
+   "frames": 6,
+   "columns": 6,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    21,
+    12
+   ],
+   "layer": "behind",
+   "note": "Warning on the ground where a glob will land (radius 18). Anchor = its centre. Drawn by scripts/hitfx.py."
+  },
+  "spore-shot": {
+   "file": "fx/spore-shot.png",
+   "frameWidth": 16,
+   "frameHeight": 16,
+   "frames": 4,
+   "columns": 4,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    8,
+    8
+   ],
+   "layer": "front",
+   "note": "The Capling's glob in the air. Anchor = its centre. Drawn by scripts/hitfx.py."
+  },
+  "spore-shadow": {
+   "file": "fx/spore-shadow.png",
+   "frameWidth": 12,
+   "frameHeight": 6,
+   "frames": 1,
+   "columns": 1,
+   "fps": 1,
+   "loop": true,
+   "anchor": [
+    6,
+    3
+   ],
+   "layer": "behind",
+   "note": "The glob's shadow on the ground. Drawn by scripts/hitfx.py."
+  },
+  "notice-mark": {
+   "file": "fx/notice-mark.png",
+   "frameWidth": 16,
+   "frameHeight": 22,
+   "frames": 6,
+   "columns": 6,
+   "fps": 16,
+   "loop": false,
+   "anchor": [
+    8,
+    22
+   ],
+   "layer": "front",
+   "note": "The \"!\" over a monster that noticed someone. Anchor = just above its head. Drawn by scripts/hitfx.py."
   }
  }
 }
