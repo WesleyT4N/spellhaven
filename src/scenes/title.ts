@@ -1,5 +1,6 @@
 // The title screen: the first scene. It offers Continue when there is a save, and a new game, over the town at
-// night: the camera drifts along the road, fireflies wander, and the logo bobs and twinkles. The town behind is a
+// night: the camera drifts along the road, the windows glow, chimneys smoke, fireflies wander, and the sign sways
+// and twinkles. The town behind is a
 // World of its own that is never stepped, so nothing in it moves and it makes no sound.
 import { assetImage } from '../engine/assets';
 import { cell, sprite, H, view, type Ctx } from '../engine/gfx';
@@ -14,16 +15,18 @@ import { loadGame, saveGame, savesKept } from './saving';
 import { setScene, type Scene } from './scene';
 import { label, type Rect } from './ui';
 
-const LOGO = 'ui/title/logo.png', SPARKLE = 'ui/title/sparkle.png';
+const LOGO = 'ui/title/logo.png', SPARKLE = 'ui/title/sparkle.png', SMOKE = 'ui/title/smoke.png';
+/** The smoke sheet: four 12px frames of a puff, thinning out. */
+const PUFF = 12, PUFF_STEPS = 200, PUFF_EVERY = 66;
 /** The sparkle sheet: four frames of an 11px star, small to big and back. */
 const SPARK = 11, SPARK_FRAMES = 4;
 /** The hour the town behind the title is tinted for. */
-const NIGHT = 22.5 * 60;
+const NIGHT = 21.25 * 60;
 /** Steps the camera takes to drift along the town and back. */
 const DRIFT_STEPS = 60 * 80;
 const FIREFLIES = 18;
 /** Where the logo twinkles, from its top-left corner. */
-const TWINKLES: Array<[x: number, y: number]> = [[34, 44], [150, 14], [238, 14], [362, 58], [196, 126], [96, 100], [300, 104]];
+const TWINKLES: Array<[x: number, y: number]> = [[70, 62], [176, 22], [262, 22], [352, 76], [196, 132], [120, 110], [26, 134], [362, 134]];
 
 export class TitleScene implements Scene {
   /** The town drawn behind the menu. Not the player's game: never stepped, never saved. */
@@ -69,19 +72,54 @@ export class TitleScene implements Scene {
     return { x: Math.round(Math.max(0, areaW(area) - view.w) * k), y: Math.round(Math.max(0, areaH(area) - H) * 0.5) };
   }
 
+  /** Every building is lit from inside: warm light spills from its door and windows, and its chimney smokes. */
+  private drawHomes(c: Ctx, cam: { x: number; y: number }): void {
+    const t = this.t;
+    c.save();
+    c.translate(-cam.x, -cam.y);
+    areaHere(this.town.world).props.forEach((p, i) => {
+      if (!p.solid || p.w < 96) return;
+      const tall = p.h > 96;
+      // the light: brightest at the door, flickering a little, each home in its own time
+      const flicker = 0.5 + 0.05 * Math.sin(t / 23 + i * 1.9) + 0.03 * Math.sin(t / 7 + i);
+      const lights: Array<[number, number, number]> = tall ? [[p.x, p.y - 22, 54], [p.x, p.y - 84, 30]] : [[p.x + 6, p.y - 22, 56]];
+      c.globalCompositeOperation = 'lighter';
+      for (const [x, y, r] of lights) {
+        const g = c.createRadialGradient(x, y, 2, x, y, r);
+        g.addColorStop(0, `rgba(255, 190, 96, ${flicker})`);
+        g.addColorStop(0.5, `rgba(255, 150, 70, ${flicker * 0.4})`);
+        g.addColorStop(1, 'rgba(255, 140, 60, 0)');
+        c.fillStyle = g;
+        c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      c.globalCompositeOperation = 'source-over';
+      if (tall) return;
+      // smoke: a puff leaves the chimney now and then, rises, drifts and thins
+      for (let n = 0; n < Math.ceil(PUFF_STEPS / PUFF_EVERY); n++) {
+        const age = (t + i * 23 + n * PUFF_EVERY) % (Math.ceil(PUFF_STEPS / PUFF_EVERY) * PUFF_EVERY);
+        if (age >= PUFF_STEPS) continue;
+        const k = age / PUFF_STEPS;
+        cell(c, SMOKE, Math.min(3, Math.floor(k * 4)) * PUFF, 0, PUFF, PUFF, Math.round(p.x + 4 + k * 14 + Math.sin(age / 26 + n) * 3) - 6, Math.round(p.y - p.h + 8 - k * 40) - 6);
+      }
+    });
+    c.restore();
+  }
+
   private spark(c: Ctx, frame: number, x: number, y: number): void {
     cell(c, SPARKLE, (frame % SPARK_FRAMES) * SPARK, 0, SPARK, SPARK, Math.round(x) - 5, Math.round(y) - 5);
   }
 
   draw(c: Ctx): void {
     const t = this.t, mid = Math.round(view.w / 2);
-    this.town.drawWorld(c, this.camera());
+    const cam = this.camera();
+    this.town.drawWorld(c, cam);
     drawDaylight(c, NIGHT);
+    this.drawHomes(c, cam);
     // darker towards the top, so the logo stands clear of the roofs
     const shade = c.createLinearGradient(0, 0, 0, H);
-    shade.addColorStop(0, 'rgba(12, 8, 34, 0.78)');
-    shade.addColorStop(0.45, 'rgba(12, 8, 34, 0.3)');
-    shade.addColorStop(1, 'rgba(12, 8, 34, 0.5)');
+    shade.addColorStop(0, 'rgba(20, 10, 36, 0.6)');
+    shade.addColorStop(0.45, 'rgba(20, 10, 36, 0.12)');
+    shade.addColorStop(1, 'rgba(20, 10, 36, 0.35)');
     c.fillStyle = shade;
     c.fillRect(0, 0, view.w, H);
     // fireflies: each wanders on its own slow loop and blinks in and out
@@ -94,7 +132,7 @@ export class TitleScene implements Scene {
     }
     // the logo bobs a pixel or two and twinkles, one star after another
     const logo = assetImage(LOGO), lw = logo?.width ?? 0;
-    const lx = mid - Math.round(lw / 2), ly = 30 + Math.round(Math.sin(t / 70) * 2);
+    const lx = mid - Math.round(lw / 2), ly = 22 + Math.round(Math.sin(t / 70) * 2);
     sprite(c, LOGO, lx, ly);
     TWINKLES.forEach(([x, y], i) => {
       const at = (t + i * 47) % 280;

@@ -4,8 +4,9 @@
 usage: python3 scripts/title.py        (needs Pillow)
 
 The logo is a hanging wooden inn sign with a glowing rune ring behind it. The game's name is set in DejaVu Serif Bold
-(art-src/fonts/, a free licence) with a big capital, drawn without smoothing, filled from cream through cyan and lilac to violet, inked,
-with a violet glow on the wood. A lantern hangs off one corner. The sparkle sheet is four frames of a four-point
+(art-src/fonts/, a free licence) with a big capital, drawn without smoothing, filled like candlelight (cream through
+honey to amber), inked in dark brown with a warm glow on the wood. Two lit lanterns hang under it, ivy grows over its
+corners and a cat sleeps on top. The smoke sheet is four 12px frames of a chimney puff. The sparkle sheet is four frames of a four-point
 star, 11px cells, used for the twinkles on the logo and the fireflies over the town.
 """
 import math
@@ -20,6 +21,9 @@ CREAM, GOLD, AMBER = (255, 246, 230), (255, 227, 122), (255, 176, 72)
 VIOLET, DEEP, LILAC, CYAN = (124, 92, 214), (60, 40, 130), (196, 170, 255), (150, 240, 255)
 WOOD, WOOD_D, WOOD_L = (104, 66, 46), (70, 42, 32), (146, 98, 62)
 IRON = (96, 96, 120)
+HONEY, EMBER, BARK = (255, 208, 112), (214, 112, 56), (52, 28, 22)
+LEAF, LEAF_D, LEAF_L = (74, 142, 78), (40, 92, 62), (132, 190, 98)
+FUR, FUR_D = (232, 150, 84), (176, 96, 56)
 
 
 def lerp(a, b, k):
@@ -106,11 +110,11 @@ def logo():
     drop = rest.height - text_mask(ImageFont.truetype(str(FONT), 48), 'ellhaven', 4).height
     m = Image.new('L', (big.width + 5 + rest.width, big.height + drop), 0)
     m.paste(big, (0, 0)); m.paste(rest, (big.width + 5, big.height + drop - rest.height))
-    padx, top = 26, 30
-    W, H = m.width + padx * 2, m.height + 72
+    padx, top = 26, 34
+    W, H = m.width + padx * 2, m.height + 90
     S = (W, H)
     plank = (4, top, W - 5, top + m.height + 26)
-    cx, cy, r = W // 2, (plank[1] + plank[3]) // 2, H // 2 - 3
+    cx, cy, r = W // 2, (plank[1] + plank[3]) // 2, (plank[3] - plank[1]) // 2 + 18
 
     # the rune ring, behind the sign: it shows above and below the plank
     ring = Image.new('RGBA', S, (0, 0, 0, 0))
@@ -145,16 +149,56 @@ def logo():
 
     # the letters, glowing on the wood
     mm = Image.new('L', S, 0); mm.paste(m, (padx, top + 13))
-    out = stack(S, ring, sign, layer(S, grow(mm, 3), DEEP), layer(S, grow(mm, 2), VIOLET), layer(S, grow(mm, 1), INK, 0, 2),
-                layer(S, grow(mm, 1), INK), fill(mm, [(0, CREAM), (0.3, CYAN), (0.7, LILAC), (1, VIOLET)], 6))
+    out = stack(S, ring, sign, layer(S, grow(mm, 3), (132, 72, 40)), layer(S, grow(mm, 2), EMBER), layer(S, grow(mm, 1), BARK, 0, 2),
+                layer(S, grow(mm, 1), BARK), fill(mm, [(0, CREAM), (0.3, GOLD), (0.7, HONEY), (1, AMBER)], 6))
     d = ImageDraw.Draw(out)
-    # a lantern under the right corner
-    lx, ly = W - 30, y1 + 4
-    d.line((lx + 3, ly, lx + 3, ly + 3), fill=INK)
-    d.rectangle((lx - 2, ly + 3, lx + 8, ly + 16), fill=INK)
-    d.rectangle((lx - 1, ly + 5, lx + 7, ly + 14), fill=AMBER); d.rectangle((lx + 1, ly + 6, lx + 5, ly + 12), fill=GOLD)
-    d.rectangle((lx + 2, ly + 8, lx + 4, ly + 11), fill=CREAM)
-    star(d, 8, 14, 4, CYAN); star(d, W - 10, 20, 3, LILAC); star(d, 22, H - 10, 3, CYAN); star(d, cx + r + 14, H - 16, 2, CREAM)
+    # two lit lanterns under the corners, each in a soft pool of light
+    glow = Image.new('RGBA', S, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    lanterns = (x0 + 22, x1 - 28)
+    for lx in lanterns:
+        for rad, alpha in ((15, 46), (10, 70), (6, 96)):
+            gd.ellipse((lx + 3 - rad, y1 + 13 - rad, lx + 3 + rad, y1 + 13 + rad), fill=AMBER + (alpha,))
+    out = Image.alpha_composite(out, glow)
+    d = ImageDraw.Draw(out)
+    for lx in lanterns:
+        ly = y1 + 3
+        d.line((lx + 3, ly, lx + 3, ly + 3), fill=INK)
+        d.rectangle((lx, ly + 3, lx + 6, ly + 4), fill=INK)
+        d.rectangle((lx - 2, ly + 5, lx + 8, ly + 17), fill=INK)
+        d.rectangle((lx - 1, ly + 6, lx + 7, ly + 15), fill=AMBER); d.rectangle((lx + 1, ly + 7, lx + 5, ly + 14), fill=GOLD)
+        d.rectangle((lx + 2, ly + 9, lx + 4, ly + 13), fill=CREAM)
+
+    def leaf(x, y, c):
+        d.rectangle((x - 2, y - 1, x + 2, y + 1), fill=INK); d.rectangle((x - 1, y - 2, x + 1, y + 2), fill=INK)
+        d.rectangle((x - 1, y - 1, x + 1, y + 1), fill=c); d.point((x, y - 1), LEAF_L)
+
+    # ivy over the top-left corner, trailing down the left edge, and a sprig on the right
+    vine = [(x0 + 2 + i * 5, y0 - 1 + (i * 7) % 4) for i in range(11)] + [(x0 + 1 + (i * 5) % 4, y0 + 6 + i * 6) for i in range(7)]
+    vine += [(x1 - 3 - i * 5, y1 - 2 + (i * 3) % 3) for i in range(6)] + [(x1 - 1 - (i * 3) % 3, y1 - 8 - i * 6) for i in range(3)]
+    for i, (x, y) in enumerate(vine):
+        leaf(x, y, (LEAF, LEAF_D, LEAF)[i % 3])
+    for x, y in (vine[3], vine[8], vine[14], vine[20]):  # a few small flowers
+        d.rectangle((x - 1, y - 4, x + 1, y - 2), fill=INK); d.point((x, y - 3), CREAM)
+
+    # a ginger cat asleep on top of the sign
+    kx, ky = x1 - 96, y0 - 2
+    body = [(kx, ky - 7, kx + 22, ky), (kx + 2, ky - 9, kx + 19, ky - 7), (kx + 17, ky - 11, kx + 26, ky - 2)]
+    for bx in body:
+        d.rectangle((bx[0] - 1, bx[1] - 1, bx[2] + 1, bx[3] + 1), fill=INK)
+    d.polygon((kx + 17, ky - 11, kx + 18, ky - 15, kx + 21, ky - 11), fill=INK); d.polygon((kx + 23, ky - 11, kx + 26, ky - 15, kx + 27, ky - 11), fill=INK)
+    for bx in body:
+        d.rectangle(bx, fill=FUR)
+    d.point((kx + 19, ky - 12), FUR); d.point((kx + 25, ky - 12), FUR)
+    d.rectangle((kx + 1, ky - 2, kx + 21, ky), fill=FUR_D)
+    for sx in (kx + 5, kx + 10, kx + 15):  # stripes
+        d.line((sx, ky - 9, sx, ky - 6), fill=FUR_D)
+    d.line((kx + 19, ky - 7, kx + 21, ky - 7), fill=INK); d.line((kx + 23, ky - 7, kx + 25, ky - 7), fill=INK)  # shut eyes
+    d.point((kx + 22, ky - 5), (240, 120, 130))
+    d.rectangle((kx - 5, ky - 3, kx + 1, ky), fill=INK); d.rectangle((kx - 4, ky - 2, kx, ky - 1), fill=FUR_D)  # tail over the edge
+    d.rectangle((kx - 6, ky - 1, kx - 3, ky + 6), fill=INK); d.rectangle((kx - 5, ky, kx - 4, ky + 5), fill=FUR)
+
+    star(d, 8, 14, 4, GOLD); star(d, W - 10, 20, 3, LILAC); star(d, cx + r + 14, H - 14, 2, CREAM)
     OUT.mkdir(parents=True, exist_ok=True)
     out.save(OUT / 'logo.png')
     return out.size
@@ -173,6 +217,18 @@ def sparkles():
     sheet.save(OUT / 'sparkle.png')
 
 
+def smoke():
+    cell = 12
+    sheet = Image.new('RGBA', (cell * 4, cell), (0, 0, 0, 0))
+    d = ImageDraw.Draw(sheet)
+    for i, (r, alpha) in enumerate(((2, 230), (3, 200), (4, 150), (5, 90))):
+        cx, cy = i * cell + cell // 2, cell // 2
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(214, 204, 226, alpha))
+        d.ellipse((cx - r + 1, cy - r, cx + r - 2, cy + r - 2), fill=(240, 234, 246, alpha))
+    sheet.save(OUT / 'smoke.png')
+
+
 if __name__ == '__main__':
     print('logo', logo())
     sparkles()
+    smoke()
