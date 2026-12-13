@@ -108,3 +108,13 @@ export function canStand(x: number, y: number): boolean {
   }
   return true;
 }
+
+/** Does a spell flying through the air stop at (x, y)? Solid things and the map edge stop it; water does not. */
+export function blocksShot(x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x > MAP_W || y > MAP_H) return true;
+  for (const t of things) {
+    const s = t.solid;
+    if (s && Math.abs(x - t.x) < s.halfW && y > t.y - s.up && y < t.y + s.down) return true;
+  }
+  return false;
+}

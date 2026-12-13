@@ -4,7 +4,9 @@ import { assetData, assetImage } from '../engine/assets';
 import { cell, nineSlice, sprite, view, H, TILE, type Ctx, type Slice } from '../engine/gfx';
 import { castTapped, moveAxis, stick, touchActive, wasPressed } from '../engine/input';
 import { DEV_TOOLS } from '../flags';
+import { EFFECTS, fxFrame, } from '../game/fx';
 import { newMage, stepMage, STEP_HZ, type Dir, type Mage } from '../game/mage';
+import { castEnd, castStart, newSpells, SPELLS, stepSpells, type Spell } from '../game/spells';
 import { COLS, FEET, MAP_H, MAP_W, ROWS, things, tileAt, type Thing } from '../game/town';
 import type { Scene } from './scene';
 
@@ -24,10 +26,14 @@ interface Kit {
   sprites: Record<string, { w: number; h: number; slice?: Slice }>;
 }
 
+/** Which rune icon stands for each placeholder spell. */
+const SPELL_RUNES: Array<[Spell, string]> = [['fireball', 'rune_ember_30'], ['sprinkle', 'rune_tide_30'], ['heal', 'rune_root_30']];
+
 const kitSprite = (name: string): string => `ui/kit/${name}.png`;
 
 export class TownScene implements Scene {
   private mage: Mage = newMage();
+  private spells = newSpells();
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
   private kit = assetData<Kit>('ui/kit.json');
   private showSolids = false;
@@ -38,7 +44,11 @@ export class TownScene implements Scene {
   update(): void {
     if (DEV_TOOLS && wasPressed('Backquote')) this.showSolids = !this.showSolids;
     const axis = moveAxis();
-    stepMage(this.mage, { x: axis.x, y: axis.y, cast: wasPressed('Space') || castTapped() });
+    SPELLS.forEach((spell, i) => { if (wasPressed(`Digit${i + 1}`)) this.spells.selected = spell; });
+    const event = stepMage(this.mage, { x: axis.x, y: axis.y, cast: wasPressed('Space') || castTapped() });
+    if (event === 'cast-start') castStart(this.spells, this.mage);
+    if (event === 'cast-end') castEnd(this.spells, this.mage);
+    stepSpells(this.spells);
   }
 
   /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. */
@@ -53,6 +63,7 @@ export class TownScene implements Scene {
     c.translate(-cam.x, -cam.y);
     this.drawGround(c, cam);
     // things further down the screen draw later, so the mage can walk behind a hut and in front of it
+    this.drawFx(c, 'behind');
     const order: Array<Thing | 'mage'> = [...things, 'mage'];
     const yOf = (t: Thing | 'mage'): number => (t === 'mage' ? this.mage.y : t.y);
     order.sort((a, b) => yOf(a) - yOf(b));
@@ -60,6 +71,7 @@ export class TownScene implements Scene {
       if (t === 'mage') this.drawMage(c);
       else sprite(c, t.sprite, t.x - t.foot.x, t.y - t.foot.y);
     }
+    this.drawFx(c, 'front');
     if (this.showSolids) this.drawSolids(c);
     c.restore();
     this.drawHud(c);
@@ -89,6 +101,28 @@ export class TownScene implements Scene {
     cell(c, clip.sheet, frame * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
   }
 
+  /** Spell effects on one layer: under the characters or over them. */
+  private drawFx(c: Ctx, layer: 'behind' | 'front'): void {
+    for (const fx of this.spells.fx) {
+      const d = EFFECTS[fx.name];
+      if (d.layer !== layer) continue;
+      const img = assetImage(d.file);
+      if (!img) continue;
+      const f = fxFrame(fx);
+      c.save();
+      c.translate(Math.round(fx.x), Math.round(fx.y));
+      if (fx.angle) {
+        c.rotate(fx.angle);
+        // past straight up or down the sheet would be upside down, so mirror it top to bottom
+        if (Math.cos(fx.angle) < -1e-6) c.scale(1, -1);
+      }
+      if (fx.flip) c.scale(-1, 1);
+      c.drawImage(img, (f % d.columns) * d.frameWidth, Math.floor(f / d.columns) * d.frameHeight, d.frameWidth, d.frameHeight,
+        -d.anchor[0], -d.anchor[1], d.frameWidth, d.frameHeight);
+      c.restore();
+    }
+  }
+
   /** Dev overlay (` key): what blocks walking, and the mage's feet. */
   private drawSolids(c: Ctx): void {
     c.fillStyle = 'rgba(200, 53, 47, 0.45)';
@@ -112,6 +146,14 @@ export class TownScene implements Scene {
     bar('icon_heart', 'bar_fill_hp_6', 16, this.hp);
     bar('icon_mana_drop', 'bar_fill_mana_6', 29, this.mana);
 
+    // the spell that Space casts, bottom middle (number keys pick one). Stand-ins for the rune buttons.
+    SPELL_RUNES.forEach(([spell, rune], i) => {
+      const x = Math.round(view.w / 2) - 57 + i * 40, y = H - 62;
+      if (spell === this.spells.selected) nineSlice(c, kitSprite('select_ring_30'), slice('select_ring_30'), x - 2, y - 2, 38, 38);
+      nineSlice(c, kitSprite('slot_34'), slice('slot_34'), x, y, 34, 34);
+      sprite(c, kitSprite(rune), x + 2, y + 2);
+    });
+
     if (!touchActive()) return;
     // touch controls: the walk stick bottom left, the cast button bottom right
     const bx = 24, by = H - 83 - 16;
@@ -131,9 +173,9 @@ export class TownScene implements Scene {
     c.lineWidth = 3;
     c.strokeStyle = k?.colors.ink ?? '#000';
     c.fillStyle = k?.colors.cream ?? '#fff';
-    const hint = 'WASD or arrows: walk     Space: cast';
-    c.strokeText(hint, view.w / 2, H - 10);
-    c.fillText(hint, view.w / 2, H - 10);
+    const hint = 'WASD or arrows: walk     1 2 3: pick a spell     Space: cast';
+    c.strokeText(hint, view.w / 2, H - 9);
+    c.fillText(hint, view.w / 2, H - 9);
   }
 }
 

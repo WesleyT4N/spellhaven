@@ -1,9 +1,9 @@
 // The player's mage: where he is, which way he faces and what he is doing. Pure rules, stepped at a fixed rate
 // with one Intent per step; drawing lives in src/scenes/town.ts.
+import { STEP_HZ } from './clock';
 import { canStand, START } from './town';
 
-/** Steps per second. The game advances in fixed steps so it plays the same at any frame rate. */
-export const STEP_HZ = 60;
+export { STEP_HZ };
 
 export const DIRS = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'] as const;
 export type Dir = typeof DIRS[number];
@@ -33,19 +33,28 @@ export function dirOf(x: number, y: number): Dir | null {
   return (ns && ew ? `${ns}-${ew}` : ns || ew) as Dir;
 }
 
-/** Advance the mage one step. */
-export function stepMage(m: Mage, intent: Intent): void {
+/** A unit vector for a facing (screen axes: +x east, +y south). */
+export function vecOf(dir: Dir): { x: number; y: number } {
+  const x = dir.includes('east') ? 1 : dir.includes('west') ? -1 : 0;
+  const y = dir.includes('south') ? 1 : dir.includes('north') ? -1 : 0;
+  const len = Math.hypot(x, y);
+  return { x: x / len, y: y / len };
+}
+
+/** Advance the mage one step. Says when a cast begins and when it finishes (the spell goes off as it finishes). */
+export function stepMage(m: Mage, intent: Intent): 'cast-start' | 'cast-end' | null {
   m.t++;
   if (m.state === 'cast') {
     // casting roots the mage until the clip ends (the design's cast-time risk)
-    if (m.t < CAST_STEPS) return;
+    if (m.t < CAST_STEPS) return null;
     m.state = 'idle'; m.t = 0;
+    return 'cast-end';
   }
-  if (intent.cast) { m.state = 'cast'; m.t = 0; return; }
+  if (intent.cast) { m.state = 'cast'; m.t = 0; return 'cast-start'; }
   const dir = dirOf(intent.x, intent.y);
   if (!dir) {
     if (m.state !== 'idle') { m.state = 'idle'; m.t = 0; }
-    return;
+    return null;
   }
   if (m.state !== 'walk') { m.state = 'walk'; m.t = 0; }
   m.dir = dir;
@@ -55,4 +64,5 @@ export function stepMage(m: Mage, intent: Intent): void {
   // one axis at a time, so the mage slides along walls instead of sticking to them
   if (dx && canStand(m.x + dx, m.y)) m.x += dx;
   if (dy && canStand(m.x, m.y + dy)) m.y += dy;
+  return null;
 }
