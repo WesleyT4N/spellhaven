@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, hurt, mend, newActor, vecOf, WALKER_FEET, type Dir } from '../src/game/actors';
-import { areaH, areaW, canStand, exitAt, moveActor, propAt, terrainAtPx } from '../src/game/area';
+import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, terrainAtPx, TERRAINS } from '../src/game/area';
+import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS } from '../src/game/areas';
 import { town } from '../src/game/areas/town';
 import { addItem, countItem, HOME, newBag, removeItem, ripe } from '../src/game/bag';
@@ -967,6 +968,21 @@ check('buying and selling back never turns a profit', fc.tuple(fc.integer({ min:
   for (const [buying, item] of trades) stepWorld(w, { ...IDLE, act: buying ? { kind: 'buy', item } : { kind: 'sell', item } });
   const worth = w.progress.gold + ITEMS.reduce((n, i) => n + countItem(w.bag, i.id) * (i.buy ?? 0), 0);
   assert.ok(w.progress.gold <= gold && worth <= gold, `${gold} gold became ${w.progress.gold} and goods worth ${worth}`);
+});
+
+// Ground: whatever terrains meet at a tile's corners, it has pictures to draw. The bottom one leaves no gap (a
+// fill tile, or a terrain blended with grass), only the terrains with a cut-out sheet are laid over another, and
+// the top layer is the highest-ranked terrain present.
+check('any mix of terrains at a tile draws', fc.array(fc.constantFrom(...TERRAINS), { minLength: 4, maxLength: 4 }), c => {
+  const a = newArea('mix', 1, 1);
+  c.forEach((t, i) => { a.corners[i] = TERRAINS.indexOf(t); });
+  const layers = groundLayers(a, 0, 0), kinds = new Set<string>(c.filter(t => t !== 'grass'));
+  assert.ok(layers.length >= 1 && layers.length <= Math.max(1, kinds.size));
+  assert.doesNotMatch(layers[0].sheet, /-over/);
+  for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(dirt|cobble|water)-over\.png$/);
+  const top = [...LAYER_ORDER].reverse().find(t => kinds.has(t)) ?? 'grass';
+  assert.ok(layers[layers.length - 1].sheet.startsWith(`tiles/${top}`), `${c.join(',')} ends with ${layers[layers.length - 1].sheet}`);
+  assert.deepEqual(groundLayers(a, 0, 0), layers);
 });
 
 console.log(`properties ok (${RUNS} runs each)`);

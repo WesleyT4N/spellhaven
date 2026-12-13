@@ -1,8 +1,9 @@
 // Areas: the town's tiles all have art, and standing, blocking, moving and exits work on any area.
 import assert from 'node:assert/strict';
 import { newActor, WALKER_FEET } from '../src/game/actors';
-import { actorAt, areaH, blocksShot, canStand, cornerAt, exitAt, moveActor, newArea, paint, propAt, tileAt, TILE, type Area } from '../src/game/area';
+import { actorAt, areaH, blocksShot, canStand, cornerAt, exitAt, moveActor, newArea, paint, patch, propAt, stroke, TILE, type Area, type Terrain } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
+import { decalAt, FILLS, groundLayers, tileCorners } from '../src/game/ground';
 import { hill, TOWER_DOOR } from '../src/game/areas/hill';
 import { DOORS, town } from '../src/game/areas/town';
 import { VILLAGERS } from '../src/game/data/villagers';
@@ -10,15 +11,20 @@ import { eventsOf } from '../src/game/events';
 import { newWorld } from '../src/game/world';
 import { play } from '../src/dev/script';
 
-// A tile may touch only one non-grass terrain (each atlas blends one terrain with grass), and the two diagonal
-// tiles are avoided: they are stitched together by scripts/tiles.py and look rough. True of every area.
+// Every tile of every area has pictures to draw, and each names a sheet and a cell the art has.
 for (const area of Object.values(AREAS)) {
   for (let ty = 0; ty < area.rows; ty++) for (let tx = 0; tx < area.cols; tx++) {
-    const kinds = new Set([cornerAt(area, tx, ty), cornerAt(area, tx + 1, ty), cornerAt(area, tx, ty + 1), cornerAt(area, tx + 1, ty + 1)]);
-    kinds.delete('grass');
-    assert.ok(kinds.size <= 1, `${area.id} tile ${tx},${ty} mixes ${[...kinds].join(' and ')}`);
-    const t = tileAt(area, tx, ty);
-    if (t) assert.ok(t.index !== 6 && t.index !== 9, `${area.id} tile ${tx},${ty} is a diagonal (${t.terrain})`);
+    const layers = groundLayers(area, tx, ty);
+    assert.ok(layers.length >= 1, `${area.id} tile ${tx},${ty} has something to draw`);
+    for (const l of layers) {
+      const fill = /^tiles\/(\w+)-fill\.png$/.exec(l.sheet);
+      if (fill) assert.ok(l.sy === 0 && l.sx / TILE < FILLS[fill[1] as Terrain], `${area.id} tile ${tx},${ty}: ${l.sheet} has no tile ${l.sx / TILE}`);
+      else assert.ok(/^tiles\/\w+(-over)?\.png$/.test(l.sheet) && l.sx < 4 * TILE && l.sy < 4 * TILE, `${area.id} tile ${tx},${ty}: ${l.sheet}`);
+    }
+    // only dirt, cobble and water have a cut-out sheet to lay over another terrain
+    for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(dirt|cobble|water)-over\.png$/);
+    const d = decalAt(area, tx, ty);
+    if (d) assert.ok(new Set(tileCorners(area, tx, ty)).size === 1 && d.x >= tx * TILE && d.x < (tx + 1) * TILE && d.y >= ty * TILE && d.y < (ty + 1) * TILE, 'a detail lies on a plain tile, inside it');
   }
   assert.ok(canStand(area, area.start.x, area.start.y, WALKER_FEET), `the mage can stand where ${area.id} starts him`);
   assert.equal(new Set(area.props.map(p => p.id)).size, area.props.length, `${area.id} prop ids are unique`);
@@ -146,5 +152,39 @@ for (const [area, kind, b] of [[town, 'inn', 'inn'], [town, 'smithy', 'smithy'],
   assert.ok(Math.abs(sign.x - at.x) < at.w && Math.abs(sign.y - at.y) < 2 * TILE && sign.y > at.y, `${kind}: the sign stands in front of its building`);
 }
 assert.ok(!town.props.some(p => p.id.startsWith('sign-') && p.y > 15 * TILE), 'homes have no sign');
+
+// Ground: how a tile's pictures are picked from its corners (ground.ts), and the tools that lay roads (area.ts)
+{
+  const g = newArea('ground', 8, 8);
+  assert.match(groundLayers(g, 0, 0)[0].sheet, /grass-fill/, 'plain grass is a grass fill tile');
+  paint(g, 'dirt', 2, 2, 4, 4);
+  assert.deepEqual(groundLayers(g, 1, 1), [{ sheet: 'tiles/dirt.png', sx: 0, sy: 2 * TILE }], 'dirt at the SE corner only is tile 8');
+  assert.match(groundLayers(g, 2, 2)[0].sheet, /dirt-fill/, 'all four corners dirt is a dirt fill tile');
+  paint(g, 'cobble', 4, 2, 6, 4);
+  // tile 3,2: dirt on its west corners, cobble on its east: dirt all over underneath, the cobbles' east half laid on top
+  assert.deepEqual(groundLayers(g, 3, 2).map(l => l.sheet), ['tiles/dirt-fill.png', 'tiles/cobble-over.png']);
+  assert.deepEqual([groundLayers(g, 3, 2)[1].sx, groundLayers(g, 3, 2)[1].sy], [2 * TILE, 2 * TILE], 'NE and SE is tile 10');
+  // tile 3,1: grass on top, dirt SW, cobble SE: dirt blended with grass over both south corners, then the cobble corner
+  assert.deepEqual(groundLayers(g, 3, 1), [{ sheet: 'tiles/dirt.png', sx: 0, sy: 3 * TILE }, { sheet: 'tiles/cobble-over.png', sx: 0, sy: 2 * TILE }]);
+  assert.deepEqual(groundLayers(g, 3, 2), groundLayers(g, 3, 2), 'the same tile is always drawn the same way');
+  assert.equal(decalAt(g, 3, 1), null, 'no detail across a border');
+
+  // a road is in one piece however it winds, and a patch never covers less than its block
+  const r = newArea('road', 30, 20);
+  stroke(r, 'dirt', [[0, 3], [9, 16.5], [20.3, 4.2], [30, 11]], 1.4);
+  const dirt = (x: number, y: number): boolean => x >= 0 && y >= 0 && x <= 30 && y <= 20 && cornerAt(r, x, y) === 'dirt';
+  const seen = new Set<string>(), todo: Array<[number, number]> = [[0, 3]];
+  while (todo.length) {
+    const [x, y] = todo.pop()!;
+    if (seen.has(`${x},${y}`) || !dirt(x, y)) continue;
+    seen.add(`${x},${y}`);
+    todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  let all = 0;
+  for (let y = 0; y <= 20; y++) for (let x = 0; x <= 30; x++) if (dirt(x, y)) all++;
+  assert.ok(dirt(0, 3) && dirt(30, 11) && seen.size === all, 'the road joins its two ends and has no loose pieces');
+  patch(r, 'water', 12, 8, 15, 10);
+  for (let y = 8; y <= 10; y++) for (let x = 12; x <= 15; x++) assert.equal(cornerAt(r, x, y), 'water');
+}
 
 console.log('area ok');

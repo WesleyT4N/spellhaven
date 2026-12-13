@@ -133,7 +133,8 @@ export function patch(a: Area, t: Terrain, x0: number, y0: number, x1: number, y
   for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
     const inside = x >= x0 && x <= x1 && y >= y0 && y <= y1;
     const corner = (x < x0 || x > x1) && (y < y0 || y > y1);
-    if (inside || (!corner && spotHash(x, y, salt) < 0.45)) setCorner(a, t, x, y);
+    // the spill comes in runs of two points along an edge, so it reads as bumps and not as a sawtooth
+    if (inside || (!corner && spotHash(x >> 1, y >> 1, salt) < 0.5)) setCorner(a, t, x, y);
   }
 }
 

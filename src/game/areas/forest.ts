@@ -19,9 +19,9 @@ patch(forest, 'grass', 15, 6, 21, 9);    // up to the pond
 patch(forest, 'grass', 10, 14, 15, 20);  // down to the grove
 patch(forest, 'grass', 6, 18, 20, 22);   // the south grove
 patch(forest, 'grass', 28, 5, 38, 18);   // the far clearing, where the monsters are
-stroke(forest, 'dirt', [[0, 11.5], [6, 11.9], [12, 11.2], [18, 11.7], [24, 11.2], [30.5, 11.6]], 2);  // the path in from the town, winding
-stroke(forest, 'dirt', [[18.4, 11.5], [18.9, 8.5], [18.2, 6.5], [19.5, 4.8]], 1.6);                   // a footpath north to the pond
-stroke(forest, 'dirt', [[12.4, 11.6], [12.9, 15], [12.2, 17.5], [12.8, 19.6]], 1.6);                  // a footpath south to the grove
+stroke(forest, 'dirt', [[0, 11.5], [3, 11.6], [7, 12.4], [12, 11], [18, 12.2], [24, 10.8], [30.5, 11.8]], 2);  // the path in from the town, winding
+stroke(forest, 'dirt', [[18.4, 11.8], [19.2, 8.5], [18, 6.5], [19.5, 4.8]], 1.6);                   // a footpath north to the pond
+stroke(forest, 'dirt', [[12.4, 11.2], [13.2, 15], [12, 17.5], [12.8, 19.6]], 1.6);                  // a footpath south to the grove
 blob(forest, 'water', 24.5, 3.5, 2.1, 1.9);                                                           // the pond
 
 const at = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid']): Prop =>

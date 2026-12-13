@@ -22,6 +22,8 @@ export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cob
  * and planks have no cut-out sheet, which is why they are lowest.
  */
 export const LAYER_ORDER: readonly Terrain[] = ['grass', 'planks', 'forest', 'dirt', 'cobble', 'water'];
+/** The terrains with a cut-out sheet. */
+const OVER: readonly Terrain[] = ['dirt', 'cobble', 'water'];
 const rank = (t: Terrain): number => LAYER_ORDER.indexOf(t);
 
 const fill = (t: Terrain, tx: number, ty: number): GroundLayer =>
@@ -44,7 +46,9 @@ export function groundLayers(a: Area, tx: number, ty: number): GroundLayer[] {
     let mask = 0;
     c.forEach((k, n) => { if (rank(k) >= rank(t)) mask |= 1 << n; });
     if (mask === 15) { out.length = 0; out.push(fill(t, tx, ty)); }
-    else out.push(cell(i === 0 ? `tiles/${t}.png` : `tiles/${t}-over.png`, mask));
+    else if (i === 0) out.push(cell(`tiles/${t}.png`, mask));
+    else if (OVER.includes(t)) out.push(cell(`tiles/${t}-over.png`, mask));
+    else { out.length = 0; out.push(cell(`tiles/${t}.png`, mask)); } // forest floor over planks: no map does this, and it draws as forest in grass
   });
   if (!out.length) out.push(fill('grass', tx, ty));
   return out;
@@ -55,10 +59,10 @@ export interface Decal { sprite: string; x: number; y: number }
 
 /** What may lie on each terrain, and on what share of its plain tiles. */
 const DECALS: Readonly<Partial<Record<Terrain, ReadonlyArray<readonly [string, number]>>>> = {
-  grass: [['tuft', 0.07], ['daisies', 0.035], ['pebbles', 0.02]],
+  grass: [['tuft', 0.05], ['daisies', 0.035], ['pebbles', 0.02]],
   dirt: [['pebbles', 0.06], ['twigs', 0.03], ['tuft', 0.03]],
   cobble: [['moss', 0.05]],
-  forest: [['leaves', 0.06], ['mushrooms', 0.03], ['twigs', 0.04]],
+  forest: [['leaves', 0.035], ['mushrooms', 0.03], ['twigs', 0.04]],
   water: [['lilypad', 0.05]],
 };
 
