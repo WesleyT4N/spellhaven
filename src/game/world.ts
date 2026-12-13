@@ -5,11 +5,12 @@
 // stepWorld(world, intent) advances every system one step, in a fixed order, and returns what happened. It is
 // the only thing that changes a World during play, so a test and the game always agree.
 import { alive, vecOf, type Actor } from './actors';
-import { exitAt, type Area } from './area';
+import { exitAt, roomNear, type Area } from './area';
 import { AREAS, areaOf } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
 import { newDefense, stepDefense, type DefenseState } from './defense';
 import type { GameEvent } from './events';
+import { stepHitPause } from './hitFeel';
 import type { Intent } from './intent';
 import { newMage, stepMage, type Mage } from './mage';
 import { newMonsters, placeMonsters, stepMonsters, type MonstersState } from './monsters';
@@ -22,7 +23,7 @@ import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 2;
+export const WORLD_VERSION = 3;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -78,7 +79,9 @@ export const findActor = (world: World, id: string): Actor | undefined =>
 export function stepWorld(world: World, intent: Intent): GameEvent[] {
   const events: GameEvent[] = [];
   world.step++;
-  // hit pause (stream E) goes here: while a hit freezes the world, return before anything moves
+  const live = stepHitPause(world, intent, events); // E: null while a hit pause holds the world, else the intent to play
+  if (!live) return events;
+  intent = live;
   stepTime(world, events);              // B: the clock
   readRunes(world, intent, events);     // A: rune presses
   stepMage(world, intent, events);      //    walking and casting
@@ -122,14 +125,18 @@ function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
   if (best) events.push(best);
 }
 
-/** The mage stepped onto an exit: move him to the other area. Shots in flight are dropped. */
+/** The mage stepped onto an exit: move him to the other area. Shots and globs in flight are dropped. */
 function stepExits(world: World, events: GameEvent[]): void {
   const m = world.mage;
   const exit = exitAt(areaHere(world), m.x, m.y);
   if (!exit || !AREAS[exit.to]) return;
   const from = m.area;
-  m.area = exit.to; m.x = exit.at.x; m.y = exit.at.y;
+  m.area = exit.to;
+  // somebody may be standing where the road comes in: arrive beside them, not inside them
+  const at = roomNear(areaHere(world), exit.at.x, exit.at.y, m.feet, actorsHere(world), m);
+  m.x = at.x; m.y = at.y;
   if (exit.dir) m.dir = exit.dir;
   world.spells.shots = [];
+  world.monsters.spits = []; // (stream E) globs in flight stay behind too
   events.push({ type: 'area-changed', from, to: exit.to });
 }

@@ -4,7 +4,7 @@ A cozy wizard life sim: you are the town's mage, helping the residents with rune
 
 ![The town square with the mage, a villager and the well](docs/media/town.png)
 
-This is the foundation the rest of the game is built on: a town you can walk around as the mage, with four runes that combine into fourteen spells, each landing real effects, music and sound effects. Design doc: https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX
+This is the foundation the rest of the game is built on: a town you can walk around as the mage, with four runes that combine into fourteen spells, each landing real effects, monsters that fight back, music and sound effects. Design doc: https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX
 
 ## Run it
 
@@ -21,11 +21,12 @@ Walk with WASD or the arrow keys. Press one or two runes with 1, 2, 3 and 4 (fir
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run typecheck` | Type-check the game, the tests and the scripts |
-| `npm test` | The rules in Node: areas, mage, spells, runes, the world, the forest and gathering, villagers, the content tables, the sound choices, the asset lab's catalogue, and property tests |
+| `npm test` | The rules in Node: areas, mage, spells, runes, monsters and hit feel, the world, the forest and gathering, villagers, the content tables, the sound choices, the asset lab's catalogue, and property tests |
 | `npm run test:e2e` | The dev build and its asset lab in a headless browser (run `npm run build` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
 | `npm run tiles` | Rebuild the terrain atlases in `assets/tiles/` (needs Python with Pillow) |
+| `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |
 
 ## Stack
