@@ -1,6 +1,6 @@
 // The play scene: the area the mage is in, drawn with a camera that follows him, under the HUD and any open
 // overlays. It owns the World and is the only thing that steps it. Each step it reads the controls, steps the
-// World (unless an overlay is open), and turns the events that come back into effects.
+// World (unless an overlay is open), and turns the events that come back into effects and sounds.
 import { assetData } from '../engine/assets';
 import { cell, sprite, view, H, TILE, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
@@ -22,6 +22,7 @@ import { BagOverlay } from './overlays/bag';
 import { OverlayStack } from './overlays/overlay';
 import { PauseOverlay } from './overlays/pause';
 import type { Scene } from './scene';
+import { SoundDirector } from './sound';
 import { kitColor, label } from './ui';
 import { drawFx, fxFromEvents } from './worldFx';
 
@@ -50,6 +51,8 @@ export class PlayScene implements Scene {
   /** Steps left of the fade up from black after changing area. */
   fade = 0;
   overlays = new OverlayStack();
+  /** Plays the sounds and music for what happens. Not part of the World. */
+  sound = new SoundDirector();
   /** The last few events, newest last, for the dev overlay and the dev hook. */
   recent: Array<{ step: number; event: GameEvent }> = [];
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
@@ -62,14 +65,17 @@ export class PlayScene implements Scene {
   /** One step with the given controls. Returns the World's events (none while an overlay is open). */
   step(controls: Controls): GameEvent[] {
     if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
+    if (controls.mute) this.sound.toggleMute();
     if (this.overlays.open) {
+      const before = this.overlays.count;
       // the bag key closes the bag screen it opened
       if (controls.bag && this.overlays.top instanceof BagOverlay) this.overlays.pop();
       else this.overlays.update(controls.ui);
+      this.sound.inMenu(this.world, controls.ui, this.overlays.count < before);
       return [];
     }
-    if (controls.pause) { this.overlays.push(new PauseOverlay()); return []; }
-    if (controls.bag) { this.overlays.push(new BagOverlay(this.world)); return []; }
+    if (controls.pause) { this.overlays.push(new PauseOverlay()); this.sound.menuOpened(this.world); return []; }
+    if (controls.bag) { this.overlays.push(new BagOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     const events = stepWorld(this.world, controls.intent);
     this.onEvents(events);
     stepFx(this.fx);
@@ -78,9 +84,10 @@ export class PlayScene implements Scene {
     return events;
   }
 
-  /** React to what the rules reported. Each stream adds its own line (sounds, notes, opening an overlay). */
+  /** React to what the rules reported. Each stream adds its own line (notes, opening an overlay). */
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.fx, events);
+    this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
     // a new area: nothing playing follows him there, and the screen comes up from black
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.fade = FADE_STEPS; }
