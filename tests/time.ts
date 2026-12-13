@@ -42,7 +42,8 @@ w.mage.hp = 40; w.mage.mana = 10;
 play(w, `${TO_BED}; clock 21:30`);
 assert.ok(nearBed(w));
 let events = play(w, 'sleep');
-assert.deepEqual(events, [
+// (other systems may answer the morning in the same step, as requests do by opening the day's)
+assert.deepEqual(events.filter(e => e.type === 'day-ended' || e.type === 'day-started'), [
   { type: 'day-ended', day: 1, reason: 'slept', minutes: 21 * 60 + 30, gold: 7, xp: 3 },
   { type: 'day-started', day: 2, late: false },
 ]);

@@ -26,7 +26,7 @@ const NIGHT = 21.25 * 60;
 const DRIFT_STEPS = 60 * 80;
 const FIREFLIES = 18;
 /** Where the logo twinkles, from its top-left corner. */
-const TWINKLES: Array<[x: number, y: number]> = [[70, 62], [176, 22], [262, 22], [352, 76], [196, 132], [120, 110], [26, 134], [362, 134]];
+const TWINKLES: Array<[x: number, y: number]> = [[52, 58], [184, 22], [222, 22], [150, 50], [366, 84], [200, 160], [120, 126], [28, 158], [378, 158]];
 
 export class TitleScene implements Scene {
   /** The town drawn behind the menu. Not the player's game: never stepped, never saved. */
@@ -132,7 +132,7 @@ export class TitleScene implements Scene {
     }
     // the logo bobs a pixel or two and twinkles, one star after another
     const logo = assetImage(LOGO), lw = logo?.width ?? 0;
-    const lx = mid - Math.round(lw / 2), ly = 22 + Math.round(Math.sin(t / 70) * 2);
+    const lx = mid - Math.round(lw / 2), ly = 16 + Math.round(Math.sin(t / 70) * 2);
     sprite(c, LOGO, lx, ly);
     TWINKLES.forEach(([x, y], i) => {
       const at = (t + i * 47) % 280;

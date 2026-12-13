@@ -18,6 +18,9 @@
 //   mana <n>             set the mage's mana (an edit)
 //   xp <n>               add XP (an edit; a rune unlocked by XP opens on the next step)
 //   hint <spell>         give the mage the hint for a spell, as a villager would (an edit)
+//   take <request>       take a request, as choosing its note on the board does (a press, like a key)
+//   deed <name>          report a deed a request waits for, as another system would (an edit)
+//   give <item> <n>      put items in the bag (an edit)
 //   set <path> <value>   write a number into the World, such as `set time.minutes 1080` (an edit, not a key)
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
@@ -28,6 +31,9 @@ import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { IDLE, type Intent } from '../game/intent';
 import { DAY_END, DAY_START } from '../game/time';
+import { addItem } from '../game/bag';
+import { requestRow } from '../game/data/requests';
+import { noteDeed } from '../game/requests';
 import { giveHint } from '../game/runes';
 import { stepWorld, type World } from '../game/world';
 
@@ -98,7 +104,10 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
     else if (cmd === 'xp') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.xp += n; } }); }
     else if (cmd === 'hint') { const id = a ?? ''; spellRow(id); ops.push({ kind: 'edit', run: w => { giveHint(w, [], id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, sleep, clock, face, tp, calm, area, day, mana, xp, hint, set)`);
+    else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
+    else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
+    else if (cmd === 'give') { const id = a ?? '', n = b === undefined ? 1 : num(b, line); ops.push({ kind: 'edit', run: w => { addItem(w.bag, id, n); } }); }
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, give, set)`);
   }
   return ops;
 }

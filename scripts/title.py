@@ -3,19 +3,18 @@
 
 usage: python3 scripts/title.py        (needs Pillow)
 
-The logo is a hanging wooden inn sign with a glowing rune ring behind it. The game's name is set in DejaVu Serif Bold
-(art-src/fonts/, a free licence) with a big capital, drawn without smoothing, filled like candlelight (cream through
+The logo is a hanging wooden inn sign with a glowing rune ring behind it. The game's name is hand-lettered: each letter is
+a few brush strokes written out below, with a big capital, thick stems, thin joins and curled feet, filled like candlelight (cream through
 honey to amber), inked in dark brown with a warm glow on the wood. Two lit lanterns hang under it, ivy grows over its
 corners and a cat sleeps on top. The smoke sheet is four 12px frames of a chimney puff. The sparkle sheet is four frames of a four-point
 star, 11px cells, used for the twinkles on the logo and the fireflies over the town.
 """
 import math
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'assets' / 'ui' / 'title'
-FONT = ROOT / 'art-src' / 'fonts' / 'DejaVuSerif-Bold.ttf'
 INK, NIGHT = (0, 0, 0), (22, 16, 48)
 CREAM, GOLD, AMBER = (255, 246, 230), (255, 227, 122), (255, 176, 72)
 VIOLET, DEEP, LILAC, CYAN = (124, 92, 214), (60, 40, 130), (196, 170, 255), (150, 240, 255)
@@ -40,22 +39,6 @@ def ramp(stops, k):
 
 def grow(mask, r):
     return mask.filter(ImageFilter.MaxFilter(r * 2 + 1))
-
-
-def text_mask(font, text, track=0):
-    """1-bit mask of the text, cropped."""
-    widths = [font.getlength(ch) for ch in text]
-    W = int(sum(widths) + track * len(text) + 40)
-    img = Image.new('L', (W, 200), 0)
-    d = ImageDraw.Draw(img)
-    d.fontmode = '1'
-    x = 10
-    for ch, w in zip(text, widths):
-        d.text((x, 40), ch, font=font, fill=255)
-        x += w + track
-    return img.crop(img.getbbox())
-
-
 
 
 
@@ -104,16 +87,67 @@ def star(d, x, y, r, colour):
 
 
 
+# --- the lettering -------------------------------------------------------------------------------------------
+# Every letter is drawn by hand as brush strokes: a stroke is a curve (two points for a line, four for a bend)
+# and the brush's radius at its start and end. Coordinates are pixels from the letter's left edge and up from
+# the line it stands on. Thick downstrokes, thin joins, round ends, a curl where a stroke leaves the line.
+T, M, F = 4.2, 3.0, 1.7   # brush radii: thick, middle, fine
+CURL = lambda x: [((x, 3), (x, -2.5), (x + 5, -2), (x + 8, 2.5), T, F)]             # a stroke's foot curling away
+FLAG = lambda x, y: [((x - 6, y - 2.5), (x - 3, y), (x - 1, y + 1), (x, y - 1), F, M)]  # the little lead-in at its top
+ARCH = lambda x: [((x, 19), (x + 7, 33), (x + 22, 34), (x + 22, 17), F, T), ((x + 22, 17), (x + 22, 3), T, T)] + CURL(x + 22)
+LETTERS = {
+    'S': (40, [((33, 45), (30, 62), (5, 61), (6, 44), F, T), ((6, 44), (8, 29), (35, 33), (34, 14), T, T + 0.6),
+               ((34, 14), (33, -5), (8, -4), (5, 12), T + 0.6, F), ((33, 45), (33, 45), T, T), ((5, 12), (5, 12), T - 0.4, T - 0.4)]),
+    'p': (33, FLAG(5, 30) + [((5, 30), (5, -17), T, T), ((0, -18), (11, -18), F, F),
+               ((5, 22), (12, 35), (29, 32), (28, 14), F, T), ((28, 14), (27, -3), (13, -4), (6, 5), T, F)]),
+    'e': (31, [((6, 15), (27, 18), F, M), ((27, 18), (28, 35), (4, 37), (4, 15), M, T), ((4, 15), (4, -5), (22, -4), (28, 7), T, F)]),
+    'l': (16, FLAG(5, 54) + [((5, 54), (5, 3), T, T)] + CURL(5)),
+    'L': (16, FLAG(5, 58) + [((5, 58), (5, 3), T, T)] + CURL(5)),
+    'h': (37, FLAG(5, 56) + [((5, 56), (5, 0), T, T), ((0, 0), (11, 0), F, F)] + ARCH(5)),
+    'a': (37, [((25, 23), (21, 35), (3, 35), (4, 14), F, T), ((4, 14), (5, -5), (21, -3), (26, 10), T, F), ((27, 31), (27, 3), T, T)] + CURL(27)),
+    'v': (32, [((-1, 30), (8, 30), F, F), ((3, 30), (15, 1), T, M), ((15, 1), (28, 30), F, M), ((23, 30), (32, 31), F, F)]),
+    'n': (37, FLAG(5, 30) + [((5, 30), (5, 0), T, T), ((0, 0), (11, 0), F, F)] + ARCH(5)),
+}
+# the word, with how far each letter is nudged up or down so the line is not ruler-straight
+WORD = [('S', 0), ('p', 1), ('e', -1), ('l', 0), ('L', 1), ('h', 0), ('a', -1), ('v', 1), ('e', 0), ('n', -1)]
+
+
+def brush(d, stroke, ox, base):
+    """Stamp round dabs along one stroke."""
+    *pts, r0, r1 = stroke
+    if len(pts) == 2:
+        pts = [pts[0], pts[0], pts[1], pts[1]]
+    n = 80
+    for i in range(n + 1):
+        t = i / n
+        k = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3]
+        x = ox + sum(k[j] * pts[j][0] for j in range(4))
+        y = base - sum(k[j] * pts[j][1] for j in range(4))
+        r = r0 + (r1 - r0) * t
+        d.ellipse((x - r, y - r, x + r, y + r), fill=255)
+
+
+def lettering():
+    """The word as a 1-bit mask, cropped."""
+    img = Image.new('L', (460, 120), 0)
+    d = ImageDraw.Draw(img)
+    d.fontmode = '1'
+    x = 12
+    for ch, lift in WORD:
+        w, strokes = LETTERS[ch]
+        for stroke in strokes:
+            brush(d, stroke, x, 76 - lift)
+        x += w + 5
+    img = img.point(lambda v: 255 if v >= 128 else 0)
+    return img.crop(img.getbbox())
+
+
 def logo():
-    big, rest = text_mask(ImageFont.truetype(str(FONT), 70), 'S'), text_mask(ImageFont.truetype(str(FONT), 48), 'pellhaven', 4)
-    # the p hangs below the line the other letters stand on
-    drop = rest.height - text_mask(ImageFont.truetype(str(FONT), 48), 'ellhaven', 4).height
-    m = Image.new('L', (big.width + 5 + rest.width, big.height + drop), 0)
-    m.paste(big, (0, 0)); m.paste(rest, (big.width + 5, big.height + drop - rest.height))
+    m = lettering()
     padx, top = 26, 34
-    W, H = m.width + padx * 2, m.height + 90
+    W, H = m.width + padx * 2, m.height + 82
     S = (W, H)
-    plank = (4, top, W - 5, top + m.height + 26)
+    plank = (4, top, W - 5, top + m.height + 18)
     cx, cy, r = W // 2, (plank[1] + plank[3]) // 2, (plank[3] - plank[1]) // 2 + 18
 
     # the rune ring, behind the sign: it shows above and below the plank
@@ -148,7 +182,7 @@ def logo():
         d.rectangle((x, y, x + 2, y + 2), fill=INK); d.point((x, y), (190, 190, 210))
 
     # the letters, glowing on the wood
-    mm = Image.new('L', S, 0); mm.paste(m, (padx, top + 13))
+    mm = Image.new('L', S, 0); mm.paste(m, (padx, top + 9))
     out = stack(S, ring, sign, layer(S, grow(mm, 3), (132, 72, 40)), layer(S, grow(mm, 2), EMBER), layer(S, grow(mm, 1), BARK, 0, 2),
                 layer(S, grow(mm, 1), BARK), fill(mm, [(0, CREAM), (0.3, GOLD), (0.7, HONEY), (1, AMBER)], 6))
     d = ImageDraw.Draw(out)

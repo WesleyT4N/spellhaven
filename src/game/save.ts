@@ -16,7 +16,7 @@ export const saveText = (world: World): string => JSON.stringify({ game: GAME, v
 
 /**
  * One step per version: UPGRADES[n] turns a version n World into version n + 1. Whoever bumps WORLD_VERSION adds
- * the step for the version they leave behind, or older saves are dropped. Saving began at version 5, so there is
+ * the step for the version they leave behind, or older saves are dropped. Saving began at version 6, so there is
  * nothing older to bring up yet.
  */
 const UPGRADES: Record<number, (world: Json) => void> = {};

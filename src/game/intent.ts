@@ -19,6 +19,8 @@ export interface Intent {
   /** Go to bed and sleep until morning. It only works next to a bed (see time.ts); the play scene sets it once the
    *  player has said yes at the bed. */
   sleep?: boolean;
+  /** A request id the mage takes this step (chosen on the request board). Left out on most steps. */
+  take?: string;
 }
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */

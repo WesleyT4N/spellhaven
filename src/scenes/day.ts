@@ -1,7 +1,8 @@
 // How the time of day looks: the colour the world is tinted and the clock in the corner of the HUD. Both read
 // world.time and hold no state. The colours are Claude's pick, not final art direction.
 import { H, view, type Ctx } from '../engine/gfx';
-import { clockText, DAY_END, daysToDefense, phaseOf } from '../game/time';
+import { clockText, DAY_END, phaseOf } from '../game/time';
+import { touchActive } from '../engine/input';
 import type { World } from '../game/world';
 import { icon, label, panel } from './ui';
 
@@ -38,7 +39,10 @@ export function drawDaylight(c: Ctx, minutes: number): void {
   c.restore();
 }
 
-const box = (): { x: number; y: number; w: number; h: number } => ({ x: view.w - 8 - 96, y: 8, w: 96, h: 42 });
+/** The clock sits top right, under the touch menu buttons when they are on screen. */
+const box = (): { x: number; y: number; w: number; h: number } => ({ x: view.w - 8 - 96, y: touchActive() ? 44 : 8, w: 96, h: 42 });
+/** Where the clock panel ends, for what the HUD lists under it. */
+export const clockBottom = (): number => { const b = box(); return b.y + b.h; };
 
 /** The clock panel, top right. */
 export function drawClock(c: Ctx, world: World): void {
@@ -48,10 +52,9 @@ export function drawClock(c: Ctx, world: World): void {
 }
 
 export function drawClockText(c: Ctx, world: World): void {
-  const b = box(), t = world.time, left = daysToDefense(t.day);
+  const b = box(), t = world.time;
   label(c, `Day ${t.day}`, b.x + b.w / 2, b.y + 19, { align: 'center' });
   // the last hour before 1 AM is written in red: bed, or pass out
   label(c, clockText(t.minutes, 10), b.x + b.w / 2 + (phaseOf(t.minutes) === 'night' ? 6 : 0), b.y + 34,
     { align: 'center', color: t.minutes >= DAY_END - 60 ? 'hp' : 'text_muted' });
-  label(c, left === 0 ? 'Defense night tonight' : `Defense night in ${left} day${left === 1 ? '' : 's'}`, view.w - 10, b.y + b.h + 13, { align: 'right', outline: true, size: 14 });
 }

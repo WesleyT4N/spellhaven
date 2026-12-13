@@ -14,7 +14,7 @@ import { plantRow } from '../game/data/plants';
 import { spellRow } from '../game/data/spells';
 import { VILLAGERS } from '../game/data/villagers';
 import { eventsOf, type GameEvent } from '../game/events';
-import { followFx, stepFx, type Fx } from '../game/fx';
+import { followFx, spawnFx, stepFx, type Fx } from '../game/fx';
 import { HIT_FEEL, isDown, liveSteps } from '../game/hitFeel';
 import { BED_USE } from '../game/time';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
@@ -34,7 +34,9 @@ import { SleepOverlay } from './overlays/sleep';
 import { saveGame } from './saving';
 import { setScene, type Scene } from './scene';
 import { TitleScene } from './title';
+import { BoardOverlay, RequestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
+import { drawObstacle, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
 import { SoundDirector } from './sound';
 import { kitColor, label } from './ui';
 import { drawFx, fxFromEvents } from './worldFx';
@@ -60,6 +62,8 @@ interface VillagerSheet {
   walk: { file: string; frames: number; fps: number };
 }
 
+/** The words before a request's title in the talk box, by what the villager is saying about it. */
+const TALK_TAG = { ask: 'New request', remind: 'Request', thanks: 'Request done', sorry: 'Request spoiled' } as const;
 /** Monsters are one 48px frame each for now, with their feet at this point. */
 const STANDEE_FOOT = { x: 24, y: 43 };
 /** How many steps the screen takes to come up from black after walking into another area. */
@@ -91,6 +95,8 @@ export class PlayScene implements Scene {
   private showDebug = false;
   /** The player said yes at the bed: the next step's intent asks to sleep. */
   private wantSleep = false;
+  /** Requests chosen on the board, waiting to be pressed: one goes into each step's intent (looks to the rules like a key). */
+  private takes: string[] = [];
   /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
   private shuffling: 'forward' | 'strafe' | null = null;
 
@@ -110,6 +116,9 @@ export class PlayScene implements Scene {
       if (controls.bag && this.overlays.top instanceof BagOverlay) this.overlays.pop();
       // and the grimoire key the grimoire
       else if (controls.grimoire && this.overlays.top instanceof GrimoireOverlay) this.overlays.pop();
+      // and the requests key the request log; from the board it opens the log on top
+      else if (controls.requests && this.overlays.top instanceof RequestLogOverlay) this.overlays.pop();
+      else if (controls.requests && this.overlays.top instanceof BoardOverlay) this.overlays.push(new RequestLogOverlay(this.world));
       else this.overlays.update(controls.ui);
       this.sound.inMenu(this.world, controls.ui, this.overlays.count < before);
       return [];
@@ -117,9 +126,11 @@ export class PlayScene implements Scene {
     if (controls.pause) { this.overlays.push(new PauseOverlay(() => this.quit())); this.sound.menuOpened(this.world); return []; }
     if (controls.bag) { this.overlays.push(new BagOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
+    if (controls.requests) { this.overlays.push(new RequestLogOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
-    const intent = this.wantSleep ? { ...controls.intent, sleep: true } : controls.intent;
+    const take = this.takes.shift();
+    const intent = { ...controls.intent, ...(take ? { take } : {}), ...(this.wantSleep ? { sleep: true } : {}) };
     this.wantSleep = false;
     const events = stepWorld(this.world, intent);
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
@@ -155,7 +166,10 @@ export class PlayScene implements Scene {
     toastsFromEvents(this.toasts, events);
     // a new area: nothing playing follows him there, and the screen comes up from black
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.fade = FADE_STEPS; }
-    for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line)); // C
+    for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? `${TALK_TAG[e.about]}: ${requestTitle(e.request)}` : undefined)); // C
+    // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
+    if (events.some(e => e.type === 'interact' && e.use === 'board')) { this.overlays.push(new BoardOverlay(this.world, id => this.takes.push(id))); this.sound.menuOpened(this.world); }
+    for (const e of eventsOf(events, 'request-cleared')) spawnFx(this.fx, 'death-puff', e.x, e.y);
     for (const event of events) this.recent.push({ step: this.world.step, event });
     if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
     this.onDayEvents(events);
@@ -215,11 +229,13 @@ export class PlayScene implements Scene {
       if (t === world.mage) this.feel.actor(c, world.mage, g => this.drawMage(g));
       else if ('sprite' in t) sprite(c, this.propSprite(t), t.x - t.foot.x, t.y - t.foot.y);
       else if (t.kind === 'monster') drawMonster(c, world, t, this.feel);
+      else if (t.kind === 'obstacle') this.feel.actor(c, t, g => drawObstacle(g, t));
       else this.feel.actor(c, t, g => this.drawStandee(g, t));
     }
     drawFx(c, this.fx, shots, 'front');
     drawSpits(c, world);
     drawNotes(c, this.notes);
+    drawRequestMarks(c, world);
     if (this.showDebug) this.drawSolids(c);
     c.restore();
   }
@@ -244,7 +260,7 @@ export class PlayScene implements Scene {
 
   /** A gathering spot shows its plant, or what is left while it grows back. Anything else has one sprite. */
   private propSprite(p: Prop): string {
-    if (!p.plant) return p.sprite;
+    if (!p.plant) return stagedSprite(this.world, this.world.mage.area, p);
     const row = plantRow(p.plant);
     return ripe(this.world, this.world.mage.area, p) ? row.sprite : row.picked;
   }
