@@ -13,7 +13,7 @@ npm install
 npm run dev        # then open the address it prints
 ```
 
-Walk with WASD or the arrow keys. Press one or two runes with 1, 2, 3 and 4 (fire, water, earth, and wind once it is unlocked), in any order, and cast what they make with Space; the spell goes the way the mage faces, and he can only shuffle until it has gone off. Space again repeats it. G opens the grimoire, which lists the spells found so far. E interacts with what is in front of the mage (nothing answers yet) and Esc pauses. On a touch screen, drag on the left half to walk, tap a rune in the bar to press it and tap the right half to cast; the grimoire, interacting and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events.
+Walk with WASD or the arrow keys. Press one or two runes with 1, 2, 3 and 4 (fire, water, earth, and wind once it is unlocked), in any order, and cast what they make with Space; the spell goes the way the mage faces, and he can only shuffle until it has gone off. Space again repeats it. G opens the grimoire, which lists the spells found so far. E interacts with what is in front of the mage: it picks herbs and redcaps in the forest, which is east along the town's road. B opens the bag and Esc pauses. On a touch screen, drag on the left half to walk, tap a rune in the bar to press it and tap the right half to cast; the grimoire, interacting, the bag and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events.
 
 | Command | What it does |
 | --- | --- |
@@ -21,7 +21,7 @@ Walk with WASD or the arrow keys. Press one or two runes with 1, 2, 3 and 4 (fir
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run typecheck` | Type-check the game, the tests and the scripts |
-| `npm test` | The rules in Node: areas, mage, spells, runes, the world, the content tables, and property tests |
+| `npm test` | The rules in Node: areas, mage, spells, runes, the world, the forest and gathering, the content tables, and property tests |
 | `npm run test:e2e` | The dev build in a headless browser (run `npm run build` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |

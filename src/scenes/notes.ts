@@ -1,43 +1,46 @@
-// Notes: short lines of text that appear at the top of the screen for a moment when something worth telling the
-// player happens (a fizzle, a new spell, a rune unlocking). The list belongs to the play scene, like the effects:
-// it is not part of the World and is not saved. Another system adds its own lines to noteFor.
-import { view, type Ctx } from '../engine/gfx';
-import { STEP_HZ } from '../game/clock';
-import { RUNES } from '../game/data/runes';
-import { spellRow } from '../game/data/spells';
+// Pickup notes: the small "+2 Herb" that floats up from a gathering spot. Looks only: the play scene owns the
+// list, and it is not part of the World or saved.
+import type { Ctx } from '../engine/gfx';
+import { ITEMS } from '../game/data/items';
 import type { GameEvent } from '../game/events';
-import { label } from './ui';
+import { icon, label } from './ui';
 
-export interface Note { text: string; t: number }
-
-/** How long a note stays, in steps, and the most shown at once. */
-const NOTE_STEPS = 3 * STEP_HZ, MAX_NOTES = 3;
-
-/** The line an event puts on screen, if any. */
-export function noteFor(e: GameEvent): string | null {
-  if (e.type === 'spell-fizzled') return e.reason === 'empty' ? 'Press a rune first, then cast.' : e.reason === 'mana' ? 'Not enough mana.' : 'The runes fizzle. That combination does nothing.';
-  if (e.type === 'spell-discovered') return `New spell: ${spellRow(e.spell).name}. It is in your grimoire.`;
-  if (e.type === 'spell-hinted') return 'A hint was written in your grimoire.';
-  if (e.type === 'rune-locked') return 'That rune is still dark.';
-  if (e.type === 'rune-unlocked') return `A new rune wakes: ${RUNES.find(r => r.id === e.rune)?.name ?? e.rune}.`;
-  return null;
+export interface Note {
+  text: string;
+  /** UI kit sprite drawn to the left of the text. */
+  icon: string;
+  /** Where it started, in map pixels. */
+  x: number; y: number;
+  /** Steps it has been showing. */
+  t: number;
 }
 
+/** How long a note shows, and how far it rises in that time. */
+export const NOTE_STEPS = 60, NOTE_RISE = 18;
+
+/** Start the notes a step's events call for. */
 export function notesFromEvents(list: Note[], events: readonly GameEvent[]): void {
   for (const e of events) {
-    const text = noteFor(e);
-    if (!text) continue;
-    // the same line again restarts its clock rather than stacking up
-    const same = list.find(n => n.text === text);
-    if (same) same.t = 0; else list.push({ text, t: 0 });
+    if (e.type !== 'gathered') continue;
+    const row = ITEMS.find(i => i.id === e.item);
+    if (row) list.push({ text: `+${e.count} ${row.name}`, icon: row.icon, x: e.x, y: e.y - 22, t: 0 });
   }
-  if (list.length > MAX_NOTES) list.splice(0, list.length - MAX_NOTES);
 }
 
+/** Age every note one step and drop the finished ones. */
 export function stepNotes(list: Note[]): void {
-  for (let i = list.length - 1; i >= 0; i--) if (++list[i].t >= NOTE_STEPS) list.splice(i, 1);
+  for (const n of list) n.t++;
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].t >= NOTE_STEPS) list.splice(i, 1);
 }
 
+const rise = (n: Note): number => Math.round(NOTE_RISE * Math.min(1, n.t / (NOTE_STEPS * 0.6)));
+
+/** The icons, in map pixels (call inside the camera transform). */
 export function drawNotes(c: Ctx, list: readonly Note[]): void {
-  list.forEach((n, i) => label(c, n.text, view.w / 2, 70 + i * 16, { align: 'center', outline: true }));
+  for (const n of list) icon(c, n.icon, n.x - 26, n.y - rise(n) - 9);
+}
+
+/** The words, in screen pixels: `cam` is the top-left corner of the screen in map pixels. */
+export function drawNotesText(c: Ctx, list: readonly Note[], cam: { x: number; y: number }): void {
+  for (const n of list) label(c, n.text, n.x - 13 - cam.x, n.y - rise(n) - cam.y, { outline: true });
 }

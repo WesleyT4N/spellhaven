@@ -22,6 +22,8 @@ export interface Controls {
   ui: UiInput;
   /** The pause key was pressed. */
   pause: boolean;
+  /** The bag key was pressed. */
+  bag: boolean;
   /** The dev overlay key was pressed. */
   debug: boolean;
   /** The grimoire key was pressed. */
@@ -54,6 +56,7 @@ export function readControls(): Controls {
       tap,
     },
     pause: wasPressed('Escape'),
+    bag: wasPressed('KeyB'),
     debug: wasPressed('Backquote'),
     grimoire: wasPressed('KeyG'),
   };

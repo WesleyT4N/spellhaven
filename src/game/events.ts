@@ -32,10 +32,11 @@ export type GameEvent =
   | { type: 'rune-unlocked'; rune: string }
   | { type: 'spell-fizzled'; actor: string; reason: FizzleReason; combo: string[]; x: number; y: number }
   | { type: 'spell-discovered'; spell: string }
-  | { type: 'spell-hinted'; spell: string };
+  | { type: 'spell-hinted'; spell: string }
   // day loop and save (stream B)
   // villagers and talk (stream C)
   // forest and gathering (stream D)
+  | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number };
   // monsters and hit feel (stream E)
   // requests and rewards (stream G)
   // alchemy, repair and store (stream H)
