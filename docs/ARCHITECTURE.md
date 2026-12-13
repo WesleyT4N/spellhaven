@@ -12,6 +12,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [The World and the step](#the-world-and-the-step)
 - [Events](#events)
 - [Areas](#areas)
+- [The forest, the bag and gathering](#the-forest-the-bag-and-gathering)
 - [Actors and the mage](#actors-and-the-mage)
 - [Villagers and talk](#villagers-and-talk)
 - [Spells and the effect pipeline](#spells-and-the-effect-pipeline)
@@ -37,7 +38,7 @@ flowchart LR
   rules -- "events" --> scene
   subgraph rules ["Rules (game/), no drawing, no DOM"]
     world["World<br/>world.ts"]
-    systems["mage, spells, effects,<br/>one file per system"]
+    systems["mage, spells, effects, bag,<br/>one file per system"]
     areas["Areas<br/>area.ts, areas/"]
     data["Content tables<br/>data/"]
     systems --> world
@@ -79,14 +80,13 @@ flowchart LR
 | `src/game/world.ts` | The `World` type, `newWorld()`, `stepWorld()` with the step order, interacting and exits |
 | `src/game/events.ts`, `intent.ts`, `clock.ts`, `rng.ts` | The event list, the `Intent`, the step rate, seeded random numbers |
 | `src/game/actors.ts`, `mage.ts` | The shared actor shape with HP; the mage |
-| `src/game/area.ts`, `areas/` | The `Area` type, ground, collision and exits; `areas/town.ts` is the town as data and `areas/index.ts` lists every area |
+| `src/game/area.ts`, `areas/` | The `Area` type, ground, collision and exits; `areas/town.ts` and `areas/forest.ts` are the two maps as data and `areas/index.ts` lists every area |
 | `src/game/spells.ts`, `effects.ts`, `fx.ts` | What a cast does; the one effect pipeline; effect-sheet frame maths |
-| `src/game/progress.ts`, `bag.ts` | Gold, XP, unlocks and `grant()`; item stacks |
-| `src/game/villagers.ts` | Villagers: their routes through the day, talking, friendship, injury and death |
-| `src/game/time.ts`, `monsters.ts`, `requests.ts`, `tower.ts`, `defense.ts` | One file per system still to be built. Each holds its slot of the World and its line in the step order, and does nothing yet beyond placing monsters |
-| `src/game/data/` | Content tables: `runes`, `spells`, `items`, `monsters`, `villagers`, `requests`, `recipes`, `wards` |
-| `src/scenes/` | `scene.ts` (the `Scene` interface), `play.ts` (the play scene and camera), `hud.ts`, `controls.ts` (keys and touch to `Intent`), `worldFx.ts` (events to effects), `ui.ts` (parchment drawing helpers) |
-| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `talk.ts` (the talk box) |
+| `src/game/progress.ts`, `bag.ts` | Gold, XP, unlocks and `grant()`; item stacks, gathering spots and what was gathered this trip |
+| `src/game/time.ts`, `villagers.ts`, `monsters.ts`, `requests.ts`, `tower.ts`, `defense.ts` | One file per system still to be built. Each holds its slot of the World and its line in the step order, and does nothing yet beyond placing villagers and monsters |
+| `src/game/data/` | Content tables: `runes`, `spells`, `items`, `plants`, `monsters`, `villagers`, `requests`, `recipes`, `wards` |
+| `src/scenes/` | `scene.ts` (the `Scene` interface), `play.ts` (the play scene and camera), `hud.ts`, `controls.ts` (keys and touch to `Intent`), `worldFx.ts` (events to effects), `notes.ts` (pickup notes), `ui.ts` (parchment drawing helpers) |
+| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `bag.ts` (the bag screen) |
 | `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, touch, taps) |
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
 | `assets/` | Art, UI kit and fonts as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
@@ -137,9 +137,9 @@ The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide 
 | --- | --- | --- |
 | `version`, `step`, `rng` | Save version, steps played, the random number state | `world.ts`, `rng.ts` |
 | `mage` | An actor plus the area he is in, mana, and the cast in progress | `mage.ts` |
-| `areas[id]` | Per area: the villagers and monsters standing there, and a per-prop state record nothing writes yet | `world.ts` (`AreaState`) |
+| `areas[id]` | Per area: the villagers and monsters standing there, and a per-prop state record, where a gathering spot keeps the day it was picked | `world.ts` (`AreaState`) |
 | `spells` | The selected stand-in spell and the shots in flight | `spells.ts` |
-| `progress`, `bag` | Gold, XP, unlock flags; item counts | `progress.ts`, `bag.ts` |
+| `progress`, `bag` | Gold, XP, unlock flags; item counts, and how many of them were gathered on this trip out of town | `progress.ts`, `bag.ts` |
 | `time` | Day 1, 6 AM. The clock does not run yet | `time.ts` |
 | `villagers` | The day the villagers last saw, and per villager: friendship points, what they have said, where they are on their route, and whether they have died | `villagers.ts` |
 | `monsters`, `requests`, `tower`, `defense` | Empty slots | The file of the same name |
@@ -154,11 +154,10 @@ flowchart TD
   t["stepTime<br/>the clock (does nothing yet)"] --> r["readRunes<br/>rune keys pick a stand-in spell"]
   r --> m["stepMage<br/>walk, start or finish a cast"]
   m --> s["stepSpells<br/>finished casts go off, shots move and land"]
-  s --> v["stepVillagers<br/>deaths, the morning's rest, walking their routes"]
-  v --> n["stepMonsters, stepDefense<br/>(do nothing yet)"]
-  n --> x["stepInteract<br/>what the interact key reached"]
-  x --> k["stepTalk<br/>a villager it reached says a line"]
-  k --> q["stepBag, stepRequests, stepTower<br/>(do nothing yet)"]
+  s --> v["stepVillagers, stepMonsters, stepDefense<br/>(do nothing yet)"]
+  v --> x["stepInteract<br/>what the interact key reached"]
+  x --> g["stepBag<br/>picks the gathering spot interact reached"]
+  g --> q["stepRequests, stepTower<br/>(do nothing yet)"]
   q --> e["stepExits<br/>walking into another area"]
   e --> d["remove actors at zero HP"]
   d --> out["events for this step"]
@@ -182,10 +181,11 @@ Only the area the mage is in is stepped. Rules must use the World's own random n
 | `friendship` | A villager's friendship points changed |
 | `area-changed` | The mage walked through an exit |
 | `granted` | `grant()` paid out a reward |
+| `gathered` | A gathering spot was picked (same step as its `interact` and `granted`) |
 
 ## Areas
 
-`src/game/area.ts` defines an `Area`: one map the mage can walk on. It is fixed data and is never saved. `src/game/areas/town.ts` is the town, a 40 by 24 tile map (1280 by 768 map pixels), and `areas/index.ts` lists every area by id. The town's layout and collision boxes are stand-ins.
+`src/game/area.ts` defines an `Area`: one map the mage can walk on. It is fixed data and is never saved. `src/game/areas/town.ts` is the town and `areas/forest.ts` the forest, each a 40 by 24 tile map (1280 by 768 map pixels), and `areas/index.ts` lists every area by id. Both layouts and their collision boxes are stand-ins.
 
 Terrain is stored on the tile corners, and each tile is picked from a 16-tile atlas by which of its four corners are that terrain (corner tiles, also called Wang tiles): index = NW×1 + NE×2 + SW×4 + SE×8. Each atlas blends one terrain with grass, so different terrains need a strip of grass between them. `tests/area.ts` checks this for every area.
 
@@ -195,14 +195,47 @@ flowchart LR
   corners --> tileAt["tileAt(area, tx, ty)<br/>atlas + index 0..15"]
   tileAt --> ground["PlayScene.drawGround"]
   corners --> canStand["canStand(area, x, y, feet, others)<br/>map edge, water, solid props, living actors"]
-  props["area.props<br/>sprite, base point, solid box, use"] --> canStand
+  props["area.props<br/>sprite, base point, solid box, use, plant"] --> canStand
   canStand --> move["moveActor<br/>one axis at a time, so walkers slide along walls"]
   props --> propAt["propAt, blocksShot<br/>solid props and the edge stop a shot, water does not"]
   exits["area.exits<br/>a strip of ground, a target area and spot"] --> exitAt["exitAt"]
   spawns["area.spawns<br/>named spots, some naming a monster"] --> place["placeMonsters (monsters.ts)"]
 ```
 
-A `Prop` is something that stands still: a sprite, the point where it meets the ground, an optional `solid` box and an optional `use` name that the interact key reports. An `Exit` moves the mage to a spot in another area when his feet enter its strip; shots in flight are dropped. No area has an exit yet. `actorAt` finds the living actor at a point, which is how a shot finds its target.
+A `Prop` is something that stands still: a sprite, the point where it meets the ground, an optional `solid` box, an optional `use` name that the interact key reports, and an optional `plant` that makes it a gathering spot (next section). An `Exit` moves the mage to a spot in another area when his feet enter its strip; shots in flight are dropped. Exits come in pairs: the east end of the town's road leads to the west end of the forest's path and back. `tests/forest.ts` walks every area from its start and checks that each exit, spawn point and usable prop can be reached. `actorAt` finds the living actor at a point, which is how a shot finds its target.
+
+## The forest, the bag and gathering
+
+`src/game/areas/forest.ts` is the forest: forest floor thick with trees, grass clearings joined by a dirt path, a pond, and the placeholder monsters standing in the far clearing and the south grove. It is as big as the town, which is decided; its layout, where it joins the town and what grows there are stand-ins. The clearings and paths are painted by hand. The trees are placed by a rule: about half of the tiles that are all forest floor get an oak or a pine, chosen by a fixed hash of the tile, so they stand in the same places every time. A tree blocks only its trunk.
+
+`src/game/bag.ts` holds the bag and the gathering rule. A gathering spot is a `Prop` with `use: 'gather'` and a `plant`, a row of `data/plants.ts` saying which item it gives, how many, how many days it takes to grow back and its two sprites. Spots are not solid: the mage walks over them.
+
+```mermaid
+flowchart TD
+  key["interact pressed"] --> si["stepInteract<br/>reports interact (use: gather, the prop)"]
+  si --> sb["stepBag reads this step's interact events"]
+  sb --> ripe{"ripe?<br/>never picked, or day >= pickedDay + regrowDays"}
+  ripe -- no --> nothing["nothing happens"]
+  ripe -- yes --> count["count: min to max, from world.rng"]
+  count --> mark["areas[area].props[prop].pickedDay = time.day"]
+  mark --> grant["grant(): item into the bag, reports granted"]
+  grant --> trip["bag.trip[item] += count (outside the town)"]
+  trip --> ev["reports gathered (prop, plant, item, count, where)"]
+  ev --> note["PlayScene: a pickup note floats up,<br/>the spot draws its picked sprite"]
+  day["time.day moves on (the day loop)"] -. "makes it ripe again" .-> ripe
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> ripe
+  ripe --> growing: picked (gathered)
+  growing --> ripe: regrowDays later
+```
+
+- Nothing ticks to grow a spot back. `ripe(world, area, prop)` compares the day it was picked with the calendar, so whatever moves `world.time.day` grows the forest back. The day loop is not in yet, so in play a picked spot stays picked; the dev script's `day <n>` moves the calendar.
+- Everything gathered is paid out by `grant()`, like every other reward.
+- `bag.trip` counts what was gathered since the mage last left the town (`HOME`), for the knockout rule to read when it lands. It is never more than the bag holds: taking items out shrinks it, and a step in the town clears it.
+- Two rows today, both placeholders: a herb patch (1 or 2 herbs, back in 2 days) and a redcap cluster (1 redcap, back in 3 days). Nine herb patches grow in the clearings and eight redcap clusters under the trees.
 
 ## Actors and the mage
 
@@ -299,7 +332,8 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | --- | --- |
 | `runes.ts` | Fire, water, earth, wind, under the working names Ember, Tide, Root, Gale |
 | `spells.ts` | The three stand-in spells |
-| `items.ts` | Six placeholder items, each with a buy and a sell price |
+| `items.ts` | Six placeholder items, each with a buy and a sell price and a line for the bag screen |
+| `plants.ts` | What grows at a gathering spot: herb patch and redcap cluster |
 | `monsters.ts` | Bramble Imp, Capling, Lantern Shade, with placeholder numbers |
 | `villagers.ts` | The starting five: name, role, HP, the route from their daytime spot to their evening one, and their lines of talk |
 | `requests.ts`, `recipes.ts`, `wards.ts` | The row shapes only, no rows |
@@ -308,7 +342,7 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 
 `src/engine/input.ts` only tracks what is held, what was pressed since the last step, and where the screen was tapped. It knows nothing about the game. `main.ts` calls `endStep()` after every step, so a press is seen by exactly one step.
 
-`src/scenes/controls.ts` is the only file that knows which key does what. Once per step `readControls()` returns the `Intent` for the rules, a `UiInput` for the top overlay, and the pause and dev keys. No rule and no overlay knows whether a keyboard or a touch screen is in use.
+`src/scenes/controls.ts` is the only file that knows which key does what. Once per step `readControls()` returns the `Intent` for the rules, a `UiInput` for the top overlay, and the pause, bag and dev keys. No rule and no overlay knows whether a keyboard or a touch screen is in use.
 
 | Input | Keyboard | Touch |
 | --- | --- | --- |
@@ -317,6 +351,7 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Rune slots (pick a stand-in spell for now) | 1, 2, 3, 4 | Not in yet |
 | Interact: talk to a villager, use a prop | E | Not in yet |
 | Quick items, saved combination | Q and F, R. In the `Intent`, read by nothing yet | Not in yet |
+| Bag screen | B, and B or Esc to close it | Not in yet (tapping outside it closes it) |
 | Pause | Esc | Not in yet |
 | In a menu | WASD or arrows, Enter or Space or E to confirm, Esc to go back | Tap |
 | Dev overlay (dev build) | ` | |
@@ -333,12 +368,14 @@ flowchart TD
   o -- yes --> top["top overlay.update(ui)<br/>the World waits"]
   o -- no --> p{"pause pressed?"}
   p -- yes --> push["push PauseOverlay"]
-  p -- no --> step["stepWorld(world, intent)"]
-  step --> ev["onEvents: start effects,<br/>keep the last few for the dev overlay"]
-  ev --> fx["stepFx"]
+  p -- no --> b{"bag pressed?"}
+  b -- yes --> pushb["push BagOverlay"]
+  b -- no --> step["stepWorld(world, intent)"]
+  step --> ev["onEvents: start effects and pickup notes,<br/>start the fade on a new area,<br/>keep the last few for the dev overlay"]
+  ev --> fx["stepFx, stepNotes"]
 ```
 
-Overlays (`src/scenes/overlays/`) are the menus that open over the play scene. They stack: the top one takes the input, and while any is open the World is not stepped and effects freeze. An overlay returns `'close'` from `update` to be popped. Every open overlay's sprites are drawn, bottom to top, and only the top one's text. The pause menu is the pattern for the rest: it works by key and by tap. The talk box (`talk.ts`) is pushed by the play scene when the rules report a `talk` event. It shows the villager's standing frame as a portrait, their name, role and hearts, and types the line out; confirm or a tap shows the whole line, then closes the box, and cancel closes it at once.
+Overlays (`src/scenes/overlays/`) are the menus that open over the play scene. They stack: the top one takes the input, and while any is open the World is not stepped and effects freeze. An overlay returns `'close'` from `update` to be popped. Every open overlay's sprites are drawn, bottom to top, and only the top one's text. The pause menu is the pattern for the rest: it works by key and by tap. The bag screen (`overlays/bag.ts`) shows every stack in the bag on a 6 by 4 grid, in item-table order, with the chosen item's name, count, description and sell price beside it. It only shows the bag: using, dropping and selling arrive with the systems that need them. The bag key closes it as well as Esc.
 
 Draw order, back to front:
 
@@ -347,13 +384,15 @@ flowchart LR
   g["Ground tiles<br/>the visible ones only"] --> b["Effects marked behind"]
   b --> t["Props, actors and the mage<br/>sorted by ground line y"]
   t --> f["Effects marked front,<br/>shots in flight"]
-  f --> d["Dev overlay boxes<br/>dev build only"]
-  d --> h["HUD sprites<br/>screen space"]
+  f --> n["Pickup note icons"]
+  n --> d["Dev overlay boxes<br/>dev build only"]
+  d --> fade["Fade from black<br/>after a new area"]
+  fade --> h["HUD sprites<br/>screen space"]
   h --> ov["Overlays"]
   ov --> x["Text<br/>drawText, on the real canvas"]
 ```
 
-Sorting by ground line is what lets the mage walk behind a hut and in front of it. A villager or monster that has lost HP gets a small bar over its head. Villagers have one frame of art, so a walking villager slides along with a one-pixel bob as a stand-in for a walk animation. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the three stand-in spell slots bottom middle, the touch stick and cast button once a touch has been seen, and a key hint line. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
+Sorting by ground line is what lets the mage walk behind a hut and in front of it. A gathering spot draws its plant's sprite, or its picked sprite while it grows back. Walking into another area switches at once in the rules; the scene then brings the screen up from black over 24 steps and drops the effects and notes that were playing. A pickup note (`scenes/notes.ts`) is the item's icon and "+2 Herb" floating up from a spot for a second; like effects, notes belong to the scene and are not saved. A villager or monster that has lost HP gets a small bar over its head. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the three stand-in spell slots bottom middle, the touch stick and cast button once a touch has been seen, and a key hint line. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
 
 ## Where each system plugs in
 
@@ -363,8 +402,8 @@ The systems still to be built each have a file, a slot in the World and a line i
 | --- | --- | --- | --- |
 | Runes and spells | `spells.ts` (`world.spells`), `readRunes` and `stepSpells` | `data/runes.ts`, `data/spells.ts` | `effects.ts` for a new tag or effect field |
 | Day loop and save | `time.ts` (`world.time`), `stepTime` | | A save is `JSON.stringify(world)`; storage goes in `src/engine/` |
-| Villagers and talk (built, see [its section](#villagers-and-talk)) | `villagers.ts` (`world.villagers`), `stepVillagers`, `stepTalk` | `data/villagers.ts` | `overlays/talk.ts`, opened from the `talk` event |
-| Forest and gathering | `bag.ts` (`world.bag`), `stepBag` | `data/items.ts` | A new file in `areas/` and one line in `areas/index.ts`; exits join areas |
+| Villagers and talk | `villagers.ts` (`world.villagers`), `stepVillagers` | `data/villagers.ts` | An overlay opened from the `interact` event |
+| Forest and gathering (in) | `bag.ts` (`world.bag`), `stepBag` | `data/items.ts`, `data/plants.ts` | A new area is a file in `areas/` and one line in `areas/index.ts`; exits join areas. A new gathering spot is a prop with a `plant` |
 | Monsters and hit feel | `monsters.ts` (`world.monsters`), `stepMonsters`, and the marked hit-pause line at the top of `stepWorld` | `data/monsters.ts` | Monster hits go through `landEffect` |
 | Sound | None: it reacts to events in `PlayScene.onEvents` | | `src/engine/` for playback |
 | Requests and rewards | `requests.ts` (`world.requests`), `stepRequests`, which runs after everything it watches | `data/requests.ts` | `grant()` in `progress.ts` pays out |
@@ -376,7 +415,7 @@ A new event is one line in the `GameEvent` union. A new overlay is one file in `
 
 ## Verification tools
 
-Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `rune <n>`, `interact`, and the edits `face <dir>`, `tp <tx> <ty>` and `set <path> <number>` (which writes a number into the World, as in `set time.minutes 1080` to make it evening). Sixty steps are one second.
+Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `rune <n>`, `interact`, and the edits `face <dir>`, `tp <tx> <ty>`, `area <id>` (put the mage where an area starts him) and `day <n>` (move the calendar on). Sixty steps are one second.
 
 ```mermaid
 flowchart LR
@@ -396,11 +435,11 @@ flowchart LR
 | --- | --- |
 | `play(world, text)` | Writing a test as a short script and asserting on the events and the World |
 | `npm run sim -- "<script>"` | The rules alone, from a terminal: prints each event with its step and a one-line summary. `--map` prints the area as text, `--json` the World, `--seed n` picks the seed |
-| `npm run drive -- "<script>"` | The real dev build in a headless browser, with the game's clock stopped so every run is the same. Adds `shot <name>` (saves `shots/<name>.png`), `state`, `map`, `pause`, `ui <confirm, cancel, up, down, left, right>`, `tap <x> <y>` and `debug`. Needs `npm run build` first |
-| `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `ui(input)`, `overlays()`, `fx()` |
+| `npm run drive -- "<script>"` | The real dev build in a headless browser, with the game's clock stopped so every run is the same. Adds `shot <name>` (saves `shots/<name>.png`), `state`, `map`, `pause`, `bag`, `ui <confirm, cancel, up, down, left, right>`, `tap <x> <y>` and `debug`. Needs `npm run build` first |
+| `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `bag()`, `ui(input)`, `overlays()`, `fx()`, `notes()` |
 | The dev overlay (` key, dev build) | Collision boxes, exits and feet drawn over the world, plus where the game is and the last eight events |
 
-The player build has none of the hook. `src/dev/ascii.ts` holds the text map and the one-line summary.
+The player build has none of the hook. `src/dev/ascii.ts` holds the text map and the one-line summary. On the map `g` is a gathering spot that can be picked and `,` one that is growing back; the summary ends with the day and what is in the bag.
 
 ## Build and publish
 
@@ -425,10 +464,10 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/mage.ts` | Walk speed straight and diagonal, facing, the cast root and its two events, sliding along the well, a villager in the way |
 | `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
-| `tests/villagers.ts` | Every route leg is clear of props and water and every line fits the talk box. Standing at work by day, walking home in the evening and back, turning round mid-leg, waiting for the mage, a new morning (everyone in place, never on top of the mage, the hurt rest), staying home while hurt and the heal spell ending it, which line is said when, the daily friendship, hearts, death |
-| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files) |
+| `tests/forest.ts` | The forest is as big as the town. In every area each exit, spawn point and usable prop can be walked to, and exits come in pairs. Walking the road to the forest and back, picking a herb and a redcap, a picked spot giving nothing until its day, the trip count, a save round trip with picked spots, the bag screen's stacks, moves and closing |
+| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants) |
 | `tests/properties.ts` | Property tests, below |
-| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, talking to a villager opens the talk box and confirm closes it, real key presses walk and pause |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, real key presses walk, pause and open the bag |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
 
@@ -443,6 +482,8 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 | Left alone, every living villager ends up at the spot the hour and their health call for | Random sessions, then a random hour |
 | Friendship matches a simple model, stays between zero and five hearts, and is reported exactly when it changes | Random gains and losses |
 | A shot fired from anywhere bursts exactly once, within its range, and lands an effect only if it hit something | Random spots and facings |
+| Walking between areas, the mage always arrives somewhere he can stand and not on an exit, each change is reported once, and no shot follows him | Random sessions starting at every doorway |
+| A gathering spot pays out exactly when it is ripe, through `grant`, with a count its row allows; it grows back on its day and picking one never changes another; the bag holds exactly what the events say, through saves and items taken out; the trip is never more than the bag and ends at home | Random runs of picking, nights, saves and selling over every spot |
 | HP never leaves its bar, `hurt` and `mend` report exactly what changed, the dead stay dead. Damage only crosses teams, healing does not, each death is reported once, and the hurt and healed events add up to the HP | Random amounts and random effects |
 | Effects always show a frame their sheet has. Random numbers stay in range and replay from their seed. The bag never goes below nothing and matches a simple model | Random inputs |
 
@@ -450,4 +491,4 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking around, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, anything that hurts the mage, the day cycle (so villagers only change spots when a test or the dev script moves the clock), requests offered and handed in through talk, walk animations and portraits for villagers, monster behaviour, a second area, the bag's uses, alchemy, the tower, the defense night, saving to the browser, sound, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, anything that hurts the mage, the day cycle, villager and monster behaviour, using, dropping or selling what is in the bag, alchemy, the tower, the defense night, saving to the browser, sound, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.

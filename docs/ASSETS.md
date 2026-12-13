@@ -8,7 +8,8 @@ What art is in the repo, where it came from, and what is still a placeholder. Th
 | `assets/villagers/` | The starting five, facing south only: Maren, Tobin, Isolde, Wick, Old Fen | One frame each, also used as the portrait in the talk box. No other directions, walk animation or portrait art yet, so a walking villager slides with a one-pixel bob. |
 | `assets/monsters/` | Bramble Imp, Capling, Lantern Shade, facing south only | The three monsters are confirmed. One frame each, standing still. |
 | `assets/tiles/` | Four 16-tile terrain atlases (32px): dirt, cobble, water, forest floor, each blended with grass | Built by `scripts/tiles.py` from the previews in `art-src/tiles/`. Four tiles per atlas are derived, see below. |
-| `assets/props/` | Tower, hut, tree, well, request board | In use. |
+| `assets/props/` | Tower, hut, tree, well, request board; and for the forest a pine, bush, rock, stump and signpost | In use. The five forest props are PixelLab images made with the palette of the existing art, Claude's pick and not reviewed yet. |
+| `assets/plants/` | Gathering spots, 32px: `herb.png` and `shroom.png` (ready to pick), `herb-picked.png` and `shroom-picked.png` (growing back) | In use. PixelLab images with the same palette. Placeholders: what grows in the forest is not decided. |
 | `assets/ui/kit/`, `assets/ui/kit.json` | The 49-sprite wood and parchment UI kit, with sizes, 9-slice margins, colours and fonts | The style is decided. The rune names and icons (Ember, Tide, Root, Gale) are placeholders. |
 | `assets/ui/fonts/` | Jersey 10 and Silkscreen | SIL Open Font License. |
 | `assets/fx/` | Eight spell effect sheets with no character drawn in, and `effects.json` (frame size, count, columns, fps, loop, anchor point, layer): rune cast circle (ground and motes), staff glow, fireball shot and impact, water sprinkle, heal ring and plus | Drawn in the game by three stand-in spells. The staff glow is not used yet (its staff-tip position is only known for the south-facing mage), and the heal's green body outline is meant to be drawn by the engine and is not yet. |
@@ -39,7 +40,7 @@ Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.t
 
 ## Derived terrain tiles
 
-PixelLab's full 16-tile sheets could not be downloaded when this was set up, only a 4 by 4 sample map of each tileset. That sample holds 12 of the 16 corner combinations. `scripts/tiles.py` makes the other four: two inner corners are mirror images of the two that exist, and the two diagonal tiles are stitched from quarters. The mirrored ones are used by the town map and look fine; the diagonals look rough, so the map avoids them (`tests/town.ts` checks). Swap in the real sheets when they can be downloaded.
+PixelLab's full 16-tile sheets could not be downloaded when this was set up, only a 4 by 4 sample map of each tileset. That sample holds 12 of the 16 corner combinations. `scripts/tiles.py` makes the other four: two inner corners are mirror images of the two that exist, and the two diagonal tiles are stitched from quarters. The mirrored ones are used by the town map and look fine; the diagonals look rough, so the maps avoid them (`tests/area.ts` checks). Swap in the real sheets when they can be downloaded.
 
 ## PixelLab ids
 
@@ -48,3 +49,4 @@ PixelLab's full 16-tile sheets could not be downloaded when this was set up, onl
 - Villagers: Maren `b409a1a7-3382-4249-9e13-8bbd3d3d9d71`, Tobin `d4c82b14-011f-4906-8485-25342f382d5f`, Isolde `d5332704-d5b6-412d-87f6-30208216fced`, Wick `d2c76e2f-f8c7-4e9f-be1e-40865d82916a`, Old Fen `e0fadc78-3a7f-4bcf-9a3e-6fe42ffe3d88`.
 - Monsters: Bramble Imp `d50b2077-064a-4837-b50d-f7988bddc54f`, Capling `62714706-3f46-44b9-a72c-3331540627da`, Lantern Shade `5d6a157d-3350-472d-b2e8-448bd24997c7`.
 - Tilesets (32px, chained on grass tile `cf85d77f-063d-45bd-9ca5-806e0bab831a`): grass and dirt `0a52b5ed-30dd-4832-bdaf-1896da66fc59`, grass and cobble `782640ef-8b64-425c-bd8a-9bfcb8339cce`, water and grass `c21a129b-e334-4439-bf74-646428661a47`, grass and forest floor `51c18e56-4c2f-4e39-bbb3-d9a57630c265`.
+- Forest props and plants (pixflux images, job ids): pine `1e1735ac-6d34-47ae-baa0-b86f2250adc3`, bush `4e495093-283a-4819-bc99-bfd1510fd22b`, rock `1d51444f-0d29-46e7-a6c1-c67cb697d7d5`, stump `eb1e162d-e5e4-4af1-90c7-8d408c61f46a`, signpost `812da67f-935d-40b5-a5a9-1544ba2b75b9`, herb `1641bd7d-06bf-44d9-8ad9-aa1e2d1efece`, picked herb `b9a290dc-21f1-4212-89d6-d1d5e1792845`, redcaps `d1a5c856-4806-41b9-9290-02885af58f1e`, picked redcaps `c64b171d-ab0c-4d49-a793-675ec0818520`.

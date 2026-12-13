@@ -9,11 +9,14 @@
 //   interact             press interact
 //   face <dir>           turn the mage without moving (an edit, not a key)
 //   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
+//   area <id>            put the mage where an area starts him (an edit, not a walk through an exit)
+//   day <n>              move the calendar on n days (an edit: nothing else a night does happens)
 //   set <path> <value>   write a number into the World, such as `set time.minutes 1080` (an edit, not a key)
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
 import { DIRS, vecOf, type Dir } from '../game/actors';
 import { TILE } from '../game/area';
+import { AREAS } from '../game/areas';
 import type { GameEvent } from '../game/events';
 import { IDLE, type Intent } from '../game/intent';
 import { stepWorld, type World } from '../game/world';
@@ -65,7 +68,14 @@ export function parseScript(text: string): Op[] {
         if (typeof at?.[last] !== 'number') throw new Error(`"${line}": "${a}" is not a number in the World`);
         at[last] = value;
       } });
-    } else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, face, tp, set)`);
+    } else if (cmd === 'area') {
+      const area = AREAS[a ?? ''];
+      if (!area) throw new Error(`"${line}": "${a}" is not an area (${Object.keys(AREAS).join(', ')})`);
+      ops.push({ kind: 'edit', run: w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; w.spells.shots = []; } });
+    } else if (cmd === 'day') {
+      const n = num(a, line);
+      ops.push({ kind: 'edit', run: w => { w.time.day += n; } });
+    } else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, face, tp, area, day, set)`);
   }
   return ops;
 }
