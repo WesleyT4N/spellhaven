@@ -170,7 +170,7 @@ function fightWorld(s: number, near: { x: number; y: number }): World {
   return w;
 }
 /** A standable point within reach of the placeholder monsters, and not on top of one. */
-const nearMonsters = standableIn(26 * 32, 2 * 32, 39 * 32, 14 * 32).filter(p => canStand(town, p.x, p.y, WALKER_FEET, newWorld().areas.town.actors));
+const nearMonsters = standableIn(36 * 32, 2 * 32, 47 * 32, 14 * 32).filter(p => canStand(town, p.x, p.y, WALKER_FEET, newWorld().areas.town.actors));
 
 check('whatever the player presses, the world stays sound', fc.tuple(seed, session), ([s, steps]) => playSound(newWorld(s), steps));
 

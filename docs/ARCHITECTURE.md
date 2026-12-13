@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at bf01a87 (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 4097455 (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -88,7 +88,7 @@ flowchart LR
 | `src/game/world.ts` | The `World` type, `newWorld()`, `stepWorld()` with the step order, interacting and exits |
 | `src/game/events.ts`, `intent.ts`, `clock.ts`, `rng.ts` | The event list, the `Intent`, the step rate, seeded random numbers |
 | `src/game/actors.ts`, `mage.ts` | The shared actor shape with HP; the mage |
-| `src/game/area.ts`, `areas/` | The `Area` type, ground, collision and exits; `areas/town.ts` and `areas/forest.ts` are the two maps as data and `areas/index.ts` lists every area |
+| `src/game/area.ts`, `areas/` | The `Area` type, ground, collision and exits; `areas/town.ts`, `areas/hill.ts` and `areas/forest.ts` are the three maps as data and `areas/index.ts` lists every area |
 | `src/game/runes.ts`, `spells.ts`, `effects.ts`, `fx.ts` | Rune presses, the combination, fizzles, the grimoire and unlocks; what a cast does; the one effect pipeline; effect-sheet frame maths |
 | `src/game/progress.ts`, `bag.ts` | Gold, XP, unlocks and `grant()`; item stacks, gathering spots and what was gathered this trip |
 | `src/game/monsters.ts`, `hitFeel.ts` | Monster behaviour and the Capling's globs; hit tiers, the hit pause, slow motion and the mage's knockout |
@@ -214,7 +214,7 @@ On a frozen step `world.step` still counts up but nothing else changes; `liveSte
 
 ## Areas
 
-`src/game/area.ts` defines an `Area`: one map the mage can walk on. It is fixed data and is never saved. `src/game/areas/town.ts` is the town and `areas/forest.ts` the forest, each a 40 by 24 tile map (1280 by 768 map pixels), and `areas/index.ts` lists every area by id. Both layouts and their collision boxes are stand-ins.
+`src/game/area.ts` defines an `Area`: one map the mage can walk on. It is fixed data and is never saved. `src/game/areas/town.ts` is the town (48 by 28 tiles), `areas/hill.ts` the tower's hill (32 by 22) and `areas/forest.ts` the forest (40 by 24), and `areas/index.ts` lists every area by id. A tile is 32 pixels. All three layouts and their collision boxes are stand-ins.
 
 Terrain is stored on the tile corners, and each tile is picked from a 16-tile atlas by which of its four corners are that terrain (corner tiles, also called Wang tiles): index = NW×1 + NE×2 + SW×4 + SE×8. Each atlas blends one terrain with grass, so different terrains need a strip of grass between them. `tests/area.ts` checks this for every area.
 
@@ -231,11 +231,21 @@ flowchart LR
   spawns["area.spawns<br/>named spots, some naming a monster"] --> place["placeMonsters (monsters.ts)"]
 ```
 
-A `Prop` is something that stands still: a sprite, the point where it meets the ground, an optional `solid` box, an optional `use` name that the interact key reports, and an optional `plant` that makes it a gathering spot (next section). An `Exit` moves the mage to a spot in another area when his feet enter its strip; shots in flight are dropped. Exits come in pairs: the east end of the town's road leads to the west end of the forest's path and back. `tests/forest.ts` walks every area from its start and checks that each exit, spawn point and usable prop can be reached. `actorAt` finds the living actor at a point, which is how a shot finds its target.
+A `Prop` is something that stands still: a sprite, the point where it meets the ground, an optional `solid` box, an optional `use` name that the interact key reports, and an optional `plant` that makes it a gathering spot (next section). An `Exit` moves the mage to a spot in another area when his feet enter its strip; shots in flight are dropped. Exits come in pairs: the east end of the town's road leads to the west end of the forest's path and back, and the west end of the town's lane to the east end of the hill's path and back. `tests/forest.ts` walks every area from its start and checks that each exit, spawn point and usable prop can be reached. `actorAt` finds the living actor at a point, which is how a shot finds its target.
+
+**The town and the tower's hill.** The mage and the villagers are drawn about a tile tall, so buildings are several tiles across and a door is taller than the people who use it. The town has four, each with its own sprite: the inn on the north side of the square (seven tiles wide), Old Fen's cottage by the lane, the smithy on the road to the forest and Tobin's farmhouse by his field. A building's `solid` box is the ground under its walls, the bottom two tiles or so of the sprite, so a walker can go behind it and is hidden by it. `DOORS` in `town.ts` gives the spot at each front door and at the smithy's anvil; the villagers' routes in `data/villagers.ts` are built from those points, so moving a building moves the people who live there. The well and the request board stand on the square, and lamps, barrels, fences, hay and flowers dress the rest (flowers are not solid).
+
+The tower is not in the town. It stands on its own map, the hill (`areas/hill.ts`): a clearing ringed by pines with the tower (five tiles wide, nine tall) in the middle, a path from its door down to the east edge, and a pond. The tower prop keeps the `tower-door` use, and `TOWER_DOOR` is the spot in front of the door. Nothing spawns on the hill and nobody lives there yet.
+
+```mermaid
+flowchart LR
+  hill["hill<br/>the tower, tower-door"] <-- "west lane / hill path" --> town["town<br/>inn, cottage, smithy, farmhouse,<br/>well, board, villagers"]
+  town <-- "east road / forest path" --> forest["forest<br/>gathering spots, monsters"]
+```
 
 ## The forest, the bag and gathering
 
-`src/game/areas/forest.ts` is the forest: forest floor thick with trees, grass clearings joined by a dirt path, a pond, and monsters in the far clearing and the south grove. It is as big as the town, which is decided; its layout, where it joins the town and what grows there are stand-ins. The clearings and paths are painted by hand. The trees are placed by a rule: about half of the tiles that are all forest floor get an oak or a pine, chosen by a fixed hash of the tile, so they stand in the same places every time. A tree blocks only its trunk.
+`src/game/areas/forest.ts` is the forest: forest floor thick with trees, grass clearings joined by a dirt path, a pond, and monsters in the far clearing and the south grove. It is one map about as big as the town, which is decided; its layout, where it joins the town and what grows there are stand-ins. The clearings and paths are painted by hand. The trees are placed by a rule: about half of the tiles that are all forest floor get an oak or a pine, chosen by a fixed hash of the tile, so they stand in the same places every time. A tree blocks only its trunk.
 
 `src/game/bag.ts` holds the bag and the gathering rule. A gathering spot is a `Prop` with `use: 'gather'` and a `plant`, a row of `data/plants.ts` saying which item it gives, how many, how many days it takes to grow back and its two sprites. Spots are not solid: the mage walks over them.
 
@@ -762,13 +772,13 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 
 | Test | Checks |
 | --- | --- |
-| `tests/area.ts` | For every area: each tile has art and touches one non-grass terrain, the start, spawns and exits are standable, solid props block. Actors block each other and the dead do not, sliding, exit strips |
+| `tests/area.ts` | For every area: each tile has art and touches one non-grass terrain, the start, spawns and exits are standable, solid props block, every exit has a way back, and from the start a walker can reach every exit, arrival, spawn, usable prop and point of a villager's route. Actors block each other and the dead do not, sliding, exit strips. Each building is at least five tiles wide, blocks its walls and leaves its door spot free; the tower is on the hill and not in the town, its door can be used, and the lane leads there and back |
 | `tests/mage.ts` | Easing up to walk speed, sliding to a stop, eased turns, the same top speed on a diagonal, facing, the eased slow walk and locked facing through a cast and its two events, a cast dropping a run to the shuffle, sliding along the well, a villager in the way. The dodge step: its event, distance, locked direction, rest time, invulnerable window, a dodge interrupting a cast and its spell never going off, a resting dodge not interrupting, a cast pressed mid-dodge starting as it ends, stopping flush at a wall, and nothing at zero HP |
 | `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, an effect marked `follow` staying on the mage and stopping with his cast, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
 | `tests/runes.ts` | Combinations in either order, the same rune twice casting a dearer and stronger spell of the same kind with effect sheets of its own, repeating a cast, starting over, what each kind of fizzle costs, mana spent, discovery and its XP paid once, hints, wind unlocking at its XP total, every spell castable from its runes, a push moving a monster and not a villager and stopping at the well, the mana trickle |
 | `tests/monsters.ts` | Each monster notices, warns, strikes and can be dodged; tiers; the hit pause freezes everything and keeps a press; the gap between pauses; stagger and knockback; aggro when hit from afar; the finishing blow, slow motion and drops; a villager's hit does not pause; the knockout and waking; the leash; `calm` |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
-| `tests/forest.ts` | The forest is as big as the town. In every area each exit, spawn point and usable prop can be walked to, and exits come in pairs. Walking the road to the forest and back, picking a herb and a redcap, a picked spot giving nothing until its day, the trip count, a save round trip with picked spots, the bag screen's stacks, moves and closing |
+| `tests/forest.ts` | The forest is about as big as the town. In every area each exit, spawn point and usable prop can be walked to, and exits come in pairs. Walking the road to the forest and back, picking a herb and a redcap, a picked spot giving nothing until its day, the trip count, a save round trip with picked spots, the bag screen's stacks, moves and closing |
 | `tests/villagers.ts` | Every route leg is clear of props and water and every line fits the talk box. Standing at work by day, walking home in the evening and back, turning round mid-leg, waiting for the mage, a new morning (everyone in place, never on top of the mage, the hurt rest), staying home while hurt and the heal spell ending it, which line is said when, the daily friendship, hearts, death |
 | `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants, each villager's two sheets). No two spells share a combination, every spell is found by its runes in either order, every rune alone is a spell. No two spells share an effect sheet. Each monster's numbers make sense. The mage has a clip for each action (walk, dodge step, throw, channel, cast-walk, cast-strafe, knockout) and each monster its six, and each clip's sheet exists at the size its layout says |
 | `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), a dodge's whoosh alone when it cuts a cast short, footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
@@ -807,4 +817,4 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, fighting the three monsters, casting rune spells, the grimoire and pausing: requests, anyone giving a spell hint, food and potions to restore mana, a saved combination (the R key is read by nothing), the day cycle (so villagers only change spots when a test or the dev script moves the clock), requests offered and handed in through talk, portrait art for villagers, monsters facing any way but south, what a knockout costs, using, dropping or selling what is in the bag, alchemy, the tower, the defense night, saving to the browser, a title screen, touch controls for anything but walking, runes, casting and dodging, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town, the tower's hill and the forest, gathering, fighting the three monsters, casting rune spells, the grimoire and pausing: requests, anyone giving a spell hint, food and potions to restore mana, a saved combination (the R key is read by nothing), the day cycle (so villagers only change spots when a test or the dev script moves the clock), requests offered and handed in through talk, portrait art for villagers, monsters facing any way but south, what a knockout costs, using, dropping or selling what is in the bag, alchemy, the tower, the defense night, saving to the browser, a title screen, touch controls for anything but walking, runes, casting and dodging, and the desktop and Android builds. When one of these lands, give it its own section here.

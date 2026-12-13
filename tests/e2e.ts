@@ -24,7 +24,7 @@ try {
 
   // the same script gives the same world in the browser build and in Node, to the last number
   // (monsters are kept calm here so the fireball finds its target; the fight further down runs them)
-  const script = 'calm; walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 24.5 12.2; face n; interact';
+  const script = 'calm; walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 44 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 27.6 12.8; face n; interact';
   await game.run(script);
   const node = newWorld(5);
   play(node, script);
@@ -67,14 +67,14 @@ try {
 
   // a fight draws: monsters wind up and hit, the hit pause holds the world, and sparks and numbers play with no errors
   await game.hook(r => r.reset(5));
-  const fight = await game.run('tp 36.5 8.3; wait 150; shot fight');
+  const fight = await game.run('tp 46.5 8.3; wait 150; shot fight');
   assert.ok(fight.some(l => l.startsWith('monster-windup')) && fight.some(l => l.startsWith('hit ')), 'the monsters warned and hit');
   assert.ok(await game.hook(r => r.world.mage.hp < r.world.mage.maxHp && r.world.monsters.feel.frozen > 0), 'the mage was hurt and the world paused for it');
   const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });
   assert.ok(sparks > 0, 'a hit starts a spark');
   // talking to a villager opens the talk box over a waiting world; confirm finishes the line, then closes the box
   await game.hook(r => r.reset(5));
-  const talk = await game.run('tp 15.7 10.8; face e; interact');
+  const talk = await game.run('tp 20.5 12.4; face e; interact');
   assert.ok(talk.some(l => l.startsWith('talk villager=maren')), 'Maren says a line');
   assert.equal(await game.hook(r => r.overlays()), 1);
   await game.run('wait 5; shot talk; ui confirm');
@@ -84,13 +84,13 @@ try {
 
   // the forest: the road leads there, a herb is picked with a note over it, and the bag screen shows it
   await game.hook(r => r.reset(5));
-  await game.run('tp 37 11.5; walk e 80; shot forest');
+  await game.run('tp 45 12; walk e 80; shot forest');
   assert.equal(await game.hook(r => r.world.mage.area), 'forest');
   await game.run('tp 7 10.7; face n; interact; wait 10; shot gathered');
   const herbs = await game.hook(r => r.world.bag.items.herb);
   assert.ok(herbs >= 1 && await game.hook(r => r.notes()) === 1, 'a herb is in the bag and a note floats up');
   const forestNode = newWorld(5);
-  play(forestNode, 'tp 37 11.5; walk e 80; tp 7 10.7; face n; interact; wait 10');
+  play(forestNode, 'tp 45 12; walk e 80; tp 7 10.7; face n; interact; wait 10');
   assert.deepEqual(JSON.parse(await game.hook(r => JSON.stringify(r.world))), JSON.parse(JSON.stringify(forestNode)), 'gathering plays the same in Node');
   await game.run('bag; shot bag');
   assert.equal(await game.hook(r => r.overlays()), 1);

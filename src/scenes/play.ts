@@ -163,7 +163,7 @@ export class PlayScene implements Scene {
     drawWarnings(c, world);
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
-    // things further down the screen draw later, so the mage can walk behind a hut and in front of it
+    // things further down the screen draw later, so the mage can walk behind a building and in front of it
     const order: Array<Prop | Actor> = [...areaHere(world).props, ...stateHere(world).actors, world.mage];
     order.sort((a, b) => a.y - b.y);
     for (const t of order) {
