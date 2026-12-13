@@ -2,12 +2,15 @@
 // person at the console can drive the real game step by step and read its state. The player build has none of
 // this. Driving the game through the hook goes through the play scene, so effects and overlays behave as in play.
 import { audioState, clearAudioLog } from '../engine/audio';
+import { view } from '../engine/gfx';
+import { endStep } from '../engine/input';
 import { IDLE, type Intent } from '../game/intent';
 import { newWorld, type World } from '../game/world';
 import type { GameEvent } from '../game/events';
 import { NO_UI, type Controls, type UiInput } from '../scenes/controls';
 import { PlayScene } from '../scenes/play';
 import { getScene, setScene } from '../scenes/scene';
+import { touchButtons, type TouchButton } from '../scenes/touch';
 import { asciiMap, describe, formatEvent } from './ascii';
 import { parseScript, runOps } from './script';
 
@@ -55,6 +58,29 @@ export function installDevHook(): void {
     ui(input: Partial<UiInput>): void { dev.manual = true; play().step(controls({ ui: { ...NO_UI, ...input } })); },
     /** One step with the grimoire key pressed (opens the grimoire, or shuts it). */
     grimoire(): void { dev.manual = true; play().step(controls({ grimoire: true })); },
+    /** Advance n steps through the real input path (keys and touches read as in play), with the clock stopped. */
+    live(n = 1): void {
+      dev.manual = true;
+      for (let i = 0; i < n; i++) { play().update(); endStep(); }
+    },
+    /**
+     * A real finger: touch the canvas at a point (game pixels), keep it down for `steps` steps of real input,
+     * and lift it. With `to`, the finger slides there first, which is how the walk stick is pushed.
+     */
+    finger(at: { x: number; y: number }, steps = 1, to?: { x: number; y: number }): void {
+      const canvas = document.getElementById('game') as HTMLCanvasElement, r = canvas.getBoundingClientRect();
+      const send = (type: string, p: { x: number; y: number }): void => {
+        canvas.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 31, bubbles: true,
+          clientX: r.left + p.x * r.width / view.w, clientY: r.top + p.y * r.height / view.h }));
+      };
+      send('pointerdown', at);
+      if (to) send('pointermove', to);
+      this.live(steps);
+      send('pointerup', to ?? at);
+      this.live(1);
+    },
+    /** The touch buttons and where they are on this screen. */
+    touchButtons: (): TouchButton[] => touchButtons(),
     /** The lines of text at the top of the screen (a fizzle, a new spell). */
     toasts: (): string[] => play().toasts.map(n => n.text),
     /** Show or hide the dev overlay (the ` key). */
