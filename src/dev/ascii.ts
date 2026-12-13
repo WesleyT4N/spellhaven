@@ -1,0 +1,50 @@
+// The world as text, for looking at the game from a terminal or a test failure. Pure: runs in Node.
+import { alive } from '../game/actors';
+import { exitAt, propAt, terrainAtPx, TILE, type Terrain } from '../game/area';
+import type { GameEvent } from '../game/events';
+import { areaHere, stateHere, type World } from '../game/world';
+
+const GROUND: Record<Terrain, string> = { grass: '.', dirt: ':', cobble: '=', water: '~', forest: '%' };
+
+/**
+ * A map of the mage's area, one character per tile: @ the mage, v a villager, m a monster, * a shot, # ground a
+ * prop blocks, > an exit, and . : = ~ % for grass, dirt, cobble, water and forest floor.
+ */
+export function asciiMap(world: World): string {
+  const area = areaHere(world);
+  const rows: string[][] = [];
+  for (let ty = 0; ty < area.rows; ty++) {
+    const row: string[] = [];
+    for (let tx = 0; tx < area.cols; tx++) {
+      const x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE;
+      row.push(propAt(area, x, y) ? '#' : exitAt(area, x, y) ? '>' : GROUND[terrainAtPx(area, x, y)]);
+    }
+    rows.push(row);
+  }
+  const put = (x: number, y: number, ch: string): void => {
+    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    if (rows[ty]?.[tx] !== undefined) rows[ty][tx] = ch;
+  };
+  for (const s of world.spells.shots) put(s.x, s.y, '*');
+  for (const a of stateHere(world).actors) if (alive(a)) put(a.x, a.y, a.kind === 'villager' ? 'v' : 'm');
+  put(world.mage.x, world.mage.y, '@');
+  return rows.map(r => r.join('')).join('\n');
+}
+
+const n = (v: number): string => String(Math.round(v * 10) / 10);
+
+/** One line saying where the game is. */
+export function describe(world: World): string {
+  const m = world.mage;
+  const hurt = stateHere(world).actors.filter(a => a.hp < a.maxHp).map(a => `${a.id} ${a.hp}/${a.maxHp}`);
+  return `step ${world.step} | ${m.area} | mage at ${n(m.x)},${n(m.y)} (tile ${n(m.x / TILE)},${n(m.y / TILE)}) facing ${m.dir}, ${m.state}`
+    + ` | hp ${m.hp}/${m.maxHp} mana ${m.mana}/${m.maxMana} | spell ${world.spells.selected} | ${world.spells.shots.length} shots`
+    + ` | ${stateHere(world).actors.length} actors${hurt.length ? ` (hurt: ${hurt.join(', ')})` : ''} | gold ${world.progress.gold} xp ${world.progress.xp}`;
+}
+
+/** One event on one line. */
+export function formatEvent(e: GameEvent): string {
+  const { type, ...rest } = e;
+  const parts = Object.entries(rest).map(([k, v]) => `${k}=${typeof v === 'number' ? n(v) : typeof v === 'object' ? JSON.stringify(v) : v}`);
+  return `${type} ${parts.join(' ')}`.trim();
+}

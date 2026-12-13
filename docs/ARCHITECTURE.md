@@ -1,6 +1,6 @@
 # Runestead architecture
 
-How the game is put together, one section per system. Describes `main` at 733f16f (2026-12-13).
+How the game is put together, one section per system. Describes `main` at ff03a81 (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -9,37 +9,44 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Overview](#overview)
 - [Assets](#assets)
 - [Loop and screen](#loop-and-screen)
-- [Input](#input)
-- [The town](#the-town)
-- [The mage](#the-mage)
-- [Spells and effects](#spells-and-effects)
-- [Scenes and HUD](#scenes-and-hud)
+- [The World and the step](#the-world-and-the-step)
+- [Events](#events)
+- [Areas](#areas)
+- [Actors and the mage](#actors-and-the-mage)
+- [Spells and the effect pipeline](#spells-and-the-effect-pipeline)
+- [Content tables](#content-tables)
+- [Input and controls](#input-and-controls)
+- [Scenes, overlays and HUD](#scenes-overlays-and-hud)
+- [Where each system plugs in](#where-each-system-plugs-in)
+- [Verification tools](#verification-tools)
 - [Build and publish](#build-and-publish)
 - [Testing and CI](#testing-and-ci)
 - [Not here yet](#not-here-yet)
 
 ## Overview
 
-TypeScript and plain Canvas 2D, no engine, built by Vite into one self-contained HTML file. The rules live in `src/game/` as plain data and pure functions that take one `Intent` per step. Scenes turn input into that `Intent`, step the rules, then read them and draw. Nothing in `src/game/` draws or touches the browser, so the tests run it in Node.
+TypeScript and plain Canvas 2D, no engine, built by Vite into one self-contained HTML file. Everything that changes during play is one plain object, the `World`. One function, `stepWorld(world, intent)`, advances it a step and returns a list of events. The play scene turns input into that `Intent`, steps the World, turns the events into effects, and draws what it finds. Nothing in `src/game/` draws or touches the browser, so the tests and tools run it in Node.
 
 ```mermaid
 flowchart LR
   shell["Shell: main.ts<br/>fixed 60 Hz step, one active Scene"] --> scene
-  input["Keyboard and touch<br/>engine/input.ts"] -- "held keys, presses, stick" --> scene
-  scene["TownScene<br/>scenes/town.ts"] -- Intent --> mage
+  input["Keyboard and touch<br/>engine/input.ts"] -- "held keys, presses, taps" --> controls["scenes/controls.ts"]
+  controls -- "Intent, UiInput" --> scene["PlayScene<br/>scenes/play.ts"]
+  scene -- "stepWorld(world, intent)" --> rules
+  rules -- "events" --> scene
   subgraph rules ["Rules (game/), no drawing, no DOM"]
-    mage["Mage<br/>mage.ts"]
-    spells["Spells and shots<br/>spells.ts"]
-    fx["Effects playing<br/>fx.ts"]
-    town["Town map and things<br/>town.ts"]
-    mage -- "cast-start, cast-end" --> spells
-    spells --> fx
-    mage -- canStand --> town
-    spells -- blocksShot --> town
+    world["World<br/>world.ts"]
+    systems["mage, spells, effects,<br/>one file per system"]
+    areas["Areas<br/>area.ts, areas/"]
+    data["Content tables<br/>data/"]
+    systems --> world
+    systems --> areas
+    systems --> data
   end
-  rules -. "read each frame" .-> draw["Drawing<br/>scenes/town.ts + engine/gfx.ts"]
+  scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]
+  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, hud.ts, worldFx.ts, engine/gfx.ts"]
   assets["assets/<br/>through engine/assets.ts"] --> draw
-  tests["Node tests<br/>tests/*.ts"] -. drive .-> rules
+  tools["Node tests, npm run sim,<br/>npm run drive"] -. drive .-> rules
 ```
 
 ```mermaid
@@ -49,12 +56,18 @@ flowchart LR
   root --> src["src/"]
   root --> other["tests/ · scripts/ · docs/"]
   src --> game["game/<br/>the rules"]
-  src --> scenes["scenes/<br/>screens and HUD"]
+  game --> gdata["data/<br/>content tables"]
+  game --> gareas["areas/<br/>maps as data"]
+  src --> scenes["scenes/<br/>screens, HUD, controls"]
+  scenes --> overlays["overlays/<br/>menus"]
   src --> engine["engine/<br/>assets, drawing, input"]
+  src --> dev["dev/<br/>script, text map, browser hook"]
   artsrc -. "scripts/tiles.py" .-> assets
   assets -. "read by" .-> engine
   scenes --> game
   scenes --> engine
+  dev --> game
+  dev --> scenes
 ```
 
 | Path | What lives there |
@@ -62,15 +75,24 @@ flowchart LR
 | `src/main.ts` | Boot, window fitting, the fixed-step loop |
 | `src/assetUrls.ts` | Hands every file under `assets/` to the asset registry (browser only) |
 | `src/flags.ts` | Build flags (`DEV_TOOLS`) |
-| `src/game/` | The rules: `town.ts` (the map and what stands on it), `mage.ts` (the player), `spells.ts` (what a cast does), `fx.ts` (effects playing in the world), `clock.ts` (the step rate) |
-| `src/scenes/` | `scene.ts` (the `Scene` interface and the active scene), `town.ts` (the town screen, camera and HUD) |
-| `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys and touch) |
+| `src/game/world.ts` | The `World` type, `newWorld()`, `stepWorld()` with the step order, interacting and exits |
+| `src/game/events.ts`, `intent.ts`, `clock.ts`, `rng.ts` | The event list, the `Intent`, the step rate, seeded random numbers |
+| `src/game/actors.ts`, `mage.ts` | The shared actor shape with HP; the mage |
+| `src/game/area.ts`, `areas/` | The `Area` type, ground, collision and exits; `areas/town.ts` is the town as data and `areas/index.ts` lists every area |
+| `src/game/spells.ts`, `effects.ts`, `fx.ts` | What a cast does; the one effect pipeline; effect-sheet frame maths |
+| `src/game/progress.ts`, `bag.ts` | Gold, XP, unlocks and `grant()`; item stacks |
+| `src/game/time.ts`, `villagers.ts`, `monsters.ts`, `requests.ts`, `tower.ts`, `defense.ts` | One file per system still to be built. Each holds its slot of the World and its line in the step order, and does nothing yet beyond placing villagers and monsters |
+| `src/game/data/` | Content tables: `runes`, `spells`, `items`, `monsters`, `villagers`, `requests`, `recipes`, `wards` |
+| `src/scenes/` | `scene.ts` (the `Scene` interface), `play.ts` (the play scene and camera), `hud.ts`, `controls.ts` (keys and touch to `Intent`), `worldFx.ts` (events to effects), `ui.ts` (parchment drawing helpers) |
+| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu) |
+| `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, touch, taps) |
+| `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
 | `assets/` | Art, UI kit and fonts as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
 | `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews) |
-| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases) |
-| `tests/` | Node tests for `src/game/`, run with tsx |
+| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser) |
+| `tests/` | Node tests for `src/game/`, property tests, and one browser test, run with tsx |
 
-Import rule: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both.
+Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes.
 
 ## Assets
 
@@ -87,12 +109,12 @@ flowchart TD
 ```
 
 - `main.ts` waits for every PNG to decode and for the Jersey 10 font before the first scene, so drawing never waits on a load.
-- In Node nothing is registered: every lookup comes back empty and nothing draws. That is why `src/game/` must not need images. The one piece of asset data the rules need, `assets/fx/effects.json`, is imported as a module by `game/fx.ts` and not through the registry.
+- In Node nothing is registered: every lookup comes back empty and nothing draws. That is why `src/game/` must not need images. The one piece of asset data the rules need, `assets/fx/effects.json`, is imported as a module by `game/fx.ts` and not through the registry. The content tables in `src/game/data/` are TypeScript for the same reason.
 - A missing image draws nothing (`sprite`, `cell` and `nineSlice` skip it). Only the HUD bar fills throw.
 
 ## Loop and screen
 
-`main.ts` steps the active scene 60 times a second (`STEP_HZ` in `game/clock.ts`) however fast the screen refreshes, then draws once per frame. Time owed after a pause is capped at 100 ms, so a tab that was in the background does not fast-forward.
+`main.ts` steps the active scene 60 times a second (`STEP_HZ` in `game/clock.ts`) however fast the screen refreshes, then draws once per frame. Time owed after a pause is capped at 100 ms, so a tab that was in the background does not fast-forward. In the dev build the dev hook can stop this clock and step the game itself (see [Verification tools](#verification-tools)); drawing carries on.
 
 ```mermaid
 flowchart LR
@@ -103,41 +125,85 @@ flowchart LR
   blit --> text["scene.drawText(screen)<br/>sharp at any zoom"]
 ```
 
-The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide at 5:3, which is 20 by 12 tiles of 32px and the size the art and UI kit were made for. `setView` in `engine/gfx.ts` widens or narrows it with the window, between 4:3 and 21:9, so other shapes show more or less of the town sideways and there are no black bars. Sprites go to an offscreen layer that is scaled up without smoothing. Text is drawn afterwards straight onto the real canvas, in the same game-pixel coordinates, so it stays sharp.
+The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide at 5:3, which is 20 by 12 tiles of 32px and the size the art and UI kit were made for. `setView` in `engine/gfx.ts` widens or narrows it with the window, between 4:3 and 21:9, so other shapes show more or less of the area sideways and there are no black bars. Sprites go to an offscreen layer that is scaled up without smoothing. Text is drawn afterwards straight onto the real canvas, in the same game-pixel coordinates, so it stays sharp.
 
-## Input
+## The World and the step
 
-`src/engine/input.ts` only tracks what is held and what was pressed since the last step. It knows nothing about the game. `main.ts` calls `endStep()` after every step, so a press is seen by exactly one step.
+`src/game/world.ts`. The `World` is everything that changes during play, as plain data: numbers, strings, arrays and plain objects, with no classes, no `Infinity` and no references between parts. `JSON.stringify(world)` is therefore a complete save, and a loaded copy plays on exactly as the original would. The property tests check this at random moments of random games.
 
-| Input | Keyboard | Touch |
+| Part of the World | Holds today | Type lives in |
 | --- | --- | --- |
-| Walk | WASD or arrow keys (`moveAxis`) | Drag on the left half: a stick appears under the thumb and snaps to 8 directions |
-| Cast | Space | Tap the right half (`castTapped`) |
-| Pick a spell | 1, 2, 3 | Not in yet |
-| Collision overlay (dev build) | ` | |
+| `version`, `step`, `rng` | Save version, steps played, the random number state | `world.ts`, `rng.ts` |
+| `mage` | An actor plus the area he is in, mana, and the cast in progress | `mage.ts` |
+| `areas[id]` | Per area: the villagers and monsters standing there, and a per-prop state record nothing writes yet | `world.ts` (`AreaState`) |
+| `spells` | The selected stand-in spell and the shots in flight | `spells.ts` |
+| `progress`, `bag` | Gold, XP, unlock flags; item counts | `progress.ts`, `bag.ts` |
+| `time` | Day 1, 6 AM. The clock does not run yet | `time.ts` |
+| `villagers`, `monsters`, `requests`, `tower`, `defense` | Empty slots | The file of the same name |
 
-`TownScene.update()` turns these into the `Intent` the rules take. The HUD shows the touch controls once a touch has been seen (`touchActive`). The keys are placeholders until the rune controls are designed.
+The camera, the effects that are playing and which overlay is open are not in the World. They belong to the play scene and are not saved.
 
-## The town
+`stepWorld(world, intent)` is the only thing that changes a World during play. It runs every system once, in a fixed order, and returns the step's events. A system that runs later in the step can read what earlier ones reported: spells go off by reading the mage's `cast-end` event.
 
-`src/game/town.ts` holds a 40 by 24 tile map (1280 by 768 map pixels). Terrain is stored on the tile corners, and each tile is picked from a 16-tile atlas by which of its four corners are that terrain (corner tiles, also called Wang tiles): index = NW×1 + NE×2 + SW×4 + SE×8. Each atlas blends one terrain with grass, so different terrains need a strip of grass between them. `tests/town.ts` checks this.
+```mermaid
+flowchart TD
+  i["Intent for this step"] --> t
+  t["stepTime<br/>the clock (does nothing yet)"] --> r["readRunes<br/>rune keys pick a stand-in spell"]
+  r --> m["stepMage<br/>walk, start or finish a cast"]
+  m --> s["stepSpells<br/>finished casts go off, shots move and land"]
+  s --> v["stepVillagers, stepMonsters, stepDefense<br/>(do nothing yet)"]
+  v --> x["stepInteract<br/>what the interact key reached"]
+  x --> q["stepBag, stepRequests, stepTower<br/>(do nothing yet)"]
+  q --> e["stepExits<br/>walking into another area"]
+  e --> d["remove actors at zero HP"]
+  d --> out["events for this step"]
+```
+
+Only the area the mage is in is stepped. Rules must use the World's own random numbers (`rand(world.rng)`) and never `Math.random` or the time of day, so the same seed and the same presses always give the same game.
+
+## Events
+
+`src/game/events.ts` lists everything `stepWorld` can report, as one `GameEvent` union. The rules never draw or play a sound; they push events, and the scene reacts. `eventsOf(events, 'actor-hurt')` picks one type out of a step's list.
+
+| Event | Reported when |
+| --- | --- |
+| `cast-start`, `cast-end` | The mage begins a cast, and when its cast time is up |
+| `spell-cast` | A spell goes off (same step as `cast-end`) |
+| `shot-burst` | A shot lands on something or runs out of range |
+| `effect-landed` | An effect reaches an actor, a prop or a tile, whatever it then does |
+| `actor-hurt`, `actor-healed`, `actor-died` | An effect changed an actor's HP |
+| `interact` | The interact key reached an actor or a usable prop |
+| `area-changed` | The mage walked through an exit |
+| `granted` | `grant()` paid out a reward |
+
+## Areas
+
+`src/game/area.ts` defines an `Area`: one map the mage can walk on. It is fixed data and is never saved. `src/game/areas/town.ts` is the town, a 40 by 24 tile map (1280 by 768 map pixels), and `areas/index.ts` lists every area by id. The town's layout and collision boxes are stand-ins.
+
+Terrain is stored on the tile corners, and each tile is picked from a 16-tile atlas by which of its four corners are that terrain (corner tiles, also called Wang tiles): index = NW×1 + NE×2 + SW×4 + SE×8. Each atlas blends one terrain with grass, so different terrains need a strip of grass between them. `tests/area.ts` checks this for every area.
 
 ```mermaid
 flowchart LR
-  paint["paint(terrain, block)<br/>fills corner points"] --> corners["corners<br/>41 x 25 grid"]
-  corners --> tileAt["tileAt(tx, ty)<br/>atlas + index 0..15"]
-  tileAt --> ground["TownScene.drawGround"]
-  corners --> terrainAtPx["terrainAtPx(x, y)"]
-  terrainAtPx --> canStand["canStand(x, y)<br/>map edge, water, solid boxes"]
-  things["things: Thing[]<br/>props, villagers, monsters"] --> canStand
-  things --> blocksShot["blocksShot(x, y)<br/>solid boxes and map edge, not water"]
+  paint["paint(area, terrain, block)<br/>fills corner points"] --> corners["area.corners"]
+  corners --> tileAt["tileAt(area, tx, ty)<br/>atlas + index 0..15"]
+  tileAt --> ground["PlayScene.drawGround"]
+  corners --> canStand["canStand(area, x, y, feet, others)<br/>map edge, water, solid props, living actors"]
+  props["area.props<br/>sprite, base point, solid box, use"] --> canStand
+  canStand --> move["moveActor<br/>one axis at a time, so walkers slide along walls"]
+  props --> propAt["propAt, blocksShot<br/>solid props and the edge stop a shot, water does not"]
+  exits["area.exits<br/>a strip of ground, a target area and spot"] --> exitAt["exitAt"]
+  spawns["area.spawns<br/>named spots, some naming a monster"] --> place["placeMonsters (monsters.ts)"]
 ```
 
-Everything standing in the town is a `Thing`: a sprite, the point where it meets the ground (`x`, `y` in map pixels, with `foot` the matching point in the sprite), and an optional `solid` box. `canStand` answers whether a walker's feet (`FEET`) fit somewhere. `blocksShot` answers whether a spell in the air stops there. The layout, the collision boxes and the three monsters standing at the forest edge are stand-ins.
+A `Prop` is something that stands still: a sprite, the point where it meets the ground, an optional `solid` box and an optional `use` name that the interact key reports. An `Exit` moves the mage to a spot in another area when his feet enter its strip; shots in flight are dropped. No area has an exit yet. `actorAt` finds the living actor at a point, which is how a shot finds its target.
 
-## The mage
+## Actors and the mage
 
-`src/game/mage.ts` holds the mage's position, facing (8 directions) and state.
+`src/game/actors.ts`. The mage, villagers and monsters are all an `Actor`: an id, a kind, a team, the data-table row it came from, a position, a facing (8 directions), a state with a step counter, HP, and the feet box it stands on. Spells, collision and drawing treat them alike. `hurt` and `mend` are the only way HP changes and keep it between zero and the maximum. An actor at zero HP is dead, stops blocking, and is removed from its area at the end of the step.
+
+Villagers are placed at their daytime spots by `villagers.ts` and monsters on spawn points by `monsters.ts`, both from the tables in `data/`. They stand still.
+
+`src/game/mage.ts` adds the area he is in, mana, and the cast in progress.
 
 ```mermaid
 stateDiagram-v2
@@ -146,59 +212,158 @@ stateDiagram-v2
   walk --> idle: released
   idle --> cast: cast pressed (cast-start)
   walk --> cast: cast pressed (cast-start)
-  cast --> idle: after CAST_STEPS (cast-end)
+  cast --> idle: after the spell's castSteps (cast-end)
 ```
 
-`stepMage(mage, intent)` advances one step and returns `'cast-start'`, `'cast-end'` or null. Walking moves one axis at a time so the mage slides along walls, and a diagonal covers the same ground per second as a straight line. A cast roots the mage for `CAST_STEPS` (36 steps, the 6-frame clip at 10 fps), which is the design's cast-time risk. The sheets are described by `assets/characters/mage/mage.json` (cell size, foot point, which row or column is which direction) and drawn by `TownScene.drawMage`.
+A diagonal covers the same ground per second as a straight line. A cast roots the mage for the spell row's `castSteps` (36 steps for all three stand-ins, the 6-frame clip at 10 fps). The design has since decided he should walk slowly while casting; that change belongs with the rune system. Nothing spends mana or hurts the mage yet, so both bars stay full. The sheets are described by `assets/characters/mage/mage.json` and drawn by `PlayScene.drawMage`.
 
-## Spells and effects
+## Spells and the effect pipeline
 
-`src/game/fx.ts` keeps the list of effects playing in the world. An `Fx` is a sheet name from `assets/fx/effects.json`, a position, how many steps it has played and how many it lives, plus an optional mirror or angle. `src/game/spells.ts` decides what a cast does.
+`src/game/spells.ts` decides what a cast does and `src/game/effects.ts` is the one way anything affects anything. A spell does not know what it is for: it lands effects on targets, and each effect carries a tag (`fire`, `water`, `earth`, `wind`, `heal`, `force`). `landEffect` always reports `effect-landed`, so a request, a prop or a sound can react to a tag reaching a target. On an actor it also changes HP: damage only hurts the other team and heal only mends the same team, which is a placeholder rule for "no friendly fire".
 
 ```mermaid
 sequenceDiagram
-  participant S as TownScene.update
+  participant W as stepWorld
   participant M as stepMage
-  participant P as spells.ts
-  participant F as fx list
-  S->>M: Intent (cast pressed)
-  M-->>S: cast-start
-  S->>P: castStart
-  P->>F: rune circle (ground + motes) for CAST_STEPS
-  Note over M: rooted for 36 steps
-  M-->>S: cast-end
-  S->>P: castEnd
-  P->>F: the selected spell's effects
+  participant P as stepSpells
+  participant E as landEffect
+  participant S as PlayScene
+  W->>M: Intent (cast pressed)
+  M-->>W: cast-start
+  Note over M: rooted for castSteps
+  M-->>W: cast-end
+  W->>P: this step's events
+  P-->>W: spell-cast
+  P->>E: spray and aura land at once
   loop every step
-    S->>P: stepSpells (move shots, stepFx)
+    P->>P: shots move
+    P->>E: a shot that meets an actor or prop lands
   end
+  E-->>W: effect-landed, actor-hurt, actor-healed, actor-died
+  W-->>S: all events
+  S->>S: worldFx.ts starts the effect sheets
 ```
 
-| Spell | What `castEnd` does |
+| Stand-in spell | Shape | Lands |
+| --- | --- | --- |
+| Fireball | `shot`: flies the way the mage faces, lands on the first actor or solid prop, or bursts at the end of its range | `fire`, 10 damage |
+| Sprinkle | `spray`: a circle in front of the mage; lands on every actor and prop in it and on the tile at its centre | `water` |
+| Heal | `aura`: the mage and every actor near him | `heal`, 15 HP |
+
+The three spells are rows of `data/spells.ts`, picked with the 1, 2 and 3 keys. They are stand-ins for rune combinations, and every number is a placeholder. A fireball now hurts the placeholder monsters and two kill one.
+
+Effects on screen are looks, not rules. `src/scenes/worldFx.ts` reads the events, starts the sheets each spell row names, and draws them along with the shots in flight. The list of playing effects belongs to the play scene. `src/game/fx.ts` holds the frame maths so it can be tested in Node.
+
+## Content tables
+
+Content is data in `src/game/data/`, one table per file, each exporting its row type and its rows. They match the tables in the design doc, so filling a row there becomes a row here without new code. `tests/data.ts` checks that ids are unique and that every reference (an item, a rune, an effect sheet, a sprite file) exists.
+
+| Table | Rows today |
 | --- | --- |
-| Fireball | Adds a `Shot` that flies the way the mage faces at `SHOT_SPEED`, carrying a looping `fireball-shot` effect. It bursts (`fireball-impact`) on `blocksShot` or after `SHOT_RANGE` |
-| Sprinkle | Plays `water-sprinkle` from the staff tip, mirrored when facing west |
-| Heal | Plays `heal-ring` and `heal-plus` on the mage |
+| `runes.ts` | Fire, water, earth, wind, under the working names Ember, Tide, Root, Gale |
+| `spells.ts` | The three stand-in spells |
+| `items.ts` | Six placeholder items, each with a buy and a sell price |
+| `monsters.ts` | Bramble Imp, Capling, Lantern Shade, with placeholder numbers |
+| `villagers.ts` | The starting five, with a daytime and an evening spot |
+| `requests.ts`, `recipes.ts`, `wards.ts` | The row shapes only, no rows |
 
-The three spells are stand-ins for the rune system so the effects can be seen. None changes anything in the world.
+## Input and controls
 
-## Scenes and HUD
+`src/engine/input.ts` only tracks what is held, what was pressed since the last step, and where the screen was tapped. It knows nothing about the game. `main.ts` calls `endStep()` after every step, so a press is seen by exactly one step.
 
-A `Scene` (`src/scenes/scene.ts`) has `update()`, `draw(layer)` and an optional `drawText(screen)`. `setScene` and `getScene` hold the one active scene. For now there is only `TownScene`. It owns the mage and spell state, steps them, and draws with a camera centred on the mage and stopped at the map's edges.
+`src/scenes/controls.ts` is the only file that knows which key does what. Once per step `readControls()` returns the `Intent` for the rules, a `UiInput` for the top overlay, and the pause and dev keys. No rule and no overlay knows whether a keyboard or a touch screen is in use.
+
+| Input | Keyboard | Touch |
+| --- | --- | --- |
+| Walk | WASD or arrow keys | Drag on the left half: a stick appears under the thumb and snaps to 8 directions |
+| Cast | Space | Tap the right half |
+| Rune slots (pick a stand-in spell for now) | 1, 2, 3, 4 | Not in yet |
+| Interact | E | Not in yet |
+| Quick items, saved combination | Q and F, R. In the `Intent`, read by nothing yet | Not in yet |
+| Pause | Esc | Not in yet |
+| In a menu | WASD or arrows, Enter or Space or E to confirm, Esc to go back | Tap |
+| Dev overlay (dev build) | ` | |
+
+The keys are placeholders until the controls are designed.
+
+## Scenes, overlays and HUD
+
+A `Scene` (`src/scenes/scene.ts`) has `update()`, `draw(layer)` and an optional `drawText(screen)`. `setScene` and `getScene` hold the one active scene. For now there is only `PlayScene` (`src/scenes/play.ts`). It owns the World, the list of playing effects and the overlay stack.
+
+```mermaid
+flowchart TD
+  c["readControls()"] --> o{"overlay open?"}
+  o -- yes --> top["top overlay.update(ui)<br/>the World waits"]
+  o -- no --> p{"pause pressed?"}
+  p -- yes --> push["push PauseOverlay"]
+  p -- no --> step["stepWorld(world, intent)"]
+  step --> ev["onEvents: start effects,<br/>keep the last few for the dev overlay"]
+  ev --> fx["stepFx"]
+```
+
+Overlays (`src/scenes/overlays/`) are the menus that open over the play scene. They stack: the top one takes the input, and while any is open the World is not stepped and effects freeze. An overlay returns `'close'` from `update` to be popped. Every open overlay's sprites are drawn, bottom to top, and only the top one's text. The pause menu is the one overlay so far and is the pattern for the rest: it works by key and by tap.
 
 Draw order, back to front:
 
 ```mermaid
 flowchart LR
   g["Ground tiles<br/>the visible ones only"] --> b["Effects marked behind"]
-  b --> t["Things and the mage<br/>sorted by ground line y"]
-  t --> f["Effects marked front"]
-  f --> d["Collision overlay<br/>dev build only"]
+  b --> t["Props, actors and the mage<br/>sorted by ground line y"]
+  t --> f["Effects marked front,<br/>shots in flight"]
+  f --> d["Dev overlay boxes<br/>dev build only"]
   d --> h["HUD sprites<br/>screen space"]
-  h --> x["Text<br/>drawText, on the real canvas"]
+  h --> ov["Overlays"]
+  ov --> x["Text<br/>drawText, on the real canvas"]
 ```
 
-Sorting by ground line is what lets the mage walk behind a hut and in front of it. The HUD is built from the UI kit: 9-slice panels, bars and slots with margins and colours read from `assets/ui/kit.json`. It shows health and mana bars top left (fixed numbers for now), the three spell slots bottom middle, and the touch stick and cast button once a touch has been seen. The key hint line is the only text.
+Sorting by ground line is what lets the mage walk behind a hut and in front of it. A villager or monster that has lost HP gets a small bar over its head. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the three stand-in spell slots bottom middle, the touch stick and cast button once a touch has been seen, and a key hint line. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
+
+## Where each system plugs in
+
+The systems still to be built each have a file, a slot in the World and a line in `stepWorld` already, so adding one does not mean editing the shared files.
+
+| System | Its rules file and World slot | Its tables | Also touches |
+| --- | --- | --- | --- |
+| Runes and spells | `spells.ts` (`world.spells`), `readRunes` and `stepSpells` | `data/runes.ts`, `data/spells.ts` | `effects.ts` for a new tag or effect field |
+| Day loop and save | `time.ts` (`world.time`), `stepTime` | | A save is `JSON.stringify(world)`; storage goes in `src/engine/` |
+| Villagers and talk | `villagers.ts` (`world.villagers`), `stepVillagers` | `data/villagers.ts` | An overlay opened from the `interact` event |
+| Forest and gathering | `bag.ts` (`world.bag`), `stepBag` | `data/items.ts` | A new file in `areas/` and one line in `areas/index.ts`; exits join areas |
+| Monsters and hit feel | `monsters.ts` (`world.monsters`), `stepMonsters`, and the marked hit-pause line at the top of `stepWorld` | `data/monsters.ts` | Monster hits go through `landEffect` |
+| Sound | None: it reacts to events in `PlayScene.onEvents` | | `src/engine/` for playback |
+| Requests and rewards | `requests.ts` (`world.requests`), `stepRequests`, which runs after everything it watches | `data/requests.ts` | `grant()` in `progress.ts` pays out |
+| Alchemy, repair and store | `tower.ts` (`world.tower`), `stepTower` | `data/recipes.ts`, `data/items.ts` | `world.progress.gold`, `world.bag` |
+| Defense night | `defense.ts` (`world.defense`), `stepDefense` | `data/wards.ts` | A ward lands effects through `landEffect` |
+| Touch controls | None | | `scenes/controls.ts`, `scenes/hud.ts` |
+
+A new event is one line in the `GameEvent` union. A new overlay is one file in `scenes/overlays/`. A change to a shared shape (`World`, `Actor`, `Intent`, `Effect`, `Area`) should bump `WORLD_VERSION` when it changes what a save holds.
+
+## Verification tools
+
+Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `rune <n>`, `interact`, and the edits `face <dir>` and `tp <tx> <ty>`. Sixty steps are one second.
+
+```mermaid
+flowchart LR
+  script["script text<br/>walk e 60; cast; wait 40"] --> parse["dev/script.ts<br/>parseScript, runOps"]
+  parse --> play["play(world, text)<br/>in Node tests"]
+  parse --> sim["npm run sim<br/>scripts/sim.ts"]
+  parse --> hook["window.runestead.run(text)<br/>dev/hook.ts, dev build"]
+  play --> sw["stepWorld"]
+  sim --> sw
+  hook --> ps["PlayScene.step"] --> sw
+  drive["npm run drive<br/>scripts/drive.ts, headless Chromium"] --> hook
+  drive --> png["shots/*.png"]
+  e2e["tests/e2e.ts"] --> drive
+```
+
+| Tool | What it is for |
+| --- | --- |
+| `play(world, text)` | Writing a test as a short script and asserting on the events and the World |
+| `npm run sim -- "<script>"` | The rules alone, from a terminal: prints each event with its step and a one-line summary. `--map` prints the area as text, `--json` the World, `--seed n` picks the seed |
+| `npm run drive -- "<script>"` | The real dev build in a headless browser, with the game's clock stopped so every run is the same. Adds `shot <name>` (saves `shots/<name>.png`), `state`, `map`, `pause`, `ui <confirm, cancel, up, down, left, right>`, `tap <x> <y>` and `debug`. Needs `npm run build` first |
+| `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `ui(input)`, `overlays()`, `fx()` |
+| The dev overlay (` key, dev build) | Collision boxes, exits and feet drawn over the world, plus where the game is and the last eight events |
+
+The player build has none of the hook. `src/dev/ascii.ts` holds the text map and the one-line summary.
 
 ## Build and publish
 
@@ -219,12 +384,29 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 
 | Test | Checks |
 | --- | --- |
-| `tests/town.ts` | Every tile has art, no tile touches two non-grass terrains or uses the rough diagonal tiles, the start is standable, solid things block |
-| `tests/mage.ts` | Walk speed straight and diagonal, facing, the cast root, sliding along the well |
-| `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, the rune circle lasts the cast, fireball range and early burst, sprinkle mirroring, heal's two layers |
+| `tests/area.ts` | For every area: each tile has art and touches one non-grass terrain, the start, spawns and exits are standable, solid props block. Actors block each other and the dead do not, sliding, exit strips |
+| `tests/mage.ts` | Walk speed straight and diagonal, facing, the cast root and its two events, sliding along the well, a villager in the way |
+| `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
+| `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
+| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files) |
+| `tests/properties.ts` | Property tests, below |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, real key presses walk and pause |
 
-`npm run typecheck` type-checks the game and the tests. CI (`.github/workflows/ci.yml`) type-checks, builds both builds and runs the tests on every pull request and push to main. A change that touches only Markdown or `docs/` skips CI.
+The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
+
+| Property | Over |
+| --- | --- |
+| The world stays sound: the mage is never inside anything, never moves faster than a walk, a cast roots him, HP and mana stay in their bars, no dead actor is left standing, no shot leaves the map | Random sessions of presses |
+| The same seed and the same presses give the same game | Random sessions |
+| A World saved and loaded at any step plays on identically, and holds nothing JSON cannot | Random sessions and cut points |
+| Every cast that starts goes off exactly once, exactly its cast time later | Random sessions |
+| A standable point is on the map, out of water and clear of props. A move goes all the way or not at all on each axis and never ends somewhere unstandable. Two actors never overlap | Random points and moves in the town |
+| A shot fired from anywhere bursts exactly once, within its range, and lands an effect only if it hit something | Random spots and facings |
+| HP never leaves its bar, `hurt` and `mend` report exactly what changed, the dead stay dead. Damage only crosses teams, healing does not, each death is reported once, and the hurt and healed events add up to the HP | Random amounts and random effects |
+| Effects always show a frame their sheet has. Random numbers stay in range and replay from their seed. The bag never goes below nothing and matches a simple model | Random inputs |
+
+`npm run typecheck` type-checks the game, the tests and the TypeScript in `scripts/`. CI (`.github/workflows/ci.yml`) type-checks, builds both builds, runs `npm test`, then installs Chromium and runs `npm run test:e2e`, on every pull request and push to main. A change that touches only Markdown or `docs/` skips CI.
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking around and casting for show: requests, runes and spellcrafting, spells that affect anything, health and mana, the day cycle, villager behaviour, combat, the mine, saves, sound, more than one scene, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking around, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, anything that hurts the mage, the day cycle, villager and monster behaviour, a second area, the bag's uses, alchemy, the tower, the defense night, saving to the browser, sound, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.

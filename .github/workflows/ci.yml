@@ -25,11 +25,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Type-check (game and tests)
+      - name: Type-check (game, tests and scripts)
         run: npm run typecheck
       - name: Dev build
         run: npm run build
       - name: Player build
         run: npm run build:prod
-      - name: Town map, mage rules and spells
+      - name: Rules in Node (areas, mage, spells, world, data, properties)
         run: npm test
+      - name: Install the browser for the end-to-end test
+        run: npx playwright install --with-deps chromium
+      - name: The dev build in a headless browser
+        run: npm run test:e2e

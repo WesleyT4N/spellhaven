@@ -2,9 +2,11 @@ import './assetUrls';
 import { loadFont, loadImages } from './engine/assets';
 import { H, setView, view } from './engine/gfx';
 import { endStep, initInput, releaseAll } from './engine/input';
-import { STEP_HZ } from './game/mage';
+import { dev, installDevHook } from './dev/hook';
+import { DEV_TOOLS } from './flags';
+import { STEP_HZ } from './game/clock';
+import { PlayScene } from './scenes/play';
 import { getScene, setScene } from './scenes/scene';
-import { TownScene } from './scenes/town';
 
 // The game draws at its own small resolution (384 game pixels tall) on an offscreen layer, which is then scaled
 // up to the window with no smoothing so the pixel art stays crisp. Text is drawn afterwards straight onto the
@@ -56,7 +58,8 @@ function frame(now: number): void {
   owed += Math.min(100, now - last);
   last = now;
   while (owed >= STEP_MS) {
-    getScene()?.update();
+    // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
+    if (!(DEV_TOOLS && dev.manual)) getScene()?.update();
     endStep();
     owed -= STEP_MS;
   }
@@ -70,7 +73,8 @@ async function boot(): Promise<void> {
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
   fit();
   await Promise.all([loadImages(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
-  setScene(new TownScene());
+  setScene(new PlayScene());
+  if (DEV_TOOLS) installDevHook();
   canvas.focus();
   last = performance.now();
   requestAnimationFrame(frame);

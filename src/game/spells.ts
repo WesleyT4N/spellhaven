@@ -1,64 +1,88 @@
-// Casting: what happens when the mage's cast begins and when it goes off. A stand-in for the rune system, which
-// is not designed yet: three fixed spells, one per finished effect, so the effects can be seen in the town.
-// None of them does anything to the world yet.
+// Casting: what a spell does when it goes off. Stream A (runes and spells) owns this file. Today it is a
+// stand-in for the rune system: the 1, 2 and 3 keys pick a row of the spell table and cast casts it. What a
+// spell lands goes through effects.ts, the same as everything else that affects the world.
+import { alive, vecOf, type Actor } from './actors';
+import { actorAt, offMap, propAt, TILE } from './area';
 import { STEP_HZ } from './clock';
-import { spawnFx, stepFx, type Fx } from './fx';
-import { CAST_STEPS, vecOf, type Mage } from './mage';
-import { blocksShot } from './town';
+import { SPELLS, spellRow, type SpellRow } from './data/spells';
+import { landEffect, type Source, type Target } from './effects';
+import { eventsOf, type GameEvent } from './events';
+import type { Intent } from './intent';
+import { actorsHere, areaHere, findActor, type World } from './world';
 
-export const SPELLS = ['fireball', 'sprinkle', 'heal'] as const;
-export type Spell = typeof SPELLS[number];
+/** A spell in flight. (x, y) is the spot on the ground under it. */
+export interface Shot {
+  spell: string;
+  /** Who cast it. */
+  source: Source;
+  x: number; y: number;
+  /** Pixels per step. */
+  vx: number; vy: number;
+  /** Pixels left to fly. */
+  left: number;
+  /** Steps in flight. */
+  t: number;
+}
 
-/** A fireball in flight. (x, y) is the spot on the ground under it. */
-export interface Shot { x: number; y: number; vx: number; vy: number; left: number; fx: Fx }
-
-export interface Spells {
-  selected: Spell;
-  fx: Fx[];
+export interface SpellsState {
+  /** The spell cast casts: a row id in data/spells.ts. */
+  selected: string;
+  /** Shots in flight in the mage's area. */
   shots: Shot[];
 }
-export const newSpells = (): Spells => ({ selected: 'fireball', fx: [], shots: [] });
+export const newSpells = (): SpellsState => ({ selected: SPELLS[0].id, shots: [] });
 
 /** How high above the ground spells leave the staff and fly, in pixels. */
 export const STAFF_H = 18;
-/** Fireball speed (pixels per second) and how far it flies before bursting. Placeholders. */
-export const SHOT_SPEED = 240, SHOT_RANGE = 176;
+/** How close to an actor's feet a shot must pass to land on it, in pixels. */
+export const SHOT_PAD = 3;
 
-/** The mage began casting: the rune circle plays around his feet for the length of the cast. */
-export function castStart(s: Spells, m: Mage): void {
-  spawnFx(s.fx, 'cast-circle-ground', m.x, m.y, { life: CAST_STEPS });
-  spawnFx(s.fx, 'cast-circle-motes', m.x, m.y, { life: CAST_STEPS });
+/** A rune key was pressed. For now it picks the stand-in spell in that slot. */
+export function readRunes(world: World, intent: Intent, _events: GameEvent[]): void {
+  if (intent.rune !== null && SPELLS[intent.rune]) world.spells.selected = SPELLS[intent.rune].id;
 }
 
-/** The cast finished: the selected spell goes off. */
-export function castEnd(s: Spells, m: Mage): void {
-  const v = vecOf(m.dir);
-  if (s.selected === 'fireball') {
-    const fx = spawnFx(s.fx, 'fireball-shot', m.x, m.y - STAFF_H, { life: Infinity, angle: Math.atan2(v.y, v.x) });
-    s.shots.push({ x: m.x, y: m.y, vx: v.x * SHOT_SPEED / STEP_HZ, vy: v.y * SHOT_SPEED / STEP_HZ, left: SHOT_RANGE, fx });
-  } else if (s.selected === 'sprinkle') {
-    // the sheet sprays right from the staff tip; facing west it is mirrored
-    const left = v.x < 0;
-    spawnFx(s.fx, 'water-sprinkle', m.x + (left ? -13 : 13), m.y - STAFF_H, { flip: left });
+/** Spells whose cast finished this step go off, then every shot in flight moves. */
+export function stepSpells(world: World, events: GameEvent[]): void {
+  for (const e of eventsOf(events, 'cast-end')) {
+    const caster = findActor(world, e.actor);
+    if (caster) castSpell(world, events, caster, spellRow(e.spell));
+  }
+  stepShots(world, events);
+}
+
+/** A spell goes off from an actor, the way they face. */
+export function castSpell(world: World, events: GameEvent[], caster: Actor, row: SpellRow): void {
+  const v = vecOf(caster.dir);
+  const source: Source = { id: caster.id, team: caster.team };
+  events.push({ type: 'spell-cast', actor: caster.id, spell: row.id, x: caster.x, y: caster.y, dir: caster.dir });
+  const shape = row.shape;
+  const land = (target: Target, x: number, y: number): void => { for (const fx of row.effects) landEffect(world, events, fx, source, target, x, y); };
+  if (shape.kind === 'shot') {
+    world.spells.shots.push({ spell: row.id, source, x: caster.x, y: caster.y, vx: v.x * shape.speed / STEP_HZ, vy: v.y * shape.speed / STEP_HZ, left: shape.range, t: 0 });
+  } else if (shape.kind === 'spray') {
+    const cx = caster.x + v.x * shape.dist, cy = caster.y + v.y * shape.dist;
+    for (const a of actorsHere(world)) if (a !== caster && alive(a) && Math.hypot(a.x - cx, a.y - cy) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
+    for (const p of areaHere(world).props) if (Math.hypot(p.x - cx, p.y - cy) <= shape.radius + (p.solid?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
+    land({ kind: 'tile', tx: Math.floor(cx / TILE), ty: Math.floor(cy / TILE) }, cx, cy);
   } else {
-    // heals the mage himself until spells can be aimed at villagers
-    spawnFx(s.fx, 'heal-ring', m.x, m.y);
-    spawnFx(s.fx, 'heal-plus', m.x, m.y);
+    for (const a of actorsHere(world)) if (alive(a) && Math.hypot(a.x - caster.x, a.y - caster.y) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
   }
 }
 
-/** Advance the effects and move the fireballs one step. */
-export function stepSpells(s: Spells): void {
-  for (let i = s.shots.length - 1; i >= 0; i--) {
-    const shot = s.shots[i];
-    shot.x += shot.vx; shot.y += shot.vy;
-    shot.left -= Math.hypot(shot.vx, shot.vy);
-    shot.fx.x = shot.x; shot.fx.y = shot.y - STAFF_H;
-    if (shot.left <= 0 || blocksShot(shot.x, shot.y)) {
-      shot.fx.life = 0; // removed by stepFx below
-      spawnFx(s.fx, 'fireball-impact', shot.x, shot.y - STAFF_H);
-      s.shots.splice(i, 1);
-    }
+/** Move every shot one step. A shot lands on the first actor or solid prop it meets, or bursts at the end of its range. */
+function stepShots(world: World, events: GameEvent[]): void {
+  const area = areaHere(world), shots = world.spells.shots;
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i];
+    s.x += s.vx; s.y += s.vy; s.t++;
+    s.left -= Math.hypot(s.vx, s.vy);
+    const actor = actorAt(actorsHere(world), s.x, s.y, SHOT_PAD, s.source.id);
+    const prop = actor ? null : propAt(area, s.x, s.y);
+    if (!actor && !prop && s.left > 0 && !offMap(area, s.x, s.y)) continue;
+    const target: Target | null = actor ? { kind: 'actor', id: actor.id } : prop ? { kind: 'prop', id: prop.id } : null;
+    shots.splice(i, 1);
+    events.push({ type: 'shot-burst', spell: s.spell, x: s.x, y: s.y, target });
+    if (target) for (const fx of spellRow(s.spell).effects) landEffect(world, events, fx, s.source, target, s.x, s.y);
   }
-  stepFx(s.fx);
 }

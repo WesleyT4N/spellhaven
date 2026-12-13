@@ -1,0 +1,72 @@
+// Actors: the mage, villagers and monsters share one shape, so spells, collision and drawing treat them alike.
+// Each kind keeps its own state machine in `state` (the mage's is in mage.ts).
+
+export const DIRS = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'] as const;
+export type Dir = typeof DIRS[number];
+
+/** The facing for a walk direction (screen axes: +x east, +y south). */
+export function dirOf(x: number, y: number): Dir | null {
+  if (!x && !y) return null;
+  const ns = y > 0 ? 'south' : y < 0 ? 'north' : '', ew = x > 0 ? 'east' : x < 0 ? 'west' : '';
+  return (ns && ew ? `${ns}-${ew}` : ns || ew) as Dir;
+}
+
+/** A unit vector for a facing (screen axes: +x east, +y south). */
+export function vecOf(dir: Dir): { x: number; y: number } {
+  const x = dir.includes('east') ? 1 : dir.includes('west') ? -1 : 0;
+  const y = dir.includes('south') ? 1 : dir.includes('north') ? -1 : 0;
+  const len = Math.hypot(x, y);
+  return { x: x / len, y: y / len };
+}
+
+/** Half the width and depth of the ground an actor stands on, centred on its (x, y). */
+export interface Feet { halfW: number; halfD: number }
+export const WALKER_FEET: Feet = { halfW: 7, halfD: 4 };
+
+export type ActorKind = 'mage' | 'villager' | 'monster';
+/** Whose side an actor is on. A damaging effect only hurts the other side (placeholder: no friendly fire). */
+export type Team = 'town' | 'wild';
+
+export interface Actor {
+  /** Unique in the world: 'mage', a villager's id, or a monster's spawn id. */
+  id: string;
+  kind: ActorKind;
+  team: Team;
+  /** The row this actor was made from in its data table (a villager or monster id); '' for the mage. */
+  row: string;
+  /** Where it meets the ground, in map pixels. */
+  x: number; y: number;
+  dir: Dir;
+  /** What it is doing; each kind has its own set of states. */
+  state: string;
+  /** Steps spent in the current state (picks the animation frame). */
+  t: number;
+  hp: number; maxHp: number;
+  feet: Feet;
+}
+
+export function newActor(a: Pick<Actor, 'id' | 'kind' | 'team' | 'x' | 'y' | 'maxHp'> & Partial<Actor>): Actor {
+  return { row: '', dir: 'south', state: 'idle', t: 0, hp: a.maxHp, feet: { ...WALKER_FEET }, ...a };
+}
+
+export const alive = (a: Actor): boolean => a.hp > 0;
+
+/** Take HP off an actor. Returns how much was actually lost (never below zero HP). */
+export function hurt(a: Actor, amount: number): number {
+  const lost = Math.max(0, Math.min(a.hp, amount));
+  a.hp -= lost;
+  return lost;
+}
+
+/** Give HP back to a living actor. Returns how much was actually restored (never above max HP). */
+export function mend(a: Actor, amount: number): number {
+  if (!alive(a)) return 0;
+  const gained = Math.max(0, Math.min(a.maxHp - a.hp, amount));
+  a.hp += gained;
+  return gained;
+}
+
+/** Put an actor in a new state and restart its state clock. Does nothing if it is already there. */
+export function setState(a: Actor, state: string): void {
+  if (a.state !== state) { a.state = state; a.t = 0; }
+}

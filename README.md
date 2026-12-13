@@ -4,7 +4,7 @@ A cozy wizard life sim: you are the town's mage, helping the residents with rune
 
 ![The town square with the mage, a villager and the well](docs/media/town.png)
 
-This is the first scaffold: a town you can walk around as the mage. Design doc: https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX
+This is the foundation the rest of the game is built on: a town you can walk around as the mage, with three stand-in spells that land real effects. Design doc: https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX
 
 ## Run it
 
@@ -13,15 +13,18 @@ npm install
 npm run dev        # then open the address it prints
 ```
 
-Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water sprinkle, heal) and cast it with Space. On a touch screen, drag on the left half to walk and tap the right half to cast; picking a spell by touch is not in yet. In the dev build the ` key shows what blocks walking.
+Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water sprinkle, heal) and cast it with Space. E interacts with what is in front of the mage (nothing answers yet) and Esc pauses. On a touch screen, drag on the left half to walk and tap the right half to cast; picking a spell, interacting and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events.
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | The game with live reload |
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
-| `npm run typecheck` | Type-check the game and the tests |
-| `npm test` | The town map, mage rules and spells, run in Node |
+| `npm run typecheck` | Type-check the game, the tests and the scripts |
+| `npm test` | The rules in Node: areas, mage, spells, the world, the content tables, and property tests |
+| `npm run test:e2e` | The dev build in a headless browser (run `npm run build` first) |
+| `npm run sim -- "walk e 60; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
+| `npm run drive -- "cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
 | `npm run tiles` | Rebuild the terrain atlases in `assets/tiles/` (needs Python with Pillow) |
 
 ## Stack

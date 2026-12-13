@@ -1,0 +1,37 @@
+// Everything stepWorld can report. The rules never draw or play sound: they return events, and the scene turns
+// them into effects, notes and (later) sounds. Other rules read the same list, in step order, to react to what
+// happened earlier in the step (a request watching for an effect, for instance).
+//
+// Adding an event: add one line to the union under your stream's heading. Positions are map pixels.
+import type { ActorKind, Dir } from './actors';
+import type { Effect, Tag, Target } from './effects';
+import type { Reward } from './progress';
+
+export type GameEvent =
+  // casting and spells
+  | { type: 'cast-start'; actor: string; spell: string; x: number; y: number; steps: number }
+  | { type: 'cast-end'; actor: string; spell: string }
+  | { type: 'spell-cast'; actor: string; spell: string; x: number; y: number; dir: Dir }
+  | { type: 'shot-burst'; spell: string; x: number; y: number; target: Target | null }
+  // the effect pipeline
+  | { type: 'effect-landed'; effect: Effect; source: string; target: Target; x: number; y: number }
+  | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number }
+  | { type: 'actor-healed'; actor: string; amount: number; hp: number; source: string; x: number; y: number }
+  | { type: 'actor-died'; actor: string; kind: ActorKind; row: string; source: string; x: number; y: number }
+  // the world
+  | { type: 'interact'; target: Target; use: string }
+  | { type: 'area-changed'; from: string; to: string }
+  | { type: 'granted'; reward: Reward };
+  // runes and spells (stream A)
+  // day loop and save (stream B)
+  // villagers and talk (stream C)
+  // forest and gathering (stream D)
+  // monsters and hit feel (stream E)
+  // requests and rewards (stream G)
+  // alchemy, repair and store (stream H)
+  // defense night (stream I)
+
+export type EventType = GameEvent['type'];
+/** The events of one type from a step's list. */
+export const eventsOf = <T extends EventType>(events: readonly GameEvent[], type: T): Array<Extract<GameEvent, { type: T }>> =>
+  events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);

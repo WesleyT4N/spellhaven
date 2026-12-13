@@ -1,5 +1,6 @@
-// Spell effects in the world: which sheets are playing, where, and for how long. Pure data stepped with the
-// rest of the rules; src/scenes/town.ts draws it. The sheets and their layout come from assets/fx/effects.json.
+// Spell effects: which sheets are playing, where, and for how long. The list belongs to the play scene, not to
+// the World (effects are looks, not rules, and are not saved); src/scenes/worldFx.ts fills and draws it. This
+// file is pure so the frame maths can be tested in Node. The sheets and their layout come from assets/fx/effects.json.
 import sheet from '../../assets/fx/effects.json';
 import { STEP_HZ } from './clock';
 
@@ -41,7 +42,7 @@ export function spawnFx(list: Fx[], name: EffectName, x: number, y: number, opts
 }
 
 /** The sheet frame an effect is showing. */
-export function fxFrame(fx: Fx): number {
+export function fxFrame(fx: Pick<Fx, 'name' | 't'>): number {
   const d = EFFECTS[fx.name];
   const f = Math.floor(fx.t * d.fps / STEP_HZ);
   return d.loop ? f % d.frames : Math.min(d.frames - 1, f);

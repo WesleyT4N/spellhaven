@@ -1,0 +1,51 @@
+// Drawing helpers for the parchment UI, on top of the 9-slice code in engine/gfx.ts. Sizes, margins and colours
+// come from assets/ui/kit.json. Sprites and text are drawn in two passes (see Scene), so the sprite helpers go in
+// draw() and label() goes in drawText().
+import { assetData, assetImage } from '../engine/assets';
+import { nineSlice, sprite, type Ctx, type Slice } from '../engine/gfx';
+
+/** assets/ui/kit.json: the UI kit's colours and 9-slice margins. */
+export interface Kit {
+  colors: Record<string, string>;
+  sprites: Record<string, { w: number; h: number; slice?: Slice }>;
+}
+export const kit = (): Kit | undefined => assetData<Kit>('ui/kit.json');
+export const kitSprite = (name: string): string => `ui/kit/${name}.png`;
+/** A kit colour by name ('ink', 'cream', 'hp' ...), or a fallback when the kit is not loaded. */
+export const kitColor = (name: string, fallback = '#000'): string => kit()?.colors[name] ?? fallback;
+
+export interface Rect { x: number; y: number; w: number; h: number }
+export const inRect = (p: { x: number; y: number }, r: Rect): boolean => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
+
+/** A kit sprite at its own size. */
+export const icon = (c: Ctx, name: string, x: number, y: number): void => sprite(c, kitSprite(name), x, y);
+
+/** A stretchy kit piece (panel_parchment, button_primary, slot_34 ...) drawn to fill a rectangle. */
+export function panel(c: Ctx, name: string, r: Rect): void {
+  const slice = kit()?.sprites[name]?.slice;
+  if (slice) nineSlice(c, kitSprite(name), slice, r.x, r.y, r.w, r.h);
+}
+
+/** A framed bar 92 wide with its icon to the left. `fill` is 'hp', 'mana' or 'good'; `amount` is 0 to 1. */
+export function bar(c: Ctx, iconName: string, fill: 'hp' | 'mana' | 'good', x: number, y: number, amount: number): void {
+  icon(c, iconName, x, y + 1);
+  panel(c, 'bar_frame_10', { x: x + 13, y, w: 92, h: 10 });
+  const img = assetImage(kitSprite(`bar_fill_${fill}_6`));
+  const w = Math.round(88 * Math.max(0, Math.min(1, amount)));
+  if (img && w > 0) c.drawImage(img, 0, 0, 4, 6, x + 15, y + 2, w, 6);
+}
+
+/** Text in the UI font. Outlined cream text reads over the world; plain ink text goes on parchment. */
+export function label(c: Ctx, text: string, x: number, y: number, o: { size?: number; align?: CanvasTextAlign; color?: string; outline?: boolean } = {}): void {
+  c.font = `${o.size ?? 16}px "Jersey 10", monospace`;
+  c.textAlign = o.align ?? 'left';
+  c.textBaseline = 'alphabetic';
+  if (o.outline) {
+    c.lineJoin = 'round';
+    c.lineWidth = 3;
+    c.strokeStyle = kitColor('ink');
+    c.strokeText(text, x, y);
+  }
+  c.fillStyle = kitColor(o.color ?? (o.outline ? 'cream' : 'text'), o.outline ? '#fff' : '#000');
+  c.fillText(text, x, y);
+}

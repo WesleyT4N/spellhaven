@@ -6,7 +6,7 @@ What art is in the repo, where it came from, and what is still a placeholder. Th
 | --- | --- | --- |
 | `assets/characters/mage/` | The mage: `idle.png` (8 directions, 48px), `walk.png` and `cast.png` (8 rows of 6 frames, 64px cells), `mage.json` (layout) | Final look. The cast clip has a small flame baked into the hand, which will clash with non-fire runes. No idle animation yet. |
 | `assets/villagers/` | The starting five, facing south only: Maren, Tobin, Isolde, Wick, Old Fen | One frame each. No other directions or animations yet. |
-| `assets/monsters/` | Bramble Imp, Capling, Lantern Shade, facing south only | Suggestions, not confirmed. One frame each. |
+| `assets/monsters/` | Bramble Imp, Capling, Lantern Shade, facing south only | The three monsters are confirmed. One frame each, standing still. |
 | `assets/tiles/` | Four 16-tile terrain atlases (32px): dirt, cobble, water, forest floor, each blended with grass | Built by `scripts/tiles.py` from the previews in `art-src/tiles/`. Four tiles per atlas are derived, see below. |
 | `assets/props/` | Tower, hut, tree, well, request board | In use. |
 | `assets/ui/kit/`, `assets/ui/kit.json` | The 49-sprite wood and parchment UI kit, with sizes, 9-slice margins, colours and fonts | The style is decided. The rune names and icons (Ember, Tide, Root, Gale) are placeholders. |
@@ -35,7 +35,7 @@ A build must be a single self-contained page so it can be published as a claude.
 
 ## Adding an asset
 
-Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf` and `.json` under `assets/` on the next build. Paths are relative to `assets/`. A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up). Source art that gets processed goes in `art-src/` with a script in `scripts/`. Then add or update its row in the table above, with where it came from and whether it is a placeholder.
+Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf` and `.json` under `assets/` on the next build. Paths are relative to `assets/`. A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up, and `tests/data.ts` that every sheet a spell names exists). Source art that gets processed goes in `art-src/` with a script in `scripts/`. Then add or update its row in the table above, with where it came from and whether it is a placeholder.
 
 ## Derived terrain tiles
 

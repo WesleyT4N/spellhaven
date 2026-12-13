@@ -1,0 +1,65 @@
+// The content tables agree with each other and with the assets, so a bad row fails here and not in play.
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { AREAS } from '../src/game/areas';
+import { ITEMS } from '../src/game/data/items';
+import { MONSTERS } from '../src/game/data/monsters';
+import { RECIPES } from '../src/game/data/recipes';
+import { REQUESTS, type Goal } from '../src/game/data/requests';
+import { RUNES } from '../src/game/data/runes';
+import { SPELLS } from '../src/game/data/spells';
+import { VILLAGERS } from '../src/game/data/villagers';
+import { WARDS } from '../src/game/data/wards';
+import { TAGS, type Effect } from '../src/game/effects';
+import { EFFECTS } from '../src/game/fx';
+import type { Reward } from '../src/game/progress';
+
+const unique = (name: string, rows: Array<{ id: string }>): void => assert.equal(new Set(rows.map(r => r.id)).size, rows.length, `${name} ids are unique`);
+const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
+const item = (id: string): void => assert.ok(ITEMS.some(i => i.id === id), `item "${id}" is in the item table`);
+const effects = (list: Effect[]): void => {
+  for (const e of list) {
+    assert.ok(TAGS.includes(e.tag), `tag "${e.tag}"`);
+    assert.ok((e.damage ?? 0) >= 0 && (e.heal ?? 0) >= 0);
+  }
+};
+const sheet = (name: string | undefined): void => { if (name !== undefined) assert.ok(name in EFFECTS, `effect sheet "${name}"`); };
+const reward = (r: Reward): void => { for (const i of r.items ?? []) item(i.item); };
+
+unique('rune', RUNES); unique('spell', SPELLS); unique('item', ITEMS); unique('monster', MONSTERS);
+unique('villager', VILLAGERS); unique('request', REQUESTS); unique('recipe', RECIPES); unique('ward', WARDS);
+
+for (const r of RUNES) { assert.ok(TAGS.includes(r.tag)); asset(`ui/kit/${r.icon}_20.png`); asset(`ui/kit/${r.icon}_30.png`); }
+
+const combos = new Set<string>();
+for (const s of SPELLS) {
+  assert.ok(s.runes.length >= 1 && s.runes.length <= 2, `${s.id} uses one or two runes`);
+  for (const r of s.runes) assert.ok(RUNES.some(x => x.id === r), `${s.id}: rune "${r}"`);
+  const combo = [...s.runes].sort().join('+');
+  assert.ok(!combos.has(combo), `${s.id}: another spell already uses ${combo}`);
+  combos.add(combo);
+  assert.ok(s.mana >= 0 && s.castSteps > 0);
+  effects(s.effects);
+  s.fx.cast?.sheets.forEach(sheet); sheet(s.fx.shot); sheet(s.fx.burst);
+  if (s.shape.kind === 'shot') assert.ok(s.shape.speed > 0 && s.shape.range > 0 && s.fx.shot, `${s.id}: a shot needs a speed, a range and a sheet`);
+}
+
+for (const i of ITEMS) { asset(`ui/kit/${i.icon}.png`); assert.ok(i.sell >= 0 && (i.buy === null || i.buy >= i.sell), `${i.id}: the store never pays more than it charges`); effects(i.use ?? []); }
+for (const m of MONSTERS) { asset(m.sprite); assert.ok(m.hp > 0 && m.speed > 0 && m.damage >= 0); for (const d of m.drops) { item(d.item); assert.ok(d.chance >= 0 && d.chance <= 1); } }
+for (const v of VILLAGERS) { asset(v.sprite); assert.ok(v.hp > 0 && AREAS[v.area], `${v.id} lives in an area that exists`); }
+for (const area of Object.values(AREAS)) {
+  for (const s of area.spawns) if (s.monster) assert.ok(MONSTERS.some(m => m.id === s.monster), `spawn ${s.id}: monster "${s.monster}"`);
+  for (const p of area.props) if (p.sprite) asset(p.sprite);
+}
+
+const goal = (g: Goal): void => {
+  if (g.kind === 'tag') assert.ok(TAGS.includes(g.tag));
+  else if (g.kind === 'items') { item(g.item); assert.ok(g.count > 0); }
+  else if (g.kind === 'defeat') assert.ok(MONSTERS.some(m => m.id === g.monster) && g.count > 0);
+  else { assert.ok(g.of.length > 0); g.of.forEach(goal); }
+};
+for (const r of REQUESTS) { assert.ok(VILLAGERS.some(v => v.id === r.from)); assert.ok(r.day >= 1 && r.openDays >= 1); goal(r.goal); reward(r.reward); }
+for (const r of RECIPES) { item(r.makes); r.ingredients.forEach(i => item(i.item)); assert.ok(r.brewMinutes > 0); }
+for (const wd of WARDS) { effects(wd.effects); wd.cost.forEach(c => item(c.item)); assert.ok(wd.charges > 0); }
+
+console.log('data ok');

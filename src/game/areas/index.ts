@@ -1,0 +1,15 @@
+// Every area in the game, by id. A stream that adds an area adds one line here.
+import type { Area } from '../area';
+import { town } from './town';
+
+export const AREAS: Record<string, Area> = {
+  town,
+  // forest (stream D)
+  // tower (stream H)
+};
+
+export function areaOf(id: string): Area {
+  const a = AREAS[id];
+  if (!a) throw new Error(`no area "${id}"`);
+  return a;
+}

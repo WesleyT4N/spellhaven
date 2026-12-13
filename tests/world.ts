@@ -1,0 +1,103 @@
+// The World as a whole: what a new one holds, interacting, walking between areas, saving, the reward and bag
+// rules, the overlay stack and the dev script.
+import assert from 'node:assert/strict';
+import { asciiMap, describe } from '../src/dev/ascii';
+import { parseScript, play } from '../src/dev/script';
+import { newArea } from '../src/game/area';
+import { AREAS } from '../src/game/areas';
+import { addItem, countItem, newBag, removeItem } from '../src/game/bag';
+import { MONSTERS } from '../src/game/data/monsters';
+import { VILLAGERS } from '../src/game/data/villagers';
+import { eventsOf, type GameEvent } from '../src/game/events';
+import { IDLE } from '../src/game/intent';
+import { grant, unlocked } from '../src/game/progress';
+import { actorsHere, newWorld, stepWorld, WORLD_VERSION } from '../src/game/world';
+import { NO_UI, type UiInput } from '../src/scenes/controls';
+import { OverlayStack, type Overlay } from '../src/scenes/overlays/overlay';
+
+// a new world: the mage in town, the five villagers and the three stand-in monsters, every actor id unique
+let w = newWorld(7);
+assert.equal(w.version, WORLD_VERSION);
+assert.equal(w.mage.area, 'town');
+assert.deepEqual(w.areas.town.actors.filter(a => a.kind === 'villager').map(a => a.id).sort(), VILLAGERS.map(v => v.id).sort());
+assert.equal(w.areas.town.actors.filter(a => a.kind === 'monster').length, MONSTERS.length);
+assert.equal(new Set(actorsHere(w).map(a => a.id)).size, actorsHere(w).length);
+assert.deepEqual(Object.keys(w.areas).sort(), Object.keys(AREAS).sort());
+assert.deepEqual(stepWorld(w, IDLE), [], 'standing still, nothing happens');
+assert.equal(w.step, 1);
+
+// interact reports what is in front of him: the board, a villager, or nothing
+w = newWorld();
+assert.deepEqual(play(w, 'tp 24.5 12.2; face n; interact'), [{ type: 'interact', target: { kind: 'prop', id: 'board' }, use: 'board' }]);
+assert.deepEqual(play(w, 'face s; interact'), []);
+assert.deepEqual(play(w, 'tp 15.7 10.8; face e; interact'), [{ type: 'interact', target: { kind: 'actor', id: 'maren' }, use: 'villager' }]);
+assert.deepEqual(play(w, 'tp 5 5; interact'), []);
+
+// walking onto an exit moves him to the other area; only the area he is in is stepped, and shots do not follow
+const a = newArea('test-a', 12, 8), b = newArea('test-b', 12, 8);
+a.start = { x: 100, y: 100 };
+a.exits.push({ id: 'east', x0: 352, y0: 0, x1: 384, y1: 256, to: 'test-b', at: { x: 48, y: 120 }, dir: 'east' });
+b.exits.push({ id: 'west', x0: 0, y0: 0, x1: 16, y1: 256, to: 'test-a', at: { x: 330, y: 100 }, dir: 'west' });
+AREAS['test-a'] = a; AREAS['test-b'] = b;
+try {
+  w = newWorld();
+  w.mage.area = 'test-a'; w.mage.x = 300; w.mage.y = 100;
+  let events = play(w, 'face e; cast; wait 36; walk e 60');
+  assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'test-a', to: 'test-b' }]);
+  assert.equal(w.mage.area, 'test-b');
+  assert.equal(w.spells.shots.length, 0);
+  assert.ok(w.mage.x >= 48 && w.mage.y === 120 && w.mage.dir === 'east');
+  events = play(w, 'walk w 60');
+  assert.equal(w.mage.area, 'test-a');
+  assert.ok(asciiMap(w).includes('@') && asciiMap(w).includes('>'));
+} finally {
+  delete AREAS['test-a']; delete AREAS['test-b'];
+}
+
+// a save is the World as JSON: a loaded copy plays on exactly as the original does, mid-cast and mid-flight
+w = newWorld(3);
+play(w, 'walk e 40; cast; wait 37; walk s 5; cast; wait 10');
+assert.ok(w.spells.shots.length === 1 && w.mage.state === 'cast');
+const loaded = JSON.parse(JSON.stringify(w));
+assert.deepEqual(loaded, w);
+const rest = 'wait 40; walk nw 90; rune 3; cast; wait 50; interact';
+assert.deepEqual(play(loaded, rest), play(w, rest));
+assert.deepEqual(loaded, w);
+
+// rewards: everything earned goes through grant
+w = newWorld();
+const got: GameEvent[] = [];
+grant(w, got, { gold: 12, xp: 5, items: [{ item: 'herb', count: 2 }], unlock: 'rune-wind' });
+grant(w, got, { gold: 3, unlock: 'rune-wind' });
+assert.deepEqual([w.progress.gold, w.progress.xp, w.progress.unlocks, countItem(w.bag, 'herb')], [15, 5, ['rune-wind'], 2]);
+assert.ok(unlocked(w, 'rune-wind') && !unlocked(w, 'brewing'));
+assert.equal(got.length, 2);
+
+// the bag stacks, and will not go below nothing
+const bag = newBag();
+addItem(bag, 'herb', 3);
+assert.ok(!removeItem(bag, 'herb', 4) && countItem(bag, 'herb') === 3);
+assert.ok(removeItem(bag, 'herb', 3));
+assert.deepEqual(bag.items, {});
+
+// overlays: the top one gets the input, and closing it uncovers the one below
+const log: string[] = [];
+const overlay = (name: string): Overlay => ({ update: (ui: UiInput) => { log.push(name); return ui.cancel ? 'close' : undefined; }, draw: () => {} });
+const stack = new OverlayStack();
+assert.ok(!stack.open);
+stack.push(overlay('board')); stack.push(overlay('note'));
+stack.update(NO_UI);
+stack.update({ ...NO_UI, cancel: true });
+stack.update({ ...NO_UI, cancel: true });
+assert.deepEqual(log, ['note', 'note', 'board']);
+assert.ok(!stack.open);
+
+// the dev script: steps add up, and mistakes are reported
+const ops = parseScript('walk ne 10; wait 5\ncast; rune 2; interact; face w; tp 3 4');
+assert.equal(ops.reduce((n, op) => n + (op.kind === 'steps' ? op.n : 0), 0), 18);
+assert.throws(() => parseScript('jump 3'), /unknown command/);
+assert.throws(() => parseScript('walk sideways 3'), /not a direction/);
+assert.throws(() => parseScript('wait soon'), /expected a number/);
+assert.match(describe(newWorld()), /^step 0 \| town \| mage at 416,416/);
+
+console.log('world ok');

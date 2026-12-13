@@ -1,9 +1,9 @@
-// Keyboard and touch input. The game reads one Intent per step (src/game/mage.ts); this module only tracks what
-// is held and what was pressed since the last step.
+// Keyboard, mouse and touch input. This module only tracks what is held and what was pressed since the last
+// step; src/scenes/controls.ts decides what each key means.
 //
-// Keyboard: WASD or the arrow keys walk, Space casts. Touch: drag anywhere on the left half of the screen to
-// walk (a stick appears under the thumb), tap the cast button on the right. The key choices are placeholders
-// until the rune controls are designed.
+// Touch: drag anywhere on the left half of the screen to walk (a stick appears under the thumb), tap the right
+// half to cast. Any tap or click is also remembered as a point, for menus.
+import { view } from './gfx';
 
 const held = new Set<string>();
 const pressed = new Set<string>();
@@ -12,6 +12,7 @@ const pressed = new Set<string>();
 export const stick: { id: number; x0: number; y0: number; x: number; y: number } = { id: -1, x0: 0, y0: 0, x: 0, y: 0 };
 let touchSeen = false;
 let castTap = false;
+let tap: { x: number; y: number } | null = null;
 /** True once the player has touched the screen: the HUD then shows the touch controls. */
 export const touchActive = (): boolean => touchSeen;
 
@@ -26,10 +27,11 @@ export function initInput(canvas: HTMLCanvasElement): void {
   window.addEventListener('blur', releaseAll);
 
   canvas.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'touch') return;
-    touchSeen = true;
     const r = canvas.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
+    tap = { x: x * view.w / r.width, y: y * view.h / r.height };
+    if (e.pointerType !== 'touch') return;
+    touchSeen = true;
     if (x < r.width / 2) {
       if (stick.id < 0) Object.assign(stick, { id: e.pointerId, x0: x, y0: y, x, y });
     } else castTap = true;
@@ -49,6 +51,8 @@ export const isHeld = (...codes: string[]): boolean => codes.some(k => held.has(
 export const wasPressed = (...codes: string[]): boolean => codes.some(k => pressed.has(k));
 /** True once per tap on the right half of the touch screen. */
 export const castTapped = (): boolean => castTap;
+/** Where the screen was tapped or clicked this step, in game pixels, or null. */
+export const tapped = (): { x: number; y: number } | null => tap;
 
 /** How far the thumb must travel (CSS pixels) before the stick counts as pushed. */
 const STICK_DEAD = 10;
@@ -72,6 +76,7 @@ export function moveAxis(): { x: number; y: number } {
 export function endStep(): void {
   pressed.clear();
   castTap = false;
+  tap = null;
 }
 
 export function releaseAll(): void {
@@ -79,4 +84,5 @@ export function releaseAll(): void {
   pressed.clear();
   stick.id = -1;
   castTap = false;
+  tap = null;
 }
