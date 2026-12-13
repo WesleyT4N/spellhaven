@@ -54,6 +54,11 @@ assert.deepEqual(soundsForEvents([
   { type: 'actor-hurt', actor: 'b', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
 ]), ['hit']);
 
+// a dodge has its own whoosh, and one that cuts a cast short adds nothing else
+heard.length = 0;
+run('dodge; wait 60; cast; wait 5; dodge; wait 60');
+assert.deepEqual(heard.map(h => h.sounds), [['dodge'], ['cast-charge'], ['dodge']]);
+
 // the other stand-in spells, the mage being hurt, interacting, changing area and being paid
 heard.length = 0;
 run('rune 2; cast; wait 40; rune 3; cast; wait 40');

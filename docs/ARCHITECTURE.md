@@ -1,6 +1,6 @@
 # Runestead architecture
 
-How the game is put together, one section per system. Describes `main` at 1c904dd (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 21c2db0 (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -175,6 +175,7 @@ Only the area the mage is in is stepped. Rules must use the World's own random n
 | Event | Reported when |
 | --- | --- |
 | `cast-start`, `cast-end` | The mage begins a cast, and when its cast time is up |
+| `cast-cancelled` | A dodge cut a cast short. No `cast-end` or `spell-cast` follows |
 | `spell-cast` | A spell goes off (same step as `cast-end`) |
 | `shot-burst` | A shot lands on something or runs out of range |
 | `effect-landed` | An effect reaches an actor, a prop or a tile, whatever it then does |
@@ -255,6 +256,7 @@ stateDiagram-v2
   idle --> cast: cast pressed (cast-start)
   walk --> cast: cast pressed (cast-start)
   cast --> idle: after the spell's castSteps (cast-end)
+  cast --> dodge: dodge pressed and rested (cast-cancelled, dodge-start)
   idle --> dodge: dodge pressed and rested (dodge-start)
   walk --> dodge: dodge pressed and rested (dodge-start)
   dodge --> idle: after DODGE_STEPS
@@ -271,7 +273,7 @@ flowchart LR
   move --> hit["an axis that hits something<br/>loses its speed, the other slides on"]
 ```
 
-**The dodge step.** Dodge (Shift) starts a 14-step hop (`DODGE_STEPS`, about 0.23 s) in the held direction, or the way he faces when nothing is held. The direction is locked, and his speed follows `dodgeSpeed(t)`: 400 px/s on the first step, easing in a straight line down to walking speed on the last, a little under two tiles in all. He then comes out at a walk and steers as usual. For the first `DODGE_INVULN` steps (10, 0.17 s) his `invuln` is set, so no damage lands on him. He cannot dodge again until `DODGE_REST` steps (24, 0.4 s) after one ends (`dodgeCd`), cannot dodge during a cast, and a cast pressed during a dodge is ignored. A fast move is made in pieces of 2px or less, so a dodge stops flush against a wall and cannot skip past anything. With no HP left he does nothing. All the numbers are placeholders picked for feel. The dodge has its own clip (`dodge.png`, 4 frames at 17 fps), which `PlayScene.drawMage` plays once over the dodge, with a trail of two fading copies of the same frame behind him. Touch has no dodge button yet.
+**The dodge step.** Dodge (Shift) starts a 14-step hop (`DODGE_STEPS`, about 0.23 s) in the held direction, or the way he faces when nothing is held. The direction is locked, and his speed follows `dodgeSpeed(t)`: 400 px/s on the first step, easing in a straight line down to walking speed on the last, a little under two tiles in all. He then comes out at a walk and steers as usual. For the first `DODGE_INVULN` steps (10, 0.17 s) his `invuln` is set, so no damage lands on him. He cannot dodge again until `DODGE_REST` steps (24, 0.4 s) after one ends (`dodgeCd`), which is the only thing that stops a dodge from starting. **A dodge interrupts a cast**: `tryDodge` drops the cast with a `cast-cancelled` event, its spell never goes off, and the scene removes the rune circle. A cast pressed during a dodge is remembered (`castQueued`) and starts on the step the dodge ends. A fast move is made in pieces of 2px or less, so a dodge stops flush against a wall and cannot skip past anything. With no HP left he does nothing. All the numbers are placeholders picked for feel. The dodge has its own clip (`dodge.png`, 4 frames at 17 fps), which `PlayScene.drawMage` plays once over the dodge, with a trail of two fading copies of the same frame behind him. 
 
 A cast stops him dead and roots him for the spell row's `castSteps` (36 steps for all three stand-ins, the 6-frame clip at 10 fps). The design has since decided he should walk slowly while casting; that change belongs with the rune system and will go through `steer`. Nothing spends mana or hurts the mage yet, so both bars stay full. The sheets are described by `assets/characters/mage/mage.json` and drawn by `PlayScene.drawMage`.
 
@@ -335,8 +337,8 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Input | Keyboard | Touch |
 | --- | --- | --- |
 | Walk | WASD or arrow keys | Drag on the left half: a stick appears under the thumb and snaps to 8 directions |
-| Cast | Space | Tap the right half |
-| Dodge step | Shift (either) | Not in yet |
+| Cast | Space | Tap the right half, anywhere but the dodge button |
+| Dodge step | Shift (either) | Tap the blue Dodge button left of Cast. `controls.ts` owns its place (`touchDodgeButton`) and turns a tap within 28 pixels of its middle into a dodge and not a cast |
 | Rune slots (pick a stand-in spell for now) | 1, 2, 3, 4 | Not in yet |
 | Interact | E | Not in yet |
 | Quick items, saved combination | Q and F, R. In the `Intent`, read by nothing yet | Not in yet |
@@ -383,7 +385,7 @@ flowchart LR
   ov --> x["Text<br/>drawText, on the real canvas"]
 ```
 
-Sorting by ground line is what lets the mage walk behind a hut and in front of it. A gathering spot draws its plant's sprite, or its picked sprite while it grows back. Walking into another area switches at once in the rules; the scene then brings the screen up from black over 24 steps and drops the effects and notes that were playing. A pickup note (`scenes/notes.ts`) is the item's icon and "+2 Herb" floating up from a spot for a second; like effects, notes belong to the scene and are not saved. A villager or monster that has lost HP gets a small bar over its head. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the three stand-in spell slots bottom middle, the touch stick and cast button once a touch has been seen, and a key hint line. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
+Sorting by ground line is what lets the mage walk behind a hut and in front of it. A gathering spot draws its plant's sprite, or its picked sprite while it grows back. Walking into another area switches at once in the rules; the scene then brings the screen up from black over 24 steps and drops the effects and notes that were playing. A pickup note (`scenes/notes.ts`) is the item's icon and "+2 Herb" floating up from a spot for a second; like effects, notes belong to the scene and are not saved. A villager or monster that has lost HP gets a small bar over its head. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the three stand-in spell slots bottom middle, the touch stick and the cast and dodge buttons (named "Cast" and "Dodge") once a touch has been seen, and a key hint line. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
 
 ## Sound
 
@@ -500,14 +502,14 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | Test | Checks |
 | --- | --- |
 | `tests/area.ts` | For every area: each tile has art and touches one non-grass terrain, the start, spawns and exits are standable, solid props block. Actors block each other and the dead do not, sliding, exit strips |
-| `tests/mage.ts` | Easing up to walk speed, sliding to a stop, eased turns, the same top speed on a diagonal, facing, the cast root and its two events, sliding along the well, a villager in the way. The dodge step: its event, distance, locked direction, rest time, invulnerable window, no dodge out of a cast, stopping flush at a wall, and nothing at zero HP |
+| `tests/mage.ts` | Easing up to walk speed, sliding to a stop, eased turns, the same top speed on a diagonal, facing, the cast root and its two events, sliding along the well, a villager in the way. The dodge step: its event, distance, locked direction, rest time, invulnerable window, a dodge interrupting a cast and its spell never going off, a resting dodge not interrupting, a cast pressed mid-dodge starting as it ends, stopping flush at a wall, and nothing at zero HP |
 | `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
 | `tests/forest.ts` | The forest is as big as the town. In every area each exit, spawn point and usable prop can be walked to, and exits come in pairs. Walking the road to the forest and back, picking a herb and a redcap, a picked spot giving nothing until its day, the trip count, a save round trip with picked spots, the bag screen's stacks, moves and closing |
 | `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants) |
-| `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
+| `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), a dodge's whoosh alone when it cuts a cast short, footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
 | `tests/properties.ts` | Property tests, below |
-| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, real key presses walk, dodge, pause and open the bag. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, real key presses walk, dodge, pause and open the bag, and touches on the dodge button dodge without casting, cast elsewhere, and interrupt a cast. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
 
@@ -516,7 +518,7 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 | The world stays sound: the mage is never inside anything, never moves faster than a walk unless dodging and never faster than a dodge, his velocity never snaps while walking, a dodge runs its full length and is reported once, a cast roots him, HP and mana stay in their bars, no dead actor is left standing, no shot leaves the map | Random sessions of presses |
 | The same seed and the same presses give the same game | Random sessions |
 | A World saved and loaded at any step plays on identically, and holds nothing JSON cannot | Random sessions and cut points |
-| Every cast that starts goes off exactly once, exactly its cast time later | Random sessions |
+| Every cast that starts ends exactly once: it goes off exactly its cast time later, or a dodge cancels it and it never goes off. Exactly the casts that were not cancelled go off | Random sessions |
 | A standable point is on the map, out of water and clear of props. A move goes all the way or not at all on each axis and never ends somewhere unstandable. Two actors never overlap | Random points and moves in the town |
 | A dodge from any spot, in any direction, at any run-up speed and with anything held never ends a step inside something, never goes further than its speed curve, and never passes through ground he could not stand on | Random spots, facings and held directions |
 | No damage of any size or tag lands on the mage in the first part of a dodge, and the same hit lands once the window has passed | Random moments, amounts and tags |
@@ -530,4 +532,4 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, anything that hurts the mage, the day cycle, villager and monster behaviour, using, dropping or selling what is in the bag, alchemy, the tower, the defense night, saving to the browser, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, anything that hurts the mage, the day cycle, villager and monster behaviour, using, dropping or selling what is in the bag, alchemy, the tower, the defense night, saving to the browser, a title screen, touch controls for anything but walking, casting and dodging, and the desktop and Android builds. When one of these lands, give it its own section here.

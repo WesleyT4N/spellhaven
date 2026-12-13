@@ -10,10 +10,10 @@ What art and audio is in the repo, where it came from, and what is still a place
 | `assets/tiles/` | Four 16-tile terrain atlases (32px): dirt, cobble, water, forest floor, each blended with grass | Built by `scripts/tiles.py` from the previews in `art-src/tiles/`. Four tiles per atlas are derived, see below. |
 | `assets/props/` | Tower, hut, tree, well, request board; and for the forest a pine, bush, rock, stump and signpost | In use. The five forest props are PixelLab images made with the palette of the existing art, Claude's pick and not reviewed yet. |
 | `assets/plants/` | Gathering spots, 32px: `herb.png` and `shroom.png` (ready to pick), `herb-picked.png` and `shroom-picked.png` (growing back) | In use. PixelLab images with the same palette. Placeholders: what grows in the forest is not decided. |
-| `assets/ui/kit/`, `assets/ui/kit.json` | The 49-sprite wood and parchment UI kit, with sizes, 9-slice margins, colours and fonts | The style is decided. The rune names and icons (Ember, Tide, Root, Gale) are placeholders. |
+| `assets/ui/kit/`, `assets/ui/kit.json` | The 50-sprite wood and parchment UI kit, with sizes, 9-slice margins, colours and fonts. `touch_dodge` (a plain blue round button, like the other touch buttons) was added for the dodge step | The style is decided. The rune names and icons (Ember, Tide, Root, Gale) are placeholders. |
 | `assets/ui/fonts/` | Jersey 10 and Silkscreen | SIL Open Font License. |
 | `assets/fx/` | Eight spell effect sheets with no character drawn in, and `effects.json` (frame size, count, columns, fps, loop, anchor point, layer): rune cast circle (ground and motes), staff glow, fireball shot and impact, water sprinkle, heal ring and plus | Drawn in the game by three stand-in spells. The staff glow is not used yet (its staff-tip position is only known for the south-facing mage), and the heal's green body outline is meant to be drawn by the engine and is not yet. |
-| `assets/audio/sfx/`, `assets/audio/sounds.json` | 23 sound effects (mono MP3, 0.1 to 1.4 seconds) and the table that names them: file, volume and an optional playback rate | First picks, chosen by Claude without being listened to by a person. See [Sound and music](#sound-and-music). |
+| `assets/audio/sfx/`, `assets/audio/sounds.json` | 24 sound effects (mono MP3, 0.1 to 1.4 seconds) and the table that names them: file, volume and an optional playback rate | First picks, chosen by Claude without being listened to by a person. See [Sound and music](#sound-and-music). |
 | `assets/audio/music/`, `assets/audio/music.json` | Four looping tracks (stereo MP3, 52 to 60 seconds) and their table: file, volume and loop points | First picks, as above. Only the town day track plays today. |
 | `docs/town-mock.png` | The art thread's town mock-up that the map layout is modelled on | Reference only. |
 
@@ -72,6 +72,7 @@ What was checked without ears: every file's length and level were measured, sile
 | `monster-die` | A monster dies | A quick descending poof |
 | `mage-hurt` | The mage is hurt (nothing hurts him yet) | A short low buzzing blip |
 | `footstep` | Every 18 steps of walking | A single soft footstep on grass |
+| `dodge` | The mage starts a dodge step | A quick cloth whoosh, a robe swishing through air |
 | `interact` | The interact key reaches something | One bright bubbly pop |
 | `area-change` | Walking into another area | A soft whoosh with a door creak |
 | `rune-select` | The selected spell changes | One glassy crystal ping |
@@ -88,7 +89,7 @@ All in the flow `kIqzHoYzVJDHQNH1greC` ("Game sound set"). Generation ids:
 
 - Music: town-day `z8ynjbmEthDNSp3WqnaY`, town-night `v4N8E3l0XPF3A40JhrZg`, forest `8lqEi7mkdwbKmm2pc5jN`, defense-night `ih6Zt9Q7RCxJ6zGoNBHz`.
 - Spells: cast-charge `72wRYSabj5JgwGAADuuY`, spell-fire `aLzEeydXnY4riXypifTe`, spell-water `kmcMMh7H18w8eiXBIqoz`, spell-earth `Kt36ZDLr6nyXYkQzyGkF`, spell-wind `ZnIZAdhpTcMY0MIos0hw`, spell-heal `gsQ8yjY7ibDQxmgzWhId`, impact-fire `CNkzIxJNUB28FlGLzsHR`, fizzle `GJmrdGlRrN4UhYpiTIEM`.
-- Actors and the world: hit `FCS1gvcWKzsRrA2e9hPC`, monster-die `9qHUqR6cXq9pbdw3xgz4`, mage-hurt `Oa9x95mClj6M67TUT9GF`, footstep `HAHnHWuyTFk48vSbORU8`, interact `TIAF5sSvbUs9ulTS5qDw`, area-change `3Q3ygJYS6fp9QjgT0oQw`, rune-select `szTJxcW5O2aWvcGcOL4L`, talk `8wlPQZV1JRWu4RL9ILnp`, day-start `kAF2AQL6QBozBxgfF2BH`.
+- Actors and the world: hit `FCS1gvcWKzsRrA2e9hPC`, monster-die `9qHUqR6cXq9pbdw3xgz4`, mage-hurt `Oa9x95mClj6M67TUT9GF`, footstep `HAHnHWuyTFk48vSbORU8`, dodge `cN2VIEzE86ivsIuDzu6t`, interact `TIAF5sSvbUs9ulTS5qDw`, area-change `3Q3ygJYS6fp9QjgT0oQw`, rune-select `szTJxcW5O2aWvcGcOL4L`, talk `8wlPQZV1JRWu4RL9ILnp`, day-start `kAF2AQL6QBozBxgfF2BH`.
 - Rewards and menus: coin `5z9x6F1G8YrthJ1mZHr5`, pickup `IMhAUU9lOBQDv3GM8HWt`, request-done `lnWBUBENPFpgywnU7xSR`, ui-open `igufjJrL7WZ9AbjgUUvh`, ui-move `6ncH7igTNSPQomiZzeEq`, ui-confirm `Y1Z9XFL01ckn0coE3r4P`.
 
 ## PixelLab ids

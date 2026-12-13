@@ -3,6 +3,7 @@ import { H, view, type Ctx } from '../engine/gfx';
 import { moveAxis, stick, touchActive } from '../engine/input';
 import { SPELLS } from '../game/data/spells';
 import type { World } from '../game/world';
+import { touchDodgeButton } from './controls';
 import { bar, icon, label, panel } from './ui';
 
 /** Which rune icon stands for each stand-in spell, by its slot in the spell table. */
@@ -24,15 +25,23 @@ export function drawHud(c: Ctx, world: World): void {
   });
 
   if (!touchActive()) return;
-  // touch controls: the walk stick bottom left, the cast button bottom right
+  // touch controls: the walk stick bottom left, the cast button bottom right with the dodge button beside it
   const bx = 24, by = H - 83 - 16;
   icon(c, 'touch_stick_base', bx, by);
   const axis = stick.id >= 0 ? moveAxis() : { x: 0, y: 0 };
   icon(c, 'touch_stick_knob', bx + 22 + axis.x * 14, by + 22 + axis.y * 14);
   icon(c, 'touch_cast', view.w - 61 - 24, H - 63 - 24);
+  const dodge = touchDodgeButton();
+  icon(c, 'touch_dodge', dodge.x, dodge.y);
 }
 
 export function drawHudText(c: Ctx): void {
-  if (touchActive()) return;
+  if (touchActive()) {
+    // name the two touch buttons
+    const dodge = touchDodgeButton();
+    label(c, 'Cast', view.w - 54, H - 51, { align: 'center', outline: true });
+    label(c, 'Dodge', dodge.x + 23, dodge.y + 27, { align: 'center', outline: true });
+    return;
+  }
   label(c, 'WASD or arrows: walk     1 2 3: pick a spell     Space: cast     Shift: dodge     E: use     B: pack     Esc: pause     M: mute', view.w / 2, H - 9, { align: 'center', outline: true });
 }

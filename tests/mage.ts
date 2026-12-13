@@ -108,10 +108,10 @@ let dodges = eventsOf(stepWorld(w, dodge), 'dodge-start');
 assert.deepEqual(dodges, [{ type: 'dodge-start', actor: 'mage', x: x0, y: y0, dir: 'east' }]);
 assert.equal(w.mage.state, 'dodge');
 assert.ok(near(w.mage.x - x0, DODGE_SPEED / STEP_HZ), 'the first step is the fastest');
-// the direction is locked: holding west, pressing cast or dodge again changes nothing until it ends
+// the direction is locked: holding west or pressing dodge again changes nothing until it ends
 for (let i = 1; i < DODGE_STEPS; i++) {
   const x = w.mage.x;
-  assert.deepEqual(stepWorld(w, { ...IDLE, x: -1, cast: true, dodge: true }), []);
+  assert.deepEqual(stepWorld(w, { ...IDLE, x: -1, dodge: true }), []);
   assert.ok(w.mage.state === 'dodge' && w.mage.dir === 'east' && w.mage.x - x >= TOP);
 }
 const dodged = w.mage.x - x0;
@@ -146,11 +146,38 @@ stepWorld(w, IDLE);
 assert.equal(w.mage.invuln, 0);
 assert.equal(bite(), 1, 'the end of the dodge is not safe');
 assert.equal(w.mage.hp, w.mage.maxHp - 5);
-// he cannot dodge out of a cast
+// a dodge interrupts a cast: the cast is cancelled, its spell never goes off, and he is dodging at once
 w = newWorld();
 stepWorld(w, { ...IDLE, cast: true });
+for (let i = 0; i < 10; i++) stepWorld(w, IDLE);
+let cut = stepWorld(w, { ...dodge, x: -1 });
+assert.deepEqual(cut.map(e => e.type), ['cast-cancelled', 'dodge-start']);
+assert.deepEqual(eventsOf(cut, 'cast-cancelled')[0], { type: 'cast-cancelled', actor: 'mage', spell: 'fireball' });
+assert.ok(w.mage.state === 'dodge' && w.mage.casting === null && w.mage.dir === 'west' && w.mage.x < x0);
+cut = [];
+for (let i = 0; i < 120; i++) cut.push(...stepWorld(w, IDLE));
+assert.deepEqual(cut, [], 'the cancelled spell never goes off');
+assert.equal(w.spells.shots.length, 0);
+// but a dodge that is still resting cannot interrupt: the cast carries on
+w = newWorld();
+stepWorld(w, dodge);
+for (let i = 0; i < DODGE_STEPS; i++) stepWorld(w, IDLE);
+stepWorld(w, { ...IDLE, cast: true });
+assert.equal(w.mage.state, 'cast');
 assert.deepEqual(stepWorld(w, dodge), []);
 assert.equal(w.mage.state, 'cast');
+// a cast pressed during a dodge is remembered and starts on the step the dodge ends
+w = newWorld();
+stepWorld(w, dodge);
+assert.deepEqual(stepWorld(w, { ...IDLE, cast: true }), []);
+assert.ok(w.mage.castQueued && w.mage.state === 'dodge');
+for (let i = 2; i < DODGE_STEPS; i++) assert.deepEqual(stepWorld(w, IDLE), []);
+assert.deepEqual(stepWorld(w, IDLE).map(e => e.type), ['cast-start']);
+assert.ok((w.mage.state as string) === 'cast' && !w.mage.castQueued);
+// and only once: after that cast he is idle again
+for (let i = 0; i < steps; i++) stepWorld(w, IDLE);
+assert.equal(w.mage.state, 'idle');
+for (let i = 0; i < 30; i++) assert.equal(eventsOf(stepWorld(w, IDLE), 'cast-start').length, 0);
 // dodging into the well stops him flush against it, not inside it and not short of it
 w = newWorld();
 w.mage.x = well.x - well.solid!.halfW - w.mage.feet.halfW - 21.5; w.mage.y = well.y - 4; w.mage.dir = 'east';

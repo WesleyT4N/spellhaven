@@ -33,6 +33,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
   for (const e of events) {
     switch (e.type) {
       case 'cast-start': out.add('cast-charge'); break;
+      case 'dodge-start': out.add('dodge'); break;
       case 'spell-cast': out.add(CAST_SOUND[tagOf(e.spell) ?? 'wind']); break;
       case 'shot-burst': out.add(tagOf(e.spell) === 'fire' ? 'impact-fire' : 'hit'); break;
       case 'actor-hurt': out.add(e.actor === 'mage' ? 'mage-hurt' : 'hit'); break;

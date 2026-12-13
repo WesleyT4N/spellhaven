@@ -18,6 +18,9 @@ export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
       // the rune circle plays around the caster's feet for the length of the cast
       spawnFx(list, 'cast-circle-ground', e.x, e.y, { life: e.steps });
       spawnFx(list, 'cast-circle-motes', e.x, e.y, { life: e.steps });
+    } else if (e.type === 'cast-cancelled') {
+      // a dodge cut the cast short: the rune circle goes with it
+      for (let i = list.length - 1; i >= 0; i--) if (list[i].name.startsWith('cast-circle-')) list.splice(i, 1);
     } else if (e.type === 'spell-cast') {
       const cast = spellRow(e.spell).fx.cast;
       if (!cast) continue;

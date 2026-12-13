@@ -96,6 +96,9 @@ check('whatever the player presses, the world stays sound', fc.tuple(seed, sessi
     // every cast that starts ends, in order: never two starts without an end between
     assert.ok(eventsOf(events, 'cast-start').length + eventsOf(events, 'cast-end').length <= 1);
     assert.equal(w.mage.state === 'cast', w.mage.casting !== null);
+    // a cancelled cast is always cut by a dodge starting on the same step, and a cast only waits during a dodge
+    assert.equal(eventsOf(events, 'cast-cancelled').length <= eventsOf(events, 'dodge-start').length, true);
+    if (w.mage.castQueued) assert.equal(w.mage.state, 'dodge');
   }
 });
 
@@ -116,17 +119,20 @@ check('a world survives being saved and loaded at any moment', fc.tuple(seed, se
   assert.deepEqual(b, a);
 });
 
-check('every cast that starts goes off exactly once, a cast time later', fc.tuple(seed, session), ([s, steps]) => {
+check('every cast that starts ends exactly once: it goes off a cast time later, or a dodge cancels it and it never goes off', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
   let open: { spell: string; at: number; steps: number } | null = null;
+  let cancelled = 0, started = 0, fired = 0;
   for (const i of [...steps, ...Array.from({ length: 60 }, () => IDLE)]) {
     for (const e of stepWorld(w, i)) {
-      if (e.type === 'cast-start') { assert.equal(open, null); open = { spell: e.spell, at: w.step, steps: e.steps }; }
+      if (e.type === 'cast-start') { assert.equal(open, null); open = { spell: e.spell, at: w.step, steps: e.steps }; started++; }
       if (e.type === 'cast-end') { assert.ok(open && open.spell === e.spell && w.step === open.at + open.steps); open = null; }
-      if (e.type === 'spell-cast') assert.equal(open, null, 'the spell goes off as the cast ends');
+      if (e.type === 'cast-cancelled') { assert.ok(open && open.spell === e.spell && w.step <= open.at + open.steps && w.mage.state === 'dodge'); open = null; cancelled++; }
+      if (e.type === 'spell-cast') { assert.equal(open, null, 'the spell goes off as the cast ends'); fired++; }
     }
   }
   assert.equal(open, null, 'no cast is left hanging');
+  assert.equal(fired, started - cancelled, 'exactly the casts that were not cancelled went off');
 });
 
 // --- areas and movement -------------------------------------------------------------------------------------
