@@ -96,14 +96,17 @@ for (const area of Object.values(AREAS)) {
   for (const p of area.props) {
     if (p.sprite) asset(p.sprite);
     if (p.plant) assert.ok(PLANTS.some(r => r.id === p.plant), `${area.id}: ${p.id} grows "${p.plant}"`);
-    else assert.ok(p.sprite, `${area.id}: ${p.id} has a sprite`);
+    else assert.ok(p.sprite || p.stages?.some(Boolean), `${area.id}: ${p.id} has a sprite`);
+    for (const s of p.stages ?? []) if (s) asset(s); // every other look a request gives it is a real file
   }
 }
 
 const goal = (g: Goal): void => {
   if (g.kind === 'tag') assert.ok(TAGS.includes(g.tag));
   else if (g.kind === 'items') { item(g.item); assert.ok(g.count > 0); }
-  else if (g.kind === 'defeat') assert.ok(MONSTERS.some(m => m.id === g.monster) && g.count > 0);
+  else if (g.kind === 'defeat') assert.ok(g.count > 0); // what can be defeated is checked in tests/requests.ts
+  else if (g.kind === 'push') assert.ok(g.dist > 0);
+  else if (g.kind === 'deed') assert.ok(g.deed);
   else { assert.ok(g.of.length > 0); g.of.forEach(goal); }
 };
 for (const r of REQUESTS) { assert.ok(VILLAGERS.some(v => v.id === r.from)); assert.ok(r.day >= 1 && r.openDays >= 1); goal(r.goal); reward(r.reward); }

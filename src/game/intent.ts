@@ -16,6 +16,8 @@ export interface Intent {
   quick: number | null;
   /** The saved-combination key was pressed this step. Nothing reads it yet. */
   saved: boolean;
+  /** A request id the mage takes this step (chosen on the request board). Left out on most steps. */
+  take?: string;
 }
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */

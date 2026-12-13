@@ -40,6 +40,12 @@ const flowers = (n: number, tx: number, ty: number): Prop => prop(`flowers-${n}`
 const bush = (n: number, tx: number, ty: number): Prop => prop(`bush-${n}`, 'bush', tx, ty, 32, 32, 16, 27, { halfW: 11, up: 8, down: 1 });
 const rock = (n: number, tx: number, ty: number): Prop => prop(`rock-${n}`, 'rock', tx, ty, 32, 32, 16, 27, { halfW: 13, up: 10, down: 1 });
 
+/** A prop a request changes: `stages` are its other looks (see Prop.stages), '' for nothing drawn. */
+const staged = (id: string, sprite: string, stages: string[], tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid']): Prop =>
+  ({ id, sprite: sprite && `props/${sprite}.png`, stages: stages.map(s => s && `props/${s}.png`), x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid });
+/** One of Tobin's six plots: dry until watered. Walked over, so a wide spell cast from the middle reaches them all. */
+const plot = (n: number, tx: number, ty: number): Prop => staged(`plot-${n}`, 'plot-dry', ['plot-wet'], tx, ty, 32, 32, 22);
+
 /**
  * The four buildings. Each is drawn about five to seven tiles wide, so a door is taller than the people who use
  * it. A building blocks the ground under its walls; `DOORS` says where somebody stands at each front door.
@@ -82,6 +88,15 @@ town.props = [
   // the pond
   rock(2, 32.4, 25.4), rock(3, 43.8, 20.4), bush(3, 32.2, 19.6), flowers(9, 44, 23.5), flowers(10, 34.3, 18.4),
   tree(14, 29, 22.5), tree(15, 45, 18.6), tree(16, 46, 26.5), tree(17, 31, 27), tree(18, 39.5, 17.4),
+  // what the requests are about (stream G). Spots are placeholders.
+  staged('lantern', 'lantern', ['lantern-lit'], 19, 15.2, 32, 64, 62, { halfW: 4, up: 4, down: 1 }),   // Wick's, on the square
+  staged('hearth', 'hearth', ['hearth-cold'], 18.6, 11.9, 48, 48, 43, { halfW: 15, up: 12, down: 1 }),  // Maren's, beside the inn
+  staged('forge', 'forge', ['forge-hot'], 32.2, 10.6, 64, 64, 56, { halfW: 22, up: 18, down: 2 }),      // Isolde's, beside the smithy
+  plot(1, 5, 21.6), plot(2, 6.5, 21.6), plot(3, 8, 21.6), plot(4, 5, 23.1), plot(5, 6.5, 23.1), plot(6, 8, 23.1),
+  staged('cabbages', 'cabbages', ['cabbages-beetles', 'cabbages-burnt'], 10, 24.2, 64, 32, 27, { halfW: 24, up: 8, down: 1 }),
+  // the inn cat: by the door on most days, up on the inn roof (drawn 130 pixels above her spot) while Wick's request is open
+  staged('cat-ground', 'cat', [''], 22.3, 11.35, 32, 32, 29),
+  staged('cat-roof', '', ['cat-stuck'], 23.1, 10.95, 32, 32, 29 + 130),
 ];
 
 // Walking off the east end of the road leads into the forest, and off the west end of the lane to the tower's

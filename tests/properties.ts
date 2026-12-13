@@ -14,6 +14,7 @@ import { addItem, countItem, HOME, newBag, removeItem, ripe } from '../src/game/
 import { ITEMS } from '../src/game/data/items';
 import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
+import { REQUESTS, requestRow } from '../src/game/data/requests';
 import { RUNES } from '../src/game/data/runes';
 import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
 import { landEffect, TAGS } from '../src/game/effects';
@@ -26,6 +27,7 @@ import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodge
 import { monsterRow } from '../src/game/data/monsters';
 import { MONSTER } from '../src/game/monsters';
 import { unlocked } from '../src/game/progress';
+import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from '../src/game/requests';
 import { DISCOVERY_XP, FIZZLE_MANA, runeKnown } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
 import { addFriendship, HEART_POINTS, hearts, injured, isEvening, MAX_HEARTS, VILLAGER_SPEED } from '../src/game/villagers';
@@ -653,6 +655,87 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
     stepWorld(w, IDLE);
     assert.deepEqual(w.bag.trip, {});
     for (const item of ITEMS) assert.equal(countItem(w.bag, item.id), have[item.id] ?? 0);
+  });
+
+// --- requests -------------------------------------------------------------------------------------------------
+/** Spots a request is solved from: in front of each thing a request is about and each villager, and by the board. */
+const requestSpots = [
+  [18, 15.15, 'east'], [6.5, 22.35, 'north'], [5, 22.6, 'north'], [18.6, 12.7, 'north'], [10, 25.1, 'north'], [32.2, 11.5, 'north'], [36, 14.6, 'north'],
+  [23.1, 11.9, 'north'], [20.1, 17.1, 'north'], [7.5, 23.1, 'north'], [21.3, 13, 'north'], [26.2, 13.8, 'north'], [33.875, 10.66, 'north'], [27.6, 12.7, 'north'],
+] as const;
+const requestOp = fc.oneof(
+  { weight: 9, arbitrary: fc.record({ kind: fc.constant('cast' as const), spot: fc.nat(requestSpots.length - 1), runes: fc.array(runeIndexOf(), { minLength: 1, maxLength: 2 }) }) },
+  { weight: 4, arbitrary: fc.record({ kind: fc.constant('talk' as const), spot: fc.nat(requestSpots.length - 1) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('take' as const), id: fc.constantFrom(...REQUESTS.map(r => r.id), 'no-such-request') }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('give' as const), item: fc.constantFrom('firewood', 'thorn', 'fish', 'potion-red'), n: fc.integer({ min: 1, max: 3 }) }) },
+  { weight: 1, arbitrary: fc.record({ kind: fc.constant('night' as const), days: fc.integer({ min: 1, max: 2 }) }) },
+  { weight: 1, arbitrary: fc.record({ kind: fc.constant('deed' as const), deed: fc.constantFrom('ward-east-gate', 'ward-south-gate') }) },
+  { weight: 1, arbitrary: fc.record({ kind: fc.constant('kill' as const), who: fc.nat(VILLAGERS.length - 1) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('play' as const), part: stretch }) },
+);
+function runeIndexOf(): fc.Arbitrary<number> { return fc.integer({ min: 0, max: RUNES.length - 1 }); }
+
+check('requests keep their books: each ends once and stays ended, pays exactly its reward once, and the map follows',
+  fc.tuple(seed, fc.integer({ min: 1, max: 6 }), fc.array(requestOp, { minLength: 1, maxLength: 30 })), ([s, day, ops]) => {
+    const w = newWorld(s);
+    w.time.day = day; // start anywhere in the week, so the later requests are played as often as the first
+    w.monsters.calm = true;
+    w.progress.xp = 30; // every rune
+    const ended: Record<string, RequestStatus> = {};
+    let gold = 0, xp = w.progress.xp;
+    const hearts0: Record<string, number> = {};
+    const settle = (events: GameEvent[]): void => {
+      for (const e of events) {
+        if (e.type === 'request-done' || e.type === 'request-failed') {
+          assert.equal(ended[e.request], undefined, `${e.request} ends once`);
+          ended[e.request] = e.type === 'request-done' ? 'done' : e.reason === 'spoiled' ? 'failed' : e.reason;
+        }
+        if (e.type === 'request-done') {
+          const row = requestRow(e.request)!;
+          gold += row.reward.gold ?? 0; xp += row.reward.xp ?? 0;
+          hearts0[row.from] = (hearts0[row.from] ?? 0) + row.hearts;
+        }
+        if (e.type === 'spell-discovered') xp += DISCOVERY_XP;
+        if (e.type === 'request-taken') assert.equal(w.requests.byId[e.request]?.taken, true);
+      }
+      assert.equal(w.progress.gold, gold, 'gold is exactly what finished requests paid');
+      assert.equal(w.progress.xp, xp, 'and so is XP, with discoveries');
+      for (const row of REQUESTS) {
+        const st = w.requests.byId[row.id];
+        if (!st) { assert.equal(ended[row.id], undefined); continue; }
+        assert.equal(st.status, ended[row.id] ?? 'open', `${row.id}: its record agrees with what was reported`);
+        assert.equal(st.counts.length, leaves(row.goal).length);
+        assert.ok(st.counts.every(n => Number.isFinite(n) && n >= 0));
+        const p = requestProgress(w, row.id);
+        assert.ok(p.of > 0 && p.done >= 0 && p.done <= p.of);
+        if (st.status === 'done') assert.ok(st.taken && st.ended >= st.opened);
+        if (st.status === 'open') assert.ok(w.time.day >= st.opened && w.time.day <= st.opened + row.openDays - 1 || w.requests.day !== w.time.day, `${row.id} is open only on its days`);
+        // what a request puts on the map is there exactly while the request is open
+        if (row.spawn) assert.equal(w.areas[row.area].actors.some(a => a.id === row.spawn!.id && alive(a)), st.status === 'open', `${row.id}: its ${row.spawn.id}`);
+      }
+      // every prop is in a stage it has a look for, and stages are only set on props that have them
+      for (const p of town.props) assert.ok(propStage(w, 'town', p.id) <= (p.stages?.length ?? 0), `${p.id} stage ${propStage(w, 'town', p.id)}`);
+      // friendship: a villager has at least the hearts their finished requests paid (talking adds a little more)
+      for (const v of VILLAGERS) if (!w.villagers.byId[v.id].dead) assert.ok(hearts(w, v.id) >= Math.min(MAX_HEARTS, hearts0[v.id] ?? 0));
+      assert.deepEqual(JSON.parse(JSON.stringify(w.requests)), w.requests);
+    };
+    const run = (steps: Intent[]): void => { for (const i of steps) settle(stepWorld(w, i)); };
+    const wait = (n: number): Intent[] => Array.from({ length: n }, () => IDLE);
+    for (const op of ops) {
+      if (op.kind === 'cast' || op.kind === 'talk') {
+        const [tx, ty, d] = requestSpots[op.spot];
+        if (canStand(town, tx * 32, ty * 32, w.mage.feet, w.areas.town.actors)) { w.mage.area = 'town'; w.mage.x = tx * 32; w.mage.y = ty * 32; }
+        w.mage.dir = d;
+        w.mage.mana = w.mage.maxMana;
+        if (op.kind === 'talk') run([{ ...IDLE, interact: true }, ...wait(2)]);
+        else run([...op.runes.map(rune => ({ ...IDLE, rune })), { ...IDLE, cast: true }, ...wait(90)]);
+      } else if (op.kind === 'take') run([{ ...IDLE, take: op.id }]);
+      else if (op.kind === 'give') addItem(w.bag, op.item, op.n);
+      else if (op.kind === 'night') { w.time.day += op.days; run(wait(2)); }
+      else if (op.kind === 'deed') { noteDeed(w, op.deed); run(wait(1)); }
+      else if (op.kind === 'kill') { const a = w.areas.town.actors.find(o => o.id === VILLAGERS[op.who].id); if (a) a.hp = 0; run(wait(2)); }
+      else run(Array.from({ length: op.part.hold }, () => ({ ...IDLE, x: op.part.x, y: op.part.y })));
+    }
   });
 
 // --- small pieces -------------------------------------------------------------------------------------------

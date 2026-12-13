@@ -6,7 +6,7 @@
 // stick (engine/input.ts). tests/touch.ts checks that on every screen shape.
 import { H, view } from '../engine/gfx';
 
-export type TouchButtonId = 'cast' | 'dodge' | 'use' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire';
+export type TouchButtonId = 'cast' | 'dodge' | 'use' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire' | 'requests';
 
 export interface TouchButton {
   id: TouchButtonId;
@@ -40,6 +40,7 @@ export function touchButtons(): TouchButton[] {
     button('pause', 'touch_pause', { x: view.w - 24, y: 24 }, 15),
     button('bag', 'touch_bag', { x: view.w - 62, y: 24 }, 15),
     button('grimoire', 'touch_book', { x: view.w - 100, y: 24 }, 15),
+    button('requests', 'touch_requests', { x: view.w - 138, y: 24 }, 15),
   ];
 }
 

@@ -28,7 +28,8 @@ export class TalkOverlay implements Overlay {
   private shown = 0;
   private row;
 
-  constructor(private world: World, private villager: string, private line: string) { this.row = villagerRow(villager); }
+  /** `tag` is a short line for the top right corner: which request the villager is talking about. */
+  constructor(private world: World, private villager: string, private line: string, private tag?: string) { this.row = villagerRow(villager); }
 
   private box(): Rect { const w = Math.min(view.w - 24, 520); return { x: Math.round((view.w - w) / 2), y: H - 100, w, h: 92 }; }
 
@@ -58,7 +59,8 @@ export class TalkOverlay implements Overlay {
     label(c, this.row?.name ?? this.villager, x, b.y + 24, { size: 20 });
     c.font = '20px "Jersey 10", monospace';
     const nameW = c.measureText(this.row?.name ?? this.villager).width;
-    if (this.row) label(c, this.row.role, x + nameW + 8, b.y + 24, { color: 'text_muted' });
+    if (this.row && !this.tag) label(c, this.row.role, x + nameW + 8, b.y + 24, { color: 'text_muted' });
+    if (this.tag) label(c, this.tag, b.x + b.w - 14, b.y + 24, { align: 'right', color: 'text_muted' });
     c.font = `${TEXT_SIZE}px "Jersey 10", monospace`;
     const lines = wrapText(s => c.measureText(s).width, this.line, b.w - 74 - 16);
     let left = Math.floor(this.shown);
