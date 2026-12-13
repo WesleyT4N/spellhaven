@@ -14,5 +14,6 @@
   "knockout": { "sheet": "characters/mage/knockout.png", "frames": 7, "fps": 10, "note": "falling when his HP runs out: played once, then he lies on its last frame until he wakes" },
   "cast": { "sheet": "characters/mage/cast.png", "frames": 6, "fps": 10, "note": "the throw, for spells that fly (fireball, magma shot); a small flame is baked into the hand, which suits both" },
   "channel": { "sheet": "characters/mage/channel.png", "frames": 6, "fps": 10, "hold": true, "note": "staff raised, for sprays and auras; plays once and holds its last frame. The west row is the east row mirrored." },
-  "castWalk": { "sheet": "characters/mage/cast-walk.png", "frames": 6, "fps": 10, "note": "the slow shuffle while a cast is running" }
+  "castWalk": { "sheet": "characters/mage/cast-walk.png", "frames": 6, "fps": 10, "note": "the slow walk forward while a cast is running" },
+  "castStrafe": { "sheet": "characters/mage/cast-strafe.png", "frames": 6, "fps": 10, "note": "sidestepping or backing away while a cast is running, still facing the way the spell will go. The west row is the east row mirrored." }
 }

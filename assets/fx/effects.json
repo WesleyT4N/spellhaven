@@ -121,140 +121,215 @@
    "layer": "front",
    "note": "Anchor = target feet. Draw over the target, in step with heal_ring. The green glow line round the body in the preview is not in the sheet: draw it in engine (1px #c6ea7a outline for about 1.5 s)."
   },
-  "sprout-spray": {
-   "file": "fx/sprout-spray.png",
-   "frameWidth": 108,
-   "frameHeight": 84,
-   "frames": 20,
-   "columns": 5,
-   "fps": 12,
-   "loop": true,
-   "anchor": [
-    42,
-    46
-   ],
-   "layer": "front",
-   "note": "Placeholder for Sprout: water-sprinkle with its colours swapped by scripts/fx_recolor.py."
-  },
-  "gust-spray": {
-   "file": "fx/gust-spray.png",
-   "frameWidth": 108,
-   "frameHeight": 84,
-   "frames": 20,
-   "columns": 5,
-   "fps": 12,
-   "loop": true,
-   "anchor": [
-    42,
-    46
-   ],
-   "layer": "front",
-   "note": "Placeholder for Gust: water-sprinkle with its colours swapped by scripts/fx_recolor.py."
-  },
-  "flame-spray": {
-   "file": "fx/flame-spray.png",
-   "frameWidth": 108,
-   "frameHeight": 84,
-   "frames": 20,
-   "columns": 5,
-   "fps": 12,
-   "loop": true,
-   "anchor": [
-    42,
-    46
-   ],
-   "layer": "front",
-   "note": "Placeholder for Flame Gust: water-sprinkle with its colours swapped by scripts/fx_recolor.py."
-  },
-  "mist-ring": {
-   "file": "fx/mist-ring.png",
-   "frameWidth": 80,
-   "frameHeight": 84,
-   "frames": 24,
-   "columns": 5,
-   "fps": 12,
-   "loop": false,
-   "anchor": [
-    40,
-    66
-   ],
-   "layer": "behind",
-   "note": "Placeholder for Mist: heal-ring with its colours swapped by scripts/fx_recolor.py."
-  },
-  "gale-ring": {
-   "file": "fx/gale-ring.png",
-   "frameWidth": 80,
-   "frameHeight": 84,
-   "frames": 24,
-   "columns": 5,
-   "fps": 12,
-   "loop": false,
-   "anchor": [
-    40,
-    66
-   ],
-   "layer": "behind",
-   "note": "Placeholder for Steam: heal-ring with its colours swapped by scripts/fx_recolor.py."
-  },
-  "dust-ring": {
-   "file": "fx/dust-ring.png",
-   "frameWidth": 80,
-   "frameHeight": 84,
-   "frames": 24,
-   "columns": 5,
-   "fps": 12,
-   "loop": false,
-   "anchor": [
-    40,
-    66
-   ],
-   "layer": "behind",
-   "note": "Placeholder for Sandstorm: heal-ring with its colours swapped by scripts/fx_recolor.py."
-  },
   "magma-shot": {
    "file": "fx/magma-shot.png",
-   "frameWidth": 48,
-   "frameHeight": 24,
+   "frameWidth": 78,
+   "frameHeight": 30,
+   "frames": 12,
+   "columns": 4,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    67,
+    16
+   ],
+   "layer": "front",
+   "note": "Anchor = the lump. Faces right."
+  },
+  "magma-impact": {
+   "file": "fx/magma-impact.png",
+   "frameWidth": 59,
+   "frameHeight": 46,
+   "frames": 12,
+   "columns": 4,
+   "fps": 14,
+   "loop": false,
+   "anchor": [
+    27,
+    18
+   ],
+   "layer": "front",
+   "note": "Anchor = hit point. Rock bursts and leaves a cooling pool."
+  },
+  "fizzle-puff": {
+   "file": "fx/fizzle-puff.png",
+   "frameWidth": 31,
+   "frameHeight": 33,
+   "frames": 8,
+   "columns": 4,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    15,
+    16
+   ],
+   "layer": "front",
+   "note": "Anchor = staff tip. A grey puff when a cast fizzles. The sheet has two blank frames after these eight."
+  },
+  "great-fireball-shot": {
+   "file": "fx/great-fireball-shot.png",
+   "frameWidth": 67,
+   "frameHeight": 36,
    "frames": 8,
    "columns": 3,
    "fps": 14,
    "loop": true,
    "anchor": [
-    36,
-    12
+    52,
+    18
    ],
    "layer": "front",
-   "note": "Placeholder for Magma: fireball-shot with its colours swapped by scripts/fx_recolor.py."
+   "note": "Faces right; anchor = centre of the ball. The fireball shot made 1.7 times bigger with three tongues and a white-hot core."
   },
-  "magma-impact": {
-   "file": "fx/magma-impact.png",
-   "frameWidth": 64,
-   "frameHeight": 64,
+  "great-fireball-impact": {
+   "file": "fx/great-fireball-impact.png",
+   "frameWidth": 94,
+   "frameHeight": 100,
    "frames": 12,
    "columns": 4,
    "fps": 14,
    "loop": false,
    "anchor": [
-    32,
-    34
+    47,
+    47
    ],
    "layer": "front",
-   "note": "Placeholder for Magma: fireball-impact with its colours swapped by scripts/fx_recolor.py."
+   "note": "Anchor = hit point. A bigger burst with a shock ring. The last two blank frames and the empty rows under the burst are cut off."
   },
-  "fizzle-puff": {
-   "file": "fx/fizzle-puff.png",
-   "frameWidth": 64,
-   "frameHeight": 64,
-   "frames": 12,
+  "downpour": {
+   "file": "fx/downpour.png",
+   "frameWidth": 56,
+   "frameHeight": 104,
+   "frames": 24,
+   "columns": 5,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    27,
+    90
+   ],
+   "layer": "front",
+   "note": "Anchor = the middle of the puddle on the ground. A rain cloud forms over the spot, rains and leaves a puddle."
+  },
+  "overgrowth": {
+   "file": "fx/overgrowth.png",
+   "frameWidth": 89,
+   "frameHeight": 76,
+   "frames": 20,
+   "columns": 5,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    44,
+    52
+   ],
+   "layer": "front",
+   "note": "Anchor = the middle of the patch on the ground. Vines twist up out of a ring and leaves swirl."
+  },
+  "gale": {
+   "file": "fx/gale.png",
+   "frameWidth": 107,
+   "frameHeight": 46,
+   "frames": 8,
+   "columns": 3,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    4,
+    22
+   ],
+   "layer": "front",
+   "note": "Blows right; anchor = staff tip. The game turns it to the way the caster faces."
+  },
+  "sprout": {
+   "file": "fx/sprout.png",
+   "frameWidth": 91,
+   "frameHeight": 65,
+   "frames": 10,
    "columns": 4,
    "fps": 14,
    "loop": false,
    "anchor": [
-    32,
-    34
+    48,
+    43
    ],
    "layer": "front",
-   "note": "Placeholder for a fizzled cast: fireball-impact with its colours swapped by scripts/fx_recolor.py."
+   "note": "Anchor = the ground at the middle of the spray. Shoots push up out of the soil."
+  },
+  "steam": {
+   "file": "fx/steam.png",
+   "frameWidth": 106,
+   "frameHeight": 83,
+   "frames": 10,
+   "columns": 4,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    56,
+    60
+   ],
+   "layer": "front",
+   "note": "Anchor = caster feet. A scalding cloud bursts out around the caster."
+  },
+  "flame-gust": {
+   "file": "fx/flame-gust.png",
+   "frameWidth": 75,
+   "frameHeight": 33,
+   "frames": 8,
+   "columns": 3,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    7,
+    17
+   ],
+   "layer": "front",
+   "note": "Anchor = staff tip, blowing right. Turned to the way the caster faces."
+  },
+  "mist": {
+   "file": "fx/mist.png",
+   "frameWidth": 131,
+   "frameHeight": 43,
+   "frames": 12,
+   "columns": 4,
+   "fps": 10,
+   "loop": true,
+   "anchor": [
+    68,
+    23
+   ],
+   "layer": "front",
+   "note": "Anchor = caster feet. A low drifting bank of mist."
+  },
+  "gust": {
+   "file": "fx/gust.png",
+   "frameWidth": 88,
+   "frameHeight": 46,
+   "frames": 14,
+   "columns": 4,
+   "fps": 16,
+   "loop": false,
+   "anchor": [
+    6,
+    23
+   ],
+   "layer": "front",
+   "note": "Anchor = staff tip, flying right. A crescent of wind. Turned to the way the caster faces."
+  },
+  "sandstorm": {
+   "file": "fx/sandstorm.png",
+   "frameWidth": 105,
+   "frameHeight": 75,
+   "frames": 10,
+   "columns": 4,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    55,
+    57
+   ],
+   "layer": "front",
+   "note": "Anchor = caster feet. Sand billows out and scatters."
   },
   "hit-spark-force": {
    "file": "fx/hit-spark-force.png",

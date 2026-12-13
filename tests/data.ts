@@ -37,6 +37,7 @@ for (const r of RUNES) {
 assert.ok(RUNES.length <= 4, 'there are four rune keys');
 
 const combos = new Set<string>();
+const usedSheets = new Set<string>();
 for (const s of SPELLS) {
   assert.ok(s.runes.length >= 1 && s.runes.length <= MAX_RUNES, `${s.id} uses one or two runes`);
   assert.equal(spellFor([...s.runes].reverse()), s, `${s.id} is found by its runes in either order`);
@@ -48,6 +49,10 @@ for (const s of SPELLS) {
   assert.ok(s.mana >= 0 && s.castSteps > 0);
   effects(s.effects);
   s.fx.cast?.sheets.forEach(sheet); sheet(s.fx.shot); sheet(s.fx.burst);
+  // every spell has effect sheets of its own: none is shared with another spell
+  const own = [...(s.fx.cast?.sheets ?? []), s.fx.shot, s.fx.burst].filter((n): n is NonNullable<typeof n> => !!n);
+  assert.ok(own.length > 0, `${s.id} has an effect`);
+  for (const name of own) { assert.ok(!usedSheets.has(name), `${s.id}: "${name}" is already another spell's effect`); usedSheets.add(name); }
   if (s.shape.kind === 'shot') assert.ok(s.shape.speed > 0 && s.shape.range > 0 && s.fx.shot, `${s.id}: a shot needs a speed, a range and a sheet`);
 }
 
@@ -77,7 +82,7 @@ function strips(json: string, clips: string[], rows: number): void {
 }
 for (const m of MONSTERS) strips(`monsters/${m.id}/${m.id}.json`, ACTIONS, 1);
 assert.equal(new Set(MONSTERS.flatMap(m => ACTIONS.map(a => `monsters/${m.id}/${a}.png`))).size, MONSTERS.length * ACTIONS.length);
-strips('characters/mage/mage.json', ['walk', 'cast', 'channel', 'castWalk', 'dodge', 'knockout'], 8);
+strips('characters/mage/mage.json', ['walk', 'cast', 'channel', 'castWalk', 'castStrafe', 'dodge', 'knockout'], 8);
 for (const v of VILLAGERS) { asset(v.sprite); assert.ok(v.hp > 0 && AREAS[v.area], `${v.id} lives in an area that exists`); }
 for (const area of Object.values(AREAS)) {
   for (const s of area.spawns) if (s.monster) assert.ok(MONSTERS.some(m => m.id === s.monster), `spawn ${s.id}: monster "${s.monster}"`);
@@ -104,7 +109,7 @@ console.log('data ok');
 {
   const mage = JSON.parse(readFileSync(new URL('../assets/characters/mage/mage.json', import.meta.url), 'utf8'));
   assert.equal(mage.rows.length, 8);
-  for (const clip of ['walk', 'dodge', 'cast', 'channel', 'castWalk']) {
+  for (const clip of ['walk', 'dodge', 'cast', 'channel', 'castWalk', 'castStrafe']) {
     assert.ok(mage[clip].frames > 0 && mage[clip].fps > 0, clip);
     asset(mage[clip].sheet);
   }

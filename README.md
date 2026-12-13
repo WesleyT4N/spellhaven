@@ -27,7 +27,6 @@ Walk with WASD or the arrow keys. Press one or two runes with 1, 2, 3 and 4 (fir
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
 | `npm run tiles` | Rebuild the terrain atlases in `assets/tiles/` (needs Python with Pillow) |
 | `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` (needs Python with Pillow) |
-| `npm run fx` | Rebuild the placeholder spell effect sheets in `assets/fx/` by recolouring the real ones (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |
 
 ## Stack

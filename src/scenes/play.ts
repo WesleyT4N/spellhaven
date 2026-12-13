@@ -5,7 +5,7 @@ import { assetData } from '../engine/assets';
 import { cell, sprite, view, H, TILE, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
-import type { Actor, Dir } from '../game/actors';
+import { vecOf, type Actor, type Dir } from '../game/actors';
 import { areaH, areaW, tileAt, type Prop } from '../game/area';
 import { ripe } from '../game/bag';
 import { STEP_HZ } from '../game/clock';
@@ -14,7 +14,7 @@ import { plantRow } from '../game/data/plants';
 import { spellRow } from '../game/data/spells';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
-import { stepFx, type Fx } from '../game/fx';
+import { followFx, stepFx, type Fx } from '../game/fx';
 import { HIT_FEEL, isDown, liveSteps } from '../game/hitFeel';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
@@ -40,7 +40,7 @@ interface MageSheet {
   rows: Dir[];
   walk: Clip; dodge: Clip; knockout: Clip;
   /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
-  cast: Clip; channel: Clip; castWalk: Clip;
+  cast: Clip; channel: Clip; castWalk: Clip; castStrafe: Clip;
 }
 interface Clip { sheet: string; frames: number; fps: number; /** Play once and stay on the last frame. */ hold?: boolean }
 
@@ -71,8 +71,8 @@ export class PlayScene implements Scene {
   recent: Array<{ step: number; event: GameEvent }> = [];
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
   private showDebug = false;
-  /** The mage moved during this step of a cast, so he is drawn with the cast-walk clip. */
-  private shuffling = false;
+  /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
+  private shuffling: 'forward' | 'strafe' | null = null;
 
   constructor(world: World = newWorld((Date.now() & 0x7fffffff) || 1)) { this.world = world; }
 
@@ -98,8 +98,9 @@ export class PlayScene implements Scene {
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
     const events = stepWorld(this.world, controls.intent);
-    this.shuffling = this.world.mage.state === 'cast' && (this.world.mage.x !== mx || this.world.mage.y !== my);
+    this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
+    followFx(this.fx, this.world.mage);
     // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
     const frozen = liveSteps(this.world) === live;
     if (!frozen) { stepFx(this.fx); stepNotes(this.notes); }
@@ -108,6 +109,15 @@ export class PlayScene implements Scene {
     if (this.fade > 0) this.fade--;
     stepToasts(this.toasts);
     return events;
+  }
+
+  /** Which way a move of (dx, dy) during a cast goes, against the way he faces (his facing is locked while he casts). */
+  private castMove(dx: number, dy: number): 'forward' | 'strafe' | null {
+    const m = this.world.mage;
+    if (m.state !== 'cast' || (!dx && !dy)) return null;
+    const v = vecOf(m.dir);
+    // within about 50 degrees of his facing is walking forward; sideways and backwards are the sidestep
+    return (dx * v.x + dy * v.y) / (Math.hypot(dx, dy) * Math.hypot(v.x, v.y)) > 0.64 ? 'forward' : 'strafe';
   }
 
   /** React to what the rules reported. Each stream adds its own line (notes, opening an overlay). */
@@ -202,8 +212,9 @@ export class PlayScene implements Scene {
       cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
       return;
     }
-    // each action has its own clip: walking, the dodge step, shuffling through a cast, throwing a shot, raising the staff
-    const clip = m.state === 'walk' ? s.walk : m.state === 'dodge' ? s.dodge : this.shuffling ? s.castWalk
+    // each action has its own clip: walking, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
+    const clip = m.state === 'walk' ? s.walk : m.state === 'dodge' ? s.dodge
+      : this.shuffling === 'forward' ? s.castWalk : this.shuffling === 'strafe' ? s.castStrafe
       : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
     // walking and the casts loop; the dodge and the channel play once and hold their last frame
     const at = Math.floor(m.t * clip.fps / STEP_HZ);
