@@ -10,6 +10,6 @@
   },
   "rows": ["south", "east", "north", "west", "south-east", "north-east", "north-west", "south-west"],
   "walk": { "sheet": "characters/mage/walk.png", "frames": 6, "fps": 10 },
-  "dodge": { "sheet": "characters/mage/dodge.png", "frames": 4, "fps": 24, "note": "the dodge step: played once over its 10 steps, not looped" },
+  "dodge": { "sheet": "characters/mage/dodge.png", "frames": 4, "fps": 17, "note": "the dodge step: played once over its 14 steps, not looped" },
   "cast": { "sheet": "characters/mage/cast.png", "frames": 6, "fps": 10, "note": "placeholder: has a small flame baked into the hand" }
 }

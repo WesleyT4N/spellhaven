@@ -101,7 +101,7 @@ assert.ok(w.mage.x <= maren.x - maren.feet.halfW - w.mage.feet.halfW, 'Maren is 
 
 // --- the dodge step ---
 const dodge = { ...IDLE, dodge: true };
-// from a standstill he dodges the way he faces: a quick burst that covers a little over one tile, reported once
+// from a standstill he dodges the way he faces: a quick burst that covers a little under two tiles, reported once
 w = newWorld();
 w.mage.dir = 'east';
 let dodges = eventsOf(stepWorld(w, dodge), 'dodge-start');
@@ -115,7 +115,7 @@ for (let i = 1; i < DODGE_STEPS; i++) {
   assert.ok(w.mage.state === 'dodge' && w.mage.dir === 'east' && w.mage.x - x >= TOP);
 }
 const dodged = w.mage.x - x0;
-assert.ok(dodged > 36 && dodged < 40 && w.mage.y === y0, `a dodge covers a little over one tile (${dodged})`);
+assert.ok(dodged > 54 && dodged < 60 && w.mage.y === y0, `a dodge covers a little under two tiles (${dodged})`);
 // he comes out of it at a walk and slides to a stop
 stepWorld(w, IDLE);
 assert.equal(w.mage.state, 'idle');

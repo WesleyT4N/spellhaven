@@ -33,7 +33,7 @@ export const ACCEL_STEPS = 6, STOP_STEPS = 7;
  * direction. He cannot be hurt for its first DODGE_INVULN steps, and cannot dodge again until DODGE_REST steps
  * after it ends. All four are placeholders picked for feel.
  */
-export const DODGE_STEPS = 10, DODGE_SPEED = 360, DODGE_INVULN = 8, DODGE_REST = 24;
+export const DODGE_STEPS = 14, DODGE_SPEED = 400, DODGE_INVULN = 10, DODGE_REST = 24;
 /** The furthest he can move along one axis in one step (the first step of a dodge). */
 export const MAX_STEP_DIST = DODGE_SPEED / STEP_HZ;
 /** A move longer than this is made in pieces, so a fast mage stops flush against a wall and never skips past one. */
