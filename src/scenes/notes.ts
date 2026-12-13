@@ -1,0 +1,43 @@
+// Notes: short lines of text that appear at the top of the screen for a moment when something worth telling the
+// player happens (a fizzle, a new spell, a rune unlocking). The list belongs to the play scene, like the effects:
+// it is not part of the World and is not saved. Another system adds its own lines to noteFor.
+import { view, type Ctx } from '../engine/gfx';
+import { STEP_HZ } from '../game/clock';
+import { RUNES } from '../game/data/runes';
+import { spellRow } from '../game/data/spells';
+import type { GameEvent } from '../game/events';
+import { label } from './ui';
+
+export interface Note { text: string; t: number }
+
+/** How long a note stays, in steps, and the most shown at once. */
+const NOTE_STEPS = 3 * STEP_HZ, MAX_NOTES = 3;
+
+/** The line an event puts on screen, if any. */
+export function noteFor(e: GameEvent): string | null {
+  if (e.type === 'spell-fizzled') return e.reason === 'empty' ? 'Press a rune first, then cast.' : e.reason === 'mana' ? 'Not enough mana.' : 'The runes fizzle. That combination does nothing.';
+  if (e.type === 'spell-discovered') return `New spell: ${spellRow(e.spell).name}. It is in your grimoire.`;
+  if (e.type === 'spell-hinted') return 'A hint was written in your grimoire.';
+  if (e.type === 'rune-locked') return 'That rune is still dark.';
+  if (e.type === 'rune-unlocked') return `A new rune wakes: ${RUNES.find(r => r.id === e.rune)?.name ?? e.rune}.`;
+  return null;
+}
+
+export function notesFromEvents(list: Note[], events: readonly GameEvent[]): void {
+  for (const e of events) {
+    const text = noteFor(e);
+    if (!text) continue;
+    // the same line again restarts its clock rather than stacking up
+    const same = list.find(n => n.text === text);
+    if (same) same.t = 0; else list.push({ text, t: 0 });
+  }
+  if (list.length > MAX_NOTES) list.splice(0, list.length - MAX_NOTES);
+}
+
+export function stepNotes(list: Note[]): void {
+  for (let i = list.length - 1; i >= 0; i--) if (++list[i].t >= NOTE_STEPS) list.splice(i, 1);
+}
+
+export function drawNotes(c: Ctx, list: readonly Note[]): void {
+  list.forEach((n, i) => label(c, n.text, view.w / 2, 70 + i * 16, { align: 'center', outline: true }));
+}

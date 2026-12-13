@@ -1,13 +1,13 @@
-// Casting: what a spell does when it goes off. Stream A (runes and spells) owns this file. Today it is a
-// stand-in for the rune system: the 1, 2 and 3 keys pick a row of the spell table and cast casts it. What a
-// spell lands goes through effects.ts, the same as everything else that affects the world.
+// Casting: what a spell does when it goes off. Stream A (runes and spells) owns this file. Which spell is cast
+// is decided in runes.ts (the combination of runes pressed); this file holds the spell state in the World and
+// lands what the spell row says through effects.ts, the same as everything else that affects the world.
 import { alive, vecOf, type Actor } from './actors';
 import { actorAt, offMap, propAt, TILE } from './area';
 import { STEP_HZ } from './clock';
-import { SPELLS, spellRow, type SpellRow } from './data/spells';
+import { spellRow, type SpellRow } from './data/spells';
 import { landEffect, type Source, type Target } from './effects';
 import { eventsOf, type GameEvent } from './events';
-import type { Intent } from './intent';
+import { noteCast, stepMana } from './runes';
 import { actorsHere, areaHere, findActor, type World } from './world';
 
 /** A spell in flight. (x, y) is the spot on the ground under it. */
@@ -25,30 +25,41 @@ export interface Shot {
 }
 
 export interface SpellsState {
-  /** The spell cast casts: a row id in data/spells.ts. */
-  selected: string;
+  /** The runes pressed so far, in the order pressed: rune ids from data/runes.ts, at most MAX_RUNES. */
+  combo: string[];
+  /** The combination has been cast. It stays loaded so cast repeats it; the next rune press starts a new one. */
+  spent: boolean;
+  /** The grimoire: ids of the spells the mage has cast, in the order he found them. */
+  known: string[];
+  /** Spells he has been given a hint for and has not cast yet. */
+  hinted: string[];
   /** Shots in flight in the mage's area. */
   shots: Shot[];
 }
-export const newSpells = (): SpellsState => ({ selected: SPELLS[0].id, shots: [] });
+export const newSpells = (): SpellsState => ({ combo: [], spent: false, known: [], hinted: [], shots: [] });
+
+// world.ts steps runes through this file, which keeps the rune rules in runes.ts without another line there
+export { readRunes } from './runes';
 
 /** How high above the ground spells leave the staff and fly, in pixels. */
 export const STAFF_H = 18;
 /** How close to an actor's feet a shot must pass to land on it, in pixels. */
 export const SHOT_PAD = 3;
 
-/** A rune key was pressed. For now it picks the stand-in spell in that slot. */
-export function readRunes(world: World, intent: Intent, _events: GameEvent[]): void {
-  if (intent.rune !== null && SPELLS[intent.rune]) world.spells.selected = SPELLS[intent.rune].id;
-}
-
 /** Spells whose cast finished this step go off, then every shot in flight moves. */
 export function stepSpells(world: World, events: GameEvent[]): void {
   for (const e of eventsOf(events, 'cast-end')) {
     const caster = findActor(world, e.actor);
-    if (caster) castSpell(world, events, caster, spellRow(e.spell));
+    if (!caster) continue;
+    castSpell(world, events, caster, spellRow(e.spell));
+    if (caster === world.mage) {
+      noteCast(world, events, e.spell);
+      const at = world.spells.hinted.indexOf(e.spell);
+      if (at >= 0) world.spells.hinted.splice(at, 1);
+    }
   }
   stepShots(world, events);
+  stepMana(world);
 }
 
 /** A spell goes off from an actor, the way they face. */

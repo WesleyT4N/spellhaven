@@ -1,6 +1,6 @@
 # Assets
 
-What art is in the repo, where it came from, and what is still a placeholder. The art style is Inkwell Cartoon (bold black outlines, flat colour); the UI is the wood and parchment kit. Characters, tiles and effects were made in PixelLab; props are PixelLab images with the Inkwell palette; the UI kit was drawn by code.
+What art is in the repo, where it came from, and what is still a placeholder. The art style is Inkwell Cartoon (bold black outlines, flat colour); the UI is the wood and parchment kit. Characters, tiles and eight of the effects were made in PixelLab; nine more effect sheets are placeholders recoloured from those; props are PixelLab images with the Inkwell palette; the UI kit was drawn by code.
 
 | Folder | What | Status |
 | --- | --- | --- |
@@ -9,9 +9,10 @@ What art is in the repo, where it came from, and what is still a placeholder. Th
 | `assets/monsters/` | Bramble Imp, Capling, Lantern Shade, facing south only | The three monsters are confirmed. One frame each, standing still. |
 | `assets/tiles/` | Four 16-tile terrain atlases (32px): dirt, cobble, water, forest floor, each blended with grass | Built by `scripts/tiles.py` from the previews in `art-src/tiles/`. Four tiles per atlas are derived, see below. |
 | `assets/props/` | Tower, hut, tree, well, request board | In use. |
-| `assets/ui/kit/`, `assets/ui/kit.json` | The 49-sprite wood and parchment UI kit, with sizes, 9-slice margins, colours and fonts | The style is decided. The rune names and icons (Ember, Tide, Root, Gale) are placeholders. |
+| `assets/ui/kit/`, `assets/ui/kit.json` | The 49-sprite wood and parchment UI kit, with sizes, 9-slice margins, colours and fonts | The style is decided. The rune names and icons (Ember, Tide, Root, Gale) are placeholders. There is no art for a locked rune: the HUD shows the empty rune stone. |
 | `assets/ui/fonts/` | Jersey 10 and Silkscreen | SIL Open Font License. |
-| `assets/fx/` | Eight spell effect sheets with no character drawn in, and `effects.json` (frame size, count, columns, fps, loop, anchor point, layer): rune cast circle (ground and motes), staff glow, fireball shot and impact, water sprinkle, heal ring and plus | Drawn in the game by three stand-in spells. The staff glow is not used yet (its staff-tip position is only known for the south-facing mage), and the heal's green body outline is meant to be drawn by the engine and is not yet. |
+| `assets/fx/` | Eight spell effect sheets with no character drawn in, and `effects.json` (frame size, count, columns, fps, loop, anchor point, layer): rune cast circle (ground and motes), staff glow, fireball shot and impact, water sprinkle, heal ring and plus | Drawn in the game by Fireball, Sprinkle, Heal and the cast circle every spell shares. The staff glow is not used yet (its staff-tip position is only known for the south-facing mage), and the heal's green body outline is meant to be drawn by the engine and is not yet. |
+| `assets/fx/` (placeholders) | Nine more sheets with entries in `effects.json`: `sprout-spray`, `gust-spray`, `flame-spray` (from the water sprinkle), `mist-ring`, `gale-ring`, `dust-ring` (from the heal ring), `magma-shot`, `magma-impact` and `fizzle-puff` (from the fireball) | **Placeholders.** Made by `scripts/fx_recolor.py` (`npm run fx`), which copies an existing sheet and swaps its colours for another ramp of the Inkwell palette. They stand in for the seven spells and the fizzle that have no effect art of their own; replace each with real art and delete its line in the script. |
 | `docs/town-mock.png` | The art thread's town mock-up that the map layout is modelled on | Reference only. |
 
 ## How a build ships them
@@ -35,7 +36,7 @@ A build must be a single self-contained page so it can be published as a claude.
 
 ## Adding an asset
 
-Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf` and `.json` under `assets/` on the next build. Paths are relative to `assets/`. A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up, and `tests/data.ts` that every sheet a spell names exists). Source art that gets processed goes in `art-src/` with a script in `scripts/`. Then add or update its row in the table above, with where it came from and whether it is a placeholder.
+Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf` and `.json` under `assets/` on the next build. Paths are relative to `assets/`. A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up, and `tests/data.ts` that every sheet a spell names exists). Source art that gets processed goes in `art-src/` with a script in `scripts/`. (`scripts/fx_recolor.py` is the exception: its sources are the shipped sheets in `assets/fx/` themselves.) Then add or update its row in the table above, with where it came from and whether it is a placeholder.
 
 ## Derived terrain tiles
 

@@ -1,6 +1,7 @@
 // The world as text, for looking at the game from a terminal or a test failure. Pure: runs in Node.
 import { alive } from '../game/actors';
 import { exitAt, propAt, terrainAtPx, TILE, type Terrain } from '../game/area';
+import { spellFor } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { areaHere, stateHere, type World } from '../game/world';
 
@@ -38,8 +39,8 @@ export function describe(world: World): string {
   const m = world.mage;
   const hurt = stateHere(world).actors.filter(a => a.hp < a.maxHp).map(a => `${a.id} ${a.hp}/${a.maxHp}`);
   return `step ${world.step} | ${m.area} | mage at ${n(m.x)},${n(m.y)} (tile ${n(m.x / TILE)},${n(m.y / TILE)}) facing ${m.dir}, ${m.state}`
-    + ` | hp ${m.hp}/${m.maxHp} mana ${m.mana}/${m.maxMana} | spell ${world.spells.selected} | ${world.spells.shots.length} shots`
-    + ` | ${stateHere(world).actors.length} actors${hurt.length ? ` (hurt: ${hurt.join(', ')})` : ''} | gold ${world.progress.gold} xp ${world.progress.xp}`;
+    + ` | hp ${m.hp}/${m.maxHp} mana ${m.mana}/${m.maxMana} | runes ${world.spells.combo.join('+') || '-'} (${spellFor(world.spells.combo)?.id ?? 'no spell'}) | ${world.spells.shots.length} shots`
+    + ` | ${stateHere(world).actors.length} actors${hurt.length ? ` (hurt: ${hurt.join(', ')})` : ''} | gold ${world.progress.gold} xp ${world.progress.xp} | knows ${world.spells.known.length} spells`;
 }
 
 /** One event on one line. */

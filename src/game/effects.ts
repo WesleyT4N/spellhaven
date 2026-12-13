@@ -1,9 +1,10 @@
 // The one effect pipeline. A spell does not know what it is for: it lands effects on targets, and each effect
 // carries a tag. Everything else reacts to that: an actor loses or gains HP here, and a request, a prop, a ward or
 // a sound watches for the 'effect-landed' event. Monster hits, potions, wards and traps land effects the same way.
-import { hurt, mend, type Team } from './actors';
+import { hurt, mend, vecOf, type Actor, type Team } from './actors';
+import { moveActor } from './area';
 import type { GameEvent } from './events';
-import { findActor, type World } from './world';
+import { actorsHere, areaHere, findActor, type World } from './world';
 
 /** What an effect is made of. The four runes plus heal and plain force. Add a tag here before using it. */
 export const TAGS = ['fire', 'water', 'earth', 'wind', 'heal', 'force'] as const;
@@ -15,6 +16,8 @@ export interface Effect {
   damage?: number;
   /** HP given back to an actor on the same side. */
   heal?: number;
+  /** How far, in pixels, an actor on the other side is shoved away from whoever landed it. */
+  push?: number;
 }
 
 /** What an effect lands on: an actor or a prop by id, or a tile of the area the mage is in. */
@@ -29,6 +32,7 @@ export interface Source { id: string; team: Team }
 /**
  * Land one effect on one target at (x, y). Always emits 'effect-landed'. On an actor it also changes HP:
  * damage only hurts the other side and heal only mends the same side (placeholder rules, no friendly fire).
+ * A push shoves an actor on the other side away from the source, as far as there is room.
  */
 export function landEffect(world: World, events: GameEvent[], effect: Effect, source: Source, target: Target, x: number, y: number): void {
   events.push({ type: 'effect-landed', effect, source: source.id, target, x, y });
@@ -40,8 +44,27 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
     if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y });
     if (a.hp <= 0) events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: source.id, x: a.x, y: a.y });
   }
+  if (effect.push && a.hp > 0 && a.team !== source.team) shove(world, events, a, source, effect.push);
   if (effect.heal && a.team === source.team) {
     const amount = mend(a, effect.heal);
     if (amount > 0) events.push({ type: 'actor-healed', actor: a.id, amount, hp: a.hp, source: source.id, x: a.x, y: a.y });
   }
+}
+
+/** The longest single move of a shove, in pixels: short enough that nothing is pushed through a wall or an actor. */
+const SHOVE_STEP = 4;
+
+/** Shove an actor directly away from the source (the way the source faces if they stand on the same spot). */
+function shove(world: World, events: GameEvent[], a: Actor, source: Source, dist: number): void {
+  const from = findActor(world, source.id);
+  if (!from || from === a) return;
+  let dx = a.x - from.x, dy = a.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (len > 0) { dx /= len; dy /= len; } else ({ x: dx, y: dy } = vecOf(from.dir));
+  const x0 = a.x, y0 = a.y, area = areaHere(world), others = actorsHere(world);
+  for (let left = dist; left > 0; left -= SHOVE_STEP) {
+    const d = Math.min(SHOVE_STEP, left);
+    if (!moveActor(area, others, a, dx * d, dy * d)) break;
+  }
+  if (a.x !== x0 || a.y !== y0) events.push({ type: 'actor-pushed', actor: a.id, source: source.id, x: a.x, y: a.y, dx: a.x - x0, dy: a.y - y0 });
 }

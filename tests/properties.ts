@@ -11,12 +11,15 @@ import { areaH, areaW, canStand, moveActor, propAt, terrainAtPx } from '../src/g
 import { town } from '../src/game/areas/town';
 import { addItem, countItem, newBag, removeItem } from '../src/game/bag';
 import { STEP_HZ } from '../src/game/clock';
-import { SPELLS } from '../src/game/data/spells';
+import { RUNES } from '../src/game/data/runes';
+import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
 import { landEffect, TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Intent } from '../src/game/intent';
-import { WALK_SPEED } from '../src/game/mage';
+import { CAST_WALK, WALK_SPEED } from '../src/game/mage';
+import { unlocked } from '../src/game/progress';
+import { DISCOVERY_XP, FIZZLE_MANA, runeKnown } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
 import { actorsHere, newWorld, stepWorld, type World } from '../src/game/world';
 
@@ -60,21 +63,29 @@ const STEP_DIST = WALK_SPEED / STEP_HZ;
 check('whatever the player presses, the world stays sound', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
   for (const i of steps) {
-    const before = { x: w.mage.x, y: w.mage.y, step: w.step, area: w.mage.area };
+    const before = { x: w.mage.x, y: w.mage.y, step: w.step, area: w.mage.area, dir: w.mage.dir, casting: w.mage.state === 'cast' };
     const events = stepWorld(w, i);
     const where = (): string => describe(w);
     assert.equal(w.step, before.step + 1);
     // the mage never ends a step somewhere he could not stand, and never moves faster than a walk
     assert.ok(canStand(town, w.mage.x, w.mage.y, w.mage.feet, actorsHere(w), w.mage), `standing in something: ${where()}`);
     assert.ok(Math.abs(w.mage.x - before.x) <= STEP_DIST + 1e-9 && Math.abs(w.mage.y - before.y) <= STEP_DIST + 1e-9, `moved too far: ${where()}`);
-    if (w.mage.state === 'cast') assert.ok(w.mage.x === before.x && w.mage.y === before.y, 'a cast roots him');
+    // through a cast he only shuffles, and keeps facing the way he aimed
+    if (before.casting) {
+      assert.ok(Math.hypot(w.mage.x - before.x, w.mage.y - before.y) <= STEP_DIST * CAST_WALK + 1e-9, `too fast for a cast: ${where()}`);
+      assert.equal(w.mage.dir, before.dir, 'he does not turn while casting');
+    }
     // HP and mana stay inside their bars, and nobody dead is left standing
     for (const a of actorsHere(w)) assert.ok(a.hp >= 0 && a.hp <= a.maxHp && Number.isFinite(a.x) && Number.isFinite(a.y), `bad actor ${a.id}: ${where()}`);
     assert.ok(w.areas[w.mage.area].actors.every(alive));
     assert.ok(w.mage.mana >= 0 && w.mage.mana <= w.mage.maxMana);
-    // shots are on the map with range left, and the selected spell exists
+    // shots are on the map with range left
     for (const shot of w.spells.shots) assert.ok(shot.left > 0 && shot.x >= 0 && shot.y >= 0 && shot.x <= areaW(town) && shot.y <= areaH(town), `stray shot: ${where()}`);
-    assert.ok(SPELLS.some(sp => sp.id === w.spells.selected));
+    // the combination holds at most two runes, all of them runes he has; the grimoire lists real spells once each
+    assert.ok(w.spells.combo.length <= MAX_RUNES);
+    for (const id of w.spells.combo) assert.ok(runeKnown(w, RUNES.find(r => r.id === id)!), `a locked rune in the combination: ${where()}`);
+    assert.equal(new Set(w.spells.known).size, w.spells.known.length);
+    for (const id of [...w.spells.known, ...w.spells.hinted]) spellRow(id);
     // every cast that starts ends, in order: never two starts without an end between
     assert.ok(eventsOf(events, 'cast-start').length + eventsOf(events, 'cast-end').length <= 1);
     assert.equal(w.mage.state === 'cast', w.mage.casting !== null);
@@ -153,6 +164,7 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
   w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
   const row = SPELLS[0];
   if (row.shape.kind !== 'shot') throw new Error('the first spell is a shot');
+  stepWorld(w, { ...IDLE, rune: RUNES.findIndex(r => r.id === row.runes[0]) });
   stepWorld(w, { ...IDLE, cast: true });
   const flight = Math.ceil(row.shape.range / (row.shape.speed / STEP_HZ));
   const events = playAll(w, Array.from({ length: row.castSteps + flight }, () => IDLE));
@@ -162,6 +174,73 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
   assert.ok(Math.hypot(bursts[0].x - p.x, bursts[0].y - p.y) <= row.shape.range + row.shape.speed / STEP_HZ + 1e-6);
   // it lands an effect exactly when it hit something
   assert.equal(eventsOf(events, 'effect-landed').length, bursts[0].target ? row.effects.length : 0);
+});
+
+// --- runes ---------------------------------------------------------------------------------------------------
+/** A session with XP already earned on some seeds, so the fourth rune is in play in about half the games. */
+const headStart = (w: World, s: number): void => { if (s % 2) w.progress.xp = 30; };
+
+check('mana only goes where the rules say: a cast costs its spell, a fizzle a little, and it trickles back', fc.tuple(seed, session), ([s, steps]) => {
+  const w = newWorld(s);
+  headStart(w, s);
+  for (const i of steps) {
+    const before = w.mage.mana;
+    const events = stepWorld(w, i);
+    const starts = eventsOf(events, 'cast-start'), fizzles = eventsOf(events, 'spell-fizzled');
+    let spent = 0;
+    for (const e of starts) { spent += spellRow(e.spell).mana; assert.ok(before >= spellRow(e.spell).mana, 'a cast never starts on too little mana'); }
+    for (const e of fizzles) {
+      assert.equal(starts.length, 0, 'a fizzle is not a cast');
+      if (e.reason === 'unknown') { spent += Math.min(FIZZLE_MANA, before); assert.equal(spellFor(e.combo), undefined); }
+      if (e.reason === 'mana') assert.ok(before < spellFor(e.combo)!.mana);
+      if (e.reason === 'empty') assert.equal(e.combo.length, 0);
+    }
+    const gained = w.mage.mana - (before - spent);
+    assert.ok(gained === 0 || gained === 1, `mana moved by ${w.mage.mana - before} with ${spent} spent`);
+    assert.ok(Number.isInteger(w.mage.mana));
+  }
+});
+
+check('what the mage learns is kept: each spell is discovered once, pays once, and a locked rune is never pressed', fc.tuple(seed, session), ([s, steps]) => {
+  const w = newWorld(s);
+  headStart(w, s);
+  const xp0 = w.progress.xp;
+  const found: string[] = [];
+  for (const i of steps) {
+    for (const e of stepWorld(w, i)) {
+      if (e.type === 'spell-discovered') { assert.ok(!found.includes(e.spell)); found.push(e.spell); }
+      if (e.type === 'spell-cast') assert.ok(w.spells.known.includes(e.spell), 'a spell that has gone off is in the grimoire');
+      if (e.type === 'rune-pressed') {
+        assert.ok(runeKnown(w, RUNES.find(r => r.id === e.rune)!));
+        assert.deepEqual(e.combo, w.spells.combo);
+        assert.equal(e.combo[e.combo.length - 1], e.rune);
+      }
+      if (e.type === 'cast-start') assert.equal(spellFor(w.spells.combo)?.id, e.spell, 'the cast is the spell the runes make');
+    }
+  }
+  assert.deepEqual(w.spells.known, found);
+  assert.equal(w.progress.xp, xp0 + found.length * DISCOVERY_XP);
+  // a rune with an XP total is unlocked exactly when the total has been reached (checked at the start of a step)
+  playAll(w, [IDLE]);
+  for (const r of RUNES) if (r.unlock && r.unlockXp !== undefined) assert.equal(unlocked(w, r.unlock), w.progress.xp >= r.unlockXp);
+});
+
+const runeIndex = fc.integer({ min: 0, max: RUNES.length - 1 });
+check('the order the runes are pressed in never matters', fc.tuple(seed, runeIndex, runeIndex, dir), ([s, a, b, d]) => {
+  const run = (first: number, second: number): { events: GameEvent[]; w: World } => {
+    const w = newWorld(s);
+    w.progress.xp = 999;
+    w.mage.dir = d;
+    const events = playAll(w, [IDLE, { ...IDLE, rune: first }, { ...IDLE, rune: second }, { ...IDLE, cast: true }, ...Array.from({ length: 200 }, () => IDLE)]);
+    return { events: events.filter(e => e.type !== 'rune-pressed' && e.type !== 'spell-fizzled'), w };
+  };
+  const ab = run(a, b), ba = run(b, a);
+  assert.deepEqual(ab.events, ba.events);
+  ab.w.spells.combo.sort(); ba.w.spells.combo.sort();
+  assert.deepEqual(ab.w, ba.w);
+  // and it is the spell the table gives for the pair, or a fizzle if the pair means nothing
+  const row = spellFor([RUNES[a].id, RUNES[b].id]);
+  assert.deepEqual(eventsOf(ab.events, 'spell-cast').map(e => e.spell), row ? [row.id] : []);
 });
 
 const amount = fc.oneof(fc.integer({ min: -5, max: 300 }), fc.double({ min: 0, max: 300, noNaN: true }));
@@ -180,16 +259,24 @@ check('HP never leaves its bar, and hurt and mend report exactly what changed',
 
 check('damage only crosses sides, healing only stays on one, and a death is reported once',
   fc.array(fc.record({ tag: fc.constantFrom(...TAGS), damage: fc.option(fc.integer({ min: 0, max: 40 }), { nil: undefined }),
-    heal: fc.option(fc.integer({ min: 0, max: 40 }), { nil: undefined }), fromTown: fc.boolean(), target: fc.nat() }), { maxLength: 40 }), hits => {
+    heal: fc.option(fc.integer({ min: 0, max: 40 }), { nil: undefined }), push: fc.option(fc.integer({ min: 0, max: 80 }), { nil: undefined }),
+    fromTown: fc.boolean(), target: fc.nat() }), { maxLength: 40 }), hits => {
     const w = newWorld();
     const all = actorsHere(w);
     const events: GameEvent[] = [];
     for (const h of hits) {
-      const target = all[h.target % all.length], before = target.hp;
+      const target = all[h.target % all.length], before = target.hp, at = { x: target.x, y: target.y };
       const team = h.fromTown ? 'town' : 'wild';
-      landEffect(w, events, { tag: h.tag, damage: h.damage, heal: h.heal }, { id: 'someone', team }, { kind: 'actor', id: target.id }, target.x, target.y);
-      if (target.team === team) assert.ok(target.hp >= before, 'no friendly fire');
+      // town effects come from the mage and wild ones from the first monster, so a push has somewhere to push from
+      const from = all.find(a => a.team === team && a !== target) ?? all[0];
+      landEffect(w, events, { tag: h.tag, damage: h.damage, heal: h.heal, push: h.push }, { id: from.id, team }, { kind: 'actor', id: target.id }, target.x, target.y);
+      if (target.team === team) { assert.ok(target.hp >= before, 'no friendly fire'); assert.deepEqual({ x: target.x, y: target.y }, at, 'a push does not move a friend'); }
       else assert.ok(target.hp <= before, 'no healing the other side');
+      // a push never goes further than it says, never away at an angle, and never leaves anyone inside anything
+      const moved = Math.hypot(target.x - at.x, target.y - at.y);
+      assert.ok(moved <= (h.push ?? 0) + 1e-9);
+      if (moved > 0) assert.ok(Math.hypot(target.x - from.x, target.y - from.y) > Math.hypot(at.x - from.x, at.y - from.y), 'pushed away from the source');
+      if (alive(target)) assert.ok(canStand(town, target.x, target.y, target.feet, all, target), `${target.id} was pushed into something`);
     }
     assert.equal(eventsOf(events, 'effect-landed').length, hits.length, 'every effect is reported, whatever it did');
     const died = eventsOf(events, 'actor-died').map(e => e.actor);

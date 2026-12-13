@@ -9,12 +9,17 @@
 //   interact             press interact
 //   face <dir>           turn the mage without moving (an edit, not a key)
 //   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
+//   mana <n>             set the mage's mana (an edit)
+//   xp <n>               add XP (an edit; a rune unlocked by XP opens on the next step)
+//   hint <spell>         give the mage the hint for a spell, as a villager would (an edit)
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
 import { DIRS, vecOf, type Dir } from '../game/actors';
 import { TILE } from '../game/area';
+import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { IDLE, type Intent } from '../game/intent';
+import { giveHint } from '../game/runes';
 import { stepWorld, type World } from '../game/world';
 
 export type Op =
@@ -55,7 +60,10 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'tp') {
       const x = num(a, line) * TILE, y = num(b, line) * TILE;
       ops.push({ kind: 'edit', run: w => { w.mage.x = x; w.mage.y = y; } });
-    } else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, face, tp)`);
+    } else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
+    else if (cmd === 'xp') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.xp += n; } }); }
+    else if (cmd === 'hint') { const id = a ?? ''; spellRow(id); ops.push({ kind: 'edit', run: w => { giveHint(w, [], id); } }); }
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, face, tp, mana, xp, hint)`);
   }
   return ops;
 }

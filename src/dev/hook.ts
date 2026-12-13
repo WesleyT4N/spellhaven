@@ -48,6 +48,10 @@ export function installDevHook(): void {
     pause(): void { dev.manual = true; play().step({ intent: { ...IDLE }, ui: { ...NO_UI, cancel: true }, pause: true, debug: false }); },
     /** One step of menu input for the top overlay: runestead.ui({ confirm: true }) or ({ tap: { x, y } }). */
     ui(input: Partial<UiInput>): void { dev.manual = true; play().step({ intent: { ...IDLE }, ui: { ...NO_UI, ...input }, pause: false, debug: false }); },
+    /** One step with the grimoire key pressed (opens the grimoire, or shuts it). */
+    grimoire(): void { dev.manual = true; play().step({ intent: { ...IDLE }, ui: NO_UI, pause: false, debug: false, grimoire: true }); },
+    /** The lines of text on screen (notes). */
+    notes: (): string[] => play().notes.map(n => n.text),
     /** Show or hide the dev overlay (the ` key). */
     debug(): void { play().step({ intent: { ...IDLE }, ui: NO_UI, pause: false, debug: true }); },
     describe: (): string => describe(play().world),

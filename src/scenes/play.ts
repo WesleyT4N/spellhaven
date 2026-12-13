@@ -15,6 +15,8 @@ import { stepFx, type Fx } from '../game/fx';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
 import { drawHud, drawHudText } from './hud';
+import { drawNotes, notesFromEvents, stepNotes, type Note } from './notes';
+import { GrimoireOverlay } from './overlays/grimoire';
 import { OverlayStack } from './overlays/overlay';
 import { PauseOverlay } from './overlays/pause';
 import type { Scene } from './scene';
@@ -39,6 +41,8 @@ export class PlayScene implements Scene {
   world: World;
   /** Effects playing in the world. Looks only: not part of the World and not saved. */
   fx: Fx[] = [];
+  /** Lines of text shown for a moment (a fizzle, a new spell). Not saved either. */
+  notes: Note[] = [];
   overlays = new OverlayStack();
   /** The last few events, newest last, for the dev overlay and the dev hook. */
   recent: Array<{ step: number; event: GameEvent }> = [];
@@ -52,17 +56,25 @@ export class PlayScene implements Scene {
   /** One step with the given controls. Returns the World's events (none while an overlay is open). */
   step(controls: Controls): GameEvent[] {
     if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
-    if (this.overlays.open) { this.overlays.update(controls.ui); return []; }
+    if (this.overlays.open) {
+      // the grimoire key shuts the grimoire it opened
+      if (controls.grimoire && this.overlays.top instanceof GrimoireOverlay) this.overlays.pop();
+      else this.overlays.update(controls.ui);
+      return [];
+    }
     if (controls.pause) { this.overlays.push(new PauseOverlay()); return []; }
+    if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); return []; }
     const events = stepWorld(this.world, controls.intent);
     this.onEvents(events);
     stepFx(this.fx);
+    stepNotes(this.notes);
     return events;
   }
 
   /** React to what the rules reported. Each stream adds its own line (sounds, notes, opening an overlay). */
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.fx, events);
+    notesFromEvents(this.notes, events);
     if (events.some(e => e.type === 'area-changed')) this.fx.length = 0;
     for (const event of events) this.recent.push({ step: this.world.step, event });
     if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
@@ -98,7 +110,7 @@ export class PlayScene implements Scene {
 
   drawText(c: Ctx): void {
     if (this.overlays.open) this.overlays.drawText(c);
-    else drawHudText(c);
+    else { drawHudText(c, this.world); drawNotes(c, this.notes); }
     if (this.showDebug) this.drawDebugText(c);
   }
 

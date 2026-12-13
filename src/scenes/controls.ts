@@ -3,6 +3,7 @@
 // screen is in use. The keys are placeholders until the controls are designed.
 import { castTapped, moveAxis, tapped, wasPressed } from '../engine/input';
 import type { Intent } from '../game/intent';
+import { runeSlotAt } from './hud';
 
 /** What a menu sees in one step. */
 export interface UiInput {
@@ -23,6 +24,8 @@ export interface Controls {
   pause: boolean;
   /** The dev overlay key was pressed. */
   debug: boolean;
+  /** The grimoire key was pressed. */
+  grimoire?: boolean;
 }
 
 const RUNE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
@@ -32,11 +35,14 @@ const firstPressed = (keys: string[]): number | null => { const i = keys.findInd
 /** Read this step's controls. Call once per step. */
 export function readControls(): Controls {
   const axis = moveAxis();
+  // a tap or click on a rune slot of the HUD presses that rune (and is not a cast). A stopgap until the touch
+  // controls get their own rune buttons.
+  const tap = tapped(), slot = tap ? runeSlotAt(tap) : null;
   return {
     intent: {
       x: axis.x, y: axis.y,
-      cast: wasPressed('Space') || castTapped(),
-      rune: firstPressed(RUNE_KEYS),
+      cast: wasPressed('Space') || (castTapped() && slot === null),
+      rune: firstPressed(RUNE_KEYS) ?? slot,
       interact: wasPressed('KeyE'),
       quick: firstPressed(QUICK_KEYS),
       saved: wasPressed('KeyR'),
@@ -45,9 +51,10 @@ export function readControls(): Controls {
       up: wasPressed('KeyW', 'ArrowUp'), down: wasPressed('KeyS', 'ArrowDown'),
       left: wasPressed('KeyA', 'ArrowLeft'), right: wasPressed('KeyD', 'ArrowRight'),
       confirm: wasPressed('Enter', 'Space', 'KeyE'), cancel: wasPressed('Escape'),
-      tap: tapped(),
+      tap,
     },
     pause: wasPressed('Escape'),
     debug: wasPressed('Backquote'),
+    grimoire: wasPressed('KeyG'),
   };
 }

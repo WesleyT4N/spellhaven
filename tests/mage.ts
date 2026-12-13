@@ -6,7 +6,7 @@ import { STEP_HZ } from '../src/game/clock';
 import { spellRow } from '../src/game/data/spells';
 import { eventsOf } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
-import { WALK_SPEED } from '../src/game/mage';
+import { CAST_WALK, WALK_SPEED } from '../src/game/mage';
 import { newWorld, stepWorld } from '../src/game/world';
 
 assert.equal(dirOf(1, 0), 'east');
@@ -32,22 +32,29 @@ stepWorld(w, IDLE);
 assert.equal(w.mage.state, 'idle');
 assert.equal(w.mage.dir, 'south-east', 'he keeps facing the way he walked');
 
-// casting roots him for the spell's cast time, and reports its start and end once each
+// casting slows him to a shuffle for the spell's cast time, keeps him facing the way he aimed, and reports its
+// start and end once each
 w = newWorld();
-const steps = spellRow(w.spells.selected).castSteps;
+const steps = spellRow('fireball').castSteps;
+stepWorld(w, { ...IDLE, rune: 0 });
 const started = stepWorld(w, { ...IDLE, cast: true });
 assert.deepEqual(eventsOf(started, 'cast-start').map(e => [e.spell, e.steps]), [['fireball', steps]]);
 assert.equal(w.mage.state, 'cast');
+assert.equal(w.mage.dir, 'south');
 const cx = w.mage.x;
 let ends = 0;
 for (let i = 0; i < steps - 1; i++) ends += eventsOf(stepWorld(w, { ...east, cast: true }), 'cast-end').length;
 assert.equal(w.mage.state, 'cast');
-assert.equal(w.mage.x, cx);
+assert.ok(Math.abs(w.mage.x - cx - (steps - 1) * CAST_WALK * WALK_SPEED / STEP_HZ) < 1e-6, 'he shuffles east at the cast walk');
+assert.equal(w.mage.dir, 'south', 'and does not turn');
 assert.equal(ends, 0);
-assert.equal(eventsOf(stepWorld(w, east), 'cast-end').length, 1);
+const ended = stepWorld(w, east);
+assert.equal(eventsOf(ended, 'cast-end').length, 1);
+assert.deepEqual(eventsOf(ended, 'spell-cast').map(e => e.dir), ['south'], 'the spell goes the way he faced when he began');
 assert.equal(w.mage.casting, null);
 stepWorld(w, east);
 assert.equal(w.mage.state, 'walk');
+assert.equal(w.mage.dir, 'east');
 
 // walking into the well stops him, and pushing diagonally slides him along it
 const well = town.props.find(t => t.id === 'well')!;

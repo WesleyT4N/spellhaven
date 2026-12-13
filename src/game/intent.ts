@@ -6,7 +6,7 @@ export interface Intent {
   x: number; y: number;
   /** Cast was pressed this step. */
   cast: boolean;
-  /** A rune slot pressed this step (0 to 3), or null. Until the rune system lands it picks a stand-in spell. */
+  /** A rune slot pressed this step (0 to 3), or null. It adds that rune to the combination (runes.ts). */
   rune: number | null;
   /** Interact (talk, use, pick up) was pressed this step. */
   interact: boolean;

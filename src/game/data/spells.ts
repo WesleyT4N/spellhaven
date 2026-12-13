@@ -1,7 +1,11 @@
-// The spell table: one row per spell. Stream A owns this table. The three rows here are today's stand-ins,
-// picked with the 1, 2 and 3 keys until rune combinations replace that; every number is a placeholder.
+// The spell table: one row per spell, found by the runes that make it. Stream A owns this table. Decided: a
+// spell holds up to two runes and their order does not matter. Which combinations mean something, and every
+// name, number and line of text here, are placeholders. A combination with no row fizzles (see runes.ts).
 import type { Effect } from '../effects';
 import type { EffectName } from '../fx';
+
+/** The most runes one spell holds. */
+export const MAX_RUNES = 2;
 
 /** How a spell reaches its targets, in pixels and pixels per second. */
 export type Shape =
@@ -15,8 +19,13 @@ export type Shape =
 export interface SpellRow {
   id: string;
   name: string;
-  /** The rune ids that make it, in any order, up to two. Not read until the rune system lands. */
+  /** The rune ids that make it, in any order, up to two. */
   runes: string[];
+  /** One line for the grimoire once the spell is known. */
+  about: string;
+  /** What a villager or a request says to point at it. The grimoire shows it once the hint has been given. */
+  hint: string;
+  /** Mana spent as the cast starts. */
   mana: number;
   /** How long the cast takes, in steps. */
   castSteps: number;
@@ -34,23 +43,77 @@ export interface SpellRow {
 }
 
 export const SPELLS: SpellRow[] = [
+  // one rune
   {
-    id: 'fireball', name: 'Fireball', runes: ['fire'], mana: 10, castSteps: 36,
+    id: 'fireball', name: 'Fireball', runes: ['fire'], mana: 8, castSteps: 36,
+    about: 'A ball of fire that flies the way you face.', hint: 'Fire on its own flies straight and burns what it meets.',
     shape: { kind: 'shot', speed: 240, range: 176 },
     effects: [{ tag: 'fire', damage: 10 }],
     fx: { shot: 'fireball-shot', burst: 'fireball-impact' },
   },
   {
-    id: 'sprinkle', name: 'Sprinkle', runes: ['water'], mana: 5, castSteps: 36,
+    id: 'sprinkle', name: 'Sprinkle', runes: ['water'], mana: 4, castSteps: 36,
+    about: 'A spray of water just in front of you.', hint: 'Water on its own wets whatever is in front of you.',
     shape: { kind: 'spray', dist: 30, radius: 26 },
     effects: [{ tag: 'water' }],
     fx: { cast: { sheets: ['water-sprinkle'], at: 'staff' } },
   },
   {
+    id: 'sprout', name: 'Sprout', runes: ['earth'], mana: 4, castSteps: 36,
+    about: 'Wakes the ground just in front of you.', hint: 'Earth on its own stirs the soil at your feet.',
+    shape: { kind: 'spray', dist: 30, radius: 26 },
+    effects: [{ tag: 'earth' }],
+    fx: { cast: { sheets: ['sprout-spray'], at: 'staff' } },
+  },
+  {
+    id: 'gust', name: 'Gust', runes: ['wind'], mana: 6, castSteps: 24,
+    about: 'A quick puff of wind that shoves things back.', hint: 'Wind on its own is quick, and pushes.',
+    shape: { kind: 'spray', dist: 34, radius: 30 },
+    effects: [{ tag: 'wind', damage: 2, push: 28 }],
+    fx: { cast: { sheets: ['gust-spray'], at: 'staff' } },
+  },
+  // two runes
+  {
+    id: 'steam', name: 'Steam', runes: ['fire', 'water'], mana: 12, castSteps: 42,
+    about: 'A scalding cloud all around you.', hint: 'Put a flame to water and stand well clear. Or do not.',
+    shape: { kind: 'aura', radius: 44 },
+    effects: [{ tag: 'fire', damage: 8 }, { tag: 'water' }],
+    fx: { cast: { sheets: ['gale-ring'], at: 'feet' } },
+  },
+  {
+    id: 'magma', name: 'Magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48,
+    about: 'A slow, heavy lump of molten rock.', hint: 'Stone will hold a fire far longer than air does.',
+    shape: { kind: 'shot', speed: 150, range: 128 },
+    effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8 }],
+    fx: { shot: 'magma-shot', burst: 'magma-impact' },
+  },
+  {
+    id: 'flame-gust', name: 'Flame Gust', runes: ['fire', 'wind'], mana: 12, castSteps: 36,
+    about: 'A wide breath of fire that drives things back.', hint: 'A fire fed with wind spreads wide.',
+    shape: { kind: 'spray', dist: 38, radius: 34 },
+    effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16 }],
+    fx: { cast: { sheets: ['flame-spray'], at: 'staff' } },
+  },
+  {
     id: 'heal', name: 'Heal', runes: ['water', 'earth'], mana: 15, castSteps: 36,
+    about: 'Mends you and everyone standing close.', hint: 'What makes a garden grow can mend a person too: water, and earth.',
     shape: { kind: 'aura', radius: 40 },
     effects: [{ tag: 'heal', heal: 15 }],
     fx: { cast: { sheets: ['heal-ring', 'heal-plus'], at: 'feet' } },
+  },
+  {
+    id: 'mist', name: 'Mist', runes: ['water', 'wind'], mana: 8, castSteps: 36,
+    about: 'A fine rain over everything around you.', hint: 'Let the wind carry water and it reaches a whole garden.',
+    shape: { kind: 'aura', radius: 56 },
+    effects: [{ tag: 'water' }, { tag: 'wind' }],
+    fx: { cast: { sheets: ['mist-ring'], at: 'feet' } },
+  },
+  {
+    id: 'sandstorm', name: 'Sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42,
+    about: 'Grit whirls out from you and throws things clear.', hint: 'Wind with earth in it scours everything near.',
+    shape: { kind: 'aura', radius: 48 },
+    effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32 }],
+    fx: { cast: { sheets: ['dust-ring'], at: 'feet' } },
   },
 ];
 
@@ -59,3 +122,9 @@ export function spellRow(id: string): SpellRow {
   if (!row) throw new Error(`no spell "${id}"`);
   return row;
 }
+
+/** A combination's name whatever order its runes were pressed in: 'earth+water'. */
+export const comboKey = (runes: readonly string[]): string => [...runes].sort().join('+');
+const BY_COMBO = new Map(SPELLS.map(s => [comboKey(s.runes), s]));
+/** The spell a combination makes, if it makes one. */
+export const spellFor = (runes: readonly string[]): SpellRow | undefined => BY_COMBO.get(comboKey(runes));
