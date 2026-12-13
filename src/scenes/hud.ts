@@ -1,12 +1,12 @@
 // The HUD: what is always on screen over the world. It reads the World and draws; it holds no state.
 import { H, view, type Ctx } from '../engine/gfx';
 import { moveAxis, stick, touchActive } from '../engine/input';
-import { RUNES } from '../game/data/runes';
+import { RUNES, type RuneRow } from '../game/data/runes';
 import { MAX_RUNES, spellFor } from '../game/data/spells';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
-import { touchDodgeButton } from './controls';
-import { bar, icon, label, panel } from './ui';
+import { isPushed, touchButtons, type TouchButton } from './touch';
+import { bar, icon, kit, label, panel } from './ui';
 
 /** Where the rune bar sits: four slots, bottom middle. */
 const SLOT_GAP = 40;
@@ -28,29 +28,48 @@ const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - 
 const MENU_Y = H - 56;
 const keycapW = (key: string): number => (key.length > 1 ? 24 : 14);
 
+const runeOf = (id: string): RuneRow | undefined => RUNES.find(r => r.id === id);
+
+/** One touch button: pushed in for a moment after a press. A rune button is ringed while its rune is in the combination, and grey while locked. */
+function drawTouchButton(c: Ctx, world: World, b: TouchButton): void {
+  const s = world.spells;
+  const rune = b.id.startsWith('rune') ? RUNES[Number(b.id.slice(4))] : undefined;
+  if (b.id.startsWith('rune') && !rune) return;
+  const known = !rune || runeKnown(world, rune);
+  const loaded = rune !== undefined && s.combo.includes(rune.id);
+  const down = isPushed(b.id) ? 2 : 0;
+  icon(c, !known ? 'touch_rune_locked' : loaded ? 'touch_rune_on' : b.sprite, b.x - b.r, b.y - b.r + down);
+  if (rune && known) {
+    const g = kit()?.sprites[`${rune.icon}_glyph2`];
+    if (g) icon(c, `${rune.icon}_glyph2`, b.x - Math.floor(g.w / 2) + 1, b.y - Math.floor(g.h / 2) + down);
+  }
+}
+
 export function drawHud(c: Ctx, world: World): void {
-  const m = world.mage, s = world.spells;
+  const m = world.mage, s = world.spells, touch = touchActive();
   // health and mana, top left
   panel(c, 'panel_parchment', { x: 8, y: 8, w: 126, h: 42 });
   bar(c, 'icon_heart', 'hp', 17, 16, m.hp / m.maxHp);
   bar(c, 'icon_mana_drop', 'mana', 17, 29, m.mana / m.maxMana);
 
   // the rune bar, bottom middle: one slot per rune key, ringed while it is in the combination; a rune not yet
-  // unlocked shows an empty stone
-  RUNES.forEach((rune, i) => {
-    const x = slotX(i);
-    if (s.combo.includes(rune.id)) panel(c, 'select_ring_30', { x: x - 2, y: SLOT_Y - 2, w: 38, h: 38 });
-    panel(c, 'slot_34', { x, y: SLOT_Y, w: 34, h: 34 });
-    if (runeKnown(world, rune)) icon(c, `${rune.icon}_30`, x + 2, SLOT_Y + 2);
-    else icon(c, 'rune_empty_20', x + 7, SLOT_Y + 7);
-  });
+  // unlocked shows an empty stone. With touch buttons on screen the rune buttons take its place.
+  if (!touch) {
+    RUNES.forEach((rune, i) => {
+      const x = slotX(i);
+      if (s.combo.includes(rune.id)) panel(c, 'select_ring_30', { x: x - 2, y: SLOT_Y - 2, w: 38, h: 38 });
+      panel(c, 'slot_34', { x, y: SLOT_Y, w: 34, h: 34 });
+      if (runeKnown(world, rune)) icon(c, `${rune.icon}_30`, x + 2, SLOT_Y + 2);
+      else icon(c, 'rune_empty_20', x + 7, SLOT_Y + 7);
+    });
+  }
   // the combination so far, above the bar, in the order pressed
   for (let k = 0; k < MAX_RUNES; k++) {
-    const rune = RUNES.find(r => r.id === s.combo[k]);
-    icon(c, rune ? `${rune.icon}_20` : 'rune_empty_20', Math.round(view.w / 2) - 21 + k * 22, SLOT_Y - 26);
+    const rune = runeOf(s.combo[k]);
+    icon(c, rune ? `${rune.icon}_20` : 'rune_empty_20', Math.round(view.w / 2) - 21 + k * 22, comboY(touch));
   }
 
-  if (!touchActive()) {
+  if (!touch) {
     MENU_KEYS.forEach((m, i) => {
       const x = menuX(i), w = keycapW(m.key);
       icon(c, m.sprite, x, MENU_Y);
@@ -58,25 +77,29 @@ export function drawHud(c: Ctx, world: World): void {
     });
     return;
   }
-  // touch controls: the walk stick bottom left, the cast button bottom right with the dodge button beside it
+  // touch controls: the walk stick bottom left (it sits under the thumb while held), and the buttons on the right
   const bx = 24, by = H - 83 - 16;
   icon(c, 'touch_stick_base', bx, by);
   const axis = stick.id >= 0 ? moveAxis() : { x: 0, y: 0 };
   icon(c, 'touch_stick_knob', bx + 22 + axis.x * 14, by + 22 + axis.y * 14);
-  icon(c, 'touch_cast', view.w - 61 - 24, H - 63 - 24);
-  const dodge = touchDodgeButton();
-  icon(c, 'touch_dodge', dodge.x, dodge.y);
+  for (const b of touchButtons()) drawTouchButton(c, world, b);
 }
+
+/** The combination strip's top: above the rune bar, or low in the middle of the screen when touch buttons replace the bar. */
+const comboY = (touch: boolean): number => (touch ? H - 34 : SLOT_Y - 26);
 
 export function drawHudText(c: Ctx, world: World): void {
   // what the combination makes, once he has cast it; a combination he has not tried shows only its runes
-  const s = world.spells, spell = spellFor(s.combo);
-  if (spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, view.w / 2, SLOT_Y - 31, { align: 'center', outline: true });
-  if (touchActive()) {
-    // name the two touch buttons
-    const dodge = touchDodgeButton();
-    label(c, 'Cast', view.w - 54, H - 51, { align: 'center', outline: true });
-    label(c, 'Dodge', dodge.x + 23, dodge.y + 27, { align: 'center', outline: true });
+  const s = world.spells, spell = spellFor(s.combo), touch = touchActive();
+  if (spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, view.w / 2, comboY(touch) - 5, { align: 'center', outline: true });
+  if (touch) {
+    // name the buttons that are not a picture of what they do
+    for (const b of touchButtons()) {
+      const down = isPushed(b.id) ? 2 : 0;
+      if (b.id === 'cast') label(c, 'Cast', b.x, b.y + 5 + down, { align: 'center', outline: true });
+      else if (b.id === 'dodge') label(c, 'Dodge', b.x, b.y + 5 + down, { align: 'center', outline: true });
+      else if (b.id === 'use') label(c, 'Use', b.x, b.y + 5 + down, { align: 'center', outline: true });
+    }
     return;
   }
   // the rune keys, and the key on each menu button's keycap
