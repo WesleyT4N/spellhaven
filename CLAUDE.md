@@ -1,0 +1,39 @@
+# Runestead
+
+A cozy wizard life sim on the same stack as Spell VS Steel: TypeScript, plain Canvas 2D, Vite, one-file build. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing code; it is the map of the systems and folders.
+
+## Keep the docs current
+
+The docs are maintained, not written once. Every PR that changes what they describe updates them in the same PR. Before opening a PR, check this table against your diff.
+
+| If the PR | Update |
+| --- | --- |
+| Adds, moves, renames or deletes a file or folder under `src/`, `scripts/` or `tests/` | The folder table and diagrams in the Overview of `docs/ARCHITECTURE.md` |
+| Adds a system (requests, runes, saves, sound, a new scene and so on) | A new section in `docs/ARCHITECTURE.md` with a diagram, a line in its contents list, and remove it from "Not here yet" |
+| Changes how a system works (data flow, state machine, draw order, the loop, input, collision) | That system's section and its diagram |
+| Adds, replaces or removes anything under `assets/` or `art-src/`, or changes a placeholder's status | The table in `docs/ASSETS.md` (and the PixelLab ids list for new PixelLab art) |
+| Changes an npm script, the build, or CI | "Build and publish" or "Testing and CI" in `docs/ARCHITECTURE.md`, and the command table in `README.md` |
+| Adds or changes a test file | The test table in "Testing and CI" |
+| Changes controls | "Input" in `docs/ARCHITECTURE.md` and the "Run it" paragraph in `README.md` |
+
+Also:
+
+- Move the "Describes `main` at <commit> (<date>)" line at the top of `docs/ARCHITECTURE.md` whenever you edit that file. Use the commit your branch is based on.
+- Describe what the code does now. Plans and history belong in the design doc and PR descriptions.
+- Say plainly when something is a stand-in or placeholder, as the docs already do.
+- Diagrams are Mermaid in fenced blocks, so GitHub draws them. Quote node labels.
+- A PR that changes none of the above needs no doc edit. Say "Docs: no change needed" in the PR description so the check is visible.
+
+## Code rules the docs rely on
+
+- `src/game/` is pure rules: no drawing, no DOM, no imports from `src/engine/` or `src/scenes/`. It must run in Node, and new rules get a test in `tests/`.
+- `src/engine/` never imports from `src/game/` or `src/scenes/`.
+- Art is files under `assets/`, read through `src/engine/assets.ts`. Never write art into the code.
+
+## Checks
+
+```sh
+npm run typecheck
+npm test
+npm run build
+```

@@ -14,6 +14,29 @@ What art is in the repo, where it came from, and what is still a placeholder. Th
 | `assets/fx/` | Eight spell effect sheets with no character drawn in, and `effects.json` (frame size, count, columns, fps, loop, anchor point, layer): rune cast circle (ground and motes), staff glow, fireball shot and impact, water sprinkle, heal ring and plus | Drawn in the game by three stand-in spells. The staff glow is not used yet (its staff-tip position is only known for the south-facing mage), and the heal's green body outline is meant to be drawn by the engine and is not yet. |
 | `docs/town-mock.png` | The art thread's town mock-up that the map layout is modelled on | Reference only. |
 
+## How a build ships them
+
+```mermaid
+flowchart LR
+  files["assets/**/*.png, *.ttf"] --> glob["src/assetUrls.ts<br/>(Vite import.meta.glob ?url)"]
+  meta["assets/**/*.json"] --> data["bundled as data<br/>(mage.json, effects.json, kit.json)"]
+  glob --> reg["engine/assets.ts registry"]
+  data --> reg
+  reg -->|"npm run build / build:prod"| one["one index.html,<br/>assets packed in as data URLs"]
+```
+
+A build must be a single self-contained page so it can be published as a claude.ai artifact, so `vite-plugin-singlefile` packs every asset into it at build time. Only the build output holds them that way.
+
+## Loading
+
+- `main.ts` waits for `loadImages()` and the Jersey 10 font before the first screen, so every PNG is decoded and drawing code reads them synchronously: `assetImage('props/well.png')`.
+- JSON is read with `assetData('ui/kit.json')`. `assets/fx/effects.json` is also imported directly by `src/game/fx.ts`, because the rules need its frame counts in Node.
+- In Node (tests) nothing is registered: lookups come back empty and nothing draws, so the rules never depend on art.
+
+## Adding an asset
+
+Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf` and `.json` under `assets/` on the next build. Paths are relative to `assets/`. A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up). Source art that gets processed goes in `art-src/` with a script in `scripts/`. Then add or update its row in the table above, with where it came from and whether it is a placeholder.
+
 ## Derived terrain tiles
 
 PixelLab's full 16-tile sheets could not be downloaded when this was set up, only a 4 by 4 sample map of each tileset. That sample holds 12 of the 16 corner combinations. `scripts/tiles.py` makes the other four: two inner corners are mirror images of the two that exist, and the two diagonal tiles are stitched from quarters. The mirrored ones are used by the town map and look fine; the diagonals look rough, so the map avoids them (`tests/town.ts` checks). Swap in the real sheets when they can be downloaded.
