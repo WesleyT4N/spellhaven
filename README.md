@@ -4,7 +4,7 @@ A cozy wizard life sim: you are the town's mage, helping the residents with rune
 
 ![The town square with the mage, a villager and the well](docs/media/town.png)
 
-This is the foundation the rest of the game is built on: a town you can walk around as the mage, with three stand-in spells that land real effects. Design doc: https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX
+This is the foundation the rest of the game is built on: a town you can walk around as the mage, with three stand-in spells that land real effects, music and sound effects. Design doc: https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX
 
 ## Run it
 
@@ -13,7 +13,7 @@ npm install
 npm run dev        # then open the address it prints
 ```
 
-Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water sprinkle, heal) and cast it with Space. E interacts with what is in front of the mage: it talks to a villager (E again closes the talk box) and picks herbs and redcaps in the forest, which is east along the town's road. B opens the bag and Esc pauses. On a touch screen, drag on the left half to walk and tap the right half to cast; picking a spell, interacting, the bag and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events.
+Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water sprinkle, heal) and cast it with Space. E interacts with what is in front of the mage: it talks to a villager (E again closes the talk box) and picks herbs and redcaps in the forest, which is east along the town's road. B opens the bag, Esc pauses and M mutes. Music and sound start at your first key press or touch, as browsers require. On a touch screen, drag on the left half to walk and tap the right half to cast; picking a spell, interacting, the bag and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events.
 
 | Command | What it does |
 | --- | --- |
@@ -21,15 +21,16 @@ Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water s
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run typecheck` | Type-check the game, the tests and the scripts |
-| `npm test` | The rules in Node: areas, mage, spells, the world, the forest and gathering, villagers, the content tables, and property tests |
+| `npm test` | The rules in Node: areas, mage, spells, the world, the forest and gathering, villagers, the content tables, the sound choices, and property tests |
 | `npm run test:e2e` | The dev build in a headless browser (run `npm run build` first) |
 | `npm run sim -- "walk e 60; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
 | `npm run tiles` | Rebuild the terrain atlases in `assets/tiles/` (needs Python with Pillow) |
+| `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |
 
 ## Stack
 
 The same as [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel): TypeScript and plain Canvas 2D with no engine, built by Vite into one self-contained HTML file. Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set up here yet.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the systems fit together and where the code lives, with diagrams. Kept current: a change to the structure updates it in the same PR.
-- [docs/ASSETS.md](docs/ASSETS.md): what art is in the repo, where it came from and what is still a placeholder.
+- [docs/ASSETS.md](docs/ASSETS.md): what art and audio is in the repo, where it came from and what is still a placeholder.

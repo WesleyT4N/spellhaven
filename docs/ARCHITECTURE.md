@@ -1,6 +1,6 @@
 # Runestead architecture
 
-How the game is put together, one section per system. Describes `main` at 2fd20d6 (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 1c904dd (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -19,6 +19,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Content tables](#content-tables)
 - [Input and controls](#input-and-controls)
 - [Scenes, overlays and HUD](#scenes-overlays-and-hud)
+- [Sound](#sound)
 - [Where each system plugs in](#where-each-system-plugs-in)
 - [Verification tools](#verification-tools)
 - [Build and publish](#build-and-publish)
@@ -27,7 +28,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 
 ## Overview
 
-TypeScript and plain Canvas 2D, no engine, built by Vite into one self-contained HTML file. Everything that changes during play is one plain object, the `World`. One function, `stepWorld(world, intent)`, advances it a step and returns a list of events. The play scene turns input into that `Intent`, steps the World, turns the events into effects, and draws what it finds. Nothing in `src/game/` draws or touches the browser, so the tests and tools run it in Node.
+TypeScript and plain Canvas 2D, no engine, built by Vite into one self-contained HTML file. Everything that changes during play is one plain object, the `World`. One function, `stepWorld(world, intent)`, advances it a step and returns a list of events. The play scene turns input into that `Intent`, steps the World, turns the events into effects and sounds, and draws what it finds. Nothing in `src/game/` draws or touches the browser, so the tests and tools run it in Node.
 
 ```mermaid
 flowchart LR
@@ -48,12 +49,14 @@ flowchart LR
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]
   rules -. "read each frame" .-> draw["Drawing<br/>play.ts, hud.ts, worldFx.ts, engine/gfx.ts"]
   assets["assets/<br/>through engine/assets.ts"] --> draw
+  scene -- "events, each step" --> sound["Sound<br/>scenes/sound.ts, engine/audio.ts"]
+  assets --> sound
   tools["Node tests, npm run sim,<br/>npm run drive"] -. drive .-> rules
 ```
 
 ```mermaid
 flowchart LR
-  root["runestead/"] --> assets["assets/<br/>PNG, JSON, TTF the game ships"]
+  root["runestead/"] --> assets["assets/<br/>PNG, JSON, TTF, MP3 the game ships"]
   root --> artsrc["art-src/<br/>source art, not shipped"]
   root --> src["src/"]
   root --> other["tests/ · scripts/ · docs/"]
@@ -62,7 +65,7 @@ flowchart LR
   game --> gareas["areas/<br/>maps as data"]
   src --> scenes["scenes/<br/>screens, HUD, controls"]
   scenes --> overlays["overlays/<br/>menus"]
-  src --> engine["engine/<br/>assets, drawing, input"]
+  src --> engine["engine/<br/>assets, drawing, input, audio"]
   src --> dev["dev/<br/>script, text map, browser hook"]
   artsrc -. "scripts/tiles.py" .-> assets
   assets -. "read by" .-> engine
@@ -86,29 +89,31 @@ flowchart LR
 | `src/game/villagers.ts` | Villagers: their routes through the day, talking, friendship, injury and death |
 | `src/game/time.ts`, `monsters.ts`, `requests.ts`, `tower.ts`, `defense.ts` | One file per system still to be built. Each holds its slot of the World and its line in the step order, and does nothing yet beyond placing monsters |
 | `src/game/data/` | Content tables: `runes`, `spells`, `items`, `plants`, `monsters`, `villagers`, `requests`, `recipes`, `wards` |
-| `src/scenes/` | `scene.ts` (the `Scene` interface), `play.ts` (the play scene and camera), `hud.ts`, `controls.ts` (keys and touch to `Intent`), `worldFx.ts` (events to effects), `notes.ts` (pickup notes), `ui.ts` (parchment drawing helpers) |
+| `src/scenes/` | `scene.ts` (the `Scene` interface), `play.ts` (the play scene and camera), `hud.ts`, `controls.ts` (keys and touch to `Intent`), `worldFx.ts` (events to effects), `notes.ts` (pickup notes), `sound.ts` (events to sounds and music), `ui.ts` (parchment drawing helpers) |
 | `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `bag.ts` (the bag screen), `talk.ts` (the talk box) |
-| `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, touch, taps) |
+| `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, touch, taps), `audio.ts` (sound and music playback) |
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
-| `assets/` | Art, UI kit and fonts as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
+| `assets/` | Art, UI kit, fonts, sounds and music as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
 | `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews) |
-| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser) |
-| `tests/` | Node tests for `src/game/`, property tests, and one browser test, run with tsx |
+| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser) |
+| `tests/` | Node tests for `src/game/` and for the sound choices in `src/scenes/sound.ts`, property tests, and one browser test, run with tsx |
 
-Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes.
+Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes.
 
 ## Assets
 
-Art is real files under `assets/`, read through one registry, `src/engine/assets.ts`. What each folder holds, where it came from and what is still a placeholder is in [ASSETS.md](ASSETS.md).
+Art and audio are real files under `assets/`, read through one registry, `src/engine/assets.ts`. What each folder holds, where it came from and what is still a placeholder is in [ASSETS.md](ASSETS.md).
 
 ```mermaid
 flowchart TD
-  files["assets/**/*.png, *.ttf"] --> glob["src/assetUrls.ts<br/>Vite import.meta.glob ?url"]
+  files["assets/**/*.png, *.ttf, *.mp3"] --> glob["src/assetUrls.ts<br/>Vite import.meta.glob ?url"]
   meta["assets/**/*.json<br/>mage.json, effects.json, kit.json"] --> glob
   glob --> reg["engine/assets.ts, the one registry<br/>assetUrl, assetData, assetImage, assetPaths"]
   reg --> boot["main.ts boot<br/>loadImages() + loadFont()"]
   boot --> draw["drawing code reads images synchronously<br/>assetImage('props/well.png')"]
   meta -- "effects.json imported directly" --> fxts["game/fx.ts<br/>needs frame counts in Node too"]
+  meta -- "sounds.json, music.json imported directly" --> snd["scenes/sound.ts"]
+  reg -- "assetUrl('audio/sfx/hit.mp3')" --> audio["engine/audio.ts<br/>decodes after the first key press or touch"]
 ```
 
 - `main.ts` waits for every PNG to decode and for the Jersey 10 font before the first scene, so drawing never waits on a load.
@@ -347,7 +352,7 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 
 `src/engine/input.ts` only tracks what is held, what was pressed since the last step, and where the screen was tapped. It knows nothing about the game. `main.ts` calls `endStep()` after every step, so a press is seen by exactly one step.
 
-`src/scenes/controls.ts` is the only file that knows which key does what. Once per step `readControls()` returns the `Intent` for the rules, a `UiInput` for the top overlay, and the pause, bag and dev keys. No rule and no overlay knows whether a keyboard or a touch screen is in use.
+`src/scenes/controls.ts` is the only file that knows which key does what. Once per step `readControls()` returns the `Intent` for the rules, a `UiInput` for the top overlay, and the pause, bag, mute and dev keys. No rule and no overlay knows whether a keyboard or a touch screen is in use.
 
 | Input | Keyboard | Touch |
 | --- | --- | --- |
@@ -359,24 +364,26 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Bag screen | B, and B or Esc to close it | Not in yet (tapping outside it closes it) |
 | Pause | Esc | Not in yet |
 | In a menu | WASD or arrows, Enter or Space or E to confirm, Esc to go back | Tap |
+| Mute and unmute | M | Not in yet |
 | Dev overlay (dev build) | ` | |
 
 The keys are placeholders until the controls are designed.
 
 ## Scenes, overlays and HUD
 
-A `Scene` (`src/scenes/scene.ts`) has `update()`, `draw(layer)` and an optional `drawText(screen)`. `setScene` and `getScene` hold the one active scene. For now there is only `PlayScene` (`src/scenes/play.ts`). It owns the World, the list of playing effects and the overlay stack.
+A `Scene` (`src/scenes/scene.ts`) has `update()`, `draw(layer)` and an optional `drawText(screen)`. `setScene` and `getScene` hold the one active scene. For now there is only `PlayScene` (`src/scenes/play.ts`). It owns the World, the list of playing effects, the overlay stack and the `SoundDirector`.
 
 ```mermaid
 flowchart TD
   c["readControls()"] --> o{"overlay open?"}
   o -- yes --> top["top overlay.update(ui)<br/>the World waits"]
+  top --> menu["sound.inMenu: move, confirm<br/>and back sounds, music turned down"]
   o -- no --> p{"pause pressed?"}
-  p -- yes --> push["push PauseOverlay"]
+  p -- yes --> push["push PauseOverlay,<br/>sound.menuOpened"]
   p -- no --> b{"bag pressed?"}
-  b -- yes --> pushb["push BagOverlay"]
+  b -- yes --> pushb["push BagOverlay,<br/>sound.menuOpened"]
   b -- no --> step["stepWorld(world, intent)"]
-  step --> ev["onEvents: start effects and pickup notes,<br/>start the fade on a new area,<br/>keep the last few for the dev overlay"]
+  step --> ev["onEvents: start effects and pickup notes,<br/>play sounds and pick the music (sound.afterStep),<br/>start the fade on a new area,<br/>keep the last few for the dev overlay"]
   ev --> fx["stepFx, stepNotes"]
 ```
 
@@ -399,6 +406,53 @@ flowchart LR
 
 Sorting by ground line is what lets the mage walk behind a hut and in front of it. A gathering spot draws its plant's sprite, or its picked sprite while it grows back. Walking into another area switches at once in the rules; the scene then brings the screen up from black over 24 steps and drops the effects and notes that were playing. A pickup note (`scenes/notes.ts`) is the item's icon and "+2 Herb" floating up from a spot for a second; like effects, notes belong to the scene and are not saved. A villager is drawn from their own sheets: the frame for the way they face while they stand, and their six-frame walk clip in that direction while they walk (`assets/villagers/villagers.json` gives the layout all five share). Monsters are still one frame each. A villager or monster that has lost HP gets a small bar over its head. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the three stand-in spell slots bottom middle, the touch stick and cast button once a touch has been seen, and a key hint line. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
 
+## Sound
+
+The rules never play a sound. `src/scenes/sound.ts` decides what should be heard and `src/engine/audio.ts` plays it. The play scene owns one `SoundDirector` and tells it what happened each step.
+
+```mermaid
+flowchart LR
+  ev["A step's events"] --> pick["soundsForEvents<br/>each sound at most once a step"]
+  world["The World, read only"] --> feet["footstepAt, changed spell"]
+  world --> music["musicFor<br/>area, then hour"]
+  ui["Menu input"] --> menu["inMenu, menuOpened"]
+  pick --> dir["SoundDirector"]
+  feet --> dir
+  music --> dir
+  menu --> dir
+  tables["assets/audio/sounds.json, music.json<br/>file, volume, rate, loop points"] --> dir
+  dir -- "playSound(path), playMusic(path), setMusicDuck" --> audio["engine/audio.ts"]
+  files["assets/audio/sfx, music<br/>MP3, through the registry"] --> audio
+  audio --> buses["sounds and music buses,<br/>master (mute), output"]
+```
+
+| Heard | When |
+| --- | --- |
+| `cast-charge` | `cast-start` |
+| `spell-fire`, `spell-water`, `spell-earth`, `spell-wind`, `spell-heal` | `spell-cast`, by the tag of the spell's first effect |
+| `impact-fire`, or `hit` for any other spell | `shot-burst` |
+| `hit`, or `mage-hurt` when it is the mage | `actor-hurt` |
+| `monster-die` | `actor-died` for a monster |
+| `interact`, `area-change` | The events of the same name |
+| `coin`, `pickup` | `granted` with gold, with items |
+| `footstep` | Every 18 steps while the mage walks, at four slightly different pitches in turn |
+| `rune-select` | The selected spell changed |
+| `ui-open`, `ui-move`, `ui-confirm`, `ui-close` | A menu opened, the cursor moved, a menu closed by confirm or by cancel |
+
+`request-done`, `day-start`, `talk`, `fizzle` and the `defense-night` track are in the tables with nothing playing them yet; they are for the request, day loop, talk, rune and defense systems.
+
+Music: `musicFor` picks the area's own track if `AREA_MUSIC` lists one (the forest does), otherwise the town's day track, or its night track from 8 PM to 6 AM (placeholder hours; the clock does not run yet, so today it is always day). Asking for the track that is already playing does nothing, so the director asks every step. A change of track fades over about a second. While a menu is open the music drops to 45%.
+
+`engine/audio.ts`:
+
+- A browser will not start audio before the player presses a key or touches the screen. `initAudio()` (called at boot) waits for that, then creates the `AudioContext`, decodes every file under `audio/sfx/` and starts the music that was asked for. Sounds asked for before then are dropped. A track is decoded the first time it plays.
+- A one-file build holds the MP3s as data URLs, which are decoded directly, without a fetch.
+- A track loops between the `loopStart` and `loopEnd` seconds in `music.json`. `scripts/audio.py` writes those and builds the file so that what follows the loop's end is what follows its start.
+- Audio rests while the tab is hidden. M mutes everything; the choice is not saved yet.
+- Every request is logged with whether it could be heard, and `audioState()` reports the log, the music and the output level. The dev hook, `npm run drive` and the tests read that. In Node there is no `AudioContext`, so requests are logged and nothing plays.
+
+Sound is not part of the World and nothing about it is saved. The director only reads the World; `tests/sound.ts` checks that a game with sound and one without stay identical.
+
 ## Where each system plugs in
 
 The systems still to be built each have a file, a slot in the World and a line in `stepWorld` already, so adding one does not mean editing the shared files.
@@ -410,7 +464,7 @@ The systems still to be built each have a file, a slot in the World and a line i
 | Villagers and talk (in, see [its section](#villagers-and-talk)) | `villagers.ts` (`world.villagers`), `stepVillagers`, `stepTalk` | `data/villagers.ts` | `overlays/talk.ts`, opened from the `talk` event |
 | Forest and gathering (in) | `bag.ts` (`world.bag`), `stepBag` | `data/items.ts`, `data/plants.ts` | A new area is a file in `areas/` and one line in `areas/index.ts`; exits join areas. A new gathering spot is a prop with a `plant` |
 | Monsters and hit feel | `monsters.ts` (`world.monsters`), `stepMonsters`, and the marked hit-pause line at the top of `stepWorld` | `data/monsters.ts` | Monster hits go through `landEffect` |
-| Sound | None: it reacts to events in `PlayScene.onEvents` | | `src/engine/` for playback |
+| Sound | None: `scenes/sound.ts` reacts to events in `PlayScene.onEvents` | `assets/audio/sounds.json`, `music.json` | A new event's sound is one case in `soundsForEvents`; an area's track is one entry in `AREA_MUSIC` |
 | Requests and rewards | `requests.ts` (`world.requests`), `stepRequests`, which runs after everything it watches | `data/requests.ts` | `grant()` in `progress.ts` pays out |
 | Alchemy, repair and store | `tower.ts` (`world.tower`), `stepTower` | `data/recipes.ts`, `data/items.ts` | `world.progress.gold`, `world.bag` |
 | Defense night | `defense.ts` (`world.defense`), `stepDefense` | `data/wards.ts` | A ward lands effects through `landEffect` |
@@ -440,8 +494,8 @@ flowchart LR
 | --- | --- |
 | `play(world, text)` | Writing a test as a short script and asserting on the events and the World |
 | `npm run sim -- "<script>"` | The rules alone, from a terminal: prints each event with its step and a one-line summary. `--map` prints the area as text, `--json` the World, `--seed n` picks the seed |
-| `npm run drive -- "<script>"` | The real dev build in a headless browser, with the game's clock stopped so every run is the same. Adds `shot <name>` (saves `shots/<name>.png`), `state`, `map`, `pause`, `bag`, `ui <confirm, cancel, up, down, left, right>`, `tap <x> <y>` and `debug`. Needs `npm run build` first |
-| `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `bag()`, `ui(input)`, `overlays()`, `fx()`, `notes()` |
+| `npm run drive -- "<script>"` | The real dev build in a headless browser, with the game's clock stopped so every run is the same. Adds `shot <name>` (saves `shots/<name>.png`), `state`, `map`, `pause`, `bag`, `ui <confirm, cancel, up, down, left, right>`, `tap <x> <y>`, `debug` and `audio` (prints the music and the sounds asked for). Needs `npm run build` first |
+| `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `bag()`, `ui(input)`, `overlays()`, `fx()`, `notes()`, `audio()` (whether audio is running, the music, the output level and the last sounds asked for), `mute()` |
 | The dev overlay (` key, dev build) | Collision boxes, exits and feet drawn over the world, plus where the game is and the last eight events |
 
 The player build has none of the hook. `src/dev/ascii.ts` holds the text map and the one-line summary. On the map `g` is a gathering spot that can be picked and `,` one that is growing back; the summary ends with the day and what is in the bag.
@@ -454,8 +508,9 @@ The player build has none of the hook. `src/dev/ascii.ts` holds the text map and
 | `npm run build` | Type-check, then `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off (`--mode prod`) |
 | `npm run tiles` | Rebuild `assets/tiles/` from `art-src/tiles/` (Python with Pillow) |
+| `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio: trims and levels the sound effects, finds each track's loop and writes the loop points into `music.json` (Python with numpy, and ffmpeg) |
 
-`vite-plugin-singlefile` packs the code and every asset (as data URLs) into `index.html`, so a build can be published as a claude.ai artifact page. `vite.config.ts` sets `__DEV_TOOLS__`, which `src/flags.ts` exposes as `DEV_TOOLS`; the prod build drops the dev code. After each build, `scripts/artifact.mjs` also writes `artifact.html` beside it: the canvas, styles and scripts without the outer page.
+`vite-plugin-singlefile` packs the code and every asset (as data URLs) into `index.html` (about 5.4 MB, of which the music is about 4 MB), so a build can be published as a claude.ai artifact page. `vite.config.ts` sets `__DEV_TOOLS__`, which `src/flags.ts` exposes as `DEV_TOOLS`; the prod build drops the dev code. After each build, `scripts/artifact.mjs` also writes `artifact.html` beside it: the canvas, styles and scripts without the outer page.
 
 Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set up here.
 
@@ -472,8 +527,9 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/forest.ts` | The forest is as big as the town. In every area each exit, spawn point and usable prop can be walked to, and exits come in pairs. Walking the road to the forest and back, picking a herb and a redcap, a picked spot giving nothing until its day, the trip count, a save round trip with picked spots, the bag screen's stacks, moves and closing |
 | `tests/villagers.ts` | Every route leg is clear of props and water and every line fits the talk box. Standing at work by day, walking home in the evening and back, turning round mid-leg, waiting for the mage, a new morning (everyone in place, never on top of the mage, the hurt rest), staying home while hurt and the heal spell ending it, which line is said when, the daily friendship, hearts, death |
 | `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants, each villager's two sheets) |
+| `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
 | `tests/properties.ts` | Property tests, below |
-| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, talking to a villager opens the talk box and confirm closes it, real key presses walk, pause and open the bag |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, talking to a villager opens the talk box and confirm closes it, real key presses walk, pause and open the bag. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
 
@@ -497,4 +553,4 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, anything that hurts the mage, the day cycle (so villagers only change spots when a test or the dev script moves the clock), requests offered and handed in through talk, portrait art for villagers, monster behaviour, using, dropping or selling what is in the bag, alchemy, the tower, the defense night, saving to the browser, sound, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, anything that hurts the mage, the day cycle (so villagers only change spots when a test or the dev script moves the clock), requests offered and handed in through talk, portrait art for villagers, monster behaviour, using, dropping or selling what is in the bag, alchemy, the tower, the defense night, saving to the browser, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.
