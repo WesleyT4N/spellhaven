@@ -24,7 +24,7 @@ try {
 
   // the same script gives the same world in the browser build and in Node, to the last number
   // (monsters are kept calm here so the fireball finds its target; the fight further down runs them)
-  const script = 'calm; walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 44 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 27.6 12.8; face n; interact';
+  const script = 'calm; walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 44 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 26.7 12.8; face n; interact';
   await game.run(script);
   const node = newWorld(5);
   play(node, script);
@@ -69,6 +69,19 @@ try {
   assert.ok(quiet.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
   assert.ok(quiet.log.every((e: { heard: boolean }) => !e.heard));
 
+  // the store and the bench: their screens open on interact, a choice steps the world once under the screen,
+  // and the bench brews by the clock
+  await game.hook(r => r.reset(5));
+  await game.run('calm; gold 60; give herb 5; give shroom 2; tp 28.8 12.2; face n; interact');
+  assert.equal(await game.hook(r => r.overlays()), 1, 'the store opens');
+  await game.run('ui confirm; shot store');
+  assert.ok(await game.hook(r => r.world.progress.gold === 54 && r.world.bag.items.honey === 1), 'Enter buys the first thing on the list');
+  await game.run('ui cancel; area tower; tp 3.125 3.3; face n; interact; ui confirm; shot bench');
+  assert.ok(await game.hook(r => r.world.progress.unlocks.includes('brewing')), 'the bench is mended from its screen');
+  const brewed = await game.run('ui confirm; ui cancel; pass 180; wait 2; interact; wait 2; mana 10; quick 2; wait 40; shot tower');
+  assert.ok(brewed.some(l => l.startsWith('brew-ready')) && brewed.some(l => l.startsWith('brew-collected')), 'the potion brews and is taken');
+  assert.ok(await game.hook(r => r.world.bag.items['potion-red'] === 1 && r.overlays() === 0));
+
   // a fight draws: monsters wind up and hit, the hit pause holds the world, and sparks and numbers play with no errors
   await game.hook(r => r.reset(5));
   const fight = await game.run('tp 46.5 8.3; wait 150; shot fight');
@@ -88,7 +101,7 @@ try {
 
   // requests: on day 2 the board holds notes, confirm takes the first, and the log (J) lists it once the world steps
   await game.hook(r => r.reset(5));
-  await game.run('calm; day 1; wait 1; tp 27.6 12.8; face n; interact; ui confirm; shot board-taken; ui cancel; wait 2');
+  await game.run('calm; day 1; wait 1; tp 26.7 12.8; face n; interact; ui confirm; shot board-taken; ui cancel; wait 2');
   assert.ok(await game.hook(r => r.world.time.day === 2 && r.world.requests.byId['tobin-plots']?.taken === true), 'the first note on the board was taken');
   await game.run('requests; shot request-log');
   assert.equal(await game.hook(r => r.overlays()), 1);

@@ -139,7 +139,7 @@ assert.ok(canStand(hill, TOWER_DOOR.x, TOWER_DOOR.y, WALKER_FEET) && propAt(hill
 }
 
 // the important buildings each have the standard sign beside them: the same post and board, a different icon
-for (const [area, kind, b] of [[town, 'inn', 'inn'], [town, 'smithy', 'smithy'], [hill, 'tower', 'tower']] as const) {
+for (const [area, kind, b] of [[town, 'inn', 'inn'], [town, 'smithy', 'smithy'], [town, 'store', 'stall'], [hill, 'tower', 'tower']] as const) {
   const sign = area.props.find(p => p.id === `sign-${kind}`), at = building(area, b);
   assert.ok(sign, `${b} has a sign`);
   assert.deepEqual([sign.w, sign.h, sign.foot, sign.solid], [39, 59, { x: 7, y: 57 }, { halfW: 3, up: 3, down: 1 }], `${kind}: the standard sign`);

@@ -8,6 +8,8 @@ import { DEV_TOOLS } from '../flags';
 import { vecOf, type Actor, type Dir } from '../game/actors';
 import { areaH, areaW, tileAt, type Prop } from '../game/area';
 import { ripe } from '../game/bag';
+import { IDLE, type Act, type Intent } from '../game/intent';
+import { storeOpen } from '../game/store';
 import { STEP_HZ } from '../game/clock';
 import { MONSTERS } from '../game/data/monsters';
 import { plantRow } from '../game/data/plants';
@@ -23,6 +25,9 @@ import { drawHud, drawHudText } from './hud';
 import { drawMonster, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { BagOverlay } from './overlays/bag';
+import { BenchOverlay } from './overlays/bench';
+import { StoreOverlay } from './overlays/store';
+import { benchSprite, drawBench } from './towerView';
 import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
 import { OverlayStack } from './overlays/overlay';
@@ -42,6 +47,8 @@ interface MageSheet {
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
   walk: Clip; dodge: Clip; knockout: Clip;
+  /** Eating or drinking. */
+  consume: Clip;
   /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
   cast: Clip; channel: Clip; castWalk: Clip; castStrafe: Clip;
 }
@@ -91,6 +98,10 @@ export class PlayScene implements Scene {
   private takes: string[] = [];
   /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
   private shuffling: 'forward' | 'strafe' | null = null;
+  /** Something a menu asked the rules for (a trade, a brew, eating): it goes on the next step's intent. */
+  private pendingAct: Act | null = null;
+  /** Menus call this to ask the rules for something. */
+  readonly ask = (act: Act): void => { this.pendingAct = act; };
 
   constructor(world: World = newWorld((Date.now() & 0x7fffffff) || 1)) { this.world = world; }
 
@@ -111,16 +122,24 @@ export class PlayScene implements Scene {
       else if (controls.requests && this.overlays.top instanceof BoardOverlay) this.overlays.push(new RequestLogOverlay(this.world));
       else this.overlays.update(controls.ui);
       this.sound.inMenu(this.world, controls.ui, this.overlays.count < before);
+      // a menu that stays open and asked for something (a trade at the store, a brew): the World takes one step
+      // to carry it out, and the menu hears what came of it
+      if (this.pendingAct && this.overlays.open) {
+        const top = this.overlays.top, events = stepWorld(this.world, this.takeAct({ ...IDLE }));
+        this.onEvents(events);
+        top?.onEvents?.(events);
+        return events;
+      }
       return [];
     }
     if (controls.pause) { this.overlays.push(new PauseOverlay()); this.sound.menuOpened(this.world); return []; }
-    if (controls.bag) { this.overlays.push(new BagOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
+    if (controls.bag) { this.overlays.push(new BagOverlay(this.world, this.ask)); this.sound.menuOpened(this.world); return []; }
     if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     if (controls.requests) { this.overlays.push(new RequestLogOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
     const take = this.takes.shift();
-    const events = stepWorld(this.world, take ? { ...controls.intent, take } : controls.intent);
+    const events = stepWorld(this.world, this.takeAct(take ? { ...controls.intent, take } : controls.intent));
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
     followFx(this.fx, this.world.mage);
@@ -132,6 +151,14 @@ export class PlayScene implements Scene {
     if (this.fade > 0) this.fade--;
     stepToasts(this.toasts);
     return events;
+  }
+
+  /** This step's intent, with whatever a menu asked for added to it. */
+  private takeAct(intent: Intent): Intent {
+    if (!this.pendingAct) return intent;
+    const act = this.pendingAct;
+    this.pendingAct = null;
+    return { ...intent, act };
   }
 
   /** Which way a move of (dx, dy) during a cast goes, against the way he faces (his facing is locked while he casts). */
@@ -158,14 +185,29 @@ export class PlayScene implements Scene {
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
     if (events.some(e => e.type === 'interact' && e.use === 'board')) { this.overlays.push(new BoardOverlay(this.world, id => this.takes.push(id))); this.sound.menuOpened(this.world); }
     for (const e of eventsOf(events, 'request-cleared')) spawnFx(this.fx, 'death-puff', e.x, e.y);
+    this.onTowerEvents(events); // H
     for (const event of events) this.recent.push({ step: this.world.step, event });
     if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
   }
 
-  /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. */
+  /** Stream H: using the stall opens the store (by day), using the bench opens its screen unless a potion was just picked up. */
+  private onTowerEvents(events: GameEvent[]): void {
+    if (this.overlays.open) return;
+    for (const e of eventsOf(events, 'interact')) {
+      if (e.use === 'store') {
+        if (storeOpen(this.world)) { this.overlays.push(new StoreOverlay(this.world, this.ask)); this.sound.menuOpened(this.world); }
+        else this.toasts.push({ text: 'The store is shut for the night.', t: 0 });
+      } else if (e.use === 'bench' && !events.some(x => x.type === 'brew-collected')) {
+        this.overlays.push(new BenchOverlay(this.world, this.ask));
+        this.sound.menuOpened(this.world);
+      }
+    }
+  }
+
+  /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. An area smaller than the screen (the tower's room) is centred. */
   private camera(): { x: number; y: number } {
     const area = areaHere(this.world), m = this.world.mage;
-    const clamp = (v: number, max: number): number => Math.round(Math.max(0, Math.min(max, v)));
+    const clamp = (v: number, max: number): number => Math.round(max < 0 ? max / 2 : Math.max(0, Math.min(max, v)));
     return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H) };
   }
 
@@ -187,6 +229,7 @@ export class PlayScene implements Scene {
       else if (t.kind === 'obstacle') this.feel.actor(c, t, g => drawObstacle(g, t));
       else this.feel.actor(c, t, g => this.drawStandee(g, t));
     }
+    drawBench(c, world); // H: the cauldron bubbling, or the finished potion glinting
     drawFx(c, this.fx, shots, 'front');
     drawSpits(c, world);
     drawNotes(c, this.notes);
@@ -221,6 +264,7 @@ export class PlayScene implements Scene {
 
   /** A gathering spot shows its plant, or what is left while it grows back. Anything else has one sprite. */
   private propSprite(p: Prop): string {
+    if (p.use === 'bench') return benchSprite(this.world);
     if (!p.plant) return stagedSprite(this.world, this.world.mage.area, p);
     const row = plantRow(p.plant);
     return ripe(this.world, this.world.mage.area, p) ? row.sprite : row.picked;
@@ -242,12 +286,12 @@ export class PlayScene implements Scene {
       return;
     }
     // each action has its own clip: walking, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
-    const clip = m.state === 'walk' ? s.walk : m.state === 'dodge' ? s.dodge
+    const clip = m.state === 'walk' ? s.walk : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
       : this.shuffling === 'forward' ? s.castWalk : this.shuffling === 'strafe' ? s.castStrafe
       : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
     // walking and the casts loop; the dodge and the channel play once and hold their last frame
     const at = Math.floor(m.t * clip.fps / STEP_HZ);
-    const frame = m.state === 'dodge' || clip.hold ? Math.min(at, clip.frames - 1) : at % clip.frames;
+    const frame = m.state === 'dodge' || m.state === 'use' || clip.hold ? Math.min(at, clip.frames - 1) : at % clip.frames;
     const row = s.rows.indexOf(m.dir) * s.cell;
     if (m.state === 'dodge') {
       // a trail: two fading copies of him where he was a few steps ago

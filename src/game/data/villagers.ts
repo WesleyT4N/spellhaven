@@ -49,7 +49,7 @@ export const VILLAGERS: VillagerRow[] = [
     evening: 'Supper is on. Get some rest, mage. The town will still need you in the morning.',
     hurt: 'It is only a scratch. A few days off my feet and I will be behind the counter again.',
   }),
-  row('fen', 'Old Fen', 'Retired adventurer', [at(26.2, 13.2), at(22, 13.6), { x: DOORS.cottage.x, y: 13.6 * TILE }, DOORS.cottage], {
+  row('fen', 'Old Fen', 'Retired adventurer', [at(25.4, 13.2), at(22, 13.6), { x: DOORS.cottage.x, y: 13.6 * TILE }, DOORS.cottage], {
     hello: 'A mage in the tower again. Hm. I am Fen. I knew the last one, a long time ago.',
     day: [
       'That tower has stood through worse than you would think. Its walls remember how.',

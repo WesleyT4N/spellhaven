@@ -65,6 +65,8 @@ hill.props = [
 
 // Walking off the east end of the path leads back to the town's west lane (the other half is in town.ts).
 hill.exits = [
+  // the tower's door: walking up to it leads inside (the other half is in tower.ts)
+  { id: 'to-tower', x0: tower.x - 9, y0: tower.y, x1: tower.x + 9, y1: tower.y + 8, to: 'tower', at: { x: 144, y: 232 }, dir: 'north' },
   { id: 'to-town', x0: COLS * TILE - 14, y0: 15 * TILE, x1: COLS * TILE, y1: 17 * TILE, to: 'town', at: { x: 1.5 * TILE, y: 9 * TILE }, dir: 'east' },
 ];
 

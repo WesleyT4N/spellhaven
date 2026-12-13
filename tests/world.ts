@@ -28,7 +28,7 @@ assert.equal(w.step, 1);
 
 // interact reports what is in front of him: the board, a villager, or nothing
 w = newWorld();
-assert.deepEqual(play(w, 'tp 27.6 12.8; face n; interact'), [{ type: 'interact', target: { kind: 'prop', id: 'board' }, use: 'board' }]);
+assert.deepEqual(play(w, 'tp 26.7 12.8; face n; interact'), [{ type: 'interact', target: { kind: 'prop', id: 'board' }, use: 'board' }]);
 assert.deepEqual(play(w, 'face s; interact'), []);
 assert.deepEqual(play(w, 'tp 20.5 12.4; face e; interact')[0], { type: 'interact', target: { kind: 'actor', id: 'maren' }, use: 'villager' });
 assert.deepEqual(play(w, 'tp 5 5; interact'), []);

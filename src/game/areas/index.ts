@@ -2,13 +2,14 @@
 import type { Area } from '../area';
 import { forest } from './forest';
 import { hill } from './hill';
+import { tower } from './tower';
 import { town } from './town';
 
 export const AREAS: Record<string, Area> = {
   town,
   forest,
   hill,
-  // tower (stream H)
+  tower,
 };
 
 export function areaOf(id: string): Area {

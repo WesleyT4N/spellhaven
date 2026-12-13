@@ -6,12 +6,13 @@ import { areaOf } from './areas';
 import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
+import { finishUse, USE_STEPS, USE_WALK } from './consume';
 import { beginCast } from './runes';
 import { actorsHere, areaHere, type World } from './world';
 
 export interface Mage extends Actor {
   kind: 'mage';
-  state: 'idle' | 'walk' | 'cast' | 'dodge';
+  state: 'idle' | 'walk' | 'cast' | 'dodge' | 'use';
   /** How fast he is moving, in map pixels per step. Walking eases it toward the held direction; a dodge sets it. */
   vx: number; vy: number;
   /** Steps until he can dodge again (0 when ready). */
@@ -24,6 +25,8 @@ export interface Mage extends Actor {
   /** The spell being cast and how many steps its cast takes; null when not casting. */
   casting: string | null;
   castSteps: number;
+  /** The item he is eating or drinking (state 'use'), or null. consume.ts starts it; it is used up when he finishes. */
+  using: string | null;
 }
 
 /** Top walking speed in map pixels per second. Placeholder until movement is tuned. */
@@ -49,7 +52,7 @@ export const MAGE_HP = 100, MAGE_MANA = 100;
 export function newMage(area: string): Mage {
   const { x, y } = areaOf(area).start;
   return { ...newActor({ id: 'mage', kind: 'mage', team: 'town', x, y, maxHp: MAGE_HP }), kind: 'mage', state: 'idle',
-    area, vx: 0, vy: 0, dodgeCd: 0, castQueued: false, mana: MAGE_MANA, maxMana: MAGE_MANA, casting: null, castSteps: 0 };
+    area, vx: 0, vy: 0, dodgeCd: 0, castQueued: false, mana: MAGE_MANA, maxMana: MAGE_MANA, casting: null, castSteps: 0, using: null };
 }
 
 /** Move the mage by his velocity, in short pieces. An axis that hits something loses its speed. */
@@ -106,6 +109,9 @@ export function tryDodge(world: World, intent: Intent, events: GameEvent[]): boo
     events.push({ type: 'cast-cancelled', actor: m.id, spell: m.casting });
     m.casting = null;
   }
+  // and cuts eating or drinking short: the item is kept
+  if (m.state === 'use' && m.using !== null) events.push({ type: 'use-cancelled', actor: m.id, item: m.using });
+  m.using = null;
   // dodge the way the stick points, or the way he faces when nothing is held
   m.dir = dirOf(intent.x, intent.y) ?? m.dir;
   m.state = 'dodge'; m.t = 0; m.dodgeCd = DODGE_STEPS + DODGE_REST; m.invuln = Math.max(m.invuln, DODGE_INVULN);
@@ -118,7 +124,8 @@ export function tryDodge(world: World, intent: Intent, events: GameEvent[]): boo
 /**
  * Advance the mage one step. Emits 'cast-start' when a cast begins and 'cast-end' when it finishes (the spell
  * goes off as it finishes: spells.ts reads that event later in the same step), 'dodge-start' when he dodges, and
- * 'cast-cancelled' when that dodge cut a cast short.
+ * 'cast-cancelled' when that dodge cut a cast short. While he eats or drinks (state 'use', started by consume.ts) he
+ * ambles at USE_WALK of his speed and cannot cast; what he took lands when USE_STEPS are up.
  * A spell is aimed by facing: the way he faces when cast is pressed is the way it goes, and he cannot turn until
  * it has gone off. During a cast he walks through `steer` at CAST_WALK of his speed.
  */
@@ -128,7 +135,19 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (m.invuln > 0) m.invuln--;
   if (m.dodgeCd > 0) m.dodgeCd--;
   // a mage with no HP left does nothing and goes nowhere
-  if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; return; }
+  if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; m.using = null; return; }
+  if (m.state !== 'use') m.using = null;
+  if (m.state === 'use') {
+    // eating or drinking: a dodge cuts it short, cast waits, and he can only amble until he has finished
+    if (tryDodge(world, intent, events)) return;
+    if (m.t >= USE_STEPS) {
+      finishUse(world, events);
+      m.state = 'idle'; m.t = 0;
+      return;
+    }
+    steer(world, intent, WALK_SPEED * USE_WALK);
+    return;
+  }
   if (m.state === 'cast') {
     if (tryDodge(world, intent, events)) return;
     if (m.t >= m.castSteps) {

@@ -24,9 +24,9 @@ export function notesFromEvents(list: Note[], events: readonly GameEvent[]): voi
   for (const e of events) {
     // a step toward a request: its title and how far along it is, over the mage's head
     if (e.type === 'request-progress') list.push({ text: `${requestTitle(e.request)} ${e.done}/${e.of}`, icon: 'icon_pin', x: e.x, y: e.y - 56, t: 0 });
-    if (e.type !== 'gathered') continue;
+    if (e.type !== 'gathered' && e.type !== 'brew-collected') continue;
     const row = ITEMS.find(i => i.id === e.item);
-    if (row) list.push({ text: `+${e.count} ${row.name}`, icon: row.icon, x: e.x, y: e.y - 22, t: 0 });
+    if (row) list.push({ text: `+${e.type === 'gathered' ? e.count : 1} ${row.name}`, icon: row.icon, x: e.x, y: e.y - (e.type === 'gathered' ? 22 : 56), t: 0 });
   }
 }
 

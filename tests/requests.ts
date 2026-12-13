@@ -27,7 +27,7 @@ function worldOn(day: number, script = ''): World {
 const has = <T extends GameEvent['type']>(events: GameEvent[], type: T, request: string): boolean =>
   eventsOf(events, type).some(e => (e as { request?: string }).request === request);
 /** Talk to a villager twice from just below their day spot: the first talk is hello, the second is about requests. */
-const SPOT: Record<string, string> = { wick: 'tp 20.1 17.1', tobin: 'tp 7.5 23.1', maren: 'tp 21.3 13', fen: 'tp 26.2 13.8', isolde: 'tp 34.66 10.66' };
+const SPOT: Record<string, string> = { wick: 'tp 20.1 17.1', tobin: 'tp 7.5 23.1', maren: 'tp 21.3 13', fen: 'tp 25.4 13.8', isolde: 'tp 34.66 10.66' };
 const meet = (who: string): string => `${SPOT[who]}; face n; interact; wait 2`;
 const talk = (who: string): string => `${SPOT[who]}; face n; interact; wait 2`;
 
@@ -300,7 +300,7 @@ for (const [name, runes] of [['earth', 'rune 3'], ['wind', 'rune 4']] as const) 
   assert.ok(!has(play(w, 'take maren-hearth'), 'request-taken', 'maren-hearth'), 'taking it twice does nothing');
   assert.ok(!has(play(w, 'take fen-wards'), 'request-taken', 'fen-wards'), 'a request that is not open cannot be taken');
   // the board is reached with the interact key (the scene opens the board screen on this)
-  assert.ok(eventsOf(play(w, 'tp 27.6 12.7; face n; interact'), 'interact').some(e => e.use === 'board'));
+  assert.ok(eventsOf(play(w, 'tp 26.7 12.7; face n; interact'), 'interact').some(e => e.use === 'board'));
   // the hearth request is open on days 2 and 3 and runs out on the morning of day 4
   const row = requestRow('maren-hearth')!;
   assert.equal(lastDay(row, w.requests.byId[row.id]), 3);

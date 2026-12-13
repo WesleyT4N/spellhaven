@@ -71,11 +71,11 @@ town.props = [
   inn, cottage, smithy, farmhouse,
   signOf('inn', 25.1, 11.3), signOf('smithy', 38.5, 10.2),
   prop('well', 'well', 24, 14.6, 48, 64, 24, 58, { halfW: 17, up: 16, down: 2 }, 'well'),
-  prop('board', 'board', 27.6, 12, 48, 48, 24, 44, { halfW: 14, up: 6, down: 2 }, 'board'),
+  prop('board', 'board', 26.7, 12, 48, 48, 24, 44, { halfW: 14, up: 6, down: 2 }, 'board'),
   prop('sign-forest', 'sign', 44.2, 10.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
   prop('sign-hill', 'sign', 2.5, 7.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
   // the square
-  lamp(1, 18.6, 17.4), lamp(2, 29.6, 17.4), lamp(3, 29.6, 11.7), barrel(1, 26.3, 10.9), barrel(2, 26.9, 11.25),
+  lamp(1, 18.6, 17.4), lamp(2, 29.6, 17.4), 
   flowers(1, 19, 11), flowers(2, 28.8, 18.4), flowers(3, 20, 18.6),
   // the lane and Fen's cottage
   lamp(4, 10.7, 12.8), flowers(4, 11.1, 10.9), flowers(5, 15.9, 10.8), flowers(6, 11.6, 11.4), bush(1, 16.4, 10.2),
@@ -101,6 +101,8 @@ town.props = [
   // the inn cat: by the door on most days, up on the inn roof (drawn 115 pixels above her spot) while Wick's request is open
   staged('cat-ground', 'cat', [''], 23.5, 11.35, 32, 32, 29),
   staged('cat-roof', '', ['cat-stuck'], 24.1, 10.95, 32, 32, 29 + 115),
+  // the general store's stall, on the north-east corner of the square with its sign beside it (stream H). A stand-in for a store building
+  prop('stall', 'stall', 28.8, 11.6, 96, 96, 48, 88, { halfW: 40, up: 20, down: 2 }, 'store'), signOf('store', 30.35, 11.9),
 ];
 
 // Walking off the east end of the road leads into the forest, and off the west end of the lane to the tower's

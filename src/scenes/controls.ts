@@ -3,7 +3,7 @@
 // screen is in use. Where the touch buttons sit is in touch.ts. The keys are placeholders.
 import { moveAxis, taps, touchActive, wasPressed } from '../engine/input';
 import type { Intent } from '../game/intent';
-import { runeSlotAt } from './hud';
+import { quickSlotAt, runeSlotAt } from './hud';
 import { notePush, touchButtonAt, touchStep, type TouchButtonId } from './touch';
 
 /** What a menu sees in one step. */
@@ -13,6 +13,8 @@ export interface UiInput {
   confirm: boolean; cancel: boolean;
   /** Where the screen was tapped or clicked this step, in game pixels, or null. */
   tap: { x: number; y: number } | null;
+  /** A quick-item key pressed this step (0 or 1), for the bag screen to put the chosen item in that slot. */
+  quick?: number | null;
 }
 export const NO_UI: Readonly<UiInput> = Object.freeze({ up: false, down: false, left: false, right: false, confirm: false, cancel: false, tap: null });
 
@@ -54,6 +56,8 @@ export function readControls(): Controls {
     else if (!live) slot ??= runeSlotAt(t);
   }
   const rune = (['rune0', 'rune1', 'rune2', 'rune3'] as const).findIndex(id => on.has(id));
+  // H: a tap or click on a quick slot of the HUD uses it (touch buttons never sit there)
+  const quickTap = all.map(quickSlotAt).find(q => q !== null) ?? null;
   return {
     intent: {
       x: axis.x, y: axis.y,
@@ -61,7 +65,7 @@ export function readControls(): Controls {
       dodge: wasPressed('ShiftLeft', 'ShiftRight') || on.has('dodge'),
       rune: firstPressed(RUNE_KEYS) ?? (rune < 0 ? slot : rune),
       interact: wasPressed('KeyE') || on.has('use'),
-      quick: firstPressed(QUICK_KEYS),
+      quick: firstPressed(QUICK_KEYS) ?? quickTap, // H: a tap or click on a quick slot uses it
       saved: wasPressed('KeyR'),
     },
     ui: {
@@ -69,6 +73,7 @@ export function readControls(): Controls {
       left: wasPressed('KeyA', 'ArrowLeft'), right: wasPressed('KeyD', 'ArrowRight'),
       confirm: wasPressed('Enter', 'Space', 'KeyE'), cancel: wasPressed('Escape'),
       tap: all[0] ?? null,
+      quick: firstPressed(QUICK_KEYS),
     },
     pause: wasPressed('Escape') || on.has('pause'),
     bag: wasPressed('KeyB') || on.has('bag'),

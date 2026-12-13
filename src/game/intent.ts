@@ -12,13 +12,28 @@ export interface Intent {
   rune: number | null;
   /** Interact (talk, use, pick up) was pressed this step. */
   interact: boolean;
-  /** A quick-item slot pressed this step (0 or 1), or null. Nothing reads it yet. */
+  /** A quick-item slot pressed this step (0 or 1), or null: the mage eats or drinks what is in that slot (consume.ts). */
   quick: number | null;
   /** The saved-combination key was pressed this step. Nothing reads it yet. */
   saved: boolean;
+  /**
+   * Something chosen in a menu: a trade at the store, a repair or a brew at the bench, an item used from the bag.
+   * The play scene sets it for one step once the player has chosen; tower.ts checks it and carries it out.
+   */
+  act?: Act;
   /** A request id the mage takes this step (chosen on the request board). Left out on most steps. */
   take?: string;
 }
+
+/** What a menu can ask the rules to do. Each one is checked by the rules: being asked is not enough. */
+export type Act =
+  | { kind: 'buy'; item: string }
+  | { kind: 'sell'; item: string }
+  | { kind: 'repair'; repair: string }
+  | { kind: 'brew'; recipe: string }
+  | { kind: 'collect' }
+  | { kind: 'use'; item: string }
+  | { kind: 'quick'; slot: number; item: string };
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */
 export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, rune: null, interact: false, quick: null, saved: false });
