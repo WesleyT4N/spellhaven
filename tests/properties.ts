@@ -239,6 +239,7 @@ check('a facing and its vector agree', fc.tuple(axis, axis), ([x, y]) => {
 
 // --- spells and the effect pipeline -------------------------------------------------------------------------
 check('a shot fired from anywhere lands or bursts within its range and its time', fc.tuple(standable, dir), ([p, d]) => {
+  fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out, he would cast from the next area
   const w = newWorld();
   w.areas.town.actors = []; // an empty town, so only props and the edge can stop it
   w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
