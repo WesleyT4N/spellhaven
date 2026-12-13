@@ -28,6 +28,8 @@ export interface Controls {
   debug: boolean;
   /** The grimoire key was pressed. */
   grimoire?: boolean;
+  /** The mute key was pressed. */
+  mute?: boolean;
 }
 
 const RUNE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
@@ -59,5 +61,6 @@ export function readControls(): Controls {
     bag: wasPressed('KeyB'),
     debug: wasPressed('Backquote'),
     grimoire: wasPressed('KeyG'),
+    mute: wasPressed('KeyM'),
   };
 }

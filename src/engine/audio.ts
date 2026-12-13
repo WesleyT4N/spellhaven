@@ -1,0 +1,195 @@
+// Sound playback on the Web Audio API. It knows nothing about the game: callers hand it asset paths
+// ("audio/sfx/hit.mp3") and it plays them. src/scenes/sound.ts decides which sound goes with what.
+//
+// A browser will not start audio until the player has pressed a key or touched the screen, so nothing here makes
+// a sound before the first such gesture. Sounds asked for earlier are dropped; the music asked for earlier starts
+// at the gesture. Short sounds are decoded then, in one go. A music track is decoded the first time it plays.
+//
+// In Node (tests) there is no AudioContext: every call still records what was asked for, and nothing plays.
+import { assetPaths, assetUrl } from './assets';
+
+export interface SoundOptions {
+  /** 0 to 1. Default 1. */
+  volume?: number;
+  /** Playback speed, which is also pitch. Default 1. */
+  rate?: number;
+}
+export interface MusicOptions {
+  volume?: number;
+  /** Where the looping part starts and ends, in seconds. Both 0 (the default) loops the whole file. */
+  loopStart?: number;
+  loopEnd?: number;
+  /** Seconds to fade the old track out and the new one in. Default 0.8. */
+  fade?: number;
+}
+/** One thing that was asked for. `heard` is false when audio was not running or the file was not ready. */
+export interface AudioLogEntry { kind: 'sfx' | 'music'; path: string; heard: boolean }
+
+/** Short sounds live under this folder and are all decoded at the first gesture. */
+const SFX_PREFIX = 'audio/sfx/';
+const LOG_SIZE = 64;
+
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+let musicBus: GainNode | null = null;
+let sfxBus: GainNode | null = null;
+let analyser: AnalyserNode | null = null;
+const buffers = new Map<string, AudioBuffer>();
+const decoding = new Map<string, Promise<AudioBuffer | null>>();
+const log: AudioLogEntry[] = [];
+let muted = false;
+let duck = 1;
+/** The music that should be playing, whether or not audio has started. */
+let wanted: { path: string; options: MusicOptions } | null = null;
+/** The music that is playing. */
+let current: { path: string; source: AudioBufferSourceNode; gain: GainNode } | null = null;
+
+function record(kind: 'sfx' | 'music', path: string, heard: boolean): void {
+  log.push({ kind, path, heard });
+  if (log.length > LOG_SIZE) log.splice(0, log.length - LOG_SIZE);
+}
+
+/** The bytes of an asset. A one-file build holds assets as data URLs, which are decoded here without a fetch. */
+async function bytes(url: string): Promise<ArrayBuffer> {
+  if (!url.startsWith('data:')) return (await fetch(url)).arrayBuffer();
+  const bin = atob(url.slice(url.indexOf(',') + 1));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
+function decode(path: string): Promise<AudioBuffer | null> {
+  const known = decoding.get(path);
+  if (known) return known;
+  const url = assetUrl(path);
+  const job = !ctx || !url ? Promise.resolve(null) : bytes(url)
+    .then(data => ctx!.decodeAudioData(data))
+    .then(buffer => { buffers.set(path, buffer); return buffer; })
+    .catch(() => { console.warn(`audio ${path} did not decode`); return null; });
+  decoding.set(path, job);
+  return job;
+}
+
+/** Start audio. Runs on the first key press or touch; safe to call again. */
+function unlock(): void {
+  if (typeof AudioContext === 'undefined') return;
+  if (!ctx) {
+    ctx = new AudioContext();
+    master = ctx.createGain();
+    musicBus = ctx.createGain();
+    sfxBus = ctx.createGain();
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    musicBus.connect(master);
+    sfxBus.connect(master);
+    master.connect(analyser);
+    analyser.connect(ctx.destination);
+    master.gain.value = muted ? 0 : 1;
+    musicBus.gain.value = duck;
+    for (const path of assetPaths(SFX_PREFIX)) void decode(path);
+    startWanted();
+  }
+  if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
+}
+
+/** Call once at boot: audio starts at the player's first key press or touch, and rests while the tab is hidden. */
+export function initAudio(): void {
+  if (typeof window === 'undefined') return;
+  for (const type of ['keydown', 'pointerdown', 'touchend']) window.addEventListener(type, unlock);
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) void ctx.suspend(); else void ctx.resume();
+  });
+}
+
+/** Play a short sound once. Dropped if audio has not started or the file is not decoded yet. */
+export function playSound(path: string, o: SoundOptions = {}): void {
+  const buffer = buffers.get(path);
+  if (!ctx || !sfxBus || !buffer) { record('sfx', path, false); return; }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.value = o.rate ?? 1;
+  const gain = ctx.createGain();
+  gain.gain.value = o.volume ?? 1;
+  source.connect(gain);
+  gain.connect(sfxBus);
+  source.start();
+  record('sfx', path, ctx.state === 'running');
+}
+
+/** Loop a music track, fading over from whatever was playing. Null fades to silence. Asking again for the track
+ *  that is already playing only updates its volume. */
+export function playMusic(path: string | null, options: MusicOptions = {}): void {
+  if (path === (wanted?.path ?? null)) {
+    if (wanted) wanted.options = options;
+    if (ctx && current && path === current.path) current.gain.gain.setTargetAtTime(options.volume ?? 1, ctx.currentTime, 0.1);
+    return;
+  }
+  wanted = path === null ? null : { path, options };
+  if (path !== null) record('music', path, !!ctx && ctx.state === 'running');
+  startWanted();
+}
+
+function startWanted(): void {
+  if (!ctx || !musicBus) return;
+  const audio = ctx, bus = musicBus, want = wanted;
+  if (current && current.path !== want?.path) {
+    const old = current, fade = want?.options.fade ?? 0.8;
+    current = null;
+    old.gain.gain.cancelScheduledValues(audio.currentTime);
+    old.gain.gain.setTargetAtTime(0, audio.currentTime, fade / 3);
+    old.source.stop(audio.currentTime + fade * 2);
+  }
+  if (!want || current) return;
+  void decode(want.path).then(buffer => {
+    // the wanted track may have changed while this one decoded
+    if (!buffer || wanted !== want || current) return;
+    const o = want.options, fade = o.fade ?? 0.8;
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    if ((o.loopEnd ?? 0) > (o.loopStart ?? 0)) { source.loopStart = o.loopStart ?? 0; source.loopEnd = o.loopEnd!; }
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0, audio.currentTime);
+    gain.gain.linearRampToValueAtTime(o.volume ?? 1, audio.currentTime + fade);
+    source.connect(gain);
+    gain.connect(bus);
+    source.start();
+    current = { path: want.path, source, gain };
+  });
+}
+
+/** Turn the music down (0 to 1) without changing the track, for menus. 1 is full. */
+export function setMusicDuck(level: number): void {
+  if (level === duck) return;
+  duck = level;
+  if (ctx && musicBus) musicBus.gain.setTargetAtTime(level, ctx.currentTime, 0.08);
+}
+
+export function setMuted(on: boolean): void {
+  muted = on;
+  if (ctx && master) master.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.02);
+}
+export const isMuted = (): boolean => muted;
+
+/** How loud the output is right now: the peak of the last few milliseconds, 0 to 1. 0 when audio is not running. */
+export function audioLevel(): number {
+  if (!analyser) return 0;
+  const data = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(data);
+  let peak = 0;
+  for (const v of data) peak = Math.max(peak, Math.abs(v));
+  return peak;
+}
+
+/** Where audio stands, for the dev hook and tests. */
+export function audioState(): { running: boolean; muted: boolean; duck: number; wanted: string | null; music: string | null; decoded: number; level: number; log: AudioLogEntry[] } {
+  return {
+    running: ctx?.state === 'running', muted, duck,
+    wanted: wanted?.path ?? null, music: current?.path ?? null,
+    decoded: buffers.size, level: audioLevel(), log: [...log],
+  };
+}
+
+/** Forget what was asked for so far (tests and the dev hook's reset). */
+export function clearAudioLog(): void { log.length = 0; }

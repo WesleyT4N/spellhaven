@@ -15,6 +15,7 @@
 //   ui <what>        one menu input: confirm, cancel, up, down, left, right
 //   tap <x> <y>      tap a point of the screen, in game pixels
 //   debug            toggle the dev overlay (collision boxes, state, recent events)
+//   audio            print the music and the sounds asked for since the last reset
 //
 // The game's own clock is stopped while a script runs, so every run with the same seed gives the same result.
 // tests/e2e.ts uses openGame() from this file.
@@ -24,7 +25,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 
-const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'grimoire', 'ui', 'tap', 'debug'];
+const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'grimoire', 'ui', 'tap', 'debug', 'audio'];
 
 export interface Game {
   browser: Browser;
@@ -83,6 +84,12 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       else if (cmd === 'bag') await hook(r => r.bag());
       else if (cmd === 'grimoire') await hook(r => r.grimoire());
       else if (cmd === 'debug') await hook(r => r.debug());
+      else if (cmd === 'audio') {
+        const a = await hook(r => r.audio());
+        const name = (p: string): string => p.replace(/^audio\/(sfx|music)\//, '').replace('.mp3', '');
+        out.push(`audio ${a.running ? 'running' : 'not started'}${a.muted ? ', muted' : ''} | music ${a.wanted ? name(a.wanted) : 'none'} | ` +
+          a.log.filter((e: { kind: string }) => e.kind === 'sfx').map((e: { path: string }) => name(e.path)).join(' '));
+      }
       else if (cmd === 'ui') await page.evaluate(k => (window as any).runestead.ui({ [k]: true }), a);
       else if (cmd === 'tap') await page.evaluate(p => (window as any).runestead.ui({ tap: p }), { x: Number(a), y: Number(b) });
     }
