@@ -15,6 +15,7 @@ export type GameEvent =
   // casting and spells
   | { type: 'cast-start'; actor: string; spell: string; x: number; y: number; steps: number }
   | { type: 'cast-end'; actor: string; spell: string }
+  | { type: 'cast-cancelled'; actor: string; spell: string }
   | { type: 'spell-cast'; actor: string; spell: string; x: number; y: number; dir: Dir }
   | { type: 'shot-burst'; spell: string; x: number; y: number; target: Target | null }
   // the effect pipeline

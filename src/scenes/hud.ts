@@ -5,6 +5,7 @@ import { RUNES } from '../game/data/runes';
 import { MAX_RUNES, spellFor } from '../game/data/spells';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
+import { touchDodgeButton } from './controls';
 import { bar, icon, label, panel } from './ui';
 
 /** Where the rune bar sits: four slots, bottom middle. */
@@ -40,12 +41,14 @@ export function drawHud(c: Ctx, world: World): void {
   }
 
   if (!touchActive()) return;
-  // touch controls: the walk stick bottom left, the cast button bottom right
+  // touch controls: the walk stick bottom left, the cast button bottom right with the dodge button beside it
   const bx = 24, by = H - 83 - 16;
   icon(c, 'touch_stick_base', bx, by);
   const axis = stick.id >= 0 ? moveAxis() : { x: 0, y: 0 };
   icon(c, 'touch_stick_knob', bx + 22 + axis.x * 14, by + 22 + axis.y * 14);
   icon(c, 'touch_cast', view.w - 61 - 24, H - 63 - 24);
+  const dodge = touchDodgeButton();
+  icon(c, 'touch_dodge', dodge.x, dodge.y);
 }
 
 export function drawHudText(c: Ctx, world: World): void {
@@ -55,7 +58,13 @@ export function drawHudText(c: Ctx, world: World): void {
     const known = spell && spellKnown(world, spell.id);
     label(c, known ? `${spell.name}  (${spell.mana} mana)` : '? ? ?', view.w / 2, SLOT_Y - 31, { align: 'center', outline: true });
   }
-  if (touchActive()) return;
+  if (touchActive()) {
+    // name the two touch buttons
+    const dodge = touchDodgeButton();
+    label(c, 'Cast', view.w - 54, H - 51, { align: 'center', outline: true });
+    label(c, 'Dodge', dodge.x + 23, dodge.y + 27, { align: 'center', outline: true });
+    return;
+  }
   RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
   label(c, 'WASD or arrows: walk     1 2 3 4: runes     Space: cast     Shift: dodge     G: grimoire     E: use     B: pack     Esc: pause     M: mute', view.w / 2, H - 9, { align: 'center', outline: true });
 }

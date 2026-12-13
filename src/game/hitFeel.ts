@@ -140,7 +140,7 @@ export function noteHits(world: World, events: GameEvent[], lastFoe: (id: string
   }
   if (m.hp <= 0 && f.down === 0) {
     // knocked out: whatever he was doing stops, and he lies there until stepHitPause wakes him
-    m.state = 'idle'; m.t = 0; m.casting = null; m.vx = 0; m.vy = 0; m.invuln = 0;
+    m.state = 'idle'; m.t = 0; m.casting = null; m.castQueued = false; m.vx = 0; m.vy = 0; m.invuln = 0;
     f.down = HIT_FEEL.down;
     events.push({ type: 'mage-down', x: m.x, y: m.y });
   }
