@@ -19,7 +19,7 @@ assert.ok(isIndoors('tower') && !isIndoors('town'));
 
 fc.assert(fc.property(fc.integer({ min: 0, max: 25 * 60 }), m => {
   const l = lightAt(m);
-  // one light direction all day: always east and away from the viewer, never flat, never gone, never black
+  // one light direction all day: always east and a little toward the viewer, never flat, never gone, never black
   assert.ok(l.lean >= HIGH_SUN.lean - 1e-9 && l.lean <= LOW_SUN.lean + 1e-9, `lean at ${m}`);
   assert.ok(l.reach >= HIGH_SUN.reach - 1e-9 && l.reach <= LOW_SUN.reach + 1e-9, `reach at ${m}`);
   assert.ok(l.alpha >= MOONLIGHT.alpha - 1e-9 && l.alpha <= LOW_SUN.alpha + 1e-9, `alpha at ${m}`);
@@ -37,12 +37,12 @@ fc.assert(fc.property(fc.integer({ min: 0, max: 1500 }), fc.integer({ min: -500,
   const l = lightAt(m);
   // a shadow is pinned where the thing meets the ground
   assert.deepEqual(shadowPoint(l, footY, x, footY), { x, y: footY });
-  // and anything above the ground lands east of itself, above the ground line, and lower than it stood
+  // and anything above the ground lands east of itself, on the viewer's side of the ground line, flatter than it stood
   const p = shadowPoint(l, footY, x, footY - h);
-  assert.ok(p.x >= x && p.y <= footY && p.y >= footY - h);
+  assert.ok(p.x >= x && p.y >= footY && p.y - footY <= h);
   // taller things throw longer shadows
   const q = shadowPoint(l, footY, x, footY - h - 10);
-  assert.ok(q.x > p.x && q.y < p.y);
+  assert.ok(q.x > p.x && q.y > p.y);
 }));
 
 // flat props throw nothing; everything standing does. Every prop in every area is one or the other, and the
