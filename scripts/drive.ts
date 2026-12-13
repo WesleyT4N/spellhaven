@@ -15,6 +15,11 @@
 //   requests         press the request log key
 //   ui <what>        one menu input: confirm, cancel, up, down, left, right
 //   tap <x> <y>      tap a point of the screen, in game pixels
+//   touch <x> <y> [steps]   a real finger on the screen at a point (game pixels), held for some steps (1 if not
+//                    given), then lifted. The first one also brings up the touch buttons
+//   press <button> [steps]  the same on a touch button: cast, dodge, use, rune0 to rune3, pause, bag, grimoire
+//   stick <dir> <steps>     push the touch walk stick a direction (n, ne, e ...) for some steps
+//   live <n>         let n steps pass with the real input path running (after a touch, where `wait` would do too)
 //   debug            toggle the dev overlay (collision boxes, state, recent events)
 //   audio            print the music and the sounds asked for since the last reset
 //   lab <tab> [key]  open the asset lab on a tab (sprites, anims, fx, sounds, play) and an entry; `lab close` leaves it
@@ -32,7 +37,9 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 
-const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'ui', 'tap', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset'];
+/** Where the touch stick is pushed for each direction. */
+const STICK: Record<string, [number, number]> = { n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1] };
+const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'ui', 'tap', 'touch', 'press', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset'];
 /** "20" is a number, "true" a switch, anything else text. */
 const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
 
@@ -113,6 +120,19 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       else if (cmd === 'labstep') await page.evaluate(n => (window as any).runesteadLab.step(n), Number(a ?? 1));
       else if (cmd === 'labview') await page.evaluate(o => (window as any).runesteadLab.view(o), Object.fromEntries([a, b, ...more].filter(Boolean).map(kv => { const [k, v] = kv.split('='); return [k, k === 'along' ? v.split(',') : value(v)]; })));
       else if (cmd === 'labset') await page.evaluate(([file, path, v]) => (window as any).runesteadLab.set(file, path, v), [a, b, value(more.join(' '))] as [string, string, number | boolean | string]);
+      else if (cmd === 'touch') await page.evaluate(([x, y, n]) => (window as any).runestead.finger({ x, y }, n), [Number(a), Number(b), Number(more[0] ?? 1)]);
+      else if (cmd === 'press') {
+        const found = await page.evaluate(([id, n]) => {
+          const r = (window as any).runestead, at = r.touchButtons().find((t: { id: string }) => t.id === id);
+          if (at) r.finger({ x: at.x, y: at.y }, n);
+          return !!at;
+        }, [a, Number(b ?? 1)] as [string, number]);
+        if (!found) throw new Error(`"${line}": "${a}" is not a touch button`);
+      } else if (cmd === 'stick') {
+        const v = STICK[a ?? ''];
+        if (!v) throw new Error(`"${line}": "${a}" is not a direction (${Object.keys(STICK).join(', ')})`);
+        await page.evaluate(([x, y, n]) => (window as any).runestead.finger({ x: 64, y: 320 }, n, { x: 64 + x * 30, y: 320 + y * 30 }), [v[0], v[1], Number(b ?? 1)]);
+      } else if (cmd === 'live') await page.evaluate(n => (window as any).runestead.live(n), Number(a ?? 1));
       else if (cmd === 'tap') await page.evaluate(p => (window as any).runestead.ui({ tap: p }), { x: Number(a), y: Number(b) });
     }
     await flush();

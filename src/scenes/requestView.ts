@@ -2,6 +2,7 @@
 // on the map, the marks over a villager with something to say and over the board with a note to take, and the
 // short list of taken requests in the corner. Reads the World and draws; it holds no state.
 import { sprite, view, type Ctx } from '../engine/gfx';
+import { touchActive } from '../engine/input';
 import type { Actor } from '../game/actors';
 import type { Prop } from '../game/area';
 import { areaOf } from '../game/areas';
@@ -53,19 +54,21 @@ export function drawRequestMarks(c: Ctx, world: World): void {
 
 /** The most requests the corner list shows. */
 const TRACKED = 3;
+/** The list starts under the touch menu buttons when they are on screen. */
+const trackY = (): number => (touchActive() ? 36 : 0);
 
 /** The taken requests, top right: a pin each (the text is drawn by drawTrackerText). */
 export function drawTracker(c: Ctx, world: World): void {
-  takenRequests(world).slice(0, TRACKED).forEach((_, i) => icon(c, 'icon_pin', view.w - 16, 13 + i * 15));
+  takenRequests(world).slice(0, TRACKED).forEach((_, i) => icon(c, 'icon_pin', view.w - 16, trackY() + 13 + i * 15));
 }
 
 export function drawTrackerText(c: Ctx, world: World): void {
   const taken = takenRequests(world);
   taken.slice(0, TRACKED).forEach((row, i) => {
     const p = requestProgress(world, row.id);
-    label(c, p.of > 1 ? `${row.title}  ${p.done}/${p.of}` : row.title, view.w - 21, 20 + i * 15, { align: 'right', outline: true });
+    label(c, p.of > 1 ? `${row.title}  ${p.done}/${p.of}` : row.title, view.w - 21, trackY() + 20 + i * 15, { align: 'right', outline: true });
   });
-  if (taken.length > TRACKED) label(c, `and ${taken.length - TRACKED} more (J)`, view.w - 21, 20 + TRACKED * 15, { align: 'right', outline: true, size: 12 });
+  if (taken.length > TRACKED) label(c, `and ${taken.length - TRACKED} more (J)`, view.w - 21, trackY() + 20 + TRACKED * 15, { align: 'right', outline: true, size: 12 });
 }
 
 /** A request's title, for a toast or a note. */
