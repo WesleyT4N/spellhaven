@@ -1,4 +1,4 @@
-# Runestead
+# Spellhaven
 
 A cozy wizard life sim: you are the town's mage, helping the residents with rune spells.
 

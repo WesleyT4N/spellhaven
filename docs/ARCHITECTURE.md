@@ -1,6 +1,6 @@
-# Runestead architecture
+# Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at 36ea9e5 (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 97eb50c (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -59,7 +59,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  root["runestead/"] --> assets["assets/<br/>PNG, JSON, TTF, MP3 the game ships"]
+  root["spellhaven/"] --> assets["assets/<br/>PNG, JSON, TTF, MP3 the game ships"]
   root --> artsrc["art-src/<br/>source art, not shipped"]
   root --> src["src/"]
   root --> other["tests/ · scripts/ · docs/"]
