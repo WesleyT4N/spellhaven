@@ -17,6 +17,16 @@ export function runeSlotAt(p: { x: number; y: number }): number | null {
   return i < 0 ? null : i;
 }
 
+/** The menu buttons, bottom right with a keyboard: the symbol of each menu and the key that opens it. They are
+ *  the same three sprites the touch controls use for their menu buttons. Keep the keys in step with controls.ts. */
+const MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
+  { sprite: 'touch_book', key: 'G' }, { sprite: 'touch_bag', key: 'B' }, { sprite: 'touch_pause', key: 'Esc' },
+];
+const MENU_GAP = 40;
+const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - i) * MENU_GAP;
+const MENU_Y = H - 56;
+const keycapW = (key: string): number => (key.length > 1 ? 24 : 14);
+
 export function drawHud(c: Ctx, world: World): void {
   const m = world.mage, s = world.spells;
   // health and mana, top left
@@ -39,7 +49,14 @@ export function drawHud(c: Ctx, world: World): void {
     icon(c, rune ? `${rune.icon}_20` : 'rune_empty_20', Math.round(view.w / 2) - 21 + k * 22, SLOT_Y - 26);
   }
 
-  if (!touchActive()) return;
+  if (!touchActive()) {
+    MENU_KEYS.forEach((m, i) => {
+      const x = menuX(i), w = keycapW(m.key);
+      icon(c, m.sprite, x, MENU_Y);
+      panel(c, 'keycap', { x: x + 15 - w / 2, y: MENU_Y + 34, w, h: 12 });
+    });
+    return;
+  }
   // touch controls: the walk stick bottom left, the cast button bottom right
   const bx = 24, by = H - 83 - 16;
   icon(c, 'touch_stick_base', bx, by);
@@ -49,13 +66,11 @@ export function drawHud(c: Ctx, world: World): void {
 }
 
 export function drawHudText(c: Ctx, world: World): void {
-  // what the combination makes, once he has cast it; a combination he has not tried keeps its secret
+  // what the combination makes, once he has cast it; a combination he has not tried shows only its runes
   const s = world.spells, spell = spellFor(s.combo);
-  if (s.combo.length) {
-    const known = spell && spellKnown(world, spell.id);
-    label(c, known ? `${spell.name}  (${spell.mana} mana)` : '? ? ?', view.w / 2, SLOT_Y - 31, { align: 'center', outline: true });
-  }
+  if (spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, view.w / 2, SLOT_Y - 31, { align: 'center', outline: true });
   if (touchActive()) return;
+  // the rune keys, and the key on each menu button's keycap
   RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
-  label(c, 'WASD or arrows: walk     1 2 3 4: runes     Space: cast     Shift: dodge     G: grimoire     E: use     B: pack     Esc: pause     M: mute', view.w / 2, H - 9, { align: 'center', outline: true });
+  MENU_KEYS.forEach((m, i) => label(c, m.key, menuX(i) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
 }
