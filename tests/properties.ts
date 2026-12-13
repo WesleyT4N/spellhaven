@@ -172,13 +172,17 @@ check('a dodge from anywhere, any way, with anything held, never ends a step ins
     // a run-up first, so he goes into the dodge at any speed
     const v = vecOf(d);
     for (let i = 0; i < runUp; i++) stepWorld(w, { ...IDLE, x: Math.sign(v.x), y: Math.sign(v.y) });
+    fc.pre(w.mage.area === 'town');
     const from = { x: w.mage.x, y: w.mage.y };
-    let far = 0;
+    let far = 0, left = false;
     held.forEach(([x, y], i) => {
+      if (left) return;
       const before = { x: w.mage.x, y: w.mage.y };
       stepWorld(w, { ...IDLE, x, y, dodge: i === 0 });
       const m = w.mage;
-      assert.ok(canStand(town, m.x, m.y, m.feet, actorsHere(w), m), `standing in something: ${describe(w)}`);
+      assert.ok(canStand(areaHere(w), m.x, m.y, m.feet, actorsHere(w), m), `standing in something: ${describe(w)}`);
+      // the road out of town may carry him to another area mid-dodge: distances mean nothing across that
+      if (m.area !== 'town') { left = true; return; }
       if (i < DODGE_STEPS) {
         assert.equal(m.state, 'dodge');
         far += dodgeSpeed(i);
@@ -187,7 +191,7 @@ check('a dodge from anywhere, any way, with anything held, never ends a step ins
         if (i > 0) assert.ok((m.x - before.x) * m.vx >= 0 && (m.y - before.y) * m.vy >= 0);
       } else assert.notEqual(m.state, 'dodge');
     });
-    assert.ok(Math.hypot(w.mage.x - from.x, w.mage.y - from.y) <= far + 12 * STEP_DIST + 1e-6);
+    if (!left) assert.ok(Math.hypot(w.mage.x - from.x, w.mage.y - from.y) <= far + 12 * STEP_DIST + 1e-6);
   });
 
 check('a dodge cannot be used to get somewhere walking cannot: he stays on the same side of every wall',
@@ -199,8 +203,9 @@ check('a dodge cannot be used to get somewhere walking cannot: he stays on the s
     w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
     const path: Array<{ x: number; y: number }> = [{ ...p }];
     stepWorld(w, { ...IDLE, dodge: true });
-    path.push({ x: w.mage.x, y: w.mage.y });
-    for (let i = 1; i < DODGE_STEPS; i++) { stepWorld(w, IDLE); path.push({ x: w.mage.x, y: w.mage.y }); }
+    // the path stops if the road out of town carries him to another area
+    if (w.mage.area === 'town') path.push({ x: w.mage.x, y: w.mage.y });
+    for (let i = 1; i < DODGE_STEPS && w.mage.area === 'town'; i++) { stepWorld(w, IDLE); if (w.mage.area === 'town') path.push({ x: w.mage.x, y: w.mage.y }); }
     // every point between two steps of the dodge is ground he could have stood on, checked every half pixel
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1], b = path[i], n = Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 2);
@@ -232,6 +237,7 @@ check('nothing hurts the mage in the first part of a dodge, whenever it lands',
 check('a shot fired from anywhere lands or bursts within its range and its time', fc.tuple(standable, dir), ([p, d]) => {
   const w = newWorld();
   w.areas.town.actors = []; // an empty town, so only props and the edge can stop it
+  fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out of town would carry him to the forest first
   w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
   const row = SPELLS[0];
   if (row.shape.kind !== 'shot') throw new Error('the first spell is a shot');
