@@ -273,6 +273,24 @@ function fireballLands(w: World): GameEvent[] {
   assert.ok(eventsOf(play(w, 'calm off; wait 5'), 'monster-noticed').length === 1);
 }
 
+// two runes and a cast pressed during one pause come out in order: both runes, then the spell they make
+{
+  const { w } = duel('lantern-shade', 60);
+  w.spells.combo = [];
+  let events: GameEvent[] = [];
+  while (!events.some(e => e.type === 'hit')) events = stepWorld(w, IDLE);
+  assert.ok(w.monsters.feel.stop >= 3);
+  assert.deepEqual(stepWorld(w, { ...IDLE, rune: 0 }), []);
+  assert.deepEqual(stepWorld(w, { ...IDLE, rune: 1 }), []);
+  assert.deepEqual(stepWorld(w, { ...IDLE, cast: true }), []);
+  events = [];
+  for (let i = 0; i < 30 && !events.some(e => e.type === 'cast-start'); i++) events.push(...stepWorld(w, IDLE));
+  assert.deepEqual(eventsOf(events, 'rune-pressed').length, 2, 'both runes were pressed');
+  assert.deepEqual(w.spells.combo.length, 2);
+  assert.equal(eventsOf(events, 'cast-start').length, 1, 'and the cast followed them');
+  assert.equal(eventsOf(events, 'spell-fizzled').length, 0);
+}
+
 // coming back from the forest with a monster standing where the road comes in: he arrives beside it, not inside it
 {
   const w = newWorld(2);

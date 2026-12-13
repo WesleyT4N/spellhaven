@@ -250,6 +250,7 @@ check('a move never goes further than asked, and never ends somewhere unstandabl
     const moved = moveActor(town, [a], a, dx, dy);
     assert.ok(canStand(town, a.x, a.y, a.feet));
     assert.ok((a.x === p.x || a.x === p.x + dx) && (a.y === p.y || a.y === p.y + dy), 'each axis moves all the way or not at all');
+    // compared field by field: fast-check sometimes hands over an object with no prototype, which deepEqual tells apart
     if (!moved) assert.deepEqual([a.x, a.y], [p.x, p.y]);
   });
 
@@ -354,12 +355,14 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
   stepWorld(w, { ...IDLE, rune: RUNES.findIndex(r => r.id === row.runes[0]) });
   stepWorld(w, { ...IDLE, cast: true });
   fc.pre(w.mage.area === 'town'); // standing on the road out, the step takes him to the forest instead
+  // a spot on an exit strip takes the mage to the next area as he starts the cast, so measure from where he stands now
+  const from = { x: w.mage.x, y: w.mage.y };
   const flight = Math.ceil(row.shape.range / (row.shape.speed / STEP_HZ));
   const events = playAll(w, Array.from({ length: row.castSteps + flight }, () => IDLE));
   const bursts = eventsOf(events, 'shot-burst');
   assert.equal(bursts.length, 1, 'exactly one burst');
   assert.equal(w.spells.shots.length, 0);
-  assert.ok(Math.hypot(bursts[0].x - p.x, bursts[0].y - p.y) <= row.shape.range + row.shape.speed / STEP_HZ + 1e-6);
+  assert.ok(Math.hypot(bursts[0].x - from.x, bursts[0].y - from.y) <= row.shape.range + row.shape.speed / STEP_HZ + 1e-6);
   // it lands an effect exactly when it hit something
   assert.equal(eventsOf(events, 'effect-landed').length, bursts[0].target ? row.effects.length : 0);
 });
