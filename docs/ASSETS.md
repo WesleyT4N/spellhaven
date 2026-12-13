@@ -1,0 +1,27 @@
+# Assets
+
+What art is in the repo, where it came from, and what is still a placeholder. The art style is Inkwell Cartoon (bold black outlines, flat colour); the UI is the wood and parchment kit. Characters, tiles and effects were made in PixelLab; props are PixelLab images with the Inkwell palette; the UI kit was drawn by code.
+
+| Folder | What | Status |
+| --- | --- | --- |
+| `assets/characters/mage/` | The mage: `idle.png` (8 directions, 48px), `walk.png` and `cast.png` (8 rows of 6 frames, 64px cells), `mage.json` (layout) | Final look. The cast clip has a small flame baked into the hand, which will clash with non-fire runes. No idle animation yet. |
+| `assets/villagers/` | The starting five, facing south only: Maren, Tobin, Isolde, Wick, Old Fen | One frame each. No other directions or animations yet. |
+| `assets/monsters/` | Bramble Imp, Capling, Lantern Shade, facing south only | Suggestions, not confirmed. One frame each. |
+| `assets/tiles/` | Four 16-tile terrain atlases (32px): dirt, cobble, water, forest floor, each blended with grass | Built by `scripts/tiles.py` from the previews in `art-src/tiles/`. Four tiles per atlas are derived, see below. |
+| `assets/props/` | Tower, hut, tree, well, request board | In use. |
+| `assets/ui/kit/`, `assets/ui/kit.json` | The 49-sprite wood and parchment UI kit, with sizes, 9-slice margins, colours and fonts | The style is decided. The rune names and icons (Ember, Tide, Root, Gale) are placeholders. |
+| `assets/ui/fonts/` | Jersey 10 and Silkscreen | SIL Open Font License. |
+| `assets/fx/samples/` | Twelve sample spell effect sheets (three takes each of cast, fire, water, heal), layout in `samples.json` | Placeholders, not drawn in the game. Each has the mage drawn into it, and the final effects have not been picked. Game-ready sheets without the mage still need exporting. |
+| `docs/town-mock.png` | The art thread's town mock-up that the map layout is modelled on | Reference only. |
+
+## Derived terrain tiles
+
+PixelLab's full 16-tile sheets could not be downloaded when this was set up, only a 4 by 4 sample map of each tileset. That sample holds 12 of the 16 corner combinations. `scripts/tiles.py` makes the other four: two inner corners are mirror images of the two that exist, and the two diagonal tiles are stitched from quarters. The mirrored ones are used by the town map and look fine; the diagonals look rough, so the map avoids them (`tests/town.ts` checks). Swap in the real sheets when they can be downloaded.
+
+## PixelLab ids
+
+- Mage (final look, 8 directions): character `c48ffc83-a9c7-4810-b610-631bc2b2dbfa`. Walk animation group `0ce90d18-27ae-4c11-9f91-73c09eb749ff`, cast `b5a5d6a3-a60d-4e26-834a-0d9a49c96448`.
+- Style anchor for new characters: `ebcc969e-b18a-47dd-9d53-44b9c17c3d48`.
+- Villagers: Maren `b409a1a7-3382-4249-9e13-8bbd3d3d9d71`, Tobin `d4c82b14-011f-4906-8485-25342f382d5f`, Isolde `d5332704-d5b6-412d-87f6-30208216fced`, Wick `d2c76e2f-f8c7-4e9f-be1e-40865d82916a`, Old Fen `e0fadc78-3a7f-4bcf-9a3e-6fe42ffe3d88`.
+- Monsters: Bramble Imp `d50b2077-064a-4837-b50d-f7988bddc54f`, Capling `62714706-3f46-44b9-a72c-3331540627da`, Lantern Shade `5d6a157d-3350-472d-b2e8-448bd24997c7`.
+- Tilesets (32px, chained on grass tile `cf85d77f-063d-45bd-9ca5-806e0bab831a`): grass and dirt `0a52b5ed-30dd-4832-bdaf-1896da66fc59`, grass and cobble `782640ef-8b64-425c-bd8a-9bfcb8339cce`, water and grass `c21a129b-e334-4439-bf74-646428661a47`, grass and forest floor `51c18e56-4c2f-4e39-bbb3-d9a57630c265`.

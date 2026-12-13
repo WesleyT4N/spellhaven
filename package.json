@@ -1,0 +1,23 @@
+{
+  "name": "runestead",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Runestead",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/artifact.mjs",
+    "build:prod": "tsc --noEmit && vite build --mode prod && node scripts/artifact.mjs dist-prod",
+    "typecheck": "tsc --noEmit && tsc -p tests --noEmit",
+    "preview": "vite preview",
+    "test": "tsx tests/town.ts && tsx tests/mage.ts",
+    "tiles": "python3 scripts/tiles.py"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "tsx": "^4.23.15",
+    "typescript": "5.9",
+    "vite": "^8.3.5",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

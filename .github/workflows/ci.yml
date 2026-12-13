@@ -1,0 +1,35 @@
+# Runs on every PR and on every push to main.
+name: CI
+
+on:
+  pull_request:
+    # a PR or push that only touches docs skips CI; anything else runs all of it
+    paths-ignore: ['**.md', 'docs/**']
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Type-check, builds, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type-check (game and tests)
+        run: npm run typecheck
+      - name: Dev build
+        run: npm run build
+      - name: Player build
+        run: npm run build:prod
+      - name: Town map and mage rules
+        run: npm test

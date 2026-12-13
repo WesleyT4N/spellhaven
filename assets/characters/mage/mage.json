@@ -1,0 +1,14 @@
+{
+  "note": "PixelLab character c48ffc83-a9c7-4810-b610-631bc2b2dbfa (white hair, blue robe). The feet sit at (32, 52) in a 64px cell.",
+  "cell": 64,
+  "foot": { "x": 32, "y": 52 },
+  "idle": {
+    "sheet": "characters/mage/idle.png",
+    "cell": 48,
+    "note": "one 48px frame per direction, in a row; drawn centred in the 64px cell",
+    "columns": ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"]
+  },
+  "rows": ["south", "east", "north", "west", "south-east", "north-east", "north-west", "south-west"],
+  "walk": { "sheet": "characters/mage/walk.png", "frames": 6, "fps": 10 },
+  "cast": { "sheet": "characters/mage/cast.png", "frames": 6, "fps": 10, "note": "placeholder: has a small flame baked into the hand" }
+}
