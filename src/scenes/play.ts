@@ -1,6 +1,6 @@
 // The play scene: the area the mage is in, drawn with a camera that follows him, under the HUD and any open
 // overlays. It owns the World and is the only thing that steps it. Each step it reads the controls, steps the
-// World (unless an overlay is open), and turns the events that come back into effects.
+// World (unless an overlay is open), and turns the events that come back into effects and sounds.
 import { assetData } from '../engine/assets';
 import { cell, sprite, view, H, TILE, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
@@ -25,6 +25,7 @@ import { BagOverlay } from './overlays/bag';
 import { OverlayStack } from './overlays/overlay';
 import { PauseOverlay } from './overlays/pause';
 import type { Scene } from './scene';
+import { SoundDirector } from './sound';
 import { kitColor, label } from './ui';
 import { drawFx, fxFromEvents } from './worldFx';
 
@@ -34,7 +35,7 @@ interface MageSheet {
   foot: { x: number; y: number };
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
-  walk: Clip; cast: Clip;
+  walk: Clip; cast: Clip; dodge: Clip;
 }
 interface Clip { sheet: string; frames: number; fps: number }
 
@@ -55,6 +56,8 @@ export class PlayScene implements Scene {
   overlays = new OverlayStack();
   /** The screen kick, flashes, recoil and damage numbers (looks only). */
   feel = new HitFeelView();
+  /** Plays the sounds and music for what happens. Not part of the World. */
+  sound = new SoundDirector();
   /** The last few events, newest last, for the dev overlay and the dev hook. */
   recent: Array<{ step: number; event: GameEvent }> = [];
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
@@ -67,14 +70,17 @@ export class PlayScene implements Scene {
   /** One step with the given controls. Returns the World's events (none while an overlay is open). */
   step(controls: Controls): GameEvent[] {
     if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
+    if (controls.mute) this.sound.toggleMute();
     if (this.overlays.open) {
+      const before = this.overlays.count;
       // the bag key closes the bag screen it opened
       if (controls.bag && this.overlays.top instanceof BagOverlay) this.overlays.pop();
       else this.overlays.update(controls.ui);
+      this.sound.inMenu(this.world, controls.ui, this.overlays.count < before);
       return [];
     }
-    if (controls.pause) { this.overlays.push(new PauseOverlay()); return []; }
-    if (controls.bag) { this.overlays.push(new BagOverlay(this.world)); return []; }
+    if (controls.pause) { this.overlays.push(new PauseOverlay()); this.sound.menuOpened(this.world); return []; }
+    if (controls.bag) { this.overlays.push(new BagOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     const live = liveSteps(this.world);
     const events = stepWorld(this.world, controls.intent);
     this.onEvents(events);
@@ -86,10 +92,11 @@ export class PlayScene implements Scene {
     return events;
   }
 
-  /** React to what the rules reported. Each stream adds its own line (sounds, notes, opening an overlay). */
+  /** React to what the rules reported. Each stream adds its own line (notes, opening an overlay). */
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.fx, events);
     this.feel.onEvents(events, this.fx, this.world.mage.id);
+    this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
     if (events.some(e => e.type === 'mage-woke')) this.fx.length = 0;
     // a new area: nothing playing follows him there, and the screen comes up from black
@@ -179,8 +186,19 @@ export class PlayScene implements Scene {
       return;
     }
     const clip = s[m.state];
-    const frame = Math.floor(m.t * clip.fps / STEP_HZ) % clip.frames;
-    cell(c, clip.sheet, frame * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
+    // walking and casting loop; the dodge plays once and holds its last frame
+    const at = Math.floor(m.t * clip.fps / STEP_HZ);
+    const frame = m.state === 'dodge' ? Math.min(at, clip.frames - 1) : at % clip.frames;
+    const row = s.rows.indexOf(m.dir) * s.cell;
+    if (m.state === 'dodge') {
+      // a trail: two fading copies of him where he was a few steps ago
+      for (const [back, alpha] of [[5, 0.2], [2.5, 0.4]]) {
+        c.globalAlpha = alpha;
+        cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x - m.vx * back, y - m.vy * back);
+      }
+      c.globalAlpha = 1;
+    }
+    cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x, y);
   }
 
   /** A villager or monster: one frame, with a small health bar over it once it is hurt. */

@@ -42,11 +42,13 @@ export interface Actor {
   /** Steps spent in the current state (picks the animation frame). */
   t: number;
   hp: number; maxHp: number;
+  /** Steps left during which damage does not land on it (0 when it can be hurt). Whoever sets it counts it down. */
+  invuln: number;
   feet: Feet;
 }
 
 export function newActor(a: Pick<Actor, 'id' | 'kind' | 'team' | 'x' | 'y' | 'maxHp'> & Partial<Actor>): Actor {
-  return { row: '', dir: 'south', state: 'idle', t: 0, hp: a.maxHp, feet: { ...WALKER_FEET }, ...a };
+  return { row: '', dir: 'south', state: 'idle', t: 0, hp: a.maxHp, invuln: 0, feet: { ...WALKER_FEET }, ...a };
 }
 
 export const alive = (a: Actor): boolean => a.hp > 0;

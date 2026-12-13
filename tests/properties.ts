@@ -20,7 +20,7 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Intent } from '../src/game/intent';
 import { HIT_FEEL, liveSteps, tierOf } from '../src/game/hitFeel';
-import { WALK_SPEED } from '../src/game/mage';
+import { ACCEL_STEPS, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, WALK_SPEED } from '../src/game/mage';
 import { monsterRow } from '../src/game/data/monsters';
 import { MONSTER } from '../src/game/monsters';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
@@ -44,12 +44,12 @@ const axis = fc.constantFrom(-1, 0, 1);
 const stretch = fc.record({
   hold: fc.integer({ min: 1, max: 45 }),
   x: axis, y: axis,
-  press: fc.constantFrom('none', 'none', 'none', 'cast', 'cast', 'rune0', 'rune1', 'rune2', 'rune3', 'interact', 'quick', 'saved'),
+  press: fc.constantFrom('none', 'none', 'none', 'cast', 'cast', 'dodge', 'dodge', 'rune0', 'rune1', 'rune2', 'rune3', 'interact', 'quick', 'saved'),
 });
 /** A whole session as one intent per step. */
 const session: fc.Arbitrary<Intent[]> = fc.array(stretch, { minLength: 1, maxLength: 40 }).map(parts => parts.flatMap(p => {
   const held: Intent = { ...IDLE, x: p.x, y: p.y };
-  const first: Intent = { ...held, cast: p.press === 'cast', interact: p.press === 'interact', saved: p.press === 'saved',
+  const first: Intent = { ...held, cast: p.press === 'cast', dodge: p.press === 'dodge', interact: p.press === 'interact', saved: p.press === 'saved',
     rune: p.press.startsWith('rune') ? Number(p.press.slice(4)) : null, quick: p.press === 'quick' ? 0 : null };
   return [first, ...Array.from({ length: p.hold - 1 }, () => held)];
 }));
@@ -69,7 +69,7 @@ const STEP_DIST = WALK_SPEED / STEP_HZ;
 function playSound(w: World, steps: Intent[]): void {
   const warned: Record<string, number[]> = {};
   for (const i of steps) {
-    const before = { x: w.mage.x, y: w.mage.y, step: w.step, area: w.mage.area, live: liveSteps(w) };
+    const before = { x: w.mage.x, y: w.mage.y, vx: w.mage.vx, vy: w.mage.vy, step: w.step, area: w.mage.area, state: w.mage.state, live: liveSteps(w) };
     const was = new Map(stateHere(w).actors.map(a => [a.id, { x: a.x, y: a.y }]));
     const snap = JSON.stringify({ ...w, step: 0, monsters: { ...w.monsters, feel: 0 } });
     const events = stepWorld(w, i);
@@ -83,9 +83,26 @@ function playSound(w: World, steps: Intent[]): void {
     const f = w.monsters.feel;
     assert.ok(f.stop >= 0 && f.stop <= HIT_FEEL.stop[3] && f.slow >= 0 && f.slow <= HIT_FEEL.slowKnockout && f.down >= 0 && f.down <= HIT_FEEL.down, `bad pause: ${where()}`);
     // the mage never ends a step somewhere he could not stand (knocked out he blocks nobody, so a monster may walk over
-    // him), and never moves faster than a walk (waking from a knockout aside)
-    if (alive(w.mage)) assert.ok(canStand(areaHere(w), w.mage.x, w.mage.y, w.mage.feet, actorsHere(w), w.mage), `standing in something: ${where()}`);
-    if (w.mage.area === before.area && !events.some(e => e.type === 'mage-woke')) assert.ok(Math.abs(w.mage.x - before.x) <= STEP_DIST + 1e-9 && Math.abs(w.mage.y - before.y) <= STEP_DIST + 1e-9, `moved too far: ${where()}`);
+    // him); he never moves faster than a dodge, and never faster than a walk unless he is dodging (being knocked out
+    // and waking aside: both stop him dead, and waking moves him)
+    const m = w.mage, went = Math.hypot(m.x - before.x, m.y - before.y);
+    const jolt = events.some(e => e.type === 'mage-down' || e.type === 'mage-woke');
+    if (alive(m)) assert.ok(canStand(areaHere(w), m.x, m.y, m.feet, actorsHere(w), m), `standing in something: ${where()}`);
+    const sameArea = m.area === before.area && !jolt;
+    assert.ok(!sameArea || went <= (m.state === 'dodge' ? MAX_STEP_DIST : STEP_DIST) + 1e-9, `moved too far: ${where()}`);
+    // his velocity is what moved him (or less, where something was in the way), and walking never snaps it:
+    // outside a dodge and a cast it changes by at most one step of acceleration
+    assert.ok(Number.isFinite(m.vx) && Number.isFinite(m.vy) && (!sameArea || went <= Math.hypot(before.vx, before.vy) + STEP_DIST / ACCEL_STEPS + MAX_STEP_DIST * Number(m.state === 'dodge') + 1e-9));
+    if (m.state !== 'dodge' && m.state !== 'cast' && before.state !== 'cast' && !jolt) {
+      // a wall may also take an axis's speed away entirely
+      const dvx = m.vx === 0 ? 0 : m.vx - before.vx, dvy = m.vy === 0 ? 0 : m.vy - before.vy;
+      assert.ok(Math.hypot(dvx, dvy) <= STEP_DIST / ACCEL_STEPS + 1e-9, `velocity snapped: ${where()}`);
+    }
+    // a dodge runs its full length in one direction, and the counters never go negative
+    assert.ok(m.invuln >= 0 && m.dodgeCd >= 0 && Number.isInteger(m.invuln) && Number.isInteger(m.dodgeCd));
+    const ran = liveSteps(w) !== before.live; // (a step frozen by a hit pause leaves a dodge where it was)
+    if (ran && before.state === 'dodge' && m.state === 'dodge') assert.ok(m.t > 0 && m.t < DODGE_STEPS);
+    assert.equal(eventsOf(events, 'dodge-start').length, Number(ran && m.state === 'dodge' && m.t === 0));
     if (w.mage.state === 'cast') assert.ok(w.mage.x === before.x && w.mage.y === before.y, 'a cast roots him');
     assert.equal(w.mage.hp <= 0, f.down > 0, 'at zero HP he is knocked out, and only then');
     // HP and mana stay inside their bars, and nobody dead is left standing
@@ -242,10 +259,82 @@ check('a facing and its vector agree', fc.tuple(axis, axis), ([x, y]) => {
   assert.deepEqual([Math.sign(v.x), Math.sign(v.y)], [x, y]);
 });
 
+check('a dodge from anywhere, any way, with anything held, never ends a step inside something or goes further than its curve',
+  fc.tuple(standable, dir, fc.array(fc.tuple(axis, axis), { minLength: DODGE_STEPS + 12, maxLength: DODGE_STEPS + 12 }), fc.integer({ min: 0, max: 30 })), ([p, d, held, runUp]) => {
+    const w = newWorld();
+    w.monsters.calm = true; // this is about the dodge alone: a hit would pause it
+    fc.pre(canStand(town, p.x, p.y, WALKER_FEET, actorsHere(w), w.mage));
+    w.mage.x = p.x; w.mage.y = p.y;
+    // a run-up first, so he goes into the dodge at any speed
+    const v = vecOf(d);
+    for (let i = 0; i < runUp; i++) stepWorld(w, { ...IDLE, x: Math.sign(v.x), y: Math.sign(v.y) });
+    fc.pre(w.mage.area === 'town');
+    const from = { x: w.mage.x, y: w.mage.y };
+    let far = 0, left = false;
+    held.forEach(([x, y], i) => {
+      if (left) return;
+      const before = { x: w.mage.x, y: w.mage.y };
+      stepWorld(w, { ...IDLE, x, y, dodge: i === 0 });
+      const m = w.mage;
+      assert.ok(canStand(areaHere(w), m.x, m.y, m.feet, actorsHere(w), m), `standing in something: ${describe(w)}`);
+      // the road out of town may carry him to another area mid-dodge: distances mean nothing across that
+      if (m.area !== 'town') { left = true; return; }
+      if (i < DODGE_STEPS) {
+        assert.equal(m.state, 'dodge');
+        far += dodgeSpeed(i);
+        // each step is no longer than the curve allows, and never backwards along the dodge
+        assert.ok(Math.hypot(m.x - before.x, m.y - before.y) <= dodgeSpeed(i) + 1e-9);
+        if (i > 0) assert.ok((m.x - before.x) * m.vx >= 0 && (m.y - before.y) * m.vy >= 0);
+      } else assert.notEqual(m.state, 'dodge');
+    });
+    if (!left) assert.ok(Math.hypot(w.mage.x - from.x, w.mage.y - from.y) <= far + 12 * STEP_DIST + 1e-6);
+  });
+
+check('a dodge cannot be used to get somewhere walking cannot: he stays on the same side of every wall',
+  fc.tuple(standable, dir), ([p, d]) => {
+    // dodge, then walk straight back the other way for long enough: with nothing in between he passes his start,
+    // and a wall he hit on the way out cannot now be behind him
+    const w = newWorld();
+    w.areas.town.actors = [];
+    w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
+    const path: Array<{ x: number; y: number }> = [{ ...p }];
+    stepWorld(w, { ...IDLE, dodge: true });
+    // the path stops if the road out of town carries him to another area
+    if (w.mage.area === 'town') path.push({ x: w.mage.x, y: w.mage.y });
+    for (let i = 1; i < DODGE_STEPS && w.mage.area === 'town'; i++) { stepWorld(w, IDLE); if (w.mage.area === 'town') path.push({ x: w.mage.x, y: w.mage.y }); }
+    // every point between two steps of the dodge is ground he could have stood on, checked every half pixel
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1], b = path[i], n = Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 2);
+      for (let k = 1; k < n; k++) {
+        const x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n;
+        // one axis moves first inside a piece, so allow the corner of either order
+        assert.ok(canStand(town, x, y, WALKER_FEET) || canStand(town, x, a.y, WALKER_FEET) || canStand(town, a.x, y, WALKER_FEET)
+          || canStand(town, x, b.y, WALKER_FEET) || canStand(town, b.x, y, WALKER_FEET), `dodged through something at ${x},${y}`);
+      }
+    }
+  });
+
+check('nothing hurts the mage in the first part of a dodge, whenever it lands',
+  fc.tuple(fc.integer({ min: 0, max: DODGE_INVULN - 1 }), fc.integer({ min: 1, max: 500 }), fc.constantFrom(...TAGS)), ([at, damage, tag]) => {
+    const w = newWorld();
+    w.monsters.calm = true;
+    const events: GameEvent[] = [];
+    stepWorld(w, { ...IDLE, dodge: true });
+    for (let i = 0; i < at; i++) stepWorld(w, IDLE);
+    landEffect(w, events, { tag, damage }, { id: 'x', team: 'wild' }, { kind: 'actor', id: 'mage' }, w.mage.x, w.mage.y);
+    assert.equal(w.mage.hp, w.mage.maxHp);
+    assert.equal(eventsOf(events, 'actor-hurt').length, 0);
+    // and once the window has passed, the same hit lands
+    for (let i = at; i < DODGE_INVULN; i++) stepWorld(w, IDLE);
+    landEffect(w, events, { tag, damage }, { id: 'x', team: 'wild' }, { kind: 'actor', id: 'mage' }, w.mage.x, w.mage.y);
+    assert.ok(w.mage.hp < w.mage.maxHp);
+  });
+
 // --- spells and the effect pipeline -------------------------------------------------------------------------
 check('a shot fired from anywhere lands or bursts within its range and its time', fc.tuple(standable, dir), ([p, d]) => {
   const w = newWorld();
   w.areas.town.actors = []; // an empty town, so only props and the edge can stop it
+  fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out of town would carry him to the forest first
   w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
   const row = SPELLS[0];
   if (row.shape.kind !== 'shot') throw new Error('the first spell is a shot');

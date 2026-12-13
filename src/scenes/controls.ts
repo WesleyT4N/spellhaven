@@ -25,6 +25,8 @@ export interface Controls {
   bag: boolean;
   /** The dev overlay key was pressed. */
   debug: boolean;
+  /** The mute key was pressed. */
+  mute?: boolean;
 }
 
 const RUNE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
@@ -38,6 +40,7 @@ export function readControls(): Controls {
     intent: {
       x: axis.x, y: axis.y,
       cast: wasPressed('Space') || castTapped(),
+      dodge: wasPressed('ShiftLeft', 'ShiftRight'),
       rune: firstPressed(RUNE_KEYS),
       interact: wasPressed('KeyE'),
       quick: firstPressed(QUICK_KEYS),
@@ -52,5 +55,6 @@ export function readControls(): Controls {
     pause: wasPressed('Escape'),
     bag: wasPressed('KeyB'),
     debug: wasPressed('Backquote'),
+    mute: wasPressed('KeyM'),
   };
 }

@@ -42,11 +42,11 @@ export interface HitFeelState {
   /** Steps the world has stood still in all, so `step - frozen` is how many it really played. */
   frozen: number;
   /** Presses made while the world stood still, played on the next live step. */
-  held: Pick<Intent, 'cast' | 'rune' | 'interact' | 'quick' | 'saved'>;
+  held: Pick<Intent, 'cast' | 'dodge' | 'rune' | 'interact' | 'quick' | 'saved'>;
   /** Steps until the knocked-out mage wakes; 0 while he is up. */
   down: number;
 }
-const NO_PRESS: HitFeelState['held'] = { cast: false, rune: null, interact: false, quick: null, saved: false };
+const NO_PRESS: HitFeelState['held'] = { cast: false, dodge: false, rune: null, interact: false, quick: null, saved: false };
 export const newHitFeel = (): HitFeelState => ({ stop: 0, sinceStop: HIT_FEEL.gap, slow: 0, frozen: 0, held: { ...NO_PRESS }, down: 0 });
 
 const feel = (world: World): HitFeelState => world.monsters.feel;
@@ -81,13 +81,13 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
   }
   if (frozen) {
     f.frozen++;
-    f.held = { cast: f.held.cast || intent.cast, rune: intent.rune ?? f.held.rune, interact: f.held.interact || intent.interact,
+    f.held = { cast: f.held.cast || intent.cast, dodge: f.held.dodge || intent.dodge, rune: intent.rune ?? f.held.rune, interact: f.held.interact || intent.interact,
       quick: intent.quick ?? f.held.quick, saved: f.held.saved || intent.saved };
     return null;
   }
   if (f.sinceStop < HIT_FEEL.gap) f.sinceStop++;
   const h = f.held;
-  const live: Intent = { ...intent, cast: intent.cast || h.cast, rune: intent.rune ?? h.rune, interact: intent.interact || h.interact,
+  const live: Intent = { ...intent, cast: intent.cast || h.cast, dodge: intent.dodge || h.dodge, rune: intent.rune ?? h.rune, interact: intent.interact || h.interact,
     quick: intent.quick ?? h.quick, saved: intent.saved || h.saved };
   f.held = { ...NO_PRESS };
   if (f.down > 0) {
@@ -134,7 +134,7 @@ export function noteHits(world: World, events: GameEvent[], lastFoe: (id: string
   }
   if (m.hp <= 0 && f.down === 0) {
     // knocked out: whatever he was doing stops, and he lies there until stepHitPause wakes him
-    m.state = 'idle'; m.t = 0; m.casting = null;
+    m.state = 'idle'; m.t = 0; m.casting = null; m.vx = 0; m.vy = 0; m.invuln = 0;
     f.down = HIT_FEEL.down;
     events.push({ type: 'mage-down', x: m.x, y: m.y });
   }

@@ -5,6 +5,7 @@
 //   walk <dir> <steps>   hold a direction (n, ne, e, se, s, sw, w, nw, or north, up, left ...)
 //   wait <steps>         let time pass
 //   cast                 press cast
+//   dodge                press dodge (the dodge step)
 //   rune <n>             press rune key n (1 to 4)
 //   interact             press interact
 //   face <dir>           turn the mage without moving (an edit, not a key)
@@ -53,6 +54,7 @@ export function parseScript(text: string): Op[] {
       ops.push({ kind: 'steps', n: num(b, line), intent: { ...IDLE, x: Math.sign(v.x), y: Math.sign(v.y) } });
     } else if (cmd === 'wait') ops.push({ kind: 'steps', n: num(a, line), intent: { ...IDLE } });
     else if (cmd === 'cast') press({ cast: true });
+    else if (cmd === 'dodge') press({ dodge: true });
     else if (cmd === 'rune') press({ rune: num(a, line) - 1 });
     else if (cmd === 'interact') press({ interact: true });
     else if (cmd === 'face') { const d = dir(a, line); ops.push({ kind: 'edit', run: w => { w.mage.dir = d; } }); }
@@ -67,7 +69,7 @@ export function parseScript(text: string): Op[] {
       const n = num(a, line);
       ops.push({ kind: 'edit', run: w => { w.time.day += n; } });
     } else if (cmd === 'calm') { const on = a !== 'off'; ops.push({ kind: 'edit', run: w => { w.monsters.calm = on; } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, face, tp, calm, area, day)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, face, tp, calm, area, day)`);
   }
   return ops;
 }
