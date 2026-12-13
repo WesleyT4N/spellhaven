@@ -4,8 +4,9 @@
 usage: python3 scripts/title.py        (needs Pillow)
 
 The logo is a hanging wooden inn sign with a glowing rune ring behind it. The game's name is hand-lettered: each letter is
-a few brush strokes written out below, with a big capital, thick stems, thin joins and curled feet, filled like candlelight (cream through
-honey to amber), inked in dark brown with a warm glow on the wood. Two lit lanterns hang under it, ivy grows over its
+a few brush strokes written out below, with a big capital, thick stems, thin joins, curled feet, a swirl on the S and a spiral on the n, and
+four-point stars among them. They are filled from candle cream through gold to rose and orchid, inked, and ringed
+with lilac and violet spell-light. shine.png is the letters alone in white, for the shimmer that sweeps over them. Two lit lanterns hang under it, ivy grows over its
 corners and a cat sleeps on top. The smoke sheet is four 12px frames of a chimney puff. The sparkle sheet is four frames of a four-point
 star, 11px cells, used for the twinkles on the logo and the fireflies over the town.
 """
@@ -21,6 +22,7 @@ VIOLET, DEEP, LILAC, CYAN = (124, 92, 214), (60, 40, 130), (196, 170, 255), (150
 WOOD, WOOD_D, WOOD_L = (104, 66, 46), (70, 42, 32), (146, 98, 62)
 IRON = (96, 96, 120)
 HONEY, EMBER, BARK = (255, 208, 112), (214, 112, 56), (52, 28, 22)
+ROSE, ORCHID, SPELL_INK = (255, 168, 170), (206, 140, 232), (36, 20, 64)
 LEAF, LEAF_D, LEAF_L = (74, 142, 78), (40, 92, 62), (132, 190, 98)
 FUR, FUR_D = (232, 150, 84), (176, 96, 56)
 
@@ -97,7 +99,8 @@ FLAG = lambda x, y: [((x - 6, y - 2.5), (x - 3, y), (x - 1, y + 1), (x, y - 1), 
 ARCH = lambda x: [((x, 19), (x + 7, 33), (x + 22, 34), (x + 22, 17), F, T), ((x + 22, 17), (x + 22, 3), T, T)] + CURL(x + 22)
 LETTERS = {
     'S': (40, [((33, 45), (30, 62), (5, 61), (6, 44), F, T), ((6, 44), (8, 29), (35, 33), (34, 14), T, T + 0.6),
-               ((34, 14), (33, -5), (8, -4), (5, 12), T + 0.6, F), ((33, 45), (33, 45), T, T), ((5, 12), (5, 12), T - 0.4, T - 0.4)]),
+               ((34, 14), (33, -5), (8, -4), (5, 12), T + 0.6, F), ((33, 45), (33, 45), T, T),
+               ((5, 12), (-6, 22), (-10, 6), (-2, 4), M, F), ((-2, 4), (2, 3), (3, 8), (0, 9), F, F)]),
     'p': (33, FLAG(5, 30) + [((5, 30), (5, -17), T, T), ((0, -18), (11, -18), F, F),
                ((5, 22), (12, 35), (29, 32), (28, 14), F, T), ((28, 14), (27, -3), (13, -4), (6, 5), T, F)]),
     'e': (31, [((6, 15), (27, 18), F, M), ((27, 18), (28, 35), (4, 37), (4, 15), M, T), ((4, 15), (4, -5), (22, -4), (28, 7), T, F)]),
@@ -106,7 +109,8 @@ LETTERS = {
     'h': (37, FLAG(5, 56) + [((5, 56), (5, 0), T, T), ((0, 0), (11, 0), F, F)] + ARCH(5)),
     'a': (37, [((25, 23), (21, 35), (3, 35), (4, 14), F, T), ((4, 14), (5, -5), (21, -3), (26, 10), T, F), ((27, 31), (27, 3), T, T)] + CURL(27)),
     'v': (32, [((-1, 30), (8, 30), F, F), ((3, 30), (15, 1), T, M), ((15, 1), (28, 30), F, M), ((23, 30), (32, 31), F, F)]),
-    'n': (37, FLAG(5, 30) + [((5, 30), (5, 0), T, T), ((0, 0), (11, 0), F, F)] + ARCH(5)),
+    'n': (37, FLAG(5, 30) + [((5, 30), (5, 0), T, T), ((0, 0), (11, 0), F, F), ((5, 19), (12, 33), (27, 34), (27, 17), F, T), ((27, 17), (27, 3), T, T),
+               ((27, 3), (27, -8), (46, -8), (49, 5), T, F + 0.6), ((49, 5), (51, 17), (38, 19), (39, 9), F + 0.6, F - 0.4)]),
 }
 # the word, with how far each letter is nudged up or down so the line is not ruler-straight
 WORD = [('S', 0), ('p', 1), ('e', -1), ('l', 0), ('L', 1), ('h', 0), ('a', -1), ('v', 1), ('e', 0), ('n', -1)]
@@ -140,6 +144,11 @@ def lettering():
         x += w + 5
     img = img.point(lambda v: 255 if v >= 128 else 0)
     return img.crop(img.getbbox())
+
+
+def spark4(d, x, y, r, value=255):
+    """A four-point star on a mask."""
+    d.polygon((x, y - r, x + 1.2, y - 1.2, x + r, y, x + 1.2, y + 1.2, x, y + r, x - 1.2, y + 1.2, x - r, y, x - 1.2, y - 1.2), fill=value)
 
 
 def logo():
@@ -183,8 +192,16 @@ def logo():
 
     # the letters, glowing on the wood
     mm = Image.new('L', S, 0); mm.paste(m, (padx, top + 9))
-    out = stack(S, ring, sign, layer(S, grow(mm, 3), (132, 72, 40)), layer(S, grow(mm, 2), EMBER), layer(S, grow(mm, 1), BARK, 0, 2),
-                layer(S, grow(mm, 1), BARK), fill(mm, [(0, CREAM), (0.3, GOLD), (0.7, HONEY), (1, AMBER)], 6))
+    # magic in the letters: a star above the v, one riding the S's curl, one at the end of the n's spiral, and
+    # a tiny one cut out of the S's belly
+    md = ImageDraw.Draw(mm)
+    lx0 = padx
+    spark4(md, lx0 + 258, top + 16, 6); spark4(md, lx0 + 8, top + 22, 4); spark4(md, lx0 + m.width - 8, top + 22, 5)
+    spark4(md, lx0 + 34, top + 52, 3, 0)
+    out = stack(S, ring, sign, layer(S, grow(mm, 5), (58, 34, 92)), layer(S, grow(mm, 4), DEEP), layer(S, grow(mm, 3), VIOLET), layer(S, grow(mm, 2), LILAC),
+                layer(S, grow(mm, 1), SPELL_INK, 0, 2), layer(S, grow(mm, 1), SPELL_INK),
+                fill(mm, [(0, CREAM), (0.25, GOLD), (0.6, HONEY), (0.82, ROSE), (1, ORCHID)], 7))
+    Image.composite(Image.new('RGBA', S, CREAM + (255,)), Image.new('RGBA', S, (0, 0, 0, 0)), mm).save(OUT / 'shine.png')
     d = ImageDraw.Draw(out)
     # two lit lanterns under the corners, each in a soft pool of light
     glow = Image.new('RGBA', S, (0, 0, 0, 0))

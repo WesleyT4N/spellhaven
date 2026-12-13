@@ -15,7 +15,7 @@ import { loadGame, saveGame, savesKept } from './saving';
 import { setScene, type Scene } from './scene';
 import { label, type Rect } from './ui';
 
-const LOGO = 'ui/title/logo.png', SPARKLE = 'ui/title/sparkle.png', SMOKE = 'ui/title/smoke.png';
+const LOGO = 'ui/title/logo.png', SHINE = 'ui/title/shine.png', SPARKLE = 'ui/title/sparkle.png', SMOKE = 'ui/title/smoke.png';
 /** The smoke sheet: four 12px frames of a puff, thinning out. */
 const PUFF = 12, PUFF_STEPS = 200, PUFF_EVERY = 66;
 /** The sparkle sheet: four frames of an 11px star, small to big and back. */
@@ -26,7 +26,7 @@ const NIGHT = 21.25 * 60;
 const DRIFT_STEPS = 60 * 80;
 const FIREFLIES = 18;
 /** Where the logo twinkles, from its top-left corner. */
-const TWINKLES: Array<[x: number, y: number]> = [[52, 58], [184, 22], [222, 22], [150, 50], [366, 84], [200, 160], [120, 126], [28, 158], [378, 158]];
+const TWINKLES: Array<[x: number, y: number]> = [[284, 50], [34, 56], [394, 60], [150, 48], [210, 44], [96, 96], [330, 100], [28, 150], [398, 150], [214, 160]];
 
 export class TitleScene implements Scene {
   /** The town drawn behind the menu. Not the player's game: never stepped, never saved. */
@@ -134,6 +134,18 @@ export class TitleScene implements Scene {
     const logo = assetImage(LOGO), lw = logo?.width ?? 0;
     const lx = mid - Math.round(lw / 2), ly = 16 + Math.round(Math.sin(t / 70) * 2);
     sprite(c, LOGO, lx, ly);
+    // a shimmer crosses the letters now and then: a slanted band of the letters-only sheet, brightest in its middle
+    const sweep = t % 300, lh = logo?.height ?? 0;
+    if (sweep < 90) {
+      const at = -30 + (lw + 60) * sweep / 90;
+      for (let y = 0; y < lh; y += 4) for (const [dx, w, a] of [[-10, 6, 0.25], [-4, 8, 0.6], [4, 6, 0.25]] as const) {
+        const x = Math.round(at + dx - y * 0.35);
+        if (x < 0 || x + w > lw) continue;
+        c.globalAlpha = a;
+        cell(c, SHINE, x, y, w, 4, lx + x, ly + y);
+      }
+      c.globalAlpha = 1;
+    }
     TWINKLES.forEach(([x, y], i) => {
       const at = (t + i * 47) % 280;
       if (at < 32) this.spark(c, Math.floor(at / 8), lx + x, ly + y);
