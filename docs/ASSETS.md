@@ -4,7 +4,7 @@ What art and audio is in the repo, where it came from, and what is still a place
 
 | Folder | What | Status |
 | --- | --- | --- |
-| `assets/characters/mage/` | The mage: `idle.png` (8 directions, 48px), `walk.png` and `cast.png` (8 rows of 6 frames, 64px cells), `mage.json` (layout) | Final look. The cast clip has a small flame baked into the hand, which will clash with non-fire runes. No idle animation yet. |
+| `assets/characters/mage/` | The mage: `idle.png` (8 directions, 48px), `walk.png` and `cast.png` (8 rows of 6 frames, 64px cells), `dodge.png` (the dodge step, 8 rows of 4 frames, 64px cells), `mage.json` (layout) | Final look. The cast clip has a small flame baked into the hand, which will clash with non-fire runes. No idle animation yet. |
 | `assets/villagers/` | The starting five, facing south only: Maren, Tobin, Isolde, Wick, Old Fen | One frame each. No other directions or animations yet. |
 | `assets/monsters/` | Bramble Imp, Capling, Lantern Shade, facing south only | The three monsters are confirmed. One frame each, standing still. |
 | `assets/tiles/` | Four 16-tile terrain atlases (32px): dirt, cobble, water, forest floor, each blended with grass | Built by `scripts/tiles.py` from the previews in `art-src/tiles/`. Four tiles per atlas are derived, see below. |
@@ -93,7 +93,7 @@ All in the flow `kIqzHoYzVJDHQNH1greC` ("Game sound set"). Generation ids:
 
 ## PixelLab ids
 
-- Mage (final look, 8 directions): character `c48ffc83-a9c7-4810-b610-631bc2b2dbfa`. Walk animation group `0ce90d18-27ae-4c11-9f91-73c09eb749ff`, cast `b5a5d6a3-a60d-4e26-834a-0d9a49c96448`.
+- Mage (final look, 8 directions): character `c48ffc83-a9c7-4810-b610-631bc2b2dbfa`. Walk animation group `0ce90d18-27ae-4c11-9f91-73c09eb749ff`, cast `b5a5d6a3-a60d-4e26-834a-0d9a49c96448`, dodge step (custom v3 animation, 4 frames) `591b634e-c716-4e24-b52e-37c231d8eddb`.
 - Style anchor for new characters: `ebcc969e-b18a-47dd-9d53-44b9c17c3d48`.
 - Villagers: Maren `b409a1a7-3382-4249-9e13-8bbd3d3d9d71`, Tobin `d4c82b14-011f-4906-8485-25342f382d5f`, Isolde `d5332704-d5b6-412d-87f6-30208216fced`, Wick `d2c76e2f-f8c7-4e9f-be1e-40865d82916a`, Old Fen `e0fadc78-3a7f-4bcf-9a3e-6fe42ffe3d88`.
 - Monsters: Bramble Imp `d50b2077-064a-4837-b50d-f7988bddc54f`, Capling `62714706-3f46-44b9-a72c-3331540627da`, Lantern Shade `5d6a157d-3350-472d-b2e8-448bd24997c7`.

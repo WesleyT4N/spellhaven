@@ -5,7 +5,7 @@
 //   npm run drive -- "tp 31 9; face n; cast; wait 30; shot fireball; wait 60; state"
 //   npm run drive -- --seed 7 --size 960x576 "pause; shot paused; ui confirm; debug; shot debug"
 //
-// On top of the script language in src/dev/script.ts (walk, wait, cast, rune, interact, face, tp, area, day), the driver adds:
+// On top of the script language in src/dev/script.ts (walk, wait, cast, dodge, rune, interact, face, tp, area, day), the driver adds:
 //   shot <name>      save shots/<name>.png (the game canvas)
 //   state            print one line saying where the game is
 //   map              print the area as text
