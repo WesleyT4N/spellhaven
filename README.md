@@ -13,7 +13,7 @@ npm install
 npm run dev        # then open the address it prints
 ```
 
-Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water sprinkle, heal) and cast it with Space. E interacts with what is in front of the mage (nothing answers yet) and Esc pauses. On a touch screen, drag on the left half to walk and tap the right half to cast; picking a spell, interacting and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events.
+Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water sprinkle, heal) and cast it with Space. Shift is a short dodge roll the way you are heading. E interacts with what is in front of the mage (nothing answers yet) and Esc pauses. On a touch screen, drag on the left half to walk and tap the right half to cast; picking a spell, rolling, interacting and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events.
 
 | Command | What it does |
 | --- | --- |

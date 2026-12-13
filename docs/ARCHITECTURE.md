@@ -1,6 +1,6 @@
 # Runestead architecture
 
-How the game is put together, one section per system. Describes `main` at ff03a81 (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 7f86f89 (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -134,7 +134,7 @@ The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide 
 | Part of the World | Holds today | Type lives in |
 | --- | --- | --- |
 | `version`, `step`, `rng` | Save version, steps played, the random number state | `world.ts`, `rng.ts` |
-| `mage` | An actor plus the area he is in, mana, and the cast in progress | `mage.ts` |
+| `mage` | An actor plus the area he is in, his velocity, the roll's rest counter, mana, and the cast in progress | `mage.ts` |
 | `areas[id]` | Per area: the villagers and monsters standing there, and a per-prop state record nothing writes yet | `world.ts` (`AreaState`) |
 | `spells` | The selected stand-in spell and the shots in flight | `spells.ts` |
 | `progress`, `bag` | Gold, XP, unlock flags; item counts | `progress.ts`, `bag.ts` |
@@ -149,7 +149,7 @@ The camera, the effects that are playing and which overlay is open are not in th
 flowchart TD
   i["Intent for this step"] --> t
   t["stepTime<br/>the clock (does nothing yet)"] --> r["readRunes<br/>rune keys pick a stand-in spell"]
-  r --> m["stepMage<br/>walk, start or finish a cast"]
+  r --> m["stepMage<br/>walk with easing, roll, start or finish a cast"]
   m --> s["stepSpells<br/>finished casts go off, shots move and land"]
   s --> v["stepVillagers, stepMonsters, stepDefense<br/>(do nothing yet)"]
   v --> x["stepInteract<br/>what the interact key reached"]
@@ -172,6 +172,7 @@ Only the area the mage is in is stepped. Rules must use the World's own random n
 | `shot-burst` | A shot lands on something or runs out of range |
 | `effect-landed` | An effect reaches an actor, a prop or a tile, whatever it then does |
 | `actor-hurt`, `actor-healed`, `actor-died` | An effect changed an actor's HP |
+| `roll-start` | The mage begins a dodge roll |
 | `interact` | The interact key reached an actor or a usable prop |
 | `area-changed` | The mage walked through an exit |
 | `granted` | `grant()` paid out a reward |
@@ -199,23 +200,39 @@ A `Prop` is something that stands still: a sprite, the point where it meets the 
 
 ## Actors and the mage
 
-`src/game/actors.ts`. The mage, villagers and monsters are all an `Actor`: an id, a kind, a team, the data-table row it came from, a position, a facing (8 directions), a state with a step counter, HP, and the feet box it stands on. Spells, collision and drawing treat them alike. `hurt` and `mend` are the only way HP changes and keep it between zero and the maximum. An actor at zero HP is dead, stops blocking, and is removed from its area at the end of the step.
+`src/game/actors.ts`. The mage, villagers and monsters are all an `Actor`: an id, a kind, a team, the data-table row it came from, a position, a facing (8 directions), a state with a step counter, HP, an `invuln` counter, and the feet box it stands on. Spells, collision and drawing treat them alike. `hurt` and `mend` are the only way HP changes and keep it between zero and the maximum. While an actor's `invuln` is above zero, `landEffect` lands no damage on it; whoever sets the counter counts it down (`stepMage` does for the mage, nothing does yet for anyone else). An actor at zero HP is dead, stops blocking, and is removed from its area at the end of the step.
 
 Villagers are placed at their daytime spots by `villagers.ts` and monsters on spawn points by `monsters.ts`, both from the tables in `data/`. They stand still.
 
-`src/game/mage.ts` adds the area he is in, mana, and the cast in progress.
+`src/game/mage.ts` adds the area he is in, a velocity (`vx`, `vy`, map pixels per step), the roll's rest counter, mana, and the cast in progress.
 
 ```mermaid
 stateDiagram-v2
   [*] --> idle
   idle --> walk: direction held
-  walk --> idle: released
+  walk --> idle: released (he slides to a stop)
   idle --> cast: cast pressed (cast-start)
   walk --> cast: cast pressed (cast-start)
   cast --> idle: after the spell's castSteps (cast-end)
+  idle --> roll: roll pressed and rested (roll-start)
+  walk --> roll: roll pressed and rested (roll-start)
+  roll --> idle: after ROLL_STEPS
 ```
 
-A diagonal covers the same ground per second as a straight line. A cast roots the mage for the spell row's `castSteps` (36 steps for all three stand-ins, the 6-frame clip at 10 fps). The design has since decided he should walk slowly while casting; that change belongs with the rune system. Nothing spends mana or hurts the mage yet, so both bars stay full. The sheets are described by `assets/characters/mage/mage.json` and drawn by `PlayScene.drawMage`.
+**Walking has momentum.** `steer(world, intent, topSpeed, turn)` is the one way the mage walks. Each step it moves his velocity toward the held direction at `topSpeed` (or toward zero when nothing is held) by a fixed amount, in a straight line, then moves him by that velocity. He reaches `WALK_SPEED` (96 px/s) in `ACCEL_STEPS` (6) and slides to a stop in `STOP_STEPS` (7), so starts, stops and turns are eased and a reversal passes through a standstill. A diagonal tops out at the same speed as a straight line. He faces the held direction at once (unless `turn` is false). `state` follows the keys, not the velocity: he is `idle` as soon as the direction is released, while he is still sliding. Anything that should slow his walk calls `steer` with a lower top speed.
+
+```mermaid
+flowchart LR
+  intent["Intent x, y"] --> target["target velocity<br/>direction x topSpeed, or zero"]
+  target --> ease["steer: velocity closes on the target<br/>by at most one step of acceleration"]
+  roll["roll: velocity = facing x rollSpeed(t)"] --> move
+  ease --> move["moveMage: moveActor in pieces of 2px or less"]
+  move --> hit["an axis that hits something<br/>loses its speed, the other slides on"]
+```
+
+**The dodge roll.** Roll (Shift) starts an 18-step roll (`ROLL_STEPS`, 0.3 s) in the held direction, or the way he faces when nothing is held. The direction is locked, and his speed follows `rollSpeed(t)`: 300 px/s on the first step, easing in a straight line down to walking speed on the last, a little under two tiles in all. He then comes out at a walk and steers as usual. For the first `ROLL_INVULN` steps (12, 0.2 s) his `invuln` is set, so no damage lands on him. He cannot roll again until `ROLL_REST` steps (30, 0.5 s) after a roll ends (`rollCd`), cannot roll during a cast, and a cast pressed during a roll is ignored. A fast move is made in pieces of 2px or less, so a roll stops flush against a wall and cannot skip past anything. With no HP left he does nothing. All the numbers are placeholders picked for feel. There is no roll animation yet: `PlayScene.drawMage` plays the walk clip at double speed with two fading copies behind him as a stand-in. Touch has no roll button yet.
+
+A cast stops him dead and roots him for the spell row's `castSteps` (36 steps for all three stand-ins, the 6-frame clip at 10 fps). The design has since decided he should walk slowly while casting; that change belongs with the rune system and will go through `steer`. Nothing spends mana or hurts the mage yet, so both bars stay full. The sheets are described by `assets/characters/mage/mage.json` and drawn by `PlayScene.drawMage`.
 
 ## Spells and the effect pipeline
 
@@ -277,6 +294,7 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | --- | --- | --- |
 | Walk | WASD or arrow keys | Drag on the left half: a stick appears under the thumb and snaps to 8 directions |
 | Cast | Space | Tap the right half |
+| Dodge roll | Shift (either) | Not in yet |
 | Rune slots (pick a stand-in spell for now) | 1, 2, 3, 4 | Not in yet |
 | Interact | E | Not in yet |
 | Quick items, saved combination | Q and F, R. In the `Intent`, read by nothing yet | Not in yet |
@@ -339,7 +357,7 @@ A new event is one line in the `GameEvent` union. A new overlay is one file in `
 
 ## Verification tools
 
-Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `rune <n>`, `interact`, and the edits `face <dir>` and `tp <tx> <ty>`. Sixty steps are one second.
+Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `roll`, `rune <n>`, `interact`, and the edits `face <dir>` and `tp <tx> <ty>`. Sixty steps are one second.
 
 ```mermaid
 flowchart LR
@@ -385,22 +403,24 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | Test | Checks |
 | --- | --- |
 | `tests/area.ts` | For every area: each tile has art and touches one non-grass terrain, the start, spawns and exits are standable, solid props block. Actors block each other and the dead do not, sliding, exit strips |
-| `tests/mage.ts` | Walk speed straight and diagonal, facing, the cast root and its two events, sliding along the well, a villager in the way |
+| `tests/mage.ts` | Easing up to walk speed, sliding to a stop, eased turns, the same top speed on a diagonal, facing, the cast root and its two events, sliding along the well, a villager in the way. The roll: its event, distance, locked direction, rest time, invulnerable window, no roll out of a cast, stopping flush at a wall, and nothing at zero HP |
 | `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
 | `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files) |
 | `tests/properties.ts` | Property tests, below |
-| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, real key presses walk and pause |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, real key presses walk, roll and pause |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
 
 | Property | Over |
 | --- | --- |
-| The world stays sound: the mage is never inside anything, never moves faster than a walk, a cast roots him, HP and mana stay in their bars, no dead actor is left standing, no shot leaves the map | Random sessions of presses |
+| The world stays sound: the mage is never inside anything, never moves faster than a walk unless rolling and never faster than a roll, his velocity never snaps while walking, a roll runs its full length and is reported once, a cast roots him, HP and mana stay in their bars, no dead actor is left standing, no shot leaves the map | Random sessions of presses |
 | The same seed and the same presses give the same game | Random sessions |
 | A World saved and loaded at any step plays on identically, and holds nothing JSON cannot | Random sessions and cut points |
 | Every cast that starts goes off exactly once, exactly its cast time later | Random sessions |
 | A standable point is on the map, out of water and clear of props. A move goes all the way or not at all on each axis and never ends somewhere unstandable. Two actors never overlap | Random points and moves in the town |
+| A roll from any spot, in any direction, at any run-up speed and with anything held never ends a step inside something, never goes further than its speed curve, and never passes through ground he could not stand on | Random spots, facings and held directions |
+| No damage of any size or tag lands on the mage in the first part of a roll, and the same hit lands once the window has passed | Random moments, amounts and tags |
 | A shot fired from anywhere bursts exactly once, within its range, and lands an effect only if it hit something | Random spots and facings |
 | HP never leaves its bar, `hurt` and `mend` report exactly what changed, the dead stay dead. Damage only crosses teams, healing does not, each death is reported once, and the hurt and healed events add up to the HP | Random amounts and random effects |
 | Effects always show a frame their sheet has. Random numbers stay in range and replay from their seed. The bag never goes below nothing and matches a simple model | Random inputs |

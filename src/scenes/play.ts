@@ -122,6 +122,16 @@ export class PlayScene implements Scene {
       cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
       return;
     }
+    if (m.state === 'roll') {
+      // stand-in until there is a roll animation: the walk clip at double speed, with two fading copies behind him
+      const frame = Math.floor(m.t * s.walk.fps * 2 / STEP_HZ) % s.walk.frames;
+      for (const [back, alpha] of [[5, 0.2], [2.5, 0.4], [0, 1]]) {
+        c.globalAlpha = alpha;
+        cell(c, s.walk.sheet, frame * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x - m.vx * back, y - m.vy * back);
+      }
+      c.globalAlpha = 1;
+      return;
+    }
     const clip = s[m.state];
     const frame = Math.floor(m.t * clip.fps / STEP_HZ) % clip.frames;
     cell(c, clip.sheet, frame * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);

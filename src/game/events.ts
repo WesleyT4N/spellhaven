@@ -20,6 +20,7 @@ export type GameEvent =
   | { type: 'actor-died'; actor: string; kind: ActorKind; row: string; source: string; x: number; y: number }
   // the world
   | { type: 'interact'; target: Target; use: string }
+  | { type: 'roll-start'; actor: string; x: number; y: number; dir: Dir }
   | { type: 'area-changed'; from: string; to: string }
   | { type: 'granted'; reward: Reward };
   // runes and spells (stream A)
