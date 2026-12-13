@@ -44,7 +44,7 @@ tower.props = [
   ...edges(),
   // the alchemy bench, against the wall on the left. Its sprite follows whether it has been repaired (scenes/towerView.ts)
   prop('bench', 'bench', 100, 88, 64, 64, 58, { halfW: 27, up: 16, down: 2 }, 'bench'),
-  prop('shelf', 'bookshelf', 164, 70, 48, 64, 62, { halfW: 21, up: 8, down: 2 }),
+  prop('shelf', 'bookshelf', 188, 84, 48, 64, 62, { halfW: 17, up: 8, down: 2 }),
   // the bed, on the right. Sleeping in it arrives with the day loop
   prop('bed', 'bed', 208, 172, 48, 64, 62, { halfW: 21, up: 50, down: 0 }, 'bed'),
   // the mat inside the door: flat on the floor, so its ground line is its top edge and anyone on it draws over it

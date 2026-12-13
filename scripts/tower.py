@@ -5,7 +5,7 @@ usage: python3 scripts/tower.py        (needs Pillow)
 
 - assets/tiles/planks.png: the floor atlas (all 16 cells the one plank tile). It lies under the room's picture.
 - assets/props/tower-room.png: the whole round room as one picture (288x256): a round plank floor, the curved brick
-  wall behind it with two windows, and dark outside.
+  wall behind it with one window, and dark outside.
 - assets/characters/mage/consume.png: the eating and drinking clip, from PixelLab's rows (one direction per row,
   56px frames with the still reference frame first) cut into the mage's 64px cells.
 - assets/fx/: bubbles and a glint for the bench, dust for the repair, and the marks over the mage when he eats or
@@ -44,7 +44,7 @@ def planks() -> None:
 # The round room. These numbers are mirrored in src/game/areas/tower.ts.
 ROOM_W, ROOM_H = 288, 256
 CX, CY, R = 144, 152, 100
-WALL_H = 40
+WALL_H = 48
 
 
 def room() -> None:
@@ -84,14 +84,44 @@ def room() -> None:
                 px[x, y] = (96, 84, 110, 255) if inside(x, y, R + 5) else (58, 48, 70, 255)
             if (edge and y >= CY) or top or (y < CY and not inside(x, y) and inside(x, y + 1)):
                 px[x, y] = INK
-    for wx in (CX - 62, CX + 62):
-        lift_y = CY - int(math.sqrt(R * R - (wx - CX) ** 2))
-        out.alpha_composite(window.crop((0, 0, window.width, 34)), (wx - window.width // 2, lift_y - WALL_H + 3))
+    # one window, in the middle of the back wall where the wall faces the room straight on, so it is drawn square
+    pane = window.crop(window.getbbox())
+    out.alpha_composite(pane, (CX - pane.width // 2, CY - R - WALL_H + 3))
     # the doorway at the bottom: a gap in the edge with a stone step
     for y in range(CY + R - 6, ROOM_H):
         for x in range(CX - 18, CX + 18):
             px[x, y] = pp[x % 32, y % 32] if abs(x - CX) < 16 else INK
     out.save(ROOT / 'assets' / 'props' / 'tower-room.png')
+
+
+def broken_bench() -> None:
+    """The bench before it is mended, made from the mended one so both stand the same way: bottles gone, a split top, dust and a cobweb."""
+    im = Image.open(ROOT / 'assets' / 'props' / 'bench.png').convert('RGBA')
+    px = im.load()
+    for y in range(24):
+        for x in range(28, 64):
+            px[x, y] = (0, 0, 0, 0)  # the bottles
+    for y in range(64):
+        for x in range(64):
+            r, g, b, a = px[x, y]
+            if a and (r, g, b) != INK[:3]:
+                grey = (r + g + b) // 3
+                px[x, y] = (int(r * 0.6 + grey * 0.3 + 10), int(g * 0.6 + grey * 0.3 + 10), int(b * 0.6 + grey * 0.3 + 14), 255)
+    # a split through the top, with a bite out of the front edge
+    for x, y in ((38, 24), (38, 25), (37, 26), (37, 27), (36, 28), (37, 29), (37, 30), (38, 31), (38, 32), (36, 31), (36, 32), (37, 31), (37, 32)):
+        px[x, y] = INK
+    for x in range(36, 39):
+        px[x, 32] = (0, 0, 0, 0)
+    # a cobweb in the corner under the top, and one strand down to the shelf
+    web = (201, 188, 196, 255)
+    for i in range(9):
+        px[52 - i, 34 + i] = web
+    for i in range(0, 9, 2):
+        px[52 - i, 34] = web
+        px[52, 34 + i] = web
+    for i in range(5):
+        px[49 - i // 2, 36 + i] = web
+    im.save(ROOT / 'assets' / 'props' / 'bench-broken.png')
 
 
 def consume() -> None:
@@ -245,6 +275,7 @@ def effects() -> None:
 if __name__ == '__main__':
     planks()
     room()
+    broken_bench()
     consume()
     effects()
     print('wrote the plank atlas, the tower room, the consume clip and six effect sheets')

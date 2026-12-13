@@ -12,7 +12,7 @@ import { drawFrame } from './worldFx';
 export const benchSprite = (world: World): string => canBrew(world) ? 'props/bench.png' : 'props/bench-broken.png';
 
 /** Where the cauldron sits on the bench sprite, measured from the bench's base point. */
-export const CAULDRON = { x: -11, y: -40 };
+export const CAULDRON = { x: -14, y: -42 };
 
 /** Over the bench, in map pixels: steam and bubbles while it brews, a sparkle when the potion is ready. */
 export function drawBench(c: Ctx, world: World): void {
