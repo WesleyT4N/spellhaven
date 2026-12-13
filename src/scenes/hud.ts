@@ -27,18 +27,15 @@ const MENU_GAP = 40;
 const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - i) * MENU_GAP;
 const MENU_Y = H - 56;
 const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ? 24 : 14);
-/** The play keys, bottom left with a keyboard: walk, cast, dodge, use and mute, drawn the same way. The row ends
- *  left of the rune bar on the narrowest screen (4:3, 512 wide). */
+/** The play keys, bottom left with a keyboard: walk, cast, dodge, use and mute. They are hints and not menus, so
+ *  they are quieter than the menu buttons: a column of bare glyphs, each with its keycap to the right, faded. */
 const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
   { sprite: 'key_walk', key: 'WASD' }, { sprite: 'key_cast', key: 'Space' }, { sprite: 'key_dodge', key: 'Shift' },
   { sprite: 'key_use', key: 'E' }, { sprite: 'key_mute', key: 'M' },
 ];
-const PLAY_GAP = 34;
-const playX = (i: number): number => 8 + i * PLAY_GAP;
-/** Every key button with where it is drawn. */
-const keyButtons = (): Array<{ sprite: string; key: string; x: number }> => [
-  ...PLAY_KEYS.map((k, i) => ({ ...k, x: playX(i) })), ...MENU_KEYS.map((k, i) => ({ ...k, x: menuX(i) })),
-];
+const PLAY_GAP = 21, PLAY_ALPHA = 0.7, PLAY_X = 8;
+/** The top of a play key's row: the last row sits at the bottom of the screen. */
+const playY = (i: number): number => H - 8 - (PLAY_KEYS.length - i) * PLAY_GAP;
 
 export function drawHud(c: Ctx, world: World): void {
   const m = world.mage, s = world.spells;
@@ -63,11 +60,18 @@ export function drawHud(c: Ctx, world: World): void {
   }
 
   if (!touchActive()) {
-    for (const b of keyButtons()) {
-      const w = keycapW(b.key);
-      icon(c, b.sprite, b.x, MENU_Y);
-      panel(c, 'keycap', { x: b.x + 15 - w / 2, y: MENU_Y + 34, w, h: 12 });
-    }
+    MENU_KEYS.forEach((m, i) => {
+      const x = menuX(i), w = keycapW(m.key);
+      icon(c, m.sprite, x, MENU_Y);
+      panel(c, 'keycap', { x: x + 15 - w / 2, y: MENU_Y + 34, w, h: 12 });
+    });
+    c.globalAlpha = PLAY_ALPHA;
+    PLAY_KEYS.forEach((k, i) => {
+      const w = keycapW(k.key);
+      icon(c, k.sprite, PLAY_X, playY(i));
+      panel(c, 'keycap', { x: PLAY_X + 26, y: playY(i) + 5, w, h: 12 });
+    });
+    c.globalAlpha = 1;
     return;
   }
   // touch controls: the walk stick bottom left, the cast button bottom right with the dodge button beside it
@@ -93,5 +97,8 @@ export function drawHudText(c: Ctx, world: World): void {
   }
   // the rune keys, and the key on each menu button's keycap
   RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
-  for (const b of keyButtons()) label(c, b.key, b.x + 15.5, MENU_Y + 43, { size: 12, align: 'center' });
+  MENU_KEYS.forEach((m, i) => label(c, m.key, menuX(i) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
+  c.globalAlpha = PLAY_ALPHA;
+  PLAY_KEYS.forEach((k, i) => label(c, k.key, PLAY_X + 26 + keycapW(k.key) / 2 + 0.5, playY(i) + 14, { size: 12, align: 'center' }));
+  c.globalAlpha = 1;
 }
