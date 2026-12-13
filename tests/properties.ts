@@ -494,11 +494,12 @@ check('what the mage learns is kept: each spell is discovered once, pays once, a
   headStart(w, s);
   const xp0 = w.progress.xp;
   const found: string[] = [];
-  let requestXp = 0; // a spell that lands on what a request is about (the lantern on the square) finishes it, which pays too
+  let requestXp = 0;
   for (const i of steps) {
     for (const e of stepWorld(w, i)) {
-      if (e.type === 'request-done') requestXp += e.reward.xp ?? 0;
       if (e.type === 'spell-discovered') { assert.ok(!found.includes(e.spell)); found.push(e.spell); }
+      // a spell cast in the right place can finish a request (Steam on Wick's lantern), which pays XP too
+      if (e.type === 'request-done') requestXp += e.reward.xp ?? 0;
       if (e.type === 'spell-cast') assert.ok(w.spells.known.includes(e.spell), 'a spell that has gone off is in the grimoire');
       if (e.type === 'rune-pressed') {
         assert.ok(runeKnown(w, RUNES.find(r => r.id === e.rune)!));
