@@ -1,6 +1,6 @@
 # Assets
 
-What art is in the repo, where it came from, and what is still a placeholder. The art style is Inkwell Cartoon (bold black outlines, flat colour); the UI is the wood and parchment kit. Characters, tiles and effects were made in PixelLab; props are PixelLab images with the Inkwell palette; the UI kit was drawn by code.
+What art and audio is in the repo, where it came from, and what is still a placeholder. The art style is Inkwell Cartoon (bold black outlines, flat colour); the UI is the wood and parchment kit. Characters, tiles and effects were made in PixelLab; props are PixelLab images with the Inkwell palette; the UI kit was drawn by code. Music and sound effects were generated with ElevenLabs.
 
 | Folder | What | Status |
 | --- | --- | --- |
@@ -12,14 +12,16 @@ What art is in the repo, where it came from, and what is still a placeholder. Th
 | `assets/ui/kit/`, `assets/ui/kit.json` | The 49-sprite wood and parchment UI kit, with sizes, 9-slice margins, colours and fonts | The style is decided. The rune names and icons (Ember, Tide, Root, Gale) are placeholders. |
 | `assets/ui/fonts/` | Jersey 10 and Silkscreen | SIL Open Font License. |
 | `assets/fx/` | Eight spell effect sheets with no character drawn in, and `effects.json` (frame size, count, columns, fps, loop, anchor point, layer): rune cast circle (ground and motes), staff glow, fireball shot and impact, water sprinkle, heal ring and plus | Drawn in the game by three stand-in spells. The staff glow is not used yet (its staff-tip position is only known for the south-facing mage), and the heal's green body outline is meant to be drawn by the engine and is not yet. |
+| `assets/audio/sfx/`, `assets/audio/sounds.json` | 23 sound effects (mono MP3, 0.1 to 1.4 seconds) and the table that names them: file, volume and an optional playback rate | First picks, chosen by Claude without being listened to by a person. See [Sound and music](#sound-and-music). |
+| `assets/audio/music/`, `assets/audio/music.json` | Four looping tracks (stereo MP3, 52 to 60 seconds) and their table: file, volume and loop points | First picks, as above. Only the town day track plays today. |
 | `docs/town-mock.png` | The art thread's town mock-up that the map layout is modelled on | Reference only. |
 
 ## How a build ships them
 
 ```mermaid
 flowchart LR
-  files["assets/**/*.png, *.ttf"] --> glob["src/assetUrls.ts<br/>(Vite import.meta.glob ?url)"]
-  meta["assets/**/*.json"] --> data["bundled as data<br/>(mage.json, effects.json, kit.json)"]
+  files["assets/**/*.png, *.ttf, *.mp3"] --> glob["src/assetUrls.ts<br/>(Vite import.meta.glob ?url)"]
+  meta["assets/**/*.json"] --> data["bundled as data<br/>(mage.json, effects.json, kit.json,<br/>sounds.json, music.json)"]
   glob --> reg["engine/assets.ts registry"]
   data --> reg
   reg -->|"npm run build / build:prod"| one["one index.html,<br/>assets packed in as data URLs"]
@@ -40,6 +42,53 @@ Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.t
 ## Derived terrain tiles
 
 PixelLab's full 16-tile sheets could not be downloaded when this was set up, only a 4 by 4 sample map of each tileset. That sample holds 12 of the 16 corner combinations. `scripts/tiles.py` makes the other four: two inner corners are mirror images of the two that exist, and the two diagonal tiles are stitched from quarters. The mirrored ones are used by the town map and look fine; the diagonals look rough, so the map avoids them (`tests/town.ts` checks). Swap in the real sheets when they can be downloaded.
+
+## Sound and music
+
+The design asks for cozy 16-bit fantasy music and punchy 16-bit RPG effects. Everything here was generated with ElevenLabs (sound effects with `eleven_text_to_sound_v3`, music with `eleven_music_v2_5`) on 2026-12-13, one take each, and is Claude's first pick: nobody has listened to them yet, so treat every one as a placeholder to refine. PixelLab's music and sound tools were the first choice but need a tier 2 subscription the account does not have.
+
+What was checked without ears: every file's length and level were measured, silent takes were regenerated (`interact` twice, `ui-open` and `coin` once), a transcription of each track found no sung or spoken words, and each track's loop was checked to sound the same after its end as after its start.
+
+`scripts/audio.py` (`npm run audio -- <folder>`) builds `assets/audio/` from the downloaded files. The downloads are not in the repo; they are in the project's shared folder under `sound/src/` (`sfx/` and `music/`), and each can be fetched again from ElevenLabs by its generation id. For an effect the script cuts the silence from both ends, raises the level to just under full scale and writes a mono 96 kbps MP3. For a track it finds a loop and writes a stereo 112 kbps MP3 with a second of lead-in and lead-out around the loop.
+
+| Track | Plays | Prompt, in short | Loop |
+| --- | --- | --- | --- |
+| `town-day` | In town by day (always, until the clock runs) | Cozy town theme: flute over harp arpeggios and pizzicato strings, bouncy bass, brushed percussion, 96 BPM | 50.0 s, between two moments where the track repeats itself |
+| `town-night` | In town from 8 PM to 6 AM. Not heard yet | Night lullaby: music box and celesta over a slow string pad and harp, 70 BPM, no drums | 58.3 s. The track never repeats, so nearly all of it loops with a 2.5 second cross-fade |
+| `forest` | In an area with the id `forest`. Not heard yet | Forest exploration: marimba and glockenspiel ostinato, clarinet melody, string pads, hand percussion, 104 BPM | 57.1 s, cross-faded as above |
+| `defense-night` | Nothing plays it yet (for the defense night) | Battle theme: staccato strings and timpani, brass lead, marching snare, 150 BPM | 51.2 s, between two moments where the track repeats itself |
+
+| Sound | Plays | Prompt, in short |
+| --- | --- | --- |
+| `cast-charge` | A cast begins | A soft rising shimmering hum |
+| `spell-fire` | A fire spell goes off | A short punchy whoosh of flame |
+| `spell-water` | A water spell goes off | A bright splash and sprinkle of droplets |
+| `spell-earth` | An earth spell goes off | A low rumble and a chunky thud of rock |
+| `spell-wind` | A wind or force spell goes off | A quick airy gust |
+| `spell-heal` | A healing spell goes off | A gentle rising chime of bells |
+| `impact-fire` | A fire shot bursts | A small crunchy burst of flame |
+| `hit` | An actor is hurt, or another shot bursts | A single punchy thwack |
+| `monster-die` | A monster dies | A quick descending poof |
+| `mage-hurt` | The mage is hurt (nothing hurts him yet) | A short low buzzing blip |
+| `footstep` | Every 18 steps of walking | A single soft footstep on grass |
+| `interact` | The interact key reaches something | One bright bubbly pop |
+| `area-change` | Walking into another area | A soft whoosh with a door creak |
+| `rune-select` | The selected spell changes | One glassy crystal ping |
+| `coin`, `pickup` | A reward with gold, with items | A two-note chime; a rising three-note blip |
+| `ui-open`, `ui-close` | A menu opens, or closes by cancel. One file: close plays it slower | A two-note descending synth blip |
+| `ui-move`, `ui-confirm` | The menu cursor moves; a menu closes by confirm | A tiny tick; a two-note rising chirp |
+| `request-done`, `day-start`, `talk`, `fizzle` | Nothing yet: for a finished request, a new morning, villager talk blips and a failed cast | A short fanfare; four soft bell notes; one short voice blip; a sad descending sputter |
+
+Known rough edges: `footstep` is 0.47 seconds long, which is long for a step; `mage-hurt`, `rune-select` and `area-change` came out very quiet and were raised a lot, so they may be noisy. Volumes in the two tables are guesses.
+
+### ElevenLabs ids
+
+All in the flow `kIqzHoYzVJDHQNH1greC` ("Game sound set"). Generation ids:
+
+- Music: town-day `z8ynjbmEthDNSp3WqnaY`, town-night `v4N8E3l0XPF3A40JhrZg`, forest `8lqEi7mkdwbKmm2pc5jN`, defense-night `ih6Zt9Q7RCxJ6zGoNBHz`.
+- Spells: cast-charge `72wRYSabj5JgwGAADuuY`, spell-fire `aLzEeydXnY4riXypifTe`, spell-water `kmcMMh7H18w8eiXBIqoz`, spell-earth `Kt36ZDLr6nyXYkQzyGkF`, spell-wind `ZnIZAdhpTcMY0MIos0hw`, spell-heal `gsQ8yjY7ibDQxmgzWhId`, impact-fire `CNkzIxJNUB28FlGLzsHR`, fizzle `GJmrdGlRrN4UhYpiTIEM`.
+- Actors and the world: hit `FCS1gvcWKzsRrA2e9hPC`, monster-die `9qHUqR6cXq9pbdw3xgz4`, mage-hurt `Oa9x95mClj6M67TUT9GF`, footstep `HAHnHWuyTFk48vSbORU8`, interact `TIAF5sSvbUs9ulTS5qDw`, area-change `3Q3ygJYS6fp9QjgT0oQw`, rune-select `szTJxcW5O2aWvcGcOL4L`, talk `8wlPQZV1JRWu4RL9ILnp`, day-start `kAF2AQL6QBozBxgfF2BH`.
+- Rewards and menus: coin `5z9x6F1G8YrthJ1mZHr5`, pickup `IMhAUU9lOBQDv3GM8HWt`, request-done `lnWBUBENPFpgywnU7xSR`, ui-open `igufjJrL7WZ9AbjgUUvh`, ui-move `6ncH7igTNSPQomiZzeEq`, ui-confirm `Y1Z9XFL01ckn0coE3r4P`.
 
 ## PixelLab ids
 

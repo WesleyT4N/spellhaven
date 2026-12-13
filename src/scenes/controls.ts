@@ -23,6 +23,8 @@ export interface Controls {
   pause: boolean;
   /** The dev overlay key was pressed. */
   debug: boolean;
+  /** The mute key was pressed. */
+  mute?: boolean;
 }
 
 const RUNE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
@@ -49,5 +51,6 @@ export function readControls(): Controls {
     },
     pause: wasPressed('Escape'),
     debug: wasPressed('Backquote'),
+    mute: wasPressed('KeyM'),
   };
 }

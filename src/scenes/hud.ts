@@ -34,5 +34,5 @@ export function drawHud(c: Ctx, world: World): void {
 
 export function drawHudText(c: Ctx): void {
   if (touchActive()) return;
-  label(c, 'WASD or arrows: walk     1 2 3: pick a spell     Space: cast     E: use     Esc: pause', view.w / 2, H - 9, { align: 'center', outline: true });
+  label(c, 'WASD or arrows: walk     1 2 3: pick a spell     Space: cast     E: use     Esc: pause     M: mute', view.w / 2, H - 9, { align: 'center', outline: true });
 }

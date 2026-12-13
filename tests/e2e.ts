@@ -1,6 +1,7 @@
-// The built game in a real (headless) browser: it boots without errors, draws, takes real key presses, and
-// plays out exactly as the same script does in Node. Needs `npm run build` first. Uses scripts/drive.ts.
+// The built game in a real (headless) browser: it boots without errors, draws, takes real key presses, plays
+// sound, and plays out exactly as the same script does in Node. Needs `npm run build` first. Uses scripts/drive.ts.
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { openGame } from '../scripts/drive';
 import { describe } from '../src/dev/ascii';
 import { play } from '../src/dev/script';
@@ -49,6 +50,13 @@ try {
   await game.run(`tap ${Math.round(w / 2)} 212`);
   assert.equal(await game.hook(r => r.overlays()), 0);
 
+  // sound: the script's sounds were asked for, but nothing can play before the player's first key press or touch
+  const quiet = await game.hook(r => r.audio());
+  assert.equal(quiet.running, false, 'no audio before a key press');
+  assert.equal(quiet.wanted, 'audio/music/town-day.mp3');
+  assert.ok(quiet.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
+  assert.ok(quiet.log.every((e: { heard: boolean }) => !e.heard));
+
   // real keys on the game's own clock: D walks east, Escape pauses and unpauses
   await game.hook(r => { r.reset(5); r.manual(false); });
   const x0 = await game.hook(r => r.world.mage.x);
@@ -62,6 +70,19 @@ try {
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('Escape');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+
+  // those key presses started the audio: every sound decoded, the town's music looping, a cast heard, and
+  // real signal reaching the output until the mute key silences it
+  await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return a.running && a.music === 'audio/music/town-day.mp3'; }, undefined, { timeout: 5000 });
+  const sfxFiles = readdirSync(new URL('../assets/audio/sfx/', import.meta.url)).length;
+  await game.page.waitForFunction(n => (window as any).runestead.audio().decoded >= n + 1, sfxFiles, { timeout: 5000 });
+  await game.page.keyboard.press('Space');
+  await game.page.waitForFunction(() => (window as any).runestead.audio().log.some((e: any) => e.path === 'audio/sfx/cast-charge.mp3' && e.heard), undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).runestead.audio().level > 0.02, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyM');
+  await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return a.muted && a.level === 0; }, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyM');
+  await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return !a.muted && a.level > 0.02; }, undefined, { timeout: 5000 });
 
   assert.deepEqual(game.errors, [], 'no page errors along the way');
   console.log('e2e ok');
