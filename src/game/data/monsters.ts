@@ -1,5 +1,7 @@
-// The monster table. Stream E owns it. The three monsters and their behaviors are decided; every number, and
-// what each one drops, is a placeholder.
+// The monster table. Stream E owns it. The three monsters and their behaviors are decided; every number, the tag
+// each one's hit carries and what each one drops are placeholders. How each behavior plays out is in ../monsters.ts.
+import type { Tag } from '../effects';
+
 export interface MonsterRow {
   id: string;
   name: string;
@@ -8,16 +10,38 @@ export interface MonsterRow {
   hp: number;
   /** Pixels per second. */
   speed: number;
-  /** chaser: fast, runs at the mage. spitter: attacks from range. brute: slow, hits hard. */
+  /** chaser: fast, runs at its target and lunges. spitter: lobs a glob from range. brute: slow, slams the ground. */
   behavior: 'chaser' | 'spitter' | 'brute';
-  /** HP one of its hits takes. */
+  /** HP one of its hits takes, and the tag the hit carries through the effect pipeline. */
   damage: number;
+  tag: Tag;
+  /** How close a target must come before it notices, in pixels. */
+  notice: number;
+  /** How close it gets before it winds up, in pixels (for the spitter, how far it spits). */
+  range: number;
+  /** How near the hit must land to hurt, in pixels: the lunge's reach, or the radius of a slam or a splat. */
+  radius: number;
+  /** Steps of wind-up (the warning before the hit), of the strike itself, and of rest afterwards. */
+  windup: number; strike: number; recover: number;
+  /** The lowest hit tier that staggers it and breaks its wind-up (0 light, 1 solid, 2 big). */
+  poise: number;
+  /** How far a hit knocks it back: 1 is normal, less is heavier. */
+  shove: number;
   /** Item ids from items.ts and the chance (0 to 1) each drops. */
   drops: Array<{ item: string; chance: number }>;
 }
 
 export const MONSTERS: MonsterRow[] = [
-  { id: 'bramble-imp', name: 'Bramble Imp', sprite: 'monsters/bramble-imp.png', hp: 20, speed: 110, behavior: 'chaser', damage: 6, drops: [{ item: 'herb', chance: 0.5 }] },
-  { id: 'capling', name: 'Capling', sprite: 'monsters/capling.png', hp: 20, speed: 60, behavior: 'spitter', damage: 8, drops: [{ item: 'shroom', chance: 0.5 }] },
-  { id: 'lantern-shade', name: 'Lantern Shade', sprite: 'monsters/lantern-shade.png', hp: 40, speed: 40, behavior: 'brute', damage: 18, drops: [{ item: 'ore', chance: 0.5 }] },
+  { id: 'bramble-imp', name: 'Bramble Imp', sprite: 'monsters/bramble-imp.png', hp: 20, speed: 110, behavior: 'chaser', damage: 6, tag: 'force',
+    notice: 150, range: 34, radius: 22, windup: 20, strike: 10, recover: 34, poise: 1, shove: 1.2, drops: [{ item: 'herb', chance: 0.5 }] },
+  { id: 'capling', name: 'Capling', sprite: 'monsters/capling.png', hp: 20, speed: 60, behavior: 'spitter', damage: 8, tag: 'earth',
+    notice: 170, range: 130, radius: 18, windup: 36, strike: 12, recover: 60, poise: 1, shove: 1, drops: [{ item: 'shroom', chance: 0.5 }] },
+  { id: 'lantern-shade', name: 'Lantern Shade', sprite: 'monsters/lantern-shade.png', hp: 40, speed: 40, behavior: 'brute', damage: 18, tag: 'force',
+    notice: 170, range: 30, radius: 34, windup: 48, strike: 16, recover: 60, poise: 2, shove: 0.4, drops: [{ item: 'ore', chance: 0.5 }] },
 ];
+
+export function monsterRow(id: string): MonsterRow {
+  const row = MONSTERS.find(m => m.id === id);
+  if (!row) throw new Error(`no monster "${id}"`);
+  return row;
+}

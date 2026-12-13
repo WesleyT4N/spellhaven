@@ -37,7 +37,7 @@ town.exits = [
   { id: 'to-forest', x0: COLS * TILE - 14, y0: 10.5 * TILE, x1: COLS * TILE, y1: 12.5 * TILE, to: 'forest', at: { x: 1.5 * TILE, y: 11.5 * TILE }, dir: 'east' },
 ];
 
-// placeholder monsters, standing still at the forest edge
+// placeholder monster spawns at the forest edge
 town.spawns = [
   { id: 'edge-1', x: 33 * TILE, y: 6 * TILE, monster: 'capling' },
   { id: 'edge-2', x: 35.5 * TILE, y: 6.8 * TILE, monster: 'bramble-imp' },

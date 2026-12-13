@@ -50,6 +50,7 @@ assert.deepEqual(eventsOf(events, 'effect-landed').map(e => [e.effect.tag, e.tar
 
 // fireball: hurts a monster, and a second one kills it and takes it off the map
 w = newWorld();
+w.monsters.calm = true; // the monsters stand still for this one (their own behaviour is in tests/monsters.ts)
 const imp = w.areas.town.actors.find(a => a.row === 'bramble-imp')!;
 w.mage.x = imp.x - 80; w.mage.y = imp.y;
 events = play(w, 'face east; rune 1; cast; wait 80');

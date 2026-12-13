@@ -78,7 +78,7 @@ forest.exits = [
   { id: 'to-town', x0: 0, y0: 10 * TILE, x1: 14, y1: 13 * TILE, to: 'town', at: { x: 39 * TILE - 8, y: 11.5 * TILE }, dir: 'west' },
 ];
 
-// placeholder monsters, standing still. Which appear on which days is not decided.
+// placeholder monster spawns. Which appear on which days is not decided.
 forest.spawns = [
   { id: 'far-1', x: 33 * TILE, y: 9 * TILE, monster: 'bramble-imp' },
   { id: 'far-2', x: 35 * TILE, y: 13 * TILE, monster: 'capling' },

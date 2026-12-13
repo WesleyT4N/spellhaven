@@ -41,7 +41,8 @@ const run = (script: string): GameEvent[] => {
   }
   return events;
 };
-run('tp 34 8.6; face ne; rune 1; cast; wait 70');
+// (the monsters are kept calm: this is about what a fireball sounds like, not a fight)
+run('calm; tp 34 8.6; face ne; rune 1; cast; wait 70');
 assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire'], ['impact-fire', 'hit']]);
 assert.equal(heard[2].step - heard[1].step, 36, 'the whoosh comes a cast time after the charge');
 

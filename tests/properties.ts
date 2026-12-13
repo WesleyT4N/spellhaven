@@ -20,11 +20,14 @@ import { landEffect, TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Intent } from '../src/game/intent';
+import { HIT_FEEL, liveSteps, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, WALK_SPEED } from '../src/game/mage';
+import { monsterRow } from '../src/game/data/monsters';
+import { MONSTER } from '../src/game/monsters';
 import { unlocked } from '../src/game/progress';
 import { DISCOVERY_XP, FIZZLE_MANA, runeKnown } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
-import { actorsHere, areaHere, newWorld, REACH, stepWorld, type World } from '../src/game/world';
+import { actorsHere, areaHere, newWorld, REACH, stateHere, stepWorld, type World } from '../src/game/world';
 
 const RUNS = Number(process.env.FC_RUNS ?? 150);
 const check = <T>(name: string, arb: fc.Arbitrary<T>, prop: (v: T) => void, runs = RUNS): void => {
@@ -56,47 +59,90 @@ const session: fc.Arbitrary<Intent[]> = fc.array(stretch, { minLength: 1, maxLen
 const seed = fc.integer({ min: 0, max: 0xffffffff });
 const dir = fc.constantFrom<Dir>(...DIRS);
 /** A point somewhere in the town where a walker can stand. */
-const standable = fc.record({ x: fc.integer({ min: 0, max: areaW(town) * 8 }).map(v => v / 8), y: fc.integer({ min: 0, max: areaH(town) * 8 }).map(v => v / 8) })
-  .filter(p => canStand(town, p.x, p.y, WALKER_FEET));
+const standableIn = (x0: number, y0: number, x1: number, y1: number): fc.Arbitrary<{ x: number; y: number }> =>
+  fc.record({ x: fc.integer({ min: x0 * 8, max: x1 * 8 }).map(v => v / 8), y: fc.integer({ min: y0 * 8, max: y1 * 8 }).map(v => v / 8) })
+    .filter(p => canStand(town, p.x, p.y, WALKER_FEET));
+const standable = standableIn(0, 0, areaW(town), areaH(town));
 
 const playAll = (w: World, steps: Intent[]): GameEvent[] => steps.flatMap(i => stepWorld(w, i));
 const STEP_DIST = WALK_SPEED / STEP_HZ;
 
 // --- the world as a whole -----------------------------------------------------------------------------------
-check('whatever the player presses, the world stays sound', fc.tuple(seed, session), ([s, steps]) => {
-  const w = newWorld(s);
+/** Play a session on a world, checking after every step that nothing has gone somewhere it cannot be. */
+function playSound(w: World, steps: Intent[]): void {
+  const warned: Record<string, number[]> = {};
   for (const i of steps) {
-    const before = { x: w.mage.x, y: w.mage.y, vx: w.mage.vx, vy: w.mage.vy, step: w.step, area: w.mage.area, dir: w.mage.dir, state: w.mage.state };
+    const before = { x: w.mage.x, y: w.mage.y, vx: w.mage.vx, vy: w.mage.vy, step: w.step, area: w.mage.area, dir: w.mage.dir, state: w.mage.state, live: liveSteps(w) };
+    const was = new Map(stateHere(w).actors.map(a => [a.id, { x: a.x, y: a.y }]));
+    const snap = JSON.stringify({ ...w, step: 0, monsters: { ...w.monsters, feel: 0 } });
     const events = stepWorld(w, i);
     const where = (): string => describe(w);
     assert.equal(w.step, before.step + 1);
-    // the mage never ends a step somewhere he could not stand; he never moves faster than a dodge, and never
-    // faster than a walk unless he is dodging
+    // a step frozen by a hit pause changes nothing but the pause itself
+    if (liveSteps(w) === before.live) {
+      assert.deepEqual(events, []);
+      assert.equal(JSON.stringify({ ...w, step: 0, monsters: { ...w.monsters, feel: 0 } }), snap, 'a frozen step moved something');
+    }
+    const f = w.monsters.feel;
+    assert.ok(f.stop >= 0 && f.stop <= HIT_FEEL.stop[3] && f.slow >= 0 && f.slow <= HIT_FEEL.slowKnockout && f.down >= 0 && f.down <= HIT_FEEL.down, `bad pause: ${where()}`);
+    // the mage never ends a step somewhere he could not stand (knocked out he blocks nobody, so a monster may walk over
+    // him); he never moves faster than a dodge, and never faster than a walk unless he is dodging (being knocked out
+    // and waking aside: both stop him dead, and waking moves him)
     const m = w.mage, went = Math.hypot(m.x - before.x, m.y - before.y);
-    assert.ok(canStand(areaHere(w), m.x, m.y, m.feet, actorsHere(w), m), `standing in something: ${where()}`);
-    const sameArea = m.area === before.area;
+    const jolt = events.some(e => e.type === 'mage-down' || e.type === 'mage-woke');
+    if (alive(m)) assert.ok(canStand(areaHere(w), m.x, m.y, m.feet, actorsHere(w), m), `standing in something: ${where()}`);
+    const sameArea = m.area === before.area && !jolt;
     assert.ok(!sameArea || went <= (m.state === 'dodge' ? MAX_STEP_DIST : STEP_DIST) + 1e-9, `moved too far: ${where()}`);
     // his velocity is what moved him (or less, where something was in the way), and walking never snaps it:
     // outside a dodge and a cast it changes by at most one step of acceleration
     assert.ok(Number.isFinite(m.vx) && Number.isFinite(m.vy) && (!sameArea || went <= Math.hypot(before.vx, before.vy) + STEP_DIST / ACCEL_STEPS + MAX_STEP_DIST * Number(m.state === 'dodge') + 1e-9));
-    if (m.state !== 'dodge' && m.state !== 'cast' && before.state !== 'cast') {
+    if (m.state !== 'dodge' && m.state !== 'cast' && before.state !== 'cast' && !jolt) {
       // a wall may also take an axis's speed away entirely
       const dvx = m.vx === 0 ? 0 : m.vx - before.vx, dvy = m.vy === 0 ? 0 : m.vy - before.vy;
       assert.ok(Math.hypot(dvx, dvy) <= STEP_DIST / ACCEL_STEPS + 1e-9, `velocity snapped: ${where()}`);
     }
     // a dodge runs its full length in one direction, and the counters never go negative
     assert.ok(m.invuln >= 0 && m.dodgeCd >= 0 && Number.isInteger(m.invuln) && Number.isInteger(m.dodgeCd));
-    if (before.state === 'dodge' && m.state === 'dodge') assert.ok(m.t > 0 && m.t < DODGE_STEPS);
-    assert.equal(eventsOf(events, 'dodge-start').length, Number(m.state === 'dodge' && m.t === 0));
+    const ran = liveSteps(w) !== before.live; // (a step frozen by a hit pause leaves a dodge where it was)
+    if (ran && before.state === 'dodge' && m.state === 'dodge') assert.ok(m.t > 0 && m.t < DODGE_STEPS);
+    assert.equal(eventsOf(events, 'dodge-start').length, Number(ran && m.state === 'dodge' && m.t === 0));
     // through a cast he only shuffles, and keeps facing the way he aimed
-    if (before.state === 'cast') {
+    if (before.state === 'cast' && sameArea) { // (the road out may carry him off mid-cast, and faces him its way)
       assert.ok(went <= STEP_DIST * CAST_WALK + 1e-9, `too fast for a cast: ${where()}`);
       assert.equal(m.dir, before.dir, 'he does not turn while casting');
     }
+    assert.equal(w.mage.hp <= 0, f.down > 0, 'at zero HP he is knocked out, and only then');
     // HP and mana stay inside their bars, and nobody dead is left standing
     for (const a of actorsHere(w)) assert.ok(a.hp >= 0 && a.hp <= a.maxHp && Number.isFinite(a.x) && Number.isFinite(a.y), `bad actor ${a.id}: ${where()}`);
-    assert.ok(w.areas[w.mage.area].actors.every(alive));
+    assert.ok(Object.values(w.areas).every(st => st.actors.every(alive)));
     assert.ok(w.mage.mana >= 0 && w.mage.mana <= w.mage.maxMana);
+    // monsters stay on ground they can stand on, clear of everyone, and never move faster than a lunge plus a shove
+    for (const a of stateHere(w).actors) {
+      if (a.kind !== 'monster') continue;
+      const row = monsterRow(a.row), from = w.mage.area === before.area ? was.get(a.id)! : a;
+      assert.ok(canStand(areaHere(w), a.x, a.y, a.feet, actorsHere(w), a), `${a.id} is standing in something: ${where()}`);
+      // (plus a spell's own shove on the step one lands)
+      const pushed = eventsOf(events, 'actor-pushed').filter(e => e.actor === a.id).reduce((far, e) => far + Math.hypot(e.dx, e.dy), 0);
+      const reach = Math.max(row.speed, MONSTER.lunge) / STEP_HZ + MONSTER.shove[3] * row.shove + pushed + 1e-9;
+      assert.ok(Math.abs(a.x - from.x) <= reach && Math.abs(a.y - from.y) <= reach, `${a.id} moved too far: ${where()}`);
+      assert.ok(['idle', 'notice', 'approach', 'windup', 'strike', 'recover', 'stagger'].includes(a.state) && w.monsters.brains[a.id], `${a.id}: ${a.state}`);
+    }
+    for (const p of w.monsters.spits) assert.ok(p.t >= 0 && p.t < p.steps && p.area === w.mage.area);
+    // no monster's hit lands without its warning: a wind-up of the full length came first
+    for (const e of eventsOf(events, 'monster-windup')) (warned[e.actor] ??= []).push(liveSteps(w));
+    for (const e of eventsOf(events, 'actor-hurt')) {
+      const row = rowOf(w, e.source);
+      // (a glob can land after its Capling has begun the next wind-up, so any earlier warning counts)
+      if (row) assert.ok((warned[e.source] ?? []).some(at => liveSteps(w) - at >= row.windup), `${e.source} hit without warning: ${where()}`);
+    }
+    // every hurt is reported as a hit with a tier that fits it, and only the mage's hits pause the world
+    const hits = eventsOf(events, 'hit');
+    assert.equal(hits.length, eventsOf(events, 'actor-hurt').length);
+    for (const h of hits) {
+      assert.ok(h.tier >= tierOf(h.amount, false, false) && Math.abs(Math.hypot(h.dx, h.dy) - 1) < 1e-9 || (h.dx === 0 && h.dy === 0));
+      if (h.actor !== 'mage' && h.source !== 'mage') assert.equal(h.pause, 0);
+      if (h.pause) assert.equal(h.pause, HIT_FEEL.stop[h.tier]);
+    }
     // shots are on the map with range left
     for (const shot of w.spells.shots) assert.ok(shot.left > 0 && shot.x >= 0 && shot.y >= 0 && shot.x <= areaW(areaHere(w)) && shot.y <= areaH(areaHere(w)), `stray shot: ${where()}`);
     // the combination holds at most two runes, all of them runes he has; the grimoire lists real spells once each
@@ -108,6 +154,54 @@ check('whatever the player presses, the world stays sound', fc.tuple(seed, sessi
     assert.ok(eventsOf(events, 'cast-start').length + eventsOf(events, 'cast-end').length <= 1);
     assert.equal(w.mage.state === 'cast', w.mage.casting !== null);
   }
+}
+/** The table row of a living monster by actor id, if it is one. */
+const rowOf = (w: World, id: string) => { const a = stateHere(w).actors.find(o => o.id === id && o.kind === 'monster'); return a ? monsterRow(a.row) : undefined; };
+
+/** A new world with the mage moved next to the monsters at the forest edge, so a random session is a fight. */
+function fightWorld(s: number, near: { x: number; y: number }): World {
+  const w = newWorld(s);
+  w.mage.x = near.x; w.mage.y = near.y;
+  return w;
+}
+/** A standable point within reach of the placeholder monsters, and not on top of one. */
+const nearMonsters = standableIn(26 * 32, 2 * 32, 39 * 32, 14 * 32).filter(p => canStand(town, p.x, p.y, WALKER_FEET, newWorld().areas.town.actors));
+
+check('whatever the player presses, the world stays sound', fc.tuple(seed, session), ([s, steps]) => playSound(newWorld(s), steps));
+
+check('a fight stays sound: monsters keep to the ground, every hit is warned and tiered, a pause freezes everything',
+  fc.tuple(seed, session, nearMonsters, fc.integer({ min: 1, max: 100 })), ([s, steps, near, hp]) => {
+    const w = fightWorld(s, near);
+    w.mage.hp = hp;
+    playSound(w, steps);
+  });
+
+check('a fight replays from its seed and survives a save at any moment', fc.tuple(seed, session, nearMonsters, fc.nat()), ([s, steps, near, cut]) => {
+  const at = cut % (steps.length + 1);
+  const a = fightWorld(s, near), c = fightWorld(s, near);
+  assert.deepEqual(playAll(a, steps.slice(0, at)), playAll(c, steps.slice(0, at)));
+  const b: World = JSON.parse(JSON.stringify(a));
+  assert.deepEqual(b, a);
+  assert.deepEqual(playAll(b, steps.slice(at)), playAll(a, steps.slice(at)));
+  assert.deepEqual(b, a);
+});
+
+check('every hit pause and knockout ends: left alone, the world is running and the mage is up within a few seconds',
+  fc.tuple(seed, session, nearMonsters), ([s, steps, near]) => {
+    const w = fightWorld(s, near);
+    w.mage.hp = 10;
+    playAll(w, steps);
+    w.monsters.calm = true;
+    const live = liveSteps(w);
+    playAll(w, Array.from({ length: 400 }, () => IDLE));
+    assert.deepEqual([w.monsters.feel.stop, w.monsters.feel.slow, w.monsters.feel.down], [0, 0, 0]);
+    assert.ok(w.mage.hp > 0 && liveSteps(w) - live >= 400 - HIT_FEEL.stop[3] * 4 - HIT_FEEL.slowKnockout);
+  });
+
+check('a harder hit never gets a lower tier', fc.tuple(fc.integer({ min: 0, max: 200 }), fc.integer({ min: 0, max: 200 }), fc.boolean(), fc.boolean()), ([a, b, died, fin]) => {
+  assert.ok(tierOf(Math.max(a, b), died, fin) >= tierOf(Math.min(a, b), died, fin));
+  assert.ok(tierOf(a, true, fin) >= tierOf(a, false, fin) && tierOf(a, died, true) >= tierOf(a, died, false));
+  assert.equal(tierOf(a, died, fin) === 3, died && fin);
 });
 
 check('the same seed and the same presses always give the same game', fc.tuple(seed, session), ([s, steps]) => {
@@ -130,10 +224,13 @@ check('a world survives being saved and loaded at any moment', fc.tuple(seed, se
 check('every cast that starts goes off exactly once, a cast time later', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
   let open: { spell: string; at: number; steps: number } | null = null;
-  for (const i of [...steps, ...Array.from({ length: 60 }, () => IDLE)]) {
+  for (const i of [...steps, ...Array.from({ length: 200 }, () => IDLE)]) {
     for (const e of stepWorld(w, i)) {
-      if (e.type === 'cast-start') { assert.equal(open, null); open = { spell: e.spell, at: w.step, steps: e.steps }; }
-      if (e.type === 'cast-end') { assert.ok(open && open.spell === e.spell && w.step === open.at + open.steps); open = null; }
+      // cast time is counted in steps the world really played: a hit pause holds the cast too
+      if (e.type === 'cast-start') { assert.equal(open, null); open = { spell: e.spell, at: liveSteps(w), steps: e.steps }; }
+      if (e.type === 'cast-end') { assert.ok(open && open.spell === e.spell && liveSteps(w) === open.at + open.steps); open = null; }
+      // a knockout is the one thing that drops a cast
+      if (e.type === 'mage-down') open = null;
       if (e.type === 'spell-cast') assert.equal(open, null, 'the spell goes off as the cast ends');
     }
   }
@@ -179,6 +276,7 @@ check('a facing and its vector agree', fc.tuple(axis, axis), ([x, y]) => {
 check('a dodge from anywhere, any way, with anything held, never ends a step inside something or goes further than its curve',
   fc.tuple(standable, dir, fc.array(fc.tuple(axis, axis), { minLength: DODGE_STEPS + 12, maxLength: DODGE_STEPS + 12 }), fc.integer({ min: 0, max: 30 })), ([p, d, held, runUp]) => {
     const w = newWorld();
+    w.monsters.calm = true; // this is about the dodge alone: a hit would pause it
     fc.pre(canStand(town, p.x, p.y, WALKER_FEET, actorsHere(w), w.mage));
     w.mage.x = p.x; w.mage.y = p.y;
     // a run-up first, so he goes into the dodge at any speed
@@ -233,6 +331,7 @@ check('a dodge cannot be used to get somewhere walking cannot: he stays on the s
 check('nothing hurts the mage in the first part of a dodge, whenever it lands',
   fc.tuple(fc.integer({ min: 0, max: DODGE_INVULN - 1 }), fc.integer({ min: 1, max: 500 }), fc.constantFrom(...TAGS)), ([at, damage, tag]) => {
     const w = newWorld();
+    w.monsters.calm = true;
     const events: GameEvent[] = [];
     stepWorld(w, { ...IDLE, dodge: true });
     for (let i = 0; i < at; i++) stepWorld(w, IDLE);
@@ -255,6 +354,7 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
   if (row.shape.kind !== 'shot') throw new Error('the first spell is a shot');
   stepWorld(w, { ...IDLE, rune: RUNES.findIndex(r => r.id === row.runes[0]) });
   stepWorld(w, { ...IDLE, cast: true });
+  fc.pre(w.mage.area === 'town'); // standing on the road out, the step takes him to the forest instead
   // a spot on an exit strip takes the mage to the next area as he starts the cast, so measure from where he stands now
   const from = { x: w.mage.x, y: w.mage.y };
   const flight = Math.ceil(row.shape.range / (row.shape.speed / STEP_HZ));
