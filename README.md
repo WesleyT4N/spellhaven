@@ -4,7 +4,7 @@ A cozy wizard life sim: you are the town's mage, helping the residents with rune
 
 ![The town square with the mage, a villager and the well](docs/media/town.png)
 
-This is the foundation the rest of the game is built on: a town you can walk around as the mage, with three stand-in spells that land real effects. Design doc: https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX
+This is the foundation the rest of the game is built on: a town you can walk around as the mage, with three stand-in spells that land real effects, and three monsters at the forest edge that fight back. Design doc: https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX
 
 ## Run it
 
@@ -21,11 +21,12 @@ Walk with WASD or the arrow keys, pick a spell with 1, 2 or 3 (fireball, water s
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run typecheck` | Type-check the game, the tests and the scripts |
-| `npm test` | The rules in Node: areas, mage, spells, the world, the content tables, and property tests |
+| `npm test` | The rules in Node: areas, mage, spells, monsters and hit feel, the world, the content tables, and property tests |
 | `npm run test:e2e` | The dev build in a headless browser (run `npm run build` first) |
 | `npm run sim -- "walk e 60; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
 | `npm run tiles` | Rebuild the terrain atlases in `assets/tiles/` (needs Python with Pillow) |
+| `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` (needs Python with Pillow) |
 
 ## Stack
 

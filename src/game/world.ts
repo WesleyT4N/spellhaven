@@ -10,6 +10,7 @@ import { AREAS, areaOf } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
 import { newDefense, stepDefense, type DefenseState } from './defense';
 import type { GameEvent } from './events';
+import { stepHitPause } from './hitFeel';
 import type { Intent } from './intent';
 import { newMage, stepMage, type Mage } from './mage';
 import { newMonsters, placeMonsters, stepMonsters, type MonstersState } from './monsters';
@@ -22,7 +23,7 @@ import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 1;
+export const WORLD_VERSION = 2;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -78,7 +79,9 @@ export const findActor = (world: World, id: string): Actor | undefined =>
 export function stepWorld(world: World, intent: Intent): GameEvent[] {
   const events: GameEvent[] = [];
   world.step++;
-  // hit pause (stream E) goes here: while a hit freezes the world, return before anything moves
+  const live = stepHitPause(world, intent, events); // E: null while a hit pause holds the world, else the intent to play
+  if (!live) return events;
+  intent = live;
   stepTime(world, events);              // B: the clock
   readRunes(world, intent, events);     // A: rune presses
   stepMage(world, intent, events);      //    walking and casting

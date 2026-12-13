@@ -1,0 +1,275 @@
+// Monsters and hit feel: each behavior warns, strikes and can be dodged; hits get a tier, a pause and a recoil;
+// the mage can be knocked out and wakes. Scripts are played with monsters isolated so each case shows one thing.
+import assert from 'node:assert/strict';
+import { play } from '../src/dev/script';
+import { alive, type Actor } from '../src/game/actors';
+import { canStand } from '../src/game/area';
+import { town } from '../src/game/areas/town';
+import { MONSTERS, monsterRow } from '../src/game/data/monsters';
+import { eventsOf, type GameEvent } from '../src/game/events';
+import { HIT_FEEL, isDown, liveSteps, tierOf } from '../src/game/hitFeel';
+import { IDLE } from '../src/game/intent';
+import { MONSTER, spawnMonster } from '../src/game/monsters';
+import { actorsHere, newWorld, stepWorld, type World } from '../src/game/world';
+
+const types = (events: GameEvent[]): string[] => events.map(e => e.type);
+/** An open stretch of grass along the town's north side, clear of props for 400 pixels east and west. */
+const FIELD = { x: 16 * 32, y: 4 * 32 };
+
+/** A world with nobody in town but the mage at the field and one monster `dx` pixels east of him. */
+function duel(row: string, dx: number, seed = 1): { w: World; foe: Actor } {
+  const w = newWorld(seed);
+  w.areas.town.actors = [];
+  w.monsters.brains = {};
+  w.mage.x = FIELD.x; w.mage.y = FIELD.y;
+  return { w, foe: spawnMonster(w, 'town', row, 'foe', FIELD.x + dx, FIELD.y) };
+}
+const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
+
+// a new world: every spawn point's monster is there, idle, with a brain that remembers its home
+{
+  const w = newWorld();
+  const monsters = w.areas.town.actors.filter(a => a.kind === 'monster');
+  assert.deepEqual(monsters.map(a => a.row).sort(), MONSTERS.map(m => m.id).sort());
+  for (const a of monsters) {
+    assert.equal(a.state, 'idle');
+    assert.deepEqual(w.monsters.brains[a.id].home, { x: a.x, y: a.y });
+  }
+  // nobody near: they stay where they are
+  wait(w, 300);
+  for (const a of monsters) assert.deepEqual({ x: a.x, y: a.y }, w.monsters.brains[a.id].home);
+}
+
+// tiers come from the damage, a kill is big, and only a finishing blow is tier 3
+assert.deepEqual([1, HIT_FEEL.solid - 1, HIT_FEEL.solid, HIT_FEEL.big - 1, HIT_FEEL.big, 99].map(n => tierOf(n, false, false)), [0, 0, 1, 1, 2, 2]);
+assert.equal(tierOf(1, true, false), 2);
+assert.equal(tierOf(1, true, true), 3);
+assert.equal(tierOf(99, false, true), 2);
+
+// the Bramble Imp: notices, runs in faster than the mage walks, warns, lunges and hits
+{
+  const imp = monsterRow('bramble-imp');
+  const { w, foe } = duel('bramble-imp', 120);
+  const events = wait(w, 140);
+  assert.deepEqual(types(events).slice(0, 4), ['monster-noticed', 'monster-windup', 'monster-strike', 'effect-landed']);
+  const hurt = eventsOf(events, 'actor-hurt')[0];
+  assert.deepEqual([hurt.actor, hurt.amount, hurt.tag, hurt.source], ['mage', imp.damage, 'force', 'foe']);
+  assert.equal(w.mage.hp, w.mage.maxHp - imp.damage * eventsOf(events, 'actor-hurt').length);
+  const hit = eventsOf(events, 'hit')[0];
+  assert.equal(hit.tier, 0, 'a scratch is a light hit');
+  assert.ok(hit.dx < -0.9, 'the hit travelled west, from the imp to the mage');
+  assert.equal(hit.pause, HIT_FEEL.stop[0]);
+  assert.ok(foe.x < FIELD.x + 60, 'it closed the distance');
+  // one lunge lands at most one hit
+  const strikes = eventsOf(events, 'monster-strike').length;
+  assert.ok(eventsOf(events, 'actor-hurt').length <= strikes);
+}
+
+// the wind-up is the warning: step aside while it lasts and the lunge misses
+{
+  const { w, foe } = duel('bramble-imp', 120);
+  let events: GameEvent[] = [];
+  while (foe.state !== 'windup') events = events.concat(stepWorld(w, IDLE));
+  const aim = { ...w.monsters.brains.foe.aim };
+  events = events.concat(play(w, 'walk n 40'));
+  assert.deepEqual(w.monsters.brains.foe.aim, aim, 'the lunge keeps the direction it was aimed in');
+  assert.equal(eventsOf(events, 'monster-strike').length, 1);
+  assert.equal(eventsOf(events, 'actor-hurt').length, 0, 'dodged');
+  assert.equal(w.mage.hp, w.mage.maxHp);
+}
+
+// the Capling: keeps its distance, marks a spot, and its glob lands there a moment later
+{
+  const cap = monsterRow('capling');
+  const { w, foe } = duel('capling', 110);
+  let events = wait(w, MONSTER.notice + 2);
+  assert.equal(foe.state, 'windup');
+  assert.deepEqual(w.monsters.brains.foe.aim, FIELD, 'it aims at where its target stands');
+  assert.equal(foe.x, FIELD.x + 110, 'in range already, it does not come closer');
+  events = wait(w, cap.windup + 2);
+  assert.equal(w.monsters.spits.length, 1, 'the glob is in the air');
+  events = wait(w, 80);
+  const landed = eventsOf(events, 'spit-landed')[0];
+  assert.deepEqual([landed.x, landed.y, landed.hit], [FIELD.x, FIELD.y, true]);
+  assert.equal(eventsOf(events, 'hit')[0].tier, 1, 'a solid hit');
+  assert.equal(w.mage.hp, w.mage.maxHp - cap.damage);
+
+  // walking off the marked spot is enough to dodge it
+  const b = duel('capling', 110);
+  play(b.w, `wait ${MONSTER.notice + 2}; walk s 60; wait 40`);
+  assert.equal(b.w.mage.hp, b.w.mage.maxHp);
+  // too close and it backs away
+  const c = duel('capling', 40);
+  wait(c.w, MONSTER.notice + 20);
+  assert.ok(c.foe.x > FIELD.x + 40, 'it backed off');
+}
+
+// the Lantern Shade: slow, slams the ground in front of it, and the slam is a big hit
+{
+  const shade = monsterRow('lantern-shade');
+  const { w, foe } = duel('lantern-shade', 60);
+  const events = wait(w, 160);
+  const hit = eventsOf(events, 'hit')[0];
+  assert.deepEqual([hit.actor, hit.amount, hit.tier, hit.pause], ['mage', shade.damage, 2, HIT_FEEL.stop[2]]);
+  assert.ok(foe.x > FIELD.x + shade.range - 8, 'it stopped at arm\'s length');
+  // walking away during the long wind-up gets clear of it
+  const b = duel('lantern-shade', 60);
+  while (b.foe.state !== 'windup') stepWorld(b.w, IDLE);
+  play(b.w, `walk w ${shade.windup + 10}`);
+  assert.equal(b.w.mage.hp, b.w.mage.maxHp);
+}
+
+// a hit pause: the world stands still for the tier's steps, then plays on; a press made meanwhile is not lost
+{
+  const { w, foe } = duel('lantern-shade', 60);
+  let events: GameEvent[] = [];
+  while (!events.some(e => e.type === 'hit')) events = stepWorld(w, IDLE);
+  const pause = eventsOf(events, 'hit')[0].pause;
+  const before = JSON.stringify({ mage: w.mage, foe, live: liveSteps(w) });
+  for (let i = 0; i < pause; i++) {
+    assert.deepEqual(stepWorld(w, { ...IDLE, x: 1, cast: i === 0 }), [], 'nothing happens in a frozen step');
+    assert.equal(JSON.stringify({ mage: w.mage, foe, live: liveSteps(w) }), before);
+  }
+  events = stepWorld(w, IDLE);
+  assert.deepEqual(types(events), ['cast-start'], 'the cast pressed during the pause starts on the first live step');
+  assert.equal(w.monsters.feel.frozen, pause);
+}
+
+// hits in quick succession do not each pause: the second one inside the gap plays straight through
+{
+  const { w } = duel('lantern-shade', 400);
+  w.monsters.calm = true;
+  const a = fireballLands(w), b = fireballLands(w);
+  assert.ok(eventsOf(a, 'hit')[0].pause > 0);
+  assert.equal(b.length, 0, 'the pause from the first holds the world');
+  for (let i = 0; i < 20 && w.monsters.feel.stop > 0; i++) stepWorld(w, IDLE);
+  const c = fireballLands(w);
+  assert.equal(eventsOf(c, 'hit')[0].pause, 0, 'inside the gap, no second pause');
+  wait(w, HIT_FEEL.gap + 1);
+  assert.ok(eventsOf(fireballLands(w), 'hit')[0].pause > 0, 'after the gap, hits pause again');
+}
+/** One step in which a fireball of the mage's, already one step short of the monster, lands on it. */
+function fireballLands(w: World): GameEvent[] {
+  const foe = w.areas.town.actors.find(a => a.id === 'foe')!;
+  w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: foe.x - 4, y: foe.y, vx: 4, vy: 0, left: 50, t: 0 });
+  return stepWorld(w, IDLE);
+}
+
+// a fireball: staggers an imp out of its wind-up and knocks it back, away from the mage, never into anything
+{
+  const { w, foe } = duel('bramble-imp', 120);
+  while (foe.state !== 'windup') stepWorld(w, IDLE);
+  const x0 = foe.x;
+  const events = fireballLands(w);
+  assert.equal(eventsOf(events, 'hit')[0].tier, 1);
+  assert.equal(foe.state, 'stagger', 'a solid hit breaks its wind-up');
+  wait(w, HIT_FEEL.stop[1] + 8);
+  assert.ok(foe.x > x0 + 6 && foe.x < x0 + 20, `knocked back east (${foe.x - x0}px)`);
+  assert.ok(canStand(town, foe.x, foe.y, foe.feet, actorsHere(w), foe));
+  assert.equal(eventsOf(wait(w, 30), 'monster-strike').length, 0, 'the broken wind-up never strikes');
+
+  // the heavy Lantern Shade shrugs the same hit off and carries on winding up
+  const b = duel('lantern-shade', 60);
+  while (b.foe.state !== 'windup') stepWorld(b.w, IDLE);
+  const bx = b.foe.x;
+  fireballLands(b.w);
+  assert.equal(b.foe.state, 'windup');
+  wait(b.w, HIT_FEEL.stop[1] + 8);
+  assert.ok(b.foe.x - bx < 5, 'and barely moves');
+}
+
+// hit from out of sight, a monster comes for whoever did it
+{
+  const { w, foe } = duel('capling', 260);
+  wait(w, 30);
+  assert.equal(foe.state, 'idle', 'too far to notice');
+  const events = fireballLands(w);
+  assert.ok(types(events).includes('monster-noticed'));
+  assert.equal(w.monsters.brains.foe.target, 'mage');
+}
+
+// the last monster standing: a finishing blow, the longest pause, then slow motion; and its drop is rolled
+{
+  const { w, foe } = duel('bramble-imp', 300, 3);
+  w.monsters.calm = true;
+  foe.hp = 5;
+  const events = fireballLands(w);
+  const hit = eventsOf(events, 'hit')[0];
+  assert.deepEqual([hit.tier, hit.died, hit.pause], [3, true, HIT_FEEL.stop[3]]);
+  assert.equal(w.monsters.feel.slow, HIT_FEEL.slowLast);
+  assert.ok(!w.areas.town.actors.includes(foe));
+  const drops = eventsOf(events, 'granted').length;
+  assert.equal(w.bag.items.herb ?? 0, drops, 'what dropped is in the bag');
+  // slow motion: 3 live steps in every 10 until it runs out
+  wait(w, HIT_FEEL.stop[3]);
+  const live0 = liveSteps(w);
+  wait(w, HIT_FEEL.slowLast);
+  assert.equal(liveSteps(w) - live0, HIT_FEEL.slowLast * HIT_FEEL.slowLive / HIT_FEEL.slowOf);
+  wait(w, 10);
+  assert.equal(liveSteps(w) - live0, HIT_FEEL.slowLast * HIT_FEEL.slowLive / HIT_FEEL.slowOf + 10, 'then full speed again');
+  assert.equal(w.monsters.brains.foe, undefined, 'its brain is forgotten');
+  // with another monster still up, a kill is a big hit and not a finishing blow
+  const b = duel('bramble-imp', 300);
+  b.w.monsters.calm = true;
+  spawnMonster(b.w, 'town', 'capling', 'other', FIELD.x, FIELD.y + 200);
+  b.foe.hp = 5;
+  assert.equal(eventsOf(fireballLands(b.w), 'hit')[0].tier, 2);
+}
+
+// a monster hurting a villager gets its hit and its tier, but the world does not pause for it
+{
+  const { w } = duel('lantern-shade', 60);
+  w.mage.x = FIELD.x - 400;
+  w.areas.town.actors.push({ ...w.mage, id: 'bystander', kind: 'villager', x: FIELD.x, y: FIELD.y, hp: 30, maxHp: 30 } as Actor);
+  const events = wait(w, 200);
+  const hit = eventsOf(events, 'hit')[0];
+  assert.deepEqual([hit.actor, hit.pause], ['bystander', 0]);
+  assert.equal(w.monsters.feel.frozen, 0);
+}
+
+// knocked out: the mage drops, presses do nothing, the monster loses interest, and he wakes at the start with full HP
+{
+  const { w, foe } = duel('lantern-shade', 60);
+  w.mage.hp = 5;
+  let events: GameEvent[] = [];
+  while (!events.some(e => e.type === 'mage-down')) events = stepWorld(w, { ...IDLE, cast: true });
+  assert.equal(eventsOf(events, 'hit')[0].tier, 3);
+  assert.ok(isDown(w) && !alive(w.mage));
+  assert.equal(w.mage.casting, null, 'the cast he was in is dropped');
+  const at = { x: w.mage.x, y: w.mage.y };
+  events = [];
+  let guard = 0;
+  while (!events.some(e => e.type === 'mage-woke')) {
+    events = stepWorld(w, { ...IDLE, x: 1, cast: true });
+    if (!events.some(e => e.type === 'mage-woke')) assert.deepEqual({ x: w.mage.x, y: w.mage.y, state: w.mage.state }, { ...at, state: 'idle' });
+    assert.ok(++guard < 1000);
+  }
+  assert.deepEqual(types(events), ['mage-woke']);
+  assert.ok(!isDown(w));
+  assert.deepEqual([w.mage.x, w.mage.y, w.mage.hp], [town.start.x, town.start.y, w.mage.maxHp]);
+  assert.equal(w.monsters.brains.foe.target, null);
+  wait(w, 600);
+  assert.ok(Math.hypot(foe.x - (FIELD.x + 60), foe.y - FIELD.y) < 3, 'the monster walked home');
+}
+
+// a monster gives up when its target runs far from its home, and goes back
+{
+  const { w, foe } = duel('lantern-shade', 100);
+  wait(w, 40);
+  assert.equal(foe.state, 'approach');
+  w.mage.x = FIELD.x + 100 + MONSTER.leash + 40; w.mage.y = FIELD.y + 200;
+  wait(w, 400);
+  assert.equal(foe.state, 'idle');
+  assert.ok(Math.hypot(foe.x - (FIELD.x + 100), foe.y - FIELD.y) < 3);
+}
+
+// calm: monsters ignore everyone
+{
+  const { w, foe } = duel('bramble-imp', 60);
+  const events = play(w, 'calm; wait 200');
+  assert.deepEqual(events, []);
+  assert.equal(foe.state, 'idle');
+  assert.ok(eventsOf(play(w, 'calm off; wait 5'), 'monster-noticed').length === 1);
+}
+
+console.log('monsters ok');

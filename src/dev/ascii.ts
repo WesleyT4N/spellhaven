@@ -39,7 +39,15 @@ export function describe(world: World): string {
   const hurt = stateHere(world).actors.filter(a => a.hp < a.maxHp).map(a => `${a.id} ${a.hp}/${a.maxHp}`);
   return `step ${world.step} | ${m.area} | mage at ${n(m.x)},${n(m.y)} (tile ${n(m.x / TILE)},${n(m.y / TILE)}) facing ${m.dir}, ${m.state}`
     + ` | hp ${m.hp}/${m.maxHp} mana ${m.mana}/${m.maxMana} | spell ${world.spells.selected} | ${world.spells.shots.length} shots`
-    + ` | ${stateHere(world).actors.length} actors${hurt.length ? ` (hurt: ${hurt.join(', ')})` : ''} | gold ${world.progress.gold} xp ${world.progress.xp}`;
+    + ` | ${stateHere(world).actors.length} actors${hurt.length ? ` (hurt: ${hurt.join(', ')})` : ''}${fight(world)} | gold ${world.progress.gold} xp ${world.progress.xp}`;
+}
+
+/** What the monsters near the mage are doing and whether a hit pause holds the world, or '' when all is quiet. */
+function fight(world: World): string {
+  const f = world.monsters.feel;
+  const busy = stateHere(world).actors.filter(a => a.kind === 'monster' && a.state !== 'idle').map(a => `${a.id} ${a.state}`);
+  const feel = [f.stop ? `pause ${f.stop}` : '', f.slow ? `slow ${f.slow}` : '', f.down ? `down ${f.down}` : ''].filter(Boolean);
+  return (busy.length ? ` | ${busy.join(', ')}` : '') + (feel.length ? ` | ${feel.join(', ')}` : '');
 }
 
 /** One event on one line. */

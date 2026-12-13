@@ -12,9 +12,12 @@ import { MONSTERS } from '../game/data/monsters';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
+import { isDown, liveSteps } from '../game/hitFeel';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
+import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
+import { drawMonster, drawSpits, drawWarnings } from './monsterView';
 import { OverlayStack } from './overlays/overlay';
 import { PauseOverlay } from './overlays/pause';
 import type { Scene } from './scene';
@@ -40,6 +43,8 @@ export class PlayScene implements Scene {
   /** Effects playing in the world. Looks only: not part of the World and not saved. */
   fx: Fx[] = [];
   overlays = new OverlayStack();
+  /** The screen kick, flashes, recoil and damage numbers (looks only). */
+  feel = new HitFeelView();
   /** The last few events, newest last, for the dev overlay and the dev hook. */
   recent: Array<{ step: number; event: GameEvent }> = [];
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
@@ -54,16 +59,21 @@ export class PlayScene implements Scene {
     if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
     if (this.overlays.open) { this.overlays.update(controls.ui); return []; }
     if (controls.pause) { this.overlays.push(new PauseOverlay()); return []; }
+    const live = liveSteps(this.world);
     const events = stepWorld(this.world, controls.intent);
     this.onEvents(events);
-    stepFx(this.fx);
+    // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
+    const frozen = liveSteps(this.world) === live;
+    if (!frozen) stepFx(this.fx);
+    this.feel.step(frozen);
     return events;
   }
 
   /** React to what the rules reported. Each stream adds its own line (sounds, notes, opening an overlay). */
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.fx, events);
-    if (events.some(e => e.type === 'area-changed')) this.fx.length = 0;
+    this.feel.onEvents(events, this.fx, this.world.mage.id);
+    if (events.some(e => e.type === 'area-changed' || e.type === 'mage-woke')) this.fx.length = 0;
     for (const event of events) this.recent.push({ step: this.world.step, event });
     if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
   }
@@ -76,20 +86,23 @@ export class PlayScene implements Scene {
   }
 
   draw(c: Ctx): void {
-    const cam = this.camera(), world = this.world, shots = world.spells.shots;
+    const cam = this.camera(), world = this.world, shots = world.spells.shots, kick = this.feel.offset();
     c.save();
-    c.translate(-cam.x, -cam.y);
+    c.translate(-cam.x + kick.x, -cam.y + kick.y);
     this.drawGround(c, cam);
+    drawWarnings(c, world);
     drawFx(c, this.fx, shots, 'behind');
     // things further down the screen draw later, so the mage can walk behind a hut and in front of it
     const order: Array<Prop | Actor> = [...areaHere(world).props, ...stateHere(world).actors, world.mage];
     order.sort((a, b) => a.y - b.y);
     for (const t of order) {
-      if (t === world.mage) this.drawMage(c);
+      if (t === world.mage) this.feel.actor(c, world.mage, g => this.drawMage(g));
       else if ('sprite' in t) sprite(c, t.sprite, t.x - t.foot.x, t.y - t.foot.y);
-      else this.drawStandee(c, t);
+      else if (t.kind === 'monster') drawMonster(c, world, t, this.feel);
+      else this.feel.actor(c, t, g => this.drawStandee(g, t));
     }
     drawFx(c, this.fx, shots, 'front');
+    drawSpits(c, world);
     if (this.showDebug) this.drawSolids(c);
     c.restore();
     drawHud(c, world);
@@ -97,6 +110,7 @@ export class PlayScene implements Scene {
   }
 
   drawText(c: Ctx): void {
+    this.feel.drawText(c, this.camera());
     if (this.overlays.open) this.overlays.drawText(c);
     else drawHudText(c);
     if (this.showDebug) this.drawDebugText(c);
@@ -117,6 +131,16 @@ export class PlayScene implements Scene {
     const s = this.sheet, m = this.world.mage;
     if (!s) return;
     const x = m.x - s.foot.x, y = m.y - s.foot.y;
+    if (isDown(this.world)) {
+      // knocked out: the standing frame laid on its side (a stand-in until he has a clip for it)
+      const pad = (s.cell - s.idle.cell) / 2;
+      c.save();
+      c.translate(Math.round(m.x), Math.round(m.y) - 6);
+      c.rotate(Math.PI / 2);
+      cell(c, s.idle.sheet, s.idle.columns.indexOf('south') * s.idle.cell, 0, s.idle.cell, s.idle.cell, -s.foot.x + pad, -s.foot.y + pad + 6);
+      c.restore();
+      return;
+    }
     if (m.state === 'idle') {
       const pad = (s.cell - s.idle.cell) / 2;
       cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);

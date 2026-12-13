@@ -6,12 +6,13 @@ What art is in the repo, where it came from, and what is still a placeholder. Th
 | --- | --- | --- |
 | `assets/characters/mage/` | The mage: `idle.png` (8 directions, 48px), `walk.png` and `cast.png` (8 rows of 6 frames, 64px cells), `mage.json` (layout) | Final look. The cast clip has a small flame baked into the hand, which will clash with non-fire runes. No idle animation yet. |
 | `assets/villagers/` | The starting five, facing south only: Maren, Tobin, Isolde, Wick, Old Fen | One frame each. No other directions or animations yet. |
-| `assets/monsters/` | Bramble Imp, Capling, Lantern Shade, facing south only | The three monsters are confirmed. One frame each, standing still. |
+| `assets/monsters/` | Bramble Imp, Capling, Lantern Shade, facing south only | The three monsters are confirmed. One frame each: the game hops, squashes and flashes that frame to show walking, winding up and striking. No directions or real animations yet. |
 | `assets/tiles/` | Four 16-tile terrain atlases (32px): dirt, cobble, water, forest floor, each blended with grass | Built by `scripts/tiles.py` from the previews in `art-src/tiles/`. Four tiles per atlas are derived, see below. |
 | `assets/props/` | Tower, hut, tree, well, request board | In use. |
 | `assets/ui/kit/`, `assets/ui/kit.json` | The 49-sprite wood and parchment UI kit, with sizes, 9-slice margins, colours and fonts | The style is decided. The rune names and icons (Ember, Tide, Root, Gale) are placeholders. |
 | `assets/ui/fonts/` | Jersey 10 and Silkscreen | SIL Open Font License. |
-| `assets/fx/` | Eight spell effect sheets with no character drawn in, and `effects.json` (frame size, count, columns, fps, loop, anchor point, layer): rune cast circle (ground and motes), staff glow, fireball shot and impact, water sprinkle, heal ring and plus | Drawn in the game by three stand-in spells. The staff glow is not used yet (its staff-tip position is only known for the south-facing mage), and the heal's green body outline is meant to be drawn by the engine and is not yet. |
+| `assets/fx/` (spells) | Eight spell effect sheets with no character drawn in, and `effects.json` (frame size, count, columns, fps, loop, anchor point, layer): rune cast circle (ground and motes), staff glow, fireball shot and impact, water sprinkle, heal ring and plus | Drawn in the game by three stand-in spells. The staff glow is not used yet (its staff-tip position is only known for the south-facing mage), and the heal's green body outline is meant to be drawn by the engine and is not yet. |
+| `assets/fx/hit-*.png`, `death-puff.png`, `warn-ring-*.png`, `spore-*.png`, `notice-mark.png` | Thirteen hit-feel sheets, also listed in `effects.json`: an impact spark per element (force, fire, water, earth, wind), a tick for light hits, the ground ring under a big hit, the puff where a monster dies, two sizes of warning ring, the Capling's glob and its shadow, and the "!" over a monster that noticed someone | Placeholders. Drawn by `scripts/hitfx.py` (`npm run hitfx`) in the Inkwell palette with a 1px black outline, following Spell VS Steel's rule that frame 0 of an impact is the hit frame. To be replaced by sheets made in PixelLab's effects workbench. |
 | `docs/town-mock.png` | The art thread's town mock-up that the map layout is modelled on | Reference only. |
 
 ## How a build ships them
@@ -35,7 +36,7 @@ A build must be a single self-contained page so it can be published as a claude.
 
 ## Adding an asset
 
-Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf` and `.json` under `assets/` on the next build. Paths are relative to `assets/`. A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up, and `tests/data.ts` that every sheet a spell names exists). Source art that gets processed goes in `art-src/` with a script in `scripts/`. Then add or update its row in the table above, with where it came from and whether it is a placeholder.
+Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf` and `.json` under `assets/` on the next build. Paths are relative to `assets/`. A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up, and `tests/data.ts` that every sheet a spell names exists). Source art that gets processed goes in `art-src/` with a script in `scripts/`. Art drawn by a script (`scripts/hitfx.py`) is written straight into `assets/` and committed. Then add or update its row in the table above, with where it came from and whether it is a placeholder.
 
 ## Derived terrain tiles
 

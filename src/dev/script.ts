@@ -9,6 +9,7 @@
 //   interact             press interact
 //   face <dir>           turn the mage without moving (an edit, not a key)
 //   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
+//   calm                 monsters stand still and ignore everyone from here on; `calm off` wakes them (an edit)
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
 import { DIRS, vecOf, type Dir } from '../game/actors';
@@ -55,7 +56,8 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'tp') {
       const x = num(a, line) * TILE, y = num(b, line) * TILE;
       ops.push({ kind: 'edit', run: w => { w.mage.x = x; w.mage.y = y; } });
-    } else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, face, tp)`);
+    } else if (cmd === 'calm') { const on = a !== 'off'; ops.push({ kind: 'edit', run: w => { w.monsters.calm = on; } }); }
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, rune, interact, face, tp, calm)`);
   }
   return ops;
 }

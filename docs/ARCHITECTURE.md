@@ -1,6 +1,6 @@
 # Runestead architecture
 
-How the game is put together, one section per system. Describes `main` at ff03a81 (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 7f86f89 (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -14,6 +14,8 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Areas](#areas)
 - [Actors and the mage](#actors-and-the-mage)
 - [Spells and the effect pipeline](#spells-and-the-effect-pipeline)
+- [Monsters](#monsters)
+- [Hit feel and the knockout](#hit-feel-and-the-knockout)
 - [Content tables](#content-tables)
 - [Input and controls](#input-and-controls)
 - [Scenes, overlays and HUD](#scenes-overlays-and-hud)
@@ -36,7 +38,7 @@ flowchart LR
   rules -- "events" --> scene
   subgraph rules ["Rules (game/), no drawing, no DOM"]
     world["World<br/>world.ts"]
-    systems["mage, spells, effects,<br/>one file per system"]
+    systems["mage, spells, effects, monsters,<br/>hit feel, one file per system"]
     areas["Areas<br/>area.ts, areas/"]
     data["Content tables<br/>data/"]
     systems --> world
@@ -44,7 +46,7 @@ flowchart LR
     systems --> data
   end
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]
-  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, hud.ts, worldFx.ts, engine/gfx.ts"]
+  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, hud.ts, worldFx.ts, monsterView.ts,<br/>hitFeelView.ts, engine/gfx.ts"]
   assets["assets/<br/>through engine/assets.ts"] --> draw
   tools["Node tests, npm run sim,<br/>npm run drive"] -. drive .-> rules
 ```
@@ -63,6 +65,7 @@ flowchart LR
   src --> engine["engine/<br/>assets, drawing, input"]
   src --> dev["dev/<br/>script, text map, browser hook"]
   artsrc -. "scripts/tiles.py" .-> assets
+  scr["scripts/hitfx.py"] -. "draws the hit effect sheets" .-> assets
   assets -. "read by" .-> engine
   scenes --> game
   scenes --> engine
@@ -81,15 +84,16 @@ flowchart LR
 | `src/game/area.ts`, `areas/` | The `Area` type, ground, collision and exits; `areas/town.ts` is the town as data and `areas/index.ts` lists every area |
 | `src/game/spells.ts`, `effects.ts`, `fx.ts` | What a cast does; the one effect pipeline; effect-sheet frame maths |
 | `src/game/progress.ts`, `bag.ts` | Gold, XP, unlocks and `grant()`; item stacks |
-| `src/game/time.ts`, `villagers.ts`, `monsters.ts`, `requests.ts`, `tower.ts`, `defense.ts` | One file per system still to be built. Each holds its slot of the World and its line in the step order, and does nothing yet beyond placing villagers and monsters |
+| `src/game/monsters.ts`, `hitFeel.ts` | Monster behaviour and the Capling's globs; hit tiers, the hit pause, slow motion and the mage's knockout |
+| `src/game/time.ts`, `villagers.ts`, `requests.ts`, `tower.ts`, `defense.ts` | One file per system still to be built. Each holds its slot of the World and its line in the step order, and does nothing yet beyond placing villagers |
 | `src/game/data/` | Content tables: `runes`, `spells`, `items`, `monsters`, `villagers`, `requests`, `recipes`, `wards` |
-| `src/scenes/` | `scene.ts` (the `Scene` interface), `play.ts` (the play scene and camera), `hud.ts`, `controls.ts` (keys and touch to `Intent`), `worldFx.ts` (events to effects), `ui.ts` (parchment drawing helpers) |
+| `src/scenes/` | `scene.ts` (the `Scene` interface), `play.ts` (the play scene and camera), `hud.ts`, `controls.ts` (keys and touch to `Intent`), `worldFx.ts` (events to effects), `monsterView.ts` (monsters, warning rings, globs), `hitFeelView.ts` (screen kick, flashes, recoil, sparks, damage numbers), `ui.ts` (parchment drawing helpers) |
 | `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu) |
 | `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, touch, taps) |
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
 | `assets/` | Art, UI kit and fonts as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
 | `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews) |
-| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser) |
+| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `hitfx.py` (draws the hit effect sheets), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser) |
 | `tests/` | Node tests for `src/game/`, property tests, and one browser test, run with tsx |
 
 Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes.
@@ -139,7 +143,8 @@ The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide 
 | `spells` | The selected stand-in spell and the shots in flight | `spells.ts` |
 | `progress`, `bag` | Gold, XP, unlock flags; item counts | `progress.ts`, `bag.ts` |
 | `time` | Day 1, 6 AM. The clock does not run yet | `time.ts` |
-| `villagers`, `monsters`, `requests`, `tower`, `defense` | Empty slots | The file of the same name |
+| `monsters` | Each monster's brain (home, target, where its hit is aimed, knockback), the globs in the air, the hit-feel state (pause and slow-motion steps left, frozen steps so far, presses kept, knockout timer) and the `calm` switch | `monsters.ts`, `hitFeel.ts` |
+| `villagers`, `requests`, `tower`, `defense` | Empty slots | The file of the same name |
 
 The camera, the effects that are playing and which overlay is open are not in the World. They belong to the play scene and are not saved.
 
@@ -147,11 +152,13 @@ The camera, the effects that are playing and which overlay is open are not in th
 
 ```mermaid
 flowchart TD
-  i["Intent for this step"] --> t
+  i["Intent for this step"] --> hp{"stepHitPause<br/>hit pause or slow-motion beat?"}
+  hp -- "frozen: keep the presses" --> out
+  hp -- "live: intent plus kept presses<br/>(nothing while knocked out)" --> t
   t["stepTime<br/>the clock (does nothing yet)"] --> r["readRunes<br/>rune keys pick a stand-in spell"]
   r --> m["stepMage<br/>walk, start or finish a cast"]
   m --> s["stepSpells<br/>finished casts go off, shots move and land"]
-  s --> v["stepVillagers, stepMonsters, stepDefense<br/>(do nothing yet)"]
+  s --> v["stepVillagers (nothing yet)<br/>stepMonsters: think, move, strike, read the hits<br/>stepDefense (nothing yet)"]
   v --> x["stepInteract<br/>what the interact key reached"]
   x --> q["stepBag, stepRequests, stepTower<br/>(do nothing yet)"]
   q --> e["stepExits<br/>walking into another area"]
@@ -159,7 +166,7 @@ flowchart TD
   d --> out["events for this step"]
 ```
 
-Only the area the mage is in is stepped. Rules must use the World's own random numbers (`rand(world.rng)`) and never `Math.random` or the time of day, so the same seed and the same presses always give the same game.
+On a frozen step `world.step` still counts up but nothing else changes; `liveSteps(world)` is the number of steps really played. Only the area the mage is in is stepped. Rules must use the World's own random numbers (`rand(world.rng)`) and never `Math.random` or the time of day, so the same seed and the same presses always give the same game.
 
 ## Events
 
@@ -172,6 +179,10 @@ Only the area the mage is in is stepped. Rules must use the World's own random n
 | `shot-burst` | A shot lands on something or runs out of range |
 | `effect-landed` | An effect reaches an actor, a prop or a tile, whatever it then does |
 | `actor-hurt`, `actor-healed`, `actor-died` | An effect changed an actor's HP |
+| `monster-noticed`, `monster-windup`, `monster-strike` | A monster sees a target, starts its warning, and strikes |
+| `spit-landed` | A Capling's glob came down, on someone or not |
+| `hit` | Once per `actor-hurt`: the same hit with its tier, its direction and the pause it caused |
+| `mage-down`, `mage-woke` | The mage reached zero HP; he woke again |
 | `interact` | The interact key reached an actor or a usable prop |
 | `area-changed` | The mage walked through an exit |
 | `granted` | `grant()` paid out a reward |
@@ -201,7 +212,7 @@ A `Prop` is something that stands still: a sprite, the point where it meets the 
 
 `src/game/actors.ts`. The mage, villagers and monsters are all an `Actor`: an id, a kind, a team, the data-table row it came from, a position, a facing (8 directions), a state with a step counter, HP, and the feet box it stands on. Spells, collision and drawing treat them alike. `hurt` and `mend` are the only way HP changes and keep it between zero and the maximum. An actor at zero HP is dead, stops blocking, and is removed from its area at the end of the step.
 
-Villagers are placed at their daytime spots by `villagers.ts` and monsters on spawn points by `monsters.ts`, both from the tables in `data/`. They stand still.
+Villagers are placed at their daytime spots by `villagers.ts` and stand still. Monsters are placed on spawn points by `monsters.ts` (see [Monsters](#monsters)).
 
 `src/game/mage.ts` adds the area he is in, mana, and the cast in progress.
 
@@ -215,7 +226,7 @@ stateDiagram-v2
   cast --> idle: after the spell's castSteps (cast-end)
 ```
 
-A diagonal covers the same ground per second as a straight line. A cast roots the mage for the spell row's `castSteps` (36 steps for all three stand-ins, the 6-frame clip at 10 fps). The design has since decided he should walk slowly while casting; that change belongs with the rune system. Nothing spends mana or hurts the mage yet, so both bars stay full. The sheets are described by `assets/characters/mage/mage.json` and drawn by `PlayScene.drawMage`.
+A diagonal covers the same ground per second as a straight line. A cast roots the mage for the spell row's `castSteps` (36 steps for all three stand-ins, the 6-frame clip at 10 fps). The design has since decided he should walk slowly while casting; that change belongs with the rune system. Nothing spends mana yet. Monsters hurt the mage, and at zero HP he is knocked out (see [Hit feel and the knockout](#hit-feel-and-the-knockout)). The sheets are described by `assets/characters/mage/mage.json` and drawn by `PlayScene.drawMage`.
 
 ## Spells and the effect pipeline
 
@@ -250,9 +261,82 @@ sequenceDiagram
 | Sprinkle | `spray`: a circle in front of the mage; lands on every actor and prop in it and on the tile at its centre | `water` |
 | Heal | `aura`: the mage and every actor near him | `heal`, 15 HP |
 
-The three spells are rows of `data/spells.ts`, picked with the 1, 2 and 3 keys. They are stand-ins for rune combinations, and every number is a placeholder. A fireball now hurts the placeholder monsters and two kill one.
+The three spells are rows of `data/spells.ts`, picked with the 1, 2 and 3 keys. They are stand-ins for rune combinations, and every number is a placeholder. Two fireballs kill an Imp or a Capling; a Lantern Shade takes four.
 
 Effects on screen are looks, not rules. `src/scenes/worldFx.ts` reads the events, starts the sheets each spell row names, and draws them along with the shots in flight. The list of playing effects belongs to the play scene. `src/game/fx.ts` holds the frame maths so it can be tested in Node.
+
+## Monsters
+
+`src/game/monsters.ts` and the table `src/game/data/monsters.ts`. A monster is an actor on the `wild` team with a brain kept beside it in `world.monsters.brains[id]`: its home, its target, where its hit is aimed, and any knockback still playing out. `stepMonsters` runs each living monster in the mage's area through one state machine.
+
+```mermaid
+stateDiagram-v2
+  [*] --> idle
+  idle --> notice: a target comes within its notice distance, or it is hit (monster-noticed)
+  notice --> approach: after 18 steps
+  approach --> windup: target within range (monster-windup)
+  approach --> idle: target dead, too far, or too far from home
+  windup --> strike: after the row's windup steps (monster-strike)
+  strike --> recover: after the row's strike steps
+  recover --> approach: after the row's recover steps
+  windup --> stagger: a hit at or above its poise
+  strike --> stagger: a hit at or above its poise
+  approach --> stagger: a hit at or above its poise
+  stagger --> approach: after 16 steps
+```
+
+The wind-up is the warning that makes a hit fair. The monster stops, and where the hit will land is fixed at that moment in `brain.aim`, so the mage can walk out of it or gamble on finishing a cast. A property test checks that no monster hit ever lands without a full wind-up first. Idle monsters away from home walk back to it.
+
+| Monster | Behavior | Its strike | Numbers (placeholders) |
+| --- | --- | --- | --- |
+| Bramble Imp | `chaser`: runs at its target faster than the mage walks | A lunge along the direction it aimed, hitting the first one it reaches | 20 HP, 6 damage, wind-up 20 steps |
+| Capling | `spitter`: stays at range and backs off when its target comes close | Lobs a glob (`world.monsters.spits`) at the spot its target stood on; it lands up to 70 steps later and hurts whoever is within 18 pixels | 20 HP, 8 damage, wind-up 36 steps |
+| Lantern Shade | `brute`: slow | Slams the ground just in front of it; everyone within 34 pixels is hit | 40 HP, 18 damage, wind-up 48 steps |
+
+- Every hit goes through `landEffect` with the row's tag and damage, the same as a spell, so it can hurt villagers as well as the mage.
+- Monsters walk straight at their target with `moveActor` and slide along whatever is in the way. There is no path finding.
+- A hit knocks a monster back (more for a harder hit, less for a heavy monster) through `moveActor`, so it never ends up inside anything. A hit at or above the row's `poise` also staggers it and cancels its wind-up: a fireball interrupts an Imp or a Capling, not a Lantern Shade.
+- A monster that dies rolls its drops with the World's random numbers and pays them straight into the bag through `grant()`. That is a stand-in until drops lie on the ground to be picked up.
+- `spawnMonster(world, area, row, id, x, y)` adds one during play (for the defense night). `world.monsters.calm = true` (or `calm` in a script) makes them all stand still, for tests of other things.
+- The three placeholder monsters still stand at the town's forest edge until the forest exists.
+
+Drawing is in `src/scenes/monsterView.ts`. Each monster is still one frame, so its state is shown by moving and squashing that frame: a hop while it walks, a crouch that shakes and blinks white through the wind-up, a stretch on the strike. A slam or a glob also gets a warning ring on the ground at `brain.aim`, and a glob in the air is drawn on an arc over its shadow.
+
+## Hit feel and the knockout
+
+Brought over from [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel) (`src/game/hitFeel.ts`, `TUNING.hitStop` and `docs/FX.md` there), with its numbers as starting values. As there, it is split in two: what changes play is a rule in `src/game/hitFeel.ts` and lives in the World; what is only looks is in `src/scenes/hitFeelView.ts` and is never saved.
+
+```mermaid
+flowchart TD
+  land["landEffect<br/>actor-hurt, actor-died"] --> note["noteHits (end of stepMonsters)<br/>tier and direction per hurt"]
+  note --> hit["'hit' event"]
+  note -- "the mage dealt or took it" --> pause["feel.stop: hit pause<br/>feel.slow: slow motion after a finishing blow"]
+  note -- "mage at zero HP" --> down["knockout: mage-down"]
+  pause --> gate["stepHitPause, first line of the next steps<br/>returns null: nothing moves"]
+  down --> gate
+  hit --> mon["monsters.ts<br/>knockback, stagger, drops"]
+  hit --> view["hitFeelView.ts"]
+  view --> kick["screen kick and shudder"]
+  view --> flash["white flash and recoil of whoever was struck"]
+  view --> spark["spark by tag and tier, ground ring, death puff"]
+  view --> num["damage number"]
+```
+
+| Technique | Rule or look | What it does here |
+| --- | --- | --- |
+| Hit tiers | Rule (`tierOf`) | 0 light, 1 solid (8 HP or more), 2 big (15 or more, or a kill), 3 a finishing blow (the last monster standing in the area, or the mage's knockout). Everything below follows from the tier |
+| Hit pause | Rule (`stepHitPause`) | The world stands still for 3, 6, 10 or 23 steps by tier (Spell VS Steel's 0.045, 0.105, 0.165 and 0.375 seconds). Only hits the mage deals or takes pause it. A hit within 11 steps of the last pause does not pause again unless it is a finishing blow, so a flurry does not stutter. Presses made during a pause (cast, rune, interact, quick item, saved combination) are kept and played on the first live step |
+| Slow motion | Rule | After a finishing blow the world plays 3 steps in every 10, for 50 steps after the last monster and 80 after a knockout |
+| Knockback and stagger | Rule (`monsters.ts`) | Monsters are really pushed, and can lose their wind-up. The mage and villagers only recoil on screen for now |
+| Screen kick | Look | The view jumps 3, 4.5 or 6 pixels the way the hit travelled and settles in 14 steps, with a one-pixel shudder while a pause holds |
+| Flash and recoil | Look | Whoever was struck is drawn white, solid for 5 steps and then blinking, and shifted along the hit. The white copy is made on a scratch canvas |
+| Impact spark | Look | `hit-light` for a light hit, `hit-spark-<tag>` for the rest, plus `hit-ring` on the ground under a big one and `death-puff` where a monster died. Frame 0 is the hit frame, and effects do not advance during a pause, so it stays up for as long as the world stands still |
+| Damage numbers | Look | Pop up in the UI font, larger for a higher tier, red when the mage is the one hurt |
+| Warnings | Rule and look | The wind-up state, with a ring on the ground where a slam or a glob will land |
+
+`noteHits` reads the step's `actor-hurt` events at the end of `stepMonsters`, so it sees spells and monster hits. Anything that lands damage later in the step (a ward in `stepDefense`) gets no `hit` event yet.
+
+**Knockout.** At zero HP the mage is not removed like other actors. `noteHits` drops his cast, reports `mage-down` and starts a 90-step timer; until it runs out `stepHitPause` hands the rest of the step an idle intent, and since he is not alive nothing targets him and he blocks nobody. Then he wakes with full HP at the area's start (or the nearest free ground) and `mage-woke` is reported. That is a placeholder: the design has him wake in the tower the next morning without some of what he gathered, which the day loop and the bag can do from `mage-woke`. He is drawn as his standing frame laid on its side, also a stand-in.
 
 ## Content tables
 
@@ -263,7 +347,7 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | `runes.ts` | Fire, water, earth, wind, under the working names Ember, Tide, Root, Gale |
 | `spells.ts` | The three stand-in spells |
 | `items.ts` | Six placeholder items, each with a buy and a sell price |
-| `monsters.ts` | Bramble Imp, Capling, Lantern Shade, with placeholder numbers |
+| `monsters.ts` | Bramble Imp, Capling, Lantern Shade: HP, speed, behavior, damage and its tag, notice distance, range, hit radius, wind-up, strike and recover steps, poise, knockback and drops. Every number is a placeholder |
 | `villagers.ts` | The starting five, with a daytime and an evening spot |
 | `requests.ts`, `recipes.ts`, `wards.ts` | The row shapes only, no rows |
 
@@ -297,8 +381,8 @@ flowchart TD
   o -- no --> p{"pause pressed?"}
   p -- yes --> push["push PauseOverlay"]
   p -- no --> step["stepWorld(world, intent)"]
-  step --> ev["onEvents: start effects,<br/>keep the last few for the dev overlay"]
-  ev --> fx["stepFx"]
+  step --> ev["onEvents: start effects and hit feel,<br/>keep the last few for the dev overlay"]
+  ev --> fx["stepFx (not on a step frozen by a hit pause)<br/>HitFeelView.step"]
 ```
 
 Overlays (`src/scenes/overlays/`) are the menus that open over the play scene. They stack: the top one takes the input, and while any is open the World is not stepped and effects freeze. An overlay returns `'close'` from `update` to be popped. Every open overlay's sprites are drawn, bottom to top, and only the top one's text. The pause menu is the one overlay so far and is the pattern for the rest: it works by key and by tap.
@@ -307,16 +391,16 @@ Draw order, back to front:
 
 ```mermaid
 flowchart LR
-  g["Ground tiles<br/>the visible ones only"] --> b["Effects marked behind"]
+  g["Ground tiles<br/>the visible ones only"] --> b["Warning rings and glob shadows,<br/>effects marked behind"]
   b --> t["Props, actors and the mage<br/>sorted by ground line y"]
-  t --> f["Effects marked front,<br/>shots in flight"]
+  t --> f["Effects marked front,<br/>shots and globs in flight"]
   f --> d["Dev overlay boxes<br/>dev build only"]
   d --> h["HUD sprites<br/>screen space"]
   h --> ov["Overlays"]
   ov --> x["Text<br/>drawText, on the real canvas"]
 ```
 
-Sorting by ground line is what lets the mage walk behind a hut and in front of it. A villager or monster that has lost HP gets a small bar over its head. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the three stand-in spell slots bottom middle, the touch stick and cast button once a touch has been seen, and a key hint line. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
+Sorting by ground line is what lets the mage walk behind a hut and in front of it. A villager or monster that has lost HP gets a small bar over its head. The whole world layer is shifted by the screen kick; the HUD is not. Damage numbers are drawn with the text, over the world. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the three stand-in spell slots bottom middle, the touch stick and cast button once a touch has been seen, and a key hint line. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
 
 ## Where each system plugs in
 
@@ -328,7 +412,7 @@ The systems still to be built each have a file, a slot in the World and a line i
 | Day loop and save | `time.ts` (`world.time`), `stepTime` | | A save is `JSON.stringify(world)`; storage goes in `src/engine/` |
 | Villagers and talk | `villagers.ts` (`world.villagers`), `stepVillagers` | `data/villagers.ts` | An overlay opened from the `interact` event |
 | Forest and gathering | `bag.ts` (`world.bag`), `stepBag` | `data/items.ts` | A new file in `areas/` and one line in `areas/index.ts`; exits join areas |
-| Monsters and hit feel | `monsters.ts` (`world.monsters`), `stepMonsters`, and the marked hit-pause line at the top of `stepWorld` | `data/monsters.ts` | Monster hits go through `landEffect` |
+| Monsters and hit feel (built) | `monsters.ts` and `hitFeel.ts` (`world.monsters`), `stepMonsters`, and `stepHitPause` at the top of `stepWorld` | `data/monsters.ts` | Monster hits go through `landEffect`. A new `Intent` press must be added to the kept presses in `hitFeel.ts`, or it is lost when pressed during a hit pause |
 | Sound | None: it reacts to events in `PlayScene.onEvents` | | `src/engine/` for playback |
 | Requests and rewards | `requests.ts` (`world.requests`), `stepRequests`, which runs after everything it watches | `data/requests.ts` | `grant()` in `progress.ts` pays out |
 | Alchemy, repair and store | `tower.ts` (`world.tower`), `stepTower` | `data/recipes.ts`, `data/items.ts` | `world.progress.gold`, `world.bag` |
@@ -339,7 +423,7 @@ A new event is one line in the `GameEvent` union. A new overlay is one file in `
 
 ## Verification tools
 
-Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `rune <n>`, `interact`, and the edits `face <dir>` and `tp <tx> <ty>`. Sixty steps are one second.
+Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `rune <n>`, `interact`, and the edits `face <dir>`, `tp <tx> <ty>` and `calm` (monsters stand still; `calm off` wakes them). Sixty steps are one second.
 
 ```mermaid
 flowchart LR
@@ -373,6 +457,7 @@ The player build has none of the hook. `src/dev/ascii.ts` holds the text map and
 | `npm run build` | Type-check, then `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off (`--mode prod`) |
 | `npm run tiles` | Rebuild `assets/tiles/` from `art-src/tiles/` (Python with Pillow) |
+| `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` and their entries in `effects.json` (Python with Pillow) |
 
 `vite-plugin-singlefile` packs the code and every asset (as data URLs) into `index.html`, so a build can be published as a claude.ai artifact page. `vite.config.ts` sets `__DEV_TOOLS__`, which `src/flags.ts` exposes as `DEV_TOOLS`; the prod build drops the dev code. After each build, `scripts/artifact.mjs` also writes `artifact.html` beside it: the canvas, styles and scripts without the outer page.
 
@@ -387,19 +472,23 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/area.ts` | For every area: each tile has art and touches one non-grass terrain, the start, spawns and exits are standable, solid props block. Actors block each other and the dead do not, sliding, exit strips |
 | `tests/mage.ts` | Walk speed straight and diagonal, facing, the cast root and its two events, sliding along the well, a villager in the way |
 | `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
+| `tests/monsters.ts` | Each monster notices, warns, strikes and can be dodged; tiers; the hit pause freezes everything and keeps a press; the gap between pauses; stagger and knockback; aggro when hit from afar; the finishing blow, slow motion and drops; a villager's hit does not pause; the knockout and waking; the leash; `calm` |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
-| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files) |
+| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files), and each monster's numbers make sense |
 | `tests/properties.ts` | Property tests, below |
-| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, real key presses walk and pause |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fight warns, hits, pauses the World and starts a spark, the pause menu stops the World and closes by key and tap, real key presses walk and pause |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
 
 | Property | Over |
 | --- | --- |
-| The world stays sound: the mage is never inside anything, never moves faster than a walk, a cast roots him, HP and mana stay in their bars, no dead actor is left standing, no shot leaves the map | Random sessions of presses |
+| The world stays sound: the mage is never inside anything, never moves faster than a walk, a cast roots him, HP and mana stay in their bars, no dead actor is left standing, no shot leaves the map. Monsters stay on standable ground clear of everyone and never move faster than a lunge plus a shove. No monster hit lands without its full wind-up. Every hurt is reported as one hit with a fitting tier, and only the mage's hits pause. A frozen step changes nothing but the pause itself. The mage is knocked out exactly when at zero HP | Random sessions of presses, from the town square and from beside the monsters with random HP |
+| A fight replays from its seed and survives a save at any moment | Random sessions beside the monsters, and cut points |
+| Every hit pause, slow-motion beat and knockout ends | Random fights, then standing still |
+| A harder hit never gets a lower tier, and tier 3 is exactly a finishing kill | Random amounts |
 | The same seed and the same presses give the same game | Random sessions |
 | A World saved and loaded at any step plays on identically, and holds nothing JSON cannot | Random sessions and cut points |
-| Every cast that starts goes off exactly once, exactly its cast time later | Random sessions |
+| Every cast that starts goes off exactly once, exactly its cast time later in steps really played, unless a knockout drops it | Random sessions |
 | A standable point is on the map, out of water and clear of props. A move goes all the way or not at all on each axis and never ends somewhere unstandable. Two actors never overlap | Random points and moves in the town |
 | A shot fired from anywhere bursts exactly once, within its range, and lands an effect only if it hit something | Random spots and facings |
 | HP never leaves its bar, `hurt` and `mend` report exactly what changed, the dead stay dead. Damage only crosses teams, healing does not, each death is reported once, and the hurt and healed events add up to the HP | Random amounts and random effects |
@@ -409,4 +498,4 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking around, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, anything that hurts the mage, the day cycle, villager and monster behaviour, a second area, the bag's uses, alchemy, the tower, the defense night, saving to the browser, sound, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking around, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, the day cycle, villager behaviour, monster walk and attack animations, sound for hits, what a knockout costs, a second area, the bag's uses, alchemy, the tower, the defense night, saving to the browser, sound, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.

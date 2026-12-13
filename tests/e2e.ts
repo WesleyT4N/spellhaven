@@ -49,6 +49,14 @@ try {
   await game.run(`tap ${Math.round(w / 2)} 212`);
   assert.equal(await game.hook(r => r.overlays()), 0);
 
+  // a fight draws: monsters wind up and hit, the hit pause holds the world, and sparks and numbers play with no errors
+  await game.hook(r => r.reset(5));
+  const fight = await game.run('tp 36.5 8.3; wait 150; shot fight');
+  assert.ok(fight.some(l => l.startsWith('monster-windup')) && fight.some(l => l.startsWith('hit ')), 'the monsters warned and hit');
+  assert.ok(await game.hook(r => r.world.mage.hp < r.world.mage.maxHp && r.world.monsters.feel.frozen > 0), 'the mage was hurt and the world paused for it');
+  const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });
+  assert.ok(sparks > 0, 'a hit starts a spark');
+
   // real keys on the game's own clock: D walks east, Escape pauses and unpauses
   await game.hook(r => { r.reset(5); r.manual(false); });
   const x0 = await game.hook(r => r.world.mage.x);

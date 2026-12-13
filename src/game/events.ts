@@ -5,6 +5,7 @@
 // Adding an event: add one line to the union under your stream's heading. Positions are map pixels.
 import type { ActorKind, Dir } from './actors';
 import type { Effect, Tag, Target } from './effects';
+import type { Hit } from './hitFeel';
 import type { Reward } from './progress';
 
 export type GameEvent =
@@ -21,15 +22,23 @@ export type GameEvent =
   // the world
   | { type: 'interact'; target: Target; use: string }
   | { type: 'area-changed'; from: string; to: string }
-  | { type: 'granted'; reward: Reward };
+  | { type: 'granted'; reward: Reward }
   // runes and spells (stream A)
   // day loop and save (stream B)
   // villagers and talk (stream C)
   // forest and gathering (stream D)
   // monsters and hit feel (stream E)
+  | { type: 'monster-noticed'; actor: string; row: string; x: number; y: number }
+  | { type: 'monster-windup'; actor: string; row: string; x: number; y: number; steps: number }
+  | { type: 'monster-strike'; actor: string; row: string; x: number; y: number }
+  | { type: 'spit-landed'; row: string; x: number; y: number; hit: boolean }
+  | ({ type: 'hit'; pause: number } & Hit)
+  | { type: 'mage-down'; x: number; y: number }
+  | { type: 'mage-woke'; x: number; y: number; from: { x: number; y: number } }
   // requests and rewards (stream G)
   // alchemy, repair and store (stream H)
   // defense night (stream I)
+  ;
 
 export type EventType = GameEvent['type'];
 /** The events of one type from a step's list. */

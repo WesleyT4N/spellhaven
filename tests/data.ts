@@ -45,7 +45,11 @@ for (const s of SPELLS) {
 }
 
 for (const i of ITEMS) { asset(`ui/kit/${i.icon}.png`); assert.ok(i.sell >= 0 && (i.buy === null || i.buy >= i.sell), `${i.id}: the store never pays more than it charges`); effects(i.use ?? []); }
-for (const m of MONSTERS) { asset(m.sprite); assert.ok(m.hp > 0 && m.speed > 0 && m.damage >= 0); for (const d of m.drops) { item(d.item); assert.ok(d.chance >= 0 && d.chance <= 1); } }
+for (const m of MONSTERS) {
+  asset(m.sprite); assert.ok(m.hp > 0 && m.speed > 0 && m.damage >= 0);
+  assert.ok(TAGS.includes(m.tag) && m.notice > m.range && m.range > 0 && m.radius > 0 && m.windup > 0 && m.strike > 0 && m.recover > 0 && m.shove >= 0, `${m.id}: its numbers make sense`);
+  for (const d of m.drops) { item(d.item); assert.ok(d.chance >= 0 && d.chance <= 1); }
+}
 for (const v of VILLAGERS) { asset(v.sprite); assert.ok(v.hp > 0 && AREAS[v.area], `${v.id} lives in an area that exists`); }
 for (const area of Object.values(AREAS)) {
   for (const s of area.spawns) if (s.monster) assert.ok(MONSTERS.some(m => m.id === s.monster), `spawn ${s.id}: monster "${s.monster}"`);
