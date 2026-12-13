@@ -1,4 +1,4 @@
-# Runestead architecture
+# Spellhaven architecture
 
 How the game is put together, one section per system. Describes `main` at b7f8d61 (2026-12-13).
 
@@ -57,7 +57,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  root["runestead/"] --> assets["assets/<br/>PNG, JSON, TTF, MP3 the game ships"]
+  root["spellhaven/"] --> assets["assets/<br/>PNG, JSON, TTF, MP3 the game ships"]
   root --> artsrc["art-src/<br/>source art, not shipped"]
   root --> src["src/"]
   root --> other["tests/ · scripts/ · docs/"]
