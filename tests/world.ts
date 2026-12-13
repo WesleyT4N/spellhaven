@@ -30,7 +30,7 @@ assert.equal(w.step, 1);
 w = newWorld();
 assert.deepEqual(play(w, 'tp 24.5 12.2; face n; interact'), [{ type: 'interact', target: { kind: 'prop', id: 'board' }, use: 'board' }]);
 assert.deepEqual(play(w, 'face s; interact'), []);
-assert.deepEqual(play(w, 'tp 15.7 10.8; face e; interact'), [{ type: 'interact', target: { kind: 'actor', id: 'maren' }, use: 'villager' }]);
+assert.deepEqual(play(w, 'tp 15.7 10.8; face e; interact')[0], { type: 'interact', target: { kind: 'actor', id: 'maren' }, use: 'villager' });
 assert.deepEqual(play(w, 'tp 5 5; interact'), []);
 
 // walking onto an exit moves him to the other area; only the area he is in is stepped, and shots do not follow

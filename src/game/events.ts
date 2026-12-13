@@ -37,6 +37,8 @@ export type GameEvent =
   | { type: 'spell-hinted'; spell: string }
   // day loop and save (stream B)
   // villagers and talk (stream C)
+  | { type: 'talk'; villager: string; line: string }
+  | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
   // forest and gathering (stream D)
   | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number }
   // monsters and hit feel (stream E)

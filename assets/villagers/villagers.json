@@ -1,0 +1,13 @@
+{
+  "note": "Layout shared by every villager folder (assets/villagers/<id>/). PixelLab 48px characters; animations come in 64px cells with the 48px frame centred, so the feet sit at (32, 51).",
+  "cell": 64,
+  "foot": { "x": 32, "y": 51 },
+  "idle": {
+    "file": "idle.png",
+    "cell": 48,
+    "note": "one 48px frame per direction, in a row; drawn centred in the 64px cell",
+    "columns": ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"]
+  },
+  "rows": ["south", "east", "north", "west", "south-east", "north-east", "north-west", "south-west"],
+  "walk": { "file": "walk.png", "frames": 6, "fps": 8 }
+}

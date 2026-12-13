@@ -1,0 +1,71 @@
+// The talk box: what a villager says when the mage talks to them, with their portrait, name and hearts. The play
+// scene opens it on a 'talk' event. The line types itself out; confirm or a tap finishes it, then closes the box.
+import { cell, H, view, type Ctx } from '../../engine/gfx';
+import { villagerRow } from '../../game/data/villagers';
+import { hearts, MAX_HEARTS } from '../../game/villagers';
+import type { World } from '../../game/world';
+import type { UiInput } from '../controls';
+import { icon, label, panel, type Rect } from '../ui';
+import type { Overlay } from './overlay';
+
+/** Letters shown per step while the line types out. */
+const TYPE_SPEED = 1.5;
+const TEXT_SIZE = 16, LINE_H = 15;
+
+/** Break text into lines no wider than `width` game pixels, in the font the context has set. */
+export function wrapText(measure: (s: string) => number, text: string, width: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && measure(next) > width) { lines.push(line); line = word; } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+export class TalkOverlay implements Overlay {
+  private shown = 0;
+  private row;
+
+  constructor(private world: World, private villager: string, private line: string) { this.row = villagerRow(villager); }
+
+  private box(): Rect { const w = Math.min(view.w - 24, 520); return { x: Math.round((view.w - w) / 2), y: H - 100, w, h: 92 }; }
+
+  update(ui: UiInput): 'close' | void {
+    const done = this.shown >= this.line.length;
+    if (ui.cancel) return 'close';
+    if (ui.confirm || ui.tap) {
+      if (done) return 'close';
+      this.shown = this.line.length;
+      return;
+    }
+    this.shown = Math.min(this.line.length, this.shown + TYPE_SPEED);
+  }
+
+  draw(c: Ctx): void {
+    const b = this.box();
+    panel(c, 'panel_parchment', b);
+    // the portrait is the villager's south-facing standing frame inside the kit's frame, until there is portrait art
+    panel(c, 'portrait_frame_32', { x: b.x + 10, y: b.y + 10, w: 52, h: 52 });
+    if (this.row) cell(c, `${this.row.sprite}/idle.png`, 0, 0, 48, 48, b.x + 12, b.y + 11);
+    const full = hearts(this.world, this.villager);
+    for (let i = 0; i < MAX_HEARTS; i++) icon(c, i < full ? 'icon_heart' : 'icon_heart_empty', b.x + 9 + i * 11, b.y + 68);
+  }
+
+  drawText(c: Ctx): void {
+    const b = this.box(), x = b.x + 74;
+    label(c, this.row?.name ?? this.villager, x, b.y + 24, { size: 20 });
+    c.font = '20px "Jersey 10", monospace';
+    const nameW = c.measureText(this.row?.name ?? this.villager).width;
+    if (this.row) label(c, this.row.role, x + nameW + 8, b.y + 24, { color: 'text_muted' });
+    c.font = `${TEXT_SIZE}px "Jersey 10", monospace`;
+    const lines = wrapText(s => c.measureText(s).width, this.line, b.w - 74 - 16);
+    let left = Math.floor(this.shown);
+    lines.forEach((text, i) => {
+      if (left > 0) label(c, text.slice(0, left), x, b.y + 42 + i * LINE_H, { size: TEXT_SIZE });
+      left -= text.length + 1;
+    });
+    if (this.shown >= this.line.length) label(c, 'E', b.x + b.w - 16, b.y + b.h - 12, { align: 'right', color: 'text_muted' });
+  }
+}

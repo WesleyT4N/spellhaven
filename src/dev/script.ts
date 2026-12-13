@@ -16,6 +16,7 @@
 //   mana <n>             set the mage's mana (an edit)
 //   xp <n>               add XP (an edit; a rune unlocked by XP opens on the next step)
 //   hint <spell>         give the mage the hint for a spell, as a villager would (an edit)
+//   set <path> <value>   write a number into the World, such as `set time.minutes 1080` (an edit, not a key)
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
 import { DIRS, vecOf, type Dir } from '../game/actors';
@@ -66,6 +67,15 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'tp') {
       const x = num(a, line) * TILE, y = num(b, line) * TILE;
       ops.push({ kind: 'edit', run: w => { w.mage.x = x; w.mage.y = y; } });
+    } else if (cmd === 'set') {
+      const keys = (a ?? '').split('.'), value = num(b, line);
+      ops.push({ kind: 'edit', run: w => {
+        let at: any = w;
+        for (const k of keys.slice(0, -1)) at = at?.[k];
+        const last = keys[keys.length - 1];
+        if (typeof at?.[last] !== 'number') throw new Error(`"${line}": "${a}" is not a number in the World`);
+        at[last] = value;
+      } });
     } else if (cmd === 'area') {
       const area = AREAS[a ?? ''];
       if (!area) throw new Error(`"${line}": "${a}" is not an area (${Object.keys(AREAS).join(', ')})`);
@@ -77,7 +87,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
     else if (cmd === 'xp') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.xp += n; } }); }
     else if (cmd === 'hint') { const id = a ?? ''; spellRow(id); ops.push({ kind: 'edit', run: w => { giveHint(w, [], id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, face, tp, calm, area, day, mana, xp, hint)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, face, tp, calm, area, day, mana, xp, hint, set)`);
   }
   return ops;
 }

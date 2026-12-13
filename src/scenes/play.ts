@@ -13,7 +13,7 @@ import { MONSTERS } from '../game/data/monsters';
 import { plantRow } from '../game/data/plants';
 import { spellRow } from '../game/data/spells';
 import { VILLAGERS } from '../game/data/villagers';
-import type { GameEvent } from '../game/events';
+import { eventsOf, type GameEvent } from '../game/events';
 import { followFx, stepFx, type Fx } from '../game/fx';
 import { HIT_FEEL, isDown, liveSteps } from '../game/hitFeel';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
@@ -27,6 +27,7 @@ import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
 import { OverlayStack } from './overlays/overlay';
 import { PauseOverlay } from './overlays/pause';
+import { TalkOverlay } from './overlays/talk';
 import type { Scene } from './scene';
 import { SoundDirector } from './sound';
 import { kitColor, label } from './ui';
@@ -44,11 +45,21 @@ interface MageSheet {
 }
 interface Clip { sheet: string; frames: number; fps: number; /** Play once and stay on the last frame. */ hold?: boolean }
 
-/** Villagers and monsters are one 48px frame each for now, with their feet at this point. */
+/** assets/villagers/villagers.json: the layout every villager's folder shares. */
+interface VillagerSheet {
+  cell: number;
+  foot: { x: number; y: number };
+  idle: { file: string; cell: number; columns: Dir[] };
+  rows: Dir[];
+  walk: { file: string; frames: number; fps: number };
+}
+
+/** Monsters are one 48px frame each for now, with their feet at this point. */
 const STANDEE_FOOT = { x: 24, y: 43 };
 /** How many steps the screen takes to come up from black after walking into another area. */
 const FADE_STEPS = 24;
-const SPRITES: Record<string, string> = Object.fromEntries([...VILLAGERS, ...MONSTERS].map(r => [r.id, r.sprite]));
+const SPRITES: Record<string, string> = Object.fromEntries(MONSTERS.map(r => [r.id, r.sprite]));
+const VILLAGER_ART: Record<string, string> = Object.fromEntries(VILLAGERS.map(r => [r.id, r.sprite]));
 
 export class PlayScene implements Scene {
   world: World;
@@ -70,6 +81,7 @@ export class PlayScene implements Scene {
   /** The last few events, newest last, for the dev overlay and the dev hook. */
   recent: Array<{ step: number; event: GameEvent }> = [];
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
+  private villagerSheet = assetData<VillagerSheet>('villagers/villagers.json');
   private showDebug = false;
   /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
   private shuffling: 'forward' | 'strafe' | null = null;
@@ -131,6 +143,7 @@ export class PlayScene implements Scene {
     toastsFromEvents(this.toasts, events);
     // a new area: nothing playing follows him there, and the screen comes up from black
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.fade = FADE_STEPS; }
+    for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line)); // C
     for (const event of events) this.recent.push({ step: this.world.step, event });
     if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
   }
@@ -231,9 +244,22 @@ export class PlayScene implements Scene {
     cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x, y);
   }
 
-  /** A villager or monster: one frame, with a small health bar over it once it is hurt. */
+  /** A villager: the frame for their facing while they stand, their walk clip while they walk. */
+  private drawVillager(c: Ctx, a: Actor, s: VillagerSheet): void {
+    const folder = VILLAGER_ART[a.row], x = a.x - s.foot.x, y = a.y - s.foot.y;
+    if (a.state === 'walk') {
+      const frame = Math.floor(a.t * s.walk.fps / STEP_HZ) % s.walk.frames;
+      cell(c, `${folder}/${s.walk.file}`, frame * s.cell, s.rows.indexOf(a.dir) * s.cell, s.cell, s.cell, x, y);
+    } else {
+      const pad = (s.cell - s.idle.cell) / 2;
+      cell(c, `${folder}/${s.idle.file}`, s.idle.columns.indexOf(a.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
+    }
+  }
+
+  /** A villager or monster, with a small health bar over it once it is hurt. Monsters are one frame each. */
   private drawStandee(c: Ctx, a: Actor): void {
-    sprite(c, SPRITES[a.row] ?? '', a.x - STANDEE_FOOT.x, a.y - STANDEE_FOOT.y);
+    if (a.kind === 'villager' && this.villagerSheet) this.drawVillager(c, a, this.villagerSheet);
+    else sprite(c, SPRITES[a.row] ?? '', a.x - STANDEE_FOOT.x, a.y - STANDEE_FOOT.y);
     if (a.hp >= a.maxHp) return;
     const x = Math.round(a.x) - 12, y = Math.round(a.y) - STANDEE_FOOT.y - 4;
     c.fillStyle = kitColor('ink');

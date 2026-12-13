@@ -83,7 +83,14 @@ function strips(json: string, clips: string[], rows: number): void {
 for (const m of MONSTERS) strips(`monsters/${m.id}/${m.id}.json`, ACTIONS, 1);
 assert.equal(new Set(MONSTERS.flatMap(m => ACTIONS.map(a => `monsters/${m.id}/${a}.png`))).size, MONSTERS.length * ACTIONS.length);
 strips('characters/mage/mage.json', ['walk', 'cast', 'channel', 'castWalk', 'castStrafe', 'dodge', 'knockout'], 8);
-for (const v of VILLAGERS) { asset(v.sprite); assert.ok(v.hp > 0 && AREAS[v.area], `${v.id} lives in an area that exists`); }
+// a PNG's width and height are in its header
+const pngSize = (path: string): number[] => { const b = readFileSync(new URL(`../assets/${path}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+for (const v of VILLAGERS) {
+  // 8 facings of 48px in a row, and 8 rows of 6 walk frames in 64px cells (assets/villagers/villagers.json)
+  assert.deepEqual(pngSize(`${v.sprite}/idle.png`), [8 * 48, 48], `${v.id}: idle sheet`);
+  assert.deepEqual(pngSize(`${v.sprite}/walk.png`), [6 * 64, 8 * 64], `${v.id}: walk sheet`);
+}
+for (const v of VILLAGERS) { assert.ok(v.hp > 0 && AREAS[v.area], `${v.id} lives in an area that exists`); }
 for (const area of Object.values(AREAS)) {
   for (const s of area.spawns) if (s.monster) assert.ok(MONSTERS.some(m => m.id === s.monster), `spawn ${s.id}: monster "${s.monster}"`);
   for (const p of area.props) {
