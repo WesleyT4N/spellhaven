@@ -111,7 +111,6 @@ export class BoardOverlay implements Overlay {
     });
     const chosen = notes[this.selected];
     label(c, chosen && !this.isTaken(chosen) ? 'E: take this note     Esc: close' : 'Esc: close', b.x + b.w - PAD - 2, b.y + b.h - 10, { align: 'right', color: 'cream', outline: true });
-    label(c, 'J: your requests', b.x + PAD + 2, b.y + b.h - 10, { color: 'cream', outline: true });
   }
 }
 

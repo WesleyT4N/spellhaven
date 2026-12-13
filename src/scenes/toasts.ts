@@ -18,13 +18,13 @@ const TOAST_STEPS = 3 * STEP_HZ, MAX_TOASTS = 3;
 
 /** The line an event puts on screen, if any. */
 export function toastFor(e: GameEvent): string | null {
-  if (e.type === 'spell-fizzled') return e.reason === 'empty' ? 'Press a rune first, then cast.' : e.reason === 'mana' ? 'Not enough mana.' : 'The runes fizzle. That combination does nothing.';
-  if (e.type === 'spell-discovered') return `New spell: ${spellRow(e.spell).name}. It is in your grimoire.`;
+  if (e.type === 'spell-fizzled') return e.reason === 'empty' ? 'Press a rune first, then cast.' : e.reason === 'mana' ? 'Not enough mana.' : 'The runes fizzle.';
+  if (e.type === 'spell-discovered') return `New spell: ${spellRow(e.spell).name}.`;
   if (e.type === 'spell-hinted') return 'A hint was written in your grimoire.';
   if (e.type === 'rune-locked') return 'That rune is still dark.';
   if (e.type === 'rune-unlocked') return `A new rune wakes: ${RUNES.find(r => r.id === e.rune)?.name ?? e.rune}.`;
   if (e.type === 'request-opened') return e.source === 'board' ? 'A new note is pinned to the request board.' : null;
-  if (e.type === 'request-taken') return `New request: ${requestTitle(e.request)}. Press J to read it.`;
+  if (e.type === 'request-taken') return `New request: ${requestTitle(e.request)}.`;
   if (e.type === 'request-done') return `Request done: ${requestTitle(e.request)}. ${rewardLine(e.reward, e.hearts, e.villager)}`;
   if (e.type === 'request-failed') return e.reason === 'spoiled' ? `Request spoiled: ${requestTitle(e.request)}.` : e.reason === 'expired' ? `A request ran out: ${requestTitle(e.request)}.` : `${nameOfVillager(e.villager)} is gone, and the request with them.`;
   return null;

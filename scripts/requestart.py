@@ -202,6 +202,38 @@ def icons():
         im.save(KIT / f'{name}.png')
 
 
+NOTE = [
+    '    kkkkkkkkk   ',
+    '   kwwwwRwwwwk  ',
+    '   kwwwwwwwwwk  ',
+    '   kwkkkkkkkwk  ',
+    '   kwwwwwwwwwk  ',
+    '   kwkkkkkwwwk  ',
+    '   kwwwwwwwwwk  ',
+    '   kwkkkkkkkwk  ',
+    '   kwwwwwwwwwk  ',
+    '   kwwwwwwwwwk  ',
+    '    kkkkkkkkk   ',
+]
+
+
+def menu_button():
+    """The requests menu button: the pause button's round face with a pinned note in place of the bars."""
+    im = Image.open(KIT / 'touch_pause.png').convert('RGBA')
+    face = im.getpixel((6, 16))
+    ink = im.getpixel((12, 12))
+    for y in range(8, 26):
+        for x in range(8, 24):
+            if im.getpixel((x, y)) == ink:
+                im.putpixel((x, y), face)
+    colours = {'k': ink, 'w': (255, 250, 236, 255), 'R': (214, 64, 48, 255)}
+    for y, row in enumerate(NOTE):
+        for x, ch in enumerate(row):
+            if ch != ' ':
+                im.putpixel((x + 7, y + 10), colours[ch])
+    im.save(KIT / 'touch_requests.png')
+
+
 if __name__ == '__main__':
-    lantern(); plot(); hearth(); forge(); cabbages(); copies(); icons()
+    lantern(); plot(); hearth(); forge(); cabbages(); copies(); icons(); menu_button()
     print('request art written')
