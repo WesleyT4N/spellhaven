@@ -54,7 +54,24 @@ assert.equal(w.mage.state, 'idle');
 assert.equal(w.mage.mana, 5);
 assert.deepEqual(w.spells.combo, ['fire']);
 
-// a combination that means nothing fizzles: a little mana is lost and the runes are cleared
+// the same rune twice is an empowered version of that rune's spell: dearer, and it does more
+for (const rune of RUNES) {
+  const plain = spellFor([rune.id])!, great = spellFor([rune.id, rune.id])!;
+  assert.ok(great && great.id !== plain.id, `${rune.id} twice is a spell of its own`);
+  assert.equal(great.shape.kind, plain.shape.kind);
+  assert.equal(great.effects[0].tag, plain.effects[0].tag);
+  assert.ok(great.mana > plain.mana, `${great.id} costs more`);
+  const reach = (s: typeof plain): number => s.shape.kind === 'shot' ? s.shape.range : s.shape.radius;
+  assert.ok(reach(great) > reach(plain) && (great.effects[0].damage ?? 0) >= (plain.effects[0].damage ?? 0) && (great.effects[0].push ?? 0) >= (plain.effects[0].push ?? 0));
+}
+w = newWorld();
+events = play(w, 'rune 1; rune 1; cast');
+assert.equal(w.mage.mana, w.mage.maxMana - spellRow('great-fireball').mana);
+assert.deepEqual(eventsOf(play(w, 'wait 60'), 'spell-cast').map(e => e.spell), ['great-fireball']);
+
+// a combination that means nothing fizzles: a little mana is lost and the runes are cleared. Every combination
+// means something today, so one row is taken out of the table for this check
+const goneAt = SPELLS.findIndex(s => s.id === 'great-fireball'), gone = SPELLS.splice(goneAt, 1)[0];
 assert.equal(spellFor(['fire', 'fire']), undefined);
 w = newWorld();
 events = play(w, 'rune 1; rune 1; cast');
@@ -64,6 +81,7 @@ assert.deepEqual(w.spells.combo, []);
 assert.equal(w.mage.state, 'idle');
 play(w, 'mana 1; rune 1; rune 1; cast');
 assert.equal(w.mage.mana, 0, 'a fizzle cannot take mana below nothing');
+SPELLS.splice(goneAt, 0, gone);
 
 // the first cast of a spell goes in the grimoire and pays XP; the second does not
 w = newWorld();

@@ -1,6 +1,7 @@
 // The spell table: one row per spell, found by the runes that make it. Stream A owns this table. Decided: a
-// spell holds up to two runes and their order does not matter. Which combinations mean something, and every
-// name, number and line of text here, are placeholders. A combination with no row fizzles (see runes.ts).
+// spell holds up to two runes, their order does not matter, and the same rune twice makes an empowered version
+// of that rune's spell. Every name, number and line of text here is a placeholder. A combination with no row
+// fizzles (see runes.ts); today every combination has one.
 import type { Effect } from '../effects';
 import type { EffectName } from '../fx';
 
@@ -72,7 +73,36 @@ export const SPELLS: SpellRow[] = [
     effects: [{ tag: 'wind', damage: 2, push: 28 }],
     fx: { cast: { sheets: ['gust-spray'], at: 'staff' } },
   },
-  // two runes
+  // the same rune twice: an empowered version of that rune's spell (decided), bigger and dearer
+  {
+    id: 'great-fireball', name: 'Great Fireball', runes: ['fire', 'fire'], mana: 18, castSteps: 48,
+    about: 'A bigger ball of fire that flies further and hits far harder.', hint: 'Feed a fire with more fire and it grows.',
+    shape: { kind: 'shot', speed: 260, range: 224 },
+    effects: [{ tag: 'fire', damage: 24 }],
+    fx: { shot: 'fireball-shot', burst: 'fireball-impact' },
+  },
+  {
+    id: 'downpour', name: 'Downpour', runes: ['water', 'water'], mana: 9, castSteps: 42,
+    about: 'A heavy shower over a wide patch in front of you.', hint: 'Water poured on water soaks a whole bed at once.',
+    shape: { kind: 'spray', dist: 40, radius: 44 },
+    effects: [{ tag: 'water' }],
+    fx: { cast: { sheets: ['water-sprinkle'], at: 'staff' } },
+  },
+  {
+    id: 'overgrowth', name: 'Overgrowth', runes: ['earth', 'earth'], mana: 9, castSteps: 42,
+    about: 'Wakes a wide patch of ground in front of you.', hint: 'Earth laid on earth stirs far more than your feet.',
+    shape: { kind: 'spray', dist: 40, radius: 44 },
+    effects: [{ tag: 'earth' }],
+    fx: { cast: { sheets: ['sprout-spray'], at: 'staff' } },
+  },
+  {
+    id: 'gale', name: 'Gale', runes: ['wind', 'wind'], mana: 13, castSteps: 30,
+    about: 'A blast of wind that throws things a long way back.', hint: 'Wind behind wind will clear a path.',
+    shape: { kind: 'spray', dist: 40, radius: 40 },
+    effects: [{ tag: 'wind', damage: 5, push: 60 }],
+    fx: { cast: { sheets: ['gust-spray'], at: 'staff' } },
+  },
+  // two different runes
   {
     id: 'steam', name: 'Steam', runes: ['fire', 'water'], mana: 12, castSteps: 42,
     about: 'A scalding cloud all around you.', hint: 'Put a flame to water and stand well clear. Or do not.',
@@ -125,6 +155,8 @@ export function spellRow(id: string): SpellRow {
 
 /** A combination's name whatever order its runes were pressed in: 'earth+water'. */
 export const comboKey = (runes: readonly string[]): string => [...runes].sort().join('+');
-const BY_COMBO = new Map(SPELLS.map(s => [comboKey(s.runes), s]));
-/** The spell a combination makes, if it makes one. */
-export const spellFor = (runes: readonly string[]): SpellRow | undefined => BY_COMBO.get(comboKey(runes));
+/** The spell a combination makes, if it makes one. Reads the table each time, so a test can take a row out. */
+export const spellFor = (runes: readonly string[]): SpellRow | undefined => {
+  const key = comboKey(runes);
+  return SPELLS.find(s => comboKey(s.runes) === key);
+};

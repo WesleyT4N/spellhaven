@@ -308,11 +308,11 @@ flowchart TD
 ```
 
 - **Repeating.** The combination stays loaded after a cast, so pressing cast again repeats the spell. The next rune press starts a new combination, as does a third press on a full one.
-- **Fizzles.** Decided: a failed spell wastes a small bit of mana. A combination with no row in the spell table costs `FIZZLE_MANA` and clears the runes. Today the four doubles (the same rune twice) are the combinations that mean nothing. Pressing cast with no runes, or with too little mana, costs nothing.
+- **Fizzles.** Decided: a failed spell wastes a small bit of mana. A combination with no row in the spell table costs `FIZZLE_MANA` and clears the runes. Decided: the same rune twice casts an empowered version of that rune's spell, so today every combination has a row and this fizzle cannot happen in play; it is kept for combinations that mean nothing later (`tests/runes.ts` takes a row out to check it). Pressing cast with no runes, or with too little mana, costs nothing.
 - **Mana.** A spell's mana is spent as its cast starts. Decided is that food and potions restore mana; neither exists yet, so as a placeholder one point trickles back every `MANA_TRICKLE_STEPS` (two seconds).
 - **The grimoire.** `world.spells.known` lists the spells the mage has cast, in the order he found them. The first cast of a spell reports `spell-discovered` and pays `DISCOVERY_XP` through `grant()`.
 - **Hints.** Decided: the player experiments freely, and villagers and requests sometimes hint at a combination. `giveHint(world, events, spellId)` is what they call: it puts the spell in `world.spells.hinted` and reports `spell-hinted`, and the grimoire shows that spell's hint line until he casts it. Nothing calls it yet but the dev script.
-- **Unlocks.** A rune row may name an `unlock` flag, and is locked until `world.progress.unlocks` holds it. A row with an `unlockXp` is unlocked by `readRunes` when the XP total reaches it, whatever earned the XP. Decided: the mage starts with three runes and the fourth is unlocked by XP. Wind as the fourth, 30 XP as the total and 5 XP per discovery are placeholders (finding every spell the first three runes make reaches it exactly, and request XP will reach it sooner).
+- **Unlocks.** A rune row may name an `unlock` flag, and is locked until `world.progress.unlocks` holds it. A row with an `unlockXp` is unlocked by `readRunes` when the XP total reaches it, whatever earned the XP. Decided: the mage starts with three runes and the fourth is unlocked by XP. Wind as the fourth, 30 XP as the total and 5 XP per discovery are placeholders (six of the nine spells the first three runes make reach it, and request XP will reach it sooner).
 
 ## Spells and the effect pipeline
 
@@ -349,7 +349,7 @@ A spell row has one of three shapes:
 | `spray` | A circle in front of the caster; lands on every actor and prop in it and on the tile at its centre |
 | `aura` | The caster and every actor near them |
 
-The ten spells are rows of `data/spells.ts`. Which combinations mean something, and every name and number, are placeholders:
+The fourteen spells are rows of `data/spells.ts`, one for every combination. Decided: the same rune twice is an empowered version of that rune's spell. Every name and number is a placeholder:
 
 | Runes | Spell | Shape | Lands |
 | --- | --- | --- | --- |
@@ -357,6 +357,10 @@ The ten spells are rows of `data/spells.ts`. Which combinations mean something, 
 | water | Sprinkle | spray | `water` |
 | earth | Sprout | spray | `earth` |
 | wind | Gust | spray | `wind`, 2 damage, push 28 |
+| fire + fire | Great Fireball | shot, faster and further | `fire`, 24 damage |
+| water + water | Downpour | spray, wide | `water` |
+| earth + earth | Overgrowth | spray, wide | `earth` |
+| wind + wind | Gale | spray, wide | `wind`, 5 damage, push 60 |
 | fire + water | Steam | aura | `fire`, 8 damage; `water` |
 | fire + earth | Magma | shot, slow and short | `fire`, 18 damage; `earth`, push 8 |
 | fire + wind | Flame Gust | spray | `fire`, 9 damage; `wind`, push 16 |
@@ -364,7 +368,7 @@ The ten spells are rows of `data/spells.ts`. Which combinations mean something, 
 | water + wind | Mist | aura, wide | `water`; `wind` |
 | earth + wind | Sandstorm | aura | `earth`, 5 damage; `wind`, push 32 |
 
-Effects on screen are looks, not rules. `src/scenes/worldFx.ts` reads the events, starts the sheets each spell row names (and a puff of smoke for a fizzle), and draws them along with the shots in flight. Seven of the spells and the fizzle use placeholder sheets recoloured from the three real ones (see [ASSETS.md](ASSETS.md)). The list of playing effects belongs to the play scene. `src/game/fx.ts` holds the frame maths so it can be tested in Node.
+Effects on screen are looks, not rules. `src/scenes/worldFx.ts` reads the events, starts the sheets each spell row names (and a puff of smoke for a fizzle), and draws them along with the shots in flight. Seven of the spells and the fizzle use placeholder sheets recoloured from the three real ones, and the four empowered spells reuse the sheets of their plain versions at the same size, so they do not look bigger yet (see [ASSETS.md](ASSETS.md)). The list of playing effects belongs to the play scene. `src/game/fx.ts` holds the frame maths so it can be tested in Node.
 
 ## Content tables
 
@@ -373,7 +377,7 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Table | Rows today |
 | --- | --- |
 | `runes.ts` | Fire, water, earth, wind, under the working names Ember, Tide, Root, Gale. Wind carries the unlock flag and its XP total |
-| `spells.ts` | Ten spells: one per rune and one per pair of different runes, each with its grimoire line and its hint |
+| `spells.ts` | Fourteen spells: one per rune, an empowered one per rune pressed twice and one per pair of different runes, each with its grimoire line and its hint |
 | `items.ts` | Six placeholder items, each with a buy and a sell price and a line for the bag screen |
 | `plants.ts` | What grows at a gathering spot: herb patch and redcap cluster |
 | `monsters.ts` | Bramble Imp, Capling, Lantern Shade, with placeholder numbers |
@@ -561,7 +565,7 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/area.ts` | For every area: each tile has art and touches one non-grass terrain, the start, spawns and exits are standable, solid props block. Actors block each other and the dead do not, sliding, exit strips |
 | `tests/mage.ts` | Easing up to walk speed, sliding to a stop, eased turns, the same top speed on a diagonal, facing, the eased slow walk and locked facing through a cast and its two events, a cast dropping a run to the shuffle, sliding along the well, a villager in the way. The dodge step: its event, distance, locked direction, rest time, invulnerable window, no dodge out of a cast, stopping flush at a wall, and nothing at zero HP |
 | `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
-| `tests/runes.ts` | Combinations in either order, repeating a cast, starting over, what each kind of fizzle costs, mana spent, discovery and its XP paid once, hints, wind unlocking at its XP total, every spell castable from its runes, a push moving a monster and not a villager and stopping at the well, the mana trickle |
+| `tests/runes.ts` | Combinations in either order, the same rune twice casting a dearer and stronger spell of the same kind, repeating a cast, starting over, what each kind of fizzle costs, mana spent, discovery and its XP paid once, hints, wind unlocking at its XP total, every spell castable from its runes, a push moving a monster and not a villager and stopping at the well, the mana trickle |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
 | `tests/forest.ts` | The forest is as big as the town. In every area each exit, spawn point and usable prop can be walked to, and exits come in pairs. Walking the road to the forest and back, picking a herb and a redcap, a picked spot giving nothing until its day, the trip count, a save round trip with picked spots, the bag screen's stacks, moves and closing |
 | `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants). No two spells share a combination, every spell is found by its runes in either order, every rune alone is a spell. The mage has a clip for each action (walk, dodge step, throw, channel, cast-walk) and each clip's sheet exists |
