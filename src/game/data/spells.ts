@@ -34,8 +34,11 @@ export interface SpellRow {
   effects: Effect[];
   /** Which effect sheets play (assets/fx/effects.json). */
   fx: {
-    /** When it goes off, at the caster's feet or staff tip. A staff effect is mirrored when facing west. */
-    cast?: { sheets: EffectName[]; at: 'feet' | 'staff' };
+    /**
+     * When it goes off: at the caster's feet, at the staff tip (mirrored when facing west, or turned to the way
+     * the caster faces with `aim`), or on the ground at the middle of a spray (`target`).
+     */
+    cast?: { sheets: EffectName[]; at: 'feet' | 'staff' | 'target'; aim?: boolean };
     /** Looping, on a shot in flight. */
     shot?: EffectName;
     /** Where a shot lands. */
@@ -64,14 +67,14 @@ export const SPELLS: SpellRow[] = [
     about: 'Wakes the ground just in front of you.', hint: 'Earth on its own stirs the soil at your feet.',
     shape: { kind: 'spray', dist: 30, radius: 26 },
     effects: [{ tag: 'earth' }],
-    fx: { cast: { sheets: ['sprout-spray'], at: 'staff' } },
+    fx: { cast: { sheets: ['sprout'], at: 'target' } },
   },
   {
     id: 'gust', name: 'Gust', runes: ['wind'], mana: 6, castSteps: 24,
     about: 'A quick puff of wind that shoves things back.', hint: 'Wind on its own is quick, and pushes.',
     shape: { kind: 'spray', dist: 34, radius: 30 },
     effects: [{ tag: 'wind', damage: 2, push: 28 }],
-    fx: { cast: { sheets: ['gust-spray'], at: 'staff' } },
+    fx: { cast: { sheets: ['gust'], at: 'staff', aim: true } },
   },
   // the same rune twice: an empowered version of that rune's spell (decided), bigger and dearer
   {
@@ -79,28 +82,28 @@ export const SPELLS: SpellRow[] = [
     about: 'A bigger ball of fire that flies further and hits far harder.', hint: 'Feed a fire with more fire and it grows.',
     shape: { kind: 'shot', speed: 260, range: 224 },
     effects: [{ tag: 'fire', damage: 24 }],
-    fx: { shot: 'fireball-shot', burst: 'fireball-impact' },
+    fx: { shot: 'great-fireball-shot', burst: 'great-fireball-impact' },
   },
   {
     id: 'downpour', name: 'Downpour', runes: ['water', 'water'], mana: 9, castSteps: 42,
     about: 'A heavy shower over a wide patch in front of you.', hint: 'Water poured on water soaks a whole bed at once.',
     shape: { kind: 'spray', dist: 40, radius: 44 },
     effects: [{ tag: 'water' }],
-    fx: { cast: { sheets: ['water-sprinkle'], at: 'staff' } },
+    fx: { cast: { sheets: ['downpour'], at: 'target' } },
   },
   {
     id: 'overgrowth', name: 'Overgrowth', runes: ['earth', 'earth'], mana: 9, castSteps: 42,
     about: 'Wakes a wide patch of ground in front of you.', hint: 'Earth laid on earth stirs far more than your feet.',
     shape: { kind: 'spray', dist: 40, radius: 44 },
     effects: [{ tag: 'earth' }],
-    fx: { cast: { sheets: ['sprout-spray'], at: 'staff' } },
+    fx: { cast: { sheets: ['overgrowth'], at: 'target' } },
   },
   {
     id: 'gale', name: 'Gale', runes: ['wind', 'wind'], mana: 13, castSteps: 30,
     about: 'A blast of wind that throws things a long way back.', hint: 'Wind behind wind will clear a path.',
     shape: { kind: 'spray', dist: 40, radius: 40 },
     effects: [{ tag: 'wind', damage: 5, push: 60 }],
-    fx: { cast: { sheets: ['gust-spray'], at: 'staff' } },
+    fx: { cast: { sheets: ['gale'], at: 'staff', aim: true } },
   },
   // two different runes
   {
@@ -108,7 +111,7 @@ export const SPELLS: SpellRow[] = [
     about: 'A scalding cloud all around you.', hint: 'Put a flame to water and stand well clear. Or do not.',
     shape: { kind: 'aura', radius: 44 },
     effects: [{ tag: 'fire', damage: 8 }, { tag: 'water' }],
-    fx: { cast: { sheets: ['gale-ring'], at: 'feet' } },
+    fx: { cast: { sheets: ['steam'], at: 'feet' } },
   },
   {
     id: 'magma', name: 'Magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48,
@@ -122,7 +125,7 @@ export const SPELLS: SpellRow[] = [
     about: 'A wide breath of fire that drives things back.', hint: 'A fire fed with wind spreads wide.',
     shape: { kind: 'spray', dist: 38, radius: 34 },
     effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16 }],
-    fx: { cast: { sheets: ['flame-spray'], at: 'staff' } },
+    fx: { cast: { sheets: ['flame-gust'], at: 'staff', aim: true } },
   },
   {
     id: 'heal', name: 'Heal', runes: ['water', 'earth'], mana: 15, castSteps: 36,
@@ -136,14 +139,14 @@ export const SPELLS: SpellRow[] = [
     about: 'A fine rain over everything around you.', hint: 'Let the wind carry water and it reaches a whole garden.',
     shape: { kind: 'aura', radius: 56 },
     effects: [{ tag: 'water' }, { tag: 'wind' }],
-    fx: { cast: { sheets: ['mist-ring'], at: 'feet' } },
+    fx: { cast: { sheets: ['mist'], at: 'feet' } },
   },
   {
     id: 'sandstorm', name: 'Sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42,
     about: 'Grit whirls out from you and throws things clear.', hint: 'Wind with earth in it scours everything near.',
     shape: { kind: 'aura', radius: 48 },
     effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32 }],
-    fx: { cast: { sheets: ['dust-ring'], at: 'feet' } },
+    fx: { cast: { sheets: ['sandstorm'], at: 'feet' } },
   },
 ];
 

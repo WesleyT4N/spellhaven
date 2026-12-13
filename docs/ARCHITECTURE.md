@@ -1,6 +1,6 @@
-# Runestead architecture
+# Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at eeb3bab (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 97eb50c (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -22,6 +22,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Sound](#sound)
 - [Where each system plugs in](#where-each-system-plugs-in)
 - [Verification tools](#verification-tools)
+- [Asset lab](#asset-lab)
 - [Build and publish](#build-and-publish)
 - [Testing and CI](#testing-and-ci)
 - [Not here yet](#not-here-yet)
@@ -56,7 +57,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  root["runestead/"] --> assets["assets/<br/>PNG, JSON, TTF, MP3 the game ships"]
+  root["spellhaven/"] --> assets["assets/<br/>PNG, JSON, TTF, MP3 the game ships"]
   root --> artsrc["art-src/<br/>source art, not shipped"]
   root --> src["src/"]
   root --> other["tests/ · scripts/ · docs/"]
@@ -92,12 +93,13 @@ flowchart LR
 | `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `bag.ts` (the bag screen), `grimoire.ts` (the spells found so far) |
 | `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, touch, taps), `audio.ts` (sound and music playback) |
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
+| `src/dev/lab/` | The asset lab, dev build only: `catalogue.ts` (what it lists and how tweaks are written back, pure), `lab.ts` (the lab scene and its two side panels), `playground.ts` (the test ground's setup, pure), `dom.ts` (panel elements), `index.ts` (opening, closing, `window.runesteadLab`) |
 | `assets/` | Art, UI kit, fonts, sounds and music as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
 | `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews) |
-| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `fx_recolor.py` (makes the placeholder effect sheets), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser) |
-| `tests/` | Node tests for `src/game/` and for the sound choices in `src/scenes/sound.ts`, property tests, and one browser test, run with tsx |
+| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk) |
+| `tests/` | Node tests for `src/game/` and for the sound choices in `src/scenes/sound.ts`, the asset lab's catalogue, property tests, and two browser tests, run with tsx |
 
-Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes.
+Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
 
 ## Assets
 
@@ -107,7 +109,7 @@ Art and audio are real files under `assets/`, read through one registry, `src/en
 flowchart TD
   files["assets/**/*.png, *.ttf, *.mp3"] --> glob["src/assetUrls.ts<br/>Vite import.meta.glob ?url"]
   meta["assets/**/*.json<br/>mage.json, effects.json, kit.json"] --> glob
-  glob --> reg["engine/assets.ts, the one registry<br/>assetUrl, assetData, assetImage, assetPaths"]
+  glob --> reg["engine/assets.ts, the one registry<br/>assetUrl, assetData, assetImage,<br/>assetPaths, assetDataPaths"]
   reg --> boot["main.ts boot<br/>loadImages() + loadFont()"]
   boot --> draw["drawing code reads images synchronously<br/>assetImage('props/well.png')"]
   meta -- "effects.json imported directly" --> fxts["game/fx.ts<br/>needs frame counts in Node too"]
@@ -283,7 +285,7 @@ flowchart LR
 
 **The dodge step.** Dodge (Shift) starts a 14-step hop (`DODGE_STEPS`, about 0.23 s) in the held direction, or the way he faces when nothing is held. The direction is locked, and his speed follows `dodgeSpeed(t)`: 400 px/s on the first step, easing in a straight line down to walking speed on the last, a little under two tiles in all. He then comes out at a walk and steers as usual. For the first `DODGE_INVULN` steps (10, 0.17 s) his `invuln` is set, so no damage lands on him. He cannot dodge again until `DODGE_REST` steps (24, 0.4 s) after one ends (`dodgeCd`), which is the only thing that stops a dodge from starting. **A dodge interrupts a cast**: `tryDodge` drops the cast with a `cast-cancelled` event, its spell never goes off, and the scene removes the rune circle. The mana the cast spent as it began stays spent (a placeholder). A cast pressed during a dodge is remembered (`castQueued`) and starts on the step the dodge ends. A fast move is made in pieces of 2px or less, so a dodge stops flush against a wall and cannot skip past anything. With no HP left he does nothing. All the numbers are placeholders picked for feel. The dodge has its own clip (`dodge.png`, 4 frames at 17 fps), which `PlayScene.drawMage` plays once over the dodge, with a trail of two fading copies of the same frame behind him. 
 
-**Casting.** When cast is pressed, `beginCast` in `runes.ts` either returns the spell row the runes make, with its mana already spent, or reports a fizzle and the mage carries on as he was. A cast lasts the spell row's `castSteps`. Spells are aimed by facing, in eight directions: the way he faces when cast is pressed is the way the spell goes, and he cannot turn until it has gone off. During the cast he walks through `steer` at `CAST_WALK` (0.4) of his walking speed with turning off, so he can back away from something while still casting at it; whatever speed he had when the cast began drops to that at once. Nothing hurts the mage yet, so his health bar stays full. The sheets are described by `assets/characters/mage/mage.json` and drawn by `PlayScene.drawMage`, which picks one clip per action: `walk` when walking, `dodge` for the dodge step, `castWalk` on any step of a cast in which he moved, `cast` (the throw) for a spell whose shape is a shot, and `channel` (staff raised, played once and held) for sprays and auras.
+**Casting.** When cast is pressed, `beginCast` in `runes.ts` either returns the spell row the runes make, with its mana already spent, or reports a fizzle and the mage carries on as he was. A cast lasts the spell row's `castSteps`. Spells are aimed by facing, in eight directions: the way he faces when cast is pressed is the way the spell goes, and he cannot turn until it has gone off. During the cast he walks through `steer` at `CAST_WALK` (0.4) of his walking speed with turning off, so he can back away from something while still casting at it; whatever speed he had when the cast began drops to that at once. Nothing hurts the mage yet, so his health bar stays full. The sheets are described by `assets/characters/mage/mage.json` and drawn by `PlayScene.drawMage`, which picks one clip per action: `walk` when walking, `dodge` for the dodge step, on a step of a cast in which he moved, `castWalk` if he moved roughly the way he faces and `castStrafe` (a sidestep) if he moved sideways or backwards, `cast` (the throw) for a spell whose shape is a shot, and `channel` (staff raised, played once and held) for sprays and auras.
 
 ## Runes and the grimoire
 
@@ -370,7 +372,7 @@ The fourteen spells are rows of `data/spells.ts`, one for every combination. Dec
 | water + wind | Mist | aura, wide | `water`; `wind` |
 | earth + wind | Sandstorm | aura | `earth`, 5 damage; `wind`, push 32 |
 
-Effects on screen are looks, not rules. `src/scenes/worldFx.ts` reads the events, starts the sheets each spell row names (and a puff of smoke for a fizzle), and draws them along with the shots in flight. Seven of the spells and the fizzle use placeholder sheets recoloured from the three real ones, and the four empowered spells reuse the sheets of their plain versions at the same size, so they do not look bigger yet (see [ASSETS.md](ASSETS.md)). The list of playing effects belongs to the play scene. `src/game/fx.ts` holds the frame maths so it can be tested in Node.
+Effects on screen are looks, not rules. `src/scenes/worldFx.ts` reads the events, starts the sheets each spell row names (and a puff of smoke for a fizzle), and draws them along with the shots in flight. A spell row's `fx.cast` says where its sheets play: at the caster's feet, at the staff tip (mirrored when he faces west, or turned to the way he faces when the row says `aim`), or, for `target`, on the ground at the middle of the spray. Every spell has effect sheets of its own, shared with no other spell (`tests/data.ts` checks it; see [ASSETS.md](ASSETS.md)). The rune circle that plays through a cast is marked `follow`: each step `followFx` puts it back on the mage's feet, and drops it as soon as he is no longer casting. The list of playing effects belongs to the play scene. `src/game/fx.ts` holds the frame maths so it can be tested in Node.
 
 ## Content tables
 
@@ -406,6 +408,7 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | In a menu | WASD or arrows, Enter or Space or E to confirm, Esc to go back | Tap |
 | Mute and unmute | M | Not in yet |
 | Dev overlay (dev build) | ` | |
+| Asset lab (dev build) | F2 opens it and goes back to the game | |
 
 The keys are placeholders until the controls are designed.
 
@@ -541,17 +544,77 @@ flowchart LR
 | `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `bag()`, `grimoire()`, `ui(input)`, `overlays()`, `fx()`, `notes()`, `toasts()`, `audio()` (whether audio is running, the music, the output level and the last sounds asked for), `mute()` |
 | The dev overlay (` key, dev build) | Collision boxes, exits and feet drawn over the world, plus where the game is and the last eight events |
 
+`npm run drive` also drives the [asset lab](#asset-lab): `lab <tab> [entry]` opens it (`lab close` leaves), `labstep <n>` advances it, `labcast <spell>` casts a spell in its test ground, `labview zoom=3 bg=dark dir=south` sets the view, and `labset <file> <path> <value>` tweaks a value. While the lab is open, `shot` saves the whole page with its panels.
+
 The player build has none of the hook. `src/dev/ascii.ts` holds the text map and the one-line summary. On the map `g` is a gathering spot that can be picked and `,` one that is growing back; the summary ends with the day and what is in the bag.
+
+## Asset lab
+
+`src/dev/lab/`, dev build only. One screen to look at every sprite, character animation, spell effect and sound the game ships, to tweak the numbers kept beside them, and to try spells in a playable test ground. Open it with F2 or by adding `#lab` to the address (`#lab/fx/fireball-impact` opens one entry); F2 goes back to the game where it was left.
+
+![The asset lab on the Effects tab](media/lab.png)
+
+The lab names no asset. `catalogue.ts` sorts what the asset registry holds into four lists (the fifth tab is the test ground, below), so anything dropped under `assets/` shows up on the next build:
+
+| Tab | Lists | Found by |
+| --- | --- | --- |
+| Sprites | Every PNG, by folder. A folder heading shows the whole folder at once | The file extension |
+| Animations | Each clip of each character sheet, in all its directions or one | A JSON file with a `cell` size and clips that name a `sheet` (the layout of `characters/mage/mage.json`) |
+| Effects | Each entry of the effect table | JSON entries with `file`, `frameWidth`, `frameHeight` and `frames`, that `game/fx.ts` also knows |
+| Sounds | Each entry of a sound table, and each audio file no table names | JSON entries whose `file` or `files` name audio, and `.mp3`, `.ogg`, `.wav` paths in the registry |
+
+```mermaid
+flowchart LR
+  reg["engine/assets.ts<br/>assetPaths, assetDataPaths, assetData"] --> cat["catalogue.ts<br/>buildCatalogue: sprites, clips, effects, sounds"]
+  cat --> scene["LabScene (lab.ts)<br/>draws on the game canvas"]
+  cat --> panels["Side panels (DOM)<br/>lists, view controls, settings"]
+  panels -- "setAt: edits the object in place" --> json["the JSON objects the game reads<br/>effects.json, mage.json"]
+  json --> scene
+  json -. "same objects" .-> game["PlayScene, game/fx.ts"]
+  panels -- "POST /__lab/save" --> save["scripts/labSave.ts<br/>npm run dev only"]
+  save -- "formatLike: same layout, one-line diff" --> disk["assets/**/*.json"]
+  panels -- "Copy JSON" --> clip["clipboard, on a built page"]
+  hook["window.runesteadLab<br/>npm run drive: lab, labstep, labview, labset"] --> scene
+```
+
+- `LabScene` is a `Scene` like the play scene, so it draws on the same canvas at whole-pixel zoom. Effects are drawn by the game's own `drawFrame` and `fxFrame`, so what the lab shows is what play shows. Character frames come from `clipFrame` in the catalogue, which repeats the arithmetic of `PlayScene.drawMage`; `tests/lab.ts` holds the two together.
+- An effect can be played with the mage standing in (feet or staff tip on the anchor), flipped, turned, slowed, stepped a frame at a time, and with other effects playing along in step (the cast circle's two layers). Marks show the anchor, the feet point and the frame box.
+- The settings panel is built from the entry's own fields: every number, switch and text gets an input. A field another stream adds (a scale, a volume) appears with no change here. A tweak is written into the object the game already holds, so it also shows in play until the page reloads. A tweak that makes an effect's layout run off its sheet is called out.
+- Saving: under `npm run dev`, "Save to file" posts the whole JSON file to `/__lab/save` and `scripts/labSave.ts` rewrites it in the layout it already had, so the diff is the tweak. The endpoint writes only JSON files that already exist under `assets/`. A built page has no server, so there the button is off and "Copy JSON" gives the file's text.
+- The Sounds tab lists the rows of `audio/sounds.json` and `audio/music.json` and plays a file with a plain `Audio` element at the `volume` and `rate` its row gives it, not through `engine/audio.ts`, so a track's loop points are not heard there.
+- What is not editable: anything kept in code and not in a JSON asset (the one-frame villagers' and monsters' feet point in `play.ts`, the content tables in `src/game/data/`), and colours or scale, which no asset has a field for.
+- `window.runesteadLab` is the lab's hook: `open(tab, entry)`, `close()`, `isOpen()`, `list(tab)`, `step(n)`, `view({...})`, `set(file, path, value)`, `dirty()`, `save(file)`, `state()`, and for the test ground `cast(spell)`, `world` and `log()`.
+
+### The test ground
+
+![The lab's test ground after casting Steam](media/lab-ground.png)
+
+The Test ground tab is the game itself, played with the game's keys, for trying rune combinations and watching the casting animations, effects and sounds together. It is a second `PlayScene` with its own World, so the game the lab was opened over is not touched. `playground.ts` sets that World up and tends it between steps, the way the dev script's edits do; the rules are unchanged.
+
+```mermaid
+flowchart LR
+  new["newRange()<br/>town, every rune unlocked,<br/>three dummies and a hurt villager"] --> scene["PlayScene<br/>its own World"]
+  keys["readControls()<br/>every 60 Hz step"] -- "mergeControls: presses kept<br/>until the next game step" --> step["LabScene.stepGround<br/>once per game step, slower in slow motion"]
+  list["Spell list (the spell table)<br/>spellPresses: runes, then cast"] --> step
+  step -- "PlayScene.step(controls)" --> scene
+  step --> tend["tendRange<br/>mana topped up, targets come back"]
+  scene -- "events" --> log["What happened<br/>the last twelve events"]
+  scene -- "drawn between the panels" --> canvas["game canvas"]
+```
+
+- The left panel lists every row of the spell table with its runes; a click presses those runes and cast, one a step, exactly as the keys would. A new spell row is listed with no change here.
+- The mage starts facing a dummy (monster rows from `data/monsters.ts`, standing still). A villager at half health stands by for heals. With the switches on, mana is topped up every step, a dummy that dies is back after 90 steps, and a healed villager is hurt again.
+- Slow motion (down to a tenth), pause and single steps slow the whole game, sounds included. In slow motion the keys are still read 60 times a second and merged, so a quick tap is not lost between two game steps.
+- While it draws, the lab narrows the screen (`view.w`) to the space between the panels, so the camera and HUD centre there. The key hint line at the bottom is wider than that space on a small window and is cut off.
 
 ## Build and publish
 
 | Command | Output |
 | --- | --- |
-| `npm run dev` | Vite dev server with live reload |
+| `npm run dev` | Vite dev server with live reload. Also the only way of running the game in which the asset lab can save tweaks to disk (`scripts/labSave.ts`, a Vite plugin that exists only in the dev server) |
 | `npm run build` | Type-check, then `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off (`--mode prod`) |
 | `npm run tiles` | Rebuild `assets/tiles/` from `art-src/tiles/` (Python with Pillow) |
-| `npm run fx` | Rebuild the placeholder effect sheets in `assets/fx/` and their `effects.json` entries from the real sheets (`scripts/fx_recolor.py`, Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio: trims and levels the sound effects, finds each track's loop and writes the loop points into `music.json` (Python with numpy, and ffmpeg) |
 
 `vite-plugin-singlefile` packs the code and every asset (as data URLs) into `index.html` (about 5.4 MB, of which the music is about 4 MB), so a build can be published as a claude.ai artifact page. `vite.config.ts` sets `__DEV_TOOLS__`, which `src/flags.ts` exposes as `DEV_TOOLS`; the prod build drops the dev code. After each build, `scripts/artifact.mjs` also writes `artifact.html` beside it: the canvas, styles and scripts without the outer page.
@@ -566,14 +629,16 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | --- | --- |
 | `tests/area.ts` | For every area: each tile has art and touches one non-grass terrain, the start, spawns and exits are standable, solid props block. Actors block each other and the dead do not, sliding, exit strips |
 | `tests/mage.ts` | Easing up to walk speed, sliding to a stop, eased turns, the same top speed on a diagonal, facing, the eased slow walk and locked facing through a cast and its two events, a cast dropping a run to the shuffle, sliding along the well, a villager in the way. The dodge step: its event, distance, locked direction, rest time, invulnerable window, a dodge interrupting a cast and its spell never going off, a resting dodge not interrupting, a cast pressed mid-dodge starting as it ends, stopping flush at a wall, and nothing at zero HP |
-| `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
-| `tests/runes.ts` | Combinations in either order, the same rune twice casting a dearer and stronger spell of the same kind, repeating a cast, starting over, what each kind of fizzle costs, mana spent, discovery and its XP paid once, hints, wind unlocking at its XP total, every spell castable from its runes, a push moving a monster and not a villager and stopping at the well, the mana trickle |
+| `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, an effect marked `follow` staying on the mage and stopping with his cast, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
+| `tests/runes.ts` | Combinations in either order, the same rune twice casting a dearer and stronger spell of the same kind with effect sheets of its own, repeating a cast, starting over, what each kind of fizzle costs, mana spent, discovery and its XP paid once, hints, wind unlocking at its XP total, every spell castable from its runes, a push moving a monster and not a villager and stopping at the well, the mana trickle |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
 | `tests/forest.ts` | The forest is as big as the town. In every area each exit, spawn point and usable prop can be walked to, and exits come in pairs. Walking the road to the forest and back, picking a herb and a redcap, a picked spot giving nothing until its day, the trip count, a save round trip with picked spots, the bag screen's stacks, moves and closing |
-| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants). No two spells share a combination, every spell is found by its runes in either order, every rune alone is a spell. The mage has a clip for each action (walk, dodge step, throw, channel, cast-walk) and each clip's sheet exists |
+| `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants). No two spells share a combination, every spell is found by its runes in either order, every rune alone is a spell. No two spells share an effect sheet. The mage has a clip for each action (walk, dodge step, throw, channel, cast-walk, cast-strafe) and each clip's sheet exists |
 | `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), a dodge's whoosh alone when it cuts a cast short, footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
+| `tests/lab.ts` | The asset lab's catalogue against the real `assets/`: every PNG, mage clip and effect is listed, every frame the lab draws is inside its sheet, made-up sound tables and character sheets are picked up, tweaks keep object identity and undo, every JSON asset is written back byte for byte and a tweak is a one-line diff, the save endpoint refuses anything but existing JSON under `assets/`. The test ground: its targets stand free near the mage, every spell in the table casts from its presses without fizzling, dead dummies and healed villagers come back, slow motion keeps presses. Two properties: written JSON always parses back to the data, and any run of tweaks can be undone |
 | `tests/properties.ts` | Property tests, below |
 | `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fizzle puts a line on screen, the grimoire opens and shuts, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, real key presses walk, dodge, press a rune, cast, pause and open the bag, a click on the rune bar presses a rune, and touches on the dodge button dodge without casting, cast elsewhere, and interrupt a cast. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it |
+| `tests/labBrowser.ts` | Also `npm run test:e2e`: F2 opens the lab over the game, it lists every asset in the build, every effect, clip and sprite folder draws, a tweak by hook and by typing changes the picture at once and can be undone, tweaks survive closing the lab, a spell cast in the test ground goes off and hurts a dummy, a real key tap at quarter speed is not lost, the game underneath does not move, `#lab/...` opens one entry, and the player build has no lab |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
 

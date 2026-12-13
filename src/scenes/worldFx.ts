@@ -15,19 +15,20 @@ const STAFF_X = 13;
 export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
   for (const e of events) {
     if (e.type === 'cast-start') {
-      // the rune circle plays around the caster's feet for the length of the cast
-      spawnFx(list, 'cast-circle-ground', e.x, e.y, { life: e.steps });
-      spawnFx(list, 'cast-circle-motes', e.x, e.y, { life: e.steps });
-    } else if (e.type === 'cast-cancelled') {
-      // a dodge cut the cast short: the rune circle goes with it
-      for (let i = list.length - 1; i >= 0; i--) if (list[i].name.startsWith('cast-circle-')) list.splice(i, 1);
+      // the rune circle plays around the caster's feet for the length of the cast, and moves with him
+      spawnFx(list, 'cast-circle-ground', e.x, e.y, { life: e.steps, follow: true });
+      spawnFx(list, 'cast-circle-motes', e.x, e.y, { life: e.steps, follow: true });
     } else if (e.type === 'spell-cast') {
-      const cast = spellRow(e.spell).fx.cast;
+      const row = spellRow(e.spell), cast = row.fx.cast;
       if (!cast) continue;
       // staff effects spray right from the staff tip; facing west they are mirrored
-      const left = vecOf(e.dir).x < 0;
+      const v = vecOf(e.dir), left = v.x < 0;
       for (const name of cast.sheets) {
-        if (cast.at === 'staff') spawnFx(list, name, e.x + (left ? -STAFF_X : STAFF_X), e.y - STAFF_H, { flip: left });
+        // an aimed staff effect is turned to the way he faces instead, and starts a staff's reach that way
+        if (cast.at === 'staff' && cast.aim) spawnFx(list, name, e.x + v.x * STAFF_X, e.y - STAFF_H + v.y * STAFF_X, { angle: Math.atan2(v.y, v.x) });
+        else if (cast.at === 'staff') spawnFx(list, name, e.x + (left ? -STAFF_X : STAFF_X), e.y - STAFF_H, { flip: left });
+        // a target effect plays on the ground at the middle of the spray
+        else if (cast.at === 'target' && row.shape.kind === 'spray') spawnFx(list, name, e.x + v.x * row.shape.dist, e.y + v.y * row.shape.dist);
         else spawnFx(list, name, e.x, e.y);
       }
     } else if (e.type === 'spell-fizzled') {
@@ -41,7 +42,7 @@ export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
 }
 
 /** Draw one frame of an effect sheet with its anchor at (x, y). */
-function drawFrame(c: Ctx, name: EffectName, frame: number, x: number, y: number, flip?: boolean, angle?: number): void {
+export function drawFrame(c: Ctx, name: EffectName, frame: number, x: number, y: number, flip?: boolean, angle?: number): void {
   const d = EFFECTS[name];
   const img = assetImage(d.file);
   if (!img) return;
