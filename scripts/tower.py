@@ -3,9 +3,9 @@
 
 usage: python3 scripts/tower.py        (needs Pillow)
 
-- assets/tiles/planks.png: the floor atlas. The room is all planks, so all 16 cells are the one plank tile.
-- assets/props/tower-wall.png: the back wall (416x64): the brick part of the wall tile repeated, a skirting board
-  drawn along the bottom, and three windows.
+- assets/tiles/planks.png: the floor atlas (all 16 cells the one plank tile). It lies under the room's picture.
+- assets/props/tower-room.png: the whole round room as one picture (288x256): a round plank floor, the curved brick
+  wall behind it with two windows, and dark outside.
 - assets/characters/mage/consume.png: the eating and drinking clip, from PixelLab's rows (one direction per row,
   56px frames with the still reference frame first) cut into the mage's 64px cells.
 - assets/fx/: bubbles and a glint for the bench, dust for the repair, and the marks over the mage when he eats or
@@ -41,22 +41,57 @@ def planks() -> None:
     atlas.save(ROOT / 'assets' / 'tiles' / 'planks.png')
 
 
-def wall() -> None:
+# The round room. These numbers are mirrored in src/game/areas/tower.ts.
+ROOM_W, ROOM_H = 288, 256
+CX, CY, R = 144, 152, 100
+WALL_H = 40
+
+
+def room() -> None:
+    """The whole inside of the tower as one picture: a round plank floor, the curved wall behind it, dark outside."""
+    plank = Image.open(SRC / 'planks.png').convert('RGBA')
     brick = Image.open(SRC / 'wall.png').convert('RGBA').crop((0, 0, 64, 32))
     window = Image.open(SRC / 'window.png').convert('RGBA')
-    out = Image.new('RGBA', (416, 64))
-    for x in range(0, 416, 64):
-        out.paste(brick, (x, 0))
-        out.paste(brick, (x, 32))
-    px = out.load()
-    for x in range(416):
-        px[x, 0] = INK
-        for y, col in ((56, INK), (57, (168, 100, 47, 255)), (58, (168, 100, 47, 255)), (59, (106, 61, 31, 255)),
-                       (60, (106, 61, 31, 255)), (61, (106, 61, 31, 255)), (62, INK), (63, INK)):
-            px[x, y] = col
-    for cx in (104, 208, 312):
-        out.alpha_composite(window, (cx - window.width // 2, 5))
-    out.save(ROOT / 'assets' / 'props' / 'tower-wall.png')
+    out = Image.new('RGBA', (ROOM_W, ROOM_H), (0, 0, 0, 255))
+    px, pp, bp = out.load(), plank.load(), brick.load()
+    dark = lambda c, k: (int(c[0] * k), int(c[1] * k), int(c[2] * k), 255)
+
+    def inside(x: float, y: float, r: float = R) -> bool:
+        return (x + 0.5 - CX) ** 2 + (y + 0.5 - CY) ** 2 < r * r
+
+    for y in range(ROOM_H):
+        for x in range(ROOM_W):
+            if inside(x, y):
+                c = pp[x % 32, y % 32]
+                # the wall's shadow falls on the boards nearest it
+                px[x, y] = dark(c, 0.72) if y < CY and not inside(x, y - 7) else c
+            elif y < CY and inside(x, y + WALL_H):
+                # the wall: the floor's upper edge lifted by the wall's height, bricks bending round with it
+                lift = next(d for d in range(WALL_H + 1) if inside(x, y + d))
+                u = int((math.atan2(CY - y - lift, x - CX) / math.pi) * 320) % 64
+                c = bp[u, (WALL_H - lift) % 32]
+                px[x, y] = dark(c, 0.8 + 0.2 * math.sin(math.atan2(CY - y - lift, x - CX)))
+    # ink round the floor and along the top of the wall, and a skirting board where they meet
+    for y in range(ROOM_H):
+        for x in range(ROOM_W):
+            edge = inside(x, y, R + 2) and not inside(x, y)
+            top = y < CY and inside(x, y + WALL_H + 2) and not inside(x, y + WALL_H)
+            skirt = y < CY and not inside(x, y) and inside(x, y + 4)
+            if skirt:
+                px[x, y] = (106, 61, 31, 255) if inside(x, y + 2) else (168, 100, 47, 255)
+            if y >= CY and inside(x, y, R + 6) and not inside(x, y, R + 1):
+                # the top of the near wall, seen from above
+                px[x, y] = (96, 84, 110, 255) if inside(x, y, R + 5) else (58, 48, 70, 255)
+            if (edge and y >= CY) or top or (y < CY and not inside(x, y) and inside(x, y + 1)):
+                px[x, y] = INK
+    for wx in (CX - 62, CX + 62):
+        lift_y = CY - int(math.sqrt(R * R - (wx - CX) ** 2))
+        out.alpha_composite(window.crop((0, 0, window.width, 34)), (wx - window.width // 2, lift_y - WALL_H + 3))
+    # the doorway at the bottom: a gap in the edge with a stone step
+    for y in range(CY + R - 6, ROOM_H):
+        for x in range(CX - 18, CX + 18):
+            px[x, y] = pp[x % 32, y % 32] if abs(x - CX) < 16 else INK
+    out.save(ROOT / 'assets' / 'props' / 'tower-room.png')
 
 
 def consume() -> None:
@@ -209,7 +244,7 @@ def effects() -> None:
 
 if __name__ == '__main__':
     planks()
-    wall()
+    room()
     consume()
     effects()
-    print('wrote the plank atlas, the tower wall, the consume clip and six effect sheets')
+    print('wrote the plank atlas, the tower room, the consume clip and six effect sheets')

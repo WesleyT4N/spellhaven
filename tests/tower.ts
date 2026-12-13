@@ -23,7 +23,7 @@ import { NO_UI } from '../src/scenes/controls';
 import { BenchOverlay } from '../src/scenes/overlays/bench';
 import { StoreOverlay } from '../src/scenes/overlays/store';
 
-const AT_STALL = 'calm; tp 19.6 9.8; face n', AT_BENCH = 'area tower; tp 3 3.2; face n';
+const AT_STALL = 'calm; tp 19.6 9.8; face n', AT_BENCH = 'area tower; tp 3.125 3.3; face n';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string): World => { const w = newWorld(3); play(w, script); return w; };
 

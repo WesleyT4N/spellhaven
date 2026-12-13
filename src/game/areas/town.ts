@@ -52,7 +52,7 @@ town.props = [
 // Walking off the east end of the road leads into the forest (the other half is in forest.ts).
 town.exits = [
   // the tower's door: walking up to it leads inside (the other half is in tower.ts)
-  { id: 'to-tower', x0: 7 * TILE - 9, y0: 10.1 * TILE, x1: 7 * TILE + 9, y1: 10.1 * TILE + 8, to: 'tower', at: { x: 6.5 * TILE, y: 9 * TILE - 30 }, dir: 'north' },
+  { id: 'to-tower', x0: 7 * TILE - 9, y0: 10.1 * TILE, x1: 7 * TILE + 9, y1: 10.1 * TILE + 8, to: 'tower', at: { x: 144, y: 232 }, dir: 'north' },
   { id: 'to-forest', x0: COLS * TILE - 14, y0: 10.5 * TILE, x1: COLS * TILE, y1: 12.5 * TILE, to: 'forest', at: { x: 1.5 * TILE, y: 11.5 * TILE }, dir: 'east' },
 ];
 
