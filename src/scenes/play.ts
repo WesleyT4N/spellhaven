@@ -33,7 +33,7 @@ interface MageSheet {
   foot: { x: number; y: number };
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
-  walk: Clip; cast: Clip;
+  walk: Clip; cast: Clip; dodge: Clip;
 }
 interface Clip { sheet: string; frames: number; fps: number }
 
@@ -175,8 +175,19 @@ export class PlayScene implements Scene {
       return;
     }
     const clip = s[m.state];
-    const frame = Math.floor(m.t * clip.fps / STEP_HZ) % clip.frames;
-    cell(c, clip.sheet, frame * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
+    // walking and casting loop; the dodge plays once and holds its last frame
+    const at = Math.floor(m.t * clip.fps / STEP_HZ);
+    const frame = m.state === 'dodge' ? Math.min(at, clip.frames - 1) : at % clip.frames;
+    const row = s.rows.indexOf(m.dir) * s.cell;
+    if (m.state === 'dodge') {
+      // a trail: two fading copies of him where he was a few steps ago
+      for (const [back, alpha] of [[5, 0.2], [2.5, 0.4]]) {
+        c.globalAlpha = alpha;
+        cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x - m.vx * back, y - m.vy * back);
+      }
+      c.globalAlpha = 1;
+    }
+    cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x, y);
   }
 
   /** A villager: the frame for their facing while they stand, their walk clip while they walk. */
