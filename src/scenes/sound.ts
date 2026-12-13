@@ -35,6 +35,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'rune-pressed': out.add('rune-select'); break;
       case 'spell-fizzled': out.add('fizzle'); break;
       case 'cast-start': out.add('cast-charge'); break;
+      case 'dodge-start': out.add('dodge'); break;
       case 'spell-cast': out.add(CAST_SOUND[tagOf(e.spell) ?? 'wind']); break;
       case 'shot-burst': out.add(tagOf(e.spell) === 'fire' ? 'impact-fire' : 'hit'); break;
       case 'actor-hurt': out.add(e.actor === 'mage' ? 'mage-hurt' : 'hit'); break;

@@ -10,6 +10,7 @@
   "monster-die": { "file": "audio/sfx/monster-die.mp3", "volume": 0.8 },
   "mage-hurt": { "file": "audio/sfx/mage-hurt.mp3", "volume": 0.8 },
   "fizzle": { "file": "audio/sfx/fizzle.mp3", "volume": 0.6 },
+  "dodge": { "file": "audio/sfx/dodge.mp3", "volume": 0.6 },
   "footstep": { "file": "audio/sfx/footstep.mp3", "volume": 0.25 },
   "interact": { "file": "audio/sfx/interact.mp3", "volume": 0.6 },
   "area-change": { "file": "audio/sfx/area-change.mp3", "volume": 0.6 },

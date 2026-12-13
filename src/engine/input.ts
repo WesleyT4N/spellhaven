@@ -2,7 +2,7 @@
 // step; src/scenes/controls.ts decides what each key means.
 //
 // Touch: drag anywhere on the left half of the screen to walk (a stick appears under the thumb), tap the right
-// half to cast. Any tap or click is also remembered as a point, for menus.
+// half to cast (controls.ts turns a tap on the dodge button into a dodge instead). Any tap or click is also remembered as a point, for menus.
 import { view } from './gfx';
 
 const held = new Set<string>();

@@ -5,6 +5,7 @@ import { RUNES } from '../game/data/runes';
 import { MAX_RUNES, spellFor } from '../game/data/spells';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
+import { touchDodgeButton } from './controls';
 import { bar, icon, label, panel } from './ui';
 
 /** Where the rune bar sits: four slots, bottom middle. */
@@ -57,19 +58,27 @@ export function drawHud(c: Ctx, world: World): void {
     });
     return;
   }
-  // touch controls: the walk stick bottom left, the cast button bottom right
+  // touch controls: the walk stick bottom left, the cast button bottom right with the dodge button beside it
   const bx = 24, by = H - 83 - 16;
   icon(c, 'touch_stick_base', bx, by);
   const axis = stick.id >= 0 ? moveAxis() : { x: 0, y: 0 };
   icon(c, 'touch_stick_knob', bx + 22 + axis.x * 14, by + 22 + axis.y * 14);
   icon(c, 'touch_cast', view.w - 61 - 24, H - 63 - 24);
+  const dodge = touchDodgeButton();
+  icon(c, 'touch_dodge', dodge.x, dodge.y);
 }
 
 export function drawHudText(c: Ctx, world: World): void {
   // what the combination makes, once he has cast it; a combination he has not tried shows only its runes
   const s = world.spells, spell = spellFor(s.combo);
   if (spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, view.w / 2, SLOT_Y - 31, { align: 'center', outline: true });
-  if (touchActive()) return;
+  if (touchActive()) {
+    // name the two touch buttons
+    const dodge = touchDodgeButton();
+    label(c, 'Cast', view.w - 54, H - 51, { align: 'center', outline: true });
+    label(c, 'Dodge', dodge.x + 23, dodge.y + 27, { align: 'center', outline: true });
+    return;
+  }
   // the rune keys, and the key on each menu button's keycap
   RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
   MENU_KEYS.forEach((m, i) => label(c, m.key, menuX(i) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));

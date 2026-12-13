@@ -108,8 +108,8 @@ function playSound(w: World, steps: Intent[]): void {
     const ran = liveSteps(w) !== before.live; // (a step frozen by a hit pause leaves a dodge where it was)
     if (ran && before.state === 'dodge' && m.state === 'dodge') assert.ok(m.t > 0 && m.t < DODGE_STEPS);
     assert.equal(eventsOf(events, 'dodge-start').length, Number(ran && m.state === 'dodge' && m.t === 0));
-    // through a cast he only shuffles, and keeps facing the way he aimed
-    if (before.state === 'cast' && sameArea) { // (the road out may carry him off mid-cast, and faces him its way)
+    // through a cast he only shuffles, and keeps facing the way he aimed, unless a dodge has just cut the cast short
+    if (before.state === 'cast' && m.state !== 'dodge' && sameArea) { // (the road out may carry him off mid-cast, and faces him its way)
       assert.ok(went <= STEP_DIST * CAST_WALK + 1e-9, `too fast for a cast: ${where()}`);
       assert.equal(m.dir, before.dir, 'he does not turn while casting');
     }
@@ -155,6 +155,9 @@ function playSound(w: World, steps: Intent[]): void {
     // every cast that starts ends, in order: never two starts without an end between
     assert.ok(eventsOf(events, 'cast-start').length + eventsOf(events, 'cast-end').length <= 1);
     assert.equal(w.mage.state === 'cast', w.mage.casting !== null);
+    // a cancelled cast is always cut by a dodge starting on the same step, and a cast only waits during a dodge
+    assert.equal(eventsOf(events, 'cast-cancelled').length <= eventsOf(events, 'dodge-start').length, true);
+    if (w.mage.castQueued) assert.equal(w.mage.state, 'dodge');
   }
 }
 /** The table row of a living monster by actor id, if it is one. */
@@ -223,20 +226,23 @@ check('a world survives being saved and loaded at any moment', fc.tuple(seed, se
   assert.deepEqual(b, a);
 });
 
-check('every cast that starts goes off exactly once, a cast time later', fc.tuple(seed, session), ([s, steps]) => {
+check('every cast that starts ends exactly once: it goes off a cast time later, or a dodge cancels it and it never goes off', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
   let open: { spell: string; at: number; steps: number } | null = null;
+  let cancelled = 0, started = 0, fired = 0;
   for (const i of [...steps, ...Array.from({ length: 200 }, () => IDLE)]) {
     for (const e of stepWorld(w, i)) {
       // cast time is counted in steps the world really played: a hit pause holds the cast too
-      if (e.type === 'cast-start') { assert.equal(open, null); open = { spell: e.spell, at: liveSteps(w), steps: e.steps }; }
+      if (e.type === 'cast-start') { assert.equal(open, null); open = { spell: e.spell, at: liveSteps(w), steps: e.steps }; started++; }
       if (e.type === 'cast-end') { assert.ok(open && open.spell === e.spell && liveSteps(w) === open.at + open.steps); open = null; }
-      // a knockout is the one thing that drops a cast
-      if (e.type === 'mage-down') open = null;
-      if (e.type === 'spell-cast') assert.equal(open, null, 'the spell goes off as the cast ends');
+      if (e.type === 'cast-cancelled') { assert.ok(open && open.spell === e.spell && liveSteps(w) <= open.at + open.steps && w.mage.state === 'dodge'); open = null; cancelled++; }
+      // besides a dodge, a knockout is the one thing that drops a cast
+      if (e.type === 'mage-down' && open) { open = null; cancelled++; }
+      if (e.type === 'spell-cast') { assert.equal(open, null, 'the spell goes off as the cast ends'); fired++; }
     }
   }
   assert.equal(open, null, 'no cast is left hanging');
+  assert.equal(fired, started - cancelled, 'exactly the casts that were not cancelled went off');
 });
 
 // --- areas and movement -------------------------------------------------------------------------------------

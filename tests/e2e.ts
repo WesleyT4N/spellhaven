@@ -148,6 +148,29 @@ try {
   await game.page.keyboard.press('KeyM');
   await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return !a.muted && a.level > 0.02; }, undefined, { timeout: 5000 });
 
+  // touch: a tap on the dodge button dodges and does not cast; a tap elsewhere on the right half casts
+  const touch = (gx: number, gy: number): Promise<void> => game.page.evaluate(([x, y, vw]) => {
+    const cv = document.getElementById('game') as HTMLCanvasElement, r = cv.getBoundingClientRect();
+    const o = { pointerType: 'touch', pointerId: 7, clientX: r.left + x * r.width / vw, clientY: r.top + y * r.height / 384, bubbles: true };
+    cv.dispatchEvent(new PointerEvent('pointerdown', o));
+    cv.dispatchEvent(new PointerEvent('pointerup', o));
+  }, [gx, gy, w]);
+  const rested = (): Promise<unknown> => game.page.waitForFunction(() => { const m = (window as any).runestead.world.mage; return m.state === 'idle' && m.dodgeCd === 0; }, undefined, { timeout: 5000 });
+  await rested();
+  const charges = (): Promise<number> => game.page.evaluate(() => (window as any).runestead.audio().log.filter((e: any) => e.path === 'audio/sfx/cast-charge.mp3').length);
+  const before = await charges();
+  await touch(w - 120, 384 - 40);
+  await game.page.waitForFunction(() => (window as any).runestead.world.mage.dodgeCd > 0, undefined, { timeout: 5000 });
+  await rested();
+  assert.equal(await charges(), before, 'the dodge button did not cast');
+  assert.ok(await game.page.evaluate(() => (window as any).runestead.audio().log.some((e: any) => e.path === 'audio/sfx/dodge.mp3' && e.heard)), 'the dodge is heard');
+  await touch(w - 54, 384 - 120);
+  await game.page.waitForFunction(() => (window as any).runestead.world.mage.state === 'cast', undefined, { timeout: 5000 });
+  // and a dodge tapped mid-cast interrupts it
+  await touch(w - 120, 384 - 40);
+  await game.page.waitForFunction(() => (window as any).runestead.world.mage.state === 'dodge', undefined, { timeout: 5000 });
+  await game.page.screenshot({ path: 'shots/e2e/touch.png' }).catch(() => {});
+
   assert.deepEqual(game.errors, [], 'no page errors along the way');
   console.log('e2e ok');
 } finally {
