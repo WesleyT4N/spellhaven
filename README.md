@@ -4,7 +4,7 @@ A cozy wizard life sim: you are the town's mage, helping the residents with rune
 
 ![The town square with the mage, a villager and the well](docs/media/town.png)
 
-This is the foundation the rest of the game is built on: a town you can walk around as the mage, with four runes that combine into fourteen spells, each landing real effects, music and sound effects, days that pass and a game that saves. Design doc: https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX
+This is the foundation the rest of the game is built on: a town you can walk around as the mage, with four runes that combine into fourteen spells, each landing real effects, monsters that fight back, music and sound effects, days that pass and a game that saves. Design doc: https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX
 
 ## Run it
 
@@ -13,7 +13,7 @@ npm install
 npm run dev        # then open the address it prints
 ```
 
-The game opens on a title screen: Enter starts a new game, or continues the saved one. Walk with WASD or the arrow keys. Press one or two runes with 1, 2, 3 and 4 (fire, water, earth, and wind once it is unlocked), in any order (the same rune twice makes a stronger version of its spell), and cast what they make with Space; the spell goes the way the mage faces, and he can only shuffle until it has gone off. Space again repeats it. Shift is a quick dodge step the way you are heading. G opens the grimoire, which lists the spells found so far. E interacts with what is in front of the mage: it picks herbs and redcaps in the forest, which is east along the town's road, and at the tower's door it asks whether to go to bed, which ends the day. A day lasts about 20 minutes, and a mage still up at 1 AM passes out. B opens the bag and M mutes. Esc pauses, and the pause menu can save and quit; the game also saves each morning and when the page is hidden or closed. Music and sound start at your first key press or touch, as browsers require. On a touch screen, drag on the left half to walk, tap a rune in the bar to press it and tap the right half to cast; the grimoire, dodging, interacting, the bag and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events. F2 opens the asset lab: every sprite, animation, spell effect and sound, with their timing and anchor numbers to tweak and, under `npm run dev`, save back to `assets/`. Its Test ground tab is a playable corner of the town with target dummies for trying every rune combination, at full speed or slowed down.
+The game opens on a title screen: Enter starts a new game, or continues the saved one. Walk with WASD or the arrow keys. Press one or two runes with 1, 2, 3 and 4 (fire, water, earth, and wind once it is unlocked), in any order (the same rune twice makes a stronger version of its spell), and cast what they make with Space; the spell goes the way the mage faces, and he can only shuffle until it has gone off. Space again repeats it. Shift is a quick dodge step the way you are heading, and it interrupts a cast. G opens the grimoire, which lists the spells found so far. E interacts with what is in front of the mage: it talks to a villager (E again closes the talk box) picks herbs and redcaps in the forest, which is east along the town's road, and at the tower's door it asks whether to go to bed, which ends the day. A day lasts about 20 minutes, and a mage still up at 1 AM passes out. B opens the bag and M mutes. Esc pauses, and the pause menu can save and quit; the game also saves each morning and when the page is hidden or closed. Music and sound start at your first key press or touch, as browsers require. On a touch screen, drag on the left half to walk, tap a rune in the bar to press it, tap the right half to cast and tap the blue Dodge button to dodge; the grimoire, interacting, the bag and pausing by touch are not in yet. In the dev build the ` key shows what blocks walking, where the game is and the last few events. F2 opens the asset lab: every sprite, animation, spell effect and sound, with their timing and anchor numbers to tweak and, under `npm run dev`, save back to `assets/`. Its Test ground tab is a playable corner of the town with target dummies for trying every rune combination, at full speed or slowed down.
 
 | Command | What it does |
 | --- | --- |
@@ -21,12 +21,13 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run typecheck` | Type-check the game, the tests and the scripts |
-| `npm test` | The rules in Node: areas, mage, spells, runes, the world, the day loop and saves, the forest and gathering, the content tables, the sound choices, the asset lab's catalogue, and property tests |
+| `npm test` | The rules in Node: areas, mage, spells, runes, monsters and hit feel, the world, the day loop and saves, the forest and gathering, villagers, the content tables, the sound choices, the asset lab's catalogue, and property tests |
 | `npm run test:e2e` | The dev build and its asset lab in a headless browser (run `npm run build` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
 | `npm run tiles` | Rebuild the terrain atlases in `assets/tiles/` (needs Python with Pillow) |
 | `npm run title` | Rebuild the title screen logo and sparkles in `assets/ui/title/` (needs Python with Pillow) |
+| `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |
 
 ## Stack

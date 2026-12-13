@@ -130,6 +130,7 @@ assert.equal(w.spells.shots.length, 0);
 
 // a gust shoves a monster away from the mage and does not move a villager
 w = newWorld();
+w.monsters.calm = true; // the monsters stand still for this: it is about the shove alone
 play(w, 'xp 999; wait 1');
 const imp = w.areas.town.actors.find(a => a.row === 'bramble-imp')!;
 w.mage.x = imp.x - 30; w.mage.y = imp.y;
@@ -137,7 +138,8 @@ const impX = imp.x;
 events = play(w, 'face e; rune 4; cast; wait 30');
 const pushed = eventsOf(events, 'actor-pushed');
 assert.deepEqual(pushed.map(e => e.actor), [imp.id]);
-assert.ok(imp.x > impX && imp.x - impX <= 28 + 1e-9 && imp.y === pushed[0].y, 'pushed east, no further than the spell says');
+// (being hit also knocks it back a little, which is the monsters' own rule: the shove itself is what the spell says)
+assert.ok(imp.x > impX && pushed[0].dx > 0 && pushed[0].dx <= 28 + 1e-9 && imp.y === pushed[0].y, 'pushed east, no further than the spell says');
 assert.ok(canStand(town, imp.x, imp.y, imp.feet, actorsHere(w), imp));
 const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
 w.mage.x = maren.x - 30; w.mage.y = maren.y;

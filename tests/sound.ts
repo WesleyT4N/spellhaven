@@ -41,7 +41,8 @@ const run = (script: string): GameEvent[] => {
   }
   return events;
 };
-run('tp 34 8.6; face ne; rune 1; cast; wait 70');
+// (the monsters are kept calm: this is about what a fireball sounds like, not a fight)
+run('calm; tp 34 8.6; face ne; rune 1; cast; wait 70');
 assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire'], ['impact-fire', 'hit']]);
 assert.equal(heard[2].step - heard[1].step, 36, 'the whoosh comes a cast time after the charge');
 
@@ -53,6 +54,11 @@ assert.deepEqual(soundsForEvents([
   { type: 'actor-hurt', actor: 'a', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
   { type: 'actor-hurt', actor: 'b', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
 ]), ['hit']);
+
+// a dodge has its own whoosh, and one that cuts a cast short adds nothing else
+heard.length = 0;
+run('dodge; wait 60; cast; wait 5; dodge; wait 60');
+assert.deepEqual(heard.map(h => h.sounds), [['dodge'], ['cast-charge'], ['dodge']]);
 
 // other spells (water, earth, and the two together for a heal), the mage being hurt, interacting, changing area and being paid
 heard.length = 0;

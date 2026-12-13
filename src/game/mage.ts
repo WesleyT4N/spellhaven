@@ -16,6 +16,8 @@ export interface Mage extends Actor {
   vx: number; vy: number;
   /** Steps until he can dodge again (0 when ready). */
   dodgeCd: number;
+  /** Cast was pressed during a dodge: the cast starts as the dodge ends. */
+  castQueued: boolean;
   /** The id of the area he is in. */
   area: string;
   mana: number; maxMana: number;
@@ -47,7 +49,7 @@ export const MAGE_HP = 100, MAGE_MANA = 100;
 export function newMage(area: string): Mage {
   const { x, y } = areaOf(area).start;
   return { ...newActor({ id: 'mage', kind: 'mage', team: 'town', x, y, maxHp: MAGE_HP }), kind: 'mage', state: 'idle',
-    area, vx: 0, vy: 0, dodgeCd: 0, mana: MAGE_MANA, maxMana: MAGE_MANA, casting: null, castSteps: 0 };
+    area, vx: 0, vy: 0, dodgeCd: 0, castQueued: false, mana: MAGE_MANA, maxMana: MAGE_MANA, casting: null, castSteps: 0 };
 }
 
 /** Move the mage by his velocity, in short pieces. An axis that hits something loses its speed. */
@@ -94,8 +96,29 @@ export function steer(world: World, intent: Intent, topSpeed: number, turn = tru
 export const dodgeSpeed = (t: number): number => (DODGE_SPEED + (WALK_SPEED - DODGE_SPEED) * t / (DODGE_STEPS - 1)) / STEP_HZ;
 
 /**
+ * Start a dodge if dodge was pressed and he has rested. A dodge interrupts a cast: the cast is dropped with a
+ * 'cast-cancelled' event, and its spell never goes off. Returns true if he dodged this step.
+ */
+export function tryDodge(world: World, intent: Intent, events: GameEvent[]): boolean {
+  const m = world.mage;
+  if (!intent.dodge || m.dodgeCd > 0) return false;
+  if (m.casting !== null) {
+    events.push({ type: 'cast-cancelled', actor: m.id, spell: m.casting });
+    m.casting = null;
+  }
+  // dodge the way the stick points, or the way he faces when nothing is held
+  m.dir = dirOf(intent.x, intent.y) ?? m.dir;
+  m.state = 'dodge'; m.t = 0; m.dodgeCd = DODGE_STEPS + DODGE_REST; m.invuln = Math.max(m.invuln, DODGE_INVULN);
+  m.castQueued = false;
+  events.push({ type: 'dodge-start', actor: m.id, x: m.x, y: m.y, dir: m.dir });
+  dodgeStep(world);
+  return true;
+}
+
+/**
  * Advance the mage one step. Emits 'cast-start' when a cast begins and 'cast-end' when it finishes (the spell
- * goes off as it finishes: spells.ts reads that event later in the same step), and 'dodge-start' when he dodges.
+ * goes off as it finishes: spells.ts reads that event later in the same step), 'dodge-start' when he dodges, and
+ * 'cast-cancelled' when that dodge cut a cast short.
  * A spell is aimed by facing: the way he faces when cast is pressed is the way it goes, and he cannot turn until
  * it has gone off. During a cast he walks through `steer` at CAST_WALK of his speed.
  */
@@ -105,8 +128,9 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (m.invuln > 0) m.invuln--;
   if (m.dodgeCd > 0) m.dodgeCd--;
   // a mage with no HP left does nothing and goes nowhere
-  if (m.hp <= 0) { m.vx = m.vy = 0; return; }
+  if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; return; }
   if (m.state === 'cast') {
+    if (tryDodge(world, intent, events)) return;
     if (m.t >= m.castSteps) {
       events.push({ type: 'cast-end', actor: m.id, spell: m.casting! });
       m.state = 'idle'; m.t = 0; m.casting = null;
@@ -116,19 +140,20 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
     steer(world, intent, WALK_SPEED * CAST_WALK, false);
     return;
   }
+  let cast = intent.cast;
   if (m.state === 'dodge') {
-    if (m.t < DODGE_STEPS) { dodgeStep(world); return; }
-    // the dodge is over: he comes out of it at a walk, and this step steers as usual
+    if (m.t < DODGE_STEPS) {
+      // a cast pressed mid-dodge is not lost: it waits for the dodge to end
+      if (intent.cast) m.castQueued = true;
+      dodgeStep(world);
+      return;
+    }
+    // the dodge is over: he comes out of it at a walk, and this step steers (or casts) as usual
     m.state = 'idle'; m.t = 0;
-  } else if (intent.dodge && m.dodgeCd === 0) {
-    // dodge the way the stick points, or the way he faces when nothing is held
-    m.dir = dirOf(intent.x, intent.y) ?? m.dir;
-    m.state = 'dodge'; m.t = 0; m.dodgeCd = DODGE_STEPS + DODGE_REST; m.invuln = Math.max(m.invuln, DODGE_INVULN);
-    events.push({ type: 'dodge-start', actor: m.id, x: m.x, y: m.y, dir: m.dir });
-    dodgeStep(world);
-    return;
-  }
-  if (intent.cast) {
+    cast ||= m.castQueued;
+    m.castQueued = false;
+  } else if (tryDodge(world, intent, events)) return;
+  if (cast) {
     const row = beginCast(world, events);
     if (row) {
       m.state = 'cast'; m.t = 0; m.casting = row.id; m.castSteps = row.castSteps;

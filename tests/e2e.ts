@@ -23,7 +23,8 @@ try {
   assert.ok(colours > 30, `the screen shows the town (${colours} colours sampled)`);
 
   // the same script gives the same world in the browser build and in Node, to the last number
-  const script = 'walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 24.5 12.2; face n; interact';
+  // (monsters are kept calm here so the fireball finds its target; the fight further down runs them)
+  const script = 'calm; walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 24.5 12.2; face n; interact';
   await game.run(script);
   const node = newWorld(5);
   play(node, script);
@@ -63,6 +64,23 @@ try {
   assert.equal(quiet.wanted, 'audio/music/town-day.mp3');
   assert.ok(quiet.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
   assert.ok(quiet.log.every((e: { heard: boolean }) => !e.heard));
+
+  // a fight draws: monsters wind up and hit, the hit pause holds the world, and sparks and numbers play with no errors
+  await game.hook(r => r.reset(5));
+  const fight = await game.run('tp 36.5 8.3; wait 150; shot fight');
+  assert.ok(fight.some(l => l.startsWith('monster-windup')) && fight.some(l => l.startsWith('hit ')), 'the monsters warned and hit');
+  assert.ok(await game.hook(r => r.world.mage.hp < r.world.mage.maxHp && r.world.monsters.feel.frozen > 0), 'the mage was hurt and the world paused for it');
+  const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });
+  assert.ok(sparks > 0, 'a hit starts a spark');
+  // talking to a villager opens the talk box over a waiting world; confirm finishes the line, then closes the box
+  await game.hook(r => r.reset(5));
+  const talk = await game.run('tp 15.7 10.8; face e; interact');
+  assert.ok(talk.some(l => l.startsWith('talk villager=maren')), 'Maren says a line');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  await game.run('wait 5; shot talk; ui confirm');
+  assert.equal(await game.hook(r => r.overlays()), 1, 'the first confirm shows the whole line');
+  await game.run('ui confirm');
+  assert.equal(await game.hook(r => [r.overlays(), r.world.step, r.world.villagers.byId.maren.friendship].join()), '0,1,10');
 
   // the forest: the road leads there, a herb is picked with a note over it, and the bag screen shows it
   await game.hook(r => r.reset(5));
@@ -129,6 +147,29 @@ try {
   await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return a.muted && a.level === 0; }, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyM');
   await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return !a.muted && a.level > 0.02; }, undefined, { timeout: 5000 });
+
+  // touch: a tap on the dodge button dodges and does not cast; a tap elsewhere on the right half casts
+  const touch = (gx: number, gy: number): Promise<void> => game.page.evaluate(([x, y, vw]) => {
+    const cv = document.getElementById('game') as HTMLCanvasElement, r = cv.getBoundingClientRect();
+    const o = { pointerType: 'touch', pointerId: 7, clientX: r.left + x * r.width / vw, clientY: r.top + y * r.height / 384, bubbles: true };
+    cv.dispatchEvent(new PointerEvent('pointerdown', o));
+    cv.dispatchEvent(new PointerEvent('pointerup', o));
+  }, [gx, gy, w]);
+  const rested = (): Promise<unknown> => game.page.waitForFunction(() => { const m = (window as any).runestead.world.mage; return m.state === 'idle' && m.dodgeCd === 0; }, undefined, { timeout: 5000 });
+  await rested();
+  const charges = (): Promise<number> => game.page.evaluate(() => (window as any).runestead.audio().log.filter((e: any) => e.path === 'audio/sfx/cast-charge.mp3').length);
+  const before = await charges();
+  await touch(w - 120, 384 - 40);
+  await game.page.waitForFunction(() => (window as any).runestead.world.mage.dodgeCd > 0, undefined, { timeout: 5000 });
+  await rested();
+  assert.equal(await charges(), before, 'the dodge button did not cast');
+  assert.ok(await game.page.evaluate(() => (window as any).runestead.audio().log.some((e: any) => e.path === 'audio/sfx/dodge.mp3' && e.heard)), 'the dodge is heard');
+  await touch(w - 54, 384 - 120);
+  await game.page.waitForFunction(() => (window as any).runestead.world.mage.state === 'cast', undefined, { timeout: 5000 });
+  // and a dodge tapped mid-cast interrupts it
+  await touch(w - 120, 384 - 40);
+  await game.page.waitForFunction(() => (window as any).runestead.world.mage.state === 'dodge', undefined, { timeout: 5000 });
+  await game.page.screenshot({ path: 'shots/e2e/touch.png' }).catch(() => {});
 
   // the title screen: with no save it offers only a new game, which starts day 1 and saves that first morning
   await game.hook(r => { r.clearSave(); r.title(); });

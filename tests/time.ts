@@ -129,11 +129,8 @@ assert.equal(edit(s => { s.world.mage.area = 'the-moon'; }), null, 'an area this
 assert.equal(edit(s => { s.world.mage.x = null; }), null);
 assert.equal(edit(s => { delete s.world.areas.town; s.world.areas.town = 3; }), null);
 
-// an older save is brought up to date: version 1 had only the day and the minutes on its clock
-loaded = edit(s => { s.version = s.world.version = 1; s.world.time = { day: 3, minutes: 700 }; })!;
-assert.equal(loaded.version, WORLD_VERSION);
-assert.deepEqual(loaded.time, { day: 3, minutes: 700, tick: 0, late: false, dawnGold: 0, dawnXp: 0 });
-stepWorld(loaded, IDLE);
+// saving began at this version: a World from before it has no way up and is dropped
+assert.equal(edit(s => { s.version = s.world.version = WORLD_VERSION - 1; }), null, 'a save from before saving began');
 
 // a save from before a system or a field existed is given the new game's value for it, and nothing else changes
 loaded = edit(s => { delete s.world.tower; delete s.world.progress.unlocks; s.world.progress.gold = 9; s.world.time.day = 5; })!;

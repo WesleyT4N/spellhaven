@@ -4,7 +4,6 @@
 // Reading a save never throws. Text that is not a save, or a save this build cannot bring up to date, comes back
 // as null and the game offers no Continue.
 import { AREAS } from './areas';
-import { newTime } from './time';
 import { newWorld, WORLD_VERSION, type World } from './world';
 
 const GAME = 'spellhaven';
@@ -17,12 +16,10 @@ export const saveText = (world: World): string => JSON.stringify({ game: GAME, v
 
 /**
  * One step per version: UPGRADES[n] turns a version n World into version n + 1. Whoever bumps WORLD_VERSION adds
- * the step for the version they leave behind, or older saves are dropped.
+ * the step for the version they leave behind, or older saves are dropped. Saving began at version 5, so there is
+ * nothing older to bring up yet.
  */
-const UPGRADES: Record<number, (world: Json) => void> = {
-  // 1 to 2: the clock started running (tick, late and the dawn totals joined day and minutes)
-  1: w => { w.time = { ...newTime(), ...(isObject(w.time) ? w.time : {}) }; },
-};
+const UPGRADES: Record<number, (world: Json) => void> = {};
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
 export function loadSave(text: string): World | null {
