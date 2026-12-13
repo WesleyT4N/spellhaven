@@ -5,20 +5,23 @@ import { assetData } from '../engine/assets';
 import { cell, sprite, view, H, TILE, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
-import type { Actor, Dir } from '../game/actors';
+import { vecOf, type Actor, type Dir } from '../game/actors';
 import { areaH, areaW, tileAt, type Prop } from '../game/area';
 import { ripe } from '../game/bag';
 import { STEP_HZ } from '../game/clock';
 import { MONSTERS } from '../game/data/monsters';
 import { plantRow } from '../game/data/plants';
+import { spellRow } from '../game/data/spells';
 import { VILLAGERS } from '../game/data/villagers';
 import { eventsOf, type GameEvent } from '../game/events';
-import { stepFx, type Fx } from '../game/fx';
+import { followFx, stepFx, type Fx } from '../game/fx';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
 import { drawHud, drawHudText } from './hud';
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { BagOverlay } from './overlays/bag';
+import { GrimoireOverlay } from './overlays/grimoire';
+import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
 import { OverlayStack } from './overlays/overlay';
 import { PauseOverlay } from './overlays/pause';
 import { TalkOverlay } from './overlays/talk';
@@ -33,9 +36,11 @@ interface MageSheet {
   foot: { x: number; y: number };
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
-  walk: Clip; cast: Clip; dodge: Clip;
+  walk: Clip; dodge: Clip;
+  /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
+  cast: Clip; channel: Clip; castWalk: Clip; castStrafe: Clip;
 }
-interface Clip { sheet: string; frames: number; fps: number }
+interface Clip { sheet: string; frames: number; fps: number; /** Play once and stay on the last frame. */ hold?: boolean }
 
 /** assets/villagers/villagers.json: the layout every villager's folder shares. */
 interface VillagerSheet {
@@ -61,6 +66,8 @@ export class PlayScene implements Scene {
   notes: Note[] = [];
   /** Steps left of the fade up from black after changing area. */
   fade = 0;
+  /** Lines of text shown at the top of the screen for a moment (a fizzle, a new spell). Not saved either. */
+  toasts: Toast[] = [];
   overlays = new OverlayStack();
   /** Plays the sounds and music for what happens. Not part of the World. */
   sound = new SoundDirector();
@@ -69,6 +76,8 @@ export class PlayScene implements Scene {
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
   private villagerSheet = assetData<VillagerSheet>('villagers/villagers.json');
   private showDebug = false;
+  /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
+  private shuffling: 'forward' | 'strafe' | null = null;
 
   constructor(world: World = newWorld((Date.now() & 0x7fffffff) || 1)) { this.world = world; }
 
@@ -82,18 +91,34 @@ export class PlayScene implements Scene {
       const before = this.overlays.count;
       // the bag key closes the bag screen it opened
       if (controls.bag && this.overlays.top instanceof BagOverlay) this.overlays.pop();
+      // and the grimoire key the grimoire
+      else if (controls.grimoire && this.overlays.top instanceof GrimoireOverlay) this.overlays.pop();
       else this.overlays.update(controls.ui);
       this.sound.inMenu(this.world, controls.ui, this.overlays.count < before);
       return [];
     }
     if (controls.pause) { this.overlays.push(new PauseOverlay()); this.sound.menuOpened(this.world); return []; }
     if (controls.bag) { this.overlays.push(new BagOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
+    if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
+    const mx = this.world.mage.x, my = this.world.mage.y;
     const events = stepWorld(this.world, controls.intent);
+    this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
+    followFx(this.fx, this.world.mage);
     stepFx(this.fx);
     stepNotes(this.notes);
     if (this.fade > 0) this.fade--;
+    stepToasts(this.toasts);
     return events;
+  }
+
+  /** Which way a move of (dx, dy) during a cast goes, against the way he faces (his facing is locked while he casts). */
+  private castMove(dx: number, dy: number): 'forward' | 'strafe' | null {
+    const m = this.world.mage;
+    if (m.state !== 'cast' || (!dx && !dy)) return null;
+    const v = vecOf(m.dir);
+    // within about 50 degrees of his facing is walking forward; sideways and backwards are the sidestep
+    return (dx * v.x + dy * v.y) / (Math.hypot(dx, dy) * Math.hypot(v.x, v.y)) > 0.64 ? 'forward' : 'strafe';
   }
 
   /** React to what the rules reported. Each stream adds its own line (notes, opening an overlay). */
@@ -101,6 +126,7 @@ export class PlayScene implements Scene {
     fxFromEvents(this.fx, events);
     this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
+    toastsFromEvents(this.toasts, events);
     // a new area: nothing playing follows him there, and the screen comes up from black
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.fade = FADE_STEPS; }
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line)); // C
@@ -143,7 +169,7 @@ export class PlayScene implements Scene {
 
   drawText(c: Ctx): void {
     if (this.overlays.open) this.overlays.drawText(c);
-    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c); }
+    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); }
     if (this.showDebug) this.drawDebugText(c);
   }
 
@@ -174,10 +200,13 @@ export class PlayScene implements Scene {
       cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
       return;
     }
-    const clip = s[m.state];
-    // walking and casting loop; the dodge plays once and holds its last frame
+    // each action has its own clip: walking, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
+    const clip = m.state === 'walk' ? s.walk : m.state === 'dodge' ? s.dodge
+      : this.shuffling === 'forward' ? s.castWalk : this.shuffling === 'strafe' ? s.castStrafe
+      : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
+    // walking and the casts loop; the dodge and the channel play once and hold their last frame
     const at = Math.floor(m.t * clip.fps / STEP_HZ);
-    const frame = m.state === 'dodge' ? Math.min(at, clip.frames - 1) : at % clip.frames;
+    const frame = m.state === 'dodge' || clip.hold ? Math.min(at, clip.frames - 1) : at % clip.frames;
     const row = s.rows.indexOf(m.dir) * s.cell;
     if (m.state === 'dodge') {
       // a trail: two fading copies of him where he was a few steps ago

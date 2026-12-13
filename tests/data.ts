@@ -8,7 +8,7 @@ import { PLANTS } from '../src/game/data/plants';
 import { RECIPES } from '../src/game/data/recipes';
 import { REQUESTS, type Goal } from '../src/game/data/requests';
 import { RUNES } from '../src/game/data/runes';
-import { SPELLS } from '../src/game/data/spells';
+import { MAX_RUNES, spellFor, SPELLS } from '../src/game/data/spells';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS } from '../src/game/data/wards';
 import { TAGS, type Effect } from '../src/game/effects';
@@ -21,7 +21,7 @@ const item = (id: string): void => assert.ok(ITEMS.some(i => i.id === id), `item
 const effects = (list: Effect[]): void => {
   for (const e of list) {
     assert.ok(TAGS.includes(e.tag), `tag "${e.tag}"`);
-    assert.ok((e.damage ?? 0) >= 0 && (e.heal ?? 0) >= 0);
+    assert.ok((e.damage ?? 0) >= 0 && (e.heal ?? 0) >= 0 && (e.push ?? 0) >= 0);
   }
 };
 const sheet = (name: string | undefined): void => { if (name !== undefined) assert.ok(name in EFFECTS, `effect sheet "${name}"`); };
@@ -30,11 +30,18 @@ const reward = (r: Reward): void => { for (const i of r.items ?? []) item(i.item
 unique('rune', RUNES); unique('spell', SPELLS); unique('item', ITEMS); unique('monster', MONSTERS); unique('plant', PLANTS);
 unique('villager', VILLAGERS); unique('request', REQUESTS); unique('recipe', RECIPES); unique('ward', WARDS);
 
-for (const r of RUNES) { assert.ok(TAGS.includes(r.tag)); asset(`ui/kit/${r.icon}_20.png`); asset(`ui/kit/${r.icon}_30.png`); }
+for (const r of RUNES) {
+  assert.ok(TAGS.includes(r.tag)); asset(`ui/kit/${r.icon}_20.png`); asset(`ui/kit/${r.icon}_30.png`);
+  assert.ok(r.unlockXp === undefined || (r.unlock && r.unlockXp > 0), `${r.id}: an XP unlock needs a flag to grant`);
+}
+assert.ok(RUNES.length <= 4, 'there are four rune keys');
 
 const combos = new Set<string>();
+const usedSheets = new Set<string>();
 for (const s of SPELLS) {
-  assert.ok(s.runes.length >= 1 && s.runes.length <= 2, `${s.id} uses one or two runes`);
+  assert.ok(s.runes.length >= 1 && s.runes.length <= MAX_RUNES, `${s.id} uses one or two runes`);
+  assert.equal(spellFor([...s.runes].reverse()), s, `${s.id} is found by its runes in either order`);
+  assert.ok(s.name && s.about && s.hint, `${s.id} has its grimoire lines`);
   for (const r of s.runes) assert.ok(RUNES.some(x => x.id === r), `${s.id}: rune "${r}"`);
   const combo = [...s.runes].sort().join('+');
   assert.ok(!combos.has(combo), `${s.id}: another spell already uses ${combo}`);
@@ -42,8 +49,15 @@ for (const s of SPELLS) {
   assert.ok(s.mana >= 0 && s.castSteps > 0);
   effects(s.effects);
   s.fx.cast?.sheets.forEach(sheet); sheet(s.fx.shot); sheet(s.fx.burst);
+  // every spell has effect sheets of its own: none is shared with another spell
+  const own = [...(s.fx.cast?.sheets ?? []), s.fx.shot, s.fx.burst].filter((n): n is NonNullable<typeof n> => !!n);
+  assert.ok(own.length > 0, `${s.id} has an effect`);
+  for (const name of own) { assert.ok(!usedSheets.has(name), `${s.id}: "${name}" is already another spell's effect`); usedSheets.add(name); }
   if (s.shape.kind === 'shot') assert.ok(s.shape.speed > 0 && s.shape.range > 0 && s.fx.shot, `${s.id}: a shot needs a speed, a range and a sheet`);
 }
+
+// every rune makes a spell on its own, so no key is ever dead
+for (const r of RUNES) assert.ok(spellFor([r.id]), `${r.id} alone is a spell`);
 
 for (const i of ITEMS) { asset(`ui/kit/${i.icon}.png`); assert.ok(i.sell >= 0 && (i.buy === null || i.buy >= i.sell), `${i.id}: the store never pays more than it charges`); effects(i.use ?? []); assert.ok(i.about.length > 0, `${i.id} says what it is`); }
 for (const p of PLANTS) { item(p.item); asset(p.sprite); asset(p.picked); assert.ok(Number.isInteger(p.min) && Number.isInteger(p.max) && p.min >= 1 && p.max >= p.min && p.regrowDays >= 1, `${p.id}: gives something and grows back`); }
@@ -76,3 +90,13 @@ for (const r of RECIPES) { item(r.makes); r.ingredients.forEach(i => item(i.item
 for (const wd of WARDS) { effects(wd.effects); wd.cost.forEach(c => item(c.item)); assert.ok(wd.charges > 0); }
 
 console.log('data ok');
+
+// the mage has one clip per action, and every clip's sheet is on disk with a row per direction
+{
+  const mage = JSON.parse(readFileSync(new URL('../assets/characters/mage/mage.json', import.meta.url), 'utf8'));
+  assert.equal(mage.rows.length, 8);
+  for (const clip of ['walk', 'dodge', 'cast', 'channel', 'castWalk', 'castStrafe']) {
+    assert.ok(mage[clip].frames > 0 && mage[clip].fps > 0, clip);
+    asset(mage[clip].sheet);
+  }
+}

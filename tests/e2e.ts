@@ -23,7 +23,7 @@ try {
   assert.ok(colours > 30, `the screen shows the town (${colours} colours sampled)`);
 
   // the same script gives the same world in the browser build and in Node, to the last number
-  const script = 'walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; cast; wait 40; tp 24.5 12.2; face n; interact';
+  const script = 'walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 34 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 24.5 12.2; face n; interact';
   await game.run(script);
   const node = newWorld(5);
   play(node, script);
@@ -35,6 +35,13 @@ try {
   // effects play from the events, and the world waits while the pause menu is open
   await game.run('cast; wait 37');
   assert.ok(await game.hook(r => r.fx()) > 0, 'a spell going off starts an effect');
+  // the fizzle in the script put a note on screen, and the grimoire opens over the world and shuts by its own key
+  assert.ok((await game.hook(r => r.toasts())).some((n: string) => /Not enough mana/.test(n)), 'a fizzle says so');
+  await game.run('grimoire; shot grimoire');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  await game.run('grimoire');
+  assert.equal(await game.hook(r => r.overlays()), 0);
+
   const stepBefore = await game.hook(r => r.world.step);
   await game.run('pause; shot paused');
   assert.equal(await game.hook(r => r.overlays()), 1);
@@ -98,6 +105,19 @@ try {
   await game.page.keyboard.up('ShiftLeft');
   await game.page.waitForFunction(() => (window as any).runestead.world.mage.state !== 'dodge', undefined, { timeout: 5000 });
   assert.ok(await game.hook(r => r.world.mage.x) > walked.x, 'he dodged the way he faced');
+  // a rune by key, a second by clicking its slot in the HUD, then Space casts what the two make; G is the grimoire
+  await game.page.keyboard.press('Digit2');
+  await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water', undefined, { timeout: 5000 });
+  const box = (await game.page.locator('#game').boundingBox())!;
+  const scale = box.height / 384;
+  await game.page.mouse.click(box.x + (w / 2 - 77 + 2 * 40 + 17) * scale, box.y + (384 - 62 + 17) * scale);
+  await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water,earth', undefined, { timeout: 5000 });
+  await game.page.keyboard.press('Space');
+  await game.page.waitForFunction(() => (window as any).runestead.world.spells.known.includes('heal'), undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyG');
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyG');
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
   await game.page.keyboard.press('Escape');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('Escape');

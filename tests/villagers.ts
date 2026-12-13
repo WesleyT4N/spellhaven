@@ -112,7 +112,7 @@ w.time.day = 3; stepWorld(w, IDLE);
 assert.equal(actor(w, 'tobin')!.hp, 25);
 wait(w, LONG);
 assert.equal(actor(w, 'tobin')!.y, villagerRow('tobin')!.route.at(-1)!.y, 'still home');
-play(w, 'tp 8.5 18.6; face n; rune 3; cast; wait 40');
+play(w, 'tp 8.5 18.6; face n; rune 2; rune 3; cast; wait 60');
 assert.equal(actor(w, 'tobin')!.hp, 30, 'the heal spell mends him');
 w.mage.x = 13 * TILE; w.mage.y = 13 * TILE;
 wait(w, LONG);

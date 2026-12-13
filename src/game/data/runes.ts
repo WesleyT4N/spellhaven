@@ -1,5 +1,6 @@
 // The runes. Decided: fire, water, earth and wind. The names Ember, Tide, Root and Gale are working names.
-// The mage starts with three and unlocks the fourth (placeholder: wind). Stream A owns this table.
+// The mage starts with three and unlocks the fourth by XP (decided; placeholder: wind is the fourth, and the XP
+// it takes). Stream A owns this table.
 import type { Tag } from '../effects';
 
 export interface RuneRow {
@@ -11,11 +12,13 @@ export interface RuneRow {
   icon: string;
   /** The unlock flag needed before it can be pressed; none means known from the start. */
   unlock?: string;
+  /** The XP total at which that flag is granted (runes.ts does it). Without one, something else must grant it. */
+  unlockXp?: number;
 }
 
 export const RUNES: RuneRow[] = [
   { id: 'fire', name: 'Ember', tag: 'fire', icon: 'rune_ember' },
   { id: 'water', name: 'Tide', tag: 'water', icon: 'rune_tide' },
   { id: 'earth', name: 'Root', tag: 'earth', icon: 'rune_root' },
-  { id: 'wind', name: 'Gale', tag: 'wind', icon: 'rune_gale', unlock: 'rune-wind' },
+  { id: 'wind', name: 'Gale', tag: 'wind', icon: 'rune_gale', unlock: 'rune-wind', unlockXp: 30 },
 ];
