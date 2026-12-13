@@ -9,6 +9,7 @@ import { areaOf } from './areas';
 import { STEP_HZ } from './clock';
 import { VILLAGERS, villagerRow, type VillagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
+import { requestTalk } from './requests';
 import type { World } from './world';
 
 /** Walking speed in map pixels per second: half the mage's. Placeholder. */
@@ -178,12 +179,15 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     if (!row || !rec || rec.dead || !a || !alive(a)) continue;
     a.dir = dirToward(world.mage.x - a.x, world.mage.y - a.y) ?? a.dir;
     let line: string;
+    // once they have met, a request comes before small talk: handing in, thanks, asking, a reminder (requests.ts)
+    const asked = !injured(a) && rec.met ? requestTalk(world, events, row.id) : null;
     if (injured(a)) line = row.talk.hurt;
     else if (!rec.met) line = row.talk.hello;
+    else if (asked) line = asked.line;
     else if (isEvening(world)) line = row.talk.evening;
     else line = row.talk.day[rec.talks++ % row.talk.day.length];
     rec.met = true;
-    events.push({ type: 'talk', villager: row.id, line });
+    events.push(asked ? { type: 'talk', villager: row.id, line, request: asked.request, about: asked.about } : { type: 'talk', villager: row.id, line });
     if (rec.talkedDay !== world.time.day) {
       rec.talkedDay = world.time.day;
       addFriendship(world, events, row.id, CHAT_POINTS);

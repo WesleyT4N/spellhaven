@@ -1,10 +1,285 @@
-// Stream G (requests and rewards) owns this file. Foundations only gives it a slot in the World and a place in the step
-// order, so the stream can fill both without touching world.ts.
+// Requests: what the villagers ask of the mage. Stream G (requests and rewards) owns this file.
+//
+// A request is a row of data/requests.ts plus a record here once its day has come. It opens on its day (a board
+// request is pinned to the board, a talk request waits for the mage to talk to its villager), counts what the mage
+// does toward its goal, and ends once: done (the goal was met and the reward paid), failed (the mage ruined it),
+// expired (its days ran out) or closed (its villager died). Nothing here knows about spells: a goal watches the
+// events the step reported (an effect with a tag reaching a target, an actor defeated or shoved) or the bag, so
+// any spell, potion or ward that lands the right thing solves it, and 'any' gives a request several solutions.
+//
+// stepRequests runs after everything it watches. Talking is the one thing that runs the other way: stepTalk
+// (villagers.ts) asks requestTalk for the villager's line before it picks one of its own.
+import { alive, newActor } from './actors';
+import { roomNear } from './area';
+import { areaOf } from './areas';
+import { countItem, removeItem } from './bag';
+import { REQUESTS, requestRow, type Goal, type PropStage, type RequestRow } from './data/requests';
+import type { Target } from './effects';
 import type { GameEvent } from './events';
+import type { Intent } from './intent';
+import { grant } from './progress';
+import { giveHint } from './runes';
+import { addFriendship, HEART_POINTS, villagerAlive } from './villagers';
 import type { World } from './world';
 
-export interface RequestsState {}
-export const newRequests = (): RequestsState => ({});
+/** Where a request is. Only 'open' can change; the other four are ends. */
+export type RequestStatus = 'open' | 'done' | 'failed' | 'expired' | 'closed';
 
-/** Called once per step by stepWorld. Nothing to do yet. */
-export function stepRequests(_world: World, _events: GameEvent[]): void {}
+export interface RequestState {
+  status: RequestStatus;
+  /** The mage has it: he took the note from the board, heard the villager ask, or made a start on it. */
+  taken: boolean;
+  /** How far each countable part of the goal has got, in the order leaves() lists them. */
+  counts: number[];
+  /** The day it opened, and the day it ended (0 while open). */
+  opened: number;
+  ended: number;
+  /** The villager has said their piece about how it ended. */
+  thanked: boolean;
+}
+
+export interface RequestsState {
+  /** The day requests last saw, so a new morning is noticed whatever moved the clock. */
+  day: number;
+  /** One record per request whose day has come, by request id. */
+  byId: Record<string, RequestState>;
+  /** Deeds other systems have reported (see noteDeed). */
+  deeds: string[];
+}
+export const newRequests = (): RequestsState => ({ day: 0, byId: {}, deeds: [] });
+
+/** The prop-state key a stage is kept under (world.areas[area].props[prop].stage). */
+const STAGE = 'stage';
+
+// --- reading -------------------------------------------------------------------------------------------------
+
+/** The stage a prop is in: 0 until a request changes it. The scene picks the prop's sprite by it. */
+export const propStage = (world: World, area: string, prop: string): number => world.areas[area]?.props[prop]?.[STAGE] ?? 0;
+
+/** The parts of a goal that count something, depth first. `counts` in a record lines up with this list. */
+export function leaves(goal: Goal): Array<Exclude<Goal, { kind: 'any' | 'all' }>> {
+  return goal.kind === 'any' || goal.kind === 'all' ? goal.of.flatMap(leaves) : [goal];
+}
+
+/** How much of a leaf is wanted. */
+const need = (g: Goal): number => g.kind === 'tag' ? g.count ?? 1 : g.kind === 'items' || g.kind === 'defeat' ? g.count : g.kind === 'push' ? g.dist : 1;
+
+/** Walk a goal with its counts, giving each part { done, of }: 'all' adds its parts up, 'any' takes the part furthest along. */
+function measure(world: World, goal: Goal, counts: number[], at = { i: 0 }): { done: number; of: number } {
+  if (goal.kind === 'all' || goal.kind === 'any') {
+    const parts = goal.of.map(g => measure(world, g, counts, at));
+    if (goal.kind === 'all') return { done: parts.reduce((n, p) => n + p.done, 0), of: parts.reduce((n, p) => n + p.of, 0) };
+    return parts.reduce((best, p) => p.done / p.of > best.done / best.of ? p : best);
+  }
+  const of = need(goal), i = at.i++;
+  const have = goal.kind === 'items' ? countItem(world.bag, goal.item) : goal.kind === 'deed' ? Number(world.requests.deeds.includes(goal.deed)) : counts[i] ?? 0;
+  return { done: Math.min(of, Math.floor(have)), of };
+}
+
+/** Is a goal met without handing anything over? Items never count here: they are given by talking (see requestTalk). */
+function met(world: World, goal: Goal, counts: number[], at = { i: 0 }): boolean {
+  if (goal.kind === 'all') return goal.of.map(g => met(world, g, counts, at)).every(Boolean);
+  if (goal.kind === 'any') return goal.of.map(g => met(world, g, counts, at)).some(Boolean);
+  const i = at.i++;
+  if (goal.kind === 'items') return false;
+  if (goal.kind === 'deed') return world.requests.deeds.includes(goal.deed);
+  return (counts[i] ?? 0) >= need(goal);
+}
+
+/** The items a request can be settled with, if it has such a way: an items goal at the top or under 'any'. */
+export function handIn(goal: Goal): { item: string; count: number } | null {
+  if (goal.kind === 'items') return goal;
+  if (goal.kind === 'any') for (const g of goal.of) { const way = handIn(g); if (way) return way; }
+  return null;
+}
+
+/** How far along a request is, for the HUD and the log: the way furthest along when there are several. */
+export function requestProgress(world: World, id: string): { done: number; of: number } {
+  const row = requestRow(id), st = world.requests.byId[id];
+  return row && st ? measure(world, row.goal, st.counts) : { done: 0, of: 1 };
+}
+
+/** The last day a request can still be done: it runs out on the morning after. */
+export const lastDay = (row: RequestRow, st: RequestState): number => st.opened + row.openDays - 1;
+
+/** Open requests, in table order. */
+export const openRequests = (world: World): RequestRow[] => REQUESTS.filter(r => world.requests.byId[r.id]?.status === 'open');
+/** Open requests the mage has taken: what the HUD tracks and the log lists first. */
+export const takenRequests = (world: World): RequestRow[] => openRequests(world).filter(r => world.requests.byId[r.id].taken);
+/** The notes on the board: board requests that are open, taken or not. */
+export const boardRequests = (world: World): RequestRow[] => openRequests(world).filter(r => r.source === 'board');
+
+/** What a villager has to say about requests, for the mark over their head: something to ask, to thank for, or to take. */
+export function villagerMark(world: World, villager: string): 'ask' | 'thanks' | 'give' | null {
+  if (!villagerAlive(world, villager)) return null;
+  for (const row of REQUESTS) {
+    if (row.from !== villager) continue;
+    const st = world.requests.byId[row.id];
+    if (!st) continue;
+    if ((st.status === 'done' || st.status === 'failed') && !st.thanked) return 'thanks';
+    if (st.status !== 'open') continue;
+    const way = handIn(row.goal);
+    if (way && countItem(world.bag, way.item) >= way.count) return 'give';
+    if (row.source === 'talk' && !st.taken) return 'ask';
+  }
+  return null;
+}
+
+// --- changing ------------------------------------------------------------------------------------------------
+
+function setStages(world: World, row: RequestRow, stages: PropStage[] | undefined): void {
+  for (const s of stages ?? []) {
+    const props = world.areas[row.area].props;
+    props[s.prop] = { ...props[s.prop], [STAGE]: s.stage };
+  }
+}
+
+/** Another system reports something a 'deed' goal waits for (the defense stream: a ward set at a gate). */
+export function noteDeed(world: World, deed: string): void {
+  if (!world.requests.deeds.includes(deed)) world.requests.deeds.push(deed);
+}
+
+/** The mage takes a request: it goes in his log, and its spell hint in his grimoire. */
+function take(world: World, events: GameEvent[], row: RequestRow, st: RequestState): void {
+  if (st.taken) return;
+  st.taken = true;
+  events.push({ type: 'request-taken', request: row.id, villager: row.from });
+  if (row.hintSpell) giveHint(world, events, row.hintSpell);
+}
+
+/** A request's day has come. */
+function open(world: World, events: GameEvent[], row: RequestRow): void {
+  world.requests.byId[row.id] = { status: 'open', taken: false, counts: leaves(row.goal).map(() => 0), opened: world.time.day, ended: 0, thanked: false };
+  setStages(world, row, row.opens);
+  if (row.spawn) {
+    const s = row.spawn, here = world.areas[row.area].actors;
+    const actors = world.mage.area === row.area ? [world.mage, ...here] : here;
+    const at = roomNear(areaOf(row.area), s.x, s.y, s.feet, actors);
+    here.push(newActor({ id: s.id, kind: 'obstacle', team: 'wild', row: s.row, x: at.x, y: at.y, maxHp: s.hp, feet: { ...s.feet } }));
+  }
+  events.push({ type: 'request-opened', request: row.id, source: row.source });
+}
+
+/** End a request one way or another: the map is put right and whatever it put there goes. */
+function end(world: World, events: GameEvent[], row: RequestRow, st: RequestState, status: Exclude<RequestStatus, 'open'>, stages = row.after): void {
+  st.status = status;
+  st.ended = world.time.day;
+  setStages(world, row, stages);
+  if (row.spawn) {
+    const a = world.areas[row.area].actors.find(o => o.id === row.spawn!.id);
+    if (a && alive(a)) {
+      a.hp = 0; // stepWorld sweeps it away at the end of the step
+      events.push({ type: 'request-cleared', request: row.id, actor: a.id, row: a.row, x: a.x, y: a.y });
+    }
+  }
+}
+
+/** The goal is met: pay the reward and the hearts. */
+function finish(world: World, events: GameEvent[], row: RequestRow, st: RequestState): void {
+  st.taken = true; // done before he ever took it: it is his now, with no word about a new request
+  end(world, events, row, st, 'done');
+  events.push({ type: 'request-done', request: row.id, villager: row.from, reward: row.reward, hearts: row.hearts });
+  grant(world, events, row.reward);
+  addFriendship(world, events, row.from, row.hearts * HEART_POINTS);
+}
+
+function fail(world: World, events: GameEvent[], row: RequestRow, st: RequestState, reason: 'spoiled' | 'expired' | 'closed'): void {
+  end(world, events, row, st, reason === 'spoiled' ? 'failed' : reason, reason === 'spoiled' ? row.spoil?.after ?? row.after : row.after);
+  // nobody is left to speak for a request that ran out or whose villager died
+  if (reason !== 'spoiled') st.thanked = true;
+  events.push({ type: 'request-failed', request: row.id, villager: row.from, reason });
+}
+
+/** A new morning: requests whose days are up run out, and the day's requests open. */
+function newDay(world: World, events: GameEvent[]): void {
+  const rs = world.requests, today = world.time.day;
+  rs.day = today;
+  for (const row of REQUESTS) {
+    const st = rs.byId[row.id];
+    if (st?.status === 'open' && today > lastDay(row, st)) fail(world, events, row, st, 'expired');
+    // a request whose days have all gone by before it was ever seen (the calendar jumped) never opens
+    if (!st && row.day <= today && today < row.day + row.openDays && villagerAlive(world, row.from)) open(world, events, row);
+  }
+}
+
+/** Open the first day's requests. Called by newWorld, after the villagers are placed; nothing is reported. */
+export function placeRequests(world: World): void { newDay(world, []); }
+
+const sameTarget = (a: Target, b: Target): boolean =>
+  a.kind === 'tile' ? b.kind === 'tile' && a.tx === b.tx && a.ty === b.ty : b.kind === a.kind && a.id === b.id;
+
+/**
+ * Called once per step by stepWorld, after everything it watches. A new morning runs out old requests and opens
+ * the day's; then this step's events are counted toward every open request, and the ones whose goal is met pay out.
+ */
+export function stepRequests(world: World, intent: Intent, events: GameEvent[]): void {
+  const rs = world.requests, today = world.time.day, mage = world.mage.id;
+  if (rs.day !== today) newDay(world, events);
+  // read only what was reported before this line: paying out adds to the same list
+  const seen = events.slice();
+  if (intent.take) {
+    const row = requestRow(intent.take), st = rs.byId[intent.take];
+    if (row && st?.status === 'open') take(world, events, row, st);
+  }
+  for (const row of REQUESTS) {
+    const st = rs.byId[row.id];
+    if (st?.status !== 'open') continue;
+    if (!villagerAlive(world, row.from)) { fail(world, events, row, st, 'closed'); continue; }
+    if (world.mage.area !== row.area) continue;
+    const before = measure(world, row.goal, st.counts).done;
+    let spoiled = false;
+    leaves(row.goal).forEach((g, i) => {
+      const had = st.counts[i];
+      for (const e of seen) {
+        if (e.type === 'effect-landed' && e.source === mage) {
+          if (row.spoil && e.effect.tag === row.spoil.tag && sameTarget(row.spoil.target, e.target)) spoiled = true;
+          if (g.kind === 'tag' && e.effect.tag === g.tag && sameTarget(g.target, e.target)) st.counts[i]++;
+        } else if (e.type === 'actor-died' && e.source === mage && g.kind === 'defeat' && e.row === g.monster) st.counts[i]++;
+        else if (e.type === 'actor-pushed' && e.source === mage && g.kind === 'push' && e.actor === g.actor) st.counts[i] += Math.hypot(e.dx, e.dy);
+      }
+      if (g.kind === 'tag' && g.stage !== undefined && g.target.kind === 'prop' && had < need(g) && st.counts[i] >= need(g)) setStages(world, row, [{ prop: g.target.id, stage: g.stage }]);
+    });
+    if (spoiled) { fail(world, events, row, st, 'spoiled'); continue; }
+    if (met(world, row.goal, st.counts)) { finish(world, events, row, st); continue; }
+    const now = measure(world, row.goal, st.counts);
+    if (now.done > before) {
+      take(world, events, row, st);
+      events.push({ type: 'request-progress', request: row.id, done: now.done, of: now.of, x: world.mage.x, y: world.mage.y });
+    }
+  }
+}
+
+/**
+ * What a villager says about requests when the mage talks to them, or null to let them chat. In order: taking
+ * the items a request can be settled with (which finishes it), a word about one that just ended, asking a talk
+ * request, and a reminder of one the mage has taken. Called by stepTalk, before stepRequests in the step.
+ */
+export function requestTalk(world: World, events: GameEvent[], villager: string): { line: string; request: string; about: 'thanks' | 'sorry' | 'ask' | 'remind' } | null {
+  const mine = REQUESTS.filter(r => r.from === villager && world.requests.byId[r.id]);
+  const stateOf = (r: RequestRow): RequestState => world.requests.byId[r.id];
+  for (const row of mine) {
+    const st = stateOf(row), way = handIn(row.goal);
+    if (st.status !== 'open' || !way || countItem(world.bag, way.item) < way.count) continue;
+    removeItem(world.bag, way.item, way.count);
+    finish(world, events, row, st);
+    st.thanked = true;
+    return { line: row.thanks, request: row.id, about: 'thanks' };
+  }
+  for (const row of mine) {
+    const st = stateOf(row);
+    if (st.thanked || (st.status !== 'done' && st.status !== 'failed')) continue;
+    st.thanked = true;
+    return st.status === 'done' ? { line: row.thanks, request: row.id, about: 'thanks' } : { line: row.spoil?.line ?? row.remind, request: row.id, about: 'sorry' };
+  }
+  for (const row of mine) {
+    const st = stateOf(row);
+    if (st.status !== 'open' || st.taken || row.source !== 'talk') continue;
+    take(world, events, row, st);
+    return { line: row.ask, request: row.id, about: 'ask' };
+  }
+  for (const row of mine) {
+    const st = stateOf(row);
+    if (st.status === 'open' && st.taken) return { line: row.remind, request: row.id, about: 'remind' };
+  }
+  return null;
+}
