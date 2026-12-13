@@ -148,28 +148,89 @@ try {
   await game.page.keyboard.press('KeyM');
   await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return !a.muted && a.level > 0.02; }, undefined, { timeout: 5000 });
 
-  // touch: a tap on the dodge button dodges and does not cast; a tap elsewhere on the right half casts
-  const touch = (gx: number, gy: number): Promise<void> => game.page.evaluate(([x, y, vw]) => {
+  // touch, with real pointer events and the game's own clock running. The buttons are where touch.ts puts them.
+  const send = (type: string, gx: number, gy: number, id = 7): Promise<void> => game.page.evaluate(([type, x, y, vw, id]) => {
     const cv = document.getElementById('game') as HTMLCanvasElement, r = cv.getBoundingClientRect();
-    const o = { pointerType: 'touch', pointerId: 7, clientX: r.left + x * r.width / vw, clientY: r.top + y * r.height / 384, bubbles: true };
-    cv.dispatchEvent(new PointerEvent('pointerdown', o));
-    cv.dispatchEvent(new PointerEvent('pointerup', o));
-  }, [gx, gy, w]);
-  const rested = (): Promise<unknown> => game.page.waitForFunction(() => { const m = (window as any).runestead.world.mage; return m.state === 'idle' && m.dodgeCd === 0; }, undefined, { timeout: 5000 });
+    cv.dispatchEvent(new PointerEvent(type as string, { pointerType: 'touch', pointerId: id as number, bubbles: true,
+      clientX: r.left + (x as number) * r.width / (vw as number), clientY: r.top + (y as number) * r.height / 384 }));
+  }, [type, gx, gy, w, id] as const);
+  const touch = async (gx: number, gy: number): Promise<void> => { await send('pointerdown', gx, gy); await send('pointerup', gx, gy); };
+  const buttons: Array<{ id: string; x: number; y: number }> = await game.hook(r => r.touchButtons());
+  const at = (id: string): { x: number; y: number } => buttons.find(b => b.id === id)!;
+  const press = (id: string): Promise<void> => touch(at(id).x, at(id).y);
+  const world = <T>(fn: (w: any) => T): Promise<T> => game.page.evaluate(`(${fn.toString()})(window.runestead.world)`) as Promise<T>;
+  const until = (fn: (w: any) => boolean): Promise<unknown> => game.page.waitForFunction(`(${fn.toString()})(window.runestead.world)`, undefined, { timeout: 5000 });
+  const rested = (): Promise<unknown> => until(w => w.mage.state === 'idle' && w.mage.dodgeCd === 0);
+  const frames = (n: number): Promise<void> => game.page.evaluate(`new Promise(done => { let n = ${n}; (function tick() { if (--n < 0) done(); else requestAnimationFrame(tick); })(); })`) as Promise<void>;
   await rested();
   const charges = (): Promise<number> => game.page.evaluate(() => (window as any).runestead.audio().log.filter((e: any) => e.path === 'audio/sfx/cast-charge.mp3').length);
-  const before = await charges();
-  await touch(w - 120, 384 - 40);
-  await game.page.waitForFunction(() => (window as any).runestead.world.mage.dodgeCd > 0, undefined, { timeout: 5000 });
+  let before = await charges();
+  // the dodge button dodges and does not cast
+  await press('dodge');
+  await until(w => w.mage.dodgeCd > 0);
   await rested();
   assert.equal(await charges(), before, 'the dodge button did not cast');
   assert.ok(await game.page.evaluate(() => (window as any).runestead.audio().log.some((e: any) => e.path === 'audio/sfx/dodge.mp3' && e.heard)), 'the dodge is heard');
-  await touch(w - 54, 384 - 120);
-  await game.page.waitForFunction(() => (window as any).runestead.world.mage.state === 'cast', undefined, { timeout: 5000 });
+  // open ground presses nothing: only the cast button casts
+  await touch(w - 40, 150);
+  await frames(6);
+  assert.equal(await charges(), before, 'a touch on open ground did not cast');
+  // rune buttons build the combination and the cast button casts it
+  await press('rune2');
+  await until(w => w.spells.combo.join() === 'earth');
+  await press('rune0');
+  await until(w => w.spells.combo.join() === 'earth,fire');
+  await press('cast');
+  await until(w => w.mage.state === 'cast' && w.mage.casting === 'magma');
   // and a dodge tapped mid-cast interrupts it
-  await touch(w - 120, 384 - 40);
-  await game.page.waitForFunction(() => (window as any).runestead.world.mage.state === 'dodge', undefined, { timeout: 5000 });
+  await press('dodge');
+  await until(w => w.mage.state === 'dodge');
+  await rested();
+  // holding the saved button keeps the combination and does not cast; a tap then casts it over whatever is loaded
+  before = await charges();
+  await send('pointerdown', at('saved').x, at('saved').y);
+  await until(w => w.spells.saved.join() === 'earth,fire');
+  await send('pointerup', at('saved').x, at('saved').y);
+  await frames(6);
+  assert.equal(await charges(), before, 'letting go after a long press did not cast');
+  assert.ok((await game.hook(r => r.toasts())).includes('Spell saved.'));
+  await press('rune1');
+  await until(w => w.spells.combo.join() === 'water');
+  await game.page.evaluate(() => { (window as any).runestead.world.mage.mana = 100; });
+  await press('saved');
+  await until(w => w.mage.state === 'cast' && w.mage.casting === 'magma' && w.spells.combo.join() === 'earth,fire');
+  await rested();
+  // the stick walks while another finger presses a button
+  const stickX0 = await world(w => w.mage.x);
+  await send('pointerdown', 70, 300, 8);
+  await send('pointermove', 110, 300, 8);
+  await until(w => w.mage.state === 'walk' && w.mage.vx > 0);
+  await press('dodge');
+  await until(w => w.mage.state === 'dodge' && w.mage.dir === 'east');
+  await send('pointerup', 110, 300, 8);
+  await rested();
+  assert.ok(await world(w => w.mage.x) > stickX0 + 20, 'the stick walked him east');
   await game.page.screenshot({ path: 'shots/e2e/touch.png' }).catch(() => {});
+  // the menu buttons open their screens, and close them again
+  const overlays = (): Promise<number> => game.hook(r => r.overlays());
+  for (const id of ['bag', 'grimoire']) {
+    await press(id);
+    await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+    await press(id);
+    await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+  }
+  await press('pause');
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+  const step = await world(w => w.step);
+  await frames(6);
+  assert.equal(await world(w => w.step), step, 'the pause button stops the World');
+  await touch(Math.round(w / 2), 212);
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+  assert.equal(await overlays(), 0);
+  // the use button talks to a villager in front of him
+  await game.page.evaluate(() => { const w = (window as any).runestead.world, v = w.areas.town.actors.find((a: any) => a.kind === 'villager'); w.mage.x = v.x; w.mage.y = v.y + 20; w.mage.dir = 'north'; w.mage.vx = w.mage.vy = 0; });
+  await press('use');
+  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
 
   assert.deepEqual(game.errors, [], 'no page errors along the way');
   console.log('e2e ok');

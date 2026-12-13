@@ -32,7 +32,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
   const out = new Set<SoundName>();
   for (const e of events) {
     switch (e.type) {
-      case 'rune-pressed': out.add('rune-select'); break;
+      case 'rune-pressed': case 'combo-recalled': out.add('rune-select'); break;
+      case 'combo-saved': out.add('ui-confirm'); break;
+      case 'combo-missing': out.add('fizzle'); break;
       case 'spell-fizzled': out.add('fizzle'); break;
       case 'cast-start': out.add('cast-charge'); break;
       case 'dodge-start': out.add('dodge'); break;

@@ -36,6 +36,10 @@ export type GameEvent =
   | { type: 'spell-fizzled'; actor: string; reason: FizzleReason; combo: string[]; x: number; y: number }
   | { type: 'spell-discovered'; spell: string }
   | { type: 'spell-hinted'; spell: string }
+  // the saved combination (stream J): kept, loaded to be cast, or asked for with nothing to keep or nothing kept
+  | { type: 'combo-saved'; combo: string[] }
+  | { type: 'combo-recalled'; combo: string[] }
+  | { type: 'combo-missing'; reason: 'nothing-loaded' | 'nothing-saved' }
   // day loop and save (stream B)
   // villagers and talk (stream C)
   | { type: 'talk'; villager: string; line: string }

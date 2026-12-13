@@ -33,13 +33,15 @@ export interface SpellsState {
   known: string[];
   /** Spells he has been given a hint for and has not cast yet. */
   hinted: string[];
+  /** The saved combination: rune ids the player has kept for one-press casting, or empty when none is kept. */
+  saved: string[];
   /** Shots in flight in the mage's area. */
   shots: Shot[];
 }
-export const newSpells = (): SpellsState => ({ combo: [], spent: false, known: [], hinted: [], shots: [] });
+export const newSpells = (): SpellsState => ({ combo: [], spent: false, known: [], hinted: [], saved: [], shots: [] });
 
 // world.ts steps runes through this file, which keeps the rune rules in runes.ts without another line there
-export { readRunes } from './runes';
+export { readRunes, readSaved } from './runes';
 
 /** How high above the ground spells leave the staff and fly, in pixels. */
 export const STAFF_H = 18;

@@ -319,13 +319,13 @@
    "w": 61,
    "h": 63
   },
-  "touch_dodge": {
-   "w": 45,
-   "h": 47
-  },
   "touch_saved": {
    "w": 35,
    "h": 37
+  },
+  "touch_dodge": {
+   "w": 45,
+   "h": 47
   },
   "touch_stick_base": {
    "w": 81,
@@ -334,6 +334,75 @@
   "touch_stick_knob": {
    "w": 37,
    "h": 39
+  },
+  "rune_ember_glyph2": {
+   "w": 22,
+   "h": 22,
+   "note": "the rune with no box; 2 goes on touch_rune, 1 on touch_saved"
+  },
+  "rune_ember_glyph1": {
+   "w": 11,
+   "h": 11,
+   "note": "the rune with no box; 2 goes on touch_rune, 1 on touch_saved"
+  },
+  "rune_tide_glyph2": {
+   "w": 18,
+   "h": 16,
+   "note": "the rune with no box; 2 goes on touch_rune, 1 on touch_saved"
+  },
+  "rune_tide_glyph1": {
+   "w": 9,
+   "h": 8,
+   "note": "the rune with no box; 2 goes on touch_rune, 1 on touch_saved"
+  },
+  "rune_root_glyph2": {
+   "w": 20,
+   "h": 22,
+   "note": "the rune with no box; 2 goes on touch_rune, 1 on touch_saved"
+  },
+  "rune_root_glyph1": {
+   "w": 10,
+   "h": 11,
+   "note": "the rune with no box; 2 goes on touch_rune, 1 on touch_saved"
+  },
+  "rune_gale_glyph2": {
+   "w": 22,
+   "h": 22,
+   "note": "the rune with no box; 2 goes on touch_rune, 1 on touch_saved"
+  },
+  "rune_gale_glyph1": {
+   "w": 11,
+   "h": 11,
+   "note": "the rune with no box; 2 goes on touch_rune, 1 on touch_saved"
+  },
+  "touch_use": {
+   "w": 39,
+   "h": 41
+  },
+  "touch_rune_on": {
+   "w": 39,
+   "h": 41,
+   "note": "a rune button whose rune is in the combination"
+  },
+  "touch_rune_locked": {
+   "w": 39,
+   "h": 41,
+   "note": "a rune button whose rune is not unlocked yet"
+  },
+  "touch_pause": {
+   "w": 31,
+   "h": 33,
+   "note": "menu button for touch: pause"
+  },
+  "touch_bag": {
+   "w": 31,
+   "h": 33,
+   "note": "menu button for touch: bag"
+  },
+  "touch_book": {
+   "w": 31,
+   "h": 33,
+   "note": "menu button for touch: book"
   },
   "portrait_frame_32": {
    "w": 32,

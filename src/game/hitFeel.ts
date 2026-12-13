@@ -45,11 +45,11 @@ export interface HitFeelState {
    * Presses made while the world stood still, played once it moves again. Runes are kept in the order pressed and
    * handed on one a step, since a step reads one rune; a kept cast waits for the last of them.
    */
-  held: Pick<Intent, 'cast' | 'dodge' | 'interact' | 'quick' | 'saved'> & { runes: number[] };
+  held: Pick<Intent, 'cast' | 'dodge' | 'interact' | 'quick' | 'saved' | 'save'> & { runes: number[] };
   /** Steps until the knocked-out mage wakes; 0 while he is up. */
   down: number;
 }
-const noPress = (): HitFeelState['held'] => ({ cast: false, dodge: false, runes: [], interact: false, quick: null, saved: false });
+const noPress = (): HitFeelState['held'] => ({ cast: false, dodge: false, runes: [], interact: false, quick: null, saved: false, save: false });
 export const newHitFeel = (): HitFeelState => ({ stop: 0, sinceStop: HIT_FEEL.gap, slow: 0, frozen: 0, held: noPress(), down: 0 });
 
 const feel = (world: World): HitFeelState => world.monsters.feel;
@@ -86,7 +86,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
   if (intent.rune !== null) h.runes.push(intent.rune);
   if (frozen) {
     f.frozen++;
-    h.cast ||= intent.cast; h.dodge ||= intent.dodge; h.interact ||= intent.interact; h.saved ||= intent.saved;
+    h.cast ||= intent.cast; h.dodge ||= intent.dodge; h.interact ||= intent.interact; h.saved ||= intent.saved; h.save ||= intent.save;
     h.quick = intent.quick ?? h.quick;
     return null;
   }
@@ -94,7 +94,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
   // the oldest kept rune goes first; a cast kept with runes behind it waits its turn
   const rune = h.runes.shift() ?? null, more = h.runes.length > 0;
   const live: Intent = { ...intent, cast: !more && (intent.cast || h.cast), dodge: intent.dodge || h.dodge, rune, interact: intent.interact || h.interact,
-    quick: intent.quick ?? h.quick, saved: intent.saved || h.saved };
+    quick: intent.quick ?? h.quick, saved: intent.saved || h.saved, save: intent.save || h.save };
   f.held = { ...noPress(), runes: h.runes, cast: more && (intent.cast || h.cast) };
   if (f.down > 0) {
     if (--f.down === 0) wake(world, events);

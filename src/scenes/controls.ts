@@ -1,10 +1,10 @@
 // Keys and touch become one Controls value per step: the Intent the rules take, plus what menus need. This is
 // the only file that knows which key does what, so no rule and no overlay knows whether a keyboard or a touch
-// screen is in use. The keys are placeholders until the controls are designed.
-import { H, view } from '../engine/gfx';
-import { castTapped, moveAxis, tapped, wasPressed } from '../engine/input';
+// screen is in use. Where the touch buttons sit is in touch.ts. The keys are placeholders.
+import { holds, isHeld, moveAxis, taps, touchActive, wasPressed } from '../engine/input';
 import type { Intent } from '../game/intent';
 import { runeSlotAt } from './hud';
+import { notePush, touchButtonAt, touchStep, type TouchButtonId } from './touch';
 
 /** What a menu sees in one step. */
 export interface UiInput {
@@ -37,40 +37,70 @@ const RUNE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
 const QUICK_KEYS = ['KeyQ', 'KeyF'];
 const firstPressed = (keys: string[]): number | null => { const i = keys.findIndex(k => wasPressed(k)); return i < 0 ? null : i; };
 
-/** The touch dodge button (the touch_dodge sprite, 45 by 47): its top-left corner on screen, left of the cast button. */
-export const touchDodgeButton = (): { x: number; y: number } => ({ x: view.w - 142, y: H - 62 });
-/** A tap this close to the dodge button's middle counts as pressing it. */
-const DODGE_TAP_RADIUS = 28;
+/**
+ * The saved combination has one key and one button for two things: a short press casts it, and holding for this
+ * many steps keeps the combination that is loaded as the new saved one.
+ */
+export const SAVE_HOLD_STEPS = 24;
+const SAVED_KEY = 'KeyR';
+/** Steps the saved key has been down. */
+let keyDown = 0;
+
+/** This step's short press and long press of the saved key and the saved button. A short press counts when it lets go. */
+function readSavedPress(live: boolean): { saved: boolean; save: boolean } {
+  let saved = false, save = false;
+  if (isHeld(SAVED_KEY)) { if (++keyDown === SAVE_HOLD_STEPS) save = true; }
+  else {
+    // let go before the hold was up (or pressed and let go within one step): a short press
+    if (keyDown ? keyDown < SAVE_HOLD_STEPS : wasPressed(SAVED_KEY)) saved = true;
+    keyDown = 0;
+  }
+  if (live) for (const h of holds()) {
+    if (touchButtonAt(h)?.id !== 'saved') continue;
+    if (h.up) saved ||= h.steps < SAVE_HOLD_STEPS;
+    else { notePush('saved'); save ||= h.steps === SAVE_HOLD_STEPS; }
+  }
+  return { saved, save };
+}
 
 /** Read this step's controls. Call once per step. */
 export function readControls(): Controls {
   const axis = moveAxis();
-  // a tap or click on a rune slot of the HUD presses that rune (and is not a cast). A stopgap until the touch
-  // controls get their own rune buttons.
-  const tap = tapped(), slot = tap ? runeSlotAt(tap) : null;
-  // a touch on the right half casts, unless it lands on the dodge button or a rune slot
-  const touch = castTapped(), button = touchDodgeButton();
-  const onDodge = touch && tap !== null && Math.hypot(tap.x - (button.x + 22), tap.y - (button.y + 22)) <= DODGE_TAP_RADIUS;
+  touchStep();
+  // once a touch has been seen the touch buttons are on screen, and a tap on one presses it. Without them, a
+  // click on a slot of the rune bar presses that rune.
+  const live = touchActive(), all = taps();
+  const on = new Set<TouchButtonId>();
+  let slot: number | null = null;
+  for (const t of all) {
+    const b = live ? touchButtonAt(t) : null;
+    if (b) { on.add(b.id); notePush(b.id); }
+    else if (!live) slot ??= runeSlotAt(t);
+  }
+  const rune = (['rune0', 'rune1', 'rune2', 'rune3'] as const).findIndex(id => on.has(id));
+  const press = readSavedPress(live);
+  // (a mouse has no long press on the button: a click on it is a short press)
+  const saved = press.saved || all.some(t => !t.touch && on.has('saved') && touchButtonAt(t)?.id === 'saved'), save = press.save;
   return {
     intent: {
       x: axis.x, y: axis.y,
-      cast: wasPressed('Space') || (touch && !onDodge && slot === null),
-      dodge: wasPressed('ShiftLeft', 'ShiftRight') || onDodge,
-      rune: firstPressed(RUNE_KEYS) ?? slot,
-      interact: wasPressed('KeyE'),
+      cast: wasPressed('Space') || on.has('cast'),
+      dodge: wasPressed('ShiftLeft', 'ShiftRight') || on.has('dodge'),
+      rune: firstPressed(RUNE_KEYS) ?? (rune < 0 ? slot : rune),
+      interact: wasPressed('KeyE') || on.has('use'),
       quick: firstPressed(QUICK_KEYS),
-      saved: wasPressed('KeyR'),
+      saved, save,
     },
     ui: {
       up: wasPressed('KeyW', 'ArrowUp'), down: wasPressed('KeyS', 'ArrowDown'),
       left: wasPressed('KeyA', 'ArrowLeft'), right: wasPressed('KeyD', 'ArrowRight'),
       confirm: wasPressed('Enter', 'Space', 'KeyE'), cancel: wasPressed('Escape'),
-      tap,
+      tap: all[0] ?? null,
     },
-    pause: wasPressed('Escape'),
-    bag: wasPressed('KeyB'),
+    pause: wasPressed('Escape') || on.has('pause'),
+    bag: wasPressed('KeyB') || on.has('bag'),
     debug: wasPressed('Backquote'),
-    grimoire: wasPressed('KeyG'),
+    grimoire: wasPressed('KeyG') || on.has('grimoire'),
     mute: wasPressed('KeyM'),
   };
 }

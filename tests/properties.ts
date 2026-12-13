@@ -49,12 +49,12 @@ const axis = fc.constantFrom(-1, 0, 1);
 const stretch = fc.record({
   hold: fc.integer({ min: 1, max: 45 }),
   x: axis, y: axis,
-  press: fc.constantFrom('none', 'none', 'none', 'cast', 'cast', 'dodge', 'dodge', 'rune0', 'rune1', 'rune2', 'rune3', 'interact', 'quick', 'saved'),
+  press: fc.constantFrom('none', 'none', 'none', 'cast', 'cast', 'dodge', 'dodge', 'rune0', 'rune1', 'rune2', 'rune3', 'interact', 'quick', 'saved', 'saved', 'save', 'save'),
 });
 /** A whole session as one intent per step. */
 const session: fc.Arbitrary<Intent[]> = fc.array(stretch, { minLength: 1, maxLength: 40 }).map(parts => parts.flatMap(p => {
   const held: Intent = { ...IDLE, x: p.x, y: p.y };
-  const first: Intent = { ...held, cast: p.press === 'cast', dodge: p.press === 'dodge', interact: p.press === 'interact', saved: p.press === 'saved',
+  const first: Intent = { ...held, cast: p.press === 'cast', dodge: p.press === 'dodge', interact: p.press === 'interact', saved: p.press === 'saved', save: p.press === 'save',
     rune: p.press.startsWith('rune') ? Number(p.press.slice(4)) : null, quick: p.press === 'quick' ? 0 : null };
   return [first, ...Array.from({ length: p.hold - 1 }, () => held)];
 }));
@@ -465,6 +465,46 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
 // --- runes ---------------------------------------------------------------------------------------------------
 /** A session with XP already earned on some seeds, so the fourth rune is in play in about half the games. */
 const headStart = (w: World, s: number): void => { if (s % 2) w.progress.xp = 30; };
+
+check('the saved combination only changes when the player keeps one, and is always runes he knows that make a spell', fc.tuple(seed, session), ([s, steps]) => {
+  const w = newWorld(s);
+  headStart(w, s);
+  for (const i of steps) {
+    const before = [...w.spells.saved], loaded = [...w.spells.combo];
+    const events = stepWorld(w, i);
+    const kept = eventsOf(events, 'combo-saved'), recalled = eventsOf(events, 'combo-recalled');
+    const saved = w.spells.saved;
+    if (!kept.length) assert.deepEqual(saved, before, 'nothing but a save changes it');
+    else assert.deepEqual(kept[0].combo, saved);
+    assert.ok(saved.length <= MAX_RUNES && (!saved.length || spellFor(saved)) && saved.every(id => runeKnown(w, RUNES.find(r => r.id === id)!)));
+    // asking for it loads exactly what was kept, and never anything when nothing is
+    for (const e of recalled) { assert.deepEqual(e.combo, saved); assert.ok(saved.length > 0); }
+    if (recalled.length) assert.deepEqual(w.spells.combo, saved, 'the saved runes are the ones loaded');
+    void loaded;
+  }
+});
+
+check('one press of the saved combination does exactly what pressing its runes and cast does',
+  fc.tuple(seed, session, fc.array(fc.integer({ min: 0, max: 3 }), { minLength: 1, maxLength: MAX_RUNES }), fc.integer({ min: 0, max: 90 })), ([s, steps, runes, after]) => {
+    const w = newWorld(s);
+    headStart(w, s);
+    playAll(w, steps);
+    const combo = runes.map(i => RUNES[i]);
+    fc.pre(combo.every(r => runeKnown(w, r)));
+    // both games start from the same moment with the same combination kept and nothing loaded
+    w.spells.saved = combo.map(r => r.id);
+    w.spells.combo = []; w.spells.spent = false;
+    const byHand: World = JSON.parse(JSON.stringify(w)), byOne: World = JSON.parse(JSON.stringify(w));
+    const hand: Intent[] = combo.map((_, k) => ({ ...IDLE, rune: runes[k], cast: k === combo.length - 1 }));
+    const one: Intent[] = combo.map((_, k) => ({ ...IDLE, saved: k === combo.length - 1 }));
+    const rest = Array.from({ length: after }, () => ({ ...IDLE }));
+    const live = liveSteps(w);
+    playAll(byHand, hand); playAll(byOne, one);
+    // (a hit pause keeps presses and plays them back one a step, which spaces the two differently: not this property)
+    fc.pre(liveSteps(byHand) === live + combo.length && liveSteps(byOne) === live + combo.length);
+    playAll(byHand, rest); playAll(byOne, rest);
+    assert.deepEqual(byOne, byHand);
+  });
 
 check('mana only goes where the rules say: a cast costs its spell, a fizzle a little, and it trickles back', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);

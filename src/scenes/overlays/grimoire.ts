@@ -8,7 +8,7 @@ import type { UiInput } from '../controls';
 import { icon, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 
-const ROW_H = 24;
+const ROW_H = 20;
 const iconOf = (rune: string): string => `${RUNES.find(r => r.id === rune)?.icon ?? 'rune_empty'}_20`;
 
 export class GrimoireOverlay implements Overlay {
