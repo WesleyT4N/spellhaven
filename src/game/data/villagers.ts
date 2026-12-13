@@ -10,7 +10,7 @@ export interface VillagerRow {
   name: string;
   /** What they do in town, shown under their name. */
   role: string;
-  /** Path under assets/. */
+  /** Their folder under assets/, holding idle.png and walk.png (laid out as assets/villagers/villagers.json says). */
   sprite: string;
   hp: number;
   /** The area the whole route is in. */
@@ -35,7 +35,7 @@ export interface VillagerRow {
 
 const at = (tx: number, ty: number): Point => ({ x: tx * TILE, y: ty * TILE });
 const row = (id: string, name: string, role: string, route: Point[], talk: VillagerRow['talk']): VillagerRow =>
-  ({ id, name, role, sprite: `villagers/${id}.png`, hp: 30, area: 'town', route, talk });
+  ({ id, name, role, sprite: `villagers/${id}`, hp: 30, area: 'town', route, talk });
 
 export const VILLAGERS: VillagerRow[] = [
   row('maren', 'Maren', 'Innkeeper', [at(16.5, 10.8), at(16, 9.6)], {

@@ -1,6 +1,6 @@
 // The talk box: what a villager says when the mage talks to them, with their portrait, name and hearts. The play
 // scene opens it on a 'talk' event. The line types itself out; confirm or a tap finishes it, then closes the box.
-import { H, sprite, view, type Ctx } from '../../engine/gfx';
+import { cell, H, view, type Ctx } from '../../engine/gfx';
 import { villagerRow } from '../../game/data/villagers';
 import { hearts, MAX_HEARTS } from '../../game/villagers';
 import type { World } from '../../game/world';
@@ -46,9 +46,9 @@ export class TalkOverlay implements Overlay {
   draw(c: Ctx): void {
     const b = this.box();
     panel(c, 'panel_parchment', b);
-    // the portrait is the villager's standing frame inside the kit's frame, until there is portrait art
+    // the portrait is the villager's south-facing standing frame inside the kit's frame, until there is portrait art
     panel(c, 'portrait_frame_32', { x: b.x + 10, y: b.y + 10, w: 52, h: 52 });
-    if (this.row) sprite(c, this.row.sprite, b.x + 12, b.y + 11);
+    if (this.row) cell(c, `${this.row.sprite}/idle.png`, 0, 0, 48, 48, b.x + 12, b.y + 11);
     const full = hearts(this.world, this.villager);
     for (let i = 0; i < MAX_HEARTS; i++) icon(c, i < full ? 'icon_heart' : 'icon_heart_empty', b.x + 9 + i * 11, b.y + 68);
   }
