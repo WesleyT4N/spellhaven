@@ -12,7 +12,6 @@
     "preview": "vite preview",
     "test": "tsx tests/area.ts && tsx tests/mage.ts && tsx tests/spells.ts && tsx tests/runes.ts && tsx tests/world.ts && tsx tests/forest.ts && tsx tests/data.ts && tsx tests/sound.ts && tsx tests/properties.ts",
     "tiles": "python3 scripts/tiles.py",
-    "fx": "python3 scripts/fx_recolor.py",
     "audio": "python3 scripts/audio.py",
     "test:e2e": "tsx tests/e2e.ts",
     "sim": "tsx scripts/sim.ts",
