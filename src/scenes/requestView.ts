@@ -24,11 +24,17 @@ const OBSTACLES: Record<string, { sprite: string; foot: { x: number; y: number }
   'fallen-tree': { sprite: 'props/fallen-tree.png', foot: { x: 40, y: 34 }, h: 26 },
 };
 
+/** An obstacle's sprite alone: what throws its shadow. */
+export function drawObstacleBody(c: Ctx, a: Actor): void {
+  const art = OBSTACLES[a.row];
+  if (art) sprite(c, art.sprite, a.x - art.foot.x, a.y - art.foot.y);
+}
+
 /** Something a request put on the map, with a small health bar over it once it is hurt. */
 export function drawObstacle(c: Ctx, a: Actor): void {
   const art = OBSTACLES[a.row];
   if (!art) return;
-  sprite(c, art.sprite, a.x - art.foot.x, a.y - art.foot.y);
+  drawObstacleBody(c, a);
   if (a.hp >= a.maxHp) return;
   const x = Math.round(a.x) - 12, y = Math.round(a.y) - art.h - 6;
   c.fillStyle = kitColor('ink');
