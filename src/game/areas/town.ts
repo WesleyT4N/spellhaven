@@ -40,6 +40,9 @@ const flowers = (n: number, tx: number, ty: number): Prop => prop(`flowers-${n}`
 const bush = (n: number, tx: number, ty: number): Prop => prop(`bush-${n}`, 'bush', tx, ty, 32, 32, 16, 27, { halfW: 11, up: 8, down: 1 });
 const rock = (n: number, tx: number, ty: number): Prop => prop(`rock-${n}`, 'rock', tx, ty, 32, 32, 16, 27, { halfW: 13, up: 10, down: 1 });
 
+/** A building's sign: the same post and hanging board everywhere, with the building's icon (scripts/signs.py). */
+const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind}`, `sign-${kind}`, tx, ty, 39, 59, 7, 57, { halfW: 3, up: 3, down: 1 });
+
 /** A prop a request changes: `stages` are its other looks (see Prop.stages), '' for nothing drawn. */
 const staged = (id: string, sprite: string, stages: string[], tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid']): Prop =>
   ({ id, sprite: sprite && `props/${sprite}.png`, stages: stages.map(s => s && `props/${s}.png`), x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid });
@@ -66,6 +69,7 @@ export const DOORS = {
 
 town.props = [
   inn, cottage, smithy, farmhouse,
+  signOf('inn', 25.1, 11.3), signOf('smithy', 38.5, 10.2), signOf('farm', 18.6, 22.9),
   prop('well', 'well', 24, 14.6, 48, 64, 24, 58, { halfW: 17, up: 16, down: 2 }, 'well'),
   prop('board', 'board', 27.6, 12, 48, 48, 24, 44, { halfW: 14, up: 6, down: 2 }, 'board'),
   prop('sign-forest', 'sign', 44.2, 10.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
@@ -83,7 +87,7 @@ town.props = [
   pine(4, 44, 4), pine(5, 47.2, 4.6), pine(6, 34, 1.9), pine(7, 38.5, 1.8), pine(8, 43, 1.6), pine(9, 46.8, 2.6),
   // Tobin's farm
   fence(1, 4, 19.5), fence(2, 5.9, 19.5), fence(3, 7.8, 19.5), fence(4, 9.7, 19.5),
-  hay(1, 12.3, 24.6), hay(2, 13.2, 25.1), hay(3, 12.8, 25.8), flowers(8, 18.7, 23), barrel(4, 13.4, 22.5),
+  hay(1, 12.3, 24.6), hay(2, 13.2, 25.1), hay(3, 12.8, 25.8), flowers(8, 19.7, 23.4), barrel(4, 13.4, 22.5),
   tree(10, 2.5, 27), tree(11, 19.5, 25.5), tree(12, 9, 17.6), tree(13, 15, 27.4),
   // the pond
   rock(2, 32.4, 25.4), rock(3, 43.8, 20.4), bush(3, 32.2, 19.6), flowers(9, 44, 23.5), flowers(10, 34.3, 18.4),

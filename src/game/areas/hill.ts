@@ -28,6 +28,9 @@ const bush = (n: number, tx: number, ty: number): Prop => prop(`bush-${n}`, 'bus
 const rock = (n: number, tx: number, ty: number): Prop => prop(`rock-${n}`, 'rock', tx, ty, 32, 32, 16, 27, { halfW: 13, up: 10, down: 1 });
 const stump = (n: number, tx: number, ty: number): Prop => prop(`stump-${n}`, 'stump', tx, ty, 32, 32, 16, 27, { halfW: 11, up: 9, down: 1 });
 
+/** A building's sign: the same post and hanging board everywhere, with the building's icon (scripts/signs.py). */
+const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind}`, `sign-${kind}`, tx, ty, 39, 59, 7, 57, { halfW: 3, up: 3, down: 1 });
+
 /** The tower: five tiles wide and nine tall. It blocks the ground under its walls; the door is in the middle. */
 const tower = prop('tower', 'tower', 16, 11.1, 164, 297, 82, 289, { halfW: 50, up: 44, down: 0 }, 'tower-door');
 
@@ -51,7 +54,7 @@ for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
 
 hill.props = [
   ...pines,
-  tower,
+  tower, signOf('tower', 18, 11.7),
   lamp(1, 13.4, 12.8), lamp(2, 20.5, 14.6),
   flowers(1, 13.6, 11.2), flowers(2, 18.5, 11), flowers(3, 12.4, 13.6), flowers(4, 21.4, 12.4), flowers(5, 6.4, 13.6), flowers(6, 11, 16.4),
   bush(1, 12.4, 10.2), bush(2, 19.8, 10), rock(1, 6.2, 17.6), rock(2, 23.5, 5.5), stump(1, 24.5, 19.6), stump(2, 6.5, 8),
