@@ -33,6 +33,8 @@ export interface Controls {
   grimoire?: boolean;
   /** The mute key was pressed. */
   mute?: boolean;
+  /** The request log key was pressed. */
+  requests?: boolean;
 }
 
 const RUNE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
@@ -78,5 +80,6 @@ export function readControls(): Controls {
     debug: wasPressed('Backquote'),
     grimoire: wasPressed('KeyG') || on.has('grimoire'),
     mute: wasPressed('KeyM'),
+    requests: wasPressed('KeyJ') || on.has('requests'),
   };
 }

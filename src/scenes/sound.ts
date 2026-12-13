@@ -48,6 +48,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'brew-started': out.add('brew-start'); break;
       case 'brew-ready': out.add('brew-ready'); break;
       case 'item-used': out.add(itemRow(e.item)?.consume === 'eat' ? 'eat' : 'drink'); break;
+      case 'request-taken': out.add('request-new'); break;
+      case 'request-done': out.add('request-done'); break;
+      case 'request-failed': if (e.reason === 'spoiled') out.add('request-spoiled'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');

@@ -22,6 +22,12 @@ const prop = (id: string, sprite: string, tx: number, ty: number, w: number, h: 
 const tree = (n: number, tx: number, ty: number): Prop => prop(`tree-${n}`, 'tree', tx, ty, 64, 80, 74, { halfW: 8, up: 8, down: 2 });
 const hut = (n: number, tx: number, ty: number): Prop => prop(`hut-${n}`, 'hut', tx, ty, 96, 96, 88, { halfW: 36, up: 40, down: 0 });
 
+/** A prop a request changes: `stages` are its other looks (see Prop.stages), '' for nothing drawn. */
+const staged = (id: string, sprite: string, stages: string[], tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid']): Prop =>
+  ({ id, sprite: sprite && `props/${sprite}.png`, stages: stages.map(s => s && `props/${s}.png`), x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid });
+/** One of Tobin's six plots: dry until watered. Walked over, so a wide spell cast from the middle reaches them all. */
+const plot = (n: number, tx: number, ty: number): Prop => staged(`plot-${n}`, 'plot-dry', ['plot-wet'], tx, ty, 32, 32, 22);
+
 town.props = [
   prop('tower', 'tower', 7, 10.1, 96, 160, 148, { halfW: 34, up: 44, down: 0 }, 'tower-door'),
   hut(1, 16, 9), hut(2, 24, 9), hut(3, 8.5, 17.4),
@@ -30,8 +36,17 @@ town.props = [
   tree(1, 2, 3.5), tree(2, 14.5, 3), tree(3, 1.5, 12.5), tree(4, 27, 5), tree(5, 37.5, 16), tree(6, 14, 21),
   tree(7, 34, 3), tree(8, 38.5, 5.5), tree(9, 25, 21.5), tree(10, 10, 6),
   prop('sign-forest', 'sign', 35.5, 10.4, 32, 48, 44, { halfW: 4, up: 4, down: 1 }),
-  // the general store's stall, at the north-west corner of the square (stream H). A stand-in for a store building
-  prop('stall', 'stall', 13.3, 9.3, 96, 96, 88, { halfW: 40, up: 20, down: 2 }, 'store'),
+  // what the requests are about (stream G). Spots are placeholders.
+  staged('lantern', 'lantern', ['lantern-lit'], 17.5, 12.7, 32, 64, 62, { halfW: 4, up: 4, down: 1 }),
+  staged('hearth', 'hearth', ['hearth-cold'], 13.9, 9.7, 48, 48, 43, { halfW: 15, up: 12, down: 1 }),
+  staged('forge', 'forge', ['forge-hot'], 29.4, 13.9, 64, 64, 56, { halfW: 22, up: 18, down: 2 }),
+  plot(1, 4.5, 19.6), plot(2, 6, 19.6), plot(3, 7.5, 19.6), plot(4, 4.5, 21.1), plot(5, 6, 21.1), plot(6, 7.5, 21.1),
+  staged('cabbages', 'cabbages', ['cabbages-beetles', 'cabbages-burnt'], 10, 20.6, 64, 32, 27, { halfW: 24, up: 8, down: 1 }),
+  // the inn cat: by the door on most days, up on the inn roof (drawn 46 pixels above her spot) while Wick's request is open
+  staged('cat-ground', 'cat', [''], 14.9, 10.5, 32, 32, 29),
+  staged('cat-roof', '', ['cat-stuck'], 16.5, 9.05, 32, 32, 29 + 46),
+  // the general store's stall, on the north side of the square between the two huts (stream H). A stand-in for a store building
+  prop('stall', 'stall', 19.6, 9.3, 96, 96, 88, { halfW: 40, up: 20, down: 2 }, 'store'),
 ];
 
 // Walking off the east end of the road leads into the forest (the other half is in forest.ts).

@@ -3,6 +3,7 @@
 import type { Ctx } from '../engine/gfx';
 import { ITEMS } from '../game/data/items';
 import type { GameEvent } from '../game/events';
+import { requestTitle } from './requestView';
 import { icon, label } from './ui';
 
 export interface Note {
@@ -21,6 +22,8 @@ export const NOTE_STEPS = 60, NOTE_RISE = 18;
 /** Start the notes a step's events call for. */
 export function notesFromEvents(list: Note[], events: readonly GameEvent[]): void {
   for (const e of events) {
+    // a step toward a request: its title and how far along it is, over the mage's head
+    if (e.type === 'request-progress') list.push({ text: `${requestTitle(e.request)} ${e.done}/${e.of}`, icon: 'icon_pin', x: e.x, y: e.y - 56, t: 0 });
     if (e.type !== 'gathered' && e.type !== 'brew-collected') continue;
     const row = ITEMS.find(i => i.id === e.item);
     if (row) list.push({ text: `+${e.type === 'gathered' ? e.count : 1} ${row.name}`, icon: row.icon, x: e.x, y: e.y - (e.type === 'gathered' ? 22 : 56), t: 0 });

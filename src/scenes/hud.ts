@@ -10,6 +10,7 @@ import { recipeRow } from '../game/data/recipes';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { assetImage } from '../engine/assets';
+import { drawTracker, drawTrackerText } from './requestView';
 import { isPushed, touchButtons, type TouchButton } from './touch';
 import { bar, icon, kit, kitSprite, label, panel } from './ui';
 
@@ -68,7 +69,7 @@ function drawPurseText(c: Ctx, world: World): void {
 /** The menu buttons, bottom right with a keyboard: the symbol of each menu and the key that opens it. They are
  *  the same three sprites the touch controls use for their menu buttons. Keep the keys in step with controls.ts. */
 const MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
-  { sprite: 'touch_book', key: 'G' }, { sprite: 'touch_bag', key: 'B' }, { sprite: 'touch_pause', key: 'Esc' },
+  { sprite: 'touch_book', key: 'G' }, { sprite: 'touch_bag', key: 'B' }, { sprite: 'touch_requests', key: 'J' }, { sprite: 'touch_pause', key: 'Esc' },
 ];
 const MENU_GAP = 40;
 const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - i) * MENU_GAP;
@@ -99,6 +100,8 @@ export function drawHud(c: Ctx, world: World): void {
   bar(c, 'icon_heart', 'hp', 17, 16, m.hp / m.maxHp);
   bar(c, 'icon_mana_drop', 'mana', 17, 29, m.mana / m.maxMana);
   drawPurse(c, world); // H: gold, quick slots, brew timer
+  // the requests he has taken, top right
+  drawTracker(c, world);
 
   // the rune bar, bottom middle: one slot per rune key, ringed while it is in the combination; a rune not yet
   // unlocked shows an empty stone. With touch buttons on screen the rune buttons take its place.
@@ -140,6 +143,7 @@ export function drawHudText(c: Ctx, world: World): void {
   // what the combination makes, once he has cast it; a combination he has not tried shows only its runes
   const s = world.spells, spell = spellFor(s.combo), touch = touchActive();
   drawPurseText(c, world); // H
+  drawTrackerText(c, world);
   if (spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, view.w / 2, comboY(touch) - 5, { align: 'center', outline: true });
   if (touch) {
     // name the buttons that are not a picture of what they do

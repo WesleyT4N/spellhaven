@@ -27,6 +27,11 @@ export interface Prop {
   foot: { x: number; y: number };
   solid?: { halfW: number; up: number; down: number };
   use?: string;
+  /**
+   * Other looks, by stage: while a request has put the prop in stage n (requests.ts, propStage), it is drawn with
+   * stages[n - 1] instead of `sprite`. An empty path draws nothing, here and in `sprite`.
+   */
+  stages?: string[];
   /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */
   plant?: string;
 }

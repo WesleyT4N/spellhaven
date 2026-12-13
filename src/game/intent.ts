@@ -21,6 +21,8 @@ export interface Intent {
    * The play scene sets it for one step once the player has chosen; tower.ts checks it and carries it out.
    */
   act?: Act;
+  /** A request id the mage takes this step (chosen on the request board). Left out on most steps. */
+  take?: string;
 }
 
 /** What a menu can ask the rules to do. Each one is checked by the rules: being asked is not enough. */

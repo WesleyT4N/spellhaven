@@ -46,7 +46,7 @@ export type GameEvent =
   | { type: 'spell-hinted'; spell: string }
   // day loop and save (stream B)
   // villagers and talk (stream C)
-  | { type: 'talk'; villager: string; line: string }
+  | { type: 'talk'; villager: string; line: string; request?: string; about?: 'thanks' | 'sorry' | 'ask' | 'remind' }
   | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
   // forest and gathering (stream D)
   | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number }
@@ -59,6 +59,12 @@ export type GameEvent =
   | { type: 'mage-down'; x: number; y: number }
   | { type: 'mage-woke'; x: number; y: number; from: { x: number; y: number } }
   // requests and rewards (stream G)
+  | { type: 'request-opened'; request: string; source: 'board' | 'talk' }
+  | { type: 'request-taken'; request: string; villager: string }
+  | { type: 'request-progress'; request: string; done: number; of: number; x: number; y: number }
+  | { type: 'request-done'; request: string; villager: string; reward: Reward; hearts: number }
+  | { type: 'request-failed'; request: string; villager: string; reason: 'spoiled' | 'expired' | 'closed' }
+  | { type: 'request-cleared'; request: string; actor: string; row: string; x: number; y: number }
   // alchemy, repair and store (stream H)
   | { type: 'mana-restored'; actor: string; amount: number; mana: number; source: string; x: number; y: number }
   | { type: 'bought'; item: string; gold: number }

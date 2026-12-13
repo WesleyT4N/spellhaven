@@ -9,6 +9,8 @@ import { recipeRow } from '../game/data/recipes';
 import { RUNES } from '../game/data/runes';
 import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
+import { nameOfVillager, rewardLine } from './requestText';
+import { requestTitle } from './requestView';
 import { label } from './ui';
 
 export interface Toast { text: string; t: number }
@@ -28,6 +30,10 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'act-refused' && (e.act === 'use' || e.act === 'collect')) {
     return e.reason === 'full' ? 'You do not need that right now.' : e.reason === 'items' ? 'You have none left.' : e.reason === 'not-ready' ? 'The potion is still brewing.' : null;
   }
+  if (e.type === 'request-opened') return e.source === 'board' ? 'A new note is pinned to the request board.' : null;
+  if (e.type === 'request-taken') return `New request: ${requestTitle(e.request)}.`;
+  if (e.type === 'request-done') return `Request done: ${requestTitle(e.request)}. ${rewardLine(e.reward, e.hearts, e.villager)}`;
+  if (e.type === 'request-failed') return e.reason === 'spoiled' ? `Request spoiled: ${requestTitle(e.request)}.` : e.reason === 'expired' ? `A request ran out: ${requestTitle(e.request)}.` : `${nameOfVillager(e.villager)} is gone, and the request with them.`;
   return null;
 }
 

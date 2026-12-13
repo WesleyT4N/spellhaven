@@ -23,7 +23,8 @@ export function vecOf(dir: Dir): { x: number; y: number } {
 export interface Feet { halfW: number; halfD: number }
 export const WALKER_FEET: Feet = { halfW: 7, halfD: 4 };
 
-export type ActorKind = 'mage' | 'villager' | 'monster';
+/** An obstacle is a thing a request puts on the map (a fallen tree): it never acts, but spells hurt and shove it like any actor. */
+export type ActorKind = 'mage' | 'villager' | 'monster' | 'obstacle';
 /** Whose side an actor is on. A damaging effect only hurts the other side (placeholder: no friendly fire). */
 export type Team = 'town' | 'wild';
 

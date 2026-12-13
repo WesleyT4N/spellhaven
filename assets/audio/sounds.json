@@ -23,6 +23,8 @@
   "brew-ready": { "file": "audio/sfx/brew-ready.mp3", "volume": 0.7 },
   "repair": { "file": "audio/sfx/repair.mp3", "volume": 0.8 },
   "request-done": { "file": "audio/sfx/request-done.mp3", "volume": 0.8 },
+  "request-new": { "file": "audio/sfx/request-new.mp3", "volume": 0.7 },
+  "request-spoiled": { "file": "audio/sfx/request-spoiled.mp3", "volume": 0.7 },
   "day-start": { "file": "audio/sfx/day-start.mp3", "volume": 0.7 },
   "talk": { "file": "audio/sfx/talk.mp3", "volume": 0.4 },
   "ui-open": { "file": "audio/sfx/ui-open.mp3", "volume": 0.5 },
