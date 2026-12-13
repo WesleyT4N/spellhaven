@@ -6,6 +6,7 @@ import { MAX_RUNES, spellFor } from '../game/data/spells';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { touchDodgeButton } from './controls';
+import { drawTracker, drawTrackerText } from './requestView';
 import { bar, icon, label, panel } from './ui';
 
 /** Where the rune bar sits: four slots, bottom middle. */
@@ -24,6 +25,8 @@ export function drawHud(c: Ctx, world: World): void {
   panel(c, 'panel_parchment', { x: 8, y: 8, w: 126, h: 42 });
   bar(c, 'icon_heart', 'hp', 17, 16, m.hp / m.maxHp);
   bar(c, 'icon_mana_drop', 'mana', 17, 29, m.mana / m.maxMana);
+  // the requests he has taken, top right
+  drawTracker(c, world);
 
   // the rune bar, bottom middle: one slot per rune key, ringed while it is in the combination; a rune not yet
   // unlocked shows an empty stone
@@ -54,6 +57,7 @@ export function drawHud(c: Ctx, world: World): void {
 export function drawHudText(c: Ctx, world: World): void {
   // what the combination makes, once he has cast it; a combination he has not tried keeps its secret
   const s = world.spells, spell = spellFor(s.combo);
+  drawTrackerText(c, world);
   if (s.combo.length) {
     const known = spell && spellKnown(world, spell.id);
     label(c, known ? `${spell.name}  (${spell.mana} mana)` : '? ? ?', view.w / 2, SLOT_Y - 31, { align: 'center', outline: true });
@@ -66,5 +70,5 @@ export function drawHudText(c: Ctx, world: World): void {
     return;
   }
   RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
-  label(c, 'WASD or arrows: walk     1 2 3 4: runes     Space: cast     Shift: dodge     G: grimoire     E: use     B: pack     Esc: pause     M: mute', view.w / 2, H - 9, { align: 'center', outline: true });
+  label(c, 'WASD or arrows: walk     1 2 3 4: runes     Space: cast     Shift: dodge     G: grimoire     E: use     B: pack     J: requests     Esc: pause     M: mute', view.w / 2, H - 9, { align: 'center', outline: true });
 }

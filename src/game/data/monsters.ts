@@ -33,7 +33,7 @@ export interface MonsterRow {
 
 export const MONSTERS: MonsterRow[] = [
   { id: 'bramble-imp', name: 'Bramble Imp', sprite: 'monsters/bramble-imp.png', hp: 20, speed: 110, behavior: 'chaser', damage: 6, tag: 'force',
-    notice: 150, range: 34, radius: 22, windup: 20, strike: 10, recover: 34, poise: 1, shove: 1.2, drops: [{ item: 'herb', chance: 0.5 }] },
+    notice: 150, range: 34, radius: 22, windup: 20, strike: 10, recover: 34, poise: 1, shove: 1.2, drops: [{ item: 'herb', chance: 0.5 }, { item: 'thorn', chance: 0.75 }] },
   { id: 'capling', name: 'Capling', sprite: 'monsters/capling.png', hp: 20, speed: 60, behavior: 'spitter', damage: 8, tag: 'earth',
     notice: 170, range: 130, radius: 18, windup: 36, strike: 12, recover: 60, poise: 1, shove: 1, drops: [{ item: 'shroom', chance: 0.5 }] },
   { id: 'lantern-shade', name: 'Lantern Shade', sprite: 'monsters/lantern-shade.png', hp: 40, speed: 40, behavior: 'brute', damage: 18, tag: 'force',

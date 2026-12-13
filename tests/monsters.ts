@@ -20,6 +20,7 @@ const FIELD = { x: 16 * 32, y: 4 * 32 };
 function duel(row: string, dx: number, seed = 1): { w: World; foe: Actor } {
   const w = newWorld(seed);
   w.areas.town.actors = [];
+  w.requests.byId = {}; // nobody is left to ask for anything
   w.monsters.brains = {};
   w.mage.x = FIELD.x; w.mage.y = FIELD.y;
   w.spells.combo = ['fire']; // a fireball ready, so a bare cast press throws one
@@ -200,7 +201,7 @@ function fireballLands(w: World): GameEvent[] {
   assert.equal(w.monsters.feel.slow, HIT_FEEL.slowLast);
   assert.ok(!w.areas.town.actors.includes(foe));
   const drops = eventsOf(events, 'granted').length;
-  assert.equal(w.bag.items.herb ?? 0, drops, 'what dropped is in the bag');
+  assert.equal((w.bag.items.herb ?? 0) + (w.bag.items.thorn ?? 0), drops, 'what dropped is in the bag');
   // slow motion: 3 live steps in every 10 until it runs out
   wait(w, HIT_FEEL.stop[3]);
   const live0 = liveSteps(w);

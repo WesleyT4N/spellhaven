@@ -5,13 +5,14 @@
 //   npm run drive -- "tp 31 9; face n; cast; wait 30; shot fireball; wait 60; state"
 //   npm run drive -- --seed 7 --size 960x576 "pause; shot paused; ui confirm; debug; shot debug"
 //
-// On top of the script language in src/dev/script.ts (walk, wait, cast, dodge, rune, interact, face, tp, area, day, mana, xp, hint), the driver adds:
+// On top of the script language in src/dev/script.ts (walk, wait, cast, dodge, rune, interact, face, tp, area, day, mana, xp, hint, take, deed, give), the driver adds:
 //   shot <name>      save shots/<name>.png (the game canvas)
 //   state            print one line saying where the game is
 //   map              print the area as text
 //   pause            press the pause key
 //   bag              press the bag key
 //   grimoire         press the grimoire key
+//   requests         press the request log key
 //   ui <what>        one menu input: confirm, cancel, up, down, left, right
 //   tap <x> <y>      tap a point of the screen, in game pixels
 //   debug            toggle the dev overlay (collision boxes, state, recent events)
@@ -31,7 +32,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 
-const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'grimoire', 'ui', 'tap', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset'];
+const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'ui', 'tap', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset'];
 /** "20" is a number, "true" a switch, anything else text. */
 const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
 
@@ -95,6 +96,7 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       else if (cmd === 'pause') await hook(r => r.pause());
       else if (cmd === 'bag') await hook(r => r.bag());
       else if (cmd === 'grimoire') await hook(r => r.grimoire());
+      else if (cmd === 'requests') await hook(r => r.requests());
       else if (cmd === 'debug') await hook(r => r.debug());
       else if (cmd === 'audio') {
         const a = await hook(r => r.audio());

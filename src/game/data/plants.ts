@@ -17,6 +17,7 @@ export interface PlantRow {
 export const PLANTS: PlantRow[] = [
   { id: 'herb-patch', name: 'Herb patch', item: 'herb', min: 1, max: 2, regrowDays: 2, sprite: 'plants/herb.png', picked: 'plants/herb-picked.png' },
   { id: 'shroom-ring', name: 'Redcap cluster', item: 'shroom', min: 1, max: 1, regrowDays: 3, sprite: 'plants/shroom.png', picked: 'plants/shroom-picked.png' },
+  { id: 'deadwood', name: 'Fallen branches', item: 'firewood', min: 1, max: 2, regrowDays: 2, sprite: 'plants/deadwood.png', picked: 'plants/deadwood-picked.png' },
 ];
 
 export function plantRow(id: string): PlantRow {

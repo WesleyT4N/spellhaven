@@ -14,7 +14,7 @@ export type Shape =
   | { kind: 'shot'; speed: number; range: number }
   /** Lands on everything inside a circle `dist` in front of the caster, and on the tile at its centre. */
   | { kind: 'spray'; dist: number; radius: number }
-  /** Lands on the caster and everything within `radius` of them. */
+  /** Lands on the caster and every actor and prop within `radius` of them. */
   | { kind: 'aura'; radius: number };
 
 export interface SpellRow {

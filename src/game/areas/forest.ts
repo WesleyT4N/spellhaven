@@ -68,6 +68,8 @@ forest.props = [
   // the far clearing
   rock(5, 30, 7), rock(6, 36.5, 16.5), bush(4, 37, 6.5), stump(4, 29.5, 16.5), bush(5, 33, 17.3),
   plant('herb-8', 'herb-patch', 36.5, 8), plant('herb-9', 'herb-patch', 31, 16),
+  // fallen branches, for firewood (stream G: the hearth request)
+  plant('wood-1', 'deadwood', 10.5, 7.6), plant('wood-2', 'deadwood', 20, 8.2), plant('wood-3', 'deadwood', 11.3, 17), plant('wood-4', 'deadwood', 29.5, 10.2),
   // under the trees
   plant('shroom-3', 'shroom-ring', 3.5, 4.5), plant('shroom-4', 'shroom-ring', 2.5, 19.5), plant('shroom-5', 'shroom-ring', 24.5, 17.5),
   plant('shroom-6', 'shroom-ring', 31.5, 2.5), plant('shroom-7', 'shroom-ring', 25, 21.5), plant('shroom-8', 'shroom-ring', 36, 21.5),

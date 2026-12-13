@@ -45,7 +45,7 @@ export interface HitFeelState {
    * Presses made while the world stood still, played once it moves again. Runes are kept in the order pressed and
    * handed on one a step, since a step reads one rune; a kept cast waits for the last of them.
    */
-  held: Pick<Intent, 'cast' | 'dodge' | 'interact' | 'quick' | 'saved'> & { runes: number[] };
+  held: Pick<Intent, 'cast' | 'dodge' | 'interact' | 'quick' | 'saved' | 'take'> & { runes: number[] };
   /** Steps until the knocked-out mage wakes; 0 while he is up. */
   down: number;
 }
@@ -88,6 +88,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
     f.frozen++;
     h.cast ||= intent.cast; h.dodge ||= intent.dodge; h.interact ||= intent.interact; h.saved ||= intent.saved;
     h.quick = intent.quick ?? h.quick;
+    if (intent.take) h.take = intent.take;
     return null;
   }
   if (f.sinceStop < HIT_FEEL.gap) f.sinceStop++;
@@ -95,6 +96,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
   const rune = h.runes.shift() ?? null, more = h.runes.length > 0;
   const live: Intent = { ...intent, cast: !more && (intent.cast || h.cast), dodge: intent.dodge || h.dodge, rune, interact: intent.interact || h.interact,
     quick: intent.quick ?? h.quick, saved: intent.saved || h.saved };
+  if (h.take && !live.take) live.take = h.take;
   f.held = { ...noPress(), runes: h.runes, cast: more && (intent.cast || h.cast) };
   if (f.down > 0) {
     if (--f.down === 0) wake(world, events);

@@ -7,6 +7,8 @@ import { STEP_HZ } from '../game/clock';
 import { RUNES } from '../game/data/runes';
 import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
+import { nameOfVillager, rewardLine } from './requestText';
+import { requestTitle } from './requestView';
 import { label } from './ui';
 
 export interface Toast { text: string; t: number }
@@ -21,6 +23,10 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'spell-hinted') return 'A hint was written in your grimoire.';
   if (e.type === 'rune-locked') return 'That rune is still dark.';
   if (e.type === 'rune-unlocked') return `A new rune wakes: ${RUNES.find(r => r.id === e.rune)?.name ?? e.rune}.`;
+  if (e.type === 'request-opened') return e.source === 'board' ? 'A new note is pinned to the request board.' : null;
+  if (e.type === 'request-taken') return `New request: ${requestTitle(e.request)}. Press J to read it.`;
+  if (e.type === 'request-done') return `Request done: ${requestTitle(e.request)}. ${rewardLine(e.reward, e.hearts, e.villager)}`;
+  if (e.type === 'request-failed') return e.reason === 'spoiled' ? `Request spoiled: ${requestTitle(e.request)}.` : e.reason === 'expired' ? `A request ran out: ${requestTitle(e.request)}.` : `${nameOfVillager(e.villager)} is gone, and the request with them.`;
   return null;
 }
 
