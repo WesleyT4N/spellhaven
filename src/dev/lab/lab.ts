@@ -269,7 +269,6 @@ export class LabScene implements Scene {
     if (this.tab === 'play') {
       kids.push(
         h('h2', {}, 'Test ground'),
-        h('div', { class: 'muted' }, 'The real game with three target dummies and a hurt villager. Play it with the game keys: WASD walks, 1 to 4 press runes, Space casts, Shift dodges, G opens the grimoire. Or click a spell on the left to cast it.'),
         row('Speed', ...choice<number>([[0.1, '0.1x'], [0.25, '1/4'], [0.5, '1/2'], [1, '1x']], this.speed > 1 ? 1 : this.speed, redo(v => { this.speed = v; }))),
         row('Play', button(this.paused ? 'Play' : 'Pause', () => { this.paused = !this.paused; this.buildRight(); }),
           button('step >', () => { this.paused = true; this.stepGround(); this.buildRight(); })),
@@ -326,7 +325,6 @@ export class LabScene implements Scene {
         ...e.files.map(f => h('div', { class: 'row' }, button('Play', () => this.play(f, e)), h('span', { class: 'muted' }, f))),
         row('Volume', slider(this.volume, 1, v => { this.volume = v; })),
         row('Speed', slider(this.rate, 2, v => { this.rate = v; })),
-        h('div', { class: 'muted' }, 'These two sliders are for listening only. They multiply the volume and rate the sound has in its table, below.'),
       );
     }
     kids.push(...this.editor());
@@ -336,7 +334,7 @@ export class LabScene implements Scene {
   /** Inputs for every number, switch and text of the picked entry, and the buttons that keep the tweaks. */
   private editor(): Node[] {
     const ed = this.editing(), d = ed && this.doc(ed.json);
-    if (!ed || !d) return this.tab === 'sprites' || !this.pick[this.tab] ? [] : [h('h2', {}, 'Settings'), h('div', { class: 'muted' }, 'No JSON file lists this one, so there is nothing to tweak yet.')];
+    if (!ed || !d) return [];
     const state = h('div', { class: 'muted' });
     const refresh = (): void => {
       const n = changes(d.data, d.original).length;
@@ -384,9 +382,8 @@ export class LabScene implements Scene {
         }, { title: `The whole of assets/${ed.json} with the tweaks` }),
         button('Undo tweaks', () => { restore(d.data, d.original); this.edited(ed.json); this.status = ''; this.buildRight(); })),
       state,
-      this.canSave === false && h('div', { class: 'muted' }, 'This page has no dev server behind it, so tweaks cannot be written to disk from here. Copy the JSON, or run npm run dev.'),
       text,
-    ].filter((n): n is HTMLElement => n !== false);
+    ];
   }
 
   /** Play a file with a plain Audio element, at the volume and rate its table entry gives it (times the sliders). */
@@ -539,7 +536,7 @@ export class LabScene implements Scene {
         }
         y += (tall + gap) * z;
       }
-      this.info = [`assets/${key.slice(0, -1)}`, `${all.length} sprites at ${z}x. Click one to open it.`];
+      this.info = [`assets/${key.slice(0, -1)}`, `${all.length} sprites at ${z}x`];
       return;
     }
     const img = assetImage(key);
@@ -629,7 +626,7 @@ export class LabScene implements Scene {
 
   private drawSound(): void {
     const e = this.catalogue.sounds.find(x => x.name === this.pick.sounds);
-    this.info = e ? [e.name, e.files.map(f => `assets/${f}`).join(', ')] : ['No sounds yet', 'Audio files under assets/ will be listed here as soon as they are registered.'];
+    this.info = e ? [e.name, e.files.map(f => `assets/${f}`).join(', ')] : ['No sounds yet'];
   }
 
   drawText(c: Ctx): void {
