@@ -1,0 +1,101 @@
+{
+  "note": "Placeholder spell effect samples at 12 fps (cells read left to right, top to bottom). Every sheet has the mage drawn into it, so none can be layered over the game yet.",
+  "sheets": {
+    "cast-b-rune-halo": {
+      "cell": {
+        "w": 88,
+        "h": 76
+      },
+      "columns": 5,
+      "frames": 24
+    },
+    "cast-c-rune-spiral": {
+      "cell": {
+        "w": 80,
+        "h": 96
+      },
+      "columns": 5,
+      "frames": 24
+    },
+    "fire-b-fireball": {
+      "cell": {
+        "w": 136,
+        "h": 84
+      },
+      "columns": 6,
+      "frames": 24
+    },
+    "fire-c-flame-ward": {
+      "cell": {
+        "w": 96,
+        "h": 94
+      },
+      "columns": 4,
+      "frames": 16
+    },
+    "fire-kindle": {
+      "cell": {
+        "w": 112,
+        "h": 84
+      },
+      "columns": 6,
+      "frames": 30
+    },
+    "heal-b-light-hearts": {
+      "cell": {
+        "w": 80,
+        "h": 100
+      },
+      "columns": 6,
+      "frames": 26
+    },
+    "heal-c-leaf-swirl": {
+      "cell": {
+        "w": 84,
+        "h": 92
+      },
+      "columns": 6,
+      "frames": 26
+    },
+    "heal-mend": {
+      "cell": {
+        "w": 80,
+        "h": 84
+      },
+      "columns": 5,
+      "frames": 24
+    },
+    "rune-cast-circle": {
+      "cell": {
+        "w": 96,
+        "h": 80
+      },
+      "columns": 6,
+      "frames": 32
+    },
+    "water-b-orb": {
+      "cell": {
+        "w": 128,
+        "h": 92
+      },
+      "columns": 6,
+      "frames": 28
+    },
+    "water-c-sprinkle": {
+      "cell": {
+        "w": 108,
+        "h": 84
+      },
+      "columns": 5,
+      "frames": 20
+    },
+    "water-rain-cloud": {
+      "cell": {
+        "w": 112,
+        "h": 88
+      },
+      "columns": 6,
+      "frames": 36
+    }
+  }
+}

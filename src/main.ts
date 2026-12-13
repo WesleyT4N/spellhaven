@@ -1,0 +1,78 @@
+import './assetUrls';
+import { loadFont, loadImages } from './engine/assets';
+import { H, setView, view } from './engine/gfx';
+import { endStep, initInput, releaseAll } from './engine/input';
+import { STEP_HZ } from './game/mage';
+import { getScene, setScene } from './scenes/scene';
+import { TownScene } from './scenes/town';
+
+// The game draws at its own small resolution (384 game pixels tall) on an offscreen layer, which is then scaled
+// up to the window with no smoothing so the pixel art stays crisp. Text is drawn afterwards straight onto the
+// screen, so it is sharp at any zoom.
+const canvas = document.getElementById('game') as HTMLCanvasElement;
+const c = canvas.getContext('2d')!;
+const layerCanvas = document.createElement('canvas');
+const layer = layerCanvas.getContext('2d')!;
+
+/** Screen pixels per game pixel. */
+let scale = 1;
+
+// The screen takes the window's shape (between 4:3 and 21:9) and shows more of the town instead of black bars.
+function fit(): void {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  setView(vw / vh);
+  if (layerCanvas.width !== view.w || layerCanvas.height !== H) {
+    layerCanvas.width = view.w; layerCanvas.height = H;
+  }
+  const s = Math.min(vw / view.w, vh / H);
+  const cw = Math.floor(view.w * s), ch = Math.floor(H * s);
+  canvas.style.width = `${cw}px`;
+  canvas.style.height = `${ch}px`;
+  const dpr = window.devicePixelRatio || 1;
+  const backW = Math.max(1, Math.round(cw * dpr)), backH = Math.max(1, Math.round(ch * dpr));
+  if (canvas.width !== backW || canvas.height !== backH) { canvas.width = backW; canvas.height = backH; }
+  scale = canvas.width / view.w;
+}
+
+function draw(): void {
+  const scene = getScene();
+  if (!scene) return;
+  layer.imageSmoothingEnabled = false;
+  layer.fillStyle = '#000';
+  layer.fillRect(0, 0, view.w, H);
+  scene.draw(layer);
+  c.imageSmoothingEnabled = false; // resizing a canvas resets its context
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(layerCanvas, 0, 0, canvas.width, canvas.height);
+  c.setTransform(scale, 0, 0, scale, 0, 0);
+  scene.drawText?.(c, scale);
+}
+
+// Fixed steps: the game advances STEP_HZ times a second however fast the screen refreshes.
+const STEP_MS = 1000 / STEP_HZ;
+let last = 0, owed = 0;
+function frame(now: number): void {
+  // after a pause (tab in the background) don't try to catch up on the time missed
+  owed += Math.min(100, now - last);
+  last = now;
+  while (owed >= STEP_MS) {
+    getScene()?.update();
+    endStep();
+    owed -= STEP_MS;
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+async function boot(): Promise<void> {
+  initInput(canvas);
+  window.addEventListener('resize', fit);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+  fit();
+  await Promise.all([loadImages(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
+  setScene(new TownScene());
+  canvas.focus();
+  last = performance.now();
+  requestAnimationFrame(frame);
+}
+void boot();

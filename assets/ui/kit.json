@@ -1,0 +1,346 @@
+{
+ "style": "A, wood and parchment (Inkwell Cartoon)",
+ "scale_note": "Sprites are at native game pixels (640x384 screen). Render with nearest-neighbour scaling.",
+ "fonts": {
+  "body": "Jersey 10 at 16px",
+  "heading": "Jersey 10 at 20px",
+  "keycap": "Silkscreen at 8px",
+  "license": "SIL Open Font License"
+ },
+ "colors": {
+  "ink": "#000000",
+  "text": "#2a2230",
+  "text_muted": "#54435a",
+  "parchment": "#f3cfa0",
+  "parchment_shade": "#dd9a55",
+  "wood": "#a8642f",
+  "wood_shade": "#6a3d1f",
+  "cream": "#fff6e6",
+  "hp": "#c8352f",
+  "mana": "#2f6fc0",
+  "good": "#2f8a4a",
+  "highlight": "#ffe37a"
+ },
+ "sprites": {
+  "panel_parchment": {
+   "w": 50,
+   "h": 50,
+   "slice": {
+    "left": 8,
+    "top": 8,
+    "right": 10,
+    "bottom": 10
+   },
+   "note": "9-slice; includes 2px drop shadow right and bottom"
+  },
+  "panel_wood": {
+   "w": 50,
+   "h": 50,
+   "slice": {
+    "left": 8,
+    "top": 8,
+    "right": 10,
+    "bottom": 10
+   },
+   "note": "9-slice; includes 2px drop shadow right and bottom"
+  },
+  "panel_note": {
+   "w": 50,
+   "h": 50,
+   "slice": {
+    "left": 8,
+    "top": 8,
+    "right": 10,
+    "bottom": 10
+   },
+   "note": "9-slice; includes 2px drop shadow right and bottom"
+  },
+  "panel_parchment_flat": {
+   "w": 48,
+   "h": 48,
+   "slice": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 8
+   },
+   "note": "9-slice, no shadow (tabs, insets)"
+  },
+  "tab_inactive": {
+   "w": 48,
+   "h": 48,
+   "slice": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 8
+   },
+   "note": "9-slice"
+  },
+  "slot_30": {
+   "w": 30,
+   "h": 30,
+   "slice": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "9-slice"
+  },
+  "slot_34": {
+   "w": 34,
+   "h": 34,
+   "slice": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "9-slice"
+  },
+  "slot_42": {
+   "w": 42,
+   "h": 42,
+   "slice": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "9-slice"
+  },
+  "select_ring_30": {
+   "w": 34,
+   "h": 34,
+   "slice": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "note": "9-slice highlight, draw behind a 30px button offset -2,-2"
+  },
+  "bar_frame_10": {
+   "w": 24,
+   "h": 10,
+   "slice": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "note": "9-slice; fill area inset 2px"
+  },
+  "bar_frame_6": {
+   "w": 24,
+   "h": 6,
+   "slice": {
+    "left": 3,
+    "top": 3,
+    "right": 3,
+    "bottom": 3
+   },
+   "note": "9-slice; small bar over villagers and monsters"
+  },
+  "bar_fill_hp_6": {
+   "w": 4,
+   "h": 6,
+   "note": "stretch horizontally inside bar_frame_10"
+  },
+  "bar_fill_hp_2": {
+   "w": 4,
+   "h": 2,
+   "note": "stretch horizontally inside bar_frame_6"
+  },
+  "bar_fill_mana_6": {
+   "w": 4,
+   "h": 6,
+   "note": "stretch horizontally inside bar_frame_10"
+  },
+  "bar_fill_mana_2": {
+   "w": 4,
+   "h": 2,
+   "note": "stretch horizontally inside bar_frame_6"
+  },
+  "bar_fill_good_6": {
+   "w": 4,
+   "h": 6,
+   "note": "stretch horizontally inside bar_frame_10"
+  },
+  "bar_fill_good_2": {
+   "w": 4,
+   "h": 2,
+   "note": "stretch horizontally inside bar_frame_6"
+  },
+  "button_primary": {
+   "w": 48,
+   "h": 26,
+   "slice": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 8
+   },
+   "note": "9-slice"
+  },
+  "button_secondary": {
+   "w": 48,
+   "h": 24,
+   "slice": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "9-slice"
+  },
+  "keycap": {
+   "w": 20,
+   "h": 12,
+   "slice": {
+    "left": 4,
+    "top": 3,
+    "right": 4,
+    "bottom": 5
+   },
+   "note": "9-slice; label in Silkscreen 8px at x+4,y+0"
+  },
+  "rune_ember_30": {
+   "w": 30,
+   "h": 30
+  },
+  "rune_ember_20": {
+   "w": 20,
+   "h": 20
+  },
+  "rune_tide_30": {
+   "w": 30,
+   "h": 30
+  },
+  "rune_tide_20": {
+   "w": 20,
+   "h": 20
+  },
+  "rune_root_30": {
+   "w": 30,
+   "h": 30
+  },
+  "rune_root_20": {
+   "w": 20,
+   "h": 20
+  },
+  "rune_gale_30": {
+   "w": 30,
+   "h": 30
+  },
+  "rune_gale_20": {
+   "w": 20,
+   "h": 20
+  },
+  "rune_empty_20": {
+   "w": 20,
+   "h": 20,
+   "note": "empty combo slot"
+  },
+  "icon_heart": {
+   "w": 9,
+   "h": 8,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_mana_drop": {
+   "w": 8,
+   "h": 8,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_coin": {
+   "w": 7,
+   "h": 7,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_moon": {
+   "w": 8,
+   "h": 8,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_pin": {
+   "w": 6,
+   "h": 6,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_seal": {
+   "w": 9,
+   "h": 9,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_potion_red": {
+   "w": 9,
+   "h": 11,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_potion_blue": {
+   "w": 9,
+   "h": 11,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_bread": {
+   "w": 11,
+   "h": 7,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_shroom": {
+   "w": 11,
+   "h": 9,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_herb": {
+   "w": 9,
+   "h": 9,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_ore": {
+   "w": 11,
+   "h": 8,
+   "note": "draw at 1x or 2x"
+  },
+  "icon_heart_empty": {
+   "w": 9,
+   "h": 8
+  },
+  "marker_request": {
+   "w": 14,
+   "h": 16
+  },
+  "touch_rune": {
+   "w": 39,
+   "h": 41
+  },
+  "touch_cast": {
+   "w": 61,
+   "h": 63
+  },
+  "touch_saved": {
+   "w": 35,
+   "h": 37
+  },
+  "touch_stick_base": {
+   "w": 81,
+   "h": 83
+  },
+  "touch_stick_knob": {
+   "w": 37,
+   "h": 39
+  },
+  "portrait_frame_32": {
+   "w": 32,
+   "h": 32,
+   "slice": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "note": "9-slice; portrait art goes inside, inset 2px"
+  }
+ }
+}
