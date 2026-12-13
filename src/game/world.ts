@@ -22,13 +22,13 @@ import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 1;
+export const WORLD_VERSION = 2;
 
 /** What changes on one area during play. */
 export interface AreaState {
   /** Villagers and monsters standing in the area. The mage is not in this list (see actorsHere). */
   actors: Actor[];
-  /** Per-prop state by prop id (a lit hearth, watered crops). Nothing writes it yet. */
+  /** Per-prop state by prop id (a lit hearth, watered crops). Gathering keeps the day a spot was picked here. */
   props: Record<string, Record<string, number>>;
 }
 
