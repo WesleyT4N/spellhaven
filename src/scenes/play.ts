@@ -11,6 +11,7 @@ import { ripe } from '../game/bag';
 import { STEP_HZ } from '../game/clock';
 import { MONSTERS } from '../game/data/monsters';
 import { plantRow } from '../game/data/plants';
+import { spellRow } from '../game/data/spells';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
@@ -33,9 +34,11 @@ interface MageSheet {
   foot: { x: number; y: number };
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
-  walk: Clip; cast: Clip;
+  walk: Clip;
+  /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
+  cast: Clip; channel: Clip; castWalk: Clip;
 }
-interface Clip { sheet: string; frames: number; fps: number }
+interface Clip { sheet: string; frames: number; fps: number; /** Play once and stay on the last frame. */ hold?: boolean }
 
 /** Villagers and monsters are one 48px frame each for now, with their feet at this point. */
 const STANDEE_FOOT = { x: 24, y: 43 };
@@ -58,6 +61,8 @@ export class PlayScene implements Scene {
   recent: Array<{ step: number; event: GameEvent }> = [];
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
   private showDebug = false;
+  /** The mage moved during this step of a cast, so he is drawn with the cast-walk clip. */
+  private shuffling = false;
 
   constructor(world: World = newWorld((Date.now() & 0x7fffffff) || 1)) { this.world = world; }
 
@@ -77,7 +82,9 @@ export class PlayScene implements Scene {
     if (controls.pause) { this.overlays.push(new PauseOverlay()); return []; }
     if (controls.bag) { this.overlays.push(new BagOverlay(this.world)); return []; }
     if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); return []; }
+    const mx = this.world.mage.x, my = this.world.mage.y;
     const events = stepWorld(this.world, controls.intent);
+    this.shuffling = this.world.mage.state === 'cast' && (this.world.mage.x !== mx || this.world.mage.y !== my);
     this.onEvents(events);
     stepFx(this.fx);
     stepNotes(this.notes);
@@ -163,8 +170,11 @@ export class PlayScene implements Scene {
       cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
       return;
     }
-    const clip = s[m.state];
-    const frame = Math.floor(m.t * clip.fps / STEP_HZ) % clip.frames;
+    // each action has its own clip: walking, shuffling through a cast, throwing a shot, raising the staff
+    const clip = m.state === 'walk' ? s.walk : this.shuffling ? s.castWalk
+      : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
+    const played = Math.floor(m.t * clip.fps / STEP_HZ);
+    const frame = clip.hold ? Math.min(played, clip.frames - 1) : played % clip.frames;
     cell(c, clip.sheet, frame * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
   }
 

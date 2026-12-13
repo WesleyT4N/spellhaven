@@ -1,6 +1,6 @@
 // The content tables agree with each other and with the assets, so a bad row fails here and not in play.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { AREAS } from '../src/game/areas';
 import { ITEMS } from '../src/game/data/items';
 import { MONSTERS } from '../src/game/data/monsters';
@@ -78,3 +78,13 @@ for (const r of RECIPES) { item(r.makes); r.ingredients.forEach(i => item(i.item
 for (const wd of WARDS) { effects(wd.effects); wd.cost.forEach(c => item(c.item)); assert.ok(wd.charges > 0); }
 
 console.log('data ok');
+
+// the mage has one clip per action, and every clip's sheet is on disk with a row per direction
+{
+  const mage = JSON.parse(readFileSync(new URL('../assets/characters/mage/mage.json', import.meta.url), 'utf8'));
+  assert.equal(mage.rows.length, 8);
+  for (const clip of ['walk', 'cast', 'channel', 'castWalk']) {
+    assert.ok(mage[clip].frames > 0 && mage[clip].fps > 0, clip);
+    asset(mage[clip].sheet);
+  }
+}
