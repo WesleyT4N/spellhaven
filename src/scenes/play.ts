@@ -160,7 +160,21 @@ export class PlayScene implements Scene {
   }
 
   draw(c: Ctx): void {
-    const cam = this.camera(), world = this.world, shots = world.spells.shots;
+    const world = this.world;
+    this.drawWorld(c, this.camera());
+    drawDaylight(c, world.time.minutes);
+    if (this.fade > 0) {
+      c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
+      c.fillRect(0, 0, view.w, H);
+    }
+    drawHud(c, world);
+    drawClock(c, world);
+    this.overlays.draw(c);
+  }
+
+  /** The area and everything standing in it, seen from a camera, with no tint and no HUD. The title screen draws the town with this too. */
+  drawWorld(c: Ctx, cam: { x: number; y: number }): void {
+    const world = this.world, shots = world.spells.shots;
     c.save();
     c.translate(-cam.x, -cam.y);
     this.drawGround(c, cam);
@@ -177,14 +191,6 @@ export class PlayScene implements Scene {
     drawNotes(c, this.notes);
     if (this.showDebug) this.drawSolids(c);
     c.restore();
-    drawDaylight(c, world.time.minutes);
-    if (this.fade > 0) {
-      c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
-      c.fillRect(0, 0, view.w, H);
-    }
-    drawHud(c, world);
-    drawClock(c, world);
-    this.overlays.draw(c);
   }
 
   drawText(c: Ctx): void {

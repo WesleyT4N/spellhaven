@@ -26,6 +26,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
 | `npm run tiles` | Rebuild the terrain atlases in `assets/tiles/` (needs Python with Pillow) |
+| `npm run title` | Rebuild the title screen logo and sparkles in `assets/ui/title/` (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |
 
 ## Stack

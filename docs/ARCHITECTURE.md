@@ -73,7 +73,7 @@ flowchart LR
   scenes --> overlays["overlays/<br/>menus"]
   src --> engine["engine/<br/>assets, drawing, input, audio"]
   src --> dev["dev/<br/>script, text map, browser hook"]
-  artsrc -. "scripts/tiles.py" .-> assets
+  artsrc -. "scripts/tiles.py, scripts/title.py" .-> assets
   assets -. "read by" .-> engine
   scenes --> game
   scenes --> engine
@@ -101,8 +101,8 @@ flowchart LR
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
 | `src/dev/lab/` | The asset lab, dev build only: `catalogue.ts` (what it lists and how tweaks are written back, pure), `lab.ts` (the lab scene and its two side panels), `playground.ts` (the test ground's setup, pure), `dom.ts` (panel elements), `index.ts` (opening, closing, `window.runesteadLab`) |
 | `assets/` | Art, UI kit, fonts, sounds and music as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
-| `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews) |
-| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk) |
+| `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews, the logo's font) |
+| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases), `title.py` (builds the title screen's logo and sparkle sheet), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk) |
 | `tests/` | Node tests for `src/game/` and for the sound choices in `src/scenes/sound.ts`, the asset lab's catalogue, property tests, and two browser tests, run with tsx |
 
 Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
@@ -486,7 +486,9 @@ The keys are placeholders until the controls are designed.
 
 A `Scene` (`src/scenes/scene.ts`) has `update()`, `draw(layer)`, an optional `drawText(screen)` and an optional `leave()`, which `main.ts` calls when the page is hidden or closed. `setScene` and `getScene` hold the one active scene.
 
-The game opens on `TitleScene` (`src/scenes/title.ts`). It offers Continue, with the saved day and time, when the save slot holds a game this build can read, and New game, which asks a second time before replacing a save. Either starts `PlayScene` (`src/scenes/play.ts`), which owns the World, the list of playing effects, the overlay stack and the `SoundDirector`. Save and quit in the pause menu goes back to the title. The title screen's look is a stand-in.
+The game opens on `TitleScene` (`src/scenes/title.ts`). It offers Continue, with the saved day and time, when the save slot holds a game this build can read, and New game, which asks a second time before replacing a save. Either starts `PlayScene` (`src/scenes/play.ts`), which owns the World, the list of playing effects, the overlay stack and the `SoundDirector`. Save and quit in the pause menu goes back to the title.
+
+Behind its menu the title screen shows the town at night. It holds a `PlayScene` of its own, made with `keep: false` from a fixed seed and never stepped, so nothing in that town moves, saves or makes a sound, and draws it with `PlayScene.drawWorld(c, camera)`, the same call the play scene uses for its own picture. Everything that moves on the title is worked out from one step counter: the camera drifts along the town and back, the night tint from `day.ts` and a darker shade towards the top go over it, fireflies from `assets/ui/title/sparkle.png` wander and blink, and the logo (`assets/ui/title/logo.png`) bobs and twinkles. The logo and backdrop are Claude's pick and the logo's design is still being chosen.
 
 ```mermaid
 flowchart TD
@@ -688,6 +690,7 @@ flowchart LR
 | `npm run build` | Type-check, then `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off (`--mode prod`) |
 | `npm run tiles` | Rebuild `assets/tiles/` from `art-src/tiles/` (Python with Pillow) |
+| `npm run title` | Rebuild `assets/ui/title/` (the logo and the sparkle sheet) with the font in `art-src/fonts/` (Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio: trims and levels the sound effects, finds each track's loop and writes the loop points into `music.json` (Python with numpy, and ffmpeg) |
 
 `vite-plugin-singlefile` packs the code and every asset (as data URLs) into `index.html` (about 5.4 MB, of which the music is about 4 MB), so a build can be published as a claude.ai artifact page. `vite.config.ts` sets `__DEV_TOOLS__`, which `src/flags.ts` exposes as `DEV_TOOLS`; the prod build drops the dev code. After each build, `scripts/artifact.mjs` also writes `artifact.html` beside it: the canvas, styles and scripts without the outer page.
@@ -742,4 +745,4 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, casting rune spells, the grimoire, pausing, the day loop and saving: requests, anyone giving a spell hint, food and potions to restore mana, a saved combination (the R key is read by nothing), anything that hurts the mage, villager and monster behaviour, using, dropping or selling what is in the bag, alchemy, the tower and its bed, the defense night and the end of the week, naming the town, a designed title screen, touch controls for anything but walking, runes and casting, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town and the forest, gathering, casting rune spells, the grimoire, pausing, the day loop and saving: requests, anyone giving a spell hint, food and potions to restore mana, a saved combination (the R key is read by nothing), anything that hurts the mage, villager and monster behaviour, using, dropping or selling what is in the bag, alchemy, the tower and its bed, the defense night and the end of the week, naming the town, touch controls for anything but walking, runes and casting, and the desktop and Android builds. When one of these lands, give it its own section here.
