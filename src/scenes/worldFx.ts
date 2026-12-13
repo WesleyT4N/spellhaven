@@ -30,6 +30,9 @@ export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
         if (cast.at === 'staff') spawnFx(list, name, e.x + (left ? -STAFF_X : STAFF_X), e.y - STAFF_H, { flip: left });
         else spawnFx(list, name, e.x, e.y);
       }
+    } else if (e.type === 'spell-fizzled') {
+      // a puff of smoke at the staff, unless there was nothing to cast
+      if (e.reason !== 'empty') spawnFx(list, 'fizzle-puff', e.x, e.y - STAFF_H);
     } else if (e.type === 'shot-burst') {
       const burst = spellRow(e.spell).fx.burst;
       if (burst) spawnFx(list, burst, e.x, e.y - STAFF_H);

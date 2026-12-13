@@ -4,6 +4,7 @@
 import { H, view } from '../engine/gfx';
 import { castTapped, moveAxis, tapped, wasPressed } from '../engine/input';
 import type { Intent } from '../game/intent';
+import { runeSlotAt } from './hud';
 
 /** What a menu sees in one step. */
 export interface UiInput {
@@ -26,6 +27,8 @@ export interface Controls {
   bag: boolean;
   /** The dev overlay key was pressed. */
   debug: boolean;
+  /** The grimoire key was pressed. */
+  grimoire?: boolean;
   /** The mute key was pressed. */
   mute?: boolean;
 }
@@ -42,15 +45,18 @@ const DODGE_TAP_RADIUS = 28;
 /** Read this step's controls. Call once per step. */
 export function readControls(): Controls {
   const axis = moveAxis();
-  // a touch on the right half casts, unless it lands on the dodge button
-  const touch = castTapped(), at = tapped(), button = touchDodgeButton();
-  const onDodge = touch && at !== null && Math.hypot(at.x - (button.x + 22), at.y - (button.y + 22)) <= DODGE_TAP_RADIUS;
+  // a tap or click on a rune slot of the HUD presses that rune (and is not a cast). A stopgap until the touch
+  // controls get their own rune buttons.
+  const tap = tapped(), slot = tap ? runeSlotAt(tap) : null;
+  // a touch on the right half casts, unless it lands on the dodge button or a rune slot
+  const touch = castTapped(), button = touchDodgeButton();
+  const onDodge = touch && tap !== null && Math.hypot(tap.x - (button.x + 22), tap.y - (button.y + 22)) <= DODGE_TAP_RADIUS;
   return {
     intent: {
       x: axis.x, y: axis.y,
-      cast: wasPressed('Space') || (touch && !onDodge),
+      cast: wasPressed('Space') || (touch && !onDodge && slot === null),
       dodge: wasPressed('ShiftLeft', 'ShiftRight') || onDodge,
-      rune: firstPressed(RUNE_KEYS),
+      rune: firstPressed(RUNE_KEYS) ?? slot,
       interact: wasPressed('KeyE'),
       quick: firstPressed(QUICK_KEYS),
       saved: wasPressed('KeyR'),
@@ -59,11 +65,12 @@ export function readControls(): Controls {
       up: wasPressed('KeyW', 'ArrowUp'), down: wasPressed('KeyS', 'ArrowDown'),
       left: wasPressed('KeyA', 'ArrowLeft'), right: wasPressed('KeyD', 'ArrowRight'),
       confirm: wasPressed('Enter', 'Space', 'KeyE'), cancel: wasPressed('Escape'),
-      tap: tapped(),
+      tap,
     },
     pause: wasPressed('Escape'),
     bag: wasPressed('KeyB'),
     debug: wasPressed('Backquote'),
+    grimoire: wasPressed('KeyG'),
     mute: wasPressed('KeyM'),
   };
 }

@@ -4,9 +4,9 @@ import { dirOf, newActor, setState, vecOf, type Actor } from './actors';
 import { moveActor } from './area';
 import { areaOf } from './areas';
 import { STEP_HZ } from './clock';
-import { spellRow } from './data/spells';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
+import { beginCast } from './runes';
 import { actorsHere, areaHere, type World } from './world';
 
 export interface Mage extends Actor {
@@ -28,6 +28,8 @@ export interface Mage extends Actor {
 
 /** Top walking speed in map pixels per second. Placeholder until movement is tuned. */
 export const WALK_SPEED = 96;
+/** How fast he walks while casting, as a share of his walking speed (decided: slowly; placeholder: how slowly). */
+export const CAST_WALK = 0.4;
 /** Steps to reach top speed from a standstill, and to slide to a stop once the direction is released. */
 export const ACCEL_STEPS = 6, STOP_STEPS = 7;
 /**
@@ -41,7 +43,7 @@ export const MAX_STEP_DIST = DODGE_SPEED / STEP_HZ;
 /** A move longer than this is made in pieces, so a fast mage stops flush against a wall and never skips past one. */
 const MOVE_PIECE = 2;
 
-/** Placeholder maximums. Nothing spends mana or hurts the mage yet. */
+/** Placeholder maximums. Spells spend mana (runes.ts); nothing hurts the mage yet. */
 export const MAGE_HP = 100, MAGE_MANA = 100;
 
 export function newMage(area: string): Mage {
@@ -117,6 +119,8 @@ export function tryDodge(world: World, intent: Intent, events: GameEvent[]): boo
  * Advance the mage one step. Emits 'cast-start' when a cast begins and 'cast-end' when it finishes (the spell
  * goes off as it finishes: spells.ts reads that event later in the same step), 'dodge-start' when he dodges, and
  * 'cast-cancelled' when that dodge cut a cast short.
+ * A spell is aimed by facing: the way he faces when cast is pressed is the way it goes, and he cannot turn until
+ * it has gone off. During a cast he walks through `steer` at CAST_WALK of his speed.
  */
 export function stepMage(world: World, intent: Intent, events: GameEvent[]): void {
   const m = world.mage;
@@ -127,11 +131,13 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; return; }
   if (m.state === 'cast') {
     if (tryDodge(world, intent, events)) return;
-    // casting roots the mage until the cast ends (the design's cast-time risk)
-    m.vx = m.vy = 0;
-    if (m.t < m.castSteps) return;
-    events.push({ type: 'cast-end', actor: m.id, spell: m.casting! });
-    m.state = 'idle'; m.t = 0; m.casting = null;
+    if (m.t >= m.castSteps) {
+      events.push({ type: 'cast-end', actor: m.id, spell: m.casting! });
+      m.state = 'idle'; m.t = 0; m.casting = null;
+      return;
+    }
+    // casting slows him to a shuffle (the design's cast-time risk); he keeps facing the way he aimed
+    steer(world, intent, WALK_SPEED * CAST_WALK, false);
     return;
   }
   let cast = intent.cast;
@@ -148,11 +154,15 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
     m.castQueued = false;
   } else if (tryDodge(world, intent, events)) return;
   if (cast) {
-    const row = spellRow(world.spells.selected);
-    m.state = 'cast'; m.t = 0; m.casting = row.id; m.castSteps = row.castSteps;
-    m.vx = m.vy = 0;
-    events.push({ type: 'cast-start', actor: m.id, spell: row.id, x: m.x, y: m.y, steps: row.castSteps });
-    return;
+    const row = beginCast(world, events);
+    if (row) {
+      m.state = 'cast'; m.t = 0; m.casting = row.id; m.castSteps = row.castSteps;
+      // whatever speed he had drops to the shuffle at once, so a cast never carries him further than it should
+      const most = WALK_SPEED * CAST_WALK / STEP_HZ, v = Math.hypot(m.vx, m.vy);
+      if (v > most) { m.vx *= most / v; m.vy *= most / v; }
+      events.push({ type: 'cast-start', actor: m.id, spell: row.id, x: m.x, y: m.y, steps: row.castSteps });
+      return;
+    }
   }
   setState(m, intent.x || intent.y ? 'walk' : 'idle');
   steer(world, intent, WALK_SPEED);

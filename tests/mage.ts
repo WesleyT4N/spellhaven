@@ -7,7 +7,7 @@ import { spellRow } from '../src/game/data/spells';
 import { eventsOf } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { landEffect } from '../src/game/effects';
-import { ACCEL_STEPS, DODGE_INVULN, DODGE_REST, DODGE_SPEED, DODGE_STEPS, STOP_STEPS, WALK_SPEED } from '../src/game/mage';
+import { ACCEL_STEPS, CAST_WALK, DODGE_INVULN, DODGE_REST, DODGE_SPEED, DODGE_STEPS, STOP_STEPS, WALK_SPEED } from '../src/game/mage';
 import { newWorld, stepWorld } from '../src/game/world';
 
 assert.equal(dirOf(1, 0), 'east');
@@ -60,27 +60,35 @@ stepWorld(w, IDLE);
 assert.equal(w.mage.state, 'idle');
 assert.equal(w.mage.dir, 'south-east', 'he keeps facing the way he walked');
 
-// casting roots him for the spell's cast time, and reports its start and end once each
+// casting slows him to a shuffle for the spell's cast time, keeps him facing the way he aimed, and reports its
+// start and end once each
 w = newWorld();
-const steps = spellRow(w.spells.selected).castSteps;
+const steps = spellRow('fireball').castSteps;
+stepWorld(w, { ...IDLE, rune: 0 });
 const started = stepWorld(w, { ...IDLE, cast: true });
 assert.deepEqual(eventsOf(started, 'cast-start').map(e => [e.spell, e.steps]), [['fireball', steps]]);
 assert.equal(w.mage.state, 'cast');
+assert.equal(w.mage.dir, 'south');
 const cx = w.mage.x;
 let ends = 0;
 for (let i = 0; i < steps - 1; i++) ends += eventsOf(stepWorld(w, { ...east, cast: true }), 'cast-end').length;
 assert.equal(w.mage.state, 'cast');
-assert.equal(w.mage.x, cx);
+assert.ok(w.mage.x > cx && w.mage.x - cx <= (steps - 1) * CAST_WALK * WALK_SPEED / STEP_HZ + 1e-9 && near(w.mage.vx, CAST_WALK * WALK_SPEED / STEP_HZ), 'he eases up to the cast walk and shuffles east');
+assert.equal(w.mage.dir, 'south', 'and does not turn');
 assert.equal(ends, 0);
-assert.equal(eventsOf(stepWorld(w, east), 'cast-end').length, 1);
+const ended = stepWorld(w, east);
+assert.equal(eventsOf(ended, 'cast-end').length, 1);
+assert.deepEqual(eventsOf(ended, 'spell-cast').map(e => e.dir), ['south'], 'the spell goes the way he faced when he began');
 assert.equal(w.mage.casting, null);
 stepWorld(w, east);
 assert.equal(w.mage.state, 'walk');
-// a cast stops him dead, even from a run
+assert.equal(w.mage.dir, 'east');
+// a cast drops him from a run to the shuffle at once
 w = newWorld();
 for (let i = 0; i < 20; i++) stepWorld(w, east);
+stepWorld(w, { ...east, rune: 0 });
 stepWorld(w, { ...east, cast: true });
-assert.deepEqual([w.mage.vx, w.mage.vy], [0, 0]);
+assert.ok(Math.abs(Math.hypot(w.mage.vx, w.mage.vy) - WALK_SPEED * CAST_WALK / STEP_HZ) < 1e-9);
 
 // walking into the well stops him, and pushing diagonally slides him along it
 const well = town.props.find(t => t.id === 'well')!;
@@ -148,6 +156,7 @@ assert.equal(bite(), 1, 'the end of the dodge is not safe');
 assert.equal(w.mage.hp, w.mage.maxHp - 5);
 // a dodge interrupts a cast: the cast is cancelled, its spell never goes off, and he is dodging at once
 w = newWorld();
+stepWorld(w, { ...IDLE, rune: 0 });
 stepWorld(w, { ...IDLE, cast: true });
 for (let i = 0; i < 10; i++) stepWorld(w, IDLE);
 let cut = stepWorld(w, { ...dodge, x: -1 });
@@ -160,6 +169,7 @@ assert.deepEqual(cut, [], 'the cancelled spell never goes off');
 assert.equal(w.spells.shots.length, 0);
 // but a dodge that is still resting cannot interrupt: the cast carries on
 w = newWorld();
+stepWorld(w, { ...IDLE, rune: 0 });
 stepWorld(w, dodge);
 for (let i = 0; i < DODGE_STEPS; i++) stepWorld(w, IDLE);
 stepWorld(w, { ...IDLE, cast: true });
@@ -168,6 +178,7 @@ assert.deepEqual(stepWorld(w, dodge), []);
 assert.equal(w.mage.state, 'cast');
 // a cast pressed during a dodge is remembered and starts on the step the dodge ends
 w = newWorld();
+stepWorld(w, { ...IDLE, rune: 0 });
 stepWorld(w, dodge);
 assert.deepEqual(stepWorld(w, { ...IDLE, cast: true }), []);
 assert.ok(w.mage.castQueued && w.mage.state === 'dodge');

@@ -1,5 +1,5 @@
 // Which sound goes with what. The rules never play a sound: they report events, and this file turns a step's
-// events (and a little of the World: walking, the selected spell, where and when the mage is) into sound names
+// events (and a little of the World: walking, where and when the mage is) into sound names
 // and a music track. src/engine/audio.ts does the playing.
 //
 // The sounds and tracks are rows of assets/audio/sounds.json and music.json: a file under assets/, a volume,
@@ -32,6 +32,8 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
   const out = new Set<SoundName>();
   for (const e of events) {
     switch (e.type) {
+      case 'rune-pressed': out.add('rune-select'); break;
+      case 'spell-fizzled': out.add('fizzle'); break;
       case 'cast-start': out.add('cast-charge'); break;
       case 'dodge-start': out.add('dodge'); break;
       case 'spell-cast': out.add(CAST_SOUND[tagOf(e.spell) ?? 'wind']); break;
@@ -75,7 +77,6 @@ const MENU_DUCK = 0.45;
 
 /** Plays the game's sounds. The play scene owns one and tells it what happened each step. */
 export class SoundDirector {
-  private selected: string | null = null;
   private steps = 0;
 
   play(name: SoundName, rate = 1): void {
@@ -83,12 +84,10 @@ export class SoundDirector {
     playSound(row.file, { volume: row.volume, rate: (row.rate ?? 1) * rate });
   }
 
-  /** After a step of the World: the sounds of its events, footsteps, a changed spell, and the right music. */
+  /** After a step of the World: the sounds of its events, footsteps, and the right music. */
   afterStep(world: World, events: readonly GameEvent[]): void {
     for (const name of soundsForEvents(events)) this.play(name);
     if (footstepAt(world)) this.play('footstep', FOOTSTEP_RATES[this.steps++ % FOOTSTEP_RATES.length]);
-    if (this.selected !== null && this.selected !== world.spells.selected) this.play('rune-select');
-    this.selected = world.spells.selected;
     this.music(world, false);
   }
 
