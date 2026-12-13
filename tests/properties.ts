@@ -64,7 +64,7 @@ const STEP_DIST = WALK_SPEED / STEP_HZ;
 // --- the world as a whole -----------------------------------------------------------------------------------
 /** Play a session on a world, checking after every step that nothing has gone somewhere it cannot be. */
 function playSound(w: World, steps: Intent[]): void {
-  const lastWarned: Record<string, number> = {};
+  const warned: Record<string, number[]> = {};
   for (const i of steps) {
     const before = { x: w.mage.x, y: w.mage.y, step: w.step, area: w.mage.area, live: liveSteps(w) };
     const was = new Map(w.areas.town.actors.map(a => [a.id, { x: a.x, y: a.y }]));
@@ -100,10 +100,11 @@ function playSound(w: World, steps: Intent[]): void {
     }
     for (const p of w.monsters.spits) assert.ok(p.t >= 0 && p.t < p.steps && p.area === w.mage.area);
     // no monster's hit lands without its warning: a wind-up of the full length came first
-    for (const e of eventsOf(events, 'monster-windup')) lastWarned[e.actor] = liveSteps(w);
+    for (const e of eventsOf(events, 'monster-windup')) (warned[e.actor] ??= []).push(liveSteps(w));
     for (const e of eventsOf(events, 'actor-hurt')) {
       const row = rowOf(w, e.source);
-      if (row) assert.ok(lastWarned[e.source] !== undefined && liveSteps(w) - lastWarned[e.source] >= row.windup, `${e.source} hit without warning: ${where()}`);
+      // (a glob can land after its Capling has begun the next wind-up, so any earlier warning counts)
+      if (row) assert.ok((warned[e.source] ?? []).some(at => liveSteps(w) - at >= row.windup), `${e.source} hit without warning: ${where()}`);
     }
     // every hurt is reported as a hit with a tier that fits it, and only the mage's hits pause the world
     const hits = eventsOf(events, 'hit');
