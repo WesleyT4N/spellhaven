@@ -53,6 +53,10 @@ export function installDevHook(): void {
     bag(): void { dev.manual = true; play().step(controls({ bag: true })); },
     /** One step of menu input for the top overlay: runestead.ui({ confirm: true }) or ({ tap: { x, y } }). */
     ui(input: Partial<UiInput>): void { dev.manual = true; play().step(controls({ ui: { ...NO_UI, ...input } })); },
+    /** One step with the grimoire key pressed (opens the grimoire, or shuts it). */
+    grimoire(): void { dev.manual = true; play().step(controls({ grimoire: true })); },
+    /** The lines of text at the top of the screen (a fizzle, a new spell). */
+    toasts: (): string[] => play().toasts.map(n => n.text),
     /** Show or hide the dev overlay (the ` key). */
     debug(): void { play().step(controls({ debug: true })); },
     describe: (): string => describe(play().world),

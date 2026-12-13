@@ -43,8 +43,8 @@ const run = (script: string): GameEvent[] => {
 };
 // (the monsters are kept calm: this is about what a fireball sounds like, not a fight)
 run('calm; tp 34 8.6; face ne; rune 1; cast; wait 70');
-assert.deepEqual(heard.map(h => h.sounds), [['cast-charge'], ['spell-fire'], ['impact-fire', 'hit']]);
-assert.equal(heard[1].step - heard[0].step, 36, 'the whoosh comes a cast time after the charge');
+assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire'], ['impact-fire', 'hit']]);
+assert.equal(heard[2].step - heard[1].step, 36, 'the whoosh comes a cast time after the charge');
 
 // a second fireball kills the monster: its poof joins the burst. Each sound plays once per step however many events ask
 heard.length = 0;
@@ -55,10 +55,11 @@ assert.deepEqual(soundsForEvents([
   { type: 'actor-hurt', actor: 'b', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
 ]), ['hit']);
 
-// the other stand-in spells, the mage being hurt, interacting, changing area and being paid
+// other spells (water, earth, and the two together for a heal), the mage being hurt, interacting, changing area and being paid
 heard.length = 0;
-run('rune 2; cast; wait 40; rune 3; cast; wait 40');
-assert.deepEqual(heard.map(h => h.sounds), [['cast-charge'], ['spell-water'], ['cast-charge'], ['spell-heal']]);
+run('rune 2; cast; wait 40; rune 3; cast; wait 40; rune 2; rune 3; cast; wait 60');
+assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water'], ['rune-select'], ['cast-charge'], ['spell-earth'],
+  ['rune-select'], ['rune-select'], ['cast-charge'], ['spell-heal']]);
 assert.deepEqual(soundsForEvents([{ type: 'actor-hurt', actor: 'mage', amount: 5, hp: 95, tag: 'force', source: 'imp', x: 0, y: 0 }]), ['mage-hurt']);
 assert.deepEqual(soundsForEvents([{ type: 'interact', target: { kind: 'tile', tx: 0, ty: 0 }, use: 'board' }]), ['interact']);
 assert.deepEqual(soundsForEvents([{ type: 'area-changed', from: 'town', to: 'forest' }]), ['area-change']);
@@ -123,3 +124,6 @@ state = audioState();
 assert.deepEqual(state.log.map(e => e.path), ['ui-open', 'ui-move', 'ui-confirm', 'ui-open', 'ui-close'].map(n => SOUNDS[n as SoundName].file));
 
 console.log('sound ok');
+
+// a cast with no runes fizzles, and the fizzle is heard
+assert.deepEqual(soundsForEvents(play(newWorld(3), 'cast')), ['fizzle']);

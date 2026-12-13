@@ -121,6 +121,141 @@
    "layer": "front",
    "note": "Anchor = target feet. Draw over the target, in step with heal_ring. The green glow line round the body in the preview is not in the sheet: draw it in engine (1px #c6ea7a outline for about 1.5 s)."
   },
+  "sprout-spray": {
+   "file": "fx/sprout-spray.png",
+   "frameWidth": 108,
+   "frameHeight": 84,
+   "frames": 20,
+   "columns": 5,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    42,
+    46
+   ],
+   "layer": "front",
+   "note": "Placeholder for Sprout: water-sprinkle with its colours swapped by scripts/fx_recolor.py."
+  },
+  "gust-spray": {
+   "file": "fx/gust-spray.png",
+   "frameWidth": 108,
+   "frameHeight": 84,
+   "frames": 20,
+   "columns": 5,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    42,
+    46
+   ],
+   "layer": "front",
+   "note": "Placeholder for Gust: water-sprinkle with its colours swapped by scripts/fx_recolor.py."
+  },
+  "flame-spray": {
+   "file": "fx/flame-spray.png",
+   "frameWidth": 108,
+   "frameHeight": 84,
+   "frames": 20,
+   "columns": 5,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    42,
+    46
+   ],
+   "layer": "front",
+   "note": "Placeholder for Flame Gust: water-sprinkle with its colours swapped by scripts/fx_recolor.py."
+  },
+  "mist-ring": {
+   "file": "fx/mist-ring.png",
+   "frameWidth": 80,
+   "frameHeight": 84,
+   "frames": 24,
+   "columns": 5,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    40,
+    66
+   ],
+   "layer": "behind",
+   "note": "Placeholder for Mist: heal-ring with its colours swapped by scripts/fx_recolor.py."
+  },
+  "gale-ring": {
+   "file": "fx/gale-ring.png",
+   "frameWidth": 80,
+   "frameHeight": 84,
+   "frames": 24,
+   "columns": 5,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    40,
+    66
+   ],
+   "layer": "behind",
+   "note": "Placeholder for Steam: heal-ring with its colours swapped by scripts/fx_recolor.py."
+  },
+  "dust-ring": {
+   "file": "fx/dust-ring.png",
+   "frameWidth": 80,
+   "frameHeight": 84,
+   "frames": 24,
+   "columns": 5,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    40,
+    66
+   ],
+   "layer": "behind",
+   "note": "Placeholder for Sandstorm: heal-ring with its colours swapped by scripts/fx_recolor.py."
+  },
+  "magma-shot": {
+   "file": "fx/magma-shot.png",
+   "frameWidth": 48,
+   "frameHeight": 24,
+   "frames": 8,
+   "columns": 3,
+   "fps": 14,
+   "loop": true,
+   "anchor": [
+    36,
+    12
+   ],
+   "layer": "front",
+   "note": "Placeholder for Magma: fireball-shot with its colours swapped by scripts/fx_recolor.py."
+  },
+  "magma-impact": {
+   "file": "fx/magma-impact.png",
+   "frameWidth": 64,
+   "frameHeight": 64,
+   "frames": 12,
+   "columns": 4,
+   "fps": 14,
+   "loop": false,
+   "anchor": [
+    32,
+    34
+   ],
+   "layer": "front",
+   "note": "Placeholder for Magma: fireball-impact with its colours swapped by scripts/fx_recolor.py."
+  },
+  "fizzle-puff": {
+   "file": "fx/fizzle-puff.png",
+   "frameWidth": 64,
+   "frameHeight": 64,
+   "frames": 12,
+   "columns": 4,
+   "fps": 14,
+   "loop": false,
+   "anchor": [
+    32,
+    34
+   ],
+   "layer": "front",
+   "note": "Placeholder for a fizzled cast: fireball-impact with its colours swapped by scripts/fx_recolor.py."
+  },
   "hit-spark-force": {
    "file": "fx/hit-spark-force.png",
    "frameWidth": 48,

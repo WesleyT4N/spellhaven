@@ -22,6 +22,7 @@ function duel(row: string, dx: number, seed = 1): { w: World; foe: Actor } {
   w.areas.town.actors = [];
   w.monsters.brains = {};
   w.mage.x = FIELD.x; w.mage.y = FIELD.y;
+  w.spells.combo = ['fire']; // a fireball ready, so a bare cast press throws one
   return { w, foe: spawnMonster(w, 'town', row, 'foe', FIELD.x + dx, FIELD.y) };
 }
 const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);

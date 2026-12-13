@@ -12,5 +12,7 @@
   "walk": { "sheet": "characters/mage/walk.png", "frames": 6, "fps": 10 },
   "dodge": { "sheet": "characters/mage/dodge.png", "frames": 4, "fps": 17, "note": "the dodge step: played once over its 14 steps, not looped" },
   "knockout": { "sheet": "characters/mage/knockout.png", "frames": 7, "fps": 10, "note": "falling when his HP runs out: played once, then he lies on its last frame until he wakes" },
-  "cast": { "sheet": "characters/mage/cast.png", "frames": 6, "fps": 10, "note": "placeholder: has a small flame baked into the hand" }
+  "cast": { "sheet": "characters/mage/cast.png", "frames": 6, "fps": 10, "note": "the throw, for spells that fly (fireball, magma shot); a small flame is baked into the hand, which suits both" },
+  "channel": { "sheet": "characters/mage/channel.png", "frames": 6, "fps": 10, "hold": true, "note": "staff raised, for sprays and auras; plays once and holds its last frame. The west row is the east row mirrored." },
+  "castWalk": { "sheet": "characters/mage/cast-walk.png", "frames": 6, "fps": 10, "note": "the slow shuffle while a cast is running" }
 }

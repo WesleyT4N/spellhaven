@@ -1,5 +1,5 @@
-// Spells and effects: the effect sheets add up, and each stand-in spell lands what its row says through the one
-// effect pipeline.
+// Spells and effects: the effect sheets add up, and a spell lands what its row says through the one effect
+// pipeline. The rune rules that pick the spell are in tests/runes.ts.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { town } from '../src/game/areas/town';
@@ -30,8 +30,8 @@ const types = (events: GameEvent[]): string[] => events.map(e => e.type);
 
 // fireball: goes off when the cast ends, flies the way he faces, bursts at the end of its range on nothing
 let w = newWorld();
-let events = play(w, 'tp 5 5; face east; cast; wait 36');
-assert.deepEqual(types(events), ['cast-start', 'cast-end', 'spell-cast']);
+let events = play(w, 'tp 5 5; face east; rune 1; cast; wait 36');
+assert.deepEqual(types(events), ['rune-pressed', 'cast-start', 'cast-end', 'spell-cast', 'spell-discovered', 'granted']);
 assert.equal(w.spells.shots.length, 1);
 events = play(w, 'wait 120');
 assert.deepEqual(types(events), ['shot-burst']);
@@ -44,7 +44,7 @@ assert.equal(w.spells.shots.length, 0);
 const well = town.props.find(t => t.id === 'well')!;
 w = newWorld();
 w.mage.x = well.x - 60; w.mage.y = well.y - 8;
-events = play(w, 'face east; cast; wait 120');
+events = play(w, 'face east; rune 1; cast; wait 120');
 assert.ok(eventsOf(events, 'shot-burst')[0].x < well.x, 'the well stops it');
 assert.deepEqual(eventsOf(events, 'effect-landed').map(e => [e.effect.tag, e.target]), [['fire', { kind: 'prop', id: 'well' }]]);
 
@@ -53,7 +53,7 @@ w = newWorld();
 w.monsters.calm = true; // the monsters stand still for this one (their own behaviour is in tests/monsters.ts)
 const imp = w.areas.town.actors.find(a => a.row === 'bramble-imp')!;
 w.mage.x = imp.x - 80; w.mage.y = imp.y;
-events = play(w, 'face east; cast; wait 80');
+events = play(w, 'face east; rune 1; cast; wait 80');
 assert.deepEqual(eventsOf(events, 'actor-hurt').map(e => [e.actor, e.amount, e.hp, e.tag]), [[imp.id, 10, 10, 'fire']]);
 assert.equal(imp.hp, 10);
 events = play(w, 'cast; wait 80');
@@ -64,7 +64,7 @@ assert.ok(!w.areas.town.actors.includes(imp), 'the dead are taken off the map');
 w = newWorld();
 const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
 w.mage.x = maren.x - 80; w.mage.y = maren.y;
-events = play(w, 'face east; cast; wait 80');
+events = play(w, 'face east; rune 1; cast; wait 80');
 assert.deepEqual(eventsOf(events, 'effect-landed').map(e => e.target), [{ kind: 'actor', id: 'maren' }]);
 assert.equal(maren.hp, maren.maxHp);
 assert.equal(eventsOf(events, 'actor-hurt').length, 0);
@@ -73,7 +73,7 @@ assert.equal(eventsOf(events, 'actor-hurt').length, 0);
 w = newWorld();
 w.mage.x = maren.x - 30; w.mage.y = maren.y;
 events = play(w, 'rune 2; face east; cast; wait 36');
-assert.equal(w.spells.selected, 'sprinkle');
+assert.deepEqual(w.spells.combo, ['water']);
 const wet = eventsOf(events, 'effect-landed');
 assert.ok(wet.every(e => e.effect.tag === 'water'));
 assert.ok(wet.some(e => e.target.kind === 'actor' && e.target.id === 'maren'), 'Maren gets wet');
@@ -84,7 +84,7 @@ w = newWorld();
 const m2 = w.areas.town.actors.find(a => a.id === 'maren')!;
 m2.hp = 5; w.mage.hp = 95;
 w.mage.x = m2.x - 30; w.mage.y = m2.y;
-events = play(w, 'rune 3; cast; wait 36');
+events = play(w, 'rune 3; rune 2; cast; wait 36');
 assert.deepEqual(eventsOf(events, 'actor-healed').map(e => [e.actor, e.amount]).sort(), [['mage', 5], ['maren', 15]]);
 assert.equal(w.areas.town.actors.find(a => a.id === 'fen')!.hp, 30);
 
