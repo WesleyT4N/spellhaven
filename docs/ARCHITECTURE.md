@@ -1,6 +1,6 @@
 # Runestead architecture
 
-How the game is put together, one section per system. Describes `main` at ff03a81 (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 7f86f89 (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -11,6 +11,8 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Loop and screen](#loop-and-screen)
 - [The World and the step](#the-world-and-the-step)
 - [Events](#events)
+- [The day loop](#the-day-loop)
+- [Saves](#saves)
 - [Areas](#areas)
 - [Actors and the mage](#actors-and-the-mage)
 - [Spells and the effect pipeline](#spells-and-the-effect-pipeline)
@@ -25,7 +27,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 
 ## Overview
 
-TypeScript and plain Canvas 2D, no engine, built by Vite into one self-contained HTML file. Everything that changes during play is one plain object, the `World`. One function, `stepWorld(world, intent)`, advances it a step and returns a list of events. The play scene turns input into that `Intent`, steps the World, turns the events into effects, and draws what it finds. Nothing in `src/game/` draws or touches the browser, so the tests and tools run it in Node.
+TypeScript and plain Canvas 2D, no engine, built by Vite into one self-contained HTML file. The game opens on a title screen, which starts the play scene with a new or a saved game. Everything that changes during play is one plain object, the `World`. One function, `stepWorld(world, intent)`, advances it a step and returns a list of events. The play scene turns input into that `Intent`, steps the World, turns the events into effects, and draws what it finds. Nothing in `src/game/` draws or touches the browser, so the tests and tools run it in Node.
 
 ```mermaid
 flowchart LR
@@ -44,7 +46,10 @@ flowchart LR
     systems --> data
   end
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]
-  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, hud.ts, worldFx.ts, engine/gfx.ts"]
+  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, hud.ts, day.ts, worldFx.ts, engine/gfx.ts"]
+  title["TitleScene<br/>scenes/title.ts"] -- "new game or Continue" --> scene
+  scene -- "each morning, and on leaving" --> saving["scenes/saving.ts<br/>game/save.ts + engine/storage.ts"]
+  saving -- "the saved World" --> title
   assets["assets/<br/>through engine/assets.ts"] --> draw
   tools["Node tests, npm run sim,<br/>npm run drive"] -. drive .-> rules
 ```
@@ -77,15 +82,16 @@ flowchart LR
 | `src/flags.ts` | Build flags (`DEV_TOOLS`) |
 | `src/game/world.ts` | The `World` type, `newWorld()`, `stepWorld()` with the step order, interacting and exits |
 | `src/game/events.ts`, `intent.ts`, `clock.ts`, `rng.ts` | The event list, the `Intent`, the step rate, seeded random numbers |
+| `src/game/time.ts`, `save.ts` | The clock, the week, going to bed and the change of day; a World to save text and back |
 | `src/game/actors.ts`, `mage.ts` | The shared actor shape with HP; the mage |
 | `src/game/area.ts`, `areas/` | The `Area` type, ground, collision and exits; `areas/town.ts` is the town as data and `areas/index.ts` lists every area |
 | `src/game/spells.ts`, `effects.ts`, `fx.ts` | What a cast does; the one effect pipeline; effect-sheet frame maths |
 | `src/game/progress.ts`, `bag.ts` | Gold, XP, unlocks and `grant()`; item stacks |
-| `src/game/time.ts`, `villagers.ts`, `monsters.ts`, `requests.ts`, `tower.ts`, `defense.ts` | One file per system still to be built. Each holds its slot of the World and its line in the step order, and does nothing yet beyond placing villagers and monsters |
+| `src/game/villagers.ts`, `monsters.ts`, `requests.ts`, `tower.ts`, `defense.ts` | One file per system still to be built. Each holds its slot of the World and its line in the step order, and does nothing yet beyond placing villagers and monsters |
 | `src/game/data/` | Content tables: `runes`, `spells`, `items`, `monsters`, `villagers`, `requests`, `recipes`, `wards` |
-| `src/scenes/` | `scene.ts` (the `Scene` interface), `play.ts` (the play scene and camera), `hud.ts`, `controls.ts` (keys and touch to `Intent`), `worldFx.ts` (events to effects), `ui.ts` (parchment drawing helpers) |
-| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu) |
-| `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, touch, taps) |
+| `src/scenes/` | `scene.ts` (the `Scene` interface), `title.ts` (the title screen), `play.ts` (the play scene and camera), `hud.ts`, `day.ts` (the time-of-day tint and the clock), `controls.ts` (keys and touch to `Intent`), `worldFx.ts` (events to effects), `saving.ts` (the save slot), `menu.ts` (a column of buttons), `ui.ts` (parchment drawing helpers) |
+| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `sleep.ts` (the question at the bed), `daySummary.ts` (the page between two days) |
+| `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, touch, taps), `storage.ts` (text kept between visits) |
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
 | `assets/` | Art, UI kit and fonts as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
 | `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews) |
@@ -129,7 +135,7 @@ The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide 
 
 ## The World and the step
 
-`src/game/world.ts`. The `World` is everything that changes during play, as plain data: numbers, strings, arrays and plain objects, with no classes, no `Infinity` and no references between parts. `JSON.stringify(world)` is therefore a complete save, and a loaded copy plays on exactly as the original would. The property tests check this at random moments of random games.
+`src/game/world.ts`. The `World` is everything that changes during play, as plain data: numbers, strings, arrays and plain objects, with no classes, no `Infinity` and no references between parts. `JSON.stringify(world)` is therefore a complete save (see [Saves](#saves)), and a loaded copy plays on exactly as the original would. The property tests check this at random moments of random games.
 
 | Part of the World | Holds today | Type lives in |
 | --- | --- | --- |
@@ -138,7 +144,7 @@ The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide 
 | `areas[id]` | Per area: the villagers and monsters standing there, and a per-prop state record nothing writes yet | `world.ts` (`AreaState`) |
 | `spells` | The selected stand-in spell and the shots in flight | `spells.ts` |
 | `progress`, `bag` | Gold, XP, unlock flags; item counts | `progress.ts`, `bag.ts` |
-| `time` | Day 1, 6 AM. The clock does not run yet | `time.ts` |
+| `time` | The day, the minute of the day and the steps into it, whether today began late, and the gold and XP held at dawn | `time.ts` |
 | `villagers`, `monsters`, `requests`, `tower`, `defense` | Empty slots | The file of the same name |
 
 The camera, the effects that are playing and which overlay is open are not in the World. They belong to the play scene and are not saved.
@@ -148,7 +154,7 @@ The camera, the effects that are playing and which overlay is open are not in th
 ```mermaid
 flowchart TD
   i["Intent for this step"] --> t
-  t["stepTime<br/>the clock (does nothing yet)"] --> r["readRunes<br/>rune keys pick a stand-in spell"]
+  t["stepTime<br/>the clock, going to bed, the change of day"] --> r["readRunes<br/>rune keys pick a stand-in spell"]
   r --> m["stepMage<br/>walk, start or finish a cast"]
   m --> s["stepSpells<br/>finished casts go off, shots move and land"]
   s --> v["stepVillagers, stepMonsters, stepDefense<br/>(do nothing yet)"]
@@ -175,6 +181,70 @@ Only the area the mage is in is stepped. Rules must use the World's own random n
 | `interact` | The interact key reached an actor or a usable prop |
 | `area-changed` | The mage walked through an exit |
 | `granted` | `grant()` paid out a reward |
+| `day-ended`, `day-started` | The mage went to bed or passed out, and the next morning began (both in the same step, in that order) |
+
+## The day loop
+
+`src/game/time.ts`. The clock turns steps into game minutes: 63 steps are one minute, so a full day from 6 AM to 1 AM lasts just under 20 real minutes. `world.time.minutes` counts from the midnight the day began on and runs past 1440 after midnight, so 1 AM is 1500. Nothing reads the real clock. The World is not stepped while an overlay is open, so the clock stops in every menu.
+
+```mermaid
+stateDiagram-v2
+  [*] --> awake: new game, day 1 at 6 AM
+  awake --> awake: each step, 63 steps to a game minute
+  awake --> night: sleep at the bed (day-ended, slept)
+  awake --> night: the clock reaches 1 AM (day-ended, passed-out)
+  night --> awake: slept, wake at 6 AM with full mana (day-started)
+  night --> awake: passed out, wake at 10 AM with half mana (day-started, late)
+```
+
+The night is not a state the World is ever left in: `endDay` closes one day and sets up the next inside a single step, so a save never catches it half done. The next morning the mage is at home (the town's start spot, or the nearest free ground if someone is standing there), idle, with full health, with a full mana bar after sleeping or half of one after passing out, and every shot in flight is dropped. `day-ended` carries the gold and XP earned since dawn, which is what `dawnGold` and `dawnXp` are kept for.
+
+`stepTime` runs first in the step, so every other system can read `day-started` in the step it happens and do its morning work there (a counter that ticks down overnight, a villager going back to work). For the time of day they read `world.time` through `phaseOf` (day, evening from 6 PM, night from 9 PM). The week is derived from the day count: `dayOfWeek`, `weekOf`, `isDefenseDay` and `daysToDefense`, with the defense night on the seventh day. Days keep counting after day 7; nothing ends the week yet.
+
+Going to bed is an `Intent`: `sleep` is honoured only when a bed is within reach (`nearBed`). The player never presses it directly. Using the bed reports `interact`, the play scene opens the sleep question, and a yes puts `sleep` on the next step's intent.
+
+```mermaid
+sequenceDiagram
+  participant P as Player
+  participant S as PlayScene
+  participant W as stepWorld
+  participant G as saving.ts
+  P->>S: E at the bed
+  S->>W: Intent (interact)
+  W-->>S: interact, use tower-door
+  S->>S: push SleepOverlay
+  P->>S: Sleep until morning
+  S->>W: Intent (sleep)
+  W-->>S: day-ended, day-started
+  S->>G: saveGame(world), the new morning
+  S->>S: push DaySummaryOverlay
+  P->>S: Start day 2
+```
+
+Stand-ins and placeholders, none of them decided: the bed is the tower's door (`BED_USE`) and home is the town square, until the tower has an inside; the 6 AM start, the 10 AM late wake, the evening and night hours; sleeping is allowed at any hour; passing out restores health like sleep does. How the day looks is in `src/scenes/day.ts`: the world is multiplied by a colour that runs from a warm dawn through plain daylight to sunset and a blue night, and the clock panel shows the day, the time in ten-minute steps (in red for the last hour) and the days left until the defense night. The colours are Claude's pick.
+
+## Saves
+
+A save is the World as JSON in an envelope that names the game and the version: `{ game, version, world }`. `src/game/save.ts` writes and reads that text and is pure. `src/engine/storage.ts` keeps text in the browser's local storage and knows nothing about the game. `src/scenes/saving.ts` joins the two into the one save slot.
+
+```mermaid
+flowchart LR
+  morning["'day-started'<br/>PlayScene.onDayEvents"] --> save
+  quit["Save and quit<br/>pause menu"] --> save
+  hidden["page hidden or closed<br/>main.ts calls scene.leave()"] --> save
+  newgame["New game<br/>title screen"] --> save
+  save["saveGame(world)<br/>scenes/saving.ts"] --> text["saveText(world)<br/>game/save.ts"]
+  text --> store["writeText<br/>engine/storage.ts, localStorage"]
+  store --> read["readText"] --> load["loadSave(text)<br/>parse, upgrade by version, fill, check"]
+  load -- "a World" --> cont["Continue<br/>title screen"]
+  load -- "null" --> none["no Continue offered"]
+```
+
+The game saves each morning and whenever the player leaves, so a save can hold a day in full flight: a cast half done, shots in the air, the clock part way through a minute. A loaded World plays on exactly as the original would have, which the property tests check through the real save text.
+
+`loadSave` never throws. It returns null for text that is not a save, for a save from a newer build, and for an older save with no upgrade path. An older save is brought up one version at a time by `UPGRADES`; whoever bumps `WORLD_VERSION` adds the step for the version they leave behind. After upgrading, the save is given anything a new World has and it lacks, one level deep (a system's slot, a field of a slot, an area), so a field added without a version bump does not break older saves. Last it checks the few fields the game cannot start without. It is not a full check: a damaged save that is still well-formed JSON can load with a bad value in it.
+
+Where the browser gives the page no storage, `storage.ts` keeps the text in memory until the page closes, and the title screen says so. Whether the published artifact page keeps local storage has not been checked from inside that page.
 
 ## Areas
 
@@ -278,17 +348,19 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Walk | WASD or arrow keys | Drag on the left half: a stick appears under the thumb and snaps to 8 directions |
 | Cast | Space | Tap the right half |
 | Rune slots (pick a stand-in spell for now) | 1, 2, 3, 4 | Not in yet |
-| Interact | E | Not in yet |
+| Interact | E. At the tower's door it asks whether to go to bed | Not in yet |
 | Quick items, saved combination | Q and F, R. In the `Intent`, read by nothing yet | Not in yet |
 | Pause | Esc | Not in yet |
-| In a menu | WASD or arrows, Enter or Space or E to confirm, Esc to go back | Tap |
+| In a menu (overlays and the title screen) | W and S or the up and down arrows to move, Enter or Space or E to confirm, Esc to go back | Tap a button |
 | Dev overlay (dev build) | ` | |
 
 The keys are placeholders until the controls are designed.
 
 ## Scenes, overlays and HUD
 
-A `Scene` (`src/scenes/scene.ts`) has `update()`, `draw(layer)` and an optional `drawText(screen)`. `setScene` and `getScene` hold the one active scene. For now there is only `PlayScene` (`src/scenes/play.ts`). It owns the World, the list of playing effects and the overlay stack.
+A `Scene` (`src/scenes/scene.ts`) has `update()`, `draw(layer)`, an optional `drawText(screen)` and an optional `leave()`, which `main.ts` calls when the page is hidden or closed. `setScene` and `getScene` hold the one active scene.
+
+The game opens on `TitleScene` (`src/scenes/title.ts`). It offers Continue, with the saved day and time, when the save slot holds a game this build can read, and New game, which asks a second time before replacing a save. Either starts `PlayScene` (`src/scenes/play.ts`), which owns the World, the list of playing effects and the overlay stack. Save and quit in the pause menu goes back to the title. The title screen's look is a stand-in.
 
 ```mermaid
 flowchart TD
@@ -301,7 +373,7 @@ flowchart TD
   ev --> fx["stepFx"]
 ```
 
-Overlays (`src/scenes/overlays/`) are the menus that open over the play scene. They stack: the top one takes the input, and while any is open the World is not stepped and effects freeze. An overlay returns `'close'` from `update` to be popped. Every open overlay's sprites are drawn, bottom to top, and only the top one's text. The pause menu is the one overlay so far and is the pattern for the rest: it works by key and by tap.
+Overlays (`src/scenes/overlays/`) are the menus that open over the play scene. They stack: the top one takes the input, and while any is open the World is not stepped and effects freeze. An overlay returns `'close'` from `update` to be popped. Every open overlay's sprites are drawn, bottom to top, and only the top one's text. The pause menu is the pattern for the rest: it works by key and by tap. The others so far are the question at the bed and the day's summary, which fades to night before it can be closed. `src/scenes/menu.ts` is the column of buttons they and the title screen share.
 
 Draw order, back to front:
 
@@ -311,12 +383,13 @@ flowchart LR
   b --> t["Props, actors and the mage<br/>sorted by ground line y"]
   t --> f["Effects marked front,<br/>shots in flight"]
   f --> d["Dev overlay boxes<br/>dev build only"]
-  d --> h["HUD sprites<br/>screen space"]
+  d --> sky["Time-of-day tint<br/>day.ts, over the whole world"]
+  sky --> h["HUD and clock sprites<br/>screen space"]
   h --> ov["Overlays"]
   ov --> x["Text<br/>drawText, on the real canvas"]
 ```
 
-Sorting by ground line is what lets the mage walk behind a hut and in front of it. A villager or monster that has lost HP gets a small bar over its head. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the three stand-in spell slots bottom middle, the touch stick and cast button once a touch has been seen, and a key hint line. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
+Sorting by ground line is what lets the mage walk behind a hut and in front of it. A villager or monster that has lost HP gets a small bar over its head. The HUD (`src/scenes/hud.ts`) reads the World and holds no state: health and mana bars top left, the three stand-in spell slots bottom middle, the touch stick and cast button once a touch has been seen, and a key hint line. The clock panel, top right, is drawn by `day.ts`. `src/scenes/ui.ts` has the parchment helpers the HUD and overlays share (`panel`, `bar`, `icon`, `label`), with margins and colours read from `assets/ui/kit.json`.
 
 ## Where each system plugs in
 
@@ -325,7 +398,7 @@ The systems still to be built each have a file, a slot in the World and a line i
 | System | Its rules file and World slot | Its tables | Also touches |
 | --- | --- | --- | --- |
 | Runes and spells | `spells.ts` (`world.spells`), `readRunes` and `stepSpells` | `data/runes.ts`, `data/spells.ts` | `effects.ts` for a new tag or effect field |
-| Day loop and save | `time.ts` (`world.time`), `stepTime` | | A save is `JSON.stringify(world)`; storage goes in `src/engine/` |
+| Day loop and save (built, see [The day loop](#the-day-loop) and [Saves](#saves)) | `time.ts` (`world.time`), `stepTime` | | Read `day-started` for morning work and `phaseOf(world.time.minutes)` for the time of day. Add an `UPGRADES` step in `save.ts` when bumping `WORLD_VERSION` |
 | Villagers and talk | `villagers.ts` (`world.villagers`), `stepVillagers` | `data/villagers.ts` | An overlay opened from the `interact` event |
 | Forest and gathering | `bag.ts` (`world.bag`), `stepBag` | `data/items.ts` | A new file in `areas/` and one line in `areas/index.ts`; exits join areas |
 | Monsters and hit feel | `monsters.ts` (`world.monsters`), `stepMonsters`, and the marked hit-pause line at the top of `stepWorld` | `data/monsters.ts` | Monster hits go through `landEffect` |
@@ -339,7 +412,7 @@ A new event is one line in the `GameEvent` union. A new overlay is one file in `
 
 ## Verification tools
 
-Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `rune <n>`, `interact`, and the edits `face <dir>` and `tp <tx> <ty>`. Sixty steps are one second.
+Three ways to check what the game does without a person at the keyboard. All three run the same small script language (`src/dev/script.ts`): `walk <dir> <steps>`, `wait <steps>`, `cast`, `rune <n>`, `interact`, `sleep` (only works at the bed, and skips the question), and the edits `face <dir>`, `tp <tx> <ty>` and `clock <h:mm>` (24-hour; `clock 0:59` is a minute before passing out). Sixty steps are one second.
 
 ```mermaid
 flowchart LR
@@ -359,8 +432,8 @@ flowchart LR
 | --- | --- |
 | `play(world, text)` | Writing a test as a short script and asserting on the events and the World |
 | `npm run sim -- "<script>"` | The rules alone, from a terminal: prints each event with its step and a one-line summary. `--map` prints the area as text, `--json` the World, `--seed n` picks the seed |
-| `npm run drive -- "<script>"` | The real dev build in a headless browser, with the game's clock stopped so every run is the same. Adds `shot <name>` (saves `shots/<name>.png`), `state`, `map`, `pause`, `ui <confirm, cancel, up, down, left, right>`, `tap <x> <y>` and `debug`. Needs `npm run build` first |
-| `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `ui(input)`, `overlays()`, `fx()` |
+| `npm run drive -- "<script>"` | The real dev build in a headless browser, with the game's clock stopped so every run is the same. Adds `shot <name>` (saves `shots/<name>.png`), `state`, `map`, `pause`, `ui <confirm, cancel, up, down, left, right>`, `tap <x> <y>`, `debug` and `title` (go to the title screen). Needs `npm run build` first |
+| `window.runestead` | The same hook from the browser console in the dev build: `world`, `step(n, intent)`, `run(script)`, `reset(seed)`, `manual(on)`, `describe()`, `map()`, `pause()`, `ui(input)`, `overlays()`, `fx()`, and for scenes and saves `scene()`, `title()`, `leave()`, `saved()`, `clearSave()` |
 | The dev overlay (` key, dev build) | Collision boxes, exits and feet drawn over the world, plus where the game is and the last eight events |
 
 The player build has none of the hook. `src/dev/ascii.ts` holds the text map and the one-line summary.
@@ -388,9 +461,10 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/mage.ts` | Walk speed straight and diagonal, facing, the cast root and its two events, sliding along the well, a villager in the way |
 | `tests/spells.ts` | Every effect sheet's layout adds up, one-shot effects end, fireball range and early burst, a fireball hurting and killing a monster and not a villager, sprinkle and heal targets, the pipeline's team rules |
 | `tests/world.ts` | What a new world holds, interact, walking between two test areas, a save round trip mid-cast, `grant`, the bag, the overlay stack, the dev script parser |
+| `tests/time.ts` | The clock's speed and the length of a day, sleeping only at the bed, passing out at 1 AM mid-cast, the late wake and half mana, waking beside someone standing on the spot, the week, the clock text and the tint. Saves: a round trip mid-cast, text that is not a save, newer and unknown versions, the version 1 upgrade, missing slots filled, storage falling back to memory |
 | `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files) |
 | `tests/properties.ts` | Property tests, below |
-| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, real key presses walk and pause |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, the pause menu stops the World and closes by key and tap, real key presses walk and pause. Then the day loop: the title screen with no save, a new game saving its first morning, the bed asking, sleeping into the summary with the morning saved, leaving mid-cast and Continue after a page reload giving the identical World, Save and quit, and New game asking twice |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
 
@@ -399,6 +473,10 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 | The world stays sound: the mage is never inside anything, never moves faster than a walk, a cast roots him, HP and mana stay in their bars, no dead actor is left standing, no shot leaves the map | Random sessions of presses |
 | The same seed and the same presses give the same game | Random sessions |
 | A World saved and loaded at any step plays on identically, and holds nothing JSON cannot | Random sessions and cut points |
+| Time only runs forward, one step at a time. The clock never leaves the day. A day ends only by sleeping at a bed or at 1 AM, and the morning after finds the mage home, on free ground, at full health, with full or half mana, at 6 AM or 10 AM | Random times of day and sessions that try to sleep, at the bed and away from it |
+| Left alone, a day ends at 1 AM to the step | Random times of day |
+| Real save text loads back as the same World and plays on identically through a night | Random times, sessions and cut points |
+| Reading a save never throws, whatever the text, and gives a World of this version or nothing | Random strings, random JSON, real saves with a piece overwritten |
 | Every cast that starts goes off exactly once, exactly its cast time later | Random sessions |
 | A standable point is on the map, out of water and clear of props. A move goes all the way or not at all on each axis and never ends somewhere unstandable. Two actors never overlap | Random points and moves in the town |
 | A shot fired from anywhere bursts exactly once, within its range, and lands an effect only if it hit something | Random spots and facings |
@@ -409,4 +487,4 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking around, casting three stand-in spells and pausing: requests, runes and spellcrafting, mana costs, anything that hurts the mage, the day cycle, villager and monster behaviour, a second area, the bag's uses, alchemy, the tower, the defense night, saving to the browser, sound, a title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking around, casting three stand-in spells, pausing, the day loop and saving: requests, runes and spellcrafting, mana costs, anything that hurts the mage, villager and monster behaviour, a second area, the bag's uses, alchemy, the tower and its bed, the defense night and the end of the week, naming the town, sound, a designed title screen, touch controls for anything but walking and casting, and the desktop and Android builds. When one of these lands, give it its own section here.

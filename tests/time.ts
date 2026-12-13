@@ -1,0 +1,151 @@
+// The day loop and saves: the clock's speed, going to bed, passing out at 1 AM, the week, how the time of day
+// is written and tinted, and save text written, read back, upgraded and refused.
+import assert from 'node:assert/strict';
+import { play } from '../src/dev/script';
+import { readText, removeText, storageKept, writeText } from '../src/engine/storage';
+import { canStand } from '../src/game/area';
+import { town } from '../src/game/areas/town';
+import { STEP_HZ } from '../src/game/clock';
+import { eventsOf } from '../src/game/events';
+import { IDLE } from '../src/game/intent';
+import { grant } from '../src/game/progress';
+import { loadSave, saveText } from '../src/game/save';
+import {
+  clockText, DAY_END, DAY_SECONDS, DAY_START, dayOfWeek, daysToDefense, isDefenseDay, LATE_WAKE, nearBed, phaseOf,
+  STEPS_PER_MINUTE, weekOf,
+} from '../src/game/time';
+import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { skyColour } from '../src/scenes/day';
+
+/** A script that walks the mage to the tower door, the stand-in bed. */
+const TO_BED = 'tp 7 10.4; face n';
+
+// the clock: a new game is day 1 at 6 AM, a game minute is 63 steps, and a whole day is about 20 real minutes
+let w = newWorld(1);
+assert.deepEqual(w.time, { day: 1, minutes: DAY_START, tick: 0, late: false, dawnGold: 0, dawnXp: 0 });
+play(w, `wait ${STEPS_PER_MINUTE - 1}`);
+assert.equal(w.time.minutes, DAY_START);
+play(w, 'wait 1');
+assert.deepEqual([w.time.minutes, w.time.tick], [DAY_START + 1, 0]);
+play(w, `wait ${STEPS_PER_MINUTE * 59}`);
+assert.equal(clockText(w.time.minutes), '7:00 AM');
+assert.ok(Math.abs(DAY_SECONDS - 20 * 60) < 15, `a day is about 20 minutes (${DAY_SECONDS} s)`);
+assert.equal((DAY_END - DAY_START) * STEPS_PER_MINUTE / STEP_HZ, DAY_SECONDS);
+
+// going to bed: only next to the bed, and then the next day begins at 6 AM with health and mana full
+w = newWorld(1);
+assert.ok(!nearBed(w));
+assert.deepEqual(play(w, 'sleep'), [], 'no bed here, no sleep');
+assert.equal(w.time.day, 1);
+grant(w, [], { gold: 7, xp: 3 });
+w.mage.hp = 40; w.mage.mana = 10;
+play(w, `${TO_BED}; clock 21:30`);
+assert.ok(nearBed(w));
+let events = play(w, 'sleep');
+assert.deepEqual(events, [
+  { type: 'day-ended', day: 1, reason: 'slept', minutes: 21 * 60 + 30, gold: 7, xp: 3 },
+  { type: 'day-started', day: 2, late: false },
+]);
+assert.deepEqual(w.time, { day: 2, minutes: DAY_START, tick: 0, late: false, dawnGold: 7, dawnXp: 3 });
+assert.deepEqual([w.mage.hp, w.mage.mana, w.mage.area, w.mage.x, w.mage.y], [w.mage.maxHp, w.mage.maxMana, 'town', town.start.x, town.start.y]);
+// the next day's summary counts only that day's earnings
+grant(w, [], { gold: 5 });
+events = play(w, `${TO_BED}; sleep`);
+assert.deepEqual(eventsOf(events, 'day-ended')[0], { type: 'day-ended', day: 2, reason: 'slept', minutes: DAY_START, gold: 5, xp: 0 });
+
+// still awake at 1 AM: he passes out wherever he is, mid-cast or not, and wakes late with half his mana
+w = newWorld(1);
+play(w, 'clock 0:59; walk e 30; cast; wait 20');
+assert.equal(w.mage.state, 'cast');
+events = play(w, `wait ${STEPS_PER_MINUTE}`);
+assert.deepEqual(eventsOf(events, 'day-ended').map(e => e.reason), ['passed-out']);
+assert.deepEqual(eventsOf(events, 'day-started'), [{ type: 'day-started', day: 2, late: true }]);
+assert.equal(eventsOf(events, 'cast-end').length, 0, 'the cast he was in is dropped');
+assert.deepEqual([w.time.day, w.time.minutes, w.time.late], [2, LATE_WAKE, true]);
+assert.deepEqual([w.mage.mana, w.mage.hp, w.mage.casting, w.spells.shots.length], [w.mage.maxMana / 2, w.mage.maxHp, null, 0]);
+// a good night after that puts the day back to normal
+play(w, `${TO_BED}; sleep`);
+assert.deepEqual([w.time.day, w.time.minutes, w.time.late, w.mage.mana], [3, DAY_START, false, w.mage.maxMana]);
+
+// nobody presses anything: every day is as long as the last, and each ends at 1 AM
+w = newWorld(4);
+const firstDay = (DAY_END - DAY_START) * STEPS_PER_MINUTE, lateDay = (DAY_END - LATE_WAKE) * STEPS_PER_MINUTE;
+const ends: number[] = [];
+for (let i = 0; i < firstDay + lateDay * 2; i++) if (stepWorld(w, IDLE).some(e => e.type === 'day-ended')) ends.push(w.step);
+assert.deepEqual(ends, [firstDay, firstDay + lateDay, firstDay + lateDay * 2]);
+assert.equal(w.time.day, 4);
+
+// waking with someone standing on his spot: he wakes beside them, not inside them
+w = newWorld(1);
+const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
+maren.x = town.start.x; maren.y = town.start.y;
+play(w, `${TO_BED}; sleep`);
+assert.ok(canStand(town, w.mage.x, w.mage.y, w.mage.feet, w.areas.town.actors, w.mage));
+assert.ok(Math.hypot(w.mage.x - town.start.x, w.mage.y - town.start.y) <= 32);
+
+// the week: seven days, the defense night on the seventh
+assert.deepEqual([1, 7, 8, 14, 15].map(dayOfWeek), [1, 7, 1, 7, 1]);
+assert.deepEqual([1, 7, 8, 15].map(weekOf), [1, 1, 2, 3]);
+assert.deepEqual([1, 6, 7, 8].map(daysToDefense), [6, 1, 0, 6]);
+assert.ok(isDefenseDay(7) && isDefenseDay(14) && !isDefenseDay(6));
+
+// how the time reads and looks
+assert.deepEqual([360, 719, 720, 1439, 1440, 1499].map(m => clockText(m)), ['6:00 AM', '11:59 AM', '12:00 PM', '11:59 PM', '12:00 AM', '12:59 AM']);
+assert.equal(clockText(1439, 10), '11:50 PM');
+assert.deepEqual([360, 1079, 1080, 1260, 1499].map(phaseOf), ['day', 'day', 'evening', 'night', 'night']);
+assert.deepEqual(skyColour(12 * 60), [255, 255, 255], 'midday is untinted');
+const night = skyColour(DAY_END - 1);
+assert.ok(night[2] > night[0] && night[0] < 100, 'the night is dark and blue');
+for (let m = DAY_START; m < DAY_END; m++) for (const v of skyColour(m)) assert.ok(Number.isInteger(v) && v >= 0 && v <= 255);
+
+// the dev script's clock command
+assert.throws(() => play(newWorld(), 'clock 1:00'), /the day ends at 1:00/);
+assert.throws(() => play(newWorld(), 'clock noon'), /expected a time/);
+
+// --- saves ---------------------------------------------------------------------------------------------------
+// save text reads back as the same World, mid-cast with a shot in flight and the clock part way through a minute
+w = newWorld(3);
+play(w, 'walk e 40; cast; wait 37; walk s 5; cast; wait 10');
+assert.ok(w.spells.shots.length === 1 && w.mage.state === 'cast' && w.time.tick > 0);
+let loaded = loadSave(saveText(w))!;
+assert.deepEqual(loaded, w);
+const rest = `wait 40; walk nw 90; rune 3; cast; wait 50; ${TO_BED}; sleep; walk e 30`;
+assert.deepEqual(play(loaded, rest), play(w, rest));
+assert.deepEqual(loaded, w);
+assert.equal(loaded.time.day, 2);
+
+// what is not a save is refused, quietly
+const text = saveText(newWorld(2));
+for (const bad of ['', 'not json', 'null', '[]', '{}', '{"game":"runestead"}', '{"game":"other","version":2,"world":{}}',
+  text.replace('"game":"runestead"', '"game":"chess"'), text.slice(0, text.length / 2)]) assert.equal(loadSave(bad), null, bad.slice(0, 40));
+const edit = (change: (save: { version: number; world: Record<string, any> }) => void): World | null => {
+  const save = JSON.parse(text);
+  change(save);
+  return loadSave(JSON.stringify(save));
+};
+assert.equal(edit(s => { s.version = s.world.version = WORLD_VERSION + 1; }), null, 'a save from a newer build');
+assert.equal(edit(s => { s.version = 0; s.world.version = 0; }), null, 'a version with no way up');
+assert.equal(edit(s => { s.world.mage.area = 'the-moon'; }), null, 'an area this build does not have');
+assert.equal(edit(s => { s.world.mage.x = null; }), null);
+assert.equal(edit(s => { delete s.world.areas.town; s.world.areas.town = 3; }), null);
+
+// an older save is brought up to date: version 1 had only the day and the minutes on its clock
+loaded = edit(s => { s.version = s.world.version = 1; s.world.time = { day: 3, minutes: 700 }; })!;
+assert.equal(loaded.version, WORLD_VERSION);
+assert.deepEqual(loaded.time, { day: 3, minutes: 700, tick: 0, late: false, dawnGold: 0, dawnXp: 0 });
+stepWorld(loaded, IDLE);
+
+// a save from before a system or a field existed is given the new game's value for it, and nothing else changes
+loaded = edit(s => { delete s.world.tower; delete s.world.progress.unlocks; s.world.progress.gold = 9; s.world.time.day = 5; })!;
+assert.deepEqual(loaded.tower, newWorld().tower);
+assert.deepEqual([loaded.progress.unlocks, loaded.progress.gold, loaded.time.day], [[], 9, 5]);
+
+// storage: Node has no browser storage, so text is kept in memory and says so
+assert.equal(storageKept(), false);
+assert.equal(readText('test-slot'), null);
+assert.equal(writeText('test-slot', 'abc'), false);
+assert.equal(readText('test-slot'), 'abc');
+removeText('test-slot');
+assert.equal(readText('test-slot'), null);
+
+console.log('time ok');

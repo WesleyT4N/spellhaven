@@ -21,9 +21,11 @@ export type GameEvent =
   // the world
   | { type: 'interact'; target: Target; use: string }
   | { type: 'area-changed'; from: string; to: string }
-  | { type: 'granted'; reward: Reward };
+  | { type: 'granted'; reward: Reward }
   // runes and spells (stream A)
   // day loop and save (stream B)
+  | { type: 'day-ended'; day: number; reason: 'slept' | 'passed-out'; minutes: number; gold: number; xp: number }
+  | { type: 'day-started'; day: number; late: boolean };
   // villagers and talk (stream C)
   // forest and gathering (stream D)
   // monsters and hit feel (stream E)

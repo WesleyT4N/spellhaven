@@ -63,6 +63,50 @@ try {
   await game.page.keyboard.press('Escape');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
 
+  // the title screen: with no save it offers only a new game, which starts day 1 and saves that first morning
+  await game.hook(r => { r.clearSave(); r.title(); });
+  assert.equal(await game.hook(r => r.scene()), 'title');
+  await game.run('shot title; ui confirm');
+  assert.equal(await game.hook(r => r.scene()), 'play');
+  assert.deepEqual(await game.hook(r => [r.saved().time.day, r.saved().step]), [1, 0]);
+
+  // the bed asks first; saying yes ends the day, saves the new morning and shows the day's summary
+  await game.run('clock 22:00; tp 7 10.4; face n; interact');
+  assert.equal(await game.hook(r => r.overlays()), 1, 'the bed asks');
+  await game.run('ui cancel; wait 5');
+  assert.deepEqual(await game.hook(r => [r.overlays(), r.world.time.day]), [0, 1], 'staying up changes nothing');
+  await game.run('interact; ui confirm');
+  const night = await game.run('wait 1');
+  assert.ok(night.some(l => l.startsWith('day-ended day=1 reason=slept')) && night.some(l => l.startsWith('day-started day=2')), night.join('\n'));
+  assert.deepEqual(await game.hook(r => [r.overlays(), r.world.time.day, r.saved().time.day, r.saved().time.minutes]), [1, 2, 2, 360]);
+  await game.run('wait 40; shot summary');
+  const frozen = await game.hook(r => r.world.step);
+  await game.run('ui confirm');
+  assert.deepEqual(await game.hook(r => [r.overlays(), r.world.step]), [0, frozen], 'the summary closes and no time passed under it');
+
+  // leaving saves the day where it is, and after the page is loaded again Continue picks it up exactly there
+  await game.run('walk e 45; cast; wait 10');
+  await game.hook(r => r.leave());
+  const left = await game.hook(r => JSON.stringify(r.world));
+  assert.equal(JSON.parse(left).mage.state, 'cast', 'saved mid-cast');
+  await game.page.reload();
+  await game.page.waitForFunction(() => 'runestead' in window, undefined, { timeout: 15000 });
+  assert.equal(await game.hook(r => r.scene()), 'title', 'the game opens on the title screen');
+  await game.hook(r => r.ui({}));
+  await game.run('shot title-continue; ui confirm');
+  assert.equal(await game.hook(r => r.scene()), 'play');
+  assert.deepEqual(JSON.parse(await game.hook(r => JSON.stringify(r.world))), JSON.parse(left), 'Continue loads the day as it was left');
+
+  // New game asks twice before replacing a save; the pause menu's second button saves and goes back to the title
+  await game.run('walk s 20; pause; ui down; shot pause-quit; ui confirm');
+  assert.equal(await game.hook(r => r.scene()), 'title');
+  const quitAt = await game.hook(r => r.saved().step);
+  assert.equal(quitAt, JSON.parse(left).step + 20, 'quitting saved');
+  await game.run('ui down; ui confirm');
+  assert.equal(await game.hook(r => r.scene()), 'title', 'the first press only asks');
+  await game.run('ui confirm');
+  assert.deepEqual(await game.hook(r => [r.scene(), r.world.step, r.saved().step, r.world.time.day]), ['play', 0, 0, 1]);
+
   assert.deepEqual(game.errors, [], 'no page errors along the way');
   console.log('e2e ok');
 } finally {

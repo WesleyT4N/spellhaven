@@ -1,15 +1,126 @@
-// The clock and calendar. Stream B (day loop and save) owns this file. Foundations only gives it a slot in the
-// World and a place in the step order: the clock does not run yet.
+// The clock, the calendar and the end of a day. Stream B (day loop and save) owns this file.
+//
+// The clock turns steps into game minutes and a day into the next. A day runs from 6 AM until the mage goes to
+// bed, and no later than 1 AM: still awake then, he passes out and wakes late with half his mana. The whole
+// change of day happens inside one step, so a save never catches the night half done.
+//
+// Other systems hang off this in two ways: they read `world.time` (is it evening, which day of the week), and
+// they read the 'day-started' event, which stepTime reports before any other system runs in that step.
+import { canStand } from './area';
+import { areaOf } from './areas';
+import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
-import type { World } from './world';
+import type { Intent } from './intent';
+import { REACH, REACH_RADIUS, type World } from './world';
 
 export interface TimeState {
   /** Day 1 is the first day. */
   day: number;
-  /** Minutes since midnight. Placeholder: a day starts at 6 AM. */
+  /** Minutes since the midnight the day began on. It runs past 1440 after midnight: 1 AM is 1500. */
   minutes: number;
+  /** Steps into the current minute. */
+  tick: number;
+  /** Today began late, because the mage passed out the night before. */
+  late: boolean;
+  /** Gold and XP as the day began, so the day's summary can say what was earned. */
+  dawnGold: number;
+  dawnXp: number;
 }
-export const newTime = (): TimeState => ({ day: 1, minutes: 6 * 60 });
 
-/** Called once per step by stepWorld. Nothing to do yet. */
-export function stepTime(_world: World, _events: GameEvent[]): void {}
+/** Placeholder: a day starts at 6 AM. */
+export const DAY_START = 6 * 60;
+/** Decided: the mage must be asleep before 1 AM. */
+export const DAY_END = 25 * 60;
+/** Placeholder: the hour he wakes after passing out. */
+export const LATE_WAKE = 10 * 60;
+/** Placeholders: when the evening and the night begin (villagers go home in the evening). */
+export const EVENING_START = 18 * 60, NIGHT_START = 21 * 60;
+/** Steps per game minute. 63 makes a full day, 6 AM to 1 AM, last 19 minutes 57 seconds (decided: about 20). */
+export const STEPS_PER_MINUTE = 63;
+/** A full day in real seconds. */
+export const DAY_SECONDS = (DAY_END - DAY_START) * STEPS_PER_MINUTE / STEP_HZ;
+
+/** Decided: the MVP is one week, and its defense night is the seventh day. */
+export const WEEK_DAYS = 7, DEFENSE_DAY = 7;
+/** Where the mage wakes. A stand-in: the town's start spot, until the tower has an inside with a bed. */
+export const HOME_AREA = 'town';
+/** The prop `use` that counts as a bed. A stand-in: the tower's door. */
+export const BED_USE = 'tower-door';
+
+export const newTime = (): TimeState => ({ day: 1, minutes: DAY_START, tick: 0, late: false, dawnGold: 0, dawnXp: 0 });
+
+export type Phase = 'day' | 'evening' | 'night';
+export const phaseOf = (minutes: number): Phase => minutes >= NIGHT_START ? 'night' : minutes >= EVENING_START ? 'evening' : 'day';
+/** Which day of its week a day is, 1 to 7. */
+export const dayOfWeek = (day: number): number => (day - 1) % WEEK_DAYS + 1;
+/** Which week a day is in, from 1. */
+export const weekOf = (day: number): number => Math.floor((day - 1) / WEEK_DAYS) + 1;
+export const isDefenseDay = (day: number): boolean => dayOfWeek(day) === DEFENSE_DAY;
+/** Days until the next defense night; 0 on the day itself. */
+export const daysToDefense = (day: number): number => DEFENSE_DAY - dayOfWeek(day);
+
+/** "6:00 AM". `every` rounds down to that many minutes (the HUD shows ten-minute steps). */
+export function clockText(minutes: number, every = 1): string {
+  const m = Math.floor(minutes / every) * every;
+  const h24 = Math.floor(m / 60) % 24, h12 = h24 % 12 || 12;
+  return `${h12}:${String(m % 60).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Whether a bed is within the mage's reach, whichever way he faces. */
+export function nearBed(world: World): boolean {
+  const m = world.mage;
+  return areaOf(m.area).props.some(p => {
+    if (p.use !== BED_USE) return false;
+    const s = p.solid ?? { halfW: 0, up: 0, down: 0 };
+    const dx = Math.max(p.x - s.halfW - m.x, 0, m.x - (p.x + s.halfW)), dy = Math.max(p.y - s.up - m.y, 0, m.y - (p.y + s.down));
+    return Math.hypot(dx, dy) <= REACH + REACH_RADIUS;
+  });
+}
+
+/** Called once per step by stepWorld, before every other system. */
+export function stepTime(world: World, intent: Intent, events: GameEvent[]): void {
+  const t = world.time;
+  if (intent.sleep && nearBed(world)) { endDay(world, events, 'slept'); return; }
+  if (++t.tick < STEPS_PER_MINUTE) return;
+  t.tick = 0;
+  t.minutes++;
+  if (t.minutes >= DAY_END) endDay(world, events, 'passed-out');
+}
+
+/** The night passes: close the day, then start the next one with the mage at home. */
+function endDay(world: World, events: GameEvent[], reason: 'slept' | 'passed-out'): void {
+  const t = world.time, m = world.mage, p = world.progress;
+  events.push({ type: 'day-ended', day: t.day, reason, minutes: t.minutes, gold: p.gold - t.dawnGold, xp: p.xp - t.dawnXp });
+
+  t.day++;
+  t.late = reason === 'passed-out';
+  t.minutes = t.late ? LATE_WAKE : DAY_START;
+  t.tick = 0;
+  t.dawnGold = p.gold; t.dawnXp = p.xp;
+
+  // he wakes at home, whatever he was doing and wherever he was. Sleep restores health (decided); passing out
+  // costs half the mana bar (decided)
+  const from = m.area;
+  const home = areaOf(HOME_AREA);
+  m.area = HOME_AREA;
+  const spot = freeSpot(world, home.start.x, home.start.y);
+  m.x = spot.x; m.y = spot.y;
+  m.dir = 'south'; m.state = 'idle'; m.t = 0; m.casting = null; m.castSteps = 0;
+  m.hp = m.maxHp;
+  m.mana = t.late ? Math.floor(m.maxMana / 2) : m.maxMana;
+  world.spells.shots = [];
+  if (from !== HOME_AREA) events.push({ type: 'area-changed', from, to: HOME_AREA });
+  events.push({ type: 'day-started', day: t.day, late: t.late });
+}
+
+/** The nearest spot to (x, y) in the home area where the mage can stand, in case someone is on it. */
+function freeSpot(world: World, x: number, y: number): { x: number; y: number } {
+  const area = areaOf(HOME_AREA), others = world.areas[HOME_AREA].actors, m = world.mage;
+  for (let r = 0; r <= 320; r += 8) {
+    for (let i = 0; i < (r ? 16 : 1); i++) {
+      const a = i * Math.PI / 8, px = Math.round(x + Math.cos(a) * r), py = Math.round(y + Math.sin(a) * r);
+      if (canStand(area, px, py, m.feet, others, m)) return { x: px, y: py };
+    }
+  }
+  return { x, y };
+}

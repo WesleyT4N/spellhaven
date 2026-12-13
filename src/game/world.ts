@@ -22,7 +22,7 @@ import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 1;
+export const WORLD_VERSION = 2;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -79,7 +79,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   const events: GameEvent[] = [];
   world.step++;
   // hit pause (stream E) goes here: while a hit freezes the world, return before anything moves
-  stepTime(world, events);              // B: the clock
+  stepTime(world, intent, events);      // B: the clock, sleeping and the change of day
   readRunes(world, intent, events);     // A: rune presses
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight

@@ -14,6 +14,9 @@ export interface Intent {
   quick: number | null;
   /** The saved-combination key was pressed this step. Nothing reads it yet. */
   saved: boolean;
+  /** Go to bed and sleep until morning. It only works next to a bed (see time.ts); the play scene sets it once the
+   *  player has said yes at the bed. */
+  sleep?: boolean;
 }
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */

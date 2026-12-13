@@ -2,6 +2,7 @@
 import { alive } from '../game/actors';
 import { exitAt, propAt, terrainAtPx, TILE, type Terrain } from '../game/area';
 import type { GameEvent } from '../game/events';
+import { clockText } from '../game/time';
 import { areaHere, stateHere, type World } from '../game/world';
 
 const GROUND: Record<Terrain, string> = { grass: '.', dirt: ':', cobble: '=', water: '~', forest: '%' };
@@ -37,7 +38,7 @@ const n = (v: number): string => String(Math.round(v * 10) / 10);
 export function describe(world: World): string {
   const m = world.mage;
   const hurt = stateHere(world).actors.filter(a => a.hp < a.maxHp).map(a => `${a.id} ${a.hp}/${a.maxHp}`);
-  return `step ${world.step} | ${m.area} | mage at ${n(m.x)},${n(m.y)} (tile ${n(m.x / TILE)},${n(m.y / TILE)}) facing ${m.dir}, ${m.state}`
+  return `step ${world.step} | day ${world.time.day} ${clockText(world.time.minutes)} | ${m.area} | mage at ${n(m.x)},${n(m.y)} (tile ${n(m.x / TILE)},${n(m.y / TILE)}) facing ${m.dir}, ${m.state}`
     + ` | hp ${m.hp}/${m.maxHp} mana ${m.mana}/${m.maxMana} | spell ${world.spells.selected} | ${world.spells.shots.length} shots`
     + ` | ${stateHere(world).actors.length} actors${hurt.length ? ` (hurt: ${hurt.join(', ')})` : ''} | gold ${world.progress.gold} xp ${world.progress.xp}`;
 }

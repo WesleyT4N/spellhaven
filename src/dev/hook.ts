@@ -6,7 +6,9 @@ import { newWorld, type World } from '../game/world';
 import type { GameEvent } from '../game/events';
 import { NO_UI, type UiInput } from '../scenes/controls';
 import { PlayScene } from '../scenes/play';
+import { clearSave, loadGame } from '../scenes/saving';
 import { getScene, setScene } from '../scenes/scene';
+import { TitleScene } from '../scenes/title';
 import { asciiMap, describe, formatEvent } from './ascii';
 import { parseScript, runOps } from './script';
 
@@ -47,7 +49,21 @@ export function installDevHook(): void {
     /** One step with the pause key pressed (opens the pause menu, or closes the top overlay). */
     pause(): void { dev.manual = true; play().step({ intent: { ...IDLE }, ui: { ...NO_UI, cancel: true }, pause: true, debug: false }); },
     /** One step of menu input for the top overlay: runestead.ui({ confirm: true }) or ({ tap: { x, y } }). */
-    ui(input: Partial<UiInput>): void { dev.manual = true; play().step({ intent: { ...IDLE }, ui: { ...NO_UI, ...input }, pause: false, debug: false }); },
+    ui(input: Partial<UiInput>): void {
+      dev.manual = true;
+      const s = getScene(), ui = { ...NO_UI, ...input };
+      if (s instanceof TitleScene) s.step(ui);
+      else play().step({ intent: { ...IDLE }, ui, pause: false, debug: false });
+    },
+    /** Which scene is showing. */
+    scene: (): 'title' | 'play' => getScene() instanceof TitleScene ? 'title' : 'play',
+    /** Go to the title screen without saving, with the clock stopped. */
+    title(): void { dev.manual = true; setScene(new TitleScene()); },
+    /** What the page being hidden or closed does (the play scene saves). */
+    leave(): void { getScene()?.leave?.(); },
+    /** The saved World as the game would load it, or null. */
+    saved: (): World | null => loadGame(),
+    clearSave: (): void => clearSave(),
     /** Show or hide the dev overlay (the ` key). */
     debug(): void { play().step({ intent: { ...IDLE }, ui: NO_UI, pause: false, debug: true }); },
     describe: (): string => describe(play().world),

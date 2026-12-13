@@ -5,8 +5,8 @@ import { endStep, initInput, releaseAll } from './engine/input';
 import { dev, installDevHook } from './dev/hook';
 import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
-import { PlayScene } from './scenes/play';
 import { getScene, setScene } from './scenes/scene';
+import { TitleScene } from './scenes/title';
 
 // The game draws at its own small resolution (384 game pixels tall) on an offscreen layer, which is then scaled
 // up to the window with no smoothing so the pixel art stays crisp. Text is drawn afterwards straight onto the
@@ -70,10 +70,12 @@ function frame(now: number): void {
 async function boot(): Promise<void> {
   initInput(canvas);
   window.addEventListener('resize', fit);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+  // a hidden or closing page is the player leaving: let go of the keys and let the scene save
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); getScene()?.leave?.(); } });
+  window.addEventListener('pagehide', () => getScene()?.leave?.());
   fit();
   await Promise.all([loadImages(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
-  setScene(new PlayScene());
+  setScene(new TitleScene());
   if (DEV_TOOLS) installDevHook();
   canvas.focus();
   last = performance.now();

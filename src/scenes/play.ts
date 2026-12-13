@@ -12,12 +12,18 @@ import { MONSTERS } from '../game/data/monsters';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
+import { BED_USE } from '../game/time';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
+import { drawClock, drawClockText, drawDaylight } from './day';
 import { drawHud, drawHudText } from './hud';
 import { OverlayStack } from './overlays/overlay';
+import { DaySummaryOverlay } from './overlays/daySummary';
 import { PauseOverlay } from './overlays/pause';
-import type { Scene } from './scene';
+import { SleepOverlay } from './overlays/sleep';
+import { saveGame } from './saving';
+import { setScene, type Scene } from './scene';
+import { TitleScene } from './title';
 import { kitColor, label } from './ui';
 import { drawFx, fxFromEvents } from './worldFx';
 
@@ -44,6 +50,8 @@ export class PlayScene implements Scene {
   recent: Array<{ step: number; event: GameEvent }> = [];
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
   private showDebug = false;
+  /** The player said yes at the bed: the next step's intent asks to sleep. */
+  private wantSleep = false;
 
   constructor(world: World = newWorld((Date.now() & 0x7fffffff) || 1)) { this.world = world; }
 
@@ -53,8 +61,10 @@ export class PlayScene implements Scene {
   step(controls: Controls): GameEvent[] {
     if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
     if (this.overlays.open) { this.overlays.update(controls.ui); return []; }
-    if (controls.pause) { this.overlays.push(new PauseOverlay()); return []; }
-    const events = stepWorld(this.world, controls.intent);
+    if (controls.pause) { this.overlays.push(new PauseOverlay(() => this.quit())); return []; }
+    const intent = this.wantSleep ? { ...controls.intent, sleep: true } : controls.intent;
+    this.wantSleep = false;
+    const events = stepWorld(this.world, intent);
     this.onEvents(events);
     stepFx(this.fx);
     return events;
@@ -66,6 +76,25 @@ export class PlayScene implements Scene {
     if (events.some(e => e.type === 'area-changed')) this.fx.length = 0;
     for (const event of events) this.recent.push({ step: this.world.step, event });
     if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
+    this.onDayEvents(events);
+  }
+
+  /** Day loop (stream B): the bed asks before the mage sleeps, and each new morning is saved and summed up. */
+  private onDayEvents(events: GameEvent[]): void {
+    for (const e of events) {
+      if (e.type === 'interact' && e.use === BED_USE) this.overlays.push(new SleepOverlay(this.world.time.minutes, () => { this.wantSleep = true; }));
+      if (e.type === 'day-ended') { this.fx.length = 0; this.overlays.push(new DaySummaryOverlay(e, this.world)); }
+      if (e.type === 'day-started') saveGame(this.world);
+    }
+  }
+
+  /** The page is being hidden or closed: save, so the day can be picked up where it was left. */
+  leave(): void { saveGame(this.world); }
+
+  /** Save and go back to the title screen (the pause menu's button). */
+  private quit(): void {
+    saveGame(this.world);
+    setScene(new TitleScene());
   }
 
   /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. */
@@ -92,13 +121,15 @@ export class PlayScene implements Scene {
     drawFx(c, this.fx, shots, 'front');
     if (this.showDebug) this.drawSolids(c);
     c.restore();
+    drawDaylight(c, world.time.minutes);
     drawHud(c, world);
+    drawClock(c, world);
     this.overlays.draw(c);
   }
 
   drawText(c: Ctx): void {
     if (this.overlays.open) this.overlays.drawText(c);
-    else drawHudText(c);
+    else { drawHudText(c); drawClockText(c, this.world); }
     if (this.showDebug) this.drawDebugText(c);
   }
 
