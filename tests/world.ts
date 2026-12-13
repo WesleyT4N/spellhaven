@@ -28,9 +28,9 @@ assert.equal(w.step, 1);
 
 // interact reports what is in front of him: the board, a villager, or nothing
 w = newWorld();
-assert.deepEqual(play(w, 'tp 24.5 12.2; face n; interact'), [{ type: 'interact', target: { kind: 'prop', id: 'board' }, use: 'board' }]);
+assert.deepEqual(play(w, 'tp 26.7 12.8; face n; interact'), [{ type: 'interact', target: { kind: 'prop', id: 'board' }, use: 'board' }]);
 assert.deepEqual(play(w, 'face s; interact'), []);
-assert.deepEqual(play(w, 'tp 15.7 10.8; face e; interact')[0], { type: 'interact', target: { kind: 'actor', id: 'maren' }, use: 'villager' });
+assert.deepEqual(play(w, 'tp 20.5 12.4; face e; interact')[0], { type: 'interact', target: { kind: 'actor', id: 'maren' }, use: 'villager' });
 assert.deepEqual(play(w, 'tp 5 5; interact'), []);
 
 // walking onto an exit moves him to the other area; only the area he is in is stepped, and shots do not follow
@@ -99,6 +99,6 @@ assert.throws(() => parseScript('jump 3'), /unknown command/);
 assert.throws(() => parseScript('walk sideways 3'), /not a direction/);
 assert.throws(() => parseScript('wait soon'), /expected a number/);
 assert.throws(() => parseScript('hint nonsense'), /no spell/);
-assert.match(describe(newWorld()), /^step 0 \| day 1 6:00 AM \| town \| mage at 416,416/);
+assert.match(describe(newWorld()), /^step 0 \| day 1 6:00 AM \| town \| mage at 704,512/);
 
 console.log('world ok');

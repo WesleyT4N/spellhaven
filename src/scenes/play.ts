@@ -18,7 +18,7 @@ import { VILLAGERS } from '../game/data/villagers';
 import { eventsOf, type GameEvent } from '../game/events';
 import { followFx, spawnFx, stepFx, type Fx } from '../game/fx';
 import { HIT_FEEL, isDown, liveSteps } from '../game/hitFeel';
-import { BED_USE } from '../game/time';
+import { BED_USE, HOME_AREA } from '../game/time';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
 import { drawClock, drawClockText, drawDaylight } from './day';
@@ -245,7 +245,7 @@ export class PlayScene implements Scene {
   draw(c: Ctx): void {
     const world = this.world;
     this.drawWorld(c, this.camera());
-    drawDaylight(c, world.time.minutes);
+    if (world.mage.area !== HOME_AREA) drawDaylight(c, world.time.minutes); // the tower's room is lit from inside
     if (this.fade > 0) {
       c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
       c.fillRect(0, 0, view.w, H);
@@ -264,7 +264,7 @@ export class PlayScene implements Scene {
     drawWarnings(c, world);
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
-    // things further down the screen draw later, so the mage can walk behind a hut and in front of it
+    // things further down the screen draw later, so the mage can walk behind a building and in front of it
     const order: Array<Prop | Actor> = [...areaHere(world).props, ...stateHere(world).actors, world.mage];
     order.sort((a, b) => a.y - b.y);
     for (const t of order) {

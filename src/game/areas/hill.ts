@@ -1,0 +1,76 @@
+// The tower's hill: the mage's home ground, west of the town along its lane. A clearing ringed by woods with the
+// tower in the middle, a path up to its door and a small pond. Its ground and props as data (see ../area.ts for
+// the shapes). Nothing spawns here. The layout is a stand-in.
+import { cornerAt, newArea, paint, TILE, type Area, type Prop } from '../area';
+
+export const COLS = 32;
+export const ROWS = 22;
+
+const hill: Area = newArea('hill', COLS, ROWS);
+paint(hill, 'forest', 0, 0, COLS, 3);     // woods along the north
+paint(hill, 'forest', 0, 0, 4, ROWS);     // ... the west
+paint(hill, 'forest', 0, 19, 15, ROWS);   // ... and the south-west
+paint(hill, 'forest', 27, 0, COLS, 9);    // ... and the north-east corner
+paint(hill, 'cobble', 13, 11, 20, 13);    // the apron in front of the tower
+paint(hill, 'cobble', 18, 11, 20, 17);    // the path down
+paint(hill, 'cobble', 18, 15, COLS, 17);  // ... and east, off the map to the town
+paint(hill, 'water', 7, 14, 10, 17);      // the pond
+
+const prop = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footX: number, footY: number,
+  solid?: Prop['solid'], use?: string): Prop =>
+  ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: footX, y: footY }, solid, use });
+const oak = (n: number, tx: number, ty: number): Prop => prop(`tree-${n}`, 'tree', tx, ty, 64, 80, 32, 74, { halfW: 8, up: 8, down: 2 });
+const pine = (id: string, tx: number, ty: number): Prop => prop(id, 'pine', tx, ty, 64, 96, 32, 90, { halfW: 7, up: 8, down: 2 });
+const lamp = (n: number, tx: number, ty: number): Prop => prop(`lamp-${n}`, 'lamp', tx, ty, 12, 61, 6, 59, { halfW: 4, up: 4, down: 1 });
+const fence = (n: number, tx: number, ty: number): Prop => prop(`fence-${n}`, 'fence', tx, ty, 60, 27, 30, 25, { halfW: 30, up: 4, down: 1 });
+const flowers = (n: number, tx: number, ty: number): Prop => prop(`flowers-${n}`, 'flowers', tx, ty, 24, 25, 12, 23);
+const bush = (n: number, tx: number, ty: number): Prop => prop(`bush-${n}`, 'bush', tx, ty, 32, 32, 16, 27, { halfW: 11, up: 8, down: 1 });
+const rock = (n: number, tx: number, ty: number): Prop => prop(`rock-${n}`, 'rock', tx, ty, 32, 32, 16, 27, { halfW: 13, up: 10, down: 1 });
+const stump = (n: number, tx: number, ty: number): Prop => prop(`stump-${n}`, 'stump', tx, ty, 32, 32, 16, 27, { halfW: 11, up: 9, down: 1 });
+
+/** A building's sign: the same post and hanging board everywhere, with the building's icon (scripts/signs.py). */
+const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind}`, `sign-${kind}`, tx, ty, 39, 59, 7, 57, { halfW: 3, up: 3, down: 1 });
+
+/** The tower: five tiles wide and nine tall. It blocks the ground under its walls; the door is in the middle. */
+const tower = prop('tower', 'tower', 16, 11.1, 164, 297, 82, 289, { halfW: 50, up: 44, down: 0 }, 'tower-door');
+
+/** Where to stand at the tower's door, in map pixels. */
+export const TOWER_DOOR = { x: tower.x, y: tower.y + 10 };
+
+/** A number from 0 to 1 that is always the same for the same tile, so the pines stand in the same places every time. */
+const hash = (tx: number, ty: number, salt: number): number => {
+  let h = (tx * 374761393 + ty * 668265263 + salt * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+// Pines fill the woods: one on about half of the tiles whose four corners are all forest floor, as in the forest.
+const pines: Prop[] = [];
+for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+  const deep = [[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => cornerAt(hill, tx + dx, ty + dy) === 'forest');
+  if (!deep || hash(tx, ty, 5) > 0.5) continue;
+  pines.push(pine(`pine-${tx}-${ty}`, tx + 0.5 + (hash(tx, ty, 6) - 0.5) * 0.4, Math.max(1.2, ty + 0.75 + (hash(tx, ty, 7) - 0.5) * 0.3)));
+}
+
+hill.props = [
+  ...pines,
+  tower, signOf('tower', 18, 11.7),
+  lamp(1, 13.4, 12.8), lamp(2, 20.5, 14.6),
+  flowers(1, 13.6, 11.2), flowers(2, 18.5, 11), flowers(3, 12.4, 13.6), flowers(4, 21.4, 12.4), flowers(5, 6.4, 13.6), flowers(6, 11, 16.4),
+  bush(1, 12.4, 10.2), bush(2, 19.8, 10), rock(1, 6.2, 17.6), rock(2, 23.5, 5.5), stump(1, 24.5, 19.6), stump(2, 6.5, 8),
+  oak(1, 8.5, 6.5), oak(2, 23, 8.4), oak(3, 11.5, 18.6), oak(4, 28.5, 12.5), oak(5, 21, 20.6), oak(6, 5.6, 11),
+  fence(1, 22.4, 14.6), fence(2, 24.3, 14.6), fence(3, 26.2, 14.6),
+  prop('sign-town', 'sign', 29.5, 14.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
+];
+
+// Walking off the east end of the path leads back to the town's west lane (the other half is in town.ts).
+hill.exits = [
+  // the tower's door: walking up to it leads inside (the other half is in tower.ts)
+  { id: 'to-tower', x0: tower.x - 9, y0: tower.y, x1: tower.x + 9, y1: tower.y + 8, to: 'tower', at: { x: 144, y: 232 }, dir: 'north' },
+  { id: 'to-town', x0: COLS * TILE - 14, y0: 15 * TILE, x1: COLS * TILE, y1: 17 * TILE, to: 'town', at: { x: 1.5 * TILE, y: 9 * TILE }, dir: 'east' },
+];
+
+/** On the path, below the tower. */
+hill.start = { x: 19 * TILE, y: 14 * TILE };
+
+export { hill };

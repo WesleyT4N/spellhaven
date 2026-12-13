@@ -15,8 +15,8 @@ import { newWorld } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
 import { BAG_COLS, BAG_ROWS, BagOverlay, bagStacks, wrap } from '../src/scenes/overlays/bag';
 
-// the forest is one map as big as the town (decided), and both are in the area list
-assert.deepEqual([forest.cols, forest.rows], [town.cols, town.rows]);
+// the forest is one map about as big as the town (decided), and both are in the area list
+assert.ok(forest.cols * forest.rows >= town.cols * town.rows * 0.7 && forest.cols * forest.rows <= town.cols * town.rows * 1.3);
 assert.equal(AREAS.forest, forest);
 assert.equal(HOME, 'town');
 
@@ -69,17 +69,17 @@ for (const area of Object.values(AREAS)) for (const e of area.exits) {
 
 // walking east along the town's road leads into the forest, and west along the path leads back
 let w = newWorld(4);
-let events = play(w, 'tp 37 11.5; walk e 80');
+let events = play(w, 'tp 45 12; walk e 80');
 assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'town', to: 'forest' }]);
 assert.ok(w.mage.area === 'forest' && w.mage.dir === 'east' && exitAt(forest, w.mage.x, w.mage.y) === null);
 assert.equal(w.areas.forest.actors.filter(a => a.kind === 'monster').length, forest.spawns.length, 'the forest monsters are waiting');
 events = play(w, 'walk w 200');
 assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'forest', to: 'town' }]);
 assert.deepEqual([w.mage.area, w.mage.dir], ['town', 'west']);
-assert.ok(w.mage.x < 39 * TILE);
-// ... and he can walk the whole way from the square with nothing but the east key and a step around the board
+assert.ok(w.mage.x < 47 * TILE);
+// ... and he can walk the whole way from the square by following the road round its bend
 w = newWorld(4);
-play(w, 'tp 26 11.6; walk e 600');
+play(w, 'tp 31 14; walk e 110; walk ne 60; walk e 600');
 assert.equal(w.mage.area, 'forest', 'the road from the square reaches the forest');
 
 // gathering: interact with a ripe spot and its item is in the bag

@@ -79,10 +79,9 @@ export class TitleScene implements Scene {
     c.translate(-cam.x, -cam.y);
     areaHere(this.town.world).props.forEach((p, i) => {
       if (!p.solid || p.w < 96) return;
-      const tall = p.h > 96;
       // the light: brightest at the door, flickering a little, each home in its own time
       const flicker = 0.5 + 0.05 * Math.sin(t / 23 + i * 1.9) + 0.03 * Math.sin(t / 7 + i);
-      const lights: Array<[number, number, number]> = tall ? [[p.x, p.y - 22, 54], [p.x, p.y - 84, 30]] : [[p.x + 6, p.y - 22, 56]];
+      const lights: Array<[number, number, number]> = [[p.x, p.y - 26, Math.round(p.w * 0.5)], [p.x, p.y - p.h * 0.55, Math.round(p.w * 0.3)]];
       c.globalCompositeOperation = 'lighter';
       for (const [x, y, r] of lights) {
         const g = c.createRadialGradient(x, y, 2, x, y, r);
@@ -93,13 +92,12 @@ export class TitleScene implements Scene {
         c.fillRect(x - r, y - r, r * 2, r * 2);
       }
       c.globalCompositeOperation = 'source-over';
-      if (tall) return;
       // smoke: a puff leaves the chimney now and then, rises, drifts and thins
       for (let n = 0; n < Math.ceil(PUFF_STEPS / PUFF_EVERY); n++) {
         const age = (t + i * 23 + n * PUFF_EVERY) % (Math.ceil(PUFF_STEPS / PUFF_EVERY) * PUFF_EVERY);
         if (age >= PUFF_STEPS) continue;
         const k = age / PUFF_STEPS;
-        cell(c, SMOKE, Math.min(3, Math.floor(k * 4)) * PUFF, 0, PUFF, PUFF, Math.round(p.x + 4 + k * 14 + Math.sin(age / 26 + n) * 3) - 6, Math.round(p.y - p.h + 8 - k * 40) - 6);
+        cell(c, SMOKE, Math.min(3, Math.floor(k * 4)) * PUFF, 0, PUFF, PUFF, Math.round(p.x + p.w * 0.2 + k * 14 + Math.sin(age / 26 + n) * 3) - 6, Math.round(p.y - p.h * 0.8 - k * 40) - 6);
       }
     });
     c.restore();

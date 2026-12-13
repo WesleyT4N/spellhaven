@@ -27,7 +27,7 @@ function worldOn(day: number, script = ''): World {
 const has = <T extends GameEvent['type']>(events: GameEvent[], type: T, request: string): boolean =>
   eventsOf(events, type).some(e => (e as { request?: string }).request === request);
 /** Talk to a villager twice from just below their day spot: the first talk is hello, the second is about requests. */
-const SPOT: Record<string, string> = { wick: 'tp 21.5 16.1', tobin: 'tp 7 21.1', maren: 'tp 16.5 11.4', fen: 'tp 25.6 11', isolde: 'tp 27.5 13.8' };
+const SPOT: Record<string, string> = { wick: 'tp 20.1 17.1', tobin: 'tp 7.5 23.1', maren: 'tp 21.3 13', fen: 'tp 25.4 13.8', isolde: 'tp 34.66 10.66' };
 const meet = (who: string): string => `${SPOT[who]}; face n; interact; wait 2`;
 const talk = (who: string): string => `${SPOT[who]}; face n; interact; wait 2`;
 
@@ -112,7 +112,7 @@ assert.ok(AREAS.forest.props.filter(p => p.plant === 'deadwood').length >= 3, 'e
   assert.equal(villagerMark(w, 'wick'), null);
   assert.equal(eventsOf(play(w, talk('wick')), 'talk')[0].about, 'remind');
   const gold = w.progress.gold, xp = w.progress.xp;
-  const lit = play(w, 'tp 16.5 12.65; face e; rune 1; cast; wait 80');
+  const lit = play(w, 'tp 18 15.15; face e; rune 1; cast; wait 80');
   assert.ok(has(lit, 'request-done', row.id), 'a fireball on the lantern lights it');
   assert.equal(propStage(w, 'town', 'lantern'), 1);
   assert.equal(w.progress.gold, gold + 10);
@@ -123,7 +123,7 @@ assert.ok(AREAS.forest.props.filter(p => p.plant === 'deadwood').length >= 3, 'e
   assert.deepEqual(eventsOf(thanks, 'talk').map(e => [e.line, e.about]), [[row.thanks, 'thanks']]);
   assert.equal(eventsOf(play(w, talk('wick')), 'talk')[0].request, undefined, 'then he chats again');
   // it pays once: more fire on the lantern does nothing
-  const again = play(w, 'tp 16.5 12.65; face e; cast; wait 80');
+  const again = play(w, 'tp 18 15.15; face e; cast; wait 80');
   assert.ok(!has(again, 'request-done', row.id) && w.progress.gold === gold + 10);
 }
 
@@ -131,14 +131,14 @@ assert.ok(AREAS.forest.props.filter(p => p.plant === 'deadwood').length >= 3, 'e
 {
   const w = worldOn(2);
   // Sprinkle wets the plot in front of him
-  const one = play(w, 'tp 4.5 20.6; face n; rune 2; cast; wait 60');
+  const one = play(w, 'tp 5 22.6; face n; rune 2; cast; wait 60');
   assert.deepEqual(eventsOf(one, 'request-progress').map(e => [e.request, e.done, e.of]), [['tobin-plots', 1, 6]]);
   assert.ok(has(one, 'request-taken', 'tobin-plots'), 'making a start takes a board request');
   assert.equal(propStage(w, 'town', 'plot-1'), 1);
   assert.equal(propStage(w, 'town', 'plot-2'), 0);
   assert.deepEqual(requestProgress(w, 'tobin-plots'), { done: 1, of: 6 });
   // Mist (water + wind) from the middle of the field reaches the rest
-  const rest = play(w, 'tp 6 20.35; rune 2; rune 4; cast; wait 60');
+  const rest = play(w, 'tp 6.5 22.35; rune 2; rune 4; cast; wait 60');
   assert.ok(has(rest, 'request-done', 'tobin-plots'), 'one wide spell waters the rest');
   for (let n = 1; n <= 6; n++) assert.equal(propStage(w, 'town', `plot-${n}`), 1);
   assert.equal(countItem(w.bag, 'turnip'), 3, 'Tobin pays in turnips too');
@@ -149,7 +149,7 @@ assert.ok(AREAS.forest.props.filter(p => p.plant === 'deadwood').length >= 3, 'e
 {
   const w = worldOn(2);
   assert.equal(propStage(w, 'town', 'hearth'), 1);
-  const done = play(w, 'tp 13.9 10.5; face n; rune 1; cast; wait 80');
+  const done = play(w, 'tp 18.6 12.7; face n; rune 1; cast; wait 80');
   assert.ok(has(done, 'request-done', 'maren-hearth'));
   assert.equal(propStage(w, 'town', 'hearth'), 0, 'the hearth burns again');
   assert.equal(countItem(w.bag, 'stew'), 1);
@@ -173,13 +173,13 @@ assert.ok(AREAS.forest.props.filter(p => p.plant === 'deadwood').length >= 3, 'e
 for (const [name, runes] of [['wind', 'rune 4'], ['water', 'rune 2']] as const) {
   const w = worldOn(3, `${meet('tobin')}; ${talk('tobin')}`);
   assert.equal(propStage(w, 'town', 'cabbages'), 1, 'beetles on the cabbages');
-  const done = play(w, `tp 10 21.5; face n; ${runes}; cast; wait 60`);
+  const done = play(w, `tp 10 25.1; face n; ${runes}; cast; wait 60`);
   assert.ok(has(done, 'request-done', 'tobin-beetles'), `${name} clears the beetles`);
   assert.equal(propStage(w, 'town', 'cabbages'), 0);
 }
 {
   const w = worldOn(3, `${meet('tobin')}; ${talk('tobin')}`);
-  const burnt = play(w, 'tp 10 21.6; face n; rune 1; cast; wait 80');
+  const burnt = play(w, 'tp 10 25.2; face n; rune 1; cast; wait 80');
   assert.deepEqual(eventsOf(burnt, 'request-failed').map(e => [e.request, e.reason]), [['tobin-beetles', 'spoiled']]);
   assert.equal(status(w, 'tobin-beetles'), 'failed');
   assert.equal(propStage(w, 'town', 'cabbages'), 2, 'burnt cabbages');
@@ -188,7 +188,7 @@ for (const [name, runes] of [['wind', 'rune 4'], ['water', 'rune 2']] as const) 
   assert.equal(villagerMark(w, 'tobin'), 'thanks');
   assert.deepEqual(eventsOf(play(w, talk('tobin')), 'talk').map(e => [e.line, e.about]), [[requestRow('tobin-beetles')!.spoil!.line, 'sorry']]);
   // a failed request stays failed
-  play(w, 'tp 10 21.5; face n; rune 4; cast; wait 60');
+  play(w, 'tp 10 25.1; face n; rune 4; cast; wait 60');
   assert.equal(status(w, 'tobin-beetles'), 'failed');
 }
 
@@ -204,7 +204,7 @@ for (const [name, runes] of [['wind', 'rune 4'], ['water', 'rune 2']] as const) 
 }
 
 // --- request 6: the forge, by fire and wind (in one spell or two) or by three fires -----------------------------
-const FORGE = 'tp 29.4 14.8; face n';
+const FORGE = 'tp 32.2 11.5; face n';
 {
   const w = worldOn(4);
   assert.ok(has(play(w, `${FORGE}; rune 1; rune 4; cast; wait 60`), 'request-done', 'isolde-forge'), 'Flame Gust heats the forge');
@@ -225,7 +225,7 @@ const FORGE = 'tp 29.4 14.8; face n';
 
 // --- request 7: the fallen tree, burned, shifted or shoved -------------------------------------------------------
 const tree = (w: World) => w.areas.town.actors.find(a => a.id === 'fallen-tree');
-const TREE = 'tp 31.5 12.6; face n';
+const TREE = 'tp 36 14.6; face n';
 {
   const w = worldOn(4);
   const t = tree(w)!;
@@ -259,7 +259,7 @@ for (const [name, runes] of [['earth', 'rune 3'], ['wind', 'rune 4']] as const) 
   assert.equal(status(w, 'wick-cat'), 'open');
   assert.ok(w.requests.byId['wick-cat'].taken, 'he asked about the cat once the lantern was asked');
   assert.deepEqual([propStage(w, 'town', 'cat-roof'), propStage(w, 'town', 'cat-ground')], [1, 1], 'the cat is on the roof');
-  assert.ok(has(play(w, `tp 16.5 10; face n; ${runes}; cast; wait 60`), 'request-done', 'wick-cat'), `${name} gets her down`);
+  assert.ok(has(play(w, `tp 24.1 11.9; face n; ${runes}; cast; wait 60`), 'request-done', 'wick-cat'), `${name} gets her down`);
   assert.deepEqual([propStage(w, 'town', 'cat-roof'), propStage(w, 'town', 'cat-ground')], [0, 0], 'and she is back by the door');
   assert.equal(hearts(w, 'wick'), 2, 'the cat is worth two hearts');
 }
@@ -300,7 +300,7 @@ for (const [name, runes] of [['earth', 'rune 3'], ['wind', 'rune 4']] as const) 
   assert.ok(!has(play(w, 'take maren-hearth'), 'request-taken', 'maren-hearth'), 'taking it twice does nothing');
   assert.ok(!has(play(w, 'take fen-wards'), 'request-taken', 'fen-wards'), 'a request that is not open cannot be taken');
   // the board is reached with the interact key (the scene opens the board screen on this)
-  assert.ok(eventsOf(play(w, 'tp 24.5 12.1; face n; interact'), 'interact').some(e => e.use === 'board'));
+  assert.ok(eventsOf(play(w, 'tp 26.7 12.7; face n; interact'), 'interact').some(e => e.use === 'board'));
   // the hearth request is open on days 2 and 3 and runs out on the morning of day 4
   const row = requestRow('maren-hearth')!;
   assert.equal(lastDay(row, w.requests.byId[row.id]), 3);
@@ -331,7 +331,7 @@ for (const [name, runes] of [['earth', 'rune 3'], ['wind', 'rune 4']] as const) 
 }
 // a world with requests in every state is still plain data
 {
-  const w = worldOn(4, 'take maren-tree; tp 31.5 12.6; face n; rune 3; cast; wait 60');
+  const w = worldOn(4, 'take maren-tree; tp 36 14.6; face n; rune 3; cast; wait 60');
   assert.deepEqual(JSON.parse(JSON.stringify(w)), w);
   assert.equal(w.version, WORLD_VERSION);
 }
