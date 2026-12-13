@@ -6,7 +6,7 @@
 // stick (engine/input.ts). tests/touch.ts checks that on every screen shape.
 import { H, view } from '../engine/gfx';
 
-export type TouchButtonId = 'cast' | 'dodge' | 'saved' | 'use' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire';
+export type TouchButtonId = 'cast' | 'dodge' | 'use' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire';
 
 export interface TouchButton {
   id: TouchButtonId;
@@ -20,10 +20,10 @@ export interface TouchButton {
 
 /** How far beyond its edge a button still counts as touched, in game pixels. */
 export const TOUCH_SLOP = 6;
-/** The four rune buttons sit on an arc this far from the middle of the cast button; dodge, saved and use on a wider one. */
+/** The four rune buttons sit on an arc this far from the middle of the cast button; dodge and use on a wider one. */
 const RUNE_ARC = 74, OUTER_ARC = 123;
 /** Where on its arc each button sits, in degrees (180 is straight left of the cast button, 270 straight up). */
-const RUNE_AT = [171, 206, 241, 276], DODGE_AT = 187, SAVED_AT = 223, USE_AT = 257;
+const RUNE_AT = [171, 206, 241, 276], DODGE_AT = 187, USE_AT = 257;
 
 /** Every touch button, for the screen as it is now. */
 export function touchButtons(): TouchButton[] {
@@ -35,7 +35,6 @@ export function touchButtons(): TouchButton[] {
     button('cast', 'touch_cast', { x: cx, y: cy }, 30),
     ...RUNE_AT.map((deg, i) => button(`rune${i}` as TouchButtonId, 'touch_rune', on(RUNE_ARC, deg), 19)),
     button('dodge', 'touch_dodge', on(OUTER_ARC, DODGE_AT), 22),
-    button('saved', 'touch_saved', on(OUTER_ARC, SAVED_AT), 17),
     button('use', 'touch_use', on(OUTER_ARC, USE_AT), 19),
     // the menus, top right
     button('pause', 'touch_pause', { x: view.w - 24, y: 24 }, 15),

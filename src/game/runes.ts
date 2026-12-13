@@ -44,30 +44,6 @@ export function readRunes(world: World, intent: Intent, events: GameEvent[]): vo
 }
 
 /**
- * The saved combination, the one-press way to cast a spell the player uses often. `intent.save` keeps the
- * combination that is loaded (cast already or not) as the saved one, replacing the last. `intent.saved` loads
- * the saved runes as a fresh combination, exactly as if they had just been pressed one by one. Returns true when
- * it did, and the World then casts in the same step (world.ts), so one press does the work of two or three.
- * Nothing is kept from an empty combination, and nothing is loaded when none is kept: both say so with
- * 'combo-missing'.
- */
-export function readSaved(world: World, intent: Intent, events: GameEvent[]): boolean {
-  const s = world.spells;
-  if (intent.save) {
-    if (s.combo.length && spellFor(s.combo)) {
-      s.saved = [...s.combo];
-      events.push({ type: 'combo-saved', combo: [...s.saved] });
-    } else events.push({ type: 'combo-missing', reason: 'nothing-loaded' });
-  }
-  if (!intent.saved) return false;
-  if (!s.saved.length) { events.push({ type: 'combo-missing', reason: 'nothing-saved' }); return false; }
-  s.combo = [...s.saved];
-  s.spent = false;
-  events.push({ type: 'combo-recalled', combo: [...s.combo] });
-  return true;
-}
-
-/**
  * Cast was pressed. Returns the spell to start casting, with its mana already spent, or null if it fizzled.
  * The combination stays loaded after a cast, so cast can be pressed again to repeat the spell.
  */

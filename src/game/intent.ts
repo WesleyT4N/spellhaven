@@ -14,11 +14,9 @@ export interface Intent {
   interact: boolean;
   /** A quick-item slot pressed this step (0 or 1), or null. Nothing reads it yet. */
   quick: number | null;
-  /** The saved combination was asked for this step: its runes are loaded and cast at once (runes.ts). */
+  /** The saved-combination key was pressed this step. Nothing reads it yet. */
   saved: boolean;
-  /** Keep the combination that is loaded as the saved one (runes.ts). */
-  save: boolean;
 }
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */
-export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, rune: null, interact: false, quick: null, saved: false, save: false });
+export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, rune: null, interact: false, quick: null, saved: false });

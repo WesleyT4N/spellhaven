@@ -7,8 +7,6 @@
 //   cast                 press cast
 //   dodge                press dodge (the dodge step)
 //   rune <n>             press rune key n (1 to 4)
-//   saved                press the saved combination (loads it and casts)
-//   save                 keep the loaded combination as the saved one (a long press of the same key)
 //   interact             press interact
 //   face <dir>           turn the mage without moving (an edit, not a key)
 //   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
@@ -65,8 +63,6 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'dodge') press({ dodge: true });
     else if (cmd === 'rune') press({ rune: num(a, line) - 1 });
     else if (cmd === 'interact') press({ interact: true });
-    else if (cmd === 'saved') press({ saved: true });
-    else if (cmd === 'save') press({ save: true });
     else if (cmd === 'face') { const d = dir(a, line); ops.push({ kind: 'edit', run: w => { w.mage.dir = d; } }); }
     else if (cmd === 'tp') {
       const x = num(a, line) * TILE, y = num(b, line) * TILE;
@@ -91,7 +87,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
     else if (cmd === 'xp') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.xp += n; } }); }
     else if (cmd === 'hint') { const id = a ?? ''; spellRow(id); ops.push({ kind: 'edit', run: w => { giveHint(w, [], id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, saved, save, interact, face, tp, calm, area, day, mana, xp, hint, set)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, face, tp, calm, area, day, mana, xp, hint, set)`);
   }
   return ops;
 }

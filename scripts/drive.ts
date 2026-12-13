@@ -16,8 +16,7 @@
 //   tap <x> <y>      tap a point of the screen, in game pixels
 //   touch <x> <y> [steps]   a real finger on the screen at a point (game pixels), held for some steps (1 if not
 //                    given), then lifted. The first one also brings up the touch buttons
-//   press <button> [steps]  the same on a touch button: cast, dodge, saved, use, rune0 to rune3, pause, bag, grimoire.
-//                    `press saved 30` is the long press that saves
+//   press <button> [steps]  the same on a touch button: cast, dodge, use, rune0 to rune3, pause, bag, grimoire
 //   stick <dir> <steps>     push the touch walk stick a direction (n, ne, e ...) for some steps
 //   live <n>         let n steps pass with the real input path running (after a touch, where `wait` would do too)
 //   debug            toggle the dev overlay (collision boxes, state, recent events)

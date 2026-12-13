@@ -186,20 +186,6 @@ try {
   await press('dodge');
   await until(w => w.mage.state === 'dodge');
   await rested();
-  // holding the saved button keeps the combination and does not cast; a tap then casts it over whatever is loaded
-  before = await charges();
-  await send('pointerdown', at('saved').x, at('saved').y);
-  await until(w => w.spells.saved.join() === 'earth,fire');
-  await send('pointerup', at('saved').x, at('saved').y);
-  await frames(6);
-  assert.equal(await charges(), before, 'letting go after a long press did not cast');
-  assert.ok((await game.hook(r => r.toasts())).includes('Spell saved.'));
-  await press('rune1');
-  await until(w => w.spells.combo.join() === 'water');
-  await game.page.evaluate(() => { (window as any).runestead.world.mage.mana = 100; });
-  await press('saved');
-  await until(w => w.mage.state === 'cast' && w.mage.casting === 'magma' && w.spells.combo.join() === 'earth,fire');
-  await rested();
   // the stick walks while another finger presses a button
   const stickX0 = await world(w => w.mage.x);
   await send('pointerdown', 70, 300, 8);

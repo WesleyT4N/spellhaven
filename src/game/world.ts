@@ -17,13 +17,13 @@ import { newMonsters, placeMonsters, stepMonsters, type MonstersState } from './
 import { newProgress, type Progress } from './progress';
 import { newRequests, stepRequests, type RequestsState } from './requests';
 import { newRng, type Rng } from './rng';
-import { newSpells, readRunes, readSaved, stepSpells, type SpellsState } from './spells';
+import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
 import { newTime, stepTime, type TimeState } from './time';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 5;
+export const WORLD_VERSION = 4;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -84,7 +84,6 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   intent = live;
   stepTime(world, events);              // B: the clock
   readRunes(world, intent, events);     // A: rune presses
-  if (readSaved(world, intent, events)) intent = { ...intent, cast: true }; // J: the saved combination, loaded and cast
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
   stepVillagers(world, events);         // C

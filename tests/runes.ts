@@ -16,7 +16,7 @@ const cast = (events: GameEvent[]): string[] => eventsOf(events, 'spell-cast').m
 
 // a new mage has pressed nothing, knows no spells, and has three runes: wind is locked
 let w = newWorld();
-assert.deepEqual(w.spells, { combo: [], spent: false, known: [], hinted: [], saved: [], shots: [] });
+assert.deepEqual(w.spells, { combo: [], spent: false, known: [], hinted: [], shots: [] });
 assert.deepEqual(RUNES.map(r => r.id), ['fire', 'water', 'earth', 'wind']);
 assert.deepEqual(play(w, 'rune 4'), [{ type: 'rune-locked', rune: 'wind' }]);
 assert.deepEqual(w.spells.combo, []);
@@ -153,34 +153,6 @@ imp.x = well.x - well.solid!.halfW - imp.feet.halfW; imp.y = well.y - 2;
 w.mage.x = imp.x - 30; w.mage.y = imp.y;
 play(w, 'mana 100; face e; cast; wait 30');
 assert.equal(imp.x, well.x - well.solid!.halfW - imp.feet.halfW);
-
-// the saved combination. With nothing kept, asking for it says so and casts nothing; nothing loaded, nothing to keep
-w = newWorld();
-assert.deepEqual(play(w, 'saved'), [{ type: 'combo-missing', reason: 'nothing-saved' }]);
-assert.deepEqual(play(w, 'save'), [{ type: 'combo-missing', reason: 'nothing-loaded' }]);
-assert.deepEqual(w.spells.saved, []);
-// keeping a combination leaves it loaded, and it can be kept before or after it is cast
-assert.deepEqual(types(play(w, 'rune 1; rune 2; save')), ['rune-pressed', 'rune-pressed', 'combo-saved']);
-assert.deepEqual([w.spells.saved, w.spells.combo, w.spells.spent], [['fire', 'water'], ['fire', 'water'], false]);
-// one press loads it over whatever was half pressed and casts it in the same step
-const steam = spellFor(['fire', 'water'])!;
-events = play(w, 'rune 3; saved');
-assert.deepEqual(types(events), ['rune-pressed', 'combo-recalled', 'cast-start']);
-assert.equal(eventsOf(events, 'cast-start')[0].spell, steam.id);
-assert.deepEqual([w.spells.combo, w.spells.spent, w.mage.mana], [['fire', 'water'], true, 100 - steam.mana]);
-assert.deepEqual(cast(play(w, `wait ${steam.castSteps}`)), [steam.id]);
-// it is pressed again and again without touching a rune, and a new save replaces it
-assert.deepEqual(cast(play(w, `saved; wait ${steam.castSteps}`)), [steam.id]);
-play(w, 'rune 3; save');
-assert.deepEqual(w.spells.saved, ['earth']);
-assert.deepEqual(cast(play(w, `mana 100; saved; wait 60`)), [spellFor(['earth'])!.id]);
-// pressed mid-dodge it waits for the dodge to end, as cast does; without the mana it fizzles and stays kept
-events = play(w, 'mana 100; dodge; wait 3; saved; wait 60');
-assert.deepEqual(cast(events), [spellFor(['earth'])!.id]);
-assert.equal(eventsOf(play(w, 'mana 0; saved'), 'spell-fizzled')[0].reason, 'mana');
-assert.deepEqual(w.spells.saved, ['earth']);
-// and it is part of the World, so a save file keeps it
-assert.deepEqual((JSON.parse(JSON.stringify(w)) as typeof w).spells.saved, ['earth']);
 
 // mana trickles back, one point at a time, and stops at the top of the bar
 w = newWorld();
