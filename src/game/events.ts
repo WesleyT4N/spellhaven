@@ -42,6 +42,7 @@ export type GameEvent =
   | { type: 'granted'; reward: Reward }
   // runes and spells (stream A)
   | { type: 'rune-pressed'; rune: string; combo: string[] }
+  | { type: 'combo-cleared' }
   | { type: 'rune-locked'; rune: string }
   | { type: 'rune-unlocked'; rune: string }
   | { type: 'spell-fizzled'; actor: string; reason: FizzleReason; combo: string[]; x: number; y: number }

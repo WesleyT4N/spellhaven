@@ -15,6 +15,7 @@ export const ACTIONS = [
   { id: 'rune2', name: 'Earth rune', keys: ['KeyO'] },
   { id: 'rune3', name: 'Wind rune', keys: ['KeyP'] },
   { id: 'cast', name: 'Cast', keys: ['KeyK', 'Space'] },
+  { id: 'clear', name: 'Clear runes', keys: ['KeyH'] },
   { id: 'interact', name: 'Use and talk', keys: ['KeyJ'] },
   { id: 'dodge', name: 'Dodge', keys: ['ShiftLeft', 'ShiftRight'] },
   { id: 'lock', name: 'Aim lock', keys: ['KeyL'] },

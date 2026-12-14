@@ -15,6 +15,7 @@
     "title": "python3 scripts/title.py",
     "hitfx": "python3 scripts/hitfx.py",
     "lockart": "python3 scripts/lockart.py",
+    "touchart": "python3 scripts/touchart.py",
     "signs": "python3 scripts/signs.py",
     "requestart": "python3 scripts/requestart.py",
     "icons": "python3 scripts/icons.py",
