@@ -32,6 +32,12 @@ export function sprite(c: Ctx, path: string, x: number, y: number): void {
   if (d) c.drawImage(d.img, Math.round(x) - d.pad, Math.round(y) - d.pad);
 }
 
+/** Draw a whole image asset with its middle at (x, y). */
+export function spriteCentred(c: Ctx, path: string, x: number, y: number): void {
+  const d = drawable(path);
+  if (d) c.drawImage(d.img, Math.round(x - d.width / 2) - d.pad, Math.round(y - d.height / 2) - d.pad);
+}
+
 /** Draw one cell of a sheet asset. An inked sheet's outlines stay inside each cell. */
 export function cell(c: Ctx, path: string, sx: number, sy: number, w: number, h: number, x: number, y: number): void {
   const d = drawable(path);
