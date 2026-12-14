@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at a2c48cb (2026-12-14).
+How the game is put together, one section per system. Describes `main` at 3037c69 (2026-12-14).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
