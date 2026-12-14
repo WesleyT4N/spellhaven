@@ -4,7 +4,8 @@
 // "characters/mage/walk.png".
 //
 // Sprites named by assets/ink.json also get an inked copy with a dark outline around them (inkImages); the drawing
-// helpers in gfx.ts ask for a `drawable`, which is that copy when there is one.
+// helpers in gfx.ts ask for a `drawable`, which is that copy. A copy is made the first time its sprite is drawn,
+// and the rest are made a few at a time in the background after boot, so opening the page does not wait for them.
 //
 // In Node (tests) nothing is registered: every lookup comes back empty and nothing draws.
 import { inkOutline, inkStyle, inks, type InkRule } from './ink';
@@ -60,36 +61,72 @@ export interface Drawable { img: CanvasImageSource; pad: number; width: number; 
 const INK_PAD = 1;
 const inked = new Map<string, Drawable>();
 let inkOn = true;
+/** The rule in force, and the images it names that have no inked copy yet. */
+let inkRule: InkRule | undefined;
+let inkQueue: string[] = [];
+/** One canvas the art is read back from, whatever its size. The copies themselves are ordinary canvases. */
+let scratch: { cv: HTMLCanvasElement; g: CanvasRenderingContext2D } | null = null;
+/** How long one sitting of inking in the background may take, in milliseconds, and the wait before the next. */
+const INK_SLICE_MS = 4, INK_REST_MS = 16;
+
+/** Make the inked copy of one loaded image: the art on a canvas one pixel bigger on every side, with the outline around it. */
+function inkOne(path: string, rule: InkRule): Drawable | undefined {
+  const img = images.get(path);
+  if (!img) return undefined;
+  const w = img.width + INK_PAD * 2, h = img.height + INK_PAD * 2;
+  if (!scratch) {
+    const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+    if (!g) return undefined;
+    scratch = { cv, g };
+  }
+  // setting the size also wipes it
+  scratch.cv.width = w; scratch.cv.height = h;
+  scratch.g.drawImage(img, INK_PAD, INK_PAD);
+  const px = scratch.g.getImageData(0, 0, w, h);
+  inkOutline(px.data, w, h, inkStyle(rule, path));
+  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = cv.getContext('2d');
+  if (!g) return undefined;
+  g.putImageData(px, 0, 0);
+  const d = { img: cv, pad: INK_PAD, width: img.width, height: img.height };
+  inked.set(path, d);
+  return d;
+}
+
+/** Ink a few of the images still waiting, then come back for the rest: the page never stops for the whole job. */
+function inkSome(): void {
+  const rule = inkRule, until = performance.now() + INK_SLICE_MS;
+  while (rule && inkQueue.length && performance.now() < until) {
+    const path = inkQueue.pop()!;
+    if (!inked.has(path)) inkOne(path, rule);
+  }
+  if (inkQueue.length) setTimeout(inkSome, INK_REST_MS);
+}
 
 /**
- * Make the inked copy of every loaded image a rule names (after loadImages): the art on a canvas one pixel
- * bigger on every side, with the outline drawn around it. Calling it again replaces the copies.
+ * Set the rule for inked copies (after loadImages). Nothing waits for them: an image is inked the first time it
+ * is drawn, and the rest are inked a few at a time between frames, so they are ready before they are needed.
+ * Calling it again throws the copies away and starts over with the new rule.
  */
 export function inkImages(rule: InkRule | undefined): void {
   inked.clear();
-  if (!rule || typeof document === 'undefined') return;
-  for (const [path, img] of images) {
-    if (!inks(rule, path)) continue;
-    const w = img.width + INK_PAD * 2, h = img.height + INK_PAD * 2;
-    const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
-    const g = cv.getContext('2d', { willReadFrequently: true });
-    if (!g) continue;
-    g.drawImage(img, INK_PAD, INK_PAD);
-    const px = g.getImageData(0, 0, w, h);
-    inkOutline(px.data, w, h, inkStyle(rule, path));
-    g.putImageData(px, 0, 0);
-    inked.set(path, { img: cv, pad: INK_PAD, width: img.width, height: img.height });
-  }
+  inkQueue = [];
+  inkRule = typeof document === 'undefined' ? undefined : rule;
+  if (!inkRule) return;
+  for (const path of images.keys()) if (inks(inkRule, path)) inkQueue.push(path);
+  setTimeout(inkSome, INK_REST_MS);
 }
 
 /** Turn the inked copies on or off (the asset lab's before and after). */
 export function setInk(on: boolean): void { inkOn = on; }
 export const inkIsOn = (): boolean => inkOn;
 
-/** What to draw for an image asset: its inked copy when it has one and ink is on, otherwise the file itself. */
+/** What to draw for an image asset: its inked copy when a rule names it and ink is on, otherwise the file itself. */
 export function drawable(path: string): Drawable | null {
-  const ink = inkOn ? inked.get(path) : undefined;
-  if (ink) return ink;
+  if (inkOn && inkRule) {
+    const ink = inked.get(path) ?? (inks(inkRule, path) ? inkOne(path, inkRule) : undefined);
+    if (ink) return ink;
+  }
   const img = images.get(path);
   return img ? { img, pad: 0, width: img.width, height: img.height } : null;
 }

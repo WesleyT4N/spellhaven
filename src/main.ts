@@ -39,6 +39,7 @@ function fit(): void {
   const backW = Math.max(1, Math.round(cw * dpr)), backH = Math.max(1, Math.round(ch * dpr));
   if (canvas.width !== backW || canvas.height !== backH) { canvas.width = backW; canvas.height = backH; }
   scale = canvas.width / view.w;
+  stale = true; // resizing a canvas wipes it
 }
 
 function draw(): void {
@@ -58,18 +59,28 @@ function draw(): void {
 // Fixed steps: the game advances STEP_HZ times a second however fast the screen refreshes.
 const STEP_MS = 1000 / STEP_HZ;
 let last = 0, owed = 0;
+/** The screen is out of date: nothing has been drawn yet, or the window changed shape. */
+let stale = true;
 function frame(now: number): void {
   // after a pause (tab in the background) don't try to catch up on the time missed
   owed += Math.min(100, now - last);
   last = now;
+  let stepped = false;
   while (owed >= STEP_MS) {
     // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
     if (!(DEV_TOOLS && dev.manual)) getScene()?.update();
     endStep();
     owed -= STEP_MS;
+    stepped = true;
   }
-  feelFrame(now);
-  draw();
+  // A screen that refreshes faster than the game steps (120 Hz against 60) asks for frames in which nothing has
+  // moved: those are not drawn again. With the clock stopped the dev hook steps the game between frames, so
+  // every frame is drawn.
+  if (stepped || stale || (DEV_TOOLS && dev.manual)) {
+    feelFrame(now);
+    draw();
+    stale = false;
+  }
   requestAnimationFrame(frame);
 }
 

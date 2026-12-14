@@ -1,12 +1,11 @@
 // The play scene: the area the mage is in, drawn with a camera that follows him, under the HUD and any open
 // overlays. It owns the World and is the only thing that steps it. Each step it reads the controls, steps the
 // World (unless an overlay is open), and turns the events that come back into effects and sounds.
-import { cell, sprite, spriteCentred, view, H, TILE, type Ctx } from '../engine/gfx';
+import { sprite, view, H, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import { vecOf, type Actor } from '../game/actors';
 import { areaH, areaW, type Prop } from '../game/area';
-import { decalAt, groundLayers, stonesAt } from '../game/ground';
 import { ripe } from '../game/bag';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
@@ -26,6 +25,7 @@ import { readControls, type Controls } from './controls';
 import { clearShown, mainButtonUse } from './touch';
 import { drawClock, drawClockText, drawDaylight } from './day';
 import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, drawSlowed, drawWard, wardsStanding } from './defenseView';
+import { GroundCache } from './groundView';
 import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
@@ -82,6 +82,8 @@ export class PlayScene implements Scene {
   recent: Array<{ step: number; event: GameEvent }> = [];
   /** The layer each frame's ground shadows are gathered on (looks only). */
   private shadows = new ShadowLayer();
+  /** The ground of the area he is in, drawn once and kept (looks only). */
+  private ground = new GroundCache();
   private showDebug = false;
   /** Draw the dev boxes (devBoxes.ts) without the dev overlay's text: the asset lab's test ground sets it. */
   showBoxes = false;
@@ -341,23 +343,9 @@ export class PlayScene implements Scene {
     for (const p of [...area.props].sort((a, b) => a.y - b.y)) sprite(c, this.propSprite(p), p.x - p.foot.x, p.y - p.foot.y);
   }
 
-  /** The ground under a w by h window whose top-left corner is at `cam`: each tile's layers, then the details. */
+  /** The ground under a w by h window whose top-left corner is at `cam`, from the picture kept of the area's ground (groundView.ts). */
   private drawGround(c: Ctx, cam: { x: number; y: number }, w: number, h: number): void {
-    const area = areaHere(this.world);
-    const x0 = Math.max(0, Math.floor(cam.x / TILE)), x1 = Math.min(area.cols - 1, Math.floor((cam.x + w) / TILE));
-    const y0 = Math.max(0, Math.floor(cam.y / TILE)), y1 = Math.min(area.rows - 1, Math.floor((cam.y + h) / TILE));
-    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      for (const l of groundLayers(area, tx, ty)) cell(c, l.sheet, l.sx, l.sy, TILE, TILE, tx * TILE, ty * TILE);
-    }
-    // which paving stones are cream, a tile further out because a stone may reach into the tile before it
-    for (let ty = y0; ty <= Math.min(area.rows - 1, y1 + 1); ty++) for (let tx = x0; tx <= Math.min(area.cols - 1, x1 + 1); tx++) {
-      for (const s of stonesAt(area, tx, ty)) cell(c, s.sheet, s.sx, 0, s.w, s.h, s.x, s.y);
-    }
-    // the small details go on afterwards, because one may reach over the edge of its tile (so look a tile further out)
-    for (let ty = Math.max(0, y0 - 1); ty <= Math.min(area.rows - 1, y1 + 1); ty++) for (let tx = Math.max(0, x0 - 1); tx <= Math.min(area.cols - 1, x1 + 1); tx++) {
-      const d = decalAt(area, tx, ty);
-      if (d) spriteCentred(c, d.sprite, d.x, d.y);
-    }
+    this.ground.draw(c, areaHere(this.world), cam, w, h);
   }
 
   /**
