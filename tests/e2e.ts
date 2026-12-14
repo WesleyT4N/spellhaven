@@ -31,7 +31,8 @@ try {
   const browser = await game.hook(r => JSON.stringify(r.world));
   assert.deepEqual(JSON.parse(browser), JSON.parse(JSON.stringify(node)), 'the browser and Node agree');
   assert.equal(await game.hook(r => r.describe()), describe(node));
-  assert.ok(node.areas.town.actors.some(a => a.hp < a.maxHp), 'the script hurt a monster');
+  // the fireball hurts a monster and the great fireball, aimed at it by the aim assist, finishes it
+  assert.ok(!node.areas.town.actors.some(a => a.id === 'town:edge-2'), 'the script killed a monster');
   // the script ended by reading the board in the square: the request board is open over the world
   assert.equal(await game.hook(r => r.overlays()), 1, 'using the board opens the request board');
   await game.run('shot board; ui cancel');

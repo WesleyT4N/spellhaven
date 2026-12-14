@@ -10,6 +10,7 @@ import { monsterRow } from '../game/data/monsters';
 import type { GameEvent } from '../game/events';
 import { EFFECTS, spawnFx, type EffectName, type Fx } from '../game/fx';
 import { MONSTER, spitAt } from '../game/monsters';
+import { lockTarget } from '../game/mage';
 import { stateHere, type World } from '../game/world';
 import type { HitFeelView } from './hitFeelView';
 import { kitColor } from './ui';
@@ -41,6 +42,12 @@ export function drawWarnings(c: Ctx, world: World): void {
     const at = spitAt(p);
     frame(c, 'spore-shadow', 0, at.x, at.y);
   }
+}
+
+/** Under the characters: the turning ring under the actor the mage is locked onto. */
+export function drawLock(c: Ctx, world: World): void {
+  const o = lockTarget(world);
+  if (o) frame(c, 'lock-on', world.step, o.x, o.y);
 }
 
 /** Over the characters: globs in the air, on an arc from the Capling to the marked spot. */

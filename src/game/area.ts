@@ -8,7 +8,7 @@
 // Which pictures a tile is drawn with, and the small details scattered over the ground, are worked out in
 // ground.ts. Roads and patches are laid with `stroke`, `blob` and `patch` below, which wobble their edges so
 // nothing on a map is a ruler-straight box; `paint` fills an exact block.
-import { alive, type Actor, type Dir, type Feet } from './actors';
+import { alive, hurtBox, type Actor, type Dir, type Feet } from './actors';
 
 export const TILE = 32;
 
@@ -190,11 +190,12 @@ export const offMap = (a: Area, x: number, y: number): boolean => x < 0 || y < 0
 /** Does a spell flying through the air stop at (x, y)? Solid props and the map edge stop it; water does not. */
 export const blocksShot = (a: Area, x: number, y: number): boolean => offMap(a, x, y) || propAt(a, x, y) !== null;
 
-/** The living actor whose feet are within `pad` pixels of (x, y), if any (`skip` is never returned). */
+/** The living actor whose hurt box (a monster's body, anyone else's feet) is within `pad` pixels of (x, y), if any (`skip` is never returned). */
 export function actorAt(actors: readonly Actor[], x: number, y: number, pad: number, skip?: string): Actor | null {
   for (const o of actors) {
     if (o.id === skip || !alive(o)) continue;
-    if (Math.abs(x - o.x) < o.feet.halfW + pad && Math.abs(y - o.y) < o.feet.halfD + pad) return o;
+    const b = hurtBox(o);
+    if (Math.abs(x - o.x) < b.halfW + pad && Math.abs(y - o.y) < b.halfD + pad) return o;
   }
   return null;
 }

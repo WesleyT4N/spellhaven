@@ -25,7 +25,8 @@ import { readControls, type Controls } from './controls';
 import { drawClock, drawClockText, drawDaylight } from './day';
 import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
-import { drawMonster, drawMonsterBody, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
+import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
+import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { BagOverlay } from './overlays/bag';
 import { BenchOverlay } from './overlays/bench';
@@ -59,7 +60,7 @@ interface MageSheet {
   /** Eating or drinking. */
   consume: Clip;
   /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
-  cast: Clip; channel: Clip; castWalk: Clip; castStrafe: Clip;
+  cast: Clip; channel: Clip; castWalk: Clip; castStrafe: Clip; guardStep: Clip;
 }
 interface Clip { sheet: string; frames: number; fps: number; /** Play once and stay on the last frame. */ hold?: boolean }
 
@@ -105,12 +106,16 @@ export class PlayScene implements Scene {
   /** The layer each frame's ground shadows are gathered on (looks only). */
   private shadows = new ShadowLayer();
   private showDebug = false;
+  /** Draw the dev boxes (devBoxes.ts) without the dev overlay's text: the asset lab's test ground sets it. */
+  showBoxes = false;
   /** The player said yes at the bed: the next step's intent asks to sleep. */
   private wantSleep = false;
   /** Requests chosen on the board, waiting to be pressed: one goes into each step's intent (looks to the rules like a key). */
   private takes: string[] = [];
   /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
   private shuffling: 'forward' | 'strafe' | null = null;
+  /** He moved this step while locked onto a foe, and not toward it: the guard-step clip plays in place of the walk. */
+  private guarding = false;
   /** Something a menu asked the rules for (a trade, a brew, eating): it goes on the next step's intent. */
   private pendingAct: Act | null = null;
   /** Menus call this to ask the rules for something. */
@@ -158,6 +163,7 @@ export class PlayScene implements Scene {
     this.wantSleep = false;
     const events = stepWorld(this.world, intent);
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
+    this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
     followFx(this.fx, this.world.mage);
     // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
@@ -179,6 +185,14 @@ export class PlayScene implements Scene {
   }
 
   /** Which way a move of (dx, dy) during a cast goes, against the way he faces (his facing is locked while he casts). */
+  /** Locked onto a foe and walking any way but toward it: he sidesteps or backs off still facing it (the guard-step clip). */
+  private guardMove(dx: number, dy: number): boolean {
+    const m = this.world.mage;
+    if (m.state !== 'walk' || m.lock === null || (!dx && !dy)) return false;
+    const v = vecOf(m.dir);
+    return (dx * v.x + dy * v.y) / (Math.hypot(dx, dy) * Math.hypot(v.x, v.y)) <= 0.64;
+  }
+
   private castMove(dx: number, dy: number): 'forward' | 'strafe' | null {
     const m = this.world.mage;
     if (m.state !== 'cast' || (!dx && !dy)) return null;
@@ -268,6 +282,7 @@ export class PlayScene implements Scene {
     this.drawGround(c, cam, view.w, H);
     this.drawShadows(c, cam);
     drawWarnings(c, world);
+    drawLock(c, world);
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
     // things further down the screen draw later, so the mage can walk behind a building and in front of it
@@ -285,7 +300,7 @@ export class PlayScene implements Scene {
     drawSpits(c, world);
     drawNotes(c, this.notes);
     drawRequestMarks(c, world);
-    if (this.showDebug) this.drawSolids(c);
+    if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(c, world);
     c.restore();
   }
 
@@ -367,8 +382,8 @@ export class PlayScene implements Scene {
       cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
       return;
     }
-    // each action has its own clip: walking, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
-    const clip = m.state === 'walk' ? s.walk : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
+    // each action has its own clip: walking, sidestepping round a locked target, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
+    const clip = m.state === 'walk' ? (this.guarding ? s.guardStep : s.walk) : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
       : this.shuffling === 'forward' ? s.castWalk : this.shuffling === 'strafe' ? s.castStrafe
       : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
     // walking and the casts loop; the dodge and the channel play once and hold their last frame
@@ -415,20 +430,16 @@ export class PlayScene implements Scene {
     c.fillRect(x, y, Math.ceil(24 * a.hp / a.maxHp), 3);
   }
 
-  /** Dev overlay (` key): what blocks walking, exits, and every actor's feet. */
-  private drawSolids(c: Ctx): void {
-    const area = areaHere(this.world);
-    c.fillStyle = 'rgba(200, 53, 47, 0.45)';
-    for (const t of area.props) if (t.solid) c.fillRect(t.x - t.solid.halfW, t.y - t.solid.up, t.solid.halfW * 2, t.solid.up + t.solid.down);
-    c.fillStyle = 'rgba(47, 111, 192, 0.45)';
-    for (const e of area.exits) c.fillRect(e.x0, e.y0, e.x1 - e.x0, e.y1 - e.y0);
-    c.fillStyle = 'rgba(255, 227, 122, 0.8)';
-    for (const a of [...stateHere(this.world).actors, this.world.mage]) c.fillRect(a.x - a.feet.halfW, a.y - a.feet.halfD, a.feet.halfW * 2, a.feet.halfD * 2);
-  }
-
   /** Dev overlay (` key): where the game is and the last few events. */
   private drawDebugText(c: Ctx): void {
     const lines = [...describe(this.world).split(' | '), ...this.recent.map(r => `${r.step}: ${formatEvent(r.event)}`.slice(0, 90))];
     lines.forEach((line, i) => label(c, line, 142, 18 + i * 12, { size: 12, outline: true }));
+    // what the boxes drawn over the world mean, each line after a square of its colour, down the left side above the key hints
+    DEV_BOX_LEGEND.forEach((l, i) => {
+      const y = H - 82 - (DEV_BOX_LEGEND.length - i) * 11;
+      c.fillStyle = '#000'; c.fillRect(8, y - 7, 8, 8);
+      c.fillStyle = l.color; c.fillRect(9, y - 6, 6, 6);
+      label(c, l.text, 20, y, { size: 12, outline: true });
+    });
   }
 }

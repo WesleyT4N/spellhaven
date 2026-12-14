@@ -17,6 +17,7 @@ export const ACTIONS = [
   { id: 'cast', name: 'Cast', keys: ['KeyK', 'Space'] },
   { id: 'interact', name: 'Use and talk', keys: ['KeyJ', 'KeyE'] },
   { id: 'dodge', name: 'Dodge', keys: ['ShiftLeft', 'ShiftRight'] },
+  { id: 'lock', name: 'Aim lock', keys: ['KeyL'] },
   { id: 'quick0', name: 'Quick item 1', keys: ['KeyQ'] },
   { id: 'quick1', name: 'Quick item 2', keys: ['KeyF'] },
   { id: 'grimoire', name: 'Grimoire', keys: ['KeyG'] },

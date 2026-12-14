@@ -46,7 +46,7 @@ export function describe(world: World): string {
   const m = world.mage;
   const hurt = stateHere(world).actors.filter(a => a.hp < a.maxHp).map(a => `${a.id} ${a.hp}/${a.maxHp}`);
   const bag = Object.entries(world.bag.items).map(([item, count]) => `${item} ${count}`);
-  return `step ${world.step} | day ${world.time.day} ${clockText(world.time.minutes)} | ${m.area} | mage at ${n(m.x)},${n(m.y)} (tile ${n(m.x / TILE)},${n(m.y / TILE)}) facing ${m.dir}, ${m.state}`
+  return `step ${world.step} | day ${world.time.day} ${clockText(world.time.minutes)} | ${m.area} | mage at ${n(m.x)},${n(m.y)} (tile ${n(m.x / TILE)},${n(m.y / TILE)}) facing ${m.dir}, ${m.state}${m.lock ? ` locked on ${m.lock}` : ''}`
     + ` | hp ${m.hp}/${m.maxHp} mana ${m.mana}/${m.maxMana} | runes ${world.spells.combo.join('+') || '-'} (${spellFor(world.spells.combo)?.id ?? 'no spell'}) | ${world.spells.shots.length} shots`
     + ` | ${stateHere(world).actors.length} actors${hurt.length ? ` (hurt: ${hurt.join(', ')})` : ''}${fight(world)} | gold ${world.progress.gold} xp ${world.progress.xp} | knows ${world.spells.known.length} spells`
     + ` | bag ${bag.length ? bag.join(', ') : 'empty'} | requests ${requests(world)}${tower(world)}`;
