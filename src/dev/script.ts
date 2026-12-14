@@ -8,6 +8,8 @@
 //   dodge                press dodge (the dodge step)
 //   rune <n>             press rune key n (1 to 4)
 //   interact             press interact
+//   sleep                go to bed (only works next to the bed; no question asked)
+//   clock <h:mm>         set the clock, 24-hour; 0:00 to 0:59 is after midnight (an edit, not a key)
 //   face <dir>           turn the mage without moving (an edit, not a key)
 //   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
 //   calm                 monsters stand still and ignore everyone from here on; `calm off` wakes them (an edit)
@@ -36,6 +38,7 @@ import { AREAS } from '../game/areas';
 import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { IDLE, type Intent } from '../game/intent';
+import { DAY_END, DAY_START } from '../game/time';
 import { addItem } from '../game/bag';
 import { itemRow } from '../game/data/items';
 import { requestRow } from '../game/data/requests';
@@ -78,6 +81,14 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'dodge') press({ dodge: true });
     else if (cmd === 'rune') press({ rune: num(a, line) - 1 });
     else if (cmd === 'interact') press({ interact: true });
+    else if (cmd === 'sleep') press({ sleep: true });
+    else if (cmd === 'clock') {
+      const [h, m] = (a ?? '').split(':').map(Number);
+      if (!Number.isInteger(h) || !Number.isInteger(m ?? 0) || h < 0 || h > 23 || (m ?? 0) < 0 || (m ?? 0) > 59) throw new Error(`"${line}": expected a time like 23:30`);
+      const minutes = h * 60 + (m ?? 0) + (h * 60 < DAY_START ? 24 * 60 : 0);
+      if (minutes >= DAY_END) throw new Error(`"${line}": the day ends at 1:00`);
+      ops.push({ kind: 'edit', run: w => { w.time.minutes = minutes; w.time.tick = 0; } });
+    }
     else if (cmd === 'face') { const d = dir(a, line); ops.push({ kind: 'edit', run: w => { w.mage.dir = d; } }); }
     else if (cmd === 'tp') {
       const x = num(a, line) * TILE, y = num(b, line) * TILE;
@@ -118,7 +129,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'quickset') press({ act: { kind: 'quick', slot: num(a, line) - 1, item: b ?? '' } });
     else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
     else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, face, tp, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, buy, sell, repair, brew, collect, use, quick, quickset)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, buy, sell, repair, brew, collect, use, quick, quickset)`);
   }
   return ops;
 }

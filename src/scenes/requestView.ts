@@ -2,7 +2,7 @@
 // on the map, the marks over a villager with something to say and over the board with a note to take, and the
 // short list of taken requests in the corner. Reads the World and draws; it holds no state.
 import { sprite, view, type Ctx } from '../engine/gfx';
-import { touchActive } from '../engine/input';
+import { clockBottom } from './day';
 import type { Actor } from '../game/actors';
 import type { Prop } from '../game/area';
 import { areaOf } from '../game/areas';
@@ -60,8 +60,8 @@ export function drawRequestMarks(c: Ctx, world: World): void {
 
 /** The most requests the corner list shows. */
 const TRACKED = 3;
-/** The list starts under the touch menu buttons when they are on screen. */
-const trackY = (): number => (touchActive() ? 36 : 0);
+/** The list starts under the clock panel (which itself sits under the touch menu buttons when they are on screen). */
+const trackY = (): number => clockBottom();
 
 /** The taken requests, top right: a pin each (the text is drawn by drawTrackerText). */
 export function drawTracker(c: Ctx, world: World): void {
