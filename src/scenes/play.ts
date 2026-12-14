@@ -15,8 +15,10 @@ import { followFx, spawnFx, stepFx, type Fx } from '../game/fx';
 import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
 import { liveSteps } from '../game/hitFeel';
 import { unlocked } from '../game/progress';
-import { BED_USE, HOME_AREA } from '../game/time';
-import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
+import { CARDS } from '../game/data/story';
+import { line } from '../game/script';
+import { BED_USE, HOME_AREA, isDefenseDay, weekOf } from '../game/time';
+import { areaHere, newGame, stateHere, stepWorld, type World } from '../game/world';
 import { touchActive } from '../engine/input';
 import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
@@ -40,19 +42,22 @@ import { DaySummaryOverlay } from './overlays/daySummary';
 import { OptionsOverlay } from './overlays/options';
 import { PauseOverlay } from './overlays/pause';
 import { SleepOverlay } from './overlays/sleep';
+import { StoryCardOverlay } from './overlays/card';
+import { NameTownOverlay } from './overlays/nameTown';
+import { WeekSummaryOverlay } from './overlays/weekSummary';
+import { drawObjectiveText, drawStoryEdge, drawStoryMarks } from './storyView';
 import { saveGame } from './saving';
 import { setScene, type Scene } from './scene';
 import { TitleScene } from './title';
 import { BoardOverlay, RequestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
 import { drawObstacle, drawObstacleBody, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
+import { talkTag } from './requestText';
 import { isIndoors, lightAt, ShadowLayer, throwsShadow } from './shadows';
 import { SoundDirector } from './sound';
 import { label } from './ui';
 import { drawFx, fxFromEvents } from './worldFx';
 
-/** The words before a request's title in the talk box, by what the villager is saying about it. */
-const TALK_TAG = { ask: 'New request', remind: 'Request', thanks: 'Request done', sorry: 'Request spoiled' } as const;
 /** How many steps the screen takes to come up from black after walking into another area. */
 const FADE_STEPS = 24;
 
@@ -97,8 +102,14 @@ export class PlayScene implements Scene {
   /** Menus call this to ask the rules for something. */
   readonly ask = (act: Act): void => { this.pendingAct = act; };
 
-  /** `keep: false` is for a scene that is not the player's game (the asset lab's test ground): it never saves. */
-  constructor(world: World = newWorld((Date.now() & 0x7fffffff) || 1), private opts: { keep?: boolean } = {}) { this.world = world; }
+  /** The opening card has been shown (it is shown once, before the first step of a new game). */
+  private opened = false;
+
+  /**
+   * With no World given this is a new game: the story's first morning (newGame). `keep: false` is for a scene that
+   * is not the player's game (the asset lab's test ground): it never saves.
+   */
+  constructor(world: World = newGame((Date.now() & 0x7fffffff) || 1), private opts: { keep?: boolean } = {}) { this.world = world; }
   private save(): void { if (this.opts.keep !== false) saveGame(this.world); }
 
   update(): void { this.step(readControls({ use: touchActive() && mainButtonUse(this.world) !== null, clear: clearShown(this.world) })); }
@@ -108,6 +119,7 @@ export class PlayScene implements Scene {
     if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
     if (controls.mute && !this.overlays.top?.capturing?.()) this.sound.toggleMute();
     const canDefend = unlocked(this.world, DEFENSES_UNLOCK);
+    this.storyPages();
     if (this.overlays.open) {
       const before = this.overlays.count;
       // the bag key closes the bag screen it opened
@@ -155,6 +167,18 @@ export class PlayScene implements Scene {
     return events;
   }
 
+  /**
+   * Stream K: the pages the story puts up by itself. A new game opens on a card over black, and while the story
+   * waits for the town's name (the 'name' beat, also after loading a save made just then) the naming screen is up.
+   */
+  private storyPages(): void {
+    const s = this.world.story;
+    if (!s.guided || this.overlays.open) return;
+    if (!this.opened && s.beat === 'arrive' && this.world.step === 0) this.overlays.push(new StoryCardOverlay(CARDS.opening));
+    else if (s.beat === 'name' && this.pendingAct?.kind !== 'name') this.overlays.push(new NameTownOverlay(name => this.ask({ kind: 'name', name })));
+    this.opened = true;
+  }
+
   /** This step's intent, with whatever a menu asked for added to it. */
   private takeAct(intent: Intent): Intent {
     if (!this.pendingAct) return intent;
@@ -192,7 +216,8 @@ export class PlayScene implements Scene {
     toastsFromEvents(this.toasts, events);
     // a new area: nothing playing follows him there, and the screen comes up from black
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.fade = FADE_STEPS; }
-    for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? `${TALK_TAG[e.about]}: ${requestTitle(e.request)}` : undefined)); // C
+    for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
+    for (const e of eventsOf(events, 'story-card')) if (CARDS[e.card]) this.overlays.push(new StoryCardOverlay(CARDS[e.card], 0.72)); // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
     if (events.some(e => e.type === 'interact' && e.use === 'board')) { this.overlays.push(new BoardOverlay(this.world, id => this.takes.push(id))); this.sound.menuOpened(this.world); }
     for (const e of eventsOf(events, 'request-cleared')) spawnFx(this.fx, 'death-puff', e.x, e.y);
@@ -213,7 +238,10 @@ export class PlayScene implements Scene {
       if (e.type === 'night-ended') this.lastNight = e;
       if (e.type === 'day-ended') {
         this.fx.length = 0; this.notes.length = 0; this.remains.length = 0; this.fade = 0;
-        this.overlays.push(new DaySummaryOverlay(e, this.world, this.lastNight?.day === e.day ? this.lastNight : null));
+        // K: the defense night closes a week: the week's page lies under the night's, so it is read after it
+        const week = isDefenseDay(e.day) && (e.reason === 'defended' || e.reason === 'overrun');
+        if (week) this.overlays.push(new WeekSummaryOverlay(this.world, weekOf(e.day), e.reason === 'defended'));
+        this.overlays.push(new DaySummaryOverlay(e, this.world, this.lastNight?.day === e.day ? this.lastNight : null, week ? line('screen.week.open') : undefined));
         this.lastNight = null;
       }
       if (e.type === 'day-started') this.save();
@@ -258,6 +286,7 @@ export class PlayScene implements Scene {
       c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
       c.fillRect(0, 0, view.w, H);
     }
+    if (!this.overlays.open) drawStoryEdge(c, world, this.camera()); // K: the way to what the story points at
     drawHud(c, world);
     drawClock(c, world);
     drawNightHud(c, world); // I
@@ -295,6 +324,7 @@ export class PlayScene implements Scene {
     drawSpits(c, world);
     drawNotes(c, this.notes);
     drawRequestMarks(c, world);
+    drawStoryMarks(c, world); // K
     if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(c, world);
     c.restore();
   }
@@ -302,7 +332,7 @@ export class PlayScene implements Scene {
   drawText(c: Ctx): void {
     this.feel.drawText(c, this.camera());
     if (this.overlays.open) this.overlays.drawText(c);
-    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); }
+    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawObjectiveText(c, this.world); }
     if (this.showDebug) this.drawDebugText(c);
   }
 

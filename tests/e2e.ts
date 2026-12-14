@@ -6,7 +6,11 @@ import { openGame } from '../scripts/drive';
 import { describe } from '../src/dev/ascii';
 import { play } from '../src/dev/script';
 import { WALK_SPEED } from '../src/game/mage';
+import { line, withTown } from '../src/game/script';
 import { newWorld } from '../src/game/world';
+
+/** Read a new game's opening card to the end: a press for each line, a moment, a press to close it, and the fade. */
+const PAST_CARD = 'ui confirm; ui confirm; live 12; ui confirm; live 40';
 
 const game = await openGame({ seed: 5, outDir: 'shots/e2e' });
 try {
@@ -310,7 +314,22 @@ try {
   await game.run('ui confirm');
   assert.equal(await game.hook(r => r.scene()), 'play');
   assert.deepEqual(await game.hook(r => [r.saved().time.day, r.saved().step]), [1, 0]);
-  await game.run('wait 1');
+  // a new game opens on the story's card over black; reading it to the end lets the world start, and he walks into town
+  await game.run('live 30; shot story-card');
+  assert.deepEqual(await game.hook(r => [r.overlays(), r.world.step, r.world.story.beat]), [1, 0, 'arrive'], 'the opening card holds the world');
+  await game.run(PAST_CARD);
+  assert.equal(await game.hook(r => r.overlays()), 0, 'the card lifts once it has been read');
+  await game.run('wait 90; shot story-arrive');
+  // Maren's welcome ends in the naming screen: a typed name is the town's from then on, and she leads the way
+  await game.run('tp 24.2 24.1; face n; interact; ui confirm; ui confirm; ui confirm; ui confirm; live 2');
+  assert.deepEqual(await game.hook(r => [r.overlays(), r.world.story.beat]), [1, 'name'], 'the naming screen is up');
+  await game.run('ui confirm; ui cancel; live 2');
+  assert.equal(await game.hook(r => r.overlays()), 1, 'it cannot be closed without a name');
+  await game.run('keys KeyE KeyL; keys KeyM; keys Space; keys KeyB KeyA; keys KeyY; shot story-name; keys Enter; live 3');
+  assert.deepEqual(await game.hook(r => [r.world.story.town, r.world.story.beat, r.overlays()]), ['Elm Bay', 'follow-maren', 1], 'the town is named and Maren answers');
+  assert.ok((await game.hook(r => r.toasts())).includes(withTown(line('toast.named'), 'Elm Bay')));
+  await game.run('ui confirm; ui confirm; wait 120; shot story-follow');
+  assert.equal(await game.hook(r => r.overlays()), 0);
   assert.equal(await game.hook(r => r.audio().wanted), 'audio/music/town-day.mp3', 'starting the game goes back to the town music');
 
   // the bed asks first; saying yes ends the day, saves the new morning and shows the day's summary
@@ -349,6 +368,7 @@ try {
   assert.equal(await game.hook(r => r.scene()), 'title', 'the first press only asks');
   await game.run('ui confirm');
   assert.deepEqual(await game.hook(r => [r.scene(), r.world.step, r.saved().step, r.world.time.day]), ['play', 0, 0, 1]);
+  await game.run(PAST_CARD);
 
   // the options menu opens from the pause menu, and a key chosen there is kept in the browser's storage
   await game.run('pause; ui down; ui confirm');

@@ -11,7 +11,7 @@ import { MONSTERS } from '../src/game/data/monsters';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { GATES, WAVE_COUNT, WAVES } from '../src/game/data/waves';
-import { DEFENSE, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
+import { crosses, DEFENSE, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, marchOn, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { HIT_FEEL, isDown } from '../src/game/hitFeel';
 import { IDLE } from '../src/game/intent';
@@ -335,6 +335,49 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.ok(broken >= 1 && broken <= 4, `it broke its way out, not every wall (${broken})`);
   assert.equal(w.defense.placed.filter(p => p.ward === 'barrier').length, 8 - broken);
   assert.ok(eventsOf(events, 'actor-hurt').some(e => e.actor === INN_DOOR.id && e.source === a.id), 'and went on to the inn');
+}
+
+// ---- a barrier is a wall to both sides' eyes, and only to the other side's shots
+{
+  // one barrier raised on the square on the night, the mage just west of it and a shade just east
+  const w = fresh(`${STOCKED}; calm off; day 2; tp 4 26; clock 20:59; wait 70`);
+  const g = { x: 24 * TILE, y: 18.5 * TILE };
+  w.defense.placed.push({ id: 'ward:sight', ward: 'barrier', x: g.x, y: g.y, charges: 0, cd: 0 });
+  w.defense.night = null; w.areas.town.actors = w.areas.town.actors.filter(a => a.id !== INN_DOOR.id); w.time.minutes = NIGHT_START - 1; w.time.tick = 62;
+  steps(w, 2);
+  const wall = w.areas.town.actors.find(a => a.row === 'barrier')!;
+  assert.ok(wall && alive(wall), 'the barrier rose');
+  assert.ok(crosses({ x: g.x - 40, y: g.y }, { x: g.x + 40, y: g.y }, wall), 'a line through the wall crosses it');
+  assert.ok(crosses({ x: g.x - 40, y: g.y - 20 }, { x: g.x + 40, y: g.y + 20 }, wall), 'so does a slanted one');
+  assert.ok(!crosses({ x: g.x - 40, y: g.y - 40 }, { x: g.x + 40, y: g.y - 40 }, wall), 'a line past its side does not');
+  assert.ok(!crosses({ x: g.x - 80, y: g.y }, { x: g.x - 40, y: g.y }, wall), 'nor one that stops short of it');
+  assert.ok(!crosses({ x: g.x - 40, y: g.y + 31 }, { x: g.x - 40, y: g.y - 31 }, wall), 'nor one along its edge');
+  const shade = spawnMonster(w, 'town', 'lantern-shade', 'night:sight', g.x + 40, g.y);
+  const brain = w.monsters.brains[shade.id];
+  brain.march = true; brain.home = { ...DOORS.inn };
+  w.defense.night!.out.push(shade.id);
+  w.mage.x = g.x - 38; w.mage.y = g.y;
+  const row = MONSTERS.find(m => m.id === 'lantern-shade')!;
+  assert.ok(Math.hypot(w.mage.x - shade.x, w.mage.y - shade.y) < row.notice * DEFENSE.notice, 'he is near enough to be noticed');
+  const behind = marchOn(w, shade, row, false);
+  assert.ok(behind && !('foe' in behind && behind.foe === w.mage), 'a monster of the night does not turn aside for someone behind a barrier');
+  // the same two with the mage stepped out past the wall's end: now it sees him
+  w.mage.y = g.y + 44; shade.y = g.y + 44;
+  const open = marchOn(w, shade, row, false);
+  assert.ok(open && 'foe' in open && open.foe === w.mage, 'past the end of the wall it goes for him');
+  shade.y = g.y; w.mage.y = g.y;
+  // it never stands against the wall staring at him: it keeps to its road, which here (hard against the wall) means breaking it
+  const start = distToInn(w, shade.x, shade.y);
+  steps(w, 240, () => assert.notEqual(brain.target, w.mage.id, 'never after him through the wall'));
+  assert.ok(wall.hp < wall.maxHp || distToInn(w, shade.x, shade.y) < start - 20, 'it got on with the wall or the road');
+
+  // his fireball flies over his own barrier and lands on the shade behind it
+  w.monsters.calm = true;
+  w.mage.x = g.x - 38; w.mage.y = g.y;
+  const hp = wall.hp;
+  const events = play(w, 'hold staff; face east; rune 1; cast; wait 90');
+  assert.deepEqual(eventsOf(events, 'actor-hurt').filter(e => e.source === w.mage.id).map(e => e.actor), [shade.id], 'the shot went over the wall to the shade');
+  assert.equal(wall.hp, hp, 'and the wall took nothing');
 }
 
 // ---- knocked out on the night: he lies there longer and wakes at the inn's door with half his health

@@ -51,8 +51,8 @@ export const DEFENSE = {
   bell: 18 * 60, start: 21 * 60, end: 25 * 60 - 20,
   /** Steps between the night being decided and the morning after. */
   after: 4 * STEP_HZ,
-  /** The health of the inn's door. */
-  innHp: 800,
+  /** The health of the inn's door. Tuned with `npm run week`: a player who prepared keeps most of it, one who did not may lose it. */
+  innHp: 1000,
   /** Steps between two monsters walking in at the same gate. */
   spawnGap: 45,
   /** The most defenses standing at once, and how far one must be from the inn's door. */
@@ -385,6 +385,19 @@ function cellNear(f: Field, x: number, y: number): number {
   return best;
 }
 
+/** Whether the straight line between two points runs through a barrier's ground. */
+export function crosses(from: { x: number; y: number }, to: { x: number; y: number }, wall: Actor): boolean {
+  // the part of the line inside the wall's box on each axis (0 at `from`, 1 at `to`); the line crosses if the two parts overlap
+  let t0 = 0, t1 = 1;
+  for (const [p, d, half] of [[from.x - wall.x, to.x - from.x, wall.feet.halfW], [from.y - wall.y, to.y - from.y, wall.feet.halfD]] as const) {
+    if (Math.abs(d) < 1e-9) { if (Math.abs(p) >= half) return false; continue; }
+    const a = (-half - p) / d, b = (half - p) / d;
+    t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
 /** How close to the inn's door (or a barrier) each kind of monster starts its attack on it, in pixels. */
 const siegeReach = (row: MonsterRow): number => row.behavior === 'chaser' ? 52 : row.behavior === 'brute' ? 44 : row.range;
 
@@ -396,10 +409,12 @@ const siegeReach = (row: MonsterRow): number => row.behavior === 'chaser' ? 52 :
 export function marchOn(world: World, a: Actor, row: MonsterRow, blind: boolean): { foe: Actor; reach?: number } | { to: { x: number; y: number } } | null {
   const others = [world.mage, ...townActors(world)];
   if (!blind) {
+    const walls = raisedBarriers(world);
     let best: Actor | null = null, bestD = row.notice * DEFENSE.notice;
     for (const o of others) {
       const d = Math.hypot(o.x - a.x, o.y - a.y);
-      if (o.team !== a.team && o.kind !== 'obstacle' && alive(o) && d <= bestD) { best = o; bestD = d; }
+      // somebody on the far side of a barrier is out of reach: it keeps to its road, and breaks the barrier if that is the road
+      if (o.team !== a.team && o.kind !== 'obstacle' && alive(o) && d <= bestD && !walls.some(w => crosses(a, o, w))) { best = o; bestD = d; }
     }
     if (best) return { foe: best };
   }

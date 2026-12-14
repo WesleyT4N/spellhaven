@@ -1,0 +1,549 @@
+// A player made of code, for playing the game through without a person. It reads the World as a player reads
+// the screen and answers only with an Intent a step, the way keys and menus do: it walks (finding its way round
+// props on a grid), faces, presses interact, presses runes and cast, locks on, dodges, eats, and asks the menus'
+// questions (buy, brew, make, take a request). It never writes into the World. scripts/week.ts gives it a week
+// to play (`npm run week`), which is how the week's numbers are checked. Pure: it runs in Node.
+import { alive, dirToward, vecOf, type Actor, type Dir } from '../game/actors';
+import { actorAt, canStand, propAt, type Area, type Prop } from '../game/area';
+import { AREAS, areaOf } from '../game/areas';
+import { countItem, heldItem } from '../game/bag';
+import { itemRow, STAFF } from '../game/data/items';
+import { monsterRow } from '../game/data/monsters';
+import { RUNES } from '../game/data/runes';
+import { spellFor, spellRow } from '../game/data/spells';
+import { SHOT_PAD } from '../game/spells';
+import type { GameEvent } from '../game/events';
+import { liveSteps } from '../game/hitFeel';
+import { IDLE, type Act, type Intent } from '../game/intent';
+import { lockTarget } from '../game/mage';
+import { runeKnown } from '../game/runes';
+import { stepWorld, type World } from '../game/world';
+
+const CELL = 8;
+type Point = { x: number; y: number };
+const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+/** How far a point is from the ground a prop blocks (from its base point if it blocks none). */
+const propGap = (p: Prop, at: Point): number => {
+  const s = p.solid ?? { halfW: 0, up: 0, down: 0 };
+  return Math.hypot(Math.max(p.x - s.halfW - at.x, 0, at.x - (p.x + s.halfW)), Math.max(p.y - s.up - at.y, 0, at.y - (p.y + s.down)));
+};
+
+/** What the bot counts while it plays. */
+export interface Tally {
+  steps: number; casts: number; fizzles: number; manaSpent: number; hurt: number; hits: number; downs: number;
+  kills: number; eaten: Record<string, number>; stuck: number;
+}
+
+/** The day is over, or the bot was told to stop: thrown out of whatever it was doing. */
+export class DayOver extends Error {}
+
+export class Bot {
+  readonly log: string[] = [];
+  readonly tally: Tally = { steps: 0, casts: 0, fizzles: 0, manaSpent: 0, hurt: 0, hits: 0, downs: 0, kills: 0, eaten: {}, stuck: 0 };
+  /** Every event of the last step. */
+  last: GameEvent[] = [];
+  /** Called with each step's events, for whoever is keeping the books. */
+  onEvents: (events: GameEvent[]) => void = () => undefined;
+  /** While set, primitives stop (by throwing DayOver) once the calendar leaves this day. */
+  private day = 0;
+  private grids = new Map<string, Uint8Array>();
+
+  /**
+   * `hands` makes this player a little different from the next one: now and then in a fight they pause for a blink,
+   * as a person does, and the number decides when. The world's own dice are never touched. 0 is a player who never pauses.
+   */
+  constructor(readonly world: World, hands = 0) { this.dice = hands >>> 0; this.pauses = hands !== 0; }
+  private dice: number;
+  private readonly pauses: boolean;
+  private blink = 0;
+  /** The bot's own dice (not the world's): 0 up to 1. */
+  private roll(): number { this.dice = (Math.imul(this.dice, 1664525) + 1013904223) >>> 0; return this.dice / 4294967296; }
+
+  get mage(): World['mage'] { return this.world.mage; }
+  note(text: string): void { this.log.push(`day ${this.world.time.day} ${clock(this.world.time.minutes)}  ${text}`); }
+
+  /** Play one day's plan. It ends when the plan returns or the day changes under it. */
+  playDay(plan: () => void): void {
+    this.day = this.world.time.day;
+    try { plan(); } catch (e) { if (!(e instanceof DayOver)) throw e; }
+    this.day = 0;
+  }
+
+  // --- one step -------------------------------------------------------------------------------------------
+
+  step(intent: Partial<Intent> = {}): GameEvent[] {
+    const m = this.mage, mana = m.mana, live = liveSteps(this.world);
+    const events = stepWorld(this.world, { ...IDLE, ...intent });
+    // a hit pause holds the world for a few steps and keeps what was pressed meanwhile: one step of the bot's is
+    // one step the world really took, so what it pressed has been answered by the time this returns
+    for (let n = 0; n < 40 && liveSteps(this.world) === live; n++) events.push(...stepWorld(this.world, { ...IDLE, x: intent.x ?? 0, y: intent.y ?? 0 }));
+    const t = this.tally;
+    t.steps++;
+    for (const e of events) {
+      if (e.type === 'cast-start') { t.casts++; t.manaSpent += Math.max(0, mana - m.mana); }
+      else if (e.type === 'spell-fizzled') t.fizzles++;
+      else if (e.type === 'actor-hurt' && e.actor === m.id) { t.hurt += e.amount; t.hits++; }
+      else if (e.type === 'mage-down') t.downs++;
+      else if (e.type === 'actor-died' && e.kind === 'monster' && e.source === m.id) t.kills++;
+      else if (e.type === 'item-used') t.eaten[e.item] = (t.eaten[e.item] ?? 0) + 1;
+    }
+    this.last = events;
+    this.onEvents(events);
+    if (this.day && this.world.time.day !== this.day) throw new DayOver();
+    return events;
+  }
+
+  wait(steps: number, until: () => boolean = () => false): boolean {
+    for (let i = 0; i < steps; i++) { if (until()) return true; this.step(); }
+    return until();
+  }
+
+  /** Wait for the clock (minutes of the day, 24-hour and past midnight as 24:00 on). */
+  waitUntil(minutes: number): void { while (this.world.time.minutes < minutes) this.step(); }
+
+  // --- finding the way ------------------------------------------------------------------------------------
+
+  /** Where the mage's feet can stand in an area, props only, one byte for each 8 pixel cell. */
+  private grid(area: Area): Uint8Array {
+    let g = this.grids.get(area.id);
+    if (!g) {
+      const cols = area.cols * 4 + 1, rows = area.rows * 4 + 1;
+      g = new Uint8Array(cols * rows);
+      for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) g[cy * cols + cx] = canStand(area, cx * CELL, cy * CELL, this.mage.feet) ? 1 : 0;
+      this.grids.set(area.id, g);
+    }
+    return g;
+  }
+
+  /**
+   * The shortest way from the mage to the nearest cell `goal` accepts, as points, or null if there is none.
+   * `around` are actors to walk round (everyone standing in the area by default).
+   */
+  path(goal: (p: Point) => boolean, around?: Actor[]): Point[] | null {
+    const area = areaOf(this.mage.area), base = this.grid(area), m = this.mage;
+    const cols = area.cols * 4 + 1, rows = area.rows * 4 + 1;
+    const others = around ?? this.world.areas[m.area].actors.filter(a => alive(a));
+    const free = (cx: number, cy: number): boolean => {
+      if (cx < 0 || cy < 0 || cx >= cols || cy >= rows || !base[cy * cols + cx]) return false;
+      const x = cx * CELL, y = cy * CELL;
+      for (const o of others) if (Math.abs(x - o.x) < m.feet.halfW + o.feet.halfW + 1 && Math.abs(y - o.y) < m.feet.halfD + o.feet.halfD + 1) return false;
+      return true;
+    };
+    // start from the free cell nearest his feet (he is rarely dead on one)
+    let sx = Math.round(m.x / CELL), sy = Math.round(m.y / CELL);
+    if (!free(sx, sy)) {
+      let best = Infinity, bx = sx, by = sy;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+        const d = Math.hypot((sx + dx) * CELL - m.x, (sy + dy) * CELL - m.y);
+        if (d < best && free(sx + dx, sy + dy)) { best = d; bx = sx + dx; by = sy + dy; }
+      }
+      sx = bx; sy = by;
+    }
+    const from = new Int32Array(cols * rows).fill(-1);
+    const start = sy * cols + sx;
+    from[start] = start;
+    let edge = [start];
+    const done = (i: number): Point[] => {
+      const out: Point[] = [];
+      for (let at = i; at !== start; at = from[at]) out.push({ x: (at % cols) * CELL, y: Math.floor(at / cols) * CELL });
+      out.push({ x: sx * CELL, y: sy * CELL });
+      return out.reverse();
+    };
+    if (goal({ x: sx * CELL, y: sy * CELL })) return [{ x: sx * CELL, y: sy * CELL }];
+    while (edge.length) {
+      const next: number[] = [];
+      for (const i of edge) {
+        const cx = i % cols, cy = Math.floor(i / cols);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = cx + dx, ny = cy + dy, n = ny * cols + nx;
+          if (!free(nx, ny) || from[n] >= 0) continue;
+          if (dx && dy && (!free(cx + dx, cy) || !free(cx, cy + dy))) continue; // no cutting corners
+          from[n] = i;
+          if (goal({ x: nx * CELL, y: ny * CELL })) return done(n);
+          next.push(n);
+        }
+      }
+      edge = next;
+    }
+    return null;
+  }
+
+  /** The eight-way push that takes the mage toward a point. */
+  private toward(p: Point): { x: number; y: number } {
+    const dx = p.x - this.mage.x, dy = p.y - this.mage.y;
+    // less than a step off counts as there, but not much less: a pixel off a cell is enough to catch on a post beside it
+    return { x: Math.abs(dx) > 0.8 ? Math.sign(dx) : 0, y: Math.abs(dy) > 0.8 ? Math.sign(dy) : 0 };
+  }
+
+  /**
+   * Walk until `goal` accepts where he stands, in the area he is in. Plans again when something is in the way or
+   * the goal moves (pass `moving`). False if there is no way or it took too long.
+   */
+  walk(goal: (p: Point) => boolean, opts: { moving?: boolean; maxSteps?: number; press?: Partial<Intent> } = {}): boolean {
+    const m = this.mage, area = m.area, limit = opts.maxSteps ?? 3600;
+    let path = this.path(goal), i = 0, since = 0, still = 0, tries = 0;
+    for (let n = 0; n < limit; n++) {
+      if (m.area !== area) return false;
+      if (!path) { if (++tries > 4) return false; this.jiggle(); path = this.path(goal); i = 0; continue; }
+      while (i < path.length - 1 && dist(m, path[i]) < 6) i++;
+      if (i >= path.length - 1) {
+        // the last cell is one the goal accepts: step onto it, since he stops a little off wherever he walks to
+        if (goal(m) && Math.hypot(m.vx, m.vy) < 0.3) return true;
+        const end = path[path.length - 1];
+        if (dist(m, end) <= 2.5 || this.settle(end, 1.6)) return true;
+        if (++tries > 4) return false;
+        path = this.path(goal); i = 0; continue;
+      }
+      const x = m.x, y = m.y;
+      this.step({ ...this.toward(path[i]), ...opts.press });
+      still = Math.hypot(m.x - x, m.y - y) < 0.2 ? still + 1 : 0;
+      if (still > 24 || (opts.moving && ++since > 40)) {
+        if (still > 24) { this.tally.stuck++; if (++tries > 6) return false; this.jiggle(); }
+        path = this.path(goal); i = 0; since = 0; still = 0;
+      }
+    }
+    return false;
+  }
+
+  /** A few steps in some free direction, to get off whatever he is caught on. */
+  private jiggle(): void {
+    const ways: Dir[] = ['north', 'east', 'south', 'west', 'north-east', 'south-west', 'north-west', 'south-east'];
+    const v = vecOf(ways[(this.tally.steps + this.tally.stuck) % ways.length]);
+    for (let i = 0; i < 14; i++) this.step({ x: Math.sign(Math.round(v.x)), y: Math.sign(Math.round(v.y)) });
+  }
+
+  /** The first exit of the way from the mage's area to another, or null. */
+  private exitToward(to: string): Area['exits'][number] | null {
+    const from = this.mage.area, seen = new Set([from]);
+    let edge = areaOf(from).exits.map(e => ({ first: e, to: e.to }));
+    while (edge.length) {
+      const next: typeof edge = [];
+      for (const s of edge) {
+        if (seen.has(s.to) || !AREAS[s.to]) continue;
+        if (s.to === to) return s.first;
+        seen.add(s.to);
+        for (const e of AREAS[s.to].exits) next.push({ first: s.first, to: e.to });
+      }
+      edge = next;
+    }
+    return null;
+  }
+
+  /** Walk to another area through the exits. False if he could not get there. */
+  travel(to: string): boolean {
+    for (let hops = 0; hops < 6 && this.mage.area !== to; hops++) {
+      const exit = this.exitToward(to), here = this.mage.area;
+      if (!exit) return false;
+      const mid = { x: (exit.x0 + exit.x1) / 2, y: (exit.y0 + exit.y1) / 2 };
+      const gap = (p: Point): number => Math.hypot(Math.max(exit.x0 - p.x, 0, p.x - exit.x1), Math.max(exit.y0 - p.y, 0, p.y - exit.y1));
+      this.walk(p => gap(p) <= 10, { maxSteps: 5000 });
+      // the last few pixels: lean into the strip until the other side appears
+      for (let i = 0; i < 90 && this.mage.area === here; i++) this.step(this.toward(mid));
+      if (this.mage.area === here) return false;
+    }
+    return this.mage.area === to;
+  }
+
+  /** Go and stand within `within` pixels of a point in an area. */
+  goTo(area: string, at: Point, within = 12): boolean {
+    if (!this.travel(area)) return false;
+    return this.walk(p => dist(p, at) <= within);
+  }
+
+  // --- hands ----------------------------------------------------------------------------------------------
+
+  /** Turn to face a point (a tap of the direction; he barely moves). */
+  face(at: Point): void {
+    const m = this.mage, want = dirToward(at.x - m.x, at.y - m.y, m.dir);
+    for (let i = 0; i < 3 && m.dir !== want; i++) { const v = vecOf(want); this.step({ x: Math.sign(Math.round(v.x)), y: Math.sign(Math.round(v.y)) }); }
+    for (let i = 0; i < 8 && (Math.abs(m.vx) > 0.05 || Math.abs(m.vy) > 0.05); i++) this.step();
+  }
+
+  /** Walk up to a prop and press interact on it. Returns that step's events, or null if it could not be reached. */
+  use(area: string, propId: string): GameEvent[] | null {
+    if (!this.travel(area)) return null;
+    const p = areaOf(area).props.find(q => q.id === propId);
+    if (!p) return null;
+    const aim = { x: p.x, y: p.solid ? p.y - (p.solid.up - p.solid.down) / 2 : p.y };
+    for (let n = 0; n < 4; n++) {
+      if (!this.walk(q => propGap(p, q) <= 10 + n * 3 && propGap(p, q) >= (n > 1 ? 4 : 0))) return null;
+      this.face(aim);
+      const events = this.step({ interact: true });
+      if (events.some(e => e.type === 'interact' && e.target.kind === 'prop' && e.target.id === propId)) return events;
+      this.jiggle();
+    }
+    return null;
+  }
+
+  /** The villager's actor, wherever they are in their area. */
+  villager(id: string): Actor | undefined { return this.world.areas.town.actors.find(a => a.id === id && alive(a)); }
+
+  /** Walk up to a villager and talk. Returns the talk event, or null. */
+  talk(id: string): Extract<GameEvent, { type: 'talk' }> | null {
+    if (!this.travel('town')) return null;
+    for (let n = 0; n < 6; n++) {
+      const a = this.villager(id);
+      if (!a) return null;
+      if (!this.walk(p => { const d = dist(p, a); return d <= 24 && d >= 12; }, { moving: true })) { this.jiggle(); continue; }
+      this.face(a);
+      const events = this.step({ interact: true });
+      const said = events.find((e): e is Extract<GameEvent, { type: 'talk' }> => e.type === 'talk' && e.villager === id);
+      if (said) { this.wait(20); return said; }
+    }
+    return null;
+  }
+
+  /** Ask a menu's question. Returns true unless the rules refused. */
+  act(act: Act): boolean {
+    const events = this.step({ act });
+    return !events.some(e => e.type === 'act-refused');
+  }
+
+  /** Take the staff (or another hotbar item) in hand. */
+  hold(item: string): boolean {
+    if (heldItem(this.world) === item) return true;
+    const slot = this.world.bag.bar.indexOf(item);
+    if (slot < 0) return false;
+    this.step({ hold: slot });
+    return heldItem(this.world) === item;
+  }
+
+  /** Can he cast this combination now (runes known, mana enough)? */
+  canCast(runes: string[]): boolean {
+    const row = spellFor(runes);
+    return !!row && this.mage.mana >= row.mana && runes.every(r => { const rune = RUNES.find(x => x.id === r); return !!rune && runeKnown(this.world, rune); });
+  }
+
+  /** Press the runes of a spell unless they are already loaded. */
+  private load(runes: string[]): void {
+    const s = this.world.spells;
+    if (s.combo.length === runes.length && [...s.combo].sort().join() === [...runes].sort().join()) return;
+    for (const r of runes) { this.step({ rune: RUNES.findIndex(x => x.id === r) }); this.step(); }
+  }
+
+  /** Press the runes and cast, the way he faces, and wait for the spell to go off. False if it did not start. */
+  cast(runes: string[]): boolean {
+    if (!this.hold(STAFF) || !this.canCast(runes)) return false;
+    this.wait(60, () => this.mage.state === 'idle' || this.mage.state === 'walk');
+    this.load(runes);
+    const events = this.step({ cast: true });
+    if (!events.some(e => e.type === 'cast-start')) return false;
+    this.wait(90, () => this.mage.state !== 'cast');
+    this.step();
+    return true;
+  }
+
+  /** Stand by a point, face it and cast. `reach` is how near to stand. */
+  castAt(area: string, at: Point, runes: string[], reach = 30): boolean {
+    if (!this.travel(area)) return false;
+    if (!this.walk(p => { const d = dist(p, at); return d <= reach && d >= reach - 14; })) return false;
+    this.face(at);
+    return this.cast(runes);
+  }
+
+  /** Shuffle onto a point to within `tol` pixels: short taps, since he coasts a little after each. */
+  settle(at: Point, tol = 2, axis: 'x' | 'y' | 'both' = 'both'): boolean {
+    const m = this.mage;
+    for (let i = 0; i < 240; i++) {
+      const dx = axis === 'y' ? 0 : at.x - m.x, dy = axis === 'x' ? 0 : at.y - m.y;
+      const slow = Math.abs(m.vx) < 0.12 && Math.abs(m.vy) < 0.12;
+      if (Math.abs(dx) <= tol && Math.abs(dy) <= tol) { if (slow) return true; this.step(); continue; }
+      const far = Math.hypot(dx, dy) > 10;
+      this.step(far || slow ? { x: Math.abs(dx) > tol ? Math.sign(dx) : 0, y: Math.abs(dy) > tol ? Math.sign(dy) : 0 } : {});
+    }
+    return false;
+  }
+
+  /**
+   * Throw a shot at a prop: stand square on to it (shots fly one of eight ways and a prop is not aimed at for
+   * him), with nothing in between, and cast. True once an effect of the spell has landed on the prop.
+   */
+  shootProp(area: string, propId: string, runes: string[]): boolean {
+    if (!this.travel(area)) return false;
+    const a = areaOf(area), p = a.props.find(q => q.id === propId), row = spellFor(runes);
+    if (!p || !row || row.shape.kind !== 'shot') return false;
+    const s = p.solid ?? { halfW: 6, up: 6, down: 0 }, mid = { x: p.x, y: p.y - (s.up - s.down) / 2 };
+    const clear = (from: Point): boolean => {
+      const d = dist(from, mid);
+      for (let t = 6; t < d; t += 4) { const q = propAt(a, from.x + (mid.x - from.x) * t / d, from.y + (mid.y - from.y) * t / d); if (q && q !== p) return false; }
+      return true;
+    };
+    const ways: Array<[number, number]> = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+    for (const [vx, vy] of ways) for (const far of [56, 72, 88, 40]) {
+      if (far > row.shape.range - 24) continue;
+      const stand = { x: vx ? Math.round((mid.x + vx * far) / CELL) * CELL : mid.x, y: vy ? Math.round((mid.y + vy * far) / CELL) * CELL : mid.y };
+      if (!canStand(a, stand.x, stand.y, this.mage.feet) || !clear(stand)) continue;
+      if (!this.walk(q => dist(q, stand) <= 6)) continue;
+      if (!this.settle(stand, 2, vx ? 'y' : 'x')) continue;
+      this.face(mid);
+      if (!this.settle(stand, 2, vx ? 'y' : 'x')) continue;
+      this.face(mid);
+      if (!this.cast(runes)) return false;
+      let hit = false;
+      this.wait(80, () => { if (this.last.some(e => e.type === 'effect-landed' && e.target.kind === 'prop' && e.target.id === propId)) hit = true; return hit || (!this.world.spells.shots.length && this.mage.state !== 'cast'); });
+      if (hit) return true;
+    }
+    return false;
+  }
+
+  /** Lock onto an actor that is not a monster (something a request put on the map) and throw shots until it is gone. */
+  shootActor(area: string, id: string, runes: string[], most = 6): boolean {
+    if (!this.travel(area)) return false;
+    const who = (): Actor | undefined => this.world.areas[area].actors.find(o => o.id === id && alive(o));
+    for (let n = 0; n < most && who(); n++) {
+      const o = who()!;
+      if (!this.walk(q => { const d = dist(q, o); return d <= 120 && d >= 60; })) return false;
+      this.face(o);
+      if (lockTarget(this.world)?.id !== id) { if (lockTarget(this.world)) this.step({ lock: true }); this.step({ lock: true }); }
+      if (!this.canCast(runes)) this.rest(spellFor(runes)?.mana ?? 0);
+      if (!this.cast(runes)) return false;
+      this.wait(80, () => !this.world.spells.shots.length);
+    }
+    if (lockTarget(this.world)) this.step({ lock: true });
+    return !who();
+  }
+
+  /** Eat or drink something from the bag and wait until it has gone down. */
+  eat(item: string): boolean {
+    if (countItem(this.world.bag, item) < 1) return false;
+    this.wait(60, () => this.mage.state === 'idle' || this.mage.state === 'walk');
+    if (!this.act({ kind: 'use', item })) return false;
+    this.wait(60, () => this.mage.state !== 'use');
+    return true;
+  }
+
+  /** Wait for mana to come back to at least this much (eating nothing). */
+  rest(mana: number, maxSteps = 3600): void { this.wait(maxSteps, () => this.mage.mana >= Math.min(mana, this.mage.maxMana)); }
+
+  // --- fighting -------------------------------------------------------------------------------------------
+
+  /** The living monsters in the mage's area. */
+  foes(): Actor[] { return this.world.areas[this.mage.area].actors.filter(a => a.kind === 'monster' && a.team !== this.mage.team && alive(a)); }
+
+  /** The best thing in the bag for getting health or mana back, or null. */
+  private remedy(kind: 'hp' | 'mana'): string | null {
+    const order = kind === 'hp' ? ['potion-red', 'stew', 'pie', 'bread', 'turnip', 'fish'] : ['potion-blue', 'pie', 'bread'];
+    return order.find(id => countItem(this.world.bag, id) > 0 && itemRow(id)) ?? null;
+  }
+
+  /**
+   * One step of a fight against `foe`: keep a distance, lock on, throw the strongest shot the mana allows, step
+   * out of a wind-up, and eat when health or mana runs low. `spells` are the shots to choose from, best first.
+   */
+  fightStep(foe: Actor, spells: string[][]): void {
+    const m = this.mage, w = this.world, d = dist(m, foe);
+    const busy = m.state === 'cast' || m.state === 'use' || m.state === 'dodge';
+    if (m.hp <= 0) { this.step(); return; }
+    // a blink: about one moment in seven of a fight goes by with his hands still
+    if (this.blink > 0) { this.blink--; this.step(); return; }
+    if (this.pauses && !busy && this.roll() < 0.012) { this.blink = 6 + Math.floor(this.roll() * 20); this.step(); return; }
+    // a potion or a bite when it is needed and there is room to take it
+    if (!busy && m.hp <= 40 && d > 60) { const item = this.remedy('hp'); if (item && this.act({ kind: 'use', item })) return; }
+    if (!busy && m.mana < 10 && d > 60) { const item = this.remedy('mana'); if (item && this.act({ kind: 'use', item })) return; }
+    // out of the way of a blow that is coming
+    const away = { x: Math.sign(Math.round((m.x - foe.x) / Math.max(1, d) * 1.4)), y: Math.sign(Math.round((m.y - foe.y) / Math.max(1, d) * 1.4)) };
+    const side = { x: -away.y || (away.x ? 0 : 1), y: away.x };
+    for (const o of this.foes()) {
+      const r = monsterRow(o.row);
+      if ((o.state === 'windup' || o.state === 'strike') && dist(m, o) < r.range + r.radius + 14 && r.behavior !== 'spitter' && m.dodgeCd <= 0 && m.state !== 'dodge') {
+        const off = { x: Math.sign(Math.round((m.x - o.x) / Math.max(1, dist(m, o)) * 1.4)), y: Math.sign(Math.round((m.y - o.y) / Math.max(1, dist(m, o)) * 1.4)) };
+        this.step({ ...off, dodge: true });
+        return;
+      }
+    }
+    for (const s of w.monsters.spits) if (s.area === m.area && dist(m, { x: s.tx, y: s.ty }) < 30 && s.steps - s.t < 30) { this.step(side); return; }
+    if (busy) { this.step(d < 70 ? away : {}); return; }
+    if (!this.hold(STAFF)) { this.step(); return; }
+    // the lock: on this foe, or on a nearer one he can hit (that one will do); any other lock is let go
+    const locked = lockTarget(w);
+    // a lock that fell on another foe is kept for a few seconds (a press takes the nearest one in front of him,
+    // so letting go at once would only take it again), then let go if that one is far off
+    if (locked && locked.id !== foe.id && w.step - this.lockedAt > 240 && dist(m, locked) > 140) { this.step({ lock: true }); return; }
+    if (!locked) {
+      if (d > 185 || !this.sees(m, foe)) { this.step(this.vantage(foe)); return; }
+      this.face(foe);
+      this.step({ lock: true });
+      this.lockedAt = w.step;
+      return;
+    }
+    const target = locked, td = dist(m, target);
+    // something stands between them (a root barrier of his own, a wall): find a spot with a clear throw
+    if (!this.sees(m, target)) { this.step(this.vantage(target)); return; }
+    // a shot already on its way will finish this one: no second spell after it (a player sees the first one flying)
+    const coming = w.spells.shots.filter(o => o.source.id === m.id).reduce((n, o) => n + spellRow(o.spell).effects.reduce((k, fx) => k + (fx.damage ?? 0), 0), 0);
+    if (coming >= target.hp) { this.step(td < 70 ? away : {}); return; }
+    // the first spell on the list that reaches; a foe one small hit from done gets the last on the list (the cheap one)
+    const reaches = spells.filter(r => this.canCast(r) && (spellFor(r)!.shape.kind !== 'shot' || (spellFor(r)!.shape as { range: number }).range - 16 >= td));
+    const pick = target.hp <= 10 ? reaches[reaches.length - 1] : reaches[0];
+    if (pick) { this.load(pick); this.step({ cast: true }); return; }
+    // nothing to throw: close in if he is too far, back off if too near, and let the mana come back
+    if (td > 150) { this.step(this.vantage(target)); return; }
+    this.step(td < 90 ? this.awayFrom(target) : {});
+  }
+
+  /** The way to walk that gets him furthest from a foe without walking into a wall or a corner. */
+  private awayFrom(foe: Point): { x?: number; y?: number } {
+    const m = this.mage, area = areaOf(m.area);
+    let best: { x: number; y: number } | null = null, bestD = -Infinity;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      if (!dx && !dy) continue;
+      const n = Math.hypot(dx, dy);
+      // open ground for a few strides that way, or it is no way out
+      if (![14, 28, 56].every(r => canStand(area, m.x + dx / n * r, m.y + dy / n * r, m.feet))) continue;
+      const d = dist({ x: m.x + dx / n * 56, y: m.y + dy / n * 56 }, foe);
+      if (d > bestD) { bestD = d; best = { x: dx, y: dy }; }
+    }
+    return best ?? {};
+  }
+
+  /**
+   * Would a shot thrown from `from` reach `target`: nothing solid, and nobody who is not a monster, on the
+   * straight line between them? (His shots fly over his own barriers and the inn's door, so those do not count.)
+   */
+  sees(from: Point, target: Actor, roomy = false): boolean {
+    const area = areaOf(this.mage.area), d = dist(from, target);
+    const inTheWay = this.world.areas[this.mage.area].actors.filter(a => a.id !== target.id && a.kind !== 'monster' && !(a.kind === 'obstacle' && a.team === this.mage.team) && alive(a));
+    // `roomy` (asked when choosing where to stand) wants a little clear to each side of the line too, short of the
+    // target, which may stand hard against a wall: both of them move while the spell is being cast, and a post is thin
+    const nx = -(target.y - from.y) / Math.max(1, d) * 5, ny = (target.x - from.x) / Math.max(1, d) * 5;
+    for (let t = 6; t < d; t += 2) {
+      const x = from.x + (target.x - from.x) * t / d, y = from.y + (target.y - from.y) * t / d;
+      if (actorAt([target], x, y, SHOT_PAD)) return true;
+      if (propAt(area, x, y) || (roomy && t < d - 30 && (propAt(area, x + nx, y + ny) || propAt(area, x - nx, y - ny))) || actorAt(inTheWay, x, y, SHOT_PAD)) return false;
+    }
+    return true;
+  }
+
+  /** The step he last pressed lock on. */
+  private lockedAt = 0;
+  private spot: { foe: string; at: number; path: Point[] | null } | null = null;
+  /** The push toward the nearest place a shot would reach `foe` from: planned afresh every third of a second. */
+  private vantage(foe: Actor): { x: number; y: number } {
+    const now = this.world.step;
+    if (!this.spot || this.spot.foe !== foe.id || now - this.spot.at > 20) {
+      const here = { x: this.mage.x, y: this.mage.y };
+      this.spot = { foe: foe.id, at: now, path: this.path(q => { const far = dist(q, foe); return far <= 140 && far >= 60 && dist(q, here) > 4 && this.sees(q, foe, true); }) };
+    }
+    const p = this.spot.path;
+    if (!p || !p.length) return this.toward(foe);
+    let i = 0;
+    while (i < p.length - 1 && dist(this.mage, p[i]) < 6) i++;
+    return this.toward(p[i]);
+  }
+
+  /** Fight every monster within `reach` of the mage until none is left, he is down, or `until` says stop. */
+  fight(spells: string[][], opts: { reach?: number; until?: () => boolean; maxSteps?: number } = {}): boolean {
+    const reach = opts.reach ?? 260;
+    for (let n = 0; n < (opts.maxSteps ?? 7200); n++) {
+      if (opts.until?.()) return true;
+      const near = this.foes().filter(f => dist(this.mage, f) <= reach).sort((a, b) => dist(this.mage, a) - dist(this.mage, b));
+      if (!near.length) return true;
+      this.fightStep(near[0], spells);
+    }
+    return false;
+  }
+}
+
+/** "9:05" on a 24-hour clock; past midnight reads 24:10. */
+export function clock(minutes: number): string { return `${Math.floor(minutes / 60)}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`; }

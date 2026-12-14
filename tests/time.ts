@@ -1,6 +1,7 @@
 // The day loop and saves: the clock's speed, going to bed, passing out at 1 AM, the week, how the time of day
 // is written and tinted, and save text written, read back, upgraded and refused.
 import assert from 'node:assert/strict';
+import { MANA_REGEN_STEPS } from '../src/game/mage';
 import { play } from '../src/dev/script';
 import { readText, removeText, storageKept, writeText } from '../src/engine/storage';
 import { canStand } from '../src/game/area';
@@ -63,7 +64,9 @@ assert.deepEqual(eventsOf(events, 'day-ended').map(e => e.reason), ['passed-out'
 assert.deepEqual(eventsOf(events, 'day-started'), [{ type: 'day-started', day: 2, late: true }]);
 assert.equal(eventsOf(events, 'cast-end').length, 0, 'the cast he was in is dropped');
 assert.deepEqual([w.time.day, w.time.minutes, w.time.late], [2, LATE_WAKE, true]);
-assert.deepEqual([w.mage.mana, w.mage.hp, w.mage.casting, w.spells.shots.length], [w.mage.maxMana / 2, w.mage.maxHp, null, 0]);
+assert.deepEqual([w.mage.hp, w.mage.casting, w.spells.shots.length], [w.mage.maxHp, null, 0]);
+// half a bar on waking late, and whatever has trickled back in the steps since
+assert.ok(w.mage.mana >= w.mage.maxMana / 2 && w.mage.mana <= w.mage.maxMana / 2 + Math.ceil(STEPS_PER_MINUTE / MANA_REGEN_STEPS), `woke late with ${w.mage.mana} mana`);
 // a good night after that puts the day back to normal
 play(w, `${TO_BED}; sleep`);
 assert.deepEqual([w.time.day, w.time.minutes, w.time.late, w.mage.mana], [3, DAY_START, false, w.mage.maxMana]);
@@ -145,7 +148,7 @@ assert.equal(edit(s => { s.version = s.world.version = 5; }), null, 'a save from
 // a save from before a system or a field existed is given the new game's value for it, and nothing else changes
 loaded = edit(s => { delete s.world.tower; delete s.world.progress.unlocks; s.world.progress.gold = 9; s.world.time.day = 5; })!;
 assert.deepEqual(loaded.tower, newWorld().tower);
-assert.deepEqual([loaded.progress.unlocks, loaded.progress.gold, loaded.time.day], [[], 9, 5]);
+assert.deepEqual([loaded.progress.unlocks, loaded.progress.gold, loaded.time.day], [['rune-earth'], 9, 5]);
 
 // storage: Node has no browser storage, so text is kept in memory and says so
 assert.equal(storageKept(), false);

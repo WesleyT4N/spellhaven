@@ -21,8 +21,8 @@ export class DaySummaryOverlay implements Overlay {
   private day: number;
   private title = '';
 
-  /** `night` is how the defense night went, when the day that ended was one. */
-  constructor(private ended: DayEnded, world: World, night?: NightEnded | null) {
+  /** `night` is how the defense night went, when the day that ended was one. `next` is the button's words when another page follows this one. */
+  constructor(private ended: DayEnded, world: World, night?: NightEnded | null, private next?: string) {
     const t = world.time, left = daysToDefense(t.day);
     this.day = t.day;
     if (ended.reason === 'defended' || ended.reason === 'overrun') {
@@ -74,6 +74,6 @@ export class DaySummaryOverlay implements Overlay {
     label(c, `${this.ended.gold} gold`, b.x + 102, b.y + 62, {});
     label(c, `${this.ended.xp} experience`, b.x + 168, b.y + 62, {});
     this.lines.forEach((line, i) => label(c, line, mid, b.y + 92 + i * 20, { align: 'center', color: i === 2 ? 'text_muted' : 'text' }));
-    label(c, `Start day ${this.day}`, btn.x + btn.w / 2, btn.y + 19, { align: 'center', color: 'cream' });
+    label(c, this.next ?? `Start day ${this.day}`, btn.x + btn.w / 2, btn.y + 19, { align: 'center', color: 'cream' });
   }
 }

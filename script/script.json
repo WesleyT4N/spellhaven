@@ -1,0 +1,511 @@
+{
+  "card.opening": [
+    "Three days of walking, and the letter is still in your pocket.",
+    "\"We've got a tower and no mage to put in it. If you'll have us, do come. Maren, at the inn\"",
+    "At the end of the road there's a small town, its chimneys smoking."
+  ],
+  "card.home": [
+    "Your tower. It's dusty, but it's yours.",
+    "The alchemy bench is in a sorry state. Someone's made the bed, though.",
+    "Sleeping ends the day. Be in bed before 1 AM."
+  ],
+  "story.welcome": [
+    "Oh, you came! I'm Maren, I run the inn. I'm the one who wrote to you. We'd half given up on anyone answering, to be honest.",
+    "Now, the old mage had some name for this place, and none of us can remember it. So you'd better pick a new one. What'll you call us?"
+  ],
+  "story.named": [
+    "{town}. Oh, I like that. Right, come along, I'll show you the square."
+  ],
+  "story.square": [
+    "Here we are, the square. That's my inn, and the board by the well is where folk pin up whatever they need doing.",
+    "Go on and say hello to everyone. There's only five of us, so it won't take long. Wick's been asking about you since sunup."
+  ],
+  "story.wickLeads": [
+    "Come on! Gran says I can show you where your tower is. Follow me! Keep up!"
+  ],
+  "story.lane": [
+    "Here! It's up that path, past the sign. Gran says I can't go any further than this. Come back and tell me what it's like inside!"
+  ],
+  "story.fenRune": [
+    "Got something of yours. The last mage left it with me. Night before the tower went dark.",
+    "Rune stone. Root, she called it. The earth rune. Been sitting in my drawer thirty years. Take it, it's no use to me."
+  ],
+  "story.fenWarning": [
+    "You been counting the days, mage? Every seventh night, things come out of the wood. That's two nights from now. They'll go for the inn. That's where we'll all be.",
+    "The last mage didn't fight them on her own. She set traps and wards on the roads. You can make them now. Look in your pack. And a new rune woke up for you this morning. Didn't it?",
+    "Keep them off the inn's door. Hold it till the small hours and they give up and go home."
+  ],
+  "beat.arrive.goal": [
+    "Talk to Maren"
+  ],
+  "beat.arrive.hint": [
+    "[interact] talks"
+  ],
+  "beat.arrive.touch": [
+    "The Use button talks"
+  ],
+  "beat.name.goal": [
+    "Name the town"
+  ],
+  "beat.name.hint": [],
+  "beat.name.touch": [],
+  "beat.follow-maren.goal": [
+    "Follow Maren"
+  ],
+  "beat.follow-maren.hint": [],
+  "beat.follow-maren.touch": [],
+  "beat.meet.goal": [
+    "Meet the villagers  {n}/{of}"
+  ],
+  "beat.meet.hint": [],
+  "beat.meet.touch": [],
+  "beat.lantern.goal": [
+    "Light the lantern in the square"
+  ],
+  "beat.lantern.hint": [
+    "Press [rune0] for Ember, then [cast]"
+  ],
+  "beat.lantern.touch": [
+    "Tap the Ember rune, then Cast"
+  ],
+  "beat.lantern.ask": [
+    "Talk to Wick"
+  ],
+  "beat.lantern.told": [
+    "Tell Wick the lantern is lit"
+  ],
+  "beat.follow-wick.goal": [
+    "Follow Wick"
+  ],
+  "beat.follow-wick.hint": [],
+  "beat.follow-wick.touch": [],
+  "beat.tower.goal": [
+    "Go up to your tower"
+  ],
+  "beat.tower.hint": [],
+  "beat.tower.touch": [],
+  "beat.home.goal": [
+    "Sleep in the bed when you're ready"
+  ],
+  "beat.home.hint": [],
+  "beat.home.touch": [],
+  "beat.board.goal": [
+    "Read the request board by the well"
+  ],
+  "beat.board.hint": [],
+  "beat.board.touch": [],
+  "beat.fen-rune.goal": [
+    "Old Fen wants a word"
+  ],
+  "beat.fen-rune.hint": [],
+  "beat.fen-rune.touch": [],
+  "beat.forest.goal": [
+    "Visit the forest, east of town"
+  ],
+  "beat.forest.hint": [],
+  "beat.forest.touch": [],
+  "beat.gather.goal": [
+    "Gather something"
+  ],
+  "beat.gather.hint": [
+    "Stand by a plant and press [interact]"
+  ],
+  "beat.gather.touch": [
+    "Stand by a plant and tap Use"
+  ],
+  "beat.bench.goal": [
+    "Mend the alchemy bench in your tower"
+  ],
+  "beat.bench.hint": [
+    "It takes gold, herbs and redcaps"
+  ],
+  "beat.bench.touch": [],
+  "beat.brew.goal": [
+    "Brew a potion at the bench"
+  ],
+  "beat.brew.hint": [],
+  "beat.brew.touch": [],
+  "beat.fen-warning.goal": [
+    "Old Fen has a warning"
+  ],
+  "beat.fen-warning.hint": [],
+  "beat.fen-warning.touch": [],
+  "beat.craft.goal": [
+    "Make a defense"
+  ],
+  "beat.craft.hint": [
+    "[craft] opens the Craft tab of your pack"
+  ],
+  "beat.craft.touch": [
+    "Open your pack and tap Craft"
+  ],
+  "beat.place.goal": [
+    "Set a defense on a road to the inn"
+  ],
+  "beat.place.hint": [
+    "Hold it and press [cast]"
+  ],
+  "beat.place.touch": [
+    "Hold it and tap Cast"
+  ],
+  "beat.ready.goal": [
+    "Monsters come tonight"
+  ],
+  "beat.ready.hint": [
+    "Be in town when the bell rings at 6 PM"
+  ],
+  "beat.ready.touch": [],
+  "names.town": [
+    "Spellhaven",
+    "Willowmere",
+    "Emberwick",
+    "Hearthollow",
+    "Tidewell",
+    "Rootdale"
+  ],
+  "villager.maren.hello": [
+    "So you're the new mage! I'm Maren. I run the inn, and most days the rest of the town as well. Welcome, welcome."
+  ],
+  "villager.maren.day": [
+    "If anyone needs a hand, they pin a note on the board by the well. Have a look when you get a minute.",
+    "I saw your light up in the tower last night. Gave me quite a turn, after all these years.",
+    "Wick's told everyone we've got a real mage now. Everyone. Twice. Don't let him follow you into the woods."
+  ],
+  "villager.maren.evening": [
+    "Supper's on. Eat something, then get yourself to bed. You look done in."
+  ],
+  "villager.maren.hurt": [
+    "Oh, it's only a scratch. Give me a few days off my feet and I'll be back behind the counter."
+  ],
+  "villager.fen.hello": [
+    "Hm. Somebody in the tower again. I'm Fen. Knew the last one, long time back."
+  ],
+  "villager.fen.day": [
+    "That tower's stood through worse than you'd think. Don't let the cracks fool you.",
+    "Woods are quiet in the day. It's the nights you want to watch.",
+    "Put two runes together sometime. See what comes of it. The last one tried every pair she could think of."
+  ],
+  "villager.fen.evening": [
+    "Getting dark. Sleep while it's quiet."
+  ],
+  "villager.fen.hurt": [
+    "I've walked home on worse. Wouldn't say no to some mending, though."
+  ],
+  "villager.isolde.hello": [
+    "Isolde. I run the forge. You're the mage? Good. Don't touch anything, it's all hot."
+  ],
+  "villager.isolde.day": [
+    "Gate hinges are next. They're older than me, and they sound it.",
+    "Forge won't get as hot as I want. 'A fire wants air,' my mother used to say. Never said where to get it.",
+    "Took me ten years to make a nail I wasn't ashamed of. How long did magic take you?"
+  ],
+  "villager.isolde.evening": [
+    "Forge is banked for the night. Come back tomorrow."
+  ],
+  "villager.isolde.hurt": [
+    "I can still swing a hammer. Just not today."
+  ],
+  "villager.wick.hello": [
+    "Are you the mage? A real one? Whoa. I'm Wick! Can you really do magic?"
+  ],
+  "villager.wick.day": [
+    "Do the fire one again! Not near me. Over there. Further!",
+    "Gran says I'm not allowed in the woods. I wasn't going to go anyway. Probably.",
+    "When I'm big I'm going to live in a tower too. A bigger one. No offence."
+  ],
+  "villager.wick.evening": [
+    "Gran says it's bedtime. It's not even properly dark!"
+  ],
+  "villager.wick.hurt": [
+    "It hurts a bit. I didn't cry. Not much."
+  ],
+  "villager.tobin.hello": [
+    "Tobin. I farm the plot down the west lane. Glad to have a mage about, I'll tell you. Last few seasons have been hard going."
+  ],
+  "villager.tobin.day": [
+    "Soil's good here, long as it gets its water. Which it mostly hasn't.",
+    "Turnips and cabbages, mostly. Tried carrots one year. Don't ask about the carrots.",
+    "Rain when I want it and none when I don't. You couldn't manage that, could you? No. Didn't think so."
+  ],
+  "villager.tobin.evening": [
+    "Up with the sun tomorrow. Night, mage."
+  ],
+  "villager.tobin.hurt": [
+    "Field won't tend itself, but I can barely lift the hoe like this."
+  ],
+  "request.wick-lantern.title": [
+    "Light the lantern"
+  ],
+  "request.wick-lantern.note": [
+    "Wick wants to see some real magic. Light the lantern in the square."
+  ],
+  "request.wick-lantern.ask": [
+    "Prove it, then! Light the old lantern in the square. Nobody's lit it in ages and ages."
+  ],
+  "request.wick-lantern.remind": [
+    "It's the lantern by the well! Go on, light it! I'll watch from here."
+  ],
+  "request.wick-lantern.thanks": [
+    "You did it! Whoa, it's so bright! I told Gran you were a real mage. Here, this is from my jar."
+  ],
+  "request.wick-lantern.hint": [
+    "Any fire that reaches the lantern will light it."
+  ],
+  "request.tobin-plots.title": [
+    "Water the field"
+  ],
+  "request.tobin-plots.note": [
+    "Field's bone dry and my back's no better. Could the mage water all six plots? Tobin"
+  ],
+  "request.tobin-plots.ask": [
+    "Field's bone dry. If you could water all six plots, I'd be ever so grateful."
+  ],
+  "request.tobin-plots.remind": [
+    "All six plots need water, mage. A spell that spreads wide would save you some walking."
+  ],
+  "request.tobin-plots.thanks": [
+    "Look at them drink! Best the field's looked all month. Take these. And thank you."
+  ],
+  "request.tobin-plots.hint": [
+    "Water on each plot, or one wide spell that carries water over several at once."
+  ],
+  "request.maren-hearth.title": [
+    "Relight the hearth"
+  ],
+  "request.maren-hearth.note": [
+    "The cooking hearth went out in the night and the wood's all damp. I need it lit before supper! Maren"
+  ],
+  "request.maren-hearth.ask": [
+    "The hearth went out in the night, and of course the wood's damp. I need it going before supper."
+  ],
+  "request.maren-hearth.remind": [
+    "Hearth's still cold, love. A bit of flame would do it. Or three bundles of dry firewood from the forest."
+  ],
+  "request.maren-hearth.thanks": [
+    "There it goes! Oh, thank goodness. Sit yourself down, this bowl's yours."
+  ],
+  "request.maren-hearth.hint": [
+    "Cast fire on the hearth, or bring Maren three bundles of firewood from the forest."
+  ],
+  "request.tobin-beetles.title": [
+    "Clear the beetles"
+  ],
+  "request.tobin-beetles.note": [
+    "Beetles are at Tobin's cabbages. Clear them off without wrecking the crop."
+  ],
+  "request.tobin-beetles.ask": [
+    "Beetles are at my cabbages again. Could you clear them off? Gently, mind. No fire near the crop."
+  ],
+  "request.tobin-beetles.remind": [
+    "Those beetles are still chewing. A puff of wind or a good wash ought to shift them. No fire, mind!"
+  ],
+  "request.tobin-beetles.thanks": [
+    "Not a beetle left! And the leaves are all fine. Tidy work, mage."
+  ],
+  "request.tobin-beetles.hint": [
+    "Blow them off with wind or wash them off with water. Fire would ruin the cabbages."
+  ],
+  "request.tobin-beetles.spoiled": [
+    "My cabbages! I said no fire! Well... the beetles are gone, I'll give you that."
+  ],
+  "request.isolde-thorns.title": [
+    "Thorns for nails"
+  ],
+  "request.isolde-thorns.note": [
+    "Wanted: three Bramble Imp thorns. Better gate nails than iron, believe it or not. Isolde, at the forge"
+  ],
+  "request.isolde-thorns.ask": [
+    "I need three Bramble Imp thorns for gate nails. The imps are out in the forest. They won't hand them over nicely."
+  ],
+  "request.isolde-thorns.remind": [
+    "Three thorns, mage. Beat the imps in the forest and they drop them."
+  ],
+  "request.isolde-thorns.thanks": [
+    "Three thorns. Good ones, too. They'll hold that gate better than any nail I could make. Here's your pay."
+  ],
+  "request.isolde-thorns.hint": [
+    "Beat Bramble Imps in the forest and bring Isolde three thorns."
+  ],
+  "request.isolde-forge.title": [
+    "Heat the forge"
+  ],
+  "request.isolde-forge.note": [
+    "Forge won't get hot enough for the gate hinges. A fire wants air. Can the mage help? Isolde"
+  ],
+  "request.isolde-forge.ask": [
+    "Forge won't get hot enough for the hinges. 'A fire wants air,' my mother used to say. She wasn't wrong."
+  ],
+  "request.isolde-forge.remind": [
+    "Still too cool for hinges. Give the fire some air. Or just a lot more fire."
+  ],
+  "request.isolde-forge.thanks": [
+    "Now that's a forge! Stand back, I've got hinges to make. Your pay's on the anvil."
+  ],
+  "request.isolde-forge.hint": [
+    "Fire and wind together on the forge, or three fire spells on it."
+  ],
+  "request.maren-tree.title": [
+    "Clear the east road"
+  ],
+  "request.maren-tree.note": [
+    "A tree's come down across the east road and no cart can get by. Could you clear it? Maren"
+  ],
+  "request.maren-tree.ask": [
+    "A tree came down across the east road last night. Nothing with wheels is getting past it."
+  ],
+  "request.maren-tree.remind": [
+    "That tree's still lying across the east road. Burn it, shift it, shove it, I don't mind which."
+  ],
+  "request.maren-tree.thanks": [
+    "The road's clear! The carter says thank you. And here, this is from me."
+  ],
+  "request.maren-tree.hint": [
+    "Burn it away, shift it with earth twice, or shove it off the road with wind."
+  ],
+  "request.wick-cat.title": [
+    "The cat on the roof"
+  ],
+  "request.wick-cat.note": [
+    "The inn cat's stuck on the roof. Get her down safely."
+  ],
+  "request.wick-cat.ask": [
+    "Pepper's stuck on the inn roof and she won't come down! Can you get her? Please? Please?"
+  ],
+  "request.wick-cat.remind": [
+    "Pepper's still up there! She likes fish. And climbing things. She doesn't like wind much, but it might work?"
+  ],
+  "request.wick-cat.thanks": [
+    "Pepper! You got her down! She's purring, look! You're the best mage there ever was. Ever!"
+  ],
+  "request.wick-cat.hint": [
+    "Grow her a way down with earth, nudge her with wind, or bring Wick a fish to coax her."
+  ],
+  "request.fen-wound.title": [
+    "Fen's old wound"
+  ],
+  "request.fen-wound.note": [
+    "Fen's old wound is aching again. See what you can do for it."
+  ],
+  "request.fen-wound.ask": [
+    "Old wound. Aches when the weather turns. The last mage did something for it with water and earth."
+  ],
+  "request.fen-wound.remind": [
+    "Still aching. Water and earth, she used. Or a red potion, if you ever brew one."
+  ],
+  "request.fen-wound.thanks": [
+    "Ah. Hasn't felt this good in years. Listen. Seventh night, they go for the inn. Guard its door."
+  ],
+  "request.fen-wound.hint": [
+    "Cast a healing spell beside him, or bring him a healing potion."
+  ],
+  "request.fen-wards.title": [
+    "Ward the gates"
+  ],
+  "request.fen-wards.note": [
+    "Gates won't hold by themselves. A ward or a trap at both gates before dark. Fen"
+  ],
+  "request.fen-wards.ask": [
+    "Gates won't hold by themselves. Put a ward or a trap on each one before nightfall."
+  ],
+  "request.fen-wards.remind": [
+    "Both gates, mage. Ward or trap on each. Before dark."
+  ],
+  "request.fen-wards.thanks": [
+    "Both gates done. Good. Now we wait."
+  ],
+  "request.fen-wards.hint": [
+    "Any ward or trap at the east gate and at the south gate."
+  ],
+  "spell.fireball.hint": [
+    "Fire on its own flies straight and burns what it hits."
+  ],
+  "spell.sprinkle.hint": [
+    "Water by itself wets whatever's in front of you."
+  ],
+  "spell.sprout.hint": [
+    "Earth by itself stirs up the soil at your feet."
+  ],
+  "spell.gust.hint": [
+    "Wind by itself is quick, and it pushes."
+  ],
+  "spell.great-fireball.hint": [
+    "Give a fire more fire and it gets bigger."
+  ],
+  "spell.downpour.hint": [
+    "Pour water on water and you soak a whole bed at once."
+  ],
+  "spell.overgrowth.hint": [
+    "Put earth on earth and it stirs up a lot more than your feet."
+  ],
+  "spell.gale.hint": [
+    "Put wind behind wind and it'll clear a path."
+  ],
+  "spell.steam.hint": [
+    "Put a flame to water and stand well back."
+  ],
+  "spell.magma.hint": [
+    "Stone holds a fire much longer than air does."
+  ],
+  "spell.flame-gust.hint": [
+    "Give a fire some wind and watch it spread."
+  ],
+  "spell.heal.hint": [
+    "Water and earth make a garden grow. They can mend people too."
+  ],
+  "spell.mist.hint": [
+    "Let the wind carry water and it reaches the whole garden."
+  ],
+  "spell.sandstorm.hint": [
+    "Wind with earth in it scours everything nearby."
+  ],
+  "screen.name.title": [
+    "Name the town"
+  ],
+  "screen.name.prompt": [
+    "\"What'll you call us?\""
+  ],
+  "screen.name.help": [
+    "Type a name, or use the arrows for ideas"
+  ],
+  "screen.name.confirm": [
+    "Confirm name"
+  ],
+  "toast.named": [
+    "Welcome to {town}."
+  ],
+  "screen.week.open": [
+    "The week"
+  ],
+  "screen.week.title": [
+    "Your {week} week in {town}"
+  ],
+  "screen.week.requests": [
+    "{n} of {of} requests done"
+  ],
+  "screen.week.hearts": [
+    "{n} hearts of friendship"
+  ],
+  "screen.week.heartsLost": [
+    "{n} hearts of friendship, and {lost} lost"
+  ],
+  "screen.week.spells": [
+    "{n} of {of} spells found"
+  ],
+  "screen.week.monsters": [
+    "{n} monsters beaten"
+  ],
+  "screen.week.gold": [
+    "{n} gold earned"
+  ],
+  "screen.week.next": [
+    "Start day {n}"
+  ],
+  "week.won": [
+    "The inn held on the seventh night.",
+    "The town's yours to look after now."
+  ],
+  "week.lost": [
+    "The inn fell on the seventh night.",
+    "The town will mend. Next time, then."
+  ]
+}

@@ -9,6 +9,7 @@ import { SPELLS, spellFor, spellRow } from '../src/game/data/spells';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
 import { DISCOVERY_XP, FIZZLE_MANA, giveHint } from '../src/game/runes';
+import { MANA_REGEN_STEPS } from '../src/game/mage';
 import { actorsHere, newWorld } from '../src/game/world';
 
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);
@@ -154,10 +155,28 @@ w.mage.x = imp.x - 30; w.mage.y = imp.y;
 play(w, 'mana 100; face e; cast; wait 30');
 assert.equal(imp.x, well.x - well.solid!.halfW - imp.feet.halfW);
 
-// mana does not come back by itself: food and potions restore it (tests/tower.ts)
+// mana comes back by itself, a point every MANA_REGEN_STEPS, and stops at a full bar (food and potions restore it faster: tests/tower.ts)
 w = newWorld();
-play(w, 'mana 40; wait 600');
+play(w, `mana 40; wait ${MANA_REGEN_STEPS - 1}`);
 assert.equal(w.mage.mana, 40);
+play(w, 'wait 1');
+assert.equal(w.mage.mana, 41);
+play(w, `wait ${MANA_REGEN_STEPS * 9}`);
+assert.equal(w.mage.mana, 50);
+play(w, `mana 99; wait ${MANA_REGEN_STEPS * 5}`);
+assert.equal(w.mage.mana, w.mage.maxMana, 'never past the top');
+// not while he casts: the steps of a cast count for nothing
+w = newWorld();
+play(w, 'mana 40; rune 1; cast');
+const castFor = spellRow('fireball').castSteps;
+play(w, `wait ${castFor}`);
+assert.equal(w.mage.mana, 40 - spellRow('fireball').mana, 'a cast longer than a point takes earns none');
+assert.ok(castFor > MANA_REGEN_STEPS);
+// nor while he lies knocked out
+w = newWorld();
+w.mage.hp = 0;
+play(w, `mana 10; wait ${MANA_REGEN_STEPS * 3}`);
+assert.ok(w.mage.mana === 10 || w.mage.hp > 0, 'a mage who is down gets nothing back until he is up');
 
 console.log('runes ok');
 

@@ -1,0 +1,173 @@
+# The script
+
+The script is the game's words: the story cards, what the villagers say, the goals at the top of the screen, the request notes, the grimoire's hints, and the labels of the naming screen and the end-of-week page. It lives in one file, `script/script.json`. Nothing in the code repeats it, so a line changed there is the line the player reads.
+
+Not every word is in the script yet. The names of villagers, items, spells and runes, the bag's and the grimoire's descriptions, most of the short lines that pop up at the top of the screen, and the menus' labels are still written in the code.
+
+The file is a list of entries. Each entry has an id and a list of lines:
+
+```json
+"villager.maren.hello": [
+  "So you're the new mage! I'm Maren. I run the inn, and most days the rest of the town as well. Welcome, welcome."
+],
+```
+
+Some entries are one line. Some are several: the pages of a speech, or the lines a villager says in turn. A few may be left empty (`[]`).
+
+## Three ways to change a line
+
+1. **On the script editor page**, [https://claude.ai/artifact/ADwgRXjStxjck944K94yEf](https://claude.ai/artifact/ADwgRXjStxjck944K94yEf). One card per entry, with a text box per line, a bar showing how much of the line's room is used, and a flag on anything that would not fit. The filters show All, Not in the game yet, or Problems; the search box finds a word or a name. The page saves as you type, for everyone who has it open. "Copy as script.json" copies the whole script in the file's layout. Each group of entries has a picture of the game showing the line you are on (below).
+2. **By hand**, in `script/script.json`.
+3. **By asking Claude** to change it.
+
+All three end in the same file. An edit on the page reaches the game only when Claude syncs it into the file (below).
+
+The page wears the game's own UI. Its panels and buttons are the UI kit's 9-slice sprites, drawn as CSS border images at whole multiples so every pixel stays square: `panel_parchment` for the entries and the contents, `panel_note` for the text boxes and notices, `panel_wood` for each part's sign and the frame round the picture of the game, `button_primary` and `button_secondary` for the buttons, and `keycap` for the fill-in words an entry may use, listed under it. Under each is the plain colour of that sprite's middle, so the page still reads if a picture fails to load. The words are in the game's fonts, Jersey 10 and Silkscreen from `assets/ui/fonts/`; no font comes from the web. The ground is the town's grass (`assets/tiles/grass-fill.png`), dimmed for a dark colour scheme. The entry on the picture wears the story's goal marker (`assets/ui/story/marker.png`), and a flag on a card's corner marks an entry the game does not have yet (yellow) or one with a problem (red). `npm run build:editor` inlines all of these into the built page.
+
+## Seeing a line in the game
+
+On the editor page each group of entries has one picture of the game, with a caption saying which entry it shows. The picture is drawn by the game's own screens (the talk box, the story card, the goal line, the board and so on) with the words the page holds right now, not the ones in the file. So a line that fits in the picture fits in the game, wraps where the game wraps it and takes as many pages.
+
+- **Working on a line shows it.** Click into a line or type in it and the picture shows that line at once, with no typing out or fading in.
+- **"Show in the game"** on an entry plays it from the start as the game does: the words type out, a card's lines fade in one after another.
+- **Clicking the picture goes on** the way a player would: it finishes the typing, turns a page, closes a screen. With the picture focused, Enter does the same, and the arrow keys move as they do in the game's menus. After a screen closes the picture waits a moment, then goes on to the next line or plays the same one again.
+- **"Play again"** under the picture starts what it shows over.
+- **"Town name in the pictures"**, above the first group, sets what `{town}` becomes. Left empty, it is the first name in `names.town` as the page holds it now.
+
+What each kind of entry shows:
+
+| Entry | The picture |
+| --- | --- |
+| `card.opening`, `card.home` | The story card: over black for the opening, over the tower room for `home` |
+| `story.*` | The talk box alone, with the villager who says the speech, starting on the page you are on |
+| `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn |
+| `beat.<id>.goal`, `.hint`, `beat.lantern.ask`, `.told` | The goal at the top of the screen with the hint under it, over the town. "As on a phone" shows the touch line in place of the hint |
+| `beat.<id>.touch` | The same, always as on a phone |
+| `names.town`, `screen.name.*` | The naming screen, with the name you are on picked. You can type a name into it and press its button; `toast.named` then pops up with that name |
+| `toast.named` | The line at the top of the screen |
+| `request.<id>.title`, `.note` | The request board among that day's other notes, for a request on the board; the request log, for one asked in talk |
+| `request.<id>.hint` | The request log |
+| `request.<id>.ask`, `.remind`, `.thanks`, `.spoiled` | The talk box alone, with the villager who asks, and the request's title in its corner |
+| `spell.<id>.hint` | The grimoire, with the spell hinted and not yet found |
+| `screen.week.open` | The day's summary after the defense night, with its button |
+| `screen.week.*`, `week.won`, `week.lost` | The end-of-week page |
+
+Stand-ins, so they do not look like part of the line:
+
+- **A talk is shown as the talk box and nothing else**, at the size the game draws it. For every other screen, **the world behind it is a still picture**: a screen's worth of the town square, or of the tower room. Nobody walks, there is no time of day and no sound. The two pictures (`script/editor/backdrop-town.png`, `backdrop-tower.png`) are taken from the real game by `npm run editor:shots` (after `npm run build`), and must be taken again when the town's or the tower's art changes.
+- **The numbers are samples.** The end-of-week page shows 14 monsters, 310 gold, five spells and seven requests; for `screen.week.heartsLost` one villager has died. The villagers' hearts are made up, from one to three. The board shows the notes of the request's own day.
+
+If the pictures do not load, the page is still the whole editor, without them. Someone who has asked their browser for less motion gets the words at once everywhere. On a wide page (1280 pixels and up) the picture sits beside the entries; on a narrower one it sits above them and stays in sight while the group scrolls by; on a phone it scrolls with the page. A picture out of sight stops drawing.
+
+## How an edit on the page reaches the game
+
+The page keeps its own copy of the script in its database: one document per entry, holding the lines the page shows (`lines`), the lines the file had the last time the page was brought up to date (`game`), and what the entry is (its label, who says it, its room). An entry whose two sets of lines differ shows as **Not in the game yet**.
+
+Claude runs the sync. The command line tool never talks to the page; Claude reads and writes the page's database with its artifact tools.
+
+1. Claude lists the page's `script` collection to a file (the listing).
+2. `npm run script:status -- <listing>` shows each entry edited on the page, with the game's lines and the page's.
+3. `npm run script:pull -- <listing>` takes those edits into `script/script.json` and says which it took and which it left on the page, and why.
+4. Claude runs the checks (`npm run script:check`, `npm test`) and commits the file.
+5. `npm run script:push -- <listing>` writes the documents that bring the page up to date into `.scriptsync/` (not committed), with a list of them in `.scriptsync/manifest.json`.
+6. Claude sends the documents named in the manifest to the page. The entries taken no longer show as Not in the game yet.
+
+An edit stays on the page, still marked, when:
+
+- **the file changed the same entry too** since the page was last brought up to date. Neither side is thrown away: the pull leaves it for somebody to choose by hand, and the push tells the page what the file now says (under "What the game has now" on the card) without touching the edit;
+- the lines would not fit, or break another rule of the check;
+- the game has no such entry any more.
+
+A push also shows the page any line changed in the file, on entries nobody has edited there, and removes entries the game no longer has. `npm run script:push` with no listing writes every entry afresh, for an empty page.
+
+```mermaid
+flowchart LR
+  file["script/script.json"] --> tables["The game's tables<br/>story, villagers, requests, spells"]
+  tables --> game["The game"]
+  file --> game
+  tables --> cat["The catalogue<br/>src/dev/scriptCatalogue.ts"]
+  cat --> check["The check<br/>npm run script:check, npm test"]
+  file --> check
+  file -- "script:push, sent by Claude" --> db["The page's database<br/>collection script"]
+  db <--> page["Script editor page"]
+  db -- "listed by Claude, then script:pull" --> file
+```
+
+## The entries
+
+The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` and `tobin`. Requests are `wick-lantern`, `wick-cat`, `maren-hearth`, `maren-tree`, `tobin-plots`, `tobin-beetles`, `isolde-forge`, `isolde-thorns`, `fen-wound` and `fen-wards`. Beats are `arrive`, `name`, `follow-maren`, `meet`, `lantern`, `follow-wick`, `tower`, `home`, `board`, `fen-rune`, `forest`, `gather`, `bench`, `brew`, `fen-warning`, `craft`, `place` and `ready`. `npm run script:list` prints every entry with its note and its lines.
+
+"Characters" counts a line as the game shows it, with `{town}` as a 14-letter name.
+
+| Entry | Where it shows | Lines | Characters a line | Fill-in words |
+| --- | --- | --- | --- | --- |
+| `card.opening`, `card.home` | A page over a dark screen: as a new game starts, and the first time the mage steps into the tower | 1 to 4 | 110 | none |
+| `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenRune`, `.fenWarning` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}` |
+| `beat.<id>.goal` | The goal at the top of the screen while it is the thing to do | 1 | 40 | `{n}`, `{of}` in `beat.meet.goal` only |
+| `beat.<id>.hint` | A smaller line under the goal: how to do it. May be empty | 0 or 1 | 44 | keys |
+| `beat.<id>.touch` | Shown in place of the hint on a phone or tablet. May be empty: the hint is then reused if it names no key | 0 or 1 | 44 | none |
+| `beat.lantern.ask`, `beat.lantern.told` | Stand in for the lantern goal before Wick has asked, and once the lantern is lit | 1 | 40 | none |
+| `names.town` | The names the naming screen offers. The first is the town's name if the player never names it | 1 to 10 | 14 (each 2 to 14 letters) | none |
+| `villager.<id>.hello` | The first time the mage talks to them | 1 | 150 | `{town}` |
+| `villager.<id>.day` | By day: one line per talk, in order, then round again | 1 to 8 | 150 | `{town}` |
+| `villager.<id>.evening`, `.hurt` | At home after 6 PM; while they are injured | 1 | 150 | `{town}` |
+| `request.<id>.title` | The board, the request log and the tracker on screen | 1 | 24 | none |
+| `request.<id>.note` | The note on the board, or the entry in the log for a request asked in talk | 1 | 110 | none |
+| `request.<id>.ask`, `.remind`, `.thanks` | What the villager says to offer it, while it is open, and once it is done | 1 | 150 | `{town}` |
+| `request.<id>.hint` | A line in the request log pointing at ways to solve it. May be empty | 0 or 1 | 110 | none |
+| `request.<id>.spoiled` | What they say when a spell ruins it. Only requests a spell can spoil have one (today `tobin-beetles`) | 1 | 150 | `{town}` |
+| `spell.<id>.hint` | Written in the grimoire, in quotes, when a villager or a request points at the spell, until the mage casts it | 1 | 90 | none |
+| `screen.name.title`, `.prompt`, `.help`, `.confirm` | The naming screen: heading, the line under it, the help line, the button | 1 | 20, 44, 46, 16 | none |
+| `toast.named` | Pops up at the top of the screen once the town is named | 1 | 32 | `{town}` |
+| `screen.week.open` | The button on the defense night's summary that opens the end-of-week page | 1 | 14 | none |
+| `screen.week.title` | The end-of-week page's heading | 1 | 34 | `{week}`, `{town}` |
+| `screen.week.requests`, `.spells` | Rows of the page: requests done, spells found | 1 | 30 | `{n}`, `{of}` |
+| `screen.week.hearts`, `.monsters`, `.gold` | Rows of the page: hearts earned, monsters beaten, gold earned | 1 | 30 | `{n}` |
+| `screen.week.heartsLost` | The hearts row when a villager died | 1 | 42 | `{n}`, `{lost}` |
+| `screen.week.next` | The page's button | 1 | 16 | `{n}` |
+| `week.won`, `week.lost` | The closing lines of the page after a night won or lost | 1 or 2 | 44 | `{town}` |
+
+`npm run script:list` and the page show the same numbers, worked out from the game.
+
+## Fill-in words
+
+The game puts a value in place of these as it shows the line. Anywhere else the check flags them.
+
+- `{town}`: the town's name. In the story's speeches, everything a villager says, `toast.named`, `screen.week.title` and `week.won` and `week.lost`.
+- `{n}` and `{of}`: a count and the total, as in "Meet the villagers {n}/{of}". `{n}` alone is a number on the end-of-week page; in `screen.week.next` it is the day that starts next.
+- `{week}`: first, second and so on.
+- `{lost}`: how many villagers died.
+- Keys, in square brackets, only in a beat's hint: `[interact]`, `[cast]`, `[dodge]`, `[lock]`, `[bag]`, `[craft]`, `[requests]`, `[grimoire]`, and `[rune0]` to `[rune3]` for the fire, water, earth and wind runes. Each becomes the key the player has set for it. On a touch screen there are no keys, which is what the touch line is for.
+
+## What the check complains about
+
+`npm run script:check` (and `npm test`, and the page's flags) names each problem in a sentence:
+
+- an entry the game reads is missing, or the file has one it does not read;
+- too few or too many lines;
+- a line that is empty, starts or ends with a space, or is longer than its room;
+- a fill-in word where the game does not fill it in;
+- a town name shorter than 2 letters, or offered twice.
+
+## When the code needs new text
+
+New text is a new entry, never a string in the code.
+
+1. Give it a row in `src/dev/scriptCatalogue.ts`: its id, section, group, label, who says it, a note on when it shows, its room in characters, its fewest and most lines, and the fill-in words it may use. Entries for a new villager, request, spell or beat come by themselves from the game's tables.
+2. Add its lines to `script/script.json`, in the same layout.
+3. Read it in the code with `line(id)` (one line), `lines(id)` (all of them) or `maybe(id)` (may be empty), from `src/game/script.ts`; `fill` and `withTown` put in the fill-in words.
+4. Run `npm run script:check` and `npm test`: `tests/script.ts` fails if the file and the catalogue disagree.
+5. A new family of entries also gets a row in the tables above, and a picture in `sceneFor` in `src/dev/scriptPreview.ts`. Until it has one, its picture says there is no picture for it.
+
+The next push gives the page a card for the new entry.
+
+## Republishing the editor page
+
+The page's source is `script/editor/index.html`, and its pictures are `src/dev/scriptPreview.ts`. The source file alone has no pictures: its last script tag points at `scriptPreview.ts`, which only the build packs in. So the page is built before it is published:
+
+1. `npm run build:editor` packs the page, the pictures, the game's screens they draw with and the art they need into one file, `dist-editor/index.html` (about 1.1 MB; `dist-editor/` is not committed).
+2. Claude publishes `dist-editor/index.html` as `index.html` to the same artifact page, as a new version.
+
+The database and its declaration belong to the page, so every entry and every unsynced edit carries over. The page carries its own copy of the game's screens, so it is built and published again when the page changes, when `scriptPreview.ts` changes, and when a screen it draws (the talk box, the board, the naming screen and the rest) or their art changes. The page's own look is game art too: a change to the UI kit's panel or button sprites, the two fonts, the story marker or the grass strip changes the page, so it is rebuilt and republished then as well. When the catalogue's rows change (a new entry, a new note or limit), a push updates the page's documents to match.
+
+The pictures have been checked in a headless browser against a stand-in for the page's database (`tests/editorBrowser.ts`), not on the published page itself.
