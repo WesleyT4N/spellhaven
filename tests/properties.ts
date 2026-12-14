@@ -646,6 +646,27 @@ check('a fireball thrown at a lone monster inside the aim cone and in range hits
     if (burst.target?.kind !== 'prop') assert.ok(foe.hp < foe.maxHp, `missed a foe ${far}px away, ${turn} rad off`);
   });
 
+check('a shot flies over what its caster\'s side has built, and lands on what the other side has',
+  fc.tuple(anyMonster, fc.boolean(), fc.boolean(), fc.double({ min: 40, max: 90, noNaN: true }), fc.double({ min: -24, max: 24, noNaN: true })), ([row, east, own, at, dy]) => {
+    const side = east ? 1 : -1;
+    const { w, foe } = lone(row, side * 150, 0);
+    fc.pre(propAt(town, foe.x, foe.y) === null);
+    // a thicket of roots (or a fallen tree, when it is not his) across the line between them
+    const wall = newActor({ id: 'wall', kind: 'obstacle', team: own ? 'town' : 'wild', row: 'barrier', x: w.mage.x + side * at, y: w.mage.y + dy, maxHp: 90, feet: { halfW: 30, halfD: 30 } });
+    w.areas.town.actors.push(wall);
+    w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: w.mage.x, y: w.mage.y, vx: side * 4, vy: 0, left: 176, t: 0 });
+    const events = playAll(w, Array.from({ length: 60 }, () => IDLE));
+    const burst = eventsOf(events, 'shot-burst')[0];
+    fc.pre(burst.target?.kind !== 'prop'); // something solid in the way took it
+    if (own) {
+      assert.deepEqual(burst.target, { kind: 'actor', id: foe.id }, 'over his own wall and onto the monster');
+      assert.equal(wall.hp, wall.maxHp, 'which takes nothing');
+    } else {
+      assert.deepEqual(burst.target, { kind: 'actor', id: 'wall' }, 'stopped by the other side\'s');
+      assert.equal(foe.hp, foe.maxHp);
+    }
+  });
+
 // --- runes ---------------------------------------------------------------------------------------------------
 /** A session with XP already earned on some seeds, so the fourth rune is in play in about half the games. */
 const headStart = (w: World, s: number): void => { if (s % 2) w.progress.xp = 30; };

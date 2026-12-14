@@ -118,7 +118,7 @@ town.exits = [
   { id: 'to-hill', x0: 0, y0: 8 * TILE, x1: 14, y1: 10 * TILE, to: 'hill', at: { x: 30.5 * TILE, y: 16 * TILE }, dir: 'west' },
 ];
 
-// placeholder monster spawns at the forest edge
+// placeholder monster spawns at the forest edge. Once beaten these stay gone: the road he cleared stays clear
 town.spawns = [
   { id: 'edge-1', x: 43 * TILE, y: 6 * TILE, monster: 'capling' },
   { id: 'edge-2', x: 45.5 * TILE, y: 6.8 * TILE, monster: 'bramble-imp' },

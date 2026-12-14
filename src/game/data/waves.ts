@@ -22,15 +22,19 @@ export interface WaveRow {
 
 export const WAVES: WaveRow[] = [
   { wave: 1, at: 6, gate: 'east', monster: 'bramble-imp', count: 2 },
-  { wave: 2, at: 45, gate: 'south', monster: 'bramble-imp', count: 1 },
-  { wave: 2, at: 48, gate: 'east', monster: 'capling', count: 1 },
-  { wave: 3, at: 88, gate: 'east', monster: 'lantern-shade', count: 1 },
-  { wave: 3, at: 92, gate: 'south', monster: 'bramble-imp', count: 1 },
-  { wave: 4, at: 132, gate: 'south', monster: 'bramble-imp', count: 2 },
-  { wave: 4, at: 136, gate: 'east', monster: 'capling', count: 1 },
-  { wave: 5, at: 172, gate: 'east', monster: 'lantern-shade', count: 1 },
-  { wave: 5, at: 172, gate: 'east', monster: 'bramble-imp', count: 1 },
-  { wave: 5, at: 176, gate: 'south', monster: 'bramble-imp', count: 1 },
+  { wave: 2, at: 40, gate: 'south', monster: 'bramble-imp', count: 2 },
+  { wave: 2, at: 43, gate: 'east', monster: 'capling', count: 1 },
+  { wave: 2, at: 43, gate: 'east', monster: 'bramble-imp', count: 1 },
+  { wave: 3, at: 80, gate: 'east', monster: 'lantern-shade', count: 1 },
+  { wave: 3, at: 80, gate: 'east', monster: 'bramble-imp', count: 1 },
+  { wave: 3, at: 84, gate: 'south', monster: 'bramble-imp', count: 2 },
+  { wave: 4, at: 120, gate: 'south', monster: 'bramble-imp', count: 2 },
+  { wave: 4, at: 120, gate: 'south', monster: 'capling', count: 1 },
+  { wave: 4, at: 124, gate: 'east', monster: 'bramble-imp', count: 2 },
+  { wave: 4, at: 124, gate: 'east', monster: 'capling', count: 1 },
+  { wave: 5, at: 165, gate: 'east', monster: 'lantern-shade', count: 1 },
+  { wave: 5, at: 165, gate: 'east', monster: 'bramble-imp', count: 2 },
+  { wave: 5, at: 169, gate: 'south', monster: 'bramble-imp', count: 3 },
 ];
 
 export const WAVE_COUNT = Math.max(...WAVES.map(w => w.wave));
