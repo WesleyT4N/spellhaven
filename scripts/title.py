@@ -5,12 +5,15 @@ usage: python3 scripts/title.py        (needs Pillow)
 
 The logo is PixelLab art, kept as it came in art-src/title/logo.png: a dark stone tower wearing a blue wizard's hat, with
 the game's name on a wooden sign hanging from its bracket. This script trims the empty edges off it and shrinks it to
-two thirds, snapping the colours back to the picture's own so it stays pixel art. shine.png is the
+two thirds, snapping the colours back to the picture's own so it stays pixel art. The painted
+wisp of smoke and the loose sparkles are lifted off it onto layers of their own (logo-smoke.png, logo-sparkles.png, with
+where each one sits in logo.json), so the title can sway the smoke and twinkle the sparkles. shine.png is the
 sign's letters alone in cream, picked out of the logo by colour, for the shimmer that sweeps over them. The smoke sheet is
 four 12px frames of a chimney puff. The sparkle sheet is four frames of a four-point star, 11px cells, used for the twinkles
 on the logo and the fireflies over the town.
 """
 import colorsys
+import json
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -52,6 +55,49 @@ def lettered(r, g, b):
     return 0.07 <= h <= 0.17 and v >= 0.8 and s <= 0.8
 
 
+def lift(art):
+    """Takes the loose pieces off the logo: the wisp of smoke (the one big grey piece) and the sparkles (small pieces in
+    a strong blue or gold; the rune ring's pale crumbs stay). Saves them as two layers and returns the logo without them
+    and each piece's box."""
+    px, (w, h) = art.load(), art.size
+    seen, pieces = set(), []
+    for y in range(h):
+        for x in range(w):
+            if not px[x, y][3] or (x, y) in seen:
+                continue
+            piece, edge = [], [(x, y)]
+            seen.add((x, y))
+            while edge:
+                a, b = edge.pop()
+                piece.append((a, b))
+                for n in ((a + i, b + j) for i in (-1, 0, 1) for j in (-1, 0, 1)):
+                    if 0 <= n[0] < w and 0 <= n[1] < h and n not in seen and px[n][3]:
+                        seen.add(n)
+                        edge.append(n)
+            pieces.append(piece)
+    pieces.sort(key=len, reverse=True)
+    box = lambda piece: [min(p[0] for p in piece), min(p[1] for p in piece), max(p[0] for p in piece) - min(p[0] for p in piece) + 1, max(p[1] for p in piece) - min(p[1] for p in piece) + 1]
+
+    def strong(piece):
+        tones = [colorsys.rgb_to_hsv(*(k / 255 for k in px[p][:3])) for p in piece]
+        return sum(1 for t in tones if t[1] >= 0.5) * 2 > len(tones)
+
+    smoke = pieces[1]
+    sparkles = [p for p in pieces[2:] if 5 <= len(p) <= 60 and strong(p)]
+    layers = []
+    for group in ([smoke], sparkles):
+        layer = Image.new('RGBA', art.size, (0, 0, 0, 0))
+        for piece in group:
+            for at in piece:
+                layer.putpixel(at, px[at])
+                px[at] = (0, 0, 0, 0)
+        layers.append(layer)
+    sx, sy, sw, sh = box(smoke)
+    layers[0].crop((sx, sy, sx + sw, sy + sh)).save(OUT / 'logo-smoke.png')
+    layers[1].save(OUT / 'logo-sparkles.png')
+    return art, {'smoke': [sx, sy, sw, sh], 'sparkles': sorted(box(p) for p in sparkles)}
+
+
 def logo():
     art = Image.open(SRC).convert('RGBA')
     art = art.crop(art.getbbox())
@@ -64,7 +110,9 @@ def logo():
     art.putalpha(solid)
     art = Image.composite(art, Image.new('RGBA', size, (0, 0, 0, 0)), solid)
     OUT.mkdir(parents=True, exist_ok=True)
+    art, where = lift(art)
     art.save(OUT / 'logo.png')
+    (OUT / 'logo.json').write_text(json.dumps(where) + '\n')
     shine = Image.new('RGBA', art.size, (0, 0, 0, 0))
     px = art.load()
     for y in range(SIGN[1], SIGN[3]):
