@@ -13,6 +13,7 @@ import type { UiInput } from '../controls';
 import { icon, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 import { wrapText } from './talk';
+import { hintFor } from '../settings';
 
 const FONT = '16px "Jersey 10", monospace', LINE_H = 13;
 const nameOf = (id: string): string => villagerRow(id)?.name ?? id;
@@ -110,7 +111,7 @@ export class BoardOverlay implements Overlay {
       label(c, this.isTaken(row) ? `Taken  ·  ${daysLeftText(this.world, row)}` : daysLeftText(this.world, row), r.x + (this.isTaken(row) ? 21 : 8), r.y + r.h - 10, { color: 'text_muted' });
     });
     const chosen = notes[this.selected];
-    label(c, chosen && !this.isTaken(chosen) ? 'E: take this note     Esc: close' : 'Esc: close', b.x + b.w - PAD - 2, b.y + b.h - 10, { align: 'right', color: 'cream', outline: true });
+    label(c, chosen && !this.isTaken(chosen) ? `${hintFor('interact')}: take this note     Esc: close` : 'Esc: close', b.x + b.w - PAD - 2, b.y + b.h - 10, { align: 'right', color: 'cream', outline: true });
   }
 }
 
@@ -168,7 +169,7 @@ export class RequestLogOverlay implements Overlay {
   drawText(c: Ctx): void {
     const b = this.box(), side = this.sideBox(), world = this.world, entries = logEntries(world);
     label(c, 'Requests', b.x + PAD + 2, b.y + 23, { size: 24, color: 'cream', outline: true });
-    label(c, 'Esc or J: close', b.x + b.w - PAD - 2, b.y + 21, { align: 'right', color: 'cream', outline: true });
+    label(c, `Esc or ${hintFor('requests')}: close`, b.x + b.w - PAD - 2, b.y + 21, { align: 'right', color: 'cream', outline: true });
     entries.forEach((row, i) => {
       const r = this.rowBox(i), open = world.requests.byId[row.id].status === 'open';
       label(c, row.title, r.x + 17, r.y + 13, { color: open ? 'text' : 'text_muted' });

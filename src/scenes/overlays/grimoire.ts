@@ -9,6 +9,7 @@ import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { icon, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
+import { hintFor } from '../settings';
 
 const ROW_H = 20, TOP = 36;
 /** How tall the panel is, in game pixels. tests/runes.ts holds it inside the screen. */
@@ -47,7 +48,7 @@ export class GrimoireOverlay implements Overlay {
   drawText(c: Ctx): void {
     const b = this.box(), s = this.world.spells, btn = this.button();
     label(c, 'Grimoire', b.x + 18, b.y + 27, { size: 24 });
-    if (!touchActive()) label(c, 'Esc or G: close', b.x + b.w - 18, b.y + 25, { align: 'right', color: 'text_muted' });
+    if (!touchActive()) label(c, `Esc or ${hintFor('grimoire')}: close`, b.x + b.w - 18, b.y + 25, { align: 'right', color: 'text_muted' });
     SPELLS.forEach((spell, i) => {
       const y = b.y + TOP + i * ROW_H + 15;
       const known = s.known.includes(spell.id), hinted = s.hinted.includes(spell.id);
