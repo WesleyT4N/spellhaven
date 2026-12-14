@@ -2,7 +2,7 @@
 // rules know nothing about them and nothing here is saved.
 //
 // Nothing is drawn by hand. Every prop and character throws the shadow of its own sprite: the scene draws it a
-// second time onto a layer of its own, laid over on the ground (squashed, flipped toward the viewer and leaning away from the light, pinned
+// second time onto a layer of its own, laid over on the ground (squashed and flipped toward the viewer, pinned
 // where its feet meet the ground). Characters get a small oval under their feet as well. When everything is on the
 // layer, every pixel it covers is turned to one dark colour and the layer goes onto the ground once, see-through.
 // So shadows that overlap do not darken twice, and the shadow stays one flat tone like the rest of the art.
@@ -13,7 +13,7 @@ import { H, view, type Ctx } from '../engine/gfx';
 
 /** How a shadow lies on the ground, for everything on screen. */
 export interface Light {
-  /** How far the shadow leans to the east, in pixels for each pixel of the sprite's height. */
+  /** How far the shadow leans to the east, in pixels for each pixel of the sprite's height. 0 everywhere for now: shadows fall straight toward the viewer. */
   lean: number;
   /** How far it reaches down the screen (toward the viewer), in pixels for each pixel of height. */
   reach: number;
@@ -24,10 +24,10 @@ export interface Light {
 /** The sun is up between these (minutes since midnight), and the moon has taken over an hour after it sets. */
 export const SUNRISE = 6 * 60, SUNSET = 20 * 60, MOON = 21 * 60;
 /** The longest shadows (at sunrise and sunset), the shortest (midday), moonlight and indoors. */
-export const LOW_SUN: Light = { lean: 0.75, reach: 0.22, alpha: 0.38 };
-export const HIGH_SUN: Light = { lean: 0.4, reach: 0.14, alpha: 0.38 };
-export const MOONLIGHT: Light = { lean: 0.5, reach: 0.16, alpha: 0.22 };
-export const INDOORS: Light = { lean: 0.26, reach: 0.1, alpha: 0.3 };
+export const LOW_SUN: Light = { lean: 0, reach: 0.34, alpha: 0.38 };
+export const HIGH_SUN: Light = { lean: 0, reach: 0.2, alpha: 0.38 };
+export const MOONLIGHT: Light = { lean: 0, reach: 0.24, alpha: 0.22 };
+export const INDOORS: Light = { lean: 0, reach: 0.12, alpha: 0.3 };
 /** One flat tone: a dark ink blue. */
 export const SHADOW_COLOR = '#14102a';
 
@@ -41,7 +41,7 @@ const mix = (a: Light, b: Light, k: number): Light => ({
 
 /**
  * The light at a time of day. `minutes` is the World's clock (minutes since midnight; it runs past 1440 after
- * midnight). The shadow always falls the same way, east and a little toward the viewer (the light is in the upper left), and only its length and
+ * midnight). The shadow always falls the same way, straight toward the viewer (the light is behind the scene), and only its length and
  * strength change, so the screen keeps one light direction.
  */
 export function lightAt(minutes: number, indoors = false): Light {
