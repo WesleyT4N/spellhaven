@@ -61,11 +61,11 @@ export function drawStoryEdge(c: Ctx, world: World, cam: { x: number; y: number 
   cell(c, ARROW, frame * ARROW_CELL, 0, ARROW_CELL, ARROW_CELL, Math.round(x + Math.cos(a) * pulse) - 8, Math.round(y + Math.sin(a) * pulse) - 8);
 }
 
-/** The beat's line, top middle, with how to do it under it. */
-export function drawObjectiveText(c: Ctx, world: World): void {
+/** The beat's line, top middle, with how to do it under it. `touch` says which form of the hint to show. */
+export function drawObjectiveText(c: Ctx, world: World, touch = touchActive()): void {
   const o = objective(world);
   if (!o) return;
-  const t = objectiveText(o);
+  const t = objectiveText(o, touch);
   label(c, t.goal, view.w / 2, 22, { align: 'center', outline: true, color: 'highlight', size: 18 });
   if (t.hint) label(c, t.hint, view.w / 2, 37, { align: 'center', outline: true, size: 14 });
 }

@@ -20,9 +20,10 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run dev` | The game with live reload, and an asset lab (F2) that can save tweaks to `assets/` |
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
+| `npm run build:editor` | Type-check, then build `dist-editor/index.html`: the script editor page with its pictures of the game, in one file to publish |
 | `npm run typecheck` | Type-check the game, the tests and the scripts |
 | `npm test` | The rules in Node: areas, mage, spells, runes, monsters and hit feel, the world, the day loop and saves, the forest and gathering, villagers, requests, the store and the alchemy bench, the defense night, the story, the script, the player's settings and the options menu, the content tables, the sound choices, the menu highlight's motion, the asset lab's catalogue, the ink outline, and property tests |
-| `npm run test:e2e` | The dev build and its asset lab in a headless browser (run `npm run build` first) |
+| `npm run test:e2e` | The dev build, its asset lab and the script editor page in a headless browser (run `npm run build` and `npm run build:editor` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
 | `npm run tiles` | Rebuild the ground art in `assets/tiles/` and `assets/decals/` from `art-src/` (needs Python with Pillow) |
@@ -40,11 +41,12 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |
 | `npm run script:check`, `npm run script:list` | Check `script/script.json`, the game's words, for problems; list every entry with who says it, when and how much room it has |
 | `npm run script:status -- <listing>`, `script:pull -- <listing>`, `script:push -- [listing]` | Carry the script between `script/script.json` and the script editor page: see what was edited on the page, take it into the file, and write what brings the page up to date into `.scriptsync/` |
+| `npm run editor:shots` | Take the town and tower pictures the script editor's previews stand on, `script/editor/backdrop-*.png`, from the dev build (run `npm run build` first) |
 
 ## Stack
 
 The same as [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel): TypeScript and plain Canvas 2D with no engine, built by Vite into one self-contained HTML file. Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set up here yet.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the systems fit together and where the code lives, with diagrams. Kept current: a change to the structure updates it in the same PR.
-- [docs/SCRIPT.md](docs/SCRIPT.md): the game's words, for whoever writes them: where each line shows, how much room it has, and how an edit on the script editor page reaches the game.
+- [docs/SCRIPT.md](docs/SCRIPT.md): the game's words, for whoever writes them: where each line shows, how much room it has, how the script editor page shows a line in the game, and how an edit there reaches the game.
 - [docs/ASSETS.md](docs/ASSETS.md): what art and audio is in the repo, where it came from and what is still a placeholder.

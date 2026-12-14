@@ -55,6 +55,7 @@ import { TitleScene } from './title';
 import { BoardOverlay, RequestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
 import { drawObstacle, drawObstacleBody, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
+import { talkTag } from './requestText';
 import { isIndoors, lightAt, ShadowLayer, throwsShadow } from './shadows';
 import { SoundDirector } from './sound';
 import { kitColor, kitSprite, label } from './ui';
@@ -85,8 +86,6 @@ interface VillagerSheet {
   walk: { file: string; frames: number; fps: number };
 }
 
-/** The words before a request's title in the talk box, by what the villager is saying about it. */
-const TALK_TAG = { ask: 'New request', remind: 'Request', thanks: 'Request done', sorry: 'Request spoiled' } as const;
 /** Monsters are one 48px frame each for now, with their feet at this point. */
 const STANDEE_FOOT = { x: 24, y: 43 };
 /** How many steps the screen takes to come up from black after walking into another area. */
@@ -249,7 +248,7 @@ export class PlayScene implements Scene {
     toastsFromEvents(this.toasts, events);
     // a new area: nothing playing follows him there, and the screen comes up from black
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.fade = FADE_STEPS; }
-    for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? `${TALK_TAG[e.about]}: ${requestTitle(e.request)}` : undefined, e.more ? [...e.more] : [])); // C
+    for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
     for (const e of eventsOf(events, 'story-card')) if (CARDS[e.card]) this.overlays.push(new StoryCardOverlay(CARDS[e.card], 0.72)); // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
     if (events.some(e => e.type === 'interact' && e.use === 'board')) { this.overlays.push(new BoardOverlay(this.world, id => this.takes.push(id))); this.sound.menuOpened(this.world); }

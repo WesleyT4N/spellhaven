@@ -16,11 +16,46 @@ Some entries are one line. Some are several: the pages of a speech, or the lines
 
 ## Three ways to change a line
 
-1. **On the script editor page**, [https://claude.ai/artifact/ADwgRXjStxjck944K94yEf](https://claude.ai/artifact/ADwgRXjStxjck944K94yEf). One card per entry, with a text box per line, a bar showing how much of the line's room is used, and a flag on anything that would not fit. The filters show All, Not in the game yet, or Problems; the search box finds a word or a name. The page saves as you type, for everyone who has it open. "Copy as script.json" copies the whole script in the file's layout.
+1. **On the script editor page**, [https://claude.ai/artifact/ADwgRXjStxjck944K94yEf](https://claude.ai/artifact/ADwgRXjStxjck944K94yEf). One card per entry, with a text box per line, a bar showing how much of the line's room is used, and a flag on anything that would not fit. The filters show All, Not in the game yet, or Problems; the search box finds a word or a name. The page saves as you type, for everyone who has it open. "Copy as script.json" copies the whole script in the file's layout. Each group of entries has a picture of the game showing the line you are on (below).
 2. **By hand**, in `script/script.json`.
 3. **By asking Claude** to change it.
 
 All three end in the same file. An edit on the page reaches the game only when Claude syncs it into the file (below).
+
+## Seeing a line in the game
+
+On the editor page each group of entries has one picture of the game, with a caption saying which entry it shows. The picture is drawn by the game's own screens (the talk box, the story card, the goal line, the board and so on) with the words the page holds right now, not the ones in the file. So a line that fits in the picture fits in the game, wraps where the game wraps it and takes as many pages.
+
+- **Working on a line shows it.** Click into a line or type in it and the picture shows that line at once, with no typing out or fading in.
+- **"Show in the game"** on an entry plays it from the start as the game does: the words type out, a card's lines fade in one after another.
+- **Clicking the picture goes on** the way a player would: it finishes the typing, turns a page, closes a screen. With the picture focused, Enter does the same, and the arrow keys move as they do in the game's menus. After a screen closes the picture waits a moment, then goes on to the next line or plays the same one again.
+- **"Play again"** under the picture starts what it shows over.
+- **"Town name in the pictures"**, above the first group, sets what `{town}` becomes. Left empty, it is the first name in `names.town` as the page holds it now.
+
+What each kind of entry shows:
+
+| Entry | The picture |
+| --- | --- |
+| `card.opening`, `card.home` | The story card: over black for the opening, over the tower room for `home` |
+| `story.*` | The talk box, with the villager who says the speech, starting on the page you are on |
+| `villager.<id>.*` | The talk box with that villager. For `day`, the line you are on, then the next ones in turn |
+| `beat.<id>.goal`, `.hint`, `beat.lantern.ask`, `.told` | The goal at the top of the screen with the hint under it, over the town. "As on a phone" shows the touch line in place of the hint |
+| `beat.<id>.touch` | The same, always as on a phone |
+| `names.town`, `screen.name.*` | The naming screen, with the name you are on picked. You can type a name into it and press its button; `toast.named` then pops up with that name |
+| `toast.named` | The line at the top of the screen |
+| `request.<id>.title`, `.note` | The request board among that day's other notes, for a request on the board; the request log, for one asked in talk |
+| `request.<id>.hint` | The request log |
+| `request.<id>.ask`, `.remind`, `.thanks`, `.spoiled` | The talk box with the villager who asks, and the request's title in its corner |
+| `spell.<id>.hint` | The grimoire, with the spell hinted and not yet found |
+| `screen.week.open` | The day's summary after the defense night, with its button |
+| `screen.week.*`, `week.won`, `week.lost` | The end-of-week page |
+
+Stand-ins, so they do not look like part of the line:
+
+- **The world behind the screens is a still picture**: a screen's worth of the town square, or of the tower room. Nobody walks, there is no time of day and no sound. The two pictures (`script/editor/backdrop-town.png`, `backdrop-tower.png`) are taken from the real game by `npm run editor:shots` (after `npm run build`), and must be taken again when the town's or the tower's art changes.
+- **The numbers are samples.** The end-of-week page shows 14 monsters, 310 gold, five spells and seven requests; for `screen.week.heartsLost` one villager has died. The villagers' hearts are made up, from one to three. The board shows the notes of the request's own day.
+
+If the pictures do not load, the page is still the whole editor, without them. Someone who has asked their browser for less motion gets the words at once everywhere. On a wide page (1280 pixels and up) the picture sits beside the entries; on a narrower one it sits above them and stays in sight while the group scrolls by; on a phone it scrolls with the page. A picture out of sight stops drawing.
 
 ## How an edit on the page reaches the game
 
@@ -120,10 +155,17 @@ New text is a new entry, never a string in the code.
 2. Add its lines to `script/script.json`, in the same layout.
 3. Read it in the code with `line(id)` (one line), `lines(id)` (all of them) or `maybe(id)` (may be empty), from `src/game/script.ts`; `fill` and `withTown` put in the fill-in words.
 4. Run `npm run script:check` and `npm test`: `tests/script.ts` fails if the file and the catalogue disagree.
-5. A new family of entries also gets a row in the table above.
+5. A new family of entries also gets a row in the tables above, and a picture in `sceneFor` in `src/dev/scriptPreview.ts`. Until it has one, its picture says there is no picture for it.
 
 The next push gives the page a card for the new entry.
 
 ## Republishing the editor page
 
-The page's source is `script/editor/index.html`. When it changes, Claude publishes it again to the same artifact page, as a new version. The database belongs to the page, so every entry and every unsynced edit carries over. When the catalogue's rows change (a new entry, a new note or limit), a push updates the page's documents to match.
+The page's source is `script/editor/index.html`, and its pictures are `src/dev/scriptPreview.ts`. The source file alone has no pictures: its last script tag points at `scriptPreview.ts`, which only the build packs in. So the page is built before it is published:
+
+1. `npm run build:editor` packs the page, the pictures, the game's screens they draw with and the art they need into one file, `dist-editor/index.html` (about 950 KB; `dist-editor/` is not committed).
+2. Claude publishes `dist-editor/index.html` as `index.html` to the same artifact page, as a new version.
+
+The database and its declaration belong to the page, so every entry and every unsynced edit carries over. The page carries its own copy of the game's screens, so it is built and published again when the page changes, when `scriptPreview.ts` changes, and when a screen it draws (the talk box, the board, the naming screen and the rest) or their art changes. When the catalogue's rows change (a new entry, a new note or limit), a push updates the page's documents to match.
+
+The pictures have been checked in a headless browser against a stand-in for the page's database (`tests/editorBrowser.ts`), not on the published page itself.

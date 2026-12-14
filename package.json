@@ -24,14 +24,16 @@
     "carry": "python3 scripts/carry.py",
     "storyart": "python3 scripts/storyart.py",
     "audio": "python3 scripts/audio.py",
-    "test:e2e": "tsx tests/e2e.ts && tsx tests/labBrowser.ts",
+    "test:e2e": "tsx tests/e2e.ts && tsx tests/labBrowser.ts && tsx tests/editorBrowser.ts",
     "sim": "tsx scripts/sim.ts",
     "drive": "tsx scripts/drive.ts",
     "script:check": "tsx scripts/scriptsync.ts check",
     "script:list": "tsx scripts/scriptsync.ts list",
     "script:status": "tsx scripts/scriptsync.ts status",
     "script:pull": "tsx scripts/scriptsync.ts pull",
-    "script:push": "tsx scripts/scriptsync.ts push"
+    "script:push": "tsx scripts/scriptsync.ts push",
+    "build:editor": "tsc --noEmit && vite build --config vite.editor.config.ts",
+    "editor:shots": "tsx scripts/editorshots.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

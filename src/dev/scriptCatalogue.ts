@@ -37,6 +37,8 @@ const STORY: Record<keyof typeof LINES, { who: string; group: string; label: str
   fenRune: { who: 'fen', group: 'Later days', label: 'Fen gives the earth rune', note: 'Day 2 or later, the first time the mage talks to him without the earth rune.' },
   fenWarning: { who: 'fen', group: 'Later days', label: 'Fen warns of the seventh night', note: 'Day 5, when the defenses unlock.' },
 };
+/** The villager who says one of the story's speeches (a key of LINES), by id. */
+export const storySpeaker = (key: string): string | undefined => (STORY as Record<string, { who: string } | undefined>)[key]?.who;
 const CARD_NOTES: Record<string, { label: string; note: string }> = {
   opening: { label: 'Opening card', note: 'Shown over black as a new game starts, one line fading in after another.' },
   home: { label: 'First time in the tower', note: 'Shown over the tower room the first time the mage steps inside.' },

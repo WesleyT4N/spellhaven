@@ -16,6 +16,7 @@ The docs are maintained, not written once. Every PR that changes what they descr
 | Adds or changes a test file | The test table in "Testing and CI" |
 | Changes controls | "Input" in `docs/ARCHITECTURE.md` and the "Run it" paragraph in `README.md` |
 | Adds or changes a line of the script (dialogue, story text, goals, hints) | `script/script.json`, the entry's row in `src/dev/scriptCatalogue.ts`, and `docs/SCRIPT.md` if it is a new family of entries |
+| Changes the script editor page (`script/editor/`) or its previews (`src/dev/scriptPreview.ts`, or a screen they draw) | `docs/SCRIPT.md` (and "The script" in `docs/ARCHITECTURE.md` if how the previews work changed); then rebuild with `npm run build:editor` and republish `dist-editor/index.html` to the editor's page |
 
 Also:
 
@@ -42,5 +43,6 @@ npm run typecheck
 npm test
 npm run script:check
 npm run build
-npm run test:e2e   # after the build
+npm run build:editor
+npm run test:e2e   # after both builds
 ```

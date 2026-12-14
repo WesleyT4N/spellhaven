@@ -44,7 +44,8 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 132px; }
+/* --top is how tall the bar on top is, kept by the script at the end of the page */
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--top, 112px) + 20px); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 15px/1.45 var(--ui); }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -53,7 +54,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 /* the bar on top */
 .top { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--rule); }
-.top-in { max-width: 1180px; margin: 0 auto; padding: 14px 20px 12px; display: flex; flex-direction: column; gap: 10px; }
+.top-in { max-width: 1560px; margin: 0 auto; padding: 14px 20px 12px; display: flex; flex-direction: column; gap: 10px; }
 .title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
 h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wrap: balance; }
 .tally { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -71,8 +72,8 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
 .goto { display: none; padding: 7px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); max-width: 100%; }
 
 /* the page */
-.page { max-width: 1180px; margin: 0 auto; padding: 18px 20px 80px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
-.contents { position: sticky; top: 132px; max-height: calc(100vh - 150px); overflow-y: auto; padding-right: 6px; display: flex; flex-direction: column; gap: 14px; }
+.page { max-width: 1560px; margin: 0 auto; padding: 18px 20px 80px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.contents { position: sticky; top: calc(var(--top, 112px) + 20px); max-height: calc(100vh - var(--top, 112px) - 38px); overflow-y: auto; padding-right: 6px; display: flex; flex-direction: column; gap: 14px; }
 .contents h2 { margin: 0 0 4px; font: 600 12px/1.2 var(--ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .contents ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .contents a { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 5px; color: var(--ink); text-decoration: none; }
@@ -83,14 +84,37 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
 .notice { padding: 14px 16px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); max-width: 68ch; }
 .notice.bad { border-color: var(--bad); background: var(--bad-soft); }
 .how { color: var(--muted); max-width: 68ch; margin: 0; }
+.setup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted); margin: -18px 0 0; }
+.setup input { width: 16ch; padding: 5px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); color: var(--ink); }
 .group { display: flex; flex-direction: column; gap: 12px; }
 .group > header { display: flex; align-items: baseline; gap: 10px; border-bottom: 2px solid var(--ink); padding-bottom: 5px; }
 .group h2 { margin: 0; font: 700 18px/1.2 var(--ui); text-wrap: balance; }
 .group .section { font: 600 12px/1.2 var(--ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 
+/* a group's entries, and the stage that shows the one being worked on as the game draws it. The stage stays in
+   sight while the group scrolls by: above the entries on a narrow page, beside them on a wide one. */
+.group-body { display: flex; flex-direction: column; gap: 12px; }
+.cards { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stage { position: sticky; top: calc(var(--top, 112px) + 12px); z-index: 2; background: var(--paper); padding: 8px 0; margin: -8px 0; display: flex; flex-direction: column; gap: 6px; }
+.screen { position: relative; width: min(100%, clamp(300px, calc((100vh - 420px) * 1.667), 560px)); aspect-ratio: 5 / 3; background: #0c0a18; border-radius: 6px; overflow: hidden; }
+.screen canvas { display: block; width: 100%; height: 100%; cursor: pointer; border-radius: 6px; }
+.screen canvas:focus-visible { outline-offset: -3px; }
+.stage-wait { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; color: #cfc8e6; font-size: 14px; pointer-events: none; }
+.stage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 14px; color: var(--muted); min-height: 30px; }
+.stage-what { min-width: 0; flex: 1 1 12ch; }
+.stage-what b { color: var(--ink); font-weight: 600; }
+.stage .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.no-preview .stage, .no-preview .see, .no-preview .setup { display: none; }
+@media (min-width: 1280px) {
+  .group-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 20px; align-items: start; }
+  .stage { order: 2; top: calc(var(--top, 112px) + 20px); padding: 0; margin: 0; }
+  .screen { width: 100%; }
+}
+
 .entry { background: var(--sheet); border: 1px solid var(--rule); border-left: 4px solid var(--rule); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .entry.is-changed { border-left-color: var(--changed); }
 .entry.is-bad { border-left-color: var(--bad); }
+.entry.on-stage { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .entry h3 { margin: 0; font: 600 15px/1.3 var(--ui); }
 .who { padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; }
@@ -120,7 +144,6 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 9px 16px; border-radius: 8px; background: var(--ink); color: var(--paper); z-index: 9; max-width: calc(100% - 32px); }
 
 @media (max-width: 820px) {
-  html { scroll-padding-top: 190px; }
   .page { grid-template-columns: minmax(0, 1fr); padding: 14px 16px 80px; }
   .contents { display: none; }
   .goto { display: block; }
@@ -128,6 +151,9 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
   .line { grid-template-columns: minmax(0, 1fr); }
   .side { flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; }
   .state { margin-left: 0; }
+  .stage { position: static; padding: 0; margin: 0; }
+  .screen { width: 100%; }
+  .setup { margin-top: -18px; }
 }
 </style>
 </head>
@@ -155,11 +181,14 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
 <div class="page">
   <nav class="contents" id="contents" aria-label="Parts of the script"></nav>
   <main class="script" id="script">
-    <p class="how">Every line the game shows is here. Type in a box and it saves by itself, for everyone who has this page open. The game picks your changes up the next time Claude syncs the script into it: ask in the project.</p>
+    <p class="how">Every line the game shows is here. Type in a box and it saves by itself, for everyone who has this page open. The game picks your changes up the next time Claude syncs the script into it: ask in the project. Each part has a picture of the game showing the line you are on: click the picture to go on, as a player would.</p>
+    <p class="setup"><label for="town">Town name in the pictures</label> <input id="town" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Spellhaven"></p>
     <div class="notice" id="notice">Loading the script.</div>
   </main>
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
+<!-- the pictures of the game: src/dev/scriptPreview.ts, bundled into this page by `npm run build:editor` -->
+<script type="module" src="../../src/dev/scriptPreview.ts"></script>
 
 <script>
 (function () {
@@ -168,6 +197,8 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
   var SAVE_AFTER = 700;                    // milliseconds of quiet before a change is saved
   var entries = new Map();                 // id -> entry
   var store = null, readOnly = false, loaded = false, show = 'all', query = '';
+  var preview = null;                      // the pictures of the game (src/dev/scriptPreview.ts), once they have loaded
+  var stages = new Map();                  // group key -> that group's stage
   var $ = function (id) { return document.getElementById(id); };
   var el = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   var same = function (a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); };
@@ -220,6 +251,15 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
     card.appendChild(e.list);
 
     var foot = el('div', 'entry-foot');
+    var see = el('button', 'btn see', 'Show in the game');
+    see.type = 'button';
+    see.addEventListener('click', function () { var rec = showOn(e, 0, false); if (rec) rec.el.scrollIntoView({ block: 'nearest' }); });
+    foot.appendChild(see);
+    // working on a line puts it on the group's stage
+    card.addEventListener('focusin', function (ev) {
+      var m = ev.target && ev.target.tagName === 'TEXTAREA' && /-(\d+)$/.exec(ev.target.id);
+      if (m) showOn(e, +m[1], true);
+    });
     e.add = el('button', 'btn', e.meta.most > 1 ? 'Add a line' : 'Write a line');
     e.add.type = 'button';
     e.add.addEventListener('click', function () { e.lines = e.lines.concat(['']); drawLines(e); touch(e); var t = e.box.querySelectorAll('textarea'); t[t.length - 1].focus(); });
@@ -295,7 +335,116 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
     bad.forEach(function (p) { e.list.appendChild(el('li', '', p)); });
     e.wasList.textContent = '';
     (e.game.length ? e.game : ['(nothing)']).forEach(function (l) { e.wasList.appendChild(el('li', '', l)); });
+    tell(e);
   }
+
+  // ---- the pictures of the game: one stage a group, showing one of its entries as the game draws it
+  /** Hand an entry's lines to the pictures when they have changed, and draw its group's stage again. */
+  function tell(e) {
+    if (!preview) return;
+    var now = JSON.stringify(e.lines);
+    if (e.told === now) return;
+    e.told = now;
+    preview.set(e.id, e.lines);
+    var rec = stages.get(e.groupKey);
+    if (rec && rec.entry) redraw(rec);
+  }
+  // somebody who has asked for less motion gets the words at once, without the typing and the fades
+  var calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var redrawing = false;
+  /** Show a stage's entry again with its words as they are now, once this turn of typing is over. */
+  function redraw(rec) {
+    rec.stale = true;
+    if (redrawing) return;
+    redrawing = true;
+    requestAnimationFrame(function () {
+      redrawing = false;
+      stages.forEach(function (r) { if (r.stale) { r.stale = false; play(r, true); } });
+    });
+  }
+  function play(rec, quick) {
+    if (!rec.stage || !rec.entry) return;
+    var e = rec.entry, line = rec.line;
+    // the line the cursor is in, when it is in this entry
+    var at = document.activeElement, m = at && at.tagName === 'TEXTAREA' && e.card.contains(at) && /-(\d+)$/.exec(at.id);
+    if (m) line = rec.line = +m[1];
+    var ok = rec.stage.show(e.id, { line: line, touch: rec.touch, quick: quick || calm });
+    rec.wait.hidden = ok;
+    rec.wait.textContent = ok ? '' : 'There is no picture for this one.';
+  }
+  /** Put an entry on its group's stage. `quick` shows the words at once, for somebody typing them. */
+  function showOn(e, line, quick) {
+    var rec = stages.get(e.groupKey);
+    if (!rec) return null;
+    if (rec.entry && rec.entry !== e) rec.entry.card.classList.remove('on-stage');
+    var again = rec.entry === e && rec.line === line;
+    rec.entry = e; rec.line = line;
+    e.card.classList.add('on-stage');
+    rec.what.textContent = '';
+    rec.what.appendChild(el('b', '', 'In the game: '));
+    rec.what.appendChild(document.createTextNode(e.meta.label + (e.meta.who ? ', ' + e.meta.who : '')));
+    var beat = e.id.indexOf('beat.') === 0 && !/\.touch$/.test(e.id);
+    rec.touchBtn.hidden = !beat;
+    rec.canvas.setAttribute('aria-label', 'The game showing: ' + e.meta.label + '. Press Enter or click to go on.');
+    // clicking into the line already on show leaves it playing
+    if (!(again && quick)) play(rec, quick);
+    return rec;
+  }
+  var watcher = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (seen) {
+    seen.forEach(function (s) {
+      stages.forEach(function (rec) { if (rec.el === s.target) { rec.seen = s.isIntersecting; if (rec.stage) rec.stage.awake(rec.seen); } });
+    });
+  }, { rootMargin: '120px' }) : null;
+  /** A group's stage: made once and kept while the page is laid out again around it. */
+  function stageFor(key) {
+    var rec = stages.get(key);
+    if (rec) return rec;
+    var box = el('aside', 'stage');
+    box.setAttribute('aria-label', 'How it looks in the game');
+    var screen = el('div', 'screen'), canvas = el('canvas'), wait = el('div', 'stage-wait', 'Loading the picture');
+    canvas.tabIndex = 0;
+    screen.appendChild(canvas); screen.appendChild(wait); box.appendChild(screen);
+    var bar = el('div', 'stage-bar'), what = el('span', 'stage-what');
+    bar.appendChild(what);
+    var touchBtn = el('button', 'btn quiet', 'As on a phone');
+    touchBtn.type = 'button'; touchBtn.hidden = true; touchBtn.setAttribute('aria-pressed', 'false');
+    bar.appendChild(touchBtn);
+    var again = el('button', 'btn quiet', 'Play again');
+    again.type = 'button';
+    bar.appendChild(again);
+    box.appendChild(bar);
+    rec = { key: key, el: box, canvas: canvas, wait: wait, what: what, touchBtn: touchBtn, stage: null, entry: null, line: 0, touch: false, seen: !watcher, stale: false };
+    touchBtn.addEventListener('click', function () { rec.touch = !rec.touch; touchBtn.setAttribute('aria-pressed', String(rec.touch)); play(rec, true); });
+    again.addEventListener('click', function () { if (rec.stage) rec.stage.replay(); });
+    stages.set(key, rec);
+    if (watcher) watcher.observe(box);
+    if (preview) arm(rec);
+    return rec;
+  }
+  /** Give a stage its picture, once the pictures have loaded. */
+  function arm(rec) {
+    if (rec.stage) return;
+    rec.stage = preview.stage(rec.canvas);
+    rec.stage.awake(rec.seen);
+    if (rec.entry) play(rec, false);
+  }
+  function previewReady(api) {
+    if (preview || !api) return;
+    preview = api;
+    clearTimeout(noPreview);
+    document.body.classList.remove('no-preview');
+    preview.town($('town').value);
+    entries.forEach(function (e) { e.told = JSON.stringify(e.lines); preview.set(e.id, e.lines); });
+    stages.forEach(arm);
+  }
+  window.addEventListener('spellhaven-preview', function (ev) { previewReady(ev.detail); });
+  // a page without its pictures (they did not load, or an old browser) is still the whole editor
+  var noPreview = setTimeout(function () { if (!preview) document.body.classList.add('no-preview'); }, 20000);
+  $('town').addEventListener('input', function () {
+    if (!preview) return;
+    preview.town(this.value);
+    stages.forEach(function (rec) { play(rec, true); });
+  });
 
   // ---- saving: one write at a time for each entry, a little after the typing stops
   function touch(e) {
@@ -352,7 +501,7 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
       if (ch.type === 'removed') { var gone = entries.get(id); if (gone) { gone.card.remove(); entries.delete(id); layout = true; } return; }
       var e = entries.get(id);
       if (!e) {
-        e = { id: id, meta: metaOf(data), lines: Array.isArray(data.lines) ? data.lines.slice() : [], game: Array.isArray(data.game) ? data.game.slice() : [], dirty: false, saving: false, again: false, timer: 0, waiting: null };
+        e = { id: id, groupKey: '', told: '', meta: metaOf(data), lines: Array.isArray(data.lines) ? data.lines.slice() : [], game: Array.isArray(data.game) ? data.game.slice() : [], dirty: false, saving: false, again: false, timer: 0, waiting: null };
         entries.set(id, e); buildCard(e); layout = true;
       } else {
         var was = e.meta.group + '|' + e.meta.order;
@@ -381,6 +530,10 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
         head.appendChild(el('h2', '', e.meta.group));
         head.appendChild(el('span', 'section', e.meta.section));
         g.appendChild(head);
+        var body = el('div', 'group-body'), rec = stageFor(key);
+        rec.cards = el('div', 'cards');
+        body.appendChild(rec.el); body.appendChild(rec.cards);
+        g.appendChild(body);
         host.appendChild(g); groups.set(key, g);
         if (e.meta.section !== section) {
           section = e.meta.section;
@@ -392,7 +545,14 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
         li.appendChild(a); ul.appendChild(li);
         go.appendChild(new Option(section + ': ' + e.meta.group, g.id));
       }
-      g.appendChild(e.card);
+      e.groupKey = key;
+      stages.get(key).cards.appendChild(e.card);
+    });
+    // a stage whose group has gone goes with it; every other one shows its group's first entry until one is chosen
+    stages.forEach(function (rec, key) {
+      if (!groups.has(key)) { if (watcher) watcher.unobserve(rec.el); if (rec.stage) rec.stage.close(); stages.delete(key); return; }
+      if (rec.entry && entries.get(rec.entry.id) !== rec.entry) rec.entry = null;
+      if (!rec.entry) { var first = list.filter(function (e) { return e.groupKey === key; })[0]; if (first) showOn(first, 0, false); }
     });
     entries.forEach(function (e) { Array.from(e.box.querySelectorAll('textarea')).forEach(fit); });
   }
@@ -403,7 +563,7 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
       lines += e.lines.length;
       var isBad = problemsOf(e).length > 0, isDiff = changed(e);
       if (isBad) bad++;
-      if (isDiff) { diff++; var g = e.card.parentElement; if (g) per[g.id] = (per[g.id] || 0) + 1; }
+      if (isDiff) { diff++; var g = e.card.closest('.group'); if (g) per[g.id] = (per[g.id] || 0) + 1; }
     });
     var t = $('tally'); t.textContent = '';
     if (!entries.size) { t.textContent = loaded ? 'No script here yet' : 'Loading the script'; }
@@ -456,7 +616,13 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
     try { navigator.clipboard.writeText(text).then(function () { say('Copied. Paste it over script/script.json in the game\'s code.'); }, function () { say('This browser would not copy it. Ask Claude to sync the script instead.'); }); }
     catch (err) { say('This browser would not copy it. Ask Claude to sync the script instead.'); }
   });
-  window.addEventListener('resize', function () { entries.forEach(function (e) { if (!e.card.hidden) Array.from(e.box.querySelectorAll('textarea')).forEach(fit); }); });
+  // the bar on top changes height as it wraps: what sticks under it, and what scrolls to it, follows
+  function topBar() { document.documentElement.style.setProperty('--top', Math.round(document.querySelector('.top').getBoundingClientRect().height) + 'px'); }
+  topBar();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(topBar).observe(document.querySelector('.top'));
+  window.addEventListener('resize', function () { topBar(); entries.forEach(function (e) { if (!e.card.hidden) Array.from(e.box.querySelectorAll('textarea')).forEach(fit); }); });
+
+  previewReady(window.spellhavenPreview);
 
   // ---- start: the script comes from the page's shared store
   var slow = setTimeout(function () {

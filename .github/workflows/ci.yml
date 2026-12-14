@@ -31,9 +31,11 @@ jobs:
         run: npm run build
       - name: Player build
         run: npm run build:prod
+      - name: Script editor page, with its previews of the game
+        run: npm run build:editor
       - name: Rules in Node (areas, mage, spells, world, time, forest, data, sound, properties)
         run: npm test
       - name: Install the browser for the end-to-end test
         run: npx playwright install --with-deps chromium
-      - name: The dev build in a headless browser
+      - name: The dev build and the script editor page in a headless browser
         run: npm run test:e2e
