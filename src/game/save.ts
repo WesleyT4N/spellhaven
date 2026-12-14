@@ -37,6 +37,15 @@ const UPGRADES: Record<number, (world: Json) => void> = {
     const unlocks = Array.isArray(progress.unlocks) ? progress.unlocks as unknown[] : (progress.unlocks = [] as unknown[]);
     if (!unlocks.includes('rune-earth')) unlocks.push('rune-earth');
   },
+  // 8 to 9: no monster lives in the town. The three that stood at its forest edge (`town:edge-...`) are taken
+  // off the map with their brains; a night's monsters (`night:...`) are the defense night's and stay.
+  8: world => {
+    const areas = isObject(world.areas) ? world.areas : {}, town = isObject(areas.town) ? areas.town : {};
+    const brains = isObject(world.monsters) && isObject(world.monsters.brains) ? world.monsters.brains : {};
+    const lived = (a: unknown): boolean => isObject(a) && typeof a.id === 'string' && a.id.startsWith('town:');
+    if (Array.isArray(town.actors)) town.actors = (town.actors as unknown[]).filter(a => !lived(a));
+    for (const id of Object.keys(brains)) if (id.startsWith('town:')) delete brains[id];
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

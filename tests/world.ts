@@ -6,7 +6,6 @@ import { parseScript, play } from '../src/dev/script';
 import { newArea } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
 import { addItem, countItem, newBag, removeItem } from '../src/game/bag';
-import { MONSTERS } from '../src/game/data/monsters';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
@@ -15,12 +14,12 @@ import { actorsHere, newWorld, stepWorld, WORLD_VERSION } from '../src/game/worl
 import { NO_UI, type UiInput } from '../src/scenes/controls';
 import { OverlayStack, type Overlay } from '../src/scenes/overlays/overlay';
 
-// a new world: the mage in town, the five villagers and the three stand-in monsters, every actor id unique
+// a new world: the mage in town, the five villagers and no monster (the town is safe by day), every actor id unique
 let w = newWorld(7);
 assert.equal(w.version, WORLD_VERSION);
 assert.equal(w.mage.area, 'town');
 assert.deepEqual(w.areas.town.actors.filter(a => a.kind === 'villager').map(a => a.id).sort(), VILLAGERS.map(v => v.id).sort());
-assert.equal(w.areas.town.actors.filter(a => a.kind === 'monster').length, MONSTERS.length);
+assert.equal(w.areas.town.actors.filter(a => a.kind === 'monster').length, 0);
 assert.equal(new Set(actorsHere(w).map(a => a.id)).size, actorsHere(w).length);
 assert.deepEqual(Object.keys(w.areas).sort(), Object.keys(AREAS).sort());
 assert.deepEqual(stepWorld(w, IDLE), [], 'standing still, nothing happens');
