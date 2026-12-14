@@ -10,6 +10,7 @@ import { AREAS, areaOf } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
 import { stepHotbar, tidyBar } from './hotbar';
 import { newDefense, nightOn, stepDefense, type DefenseState, pickUpDefense } from './defense';
+import type { Target } from './effects';
 import type { GameEvent } from './events';
 import { stepHitPause } from './hitFeel';
 import type { Intent } from './intent';
@@ -124,16 +125,16 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
 /** How far in front of the mage the interact key reaches, and how close to that point something must be. */
 export const REACH = 16, REACH_RADIUS = 20;
 
-/** Interact was pressed: report the nearest actor or usable prop in front of the mage, if there is one. */
-function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
+/** What the interact key would reach now: the nearest actor or usable prop in front of the mage, or null. */
+export function reachTarget(world: World): { target: Target; use: string } | null {
   const m = world.mage;
-  if (!intent.interact || m.state === 'cast') return;
+  if (m.state === 'cast') return null;
   const v = vecOf(m.dir);
   const px = m.x + v.x * REACH, py = m.y + v.y * REACH;
-  let best: GameEvent | null = null, bestD = REACH_RADIUS;
+  let best: { target: Target; use: string } | null = null, bestD = REACH_RADIUS;
   for (const a of stateHere(world).actors) {
     const d = Math.hypot(a.x - px, a.y - py);
-    if (alive(a) && d < bestD) { bestD = d; best = { type: 'interact', target: { kind: 'actor', id: a.id }, use: a.kind }; }
+    if (alive(a) && d < bestD) { bestD = d; best = { target: { kind: 'actor', id: a.id }, use: a.kind }; }
   }
   for (const p of areaHere(world).props) {
     if (!p.use) continue;
@@ -141,9 +142,16 @@ function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
     const s = p.solid ?? { halfW: 0, up: 0, down: 0 };
     const dx = Math.max(p.x - s.halfW - px, 0, px - (p.x + s.halfW)), dy = Math.max(p.y - s.up - py, 0, py - (p.y + s.down));
     const d = Math.hypot(dx, dy);
-    if (d < bestD) { bestD = d; best = { type: 'interact', target: { kind: 'prop', id: p.id }, use: p.use }; }
+    if (d < bestD) { bestD = d; best = { target: { kind: 'prop', id: p.id }, use: p.use }; }
   }
-  if (best) events.push(best);
+  return best;
+}
+
+/** Interact was pressed: report what it reached, if anything. */
+function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
+  if (!intent.interact) return;
+  const reached = reachTarget(world);
+  if (reached) events.push({ type: 'interact', ...reached });
 }
 
 /** The mage stepped onto an exit: move him to the other area. Shots and globs in flight are dropped. */

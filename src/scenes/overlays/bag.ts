@@ -134,7 +134,7 @@ export class BagOverlay implements Overlay {
     const f = this.frame(), crafting = this.tab === 'craft' && !!this.craft;
     label(c, 'Pack', this.tabBox(0).x + 4, f.y + 22, { size: 24, color: crafting ? 'text_muted' : 'cream', outline: true });
     if (this.canCraft()) label(c, 'Craft', this.tabBox(1).x + 4, f.y + 22, { size: 24, color: crafting ? 'cream' : 'text_muted', outline: true });
-    label(c, touchActive() ? 'Tap outside: close' : this.canCraft() ? 'C: switch   Esc: close' : 'Esc or B: close', f.x + f.w - PAD - 4, f.y + 20, { align: 'right', color: 'cream', outline: true });
+    label(c, touchActive() ? 'Tap outside: close' : this.canCraft() ? `${hintFor('craft')}: switch   Esc: close` : `Esc or ${hintFor('bag')}: close`, f.x + f.w - PAD - 4, f.y + 20, { align: 'right', color: 'cream', outline: true });
     if (crafting) { this.craft!.drawText(c); return; }
     stacks.slice(0, BAG_COLS * BAG_ROWS).forEach((s, i) => {
       const r = this.slot(i);

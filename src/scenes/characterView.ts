@@ -1,0 +1,132 @@
+// Drawing the mage and the villagers: the mage has a clip per action (assets/characters/mage/mage.json), a villager
+// stands or walks (assets/villagers/villagers.json), and anything without a sheet is its one frame. Everything is
+// read from the World each frame, except how the mage moved this step, which the play scene works out and passes in.
+import { assetData, assetImage } from '../engine/assets';
+import { cell, sprite, type Ctx } from '../engine/gfx';
+import type { Actor, Dir } from '../game/actors';
+import { heldItem } from '../game/bag';
+import { STEP_HZ } from '../game/clock';
+import { itemRow, STAFF } from '../game/data/items';
+import { MONSTERS } from '../game/data/monsters';
+import { spellRow } from '../game/data/spells';
+import { VILLAGERS } from '../game/data/villagers';
+import { HIT_FEEL, isDown } from '../game/hitFeel';
+import type { World } from '../game/world';
+import { kitColor, kitSprite } from './ui';
+
+/** assets/characters/mage/mage.json */
+interface MageSheet {
+  cell: number;
+  foot: { x: number; y: number };
+  idle: { sheet: string; cell: number; columns: Dir[] };
+  rows: Dir[];
+  walk: Clip; dodge: Clip; knockout: Clip;
+  /** With something other than the staff in hand: no staff, hands up, and the item drawn over his head. */
+  carryIdle: { sheet: string; cell: number; columns: Dir[] }; carryWalk: Clip; carryAt: { y: number };
+  /** Eating or drinking. */
+  consume: Clip;
+  /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
+  cast: Clip; channel: Clip; castWalk: Clip; castStrafe: Clip; guardStep: Clip;
+}
+interface Clip { sheet: string; frames: number; fps: number; /** Play once and stay on the last frame. */ hold?: boolean }
+
+/** assets/villagers/villagers.json: the layout every villager's folder shares. */
+interface VillagerSheet {
+  cell: number;
+  foot: { x: number; y: number };
+  idle: { file: string; cell: number; columns: Dir[] };
+  rows: Dir[];
+  walk: { file: string; frames: number; fps: number };
+}
+
+/** Monsters are one 48px frame each for now, with their feet at this point. */
+const STANDEE_FOOT = { x: 24, y: 43 };
+const SPRITES: Record<string, string> = Object.fromEntries(MONSTERS.map(r => [r.id, r.sprite]));
+const VILLAGER_ART: Record<string, string> = Object.fromEntries(VILLAGERS.map(r => [r.id, r.sprite]));
+
+const mageSheet = (): MageSheet | undefined => assetData<MageSheet>('characters/mage/mage.json');
+const villagerSheet = (): VillagerSheet | undefined => assetData<VillagerSheet>('villagers/villagers.json');
+
+/** How the mage moved this step, which picks between clips the World's state alone cannot tell apart. */
+export interface MageMove {
+  /** During a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
+  shuffling: 'forward' | 'strafe' | null;
+  /** He moved while locked onto a foe, and not toward it: the guard-step clip plays in place of the walk. */
+  guarding: boolean;
+}
+
+/** The mage: the clip for what he is doing, in the row for the way he faces. */
+export function drawMage(c: Ctx, world: World, move: MageMove): void {
+  const s = mageSheet(), m = world.mage;
+  if (!s) return;
+  const x = m.x - s.foot.x, y = m.y - s.foot.y;
+  if (isDown(world)) {
+    // knocked out: he falls the way he was facing, once, and lies there until he wakes
+    const clip = s.knockout, fallen = (world.monsters.feel.downFor ?? HIT_FEEL.down) - world.monsters.feel.down;
+    cell(c, clip.sheet, Math.min(clip.frames - 1, Math.floor(fallen * clip.fps / STEP_HZ)) * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
+    return;
+  }
+  // with an item in hand instead of the staff he holds it up over his head, standing and walking
+  const held = heldItem(world), carried = held && held !== STAFF ? itemRow(held) : undefined;
+  if (m.state === 'idle') {
+    const idle = carried ? s.carryIdle : s.idle, pad = (s.cell - idle.cell) / 2;
+    cell(c, idle.sheet, idle.columns.indexOf(m.dir) * idle.cell, 0, idle.cell, idle.cell, x + pad, y + pad);
+    if (carried) drawCarried(c, world, s, carried.icon, 0);
+    return;
+  }
+  // each action has its own clip: walking, carrying, sidestepping round a locked target, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
+  const clip = m.state === 'walk' ? (carried ? s.carryWalk : move.guarding ? s.guardStep : s.walk) : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
+    : move.shuffling === 'forward' ? s.castWalk : move.shuffling === 'strafe' ? s.castStrafe
+    : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
+  // walking and the casts loop; the dodge and the channel play once and hold their last frame
+  const at = Math.floor(m.t * clip.fps / STEP_HZ);
+  const frame = m.state === 'dodge' || m.state === 'use' || clip.hold ? Math.min(at, clip.frames - 1) : at % clip.frames;
+  const row = s.rows.indexOf(m.dir) * s.cell;
+  if (m.state === 'dodge') {
+    // a trail: two fading copies of him where he was a few steps ago
+    for (const [back, alpha] of [[5, 0.2], [2.5, 0.4]]) {
+      c.globalAlpha = alpha;
+      cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x - m.vx * back, y - m.vy * back);
+    }
+    c.globalAlpha = 1;
+  }
+  cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x, y);
+  // the item bobs a pixel with his steps
+  if (carried && m.state === 'walk') drawCarried(c, world, s, carried.icon, frame % 3 === 1 ? -1 : 0);
+}
+
+/** The item in his hands, over his head: its icon at the size the hotbar shows it, resting on the tip of his hat. */
+function drawCarried(c: Ctx, world: World, s: MageSheet, icon: string, bob: number): void {
+  const img = assetImage(kitSprite(icon)), m = world.mage;
+  if (img) c.drawImage(img, Math.round(m.x - img.width), Math.round(m.y - s.carryAt.y - img.height * 2) + bob, img.width * 2, img.height * 2);
+}
+
+/** A villager: the frame for their facing while they stand, their walk clip while they walk. */
+function drawVillager(c: Ctx, a: Actor, s: VillagerSheet): void {
+  const folder = VILLAGER_ART[a.row], x = a.x - s.foot.x, y = a.y - s.foot.y;
+  if (a.state === 'walk') {
+    const frame = Math.floor(a.t * s.walk.fps / STEP_HZ) % s.walk.frames;
+    cell(c, `${folder}/${s.walk.file}`, frame * s.cell, s.rows.indexOf(a.dir) * s.cell, s.cell, s.cell, x, y);
+  } else {
+    const pad = (s.cell - s.idle.cell) / 2;
+    cell(c, `${folder}/${s.idle.file}`, s.idle.columns.indexOf(a.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
+  }
+}
+
+/** A villager's (or a sheetless monster's) sprite alone: what throws its shadow. */
+export function drawBody(c: Ctx, a: Actor): void {
+  const s = a.kind === 'villager' ? villagerSheet() : undefined;
+  if (s) drawVillager(c, a, s);
+  else sprite(c, SPRITES[a.row] ?? '', a.x - STANDEE_FOOT.x, a.y - STANDEE_FOOT.y);
+}
+
+/** A villager or monster, with a small health bar over it once it is hurt. Monsters are one frame each. */
+export function drawStandee(c: Ctx, a: Actor): void {
+  drawBody(c, a);
+  if (a.hp >= a.maxHp) return;
+  const x = Math.round(a.x) - 12, y = Math.round(a.y) - STANDEE_FOOT.y - 4;
+  c.fillStyle = kitColor('ink');
+  c.fillRect(x - 1, y - 1, 26, 5);
+  c.fillStyle = kitColor('hp', '#c00');
+  c.fillRect(x, y, Math.ceil(24 * a.hp / a.maxHp), 3);
+}

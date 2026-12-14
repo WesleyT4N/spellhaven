@@ -13,6 +13,8 @@ export interface Intent {
   rune: number | null;
   /** Aim lock was pressed this step: lock onto a foe, or let go of the one he is locked onto (mage.ts). */
   lock: boolean;
+  /** Clear was pressed this step: the runes pressed so far are dropped (runes.ts). Left out on most steps. */
+  clear?: boolean;
   /** Interact (talk, use, pick up) was pressed this step. */
   interact: boolean;
   /** A quick-item slot pressed this step (0 or 1), or null: the mage eats or drinks what is in that slot (consume.ts). */

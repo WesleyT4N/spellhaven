@@ -1,4 +1,4 @@
-// The dev hook: `window.runestead` in the dev build, so a browser automation script (scripts/drive.mjs) or a
+// The dev hook: `window.spellhaven` in the dev build, so a browser automation script (scripts/drive.mjs) or a
 // person at the console can drive the real game step by step and read its state. The player build has none of
 // this. Driving the game through the hook goes through the play scene, so effects and overlays behave as in play.
 import { audioState, clearAudioLog } from '../engine/audio';
@@ -68,7 +68,7 @@ export function installDevHook(): void {
     /** One step with the request log key pressed (opens the log, or closes it). */
     requests(): void { dev.manual = true; play().step(controls({ requests: true })); },
     craft(): void { dev.manual = true; play().step(controls({ craft: true })); },
-    /** One step of menu input for the top overlay: runestead.ui({ confirm: true }) or ({ tap: { x, y } }). */
+    /** One step of menu input for the top overlay: spellhaven.ui({ confirm: true }) or ({ tap: { x, y } }). */
     ui(input: Partial<UiInput>): void {
       dev.manual = true;
       const s = getScene(), ui = { ...NO_UI, ...input };
@@ -133,5 +133,5 @@ export function installDevHook(): void {
     /** One step with the mute key pressed. */
     mute(): void { play().step({ intent: { ...IDLE }, ui: NO_UI, pause: false, bag: false, debug: false, mute: true }); },
   };
-  (window as unknown as { runestead: typeof hook }).runestead = hook;
+  (window as unknown as { spellhaven: typeof hook }).spellhaven = hook;
 }

@@ -13,6 +13,7 @@ import type { UiInput } from '../controls';
 import { icon, inRect, kitSprite, label, panel, type Rect } from '../ui';
 import { wrap } from './bag';
 import type { Overlay } from './overlay';
+import { hintFor } from '../settings';
 
 const ROW_H = 24, ROWS = 7, LIST_W = 214, SIDE_W = 160, PAD = 10;
 
@@ -134,6 +135,6 @@ export class StoreOverlay implements Overlay {
       const btn = this.button(), price = this.tab === 'buy' ? chosen.buy : chosen.sell;
       label(c, `${this.tab === 'buy' ? 'Buy' : 'Sell'} one for ${price}`, btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: 'cream' });
     }
-    label(c, this.message || 'A D: buy or sell     W S: choose     Enter: trade one', b.x + PAD + 4, b.y + b.h - 10, { color: 'cream', outline: true });
+    label(c, this.message || `${hintFor('left')} ${hintFor('right')}: buy or sell     ${hintFor('up')} ${hintFor('down')}: choose     Enter: trade one`, b.x + PAD + 4, b.y + b.h - 10, { color: 'cream', outline: true });
   }
 }

@@ -67,12 +67,12 @@ try {
   await game.run(`tap ${Math.round(w / 2)} 195`);
   assert.equal(await game.hook(r => r.overlays()), 0);
 
-  // sound: the script's sounds were asked for, but nothing can play before the player's first key press or touch
-  const quiet = await game.hook(r => r.audio());
-  assert.equal(quiet.running, false, 'no audio before a key press');
-  assert.equal(quiet.wanted, 'audio/music/town-day.mp3');
-  assert.ok(quiet.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
-  assert.ok(quiet.log.every((e: { heard: boolean }) => !e.heard));
+  // sound: audio is started as the page opens. This browser lets a page play at once, so with no key pressed
+  // yet the context runs and the town's music is already playing; the script's sounds were asked for
+  await game.page.waitForFunction(() => { const a = (window as any).spellhaven.audio(); return a.running && a.music === 'audio/music/town-day.mp3'; }, undefined, { timeout: 5000 });
+  const early = await game.hook(r => r.audio());
+  assert.equal(early.wanted, 'audio/music/town-day.mp3');
+  assert.ok(early.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
 
   // menu sounds: moving ticks, Options opening over the pause menu has the opening sound, choosing a key row (the
   // menu stays open, waiting for a key) is the select sound, and backing out the closing one
@@ -123,7 +123,11 @@ try {
   const talk = await game.run('tp 20.5 12.4; face e; interact');
   assert.ok(talk.some(l => l.startsWith('talk villager=maren')), 'Maren says a line');
   assert.equal(await game.hook(r => r.overlays()), 1);
-  await game.run('wait 5; shot talk; ui confirm');
+  await game.run('wait 30; shot talk');
+  // the line is babbled in Maren's voice as it types out
+  const spoken = (await game.hook(r => r.audio())).log.filter((e: { path: string }) => e.path.startsWith('audio/sfx/voice/soft-'));
+  assert.ok(spoken.length >= 4, 'Maren is heard saying her line');
+  await game.run('ui confirm');
   assert.equal(await game.hook(r => r.overlays()), 1, 'the first confirm shows the whole line');
   await game.run('ui confirm');
   assert.equal(await game.hook(r => [r.overlays(), r.world.step, r.world.villagers.byId.maren.friendship].join()), '0,1,10');
@@ -158,69 +162,69 @@ try {
   await game.hook(r => { r.reset(5); r.manual(false); });
   const x0 = await game.hook(r => r.world.mage.x);
   await game.page.keyboard.down('KeyD');
-  await game.page.waitForFunction(x => (window as any).runestead.world.mage.x > x + 20, x0, { timeout: 5000 });
+  await game.page.waitForFunction(x => (window as any).spellhaven.world.mage.x > x + 20, x0, { timeout: 5000 });
   await game.page.keyboard.up('KeyD');
   const walked = await game.hook(r => ({ x: r.world.mage.x, step: r.world.step, dir: r.world.mage.dir }));
   assert.equal(walked.dir, 'east');
   assert.ok(walked.x - x0 <= walked.step * WALK_SPEED / 60 + 1e-6, 'never faster than a walk');
   await game.page.keyboard.down('ShiftLeft');
-  await game.page.waitForFunction(() => (window as any).runestead.world.mage.dodgeCd > 0, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.mage.dodgeCd > 0, undefined, { timeout: 5000 });
   await game.page.keyboard.up('ShiftLeft');
-  await game.page.waitForFunction(() => (window as any).runestead.world.mage.state !== 'dodge', undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.mage.state !== 'dodge', undefined, { timeout: 5000 });
   assert.ok(await game.hook(r => r.world.mage.x) > walked.x, 'he dodged the way he faced');
   // a rune by key, a second by clicking its slot in the HUD, then K casts what the two make; G is the grimoire
   await game.page.keyboard.press('KeyI');
-  await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water', undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.spells.combo.join() === 'water', undefined, { timeout: 5000 });
   const box = (await game.page.locator('#game').boundingBox())!;
   const scale = box.height / 384;
   await game.page.mouse.click(box.x + (w / 2 - 77 + 2 * 40 + 17) * scale, box.y + (384 - 80 + 17) * scale);
-  await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water,earth', undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.spells.combo.join() === 'water,earth', undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyK');
-  await game.page.waitForFunction(() => (window as any).runestead.world.spells.known.includes('heal'), undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.spells.known.includes('heal'), undefined, { timeout: 5000 });
   // the hotbar: the staff is in hand; clicking an empty slot empties his hand, where a rune key does nothing, and E takes the staff up again
   assert.deepEqual(await game.hook(r => [r.world.bag.held, r.world.bag.bar[0]]), [0, 'staff']);
   await game.page.mouse.click(box.x + (w / 2 - 97 + 2 * 33 + 15) * scale, box.y + (384 - 38 + 15) * scale);
-  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 2, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.bag.held === 2, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyU');
   await game.page.keyboard.press('KeyE');
-  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 0, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.bag.held === 0, undefined, { timeout: 5000 });
   assert.equal(await game.hook(r => r.world.spells.combo.join()), 'water,earth', 'no rune was pressed without the staff in hand');
   // the number row takes a slot in hand: 3 is the empty third slot, 1 the staff again
   await game.page.keyboard.press('Digit3');
-  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 2, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.bag.held === 2, undefined, { timeout: 5000 });
   await game.page.keyboard.press('Digit1');
-  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 0, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.bag.held === 0, undefined, { timeout: 5000 });
   // and so does the mouse wheel: with only the staff on the bar, a turn from an empty slot takes it up again
   await game.page.keyboard.press('Digit3');
-  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 2, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.bag.held === 2, undefined, { timeout: 5000 });
   await game.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await game.page.mouse.wheel(0, 100);
-  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 0, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.bag.held === 0, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');
-  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');
-  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 0, undefined, { timeout: 5000 });
   await game.page.keyboard.press('Escape');
-  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('Escape');
-  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 0, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyB');
-  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyB');
-  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 0, undefined, { timeout: 5000 });
 
   // those key presses started the audio: every sound decoded, the town's music looping, a cast heard, and
   // real signal reaching the output until the mute key silences it
-  await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return a.running && a.music === 'audio/music/town-day.mp3'; }, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => { const a = (window as any).spellhaven.audio(); return a.running && a.music === 'audio/music/town-day.mp3'; }, undefined, { timeout: 5000 });
   const sfxFiles = readdirSync(new URL('../assets/audio/sfx/', import.meta.url)).length;
-  await game.page.waitForFunction(n => (window as any).runestead.audio().decoded >= n + 1, sfxFiles, { timeout: 5000 });
+  await game.page.waitForFunction(n => (window as any).spellhaven.audio().decoded >= n + 1, sfxFiles, { timeout: 5000 });
   await game.page.keyboard.press('Space');
-  await game.page.waitForFunction(() => (window as any).runestead.audio().log.some((e: any) => e.path === 'audio/sfx/cast-charge.mp3' && e.heard), undefined, { timeout: 5000 });
-  await game.page.waitForFunction(() => (window as any).runestead.audio().level > 0.02, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.audio().log.some((e: any) => e.path === 'audio/sfx/cast-charge.mp3' && e.heard), undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.audio().level > 0.02, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyM');
-  await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return a.muted && a.level === 0; }, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => { const a = (window as any).spellhaven.audio(); return a.muted && a.level === 0; }, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyM');
-  await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return !a.muted && a.level > 0.02; }, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => { const a = (window as any).spellhaven.audio(); return !a.muted && a.level > 0.02; }, undefined, { timeout: 5000 });
 
   // touch, with real pointer events and the game's own clock running. The buttons are where touch.ts puts them.
   const send = (type: string, gx: number, gy: number, id = 7): Promise<void> => game.page.evaluate(([type, x, y, vw, id]) => {
@@ -232,19 +236,19 @@ try {
   const buttons: Array<{ id: string; x: number; y: number }> = await game.hook(r => r.touchButtons());
   const at = (id: string): { x: number; y: number } => buttons.find(b => b.id === id)!;
   const press = (id: string): Promise<void> => touch(at(id).x, at(id).y);
-  const world = <T>(fn: (w: any) => T): Promise<T> => game.page.evaluate(`(${fn.toString()})(window.runestead.world)`) as Promise<T>;
-  const until = (fn: (w: any) => boolean): Promise<unknown> => game.page.waitForFunction(`(${fn.toString()})(window.runestead.world)`, undefined, { timeout: 5000 });
+  const world = <T>(fn: (w: any) => T): Promise<T> => game.page.evaluate(`(${fn.toString()})(window.spellhaven.world)`) as Promise<T>;
+  const until = (fn: (w: any) => boolean): Promise<unknown> => game.page.waitForFunction(`(${fn.toString()})(window.spellhaven.world)`, undefined, { timeout: 5000 });
   const rested = (): Promise<unknown> => until(w => w.mage.state === 'idle' && w.mage.dodgeCd === 0);
   const frames = (n: number): Promise<void> => game.page.evaluate(`new Promise(done => { let n = ${n}; (function tick() { if (--n < 0) done(); else requestAnimationFrame(tick); })(); })`) as Promise<void>;
   await rested();
-  const charges = (): Promise<number> => game.page.evaluate(() => (window as any).runestead.audio().log.filter((e: any) => e.path === 'audio/sfx/cast-charge.mp3').length);
+  const charges = (): Promise<number> => game.page.evaluate(() => (window as any).spellhaven.audio().log.filter((e: any) => e.path === 'audio/sfx/cast-charge.mp3').length);
   let before = await charges();
   // the dodge button dodges and does not cast
   await press('dodge');
   await until(w => w.mage.dodgeCd > 0);
   await rested();
   assert.equal(await charges(), before, 'the dodge button did not cast');
-  assert.ok(await game.page.evaluate(() => (window as any).runestead.audio().log.some((e: any) => e.path === 'audio/sfx/dodge.mp3' && e.heard)), 'the dodge is heard');
+  assert.ok(await game.page.evaluate(() => (window as any).spellhaven.audio().log.some((e: any) => e.path === 'audio/sfx/dodge.mp3' && e.heard)), 'the dodge is heard');
   // open ground presses nothing: only the cast button casts
   await touch(w - 40, 150);
   await frames(6);
@@ -260,6 +264,15 @@ try {
   await press('dodge');
   await until(w => w.mage.state === 'dodge');
   await rested();
+  // the clear button drops the runes pressed, and with none pressed it is not there to press
+  await press('rune1');
+  await until(w => w.spells.combo.join() === 'water');
+  await press('clear');
+  await until(w => w.spells.combo.length === 0);
+  before = await charges();
+  await press('clear');
+  await frames(6);
+  assert.equal(await charges(), before, 'the hidden clear button pressed nothing');
   // the stick walks while another finger presses a button
   const stickX0 = await world(w => w.mage.x);
   await send('pointerdown', 70, 300, 8);
@@ -275,29 +288,29 @@ try {
   const overlays = (): Promise<number> => game.hook(r => r.overlays());
   for (const id of ['bag', 'grimoire']) {
     await press(id);
-    await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+    await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 1, undefined, { timeout: 5000 });
     await press(id);
-    await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+    await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 0, undefined, { timeout: 5000 });
   }
   await press('pause');
-  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 1, undefined, { timeout: 5000 });
   const step = await world(w => w.step);
   await frames(6);
   assert.equal(await world(w => w.step), step, 'the pause button stops the World');
   await touch(Math.round(w / 2), 195);
-  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 0, undefined, { timeout: 5000 });
   assert.equal(await overlays(), 0);
-  // the use button talks to a villager in front of him
-  await game.page.evaluate(() => { const w = (window as any).runestead.world, v = w.areas.town.actors.find((a: any) => a.kind === 'villager'); w.mage.x = v.x; w.mage.y = v.y + 20; w.mage.dir = 'north'; w.mage.vx = w.mage.vy = 0; });
-  await press('use');
-  await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
+  // with a villager in front of him the big button is the use button: it talks, and does not cast
+  await game.page.evaluate(() => { const w = (window as any).spellhaven.world, v = w.areas.town.actors.find((a: any) => a.kind === 'villager'); w.mage.x = v.x; w.mage.y = v.y + 20; w.mage.dir = 'north'; w.mage.vx = w.mage.vy = 0; });
+  await press('cast');
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 1, undefined, { timeout: 5000 });
 
   // the title screen: with no save it offers only a new game, which starts day 1 and saves that first morning
   await game.hook(r => { r.clearSave(); r.title(); });
   assert.equal(await game.hook(r => r.scene()), 'title');
   await game.run('ui left; shot title');
   assert.equal(await game.hook(r => r.audio().wanted), 'audio/music/title.mp3', 'the title screen asks for its own music');
-  await game.page.waitForFunction(() => (window as any).runestead.audio().music === 'audio/music/title.mp3', undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhaven.audio().music === 'audio/music/title.mp3', undefined, { timeout: 5000 });
   await game.run('ui confirm');
   assert.equal(await game.hook(r => r.scene()), 'play');
   assert.deepEqual(await game.hook(r => [r.saved().time.day, r.saved().step]), [1, 0]);
@@ -339,7 +352,7 @@ try {
   const left = await game.hook(r => JSON.stringify(r.world));
   assert.equal(JSON.parse(left).mage.state, 'cast', 'saved mid-cast');
   await game.page.reload();
-  await game.page.waitForFunction(() => 'runestead' in window, undefined, { timeout: 15000 });
+  await game.page.waitForFunction(() => 'spellhaven' in window, undefined, { timeout: 15000 });
   assert.equal(await game.hook(r => r.scene()), 'title', 'the game opens on the title screen');
   await game.hook(r => r.ui({}));
   await game.run('shot title-continue; ui confirm');

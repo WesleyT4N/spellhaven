@@ -4,9 +4,16 @@
 //
 // Everything sits on the right half of the screen, because a touch that starts on the left half is the walk
 // stick (engine/input.ts). tests/touch.ts checks that on every screen shape.
+//
+// The big button is two buttons in one. It is the action button (cast, place, eat: whatever the item in hand
+// does) until there is something in front of the mage to talk to or use, and then it turns green, names what a
+// press will do, and does that. mainButtonUse decides which, and both controls.ts and hud.ts ask it.
 import { H, view } from '../engine/gfx';
+import { holdingStaff } from '../game/bag';
+import { useHint, type UseHint } from '../game/useHint';
+import type { World } from '../game/world';
 
-export type TouchButtonId = 'cast' | 'dodge' | 'lock' | 'use' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire' | 'requests' | 'hold';
+export type TouchButtonId = 'cast' | 'dodge' | 'lock' | 'clear' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire' | 'requests';
 
 export interface TouchButton {
   id: TouchButtonId;
@@ -20,12 +27,10 @@ export interface TouchButton {
 
 /** How far beyond its edge a button still counts as touched, in game pixels. */
 export const TOUCH_SLOP = 6;
-/** The four rune buttons sit on an arc this far from the middle of the cast button; dodge, aim lock, the hotbar button and use on a wider one. */
+/** The four rune buttons sit on an arc this far from the middle of the cast button; dodge, aim lock and clear on a wider one. */
 const RUNE_ARC = 74, OUTER_ARC = 123;
 /** Where on its arc each button sits, in degrees (180 is straight left of the cast button, 270 straight up). */
-const RUNE_AT = [171, 206, 241, 276], DODGE_AT = 187, LOCK_AT = 211, USE_AT = 257;
-/** The hotbar's button sits between the aim lock and use: it shows the item in hand, and a tap takes the next one. */
-const HOLD_AT = 234;
+const RUNE_AT = [171, 206, 241, 276], DODGE_AT = 187, LOCK_AT = 211, CLEAR_AT = 234;
 
 /** Every touch button, for the screen as it is now. */
 export function touchButtons(): TouchButton[] {
@@ -38,8 +43,8 @@ export function touchButtons(): TouchButton[] {
     ...RUNE_AT.map((deg, i) => button(`rune${i}` as TouchButtonId, 'touch_rune', on(RUNE_ARC, deg), 19)),
     button('dodge', 'touch_dodge', on(OUTER_ARC, DODGE_AT), 22),
     button('lock', 'touch_lock', on(OUTER_ARC, LOCK_AT), 19),
-    button('use', 'touch_use', on(OUTER_ARC, USE_AT), 19),
-    button('hold', 'touch_use', on(OUTER_ARC, HOLD_AT), 19),
+    // drops the runes pressed so far; on screen only while there are some (clearShown)
+    button('clear', 'touch_clear', on(OUTER_ARC, CLEAR_AT), 17),
     // the menus, top right
     button('pause', 'touch_pause', { x: view.w - 24, y: 24 }, 15),
     button('bag', 'touch_bag', { x: view.w - 62, y: 24 }, 15),
@@ -69,3 +74,18 @@ const pushedAt = new Map<TouchButtonId, number>();
 export const touchStep = (): void => { clock++; };
 export const notePush = (id: TouchButtonId): void => { pushedAt.set(id, clock); };
 export const isPushed = (id: TouchButtonId): boolean => clock - (pushedAt.get(id) ?? -Infinity) < PUSH_STEPS;
+
+/**
+ * What the big button does when there is something to use, or null while it is the action button. It stays the
+ * action button while he has runes ready that he has not cast (a spell is often meant for the villager or the
+ * thing in front of him) and while he is locked onto a foe, so a fight is never interrupted by a chat.
+ */
+export function mainButtonUse(world: World): UseHint | null {
+  const s = world.spells;
+  if (world.mage.lock !== null || (holdingStaff(world) && s.combo.length > 0 && !s.spent)) return null;
+  return useHint(world);
+}
+/** What the big button says for each thing it can use. */
+export const USE_NAME: Record<UseHint, string> = { talk: 'Talk', gather: 'Pick', board: 'Read', bed: 'Sleep', store: 'Shop', bench: 'Brew', lift: 'Take' };
+/** The clear button is on screen only while runes are pressed and the staff is in hand. */
+export const clearShown = (world: World): boolean => holdingStaff(world) && world.spells.combo.length > 0;

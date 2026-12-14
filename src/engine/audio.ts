@@ -25,7 +25,7 @@ export interface MusicOptions {
 /** One thing that was asked for. `heard` is false when audio was not running or the file was not ready. */
 export interface AudioLogEntry { kind: 'sfx' | 'music'; path: string; heard: boolean }
 
-/** Short sounds live under this folder and are all decoded at the first gesture. */
+/** Short sounds live under this folder and are all decoded as the page opens. */
 const SFX_PREFIX = 'audio/sfx/';
 const LOG_SIZE = 64;
 
@@ -72,7 +72,9 @@ function decode(path: string): Promise<AudioBuffer | null> {
   return job;
 }
 
-/** Start audio. Runs on the first key press or touch; safe to call again. */
+/** Start audio: make the context and decode the sounds, then ask the browser to let it run. Runs as the page opens,
+ *  where a browser that allows sound at once plays at once, and again on every key press or touch, because most
+ *  browsers keep a page silent until the first one. Safe to call again. */
 function unlock(): void {
   if (typeof AudioContext === 'undefined') return;
   if (!ctx) {
@@ -95,20 +97,23 @@ function unlock(): void {
   if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
 }
 
-/** Call once at boot: audio starts at the player's first key press or touch, and rests while the tab is hidden. */
+/** Call once at boot: audio starts at once where the browser allows it, otherwise at the player's first key press or
+ *  touch with everything already decoded, and rests while the tab is hidden. */
 export function initAudio(): void {
   if (typeof window === 'undefined') return;
   for (const type of ['keydown', 'pointerdown', 'touchend']) window.addEventListener(type, unlock);
+  unlock();
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) void ctx.suspend(); else void ctx.resume();
   });
 }
 
-/** Play a short sound once. Dropped if audio has not started or the file is not decoded yet. */
+/** Play a short sound once. Dropped if audio is not running yet or the file is not decoded yet. */
 export function playSound(path: string, o: SoundOptions = {}): void {
   const buffer = buffers.get(path);
-  if (!ctx || !sfxBus || !buffer) { record('sfx', path, false); return; }
+  // a context the browser has not let run yet would hold the sound and play it late, with every other one held
+  if (!ctx || !sfxBus || !buffer || ctx.state !== 'running') { record('sfx', path, false); return; }
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.playbackRate.value = o.rate ?? 1;

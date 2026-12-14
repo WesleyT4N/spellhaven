@@ -9,6 +9,7 @@
 //   lock                 press aim lock (locks onto a foe, or lets go)
 //   rune <n>             press rune key n (1 to 4)
 //   interact             press interact
+//   clear                press clear: the runes pressed so far are dropped
 //   sleep                go to bed (only works next to the bed; no question asked)
 //   clock <h:mm>         set the clock, 24-hour; 0:00 to 0:59 is after midnight (an edit, not a key)
 //   face <dir>           turn the mage without moving (an edit, not a key)
@@ -90,6 +91,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'lock') press({ lock: true });
     else if (cmd === 'rune') press({ rune: num(a, line) - 1 });
     else if (cmd === 'interact') press({ interact: true });
+    else if (cmd === 'clear') press({ clear: true });
     else if (cmd === 'sleep') press({ sleep: true });
     else if (cmd === 'clock') {
       const [h, m] = (a ?? '').split(':').map(Number);
@@ -146,7 +148,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'name') press({ act: { kind: 'name', name: line.slice(4).trim() } });
     else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
     else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, brew, collect, use, quick, quickset)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, clear, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, brew, collect, use, quick, quickset)`);
   }
   return ops;
 }

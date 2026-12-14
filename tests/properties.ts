@@ -48,6 +48,7 @@ import { addFriendship, HEART_POINTS, hearts, injured, isEvening, MAX_HEARTS, VI
 import { beatRow, DEFAULT_TOWN } from '../src/game/data/story';
 import { cleanName, inIntro, leading as storyLeading, objective, wayTo } from '../src/game/story';
 import { actorsHere, areaHere, newGame, newWorld, REACH, stateHere, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { useHint } from '../src/game/useHint';
 
 const RUNS = Number(process.env.FC_RUNS ?? 150);
 const check = <T>(name: string, arb: fc.Arbitrary<T>, prop: (v: T) => void, runs = RUNS): void => {
@@ -67,13 +68,14 @@ const axis = fc.constantFrom(-1, 0, 1);
 const stretch = fc.record({
   hold: fc.integer({ min: 1, max: 45 }),
   x: axis, y: axis,
-  press: fc.constantFrom('none', 'none', 'none', 'cast', 'cast', 'dodge', 'dodge', 'rune0', 'rune1', 'rune2', 'rune3', 'interact', 'quick', 'saved', 'lock', 'next', 'last'),
+  press: fc.constantFrom('none', 'none', 'none', 'cast', 'cast', 'dodge', 'dodge', 'rune0', 'rune1', 'rune2', 'rune3', 'interact', 'quick', 'saved', 'lock', 'next', 'last', 'clear'),
 });
 /** A whole session as one intent per step. */
 const session: fc.Arbitrary<Intent[]> = fc.array(stretch, { minLength: 1, maxLength: 40 }).map(parts => parts.flatMap(p => {
   const held: Intent = { ...IDLE, x: p.x, y: p.y };
   const first: Intent = { ...held, cast: p.press === 'cast', dodge: p.press === 'dodge', interact: p.press === 'interact', saved: p.press === 'saved', lock: p.press === 'lock',
     rune: p.press.startsWith('rune') ? Number(p.press.slice(4)) : null, quick: p.press === 'quick' ? 0 : null,
+    ...(p.press === 'clear' ? { clear: true } : {}),
     ...(p.press === 'next' ? { cycle: 1 as const } : p.press === 'last' ? { cycle: -1 as const } : {}) };
   return [first, ...Array.from({ length: p.hold - 1 }, () => held)];
 }));
@@ -671,6 +673,53 @@ check('a shot flies over what its caster\'s side has built, and lands on what th
 /** A session with XP already earned on some seeds, so the fourth rune is in play in about half the games. */
 const headStart = (w: World, s: number): void => { if (s % 2) w.progress.xp = 30; };
 
+check('clear drops the runes pressed and touches nothing else, and a cast after it has nothing to cast', fc.tuple(seed, session), ([s, steps]) => {
+  const w = newWorld(s);
+  headStart(w, s);
+  playAll(w, steps);
+  const live = liveSteps(w);
+  const plain: World = JSON.parse(JSON.stringify(w));
+  const events = stepWorld(w, { ...IDLE, clear: true });
+  stepWorld(plain, { ...IDLE });
+  fc.pre(liveSteps(w) === live + 1); // (a hit pause keeps the press for later)
+  assert.deepEqual(w.spells.combo, []);
+  assert.equal(eventsOf(events, 'combo-cleared').length, Number(plain.spells.combo.length > 0));
+  // but for the runes, it is the game that an idle step would have left
+  assert.deepEqual({ ...w, spells: { ...w.spells, combo: plain.spells.combo, spent: plain.spells.spent } }, plain);
+  const next = stepWorld(w, { ...IDLE, cast: true });
+  if (liveSteps(w) === live + 2 && w.mage.hp > 0 && w.bag.bar[w.bag.held] === 'staff' && eventsOf(next, 'cast-start').length + eventsOf(next, 'spell-fizzled').length)
+    assert.deepEqual(eventsOf(next, 'spell-fizzled').map(e => e.reason), ['empty']);
+});
+
+const hintsSeen: Record<string, number> = {};
+check('what the use hint promises is what the interact key does: it talks, picks or takes exactly when the hint says so',
+  fc.tuple(seed, fc.constantFrom('town', 'forest'), fc.nat(), fc.integer({ min: -34, max: 34 }), fc.integer({ min: -34, max: 34 }), dir, fc.integer({ min: 0, max: 600 })), ([s, areaId, pick, dx, dy, d, wait]) => {
+    const w = newWorld(s);
+    playAll(w, Array.from({ length: wait }, () => ({ ...IDLE })));
+    const area = AREAS[areaId];
+    // stand somewhere near a villager, a monster or something usable, so the hint has something to say about
+    const things = [...w.areas[areaId].actors, ...area.props.filter(t => t.use)];
+    const near = things[pick % things.length];
+    const x = near.x + dx, y = near.y + dy;
+    w.mage.area = areaId;
+    fc.pre(canStand(area, x, y, w.mage.feet, w.areas[areaId].actors));
+    fc.pre(!exitAt(area, x, y));
+    w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.mage.vx = w.mage.vy = 0;
+    const hint = useHint(w);
+    const was = JSON.stringify(stateHere(w).actors.map(a => [a.id, a.x, a.y]));
+    const live = liveSteps(w);
+    const events = stepWorld(w, { ...IDLE, interact: true });
+    // (somebody walking through the edge of his reach during the step could change the answer: not this property)
+    fc.pre(liveSteps(w) === live + 1 && was === JSON.stringify(stateHere(w).actors.map(a => [a.id, a.x, a.y])) && w.mage.x === x && w.mage.y === y);
+    if (process.env.FC_TIMES) hintsSeen[hint ?? 'none'] = (hintsSeen[hint ?? 'none'] ?? 0) + 1;
+    assert.equal(eventsOf(events, 'talk').length > 0, hint === 'talk', `talk, hint ${hint}`);
+    assert.equal(eventsOf(events, 'gathered').length > 0, hint === 'gather', `gather, hint ${hint}`);
+    assert.equal(eventsOf(events, 'defense-lifted').length > 0, hint === 'lift', `lift, hint ${hint}`);
+    const used = eventsOf(events, 'interact').filter(e => e.target.kind === 'prop' && ['bed', 'board', 'store', 'bench'].includes(e.use));
+    assert.equal(used.length > 0, hint !== null && !['talk', 'gather', 'lift'].includes(hint), `use, hint ${hint}`);
+  });
+
+if (process.env.FC_TIMES) console.log('use hints tried', hintsSeen);
 check('mana only goes where the rules say: a cast costs its spell, a fizzle a little, food and potions give it back, and it trickles back one point at a time', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
   headStart(w, s);

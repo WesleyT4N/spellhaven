@@ -64,7 +64,7 @@ for (const c of cat.clips) {
     assert.ok(f.frame >= 0 && f.frame < f.frames);
   }
 }
-// the walk clip shows the frame the play scene shows (PlayScene.drawMage: floor(t * fps / STEP_HZ) % frames, row = direction)
+// the walk clip shows the frame the play scene shows (drawMage in scenes/characterView.ts: floor(t * fps / STEP_HZ) % frames, row = direction)
 const mage = data['characters/mage/mage.json'] as JsonObject & { rows: string[]; walk: { fps: number; frames: number } };
 for (const t of [0, 5, 6, 17, 36, 359]) {
   const f = clipFrame(mage, 'walk', 'west', t, STEP_HZ)!;

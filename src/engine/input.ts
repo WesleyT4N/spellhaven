@@ -19,6 +19,8 @@ let tapList: Tap[] = [];
 let wheel = 0;
 /** True once the player has touched the screen: the HUD then shows the touch controls. */
 export const touchActive = (): boolean => touchSeen;
+/** Say whether a touch has been seen, without one: for tests of the touch layout. */
+export const setTouchSeen = (on: boolean): void => { touchSeen = on; };
 
 export function initInput(canvas: HTMLCanvasElement): void {
   window.addEventListener('keydown', e => {

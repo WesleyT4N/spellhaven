@@ -24,6 +24,7 @@ Also:
 - Describe what the code does now. Plans and history belong in the design doc and PR descriptions.
 - Say plainly when something is a stand-in or placeholder, as the docs already do.
 - Diagrams are Mermaid in fenced blocks, so GitHub draws them. Quote node labels.
+- **The shareable architecture doc.** [Spellhaven: Architecture](https://claude.ai/artifact/Rx8xwUH1ZccPYYdoNU7kRB) is a Claude Doc that retells `docs/ARCHITECTURE.md` for reading, mostly as diagrams. Any PR that changes `docs/ARCHITECTURE.md` also updates the matching part of that doc in the same PR, and moves the commit and date in its "About this doc" section. The repo file stays the source of truth. If you cannot reach the doc, say so in the PR description so someone else updates it.
 - A PR that changes none of the above needs no doc edit. Say "Docs: no change needed" in the PR description so the check is visible.
 
 ## Code rules the docs rely on
