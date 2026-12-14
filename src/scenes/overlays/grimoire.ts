@@ -2,14 +2,13 @@
 // world.spells and changes nothing. Opened with G; any confirm or cancel key, G again, or a tap on Close shuts it.
 // Its height follows the spell table: 14 rows fit the 384 pixel screen with 34 to spare.
 import { H, view, type Ctx } from '../../engine/gfx';
-import { touchActive } from '../../engine/input';
 import { RUNES } from '../../game/data/runes';
 import { SPELLS } from '../../game/data/spells';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { icon, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
-import { hintFor } from '../settings';
+import { closeHint, dim, tappedOutside } from '../menu';
 
 const ROW_H = 20, TOP = 36;
 /** How tall the panel is, in game pixels. tests/runes.ts holds it inside the screen. */
@@ -26,12 +25,11 @@ export class GrimoireOverlay implements Overlay {
   private button(): Rect { const b = this.box(); return { x: b.x + b.w - 84, y: b.y + b.h - 34, w: 68, h: 24 }; }
 
   update(ui: UiInput): 'close' | void {
-    if (ui.cancel || ui.confirm || (ui.tap && inRect(ui.tap, this.button()))) return 'close';
+    if (ui.cancel || ui.confirm || (ui.tap && inRect(ui.tap, this.button())) || tappedOutside(ui, this.box())) return 'close';
   }
 
   draw(c: Ctx): void {
-    c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    c.fillRect(0, 0, view.w, H);
+    dim(c);
     const b = this.box(), s = this.world.spells;
     panel(c, 'panel_parchment', b);
     SPELLS.forEach((spell, i) => {
@@ -48,7 +46,7 @@ export class GrimoireOverlay implements Overlay {
   drawText(c: Ctx): void {
     const b = this.box(), s = this.world.spells, btn = this.button();
     label(c, 'Grimoire', b.x + 18, b.y + 27, { size: 24 });
-    if (!touchActive()) label(c, `Esc or ${hintFor('grimoire')}: close`, b.x + b.w - 18, b.y + 25, { align: 'right', color: 'text_muted' });
+    label(c, closeHint('grimoire'), b.x + b.w - 18, b.y + 25, { align: 'right', color: 'text_muted' });
     SPELLS.forEach((spell, i) => {
       const y = b.y + TOP + i * ROW_H + 15;
       const known = s.known.includes(spell.id), hinted = s.hinted.includes(spell.id);

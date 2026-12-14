@@ -3,14 +3,13 @@
 // the rules as an `Act`.
 // Selling is done at the store. From day 5 the screen has a second tab, Craft (craft.ts), where defenses are made;
 // C or a tap on a tab's name switches. Works by key and by tap.
-import { assetImage } from '../../engine/assets';
-import { touchActive } from '../../engine/input';
 import { H, view, type Ctx } from '../../engine/gfx';
 import { ITEMS, type ItemRow } from '../../game/data/items';
 import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { inRect, kitSprite, label, panel, type Rect } from '../ui';
+import { closeHint, dim, keysOnly, tappedOutside } from '../menu';
+import { iconCentred, inRect, label, panel, type Rect } from '../ui';
 import { DEFENSES_UNLOCK } from '../../game/defense';
 import { unlocked } from '../../game/progress';
 import { CraftPanel } from './craft';
@@ -90,22 +89,20 @@ export class BagOverlay implements Overlay {
     if (ui.right && col < BAG_COLS - 1) this.selected++;
     if (ui.up && row > 0) this.selected -= BAG_COLS;
     if (ui.down && row < BAG_ROWS - 1) this.selected += BAG_COLS;
+    if (tappedOutside(ui, this.box())) return 'close';
     if (ui.tap) {
       const tap = ui.tap;
-      if (!inRect(tap, this.box())) return 'close';
       for (let i = 0; i < BAG_COLS * BAG_ROWS; i++) if (inRect(tap, this.slot(i))) this.selected = i;
     }
   }
 
   /** An item icon at twice its size, centred on (cx, cy). */
   private itemIcon(c: Ctx, row: ItemRow, cx: number, cy: number): void {
-    const img = assetImage(kitSprite(row.icon));
-    if (img) c.drawImage(img, Math.round(cx - img.width), Math.round(cy - img.height), img.width * 2, img.height * 2);
+    iconCentred(c, row.icon, cx, cy, 2);
   }
 
   draw(c: Ctx): void {
-    c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    c.fillRect(0, 0, view.w, H);
+    dim(c);
     if (this.tab === 'craft' && this.craft) { this.craft.draw(c); return; }
     panel(c, 'panel_wood', this.box());
     panel(c, 'panel_parchment_flat', this.gridBox());
@@ -134,7 +131,7 @@ export class BagOverlay implements Overlay {
     const f = this.frame(), crafting = this.tab === 'craft' && !!this.craft;
     label(c, 'Pack', this.tabBox(0).x + 4, f.y + 22, { size: 24, color: crafting ? 'text_muted' : 'cream', outline: true });
     if (this.canCraft()) label(c, 'Craft', this.tabBox(1).x + 4, f.y + 22, { size: 24, color: crafting ? 'cream' : 'text_muted', outline: true });
-    label(c, touchActive() ? 'Tap outside: close' : this.canCraft() ? `${hintFor('craft')}: switch   Esc: close` : `Esc or ${hintFor('bag')}: close`, f.x + f.w - PAD - 4, f.y + 20, { align: 'right', color: 'cream', outline: true });
+    label(c, this.canCraft() ? keysOnly(`${hintFor('craft')}: switch   `) + closeHint() : closeHint('bag'), f.x + f.w - PAD - 4, f.y + 20, { align: 'right', color: 'cream', outline: true });
     if (crafting) { this.craft!.drawText(c); return; }
     stacks.slice(0, BAG_COLS * BAG_ROWS).forEach((s, i) => {
       const r = this.slot(i);

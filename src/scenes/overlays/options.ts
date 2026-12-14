@@ -8,6 +8,7 @@ import { touchActive } from '../../engine/input';
 import type { UiInput } from '../controls';
 import { applyVolumes } from '../sound';
 import { ACTIONS, VOLUMES, hintFor, rebind, resetKeys, setVolume, settings, type ActionId, type VolumeId } from '../settings';
+import { dim } from '../menu';
 import { highlight, inRect, kitSprite, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 
@@ -105,8 +106,7 @@ export class OptionsOverlay implements Overlay {
   }
 
   draw(c: Ctx): void {
-    c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    c.fillRect(0, 0, view.w, H);
+    dim(c);
     const { box, items } = optionsLayout(this.keys);
     panel(c, 'panel_parchment', box);
     items.forEach((it, i) => {

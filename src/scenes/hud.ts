@@ -10,11 +10,10 @@ import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
-import { assetImage } from '../engine/assets';
 import { drawTracker, drawTrackerText } from './requestView';
 import { hintFor, walkHint, type ActionId, slotKeyFree } from './settings';
 import { clearShown, isPushed, mainButtonUse, touchButtons, USE_NAME, type TouchButton } from './touch';
-import { bar, icon, kit, kitSprite, label, panel } from './ui';
+import { bar, icon, iconCentred, kit, label, panel } from './ui';
 
 /**
  * Where the hotbar sits: bottom middle, under the rune bar. With touch buttons on screen it is in the same place
@@ -39,11 +38,6 @@ export const hotbarSlot = (i: number): { x: number; y: number; w: number; h: num
 export function hotbarSlotAt(p: { x: number; y: number }): number | null {
   for (let i = 0; i < BAR_SLOTS; i++) if (p.x >= barX(i) && p.x < barX(i) + BAR && p.y >= BAR_Y && p.y < BAR_Y + BAR) return i;
   return null;
-}
-/** An item's icon at twice its size, centred in a box. */
-function itemIcon(c: Ctx, name: string, x: number, y: number, size: number): void {
-  const img = assetImage(kitSprite(name));
-  if (img) c.drawImage(img, Math.round(x + size / 2 - img.width), Math.round(y + size / 2 - img.height), img.width * 2, img.height * 2);
 }
 /** What the action button says for the item in hand. */
 const ACTION_NAME = { cast: 'Cast', place: 'Place', eat: 'Eat', drink: 'Drink' } as const;
@@ -79,8 +73,7 @@ function drawPurse(c: Ctx, world: World): void {
     if (!row) return;
     // an item that has run out stays in its slot, faded, until more turn up
     if (countItem(world.bag, row.id) < 1) c.globalAlpha = 0.35;
-    const img = assetImage(kitSprite(row.icon));
-    if (img) c.drawImage(img, Math.round(b.x + QUICK / 2 - img.width), Math.round(b.y + QUICK / 2 - img.height), img.width * 2, img.height * 2);
+    iconCentred(c, row.icon, b.x + QUICK / 2, b.y + QUICK / 2, 2);
     c.globalAlpha = 1;
   });
   const brew = world.tower.brew, makes = brew ? itemRow(recipeRow(brew.recipe)?.makes ?? '') : undefined;
@@ -163,7 +156,7 @@ export function drawHud(c: Ctx, world: World): void {
     const x = barX(i), row = id ? itemRow(id) : undefined;
     if (i === world.bag.held) panel(c, 'select_ring_30', { x: x - 2, y: BAR_Y - 2, w: BAR + 4, h: BAR + 4 });
     panel(c, 'slot_34', { x, y: BAR_Y, w: BAR, h: BAR });
-    if (row) itemIcon(c, row.icon, x, BAR_Y, BAR);
+    if (row) iconCentred(c, row.icon, x + BAR / 2, BAR_Y + BAR / 2, 2);
   });
   if (!touch && staff) {
     RUNES.forEach((rune, i) => {
