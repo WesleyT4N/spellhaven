@@ -6,7 +6,7 @@
 // stick (engine/input.ts). tests/touch.ts checks that on every screen shape.
 import { H, view } from '../engine/gfx';
 
-export type TouchButtonId = 'cast' | 'dodge' | 'use' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire' | 'requests' | 'defenses' | 'hold';
+export type TouchButtonId = 'cast' | 'dodge' | 'use' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire' | 'requests' | 'hold';
 
 export interface TouchButton {
   id: TouchButtonId;
@@ -27,10 +27,6 @@ const RUNE_AT = [171, 206, 241, 276], DODGE_AT = 187, USE_AT = 257;
 /** The hotbar's button sits between dodge and use: it shows the item in hand, and a tap takes the next one. */
 const HOLD_AT = 222;
 
-/** Whether the defenses button is shown: the play scene turns it on once the mage can set defenses. */
-let defensesShown = false;
-export const showTouchDefenses = (on: boolean): void => { defensesShown = on; };
-
 /** Every touch button, for the screen as it is now. */
 export function touchButtons(): TouchButton[] {
   const cx = view.w - 54, cy = H - 56;
@@ -48,7 +44,6 @@ export function touchButtons(): TouchButton[] {
     button('bag', 'touch_bag', { x: view.w - 62, y: 24 }, 15),
     button('grimoire', 'touch_book', { x: view.w - 100, y: 24 }, 15),
     button('requests', 'touch_requests', { x: view.w - 138, y: 24 }, 15),
-    ...(defensesShown ? [button('defenses', 'touch_defenses', { x: view.w - 176, y: 24 }, 15)] : []),
   ];
 }
 

@@ -24,7 +24,7 @@ import { DAY_END, EVENING_START, HOME_AREA, NIGHT_START } from '../src/game/time
 import { hearts, villagerAlive } from '../src/game/villagers';
 import { newWorld, stepWorld, type World } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
-import { DefensesOverlay } from '../src/scenes/overlays/defenses';
+import { BagOverlay } from '../src/scenes/overlays/bag';
 
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string, seed = 3): World => { const w = newWorld(seed); play(w, script); return w; };
@@ -137,6 +137,12 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.equal(eventsOf(events, 'defense-lifted')[0]?.refund, true);
   assert.equal(countItem(w.bag, 'ward'), 12);
   assert.equal(w.defense.placed.length, 0);
+  // the use key picks one up too, when nothing else is in reach: defenses are ordinary items
+  play(w, 'place ward');
+  assert.equal(countItem(w.bag, 'ward'), 11);
+  assert.equal(eventsOf(play(w, 'interact'), 'defense-lifted').length, 1);
+  assert.deepEqual([countItem(w.bag, 'ward'), w.defense.placed.length], [12, 0]);
+  assert.deepEqual(refusals(play(w, 'tp 5 5; interact')), [], 'and says nothing when none is near');
 }
 
 // ---- Old Fen's request: a defense by each gate
@@ -356,20 +362,31 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.deepEqual(b, a);
 }
 
-// ---- the defenses screen: pick one and making it is asked for; it says why not
+// ---- the bag's Craft tab: there from day 5, C switches to it, pick one and making it is asked for; it says why not
 {
   const w = fresh(`${STOCKED}; ${ON_SQUARE}`);
   const asked: unknown[] = [];
-  const o = new DefensesOverlay(w, act => asked.push(act));
+  const o = new BagOverlay(w, act => asked.push(act));
+  assert.ok(o.canCraft() && o.tab === 'pack');
+  assert.equal(o.update({ ...NO_UI, tab: true }), undefined);
+  assert.equal(o.tab, 'craft');
   assert.equal(o.update({ ...NO_UI, down: true }), undefined);
   assert.equal(o.update({ ...NO_UI, confirm: true }), undefined, 'making leaves the screen open, to make another');
   assert.deepEqual(asked, [{ kind: 'make', ward: WARDS[1].id }]);
+  assert.equal(o.update({ ...NO_UI, tab: true }), undefined);
+  assert.equal(o.tab, 'pack', 'and C goes back to the pack');
   const poor = fresh(`calm; day 4; wait 1; ${ON_SQUARE}`);
   let more = 0;
-  const o2 = new DefensesOverlay(poor, () => { more++; });
+  const o2 = new BagOverlay(poor, () => { more++; }, 'craft');
+  assert.equal(o2.tab, 'craft', 'the craft key opens the bag on that tab');
   assert.equal(o2.update({ ...NO_UI, confirm: true }), undefined, 'it says why when it cannot be made');
   assert.equal(more, 0);
   assert.equal(o2.update({ ...NO_UI, cancel: true }), 'close');
+  // before day 5 there is nothing to make, and no tab
+  const early = new BagOverlay(fresh('calm; wait 1'), () => {}, 'craft');
+  assert.ok(!early.canCraft() && early.tab === 'pack');
+  early.update({ ...NO_UI, tab: true });
+  assert.equal(early.tab, 'pack');
 }
 
 console.log('defense ok');

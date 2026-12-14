@@ -234,6 +234,15 @@ export function liftable(world: World): Placed | null {
   return best;
 }
 
+/**
+ * The interact key reached nothing else: if a defense is beside him, he picks it up. stepWorld calls this after
+ * stepInteract. Silent when there is none in reach.
+ */
+export function pickUpDefense(world: World, intent: Intent, events: GameEvent[]): void {
+  if (!intent.interact || world.mage.state === 'cast' || events.some(e => e.type === 'interact') || !liftable(world)) return;
+  lift(world, events);
+}
+
 /** Take a defense back. One that has not fired goes back in the pack; a barrier cannot be taken back while it stands raised. */
 function lift(world: World, events: GameEvent[]): void {
   const p = liftable(world), d = world.defense;

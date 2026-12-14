@@ -31,7 +31,6 @@ import { drawMonster, drawRemains, drawSpits, drawWarnings, remainsFromEvents, s
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { BagOverlay } from './overlays/bag';
 import { BenchOverlay } from './overlays/bench';
-import { DefensesOverlay } from './overlays/defenses';
 import { StoreOverlay } from './overlays/store';
 import { benchSprite, drawBench } from './towerView';
 import { GrimoireOverlay } from './overlays/grimoire';
@@ -42,7 +41,6 @@ import { PauseOverlay } from './overlays/pause';
 import { SleepOverlay } from './overlays/sleep';
 import { saveGame } from './saving';
 import { setScene, type Scene } from './scene';
-import { showTouchDefenses } from './touch';
 import { TitleScene } from './title';
 import { BoardOverlay, RequestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
@@ -129,7 +127,6 @@ export class PlayScene implements Scene {
     if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
     if (controls.mute) this.sound.toggleMute();
     const canDefend = unlocked(this.world, DEFENSES_UNLOCK);
-    showTouchDefenses(canDefend);
     if (this.overlays.open) {
       const before = this.overlays.count;
       // the bag key closes the bag screen it opened
@@ -139,8 +136,6 @@ export class PlayScene implements Scene {
       // and the requests key the request log; from the board it opens the log on top
       else if (controls.requests && this.overlays.top instanceof RequestLogOverlay) this.overlays.pop();
       else if (controls.requests && this.overlays.top instanceof BoardOverlay) this.overlays.push(new RequestLogOverlay(this.world));
-      // and the defenses key the defenses screen
-      else if (controls.defenses && this.overlays.top instanceof DefensesOverlay) this.overlays.pop();
       else this.overlays.update(controls.ui);
       this.sound.inMenu(this.world, controls.ui, this.overlays.count < before);
       // a menu that stays open and asked for something (a trade at the store, a brew): the World takes one step
@@ -157,7 +152,8 @@ export class PlayScene implements Scene {
     if (controls.bag) { this.overlays.push(new BagOverlay(this.world, this.ask)); this.sound.menuOpened(this.world); return []; }
     if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     if (controls.requests) { this.overlays.push(new RequestLogOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
-    if (controls.defenses && canDefend) { this.overlays.push(new DefensesOverlay(this.world, this.ask)); this.sound.menuOpened(this.world); return []; }
+    // the craft key opens the bag on its Craft tab, once there is something to make
+    if (controls.craft && canDefend) { this.overlays.push(new BagOverlay(this.world, this.ask, 'craft')); this.sound.menuOpened(this.world); return []; }
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
     const take = this.takes.shift();

@@ -17,6 +17,8 @@ export interface UiInput {
   quick?: number | null;
   /** A hotbar key was pressed this step, for the bag screen to put the chosen item on the hotbar or take it off. */
   bar?: boolean;
+  /** The craft key was pressed this step, for the bag screen to switch between its Pack and Craft tabs. */
+  tab?: boolean;
 }
 export const NO_UI: Readonly<UiInput> = Object.freeze({ up: false, down: false, left: false, right: false, confirm: false, cancel: false, tap: null });
 
@@ -37,8 +39,8 @@ export interface Controls {
   mute?: boolean;
   /** The request log key was pressed. */
   requests?: boolean;
-  /** The defenses key was pressed. */
-  defenses?: boolean;
+  /** The craft key was pressed: it opens the bag screen on its Craft tab. */
+  craft?: boolean;
 }
 
 const RUNE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
@@ -81,6 +83,7 @@ export function readControls(): Controls {
       tap: all[0] ?? null,
       quick: firstPressed(QUICK_KEYS),
       bar: wasPressed('KeyX', 'KeyZ'),
+      tab: wasPressed('KeyC'),
     },
     pause: wasPressed('Escape') || on.has('pause'),
     bag: wasPressed('KeyB') || on.has('bag'),
@@ -88,6 +91,6 @@ export function readControls(): Controls {
     grimoire: wasPressed('KeyG') || on.has('grimoire'),
     mute: wasPressed('KeyM'),
     requests: wasPressed('KeyJ') || on.has('requests'),
-    defenses: wasPressed('KeyC') || on.has('defenses'),
+    craft: wasPressed('KeyC'),
   };
 }

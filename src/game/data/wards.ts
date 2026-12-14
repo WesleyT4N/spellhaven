@@ -6,9 +6,9 @@ export interface WardRow {
   id: string;
   name: string;
   kind: 'trap' | 'ward' | 'barrier';
-  /** UI kit sprite name, for the defenses screen. */
+  /** UI kit sprite name, for the Craft tab. */
   icon: string;
-  /** A line or two for the defenses screen. */
+  /** A line or two for the Craft tab. */
   about: string;
   /** What it lands on each monster it reaches when it fires. A barrier lands nothing. */
   effects: Effect[];

@@ -419,13 +419,29 @@
    "w": 14,
    "h": 12
   },
-  "touch_defenses": {
-   "w": 31,
-   "h": 33
-  },
   "icon_staff": {
    "w": 12,
    "h": 11
+  },
+  "menu_book": {
+   "w": 21,
+   "h": 23,
+   "note": "small menu button for the keyboard HUD, built by scripts/menubuttons.py"
+  },
+  "menu_bag": {
+   "w": 21,
+   "h": 23,
+   "note": "small menu button for the keyboard HUD, built by scripts/menubuttons.py"
+  },
+  "menu_requests": {
+   "w": 21,
+   "h": 23,
+   "note": "small menu button for the keyboard HUD, built by scripts/menubuttons.py"
+  },
+  "menu_pause": {
+   "w": 21,
+   "h": 23,
+   "note": "small menu button for the keyboard HUD, built by scripts/menubuttons.py"
   }
  }
 }

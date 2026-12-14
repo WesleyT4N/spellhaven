@@ -18,6 +18,7 @@
     "requestart": "python3 scripts/requestart.py",
     "icons": "python3 scripts/icons.py",
     "tower": "python3 scripts/tower.py",
+    "menubuttons": "python3 scripts/menubuttons.py",
     "defenseart": "python3 scripts/defenseart.py",
     "audio": "python3 scripts/audio.py",
     "test:e2e": "tsx tests/e2e.ts && tsx tests/labBrowser.ts",

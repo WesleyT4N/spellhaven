@@ -381,17 +381,8 @@ def icons() -> None:
                     im.putpixel((x, y), rgba('#' + colors[ch]))
         im.save(KIT / 'kit' / f'{name}.png')
         kit['sprites'][name] = {'w': w, 'h': h}
-    # the round menu button for the defenses screen: the bag button's blank face with the barrier icon on it
-    face = Image.open(KIT / 'kit' / 'touch_bag.png').convert('RGBA')
-    paper = rgba('#f3cfa0')
-    for y in range(4, 26):
-        for x in range(5, 26):
-            if face.getpixel((x, y)) != INK or (6 <= y <= 23 and 7 <= x <= 23):
-                face.putpixel((x, y), paper)
-    glyph = Image.open(KIT / 'kit' / 'icon_ward_frost.png').convert('RGBA')
-    face.alpha_composite(glyph, (15 - glyph.width // 2, 15 - glyph.height // 2))
-    face.save(KIT / 'kit' / 'touch_defenses.png')
-    kit['sprites']['touch_defenses'] = {'w': face.width, 'h': face.height}
+    kit['sprites'].pop('touch_defenses', None)
+    (KIT / 'kit' / 'touch_defenses.png').unlink(missing_ok=True)
     kit_path.write_text(json.dumps(kit, indent=1))
 
 

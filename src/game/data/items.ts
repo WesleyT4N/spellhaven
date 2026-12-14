@@ -49,7 +49,7 @@ export const ITEMS: ItemRow[] = [
     consume: 'drink', use: [{ tag: 'heal', heal: 50 }] },
   { id: 'potion-blue', about: 'A brewed potion that restores a lot of mana.', name: 'Mana potion', icon: 'icon_potion_blue', buy: null, sell: 20,
     consume: 'drink', use: [{ tag: 'heal', mana: 60 }] },
-  // the three defenses (data/wards.ts, same ids): made on the defenses screen, held on the hotbar and set down in the town
+  // the three defenses (data/wards.ts, same ids): made on the bag's Craft tab, held on the hotbar and set down in the town
   { id: 'trap', about: 'A rune that bursts into flame under the first monster to step on it. Hold it and set it down in the town.', name: 'Ember trap', icon: 'icon_ward_trap', buy: null, sell: 6, hold: 'place' },
   { id: 'ward', about: 'A crystal that slows every monster near it. Hold it and set it down in the town.', name: 'Frost ward', icon: 'icon_ward_frost', buy: null, sell: 6, hold: 'place' },
   { id: 'barrier', about: 'Sleeping roots that rise into a wall on the defense night. Hold them and set them down in the town.', name: 'Root barrier', icon: 'icon_ward_barrier', buy: null, sell: 6, hold: 'place' },

@@ -13,12 +13,12 @@
 //   bag              press the bag key
 //   grimoire         press the grimoire key
 //   requests         press the request log key
-//   defenses         press the defenses key
+//   craft            press the craft key (the bag on its Craft tab, from day 5)
 //   ui <what>        one menu input: confirm, cancel, up, down, left, right
 //   tap <x> <y>      tap a point of the screen, in game pixels
 //   touch <x> <y> [steps]   a real finger on the screen at a point (game pixels), held for some steps (1 if not
 //                    given), then lifted. The first one also brings up the touch buttons
-//   press <button> [steps]  the same on a touch button: cast, dodge, use, rune0 to rune3, pause, bag, grimoire, requests, defenses
+//   press <button> [steps]  the same on a touch button: cast, dodge, use, rune0 to rune3, pause, bag, grimoire, requests, hold
 //   stick <dir> <steps>     push the touch walk stick a direction (n, ne, e ...) for some steps
 //   live <n>         let n steps pass with the real input path running (after a touch, where `wait` would do too)
 //   debug            toggle the dev overlay (collision boxes, state, recent events)
@@ -41,7 +41,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 
 /** Where the touch stick is pushed for each direction. */
 const STICK: Record<string, [number, number]> = { n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1] };
-const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'defenses', 'ui', 'tap', 'touch', 'press', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title'];
+const DRIVER_ONLY = ['shot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'craft', 'ui', 'tap', 'touch', 'press', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title'];
 /** "20" is a number, "true" a switch, anything else text. */
 const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
 
@@ -106,7 +106,7 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       else if (cmd === 'bag') await hook(r => r.bag());
       else if (cmd === 'grimoire') await hook(r => r.grimoire());
       else if (cmd === 'requests') await hook(r => r.requests());
-      else if (cmd === 'defenses') await hook(r => r.defenses());
+      else if (cmd === 'craft') await hook(r => r.craft());
       else if (cmd === 'debug') await hook(r => r.debug());
       else if (cmd === 'title') await hook(r => r.title());
       else if (cmd === 'audio') {

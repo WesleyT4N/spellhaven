@@ -89,12 +89,12 @@ try {
   assert.ok(await game.hook(r => r.world.mage.hp < r.world.mage.maxHp && r.world.monsters.feel.frozen > 0), 'the mage was hurt and the world paused for it');
   const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });
   assert.ok(sparks > 0, 'a hit starts a spark');
-  // the defense night: the defenses screen opens by its key from day 5 and makes a trap, which is set down from the hotbar; at dusk on day 7 the
+  // the defense night: the bag's Craft tab opens by its key from day 5 and makes a trap, which is set down from the hotbar; at dusk on day 7 the
   // inn gets its health bar, the villagers are inside, a wave walks in, and it all draws with no errors
   await game.hook(r => r.reset(5));
-  await game.run('defenses');
-  assert.equal(await game.hook(r => r.overlays()), 0, 'no defenses screen before they are unlocked');
-  await game.run('calm; day 4; give thorn 4; give firewood 4; wait 1; tp 24 17.5; face s; defenses; shot defenses');
+  await game.run('craft');
+  assert.equal(await game.hook(r => r.overlays()), 0, 'no craft tab before there is something to make');
+  await game.run('calm; day 4; give thorn 4; give firewood 4; wait 1; tp 24 17.5; face s; craft; shot craft');
   assert.equal(await game.hook(r => r.overlays()), 1);
   // confirm makes the chosen defense: it goes on the hotbar and the screen stays open. Held, the action key sets it down
   await game.run('ui confirm');

@@ -8,8 +8,6 @@ import { BAR_SLOTS, countItem, holdingStaff } from '../game/bag';
 import { heldAction } from '../game/hotbar';
 import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
-import { DEFENSES_UNLOCK } from '../game/defense';
-import { unlocked } from '../game/progress';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { assetImage } from '../engine/assets';
@@ -85,19 +83,15 @@ function drawPurseText(c: Ctx, world: World): void {
   if (left !== null) label(c, left > 0 ? hoursText(left) : 'Ready', 60, 93, { align: 'right', color: left > 0 ? 'text' : 'good' });
 }
 
-/** The menu buttons, bottom right with a keyboard: the symbol of each menu and the key that opens it. They are
- *  the same three sprites the touch controls use for their menu buttons. Keep the keys in step with controls.ts. */
-const BASE_MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
-  { sprite: 'touch_book', key: 'G' }, { sprite: 'touch_bag', key: 'B' }, { sprite: 'touch_requests', key: 'J' }, { sprite: 'touch_pause', key: 'Esc' },
+/** The menu buttons, with a keyboard: a column of small round buttons bottom right, each the symbol of a menu with
+ *  the key that opens it on a keycap to its left. Keep the keys in step with controls.ts. */
+const MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
+  { sprite: 'menu_book', key: 'G' }, { sprite: 'menu_bag', key: 'B' }, { sprite: 'menu_requests', key: 'J' }, { sprite: 'menu_pause', key: 'Esc' },
 ];
-/** The defenses button joins them, on the left, once the mage can set defenses. */
-const DEFENSES_KEY = { sprite: 'touch_defenses', key: 'C' };
-const menuKeys = (world: World): ReadonlyArray<{ sprite: string; key: string }> =>
-  (unlocked(world, DEFENSES_UNLOCK) ? [DEFENSES_KEY, ...BASE_MENU_KEYS] : BASE_MENU_KEYS);
-const MENU_GAP = 40;
-const menuX = (i: number, n: number): number => view.w - 10 - 31 - (n - 1 - i) * MENU_GAP;
-const MENU_Y = H - 56;
-const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ? 24 : 14);
+const MENU_GAP = 26, MENU_W = 21;
+const menuX = (): number => view.w - 8 - MENU_W;
+const menuY = (i: number): number => H - 6 - (MENU_KEYS.length - i) * MENU_GAP;
+const keycapW = (key: string): number => (key.length > 1 ? 24 : 14);
 /** The play keys, bottom left with a keyboard: walk, cast, dodge and use. They are hints and not menus, so
  *  they are quieter than the menu buttons: a column of small bare glyphs, each with its key written to the right with no keycap round it, faded. */
 const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
@@ -169,11 +163,10 @@ export function drawHud(c: Ctx, world: World): void {
   }
 
   if (!touch) {
-    const menu = menuKeys(world);
-    menu.forEach((m, i) => {
-      const x = menuX(i, menu.length), w = keycapW(m.key);
-      icon(c, m.sprite, x, MENU_Y);
-      panel(c, 'keycap', { x: x + 15 - w / 2, y: MENU_Y + 34, w, h: 12 });
+    MENU_KEYS.forEach((m, i) => {
+      const w = keycapW(m.key);
+      icon(c, m.sprite, menuX(), menuY(i));
+      panel(c, 'keycap', { x: menuX() - 3 - w, y: menuY(i) + 5, w, h: 12 });
     });
     c.globalAlpha = PLAY_ALPHA;
     PLAY_KEYS.forEach((k, i) => icon(c, k.sprite, PLAY_X, playY(i)));
@@ -220,8 +213,7 @@ export function drawHudText(c: Ctx, world: World): void {
   if (held && act && !staff) label(c, `${held.name}  (Space: ${ACTION_NAME[act].toLowerCase()})`, view.w / 2, BAR_Y - 8, { align: 'center', outline: true });
   // the rune keys, and the key on each menu button's keycap
   if (staff) RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
-  const menu = menuKeys(world);
-  menu.forEach((m, i) => label(c, m.key, menuX(i, menu.length) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
+  MENU_KEYS.forEach((m, i) => label(c, m.key, menuX() - 3 - keycapW(m.key) / 2 + 0.5, menuY(i) + 14, { size: 12, align: 'center' }));
   c.globalAlpha = PLAY_ALPHA;
   PLAY_KEYS.forEach((k, i) => label(c, k.key, PLAY_X + 15, playY(i) + 9, { size: 12, outline: true }));
   c.globalAlpha = 1;

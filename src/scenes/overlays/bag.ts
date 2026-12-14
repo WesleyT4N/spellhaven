@@ -1,7 +1,8 @@
 // The bag screen: every stack in the bag on a grid, and what the chosen one is. Food and potions can be eaten or
 // drunk from here (confirm), put in a quick slot (the Q and F keys) or put on the hotbar (the X key); all are asked of
 // the rules as an `Act`.
-// Selling is done at the store. Works by key and by tap.
+// Selling is done at the store. From day 5 the screen has a second tab, Craft (craft.ts), where defenses are made;
+// C or a tap on a tab's name switches. Works by key and by tap.
 import { assetImage } from '../../engine/assets';
 import { touchActive } from '../../engine/input';
 import { H, view, type Ctx } from '../../engine/gfx';
@@ -10,6 +11,9 @@ import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { inRect, kitSprite, label, panel, type Rect } from '../ui';
+import { DEFENSES_UNLOCK } from '../../game/defense';
+import { unlocked } from '../../game/progress';
+import { CraftPanel } from './craft';
 import type { Overlay } from './overlay';
 
 export const BAG_COLS = 6, BAG_ROWS = 4;
@@ -22,24 +26,26 @@ export function bagStacks(world: World): Array<{ row: ItemRow; count: number }> 
   return ITEMS.filter(row => (world.bag.items[row.id] ?? 0) > 0).map(row => ({ row, count: world.bag.items[row.id] }));
 }
 
-/** Break text into lines no wider than `width`, as measured by `measure`. */
-export function wrap(text: string, width: number, measure: (s: string) => number): string[] {
-  const lines: string[] = [];
-  let line = '';
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && measure(next) > width) { lines.push(line); line = word; } else line = next;
-  }
-  if (line) lines.push(line);
-  return lines;
-}
+export { wrap } from './wrap';
+import { wrap } from './wrap';
 
 export class BagOverlay implements Overlay {
   /** The chosen slot, 0 to BAG_COLS * BAG_ROWS - 1. */
   selected = 0;
 
+  /** Which tab is showing. Craft is there once there is something to make (day 5) and the screen can ask. */
+  tab: 'pack' | 'craft' = 'pack';
+  private craft: CraftPanel | null;
+
   /** `act` hands the play scene something to ask the rules for; without it the screen only shows the bag. */
-  constructor(private world: World, private act?: (a: Act) => void) {}
+  constructor(private world: World, private act?: (a: Act) => void, tab: 'pack' | 'craft' = 'pack') {
+    this.craft = act ? new CraftPanel(world, act) : null;
+    if (tab === 'craft' && this.canCraft()) this.tab = 'craft';
+  }
+  canCraft(): boolean { return !!this.craft && unlocked(this.world, DEFENSES_UNLOCK); }
+  /** The outer box of the tab showing, and the two tab names in its title bar. */
+  private frame(): Rect { return this.tab === 'craft' && this.craft ? this.craft.box() : this.box(); }
+  private tabBox(i: number): Rect { const f = this.frame(); return { x: f.x + PAD + i * 62, y: f.y + 4, w: 58, h: 24 }; }
 
   private box(): Rect {
     const w = PAD * 4 + GRID_W + SIDE_W + 8, h = 30 + GRID_H + PAD * 3 + 6;
@@ -64,6 +70,11 @@ export class BagOverlay implements Overlay {
 
   update(ui: UiInput): 'close' | void {
     if (ui.cancel) return 'close';
+    if (this.canCraft()) {
+      const tapped = ui.tap ? [0, 1].findIndex(i => inRect(ui.tap!, this.tabBox(i))) : -1;
+      if (ui.tab || tapped >= 0) { this.tab = tapped >= 0 ? (tapped ? 'craft' : 'pack') : this.tab === 'pack' ? 'craft' : 'pack'; return; }
+      if (this.tab === 'craft') return this.craft!.update(ui);
+    } else this.tab = 'pack';
     const usable = this.usable();
     if (usable && this.act) {
       const btn = this.buttons(), tapped = ui.tap ? btn.findIndex(b => inRect(ui.tap!, b)) : -1;
@@ -94,6 +105,7 @@ export class BagOverlay implements Overlay {
   draw(c: Ctx): void {
     c.fillStyle = 'rgba(0, 0, 0, 0.45)';
     c.fillRect(0, 0, view.w, H);
+    if (this.tab === 'craft' && this.craft) { this.craft.draw(c); return; }
     panel(c, 'panel_wood', this.box());
     panel(c, 'panel_parchment_flat', this.gridBox());
     panel(c, 'panel_parchment_flat', this.sideBox());
@@ -117,9 +129,12 @@ export class BagOverlay implements Overlay {
   }
 
   drawText(c: Ctx): void {
-    const b = this.box(), side = this.sideBox(), stacks = bagStacks(this.world);
-    label(c, 'Pack', b.x + PAD + 4, b.y + 22, { size: 24, color: 'cream', outline: true });
-    label(c, touchActive() ? 'Tap outside: close' : 'Esc or B: close', b.x + b.w - PAD - 4, b.y + 20, { align: 'right', color: 'cream', outline: true });
+    const side = this.sideBox(), stacks = bagStacks(this.world);
+    const f = this.frame(), crafting = this.tab === 'craft' && !!this.craft;
+    label(c, 'Pack', this.tabBox(0).x + 4, f.y + 22, { size: 24, color: crafting ? 'text_muted' : 'cream', outline: true });
+    if (this.canCraft()) label(c, 'Craft', this.tabBox(1).x + 4, f.y + 22, { size: 24, color: crafting ? 'cream' : 'text_muted', outline: true });
+    label(c, touchActive() ? 'Tap outside: close' : this.canCraft() ? 'C: switch   Esc: close' : 'Esc or B: close', f.x + f.w - PAD - 4, f.y + 20, { align: 'right', color: 'cream', outline: true });
+    if (crafting) { this.craft!.drawText(c); return; }
     stacks.slice(0, BAG_COLS * BAG_ROWS).forEach((s, i) => {
       const r = this.slot(i);
       if (!s.row.keep) label(c, String(s.count), r.x + SLOT - 3, r.y + SLOT - 3, { align: 'right', outline: true });

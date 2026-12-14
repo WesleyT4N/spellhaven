@@ -22,7 +22,7 @@
 //   hold <slot|item>     take a hotbar slot in hand (1 to 6), or the slot holding an item (staff, trap ...)
 //   next / last          step along the hotbar, as the X and Z keys do
 //   bar <item>           put food or a potion on the hotbar, or take it off
-//   make <ward>          make a defense from its materials (trap, ward or barrier), as the defenses screen does
+//   make <ward>          make a defense from its materials (trap, ward or barrier), as the bag's Craft tab does
 //   place <ward>         set a defense from the pack down in front of the mage, as holding it and pressing cast does
 //   lift                 take back the nearest placed defense
 //   deed <name>          report a deed a request waits for, as another system would (an edit)

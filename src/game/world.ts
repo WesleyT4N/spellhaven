@@ -9,7 +9,7 @@ import { exitAt, roomNear, type Area } from './area';
 import { AREAS, areaOf } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
 import { stepHotbar, tidyBar } from './hotbar';
-import { newDefense, nightOn, stepDefense, type DefenseState } from './defense';
+import { newDefense, nightOn, stepDefense, type DefenseState, pickUpDefense } from './defense';
 import type { GameEvent } from './events';
 import { stepHitPause } from './hitFeel';
 import type { Intent } from './intent';
@@ -93,6 +93,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepVillagers(world, events);         // C
   stepMonsters(world, events);          // E
   stepInteract(world, intent, events);  //    what the interact key reached
+  pickUpDefense(world, intent, events); // I: or, with nothing else in reach, a defense beside him is picked up
   stepTalk(world, events);              // C: a villager it reached says a line
   stepBag(world, intent, events);       // D: gathering
   stepRequests(world, intent, events);  // G: reads this step's events
