@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at 98c6734 (2026-12-13).
+How the game is put together, one section per system. Describes `main` at a2a3b4d (2026-12-14).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -28,6 +28,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Settings and the options menu](#settings-and-the-options-menu)
 - [Scenes, overlays and HUD](#scenes-overlays-and-hud)
 - [Ground shadows](#ground-shadows)
+- [Ink outlines](#ink-outlines)
 - [Sound](#sound)
 - [Where each system plugs in](#where-each-system-plugs-in)
 - [Verification tools](#verification-tools)
@@ -111,15 +112,15 @@ flowchart LR
 | `src/game/data/` | Content tables: `runes`, `spells`, `items`, `plants`, `monsters`, `villagers`, `requests`, `recipes`, `repairs`, `wards` |
 | `src/scenes/` | `scene.ts` (the `Scene` interface), `title.ts` (the title screen), `play.ts` (the play scene and camera), `hud.ts`, `day.ts` (the time-of-day tint and the clock), `controls.ts` (keys and touch to `Intent`), `settings.ts` (the player's keys and volumes, kept in storage), `touch.ts` (where the touch buttons sit and which one a finger is on), `shadows.ts` (the ground shadows under props and characters), `worldFx.ts` (events to effects), `notes.ts` (pickup notes), `monsterView.ts` (monsters, warning rings, globs), `hitFeelView.ts` (screen kick, flashes, recoil, sparks, damage numbers), `towerView.ts` (the bench's sprite and what rises from its cauldron), `sound.ts` (events to sounds and music), `toasts.ts` (events to lines of text at the top of the screen), `requestView.ts` (props a request has changed, the fallen tree, the marks over villagers and the board, the HUD's request tracker), `requestText.ts` (a request's reward in words), `saving.ts` (the save slot), `menu.ts` (a column of buttons), `ui.ts` (parchment drawing helpers) |
 | `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `options.ts` (the options menu: volumes and keys), `bag.ts` (the bag screen), `grimoire.ts` (the spells found so far), `talk.ts` (the talk box), `requests.ts` (the request board and the request log), `store.ts` (the store's buy and sell screen), `bench.ts` (the alchemy bench's screen), `sleep.ts` (the question at the bed), `daySummary.ts` (the page between two days) |
-| `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, the touch stick, taps), `audio.ts` (sound and music playback), `storage.ts` (text kept between visits) |
+| `src/engine/` | `assets.ts` (the registry, and the inked copies of sprites), `ink.ts` (the outline itself, on plain pixels, pure), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, the touch stick, taps), `audio.ts` (sound and music playback), `storage.ts` (text kept between visits) |
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
 | `src/dev/lab/` | The asset lab, dev build only: `catalogue.ts` (what it lists and how tweaks are written back, pure), `lab.ts` (the lab scene and its two side panels), `playground.ts` (the test ground's setup, pure), `dom.ts` (panel elements), `index.ts` (opening, closing, `window.runesteadLab`) |
 | `assets/` | Art, UI kit, fonts, sounds and music as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
 | `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews, and `requests/`, the PixelLab images the request props are built from, and `tower/`, the tower room's tiles and the eating clip's rows) |
 | `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases, their cut-out copies, the plain-tile strips, the paving stones and the ground details), `title.py` (builds the title screen's logo, shine, sparkle and smoke sheets), `hitfx.py` (draws the hit effect sheets), `signs.py` (draws the building signs from `art-src/signs/blank.png`), `requestart.py` (builds the request props' looks from `art-src/requests/`, and draws five item icons and the requests menu button), `tower.py` (builds the round tower room's picture, the unmended bench from the mended one, the mage's eating clip and the alchemy effect sheets), `icons.py` (draws the store's item icons into the UI kit), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk) |
-| `tests/` | Node tests for `src/game/` and for the sound choices in `src/scenes/sound.ts`, the asset lab's catalogue, the touch buttons' layout, the ground shadows' light, property tests, and two browser tests, run with tsx |
+| `tests/` | Node tests for `src/game/` and for the sound choices in `src/scenes/sound.ts`, the asset lab's catalogue, the touch buttons' layout, the ground shadows' light, the ink outline, property tests, and two browser tests, run with tsx |
 
-Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
+Import rules: `src/game/` imports only from `src/game/` and JSON under `assets/`. `src/engine/` never imports from `game/` or `scenes/`; `engine/ink.ts` imports nothing, so it runs in Node. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts` and `ascii.ts` import only from `game/`, so they run in Node; `hook.ts` also imports scenes. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
 
 ## Assets
 
@@ -130,8 +131,8 @@ flowchart TD
   files["assets/**/*.png, *.ttf, *.mp3"] --> glob["src/assetUrls.ts<br/>Vite import.meta.glob ?url"]
   meta["assets/**/*.json<br/>mage.json, effects.json, kit.json"] --> glob
   glob --> reg["engine/assets.ts, the one registry<br/>assetUrl, assetData, assetImage,<br/>assetPaths, assetDataPaths"]
-  reg --> boot["main.ts boot<br/>loadImages() + loadFont()"]
-  boot --> draw["drawing code reads images synchronously<br/>assetImage('props/well.png')"]
+  reg --> boot["main.ts boot<br/>loadImages() + loadFont(),<br/>then inkImages(ink.json)"]
+  boot --> draw["drawing code reads images synchronously<br/>sprite and cell (inked copy when there is one),<br/>assetImage('ui/kit/panel.png') for the plain file"]
   meta -- "effects.json imported directly" --> fxts["game/fx.ts<br/>needs frame counts in Node too"]
   meta -- "sounds.json, music.json imported directly" --> snd["scenes/sound.ts"]
   reg -- "assetUrl('audio/sfx/hit.mp3')" --> audio["engine/audio.ts<br/>decodes after the first key press or touch"]
@@ -140,6 +141,7 @@ flowchart TD
 - `main.ts` waits for every PNG to decode and for the Jersey 10 font before the first scene, so drawing never waits on a load.
 - In Node nothing is registered: every lookup comes back empty and nothing draws. That is why `src/game/` must not need images. The one piece of asset data the rules need, `assets/fx/effects.json`, is imported as a module by `game/fx.ts` and not through the registry. The content tables in `src/game/data/` are TypeScript for the same reason.
 - A missing image draws nothing (`sprite`, `cell` and `nineSlice` skip it). Only the HUD bar fills throw.
+- `sprite` and `cell` draw a sprite's inked copy when it has one; `assetImage` is always the file as it is. See [Ink outlines](#ink-outlines).
 
 ## Loop and screen
 
@@ -878,6 +880,29 @@ flowchart TD
 - **What throws none.** Props that lie flat or are the floor itself are listed in `FLAT` (the doormat, the garden plots and cabbages, the tower room's picture); `throwsShadow(sprite)` is the check. A prop whose stage draws nothing throws nothing. Shots in flight, effects and dying monsters have no shadow; a Capling's glob keeps its own `spore-shadow` sprite.
 - Shadows lie on the ground only: they do not climb a wall or another sprite, and they cross water as they cross grass.
 
+## Ink outlines
+
+Characters, monsters, props and plants are drawn with a dark outline around their outside edge, on top of the line the art already has. The added line is thin and tinted: a dark shade of each sprite's own colours. It is looks only, and it is not painted into the files: the game inks each sprite once at boot, so new art gets the same line with no work and the line can be changed for everything at once.
+
+```mermaid
+flowchart LR
+  rule["assets/ink.json<br/>color, corners, tint, folders, skip, styles"] --> ink
+  imgs["decoded PNGs<br/>engine/assets.ts"] --> ink["inkImages (assets.ts), once at boot<br/>copy each named image onto a canvas<br/>one pixel bigger on every side"]
+  ink -- "pixels" --> outline["inkOutline (engine/ink.ts, pure)<br/>every clear pixel touching the art becomes ink,<br/>in the style inkStyle gives that path"]
+  outline --> copies["inked copies, by path"]
+  copies --> drawable["drawable(path)<br/>the inked copy, or the plain file"]
+  drawable --> gfx["gfx.ts: sprite, cell"]
+  drawable --> lab["asset lab: Sprites and Animations tabs"]
+  gfx --> play["play scene, shadows, hit flash, talk portrait"]
+```
+
+- `assets/ink.json` says what is inked and how. `folders` (`characters/`, `villagers/`, `monsters/`, `props/`, `plants/`) and `skip` (`props/tower-room.png`, which is a whole room) pick the images; tiles, effects and the UI are not inked. The line is `color`, `corners` (true also inks pixels that touch the art only at a corner, a rounder and heavier line; off) and `tint`. A tint of 0 is the flat colour. A tint of 1, which is what everything has, makes each ink pixel a dark shade of the art within three pixels of it, leaving out pixels that are already dark line, so the mage's robe gets a deep blue line, a bush a deep green one and a roof a deep red one. Where the art beside it is all dark line already, the ink is the flat colour.
+- An optional `styles` object changes the line for paths that start with a prefix, and the longest prefix wins (`inkStyle`): `"monsters/": { "tint": 0 }` would give monsters a flat black line, `"props/tower.png": { "corners": true }` one sprite a heavier one. Nothing uses it today.
+- `inkImages` keeps each inked copy with a one-pixel clear border, so a sprite trimmed to its pixels (the buildings) still gets its whole outline. `sprite` draws the copy one pixel up and left, so the art lands where it always did and the outline falls just outside the sprite's box. Nothing about feet points, collision or layout changes.
+- `cell` draws the same cell of the inked sheet. A frame's outline stays inside its own cell as long as the frame leaves one clear pixel around itself, which every character sheet does and `tests/ink.ts` checks, so no outline is cut off or shows in the next frame.
+- Everything that draws through `sprite` and `cell` gets the outline, so a character's ground shadow and white hit flash are those of the inked sprite. Code that reads `assetImage` (effects, UI) gets the plain file.
+- `setInk(false)` turns the copies off (the asset lab's before and after). Wes picked the thin tinted line from four options; the base colour and how dark the tint is are Claude's picks.
+
 ## Sound
 
 The rules never play a sound. `src/scenes/sound.ts` decides what should be heard and `src/engine/audio.ts` plays it. The play scene owns one `SoundDirector` and tells it what happened each step.
@@ -944,6 +969,7 @@ The systems still to be built each have a file, a slot in the World and a line i
 | Requests and rewards (in, see [its section](#requests)) | `requests.ts` (`world.requests`), `stepRequests`, which runs after everything it watches | `data/requests.ts` | A new request is a row. A prop it changes needs `stages`; something a later system does for a request reports it with `noteDeed` |
 | Alchemy, repair and store (in, see [its section](#the-store-the-alchemy-bench-and-eating)) | `tower.ts` (`world.tower`), `stepTower`, with `store.ts`, `alchemy.ts` and `consume.ts` | `data/recipes.ts`, `data/repairs.ts`, `data/items.ts` | A new thing a menu can ask for is one more `Act` in `intent.ts` and one case in `stepTower`. A new food or potion is an item row with `consume` and `use`. Brewing is timed by `gameMinutes(world)`, so it follows whatever moves `world.time` |
 | Defense night | `defense.ts` (`world.defense`), `stepDefense` | `data/wards.ts` | A ward lands effects through `landEffect` |
+| Ink outlines | None | | `assets/ink.json`: a new folder of sprites goes in `folders` a picture that is not a sprite in `skip`. A new sheet keeps one clear pixel around each frame |
 | Ground shadows | None: `PlayScene.drawShadows` reads `world.time.minutes` and the area | | `scenes/shadows.ts`: a flat prop goes in `FLAT`, a roofed area in `ROOFED`, and a new kind of character needs one `cast` line in `drawShadows` |
 | Touch controls | None | | `scenes/touch.ts`, `scenes/controls.ts`, `scenes/hud.ts`, `engine/input.ts` |
 
@@ -1012,6 +1038,7 @@ flowchart LR
 - An effect can be played with the mage standing in (feet or staff tip on the anchor), flipped, turned, slowed, stepped a frame at a time, and with other effects playing along in step (the cast circle's two layers). Marks show the anchor, the feet point and the frame box.
 - The settings panel is built from the entry's own fields: every number, switch and text gets an input. A field another stream adds (a scale, a volume) appears with no change here. A tweak is written into the object the game already holds, so it also shows in play until the page reloads. A tweak that makes an effect's layout run off its sheet is called out.
 - Saving: under `npm run dev`, "Save to file" posts the whole JSON file to `/__lab/save` and `scripts/labSave.ts` rewrites it in the layout it already had, so the diff is the tweak. The endpoint writes only JSON files that already exist under `assets/`. A built page has no server, so there the button is off and "Copy JSON" gives the file's text.
+- The view controls of every tab but Sounds have an Ink row: `outline` shows sprites and clips with their [ink outline](#ink-outlines), as the game draws them, or as the plain files; `heavy` and the colour box change `assets/ink.json` and re-ink everything at once, and Save writes that file. `labview ink=false` does the first from a drive script, and `labset ink.json tint 0` reaches the rest.
 - The Sounds tab lists the rows of `audio/sounds.json` and `audio/music.json` and plays a file with a plain `Audio` element at the `volume` and `rate` its row gives it, not through `engine/audio.ts`, so a track's loop points are not heard there.
 - What is not editable: anything kept in code and not in a JSON asset (the one-frame villagers' and monsters' feet point in `play.ts`, the content tables in `src/game/data/`), and colours or scale, which no asset has a field for.
 - `window.runesteadLab` is the lab's hook: `open(tab, entry)`, `close()`, `isOpen()`, `list(tab)`, `step(n)`, `view({...})`, `set(file, path, value)`, `dirty()`, `save(file)`, `state()`, and for the test ground `cast(spell)`, `world` and `log()`.
@@ -1075,12 +1102,13 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/data.ts` | Table ids are unique and every reference in a row exists (items, runes, tags, effect sheets, sprite files, plants, each villager's two sheets). No two spells share a combination, every spell is found by its runes in either order, every rune alone is a spell. No two spells share an effect sheet. Each monster's numbers make sense. The mage has a clip for each action (walk, dodge step, throw, channel, cast-walk, cast-strafe, knockout, eating) and each monster its six, and each clip's sheet exists at the size its layout says |
 | `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), a dodge's whoosh alone when it cuts a cast short, footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
 | `tests/lab.ts` | The asset lab's catalogue against the real `assets/`: every PNG, mage clip and effect is listed, every frame the lab draws is inside its sheet, made-up sound tables and character sheets are picked up, tweaks keep object identity and undo, every JSON asset is written back byte for byte and a tweak is a one-line diff, the save endpoint refuses anything but existing JSON under `assets/`. The test ground: its targets stand free near the mage, every spell in the table casts from its presses without fizzling, dead dummies and healed villagers come back, slow motion keeps presses. Two properties: written JSON always parses back to the data, and any run of tweaks can be undone |
+| `tests/ink.ts` | The ink outline: one pixel gets a plus or a ring of ink, holes are inked, a tinted line is a dark shade of the art beside it, a path gets the style of its longest matching prefix, and for random pictures exactly the clear pixels touching the art turn to solid dark ink while the art never changes. `assets/ink.json` names real folders and files, and every frame of every inked character sheet leaves a clear pixel around itself |
 | `tests/properties.ts` | Property tests, below |
 | `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fight warns, hits, pauses the World and starts a spark, a fizzle puts a line on screen, the grimoire opens and shuts, using the board opens the request board, a note is taken and shows in the log, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, the store opens at its stall and Enter buys, the bench is mended and brews from its screen and the potion is taken and drunk, talking to a villager opens the talk box and confirm closes it, real key presses walk, dodge, press a rune, cast, pause and open the bag, a click on the rune bar presses a rune, and real touches with the clock running: the dodge button dodges without casting and interrupts a cast, open ground casts nothing, rune buttons and Cast make a spell, the stick walks while another finger dodges, the bag, grimoire and pause buttons open and close their screens, and Use talks to a villager. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it Then the day loop: the title screen with no save, a new game saving its first morning, the bed asking, sleeping into the summary with the morning saved, leaving mid-cast and Continue after a page reload giving the identical World, Save and quit, and New game asking twice The options menu opens over the pause menu, and a volume and a key changed there are in the browser's storage |
 | `tests/shadows.ts` | The ground shadows' arithmetic: the light at the named hours, no jumps from minute to minute, a steady swing from west to east through the day, shortening all morning and lengthening all afternoon; a shadow is pinned at the ground line and taller things throw longer ones; the props listed as flat exist and standing props throw a shadow |
 | `tests/settings.ts` | The player's settings: the default keys, rebinding and its swaps, fixed keys refused, no key on two actions, what survives storage and broken stored text, the options menu fitting every screen shape with every row reachable, and changing a volume and a key through the menu |
 | `tests/touch.ts` | The touch buttons on every screen shape from 4:3 to 21:9: all eleven are whole on screen and right of the middle, none overlap, every pixel drawn on a button presses it and nothing beyond its slop does |
-| `tests/labBrowser.ts` | Also `npm run test:e2e`: F2 opens the lab over the game, it lists every asset in the build, every effect, clip and sprite folder draws, a tweak by hook and by typing changes the picture at once and can be undone, tweaks survive closing the lab, a spell cast in the test ground goes off and hurts a dummy, a real key tap at quarter speed is not lost, the game underneath does not move, `#lab/...` opens one entry, and the player build has no lab |
+| `tests/labBrowser.ts` | Also `npm run test:e2e`: F2 opens the lab over the game, it lists every asset in the build, every effect, clip and sprite folder draws, a tweak by hook and by typing changes the picture at once and can be undone, tweaks survive closing the lab, a spell cast in the test ground goes off and hurts a dummy, a real key tap at quarter speed is not lost, the game underneath does not move, `#lab/...` opens one entry, and the player build has no lab; a sprite is shown with its ink outline, plain with it switched off, and re-inked when `ink.json` changes |
 
 The core rules are covered by property tests ([fast-check](https://fast-check.dev)). A property is something that must hold for every input, and the library plays random games looking for one that breaks it, then shrinks it to the smallest failing case and prints a seed to replay it. `FC_RUNS=5000 npx tsx tests/properties.ts` runs more games than the default 150 per property. A new core rule should arrive with the property it must keep.
 
