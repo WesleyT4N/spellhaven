@@ -10,7 +10,7 @@ for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   setView(aspect);
   const all = touchButtons();
   const where = (id: string): string => `${id} on a ${view.w} by ${H} screen`;
-  assert.deepEqual(all.map(b => b.id).sort(), ['bag', 'cast', 'dodge', 'grimoire', 'pause', 'requests', 'rune0', 'rune1', 'rune2', 'rune3', 'use']);
+  assert.deepEqual(all.map(b => b.id).sort(), ['bag', 'cast', 'dodge', 'grimoire', 'hold', 'pause', 'requests', 'rune0', 'rune1', 'rune2', 'rune3', 'use']);
   assert.equal(all.filter(b => b.id.startsWith('rune')).length, RUNES.length, 'one button per rune');
   for (const b of all) {
     // drawn whole on the screen (the sprite is 2 pixels taller than the circle, for its shadow)
@@ -37,7 +37,7 @@ showTouchDefenses(true);
 for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   setView(aspect);
   const all = touchButtons(), d = all.find(b => b.id === 'defenses')!;
-  assert.equal(all.length, 12);
+  assert.equal(all.length, 13);
   assert.ok(d.x - d.hit >= view.w / 2 && d.y - d.r >= 0, 'the defenses button is on screen, clear of the stick\'s half');
   for (const o of all) if (o !== d) assert.ok(Math.hypot(o.x - d.x, o.y - d.y) >= o.r + d.r + 2, `the defenses button overlaps ${o.id} on a ${view.w} wide screen`);
   assert.equal(touchButtonAt({ x: d.x, y: d.y })?.id, 'defenses');

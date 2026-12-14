@@ -8,6 +8,7 @@ import { alive, vecOf, type Actor } from './actors';
 import { exitAt, roomNear, type Area } from './area';
 import { AREAS, areaOf } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
+import { stepHotbar, tidyBar } from './hotbar';
 import { newDefense, nightOn, stepDefense, type DefenseState } from './defense';
 import type { GameEvent } from './events';
 import { stepHitPause } from './hitFeel';
@@ -23,7 +24,7 @@ import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 6;
+export const WORLD_VERSION = 7;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -87,6 +88,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   readRunes(world, intent, events);     // A: rune presses
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
+  stepHotbar(world, intent, events);    //    the hotbar: which item is in hand, eating what is held
   stepDefense(world, intent, events);   // I: placing defenses, traps and wards firing, the night's waves (before the monsters, so their hits are read this step)
   stepVillagers(world, events);         // C
   stepMonsters(world, events);          // E
@@ -96,6 +98,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepRequests(world, intent, events);  // G: reads this step's events
   stepTower(world, intent, events);     // H: brewing, repairs, the store
   stepExits(world, events);             //    walking into another area
+  tidyBar(world, events);               //    the hotbar follows what the bag now holds
   const here = stateHere(world);
   if (here.actors.some(a => !alive(a))) here.actors = here.actors.filter(alive);
   return events;

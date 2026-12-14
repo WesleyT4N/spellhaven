@@ -81,7 +81,12 @@ export type GameEvent =
   | { type: 'item-used'; actor: string; item: string; x: number; y: number }
   | { type: 'quick-set'; slot: number; item: string }
   | { type: 'act-refused'; act: Act['kind']; reason: RefuseReason }
+  // the hotbar: a slot taken in hand, an item put on or taken off the bar, a rune or cast pressed without the staff in hand
+  | { type: 'held'; slot: number; item: string | null }
+  | { type: 'bar-set'; slot: number; item: string | null }
+  | { type: 'no-staff' }
   // defense night (stream I)
+  | { type: 'defense-made'; ward: string }
   | { type: 'defenses-unlocked' }
   | { type: 'defense-placed'; id: string; ward: string; x: number; y: number }
   | { type: 'defense-lifted'; id: string; ward: string; x: number; y: number; refund: boolean }
@@ -94,8 +99,8 @@ export type GameEvent =
   | { type: 'wave-started'; wave: number; of: number }
   | { type: 'monster-arrived'; actor: string; row: string; gate: string; x: number; y: number }
   | { type: 'monster-fled'; actor: string; row: string; x: number; y: number }
-  | { type: 'barrier-raised'; id: string; x: number; y: number; across: boolean }
-  | { type: 'barrier-broken'; id: string; x: number; y: number; across: boolean }
+  | { type: 'barrier-raised'; id: string; x: number; y: number }
+  | { type: 'barrier-broken'; id: string; x: number; y: number }
   | { type: 'night-ended'; day: number; result: 'won' | 'lost'; killed: number; innHp: number; reward: Reward; lostGold: number; hurt: string[]; died: string[] }
   ;
 

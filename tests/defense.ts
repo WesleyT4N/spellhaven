@@ -5,13 +5,13 @@ import { play } from '../src/dev/script';
 import { alive, type Actor } from '../src/game/actors';
 import { canStand, TILE } from '../src/game/area';
 import { DOORS, town } from '../src/game/areas/town';
-import { countItem } from '../src/game/bag';
+import { countItem, heldItem } from '../src/game/bag';
 import { itemRow } from '../src/game/data/items';
 import { MONSTERS } from '../src/game/data/monsters';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { GATES, WAVE_COUNT, WAVES } from '../src/game/data/waves';
-import { DEFENSE, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, minutesToNight, nightAhead, nightOn, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
+import { DEFENSE, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { HIT_FEEL, isDown } from '../src/game/hitFeel';
 import { IDLE } from '../src/game/intent';
@@ -28,8 +28,8 @@ import { DefensesOverlay } from '../src/scenes/overlays/defenses';
 
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string, seed = 3): World => { const w = newWorld(seed); play(w, script); return w; };
-/** Everything a defense could cost, and day 5 so they are unlocked. */
-const STOCKED = 'calm; day 4; give thorn 12; give firewood 12; give shroom 12; give salt 12; give herb 12; wait 1';
+/** Everything a defense could cost, some of each defense ready made, and day 5 so they are unlocked. */
+const STOCKED = 'calm; day 4; give thorn 12; give firewood 12; give shroom 12; give salt 12; give herb 12; give trap 6; give ward 12; give barrier 6; wait 1';
 /** A clear patch of the square's south end, facing south. */
 const ON_SQUARE = 'tp 24 17.5; face s';
 const nightMonsters = (w: World): Actor[] => w.areas.town.actors.filter(a => a.id.startsWith('night:'));
@@ -87,9 +87,12 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   const placed = eventsOf(events, 'defense-placed');
   assert.equal(placed.length, 1);
   assert.equal(w.defense.placed.length, 1);
-  assert.deepEqual([placed[0].x, placed[0].y], [w.mage.x, w.mage.y + DEFENSE.ahead]);
-  assert.equal(countItem(w.bag, 'thorn'), 10);
-  assert.equal(countItem(w.bag, 'firewood'), 11);
+  // its near edge is just in front of his feet: a trap is 2 by 2 tiles
+  assert.deepEqual([placed[0].x, placed[0].y], [w.mage.x, w.mage.y + feetOf(wardRow('trap')!).halfD + DEFENSE.ahead]);
+  assert.equal(feetOf(wardRow('trap')!).halfW, 30);
+  assert.equal(feetOf(wardRow('barrier')!).halfW, 30, 'and so is a barrier');
+  assert.equal(countItem(w.bag, 'trap'), 5, 'the one set down left the pack');
+  assert.equal(countItem(w.bag, 'thorn'), 12, 'setting one down costs no materials: making it did');
   // the same spot twice, water, a wall, too far from town, an empty bag, something that is not a defense
   assert.deepEqual(refusals(play(w, 'place trap')), ['place:spot']);
   assert.deepEqual(refusals(play(w, 'tp 38 20.6; face s; place ward')), ['place:spot'], 'not in the pond');
@@ -100,23 +103,39 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   const poor = fresh(`calm; day 4; wait 1; ${ON_SQUARE}`);
   assert.deepEqual(refusals(play(poor, 'place barrier')), ['place:items']);
   assert.equal(placeRefusal(poor, 'barrier'), 'items');
-  // a barrier lies across the way he faces
-  play(w, 'tp 20 16; face e; place barrier; tp 28 16; face n; place barrier');
-  assert.deepEqual(w.defense.placed.filter(p => p.ward === 'barrier').map(p => p.across), [false, true]);
   // no more than the limit
-  for (let i = 0; w.defense.placed.length < DEFENSE.maxPlaced && i < 20; i++) play(w, `tp ${12 + i * 1.5} 16.4; face s; place ward`);
+  for (let i = 0; w.defense.placed.length < DEFENSE.maxPlaced && i < 20; i++) play(w, `tp ${5 + i * 2.2} 16.4; face s; place ward`);
   assert.equal(w.defense.placed.length, DEFENSE.maxPlaced);
   assert.deepEqual(refusals(play(w, 'tp 26 18.5; face s; place trap')), ['place:full']);
 }
 
-// ---- taking one back: an unused one returns its materials
+// ---- making: the materials become the item, which goes in the pack and onto the hotbar
+{
+  const w = fresh('calm; day 3; give thorn 5; give firewood 5; wait 2');
+  assert.deepEqual(refusals(play(w, 'make trap')), ['make:locked']);
+  play(w, 'day 1; wait 1');
+  const events = play(w, 'make trap; wait 1');
+  assert.deepEqual(eventsOf(events, 'defense-made').map(e => e.ward), ['trap']);
+  assert.deepEqual([countItem(w.bag, 'trap'), countItem(w.bag, 'thorn'), countItem(w.bag, 'firewood')], [1, 3, 4]);
+  assert.deepEqual(w.bag.bar.slice(0, 2), ['staff', 'trap'], 'it takes the next slot of the hotbar');
+  assert.deepEqual(refusals(play(w, 'make barrier')), ['make:items']);
+  assert.deepEqual(refusals(play(w, 'make moat')), ['make:unknown']);
+  // in hand, the action key sets it down; the last one gone, he takes his staff up again
+  const set = play(w, `${ON_SQUARE}; hold trap; cast; wait 1`);
+  assert.equal(eventsOf(set, 'defense-placed').length, 1);
+  assert.equal(eventsOf(set, 'cast-start').length + eventsOf(set, 'spell-fizzled').length, 0, 'the action key did not cast');
+  assert.equal(countItem(w.bag, 'trap'), 0);
+  assert.deepEqual([w.bag.bar[1], heldItem(w)], [null, 'staff']);
+}
+
+// ---- taking one back: an unused one goes back in the pack
 {
   const w = fresh(`${STOCKED}; ${ON_SQUARE}; place ward`);
-  assert.equal(countItem(w.bag, 'shroom'), 10);
+  assert.equal(countItem(w.bag, 'ward'), 11);
   assert.deepEqual(refusals(play(w, 'tp 5 5; lift')), ['lift:far']);
   const events = play(w, `${ON_SQUARE}; lift`);
   assert.equal(eventsOf(events, 'defense-lifted')[0]?.refund, true);
-  assert.equal(countItem(w.bag, 'shroom'), 12);
+  assert.equal(countItem(w.bag, 'ward'), 12);
   assert.equal(w.defense.placed.length, 0);
 }
 
@@ -274,9 +293,11 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   // across the east road where it runs between the smithy's corner and the trees
   const east = GATES.east;
   const before = distToInn(w, east.x, east.y);
-  play(w, 'tp 42 10.9; face e; place barrier; tp 42 13.2; face e; place barrier; tp 4 26; day 2; clock 20:59; wait 70');
-  const walls = w.areas.town.actors.filter(a => a.row === 'barrier-along');
+  // two side by side close the east road
+  play(w, 'tp 44 11; face e; place barrier; tp 44 13; face e; place barrier; tp 4 26; day 2; clock 20:59; wait 70');
+  const walls = w.areas.town.actors.filter(a => a.row === 'barrier');
   assert.equal(walls.length, 2, 'both barriers rose');
+  assert.deepEqual(walls[0].feet, { halfW: 30, halfD: 30 });
   const after = distToInn(w, east.x, east.y);
   assert.ok(after > before + 30, `the way from the east gate got longer (${before} to ${after})`);
   assert.ok(Number.isFinite(after), 'and there still is one');
@@ -290,20 +311,22 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   // a monster walled in on every side breaks out: the wall is hit until it falls
   const w = fresh(`${STOCKED}; calm off; day 2; tp 4 26; clock 20:59; wait 70`);
   const g = { x: 12 * TILE, y: 18.5 * TILE };
-  for (const [dx, dy, across] of [[0, -40, true], [0, 40, true], [-45, 0, false], [45, 0, false]] as const) {
-    w.defense.placed.push({ id: `ward:t${dx}${dy}`, ward: 'barrier', x: g.x + dx, y: g.y + dy, charges: 0, cd: 0, across });
+  for (const [dx, dy] of [[0, -64], [0, 64], [-64, 0], [64, 0], [-64, -64], [64, -64], [-64, 64], [64, 64]] as const) {
+    w.defense.placed.push({ id: `ward:t${dx}${dy}`, ward: 'barrier', x: g.x + dx, y: g.y + dy, charges: 0, cd: 0 });
   }
   // the next step of a night in progress does not raise new ones, so raise them the way dusk does: through a save and a new dusk
   w.defense.night = null; w.areas.town.actors = w.areas.town.actors.filter(a => a.id !== INN_DOOR.id); w.time.minutes = NIGHT_START - 1; w.time.tick = 62;
   steps(w, 2);
-  assert.equal(w.areas.town.actors.filter(a => a.row.startsWith('barrier')).length, 4);
+  assert.equal(w.areas.town.actors.filter(a => a.row.startsWith('barrier')).length, 8);
   const a = spawnMonster(w, 'town', 'bramble-imp', 'night:cage', g.x, g.y);
   w.monsters.brains[a.id].march = true;
   w.monsters.brains[a.id].home = { ...DOORS.inn };
   w.defense.night!.out.push(a.id);
   const events = steps(w, 2400);
-  assert.equal(eventsOf(events, 'barrier-broken').length, 1, 'it broke one wall, not all four');
-  assert.equal(w.defense.placed.filter(p => p.ward === 'barrier').length, 3);
+  // (a strike that lands between two walls wears both down, so more than one may fall)
+  const broken = eventsOf(events, 'barrier-broken').length;
+  assert.ok(broken >= 1 && broken <= 4, `it broke its way out, not every wall (${broken})`);
+  assert.equal(w.defense.placed.filter(p => p.ward === 'barrier').length, 8 - broken);
   assert.ok(eventsOf(events, 'actor-hurt').some(e => e.actor === INN_DOOR.id && e.source === a.id), 'and went on to the inn');
 }
 
@@ -333,18 +356,18 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.deepEqual(b, a);
 }
 
-// ---- the defenses screen: pick one and it is asked for; it says why not
+// ---- the defenses screen: pick one and making it is asked for; it says why not
 {
   const w = fresh(`${STOCKED}; ${ON_SQUARE}`);
   const asked: unknown[] = [];
   const o = new DefensesOverlay(w, act => asked.push(act));
   assert.equal(o.update({ ...NO_UI, down: true }), undefined);
-  assert.equal(o.update({ ...NO_UI, confirm: true }), 'close', 'placing closes the screen so he can see it go down');
-  assert.deepEqual(asked, [{ kind: 'place', ward: WARDS[1].id }]);
+  assert.equal(o.update({ ...NO_UI, confirm: true }), undefined, 'making leaves the screen open, to make another');
+  assert.deepEqual(asked, [{ kind: 'make', ward: WARDS[1].id }]);
   const poor = fresh(`calm; day 4; wait 1; ${ON_SQUARE}`);
   let more = 0;
   const o2 = new DefensesOverlay(poor, () => { more++; });
-  assert.equal(o2.update({ ...NO_UI, confirm: true }), undefined, 'it stays open when it cannot be placed');
+  assert.equal(o2.update({ ...NO_UI, confirm: true }), undefined, 'it says why when it cannot be made');
   assert.equal(more, 0);
   assert.equal(o2.update({ ...NO_UI, cancel: true }), 'close');
 }

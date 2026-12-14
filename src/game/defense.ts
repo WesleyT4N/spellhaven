@@ -17,7 +17,8 @@ import { alive, DIRS, newActor, setState, vecOf, type Actor, type Feet } from '.
 import { areaH, areaW, canStand, exitAt, moveActor, roomNear, terrainAtPx } from './area';
 import { areaOf } from './areas';
 import { DOORS } from './areas/town';
-import { addItem, countItem, removeItem } from './bag';
+import { addItem, countItem, heldItem, removeItem } from './bag';
+import { itemRow } from './data/items';
 import { STEP_HZ } from './clock';
 import type { MonsterRow } from './data/monsters';
 import { RUNES } from './data/runes';
@@ -54,10 +55,10 @@ export const DEFENSE = {
   innHp: 800,
   /** Steps between two monsters walking in at the same gate. */
   spawnGap: 45,
-  /** The most defenses standing at once, how far in front of the mage one is set, how far apart two must be, and how far from the inn's door. */
-  maxPlaced: 8, ahead: 30, apart: 30, doorClear: 44,
-  /** The mage can take back a defense this close to him. */
-  liftReach: 44,
+  /** The most defenses standing at once, how far in front of the mage its near edge is set, and how far from the inn's door. */
+  maxPlaced: 10, ahead: 14, doorClear: 44,
+  /** The mage can take back a defense whose ground is this close to him. */
+  liftReach: 28,
   /** A defense this close to a gate counts as warding it (Old Fen's request). */
   gateNear: 240,
   /** On the night, a knocked-out mage lies there this long, then wakes at the inn's door with this share of his health. */
@@ -72,9 +73,8 @@ export const DEFENSE = {
   lossHurt: 20, lossGold: 0.25,
 } as const;
 
-/** The ground a raised barrier blocks: a wall across the way, or along it. */
-export const BARRIER_FEET = { across: { halfW: 40, halfD: 5 }, along: { halfW: 5, halfD: 34 } } as const;
-const SMALL_FEET: Feet = { halfW: 8, halfD: 5 };
+/** The ground a defense takes up: a square `size` tiles a side (2 by 2 for all three), a little short of the tile lines. */
+export const feetOf = (row: WardRow): Feet => ({ halfW: row.size * 16 - 2, halfD: row.size * 16 - 2 });
 const MONSTER_FEET: Feet = { halfW: 9, halfD: 4 };
 /** Where the inn's door is hit: just inside the wall above the doorstep, so nobody can stand on it. */
 export const INN_DOOR = { id: 'inn-door', x: DOORS.inn.x, y: DOORS.inn.y - 12 };
@@ -89,8 +89,6 @@ export interface Placed {
   charges: number;
   /** Steps until it can fire again. */
   cd: number;
-  /** A barrier only: it runs east to west, across someone walking north or south. */
-  across: boolean;
 }
 
 export interface Night {
@@ -153,7 +151,6 @@ const isNightMonster = (a: Actor): boolean => a.kind === 'monster' && a.id.start
 
 const town = () => areaOf(TOWN);
 const townActors = (world: World): Actor[] => world.areas[TOWN].actors;
-const barrierFeet = (across: boolean): Feet => ({ ...(across ? BARRIER_FEET.across : BARRIER_FEET.along) });
 /** How far a point is from the ground an actor's feet cover (0 inside it). */
 export const feetDist = (p: { x: number; y: number }, a: Actor): number =>
   Math.hypot(Math.max(0, Math.abs(p.x - a.x) - a.feet.halfW), Math.max(0, Math.abs(p.y - a.y) - a.feet.halfD));
@@ -161,23 +158,23 @@ export const feetDist = (p: { x: number; y: number }, a: Actor): number =>
 // --- placing -------------------------------------------------------------------------------------------------
 
 /** Where a defense would go if the mage placed it now, and whether it can go there. */
-export function placeSpot(world: World, row: WardRow): { x: number; y: number; across: boolean; ok: boolean } {
-  const m = world.mage, v = vecOf(m.dir), area = town();
-  const across = Math.abs(v.y) >= Math.abs(v.x);
-  const x = Math.round(m.x + v.x * DEFENSE.ahead), y = Math.round(m.y + v.y * DEFENSE.ahead);
-  const feet = row.kind === 'barrier' ? barrierFeet(across) : SMALL_FEET;
-  // the whole footprint must be clear ground: no prop, no water, no exit, not on the inn's doorstep, not on another defense.
+export function placeSpot(world: World, row: WardRow): { x: number; y: number; ok: boolean } {
+  const m = world.mage, v = vecOf(m.dir), area = town(), feet = feetOf(row);
+  // its near edge sits just in front of his feet, whichever way he faces
+  const out = feet.halfW + DEFENSE.ahead;
+  const x = Math.round(m.x + Math.sign(Math.round(v.x * 2)) * out), y = Math.round(m.y + Math.sign(Math.round(v.y * 2)) * out);
+  // the whole square must be clear ground: no prop, no water, no exit, not on the inn's doorstep, not on another defense.
   // A barrier asked for in the middle of the fight rises at once, so nobody may be standing there either
-  const ends = [-1, 0, 1].map(k => ({ x: x + (across ? k * feet.halfW : 0), y: y + (across ? 0 : k * feet.halfD) }));
+  const spots: Array<{ x: number; y: number }> = [];
+  for (let dy = -feet.halfD; dy <= feet.halfD; dy += feet.halfD / row.size) for (let dx = -feet.halfW; dx <= feet.halfW; dx += feet.halfW / row.size) spots.push({ x: x + dx, y: y + dy });
   let ok = m.area === TOWN && canStand(area, x, y, feet, row.kind === 'barrier' && fighting(world) ? [m, ...townActors(world)] : [])
-    && ends.every(p => terrainAtPx(area, p.x, p.y) !== 'water' && !exitAt(area, p.x, p.y))
-    && Math.hypot(x - DOORS.inn.x, y - DOORS.inn.y) >= DEFENSE.doorClear + (row.kind === 'barrier' ? feet.halfW : 0);
+    && spots.every(p => terrainAtPx(area, p.x, p.y) !== 'water' && !exitAt(area, p.x, p.y))
+    && Math.hypot(x - DOORS.inn.x, y - DOORS.inn.y) >= DEFENSE.doorClear + feet.halfW;
   for (const p of world.defense.placed) {
-    const other = wardRow(p.ward)?.kind === 'barrier' ? barrierFeet(p.across) : SMALL_FEET;
+    const other = feetOf(wardRow(p.ward)!);
     if (Math.abs(x - p.x) < feet.halfW + other.halfW + 4 && Math.abs(y - p.y) < feet.halfD + other.halfD + 4) ok = false;
-    else if (row.kind !== 'barrier' && p.ward === row.id && Math.hypot(x - p.x, y - p.y) < DEFENSE.apart) ok = false;
   }
-  return { x, y, across, ok };
+  return { x, y, ok };
 }
 
 /** Why the mage cannot place this defense now, or null if he can. */
@@ -188,36 +185,56 @@ export function placeRefusal(world: World, ward: string): RefuseReason | null {
   if (m.area !== TOWN) return 'far';
   if (m.state === 'cast' || m.state === 'use' || m.hp <= 0) return 'busy';
   if (world.defense.placed.length >= DEFENSE.maxPlaced) return 'full';
-  if (row.cost.some(c => countItem(world.bag, c.item) < c.count)) return 'items';
+  if (countItem(world.bag, row.id) < 1) return 'items';
   if (!placeSpot(world, row).ok) return 'spot';
   return null;
+}
+
+/** Why the mage cannot make this defense now, or null if he can. Making needs only the materials: it can be done anywhere. */
+export function makeRefusal(world: World, ward: string): RefuseReason | null {
+  const row = wardRow(ward);
+  if (!row) return 'unknown';
+  if (!unlocked(world, DEFENSES_UNLOCK)) return 'locked';
+  if (row.cost.some(c => countItem(world.bag, c.item) < c.count)) return 'items';
+  return null;
+}
+
+/** Make a defense from its materials. It goes in the pack as an item (and onto the hotbar, hotbar.ts), to be set down later. */
+function make(world: World, events: GameEvent[], ward: string): void {
+  const no = makeRefusal(world, ward);
+  if (no) { events.push({ type: 'act-refused', act: 'make', reason: no }); return; }
+  const row = wardRow(ward)!;
+  for (const c of row.cost) removeItem(world.bag, c.item, c.count);
+  addItem(world.bag, row.id, 1);
+  events.push({ type: 'defense-made', ward: row.id });
 }
 
 function place(world: World, events: GameEvent[], ward: string): void {
   const no = placeRefusal(world, ward);
   if (no) { events.push({ type: 'act-refused', act: 'place', reason: no }); return; }
   const row = wardRow(ward)!, d = world.defense, at = placeSpot(world, row);
-  for (const c of row.cost) removeItem(world.bag, c.item, c.count);
-  const p: Placed = { id: `ward:${++d.made}`, ward: row.id, x: at.x, y: at.y, charges: row.charges, cd: 0, across: at.across };
+  removeItem(world.bag, row.id, 1);
+  const p: Placed = { id: `ward:${++d.made}`, ward: row.id, x: at.x, y: at.y, charges: row.charges, cd: 0 };
   d.placed.push(p);
   events.push({ type: 'defense-placed', id: p.id, ward: row.id, x: p.x, y: p.y });
   for (const [id, g] of Object.entries(GATES)) if (Math.hypot(p.x - g.x, p.y - g.y) <= DEFENSE.gateNear) noteDeed(world, `ward-${id}-gate`);
   if (row.kind === 'barrier' && fighting(world)) raise(world, events, p);
 }
 
-/** The placed defense the mage could take back: the nearest within reach. */
+/** The placed defense the mage could take back: the nearest whose ground is within reach. */
 export function liftable(world: World): Placed | null {
   const m = world.mage;
   let best: Placed | null = null, bestD: number = DEFENSE.liftReach;
   if (m.area !== TOWN) return null;
   for (const p of world.defense.placed) {
-    const d = Math.hypot(p.x - m.x, p.y - m.y);
+    const feet = feetOf(wardRow(p.ward)!);
+    const d = Math.hypot(Math.max(0, Math.abs(p.x - m.x) - feet.halfW), Math.max(0, Math.abs(p.y - m.y) - feet.halfD));
     if (d <= bestD) { best = p; bestD = d; }
   }
   return best;
 }
 
-/** Take a defense back. One that has not fired gives its materials back; a barrier cannot be taken back while it stands raised. */
+/** Take a defense back. One that has not fired goes back in the pack; a barrier cannot be taken back while it stands raised. */
 function lift(world: World, events: GameEvent[]): void {
   const p = liftable(world), d = world.defense;
   if (!p) { events.push({ type: 'act-refused', act: 'lift', reason: 'far' }); return; }
@@ -225,7 +242,7 @@ function lift(world: World, events: GameEvent[]): void {
   if (row.kind === 'barrier' && townActors(world).some(a => a.id === p.id)) { events.push({ type: 'act-refused', act: 'lift', reason: 'busy' }); return; }
   d.placed.splice(d.placed.indexOf(p), 1);
   const whole = p.charges === row.charges;
-  if (whole) for (const c of row.cost) addItem(world.bag, c.item, c.count);
+  if (whole) addItem(world.bag, row.id, 1);
   events.push({ type: 'defense-lifted', id: p.id, ward: row.id, x: p.x, y: p.y, refund: whole });
 }
 
@@ -390,8 +407,12 @@ export function stepDefense(world: World, intent: Intent, events: GameEvent[]): 
   const d = world.defense, t = world.time;
   if (t.day >= DEFENSE.unlockDay && !unlocked(world, DEFENSES_UNLOCK)) unlock(world, events);
   const act = intent.act;
-  if (act?.kind === 'place') place(world, events, act.ward);
+  if (act?.kind === 'make') make(world, events, act.ward);
+  else if (act?.kind === 'place') place(world, events, act.ward);
   else if (act?.kind === 'lift') lift(world, events);
+  // the action key with a defense in hand sets it down
+  const held = heldItem(world);
+  if (intent.cast && !act && held && itemRow(held)?.hold === 'place') place(world, events, held);
 
   if (nightAhead(world) && !d.night) {
     if (t.minutes >= DEFENSE.start) beginNight(world, events);
@@ -485,7 +506,7 @@ function bringMage(world: World, events: GameEvent[], x: number, y: number): voi
 function raise(world: World, events: GameEvent[], p: Placed): void {
   const row = wardRow(p.ward)!, list = townActors(world);
   if (list.some(a => a.id === p.id)) return;
-  const wall = newActor({ id: p.id, kind: 'obstacle', team: 'town', row: p.across ? 'barrier' : 'barrier-along', x: p.x, y: p.y, maxHp: row.hp ?? 1, feet: barrierFeet(p.across) });
+  const wall = newActor({ id: p.id, kind: 'obstacle', team: 'town', row: 'barrier', x: p.x, y: p.y, maxHp: row.hp ?? 1, feet: feetOf(row) });
   list.push(wall);
   for (const a of [world.mage, ...list]) {
     if (a === wall || !alive(a) || a.kind === 'obstacle') continue;
@@ -493,7 +514,7 @@ function raise(world: World, events: GameEvent[], p: Placed): void {
     const at = roomNear(town(), a.x, a.y, a.feet, [world.mage, ...list], a);
     a.x = at.x; a.y = at.y;
   }
-  events.push({ type: 'barrier-raised', id: p.id, x: p.x, y: p.y, across: p.across });
+  events.push({ type: 'barrier-raised', id: p.id, x: p.x, y: p.y });
 }
 
 function beginNight(world: World, events: GameEvent[]): void {
@@ -527,7 +548,7 @@ function stepNight(world: World, events: GameEvent[], n: Night): void {
     const p = d.placed[i];
     if (wardRow(p.ward)?.kind !== 'barrier' || list.some(a => a.id === p.id && alive(a))) continue;
     d.placed.splice(i, 1);
-    events.push({ type: 'barrier-broken', id: p.id, x: p.x, y: p.y, across: p.across });
+    events.push({ type: 'barrier-broken', id: p.id, x: p.x, y: p.y });
   }
   // who is left of the monsters sent
   const before = n.out.length;

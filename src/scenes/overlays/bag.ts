@@ -1,5 +1,6 @@
 // The bag screen: every stack in the bag on a grid, and what the chosen one is. Food and potions can be eaten or
-// drunk from here (confirm), or put in a quick slot (the Q and F keys); both are asked of the rules as an `Act`.
+// drunk from here (confirm), put in a quick slot (the Q and F keys) or put on the hotbar (the X key); all are asked of
+// the rules as an `Act`.
 // Selling is done at the store. Works by key and by tap.
 import { assetImage } from '../../engine/assets';
 import { touchActive } from '../../engine/input';
@@ -51,10 +52,10 @@ export class BagOverlay implements Overlay {
     return { x: g.x + PAD + (i % BAG_COLS) * (SLOT + GAP), y: g.y + PAD + Math.floor(i / BAG_COLS) * (SLOT + GAP), w: SLOT, h: SLOT };
   }
 
-  /** The three buttons under a usable item: use it, or put it in quick slot Q or F. */
+  /** The four buttons under a usable item: use it, put it in quick slot Q or F, or put it on the hotbar (or take it off). */
   private buttons(): Rect[] {
     const s = this.sideBox(), y = s.y + s.h - 52;
-    return [{ x: s.x + 8, y, w: 58, h: 22 }, { x: s.x + 70, y, w: 34, h: 22 }, { x: s.x + 108, y, w: 34, h: 22 }];
+    return [{ x: s.x + 8, y, w: 42, h: 22 }, { x: s.x + 54, y, w: 24, h: 22 }, { x: s.x + 82, y, w: 24, h: 22 }, { x: s.x + 110, y, w: 34, h: 22 }];
   }
   private usable(): ItemRow | null {
     const row = bagStacks(this.world)[this.selected]?.row;
@@ -68,7 +69,8 @@ export class BagOverlay implements Overlay {
       const btn = this.buttons(), tapped = ui.tap ? btn.findIndex(b => inRect(ui.tap!, b)) : -1;
       // eating or drinking shuts the bag, so he can be seen doing it
       if (ui.confirm || tapped === 0) { this.act({ kind: 'use', item: usable.id }); return 'close'; }
-      const slot = ui.quick ?? (tapped > 0 ? tapped - 1 : null);
+      if (ui.bar || tapped === 3) { this.act({ kind: 'bar', item: usable.id }); return; }
+      const slot = ui.quick ?? (tapped === 1 || tapped === 2 ? tapped - 1 : null);
       if (slot !== null) { this.act({ kind: 'quick', slot, item: usable.id }); return; }
     }
     const col = this.selected % BAG_COLS, row = Math.floor(this.selected / BAG_COLS);
@@ -109,7 +111,8 @@ export class BagOverlay implements Overlay {
     }
     if (this.usable()) {
       const quick = this.world.tower.quick;
-      this.buttons().forEach((b, i) => panel(c, i === 0 || quick[i - 1] === chosen!.row.id ? 'button_primary' : 'button_secondary', b));
+      const on = (i: number): boolean => i === 0 || (i === 3 ? this.world.bag.bar.includes(chosen!.row.id) : quick[i - 1] === chosen!.row.id);
+      this.buttons().forEach((b, i) => panel(c, on(i) ? 'button_primary' : 'button_secondary', b));
     }
   }
 
@@ -119,7 +122,7 @@ export class BagOverlay implements Overlay {
     label(c, touchActive() ? 'Tap outside: close' : 'Esc or B: close', b.x + b.w - PAD - 4, b.y + 20, { align: 'right', color: 'cream', outline: true });
     stacks.slice(0, BAG_COLS * BAG_ROWS).forEach((s, i) => {
       const r = this.slot(i);
-      label(c, String(s.count), r.x + SLOT - 3, r.y + SLOT - 3, { align: 'right', outline: true });
+      if (!s.row.keep) label(c, String(s.count), r.x + SLOT - 3, r.y + SLOT - 3, { align: 'right', outline: true });
     });
     const chosen = stacks[this.selected];
     if (!chosen) {
@@ -132,9 +135,9 @@ export class BagOverlay implements Overlay {
     const lines = wrap(chosen.row.about, side.w - 20, s => c.measureText(s).width);
     lines.forEach((line, i) => label(c, line, side.x + 10, side.y + 72 + i * 14));
     if (this.usable()) {
-      const names = [chosen.row.consume === 'drink' ? 'Drink' : 'Eat', 'Q', 'F'];
+      const names = [chosen.row.consume === 'drink' ? 'Drink' : 'Eat', 'Q', 'F', 'Bar'];
       this.buttons().forEach((b, i) => label(c, names[i], b.x + b.w / 2, b.y + 15, { align: 'center', color: 'cream' }));
     }
-    label(c, `Sells for ${chosen.row.sell} gold`, side.x + 10, side.y + side.h - 12, { color: 'text_muted' });
+    if (!chosen.row.keep) label(c, `Sells for ${chosen.row.sell} gold`, side.x + 10, side.y + side.h - 12, { color: 'text_muted' });
   }
 }

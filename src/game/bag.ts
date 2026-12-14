@@ -9,6 +9,7 @@
 // gathered) to read. Coming home clears it.
 import type { Prop } from './area';
 import { areaOf } from './areas';
+import { STAFF } from './data/items';
 import { plantRow } from './data/plants';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
@@ -21,8 +22,19 @@ export interface BagState {
   items: Record<string, number>;
   /** Of those, how many were gathered since the mage last left home. Never more than `items` holds. */
   trip: Record<string, number>;
+  /** The hotbar: BAR_SLOTS slots, each an item id or null. The rules for it are in hotbar.ts. */
+  bar: Array<string | null>;
+  /** The hotbar slot in his hand, 0 to BAR_SLOTS - 1. What the action key does depends on the item in it. */
+  held: number;
 }
-export const newBag = (): BagState => ({ items: {}, trip: {} });
+export const BAR_SLOTS = 6;
+/** A new bag holds the staff, in the first slot of the hotbar and in his hand. */
+export const newBag = (): BagState => ({ items: { [STAFF]: 1 }, trip: {}, bar: [STAFF, ...Array<null>(BAR_SLOTS - 1).fill(null)], held: 0 });
+
+/** The item in the mage's hand: what is in the held hotbar slot, or null if that slot is empty. */
+export const heldItem = (world: World): string | null => world.bag.bar[world.bag.held] ?? null;
+/** Runes and casting need the staff in hand. */
+export const holdingStaff = (world: World): boolean => heldItem(world) === STAFF;
 
 /** The area where a trip ends: being here clears `trip`. */
 export const HOME = 'town';

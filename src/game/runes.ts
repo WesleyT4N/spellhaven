@@ -2,6 +2,7 @@
 // rune to the combination held in world.spells; cast looks the combination up in the spell table (data/spells.ts)
 // and either starts the cast or fizzles. This file also keeps what the mage has learned: the spells he has cast
 // (the grimoire), the hints he has been given, and the runes he has unlocked.
+import { holdingStaff } from './bag';
 import { RUNES, type RuneRow } from './data/runes';
 import { MAX_RUNES, spellFor, spellRow, type SpellRow } from './data/spells';
 import type { GameEvent } from './events';
@@ -30,6 +31,8 @@ export function readRunes(world: World, intent: Intent, events: GameEvent[]): vo
   if (intent.rune === null) return;
   const rune = RUNES[intent.rune];
   if (!rune) return;
+  // runes are pressed on the staff: with something else in hand the press does nothing
+  if (!holdingStaff(world)) { events.push({ type: 'no-staff' }); return; }
   if (!runeKnown(world, rune)) { events.push({ type: 'rune-locked', rune: rune.id }); return; }
   // a combination that is full, or has already been cast, starts over with this rune
   if (s.spent || s.combo.length >= MAX_RUNES) { s.combo = []; s.spent = false; }

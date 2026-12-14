@@ -422,6 +422,10 @@
   "touch_defenses": {
    "w": 31,
    "h": 33
+  },
+  "icon_staff": {
+   "w": 12,
+   "h": 11
   }
  }
 }

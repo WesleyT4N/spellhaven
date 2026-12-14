@@ -4,13 +4,13 @@ in the UI kit.
 
 usage: npm run defenseart        (python3 scripts/defenseart.py, needs Pillow)
 
-Sources are the PixelLab pictures in art-src/defenses/ (a frost crystal, a wall of roots, a root stake). From them
-this makes the sheets the game draws:
+Sources are the PixelLab pictures in art-src/defenses/ (a cluster of frost crystals, a thicket of roots). Every
+defense takes up 2 by 2 tiles of ground. From the pictures this makes the
+sheets the game draws:
 
-  ward.png            the frost ward: the crystal on a flat stone base, a glint sliding down it. Row 2 is dim (nearly spent)
-  barrier.png         a raised root barrier across the way. Rows: whole, cracked, nearly through
-  barrier-along.png   the same along the way: a row of root stakes running up the screen
-  barrier-seed*.png   a barrier asleep in the ground until the night: a line of sprouts
+  ward.png            the frost ward: the crystals on their stone base, a glint sliding down. Row 2 is dim (nearly spent)
+  barrier.png         a raised root barrier: the thicket whole, torn, nearly through
+  barrier-seed.png    a barrier asleep in the ground until the night: a square patch of sprouts
   trap.png            the ember trap: a rune ring on the ground. Rows: three, two and one burst left
 
 The effects (the trap's burst, the ward's pulse, frost on a slowed monster, a barrier rising and breaking, smoke
@@ -68,60 +68,43 @@ def strip(rows: list) -> Image.Image:
 # --- sprites -------------------------------------------------------------------------------------------------
 
 def ward() -> list:
-    """48x64, 8 frames, 2 rows. The crystal from the source picture on a flat, front-on stone base."""
-    src = Image.open(SRC / 'ward.png').convert('RGBA')
-    crystal = src.crop((0, 0, 48, 47))
-    # keep only the crystal: drop the slanted base that came with it (grey and dark pixels low in the picture)
-    blues = {rgba(h)[:3] for h in ['#1e3a6a', '#2f6fc0', '#5ab6e8', '#fff6e6', '#c9bcc4']}
-    for y in range(crystal.height):
-        for x in range(crystal.width):
-            p = crystal.getpixel((x, y))
-            if p[3] and (p[:3] not in blues or (y > 40 and p[:3] == rgba('#c9bcc4')[:3])):
-                crystal.putpixel((x, y), (0, 0, 0, 0))
-    box = crystal.getbbox()
-    crystal = crystal.crop(box)
+    """64x96, 8 frames, 2 rows: the cluster of crystals on its stone base (2 by 2 tiles of ground), a glint sliding
+    down it and motes drifting up. Row 2 is dim: most of its pulses are spent."""
+    src = Image.open(SRC / 'ward-cluster.png').convert('RGBA')
+    ice = {rgba(h)[:3] for h in ['#2f6fc0', '#5ab6e8']}
     rows = []
     for dim in (False, True):
         frames = []
         for t in range(8):
-            im = Image.new('RGBA', (48, 64), (0, 0, 0, 0))
-            # the base: a low slab seen straight on, with a lip
-            for y in range(50, 60):
-                half = 13 if y < 53 else 15
-                for x in range(24 - half, 24 + half):
-                    shade = STONE[2] if y in (50, 53) else STONE[1] if x < 24 + half - 5 else STONE[0]
-                    px(im, x, y, shade)
-            cx = 24 - crystal.width // 2
-            im.alpha_composite(crystal, (cx, 51 - crystal.height))
+            im = src.copy()
             if dim:
                 # nearly spent: the light has gone out of it
                 swap = {rgba('#5ab6e8'): rgba('#2f6fc0'), rgba('#2f6fc0'): rgba('#1e3a6a'), rgba('#fff6e6'): rgba('#c9bcc4')}
-                for y in range(0, 50):
-                    for x in range(48):
-                        p = im.getpixel((x, y))
-                        if p in swap:
-                            im.putpixel((x, y), swap[p])
+                for y in range(0, 74):
+                    for x in range(64):
+                        q = im.getpixel((x, y))
+                        if q in swap:
+                            im.putpixel((x, y), swap[q])
             else:
-                # a glint slides down the crystal, and two motes drift up beside it
-                gy = 51 - crystal.height + 4 + t * 5
-                for x in range(48):
+                gy = 6 + t * 9
+                for x in range(64):
                     for dy in (0, 1):
-                        y = gy + dy - (x - 24) // 3
-                        if 0 <= y < 50 and im.getpixel((x, y))[:3] in (rgba('#5ab6e8')[:3], rgba('#2f6fc0')[:3]):
+                        y = gy + dy - (x - 32) // 3
+                        if 0 <= y < 74 and im.getpixel((x, y))[:3] in ice:
                             px(im, x, y, '#fff6e6')
-                for k, side in enumerate((-1, 1)):
-                    my = 40 - ((t * 3 + k * 12) % 30)
-                    px(im, 24 + side * (13 + (t + k) % 2), my, '#fff6e6' if (t + k) % 3 else '#5ab6e8')
-            frames.append(outline(im))
+                for k, side in enumerate((-1, 1, -1)):
+                    my = 60 - ((t * 5 + k * 17) % 52)
+                    px(im, 32 + side * (26 + (t + k) % 2) + k * 2, my, '#fff6e6' if (t + k) % 3 else '#5ab6e8')
+            frames.append(im)
         rows.append(frames)
     return rows
 
 
 def barrier() -> list:
-    """96x48, 1 frame, 3 rows: the wall of roots whole, cracked and nearly through."""
-    src = Image.open(SRC / 'root-wall.png').convert('RGBA')
+    """64x96, 1 frame, 3 rows: the thicket of roots (2 by 2 tiles of ground) whole, torn and nearly through."""
+    src = Image.open(SRC / 'root-thicket.png').convert('RGBA')
     rng = random.Random(21)
-    holes = [(rng.randint(14, 82), rng.randint(8, 34), rng.randint(5, 8)) for _ in range(9)]
+    holes = [(rng.randint(14, 50), rng.randint(26, 76), rng.randint(5, 8)) for _ in range(8)]
     rows = []
     for worn in range(3):
         im = src.copy()
@@ -134,31 +117,18 @@ def barrier() -> list:
     return rows
 
 
-def barrier_along() -> list:
-    """32x112, 1 frame, 3 rows: root stakes in a row running up the screen, fewer as it is broken down."""
-    post = Image.open(SRC / 'root-post.png').convert('RGBA')
-    post = post.crop(post.getbbox())
-    rows = []
-    for worn in range(3):
-        im = Image.new('RGBA', (32, 112), (0, 0, 0, 0))
-        for i in range(6):
-            # the far stakes first, so the near ones stand in front
-            if worn and i in ((1, 4), (0, 1, 3, 4))[worn - 1]:
-                continue
-            y = 112 - post.height - (5 - i) * 13 - 1
-            im.alpha_composite(post, (16 - post.width // 2 + (1 if i % 2 else -1), y))
-        rows.append([im])
-    return rows
-
-
-def seed(across: bool) -> list:
-    """A barrier asleep: sprouts in a line of turned earth, swaying a little. 96x16 across, 16x80 along. 4 frames."""
-    rng = random.Random(5 if across else 6)
-    n = 9 if across else 8
-    spots = [(8 + i * 10 + rng.randint(-1, 1), 9 + rng.randint(-1, 1)) if across else (8 + rng.randint(-2, 2), 8 + i * 9 + rng.randint(-1, 1)) for i in range(n)]
+def seed() -> list:
+    """64x64, 4 frames: a barrier asleep, a square patch of sprouts in turned earth, swaying a little."""
+    rng = random.Random(5)
+    spots = [(9 + i * 11 + rng.randint(-2, 2), 10 + j * 11 + rng.randint(-2, 2)) for j in range(5) for i in range(5) if rng.random() < 0.85]
     frames = []
     for t in range(4):
-        im = Image.new('RGBA', (96, 16) if across else (16, 80), (0, 0, 0, 0))
+        im = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+        # the edge of the patch: a dashed line of turned earth, so its size can be read
+        for k in range(3, 60, 6):
+            for dx in range(3):
+                for (x, y) in ((k + dx, 2), (k + dx, 61), (2, k + dx), (61, k + dx)):
+                    px(im, x, y, '#a8642f')
         for i, (x, y) in enumerate(spots):
             for dx in (-2, -1, 0, 1, 2):
                 px(im, x + dx, y + 1, '#6a3d1f' if abs(dx) == 2 else '#a8642f')
@@ -172,25 +142,24 @@ def seed(across: bool) -> list:
 
 
 def trap() -> list:
-    """40x24, 8 frames, 3 rows: a rune ring on the ground with an ember for each burst left, pulsing."""
+    """64x64, 8 frames, 3 rows: a rune ring on the ground (2 by 2 tiles) with an ember for each burst left, pulsing."""
     rows = []
     for used in range(3):
         frames = []
         for t in range(8):
-            f = Frame(40, 24)
+            f = Frame(64, 64)
             glow = 0.5 + 0.5 * math.sin(t / 8 * math.tau)
-            f.ellipse(20, 12, 16, 8, 2 if glow > 0.3 else 1, 1, (9, 3), t / 8)
-            f.ellipse(20, 12, 10, 5, 1, 1)
-            # the ember rune in the middle: a small flame
-            f.line(20, 8, 17, 13, 2)
-            f.line(20, 8, 23, 13, 2)
-            f.line(17, 13, 23, 13, 2)
-            if glow > 0.6:
-                f.d.point((20, 11), fill=3)
+            f.ellipse(32, 32, 29, 27, 2 if glow > 0.3 else 1, 2, (10, 4), t / 8)
+            f.ellipse(32, 32, 21, 19, 1, 1)
+            # the ember rune in the middle: a flame
+            f.line(32, 20, 23, 40, 2, 2)
+            f.line(32, 20, 41, 40, 2, 2)
+            f.line(23, 40, 41, 40, 2, 2)
+            f.line(32, 28, 28, 36, 3 if glow > 0.6 else 2)
+            f.line(32, 28, 36, 36, 3 if glow > 0.6 else 2)
             for k in range(3 - used):
                 a = math.tau * (k / 3) + t / 8 * math.tau / 3 - math.pi / 2
-                x, y = 20 + math.cos(a) * 13, 12 + math.sin(a) * 6.5
-                f.disc(x, y, 1.2, 3)
+                f.disc(32 + math.cos(a) * 25, 32 + math.sin(a) * 23, 2.2, 3)
             frames.append(f.render(RAMPS['fire']))
         rows.append(frames)
     return rows
@@ -199,43 +168,43 @@ def trap() -> list:
 # --- effects -------------------------------------------------------------------------------------------------
 
 def trap_burst() -> list:
-    """72x72, 10 frames: flames jump up out of the rune and a ring of fire runs outward along the ground."""
+    """128x120, 10 frames: flames jump up out of the rune and a ring of fire runs outward along the ground."""
     rng = random.Random(31)
-    tongues = [(rng.uniform(-26, 26), rng.uniform(16, 34), rng.uniform(3, 6)) for _ in range(9)]
+    tongues = [(rng.uniform(-44, 44), rng.uniform(-14, 14), rng.uniform(22, 48), rng.uniform(4, 8)) for _ in range(14)]
     out = []
     for t in range(10):
-        f = Frame(72, 72)
+        f = Frame(128, 120)
         k = t / 9
-        r = 8 + 26 * (1 - (1 - k) ** 2)
+        r = 14 + 40 * (1 - (1 - k) ** 2)
         if t < 8:
-            f.ellipse(36, 52, r, r * 0.5, 3 if t < 2 else 2 if t < 5 else 1, 3 if t < 3 else 2 if t < 6 else 1, None if t < 5 else (5, 4))
-        for x, h, w in tongues:
+            f.ellipse(64, 80, r, r * 0.7, 3 if t < 2 else 2 if t < 5 else 1, 3 if t < 3 else 2 if t < 6 else 1, None if t < 5 else (5, 4))
+        for x, d, h, w in sorted(tongues, key=lambda q: q[1]):
             rise = h * math.sin(min(1, k * 1.6) * math.pi * 0.5) * (1 - k * 0.5)
             wide = w * (1 - k)
             if wide < 0.6:
                 continue
-            for s in range(5):
-                q = s / 4
-                f.disc(36 + x * (0.6 + 0.4 * k) + math.sin(q * 5 + t) * 1.5, 52 - rise * q, wide * (1 - q * 0.7), 1 if q > 0.7 else 2 if q > 0.3 or t > 4 else 3)
+            for q5 in range(6):
+                q = q5 / 5
+                f.disc(64 + x * (0.6 + 0.4 * k) + math.sin(q * 5 + t) * 2, 80 + d - rise * q, wide * (1 - q * 0.7), 1 if q > 0.7 else 2 if q > 0.3 or t > 4 else 3)
         if t == 0:
-            f.disc(36, 50, 13, 3)
+            f.disc(64, 78, 22, 3)
         out.append(f.render(RAMPS['fire']))
     return out
 
 
 def ward_pulse() -> list:
-    """136x72, 10 frames: a ring of frost runs out along the ground to the ward's reach, with ice glints on it."""
+    """192x140, 10 frames: a ring of frost runs out along the ground to the ward's reach, with ice glints on it."""
     out = []
     for t in range(10):
-        f = Frame(136, 72)
+        f = Frame(192, 140)
         k = t / 9
-        r = 10 + 54 * (1 - (1 - k) ** 1.8)
+        r = 24 + 64 * (1 - (1 - k) ** 1.8)
         w = 3 if t < 3 else 2 if t < 7 else 1
-        f.ellipse(68, 36, r, r * 0.5, 3 if t < 2 else 2 if t < 6 else 1, w, None if t < 6 else (6, 4), t / 3)
+        f.ellipse(96, 70, r, r * 0.72, 3 if t < 2 else 2 if t < 6 else 1, w, None if t < 6 else (6, 4), t / 3)
         if t < 8:
-            for i in range(8):
-                a = i / 8 * math.tau + 0.3
-                x, y = 68 + math.cos(a) * r, 36 + math.sin(a) * r * 0.5
+            for i in range(12):
+                a = i / 12 * math.tau + 0.3
+                x, y = 96 + math.cos(a) * r, 70 + math.sin(a) * r * 0.72
                 f.line(x - 2, y, x + 2, y, 3)
                 f.line(x, y - 2, x, y + 2, 3)
         out.append(f.render(FROST))
@@ -278,36 +247,32 @@ def ward_set() -> list:
     return out
 
 
-def barrier_fx(across: bool, breaking: bool) -> list:
-    """Earth and leaves thrown up along a barrier's line as it rises, or splinters as it breaks. 10 frames."""
-    w, h = (120, 72) if across else (56, 124)
-    rng = random.Random((41 if across else 43) + (5 if breaking else 0))
+def barrier_fx(breaking: bool) -> list:
+    """104x120, 10 frames: earth and leaves thrown up all over a barrier's square as it rises, or splinters as it breaks."""
+    w, h = 104, 120
+    rng = random.Random(41 + (5 if breaking else 0))
     bits = []
-    for _ in range(22 if breaking else 16):
-        along = rng.uniform(-1, 1)
-        bits.append((along, rng.uniform(-1, 1), rng.uniform(10, 30 if breaking else 22), rng.uniform(1.2, 3.4), rng.choice([1, 1, 2, 3])))
+    for _ in range(30 if breaking else 22):
+        bits.append((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(12, 36 if breaking else 26), rng.uniform(1.4, 3.8), rng.choice([1, 1, 2, 3])))
     out = []
     for t in range(10):
         f = Frame(w, h)
         k = t / 9
-        for along, drift, up, size, c in bits:
-            bx = w / 2 + (along * 40 if across else drift * 6)
-            by = (h - 16) + (drift * 3 if across else along * 34 - 20)
-            spread = (drift * 14 if across else drift * 16) * k * (1.6 if breaking else 1)
+        for gx, gy, up, size, c in sorted(bits, key=lambda q: q[1]):
+            bx = w / 2 + gx * 30 * (1 + (0.4 * k if breaking else 0))
+            by = h - 46 + gy * 30
             y = by - up * math.sin(min(1, k * 1.15) * math.pi) * (1 if breaking else 0.8) + (k * k * 10 if breaking else 0)
             r = size * (1 - k ** 2)
             if r < 0.5:
                 continue
             if breaking and c == 1:
-                f.line(bx + spread - r, y - r, bx + spread + r, y + r, 1, 1)
+                f.line(bx - r, y - r, bx + r, y + r, 1, 1)
             else:
-                f.disc(bx + spread, y, r, c)
+                f.disc(bx, y, r, c)
         if t < 3 and not breaking:
-            # the ground splitting along the line
-            if across:
-                f.line(w / 2 - 40, h - 16, w / 2 + 40, h - 16, 2, 2)
-            else:
-                f.line(w / 2, h - 16 - 54, w / 2, h - 16 + 14, 2, 2)
+            # the ground splitting round the square
+            f.line(w / 2 - 30, h - 16, w / 2 + 30, h - 16, 2, 2)
+            f.line(w / 2 - 30, h - 76, w / 2 + 30, h - 76, 2, 2)
         out.append(f.render(ROOTS))
     return out
 
@@ -344,6 +309,20 @@ def entry(file: str, frames: list, columns: int, fps: int, loop: bool, anchor: l
 
 INKH, CREAM = '000000', 'fff6e6'
 ICONS = {
+    # the mage's staff, for the hotbar and the pack
+    'icon_staff': ({'a': INKH, 'b': '6a3d1f', 'c': 'a8642f', 'd': '2f6fc0', 'e': '5ab6e8', 'f': CREAM, 'g': 'dd9a55'}, [
+        '.......aaaa.',
+        '......aeefea',
+        '.....agdeeea',
+        '.....agdddea',
+        '....acgggda.',
+        '...acbaaaa..',
+        '..acba......',
+        '.acba.......',
+        'acba........',
+        'aba.........',
+        'aa..........',
+    ]),
     'icon_ward_trap': ({'a': INKH, 'b': 'c8352f', 'c': 'f26b3a', 'd': 'ffe37a', 'e': '7a1f2b'}, [
         '.....aa.....',
         '....acca....',
@@ -425,31 +404,32 @@ def main() -> None:
         w, h = rows[0][0].size
         looks[name] = {'file': f'defenses/{name}.png', 'w': w, 'h': h, 'frames': len(rows[0]), 'fps': fps, 'foot': foot, 'rows': len(rows), 'note': note}
 
-    look('ward', ward(), 8, [24, 57], 'The frost ward. Row 2 is dim: most of its pulses are spent. Crystal from PixelLab, base and glint drawn by scripts/defenseart.py.')
-    look('trap', trap(), 8, [20, 12], 'The ember trap, flat on the ground. Rows: three, two and one burst left. Drawn by scripts/defenseart.py (a stand-in).')
-    look('barrier', barrier(), 1, [48, 43], 'A raised root barrier across the way. Rows: whole, cracked, nearly through. Wall from PixelLab, the breaks cut by scripts/defenseart.py.')
-    look('barrier-along', barrier_along(), 1, [16, 110], 'A raised root barrier along the way: root stakes (PixelLab) set in a row by scripts/defenseart.py. Rows: whole, cracked, nearly through.')
-    look('barrier-seed', seed(True), 4, [48, 9], 'A barrier asleep until the defense night, across the way. Drawn by scripts/defenseart.py (a stand-in).')
-    look('barrier-seed-along', seed(False), 4, [8, 40], 'A barrier asleep until the defense night, along the way. Drawn by scripts/defenseart.py (a stand-in).')
+    look('ward', ward(), 8, [32, 80], 'The frost ward: a cluster of crystals on a stone base, 2 by 2 tiles of ground. Row 2 is dim: most of its pulses are spent. Picture from PixelLab; the glint, the motes and the dim row are made by scripts/defenseart.py.')
+    look('trap', trap(), 8, [32, 32], 'The ember trap, flat on the ground, 2 by 2 tiles. Rows: three, two and one burst left. Drawn by scripts/defenseart.py (a stand-in).')
+    look('barrier', barrier(), 1, [32, 88], 'A raised root barrier: a thicket 2 by 2 tiles. Rows: whole, torn, nearly through. Picture from PixelLab, the tears cut by scripts/defenseart.py.')
+    look('barrier-seed', seed(), 4, [32, 32], 'A barrier asleep until the defense night: a 2 by 2 tile patch of sprouts. Drawn by scripts/defenseart.py (a stand-in).')
+    for old in ('barrier-along.png', 'barrier-seed-along.png'):
+        (OUT / old).unlink(missing_ok=True)
     (OUT / 'defenses.json').write_text(json.dumps({
         'note': 'The defense night\'s sprites: one strip of frames per look, one row per state. Read by src/scenes/defenseView.ts. Built by scripts/defenseart.py.',
         'sprites': looks,
     }, indent=1) + '\n')
 
     made = {
-        'trap-burst': entry('trap-burst.png', trap_burst(), 5, 16, False, [36, 52], 'front', 'The ember trap going off. Anchor = the middle of the trap. Frame 0 is the hit frame.'),
-        'ward-pulse': entry('ward-pulse.png', ward_pulse(), 5, 16, False, [68, 36], 'behind', 'A frost ward\'s pulse running out along the ground (radius 64). Anchor = the foot of the ward.'),
+        'trap-burst': entry('trap-burst.png', trap_burst(), 5, 16, False, [64, 80], 'front', 'The ember trap going off. Anchor = the middle of the trap. Frame 0 is the hit frame.'),
+        'ward-pulse': entry('ward-pulse.png', ward_pulse(), 5, 16, False, [96, 70], 'behind', 'A frost ward\'s pulse running out along the ground (radius 88). Anchor = the middle of the ward.'),
         'slowed': entry('slowed.png', slowed(), 4, 8, True, [16, 34], 'front', 'Frost on a monster a ward has slowed. Anchor = its feet.'),
         'ward-set': entry('ward-set.png', ward_set(), 4, 14, False, [24, 34], 'front', 'A defense being set down. Anchor = where it stands.'),
-        'barrier-rise': entry('barrier-rise.png', barrier_fx(True, False), 5, 14, False, [60, 56], 'front', 'Earth thrown up as a barrier rises across the way. Anchor = the middle of its line.'),
-        'barrier-rise-along': entry('barrier-rise-along.png', barrier_fx(False, False), 5, 14, False, [28, 88], 'front', 'Earth thrown up as a barrier rises along the way. Anchor = the middle of its line.'),
-        'barrier-break': entry('barrier-break.png', barrier_fx(True, True), 5, 14, False, [60, 56], 'front', 'Splinters as a barrier across the way is broken. Anchor = the middle of its line.'),
-        'barrier-break-along': entry('barrier-break-along.png', barrier_fx(False, True), 5, 14, False, [28, 88], 'front', 'Splinters as a barrier along the way is broken. Anchor = the middle of its line.'),
+        'barrier-rise': entry('barrier-rise.png', barrier_fx(False), 5, 14, False, [52, 74], 'front', 'Earth thrown up as a barrier rises. Anchor = the middle of its square.'),
+        'barrier-break': entry('barrier-break.png', barrier_fx(True), 5, 14, False, [52, 74], 'front', 'Splinters as a barrier is broken. Anchor = the middle of its square.'),
         'gate-smoke': entry('gate-smoke.png', gate_smoke(), 5, 12, False, [28, 52], 'front', 'Dark smoke where a monster walks in at a gate, or slips away at the end of the night. Anchor = its feet.'),
     }
     path = FX / 'effects.json'
     data = json.loads(path.read_text())
     data['effects'].update(made)
+    for old in ('barrier-rise-along', 'barrier-break-along'):
+        if data['effects'].pop(old, None):
+            (FX / f'{old}.png').unlink(missing_ok=True)
     path.write_text(json.dumps(data, indent=1) + '\n')
     icons()
     print(f'wrote {len(looks)} sprites to assets/defenses, {len(made)} effect sheets to assets/fx, and the kit icons')

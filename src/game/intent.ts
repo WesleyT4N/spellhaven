@@ -4,7 +4,8 @@
 export interface Intent {
   /** Walk direction: each axis is -1, 0 or 1 (screen axes: +x east, +y south). */
   x: number; y: number;
-  /** Cast was pressed this step. */
+  /** The action key was pressed this step. With the staff in hand it casts; with a defense in hand it sets it
+   *  down; with food or a potion in hand he eats or drinks it (hotbar.ts). */
   cast: boolean;
   /** Dodge (the quick dodge step) was pressed this step. */
   dodge: boolean;
@@ -24,6 +25,10 @@ export interface Intent {
    * The play scene sets it for one step once the player has chosen; tower.ts checks it and carries it out.
    */
   act?: Act;
+  /** Take this hotbar slot in hand (0 to BAR_SLOTS - 1). Left out on most steps. */
+  hold?: number;
+  /** Take the next (1) or the last (-1) filled hotbar slot in hand. */
+  cycle?: 1 | -1;
   /** A request id the mage takes this step (chosen on the request board). Left out on most steps. */
   take?: string;
 }
@@ -37,7 +42,10 @@ export type Act =
   | { kind: 'collect' }
   | { kind: 'use'; item: string }
   | { kind: 'quick'; slot: number; item: string }
-  // defense night (stream I): set a defense down in front of the mage, or take back the nearest one
+  // put an item on the hotbar, or take it off if it is there
+  | { kind: 'bar'; item: string }
+  // defense night (stream I): make a defense from its materials, set one down in front of the mage, or take back the nearest one
+  | { kind: 'make'; ward: string }
   | { kind: 'place'; ward: string }
   | { kind: 'lift' };
 

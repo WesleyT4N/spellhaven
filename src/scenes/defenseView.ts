@@ -9,7 +9,9 @@ import type { Actor } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import { wardRow } from '../game/data/wards';
 import { WAVE_COUNT } from '../game/data/waves';
-import { DEFENSE, INN_DOOR, innHealth, minutesToNight, TOWN, type Placed } from '../game/defense';
+import { heldItem } from '../game/bag';
+import { DEFENSE, DEFENSES_UNLOCK, feetOf, INN_DOOR, innHealth, minutesToNight, placeSpot, TOWN, type Placed } from '../game/defense';
+import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import { EFFECTS, spawnFx, type Fx } from '../game/fx';
 import { clockText } from '../game/time';
@@ -37,8 +39,23 @@ export function drawDefensesGround(c: Ctx, world: World): void {
   for (const p of world.defense.placed) {
     const row = wardRow(p.ward);
     if (row?.kind === 'trap') drawLook(c, 'trap', p.x, p.y, world.step, row.charges - p.charges);
-    else if (row?.kind === 'barrier' && !raised(world, p)) drawLook(c, p.across ? 'barrier-seed' : 'barrier-seed-along', p.x, p.y, world.step);
+    else if (row?.kind === 'barrier' && !raised(world, p)) drawLook(c, 'barrier-seed', p.x, p.y, world.step);
   }
+}
+
+/** With a defense in hand in the town: the square of ground it would take, pale where it can go and red where it cannot. */
+export function drawPlaceGhost(c: Ctx, world: World): void {
+  const row = wardRow(heldItem(world) ?? '');
+  if (!row || world.mage.area !== TOWN || !unlocked(world, DEFENSES_UNLOCK)) return;
+  const at = placeSpot(world, row), feet = feetOf(row);
+  const x = Math.round(at.x - feet.halfW), y = Math.round(at.y - feet.halfD), w = feet.halfW * 2, h = feet.halfD * 2;
+  // pale where it can go (green would be lost on the grass), red where it cannot
+  c.fillStyle = at.ok ? kitColor('cream', '#fff6e6') : kitColor('hp', '#c8352f');
+  c.globalAlpha = 0.22;
+  c.fillRect(x, y, w, h);
+  c.globalAlpha = 0.8;
+  c.fillRect(x, y, w, 2); c.fillRect(x, y + h - 2, w, 2); c.fillRect(x, y, 2, h); c.fillRect(x + w - 2, y, 2, h);
+  c.globalAlpha = 1;
 }
 
 /** The frost wards, which stand up and so are drawn in order with the characters. */
@@ -54,7 +71,7 @@ export function drawWard(c: Ctx, world: World, p: Placed): void {
 /** A raised barrier, with a health bar once it is hurt. The inn's door is part of the inn's picture: nothing is drawn for it. */
 export function drawDefenseActor(c: Ctx, a: Actor): void {
   if (a.id === INN_DOOR.id) return;
-  const name = a.row === 'barrier' ? 'barrier' : 'barrier-along', s = look(name);
+  const name = 'barrier', s = look(name);
   // the roots thin out as it is broken down: whole, cracked, nearly through
   const worn = a.hp > a.maxHp * 0.66 ? 0 : a.hp > a.maxHp * 0.33 ? 1 : 2;
   drawLook(c, name, a.x, a.y + a.feet.halfD, 0, worn);
@@ -85,8 +102,8 @@ export function defenseFx(list: Fx[], events: readonly GameEvent[]): void {
     else if (e.type === 'defense-lifted') spawnFx(list, 'death-puff', e.x, e.y);
     else if (e.type === 'defense-fired') spawnFx(list, e.ward === 'trap' ? 'trap-burst' : 'ward-pulse', e.x, e.y);
     else if (e.type === 'defense-spent') spawnFx(list, 'death-puff', e.x, e.y);
-    else if (e.type === 'barrier-raised') spawnFx(list, e.across ? 'barrier-rise' : 'barrier-rise-along', e.x, e.y);
-    else if (e.type === 'barrier-broken') spawnFx(list, e.across ? 'barrier-break' : 'barrier-break-along', e.x, e.y);
+    else if (e.type === 'barrier-raised') spawnFx(list, 'barrier-rise', e.x, e.y);
+    else if (e.type === 'barrier-broken') spawnFx(list, 'barrier-break', e.x, e.y);
     else if (e.type === 'monster-arrived') spawnFx(list, 'gate-smoke', e.x, e.y);
     else if (e.type === 'monster-fled') spawnFx(list, 'gate-smoke', e.x, e.y);
   }

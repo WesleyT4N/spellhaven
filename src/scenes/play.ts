@@ -24,7 +24,7 @@ import { BED_USE, HOME_AREA } from '../game/time';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
 import { drawClock, drawClockText, drawDaylight } from './day';
-import { defenseFx, drawDefenseActor, drawDefensesGround, drawNightHud, drawNightText, drawSlowed, drawWard, wardsStanding } from './defenseView';
+import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, drawSlowed, drawWard, wardsStanding } from './defenseView';
 import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
 import { drawMonster, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
@@ -285,6 +285,7 @@ export class PlayScene implements Scene {
     c.translate(-cam.x + kick.x, -cam.y + kick.y);
     this.drawGround(c, cam);
     drawDefensesGround(c, world); // I: trap runes and sleeping barriers lie on the ground
+    drawPlaceGhost(c, world);     //    and the square a defense in hand would take
     drawWarnings(c, world);
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');

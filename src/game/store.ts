@@ -18,7 +18,7 @@ export const storeOpen = (world: World): boolean => world.time.minutes >= STORE_
 /** What is on the shelf, in item-table order. */
 export const stock = (): ItemRow[] => ITEMS.filter(i => i.buy !== null);
 /** What the mage has that the store will buy, in item-table order. */
-export const sellable = (world: World): ItemRow[] => ITEMS.filter(i => countItem(world.bag, i.id) > 0);
+export const sellable = (world: World): ItemRow[] => ITEMS.filter(i => !i.keep && countItem(world.bag, i.id) > 0);
 
 const refuse = (events: GameEvent[], act: 'buy' | 'sell', reason: Extract<GameEvent, { type: 'act-refused' }>['reason']): false => {
   events.push({ type: 'act-refused', act, reason });
@@ -47,7 +47,7 @@ export function buy(world: World, events: GameEvent[], id: string): boolean {
 /** Sell one of an item: the item for gold, paid through grant() like everything else that is earned. */
 export function sell(world: World, events: GameEvent[], id: string): boolean {
   const row = itemRow(id);
-  if (!row) return refuse(events, 'sell', 'unknown');
+  if (!row || row.keep) return refuse(events, 'sell', 'unknown');
   const no = shut(world);
   if (no) return refuse(events, 'sell', no);
   if (!removeItem(world.bag, row.id, 1)) return refuse(events, 'sell', 'items');

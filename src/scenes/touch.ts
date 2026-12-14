@@ -6,7 +6,7 @@
 // stick (engine/input.ts). tests/touch.ts checks that on every screen shape.
 import { H, view } from '../engine/gfx';
 
-export type TouchButtonId = 'cast' | 'dodge' | 'use' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire' | 'requests' | 'defenses';
+export type TouchButtonId = 'cast' | 'dodge' | 'use' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire' | 'requests' | 'defenses' | 'hold';
 
 export interface TouchButton {
   id: TouchButtonId;
@@ -24,6 +24,8 @@ export const TOUCH_SLOP = 6;
 const RUNE_ARC = 74, OUTER_ARC = 123;
 /** Where on its arc each button sits, in degrees (180 is straight left of the cast button, 270 straight up). */
 const RUNE_AT = [171, 206, 241, 276], DODGE_AT = 187, USE_AT = 257;
+/** The hotbar's button sits between dodge and use: it shows the item in hand, and a tap takes the next one. */
+const HOLD_AT = 222;
 
 /** Whether the defenses button is shown: the play scene turns it on once the mage can set defenses. */
 let defensesShown = false;
@@ -40,6 +42,7 @@ export function touchButtons(): TouchButton[] {
     ...RUNE_AT.map((deg, i) => button(`rune${i}` as TouchButtonId, 'touch_rune', on(RUNE_ARC, deg), 19)),
     button('dodge', 'touch_dodge', on(OUTER_ARC, DODGE_AT), 22),
     button('use', 'touch_use', on(OUTER_ARC, USE_AT), 19),
+    button('hold', 'touch_use', on(OUTER_ARC, HOLD_AT), 19),
     // the menus, top right
     button('pause', 'touch_pause', { x: view.w - 24, y: 24 }, 15),
     button('bag', 'touch_bag', { x: view.w - 62, y: 24 }, 15),

@@ -3,7 +3,7 @@
 // screen is in use. Where the touch buttons sit is in touch.ts. The keys are placeholders.
 import { moveAxis, taps, touchActive, wasPressed } from '../engine/input';
 import type { Intent } from '../game/intent';
-import { quickSlotAt, runeSlotAt } from './hud';
+import { hotbarSlotAt, quickSlotAt, runeSlotAt } from './hud';
 import { notePush, touchButtonAt, touchStep, type TouchButtonId } from './touch';
 
 /** What a menu sees in one step. */
@@ -15,6 +15,8 @@ export interface UiInput {
   tap: { x: number; y: number } | null;
   /** A quick-item key pressed this step (0 or 1), for the bag screen to put the chosen item in that slot. */
   quick?: number | null;
+  /** A hotbar key was pressed this step, for the bag screen to put the chosen item on the hotbar or take it off. */
+  bar?: boolean;
 }
 export const NO_UI: Readonly<UiInput> = Object.freeze({ up: false, down: false, left: false, right: false, confirm: false, cancel: false, tap: null });
 
@@ -51,11 +53,11 @@ export function readControls(): Controls {
   // click on a slot of the rune bar presses that rune.
   const live = touchActive(), all = taps();
   const on = new Set<TouchButtonId>();
-  let slot: number | null = null;
+  let slot: number | null = null, hold: number | null = null;
   for (const t of all) {
     const b = live ? touchButtonAt(t) : null;
     if (b) { on.add(b.id); notePush(b.id); }
-    else if (!live) slot ??= runeSlotAt(t);
+    else if (!live) { slot ??= runeSlotAt(t); hold ??= hotbarSlotAt(t); }
   }
   const rune = (['rune0', 'rune1', 'rune2', 'rune3'] as const).findIndex(id => on.has(id));
   // H: a tap or click on a quick slot of the HUD uses it (touch buttons never sit there)
@@ -69,6 +71,8 @@ export function readControls(): Controls {
       interact: wasPressed('KeyE') || on.has('use'),
       quick: firstPressed(QUICK_KEYS) ?? quickTap, // H: a tap or click on a quick slot uses it
       saved: wasPressed('KeyR'),
+      // the hotbar: X and Z step along it (the touch button steps forward), a click on a slot takes it in hand
+      ...(hold !== null ? { hold } : wasPressed('KeyX') || on.has('hold') ? { cycle: 1 as const } : wasPressed('KeyZ') ? { cycle: -1 as const } : {}),
     },
     ui: {
       up: wasPressed('KeyW', 'ArrowUp'), down: wasPressed('KeyS', 'ArrowDown'),
@@ -76,6 +80,7 @@ export function readControls(): Controls {
       confirm: wasPressed('Enter', 'Space', 'KeyE'), cancel: wasPressed('Escape'),
       tap: all[0] ?? null,
       quick: firstPressed(QUICK_KEYS),
+      bar: wasPressed('KeyX', 'KeyZ'),
     },
     pause: wasPressed('Escape') || on.has('pause'),
     bag: wasPressed('KeyB') || on.has('bag'),

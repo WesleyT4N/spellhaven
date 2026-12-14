@@ -1,13 +1,13 @@
-// The defenses screen: the three things the mage can set down in the town, what each costs, and the way to take
-// one back. The play scene opens it on the defenses key once they are unlocked. It only asks: placing is an `Act`
-// handed to the play scene, and the rules in game/defense.ts decide. A defense goes down just in front of the
-// mage, so the screen closes as soon as one is asked for and the player sees it land. Works by key and by tap.
+// The defenses screen: the three things the mage can make to defend the town, what each costs, and the way to take
+// back one that stands. The play scene opens it on the defenses key once they are unlocked. It only asks: making is
+// an `Act` handed to the play scene, and the rules in game/defense.ts decide. What is made goes in the pack and onto
+// the hotbar; it is set down in the town by holding it and pressing the action key. Works by key and by tap.
 import { assetImage } from '../../engine/assets';
 import { H, view, type Ctx } from '../../engine/gfx';
 import { countItem } from '../../game/bag';
 import { itemRow } from '../../game/data/items';
 import { WARDS } from '../../game/data/wards';
-import { DEFENSE, liftable, placeRefusal } from '../../game/defense';
+import { DEFENSE, liftable, makeRefusal } from '../../game/defense';
 import type { RefuseReason } from '../../game/events';
 import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
@@ -19,8 +19,12 @@ import type { Overlay } from './overlay';
 /** Why a defense cannot be placed, in words. toasts.ts says the same when the rules refuse one. */
 export const PLACE_REFUSED: Partial<Record<RefuseReason, string>> = {
   locked: 'You cannot set defenses yet.', far: 'Defenses can only be set in the town.', busy: 'Not while your hands are full.',
-  full: `No more than ${DEFENSE.maxPlaced} defenses can stand at once.`, items: 'Something is missing from your pack.',
+  full: `No more than ${DEFENSE.maxPlaced} defenses can stand at once.`, items: 'You have none of those. Make one first.',
   spot: 'It cannot stand there. Face some clear ground.', unknown: 'That is not a defense.',
+};
+/** Why a defense cannot be made, in words. */
+export const MAKE_REFUSED: Partial<Record<RefuseReason, string>> = {
+  locked: 'You cannot make defenses yet.', items: 'Something is missing from your pack.', unknown: 'That is not a defense.',
 };
 const ROW_H = 58;
 
@@ -38,10 +42,11 @@ export class DefensesOverlay implements Overlay {
 
   private go(): 'close' | void {
     if (this.selected >= WARDS.length) { this.act({ kind: 'lift' }); return 'close'; }
-    const row = WARDS[this.selected], no = placeRefusal(this.world, row.id);
-    if (no) { this.message = PLACE_REFUSED[no] ?? 'That cannot be done.'; return; }
-    this.act({ kind: 'place', ward: row.id });
-    return 'close';
+    // making one leaves the screen open, to make another: it goes in the pack and onto the hotbar
+    const row = WARDS[this.selected], no = makeRefusal(this.world, row.id);
+    if (no) { this.message = MAKE_REFUSED[no] ?? 'That cannot be done.'; return; }
+    this.act({ kind: 'make', ward: row.id });
+    this.message = `${row.name} made. It is on your hotbar.`;
   }
 
   update(ui: UiInput): 'close' | void {
@@ -87,8 +92,9 @@ export class DefensesOverlay implements Overlay {
     label(c, 'Defenses', b.x + 14, b.y + 22, { size: 24, color: 'cream', outline: true });
     label(c, `${w.defense.placed.length} of ${DEFENSE.maxPlaced} standing`, b.x + b.w - 14, b.y + 20, { align: 'right', color: 'cream', outline: true });
     WARDS.forEach((row, i) => {
-      const box = this.rowBox(i), can = !placeRefusal(w, row.id);
+      const box = this.rowBox(i), can = !makeRefusal(w, row.id);
       label(c, row.name, box.x + 46, box.y + 15, { size: 20, color: can ? 'text' : 'text_muted' });
+      label(c, `Have ${countItem(w.bag, row.id)}`, box.x + box.w - 6, box.y + 15, { align: 'right', color: 'text_muted' });
       c.font = '12px "Jersey 10", monospace';
       wrap(row.about, box.w - 54, t => c.measureText(t).width).slice(0, 2).forEach((line, k) => label(c, line, box.x + 46, box.y + 27 + k * 10, { size: 12, color: 'text_muted' }));
       row.cost.forEach((it, k) => {
@@ -99,8 +105,8 @@ export class DefensesOverlay implements Overlay {
     if (this.rows() > WARDS.length) {
       const box = this.rowBox(WARDS.length), near = liftable(w);
       label(c, 'Take back the one beside you', box.x + 46, box.y + 22, { size: 20 });
-      if (near) label(c, 'One that has not fired gives its materials back.', box.x + 46, box.y + 36, { size: 12, color: 'text_muted' });
+      if (near) label(c, 'One that has not fired goes back in your pack.', box.x + 46, box.y + 36, { size: 12, color: 'text_muted' });
     }
-    label(c, this.message || 'It is set down just in front of you.', b.x + 14, b.y + b.h - 10, { color: 'cream', outline: true });
+    label(c, this.message || 'Make one, hold it on the hotbar, then set it down.', b.x + 14, b.y + b.h - 10, { color: 'cream', outline: true });
   }
 }
