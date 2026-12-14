@@ -111,7 +111,7 @@ export function endDay(world: World, events: GameEvent[], reason: 'slept' | 'pas
   const spot = freeSpot(world, home.start.x, home.start.y);
   m.x = spot.x; m.y = spot.y;
   m.dir = 'south'; m.state = 'idle'; m.t = 0; m.casting = null; m.castSteps = 0;
-  m.vx = 0; m.vy = 0; m.dodgeCd = 0; m.castQueued = false; m.using = null;
+  m.vx = 0; m.vy = 0; m.dodgeCd = 0; m.castQueued = false; m.using = null; m.regen = 0;
   m.hp = m.maxHp;
   m.mana = t.late ? Math.floor(m.maxMana / 2) : m.maxMana;
   world.spells.shots = [];

@@ -31,7 +31,7 @@ import { VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
 import { HIT_FEEL, liveSteps, tierOf } from '../src/game/hitFeel';
-import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, WALK_SPEED } from '../src/game/mage';
+import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
 import { monsterRow, MONSTERS } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
@@ -650,11 +650,12 @@ check('a fireball thrown at a lone monster inside the aim cone and in range hits
 /** A session with XP already earned on some seeds, so the fourth rune is in play in about half the games. */
 const headStart = (w: World, s: number): void => { if (s % 2) w.progress.xp = 30; };
 
-check('mana only goes where the rules say: a cast costs its spell, a fizzle a little, and only food and potions give it back', fc.tuple(seed, session), ([s, steps]) => {
+check('mana only goes where the rules say: a cast costs its spell, a fizzle a little, food and potions give it back, and it trickles back one point at a time', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
   headStart(w, s);
+  let since = MANA_REGEN_STEPS;
   for (const i of steps) {
-    const before = w.mage.mana;
+    const before = w.mage.mana, wasCasting = w.mage.state === 'cast';
     const events = stepWorld(w, i);
     const starts = eventsOf(events, 'cast-start'), fizzles = eventsOf(events, 'spell-fizzled');
     let spent = 0;
@@ -666,8 +667,16 @@ check('mana only goes where the rules say: a cast costs its spell, a fizzle a li
       if (e.reason === 'empty') assert.equal(e.combo.length, 0);
     }
     const restored = eventsOf(events, 'mana-restored').reduce((n, e) => n + e.amount, 0);
-    assert.equal(w.mage.mana, before - spent + restored, `mana moved by ${w.mage.mana - before} with ${spent} spent and ${restored} restored`);
-    assert.ok(Number.isInteger(w.mage.mana));
+    // what is left over is the trickle: a point at most, never during a cast, never sooner than MANA_REGEN_STEPS after the last
+    const trickle = w.mage.mana - (before - spent + restored);
+    assert.ok(trickle === 0 || trickle === 1, `mana moved by ${w.mage.mana - before} with ${spent} spent and ${restored} restored`);
+    since++;
+    if (trickle) {
+      assert.ok(!wasCasting, 'no mana comes back during a cast');
+      assert.ok(since >= MANA_REGEN_STEPS, `two points of mana came back ${since} steps apart`);
+      since = 0;
+    }
+    assert.ok(Number.isInteger(w.mage.mana) && w.mage.mana >= 0 && w.mage.mana <= w.mage.maxMana);
   }
 });
 

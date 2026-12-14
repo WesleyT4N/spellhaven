@@ -2,7 +2,7 @@
 // eating and drinking from the bag and the quick slots, the tower room and its door, and the two screens.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
-import { WALK_SPEED } from '../src/game/mage';
+import { MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
 import { BREWING, brewLeft, brewProgress, canBrew } from '../src/game/alchemy';
 import { TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
@@ -129,12 +129,14 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   assert.deepEqual(refusals(play(w, 'use bread')), ['use:busy']);
   ev = play(w, `wait ${USE_STEPS}`);
   assert.deepEqual(eventsOf(ev, 'item-used').map(e => e.item), ['bread']);
-  assert.deepEqual([w.mage.hp, w.mage.mana, countItem(w.bag, 'bread'), w.mage.state], [42, 22, 1, 'idle']);
+  // (12 from the bread, and the trickle of the steps since: mana comes back by itself, slowly)
+  assert.deepEqual([w.mage.hp, w.mage.mana, countItem(w.bag, 'bread'), w.mage.state], [42, 22 + Math.floor((USE_STEPS + 2) / MANA_REGEN_STEPS), 1, 'idle']);
   // potions: red is health, blue is mana, and neither goes over the top
   play(w, `use potion-red; wait ${USE_STEPS + 1}`);
   assert.equal(w.mage.hp, Math.min(w.mage.maxHp, 92));
+  const manaWas = w.mage.mana;
   play(w, `use potion-blue; wait ${USE_STEPS + 1}`);
-  assert.equal(w.mage.mana, Math.min(w.mage.maxMana, 82));
+  assert.ok(w.mage.mana >= manaWas + 60 && w.mage.mana <= manaWas + 60 + Math.ceil((USE_STEPS + 2) / MANA_REGEN_STEPS), `the blue potion gave 60 mana (${manaWas} to ${w.mage.mana})`);
   assert.deepEqual(refusals(play(w, 'use potion-red')), ['use:items']);
   assert.deepEqual(refusals(play(w, 'use herb')), ['use:unknown']);
   // he can amble while he eats, but only slowly
@@ -178,10 +180,12 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   assert.equal(w.tower.quick[0], 'potion-red');
 }
 
-// ---- mana no longer comes back by itself: food and potions are how
+// ---- mana comes back by itself, but slowly: a potion gives in one gulp what waiting gives in half a minute
 {
   const w = fresh('calm; mana 5; wait 1200');
-  assert.equal(w.mage.mana, 5);
+  assert.equal(w.mage.mana, 5 + 1200 / MANA_REGEN_STEPS);
+  const blue = itemRow('potion-blue')!.use![0].mana!;
+  assert.ok(blue * MANA_REGEN_STEPS >= 20 * STEP_HZ, 'a mana potion is still worth carrying');
 }
 
 // ---- the tower room and its door

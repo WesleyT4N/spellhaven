@@ -20,6 +20,7 @@ import { SPELLS } from '../src/game/data/spells';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { IDLE, type Intent } from '../src/game/intent';
 import { runeKnown } from '../src/game/runes';
+import { MANA_REGEN_STEPS } from '../src/game/mage';
 import { stepWorld } from '../src/game/world';
 import { liveSteps } from '../src/game/hitFeel';
 import { EFFECTS } from '../src/game/fx';
@@ -215,7 +216,7 @@ fc.assert(fc.property(anyJson, fc.array(fc.tuple(fc.nat(), fc.oneof(fc.integer()
   plain.world.mage.mana = 1;
   for (let i = 0; i < RESPAWN_STEPS * 2; i++) { stepWorld(plain.world, { ...IDLE }); tendRange(plain.world, plain.range, { mana: false, respawn: false }); }
   assert.equal(plain.world.areas.town.actors.length, 3);
-  assert.ok(plain.world.mage.mana < 5);
+  assert.ok(plain.world.mage.mana <= 1 + Math.ceil(RESPAWN_STEPS * 2 / MANA_REGEN_STEPS), 'the lab did not refill his mana: only the slow trickle came back');
   // the test ground's World is still a plain save
   assert.deepEqual(JSON.parse(JSON.stringify(w)), w);
 }
