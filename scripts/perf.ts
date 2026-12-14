@@ -1,0 +1,198 @@
+// Measure how fast the real build runs in a headless browser: how long a frame takes, how many canvas calls it
+// makes, how much it allocates, where the time goes, and how long the page takes to open.
+//
+//   npm run build
+//   npm run perf                          every scene on the desktop and the phone profile
+//   npm run perf -- --only town-walk      one scene (a name, or the start of one)
+//   npm run perf -- --profile phone       one profile (desktop, phone)
+//   npm run perf -- --top 12              more lines of "where the time goes"
+//   npm run perf -- --json perf.json      the numbers as a file, to compare two builds
+//
+// Each scene is set up through the dev hook with seed 1, then the game runs on its own clock for a few seconds
+// while the numbers are taken. The phone profile is a phone-shaped screen at three device pixels a pixel with the
+// processor slowed four times, which is about a mid-range phone.
+//
+// What the columns mean:
+//   frame ms     the time one frame's script takes (steps and drawing), then the same with the canvas made to
+//                finish its drawing inside the frame ("+paint"), which is the cost the browser otherwise pays later
+//   calls        canvas calls a frame: pictures drawn / rectangles filled / text drawn
+//   alloc        memory allocated each frame, and garbage collections each second
+//   late         the share of frames that came later than 20 ms after the one before
+//
+// A headless browser draws without a graphics card, so the times are for comparing one build with another on the
+// same machine, not for what a player's device will show.
+import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium, type CDPSession, type Page } from 'playwright';
+
+interface Profile { name: string; width: number; height: number; dpr: number; slow: number }
+const PROFILES: Profile[] = [
+  { name: 'desktop', width: 1280, height: 768, dpr: 1, slow: 1 },
+  { name: 'phone', width: 844, height: 390, dpr: 3, slow: 4 },
+];
+
+interface Scene { name: string; setup: string; /** Keys held while measuring. */ keys?: string[]; title?: boolean; hookCall?: 'bag' }
+const SCENES: Scene[] = [
+  { name: 'title', setup: '', title: true },
+  { name: 'town-stand', setup: 'area town; wait 2' },
+  { name: 'town-walk', setup: 'area town; tp 6 16; wait 2', keys: ['KeyD'] },
+  { name: 'town-dusk', setup: 'area town; clock 19:30; wait 2' },
+  { name: 'town-night-fight', setup: 'area town; day 6; clock 20:59; wait 600' },
+  { name: 'hill', setup: 'area hill; wait 2' },
+  { name: 'forest-walk', setup: 'area forest; wait 2', keys: ['KeyD'] },
+  { name: 'tower', setup: 'area tower; wait 2' },
+  { name: 'town-bag', setup: 'area town; wait 2', hookCall: 'bag' },
+];
+
+/** Runs in the page before the game: counts canvas calls and times every frame. */
+function instrument(): void {
+  const w = window as any;
+  w.hookOf = () => w.spellhaven;
+  const p = { calls: { image: 0, rect: 0, text: 0, other: 0 }, frames: [] as number[], gaps: [] as number[], on: false, flush: false, last: 0 };
+  w.__perf = p;
+  const proto = CanvasRenderingContext2D.prototype as any;
+  const wrap = (name: string, kind: 'image' | 'rect' | 'text' | 'other'): void => {
+    const real = proto[name];
+    proto[name] = function (...a: unknown[]) { if (p.on) p.calls[kind]++; return real.apply(this, a); };
+  };
+  wrap('drawImage', 'image'); wrap('fillRect', 'rect'); wrap('clearRect', 'rect'); wrap('fillText', 'text'); wrap('strokeText', 'text');
+  for (const n of ['getImageData', 'putImageData', 'createRadialGradient', 'createLinearGradient', 'fill', 'stroke']) wrap(n, 'other');
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = cb => raf(now => {
+    if (!p.on) { cb(now); p.last = 0; return; }
+    const t0 = performance.now();
+    cb(now);
+    // reading a pixel back makes the canvas finish everything it was asked to draw
+    if (p.flush) (document.getElementById('game') as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 1, 1);
+    p.frames.push(performance.now() - t0);
+    if (p.last) p.gaps.push(now - p.last);
+    p.last = now;
+  });
+}
+
+declare function hookOf(): any;
+const pct = (xs: number[], q: number): number => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : 0; };
+const mean = (xs: number[]): number => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+
+interface Node { id: number; callFrame: { functionName: string; url: string; lineNumber: number }; selfSize?: number; children?: Node[] }
+interface Result {
+  profile: string; scene: string; frames: number;
+  jsMean: number; jsP95: number; paintMean: number; paintP95: number;
+  image: number; rect: number; text: number; allocKb: number; gcPerSec: number; late: number;
+  top: Array<{ name: string; ms: number }>; topAlloc: Array<{ name: string; kb: number }>;
+}
+
+async function measure(page: Page, ms: number, flush: boolean): Promise<{ frames: number[]; gaps: number[]; calls: { image: number; rect: number; text: number } }> {
+  await page.evaluate(f => { const p = (window as any).__perf; p.frames = []; p.gaps = []; p.calls = { image: 0, rect: 0, text: 0, other: 0 }; p.flush = f; p.last = 0; p.on = true; }, flush);
+  await page.waitForTimeout(ms);
+  return page.evaluate(() => { const p = (window as any).__perf; p.on = false; return { frames: p.frames, gaps: p.gaps, calls: p.calls }; });
+}
+
+async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Scene, ms: number, top: number): Promise<Result> {
+  if (scene.title) await page.evaluate(() => { const r = hookOf(); r.title(); r.manual(false); });
+  else {
+    await page.evaluate(s => { const r = hookOf(); r.reset(1); r.run(s); }, scene.setup);
+    if (scene.hookCall) await page.evaluate(k => hookOf()[k](), scene.hookCall);
+    await page.evaluate(() => hookOf().manual(false));
+  }
+  for (const k of scene.keys ?? []) await page.keyboard.down(k);
+  await page.waitForTimeout(300);
+
+  // 1: script time, where it goes, and what it allocates
+  await cdp.send('HeapProfiler.collectGarbage');
+  await cdp.send('Profiler.start');
+  await cdp.send('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  const a = await measure(page, ms, false);
+  const heap = (await cdp.send('HeapProfiler.stopSampling')).profile.head as Node;
+  const cpu = (await cdp.send('Profiler.stop')).profile;
+  // 2: the same with the canvas made to finish inside the frame
+  const b = await measure(page, ms, true);
+  for (const k of scene.keys ?? []) await page.keyboard.up(k);
+
+  // self time by function
+  const dt = cpu.timeDeltas ?? [], self = new Map<number, number>();
+  (cpu.samples ?? []).forEach((id: number, i: number) => self.set(id, (self.get(id) ?? 0) + (dt[i] ?? 0) / 1000));
+  const by = new Map<string, number>();
+  for (const n of cpu.nodes) {
+    const t = self.get(n.id) ?? 0, f = n.callFrame.functionName || '(anonymous)';
+    if (f === '(idle)' || f === '(root)') continue;
+    by.set(f, (by.get(f) ?? 0) + t);
+  }
+  const n = a.frames.length || 1;
+  const topList = [...by].sort((x, y) => y[1] - x[1]).slice(0, top).map(([name, t]) => ({ name, ms: t / n }));
+  // allocations by function
+  const al = new Map<string, number>();
+  let total = 0;
+  const walk = (x: Node): void => {
+    const f = x.callFrame.functionName || '(anonymous)';
+    al.set(f, (al.get(f) ?? 0) + (x.selfSize ?? 0)); total += x.selfSize ?? 0;
+    x.children?.forEach(walk);
+  };
+  walk(heap);
+  const gcs = (cpu.samples ?? []).reduce((count: number, id: number, i: number, arr: number[]) => {
+    const isGc = (k: number): boolean => cpu.nodes.find((q: any) => q.id === k)?.callFrame.functionName === '(garbage collector)';
+    return count + (isGc(id) && (i === 0 || !isGc(arr[i - 1])) ? 1 : 0);
+  }, 0);
+  return {
+    profile: profile.name, scene: scene.name, frames: a.frames.length,
+    jsMean: mean(a.frames), jsP95: pct(a.frames, 0.95), paintMean: mean(b.frames), paintP95: pct(b.frames, 0.95),
+    image: a.calls.image / n, rect: a.calls.rect / n, text: a.calls.text / n,
+    allocKb: total / n / 1024, gcPerSec: gcs / (ms / 1000), late: a.gaps.filter(g => g > 20).length / (a.gaps.length || 1),
+    top: topList, topAlloc: [...al].sort((x, y) => y[1] - x[1]).slice(0, top).map(([name, s]) => ({ name, kb: s / n / 1024 })),
+  };
+}
+
+const args = process.argv.slice(2);
+const opt = (name: string): string | undefined => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
+const only = opt('--only'), onlyProfile = opt('--profile'), top = Number(opt('--top') ?? 6), json = opt('--json');
+const ms = Number(opt('--ms') ?? 3000), file = resolve(opt('--file') ?? 'dist/index.html');
+if (!existsSync(file)) throw new Error(`${file} is missing: run "npm run build" first`);
+
+const f1 = (x: number): string => x.toFixed(x < 10 ? 2 : 1);
+const results: Result[] = [], loads: Array<{ profile: string; loadMs: number; bytes: number }> = [];
+const bytes = statSync(file).size;
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+try {
+  for (const profile of PROFILES.filter(p => !onlyProfile || p.name === onlyProfile)) {
+    const context = await browser.newContext({ viewport: { width: profile.width, height: profile.height }, deviceScaleFactor: profile.dpr });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    // tsx wraps named functions in a helper the page does not have
+    await page.addInitScript('globalThis.__name = f => f');
+    await page.addInitScript(instrument);
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+    await cdp.send('HeapProfiler.enable');
+    if (profile.slow > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: profile.slow });
+    // opening the page: from the start of the load to the first frame the game could draw
+    await cdp.send('Profiler.start');
+    await page.goto(pathToFileURL(file).href);
+    await page.waitForFunction(() => 'spellhaven' in window, undefined, { timeout: 60000 });
+    const loadMs = await page.evaluate(() => performance.now());
+    const boot = (await cdp.send('Profiler.stop')).profile;
+    const bdt = boot.timeDeltas ?? [], bself = new Map<number, number>();
+    (boot.samples ?? []).forEach((id: number, i: number) => bself.set(id, (bself.get(id) ?? 0) + (bdt[i] ?? 0) / 1000));
+    const bootBy = new Map<string, number>();
+    for (const n of boot.nodes) { const f = n.callFrame.functionName || '(anonymous)'; if (f !== '(idle)' && f !== '(root)') bootBy.set(f, (bootBy.get(f) ?? 0) + (bself.get(n.id) ?? 0)); }
+    loads.push({ profile: profile.name, loadMs, bytes });
+    console.log(`\n== ${profile.name}: ${profile.width}x${profile.height} at ${profile.dpr}x, processor slowed ${profile.slow}x ==`);
+    console.log(`page: ${(bytes / 1024 / 1024).toFixed(2)} MB`);
+    console.log(`page open to first frame: ${loadMs.toFixed(0)} ms. Where the time went: ${[...bootBy].sort((x, y) => y[1] - x[1]).slice(0, top).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')}`);
+    console.log('scene              frame ms mean/p95   +paint mean/p95   calls img/rect/text   alloc KB/frame  GC/s   late');
+    for (const scene of SCENES.filter(s => !only || s.name.startsWith(only))) {
+      const r = await runScene(page, cdp, profile, scene, ms, top);
+      results.push(r);
+      console.log(`${r.scene.padEnd(18)} ${`${f1(r.jsMean)} / ${f1(r.jsP95)}`.padEnd(19)} ${`${f1(r.paintMean)} / ${f1(r.paintP95)}`.padEnd(17)} ${`${r.image.toFixed(0)} / ${r.rect.toFixed(0)} / ${r.text.toFixed(0)}`.padEnd(21)} ${r.allocKb.toFixed(1).padEnd(15)} ${r.gcPerSec.toFixed(1).padEnd(6)} ${(r.late * 100).toFixed(0)}%`);
+      console.log(`    time, ms a frame: ${r.top.map(t => `${t.name} ${t.ms.toFixed(2)}`).join(', ')}`);
+      console.log(`    allocations, KB a frame: ${r.topAlloc.map(t => `${t.name} ${t.kb.toFixed(1)}`).join(', ')}`);
+    }
+    if (errors.length) { console.error(`page errors:\n${errors.join('\n')}`); process.exitCode = 1; }
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
+if (json) { writeFileSync(json, JSON.stringify({ loads, results }, null, 1)); console.log(`\nsaved ${json}`); }
