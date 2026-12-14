@@ -78,6 +78,22 @@ try {
   await game.run('labview t=6');
   assert.equal((await stage()).hash, before.hash, 'undoing brings the picture back');
 
+  // the ink outline: sprites are shown inked, as the game draws them; switching it off shows the plain files,
+  // and a change to assets/ink.json re-inks them on the spot
+  await game.run('lab sprites props/well.png; labview zoom=4 bg=light');
+  const inked = (await stage()).hash;
+  await game.run('labview ink=false');
+  const plain = (await stage()).hash;
+  assert.notEqual(plain, inked, 'the outline is drawn on a sprite');
+  await game.run('labview ink=true');
+  assert.equal((await stage()).hash, inked);
+  await game.run('labset ink.json corners false');
+  assert.notEqual((await stage()).hash, inked, 'a lighter line when corners are off');
+  assert.notEqual((await stage()).hash, plain);
+  await game.run('labset ink.json corners true');
+  assert.equal((await stage()).hash, inked);
+  assert.deepEqual(await lab(l => l.dirty()), {});
+
   // the test ground: the real game beside the panels, with its own World; a spell button casts through the rune keys
   const under = await (async () => { await game.page.keyboard.press('F2'); const n = await game.hook(r => r.world.step); await game.page.keyboard.press('F2'); return n; })();
   await game.run('lab play; labview paused=false; labstep 3');
