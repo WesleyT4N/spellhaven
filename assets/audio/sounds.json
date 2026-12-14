@@ -29,7 +29,7 @@
   "talk": { "file": "audio/sfx/talk.mp3", "volume": 0.4 },
   "ui-open": { "file": "audio/sfx/ui-open.mp3", "volume": 0.5 },
   "ui-close": { "file": "audio/sfx/ui-open.mp3", "volume": 0.5, "rate": 0.8 },
-  "ui-move": { "file": "audio/sfx/ui-move.mp3", "volume": 0.5 },
+  "ui-move": { "file": "audio/sfx/ui-move.mp3", "volume": 0.4 },
   "ui-select": { "file": "audio/sfx/ui-select.mp3", "volume": 0.5 },
-  "ui-confirm": { "file": "audio/sfx/ui-confirm.mp3", "volume": 0.5 }
+  "ui-confirm": { "file": "audio/sfx/ui-select.mp3", "volume": 0.5, "rate": 1.2 }
 }
