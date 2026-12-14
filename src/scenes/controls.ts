@@ -4,9 +4,9 @@
 // keys come from settings.ts, which the options menu changes.
 import { moveAxis, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
 import type { Intent } from '../game/intent';
-import { hotbarSlotAt, quickSlotAt, runeSlotAt } from './hud';
+import { tapTarget } from './layout';
 import { actionOf, keysFor, SLOT_KEYS, slotKeyFree, type ActionId } from './settings';
-import { notePush, touchButtonAt, touchStep, type TouchButtonId } from './touch';
+import { notePush, touchStep, type TouchButtonId } from './touch';
 
 /** What a menu sees in one step. */
 export interface UiInput {
@@ -70,21 +70,21 @@ export function readControls(state: TouchState = { use: false, clear: false }): 
   touchStep();
   // once a touch has been seen the touch buttons are on screen, and a tap on one presses it. Without them, a
   // click on a slot of the rune bar presses that rune. A tap or click on a hotbar slot takes it in hand either way.
-  const live = touchActive(), all = taps();
+  const all = taps(), screen = { touch: touchActive(), clear: state.clear };
   const on = new Set<TouchButtonId>();
-  let slot: number | null = null, hold: number | null = null;
+  let slot: number | null = null, hold: number | null = null, quickTap: number | null = null;
+  // what each tap landed on is layout.ts's to say; the first tap on a bar wins it
   for (const t of all) {
-    const b = live ? touchButtonAt(t) : null;
-    // (a button that is not on screen takes no touch)
-    if (b && (b.id !== 'clear' || state.clear)) { on.add(b.id); notePush(b.id); }
-    else { if (!live) slot ??= runeSlotAt(t); hold ??= hotbarSlotAt(t); }
+    const hit = tapTarget(t, screen);
+    if (hit?.on === 'button') { on.add(hit.id); notePush(hit.id); }
+    else if (hit?.on === 'rune') slot ??= hit.slot;
+    else if (hit?.on === 'hotbar') hold ??= hit.slot;
+    else if (hit?.on === 'quick') quickTap ??= hit.slot;
   }
   // the number row takes a hotbar slot in hand: 1 is the first. A number the player has given to an action does that instead
   hold ??= firstSlotKey();
   const turn = wheelTurn();
   const rune = (['rune0', 'rune1', 'rune2', 'rune3'] as const).findIndex(id => on.has(id));
-  // H: a tap or click on a quick slot of the HUD uses it (touch buttons never sit there)
-  const quickTap = all.map(quickSlotAt).find(q => q !== null) ?? null;
   return {
     intent: {
       x: axis.x, y: axis.y,

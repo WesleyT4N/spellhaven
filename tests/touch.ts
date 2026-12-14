@@ -9,7 +9,7 @@ import { play } from '../src/dev/script';
 import { BAR_SLOTS } from '../src/game/bag';
 import { useHint } from '../src/game/useHint';
 import { newWorld } from '../src/game/world';
-import { hotbarPlace, hotbarSlot, hotbarSlotAt } from '../src/scenes/hud';
+import { hotbarPlace, hotbarSlot, hotbarSlotAt, quickSlot, runeSlot, tapTarget } from '../src/scenes/layout';
 import { clearShown, mainButtonUse, touchButtonAt, touchButtons, TOUCH_SLOP, USE_NAME } from '../src/scenes/touch';
 
 for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
@@ -49,8 +49,28 @@ for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
       assert.equal(touchButtonAt(p), null, `hotbar slot ${i} is under a button on a ${view.w} wide screen`);
     }
   }
+  // what a tap means, with the touch buttons on screen: every button's middle is that button, every bar slot is
+  // itself (so no button's reach covers a slot), a rune slot of the bar is not pressed (the rune buttons do that),
+  // and the clear button takes a touch only while it is shown
+  const mid = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  const corners = (r: { x: number; y: number; w: number; h: number }) => [{ x: r.x, y: r.y }, { x: r.x + r.w - 1, y: r.y + r.h - 1 }, mid(r)];
+  const touch = { touch: true, clear: true };
+  for (const b of all) assert.deepEqual(tapTarget(b, touch), { on: 'button', id: b.id }, where(b.id));
+  for (let i = 0; i < BAR_SLOTS; i++) for (const p of corners(hotbarSlot(i))) assert.deepEqual(tapTarget(p, touch), { on: 'hotbar', slot: i }, `hotbar slot ${i} on a ${view.w} wide screen`);
+  for (let i = 0; i < 2; i++) for (const p of corners(quickSlot(i))) assert.deepEqual(tapTarget(p, touch), { on: 'quick', slot: i }, `quick slot ${i} on a ${view.w} wide screen`);
+  for (let i = 0; i < RUNES.length; i++) assert.notEqual(tapTarget(mid(runeSlot(i)), touch)?.on, 'rune');
+  const clear = all.find(b => b.id === 'clear')!;
+  assert.notEqual(tapTarget(clear, { touch: true, clear: false })?.on, 'button', 'a clear button that is not shown takes no touch');
+  assert.equal(tapTarget({ x: 40, y: H - 120 }, touch), null, 'bare ground');
   setTouchSeen(false);
   assert.equal(hotbarPlace().gap, 3);
+  // and with a mouse: no touch buttons, so the rune bar's slots are clicked, and each bar's slots are their own
+  const mouse = { touch: false, clear: false };
+  for (const b of all) assert.notEqual(tapTarget(b, mouse)?.on, 'button', 'no touch buttons without a touch');
+  for (let i = 0; i < RUNES.length; i++) for (const p of corners(runeSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'rune', slot: i });
+  for (let i = 0; i < BAR_SLOTS; i++) for (const p of corners(hotbarSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'hotbar', slot: i });
+  for (let i = 0; i < 2; i++) for (const p of corners(quickSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'quick', slot: i });
+  assert.equal(tapTarget({ x: view.w / 2, y: H / 2 }, mouse), null);
 }
 setView(5 / 3);
 

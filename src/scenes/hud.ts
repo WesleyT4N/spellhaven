@@ -12,54 +12,15 @@ import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { drawTracker, drawTrackerText } from './requestView';
 import { hintFor, walkHint, type ActionId, slotKeyFree } from './settings';
+import { BAR, BAR_Y, hotbarSlot, QUICK, quickSlot, RUNE_Y, runeSlot } from './layout';
 import { clearShown, isPushed, mainButtonUse, touchButtons, USE_NAME, type TouchButton } from './touch';
 import { bar, icon, iconCentred, kit, label, panel } from './ui';
 
-/**
- * Where the hotbar sits: bottom middle, under the rune bar. With touch buttons on screen it is in the same place
- * and its slots are tapped. On a narrow screen it would run under the dodge button, so there it closes up and
- * slides left to stay clear of the buttons (tests/touch.ts).
- */
-const BAR = 30, BAR_Y = H - 38;
-/** The left edge of the hotbar and the gap between its slots. */
-export function hotbarPlace(): { x: number; gap: number } {
-  const width = (gap: number): number => BAR_SLOTS * (BAR + gap) - gap;
-  const centred = Math.round(view.w / 2) - Math.floor(width(3) / 2);
-  if (!touchActive()) return { x: centred, gap: 3 };
-  // the furthest left a touch button reaches, with its slop and a little air
-  const edge = Math.min(...touchButtons().filter(b => b.y + b.hit > BAR_Y).map(b => b.x - b.hit)) - 4;
-  const gap = centred + width(3) > edge && width(3) > edge - 114 ? 1 : 3;
-  return { x: Math.min(centred, edge - width(gap)), gap };
-}
-const barX = (i: number): number => { const p = hotbarPlace(); return p.x + i * (BAR + p.gap); };
-/** The box of hotbar slot i, for tests. */
-export const hotbarSlot = (i: number): { x: number; y: number; w: number; h: number } => ({ x: barX(i), y: BAR_Y, w: BAR, h: BAR });
-/** Which hotbar slot a point of the screen is on, or null. controls.ts uses it so a click takes that slot in hand. */
-export function hotbarSlotAt(p: { x: number; y: number }): number | null {
-  for (let i = 0; i < BAR_SLOTS; i++) if (p.x >= barX(i) && p.x < barX(i) + BAR && p.y >= BAR_Y && p.y < BAR_Y + BAR) return i;
-  return null;
-}
 /** What the action button says for the item in hand. */
 const ACTION_NAME = { cast: 'Cast', place: 'Place', eat: 'Eat', drink: 'Drink' } as const;
 
-/** Where the rune bar sits: four slots, bottom middle, above the hotbar. It shows while the staff is in hand. */
-const SLOT_GAP = 40;
-const slotX = (i: number): number => Math.round(view.w / 2) - (RUNES.length * SLOT_GAP - 6) / 2 + i * SLOT_GAP;
-const SLOT_Y = H - 80;
-/** Which rune slot a point of the screen is on (0 to 3), or null. controls.ts uses it so a tap or click presses a rune. */
-export function runeSlotAt(p: { x: number; y: number }): number | null {
-  const i = RUNES.findIndex((_, k) => p.x >= slotX(k) && p.x < slotX(k) + 34 && p.y >= SLOT_Y && p.y < SLOT_Y + 34);
-  return i < 0 ? null : i;
-}
-
-/** The two quick-item slots, under the health and mana bars (stream H). */
-const QUICK = 30;
-const quickBox = (i: number): { x: number; y: number } => ({ x: 70 + i * (QUICK + 4), y: 54 });
-/** Which quick slot a point of the screen is on (0 or 1), or null. controls.ts uses it so a tap or click uses that slot. */
-export function quickSlotAt(p: { x: number; y: number }): number | null {
-  for (let i = 0; i < 2; i++) { const b = quickBox(i); if (p.x >= b.x && p.x < b.x + QUICK && p.y >= b.y && p.y < b.y + QUICK) return i; }
-  return null;
-}
+// Where the bars sit is layout.ts's to say; these are short names for drawing at those places.
+const barX = (i: number): number => hotbarSlot(i).x, slotX = (i: number): number => runeSlot(i).x, quickBox = quickSlot, SLOT_Y = RUNE_Y;
 /** "2:10" for 130 game minutes. */
 const hoursText = (minutes: number): string => `${Math.floor(minutes / 60)}:${String(Math.ceil(minutes) % 60).padStart(2, '0')}`;
 
