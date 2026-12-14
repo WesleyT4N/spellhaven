@@ -856,7 +856,7 @@ flowchart TD
 
 ## Ink outlines
 
-Characters, monsters, props and plants are drawn with a dark outline around their outside edge, on top of the line the art already has: thin and near black on characters and monsters, thin and tinted to each sprite on scenery. It is looks only, and it is not painted into the files: the game inks each sprite once at boot, so new art gets the same line with no work and the line can be changed for everything at once.
+Characters, monsters, props and plants are drawn with a dark outline around their outside edge, on top of the line the art already has. The added line is thin and tinted: a dark shade of each sprite's own colours. It is looks only, and it is not painted into the files: the game inks each sprite once at boot, so new art gets the same line with no work and the line can be changed for everything at once.
 
 ```mermaid
 flowchart LR
@@ -870,12 +870,12 @@ flowchart LR
   gfx --> play["play scene, shadows, hit flash, talk portrait"]
 ```
 
-- `assets/ink.json` says what is inked and how. `folders` (`characters/`, `villagers/`, `monsters/`, `props/`, `plants/`) and `skip` (`props/tower-room.png`, which is a whole room) pick the images; tiles, effects and the UI are not inked. The line is `color`, `corners` (true also inks pixels that touch the art only at a corner, a rounder and heavier line; off) and `tint`. A tint of 0 is the flat colour. A tint of 1 makes each ink pixel a dark shade of the art within three pixels of it, leaving out pixels that are already dark line, so a bush gets a deep green line and a roof a deep red one.
-- `styles` changes the line for paths that start with a prefix, and the longest prefix wins (`inkStyle`). Today `props/` and `plants/` have a tint of 1 and everything else keeps the flat near-black, so characters and monsters stay crisp against the scenery. One sprite can have its own line the same way (`"props/tower.png": { "corners": true }`).
+- `assets/ink.json` says what is inked and how. `folders` (`characters/`, `villagers/`, `monsters/`, `props/`, `plants/`) and `skip` (`props/tower-room.png`, which is a whole room) pick the images; tiles, effects and the UI are not inked. The line is `color`, `corners` (true also inks pixels that touch the art only at a corner, a rounder and heavier line; off) and `tint`. A tint of 0 is the flat colour. A tint of 1, which is what everything has, makes each ink pixel a dark shade of the art within three pixels of it, leaving out pixels that are already dark line, so the mage's robe gets a deep blue line, a bush a deep green one and a roof a deep red one. Where the art beside it is all dark line already, the ink is the flat colour.
+- An optional `styles` object changes the line for paths that start with a prefix, and the longest prefix wins (`inkStyle`): `"monsters/": { "tint": 0 }` would give monsters a flat black line, `"props/tower.png": { "corners": true }` one sprite a heavier one. Nothing uses it today.
 - `inkImages` keeps each inked copy with a one-pixel clear border, so a sprite trimmed to its pixels (the buildings) still gets its whole outline. `sprite` draws the copy one pixel up and left, so the art lands where it always did and the outline falls just outside the sprite's box. Nothing about feet points, collision or layout changes.
 - `cell` draws the same cell of the inked sheet. A frame's outline stays inside its own cell as long as the frame leaves one clear pixel around itself, which every character sheet does and `tests/ink.ts` checks, so no outline is cut off or shows in the next frame.
 - Everything that draws through `sprite` and `cell` gets the outline, so a character's ground shadow and white hit flash are those of the inked sprite. Code that reads `assetImage` (effects, UI) gets the plain file.
-- `setInk(false)` turns the copies off (the asset lab's before and after). The colour and the two line styles are Claude's picks.
+- `setInk(false)` turns the copies off (the asset lab's before and after). Wes picked the thin tinted line from four options; the base colour and how dark the tint is are Claude's picks.
 
 ## Sound
 
@@ -942,7 +942,7 @@ The systems still to be built each have a file, a slot in the World and a line i
 | Requests and rewards (in, see [its section](#requests)) | `requests.ts` (`world.requests`), `stepRequests`, which runs after everything it watches | `data/requests.ts` | A new request is a row. A prop it changes needs `stages`; something a later system does for a request reports it with `noteDeed` |
 | Alchemy, repair and store (in, see [its section](#the-store-the-alchemy-bench-and-eating)) | `tower.ts` (`world.tower`), `stepTower`, with `store.ts`, `alchemy.ts` and `consume.ts` | `data/recipes.ts`, `data/repairs.ts`, `data/items.ts` | A new thing a menu can ask for is one more `Act` in `intent.ts` and one case in `stepTower`. A new food or potion is an item row with `consume` and `use`. Brewing is timed by `gameMinutes(world)`, so it follows whatever moves `world.time` |
 | Defense night | `defense.ts` (`world.defense`), `stepDefense` | `data/wards.ts` | A ward lands effects through `landEffect` |
-| Ink outlines | None | | `assets/ink.json`: a new folder of sprites goes in `folders` (and in `styles` if it should not get the characters' line), a picture that is not a sprite in `skip`. A new sheet keeps one clear pixel around each frame |
+| Ink outlines | None | | `assets/ink.json`: a new folder of sprites goes in `folders` a picture that is not a sprite in `skip`. A new sheet keeps one clear pixel around each frame |
 | Ground shadows | None: `PlayScene.drawShadows` reads `world.time.minutes` and the area | | `scenes/shadows.ts`: a flat prop goes in `FLAT`, a roofed area in `ROOFED`, and a new kind of character needs one `cast` line in `drawShadows` |
 | Touch controls | None | | `scenes/touch.ts`, `scenes/controls.ts`, `scenes/hud.ts`, `engine/input.ts` |
 
@@ -1011,7 +1011,7 @@ flowchart LR
 - An effect can be played with the mage standing in (feet or staff tip on the anchor), flipped, turned, slowed, stepped a frame at a time, and with other effects playing along in step (the cast circle's two layers). Marks show the anchor, the feet point and the frame box.
 - The settings panel is built from the entry's own fields: every number, switch and text gets an input. A field another stream adds (a scale, a volume) appears with no change here. A tweak is written into the object the game already holds, so it also shows in play until the page reloads. A tweak that makes an effect's layout run off its sheet is called out.
 - Saving: under `npm run dev`, "Save to file" posts the whole JSON file to `/__lab/save` and `scripts/labSave.ts` rewrites it in the layout it already had, so the diff is the tweak. The endpoint writes only JSON files that already exist under `assets/`. A built page has no server, so there the button is off and "Copy JSON" gives the file's text.
-- The view controls of every tab but Sounds have an Ink row: `outline` shows sprites and clips with their [ink outline](#ink-outlines), as the game draws them, or as the plain files; `heavy` and the colour box change `assets/ink.json` and re-ink everything at once, and Save writes that file. `labview ink=false` does the first from a drive script, and `labset ink.json styles.props/.tint 0` reaches the rest.
+- The view controls of every tab but Sounds have an Ink row: `outline` shows sprites and clips with their [ink outline](#ink-outlines), as the game draws them, or as the plain files; `heavy` and the colour box change `assets/ink.json` and re-ink everything at once, and Save writes that file. `labview ink=false` does the first from a drive script, and `labset ink.json tint 0` reaches the rest.
 - The Sounds tab lists the rows of `audio/sounds.json` and `audio/music.json` and plays a file with a plain `Audio` element at the `volume` and `rate` its row gives it, not through `engine/audio.ts`, so a track's loop points are not heard there.
 - What is not editable: anything kept in code and not in a JSON asset (the one-frame villagers' and monsters' feet point in `play.ts`, the content tables in `src/game/data/`), and colours or scale, which no asset has a field for.
 - `window.runesteadLab` is the lab's hook: `open(tab, entry)`, `close()`, `isOpen()`, `list(tab)`, `step(n)`, `view({...})`, `set(file, path, value)`, `dirty()`, `save(file)`, `state()`, and for the test ground `cast(spell)`, `world` and `log()`.
