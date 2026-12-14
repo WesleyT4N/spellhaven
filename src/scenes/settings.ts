@@ -30,7 +30,7 @@ export type ActionId = typeof ACTIONS[number]['id'];
 export const FIXED_KEYS: readonly string[] = ['Escape', 'Backquote', 'F2'];
 
 export const VOLUMES = [
-  { id: 'master', name: 'Volume' },
+  { id: 'master', name: 'Master volume' },
   { id: 'music', name: 'Music' },
   { id: 'sfx', name: 'Sounds' },
 ] as const;
