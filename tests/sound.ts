@@ -206,6 +206,8 @@ for (const [name, v] of Object.entries(VOICES)) {
   assert.ok(v.volume > 0 && v.volume <= 0.5 && v.rate > 0.5 && v.rate < 2 && v.spread >= 0 && v.spread < 0.3 && v.every >= 2, `${name} numbers`);
 }
 assert.ok(VOICES.default);
+// the women's voices are higher than the men's: Maren and Isolde speak with sets of their own
+for (const who of ['maren', 'isolde']) assert.ok(/voice\/(soft|clear)-/.test(voiceFor(who).files[0]), `${who} has a woman's voice`);
 assert.equal(voiceFor('nobody'), VOICES.default);
 for (const v of VILLAGERS) assert.ok(VOICES[v.id], `${v.name} has a voice`);
 assert.equal(new Set(VILLAGERS.map(v => `${voiceFor(v.id).files[0]} ${voiceFor(v.id).rate}`)).size, VILLAGERS.length, 'no two villagers sound alike');

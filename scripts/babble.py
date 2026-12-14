@@ -11,8 +11,12 @@ mouth is (formants higher or lower), in how bright the tone is and in how rough 
 
     warm    a mid, round voice             reedy   a thin, nasal one
     gruff   a low, rough, older one        bright  a small, light, young one
+    soft    a woman's, gentle and breathy  clear   a woman's, firmer and cleaner
 
-That is 20 files in assets/audio/sfx/voice/, <voice>-<vowel>.mp3. assets/audio/voices.json says which villager
+A woman's voice here is a higher pitch (around 215 to 230 Hz against 110 to 185), a smaller mouth (every formant
+about a sixth higher) and, for `soft`, some breath: a little noise shaped by the same mouth.
+
+That is 30 files in assets/audio/sfx/voice/, <voice>-<vowel>.mp3. assets/audio/voices.json says which villager
 uses which voice, and how high and how fast; the game picks a vowel per letter (src/scenes/sound.ts).
 Needs ffmpeg and numpy.
 """
@@ -38,12 +42,14 @@ VOWELS = {
 SHUT = (250, 800, 2200)
 
 # pitch in Hz; mouth scales the formants; tilt is how fast overtones fade (bigger is duller);
-# rough is how much the pitch wavers; nasal adds a fixed resonance and thins the vowel.
+# rough is how much the pitch wavers; nasal adds a fixed resonance and thins the vowel; breath mixes in air.
 VOICES = {
     "warm": {"pitch": 185, "mouth": 1.0, "tilt": 1.5, "rough": 0.0, "nasal": 0.0},
     "gruff": {"pitch": 112, "mouth": 0.9, "tilt": 1.25, "rough": 0.035, "nasal": 0.0},
     "reedy": {"pitch": 150, "mouth": 1.05, "tilt": 1.1, "rough": 0.008, "nasal": 0.6},
     "bright": {"pitch": 262, "mouth": 1.18, "tilt": 1.6, "rough": 0.0, "nasal": 0.0},
+    "soft": {"pitch": 215, "mouth": 1.17, "tilt": 1.75, "rough": 0.0, "nasal": 0.0, "breath": 0.22},
+    "clear": {"pitch": 232, "mouth": 1.15, "tilt": 1.5, "rough": 0.0, "nasal": 0.0, "breath": 0.08},
 }
 
 
@@ -80,6 +86,12 @@ def syllable(voice: dict, vowel: tuple, seed: int) -> np.ndarray:
     # a rough voice also crackles: every other pulse a little weaker
     if voice["rough"] > 0.02:
         y *= 1 - 0.25 * (0.5 + 0.5 * np.sign(np.sin(phase / 2)))
+    # breath: noise through the open mouth, as loud as `breath` says beside the voice
+    if voice.get("breath"):
+        air = np.fft.rfft(rng.standard_normal(n))
+        hz = np.fft.rfftfreq(n, 1 / RATE)
+        air = np.fft.irfft(air * resonance(hz, vowel, voice["mouth"], 0.0) * (hz > 300), n)
+        y += air * (voice["breath"] * np.sqrt(np.mean(y ** 2)) / np.sqrt(np.mean(air ** 2)))
     # loudness: quick in, a short hold, then away
     env = np.minimum(1, t / 0.012) * np.where(t < 0.05, 1.0, np.exp(-(t - 0.05) / 0.022))
     y *= env

@@ -121,7 +121,7 @@ try {
   assert.equal(await game.hook(r => r.overlays()), 1);
   await game.run('wait 30; shot talk');
   // the line is babbled in Maren's voice as it types out
-  const spoken = (await game.hook(r => r.audio())).log.filter((e: { path: string }) => e.path.startsWith('audio/sfx/voice/warm-'));
+  const spoken = (await game.hook(r => r.audio())).log.filter((e: { path: string }) => e.path.startsWith('audio/sfx/voice/soft-'));
   assert.ok(spoken.length >= 4, 'Maren is heard saying her line');
   await game.run('ui confirm');
   assert.equal(await game.hook(r => r.overlays()), 1, 'the first confirm shows the whole line');
