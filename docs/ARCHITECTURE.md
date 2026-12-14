@@ -734,17 +734,17 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Input | Keyboard | Touch |
 | --- | --- | --- |
 | Walk | WASD or arrow keys | Drag on the left half: the stick snaps to 8 directions |
-| Runes | J, K, L and ; (fire, water, earth, wind): the right hand's resting keys, so the left hand stays on WASD. The number keys are not used. Or click a slot of the rune bar | The four round rune buttons around Cast. One turns yellow while its rune is in the combination, and is grey while its rune is locked |
-| Cast the runes pressed | Space | The red Cast button. The spell goes the way the mage faces |
+| Runes | U, I, O and P (fire, water, earth, wind): under the right hand, so the left hand stays on WASD. The number keys are not used. Or click a slot of the rune bar | The four round rune buttons around Cast. One turns yellow while its rune is in the combination, and is grey while its rune is locked |
+| Cast the runes pressed | K, or Space | The red Cast button. The spell goes the way the mage faces |
 | Dodge step | Shift (either) | The blue Dodge button |
-| Interact: talk to a villager, use a prop (the board in the square opens the request board, the stall the store, the bench in the tower its screen, the bed asks whether to sleep), pick a plant | E | The green Use button |
+| Interact: talk to a villager, use a prop (the board in the square opens the request board, the stall the store, the bench in the tower its screen, the bed asks whether to sleep), pick a plant | J, or E | The green Use button |
 | Grimoire | G opens and shuts it | The book button, top right, opens and shuts it (Close can be tapped too) |
 | Bag screen | B, and B or Esc to close it | The bag button, top right, opens and shuts it (tapping outside it closes it too) |
 | Request log | R opens and shuts it | The note button, top right, opens and shuts it (tapping outside it closes it too). The clock, and the HUD's list of taken requests under it, move down under the menu buttons |
 | Pause | Esc | The pause button, top right |
 | Quick items: eat or drink what is in the slot | Q and F, or click a slot under the bars | Tap a slot under the bars |
 | Saved combination | No key. `Intent.saved` is read by nothing | Not in yet |
-| In a menu | WASD or arrows, Enter or Space or E to confirm, Esc to go back | Tap |
+| In a menu | WASD or arrows, Enter or Space or E or J or K to confirm, Esc to go back | Tap |
 | Mute and unmute | M | Not in yet |
 | Dev overlay (dev build) | ` | |
 | Asset lab (dev build) | F2 opens it and goes back to the game | |

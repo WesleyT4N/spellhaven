@@ -139,14 +139,14 @@ try {
   await game.page.keyboard.up('ShiftLeft');
   await game.page.waitForFunction(() => (window as any).runestead.world.mage.state !== 'dodge', undefined, { timeout: 5000 });
   assert.ok(await game.hook(r => r.world.mage.x) > walked.x, 'he dodged the way he faced');
-  // a rune by key, a second by clicking its slot in the HUD, then Space casts what the two make; G is the grimoire
-  await game.page.keyboard.press('KeyK');
+  // a rune by key, a second by clicking its slot in the HUD, then K casts what the two make; G is the grimoire
+  await game.page.keyboard.press('KeyI');
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water', undefined, { timeout: 5000 });
   const box = (await game.page.locator('#game').boundingBox())!;
   const scale = box.height / 384;
   await game.page.mouse.click(box.x + (w / 2 - 77 + 2 * 40 + 17) * scale, box.y + (384 - 62 + 17) * scale);
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water,earth', undefined, { timeout: 5000 });
-  await game.page.keyboard.press('Space');
+  await game.page.keyboard.press('KeyK');
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.known.includes('heal'), undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });

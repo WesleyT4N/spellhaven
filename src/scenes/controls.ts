@@ -37,9 +37,10 @@ export interface Controls {
   requests?: boolean;
 }
 
-// the runes sit under the right hand's resting fingers (J K L ;), so the left hand never leaves WASD to build a
-// combination. The number keys are left free. Keep RUNE_KEY_LABELS in hud.ts in step.
-const RUNE_KEYS = ['KeyJ', 'KeyK', 'KeyL', 'Semicolon'];
+// the runes sit under the right hand (U I O P) with cast (K) and interact (J) on the row below, so the left hand
+// never leaves WASD to build a combination. Space and E still cast and interact. The number keys are left free.
+// Keep RUNE_KEY_LABELS and PLAY_KEYS in hud.ts in step.
+const RUNE_KEYS = ['KeyU', 'KeyI', 'KeyO', 'KeyP'];
 const QUICK_KEYS = ['KeyQ', 'KeyF'];
 const firstPressed = (keys: string[]): number | null => { const i = keys.findIndex(k => wasPressed(k)); return i < 0 ? null : i; };
 
@@ -63,17 +64,17 @@ export function readControls(): Controls {
   return {
     intent: {
       x: axis.x, y: axis.y,
-      cast: wasPressed('Space') || on.has('cast'),
+      cast: wasPressed('KeyK', 'Space') || on.has('cast'),
       dodge: wasPressed('ShiftLeft', 'ShiftRight') || on.has('dodge'),
       rune: firstPressed(RUNE_KEYS) ?? (rune < 0 ? slot : rune),
-      interact: wasPressed('KeyE') || on.has('use'),
+      interact: wasPressed('KeyJ', 'KeyE') || on.has('use'),
       quick: firstPressed(QUICK_KEYS) ?? quickTap, // H: a tap or click on a quick slot uses it
       saved: false, // no key: nothing reads it, and R opens the request log
     },
     ui: {
       up: wasPressed('KeyW', 'ArrowUp'), down: wasPressed('KeyS', 'ArrowDown'),
       left: wasPressed('KeyA', 'ArrowLeft'), right: wasPressed('KeyD', 'ArrowRight'),
-      confirm: wasPressed('Enter', 'Space', 'KeyE'), cancel: wasPressed('Escape'),
+      confirm: wasPressed('Enter', 'Space', 'KeyE', 'KeyJ', 'KeyK'), cancel: wasPressed('Escape'),
       tap: all[0] ?? null,
       quick: firstPressed(QUICK_KEYS),
     },

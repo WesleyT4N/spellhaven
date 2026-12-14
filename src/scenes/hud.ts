@@ -69,7 +69,7 @@ function drawPurseText(c: Ctx, world: World): void {
 /** The menu buttons, bottom right with a keyboard: the symbol of each menu and the key that opens it. They are
  *  the same three sprites the touch controls use for their menu buttons. Keep the keys in step with controls.ts. */
 /** The key written on each slot of the rune bar. Keep in step with RUNE_KEYS in controls.ts. */
-const RUNE_KEY_LABELS = ['J', 'K', 'L', ';'];
+const RUNE_KEY_LABELS = ['U', 'I', 'O', 'P'];
 const MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
   { sprite: 'touch_book', key: 'G' }, { sprite: 'touch_bag', key: 'B' }, { sprite: 'touch_requests', key: 'R' }, { sprite: 'touch_pause', key: 'Esc' },
 ];
@@ -80,8 +80,8 @@ const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ?
 /** The play keys, bottom left with a keyboard: walk, cast, dodge and use. They are hints and not menus, so
  *  they are quieter than the menu buttons: a column of small bare glyphs, each with its key written to the right with no keycap round it, faded. */
 const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
-  { sprite: 'key_walk', key: 'WASD' }, { sprite: 'key_cast', key: 'Space' }, { sprite: 'key_dodge', key: 'Shift' },
-  { sprite: 'key_use', key: 'E' },
+  { sprite: 'key_walk', key: 'WASD' }, { sprite: 'key_cast', key: 'K' }, { sprite: 'key_dodge', key: 'Shift' },
+  { sprite: 'key_use', key: 'J' },
 ];
 const PLAY_GAP = 13, PLAY_ALPHA = 0.7, PLAY_X = 8;
 /** The top of a play key's row: the last row sits at the bottom of the screen. */
