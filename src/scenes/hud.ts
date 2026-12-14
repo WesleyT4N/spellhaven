@@ -68,8 +68,10 @@ function drawPurseText(c: Ctx, world: World): void {
 
 /** The menu buttons, bottom right with a keyboard: the symbol of each menu and the key that opens it. They are
  *  the same three sprites the touch controls use for their menu buttons. Keep the keys in step with controls.ts. */
+/** The key written on each slot of the rune bar. Keep in step with RUNE_KEYS in controls.ts. */
+const RUNE_KEY_LABELS = ['J', 'K', 'L', ';'];
 const MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
-  { sprite: 'touch_book', key: 'G' }, { sprite: 'touch_bag', key: 'B' }, { sprite: 'touch_requests', key: 'J' }, { sprite: 'touch_pause', key: 'Esc' },
+  { sprite: 'touch_book', key: 'G' }, { sprite: 'touch_bag', key: 'B' }, { sprite: 'touch_requests', key: 'R' }, { sprite: 'touch_pause', key: 'Esc' },
 ];
 const MENU_GAP = 40;
 const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - i) * MENU_GAP;
@@ -168,7 +170,7 @@ export function drawHudText(c: Ctx, world: World): void {
     return;
   }
   // the rune keys, and the key on each menu button's keycap
-  RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
+  RUNES.forEach((_, i) => label(c, RUNE_KEY_LABELS[i] ?? '', slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
   MENU_KEYS.forEach((m, i) => label(c, m.key, menuX(i) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
   c.globalAlpha = PLAY_ALPHA;
   PLAY_KEYS.forEach((k, i) => label(c, k.key, PLAY_X + 15, playY(i) + 9, { size: 12, outline: true }));

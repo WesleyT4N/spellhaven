@@ -37,7 +37,9 @@ export interface Controls {
   requests?: boolean;
 }
 
-const RUNE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+// the runes sit under the right hand's resting fingers (J K L ;), so the left hand never leaves WASD to build a
+// combination. The number keys are left free. Keep RUNE_KEY_LABELS in hud.ts in step.
+const RUNE_KEYS = ['KeyJ', 'KeyK', 'KeyL', 'Semicolon'];
 const QUICK_KEYS = ['KeyQ', 'KeyF'];
 const firstPressed = (keys: string[]): number | null => { const i = keys.findIndex(k => wasPressed(k)); return i < 0 ? null : i; };
 
@@ -66,7 +68,7 @@ export function readControls(): Controls {
       rune: firstPressed(RUNE_KEYS) ?? (rune < 0 ? slot : rune),
       interact: wasPressed('KeyE') || on.has('use'),
       quick: firstPressed(QUICK_KEYS) ?? quickTap, // H: a tap or click on a quick slot uses it
-      saved: wasPressed('KeyR'),
+      saved: false, // no key: nothing reads it, and R opens the request log
     },
     ui: {
       up: wasPressed('KeyW', 'ArrowUp'), down: wasPressed('KeyS', 'ArrowDown'),
@@ -80,6 +82,6 @@ export function readControls(): Controls {
     debug: wasPressed('Backquote'),
     grimoire: wasPressed('KeyG') || on.has('grimoire'),
     mute: wasPressed('KeyM'),
-    requests: wasPressed('KeyJ') || on.has('requests'),
+    requests: wasPressed('KeyR') || on.has('requests'),
   };
 }

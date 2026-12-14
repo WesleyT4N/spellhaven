@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at a9a6e7b (2026-12-13).
+How the game is put together, one section per system. Describes `main` at 98c6734 (2026-12-13).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc.
 
@@ -523,11 +523,11 @@ flowchart TD
 
 ![The request board on day 2 with one note taken](media/requests.png)
 
-On screen: using the board in the square opens the request board (`overlays/requests.ts`), where confirm or a second tap takes the picked note. J opens the request log, which lists what he has taken with its hint and progress, and what has ended. The HUD lists up to three taken requests with their counts on the right, under the clock, and a mark floats over the board and over a villager with something to say.
+On screen: using the board in the square opens the request board (`overlays/requests.ts`), where confirm or a second tap takes the picked note. R opens the request log, which lists what he has taken with its hint and progress, and what has ended. The HUD lists up to three taken requests with their counts on the right, under the clock, and a mark floats over the board and over a villager with something to say.
 
 Still to come: Old Fen's request to ward the gates needs the defense night's wards to call `noteDeed`; fish and thorns can only be bought once the store exists (thorns also drop from Bramble Imps). Until the day loop lands the calendar stays on day 1, so only Wick's lantern can be reached without the dev command `day`.
 
-Placeholders: every line, title, day, reward and count, where each prop stands, the cat's name, and the J key.
+Placeholders: every line, title, day, reward and count, where each prop stands, the cat's name, and the R key.
 
 ## The store, the alchemy bench and eating
 
@@ -734,16 +734,16 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Input | Keyboard | Touch |
 | --- | --- | --- |
 | Walk | WASD or arrow keys | Drag on the left half: the stick snaps to 8 directions |
-| Runes | 1, 2, 3, 4 (fire, water, earth, wind), or click a slot of the rune bar | The four round rune buttons around Cast. One turns yellow while its rune is in the combination, and is grey while its rune is locked |
+| Runes | J, K, L and ; (fire, water, earth, wind): the right hand's resting keys, so the left hand stays on WASD. The number keys are not used. Or click a slot of the rune bar | The four round rune buttons around Cast. One turns yellow while its rune is in the combination, and is grey while its rune is locked |
 | Cast the runes pressed | Space | The red Cast button. The spell goes the way the mage faces |
 | Dodge step | Shift (either) | The blue Dodge button |
 | Interact: talk to a villager, use a prop (the board in the square opens the request board, the stall the store, the bench in the tower its screen, the bed asks whether to sleep), pick a plant | E | The green Use button |
 | Grimoire | G opens and shuts it | The book button, top right, opens and shuts it (Close can be tapped too) |
 | Bag screen | B, and B or Esc to close it | The bag button, top right, opens and shuts it (tapping outside it closes it too) |
-| Request log | J opens and shuts it | The note button, top right, opens and shuts it (tapping outside it closes it too). The clock, and the HUD's list of taken requests under it, move down under the menu buttons |
+| Request log | R opens and shuts it | The note button, top right, opens and shuts it (tapping outside it closes it too). The clock, and the HUD's list of taken requests under it, move down under the menu buttons |
 | Pause | Esc | The pause button, top right |
 | Quick items: eat or drink what is in the slot | Q and F, or click a slot under the bars | Tap a slot under the bars |
-| Saved combination | R. In the `Intent`, read by nothing yet | Not in yet |
+| Saved combination | No key. `Intent.saved` is read by nothing | Not in yet |
 | In a menu | WASD or arrows, Enter or Space or E to confirm, Esc to go back | Tap |
 | Mute and unmute | M | Not in yet |
 | Dev overlay (dev build) | ` | |

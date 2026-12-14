@@ -140,7 +140,7 @@ try {
   await game.page.waitForFunction(() => (window as any).runestead.world.mage.state !== 'dodge', undefined, { timeout: 5000 });
   assert.ok(await game.hook(r => r.world.mage.x) > walked.x, 'he dodged the way he faced');
   // a rune by key, a second by clicking its slot in the HUD, then Space casts what the two make; G is the grimoire
-  await game.page.keyboard.press('Digit2');
+  await game.page.keyboard.press('KeyK');
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water', undefined, { timeout: 5000 });
   const box = (await game.page.locator('#game').boundingBox())!;
   const scale = box.height / 384;
