@@ -144,7 +144,7 @@ export class TitleScene implements Scene {
     }
     // the logo sits still; sparkles come and go around it
     const logo = assetImage(LOGO), lw = logo?.width ?? 0;
-    const lx = mid - Math.round(lw / 2), ly = 44;
+    const lx = mid - Math.round(lw / 2), ly = 43;
     sprite(c, LOGO, lx, ly);
     // a shimmer crosses the letters now and then: a slanted band of the letters-only sheet, brightest in its middle
     const sweep = t % 300, lh = logo?.height ?? 0;

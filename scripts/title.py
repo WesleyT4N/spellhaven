@@ -4,8 +4,8 @@
 usage: python3 scripts/title.py        (needs Pillow)
 
 The logo is PixelLab art, kept as it came in art-src/title/logo.png: a small stone tower wearing a blue wizard's hat, with
-the game's name on a wide wooden sign hanging from its bar, in a simple 16-bit look. This script only trims the empty edges off
-it; the title draws sparkles around it. shine.png is the
+the game's name on a wide wooden sign hanging from its bar, in a simple 16-bit look. This script trims the empty edges off
+it and closes the gaps in its black outline; the title draws sparkles around it. shine.png is the
 sign's letters alone in cream, picked out of the logo by colour, for the shimmer that sweeps over them. The smoke sheet is
 four 12px frames of a chimney puff. The sparkle sheet is four frames of a four-point star, 11px cells, in gold (sparkle.png, the
 fireflies and twinkles) and in sky blue (sparkle-blue.png, twinkles).
@@ -20,7 +20,7 @@ OUT = ROOT / 'assets' / 'ui' / 'title'
 INK = (0, 0, 0)
 CREAM, GOLD, SKY = (255, 246, 230), (255, 227, 122), (124, 200, 250)
 # The sign's face in the trimmed logo (left, top, right, bottom): the letters are looked for only inside it.
-SIGN = (76, 56, 256, 100)
+SIGN = (77, 57, 257, 101)
 
 
 def star(d, x, y, r, colour):
@@ -50,9 +50,27 @@ def lettered(r, g, b):
     return 0.07 <= h <= 0.17 and v >= 0.8 and s <= 0.8
 
 
+def outlined(art):
+    """Closes the logo's black outline: the picture gets a clear pixel all round, and every clear pixel beside a
+    coloured one (not already outline) is inked. PixelLab leaves gaps in the line and cuts the sign off at the canvas edge."""
+    wide = Image.new('RGBA', (art.width + 2, art.height + 2), (0, 0, 0, 0))
+    wide.paste(art, (1, 1))
+    px, out = wide.load(), wide.copy()
+    for y in range(wide.height):
+        for x in range(wide.width):
+            if px[x, y][3]:
+                continue
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 <= nx < wide.width and 0 <= ny < wide.height and px[nx, ny][3] and max(px[nx, ny][:3]) >= 60:
+                    out.putpixel((x, y), INK + (255,))
+                    break
+    return out
+
+
 def logo():
     art = Image.open(SRC).convert('RGBA')
     art = art.crop(art.getbbox())
+    art = outlined(art)
     OUT.mkdir(parents=True, exist_ok=True)
     art.save(OUT / 'logo.png')
     shine = Image.new('RGBA', art.size, (0, 0, 0, 0))
