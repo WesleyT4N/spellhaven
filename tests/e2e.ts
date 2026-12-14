@@ -247,9 +247,14 @@ try {
   // the title screen: with no save it offers only a new game, which starts day 1 and saves that first morning
   await game.hook(r => { r.clearSave(); r.title(); });
   assert.equal(await game.hook(r => r.scene()), 'title');
-  await game.run('shot title; ui confirm');
+  await game.run('ui left; shot title');
+  assert.equal(await game.hook(r => r.audio().wanted), 'audio/music/title.mp3', 'the title screen asks for its own music');
+  await game.page.waitForFunction(() => (window as any).runestead.audio().music === 'audio/music/title.mp3', undefined, { timeout: 5000 });
+  await game.run('ui confirm');
   assert.equal(await game.hook(r => r.scene()), 'play');
   assert.deepEqual(await game.hook(r => [r.saved().time.day, r.saved().step]), [1, 0]);
+  await game.run('wait 1');
+  assert.equal(await game.hook(r => r.audio().wanted), 'audio/music/town-day.mp3', 'starting the game goes back to the town music');
 
   // the bed asks first; saying yes ends the day, saves the new morning and shows the day's summary
   await game.run('clock 22:00; area tower; tp 5.6 5.4; face e; interact');
