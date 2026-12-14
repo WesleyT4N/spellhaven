@@ -39,6 +39,8 @@ const decoding = new Map<string, Promise<AudioBuffer | null>>();
 const log: AudioLogEntry[] = [];
 let muted = false;
 let duck = 1;
+/** The player's volumes, 0 to 1: everything, the music, and the short sounds. */
+const volume = { master: 1, music: 1, sfx: 1 };
 /** The music that should be playing, whether or not audio has started. */
 let wanted: { path: string; options: MusicOptions } | null = null;
 /** The music that is playing. */
@@ -84,8 +86,9 @@ function unlock(): void {
     sfxBus.connect(master);
     master.connect(analyser);
     analyser.connect(ctx.destination);
-    master.gain.value = muted ? 0 : 1;
-    musicBus.gain.value = duck;
+    master.gain.value = muted ? 0 : volume.master;
+    musicBus.gain.value = duck * volume.music;
+    sfxBus.gain.value = volume.sfx;
     for (const path of assetPaths(SFX_PREFIX)) void decode(path);
     startWanted();
   }
@@ -163,13 +166,23 @@ function startWanted(): void {
 export function setMusicDuck(level: number): void {
   if (level === duck) return;
   duck = level;
-  if (ctx && musicBus) musicBus.gain.setTargetAtTime(level, ctx.currentTime, 0.08);
+  if (ctx && musicBus) musicBus.gain.setTargetAtTime(level * volume.music, ctx.currentTime, 0.08);
 }
 
 export function setMuted(on: boolean): void {
   muted = on;
-  if (ctx && master) master.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.02);
+  if (ctx && master) master.gain.setTargetAtTime(on ? 0 : volume.master, ctx.currentTime, 0.02);
 }
+
+/** Set the player's volumes (0 to 1 each). Safe before audio has started: they apply when it does. */
+export function setVolumes(v: { master: number; music: number; sfx: number }): void {
+  Object.assign(volume, v);
+  if (!ctx || !master || !musicBus || !sfxBus) return;
+  master.gain.setTargetAtTime(muted ? 0 : volume.master, ctx.currentTime, 0.02);
+  musicBus.gain.setTargetAtTime(duck * volume.music, ctx.currentTime, 0.02);
+  sfxBus.gain.setTargetAtTime(volume.sfx, ctx.currentTime, 0.02);
+}
+export const volumes = (): Readonly<{ master: number; music: number; sfx: number }> => volume;
 export const isMuted = (): boolean => muted;
 
 /** How loud the output is right now: the peak of the last few milliseconds, 0 to 1. 0 when audio is not running. */
@@ -183,9 +196,9 @@ export function audioLevel(): number {
 }
 
 /** Where audio stands, for the dev hook and tests. */
-export function audioState(): { running: boolean; muted: boolean; duck: number; wanted: string | null; music: string | null; decoded: number; level: number; log: AudioLogEntry[] } {
+export function audioState(): { running: boolean; muted: boolean; duck: number; volume: { master: number; music: number; sfx: number }; wanted: string | null; music: string | null; decoded: number; level: number; log: AudioLogEntry[] } {
   return {
-    running: ctx?.state === 'running', muted, duck,
+    running: ctx?.state === 'running', muted, duck, volume: { ...volume },
     wanted: wanted?.path ?? null, music: current?.path ?? null,
     decoded: buffers.size, level: audioLevel(), log: [...log],
   };

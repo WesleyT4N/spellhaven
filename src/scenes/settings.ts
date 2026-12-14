@@ -1,0 +1,144 @@
+// The player's settings: which key does what, and how loud the game is. They belong to the player and not to a
+// game, so they are kept apart from the save (their own name in storage) and are not part of the World.
+// controls.ts reads the keys from here, the HUD its key hints, and the options menu changes them. This file only
+// keeps the choices: whoever changes a volume hands it on to the audio engine (see applyVolumes in sound.ts).
+import { readText, writeText } from '../engine/storage';
+
+/** Everything that has a key. `order` is the order the options menu lists them in. */
+export const ACTIONS = [
+  { id: 'up', name: 'Walk up', keys: ['KeyW', 'ArrowUp'] },
+  { id: 'down', name: 'Walk down', keys: ['KeyS', 'ArrowDown'] },
+  { id: 'left', name: 'Walk left', keys: ['KeyA', 'ArrowLeft'] },
+  { id: 'right', name: 'Walk right', keys: ['KeyD', 'ArrowRight'] },
+  { id: 'rune0', name: 'Fire rune', keys: ['KeyU'] },
+  { id: 'rune1', name: 'Water rune', keys: ['KeyI'] },
+  { id: 'rune2', name: 'Earth rune', keys: ['KeyO'] },
+  { id: 'rune3', name: 'Wind rune', keys: ['KeyP'] },
+  { id: 'cast', name: 'Cast', keys: ['KeyK', 'Space'] },
+  { id: 'interact', name: 'Use and talk', keys: ['KeyJ', 'KeyE'] },
+  { id: 'dodge', name: 'Dodge', keys: ['ShiftLeft', 'ShiftRight'] },
+  { id: 'quick0', name: 'Quick item 1', keys: ['KeyQ'] },
+  { id: 'quick1', name: 'Quick item 2', keys: ['KeyF'] },
+  { id: 'grimoire', name: 'Grimoire', keys: ['KeyG'] },
+  { id: 'bag', name: 'Bag', keys: ['KeyB'] },
+  { id: 'requests', name: 'Requests', keys: ['KeyR'] },
+  { id: 'mute', name: 'Mute', keys: ['KeyM'] },
+] as const;
+export type ActionId = typeof ACTIONS[number]['id'];
+
+/** Keys with a fixed job, which no action can take: pause and go back, the dev overlay and the asset lab. */
+export const FIXED_KEYS: readonly string[] = ['Escape', 'Backquote', 'F2'];
+
+export const VOLUMES = [
+  { id: 'master', name: 'Master volume' },
+  { id: 'music', name: 'Music' },
+  { id: 'sfx', name: 'Sounds' },
+] as const;
+export type VolumeId = typeof VOLUMES[number]['id'];
+
+export interface Settings {
+  /** The keys of each action, as KeyboardEvent codes. The first is the one the hints show. */
+  keys: Record<ActionId, string[]>;
+  /** 0 to 1 each. */
+  volume: Record<VolumeId, number>;
+}
+
+const SLOT = 'spellhaven.settings';
+const VERSION = 1;
+
+export function defaultKeys(): Settings['keys'] {
+  return Object.fromEntries(ACTIONS.map(a => [a.id, [...a.keys]])) as Settings['keys'];
+}
+export const defaultSettings = (): Settings => ({ keys: defaultKeys(), volume: { master: 1, music: 1, sfx: 1 } });
+
+const clamp01 = (n: unknown, fallback: number): number => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback);
+
+/** Settings from stored text. Anything missing or broken falls back to its default, and no key ends up on two actions. */
+export function parseSettings(text: string | null): Settings {
+  const out = defaultSettings();
+  if (text === null) return out;
+  try {
+    const raw = JSON.parse(text) as { keys?: Record<string, unknown>; volume?: Record<string, unknown> };
+    for (const v of VOLUMES) out.volume[v.id] = clamp01(raw.volume?.[v.id], 1);
+    const taken = new Set<string>(FIXED_KEYS);
+    const stored = new Map<ActionId, string[]>();
+    for (const a of ACTIONS) {
+      const list = raw.keys?.[a.id];
+      if (!Array.isArray(list)) continue;
+      const keys = list.filter((k): k is string => typeof k === 'string' && !taken.has(k));
+      if (!keys.length) continue;
+      keys.forEach(k => taken.add(k));
+      stored.set(a.id, keys);
+    }
+    // an action the stored text does not cover keeps whichever of its default keys nobody else has taken
+    for (const a of ACTIONS) {
+      const keys = stored.get(a.id) ?? a.keys.filter(k => !taken.has(k));
+      keys.forEach(k => taken.add(k));
+      out.keys[a.id] = keys;
+    }
+  } catch { return defaultSettings(); }
+  return out;
+}
+
+let current: Settings | null = null;
+
+/** The settings in use. Read from storage the first time. */
+export function settings(): Settings { return current ??= parseSettings(readText(SLOT)); }
+export function saveSettings(): void { writeText(SLOT, JSON.stringify({ v: VERSION, ...settings() })); }
+/** Forget what is in memory and read storage again (tests). */
+export function reloadSettings(): Settings { current = null; return settings(); }
+
+export const keysFor = (id: ActionId): readonly string[] => settings().keys[id];
+/** The action a key belongs to, or null. */
+export function actionOf(code: string): ActionId | null {
+  const keys = settings().keys;
+  return ACTIONS.find(a => keys[a.id].includes(code))?.id ?? null;
+}
+
+/** Give an action one key, in place of whatever it had. If another action had that key it loses it, and takes
+ *  this action's old main key if that leaves it with none: the two swap. Returns false for a key that cannot be used. */
+export function rebind(id: ActionId, code: string): boolean {
+  if (!code || FIXED_KEYS.includes(code)) return false;
+  const keys = settings().keys, old = keys[id][0];
+  for (const a of ACTIONS) {
+    if (a.id === id || !keys[a.id].includes(code)) continue;
+    keys[a.id] = keys[a.id].filter(k => k !== code);
+    if (!keys[a.id].length && old && old !== code) keys[a.id] = [old];
+  }
+  keys[id] = [code];
+  saveSettings();
+  return true;
+}
+
+export function resetKeys(): void { settings().keys = defaultKeys(); saveSettings(); }
+
+/** Set a volume, rounded to a tenth. */
+export function setVolume(id: VolumeId, level: number): void {
+  settings().volume[id] = Math.round(clamp01(level, 1) * 10) / 10;
+  saveSettings();
+}
+
+const NAMES: Record<string, string> = {
+  Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt',
+  Enter: 'Enter', Tab: 'Tab', Backspace: 'Back', CapsLock: 'Caps', Escape: 'Esc',
+  ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+  Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=',
+};
+/** What to write on a keycap for a key code: 'K', '4', 'Space', 'Shift'. */
+export function keyLabel(code: string | undefined): string {
+  if (!code) return '-';
+  if (NAMES[code]) return NAMES[code];
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (/^Numpad\d$/.test(code)) return `Num${code.slice(6)}`;
+  return code.length > 5 ? code.slice(0, 5) : code;
+}
+/** The hint for an action: its main key. */
+export const hintFor = (id: ActionId): string => keyLabel(keysFor(id)[0]);
+/** The hint for walking: 'WASD' when the four keys are single letters, else the four names. */
+export function walkHint(): string {
+  const four = (['up', 'left', 'down', 'right'] as const).map(hintFor);
+  if (four.every(k => k.length === 1)) return four.join('');
+  if (four.join() === 'Up,Left,Down,Right') return 'Arrows';
+  return four.join(' ');
+}

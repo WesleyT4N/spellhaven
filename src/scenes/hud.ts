@@ -11,6 +11,7 @@ import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { assetImage } from '../engine/assets';
 import { drawTracker, drawTrackerText } from './requestView';
+import { hintFor, walkHint, type ActionId } from './settings';
 import { isPushed, touchButtons, type TouchButton } from './touch';
 import { bar, icon, kit, kitSprite, label, panel } from './ui';
 
@@ -59,7 +60,7 @@ function drawPurseText(c: Ctx, world: World): void {
   label(c, String(world.progress.gold), 60, 69, { align: 'right' });
   world.tower.quick.forEach((id, i) => {
     const b = quickBox(i);
-    if (!touchActive()) label(c, i ? 'F' : 'Q', b.x + 3, b.y + 10, { size: 12, outline: true });
+    if (!touchActive()) label(c, hintFor(i ? 'quick1' : 'quick0'), b.x + 3, b.y + 10, { size: 12, outline: true });
     if (id) label(c, String(countItem(world.bag, id)), b.x + QUICK - 3, b.y + QUICK - 3, { align: 'right', outline: true });
   });
   const left = brewLeft(world);
@@ -67,9 +68,10 @@ function drawPurseText(c: Ctx, world: World): void {
 }
 
 /** The menu buttons, bottom right with a keyboard: the symbol of each menu and the key that opens it. They are
- *  the same three sprites the touch controls use for their menu buttons. Keep the keys in step with controls.ts. */
-const MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
-  { sprite: 'touch_book', key: 'G' }, { sprite: 'touch_bag', key: 'B' }, { sprite: 'touch_requests', key: 'J' }, { sprite: 'touch_pause', key: 'Esc' },
+ *  the same three sprites the touch controls use for their menu buttons. The keys written here are the player's own (settings.ts). */
+const MENU_KEYS: ReadonlyArray<{ sprite: string; key: () => string }> = [
+  { sprite: 'touch_book', key: () => hintFor('grimoire') }, { sprite: 'touch_bag', key: () => hintFor('bag') },
+  { sprite: 'touch_requests', key: () => hintFor('requests') }, { sprite: 'touch_pause', key: () => 'Esc' },
 ];
 const MENU_GAP = 40;
 const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - i) * MENU_GAP;
@@ -77,9 +79,9 @@ const MENU_Y = H - 56;
 const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ? 24 : 14);
 /** The play keys, bottom left with a keyboard: walk, cast, dodge and use. They are hints and not menus, so
  *  they are quieter than the menu buttons: a column of small bare glyphs, each with its key written to the right with no keycap round it, faded. */
-const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
-  { sprite: 'key_walk', key: 'WASD' }, { sprite: 'key_cast', key: 'Space' }, { sprite: 'key_dodge', key: 'Shift' },
-  { sprite: 'key_use', key: 'E' },
+const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: () => string }> = [
+  { sprite: 'key_walk', key: walkHint }, { sprite: 'key_cast', key: () => hintFor('cast') }, { sprite: 'key_dodge', key: () => hintFor('dodge') },
+  { sprite: 'key_use', key: () => hintFor('interact') },
 ];
 const PLAY_GAP = 13, PLAY_ALPHA = 0.7, PLAY_X = 8;
 /** The top of a play key's row: the last row sits at the bottom of the screen. */
@@ -131,7 +133,7 @@ export function drawHud(c: Ctx, world: World): void {
 
   if (!touch) {
     MENU_KEYS.forEach((m, i) => {
-      const x = menuX(i), w = keycapW(m.key);
+      const x = menuX(i), w = keycapW(m.key());
       icon(c, m.sprite, x, MENU_Y);
       panel(c, 'keycap', { x: x + 15 - w / 2, y: MENU_Y + 34, w, h: 12 });
     });
@@ -168,9 +170,9 @@ export function drawHudText(c: Ctx, world: World): void {
     return;
   }
   // the rune keys, and the key on each menu button's keycap
-  RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
-  MENU_KEYS.forEach((m, i) => label(c, m.key, menuX(i) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
+  RUNES.forEach((_, i) => label(c, hintFor(`rune${i}` as ActionId), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
+  MENU_KEYS.forEach((m, i) => label(c, m.key(), menuX(i) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
   c.globalAlpha = PLAY_ALPHA;
-  PLAY_KEYS.forEach((k, i) => label(c, k.key, PLAY_X + 15, playY(i) + 9, { size: 12, outline: true }));
+  PLAY_KEYS.forEach((k, i) => label(c, k.key(), PLAY_X + 15, playY(i) + 9, { size: 12, outline: true }));
   c.globalAlpha = 1;
 }

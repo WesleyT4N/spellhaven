@@ -8,7 +8,7 @@ import type { GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { newWorld, stepWorld } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
-import { FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, footstepAt, musicFor, soundsForEvents, type SoundName } from '../src/scenes/sound';
+import { FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, footstepAt, musicFor, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
 
@@ -127,6 +127,15 @@ director.menuOpened(w);
 director.inMenu(w, { ...NO_UI, cancel: true }, true);
 state = audioState();
 assert.deepEqual(state.log.map(e => e.path), ['ui-open', 'ui-move', 'ui-confirm', 'ui-open', 'ui-close'].map(n => SOUNDS[n as SoundName].file));
+
+// the title screen: its own track, asked for once however many steps pass, and a sound when its menu moves or chooses
+clearAudioLog();
+for (let i = 0; i < 5; i++) titleSounds(i === 2, i === 4);
+state = audioState();
+assert.equal(state.wanted, MUSIC[TITLE_MUSIC].file);
+assert.equal(state.duck, 1);
+assert.deepEqual(state.log.map(e => e.path), [MUSIC.title.file, SOUNDS['ui-move'].file, SOUNDS['ui-confirm'].file]);
+assert.ok(!Object.values({ a: 'town-day', b: 'town-night', c: 'forest' }).includes(TITLE_MUSIC), 'the title does not borrow a track from play');
 
 console.log('sound ok');
 

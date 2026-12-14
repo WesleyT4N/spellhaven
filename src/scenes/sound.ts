@@ -8,12 +8,16 @@
 import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
 import soundTable from '../../assets/audio/sounds.json';
-import { isMuted, playMusic, playSound, setMusicDuck, setMuted } from '../engine/audio';
+import { isMuted, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
 import { SPELLS } from '../game/data/spells';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
 import type { UiInput } from './controls';
+import { settings } from './settings';
+
+/** Hand the player's volumes (settings.ts) to the audio engine. Called at boot and whenever the options menu changes one. */
+export const applyVolumes = (): void => setVolumes(settings().volume);
 
 export type SoundName = keyof typeof soundTable;
 export type MusicName = keyof typeof musicTable;
@@ -79,6 +83,18 @@ export function musicFor(world: World): MusicName {
   if (here) return here;
   const m = world.time.minutes;
   return m >= NIGHT_FROM || m < NIGHT_UNTIL ? 'town-night' : 'town-day';
+}
+
+/** The title screen's own track: the game is not running there, so no World picks it. */
+export const TITLE_MUSIC: MusicName = 'title';
+
+/** One step of the title screen: its music, and a sound when the menu moves or a button is chosen. */
+export function titleSounds(moved: boolean, chosen: boolean): void {
+  const row = MUSIC[TITLE_MUSIC];
+  playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
+  setMusicDuck(1);
+  const name: SoundName | null = chosen ? 'ui-confirm' : moved ? 'ui-move' : null;
+  if (name) playSound(SOUNDS[name].file, { volume: SOUNDS[name].volume, rate: SOUNDS[name].rate ?? 1 });
 }
 
 /** How far the music drops while a menu is open. */

@@ -35,6 +35,7 @@ import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
 import { OverlayStack } from './overlays/overlay';
 import { DaySummaryOverlay } from './overlays/daySummary';
+import { OptionsOverlay } from './overlays/options';
 import { PauseOverlay } from './overlays/pause';
 import { SleepOverlay } from './overlays/sleep';
 import { saveGame } from './saving';
@@ -124,7 +125,7 @@ export class PlayScene implements Scene {
   /** One step with the given controls. Returns the World's events (none while an overlay is open). */
   step(controls: Controls): GameEvent[] {
     if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
-    if (controls.mute) this.sound.toggleMute();
+    if (controls.mute && !this.overlays.top?.capturing?.()) this.sound.toggleMute();
     if (this.overlays.open) {
       const before = this.overlays.count;
       // the bag key closes the bag screen it opened
@@ -146,7 +147,7 @@ export class PlayScene implements Scene {
       }
       return [];
     }
-    if (controls.pause) { this.overlays.push(new PauseOverlay(() => this.quit())); this.sound.menuOpened(this.world); return []; }
+    if (controls.pause) { this.overlays.push(new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay()))); this.sound.menuOpened(this.world); return []; }
     if (controls.bag) { this.overlays.push(new BagOverlay(this.world, this.ask)); this.sound.menuOpened(this.world); return []; }
     if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     if (controls.requests) { this.overlays.push(new RequestLogOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
