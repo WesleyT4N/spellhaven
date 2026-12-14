@@ -25,6 +25,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run test:e2e` | The dev build and its asset lab in a headless browser (run `npm run build` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
+| `npm run perf` | Measure frame time, canvas calls, allocations and load time of the build in a headless browser, on a desktop and a phone profile (`--only <scene>`, `--profile`, `--json <file>`; run `npm run build` first). For comparing builds on one machine |
 | `npm run tiles` | Rebuild the ground art in `assets/tiles/` and `assets/decals/` from `art-src/` (needs Python with Pillow) |
 | `npm run title` | Rebuild the title screen logo, sparkles and smoke in `assets/ui/title/` (needs Python with Pillow) |
 | `npm run requestart` | Rebuild the request props' looks, five item icons and the requests menu button from `art-src/requests/` (needs Python with Pillow) |

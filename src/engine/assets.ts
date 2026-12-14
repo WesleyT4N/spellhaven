@@ -117,9 +117,6 @@ export function inkImages(rule: InkRule | undefined): void {
   setTimeout(inkSome, INK_REST_MS);
 }
 
-/** How many images are still waiting for their inked copy (0 once the background work is done). */
-export const inkWaiting = (): number => inkQueue.reduce((n, path) => n + (inked.has(path) ? 0 : 1), 0);
-
 /** Turn the inked copies on or off (the asset lab's before and after). */
 export function setInk(on: boolean): void { inkOn = on; }
 export const inkIsOn = (): boolean => inkOn;
