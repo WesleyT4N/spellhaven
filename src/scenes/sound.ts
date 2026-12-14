@@ -8,12 +8,16 @@
 import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
 import soundTable from '../../assets/audio/sounds.json';
-import { isMuted, playMusic, playSound, setMusicDuck, setMuted } from '../engine/audio';
+import { isMuted, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
 import { SPELLS } from '../game/data/spells';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
 import type { UiInput } from './controls';
+import { settings } from './settings';
+
+/** Hand the player's volumes (settings.ts) to the audio engine. Called at boot and whenever the options menu changes one. */
+export const applyVolumes = (): void => setVolumes(settings().volume);
 
 export type SoundName = keyof typeof soundTable;
 export type MusicName = keyof typeof musicTable;
