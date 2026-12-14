@@ -22,7 +22,7 @@ export function saveAsset(root: string, path: unknown, data: unknown): string {
 
 export function labSave(root: string = process.cwd()): Plugin {
   return {
-    name: 'runestead-lab-save',
+    name: 'spellhaven-lab-save',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use('/__lab', (req, res) => {
