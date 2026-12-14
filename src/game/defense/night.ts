@@ -7,8 +7,9 @@ import { STEP_HZ } from '../clock';
 import { wardRow } from '../data/wards';
 import { GATES, WAVE_COUNT, WAVES } from '../data/waves';
 import type { GameEvent } from '../events';
-import { isDown } from '../hitFeel';
-import { spawnMonster } from '../monsters';
+import { dropFlights } from '../flights';
+import { isDown, knockOut, settle } from '../hitFeel';
+import { removeMonsters, spawnMonster } from '../monsters';
 import { grant } from '../progress';
 import { endDay } from '../time';
 import { addFriendship, VILLAGER_SPEED } from '../villagers';
@@ -52,8 +53,7 @@ function bringMage(world: World, events: GameEvent[], x: number, y: number): voi
   const at = roomNear(town(), x, y, m.feet, townActors(world), m);
   m.x = at.x; m.y = at.y;
   m.state = 'idle'; m.t = 0; m.casting = null; m.castSteps = 0; m.castQueued = false; m.using = null; m.vx = 0; m.vy = 0;
-  world.spells.shots = [];
-  world.monsters.spits = [];
+  dropFlights(world);
   if (from !== TOWN) events.push({ type: 'area-changed', from, to: TOWN });
 }
 
@@ -75,8 +75,7 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
     return;
   }
   // a knockout on the night: he lies there longer, and wakes at the inn's door with part of his health
-  const f = world.monsters.feel;
-  if (isDown(world) && !d.wasDown) { f.down = DEFENSE.knockout; f.downFor = DEFENSE.knockout; }
+  if (isDown(world) && !d.wasDown) knockOut(world, DEFENSE.knockout);
   if (!isDown(world) && d.wasDown && m.hp > 0) {
     m.hp = Math.max(1, Math.round(m.maxHp * DEFENSE.wakeHp));
     const at = roomNear(town(), DOORS.inn.x, DOORS.inn.y + 14, m.feet, list, m);
@@ -133,13 +132,7 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
 function win(world: World, events: GameEvent[], n: Night): void {
   const list = townActors(world);
   n.phase = 'won';
-  for (let i = list.length - 1; i >= 0; i--) {
-    const a = list[i];
-    if (!isNightMonster(a)) continue;
-    list.splice(i, 1);
-    delete world.monsters.brains[a.id];
-    events.push({ type: 'monster-fled', actor: a.id, row: a.row, x: a.x, y: a.y });
-  }
+  for (const a of removeMonsters(world, TOWN, isNightMonster).reverse()) events.push({ type: 'monster-fled', actor: a.id, row: a.row, x: a.x, y: a.y });
   world.monsters.spits = [];
   n.out = [];
   const door = list.find(a => a.id === INN_DOOR.id);
@@ -167,8 +160,8 @@ function lose(world: World, events: GameEvent[], n: Night): void {
 /** The morning after: everything the night put on the map comes off it, the villagers come out, and the day ends. */
 function endNight(world: World, events: GameEvent[], n: Night): void {
   const d = world.defense, area = world.areas[TOWN];
-  for (const a of area.actors) if (isNightMonster(a)) delete world.monsters.brains[a.id];
-  area.actors = area.actors.filter(a => !isNightMonster(a) && !isDefenseActor(a));
+  removeMonsters(world, TOWN, isNightMonster);
+  area.actors = area.actors.filter(a => !isDefenseActor(a));
   // barriers that were never broken sink back and wait for the next night; the living villagers come out
   for (const a of d.sheltered) if (alive(a)) { a.x = DOORS.inn.x; a.y = DOORS.inn.y; setState(a, 'idle'); area.actors.push(a); }
   d.sheltered = [];
@@ -176,7 +169,6 @@ function endNight(world: World, events: GameEvent[], n: Night): void {
   d.last = n.phase === 'won' ? 'won' : 'lost';
   d.night = null;
   d.wasDown = false;
-  const f = world.monsters.feel;
-  f.down = 0; f.slow = 0; f.stop = 0;
+  settle(world);
   endDay(world, events, d.last === 'won' ? 'defended' : 'overrun');
 }

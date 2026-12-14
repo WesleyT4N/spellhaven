@@ -12,6 +12,7 @@ import { stepHotbar, tidyBar } from './hotbar';
 import { newDefense, nightOn, stepDefense, type DefenseState, pickUpDefense } from './defense';
 import type { Target } from './effects';
 import type { GameEvent } from './events';
+import { dropFlights } from './flights';
 import { stepHitPause } from './hitFeel';
 import type { Intent } from './intent';
 import { newMage, stepMage, type Mage } from './mage';
@@ -149,7 +150,6 @@ function stepExits(world: World, events: GameEvent[]): void {
   const at = roomNear(areaHere(world), exit.at.x, exit.at.y, m.feet, actorsHere(world), m);
   m.x = at.x; m.y = at.y;
   if (exit.dir) m.dir = exit.dir;
-  world.spells.shots = [];
-  world.monsters.spits = []; // (stream E) globs in flight stay behind too
+  dropFlights(world);
   events.push({ type: 'area-changed', from, to: exit.to });
 }

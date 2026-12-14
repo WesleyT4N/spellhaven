@@ -30,7 +30,7 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
-import { HIT_FEEL, liveSteps, tierOf } from '../src/game/hitFeel';
+import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, WALK_SPEED } from '../src/game/mage';
 import { monsterRow, MONSTERS } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
@@ -1264,5 +1264,18 @@ check('a defense night always ends: by 1 AM it is the next morning, the mage is 
     if (ended!.result === 'won') assert.deepEqual([ended!.died, ended!.hurt, ended!.lostGold], [[], [], 0]);
     assert.deepEqual(JSON.parse(JSON.stringify(w)), w, 'and it all saves');
   }, Math.max(8, Math.round(RUNS / 10)));
+
+// stream E, hit pauses: whatever is pressed while the world stands still is played on the first step that moves, and only once
+const press: fc.Arbitrary<Partial<Intent>> = fc.oneof(
+  fc.constant({ cast: true }), fc.constant({ dodge: true }), fc.constant({ lock: true }), fc.constant({ interact: true }), fc.constant({ saved: true }), fc.constant({ sleep: true }),
+  fc.constant({ clear: true }), fc.integer({ min: 0, max: 1 }).map(quick => ({ quick })), fc.integer({ min: 0, max: BAR_SLOTS - 1 }).map(hold => ({ hold })),
+  fc.constantFrom(1 as const, -1 as const).map(cycle => ({ cycle })), fc.constant({ take: 'a-request' }), fc.constant({ act: { kind: 'lift' } as Act }));
+check('no press is lost in a hit pause: it is played once the world moves, and once only', fc.tuple(fc.integer({ min: 1, max: 12 }), fc.nat(11), press), ([stop, at, p]) => {
+  const w = newWorld(1), when = at % stop;
+  w.monsters.feel.stop = stop;
+  for (let i = 0; i < stop; i++) assert.equal(stepHitPause(w, i === when ? { ...IDLE, ...p } : IDLE, []), null, 'held');
+  assert.deepEqual(stepHitPause(w, IDLE, []), { ...IDLE, ...p }, 'played');
+  assert.deepEqual(stepHitPause(w, IDLE, []), IDLE, 'once');
+});
 
 console.log(`properties ok (${RUNS} runs each)`);
