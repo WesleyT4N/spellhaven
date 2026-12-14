@@ -20,6 +20,11 @@ export const inRect = (p: { x: number; y: number }, r: Rect): boolean => p.x >= 
 
 /** A kit sprite at its own size. */
 export const icon = (c: Ctx, name: string, x: number, y: number): void => sprite(c, kitSprite(name), x, y);
+/** A kit sprite centred on a point at a whole-number scale: an item's icon in a slot, a list row or a recipe. Nothing if the file is missing. */
+export function iconCentred(c: Ctx, name: string, cx: number, cy: number, scale = 1): void {
+  const img = assetImage(kitSprite(name));
+  if (img) c.drawImage(img, Math.round(cx - img.width * scale / 2), Math.round(cy - img.height * scale / 2), img.width * scale, img.height * scale);
+}
 
 /** The kit pieces that mark the selected item. They move as menuFeel.ts says: a pop on landing, a dip when chosen. */
 const HIGHLIGHTS = new Set(['select_ring_30', 'button_primary']);

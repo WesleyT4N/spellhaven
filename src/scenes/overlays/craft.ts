@@ -2,7 +2,6 @@
 // For now that is the three defenses (data/wards.ts), from day 5. It only asks: making is an `Act` handed to the
 // play scene, and the rules in game/defense.ts decide. What is made is an ordinary item: it goes in the pack and
 // onto the hotbar. The bag screen (bag.ts) owns this panel, draws the tabs and switches between the two.
-import { assetImage } from '../../engine/assets';
 import { H, view, type Ctx } from '../../engine/gfx';
 import { countItem } from '../../game/bag';
 import { itemRow } from '../../game/data/items';
@@ -12,7 +11,8 @@ import type { RefuseReason } from '../../game/events';
 import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { inRect, kitSprite, label, panel, type Rect } from '../ui';
+import { listMove, tappedOutside } from '../menu';
+import { iconCentred, inRect, label, panel, type Rect } from '../ui';
 import { wrap } from './wrap';
 
 /** Why a defense cannot be set down, in words, for toasts.ts. */
@@ -47,19 +47,14 @@ export class CraftPanel {
 
   update(ui: UiInput): 'close' | void {
     const rows = WARDS.length;
-    if (ui.up && this.selected > 0) { this.selected--; this.message = ''; }
-    if (ui.down && this.selected < rows - 1) { this.selected++; this.message = ''; }
+    const to = listMove(ui, this.selected, rows);
+    if (to !== this.selected) { this.selected = to; this.message = ''; }
     if (ui.confirm) return this.go();
+    if (tappedOutside(ui, this.box())) return 'close';
     if (ui.tap) {
       const tap = ui.tap;
-      if (!inRect(tap, this.box())) return 'close';
       for (let i = 0; i < rows; i++) if (inRect(tap, this.rowBox(i))) { if (this.selected === i) return this.go(); this.selected = i; this.message = ''; }
     }
-  }
-
-  private itemIcon(c: Ctx, name: string, cx: number, cy: number, scale: number): void {
-    const img = assetImage(kitSprite(name));
-    if (img) c.drawImage(img, Math.round(cx - img.width * scale / 2), Math.round(cy - img.height * scale / 2), img.width * scale, img.height * scale);
   }
 
   draw(c: Ctx): void {
@@ -69,8 +64,8 @@ export class CraftPanel {
       const box = this.rowBox(i);
       if (i === this.selected) panel(c, 'select_ring_30', box);
       panel(c, 'slot_34', { x: box.x + 5, y: box.y + 9, w: 34, h: 34 });
-      this.itemIcon(c, row.icon, box.x + 22, box.y + 26, 2);
-      row.cost.forEach((it, k) => this.itemIcon(c, itemRow(it.item)?.icon ?? '', box.x + 54 + k * 100, box.y + 47, 1));
+      iconCentred(c, row.icon, box.x + 22, box.y + 26, 2);
+      row.cost.forEach((it, k) => iconCentred(c, itemRow(it.item)?.icon ?? '', box.x + 54 + k * 100, box.y + 47, 1));
     });
   }
 

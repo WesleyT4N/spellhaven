@@ -6,6 +6,7 @@ import { NAME_MAX, TOWN_NAMES } from '../../game/data/story';
 import { line } from '../../game/script';
 import { cleanName } from '../../game/story';
 import type { UiInput } from '../controls';
+import { dim } from '../menu';
 import { inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 
@@ -65,8 +66,7 @@ export class NameTownOverlay implements Overlay {
   }
 
   draw(c: Ctx): void {
-    c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    c.fillRect(0, 0, view.w, H);
+    dim(c);
     panel(c, 'panel_parchment', this.box());
     panel(c, 'panel_note', this.field());
     for (const r of this.arrows()) panel(c, 'button_secondary', r);

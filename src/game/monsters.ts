@@ -100,6 +100,14 @@ export function spawnMonster(world: World, area: string, row: string, id: string
   return a;
 }
 
+/** Take monsters off an area's map, each with its brain. Returns the ones removed, in the order they stood in the list. */
+export function removeMonsters(world: World, area: string, which: (a: Actor) => boolean): Actor[] {
+  const list = world.areas[area].actors, gone = list.filter(a => a.kind === 'monster' && which(a));
+  // in place: callers hold on to the list
+  for (const a of gone) { list.splice(list.indexOf(a), 1); delete world.monsters.brains[a.id]; }
+  return gone;
+}
+
 /** Stand a monster on every spawn point that names one. Called by newWorld. */
 export function placeMonsters(world: World): void {
   for (const area of Object.values(AREAS)) for (const s of area.spawns) {

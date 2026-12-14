@@ -46,6 +46,7 @@ import { TILE } from '../game/area';
 import { AREAS } from '../game/areas';
 import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
+import { dropFlights } from '../game/flights';
 import { IDLE, type Intent } from '../game/intent';
 import { DAY_END, DAY_START } from '../game/time';
 import { addItem } from '../game/bag';
@@ -116,7 +117,7 @@ export function parseScript(text: string): Op[] {
     } else if (cmd === 'area') {
       const area = AREAS[a ?? ''];
       if (!area) throw new Error(`"${line}": "${a}" is not an area (${Object.keys(AREAS).join(', ')})`);
-      ops.push({ kind: 'edit', run: w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; w.spells.shots = []; } });
+      ops.push({ kind: 'edit', run: w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; dropFlights(w); } });
     } else if (cmd === 'day') {
       const n = num(a, line);
       ops.push({ kind: 'edit', run: w => { w.time.day += n; } });

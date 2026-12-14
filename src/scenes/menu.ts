@@ -1,7 +1,40 @@
-// A column of buttons worked by key or by tap, shared by the title screen and the overlays that offer a choice.
-import type { Ctx } from '../engine/gfx';
+// What every menu does the same way: the dark wash behind it, a column of buttons worked by key or by tap (the
+// title screen, pause, the bed's question), a list worked with up and down, closing on a tap outside, and the hint
+// that says how to leave. A menu keeps only what is its own.
+import { H, view, type Ctx } from '../engine/gfx';
+import { touchActive } from '../engine/input';
 import type { UiInput } from './controls';
+import { hintFor, type ActionId } from './settings';
 import { inRect, label, panel, type Rect } from './ui';
+
+/** The dark wash a menu lays over the game behind it. */
+export function dim(c: Ctx): void {
+  c.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  c.fillRect(0, 0, view.w, H);
+}
+
+/** Up and down through a list of n rows, stopping at each end. Returns the row now chosen. */
+export function listMove(ui: UiInput, selected: number, n: number): number {
+  if (ui.up && selected > 0) selected--;
+  if (ui.down && selected < n - 1) selected++;
+  return selected;
+}
+
+/** This step's tap or click landed outside the menu's box: every menu with a box closes on it. */
+export const tappedOutside = (ui: UiInput, box: Rect): boolean => ui.tap !== null && !inRect(ui.tap, box);
+
+/** A hint that only makes sense with a keyboard ("C: switch"): empty while touch controls are on screen. */
+export const keysOnly = (hint: string): string => (touchActive() ? '' : hint);
+
+/**
+ * How to leave a menu, for its hint line: "Esc: close", or "Esc or B: close" for a menu its own key also shuts.
+ * With touch controls on screen there is no Esc, so it says to tap outside. Menus ask here and never ask which
+ * input is in use themselves.
+ */
+export function closeHint(key?: ActionId, verb = 'close'): string {
+  if (touchActive()) return `Tap outside: ${verb}`;
+  return key ? `Esc or ${hintFor(key)}: ${verb}` : `Esc: ${verb}`;
+}
 
 /** One step of input for a list of buttons. Returns the index of the button that was chosen, or null. */
 export function menuInput(state: { index: number }, ui: UiInput, rects: Rect[]): number | null {

@@ -10,6 +10,7 @@ import type { Reward } from '../../game/progress';
 import { boardRequests, lastDay, requestProgress, takenRequests } from '../../game/requests';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
+import { closeHint, dim, keysOnly, listMove, tappedOutside } from '../menu';
 import { icon, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 import { wrapText } from './talk';
@@ -71,17 +72,16 @@ export class BoardOverlay implements Overlay {
     if (ui.up && this.selected >= COLS) this.selected -= COLS;
     if (ui.down && this.selected + COLS < n) this.selected += COLS;
     if (ui.confirm) this.take(this.selected);
+    if (tappedOutside(ui, this.box())) return 'close';
     if (ui.tap) {
       const tap = ui.tap;
-      if (!inRect(tap, this.box())) return 'close';
       // a tap picks a note; a tap on the picked note takes it
       for (let i = 0; i < n; i++) if (inRect(tap, this.note(i))) { if (i === this.selected) this.take(i); else this.selected = i; }
     }
   }
 
   draw(c: Ctx): void {
-    c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    c.fillRect(0, 0, view.w, H);
+    dim(c);
     panel(c, 'panel_wood', this.box());
     this.notes().forEach((row, i) => {
       const r = this.note(i);
@@ -99,7 +99,7 @@ export class BoardOverlay implements Overlay {
     label(c, `Day ${this.world.time.day}`, b.x + b.w - PAD - 2, b.y + 21, { align: 'right', color: 'cream', outline: true });
     if (!notes.length) {
       label(c, 'No notes today. People pin what they need here.', b.x + b.w / 2, b.y + HEAD + NOTE_H / 2, { align: 'center', color: 'cream', outline: true });
-      label(c, 'Esc: close', b.x + b.w - PAD - 2, b.y + b.h - 10, { align: 'right', color: 'cream', outline: true });
+      label(c, closeHint(), b.x + b.w - PAD - 2, b.y + b.h - 10, { align: 'right', color: 'cream', outline: true });
       return;
     }
     notes.forEach((row, i) => {
@@ -111,7 +111,7 @@ export class BoardOverlay implements Overlay {
       label(c, this.isTaken(row) ? `Taken  ·  ${daysLeftText(this.world, row)}` : daysLeftText(this.world, row), r.x + (this.isTaken(row) ? 21 : 8), r.y + r.h - 10, { color: 'text_muted' });
     });
     const chosen = notes[this.selected];
-    label(c, chosen && !this.isTaken(chosen) ? `${hintFor('interact')}: take this note     Esc: close` : 'Esc: close', b.x + b.w - PAD - 2, b.y + b.h - 10, { align: 'right', color: 'cream', outline: true });
+    label(c, (chosen && !this.isTaken(chosen) ? keysOnly(`${hintFor('interact')}: take this note     `) : '') + closeHint(), b.x + b.w - PAD - 2, b.y + b.h - 10, { align: 'right', color: 'cream', outline: true });
   }
 }
 
@@ -140,18 +140,16 @@ export class RequestLogOverlay implements Overlay {
   update(ui: UiInput): 'close' | void {
     if (ui.cancel) return 'close';
     const n = logEntries(this.world).length;
-    if (ui.up && this.selected > 0) this.selected--;
-    if (ui.down && this.selected < n - 1) this.selected++;
+    this.selected = listMove(ui, this.selected, n);
+    if (tappedOutside(ui, this.box())) return 'close';
     if (ui.tap) {
       const tap = ui.tap;
-      if (!inRect(tap, this.box())) return 'close';
       for (let i = 0; i < n; i++) if (inRect(tap, this.rowBox(i))) this.selected = i;
     }
   }
 
   draw(c: Ctx): void {
-    c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    c.fillRect(0, 0, view.w, H);
+    dim(c);
     panel(c, 'panel_wood', this.box());
     panel(c, 'panel_parchment_flat', this.listBox());
     panel(c, 'panel_parchment_flat', this.sideBox());
@@ -169,7 +167,7 @@ export class RequestLogOverlay implements Overlay {
   drawText(c: Ctx): void {
     const b = this.box(), side = this.sideBox(), world = this.world, entries = logEntries(world);
     label(c, 'Requests', b.x + PAD + 2, b.y + 23, { size: 24, color: 'cream', outline: true });
-    label(c, `Esc or ${hintFor('requests')}: close`, b.x + b.w - PAD - 2, b.y + 21, { align: 'right', color: 'cream', outline: true });
+    label(c, closeHint('requests'), b.x + b.w - PAD - 2, b.y + 21, { align: 'right', color: 'cream', outline: true });
     entries.forEach((row, i) => {
       const r = this.rowBox(i), open = world.requests.byId[row.id].status === 'open';
       label(c, row.title, r.x + 17, r.y + 13, { color: open ? 'text' : 'text_muted' });

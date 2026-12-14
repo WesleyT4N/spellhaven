@@ -37,6 +37,7 @@ import { StoreOverlay } from './overlays/store';
 import { benchSprite, drawBench } from './towerView';
 import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
+import { Menus } from './menus';
 import { OverlayStack } from './overlays/overlay';
 import { DaySummaryOverlay } from './overlays/daySummary';
 import { OptionsOverlay } from './overlays/options';
@@ -72,6 +73,17 @@ export class PlayScene implements Scene {
   /** Lines of text shown at the top of the screen for a moment (a fizzle, a new spell). Not saved either. */
   toasts: Toast[] = [];
   overlays = new OverlayStack();
+  /** The menus the player opens: how each is built. Which key opens and shuts which is in menus.ts. */
+  private menus = new Menus(this.overlays, {
+    pause: () => new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay())),
+    bag: () => new BagOverlay(this.world, this.ask),
+    craft: () => new BagOverlay(this.world, this.ask, 'craft'),
+    grimoire: () => new GrimoireOverlay(this.world),
+    requests: () => new RequestLogOverlay(this.world),
+    board: () => new BoardOverlay(this.world, id => this.takes.push(id)),
+    store: () => new StoreOverlay(this.world, this.ask),
+    bench: () => new BenchOverlay(this.world, this.ask),
+  }, () => this.sound.menuOpened(this.world));
   /** The screen kick, flashes, recoil and damage numbers (looks only). */
   feel = new HitFeelView();
   /** Monsters that have died, playing their death where they fell (looks only). */
@@ -122,14 +134,8 @@ export class PlayScene implements Scene {
     this.storyPages();
     if (this.overlays.open) {
       const before = this.overlays.count;
-      // the bag key closes the bag screen it opened
-      if (controls.bag && this.overlays.top instanceof BagOverlay) this.overlays.pop();
-      // and the grimoire key the grimoire
-      else if (controls.grimoire && this.overlays.top instanceof GrimoireOverlay) this.overlays.pop();
-      // and the requests key the request log; from the board it opens the log on top
-      else if (controls.requests && this.overlays.top instanceof RequestLogOverlay) this.overlays.pop();
-      else if (controls.requests && this.overlays.top instanceof BoardOverlay) this.overlays.push(new RequestLogOverlay(this.world));
-      else this.overlays.update(controls.ui);
+      // a menu's own key shuts it, and the requests key opens the log over the board (menus.ts); the rest is the menu's
+      if (!this.menus.keys(controls, canDefend)) this.overlays.update(controls.ui);
       this.sound.inMenu(this.world, controls.ui, this.overlays.count < before, this.overlays.count > before);
       // a menu that stays open and asked for something (a trade at the store, a brew): the World takes one step
       // to carry it out, and the menu hears what came of it
@@ -141,12 +147,8 @@ export class PlayScene implements Scene {
       }
       return [];
     }
-    if (controls.pause) { this.overlays.push(new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay()))); this.sound.menuOpened(this.world); return []; }
-    if (controls.bag) { this.overlays.push(new BagOverlay(this.world, this.ask)); this.sound.menuOpened(this.world); return []; }
-    if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
-    if (controls.requests) { this.overlays.push(new RequestLogOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
-    // the craft key opens the bag on its Craft tab, once there is something to make
-    if (controls.craft && canDefend) { this.overlays.push(new BagOverlay(this.world, this.ask, 'craft')); this.sound.menuOpened(this.world); return []; }
+    // a menu key opens its menu (menus.ts); the craft key only once there is something to make
+    if (this.menus.keys(controls, canDefend)) return [];
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
     const take = this.takes.shift();
@@ -219,7 +221,7 @@ export class PlayScene implements Scene {
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
     for (const e of eventsOf(events, 'story-card')) if (CARDS[e.card]) this.overlays.push(new StoryCardOverlay(CARDS[e.card], 0.72)); // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
-    if (events.some(e => e.type === 'interact' && e.use === 'board')) { this.overlays.push(new BoardOverlay(this.world, id => this.takes.push(id))); this.sound.menuOpened(this.world); }
+    if (events.some(e => e.type === 'interact' && e.use === 'board')) this.menus.open('board');
     for (const e of eventsOf(events, 'request-cleared')) spawnFx(this.fx, 'death-puff', e.x, e.y);
     this.onTowerEvents(events); // H
     for (const event of events) this.recent.push({ step: this.world.step, event });
@@ -262,11 +264,10 @@ export class PlayScene implements Scene {
     if (this.overlays.open) return;
     for (const e of eventsOf(events, 'interact')) {
       if (e.use === 'store') {
-        if (storeOpen(this.world)) { this.overlays.push(new StoreOverlay(this.world, this.ask)); this.sound.menuOpened(this.world); }
+        if (storeOpen(this.world)) this.menus.open('store');
         else this.toasts.push({ text: 'The store is shut for the night.', t: 0 });
       } else if (e.use === 'bench' && !events.some(x => x.type === 'brew-collected')) {
-        this.overlays.push(new BenchOverlay(this.world, this.ask));
-        this.sound.menuOpened(this.world);
+        this.menus.open('bench');
       }
     }
   }
