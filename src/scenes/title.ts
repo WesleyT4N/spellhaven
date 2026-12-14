@@ -3,7 +3,7 @@
 // and twinkles. The town behind is a
 // World of its own that is never stepped, so nothing in it moves and it makes no sound. The title has its own
 // music (the `title` track), and its menu makes the menu sounds.
-import { assetData, assetImage } from '../engine/assets';
+import { assetImage } from '../engine/assets';
 import { cell, sprite, H, view, type Ctx } from '../engine/gfx';
 import { areaH, areaW } from '../game/area';
 import { clockText } from '../game/time';
@@ -18,7 +18,7 @@ import { setScene, type Scene } from './scene';
 import { titleSounds } from './sound';
 import { label, type Rect } from './ui';
 
-const LOGO = 'ui/title/logo.png', LOGO_SMOKE = 'ui/title/logo-smoke.png', LOGO_SPARKLES = 'ui/title/logo-sparkles.png', SHINE = 'ui/title/shine.png', SPARKLE = 'ui/title/sparkle.png', SMOKE = 'ui/title/smoke.png';
+const LOGO = 'ui/title/logo.png', SPARKLE_BLUE = 'ui/title/sparkle-blue.png', SHINE = 'ui/title/shine.png', SPARKLE = 'ui/title/sparkle.png', SMOKE = 'ui/title/smoke.png';
 /** The smoke sheet: four 12px frames of a puff, thinning out. */
 const PUFF = 12, PUFF_STEPS = 200, PUFF_EVERY = 66;
 /** The sparkle sheet: four frames of an 11px star, small to big and back. */
@@ -28,12 +28,17 @@ const NIGHT = 21.25 * 60;
 /** Steps the camera takes to drift along the town and back. */
 const DRIFT_STEPS = 60 * 80;
 const FIREFLIES = 18;
-/** Where the logo's loose pieces sit, from its top-left corner (written by scripts/title.py): boxes of x, y, w, h. */
-type LogoParts = { smoke: [number, number, number, number]; sparkles: Array<[number, number, number, number]> };
-/** Where extra stars twinkle around the logo, from its top-left corner. */
-const TWINKLES: Array<[x: number, y: number]> = [[10, 30], [62, 150], [205, 12], [236, 128], [118, 156], [250, 84], [58, 4]];
-/** Steps one of the logo's painted sparkles takes to shine, shrink, go out and come back. */
-const SPARKLE_STEPS = 150;
+/** The mouth of the logo tower's stovepipe, from the logo's top-left corner: its smoke rises from here. */
+const PIPE: [x: number, y: number] = [36, 86];
+/** Smoke puffs in the air over the stovepipe at once, and the steps one takes to rise and thin away. */
+const LOGO_PUFFS = 5, LOGO_PUFF_STEPS = 210;
+/** Spots around the logo where a sparkle can appear, from its top-left corner. */
+const SPARKLE_SPOTS: Array<[x: number, y: number]> = [
+  [24, 34], [10, 60], [86, 8], [126, 12], [172, 18], [206, 30], [236, 52], [250, 84], [228, 122], [196, 140], [150, 146],
+  [122, 158], [30, 118], [40, 132], [16, 150], [190, 48], [164, 134], [58, 4], [104, 22], [246, 20], [214, 96], [6, 96],
+];
+/** Sparkles twinkling around the logo at once, and the steps one takes to open and close. */
+const LOGO_SPARKLES = 9, SPARKLE_STEPS = 40;
 
 export class TitleScene implements Scene {
   /** The town drawn behind the menu. Not the player's game: never stepped, never saved. */
@@ -145,34 +150,15 @@ export class TitleScene implements Scene {
     const logo = assetImage(LOGO), lw = logo?.width ?? 0;
     const lx = mid - Math.round(lw / 2), ly = 22 + Math.round(Math.sin(t / 70) * 2);
     sprite(c, LOGO, lx, ly);
-    const parts = assetData<LogoParts>('ui/title/logo.json');
-    if (parts) {
-      // the wisp from the stovepipe sways: each row drifts sideways, more the higher it is, and its top thins in and out
-      const [sx, sy, sw, sh] = parts.smoke;
-      for (let y = 0; y < sh; y++) {
-        const up = 1 - y / sh;
-        c.globalAlpha = 1 - up * (0.35 + 0.3 * Math.sin(t / 45));
-        cell(c, LOGO_SMOKE, 0, y, sw, 1, lx + sx + Math.round(Math.sin(t / 28 - y / 5) * 2.4 * up), ly + sy + y);
-      }
-      c.globalAlpha = 1;
-      // puffs break off its top and rise
-      for (let n = 0; n < 2; n++) {
-        const age = (t + n * 95) % 190;
-        const k = age / 190;
-        c.globalAlpha = 0.7 * (1 - k);
-        cell(c, SMOKE, Math.min(3, Math.floor(k * 4)) * PUFF, 0, PUFF, PUFF, lx + sx + 2 + Math.round(Math.sin(age / 24 + n * 2) * 3 - k * 4), ly + sy - 4 - Math.round(k * 26));
-      }
-      c.globalAlpha = 1;
-      // each painted sparkle shines most of the time, then shrinks to its heart, goes out and comes back, in its own time
-      parts.sparkles.forEach(([x, y, w, h], i) => {
-        const at = (t + i * 53) % (SPARKLE_STEPS + i * 11);
-        if (at < 10) return;
-        const small = at < 22 || at > SPARKLE_STEPS + i * 11 - 12;
-        const inset = small ? Math.floor((Math.min(w, h) - 1) / 2) - (Math.min(w, h) > 4 ? 1 : 0) : 0;
-        const m = Math.max(0, inset);
-        cell(c, LOGO_SPARKLES, x + m, y + m, w - m * 2, h - m * 2, lx + x + m, ly + y + m);
-      });
+    // smoke from the tower's stovepipe: puffs leave its mouth one after another, rise, wander and thin away
+    for (let n = 0; n < LOGO_PUFFS; n++) {
+      const age = (t + n * LOGO_PUFF_STEPS / LOGO_PUFFS) % LOGO_PUFF_STEPS, k = age / LOGO_PUFF_STEPS;
+      const turn = Math.floor((t + n * LOGO_PUFF_STEPS / LOGO_PUFFS) / LOGO_PUFF_STEPS) + n * 7;
+      c.globalAlpha = 0.9 * (1 - k * k);
+      const x = PIPE[0] - k * 12 + Math.sin(age / 22 + turn * 1.3) * (2 + k * 4);
+      cell(c, SMOKE, Math.min(3, Math.floor(k * 4)) * PUFF, 0, PUFF, PUFF, lx + Math.round(x) - 6, ly + PIPE[1] - Math.round(k * 44) - 6);
     }
+    c.globalAlpha = 1;
     // a shimmer crosses the letters now and then: a slanted band of the letters-only sheet, brightest in its middle
     const sweep = t % 300, lh = logo?.height ?? 0;
     if (sweep < 90) {
@@ -185,10 +171,14 @@ export class TitleScene implements Scene {
       }
       c.globalAlpha = 1;
     }
-    TWINKLES.forEach(([x, y], i) => {
-      const at = (t + i * 47) % 280;
-      if (at < 32) this.spark(c, Math.floor(at / 8), lx + x, ly + y);
-    });
+    // sparkles: each opens and closes at one spot, rests a while, then picks another spot, gold or blue
+    for (let i = 0; i < LOGO_SPARKLES; i++) {
+      const every = 70 + i * 9, turn = Math.floor((t + i * 31) / every), at = (t + i * 31) % every;
+      if (at >= SPARKLE_STEPS) continue;
+      const [x, y] = SPARKLE_SPOTS[(turn * 7 + i * 5) % SPARKLE_SPOTS.length];
+      const frame = Math.floor(at / (SPARKLE_STEPS / 5));  // small, mid, big, mid, small
+      cell(c, (turn + i) % 3 === 0 ? SPARKLE : SPARKLE_BLUE, [0, 1, 2, 1, 0][frame] * SPARK, 0, SPARK, SPARK, lx + x - 5, ly + y - 5);
+    }
     drawButtons(c, this.buttons(), this.menu.index);
     this.options?.draw(c);
   }

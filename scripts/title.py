@@ -6,14 +6,12 @@ usage: python3 scripts/title.py        (needs Pillow)
 The logo is PixelLab art, kept as it came in art-src/title/logo.png: a dark stone tower wearing a blue wizard's hat, with
 the game's name on a wooden sign hanging from its bracket. This script trims the empty edges off it and shrinks it to
 two thirds, snapping the colours back to the picture's own so it stays pixel art. The painted
-wisp of smoke and the loose sparkles are lifted off it onto layers of their own (logo-smoke.png, logo-sparkles.png, with
-where each one sits in logo.json), so the title can sway the smoke and twinkle the sparkles. shine.png is the
+wisp of smoke and the loose sparkles are rubbed out of it: the title draws smoke and sparkles of its own, moving. shine.png is the
 sign's letters alone in cream, picked out of the logo by colour, for the shimmer that sweeps over them. The smoke sheet is
-four 12px frames of a chimney puff. The sparkle sheet is four frames of a four-point star, 11px cells, used for the twinkles
-on the logo and the fireflies over the town.
+four 12px frames of a chimney puff. The sparkle sheet is four frames of a four-point star, 11px cells, in gold (sparkle.png, the
+fireflies and twinkles) and in sky blue (sparkle-blue.png, twinkles).
 """
 import colorsys
-import json
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -21,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'art-src' / 'title' / 'logo.png'
 OUT = ROOT / 'assets' / 'ui' / 'title'
 INK = (0, 0, 0)
-CREAM, GOLD = (255, 246, 230), (255, 227, 122)
+CREAM, GOLD, SKY = (255, 246, 230), (255, 227, 122), (124, 200, 250)
 # The sign's face in the trimmed logo (left, top, right, bottom): the letters are looked for only inside it.
 SIGN = (117, 72, 256, 117)
 # How much of PixelLab's size the logo is drawn at.
@@ -55,10 +53,9 @@ def lettered(r, g, b):
     return 0.07 <= h <= 0.17 and v >= 0.8 and s <= 0.8
 
 
-def lift(art):
-    """Takes the loose pieces off the logo: the wisp of smoke (the one big grey piece) and the sparkles (small pieces in
-    a strong blue or gold; the rune ring's pale crumbs stay). Saves them as two layers and returns the logo without them
-    and each piece's box."""
+def rub_out(art):
+    """Rubs the loose pieces out of the logo: the wisp of smoke (the one big grey piece) and the sparkles (small pieces
+    mostly in a strong blue or gold; the rune ring's pale crumbs stay)."""
     px, (w, h) = art.load(), art.size
     seen, pieces = set(), []
     for y in range(h):
@@ -76,26 +73,15 @@ def lift(art):
                         edge.append(n)
             pieces.append(piece)
     pieces.sort(key=len, reverse=True)
-    box = lambda piece: [min(p[0] for p in piece), min(p[1] for p in piece), max(p[0] for p in piece) - min(p[0] for p in piece) + 1, max(p[1] for p in piece) - min(p[1] for p in piece) + 1]
 
     def strong(piece):
         tones = [colorsys.rgb_to_hsv(*(k / 255 for k in px[p][:3])) for p in piece]
         return sum(1 for t in tones if t[1] >= 0.5) * 2 > len(tones)
 
-    smoke = pieces[1]
-    sparkles = [p for p in pieces[2:] if 5 <= len(p) <= 60 and strong(p)]
-    layers = []
-    for group in ([smoke], sparkles):
-        layer = Image.new('RGBA', art.size, (0, 0, 0, 0))
-        for piece in group:
-            for at in piece:
-                layer.putpixel(at, px[at])
-                px[at] = (0, 0, 0, 0)
-        layers.append(layer)
-    sx, sy, sw, sh = box(smoke)
-    layers[0].crop((sx, sy, sx + sw, sy + sh)).save(OUT / 'logo-smoke.png')
-    layers[1].save(OUT / 'logo-sparkles.png')
-    return art, {'smoke': [sx, sy, sw, sh], 'sparkles': sorted(box(p) for p in sparkles)}
+    for piece in [pieces[1]] + [p for p in pieces[2:] if len(p) <= 60 and strong(p)]:
+        for at in piece:
+            px[at] = (0, 0, 0, 0)
+    return art
 
 
 def logo():
@@ -110,11 +96,8 @@ def logo():
     art.putalpha(solid)
     art = Image.composite(art, Image.new('RGBA', size, (0, 0, 0, 0)), solid)
     OUT.mkdir(parents=True, exist_ok=True)
-    art, where = lift(art)
+    art = rub_out(art)
     art.save(OUT / 'logo.png')
-    # laid out the way the asset lab writes JSON, so saving it from the lab changes nothing
-    rows = ',\n'.join('    ' + json.dumps(b) for b in where['sparkles'])
-    (OUT / 'logo.json').write_text('{\n  "smoke": %s,\n  "sparkles": [\n%s\n  ]\n}\n' % (json.dumps(where['smoke']), rows))
     shine = Image.new('RGBA', art.size, (0, 0, 0, 0))
     px = art.load()
     for y in range(SIGN[1], SIGN[3]):
@@ -128,15 +111,16 @@ def logo():
 
 def sparkles():
     cell, frames = 11, 4
-    sheet = Image.new('RGBA', (cell * frames, cell), (0, 0, 0, 0))
-    d = ImageDraw.Draw(sheet)
-    for i, r in enumerate((1, 2, 4, 2)):
-        cx = i * cell + cell // 2
-        if r == 1:
-            d.point((cx, cell // 2), GOLD)
-        else:
-            star(d, cx, cell // 2, r, GOLD)
-    sheet.save(OUT / 'sparkle.png')
+    for name, colour in (('sparkle.png', GOLD), ('sparkle-blue.png', SKY)):
+        sheet = Image.new('RGBA', (cell * frames, cell), (0, 0, 0, 0))
+        d = ImageDraw.Draw(sheet)
+        for i, r in enumerate((1, 2, 4, 2)):
+            cx = i * cell + cell // 2
+            if r == 1:
+                d.point((cx, cell // 2), colour)
+            else:
+                star(d, cx, cell // 2, r, colour)
+        sheet.save(OUT / name)
 
 
 def smoke():
