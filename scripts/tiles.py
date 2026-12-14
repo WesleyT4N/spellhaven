@@ -18,10 +18,14 @@ Outputs, for each terrain T of dirt, cobble, water, forest
                             another terrain where two of them meet.
   assets/tiles/T-fill.png   a strip of plain tiles of T that all join each other, so the ground does not repeat
                             one tile. Also grass-fill.png. For the flat terrains the small marks of the plain
-                            tile (tufts, specks, leaves, ripples) are cut out and scattered again; for the
-                            cobbles, which stones are cream changes.
+                            tile (tufts, specks, leaves, ripples) are cut out and scattered again. The cobbles
+                            have one plain tile, all grey.
+  assets/tiles/cobble-stones.png, .json   every stone of that tile as a cream sprite and where it goes, so the
+                            map can pick which stones are cream (src/game/ground.ts) and the paving does not
+                            repeat.
   assets/decals/<name>.png  the decals, trimmed.
 """
+import json
 import random
 from collections import Counter, deque
 from pathlib import Path
@@ -36,7 +40,7 @@ GRASS = (0x2f, 0x8a, 0x4a)
 # terrain -> (old sample map for the palette, its flat colour, how many plain tiles to make)
 TERRAINS = {
     'dirt': ('grass_dirt', (0xdd, 0x9a, 0x55), 5),
-    'cobble': ('grass_cobble', (0xc9, 0xbc, 0xc4), 5),
+    'cobble': ('grass_cobble', (0xc9, 0xbc, 0xc4), 1),
     'water': ('water_grass', (0x2f, 0x6f, 0xc0), 4),
     'forest': ('grass_forest', (0x1f, 0x4a, 0x3a), 6),
 }
@@ -45,7 +49,7 @@ OVERLAYS = ('dirt', 'cobble', 'water')
 # colours that only ever belong to grass and its lip, and darks that belong to it when they touch those
 GREENS = {GRASS, (0xc6, 0xea, 0x7a), (0x6f, 0xc4, 0x5a)}
 GRASS_DARKS = {(0x1f, 0x4a, 0x3a), (0x2a, 0x22, 0x30)}
-DECALS = ['daisies', 'pebbles', 'tuft', 'moss', 'leaves', 'twigs', 'lilypad', 'mushrooms']
+DECALS = ['daisies', 'buttercups', 'pebbles', 'tuft', 'moss', 'leaves', 'twigs', 'lilypad', 'mushrooms']
 
 
 def snap(im: Image.Image, palette: list[tuple[int, int, int]]) -> Image.Image:
@@ -87,8 +91,12 @@ def wang(sheet: Image.Image, flat: tuple[int, int, int]) -> dict[int, Image.Imag
     return tiles
 
 
-def cut_grass(tile: Image.Image) -> Image.Image:
-    """The tile with its grass made transparent."""
+# the dark line drawn along a cut edge, so the terrain keeps an outline where it lies over another one
+CUT_LINE = {'dirt': (0x6a, 0x3d, 0x1f), 'cobble': (0x54, 0x43, 0x5a), 'water': (0x1e, 0x3a, 0x6a)}
+
+
+def cut_grass(tile: Image.Image, line: tuple[int, int, int]) -> Image.Image:
+    """The tile with its grass made transparent, and a dark line along the cut."""
     out = tile.copy()
     px = out.load()
     grass = {(x, y) for y in range(T) for x in range(T) if px[x, y][:3] in GREENS}
@@ -98,6 +106,10 @@ def cut_grass(tile: Image.Image) -> Image.Image:
         grass |= more
     for x, y in grass:
         px[x, y] = (0, 0, 0, 0)
+    for y in range(T):
+        for x in range(T):
+            if (x, y) not in grass and any((x + dx, y + dy) in grass for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                px[x, y] = (*line, 255)
     return out
 
 
@@ -154,21 +166,57 @@ def scatter_fills(plain: Image.Image, flat: tuple[int, int, int], count: int, rn
     return strip
 
 
-def cobble_fills(plain: Image.Image, count: int, rng: random.Random) -> Image.Image:
-    """Plain cobble tiles: the stones that do not cross the tile's edge swap between grey and cream."""
-    grey, cream = (0xc9, 0xbc, 0xc4), (0xf3, 0xcf, 0xa0)
+GREY, CREAM = (0xc9, 0xbc, 0xc4), (0xf3, 0xcf, 0xa0)
+
+
+def all_grey(im: Image.Image) -> Image.Image:
+    """The cobbles with every cream stone made grey: which stones are cream is decided on the map instead."""
+    out = im.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            if px[x, y][:3] == CREAM:
+                px[x, y] = (*GREY, 255)
+    return out
+
+
+def cobble_stones(plain: Image.Image) -> tuple[Image.Image, list[dict]]:
+    """
+    Every stone of the plain cobble tile as a cream sprite, to draw over the grey paving. The tile repeats, so a
+    stone that runs off one edge carries on at the opposite edge: those are put back together, and `over` lists
+    the neighbouring tiles such a stone reaches into ([1, 0] is the tile to the east).
+    """
     px = plain.load()
-    stones = [g for g in parts(plain, lambda c: c not in (grey, cream)) if not touches_edge(g) and len(g) >= 12]
-    strip = Image.new('RGBA', (count * T, T))
-    for i in range(count):
-        tile = plain.copy()
-        if i:  # the first one is the tile as drawn
-            for g in stones:
-                to = cream if rng.random() < 0.22 else grey
-                for x, y in g:
-                    tile.putpixel((x, y), (*to, 255))
-        strip.paste(tile, (i * T, 0))
-    return strip
+    stone = lambda x, y: px[x % T, y % T][:3] in (GREY, CREAM)  # noqa: E731
+    seen: set[tuple[int, int]] = set()
+    stones = []
+    for y0 in range(T):
+        for x0 in range(T):
+            if (x0, y0) in seen or not stone(x0, y0):
+                continue
+            group, todo = set(), deque([(x0, y0)])
+            seen.add((x0, y0))
+            while todo:  # walks off the tile and round again, keeping unwrapped positions
+                cx, cy = todo.popleft()
+                group.add((cx, cy))
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    n = (cx + dx, cy + dy)
+                    if (n[0] % T, n[1] % T) not in seen and stone(*n) and abs(n[0] - x0) < T and abs(n[1] - y0) < T:
+                        seen.add((n[0] % T, n[1] % T))
+                        todo.append(n)
+            if len(group) >= 12:
+                stones.append(group)
+    sheet = Image.new('RGBA', (sum(max(x for x, _ in g) - min(x for x, _ in g) + 2 for g in stones), max(max(y for _, y in g) - min(y for _, y in g) + 1 for g in stones)))
+    rows, sx = [], 0
+    for g in stones:
+        gx, gy = min(x for x, _ in g), min(y for _, y in g)
+        w, h = max(x for x, _ in g) - gx + 1, max(y for _, y in g) - gy + 1
+        for x, y in g:
+            sheet.putpixel((sx + x - gx, y - gy), (*CREAM, 255))
+        over = sorted({(x // T, y // T) for x, y in g} - {(0, 0)})
+        rows.append({'sx': sx, 'w': w, 'h': h, 'dx': gx, 'dy': gy, 'over': [list(o) for o in over]})
+        sx += w + 1
+    return sheet, rows
 
 
 def atlas(tiles: dict[int, Image.Image]) -> Image.Image:
@@ -185,13 +233,22 @@ def main() -> None:
     for name, (old, flat, fills) in TERRAINS.items():
         pal = palette_of(Image.open(SRC / 'tiles' / f'{old}.png'))
         sheet = snap(Image.open(SRC / 'tiles' / f'{name}_sheet.png').convert('RGBA'), pal)
+        if name == 'cobble':
+            sheet = all_grey(sheet)
         tiles = wang(sheet, flat)
         atlas(tiles).save(OUT / 'tiles' / f'{name}.png')
         made.append(f'tiles/{name}.png')
         if name in OVERLAYS:
-            atlas({m: cut_grass(t) for m, t in tiles.items()}).save(OUT / 'tiles' / f'{name}-over.png')
+            atlas({m: cut_grass(t, CUT_LINE[name]) for m, t in tiles.items()}).save(OUT / 'tiles' / f'{name}-over.png')
             made.append(f'tiles/{name}-over.png')
-        strip = cobble_fills(tiles[15], fills, rng) if name == 'cobble' else scatter_fills(tiles[15], flat, fills, rng)
+        if name == 'cobble':
+            strip = tiles[15]
+            stones, rows = cobble_stones(tiles[15])
+            stones.save(OUT / 'tiles' / 'cobble-stones.png')
+            (OUT / 'tiles' / 'cobble-stones.json').write_text(json.dumps({'stones': rows}, indent=1) + '\n')
+            made.append('tiles/cobble-stones.png')
+        else:
+            strip = scatter_fills(tiles[15], flat, fills, rng)
         strip.save(OUT / 'tiles' / f'{name}-fill.png')
         made.append(f'tiles/{name}-fill.png')
         grass_plain = grass_plain or tiles[0]

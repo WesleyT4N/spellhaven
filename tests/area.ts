@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newActor, WALKER_FEET } from '../src/game/actors';
 import { actorAt, areaH, blocksShot, canStand, cornerAt, exitAt, moveActor, newArea, paint, patch, propAt, stroke, TILE, type Area, type Terrain } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
-import { decalAt, FILLS, groundLayers, tileCorners } from '../src/game/ground';
+import { decalAt, FILLS, groundLayers, stonesAt, tileCorners } from '../src/game/ground';
 import { hill, TOWER_DOOR } from '../src/game/areas/hill';
 import { DOORS, town } from '../src/game/areas/town';
 import { VILLAGERS } from '../src/game/data/villagers';
@@ -168,6 +168,19 @@ assert.ok(!town.props.some(p => p.id.startsWith('sign-') && p.y > 15 * TILE), 'h
   assert.deepEqual(groundLayers(g, 3, 1), [{ sheet: 'tiles/dirt.png', sx: 0, sy: 3 * TILE }, { sheet: 'tiles/cobble-over.png', sx: 0, sy: 2 * TILE }]);
   assert.deepEqual(groundLayers(g, 3, 2), groundLayers(g, 3, 2), 'the same tile is always drawn the same way');
   assert.equal(decalAt(g, 3, 1), null, 'no detail across a border');
+  // cream paving stones: only on plain cobble, some but not most, the same every time, and none reaching off the paving
+  const sq = newArea('sq', 12, 12);
+  paint(sq, 'cobble', 2, 2, 10, 10);
+  assert.deepEqual(stonesAt(sq, 0, 0), [], 'no stones on grass');
+  assert.deepEqual(stonesAt(sq, 1, 1), [], 'none on the paving\'s edge tiles');
+  let cream = 0;
+  for (let ty = 2; ty < 10; ty++) for (let tx = 2; tx < 10; tx++) {
+    const stones = stonesAt(sq, tx, ty);
+    assert.deepEqual(stonesAt(sq, tx, ty), stones);
+    cream += stones.length;
+    for (const st of stones) assert.ok(st.x >= 2 * TILE && st.y >= 2 * TILE && st.x + st.w <= 10 * TILE && st.y + st.h <= 10 * TILE, 'a cream stone stays on plain cobble');
+  }
+  assert.ok(cream > 64 && cream < 64 * 16 * 0.3, `${cream} cream stones on 64 tiles`);
 
   // a road is in one piece however it winds, and a patch never covers less than its block
   const r = newArea('road', 30, 20);

@@ -8,13 +8,16 @@
 //   T-over.png  the same tiles with the grass cut away, to lay over another terrain (dirt, cobble, water).
 //   T-fill.png  a strip of plain tiles of T. They all join each other, and one is picked per tile by `spotHash`,
 //               so open ground does not repeat. grass-fill.png is the same for grass.
+// The cobbles have one plain tile, all grey, and cobble-stones.png holds each of its stones in cream: which stones
+// of which tile are cream is picked here (`stonesAt`), so the paving has no repeating pattern of cream stones.
+import stoneData from '../../assets/tiles/cobble-stones.json';
 import { cornerAt, spotHash, TILE, type Area, type Terrain } from './area';
 
 /** One picture to draw for a tile: a 32px cell of a sheet under assets/. Layers are drawn in order. */
 export interface GroundLayer { sheet: string; sx: number; sy: number }
 
 /** How many plain tiles each terrain's fill strip holds (scripts/tiles.py makes them). */
-export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 5, water: 4, forest: 6, planks: 0 };
+export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0 };
 
 /**
  * Which terrain lies on top where two meet in one tile: a later one is laid over an earlier one. Only the lowest
@@ -59,7 +62,7 @@ export interface Decal { sprite: string; x: number; y: number }
 
 /** What may lie on each terrain, and on what share of its plain tiles. */
 const DECALS: Readonly<Partial<Record<Terrain, ReadonlyArray<readonly [string, number]>>>> = {
-  grass: [['tuft', 0.05], ['daisies', 0.035], ['pebbles', 0.02]],
+  grass: [['tuft', 0.06], ['daisies', 0.035], ['buttercups', 0.03], ['pebbles', 0.02]],
   dirt: [['pebbles', 0.06], ['twigs', 0.03], ['tuft', 0.03]],
   cobble: [['moss', 0.05]],
   forest: [['leaves', 0.035], ['mushrooms', 0.03], ['twigs', 0.04]],
@@ -81,4 +84,29 @@ export function decalAt(a: Area, tx: number, ty: number): Decal | null {
     roll -= share;
   }
   return null;
+}
+
+/** A piece of a sheet to draw at a spot: `sx`, `w`, `h` cut it from the sheet's top row, (x, y) is its top-left corner in map pixels. */
+export interface GroundPiece { sheet: string; sx: number; w: number; h: number; x: number; y: number }
+
+interface Stone { sx: number; w: number; h: number; dx: number; dy: number; over: number[][] }
+const STONES: readonly Stone[] = stoneData.stones;
+/** The share of paving stones that are cream. */
+export const CREAM_SHARE = 0.17;
+
+const allCobble = (a: Area, tx: number, ty: number): boolean => tileCorners(a, tx, ty).every(t => t === 'cobble');
+
+/**
+ * The cream stones of a tile: none unless it is plain cobble. Each stone of the tile is cream or not by the hash
+ * of its tile and number. A stone that reaches into a neighbouring tile is only coloured when that tile is plain
+ * cobble too, so no cream stone is cut off at the paving's edge or painted over the grass.
+ */
+export function stonesAt(a: Area, tx: number, ty: number): GroundPiece[] {
+  if (!allCobble(a, tx, ty)) return [];
+  const out: GroundPiece[] = [];
+  STONES.forEach((s, i) => {
+    if (spotHash(tx, ty, 61 + i) >= CREAM_SHARE || !s.over.every(([ox, oy]) => allCobble(a, tx + ox, ty + oy))) return;
+    out.push({ sheet: 'tiles/cobble-stones.png', sx: s.sx, w: s.w, h: s.h, x: tx * TILE + s.dx, y: ty * TILE + s.dy });
+  });
+  return out;
 }
