@@ -30,6 +30,8 @@ export interface Mage extends Actor {
   castSteps: number;
   /** The item he is eating or drinking (state 'use'), or null. consume.ts starts it; it is used up when he finishes. */
   using: string | null;
+  /** Steps counted toward his next point of mana (see MANA_REGEN_STEPS). */
+  regen: number;
 }
 
 /** Top walking speed in map pixels per second. Placeholder until movement is tuned. */
@@ -49,13 +51,19 @@ export const MAX_STEP_DIST = DODGE_SPEED / STEP_HZ;
 /** A move longer than this is made in pieces, so a fast mage stops flush against a wall and never skips past one. */
 const MOVE_PIECE = 2;
 
-/** Placeholder maximums. Spells spend mana (runes.ts); nothing hurts the mage yet. */
+/** Placeholder maximums. Spells spend mana (runes.ts); monsters take health (monsters.ts). */
 export const MAGE_HP = 100, MAGE_MANA = 100;
+/**
+ * Mana comes back by itself: one point every this many steps (two points a second), whatever he is doing except casting or lying
+ * knocked out. Decided: there is passive regeneration. Placeholder: how fast. Food, potions and sleep still fill
+ * the bar far quicker.
+ */
+export const MANA_REGEN_STEPS = 30;
 
 export function newMage(area: string): Mage {
   const { x, y } = areaOf(area).start;
   return { ...newActor({ id: 'mage', kind: 'mage', team: 'town', x, y, maxHp: MAGE_HP }), kind: 'mage', state: 'idle',
-    area, lock: null, vx: 0, vy: 0, dodgeCd: 0, castQueued: false, mana: MAGE_MANA, maxMana: MAGE_MANA, casting: null, castSteps: 0, using: null };
+    area, lock: null, vx: 0, vy: 0, dodgeCd: 0, castQueued: false, mana: MAGE_MANA, maxMana: MAGE_MANA, casting: null, castSteps: 0, using: null, regen: 0 };
 }
 
 /**
@@ -186,6 +194,14 @@ export function tryDodge(world: World, intent: Intent, events: GameEvent[]): boo
   return true;
 }
 
+/** Mana trickles back while he is not casting: a point every MANA_REGEN_STEPS, up to a full bar. */
+function regenMana(m: Mage): void {
+  if (m.state === 'cast' || m.mana >= m.maxMana) { if (m.mana >= m.maxMana) m.regen = 0; return; }
+  if (++m.regen < MANA_REGEN_STEPS) return;
+  m.regen = 0;
+  m.mana = Math.min(m.maxMana, m.mana + 1);
+}
+
 /**
  * Advance the mage one step. Emits 'cast-start' when a cast begins and 'cast-end' when it finishes (the spell
  * goes off as it finishes: spells.ts reads that event later in the same step), 'dodge-start' when he dodges, and
@@ -201,6 +217,7 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (m.dodgeCd > 0) m.dodgeCd--;
   // a mage with no HP left does nothing and goes nowhere
   if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; m.using = null; m.lock = null; return; }
+  regenMana(m);
   stepLock(world, intent, events);
   // locked on, he faces his target whatever else he does, except through a dodge, which keeps its own direction
   if (m.state !== 'dodge' || m.t >= DODGE_STEPS) faceLock(world);

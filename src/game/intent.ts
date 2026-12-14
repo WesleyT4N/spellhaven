@@ -51,7 +51,9 @@ export type Act =
   // defense night (stream I): make a defense from its materials, set one down in front of the mage, or take back the nearest one
   | { kind: 'make'; ward: string }
   | { kind: 'place'; ward: string }
-  | { kind: 'lift' };
+  | { kind: 'lift' }
+  // the story (stream K): the name chosen for the town on the naming screen
+  | { kind: 'name'; name: string };
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */
 export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, lock: false, rune: null, interact: false, quick: null, saved: false });

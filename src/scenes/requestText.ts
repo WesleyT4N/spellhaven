@@ -12,3 +12,8 @@ export function rewardLine(reward: Reward, hearts: number, villager: string): st
   if (hearts) parts.push(`+${hearts} ${hearts === 1 ? 'heart' : 'hearts'} with ${nameOfVillager(villager)}`);
   return `${parts.join(', ')}.`;
 }
+
+/** The words before a request's title in the talk box, by what the villager is saying about it. */
+const TALK_TAG = { ask: 'New request', remind: 'Request', thanks: 'Request done', sorry: 'Request spoiled' } as const;
+/** The line in the talk box's top right corner while a villager talks about a request. */
+export const talkTag = (about: keyof typeof TALK_TAG, title: string): string => `${TALK_TAG[about]}: ${title}`;

@@ -107,6 +107,15 @@ export function placeMonsters(world: World): void {
   }
 }
 
+/** A new morning: where a spawn `returns`, a monster beaten there is back (the forest stays wild). The rest stay gone. */
+function returnMonsters(world: World): void {
+  for (const area of Object.values(AREAS)) for (const s of area.spawns) {
+    const id = `${area.id}:${s.id}`;
+    if (!s.returns || !MONSTERS.some(m => m.id === s.monster) || world.areas[area.id].actors.some(a => a.id === id)) continue;
+    spawnMonster(world, area.id, s.monster!, id, s.x, s.y);
+  }
+}
+
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Turn an actor to face along (dx, dy), to the nearest of the eight directions. */
@@ -164,6 +173,7 @@ function strikeAt(world: World, events: GameEvent[], source: { id: string; team:
 
 /** Called once per step by stepWorld, after the mage and his spells: monsters think and move, globs fly, hits are read. */
 export function stepMonsters(world: World, events: GameEvent[]): void {
+  if (events.some(e => e.type === 'day-started')) returnMonsters(world);
   const s = world.monsters, here = stateHere(world), area = world.mage.area;
   const monsters = here.actors.filter(a => a.kind === 'monster');
   // forget the brains of monsters that are gone, and globs left behind in another area

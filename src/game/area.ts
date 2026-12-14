@@ -47,8 +47,8 @@ export interface Exit {
   dir?: Dir;
 }
 
-/** A named spot where something appears. `monster` is a row id in data/monsters.ts. */
-export interface Spawn { id: string; x: number; y: number; monster?: string }
+/** A named spot where something appears. `monster` is a row id in data/monsters.ts; with `returns`, one beaten here is back the next morning. */
+export interface Spawn { id: string; x: number; y: number; monster?: string; returns?: boolean }
 
 export interface Area {
   id: string;

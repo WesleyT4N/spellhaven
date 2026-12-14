@@ -33,7 +33,8 @@ export class TalkOverlay implements Overlay {
   private voice: Babbler;
 
   /** `tag` is a short line for the top right corner: which request the villager is talking about. */
-  constructor(private world: World, private villager: string, private line: string, private tag?: string) { this.row = villagerRow(villager); this.voice = new Babbler(voiceFor(villager)); }
+  /** `more` is the pages after the first, when they have more to say: each is read like the first. */
+  constructor(private world: World, private villager: string, private line: string, private tag?: string, private more: string[] = []) { this.row = villagerRow(villager); this.voice = new Babbler(voiceFor(villager)); }
 
   private box(): Rect { const w = Math.min(view.w - 24, 520); return { x: Math.round((view.w - w) / 2), y: H - 100, w, h: 92 }; }
 
@@ -41,7 +42,12 @@ export class TalkOverlay implements Overlay {
     const done = this.shown >= this.line.length;
     if (ui.cancel) return 'close';
     if (ui.confirm || ui.tap) {
-      if (done) return 'close';
+      if (done) {
+        const next = this.more.shift();
+        if (next === undefined) return 'close';
+        this.line = next; this.shown = 0;
+        return;
+      }
       this.shown = this.line.length;
       return;
     }

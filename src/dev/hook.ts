@@ -7,7 +7,7 @@ import { endStep } from '../engine/input';
 import { areaH, areaW } from '../game/area';
 import { AREAS } from '../game/areas';
 import { IDLE, type Intent } from '../game/intent';
-import { newWorld, type World } from '../game/world';
+import { newGame, newWorld, type World } from '../game/world';
 import type { GameEvent } from '../game/events';
 import { NO_UI, type Controls, type UiInput } from '../scenes/controls';
 import { PlayScene } from '../scenes/play';
@@ -40,6 +40,13 @@ export function installDevHook(): void {
       dev.manual = true;
       clearAudioLog();
       setScene(new PlayScene(newWorld(seed)));
+      return describe(play().world);
+    },
+    /** Start a new game as the title screen does (the story's arrival), with the clock stopped. */
+    newGame(seed = 1): string {
+      dev.manual = true;
+      clearAudioLog();
+      setScene(new PlayScene(newGame(seed)));
       return describe(play().world);
     },
     /** Advance n steps with one intent held. Returns the events. */

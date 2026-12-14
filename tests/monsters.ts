@@ -5,6 +5,7 @@ import { play } from '../src/dev/script';
 import { alive, dirToward, MONSTER_BODY, type Actor } from '../src/game/actors';
 import { LOCK_BREAK, LOCK_RANGE } from '../src/game/mage';
 import { canStand } from '../src/game/area';
+import { forest } from '../src/game/areas/forest';
 import { town } from '../src/game/areas/town';
 import { MONSTERS, monsterRow } from '../src/game/data/monsters';
 import { eventsOf, type GameEvent } from '../src/game/events';
@@ -448,5 +449,30 @@ function fireballLands(w: World): GameEvent[] {
   w.mage.hp = 0;
   play(w, 'wait 2');
   assert.equal(w.mage.lock, null);
+}
+// the forest stays wild: a monster beaten there is back the next morning; one beaten at the town's edge stays gone
+{
+  const w = newWorld(4);
+  const ids = (area: string): string[] => w.areas[area].actors.filter(a => a.kind === 'monster').map(a => a.id).sort();
+  const forestAll = ids('forest'), townAll = ids('town');
+  assert.ok(forestAll.length >= 3 && townAll.length >= 1);
+  assert.ok(forest.spawns.every(s => s.returns) && town.spawns.every(s => !s.returns));
+  w.areas.forest.actors = w.areas.forest.actors.filter(a => a.id !== 'forest:far-1' && a.id !== 'forest:grove-1');
+  const hurt = w.areas.forest.actors.find(a => a.id === 'forest:far-3')!;
+  hurt.hp = 7;
+  w.areas.town.actors = w.areas.town.actors.filter(a => a.id !== 'town:edge-2');
+  play(w, 'wait 30');
+  assert.equal(ids('forest').length, forestAll.length - 2, 'nothing comes back during the day');
+  const events = play(w, 'clock 0:59; wait 70');
+  assert.equal(eventsOf(events, 'day-started').length, 1);
+  assert.deepEqual(ids('forest'), forestAll, 'the forest is full again in the morning');
+  const back = w.areas.forest.actors.find(a => a.id === 'forest:far-1')!;
+  const spot = forest.spawns.find(s => s.id === 'far-1')!;
+  assert.deepEqual([back.x, back.y, back.hp, back.row], [spot.x, spot.y, monsterRow(spot.monster!).hp, spot.monster], 'whole, and where it lives');
+  assert.deepEqual(w.monsters.brains[back.id].home, { x: spot.x, y: spot.y });
+  assert.equal(w.areas.forest.actors.filter(a => a.id === 'forest:far-3').length, 1, 'one that was never beaten is not doubled');
+  assert.equal(hurt.hp, 7, 'nor healed');
+  assert.deepEqual(ids('town'), townAll.filter(id => id !== 'town:edge-2'), 'the road he cleared stays clear');
+  JSON.stringify(w);
 }
 console.log('monsters ok');
