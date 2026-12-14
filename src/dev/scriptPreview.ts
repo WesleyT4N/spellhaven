@@ -94,7 +94,10 @@ interface Part {
   steps?: number;
 }
 interface Scene {
-  backdrop: 'town' | 'tower' | 'black';
+  /** What the screens stand on. 'none' is nothing at all: the page shows through. */
+  backdrop: 'town' | 'tower' | 'black' | 'none';
+  /** The part of the game's screen to show, in game pixels. Left out, all of it. */
+  crop?: Box;
   /** The parts in order; after the last comes the first again. `quick` asks for the words at once (somebody is typing them). */
   parts: Array<(quick: boolean) => Part>;
   /** The part to begin with. */
@@ -108,6 +111,11 @@ export interface ShowOptions {
   /** Skip the typing and the fades: the words are being edited and should just be there. */
   quick?: boolean;
 }
+
+interface Box { x: number; y: number; w: number; h: number }
+/** Where the talk box sits on the 640 by 384 screen (TalkOverlay's box and its shadow, with two pixels to spare): a talk is shown as the box alone. */
+const TALK_BOX: Box = { x: 58, y: 282, w: 526, h: 98 };
+const TALK = { backdrop: 'none', crop: TALK_BOX } as const;
 
 const press = (): UiInput => ({ ...NO_UI, confirm: true });
 
@@ -173,19 +181,19 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
     if (!who) return null;
     // a speech is pages of one talk: begin on the page being written, and from the top when it comes round again
     let begin = at;
-    return { backdrop: 'town', parts: [quick => { const part = talk(who, lines.slice(begin), undefined, quick); begin = 0; return part; }] };
+    return { ...TALK, parts: [quick => { const part = talk(who, lines.slice(begin), undefined, quick); begin = 0; return part; }] };
   }
 
   if (family === 'villager') {
     // by day a villager says one line a talk and goes round them; the rest are a single line
-    return { backdrop: 'town', parts: (lines.length ? lines : ['']).map(l => (quick: boolean) => talk(key, [l], undefined, quick)), start: at };
+    return { ...TALK, parts: (lines.length ? lines : ['']).map(l => (quick: boolean) => talk(key, [l], undefined, quick)), start: at };
   }
 
   if (family === 'request') {
     const row = requestRow(key);
     if (!row) return null;
     if (part === 'ask' || part === 'remind' || part === 'thanks' || part === 'spoiled') {
-      return { backdrop: 'town', parts: [quick => talk(row.from, [lines[0] ?? ''], talkTag(part === 'spoiled' ? 'sorry' : part, row.title), quick)] };
+      return { ...TALK, parts: [quick => talk(row.from, [lines[0] ?? ''], talkTag(part === 'spoiled' ? 'sorry' : part, row.title), quick)] };
     }
     if (part !== 'hint' && row.source === 'board') {
       return { backdrop: 'town', parts: [() => {
@@ -275,7 +283,8 @@ class Stage {
   constructor(readonly canvas: HTMLCanvasElement) {
     canvas.addEventListener('pointerdown', e => {
       const r = canvas.getBoundingClientRect();
-      if (r.width > 0) this.tap = { x: (e.clientX - r.left) / r.width * view.w, y: (e.clientY - r.top) / r.height * H };
+      const b = this.box();
+      if (r.width > 0) this.tap = { x: b.x + (e.clientX - r.left) / r.width * b.w, y: b.y + (e.clientY - r.top) / r.height * b.h };
     });
     canvas.addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.code === 'Tab' || e.code === 'Escape') return;
@@ -289,12 +298,20 @@ class Stage {
   /** What is on the stage: an entry id, or '' for nothing. */
   get showing(): string { return this.id; }
 
-  /** Put an entry on the stage. Returns false when there is nothing to show for it. */
-  show(id: string, o: ShowOptions = {}): boolean {
+  /** The part of the game's screen on show. */
+  private box(): Box { return this.scene?.crop ?? { x: 0, y: 0, w: view.w, h: H }; }
+
+  /**
+   * Put an entry on the stage. Returns the shape of its picture in game pixels, for the page to size the canvas
+   * to (a talk is only as big as the talk box), or null when there is nothing to show for it.
+   */
+  show(id: string, o: ShowOptions = {}): { w: number; h: number } | null {
     this.id = id; this.opts = { ...o }; this.broken = false;
     try { this.scene = sceneFor(id, o); } catch (err) { this.fail(err); }
     this.begin(this.scene?.start ?? 0, o.quick === true);
-    return this.scene !== null;
+    if (!this.scene) return null;
+    const b = this.box();
+    return { w: b.w, h: b.h };
   }
 
   /** Play what is showing again from the start, as the game plays it. */
@@ -343,13 +360,13 @@ class Stage {
     const canvas = this.canvas, c = canvas.getContext('2d');
     const cssW = canvas.clientWidth;
     if (!c || cssW <= 0) return;
-    const dpr = window.devicePixelRatio || 1;
-    const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssW * H / view.w * dpr));
+    const dpr = window.devicePixelRatio || 1, b = this.box();
+    const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssW * b.h / b.w * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    const scale = canvas.width / view.w;
+    const scale = canvas.width / b.w;
     layer.imageSmoothingEnabled = false;
-    layer.fillStyle = 'rgb(12, 10, 24)';
-    layer.fillRect(0, 0, view.w, H);
+    layer.clearRect(0, 0, view.w, H);
+    if (this.scene?.backdrop !== 'none') { layer.fillStyle = 'rgb(12, 10, 24)'; layer.fillRect(0, 0, view.w, H); }
     const backdrop = this.scene && backdrops[this.scene.backdrop];
     if (backdrop) layer.drawImage(backdrop, 0, 0);
     const part = this.broken ? null : this.part;
@@ -357,8 +374,9 @@ class Stage {
       part?.overlay?.draw(layer);
       c.imageSmoothingEnabled = false;
       c.setTransform(1, 0, 0, 1, 0, 0);
-      c.drawImage(layerCanvas, 0, 0, canvas.width, canvas.height);
-      c.setTransform(scale, 0, 0, scale, 0, 0);
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      c.drawImage(layerCanvas, b.x, b.y, b.w, b.h, 0, 0, canvas.width, canvas.height);
+      c.setTransform(scale, 0, 0, scale, -b.x * scale, -b.y * scale);
       c.globalAlpha = 1;
       part?.text?.(c);
       part?.overlay?.drawText?.(c);

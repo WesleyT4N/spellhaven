@@ -97,6 +97,8 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
 .cards { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .stage { position: sticky; top: calc(var(--top, 112px) + 12px); z-index: 2; background: var(--paper); padding: 8px 0; margin: -8px 0; display: flex; flex-direction: column; gap: 6px; }
 .screen { position: relative; width: min(100%, clamp(300px, calc((100vh - 420px) * 1.667), 560px)); aspect-ratio: 5 / 3; background: #0c0a18; border-radius: 6px; overflow: hidden; }
+/* a picture that is one piece of the screen (a talk is just the talk box) has nothing behind it, and is as wide as it can be */
+.screen.piece { background: none; border-radius: 0; width: min(100%, 560px); }
 .screen canvas { display: block; width: 100%; height: 100%; cursor: pointer; border-radius: 6px; }
 .screen canvas:focus-visible { outline-offset: -3px; }
 .stage-wait { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; color: #cfc8e6; font-size: 14px; pointer-events: none; }
@@ -368,7 +370,11 @@ h1 { margin: 0; font: 700 22px/1.15 var(--ui); letter-spacing: -0.01em; text-wra
     // the line the cursor is in, when it is in this entry
     var at = document.activeElement, m = at && at.tagName === 'TEXTAREA' && e.card.contains(at) && /-(\d+)$/.exec(at.id);
     if (m) line = rec.line = +m[1];
-    var ok = rec.stage.show(e.id, { line: line, touch: rec.touch, quick: quick || calm });
+    var shape = rec.stage.show(e.id, { line: line, touch: rec.touch, quick: quick || calm }), ok = !!shape;
+    // the picture is the game's whole screen, or the piece of it that matters
+    var screen = rec.canvas.parentElement;
+    screen.style.aspectRatio = ok ? shape.w + ' / ' + shape.h : '';
+    screen.classList.toggle('piece', ok && shape.w / shape.h > 2);
     rec.wait.hidden = ok;
     rec.wait.textContent = ok ? '' : 'There is no picture for this one.';
   }

@@ -37,22 +37,22 @@ What each kind of entry shows:
 | Entry | The picture |
 | --- | --- |
 | `card.opening`, `card.home` | The story card: over black for the opening, over the tower room for `home` |
-| `story.*` | The talk box, with the villager who says the speech, starting on the page you are on |
-| `villager.<id>.*` | The talk box with that villager. For `day`, the line you are on, then the next ones in turn |
+| `story.*` | The talk box alone, with the villager who says the speech, starting on the page you are on |
+| `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn |
 | `beat.<id>.goal`, `.hint`, `beat.lantern.ask`, `.told` | The goal at the top of the screen with the hint under it, over the town. "As on a phone" shows the touch line in place of the hint |
 | `beat.<id>.touch` | The same, always as on a phone |
 | `names.town`, `screen.name.*` | The naming screen, with the name you are on picked. You can type a name into it and press its button; `toast.named` then pops up with that name |
 | `toast.named` | The line at the top of the screen |
 | `request.<id>.title`, `.note` | The request board among that day's other notes, for a request on the board; the request log, for one asked in talk |
 | `request.<id>.hint` | The request log |
-| `request.<id>.ask`, `.remind`, `.thanks`, `.spoiled` | The talk box with the villager who asks, and the request's title in its corner |
+| `request.<id>.ask`, `.remind`, `.thanks`, `.spoiled` | The talk box alone, with the villager who asks, and the request's title in its corner |
 | `spell.<id>.hint` | The grimoire, with the spell hinted and not yet found |
 | `screen.week.open` | The day's summary after the defense night, with its button |
 | `screen.week.*`, `week.won`, `week.lost` | The end-of-week page |
 
 Stand-ins, so they do not look like part of the line:
 
-- **The world behind the screens is a still picture**: a screen's worth of the town square, or of the tower room. Nobody walks, there is no time of day and no sound. The two pictures (`script/editor/backdrop-town.png`, `backdrop-tower.png`) are taken from the real game by `npm run editor:shots` (after `npm run build`), and must be taken again when the town's or the tower's art changes.
+- **A talk is shown as the talk box and nothing else**, at the size the game draws it. For every other screen, **the world behind it is a still picture**: a screen's worth of the town square, or of the tower room. Nobody walks, there is no time of day and no sound. The two pictures (`script/editor/backdrop-town.png`, `backdrop-tower.png`) are taken from the real game by `npm run editor:shots` (after `npm run build`), and must be taken again when the town's or the tower's art changes.
 - **The numbers are samples.** The end-of-week page shows 14 monsters, 310 gold, five spells and seven requests; for `screen.week.heartsLost` one villager has died. The villagers' hearts are made up, from one to three. The board shows the notes of the request's own day.
 
 If the pictures do not load, the page is still the whole editor, without them. Someone who has asked their browser for less motion gets the words at once everywhere. On a wide page (1280 pixels and up) the picture sits beside the entries; on a narrower one it sits above them and stays in sight while the group scrolls by; on a phone it scrolls with the page. A picture out of sight stops drawing.
