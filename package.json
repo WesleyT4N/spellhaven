@@ -28,7 +28,10 @@
     "sim": "tsx scripts/sim.ts",
     "drive": "tsx scripts/drive.ts",
     "script:check": "tsx scripts/scriptsync.ts check",
-    "script:list": "tsx scripts/scriptsync.ts list"
+    "script:list": "tsx scripts/scriptsync.ts list",
+    "script:status": "tsx scripts/scriptsync.ts status",
+    "script:pull": "tsx scripts/scriptsync.ts pull",
+    "script:push": "tsx scripts/scriptsync.ts push"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

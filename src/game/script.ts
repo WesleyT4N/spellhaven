@@ -1,5 +1,6 @@
-// The script: every line a villager says, every story card, goal, request note and spell hint. None of it is
-// written in the code. It lives in script/script.json, one entry per id, each a list of lines, and is edited there
+// The script: every line a villager says, every story card, goal, request note and spell hint, and the labels of
+// the naming screen and the end-of-week page. None of that is written in the code (names of things and the menus'
+// labels still are). It lives in script/script.json, one entry per id, each a list of lines, and is edited there
 // by hand or in the script editor page (scripts/scriptsync.ts carries it to the editor and back; docs/SCRIPT.md
 // says how). The tables in data/ say what exists and how it behaves; this file hands them their words.
 //

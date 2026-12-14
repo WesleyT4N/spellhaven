@@ -15,6 +15,7 @@ The docs are maintained, not written once. Every PR that changes what they descr
 | Changes an npm script, the build, or CI | "Build and publish" or "Testing and CI" in `docs/ARCHITECTURE.md`, and the command table in `README.md` |
 | Adds or changes a test file | The test table in "Testing and CI" |
 | Changes controls | "Input" in `docs/ARCHITECTURE.md` and the "Run it" paragraph in `README.md` |
+| Adds or changes a line of the script (dialogue, story text, goals, hints) | `script/script.json`, the entry's row in `src/dev/scriptCatalogue.ts`, and `docs/SCRIPT.md` if it is a new family of entries |
 
 Also:
 
@@ -31,6 +32,7 @@ Also:
 - Check behaviour yourself before calling it done: `npm run sim` for the rules, `npm run drive` for the real build with screenshots (see "Verification tools" in the architecture doc).
 - `src/engine/` never imports from `src/game/` or `src/scenes/`.
 - Art is files under `assets/`, read through `src/engine/assets.ts`. Never write art into the code.
+- The script (what villagers say, story cards, goals, request text, hints, and the labels of the story's screens) lives in `script/script.json` and is read through `src/game/script.ts`. Never write such a line as a string in code. Names of things and the menus' labels are still in the code; new dialogue or story text never is.
 - Distinct character actions (walk, cast, dodge, hurt, attack and so on) each have their own sprite animation. Reuse a clip only where it makes sense, such as two things that are really the same motion; do not stand one action in for a different one.
 
 ## Checks
@@ -38,6 +40,7 @@ Also:
 ```sh
 npm run typecheck
 npm test
+npm run script:check
 npm run build
 npm run test:e2e   # after the build
 ```

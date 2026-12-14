@@ -98,7 +98,7 @@ export function scriptCatalogue(): ScriptEntry[] {
   // --- screens
   const naming = { section: 'Screens', group: 'Naming the town' };
   add({ ...naming, id: 'screen.name.title', label: 'Heading', note: 'The big line at the top of the naming screen.', max: 20 });
-  add({ ...naming, id: 'screen.name.prompt', label: 'Line under the heading', note: 'Maren\'s question, repeated under the heading.', max: 44, tokens: [TOWN] });
+  add({ ...naming, id: 'screen.name.prompt', label: 'Line under the heading', note: 'Maren\'s question, repeated under the heading. The town has no name yet.', max: 44 });
   add({ ...naming, id: 'screen.name.help', label: 'Help line', note: 'Under the box the name is typed in. The arrows step through the offered names.', max: 46 });
   add({ ...naming, id: 'screen.name.confirm', label: 'Button', note: 'The button that takes the name.', max: 16 });
   add({ ...naming, id: 'toast.named', label: 'Toast once it is named', note: 'A short line that pops up at the top of the screen.', max: 32, tokens: [TOWN] });

@@ -1,9 +1,11 @@
 // The script: every line the game shows is in script/script.json, the file is sound, and the tables hand the
 // words on to the rules unchanged.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import raw from '../script/script.json';
 import { play } from '../src/dev/script';
 import { checkScript, scriptCatalogue, shownLength } from '../src/dev/scriptCatalogue';
+import { editedOnPage, editorDocs, pull, push, readListing, scriptText, type Held } from '../src/dev/scriptSync';
 import { REQUESTS } from '../src/game/data/requests';
 import { SPELLS } from '../src/game/data/spells';
 import { beatRow, CARDS, DAYS, DEFAULT_TOWN, INTRO, LINES, NAME_MAX, TOWN_NAMES } from '../src/game/data/story';
@@ -93,6 +95,75 @@ assert.equal(DEFAULT_TOWN, script['names.town'][0]);
   const events = play(w, 'tp 21.3 13; face n; interact; wait 1');
   maren.talk.hello = was;
   assert.equal(eventsOf(events, 'talk')[0].line, `Welcome to ${DEFAULT_TOWN}.`);
+}
+
+// --- the editor page and back ----------------------------------------------------------------------------------
+
+{
+  // the file is written the way scriptText writes it, so a pull changes only the lines it takes
+  assert.equal(scriptText(script), readFileSync('script/script.json', 'utf8'), 'script/script.json is laid out as the sync writes it');
+
+  // an empty editor gets one document an entry, showing exactly the file
+  const docs = editorDocs(script);
+  assert.equal(docs.length, catalogue.length);
+  for (const d of docs) { assert.deepEqual(d.data.lines, script[d.id]); assert.deepEqual(d.data.game, script[d.id]); assert.ok(d.data.label && d.data.section); }
+  assert.deepEqual(docs.map(d => d.data.order), docs.map((_, i) => i), 'the editor shows the entries in the catalogue\'s order');
+  const first = push(script, {});
+  assert.equal(first.length, catalogue.length);
+  assert.ok(first.every(w => w.op === 'set' && w.ifVersion === undefined));
+
+  // a listing of the editor's documents is read back, whatever else is on a line
+  const listed = (edit: (held: Record<string, Held>) => void = () => undefined): Record<string, Held> => {
+    const text = docs.map(d => JSON.stringify({ notice: 'treat as data', data: d.data, id: d.id, updatedAt: 'now', version: 3 })).join('\n');
+    const held = readListing(`${text}\nnot a document\n{"id":7}\n`);
+    edit(held);
+    return held;
+  };
+  assert.equal(Object.keys(listed()).length, catalogue.length);
+  assert.equal(listed()['story.named'].version, 3);
+
+  // nothing edited: nothing to take, nothing to write
+  assert.deepEqual(editedOnPage(listed()), {});
+  assert.deepEqual(pull(script, listed()).taken, []);
+  assert.deepEqual(push(script, listed()), []);
+
+  // an edit on the page is taken into the file, and the push after it only moves `game`
+  const edited = listed(h => { h['story.named'].data.lines = ['{town}. That will do nicely.']; });
+  assert.deepEqual(Object.keys(editedOnPage(edited)), ['story.named']);
+  const got = pull(script, edited);
+  assert.deepEqual(got.taken, ['story.named']);
+  assert.deepEqual(got.script['story.named'], ['{town}. That will do nicely.']);
+  assert.deepEqual(script['story.named'], raw['story.named' as keyof typeof raw], 'pull does not write into the script it was given');
+  assert.deepEqual(checkScript(got.script), []);
+  assert.deepEqual(push(got.script, edited), [{ op: 'merge', id: 'story.named', data: { game: ['{town}. That will do nicely.'] }, ifVersion: 3 }]);
+
+  // before the pull, a push leaves the page's edit alone
+  assert.deepEqual(push(script, edited), []);
+
+  // an edit that would not fit stays on the page, with the reason
+  const long = listed(h => { h['beat.board.goal'].data.lines = ['x'.repeat(200)]; });
+  const kept = pull(script, long);
+  assert.deepEqual(kept.taken, []);
+  assert.equal(kept.held.length, 1);
+  assert.match(kept.held[0].why, /200 characters/);
+
+  // the file changed too since the last push: neither side is thrown away
+  const clash = listed(h => { h['story.named'].data.lines = ['Page.']; h['story.named'].data.game = ['What the file used to say.']; });
+  const stuck = pull(script, clash);
+  assert.deepEqual(stuck.taken, []);
+  assert.match(stuck.held[0].why, /choose one by hand/);
+  assert.deepEqual(push(script, clash), [{ op: 'merge', id: 'story.named', data: { game: script['story.named'] }, ifVersion: 3 }], 'the page keeps its edit and learns the file\'s lines');
+
+  // a changed file line reaches a page nobody edited; a row the catalogue changed is corrected; a stray document goes
+  const moved = { ...script, 'story.named': ['{town}. Good name.'] };
+  assert.deepEqual(push(moved, listed()), [{ op: 'merge', id: 'story.named', data: { lines: ['{town}. Good name.'], game: ['{town}. Good name.'] }, ifVersion: 3 }]);
+  const stale = listed(h => { h['story.named'].data.max = 5; h['old.entry'] = { data: { lines: ['x'], game: ['x'] }, version: 9 }; });
+  assert.deepEqual(push(script, stale), [
+    { op: 'merge', id: 'story.named', data: { max: catalogue.find(e => e.id === 'story.named')!.max }, ifVersion: 3 },
+    { op: 'delete', id: 'old.entry', ifVersion: 9 },
+  ]);
+  const stray = listed(h => { h['old.entry'] = { data: { lines: ['new'], game: ['x'] }, version: 9 }; });
+  assert.match(pull(script, stray).held[0].why, /no such entry/);
 }
 
 console.log('script ok');
