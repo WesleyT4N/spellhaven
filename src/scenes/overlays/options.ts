@@ -16,13 +16,13 @@ type Item =
   | { kind: 'key'; id: ActionId; name: string; rect: Rect }
   | { kind: 'reset' | 'back'; rect: Rect };
 
-const W = 440, ROW = 19, KEY_ROWS = Math.ceil(ACTIONS.length / 2);
+const W = 440, ROW = 17, KEY_ROWS = Math.ceil(ACTIONS.length / 2);
 /** The slider of a volume row, from the row's left edge. */
 const SLIDER_X = 150, SLIDER_W = 180;
 
 /** Where everything in the menu sits. `keys` is false on a touch screen. */
 export function optionsLayout(keys: boolean): { box: Rect; items: Item[] } {
-  const h = keys ? 334 : 150;
+  const h = keys ? 163 + KEY_ROWS * ROW : 150;
   const box = { x: Math.round(view.w / 2) - W / 2, y: Math.round((H - h) / 2), w: W, h };
   const items: Item[] = VOLUMES.map((v, i) => ({ kind: 'volume', id: v.id, name: v.name, rect: { x: box.x + 20, y: box.y + 44 + i * 20, w: W - 40, h: 18 } }));
   let y = box.y + 44 + VOLUMES.length * 20 + 8;

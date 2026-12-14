@@ -9,6 +9,7 @@ import { areaOf } from './areas';
 import { STEP_HZ } from './clock';
 import { VILLAGERS, villagerRow, type VillagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
+import { sheltering } from './defense';
 import { requestTalk } from './requests';
 import type { World } from './world';
 
@@ -114,7 +115,8 @@ export function stepVillagers(world: World, events: GameEvent[]): void {
   vs.day = world.time.day;
   for (const row of VILLAGERS) {
     const rec = vs.byId[row.id];
-    if (rec.dead) continue;
+    // I: from the bell on a defense day until the morning after, the defense night moves the villagers (defense.ts)
+    if (rec.dead || sheltering(world, row.id)) continue;
     const a = villagerActor(world, row);
     if (!a || !alive(a)) { rec.dead = true; continue; }
     a.t++;

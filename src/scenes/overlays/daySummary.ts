@@ -6,10 +6,12 @@ import type { GameEvent } from '../../game/events';
 import { clockText, daysToDefense } from '../../game/time';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
+import { nameOfVillager } from '../requestText';
 import { inRect, icon, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 
 type DayEnded = Extract<GameEvent, { type: 'day-ended' }>;
+type NightEnded = Extract<GameEvent, { type: 'night-ended' }>;
 /** Steps the night takes to fall before the page can be closed. */
 const FADE = 30;
 
@@ -17,10 +19,27 @@ export class DaySummaryOverlay implements Overlay {
   private t = 0;
   private lines: string[];
   private day: number;
+  private title = '';
 
-  constructor(private ended: DayEnded, world: World) {
+  /** `night` is how the defense night went, when the day that ended was one. */
+  constructor(private ended: DayEnded, world: World, night?: NightEnded | null) {
     const t = world.time, left = daysToDefense(t.day);
     this.day = t.day;
+    if (ended.reason === 'defended' || ended.reason === 'overrun') {
+      const won = ended.reason === 'defended';
+      this.title = won ? 'The inn held!' : 'The inn has fallen';
+      const dead = night?.died.map(nameOfVillager) ?? [];
+      this.lines = won ? [
+        night?.killed ? `You beat back ${night.killed} monster${night.killed === 1 ? '' : 's'}. The inn stands.` : 'The monsters are gone and the inn stands.',
+        'Everyone in town gives you a heart.',
+        'You wake at 6 AM in the tower, rested.',
+      ] : [
+        dead.length ? `The monsters broke in. ${dead.join(' and ')} did not live.` : 'The monsters broke in. Everyone inside was hurt.',
+        night?.lostGold ? `They carried off ${night.lostGold} of your gold.` : 'The town will need time to mend.',
+        'You wake at 6 AM in the tower.',
+      ];
+      return;
+    }
     this.lines = [
       ended.reason === 'slept' ? `You went to bed at ${clockText(ended.minutes, 10)} and slept well.`
         : 'Still up at 1 AM, you passed out where you stood.',
@@ -51,7 +70,7 @@ export class DaySummaryOverlay implements Overlay {
   drawText(c: Ctx): void {
     if (this.t < FADE) return;
     const b = this.box(), btn = this.button(), mid = b.x + b.w / 2;
-    label(c, `Day ${this.ended.day} is done`, mid, b.y + 36, { size: 32, align: 'center' });
+    label(c, this.title || `Day ${this.ended.day} is done`, mid, b.y + 36, { size: 32, align: 'center' });
     label(c, `${this.ended.gold} gold`, b.x + 102, b.y + 62, {});
     label(c, `${this.ended.xp} experience`, b.x + 168, b.y + 62, {});
     this.lines.forEach((line, i) => label(c, line, mid, b.y + 92 + i * 20, { align: 'center', color: i === 2 ? 'text_muted' : 'text' }));

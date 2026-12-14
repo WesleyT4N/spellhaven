@@ -48,6 +48,8 @@ export interface HitFeelState {
   held: Pick<Intent, 'cast' | 'dodge' | 'lock' | 'interact' | 'quick' | 'saved' | 'take'> & { runes: number[]; act: Intent['act'] | null };
   /** Steps until the knocked-out mage wakes; 0 while he is up. */
   down: number;
+  /** How long this knockout lasts in all (the defense night makes it longer). Missing in older saves: HIT_FEEL.down then. */
+  downFor?: number;
 }
 const noPress = (): HitFeelState['held'] => ({ cast: false, dodge: false, lock: false, runes: [], interact: false, quick: null, saved: false, act: null });
 export const newHitFeel = (): HitFeelState => ({ stop: 0, sinceStop: HIT_FEEL.gap, slow: 0, frozen: 0, held: noPress(), down: 0 });
@@ -146,7 +148,7 @@ export function noteHits(world: World, events: GameEvent[], lastFoe: (id: string
   if (m.hp <= 0 && f.down === 0) {
     // knocked out: whatever he was doing stops, and he lies there until stepHitPause wakes him
     m.state = 'idle'; m.t = 0; m.casting = null; m.using = null; m.castQueued = false; m.vx = 0; m.vy = 0; m.invuln = 0; m.lock = null;
-    f.down = HIT_FEEL.down;
+    f.down = HIT_FEEL.down; f.downFor = HIT_FEEL.down;
     events.push({ type: 'mage-down', x: m.x, y: m.y });
   }
   return hits;

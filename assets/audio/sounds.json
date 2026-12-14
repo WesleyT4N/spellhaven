@@ -31,5 +31,13 @@
   "ui-close": { "file": "audio/sfx/ui-open.mp3", "volume": 0.5, "rate": 0.8 },
   "ui-move": { "file": "audio/sfx/ui-move.mp3", "volume": 0.4 },
   "ui-select": { "file": "audio/sfx/ui-select.mp3", "volume": 0.5 },
-  "ui-confirm": { "file": "audio/sfx/ui-select.mp3", "volume": 0.5, "rate": 1.2 }
+  "ui-confirm": { "file": "audio/sfx/ui-select.mp3", "volume": 0.5, "rate": 1.2 },
+  "bell": { "file": "audio/sfx/bell.mp3", "volume": 0.7 },
+  "wave-horn": { "file": "audio/sfx/wave-horn.mp3", "volume": 0.7 },
+  "night-won": { "file": "audio/sfx/night-won.mp3", "volume": 0.8 },
+  "night-lost": { "file": "audio/sfx/night-lost.mp3", "volume": 0.8 },
+  "barrier-rise": { "file": "audio/sfx/barrier-rise.mp3", "volume": 0.7 },
+  "barrier-break": { "file": "audio/sfx/barrier-break.mp3", "volume": 0.8 },
+  "ward-pulse": { "file": "audio/sfx/ward-pulse.mp3", "volume": 0.45 },
+  "ward-set": { "file": "audio/sfx/ward-set.mp3", "volume": 0.6 }
 }

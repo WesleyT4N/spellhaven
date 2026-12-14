@@ -7,6 +7,7 @@ import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
 import { finishUse, USE_STEPS, USE_WALK } from './consume';
+import { holdingStaff } from './bag';
 import { beginCast } from './runes';
 import { actorsHere, areaHere, stateHere, type World } from './world';
 
@@ -226,17 +227,19 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
     steer(world, intent, WALK_SPEED * CAST_WALK, false);
     return;
   }
-  let cast = intent.cast;
+  // the action key casts only with the staff in hand; with anything else it is hotbar.ts's to answer
+  const staff = holdingStaff(world);
+  let cast = intent.cast && staff;
   if (m.state === 'dodge') {
     if (m.t < DODGE_STEPS) {
       // a cast pressed mid-dodge is not lost: it waits for the dodge to end
-      if (intent.cast) m.castQueued = true;
+      if (intent.cast && staff) m.castQueued = true;
       dodgeStep(world);
       return;
     }
     // the dodge is over: he comes out of it at a walk, and this step steers (or casts) as usual
     m.state = 'idle'; m.t = 0;
-    cast ||= m.castQueued;
+    cast ||= m.castQueued && staff;
     m.castQueued = false;
   } else if (tryDodge(world, intent, events)) return;
   if (cast) {

@@ -18,10 +18,13 @@ export const ACTIONS = [
   { id: 'interact', name: 'Use and talk', keys: ['KeyJ', 'KeyE'] },
   { id: 'dodge', name: 'Dodge', keys: ['ShiftLeft', 'ShiftRight'] },
   { id: 'lock', name: 'Aim lock', keys: ['KeyL'] },
+  { id: 'barNext', name: 'Next hotbar item', keys: ['KeyX'] },
+  { id: 'barLast', name: 'Previous hotbar item', keys: ['KeyZ'] },
   { id: 'quick0', name: 'Quick item 1', keys: ['KeyQ'] },
   { id: 'quick1', name: 'Quick item 2', keys: ['KeyF'] },
   { id: 'grimoire', name: 'Grimoire', keys: ['KeyG'] },
   { id: 'bag', name: 'Bag', keys: ['KeyB'] },
+  { id: 'craft', name: 'Craft', keys: ['KeyC'] },
   { id: 'requests', name: 'Requests', keys: ['KeyR'] },
   { id: 'mute', name: 'Mute', keys: ['KeyM'] },
 ] as const;

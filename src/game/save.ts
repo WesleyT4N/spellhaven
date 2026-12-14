@@ -4,6 +4,8 @@
 // Reading a save never throws. Text that is not a save, or a save this build cannot bring up to date, comes back
 // as null and the game offers no Continue.
 import { AREAS } from './areas';
+import { BAR_SLOTS } from './bag';
+import { STAFF } from './data/items';
 import { newWorld, WORLD_VERSION, type World } from './world';
 
 const GAME = 'spellhaven';
@@ -16,10 +18,19 @@ export const saveText = (world: World): string => JSON.stringify({ game: GAME, v
 
 /**
  * One step per version: UPGRADES[n] turns a version n World into version n + 1. Whoever bumps WORLD_VERSION adds
- * the step for the version they leave behind, or older saves are dropped. Saving began at version 6, so there is
- * nothing older to bring up yet.
+ * the step for the version they leave behind, or older saves are dropped. Saving began at version 6.
  */
-const UPGRADES: Record<number, (world: Json) => void> = {};
+const UPGRADES: Record<number, (world: Json) => void> = {
+  // 6 to 7: the hotbar. The mage is handed his staff, which goes in the first slot and in his hand; defenses
+  // became items, and barriers lost their direction (every one is a square now).
+  6: world => {
+    const bag = isObject(world.bag) ? world.bag : (world.bag = { items: {}, trip: {} });
+    const items = isObject(bag.items) ? bag.items : (bag.items = {});
+    items[STAFF] = 1;
+    bag.bar = [STAFF, ...Array<null>(BAR_SLOTS - 1).fill(null)];
+    bag.held = 0;
+  },
+};
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
 export function loadSave(text: string): World | null {

@@ -616,6 +616,111 @@
    "layer": "front",
    "note": "Crumbs from a bite of food. Anchor = the mouth. Drawn by scripts/tower.py."
   },
+  "trap-burst": {
+   "file": "fx/trap-burst.png",
+   "frameWidth": 128,
+   "frameHeight": 120,
+   "frames": 10,
+   "columns": 5,
+   "fps": 16,
+   "loop": false,
+   "anchor": [
+    64,
+    80
+   ],
+   "layer": "front",
+   "note": "The ember trap going off. Anchor = the middle of the trap. Frame 0 is the hit frame. Drawn by scripts/defenseart.py."
+  },
+  "ward-pulse": {
+   "file": "fx/ward-pulse.png",
+   "frameWidth": 192,
+   "frameHeight": 140,
+   "frames": 10,
+   "columns": 5,
+   "fps": 16,
+   "loop": false,
+   "anchor": [
+    96,
+    70
+   ],
+   "layer": "behind",
+   "note": "A frost ward's pulse running out along the ground (radius 88). Anchor = the middle of the ward. Drawn by scripts/defenseart.py."
+  },
+  "slowed": {
+   "file": "fx/slowed.png",
+   "frameWidth": 32,
+   "frameHeight": 40,
+   "frames": 8,
+   "columns": 4,
+   "fps": 8,
+   "loop": true,
+   "anchor": [
+    16,
+    34
+   ],
+   "layer": "front",
+   "note": "Frost on a monster a ward has slowed. Anchor = its feet. Drawn by scripts/defenseart.py."
+  },
+  "ward-set": {
+   "file": "fx/ward-set.png",
+   "frameWidth": 48,
+   "frameHeight": 48,
+   "frames": 8,
+   "columns": 4,
+   "fps": 14,
+   "loop": false,
+   "anchor": [
+    24,
+    34
+   ],
+   "layer": "front",
+   "note": "A defense being set down. Anchor = where it stands. Drawn by scripts/defenseart.py."
+  },
+  "barrier-rise": {
+   "file": "fx/barrier-rise.png",
+   "frameWidth": 104,
+   "frameHeight": 120,
+   "frames": 10,
+   "columns": 5,
+   "fps": 14,
+   "loop": false,
+   "anchor": [
+    52,
+    74
+   ],
+   "layer": "front",
+   "note": "Earth thrown up as a barrier rises. Anchor = the middle of its square. Drawn by scripts/defenseart.py."
+  },
+  "barrier-break": {
+   "file": "fx/barrier-break.png",
+   "frameWidth": 104,
+   "frameHeight": 120,
+   "frames": 10,
+   "columns": 5,
+   "fps": 14,
+   "loop": false,
+   "anchor": [
+    52,
+    74
+   ],
+   "layer": "front",
+   "note": "Splinters as a barrier is broken. Anchor = the middle of its square. Drawn by scripts/defenseart.py."
+  },
+  "gate-smoke": {
+   "file": "fx/gate-smoke.png",
+   "frameWidth": 56,
+   "frameHeight": 64,
+   "frames": 10,
+   "columns": 5,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    28,
+    52
+   ],
+   "layer": "front",
+   "note": "Dark smoke where a monster walks in at a gate, or slips away at the end of the night. Anchor = its feet. Drawn by scripts/defenseart.py."
+  },
   "lock-on": {
    "file": "fx/lock-on.png",
    "frameWidth": 52,

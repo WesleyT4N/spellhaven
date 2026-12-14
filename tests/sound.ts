@@ -95,6 +95,22 @@ w.mage.area = 'forest';
 w.time.minutes = 23 * 60;
 assert.equal(musicFor(w), 'forest');
 
+// the defense night: the bell at six, the battle track from dusk, a horn for the first wave, and each defense's own sound
+w = newWorld(5);
+heard.length = 0;
+let night = run('calm; day 6; give trap 1; tp 24 17.5; face s; place trap; clock 17:59; wait 63');
+assert.ok(heard.some(h => h.sounds.includes('ward-set')) && heard.some(h => h.sounds.includes('bell')));
+assert.equal(musicFor(w), 'town-day', 'the evening before is still the town\'s');
+night = run('clock 20:59; wait 63; wait 400');
+assert.ok(night.some(e => e.type === 'night-started') && night.some(e => e.type === 'wave-started'));
+assert.equal(musicFor(w), 'defense-night');
+assert.ok(heard.some(h => h.sounds.includes('wave-horn')));
+assert.deepEqual(soundsForEvents([{ type: 'defense-fired', id: 'ward:1', ward: 'trap', x: 0, y: 0, left: 2 }, { type: 'defense-fired', id: 'ward:2', ward: 'ward', x: 0, y: 0, left: 2 }]), ['impact-fire', 'ward-pulse']);
+assert.deepEqual(soundsForEvents([{ type: 'barrier-raised', id: 'ward:1', x: 0, y: 0 }, { type: 'barrier-broken', id: 'ward:1', x: 0, y: 0 }]), ['barrier-rise', 'barrier-break']);
+const over = { type: 'night-ended' as const, day: 7, killed: 0, innHp: 0, reward: {}, lostGold: 0, hurt: [] as string[], died: [] as string[] };
+assert.deepEqual(soundsForEvents([{ ...over, result: 'won' }]), ['night-won']);
+assert.deepEqual(soundsForEvents([{ ...over, result: 'lost' }]), ['night-lost']);
+
 // the director asks the engine for the right files and never touches the World. In Node nothing can play, so
 // every request is logged as not heard.
 w = newWorld(5);

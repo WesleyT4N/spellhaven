@@ -1,0 +1,57 @@
+{
+ "note": "The defense night's sprites: one strip of frames per look, one row per state. Read by src/scenes/defenseView.ts. Built by scripts/defenseart.py.",
+ "sprites": {
+  "ward": {
+   "file": "defenses/ward.png",
+   "w": 64,
+   "h": 96,
+   "frames": 8,
+   "fps": 8,
+   "foot": [
+    32,
+    80
+   ],
+   "rows": 2,
+   "note": "The frost ward: a cluster of crystals on a stone base, 2 by 2 tiles of ground. Row 2 is dim: most of its pulses are spent. Picture from PixelLab; the glint, the motes and the dim row are made by scripts/defenseart.py."
+  },
+  "trap": {
+   "file": "defenses/trap.png",
+   "w": 64,
+   "h": 64,
+   "frames": 8,
+   "fps": 8,
+   "foot": [
+    32,
+    32
+   ],
+   "rows": 3,
+   "note": "The ember trap, flat on the ground, 2 by 2 tiles. Rows: three, two and one burst left. Drawn by scripts/defenseart.py (a stand-in)."
+  },
+  "barrier": {
+   "file": "defenses/barrier.png",
+   "w": 64,
+   "h": 96,
+   "frames": 1,
+   "fps": 1,
+   "foot": [
+    32,
+    88
+   ],
+   "rows": 3,
+   "note": "A raised root barrier: a thicket 2 by 2 tiles. Rows: whole, torn, nearly through. Picture from PixelLab, the tears cut by scripts/defenseart.py."
+  },
+  "barrier-seed": {
+   "file": "defenses/barrier-seed.png",
+   "w": 64,
+   "h": 64,
+   "frames": 4,
+   "fps": 4,
+   "foot": [
+    32,
+    32
+   ],
+   "rows": 1,
+   "note": "A barrier asleep until the defense night: a 2 by 2 tile patch of sprouts. Drawn by scripts/defenseart.py (a stand-in)."
+  }
+ }
+}
