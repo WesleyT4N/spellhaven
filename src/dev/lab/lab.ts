@@ -220,7 +220,7 @@ export class LabScene implements Scene {
     const p = path.split('.').map(k => (/^\d+$/.test(k) ? Number(k) : k));
     if (typeof getAt(d.data, p) !== typeof value) throw new Error(`${json} has no ${typeof value} at ${path}`);
     setAt(d.data, p, value);
-    if (json === INK_JSON) inkImages(d.data as unknown as InkRule); // the outlines are made at boot: make them again
+    if (json === INK_JSON) inkImages(d.data as unknown as InkRule); // the outlines were made with the old rule: start them again
     this.edited(json);
   }
 
