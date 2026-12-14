@@ -1,6 +1,9 @@
 // Sound: the tables name real files, every event that should make a sound does, footsteps keep time with the
 // walk, the music follows the place and the hour, and choosing sounds never changes the World.
 import assert from 'node:assert/strict';
+import { cornerAt, TILE } from '../src/game/area';
+import { AREAS } from '../src/game/areas';
+import { VILLAGERS } from '../src/game/data/villagers';
 import { existsSync } from 'node:fs';
 import { play } from '../src/dev/script';
 import { audioState, clearAudioLog } from '../src/engine/audio';
@@ -8,7 +11,7 @@ import type { GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { newWorld, stepWorld } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
-import { FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, footstepAt, menuSound, musicFor, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
+import { Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
 
@@ -128,7 +131,7 @@ assert.equal(state.running, false);
 assert.equal(state.wanted, MUSIC['town-day'].file);
 assert.deepEqual(state.log.filter(e => e.kind === 'music').map(e => e.path), [MUSIC['town-day'].file], 'the track is asked for once, not every step');
 assert.deepEqual(state.log.filter(e => e.kind === 'sfx').map(e => e.path.replace('audio/sfx/', '').replace('.mp3', '')),
-  ['rune-select', 'cast-charge', 'spell-water', 'footstep', 'footstep', 'footstep']);
+  ['rune-select', 'cast-charge', 'spell-water', 'footstep-cobble', 'footstep-cobble', 'footstep-cobble']);
 assert.ok(state.log.every(e => !e.heard));
 
 // menus: opening, moving, confirming and backing out each have a sound, and the music drops while one is open
@@ -172,6 +175,79 @@ clearAudioLog();
 director.inMenu(w, { ...NO_UI, confirm: true }, false);
 director.inMenu(w, { ...NO_UI, confirm: true }, false, true);
 assert.deepEqual(audioState().log.filter(e => e.kind === 'sfx').map(e => e.path), ['ui-select', 'ui-open'].map(n => SOUNDS[n as SoundName].file));
+
+// footsteps by ground: the sound follows what is under the mage's feet, in whichever area he is
+{
+  const g = newWorld(5);
+  const spot = (area: string, terrain: string): { x: number; y: number } => {
+    const a = AREAS[area];
+    for (let ty = 2; ty < a.rows - 2; ty++) for (let tx = 2; tx < a.cols - 2; tx++) if (cornerAt(a, tx, ty) === terrain) return { x: tx * TILE, y: ty * TILE };
+    throw new Error(`no ${terrain} in ${area}`);
+  };
+  const stepOn = (area: string, terrain: string): SoundName => { g.mage.area = area; Object.assign(g.mage, spot(area, terrain)); return footstepSound(g); };
+  assert.equal(stepOn('town', 'grass'), 'footstep');
+  assert.equal(stepOn('town', 'dirt'), 'footstep-dirt');
+  assert.equal(stepOn('town', 'cobble'), 'footstep-cobble');
+  assert.equal(stepOn('tower', 'planks'), 'footstep-planks');
+  assert.equal(stepOn('forest', 'forest'), 'footstep-forest');
+  // through the director: walking on the tower's floor is heard as planks
+  g.mage.area = 'tower'; Object.assign(g.mage, spot('tower', 'planks'));
+  clearAudioLog();
+  const d = new SoundDirector();
+  for (let i = 0; i < 3 && !audioState().log.some(e => e.kind === 'sfx'); i++) d.afterStep(g, stepWorld(g, { ...IDLE, x: 1 }));
+  assert.ok(audioState().log.some(e => e.path === SOUNDS['footstep-planks'].file), 'a step on planks');
+}
+
+// babble voices: every voice has five real syllables under audio/sfx/, there is a default, every villager has a
+// voice of their own and no two villagers sound alike
+for (const [name, v] of Object.entries(VOICES)) {
+  assert.equal(v.files.length, 5, `${name} has a syllable per vowel`);
+  for (const f of v.files) { asset(f); assert.ok(f.startsWith('audio/sfx/'), `${f} is decoded with the short sounds`); }
+  assert.ok(v.volume > 0 && v.volume <= 0.5 && v.rate > 0.5 && v.rate < 2 && v.spread >= 0 && v.spread < 0.3 && v.every >= 2, `${name} numbers`);
+}
+assert.ok(VOICES.default);
+assert.equal(voiceFor('nobody'), VOICES.default);
+for (const v of VILLAGERS) assert.ok(VOICES[v.id], `${v.name} has a voice`);
+assert.equal(new Set(VILLAGERS.map(v => `${voiceFor(v.id).files[0]} ${voiceFor(v.id).rate}`)).size, VILLAGERS.length, 'no two villagers sound alike');
+// a letter is a syllable and a space or a full stop is not; a vowel is its own syllable; the same line babbles
+// the same way every time; the pitch stays within the voice's spread; a question lifts at its end
+const voice = voiceFor('maren'), said = 'So you are the new mage. Are you?';
+assert.equal(babbleAt(voice, said, 2), null);
+assert.equal(babbleAt(voice, said, said.indexOf('.')), null);
+assert.equal(babbleAt(voice, said, 99), null);
+assert.equal(babbleAt(voice, said, 1)?.file, voice.files[3], 'o');
+assert.equal(babbleAt(voice, 'A', 0)?.file, voice.files[0], 'capitals too');
+assert.deepEqual(babbleAt(voice, said, 5), babbleAt(voice, said, 5));
+for (let i = 0; i < 20; i++) {
+  const b = babbleAt(voice, said, i);
+  if (b) assert.ok(Math.abs(b.rate / voice.rate - 1) <= voice.spread + 1e-9, 'within the spread');
+}
+assert.ok(new Set(Array.from(said, (_, i) => babbleAt(voice, said, i)?.rate).filter(r => r !== undefined)).size > 3, 'the pitch moves about');
+assert.ok(babbleAt(voice, said, said.length - 2)!.rate > babbleAt(voice, said.replace('?', '.'), said.length - 2)!.rate, 'a question lifts');
+// typed out by the talk box: syllables come no closer than the voice's pace, none on a step with no new letter,
+// and a different villager says the same line with different sounds
+const typed = (who: string): Array<{ step: number; path: string }> => {
+  clearAudioLog();
+  const out: Array<{ step: number; path: string }> = [], b = new Babbler(voiceFor(who));
+  let shown = 0;
+  for (let step = 0; shown < said.length; step++) {
+    const before = Math.floor(shown), n = audioState().log.length;
+    shown = Math.min(said.length, shown + 0.75);
+    b.step(said, before, Math.floor(shown));
+    if (audioState().log.length > n) out.push({ step, path: audioState().log[audioState().log.length - 1].path });
+    if (out.length >= 12) break;
+  }
+  return out;
+};
+const marenSays = typed('maren'), wickSays = typed('wick');
+assert.ok(marenSays.length >= 8, 'a line is babbled all the way along');
+for (let i = 1; i < marenSays.length; i++) assert.ok(marenSays[i].step - marenSays[i - 1].step >= voice.every, 'no faster than her pace');
+assert.ok(marenSays.every(e => voice.files.includes(e.path)));
+assert.ok(wickSays.every(e => voiceFor('wick').files.includes(e.path)) && !wickSays.some(e => voice.files.includes(e.path)), 'Wick has his own syllables');
+clearAudioLog();
+new Babbler(voice).step(said, 5, 5);
+new Babbler(voice).step(said, 2, 3);
+assert.equal(audioState().log.length, 0, 'no new letter, or only a space: nothing said');
 
 console.log('sound ok');
 
