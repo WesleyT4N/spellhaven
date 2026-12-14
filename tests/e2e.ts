@@ -256,6 +256,15 @@ try {
   await press('dodge');
   await until(w => w.mage.state === 'dodge');
   await rested();
+  // the clear button drops the runes pressed, and with none pressed it is not there to press
+  await press('rune1');
+  await until(w => w.spells.combo.join() === 'water');
+  await press('clear');
+  await until(w => w.spells.combo.length === 0);
+  before = await charges();
+  await press('clear');
+  await frames(6);
+  assert.equal(await charges(), before, 'the hidden clear button pressed nothing');
   // the stick walks while another finger presses a button
   const stickX0 = await world(w => w.mage.x);
   await send('pointerdown', 70, 300, 8);
@@ -283,9 +292,9 @@ try {
   await touch(Math.round(w / 2), 195);
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
   assert.equal(await overlays(), 0);
-  // the use button talks to a villager in front of him
+  // with a villager in front of him the big button is the use button: it talks, and does not cast
   await game.page.evaluate(() => { const w = (window as any).runestead.world, v = w.areas.town.actors.find((a: any) => a.kind === 'villager'); w.mage.x = v.x; w.mage.y = v.y + 20; w.mage.dir = 'north'; w.mage.vx = w.mage.vy = 0; });
-  await press('use');
+  await press('cast');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
 
   // the title screen: with no save it offers only a new game, which starts day 1 and saves that first morning

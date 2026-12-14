@@ -28,6 +28,8 @@ export function readRunes(world: World, intent: Intent, events: GameEvent[]): vo
       events.push({ type: 'rune-unlocked', rune: rune.id });
     }
   }
+  // clear drops the runes pressed so far, cast already or not. A cast under way is not touched
+  if (intent.clear && s.combo.length) { s.combo = []; s.spent = false; events.push({ type: 'combo-cleared' }); }
   if (intent.rune === null) return;
   const rune = RUNES[intent.rune];
   if (!rune) return;

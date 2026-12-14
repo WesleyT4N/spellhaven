@@ -4,13 +4,19 @@
 import assert from 'node:assert/strict';
 import { H, MAX_ASPECT, MIN_ASPECT, setView, view } from '../src/engine/gfx';
 import { RUNES } from '../src/game/data/runes';
-import { touchButtonAt, touchButtons, TOUCH_SLOP } from '../src/scenes/touch';
+import { setTouchSeen } from '../src/engine/input';
+import { play } from '../src/dev/script';
+import { BAR_SLOTS } from '../src/game/bag';
+import { useHint } from '../src/game/useHint';
+import { newWorld } from '../src/game/world';
+import { hotbarPlace, hotbarSlot, hotbarSlotAt } from '../src/scenes/hud';
+import { clearShown, mainButtonUse, touchButtonAt, touchButtons, TOUCH_SLOP, USE_NAME } from '../src/scenes/touch';
 
 for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   setView(aspect);
   const all = touchButtons();
   const where = (id: string): string => `${id} on a ${view.w} by ${H} screen`;
-  assert.deepEqual(all.map(b => b.id).sort(), ['bag', 'cast', 'dodge', 'grimoire', 'hold', 'lock', 'pause', 'requests', 'rune0', 'rune1', 'rune2', 'rune3', 'use']);
+  assert.deepEqual(all.map(b => b.id).sort(), ['bag', 'cast', 'clear', 'dodge', 'grimoire', 'lock', 'pause', 'requests', 'rune0', 'rune1', 'rune2', 'rune3']);
   assert.equal(all.filter(b => b.id.startsWith('rune')).length, RUNES.length, 'one button per rune');
   for (const b of all) {
     // drawn whole on the screen (the sprite is 2 pixels taller than the circle, for its shadow)
@@ -31,7 +37,55 @@ for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   // open ground and the left half press nothing
   assert.equal(touchButtonAt({ x: 40, y: H - 40 }), null);
   assert.equal(touchButtonAt({ x: view.w / 2, y: H / 2 }), null);
+  // the hotbar is on screen with the touch buttons: six slots in a row along the bottom, each tapped as itself,
+  // clear of every button's reach and of the walk stick's base
+  setTouchSeen(true);
+  for (let i = 0; i < BAR_SLOTS; i++) {
+    const s = hotbarSlot(i);
+    assert.ok(s.x >= 110 && s.x + s.w <= view.w && s.y + s.h <= H, `hotbar slot ${i} on a ${view.w} wide screen is at ${s.x}`);
+    if (i) assert.ok(s.x >= hotbarSlot(i - 1).x + s.w + 1, 'slots do not overlap');
+    for (const p of [{ x: s.x, y: s.y }, { x: s.x + s.w - 1, y: s.y + s.h - 1 }, { x: s.x + s.w / 2, y: s.y + s.h / 2 }]) {
+      assert.equal(hotbarSlotAt(p), i);
+      assert.equal(touchButtonAt(p), null, `hotbar slot ${i} is under a button on a ${view.w} wide screen`);
+    }
+  }
+  setTouchSeen(false);
+  assert.equal(hotbarPlace().gap, 3);
 }
 setView(5 / 3);
+
+// the big button: it is the action button until there is something to use, and then it is that
+{
+  const w = newWorld();
+  const maren = w.areas.town.actors.find(a => a.kind === 'villager')!;
+  assert.equal(mainButtonUse(w), null, 'nothing in reach on open ground');
+  w.mage.x = maren.x; w.mage.y = maren.y + 20; w.mage.dir = 'north';
+  assert.equal(useHint(w), 'talk');
+  assert.equal(USE_NAME[mainButtonUse(w)!], 'Talk');
+  // facing away there is nobody to talk to
+  w.mage.dir = 'south';
+  assert.equal(mainButtonUse(w), null);
+  w.mage.dir = 'north';
+  // runes pressed and not yet cast keep it the cast button (the spell may be for her); once cast, or cleared, it is Talk again
+  play(w, 'rune 1');
+  assert.equal(clearShown(w), true);
+  assert.equal(mainButtonUse(w), null);
+  assert.equal(useHint(w), 'talk');
+  assert.deepEqual(play(w, 'clear').map(e => e.type), ['combo-cleared']);
+  assert.deepEqual([w.spells.combo, clearShown(w), mainButtonUse(w)], [[], false, 'talk']);
+  assert.deepEqual(play(w, 'clear'), [], 'nothing to clear says nothing');
+  // what the button promises is what the key does
+  assert.ok(play(w, 'interact').some(e => e.type === 'talk'));
+  // locked onto a foe it stays the action button, whoever is standing by
+  w.mage.lock = 'someone';
+  assert.equal(mainButtonUse(w), null);
+  w.mage.lock = null;
+  // a monster in reach is nothing to use, and nor is a villager who has died
+  const imp = w.areas.town.actors.find(a => a.kind === 'monster');
+  if (imp) { w.mage.x = imp.x; w.mage.y = imp.y + 20; assert.equal(useHint(w), null); }
+  w.mage.x = maren.x; w.mage.y = maren.y + 20;
+  w.villagers.byId[maren.id].dead = true;
+  assert.equal(useHint(w), null);
+}
 
 console.log('touch ok');

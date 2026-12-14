@@ -24,7 +24,9 @@ import { HIT_FEEL, isDown, liveSteps } from '../game/hitFeel';
 import { unlocked } from '../game/progress';
 import { BED_USE, HOME_AREA } from '../game/time';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
+import { touchActive } from '../engine/input';
 import { readControls, type Controls } from './controls';
+import { clearShown, mainButtonUse } from './touch';
 import { drawClock, drawClockText, drawDaylight } from './day';
 import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, drawSlowed, drawWard, wardsStanding } from './defenseView';
 import { HitFeelView } from './hitFeelView';
@@ -133,7 +135,7 @@ export class PlayScene implements Scene {
   constructor(world: World = newWorld((Date.now() & 0x7fffffff) || 1), private opts: { keep?: boolean } = {}) { this.world = world; }
   private save(): void { if (this.opts.keep !== false) saveGame(this.world); }
 
-  update(): void { this.step(readControls()); }
+  update(): void { this.step(readControls({ use: touchActive() && mainButtonUse(this.world) !== null, clear: clearShown(this.world) })); }
 
   /** One step with the given controls. Returns the World's events (none while an overlay is open). */
   step(controls: Controls): GameEvent[] {
