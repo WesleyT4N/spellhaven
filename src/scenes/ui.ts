@@ -3,6 +3,7 @@
 // draw() and label() goes in drawText().
 import { assetData, assetImage } from '../engine/assets';
 import { nineSlice, sprite, type Ctx, type Slice } from '../engine/gfx';
+import { feelHighlight } from './menuFeel';
 
 /** assets/ui/kit.json: the UI kit's colours and 9-slice margins. */
 export interface Kit {
@@ -20,10 +21,29 @@ export const inRect = (p: { x: number; y: number }, r: Rect): boolean => p.x >= 
 /** A kit sprite at its own size. */
 export const icon = (c: Ctx, name: string, x: number, y: number): void => sprite(c, kitSprite(name), x, y);
 
+/** The kit pieces that mark the selected item. They move as menuFeel.ts says: a pop on landing, a dip when chosen. */
+const HIGHLIGHTS = new Set(['select_ring_30', 'button_primary']);
+
 /** A stretchy kit piece (panel_parchment, button_primary, slot_34 ...) drawn to fill a rectangle. */
 export function panel(c: Ctx, name: string, r: Rect): void {
+  if (HIGHLIGHTS.has(name)) { highlight(c, name, r); return; }
   const slice = kit()?.sprites[name]?.slice;
   if (slice) nineSlice(c, kitSprite(name), slice, r.x, r.y, r.w, r.h);
+}
+
+/** A kit piece drawn as the selected item's mark, whatever piece it is (the options menu's rows use a flat panel). */
+export function highlight(c: Ctx, name: string, r: Rect): void {
+  const slice = kit()?.sprites[name]?.slice;
+  if (!slice) return;
+  const { grow, flash } = feelHighlight(`${name}:${r.x},${r.y},${r.w},${r.h}`);
+  const x = r.x - grow, y = r.y - grow, w = r.w + grow * 2, h = r.h + grow * 2;
+  nineSlice(c, kitSprite(name), slice, x, y, w, h);
+  if (flash <= 0) return;
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  c.globalAlpha = flash;
+  nineSlice(c, kitSprite(name), slice, x, y, w, h);
+  c.restore();
 }
 
 /** A framed bar 92 wide with its icon to the left. `fill` is 'hp', 'mana' or 'good'; `amount` is 0 to 1. */

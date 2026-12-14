@@ -104,7 +104,8 @@ What was checked without ears: every file's length and level were measured, sile
 | `rune-select` | A rune is pressed | One glassy crystal ping |
 | `coin`, `pickup` | A reward with gold, with items | A two-note chime; a rising three-note blip |
 | `ui-open`, `ui-close` | A menu opens, or closes by cancel. One file: close plays it slower | A two-note descending synth blip |
-| `ui-move`, `ui-confirm` | The menu cursor moves; a menu closes by confirm | A tiny tick; a two-note rising chirp |
+| `ui-move` | The menu cursor moves | A low soft tap, like a fingertip on a thick table. Wes asked for the menu sounds to be lower and thumpier, so this replaced a high tick |
+| `ui-select`, `ui-confirm` | Something is chosen in a menu that stays open, by confirm or a tap; a menu closes by confirm. One file: confirm plays it a little faster | A low soft thump, like a padded mallet on a hollow wooden box. It replaced a brighter click, and confirm's rising chirp, for the same reason |
 | `fizzle` | A cast fizzles | A sad descending sputter |
 | `request-done` | A request is finished | A short fanfare |
 | `request-new`, `request-spoiled` | A request is taken; a request is spoiled | A paper rustle, then a bright two-note rising chime; two descending soft marimba notes ending in a dull thud |
@@ -125,7 +126,7 @@ All in the flow `kIqzHoYzVJDHQNH1greC` ("Game sound set"). Generation ids:
 - Music: town-day `z8ynjbmEthDNSp3WqnaY`, town-night `v4N8E3l0XPF3A40JhrZg`, forest `8lqEi7mkdwbKmm2pc5jN`, defense-night `ih6Zt9Q7RCxJ6zGoNBHz`, title `ag0inkCCq7DsJrKKkIMr`.
 - Spells: cast-charge `72wRYSabj5JgwGAADuuY`, spell-fire `aLzEeydXnY4riXypifTe`, spell-water `kmcMMh7H18w8eiXBIqoz`, spell-earth `Kt36ZDLr6nyXYkQzyGkF`, spell-wind `ZnIZAdhpTcMY0MIos0hw`, spell-heal `gsQ8yjY7ibDQxmgzWhId`, impact-fire `CNkzIxJNUB28FlGLzsHR`, fizzle `GJmrdGlRrN4UhYpiTIEM`.
 - Actors and the world: hit `FCS1gvcWKzsRrA2e9hPC`, monster-die `9qHUqR6cXq9pbdw3xgz4`, mage-hurt `Oa9x95mClj6M67TUT9GF`, footstep `HAHnHWuyTFk48vSbORU8`, dodge `cN2VIEzE86ivsIuDzu6t`, interact `TIAF5sSvbUs9ulTS5qDw`, area-change `3Q3ygJYS6fp9QjgT0oQw`, rune-select `szTJxcW5O2aWvcGcOL4L`, talk `8wlPQZV1JRWu4RL9ILnp`, day-start `kAF2AQL6QBozBxgfF2BH`.
-- Rewards and menus: coin `5z9x6F1G8YrthJ1mZHr5`, pickup `IMhAUU9lOBQDv3GM8HWt`, request-done `lnWBUBENPFpgywnU7xSR`, ui-open `igufjJrL7WZ9AbjgUUvh`, ui-move `6ncH7igTNSPQomiZzeEq`, ui-confirm `Y1Z9XFL01ckn0coE3r4P`, request-new `QdkAGmdSnnOaMQfBaLrC`, request-spoiled `A3jNugheRDmi5NAYqVG3`.
+- Rewards and menus: coin `5z9x6F1G8YrthJ1mZHr5`, pickup `IMhAUU9lOBQDv3GM8HWt`, request-done `lnWBUBENPFpgywnU7xSR`, ui-open `igufjJrL7WZ9AbjgUUvh`, ui-move `Sw2ZJhz800xD5WcBzHH9`, ui-select `WVRnLm4f1jX4ldOcezTB`, (replaced takes, no longer in the build: the high move tick `6ncH7igTNSPQomiZzeEq`, the confirm chirp `Y1Z9XFL01ckn0coE3r4P`, the first brighter select `lN8I2YKSUMlD9ZBhhJlD`), request-new `QdkAGmdSnnOaMQfBaLrC`, request-spoiled `A3jNugheRDmi5NAYqVG3`.
 - The defense night (one take each, not listened to by a person; `ward-set` came out very quiet and was raised a lot): bell `O0dunLyiwB8epdR4AEJ9`, wave-horn `tCXgwWHFB3OvX4qIoNut`, night-won `OBu3ws88Cvqkq030xy45`, night-lost `c70IcgkAWalIRDAcW7Kw`, barrier-rise `bHKIn0tg6opPTqTcfekl`, barrier-break `h1Kr4NfkaoHnEixUAAdG`, ward-pulse `DAhc8AM2QEqTb0v2Zsdy`, ward-set `kWJzcNa0M7NnoauDfJkW`.
 - Alchemy and eating (one take each, not listened to by a person): drink `NAxKdTDXuhKGvazgLWaG`, eat `9TdPtZu7rduLp44hOPFj`, brew-start `RLtlm6LUaouXF7Cb40UH`, brew-ready `KYALw9tPrUTvQ3WdTe7f`, repair `7nfk8tWSw7TtuFjJBaQn`.
 

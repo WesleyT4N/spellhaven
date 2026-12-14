@@ -8,7 +8,7 @@ import { touchActive } from '../../engine/input';
 import type { UiInput } from '../controls';
 import { applyVolumes } from '../sound';
 import { ACTIONS, VOLUMES, hintFor, rebind, resetKeys, setVolume, settings, type ActionId, type VolumeId } from '../settings';
-import { inRect, kitSprite, label, panel, type Rect } from '../ui';
+import { highlight, inRect, kitSprite, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 
 type Item =
@@ -112,13 +112,13 @@ export class OptionsOverlay implements Overlay {
     items.forEach((it, i) => {
       const r = it.rect, on = i === this.index;
       if (it.kind === 'volume') {
-        if (on) panel(c, 'panel_parchment_flat', r);
+        if (on) highlight(c, 'panel_parchment_flat', r);
         panel(c, 'bar_frame_10', { x: r.x + SLIDER_X, y: r.y + 4, w: SLIDER_W, h: 10 });
         const w = Math.round((SLIDER_W - 4) * settings().volume[it.id]);
         const fill = assetImage(kitSprite('bar_fill_good_6'));
         if (fill && w > 0) c.drawImage(fill, 0, 0, 4, 6, r.x + SLIDER_X + 2, r.y + 6, w, 6);
       } else if (it.kind === 'key') {
-        if (on) panel(c, 'panel_parchment_flat', r);
+        if (on) highlight(c, 'panel_parchment_flat', r);
         panel(c, 'keycap', { x: r.x + r.w - 50, y: r.y + 3, w: 44, h: 12 });
       } else panel(c, on ? 'button_primary' : 'button_secondary', r);
     });
