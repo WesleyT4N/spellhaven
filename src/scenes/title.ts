@@ -1,5 +1,5 @@
 // The title screen: the first scene. It offers Continue when there is a save, and a new game, over the town at
-// night: the camera drifts along the road, the windows glow, chimneys smoke, fireflies wander, and the logo bobs
+// night: the camera drifts along the road, the windows glow, chimneys smoke, fireflies wander, and the logo smokes
 // and twinkles. The town behind is a
 // World of its own that is never stepped, so nothing in it moves and it makes no sound. The title has its own
 // music (the `title` track), and its menu makes the menu sounds.
@@ -146,9 +146,9 @@ export class TitleScene implements Scene {
       const y = 150 + ((i * 59) % (H - 170)) + Math.cos(t / (110 + i * 9) + i * 1.7) * 14;
       this.spark(c, blink > 0.75 ? 1 : 0, x, y);
     }
-    // the logo bobs a pixel or two and twinkles, one star after another
+    // the logo sits still; its smoke and sparkles move
     const logo = assetImage(LOGO), lw = logo?.width ?? 0;
-    const lx = mid - Math.round(lw / 2), ly = 22 + Math.round(Math.sin(t / 70) * 2);
+    const lx = mid - Math.round(lw / 2), ly = 22;
     sprite(c, LOGO, lx, ly);
     // smoke from the tower's stovepipe: puffs leave its mouth one after another, rise, wander and thin away
     for (let n = 0; n < LOGO_PUFFS; n++) {
