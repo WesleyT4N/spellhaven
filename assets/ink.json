@@ -1,7 +1,12 @@
 {
-  "note": "The ink pass (src/engine/ink.ts): at boot, every image in these folders gets a one-pixel outline in this colour around its outside edge. Sheets need one clear pixel around each frame so a frame's ink stays in its own cell (tests/ink.ts checks). tower-room.png is a whole room, not a sprite.",
+  "note": "The ink pass (src/engine/ink.ts): at boot, every image in these folders gets a one-pixel outline around its outside edge. color, corners (also ink pixels touching only at a corner: a heavier line) and tint (0 flat colour, 1 a dark shade of the sprite's own colours) are the line for everything; styles changes them for paths that start with a prefix. Characters get a thin black line, scenery a thin tinted one. Sheets need one clear pixel around each frame so a frame's ink stays in its own cell (tests/ink.ts checks). tower-room.png is a whole room, not a sprite.",
   "color": "#17121c",
-  "corners": true,
+  "corners": false,
+  "tint": 0,
   "folders": ["characters/", "villagers/", "monsters/", "props/", "plants/"],
-  "skip": ["props/tower-room.png"]
+  "skip": ["props/tower-room.png"],
+  "styles": {
+    "props/": { "tint": 1 },
+    "plants/": { "tint": 1 }
+  }
 }

@@ -297,7 +297,7 @@ export class LabScene implements Scene {
     const inkRule = assetData<InkRule>(INK_JSON);
     if (inkRule && this.tab !== 'sounds') kids.push(
       row('Ink', check('outline', this.ink, redo(v => { this.ink = v; })),
-        check('heavy corners', inkRule.corners, redo(v => this.set(INK_JSON, 'corners', v))),
+        check('heavy', inkRule.corners, redo(v => this.set(INK_JSON, 'corners', v))),
         h('input', { type: 'color', value: inkRule.color, title: 'Outline colour', onchange: e => { this.set(INK_JSON, 'color', (e.target as HTMLInputElement).value); this.buildRight(); } }),
         INK_JSON in this.dirty() && button('Save', () => void this.save(INK_JSON), { disabled: !this.canSave, title: this.canSave ? `Rewrites assets/${INK_JSON}` : 'Needs the dev server (npm run dev)' })),
     );

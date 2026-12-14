@@ -7,7 +7,7 @@
 // helpers in gfx.ts ask for a `drawable`, which is that copy when there is one.
 //
 // In Node (tests) nothing is registered: every lookup comes back empty and nothing draws.
-import { inkOutline, inkRgb, inks, type InkRule } from './ink';
+import { inkOutline, inkStyle, inks, type InkRule } from './ink';
 
 const urls = new Map<string, string>();
 const data = new Map<string, unknown>();
@@ -68,7 +68,6 @@ let inkOn = true;
 export function inkImages(rule: InkRule | undefined): void {
   inked.clear();
   if (!rule || typeof document === 'undefined') return;
-  const color = inkRgb(rule.color);
   for (const [path, img] of images) {
     if (!inks(rule, path)) continue;
     const w = img.width + INK_PAD * 2, h = img.height + INK_PAD * 2;
@@ -77,7 +76,7 @@ export function inkImages(rule: InkRule | undefined): void {
     if (!g) continue;
     g.drawImage(img, INK_PAD, INK_PAD);
     const px = g.getImageData(0, 0, w, h);
-    inkOutline(px.data, w, h, color, rule.corners);
+    inkOutline(px.data, w, h, inkStyle(rule, path));
     g.putImageData(px, 0, 0);
     inked.set(path, { img: cv, pad: INK_PAD, width: img.width, height: img.height });
   }

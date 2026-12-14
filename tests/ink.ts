@@ -6,9 +6,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import fc from 'fast-check';
-import { inkOutline, inkRgb, inks, type InkRule } from '../src/engine/ink';
+import { inkOutline, inkRgb, inkStyle, inks, type InkRule, type InkStyle } from '../src/engine/ink';
 
 const INK: [number, number, number] = [23, 18, 28];
+const flat = (corners: boolean): InkStyle => ({ color: '#17121c', corners, tint: 0 });
 /** A picture from rows of text: '#' is a drawn (red) pixel, anything else is clear. */
 const picture = (rows: string[]): { px: Uint8ClampedArray; w: number; h: number } => {
   const w = rows[0].length, h = rows.length, px = new Uint8ClampedArray(w * h * 4);
@@ -18,28 +19,49 @@ const picture = (rows: string[]): { px: Uint8ClampedArray; w: number; h: number 
 /** Back to text: '#' art, 'o' ink, '.' clear. */
 const show = (px: Uint8ClampedArray, w: number, h: number): string[] => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => {
   const i = (y * w + x) * 4;
-  return px[i + 3] === 0 ? '.' : px[i] === INK[0] && px[i + 1] === INK[1] && px[i + 2] === INK[2] ? 'o' : '#';
+  return px[i + 3] === 0 ? '.' : px[i] === 200 ? '#' : 'o';
 }).join(''));
 
 // ---- one pixel gets a plus of ink, or a full ring with corners ----
 {
   const a = picture(['.....', '.....', '..#..', '.....', '.....']);
-  assert.equal(inkOutline(a.px, a.w, a.h, INK, false), 4);
+  assert.equal(inkOutline(a.px, a.w, a.h, flat(false)), 4);
   assert.deepEqual(show(a.px, a.w, a.h), ['.....', '..o..', '.o#o.', '..o..', '.....']);
   const b = picture(['.....', '.....', '..#..', '.....', '.....']);
-  assert.equal(inkOutline(b.px, b.w, b.h, INK, true), 8);
+  assert.equal(inkOutline(b.px, b.w, b.h, flat(true)), 8);
   assert.deepEqual(show(b.px, b.w, b.h), ['.....', '.ooo.', '.o#o.', '.ooo.', '.....']);
 }
 // ---- holes inside a shape are inked too, an empty picture stays empty, art at the edge is simply cut off ----
 {
   const a = picture(['.....', '.###.', '.#.#.', '.###.', '.....']);
-  inkOutline(a.px, a.w, a.h, INK, false);
+  inkOutline(a.px, a.w, a.h, flat(false));
   assert.deepEqual(show(a.px, a.w, a.h), ['.ooo.', 'o###o', 'o#o#o', 'o###o', '.ooo.']);
   const e = picture(['...', '...']);
-  assert.equal(inkOutline(e.px, e.w, e.h, INK, true), 0);
+  assert.equal(inkOutline(e.px, e.w, e.h, flat(true)), 0);
   const edge = picture(['#.', '..']);
-  inkOutline(edge.px, edge.w, edge.h, INK, true);
+  inkOutline(edge.px, edge.w, edge.h, flat(true));
   assert.deepEqual(show(edge.px, edge.w, edge.h), ['#o', 'oo']);
+}
+// ---- a tinted line is a dark shade of the art beside it; art that is already dark line leaves the flat colour ----
+{
+  const a = picture(['...', '.#.', '...']);
+  inkOutline(a.px, a.w, a.h, { color: '#17121c', corners: false, tint: 1 });
+  const top = [...a.px.slice(4, 8)];
+  assert.deepEqual(top, [84, 13, 13, 255], 'red art gives a dark red line');
+  const half = picture(['...', '.#.', '...']);
+  inkOutline(half.px, half.w, half.h, { color: '#17121c', corners: false, tint: 0.5 });
+  assert.ok(half.px[4] > INK[0] && half.px[4] < 84, 'half tint is in between');
+  const dark = picture(['...', '.#.', '...']);
+  dark.px.set([5, 2, 1, 255], 16);
+  inkOutline(dark.px, dark.w, dark.h, { color: '#17121c', corners: false, tint: 1 });
+  assert.deepEqual([...dark.px.slice(4, 8)], [...INK, 255]);
+}
+// ---- a rule's style for a path: its own line, changed by the longest prefix that matches ----
+{
+  const r: InkRule = { color: '#000000', corners: false, tint: 0, folders: ['props/'], skip: [], styles: { 'props/': { tint: 1 }, 'props/tower.png': { corners: true } } };
+  assert.deepEqual(inkStyle(r, 'characters/mage/walk.png'), { color: '#000000', corners: false, tint: 0 });
+  assert.deepEqual(inkStyle(r, 'props/well.png'), { color: '#000000', corners: false, tint: 1 });
+  assert.deepEqual(inkStyle(r, 'props/tower.png'), { color: '#000000', corners: true, tint: 0 });
 }
 assert.deepEqual(inkRgb('#17121c'), [23, 18, 28]);
 assert.deepEqual(inkRgb('nonsense'), [0, 0, 0]);
@@ -47,11 +69,11 @@ assert.deepEqual(inkRgb('nonsense'), [0, 0, 0]);
 // ---- properties, on random pictures ----
 const pictures = fc.tuple(fc.integer({ min: 1, max: 12 }), fc.integer({ min: 1, max: 12 })).chain(([w, h]) =>
   fc.tuple(fc.constant(w), fc.constant(h), fc.array(fc.integer({ min: 0, max: 255 }), { minLength: w * h * 4, maxLength: w * h * 4 }), fc.array(fc.boolean(), { minLength: w * h, maxLength: w * h })));
-fc.assert(fc.property(pictures, fc.boolean(), ([w, h, bytes, clear], corners) => {
+fc.assert(fc.property(pictures, fc.boolean(), fc.double({ min: 0, max: 1, noNaN: true }), ([w, h, bytes, clear], corners, tint) => {
   const before = Uint8ClampedArray.from(bytes);
   clear.forEach((c, i) => { if (c) before[i * 4 + 3] = 0; });
   const after = Uint8ClampedArray.from(before);
-  const n = inkOutline(after, w, h, INK, corners);
+  const n = inkOutline(after, w, h, { color: '#17121c', corners, tint });
   const drawn = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && before[(y * w + x) * 4 + 3] > 0;
   let inked = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -60,17 +82,27 @@ fc.assert(fc.property(pictures, fc.boolean(), ([w, h, bytes, clear], corners) =>
     const touches = drawn(x - 1, y) || drawn(x + 1, y) || drawn(x, y - 1) || drawn(x, y + 1)
       || (corners && (drawn(x - 1, y - 1) || drawn(x + 1, y - 1) || drawn(x - 1, y + 1) || drawn(x + 1, y + 1)));
     // exactly the clear pixels that touch the art become solid ink; the rest stay clear
-    if (touches) { assert.deepEqual([...after.slice(i, i + 4)], [...INK, 255]); inked++; } else assert.equal(after[i + 3], 0);
+    if (!touches) { assert.equal(after[i + 3], 0); continue; }
+    assert.equal(after[i + 3], 255);
+    inked++;
+    if (tint === 0) assert.deepEqual([...after.slice(i, i + 3)], INK);
+    // a tinted line is never brighter than the brightest art, darkened, or than the flat colour
+    else for (let k = 0; k < 3; k++) assert.ok(after[i + k] <= Math.max(INK[k], 108), 'the line stays dark');
   }
   assert.equal(n, inked);
   // and the outline is one pixel: inking with corners never inks less than without
-  if (!corners) { const more = Uint8ClampedArray.from(before); assert.ok(inkOutline(more, w, h, INK, true) >= n); }
+  if (!corners) { const more = Uint8ClampedArray.from(before); assert.ok(inkOutline(more, w, h, flat(true)) >= n); }
 }), { numRuns: 300 });
 
 // ---- the real files: assets/ink.json names real folders, and every inked sheet has room for its outlines ----
 const ASSETS = new URL('../assets/', import.meta.url).pathname;
 const rule = JSON.parse(readFileSync(join(ASSETS, 'ink.json'), 'utf8')) as InkRule;
 assert.match(rule.color, /^#[0-9a-f]{6}$/i);
+assert.ok(rule.tint >= 0 && rule.tint <= 1);
+for (const [prefix, st] of Object.entries(rule.styles ?? {})) {
+  assert.ok(rule.folders.some(f => prefix.startsWith(f)), `ink.json style ${prefix} is in an inked folder`);
+  assert.ok(st.tint === undefined || (st.tint >= 0 && st.tint <= 1));
+}
 for (const f of rule.folders) assert.ok(readdirSync(join(ASSETS, f)).length > 0, `ink.json folder ${f}`);
 for (const s of rule.skip) { readFileSync(join(ASSETS, s)); assert.ok(rule.folders.some(f => s.startsWith(f)), `${s} is skipped but not in an inked folder`); }
 assert.ok(inks(rule, 'characters/mage/walk.png') && inks(rule, 'props/tree.png'));

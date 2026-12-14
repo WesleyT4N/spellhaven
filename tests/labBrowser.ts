@@ -87,10 +87,10 @@ try {
   assert.notEqual(plain, inked, 'the outline is drawn on a sprite');
   await game.run('labview ink=true');
   assert.equal((await stage()).hash, inked);
-  await game.run('labset ink.json corners false');
-  assert.notEqual((await stage()).hash, inked, 'a lighter line when corners are off');
-  assert.notEqual((await stage()).hash, plain);
   await game.run('labset ink.json corners true');
+  assert.notEqual((await stage()).hash, inked, 'a heavier line when corners are on');
+  assert.notEqual((await stage()).hash, plain);
+  await game.run('labset ink.json corners false');
   assert.equal((await stage()).hash, inked);
   assert.deepEqual(await lab(l => l.dirty()), {});
 
