@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { setView, view, H } from '../src/engine/gfx';
 import { NO_UI } from '../src/scenes/controls';
 import { OptionsOverlay, optionsLayout, optionsMove } from '../src/scenes/overlays/options';
-import { ACTIONS, FIXED_KEYS, actionOf, defaultKeys, hintFor, keyLabel, keysFor, parseSettings, rebind, reloadSettings, resetKeys, setVolume, settings, walkHint } from '../src/scenes/settings';
+import { ACTIONS, FIXED_KEYS, actionOf, defaultKeys, hintFor, keyLabel, keysFor, parseSettings, SLOT_KEYS, slotKeyFree, rebind, reloadSettings, resetKeys, setVolume, settings, walkHint } from '../src/scenes/settings';
 
 const unique = (): void => {
   const all = ACTIONS.flatMap(a => [...keysFor(a.id)]);
@@ -16,6 +16,12 @@ const unique = (): void => {
 unique();
 assert.deepEqual((['rune0', 'rune1', 'rune2', 'rune3', 'cast', 'interact'] as const).map(hintFor), ['U', 'I', 'O', 'P', 'K', 'J']);
 assert.equal(walkHint(), 'WASD');
+// the hotbar: Q and E step along it, the quick items sit under them, and the number row takes a slot unless the player gave that number away
+assert.deepEqual((['barLast', 'barNext', 'quick0', 'quick1'] as const).map(hintFor), ['Q', 'E', 'Z', 'X']);
+assert.ok(SLOT_KEYS.every((_, i) => slotKeyFree(i)));
+assert.ok(rebind('bag', 'Digit2'));
+assert.deepEqual(SLOT_KEYS.map((_, i) => slotKeyFree(i)), [true, false, true, true, true, true]);
+assert.ok(rebind('bag', 'KeyB'));
 for (const k of FIXED_KEYS) assert.equal(actionOf(k), null);
 
 // a free key replaces every key the action had

@@ -1,7 +1,7 @@
 // Eating and drinking. Stream H owns this file. Decided: food and potions restore HP and mana (mana comes back no
 // other way but sleep). Using one takes a moment: the mage stops to eat or drink for USE_STEPS, walking only
 // slowly, and what it restores lands as he finishes. A dodge cuts it short and the item is kept, so a potion in
-// a fight is a risk, like a cast. The two quick slots (Q and F) use what is in them without opening the bag.
+// a fight is a risk, like a cast. The two quick slots use what is in them without opening the bag.
 import { countItem, removeItem } from './bag';
 import { STEP_HZ } from './clock';
 import { ITEMS, itemRow, type ItemRow } from './data/items';

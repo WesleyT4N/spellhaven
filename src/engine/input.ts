@@ -15,6 +15,8 @@ let touchSeen = false;
 /** A tap or click: where it landed, in game pixels. */
 export interface Tap { x: number; y: number; touch: boolean }
 let tapList: Tap[] = [];
+/** Notches the mouse wheel turned since the last step: more than 0 is down (toward the player). */
+let wheel = 0;
 /** True once the player has touched the screen: the HUD then shows the touch controls. */
 export const touchActive = (): boolean => touchSeen;
 
@@ -39,6 +41,8 @@ export function initInput(canvas: HTMLCanvasElement): void {
     if (x < r.width / 2 && stick.id < 0) Object.assign(stick, { id: e.pointerId, x0: x, y0: y, x, y });
     e.preventDefault();
   });
+  // the wheel over the game steps through things (the hotbar) and does not scroll the page
+  canvas.addEventListener('wheel', e => { if (e.deltaY !== 0) wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
   // a finger resting on a button is not a request for the browser's menu
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointermove', e => {
@@ -55,6 +59,8 @@ export const isHeld = (...codes: string[]): boolean => codes.some(k => held.has(
 export const wasPressed = (...codes: string[]): boolean => codes.some(k => pressed.has(k));
 /** Every key pressed since the last step, as key codes: for a menu that asks the player to press the key they want. */
 export const pressedKeys = (): string[] => [...pressed];
+/** Which way the mouse wheel turned since the last step: 1 down, -1 up, 0 not at all. */
+export const wheelTurn = (): 1 | -1 | 0 => (wheel > 0 ? 1 : wheel < 0 ? -1 : 0);
 /** Every tap and click since the last step, oldest first. */
 export const taps = (): readonly Tap[] => tapList;
 /** Where the screen was first tapped or clicked this step, in game pixels, or null. */
@@ -86,6 +92,7 @@ export function moveAxis(keys: WalkKeys = WALK_KEYS): { x: number; y: number } {
 export function endStep(): void {
   pressed.clear();
   tapList = [];
+  wheel = 0;
 }
 
 export function releaseAll(): void {
@@ -93,4 +100,5 @@ export function releaseAll(): void {
   pressed.clear();
   stick.id = -1;
   tapList = [];
+  wheel = 0;
 }

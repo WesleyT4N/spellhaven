@@ -173,14 +173,25 @@ try {
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water,earth', undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyK');
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.known.includes('heal'), undefined, { timeout: 5000 });
-  // the hotbar: the staff is in hand; clicking an empty slot empties his hand, where a rune key does nothing, and X takes the staff up again
+  // the hotbar: the staff is in hand; clicking an empty slot empties his hand, where a rune key does nothing, and E takes the staff up again
   assert.deepEqual(await game.hook(r => [r.world.bag.held, r.world.bag.bar[0]]), [0, 'staff']);
   await game.page.mouse.click(box.x + (w / 2 - 97 + 2 * 33 + 15) * scale, box.y + (384 - 38 + 15) * scale);
   await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 2, undefined, { timeout: 5000 });
-  await game.page.keyboard.press('Digit1');
-  await game.page.keyboard.press('KeyX');
+  await game.page.keyboard.press('KeyU');
+  await game.page.keyboard.press('KeyE');
   await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 0, undefined, { timeout: 5000 });
   assert.equal(await game.hook(r => r.world.spells.combo.join()), 'water,earth', 'no rune was pressed without the staff in hand');
+  // the number row takes a slot in hand: 3 is the empty third slot, 1 the staff again
+  await game.page.keyboard.press('Digit3');
+  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 2, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('Digit1');
+  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 0, undefined, { timeout: 5000 });
+  // and so does the mouse wheel: with only the staff on the bar, a turn from an empty slot takes it up again
+  await game.page.keyboard.press('Digit3');
+  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 2, undefined, { timeout: 5000 });
+  await game.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await game.page.mouse.wheel(0, 100);
+  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 0, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');

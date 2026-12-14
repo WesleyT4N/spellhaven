@@ -1,5 +1,5 @@
 // The bag screen: every stack in the bag on a grid, and what the chosen one is. Food and potions can be eaten or
-// drunk from here (confirm), put in a quick slot (the Q and F keys) or put on the hotbar (the X key); all are asked of
+// drunk from here (confirm), put in a quick slot (the quick item keys) or put on the hotbar (a hotbar step key); all are asked of
 // the rules as an `Act`.
 // Selling is done at the store. From day 5 the screen has a second tab, Craft (craft.ts), where defenses are made;
 // C or a tap on a tab's name switches. Works by key and by tap.
@@ -14,6 +14,7 @@ import { inRect, kitSprite, label, panel, type Rect } from '../ui';
 import { DEFENSES_UNLOCK } from '../../game/defense';
 import { unlocked } from '../../game/progress';
 import { CraftPanel } from './craft';
+import { hintFor } from '../settings';
 import type { Overlay } from './overlay';
 
 export const BAG_COLS = 6, BAG_ROWS = 4;
@@ -58,7 +59,7 @@ export class BagOverlay implements Overlay {
     return { x: g.x + PAD + (i % BAG_COLS) * (SLOT + GAP), y: g.y + PAD + Math.floor(i / BAG_COLS) * (SLOT + GAP), w: SLOT, h: SLOT };
   }
 
-  /** The four buttons under a usable item: use it, put it in quick slot Q or F, or put it on the hotbar (or take it off). */
+  /** The four buttons under a usable item: use it, put it in the first or second quick slot, or put it on the hotbar (or take it off). */
   private buttons(): Rect[] {
     const s = this.sideBox(), y = s.y + s.h - 52;
     return [{ x: s.x + 8, y, w: 42, h: 22 }, { x: s.x + 54, y, w: 24, h: 22 }, { x: s.x + 82, y, w: 24, h: 22 }, { x: s.x + 110, y, w: 34, h: 22 }];
@@ -150,7 +151,7 @@ export class BagOverlay implements Overlay {
     const lines = wrap(chosen.row.about, side.w - 20, s => c.measureText(s).width);
     lines.forEach((line, i) => label(c, line, side.x + 10, side.y + 72 + i * 14));
     if (this.usable()) {
-      const names = [chosen.row.consume === 'drink' ? 'Drink' : 'Eat', 'Q', 'F', 'Bar'];
+      const names = [chosen.row.consume === 'drink' ? 'Drink' : 'Eat', hintFor('quick0'), hintFor('quick1'), 'Bar'];
       this.buttons().forEach((b, i) => label(c, names[i], b.x + b.w / 2, b.y + 15, { align: 'center', color: 'cream' }));
     }
     if (!chosen.row.keep) label(c, `Sells for ${chosen.row.sell} gold`, side.x + 10, side.y + side.h - 12, { color: 'text_muted' });
