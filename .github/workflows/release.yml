@@ -1,0 +1,124 @@
+# Releases: the Windows .exe, the Android APK and the one-file web page of the player build. Push a tag like
+# v0.2.0, or run it by hand (Actions > Release) with a version filled in, and all three are attached to a GitHub
+# Release of that name, with notes listing the pull requests merged since the last one (a run by hand makes the
+# tag on the commit it built). Run it with the version left blank to get the files as workflow artifacts only;
+# a pull request that changes the apps' own files does the same, so a broken package is caught before it merges.
+# Nothing is store-signed: Windows shows a SmartScreen "More info > Run anyway", and Android asks to allow
+# installs from the browser or file manager.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, e.g. 0.2.0 (blank: build only, no Release)'
+        required: false
+        default: ''
+  pull_request:
+    paths: ['.github/workflows/release.yml', 'electron/**', 'android/**', 'build/**', 'capacitor.config.json', 'vite.config.ts', 'package.json', 'package-lock.json']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # the tag being released: the pushed tag, or v<version> from a run by hand (empty: no Release)
+  TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.version != '' && format('v{0}', inputs.version) || '') }}
+
+jobs:
+  windows:
+    name: Windows .exe and web page
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Version from the tag
+        if: env.TAG != ''
+        run: npm version --no-git-tag-version --allow-same-version "${TAG#v}"
+      - name: Rules in Node
+        run: npm test
+      - name: Player build (asset files beside the page)
+        run: npm run build:native
+      # electron-builder makes the Windows portable .exe on Linux without Wine (nothing is signed)
+      - name: Package the .exe
+        run: npx electron-builder --win portable --publish never
+      - name: Player build in one file, for playing in a browser
+        run: |
+          npm run build:prod
+          v="${TAG#v}"; v="${v:-dev}"
+          cp dist-prod/index.html "release/Spellhaven-$v-web.html"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spellhaven-windows-and-web
+          path: |
+            release/*.exe
+            release/*.html
+          retention-days: 30
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - name: Player build (asset files beside the page)
+        run: npm run build:native
+      - name: Copy the game into the Android project
+        run: npx cap sync android
+      # the runner image has the Android SDK; the APK is signed with the play-test key from the repo secrets
+      - name: Build the APK
+        working-directory: android
+        env:
+          SPELLHAVEN_VERSION_CODE: ${{ github.run_number }}
+          SPELLHAVEN_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          SPELLHAVEN_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          v="${TAG#v}"; export SPELLHAVEN_VERSION="${v:-0.0.0}"
+          if [ -n "$SPELLHAVEN_KEYSTORE_B64" ]; then echo "$SPELLHAVEN_KEYSTORE_B64" | base64 -d > app/playtest.keystore
+          else echo "::warning::ANDROID_KEYSTORE_B64 is not set; the APK gets a throwaway debug key and won't install over older ones"; fi
+          ./gradlew assembleDebug --no-daemon
+      - name: Name the APK
+        run: |
+          v="${TAG#v}"; v="${v:-dev}"
+          mkdir -p release && cp android/app/build/outputs/apk/debug/app-debug.apk "release/Spellhaven-$v-android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spellhaven-android
+          path: release/*.apk
+          retention-days: 30
+
+  release:
+    name: GitHub Release
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.version != '') }}
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "Spellhaven $TAG" --generate-notes
