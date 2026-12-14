@@ -51,10 +51,15 @@ export function nineSlice(c: Ctx, path: string, s: Slice, x: number, y: number, 
   const img = assetImage(path);
   if (!img) return;
   const iw = img.width, ih = img.height;
-  const xs = [0, s.left, iw - s.right, iw], ys = [0, s.top, ih - s.bottom, ih];
-  const dx = [x, x + s.left, x + w - s.right, x + w], dy = [y, y + s.top, y + h - s.bottom, y + h];
-  for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) {
-    const sw = xs[q + 1] - xs[q], sh = ys[r + 1] - ys[r], dw = dx[q + 1] - dx[q], dh = dy[r + 1] - dy[r];
-    if (sw > 0 && sh > 0 && dw > 0 && dh > 0) c.drawImage(img, xs[q], ys[r], sw, sh, dx[q], dy[r], dw, dh);
+  // three columns and three rows, with no lists made: this runs for every panel on screen, every frame
+  for (let r = 0; r < 3; r++) {
+    const sy = r === 0 ? 0 : r === 1 ? s.top : ih - s.bottom, sh = (r === 0 ? s.top : r === 1 ? ih - s.bottom : ih) - sy;
+    const dy = r === 0 ? y : r === 1 ? y + s.top : y + h - s.bottom, dh = (r === 0 ? y + s.top : r === 1 ? y + h - s.bottom : y + h) - dy;
+    if (sh <= 0 || dh <= 0) continue;
+    for (let q = 0; q < 3; q++) {
+      const sx = q === 0 ? 0 : q === 1 ? s.left : iw - s.right, sw = (q === 0 ? s.left : q === 1 ? iw - s.right : iw) - sx;
+      const dx = q === 0 ? x : q === 1 ? x + s.left : x + w - s.right, dw = (q === 0 ? x + s.left : q === 1 ? x + w - s.right : x + w) - dx;
+      if (sw > 0 && dw > 0) c.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+    }
   }
 }
