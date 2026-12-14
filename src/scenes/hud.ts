@@ -12,7 +12,7 @@ import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { assetImage } from '../engine/assets';
 import { drawTracker, drawTrackerText } from './requestView';
-import { hintFor, walkHint, type ActionId } from './settings';
+import { hintFor, walkHint, type ActionId, slotKeyFree } from './settings';
 import { isPushed, touchButtons, type TouchButton } from './touch';
 import { bar, icon, kit, kitSprite, label, panel } from './ui';
 
@@ -205,11 +205,12 @@ export function drawHudText(c: Ctx, world: World): void {
     }
     return;
   }
-  // the hotbar: how many of each, the keys that step along it, and what is in hand when it is not the staff
+  // the hotbar: how many of each, each slot's number key, the keys that step along it, and what is in hand when it is not the staff
   world.bag.bar.forEach((id, i) => {
     if (id && itemRow(id)?.hold !== 'staff') label(c, String(countItem(world.bag, id)), barX(i) + BAR - 3, BAR_Y + BAR - 3, { align: 'right', outline: true });
   });
   c.globalAlpha = PLAY_ALPHA;
+  for (let i = 0; i < BAR_SLOTS; i++) if (slotKeyFree(i)) label(c, String(i + 1), barX(i) + 3, BAR_Y + 10, { size: 12, outline: true });
   label(c, hintFor('barLast'), barX(0) - 6, BAR_Y + 19, { size: 12, align: 'right', outline: true });
   label(c, hintFor('barNext'), barX(BAR_SLOTS - 1) + BAR + 6, BAR_Y + 19, { size: 12, outline: true });
   c.globalAlpha = 1;

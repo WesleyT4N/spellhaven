@@ -2,10 +2,10 @@
 // the only file that knows which key does what, so no rule and no overlay knows whether a keyboard or a touch
 // screen is in use. Where the touch buttons sit is in touch.ts. Which key does what is the player's choice: the
 // keys come from settings.ts, which the options menu changes.
-import { moveAxis, pressedKeys, taps, touchActive, wasPressed } from '../engine/input';
+import { moveAxis, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
 import type { Intent } from '../game/intent';
 import { hotbarSlotAt, quickSlotAt, runeSlotAt } from './hud';
-import { actionOf, keysFor, type ActionId } from './settings';
+import { actionOf, keysFor, SLOT_KEYS, slotKeyFree, type ActionId } from './settings';
 import { notePush, touchButtonAt, touchStep, type TouchButtonId } from './touch';
 
 /** What a menu sees in one step. */
@@ -49,6 +49,7 @@ export interface Controls {
 
 const pressed = (id: ActionId): boolean => wasPressed(...keysFor(id));
 const firstPressed = (ids: readonly ActionId[]): number | null => { const i = ids.findIndex(pressed); return i < 0 ? null : i; };
+const firstSlotKey = (): number | null => { const i = SLOT_KEYS.findIndex((k, n) => slotKeyFree(n) && wasPressed(k)); return i < 0 ? null : i; };
 const RUNE_ACTIONS = ['rune0', 'rune1', 'rune2', 'rune3'] as const;
 const QUICK_ACTIONS = ['quick0', 'quick1'] as const;
 /** Keys that always work in a menu, unless the player has given one of them to something outside `mine`. */
@@ -69,6 +70,9 @@ export function readControls(): Controls {
     if (b) { on.add(b.id); notePush(b.id); }
     else if (!live) { slot ??= runeSlotAt(t); hold ??= hotbarSlotAt(t); }
   }
+  // the number row takes a hotbar slot in hand: 1 is the first. A number the player has given to an action does that instead
+  hold ??= firstSlotKey();
+  const turn = wheelTurn();
   const rune = (['rune0', 'rune1', 'rune2', 'rune3'] as const).findIndex(id => on.has(id));
   // H: a tap or click on a quick slot of the HUD uses it (touch buttons never sit there)
   const quickTap = all.map(quickSlotAt).find(q => q !== null) ?? null;
@@ -82,8 +86,8 @@ export function readControls(): Controls {
       interact: pressed('interact') || on.has('use'),
       quick: firstPressed(QUICK_ACTIONS) ?? quickTap, // H: a tap or click on a quick slot uses it
       saved: false, // no key: nothing reads it
-      // the hotbar: its two keys step along it (the touch button steps forward), a click on a slot takes it in hand
-      ...(hold !== null ? { hold } : pressed('barNext') || on.has('hold') ? { cycle: 1 as const } : pressed('barLast') ? { cycle: -1 as const } : {}),
+      // the hotbar: its two keys and the mouse wheel step along it (the touch button steps forward), a click on a slot or its number takes it in hand
+      ...(hold !== null ? { hold } : pressed('barNext') || on.has('hold') || turn > 0 ? { cycle: 1 as const } : pressed('barLast') || turn < 0 ? { cycle: -1 as const } : {}),
     },
     ui: {
       // a menu is worked with the walk keys (and the arrows), and the cast and use keys confirm (and Enter and Space)

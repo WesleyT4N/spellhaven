@@ -15,13 +15,13 @@ export const ACTIONS = [
   { id: 'rune2', name: 'Earth rune', keys: ['KeyO'] },
   { id: 'rune3', name: 'Wind rune', keys: ['KeyP'] },
   { id: 'cast', name: 'Cast', keys: ['KeyK', 'Space'] },
-  { id: 'interact', name: 'Use and talk', keys: ['KeyJ', 'KeyE'] },
+  { id: 'interact', name: 'Use and talk', keys: ['KeyJ'] },
   { id: 'dodge', name: 'Dodge', keys: ['ShiftLeft', 'ShiftRight'] },
   { id: 'lock', name: 'Aim lock', keys: ['KeyL'] },
-  { id: 'barNext', name: 'Next hotbar item', keys: ['KeyX'] },
-  { id: 'barLast', name: 'Previous hotbar item', keys: ['KeyZ'] },
-  { id: 'quick0', name: 'Quick item 1', keys: ['KeyQ'] },
-  { id: 'quick1', name: 'Quick item 2', keys: ['KeyF'] },
+  { id: 'barNext', name: 'Next hotbar item', keys: ['KeyE'] },
+  { id: 'barLast', name: 'Previous hotbar item', keys: ['KeyQ'] },
+  { id: 'quick0', name: 'Quick item 1', keys: ['KeyZ'] },
+  { id: 'quick1', name: 'Quick item 2', keys: ['KeyX'] },
   { id: 'grimoire', name: 'Grimoire', keys: ['KeyG'] },
   { id: 'bag', name: 'Bag', keys: ['KeyB'] },
   { id: 'craft', name: 'Craft', keys: ['KeyC'] },
@@ -98,6 +98,11 @@ export function actionOf(code: string): ActionId | null {
   const keys = settings().keys;
   return ACTIONS.find(a => keys[a.id].includes(code))?.id ?? null;
 }
+
+/** The number row: key n takes hotbar slot n in hand. They are not in the options menu; a digit the player gives to an action stops taking its slot. */
+export const SLOT_KEYS: readonly string[] = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
+/** Whether a slot's number key still takes that slot (the HUD writes the number on the slot if so). */
+export const slotKeyFree = (i: number): boolean => actionOf(SLOT_KEYS[i]) === null;
 
 /** Give an action one key, in place of whatever it had. If another action had that key it loses it, and takes
  *  this action's old main key if that leaves it with none: the two swap. Returns false for a key that cannot be used. */
