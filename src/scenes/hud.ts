@@ -77,11 +77,11 @@ const MENU_GAP = 40;
 const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - i) * MENU_GAP;
 const MENU_Y = H - 56;
 const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ? 24 : 14);
-/** The play keys, bottom left with a keyboard: walk, cast, dodge and use. They are hints and not menus, so
+/** The play keys, bottom left with a keyboard: walk, cast, dodge, aim lock and use. They are hints and not menus, so
  *  they are quieter than the menu buttons: a column of small bare glyphs, each with its key written to the right with no keycap round it, faded. */
 const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: () => string }> = [
   { sprite: 'key_walk', key: walkHint }, { sprite: 'key_cast', key: () => hintFor('cast') }, { sprite: 'key_dodge', key: () => hintFor('dodge') },
-  { sprite: 'key_use', key: () => hintFor('interact') },
+  { sprite: 'key_lock', key: () => hintFor('lock') }, { sprite: 'key_use', key: () => hintFor('interact') },
 ];
 const PLAY_GAP = 13, PLAY_ALPHA = 0.7, PLAY_X = 8;
 /** The top of a play key's row: the last row sits at the bottom of the screen. */
@@ -97,7 +97,9 @@ function drawTouchButton(c: Ctx, world: World, b: TouchButton): void {
   const known = !rune || runeKnown(world, rune);
   const loaded = rune !== undefined && s.combo.includes(rune.id);
   const down = isPushed(b.id) ? 2 : 0;
-  icon(c, !known ? 'touch_rune_locked' : loaded ? 'touch_rune_on' : b.sprite, b.x - b.r, b.y - b.r + down);
+  // the aim lock button is lit while he is locked onto something
+  const sprite = b.id === 'lock' && world.mage.lock !== null ? 'touch_lock_on' : b.sprite;
+  icon(c, !known ? 'touch_rune_locked' : loaded ? 'touch_rune_on' : sprite, b.x - b.r, b.y - b.r + down);
   if (rune && known) {
     const g = kit()?.sprites[`${rune.icon}_glyph2`];
     if (g) icon(c, `${rune.icon}_glyph2`, b.x - Math.floor(g.w / 2) + 1, b.y - Math.floor(g.h / 2) + down);

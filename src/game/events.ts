@@ -36,6 +36,8 @@ export type GameEvent =
   | { type: 'interact'; target: Target; use: string }
   | { type: 'dodge-start'; actor: string; x: number; y: number; dir: Dir }
   | { type: 'area-changed'; from: string; to: string }
+  | { type: 'lock-on'; target: string; x: number; y: number }
+  | { type: 'lock-off'; target: string; reason: 'pressed' | 'lost' | 'died' }
   | { type: 'granted'; reward: Reward }
   // runes and spells (stream A)
   | { type: 'rune-pressed'; rune: string; combo: string[] }
