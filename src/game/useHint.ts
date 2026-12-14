@@ -1,0 +1,33 @@
+// What the interact key would do right now, in one word, without doing it. The HUD shows it so the player knows
+// what a press will do, and the touch screen's main button turns into it (scenes/touch.ts). It reads the same
+// reach the key itself uses (reachTarget, liftable), and only names things that would really happen: a monster
+// in reach, a dead villager, a patch that has been picked or a prop nothing answers give nothing.
+import { areaOf } from './areas';
+import { ripe } from './bag';
+import { villagerRow } from './data/villagers';
+import { liftable } from './defense';
+import { BED_USE } from './time';
+import { reachTarget, type World } from './world';
+
+export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'lift';
+/** The props that do something when used. A prop marked usable that nothing answers yet (the well) gives no hint. */
+const ANSWERED: readonly string[] = [BED_USE, 'board', 'store', 'bench'];
+
+export function useHint(world: World): UseHint | null {
+  const m = world.mage;
+  if (m.hp <= 0 || m.state === 'cast') return null;
+  const reached = reachTarget(world);
+  if (reached?.target.kind === 'actor') {
+    const id = reached.target.id;
+    // only a living villager talks; anyone else in reach hides whatever is behind them, as the key itself does
+    return villagerRow(id) && !world.villagers.byId[id]?.dead ? 'talk' : null;
+  }
+  if (reached?.target.kind === 'prop') {
+    const id = reached.target.id;
+    const prop = areaOf(m.area).props.find(p => p.id === id);
+    if (prop?.plant) return ripe(world, m.area, prop) ? 'gather' : null;
+    return ANSWERED.includes(reached.use) ? (reached.use as UseHint) : null;
+  }
+  // nothing in front of him: a defense beside him is picked up
+  return liftable(world) ? 'lift' : null;
+}

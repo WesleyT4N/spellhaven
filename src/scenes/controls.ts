@@ -56,19 +56,28 @@ const QUICK_ACTIONS = ['quick0', 'quick1'] as const;
 const menuKeys = (fixed: string[], mine: readonly ActionId[]): string[] =>
   [...fixed.filter(k => { const a = actionOf(k); return a === null || mine.includes(a); }), ...mine.flatMap(id => keysFor(id))];
 
+/** What the play scene tells the controls about the game, so a touch means the right thing. */
+export interface TouchState {
+  /** The big touch button is showing something to use (touch.ts, mainButtonUse): a press interacts and does not cast. */
+  use: boolean;
+  /** The clear button is on screen. */
+  clear: boolean;
+}
+
 /** Read this step's controls. Call once per step. */
-export function readControls(): Controls {
+export function readControls(state: TouchState = { use: false, clear: false }): Controls {
   const axis = moveAxis({ up: keysFor('up'), down: keysFor('down'), left: keysFor('left'), right: keysFor('right') });
   touchStep();
   // once a touch has been seen the touch buttons are on screen, and a tap on one presses it. Without them, a
-  // click on a slot of the rune bar presses that rune.
+  // click on a slot of the rune bar presses that rune. A tap or click on a hotbar slot takes it in hand either way.
   const live = touchActive(), all = taps();
   const on = new Set<TouchButtonId>();
   let slot: number | null = null, hold: number | null = null;
   for (const t of all) {
     const b = live ? touchButtonAt(t) : null;
-    if (b) { on.add(b.id); notePush(b.id); }
-    else if (!live) { slot ??= runeSlotAt(t); hold ??= hotbarSlotAt(t); }
+    // (a button that is not on screen takes no touch)
+    if (b && (b.id !== 'clear' || state.clear)) { on.add(b.id); notePush(b.id); }
+    else { if (!live) slot ??= runeSlotAt(t); hold ??= hotbarSlotAt(t); }
   }
   // the number row takes a hotbar slot in hand: 1 is the first. A number the player has given to an action does that instead
   hold ??= firstSlotKey();
@@ -79,15 +88,16 @@ export function readControls(): Controls {
   return {
     intent: {
       x: axis.x, y: axis.y,
-      cast: pressed('cast') || on.has('cast'),
+      cast: pressed('cast') || (on.has('cast') && !state.use),
       dodge: pressed('dodge') || on.has('dodge'),
       lock: pressed('lock') || on.has('lock'),
       rune: firstPressed(RUNE_ACTIONS) ?? (rune < 0 ? slot : rune),
-      interact: pressed('interact') || on.has('use'),
+      interact: pressed('interact') || (on.has('cast') && state.use),
+      ...(pressed('clear') || on.has('clear') ? { clear: true } : {}),
       quick: firstPressed(QUICK_ACTIONS) ?? quickTap, // H: a tap or click on a quick slot uses it
       saved: false, // no key: nothing reads it
-      // the hotbar: its two keys and the mouse wheel step along it (the touch button steps forward), a click on a slot or its number takes it in hand
-      ...(hold !== null ? { hold } : pressed('barNext') || on.has('hold') || turn > 0 ? { cycle: 1 as const } : pressed('barLast') || turn < 0 ? { cycle: -1 as const } : {}),
+      // the hotbar: its two keys and the mouse wheel step along it, a tap or click on a slot or its number takes it in hand
+      ...(hold !== null ? { hold } : pressed('barNext') || turn > 0 ? { cycle: 1 as const } : pressed('barLast') || turn < 0 ? { cycle: -1 as const } : {}),
     },
     ui: {
       // a menu is worked with the walk keys (and the arrows), and the cast and use keys confirm (and Enter and Space)
