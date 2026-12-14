@@ -28,7 +28,7 @@ try {
 
   // the same script gives the same world in the browser build and in Node, to the last number
   // (monsters are kept calm here so the fireball finds its target; the fight further down runs them)
-  const script = 'calm; walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 44 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 26.7 12.8; face n; interact';
+  const script = 'calm; monster bramble-imp 45.5 6.8; monster capling 43 6; walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 44 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 26.7 12.8; face n; interact';
   await game.run(script);
   const node = newWorld(5);
   play(node, script);
@@ -36,7 +36,7 @@ try {
   assert.deepEqual(JSON.parse(browser), JSON.parse(JSON.stringify(node)), 'the browser and Node agree');
   assert.equal(await game.hook(r => r.describe()), describe(node));
   // the fireball hurts a monster and the great fireball, aimed at it by the aim assist, finishes it
-  assert.ok(!node.areas.town.actors.some(a => a.id === 'town:edge-2'), 'the script killed a monster');
+  assert.ok(!node.areas.town.actors.some(a => a.row === 'bramble-imp'), 'the script killed the imp it put down');
   // the script ended by reading the board in the square: the request board is open over the world
   assert.equal(await game.hook(r => r.overlays()), 1, 'using the board opens the request board');
   await game.run('shot board; ui cancel');
@@ -96,7 +96,7 @@ try {
 
   // a fight draws: monsters wind up and hit, the hit pause holds the world, and sparks and numbers play with no errors
   await game.hook(r => r.reset(5));
-  const fight = await game.run('tp 46.5 8.3; wait 150; shot fight');
+  const fight = await game.run('monster capling 43 6; monster bramble-imp 45.5 6.8; monster lantern-shade 46.5 9.5; tp 46.5 8.3; wait 150; shot fight');
   assert.ok(fight.some(l => l.startsWith('monster-windup')) && fight.some(l => l.startsWith('hit ')), 'the monsters warned and hit');
   assert.ok(await game.hook(r => r.world.mage.hp < r.world.mage.maxHp && r.world.monsters.feel.frozen > 0), 'the mage was hurt and the world paused for it');
   const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });

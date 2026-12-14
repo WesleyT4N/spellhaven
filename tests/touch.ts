@@ -101,8 +101,10 @@ setView(5 / 3);
   assert.equal(mainButtonUse(w), null);
   w.mage.lock = null;
   // a monster in reach is nothing to use, and nor is a villager who has died
+  play(w, 'monster bramble-imp 45.5 6.8');
   const imp = w.areas.town.actors.find(a => a.kind === 'monster');
-  if (imp) { w.mage.x = imp.x; w.mage.y = imp.y + 20; assert.equal(useHint(w), null); }
+  assert.ok(imp);
+  { w.mage.x = imp.x; w.mage.y = imp.y + 20; assert.equal(useHint(w), null); }
   w.mage.x = maren.x; w.mage.y = maren.y + 20;
   w.villagers.byId[maren.id].dead = true;
   assert.equal(useHint(w), null);

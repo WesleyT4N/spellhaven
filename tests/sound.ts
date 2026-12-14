@@ -44,8 +44,9 @@ const run = (script: string): GameEvent[] => {
   }
   return events;
 };
-// (the monsters are kept calm: this is about what a fireball sounds like, not a fight)
-run('calm; tp 44 8.6; face ne; rune 1; cast; wait 70');
+// (two monsters are put by the east road and kept calm: this is about what a fireball sounds like, not a fight.
+// The second is there so the kill below is not the area's last, which would slow the world for a finishing blow)
+run('calm; monster bramble-imp 45.5 6.8; monster capling 43 6; tp 44 8.6; face ne; rune 1; cast; wait 70');
 assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire'], ['impact-fire', 'hit']]);
 assert.equal(heard[2].step - heard[1].step, 36, 'the whoosh comes a cast time after the charge');
 

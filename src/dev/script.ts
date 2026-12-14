@@ -15,6 +15,7 @@
 //   face <dir>           turn the mage without moving (an edit, not a key)
 //   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
 //   calm                 monsters stand still and ignore everyone from here on; `calm off` wakes them (an edit)
+//   monster <row> <tx> <ty>   stand a monster at a tile position, as `dev:1`, `dev:2` ... (an edit; no monster lives in town by day)
 //   area <id>            put the mage where an area starts him (an edit, not a walk through an exit)
 //   day <n>              move the calendar on n days (an edit: nothing else a night does happens)
 //   mana <n>             set the mage's mana (an edit)
@@ -44,6 +45,7 @@
 import { DIRS, vecOf, type Dir } from '../game/actors';
 import { TILE } from '../game/area';
 import { AREAS } from '../game/areas';
+import { monsterRow } from '../game/data/monsters';
 import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { dropFlights } from '../game/flights';
@@ -53,6 +55,7 @@ import { addItem } from '../game/bag';
 import { itemRow } from '../game/data/items';
 import { requestRow } from '../game/data/requests';
 import { noteDeed } from '../game/requests';
+import { spawnMonster } from '../game/monsters';
 import { giveHint } from '../game/runes';
 import { stepWorld, type World } from '../game/world';
 
@@ -121,6 +124,13 @@ export function parseScript(text: string): Op[] {
     } else if (cmd === 'day') {
       const n = num(a, line);
       ops.push({ kind: 'edit', run: w => { w.time.day += n; } });
+    } else if (cmd === 'monster') {
+      const row = monsterRow(a ?? '').id, x = num(b, line) * TILE, y = num(line.split(/\s+/)[3], line) * TILE;
+      ops.push({ kind: 'edit', run: w => {
+        let n = 1;
+        while (w.monsters.brains[`dev:${n}`]) n++;
+        spawnMonster(w, w.mage.area, row, `dev:${n}`, x, y);
+      } });
     } else if (cmd === 'calm') { const on = a !== 'off'; ops.push({ kind: 'edit', run: w => { w.monsters.calm = on; } }); }
     else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
     else if (cmd === 'xp') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.xp += n; } }); }
@@ -149,7 +159,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'name') press({ act: { kind: 'name', name: line.slice(4).trim() } });
     else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
     else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, clear, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, brew, collect, use, quick, quickset)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, clear, sleep, clock, face, tp, monster, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, brew, collect, use, quick, quickset)`);
   }
   return ops;
 }
