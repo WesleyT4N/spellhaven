@@ -21,7 +21,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run typecheck` | Type-check the game, the tests and the scripts |
-| `npm test` | The rules in Node: areas, mage, spells, runes, monsters and hit feel, the world, the day loop and saves, the forest and gathering, villagers, requests, the store and the alchemy bench, the player's settings and the options menu, the content tables, the sound choices, the asset lab's catalogue, the ink outline, and property tests |
+| `npm test` | The rules in Node: areas, mage, spells, runes, monsters and hit feel, the world, the day loop and saves, the forest and gathering, villagers, requests, the store and the alchemy bench, the player's settings and the options menu, the content tables, the sound choices, the menu highlight's motion, the asset lab's catalogue, the ink outline, and property tests |
 | `npm run test:e2e` | The dev build and its asset lab in a headless browser (run `npm run build` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |

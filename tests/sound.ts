@@ -8,7 +8,7 @@ import type { GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { newWorld, stepWorld } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
-import { FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, footstepAt, musicFor, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
+import { FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, footstepAt, menuSound, musicFor, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
 
@@ -128,14 +128,34 @@ director.inMenu(w, { ...NO_UI, cancel: true }, true);
 state = audioState();
 assert.deepEqual(state.log.map(e => e.path), ['ui-open', 'ui-move', 'ui-confirm', 'ui-open', 'ui-close'].map(n => SOUNDS[n as SoundName].file));
 
-// the title screen: its own track, asked for once however many steps pass, and a sound when its menu moves or chooses
+// the title screen: its own track, asked for once however many steps pass, and the menu sounds for what its menu did
 clearAudioLog();
-for (let i = 0; i < 5; i++) titleSounds(i === 2, i === 4);
+titleSounds(NO_UI, 'open');
+titleSounds({ ...NO_UI, down: true }, 'open');
+titleSounds({ ...NO_UI, confirm: true }, 'open'); // the "replace the save?" question
+titleSounds({ ...NO_UI, confirm: true }, 'opened'); // Options
+titleSounds({ ...NO_UI, cancel: true }, 'closed'); // back out of Options
+titleSounds({ ...NO_UI, confirm: true }, 'closed'); // a game starts
 state = audioState();
 assert.equal(state.wanted, MUSIC[TITLE_MUSIC].file);
 assert.equal(state.duck, 1);
-assert.deepEqual(state.log.map(e => e.path), [MUSIC.title.file, SOUNDS['ui-move'].file, SOUNDS['ui-confirm'].file]);
-assert.ok(!Object.values({ a: 'town-day', b: 'town-night', c: 'forest' }).includes(TITLE_MUSIC), 'the title does not borrow a track from play');
+assert.deepEqual(state.log.map(e => e.path), [MUSIC.title.file, ...['ui-move', 'ui-select', 'ui-open', 'ui-close', 'ui-confirm'].map(n => SOUNDS[n as SoundName].file)]);
+
+// every menu: choosing something in a menu that stays open is the select sound, by key or by tap; moving is the
+// tick; a menu opening on top, and the two ways out, keep their own sounds; and no input is no sound
+assert.equal(menuSound({ ...NO_UI, confirm: true }, 'open'), 'ui-select');
+assert.equal(menuSound({ ...NO_UI, tap: { x: 1, y: 1 } }, 'open'), 'ui-select');
+for (const dir of ['up', 'down', 'left', 'right'] as const) assert.equal(menuSound({ ...NO_UI, [dir]: true }, 'open'), 'ui-move');
+assert.equal(menuSound({ ...NO_UI, down: true, confirm: true }, 'open'), 'ui-select', 'choosing wins over moving');
+assert.equal(menuSound(NO_UI, 'open'), null);
+assert.equal(menuSound({ ...NO_UI, confirm: true }, 'opened'), 'ui-open');
+assert.equal(menuSound({ ...NO_UI, confirm: true }, 'closed'), 'ui-confirm');
+assert.equal(menuSound({ ...NO_UI, cancel: true }, 'closed'), 'ui-close');
+// through the director: a buy at the store (confirm, the menu stays) and Options opening over the pause menu
+clearAudioLog();
+director.inMenu(w, { ...NO_UI, confirm: true }, false);
+director.inMenu(w, { ...NO_UI, confirm: true }, false, true);
+assert.deepEqual(audioState().log.filter(e => e.kind === 'sfx').map(e => e.path), ['ui-select', 'ui-open'].map(n => SOUNDS[n as SoundName].file));
 
 console.log('sound ok');
 

@@ -58,12 +58,19 @@ export class TitleScene implements Scene {
   /** One step of menu input. */
   step(ui: UiInput): void {
     this.t++;
-    if (this.options) { titleSounds(false, false); if (this.options.update(ui) === 'close') this.options = null; return; }
+    if (this.options) {
+      const closed = this.options.update(ui) === 'close';
+      if (closed) this.options = null;
+      titleSounds(ui, closed ? 'closed' : 'open');
+      return;
+    }
     const before = this.menu.index;
     const chosen = menuInput(this.menu, ui, this.buttons());
-    titleSounds(this.menu.index !== before, chosen !== null);
     const last = this.labels().length - 1; // Options; New game is the one before it
     if (this.menu.index !== before || (chosen !== null && chosen !== last - 1)) this.sure = false;
+    // Options opens a menu on top; starting a game leaves this one; the "replace?" question stays, like no choice at all
+    const asks = chosen === last - 1 && this.saved !== null && !this.sure;
+    titleSounds(ui, chosen === null || asks ? 'open' : chosen === last ? 'opened' : 'closed');
     if (chosen === null) return;
     if (chosen === last) { this.options = new OptionsOverlay(); return; }
     if (this.saved && chosen === 0) { setScene(new PlayScene(this.saved)); return; }

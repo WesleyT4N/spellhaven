@@ -141,7 +141,7 @@ export class PlayScene implements Scene {
       else if (controls.requests && this.overlays.top instanceof RequestLogOverlay) this.overlays.pop();
       else if (controls.requests && this.overlays.top instanceof BoardOverlay) this.overlays.push(new RequestLogOverlay(this.world));
       else this.overlays.update(controls.ui);
-      this.sound.inMenu(this.world, controls.ui, this.overlays.count < before);
+      this.sound.inMenu(this.world, controls.ui, this.overlays.count < before, this.overlays.count > before);
       // a menu that stays open and asked for something (a trade at the store, a brew): the World takes one step
       // to carry it out, and the menu hears what came of it
       if (this.pendingAct && this.overlays.open) {

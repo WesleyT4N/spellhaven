@@ -10,6 +10,7 @@ import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { getScene, setScene } from './scenes/scene';
 import { applyVolumes } from './scenes/sound';
+import { feelFrame } from './scenes/menuFeel';
 import { TitleScene } from './scenes/title';
 
 // The game draws at its own small resolution (384 game pixels tall) on an offscreen layer, which is then scaled
@@ -67,6 +68,7 @@ function frame(now: number): void {
     endStep();
     owed -= STEP_MS;
   }
+  feelFrame(now);
   draw();
   requestAnimationFrame(frame);
 }
