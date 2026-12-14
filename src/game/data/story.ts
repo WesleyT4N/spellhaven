@@ -1,17 +1,18 @@
 // The story of the first week as a table: the arrival, and one or two things each day points the mage at.
 // Stream K (week script) owns it. Decided: the week as drafted (day 1 arrive, name the town, two runes and Wick's
 // lantern; day 2 the board fills and the third rune; day 3 the forest; day 4 the bench; day 5 the fourth rune and
-// the defenses; day 6 prepare; day 7 the defense night). Every line of text, who says it, the paths villagers walk
-// and the hour the mage arrives are placeholders for Wes to edit. How a beat starts and ends is in ../story.ts.
+// the defenses; day 6 prepare; day 7 the defense night). Every line of text is in the script (script/script.json, see ../script.ts), not here; who says what, the paths
+// villagers walk and the hour the mage arrives are placeholders for Wes to edit. How a beat starts and ends is in ../story.ts.
 import { TILE } from '../area';
+import { line, lines, maybe } from '../script';
 
 export interface Point { x: number; y: number }
 const at = (tx: number, ty: number): Point => ({ x: tx * TILE, y: ty * TILE });
 
-/** What the town is called until the mage names it, and in a world that was not started as a new game. */
-export const DEFAULT_TOWN = 'Spellhaven';
-/** Names the naming screen offers, for a player with no keyboard or no idea. The first is DEFAULT_TOWN. */
-export const TOWN_NAMES = [DEFAULT_TOWN, 'Willowmere', 'Emberwick', 'Hearthollow', 'Tidewell', 'Rootdale'];
+/** Names the naming screen offers, for a player with no keyboard or no idea (the script's `names.town`). */
+export const TOWN_NAMES = lines('names.town');
+/** What the town is called until the mage names it, and in a world that was not started as a new game: the first of them. */
+export const DEFAULT_TOWN = TOWN_NAMES[0];
 /** The shortest and longest a town's name can be. */
 export const NAME_MIN = 2, NAME_MAX = 14;
 
@@ -35,42 +36,24 @@ export const PATHS: Record<string, { villager: string; points: Point[] }> = {
   lane: { villager: 'wick', points: [at(20.1, 16.5), at(20.5, 14.4), at(14.5, 14.3), at(11.6, 13.8), at(9.9, 13.3), at(8.9, 11.2), at(7.4, 9.6), at(3.6, 9.1)] },
 };
 
-/** What a villager says at a point of the story: one or more pages. `{town}` becomes the town's name. */
+/**
+ * What a villager says at a point of the story: one or more pages, from the script (entries `story.<key>`).
+ * `{town}` becomes the town's name.
+ */
 export const LINES = {
-  welcome: [
-    'You came! I am Maren. I keep the inn, and I wrote the letter. We had begun to think no mage would answer it.',
-    'The old mage had a name for this place that nobody has used since. A town with a new mage ought to have a new name. What will you call us?',
-  ],
-  named: ['{town}. Yes. That will do nicely. Come along, I will show you the square.'],
-  square: [
-    'This is the square, the middle of {town}. That is my inn, and the board by the well is where folk pin up what they need.',
-    'Go and say hello to everyone. There are only five of us, and Wick has been asking after you since dawn.',
-  ],
-  wickLeads: ['Come on! Gran said I could show you the way to your tower. Follow me!'],
-  lane: ['There! Up that path, past the sign. Gran says this is as far as I go. Come and tell me what it is like inside!'],
-  fenRune: [
-    'I have something of yours. The last mage left it with me, the night before the tower went dark.',
-    'A rune stone. Root, she called it: the earth rune. It has slept in my drawer for thirty years. Take it. It is no use to me.',
-  ],
-  fenWarning: [
-    'Count the days, mage. Every seventh night the things in the wood come for {town}. Two nights from now they will come for the inn, because that is where we will all be.',
-    'The last mage did not fight them alone. She set traps and wards along the roads. You can make them now: look in your pack. And a new rune woke for you this morning, did it not?',
-    'Guard the inn\'s door. If it holds until the small hours, they give up and go home.',
-  ],
+  welcome: lines('story.welcome'),
+  named: lines('story.named'),
+  square: lines('story.square'),
+  wickLeads: lines('story.wickLeads'),
+  lane: lines('story.lane'),
+  fenRune: lines('story.fenRune'),
+  fenWarning: lines('story.fenWarning'),
 } satisfies Record<string, string[]>;
 
-/** The pages shown over black: as a new game opens, and the first time he steps into the tower. */
+/** The pages shown over black: as a new game opens, and the first time he steps into the tower (entries `card.<id>`). */
 export const CARDS: Record<string, string[]> = {
-  opening: [
-    'The letter has been in your pocket for three days of road.',
-    '"We have a tower and no mage to put in it. If you will have us, come. Maren, innkeeper."',
-    'The road ends at a small town with smoke over its roofs.',
-  ],
-  home: [
-    'Your tower. Dusty and quiet, but yours.',
-    'The alchemy bench has seen better days. The bed, at least, is made.',
-    'Sleeping ends the day. Be in bed before 1 AM.',
-  ],
+  opening: lines('card.opening'),
+  home: lines('card.home'),
 };
 
 /** Where a beat points: a villager, a prop of an area, or just an area (the way there is worked out). */
@@ -82,45 +65,44 @@ export interface BeatRow {
   goal: string;
   /** A smaller line under it: how to do it. */
   hint?: string;
+  /** That smaller line on a touch screen, where it names a button instead of a key. */
+  touch?: string;
   aim?: Aim;
 }
 
+/** A beat: what it points at is here, and its words are the script's (`beat.<id>.goal`, `.hint` and `.touch`). */
+const beat = (id: string, aim?: Aim): BeatRow => {
+  const row: BeatRow = { id, goal: line(`beat.${id}.goal`) };
+  const hint = maybe(`beat.${id}.hint`), touch = maybe(`beat.${id}.touch`);
+  if (hint) row.hint = hint;
+  if (touch) row.touch = touch;
+  if (aim) row.aim = aim;
+  return row;
+};
+
+/** The lantern beat's goal before Wick has asked for it, and once it is lit (the script's `beat.lantern.ask` and `.told`). */
+export const LANTERN_GOALS = { ask: line('beat.lantern.ask'), told: line('beat.lantern.told') };
+
 /** The arrival, in order. Each leads to the next; a night ends whatever is left of it. */
 export const INTRO: BeatRow[] = [
-  { id: 'arrive', goal: 'Talk to Maren', hint: '[interact] talks', aim: { villager: 'maren' } },
-  { id: 'name', goal: 'Name the town' },
-  { id: 'follow-maren', goal: 'Follow Maren', aim: { villager: 'maren' } },
-  { id: 'meet', goal: 'Meet the villagers  {n}/{of}' },
-  { id: 'lantern', goal: 'Light the lantern in the square', hint: 'Press [rune0] for Ember, then [cast]', aim: { area: 'town', prop: 'lantern' } },
-  { id: 'follow-wick', goal: 'Follow Wick', aim: { villager: 'wick' } },
-  { id: 'tower', goal: 'Go up to your tower', aim: { area: 'tower' } },
-  { id: 'home', goal: 'Sleep in the bed when you are ready', aim: { area: 'tower', prop: 'bed' } },
+  beat('arrive', { villager: 'maren' }),
+  beat('name'),
+  beat('follow-maren', { villager: 'maren' }),
+  beat('meet'),
+  beat('lantern', { area: 'town', prop: 'lantern' }),
+  beat('follow-wick', { villager: 'wick' }),
+  beat('tower', { area: 'tower' }),
+  beat('home', { area: 'tower', prop: 'bed' }),
 ];
 
 /** What each later day points at, in order. A day's beats end with the day, done or not. */
 export const DAYS: Record<number, BeatRow[]> = {
-  2: [
-    { id: 'board', goal: 'Read the request board by the well', aim: { area: 'town', prop: 'board' } },
-    { id: 'fen-rune', goal: 'Old Fen wants a word', aim: { villager: 'fen' } },
-  ],
-  3: [
-    { id: 'forest', goal: 'Visit the forest, east of town', aim: { area: 'forest' } },
-    { id: 'gather', goal: 'Gather something', hint: 'Stand by a plant and press [interact]' },
-  ],
-  4: [
-    { id: 'bench', goal: 'Mend the alchemy bench in your tower', hint: 'It takes gold, herbs and redcaps', aim: { area: 'tower', prop: 'bench' } },
-    { id: 'brew', goal: 'Brew a potion at the bench', aim: { area: 'tower', prop: 'bench' } },
-  ],
-  5: [
-    { id: 'fen-warning', goal: 'Old Fen has a warning', aim: { villager: 'fen' } },
-    { id: 'craft', goal: 'Make a defense', hint: '[craft] opens the Craft tab of your pack' },
-  ],
-  6: [
-    { id: 'place', goal: 'Set a defense on a road to the inn', hint: 'Hold it and press [cast]' },
-  ],
-  7: [
-    { id: 'ready', goal: 'Monsters come tonight', hint: 'Be in town when the bell rings at 6 PM' },
-  ],
+  2: [beat('board', { area: 'town', prop: 'board' }), beat('fen-rune', { villager: 'fen' })],
+  3: [beat('forest', { area: 'forest' }), beat('gather')],
+  4: [beat('bench', { area: 'tower', prop: 'bench' }), beat('brew', { area: 'tower', prop: 'bench' })],
+  5: [beat('fen-warning', { villager: 'fen' }), beat('craft')],
+  6: [beat('place')],
+  7: [beat('ready')],
 };
 
 export const beatRow = (id: string): BeatRow | undefined => INTRO.find(b => b.id === id) ?? Object.values(DAYS).flat().find(b => b.id === id);

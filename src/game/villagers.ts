@@ -11,7 +11,8 @@ import { VILLAGERS, villagerRow, type VillagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
 import { sheltering } from './defense';
 import { requestTalk } from './requests';
-import { leading, storyTalk } from './story';
+import { withTown } from './script';
+import { leading, storyTalk, townName } from './story';
 import type { World } from './world';
 
 /** Walking speed in map pixels per second: half the mage's. Placeholder. */
@@ -194,6 +195,8 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     else if (isEvening(world)) line = row.talk.evening;
     else line = row.talk.day[rec.talks++ % row.talk.day.length];
     rec.met = true;
+    // any line of the script may name the town
+    line = withTown(line, townName(world));
     events.push(asked ? { type: 'talk', villager: row.id, line, request: asked.request, about: asked.about }
       : told && told.length > 1 ? { type: 'talk', villager: row.id, line, more: told.slice(1) } : { type: 'talk', villager: row.id, line });
     if (rec.talkedDay !== world.time.day) {

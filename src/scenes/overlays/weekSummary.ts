@@ -4,6 +4,7 @@ import { H, view, type Ctx } from '../../engine/gfx';
 import { REQUESTS } from '../../game/data/requests';
 import { SPELLS } from '../../game/data/spells';
 import { VILLAGERS } from '../../game/data/villagers';
+import { fill, line, lines, withTown } from '../../game/script';
 import { townName } from '../../game/story';
 import { hearts } from '../../game/villagers';
 import type { World } from '../../game/world';
@@ -17,24 +18,25 @@ export class WeekSummaryOverlay implements Overlay {
   private title: string;
   private rows: Array<{ icon: string; text: string }>;
   private last: string[];
-  private day: number;
+  private next: string;
 
   /** `week` is the week that just ended (1 for the first); `won` is how its defense night went. */
   constructor(world: World, week: number, won: boolean) {
     const done = REQUESTS.filter(r => world.requests.byId[r.id]?.status === 'done').length;
     const friends = VILLAGERS.reduce((n, v) => n + hearts(world, v.id), 0);
     const lost = VILLAGERS.filter(v => world.villagers.byId[v.id].dead).length;
-    this.day = world.time.day;
-    this.title = `Your ${WEEK_WORDS[week - 1] ?? 'latest'} week in ${townName(world)}`;
+    const say = (part: string, values: Record<string, string | number>): string => fill(line(`screen.week.${part}`), { town: townName(world), ...values });
+    this.title = say('title', { week: WEEK_WORDS[week - 1] ?? 'latest' });
     this.rows = [
-      { icon: 'icon_pin', text: `${done} of ${REQUESTS.length} requests done` },
-      { icon: 'icon_heart', text: lost ? `${friends} hearts of friendship, and ${lost} lost` : `${friends} hearts of friendship` },
-      { icon: 'icon_seal', text: `${world.spells.known.length} of ${SPELLS.length} spells found` },
-      { icon: 'icon_thorn', text: `${world.story.tally.monsters} monsters beaten` },
-      { icon: 'icon_coin', text: `${world.story.tally.gold} gold earned` },
+      { icon: 'icon_pin', text: say('requests', { n: done, of: REQUESTS.length }) },
+      { icon: 'icon_heart', text: say(lost ? 'heartsLost' : 'hearts', { n: friends, lost }) },
+      { icon: 'icon_seal', text: say('spells', { n: world.spells.known.length, of: SPELLS.length }) },
+      { icon: 'icon_thorn', text: say('monsters', { n: world.story.tally.monsters }) },
+      { icon: 'icon_coin', text: say('gold', { n: world.story.tally.gold }) },
     ];
-    this.last = won ? ['The inn held on the seventh night.', 'The town is yours to look after.']
-      : ['The inn fell on the seventh night.', 'The town mends, and will try again.'];
+    this.next = say('next', { n: world.time.day });
+    // the closing lines are the script's (`week.won`, `week.lost`)
+    this.last = lines(won ? 'week.won' : 'week.lost').map(l => withTown(l, townName(world)));
   }
 
   private box(): Rect { return { x: Math.round(view.w / 2) - 160, y: H / 2 - 128, w: 320, h: 256 }; }
@@ -58,6 +60,6 @@ export class WeekSummaryOverlay implements Overlay {
     label(c, this.title, mid, b.y + 38, { size: 26, align: 'center' });
     this.rows.forEach((r, i) => label(c, r.text, b.x + 98, b.y + 70 + i * 22, {}));
     this.last.forEach((line, i) => label(c, line, mid, b.y + 180 + i * 15, { align: 'center', color: 'text_muted' }));
-    label(c, `Start day ${this.day}`, btn.x + btn.w / 2, btn.y + 19, { align: 'center', color: 'cream' });
+    label(c, this.next, btn.x + btn.w / 2, btn.y + 19, { align: 'center', color: 'cream' });
   }
 }

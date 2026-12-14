@@ -14,11 +14,12 @@ import { canStand } from './area';
 import { AREAS, areaOf } from './areas';
 import { STEP_HZ } from './clock';
 import { RUNES } from './data/runes';
-import { ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_TOWN, INTRO, LINES, NAME_MAX, NAME_MIN, PATHS, THIRD_RUNE, type Aim } from './data/story';
+import { ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, NAME_MIN, PATHS, THIRD_RUNE, type Aim } from './data/story';
 import { VILLAGERS, villagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
 import { IDLE, type Intent } from './intent';
 import { grant, unlocked } from './progress';
+import { fill, withTown } from './script';
 import { villagerActor, villagerAlive } from './villagers';
 import type { World } from './world';
 
@@ -94,7 +95,7 @@ export const storyIntent = (world: World, intent: Intent): Intent =>
 
 // --- small tools ---------------------------------------------------------------------------------------------
 
-const pages = (world: World, key: keyof typeof LINES): string[] => LINES[key].map(l => l.split('{town}').join(world.story.town));
+const pages = (world: World, key: keyof typeof LINES): string[] => LINES[key].map(l => withTown(l, world.story.town));
 
 function setBeat(world: World, events: GameEvent[], beat: string): void {
   if (world.story.beat === beat) return;
@@ -348,12 +349,12 @@ export function objective(world: World): Objective | null {
   let goal = row.goal, hint = row.hint, aims: Aim[] = row.aim ? [row.aim] : [];
   if (row.id === 'meet') {
     const left = VILLAGERS.filter(v => !world.villagers.byId[v.id].dead && !world.villagers.byId[v.id].met);
-    goal = goal.replace('{n}', String(VILLAGERS.length - left.length)).replace('{of}', String(VILLAGERS.length));
+    goal = fill(goal, { n: VILLAGERS.length - left.length, of: VILLAGERS.length });
     aims = left.map(v => ({ villager: v.id }));
   } else if (row.id === 'lantern') {
     const st = world.requests.byId['wick-lantern'];
-    if (st?.status === 'done') { goal = 'Tell Wick the lantern is lit'; hint = undefined; aims = [{ villager: 'wick' }]; }
-    else if (!st?.taken) { goal = 'Talk to Wick'; hint = undefined; aims = [{ villager: 'wick' }]; }
+    if (st?.status === 'done') { goal = LANTERN_GOALS.told; hint = undefined; aims = [{ villager: 'wick' }]; }
+    else if (!st?.taken) { goal = LANTERN_GOALS.ask; hint = undefined; aims = [{ villager: 'wick' }]; }
   }
   return { beat: row.id, goal, hint, spots: aims.map(a => spotOf(world, a)).filter((p): p is Spot => p !== null) };
 }

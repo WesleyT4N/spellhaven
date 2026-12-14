@@ -3,6 +3,7 @@
 // closed without a name: the play scene opens it whenever the story is waiting for one (the 'name' beat).
 import { H, view, type Ctx } from '../../engine/gfx';
 import { NAME_MAX, TOWN_NAMES } from '../../game/data/story';
+import { line } from '../../game/script';
 import { cleanName } from '../../game/story';
 import type { UiInput } from '../controls';
 import { inRect, label, panel, type Rect } from '../ui';
@@ -74,14 +75,14 @@ export class NameTownOverlay implements Overlay {
 
   drawText(c: Ctx): void {
     const b = this.box(), f = this.field(), btn = this.button(), mid = b.x + b.w / 2, [prev, next] = this.arrows();
-    label(c, 'Name the town', mid, b.y + 36, { size: 32, align: 'center' });
-    label(c, '"What will you call us?"', mid, b.y + 54, { align: 'center', color: 'text_muted' });
+    label(c, line('screen.name.title'), mid, b.y + 36, { size: 32, align: 'center' });
+    label(c, line('screen.name.prompt'), mid, b.y + 54, { align: 'center', color: 'text_muted' });
     // the name, with a caret that blinks after it
     const caret = Math.floor(this.t / 30) % 2 === 0 && this.name.length < NAME_MAX ? '_' : '';
     label(c, this.name + caret, f.x + f.w / 2, f.y + 23, { size: 20, align: 'center' });
     label(c, '<', prev.x + prev.w / 2, prev.y + 20, { align: 'center' });
     label(c, '>', next.x + next.w / 2, next.y + 20, { align: 'center' });
-    label(c, 'Type a name, or use the arrows for ideas', mid, b.y + 122, { align: 'center', color: 'text_muted', size: 14 });
-    label(c, 'That is its name', btn.x + btn.w / 2, btn.y + 19, { align: 'center', color: cleanName(this.name) ? 'cream' : 'text' });
+    label(c, line('screen.name.help'), mid, b.y + 122, { align: 'center', color: 'text_muted', size: 14 });
+    label(c, line('screen.name.confirm'), btn.x + btn.w / 2, btn.y + 19, { align: 'center', color: cleanName(this.name) ? 'cream' : 'text' });
   }
 }

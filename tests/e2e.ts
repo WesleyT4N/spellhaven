@@ -6,6 +6,7 @@ import { openGame } from '../scripts/drive';
 import { describe } from '../src/dev/ascii';
 import { play } from '../src/dev/script';
 import { WALK_SPEED } from '../src/game/mage';
+import { line, withTown } from '../src/game/script';
 import { newWorld } from '../src/game/world';
 
 /** Read a new game's opening card to the end: a press for each line, a moment, a press to close it, and the fade. */
@@ -313,7 +314,7 @@ try {
   assert.equal(await game.hook(r => r.overlays()), 1, 'it cannot be closed without a name');
   await game.run('keys KeyE KeyL; keys KeyM; keys Space; keys KeyB KeyA; keys KeyY; shot story-name; keys Enter; live 3');
   assert.deepEqual(await game.hook(r => [r.world.story.town, r.world.story.beat, r.overlays()]), ['Elm Bay', 'follow-maren', 1], 'the town is named and Maren answers');
-  assert.ok((await game.hook(r => r.toasts())).includes('Welcome to Elm Bay.'));
+  assert.ok((await game.hook(r => r.toasts())).includes(withTown(line('toast.named'), 'Elm Bay')));
   await game.run('ui confirm; ui confirm; wait 120; shot story-follow');
   assert.equal(await game.hook(r => r.overlays()), 0);
   assert.equal(await game.hook(r => r.audio().wanted), 'audio/music/town-day.mp3', 'starting the game goes back to the town music');

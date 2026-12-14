@@ -6,13 +6,14 @@ import { WALKER_FEET } from '../src/game/actors';
 import { canStand, TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
 import { RUNES } from '../src/game/data/runes';
-import { ARRIVE_MINUTES, beatRow, CARDS, DAYS, DEFAULT_TOWN, INTRO, LINES, NAME_MAX, PATHS, THIRD_RUNE, TOWN_NAMES } from '../src/game/data/story';
+import { ARRIVE_MINUTES, beatRow, CARDS, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, PATHS, THIRD_RUNE, TOWN_NAMES } from '../src/game/data/story';
 import { villagerRow } from '../src/game/data/villagers';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { unlocked } from '../src/game/progress';
 import { runeKnown } from '../src/game/runes';
 import { loadSave, saveText } from '../src/game/save';
+import { fill, withTown } from '../src/game/script';
 import { cleanName, inIntro, LEAD, leading, objective, townName, wayTo } from '../src/game/story';
 import { HOME_AREA } from '../src/game/time';
 import { newGame, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
@@ -96,7 +97,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.ok(!runeKnown(w, rune('earth')) && !runeKnown(w, rune('wind')));
   assert.ok(leading(w, 'maren') && !leading(w, 'wick'));
   assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [PATHS.welcome.points[0].x, PATHS.welcome.points[0].y], 'Maren waits on the south road');
-  assert.equal(objective(w)!.goal, 'Talk to Maren');
+  assert.equal(objective(w)!.goal, beatRow('arrive')!.goal);
   assert.equal(objective(w)!.spots[0].villager, 'maren');
 
   // he walks in by himself: the keys are not read until he has
@@ -126,7 +127,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   events = play(w, 'name willowmere');
   assert.deepEqual(eventsOf(events, 'town-named').map(e => e.name), ['Willowmere']);
   assert.equal(townName(w), 'Willowmere');
-  assert.ok(eventsOf(events, 'talk')[0].line.startsWith('Willowmere.'));
+  assert.equal(eventsOf(events, 'talk')[0].line, withTown(LINES.named[0], 'Willowmere'));
   assert.deepEqual(beats(events), ['follow-maren']);
   events = play(w, 'name Other');
   assert.equal(townName(w), 'Willowmere', 'the town is named once');
@@ -146,26 +147,26 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   // following her to the square: she says her piece and goes back to her day
   events = play(w, 'walk n 200; walk w 70; walk n 110; wait 200');
   assert.deepEqual(beats(events), ['meet']);
-  assert.ok(eventsOf(events, 'talk').some(e => e.villager === 'maren' && e.line.includes('Willowmere')));
+  assert.ok(eventsOf(events, 'talk').some(e => e.villager === 'maren' && e.line === withTown(LINES.square[0], 'Willowmere')));
   assert.ok(!leading(w, 'maren'));
   assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [villagerRow('maren')!.route[0].x, villagerRow('maren')!.route[0].y]);
   let o = objective(w)!;
-  assert.equal(o.goal, 'Meet the villagers  1/5');
+  assert.equal(o.goal, fill(beatRow('meet')!.goal, { n: 1, of: 5 }));
   assert.deepEqual(o.spots.map(s => s.villager).sort(), ['fen', 'isolde', 'tobin', 'wick']);
 
   // meeting the rest, Wick last
   events = play(w, ['fen', 'isolde', 'tobin'].map(talkTo).join('; '));
-  assert.equal(objective(w)!.goal, 'Meet the villagers  4/5');
+  assert.equal(objective(w)!.goal, fill(beatRow('meet')!.goal, { n: 4, of: 5 }));
   events = play(w, talkTo('wick'));
   assert.deepEqual(beats(events), ['lantern']);
-  assert.deepEqual([objective(w)!.goal, objective(w)!.spots[0].villager], ['Talk to Wick', 'wick']);
+  assert.deepEqual([objective(w)!.goal, objective(w)!.spots[0].villager], [LANTERN_GOALS.ask, 'wick']);
   // he asks for the lantern; lighting it is the first spell
   play(w, talkTo('wick'));
   o = objective(w)!;
-  assert.deepEqual([o.goal, o.hint, o.spots.length], ['Light the lantern in the square', 'Press [rune0] for Ember, then [cast]', 1]);
+  assert.deepEqual([o.goal, o.hint, o.spots.length], [beatRow('lantern')!.goal, beatRow('lantern')!.hint, 1]);
   events = play(w, 'tp 19 16.4; face n; rune 1; cast; wait 90');
   assert.ok(events.some(e => e.type === 'request-done' && e.request === 'wick-lantern'));
-  assert.equal(objective(w)!.goal, 'Tell Wick the lantern is lit');
+  assert.equal(objective(w)!.goal, LANTERN_GOALS.told);
   assert.equal(w.story.beat, 'lantern');
 
   // his thanks runs on into showing the way, and he sets off down the lane
@@ -200,7 +201,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   events = play(w, 'area tower; wait 1');
   assert.deepEqual(beats(events), ['home']);
   assert.deepEqual(eventsOf(events, 'story-card').map(e => e.card), ['home']);
-  assert.equal(objective(w)!.goal, 'Sleep in the bed when you are ready');
+  assert.equal(objective(w)!.goal, beatRow('home')!.goal);
   assert.ok(wayTo(w, objective(w)!.spots[0]) && !wayTo(w, objective(w)!.spots[0])!.exit);
 
   // a save in the middle of the story reads back the same
@@ -259,7 +260,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   const w = newGame(6);
   // day 3: the forest, then gathering
   play(w, 'calm; wait 90; day 2; wait 1');
-  assert.deepEqual([w.time.day, w.story.beat, objective(w)!.goal], [3, 'forest', 'Visit the forest, east of town']);
+  assert.deepEqual([w.time.day, w.story.beat, objective(w)!.goal], [3, 'forest', beatRow('forest')!.goal]);
   assert.ok(wayTo(w, objective(w)!.spots[0])!.x > 47 * TILE, 'the marker is on the east road out of town');
   let events = play(w, 'area forest; wait 1');
   assert.deepEqual(beats(events), ['gather']);
@@ -276,7 +277,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.deepEqual(beats(events), ['fen-warning']);
   assert.ok(events.some(e => e.type === 'defenses-unlocked') && runeKnown(w, rune('wind')) && runeKnown(w, rune('earth')));
   events = play(w, `area town; ${talkTo('fen')}`);
-  assert.ok(eventsOf(events, 'talk')[0].line.includes(DEFAULT_TOWN), 'he names the town');
+  assert.deepEqual([eventsOf(events, 'talk')[0].line, eventsOf(events, 'talk')[0].more], [withTown(LINES.fenWarning[0], DEFAULT_TOWN), LINES.fenWarning.slice(1).map(l => withTown(l, DEFAULT_TOWN))], 'he gives his warning, with the town named wherever the script names it');
   assert.deepEqual(beats(events), ['craft']);
   events = play(w, 'give thorn 4; give firewood 2; make trap; wait 1');
   assert.deepEqual(beats(events), ['']);
@@ -287,7 +288,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.ok(events.some(e => e.type === 'defense-placed'), describe(w));
   assert.deepEqual(beats(events), ['']);
   events = play(w, 'day 1; wait 1');
-  assert.deepEqual([beats(events), objective(w)!.goal], [['ready'], 'Monsters come tonight']);
+  assert.deepEqual([beats(events), objective(w)!.goal], [['ready'], beatRow('ready')!.goal]);
   events = play(w, 'clock 20:59; wait 70');
   assert.ok(events.some(e => e.type === 'night-started'));
   assert.equal(objective(w), null);

@@ -23,6 +23,7 @@ import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../gam
 import { HIT_FEEL, isDown, liveSteps } from '../game/hitFeel';
 import { unlocked } from '../game/progress';
 import { CARDS } from '../game/data/story';
+import { line } from '../game/script';
 import { BED_USE, HOME_AREA, isDefenseDay, weekOf } from '../game/time';
 import { areaHere, newGame, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
@@ -273,7 +274,7 @@ export class PlayScene implements Scene {
         // K: the defense night closes a week: the week's page lies under the night's, so it is read after it
         const week = isDefenseDay(e.day) && (e.reason === 'defended' || e.reason === 'overrun');
         if (week) this.overlays.push(new WeekSummaryOverlay(this.world, weekOf(e.day), e.reason === 'defended'));
-        this.overlays.push(new DaySummaryOverlay(e, this.world, this.lastNight?.day === e.day ? this.lastNight : null, week ? 'The week' : undefined));
+        this.overlays.push(new DaySummaryOverlay(e, this.world, this.lastNight?.day === e.day ? this.lastNight : null, week ? line('screen.week.open') : undefined));
         this.lastNight = null;
       }
       if (e.type === 'day-started') this.save();

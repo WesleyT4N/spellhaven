@@ -4,6 +4,7 @@
 import { cell, sprite, H, view, type Ctx } from '../engine/gfx';
 import { touchActive } from '../engine/input';
 import { villagerMark } from '../game/requests';
+import { beatRow } from '../game/data/story';
 import { objective, wayTo, type Objective } from '../game/story';
 import type { World } from '../game/world';
 import { hintFor, type ActionId } from './settings';
@@ -15,19 +16,11 @@ const ARROW_CELL = 17;
 /** How far the edge arrow stays from the sides of the screen, and from the HUD at its top and bottom. */
 const EDGE = { side: 22, top: 62, bottom: 100 };
 
-/** What a hint says on a touch screen, where there are buttons instead of keys. */
-const TOUCH_HINTS: Record<string, string> = {
-  arrive: 'The Use button talks',
-  lantern: 'Tap the Ember rune, then Cast',
-  gather: 'Stand by a plant and tap Use',
-  craft: 'Open your pack and tap Craft',
-  place: 'Hold it and tap Cast',
-};
-
 /** A beat's lines as the player reads them: `[action]` becomes the key that does it. */
 export function objectiveText(o: Objective, touch = touchActive()): { goal: string; hint?: string } {
   const keys = (s: string): string => s.replace(/\[(\w+)\]/g, (_, id: string) => hintFor(id as ActionId));
-  const hint = touch ? TOUCH_HINTS[o.beat] ?? (o.hint?.includes('[') ? undefined : o.hint) : o.hint;
+  // on a touch screen the script's touch line stands in for a hint that names a key
+  const hint = touch ? beatRow(o.beat)?.touch ?? (o.hint?.includes('[') ? undefined : o.hint) : o.hint;
   return { goal: keys(o.goal), hint: hint === undefined ? undefined : keys(hint) };
 }
 
