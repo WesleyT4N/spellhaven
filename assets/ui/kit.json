@@ -406,6 +406,42 @@
   "icon_pie": {
    "w": 11,
    "h": 8
+  },
+  "icon_ward_trap": {
+   "w": 12,
+   "h": 12
+  },
+  "icon_ward_frost": {
+   "w": 10,
+   "h": 12
+  },
+  "icon_ward_barrier": {
+   "w": 14,
+   "h": 12
+  },
+  "icon_staff": {
+   "w": 12,
+   "h": 11
+  },
+  "menu_book": {
+   "w": 21,
+   "h": 23,
+   "note": "small menu button for the keyboard HUD, built by scripts/menubuttons.py"
+  },
+  "menu_bag": {
+   "w": 21,
+   "h": 23,
+   "note": "small menu button for the keyboard HUD, built by scripts/menubuttons.py"
+  },
+  "menu_requests": {
+   "w": 21,
+   "h": 23,
+   "note": "small menu button for the keyboard HUD, built by scripts/menubuttons.py"
+  },
+  "menu_pause": {
+   "w": 21,
+   "h": 23,
+   "note": "small menu button for the keyboard HUD, built by scripts/menubuttons.py"
   }
  }
 }

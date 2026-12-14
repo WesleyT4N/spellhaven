@@ -2,10 +2,10 @@
 // the only file that knows which key does what, so no rule and no overlay knows whether a keyboard or a touch
 // screen is in use. Where the touch buttons sit is in touch.ts. Which key does what is the player's choice: the
 // keys come from settings.ts, which the options menu changes.
-import { moveAxis, pressedKeys, taps, touchActive, wasPressed } from '../engine/input';
+import { moveAxis, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
 import type { Intent } from '../game/intent';
-import { quickSlotAt, runeSlotAt } from './hud';
-import { actionOf, keysFor, type ActionId } from './settings';
+import { hotbarSlotAt, quickSlotAt, runeSlotAt } from './hud';
+import { actionOf, keysFor, SLOT_KEYS, slotKeyFree, type ActionId } from './settings';
 import { notePush, touchButtonAt, touchStep, type TouchButtonId } from './touch';
 
 /** What a menu sees in one step. */
@@ -17,6 +17,10 @@ export interface UiInput {
   tap: { x: number; y: number } | null;
   /** A quick-item key pressed this step (0 or 1), for the bag screen to put the chosen item in that slot. */
   quick?: number | null;
+  /** A hotbar key was pressed this step, for the bag screen to put the chosen item on the hotbar or take it off. */
+  bar?: boolean;
+  /** The craft key was pressed this step, for the bag screen to switch between its Pack and Craft tabs. */
+  tab?: boolean;
   /** Every key pressed this step, as key codes: the options menu reads the key the player wants from it. */
   keys?: readonly string[];
 }
@@ -39,10 +43,13 @@ export interface Controls {
   mute?: boolean;
   /** The request log key was pressed. */
   requests?: boolean;
+  /** The craft key was pressed: it opens the bag screen on its Craft tab. */
+  craft?: boolean;
 }
 
 const pressed = (id: ActionId): boolean => wasPressed(...keysFor(id));
 const firstPressed = (ids: readonly ActionId[]): number | null => { const i = ids.findIndex(pressed); return i < 0 ? null : i; };
+const firstSlotKey = (): number | null => { const i = SLOT_KEYS.findIndex((k, n) => slotKeyFree(n) && wasPressed(k)); return i < 0 ? null : i; };
 const RUNE_ACTIONS = ['rune0', 'rune1', 'rune2', 'rune3'] as const;
 const QUICK_ACTIONS = ['quick0', 'quick1'] as const;
 /** Keys that always work in a menu, unless the player has given one of them to something outside `mine`. */
@@ -57,12 +64,15 @@ export function readControls(): Controls {
   // click on a slot of the rune bar presses that rune.
   const live = touchActive(), all = taps();
   const on = new Set<TouchButtonId>();
-  let slot: number | null = null;
+  let slot: number | null = null, hold: number | null = null;
   for (const t of all) {
     const b = live ? touchButtonAt(t) : null;
     if (b) { on.add(b.id); notePush(b.id); }
-    else if (!live) slot ??= runeSlotAt(t);
+    else if (!live) { slot ??= runeSlotAt(t); hold ??= hotbarSlotAt(t); }
   }
+  // the number row takes a hotbar slot in hand: 1 is the first. A number the player has given to an action does that instead
+  hold ??= firstSlotKey();
+  const turn = wheelTurn();
   const rune = (['rune0', 'rune1', 'rune2', 'rune3'] as const).findIndex(id => on.has(id));
   // H: a tap or click on a quick slot of the HUD uses it (touch buttons never sit there)
   const quickTap = all.map(quickSlotAt).find(q => q !== null) ?? null;
@@ -71,10 +81,13 @@ export function readControls(): Controls {
       x: axis.x, y: axis.y,
       cast: pressed('cast') || on.has('cast'),
       dodge: pressed('dodge') || on.has('dodge'),
+      lock: pressed('lock') || on.has('lock'),
       rune: firstPressed(RUNE_ACTIONS) ?? (rune < 0 ? slot : rune),
       interact: pressed('interact') || on.has('use'),
       quick: firstPressed(QUICK_ACTIONS) ?? quickTap, // H: a tap or click on a quick slot uses it
       saved: false, // no key: nothing reads it
+      // the hotbar: its two keys and the mouse wheel step along it (the touch button steps forward), a click on a slot or its number takes it in hand
+      ...(hold !== null ? { hold } : pressed('barNext') || on.has('hold') || turn > 0 ? { cycle: 1 as const } : pressed('barLast') || turn < 0 ? { cycle: -1 as const } : {}),
     },
     ui: {
       // a menu is worked with the walk keys (and the arrows), and the cast and use keys confirm (and Enter and Space)
@@ -84,6 +97,8 @@ export function readControls(): Controls {
       tap: all[0] ?? null,
       quick: firstPressed(QUICK_ACTIONS),
       keys: pressedKeys(),
+      bar: pressed('barNext') || pressed('barLast'),
+      tab: pressed('craft'),
     },
     pause: wasPressed('Escape') || on.has('pause'),
     bag: pressed('bag') || on.has('bag'),
@@ -91,5 +106,6 @@ export function readControls(): Controls {
     grimoire: pressed('grimoire') || on.has('grimoire'),
     mute: pressed('mute'),
     requests: pressed('requests') || on.has('requests'),
+    craft: pressed('craft'),
   };
 }

@@ -33,8 +33,9 @@ export function asciiMap(world: World): string {
     if (rows[ty]?.[tx] !== undefined) rows[ty][tx] = ch;
   };
   for (const p of area.props) if (p.plant) put(p.x, p.y - 1, ripe(world, area.id, p) ? 'g' : ',');
+  if (area.id === 'town') for (const p of world.defense.placed) put(p.x, p.y, p.ward === 'trap' ? 't' : p.ward === 'ward' ? 'w' : 'b');
   for (const s of world.spells.shots) put(s.x, s.y, '*');
-  for (const a of stateHere(world).actors) if (alive(a)) put(a.x, a.y, a.kind === 'villager' ? 'v' : a.kind === 'obstacle' ? 'o' : 'm');
+  for (const a of stateHere(world).actors) if (alive(a)) put(a.x, a.y, a.kind === 'villager' ? 'v' : a.id === 'inn-door' ? 'D' : a.kind === 'obstacle' && a.team === 'town' ? 'B' : a.kind === 'obstacle' ? 'o' : 'm');
   put(world.mage.x, world.mage.y, '@');
   return rows.map(r => r.join('')).join('\n');
 }
@@ -46,10 +47,10 @@ export function describe(world: World): string {
   const m = world.mage;
   const hurt = stateHere(world).actors.filter(a => a.hp < a.maxHp).map(a => `${a.id} ${a.hp}/${a.maxHp}`);
   const bag = Object.entries(world.bag.items).map(([item, count]) => `${item} ${count}`);
-  return `step ${world.step} | day ${world.time.day} ${clockText(world.time.minutes)} | ${m.area} | mage at ${n(m.x)},${n(m.y)} (tile ${n(m.x / TILE)},${n(m.y / TILE)}) facing ${m.dir}, ${m.state}`
+  return `step ${world.step} | day ${world.time.day} ${clockText(world.time.minutes)} | ${m.area} | mage at ${n(m.x)},${n(m.y)} (tile ${n(m.x / TILE)},${n(m.y / TILE)}) facing ${m.dir}, ${m.state}${m.lock ? ` locked on ${m.lock}` : ''}`
     + ` | hp ${m.hp}/${m.maxHp} mana ${m.mana}/${m.maxMana} | runes ${world.spells.combo.join('+') || '-'} (${spellFor(world.spells.combo)?.id ?? 'no spell'}) | ${world.spells.shots.length} shots`
     + ` | ${stateHere(world).actors.length} actors${hurt.length ? ` (hurt: ${hurt.join(', ')})` : ''}${fight(world)} | gold ${world.progress.gold} xp ${world.progress.xp} | knows ${world.spells.known.length} spells`
-    + ` | bag ${bag.length ? bag.join(', ') : 'empty'} | requests ${requests(world)}${tower(world)}`;
+    + ` | bag ${bag.length ? bag.join(', ') : 'empty'} | requests ${requests(world)}${tower(world)}${defense(world)}`;
 }
 
 /** Every request whose day has come: open ones with how far along they are (* once taken), ended ones with how they ended. */
@@ -66,6 +67,14 @@ function tower(world: World): string {
   const b = world.tower.brew, q = world.tower.quick;
   const bench = b ? ` | brew ${b.recipe} ${b.ready ? 'ready' : `${brewLeft(world)} min left`}` : world.progress.unlocks.includes('brewing') ? ' | bench empty' : '';
   return bench + (q.some(Boolean) ? ` | quick ${q.map(i => i ?? '-').join(', ')}` : '');
+}
+
+/** The defenses standing and the defense night, or '' while there is neither. */
+function defense(world: World): string {
+  const d = world.defense, n = d.night;
+  const placed = d.placed.length ? ` | defenses ${d.placed.map(p => `${p.ward}@${Math.round(p.x)},${Math.round(p.y)}${p.charges ? ` x${p.charges}` : ''}`).join(', ')}` : '';
+  const night = n ? ` | night ${n.phase} wave ${n.wave} inn ${n.innHp} out ${n.out.length} queued ${n.queue.length} killed ${n.killed}` : d.sheltered.length ? ` | ${d.sheltered.length} in the inn` : '';
+  return placed + night;
 }
 
 /** What the monsters near the mage are doing and whether a hit pause holds the world, or '' when all is quiet. */

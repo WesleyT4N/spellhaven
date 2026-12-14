@@ -6,6 +6,7 @@
 //   wait <steps>         let time pass
 //   cast                 press cast
 //   dodge                press dodge (the dodge step)
+//   lock                 press aim lock (locks onto a foe, or lets go)
 //   rune <n>             press rune key n (1 to 4)
 //   interact             press interact
 //   sleep                go to bed (only works next to the bed; no question asked)
@@ -19,6 +20,12 @@
 //   xp <n>               add XP (an edit; a rune unlocked by XP opens on the next step)
 //   hint <spell>         give the mage the hint for a spell, as a villager would (an edit)
 //   take <request>       take a request, as choosing its note on the board does (a press, like a key)
+//   hold <slot|item>     take a hotbar slot in hand (1 to 6), or the slot holding an item (staff, trap ...)
+//   next / last          step along the hotbar, as the X and Z keys do
+//   bar <item>           put food or a potion on the hotbar, or take it off
+//   make <ward>          make a defense from its materials (trap, ward or barrier), as the bag's Craft tab does
+//   place <ward>         set a defense from the pack down in front of the mage, as holding it and pressing cast does
+//   lift                 take back the nearest placed defense
 //   deed <name>          report a deed a request waits for, as another system would (an edit)
 //   give <item> <n>      put items in the bag (an edit)
 //   set <path> <value>   write a number into the World, such as `set time.minutes 1080` (an edit, not a key)
@@ -79,6 +86,7 @@ export function parseScript(text: string): Op[] {
     } else if (cmd === 'wait') ops.push({ kind: 'steps', n: num(a, line), intent: { ...IDLE } });
     else if (cmd === 'cast') press({ cast: true });
     else if (cmd === 'dodge') press({ dodge: true });
+    else if (cmd === 'lock') press({ lock: true });
     else if (cmd === 'rune') press({ rune: num(a, line) - 1 });
     else if (cmd === 'interact') press({ interact: true });
     else if (cmd === 'sleep') press({ sleep: true });
@@ -127,9 +135,16 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'use') press({ act: { kind: 'use', item: a ?? '' } });
     else if (cmd === 'quick') press({ quick: num(a, line) - 1 });
     else if (cmd === 'quickset') press({ act: { kind: 'quick', slot: num(a, line) - 1, item: b ?? '' } });
+    else if (cmd === 'hold') { if (/^\d+$/.test(a ?? '')) press({ hold: num(a, line) - 1 }); else ops.push({ kind: 'edit', run: w => { const i = w.bag.bar.indexOf(a ?? ''); if (i < 0) throw new Error(`"${line}": ${a} is not on the hotbar`); w.bag.held = i; } }); }
+    else if (cmd === 'next') press({ cycle: 1 });
+    else if (cmd === 'last') press({ cycle: -1 });
+    else if (cmd === 'bar') press({ act: { kind: 'bar', item: a ?? '' } });
+    else if (cmd === 'make') press({ act: { kind: 'make', ward: a ?? '' } });
+    else if (cmd === 'place') press({ act: { kind: 'place', ward: a ?? '' } });
+    else if (cmd === 'lift') press({ act: { kind: 'lift' } });
     else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
     else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, rune, interact, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, buy, sell, repair, brew, collect, use, quick, quickset)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, buy, sell, repair, brew, collect, use, quick, quickset)`);
   }
   return ops;
 }

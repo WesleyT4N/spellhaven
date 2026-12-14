@@ -10,7 +10,7 @@ for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   setView(aspect);
   const all = touchButtons();
   const where = (id: string): string => `${id} on a ${view.w} by ${H} screen`;
-  assert.deepEqual(all.map(b => b.id).sort(), ['bag', 'cast', 'dodge', 'grimoire', 'pause', 'requests', 'rune0', 'rune1', 'rune2', 'rune3', 'use']);
+  assert.deepEqual(all.map(b => b.id).sort(), ['bag', 'cast', 'dodge', 'grimoire', 'hold', 'lock', 'pause', 'requests', 'rune0', 'rune1', 'rune2', 'rune3', 'use']);
   assert.equal(all.filter(b => b.id.startsWith('rune')).length, RUNES.length, 'one button per rune');
   for (const b of all) {
     // drawn whole on the screen (the sprite is 2 pixels taller than the circle, for its shadow)

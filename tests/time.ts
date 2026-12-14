@@ -132,8 +132,15 @@ assert.equal(edit(s => { s.world.mage.area = 'the-moon'; }), null, 'an area this
 assert.equal(edit(s => { s.world.mage.x = null; }), null);
 assert.equal(edit(s => { delete s.world.areas.town; s.world.areas.town = 3; }), null);
 
-// saving began at this version: a World from before it has no way up and is dropped
-assert.equal(edit(s => { s.version = s.world.version = WORLD_VERSION - 1; }), null, 'a save from before saving began');
+// saving began at version 6: a World from before it has no way up and is dropped
+assert.equal(edit(s => { s.version = s.world.version = 5; }), null, 'a save from before saving began');
+// a version 6 save (before the hotbar) is brought up: the mage is handed his staff, on the hotbar and in his hand
+{
+  const old = edit(s => { s.version = s.world.version = 6; s.world.bag = { items: { herb: 2 }, trip: {} }; })!;
+  assert.equal(old.version, WORLD_VERSION);
+  assert.deepEqual(old.bag.items, { herb: 2, staff: 1 });
+  assert.deepEqual([old.bag.bar[0], old.bag.held, old.bag.bar.length], ['staff', 0, 6]);
+}
 
 // a save from before a system or a field existed is given the new game's value for it, and nothing else changes
 loaded = edit(s => { delete s.world.tower; delete s.world.progress.unlocks; s.world.progress.gold = 9; s.world.time.day = 5; })!;

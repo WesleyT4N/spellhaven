@@ -31,7 +31,8 @@ try {
   const browser = await game.hook(r => JSON.stringify(r.world));
   assert.deepEqual(JSON.parse(browser), JSON.parse(JSON.stringify(node)), 'the browser and Node agree');
   assert.equal(await game.hook(r => r.describe()), describe(node));
-  assert.ok(node.areas.town.actors.some(a => a.hp < a.maxHp), 'the script hurt a monster');
+  // the fireball hurts a monster and the great fireball, aimed at it by the aim assist, finishes it
+  assert.ok(!node.areas.town.actors.some(a => a.id === 'town:edge-2'), 'the script killed a monster');
   // the script ended by reading the board in the square: the request board is open over the world
   assert.equal(await game.hook(r => r.overlays()), 1, 'using the board opens the request board');
   await game.run('shot board; ui cancel');
@@ -69,6 +70,13 @@ try {
   assert.ok(quiet.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
   assert.ok(quiet.log.every((e: { heard: boolean }) => !e.heard));
 
+  // menu sounds: moving ticks, Options opening over the pause menu has the opening sound, choosing a key row (the
+  // menu stays open, waiting for a key) is the select sound, and backing out the closing one
+  await game.run('pause; ui down; ui confirm; ui down; ui down; ui down; ui confirm');
+  assert.equal(await game.hook(r => r.overlays()), 2);
+  const menuLog = (await game.hook(r => r.audio())).log.map((e: { path: string }) => e.path.replace('audio/sfx/', '').replace('.mp3', '')).slice(-7);
+  assert.deepEqual(menuLog, ['ui-open', 'ui-move', 'ui-open', 'ui-move', 'ui-move', 'ui-move', 'ui-select']);
+
   // the store and the bench: their screens open on interact, a choice steps the world once under the screen,
   // and the bench brews by the clock
   await game.hook(r => r.reset(5));
@@ -89,6 +97,23 @@ try {
   assert.ok(await game.hook(r => r.world.mage.hp < r.world.mage.maxHp && r.world.monsters.feel.frozen > 0), 'the mage was hurt and the world paused for it');
   const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });
   assert.ok(sparks > 0, 'a hit starts a spark');
+  // the defense night: the bag's Craft tab opens by its key from day 5 and makes a trap, which is set down from the hotbar; at dusk on day 7 the
+  // inn gets its health bar, the villagers are inside, a wave walks in, and it all draws with no errors
+  await game.hook(r => r.reset(5));
+  await game.run('craft');
+  assert.equal(await game.hook(r => r.overlays()), 0, 'no craft tab before there is something to make');
+  await game.run('calm; day 4; give thorn 4; give firewood 4; wait 1; tp 24 17.5; face s; craft; shot craft');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  // confirm makes the chosen defense: it goes on the hotbar and the screen stays open. Held, the action key sets it down
+  await game.run('ui confirm');
+  assert.deepEqual(await game.hook(r => [r.overlays(), r.world.bag.bar[1], r.world.bag.items.trap]), [1, 'trap', 1]);
+  const set = await game.run('ui cancel; next; shot hotbar; cast; wait 20');
+  assert.ok(set.some(l => l.startsWith('defense-placed')), 'the action key sets down the defense in hand');
+  assert.deepEqual(await game.hook(r => [r.overlays(), r.world.defense.placed.length, r.fx() > 0, r.world.bag.held]), [0, 1, true, 0]);
+  const dusk = await game.run('calm off; day 2; clock 20:59; wait 70; wait 420; shot night');
+  assert.ok(dusk.some(l => l.startsWith('night-started')) && dusk.some(l => l.startsWith('monster-arrived')), 'night fell and the first wave came');
+  assert.ok(await game.hook(r => r.world.defense.night.innHp > 0 && r.world.defense.sheltered.length === 5));
+  await game.hook(r => r.reset(5));
   // talking to a villager opens the talk box over a waiting world; confirm finishes the line, then closes the box
   await game.hook(r => r.reset(5));
   const talk = await game.run('tp 20.5 12.4; face e; interact');
@@ -144,10 +169,29 @@ try {
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water', undefined, { timeout: 5000 });
   const box = (await game.page.locator('#game').boundingBox())!;
   const scale = box.height / 384;
-  await game.page.mouse.click(box.x + (w / 2 - 77 + 2 * 40 + 17) * scale, box.y + (384 - 62 + 17) * scale);
+  await game.page.mouse.click(box.x + (w / 2 - 77 + 2 * 40 + 17) * scale, box.y + (384 - 80 + 17) * scale);
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water,earth', undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyK');
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.known.includes('heal'), undefined, { timeout: 5000 });
+  // the hotbar: the staff is in hand; clicking an empty slot empties his hand, where a rune key does nothing, and E takes the staff up again
+  assert.deepEqual(await game.hook(r => [r.world.bag.held, r.world.bag.bar[0]]), [0, 'staff']);
+  await game.page.mouse.click(box.x + (w / 2 - 97 + 2 * 33 + 15) * scale, box.y + (384 - 38 + 15) * scale);
+  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 2, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('KeyU');
+  await game.page.keyboard.press('KeyE');
+  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 0, undefined, { timeout: 5000 });
+  assert.equal(await game.hook(r => r.world.spells.combo.join()), 'water,earth', 'no rune was pressed without the staff in hand');
+  // the number row takes a slot in hand: 3 is the empty third slot, 1 the staff again
+  await game.page.keyboard.press('Digit3');
+  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 2, undefined, { timeout: 5000 });
+  await game.page.keyboard.press('Digit1');
+  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 0, undefined, { timeout: 5000 });
+  // and so does the mouse wheel: with only the staff on the bar, a turn from an empty slot takes it up again
+  await game.page.keyboard.press('Digit3');
+  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 2, undefined, { timeout: 5000 });
+  await game.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await game.page.mouse.wheel(0, 100);
+  await game.page.waitForFunction(() => (window as any).runestead.world.bag.held === 0, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');

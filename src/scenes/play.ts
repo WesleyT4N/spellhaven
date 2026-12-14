@@ -1,31 +1,36 @@
 // The play scene: the area the mage is in, drawn with a camera that follows him, under the HUD and any open
 // overlays. It owns the World and is the only thing that steps it. Each step it reads the controls, steps the
 // World (unless an overlay is open), and turns the events that come back into effects and sounds.
-import { assetData } from '../engine/assets';
+import { assetData, assetImage } from '../engine/assets';
 import { cell, sprite, spriteCentred, view, H, TILE, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import { vecOf, type Actor, type Dir } from '../game/actors';
 import { areaH, areaW, type Prop } from '../game/area';
 import { decalAt, groundLayers, stonesAt } from '../game/ground';
-import { ripe } from '../game/bag';
+import { heldItem, ripe } from '../game/bag';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
 import { STEP_HZ } from '../game/clock';
+import { itemRow, STAFF } from '../game/data/items';
 import { MONSTERS } from '../game/data/monsters';
 import { plantRow } from '../game/data/plants';
 import { spellRow } from '../game/data/spells';
 import { VILLAGERS } from '../game/data/villagers';
 import { eventsOf, type GameEvent } from '../game/events';
 import { followFx, spawnFx, stepFx, type Fx } from '../game/fx';
+import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
 import { HIT_FEEL, isDown, liveSteps } from '../game/hitFeel';
+import { unlocked } from '../game/progress';
 import { BED_USE, HOME_AREA } from '../game/time';
 import { areaHere, newWorld, stateHere, stepWorld, type World } from '../game/world';
 import { readControls, type Controls } from './controls';
 import { drawClock, drawClockText, drawDaylight } from './day';
+import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, drawSlowed, drawWard, wardsStanding } from './defenseView';
 import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
-import { drawMonster, drawMonsterBody, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
+import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
+import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { BagOverlay } from './overlays/bag';
 import { BenchOverlay } from './overlays/bench';
@@ -46,7 +51,7 @@ import { TalkOverlay } from './overlays/talk';
 import { drawObstacle, drawObstacleBody, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
 import { isIndoors, lightAt, ShadowLayer, throwsShadow } from './shadows';
 import { SoundDirector } from './sound';
-import { kitColor, label } from './ui';
+import { kitColor, kitSprite, label } from './ui';
 import { drawFx, fxFromEvents } from './worldFx';
 
 /** assets/characters/mage/mage.json */
@@ -56,10 +61,12 @@ interface MageSheet {
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
   walk: Clip; dodge: Clip; knockout: Clip;
+  /** With something other than the staff in hand: no staff, hands up, and the item drawn over his head. */
+  carryIdle: { sheet: string; cell: number; columns: Dir[] }; carryWalk: Clip; carryAt: { y: number };
   /** Eating or drinking. */
   consume: Clip;
   /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
-  cast: Clip; channel: Clip; castWalk: Clip; castStrafe: Clip;
+  cast: Clip; channel: Clip; castWalk: Clip; castStrafe: Clip; guardStep: Clip;
 }
 interface Clip { sheet: string; frames: number; fps: number; /** Play once and stay on the last frame. */ hold?: boolean }
 
@@ -105,14 +112,20 @@ export class PlayScene implements Scene {
   /** The layer each frame's ground shadows are gathered on (looks only). */
   private shadows = new ShadowLayer();
   private showDebug = false;
+  /** Draw the dev boxes (devBoxes.ts) without the dev overlay's text: the asset lab's test ground sets it. */
+  showBoxes = false;
   /** The player said yes at the bed: the next step's intent asks to sleep. */
   private wantSleep = false;
   /** Requests chosen on the board, waiting to be pressed: one goes into each step's intent (looks to the rules like a key). */
   private takes: string[] = [];
   /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
   private shuffling: 'forward' | 'strafe' | null = null;
+  /** He moved this step while locked onto a foe, and not toward it: the guard-step clip plays in place of the walk. */
+  private guarding = false;
   /** Something a menu asked the rules for (a trade, a brew, eating): it goes on the next step's intent. */
   private pendingAct: Act | null = null;
+  /** How the defense night went, kept from its last moment for the morning's summary. */
+  private lastNight: Extract<GameEvent, { type: 'night-ended' }> | null = null;
   /** Menus call this to ask the rules for something. */
   readonly ask = (act: Act): void => { this.pendingAct = act; };
 
@@ -126,6 +139,7 @@ export class PlayScene implements Scene {
   step(controls: Controls): GameEvent[] {
     if (DEV_TOOLS && controls.debug) this.showDebug = !this.showDebug;
     if (controls.mute && !this.overlays.top?.capturing?.()) this.sound.toggleMute();
+    const canDefend = unlocked(this.world, DEFENSES_UNLOCK);
     if (this.overlays.open) {
       const before = this.overlays.count;
       // the bag key closes the bag screen it opened
@@ -136,7 +150,7 @@ export class PlayScene implements Scene {
       else if (controls.requests && this.overlays.top instanceof RequestLogOverlay) this.overlays.pop();
       else if (controls.requests && this.overlays.top instanceof BoardOverlay) this.overlays.push(new RequestLogOverlay(this.world));
       else this.overlays.update(controls.ui);
-      this.sound.inMenu(this.world, controls.ui, this.overlays.count < before);
+      this.sound.inMenu(this.world, controls.ui, this.overlays.count < before, this.overlays.count > before);
       // a menu that stays open and asked for something (a trade at the store, a brew): the World takes one step
       // to carry it out, and the menu hears what came of it
       if (this.pendingAct && this.overlays.open) {
@@ -151,6 +165,8 @@ export class PlayScene implements Scene {
     if (controls.bag) { this.overlays.push(new BagOverlay(this.world, this.ask)); this.sound.menuOpened(this.world); return []; }
     if (controls.grimoire) { this.overlays.push(new GrimoireOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
     if (controls.requests) { this.overlays.push(new RequestLogOverlay(this.world)); this.sound.menuOpened(this.world); return []; }
+    // the craft key opens the bag on its Craft tab, once there is something to make
+    if (controls.craft && canDefend) { this.overlays.push(new BagOverlay(this.world, this.ask, 'craft')); this.sound.menuOpened(this.world); return []; }
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
     const take = this.takes.shift();
@@ -158,6 +174,7 @@ export class PlayScene implements Scene {
     this.wantSleep = false;
     const events = stepWorld(this.world, intent);
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
+    this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
     followFx(this.fx, this.world.mage);
     // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
@@ -179,6 +196,14 @@ export class PlayScene implements Scene {
   }
 
   /** Which way a move of (dx, dy) during a cast goes, against the way he faces (his facing is locked while he casts). */
+  /** Locked onto a foe and walking any way but toward it: he sidesteps or backs off still facing it (the guard-step clip). */
+  private guardMove(dx: number, dy: number): boolean {
+    const m = this.world.mage;
+    if (m.state !== 'walk' || m.lock === null || (!dx && !dy)) return false;
+    const v = vecOf(m.dir);
+    return (dx * v.x + dy * v.y) / (Math.hypot(dx, dy) * Math.hypot(v.x, v.y)) <= 0.64;
+  }
+
   private castMove(dx: number, dy: number): 'forward' | 'strafe' | null {
     const m = this.world.mage;
     if (m.state !== 'cast' || (!dx && !dy)) return null;
@@ -190,6 +215,7 @@ export class PlayScene implements Scene {
   /** React to what the rules reported. Each stream adds its own line (notes, opening an overlay). */
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.fx, events);
+    defenseFx(this.fx, events); // I
     this.feel.onEvents(events, this.fx, this.world.mage.id);
     remainsFromEvents(this.remains, events);
     this.sound.afterStep(this.world, events);
@@ -211,8 +237,17 @@ export class PlayScene implements Scene {
   /** Day loop (stream B): the bed asks before the mage sleeps, and each new morning is saved and summed up. */
   private onDayEvents(events: GameEvent[]): void {
     for (const e of events) {
-      if (e.type === 'interact' && e.use === BED_USE) this.overlays.push(new SleepOverlay(this.world.time.minutes, () => { this.wantSleep = true; }));
-      if (e.type === 'day-ended') { this.fx.length = 0; this.notes.length = 0; this.fade = 0; this.overlays.push(new DaySummaryOverlay(e, this.world)); }
+      if (e.type === 'interact' && e.use === BED_USE) {
+        // I: no sleeping through the defense night
+        if (nightAhead(this.world)) this.toasts.push({ text: 'No sleeping tonight: the monsters come at dusk.', t: 0 });
+        else this.overlays.push(new SleepOverlay(this.world.time.minutes, () => { this.wantSleep = true; }));
+      }
+      if (e.type === 'night-ended') this.lastNight = e;
+      if (e.type === 'day-ended') {
+        this.fx.length = 0; this.notes.length = 0; this.remains.length = 0; this.fade = 0;
+        this.overlays.push(new DaySummaryOverlay(e, this.world, this.lastNight?.day === e.day ? this.lastNight : null));
+        this.lastNight = null;
+      }
       if (e.type === 'day-started') this.save();
     }
   }
@@ -257,6 +292,7 @@ export class PlayScene implements Scene {
     }
     drawHud(c, world);
     drawClock(c, world);
+    drawNightHud(c, world); // I
     this.overlays.draw(c);
   }
 
@@ -267,32 +303,38 @@ export class PlayScene implements Scene {
     c.translate(-cam.x + kick.x, -cam.y + kick.y);
     this.drawGround(c, cam, view.w, H);
     this.drawShadows(c, cam);
+    drawDefensesGround(c, world); // I: trap runes and sleeping barriers lie on the ground
+    drawPlaceGhost(c, world);     //    and the square a defense in hand would take
     drawWarnings(c, world);
+    drawLock(c, world);
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
     // things further down the screen draw later, so the mage can walk behind a building and in front of it
-    const order: Array<Prop | Actor> = [...areaHere(world).props, ...stateHere(world).actors, world.mage];
+    const order: Array<Prop | Actor | Placed> = [...areaHere(world).props, ...stateHere(world).actors, world.mage, ...wardsStanding(world)];
     order.sort((a, b) => a.y - b.y);
     for (const t of order) {
-      if (t === world.mage) this.feel.actor(c, world.mage, g => this.drawMage(g));
+      if ('ward' in t) drawWard(c, world, t);
+      else if (t === world.mage) this.feel.actor(c, world.mage, g => this.drawMage(g));
       else if ('sprite' in t) sprite(c, this.propSprite(t), t.x - t.foot.x, t.y - t.foot.y);
       else if (t.kind === 'monster') drawMonster(c, world, t, this.feel);
+      else if (isDefenseActor(t)) this.feel.actor(c, t, g => drawDefenseActor(g, t));
       else if (t.kind === 'obstacle') this.feel.actor(c, t, g => drawObstacle(g, t));
       else this.feel.actor(c, t, g => this.drawStandee(g, t));
     }
     drawBench(c, world); // H: the cauldron bubbling, or the finished potion glinting
+    drawSlowed(c, world); // I: frost on what a ward has slowed
     drawFx(c, this.fx, shots, 'front');
     drawSpits(c, world);
     drawNotes(c, this.notes);
     drawRequestMarks(c, world);
-    if (this.showDebug) this.drawSolids(c);
+    if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(c, world);
     c.restore();
   }
 
   drawText(c: Ctx): void {
     this.feel.drawText(c, this.camera());
     if (this.overlays.open) this.overlays.drawText(c);
-    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); }
+    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); }
     if (this.showDebug) this.drawDebugText(c);
   }
 
@@ -358,17 +400,20 @@ export class PlayScene implements Scene {
     const x = m.x - s.foot.x, y = m.y - s.foot.y;
     if (isDown(this.world)) {
       // knocked out: he falls the way he was facing, once, and lies there until he wakes
-      const clip = s.knockout, fallen = HIT_FEEL.down - this.world.monsters.feel.down;
+      const clip = s.knockout, fallen = (this.world.monsters.feel.downFor ?? HIT_FEEL.down) - this.world.monsters.feel.down;
       cell(c, clip.sheet, Math.min(clip.frames - 1, Math.floor(fallen * clip.fps / STEP_HZ)) * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
       return;
     }
+    // with an item in hand instead of the staff he holds it up over his head, standing and walking
+    const held = heldItem(this.world), carried = held && held !== STAFF ? itemRow(held) : undefined;
     if (m.state === 'idle') {
-      const pad = (s.cell - s.idle.cell) / 2;
-      cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
+      const idle = carried ? s.carryIdle : s.idle, pad = (s.cell - idle.cell) / 2;
+      cell(c, idle.sheet, idle.columns.indexOf(m.dir) * idle.cell, 0, idle.cell, idle.cell, x + pad, y + pad);
+      if (carried) this.drawCarried(c, carried.icon, 0);
       return;
     }
-    // each action has its own clip: walking, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
-    const clip = m.state === 'walk' ? s.walk : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
+    // each action has its own clip: walking, carrying, sidestepping round a locked target, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
+    const clip = m.state === 'walk' ? (carried ? s.carryWalk : this.guarding ? s.guardStep : s.walk) : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
       : this.shuffling === 'forward' ? s.castWalk : this.shuffling === 'strafe' ? s.castStrafe
       : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
     // walking and the casts loop; the dodge and the channel play once and hold their last frame
@@ -384,6 +429,14 @@ export class PlayScene implements Scene {
       c.globalAlpha = 1;
     }
     cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x, y);
+    // the item bobs a pixel with his steps
+    if (carried && m.state === 'walk') this.drawCarried(c, carried.icon, frame % 3 === 1 ? -1 : 0);
+  }
+
+  /** The item in his hands, over his head: its icon at the size the hotbar shows it, resting on the tip of his hat. */
+  private drawCarried(c: Ctx, icon: string, bob: number): void {
+    const img = assetImage(kitSprite(icon)), m = this.world.mage;
+    if (img && this.sheet) c.drawImage(img, Math.round(m.x - img.width), Math.round(m.y - this.sheet.carryAt.y - img.height * 2) + bob, img.width * 2, img.height * 2);
   }
 
   /** A villager: the frame for their facing while they stand, their walk clip while they walk. */
@@ -415,20 +468,16 @@ export class PlayScene implements Scene {
     c.fillRect(x, y, Math.ceil(24 * a.hp / a.maxHp), 3);
   }
 
-  /** Dev overlay (` key): what blocks walking, exits, and every actor's feet. */
-  private drawSolids(c: Ctx): void {
-    const area = areaHere(this.world);
-    c.fillStyle = 'rgba(200, 53, 47, 0.45)';
-    for (const t of area.props) if (t.solid) c.fillRect(t.x - t.solid.halfW, t.y - t.solid.up, t.solid.halfW * 2, t.solid.up + t.solid.down);
-    c.fillStyle = 'rgba(47, 111, 192, 0.45)';
-    for (const e of area.exits) c.fillRect(e.x0, e.y0, e.x1 - e.x0, e.y1 - e.y0);
-    c.fillStyle = 'rgba(255, 227, 122, 0.8)';
-    for (const a of [...stateHere(this.world).actors, this.world.mage]) c.fillRect(a.x - a.feet.halfW, a.y - a.feet.halfD, a.feet.halfW * 2, a.feet.halfD * 2);
-  }
-
   /** Dev overlay (` key): where the game is and the last few events. */
   private drawDebugText(c: Ctx): void {
     const lines = [...describe(this.world).split(' | '), ...this.recent.map(r => `${r.step}: ${formatEvent(r.event)}`.slice(0, 90))];
     lines.forEach((line, i) => label(c, line, 142, 18 + i * 12, { size: 12, outline: true }));
+    // what the boxes drawn over the world mean, each line after a square of its colour, down the left side above the key hints
+    DEV_BOX_LEGEND.forEach((l, i) => {
+      const y = H - 82 - (DEV_BOX_LEGEND.length - i) * 11;
+      c.fillStyle = '#000'; c.fillRect(8, y - 7, 8, 8);
+      c.fillStyle = l.color; c.fillRect(9, y - 6, 6, 6);
+      label(c, l.text, 20, y, { size: 12, outline: true });
+    });
   }
 }

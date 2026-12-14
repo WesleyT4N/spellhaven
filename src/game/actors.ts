@@ -11,6 +11,14 @@ export function dirOf(x: number, y: number): Dir | null {
   return (ns && ew ? `${ns}-${ew}` : ns || ew) as Dir;
 }
 
+/** The facing nearest to a direction (dx, dy), of the eight. `fallback` when the direction has no length. */
+export function dirToward(dx: number, dy: number, fallback: Dir = 'south'): Dir {
+  if (!dx && !dy) return fallback;
+  // DIRS starts at south and goes round by way of east, an eighth of a turn each
+  const turn = Math.round(Math.atan2(dx, dy) / (Math.PI / 4));
+  return DIRS[((turn % 8) + 8) % 8];
+}
+
 /** A unit vector for a facing (screen axes: +x east, +y south). */
 export function vecOf(dir: Dir): { x: number; y: number } {
   const x = dir.includes('east') ? 1 : dir.includes('west') ? -1 : 0;
@@ -46,6 +54,21 @@ export interface Actor {
   /** Steps left during which damage does not land on it (0 when it can be hurt). Whoever sets it counts it down. */
   invuln: number;
   feet: Feet;
+}
+
+/**
+ * The ground a monster's body covers for spells, centred on its (x, y): wider and much deeper than its feet, so a
+ * spell that crosses the drawn body lands. Roughly the 30px body of the monster sprites (placeholder numbers).
+ */
+export const MONSTER_BODY: Feet = { halfW: 14, halfD: 12 };
+
+/** The box a spell must reach to land on an actor: a monster's body, anyone else's feet. Walking and blocking still use `feet`. */
+export const hurtBox = (a: Actor): Feet => (a.kind === 'monster' ? MONSTER_BODY : a.feet);
+
+/** How far a point is from an actor's hurt box, in pixels (0 inside it). */
+export function gapTo(a: Actor, x: number, y: number): number {
+  const b = hurtBox(a);
+  return Math.hypot(Math.max(0, Math.abs(x - a.x) - b.halfW), Math.max(0, Math.abs(y - a.y) - b.halfD));
 }
 
 export function newActor(a: Pick<Actor, 'id' | 'kind' | 'team' | 'x' | 'y' | 'maxHp'> & Partial<Actor>): Actor {

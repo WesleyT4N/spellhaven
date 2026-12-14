@@ -17,9 +17,20 @@ export interface ItemRow {
   use?: Effect[];
   /** How it is used, for the sound it makes: food is eaten, a potion is drunk. */
   consume?: 'eat' | 'drink';
+  /**
+   * What holding it on the hotbar lets the action key do: the staff casts, a defense (a row of data/wards.ts with
+   * the same id) is set down. Food and potions need no mark: holding one eats or drinks it.
+   */
+  hold?: 'staff' | 'place';
+  /** The store will not take it. */
+  keep?: boolean;
 }
 
+/** The mage's staff: the item he holds to press runes and cast. He starts with it. */
+export const STAFF = 'staff';
+
 export const ITEMS: ItemRow[] = [
+  { id: STAFF, about: 'Your staff. Hold it to press runes and cast spells.', name: 'Staff', icon: 'icon_staff', buy: null, sell: 0, hold: 'staff', keep: true },
   { id: 'herb', about: 'A leafy green herb from the forest clearings. Grows back in a couple of days.', name: 'Herb', icon: 'icon_herb', buy: null, sell: 4 },
   { id: 'shroom', about: 'A red-capped forest mushroom. They like the shade under the trees.', name: 'Redcap', icon: 'icon_shroom', buy: null, sell: 5 },
   { id: 'ore', about: 'A lump of rock with metal in it.', name: 'Ore', icon: 'icon_ore', buy: null, sell: 8 },
@@ -38,6 +49,10 @@ export const ITEMS: ItemRow[] = [
     consume: 'drink', use: [{ tag: 'heal', heal: 50 }] },
   { id: 'potion-blue', about: 'A brewed potion that restores a lot of mana.', name: 'Mana potion', icon: 'icon_potion_blue', buy: null, sell: 20,
     consume: 'drink', use: [{ tag: 'heal', mana: 60 }] },
+  // the three defenses (data/wards.ts, same ids): made on the bag's Craft tab, held on the hotbar and set down in the town
+  { id: 'trap', about: 'A rune that bursts into flame under the first monster to step on it. Hold it and set it down in the town.', name: 'Ember trap', icon: 'icon_ward_trap', buy: null, sell: 6, hold: 'place' },
+  { id: 'ward', about: 'A crystal that slows every monster near it. Hold it and set it down in the town.', name: 'Frost ward', icon: 'icon_ward_frost', buy: null, sell: 6, hold: 'place' },
+  { id: 'barrier', about: 'Sleeping roots that rise into a wall on the defense night. Hold them and set them down in the town.', name: 'Root barrier', icon: 'icon_ward_barrier', buy: null, sell: 6, hold: 'place' },
 ];
 
 export const itemRow = (id: string): ItemRow | undefined => ITEMS.find(i => i.id === id);

@@ -97,7 +97,7 @@ assert.equal(countItem(w.bag, 'herb'), got[0].count);
 assert.deepEqual(w.bag.trip, { herb: got[0].count });
 assert.deepEqual(eventsOf(events, 'granted'), [{ type: 'granted', reward: { items: [{ item: 'herb', count: got[0].count }] } }], 'it pays out through grant');
 assert.deepEqual(eventsOf(events, 'interact').map(e => e.use), ['gather']);
-assert.ok(asciiMap(w).includes(',') && describe(w).includes(`bag herb ${got[0].count}`));
+assert.ok(asciiMap(w).includes(',') && describe(w).includes(`herb ${got[0].count}`));
 
 // a picked spot gives nothing more until its days have passed
 assert.ok(!ripe(w, 'forest', herb1));

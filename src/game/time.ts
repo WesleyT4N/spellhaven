@@ -11,6 +11,7 @@ import { areaOf } from './areas';
 import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
+import { nightAhead } from './defense';
 import { REACH, REACH_RADIUS, type World } from './world';
 
 export interface TimeState {
@@ -80,15 +81,19 @@ export function nearBed(world: World): boolean {
 /** Called once per step by stepWorld, before every other system. */
 export function stepTime(world: World, intent: Intent, events: GameEvent[]): void {
   const t = world.time;
-  if (intent.sleep && nearBed(world)) { endDay(world, events, 'slept'); return; }
+  // no sleeping through a defense night: the bed says no until the night is over (defense.ts ends that day itself)
+  if (intent.sleep && nearBed(world) && !nightAhead(world)) { endDay(world, events, 'slept'); return; }
   if (++t.tick < STEPS_PER_MINUTE) return;
   t.tick = 0;
   t.minutes++;
   if (t.minutes >= DAY_END) endDay(world, events, 'passed-out');
 }
 
-/** The night passes: close the day, then start the next one with the mage at home. */
-function endDay(world: World, events: GameEvent[], reason: 'slept' | 'passed-out'): void {
+/**
+ * The night passes: close the day, then start the next one with the mage at home. The defense night ends its day
+ * through here too ('defended' or 'overrun'), and he wakes as if he had slept.
+ */
+export function endDay(world: World, events: GameEvent[], reason: 'slept' | 'passed-out' | 'defended' | 'overrun'): void {
   const t = world.time, m = world.mage, p = world.progress;
   events.push({ type: 'day-ended', day: t.day, reason, minutes: t.minutes, gold: p.gold - t.dawnGold, xp: p.xp - t.dawnXp });
 
@@ -106,7 +111,7 @@ function endDay(world: World, events: GameEvent[], reason: 'slept' | 'passed-out
   const spot = freeSpot(world, home.start.x, home.start.y);
   m.x = spot.x; m.y = spot.y;
   m.dir = 'south'; m.state = 'idle'; m.t = 0; m.casting = null; m.castSteps = 0;
-  m.vx = 0; m.vy = 0; m.dodgeCd = 0;
+  m.vx = 0; m.vy = 0; m.dodgeCd = 0; m.castQueued = false; m.using = null;
   m.hp = m.maxHp;
   m.mana = t.late ? Math.floor(m.maxMana / 2) : m.maxMana;
   world.spells.shots = [];

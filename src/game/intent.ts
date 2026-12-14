@@ -4,12 +4,15 @@
 export interface Intent {
   /** Walk direction: each axis is -1, 0 or 1 (screen axes: +x east, +y south). */
   x: number; y: number;
-  /** Cast was pressed this step. */
+  /** The action key was pressed this step. With the staff in hand it casts; with a defense in hand it sets it
+   *  down; with food or a potion in hand he eats or drinks it (hotbar.ts). */
   cast: boolean;
   /** Dodge (the quick dodge step) was pressed this step. */
   dodge: boolean;
   /** A rune slot pressed this step (0 to 3), or null. It adds that rune to the combination (runes.ts). */
   rune: number | null;
+  /** Aim lock was pressed this step: lock onto a foe, or let go of the one he is locked onto (mage.ts). */
+  lock: boolean;
   /** Interact (talk, use, pick up) was pressed this step. */
   interact: boolean;
   /** A quick-item slot pressed this step (0 or 1), or null: the mage eats or drinks what is in that slot (consume.ts). */
@@ -24,6 +27,10 @@ export interface Intent {
    * The play scene sets it for one step once the player has chosen; tower.ts checks it and carries it out.
    */
   act?: Act;
+  /** Take this hotbar slot in hand (0 to BAR_SLOTS - 1). Left out on most steps. */
+  hold?: number;
+  /** Take the next (1) or the last (-1) filled hotbar slot in hand. */
+  cycle?: 1 | -1;
   /** A request id the mage takes this step (chosen on the request board). Left out on most steps. */
   take?: string;
 }
@@ -36,7 +43,13 @@ export type Act =
   | { kind: 'brew'; recipe: string }
   | { kind: 'collect' }
   | { kind: 'use'; item: string }
-  | { kind: 'quick'; slot: number; item: string };
+  | { kind: 'quick'; slot: number; item: string }
+  // put an item on the hotbar, or take it off if it is there
+  | { kind: 'bar'; item: string }
+  // defense night (stream I): make a defense from its materials, set one down in front of the mage, or take back the nearest one
+  | { kind: 'make'; ward: string }
+  | { kind: 'place'; ward: string }
+  | { kind: 'lift' };
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */
-export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, rune: null, interact: false, quick: null, saved: false });
+export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, lock: false, rune: null, interact: false, quick: null, saved: false });

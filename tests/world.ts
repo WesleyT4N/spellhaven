@@ -78,7 +78,7 @@ const bag = newBag();
 addItem(bag, 'herb', 3);
 assert.ok(!removeItem(bag, 'herb', 4) && countItem(bag, 'herb') === 3);
 assert.ok(removeItem(bag, 'herb', 3));
-assert.deepEqual(bag.items, {});
+assert.deepEqual(bag.items, { staff: 1 }, 'a new bag holds only the staff');
 
 // overlays: the top one gets the input, and closing it uncovers the one below
 const log: string[] = [];

@@ -50,6 +50,7 @@ export function stepTower(world: World, intent: Intent, events: GameEvent[]): vo
     else if (act.kind === 'collect') collectBrew(world, events);
     else if (act.kind === 'use') beginUse(world, events, act.item);
     else if (act.kind === 'quick') setQuick(world, events, act.slot, act.item);
+    // 'bar' is hotbar.ts's, and 'make', 'place' and 'lift' are defense.ts's
   }
   fillQuick(world);
   if (intent.quick !== null) {

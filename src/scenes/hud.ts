@@ -4,21 +4,38 @@ import { moveAxis, stick, touchActive } from '../engine/input';
 import { RUNES, type RuneRow } from '../game/data/runes';
 import { MAX_RUNES, spellFor } from '../game/data/spells';
 import { brewLeft } from '../game/alchemy';
-import { countItem } from '../game/bag';
+import { BAR_SLOTS, countItem, holdingStaff } from '../game/bag';
+import { heldAction } from '../game/hotbar';
 import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
 import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { assetImage } from '../engine/assets';
 import { drawTracker, drawTrackerText } from './requestView';
-import { hintFor, walkHint, type ActionId } from './settings';
+import { hintFor, walkHint, type ActionId, slotKeyFree } from './settings';
 import { isPushed, touchButtons, type TouchButton } from './touch';
 import { bar, icon, kit, kitSprite, label, panel } from './ui';
 
-/** Where the rune bar sits: four slots, bottom middle. */
+/** Where the hotbar sits: bottom middle, under the rune bar. With touch buttons on screen one button stands in for it (touch.ts). */
+const BAR = 30, BAR_GAP = 3, BAR_Y = H - 38;
+const barX = (i: number): number => Math.round(view.w / 2) - Math.floor((BAR_SLOTS * (BAR + BAR_GAP) - BAR_GAP) / 2) + i * (BAR + BAR_GAP);
+/** Which hotbar slot a point of the screen is on, or null. controls.ts uses it so a click takes that slot in hand. */
+export function hotbarSlotAt(p: { x: number; y: number }): number | null {
+  for (let i = 0; i < BAR_SLOTS; i++) if (p.x >= barX(i) && p.x < barX(i) + BAR && p.y >= BAR_Y && p.y < BAR_Y + BAR) return i;
+  return null;
+}
+/** An item's icon at twice its size, centred in a box. */
+function itemIcon(c: Ctx, name: string, x: number, y: number, size: number): void {
+  const img = assetImage(kitSprite(name));
+  if (img) c.drawImage(img, Math.round(x + size / 2 - img.width), Math.round(y + size / 2 - img.height), img.width * 2, img.height * 2);
+}
+/** What the action button says for the item in hand. */
+const ACTION_NAME = { cast: 'Cast', place: 'Place', eat: 'Eat', drink: 'Drink' } as const;
+
+/** Where the rune bar sits: four slots, bottom middle, above the hotbar. It shows while the staff is in hand. */
 const SLOT_GAP = 40;
 const slotX = (i: number): number => Math.round(view.w / 2) - (RUNES.length * SLOT_GAP - 6) / 2 + i * SLOT_GAP;
-const SLOT_Y = H - 62;
+const SLOT_Y = H - 80;
 /** Which rune slot a point of the screen is on (0 to 3), or null. controls.ts uses it so a tap or click presses a rune. */
 export function runeSlotAt(p: { x: number; y: number }): number | null {
   const i = RUNES.findIndex((_, k) => p.x >= slotX(k) && p.x < slotX(k) + 34 && p.y >= SLOT_Y && p.y < SLOT_Y + 34);
@@ -67,21 +84,21 @@ function drawPurseText(c: Ctx, world: World): void {
   if (left !== null) label(c, left > 0 ? hoursText(left) : 'Ready', 60, 93, { align: 'right', color: left > 0 ? 'text' : 'good' });
 }
 
-/** The menu buttons, bottom right with a keyboard: the symbol of each menu and the key that opens it. They are
- *  the same three sprites the touch controls use for their menu buttons. The keys written here are the player's own (settings.ts). */
+/** The menu buttons, with a keyboard: a column of small round buttons bottom right, each the symbol of a menu with
+ *  the key that opens it on a keycap to its left. The keys written here are the player's own (settings.ts). */
 const MENU_KEYS: ReadonlyArray<{ sprite: string; key: () => string }> = [
-  { sprite: 'touch_book', key: () => hintFor('grimoire') }, { sprite: 'touch_bag', key: () => hintFor('bag') },
-  { sprite: 'touch_requests', key: () => hintFor('requests') }, { sprite: 'touch_pause', key: () => 'Esc' },
+  { sprite: 'menu_book', key: () => hintFor('grimoire') }, { sprite: 'menu_bag', key: () => hintFor('bag') },
+  { sprite: 'menu_requests', key: () => hintFor('requests') }, { sprite: 'menu_pause', key: () => 'Esc' },
 ];
-const MENU_GAP = 40;
-const menuX = (i: number): number => view.w - 10 - 31 - (MENU_KEYS.length - 1 - i) * MENU_GAP;
-const MENU_Y = H - 56;
+const MENU_GAP = 26, MENU_W = 21;
+const menuX = (): number => view.w - 8 - MENU_W;
+const menuY = (i: number): number => H - 6 - (MENU_KEYS.length - i) * MENU_GAP;
 const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ? 24 : 14);
-/** The play keys, bottom left with a keyboard: walk, cast, dodge and use. They are hints and not menus, so
+/** The play keys, bottom left with a keyboard: walk, cast, dodge, aim lock and use. They are hints and not menus, so
  *  they are quieter than the menu buttons: a column of small bare glyphs, each with its key written to the right with no keycap round it, faded. */
 const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: () => string }> = [
   { sprite: 'key_walk', key: walkHint }, { sprite: 'key_cast', key: () => hintFor('cast') }, { sprite: 'key_dodge', key: () => hintFor('dodge') },
-  { sprite: 'key_use', key: () => hintFor('interact') },
+  { sprite: 'key_lock', key: () => hintFor('lock') }, { sprite: 'key_use', key: () => hintFor('interact') },
 ];
 const PLAY_GAP = 13, PLAY_ALPHA = 0.7, PLAY_X = 8;
 /** The top of a play key's row: the last row sits at the bottom of the screen. */
@@ -94,11 +111,19 @@ function drawTouchButton(c: Ctx, world: World, b: TouchButton): void {
   const s = world.spells;
   const rune = b.id.startsWith('rune') ? RUNES[Number(b.id.slice(4))] : undefined;
   if (b.id.startsWith('rune') && !rune) return;
+  const staff = holdingStaff(world);
   const known = !rune || runeKnown(world, rune);
   const loaded = rune !== undefined && s.combo.includes(rune.id);
   const down = isPushed(b.id) ? 2 : 0;
-  icon(c, !known ? 'touch_rune_locked' : loaded ? 'touch_rune_on' : b.sprite, b.x - b.r, b.y - b.r + down);
-  if (rune && known) {
+  // the aim lock button is lit while he is locked onto something
+  const sprite = b.id === 'lock' && world.mage.lock !== null ? 'touch_lock_on' : b.sprite;
+  // without the staff in hand the runes are out of reach: their buttons go dark
+  icon(c, !known || (rune && !staff) ? 'touch_rune_locked' : loaded ? 'touch_rune_on' : sprite, b.x - b.r, b.y - b.r + down);
+  if (b.id === 'hold') {
+    const row = itemRow(world.bag.bar[world.bag.held] ?? '');
+    if (row) itemIcon(c, row.icon, b.x - b.r, b.y - b.r + down, b.r * 2);
+  }
+  if (rune && known && staff) {
     const g = kit()?.sprites[`${rune.icon}_glyph2`];
     if (g) icon(c, `${rune.icon}_glyph2`, b.x - Math.floor(g.w / 2) + 1, b.y - Math.floor(g.h / 2) + down);
   }
@@ -116,7 +141,17 @@ export function drawHud(c: Ctx, world: World): void {
 
   // the rune bar, bottom middle: one slot per rune key, ringed while it is in the combination; a rune not yet
   // unlocked shows an empty stone. With touch buttons on screen the rune buttons take its place.
+  const staff = holdingStaff(world);
   if (!touch) {
+    // the hotbar, under it: the slot in hand is ringed
+    world.bag.bar.forEach((id, i) => {
+      const x = barX(i), row = id ? itemRow(id) : undefined;
+      if (i === world.bag.held) panel(c, 'select_ring_30', { x: x - 2, y: BAR_Y - 2, w: BAR + 4, h: BAR + 4 });
+      panel(c, 'slot_34', { x, y: BAR_Y, w: BAR, h: BAR });
+      if (row) itemIcon(c, row.icon, x, BAR_Y, BAR);
+    });
+  }
+  if (!touch && staff) {
     RUNES.forEach((rune, i) => {
       const x = slotX(i);
       if (s.combo.includes(rune.id)) panel(c, 'select_ring_30', { x: x - 2, y: SLOT_Y - 2, w: 38, h: 38 });
@@ -126,16 +161,16 @@ export function drawHud(c: Ctx, world: World): void {
     });
   }
   // the combination so far, above the bar, in the order pressed
-  for (let k = 0; k < MAX_RUNES; k++) {
+  for (let k = 0; staff && k < MAX_RUNES; k++) {
     const rune = runeOf(s.combo[k]);
     icon(c, rune ? `${rune.icon}_20` : 'rune_empty_20', Math.round(view.w / 2) - 21 + k * 22, comboY(touch));
   }
 
   if (!touch) {
     MENU_KEYS.forEach((m, i) => {
-      const x = menuX(i), w = keycapW(m.key());
-      icon(c, m.sprite, x, MENU_Y);
-      panel(c, 'keycap', { x: x + 15 - w / 2, y: MENU_Y + 34, w, h: 12 });
+      const w = keycapW(m.key());
+      icon(c, m.sprite, menuX(), menuY(i));
+      panel(c, 'keycap', { x: menuX() - 3 - w, y: menuY(i) + 5, w, h: 12 });
     });
     c.globalAlpha = PLAY_ALPHA;
     PLAY_KEYS.forEach((k, i) => icon(c, k.sprite, PLAY_X, playY(i)));
@@ -158,20 +193,32 @@ export function drawHudText(c: Ctx, world: World): void {
   const s = world.spells, spell = spellFor(s.combo), touch = touchActive();
   drawPurseText(c, world); // H
   drawTrackerText(c, world);
-  if (spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, view.w / 2, comboY(touch) - 5, { align: 'center', outline: true });
+  const staff = holdingStaff(world), act = heldAction(world);
+  if (staff && spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, view.w / 2, comboY(touch) - 5, { align: 'center', outline: true });
   if (touch) {
     // name the buttons that are not a picture of what they do
     for (const b of touchButtons()) {
       const down = isPushed(b.id) ? 2 : 0;
-      if (b.id === 'cast') label(c, 'Cast', b.x, b.y + 5 + down, { align: 'center', outline: true });
+      if (b.id === 'cast') label(c, act ? ACTION_NAME[act] : '', b.x, b.y + 5 + down, { align: 'center', outline: true });
       else if (b.id === 'dodge') label(c, 'Dodge', b.x, b.y + 5 + down, { align: 'center', outline: true });
       else if (b.id === 'use') label(c, 'Use', b.x, b.y + 5 + down, { align: 'center', outline: true });
     }
     return;
   }
+  // the hotbar: how many of each, each slot's number key, the keys that step along it, and what is in hand when it is not the staff
+  world.bag.bar.forEach((id, i) => {
+    if (id && itemRow(id)?.hold !== 'staff') label(c, String(countItem(world.bag, id)), barX(i) + BAR - 3, BAR_Y + BAR - 3, { align: 'right', outline: true });
+  });
+  c.globalAlpha = PLAY_ALPHA;
+  for (let i = 0; i < BAR_SLOTS; i++) if (slotKeyFree(i)) label(c, String(i + 1), barX(i) + 3, BAR_Y + 10, { size: 12, outline: true });
+  label(c, hintFor('barLast'), barX(0) - 6, BAR_Y + 19, { size: 12, align: 'right', outline: true });
+  label(c, hintFor('barNext'), barX(BAR_SLOTS - 1) + BAR + 6, BAR_Y + 19, { size: 12, outline: true });
+  c.globalAlpha = 1;
+  const held = itemRow(world.bag.bar[world.bag.held] ?? '');
+  if (held && act && !staff) label(c, `${held.name}  (${hintFor('cast')}: ${ACTION_NAME[act].toLowerCase()})`, view.w / 2, BAR_Y - 8, { align: 'center', outline: true });
   // the rune keys, and the key on each menu button's keycap
-  RUNES.forEach((_, i) => label(c, hintFor(`rune${i}` as ActionId), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
-  MENU_KEYS.forEach((m, i) => label(c, m.key(), menuX(i) + 15.5, MENU_Y + 43, { size: 12, align: 'center' }));
+  if (staff) RUNES.forEach((_, i) => label(c, hintFor(`rune${i}` as ActionId), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
+  MENU_KEYS.forEach((m, i) => label(c, m.key(), menuX() - 3 - keycapW(m.key()) / 2 + 0.5, menuY(i) + 14, { size: 12, align: 'center' }));
   c.globalAlpha = PLAY_ALPHA;
   PLAY_KEYS.forEach((k, i) => label(c, k.key(), PLAY_X + 15, playY(i) + 9, { size: 12, outline: true }));
   c.globalAlpha = 1;

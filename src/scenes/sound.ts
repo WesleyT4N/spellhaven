@@ -10,10 +10,12 @@ import { itemRow } from '../game/data/items';
 import soundTable from '../../assets/audio/sounds.json';
 import { isMuted, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
 import { SPELLS } from '../game/data/spells';
+import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
 import type { UiInput } from './controls';
+import { feelPress } from './menuFeel';
 import { settings } from './settings';
 
 /** Hand the player's volumes (settings.ts) to the audio engine. Called at boot and whenever the options menu changes one. */
@@ -55,6 +57,16 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'request-taken': out.add('request-new'); break;
       case 'request-done': out.add('request-done'); break;
       case 'request-failed': if (e.reason === 'spoiled') out.add('request-spoiled'); break;
+      // the defense night (stream I)
+      case 'defense-placed': out.add('ward-set'); break;
+      case 'defense-lifted': out.add('pickup'); break;
+      case 'defense-fired': out.add(e.ward === 'trap' ? 'impact-fire' : 'ward-pulse'); break;
+      case 'bell-rang': out.add('bell'); break;
+      case 'night-started': out.add('bell'); break;
+      case 'wave-started': out.add('wave-horn'); break;
+      case 'barrier-raised': out.add('barrier-rise'); break;
+      case 'barrier-broken': out.add('barrier-break'); break;
+      case 'night-ended': out.add(e.result === 'won' ? 'night-won' : 'night-lost'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');
@@ -79,6 +91,7 @@ const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest' };
 
 /** The track for where and when the mage is. */
 export function musicFor(world: World): MusicName {
+  if (nightOn(world)) return 'defense-night';
   const here = AREA_MUSIC[world.mage.area];
   if (here) return here;
   const m = world.time.minutes;
@@ -88,13 +101,33 @@ export function musicFor(world: World): MusicName {
 /** The title screen's own track: the game is not running there, so no World picks it. */
 export const TITLE_MUSIC: MusicName = 'title';
 
-/** One step of the title screen: its music, and a sound when the menu moves or a button is chosen. */
-export function titleSounds(moved: boolean, chosen: boolean): void {
+/** What a menu did with a step's input: it closed, it opened another menu on top, or it is still the one open. */
+export type MenuChange = 'closed' | 'opened' | 'open';
+
+/**
+ * The sound for a step spent in a menu. Leaving has its two sounds and a menu opening on top has its own; in a
+ * menu that stays open, choosing something (confirm, or a tap) is the select sound and moving the cursor the tick.
+ */
+export function menuSound(ui: UiInput, change: MenuChange): SoundName | null {
+  if (change === 'closed') return ui.cancel ? 'ui-close' : 'ui-confirm';
+  if (change === 'opened') return 'ui-open';
+  if (ui.confirm || ui.tap) return 'ui-select';
+  return ui.up || ui.down || ui.left || ui.right ? 'ui-move' : null;
+}
+
+/** Play a menu step's sound, and dip the highlight when something was chosen (menuFeel.ts). */
+function menuStep(ui: UiInput, change: MenuChange): void {
+  const name = menuSound(ui, change);
+  if (name) playSound(SOUNDS[name].file, { volume: SOUNDS[name].volume, rate: SOUNDS[name].rate ?? 1 });
+  if (name === 'ui-select') feelPress();
+}
+
+/** One step of the title screen: its music, and the menu sounds for what its menu (or the options over it) did. */
+export function titleSounds(ui: UiInput, change: MenuChange): void {
   const row = MUSIC[TITLE_MUSIC];
   playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
   setMusicDuck(1);
-  const name: SoundName | null = chosen ? 'ui-confirm' : moved ? 'ui-move' : null;
-  if (name) playSound(SOUNDS[name].file, { volume: SOUNDS[name].volume, rate: SOUNDS[name].rate ?? 1 });
+  menuStep(ui, change);
 }
 
 /** How far the music drops while a menu is open. */
@@ -116,10 +149,9 @@ export class SoundDirector {
     this.music(world, false);
   }
 
-  /** A step spent in a menu: `closed` when the top overlay closed on this input. */
-  inMenu(world: World, ui: UiInput, closed: boolean): void {
-    if (closed) this.play(ui.cancel ? 'ui-close' : 'ui-confirm');
-    else if (ui.up || ui.down || ui.left || ui.right) this.play('ui-move');
+  /** A step spent in a menu: whether the top overlay closed on this input, or opened another on top. */
+  inMenu(world: World, ui: UiInput, closed: boolean, opened = false): void {
+    menuStep(ui, closed ? 'closed' : opened ? 'opened' : 'open');
     this.music(world, !closed);
   }
 

@@ -12,6 +12,7 @@ import { moveActor } from './area';
 import { AREAS } from './areas';
 import { STEP_HZ } from './clock';
 import { monsterRow, MONSTERS, type MonsterRow } from './data/monsters';
+import { feetDist, marchOn } from './defense';
 import { landEffect } from './effects';
 import type { GameEvent } from './events';
 import { newHitFeel, noteHits, type HitFeelState } from './hitFeel';
@@ -34,6 +35,17 @@ export interface Brain {
   struck: boolean;
   /** Knockback still to play out, in pixels per step. */
   kx: number; ky: number;
+  /**
+   * A monster of the defense night: it has no home to guard. With nobody to fight it asks defense.ts where to
+   * walk (toward the inn's door) and what to break on the way.
+   */
+  march?: boolean;
+  /** How close it must get to its target before it winds up, when that is not its usual range (a door, a barrier). */
+  reach?: number;
+  /** Steps left of walking slowly (a slowing ward). */
+  slow?: number;
+  /** Steps in a row a marching monster has failed to get nearer its target, and steps left of ignoring people after giving up. */
+  stuck?: number; blind?: number;
 }
 
 /** A spitter's glob in the air. It flies from (x0, y0) to (tx, ty) in `steps` steps and hurts what stands there. */
@@ -69,9 +81,15 @@ export const MONSTER = {
   keepAway: 70, spitSpeed: 170, spitMinSteps: 20, spitMaxSteps: 70,
   /** Pixels per step a hit shoves a monster, by tier, and how much of that is left each step after. */
   shove: [0.8, 2, 3.2, 3.2], shoveKeep: 0.8,
+  /** A slowed monster walks at this share of its speed. */
+  slowed: 0.45,
+  /** A marching monster that cannot reach somebody for this many steps gives up on them for a while. */
+  giveUp: 50, blind: 150,
 } as const;
 
-const FEET = { halfW: 9, halfD: 4 };
+/** The ground a monster stands on and blocks. What spells land on is the bigger `MONSTER_BODY` in actors.ts. */
+export const MONSTER_FEET = { halfW: 9, halfD: 4 };
+const FEET = MONSTER_FEET;
 
 /** Put a monster into an area. Returns its actor. */
 export function spawnMonster(world: World, area: string, row: string, id: string, x: number, y: number): Actor {
@@ -108,6 +126,20 @@ function walkTo(world: World, a: Actor, x: number, y: number, speed: number): bo
   return moveActor(areaHere(world), actorsHere(world), a, (dx / d) * s, (dy / d) * s);
 }
 
+/** The point of a target to go for: an actor's own spot, or the nearest point of something wide (a barrier, the inn's door). */
+function spotOn(a: Actor, target: Actor): { x: number; y: number } {
+  if (target.kind !== 'obstacle') return target;
+  return { x: Math.max(target.x - target.feet.halfW, Math.min(target.x + target.feet.halfW, a.x)), y: Math.max(target.y - target.feet.halfD, Math.min(target.y + target.feet.halfD, a.y)) };
+}
+
+/** Blocked on the way somewhere: try a step to one side of it, the side chosen by the monster's id so a crowd spreads out. */
+function sidestep(world: World, a: Actor, dx: number, dy: number, speed: number): boolean {
+  const d = Math.hypot(dx, dy);
+  if (d < 1e-6) return false;
+  const side = a.id.charCodeAt(a.id.length - 1) % 2 ? 1 : -1, s = speed / STEP_HZ;
+  return moveActor(areaHere(world), actorsHere(world), a, (-dy / d) * s * side, (dx / d) * s * side);
+}
+
 /** The nearest living actor on the other side within `reach` pixels of a point. */
 function nearestFoe(world: World, team: Team, p: { x: number; y: number }, reach: number): Actor | null {
   let best: Actor | null = null, bestD = reach;
@@ -122,7 +154,8 @@ function nearestFoe(world: World, team: Team, p: { x: number; y: number }, reach
 function strikeAt(world: World, events: GameEvent[], source: { id: string; team: Team }, row: MonsterRow, x: number, y: number, radius: number): number {
   let n = 0;
   for (const o of actorsHere(world)) {
-    if (o.team === source.team || !alive(o) || dist(o, { x, y }) > radius) continue;
+    // something wide (a barrier) is hit anywhere along it, not only at its middle
+    if (o.team === source.team || !alive(o) || (o.kind === 'obstacle' ? feetDist({ x, y }, o) : dist(o, { x, y })) > radius) continue;
     landEffect(world, events, { tag: row.tag, damage: row.damage }, source, { kind: 'actor', id: o.id }, o.x, o.y);
     n++;
   }
@@ -142,6 +175,8 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
     if (!alive(a)) continue;
     const b = s.brains[a.id] ??= { area, home: { x: a.x, y: a.y }, target: null, aim: { x: 0, y: 0 }, struck: false, kx: 0, ky: 0 };
     a.t++;
+    if (b.slow) b.slow--;
+    if (b.blind) b.blind--;
     if (b.kx || b.ky) {
       moveActor(areaHere(world), actorsHere(world), a, b.kx, b.ky);
       b.kx *= MONSTER.shoveKeep; b.ky *= MONSTER.shoveKeep;
@@ -174,28 +209,50 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
 /** One monster's turn: follow its state machine. */
 function think(world: World, events: GameEvent[], a: Actor, b: Brain, row: MonsterRow): void {
   let target = b.target ? actorsHere(world).find(o => o.id === b.target && alive(o)) ?? null : null;
-  if (target && (dist(target, b.home) > MONSTER.leash || dist(target, a) > row.notice * MONSTER.loseAt)) target = null;
-  if (!target && b.target) { b.target = null; if (a.state === 'approach' || a.state === 'notice') setState(a, 'idle'); }
+  // a marching monster has no home to be led away from: it drops someone who gets away, and never a door or a barrier
+  if (target && !b.march && (dist(target, b.home) > MONSTER.leash || dist(target, a) > row.notice * MONSTER.loseAt)) target = null;
+  if (target && b.march && target.kind !== 'obstacle' && dist(target, a) > row.notice) target = null;
+  if (!target && b.target) { b.target = null; delete b.reach; b.stuck = 0; if (a.state === 'approach' || a.state === 'notice') setState(a, 'idle'); }
   const state = a.state as MonsterState;
+  const speed = row.speed * (b.slow ? MONSTER.slowed : 1);
 
-  if (state === 'idle') {
+  if (state === 'idle' && b.march) {
+    const next = marchOn(world, a, row, (b.blind ?? 0) > 0);
+    if (!next) return;
+    if ('to' in next) {
+      // somebody in the way (another monster, mostly): step round them
+      if (!walkTo(world, a, next.to.x, next.to.y, speed)) sidestep(world, a, next.to.x - a.x, next.to.y - a.y, speed);
+      return;
+    }
+    b.target = next.foe.id; b.stuck = 0;
+    if (next.reach === undefined) delete b.reach; else b.reach = next.reach;
+    const at = spotOn(a, next.foe);
+    face(a, at.x - a.x, at.y - a.y);
+    // a person gets the "!" first; a door or a barrier is just walked up to
+    if (next.foe.kind === 'obstacle') setState(a, 'approach');
+    else { setState(a, 'notice'); events.push({ type: 'monster-noticed', actor: a.id, row: a.row, x: a.x, y: a.y }); }
+  } else if (state === 'idle') {
     const foe = nearestFoe(world, a.team, a, row.notice);
     if (foe && dist(foe, b.home) <= MONSTER.leash) {
       b.target = foe.id;
       face(a, foe.x - a.x, foe.y - a.y);
       setState(a, 'notice');
       events.push({ type: 'monster-noticed', actor: a.id, row: a.row, x: a.x, y: a.y });
-    } else if (dist(a, b.home) > 2) walkTo(world, a, b.home.x, b.home.y, row.speed * MONSTER.homeSpeed);
+    } else if (dist(a, b.home) > 2) walkTo(world, a, b.home.x, b.home.y, speed * MONSTER.homeSpeed);
   } else if (state === 'notice') {
     if (target) face(a, target.x - a.x, target.y - a.y);
     if (a.t >= MONSTER.notice) setState(a, 'approach');
   } else if (state === 'approach') {
     if (!target) return;
-    const d = dist(a, target);
+    const at = spotOn(a, target), d = dist(a, at);
     // a spitter with its target too close backs off first, and only spits from there if it is cornered
-    if (row.behavior === 'spitter' && d < MONSTER.keepAway && walkTo(world, a, a.x - (target.x - a.x), a.y - (target.y - a.y), row.speed)) return;
-    if (d <= row.range) windUp(events, a, b, row, target);
-    else walkTo(world, a, target.x, target.y, row.speed);
+    if (row.behavior === 'spitter' && d < MONSTER.keepAway && walkTo(world, a, a.x - (at.x - a.x), a.y - (at.y - a.y), speed)) return;
+    if (d <= (b.reach ?? row.range)) windUp(events, a, b, row, at);
+    else if (!walkTo(world, a, at.x, at.y, speed) && b.march) {
+      sidestep(world, a, at.x - a.x, at.y - a.y, speed);
+      // a marching monster that cannot get at somebody (a wall between them) gives up and goes on to the inn
+      if ((b.stuck = (b.stuck ?? 0) + 1) > MONSTER.giveUp && target.kind !== 'obstacle') { b.target = null; b.stuck = 0; b.blind = MONSTER.blind; setState(a, 'idle'); }
+    } else b.stuck = 0;
   } else if (state === 'windup') {
     if (a.t >= row.windup) {
       setState(a, 'strike');
@@ -204,14 +261,21 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, row: Monst
     }
   } else if (state === 'strike') {
     strike(world, events, a, b, row);
-    if (a.t >= row.strike) setState(a, 'recover');
+    if (a.t >= row.strike) {
+      // a dash at the inn's door or a barrier that others stood in the way of still lands: a crowd at the door all push on it
+      if (row.behavior === 'chaser' && !b.struck && b.reach !== undefined && target?.kind === 'obstacle') {
+        const at = spotOn(a, target);
+        if (dist(a, at) <= b.reach) strikeAt(world, events, { id: a.id, team: a.team }, row, at.x, at.y, 1);
+      }
+      setState(a, 'recover');
+    }
   } else if (state === 'recover') {
     if (a.t >= row.recover) setState(a, target ? 'approach' : 'idle');
   } else if (a.t >= MONSTER.stagger) setState(a, target ? 'approach' : 'idle');
 }
 
 /** Stop and fix where the hit will land. From here the monster is committed until the strike is over. */
-function windUp(events: GameEvent[], a: Actor, b: Brain, row: MonsterRow, target: Actor): void {
+function windUp(events: GameEvent[], a: Actor, b: Brain, row: MonsterRow, target: { x: number; y: number }): void {
   const dx = target.x - a.x, dy = target.y - a.y, d = Math.hypot(dx, dy) || 1;
   face(a, dx, dy);
   if (row.behavior === 'chaser') b.aim = { x: dx / d, y: dy / d };

@@ -8,7 +8,7 @@ import { touchActive } from '../../engine/input';
 import type { UiInput } from '../controls';
 import { applyVolumes } from '../sound';
 import { ACTIONS, VOLUMES, hintFor, rebind, resetKeys, setVolume, settings, type ActionId, type VolumeId } from '../settings';
-import { inRect, kitSprite, label, panel, type Rect } from '../ui';
+import { highlight, inRect, kitSprite, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 
 type Item =
@@ -16,13 +16,13 @@ type Item =
   | { kind: 'key'; id: ActionId; name: string; rect: Rect }
   | { kind: 'reset' | 'back'; rect: Rect };
 
-const W = 440, ROW = 19, KEY_ROWS = Math.ceil(ACTIONS.length / 2);
+const W = 440, ROW = 17, KEY_ROWS = Math.ceil(ACTIONS.length / 2);
 /** The slider of a volume row, from the row's left edge. */
 const SLIDER_X = 150, SLIDER_W = 180;
 
 /** Where everything in the menu sits. `keys` is false on a touch screen. */
 export function optionsLayout(keys: boolean): { box: Rect; items: Item[] } {
-  const h = keys ? 334 : 150;
+  const h = keys ? 163 + KEY_ROWS * ROW : 150;
   const box = { x: Math.round(view.w / 2) - W / 2, y: Math.round((H - h) / 2), w: W, h };
   const items: Item[] = VOLUMES.map((v, i) => ({ kind: 'volume', id: v.id, name: v.name, rect: { x: box.x + 20, y: box.y + 44 + i * 20, w: W - 40, h: 18 } }));
   let y = box.y + 44 + VOLUMES.length * 20 + 8;
@@ -112,13 +112,13 @@ export class OptionsOverlay implements Overlay {
     items.forEach((it, i) => {
       const r = it.rect, on = i === this.index;
       if (it.kind === 'volume') {
-        if (on) panel(c, 'panel_parchment_flat', r);
+        if (on) highlight(c, 'panel_parchment_flat', r);
         panel(c, 'bar_frame_10', { x: r.x + SLIDER_X, y: r.y + 4, w: SLIDER_W, h: 10 });
         const w = Math.round((SLIDER_W - 4) * settings().volume[it.id]);
         const fill = assetImage(kitSprite('bar_fill_good_6'));
         if (fill && w > 0) c.drawImage(fill, 0, 0, 4, 6, r.x + SLIDER_X + 2, r.y + 6, w, 6);
       } else if (it.kind === 'key') {
-        if (on) panel(c, 'panel_parchment_flat', r);
+        if (on) highlight(c, 'panel_parchment_flat', r);
         panel(c, 'keycap', { x: r.x + r.w - 50, y: r.y + 3, w: 44, h: 12 });
       } else panel(c, on ? 'button_primary' : 'button_secondary', r);
     });
