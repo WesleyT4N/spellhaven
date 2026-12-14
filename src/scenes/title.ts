@@ -1,6 +1,6 @@
 // The title screen: the first scene. It offers Continue when there is a save, and a new game, over the town at
-// night: the camera drifts along the road, the windows glow, chimneys smoke, fireflies wander, and the sign sways
-// and twinkles. The town behind is a
+// night: the camera drifts along the road, the windows glow, chimneys smoke, fireflies wander, and the logo
+// twinkles. The town behind is a
 // World of its own that is never stepped, so nothing in it moves and it makes no sound. The title has its own
 // music (the `title` track), and its menu makes the menu sounds.
 import { assetImage } from '../engine/assets';
@@ -18,7 +18,7 @@ import { setScene, type Scene } from './scene';
 import { titleSounds } from './sound';
 import { label, type Rect } from './ui';
 
-const LOGO = 'ui/title/logo.png', SHINE = 'ui/title/shine.png', SPARKLE = 'ui/title/sparkle.png', SMOKE = 'ui/title/smoke.png';
+const LOGO = 'ui/title/logo.png', SPARKLE_BLUE = 'ui/title/sparkle-blue.png', SHINE = 'ui/title/shine.png', SPARKLE = 'ui/title/sparkle.png', SMOKE = 'ui/title/smoke.png';
 /** The smoke sheet: four 12px frames of a puff, thinning out. */
 const PUFF = 12, PUFF_STEPS = 200, PUFF_EVERY = 66;
 /** The sparkle sheet: four frames of an 11px star, small to big and back. */
@@ -28,8 +28,13 @@ const NIGHT = 21.25 * 60;
 /** Steps the camera takes to drift along the town and back. */
 const DRIFT_STEPS = 60 * 80;
 const FIREFLIES = 18;
-/** Where the logo twinkles, from its top-left corner. */
-const TWINKLES: Array<[x: number, y: number]> = [[284, 50], [34, 56], [394, 60], [150, 48], [210, 44], [96, 96], [330, 100], [28, 150], [398, 150], [214, 160]];
+/** Spots around the logo where a sparkle can appear, from its top-left corner. */
+const SPARKLE_SPOTS: Array<[x: number, y: number]> = [
+  [4, 6], [40, 0], [70, 14], [110, 20], [160, 16], [214, 18], [250, 30], [252, 112], [200, 116], [150, 118],
+  [100, 114], [66, 122], [2, 70], [4, 118], [128, 8], [236, 6],
+];
+/** Sparkles twinkling around the logo at once, and the steps one takes to open and close. */
+const LOGO_SPARKLES = 5, SPARKLE_STEPS = 40;
 
 export class TitleScene implements Scene {
   /** The town drawn behind the menu. Not the player's game: never stepped, never saved. */
@@ -144,9 +149,9 @@ export class TitleScene implements Scene {
       const y = 150 + ((i * 59) % (H - 170)) + Math.cos(t / (110 + i * 9) + i * 1.7) * 14;
       this.spark(c, blink > 0.75 ? 1 : 0, x, y);
     }
-    // the logo bobs a pixel or two and twinkles, one star after another
+    // the logo sits still; sparkles come and go around it
     const logo = assetImage(LOGO), lw = logo?.width ?? 0;
-    const lx = mid - Math.round(lw / 2), ly = 16 + Math.round(Math.sin(t / 70) * 2);
+    const lx = mid - Math.round(lw / 2), ly = 43;
     sprite(c, LOGO, lx, ly);
     // a shimmer crosses the letters now and then: a slanted band of the letters-only sheet, brightest in its middle
     const sweep = t % 300, lh = logo?.height ?? 0;
@@ -160,10 +165,14 @@ export class TitleScene implements Scene {
       }
       c.globalAlpha = 1;
     }
-    TWINKLES.forEach(([x, y], i) => {
-      const at = (t + i * 47) % 280;
-      if (at < 32) this.spark(c, Math.floor(at / 8), lx + x, ly + y);
-    });
+    // sparkles: each opens and closes at one spot, rests a while, then picks another spot, gold or blue
+    for (let i = 0; i < LOGO_SPARKLES; i++) {
+      const every = 70 + i * 9, turn = Math.floor((t + i * 31) / every), at = (t + i * 31) % every;
+      if (at >= SPARKLE_STEPS) continue;
+      const [x, y] = SPARKLE_SPOTS[(turn * 7 + i * 5) % SPARKLE_SPOTS.length];
+      const frame = Math.floor(at / (SPARKLE_STEPS / 5));  // small, mid, big, mid, small
+      cell(c, (turn + i) % 3 === 0 ? SPARKLE : SPARKLE_BLUE, [0, 1, 2, 1, 0][frame] * SPARK, 0, SPARK, SPARK, lx + x - 5, ly + y - 5);
+    }
     drawButtons(c, this.buttons(), this.menu.index);
     this.options?.draw(c);
   }

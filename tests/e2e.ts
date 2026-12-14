@@ -63,12 +63,12 @@ try {
   await game.run(`tap ${Math.round(w / 2)} 195`);
   assert.equal(await game.hook(r => r.overlays()), 0);
 
-  // sound: the script's sounds were asked for, but nothing can play before the player's first key press or touch
-  const quiet = await game.hook(r => r.audio());
-  assert.equal(quiet.running, false, 'no audio before a key press');
-  assert.equal(quiet.wanted, 'audio/music/town-day.mp3');
-  assert.ok(quiet.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
-  assert.ok(quiet.log.every((e: { heard: boolean }) => !e.heard));
+  // sound: audio is started as the page opens. This browser lets a page play at once, so with no key pressed
+  // yet the context runs and the town's music is already playing; the script's sounds were asked for
+  await game.page.waitForFunction(() => { const a = (window as any).runestead.audio(); return a.running && a.music === 'audio/music/town-day.mp3'; }, undefined, { timeout: 5000 });
+  const early = await game.hook(r => r.audio());
+  assert.equal(early.wanted, 'audio/music/town-day.mp3');
+  assert.ok(early.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
 
   // menu sounds: moving ticks, Options opening over the pause menu has the opening sound, choosing a key row (the
   // menu stays open, waiting for a key) is the select sound, and backing out the closing one
@@ -119,7 +119,11 @@ try {
   const talk = await game.run('tp 20.5 12.4; face e; interact');
   assert.ok(talk.some(l => l.startsWith('talk villager=maren')), 'Maren says a line');
   assert.equal(await game.hook(r => r.overlays()), 1);
-  await game.run('wait 5; shot talk; ui confirm');
+  await game.run('wait 30; shot talk');
+  // the line is babbled in Maren's voice as it types out
+  const spoken = (await game.hook(r => r.audio())).log.filter((e: { path: string }) => e.path.startsWith('audio/sfx/voice/soft-'));
+  assert.ok(spoken.length >= 4, 'Maren is heard saying her line');
+  await game.run('ui confirm');
   assert.equal(await game.hook(r => r.overlays()), 1, 'the first confirm shows the whole line');
   await game.run('ui confirm');
   assert.equal(await game.hook(r => [r.overlays(), r.world.step, r.world.villagers.byId.maren.friendship].join()), '0,1,10');
