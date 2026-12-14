@@ -1,5 +1,5 @@
 // The two request screens. The request board (opened by using the board in the square) shows the notes pinned to
-// it, and choosing one takes the request. The request log (the J key) lists what the mage has taken, with the hint
+// it, and choosing one takes the request. The request log (the R key) lists what the mage has taken, with the hint
 // and how far along each is, and what has ended. Both work by key and by tap. Neither changes the World: taking a
 // note is handed back to the play scene, which presses it as part of the next step's intent.
 import { H, view, type Ctx } from '../../engine/gfx';

@@ -59,7 +59,7 @@ try {
   await game.run('pause; tap 10 10');
   assert.equal(await game.hook(r => r.overlays()), 1);
   const w = await game.page.evaluate(() => { const cv = document.getElementById('game') as HTMLCanvasElement; return cv.width / (cv.height / 384); });
-  await game.run(`tap ${Math.round(w / 2)} 212`);
+  await game.run(`tap ${Math.round(w / 2)} 195`);
   assert.equal(await game.hook(r => r.overlays()), 0);
 
   // sound: the script's sounds were asked for, but nothing can play before the player's first key press or touch
@@ -139,14 +139,14 @@ try {
   await game.page.keyboard.up('ShiftLeft');
   await game.page.waitForFunction(() => (window as any).runestead.world.mage.state !== 'dodge', undefined, { timeout: 5000 });
   assert.ok(await game.hook(r => r.world.mage.x) > walked.x, 'he dodged the way he faced');
-  // a rune by key, a second by clicking its slot in the HUD, then Space casts what the two make; G is the grimoire
-  await game.page.keyboard.press('Digit2');
+  // a rune by key, a second by clicking its slot in the HUD, then K casts what the two make; G is the grimoire
+  await game.page.keyboard.press('KeyI');
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water', undefined, { timeout: 5000 });
   const box = (await game.page.locator('#game').boundingBox())!;
   const scale = box.height / 384;
   await game.page.mouse.click(box.x + (w / 2 - 77 + 2 * 40 + 17) * scale, box.y + (384 - 62 + 17) * scale);
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.combo.join() === 'water,earth', undefined, { timeout: 5000 });
-  await game.page.keyboard.press('Space');
+  await game.page.keyboard.press('KeyK');
   await game.page.waitForFunction(() => (window as any).runestead.world.spells.known.includes('heal'), undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 1, undefined, { timeout: 5000 });
@@ -236,7 +236,7 @@ try {
   const step = await world(w => w.step);
   await frames(6);
   assert.equal(await world(w => w.step), step, 'the pause button stops the World');
-  await touch(Math.round(w / 2), 212);
+  await touch(Math.round(w / 2), 195);
   await game.page.waitForFunction(() => (window as any).runestead.overlays() === 0, undefined, { timeout: 5000 });
   assert.equal(await overlays(), 0);
   // the use button talks to a villager in front of him
@@ -279,7 +279,7 @@ try {
   assert.deepEqual(JSON.parse(await game.hook(r => JSON.stringify(r.world))), JSON.parse(left), 'Continue loads the day as it was left');
 
   // New game asks twice before replacing a save; the pause menu's second button saves and goes back to the title
-  await game.run('walk s 20; pause; ui down; shot pause-quit; ui confirm');
+  await game.run('walk s 20; pause; ui down; ui down; shot pause-quit; ui confirm');
   assert.equal(await game.hook(r => r.scene()), 'title');
   const quitAt = await game.hook(r => r.saved().step);
   assert.equal(quitAt, JSON.parse(left).step + 20, 'quitting saved');
@@ -287,6 +287,17 @@ try {
   assert.equal(await game.hook(r => r.scene()), 'title', 'the first press only asks');
   await game.run('ui confirm');
   assert.deepEqual(await game.hook(r => [r.scene(), r.world.step, r.saved().step, r.world.time.day]), ['play', 0, 0, 1]);
+
+  // the options menu opens from the pause menu, and a key chosen there is kept in the browser's storage
+  await game.run('pause; ui down; ui confirm');
+  assert.equal(await game.hook(r => r.overlays()), 2, 'the options menu is open over the pause menu');
+  await game.run('ui left; ui down; ui down; ui down; ui down; ui down; ui down; ui down; shot options; ui confirm');
+  await game.hook(r => r.ui({ keys: ['KeyT'] }));
+  const kept = await game.page.evaluate(() => JSON.parse(localStorage.getItem('spellhaven.settings')!));
+  assert.deepEqual([kept.keys.rune0, kept.volume.master], [['KeyT'], 0.9]);
+  await game.run('ui cancel; ui cancel');
+  assert.equal(await game.hook(r => r.overlays()), 0);
+  await game.page.evaluate(() => localStorage.removeItem('spellhaven.settings'));
 
   assert.deepEqual(game.errors, [], 'no page errors along the way');
   console.log('e2e ok');

@@ -108,7 +108,7 @@ try {
   await lab(l => l.view({ speed: 0.25 }));
   await game.hook(r => r.manual(false));
   await game.page.locator('#game').focus();
-  await game.page.keyboard.press('Digit3');
+  await game.page.keyboard.press('KeyO');
   await game.page.waitForFunction(() => (window as any).runesteadLab.log().some((l: string) => l.includes('rune-pressed rune=earth')), undefined, { timeout: 5000 });
   await game.hook(r => r.manual(true));
   await lab(l => l.view({ speed: 1 }));

@@ -9,6 +9,7 @@ import { installLab } from './dev/lab';
 import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { getScene, setScene } from './scenes/scene';
+import { applyVolumes } from './scenes/sound';
 import { TitleScene } from './scenes/title';
 
 // The game draws at its own small resolution (384 game pixels tall) on an offscreen layer, which is then scaled
@@ -73,6 +74,7 @@ function frame(now: number): void {
 async function boot(): Promise<void> {
   initInput(canvas);
   initAudio();
+  applyVolumes();
   window.addEventListener('resize', fit);
   // a hidden or closing page is the player leaving: let go of the keys and let the scene save
   document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); getScene()?.leave?.(); } });
