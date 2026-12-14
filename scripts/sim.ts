@@ -4,18 +4,19 @@
 //   npm run sim -- --seed 7 --map "tp 31 9; face n; cast; wait 80"
 //
 // The script language is in src/dev/script.ts. --map prints the area as text afterwards, --json prints the World.
+// --game starts as New game does (the story's arrival on day 1) instead of the plain world tests use.
 import { asciiMap, describe, formatEvent } from '../src/dev/ascii';
 import { parseScript } from '../src/dev/script';
-import { stepWorld, newWorld } from '../src/game/world';
+import { stepWorld, newGame, newWorld } from '../src/game/world';
 
 const args = process.argv.slice(2);
 const flag = (name: string): boolean => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
-const showMap = flag('--map'), showJson = flag('--json');
+const showMap = flag('--map'), showJson = flag('--json'), game = flag('--game');
 let seed = 1;
 const si = args.indexOf('--seed');
 if (si >= 0) { seed = Number(args[si + 1]); args.splice(si, 2); }
 
-const world = newWorld(seed);
+const world = game ? newGame(seed) : newWorld(seed);
 console.log(describe(world));
 for (const op of parseScript(args.join(' '))) {
   if (op.kind === 'edit') { op.run(world); continue; }

@@ -45,7 +45,9 @@ import { DEFENSE, feetOf, DEFENSES_UNLOCK, distToInn, innHealth, nightAhead, nig
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { GATES } from '../src/game/data/waves';
 import { addFriendship, HEART_POINTS, hearts, injured, isEvening, MAX_HEARTS, VILLAGER_SPEED } from '../src/game/villagers';
-import { actorsHere, areaHere, newWorld, REACH, stateHere, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { beatRow, DEFAULT_TOWN } from '../src/game/data/story';
+import { cleanName, inIntro, leading as storyLeading, objective, wayTo } from '../src/game/story';
+import { actorsHere, areaHere, newGame, newWorld, REACH, stateHere, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 
 const RUNS = Number(process.env.FC_RUNS ?? 150);
 const check = <T>(name: string, arb: fc.Arbitrary<T>, prop: (v: T) => void, runs = RUNS): void => {
@@ -1215,5 +1217,56 @@ check('a defense night always ends: by 1 AM it is the next morning, the mage is 
     if (ended!.result === 'won') assert.deepEqual([ended!.died, ended!.hurt, ended!.lostGold], [[], [], 0]);
     assert.deepEqual(JSON.parse(JSON.stringify(w)), w, 'and it all saves');
   }, Math.max(8, Math.round(RUNS / 10)));
+
+// --- the story (stream K) ----------------------------------------------------------------------------------------
+
+check('whatever the player does in a new game, the story stays whole: a known beat, a proper name given once, a leader on open ground, runes never lost',
+  fc.tuple(seed, fc.array(fc.record({
+    x: fc.integer({ min: -1, max: 1 }), y: fc.integer({ min: -1, max: 1 }), n: fc.integer({ min: 1, max: 240 }),
+    press: fc.constantFrom('none', 'interact', 'cast', 'rune', 'dodge', 'name', 'sleep', 'hill', 'tower', 'town', 'night', 'meet'),
+    name: fc.string({ maxLength: 20 }),
+  }), { minLength: 1, maxLength: 30 })),
+  ([s, moves]) => {
+    const w = newGame(s);
+    w.monsters.calm = true;
+    let named: string | null = null, runes = RUNES.filter(r => runeKnown(w, r)).length;
+    assert.equal(runes, 2);
+    for (const mv of moves) {
+      // edits a script could make: walking through an exit, a night passing, having met everyone
+      if (mv.press === 'hill' || mv.press === 'tower' || mv.press === 'town') { w.mage.area = mv.press; w.mage.x = AREAS[mv.press].start.x; w.mage.y = AREAS[mv.press].start.y; }
+      if (mv.press === 'night') w.time.day++;
+      if (mv.press === 'meet') for (const v of VILLAGERS) w.villagers.byId[v.id].met = true;
+      for (let i = 0; i < mv.n; i++) {
+        const first = i === 0;
+        const intent: Intent = { ...IDLE, x: mv.x, y: mv.y, interact: first && mv.press === 'interact', cast: first && mv.press === 'cast', dodge: first && mv.press === 'dodge',
+          rune: first && mv.press === 'rune' ? mv.n % 4 : null,
+          ...(first && mv.press === 'name' ? { act: { kind: 'name', name: mv.name } as Act } : {}), ...(first && mv.press === 'sleep' ? { sleep: true } : {}) };
+        const events = stepWorld(w, intent);
+        for (const e of eventsOf(events, 'town-named')) { assert.equal(named, null, 'the town is named once'); named = e.name; }
+        for (const e of eventsOf(events, 'story-beat')) assert.ok(e.beat === '' || beatRow(e.beat), `"${e.beat}" is a beat`);
+      }
+      const st = w.story;
+      assert.ok(st.beat === '' || beatRow(st.beat));
+      assert.equal(cleanName(st.town), st.town, 'the name is one the town can carry');
+      if (named !== null) assert.equal(st.town, named);
+      else assert.equal(st.town, DEFAULT_TOWN);
+      assert.equal(new Set(st.done).size, st.done.length);
+      // whoever is leading is alive, in the town and on ground they can stand on
+      for (const v of VILLAGERS) {
+        if (!storyLeading(w, v.id)) continue;
+        const a = w.areas[v.area].actors.find(x => x.id === v.id);
+        assert.ok(a && alive(a) && canStand(AREAS[v.area], a.x, a.y, a.feet), `${v.id} leads from open ground: ${describe(w)}`);
+      }
+      if (w.time.day > 1) assert.ok(!inIntro(w) && st.lead === null && st.named, 'a night ends the arrival');
+      const known = RUNES.filter(r => runeKnown(w, r)).length;
+      assert.ok(known >= runes, 'a rune once known stays known');
+      runes = known;
+      // what the screen reads never fails, and every marker has somewhere to be
+      const o = objective(w);
+      if (o) for (const spot of o.spots) { const at = wayTo(w, spot); if (at) assert.ok(Number.isFinite(at.x) && Number.isFinite(at.y)); }
+      assert.deepEqual(JSON.parse(JSON.stringify(w)), w, 'and it all saves');
+      assert.deepEqual(loadSave(saveText(w)), w);
+    }
+  }, Math.max(20, Math.round(RUNS / 3)));
 
 console.log(`properties ok (${RUNS} runs each)`);

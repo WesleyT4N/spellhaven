@@ -145,7 +145,7 @@ assert.equal(edit(s => { s.version = s.world.version = 5; }), null, 'a save from
 // a save from before a system or a field existed is given the new game's value for it, and nothing else changes
 loaded = edit(s => { delete s.world.tower; delete s.world.progress.unlocks; s.world.progress.gold = 9; s.world.time.day = 5; })!;
 assert.deepEqual(loaded.tower, newWorld().tower);
-assert.deepEqual([loaded.progress.unlocks, loaded.progress.gold, loaded.time.day], [[], 9, 5]);
+assert.deepEqual([loaded.progress.unlocks, loaded.progress.gold, loaded.time.day], [['rune-earth'], 9, 5]);
 
 // storage: Node has no browser storage, so text is kept in memory and says so
 assert.equal(storageKept(), false);

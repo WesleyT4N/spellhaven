@@ -44,6 +44,7 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'defense-spent') return `${wardRow(e.ward)?.name ?? 'A defense'} is spent.`;
   if (e.type === 'defense-lifted') return e.refund ? 'You take it back into your pack.' : 'You clear it away.';
   if (e.type === 'defense-made') return `${wardRow(e.ward)?.name ?? 'A defense'} made. It is on your hotbar.`;
+  if (e.type === 'town-named') return `Welcome to ${e.name}.`;
   if (e.type === 'no-staff') return 'Take your staff in hand to cast.';
   if (e.type === 'act-refused' && e.act === 'make') return MAKE_REFUSED[e.reason] ?? null;
   if (e.type === 'act-refused' && e.act === 'bar') return e.reason === 'full' ? 'The hotbar is full.' : null;

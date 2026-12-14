@@ -24,6 +24,8 @@
 //   live <n>         let n steps pass with the real input path running (after a touch, where `wait` would do too)
 //   debug            toggle the dev overlay (collision boxes, state, recent events)
 //   title            go to the title screen (ui and tap then work its menu; shot works; the rest need a game)
+//   newgame          start a new game as the title screen's New game does (the story's arrival on day 1)
+//   keys <code>...   one step of menu input with these key codes pressed (KeyA, Backspace, Enter): types on the naming screen
 //   audio            print the music and the sounds asked for since the last reset
 //   lab <tab> [key]  open the asset lab on a tab (sprites, anims, fx, sounds, play) and an entry; `lab close` leaves it
 //   labstep <n>      advance the lab n steps
@@ -42,7 +44,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 
 /** Where the touch stick is pushed for each direction. */
 const STICK: Record<string, [number, number]> = { n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1] };
-const DRIVER_ONLY = ['shot', 'mapshot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'craft', 'ui', 'tap', 'touch', 'press', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title'];
+const DRIVER_ONLY = ['shot', 'mapshot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'craft', 'ui', 'tap', 'touch', 'press', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title', 'newgame', 'keys'];
 /** "20" is a number, "true" a switch, anything else text. */
 const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
 
@@ -115,6 +117,8 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       else if (cmd === 'craft') await hook(r => r.craft());
       else if (cmd === 'debug') await hook(r => r.debug());
       else if (cmd === 'title') await hook(r => r.title());
+      else if (cmd === 'newgame') await hook(r => r.newGame());
+      else if (cmd === 'keys') await page.evaluate(k => (window as any).runestead.ui({ keys: k }), [a, b, ...more].filter(Boolean));
       else if (cmd === 'audio') {
         const a = await hook(r => r.audio());
         const name = (p: string): string => p.replace(/^audio\/(sfx|music)\//, '').replace('.mp3', '');

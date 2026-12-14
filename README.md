@@ -35,6 +35,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run icons` | Redraw the store's item icons in the UI kit (needs Python with Pillow) |
 | `npm run carry` | Rebuild the mage's carry sprites from `art-src/mage/` (needs Python with Pillow) |
 | `npm run menubuttons` | Rebuild the small menu buttons of the keyboard HUD from the touch buttons (needs Python with Pillow) |
+| `npm run storyart` | Redraw the story's marker and edge arrow (needs Python with Pillow) |
 | `npm run defenseart` | Rebuild the defenses' sprites, effect sheets and icons from `art-src/defenses/` (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |
 

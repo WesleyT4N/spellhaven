@@ -50,7 +50,7 @@ export function describe(world: World): string {
   return `step ${world.step} | day ${world.time.day} ${clockText(world.time.minutes)} | ${m.area} | mage at ${n(m.x)},${n(m.y)} (tile ${n(m.x / TILE)},${n(m.y / TILE)}) facing ${m.dir}, ${m.state}${m.lock ? ` locked on ${m.lock}` : ''}`
     + ` | hp ${m.hp}/${m.maxHp} mana ${m.mana}/${m.maxMana} | runes ${world.spells.combo.join('+') || '-'} (${spellFor(world.spells.combo)?.id ?? 'no spell'}) | ${world.spells.shots.length} shots`
     + ` | ${stateHere(world).actors.length} actors${hurt.length ? ` (hurt: ${hurt.join(', ')})` : ''}${fight(world)} | gold ${world.progress.gold} xp ${world.progress.xp} | knows ${world.spells.known.length} spells`
-    + ` | bag ${bag.length ? bag.join(', ') : 'empty'} | requests ${requests(world)}${tower(world)}${defense(world)}`;
+    + ` | bag ${bag.length ? bag.join(', ') : 'empty'} | requests ${requests(world)}${tower(world)}${defense(world)}${world.story.guided ? ` | story ${world.story.beat || '-'} in ${world.story.town}` : ''}`;
 }
 
 /** Every request whose day has come: open ones with how far along they are (* once taken), ended ones with how they ended. */

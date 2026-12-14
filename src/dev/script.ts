@@ -36,6 +36,7 @@
 //   repair [id]          ask for a tower repair, as the bench's screen does (only works at the bench; default `bench`)
 //   brew <recipe>        ask the bench to start a brew; `collect` takes the finished potion
 //   use <item>           eat or drink an item from the bag, as the bag screen does
+//   name <text>          name the town, as the naming screen does (only works while the story asks for a name)
 //   quick <n>            press quick-item key n (1 or 2); `quickset <n> <item>` puts an item in that slot
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
@@ -142,9 +143,10 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'make') press({ act: { kind: 'make', ward: a ?? '' } });
     else if (cmd === 'place') press({ act: { kind: 'place', ward: a ?? '' } });
     else if (cmd === 'lift') press({ act: { kind: 'lift' } });
+    else if (cmd === 'name') press({ act: { kind: 'name', name: line.slice(4).trim() } });
     else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
     else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, buy, sell, repair, brew, collect, use, quick, quickset)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, sleep, clock, face, tp, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, brew, collect, use, quick, quickset)`);
   }
   return ops;
 }

@@ -30,6 +30,13 @@ const UPGRADES: Record<number, (world: Json) => void> = {
     bag.bar = [STAFF, ...Array<null>(BAR_SLOTS - 1).fill(null)];
     bag.held = 0;
   },
+  // 7 to 8: the story. A game saved before it has none (the missing slot is filled in as a plain world's: not
+  // guided, the town already named), and the earth rune, which became an unlock, is one it already had.
+  7: world => {
+    const progress = isObject(world.progress) ? world.progress : (world.progress = { gold: 0, xp: 0, unlocks: [] });
+    const unlocks = Array.isArray(progress.unlocks) ? progress.unlocks as unknown[] : (progress.unlocks = [] as unknown[]);
+    if (!unlocks.includes('rune-earth')) unlocks.push('rune-earth');
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
