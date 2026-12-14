@@ -20,6 +20,7 @@
     "tower": "python3 scripts/tower.py",
     "menubuttons": "python3 scripts/menubuttons.py",
     "defenseart": "python3 scripts/defenseart.py",
+    "carry": "python3 scripts/carry.py",
     "audio": "python3 scripts/audio.py",
     "test:e2e": "tsx tests/e2e.ts && tsx tests/labBrowser.ts",
     "sim": "tsx scripts/sim.ts",

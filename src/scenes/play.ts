@@ -1,16 +1,17 @@
 // The play scene: the area the mage is in, drawn with a camera that follows him, under the HUD and any open
 // overlays. It owns the World and is the only thing that steps it. Each step it reads the controls, steps the
 // World (unless an overlay is open), and turns the events that come back into effects and sounds.
-import { assetData } from '../engine/assets';
+import { assetData, assetImage } from '../engine/assets';
 import { cell, sprite, view, H, TILE, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import { vecOf, type Actor, type Dir } from '../game/actors';
 import { areaH, areaW, tileAt, type Prop } from '../game/area';
-import { ripe } from '../game/bag';
+import { heldItem, ripe } from '../game/bag';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
 import { STEP_HZ } from '../game/clock';
+import { itemRow, STAFF } from '../game/data/items';
 import { MONSTERS } from '../game/data/monsters';
 import { plantRow } from '../game/data/plants';
 import { spellRow } from '../game/data/spells';
@@ -46,7 +47,7 @@ import { BoardOverlay, RequestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
 import { drawObstacle, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
 import { SoundDirector } from './sound';
-import { kitColor, label } from './ui';
+import { kitColor, kitSprite, label } from './ui';
 import { drawFx, fxFromEvents } from './worldFx';
 
 /** assets/characters/mage/mage.json */
@@ -56,6 +57,8 @@ interface MageSheet {
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
   walk: Clip; dodge: Clip; knockout: Clip;
+  /** With something other than the staff in hand: no staff, hands up, and the item drawn over his head. */
+  carryIdle: { sheet: string; cell: number; columns: Dir[] }; carryWalk: Clip; carryAt: { y: number };
   /** Eating or drinking. */
   consume: Clip;
   /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
@@ -343,13 +346,16 @@ export class PlayScene implements Scene {
       cell(c, clip.sheet, Math.min(clip.frames - 1, Math.floor(fallen * clip.fps / STEP_HZ)) * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
       return;
     }
+    // with an item in hand instead of the staff he holds it up over his head, standing and walking
+    const held = heldItem(this.world), carried = held && held !== STAFF ? itemRow(held) : undefined;
     if (m.state === 'idle') {
-      const pad = (s.cell - s.idle.cell) / 2;
-      cell(c, s.idle.sheet, s.idle.columns.indexOf(m.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
+      const idle = carried ? s.carryIdle : s.idle, pad = (s.cell - idle.cell) / 2;
+      cell(c, idle.sheet, idle.columns.indexOf(m.dir) * idle.cell, 0, idle.cell, idle.cell, x + pad, y + pad);
+      if (carried) this.drawCarried(c, carried.icon, 0);
       return;
     }
     // each action has its own clip: walking, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
-    const clip = m.state === 'walk' ? s.walk : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
+    const clip = m.state === 'walk' ? (carried ? s.carryWalk : s.walk) : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
       : this.shuffling === 'forward' ? s.castWalk : this.shuffling === 'strafe' ? s.castStrafe
       : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
     // walking and the casts loop; the dodge and the channel play once and hold their last frame
@@ -365,6 +371,14 @@ export class PlayScene implements Scene {
       c.globalAlpha = 1;
     }
     cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x, y);
+    // the item bobs a pixel with his steps
+    if (carried && m.state === 'walk') this.drawCarried(c, carried.icon, frame % 3 === 1 ? -1 : 0);
+  }
+
+  /** The item in his hands, over his head: its icon at the size the hotbar shows it, resting on the tip of his hat. */
+  private drawCarried(c: Ctx, icon: string, bob: number): void {
+    const img = assetImage(kitSprite(icon)), m = this.world.mage;
+    if (img && this.sheet) c.drawImage(img, Math.round(m.x - img.width), Math.round(m.y - this.sheet.carryAt.y - img.height * 2) + bob, img.width * 2, img.height * 2);
   }
 
   /** A villager: the frame for their facing while they stand, their walk clip while they walk. */

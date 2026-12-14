@@ -82,9 +82,10 @@ function strips(json: string, clips: string[], rows: number): void {
 }
 for (const m of MONSTERS) strips(`monsters/${m.id}/${m.id}.json`, ACTIONS, 1);
 assert.equal(new Set(MONSTERS.flatMap(m => ACTIONS.map(a => `monsters/${m.id}/${a}.png`))).size, MONSTERS.length * ACTIONS.length);
-strips('characters/mage/mage.json', ['walk', 'cast', 'channel', 'castWalk', 'castStrafe', 'dodge', 'knockout'], 8);
+strips('characters/mage/mage.json', ['walk', 'carryWalk', 'cast', 'channel', 'castWalk', 'castStrafe', 'dodge', 'knockout'], 8);
 // a PNG's width and height are in its header
 const pngSize = (path: string): number[] => { const b = readFileSync(new URL(`../assets/${path}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+assert.deepEqual(pngSize('characters/mage/carry-idle.png'), [8 * 48, 48], 'the carry pose has a frame per direction');
 for (const v of VILLAGERS) {
   // 8 facings of 48px in a row, and 8 rows of 6 walk frames in 64px cells (assets/villagers/villagers.json)
   assert.deepEqual(pngSize(`${v.sprite}/idle.png`), [8 * 48, 48], `${v.id}: idle sheet`);
@@ -120,7 +121,7 @@ console.log('data ok');
 {
   const mage = JSON.parse(readFileSync(new URL('../assets/characters/mage/mage.json', import.meta.url), 'utf8'));
   assert.equal(mage.rows.length, 8);
-  for (const clip of ['walk', 'dodge', 'cast', 'channel', 'castWalk', 'castStrafe']) {
+  for (const clip of ['walk', 'carryWalk', 'dodge', 'cast', 'channel', 'castWalk', 'castStrafe']) {
     assert.ok(mage[clip].frames > 0 && mage[clip].fps > 0, clip);
     asset(mage[clip].sheet);
   }
