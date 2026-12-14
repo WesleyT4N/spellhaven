@@ -1,6 +1,6 @@
 // The title screen: the first scene. It offers Continue when there is a save, and a new game, over the town at
-// night: the camera drifts along the road, the windows glow, chimneys smoke, fireflies wander, and the logo smokes
-// and twinkles. The town behind is a
+// night: the camera drifts along the road, the windows glow, chimneys smoke, fireflies wander, and the logo
+// twinkles. The town behind is a
 // World of its own that is never stepped, so nothing in it moves and it makes no sound. The title has its own
 // music (the `title` track), and its menu makes the menu sounds.
 import { assetImage } from '../engine/assets';
@@ -28,14 +28,10 @@ const NIGHT = 21.25 * 60;
 /** Steps the camera takes to drift along the town and back. */
 const DRIFT_STEPS = 60 * 80;
 const FIREFLIES = 18;
-/** The mouth of the logo tower's stovepipe, from the logo's top-left corner: its smoke rises from here. */
-const PIPE: [x: number, y: number] = [19, 84];
-/** Smoke puffs in the air over the stovepipe at once, and the steps one takes to rise and thin away. */
-const LOGO_PUFFS = 4, LOGO_PUFF_STEPS = 210;
 /** Spots around the logo where a sparkle can appear, from its top-left corner. */
 const SPARKLE_SPOTS: Array<[x: number, y: number]> = [
-  [8, 20], [48, 2], [96, 22], [130, 36], [168, 30], [196, 48], [200, 110], [160, 126], [120, 118], [100, 146],
-  [18, 132], [6, 64], [84, 6], [186, 132], [140, 50], [30, 150],
+  [4, 6], [40, 0], [70, 14], [110, 20], [160, 16], [214, 18], [250, 30], [252, 112], [200, 116], [150, 118],
+  [100, 114], [66, 122], [2, 70], [4, 118], [128, 8], [236, 6],
 ];
 /** Sparkles twinkling around the logo at once, and the steps one takes to open and close. */
 const LOGO_SPARKLES = 5, SPARKLE_STEPS = 40;
@@ -146,19 +142,10 @@ export class TitleScene implements Scene {
       const y = 150 + ((i * 59) % (H - 170)) + Math.cos(t / (110 + i * 9) + i * 1.7) * 14;
       this.spark(c, blink > 0.75 ? 1 : 0, x, y);
     }
-    // the logo sits still; its smoke and sparkles move
+    // the logo sits still; sparkles come and go around it
     const logo = assetImage(LOGO), lw = logo?.width ?? 0;
-    const lx = mid - Math.round(lw / 2), ly = 26;
+    const lx = mid - Math.round(lw / 2), ly = 44;
     sprite(c, LOGO, lx, ly);
-    // smoke from the tower's stovepipe: puffs leave its mouth one after another, rise, wander and thin away
-    for (let n = 0; n < LOGO_PUFFS; n++) {
-      const age = (t + n * LOGO_PUFF_STEPS / LOGO_PUFFS) % LOGO_PUFF_STEPS, k = age / LOGO_PUFF_STEPS;
-      const turn = Math.floor((t + n * LOGO_PUFF_STEPS / LOGO_PUFFS) / LOGO_PUFF_STEPS) + n * 7;
-      c.globalAlpha = 0.9 * (1 - k * k);
-      const x = PIPE[0] - k * 12 + Math.sin(age / 22 + turn * 1.3) * (2 + k * 4);
-      cell(c, SMOKE, Math.min(3, Math.floor(k * 4)) * PUFF, 0, PUFF, PUFF, lx + Math.round(x) - 6, ly + PIPE[1] - Math.round(k * 44) - 6);
-    }
-    c.globalAlpha = 1;
     // a shimmer crosses the letters now and then: a slanted band of the letters-only sheet, brightest in its middle
     const sweep = t % 300, lh = logo?.height ?? 0;
     if (sweep < 90) {

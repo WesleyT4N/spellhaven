@@ -3,9 +3,9 @@
 
 usage: python3 scripts/title.py        (needs Pillow)
 
-The logo is PixelLab art, kept as it came in art-src/title/logo.png: a plain stone tower wearing a blue wizard's hat, with
-the game's name on a wooden sign hanging from its bar, in a simple 16-bit look. This script only trims the empty edges off
-it; the title draws the smoke and sparkles around it. shine.png is the
+The logo is PixelLab art, kept as it came in art-src/title/logo.png: a small stone tower wearing a blue wizard's hat, with
+the game's name on a wide wooden sign hanging from its bar, in a simple 16-bit look. This script only trims the empty edges off
+it; the title draws sparkles around it. shine.png is the
 sign's letters alone in cream, picked out of the logo by colour, for the shimmer that sweeps over them. The smoke sheet is
 four 12px frames of a chimney puff. The sparkle sheet is four frames of a four-point star, 11px cells, in gold (sparkle.png, the
 fireflies and twinkles) and in sky blue (sparkle-blue.png, twinkles).
@@ -20,7 +20,7 @@ OUT = ROOT / 'assets' / 'ui' / 'title'
 INK = (0, 0, 0)
 CREAM, GOLD, SKY = (255, 246, 230), (255, 227, 122), (124, 200, 250)
 # The sign's face in the trimmed logo (left, top, right, bottom): the letters are looked for only inside it.
-SIGN = (100, 68, 196, 100)
+SIGN = (76, 56, 256, 100)
 
 
 def star(d, x, y, r, colour):
