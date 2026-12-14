@@ -69,6 +69,13 @@ try {
   assert.ok(quiet.log.some((e: { path: string }) => e.path === 'audio/sfx/ui-open.mp3'), 'the pause menu asked for its sound');
   assert.ok(quiet.log.every((e: { heard: boolean }) => !e.heard));
 
+  // menu sounds: moving ticks, Options opening over the pause menu has the opening sound, choosing a key row (the
+  // menu stays open, waiting for a key) is the select sound, and backing out the closing one
+  await game.run('pause; ui down; ui confirm; ui down; ui down; ui down; ui confirm');
+  assert.equal(await game.hook(r => r.overlays()), 2);
+  const menuLog = (await game.hook(r => r.audio())).log.map((e: { path: string }) => e.path.replace('audio/sfx/', '').replace('.mp3', '')).slice(-7);
+  assert.deepEqual(menuLog, ['ui-open', 'ui-move', 'ui-open', 'ui-move', 'ui-move', 'ui-move', 'ui-select']);
+
   // the store and the bench: their screens open on interact, a choice steps the world once under the screen,
   // and the bench brews by the clock
   await game.hook(r => r.reset(5));
