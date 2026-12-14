@@ -32,7 +32,7 @@ import { beginNight, stepNight, stepShelter } from './defense/night';
 import { lift, make, place } from './defense/placing';
 import { DEFENSE, DEFENSES_UNLOCK, nightAhead, TOWN, townActors } from './defense/state';
 
-export { distToInn, marchOn, wayToInn } from './defense/field';
+export { crosses, distToInn, marchOn, wayToInn } from './defense/field';
 export { liftable, makeRefusal, pickUpDefense, placeRefusal, placeSpot } from './defense/placing';
 export {
   DEFENSE, DEFENSES_UNLOCK, INN_DOOR, TOWN, feetDist, feetOf, fighting, innHealth, isDefenseActor, minutesToNight, newDefense, nightAhead, nightOn, sheltering,

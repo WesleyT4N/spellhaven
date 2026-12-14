@@ -21,12 +21,14 @@ import { newProgress, type Progress } from './progress';
 import { newRequests, placeRequests, stepRequests, type RequestsState } from './requests';
 import { newRng, type Rng } from './rng';
 import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
+import { beginStory, newStory, stepStory, storyAfter, storyIntent, type StoryState } from './story';
+import { THIRD_RUNE } from './data/story';
 import { newTime, stepTime, type TimeState } from './time';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 7;
+export const WORLD_VERSION = 8;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -54,6 +56,7 @@ export interface World {
   tower: TowerState;
   defense: DefenseState;
   progress: Progress;
+  story: StoryState;
 }
 
 export function newWorld(seed = 1): World {
@@ -62,11 +65,22 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), defense: newDefense(), progress: newProgress(),
+    bag: newBag(), tower: newTower(), defense: newDefense(), progress: newProgress(), story: newStory(),
   };
+  world.progress.unlocks.push(THIRD_RUNE); // a plain world has no story to hand the third rune over, so it starts with it
   placeVillagers(world);
   placeMonsters(world);
   placeRequests(world);
+  return world;
+}
+
+/**
+ * The World a new game starts with: a newWorld with the story switched on (story.ts). The mage walks in along the
+ * south road at noon with two runes, and the first week's beats run from there.
+ */
+export function newGame(seed = 1): World {
+  const world = newWorld(seed);
+  beginStory(world);
   return world;
 }
 
@@ -85,8 +99,9 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   world.step++;
   const live = stepHitPause(world, intent, events); // E: null while a hit pause holds the world, else the intent to play
   if (!live) return events;
-  intent = live;
+  intent = storyIntent(world, live);    // K: he walks into town by himself as a new game opens
   stepTime(world, intent, events);      // B: the clock, sleeping and the change of day
+  stepStory(world, intent, events);     // K: the day's beat, the town's name, a villager leading the way
   readRunes(world, intent, events);     // A: rune presses
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
@@ -100,6 +115,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepBag(world, intent, events);       // D: gathering
   stepRequests(world, intent, events);  // G: reads this step's events
   stepTower(world, intent, events);     // H: brewing, repairs, the store
+  storyAfter(world, events);            // K: reads this step's events to end the current beat
   stepExits(world, events);             //    walking into another area
   tidyBar(world, events);               //    the hotbar follows what the bag now holds
   const here = stateHere(world);

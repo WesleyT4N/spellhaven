@@ -31,7 +31,7 @@ import { VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
 import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
-import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, WALK_SPEED } from '../src/game/mage';
+import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
 import { monsterRow, MONSTERS } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
@@ -45,8 +45,10 @@ import { DEFENSE, feetOf, DEFENSES_UNLOCK, distToInn, innHealth, nightAhead, nig
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { GATES } from '../src/game/data/waves';
 import { addFriendship, HEART_POINTS, hearts, injured, isEvening, MAX_HEARTS, VILLAGER_SPEED } from '../src/game/villagers';
+import { beatRow, DEFAULT_TOWN } from '../src/game/data/story';
+import { cleanName, inIntro, leading as storyLeading, objective, wayTo } from '../src/game/story';
+import { actorsHere, areaHere, newGame, newWorld, REACH, stateHere, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { useHint } from '../src/game/useHint';
-import { actorsHere, areaHere, newWorld, REACH, stateHere, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 
 const RUNS = Number(process.env.FC_RUNS ?? 150);
 const check = <T>(name: string, arb: fc.Arbitrary<T>, prop: (v: T) => void, runs = RUNS): void => {
@@ -646,6 +648,27 @@ check('a fireball thrown at a lone monster inside the aim cone and in range hits
     if (burst.target?.kind !== 'prop') assert.ok(foe.hp < foe.maxHp, `missed a foe ${far}px away, ${turn} rad off`);
   });
 
+check('a shot flies over what its caster\'s side has built, and lands on what the other side has',
+  fc.tuple(anyMonster, fc.boolean(), fc.boolean(), fc.double({ min: 40, max: 90, noNaN: true }), fc.double({ min: -24, max: 24, noNaN: true })), ([row, east, own, at, dy]) => {
+    const side = east ? 1 : -1;
+    const { w, foe } = lone(row, side * 150, 0);
+    fc.pre(propAt(town, foe.x, foe.y) === null);
+    // a thicket of roots (or a fallen tree, when it is not his) across the line between them
+    const wall = newActor({ id: 'wall', kind: 'obstacle', team: own ? 'town' : 'wild', row: 'barrier', x: w.mage.x + side * at, y: w.mage.y + dy, maxHp: 90, feet: { halfW: 30, halfD: 30 } });
+    w.areas.town.actors.push(wall);
+    w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: w.mage.x, y: w.mage.y, vx: side * 4, vy: 0, left: 176, t: 0 });
+    const events = playAll(w, Array.from({ length: 60 }, () => IDLE));
+    const burst = eventsOf(events, 'shot-burst')[0];
+    fc.pre(burst.target?.kind !== 'prop'); // something solid in the way took it
+    if (own) {
+      assert.deepEqual(burst.target, { kind: 'actor', id: foe.id }, 'over his own wall and onto the monster');
+      assert.equal(wall.hp, wall.maxHp, 'which takes nothing');
+    } else {
+      assert.deepEqual(burst.target, { kind: 'actor', id: 'wall' }, 'stopped by the other side\'s');
+      assert.equal(foe.hp, foe.maxHp);
+    }
+  });
+
 // --- runes ---------------------------------------------------------------------------------------------------
 /** A session with XP already earned on some seeds, so the fourth rune is in play in about half the games. */
 const headStart = (w: World, s: number): void => { if (s % 2) w.progress.xp = 30; };
@@ -697,11 +720,12 @@ check('what the use hint promises is what the interact key does: it talks, picks
   });
 
 if (process.env.FC_TIMES) console.log('use hints tried', hintsSeen);
-check('mana only goes where the rules say: a cast costs its spell, a fizzle a little, and only food and potions give it back', fc.tuple(seed, session), ([s, steps]) => {
+check('mana only goes where the rules say: a cast costs its spell, a fizzle a little, food and potions give it back, and it trickles back one point at a time', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
   headStart(w, s);
+  let since = MANA_REGEN_STEPS;
   for (const i of steps) {
-    const before = w.mage.mana;
+    const before = w.mage.mana, wasCasting = w.mage.state === 'cast';
     const events = stepWorld(w, i);
     const starts = eventsOf(events, 'cast-start'), fizzles = eventsOf(events, 'spell-fizzled');
     let spent = 0;
@@ -713,8 +737,16 @@ check('mana only goes where the rules say: a cast costs its spell, a fizzle a li
       if (e.reason === 'empty') assert.equal(e.combo.length, 0);
     }
     const restored = eventsOf(events, 'mana-restored').reduce((n, e) => n + e.amount, 0);
-    assert.equal(w.mage.mana, before - spent + restored, `mana moved by ${w.mage.mana - before} with ${spent} spent and ${restored} restored`);
-    assert.ok(Number.isInteger(w.mage.mana));
+    // what is left over is the trickle: a point at most, never during a cast, never sooner than MANA_REGEN_STEPS after the last
+    const trickle = w.mage.mana - (before - spent + restored);
+    assert.ok(trickle === 0 || trickle === 1, `mana moved by ${w.mage.mana - before} with ${spent} spent and ${restored} restored`);
+    since++;
+    if (trickle) {
+      assert.ok(!wasCasting, 'no mana comes back during a cast');
+      assert.ok(since >= MANA_REGEN_STEPS, `two points of mana came back ${since} steps apart`);
+      since = 0;
+    }
+    assert.ok(Number.isInteger(w.mage.mana) && w.mage.mana >= 0 && w.mage.mana <= w.mage.maxMana);
   }
 });
 
@@ -1277,5 +1309,56 @@ check('no press is lost in a hit pause: it is played once the world moves, and o
   assert.deepEqual(stepHitPause(w, IDLE, []), { ...IDLE, ...p }, 'played');
   assert.deepEqual(stepHitPause(w, IDLE, []), IDLE, 'once');
 });
+
+// --- the story (stream K) ----------------------------------------------------------------------------------------
+
+check('whatever the player does in a new game, the story stays whole: a known beat, a proper name given once, a leader on open ground, runes never lost',
+  fc.tuple(seed, fc.array(fc.record({
+    x: fc.integer({ min: -1, max: 1 }), y: fc.integer({ min: -1, max: 1 }), n: fc.integer({ min: 1, max: 240 }),
+    press: fc.constantFrom('none', 'interact', 'cast', 'rune', 'dodge', 'name', 'sleep', 'hill', 'tower', 'town', 'night', 'meet'),
+    name: fc.string({ maxLength: 20 }),
+  }), { minLength: 1, maxLength: 30 })),
+  ([s, moves]) => {
+    const w = newGame(s);
+    w.monsters.calm = true;
+    let named: string | null = null, runes = RUNES.filter(r => runeKnown(w, r)).length;
+    assert.equal(runes, 2);
+    for (const mv of moves) {
+      // edits a script could make: walking through an exit, a night passing, having met everyone
+      if (mv.press === 'hill' || mv.press === 'tower' || mv.press === 'town') { w.mage.area = mv.press; w.mage.x = AREAS[mv.press].start.x; w.mage.y = AREAS[mv.press].start.y; }
+      if (mv.press === 'night') w.time.day++;
+      if (mv.press === 'meet') for (const v of VILLAGERS) w.villagers.byId[v.id].met = true;
+      for (let i = 0; i < mv.n; i++) {
+        const first = i === 0;
+        const intent: Intent = { ...IDLE, x: mv.x, y: mv.y, interact: first && mv.press === 'interact', cast: first && mv.press === 'cast', dodge: first && mv.press === 'dodge',
+          rune: first && mv.press === 'rune' ? mv.n % 4 : null,
+          ...(first && mv.press === 'name' ? { act: { kind: 'name', name: mv.name } as Act } : {}), ...(first && mv.press === 'sleep' ? { sleep: true } : {}) };
+        const events = stepWorld(w, intent);
+        for (const e of eventsOf(events, 'town-named')) { assert.equal(named, null, 'the town is named once'); named = e.name; }
+        for (const e of eventsOf(events, 'story-beat')) assert.ok(e.beat === '' || beatRow(e.beat), `"${e.beat}" is a beat`);
+      }
+      const st = w.story;
+      assert.ok(st.beat === '' || beatRow(st.beat));
+      assert.equal(cleanName(st.town), st.town, 'the name is one the town can carry');
+      if (named !== null) assert.equal(st.town, named);
+      else assert.equal(st.town, DEFAULT_TOWN);
+      assert.equal(new Set(st.done).size, st.done.length);
+      // whoever is leading is alive, in the town and on ground they can stand on
+      for (const v of VILLAGERS) {
+        if (!storyLeading(w, v.id)) continue;
+        const a = w.areas[v.area].actors.find(x => x.id === v.id);
+        assert.ok(a && alive(a) && canStand(AREAS[v.area], a.x, a.y, a.feet), `${v.id} leads from open ground: ${describe(w)}`);
+      }
+      if (w.time.day > 1) assert.ok(!inIntro(w) && st.lead === null && st.named, 'a night ends the arrival');
+      const known = RUNES.filter(r => runeKnown(w, r)).length;
+      assert.ok(known >= runes, 'a rune once known stays known');
+      runes = known;
+      // what the screen reads never fails, and every marker has somewhere to be
+      const o = objective(w);
+      if (o) for (const spot of o.spots) { const at = wayTo(w, spot); if (at) assert.ok(Number.isFinite(at.x) && Number.isFinite(at.y)); }
+      assert.deepEqual(JSON.parse(JSON.stringify(w)), w, 'and it all saves');
+      assert.deepEqual(loadSave(saveText(w)), w);
+    }
+  }, Math.max(20, Math.round(RUNS / 3)));
 
 console.log(`properties ok (${RUNS} runs each)`);

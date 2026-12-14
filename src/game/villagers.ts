@@ -11,6 +11,8 @@ import { VILLAGERS, villagerRow, type VillagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
 import { sheltering } from './defense';
 import { requestTalk } from './requests';
+import { withTown } from './script';
+import { leading, storyTalk, townName } from './story';
 import type { World } from './world';
 
 /** Walking speed in map pixels per second: half the mage's. Placeholder. */
@@ -116,7 +118,8 @@ export function stepVillagers(world: World, events: GameEvent[]): void {
   for (const row of VILLAGERS) {
     const rec = vs.byId[row.id];
     // I: from the bell on a defense day until the morning after, the defense night moves the villagers (defense.ts)
-    if (rec.dead || sheltering(world, row.id)) continue;
+    // K: and the story walks whoever is showing the mage the way (story.ts)
+    if (rec.dead || sheltering(world, row.id) || leading(world, row.id)) continue;
     const a = villagerActor(world, row);
     if (!a || !alive(a)) { rec.dead = true; continue; }
     a.t++;
@@ -181,15 +184,21 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     if (!row || !rec || rec.dead || !a || !alive(a)) continue;
     a.dir = dirToward(world.mage.x - a.x, world.mage.y - a.y) ?? a.dir;
     let line: string;
+    // K: the story comes first, when it has something for them to say (story.ts)
+    const told = storyTalk(world, events, row.id);
     // once they have met, a request comes before small talk: handing in, thanks, asking, a reminder (requests.ts)
-    const asked = !injured(a) && rec.met ? requestTalk(world, events, row.id) : null;
-    if (injured(a)) line = row.talk.hurt;
+    const asked = !told && !injured(a) && rec.met ? requestTalk(world, events, row.id) : null;
+    if (told) line = told[0];
+    else if (injured(a)) line = row.talk.hurt;
     else if (!rec.met) line = row.talk.hello;
     else if (asked) line = asked.line;
     else if (isEvening(world)) line = row.talk.evening;
     else line = row.talk.day[rec.talks++ % row.talk.day.length];
     rec.met = true;
-    events.push(asked ? { type: 'talk', villager: row.id, line, request: asked.request, about: asked.about } : { type: 'talk', villager: row.id, line });
+    // any line of the script may name the town
+    line = withTown(line, townName(world));
+    events.push(asked ? { type: 'talk', villager: row.id, line, request: asked.request, about: asked.about }
+      : told && told.length > 1 ? { type: 'talk', villager: row.id, line, more: told.slice(1) } : { type: 'talk', villager: row.id, line });
     if (rec.talkedDay !== world.time.day) {
       rec.talkedDay = world.time.day;
       addFriendship(world, events, row.id, CHAT_POINTS);

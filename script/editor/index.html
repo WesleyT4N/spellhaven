@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spellhaven script editor</title>
+<meta name="claude:search" content="An editor for the script of Spellhaven, a cozy wizard life sim: every line the villagers say, the story cards, on-screen goals, request notes, grimoire hints and screen labels. Lines are grouped by story part, villager and request, each in its own text box with a count of how much room it has in the game. Edits save as you type and are shared with everyone who can open the page. Also called a dialogue editor or a game writing tool.">
+<style>
+/* The page wears the game's own UI: its parchment, wood and note-paper panels (the 9-slice sprites of the UI kit,
+   drawn as border images at whole multiples so every pixel stays square), its buttons, its two fonts and its
+   colours (assets/ui/kit.json), on the town's grass. Layout: a contents board on the left, the script down the
+   middle, each part beside a framed picture of the game, and a wooden bar on top that always says how much of the
+   script differs from the game. */
+@font-face { font-family: "Jersey 10"; src: url("../../assets/ui/fonts/Jersey10-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Silkscreen"; src: url("../../assets/ui/fonts/Silkscreen-Regular.ttf") format("truetype"); font-display: swap; }
+:root {
+  /* the kit's colours */
+  --ink: #000000;
+  --text: #2a2230;
+  --muted: #54435a;
+  --parchment: #f3cfa0;
+  --parchment-shade: #dd9a55;
+  --wood: #a8642f;
+  --wood-shade: #6a3d1f;
+  --cream: #fff6e6;
+  --hp: #c8352f;
+  --bad: #9a1c17;
+  --mana: #2f6fc0;
+  --good: #2f8a4a;
+  --good-ink: #1e5a30;
+  --highlight: #ffe37a;
+  --night: rgba(12, 10, 40, 0);
+  --ui: "Jersey 10", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --tiny: "Silkscreen", "Jersey 10", ui-monospace, monospace;
+  color-scheme: light;
+}
+/* dark is the same town after dusk: the panels keep their colours, the grass goes dim */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --night: rgba(12, 10, 40, 0.62); } }
+:root[data-theme="dark"] { --night: rgba(12, 10, 40, 0.62); }
+* { box-sizing: border-box; }
+/* --top is how tall the bar on top is, kept by the script at the end of the page */
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--top, 112px) + 20px); }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; color: var(--text); font: 400 22px/1.15 var(--ui); image-rendering: pixelated;
+  background: linear-gradient(var(--night), var(--night)), #2f8a4a url("../../assets/tiles/grass-fill.png") 0 0 / 768px 96px;
+  background-attachment: fixed;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--highlight); outline-offset: 1px; box-shadow: 0 0 0 6px var(--ink); }
+[hidden] { display: none !important; }
+
+/* the kit's panels and buttons, as border images. Each number is the sprite's slice times the scale. Under each
+   is the plain colour of its middle, so a page whose pictures did not load still reads */
+.entry, .contents, .setup, .how, .notice, .toast, .line textarea, .search, .goto, .setup input, .stage, .group > header, .btn, .chip { border-color: transparent; background-clip: padding-box; }
+.entry, .contents, .setup {
+  background-color: var(--parchment); border-style: solid; border-width: 16px 20px 20px 16px;
+  border-image: url("../../assets/ui/kit/panel_parchment.png") 8 10 10 8 fill / 16px 20px 20px 16px;
+}
+.how, .notice, .toast, .line textarea, .search, .goto, .setup input {
+  background-color: var(--cream); border-style: solid; border-width: 16px 20px 20px 16px;
+  border-image: url("../../assets/ui/kit/panel_note.png") 8 10 10 8 fill / 16px 20px 20px 16px;
+}
+.stage, .group > header {
+  background-color: var(--wood); border-style: solid; border-width: 16px 20px 20px 16px;
+  border-image: url("../../assets/ui/kit/panel_wood.png") 8 10 10 8 fill / 16px 20px 20px 16px;
+}
+.btn, .chip {
+  border-style: solid; border-width: 12px; background-color: var(--parchment-shade); cursor: pointer; padding: 0 6px; min-height: 44px; line-height: 20px;
+  border-image: url("../../assets/ui/kit/button_secondary.png") 6 fill / 12px;
+}
+.btn:hover, .chip:hover { filter: brightness(1.08); }
+.btn:active, .chip:active { transform: translateY(2px); }
+.chip[aria-pressed="true"], .stage .btn[aria-pressed="true"], .btn.see {
+  color: var(--cream); background-color: var(--good); border-width: 12px 12px 16px;
+  border-image: url("../../assets/ui/kit/button_primary.png") 6 6 8 6 fill / 12px 12px 16px;
+}
+.btn.quiet { border: 0; border-image: none; background: none; min-height: 0; padding: 4px 8px; color: var(--muted); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.btn.quiet:hover { color: var(--text); filter: none; }
+
+/* the bar on top: a wooden beam */
+.top { position: sticky; top: 0; z-index: 5; background: var(--wood); border-bottom: 4px solid var(--ink); box-shadow: inset 0 -6px 0 var(--wood-shade), inset 0 4px 0 rgba(255, 246, 230, 0.16); }
+.top-in { max-width: 1560px; margin: 0 auto; padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 8px; }
+.title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+h1 { margin: 0; font: 400 40px/1 var(--ui); color: var(--highlight); text-shadow: 2px 0 var(--ink), -2px 0 var(--ink), 0 2px var(--ink), 0 -2px var(--ink), 2px 4px var(--ink); letter-spacing: 0.02em; text-wrap: balance; }
+.tally { color: var(--cream); font-variant-numeric: tabular-nums; text-shadow: 0 2px var(--wood-shade); }
+.tally b { color: var(--highlight); font-weight: 400; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.search { flex: 1 1 220px; min-width: 0; max-width: 340px; padding: 0 2px; min-height: 44px; line-height: 20px; }
+.search::placeholder, .setup input::placeholder { color: var(--muted); opacity: 1; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-variant-numeric: tabular-nums; }
+.spacer { flex: 1 1 0; }
+.goto { display: none; padding: 0 2px; min-height: 44px; max-width: 100%; }
+
+/* the page */
+.page { max-width: 1560px; margin: 0 auto; padding: 20px 20px 80px; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; align-items: start; }
+.contents { position: sticky; top: calc(var(--top, 112px) + 20px); max-height: calc(100vh - var(--top, 112px) - 38px); overflow-y: auto; padding: 0 2px; display: flex; flex-direction: column; gap: 12px; scrollbar-color: var(--parchment-shade) transparent; scrollbar-width: thin; }
+.contents h2 { margin: 0 0 4px; font: 400 12px/1.2 var(--tiny); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.contents ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.contents a { display: flex; justify-content: space-between; gap: 8px; padding: 3px 6px; color: var(--text); text-decoration: none; }
+.contents a:hover { background: var(--parchment-shade); box-shadow: 0 0 0 2px var(--ink); }
+.contents .n { color: var(--bad); font-variant-numeric: tabular-nums; }
+
+.script { display: flex; flex-direction: column; gap: 30px; min-width: 0; }
+.notice { padding: 2px 4px; max-width: 68ch; }
+.notice.bad { color: var(--bad); }
+.how { color: var(--text); max-width: 76ch; margin: 0; padding: 2px 4px; }
+.setup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--text); margin: -18px 0 0; padding: 0 2px; width: fit-content; max-width: 100%; }
+.setup input { width: 16ch; padding: 0; line-height: 20px; }
+.group { display: flex; flex-direction: column; gap: 12px; }
+/* a part's name is a wooden sign */
+.group > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 0 4px; width: fit-content; max-width: 100%; }
+.group h2 { margin: 0; font: 400 30px/1 var(--ui); color: var(--cream); text-shadow: 0 2px var(--wood-shade), 2px 2px var(--wood-shade); text-wrap: balance; }
+.group .section { font: 400 12px/1.2 var(--tiny); letter-spacing: 0.04em; text-transform: uppercase; color: var(--highlight); }
+
+/* a group's entries, and the stage that shows the one being worked on as the game draws it. The stage stays in
+   sight while the group scrolls by: above the entries on a narrow page, beside them on a wide one. It is framed in wood. */
+.group-body { display: flex; flex-direction: column; gap: 12px; }
+.cards { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stage { position: sticky; top: calc(var(--top, 112px) + 12px); z-index: 2; display: flex; flex-direction: column; gap: 6px; width: fit-content; max-width: 100%; }
+.screen { position: relative; width: min(100%, clamp(300px, calc((100vh - 420px) * 1.667), 560px)); aspect-ratio: 5 / 3; background: #0c0a18; outline: 2px solid var(--ink); overflow: hidden; }
+/* a picture that is one piece of the screen (a talk is just the talk box) has nothing behind it, and is as wide as it can be */
+.screen.piece { background: none; outline: 0; width: min(100%, 560px); }
+.screen canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+.screen canvas:focus-visible { outline-offset: -3px; box-shadow: none; }
+.stage-wait { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; color: #cfc8e6; pointer-events: none; }
+.stage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--cream); min-height: 30px; }
+.stage-what { min-width: 0; flex: 1 1 12ch; text-shadow: 0 2px var(--wood-shade); }
+.stage-what b { color: var(--highlight); font-weight: 400; }
+.stage .btn.quiet { color: var(--cream); }
+.stage .btn.quiet:hover { color: var(--highlight); }
+.no-preview .stage, .no-preview .see, .no-preview .setup { display: none; }
+@media (min-width: 1280px) {
+  .group-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 20px; align-items: start; }
+  .stage { order: 2; top: calc(var(--top, 112px) + 20px); width: auto; }
+  .screen { width: 100%; }
+}
+
+.entry { position: relative; padding: 0 2px; display: flex; flex-direction: column; gap: 8px; }
+/* a flag on the corner, as the game flags a request: yellow for a change the game does not have yet, red for a problem */
+.entry.is-changed::before, .entry.is-bad::before { content: "!"; position: absolute; top: -28px; right: -12px; width: 26px; height: 28px; display: grid; place-items: center; font: 400 26px/1 var(--ui); background: var(--highlight); color: var(--text); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.entry.is-bad::before { background: var(--hp); color: var(--cream); }
+/* the entry on the stage wears the game's goal marker, bobbing as it does over a goal */
+.entry.on-stage::after { content: ""; position: absolute; top: -34px; left: -6px; width: 26px; height: 26px; background: url("../../assets/ui/story/marker.png") 0 0 / 26px 26px no-repeat; animation: bob 0.9s steps(2, jump-none) infinite alternate; }
+@keyframes bob { from { transform: translateY(-4px); } to { transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .entry.on-stage::after { animation: none; } .btn:active, .chip:active { transform: none; } }
+.entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.entry h3 { margin: 0; font: 400 26px/1.1 var(--ui); }
+.who { padding: 0 8px; background: #5ab4e6; color: var(--text); border: 2px solid var(--ink); }
+.pill { padding: 0 8px; border: 2px solid var(--ink); }
+.pill.changed { background: var(--highlight); color: var(--text); }
+.state { margin-left: auto; color: var(--muted); font: 400 12px/1.2 var(--tiny); }
+.state.saving { color: var(--text); }
+.state.failed { color: var(--bad); }
+.note { margin: 0; color: var(--muted); font-size: 20px; max-width: 72ch; }
+/* what the game fills in is drawn as a key cap */
+.note code { font: 400 18px/0.7 var(--ui); color: var(--text); padding: 0 2px; border-style: solid; border-width: 6px 8px 10px; border-image: url("../../assets/ui/kit/keycap.png") 3 4 5 4 fill / 6px 8px 10px; white-space: nowrap; }
+.lines { display: flex; flex-direction: column; gap: 6px; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; }
+.line textarea { width: 100%; min-height: 62px; resize: none; overflow: hidden; padding: 0 2px; font: 400 24px/1.15 var(--ui); }
+.line.over textarea, .line.empty textarea { color: var(--bad); }
+.side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 84px; padding-top: 14px; }
+.count { font: 400 12px/1 var(--tiny); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.line.over .count { color: var(--bad); }
+/* how much room a line has left, as the game draws a bar */
+.room { width: 84px; height: 10px; background: #2a2230; border: 2px solid var(--ink); overflow: hidden; }
+.room i { display: block; height: 100%; background: var(--good); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35); }
+.line.over .room i { background: var(--hp); }
+.problems { margin: 0; padding: 0; list-style: none; color: var(--bad); font-size: 20px; }
+.entry-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.was { font-size: 20px; color: var(--muted); flex: 1 1 100%; }
+.was summary { cursor: pointer; width: fit-content; }
+.was ol { margin: 6px 0 0; padding-left: 26px; font: 400 22px/1.15 var(--ui); color: var(--text); }
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 0 6px; z-index: 9; max-width: calc(100% - 32px); }
+
+@media (max-width: 820px) {
+  .page { grid-template-columns: minmax(0, 1fr); padding: 14px 12px 80px; }
+  .contents { display: none; }
+  .goto { display: block; }
+  .top-in { padding: 8px 12px 14px; gap: 6px; }
+  h1 { font-size: 30px; }
+  .tools { gap: 4px 6px; }
+  .search { flex-basis: 100%; max-width: none; }
+  .chips { gap: 4px; flex-wrap: nowrap; }
+  .chip { font-size: 19px; padding: 0 2px; min-height: 40px; line-height: 16px; white-space: nowrap; }
+  .goto { flex: 1 1 120px; min-width: 0; }
+  .spacer { display: none; }
+  .line { grid-template-columns: minmax(0, 1fr); }
+  .side { flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 0; }
+  .state { margin-left: 0; }
+  .stage { position: static; width: auto; }
+  .screen { width: 100%; }
+  .setup { margin-top: -18px; }
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="top-in">
+    <div class="title-row">
+      <h1>Spellhaven script</h1>
+      <span class="tally" id="tally">Loading the script</span>
+    </div>
+    <div class="tools">
+      <input class="search" id="search" type="search" placeholder="Find a word or a name" aria-label="Find in the script">
+      <div class="chips" role="group" aria-label="Which lines to show">
+        <button class="chip" id="show-all" type="button" aria-pressed="true">All</button>
+        <button class="chip" id="show-changed" type="button" aria-pressed="false">Not in the game yet</button>
+        <button class="chip" id="show-bad" type="button" aria-pressed="false">Problems</button>
+      </div>
+      <select class="goto" id="goto" aria-label="Jump to a part of the script"></select>
+      <span class="spacer"></span>
+      <button class="btn" id="copy" type="button">Copy as script.json</button>
+    </div>
+  </div>
+</div>
+
+<div class="page">
+  <nav class="contents" id="contents" aria-label="Parts of the script"></nav>
+  <main class="script" id="script">
+    <p class="how">Every line the game shows is here. Type in a box and it saves by itself, for everyone who has this page open. The game picks your changes up the next time Claude syncs the script into it: ask in the project. Each part has a picture of the game showing the line you are on: click the picture to go on, as a player would.</p>
+    <p class="setup"><label for="town">Town name in the pictures</label> <input id="town" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Spellhaven"></p>
+    <div class="notice" id="notice">Loading the script.</div>
+  </main>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+<!-- the pictures of the game: src/dev/scriptPreview.ts, bundled into this page by `npm run build:editor` -->
+<script type="module" src="../../src/dev/scriptPreview.ts"></script>
+
+<script>
+(function () {
+  'use strict';
+  var NAME_MAX = 14;                       // the longest name the town can have, which {town} may become
+  var SAVE_AFTER = 700;                    // milliseconds of quiet before a change is saved
+  var entries = new Map();                 // id -> entry
+  var store = null, readOnly = false, loaded = false, show = 'all', query = '';
+  var preview = null;                      // the pictures of the game (src/dev/scriptPreview.ts), once they have loaded
+  var stages = new Map();                  // group key -> that group's stage
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  var same = function (a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); };
+  var shownLength = function (text) { return text.split('{town}').join(new Array(NAME_MAX + 1).join('M')).length; };
+  var slug = function (text) { return 'g-' + text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
+
+  // ---- what is wrong with an entry, in the words the game's own check uses
+  function problemsOf(e) {
+    var out = [], m = e.meta, lines = e.lines;
+    if (lines.length < m.min) out.push('Needs at least ' + m.min + (m.min === 1 ? ' line.' : ' lines.'));
+    if (lines.length > m.most) out.push('Has ' + lines.length + ' lines and room for ' + m.most + '.');
+    lines.forEach(function (text, i) {
+      var n = 'Line ' + (i + 1);
+      if (!text.trim()) { out.push(n + ' is empty.'); return; }
+      if (text !== text.trim()) out.push(n + ' starts or ends with a space.');
+      if (shownLength(text) > m.max) out.push(n + ' is ' + shownLength(text) + ' characters and has room for ' + m.max + '.');
+      (text.match(/\{[^}]*\}|\[[^\]]*\]/g) || []).forEach(function (token) {
+        if (m.tokens.indexOf(token) < 0) out.push(n + ' uses ' + token + ', which the game does not fill in here.');
+      });
+    });
+    return out;
+  }
+  var changed = function (e) { return !same(e.lines, e.game); };
+
+  // ---- one entry's card
+  function buildCard(e) {
+    var card = el('article', 'entry');
+    card.id = 'e-' + e.id;
+    var head = el('div', 'entry-head');
+    head.appendChild(el('h3', '', e.meta.label));
+    if (e.meta.who) head.appendChild(el('span', 'who', e.meta.who));
+    e.pill = el('span', 'pill changed', 'Not in the game yet');
+    head.appendChild(e.pill);
+    e.state = el('span', 'state', '');
+    e.state.setAttribute('role', 'status');
+    head.appendChild(e.state);
+    card.appendChild(head);
+
+    var note = el('p', 'note', e.meta.note);
+    if (e.meta.tokens.length) {
+      note.appendChild(document.createTextNode(' The game fills in '));
+      e.meta.tokens.forEach(function (t, i) { if (i) note.appendChild(document.createTextNode(' ')); note.appendChild(el('code', '', t)); });
+      note.appendChild(document.createTextNode('.'));
+    }
+    card.appendChild(note);
+
+    e.box = el('div', 'lines');
+    card.appendChild(e.box);
+    e.list = el('ul', 'problems');
+    card.appendChild(e.list);
+
+    var foot = el('div', 'entry-foot');
+    var see = el('button', 'btn see', 'Show in the game');
+    see.type = 'button';
+    see.addEventListener('click', function () { var rec = showOn(e, 0, false); if (rec) rec.el.scrollIntoView({ block: 'nearest' }); });
+    foot.appendChild(see);
+    // working on a line puts it on the group's stage
+    card.addEventListener('focusin', function (ev) {
+      var m = ev.target && ev.target.tagName === 'TEXTAREA' && /-(\d+)$/.exec(ev.target.id);
+      if (m) showOn(e, +m[1], true);
+    });
+    e.add = el('button', 'btn', e.meta.most > 1 ? 'Add a line' : 'Write a line');
+    e.add.type = 'button';
+    e.add.addEventListener('click', function () { e.lines = e.lines.concat(['']); drawLines(e); touch(e); var t = e.box.querySelectorAll('textarea'); t[t.length - 1].focus(); });
+    foot.appendChild(e.add);
+    e.back = el('button', 'btn quiet', 'Put back the game\'s version');
+    e.back.type = 'button';
+    e.back.addEventListener('click', function () { e.lines = e.game.slice(); drawLines(e); touch(e); });
+    foot.appendChild(e.back);
+    e.was = el('details', 'was');
+    e.was.appendChild(el('summary', '', 'What the game has now'));
+    e.wasList = el('ol');
+    e.was.appendChild(e.wasList);
+    foot.appendChild(e.was);
+    card.appendChild(foot);
+    e.card = card;
+    drawLines(e);
+    return card;
+  }
+
+  function fit(area) { area.style.height = 'auto'; area.style.height = (area.scrollHeight + area.offsetHeight - area.clientHeight) + 'px'; } // its frame is a thick border
+
+  /** Build the text boxes of an entry afresh. Only called when the number of lines changes or nothing in it has the cursor. */
+  function drawLines(e) {
+    e.box.textContent = '';
+    e.lines.forEach(function (text, i) {
+      var row = el('div', 'line');
+      var area = el('textarea');
+      area.id = 't-' + e.id + '-' + i;
+      area.rows = 1;
+      area.value = text;
+      area.spellcheck = true;
+      area.readOnly = readOnly;
+      area.setAttribute('aria-label', e.meta.label + (e.lines.length > 1 ? ', line ' + (i + 1) : ''));
+      area.addEventListener('input', function () { e.lines[i] = area.value.replace(/\n/g, ' '); if (area.value !== e.lines[i]) area.value = e.lines[i]; fit(area); touch(e); });
+      area.addEventListener('blur', function () { if (e.waiting) { var w = e.waiting; e.waiting = null; takeRemote(e, w); } });
+      row.appendChild(area);
+      var side = el('div', 'side');
+      side.appendChild(el('span', 'count'));
+      var room = el('span', 'room'); room.appendChild(el('i')); side.appendChild(room);
+      if (!readOnly && e.lines.length > e.meta.min) {
+        var drop = el('button', 'btn quiet', 'Remove');
+        drop.type = 'button';
+        drop.setAttribute('aria-label', 'Remove line ' + (i + 1) + ' of ' + e.meta.label);
+        drop.addEventListener('click', function () { e.lines.splice(i, 1); drawLines(e); touch(e); });
+        side.appendChild(drop);
+      }
+      row.appendChild(side);
+      e.box.appendChild(row);
+      fit(area);
+    });
+    mark(e);
+  }
+
+  /** Bring an entry's counts, flags and buttons up to date with its lines. Never touches what is typed. */
+  function mark(e) {
+    var rows = e.box.children, m = e.meta;
+    e.lines.forEach(function (text, i) {
+      var row = rows[i]; if (!row) return;
+      var n = shownLength(text);
+      row.classList.toggle('over', n > m.max);
+      row.classList.toggle('empty', !text.trim());
+      row.querySelector('.count').textContent = n + ' / ' + m.max;
+      row.querySelector('.room i').style.width = Math.min(100, Math.round(n / m.max * 100)) + '%';
+    });
+    var bad = problemsOf(e), diff = changed(e);
+    e.card.classList.toggle('is-bad', bad.length > 0);
+    e.card.classList.toggle('is-changed', diff && !bad.length);
+    e.pill.hidden = !diff;
+    e.back.hidden = !diff || readOnly;
+    e.was.hidden = !diff;
+    e.add.hidden = readOnly || e.lines.length >= m.most;
+    e.list.textContent = '';
+    bad.forEach(function (p) { e.list.appendChild(el('li', '', p)); });
+    e.wasList.textContent = '';
+    (e.game.length ? e.game : ['(nothing)']).forEach(function (l) { e.wasList.appendChild(el('li', '', l)); });
+    tell(e);
+  }
+
+  // ---- the pictures of the game: one stage a group, showing one of its entries as the game draws it
+  /** Hand an entry's lines to the pictures when they have changed, and draw its group's stage again. */
+  function tell(e) {
+    if (!preview) return;
+    var now = JSON.stringify(e.lines);
+    if (e.told === now) return;
+    e.told = now;
+    preview.set(e.id, e.lines);
+    var rec = stages.get(e.groupKey);
+    if (rec && rec.entry) redraw(rec);
+  }
+  // somebody who has asked for less motion gets the words at once, without the typing and the fades
+  var calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var redrawing = false;
+  /** Show a stage's entry again with its words as they are now, once this turn of typing is over. */
+  function redraw(rec) {
+    rec.stale = true;
+    if (redrawing) return;
+    redrawing = true;
+    requestAnimationFrame(function () {
+      redrawing = false;
+      stages.forEach(function (r) { if (r.stale) { r.stale = false; play(r, true); } });
+    });
+  }
+  function play(rec, quick) {
+    if (!rec.stage || !rec.entry) return;
+    var e = rec.entry, line = rec.line;
+    // the line the cursor is in, when it is in this entry
+    var at = document.activeElement, m = at && at.tagName === 'TEXTAREA' && e.card.contains(at) && /-(\d+)$/.exec(at.id);
+    if (m) line = rec.line = +m[1];
+    var shape = rec.stage.show(e.id, { line: line, touch: rec.touch, quick: quick || calm }), ok = !!shape;
+    // the picture is the game's whole screen, or the piece of it that matters
+    var screen = rec.canvas.parentElement;
+    screen.style.aspectRatio = ok ? shape.w + ' / ' + shape.h : '';
+    screen.classList.toggle('piece', ok && shape.w / shape.h > 2);
+    rec.wait.hidden = ok;
+    rec.wait.textContent = ok ? '' : 'There is no picture for this one.';
+  }
+  /** Put an entry on its group's stage. `quick` shows the words at once, for somebody typing them. */
+  function showOn(e, line, quick) {
+    var rec = stages.get(e.groupKey);
+    if (!rec) return null;
+    if (rec.entry && rec.entry !== e) rec.entry.card.classList.remove('on-stage');
+    var again = rec.entry === e && rec.line === line;
+    rec.entry = e; rec.line = line;
+    e.card.classList.add('on-stage');
+    rec.what.textContent = '';
+    rec.what.appendChild(el('b', '', 'In the game: '));
+    rec.what.appendChild(document.createTextNode(e.meta.label + (e.meta.who ? ', ' + e.meta.who : '')));
+    var beat = e.id.indexOf('beat.') === 0 && !/\.touch$/.test(e.id);
+    rec.touchBtn.hidden = !beat;
+    rec.canvas.setAttribute('aria-label', 'The game showing: ' + e.meta.label + '. Press Enter or click to go on.');
+    // clicking into the line already on show leaves it playing
+    if (!(again && quick)) play(rec, quick);
+    return rec;
+  }
+  var watcher = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (seen) {
+    seen.forEach(function (s) {
+      stages.forEach(function (rec) { if (rec.el === s.target) { rec.seen = s.isIntersecting; if (rec.stage) rec.stage.awake(rec.seen); } });
+    });
+  }, { rootMargin: '120px' }) : null;
+  /** A group's stage: made once and kept while the page is laid out again around it. */
+  function stageFor(key) {
+    var rec = stages.get(key);
+    if (rec) return rec;
+    var box = el('aside', 'stage');
+    box.setAttribute('aria-label', 'How it looks in the game');
+    var screen = el('div', 'screen'), canvas = el('canvas'), wait = el('div', 'stage-wait', 'Loading the picture');
+    canvas.tabIndex = 0;
+    screen.appendChild(canvas); screen.appendChild(wait); box.appendChild(screen);
+    var bar = el('div', 'stage-bar'), what = el('span', 'stage-what');
+    bar.appendChild(what);
+    var touchBtn = el('button', 'btn quiet', 'As on a phone');
+    touchBtn.type = 'button'; touchBtn.hidden = true; touchBtn.setAttribute('aria-pressed', 'false');
+    bar.appendChild(touchBtn);
+    var again = el('button', 'btn quiet', 'Play again');
+    again.type = 'button';
+    bar.appendChild(again);
+    box.appendChild(bar);
+    rec = { key: key, el: box, canvas: canvas, wait: wait, what: what, touchBtn: touchBtn, stage: null, entry: null, line: 0, touch: false, seen: !watcher, stale: false };
+    touchBtn.addEventListener('click', function () { rec.touch = !rec.touch; touchBtn.setAttribute('aria-pressed', String(rec.touch)); play(rec, true); });
+    again.addEventListener('click', function () { if (rec.stage) rec.stage.replay(); });
+    stages.set(key, rec);
+    if (watcher) watcher.observe(box);
+    if (preview) arm(rec);
+    return rec;
+  }
+  /** Give a stage its picture, once the pictures have loaded. */
+  function arm(rec) {
+    if (rec.stage) return;
+    rec.stage = preview.stage(rec.canvas);
+    rec.stage.awake(rec.seen);
+    if (rec.entry) play(rec, false);
+  }
+  function previewReady(api) {
+    if (preview || !api) return;
+    preview = api;
+    clearTimeout(noPreview);
+    document.body.classList.remove('no-preview');
+    preview.town($('town').value);
+    entries.forEach(function (e) { e.told = JSON.stringify(e.lines); preview.set(e.id, e.lines); });
+    stages.forEach(arm);
+  }
+  window.addEventListener('spellhaven-preview', function (ev) { previewReady(ev.detail); });
+  // a page without its pictures (they did not load, or an old browser) is still the whole editor
+  var noPreview = setTimeout(function () { if (!preview) document.body.classList.add('no-preview'); }, 20000);
+  $('town').addEventListener('input', function () {
+    if (!preview) return;
+    preview.town(this.value);
+    stages.forEach(function (rec) { play(rec, true); });
+  });
+
+  // ---- saving: one write at a time for each entry, a little after the typing stops
+  function touch(e) {
+    mark(e); tally(); filter();
+    if (readOnly || !store) return;
+    e.dirty = true;
+    setState(e, 'saving', 'Saving');
+    clearTimeout(e.timer);
+    e.timer = setTimeout(function () { save(e); }, SAVE_AFTER);
+  }
+  function setState(e, kind, text) { e.state.className = 'state' + (kind ? ' ' + kind : ''); e.state.textContent = text; }
+  function save(e) {
+    if (e.saving) { e.again = true; return; }
+    e.saving = true; e.dirty = false;
+    var sent = e.lines.slice();
+    store.doc('script/' + e.id).update({ lines: sent, at: Date.now() }).then(function () {
+      e.saving = false;
+      if (e.again || e.dirty) { e.again = false; save(e); return; }
+      setState(e, '', 'Saved');
+    }, function (err) {
+      e.saving = false; e.dirty = true;
+      if (err && err.code === 'invalid_argument') { lock(); return; }
+      setState(e, 'failed', 'Not saved. Change the line again to retry.');
+    });
+  }
+  /** The store will not take writes from this viewer: show the script, read only. */
+  function lock() {
+    if (readOnly) return;
+    readOnly = true;
+    entries.forEach(function (e) { setState(e, '', ''); drawLines(e); });
+    say('You can read the script here but not change it. Ask its owner for edit access.');
+  }
+
+  // ---- what the store sends: the whole script at first, then every change anyone makes
+  function takeRemote(e, data) {
+    e.meta = metaOf(data);
+    e.game = Array.isArray(data.game) ? data.game.slice() : [];
+    var lines = Array.isArray(data.lines) ? data.lines.slice() : [];
+    if (e.dirty || e.saving) { mark(e); return; }           // what is being typed here wins until it is saved
+    if (same(lines, e.lines)) { mark(e); return; }
+    if (e.card.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') { e.waiting = data; setState(e, 'saving', 'Changed elsewhere: click away to see it'); return; }
+    e.lines = lines;
+    drawLines(e);
+    setState(e, '', 'Updated');
+  }
+  function metaOf(d) {
+    return { order: +d.order || 0, section: String(d.section || 'Other'), group: String(d.group || 'Other'), label: String(d.label || ''), who: d.who ? String(d.who) : '',
+      note: String(d.note || ''), max: +d.max || 150, min: d.min === 0 ? 0 : (+d.min || 1), most: +d.most || 1, tokens: Array.isArray(d.tokens) ? d.tokens.map(String) : [] };
+  }
+  function onSnapshot(snap) {
+    var layout = false;
+    snap.docChanges().forEach(function (ch) {
+      var id = ch.doc.id, data = ch.doc.data() || {};
+      if (ch.type === 'removed') { var gone = entries.get(id); if (gone) { gone.card.remove(); entries.delete(id); layout = true; } return; }
+      var e = entries.get(id);
+      if (!e) {
+        e = { id: id, groupKey: '', told: '', meta: metaOf(data), lines: Array.isArray(data.lines) ? data.lines.slice() : [], game: Array.isArray(data.game) ? data.game.slice() : [], dirty: false, saving: false, again: false, timer: 0, waiting: null };
+        entries.set(id, e); buildCard(e); layout = true;
+      } else {
+        var was = e.meta.group + '|' + e.meta.order;
+        takeRemote(e, data);
+        if (was !== e.meta.group + '|' + e.meta.order) layout = true;
+      }
+    });
+    if (!snap.metadata.fromCache || entries.size) { loaded = true; clearTimeout(slow); }
+    if (layout) lay();
+    tally(); filter();
+  }
+
+  // ---- the page: groups in order, the contents beside them
+  function lay() {
+    var host = $('script'), list = Array.from(entries.values()).sort(function (a, b) { return a.meta.order - b.meta.order; });
+    Array.from(host.querySelectorAll('.group')).forEach(function (g) { g.remove(); });
+    var nav = $('contents'), go = $('goto'), groups = new Map();
+    nav.textContent = ''; go.textContent = '';
+    go.appendChild(new Option('Jump to...', ''));
+    var section = '', ul = null;
+    list.forEach(function (e) {
+      var key = e.meta.section + ' / ' + e.meta.group, g = groups.get(key);
+      if (!g) {
+        g = el('section', 'group'); g.id = slug(key);
+        var head = el('header');
+        head.appendChild(el('h2', '', e.meta.group));
+        head.appendChild(el('span', 'section', e.meta.section));
+        g.appendChild(head);
+        var body = el('div', 'group-body'), rec = stageFor(key);
+        rec.cards = el('div', 'cards');
+        body.appendChild(rec.el); body.appendChild(rec.cards);
+        g.appendChild(body);
+        host.appendChild(g); groups.set(key, g);
+        if (e.meta.section !== section) {
+          section = e.meta.section;
+          var block = el('div'); block.appendChild(el('h2', '', section)); ul = el('ul'); block.appendChild(ul); nav.appendChild(block);
+        }
+        var li = el('li'), a = el('a'); a.href = '#' + g.id;
+        a.appendChild(el('span', '', e.meta.group));
+        var n = el('span', 'n'); n.dataset.group = g.id; a.appendChild(n);
+        li.appendChild(a); ul.appendChild(li);
+        go.appendChild(new Option(section + ': ' + e.meta.group, g.id));
+      }
+      e.groupKey = key;
+      stages.get(key).cards.appendChild(e.card);
+    });
+    // a stage whose group has gone goes with it; every other one shows its group's first entry until one is chosen
+    stages.forEach(function (rec, key) {
+      if (!groups.has(key)) { if (watcher) watcher.unobserve(rec.el); if (rec.stage) rec.stage.close(); stages.delete(key); return; }
+      if (rec.entry && entries.get(rec.entry.id) !== rec.entry) rec.entry = null;
+      if (!rec.entry) { var first = list.filter(function (e) { return e.groupKey === key; })[0]; if (first) showOn(first, 0, false); }
+    });
+    entries.forEach(function (e) { Array.from(e.box.querySelectorAll('textarea')).forEach(fit); });
+  }
+
+  function tally() {
+    var lines = 0, diff = 0, bad = 0, per = {};
+    entries.forEach(function (e) {
+      lines += e.lines.length;
+      var isBad = problemsOf(e).length > 0, isDiff = changed(e);
+      if (isBad) bad++;
+      if (isDiff) { diff++; var g = e.card.closest('.group'); if (g) per[g.id] = (per[g.id] || 0) + 1; }
+    });
+    var t = $('tally'); t.textContent = '';
+    if (!entries.size) { t.textContent = loaded ? 'No script here yet' : 'Loading the script'; }
+    else {
+      var part = function (n, text) { t.appendChild(el('b', '', String(n))); t.appendChild(document.createTextNode(' ' + text)); };
+      part(lines, lines === 1 ? 'line' : 'lines'); t.appendChild(document.createTextNode('  ·  '));
+      part(diff, diff === 1 ? 'entry not in the game yet' : 'entries not in the game yet');
+      if (bad) { t.appendChild(document.createTextNode('  ·  ')); part(bad, bad === 1 ? 'problem to fix' : 'problems to fix'); }
+    }
+    $('show-changed').textContent = 'Not in the game yet (' + diff + ')';
+    $('show-bad').textContent = 'Problems (' + bad + ')';
+    Array.from(document.querySelectorAll('.contents .n')).forEach(function (n) { n.textContent = per[n.dataset.group] ? String(per[n.dataset.group]) : ''; });
+    var notice = $('notice');
+    if (entries.size) notice.hidden = true;
+    else if (loaded) { notice.hidden = false; notice.className = 'notice'; notice.textContent = 'The script has not been loaded into this page yet. Ask Claude in the project to sync the script.'; }
+  }
+
+  function filter() {
+    var q = query.trim().toLowerCase();
+    entries.forEach(function (e) {
+      var ok = show === 'all' || (show === 'changed' ? changed(e) : problemsOf(e).length > 0);
+      if (ok && q) ok = (e.meta.label + ' ' + e.meta.who + ' ' + e.meta.group + ' ' + e.lines.join(' ')).toLowerCase().indexOf(q) >= 0;
+      // an entry being typed in never drops out from under the cursor
+      if (!ok && e.card.contains(document.activeElement)) ok = true;
+      e.card.hidden = !ok;
+    });
+    Array.from(document.querySelectorAll('.group')).forEach(function (g) { g.hidden = !g.querySelector('.entry:not([hidden])'); });
+    entries.forEach(function (e) { if (!e.card.hidden) Array.from(e.box.querySelectorAll('textarea')).forEach(fit); });
+  }
+
+  var toastTimer = 0;
+  function say(text) { var t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 4200); }
+
+  // ---- controls
+  $('search').addEventListener('input', function () { query = this.value; filter(); });
+  [['show-all', 'all'], ['show-changed', 'changed'], ['show-bad', 'bad']].forEach(function (pair) {
+    $(pair[0]).addEventListener('click', function () {
+      show = pair[1];
+      ['show-all', 'show-changed', 'show-bad'].forEach(function (id) { $(id).setAttribute('aria-pressed', String(id === pair[0])); });
+      filter();
+    });
+  });
+  $('goto').addEventListener('change', function () { var g = this.value && $(this.value); if (g) g.scrollIntoView(); this.value = ''; });
+  $('copy').addEventListener('click', function () {
+    var list = Array.from(entries.values()).sort(function (a, b) { return a.meta.order - b.meta.order; });
+    var body = list.map(function (e) {
+      return '  ' + JSON.stringify(e.id) + ': ' + (e.lines.length ? '[\n' + e.lines.map(function (l) { return '    ' + JSON.stringify(l); }).join(',\n') + '\n  ]' : '[]');
+    }).join(',\n');
+    var text = '{\n' + body + '\n}\n';
+    try { navigator.clipboard.writeText(text).then(function () { say('Copied. Paste it over script/script.json in the game\'s code.'); }, function () { say('This browser would not copy it. Ask Claude to sync the script instead.'); }); }
+    catch (err) { say('This browser would not copy it. Ask Claude to sync the script instead.'); }
+  });
+  // the bar on top changes height as it wraps: what sticks under it, and what scrolls to it, follows
+  function topBar() { document.documentElement.style.setProperty('--top', Math.round(document.querySelector('.top').getBoundingClientRect().height) + 'px'); }
+  topBar();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(topBar).observe(document.querySelector('.top'));
+  window.addEventListener('resize', function () { topBar(); entries.forEach(function (e) { if (!e.card.hidden) Array.from(e.box.querySelectorAll('textarea')).forEach(fit); }); });
+
+  previewReady(window.spellhavenPreview);
+
+  // ---- start: the script comes from the page's shared store
+  var slow = setTimeout(function () {
+    if (loaded) return;
+    var n = $('notice'); n.hidden = false; n.className = 'notice bad';
+    n.textContent = 'The script cannot be reached yet. This page keeps trying; your connection may be slow or offline.';
+  }, 10000);
+  function unavailable() {
+    clearTimeout(slow);
+    var n = $('notice'); n.hidden = false; n.className = 'notice bad';
+    n.textContent = 'The script cannot be loaded in this view. Open the page signed in to claude.ai.';
+    $('tally').textContent = 'Not loaded';
+  }
+  function start() {
+    window.claude.use('db').then(function (db) {
+      if (!db) { unavailable(); return; }
+      store = db;
+      db.collection('script').limit(1000).onSnapshot(onSnapshot, function (err) {
+        clearTimeout(slow);
+        var n = $('notice'); n.hidden = false; n.className = 'notice bad';
+        n.textContent = 'The connection to the script was lost' + (err && err.code ? ' (' + err.code + ')' : '') + '. Reload the page to pick it up again. Anything marked Saved is safe.';
+      });
+    }, unavailable);
+  }
+  // the page's store is handed over by the viewer around it, which may arrive a moment after this script
+  var tries = 0;
+  (function wait() {
+    if (window.claude && typeof window.claude.use === 'function') { start(); return; }
+    if (++tries > 40) { unavailable(); return; }
+    setTimeout(wait, 250);
+  })();
+})();
+</script>
+</body>
+</html>

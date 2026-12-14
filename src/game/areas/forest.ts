@@ -71,7 +71,7 @@ forest.props = [
   // fallen branches, for firewood (stream G: the hearth request)
   plant('wood-1', 'deadwood', 10.5, 7.6), plant('wood-2', 'deadwood', 20, 8.2), plant('wood-3', 'deadwood', 11.3, 17), plant('wood-4', 'deadwood', 29.5, 10.2),
   // under the trees
-  plant('shroom-3', 'shroom-ring', 3.5, 4.5), plant('shroom-4', 'shroom-ring', 2.5, 19.5), plant('shroom-5', 'shroom-ring', 24.5, 17.5),
+  plant('shroom-3', 'shroom-ring', 4.5, 3.5), plant('shroom-4', 'shroom-ring', 2.5, 19.5), plant('shroom-5', 'shroom-ring', 24.5, 17.5),
   plant('shroom-6', 'shroom-ring', 31.5, 2.5), plant('shroom-7', 'shroom-ring', 25, 21.5), plant('shroom-8', 'shroom-ring', 36, 21.5),
 ];
 
@@ -80,12 +80,13 @@ forest.exits = [
   { id: 'to-town', x0: 0, y0: 10 * TILE, x1: 14, y1: 13 * TILE, to: 'town', at: { x: 47 * TILE - 8, y: 12 * TILE }, dir: 'west' },
 ];
 
-// placeholder monster spawns. Which appear on which days is not decided.
+// placeholder monster spawns. The forest stays wild: each of these is back the morning after it is beaten (which
+// appear on which days is not decided).
 forest.spawns = [
-  { id: 'far-1', x: 33 * TILE, y: 9 * TILE, monster: 'bramble-imp' },
-  { id: 'far-2', x: 35 * TILE, y: 13 * TILE, monster: 'capling' },
-  { id: 'far-3', x: 31.5 * TILE, y: 13.5 * TILE, monster: 'lantern-shade' },
-  { id: 'grove-1', x: 16 * TILE, y: 19.5 * TILE, monster: 'bramble-imp' },
+  { id: 'far-1', x: 33 * TILE, y: 9 * TILE, monster: 'bramble-imp', returns: true },
+  { id: 'far-2', x: 35 * TILE, y: 13 * TILE, monster: 'capling', returns: true },
+  { id: 'far-3', x: 31.5 * TILE, y: 13.5 * TILE, monster: 'lantern-shade', returns: true },
+  { id: 'grove-1', x: 16 * TILE, y: 19.5 * TILE, monster: 'bramble-imp', returns: true },
 ];
 
 /** On the path, just inside the forest. */

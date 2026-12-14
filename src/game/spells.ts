@@ -116,14 +116,17 @@ export function castSpell(world: World, events: GameEvent[], caster: Actor, row:
   }
 }
 
-/** Move every shot one step. A shot lands on the first actor or solid prop it meets, or bursts at the end of its range. */
+/**
+ * Move every shot one step. A shot lands on the first actor or solid prop it meets, or bursts at the end of its range.
+ * It flies over what its own side has built (the mage's barriers, the inn's door), so he can fight from behind his wall.
+ */
 function stepShots(world: World, events: GameEvent[]): void {
   const area = areaHere(world), shots = world.spells.shots;
   for (let i = shots.length - 1; i >= 0; i--) {
     const s = shots[i];
     s.x += s.vx; s.y += s.vy; s.t++;
     s.left -= Math.hypot(s.vx, s.vy);
-    const actor = actorAt(actorsHere(world), s.x, s.y, SHOT_PAD, s.source.id);
+    const actor = actorAt(actorsHere(world).filter(o => o.kind !== 'obstacle' || o.team !== s.source.team), s.x, s.y, SHOT_PAD, s.source.id);
     const prop = actor ? null : propAt(area, s.x, s.y);
     if (!actor && !prop && s.left > 0 && !offMap(area, s.x, s.y)) continue;
     const target: Target | null = actor ? { kind: 'actor', id: actor.id } : prop ? { kind: 'prop', id: prop.id } : null;

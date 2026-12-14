@@ -1,0 +1,108 @@
+// The story of the first week as a table: the arrival, and one or two things each day points the mage at.
+// Stream K (week script) owns it. Decided: the week as drafted (day 1 arrive, name the town, two runes and Wick's
+// lantern; day 2 the board fills and the third rune; day 3 the forest; day 4 the bench; day 5 the fourth rune and
+// the defenses; day 6 prepare; day 7 the defense night). Every line of text is in the script (script/script.json, see ../script.ts), not here; who says what, the paths
+// villagers walk and the hour the mage arrives are placeholders for Wes to edit. How a beat starts and ends is in ../story.ts.
+import { TILE } from '../area';
+import { line, lines, maybe } from '../script';
+
+export interface Point { x: number; y: number }
+const at = (tx: number, ty: number): Point => ({ x: tx * TILE, y: ty * TILE });
+
+/** Names the naming screen offers, for a player with no keyboard or no idea (the script's `names.town`). */
+export const TOWN_NAMES = lines('names.town');
+/** What the town is called until the mage names it, and in a world that was not started as a new game: the first of them. */
+export const DEFAULT_TOWN = TOWN_NAMES[0];
+/** The shortest and longest a town's name can be. */
+export const NAME_MIN = 2, NAME_MAX = 14;
+
+/** Placeholder: the mage walks into town at noon on day 1, so the first day is a short one. */
+export const ARRIVE_MINUTES = 12 * 60;
+/** Where he comes in: the bottom of the south road, walking north for this many steps before the player has him. */
+export const ARRIVE_AT = at(24.2, 27.2), ARRIVE_STEPS = 80;
+
+/** The rune the mage does not have yet on day 1 (decided: he starts with two and gets the third on day 2). */
+export const THIRD_RUNE = 'rune-earth';
+
+/**
+ * The ways villagers lead the mage, in map pixels. The first point is where the villager waits and the last is where
+ * the walk ends; every leg must be clear of props and water (tests/story.ts checks). Maren's ends on her day spot,
+ * and Wick's starts on his, so each is back on their own route when the walk is over.
+ */
+export const PATHS: Record<string, { villager: string; points: Point[] }> = {
+  // Maren meets him on the south road and walks him up to the square
+  welcome: { villager: 'maren', points: [at(24.2, 23.4), at(24.4, 20.5), at(24, 17.4), at(21.3, 16.6), at(21.3, 12.4)] },
+  // Wick runs ahead along the west lane as far as the sign for the tower's hill
+  lane: { villager: 'wick', points: [at(20.1, 16.5), at(20.5, 14.4), at(14.5, 14.3), at(11.6, 13.8), at(9.9, 13.3), at(8.9, 11.2), at(7.4, 9.6), at(3.6, 9.1)] },
+};
+
+/**
+ * What a villager says at a point of the story: one or more pages, from the script (entries `story.<key>`).
+ * `{town}` becomes the town's name.
+ */
+export const LINES = {
+  welcome: lines('story.welcome'),
+  named: lines('story.named'),
+  square: lines('story.square'),
+  wickLeads: lines('story.wickLeads'),
+  lane: lines('story.lane'),
+  fenRune: lines('story.fenRune'),
+  fenWarning: lines('story.fenWarning'),
+} satisfies Record<string, string[]>;
+
+/** The pages shown over black: as a new game opens, and the first time he steps into the tower (entries `card.<id>`). */
+export const CARDS: Record<string, string[]> = {
+  opening: lines('card.opening'),
+  home: lines('card.home'),
+};
+
+/** Where a beat points: a villager, a prop of an area, or just an area (the way there is worked out). */
+export type Aim = { villager: string } | { area: string; prop?: string };
+
+export interface BeatRow {
+  id: string;
+  /** The line at the top of the screen. `{n}` and `{of}` are a count, `[action]` a key (scenes/storyView.ts fills it in). */
+  goal: string;
+  /** A smaller line under it: how to do it. */
+  hint?: string;
+  /** That smaller line on a touch screen, where it names a button instead of a key. */
+  touch?: string;
+  aim?: Aim;
+}
+
+/** A beat: what it points at is here, and its words are the script's (`beat.<id>.goal`, `.hint` and `.touch`). */
+const beat = (id: string, aim?: Aim): BeatRow => {
+  const row: BeatRow = { id, goal: line(`beat.${id}.goal`) };
+  const hint = maybe(`beat.${id}.hint`), touch = maybe(`beat.${id}.touch`);
+  if (hint) row.hint = hint;
+  if (touch) row.touch = touch;
+  if (aim) row.aim = aim;
+  return row;
+};
+
+/** The lantern beat's goal before Wick has asked for it, and once it is lit (the script's `beat.lantern.ask` and `.told`). */
+export const LANTERN_GOALS = { ask: line('beat.lantern.ask'), told: line('beat.lantern.told') };
+
+/** The arrival, in order. Each leads to the next; a night ends whatever is left of it. */
+export const INTRO: BeatRow[] = [
+  beat('arrive', { villager: 'maren' }),
+  beat('name'),
+  beat('follow-maren', { villager: 'maren' }),
+  beat('meet'),
+  beat('lantern', { area: 'town', prop: 'lantern' }),
+  beat('follow-wick', { villager: 'wick' }),
+  beat('tower', { area: 'tower' }),
+  beat('home', { area: 'tower', prop: 'bed' }),
+];
+
+/** What each later day points at, in order. A day's beats end with the day, done or not. */
+export const DAYS: Record<number, BeatRow[]> = {
+  2: [beat('board', { area: 'town', prop: 'board' }), beat('fen-rune', { villager: 'fen' })],
+  3: [beat('forest', { area: 'forest' }), beat('gather')],
+  4: [beat('bench', { area: 'tower', prop: 'bench' }), beat('brew', { area: 'tower', prop: 'bench' })],
+  5: [beat('fen-warning', { villager: 'fen' }), beat('craft')],
+  6: [beat('place')],
+  7: [beat('ready')],
+};
+
+export const beatRow = (id: string): BeatRow | undefined => INTRO.find(b => b.id === id) ?? Object.values(DAYS).flat().find(b => b.id === id);

@@ -1,0 +1,149 @@
+// What every entry of the script is: where it belongs, who says it, when it shows and how much room it has.
+// Worked out from the game's own tables, so a new villager, request, spell or story beat brings its entries with
+// it. The tests check script/script.json against this list (tests/script.ts), scripts/scriptsync.ts sends it to
+// the script editor page with the words, and checkScript() is what both use to say what is wrong with a script.
+import { INTRO, DAYS, LINES, CARDS, NAME_MAX, NAME_MIN } from '../game/data/story';
+import { REQUESTS } from '../game/data/requests';
+import { SPELLS } from '../game/data/spells';
+import { VILLAGERS, villagerRow } from '../game/data/villagers';
+
+export interface ScriptEntry {
+  /** The entry's key in script/script.json. */
+  id: string;
+  /** Where the editor files it: a section (Story, Villagers ...) and a group inside it (a villager, a request). */
+  section: string;
+  group: string;
+  /** What this entry is, in a few words. */
+  label: string;
+  /** Who says it, if somebody does. */
+  who?: string;
+  /** When the player reads it, and anything to know when writing it. */
+  note: string;
+  /** The most characters one line may have, so it fits where it is drawn. */
+  max: number;
+  /** The fewest and the most lines it may have: pages of a speech, or lines a villager goes round. */
+  min: number; most: number;
+  /** Words in braces or square brackets the game fills in, which this entry may use. */
+  tokens: string[];
+}
+
+/** Which villager says each of the story's speeches, and when. */
+const STORY: Record<keyof typeof LINES, { who: string; group: string; label: string; note: string }> = {
+  welcome: { who: 'maren', group: 'The arrival', label: 'Maren meets the mage', note: 'On the south road, the first time the mage talks to her. The naming screen opens after the last page.' },
+  named: { who: 'maren', group: 'The arrival', label: 'Maren hears the name', note: 'Right after the town is named. She then walks to the square.' },
+  square: { who: 'maren', group: 'The arrival', label: 'Maren in the square', note: 'When she and the mage reach the square.' },
+  wickLeads: { who: 'wick', group: 'The arrival', label: 'Wick offers to lead', note: 'Added after his thanks for the lantern. He then runs ahead up the lane.' },
+  lane: { who: 'wick', group: 'The arrival', label: 'Wick at the end of the lane', note: 'Where he stops, by the sign for the tower.' },
+  fenRune: { who: 'fen', group: 'Later days', label: 'Fen gives the earth rune', note: 'Day 2 or later, the first time the mage talks to him without the earth rune.' },
+  fenWarning: { who: 'fen', group: 'Later days', label: 'Fen warns of the seventh night', note: 'Day 5, when the defenses unlock.' },
+};
+/** The villager who says one of the story's speeches (a key of LINES), by id. */
+export const storySpeaker = (key: string): string | undefined => (STORY as Record<string, { who: string } | undefined>)[key]?.who;
+const CARD_NOTES: Record<string, { label: string; note: string }> = {
+  opening: { label: 'Opening card', note: 'Shown over black as a new game starts, one line fading in after another.' },
+  home: { label: 'First time in the tower', note: 'Shown over the tower room the first time the mage steps inside.' },
+};
+
+const TALK = 150, SPEECH = 190, TOWN = '{town}';
+const nameOf = (id: string): string => villagerRow(id)?.name ?? id;
+
+/** Every entry the game reads, in the order the editor shows them. */
+export function scriptCatalogue(): ScriptEntry[] {
+  const out: ScriptEntry[] = [];
+  const add = (e: Omit<ScriptEntry, 'min' | 'most' | 'tokens'> & Partial<Pick<ScriptEntry, 'min' | 'most' | 'tokens'>>): void => {
+    out.push({ min: 1, most: 1, tokens: [], ...e });
+  };
+
+  // --- the story
+  for (const id of Object.keys(CARDS)) add({ id: `card.${id}`, section: 'Story', group: 'Story cards', label: CARD_NOTES[id]?.label ?? id, note: CARD_NOTES[id]?.note ?? 'A page of lines over a dark screen.', max: 110, most: 4 });
+  for (const key of Object.keys(LINES) as Array<keyof typeof LINES>) {
+    const s = STORY[key];
+    add({ id: `story.${key}`, section: 'Story', group: s.group, label: s.label, who: nameOf(s.who), note: `${s.note} Each line is one page of the talk box.`, max: SPEECH, most: 4, tokens: [TOWN] });
+  }
+  const beats = [...INTRO.map(b => ({ b, group: 'Goals: the arrival' })), ...Object.entries(DAYS).flatMap(([day, rows]) => rows.map(b => ({ b, group: `Goals: day ${day}` })))];
+  for (const { b, group } of beats) {
+    const keys = ['[interact]', '[cast]', '[rune0]', '[rune1]', '[rune2]', '[rune3]', '[craft]', '[bag]', '[requests]', '[grimoire]', '[dodge]', '[lock]'];
+    add({ id: `beat.${b.id}.goal`, section: 'Story', group, label: `Goal "${b.id}"`, note: 'The line at the top of the screen while this is the thing to do.', max: 40, tokens: b.id === 'meet' ? ['{n}', '{of}'] : [] });
+    add({ id: `beat.${b.id}.hint`, section: 'Story', group, label: `Goal "${b.id}": how`, note: 'A smaller line under the goal. Leave it empty for none. A word in square brackets becomes the key for that action.', max: 44, min: 0, tokens: keys });
+    add({ id: `beat.${b.id}.touch`, section: 'Story', group, label: `Goal "${b.id}": how, on a touch screen`, note: 'Shown instead of the line above on a phone or tablet, where there are buttons and no keys. Leave it empty to reuse the line above when it names no key.', max: 44, min: 0 });
+  }
+  const lantern = { section: 'Story', group: 'Goals: the arrival', max: 40 };
+  add({ ...lantern, id: 'beat.lantern.ask', label: 'Goal "lantern", before Wick has asked', note: 'Stands in for the lantern goal until the mage has talked to Wick.' });
+  add({ ...lantern, id: 'beat.lantern.told', label: 'Goal "lantern", once it is lit', note: 'Stands in for the lantern goal after the lantern is lit, until Wick has said thanks.' });
+  add({ id: 'names.town', section: 'Story', group: 'Town names', label: 'Names the naming screen offers', note: `One name per line, ${NAME_MIN} to ${NAME_MAX} letters. The first is what the town is called if the player never names it.`, max: NAME_MAX, most: 10 });
+
+  // --- villagers
+  for (const v of VILLAGERS) {
+    const base = { section: 'Villagers', group: v.name, who: v.name, max: TALK, tokens: [TOWN] };
+    add({ ...base, id: `villager.${v.id}.hello`, label: 'First meeting', note: 'The first time the mage talks to them.' });
+    add({ ...base, id: `villager.${v.id}.day`, label: 'By day', note: 'One line per talk, in order, then round again.', most: 8 });
+    add({ ...base, id: `villager.${v.id}.evening`, label: 'In the evening', note: 'At home after 6 PM.' });
+    add({ ...base, id: `villager.${v.id}.hurt`, label: 'While hurt', note: 'Said instead of anything else while they are injured.' });
+  }
+
+  // --- requests
+  for (const r of REQUESTS) {
+    const who = nameOf(r.from), how = r.source === 'board' ? 'pinned on the request board' : `asked by talking to ${who}`;
+    const section = 'Requests', group = `Day ${r.day}: ${r.title}`;
+    add({ id: `request.${r.id}.title`, section, group, label: 'Title', note: 'A few words for the board, the log and the tracker on screen.', max: 24 });
+    add({ id: `request.${r.id}.note`, section, group, label: r.source === 'board' ? 'Note on the board' : 'Entry in the log', note: `Opens on day ${r.day}, ${how}. ${r.source === 'board' ? 'Written by the villager, so it ends with their name.' : 'Written about the villager.'}`, max: 110 });
+    add({ id: `request.${r.id}.ask`, section, group, label: 'Asking', who, note: r.source === 'talk' ? 'What they say to offer it.' : 'What they say if the mage talks to them before taking the note.', max: TALK, tokens: [TOWN] });
+    add({ id: `request.${r.id}.remind`, section, group, label: 'Reminder', who, note: 'What they say while it is open and not yet done. A good place for a nudge toward a way to solve it.', max: TALK, tokens: [TOWN] });
+    add({ id: `request.${r.id}.thanks`, section, group, label: 'Thanks', who, note: 'What they say once it is done.', max: TALK, tokens: [TOWN] });
+    add({ id: `request.${r.id}.hint`, section, group, label: 'Hint in the log', note: 'A line in the request log that points at the ways to solve it. Leave it empty for none.', max: 110, min: 0 });
+    if (r.spoil) add({ id: `request.${r.id}.spoiled`, section, group, label: 'When the mage ruins it', who, note: `What they say when a ${r.spoil.tag} spell spoils the request.`, max: TALK, tokens: [TOWN] });
+  }
+
+  // --- spells
+  for (const s of SPELLS) add({ id: `spell.${s.id}.hint`, section: 'Spells', group: 'Grimoire hints', label: s.name, note: `Written in the grimoire, in quotes, when a villager or a request points at ${s.name} (${s.runes.join(' + ')}), until the mage casts it.`, max: 90 });
+
+  // --- screens
+  const naming = { section: 'Screens', group: 'Naming the town' };
+  add({ ...naming, id: 'screen.name.title', label: 'Heading', note: 'The big line at the top of the naming screen.', max: 20 });
+  add({ ...naming, id: 'screen.name.prompt', label: 'Line under the heading', note: 'Maren\'s question, repeated under the heading. The town has no name yet.', max: 44 });
+  add({ ...naming, id: 'screen.name.help', label: 'Help line', note: 'Under the box the name is typed in. The arrows step through the offered names.', max: 46 });
+  add({ ...naming, id: 'screen.name.confirm', label: 'Button', note: 'The button that takes the name.', max: 16 });
+  add({ ...naming, id: 'toast.named', label: 'Toast once it is named', note: 'A short line that pops up at the top of the screen.', max: 32, tokens: [TOWN] });
+  const week = { section: 'Screens', group: 'End of the week' };
+  add({ ...week, id: 'screen.week.open', label: 'Button that opens it', note: 'On the defense night\'s own summary, in place of the usual button.', max: 14 });
+  add({ ...week, id: 'screen.week.title', label: 'Heading', note: '{week} becomes first, second and so on.', max: 34, tokens: ['{week}', TOWN] });
+  add({ ...week, id: 'screen.week.requests', label: 'Requests row', note: 'How many requests were done, of how many.', max: 30, tokens: ['{n}', '{of}'] });
+  add({ ...week, id: 'screen.week.hearts', label: 'Friendship row', note: 'Hearts earned with all the villagers together.', max: 30, tokens: ['{n}'] });
+  add({ ...week, id: 'screen.week.heartsLost', label: 'Friendship row, when a villager died', note: '{lost} is how many villagers died.', max: 42, tokens: ['{n}', '{lost}'] });
+  add({ ...week, id: 'screen.week.spells', label: 'Spells row', note: 'Spells found so far, of all there are.', max: 30, tokens: ['{n}', '{of}'] });
+  add({ ...week, id: 'screen.week.monsters', label: 'Monsters row', note: 'Monsters the mage has beaten this week.', max: 30, tokens: ['{n}'] });
+  add({ ...week, id: 'screen.week.gold', label: 'Gold row', note: 'Gold earned this week.', max: 30, tokens: ['{n}'] });
+  add({ ...week, id: 'screen.week.next', label: 'Button', note: '{n} is the day that starts next.', max: 16, tokens: ['{n}'] });
+  add({ id: 'week.won', section: 'Screens', group: 'End of the week', label: 'The inn held', note: 'The closing lines of the page after a defense night that was won.', max: 44, most: 2, tokens: [TOWN] });
+  add({ id: 'week.lost', section: 'Screens', group: 'End of the week', label: 'The inn fell', note: 'The closing lines of the page after a defense night that was lost.', max: 44, most: 2, tokens: [TOWN] });
+  return out;
+}
+
+/** How long a line is once the game has filled it in: the longest town name stands in for `{town}`. */
+export const shownLength = (text: string): number => text.split(TOWN).join('M'.repeat(NAME_MAX)).length;
+
+/**
+ * Everything wrong with a script, as sentences: an entry missing or unknown, too many or too few lines, a line
+ * too long for its place or empty, a fill-in word used where the game does not fill it in. Empty if it is sound.
+ */
+export function checkScript(script: Record<string, readonly string[]>): string[] {
+  const problems: string[] = [], known = scriptCatalogue();
+  for (const id of Object.keys(script)) if (!known.some(e => e.id === id)) problems.push(`"${id}" is not an entry the game reads`);
+  for (const e of known) {
+    const entry = script[e.id];
+    if (!Array.isArray(entry)) { problems.push(`"${e.id}" is missing`); continue; }
+    if (entry.length < e.min) problems.push(`"${e.id}" needs at least ${e.min} line${e.min === 1 ? '' : 's'}`);
+    if (entry.length > e.most) problems.push(`"${e.id}" has ${entry.length} lines and room for ${e.most}`);
+    entry.forEach((text, i) => {
+      const where = `"${e.id}" line ${i + 1}`;
+      if (typeof text !== 'string' || !text.trim()) { problems.push(`${where} is empty`); return; }
+      if (text !== text.trim()) problems.push(`${where} starts or ends with a space`);
+      if (shownLength(text) > e.max) problems.push(`${where} is ${shownLength(text)} characters and has room for ${e.max}`);
+      for (const token of text.match(/\{[^}]*\}|\[[^\]]*\]/g) ?? []) if (!e.tokens.includes(token)) problems.push(`${where} uses ${token}, which the game does not fill in there`);
+    });
+  }
+  const names = script['names.town'] ?? [];
+  names.forEach(n => { if (n.length < NAME_MIN) problems.push(`the town name "${n}" is too short`); });
+  if (new Set(names).size !== names.length) problems.push('a town name is offered twice');
+  return problems;
+}

@@ -52,7 +52,7 @@ export type GameEvent =
   | { type: 'day-ended'; day: number; reason: 'slept' | 'passed-out' | 'defended' | 'overrun'; minutes: number; gold: number; xp: number }
   | { type: 'day-started'; day: number; late: boolean }
   // villagers and talk (stream C)
-  | { type: 'talk'; villager: string; line: string; request?: string; about?: 'thanks' | 'sorry' | 'ask' | 'remind' }
+  | { type: 'talk'; villager: string; line: string; /** Pages after the first, when they have more to say. */ more?: string[]; request?: string; about?: 'thanks' | 'sorry' | 'ask' | 'remind' }
   | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
   // forest and gathering (stream D)
   | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number }
@@ -105,6 +105,10 @@ export type GameEvent =
   | { type: 'barrier-raised'; id: string; x: number; y: number }
   | { type: 'barrier-broken'; id: string; x: number; y: number }
   | { type: 'night-ended'; day: number; result: 'won' | 'lost'; killed: number; innHp: number; reward: Reward; lostGold: number; hurt: string[]; died: string[] }
+  // the story (stream K): the current beat changed ('' for none), the town was named, a page of story to show over black
+  | { type: 'story-beat'; beat: string }
+  | { type: 'town-named'; name: string }
+  | { type: 'story-card'; card: string }
   ;
 
 export type EventType = GameEvent['type'];

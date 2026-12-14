@@ -25,8 +25,8 @@ export const DEFENSE = {
   bell: 18 * 60, start: 21 * 60, end: 25 * 60 - 20,
   /** Steps between the night being decided and the morning after. */
   after: 4 * STEP_HZ,
-  /** The health of the inn's door. */
-  innHp: 800,
+  /** The health of the inn's door. Tuned with `npm run week`: a player who prepared keeps most of it, one who did not may lose it. */
+  innHp: 1000,
   /** Steps between two monsters walking in at the same gate. */
   spawnGap: 45,
   /** The most defenses standing at once, and how far one must be from the inn's door. */
