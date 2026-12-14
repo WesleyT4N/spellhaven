@@ -24,7 +24,7 @@ import { readControls, type Controls } from './controls';
 import { drawClock, drawClockText, drawDaylight } from './day';
 import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
-import { drawMonster, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
+import { drawMonster, drawMonsterBody, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { BagOverlay } from './overlays/bag';
 import { BenchOverlay } from './overlays/bench';
@@ -41,7 +41,8 @@ import { setScene, type Scene } from './scene';
 import { TitleScene } from './title';
 import { BoardOverlay, RequestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
-import { drawObstacle, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
+import { drawObstacle, drawObstacleBody, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
+import { isIndoors, lightAt, ShadowLayer, throwsShadow } from './shadows';
 import { SoundDirector } from './sound';
 import { kitColor, label } from './ui';
 import { drawFx, fxFromEvents } from './worldFx';
@@ -99,6 +100,8 @@ export class PlayScene implements Scene {
   recent: Array<{ step: number; event: GameEvent }> = [];
   private sheet = assetData<MageSheet>('characters/mage/mage.json');
   private villagerSheet = assetData<VillagerSheet>('villagers/villagers.json');
+  /** The layer each frame's ground shadows are gathered on (looks only). */
+  private shadows = new ShadowLayer();
   private showDebug = false;
   /** The player said yes at the bed: the next step's intent asks to sleep. */
   private wantSleep = false;
@@ -261,6 +264,7 @@ export class PlayScene implements Scene {
     c.save();
     c.translate(-cam.x + kick.x, -cam.y + kick.y);
     this.drawGround(c, cam);
+    this.drawShadows(c, cam);
     drawWarnings(c, world);
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
@@ -299,6 +303,28 @@ export class PlayScene implements Scene {
       const t = tileAt(area, tx, ty) ?? { terrain: 'cobble', index: 0 };
       cell(c, `tiles/${t.terrain}.png`, (t.index % 4) * TILE, Math.floor(t.index / 4) * TILE, TILE, TILE, tx * TILE, ty * TILE);
     }
+  }
+
+  /**
+   * The ground shadows, over the ground and under everything else: each prop and character drawn again, laid over
+   * on the ground by the light of the hour (shadows.ts). Characters get an oval under their feet too.
+   */
+  private drawShadows(c: Ctx, cam: { x: number; y: number }): void {
+    const world = this.world, sh = this.shadows;
+    sh.begin(cam, lightAt(world.time.minutes, isIndoors(world.mage.area)));
+    for (const p of areaHere(world).props) {
+      const art = this.propSprite(p);
+      if (throwsShadow(art)) sh.cast(p.y, g => sprite(g, art, p.x - p.foot.x, p.y - p.foot.y));
+    }
+    for (const a of stateHere(world).actors) {
+      if (a.kind === 'obstacle') { sh.cast(a.y, g => drawObstacleBody(g, a)); continue; }
+      sh.oval(a.x, a.y, a.feet.halfW);
+      if (a.kind === 'monster') sh.cast(a.y, g => drawMonsterBody(g, world, a, Math.round(a.x), Math.round(a.y)));
+      else sh.cast(a.y, g => this.drawBody(g, a));
+    }
+    sh.oval(world.mage.x, world.mage.y, world.mage.feet.halfW);
+    sh.cast(world.mage.y, g => this.drawMage(g));
+    sh.finish(c);
   }
 
   /** A gathering spot shows its plant, or what is left while it grows back. Anything else has one sprite. */
@@ -355,10 +381,15 @@ export class PlayScene implements Scene {
     }
   }
 
-  /** A villager or monster, with a small health bar over it once it is hurt. Monsters are one frame each. */
-  private drawStandee(c: Ctx, a: Actor): void {
+  /** A villager's (or a sheetless monster's) sprite alone: what throws its shadow. */
+  private drawBody(c: Ctx, a: Actor): void {
     if (a.kind === 'villager' && this.villagerSheet) this.drawVillager(c, a, this.villagerSheet);
     else sprite(c, SPRITES[a.row] ?? '', a.x - STANDEE_FOOT.x, a.y - STANDEE_FOOT.y);
+  }
+
+  /** A villager or monster, with a small health bar over it once it is hurt. Monsters are one frame each. */
+  private drawStandee(c: Ctx, a: Actor): void {
+    this.drawBody(c, a);
     if (a.hp >= a.maxHp) return;
     const x = Math.round(a.x) - 12, y = Math.round(a.y) - STANDEE_FOOT.y - 4;
     c.fillStyle = kitColor('ink');
