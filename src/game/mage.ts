@@ -1,6 +1,6 @@
 // The player's mage: an actor with a velocity, mana, a cast and a dodge step. Pure rules, stepped with one Intent per step; drawing lives
 // in src/scenes/play.ts.
-import { dirOf, newActor, setState, vecOf, type Actor } from './actors';
+import { alive, dirOf, dirToward, newActor, setState, vecOf, type Actor } from './actors';
 import { moveActor } from './area';
 import { areaOf } from './areas';
 import { STEP_HZ } from './clock';
@@ -9,7 +9,7 @@ import type { Intent } from './intent';
 import { finishUse, USE_STEPS, USE_WALK } from './consume';
 import { holdingStaff } from './bag';
 import { beginCast } from './runes';
-import { actorsHere, areaHere, type World } from './world';
+import { actorsHere, areaHere, stateHere, type World } from './world';
 
 export interface Mage extends Actor {
   kind: 'mage';
@@ -20,6 +20,8 @@ export interface Mage extends Actor {
   dodgeCd: number;
   /** Cast was pressed during a dodge: the cast starts as the dodge ends. */
   castQueued: boolean;
+  /** Aim lock: the id of the actor he is locked onto, or null. While it is set he keeps facing that actor. */
+  lock: string | null;
   /** The id of the area he is in. */
   area: string;
   mana: number; maxMana: number;
@@ -53,7 +55,68 @@ export const MAGE_HP = 100, MAGE_MANA = 100;
 export function newMage(area: string): Mage {
   const { x, y } = areaOf(area).start;
   return { ...newActor({ id: 'mage', kind: 'mage', team: 'town', x, y, maxHp: MAGE_HP }), kind: 'mage', state: 'idle',
-    area, vx: 0, vy: 0, dodgeCd: 0, castQueued: false, mana: MAGE_MANA, maxMana: MAGE_MANA, casting: null, castSteps: 0, using: null };
+    area, lock: null, vx: 0, vy: 0, dodgeCd: 0, castQueued: false, mana: MAGE_MANA, maxMana: MAGE_MANA, casting: null, castSteps: 0, using: null };
+}
+
+/**
+ * Aim lock. A press locks onto a foe within LOCK_RANGE pixels, and a lock lets go when the foe is further than
+ * LOCK_BREAK, leaves the area or dies (when it dies the lock moves to the next foe in range, if there is one).
+ * Placeholder numbers.
+ */
+export const LOCK_RANGE = 200, LOCK_BREAK = 280;
+
+/** The actor the mage is locked onto, if it is still alive and in his area. */
+export function lockTarget(world: World): Actor | null {
+  const id = world.mage.lock;
+  if (!id) return null;
+  const a = stateHere(world).actors.find(o => o.id === id);
+  return a && alive(a) ? a : null;
+}
+
+/**
+ * The foe a lock press takes: the nearest living actor of the other side within LOCK_RANGE, counting one he is
+ * not facing (more than 60 degrees off) as LOCK_RANGE further away, so the one in front of him wins.
+ */
+export function pickLock(world: World): Actor | null {
+  const m = world.mage, v = vecOf(m.dir);
+  let best: Actor | null = null, bestScore = Infinity;
+  for (const o of stateHere(world).actors) {
+    if (o.team === m.team || !alive(o)) continue;
+    const dx = o.x - m.x, dy = o.y - m.y, d = Math.hypot(dx, dy);
+    if (d > LOCK_RANGE) continue;
+    const score = d + (d > 0 && (dx * v.x + dy * v.y) / d < 0.5 ? LOCK_RANGE : 0);
+    if (score < bestScore) { best = o; bestScore = score; }
+  }
+  return best;
+}
+
+/** Keep the lock true: drop one that no longer holds, then take or let go of one on a press. */
+function stepLock(world: World, intent: Intent, events: GameEvent[]): void {
+  const m = world.mage;
+  const take = (): void => {
+    const o = pickLock(world);
+    m.lock = o ? o.id : null;
+    if (o) events.push({ type: 'lock-on', target: o.id, x: o.x, y: o.y });
+  };
+  if (m.lock !== null) {
+    const o = lockTarget(world);
+    if (!o || Math.hypot(o.x - m.x, o.y - m.y) > LOCK_BREAK) {
+      // a foe that died was removed at the end of the last step: move on to the next one
+      const died = !stateHere(world).actors.some(a => a.id === m.lock);
+      events.push({ type: 'lock-off', target: m.lock, reason: died ? 'died' : 'lost' });
+      m.lock = null;
+      if (died) take();
+    }
+  }
+  if (!intent.lock) return;
+  if (m.lock !== null) { events.push({ type: 'lock-off', target: m.lock, reason: 'pressed' }); m.lock = null; }
+  else take();
+}
+
+/** Turn a locked mage to face his target, to the nearest of the eight facings. */
+function faceLock(world: World): void {
+  const m = world.mage, o = lockTarget(world);
+  if (o) m.dir = dirToward(o.x - m.x, o.y - m.y, m.dir);
 }
 
 /** Move the mage by his velocity, in short pieces. An axis that hits something loses its speed. */
@@ -83,7 +146,8 @@ export function steer(world: World, intent: Intent, topSpeed: number, turn = tru
   const dir = dirOf(intent.x, intent.y);
   let tx = 0, ty = 0;
   if (dir) {
-    if (turn) m.dir = dir;
+    // a locked mage keeps facing his target however he walks
+    if (turn && m.lock === null) m.dir = dir;
     // diagonal steps cover the same ground per second as straight ones
     const v = vecOf(dir);
     tx = v.x * topSpeed / STEP_HZ; ty = v.y * topSpeed / STEP_HZ;
@@ -136,7 +200,10 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (m.invuln > 0) m.invuln--;
   if (m.dodgeCd > 0) m.dodgeCd--;
   // a mage with no HP left does nothing and goes nowhere
-  if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; m.using = null; return; }
+  if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; m.using = null; m.lock = null; return; }
+  stepLock(world, intent, events);
+  // locked on, he faces his target whatever else he does, except through a dodge, which keeps its own direction
+  if (m.state !== 'dodge' || m.t >= DODGE_STEPS) faceLock(world);
   if (m.state !== 'use') m.using = null;
   if (m.state === 'use') {
     // eating or drinking: a dodge cuts it short, cast waits, and he can only amble until he has finished

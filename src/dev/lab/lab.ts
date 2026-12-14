@@ -5,12 +5,16 @@
 // Nothing here names an asset. The four lists come from the asset registry (see catalogue.ts), and the editor
 // shows whatever fields an entry has, so new art, new effects and new fields appear without touching this file.
 // Tweaks change the very objects the game reads, so they also show in play until the page reloads.
-import { assetData, assetDataPaths, assetImage, assetPaths, assetUrl } from '../../engine/assets';
+import { assetData, assetDataPaths, assetImage, assetPaths, assetUrl, drawable, inkImages, inkIsOn, setInk } from '../../engine/assets';
+import type { InkRule } from '../../engine/ink';
 import { cell, view, H, TILE, type Ctx } from '../../engine/gfx';
 import { tapped } from '../../engine/input';
 import { SPELLS, spellRow } from '../../game/data/spells';
 import type { Intent } from '../../game/intent';
 import { readControls, type Controls } from '../../scenes/controls';
+import { MONSTER_BODY } from '../../game/actors';
+import { MONSTER_FEET } from '../../game/monsters';
+import { DEV_BOX_LEGEND } from '../../scenes/devBoxes';
 import { PlayScene } from '../../scenes/play';
 import { formatEvent } from '../ascii';
 import { mergeControls, newRange, spellPresses, tendRange, type Range } from './playground';
@@ -31,6 +35,7 @@ export type Tab = typeof TABS[number];
 const TAB_NAMES: Record<Tab, string> = { sprites: 'Sprites', anims: 'Animations', fx: 'Effects', sounds: 'Sounds', play: 'Test ground' };
 type Background = 'grass' | 'dark' | 'light' | 'checker';
 const LEFT_W = 220, RIGHT_W = 320;
+const INK_JSON = 'ink.json';
 /** How far to the side of the caster the staff tip is (worldFx.ts uses the same number). */
 const STAFF_X = 13;
 /** Steps of nothing between two plays of an effect that plays once. */
@@ -59,6 +64,9 @@ export class LabScene implements Scene {
   dir = 'all';
   /** Draw anchor and foot points and frame boxes. */
   marks = true;
+  /** Show sprites with their ink outline (assets/ink.json), as the game draws them, or as the plain files. */
+  get ink(): boolean { return inkIsOn(); }
+  set ink(on: boolean) { setInk(on); }
   /** Effects: where the mage stands in. */
   stand: 'none' | 'feet' | 'staff' = 'feet';
   flip = false;
@@ -86,6 +94,8 @@ export class LabScene implements Scene {
   mana = true;
   /** Targets that die, and a villager that is healed, come back after a moment. */
   respawn = true;
+  /** Test ground: draw the hitboxes and reaches (scenes/devBoxes.ts) over the world. */
+  boxes = false;
   /** The last few events of the test ground, newest last. */
   log: string[] = [];
   /** Presses waiting to be played, one a step (a spell button's runes and cast). */
@@ -148,6 +158,7 @@ export class LabScene implements Scene {
   resetGround(): void {
     const { world, range } = newRange();
     this.ground = { scene: new PlayScene(world, { keep: false }), range };
+    this.ground.scene.showBoxes = this.boxes;
     this.queue = [];
     this.pending = null;
     this.log = [];
@@ -162,6 +173,7 @@ export class LabScene implements Scene {
     this.pending = null;
     const queued = g.scene.overlays.open ? undefined : this.queue.shift();
     if (queued) controls = { ...controls, intent: { ...controls.intent, rune: queued.rune ?? controls.intent.rune, cast: queued.cast || controls.intent.cast } };
+    g.scene.showBoxes = this.boxes;
     const events = g.scene.step(controls);
     tendRange(g.scene.world, g.range, { mana: this.mana, respawn: this.respawn });
     if (!events.length) return;
@@ -208,6 +220,7 @@ export class LabScene implements Scene {
     const p = path.split('.').map(k => (/^\d+$/.test(k) ? Number(k) : k));
     if (typeof getAt(d.data, p) !== typeof value) throw new Error(`${json} has no ${typeof value} at ${path}`);
     setAt(d.data, p, value);
+    if (json === INK_JSON) inkImages(d.data as unknown as InkRule); // the outlines are made at boot: make them again
     this.edited(json);
   }
 
@@ -274,9 +287,11 @@ export class LabScene implements Scene {
           button('step >', () => { this.paused = true; this.stepGround(); this.buildRight(); })),
         row('Mana', check('never runs out', this.mana, redo(v => { this.mana = v; }))),
         row('Targets', check('come back after a moment', this.respawn, redo(v => { this.respawn = v; }))),
+        row('Hitboxes', check('show boxes and reaches', this.boxes, redo(v => { this.boxes = v; if (this.ground) this.ground.scene.showBoxes = v; }))),
+        this.boxes && h('div', { class: 'muted' }, ...DEV_BOX_LEGEND.map(l => h('div', { style: `color: ${l.color}` }, l.text))),
         h('div', { class: 'row' },
           button('Start again', () => { this.resetGround(); this.buildRight(); }),
-          button('Collision boxes', () => { this.pending = { ...(this.pending ?? readControls()), debug: true }; if (this.paused) this.stepGround(); })),
+          button('State and events', () => { this.pending = { ...(this.pending ?? readControls()), debug: true }; if (this.paused) this.stepGround(); })),
         h('h2', {}, 'What happened'),
         this.logEl,
       );
@@ -288,11 +303,18 @@ export class LabScene implements Scene {
       row('Zoom', ...choice<number>([[0, 'fit'], [1, '1x'], [2, '2x'], [3, '3x'], [4, '4x'], [6, '6x']], this.zoom, redo(v => { this.zoom = v; }))),
       row('Behind', ...choice<Background>([['grass', 'grass'], ['dark', 'dark'], ['light', 'light'], ['checker', 'checker']], this.bg, redo(v => { this.bg = v; }))),
     );
+    const inkRule = assetData<InkRule>(INK_JSON);
+    if (inkRule && this.tab !== 'sounds') kids.push(
+      row('Ink', check('outline', this.ink, redo(v => { this.ink = v; })),
+        check('heavy', inkRule.corners, redo(v => this.set(INK_JSON, 'corners', v))),
+        h('input', { type: 'color', value: inkRule.color, title: 'Outline colour', onchange: e => { this.set(INK_JSON, 'color', (e.target as HTMLInputElement).value); this.buildRight(); } }),
+        INK_JSON in this.dirty() && button('Save', () => void this.save(INK_JSON), { disabled: !this.canSave, title: this.canSave ? `Rewrites assets/${INK_JSON}` : 'Needs the dev server (npm run dev)' })),
+    );
     if (this.tab === 'anims' || this.tab === 'fx') kids.push(
       row('Speed', ...choice<number>([[0.1, '0.1x'], [0.25, '1/4'], [0.5, '1/2'], [1, '1x'], [2, '2x']], this.speed, redo(v => { this.speed = v; }))),
       row('Play', button(this.paused ? 'Play' : 'Pause', () => { this.paused = !this.paused; this.buildRight(); }),
         button('< frame', () => this.nudge(-1)), button('frame >', () => this.nudge(1)), button('Restart', () => { this.t = 0; })),
-      row('Marks', check('anchor, feet and frame box', this.marks, redo(v => { this.marks = v; }))),
+      row('Marks', check('anchor, feet, frame box and a monster\'s hitboxes', this.marks, redo(v => { this.marks = v; }))),
     );
     if (this.tab === 'sprites') kids.push(
       row('Grid', ...choice<number>([[0, 'off'], [8, '8'], [16, '16'], [32, '32'], [48, '48'], [64, '64']], this.grid, redo(v => { this.grid = v; }))),
@@ -509,7 +531,7 @@ export class LabScene implements Scene {
     const key = this.pick.sprites;
     if (key.endsWith('/*')) {
       // a whole folder, laid out in rows; a click on one opens it
-      const all = this.catalogue.sprites.filter(e => `${e.group}/*` === key).map(e => ({ e, img: assetImage(e.path) })).filter(x => x.img);
+      const all = this.catalogue.sprites.filter(e => `${e.group}/*` === key).map(e => ({ e, img: drawable(e.path) })).filter(x => x.img);
       const gap = 6;
       const layout = (z: number): { rows: Array<typeof all>; height: number } => {
         const rows: Array<typeof all> = [[]];
@@ -530,7 +552,8 @@ export class LabScene implements Scene {
         let x = cx - Math.round(width * z / 2);
         for (const it of r) {
           const w = it.img!.width * z, hh = it.img!.height * z;
-          c.drawImage(it.img!, x, y + (tall * z - hh), w, hh);
+          const d = it.img!, p = d.pad;
+          c.drawImage(d.img, x - p * z, y + (tall * z - hh) - p * z, w + 2 * p * z, hh + 2 * p * z);
           this.tiles.push({ key: it.e.path, x, y, w, h: tall * z });
           x += w + gap * z;
         }
@@ -539,18 +562,18 @@ export class LabScene implements Scene {
       this.info = [`assets/${key.slice(0, -1)}`, `${all.length} sprites at ${z}x`];
       return;
     }
-    const img = assetImage(key);
+    const img = drawable(key);
     if (!img) { this.drawBackground(c, 1, 0, 0); return; }
     const z = this.zoomFor(img.width, img.height);
     const x = cx - Math.round(img.width * z / 2), y = cy - Math.round(img.height * z / 2);
     this.drawBackground(c, z, x, y);
-    c.drawImage(img, x, y, img.width * z, img.height * z);
+    c.drawImage(img.img, x - img.pad * z, y - img.pad * z, (img.width + 2 * img.pad) * z, (img.height + 2 * img.pad) * z);
     if (this.grid) {
       c.fillStyle = 'rgba(255, 227, 122, 0.55)';
       for (let gx = 0; gx <= img.width; gx += this.grid) c.fillRect(x + gx * z, y, 1, img.height * z);
       for (let gy = 0; gy <= img.height; gy += this.grid) c.fillRect(x, y + gy * z, img.width * z, 1);
     }
-    this.info = [`assets/${key}`, `${img.width} by ${img.height} px at ${z}x${this.grid ? `, ${Math.floor(img.width / this.grid)} by ${Math.floor(img.height / this.grid)} cells of ${this.grid}` : ''}`];
+    this.info = [`assets/${key}`, `${img.width} by ${img.height} px at ${z}x${img.pad ? ', inked' : ''}${this.grid ? `, ${Math.floor(img.width / this.grid)} by ${Math.floor(img.height / this.grid)} cells of ${this.grid}` : ''}`];
   }
 
   private drawAnim(c: Ctx, cx: number, cy: number): void {
@@ -568,12 +591,22 @@ export class LabScene implements Scene {
     dirs.forEach((dir, i) => {
       const x = x0 + (i % cols) * size * z, y = y0 + Math.floor(i / cols) * (size + gapY) * z;
       const f = clipFrame(sheet, e.clip, dir, Math.floor(this.t), STEP_HZ);
-      const img = f && assetImage(f.sheet);
-      if (f && img) c.drawImage(img, f.sx, f.sy, f.size, f.size, x + f.pad * z, y + f.pad * z, f.size * z, f.size * z);
+      const img = f && drawable(f.sheet);
+      if (f && img) c.drawImage(img.img, f.sx + img.pad, f.sy + img.pad, f.size, f.size, x + f.pad * z, y + f.pad * z, f.size * z, f.size * z);
       if (f) shown = `frame ${f.frame + 1} of ${f.frames}`;
       if (this.marks) {
         this.box(c, x, y, size * z, size * z);
-        if (typeof foot?.x === 'number' && typeof foot.y === 'number') this.cross(c, x + foot.x * z, y + foot.y * z);
+        if (typeof foot?.x === 'number' && typeof foot.y === 'number') {
+          this.cross(c, x + foot.x * z, y + foot.y * z);
+          // a monster's sheet also gets the two boxes the rules give every monster: its feet (yellow) and its hurt box (orange)
+          if (e.json.startsWith('monsters/')) {
+            const at = (b: { halfW: number; halfD: number }, color: string): void => {
+              c.strokeStyle = color;
+              c.strokeRect(x + (foot.x! - b.halfW) * z + 0.5, y + (foot.y! - b.halfD) * z + 0.5, b.halfW * 2 * z - 1, b.halfD * 2 * z - 1);
+            };
+            at(MONSTER_FEET, '#ffe37a'); at(MONSTER_BODY, '#ff7a3c');
+          }
+        }
       }
       this.notes.push({ text: dir, x: x + size * z / 2, y: y + size * z + 9 });
     });

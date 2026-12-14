@@ -4,6 +4,8 @@
 import { audioState, clearAudioLog } from '../engine/audio';
 import { view } from '../engine/gfx';
 import { endStep } from '../engine/input';
+import { areaH, areaW } from '../game/area';
+import { AREAS } from '../game/areas';
 import { IDLE, type Intent } from '../game/intent';
 import { newWorld, type World } from '../game/world';
 import type { GameEvent } from '../game/events';
@@ -106,6 +108,13 @@ export function installDevHook(): void {
     debug(): void { play().step(controls({ debug: true })); },
     describe: (): string => describe(play().world),
     map: (): string => asciiMap(play().world),
+    /** A picture of the whole area the mage is in (ground and props), as a PNG data URL. */
+    areaShot(): string {
+      const area = AREAS[play().world.mage.area], canvas = document.createElement('canvas');
+      canvas.width = areaW(area); canvas.height = areaH(area);
+      play().drawAreaMap(canvas.getContext('2d')!);
+      return canvas.toDataURL('image/png');
+    },
     /** How many overlays are open. */
     overlays: (): number => play().overlays.count,
     /** How many pickup notes are showing. */

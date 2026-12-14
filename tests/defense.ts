@@ -87,8 +87,9 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   const placed = eventsOf(events, 'defense-placed');
   assert.equal(placed.length, 1);
   assert.equal(w.defense.placed.length, 1);
-  // its near edge is just in front of his feet: a trap is 2 by 2 tiles
-  assert.deepEqual([placed[0].x, placed[0].y], [w.mage.x, w.mage.y + feetOf(wardRow('trap')!).halfD + DEFENSE.ahead]);
+  // it snaps to the tile grid: a trap takes the 2 by 2 tiles below the one he stands on, lined up with the nearest tile edge
+  assert.deepEqual([placed[0].x, placed[0].y], [Math.round(w.mage.x / 32) * 32, (Math.floor(w.mage.y / 32) + 2) * 32]);
+  assert.deepEqual([placed[0].x % 32, placed[0].y % 32], [0, 0]);
   assert.equal(feetOf(wardRow('trap')!).halfW, 30);
   assert.equal(feetOf(wardRow('barrier')!).halfW, 30, 'and so is a barrier');
   assert.equal(countItem(w.bag, 'trap'), 5, 'the one set down left the pack');

@@ -12,6 +12,7 @@ import { runeKnown, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { assetImage } from '../engine/assets';
 import { drawTracker, drawTrackerText } from './requestView';
+import { hintFor, walkHint, type ActionId } from './settings';
 import { isPushed, touchButtons, type TouchButton } from './touch';
 import { bar, icon, kit, kitSprite, label, panel } from './ui';
 
@@ -76,7 +77,7 @@ function drawPurseText(c: Ctx, world: World): void {
   label(c, String(world.progress.gold), 60, 69, { align: 'right' });
   world.tower.quick.forEach((id, i) => {
     const b = quickBox(i);
-    if (!touchActive()) label(c, i ? 'F' : 'Q', b.x + 3, b.y + 10, { size: 12, outline: true });
+    if (!touchActive()) label(c, hintFor(i ? 'quick1' : 'quick0'), b.x + 3, b.y + 10, { size: 12, outline: true });
     if (id) label(c, String(countItem(world.bag, id)), b.x + QUICK - 3, b.y + QUICK - 3, { align: 'right', outline: true });
   });
   const left = brewLeft(world);
@@ -84,19 +85,20 @@ function drawPurseText(c: Ctx, world: World): void {
 }
 
 /** The menu buttons, with a keyboard: a column of small round buttons bottom right, each the symbol of a menu with
- *  the key that opens it on a keycap to its left. Keep the keys in step with controls.ts. */
-const MENU_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
-  { sprite: 'menu_book', key: 'G' }, { sprite: 'menu_bag', key: 'B' }, { sprite: 'menu_requests', key: 'J' }, { sprite: 'menu_pause', key: 'Esc' },
+ *  the key that opens it on a keycap to its left. The keys written here are the player's own (settings.ts). */
+const MENU_KEYS: ReadonlyArray<{ sprite: string; key: () => string }> = [
+  { sprite: 'menu_book', key: () => hintFor('grimoire') }, { sprite: 'menu_bag', key: () => hintFor('bag') },
+  { sprite: 'menu_requests', key: () => hintFor('requests') }, { sprite: 'menu_pause', key: () => 'Esc' },
 ];
 const MENU_GAP = 26, MENU_W = 21;
 const menuX = (): number => view.w - 8 - MENU_W;
 const menuY = (i: number): number => H - 6 - (MENU_KEYS.length - i) * MENU_GAP;
-const keycapW = (key: string): number => (key.length > 1 ? 24 : 14);
-/** The play keys, bottom left with a keyboard: walk, cast, dodge and use. They are hints and not menus, so
+const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ? 24 : 14);
+/** The play keys, bottom left with a keyboard: walk, cast, dodge, aim lock and use. They are hints and not menus, so
  *  they are quieter than the menu buttons: a column of small bare glyphs, each with its key written to the right with no keycap round it, faded. */
-const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: string }> = [
-  { sprite: 'key_walk', key: 'WASD' }, { sprite: 'key_cast', key: 'Space' }, { sprite: 'key_dodge', key: 'Shift' },
-  { sprite: 'key_use', key: 'E' },
+const PLAY_KEYS: ReadonlyArray<{ sprite: string; key: () => string }> = [
+  { sprite: 'key_walk', key: walkHint }, { sprite: 'key_cast', key: () => hintFor('cast') }, { sprite: 'key_dodge', key: () => hintFor('dodge') },
+  { sprite: 'key_lock', key: () => hintFor('lock') }, { sprite: 'key_use', key: () => hintFor('interact') },
 ];
 const PLAY_GAP = 13, PLAY_ALPHA = 0.7, PLAY_X = 8;
 /** The top of a play key's row: the last row sits at the bottom of the screen. */
@@ -113,8 +115,10 @@ function drawTouchButton(c: Ctx, world: World, b: TouchButton): void {
   const known = !rune || runeKnown(world, rune);
   const loaded = rune !== undefined && s.combo.includes(rune.id);
   const down = isPushed(b.id) ? 2 : 0;
+  // the aim lock button is lit while he is locked onto something
+  const sprite = b.id === 'lock' && world.mage.lock !== null ? 'touch_lock_on' : b.sprite;
   // without the staff in hand the runes are out of reach: their buttons go dark
-  icon(c, !known || (rune && !staff) ? 'touch_rune_locked' : loaded ? 'touch_rune_on' : b.sprite, b.x - b.r, b.y - b.r + down);
+  icon(c, !known || (rune && !staff) ? 'touch_rune_locked' : loaded ? 'touch_rune_on' : sprite, b.x - b.r, b.y - b.r + down);
   if (b.id === 'hold') {
     const row = itemRow(world.bag.bar[world.bag.held] ?? '');
     if (row) itemIcon(c, row.icon, b.x - b.r, b.y - b.r + down, b.r * 2);
@@ -164,7 +168,7 @@ export function drawHud(c: Ctx, world: World): void {
 
   if (!touch) {
     MENU_KEYS.forEach((m, i) => {
-      const w = keycapW(m.key);
+      const w = keycapW(m.key());
       icon(c, m.sprite, menuX(), menuY(i));
       panel(c, 'keycap', { x: menuX() - 3 - w, y: menuY(i) + 5, w, h: 12 });
     });
@@ -206,15 +210,15 @@ export function drawHudText(c: Ctx, world: World): void {
     if (id && itemRow(id)?.hold !== 'staff') label(c, String(countItem(world.bag, id)), barX(i) + BAR - 3, BAR_Y + BAR - 3, { align: 'right', outline: true });
   });
   c.globalAlpha = PLAY_ALPHA;
-  label(c, 'Z', barX(0) - 6, BAR_Y + 19, { size: 12, align: 'right', outline: true });
-  label(c, 'X', barX(BAR_SLOTS - 1) + BAR + 6, BAR_Y + 19, { size: 12, outline: true });
+  label(c, hintFor('barLast'), barX(0) - 6, BAR_Y + 19, { size: 12, align: 'right', outline: true });
+  label(c, hintFor('barNext'), barX(BAR_SLOTS - 1) + BAR + 6, BAR_Y + 19, { size: 12, outline: true });
   c.globalAlpha = 1;
   const held = itemRow(world.bag.bar[world.bag.held] ?? '');
-  if (held && act && !staff) label(c, `${held.name}  (Space: ${ACTION_NAME[act].toLowerCase()})`, view.w / 2, BAR_Y - 8, { align: 'center', outline: true });
+  if (held && act && !staff) label(c, `${held.name}  (${hintFor('cast')}: ${ACTION_NAME[act].toLowerCase()})`, view.w / 2, BAR_Y - 8, { align: 'center', outline: true });
   // the rune keys, and the key on each menu button's keycap
-  if (staff) RUNES.forEach((_, i) => label(c, String(i + 1), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
-  MENU_KEYS.forEach((m, i) => label(c, m.key, menuX() - 3 - keycapW(m.key) / 2 + 0.5, menuY(i) + 14, { size: 12, align: 'center' }));
+  if (staff) RUNES.forEach((_, i) => label(c, hintFor(`rune${i}` as ActionId), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
+  MENU_KEYS.forEach((m, i) => label(c, m.key(), menuX() - 3 - keycapW(m.key()) / 2 + 0.5, menuY(i) + 14, { size: 12, align: 'center' }));
   c.globalAlpha = PLAY_ALPHA;
-  PLAY_KEYS.forEach((k, i) => label(c, k.key, PLAY_X + 15, playY(i) + 9, { size: 12, outline: true }));
+  PLAY_KEYS.forEach((k, i) => label(c, k.key(), PLAY_X + 15, playY(i) + 9, { size: 12, outline: true }));
   c.globalAlpha = 1;
 }

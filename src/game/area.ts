@@ -3,11 +3,12 @@
 // is never saved. What changes on it during play (who is there, prop states) is an AreaState inside the World.
 //
 // Ground. An area is cols by rows tiles of 32px. Terrain is stored on the tile CORNERS, not on the tiles: a grid
-// of (cols+1) by (rows+1) corner points, each one grass, dirt, cobble, water or forest floor. A tile is then
-// picked by its four corners (corner tiles, also called Wang tiles), which is what gives the rounded borders.
-// The art has one atlas per non-grass terrain, each blending that terrain with grass (assets/tiles/), so a tile
-// may touch at most one non-grass terrain: different terrains need a strip of grass between them.
-import { alive, type Actor, type Dir, type Feet } from './actors';
+// of (cols+1) by (rows+1) corner points, each one grass, dirt, cobble, water, forest floor or planks. A tile is
+// then picked by its four corners (corner tiles, also called Wang tiles), which is what gives the wavy borders.
+// Which pictures a tile is drawn with, and the small details scattered over the ground, are worked out in
+// ground.ts. Roads and patches are laid with `stroke`, `blob` and `patch` below, which wobble their edges so
+// nothing on a map is a ruler-straight box; `paint` fills an exact block.
+import { alive, hurtBox, type Actor, type Dir, type Feet } from './actors';
 
 export const TILE = 32;
 
@@ -81,16 +82,60 @@ export function cornerAt(a: Area, cx: number, cy: number): Terrain {
 }
 
 /**
- * What to draw for a tile: null for plain grass, or the terrain atlas and the tile index in it.
- * Index = NW*1 + NE*2 + SW*4 + SE*8, counting the corners that are that terrain (see scripts/tiles.py).
+ * A number from 0 to 1 that is always the same for the same spot and salt. Maps use it where they want something
+ * to look irregular but be the same in every game (ragged edges, which plain tile, where a pine stands).
  */
-export function tileAt(a: Area, tx: number, ty: number): { terrain: Terrain; index: number } | null {
-  const c = [cornerAt(a, tx, ty), cornerAt(a, tx + 1, ty), cornerAt(a, tx, ty + 1), cornerAt(a, tx + 1, ty + 1)];
-  const terrain = c.find(t => t !== 'grass');
-  if (!terrain) return null;
-  let index = 0;
-  c.forEach((t, i) => { if (t === terrain) index |= 1 << i; });
-  return { terrain, index };
+export function spotHash(x: number, y: number, salt: number): number {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(salt, 2147483647)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+const setCorner = (a: Area, t: Terrain, x: number, y: number): void => {
+  if (x >= 0 && y >= 0 && x <= a.cols && y <= a.rows) a.corners[y * (a.cols + 1) + x] = TERRAINS.indexOf(t);
+};
+
+/** How far the point (px, py) is from the line from (ax, ay) to (bx, by). */
+function fromSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+/**
+ * Lay a road or path: every corner point within about half of `width` of the line through `points` (in tiles,
+ * fractions allowed). The reach wobbles from point to point, so the sides are uneven, but it never falls below
+ * what keeps the road in one piece. About 1.6 gives a footpath a tile wide, 2.6 a road two tiles wide.
+ */
+export function stroke(a: Area, t: Terrain, points: ReadonlyArray<readonly [number, number]>, width: number): void {
+  const salt = TERRAINS.indexOf(t) + 11;
+  for (let y = 0; y <= a.rows; y++) for (let x = 0; x <= a.cols; x++) {
+    let d = Infinity;
+    for (let i = 0; i + 1 < points.length; i++) d = Math.min(d, fromSegment(x, y, points[i][0], points[i][1], points[i + 1][0], points[i + 1][1]));
+    if (d <= Math.max(0.71, width / 2 + (spotHash(x, y, salt) - 0.5) * 0.7)) setCorner(a, t, x, y);
+  }
+}
+
+/** Lay a rounded patch: an ellipse around (cx, cy) with radii rx and ry, in tiles, with an uneven rim. */
+export function blob(a: Area, t: Terrain, cx: number, cy: number, rx: number, ry: number): void {
+  const salt = TERRAINS.indexOf(t) + 23;
+  for (let y = 0; y <= a.rows; y++) for (let x = 0; x <= a.cols; x++) {
+    if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 + (spotHash(x, y, salt) - 0.5) * 0.4) setCorner(a, t, x, y);
+  }
+}
+
+/**
+ * Lay a block of corner points like `paint`, then let it spill unevenly one point past its edges, so its outline
+ * is ragged. It never covers less than the block, so what a map counts on being there still is.
+ */
+export function patch(a: Area, t: Terrain, x0: number, y0: number, x1: number, y1: number): void {
+  const salt = TERRAINS.indexOf(t) + 37;
+  for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
+    const inside = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+    const corner = (x < x0 || x > x1) && (y < y0 || y > y1);
+    // the spill comes in runs of two points along an edge, so it reads as bumps and not as a sawtooth
+    if (inside || (!corner && spotHash(x >> 1, y >> 1, salt) < 0.5)) setCorner(a, t, x, y);
+  }
 }
 
 /** The terrain under a point in map pixels: the nearest corner point's, which follows the drawn borders closely. */
@@ -145,11 +190,12 @@ export const offMap = (a: Area, x: number, y: number): boolean => x < 0 || y < 0
 /** Does a spell flying through the air stop at (x, y)? Solid props and the map edge stop it; water does not. */
 export const blocksShot = (a: Area, x: number, y: number): boolean => offMap(a, x, y) || propAt(a, x, y) !== null;
 
-/** The living actor whose feet are within `pad` pixels of (x, y), if any (`skip` is never returned). */
+/** The living actor whose hurt box (a monster's body, anyone else's feet) is within `pad` pixels of (x, y), if any (`skip` is never returned). */
 export function actorAt(actors: readonly Actor[], x: number, y: number, pad: number, skip?: string): Actor | null {
   for (const o of actors) {
     if (o.id === skip || !alive(o)) continue;
-    if (Math.abs(x - o.x) < o.feet.halfW + pad && Math.abs(y - o.y) < o.feet.halfD + pad) return o;
+    const b = hurtBox(o);
+    if (Math.abs(x - o.x) < b.halfW + pad && Math.abs(y - o.y) < b.halfD + pad) return o;
   }
   return null;
 }

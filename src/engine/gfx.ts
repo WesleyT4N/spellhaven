@@ -1,5 +1,5 @@
 // Low-level drawing helpers shared by the world and the HUD.
-import { assetImage } from './assets';
+import { assetImage, drawable } from './assets';
 
 /** The game screen in game pixels: 20 by 12 tiles of 32px, the size the art and the UI kit are drawn for. */
 export const W = 640;
@@ -23,16 +23,25 @@ export function setView(aspect: number): boolean {
 
 export type Ctx = CanvasRenderingContext2D;
 
-/** Draw a whole image asset with its top-left corner at (x, y). Missing assets draw nothing. */
+/**
+ * Draw a whole image asset with the art's top-left corner at (x, y). Missing assets draw nothing. An inked
+ * sprite's outline lands one pixel outside that box.
+ */
 export function sprite(c: Ctx, path: string, x: number, y: number): void {
-  const img = assetImage(path);
-  if (img) c.drawImage(img, Math.round(x), Math.round(y));
+  const d = drawable(path);
+  if (d) c.drawImage(d.img, Math.round(x) - d.pad, Math.round(y) - d.pad);
 }
 
-/** Draw one cell of a sheet asset. */
+/** Draw a whole image asset with its middle at (x, y). */
+export function spriteCentred(c: Ctx, path: string, x: number, y: number): void {
+  const d = drawable(path);
+  if (d) c.drawImage(d.img, Math.round(x - d.width / 2) - d.pad, Math.round(y - d.height / 2) - d.pad);
+}
+
+/** Draw one cell of a sheet asset. An inked sheet's outlines stay inside each cell. */
 export function cell(c: Ctx, path: string, sx: number, sy: number, w: number, h: number, x: number, y: number): void {
-  const img = assetImage(path);
-  if (img) c.drawImage(img, sx, sy, w, h, Math.round(x), Math.round(y), w, h);
+  const d = drawable(path);
+  if (d) c.drawImage(d.img, sx + d.pad, sy + d.pad, w, h, Math.round(x), Math.round(y), w, h);
 }
 
 export interface Slice { left: number; top: number; right: number; bottom: number }

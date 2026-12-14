@@ -45,13 +45,13 @@ export interface HitFeelState {
    * Presses made while the world stood still, played once it moves again. Runes are kept in the order pressed and
    * handed on one a step, since a step reads one rune; a kept cast waits for the last of them.
    */
-  held: Pick<Intent, 'cast' | 'dodge' | 'interact' | 'quick' | 'saved' | 'take'> & { runes: number[]; act: Intent['act'] | null };
+  held: Pick<Intent, 'cast' | 'dodge' | 'lock' | 'interact' | 'quick' | 'saved' | 'take'> & { runes: number[]; act: Intent['act'] | null };
   /** Steps until the knocked-out mage wakes; 0 while he is up. */
   down: number;
   /** How long this knockout lasts in all (the defense night makes it longer). Missing in older saves: HIT_FEEL.down then. */
   downFor?: number;
 }
-const noPress = (): HitFeelState['held'] => ({ cast: false, dodge: false, runes: [], interact: false, quick: null, saved: false, act: null });
+const noPress = (): HitFeelState['held'] => ({ cast: false, dodge: false, lock: false, runes: [], interact: false, quick: null, saved: false, act: null });
 export const newHitFeel = (): HitFeelState => ({ stop: 0, sinceStop: HIT_FEEL.gap, slow: 0, frozen: 0, held: noPress(), down: 0 });
 
 const feel = (world: World): HitFeelState => world.monsters.feel;
@@ -88,7 +88,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
   if (intent.rune !== null) h.runes.push(intent.rune);
   if (frozen) {
     f.frozen++;
-    h.cast ||= intent.cast; h.dodge ||= intent.dodge; h.interact ||= intent.interact; h.saved ||= intent.saved;
+    h.cast ||= intent.cast; h.dodge ||= intent.dodge; h.lock ||= intent.lock; h.interact ||= intent.interact; h.saved ||= intent.saved;
     h.quick = intent.quick ?? h.quick;
     h.act = intent.act ?? h.act;
     if (intent.take) h.take = intent.take;
@@ -97,7 +97,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
   if (f.sinceStop < HIT_FEEL.gap) f.sinceStop++;
   // the oldest kept rune goes first; a cast kept with runes behind it waits its turn
   const rune = h.runes.shift() ?? null, more = h.runes.length > 0;
-  const live: Intent = { ...intent, cast: !more && (intent.cast || h.cast), dodge: intent.dodge || h.dodge, rune, interact: intent.interact || h.interact,
+  const live: Intent = { ...intent, cast: !more && (intent.cast || h.cast), dodge: intent.dodge || h.dodge, lock: intent.lock || h.lock, rune, interact: intent.interact || h.interact,
     quick: intent.quick ?? h.quick, saved: intent.saved || h.saved };
   const act = intent.act ?? h.act;
   if (act) live.act = act;
@@ -147,7 +147,7 @@ export function noteHits(world: World, events: GameEvent[], lastFoe: (id: string
   }
   if (m.hp <= 0 && f.down === 0) {
     // knocked out: whatever he was doing stops, and he lies there until stepHitPause wakes him
-    m.state = 'idle'; m.t = 0; m.casting = null; m.using = null; m.castQueued = false; m.vx = 0; m.vy = 0; m.invuln = 0;
+    m.state = 'idle'; m.t = 0; m.casting = null; m.using = null; m.castQueued = false; m.vx = 0; m.vy = 0; m.invuln = 0; m.lock = null;
     f.down = HIT_FEEL.down; f.downFor = HIT_FEEL.down;
     events.push({ type: 'mage-down', x: m.x, y: m.y });
   }

@@ -10,7 +10,8 @@ import { STEP_HZ } from '../game/clock';
 import { wardRow } from '../game/data/wards';
 import { WAVE_COUNT } from '../game/data/waves';
 import { heldItem } from '../game/bag';
-import { DEFENSE, DEFENSES_UNLOCK, feetOf, INN_DOOR, innHealth, minutesToNight, placeSpot, TOWN, type Placed } from '../game/defense';
+import { TILE } from '../game/area';
+import { DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, placeSpot, TOWN, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import { EFFECTS, spawnFx, type Fx } from '../game/fx';
@@ -47,8 +48,9 @@ export function drawDefensesGround(c: Ctx, world: World): void {
 export function drawPlaceGhost(c: Ctx, world: World): void {
   const row = wardRow(heldItem(world) ?? '');
   if (!row || world.mage.area !== TOWN || !unlocked(world, DEFENSES_UNLOCK)) return;
-  const at = placeSpot(world, row), feet = feetOf(row);
-  const x = Math.round(at.x - feet.halfW), y = Math.round(at.y - feet.halfD), w = feet.halfW * 2, h = feet.halfD * 2;
+  // the whole tiles it will take: placing snaps to the tile grid
+  const at = placeSpot(world, row), half = row.size * TILE / 2;
+  const x = at.x - half, y = at.y - half, w = half * 2, h = half * 2;
   // pale where it can go (green would be lost on the grass), red where it cannot
   c.fillStyle = at.ok ? kitColor('cream', '#fff6e6') : kitColor('hp', '#c8352f');
   c.globalAlpha = 0.22;

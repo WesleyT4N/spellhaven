@@ -1,12 +1,13 @@
 // Casting: what a spell does when it goes off. Stream A (runes and spells) owns this file. Which spell is cast
 // is decided in runes.ts (the combination of runes pressed); this file holds the spell state in the World and
 // lands what the spell row says through effects.ts, the same as everything else that affects the world.
-import { alive, vecOf, type Actor } from './actors';
+import { alive, gapTo, vecOf, type Actor } from './actors';
 import { actorAt, offMap, propAt, TILE } from './area';
 import { STEP_HZ } from './clock';
 import { spellRow, type SpellRow } from './data/spells';
 import { landEffect, type Source, type Target } from './effects';
 import { eventsOf, type GameEvent } from './events';
+import { lockTarget } from './mage';
 import { noteCast } from './runes';
 import { actorsHere, areaHere, findActor, type World } from './world';
 
@@ -43,8 +44,39 @@ export { readRunes } from './runes';
 
 /** How high above the ground spells leave the staff and fly, in pixels. */
 export const STAFF_H = 18;
-/** How close to an actor's feet a shot must pass to land on it, in pixels. */
+/** How close to an actor's hurt box (see `hurtBox`) a shot must pass to land on it, in pixels. */
 export const SHOT_PAD = 3;
+
+/** A shot bends toward a foe that is at most this far off the way the caster faces, in radians (30 degrees: just past half of the 45 between two facings, so no foe in range sits between two aims). */
+export const AIM_CONE = Math.PI / 6;
+
+/** The way from a locked mage to his target, as a unit vector; null for anyone else, or with no lock. */
+function lockAim(world: World, caster: Actor): { x: number; y: number } | null {
+  const o = caster === world.mage ? lockTarget(world) : null;
+  if (!o) return null;
+  const dx = o.x - caster.x, dy = o.y - caster.y, d = Math.hypot(dx, dy);
+  return d < 1e-6 ? null : { x: dx / d, y: dy / d };
+}
+
+/**
+ * Aim assist: the way a shot leaves a caster, as a unit vector. He faces one of eight ways, and a foe is rarely
+ * dead on one of them, so the shot flies at the nearest living actor of the other side inside the cone around his
+ * facing and within `range` pixels. With no such foe it flies the way he faces. A mage locked onto a target
+ * (mage.ts) throws straight at it instead, whatever the angle or distance.
+ */
+export function aimShot(world: World, caster: Actor, range: number): { x: number; y: number } {
+  const v = vecOf(caster.dir);
+  const locked = lockAim(world, caster);
+  if (locked) return locked;
+  let best = v, bestD = range;
+  for (const o of actorsHere(world)) {
+    if (o === caster || o.team === caster.team || !alive(o)) continue;
+    const dx = o.x - caster.x, dy = o.y - caster.y, d = Math.hypot(dx, dy);
+    if (d < 1e-6 || d > bestD || (dx * v.x + dy * v.y) / d < Math.cos(AIM_CONE)) continue;
+    best = { x: dx / d, y: dy / d }; bestD = d;
+  }
+  return best;
+}
 
 /** Spells whose cast finished this step go off, then every shot in flight moves. */
 export function stepSpells(world: World, events: GameEvent[]): void {
@@ -61,22 +93,24 @@ export function stepSpells(world: World, events: GameEvent[]): void {
   stepShots(world, events);
 }
 
-/** A spell goes off from an actor, the way they face. */
+/** A spell goes off from an actor, the way they face (a shot leans toward a foe near that line, see `aimShot`). */
 export function castSpell(world: World, events: GameEvent[], caster: Actor, row: SpellRow): void {
-  const v = vecOf(caster.dir);
+  // a locked mage's spray is laid toward his target, not just along the nearest of his eight facings
+  const v = lockAim(world, caster) ?? vecOf(caster.dir);
   const source: Source = { id: caster.id, team: caster.team };
   events.push({ type: 'spell-cast', actor: caster.id, spell: row.id, x: caster.x, y: caster.y, dir: caster.dir });
   const shape = row.shape;
   const land = (target: Target, x: number, y: number): void => { for (const fx of row.effects) landEffect(world, events, fx, source, target, x, y); };
   if (shape.kind === 'shot') {
-    world.spells.shots.push({ spell: row.id, source, x: caster.x, y: caster.y, vx: v.x * shape.speed / STEP_HZ, vy: v.y * shape.speed / STEP_HZ, left: shape.range, t: 0 });
+    const aim = aimShot(world, caster, shape.range);
+    world.spells.shots.push({ spell: row.id, source, x: caster.x, y: caster.y, vx: aim.x * shape.speed / STEP_HZ, vy: aim.y * shape.speed / STEP_HZ, left: shape.range, t: 0 });
   } else if (shape.kind === 'spray') {
     const cx = caster.x + v.x * shape.dist, cy = caster.y + v.y * shape.dist;
-    for (const a of actorsHere(world)) if (a !== caster && alive(a) && Math.hypot(a.x - cx, a.y - cy) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
+    for (const a of actorsHere(world)) if (a !== caster && alive(a) && gapTo(a, cx, cy) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
     for (const p of areaHere(world).props) if (Math.hypot(p.x - cx, p.y - cy) <= shape.radius + (p.solid?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
     land({ kind: 'tile', tx: Math.floor(cx / TILE), ty: Math.floor(cy / TILE) }, cx, cy);
   } else {
-    for (const a of actorsHere(world)) if (alive(a) && Math.hypot(a.x - caster.x, a.y - caster.y) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
+    for (const a of actorsHere(world)) if (alive(a) && gapTo(a, caster.x, caster.y) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
     // and on the props inside the circle, as a spray does, so a wide spell reaches a whole field of plots
     for (const p of areaHere(world).props) if (Math.hypot(p.x - caster.x, p.y - caster.y) <= shape.radius + (p.solid?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
   }

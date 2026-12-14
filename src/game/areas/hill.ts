@@ -1,20 +1,20 @@
 // The tower's hill: the mage's home ground, west of the town along its lane. A clearing ringed by woods with the
 // tower in the middle, a path up to its door and a small pond. Its ground and props as data (see ../area.ts for
 // the shapes). Nothing spawns here. The layout is a stand-in.
-import { cornerAt, newArea, paint, TILE, type Area, type Prop } from '../area';
+import { blob, cornerAt, newArea, patch, stroke, TILE, type Area, type Prop } from '../area';
 
 export const COLS = 32;
 export const ROWS = 22;
 
 const hill: Area = newArea('hill', COLS, ROWS);
-paint(hill, 'forest', 0, 0, COLS, 3);     // woods along the north
-paint(hill, 'forest', 0, 0, 4, ROWS);     // ... the west
-paint(hill, 'forest', 0, 19, 15, ROWS);   // ... and the south-west
-paint(hill, 'forest', 27, 0, COLS, 9);    // ... and the north-east corner
-paint(hill, 'cobble', 13, 11, 20, 13);    // the apron in front of the tower
-paint(hill, 'cobble', 18, 11, 20, 17);    // the path down
-paint(hill, 'cobble', 18, 15, COLS, 17);  // ... and east, off the map to the town
-paint(hill, 'water', 7, 14, 10, 17);      // the pond
+patch(hill, 'forest', 0, 0, COLS, 3);     // woods along the north, with a ragged edge
+patch(hill, 'forest', 0, 0, 4, ROWS);     // ... the west
+patch(hill, 'forest', 0, 19, 15, ROWS);   // ... and the south-west
+patch(hill, 'forest', 27, 0, COLS, 9);    // ... and the north-east corner
+// a worn dirt path winds in from the town and up to the tower, where it widens into a cobbled apron at the door
+stroke(hill, 'dirt', [[COLS, 16], [28, 16.3], [24.5, 15.6], [21.5, 16.2], [19.6, 15], [19, 13.2], [17, 12.4]], 2);
+blob(hill, 'cobble', 16.4, 12.3, 3.6, 1.5);
+blob(hill, 'water', 8.6, 15.5, 2.1, 2);   // the pond
 
 const prop = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footX: number, footY: number,
   solid?: Prop['solid'], use?: string): Prop =>

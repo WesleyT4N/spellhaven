@@ -14,7 +14,7 @@
 // monsters whose Brain says `march`: with nobody to fight they ask marchOn() where to walk, which reads a flow
 // field over the town (every walkable half-tile's distance to the inn's door, counting a barrier as a long detour).
 import { alive, DIRS, newActor, setState, vecOf, type Actor, type Feet } from './actors';
-import { areaH, areaW, canStand, exitAt, moveActor, roomNear, terrainAtPx } from './area';
+import { areaH, areaW, canStand, exitAt, moveActor, roomNear, terrainAtPx, TILE as TILE_PX } from './area';
 import { areaOf } from './areas';
 import { DOORS } from './areas/town';
 import { addItem, countItem, heldItem, removeItem } from './bag';
@@ -55,8 +55,8 @@ export const DEFENSE = {
   innHp: 800,
   /** Steps between two monsters walking in at the same gate. */
   spawnGap: 45,
-  /** The most defenses standing at once, how far in front of the mage its near edge is set, and how far from the inn's door. */
-  maxPlaced: 10, ahead: 14, doorClear: 44,
+  /** The most defenses standing at once, and how far one must be from the inn's door. */
+  maxPlaced: 10, doorClear: 44,
   /** The mage can take back a defense whose ground is this close to him. */
   liftReach: 28,
   /** A defense this close to a gate counts as warding it (Old Fen's request). */
@@ -160,9 +160,14 @@ export const feetDist = (p: { x: number; y: number }, a: Actor): number =>
 /** Where a defense would go if the mage placed it now, and whether it can go there. */
 export function placeSpot(world: World, row: WardRow): { x: number; y: number; ok: boolean } {
   const m = world.mage, v = vecOf(m.dir), area = town(), feet = feetOf(row);
-  // its near edge sits just in front of his feet, whichever way he faces
-  const out = feet.halfW + DEFENSE.ahead;
-  const x = Math.round(m.x + Math.sign(Math.round(v.x * 2)) * out), y = Math.round(m.y + Math.sign(Math.round(v.y * 2)) * out);
+  // it snaps to the tile grid: a block of whole tiles that starts at the tile next to the one he stands on, the way
+  // he faces, and lines up with the nearest tile edge across that
+  const half = row.size * TILE_PX / 2;
+  const snap = (at: number, step: number): number => {
+    const tile = Math.floor(at / TILE_PX);
+    return step > 0 ? (tile + 1) * TILE_PX + half : step < 0 ? tile * TILE_PX - half : Math.round(at / TILE_PX) * TILE_PX + (row.size % 2 ? TILE_PX / 2 : 0);
+  };
+  const x = snap(m.x, Math.sign(Math.round(v.x * 2))), y = snap(m.y, Math.sign(Math.round(v.y * 2)));
   // the whole square must be clear ground: no prop, no water, no exit, not on the inn's doorstep, not on another defense.
   // A barrier asked for in the middle of the fight rises at once, so nobody may be standing there either
   const spots: Array<{ x: number; y: number }> = [];

@@ -1,31 +1,37 @@
 // The town: the first area. Its ground, props and spawn points as data (see ../area.ts for the shapes).
 // Who stands here is decided when a world is made: villagers by ../villagers.ts, monsters by ../monsters.ts.
 //
-// The layout is a stand-in: a square with the inn on its north side and the well in the middle, a lane that bends
-// north-west to the tower's hill (areas/hill.ts), a road that bends north-east past the smithy to the forest
+// The layout is a stand-in: a cobbled square with the inn on its north side and the well in the middle, a dirt lane
+// that winds north-west to the tower's hill (areas/hill.ts), a road that winds north-east past the smithy to the forest
 // (areas/forest.ts), Old Fen's cottage by the lane, Tobin's farm in the south-west and the pond in the south-east.
-import { newArea, paint, TILE, type Area, type Prop } from '../area';
+import { blob, newArea, patch, stroke, TILE, type Area, type Prop } from '../area';
 
 export const COLS = 48;
 export const ROWS = 28;
 
 const town: Area = newArea('town', COLS, ROWS);
-// each terrain needs a strip of grass between it and the next (see ../area.ts)
-paint(town, 'cobble', 18, 11, 30, 17);  // the square
-paint(town, 'cobble', 21, 17, 27, 19);  // its south end
-paint(town, 'cobble', 23, 19, 25, 28);  // road south, off the map
-paint(town, 'cobble', 8, 13, 18, 15);   // lane west
-paint(town, 'cobble', 8, 8, 10, 15);    // ... turning north
-paint(town, 'cobble', 0, 8, 10, 10);    // ... and west again, off the map to the tower's hill
-paint(town, 'cobble', 30, 13, 37, 15);  // road east
-paint(town, 'cobble', 35, 11, 37, 15);  // ... turning north below the smithy
-paint(town, 'cobble', 35, 11, 48, 13);  // ... and east again, off the map to the forest
-paint(town, 'dirt', 3, 20, 11, 25);     // Tobin's field
-paint(town, 'water', 33, 21, 43, 24);   // the pond
-paint(town, 'water', 35, 19, 41, 26);
-paint(town, 'forest', 42, 0, 48, 8);    // the edge of the wilds
-paint(town, 'forest', 31, 0, 48, 2);
-paint(town, 'forest', 0, 0, 6, 4);      // the woods below the hill
+// The square is cobbled and its edge is uneven. The cobbles run a little way out along each road and then give
+// way to worn dirt lanes, which wind instead of turning square corners. Footpaths lead to the doors off the road.
+blob(town, 'dirt', 7.2, 22.6, 4.6, 3);                                                                    // Tobin's field
+stroke(town, 'dirt', [[19, 14.2], [14.5, 14.3], [11.5, 13.4], [9.6, 11.4], [7.4, 9.6], [3.5, 9], [0, 9]], 2.4);   // lane west, off the map to the tower's hill
+stroke(town, 'dirt', [[13.5, 10.9], [13.3, 12.2], [13.8, 13.8]], 1.5);                                    // ... with a footpath to Fen's door
+stroke(town, 'dirt', [[29, 14.2], [33.5, 14.2], [35.6, 13.4], [37.2, 12.2], [41, 11.8], [44.5, 12.3], [48, 12]], 2.4); // road east, off the map to the forest
+stroke(town, 'dirt', [[36.5, 10.2], [36.3, 11.2], [36.9, 12.2]], 1.5);                                    // ... with a footpath to the smithy
+stroke(town, 'dirt', [[24, 17], [24.4, 20.5], [23.5, 24], [24.2, 28]], 2.4);                              // road south, off the map
+stroke(town, 'dirt', [[16, 23], [16.8, 24.4], [20, 24.9], [23.6, 24.2]], 1.5);                            // ... with a footpath to the farmhouse
+stroke(town, 'dirt', [[11.5, 23], [13.5, 24.2], [16.8, 24.4]], 1.5);                                      // ... and on to the field
+blob(town, 'cobble', 24, 14.4, 6.4, 3.5);                                                                 // the square
+blob(town, 'cobble', 20.2, 12.6, 2.6, 2.2);                                                               // ... reaching up to the inn on both sides
+blob(town, 'cobble', 28.2, 12.6, 2.8, 2.2);
+stroke(town, 'cobble', [[22.5, 11.2], [22.8, 13]], 2);                                                    // ... and to its door
+stroke(town, 'cobble', [[18, 14.3], [15.6, 14.3]], 2.2);                                                  // cobbles a little way along each road
+stroke(town, 'cobble', [[30, 14.2], [32.4, 14.2]], 2.2);
+stroke(town, 'cobble', [[24, 17.5], [24.3, 19.6]], 2.2);
+blob(town, 'water', 38, 22.6, 5.2, 2.9);                                                                  // the pond
+blob(town, 'water', 39.6, 21.2, 3, 2.4);
+patch(town, 'forest', 42, 0, 48, 8);    // the edge of the wilds, ragged
+patch(town, 'forest', 31, 0, 48, 2);
+patch(town, 'forest', 0, 0, 6, 4);      // the woods below the hill
 
 const prop = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footX: number, footY: number,
   solid?: Prop['solid'], use?: string): Prop =>

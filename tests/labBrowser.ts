@@ -78,6 +78,22 @@ try {
   await game.run('labview t=6');
   assert.equal((await stage()).hash, before.hash, 'undoing brings the picture back');
 
+  // the ink outline: sprites are shown inked, as the game draws them; switching it off shows the plain files,
+  // and a change to assets/ink.json re-inks them on the spot
+  await game.run('lab sprites props/well.png; labview zoom=4 bg=light');
+  const inked = (await stage()).hash;
+  await game.run('labview ink=false');
+  const plain = (await stage()).hash;
+  assert.notEqual(plain, inked, 'the outline is drawn on a sprite');
+  await game.run('labview ink=true');
+  assert.equal((await stage()).hash, inked);
+  await game.run('labset ink.json corners true');
+  assert.notEqual((await stage()).hash, inked, 'a heavier line when corners are on');
+  assert.notEqual((await stage()).hash, plain);
+  await game.run('labset ink.json corners false');
+  assert.equal((await stage()).hash, inked);
+  assert.deepEqual(await lab(l => l.dirty()), {});
+
   // the test ground: the real game beside the panels, with its own World; a spell button casts through the rune keys
   const under = await (async () => { await game.page.keyboard.press('F2'); const n = await game.hook(r => r.world.step); await game.page.keyboard.press('F2'); return n; })();
   await game.run('lab play; labview paused=false; labstep 3');
@@ -88,12 +104,21 @@ try {
   assert.ok((await stage()).colours > 30, 'the town is drawn between the panels');
   await game.run('labcast fireball; labstep 80');
   assert.ok(await lab(l => l.world.areas.town.actors.some((a: any) => a.hp < a.maxHp && a.kind === 'monster')), 'the fireball hurt the dummy he faces');
+  // the Hitboxes switch draws the dev boxes over the test ground and lists what the colours mean
+  const noBoxes = await game.page.locator('#game').screenshot();
+  await game.run('labview boxes=true; labstep 1; shot lab-hitboxes');
+  assert.ok(await game.page.locator('.lab', { hasText: 'hurt box: spells land here' }).count() > 0, 'the legend is in the panel');
+  assert.ok(!noBoxes.equals(await game.page.locator('#game').screenshot()), 'the boxes are drawn');
+  await game.run('labview boxes=false');
   // real keys at quarter speed, on the game's own clock: a quick tap is not lost between two slow steps
   await lab(l => l.view({ speed: 0.25 }));
   await game.hook(r => r.manual(false));
   await game.page.locator('#game').focus();
-  await game.page.keyboard.press('Digit3');
+  await game.page.keyboard.press('KeyO');
   await game.page.waitForFunction(() => (window as any).runesteadLab.log().some((l: string) => l.includes('rune-pressed rune=earth')), undefined, { timeout: 5000 });
+  // the aim lock key takes a dummy as its target
+  await game.page.keyboard.press('KeyL');
+  await game.page.waitForFunction(() => (window as any).runesteadLab.log().some((l: string) => l.includes('lock-on target=lab:dummy')), undefined, { timeout: 5000 });
   await game.hook(r => r.manual(true));
   await lab(l => l.view({ speed: 1 }));
   // the game the lab was opened over did not move

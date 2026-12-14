@@ -10,6 +10,7 @@ import { monsterRow } from '../game/data/monsters';
 import type { GameEvent } from '../game/events';
 import { EFFECTS, spawnFx, type EffectName, type Fx } from '../game/fx';
 import { MONSTER, spitAt } from '../game/monsters';
+import { lockTarget } from '../game/mage';
 import { stateHere, type World } from '../game/world';
 import type { HitFeelView } from './hitFeelView';
 import { kitColor } from './ui';
@@ -41,6 +42,12 @@ export function drawWarnings(c: Ctx, world: World): void {
     const at = spitAt(p);
     frame(c, 'spore-shadow', 0, at.x, at.y);
   }
+}
+
+/** Under the characters: the turning ring under the actor the mage is locked onto. */
+export function drawLock(c: Ctx, world: World): void {
+  const o = lockTarget(world);
+  if (o) frame(c, 'lock-on', world.step, o.x, o.y);
 }
 
 /** Over the characters: globs in the air, on an arc from the Capling to the marked spot. */
@@ -77,9 +84,17 @@ function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: num
   return moving ? { clip: s.walk, frame: looped(s.walk, t) } : { clip: s.idle, frame: looped(s.idle, t) };
 }
 
+/** A monster's sprite alone, with its feet at (x, y): the frame of the clip for what it is doing. Its shadow is thrown from this too. */
+export function drawMonsterBody(c: Ctx, world: World, a: Actor, x: number, y: number): void {
+  const s = sheetOf(a.row);
+  if (!s) { sprite(c, monsterRow(a.row).sprite, x - FOOT.x, y - FOOT.y); return; }
+  const p = pose(world, a, s);
+  cell(c, p.clip.sheet, p.frame * s.cell, 0, s.cell, s.cell, x - s.foot.x, y - s.foot.y);
+}
+
 /** One monster, in the clip for what it is doing, with a small health bar once it is hurt. */
 export function drawMonster(c: Ctx, world: World, a: Actor, feel: HitFeelView): void {
-  const row = monsterRow(a.row), s = sheetOf(a.row);
+  const row = monsterRow(a.row);
   let dx = 0, dy = 0, flash = false;
   if (a.state === 'notice') dy = -Math.sin(Math.PI * Math.min(1, a.t / MONSTER.notice)) * 5;
   else if (a.state === 'windup') {
@@ -88,12 +103,7 @@ export function drawMonster(c: Ctx, world: World, a: Actor, feel: HitFeelView): 
     dx = k > 0.3 ? (Math.floor(a.t / 2) % 2 ? 1 : -1) : 0;
     flash = a.t % (k > 0.66 ? 4 : 8) < 2;
   }
-  feel.actor(c, a, g => {
-    const x = Math.round(a.x + dx), y = Math.round(a.y + dy);
-    if (!s) { sprite(g, row.sprite, x - FOOT.x, y - FOOT.y); return; }
-    const p = pose(world, a, s);
-    cell(g, p.clip.sheet, p.frame * s.cell, 0, s.cell, s.cell, x - s.foot.x, y - s.foot.y);
-  }, flash);
+  feel.actor(c, a, g => drawMonsterBody(g, world, a, Math.round(a.x + dx), Math.round(a.y + dy)), flash);
   if (a.hp >= a.maxHp) return;
   const x = Math.round(a.x) - 12, y = Math.round(a.y) - FOOT.y - 4;
   c.fillStyle = kitColor('ink');

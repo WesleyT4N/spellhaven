@@ -2,7 +2,8 @@
 // the mage can be knocked out and wakes. Scripts are played with monsters isolated so each case shows one thing.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
-import { alive, type Actor } from '../src/game/actors';
+import { alive, dirToward, MONSTER_BODY, type Actor } from '../src/game/actors';
+import { LOCK_BREAK, LOCK_RANGE } from '../src/game/mage';
 import { canStand } from '../src/game/area';
 import { town } from '../src/game/areas/town';
 import { MONSTERS, monsterRow } from '../src/game/data/monsters';
@@ -10,6 +11,7 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { HIT_FEEL, isDown, liveSteps, tierOf } from '../src/game/hitFeel';
 import { IDLE } from '../src/game/intent';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
+import { aimShot, SHOT_PAD } from '../src/game/spells';
 import { actorsHere, newWorld, stepWorld, type World } from '../src/game/world';
 
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);
@@ -305,4 +307,146 @@ function fireballLands(w: World): GameEvent[] {
   assert.ok(canStand(town, w.mage.x, w.mage.y, w.mage.feet, actorsHere(w), w.mage), 'there is room where he arrived');
 }
 
+
+// the hurt box: a shot that crosses a monster's body lands, though it passes well clear of its feet
+{
+  const pass = (dy: number): number => {
+    const { w, foe } = duel('capling', 120);
+    w.monsters.calm = true;
+    w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: foe.x - 40, y: foe.y + dy, vx: 4, vy: 0, left: 80, t: 0 });
+    wait(w, 30);
+    return foe.maxHp - foe.hp;
+  };
+  for (const dy of [0, 10, -10, MONSTER_BODY.halfD + SHOT_PAD - 1]) assert.equal(pass(dy), 10, `a shot ${dy}px off its feet lands`);
+  for (const dy of [MONSTER_BODY.halfD + SHOT_PAD + 1, -30]) assert.equal(pass(dy), 0, `a shot ${dy}px off its feet flies past`);
+  assert.ok(MONSTER_BODY.halfW > foe0().feet.halfW && MONSTER_BODY.halfD > foe0().feet.halfD, 'the body is bigger than the feet');
+  function foe0(): Actor { return duel('capling', 120).foe; }
+
+  // a spray reaches a body whose feet are just outside its circle, and a monster still walks and blocks on its feet
+  const { w, foe } = duel('capling', 30 + 26 + 10);
+  w.monsters.calm = true;
+  w.spells.combo = ['water'];
+  play(w, 'face east; cast; wait 60');
+  assert.ok(eventsOf(play(w, 'cast; wait 60'), 'effect-landed').some(e => e.target.kind === 'actor' && e.target.id === foe.id), 'the spray wets it');
+  assert.ok(canStand(town, foe.x + foe.feet.halfW + 8, foe.y, { halfW: 7, halfD: 4 }, actorsHere(w)), 'the body does not block walking');
+}
+
+// aim assist: a fireball thrown with a monster a little off the way he faces flies at it
+{
+  const at = (dx: number, dy: number, dir = 'east'): { w: World; foe: Actor; events: GameEvent[] } => {
+    const { w, foe } = duel('capling', dx);
+    w.monsters.calm = true;
+    foe.y += dy;
+    return { w, foe, events: play(w, `face ${dir}; cast; wait 90`) };
+  };
+  assert.equal(at(100, 45).foe.hp, 10, 'a foe 24 degrees off his facing is hit');
+  assert.equal(at(100, -45).foe.hp, 10);
+  const wide = at(60, 100);
+  assert.equal(wide.foe.hp, 20, 'a foe far off to the side is not');
+  const burst = eventsOf(wide.events, 'shot-burst')[0];
+  assert.ok(Math.abs(burst.y - FIELD.y) < 1e-6 && burst.target === null, 'and the shot flies straight on');
+  assert.equal(at(100, 30, 'west').foe.hp, 20, 'nor one behind him');
+  // the nearer of two foes in the cone is the one it flies at
+  const two = duel('capling', 150);
+  two.w.monsters.calm = true;
+  const near = spawnMonster(two.w, 'town', 'capling', 'near', FIELD.x + 70, FIELD.y + 30);
+  play(two.w, 'face east; cast; wait 90');
+  assert.deepEqual([near.hp, two.foe.hp], [10, 20]);
+  // it never bends toward his own side
+  const w = newWorld();
+  w.monsters.calm = true;
+  const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
+  w.mage.x = maren.x - 80; w.mage.y = maren.y - 30; w.mage.dir = 'east';
+  assert.deepEqual(aimShot(w, w.mage, 176), { x: 1, y: 0 });
+}
+
+// aim lock: a press locks onto a foe and he keeps facing it, however he walks and whatever he casts
+{
+  const { w, foe } = duel('capling', 100);
+  w.monsters.calm = true;
+  w.mage.dir = 'west';
+  let events = play(w, 'lock');
+  assert.deepEqual(eventsOf(events, 'lock-on').map(e => e.target), ['foe']);
+  assert.equal(w.mage.lock, 'foe');
+  play(w, 'wait 1');
+  assert.equal(w.mage.dir, 'east', 'he turns to it though it was behind him');
+  // walking away from it, he backs off still facing it; walking round it, his facing follows it
+  play(w, 'walk w 20');
+  assert.ok(w.mage.x < FIELD.x - 10 && w.mage.dir === 'east');
+  play(w, 'walk s 70');
+  assert.equal(w.mage.dir, dirToward(foe.x - w.mage.x, foe.y - w.mage.y));
+  assert.notEqual(w.mage.dir, 'east');
+  // a fireball thrown from well off any of the eight facings still flies straight at it
+  w.mage.x = foe.x - 90; w.mage.y = foe.y + 38; // 23 degrees off east
+  play(w, 'cast; wait 80');
+  assert.equal(foe.hp, 10, 'the locked fireball lands');
+  // and a spray is laid toward it: sprinkle reaches 30px out, and wets it from an angle no facing gives
+  w.mage.x = foe.x - 44; w.mage.y = foe.y + 19; w.spells.combo = ['water'];
+  events = play(w, 'cast; wait 60');
+  assert.ok(eventsOf(events, 'effect-landed').some(e => e.target.kind === 'actor' && e.target.id === 'foe'), 'the locked spray lands');
+  // a second press lets go, and he faces where he walks again
+  events = play(w, 'lock; walk w 10');
+  assert.deepEqual(eventsOf(events, 'lock-off').map(e => e.reason), ['pressed']);
+  assert.ok(w.mage.lock === null && w.mage.dir === 'west');
+}
+// what a press takes: the foe in front of him before a nearer one behind, nobody out of reach, never his own side
+{
+  const { w } = duel('capling', 150);
+  w.monsters.calm = true;
+  spawnMonster(w, 'town', 'bramble-imp', 'behind', FIELD.x - 60, FIELD.y);
+  w.mage.dir = 'east';
+  play(w, 'lock');
+  assert.equal(w.mage.lock, 'foe');
+  play(w, 'lock; face w; lock');
+  assert.equal(w.mage.lock, 'behind');
+
+  const far = duel('capling', LOCK_RANGE + 20);
+  far.w.monsters.calm = true;
+  assert.equal(eventsOf(play(far.w, 'lock'), 'lock-on').length, 0, 'out of reach');
+  assert.equal(far.w.mage.lock, null);
+  const town = newWorld();
+  town.monsters.calm = true;
+  town.areas.town.actors = town.areas.town.actors.filter(a => a.kind === 'villager');
+  const maren = town.areas.town.actors.find(a => a.id === 'maren')!;
+  town.mage.x = maren.x - 40; town.mage.y = maren.y;
+  play(town, 'lock');
+  assert.equal(town.mage.lock, null, 'a villager is never locked onto');
+}
+// a lock ends when its foe gets too far away, and moves to the next foe when its own dies
+{
+  const { w, foe } = duel('capling', 120);
+  w.monsters.calm = true;
+  play(w, 'lock');
+  foe.x += LOCK_BREAK;
+  assert.deepEqual(eventsOf(play(w, 'wait 1'), 'lock-off').map(e => e.reason), ['lost']);
+  assert.equal(w.mage.lock, null);
+
+  const b = duel('capling', 80);
+  b.w.monsters.calm = true;
+  spawnMonster(b.w, 'town', 'capling', 'next', FIELD.x - 90, FIELD.y);
+  b.w.spells.combo = ['fire', 'fire']; // a great fireball kills a Capling outright
+  b.w.mage.dir = 'east';
+  const events = play(b.w, 'lock; cast; wait 120');
+  assert.deepEqual(eventsOf(events, 'actor-died').map(e => e.actor), ['foe']);
+  assert.deepEqual(eventsOf(events, 'lock-off').map(e => e.reason), ['died']);
+  assert.deepEqual(eventsOf(events, 'lock-on').map(e => e.target), ['foe', 'next']);
+  assert.equal(b.w.mage.lock, 'next');
+  assert.equal(b.w.mage.dir as string, 'west', 'he turns to the next one');
+}
+// a dodge keeps its own direction, and a knockout drops the lock
+{
+  const { w } = duel('capling', 100);
+  w.monsters.calm = true;
+  play(w, 'lock; wait 1');
+  stepWorld(w, { ...IDLE, x: -1, dodge: true });
+  assert.ok(w.mage.state === 'dodge' && w.mage.dir === 'west');
+  const x0 = w.mage.x;
+  play(w, 'wait 6');
+  assert.ok(w.mage.dir === 'west' && w.mage.x < x0 - 10, 'he dodges away from it');
+  play(w, 'wait 20');
+  assert.equal(w.mage.dir, 'east', 'and faces it again after');
+  w.mage.hp = 0;
+  play(w, 'wait 2');
+  assert.equal(w.mage.lock, null);
+}
 console.log('monsters ok');
