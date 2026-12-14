@@ -10,6 +10,8 @@ export interface Intent {
   dodge: boolean;
   /** A rune slot pressed this step (0 to 3), or null. It adds that rune to the combination (runes.ts). */
   rune: number | null;
+  /** Aim lock was pressed this step: lock onto a foe, or let go of the one he is locked onto (mage.ts). */
+  lock: boolean;
   /** Interact (talk, use, pick up) was pressed this step. */
   interact: boolean;
   /** A quick-item slot pressed this step (0 or 1), or null: the mage eats or drinks what is in that slot (consume.ts). */
@@ -39,4 +41,4 @@ export type Act =
   | { kind: 'quick'; slot: number; item: string };
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */
-export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, rune: null, interact: false, quick: null, saved: false });
+export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, lock: false, rune: null, interact: false, quick: null, saved: false });

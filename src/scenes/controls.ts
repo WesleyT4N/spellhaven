@@ -63,6 +63,7 @@ export function readControls(): Controls {
       x: axis.x, y: axis.y,
       cast: wasPressed('Space') || on.has('cast'),
       dodge: wasPressed('ShiftLeft', 'ShiftRight') || on.has('dodge'),
+      lock: wasPressed('KeyT') || on.has('lock'),
       rune: firstPressed(RUNE_KEYS) ?? (rune < 0 ? slot : rune),
       interact: wasPressed('KeyE') || on.has('use'),
       quick: firstPressed(QUICK_KEYS) ?? quickTap, // H: a tap or click on a quick slot uses it

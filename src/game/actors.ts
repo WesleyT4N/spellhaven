@@ -11,6 +11,14 @@ export function dirOf(x: number, y: number): Dir | null {
   return (ns && ew ? `${ns}-${ew}` : ns || ew) as Dir;
 }
 
+/** The facing nearest to a direction (dx, dy), of the eight. `fallback` when the direction has no length. */
+export function dirToward(dx: number, dy: number, fallback: Dir = 'south'): Dir {
+  if (!dx && !dy) return fallback;
+  // DIRS starts at south and goes round by way of east, an eighth of a turn each
+  const turn = Math.round(Math.atan2(dx, dy) / (Math.PI / 4));
+  return DIRS[((turn % 8) + 8) % 8];
+}
+
 /** A unit vector for a facing (screen axes: +x east, +y south). */
 export function vecOf(dir: Dir): { x: number; y: number } {
   const x = dir.includes('east') ? 1 : dir.includes('west') ? -1 : 0;

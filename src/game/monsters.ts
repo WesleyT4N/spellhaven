@@ -71,7 +71,9 @@ export const MONSTER = {
   shove: [0.8, 2, 3.2, 3.2], shoveKeep: 0.8,
 } as const;
 
-const FEET = { halfW: 9, halfD: 4 };
+/** The ground a monster stands on and blocks. What spells land on is the bigger `MONSTER_BODY` in actors.ts. */
+export const MONSTER_FEET = { halfW: 9, halfD: 4 };
+const FEET = MONSTER_FEET;
 
 /** Put a monster into an area. Returns its actor. */
 export function spawnMonster(world: World, area: string, row: string, id: string, x: number, y: number): Actor {

@@ -2,7 +2,8 @@
 // the mage can be knocked out and wakes. Scripts are played with monsters isolated so each case shows one thing.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
-import { alive, MONSTER_BODY, type Actor } from '../src/game/actors';
+import { alive, dirToward, MONSTER_BODY, type Actor } from '../src/game/actors';
+import { LOCK_BREAK, LOCK_RANGE } from '../src/game/mage';
 import { canStand } from '../src/game/area';
 import { town } from '../src/game/areas/town';
 import { MONSTERS, monsterRow } from '../src/game/data/monsters';
@@ -357,5 +358,95 @@ function fireballLands(w: World): GameEvent[] {
   const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
   w.mage.x = maren.x - 80; w.mage.y = maren.y - 30; w.mage.dir = 'east';
   assert.deepEqual(aimShot(w, w.mage, 176), { x: 1, y: 0 });
+}
+
+// aim lock: a press locks onto a foe and he keeps facing it, however he walks and whatever he casts
+{
+  const { w, foe } = duel('capling', 100);
+  w.monsters.calm = true;
+  w.mage.dir = 'west';
+  let events = play(w, 'lock');
+  assert.deepEqual(eventsOf(events, 'lock-on').map(e => e.target), ['foe']);
+  assert.equal(w.mage.lock, 'foe');
+  play(w, 'wait 1');
+  assert.equal(w.mage.dir, 'east', 'he turns to it though it was behind him');
+  // walking away from it, he backs off still facing it; walking round it, his facing follows it
+  play(w, 'walk w 20');
+  assert.ok(w.mage.x < FIELD.x - 10 && w.mage.dir === 'east');
+  play(w, 'walk s 70');
+  assert.equal(w.mage.dir, dirToward(foe.x - w.mage.x, foe.y - w.mage.y));
+  assert.notEqual(w.mage.dir, 'east');
+  // a fireball thrown from well off any of the eight facings still flies straight at it
+  w.mage.x = foe.x - 90; w.mage.y = foe.y + 38; // 23 degrees off east
+  play(w, 'cast; wait 80');
+  assert.equal(foe.hp, 10, 'the locked fireball lands');
+  // and a spray is laid toward it: sprinkle reaches 30px out, and wets it from an angle no facing gives
+  w.mage.x = foe.x - 44; w.mage.y = foe.y + 19; w.spells.combo = ['water'];
+  events = play(w, 'cast; wait 60');
+  assert.ok(eventsOf(events, 'effect-landed').some(e => e.target.kind === 'actor' && e.target.id === 'foe'), 'the locked spray lands');
+  // a second press lets go, and he faces where he walks again
+  events = play(w, 'lock; walk w 10');
+  assert.deepEqual(eventsOf(events, 'lock-off').map(e => e.reason), ['pressed']);
+  assert.ok(w.mage.lock === null && w.mage.dir === 'west');
+}
+// what a press takes: the foe in front of him before a nearer one behind, nobody out of reach, never his own side
+{
+  const { w } = duel('capling', 150);
+  w.monsters.calm = true;
+  spawnMonster(w, 'town', 'bramble-imp', 'behind', FIELD.x - 60, FIELD.y);
+  w.mage.dir = 'east';
+  play(w, 'lock');
+  assert.equal(w.mage.lock, 'foe');
+  play(w, 'lock; face w; lock');
+  assert.equal(w.mage.lock, 'behind');
+
+  const far = duel('capling', LOCK_RANGE + 20);
+  far.w.monsters.calm = true;
+  assert.equal(eventsOf(play(far.w, 'lock'), 'lock-on').length, 0, 'out of reach');
+  assert.equal(far.w.mage.lock, null);
+  const town = newWorld();
+  town.monsters.calm = true;
+  town.areas.town.actors = town.areas.town.actors.filter(a => a.kind === 'villager');
+  const maren = town.areas.town.actors.find(a => a.id === 'maren')!;
+  town.mage.x = maren.x - 40; town.mage.y = maren.y;
+  play(town, 'lock');
+  assert.equal(town.mage.lock, null, 'a villager is never locked onto');
+}
+// a lock ends when its foe gets too far away, and moves to the next foe when its own dies
+{
+  const { w, foe } = duel('capling', 120);
+  w.monsters.calm = true;
+  play(w, 'lock');
+  foe.x += LOCK_BREAK;
+  assert.deepEqual(eventsOf(play(w, 'wait 1'), 'lock-off').map(e => e.reason), ['lost']);
+  assert.equal(w.mage.lock, null);
+
+  const b = duel('capling', 80);
+  b.w.monsters.calm = true;
+  spawnMonster(b.w, 'town', 'capling', 'next', FIELD.x - 90, FIELD.y);
+  b.w.spells.combo = ['fire', 'fire']; // a great fireball kills a Capling outright
+  b.w.mage.dir = 'east';
+  const events = play(b.w, 'lock; cast; wait 120');
+  assert.deepEqual(eventsOf(events, 'actor-died').map(e => e.actor), ['foe']);
+  assert.deepEqual(eventsOf(events, 'lock-off').map(e => e.reason), ['died']);
+  assert.deepEqual(eventsOf(events, 'lock-on').map(e => e.target), ['foe', 'next']);
+  assert.equal(b.w.mage.lock, 'next');
+  assert.equal(b.w.mage.dir as string, 'west', 'he turns to the next one');
+}
+// a dodge keeps its own direction, and a knockout drops the lock
+{
+  const { w } = duel('capling', 100);
+  w.monsters.calm = true;
+  play(w, 'lock; wait 1');
+  stepWorld(w, { ...IDLE, x: -1, dodge: true });
+  assert.ok(w.mage.state === 'dodge' && w.mage.dir === 'west');
+  const x0 = w.mage.x;
+  play(w, 'wait 6');
+  assert.ok(w.mage.dir === 'west' && w.mage.x < x0 - 10, 'he dodges away from it');
+  play(w, 'wait 20');
+  assert.equal(w.mage.dir, 'east', 'and faces it again after');
+  w.mage.hp = 0;
+  play(w, 'wait 2');
+  assert.equal(w.mage.lock, null);
 }
 console.log('monsters ok');

@@ -7,6 +7,7 @@ import { STEP_HZ } from './clock';
 import { spellRow, type SpellRow } from './data/spells';
 import { landEffect, type Source, type Target } from './effects';
 import { eventsOf, type GameEvent } from './events';
+import { lockTarget } from './mage';
 import { noteCast } from './runes';
 import { actorsHere, areaHere, findActor, type World } from './world';
 
@@ -49,13 +50,24 @@ export const SHOT_PAD = 3;
 /** A shot bends toward a foe that is at most this far off the way the caster faces, in radians (30 degrees: just past half of the 45 between two facings, so no foe in range sits between two aims). */
 export const AIM_CONE = Math.PI / 6;
 
+/** The way from a locked mage to his target, as a unit vector; null for anyone else, or with no lock. */
+function lockAim(world: World, caster: Actor): { x: number; y: number } | null {
+  const o = caster === world.mage ? lockTarget(world) : null;
+  if (!o) return null;
+  const dx = o.x - caster.x, dy = o.y - caster.y, d = Math.hypot(dx, dy);
+  return d < 1e-6 ? null : { x: dx / d, y: dy / d };
+}
+
 /**
  * Aim assist: the way a shot leaves a caster, as a unit vector. He faces one of eight ways, and a foe is rarely
  * dead on one of them, so the shot flies at the nearest living actor of the other side inside the cone around his
- * facing and within `range` pixels. With no such foe it flies the way he faces.
+ * facing and within `range` pixels. With no such foe it flies the way he faces. A mage locked onto a target
+ * (mage.ts) throws straight at it instead, whatever the angle or distance.
  */
 export function aimShot(world: World, caster: Actor, range: number): { x: number; y: number } {
   const v = vecOf(caster.dir);
+  const locked = lockAim(world, caster);
+  if (locked) return locked;
   let best = v, bestD = range;
   for (const o of actorsHere(world)) {
     if (o === caster || o.team === caster.team || !alive(o)) continue;
@@ -83,7 +95,8 @@ export function stepSpells(world: World, events: GameEvent[]): void {
 
 /** A spell goes off from an actor, the way they face (a shot leans toward a foe near that line, see `aimShot`). */
 export function castSpell(world: World, events: GameEvent[], caster: Actor, row: SpellRow): void {
-  const v = vecOf(caster.dir);
+  // a locked mage's spray is laid toward his target, not just along the nearest of his eight facings
+  const v = lockAim(world, caster) ?? vecOf(caster.dir);
   const source: Source = { id: caster.id, team: caster.team };
   events.push({ type: 'spell-cast', actor: caster.id, spell: row.id, x: caster.x, y: caster.y, dir: caster.dir });
   const shape = row.shape;

@@ -615,6 +615,21 @@
    ],
    "layer": "front",
    "note": "Crumbs from a bite of food. Anchor = the mouth. Drawn by scripts/tower.py."
+  },
+  "lock-on": {
+   "file": "fx/lock-on.png",
+   "frameWidth": 52,
+   "frameHeight": 30,
+   "frames": 8,
+   "columns": 8,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    26,
+    15
+   ],
+   "layer": "behind",
+   "note": "The mark on the ground under the target of the aim lock. Anchor = its feet. Drawn by scripts/lockart.py."
   }
  }
 }

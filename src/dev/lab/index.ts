@@ -58,7 +58,7 @@ export function installLab(): void {
     /** Advance the lab n steps, for when the game's clock is stopped (window.runestead.manual()). */
     step(n = 1): void { for (let i = 0; i < n; i++) lab?.update(); },
     /** View settings: runesteadLab.view({ zoom: 3, bg: 'dark', paused: true, speed: 0.5, dir: 'south' }). */
-    view(o: Partial<Pick<LabScene, 'zoom' | 'bg' | 'paused' | 'speed' | 'dir' | 'grid' | 'marks' | 'stand' | 'flip' | 'angle' | 't' | 'mana' | 'respawn'>> & { along?: string[] }): void {
+    view(o: Partial<Pick<LabScene, 'zoom' | 'bg' | 'paused' | 'speed' | 'dir' | 'grid' | 'marks' | 'stand' | 'flip' | 'angle' | 't' | 'mana' | 'respawn' | 'boxes'>> & { along?: string[] }): void {
       if (!lab) return;
       const { along, ...rest } = o;
       Object.assign(lab, rest);

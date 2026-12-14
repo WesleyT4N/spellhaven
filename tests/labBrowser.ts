@@ -88,12 +88,21 @@ try {
   assert.ok((await stage()).colours > 30, 'the town is drawn between the panels');
   await game.run('labcast fireball; labstep 80');
   assert.ok(await lab(l => l.world.areas.town.actors.some((a: any) => a.hp < a.maxHp && a.kind === 'monster')), 'the fireball hurt the dummy he faces');
+  // the Hitboxes switch draws the dev boxes over the test ground and lists what the colours mean
+  const plain = await game.page.locator('#game').screenshot();
+  await game.run('labview boxes=true; labstep 1; shot lab-hitboxes');
+  assert.ok(await game.page.locator('.lab', { hasText: 'hurt box: spells land here' }).count() > 0, 'the legend is in the panel');
+  assert.ok(!plain.equals(await game.page.locator('#game').screenshot()), 'the boxes are drawn');
+  await game.run('labview boxes=false');
   // real keys at quarter speed, on the game's own clock: a quick tap is not lost between two slow steps
   await lab(l => l.view({ speed: 0.25 }));
   await game.hook(r => r.manual(false));
   await game.page.locator('#game').focus();
   await game.page.keyboard.press('Digit3');
   await game.page.waitForFunction(() => (window as any).runesteadLab.log().some((l: string) => l.includes('rune-pressed rune=earth')), undefined, { timeout: 5000 });
+  // the aim lock key takes a dummy as its target
+  await game.page.keyboard.press('KeyT');
+  await game.page.waitForFunction(() => (window as any).runesteadLab.log().some((l: string) => l.includes('lock-on target=lab:dummy')), undefined, { timeout: 5000 });
   await game.hook(r => r.manual(true));
   await lab(l => l.view({ speed: 1 }));
   // the game the lab was opened over did not move

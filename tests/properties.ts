@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { describe } from '../src/dev/ascii';
-import { alive, DIRS, dirOf, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
+import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
 import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, terrainAtPx, TERRAINS } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS } from '../src/game/areas';
@@ -30,7 +30,7 @@ import { VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
 import { HIT_FEEL, liveSteps, tierOf } from '../src/game/hitFeel';
-import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, WALK_SPEED } from '../src/game/mage';
+import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, WALK_SPEED } from '../src/game/mage';
 import { monsterRow, MONSTERS } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
@@ -61,12 +61,12 @@ const axis = fc.constantFrom(-1, 0, 1);
 const stretch = fc.record({
   hold: fc.integer({ min: 1, max: 45 }),
   x: axis, y: axis,
-  press: fc.constantFrom('none', 'none', 'none', 'cast', 'cast', 'dodge', 'dodge', 'rune0', 'rune1', 'rune2', 'rune3', 'interact', 'quick', 'saved'),
+  press: fc.constantFrom('none', 'none', 'none', 'cast', 'cast', 'dodge', 'dodge', 'rune0', 'rune1', 'rune2', 'rune3', 'interact', 'quick', 'saved', 'lock'),
 });
 /** A whole session as one intent per step. */
 const session: fc.Arbitrary<Intent[]> = fc.array(stretch, { minLength: 1, maxLength: 40 }).map(parts => parts.flatMap(p => {
   const held: Intent = { ...IDLE, x: p.x, y: p.y };
-  const first: Intent = { ...held, cast: p.press === 'cast', dodge: p.press === 'dodge', interact: p.press === 'interact', saved: p.press === 'saved',
+  const first: Intent = { ...held, cast: p.press === 'cast', dodge: p.press === 'dodge', interact: p.press === 'interact', saved: p.press === 'saved', lock: p.press === 'lock',
     rune: p.press.startsWith('rune') ? Number(p.press.slice(4)) : null, quick: p.press === 'quick' ? 0 : null };
   return [first, ...Array.from({ length: p.hold - 1 }, () => held)];
 }));
@@ -86,7 +86,7 @@ const STEP_DIST = WALK_SPEED / STEP_HZ;
 function playSound(w: World, steps: Intent[]): void {
   const warned: Record<string, number[]> = {};
   for (const i of steps) {
-    const before = { x: w.mage.x, y: w.mage.y, vx: w.mage.vx, vy: w.mage.vy, step: w.step, area: w.mage.area, dir: w.mage.dir, state: w.mage.state, live: liveSteps(w) };
+    const before = { x: w.mage.x, y: w.mage.y, vx: w.mage.vx, vy: w.mage.vy, step: w.step, area: w.mage.area, dir: w.mage.dir, state: w.mage.state, lock: w.mage.lock, live: liveSteps(w) };
     const was = new Map(stateHere(w).actors.map(a => [a.id, { x: a.x, y: a.y }]));
     const snap = JSON.stringify({ ...w, step: 0, monsters: { ...w.monsters, feel: 0 } });
     const events = stepWorld(w, i);
@@ -123,8 +123,17 @@ function playSound(w: World, steps: Intent[]): void {
     // through a cast he only shuffles, and keeps facing the way he aimed, unless a dodge has just cut the cast short
     if (before.state === 'cast' && m.state !== 'dodge' && sameArea) { // (the road out may carry him off mid-cast, and faces him its way)
       assert.ok(went <= STEP_DIST * CAST_WALK + 1e-9, `too fast for a cast: ${where()}`);
-      assert.equal(m.dir, before.dir, 'he does not turn while casting');
+      // (locked onto a foe he turns with it instead: that has its own property below)
+      if (m.lock === null && before.lock === null) assert.equal(m.dir, before.dir, 'he does not turn while casting');
     }
+    // aim lock: while a lock holds he faces his target (as it stood when the step began) whatever is held or pressed,
+    // except through a dodge; a lock is only ever on a living foe, taken within reach, and a knocked-out mage holds none
+    const target = m.lock === null ? undefined : was.get(m.lock);
+    if (liveSteps(w) !== before.live && m.lock !== null && m.lock === before.lock && target && sameArea && m.state !== 'dodge' && before.state !== 'dodge')
+      assert.equal(m.dir, dirToward(target.x - before.x, target.y - before.y, before.dir), `not facing his target: ${where()}`);
+    if (m.lock !== null) assert.ok(m.hp > 0 && m.lock !== m.id && !stateHere(w).actors.some(a => a.id === m.lock && a.team === m.team), `a bad lock: ${where()}`);
+    for (const e of eventsOf(events, 'lock-on')) assert.ok(Math.hypot(e.x - before.x, e.y - before.y) <= LOCK_RANGE + 1e-9 && was.has(e.target), 'a lock is taken on a foe within reach');
+    assert.ok(eventsOf(events, 'lock-on').length <= 1 && eventsOf(events, 'lock-off').length <= 1);
     assert.equal(w.mage.hp <= 0, f.down > 0, 'at zero HP he is knocked out, and only then');
     // HP and mana stay inside their bars, and nobody dead is left standing
     for (const a of actorsHere(w)) assert.ok(a.hp >= 0 && a.hp <= a.maxHp && Number.isFinite(a.x) && Number.isFinite(a.y), `bad actor ${a.id}: ${where()}`);

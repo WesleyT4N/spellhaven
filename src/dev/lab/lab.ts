@@ -11,6 +11,9 @@ import { tapped } from '../../engine/input';
 import { SPELLS, spellRow } from '../../game/data/spells';
 import type { Intent } from '../../game/intent';
 import { readControls, type Controls } from '../../scenes/controls';
+import { MONSTER_BODY } from '../../game/actors';
+import { MONSTER_FEET } from '../../game/monsters';
+import { DEV_BOX_LEGEND } from '../../scenes/devBoxes';
 import { PlayScene } from '../../scenes/play';
 import { formatEvent } from '../ascii';
 import { mergeControls, newRange, spellPresses, tendRange, type Range } from './playground';
@@ -86,6 +89,8 @@ export class LabScene implements Scene {
   mana = true;
   /** Targets that die, and a villager that is healed, come back after a moment. */
   respawn = true;
+  /** Test ground: draw the hitboxes and reaches (scenes/devBoxes.ts) over the world. */
+  boxes = false;
   /** The last few events of the test ground, newest last. */
   log: string[] = [];
   /** Presses waiting to be played, one a step (a spell button's runes and cast). */
@@ -148,6 +153,7 @@ export class LabScene implements Scene {
   resetGround(): void {
     const { world, range } = newRange();
     this.ground = { scene: new PlayScene(world, { keep: false }), range };
+    this.ground.scene.showBoxes = this.boxes;
     this.queue = [];
     this.pending = null;
     this.log = [];
@@ -162,6 +168,7 @@ export class LabScene implements Scene {
     this.pending = null;
     const queued = g.scene.overlays.open ? undefined : this.queue.shift();
     if (queued) controls = { ...controls, intent: { ...controls.intent, rune: queued.rune ?? controls.intent.rune, cast: queued.cast || controls.intent.cast } };
+    g.scene.showBoxes = this.boxes;
     const events = g.scene.step(controls);
     tendRange(g.scene.world, g.range, { mana: this.mana, respawn: this.respawn });
     if (!events.length) return;
@@ -274,9 +281,11 @@ export class LabScene implements Scene {
           button('step >', () => { this.paused = true; this.stepGround(); this.buildRight(); })),
         row('Mana', check('never runs out', this.mana, redo(v => { this.mana = v; }))),
         row('Targets', check('come back after a moment', this.respawn, redo(v => { this.respawn = v; }))),
+        row('Hitboxes', check('show boxes and reaches', this.boxes, redo(v => { this.boxes = v; if (this.ground) this.ground.scene.showBoxes = v; }))),
+        this.boxes && h('div', { class: 'muted' }, ...DEV_BOX_LEGEND.map(l => h('div', { style: `color: ${l.color}` }, l.text))),
         h('div', { class: 'row' },
           button('Start again', () => { this.resetGround(); this.buildRight(); }),
-          button('Collision boxes', () => { this.pending = { ...(this.pending ?? readControls()), debug: true }; if (this.paused) this.stepGround(); })),
+          button('State and events', () => { this.pending = { ...(this.pending ?? readControls()), debug: true }; if (this.paused) this.stepGround(); })),
         h('h2', {}, 'What happened'),
         this.logEl,
       );
@@ -292,7 +301,7 @@ export class LabScene implements Scene {
       row('Speed', ...choice<number>([[0.1, '0.1x'], [0.25, '1/4'], [0.5, '1/2'], [1, '1x'], [2, '2x']], this.speed, redo(v => { this.speed = v; }))),
       row('Play', button(this.paused ? 'Play' : 'Pause', () => { this.paused = !this.paused; this.buildRight(); }),
         button('< frame', () => this.nudge(-1)), button('frame >', () => this.nudge(1)), button('Restart', () => { this.t = 0; })),
-      row('Marks', check('anchor, feet and frame box', this.marks, redo(v => { this.marks = v; }))),
+      row('Marks', check('anchor, feet, frame box and a monster\'s hitboxes', this.marks, redo(v => { this.marks = v; }))),
     );
     if (this.tab === 'sprites') kids.push(
       row('Grid', ...choice<number>([[0, 'off'], [8, '8'], [16, '16'], [32, '32'], [48, '48'], [64, '64']], this.grid, redo(v => { this.grid = v; }))),
@@ -573,7 +582,17 @@ export class LabScene implements Scene {
       if (f) shown = `frame ${f.frame + 1} of ${f.frames}`;
       if (this.marks) {
         this.box(c, x, y, size * z, size * z);
-        if (typeof foot?.x === 'number' && typeof foot.y === 'number') this.cross(c, x + foot.x * z, y + foot.y * z);
+        if (typeof foot?.x === 'number' && typeof foot.y === 'number') {
+          this.cross(c, x + foot.x * z, y + foot.y * z);
+          // a monster's sheet also gets the two boxes the rules give every monster: its feet (yellow) and its hurt box (orange)
+          if (e.json.startsWith('monsters/')) {
+            const at = (b: { halfW: number; halfD: number }, color: string): void => {
+              c.strokeStyle = color;
+              c.strokeRect(x + (foot.x! - b.halfW) * z + 0.5, y + (foot.y! - b.halfD) * z + 0.5, b.halfW * 2 * z - 1, b.halfD * 2 * z - 1);
+            };
+            at(MONSTER_FEET, '#ffe37a'); at(MONSTER_BODY, '#ff7a3c');
+          }
+        }
       }
       this.notes.push({ text: dir, x: x + size * z / 2, y: y + size * z + 9 });
     });
