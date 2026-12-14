@@ -1,4 +1,4 @@
-// Opening and closing the asset lab (lab.ts), and `window.runesteadLab`, the hook that lets a script or the
+// Opening and closing the asset lab (lab.ts), and `window.spellhavenLab`, the hook that lets a script or the
 // console drive it. Dev build only: main.ts calls installLab() behind the DEV_TOOLS flag.
 //
 //   F2                 open the lab, or go back to the game
@@ -55,9 +55,9 @@ export function installLab(): void {
     isOpen,
     /** The keys a tab lists (folders of sprites end in "/*"). */
     list(tab: Tab): string[] { lab ??= new LabScene(closeLab, writeHash); return lab.items(tab).map(i => i.key); },
-    /** Advance the lab n steps, for when the game's clock is stopped (window.runestead.manual()). */
+    /** Advance the lab n steps, for when the game's clock is stopped (window.spellhaven.manual()). */
     step(n = 1): void { for (let i = 0; i < n; i++) lab?.update(); },
-    /** View settings: runesteadLab.view({ zoom: 3, bg: 'dark', paused: true, speed: 0.5, dir: 'south', ink: false }). */
+    /** View settings: spellhavenLab.view({ zoom: 3, bg: 'dark', paused: true, speed: 0.5, dir: 'south', ink: false }). */
     view(o: Partial<Pick<LabScene, 'zoom' | 'bg' | 'paused' | 'ink' | 'speed' | 'dir' | 'grid' | 'marks' | 'stand' | 'flip' | 'angle' | 't' | 'mana' | 'respawn' | 'boxes'>> & { along?: string[] }): void {
       if (!lab) return;
       const { along, ...rest } = o;
@@ -71,7 +71,7 @@ export function installLab(): void {
     get world(): unknown { return lab?.ground?.scene.world ?? null; },
     /** Test ground: the last few events as text. */
     log: (): string[] => [...(lab?.log ?? [])],
-    /** Tweak one value: runesteadLab.set('fx/effects.json', 'effects.fireball-shot.fps', 20). */
+    /** Tweak one value: spellhavenLab.set('fx/effects.json', 'effects.fireball-shot.fps', 20). */
     set(json: string, path: string, value: number | boolean | string): void { lab?.set(json, path, value); lab?.refresh(); },
     /** Unsaved tweaks, by file. */
     dirty: (): Record<string, string[]> => lab?.dirty() ?? {},
@@ -79,7 +79,7 @@ export function installLab(): void {
     save: (json: string): Promise<boolean> => lab?.save(json) ?? Promise.resolve(false),
     state: (): object => (lab ? { open: isOpen(), tab: lab.tab, pick: lab.pick[lab.tab], t: lab.t, canSave: lab.canSave } : { open: false }),
   };
-  (window as unknown as { runesteadLab: typeof hook }).runesteadLab = hook;
+  (window as unknown as { spellhavenLab: typeof hook }).spellhavenLab = hook;
   const fromHash = (): void => {
     const m = /^#lab(?:\/(\w+))?(?:\/(.+))?$/.exec(location.hash);
     if (m) openLab(m[1], m[2] && decodeURIComponent(m[2]));

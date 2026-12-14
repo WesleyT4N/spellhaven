@@ -14,7 +14,7 @@ const walk = (dir: string): string[] => readdirSync(join(ASSETS, dir), { withFil
   .flatMap(e => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 
 const game = await openGame({ seed: 5, outDir: 'shots/e2e' });
-const lab = <T>(fn: (l: any) => T): Promise<T> => game.page.evaluate(`(${fn.toString()})(window.runesteadLab)`) as Promise<T>;
+const lab = <T>(fn: (l: any) => T): Promise<T> => game.page.evaluate(`(${fn.toString()})(window.spellhavenLab)`) as Promise<T>;
 /** How many different colours the middle of the screen (between the panels) shows, and a hash of them. */
 const stage = (): Promise<{ colours: number; hash: number }> => game.page.evaluate(async () => {
   await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
@@ -115,10 +115,10 @@ try {
   await game.hook(r => r.manual(false));
   await game.page.locator('#game').focus();
   await game.page.keyboard.press('KeyO');
-  await game.page.waitForFunction(() => (window as any).runesteadLab.log().some((l: string) => l.includes('rune-pressed rune=earth')), undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhavenLab.log().some((l: string) => l.includes('rune-pressed rune=earth')), undefined, { timeout: 5000 });
   // the aim lock key takes a dummy as its target
   await game.page.keyboard.press('KeyL');
-  await game.page.waitForFunction(() => (window as any).runesteadLab.log().some((l: string) => l.includes('lock-on target=lab:dummy')), undefined, { timeout: 5000 });
+  await game.page.waitForFunction(() => (window as any).spellhavenLab.log().some((l: string) => l.includes('lock-on target=lab:dummy')), undefined, { timeout: 5000 });
   await game.hook(r => r.manual(true));
   await lab(l => l.view({ speed: 1 }));
   // the game the lab was opened over did not move
@@ -131,7 +131,7 @@ try {
   const file = pathToFileURL(resolve('dist/index.html')).href;
   await game.page.goto('about:blank');
   await game.page.goto(`${file}#lab/anims/${encodeURIComponent('characters/mage/mage.json#cast')}`);
-  await game.page.waitForFunction(() => (window as any).runesteadLab?.isOpen(), undefined, { timeout: 15000 });
+  await game.page.waitForFunction(() => (window as any).spellhavenLab?.isOpen(), undefined, { timeout: 15000 });
   assert.deepEqual(await lab(l => { const s = l.state(); return [s.tab, s.pick]; }), ['anims', 'characters/mage/mage.json#cast']);
   assert.deepEqual(game.errors, [], 'no page errors along the way');
 } finally {
@@ -146,7 +146,7 @@ if (existsSync('dist-prod/index.html')) {
     await page.goto(`${pathToFileURL(resolve('dist-prod/index.html')).href}#lab`);
     await page.waitForFunction(() => { const cv = document.getElementById('game') as HTMLCanvasElement | null; return !!cv && cv.width > 300; }, undefined, { timeout: 15000 });
     await page.keyboard.press('F2');
-    assert.equal(await page.evaluate(() => 'runesteadLab' in window), false);
+    assert.equal(await page.evaluate(() => 'spellhavenLab' in window), false);
     assert.equal(await page.locator('.lab').count(), 0);
   } finally {
     await browser.close();
