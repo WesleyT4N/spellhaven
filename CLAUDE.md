@@ -27,6 +27,21 @@ Also:
 - **The shareable architecture doc.** [Spellhaven: Architecture](https://claude.ai/artifact/Rx8xwUH1ZccPYYdoNU7kRB) is a Claude Doc that retells `docs/ARCHITECTURE.md` for reading, mostly as diagrams. Any PR that changes `docs/ARCHITECTURE.md` also updates the matching part of that doc in the same PR, and moves the commit and date in its "About this doc" section. The repo file stays the source of truth. If you cannot reach the doc, say so in the PR description so someone else updates it.
 - A PR that changes none of the above needs no doc edit. Say "Docs: no change needed" in the PR description so the check is visible.
 
+## Published pages
+
+These are standing rules from Wes, the repo owner, for the claude.ai artifact pages Claude publishes for this project. Two canonical pages are long-lived and always built from `main`:
+
+| Page | Build | What it is |
+| --- | --- | --- |
+| [Spellhaven: main build](https://claude.ai/artifact/JdVP7gW3YBLvd9Wtnt3VNk) | `npm run build:prod`, file `dist-prod/index.html` | The production build, with the dev tools off. |
+| [Spellhaven: dev build](https://claude.ai/artifact/QvJ2FfYJAa4Nvq7wJpLzrD) | `npm run build`, file `dist/index.html` | The dev build, with the dev tools: F2 for the asset lab, the `` ` `` key for the hitbox view. Adding `#lab` to its link opens it straight in the asset lab. |
+
+- After every PR that merges to `main` and changes the game (anything the builds pack: `src/`, `assets/`, `script/script.json`, the build itself), the thread that merged it republishes both pages from the new `main`. Check out the merged `main` and run `npm run build` and `npm run build:prod`. For each `index.html`, work in a copy outside the repo: remove `, viewport-fit=cover` from the viewport meta (the Claude iOS app draws such a page under its top bar), and add a `<meta name="claude:search" content="...">` line right after `<title>`, keeping the wording the published page already has. Publish the copy as `index.html` to the same page, labelled with the `main` commit. Always republish to the existing link, never to a new page. A docs-only PR needs no republish. If Claude cannot reach the pages, say so in the PR description.
+- A gameplay PR gets its own playable preview page built from its branch. Once the PR is merged, or closed without merging, delete its preview page; the canonical builds take its place. A preview shared by several PRs of one thread goes when the last of them merges.
+- Temporary pages (one-off proposal, option and comparison pages) are deleted once their decision is made and acted on.
+- Never delete the long-lived pages: the two builds above, the script editor page, the design doc, the MVP plan and the architecture doc. When unsure whether a page is temporary, ask before deleting.
+- Deleting a page cannot be undone, and its link stops working.
+
 ## Code rules the docs rely on
 
 - `src/game/` is pure rules: no drawing, no DOM, no imports from `src/engine/`, `src/scenes/` or `src/dev/`. It must run in Node, and new rules get a test in `tests/`. A core rule (movement, collision, HP, anything every system leans on) also gets a property in `tests/properties.ts`.
