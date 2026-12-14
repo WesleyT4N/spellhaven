@@ -112,7 +112,9 @@ def logo():
     OUT.mkdir(parents=True, exist_ok=True)
     art, where = lift(art)
     art.save(OUT / 'logo.png')
-    (OUT / 'logo.json').write_text(json.dumps(where) + '\n')
+    # laid out the way the asset lab writes JSON, so saving it from the lab changes nothing
+    rows = ',\n'.join('    ' + json.dumps(b) for b in where['sparkles'])
+    (OUT / 'logo.json').write_text('{\n  "smoke": %s,\n  "sparkles": [\n%s\n  ]\n}\n' % (json.dumps(where['smoke']), rows))
     shine = Image.new('RGBA', art.size, (0, 0, 0, 0))
     px = art.load()
     for y in range(SIGN[1], SIGN[3]):
