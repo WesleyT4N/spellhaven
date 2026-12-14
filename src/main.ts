@@ -1,5 +1,6 @@
 import './assetUrls';
-import { loadFont, loadImages } from './engine/assets';
+import { assetData, inkImages, loadFont, loadImages } from './engine/assets';
+import type { InkRule } from './engine/ink';
 import { initAudio } from './engine/audio';
 import { H, setView, view } from './engine/gfx';
 import { endStep, initInput, releaseAll } from './engine/input';
@@ -78,6 +79,7 @@ async function boot(): Promise<void> {
   window.addEventListener('pagehide', () => getScene()?.leave?.());
   fit();
   await Promise.all([loadImages(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
+  inkImages(assetData<InkRule>('ink.json'));
   setScene(new TitleScene());
   if (DEV_TOOLS) { installDevHook(); installLab(); }
   canvas.focus();
