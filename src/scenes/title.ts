@@ -29,16 +29,16 @@ const NIGHT = 21.25 * 60;
 const DRIFT_STEPS = 60 * 80;
 const FIREFLIES = 18;
 /** The mouth of the logo tower's stovepipe, from the logo's top-left corner: its smoke rises from here. */
-const PIPE: [x: number, y: number] = [36, 86];
+const PIPE: [x: number, y: number] = [19, 84];
 /** Smoke puffs in the air over the stovepipe at once, and the steps one takes to rise and thin away. */
-const LOGO_PUFFS = 5, LOGO_PUFF_STEPS = 210;
+const LOGO_PUFFS = 4, LOGO_PUFF_STEPS = 210;
 /** Spots around the logo where a sparkle can appear, from its top-left corner. */
 const SPARKLE_SPOTS: Array<[x: number, y: number]> = [
-  [24, 34], [10, 60], [86, 8], [126, 12], [172, 18], [206, 30], [236, 52], [250, 84], [228, 122], [196, 140], [150, 146],
-  [122, 158], [30, 118], [40, 132], [16, 150], [190, 48], [164, 134], [58, 4], [104, 22], [246, 20], [214, 96], [6, 96],
+  [8, 20], [48, 2], [96, 22], [130, 36], [168, 30], [196, 48], [200, 110], [160, 126], [120, 118], [100, 146],
+  [18, 132], [6, 64], [84, 6], [186, 132], [140, 50], [30, 150],
 ];
 /** Sparkles twinkling around the logo at once, and the steps one takes to open and close. */
-const LOGO_SPARKLES = 9, SPARKLE_STEPS = 40;
+const LOGO_SPARKLES = 5, SPARKLE_STEPS = 40;
 
 export class TitleScene implements Scene {
   /** The town drawn behind the menu. Not the player's game: never stepped, never saved. */
@@ -148,7 +148,7 @@ export class TitleScene implements Scene {
     }
     // the logo sits still; its smoke and sparkles move
     const logo = assetImage(LOGO), lw = logo?.width ?? 0;
-    const lx = mid - Math.round(lw / 2), ly = 22;
+    const lx = mid - Math.round(lw / 2), ly = 26;
     sprite(c, LOGO, lx, ly);
     // smoke from the tower's stovepipe: puffs leave its mouth one after another, rise, wander and thin away
     for (let n = 0; n < LOGO_PUFFS; n++) {
