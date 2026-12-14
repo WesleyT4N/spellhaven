@@ -1,16 +1,18 @@
 // The talk box: what a villager says when the mage talks to them, with their portrait, name and hearts. The play
-// scene opens it on a 'talk' event. The line types itself out; confirm or a tap finishes it, then closes the box.
+// scene opens it on a 'talk' event. The line types itself out, babbled in the speaker's voice (see Babbler in
+// sound.ts and assets/audio/voices.json); confirm or a tap finishes it, then closes the box.
 import { cell, H, view, type Ctx } from '../../engine/gfx';
 import { villagerRow } from '../../game/data/villagers';
 import { hearts, MAX_HEARTS } from '../../game/villagers';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { hintFor } from '../settings';
+import { Babbler, voiceFor } from '../sound';
 import { icon, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 
-/** Letters shown per step while the line types out. */
-const TYPE_SPEED = 1.5;
+/** Letters shown per step while the line types out: 45 a second, slow enough to hear it said. */
+const TYPE_SPEED = 0.75;
 const TEXT_SIZE = 16, LINE_H = 15;
 
 /** Break text into lines no wider than `width` game pixels, in the font the context has set. */
@@ -28,9 +30,10 @@ export function wrapText(measure: (s: string) => number, text: string, width: nu
 export class TalkOverlay implements Overlay {
   private shown = 0;
   private row;
+  private voice: Babbler;
 
   /** `tag` is a short line for the top right corner: which request the villager is talking about. */
-  constructor(private world: World, private villager: string, private line: string, private tag?: string) { this.row = villagerRow(villager); }
+  constructor(private world: World, private villager: string, private line: string, private tag?: string) { this.row = villagerRow(villager); this.voice = new Babbler(voiceFor(villager)); }
 
   private box(): Rect { const w = Math.min(view.w - 24, 520); return { x: Math.round((view.w - w) / 2), y: H - 100, w, h: 92 }; }
 
@@ -42,7 +45,10 @@ export class TalkOverlay implements Overlay {
       this.shown = this.line.length;
       return;
     }
+    const before = Math.floor(this.shown);
     this.shown = Math.min(this.line.length, this.shown + TYPE_SPEED);
+    // skipping to the end says nothing: only letters that type out are spoken
+    this.voice.step(this.line, before, Math.floor(this.shown));
   }
 
   draw(c: Ctx): void {

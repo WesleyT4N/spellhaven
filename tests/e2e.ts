@@ -119,7 +119,11 @@ try {
   const talk = await game.run('tp 20.5 12.4; face e; interact');
   assert.ok(talk.some(l => l.startsWith('talk villager=maren')), 'Maren says a line');
   assert.equal(await game.hook(r => r.overlays()), 1);
-  await game.run('wait 5; shot talk; ui confirm');
+  await game.run('wait 30; shot talk');
+  // the line is babbled in Maren's voice as it types out
+  const spoken = (await game.hook(r => r.audio())).log.filter((e: { path: string }) => e.path.startsWith('audio/sfx/voice/soft-'));
+  assert.ok(spoken.length >= 4, 'Maren is heard saying her line');
+  await game.run('ui confirm');
   assert.equal(await game.hook(r => r.overlays()), 1, 'the first confirm shows the whole line');
   await game.run('ui confirm');
   assert.equal(await game.hook(r => [r.overlays(), r.world.step, r.world.villagers.byId.maren.friendship].join()), '0,1,10');

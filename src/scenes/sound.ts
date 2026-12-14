@@ -8,12 +8,14 @@
 import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
 import soundTable from '../../assets/audio/sounds.json';
+import voiceTable from '../../assets/audio/voices.json';
+import { terrainAtPx, type Terrain } from '../game/area';
 import { isMuted, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
 import { SPELLS } from '../game/data/spells';
 import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
-import type { World } from '../game/world';
+import { areaHere, type World } from '../game/world';
 import type { UiInput } from './controls';
 import { feelPress } from './menuFeel';
 import { settings } from './settings';
@@ -82,6 +84,13 @@ export const FOOTSTEP_EVERY = 18;
 /** Footsteps cycle through these playback rates so they do not sound like a machine. */
 const FOOTSTEP_RATES = [1, 0.92, 1.06, 0.96];
 
+/** What a footstep sounds like on each kind of ground. (He cannot stand on water; it is listed for completeness.) */
+const STEP_SOUND: Record<Terrain, SoundName> = {
+  grass: 'footstep', dirt: 'footstep-dirt', cobble: 'footstep-cobble', planks: 'footstep-planks', forest: 'footstep-forest', water: 'footstep',
+};
+/** The footstep for the ground under the mage's feet. */
+export const footstepSound = (world: World): SoundName => STEP_SOUND[terrainAtPx(areaHere(world), world.mage.x, world.mage.y)];
+
 /** The mage puts a foot down on this step. */
 export const footstepAt = (world: World): boolean => world.mage.state === 'walk' && world.mage.t % FOOTSTEP_EVERY === 0;
 
@@ -97,6 +106,52 @@ export function musicFor(world: World): MusicName {
   if (here) return here;
   const m = world.time.minutes;
   return m >= NIGHT_FROM || m < NIGHT_UNTIL ? 'town-night' : 'town-day';
+}
+
+/**
+ * A babble voice, a row of assets/audio/voices.json: five short syllables (one per vowel, made by
+ * scripts/babble.py), how high the speaker's voice is (a playback rate), how far each syllable may stray from
+ * that pitch, how loud, and how many steps apart the syllables come. The row named for a villager's id is their
+ * voice; anyone without a row speaks with `default`.
+ */
+export interface VoiceRow { files: string[]; rate: number; spread: number; volume: number; every: number }
+export const VOICES: Record<string, VoiceRow> = voiceTable;
+export const voiceFor = (speaker: string): VoiceRow => VOICES[speaker] ?? VOICES.default;
+
+const VOWEL_ORDER = 'aeiou';
+/**
+ * The syllable for one letter of a line: a vowel is its own syllable and any other letter or digit falls on one
+ * by its code, so a line always babbles the same way. The pitch strays from the voice's own by up to `spread`,
+ * worked out from the letter and where it stands, and a line that ends in a question mark lifts on its last
+ * few letters. Returns null for a space or punctuation: nothing is said there.
+ */
+export function babbleAt(voice: VoiceRow, line: string, index: number): { file: string; rate: number } | null {
+  const ch = line[index]?.toLowerCase() ?? '';
+  if (!/[a-z0-9]/.test(ch)) return null;
+  const vowel = VOWEL_ORDER.indexOf(ch), code = ch.charCodeAt(0);
+  const file = voice.files[(vowel >= 0 ? vowel : code) % voice.files.length];
+  const stray = (((code * 7 + index * 13) % 11) / 5 - 1) * voice.spread; // -spread to +spread, in eleven steps
+  const asks = line.trimEnd().endsWith('?') && index >= line.length - 6 ? 0.12 : 0;
+  return { file, rate: voice.rate * (1 + stray + asks) };
+}
+
+/** Speaks a line as it types out: the talk box owns one and tells it, each step, which letters have just appeared. */
+export class Babbler {
+  private wait = 0;
+  constructor(private voice: VoiceRow) {}
+
+  /** Letters `from` (included) to `to` (not included) of `line` appeared on this step. At most one syllable is said. */
+  step(line: string, from: number, to: number): void {
+    if (this.wait > 0) this.wait--;
+    if (this.wait > 0) return;
+    for (let i = Math.min(to, line.length) - 1; i >= Math.max(0, from); i--) {
+      const said = babbleAt(this.voice, line, i);
+      if (!said) continue;
+      playSound(said.file, { volume: this.voice.volume, rate: said.rate });
+      this.wait = this.voice.every;
+      return;
+    }
+  }
 }
 
 /** The title screen's own track: the game is not running there, so no World picks it. */
@@ -146,7 +201,7 @@ export class SoundDirector {
   /** After a step of the World: the sounds of its events, footsteps, and the right music. */
   afterStep(world: World, events: readonly GameEvent[]): void {
     for (const name of soundsForEvents(events)) this.play(name);
-    if (footstepAt(world)) this.play('footstep', FOOTSTEP_RATES[this.steps++ % FOOTSTEP_RATES.length]);
+    if (footstepAt(world)) this.play(footstepSound(world), FOOTSTEP_RATES[this.steps++ % FOOTSTEP_RATES.length]);
     this.music(world, false);
   }
 
