@@ -1,0 +1,128 @@
+// The defense night's state and the questions the rest of the game asks about it: its numbers (DEFENSE), what is
+// saved (DefenseState), and readers such as nightAhead and innHealth. Nothing here changes the World.
+import type { Actor, Feet } from '../actors';
+import { areaOf } from '../areas';
+import { DOORS } from '../areas/town';
+import { STEP_HZ } from '../clock';
+import type { WardRow } from '../data/wards';
+import type { Reward } from '../progress';
+import { isDefenseDay } from '../time';
+import type { World } from '../world';
+
+/** The night happens in the town, whatever else the game grows. */
+export const TOWN = 'town';
+/** The unlock flag the defenses wait for. */
+export const DEFENSES_UNLOCK = 'defenses';
+
+/** Placeholders, in game minutes, steps, pixels and HP. */
+export const DEFENSE = {
+  /** Decided: the defenses (and the fourth rune) unlock on day 5. */
+  unlockDay: 5,
+  /**
+   * The inn's bell rings and the villagers walk to the inn (as evening starts); the night begins (as the clock's night does); the monsters
+   * give up (20 minutes before 1 AM). Written out because time.ts and this file import each other; tests/defense.ts checks them against time.ts.
+   */
+  bell: 18 * 60, start: 21 * 60, end: 25 * 60 - 20,
+  /** Steps between the night being decided and the morning after. */
+  after: 4 * STEP_HZ,
+  /** The health of the inn's door. */
+  innHp: 800,
+  /** Steps between two monsters walking in at the same gate. */
+  spawnGap: 45,
+  /** The most defenses standing at once, and how far one must be from the inn's door. */
+  maxPlaced: 10, doorClear: 44,
+  /** The mage can take back a defense whose ground is this close to him. */
+  liftReach: 28,
+  /** A defense this close to a gate counts as warding it (Old Fen's request). */
+  gateNear: 240,
+  /** On the night, a knocked-out mage lies there this long, then wakes at the inn's door with this share of his health. */
+  knockout: 6 * STEP_HZ, wakeHp: 0.5,
+  /** Monsters of the night only turn aside for someone this share of their usual notice distance away. */
+  notice: 0.5,
+  /** How long a detour a monster takes before it breaks a barrier instead, in half-tiles. */
+  barrierCost: 40,
+  /** Holding the inn pays this, and this much friendship with every villager. */
+  reward: { gold: 150, xp: 60 } as Reward, rewardFriendship: 100,
+  /** If the inn falls: HP each villager inside loses, and the share of the mage's gold the monsters carry off. */
+  lossHurt: 20, lossGold: 0.25,
+} as const;
+
+/** The ground a defense takes up: a square `size` tiles a side (2 by 2 for all three), a little short of the tile lines. */
+export const feetOf = (row: WardRow): Feet => ({ halfW: row.size * 16 - 2, halfD: row.size * 16 - 2 });
+export const MONSTER_FEET: Feet = { halfW: 9, halfD: 4 };
+/** Where the inn's door is hit: just inside the wall above the doorstep, so nobody can stand on it. */
+export const INN_DOOR = { id: 'inn-door', x: DOORS.inn.x, y: DOORS.inn.y - 12 };
+
+/** A defense standing in the town. */
+export interface Placed {
+  id: string;
+  /** A row id in data/wards.ts. */
+  ward: string;
+  x: number; y: number;
+  /** Firings left (a trap's bursts, a ward's pulses). */
+  charges: number;
+  /** Steps until it can fire again. */
+  cd: number;
+}
+
+export interface Night {
+  day: number;
+  phase: 'fight' | 'won' | 'lost';
+  /** How many rows of WAVES have arrived, the wave now on, and the monsters still to walk in. */
+  arrived: number; wave: number;
+  queue: Array<{ monster: string; gate: string }>;
+  /** Steps until the next monster in the queue walks in. */
+  gap: number;
+  /** Monsters sent so far, the ids of the ones still alive, and how many have been beaten. */
+  sent: number; out: string[]; killed: number;
+  /** The inn's health, kept here too so the HUD can show it after the door is gone. */
+  innHp: number;
+  /** Steps since the night was decided. */
+  after: number;
+  /** Villagers hurt and killed when the inn fell. */
+  hurt: string[]; died: string[];
+}
+
+export interface DefenseState {
+  placed: Placed[];
+  /** How many defenses have ever been placed (makes their ids). */
+  made: number;
+  /** The night in progress, from dusk until the morning after. Null on every other step. */
+  night: Night | null;
+  /** The villagers inside the inn, taken off the map until morning. */
+  sheltered: Actor[];
+  /** The last day whose night is over, and how it went. */
+  doneDay: number;
+  last: 'won' | 'lost' | null;
+  /** The day the inn's bell last rang. */
+  bellDay: number;
+  /** The mage was knocked out on the last step (to notice him falling and waking). */
+  wasDown: boolean;
+}
+export const newDefense = (): DefenseState => ({ placed: [], made: 0, night: null, sheltered: [], doneDay: 0, last: null, bellDay: 0, wasDown: false });
+
+/** Today ends in a defense night that has not happened yet. The bed says no until it has. */
+export const nightAhead = (world: World): boolean => isDefenseDay(world.time.day) && world.defense.doneDay !== world.time.day;
+/** The night is on (or just decided): nobody leaves the town. */
+export const nightOn = (world: World): boolean => world.defense.night !== null;
+export const fighting = (world: World): boolean => world.defense.night?.phase === 'fight';
+/** A villager the defense night has taken over: walking to the inn since the bell, or inside it. */
+export const sheltering = (world: World, id: string): boolean =>
+  world.defense.sheltered.some(a => a.id === id) || (nightAhead(world) && world.time.minutes >= DEFENSE.bell);
+/** Game minutes until the night begins, on its day; null on other days and once it has begun. */
+export const minutesToNight = (world: World): number | null =>
+  nightAhead(world) && !world.defense.night && world.time.minutes < DEFENSE.start ? DEFENSE.start - world.time.minutes : null;
+/** The inn's health now and at its best, while a night is on. */
+export function innHealth(world: World): { hp: number; max: number } | null {
+  const n = world.defense.night;
+  return n ? { hp: n.innHp, max: DEFENSE.innHp } : null;
+}
+/** A raised barrier or the inn's door: the things the night puts on the map as actors. */
+export const isDefenseActor = (a: Actor): boolean => a.kind === 'obstacle' && a.team === 'town';
+export const isNightMonster = (a: Actor): boolean => a.kind === 'monster' && a.id.startsWith('night:');
+
+export const town = () => areaOf(TOWN);
+export const townActors = (world: World): Actor[] => world.areas[TOWN].actors;
+/** How far a point is from the ground an actor's feet cover (0 inside it). */
+export const feetDist = (p: { x: number; y: number }, a: Actor): number =>
+  Math.hypot(Math.max(0, Math.abs(p.x - a.x) - a.feet.halfW), Math.max(0, Math.abs(p.y - a.y) - a.feet.halfD));
