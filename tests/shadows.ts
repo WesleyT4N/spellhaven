@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import fc from 'fast-check';
 import { AREAS } from '../src/game/areas';
-import { HIGH_SUN, INDOORS, LOW_SUN, MOON, MOONLIGHT, SUNRISE, SUNSET, isIndoors, lightAt, ovalOf, shadowPoint, throwsShadow } from '../src/scenes/shadows';
+import { HIGH_SUN, INDOORS, MOON, MOONLIGHT, SUNRISE, SUNRISE_LIGHT, SUNSET, SUNSET_LIGHT, isIndoors, lightAt, ovalOf, shadowPoint, throwsShadow } from '../src/scenes/shadows';
 
 // the named moments
-assert.deepEqual(lightAt(SUNRISE), LOW_SUN);
-assert.deepEqual(lightAt(SUNSET), LOW_SUN);
-assert.deepEqual(lightAt((SUNRISE + SUNSET) / 2), HIGH_SUN);
+const close = (a: { lean: number; reach: number; alpha: number }, b: typeof a, what: string): void =>
+  assert.ok(Math.abs(a.lean - b.lean) < 1e-9 && Math.abs(a.reach - b.reach) < 1e-9 && Math.abs(a.alpha - b.alpha) < 1e-9, what);
+close(lightAt(SUNRISE), SUNRISE_LIGHT, 'sunrise');
+close(lightAt(SUNSET), SUNSET_LIGHT, 'sunset');
+close(lightAt((SUNRISE + SUNSET) / 2), HIGH_SUN, 'midday');
 assert.deepEqual(lightAt(MOON), MOONLIGHT);
 assert.deepEqual(lightAt(2 * 60), MOONLIGHT);
 // the clock runs past midnight without starting a new day: 1 AM is 1500
@@ -19,30 +21,33 @@ assert.ok(isIndoors('tower') && !isIndoors('town'));
 
 fc.assert(fc.property(fc.integer({ min: 0, max: 25 * 60 }), m => {
   const l = lightAt(m);
-  // one light direction all day: always straight toward the viewer, never flat, never gone, never black
-  assert.ok(l.lean >= HIGH_SUN.lean - 1e-9 && l.lean <= LOW_SUN.lean + 1e-9, `lean at ${m}`);
-  assert.ok(l.reach >= HIGH_SUN.reach - 1e-9 && l.reach <= LOW_SUN.reach + 1e-9, `reach at ${m}`);
-  assert.ok(l.alpha >= MOONLIGHT.alpha - 1e-9 && l.alpha <= LOW_SUN.alpha + 1e-9, `alpha at ${m}`);
+  // always toward the viewer, never flat, never gone, never black, never leaning further than at sunrise and sunset
+  assert.ok(Math.abs(l.lean) <= SUNSET_LIGHT.lean + 1e-9, `lean at ${m}`);
+  assert.ok(l.reach >= HIGH_SUN.reach - 1e-9 && l.reach <= SUNSET_LIGHT.reach + 1e-9, `reach at ${m}`);
+  assert.ok(l.alpha >= MOONLIGHT.alpha - 1e-9 && l.alpha <= SUNSET_LIGHT.alpha + 1e-9, `alpha at ${m}`);
   // and it never jumps from one minute to the next
   const n = lightAt(m + 1);
   assert.ok(Math.abs(n.lean - l.lean) < 0.02 && Math.abs(n.reach - l.reach) < 0.02 && Math.abs(n.alpha - l.alpha) < 0.02, `jump at ${m}`);
 }));
-// shadows shorten all morning and lengthen all afternoon
+// through the day the shadow swings steadily from west to east; it shortens all morning and lengthens all afternoon
 for (let m = SUNRISE; m < SUNSET; m++) {
   const a = lightAt(m), b = lightAt(m + 1), noon = (SUNRISE + SUNSET) / 2;
-  if (m < noon) assert.ok(b.reach <= a.reach && b.lean <= a.lean); else assert.ok(b.reach >= a.reach && b.lean >= a.lean);
+  assert.ok(b.lean > a.lean, `swing at ${m}`);
+  assert.ok(m < noon ? a.lean < 0 : a.lean >= -1e-9, `side at ${m}`);
+  if (m < noon) assert.ok(b.reach <= a.reach); else assert.ok(b.reach >= a.reach);
 }
 
 fc.assert(fc.property(fc.integer({ min: 0, max: 1500 }), fc.integer({ min: -500, max: 500 }), fc.integer({ min: 0, max: 600 }), fc.integer({ min: 0, max: 300 }), (m, x, footY, h) => {
   const l = lightAt(m);
   // a shadow is pinned where the thing meets the ground
   assert.deepEqual(shadowPoint(l, footY, x, footY), { x, y: footY });
-  // and anything above the ground lands on the viewer's side of the ground line, flatter than it stood
+  // and anything above the ground lands on the viewer's side of the ground line, flatter than it stood,
+  // on the side the light leans to
   const p = shadowPoint(l, footY, x, footY - h);
-  assert.ok(p.x === x && p.y >= footY && p.y - footY <= h);
+  assert.ok(p.y >= footY && p.y - footY <= h && (p.x - x) * l.lean >= 0);
   // taller things throw longer shadows
   const q = shadowPoint(l, footY, x, footY - h - 10);
-  assert.ok(q.x === p.x && q.y > p.y);
+  assert.ok(Math.abs(q.x - x) >= Math.abs(p.x - x) && q.y > p.y);
 }));
 
 // flat props throw nothing; everything standing does. Every prop in every area is one or the other, and the

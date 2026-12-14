@@ -7,13 +7,14 @@
 // layer, every pixel it covers is turned to one dark colour and the layer goes onto the ground once, see-through.
 // So shadows that overlap do not darken twice, and the shadow stays one flat tone like the rest of the art.
 //
-// The light is one direction for the whole screen. Outdoors it follows the World's clock: long shadows early and
-// late, short ones at midday, a faint one by moonlight. Indoors it is a short fixed one.
+// The light is one direction for the whole screen. Outdoors it follows the World's clock, as the sun crosses from
+// east to west behind the scene: long shadows leaning west in the morning, short ones straight toward the viewer
+// at midday, long ones leaning east in the evening, a faint one by moonlight. Indoors it is a short fixed one.
 import { H, view, type Ctx } from '../engine/gfx';
 
 /** How a shadow lies on the ground, for everything on screen. */
 export interface Light {
-  /** How far the shadow leans to the east, in pixels for each pixel of the sprite's height. 0 everywhere for now: shadows fall straight toward the viewer. */
+  /** How far the shadow leans to the east (west when negative), in pixels for each pixel of the sprite's height. */
   lean: number;
   /** How far it reaches down the screen (toward the viewer), in pixels for each pixel of height. */
   reach: number;
@@ -23,8 +24,9 @@ export interface Light {
 
 /** The sun is up between these (minutes since midnight), and the moon has taken over an hour after it sets. */
 export const SUNRISE = 6 * 60, SUNSET = 20 * 60, MOON = 21 * 60;
-/** The longest shadows (at sunrise and sunset), the shortest (midday), moonlight and indoors. */
-export const LOW_SUN: Light = { lean: 0, reach: 0.34, alpha: 0.38 };
+/** The longest shadows (sunrise leaning west, sunset leaning east), the shortest (midday), moonlight and indoors. */
+export const SUNRISE_LIGHT: Light = { lean: -0.7, reach: 0.3, alpha: 0.38 };
+export const SUNSET_LIGHT: Light = { lean: 0.7, reach: 0.3, alpha: 0.38 };
 export const HIGH_SUN: Light = { lean: 0, reach: 0.2, alpha: 0.38 };
 export const MOONLIGHT: Light = { lean: 0, reach: 0.24, alpha: 0.22 };
 export const INDOORS: Light = { lean: 0, reach: 0.12, alpha: 0.3 };
@@ -41,26 +43,28 @@ const mix = (a: Light, b: Light, k: number): Light => ({
 
 /**
  * The light at a time of day. `minutes` is the World's clock (minutes since midnight; it runs past 1440 after
- * midnight). The shadow always falls the same way, straight toward the viewer (the light is behind the scene), and only its length and
- * strength change, so the screen keeps one light direction.
+ * midnight). The shadow always falls toward the viewer; through the day it swings from the west to the east and
+ * is shortest at midday, when it points straight at the viewer.
  */
 export function lightAt(minutes: number, indoors = false): Light {
   if (indoors) return INDOORS;
   const m = ((minutes % 1440) + 1440) % 1440;
   if (m >= SUNRISE && m <= SUNSET) {
-    // the sun's height: 0 at sunrise and sunset, 1 at midday
-    const height = Math.sin(Math.PI * (m - SUNRISE) / (SUNSET - SUNRISE));
-    return mix(LOW_SUN, HIGH_SUN, height);
+    // how far through the day it is, and the sun's height: 0 at sunrise and sunset, 1 at midday
+    const day = (m - SUNRISE) / (SUNSET - SUNRISE), height = Math.sin(Math.PI * day);
+    const l = mix(SUNRISE_LIGHT, HIGH_SUN, height);
+    // the sun crosses from east to west, so the shadow swings from west to east
+    return { ...l, lean: SUNRISE_LIGHT.lean * Math.cos(Math.PI * day) };
   }
   // dusk: the hour after sunset fades the sun's shadow into the moon's; dawn does the same the other way
-  if (m > SUNSET && m < MOON) return mix(LOW_SUN, MOONLIGHT, (m - SUNSET) / (MOON - SUNSET));
-  if (m < SUNRISE && m > SUNRISE - 60) return mix(MOONLIGHT, LOW_SUN, (m - (SUNRISE - 60)) / 60);
+  if (m > SUNSET && m < MOON) return mix(SUNSET_LIGHT, MOONLIGHT, (m - SUNSET) / (MOON - SUNSET));
+  if (m < SUNRISE && m > SUNRISE - 60) return mix(MOONLIGHT, SUNRISE_LIGHT, (m - (SUNRISE - 60)) / 60);
   return MOONLIGHT;
 }
 
 /**
  * Where a point of a sprite lands in its shadow. `footY` is the line where the thing meets the ground: points on
- * it stay put, and a point h pixels above it moves h * lean east and ends h * reach below the line.
+ * it stay put, and a point h pixels above it moves h * lean east (west if the lean is negative) and ends h * reach below the line.
  */
 export function shadowPoint(light: Light, footY: number, x: number, y: number): { x: number; y: number } {
   const h = footY - y;
