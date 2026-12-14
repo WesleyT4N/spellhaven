@@ -23,7 +23,7 @@ export function initInput(canvas: HTMLCanvasElement): void {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (!held.has(e.code)) pressed.add(e.code);
     held.add(e.code);
-    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Tab' || e.code === 'Quote' || e.code === 'Slash') e.preventDefault();
   });
   window.addEventListener('keyup', e => held.delete(e.code));
   window.addEventListener('blur', releaseAll);
@@ -53,6 +53,8 @@ export function initInput(canvas: HTMLCanvasElement): void {
 
 export const isHeld = (...codes: string[]): boolean => codes.some(k => held.has(k));
 export const wasPressed = (...codes: string[]): boolean => codes.some(k => pressed.has(k));
+/** Every key pressed since the last step, as key codes: for a menu that asks the player to press the key they want. */
+export const pressedKeys = (): string[] => [...pressed];
 /** Every tap and click since the last step, oldest first. */
 export const taps = (): readonly Tap[] => tapList;
 /** Where the screen was first tapped or clicked this step, in game pixels, or null. */
@@ -61,10 +63,14 @@ export const tapped = (): { x: number; y: number } | null => tapList[0] ?? null;
 /** How far the thumb must travel (CSS pixels) before the stick counts as pushed. */
 const STICK_DEAD = 10;
 
-/** The walk direction this step: each axis is -1, 0 or 1. */
-export function moveAxis(): { x: number; y: number } {
-  let x = (isHeld('KeyD', 'ArrowRight') ? 1 : 0) - (isHeld('KeyA', 'ArrowLeft') ? 1 : 0);
-  let y = (isHeld('KeyS', 'ArrowDown') ? 1 : 0) - (isHeld('KeyW', 'ArrowUp') ? 1 : 0);
+/** The keys that walk each way. */
+export interface WalkKeys { up: readonly string[]; down: readonly string[]; left: readonly string[]; right: readonly string[] }
+const WALK_KEYS: WalkKeys = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'] };
+
+/** The walk direction this step: each axis is -1, 0 or 1. The caller may say which keys walk. */
+export function moveAxis(keys: WalkKeys = WALK_KEYS): { x: number; y: number } {
+  let x = (isHeld(...keys.right) ? 1 : 0) - (isHeld(...keys.left) ? 1 : 0);
+  let y = (isHeld(...keys.down) ? 1 : 0) - (isHeld(...keys.up) ? 1 : 0);
   if (stick.id >= 0) {
     const dx = stick.x - stick.x0, dy = stick.y - stick.y0;
     if (Math.hypot(dx, dy) > STICK_DEAD) {

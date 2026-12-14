@@ -25,6 +25,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Hit feel and the knockout](#hit-feel-and-the-knockout)
 - [Content tables](#content-tables)
 - [Input and controls](#input-and-controls)
+- [Settings and the options menu](#settings-and-the-options-menu)
 - [Scenes, overlays and HUD](#scenes-overlays-and-hud)
 - [Ground shadows](#ground-shadows)
 - [Sound](#sound)
@@ -107,8 +108,8 @@ flowchart LR
 | `src/game/tower.ts`, `store.ts`, `alchemy.ts`, `consume.ts` | `tower.ts` holds `world.tower` and `stepTower`, which carries out what a menu asked for; the store's trades; the bench's repair and brewing; eating, drinking and the quick slots |
 | `src/game/defense.ts` | The one system still to be built. It holds its slot of the World and its line in the step order, and does nothing yet |
 | `src/game/data/` | Content tables: `runes`, `spells`, `items`, `plants`, `monsters`, `villagers`, `requests`, `recipes`, `repairs`, `wards` |
-| `src/scenes/` | `scene.ts` (the `Scene` interface), `title.ts` (the title screen), `play.ts` (the play scene and camera), `hud.ts`, `day.ts` (the time-of-day tint and the clock), `controls.ts` (keys and touch to `Intent`), `touch.ts` (where the touch buttons sit and which one a finger is on), `shadows.ts` (the ground shadows under props and characters), `worldFx.ts` (events to effects), `notes.ts` (pickup notes), `monsterView.ts` (monsters, warning rings, globs), `hitFeelView.ts` (screen kick, flashes, recoil, sparks, damage numbers), `towerView.ts` (the bench's sprite and what rises from its cauldron), `sound.ts` (events to sounds and music), `toasts.ts` (events to lines of text at the top of the screen), `requestView.ts` (props a request has changed, the fallen tree, the marks over villagers and the board, the HUD's request tracker), `requestText.ts` (a request's reward in words), `saving.ts` (the save slot), `menu.ts` (a column of buttons), `ui.ts` (parchment drawing helpers) |
-| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `bag.ts` (the bag screen), `grimoire.ts` (the spells found so far), `talk.ts` (the talk box), `requests.ts` (the request board and the request log), `store.ts` (the store's buy and sell screen), `bench.ts` (the alchemy bench's screen), `sleep.ts` (the question at the bed), `daySummary.ts` (the page between two days) |
+| `src/scenes/` | `scene.ts` (the `Scene` interface), `title.ts` (the title screen), `play.ts` (the play scene and camera), `hud.ts`, `day.ts` (the time-of-day tint and the clock), `controls.ts` (keys and touch to `Intent`), `settings.ts` (the player's keys and volumes, kept in storage), `touch.ts` (where the touch buttons sit and which one a finger is on), `shadows.ts` (the ground shadows under props and characters), `worldFx.ts` (events to effects), `notes.ts` (pickup notes), `monsterView.ts` (monsters, warning rings, globs), `hitFeelView.ts` (screen kick, flashes, recoil, sparks, damage numbers), `towerView.ts` (the bench's sprite and what rises from its cauldron), `sound.ts` (events to sounds and music), `toasts.ts` (events to lines of text at the top of the screen), `requestView.ts` (props a request has changed, the fallen tree, the marks over villagers and the board, the HUD's request tracker), `requestText.ts` (a request's reward in words), `saving.ts` (the save slot), `menu.ts` (a column of buttons), `ui.ts` (parchment drawing helpers) |
+| `src/scenes/overlays/` | `overlay.ts` (the stack), `pause.ts` (the pause menu), `options.ts` (the options menu: volumes and keys), `bag.ts` (the bag screen), `grimoire.ts` (the spells found so far), `talk.ts` (the talk box), `requests.ts` (the request board and the request log), `store.ts` (the store's buy and sell screen), `bench.ts` (the alchemy bench's screen), `sleep.ts` (the question at the bed), `daySummary.ts` (the page between two days) |
 | `src/engine/` | `assets.ts` (the registry), `gfx.ts` (screen size, sprite, sheet-cell and 9-slice drawing), `input.ts` (keys, the touch stick, taps), `audio.ts` (sound and music playback), `storage.ts` (text kept between visits) |
 | `src/dev/` | Tools for checking the game: `script.ts` (the script language), `ascii.ts` (the world as text), `hook.ts` (`window.runestead` in the dev build) |
 | `src/dev/lab/` | The asset lab, dev build only: `catalogue.ts` (what it lists and how tweaks are written back, pure), `lab.ts` (the lab scene and its two side panels), `playground.ts` (the test ground's setup, pure), `dom.ts` (panel elements), `index.ts` (opening, closing, `window.runesteadLab`) |
@@ -729,11 +730,11 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 
 `src/engine/input.ts` only tracks what is held, what was pressed since the last step, and where the screen was tapped. It knows nothing about the game. A touch that starts on the left half of the screen is the walk stick, and every tap or click is a `Tap` for one step. Several fingers work at once, so the stick walks while a thumb presses buttons. `main.ts` calls `endStep()` after every step, so a press is seen by exactly one step.
 
-`src/scenes/controls.ts` is the only file that knows which key does what. Once per step `readControls()` returns the `Intent` for the rules, a `UiInput` for the top overlay, and the pause, bag, mute and dev keys. No rule knows whether a keyboard or a touch screen is in use, and the HUD and overlays ask only to pick which hint to show (`touchActive()`): the menu buttons' keycaps and the close hints of the pack and grimoire are for a keyboard.
+`src/scenes/controls.ts` is the only file that turns keys into meaning, and it takes each action's keys from the player's settings (`src/scenes/settings.ts`, see [Settings and the options menu](#settings-and-the-options-menu)). The keys in the table below are the defaults. Once per step `readControls()` returns the `Intent` for the rules, a `UiInput` for the top overlay, and the pause, bag, mute and dev keys. No rule knows whether a keyboard or a touch screen is in use, and the HUD and overlays ask only to pick which hint to show (`touchActive()`): the menu buttons' keycaps and the close hints of the pack and grimoire are for a keyboard.
 
 | Input | Keyboard | Touch |
 | --- | --- | --- |
-| Walk | WASD or arrow keys | Drag on the left half: the stick snaps to 8 directions |
+| Walk | WASD or the arrow keys | Drag on the left half: the stick snaps to 8 directions |
 | Runes | U, I, O and P (fire, water, earth, wind): under the right hand, so the left hand stays on WASD. The number keys are not used. Or click a slot of the rune bar | The four round rune buttons around Cast. One turns yellow while its rune is in the combination, and is grey while its rune is locked |
 | Cast the runes pressed | K, or Space | The red Cast button. The spell goes the way the mage faces |
 | Dodge step | Shift (either) | The blue Dodge button |
@@ -741,10 +742,10 @@ Content is data in `src/game/data/`, one table per file, each exporting its row 
 | Grimoire | G opens and shuts it | The book button, top right, opens and shuts it (Close can be tapped too) |
 | Bag screen | B, and B or Esc to close it | The bag button, top right, opens and shuts it (tapping outside it closes it too) |
 | Request log | R opens and shuts it | The note button, top right, opens and shuts it (tapping outside it closes it too). The clock, and the HUD's list of taken requests under it, move down under the menu buttons |
-| Pause | Esc | The pause button, top right |
+| Pause | Esc (fixed: it cannot be given to anything else) | The pause button, top right |
 | Quick items: eat or drink what is in the slot | Q and F, or click a slot under the bars | Tap a slot under the bars |
 | Saved combination | No key. `Intent.saved` is read by nothing | Not in yet |
-| In a menu | WASD or arrows, Enter or Space or E or J or K to confirm, Esc to go back | Tap |
+| In a menu | The walk keys or the arrows, the cast or use keys or Enter or Space to confirm, Esc to go back. An arrow, Enter or Space the player has given to another action stops working in menus | Tap |
 | Mute and unmute | M | Not in yet |
 | Dev overlay (dev build) | ` | |
 | Asset lab (dev build) | F2 opens it and goes back to the game | |
@@ -770,6 +771,31 @@ flowchart LR
 - On a phone held sideways a game pixel is about one CSS pixel, so the rune buttons are 39 pixels across and Cast is 61. The sizes and the layout are placeholders until they have been played on real phones.
 
 The keys are placeholders.
+
+## Settings and the options menu
+
+`src/scenes/settings.ts` holds what belongs to the player and not to a game: the keys of every action and three volumes. It is kept in the browser's storage under its own name (`spellhaven.settings`), apart from the save, and is not part of the World. A new game or a loaded save changes none of it.
+
+```mermaid
+flowchart LR
+  store["engine/storage.ts<br/>'spellhaven.settings'"] <--> settings["scenes/settings.ts<br/>keys per action, volumes"]
+  options["overlays/options.ts<br/>the options menu"] -- "rebind(), resetKeys(), setVolume()" --> settings
+  settings -- "keysFor(action)" --> controls["controls.ts<br/>readControls()"]
+  settings -- "hintFor(action), walkHint()" --> hud["hud.ts<br/>key hints"]
+  settings -- "applyVolumes()" --> audio["engine/audio.ts<br/>setVolumes()"]
+  pause["Pause menu: Options"] --> options
+  title["Title screen: Options"] --> options
+```
+
+- `ACTIONS` is the list of everything with a key, with its default keys and the name the menu shows. An action may have several keys by default (W and the up arrow, K and Space, J and E, both Shifts); the first is the one the hints show. A new action with a key is one more row there, and the options menu lays it out by itself.
+- `rebind(action, key)` gives an action one key in place of all it had. If another action held that key it loses it, and if that leaves it with none it takes the first action's old key, so the two swap. Esc, the dev overlay key and F2 are fixed and are refused. No key is ever on two actions (`tests/settings.ts`).
+- `parseSettings()` reads stored text. Anything missing or broken falls back to its default, so settings written by an older build still load after an action is added.
+- The HUD's key hints (rune bar, quick slots, menu buttons, the play keys bottom left) are read from the settings every frame, so they always show the player's own keys.
+- The options menu (`overlays/options.ts`) opens from the pause menu and from the title screen. Its three sliders move in tenths with left and right, or go where they are tapped. Confirm on a key row makes the menu wait for the next key press, which becomes that action's key; Esc or a tap leaves it as it was. While it waits, `capturing()` is true and the play scene does not treat the press as the mute key. `UiInput.keys` carries the step's raw key presses for this. "Default keys" puts every key back and leaves the volumes.
+- With touch controls on screen the key rows are left out: the menu shows the volumes only.
+- `optionsLayout()` says where each row sits and `optionsMove()` which row a direction key reaches, so the test checks that the menu fits every screen shape and that every row can be reached.
+
+Placeholders: the default keys other than the ones Wes chose (runes on U, I, O and P, cast on K, use on J), the menu's layout and wording, and volume steps of a tenth. The mute choice is not kept. Touch has no options for its buttons.
 
 ## Scenes, overlays and HUD
 
@@ -891,6 +917,7 @@ Music: `musicFor` picks the area's own track if `AREA_MUSIC` lists one (the fore
 - A one-file build holds the MP3s as data URLs, which are decoded directly, without a fetch.
 - A track loops between the `loopStart` and `loopEnd` seconds in `music.json`. `scripts/audio.py` writes those and builds the file so that what follows the loop's end is what follows its start.
 - Audio rests while the tab is hidden. M mutes everything; the choice is not saved yet.
+- The player's three volumes (everything, music, sounds) come from the options menu. `setVolumes()` sets them on the master, music and sounds buses, under the mute and the menu duck, and `applyVolumes()` in `scenes/sound.ts` hands the stored ones over at boot.
 - Every request is logged with whether it could be heard, and `audioState()` reports the log, the music and the output level. The dev hook, `npm run drive` and the tests read that. In Node there is no `AudioContext`, so requests are logged and nothing plays.
 
 Sound is not part of the World and nothing about it is saved. The director only reads the World; `tests/sound.ts` checks that a game with sound and one without stay identical.
@@ -1042,8 +1069,9 @@ Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set u
 | `tests/sound.ts` | Every sound and track row names a real file and a track's loop is inside it, each event makes its sound once per step (a fireball's charge, whoosh, burst and hit, a monster's poof), a dodge's whoosh alone when it cuts a cast short, footsteps keep time with the walk, the music follows the area and the hour, menu sounds, and playing sounds leaves the World unchanged |
 | `tests/lab.ts` | The asset lab's catalogue against the real `assets/`: every PNG, mage clip and effect is listed, every frame the lab draws is inside its sheet, made-up sound tables and character sheets are picked up, tweaks keep object identity and undo, every JSON asset is written back byte for byte and a tweak is a one-line diff, the save endpoint refuses anything but existing JSON under `assets/`. The test ground: its targets stand free near the mage, every spell in the table casts from its presses without fizzling, dead dummies and healed villagers come back, slow motion keeps presses. Two properties: written JSON always parses back to the data, and any run of tweaks can be undone |
 | `tests/properties.ts` | Property tests, below |
-| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fight warns, hits, pauses the World and starts a spark, a fizzle puts a line on screen, the grimoire opens and shuts, using the board opens the request board, a note is taken and shows in the log, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, the store opens at its stall and Enter buys, the bench is mended and brews from its screen and the potion is taken and drunk, talking to a villager opens the talk box and confirm closes it, real key presses walk, dodge, press a rune, cast, pause and open the bag, a click on the rune bar presses a rune, and real touches with the clock running: the dodge button dodges without casting and interrupts a cast, open ground casts nothing, rune buttons and Cast make a spell, the stick walks while another finger dodges, the bag, grimoire and pause buttons open and close their screens, and Use talks to a villager. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it Then the day loop: the title screen with no save, a new game saving its first morning, the bed asking, sleeping into the summary with the morning saved, leaving mid-cast and Continue after a page reload giving the identical World, Save and quit, and New game asking twice |
+| `tests/e2e.ts` | `npm run test:e2e`: the dev build in headless Chromium boots with no errors and draws, a script leaves the browser's World identical to Node's, effects start, a fight warns, hits, pauses the World and starts a spark, a fizzle puts a line on screen, the grimoire opens and shuts, using the board opens the request board, a note is taken and shows in the log, the pause menu stops the World and closes by key and tap, the road leads to the forest, a herb is picked with a note and the same World as Node, the bag screen opens and closes, the store opens at its stall and Enter buys, the bench is mended and brews from its screen and the potion is taken and drunk, talking to a villager opens the talk box and confirm closes it, real key presses walk, dodge, press a rune, cast, pause and open the bag, a click on the rune bar presses a rune, and real touches with the clock running: the dodge button dodges without casting and interrupts a cast, open ground casts nothing, rune buttons and Cast make a spell, the stick walks while another finger dodges, the bag, grimoire and pause buttons open and close their screens, and Use talks to a villager. Sound: nothing plays before a key press; after one, every sound is decoded, the town's music loops, a cast is heard, signal reaches the output, and M mutes and unmutes it Then the day loop: the title screen with no save, a new game saving its first morning, the bed asking, sleeping into the summary with the morning saved, leaving mid-cast and Continue after a page reload giving the identical World, Save and quit, and New game asking twice The options menu opens over the pause menu, and a volume and a key changed there are in the browser's storage |
 | `tests/shadows.ts` | The ground shadows' arithmetic: the light at the named hours, no jumps from minute to minute, a steady swing from west to east through the day, shortening all morning and lengthening all afternoon; a shadow is pinned at the ground line and taller things throw longer ones; the props listed as flat exist and standing props throw a shadow |
+| `tests/settings.ts` | The player's settings: the default keys, rebinding and its swaps, fixed keys refused, no key on two actions, what survives storage and broken stored text, the options menu fitting every screen shape with every row reachable, and changing a volume and a key through the menu |
 | `tests/touch.ts` | The touch buttons on every screen shape from 4:3 to 21:9: all eleven are whole on screen and right of the middle, none overlap, every pixel drawn on a button presses it and nothing beyond its slop does |
 | `tests/labBrowser.ts` | Also `npm run test:e2e`: F2 opens the lab over the game, it lists every asset in the build, every effect, clip and sprite folder draws, a tweak by hook and by typing changes the picture at once and can be undone, tweaks survive closing the lab, a spell cast in the test ground goes off and hurts a dummy, a real key tap at quarter speed is not lost, the game underneath does not move, `#lab/...` opens one entry, and the player build has no lab |
 

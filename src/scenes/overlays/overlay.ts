@@ -17,6 +17,8 @@ export interface Overlay {
   drawText?(c: Ctx): void;
   /** What the World reported on a step this overlay asked for (a trade, a repair), so it can say what came of it. */
   onEvents?(events: readonly GameEvent[]): void;
+  /** True while the overlay is waiting for a key of the player's choosing (the options menu): no key means anything else then. */
+  capturing?(): boolean;
 }
 
 export class OverlayStack {
