@@ -98,7 +98,7 @@ export interface FrameRect { sheet: string; sx: number; sy: number; size: number
 /**
  * The frame of a clip showing after `t` steps. Two layouts exist: a grid with one row per direction and the
  * clip's frames across (walk, cast), and a strip with a single frame per direction (idle, under "columns").
- * A smaller cell than the character's is centred in it, as PlayScene.drawMage does. Null when the clip has no
+ * A smaller cell than the character's is centred in it, as drawMage (scenes/characterView.ts) does. Null when the clip has no
  * art for the direction.
  */
 export function clipFrame(sheet: JsonObject, clip: string, dir: string, t: number, stepHz: number): (FrameRect & { frame: number; frames: number }) | null {
