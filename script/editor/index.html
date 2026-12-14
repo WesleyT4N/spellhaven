@@ -50,30 +50,32 @@ button, input, textarea, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--highlight); outline-offset: 1px; box-shadow: 0 0 0 6px var(--ink); }
 [hidden] { display: none !important; }
 
-/* the kit's panels and buttons, as border images. Each number is the sprite's slice times the scale */
+/* the kit's panels and buttons, as border images. Each number is the sprite's slice times the scale. Under each
+   is the plain colour of its middle, so a page whose pictures did not load still reads */
+.entry, .contents, .setup, .how, .notice, .toast, .line textarea, .search, .goto, .setup input, .stage, .group > header, .btn, .chip { border-color: transparent; background-clip: padding-box; }
 .entry, .contents, .setup {
-  border-style: solid; border-width: 16px 20px 20px 16px;
+  background-color: var(--parchment); border-style: solid; border-width: 16px 20px 20px 16px;
   border-image: url("../../assets/ui/kit/panel_parchment.png") 8 10 10 8 fill / 16px 20px 20px 16px;
 }
 .how, .notice, .toast, .line textarea, .search, .goto, .setup input {
-  border-style: solid; border-width: 16px 20px 20px 16px;
+  background-color: var(--cream); border-style: solid; border-width: 16px 20px 20px 16px;
   border-image: url("../../assets/ui/kit/panel_note.png") 8 10 10 8 fill / 16px 20px 20px 16px;
 }
 .stage, .group > header {
-  border-style: solid; border-width: 16px 20px 20px 16px;
+  background-color: var(--wood); border-style: solid; border-width: 16px 20px 20px 16px;
   border-image: url("../../assets/ui/kit/panel_wood.png") 8 10 10 8 fill / 16px 20px 20px 16px;
 }
 .btn, .chip {
-  border-style: solid; border-width: 12px; background: none; cursor: pointer; padding: 0 6px; min-height: 44px; line-height: 20px;
+  border-style: solid; border-width: 12px; background-color: var(--parchment-shade); cursor: pointer; padding: 0 6px; min-height: 44px; line-height: 20px;
   border-image: url("../../assets/ui/kit/button_secondary.png") 6 fill / 12px;
 }
 .btn:hover, .chip:hover { filter: brightness(1.08); }
 .btn:active, .chip:active { transform: translateY(2px); }
 .chip[aria-pressed="true"], .stage .btn[aria-pressed="true"], .btn.see {
-  color: var(--cream); border-width: 12px 12px 16px;
+  color: var(--cream); background-color: var(--good); border-width: 12px 12px 16px;
   border-image: url("../../assets/ui/kit/button_primary.png") 6 6 8 6 fill / 12px 12px 16px;
 }
-.btn.quiet { border: 0; border-image: none; min-height: 0; padding: 4px 8px; color: var(--muted); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.btn.quiet { border: 0; border-image: none; background: none; min-height: 0; padding: 4px 8px; color: var(--muted); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .btn.quiet:hover { color: var(--text); filter: none; }
 
 /* the bar on top: a wooden beam */
@@ -84,12 +86,12 @@ h1 { margin: 0; font: 400 40px/1 var(--ui); color: var(--highlight); text-shadow
 .tally { color: var(--cream); font-variant-numeric: tabular-nums; text-shadow: 0 2px var(--wood-shade); }
 .tally b { color: var(--highlight); font-weight: 400; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.search { flex: 1 1 220px; min-width: 0; max-width: 340px; padding: 0 2px; min-height: 44px; line-height: 20px; background: none; }
+.search { flex: 1 1 220px; min-width: 0; max-width: 340px; padding: 0 2px; min-height: 44px; line-height: 20px; }
 .search::placeholder, .setup input::placeholder { color: var(--muted); opacity: 1; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { font-variant-numeric: tabular-nums; }
 .spacer { flex: 1 1 0; }
-.goto { display: none; padding: 0 2px; min-height: 44px; background: none; max-width: 100%; }
+.goto { display: none; padding: 0 2px; min-height: 44px; max-width: 100%; }
 
 /* the page */
 .page { max-width: 1560px; margin: 0 auto; padding: 20px 20px 80px; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; align-items: start; }
@@ -105,7 +107,7 @@ h1 { margin: 0; font: 400 40px/1 var(--ui); color: var(--highlight); text-shadow
 .notice.bad { color: var(--bad); }
 .how { color: var(--text); max-width: 76ch; margin: 0; padding: 2px 4px; }
 .setup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--text); margin: -18px 0 0; padding: 0 2px; width: fit-content; max-width: 100%; }
-.setup input { width: 16ch; padding: 0; background: none; line-height: 20px; }
+.setup input { width: 16ch; padding: 0; line-height: 20px; }
 .group { display: flex; flex-direction: column; gap: 12px; }
 /* a part's name is a wooden sign */
 .group > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 0 4px; width: fit-content; max-width: 100%; }
@@ -156,7 +158,7 @@ h1 { margin: 0; font: 400 40px/1 var(--ui); color: var(--highlight); text-shadow
 .note code { font: 400 18px/0.7 var(--ui); color: var(--text); padding: 0 2px; border-style: solid; border-width: 6px 8px 10px; border-image: url("../../assets/ui/kit/keycap.png") 3 4 5 4 fill / 6px 8px 10px; white-space: nowrap; }
 .lines { display: flex; flex-direction: column; gap: 6px; }
 .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; }
-.line textarea { width: 100%; min-height: 62px; resize: none; overflow: hidden; padding: 0 2px; background: none; font: 400 24px/1.15 var(--ui); }
+.line textarea { width: 100%; min-height: 62px; resize: none; overflow: hidden; padding: 0 2px; font: 400 24px/1.15 var(--ui); }
 .line.over textarea, .line.empty textarea { color: var(--bad); }
 .side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 84px; padding-top: 14px; }
 .count { font: 400 12px/1 var(--tiny); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
