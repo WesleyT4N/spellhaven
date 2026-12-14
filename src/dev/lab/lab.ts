@@ -5,7 +5,8 @@
 // Nothing here names an asset. The four lists come from the asset registry (see catalogue.ts), and the editor
 // shows whatever fields an entry has, so new art, new effects and new fields appear without touching this file.
 // Tweaks change the very objects the game reads, so they also show in play until the page reloads.
-import { assetData, assetDataPaths, assetImage, assetPaths, assetUrl } from '../../engine/assets';
+import { assetData, assetDataPaths, assetImage, assetPaths, assetUrl, drawable, inkImages, inkIsOn, setInk } from '../../engine/assets';
+import type { InkRule } from '../../engine/ink';
 import { cell, view, H, TILE, type Ctx } from '../../engine/gfx';
 import { tapped } from '../../engine/input';
 import { SPELLS, spellRow } from '../../game/data/spells';
@@ -34,6 +35,7 @@ export type Tab = typeof TABS[number];
 const TAB_NAMES: Record<Tab, string> = { sprites: 'Sprites', anims: 'Animations', fx: 'Effects', sounds: 'Sounds', play: 'Test ground' };
 type Background = 'grass' | 'dark' | 'light' | 'checker';
 const LEFT_W = 220, RIGHT_W = 320;
+const INK_JSON = 'ink.json';
 /** How far to the side of the caster the staff tip is (worldFx.ts uses the same number). */
 const STAFF_X = 13;
 /** Steps of nothing between two plays of an effect that plays once. */
@@ -62,6 +64,9 @@ export class LabScene implements Scene {
   dir = 'all';
   /** Draw anchor and foot points and frame boxes. */
   marks = true;
+  /** Show sprites with their ink outline (assets/ink.json), as the game draws them, or as the plain files. */
+  get ink(): boolean { return inkIsOn(); }
+  set ink(on: boolean) { setInk(on); }
   /** Effects: where the mage stands in. */
   stand: 'none' | 'feet' | 'staff' = 'feet';
   flip = false;
@@ -215,6 +220,7 @@ export class LabScene implements Scene {
     const p = path.split('.').map(k => (/^\d+$/.test(k) ? Number(k) : k));
     if (typeof getAt(d.data, p) !== typeof value) throw new Error(`${json} has no ${typeof value} at ${path}`);
     setAt(d.data, p, value);
+    if (json === INK_JSON) inkImages(d.data as unknown as InkRule); // the outlines are made at boot: make them again
     this.edited(json);
   }
 
@@ -296,6 +302,13 @@ export class LabScene implements Scene {
       h('h2', {}, 'View'),
       row('Zoom', ...choice<number>([[0, 'fit'], [1, '1x'], [2, '2x'], [3, '3x'], [4, '4x'], [6, '6x']], this.zoom, redo(v => { this.zoom = v; }))),
       row('Behind', ...choice<Background>([['grass', 'grass'], ['dark', 'dark'], ['light', 'light'], ['checker', 'checker']], this.bg, redo(v => { this.bg = v; }))),
+    );
+    const inkRule = assetData<InkRule>(INK_JSON);
+    if (inkRule && this.tab !== 'sounds') kids.push(
+      row('Ink', check('outline', this.ink, redo(v => { this.ink = v; })),
+        check('heavy', inkRule.corners, redo(v => this.set(INK_JSON, 'corners', v))),
+        h('input', { type: 'color', value: inkRule.color, title: 'Outline colour', onchange: e => { this.set(INK_JSON, 'color', (e.target as HTMLInputElement).value); this.buildRight(); } }),
+        INK_JSON in this.dirty() && button('Save', () => void this.save(INK_JSON), { disabled: !this.canSave, title: this.canSave ? `Rewrites assets/${INK_JSON}` : 'Needs the dev server (npm run dev)' })),
     );
     if (this.tab === 'anims' || this.tab === 'fx') kids.push(
       row('Speed', ...choice<number>([[0.1, '0.1x'], [0.25, '1/4'], [0.5, '1/2'], [1, '1x'], [2, '2x']], this.speed, redo(v => { this.speed = v; }))),
@@ -518,7 +531,7 @@ export class LabScene implements Scene {
     const key = this.pick.sprites;
     if (key.endsWith('/*')) {
       // a whole folder, laid out in rows; a click on one opens it
-      const all = this.catalogue.sprites.filter(e => `${e.group}/*` === key).map(e => ({ e, img: assetImage(e.path) })).filter(x => x.img);
+      const all = this.catalogue.sprites.filter(e => `${e.group}/*` === key).map(e => ({ e, img: drawable(e.path) })).filter(x => x.img);
       const gap = 6;
       const layout = (z: number): { rows: Array<typeof all>; height: number } => {
         const rows: Array<typeof all> = [[]];
@@ -539,7 +552,8 @@ export class LabScene implements Scene {
         let x = cx - Math.round(width * z / 2);
         for (const it of r) {
           const w = it.img!.width * z, hh = it.img!.height * z;
-          c.drawImage(it.img!, x, y + (tall * z - hh), w, hh);
+          const d = it.img!, p = d.pad;
+          c.drawImage(d.img, x - p * z, y + (tall * z - hh) - p * z, w + 2 * p * z, hh + 2 * p * z);
           this.tiles.push({ key: it.e.path, x, y, w, h: tall * z });
           x += w + gap * z;
         }
@@ -548,18 +562,18 @@ export class LabScene implements Scene {
       this.info = [`assets/${key.slice(0, -1)}`, `${all.length} sprites at ${z}x`];
       return;
     }
-    const img = assetImage(key);
+    const img = drawable(key);
     if (!img) { this.drawBackground(c, 1, 0, 0); return; }
     const z = this.zoomFor(img.width, img.height);
     const x = cx - Math.round(img.width * z / 2), y = cy - Math.round(img.height * z / 2);
     this.drawBackground(c, z, x, y);
-    c.drawImage(img, x, y, img.width * z, img.height * z);
+    c.drawImage(img.img, x - img.pad * z, y - img.pad * z, (img.width + 2 * img.pad) * z, (img.height + 2 * img.pad) * z);
     if (this.grid) {
       c.fillStyle = 'rgba(255, 227, 122, 0.55)';
       for (let gx = 0; gx <= img.width; gx += this.grid) c.fillRect(x + gx * z, y, 1, img.height * z);
       for (let gy = 0; gy <= img.height; gy += this.grid) c.fillRect(x, y + gy * z, img.width * z, 1);
     }
-    this.info = [`assets/${key}`, `${img.width} by ${img.height} px at ${z}x${this.grid ? `, ${Math.floor(img.width / this.grid)} by ${Math.floor(img.height / this.grid)} cells of ${this.grid}` : ''}`];
+    this.info = [`assets/${key}`, `${img.width} by ${img.height} px at ${z}x${img.pad ? ', inked' : ''}${this.grid ? `, ${Math.floor(img.width / this.grid)} by ${Math.floor(img.height / this.grid)} cells of ${this.grid}` : ''}`];
   }
 
   private drawAnim(c: Ctx, cx: number, cy: number): void {
@@ -577,8 +591,8 @@ export class LabScene implements Scene {
     dirs.forEach((dir, i) => {
       const x = x0 + (i % cols) * size * z, y = y0 + Math.floor(i / cols) * (size + gapY) * z;
       const f = clipFrame(sheet, e.clip, dir, Math.floor(this.t), STEP_HZ);
-      const img = f && assetImage(f.sheet);
-      if (f && img) c.drawImage(img, f.sx, f.sy, f.size, f.size, x + f.pad * z, y + f.pad * z, f.size * z, f.size * z);
+      const img = f && drawable(f.sheet);
+      if (f && img) c.drawImage(img.img, f.sx + img.pad, f.sy + img.pad, f.size, f.size, x + f.pad * z, y + f.pad * z, f.size * z, f.size * z);
       if (f) shown = `frame ${f.frame + 1} of ${f.frames}`;
       if (this.marks) {
         this.box(c, x, y, size * z, size * z);

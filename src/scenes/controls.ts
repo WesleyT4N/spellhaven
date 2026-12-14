@@ -1,9 +1,11 @@
 // Keys and touch become one Controls value per step: the Intent the rules take, plus what menus need. This is
 // the only file that knows which key does what, so no rule and no overlay knows whether a keyboard or a touch
-// screen is in use. Where the touch buttons sit is in touch.ts. The keys are placeholders.
-import { moveAxis, taps, touchActive, wasPressed } from '../engine/input';
+// screen is in use. Where the touch buttons sit is in touch.ts. Which key does what is the player's choice: the
+// keys come from settings.ts, which the options menu changes.
+import { moveAxis, pressedKeys, taps, touchActive, wasPressed } from '../engine/input';
 import type { Intent } from '../game/intent';
 import { quickSlotAt, runeSlotAt } from './hud';
+import { actionOf, keysFor, type ActionId } from './settings';
 import { notePush, touchButtonAt, touchStep, type TouchButtonId } from './touch';
 
 /** What a menu sees in one step. */
@@ -15,6 +17,8 @@ export interface UiInput {
   tap: { x: number; y: number } | null;
   /** A quick-item key pressed this step (0 or 1), for the bag screen to put the chosen item in that slot. */
   quick?: number | null;
+  /** Every key pressed this step, as key codes: the options menu reads the key the player wants from it. */
+  keys?: readonly string[];
 }
 export const NO_UI: Readonly<UiInput> = Object.freeze({ up: false, down: false, left: false, right: false, confirm: false, cancel: false, tap: null });
 
@@ -37,13 +41,17 @@ export interface Controls {
   requests?: boolean;
 }
 
-const RUNE_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
-const QUICK_KEYS = ['KeyQ', 'KeyF'];
-const firstPressed = (keys: string[]): number | null => { const i = keys.findIndex(k => wasPressed(k)); return i < 0 ? null : i; };
+const pressed = (id: ActionId): boolean => wasPressed(...keysFor(id));
+const firstPressed = (ids: readonly ActionId[]): number | null => { const i = ids.findIndex(pressed); return i < 0 ? null : i; };
+const RUNE_ACTIONS = ['rune0', 'rune1', 'rune2', 'rune3'] as const;
+const QUICK_ACTIONS = ['quick0', 'quick1'] as const;
+/** Keys that always work in a menu, unless the player has given one of them to something outside `mine`. */
+const menuKeys = (fixed: string[], mine: readonly ActionId[]): string[] =>
+  [...fixed.filter(k => { const a = actionOf(k); return a === null || mine.includes(a); }), ...mine.flatMap(id => keysFor(id))];
 
 /** Read this step's controls. Call once per step. */
 export function readControls(): Controls {
-  const axis = moveAxis();
+  const axis = moveAxis({ up: keysFor('up'), down: keysFor('down'), left: keysFor('left'), right: keysFor('right') });
   touchStep();
   // once a touch has been seen the touch buttons are on screen, and a tap on one presses it. Without them, a
   // click on a slot of the rune bar presses that rune.
@@ -61,26 +69,28 @@ export function readControls(): Controls {
   return {
     intent: {
       x: axis.x, y: axis.y,
-      cast: wasPressed('Space') || on.has('cast'),
-      dodge: wasPressed('ShiftLeft', 'ShiftRight') || on.has('dodge'),
-      lock: wasPressed('KeyT') || on.has('lock'),
-      rune: firstPressed(RUNE_KEYS) ?? (rune < 0 ? slot : rune),
-      interact: wasPressed('KeyE') || on.has('use'),
-      quick: firstPressed(QUICK_KEYS) ?? quickTap, // H: a tap or click on a quick slot uses it
-      saved: wasPressed('KeyR'),
+      cast: pressed('cast') || on.has('cast'),
+      dodge: pressed('dodge') || on.has('dodge'),
+      lock: pressed('lock') || on.has('lock'),
+      rune: firstPressed(RUNE_ACTIONS) ?? (rune < 0 ? slot : rune),
+      interact: pressed('interact') || on.has('use'),
+      quick: firstPressed(QUICK_ACTIONS) ?? quickTap, // H: a tap or click on a quick slot uses it
+      saved: false, // no key: nothing reads it
     },
     ui: {
-      up: wasPressed('KeyW', 'ArrowUp'), down: wasPressed('KeyS', 'ArrowDown'),
-      left: wasPressed('KeyA', 'ArrowLeft'), right: wasPressed('KeyD', 'ArrowRight'),
-      confirm: wasPressed('Enter', 'Space', 'KeyE'), cancel: wasPressed('Escape'),
+      // a menu is worked with the walk keys (and the arrows), and the cast and use keys confirm (and Enter and Space)
+      up: wasPressed(...menuKeys(['ArrowUp'], ['up'])), down: wasPressed(...menuKeys(['ArrowDown'], ['down'])),
+      left: wasPressed(...menuKeys(['ArrowLeft'], ['left'])), right: wasPressed(...menuKeys(['ArrowRight'], ['right'])),
+      confirm: wasPressed(...menuKeys(['Enter', 'Space'], ['cast', 'interact'])), cancel: wasPressed('Escape'),
       tap: all[0] ?? null,
-      quick: firstPressed(QUICK_KEYS),
+      quick: firstPressed(QUICK_ACTIONS),
+      keys: pressedKeys(),
     },
     pause: wasPressed('Escape') || on.has('pause'),
-    bag: wasPressed('KeyB') || on.has('bag'),
+    bag: pressed('bag') || on.has('bag'),
     debug: wasPressed('Backquote'),
-    grimoire: wasPressed('KeyG') || on.has('grimoire'),
-    mute: wasPressed('KeyM'),
-    requests: wasPressed('KeyJ') || on.has('requests'),
+    grimoire: pressed('grimoire') || on.has('grimoire'),
+    mute: pressed('mute'),
+    requests: pressed('requests') || on.has('requests'),
   };
 }

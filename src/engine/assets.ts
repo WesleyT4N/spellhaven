@@ -3,7 +3,11 @@
 // at boot (loadImages) so drawing code can read them synchronously. Paths are relative to assets/, e.g.
 // "characters/mage/walk.png".
 //
+// Sprites named by assets/ink.json also get an inked copy with a dark outline around them (inkImages); the drawing
+// helpers in gfx.ts ask for a `drawable`, which is that copy when there is one.
+//
 // In Node (tests) nothing is registered: every lookup comes back empty and nothing draws.
+import { inkOutline, inkStyle, inks, type InkRule } from './ink';
 
 const urls = new Map<string, string>();
 const data = new Map<string, unknown>();
@@ -46,8 +50,49 @@ export function loadImages(): Promise<void> {
   return (loading = Promise.all(jobs).then(() => undefined));
 }
 
-/** A decoded image asset (after loadImages), or null. */
+/** A decoded image asset (after loadImages), or null. This is the file as it is, never the inked copy. */
 export const assetImage = (path: string): HTMLImageElement | null => images.get(path) ?? null;
+
+/** Something to draw for an asset: `img` holds the art with `pad` extra pixels on every side (0 for the plain file). */
+export interface Drawable { img: CanvasImageSource; pad: number; width: number; height: number }
+
+/** How much room the ink pass adds around an image for its outline. */
+const INK_PAD = 1;
+const inked = new Map<string, Drawable>();
+let inkOn = true;
+
+/**
+ * Make the inked copy of every loaded image a rule names (after loadImages): the art on a canvas one pixel
+ * bigger on every side, with the outline drawn around it. Calling it again replaces the copies.
+ */
+export function inkImages(rule: InkRule | undefined): void {
+  inked.clear();
+  if (!rule || typeof document === 'undefined') return;
+  for (const [path, img] of images) {
+    if (!inks(rule, path)) continue;
+    const w = img.width + INK_PAD * 2, h = img.height + INK_PAD * 2;
+    const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    if (!g) continue;
+    g.drawImage(img, INK_PAD, INK_PAD);
+    const px = g.getImageData(0, 0, w, h);
+    inkOutline(px.data, w, h, inkStyle(rule, path));
+    g.putImageData(px, 0, 0);
+    inked.set(path, { img: cv, pad: INK_PAD, width: img.width, height: img.height });
+  }
+}
+
+/** Turn the inked copies on or off (the asset lab's before and after). */
+export function setInk(on: boolean): void { inkOn = on; }
+export const inkIsOn = (): boolean => inkOn;
+
+/** What to draw for an image asset: its inked copy when it has one and ink is on, otherwise the file itself. */
+export function drawable(path: string): Drawable | null {
+  const ink = inkOn ? inked.get(path) : undefined;
+  if (ink) return ink;
+  const img = images.get(path);
+  return img ? { img, pad: 0, width: img.width, height: img.height } : null;
+}
 
 /** Load a font file from assets/ under a CSS family name, for canvas text. A font that fails is skipped. */
 export async function loadFont(family: string, path: string): Promise<void> {

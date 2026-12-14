@@ -8,6 +8,7 @@ import { areaH, areaW } from '../game/area';
 import { clockText } from '../game/time';
 import { areaHere, newWorld, type World } from '../game/world';
 import { drawDaylight } from './day';
+import { OptionsOverlay } from './overlays/options';
 import { readControls, type UiInput } from './controls';
 import { drawButtons, drawButtonText, menuInput } from './menu';
 import { PlayScene } from './play';
@@ -38,10 +39,12 @@ export class TitleScene implements Scene {
   private menu = { index: 0 };
   /** New game was chosen once while a save exists: it asks again before replacing it. */
   private sure = false;
+  /** The options menu, while it is open over the title. */
+  private options: OptionsOverlay | null = null;
 
   private labels(): string[] {
     const fresh = this.sure ? 'Replace the saved game?' : 'New game';
-    return this.saved ? [`Continue: day ${this.saved.time.day}, ${clockText(this.saved.time.minutes, 10)}`, fresh] : [fresh];
+    return this.saved ? [`Continue: day ${this.saved.time.day}, ${clockText(this.saved.time.minutes, 10)}`, fresh, 'Options'] : [fresh, 'Options'];
   }
   private buttons(): Rect[] {
     const x = Math.round(view.w / 2) - 100;
@@ -53,10 +56,13 @@ export class TitleScene implements Scene {
   /** One step of menu input. */
   step(ui: UiInput): void {
     this.t++;
+    if (this.options) { if (this.options.update(ui) === 'close') this.options = null; return; }
     const before = this.menu.index;
     const chosen = menuInput(this.menu, ui, this.buttons());
-    if (this.menu.index !== before || (chosen !== null && chosen !== this.labels().length - 1)) this.sure = false;
+    const last = this.labels().length - 1; // Options; New game is the one before it
+    if (this.menu.index !== before || (chosen !== null && chosen !== last - 1)) this.sure = false;
     if (chosen === null) return;
+    if (chosen === last) { this.options = new OptionsOverlay(); return; }
     if (this.saved && chosen === 0) { setScene(new PlayScene(this.saved)); return; }
     if (this.saved && !this.sure) { this.sure = true; return; }
     // a new game is saved as it begins: the first morning
@@ -149,9 +155,11 @@ export class TitleScene implements Scene {
       if (at < 32) this.spark(c, Math.floor(at / 8), lx + x, ly + y);
     });
     drawButtons(c, this.buttons(), this.menu.index);
+    this.options?.draw(c);
   }
 
   drawText(c: Ctx): void {
+    if (this.options) { this.options.drawText(c); return; }
     const mid = view.w / 2;
     drawButtonText(c, this.buttons(), this.labels(), this.menu.index);
     // only a warning goes here: where the page has no storage, a save lasts until the page closes
