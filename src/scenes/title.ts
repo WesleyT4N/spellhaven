@@ -1,7 +1,8 @@
 // The title screen: the first scene. It offers Continue when there is a save, and a new game, over the town at
 // night: the camera drifts along the road, the windows glow, chimneys smoke, fireflies wander, and the sign sways
 // and twinkles. The town behind is a
-// World of its own that is never stepped, so nothing in it moves and it makes no sound.
+// World of its own that is never stepped, so nothing in it moves and it makes no sound. The title has its own
+// music (the `title` track), and its menu makes the menu sounds.
 import { assetImage } from '../engine/assets';
 import { cell, sprite, H, view, type Ctx } from '../engine/gfx';
 import { areaH, areaW } from '../game/area';
@@ -14,6 +15,7 @@ import { drawButtons, drawButtonText, menuInput } from './menu';
 import { PlayScene } from './play';
 import { loadGame, saveGame, savesKept } from './saving';
 import { setScene, type Scene } from './scene';
+import { titleSounds } from './sound';
 import { label, type Rect } from './ui';
 
 const LOGO = 'ui/title/logo.png', SHINE = 'ui/title/shine.png', SPARKLE = 'ui/title/sparkle.png', SMOKE = 'ui/title/smoke.png';
@@ -56,9 +58,10 @@ export class TitleScene implements Scene {
   /** One step of menu input. */
   step(ui: UiInput): void {
     this.t++;
-    if (this.options) { if (this.options.update(ui) === 'close') this.options = null; return; }
+    if (this.options) { titleSounds(false, false); if (this.options.update(ui) === 'close') this.options = null; return; }
     const before = this.menu.index;
     const chosen = menuInput(this.menu, ui, this.buttons());
+    titleSounds(this.menu.index !== before, chosen !== null);
     const last = this.labels().length - 1; // Options; New game is the one before it
     if (this.menu.index !== before || (chosen !== null && chosen !== last - 1)) this.sure = false;
     if (chosen === null) return;

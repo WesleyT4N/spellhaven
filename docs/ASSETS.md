@@ -27,7 +27,7 @@ What art and audio is in the repo, where it came from, and what is still a place
 | `assets/fx/hit-*.png`, `death-puff.png`, `warn-ring-*.png`, `spore-*.png`, `notice-mark.png` | Thirteen hit-feel sheets, also listed in `effects.json`: an impact spark per element (force, fire, water, earth, wind), a tick for light hits, the ground ring under a big hit, the puff where a monster dies, two sizes of warning ring, the Capling's glob and its shadow, and the "!" over a monster that noticed someone | Placeholders. Drawn by `scripts/hitfx.py` (`npm run hitfx`) in the Inkwell palette with a 1px black outline, following Spell VS Steel's rule that frame 0 of an impact is the hit frame. To be replaced by sheets made in PixelLab's effects workbench. |
 | `assets/fx/lock-on.png`, `assets/ui/kit/touch_lock.png`, `touch_lock_on.png`, `key_lock.png` | The aim lock's art: `lock-on` (listed in `effects.json`) is a gold ring of four arcs on the ground under the locked target, eight looping frames; the two touch buttons are the cream and the lit yellow rune-button faces with a crosshair; `key_lock` is the 11px crosshair for the keyboard hints. The three kit sprites are not listed in `kit.json` | Drawn by `scripts/lockart.py` (`npm run lockart`) in the Inkwell palette. Stand-ins, Claude's pick. There is no sound for locking on. |
 | `assets/audio/sfx/`, `assets/audio/sounds.json` | 31 sound effects (mono MP3, 0.1 to 1.4 seconds) and the table that names them: file, volume and an optional playback rate | First picks, chosen by Claude without being listened to by a person. See [Sound and music](#sound-and-music). |
-| `assets/audio/music/`, `assets/audio/music.json` | Four looping tracks (stereo MP3, 52 to 60 seconds) and their table: file, volume and loop points | First picks, as above. Only the town day track plays today. |
+| `assets/audio/music/`, `assets/audio/music.json` | Five looping tracks (stereo MP3, 44 to 60 seconds) and their table: file, volume and loop points | First picks, as above. The title, town day, town night and forest tracks play today. |
 
 ## How a build ships them
 
@@ -77,6 +77,7 @@ What was checked without ears: every file's length and level were measured, sile
 | `town-day` | In town by day (always, until the clock runs) | Cozy town theme: flute over harp arpeggios and pizzicato strings, bouncy bass, brushed percussion, 96 BPM | 50.0 s, between two moments where the track repeats itself |
 | `town-night` | In town from 8 PM to 6 AM. Not heard yet | Night lullaby: music box and celesta over a slow string pad and harp, 70 BPM, no drums | 58.3 s. The track never repeats, so nearly all of it loops with a 2.5 second cross-fade |
 | `forest` | In the forest (the area with the id `forest`) | Forest exploration: marimba and glockenspiel ostinato, clarinet melody, string pads, hand percussion, 104 BPM | 57.1 s, cross-faded as above |
+| `title` | On the title screen | Relaxing night-time title theme: soft felt piano melody, harp arpeggios, warm string pad, celesta sparkles and a low flute, 66 BPM, no drums | 41.8 s. The track never repeats, so a stretch of it loops with a 2.5 second cross-fade |
 | `defense-night` | Nothing plays it yet (for the defense night) | Battle theme: staccato strings and timpani, brass lead, marching snare, 150 BPM | 51.2 s, between two moments where the track repeats itself |
 
 | Sound | Plays | Prompt, in short |
@@ -112,7 +113,7 @@ Known rough edges: `footstep` is 0.47 seconds long, which is long for a step; `m
 
 All in the flow `kIqzHoYzVJDHQNH1greC` ("Game sound set"). Generation ids:
 
-- Music: town-day `z8ynjbmEthDNSp3WqnaY`, town-night `v4N8E3l0XPF3A40JhrZg`, forest `8lqEi7mkdwbKmm2pc5jN`, defense-night `ih6Zt9Q7RCxJ6zGoNBHz`.
+- Music: town-day `z8ynjbmEthDNSp3WqnaY`, town-night `v4N8E3l0XPF3A40JhrZg`, forest `8lqEi7mkdwbKmm2pc5jN`, defense-night `ih6Zt9Q7RCxJ6zGoNBHz`, title `ag0inkCCq7DsJrKKkIMr`.
 - Spells: cast-charge `72wRYSabj5JgwGAADuuY`, spell-fire `aLzEeydXnY4riXypifTe`, spell-water `kmcMMh7H18w8eiXBIqoz`, spell-earth `Kt36ZDLr6nyXYkQzyGkF`, spell-wind `ZnIZAdhpTcMY0MIos0hw`, spell-heal `gsQ8yjY7ibDQxmgzWhId`, impact-fire `CNkzIxJNUB28FlGLzsHR`, fizzle `GJmrdGlRrN4UhYpiTIEM`.
 - Actors and the world: hit `FCS1gvcWKzsRrA2e9hPC`, monster-die `9qHUqR6cXq9pbdw3xgz4`, mage-hurt `Oa9x95mClj6M67TUT9GF`, footstep `HAHnHWuyTFk48vSbORU8`, dodge `cN2VIEzE86ivsIuDzu6t`, interact `TIAF5sSvbUs9ulTS5qDw`, area-change `3Q3ygJYS6fp9QjgT0oQw`, rune-select `szTJxcW5O2aWvcGcOL4L`, talk `8wlPQZV1JRWu4RL9ILnp`, day-start `kAF2AQL6QBozBxgfF2BH`.
 - Rewards and menus: coin `5z9x6F1G8YrthJ1mZHr5`, pickup `IMhAUU9lOBQDv3GM8HWt`, request-done `lnWBUBENPFpgywnU7xSR`, ui-open `igufjJrL7WZ9AbjgUUvh`, ui-move `6ncH7igTNSPQomiZzeEq`, ui-confirm `Y1Z9XFL01ckn0coE3r4P`, request-new `QdkAGmdSnnOaMQfBaLrC`, request-spoiled `A3jNugheRDmi5NAYqVG3`.

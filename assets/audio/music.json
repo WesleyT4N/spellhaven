@@ -22,5 +22,11 @@
     "volume": 0.5,
     "loopStart": 1.0,
     "loopEnd": 52.1946
+  },
+  "title": {
+    "file": "audio/music/title.mp3",
+    "volume": 0.5,
+    "loopStart": 1.0,
+    "loopEnd": 42.8191
   }
 }
