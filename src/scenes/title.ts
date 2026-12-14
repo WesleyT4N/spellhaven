@@ -26,7 +26,7 @@ const NIGHT = 21.25 * 60;
 const DRIFT_STEPS = 60 * 80;
 const FIREFLIES = 18;
 /** Where the logo twinkles, from its top-left corner. */
-const TWINKLES: Array<[x: number, y: number]> = [[57, 28], [98, 22], [146, 65], [218, 31], [236, 50], [255, 93], [8, 124], [343, 182], [306, 181], [122, 48]];
+const TWINKLES: Array<[x: number, y: number]> = [[129, 14], [39, 54], [261, 29], [118, 57], [285, 72], [352, 60], [53, 178], [245, 203], [223, 218], [303, 96]];
 
 export class TitleScene implements Scene {
   /** The town drawn behind the menu. Not the player's game: never stepped, never saved. */
@@ -45,7 +45,7 @@ export class TitleScene implements Scene {
   }
   private buttons(): Rect[] {
     const x = Math.round(view.w / 2) - 100;
-    return this.labels().map((_, i) => ({ x, y: 240 + i * 36, w: 200, h: 28 }));
+    return this.labels().map((_, i) => ({ x, y: 274 + i * 36, w: 200, h: 28 }));
   }
 
   update(): void { this.step(readControls().ui); }
@@ -130,7 +130,7 @@ export class TitleScene implements Scene {
     }
     // the logo bobs a pixel or two and twinkles, one star after another
     const logo = assetImage(LOGO), lw = logo?.width ?? 0;
-    const lx = mid - Math.round(lw / 2), ly = 14 + Math.round(Math.sin(t / 70) * 2);
+    const lx = mid - Math.round(lw / 2), ly = 8 + Math.round(Math.sin(t / 70) * 2);
     sprite(c, LOGO, lx, ly);
     // a shimmer crosses the letters now and then: a slanted band of the letters-only sheet, brightest in its middle
     const sweep = t % 300, lh = logo?.height ?? 0;
