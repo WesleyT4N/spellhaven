@@ -85,6 +85,18 @@ export function musicFor(world: World): MusicName {
   return m >= NIGHT_FROM || m < NIGHT_UNTIL ? 'town-night' : 'town-day';
 }
 
+/** The title screen's own track: the game is not running there, so no World picks it. */
+export const TITLE_MUSIC: MusicName = 'title';
+
+/** One step of the title screen: its music, and a sound when the menu moves or a button is chosen. */
+export function titleSounds(moved: boolean, chosen: boolean): void {
+  const row = MUSIC[TITLE_MUSIC];
+  playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
+  setMusicDuck(1);
+  const name: SoundName | null = chosen ? 'ui-confirm' : moved ? 'ui-move' : null;
+  if (name) playSound(SOUNDS[name].file, { volume: SOUNDS[name].volume, rate: SOUNDS[name].rate ?? 1 });
+}
+
 /** How far the music drops while a menu is open. */
 const MENU_DUCK = 0.45;
 
