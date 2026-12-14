@@ -2,7 +2,7 @@
 // the mage can be knocked out and wakes. Scripts are played with monsters isolated so each case shows one thing.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
-import { alive, type Actor } from '../src/game/actors';
+import { alive, MONSTER_BODY, type Actor } from '../src/game/actors';
 import { canStand } from '../src/game/area';
 import { town } from '../src/game/areas/town';
 import { MONSTERS, monsterRow } from '../src/game/data/monsters';
@@ -10,6 +10,7 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { HIT_FEEL, isDown, liveSteps, tierOf } from '../src/game/hitFeel';
 import { IDLE } from '../src/game/intent';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
+import { aimShot, SHOT_PAD } from '../src/game/spells';
 import { actorsHere, newWorld, stepWorld, type World } from '../src/game/world';
 
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);
@@ -305,4 +306,56 @@ function fireballLands(w: World): GameEvent[] {
   assert.ok(canStand(town, w.mage.x, w.mage.y, w.mage.feet, actorsHere(w), w.mage), 'there is room where he arrived');
 }
 
+
+// the hurt box: a shot that crosses a monster's body lands, though it passes well clear of its feet
+{
+  const pass = (dy: number): number => {
+    const { w, foe } = duel('capling', 120);
+    w.monsters.calm = true;
+    w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: foe.x - 40, y: foe.y + dy, vx: 4, vy: 0, left: 80, t: 0 });
+    wait(w, 30);
+    return foe.maxHp - foe.hp;
+  };
+  for (const dy of [0, 10, -10, MONSTER_BODY.halfD + SHOT_PAD - 1]) assert.equal(pass(dy), 10, `a shot ${dy}px off its feet lands`);
+  for (const dy of [MONSTER_BODY.halfD + SHOT_PAD + 1, -30]) assert.equal(pass(dy), 0, `a shot ${dy}px off its feet flies past`);
+  assert.ok(MONSTER_BODY.halfW > foe0().feet.halfW && MONSTER_BODY.halfD > foe0().feet.halfD, 'the body is bigger than the feet');
+  function foe0(): Actor { return duel('capling', 120).foe; }
+
+  // a spray reaches a body whose feet are just outside its circle, and a monster still walks and blocks on its feet
+  const { w, foe } = duel('capling', 30 + 26 + 10);
+  w.monsters.calm = true;
+  w.spells.combo = ['water'];
+  play(w, 'face east; cast; wait 60');
+  assert.ok(eventsOf(play(w, 'cast; wait 60'), 'effect-landed').some(e => e.target.kind === 'actor' && e.target.id === foe.id), 'the spray wets it');
+  assert.ok(canStand(town, foe.x + foe.feet.halfW + 8, foe.y, { halfW: 7, halfD: 4 }, actorsHere(w)), 'the body does not block walking');
+}
+
+// aim assist: a fireball thrown with a monster a little off the way he faces flies at it
+{
+  const at = (dx: number, dy: number, dir = 'east'): { w: World; foe: Actor; events: GameEvent[] } => {
+    const { w, foe } = duel('capling', dx);
+    w.monsters.calm = true;
+    foe.y += dy;
+    return { w, foe, events: play(w, `face ${dir}; cast; wait 90`) };
+  };
+  assert.equal(at(100, 45).foe.hp, 10, 'a foe 24 degrees off his facing is hit');
+  assert.equal(at(100, -45).foe.hp, 10);
+  const wide = at(60, 100);
+  assert.equal(wide.foe.hp, 20, 'a foe far off to the side is not');
+  const burst = eventsOf(wide.events, 'shot-burst')[0];
+  assert.ok(Math.abs(burst.y - FIELD.y) < 1e-6 && burst.target === null, 'and the shot flies straight on');
+  assert.equal(at(100, 30, 'west').foe.hp, 20, 'nor one behind him');
+  // the nearer of two foes in the cone is the one it flies at
+  const two = duel('capling', 150);
+  two.w.monsters.calm = true;
+  const near = spawnMonster(two.w, 'town', 'capling', 'near', FIELD.x + 70, FIELD.y + 30);
+  play(two.w, 'face east; cast; wait 90');
+  assert.deepEqual([near.hp, two.foe.hp], [10, 20]);
+  // it never bends toward his own side
+  const w = newWorld();
+  w.monsters.calm = true;
+  const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
+  w.mage.x = maren.x - 80; w.mage.y = maren.y - 30; w.mage.dir = 'east';
+  assert.deepEqual(aimShot(w, w.mage, 176), { x: 1, y: 0 });
+}
 console.log('monsters ok');

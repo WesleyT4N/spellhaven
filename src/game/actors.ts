@@ -48,6 +48,21 @@ export interface Actor {
   feet: Feet;
 }
 
+/**
+ * The ground a monster's body covers for spells, centred on its (x, y): wider and much deeper than its feet, so a
+ * spell that crosses the drawn body lands. Roughly the 30px body of the monster sprites (placeholder numbers).
+ */
+export const MONSTER_BODY: Feet = { halfW: 14, halfD: 12 };
+
+/** The box a spell must reach to land on an actor: a monster's body, anyone else's feet. Walking and blocking still use `feet`. */
+export const hurtBox = (a: Actor): Feet => (a.kind === 'monster' ? MONSTER_BODY : a.feet);
+
+/** How far a point is from an actor's hurt box, in pixels (0 inside it). */
+export function gapTo(a: Actor, x: number, y: number): number {
+  const b = hurtBox(a);
+  return Math.hypot(Math.max(0, Math.abs(x - a.x) - b.halfW), Math.max(0, Math.abs(y - a.y) - b.halfD));
+}
+
 export function newActor(a: Pick<Actor, 'id' | 'kind' | 'team' | 'x' | 'y' | 'maxHp'> & Partial<Actor>): Actor {
   return { row: '', dir: 'south', state: 'idle', t: 0, hp: a.maxHp, invuln: 0, feet: { ...WALKER_FEET }, ...a };
 }

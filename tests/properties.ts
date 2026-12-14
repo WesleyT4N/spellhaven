@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { describe } from '../src/dev/ascii';
-import { alive, DIRS, dirOf, hurt, mend, newActor, vecOf, WALKER_FEET, type Dir } from '../src/game/actors';
+import { alive, DIRS, dirOf, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
 import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, terrainAtPx, TERRAINS } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS } from '../src/game/areas';
@@ -31,8 +31,9 @@ import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
 import { HIT_FEEL, liveSteps, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, WALK_SPEED } from '../src/game/mage';
-import { monsterRow } from '../src/game/data/monsters';
-import { MONSTER } from '../src/game/monsters';
+import { monsterRow, MONSTERS } from '../src/game/data/monsters';
+import { MONSTER, spawnMonster } from '../src/game/monsters';
+import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
 import { unlocked } from '../src/game/progress';
 import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from '../src/game/requests';
 import { DISCOVERY_XP, FIZZLE_MANA, runeKnown } from '../src/game/runes';
@@ -568,6 +569,62 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
   // it lands an effect exactly when it hit something
   assert.equal(eventsOf(events, 'effect-landed').length, bursts[0].target ? row.effects.length : 0);
 });
+
+/** A town with nobody in it but the mage on the open grass along its north side and one still monster by him. */
+function lone(row: string, dx: number, dy: number): { w: World; foe: Actor } {
+  const w = newWorld();
+  w.areas.town.actors = [];
+  w.monsters.brains = {};
+  w.monsters.calm = true;
+  w.mage.x = 16 * 32; w.mage.y = 4 * 32;
+  return { w, foe: spawnMonster(w, 'town', row, 'foe', w.mage.x + dx, w.mage.y + dy) };
+}
+const anyMonster = fc.constantFrom(...MONSTERS.map(m => m.id));
+
+check('a shot that crosses any part of a monster\'s body lands on it, and one that stays clear of it does not',
+  fc.tuple(anyMonster, fc.double({ min: -40, max: 40, noNaN: true }), fc.boolean()), ([row, dy, east]) => {
+    const { w, foe } = lone(row, 120, 0);
+    const reach = MONSTER_BODY.halfD + SHOT_PAD;
+    fc.pre(Math.abs(Math.abs(dy) - reach) > 1e-6);
+    w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: foe.x + (east ? -60 : 60), y: foe.y + dy, vx: east ? 4 : -4, vy: 0, left: 120, t: 0 });
+    const events = playAll(w, Array.from({ length: 40 }, () => IDLE));
+    const burst = eventsOf(events, 'shot-burst')[0];
+    fc.pre(burst.target?.kind !== 'prop'); // something solid in the way took it
+    assert.equal(burst.target !== null && foe.hp < foe.maxHp, Math.abs(dy) < reach, `${dy}px off its feet`);
+    // it bursts on the near side of the body, never past the middle
+    if (burst.target) assert.ok(east ? burst.x <= foe.x : burst.x >= foe.x);
+  });
+
+check('a shot leaves along the facing or within the aim cone of it, and at a foe exactly when one is in the cone and in range',
+  fc.tuple(anyMonster, dir, fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }), fc.double({ min: 12, max: 260, noNaN: true })), ([row, d, turn, far]) => {
+    const range = 176, v = vecOf(d), base = Math.atan2(v.y, v.x);
+    fc.pre(Math.abs(Math.abs(turn) - AIM_CONE) > 1e-3 && Math.abs(far - range) > 1e-3);
+    const { w, foe } = lone(row, 0, 0);
+    foe.x = w.mage.x + Math.cos(base + turn) * far; foe.y = w.mage.y + Math.sin(base + turn) * far;
+    w.mage.dir = d;
+    const aim = aimShot(w, w.mage, range);
+    assert.ok(Math.abs(Math.hypot(aim.x, aim.y) - 1) < 1e-9, 'a unit vector');
+    assert.ok(aim.x * v.x + aim.y * v.y >= Math.cos(AIM_CONE) - 1e-9, 'inside the cone');
+    const atFoe = Math.abs(turn) < AIM_CONE && far < range;
+    const want = atFoe ? { x: (foe.x - w.mage.x) / far, y: (foe.y - w.mage.y) / far } : v;
+    assert.ok(Math.hypot(aim.x - want.x, aim.y - want.y) < 1e-9, atFoe ? 'at the foe' : 'the way he faces');
+    // a dead foe, or one of his own side, is never aimed at
+    foe.team = 'town';
+    assert.deepEqual(aimShot(w, w.mage, range), v);
+  });
+
+check('a fireball thrown at a lone monster inside the aim cone and in range hits it',
+  fc.tuple(anyMonster, fc.boolean(), fc.double({ min: -AIM_CONE + 0.02, max: AIM_CONE - 0.02, noNaN: true }), fc.double({ min: 40, max: 170, noNaN: true })), ([row, east, turn, far]) => {
+    const { w, foe } = lone(row, (east ? 1 : -1) * Math.cos(turn) * far, Math.sin(turn) * far);
+    fc.pre(propAt(town, foe.x, foe.y) === null);
+    w.mage.dir = east ? 'east' : 'west';
+    w.spells.combo = ['fire'];
+    stepWorld(w, { ...IDLE, cast: true });
+    const events = playAll(w, Array.from({ length: 120 }, () => IDLE));
+    const burst = eventsOf(events, 'shot-burst')[0];
+    // only something solid standing in the way can take the shot instead
+    if (burst.target?.kind !== 'prop') assert.ok(foe.hp < foe.maxHp, `missed a foe ${far}px away, ${turn} rad off`);
+  });
 
 // --- runes ---------------------------------------------------------------------------------------------------
 /** A session with XP already earned on some seeds, so the fourth rune is in play in about half the games. */

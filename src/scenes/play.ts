@@ -5,7 +5,7 @@ import { assetData } from '../engine/assets';
 import { cell, sprite, spriteCentred, view, H, TILE, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
-import { vecOf, type Actor, type Dir } from '../game/actors';
+import { hurtBox, vecOf, type Actor, type Dir } from '../game/actors';
 import { areaH, areaW, type Prop } from '../game/area';
 import { decalAt, groundLayers, stonesAt } from '../game/ground';
 import { ripe } from '../game/bag';
@@ -414,7 +414,7 @@ export class PlayScene implements Scene {
     c.fillRect(x, y, Math.ceil(24 * a.hp / a.maxHp), 3);
   }
 
-  /** Dev overlay (` key): what blocks walking, exits, and every actor's feet. */
+  /** Dev overlay (` key): what blocks walking, exits, every actor's feet, and an outline of each monster's hurt box. */
   private drawSolids(c: Ctx): void {
     const area = areaHere(this.world);
     c.fillStyle = 'rgba(200, 53, 47, 0.45)';
@@ -423,6 +423,11 @@ export class PlayScene implements Scene {
     for (const e of area.exits) c.fillRect(e.x0, e.y0, e.x1 - e.x0, e.y1 - e.y0);
     c.fillStyle = 'rgba(255, 227, 122, 0.8)';
     for (const a of [...stateHere(this.world).actors, this.world.mage]) c.fillRect(a.x - a.feet.halfW, a.y - a.feet.halfD, a.feet.halfW * 2, a.feet.halfD * 2);
+    c.strokeStyle = 'rgba(255, 120, 60, 0.9)';
+    for (const a of stateHere(this.world).actors) {
+      const b = hurtBox(a);
+      if (b !== a.feet) c.strokeRect(a.x - b.halfW + 0.5, a.y - b.halfD + 0.5, b.halfW * 2 - 1, b.halfD * 2 - 1);
+    }
   }
 
   /** Dev overlay (` key): where the game is and the last few events. */
