@@ -37,8 +37,6 @@ export const DEFENSE = {
   liftReach: 28,
   /** A defense this close to a gate counts as warding it (Old Fen's request). */
   gateNear: 240,
-  /** On the night, a knocked-out mage lies there this long, then wakes at the inn's door with this share of his health. */
-  knockout: 6 * STEP_HZ, wakeHp: 0.5,
   /** Monsters of the night only turn aside for someone this share of their usual notice distance away. */
   notice: 0.5,
   /** How long a detour a monster takes before it breaks a barrier instead, in half-tiles. */

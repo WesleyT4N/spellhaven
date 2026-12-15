@@ -54,7 +54,7 @@
   ],
   "story.fenRune": [
     "Got something of yours. The last mage left it with me. Night before the tower went dark.",
-    "Rune stone. Root, she called it. The earth rune. Been sitting in my drawer thirty years. Take it, it's no use to me."
+    "Rune stone. Earth, she called it. Been sitting in my drawer thirty years. Take it, it's no use to me."
   ],
   "story.fenWarning": [
     "You been counting the days, mage? Every third night, things come out of the wood. First one's tomorrow night. They'll go for the inn. That's where we'll all be.",
@@ -89,10 +89,10 @@
     "Light the lantern in the square"
   ],
   "beat.lantern.hint": [
-    "Press [rune0] for Ember, then [cast]"
+    "Press [rune0] for Fire, then [cast]"
   ],
   "beat.lantern.touch": [
-    "Tap the Ember rune, then Cast"
+    "Tap the Fire rune, then Cast"
   ],
   "beat.lantern.ask": [
     "Talk to Wick"

@@ -13,7 +13,7 @@ import { WARDS, wardRow } from '../src/game/data/wards';
 import { FIRST_NIGHT, GATES, waveCount, WAVES, wavesOf } from '../src/game/data/waves';
 import { crosses, DEFENSE, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, marchOn, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
 import { eventsOf, type GameEvent } from '../src/game/events';
-import { HIT_FEEL, isDown } from '../src/game/hitFeel';
+import { isDown } from '../src/game/hitFeel';
 import { IDLE } from '../src/game/intent';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { unlocked } from '../src/game/progress';
@@ -170,8 +170,8 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
 {
   const w = fresh(`${STOCKED}; ${ON_SQUARE}; place trap`);
   const p = w.defense.placed[0];
-  const a = spawnMonster(w, 'town', 'lantern-shade', 'test:1', p.x + 4, p.y), near = spawnMonster(w, 'town', 'bramble-imp', 'test:2', p.x - 24, p.y);
-  const far = spawnMonster(w, 'town', 'bramble-imp', 'test:3', p.x + 80, p.y);
+  const a = spawnMonster(w, 'town', 'lantern-shade', 'test:1', p.x + 4, p.y), near = spawnMonster(w, 'town', 'capling', 'test:2', p.x - 24, p.y);
+  const far = spawnMonster(w, 'town', 'capling', 'test:3', p.x + 80, p.y);
   let events = steps(w, 1);
   const dmg = wardRow('trap')!.effects[0].damage!;
   assert.equal(a.hp, a.maxHp - dmg);
@@ -391,20 +391,27 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.equal(wall.hp, hp, 'and the wall took nothing');
 }
 
-// ---- knocked out on the night: he lies there longer and wakes at the inn's door with half his health
+// ---- knocked out on the night: the night is lost, as if the door had fallen, and he wakes the morning after
 {
-  const w = fresh('calm; day 6; tp 30 20; clock 20:59; wait 70');
+  const w = fresh('calm; day 6; tp 30 20; clock 20:59; wait 70; gold 100');
+  assert.ok(fighting(w));
   w.mage.hp = 0;
-  steps(w, 3);
+  const first = steps(w, 3);
   assert.ok(isDown(w));
-  assert.ok(w.monsters.feel.down > HIT_FEEL.down, 'longer than an ordinary knockout');
-  assert.equal(w.monsters.feel.downFor, DEFENSE.knockout);
-  const events = steps(w, DEFENSE.knockout + HIT_FEEL.slowKnockout + 20);
-  assert.equal(eventsOf(events, 'mage-woke').length, 1);
-  assert.ok(!isDown(w));
-  assert.equal(w.mage.hp, w.mage.maxHp * DEFENSE.wakeHp);
-  assert.ok(Math.hypot(w.mage.x - DOORS.inn.x, w.mage.y - DOORS.inn.y) < 40, 'at the inn\'s door');
-  assert.ok(fighting(w), 'and the night goes on');
+  const ended = eventsOf(first, 'night-ended');
+  assert.equal(ended.length, 1);
+  assert.equal(ended[0].result, 'lost');
+  assert.equal(ended[0].innHp, 0);
+  assert.equal(ended[0].lostGold, 25);
+  assert.equal(ended[0].hurt.length, VILLAGERS.length, 'everyone inside is hurt');
+  const rest = steps(w, DEFENSE.after + 20);
+  const day = eventsOf(rest, 'day-ended');
+  assert.equal(day.length, 1);
+  assert.equal(day[0].reason, 'overrun');
+  assert.ok(!isDown(w), 'he is up in the morning');
+  assert.equal(w.mage.hp, w.mage.maxHp);
+  assert.equal(w.mage.area, HOME_AREA);
+  assert.equal(w.defense.last, 'lost');
 }
 
 // ---- a save in the middle of the night loads back and plays on the same

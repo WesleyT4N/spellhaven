@@ -28,7 +28,7 @@ try {
 
   // the same script gives the same world in the browser build and in Node, to the last number
   // (monsters are kept calm here so the fireball finds its target; the fight further down runs them)
-  const script = 'calm; monster bramble-imp 45.5 6.8; monster capling 43 6; walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 44 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 26.7 12.8; face n; interact';
+  const script = 'calm; monster capling 45.5 6.8; monster bramble-imp 43 6; walk e 60; walk se 30; rune 1; face e; cast; wait 50; tp 44 8.6; face ne; cast; wait 70; rune 3; rune 2; cast; wait 40; rune 1; rune 1; cast; wait 60; mana 2; rune 1; cast; mana 100; tp 26.7 12.8; face n; interact';
   await game.run(script);
   const node = newWorld(5);
   play(node, script);
@@ -36,7 +36,7 @@ try {
   assert.deepEqual(JSON.parse(browser), JSON.parse(JSON.stringify(node)), 'the browser and Node agree');
   assert.equal(await game.hook(r => r.describe()), describe(node));
   // the fireball hurts a monster and the great fireball, aimed at it by the aim assist, finishes it
-  assert.ok(!node.areas.town.actors.some(a => a.row === 'bramble-imp'), 'the script killed the imp it put down');
+  assert.ok(!node.areas.town.actors.some(a => a.row === 'capling'), 'the script killed the Capling it put down');
   // the script ended by reading the board in the square: the request board is open over the world
   assert.equal(await game.hook(r => r.overlays()), 1, 'using the board opens the request board');
   await game.run('shot board; ui cancel');
