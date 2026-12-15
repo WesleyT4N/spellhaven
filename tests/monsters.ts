@@ -7,7 +7,8 @@ import { LOCK_BREAK, LOCK_RANGE } from '../src/game/mage';
 import { canStand } from '../src/game/area';
 import { forest } from '../src/game/areas/forest';
 import { town } from '../src/game/areas/town';
-import { MONSTERS, monsterRow } from '../src/game/data/monsters';
+import { MONSTERS, monsterRow, WEAK_DAMAGE } from '../src/game/data/monsters';
+import { landEffect, TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { dropFlights } from '../src/game/flights';
 import { HIT_FEEL, isDown, knockOut, liveSteps, settle, stepHitPause, tierOf } from '../src/game/hitFeel';
@@ -32,6 +33,30 @@ function duel(row: string, dx: number, seed = 1): { w: World; foe: Actor } {
   return { w, foe: spawnMonster(w, 'town', row, 'foe', FIELD.x + dx, FIELD.y) };
 }
 const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
+
+// each monster has one weak element, all different, and an effect of that element hurts it WEAK_DAMAGE times as much;
+// the hit says so, and its tier follows the bigger amount
+{
+  assert.equal(new Set(MONSTERS.map(r => r.weak)).size, MONSTERS.length, 'no two share a weakness');
+  for (const row of MONSTERS) {
+    for (const tag of TAGS) {
+      if (tag === 'heal') continue;
+      const { w, foe } = duel(row.id, 200);
+      const events: GameEvent[] = [];
+      landEffect(w, events, { tag, damage: 5 }, { id: w.mage.id, team: w.mage.team }, { kind: 'actor', id: foe.id }, foe.x, foe.y);
+      const hurt = eventsOf(events, 'actor-hurt');
+      assert.equal(hurt.length, 1);
+      const weak = tag === row.weak;
+      assert.equal(hurt[0].amount, weak ? 5 * WEAK_DAMAGE : 5, `${tag} on ${row.id}`);
+      assert.equal(!!hurt[0].weak, weak);
+    }
+  }
+  // the mage has no weakness
+  const w = newWorld();
+  const events: GameEvent[] = [];
+  landEffect(w, events, { tag: 'fire', damage: 5 }, { id: 'x', team: 'wild' }, { kind: 'actor', id: 'mage' }, w.mage.x, w.mage.y);
+  assert.equal(eventsOf(events, 'actor-hurt')[0].amount, 5);
+}
 
 // a new world: every spawn point's monster is there, idle, with a brain that remembers its home. They are all in
 // the forest: the town has no spawn point that names a monster, and nobody but villagers stands in it
@@ -166,9 +191,9 @@ function fireballLands(w: World): GameEvent[] {
   return stepWorld(w, IDLE);
 }
 
-// a fireball: staggers an imp out of its wind-up and knocks it back, away from the mage, never into anything
+// a fireball: staggers a Capling out of its wind-up and knocks it back, away from the mage, never into anything
 {
-  const { w, foe } = duel('bramble-imp', 120);
+  const { w, foe } = duel('capling', 120);
   while (foe.state !== 'windup') stepWorld(w, IDLE);
   const x0 = foe.x;
   const events = fireballLands(w);

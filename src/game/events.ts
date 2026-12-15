@@ -30,7 +30,7 @@ export type GameEvent =
   | { type: 'shot-burst'; spell: string; x: number; y: number; target: Target | null }
   // the effect pipeline
   | { type: 'effect-landed'; effect: Effect; source: string; target: Target; x: number; y: number }
-  | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number }
+  | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number; /** It struck the monster's weak element. */ weak?: boolean }
   | { type: 'actor-healed'; actor: string; amount: number; hp: number; source: string; x: number; y: number }
   | { type: 'actor-died'; actor: string; kind: ActorKind; row: string; source: string; x: number; y: number }
   | { type: 'actor-pushed'; actor: string; source: string; x: number; y: number; dx: number; dy: number }

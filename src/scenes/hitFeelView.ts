@@ -20,7 +20,7 @@ const BODY = 16;
 const NUMBER_STEPS = 42;
 
 interface Struck { flash: number; t: number; rx: number; ry: number }
-interface Pop { text: string; x: number; y: number; t: number; tier: Tier; mine: boolean; side: number }
+interface Pop { text: string; x: number; y: number; t: number; tier: Tier; mine: boolean; side: number; weak: boolean }
 
 export class HitFeelView {
   /** Flash and recoil by actor id. */
@@ -41,11 +41,11 @@ export class HitFeelView {
         this.struck.set(e.actor, { flash: FLASH[tier], t: 0, rx: e.dx * RECOIL[tier], ry: e.dy * RECOIL[tier] });
         // the spark: a tick for a light hit, the element's burst for the rest, and a ground ring under a big one
         const spark = `hit-spark-${e.tag}`;
-        spawnFx(fx, tier === 0 || !(spark in EFFECTS) ? 'hit-light' : spark as EffectName, e.x + e.dx * 3, e.y - BODY + e.dy * 3);
+        spawnFx(fx, (tier === 0 && !e.weak) || !(spark in EFFECTS) ? 'hit-light' : spark as EffectName, e.x + e.dx * 3, e.y - BODY + e.dy * 3);
         if (tier >= 2) spawnFx(fx, 'hit-ring', e.x, e.y);
         // a second number on the same actor in quick succession starts higher, so the two can both be read
         const crowd = this.pops.filter(p => p.t < 20 && Math.abs(p.x - e.x) < 16).length;
-        this.pops.push({ text: String(Math.round(e.amount)), x: e.x, y: e.y - 40 - crowd * 14, t: 0, tier, mine: e.actor === mage, side: e.dx || (this.pops.length % 2 ? 1 : -1) });
+        this.pops.push({ text: String(Math.round(e.amount)), x: e.x, y: e.y - 40 - crowd * 14, t: 0, tier, mine: e.actor === mage, weak: !!e.weak, side: e.dx || (this.pops.length % 2 ? 1 : -1) });
         if (e.actor !== mage && e.source !== mage) continue;
         // a light hit does not kick, but it still sets which way the pause shudders
         if (e.dx || e.dy) { if (tier > 0 || this.kickT >= KICK_STEPS) this.dir = { x: e.dx, y: e.dy }; }
@@ -125,9 +125,9 @@ export class HitFeelView {
       const k = p.t / NUMBER_STEPS;
       // pop up fast, hang, and drift to the side the hit went
       const rise = 18 * (1 - (1 - Math.min(1, k * 2.2)) ** 3);
-      const size = [16, 16, 24, 32][p.tier] + (p.t < 4 ? 8 : 0);
+      const size = [16, 16, 24, 32][p.tier] + (p.weak ? 8 : 0) + (p.t < 4 ? 8 : 0);
       if (k > 0.8 && p.t % 2) continue;
-      label(c, p.text, Math.round(p.x - cam.x + p.side * 10 * k), Math.round(p.y - cam.y - rise), { size, align: 'center', outline: true, color: p.mine ? 'hp' : p.tier >= 2 ? 'highlight' : 'cream' });
+      label(c, p.text, Math.round(p.x - cam.x + p.side * 10 * k), Math.round(p.y - cam.y - rise), { size, align: 'center', outline: true, color: p.mine ? 'hp' : p.tier >= 2 || p.weak ? 'highlight' : 'cream' });
     }
   }
 }
