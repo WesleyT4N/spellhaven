@@ -53,7 +53,7 @@ tower.props = [
   ...edges(),
   // the fireplace, in the middle of the back wall. Its fire is an effect drawn over it (scenes/towerView.ts)
   prop('fireplace', 'fireplace', FIREPLACE.x, FIREPLACE.y, 80, 78, 72, { halfW: 33, up: 12, down: 0 }),
-  // the rug in front of the fire, and the armchair beside it
+  // the rug in front of the fire, the armchair beside it and a tea table by the armchair
   flat('rug', 'rug', W / 2, 88, 60, 60),
   prop('armchair', 'armchair', 198, 126, 48, 48, 45, { halfW: 17, up: 10, down: 0 }),
   // a plant in the back corner on the left, the bookshelf in the one on the right
@@ -61,7 +61,7 @@ tower.props = [
   prop('shelf', 'bookshelf', 237, 74, 48, 64, 62, { halfW: 17, up: 8, down: 2 }),
   // the alchemy bench, by the wall on the left. Its sprite follows whether it has been repaired (scenes/towerView.ts)
   prop('bench', 'bench', BENCH.x, BENCH.y, 64, 64, 58, { halfW: 27, up: 16, down: 2 }, 'bench'),
-  // the bed, in the near corner on the right, with tea on the table beside it
+  // the bed, in the near corner on the right
   prop('bed', 'bed', 232, 222, 48, 64, 62, { halfW: 21, up: 50, down: 0 }, 'bed'),
   prop('tea-table', 'tea-table', 234, 130, 32, 48, 44, { halfW: 11, up: 8, down: 0 }),
   // the mat inside the door
