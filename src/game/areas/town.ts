@@ -59,7 +59,7 @@ const plot = (n: number, tx: number, ty: number): Prop => staged(`plot-${n}`, 'p
  * The four buildings, all drawn front on (facing south). Each is five to seven tiles wide, so a door is taller than the people who use
  * it. A building blocks the ground under its walls; `DOORS` says where somebody stands at each front door.
  */
-const inn = prop('inn', 'inn', 22.5, 10.9, 203, 172, 101, 170, { halfW: 96, up: 60, down: 0 });
+const inn = prop('inn', 'inn', 22.5, 10.9, 220, 198, 110, 196, { halfW: 104, up: 72, down: 0 });
 const cottage = prop('cottage', 'cottage', 13.5, 10.5, 172, 164, 86, 162, { halfW: 75, up: 52, down: 0 });
 const smithy = prop('smithy', 'smithy', 36.5, 9.7, 203, 180, 101, 174, { halfW: 82, up: 56, down: 0 });
 const farmhouse = prop('farmhouse', 'farmhouse', 16, 22.6, 180, 175, 90, 172, { halfW: 72, up: 56, down: 0 });
