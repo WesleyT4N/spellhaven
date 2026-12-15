@@ -4,7 +4,8 @@
 // and sheets of effects, lit and finished with shadows, depth of field and bloom. Looks only: nothing here is saved.
 //
 // A PROTOTYPE: the outdoor areas only (the tower's room is still drawn flat), and the numbers are Claude's picks.
-import { drawable } from '../engine/assets';
+import { assetImage, drawable } from '../engine/assets';
+import { stripOutline } from '../engine/ink';
 import { Diorama, type DioramaLook } from '../engine/diorama';
 import { H, view, type Ctx } from '../engine/gfx';
 import { areaH, areaW, TILE, type Area } from '../game/area';
@@ -164,21 +165,45 @@ export class HdView {
   }
 
   /**
+   * A sprite as a model wears it: the plain art without the inked copy's outline, and with the dark line drawn
+   * round its own edge taken off too, because the stage inks a model's edges from its shape (diorama.ts).
+   */
+  private bareCell(path: string): Cell | null {
+    const key = 'bare:' + path;
+    let cell = this.fixedCells.get(key);
+    if (cell === undefined) {
+      const img = assetImage(path);
+      if (!img) return null;
+      cell = this.fixedShelves.take(img.width + 2, img.height + 2);
+      this.fixedCells.set(key, cell);
+      if (cell) {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
+        const data = g.getImageData(0, 0, c.width, c.height);
+        stripOutline(data.data, c.width, c.height);
+        g.putImageData(data, 0, 0);
+        this.fixed.g.drawImage(c, cell.u + 1, cell.v + 1); this.fixedDirty = true;
+      }
+    }
+    return cell;
+  }
+
+  /**
    * A prop with real depth, as a model (hdModels.ts): flat faces in space, each wearing a piece of the prop's own
    * sprite. (ox, oy) is where it meets the ground, the middle of its base. `lit` (0 to 1) lights its windows from inside.
    */
   model(path: string, ox: number, oy: number, m: Model, lit: number, o: ModelOpts = {}): void {
-    const cell = this.fixedCell(o.tex?.path ?? path), d = drawable(o.tex?.path ?? path);
-    if (!cell || !d) return;
-    const st = this.stage, u0 = cell.u + d.pad + (o.tex?.dx ?? 0), v0 = cell.v + d.pad + (o.tex?.dy ?? 0), fade = o.fade ?? 0;
+    const cell = this.bareCell(o.tex?.path ?? path);
+    if (!cell) return;
+    const st = this.stage, u0 = cell.u + 1 + (o.tex?.dx ?? 0), v0 = cell.v + 1 + (o.tex?.dy ?? 0), fade = o.fade ?? 0;
     const shadow = this.shadowK > 0 && fade < 0.4 ? { lean: this.lean, reach: this.reach } : undefined, turn = o.turn;
     for (const f of m.faces) {
       const p = turn ? f.p.map(turn) : f.p;
       let u = u0, w = v0;
       if (f.tex) { // a face that wears another sprite than the model's own
-        const c2 = this.fixedCell(f.tex), d2 = drawable(f.tex);
-        if (!c2 || !d2) continue;
-        u = c2.u + d2.pad; w = c2.v + d2.pad;
+        const c2 = this.bareCell(f.tex);
+        if (!c2) continue;
+        u = c2.u + 1; w = c2.v + 1;
       }
       st.panel(0, p.map(q => [ox + q[0], oy - q[1], q[2]]), f.uv.map(t => [u + t[0], w + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow: f.flat ? undefined : shadow, sway: o.still ? undefined : f.sway, fade });
     }

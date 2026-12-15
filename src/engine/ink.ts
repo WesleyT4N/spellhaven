@@ -83,3 +83,24 @@ export function inkOutline(rgba: Uint8ClampedArray, w: number, h: number, style:
   }
   return n;
 }
+
+/**
+ * The opposite job, for pictures worn by 3D models, whose outline the renderer draws itself: take the dark line
+ * drawn round the edge of the art away. Works on RGBA pixels in place: a drawn pixel that touches a clear one (or
+ * the picture's edge) and is darker than `dark` (0 to 255) becomes clear, `passes` times over, so a line up to
+ * that many pixels thick goes. Lines inside the picture are left. Returns how many pixels were cleared.
+ */
+export function stripOutline(rgba: Uint8ClampedArray, w: number, h: number, passes = 2, dark = 78): number {
+  let n = 0;
+  for (let pass = 0; pass < passes; pass++) {
+    const drawn = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) drawn[i] = rgba[i * 4 + 3] > 0 ? 1 : 0;
+    const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : drawn[y * w + x]);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (!drawn[y * w + x] || (at(x - 1, y) && at(x + 1, y) && at(x, y - 1) && at(x, y + 1))) continue;
+      if (rgba[i] * 0.3 + rgba[i + 1] * 0.59 + rgba[i + 2] * 0.11 < dark) { rgba[i + 3] = 0; n++; }
+    }
+  }
+  return n;
+}

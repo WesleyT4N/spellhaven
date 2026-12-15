@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import fc from 'fast-check';
-import { inkOutline, inkRgb, inkStyle, inks, type InkRule, type InkStyle } from '../src/engine/ink';
+import { inkOutline, stripOutline, inkRgb, inkStyle, inks, type InkRule, type InkStyle } from '../src/engine/ink';
 
 const INK: [number, number, number] = [23, 18, 28];
 const flat = (corners: boolean): InkStyle => ({ color: '#17121c', corners, tint: 0 });
@@ -162,6 +162,18 @@ for (const { path, cell } of all) {
     const onBorder = x % cell === 0 || x % cell === cell - 1 || y % cell === 0 || y % cell === cell - 1;
     if (onBorder && alpha[y * w + x]) assert.fail(`${path}: the frame at (${Math.floor(x / cell)}, ${Math.floor(y / cell)}) touches its edge at (${x}, ${y}), so its ink outline would be cut off or leak into the next frame`);
   }
+}
+
+// stripOutline: the dark rim of a picture goes, its light inside and a dark line inside it stay
+{
+  const w = 7, h = 7, px = new Uint8ClampedArray(w * h * 4);
+  const set = (x: number, y: number, v: number): void => { px.set([v, v, v, 255], (y * w + x) * 4); };
+  for (let y = 1; y < 6; y++) for (let x = 1; x < 6; x++) set(x, y, x === 1 || x === 5 || y === 1 || y === 5 ? 20 : 200);
+  set(3, 3, 20); // a dark dot in the middle
+  assert.equal(stripOutline(px, w, h, 2), 16, 'the sixteen rim pixels are cleared');
+  assert.equal(px[(1 * w + 1) * 4 + 3], 0);
+  assert.equal(px[(2 * w + 2) * 4 + 3], 255, 'light pixels stay though they are now at the edge');
+  assert.equal(px[(3 * w + 3) * 4 + 3], 255, 'a dark pixel inside stays');
 }
 
 console.log('ink ok');

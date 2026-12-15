@@ -187,15 +187,29 @@ float inkAt(vec2 uv){
 }
 void main(){
   float d = depthAt(vUV);
-  // ink: a dark line just outside anything that stands clear in front of what is behind it, like the art's outlines
-  // (only the ground and the models are inked: a sprite in front of them hides the line, and has its own)
-  float di = inkAt(vUV);
-  float nearest = min(min(inkAt(vUV + vec2(uPx.x, 0.0)), inkAt(vUV - vec2(uPx.x, 0.0))), min(inkAt(vUV + vec2(0.0, uPx.y)), inkAt(vUV - vec2(0.0, uPx.y))));
-  float ink = step(7.0 + di * 0.012, di - nearest) * step(abs(d - di), 0.5);
+  // ink: the outline of every model, drawn from its shape. Worked out on the game's own pixel grid from the depth of
+  // the ground and the models (sprites carry their own drawn outline and hide the line where they stand in front):
+  //   an edge   - this pixel lies just outside something nearer: a line in a dark shade of that thing's own colour
+  //   a crease  - two faces meet here at an angle (a ridge, a corner, a wall on the ground): a fainter line
+  vec2 g = (floor(vUV / uPx) + 0.5) * uPx;
+  float di = inkAt(g), iL = inkAt(g - vec2(uPx.x, 0.0)), iR = inkAt(g + vec2(uPx.x, 0.0)), iD = inkAt(g - vec2(0.0, uPx.y)), iU = inkAt(g + vec2(0.0, uPx.y));
+  float nearest = min(min(iL, iR), min(iD, iU));
+  vec2 toward = nearest == iL ? vec2(-uPx.x, 0.0) : nearest == iR ? vec2(uPx.x, 0.0) : nearest == iD ? vec2(0.0, -uPx.y) : vec2(0.0, uPx.y);
+  float slack = 2.6 + di * 0.004;
+  float edge = step(slack, di - nearest) * step(slack, max(abs(iL + iR - 2.0 * di), abs(iD + iU - 2.0 * di)));
+  float farthest = max(max(iL, iR), max(iD, iU));
+  float crease = (1.0 - edge) * step(farthest - di, slack) * smoothstep(0.9, 1.5, max(abs(iL + iR - 2.0 * di), abs(iD + iU - 2.0 * di)));
+  float seen = step(abs(d - inkAt(vUV)), 0.75);
+  vec3 shown = texture(uScene, vUV).rgb;
+  // the line is always darker than both sides of it, so a dark roof is outlined as clearly as a pale wall;
+  // a small step (one clump of leaves in front of the next) gets a lighter line than a real outline
+  vec3 inkLine = mix(shown * 0.62, min(texture(uScene, g + toward).rgb, shown + 0.08) * uInk.rgb, edge);
+  float weight = max(edge * uInk.a * mix(0.5, 1.0, smoothstep(4.0, 14.0, di - nearest)), crease * 0.5);
+  shown = mix(shown, inkLine, weight * seen);
   float off = d - uFocus.x;
   // sharp around what the camera looks at, soft far behind it and close in front of it
   float coc = clamp((abs(off) - uFocus.y) / (off > 0.0 ? uFocus.z : uFocus.z * 0.7), 0.0, 1.0);
-  vec3 c = mix(texture(uScene, vUV).rgb * mix(vec3(1.0), uInk.rgb, ink * uInk.a), texture(uBlur, vUV).rgb, coc);
+  vec3 c = mix(shown, texture(uBlur, vUV).rgb, coc);
   c += texture(uBloom, vUV).rgb * uBloomK;
   // shafts of light slanting in from the top left
   vec2 p = vec2(vUV.x + (1.0 - vUV.y) * 0.45, vUV.y);
@@ -634,7 +648,7 @@ export class Diorama {
     gl.uniform1i(u('uScene'), 0); gl.uniform1i(u('uBlur'), 1); gl.uniform1i(u('uBloom'), 2); gl.uniform1i(u('uDepth'), 3); gl.uniform1i(u('uInkDepth'), 4);
     gl.uniform2f(u('uNearFar'), this.near, this.far);
     gl.uniform2f(u('uPx'), 1 / cam.viewW, 1 / cam.viewH);
-    gl.uniform4f(u('uInk'), 0.16, 0.13, 0.22, 0.85);
+    gl.uniform4f(u('uInk'), 0.3, 0.26, 0.38, 0.95); // the line: this shade of the colour it outlines, and how solid
     gl.uniform3f(u('uFocus'), this.vp[3] * focus.x + this.vp[11] * focus.y * this.stretch[0] + this.vp[15], look.dofRange, look.dofFall);
     gl.uniform1f(u('uBloomK'), look.bloom); gl.uniform1f(u('uTime'), time);
     gl.uniform4fv(u('uShaft'), look.shaft); gl.uniform1f(u('uVignette'), look.vignette);
