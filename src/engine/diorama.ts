@@ -377,15 +377,19 @@ export class Diorama {
     return u => { if (!pr.u.has(u)) pr.u.set(u, gl.getUniformLocation(pr.p, u)); return pr.u.get(u)!; };
   }
 
-  /** Hand over a picture (a canvas or image) under a name: 'ground', 'over', 'atlas0', 'atlas1'. Pixel art, so no mipmaps. With `rows`, only that many rows from the top are sent when the picture's size has not changed. */
-  picture(name: string, src: TexImageSource, w: number, h: number, rows = h): void {
+  /** Hand over a picture (a canvas or image) under a name: 'ground', 'over', 'atlas0', 'atlas1'. Pixel art, so no mipmaps. With `rows`, only that many rows (starting at row `from`) are sent when the picture's size has not changed. */
+  picture(name: string, src: TexImageSource, w: number, h: number, rows = h, from = 0): void {
     const gl = this.gl;
     const t = this.tex[name] ??= gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
     const had = this.texSize[name];
     if (had && had[0] === w && had[1] === h && rows < h) {
-      // only the top `rows` rows changed: send those alone
-      if (rows > 0) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      // only `rows` rows changed, starting at row `from`: send those alone
+      if (rows > 0) {
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, from);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, src);
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      }
       return;
     }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
