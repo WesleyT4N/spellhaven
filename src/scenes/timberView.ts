@@ -63,9 +63,6 @@ export class TimberView {
 
   clear(): void { this.playing.clear(); this.side.clear(); }
 
-  /** Is a tree coming down right now? (Its wood is already in the bag; the scene may want to wait for the crash.) */
-  falling(): boolean { return [...this.playing.values()].some(p => p.clip === 'fall'); }
-
   /** Advance one step (not while a hit pause holds the world): clips play on, and a crown that lands throws up its leaves. */
   step(world: World, fx: Fx[]): void {
     for (const [id, p] of this.playing) {
