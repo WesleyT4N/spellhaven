@@ -21,8 +21,8 @@ for (const area of Object.values(AREAS)) {
       if (fill) assert.ok(l.sy === 0 && l.sx / TILE < FILLS[fill[1] as Terrain], `${area.id} tile ${tx},${ty}: ${l.sheet} has no tile ${l.sx / TILE}`);
       else assert.ok(/^tiles\/\w+(-over)?\.png$/.test(l.sheet) && l.sx < 4 * TILE && l.sy < 4 * TILE, `${area.id} tile ${tx},${ty}: ${l.sheet}`);
     }
-    // only dirt, cobble and water have a cut-out sheet to lay over another terrain
-    for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(dirt|cobble|water)-over\.png$/);
+    // only sand, dirt, cobble and water have a cut-out sheet to lay over another terrain
+    for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(sand|dirt|cobble|water)-over\.png$/);
     const d = decalAt(area, tx, ty);
     if (d) assert.ok(new Set(tileCorners(area, tx, ty)).size === 1 && d.x >= tx * TILE && d.x < (tx + 1) * TILE && d.y >= ty * TILE && d.y < (ty + 1) * TILE, 'a detail lies on a plain tile, inside it');
   }
@@ -151,7 +151,8 @@ for (const [area, kind, b] of [[town, 'inn', 'inn'], [town, 'smithy', 'smithy'],
   assert.deepEqual([sign.w, sign.h, sign.foot, sign.solid], [39, 59, { x: 7, y: 57 }, { halfW: 3, up: 3, down: 1 }], `${kind}: the standard sign`);
   assert.ok(Math.abs(sign.x - at.x) < at.w && Math.abs(sign.y - at.y) < 2 * TILE && sign.y > at.y, `${kind}: the sign stands in front of its building`);
 }
-assert.ok(!town.props.some(p => p.id.startsWith('sign-') && p.y > 15 * TILE), 'homes have no sign');
+// (the plain signposts that point the way out of town, like the one to the beach, are not building signs)
+assert.ok(!town.props.some(p => p.id.startsWith('sign-') && p.sprite !== 'props/sign.png' && p.y > 15 * TILE), 'homes have no sign');
 
 // Ground: how a tile's pictures are picked from its corners (ground.ts), and the tools that lay roads (area.ts)
 {

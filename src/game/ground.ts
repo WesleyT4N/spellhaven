@@ -5,28 +5,31 @@
 // The art (assets/tiles/, built by scripts/tiles.py) has, for each terrain T that is not grass:
 //   T.png       a 4x4 atlas blending T with grass. Tile index = NW*1 + NE*2 + SW*4 + SE*8 over the corners that
 //               count as T.
-//   T-over.png  the same tiles with the grass cut away, to lay over another terrain (dirt, cobble, water).
+//   T-over.png  the same tiles with the grass cut away, to lay over another terrain (sand, dirt, cobble, water).
 //   T-fill.png  a strip of plain tiles of T. They all join each other, and one is picked per tile by `spotHash`,
 //               so open ground does not repeat. grass-fill.png is the same for grass.
+// shore.png is one more atlas: the sea meeting the beach's sand with no grass between. Its tile index counts the
+// corners that are WATER. shore-waves.png holds the waves that move on it: twelve see-through atlases laid out the
+// same way, one under the other, and `waveLayer` picks the cell for a tile and a moment.
 // The cobbles have one plain tile, all grey, and cobble-stones.png holds each of its stones in cream: which stones
 // of which tile are cream is picked here (`stonesAt`), so the paving has no repeating pattern of cream stones.
 import stoneData from '../../assets/tiles/cobble-stones.json';
-import { cornerAt, spotHash, TILE, type Area, type Terrain } from './area';
+import { cornerAt, spotHash, TERRAINS, TILE, type Area, type Terrain } from './area';
 
 /** One picture to draw for a tile: a 32px cell of a sheet under assets/. Layers are drawn in order. */
 export interface GroundLayer { sheet: string; sx: number; sy: number }
 
 /** How many plain tiles each terrain's fill strip holds (scripts/tiles.py makes them). */
-export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0 };
+export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0, sand: 6 };
 
 /**
  * Which terrain lies on top where two meet in one tile: a later one is laid over an earlier one. Only the lowest
  * terrain in a tile is drawn blended with grass; the others go over it with their grass cut away. Forest floor
  * and planks have no cut-out sheet, which is why they are lowest.
  */
-export const LAYER_ORDER: readonly Terrain[] = ['grass', 'planks', 'forest', 'dirt', 'cobble', 'water'];
+export const LAYER_ORDER: readonly Terrain[] = ['grass', 'planks', 'forest', 'sand', 'dirt', 'cobble', 'water'];
 /** The terrains with a cut-out sheet. */
-const OVER: readonly Terrain[] = ['dirt', 'cobble', 'water'];
+const OVER: readonly Terrain[] = ['sand', 'dirt', 'cobble', 'water'];
 const rank = (t: Terrain): number => LAYER_ORDER.indexOf(t);
 
 const fill = (t: Terrain, tx: number, ty: number): GroundLayer =>
@@ -39,9 +42,34 @@ const cell = (sheet: string, index: number): GroundLayer => ({ sheet, sx: (index
 export const tileCorners = (a: Area, tx: number, ty: number): Terrain[] =>
   [cornerAt(a, tx, ty), cornerAt(a, tx + 1, ty), cornerAt(a, tx, ty + 1), cornerAt(a, tx + 1, ty + 1)];
 
+/**
+ * The shore: a tile whose corners are only sand and water, with both. Its cell in shore.png (and in each frame of
+ * shore-waves.png) counts the corners that are WATER. Null for every other tile.
+ */
+export function shoreCell(a: Area, tx: number, ty: number): number | null {
+  const c = tileCorners(a, tx, ty);
+  if (!c.every(t => t === 'sand' || t === 'water') || !c.includes('sand') || !c.includes('water')) return null;
+  let wet = 0;
+  c.forEach((k, n) => { if (k === 'water') wet |= 1 << n; });
+  return wet;
+}
+
+/** How many frames the waves on the shore have (scripts/tiles.py draws them, one atlas under the other), and how fast they play. */
+export const WAVES = { sheet: 'tiles/shore-waves.png', frames: 12, fps: 5 };
+/** The waves' picture for a shore tile `t` steps in (60 steps are a second): a cell to lay over the tile, or null if it is not a shore tile. */
+export function waveLayer(a: Area, tx: number, ty: number, t: number): GroundLayer | null {
+  const wet = shoreCell(a, tx, ty);
+  if (wet === null) return null;
+  const f = Math.floor(t * WAVES.fps / 60) % WAVES.frames;
+  return { sheet: WAVES.sheet, sx: (wet % 4) * TILE, sy: (f * 4 + Math.floor(wet / 4)) * TILE };
+}
+
 /** The pictures a tile is drawn with, bottom first. */
 export function groundLayers(a: Area, tx: number, ty: number): GroundLayer[] {
   const c = tileCorners(a, tx, ty);
+  // the shore: a tile that is only sand and water has its own picture, with foam along the line
+  const wet = shoreCell(a, tx, ty);
+  if (wet !== null) return [cell('tiles/shore.png', wet)];
   const present = LAYER_ORDER.filter(t => t !== 'grass' && c.includes(t));
   const out: GroundLayer[] = [];
   present.forEach((t, i) => {
@@ -57,6 +85,8 @@ export function groundLayers(a: Area, tx: number, ty: number): GroundLayer[] {
   return out;
 }
 
+const SAND = TERRAINS.indexOf('sand');
+
 /** A small detail lying on the ground. (x, y) is where its middle goes, in map pixels. */
 export interface Decal { sprite: string; x: number; y: number }
 
@@ -67,6 +97,7 @@ const DECALS: Readonly<Partial<Record<Terrain, ReadonlyArray<readonly [string, n
   cobble: [['moss', 0.05]],
   forest: [['leaves', 0.035], ['mushrooms', 0.03], ['twigs', 0.04]],
   water: [['lilypad', 0.05]],
+  sand: [['pebbles', 0.03], ['starfish', 0.015], ['seaweed', 0.02]],  // no loose shells: they would look like something to pick up
 };
 
 /**
@@ -76,6 +107,7 @@ const DECALS: Readonly<Partial<Record<Terrain, ReadonlyArray<readonly [string, n
 export function decalAt(a: Area, tx: number, ty: number): Decal | null {
   const c = tileCorners(a, tx, ty);
   if (c.some(t => t !== c[0])) return null;
+  if (c[0] === 'water' && a.corners.includes(SAND)) return null; // lily pads grow on ponds, not on the sea: an area with a beach has none
   let roll = spotHash(tx, ty, 41 + a.cols);
   for (const [name, share] of DECALS[c[0]] ?? []) {
     if (roll < share) {

@@ -1,6 +1,7 @@
 // Sound: the tables name real files, every event that should make a sound does, footsteps keep time with the
 // walk, the music follows the place and the hour, and choosing sounds never changes the World.
 import assert from 'node:assert/strict';
+import { MONSTERS } from '../src/game/data/monsters';
 import { cornerAt, TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
 import { VILLAGERS } from '../src/game/data/villagers';
@@ -70,6 +71,16 @@ run('rune 2; cast; wait 40; rune 3; cast; wait 40; rune 2; rune 3; cast; wait 60
 assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water'], ['rune-select'], ['cast-charge'], ['spell-earth'],
   ['rune-select'], ['rune-select'], ['cast-charge'], ['spell-heal']]);
 assert.deepEqual(soundsForEvents([{ type: 'actor-hurt', actor: 'mage', amount: 5, hp: 95, tag: 'force', source: 'imp', x: 0, y: 0 }]), ['mage-hurt']);
+// the Shell Crab: its pincers snap as it strikes, and a hit on its shell clinks
+assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'c', row: 'shell-crab', x: 0, y: 0 }]), ['crab-snap']);
+// every monster has an attack sound of its own, heard as it strikes
+{
+  const heard = MONSTERS.map(m => soundsForEvents([{ type: 'monster-strike', actor: 'm', row: m.id, x: 0, y: 0 }]));
+  assert.ok(heard.every(h => h.length === 1), 'one each');
+  assert.equal(new Set(heard.map(h => h[0])).size, MONSTERS.length, 'no two share one');
+}
+assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'i', row: 'bramble-imp', x: 0, y: 0 }]), ['imp-lunge']);
+assert.deepEqual(soundsForEvents([{ type: 'hit-blocked', actor: 'c', tag: 'fire', source: 'mage', x: 0, y: 0 }]), ['shell-block']);
 assert.deepEqual(soundsForEvents([{ type: 'interact', target: { kind: 'tile', tx: 0, ty: 0 }, use: 'board' }]), ['interact']);
 assert.deepEqual(soundsForEvents([{ type: 'area-changed', from: 'town', to: 'forest' }]), ['area-change']);
 assert.deepEqual(soundsForEvents([{ type: 'granted', reward: { gold: 5, items: [{ item: 'herb', count: 1 }] } }]), ['coin', 'pickup']);
