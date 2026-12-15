@@ -43,6 +43,8 @@
   "bell": { "file": "audio/sfx/bell.mp3", "volume": 0.7 },
   "wave-horn": { "file": "audio/sfx/wave-horn.mp3", "volume": 0.7 },
   "omen": { "file": "audio/sfx/omen.mp3", "volume": 0.7 },
+  "upgrade-ordered": { "file": "audio/sfx/upgrade-ordered.mp3", "volume": 0.6 },
+  "upgrade-built": { "file": "audio/sfx/upgrade-built.mp3", "volume": 0.6 },
   "night-won": { "file": "audio/sfx/night-won.mp3", "volume": 0.8 },
   "night-lost": { "file": "audio/sfx/night-lost.mp3", "volume": 0.8 },
   "barrier-rise": { "file": "audio/sfx/barrier-rise.mp3", "volume": 0.7 },

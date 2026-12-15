@@ -46,6 +46,8 @@ export type Act =
   | { kind: 'repair'; repair: string }
   | { kind: 'brew'; recipe: string }
   | { kind: 'collect' }
+  // order a tower upgrade from the smith (upgrades.ts)
+  | { kind: 'order'; upgrade: string }
   | { kind: 'use'; item: string }
   | { kind: 'quick'; slot: number; item: string }
   // put an item on the hotbar, or take it off if it is there; with a slot, put it in that slot (hotbar.ts, placeOnBar)

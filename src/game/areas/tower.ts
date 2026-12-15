@@ -19,6 +19,10 @@ paint(tower, 'planks', 0, 0, COLS, ROWS);
 const prop = (id: string, sprite: string, x: number, y: number, w: number, h: number, footY: number, solid?: Prop['solid'], use?: string): Prop =>
   ({ id, sprite: `props/${sprite}.png`, x, y, w, h, foot: { x: w / 2, y: footY }, solid, use });
 
+/** Something an upgrade adds to the room: standing on its bottom edge, drawn only once the upgrade is built. */
+const built = (upgrade: string, sprite: string, x: number, y: number, w: number, h: number): Prop =>
+  ({ id: `up-${upgrade}`, sprite: `props/upgrade-${sprite}.png`, x, y, w, h, foot: { x: w / 2, y: h - 1 }, upgrade });
+
 /** The round wall as blocks: in each band of the room's height, everything left and right of the circle is solid. */
 function edges(): Prop[] {
   const out: Prop[] = [], BAND = 8, { cx, cy, r } = ROOM;
@@ -48,6 +52,14 @@ tower.props = [
   prop('shelf', 'bookshelf', 188, 84, 48, 64, 62, { halfW: 17, up: 8, down: 2 }),
   // the bed, on the right. Sleeping in it arrives with the day loop
   prop('bed', 'bed', 208, 172, 48, 64, 62, { halfW: 21, up: 50, down: 0 }, 'bed'),
+  // what the tower's upgrades add to the room (data/upgrades.ts): each is drawn only once it is built, and none
+  // blocks the floor, so they stand where there is little walking: the stew pot by the back wall, the still at the bench's end, the crystal by the bed, the rack by the wall on the left, the rune rug
+  // flat on the floor. Spots are placeholders
+  built('pot', 'pot', 158, 84, 26, 45),
+  built('still', 'still', 122, 92, 24, 40),
+  built('crystal', 'crystal', 228, 120, 20, 39),
+  built('rack', 'rack', 80, 204, 42, 42),
+  { id: 'up-door', sprite: 'props/upgrade-rug.png', x: W / 2, y: 132, w: 47, h: 27, foot: { x: 23.5, y: 0 }, upgrade: 'door' },
   // the mat inside the door: flat on the floor, so its ground line is its top edge and anyone on it draws over it
   { id: 'mat', sprite: 'props/doormat.png', x: W / 2, y: H - 40, w: 48, h: 32, foot: { x: 24, y: 0 } },
 ];

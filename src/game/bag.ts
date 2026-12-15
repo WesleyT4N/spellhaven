@@ -15,6 +15,7 @@ import type { GameEvent } from './events';
 import type { Intent } from './intent';
 import { grant } from './progress';
 import { rand } from './rng';
+import { gatherBonus } from './upgrades';
 import type { World } from './world';
 
 export interface BagState {
@@ -89,7 +90,7 @@ export function stepBag(world: World, _intent: Intent, events: GameEvent[]): voi
     const prop = areaOf(here).props.find(p => p.id === id);
     if (!prop?.plant || !ripe(world, here, prop)) continue;
     const row = plantRow(prop.plant);
-    const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1));
+    const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1)) + gatherBonus(world);
     world.areas[here].props[prop.id] = { ...world.areas[here].props[prop.id], [PICKED]: world.time.day };
     grant(world, events, { items: [{ item: row.item, count }] });
     if (here !== HOME) bag.trip[row.item] = (bag.trip[row.item] ?? 0) + count;

@@ -34,6 +34,14 @@ const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind
 /** The tower: five tiles wide and nine tall. It blocks the ground under its walls; the door is in the middle. */
 const tower = prop('tower', 'tower', 16, 11.1, 164, 297, 82, 289, { halfW: 50, up: 44, down: 0 }, 'tower-door');
 
+/**
+ * A piece an upgrade adds to the tower's outside: its top left corner is at (sx, sy) of the tower's own sprite. Its
+ * ground line is just under the tower's, so it is drawn over the tower and under anyone at the door. Never solid:
+ * all of them are on the tower or on ground the tower already blocks.
+ */
+const onTower = (upgrade: string, sprite: string, sx: number, sy: number, w: number, h: number): Prop =>
+  ({ id: `up-${upgrade}`, sprite: `props/upgrade-${sprite}.png`, x: tower.x, y: tower.y + 1, w, h, foot: { x: tower.foot.x - sx, y: tower.foot.y + 1 - sy }, upgrade });
+
 /** Where to stand at the tower's door, in map pixels. */
 export const TOWER_DOOR = { x: tower.x, y: tower.y + 10 };
 
@@ -55,6 +63,10 @@ for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
 hill.props = [
   ...pines,
   tower, signOf('tower', 18, 11.7),
+  // what the tower's upgrades add to its outside (data/upgrades.ts), each drawn only once it is built: a crystal on
+  // the spire, a smoking chimney on the roof, runes on the door's arch, a drying rack and a copper barrel at its foot
+  onTower('crystal', 'crystal-top', 74, -24, 16, 28), onTower('pot', 'chimney', 96, 42, 25, 45), onTower('door', 'door-runes', 62, 221, 42, 46),
+  onTower('rack', 'rack', 12, 249, 42, 42), onTower('still', 'barrel', 130, 251, 22, 40),
   lamp(1, 13.4, 12.8), lamp(2, 20.5, 14.6),
   flowers(1, 13.6, 11.2), flowers(2, 18.5, 11), flowers(3, 12.4, 13.6), flowers(4, 21.4, 12.4), flowers(5, 6.4, 13.6), flowers(6, 11, 16.4),
   bush(1, 12.4, 10.2), bush(2, 19.8, 10), rock(1, 6.2, 17.6), rock(2, 23.5, 5.5), stump(1, 24.5, 19.6), stump(2, 6.5, 8),
