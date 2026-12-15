@@ -54,7 +54,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 
 ## Releases
 
-Run Actions > Release > Run workflow with a version such as `0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). The workflow makes a GitHub Release of that version with three files: the Windows portable `.exe`, the Android APK and the one-file web page of the player build, and notes listing the pull requests merged since the last release. Nothing is signed for a store: on Windows, SmartScreen needs "More info > Run anyway", and Android asks to allow installs from the browser or file manager. The APK uses a throwaway debug key until the play-test key's secrets are set, so for now a newer APK will not install over an older one. The `.exe` has not yet been run on Windows, nor the APK on a phone. Details in [Releases and the apps](docs/ARCHITECTURE.md#releases-and-the-apps).
+Run Actions > Release > Run workflow with a version such as `0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). The workflow makes a GitHub Release of that version with three files: the Windows portable `.exe`, the Android APK and the one-file web page of the player build, and notes listing the pull requests merged since the last release. Nothing is signed for a store: on Windows, SmartScreen needs "More info > Run anyway", and Android asks to allow installs from the browser or file manager. The APK is signed with the play-test key kept in the repository's secrets, so a newer APK installs over an older one and keeps its saves. The `.exe` has not yet been run on Windows, nor the APK on a phone. Details in [Releases and the apps](docs/ARCHITECTURE.md#releases-and-the-apps).
 
 ## Stack
 

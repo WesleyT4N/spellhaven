@@ -2,7 +2,7 @@
 import { H, view, type Ctx } from '../../engine/gfx';
 import { clockText } from '../../game/time';
 import type { UiInput } from '../controls';
-import { drawButtons, drawButtonText, menuInput } from '../menu';
+import { dim, drawButtons, drawButtonText, menuInput } from '../menu';
 import { label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 
@@ -23,8 +23,7 @@ export class SleepOverlay implements Overlay {
   }
 
   draw(c: Ctx): void {
-    c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    c.fillRect(0, 0, view.w, H);
+    dim(c);
     panel(c, 'panel_parchment', this.box());
     drawButtons(c, this.buttons(), this.menu.index);
   }

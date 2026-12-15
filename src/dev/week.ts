@@ -255,7 +255,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       while (!nightOn(w)) bot.step();
       // the night: whoever is nearest the inn's door first
       for (let n = 0; n < 60000 && nightOn(w); n++) {
-        // the night's own monsters, and any other that has come for him; the ones that live at the town's edge are left alone
+        // the night's own monsters, and any other that has come for him
         const foes = bot.foes().filter(f => f.id.startsWith('night:') || dist(m, f) < 90).sort((a, b) => dist(INN_DOOR, a) - dist(INN_DOOR, b));
         if (!foes.length || !alive(m)) {
           // between waves: back to the door, a bite if he needs one

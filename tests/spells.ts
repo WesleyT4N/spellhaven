@@ -51,6 +51,7 @@ assert.deepEqual(eventsOf(events, 'effect-landed').map(e => [e.effect.tag, e.tar
 // fireball: hurts a monster, and a second one kills it and takes it off the map
 w = newWorld();
 w.monsters.calm = true; // the monsters stand still for this one (their own behaviour is in tests/monsters.ts)
+play(w, 'monster bramble-imp 45.5 6.8');
 const imp = w.areas.town.actors.find(a => a.row === 'bramble-imp')!;
 w.mage.x = imp.x - 80; w.mage.y = imp.y;
 events = play(w, 'face east; rune 1; cast; wait 80');
@@ -91,6 +92,7 @@ assert.equal(w.areas.town.actors.find(a => a.id === 'fen')!.hp, 30);
 // the pipeline itself: damage only crosses sides, heal only stays on one, and neither passes the ends of the bar
 w = newWorld();
 const ev: GameEvent[] = [];
+play(w, 'monster lantern-shade 46.5 9.5');
 const shade = w.areas.town.actors.find(a => a.row === 'lantern-shade')!;
 landEffect(w, ev, { tag: 'force', damage: 999 }, { id: 'x', team: 'wild' }, { kind: 'actor', id: shade.id }, 0, 0);
 assert.equal(shade.hp, shade.maxHp, 'a monster does not hurt a monster');

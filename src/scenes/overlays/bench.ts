@@ -1,7 +1,6 @@
 // The alchemy bench's screen. Broken, it shows what mending it costs. Mended, it lists what can be brewed, or shows
 // the brew that is on. The play scene opens it when the mage uses the bench (a finished potion is simply picked up,
 // with no screen). Like the store's, it only asks: the rules in game/alchemy.ts decide. Works by key and by tap.
-import { assetImage } from '../../engine/assets';
 import { H, view, type Ctx } from '../../engine/gfx';
 import { brewLeft, brewProgress, canAfford, canBrew, hasAll } from '../../game/alchemy';
 import { countItem } from '../../game/bag';
@@ -12,10 +11,11 @@ import type { GameEvent } from '../../game/events';
 import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { bar, icon, inRect, kitSprite, label, panel, type Rect } from '../ui';
+import { bar, icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
 import { wrap } from './bag';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
+import { closeHint, dim, listMove, tappedOutside } from '../menu';
 
 /** "3 h", "2 h 10 min", "40 min": a stretch of game time in words. */
 export function timeText(minutes: number): string {
@@ -52,13 +52,12 @@ export class BenchOverlay implements Overlay {
     if (ui.cancel) return 'close';
     const s = this.state();
     if (s === 'empty') {
-      if (ui.up && this.selected > 0) this.selected--;
-      if (ui.down && this.selected < RECIPES.length - 1) this.selected++;
+      this.selected = listMove(ui, this.selected, RECIPES.length);
     }
     if (ui.confirm) { if (s === 'brewing' && !this.world.tower.brew?.ready) return 'close'; this.go(); }
+    if (tappedOutside(ui, this.box())) return 'close';
     if (ui.tap) {
       const tap = ui.tap;
-      if (!inRect(tap, this.box())) return 'close';
       if (s === 'empty') for (let i = 0; i < RECIPES.length; i++) if (inRect(tap, this.rowBox(i))) { if (this.selected === i) this.go(); else this.selected = i; }
       if (s === 'broken' && inRect(tap, this.button())) this.go();
     }
@@ -72,14 +71,10 @@ export class BenchOverlay implements Overlay {
     }
   }
 
-  private itemIcon(c: Ctx, id: string, cx: number, cy: number, scale: number): void {
-    const img = assetImage(kitSprite(itemRow(id)?.icon ?? ''));
-    if (img) c.drawImage(img, Math.round(cx - img.width * scale / 2), Math.round(cy - img.height * scale / 2), img.width * scale, img.height * scale);
-  }
+  private itemIcon(c: Ctx, id: string, cx: number, cy: number, scale: number): void { iconCentred(c, itemRow(id)?.icon ?? '', cx, cy, scale); }
 
   draw(c: Ctx): void {
-    c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    c.fillRect(0, 0, view.w, H);
+    dim(c);
     const b = this.box(), n = this.inner(), s = this.state(), w = this.world;
     panel(c, 'panel_wood', b);
     panel(c, 'panel_parchment_flat', n);
@@ -107,7 +102,7 @@ export class BenchOverlay implements Overlay {
   drawText(c: Ctx): void {
     const b = this.box(), n = this.inner(), s = this.state(), w = this.world;
     label(c, 'Alchemy bench', b.x + 14, b.y + 22, { size: 24, color: 'cream', outline: true });
-    label(c, 'Esc: leave', b.x + b.w - 14, b.y + 20, { align: 'right', color: 'cream', outline: true });
+    label(c, closeHint(undefined, 'leave'), b.x + b.w - 14, b.y + 20, { align: 'right', color: 'cream', outline: true });
     if (s === 'broken') {
       const row = repairRow('bench')!;
       c.font = '16px "Jersey 10", monospace';

@@ -118,12 +118,9 @@ town.exits = [
   { id: 'to-hill', x0: 0, y0: 8 * TILE, x1: 14, y1: 10 * TILE, to: 'hill', at: { x: 30.5 * TILE, y: 16 * TILE }, dir: 'west' },
 ];
 
-// placeholder monster spawns at the forest edge. Once beaten these stay gone: the road he cleared stays clear
-town.spawns = [
-  { id: 'edge-1', x: 43 * TILE, y: 6 * TILE, monster: 'capling' },
-  { id: 'edge-2', x: 45.5 * TILE, y: 6.8 * TILE, monster: 'bramble-imp' },
-  { id: 'edge-3', x: 46.5 * TILE, y: 9.5 * TILE, monster: 'lantern-shade' },
-];
+// No monster lives in the town: by day it is safe. The only ones ever here are the night's, which the defense
+// night walks in from the gates and takes off the map again (see ../defense/night.ts).
+town.spawns = [];
 
 /** On the square, south-west of the well. */
 town.start = { x: 22 * TILE, y: 16 * TILE };

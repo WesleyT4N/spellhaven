@@ -9,11 +9,13 @@ import { forest } from '../src/game/areas/forest';
 import { town } from '../src/game/areas/town';
 import { MONSTERS, monsterRow } from '../src/game/data/monsters';
 import { eventsOf, type GameEvent } from '../src/game/events';
-import { HIT_FEEL, isDown, liveSteps, tierOf } from '../src/game/hitFeel';
-import { IDLE } from '../src/game/intent';
-import { MONSTER, spawnMonster } from '../src/game/monsters';
+import { dropFlights } from '../src/game/flights';
+import { HIT_FEEL, isDown, knockOut, liveSteps, settle, stepHitPause, tierOf } from '../src/game/hitFeel';
+import { IDLE, type Intent } from '../src/game/intent';
+import { MONSTER, removeMonsters, spawnMonster } from '../src/game/monsters';
 import { aimShot, SHOT_PAD } from '../src/game/spells';
-import { actorsHere, newWorld, stepWorld, type World } from '../src/game/world';
+import { loadSave, saveText } from '../src/game/save';
+import { actorsHere, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);
 /** An open stretch of grass along the town's north side, clear of props for 400 pixels east and west. */
@@ -31,11 +33,15 @@ function duel(row: string, dx: number, seed = 1): { w: World; foe: Actor } {
 }
 const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
 
-// a new world: every spawn point's monster is there, idle, with a brain that remembers its home
+// a new world: every spawn point's monster is there, idle, with a brain that remembers its home. They are all in
+// the forest: the town has no spawn point that names a monster, and nobody but villagers stands in it
 {
   const w = newWorld();
-  const monsters = w.areas.town.actors.filter(a => a.kind === 'monster');
-  assert.deepEqual(monsters.map(a => a.row).sort(), MONSTERS.map(m => m.id).sort());
+  assert.ok(!town.spawns.some(s => s.monster), 'no monster lives in the town');
+  assert.deepEqual(w.areas.town.actors.filter(a => a.kind === 'monster'), []);
+  assert.ok(Object.values(w.monsters.brains).every(b => b.area === 'forest'));
+  const monsters = w.areas.forest.actors.filter(a => a.kind === 'monster');
+  assert.deepEqual([...new Set(monsters.map(a => a.row))].sort(), MONSTERS.map(m => m.id).sort());
   for (const a of monsters) {
     assert.equal(a.state, 'idle');
     assert.deepEqual(w.monsters.brains[a.id].home, { x: a.x, y: a.y });
@@ -450,17 +456,57 @@ function fireballLands(w: World): GameEvent[] {
   play(w, 'wait 2');
   assert.equal(w.mage.lock, null);
 }
-// the forest stays wild: a monster beaten there is back the next morning; one beaten at the town's edge stays gone
+// every kind of press made while a hit pause holds the world comes out again on the first step that plays. The
+// record is keyed by Intent's own fields, so a new kind of press has to be added here (and kept in stepHitPause)
+{
+  const PRESSES: Record<Exclude<keyof Intent, 'x' | 'y'>, Partial<Intent>> = {
+    cast: { cast: true }, dodge: { dodge: true }, lock: { lock: true }, interact: { interact: true }, rune: { rune: 2 }, quick: { quick: 1 }, saved: { saved: true },
+    clear: { clear: true }, sleep: { sleep: true }, act: { act: { kind: 'lift' } }, hold: { hold: 3 }, cycle: { cycle: -1 }, take: { take: 'wick-lantern' },
+  };
+  for (const [name, press] of Object.entries(PRESSES)) {
+    const w = newWorld(1);
+    w.monsters.feel.stop = 2;
+    assert.equal(stepHitPause(w, { ...IDLE, ...press }, []), null, 'the world is held');
+    assert.equal(stepHitPause(w, IDLE, []), null);
+    const live = stepHitPause(w, IDLE, []);
+    assert.ok(live, 'it plays again');
+    for (const [k, v] of Object.entries(press)) assert.deepEqual((live as unknown as Record<string, unknown>)[k], v, `${name} is kept through a hit pause`);
+    assert.deepEqual(stepHitPause(w, IDLE, []), IDLE, `${name} is played once`);
+  }
+}
+
+// knockOut and settle are the only ways another system touches the knockout; removeMonsters takes the brain too
+{
+  const { w, foe } = duel(MONSTERS[0].id, 60);
+  knockOut(w, 7);
+  assert.deepEqual([isDown(w), w.monsters.feel.down, w.monsters.feel.downFor], [true, 7, 7]);
+  w.monsters.feel.stop = 3; w.monsters.feel.slow = 5;
+  settle(w);
+  assert.deepEqual([isDown(w), w.monsters.feel.stop, w.monsters.feel.slow], [false, 0, 0]);
+  const list = w.areas.town.actors;
+  assert.deepEqual(removeMonsters(w, 'town', a => a.id === foe.id), [foe]);
+  assert.ok(list === w.areas.town.actors && !list.includes(foe) && !(foe.id in w.monsters.brains), 'gone from the same list, with its brain');
+}
+
+// whatever takes the mage elsewhere leaves everything in the air behind: shots and globs alike
+{
+  const fly = (w: World): void => { w.spells.shots = [{} as World['spells']['shots'][number]]; w.monsters.spits = [{} as World['monsters']['spits'][number]]; };
+  const w = newWorld(1);
+  fly(w); dropFlights(w);
+  assert.deepEqual([w.spells.shots.length, w.monsters.spits.length], [0, 0]);
+  fly(w); play(w, 'area forest');
+  assert.deepEqual([w.mage.area, w.spells.shots.length, w.monsters.spits.length], ['forest', 0, 0], 'the script\'s area command');
+}
+// the forest stays wild: a monster beaten there is back the next morning, and the morning puts none in the town
 {
   const w = newWorld(4);
   const ids = (area: string): string[] => w.areas[area].actors.filter(a => a.kind === 'monster').map(a => a.id).sort();
-  const forestAll = ids('forest'), townAll = ids('town');
-  assert.ok(forestAll.length >= 3 && townAll.length >= 1);
-  assert.ok(forest.spawns.every(s => s.returns) && town.spawns.every(s => !s.returns));
+  const forestAll = ids('forest');
+  assert.ok(forestAll.length >= 3);
+  assert.ok(forest.spawns.every(s => s.returns));
   w.areas.forest.actors = w.areas.forest.actors.filter(a => a.id !== 'forest:far-1' && a.id !== 'forest:grove-1');
   const hurt = w.areas.forest.actors.find(a => a.id === 'forest:far-3')!;
   hurt.hp = 7;
-  w.areas.town.actors = w.areas.town.actors.filter(a => a.id !== 'town:edge-2');
   play(w, 'wait 30');
   assert.equal(ids('forest').length, forestAll.length - 2, 'nothing comes back during the day');
   const events = play(w, 'clock 0:59; wait 70');
@@ -472,7 +518,28 @@ function fireballLands(w: World): GameEvent[] {
   assert.deepEqual(w.monsters.brains[back.id].home, { x: spot.x, y: spot.y });
   assert.equal(w.areas.forest.actors.filter(a => a.id === 'forest:far-3').length, 1, 'one that was never beaten is not doubled');
   assert.equal(hurt.hp, 7, 'nor healed');
-  assert.deepEqual(ids('town'), townAll.filter(id => id !== 'town:edge-2'), 'the road he cleared stays clear');
+  assert.deepEqual(ids('town'), [], 'and the town is still empty of them');
   JSON.stringify(w);
+}
+// a save from when three monsters lived at the town's forest edge: they are gone when it loads, with their brains;
+// the forest's are untouched, and so are a night's own monsters in a save made in the middle of one
+{
+  const old = JSON.parse(saveText(newWorld(3)));
+  const lodger = (id: string, row: string, x: number, y: number): void => {
+    const w = newWorld(3), a = spawnMonster(w, 'town', row, id, x, y);
+    old.world.areas.town.actors.push(JSON.parse(JSON.stringify(a)));
+    old.world.monsters.brains[id] = JSON.parse(JSON.stringify(w.monsters.brains[id]));
+  };
+  lodger('town:edge-1', 'capling', 43 * 32, 6 * 32);
+  lodger('town:edge-3', 'lantern-shade', 46.5 * 32, 9.5 * 32);
+  lodger('night:4', 'bramble-imp', 40 * 32, 12 * 32);
+  old.world.version = old.version = 8;
+  const w = loadSave(JSON.stringify(old))!;
+  assert.ok(w, 'a version 8 save still loads');
+  assert.equal(w.version, WORLD_VERSION);
+  assert.deepEqual(w.areas.town.actors.filter(a => a.kind === 'monster').map(a => a.id), ['night:4']);
+  assert.deepEqual(Object.keys(w.monsters.brains).filter(id => !id.startsWith('forest:')), ['night:4']);
+  assert.deepEqual(w.areas.forest.actors, newWorld(3).areas.forest.actors);
+  assert.equal(w.areas.town.actors.filter(a => a.kind === 'villager').length, 5);
 }
 console.log('monsters ok');

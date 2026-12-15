@@ -10,6 +10,7 @@ import { canStand } from './area';
 import { areaOf } from './areas';
 import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
+import { dropFlights } from './flights';
 import type { Intent } from './intent';
 import { nightAhead } from './defense';
 import { REACH, REACH_RADIUS, type World } from './world';
@@ -114,7 +115,7 @@ export function endDay(world: World, events: GameEvent[], reason: 'slept' | 'pas
   m.vx = 0; m.vy = 0; m.dodgeCd = 0; m.castQueued = false; m.using = null; m.regen = 0;
   m.hp = m.maxHp;
   m.mana = t.late ? Math.floor(m.maxMana / 2) : m.maxMana;
-  world.spells.shots = [];
+  dropFlights(world);
   if (from !== HOME_AREA) events.push({ type: 'area-changed', from, to: HOME_AREA });
   events.push({ type: 'day-started', day: t.day, late: t.late });
 }

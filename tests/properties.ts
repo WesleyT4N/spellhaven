@@ -30,7 +30,7 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
-import { HIT_FEEL, liveSteps, tierOf } from '../src/game/hitFeel';
+import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
 import { monsterRow, MONSTERS } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
@@ -193,14 +193,17 @@ function playSound(w: World, steps: Intent[]): void {
 /** The table row of a living monster by actor id, if it is one. */
 const rowOf = (w: World, id: string) => { const a = stateHere(w).actors.find(o => o.id === id && o.kind === 'monster'); return a ? monsterRow(a.row) : undefined; };
 
-/** A new world with the mage moved next to the monsters at the forest edge, so a random session is a fight. */
+/** Where the fight worlds stand one of each monster: open ground by the town's east road. (Put there by the tests: no monster lives in the town.) */
+const FIGHT_SPOTS = [{ row: 'capling', x: 43 * 32, y: 6 * 32 }, { row: 'bramble-imp', x: 45.5 * 32, y: 6.8 * 32 }, { row: 'lantern-shade', x: 46.5 * 32, y: 9.5 * 32 }];
+/** A new world with three monsters by the east road and the mage moved next to them, so a random session is a fight. */
 function fightWorld(s: number, near: { x: number; y: number }): World {
   const w = newWorld(s);
+  FIGHT_SPOTS.forEach((f, i) => spawnMonster(w, 'town', f.row, `fight:${i + 1}`, f.x, f.y));
   w.mage.x = near.x; w.mage.y = near.y;
   return w;
 }
-/** A standable point within reach of the placeholder monsters, and not on top of one. */
-const nearMonsters = standableIn(36 * 32, 2 * 32, 47 * 32, 14 * 32).filter(p => canStand(town, p.x, p.y, WALKER_FEET, newWorld().areas.town.actors));
+/** A standable point within reach of the fight worlds' monsters, and not on top of one. */
+const nearMonsters = standableIn(36 * 32, 2 * 32, 47 * 32, 14 * 32).filter(p => canStand(town, p.x, p.y, WALKER_FEET, fightWorld(1, { x: 0, y: 0 }).areas.town.actors));
 
 check('whatever the player presses, the world stays sound', fc.tuple(seed, session), ([s, steps]) => playSound(newWorld(s), steps));
 
@@ -1274,6 +1277,7 @@ check('a defense night always ends: by 1 AM it is the next morning, the mage is 
       const inn = innHealth(w);
       if (inn) { sawDoor = true; assert.ok(inn.hp >= 0 && inn.hp <= inn.max); }
       if (nightOn(w)) assert.equal(w.mage.area, 'town', 'nobody leaves the town on the night');
+      else assert.ok(!w.areas.town.actors.some(a => a.kind === 'monster'), 'outside the night, no monster is in the town');
       for (const e of eventsOf(events, 'night-ended')) { assert.equal(ended, null, 'the night is decided once'); ended = e; }
       for (const e of eventsOf(events, 'day-ended')) {
         morning = true;
@@ -1296,6 +1300,40 @@ check('a defense night always ends: by 1 AM it is the next morning, the mage is 
     if (ended!.result === 'won') assert.deepEqual([ended!.died, ended!.hurt, ended!.lostGold], [[], [], 0]);
     assert.deepEqual(JSON.parse(JSON.stringify(w)), w, 'and it all saves');
   }, Math.max(8, Math.round(RUNS / 10)));
+
+// the town is safe by day: whatever the day, the hour and the presses, a monster is in the town only while a defense
+// night is on, and those are the night's own. A new game and a plain world alike, through the morning after.
+check('no monster is ever in the town outside a defense night, and on one only the night\'s own',
+  fc.tuple(seed, fc.boolean(), fc.integer({ min: 1, max: 9 }), clock, session), ([s, guided, day, c, steps]) => {
+    const w = guided ? newGame(s) : newWorld(s);
+    const sound = (): void => {
+      const monsters = w.areas.town.actors.filter(a => a.kind === 'monster');
+      if (!nightOn(w)) assert.deepEqual(monsters.map(a => a.id), [], `day ${w.time.day}, ${w.time.minutes} minutes`);
+      else assert.ok(monsters.every(a => a.id.startsWith('night:')));
+      assert.ok(Object.values(w.monsters.brains).every(b => b.area !== 'town' || nightOn(w)));
+    };
+    sound();
+    w.time.day = day; w.time.minutes = c.minutes; w.time.tick = c.tick;
+    for (const i of steps) { stepWorld(w, i); sound(); }
+    // then on, pressing nothing, past the next morning (through the night, if this is a defense day)
+    const from = w.time.day;
+    for (let n = 0; n < (DAY_END - DAY_START + 2) * STEPS_PER_MINUTE * 3 && w.time.day === from; n++) { stepWorld(w, IDLE); sound(); }
+    assert.ok(w.time.day > from);
+    for (let n = 0; n < 200; n++) { stepWorld(w, IDLE); sound(); }
+  }, Math.max(8, Math.round(RUNS / 10)));
+
+// stream E, hit pauses: whatever is pressed while the world stands still is played on the first step that moves, and only once
+const press: fc.Arbitrary<Partial<Intent>> = fc.oneof(
+  fc.constant({ cast: true }), fc.constant({ dodge: true }), fc.constant({ lock: true }), fc.constant({ interact: true }), fc.constant({ saved: true }), fc.constant({ sleep: true }),
+  fc.constant({ clear: true }), fc.integer({ min: 0, max: 1 }).map(quick => ({ quick })), fc.integer({ min: 0, max: BAR_SLOTS - 1 }).map(hold => ({ hold })),
+  fc.constantFrom(1 as const, -1 as const).map(cycle => ({ cycle })), fc.constant({ take: 'a-request' }), fc.constant({ act: { kind: 'lift' } as Act }));
+check('no press is lost in a hit pause: it is played once the world moves, and once only', fc.tuple(fc.integer({ min: 1, max: 12 }), fc.nat(11), press), ([stop, at, p]) => {
+  const w = newWorld(1), when = at % stop;
+  w.monsters.feel.stop = stop;
+  for (let i = 0; i < stop; i++) assert.equal(stepHitPause(w, i === when ? { ...IDLE, ...p } : IDLE, []), null, 'held');
+  assert.deepEqual(stepHitPause(w, IDLE, []), { ...IDLE, ...p }, 'played');
+  assert.deepEqual(stepHitPause(w, IDLE, []), IDLE, 'once');
+});
 
 // --- the story (stream K) ----------------------------------------------------------------------------------------
 

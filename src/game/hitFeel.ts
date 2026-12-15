@@ -45,7 +45,7 @@ export interface HitFeelState {
    * Presses made while the world stood still, played once it moves again. Runes are kept in the order pressed and
    * handed on one a step, since a step reads one rune; a kept cast waits for the last of them.
    */
-  held: Pick<Intent, 'cast' | 'dodge' | 'lock' | 'interact' | 'quick' | 'saved' | 'take' | 'clear'> & { runes: number[]; act: Intent['act'] | null };
+  held: Omit<Intent, 'x' | 'y' | 'rune' | 'act'> & { runes: number[]; act: Intent['act'] | null };
   /** Steps until the knocked-out mage wakes; 0 while he is up. */
   down: number;
   /** How long this knockout lasts in all (the defense night makes it longer). Missing in older saves: HIT_FEEL.down then. */
@@ -60,6 +60,10 @@ const feel = (world: World): HitFeelState => world.monsters.feel;
 export const liveSteps = (world: World): number => world.step - feel(world).frozen;
 /** Is the mage knocked out? */
 export const isDown = (world: World): boolean => feel(world).down > 0;
+/** The mage lies knocked out for this many steps from now (stepHitPause counts them down and wakes him). */
+export function knockOut(world: World, steps: number): void { const f = feel(world); f.down = steps; f.downFor = steps; }
+/** End any hit pause, slow motion and knockout at once, without waking him (the morning after a defense night does). */
+export function settle(world: World): void { const f = feel(world); f.down = 0; f.slow = 0; f.stop = 0; }
 
 /** The tier of a hit that took `amount` HP. A kill is always big; `finishing` (the last monster, the mage) tops it. */
 export function tierOf(amount: number, died: boolean, finishing: boolean): Tier {
@@ -92,6 +96,9 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
     h.quick = intent.quick ?? h.quick;
     h.act = intent.act ?? h.act;
     if (intent.take) h.take = intent.take;
+    if (intent.hold !== undefined) { h.hold = intent.hold; delete h.cycle; }
+    else if (intent.cycle) h.cycle = intent.cycle;
+    if (intent.sleep) h.sleep = true;
     if (intent.clear) { h.clear = true; h.runes = []; }
     return null;
   }
@@ -104,6 +111,8 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
   if (act) live.act = act;
   if (h.take && !live.take) live.take = h.take;
   if (h.clear) live.clear = true;
+  if (live.hold === undefined && !live.cycle) { if (h.hold !== undefined) live.hold = h.hold; else if (h.cycle) live.cycle = h.cycle; }
+  if (h.sleep) live.sleep = true;
   f.held = { ...noPress(), runes: h.runes, cast: more && (intent.cast || h.cast) };
   if (f.down > 0) {
     if (--f.down === 0) wake(world, events);
@@ -150,7 +159,7 @@ export function noteHits(world: World, events: GameEvent[], lastFoe: (id: string
   if (m.hp <= 0 && f.down === 0) {
     // knocked out: whatever he was doing stops, and he lies there until stepHitPause wakes him
     m.state = 'idle'; m.t = 0; m.casting = null; m.using = null; m.castQueued = false; m.vx = 0; m.vy = 0; m.invuln = 0; m.lock = null;
-    f.down = HIT_FEEL.down; f.downFor = HIT_FEEL.down;
+    knockOut(world, HIT_FEEL.down);
     events.push({ type: 'mage-down', x: m.x, y: m.y });
   }
   return hits;

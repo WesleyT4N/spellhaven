@@ -132,7 +132,7 @@ assert.equal(w.spells.shots.length, 0);
 // a gust shoves a monster away from the mage and does not move a villager
 w = newWorld();
 w.monsters.calm = true; // the monsters stand still for this: it is about the shove alone
-play(w, 'xp 999; wait 1');
+play(w, 'xp 999; monster bramble-imp 45.5 6.8; wait 1');
 const imp = w.areas.town.actors.find(a => a.row === 'bramble-imp')!;
 w.mage.x = imp.x - 30; w.mage.y = imp.y;
 const impX = imp.x;

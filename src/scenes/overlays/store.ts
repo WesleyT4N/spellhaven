@@ -1,7 +1,6 @@
 // The general store's screen: a shelf to buy from and the bag to sell from. The play scene opens it when the mage
 // uses the stall. It only asks: each trade is an `Act` handed to the play scene, which steps the World with it, and
 // the rules in game/store.ts decide. What came of it comes back through onEvents. Works by key and by tap.
-import { assetImage } from '../../engine/assets';
 import { H, view, type Ctx } from '../../engine/gfx';
 import { countItem } from '../../game/bag';
 import type { ItemRow } from '../../game/data/items';
@@ -10,10 +9,11 @@ import type { Act } from '../../game/intent';
 import { sellable, stock } from '../../game/store';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { icon, inRect, kitSprite, label, panel, type Rect } from '../ui';
+import { icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
 import { wrap } from './bag';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
+import { closeHint, dim, listMove, tappedOutside } from '../menu';
 
 const ROW_H = 24, ROWS = 7, LIST_W = 214, SIDE_W = 160, PAD = 10;
 
@@ -59,12 +59,11 @@ export class StoreOverlay implements Overlay {
     if (ui.left) this.setTab('buy');
     if (ui.right) this.setTab('sell');
     const n = this.rows().length;
-    if (ui.up && this.selected > 0) this.selected--;
-    if (ui.down && this.selected < n - 1) this.selected++;
+    this.selected = listMove(ui, this.selected, n);
     if (ui.confirm) this.trade();
+    if (tappedOutside(ui, this.box())) return 'close';
     if (ui.tap) {
       const tap = ui.tap;
-      if (!inRect(tap, this.box())) return 'close';
       if (inRect(tap, this.tabBox(0))) this.setTab('buy');
       else if (inRect(tap, this.tabBox(1))) this.setTab('sell');
       else if (inRect(tap, this.button())) this.trade();
@@ -83,14 +82,8 @@ export class StoreOverlay implements Overlay {
     this.selected = Math.max(0, Math.min(this.selected, this.rows().length - 1));
   }
 
-  private itemIcon(c: Ctx, row: ItemRow, cx: number, cy: number, scale: number): void {
-    const img = assetImage(kitSprite(row.icon));
-    if (img) c.drawImage(img, Math.round(cx - img.width * scale / 2), Math.round(cy - img.height * scale / 2), img.width * scale, img.height * scale);
-  }
-
   draw(c: Ctx): void {
-    c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    c.fillRect(0, 0, view.w, H);
+    dim(c);
     const b = this.box(), side = this.sideBox(), rows = this.rows();
     panel(c, 'panel_wood', b);
     panel(c, this.tab === 'buy' ? 'button_primary' : 'button_secondary', this.tabBox(0));
@@ -101,13 +94,13 @@ export class StoreOverlay implements Overlay {
     rows.slice(0, ROWS).forEach((row, i) => {
       const r = this.rowBox(i);
       if (i === this.selected) panel(c, 'select_ring_30', { x: r.x - 1, y: r.y, w: r.w + 2, h: r.h });
-      this.itemIcon(c, row, r.x + 14, r.y + ROW_H / 2, 1);
+      iconCentred(c, row.icon, r.x + 14, r.y + ROW_H / 2, 1);
       icon(c, 'icon_coin', r.x + r.w - 44, r.y + 9);
     });
     const chosen = rows[this.selected];
     if (chosen) {
       panel(c, 'slot_42', { x: side.x + 10, y: side.y + 10, w: 42, h: 42 });
-      this.itemIcon(c, chosen, side.x + 31, side.y + 31, 2);
+      iconCentred(c, chosen.icon, side.x + 31, side.y + 31, 2);
       panel(c, 'button_primary', this.button());
     }
   }
@@ -116,7 +109,7 @@ export class StoreOverlay implements Overlay {
     const b = this.box(), side = this.sideBox(), rows = this.rows(), w = this.world;
     label(c, 'General store', b.x + PAD + 4, b.y + 22, { size: 24, color: 'cream', outline: true });
     label(c, String(w.progress.gold), b.x + b.w - PAD - 48, b.y + 20, { color: 'cream', outline: true });
-    label(c, 'Esc: leave', b.x + b.w - PAD - 4, b.y + 44, { align: 'right', color: 'cream', outline: true });
+    label(c, closeHint(undefined, 'leave'), b.x + b.w - PAD - 4, b.y + 44, { align: 'right', color: 'cream', outline: true });
     (['Buy', 'Sell'] as const).forEach((name, i) => { const t = this.tabBox(i); label(c, name, t.x + t.w / 2, t.y + 15, { align: 'center', color: 'cream' }); });
     rows.slice(0, ROWS).forEach((row, i) => {
       const r = this.rowBox(i), have = countItem(w.bag, row.id);

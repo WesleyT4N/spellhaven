@@ -1,0 +1,176 @@
+// How the monsters of the night find the inn: a flow field over the town (every walkable half-tile's distance to
+// the inn's door, counting a raised barrier as a long detour), and marchOn, which monsters.ts asks where to go.
+// Fields are worked out from the World and never saved.
+import { alive, type Actor } from '../actors';
+import { areaH, areaW, canStand } from '../area';
+import { DOORS } from '../areas/town';
+import type { MonsterRow } from '../data/monsters';
+import type { World } from '../world';
+import { DEFENSE, feetDist, INN_DOOR, isDefenseActor, MONSTER_FEET, town, townActors } from './state';
+
+/** The field's cells are half-tiles. */
+const CELL = 16;
+interface Field {
+  cols: number; rows: number;
+  /** Walking distance to the inn's door from each cell, in cells; Infinity where nobody can stand. */
+  dist: Float64Array;
+  /** 0 open ground, 1 never walkable, 2 covered by a raised barrier. */
+  kind: Uint8Array;
+}
+/** Fields by the barriers standing. They are worked out from the World and never saved. */
+const fields = new Map<string, Field>();
+let ground: Uint8Array | null = null;
+
+export const raisedBarriers = (world: World): Actor[] => townActors(world).filter(a => isDefenseActor(a) && a.id !== INN_DOOR.id && alive(a));
+
+function fieldFor(world: World): Field {
+  const walls = raisedBarriers(world);
+  const key = walls.map(a => `${a.x},${a.y},${a.feet.halfW}`).sort().join(' ');
+  let f = fields.get(key);
+  if (!f) {
+    if (fields.size > 32) fields.clear();
+    f = buildField(walls);
+    fields.set(key, f);
+  }
+  return f;
+}
+
+function buildField(walls: readonly Actor[]): Field {
+  const area = town(), cols = Math.ceil(areaW(area) / CELL), rows = Math.ceil(areaH(area) / CELL);
+  if (!ground) {
+    ground = new Uint8Array(cols * rows);
+    for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+      if (!canStand(area, (cx + 0.5) * CELL, (cy + 0.5) * CELL, MONSTER_FEET)) ground[cy * cols + cx] = 1;
+    }
+  }
+  const kind = ground.slice();
+  for (const w of walls) for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+    const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, i = cy * cols + cx;
+    if (!kind[i] && Math.abs(x - w.x) < w.feet.halfW + MONSTER_FEET.halfW && Math.abs(y - w.y) < w.feet.halfD + MONSTER_FEET.halfD) kind[i] = 2;
+  }
+  const dist = new Float64Array(cols * rows).fill(Infinity);
+  // Dijkstra outward from the doorstep, over eight neighbours, never cutting a corner
+  const start = Math.floor(DOORS.inn.y / CELL) * cols + Math.floor(DOORS.inn.x / CELL);
+  const heap: Array<[number, number]> = [[0, start]];
+  dist[start] = 0;
+  const push = (d: number, i: number): void => {
+    let k = heap.push([d, i]) - 1;
+    while (k > 0) { const up = (k - 1) >> 1; if (heap[up][0] <= d) break; [heap[k], heap[up]] = [heap[up], heap[k]]; k = up; }
+  };
+  const pop = (): [number, number] => {
+    const top = heap[0], last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      for (let k = 0; ;) {
+        const l = k * 2 + 1, r = l + 1;
+        let m = k;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === k) break;
+        [heap[k], heap[m]] = [heap[m], heap[k]]; k = m;
+      }
+    }
+    return top;
+  };
+  while (heap.length) {
+    const [d, i] = pop();
+    if (d > dist[i]) continue;
+    const cx = i % cols, cy = Math.floor(i / cols);
+    for (const [dx, dy] of NEAR) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      const n = ny * cols + nx;
+      if (kind[n] === 1 || (dx && dy && (kind[cy * cols + nx] === 1 || kind[ny * cols + cx] === 1))) continue;
+      // walking out of a barrier's cell toward the door is what costs: the price of breaking it
+      const nd = d + (dx && dy ? Math.SQRT2 : 1) + (kind[i] === 2 ? DEFENSE.barrierCost : 0);
+      if (nd < dist[n]) { dist[n] = nd; push(nd, n); }
+    }
+  }
+  return { cols, rows, dist, kind };
+}
+const NEAR: ReadonlyArray<readonly [number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+/** The next half-tile on the way to the inn's door from a point, and whether a barrier stands on it. Null at the door, or where there is no way. */
+export function wayToInn(world: World, x: number, y: number): { x: number; y: number; barrier: boolean } | null {
+  const f = fieldFor(world), cx = Math.max(0, Math.min(f.cols - 1, Math.floor(x / CELL))), cy = Math.max(0, Math.min(f.rows - 1, Math.floor(y / CELL)));
+  let best = -1, bestD = f.dist[cy * f.cols + cx];
+  if (bestD === Infinity) {
+    // standing where the field has no cell (tight against a wall, between two cells): make for the nearest cell that has a way
+    const near = cellNear(f, x, y);
+    return near < 0 ? null : { x: (near % f.cols + 0.5) * CELL, y: (Math.floor(near / f.cols) + 0.5) * CELL, barrier: f.kind[near] === 2 };
+  }
+  for (const [dx, dy] of NEAR) {
+    const nx = cx + dx, ny = cy + dy;
+    if (nx < 0 || ny < 0 || nx >= f.cols || ny >= f.rows) continue;
+    const n = ny * f.cols + nx;
+    if (f.kind[n] === 1 || (dx && dy && (f.kind[cy * f.cols + nx] === 1 || f.kind[ny * f.cols + cx] === 1))) continue;
+    if (f.dist[n] < bestD) { bestD = f.dist[n]; best = n; }
+  }
+  if (best < 0) return null;
+  return { x: (best % f.cols + 0.5) * CELL, y: (Math.floor(best / f.cols) + 0.5) * CELL, barrier: f.kind[best] === 2 };
+}
+
+/** Walking distance from a point to the inn's door, in pixels (Infinity if there is no way). For tests and the dev tools. */
+export function distToInn(world: World, x: number, y: number): number {
+  const f = fieldFor(world), cx = Math.max(0, Math.min(f.cols - 1, Math.floor(x / CELL))), cy = Math.max(0, Math.min(f.rows - 1, Math.floor(y / CELL)));
+  const here = f.dist[cy * f.cols + cx];
+  if (here < Infinity) return here * CELL;
+  const near = cellNear(f, x, y);
+  return near < 0 ? Infinity : f.dist[near] * CELL + Math.hypot((near % f.cols + 0.5) * CELL - x, (Math.floor(near / f.cols) + 0.5) * CELL - y);
+}
+
+/** The cell with a way to the inn whose middle is nearest a point, looking a few cells round it; -1 if there is none. */
+function cellNear(f: Field, x: number, y: number): number {
+  const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+  let best = -1, bestD = Infinity;
+  for (let ny = cy - 3; ny <= cy + 3; ny++) for (let nx = cx - 3; nx <= cx + 3; nx++) {
+    if (nx < 0 || ny < 0 || nx >= f.cols || ny >= f.rows || f.dist[ny * f.cols + nx] === Infinity) continue;
+    const d = Math.hypot((nx + 0.5) * CELL - x, (ny + 0.5) * CELL - y);
+    if (d < bestD) { bestD = d; best = ny * f.cols + nx; }
+  }
+  return best;
+}
+
+/** Whether the straight line between two points runs through a barrier's ground. */
+export function crosses(from: { x: number; y: number }, to: { x: number; y: number }, wall: Actor): boolean {
+  // the part of the line inside the wall's box on each axis (0 at `from`, 1 at `to`); the line crosses if the two parts overlap
+  let t0 = 0, t1 = 1;
+  for (const [p, d, half] of [[from.x - wall.x, to.x - from.x, wall.feet.halfW], [from.y - wall.y, to.y - from.y, wall.feet.halfD]] as const) {
+    if (Math.abs(d) < 1e-9) { if (Math.abs(p) >= half) return false; continue; }
+    const a = (-half - p) / d, b = (half - p) / d;
+    t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/** How close to the inn's door (or a barrier) each kind of monster starts its attack on it, in pixels. */
+const siegeReach = (row: MonsterRow): number => row.behavior === 'chaser' ? 52 : row.behavior === 'brute' ? 44 : row.range;
+
+/**
+ * What a monster of the night does when it has nobody to fight: who to go for (and from how far it can start its
+ * attack), or the next spot to walk to. Somebody close by comes first, then the inn's door once it is in reach,
+ * then the way there, and a barrier standing on that way gets broken. monsters.ts calls this for a Brain with `march`.
+ */
+export function marchOn(world: World, a: Actor, row: MonsterRow, blind: boolean): { foe: Actor; reach?: number } | { to: { x: number; y: number } } | null {
+  const others = [world.mage, ...townActors(world)];
+  if (!blind) {
+    const walls = raisedBarriers(world);
+    let best: Actor | null = null, bestD = row.notice * DEFENSE.notice;
+    for (const o of others) {
+      const d = Math.hypot(o.x - a.x, o.y - a.y);
+      // somebody on the far side of a barrier is out of reach: it keeps to its road, and breaks the barrier if that is the road
+      if (o.team !== a.team && o.kind !== 'obstacle' && alive(o) && d <= bestD && !walls.some(w => crosses(a, o, w))) { best = o; bestD = d; }
+    }
+    if (best) return { foe: best };
+  }
+  const door = others.find(o => o.id === INN_DOOR.id && alive(o));
+  if (door && feetDist(a, door) <= siegeReach(row)) return { foe: door, reach: siegeReach(row) };
+  const next = wayToInn(world, a.x, a.y);
+  if (!next) return null;
+  if (next.barrier) {
+    const wall = raisedBarriers(world).find(w => Math.abs(next.x - w.x) < w.feet.halfW + MONSTER_FEET.halfW && Math.abs(next.y - w.y) < w.feet.halfD + MONSTER_FEET.halfD);
+    if (wall) return { foe: wall, reach: siegeReach(row) };
+  }
+  return { to: next };
+}

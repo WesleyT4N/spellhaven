@@ -97,6 +97,11 @@ jobs:
           if [ -n "$SPELLHAVEN_KEYSTORE_B64" ]; then echo "$SPELLHAVEN_KEYSTORE_B64" | base64 -d > app/playtest.keystore
           else echo "::warning::ANDROID_KEYSTORE_B64 is not set; the APK gets a throwaway debug key and won't install over older ones"; fi
           ./gradlew assembleDebug --no-daemon
+      # shows which key signed it: the play-test key's certificate is the same on every run, a debug key's is not
+      - name: Signing certificate
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          { echo '### APK signing certificate'; echo '```'; "$apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -E 'DN|SHA-256'; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Name the APK
         run: |
           v="${TAG#v}"; v="${v:-dev}"
