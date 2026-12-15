@@ -6,6 +6,7 @@
 import { AREAS } from './areas';
 import { BAR_SLOTS } from './bag';
 import { STAFF } from './data/items';
+import { roomFault } from './furniture';
 import { newWorld, WORLD_VERSION, type World } from './world';
 
 const GAME = 'spellhaven';
@@ -74,6 +75,8 @@ export function loadSave(text: string): World | null {
   if (version !== WORLD_VERSION) return null; // written by a newer build
   fill(world, newWorld(1) as unknown as Json);
   unbrained(world);
+  // furniture laid out for a room that has since changed (a piece now stands where something new is): back to the room as it first was
+  if (sound(world) && roomFault(world as unknown as World)) (world.tower as Json).layout = {};
   return sound(world) ? world as unknown as World : null;
 }
 

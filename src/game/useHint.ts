@@ -2,7 +2,7 @@
 // what a press will do, and the touch screen's main button turns into it (scenes/touch.ts). It reads the same
 // reach the key itself uses (reachTarget, liftable), and only names things that would really happen: a monster
 // in reach, a dead villager, a patch that has been picked or a prop nothing answers give nothing.
-import { areaOf } from './areas';
+import { areaIn } from './furniture';
 import { ripe } from './bag';
 import { villagerRow } from './data/villagers';
 import { liftable } from './defense';
@@ -10,9 +10,9 @@ import { PLOT_USE, plotAt, plotUse } from './garden';
 import { BED_USE } from './time';
 import { reachTarget, type World } from './world';
 
-export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'lift' | 'sow' | 'harvest';
+export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'lift' | 'sow' | 'harvest' | 'arrange';
 /** The props that do something when used. A prop marked usable that nothing answers yet (the well) gives no hint. */
-const ANSWERED: readonly string[] = [BED_USE, 'board', 'store', 'bench'];
+const ANSWERED: readonly string[] = [BED_USE, 'board', 'store', 'bench', 'arrange'];
 
 export function useHint(world: World): UseHint | null {
   const m = world.mage;
@@ -25,7 +25,7 @@ export function useHint(world: World): UseHint | null {
   }
   if (reached?.target.kind === 'prop') {
     const id = reached.target.id;
-    const prop = areaOf(m.area).props.find(p => p.id === id);
+    const prop = areaIn(world, m.area).props.find(p => p.id === id);
     if (prop?.plant) return ripe(world, m.area, prop) ? 'gather' : null;
     return ANSWERED.includes(reached.use) ? (reached.use as UseHint) : null;
   }

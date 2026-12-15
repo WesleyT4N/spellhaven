@@ -21,6 +21,8 @@ export const FIREPLACE = { x: 144, y: 74 };
 /** The alchemy bench's base point, by the wall on the left. */
 export const BENCH = { x: 62, y: 150 };
 /** The top-left corner of each window's picture (32 by 48) on the back wall, either side of the fireplace. */
+/** What using a piece of furniture that does nothing else asks for: arranging the room. */
+export const ARRANGE_USE = 'arrange';
 export const WINDOWS = [{ x: 68, y: 8 }, { x: 188, y: 8 }];
 
 const tower: Area = newArea('tower', COLS, ROWS);
@@ -28,6 +30,8 @@ paint(tower, 'planks', 0, 0, COLS, ROWS);
 
 const prop = (id: string, sprite: string, x: number, y: number, w: number, h: number, footY: number, solid?: Prop['solid'], use?: string): Prop =>
   ({ id, sprite: `props/${sprite}.png`, x, y, w, h, foot: { x: w / 2, y: footY }, solid, use });
+/** A piece of furniture the player can move (furniture.ts). One with nothing else to do is used to start arranging the room. */
+const piece = (p: Prop): Prop => ({ ...p, movable: true, use: p.use ?? ARRANGE_USE });
 
 /** The walls as blocks: everything outside the floor is solid, but for the doorway in the near wall. */
 function edges(): Prop[] {
@@ -54,16 +58,16 @@ tower.props = [
   // the fireplace, in the middle of the back wall. Its fire is an effect drawn over it (scenes/towerView.ts)
   prop('fireplace', 'fireplace', FIREPLACE.x, FIREPLACE.y, 80, 78, 72, { halfW: 33, up: 12, down: 0 }),
   // the rug in front of the fire, and the armchair beside it
-  flat('rug', 'rug', W / 2, 88, 60, 60),
-  prop('armchair', 'armchair', 198, 126, 48, 48, 45, { halfW: 17, up: 10, down: 0 }),
+  piece(flat('rug', 'rug', W / 2, 88, 60, 60)),
+  piece(prop('armchair', 'armchair', 198, 126, 48, 48, 45, { halfW: 17, up: 10, down: 0 })),
   // a plant in the back corner on the left, the bookshelf in the one on the right
-  prop('plant', 'plant', 48, 78, 32, 48, 45, { halfW: 8, up: 6, down: 0 }),
-  prop('shelf', 'bookshelf', 237, 74, 48, 64, 62, { halfW: 17, up: 8, down: 2 }),
+  piece(prop('plant', 'plant', 48, 78, 32, 48, 45, { halfW: 8, up: 6, down: 0 })),
+  piece(prop('shelf', 'bookshelf', 237, 74, 48, 64, 62, { halfW: 17, up: 8, down: 2 })),
   // the alchemy bench, by the wall on the left. Its sprite follows whether it has been repaired (scenes/towerView.ts)
-  prop('bench', 'bench', BENCH.x, BENCH.y, 64, 64, 58, { halfW: 27, up: 16, down: 2 }, 'bench'),
+  piece(prop('bench', 'bench', BENCH.x, BENCH.y, 64, 64, 58, { halfW: 27, up: 16, down: 2 }, 'bench')),
   // the bed, in the near corner on the right, with tea on the table beside it
-  prop('bed', 'bed', 232, 222, 48, 64, 62, { halfW: 21, up: 50, down: 0 }, 'bed'),
-  prop('tea-table', 'tea-table', 196, 212, 32, 48, 44, { halfW: 11, up: 8, down: 0 }),
+  piece(prop('bed', 'bed', 232, 222, 48, 64, 62, { halfW: 21, up: 50, down: 0 }, 'bed')),
+  piece(prop('tea-table', 'tea-table', 196, 212, 32, 48, 44, { halfW: 11, up: 8, down: 0 })),
   // the mat inside the door
   flat('mat', 'doormat', W / 2, ROOM.y1 - 34, 48, 32),
 ];

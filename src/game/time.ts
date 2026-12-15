@@ -7,7 +7,7 @@
 // Other systems hang off this in two ways: they read `world.time` (is it evening, which day of the week), and
 // they read the 'day-started' event, which stepTime reports before any other system runs in that step.
 import { canStand } from './area';
-import { areaOf } from './areas';
+import { areaIn } from './furniture';
 import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
 import { dropFlights } from './flights';
@@ -71,7 +71,7 @@ export function clockText(minutes: number, every = 1): string {
 /** Whether a bed is within the mage's reach, whichever way he faces. */
 export function nearBed(world: World): boolean {
   const m = world.mage;
-  return areaOf(m.area).props.some(p => {
+  return areaIn(world, m.area).props.some(p => {
     if (p.use !== BED_USE) return false;
     const s = p.solid ?? { halfW: 0, up: 0, down: 0 };
     const dx = Math.max(p.x - s.halfW - m.x, 0, m.x - (p.x + s.halfW)), dy = Math.max(p.y - s.up - m.y, 0, m.y - (p.y + s.down));
@@ -107,7 +107,7 @@ export function endDay(world: World, events: GameEvent[], reason: 'slept' | 'pas
   // he wakes at home, whatever he was doing and wherever he was. Sleep restores health (decided); passing out
   // costs half the mana bar (decided)
   const from = m.area;
-  const home = areaOf(HOME_AREA);
+  const home = areaIn(world, HOME_AREA);
   m.area = HOME_AREA;
   const spot = freeSpot(world, home.start.x, home.start.y);
   m.x = spot.x; m.y = spot.y;
@@ -122,7 +122,7 @@ export function endDay(world: World, events: GameEvent[], reason: 'slept' | 'pas
 
 /** The nearest spot to (x, y) in the home area where the mage can stand, in case someone is on it. */
 function freeSpot(world: World, x: number, y: number): { x: number; y: number } {
-  const area = areaOf(HOME_AREA), others = world.areas[HOME_AREA].actors, m = world.mage;
+  const area = areaIn(world, HOME_AREA), others = world.areas[HOME_AREA].actors, m = world.mage;
   for (let r = 0; r <= 320; r += 8) {
     for (let i = 0; i < (r ? 16 : 1); i++) {
       const a = i * Math.PI / 8, px = Math.round(x + Math.cos(a) * r), py = Math.round(y + Math.sin(a) * r);

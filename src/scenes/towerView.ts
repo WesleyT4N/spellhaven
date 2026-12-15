@@ -6,10 +6,9 @@
 import { cell, H, view, type Ctx } from '../engine/gfx';
 import { BENCH_USE, canBrew } from '../game/alchemy';
 import type { Prop } from '../game/area';
-import { areaOf } from '../game/areas';
 import { FIREPLACE, ROOM, WINDOWS } from '../game/areas/tower';
 import { fxFrame } from '../game/fx';
-import type { World } from '../game/world';
+import { areaHere, type World } from '../game/world';
 import { skyColour } from './day';
 import { drawFrame } from './worldFx';
 
@@ -23,7 +22,7 @@ export const CAULDRON = { x: -14, y: -42 };
 export function drawBench(c: Ctx, world: World): void {
   const brew = world.tower.brew;
   if (!brew) return;
-  const bench = areaOf(world.mage.area).props.find(p => p.use === BENCH_USE);
+  const bench = areaHere(world).props.find(p => p.use === BENCH_USE);
   if (!bench) return;
   const name = brew.ready ? 'brew-ready' : 'brew-bubbles';
   drawFrame(c, name, fxFrame({ name, t: world.step }), bench.x + CAULDRON.x, bench.y + CAULDRON.y);

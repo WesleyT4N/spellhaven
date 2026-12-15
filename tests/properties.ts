@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
-import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
+import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS } from '../src/game/areas';
+import { ROOM } from '../src/game/areas/tower';
+import { GRID, areaIn, furniture, groundOf, roomFault } from '../src/game/furniture';
 import { DOORS, town } from '../src/game/areas/town';
 import { addItem, BAR_SLOTS, countItem, holdingStaff, HOME, newBag, removeItem, ripe } from '../src/game/bag';
 import { canHold } from '../src/game/hotbar';
@@ -1476,6 +1478,36 @@ check('the garden keeps its books: plots are only made on open grass by the towe
       if (w.mage.hp > 0 && canStand(AREAS.hill, x, y, w.mage.feet, w.areas.hill.actors)) { w.mage.area = 'hill'; w.mage.x = x; w.mage.y = y; w.mage.dir = d; }
       steps.forEach(i => step(i));
       if (night) step({ ...IDLE }, true);
+    }
+    assert.deepEqual(loadSave(saveText(w)), w);
+  });
+
+// --- the tower's furniture ------------------------------------------------------------------------------------
+check('however the furniture is moved, turned back and walked around, the room stays whole: every piece on the floor and on no other, the mage never inside one, the door, the bed and the bench never shut off, and the save keeps it',
+  fc.tuple(seed, fc.array(fc.oneof(
+    fc.record({ kind: fc.constant('move' as const), piece: fc.nat(20), x: fc.integer({ min: 0, max: 288 }), y: fc.integer({ min: 0, max: 288 }) }),
+    fc.record({ kind: fc.constant('walk' as const), x: axis, y: axis, steps: fc.integer({ min: 1, max: 40 }) }),
+    fc.record({ kind: fc.constant('tidy' as const) }),
+  ), { minLength: 1, maxLength: 30 })),
+  ([s, todo]) => {
+    const w = newWorld(s);
+    w.mage.area = 'tower'; w.mage.x = AREAS.tower.start.x; w.mage.y = AREAS.tower.start.y;
+    const ids = furniture(w).map(p => p.id);
+    for (const t of todo) {
+      const layout = JSON.stringify(w.tower.layout);
+      if (t.kind === 'walk') {
+        for (let i = 0; i < t.steps && w.mage.area === 'tower'; i++) stepWorld(w, { ...IDLE, x: t.x, y: t.y });
+        if (w.mage.area !== 'tower') { w.mage.area = 'tower'; const at = roomNear(areaIn(w, 'tower'), AREAS.tower.start.x, AREAS.tower.start.y, w.mage.feet); w.mage.x = at.x; w.mage.y = at.y; }
+        assert.equal(JSON.stringify(w.tower.layout), layout, 'walking moves no furniture');
+      } else {
+        const act = t.kind === 'tidy' ? { kind: 'tidy' as const } : { kind: 'move' as const, prop: ids[t.piece % ids.length], x: t.x, y: t.y };
+        const events = stepWorld(w, { ...IDLE, act });
+        const done = events.some(e => e.type === 'furniture-moved' || e.type === 'furniture-tidied'), refused = events.some(e => e.type === 'act-refused');
+        assert.ok(done !== refused, 'a move lands or is refused, never both and never neither');
+        if (refused) assert.equal(JSON.stringify(w.tower.layout), layout, 'a refused move changes nothing');
+      }
+      assert.equal(roomFault(w), null);
+      for (const p of furniture(w)) if (w.tower.layout[p.id]) assert.ok(p.x % GRID === 0 || p.x - groundOf(p).halfW === ROOM.x0 || p.x + groundOf(p).halfW === ROOM.x1, `${p.id} is on the grid or against a wall`);
     }
     assert.deepEqual(loadSave(saveText(w)), w);
   });

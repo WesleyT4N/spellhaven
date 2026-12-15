@@ -6,12 +6,13 @@
 // the only thing that changes a World during play, so a test and the game always agree.
 import { alive, vecOf, type Actor } from './actors';
 import { exitAt, roomNear, type Area } from './area';
-import { AREAS, areaOf } from './areas';
+import { AREAS } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
 import { stepHotbar, tidyBar } from './hotbar';
 import { newDefense, nightOn, stepDefense, type DefenseState, pickUpDefense } from './defense';
 import type { Target } from './effects';
 import type { GameEvent } from './events';
+import { areaIn } from './furniture';
 import { newGarden, PLOT_USE, plotCentre, plotsIn, stepGarden, type GardenState } from './garden';
 import { dropFlights } from './flights';
 import { stepHitPause } from './hitFeel';
@@ -87,7 +88,7 @@ export function newGame(seed = 1): World {
 }
 
 /** The area the mage is in. Only this area is stepped. */
-export const areaHere = (world: World): Area => areaOf(world.mage.area);
+export const areaHere = (world: World): Area => areaIn(world, world.mage.area);
 export const stateHere = (world: World): AreaState => world.areas[world.mage.area];
 /** Every actor in the mage's area, the mage included. */
 export const actorsHere = (world: World): Actor[] => [world.mage, ...stateHere(world).actors];

@@ -52,6 +52,9 @@ export type Act =
   | { kind: 'make'; ward: string }
   | { kind: 'place'; ward: string }
   | { kind: 'lift' }
+  // the tower's furniture (furniture.ts): stand a piece at a spot, facing a way, or put every piece back
+  | { kind: 'move'; prop: string; x: number; y: number; face?: 's' | 'w' | 'n' | 'e' }
+  | { kind: 'tidy' }
   // the story (stream K): the name chosen for the town on the naming screen
   | { kind: 'name'; name: string };
 

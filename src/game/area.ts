@@ -34,6 +34,8 @@ export interface Prop {
    */
   hit?: { halfW: number; up: number; down: number };
   use?: string;
+  /** Furniture the player can move about its room (furniture.ts). Only the tower room's pieces are. */
+  movable?: boolean;
   /**
    * Other looks, by stage: while a request has put the prop in stage n (requests.ts, propStage), it is drawn with
    * stages[n - 1] instead of `sprite`. An empty path draws nothing, here and in `sprite`.

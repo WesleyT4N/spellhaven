@@ -18,7 +18,7 @@ export type FizzleReason = 'empty' | 'unknown' | 'mana';
  * already on, nothing is ready, nothing to restore (or no room for more), the mage is busy, there is no such thing, or
  * (a defense) it cannot stand on that spot.
  */
-export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown' | 'spot';
+export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown' | 'spot' | 'way';
 
 export type GameEvent =
   // casting and spells
@@ -95,6 +95,9 @@ export type GameEvent =
   | { type: 'item-used'; actor: string; item: string; x: number; y: number }
   | { type: 'quick-set'; slot: number; item: string }
   | { type: 'act-refused'; act: Act['kind']; reason: RefuseReason }
+  // the tower's furniture (furniture.ts): a piece set down at a new spot, or every piece put back
+  | { type: 'furniture-moved'; prop: string; x: number; y: number; face: 's' | 'w' | 'n' | 'e' }
+  | { type: 'furniture-tidied' }
   // the hotbar: a slot taken in hand, an item put on or taken off the bar, a rune or cast pressed without the staff in hand
   | { type: 'held'; slot: number; item: string | null }
   | { type: 'bar-set'; slot: number; item: string | null }

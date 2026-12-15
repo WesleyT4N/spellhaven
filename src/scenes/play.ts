@@ -6,6 +6,8 @@ import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import { vecOf, type Actor } from '../game/actors';
 import { areaH, areaW, type Prop } from '../game/area';
+import { ARRANGE_USE } from '../game/areas/tower';
+import { faced } from '../game/furniture';
 import { ripe } from '../game/bag';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
@@ -32,6 +34,7 @@ import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
+import { ArrangeOverlay } from './overlays/arrange';
 import { BagOverlay } from './overlays/bag';
 import { BenchOverlay } from './overlays/bench';
 import { StoreOverlay } from './overlays/store';
@@ -276,12 +279,16 @@ export class PlayScene implements Scene {
         else this.toasts.push({ text: 'The store is shut for the night.', t: 0 });
       } else if (e.use === 'bench' && !events.some(x => x.type === 'brew-collected')) {
         this.menus.open('bench');
+      } else if (e.use === ARRANGE_USE && e.target.kind === 'prop') {
+        // a piece of furniture with nothing else to do: arrange the room, starting with that piece
+        this.overlays.push(new ArrangeOverlay(this.world, this.ask, () => this.camera(), name => this.sound.play(name), e.target.id));
+        this.sound.menuOpened(this.world);
       }
     }
   }
 
   /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. An area smaller than the screen (the tower's room) is centred, sideways on the screen and up and down in the space above the bars at the bottom, so they do not cover its door. */
-  private camera(): { x: number; y: number } {
+  camera(): { x: number; y: number } {
     const area = areaHere(this.world), m = this.world.mage;
     const clamp = (v: number, max: number, taken = 0): number => Math.round(max < 0 ? Math.min(0, (max + taken) / 2) : Math.max(0, Math.min(max, v)));
     return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H, BOTTOM_BARS) };
@@ -297,10 +304,22 @@ export class PlayScene implements Scene {
       c.fillRect(0, 0, view.w, H);
     }
     if (!this.overlays.open) drawStoryEdge(c, world, this.camera()); // K: the way to what the story points at
-    drawHud(c, world);
-    drawClock(c, world);
-    drawNightHud(c, world); // I
+    // arranging the room: nothing but the room and that screen's own buttons
+    if (!this.arranging()) {
+      drawHud(c, world);
+      drawClock(c, world);
+      drawNightHud(c, world); // I
+    }
     this.overlays.draw(c);
+  }
+
+  /** The room-arranging screen, while it is the one open. */
+  private arranging(): ArrangeOverlay | null { const top = this.overlays.top; return top instanceof ArrangeOverlay ? top : null; }
+
+  /** The props of the area he is in. A piece of furniture in hand on the arranging screen is where that screen has it. */
+  private propsHere(): Prop[] {
+    const props = areaHere(this.world).props, held = this.arranging()?.carried;
+    return held ? props.map(p => (p.id === held.id ? faced({ ...p, x: held.x, y: held.y }, held.face) : p)) : props;
   }
 
   /** The area and everything standing in it, seen from a camera, with no tint and no HUD. The title screen draws the town with this too. */
@@ -318,12 +337,13 @@ export class PlayScene implements Scene {
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
     // things further down the screen draw later, so the mage can walk behind a building and in front of it
-    const order: Array<Prop | Actor | Placed> = [...areaHere(world).props, ...cropProps(world, world.mage.area), ...stateHere(world).actors, world.mage, ...wardsStanding(world)];
+    const arranging = this.arranging(), held = arranging?.carried, lift = arranging?.lift() ?? 0;
+    const order: Array<Prop | Actor | Placed> = [...this.propsHere(), ...cropProps(world, world.mage.area), ...stateHere(world).actors, world.mage, ...wardsStanding(world)];
     order.sort((a, b) => a.y - b.y);
     for (const t of order) {
       if ('ward' in t) drawWard(c, world, t);
       else if (t === world.mage) this.feel.actor(c, world.mage, g => drawMage(g, world, this));
-      else if ('sprite' in t) { sprite(c, this.propSprite(t), t.x - t.foot.x, t.y - t.foot.y); drawOnProp(c, world, t); }
+      else if ('sprite' in t) { sprite(c, this.propSprite(t), t.x - t.foot.x, t.y - t.foot.y - (t.id === held?.id ? lift : 0)); drawOnProp(c, world, t); }
       else if (t.kind === 'monster') drawMonster(c, world, t, this.feel);
       else if (isDefenseActor(t)) this.feel.actor(c, t, g => drawDefenseActor(g, t));
       else if (t.kind === 'obstacle') this.feel.actor(c, t, g => drawObstacle(g, t));
@@ -368,7 +388,7 @@ export class PlayScene implements Scene {
   private drawShadows(c: Ctx, cam: { x: number; y: number }): void {
     const world = this.world, sh = this.shadows;
     sh.begin(cam, lightAt(world.time.minutes, isIndoors(world.mage.area)));
-    for (const p of [...areaHere(world).props, ...cropProps(world, world.mage.area)]) {
+    for (const p of [...this.propsHere(), ...cropProps(world, world.mage.area)]) {
       const art = this.propSprite(p);
       if (throwsShadow(art)) sh.cast(p.y, g => sprite(g, art, p.x - p.foot.x, p.y - p.foot.y));
     }

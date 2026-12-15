@@ -38,6 +38,7 @@ REPEATS = 0.4  # a match this good or better counts as the track repeating itsel
 CUTS = {
     "craft": (0.15, 0.65), "footstep-sand": (0.05, 0.45), "gate-puff": (0.0, 1.1), "lock-on": (0.1, 0.35),
     "page-turn": (1.2, 1.95), "sow": (2.8, 3.45), "note-pin": (0.2, 0.8), "equip": (0.2, 1.0),
+    "furniture-lift": (0.45, 1.1), "furniture-turn": (0.3, 0.9),
 }
 
 
