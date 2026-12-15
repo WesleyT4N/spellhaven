@@ -12,6 +12,8 @@
 // A point is [X, Y, H]: X pixels right of the prop's foot point, Y pixels BACK from it (away from the viewer) and
 // H pixels up. Texture places are in the sprite's own pixels. All the depths are Claude's, measured by eye.
 
+import { depthOf, shapeOf } from './shapes';
+
 export type V = [number, number, number];
 export type UV = [number, number];
 /** A corner as the sprite draws it: its pixel (sx, sy), and how far back it stands. */
@@ -464,6 +466,15 @@ function pineStump(): Model { const k = new Kit(8, 10); k.drum(6, 2, 0, 0, 7, 6)
 function bush(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 8, 4, 0.6); return k.m; }
 function rock(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 6, 4); return k.m; }
 
+/** The tower's room: its plank floor lying flat and its back wall standing up behind it, 64 pixels high, as the picture draws them. The foot line is the top of the picture. */
+function room(): Model {
+  const k = new Kit(144, 0);
+  k.face([0, 64, -64], [288, 64, -64], [0, 288, -288], [288, 288, -288]);
+  k.m.faces[0].flat = true;
+  k.wall(0, 0, 288, 64, -64);
+  return k.m;
+}
+
 /** The models, by the sprite they are made from. A prop whose sprite is not here stands as a flat card. */
 export const MODELS: Readonly<Record<string, Model>> = {
   'props/inn.png': inn(),
@@ -487,6 +498,7 @@ export const MODELS: Readonly<Record<string, Model>> = {
   'props/trees/pine-stump.png': pineStump(),
   'props/bush.png': bush(),
   'props/rock.png': rock(),
+  'props/tower-room.png': room(),
 };
 
 /** How high up its trunk a tree's model hinges when it is felled, by its sprite: the height of the stump it leaves. */
@@ -497,8 +509,27 @@ const SHAPES: Readonly<Record<string, Model[]>> = {
   'props/tree.png': [MODELS['props/tree.png'], oak(1), oak(2), oak(3), oak(4)],
   'props/pine.png': [MODELS['props/pine.png'], pine(1), pine(2), pine(3)],
 };
-/** The model for a prop's sprite, or undefined if it stands as a flat card. `id` chooses among the shapes of a kind that has several. */
-export function modelFor(path: string, id: string): Model | undefined {
+const BOXES = new Map<string, Model>();
+/** A box fitted to a sprite w by h with its foot at (fx, fy): the top `depth` rows are its top, laid level; the rest is its front. Rows under the foot line lie on the ground. */
+function boxOf(w: number, h: number, fx: number, fy: number, depth: number): Model {
+  const key = `${w} ${h} ${fx} ${fy} ${depth}`, had = BOXES.get(key);
+  if (had) return had;
+  const k = new Kit(fx, fy), lid = Math.max(1, Math.min(depth, fy - 4));
+  // no side walls: furniture is rarely a plain block (legs, arms, gaps), and a strip of it carried round the corner shows as a ragged edge
+  k.wall(0, lid, w, fy, 0).flat(0, 0, w, lid, 0);
+  if (h > fy) k.flat(0, fy, w, h, fy - h);
+  BOXES.set(key, k.m);
+  return k.m;
+}
+
+/**
+ * The model for a prop's sprite, or undefined if it stands as a card or lies flat (shapes.ts says which). `id`
+ * chooses among the shapes of a kind that has several; `size` is the sprite's size and foot point, for a box.
+ */
+export function modelFor(path: string, id: string, size?: { w: number; h: number; foot: { x: number; y: number } }): Model | undefined {
+  const kind = shapeOf(path).shape;
+  if (kind === 'box') return size ? boxOf(size.w, size.h, size.foot.x, size.foot.y, depthOf(path)) : undefined;
+  if (kind !== 'model') return undefined;
   const shapes = SHAPES[path];
   if (!shapes) return MODELS[path];
   let n = 7;

@@ -69,6 +69,7 @@ import { TimberView } from './timberView';
 import { drawFx, fxFromEvents } from './worldFx';
 import { hdFor, HdView, nightOf } from './hdView';
 import { HINGE, MODELS, modelFor, type V } from './hdModels';
+import { shapeOf } from './shapes';
 
 /** How many steps the screen takes to come up from black after walking into another area. */
 const FADE_STEPS = 24;
@@ -367,6 +368,11 @@ export class PlayScene implements Scene {
     return up ? [...props, up] : props;
   }
 
+  /** The same on the HD stage, lit for the world's hour, sharp around the middle of the screen. False if the stage is off: draw it flat then. The title screen uses this. */
+  drawStage(c: Ctx, cam: { x: number; y: number }): boolean {
+    return hdFor(c) && this.drawWorldHd(c, cam, { x: cam.x + view.w / 2, y: cam.y + H * 0.6 });
+  }
+
   /** The area and everything standing in it, seen from a camera, with no tint and no HUD. The title screen draws the town with this too. */
   drawWorld(c: Ctx, cam: { x: number; y: number }): void {
     const world = this.world, shots = world.spells.shots, kick = this.feel.offset();
@@ -413,12 +419,12 @@ export class PlayScene implements Scene {
    * on it as an upright card, the effects on sheets, with lights for the lamps, fires, windows and spells. The
    * flat layer is left clear where the stage shows through. Returns false if there is no picture of the ground.
    */
-  private drawWorldHd(c: Ctx, flat: { x: number; y: number }): boolean {
+  private drawWorldHd(c: Ctx, flat: { x: number; y: number }, look?: { x: number; y: number }): boolean {
     const world = this.world, area = areaHere(world), shots = world.spells.shots, kick = this.feel.offset(), v = this.hdView;
     const ground = this.ground.of(area);
     if (!ground) return false;
     const cam = { x: flat.x - kick.x, y: flat.y - kick.y }, minutes = world.time.minutes, night = isIndoors(world.mage.area) ? 0.6 : nightOf(minutes);
-    const focus = this.cut ?? world.mage;
+    const focus = look ?? this.cut ?? world.mage;
     const indoors = isIndoors(world.mage.area);
     v.begin(area, cam, ground, minutes, world.step, { x: focus.x, y: focus.y }, indoors);
     const r = v.covered;
@@ -427,16 +433,18 @@ export class PlayScene implements Scene {
       drawPlots(g, world, world.mage.area);
       drawDefensesGround(g, world);
       drawRemains(g, this.remains);
+      drawFloatFloor(g, world); // the room's grid and the square a floating piece of furniture would take
     });
     v.shining(g => { drawPlaceGhost(g, world); drawWarnings(g, world); drawLock(g, world); drawFx(g, this.fx, shots, 'behind'); });
     const box = (t: { x: number; y: number }, w = 128, h = 136): { x: number; y: number; w: number; h: number } => ({ x: Math.round(t.x) - w / 2, y: Math.round(t.y) - h + 24, w, h });
-    const things: Array<Prop | Actor | Placed> = [...area.props, ...cropProps(world, world.mage.area), ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
+    const held = world.tower.held?.prop, lift = floatLift(world);
+    const things: Array<Prop | Actor | Placed> = [...this.propsHere(), ...cropProps(world, world.mage.area), ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
     for (const t of things) {
       // only what the sheets cover can be seen
       if (t.x < r.x - 160 || t.x > r.x + r.w + 160 || t.y < r.y - 40 || t.y > r.y + r.h + 380) continue;
       if ('ward' in t) v.drawn(box(t), t.y, g => drawWard(g, world, t), { shadow: true, glow: 0.6 });
       else if (t === world.mage) v.drawn(box(t), t.y, g => this.feel.actor(g, world.mage, q => drawMage(q, world, this)), { shadow: g => drawMage(g, world, this), blob: world.mage.feet.halfW });
-      else if ('sprite' in t) this.propHd(t, night);
+      else if ('sprite' in t) this.propHd(t, night, t.id === held ? lift : 0);
       else if (t.kind === 'monster') {
         v.drawn(box(t), t.y, g => drawMonster(g, world, t, this.feel), { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
         if (t.row === 'lantern-shade') v.light(t.x, t.y, 22, 90, 0.75, 0.5, 1.1);
@@ -446,7 +454,7 @@ export class PlayScene implements Scene {
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }
     v.front(g => {
-      drawBench(g, world);
+      drawBench(g, world, this.propsHere().map(p => (p.id === held ? { ...p, y: p.y - lift } : p)));
       drawSlowed(g, world);
       drawFx(g, this.fx, shots, 'front');
       drawSpits(g, world);
@@ -466,11 +474,15 @@ export class PlayScene implements Scene {
     return true;
   }
 
-  /** One prop on the HD stage: its picture as a card, with the light it gives if it is a lamp, a fire or a house at night. */
-  private propHd(p: Prop, night: number): void {
+  /**
+   * One prop on the HD stage, in the shape shapes.json gives its sprite: a model, a box fitted to it, an upright
+   * card, or lying flat. With the light it gives if it is a lamp, a fire or a house at night. `up` holds it off the ground.
+   */
+  private propHd(p: Prop, night: number, up = 0): void {
     const v = this.hdView, world = this.world, path = this.propSprite(p);
-    const flatProp = !throwsShadow(path);
-    const model = modelFor(path, p.id), pose = this.timber.pose(world, world.mage.area, p);
+    if (!path) return;
+    const kind = shapeOf(path).shape, flatProp = kind === 'flat';
+    const model = modelFor(path, p.id, p), pose = this.timber.pose(world, world.mage.area, p);
     if (pose && model && MODELS[pose.stump]) {
       // a tree being cut: its model with the cuts in its trunk, rocking at each one, then hinging over above the stump and dissolving where it lies
       const hinge = HINGE[path] ?? 12, c = Math.cos(pose.lean), s = Math.sin(pose.lean) * pose.side;
@@ -484,16 +496,19 @@ export class PlayScene implements Scene {
       return;
     }
     if (model) {
-      v.model(path, p.x, p.y, model, night);
+      v.model(path, p.x, p.y, model, night, { lift: up });
       // the light of its windows spills out in front
       if (night > 0.05 && model.windows.length > 1) v.light(p.x, p.y + 18, 24, 150, 1.2 * night, 0.85 * night, 0.42 * night);
     } else {
       const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
       const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
-      v.sprite(path, p.x - p.foot.x, p.y - p.foot.y, flatProp ? p.y - p.foot.y - 4 : p.y, { shadow: !flatProp, sway, glow: lit ? 0.5 : 0 });
+      v.sprite(path, p.x - p.foot.x, p.y - p.foot.y, flatProp ? p.y - p.foot.y - 4 : p.y, { shadow: kind === 'card', sway, glow: lit ? 0.5 : 0, lift: up });
     }
     // where it meets the ground: dark under the whole footprint of something big, a soft oval under something small
-    if (!flatProp && p.solid) {
+    // what plays over a prop of the tower's room: the sky in the windows on the back wall, the fire in the fireplace
+    if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
+    else if (p.id === 'fireplace') v.drawn({ x: Math.round(p.x) - 40, y: Math.round(p.y) - 80, w: 80, h: 84 }, p.y + 0.6, g => drawOnProp(g, world, p), { glow: 1 });
+    if (kind !== 'flat' && kind !== 'decal' && p.solid && !up) {
       if (p.solid.halfW >= 20) v.contact(p.x - p.solid.halfW - 4, p.y - p.solid.up - 3, p.x + p.solid.halfW + 4, p.y + p.solid.down + 6);
       else v.blob(p.x, p.y - (p.solid.up - p.solid.down) / 4, p.solid.halfW);
     }

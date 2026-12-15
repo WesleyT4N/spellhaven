@@ -58,8 +58,8 @@ function sheet(w: number, h: number): { cv: HTMLCanvasElement; g: Ctx } {
   return { cv, g };
 }
 
-/** How a model is drawn this frame when it is not simply standing: wearing another picture of the same layout (`tex`, with where its foot is relative to the model's), moved (`turn`, on each corner), held still in the wind, or dissolving (`fade`, 0 to 1). */
-export interface ModelOpts { tex?: { path: string; dx: number; dy: number }; turn?: (q: V) => V; still?: boolean; fade?: number }
+/** How a model is drawn this frame when it is not simply standing: wearing another picture of the same layout (`tex`, with where its foot is relative to the model's), moved (`turn`, on each corner), held still in the wind, dissolving (`fade`, 0 to 1), or held up off the ground (`lift`, pixels). */
+export interface ModelOpts { tex?: { path: string; dx: number; dy: number }; turn?: (q: V) => V; still?: boolean; fade?: number; lift?: number }
 export interface CardOpts {
   /** Throws a shadow: true for its own picture, or a drawing of what throws it (a body without its health bar). */
   shadow?: boolean | ((g: Ctx) => void);
@@ -69,6 +69,8 @@ export interface CardOpts {
   sway?: number;
   /** Shines by itself (0 to 1): the dark does not dim it. */
   glow?: number;
+  /** Held up off the ground: pixels. */
+  lift?: number;
 }
 
 const rgb = (c: readonly number[], k = 1): [number, number, number] => [c[0] / 255 * k, c[1] / 255 * k, c[2] / 255 * k];
@@ -224,7 +226,7 @@ export class HdView {
     const cell = this.bareCell(o.tex?.path ?? path);
     if (!cell) return;
     const id = this.models++ % 255 + 1; // which model this is, for the ink
-    const st = this.stage, u0 = cell.u + 1 + (o.tex?.dx ?? 0), v0 = cell.v + 1 + (o.tex?.dy ?? 0), fade = o.fade ?? 0;
+    const st = this.stage, u0 = cell.u + 1 + (o.tex?.dx ?? 0), v0 = cell.v + 1 + (o.tex?.dy ?? 0), fade = o.fade ?? 0, lift = o.lift ?? 0;
     const shadow = this.shadowK > 0 && fade < 0.4 ? { lean: this.lean, reach: this.reach } : undefined, turn = o.turn;
     for (const f of m.faces) {
       const p = turn ? f.p.map(turn) : f.p;
@@ -234,7 +236,7 @@ export class HdView {
         if (!c2) continue;
         u = c2.u + 1; w = c2.v + 1;
       }
-      st.panel(0, p.map(q => [ox + q[0], oy - q[1], q[2]]), f.uv.map(t => [u + t[0], w + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow: f.flat ? undefined : shadow, sway: o.still ? undefined : f.sway, fade, id });
+      st.panel(0, p.map(q => [ox + q[0], oy - q[1], q[2] + lift]), f.uv.map(t => [u + t[0], w + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow: f.flat ? undefined : shadow, sway: o.still ? undefined : f.sway, fade, id });
     }
     if (lit > 0.02) for (const f of m.windows) {
       st.panel(0, f.p.map(q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: 1 + lit, id });
@@ -266,7 +268,7 @@ export class HdView {
 
   private place(atlas: 0 | 1, c: Cell, x: number, y: number, footY: number, shade: Cell, o: CardOpts): void {
     const st = this.stage;
-    st.card(atlas, c.u, c.v, c.w, c.h, x, y, footY, { sway: o.sway, glow: o.glow });
+    st.card(atlas, c.u, c.v, c.w, c.h, x, y, footY, { sway: o.sway, glow: o.glow, lift: o.lift });
     if (o.shadow && this.shadowK > 0) st.shade(atlas, shade.u, shade.v, shade.w, shade.h, x, y, footY, this.lean, this.reach, 1);
     if (o.blob) st.blob(x + c.w / 2, footY, o.blob);
   }
