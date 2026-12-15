@@ -49,6 +49,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'spell-cast': out.add(CAST_SOUND[tagOf(e.spell) ?? 'wind']); break;
       case 'shot-burst': out.add(tagOf(e.spell) === 'fire' ? 'impact-fire' : 'hit'); break;
       case 'actor-hurt': out.add(e.actor === 'mage' ? 'mage-hurt' : 'hit'); break;
+      case 'hit-blocked': out.add('shell-block'); break;
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
       case 'interact': out.add('interact'); break;
       case 'area-changed': out.add('area-change'); break;

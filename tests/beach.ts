@@ -13,7 +13,7 @@ import { plantRow } from '../src/game/data/plants';
 import { ARRIVE_AT } from '../src/game/data/story';
 import { GATES } from '../src/game/data/waves';
 import { eventsOf } from '../src/game/events';
-import { decalAt, groundLayers, tileCorners } from '../src/game/ground';
+import { decalAt, groundLayers, shoreCell, tileCorners, waveLayer, WAVES } from '../src/game/ground';
 import { loadSave, saveText } from '../src/game/save';
 import { newWorld } from '../src/game/world';
 
@@ -24,8 +24,13 @@ let w = newWorld(4);
 let events = play(w, 'tp 24 26.5; walk s 80');
 assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'town', to: 'beach' }]);
 assert.ok(w.mage.area === 'beach' && w.mage.dir === 'south' && exitAt(beach, w.mage.x, w.mage.y) === null);
-assert.equal(w.areas.beach.actors.length, 0, 'nobody lives on the beach, and nothing spawns there');
-assert.deepEqual(beach.spawns, []);
+// Shell Crabs live there: one at each spawn point, on sand it can stand on, away from where he walks in, back each morning
+assert.ok(beach.spawns.length >= 3 && beach.spawns.every(s => s.monster === 'shell-crab' && s.returns === true));
+assert.deepEqual(w.areas.beach.actors.map(a => a.row), beach.spawns.map(() => 'shell-crab'));
+for (const s of beach.spawns) {
+  assert.equal(terrainAtPx(beach, s.x, s.y), 'sand', s.id);
+  assert.ok(canStand(beach, s.x, s.y, WALKER_FEET) && Math.hypot(s.x - beach.start.x, s.y - beach.start.y) > 200, s.id);
+}
 events = play(w, 'walk n 200');
 assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'beach', to: 'town' }]);
 assert.deepEqual([w.mage.area, w.mage.dir], ['town', 'north']);
@@ -56,6 +61,18 @@ for (let ty = 0; ty < beach.rows; ty++) for (let tx = 0; tx < beach.cols; tx++) 
   if (decalAt(beach, tx, ty)?.sprite === 'decals/lilypad.png') lilies++;
 }
 assert.ok(shore >= 30, 'there is a long shoreline');
+// the waves: every shore tile, and no other, has a cell of the wave sheet for each moment, the same cell of a later
+// atlas, and the loop comes round
+for (let ty = 0; ty < beach.rows; ty++) for (let tx = 0; tx < beach.cols; tx++) {
+  const wet = shoreCell(beach, tx, ty), l = waveLayer(beach, tx, ty, 0);
+  assert.equal(l === null, wet === null);
+  if (wet === null || !l) continue;
+  assert.deepEqual(l, { sheet: WAVES.sheet, sx: (wet % 4) * TILE, sy: Math.floor(wet / 4) * TILE });
+  const loop = WAVES.frames * 60 / WAVES.fps;
+  assert.deepEqual(waveLayer(beach, tx, ty, loop), l);
+  assert.equal(waveLayer(beach, tx, ty, loop - 1)!.sy, l.sy + (WAVES.frames - 1) * 4 * TILE);
+}
+for (let ty = 0; ty < town.rows; ty++) for (let tx = 0; tx < town.cols; tx++) assert.equal(waveLayer(town, tx, ty, 0), null, 'the town has no shore');
 assert.equal(lilies, 0, 'no lily pads on the sea');
 assert.ok(asciiMap(play(w, 'wait 1') && w).includes('-'), 'the text map shows sand');
 
@@ -78,9 +95,12 @@ for (const [id, item] of [['shell-1', 'shell'], ['salt-1', 'salt'], ['drift-1', 
 }
 assert.ok((w.bag.trip.shell ?? 0) >= 1, 'what is gathered on the beach counts as part of the trip');
 
-// a save from before the beach existed has no slot for it: loading gives it an empty one
+// a save from before the beach existed has no slot for it and no crab's brain: loading gives it an empty one, and
+// a save made since keeps its crabs
 const old = JSON.parse(saveText(newWorld(7)));
+assert.equal(loadSave(JSON.stringify(old))!.areas.beach.actors.length, beach.spawns.length);
 delete old.world.areas.beach;
+for (const id of Object.keys(old.world.monsters.brains)) if (id.startsWith('beach:')) delete old.world.monsters.brains[id];
 const loaded = loadSave(JSON.stringify(old));
 assert.ok(loaded, 'the older save still loads');
 assert.deepEqual(loaded!.areas.beach, { actors: [], props: {} });

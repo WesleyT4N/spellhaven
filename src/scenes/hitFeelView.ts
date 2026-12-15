@@ -35,7 +35,10 @@ export class HitFeelView {
 
   /** Start what a step's events call for. `mage` is the mage's actor id: his hits are the ones that kick the screen. */
   onEvents(events: readonly GameEvent[], fx: Fx[], mage: string): void {
+    const clinked = new Set<string>();
     for (const e of events) {
+      // a hit that bounced off a shell: one glint, however many effects the spell carried, and no number
+      if (e.type === 'hit-blocked') { if (!clinked.has(e.actor)) spawnFx(fx, 'shell-clink', e.x, e.y - BODY); clinked.add(e.actor); continue; }
       if (e.type === 'hit') {
         const tier = e.tier;
         this.struck.set(e.actor, { flash: FLASH[tier], t: 0, rx: e.dx * RECOIL[tier], ry: e.dy * RECOIL[tier] });

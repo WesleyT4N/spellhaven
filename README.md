@@ -32,11 +32,11 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
 | `npm run perf` | Measure frame time, canvas calls, allocations and load time of the build in a headless browser, on a desktop and a phone profile (`--only <scene>`, `--profile`, `--json <file>`; run `npm run build` first). For comparing builds on one machine |
 | `npm run week` | A bot plays the first week from New game through the defense night and prints what each day earned, the requests done and how the night went (`--seed n`, `--hands n` for another player, `--lazy` for one who does not prepare, `--log` for every note it made) |
-| `npm run tiles` | Rebuild the ground art in `assets/tiles/` and `assets/decals/` from `art-src/` (needs Python with Pillow) |
+| `npm run tiles` | Rebuild the ground art in `assets/tiles/` (the waves on the shore among it) and `assets/decals/` from `art-src/` (needs Python with Pillow) |
 | `npm run title` | Rebuild the title screen logo, sparkles and smoke in `assets/ui/title/` (needs Python with Pillow) |
 | `npm run requestart` | Rebuild the request props' looks, five item icons and the requests menu button from `art-src/requests/` (needs Python with Pillow) |
 | `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` (needs Python with Pillow) |
-| `npm run babble`, `npm run whoosh` | Rebuild the villagers' babble syllables in `assets/audio/sfx/voice/`, and the dodge whoosh (need Python with numpy, and ffmpeg) |
+| `npm run babble`, `npm run whoosh`, `npm run clink` | Rebuild the villagers' babble syllables in `assets/audio/sfx/voice/`, the dodge whoosh, and the knock of a hit on the Shell Crab's shell (need Python with numpy, and ffmpeg) |
 | `npm run touchart` | Redraw the touch screen's use and clear buttons and the clear key hint (needs Python with Pillow) |
 | `npm run lockart` | Redraw the aim lock's ring, touch buttons and key hint (needs Python with Pillow) |
 | `npm run signs` | Redraw the building signs in `assets/props/` (needs Python with Pillow) |
@@ -45,7 +45,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run carry` | Rebuild the mage's carry sprites from `art-src/mage/` (needs Python with Pillow) |
 | `npm run menubuttons` | Rebuild the small menu buttons of the keyboard HUD from the touch buttons (needs Python with Pillow) |
 | `npm run storyart` | Redraw the story's marker and edge arrow (needs Python with Pillow) |
-| `npm run beachart` | Rebuild the beach's props, gathering spots and the seashell's icon from `art-src/beach/` (needs Python with Pillow) |
+| `npm run beachart` | Rebuild the beach's props, gathering spots, the seashell's icon and the Shell Crab's strips from `art-src/beach/`, and draw the glint of a hit on its shell (needs Python with Pillow) |
 | `npm run defenseart` | Rebuild the defenses' sprites, effect sheets and icons from `art-src/defenses/` (needs Python with Pillow) |
 | `npm run appicon` | Remake the Windows app's icon and the Android launcher icons and splash from the title logo (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |

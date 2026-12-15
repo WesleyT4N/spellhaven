@@ -60,7 +60,7 @@ export function drawSpits(c: Ctx, world: World): void {
 
 /** assets/monsters/<id>/<id>.json: one strip of 56px frames per action. */
 interface Clip { sheet: string; frames: number; fps: number }
-interface MonsterSheet { cell: number; foot: { x: number; y: number }; idle: Clip; walk: Clip; windup: Clip; attack: Clip; hurt: Clip; death: Clip }
+interface MonsterSheet { cell: number; foot: { x: number; y: number }; idle: Clip; walk: Clip; windup: Clip; attack: Clip; hurt: Clip; death: Clip; tuck?: Clip; scuttle?: Clip }
 const sheetOf = (row: string): MonsterSheet | undefined => assetData<MonsterSheet>(`monsters/${row}/${row}.json`);
 /** The frame of a clip `t` steps in: looping, or played once and held on its last frame. */
 const looped = (clip: Clip, t: number): number => Math.floor(t * clip.fps / STEP_HZ) % clip.frames;
@@ -70,7 +70,8 @@ const lengthOf = (clip: Clip): number => Math.ceil(clip.frames * STEP_HZ / clip.
 /**
  * Which clip and frame a monster shows. Every action has its own clip: walking, winding up, attacking, being
  * staggered. Standing uses the idle clip, and so do noticing someone and catching its breath, which are both
- * just standing there.
+ * just standing there. A monster with a shell (the Shell Crab) has two more: `tuck`, folding into its shell, and
+ * `scuttle`, moving while shut.
  */
 function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: number } {
   const row = monsterRow(a.row), t = a.t;
@@ -81,6 +82,11 @@ function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: num
   if (a.state === 'stagger') return { clip: s.hurt, frame: Math.min(s.hurt.frames - 1, Math.floor(t / MONSTER.stagger * s.hurt.frames)) };
   const brain = world.monsters.brains[a.id];
   const moving = a.state === 'approach' || (a.state === 'idle' && brain && Math.hypot(a.x - brain.home.x, a.y - brain.home.y) > 2);
+  // a shelled monster is shut whenever it is not attacking or catching its breath after: it folds in once and holds, and shuffles along shut
+  if (row.shell && s.tuck && s.scuttle && a.state !== 'recover') {
+    if (moving) return { clip: s.scuttle, frame: looped(s.scuttle, t) };
+    return { clip: s.tuck, frame: a.state === 'notice' ? s.tuck.frames - 1 : once(s.tuck, t) };
+  }
   return moving ? { clip: s.walk, frame: looped(s.walk, t) } : { clip: s.idle, frame: looped(s.idle, t) };
 }
 

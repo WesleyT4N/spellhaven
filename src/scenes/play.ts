@@ -347,6 +347,7 @@ export class PlayScene implements Scene {
   /** The ground under a w by h window whose top-left corner is at `cam`, from the picture kept of the area's ground (groundView.ts). */
   private drawGround(c: Ctx, cam: { x: number; y: number }, w: number, h: number): void {
     this.ground.draw(c, areaHere(this.world), cam, w, h);
+    this.ground.waves(c, areaHere(this.world), cam, w, h, this.world.step);
   }
 
   /**

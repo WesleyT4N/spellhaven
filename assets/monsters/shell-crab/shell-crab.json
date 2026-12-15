@@ -1,0 +1,59 @@
+{
+  "note": "The Shell Crab, facing south only. PixelLab picture and animations (art-src/beach/crab*.png), cut into strips by scripts/beachart.py. The feet sit at (28, 47) in a 56px cell. One strip per action, frames left to right.",
+  "cell": 56,
+  "foot": {
+    "x": 28,
+    "y": 47
+  },
+  "rows": [
+    "south"
+  ],
+  "idle": {
+    "sheet": "monsters/shell-crab/idle.png",
+    "frames": 4,
+    "fps": 6,
+    "note": "loops while it stands open: catching its breath after an attack"
+  },
+  "walk": {
+    "sheet": "monsters/shell-crab/walk.png",
+    "frames": 6,
+    "fps": 10,
+    "note": "loops while it walks with its pincers out (not used while it is tucked in: see scuttle)"
+  },
+  "windup": {
+    "sheet": "monsters/shell-crab/windup.png",
+    "frames": 8,
+    "fps": 8,
+    "note": "played once across the whole wind-up: it unfolds out of its shell and raises its pincers. From here it can be hurt"
+  },
+  "attack": {
+    "sheet": "monsters/shell-crab/attack.png",
+    "frames": 6,
+    "fps": 16,
+    "note": "played once from the strike on, running into the recovery"
+  },
+  "hurt": {
+    "sheet": "monsters/shell-crab/hurt.png",
+    "frames": 4,
+    "fps": 15,
+    "note": "played once across a stagger"
+  },
+  "death": {
+    "sheet": "monsters/shell-crab/death.png",
+    "frames": 8,
+    "fps": 12,
+    "note": "played once by the scene where it died, after the rules have removed it"
+  },
+  "tuck": {
+    "sheet": "monsters/shell-crab/tuck.png",
+    "frames": 5,
+    "fps": 12,
+    "note": "played once and held while it stands tucked in its shell: nothing hurts it"
+  },
+  "scuttle": {
+    "sheet": "monsters/shell-crab/scuttle.png",
+    "frames": 6,
+    "fps": 12,
+    "note": "loops while it walks tucked in its shell"
+  }
+}

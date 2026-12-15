@@ -61,6 +61,8 @@ export type GameEvent =
   | { type: 'monster-windup'; actor: string; row: string; x: number; y: number; steps: number }
   | { type: 'monster-strike'; actor: string; row: string; x: number; y: number }
   | { type: 'spit-landed'; row: string; x: number; y: number; hit: boolean }
+  /** A hit bounced off a monster tucked in its shell (effects.ts, `shelled`): no damage, no shove. */
+  | { type: 'hit-blocked'; actor: string; tag: Tag; source: string; x: number; y: number }
   | ({ type: 'hit'; pause: number } & Hit)
   | { type: 'mage-down'; x: number; y: number }
   | { type: 'mage-woke'; x: number; y: number; from: { x: number; y: number } }

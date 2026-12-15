@@ -26,9 +26,11 @@ Outputs, for each terrain T of dirt, cobble, water, forest, sand
                             map can pick which stones are cream (src/game/ground.ts) and the paving does not
                             repeat.
   assets/tiles/shore.png    4x4 atlas of water meeting sand. Tile index counts the corners that are water.
+  assets/tiles/shore-waves.png  the waves that move on it: twelve see-through atlases laid out the same way, one under the other.
   assets/decals/<name>.png  the decals, trimmed.
 """
 import json
+import math
 import random
 from collections import Counter, deque
 from pathlib import Path
@@ -285,6 +287,71 @@ def cobble_stones(plain: Image.Image) -> tuple[Image.Image, list[dict]]:
     return sheet, rows
 
 
+WAVE_FRAMES = 12
+SEA_LIGHT = (0x5a, 0xb6, 0xe8)
+
+
+def shore_waves(tiles: dict[int, Image.Image]) -> Image.Image:
+    """The waves on the shore: WAVE_FRAMES see-through atlases, one under the other, drawn over the shore tiles in turn.
+
+    Each frame holds only the pixels a wave changes. A crest (a broken light line) comes in across the water, breaks
+    on the foam line, runs a few pixels up the sand as light water with a white lip, and slides back, leaving the
+    sand it covered wet until it dries. How far a pixel is from the water's edge is measured on the tile with its
+    neighbours round it (each corner carried outward), so the lines meet from one tile to the next.
+    """
+    sea = {WATER, SEA_LIGHT}
+    out = Image.new('RGBA', (4 * T, 4 * T * WAVE_FRAMES), (0, 0, 0, 0))
+    for m, tile in tiles.items():
+        if m in (0, 15):
+            continue  # all sand or all sea: not a shore tile
+        bit = lambda cx, cy: (m >> (cy * 2 + cx)) & 1
+        wet = [[False] * (3 * T) for _ in range(3 * T)]
+        for ny in (-1, 0, 1):
+            for nx in (-1, 0, 1):
+                n = sum(bit(min(1, max(0, nx + cx)), min(1, max(0, ny + cy))) << (cy * 2 + cx) for cy in (0, 1) for cx in (0, 1))
+                px = tiles[n].convert('RGB').load()
+                for y in range(T):
+                    for x in range(T):
+                        wet[(ny + 1) * T + y][(nx + 1) * T + x] = px[x, y] in sea
+        # how far each pixel of the middle tile is from the other kind: + out to sea, - up the beach
+        REACH = 14
+        ring = [(dx, dy, math.hypot(dx, dy)) for dy in range(-REACH, REACH + 1) for dx in range(-REACH, REACH + 1) if 0 < math.hypot(dx, dy) <= REACH]
+        ring.sort(key=lambda r: r[2])
+        src = tile.convert('RGB').load()
+        for y in range(T):
+            for x in range(T):
+                here = wet[T + y][T + x]
+                d = next((r for dx, dy, r in ring if wet[T + y + dy][T + x + dx] != here), REACH + 1)
+                d = d if here else -d
+                # a fixed speckle per pixel, the same in every frame, so the crest is a broken line that holds its shape
+                speck = ((x * 7 + y * 13 + m * 5) % 5) > 0
+                for f in range(WAVE_FRAMES):
+                    k = f / WAVE_FRAMES
+                    c = None
+                    if here:
+                        # the crest: starts 11px out and reaches the foam line 55% of the way through
+                        at = 11 * (1 - k / 0.55)
+                        if k < 0.55 and at - 0.6 <= d < at + 0.6 and speck and src[x, y] == WATER:
+                            c = SEA_LIGHT
+                        # as the wave runs up the beach the shallows behind it turn light
+                        elif 0.5 <= k < 0.8 and d <= 2.2 and src[x, y] == WATER:
+                            c = SEA_LIGHT
+                    else:
+                        up = -d  # pixels up the beach: the drawn foam is the first two
+                        run = 2.2 + 4.2 * math.sin(math.pi * min(1, max(0, (k - 0.5) / 0.42))) ** 0.8 if k >= 0.5 else 2.2
+                        top = 2.2 + 4.2
+                        if k >= 0.5 and 2.2 < up <= run:
+                            c = FOAM if up > run - 1.2 else SEA_LIGHT
+                        elif 2.2 < up <= top and (k >= 0.71 or k < 0.3) and up > run:
+                            # the wet sand it leaves, drying from the top down over the first part of the next wave
+                            dry = 0 if k >= 0.71 else k / 0.3
+                            if up <= 2.2 + 4.2 * (1 - dry):
+                                c = WET_SAND
+                    if c and c != src[x, y]:
+                        out.putpixel((m % 4 * T + x, f * 4 * T + m // 4 * T + y), c + (255,))
+    return out
+
+
 def atlas(tiles: dict[int, Image.Image]) -> Image.Image:
     out = Image.new('RGBA', (4 * T, 4 * T))
     for m, t in tiles.items():
@@ -298,7 +365,7 @@ def main() -> None:
     grass_plain = None
     for name, (old, flat, fills) in TERRAINS.items():
         pal = palette_of(Image.open(SRC / 'tiles' / f'{old}.png'))
-        if name == 'sand':  # the sample map is only read for its greens: the sand keeps its own colours
+        if name == 'sand':  # the sample map is only read for its greens: the sand's own colours come from RAW_SAND
             pal = [c for c in pal if c in GREENS | GRASS_DARKS] + list(RAW_SAND)[:2]
         sheet = snap(Image.open(SRC / 'tiles' / f'{name}_sheet.png').convert('RGBA'), pal)
         if name == 'cobble':
@@ -328,8 +395,11 @@ def main() -> None:
     # the shore: sea meeting sand with no grass between, foam along the line. Tile index counts the WATER corners
     water_pal = [c for c in palette_of(Image.open(SRC / 'tiles' / 'water_grass.png')) if c not in GREENS | GRASS_DARKS]
     shore = soften_sand(snap(Image.open(SRC / 'tiles' / 'shore_sheet.png').convert('RGBA'), water_pal + list(RAW_SAND) + [FOAM]))
-    atlas({m: grain(t, sand_rng) for m, t in wang(shore, WATER, SAND).items()}).save(OUT / 'tiles' / 'shore.png')
+    shore_tiles = {m: grain(t, sand_rng) for m, t in wang(shore, WATER, SAND).items()}
+    atlas(shore_tiles).save(OUT / 'tiles' / 'shore.png')
     made.append('tiles/shore.png')
+    shore_waves(shore_tiles).save(OUT / 'tiles' / 'shore-waves.png')
+    made.append('tiles/shore-waves.png')
     scatter_fills(grass_plain, GRASS, GRASS_FILLS, rng).save(OUT / 'tiles' / 'grass-fill.png')
     made.append('tiles/grass-fill.png')
 

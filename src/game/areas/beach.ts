@@ -1,6 +1,6 @@
 // The beach: south of the town, down its south road. Grass and a few trees along the top, where the road comes
 // in; then sand, a cove with a tide pool, and the sea along the bottom. Its ground, props and gathering spots as
-// data (see ../area.ts for the shapes). Nothing spawns here: it is a quiet place to gather.
+// data (see ../area.ts for the shapes). Three Shell Crabs live on the sand.
 //
 // The layout and what is gathered here are stand-ins: seashells (to sell), salt crusts on the rocks (the store's
 // Moon salt) and driftwood (firewood).
@@ -64,7 +64,13 @@ beach.exits = [
   { id: 'to-town', x0: 20.5 * TILE, y0: 0, x1: 23.5 * TILE, y1: 38, to: 'town', at: { x: 24 * TILE, y: 27 * TILE - 8 }, dir: 'north' },
 ];
 
-beach.spawns = [];
+// The crabs. Like the forest's monsters, one beaten here is back the next morning. They keep to the far ends of the
+// sand and the tide pool, well away from where the road comes in (spots and how many are placeholders).
+beach.spawns = [
+  { id: 'west-1', x: 6 * TILE, y: 12 * TILE, monster: 'shell-crab', returns: true },
+  { id: 'cove-1', x: 27 * TILE, y: 15 * TILE, monster: 'shell-crab', returns: true },
+  { id: 'pool-1', x: 37.5 * TILE, y: 14.6 * TILE, monster: 'shell-crab', returns: true },
+];
 
 /** On the road, just inside the beach. */
 beach.start = { x: 22 * TILE, y: 2 * TILE };

@@ -25,7 +25,7 @@ import { STEP_HZ } from '../src/game/clock';
 import { REQUESTS, requestRow } from '../src/game/data/requests';
 import { RUNES } from '../src/game/data/runes';
 import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
-import { landEffect, TAGS } from '../src/game/effects';
+import { landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
@@ -623,9 +623,26 @@ check('a shot that crosses any part of a monster\'s body lands on it, and one th
     const events = playAll(w, Array.from({ length: 40 }, () => IDLE));
     const burst = eventsOf(events, 'shot-burst')[0];
     fc.pre(burst.target?.kind !== 'prop'); // something solid in the way took it
-    assert.equal(burst.target !== null && foe.hp < foe.maxHp, Math.abs(dy) < reach, `${dy}px off its feet`);
+    assert.equal(burst.target !== null && (foe.hp < foe.maxHp || eventsOf(events, 'hit-blocked').length > 0), Math.abs(dy) < reach, `${dy}px off its feet`);
     // it bursts on the near side of the body, never past the middle
     if (burst.target) assert.ok(east ? burst.x <= foe.x : burst.x >= foe.x);
+  });
+
+check('a shell turns away every hit and shove while its owner is tucked in, and none once it has opened to attack',
+  fc.tuple(anyMonster, fc.constantFrom('idle', 'notice', 'approach', 'windup', 'strike', 'recover', 'stagger'), fc.constantFrom<Tag>('fire', 'water', 'earth', 'wind', 'force'),
+    fc.integer({ min: 0, max: 60 }), fc.integer({ min: 0, max: 60 }), fc.boolean()), ([row, state, tag, damage, push, foeSide]) => {
+    const { w, foe } = lone(row, 60, 0);
+    foe.state = state;
+    const shut = monsterRow(row).shell === true && ['idle', 'notice', 'approach'].includes(state);
+    assert.equal(shelled(foe), shut);
+    const at = { x: foe.x, y: foe.y }, out: GameEvent[] = [];
+    landEffect(w, out, { tag, damage, push }, { id: 'mage', team: foeSide ? 'town' : foe.team }, { kind: 'actor', id: foe.id }, foe.x, foe.y);
+    const blocked = eventsOf(out, 'hit-blocked').length;
+    if (shut || !foeSide) assert.deepEqual([foe.hp, foe.x, foe.y], [foe.maxHp, at.x, at.y], 'untouched');
+    else assert.equal(foe.hp, Math.max(0, foe.maxHp - damage));
+    // it says so exactly when there was something to turn away, and never together with being hurt
+    assert.equal(blocked, shut && foeSide && (damage > 0 || push > 0) ? 1 : 0);
+    if (blocked) assert.equal(eventsOf(out, 'actor-hurt').length, 0);
   });
 
 check('a shot leaves along the facing or within the aim cone of it, and at a foe exactly when one is in the cone and in range',
@@ -656,7 +673,7 @@ check('a fireball thrown at a lone monster inside the aim cone and in range hits
     const events = playAll(w, Array.from({ length: 120 }, () => IDLE));
     const burst = eventsOf(events, 'shot-burst')[0];
     // only something solid standing in the way can take the shot instead
-    if (burst.target?.kind !== 'prop') assert.ok(foe.hp < foe.maxHp, `missed a foe ${far}px away, ${turn} rad off`);
+    if (burst.target?.kind !== 'prop') assert.ok(foe.hp < foe.maxHp || eventsOf(events, 'hit-blocked').some(e => e.actor === foe.id), `missed a foe ${far}px away, ${turn} rad off`);
   });
 
 check('a shot flies over what its caster\'s side has built, and lands on what the other side has',

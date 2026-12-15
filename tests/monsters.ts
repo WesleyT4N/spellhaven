@@ -8,6 +8,7 @@ import { canStand } from '../src/game/area';
 import { forest } from '../src/game/areas/forest';
 import { town } from '../src/game/areas/town';
 import { MONSTERS, monsterRow } from '../src/game/data/monsters';
+import { landEffect, shelled } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { dropFlights } from '../src/game/flights';
 import { HIT_FEEL, isDown, knockOut, liveSteps, settle, stepHitPause, tierOf } from '../src/game/hitFeel';
@@ -33,14 +34,18 @@ function duel(row: string, dx: number, seed = 1): { w: World; foe: Actor } {
 }
 const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
 
-// a new world: every spawn point's monster is there, idle, with a brain that remembers its home. They are all in
-// the forest: the town has no spawn point that names a monster, and nobody but villagers stands in it
+// a new world: every spawn point's monster is there, idle, with a brain that remembers its home. They are in the
+// forest, and the Shell Crabs on the beach: the town has no spawn point that names a monster, and nobody but
+// villagers stands in it
 {
   const w = newWorld();
   assert.ok(!town.spawns.some(s => s.monster), 'no monster lives in the town');
   assert.deepEqual(w.areas.town.actors.filter(a => a.kind === 'monster'), []);
-  assert.ok(Object.values(w.monsters.brains).every(b => b.area === 'forest'));
-  const monsters = w.areas.forest.actors.filter(a => a.kind === 'monster');
+  assert.ok(Object.values(w.monsters.brains).every(b => b.area === 'forest' || b.area === 'beach'));
+  const crabs = w.areas.beach.actors.filter(a => a.kind === 'monster');
+  assert.ok(crabs.length > 0 && crabs.every(a => a.row === 'shell-crab'), 'only Shell Crabs live on the beach');
+  const monsters = [...w.areas.forest.actors.filter(a => a.kind === 'monster'), ...crabs];
+  assert.ok(!w.areas.forest.actors.some(a => a.row === 'shell-crab'));
   assert.deepEqual([...new Set(monsters.map(a => a.row))].sort(), MONSTERS.map(m => m.id).sort());
   for (const a of monsters) {
     assert.equal(a.state, 'idle');
@@ -538,8 +543,63 @@ function fireballLands(w: World): GameEvent[] {
   assert.ok(w, 'a version 8 save still loads');
   assert.equal(w.version, WORLD_VERSION);
   assert.deepEqual(w.areas.town.actors.filter(a => a.kind === 'monster').map(a => a.id), ['night:4']);
-  assert.deepEqual(Object.keys(w.monsters.brains).filter(id => !id.startsWith('forest:')), ['night:4']);
+  assert.deepEqual(Object.keys(w.monsters.brains).filter(id => !id.startsWith('forest:') && !id.startsWith('beach:')), ['night:4']);
   assert.deepEqual(w.areas.forest.actors, newWorld(3).areas.forest.actors);
   assert.equal(w.areas.town.actors.filter(a => a.kind === 'villager').length, 5);
+}
+
+// the Shell Crab: tucked in its shell it shrugs off a hit, which only tells it who threw it; once it opens up to
+// attack it can be hurt, and it drops seashells
+{
+  const crab = monsterRow('shell-crab');
+  assert.equal(crab.shell, true);
+  assert.ok(MONSTERS.filter(m => m.shell).length === 1, 'the only monster with a shell');
+  // far enough away that it has not noticed him: a fireball bounces off and it comes for him
+  const { w, foe } = duel('shell-crab', 150);
+  assert.ok(shelled(foe));
+  let events = play(w, 'face east; cast; wait 100');
+  const blocked = eventsOf(events, 'hit-blocked');
+  assert.deepEqual(blocked.map(e => [e.actor, e.source, e.tag]), [['foe', 'mage', 'fire']]);
+  assert.equal(foe.hp, foe.maxHp, 'the shell took it');
+  assert.deepEqual([eventsOf(events, 'actor-hurt').length, eventsOf(events, 'hit').length], [0, 0], 'no hurt, no hit pause');
+  assert.ok(types(events).indexOf('monster-noticed') > types(events).indexOf('hit-blocked'), 'the knock on its shell is what it noticed');
+  assert.equal(w.monsters.brains.foe.target, 'mage');
+  // it walks in shut, then opens to pinch: from the wind-up until it has caught its breath, it can be hurt
+  events = wait(w, 400);
+  assert.ok(eventsOf(events, 'monster-strike').length > 0, 'it attacked');
+  for (const state of ['windup', 'strike', 'recover', 'stagger']) {
+    const d = duel('shell-crab', 60);
+    d.foe.state = state;
+    assert.ok(!shelled(d.foe), state);
+    const out: GameEvent[] = [];
+    landEffect(d.w, out, { tag: 'fire', damage: 5, push: 20 }, { id: 'mage', team: 'town' }, { kind: 'actor', id: 'foe' }, d.foe.x, d.foe.y);
+    assert.equal(d.foe.hp, d.foe.maxHp - 5, state);
+    assert.deepEqual(eventsOf(out, 'hit-blocked'), []);
+  }
+  for (const state of ['idle', 'notice', 'approach']) {
+    const d = duel('shell-crab', 60), at = { x: d.foe.x, y: d.foe.y };
+    d.foe.state = state;
+    const out: GameEvent[] = [];
+    landEffect(d.w, out, { tag: 'wind', damage: 5, push: 20 }, { id: 'mage', team: 'town' }, { kind: 'actor', id: 'foe' }, d.foe.x, d.foe.y);
+    assert.deepEqual([d.foe.hp, d.foe.x, d.foe.y], [d.foe.maxHp, at.x, at.y], `${state}: neither hurt nor shoved`);
+    assert.equal(eventsOf(out, 'hit-blocked').length, 1);
+    // a slow still takes hold through the shell, and its own side can still mend it
+    landEffect(d.w, out, { tag: 'water', slow: 30 }, { id: 'mage', team: 'town' }, { kind: 'actor', id: 'foe' }, d.foe.x, d.foe.y);
+    assert.equal(eventsOf(out, 'hit-blocked').length, 1, 'a slow is not turned away');
+  }
+  // the other monsters have no shell: nothing is ever blocked for them
+  for (const m of MONSTERS.filter(o => !o.shell)) assert.ok(!shelled(duel(m.id, 60).foe));
+  // killed while it is open, it drops a seashell three times in four
+  let shells = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const d = duel('shell-crab', 60, seed);
+    d.foe.state = 'recover';
+    d.foe.hp = 1;
+    d.w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: d.foe.x - 30, y: d.foe.y, vx: 4, vy: 0, left: 120, t: 0 });
+    const out = wait(d.w, 30);
+    assert.equal(eventsOf(out, 'actor-died').length, 1);
+    shells += eventsOf(out, 'granted').filter(e => e.reward.items?.some(i => i.item === 'shell')).length;
+  }
+  assert.ok(shells > 20 && shells < 40, `${shells} shells from 40 crabs`);
 }
 console.log('monsters ok');
