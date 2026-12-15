@@ -168,9 +168,7 @@
   "beat.ready.goal": [
     "Monsters come tonight"
   ],
-  "beat.ready.hint": [
-    "Be in town when the bell rings at 6 PM"
-  ],
+  "beat.ready.hint": [],
   "beat.ready.touch": [],
   "names.town": [
     "Spellhaven",

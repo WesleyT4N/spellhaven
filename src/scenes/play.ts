@@ -242,9 +242,9 @@ export class PlayScene implements Scene {
     for (const e of events) {
       if (e.type === 'interact' && e.use === BED_USE) {
         // I: no sleeping through the defense night
-        if (canRest(this.world)) this.overlays.push(new SleepOverlay(this.world.time.minutes, () => { this.wantRest = true; }, true));
+        if (canRest(this.world)) this.overlays.push(new SleepOverlay(() => { this.wantRest = true; }, true));
         else if (nightAhead(this.world)) this.toasts.push({ text: 'No sleeping tonight: the monsters come at dusk.', t: 0 });
-        else this.overlays.push(new SleepOverlay(this.world.time.minutes, () => this.sleepSoon()));
+        else this.overlays.push(new SleepOverlay(() => this.sleepSoon()));
       }
       if (e.type === 'night-ended') this.lastNight = e;
       if (e.type === 'day-ended') {
