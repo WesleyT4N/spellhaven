@@ -50,8 +50,8 @@ const rock = (n: number, tx: number, ty: number): Prop => prop(`rock-${n}`, 'roc
 const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind}`, `sign-${kind}`, tx, ty, 39, 59, 7, 57, { halfW: 3, up: 3, down: 1 });
 
 /** A prop a request changes: `stages` are its other looks (see Prop.stages), '' for nothing drawn. */
-const staged = (id: string, sprite: string, stages: string[], tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid']): Prop =>
-  ({ id, sprite: sprite && `props/${sprite}.png`, stages: stages.map(s => s && `props/${s}.png`), x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid });
+const staged = (id: string, sprite: string, stages: string[], tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid'], hit?: Prop['hit']): Prop =>
+  ({ id, sprite: sprite && `props/${sprite}.png`, stages: stages.map(s => s && `props/${s}.png`), x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid, ...(hit ? { hit } : {}) });
 /** One of Tobin's six plots: dry until watered. Walked over, so a wide spell cast from the middle reaches them all. */
 const plot = (n: number, tx: number, ty: number): Prop => staged(`plot-${n}`, 'plot-dry', ['plot-wet'], tx, ty, 32, 32, 22);
 
@@ -99,7 +99,8 @@ town.props = [
   rock(2, 32.4, 25.4), rock(3, 43.8, 20.4), bush(3, 32.2, 19.6), flowers(9, 44, 23.5), flowers(10, 34.3, 18.4),
   tree(14, 29, 22.5), tree(15, 45, 18.6), tree(16, 46, 26.5), tree(17, 31, 27), tree(18, 39.5, 17.4),
   // what the requests are about (stream G). Spots are placeholders.
-  staged('lantern', 'lantern', ['lantern-lit'], 19, 15.2, 32, 64, 62, { halfW: 4, up: 4, down: 1 }),   // Wick's, on the square
+  // Wick's, on the square. A thin post to walk round, with a much bigger box for spells so lighting it is not fiddly (numbers are placeholders)
+  staged('lantern', 'lantern', ['lantern-lit'], 19, 15.2, 32, 64, 62, { halfW: 4, up: 4, down: 1 }, { halfW: 12, up: 14, down: 8 }),
   staged('hearth', 'hearth', ['hearth-cold'], 18.6, 11.9, 48, 48, 43, { halfW: 15, up: 12, down: 1 }),  // Maren's, beside the inn
   staged('forge', 'forge', ['forge-hot'], 32.2, 10.6, 64, 64, 56, { halfW: 22, up: 18, down: 2 }),      // Isolde's, beside the smithy
   plot(1, 5, 21.6), plot(2, 6.5, 21.6), plot(3, 8, 21.6), plot(4, 5, 23.1), plot(5, 6.5, 23.1), plot(6, 8, 23.1),

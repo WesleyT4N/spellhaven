@@ -2,6 +2,7 @@
 // spell or a monster's hit is about to land, and what the mage is aiming at. Looks only. The dev overlay (` key)
 // and the asset lab's test ground draw it over the world; nothing in a prod build calls it.
 import { hurtBox, vecOf, type Actor } from '../game/actors';
+import { hitBox } from '../game/area';
 import { monsterRow } from '../game/data/monsters';
 import { spellRow } from '../game/data/spells';
 import { lockTarget } from '../game/mage';
@@ -46,6 +47,8 @@ export function drawDevBoxes(c: Ctx, world: World): void {
     outline(c, a.x, a.y, b.halfW, b.halfD);
     c.fillRect(Math.round(a.x) - 1, Math.round(a.y) - 1, 2, 2);
   }
+  // a prop's own hit box, where it is bigger than its solid ground (Wick's lantern)
+  for (const t of area.props) { const b = t.hit && hitBox(t); if (b) c.strokeRect(t.x - b.halfW + 0.5, t.y - b.up + 0.5, b.halfW * 2 - 1, b.up + b.down - 1); }
   // shots in flight: a shot lands when this box meets a hurt box
   c.strokeStyle = 'rgba(255, 90, 210, 1)';
   for (const s of world.spells.shots) outline(c, s.x, s.y, SHOT_PAD, SHOT_PAD);

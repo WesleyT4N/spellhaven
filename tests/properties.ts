@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
-import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, terrainAtPx, TERRAINS } from '../src/game/area';
+import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, shotPropAt, terrainAtPx, TERRAINS } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS } from '../src/game/areas';
 import { DOORS, town } from '../src/game/areas/town';
@@ -376,6 +376,14 @@ check('anywhere a walker can stand is on the map, out of the water and clear of 
   assert.notEqual(terrainAtPx(town, p.x, p.y), 'water');
   assert.equal(propAt(town, p.x, p.y), null);
 });
+
+check('a spell lands on a prop wherever its ground is blocked, and a hit box never blocks walking',
+  fc.record({ x: fc.double({ min: 0, max: areaW(town), noNaN: true }), y: fc.double({ min: 0, max: areaH(town), noNaN: true }) }), p => {
+    const solid = propAt(town, p.x, p.y), hit = shotPropAt(town, p.x, p.y);
+    if (solid) assert.ok(hit, 'a shot stops at least where a walker does');
+    // over ground no prop blocks, only a prop given a `hit` box catches a shot
+    if (hit && !solid) assert.ok(hit.hit, `${hit.id} catches a shot there through its hit box`);
+  });
 
 check('a move never goes further than asked, and never ends somewhere unstandable',
   fc.tuple(standable, fc.double({ min: -8, max: 8, noNaN: true }), fc.double({ min: -8, max: 8, noNaN: true })), ([p, dx, dy]) => {

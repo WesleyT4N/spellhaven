@@ -2,7 +2,7 @@
 // is decided in runes.ts (the combination of runes pressed); this file holds the spell state in the World and
 // lands what the spell row says through effects.ts, the same as everything else that affects the world.
 import { alive, gapTo, vecOf, type Actor } from './actors';
-import { actorAt, offMap, propAt, TILE } from './area';
+import { actorAt, hitBox, offMap, shotPropAt, TILE } from './area';
 import { STEP_HZ } from './clock';
 import { spellRow, type SpellRow } from './data/spells';
 import { landEffect, type Source, type Target } from './effects';
@@ -61,7 +61,8 @@ function lockAim(world: World, caster: Actor): { x: number; y: number } | null {
 /**
  * Aim assist: the way a shot leaves a caster, as a unit vector. He faces one of eight ways, and a foe is rarely
  * dead on one of them, so the shot flies at the nearest living actor of the other side inside the cone around his
- * facing and within `range` pixels. With no such foe it flies the way he faces. A mage locked onto a target
+ * facing and within `range` pixels. With no such foe it flies at the nearest prop with a `hit` box (Wick's lantern)
+ * inside the same cone and range, and with neither, the way he faces. A mage locked onto a target
  * (mage.ts) throws straight at it instead, whatever the angle or distance.
  */
 export function aimShot(world: World, caster: Actor, range: number): { x: number; y: number } {
@@ -72,6 +73,14 @@ export function aimShot(world: World, caster: Actor, range: number): { x: number
   for (const o of actorsHere(world)) {
     if (o === caster || o.team === caster.team || !alive(o)) continue;
     const dx = o.x - caster.x, dy = o.y - caster.y, d = Math.hypot(dx, dy);
+    if (d < 1e-6 || d > bestD || (dx * v.x + dy * v.y) / d < Math.cos(AIM_CONE)) continue;
+    best = { x: dx / d, y: dy / d }; bestD = d;
+  }
+  if (best !== v) return best;
+  // no foe to aim at: bend toward the nearest prop a spell is meant for (one with a `hit` box), by the same cone
+  for (const p of areaHere(world).props) {
+    if (!p.hit) continue;
+    const dx = p.x - caster.x, dy = p.y - caster.y, d = Math.hypot(dx, dy);
     if (d < 1e-6 || d > bestD || (dx * v.x + dy * v.y) / d < Math.cos(AIM_CONE)) continue;
     best = { x: dx / d, y: dy / d }; bestD = d;
   }
@@ -107,17 +116,17 @@ export function castSpell(world: World, events: GameEvent[], caster: Actor, row:
   } else if (shape.kind === 'spray') {
     const cx = caster.x + v.x * shape.dist, cy = caster.y + v.y * shape.dist;
     for (const a of actorsHere(world)) if (a !== caster && alive(a) && gapTo(a, cx, cy) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
-    for (const p of areaHere(world).props) if (Math.hypot(p.x - cx, p.y - cy) <= shape.radius + (p.solid?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
+    for (const p of areaHere(world).props) if (Math.hypot(p.x - cx, p.y - cy) <= shape.radius + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
     land({ kind: 'tile', tx: Math.floor(cx / TILE), ty: Math.floor(cy / TILE) }, cx, cy);
   } else {
     for (const a of actorsHere(world)) if (alive(a) && gapTo(a, caster.x, caster.y) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
     // and on the props inside the circle, as a spray does, so a wide spell reaches a whole field of plots
-    for (const p of areaHere(world).props) if (Math.hypot(p.x - caster.x, p.y - caster.y) <= shape.radius + (p.solid?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
+    for (const p of areaHere(world).props) if (Math.hypot(p.x - caster.x, p.y - caster.y) <= shape.radius + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
   }
 }
 
 /**
- * Move every shot one step. A shot lands on the first actor or solid prop it meets, or bursts at the end of its range.
+ * Move every shot one step. A shot lands on the first actor or prop (its hit box, see `hitBox` in area.ts) it meets, or bursts at the end of its range.
  * It flies over what its own side has built (the mage's barriers, the inn's door), so he can fight from behind his wall.
  */
 function stepShots(world: World, events: GameEvent[]): void {
@@ -127,7 +136,7 @@ function stepShots(world: World, events: GameEvent[]): void {
     s.x += s.vx; s.y += s.vy; s.t++;
     s.left -= Math.hypot(s.vx, s.vy);
     const actor = actorAt(actorsHere(world).filter(o => o.kind !== 'obstacle' || o.team !== s.source.team), s.x, s.y, SHOT_PAD, s.source.id);
-    const prop = actor ? null : propAt(area, s.x, s.y);
+    const prop = actor ? null : shotPropAt(area, s.x, s.y);
     if (!actor && !prop && s.left > 0 && !offMap(area, s.x, s.y)) continue;
     const target: Target | null = actor ? { kind: 'actor', id: actor.id } : prop ? { kind: 'prop', id: prop.id } : null;
     shots.splice(i, 1);
