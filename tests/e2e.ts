@@ -64,7 +64,7 @@ try {
   await game.run('pause; tap 10 10');
   assert.equal(await game.hook(r => r.overlays()), 1);
   const w = await game.page.evaluate(() => { const cv = document.getElementById('game') as HTMLCanvasElement; return cv.width / (cv.height / 384); });
-  await game.run(`tap ${Math.round(w / 2)} 195`);
+  await game.run(`tap ${Math.round(w / 2)} 180`);
   assert.equal(await game.hook(r => r.overlays()), 0);
 
   // sound: audio is started as the page opens. This browser lets a page play at once, so with no key pressed
@@ -297,7 +297,7 @@ try {
   const step = await world(w => w.step);
   await frames(6);
   assert.equal(await world(w => w.step), step, 'the pause button stops the World');
-  await touch(Math.round(w / 2), 195);
+  await touch(Math.round(w / 2), 180);
   await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 0, undefined, { timeout: 5000 });
   assert.equal(await overlays(), 0);
   // with a villager in front of him the big button is the use button: it talks, and does not cast
@@ -368,6 +368,21 @@ try {
   assert.equal(await game.hook(r => r.scene()), 'title', 'the first press only asks');
   await game.run('ui confirm');
   assert.deepEqual(await game.hook(r => [r.scene(), r.world.step, r.saved().step, r.world.time.day]), ['play', 0, 0, 1]);
+  await game.run(PAST_CARD);
+
+  // the dev build's playtest menus: "Jump to" on the title starts play at a point of the week, and the pause
+  // menu's Cheats button opens the cheats, which change the game being played
+  await game.hook(r => r.title());
+  await game.run('ui down; ui down; ui confirm; shot jump-menu');
+  assert.equal(await game.hook(r => r.scene()), 'title', 'the Jump menu is open over the title');
+  await game.run('ui down; ui down; ui confirm');
+  assert.deepEqual(await game.hook(r => [r.scene(), r.world.time.day, r.world.mage.area]), ['play', 3, 'tower'], 'the third point is the morning of day 3');
+  const goldBefore = await game.hook(r => r.world.progress.gold);
+  await game.run('pause; ui up; ui confirm');
+  assert.equal(await game.hook(r => r.overlays()), 2, 'the Cheats menu is open over the pause menu');
+  await game.run('shot cheats; ui confirm; ui cancel; ui cancel');
+  assert.deepEqual(await game.hook(r => [r.overlays(), r.world.progress.gold]), [0, goldBefore + 100]);
+  await game.hook(r => { r.clearSave(); r.newGame(1); });
   await game.run(PAST_CARD);
 
   // the options menu opens from the pause menu, and a key chosen there is kept in the browser's storage

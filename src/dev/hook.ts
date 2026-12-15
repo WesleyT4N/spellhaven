@@ -18,8 +18,11 @@ import { touchButtons, type TouchButton } from '../scenes/touch';
 import { asciiMap, describe, formatEvent } from './ascii';
 import { parseScript, runOps } from './script';
 
-/** While true, main.ts stops stepping the game on its own: only the hook's step() and run() advance it. */
-export const dev = { manual: false };
+/**
+ * `manual`: while true, main.ts stops stepping the game on its own: only the hook's step() and run() advance it.
+ * `speed`: how many steps main.ts takes for each one the clock owes (the Cheats menu's fast-forward, devMenus.ts).
+ */
+export const dev = { manual: false, speed: 1 };
 
 function play(): PlayScene {
   const s = getScene();
