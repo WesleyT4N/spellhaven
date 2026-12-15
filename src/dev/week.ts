@@ -9,6 +9,7 @@ import { recipeRow } from '../game/data/recipes';
 import { GATES } from '../game/data/waves';
 import { wardRow } from '../game/data/wards';
 import { canBrew } from '../game/alchemy';
+import { canPlot, MAX_PLOTS, plotCentre, plotsIn, plotUse } from '../game/garden';
 import { DEFENSE, INN_DOOR, innHealth, nightOn, placeSpot } from '../game/defense';
 import type { GameEvent } from '../game/events';
 import { ripe } from '../game/bag';
@@ -40,6 +41,8 @@ export interface WeekOptions {
   lazy?: boolean;
   /** Called with every step's events, for a closer look at a run. */
   watch?: (events: GameEvent[]) => void;
+  /** Also comb the beach and keep a herb garden by the tower each ordinary day (a fuller day, for measuring how long one lasts). */
+  extras?: boolean;
   /** Stop after this day (for looking at one part of the week). */
   lastDay?: number;
 }
@@ -120,6 +123,60 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     atBench(() => { if (bot.act({ kind: 'brew', recipe })) bot.note(`brewing ${recipe}`); });
   }
   const collect = (): void => { if (w.tower.brew?.ready) bot.use('tower', 'bench'); };
+
+  /** Comb the beach: pick every ripe spot. He does not know how to crack a Shell Crab, so he walks on and eats when hurt. */
+  function beach(until: number): void {
+    if (!bot.travel('beach')) { note('could not reach the beach'); return; }
+    const area = areaOf('beach');
+    const skip = new Set<string>();
+    for (let n = 0; n < 40 && w.time.minutes < until; n++) {
+      if (m.hp < 45) { const food = ['stew', 'turnip', 'bread'].find(i => have(i) > 0); if (food) bot.eat(food); else break; }
+      const next = area.props.filter(p => p.plant && !skip.has(p.id) && ripe(w, 'beach', p)).sort((a, b) => dist(m, a) - dist(m, b))[0];
+      if (!next) break;
+      if (!bot.use('beach', next.id)) { note(`could not pick ${next.id}`); skip.add(next.id); }
+    }
+  }
+
+  /** Keep a garden by the tower: make `want` plots with earth, harvest what is ripe, sow what is empty (buying herb seeds), water the rest. */
+  function garden(want: number): void {
+    const hill = areaOf('hill');
+    const stand = (plot: Point): boolean => bot.walk(p => dist(p, plot) <= 26 && dist(p, plot) >= 14, { moving: true, maxSteps: 2400 });
+    const empty = (): number => plotsIn(w, 'hill').filter(p => !p.crop).length;
+    const need = Math.min(want, MAX_PLOTS) - plotsIn(w, 'hill').length + empty();
+    if (need > 0 && have('herb-seed') < need) atStore(() => buy('herb-seed', need - have('herb-seed')));
+    if (!bot.travel('hill')) { note('could not reach the hill'); return; }
+    // new plots, on open grass nearest the tower's door
+    const door = hill.exits[0] ? { x: (hill.exits[0].x0 + hill.exits[0].x1) / 2, y: hill.exits[0].y1 + 40 } : m;
+    const tiles: Array<{ tx: number; ty: number }> = [];
+    for (let ty = 0; ty < hill.rows; ty++) for (let tx = 0; tx < hill.cols; tx++) if ((tx + ty) % 2 === 0 && canPlot(hill, tx, ty)) tiles.push({ tx, ty });
+    tiles.sort((a, b) => dist(plotCentre(a), door) - dist(plotCentre(b), door));
+    for (const t of tiles) {
+      if (plotsIn(w, 'hill').length >= Math.min(want, MAX_PLOTS)) break;
+      bot.rest(20);
+      bot.castAt('hill', plotCentre(t), EARTH, 30);
+    }
+    for (const plot of plotsIn(w, 'hill')) {
+      const at = plotCentre(plot);
+      for (let n = 0; n < 2; n++) {
+        const use = plotUse(w, plot);
+        if (use !== 'sow' && use !== 'harvest') break;
+        if (!stand(at)) { note(`could not reach the plot at ${plot.tx},${plot.ty}`); break; }
+        bot.face(at);
+        bot.step({ interact: true });
+      }
+      if (plot.crop && !plot.watered) { bot.rest(10); bot.castAt('hill', at, WATER, 30); }
+    }
+    note(`garden: ${plotsIn(w, 'hill').length} plots, ${plotsIn(w, 'hill').filter(p => p.crop).length} sown`);
+  }
+
+  /** What a fuller ordinary day adds (the `extras` option): the garden, then the beach. */
+  function extras(): void {
+    if (!opts.extras || opts.lazy) return;
+    garden(6);
+    note('garden done');
+    beach(EVENING_START);
+    note('beach done');
+  }
 
   /** A trip round the forest: pick what is ripe, fight what comes near. `deep` goes on to the far clearing. */
   function forest(deep: boolean, until: number): void {
@@ -290,6 +347,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (open('maren-hearth')) attempt('light the hearth', () => bot.shootProp('town', 'hearth', FIRE));
       chores();
       if (!opts.lazy) { forest(hunting(), EVENING_START); handIns(); }
+      extras();
       orderUpgrade();
       sleep();
     },
@@ -304,6 +362,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       // the first night is tomorrow: what the forest gave goes into defenses before it goes to Isolde
       if (!opts.lazy) { chop(2, EVENING_START); make('trap', 1); make('barrier', 1); make('ward', 1); }
       thorns(false);
+      extras();
       orderUpgrade();
       sleep();
     },
@@ -335,6 +394,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       handIns();
       if (!opts.lazy) brew(have('herb') >= 2 && have('honey') ? 'healing' : 'mana');
       thorns(false);
+      extras();
       orderUpgrade();
       sleep();
     },
@@ -351,6 +411,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
         make('trap', 3); make('ward', 2); make('barrier', 2);
         setDefenses();
       }
+      extras();
       orderUpgrade();
       sleep();
     },
