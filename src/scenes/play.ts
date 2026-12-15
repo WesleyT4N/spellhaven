@@ -5,9 +5,8 @@ import { sprite, view, H, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import { vecOf, type Actor } from '../game/actors';
-import { areaH, areaW, type Prop } from '../game/area';
+import { areaH, areaW, faced, type Prop } from '../game/area';
 import { ARRANGE_USE } from '../game/areas/tower';
-import { faced } from '../game/furniture';
 import { ripe } from '../game/bag';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
@@ -62,6 +61,7 @@ import { talkTag } from './requestText';
 import { isIndoors, lightAt, ShadowLayer, throwsShadow } from './shadows';
 import { SoundDirector } from './sound';
 import { label } from './ui';
+import { TimberView } from './timberView';
 import { drawFx, fxFromEvents } from './worldFx';
 
 /** How many steps the screen takes to come up from black after walking into another area. */
@@ -94,6 +94,8 @@ export class PlayScene implements Scene {
   }, () => this.sound.menuOpened(this.world));
   /** The screen kick, flashes, recoil and damage numbers (looks only). */
   feel = new HitFeelView();
+  /** Trees being cut: which are shaking or falling (looks only). */
+  timber = new TimberView();
   /** Monsters that have died, playing their death where they fell (looks only). */
   remains: Remains[] = [];
   /** Plays the sounds and music for what happens. Not part of the World. */
@@ -172,6 +174,11 @@ export class PlayScene implements Scene {
     if (!frozen) { stepFx(this.fx); stepNotes(this.notes); }
     this.feel.step(frozen);
     if (!frozen) stepRemains(this.remains, this.fx);
+    if (!frozen) {
+      // a tree coming down: its crown lands with a thud that kicks the screen
+      this.timber.step(this.world, this.fx);
+      for (const crash of this.timber.takeCrashes()) { this.feel.thud(crash.side, 0, 2); this.sound.play('tree-crash'); }
+    }
     if (this.fade > 0) this.fade--;
     stepToasts(this.toasts);
     return events;
@@ -219,6 +226,7 @@ export class PlayScene implements Scene {
     fxFromEvents(this.fx, events);
     defenseFx(this.fx, events); // I
     this.feel.onEvents(events, this.fx, this.world.mage.id);
+    this.timber.onEvents(events, this.fx); // wood cutting: a tree shakes at a cut, and falls
     remainsFromEvents(this.remains, events);
     this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
@@ -343,13 +351,13 @@ export class PlayScene implements Scene {
     for (const t of order) {
       if ('ward' in t) drawWard(c, world, t);
       else if (t === world.mage) this.feel.actor(c, world.mage, g => drawMage(g, world, this));
-      else if ('sprite' in t) { sprite(c, this.propSprite(t), t.x - t.foot.x, t.y - t.foot.y - (t.id === held?.id ? lift : 0)); drawOnProp(c, world, t); }
+      else if ('sprite' in t) { this.feel.actor(c, t, g => this.drawProp(g, t, t.id === held?.id ? lift : 0)); drawOnProp(c, world, t); }
       else if (t.kind === 'monster') drawMonster(c, world, t, this.feel);
       else if (isDefenseActor(t)) this.feel.actor(c, t, g => drawDefenseActor(g, t));
       else if (t.kind === 'obstacle') this.feel.actor(c, t, g => drawObstacle(g, t));
       else this.feel.actor(c, t, g => drawStandee(g, t));
     }
-    drawBench(c, world); // H: the cauldron bubbling, or the finished potion glinting
+    drawBench(c, world, this.propsHere()); // H: the cauldron bubbling, or the finished potion glinting
     drawSlowed(c, world); // I: frost on what a ward has slowed
     drawFx(c, this.fx, shots, 'front');
     drawSpits(c, world);
@@ -372,7 +380,7 @@ export class PlayScene implements Scene {
     const area = areaHere(this.world);
     this.drawGround(c, { x: 0, y: 0 }, areaW(area), areaH(area));
     drawPlots(c, this.world, area.id);
-    for (const p of [...area.props, ...cropProps(this.world, area.id)].sort((a, b) => a.y - b.y)) { sprite(c, this.propSprite(p), p.x - p.foot.x, p.y - p.foot.y); drawOnProp(c, this.world, p, area.id); }
+    for (const p of [...area.props, ...cropProps(this.world, area.id)].sort((a, b) => a.y - b.y)) { this.drawProp(c, p); drawOnProp(c, this.world, p, area.id); }
   }
 
   /** The ground under a w by h window whose top-left corner is at `cam`, from the picture kept of the area's ground (groundView.ts). */
@@ -389,8 +397,7 @@ export class PlayScene implements Scene {
     const world = this.world, sh = this.shadows;
     sh.begin(cam, lightAt(world.time.minutes, isIndoors(world.mage.area)));
     for (const p of [...this.propsHere(), ...cropProps(world, world.mage.area)]) {
-      const art = this.propSprite(p);
-      if (throwsShadow(art)) sh.cast(p.y, g => sprite(g, art, p.x - p.foot.x, p.y - p.foot.y));
+      if (throwsShadow(this.propSprite(p))) sh.cast(p.y, g => this.drawProp(g, p));
     }
     for (const a of stateHere(world).actors) {
       if (a.kind === 'obstacle') { sh.cast(a.y, g => drawObstacleBody(g, a)); continue; }
@@ -403,9 +410,14 @@ export class PlayScene implements Scene {
     sh.finish(c);
   }
 
+  /** A prop standing on the ground: a tree that has been cut, is falling or is a stump is the timber view's to draw; anything else is one picture. */
+  private drawProp(c: Ctx, p: Prop, up = 0): void {
+    if (!this.timber.draw(c, this.world, this.world.mage.area, p)) sprite(c, this.propSprite(p), p.x - p.foot.x, p.y - p.foot.y - up);
+  }
+
   /** A gathering spot shows its plant, or what is left while it grows back; a crop (gardenView.ts) comes with its own. Anything else has one sprite. */
   private propSprite(p: Prop): string {
-    if (p.use === 'bench') return benchSprite(this.world);
+    if (p.use === 'bench') return benchSprite(this.world, p);
     if (!p.plant) return stagedSprite(this.world, this.world.mage.area, p);
     const row = plantRow(p.plant);
     return ripe(this.world, this.world.mage.area, p) ? row.sprite : row.picked;

@@ -6,15 +6,15 @@ import { canStand } from '../src/game/area';
 import { areaOf } from '../src/game/areas';
 import { ARRANGE_USE, ROOM, tower } from '../src/game/areas/tower';
 import { eventsOf, type GameEvent } from '../src/game/events';
-import { GRID, areaIn, furniture, groundOf, placeRefusal, settle } from '../src/game/furniture';
+import { GRID, areaIn, furniture, groundOf, placeRefusal, settle, turnsOf } from '../src/game/furniture';
 import type { Act } from '../src/game/intent';
 import { loadSave, saveText } from '../src/game/save';
 import { nearBed } from '../src/game/time';
 import { nearUse } from '../src/game/tower';
 import { useHint } from '../src/game/useHint';
 import { areaHere, newWorld, type World } from '../src/game/world';
-import { NO_UI } from '../src/scenes/controls';
-import { ArrangeOverlay } from '../src/scenes/overlays/arrange';
+import { NO_UI, type UiInput } from '../src/scenes/controls';
+import { ArrangeOverlay, type Carried } from '../src/scenes/overlays/arrange';
 import { soundsForEvents, SOUNDS } from '../src/scenes/sound';
 import { USE_NAME } from '../src/scenes/touch';
 
@@ -81,7 +81,7 @@ export function assertRoom(w: World): void {
   assert.ok(canStand(areaHere(w), 198, 122, w.mage.feet) && !canStand(areaHere(w), 96, 204, w.mage.feet));
   assert.ok(!canStand(areaOf('tower'), 198, 122, w.mage.feet));
   // the bed and the bench are found where they stand now
-  play(w, 'move bed 208 160; tp 5.5 4.7');
+  play(w, 'tp 4.4 5.9; move bed 176 208');
   assert.ok(nearBed(w) && nearUse(w, 'bed'));
   play(w, 'tp 7 8');
   assert.ok(!nearBed(w), 'nothing is left where the bed was');
@@ -158,7 +158,8 @@ export function assertRoom(w: World): void {
   const w = fresh();
   const asked: Act[] = [], played: string[] = [];
   const o = new ArrangeOverlay(w, a => { asked.push(a); play(w, `move ${(a as { prop: string }).prop} ${(a as { x: number }).x} ${(a as { y: number }).y}`); }, () => ({ x: 0, y: 0 }), n => played.push(n), 'armchair');
-  const key = (k: Partial<typeof NO_UI>): 'close' | void => o.update({ ...NO_UI, ...k });
+  const key = (k: Partial<UiInput>): 'close' | void => o.update({ ...NO_UI, ...k });
+  const held = (): Carried | null => o.carried;
   assert.equal(o.selected, 'armchair');
   // the walk keys choose the next piece that way
   key({ left: true });
@@ -168,45 +169,79 @@ export function assertRoom(w: World): void {
   o.selected = 'armchair';
   // pick it up, slide it two steps down, and set it down
   key({ confirm: true });
-  assert.ok(o.carried && !o.carried.moved);
+  assert.equal(held()?.moved, false);
   assert.deepEqual(played, ['furniture-lift']);
   key({ down: true }); key({ down: true });
   const want = settle(w, 'armchair', 198, 126 + GRID);
-  assert.deepEqual([o.carried!.x, o.carried!.y, o.carried!.ok], [want.x, want.y + GRID, true]);
+  assert.deepEqual([held()!.x, held()!.y, held()!.ok], [want.x, want.y + GRID, true]);
   key({ confirm: true });
-  assert.equal(o.carried, null);
+  assert.equal(held(), null);
   assert.deepEqual(asked, [{ kind: 'move', prop: 'armchair', x: want.x, y: want.y + GRID, face: 's' }]);
   assert.deepEqual(at(w, 'armchair'), { x: want.x, y: want.y + GRID });
   // a spot the rules refuse is shown as such and cannot be set down on; Esc puts the piece back
   key({ confirm: true });
   for (let i = 0; i < 12; i++) key({ down: true });
   key({ left: true }); key({ left: true }); key({ left: true });
-  assert.equal(o.carried!.ok, false, 'in the doorway');
+  assert.equal(held()!.ok, false, 'in the doorway');
   key({ confirm: true });
-  assert.ok(o.carried, 'still in hand');
+  assert.ok(held(), 'still in hand');
   assert.equal(played[played.length - 1], 'refuse');
   key({ cancel: true });
-  assert.equal(o.carried, null);
+  assert.equal(held(), null);
   assert.equal(asked.length, 1);
   // a drag: press on a piece, move, let go
   const p = at(w, 'plant');
   key({ tap: { x: p.x, y: p.y - 10 }, point: { x: p.x, y: p.y - 10 } });
-  assert.equal(o.carried?.id, 'plant');
+  assert.equal(held()?.id, 'plant');
   key({ point: { x: 120, y: 190 } });
   key({ drop: { x: 120, y: 190 } });
-  assert.equal(o.carried, null);
+  assert.equal(held(), null);
   assert.deepEqual(at(w, 'plant'), { x: 128, y: 208 });
   // a tap that does not move leaves it in hand, and let go where it cannot stand it goes back
   key({ tap: { x: 128, y: 198 } });
-  assert.equal(o.carried?.id, 'plant');
+  assert.equal(held()?.id, 'plant');
   key({ cancel: true });
   key({ tap: { x: 128, y: 198 }, point: { x: 128, y: 198 } });
   key({ point: { x: 144, y: 60 } });
   key({ drop: { x: 144, y: 60 } });
-  assert.equal(o.carried, null);
+  assert.equal(held(), null);
   assert.deepEqual(at(w, 'plant'), { x: 128, y: 208 });
   // Esc with nothing in hand closes
   assert.equal(key({ cancel: true }), 'close');
+}
+
+// ---- turning: a piece takes its other look and the ground that look blocks, and keeps it through a save
+{
+  const w = fresh();
+  const ev = play(w, 'move armchair 112 208 e');
+  assert.deepEqual(eventsOf(ev, 'furniture-moved').map(e => e.face), ['e']);
+  const chair = areaHere(w).props.find(p => p.id === 'armchair')!;
+  assert.equal(chair.sprite, 'props/armchair-e.png');
+  assert.deepEqual(chair.solid, { halfW: 13, up: 14, down: 0 });
+  assert.deepEqual(w.tower.layout.armchair, { x: 112, y: 208, face: 'e' });
+  assert.equal(areaHere(loadSave(saveText(w))!).props.find(p => p.id === 'armchair')!.sprite, 'props/armchair-e.png');
+  // moved again without a facing, it stays turned; turned south it is the room's own picture again
+  play(w, 'move armchair 112 192');
+  assert.equal(areaHere(w).props.find(p => p.id === 'armchair')!.face, 'e');
+  play(w, 'move armchair 112 192 s');
+  assert.equal(areaHere(w).props.find(p => p.id === 'armchair')!.sprite, 'props/armchair.png');
+  assert.deepEqual(refusals(play(w, 'move armchair 112 192 up')), ['move:unknown']);
+  // the unmended bench has one look only: it turns once it is mended
+  const bench = furniture(w).find(p => p.id === 'bench')!;
+  assert.deepEqual(turnsOf(w, bench), ['s']);
+  assert.deepEqual(refusals(play(w, 'move bench 62 150 e')), ['move:locked']);
+  w.progress.unlocks.push('brewing');
+  assert.deepEqual(turnsOf(w, bench), ['s', 'e', 'n', 'w']);
+  assert.deepEqual(refusals(play(w, 'move bench 62 150 e')), []);
+  assert.equal(areaHere(w).props.find(p => p.id === 'bench')!.sprite, 'props/bench-e.png');
+  // on the arranging screen the turn key turns the piece in hand, one way round
+  const played: string[] = [];
+  const o = new ArrangeOverlay(w, () => {}, () => ({ x: 0, y: 0 }), n => played.push(n), 'plant');
+  o.update({ ...NO_UI, confirm: true });
+  const turned: string[] = [];
+  for (let i = 0; i < 4; i++) { o.update({ ...NO_UI, tab: true }); turned.push(o.carried!.face); }
+  assert.deepEqual(turned, ['e', 'n', 'w', 's']);
+  assert.deepEqual(played, ['furniture-lift', 'furniture-turn', 'furniture-turn', 'furniture-turn', 'furniture-turn']);
 }
 
 console.log('furniture ok');

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
-import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
+import { type Face, areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS } from '../src/game/areas';
 import { ROOM } from '../src/game/areas/tower';
@@ -18,7 +18,7 @@ import { canHold } from '../src/game/hotbar';
 import { ITEMS, itemRow } from '../src/game/data/items';
 import { recipeRow, RECIPES } from '../src/game/data/recipes';
 import { repairRow } from '../src/game/data/repairs';
-import { BENCH_USE, canBrew } from '../src/game/alchemy';
+import { BENCH_USE, BREWING, canBrew } from '../src/game/alchemy';
 import { QUICK_SLOTS, USE_WALK } from '../src/game/consume';
 import { STORE_USE, storeOpen } from '../src/game/store';
 import { gameMinutes } from '../src/game/tower';
@@ -34,12 +34,14 @@ import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
 import { cropRow } from '../src/game/data/crops';
 import { canPlot, MAX_PLOTS, plotKey } from '../src/game/garden';
+import { treeRow } from '../src/game/data/trees';
+import { cutsIn, felled, standsOn } from '../src/game/timber';
 import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
 import { monsterRow, MONSTERS, WEAK_DAMAGE } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
-import { unlocked } from '../src/game/progress';
+import { grant, unlocked } from '../src/game/progress';
 import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from '../src/game/requests';
 import { DISCOVERY_XP, FIZZLE_MANA, runeKnown, runeSlots } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
@@ -1483,9 +1485,9 @@ check('the garden keeps its books: plots are only made on open grass by the towe
   });
 
 // --- the tower's furniture ------------------------------------------------------------------------------------
-check('however the furniture is moved, turned back and walked around, the room stays whole: every piece on the floor and on no other, the mage never inside one, the door, the bed and the bench never shut off, and the save keeps it',
+check('however the furniture is moved, turned and walked around, the room stays whole: every piece on the floor and on no other, the mage never inside one, the door, the bed and the bench never shut off, and the save keeps it',
   fc.tuple(seed, fc.array(fc.oneof(
-    fc.record({ kind: fc.constant('move' as const), piece: fc.nat(20), x: fc.integer({ min: 0, max: 288 }), y: fc.integer({ min: 0, max: 288 }) }),
+    fc.record({ kind: fc.constant('move' as const), piece: fc.nat(20), x: fc.integer({ min: 0, max: 288 }), y: fc.integer({ min: 0, max: 288 }), face: fc.constantFrom<Face>('s', 's', 'e', 'n', 'w'), mended: fc.boolean() }),
     fc.record({ kind: fc.constant('walk' as const), x: axis, y: axis, steps: fc.integer({ min: 1, max: 40 }) }),
     fc.record({ kind: fc.constant('tidy' as const) }),
   ), { minLength: 1, maxLength: 30 })),
@@ -1500,7 +1502,8 @@ check('however the furniture is moved, turned back and walked around, the room s
         if (w.mage.area !== 'tower') { w.mage.area = 'tower'; const at = roomNear(areaIn(w, 'tower'), AREAS.tower.start.x, AREAS.tower.start.y, w.mage.feet); w.mage.x = at.x; w.mage.y = at.y; }
         assert.equal(JSON.stringify(w.tower.layout), layout, 'walking moves no furniture');
       } else {
-        const act = t.kind === 'tidy' ? { kind: 'tidy' as const } : { kind: 'move' as const, prop: ids[t.piece % ids.length], x: t.x, y: t.y };
+        const act = t.kind === 'tidy' ? { kind: 'tidy' as const } : { kind: 'move' as const, prop: ids[t.piece % ids.length], x: t.x, y: t.y, face: t.face };
+        if (t.kind === 'move' && t.mended && !unlocked(w, BREWING)) grant(w, [], { unlock: BREWING });
         const events = stepWorld(w, { ...IDLE, act });
         const done = events.some(e => e.type === 'furniture-moved' || e.type === 'furniture-tidied'), refused = events.some(e => e.type === 'act-refused');
         assert.ok(done !== refused, 'a move lands or is refused, never both and never neither');
@@ -1508,6 +1511,59 @@ check('however the furniture is moved, turned back and walked around, the room s
       }
       assert.equal(roomFault(w), null);
       for (const p of furniture(w)) if (w.tower.layout[p.id]) assert.ok(p.x % GRID === 0 || p.x - groundOf(p).halfW === ROOM.x0 || p.x + groundOf(p).halfW === ROOM.x1, `${p.id} is on the grid or against a wall`);
+    }
+    assert.deepEqual(loadSave(saveText(w)), w);
+  });
+
+// --- wood cutting -------------------------------------------------------------------------------------------
+const forestTrees = AREAS.forest.props.filter(p => p.tree);
+check('wood cutting keeps its books: cuts only ever go up to a tree\'s toughness, only a felled tree gives wood and gives it once, a stump stays down until its days are up, and no tree outside the forest is touched',
+  fc.tuple(seed,
+    fc.array(fc.tuple(session, fc.nat(), fc.integer({ min: -40, max: 40 }), fc.integer({ min: -40, max: 40 }), dir, fc.constantFrom('forest', 'forest', 'forest', 'town', 'hill'), fc.boolean()), { minLength: 1, maxLength: 8 })), ([s, visits]) => {
+    const w = newWorld(s);
+    w.progress.xp = 99; // the wind rune is awake
+    const step = (intent: Intent, night = false): void => {
+      const here = w.mage.area, wood = countItem(w.bag, 'wood'), day = w.time.day;
+      const was = new Map(AREAS[here].props.filter(p => p.tree).map(p => [p.id, { cuts: cutsIn(w, here, p), down: felled(w, here, p) }]));
+      if (night) w.time.day++;
+      w.mage.mana = w.mage.maxMana;
+      const events = stepWorld(w, intent);
+      const cut = eventsOf(events, 'tree-cut'), fell = eventsOf(events, 'tree-felled');
+      if (w.mage.area !== 'forest' && here !== 'forest') {
+        assert.deepEqual([...cut, ...fell], [], 'nothing is cut outside the forest');
+        assert.ok(!AREAS[here].props.some(p => p.tree && (felled(w, here, p) || cutsIn(w, here, p) > 0)), 'every tree there is whole');
+      }
+      let gained = 0;
+      for (const e of fell) {
+        const row = treeRow(e.tree), before = was.get(e.prop);
+        assert.ok(before && !before.down, `${e.prop} was standing`);
+        assert.ok(e.count >= row.min && e.count <= row.max && e.item === row.item);
+        assert.equal(fell.filter(o => o.prop === e.prop).length, 1, 'a tree falls once');
+        gained += e.count;
+      }
+      assert.ok(countItem(w.bag, 'wood') >= wood + gained, 'the wood of every felled tree is in the bag');
+      if (!fell.length && w.time.day === day) assert.ok(countItem(w.bag, 'wood') <= wood, 'no wood without a tree coming down');
+      for (const e of cut) assert.ok(e.cuts >= 1 && e.cuts < e.of && e.of === treeRow(e.tree).toughness && (e.away === 1 || e.away === -1));
+      if (w.mage.area !== here) return;
+      for (const p of AREAS[here].props) {
+        if (!p.tree) continue;
+        const before = was.get(p.id)!, cuts = cutsIn(w, here, p), down = felled(w, here, p);
+        assert.ok(cuts >= 0 && cuts < treeRow(p.tree).toughness, `${p.id} cuts ${cuts}`);
+        if (down) assert.equal(cuts, 0);
+        if (down && !before.down) assert.ok(fell.some(e => e.prop === p.id), `${p.id} came down with an event`);
+        if (before.down && !down) assert.ok(w.time.day > day, 'a stump only grows back overnight');
+        if (!before.down && !down && w.time.day === day) assert.ok(cuts >= before.cuts, 'a cut does not heal in a day');
+        if (cuts > before.cuts) assert.ok(cut.some(e => e.prop === p.id));
+        if (down) assert.ok(standsOn(w, here, p)! > w.time.day);
+      }
+    };
+    for (const [steps, pick, dx, dy, d, area, night] of visits) {
+      // stand near a tree, facing some way, and play; some visits end with a night going by
+      const trees = area === 'forest' ? forestTrees : AREAS[area].props.filter(p => p.tree), t = trees[pick % trees.length];
+      const x = t.x + dx, y = t.y + dy;
+      if (w.mage.hp > 0 && w.mage.state !== 'cast' && canStand(AREAS[area], x, y, w.mage.feet, w.areas[area].actors)) { w.mage.area = area; w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.spells.shots = []; }
+      steps.forEach(i => step(i));
+      if (night) step({ ...IDLE }, true);
     }
     assert.deepEqual(loadSave(saveText(w)), w);
   });

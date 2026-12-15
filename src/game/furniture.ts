@@ -7,16 +7,12 @@
 // that says where it may stand: on the floor, on no other piece and not on the mage, and never where it would
 // shut him off from the door, the bed or the bench. The grid and the reasons are Claude's picks.
 import type { Feet } from './actors';
-import { areaH, areaW, canStand, exitAt, type Area, type Prop } from './area';
+import { BENCH_USE, canBrew } from './alchemy';
+import { areaH, areaW, canStand, exitAt, faced, faces, type Area, type Face, type Prop } from './area';
 import { areaOf } from './areas';
 import { ROOM, tower } from './areas/tower';
 import type { GameEvent, RefuseReason } from './events';
 import type { World } from './world';
-
-/** Which way a piece faces. Every piece is drawn facing south until it is turned. */
-export type Face = 's' | 'w' | 'n' | 'e';
-/** The order a piece turns in. */
-export const FACES: readonly Face[] = ['s', 'w', 'n', 'e'];
 
 /** Where a moved piece stands: its base point in map pixels, and its facing once it has been turned. */
 export interface Spot { x: number; y: number; face?: Face }
@@ -32,12 +28,8 @@ const NEAR = 20;
 
 type Box = NonNullable<Prop['solid']>;
 
-// Until the room's four-way sprites land (the cozier tower change adds `faced` and `faces` to area.ts) a piece has
-// its one south-facing look, so it cannot be turned.
-/** The facings a piece has art for. */
-export const faces = (_p: Prop): readonly Face[] => ['s'];
-/** A piece as it is when it faces `face`: its sprite, size, foot and blocked ground. */
-export const faced = (p: Prop, _face: Face): Prop => p;
+/** The ways a piece can be turned now. The unmended bench has only its one broken look, so it turns once it is mended. */
+export const turnsOf = (world: World, p: Prop): Face[] => (p.use === BENCH_USE && !canBrew(world) ? ['s'] : faces(p));
 
 /** The ground a piece takes: what it blocks, or for something lying flat (a rug) the whole of its picture. */
 export const groundOf = (p: Prop): Box => p.solid ?? { halfW: p.w / 2, up: p.foot.y, down: p.h - p.foot.y };
@@ -95,7 +87,7 @@ function wayOpen(area: Area, from: { x: number; y: number }, feet: Feet): boolea
   const fx = Math.floor(from.x), fy = Math.floor(from.y);
   const start = [[fx, fy], [fx + 1, fy], [fx, fy + 1], [fx + 1, fy + 1]].find(([x, y]) => x >= 0 && y >= 0 && x < W && y < H && free[y * W + x]);
   if (!start) return false;
-  const need = area.props.filter(p => p.use === 'bed' || p.use === 'bench'), found = new Set<Prop>();
+  const need = area.props.filter(p => p.use === 'bed' || p.use === BENCH_USE), found = new Set<Prop>();
   const queue = [start[1] * W + start[0]];
   free[queue[0]] = 2;
   let out = area.exits.length === 0, reached = 1;
@@ -164,7 +156,7 @@ export function moveFurniture(world: World, events: GameEvent[], id: string, x: 
   if (world.mage.area !== FURNISHED) return refuse('far');
   const base = areaOf(FURNISHED).props.find(p => p.id === id);
   if (!base?.movable) return refuse('unknown');
-  if (face && !faces(base).includes(face)) return refuse('unknown');
+  if (face && face !== 's' && !turnsOf(world, base).includes(face)) return refuse(faces(base).includes(face) ? 'locked' : 'unknown');
   const spot = settle(world, id, x, y, face), why = placeRefusal(world, id, spot);
   if (why) return refuse(why);
   world.tower.layout = { ...world.tower.layout, [id]: spot.face === 's' ? { x: spot.x, y: spot.y } : spot };

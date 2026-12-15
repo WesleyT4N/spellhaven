@@ -73,6 +73,18 @@ export function tierOf(amount: number, died: boolean, finishing: boolean): Tier 
 }
 
 /**
+ * Start the hit pause for a blow of this tier that is not on an actor (the mage's wind biting into a tree), by the
+ * same rule as a hit: not again so soon after the last pause. Returns the steps it holds the world, 0 for none.
+ */
+export function pauseFor(world: World, tier: Tier): number {
+  const f = feel(world);
+  if (tier < 3 && f.sinceStop < HIT_FEEL.gap) return 0;
+  const pause = HIT_FEEL.stop[tier];
+  f.stop = Math.max(f.stop, pause);
+  return pause;
+}
+
+/**
  * The first thing stepWorld does. While a hit pause or a slow-motion beat holds the world it returns null, and
  * stepWorld returns without moving anything; presses made meanwhile are kept. Otherwise it returns the intent to
  * play this step: the player's, plus any kept presses, or nothing at all while the mage is knocked out.

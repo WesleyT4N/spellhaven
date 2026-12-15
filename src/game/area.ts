@@ -20,6 +20,18 @@ export type Terrain = typeof TERRAINS[number];
  * pixels. The sprite is drawn with its `foot` point there. `solid` is the part of the ground it blocks, centred
  * on x and reaching `up` pixels above y and `down` below. `use` names what interacting with it does.
  */
+/** The four ways a piece of furniture can face. South is toward the camera. */
+export type Face = 'n' | 'e' | 's' | 'w';
+export const FACES: readonly Face[] = ['s', 'e', 'n', 'w'];
+
+/** How a prop looks and what ground it blocks when it faces one way. */
+export interface Facing {
+  sprite: string;
+  w: number; h: number;
+  foot: { x: number; y: number };
+  solid?: { halfW: number; up: number; down: number };
+}
+
 export interface Prop {
   id: string;
   sprite: string;
@@ -36,11 +48,20 @@ export interface Prop {
   use?: string;
   /** Furniture the player can move about its room (furniture.ts). Only the tower room's pieces are. */
   movable?: boolean;
+  /** Which way it faces, for furniture that can be turned. Left out, it faces south, toward the camera. */
+  face?: Face;
+  /**
+   * Its other facings, for furniture that can be turned: the sprite, its size, base point and blocked ground when it
+   * faces that way. The prop's own fields are its south view. Read through `faced` and `faces`.
+   */
+  faces?: Partial<Record<Face, Facing>>;
   /**
    * Other looks, by stage: while a request has put the prop in stage n (requests.ts, propStage), it is drawn with
    * stages[n - 1] instead of `sprite`. An empty path draws nothing, here and in `sprite`.
    */
   stages?: string[];
+  /** Makes it a tree a wind spell can cut down where trees can be cut: a row id in data/trees.ts (see timber.ts). */
+  tree?: string;
   /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */
   plant?: string;
 }
@@ -237,4 +258,21 @@ export function roomNear(a: Area, x: number, y: number, feet: Feet, others: read
     if (canStand(a, p.x, p.y, feet, others, self) && !exitAt(a, p.x, p.y)) return p;
   }
   return { x, y };
+}
+
+/** The ways a prop can face: south and every facing it has art for, clockwise from south. A prop that cannot be turned gives only south. */
+export const faces = (p: Prop): Face[] => FACES.filter(f => f === 's' || p.faces?.[f] !== undefined);
+
+/**
+ * The prop turned to face `face`: a copy with that facing's sprite, size, base point and blocked ground, standing on
+ * the same spot. A facing it has no art for gives the prop back unchanged, and so does the facing it already has.
+ * The south view is kept in `faces.s` of the copy, so a turned prop can be turned back.
+ */
+export function faced(p: Prop, face: Face): Prop {
+  const now = p.face ?? 's';
+  if (face === now) return p;
+  const south: Facing = p.faces?.s ?? { sprite: p.sprite, w: p.w, h: p.h, foot: p.foot, solid: p.solid };
+  const to = face === 's' ? south : p.faces?.[face];
+  if (!to) return p;
+  return { ...p, sprite: to.sprite, w: to.w, h: to.h, foot: to.foot, solid: to.solid, face, faces: { ...p.faces, s: south } };
 }

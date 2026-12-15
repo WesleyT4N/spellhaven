@@ -4,6 +4,7 @@
 //
 // Adding an event: add one line to the union under your stream's heading. Positions are map pixels.
 import type { ActorKind, Dir } from './actors';
+import type { Face } from './area';
 import type { Effect, Tag, Target } from './effects';
 import type { Hit } from './hitFeel';
 import type { Act } from './intent';
@@ -58,6 +59,9 @@ export type GameEvent =
   | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
   // forest and gathering (stream D)
   | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number }
+  // wood cutting: a wind spell bit into a tree (`away` is the side it leans and will fall to: 1 east, -1 west), and a tree came down
+  | { type: 'tree-cut'; prop: string; tree: string; cuts: number; of: number; away: 1 | -1; x: number; y: number; /** Steps of hit pause it started. */ pause: number }
+  | { type: 'tree-felled'; prop: string; tree: string; item: string; count: number; away: 1 | -1; x: number; y: number; pause: number }
   // the garden: a tile made into a plot by an earth spell, a plot watered, a seed sown, a crop harvested, and why nothing
   // happened (the interact key at a plot with nothing to do, or an earth spell with the garden already full)
   | { type: 'plot-made'; tx: number; ty: number; x: number; y: number }
@@ -96,7 +100,7 @@ export type GameEvent =
   | { type: 'quick-set'; slot: number; item: string }
   | { type: 'act-refused'; act: Act['kind']; reason: RefuseReason }
   // the tower's furniture (furniture.ts): a piece set down at a new spot, or every piece put back
-  | { type: 'furniture-moved'; prop: string; x: number; y: number; face: 's' | 'w' | 'n' | 'e' }
+  | { type: 'furniture-moved'; prop: string; x: number; y: number; face: Face }
   | { type: 'furniture-tidied' }
   // the hotbar: a slot taken in hand, an item put on or taken off the bar, a rune or cast pressed without the staff in hand
   | { type: 'held'; slot: number; item: string | null }

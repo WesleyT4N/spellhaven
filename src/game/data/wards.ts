@@ -39,7 +39,7 @@ export const WARDS: WardRow[] = [
   { id: 'barrier', name: 'Root barrier', kind: 'barrier', icon: 'icon_ward_barrier',
     about: 'Roots that rise into a thicket on the defense night. Two side by side close a road.',
     effects: [], size: 2, charges: 0, radius: 0, every: 0, hp: 90,
-    cost: [{ item: 'herb', count: 3 }, { item: 'firewood', count: 2 }] },
+    cost: [{ item: 'herb', count: 3 }, { item: 'wood', count: 2 }] },
 ];
 
 export const wardRow = (id: string): WardRow | undefined => WARDS.find(w => w.id === id);

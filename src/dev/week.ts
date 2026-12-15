@@ -18,6 +18,7 @@ import { REQUESTS } from '../game/data/requests';
 import { VILLAGERS } from '../game/data/villagers';
 import { hearts } from '../game/villagers';
 import { storeOpen } from '../game/store';
+import { felled } from '../game/timber';
 import { EVENING_START } from '../game/time';
 import { Bot, type Tally } from './bot';
 
@@ -40,6 +41,7 @@ export interface WeekOptions {
 
 const FIRE = ['fire'], BIG_FIRE = ['fire', 'fire'], WATER = ['water'], EARTH = ['earth'], HEAL = ['water', 'earth'];
 const SHOTS = [BIG_FIRE, FIRE];
+const WIND = ['wind'];
 type Point = { x: number; y: number };
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -137,6 +139,23 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     }
   }
 
+  /** Cut trees by the forest path with the wind until he carries `want` wood (the root barrier is built of it). Nothing happens before the wind rune wakes. */
+  function chop(want: number, until: number): void {
+    if (have('wood') >= want || !bot.canCast(WIND) || !bot.travel('forest')) return;
+    const area = areaOf('forest');
+    const skip = new Set<string>();
+    for (let n = 0; n < 6 && have('wood') < want && w.time.minutes < until; n++) {
+      if (bot.foes().some(f => dist(m, f) < 190)) { bot.fight(SHOTS, { reach: 230 }); continue; }
+      const tree = area.props.filter(p => p.tree && !skip.has(p.id) && !felled(w, 'forest', p) && p.x < 900).sort((a, b) => dist(m, a) - dist(m, b))[0];
+      if (!tree) break;
+      for (let cut = 0; cut < 4 && !felled(w, 'forest', tree); cut++) {
+        bot.rest(12, 600);
+        if (!bot.castAt('forest', tree, WIND, 30)) { skip.add(tree.id); break; }
+      }
+      if (felled(w, 'forest', tree)) bot.note(`felled ${tree.id}`); else if (!skip.has(tree.id)) { note(`could not fell ${tree.id}`); skip.add(tree.id); }
+    }
+  }
+
   /** Make as many of a defense as the bag allows, up to `most`. */
   function make(ward: string, most: number): number {
     let n = 0;
@@ -225,6 +244,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (open('isolde-thorns') && have('thorn') < 3 && !opts.lazy) atStore(() => buy('thorn', 3 - have('thorn')));
       if (open('isolde-thorns') && have('thorn') >= 3) bot.talk('isolde');
       forest(true, EVENING_START);
+      if (!opts.lazy) chop(2, EVENING_START);
       if (!opts.lazy) { make('ward', 1); make('trap', 1); make('barrier', 1); }
       sleep();
     },
@@ -234,6 +254,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (!opts.lazy) {
         atStore(() => { buy('salt', 1); buy('honey', 1); });
         forest(false, 15 * 60);
+        chop(4, 15 * 60 + 30);
         make('trap', 3); make('ward', 2); make('barrier', 2);
         // one by each gate, which is also what Old Fen asked for, and the rest along the two roads in
         const east = GATES.east, south = GATES.south;

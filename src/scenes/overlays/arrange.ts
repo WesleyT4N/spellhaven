@@ -5,8 +5,8 @@
 // act); the rules decide where a piece may stand (game/furniture.ts) and this screen only shows their answer.
 import { H, sprite, view, type Ctx } from '../../engine/gfx';
 import { touchActive } from '../../engine/input';
-import type { Prop } from '../../game/area';
-import { FACES, GRID, faced, faces, furniture, groundOf, placeRefusal, settle, type Face } from '../../game/furniture';
+import { faced, type Face, type Prop } from '../../game/area';
+import { GRID, furniture, groundOf, placeRefusal, settle, turnsOf } from '../../game/furniture';
 import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
@@ -55,7 +55,7 @@ export class ArrangeOverlay implements Overlay {
   /** The buttons along the bottom, for what is going on. */
   private buttons(): Array<{ id: Button; rect: Rect }> {
     const p = this.piece(this.carried?.id);
-    const ids: Button[] = this.carried ? ['set', ...(p && faces(p).length > 1 ? ['turn' as const] : []), 'back'] : ['tidy', 'done'];
+    const ids: Button[] = this.carried ? ['set', ...(p && turnsOf(this.world, p).length > 1 ? ['turn' as const] : []), 'back'] : ['tidy', 'done'];
     const w = 84, gap = 8, total = ids.length * w + (ids.length - 1) * gap, x0 = Math.round(view.w / 2 - total / 2);
     return ids.map((id, i) => ({ id, rect: { x: x0 + i * (w + gap), y: H - 34, w, h: 26 } }));
   }
@@ -90,10 +90,9 @@ export class ArrangeOverlay implements Overlay {
 
   private turn(): void {
     const c = this.carried!, p = this.piece(c.id);
-    const can = p ? faces(p) : [];
+    const can = p ? turnsOf(this.world, p) : [];
     if (can.length < 2) return;
-    const order = FACES.filter(f => can.includes(f));
-    this.carryTo(c.x, c.y, order[(order.indexOf(c.face) + 1) % order.length]);
+    this.carryTo(c.x, c.y, can[(can.indexOf(c.face) + 1) % can.length]);
     this.play('furniture-turn');
   }
 
@@ -186,7 +185,7 @@ export class ArrangeOverlay implements Overlay {
     for (const b of this.buttons()) label(c, BUTTON_NAME[b.id], b.rect.x + b.rect.w / 2, b.rect.y + b.rect.h / 2 + 5, { align: 'center', color: b.id === 'set' || b.id === 'done' ? 'cream' : 'text' });
     const held = this.carried, p = this.piece(held?.id);
     const keys = held
-      ? `${hintFor('up')}${hintFor('left')}${hintFor('down')}${hintFor('right')}: move   ${hintFor('interact')}: set down${p && faces(p).length > 1 ? `   ${hintFor('craft')}: turn` : ''}   Esc: cancel`
+      ? `${hintFor('up')}${hintFor('left')}${hintFor('down')}${hintFor('right')}: move   ${hintFor('interact')}: set down${p && turnsOf(this.world, p).length > 1 ? `   ${hintFor('craft')}: turn` : ''}   Esc: cancel`
       : `${hintFor('up')}${hintFor('left')}${hintFor('down')}${hintFor('right')}: choose   ${hintFor('interact')}: pick up   Esc: done`;
     label(c, touchActive() ? (held ? 'Drag it to a new spot' : 'Drag a piece to move it') : keys, view.w / 2, H - 42, { align: 'center', outline: true });
   }

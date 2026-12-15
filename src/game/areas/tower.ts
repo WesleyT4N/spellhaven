@@ -7,6 +7,7 @@
 // it in and leave the doorway open. The fire in the fireplace and the sky in the windows are drawn by
 // scenes/towerView.ts. The layout is a stand-in.
 import { newArea, paint, TILE, type Area, type Prop } from '../area';
+import FACINGS from '../../../assets/props/facings.json';
 import { TOWER_DOOR } from './hill';
 
 export const COLS = 9;
@@ -33,6 +34,23 @@ const prop = (id: string, sprite: string, x: number, y: number, w: number, h: nu
 /** A piece of furniture the player can move (furniture.ts). One with nothing else to do is used to start arranging the room. */
 const piece = (p: Prop): Prop => ({ ...p, movable: true, use: p.use ?? ARRANGE_USE });
 
+type Solid = NonNullable<Prop['solid']>;
+
+/**
+ * Gives a piece of furniture its other facings (area.ts, `faced`): the art is `props/<sprite>-e.png`, `-n.png` and
+ * `-w.png`, whose sizes scripts/tower.py wrote to facings.json. `side` is the ground it blocks facing east or west;
+ * facing north it blocks what it does facing south, no wider than its picture.
+ */
+function turns(p: Prop, side?: Solid): Prop {
+  const name = p.sprite.slice('props/'.length, -'.png'.length);
+  const sizes = (FACINGS as Record<string, Record<string, { w: number; h: number; footY: number }>>)[name];
+  const facing = (f: 'e' | 'n' | 'w') => ({
+    sprite: `props/${name}-${f}.png`, w: sizes[f].w, h: sizes[f].h, foot: { x: sizes[f].w / 2, y: sizes[f].footY },
+    solid: f !== 'n' ? side : p.solid && { ...p.solid, halfW: Math.min(p.solid.halfW, Math.floor(sizes[f].w / 2)) },
+  });
+  return { ...p, faces: { e: facing('e'), n: facing('n'), w: facing('w') } };
+}
+
 /** The walls as blocks: everything outside the floor is solid, but for the doorway in the near wall. */
 function edges(): Prop[] {
   const block = (id: string, x0: number, x1: number, y0: number, y1: number): Prop =>
@@ -57,19 +75,19 @@ tower.props = [
   ...edges(),
   // the fireplace, in the middle of the back wall. Its fire is an effect drawn over it (scenes/towerView.ts)
   prop('fireplace', 'fireplace', FIREPLACE.x, FIREPLACE.y, 80, 78, 72, { halfW: 33, up: 12, down: 0 }),
-  // the rug in front of the fire, and the armchair beside it
-  piece(flat('rug', 'rug', W / 2, 88, 60, 60)),
-  piece(prop('armchair', 'armchair', 198, 126, 48, 48, 45, { halfW: 17, up: 10, down: 0 })),
+  // the rug in front of the fire, the armchair beside it and a tea table by the armchair
+  piece(turns(flat('rug', 'rug', W / 2, 88, 60, 60))),
+  piece(turns(prop('armchair', 'armchair', 198, 126, 48, 48, 45, { halfW: 17, up: 10, down: 0 }), { halfW: 13, up: 14, down: 0 })),
   // a plant in the back corner on the left, the bookshelf in the one on the right
-  piece(prop('plant', 'plant', 48, 78, 32, 48, 45, { halfW: 8, up: 6, down: 0 })),
-  piece(prop('shelf', 'bookshelf', 237, 74, 48, 64, 62, { halfW: 17, up: 8, down: 2 })),
+  piece(turns(prop('plant', 'plant', 48, 78, 32, 48, 45, { halfW: 8, up: 6, down: 0 }), { halfW: 8, up: 6, down: 0 })),
+  piece(turns(prop('shelf', 'bookshelf', 237, 74, 48, 64, 62, { halfW: 17, up: 8, down: 2 }), { halfW: 11, up: 22, down: 0 })),
   // the alchemy bench, by the wall on the left. Its sprite follows whether it has been repaired (scenes/towerView.ts)
-  piece(prop('bench', 'bench', BENCH.x, BENCH.y, 64, 64, 58, { halfW: 27, up: 16, down: 2 }, 'bench')),
-  // the bed, in the near corner on the right, with tea on the table beside it
-  piece(prop('bed', 'bed', 232, 222, 48, 64, 62, { halfW: 21, up: 50, down: 0 }, 'bed')),
-  piece(prop('tea-table', 'tea-table', 196, 212, 32, 48, 44, { halfW: 11, up: 8, down: 0 })),
+  piece(turns(prop('bench', 'bench', BENCH.x, BENCH.y, 64, 64, 58, { halfW: 27, up: 16, down: 2 }, 'bench'), { halfW: 11, up: 30, down: 0 })),
+  // the bed, in the near corner on the right
+  piece(turns(prop('bed', 'bed', 232, 222, 48, 64, 62, { halfW: 21, up: 50, down: 0 }, 'bed'), { halfW: 26, up: 22, down: 0 })),
+  piece(turns(prop('tea-table', 'tea-table', 234, 130, 32, 48, 44, { halfW: 11, up: 8, down: 0 }), { halfW: 11, up: 8, down: 0 })),
   // the mat inside the door
-  flat('mat', 'doormat', W / 2, ROOM.y1 - 34, 48, 32),
+  turns(flat('mat', 'doormat', W / 2, ROOM.y1 - 34, 48, 32)),
 ];
 
 // Walking down through the doorway, at the bottom of the room, leads out to the tower's door on the hill (the other half is in hill.ts).
