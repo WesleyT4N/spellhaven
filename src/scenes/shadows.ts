@@ -77,7 +77,7 @@ export function shadowPoint(light: Light, footY: number, x: number, y: number): 
 
 /** Props that lie flat on the ground, or are the ground (the tower's room), and throw nothing. */
 const FLAT = new Set([
-  'props/doormat.png', 'props/plot-dry.png', 'props/plot-wet.png', 'props/tower-room.png',
+  'props/doormat.png', 'plants/sown.png', 'props/plot-dry.png', 'props/plot-wet.png', 'props/tower-room.png',
   'props/cabbages.png', 'props/cabbages-beetles.png', 'props/cabbages-burnt.png',
 ]);
 /** Does a prop sprite throw a shadow? */

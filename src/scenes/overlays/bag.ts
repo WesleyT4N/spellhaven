@@ -8,7 +8,7 @@
 import { H, nineSlice, view, type Ctx } from '../../engine/gfx';
 import { BAR_SLOTS, countItem } from '../../game/bag';
 import { ITEMS, itemRow, type ItemRow } from '../../game/data/items';
-import { canHold } from '../../game/hotbar';
+import { canHold, keepsSlot } from '../../game/hotbar';
 import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
@@ -146,7 +146,7 @@ export class BagOverlay implements Overlay {
     if (!ui.drop || !press.dragging) return false;
     const row = itemRow(press.item), t = this.targetAt(ui.drop);
     if (t) { this.put(row, t); return true; }
-    if (press.from === 'bar' && row && !row.hold && !inRect(ui.drop, this.barBox())) { this.act?.({ kind: 'bar', item: row.id }); return true; }
+    if (press.from === 'bar' && row && !keepsSlot(row) && !inRect(ui.drop, this.barBox())) { this.act?.({ kind: 'bar', item: row.id }); return true; }
     return false;
   }
 
@@ -161,10 +161,10 @@ export class BagOverlay implements Overlay {
     if (this.act && !this.press) {
       // eating or drinking shuts the bag, so he can be seen doing it
       if (usable && (ui.confirm || (ui.tap && inRect(ui.tap, this.useButton())))) { this.act({ kind: 'use', item: usable.id }); return 'close'; }
-      // by key: a slot's own key puts the chosen item in it, and a hotbar step key puts food on the bar or takes it off
+      // by key: a slot's own key puts the chosen item in it, and a hotbar step key puts food or seeds on the bar or takes them off
       if (chosen && ui.slot != null && canHold(chosen)) { this.put(chosen, { on: 'bar', slot: ui.slot }); return; }
       if (usable && ui.quick != null) { this.put(usable, { on: 'quick', slot: ui.quick }); return; }
-      if (usable && ui.bar) { this.act({ kind: 'bar', item: usable.id }); return; }
+      if (chosen && ui.bar && canHold(chosen) && !keepsSlot(chosen)) { this.act({ kind: 'bar', item: chosen.id }); return; }
     }
     const col = this.selected % BAG_COLS, row = Math.floor(this.selected / BAG_COLS);
     if (ui.left && col > 0) this.selected--;
