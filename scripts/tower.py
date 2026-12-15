@@ -206,29 +206,13 @@ def fireplace() -> list:
 
 
 def furnishings() -> None:
-    """The armchair without the shadow PixelLab drew under it, the tea table without its blue steam, the rug and the plant as they came, trimmed."""
-    chair = Image.open(SRC / 'armchair.png').convert('RGBA')
-    px = chair.load()
-    for y in range(chair.height):
-        for x in range(chair.width):
-            r, g, b, a = px[x, y]
-            if a and abs(r - g) < 24 and abs(g - b) < 24 and r > 150 and y > chair.height - 8:
-                px[x, y] = (0, 0, 0, 0)
-    chair.save(ROOT / 'assets' / 'props' / 'armchair.png')
-    table = Image.open(SRC / 'tea-table.png').convert('RGBA')
-    px = table.load()
-    for y in range(table.height // 3):
-        for x in range(table.width):
-            r, g, b, a = px[x, y]
-            if a and b > r + 30:
-                px[x, y] = (0, 0, 0, 0)
-    table.save(ROOT / 'assets' / 'props' / 'tea-table.png')
+    """The rug as it came, trimmed. The rest of the furniture is cut by `facings`."""
     rug = Image.open(SRC / 'rug.png').convert('RGBA')
     rug.crop(rug.getbbox()).save(ROOT / 'assets' / 'props' / 'rug.png')
-    Image.open(SRC / 'plant.png').convert('RGBA').save(ROOT / 'assets' / 'props' / 'plant.png')
 
 
-# The furniture that can be turned: PixelLab's rotations of the south-facing sprite, one file per other facing.
+# The furniture that can be turned: PixelLab drew each piece from a high three-quarter camera facing south, east,
+# north and west (art-src/tower/facing/<name>-<s|e|n|w>.png).
 TURNED = ['armchair', 'plant', 'tea-table', 'bed', 'bookshelf', 'bench']
 # What lies flat on the floor is turned by turning its picture.
 FLAT = {'rug': 'rug', 'doormat': 'doormat'}
@@ -236,17 +220,17 @@ PAD = 2  # clear pixels kept round a turned sprite, for the ink line
 
 
 def facings() -> None:
-    """Each piece of furniture facing east, north and west (the plain file is the south view), and facings.json: the size of every one."""
+    """Each piece of furniture facing south (the plain file), east, north and west, trimmed, and facings.json: the size of every one."""
     props = ROOT / 'assets' / 'props'
     sizes: dict = {}
     for name in TURNED:
         sizes[name] = {}
-        for d in 'enw':
+        for d in 'senw':
             im = Image.open(SRC / 'facing' / f'{name}-{d}.png').convert('RGBA')
             x0, y0, x1, y1 = im.getbbox()
             out = Image.new('RGBA', (x1 - x0 + 2 * PAD, y1 - y0 + 2 * PAD), (0, 0, 0, 0))
             out.paste(im.crop((x0, y0, x1, y1)), (PAD, PAD))
-            out.save(props / f'{name}-{d}.png')
+            out.save(props / (f'{name}.png' if d == 's' else f'{name}-{d}.png'))
             sizes[name][d] = {'w': out.width, 'h': out.height, 'footY': out.height - PAD}
     for name in FLAT:
         im = Image.open(props / f'{name}.png').convert('RGBA')
@@ -262,29 +246,38 @@ def broken_bench() -> None:
     """The bench before it is mended, made from the mended one so both stand the same way: bottles gone, a split top, dust and a cobweb."""
     im = Image.open(ROOT / 'assets' / 'props' / 'bench.png').convert('RGBA')
     px = im.load()
-    for y in range(24):
-        for x in range(28, 64):
+    w, h = im.size
+    top = PAD + 13  # the first row of the table top
+    for y in range(top):
+        for x in range(PAD + 23, w):
             px[x, y] = (0, 0, 0, 0)  # the bottles
-    for y in range(64):
-        for x in range(64):
+    for y in range(top, top + 3):
+        for x in range(PAD + 23, w - PAD - 3):
+            r, g, b, a = px[x, y]
+            if a and not (r > g > b and r - b > 30):
+                px[x, y] = px[x, top + 3]  # where a bottle stood on the top
+    for y in range(h):
+        for x in range(w):
             r, g, b, a = px[x, y]
             if a and (r, g, b) != INK[:3]:
                 grey = (r + g + b) // 3
                 px[x, y] = (int(r * 0.6 + grey * 0.3 + 10), int(g * 0.6 + grey * 0.3 + 10), int(b * 0.6 + grey * 0.3 + 14), 255)
     # a split through the top, with a bite out of the front edge
-    for x, y in ((38, 24), (38, 25), (37, 26), (37, 27), (36, 28), (37, 29), (37, 30), (38, 31), (38, 32), (36, 31), (36, 32), (37, 31), (37, 32)):
-        px[x, y] = INK
-    for x in range(36, 39):
-        px[x, 32] = (0, 0, 0, 0)
+    sx, sy = PAD + 31, top
+    for dx, dy in ((0, 0), (0, 1), (-1, 2), (-1, 3), (-2, 4), (-1, 5), (-1, 6), (0, 7), (0, 8), (-2, 7), (-2, 8), (-1, 7), (-1, 8)):
+        px[sx + dx, sy + dy] = INK
+    for x in range(sx - 2, sx + 1):
+        px[x, sy + 8] = (0, 0, 0, 0)
     # a cobweb in the corner under the top, and one strand down to the shelf
     web = (201, 188, 196, 255)
-    for i in range(9):
-        px[52 - i, 34 + i] = web
-    for i in range(0, 9, 2):
-        px[52 - i, 34] = web
-        px[52, 34 + i] = web
+    wx, wy = PAD + 44, top + 10
+    for i in range(8):
+        px[wx - i, wy + i] = web
+    for i in range(0, 8, 2):
+        px[wx - i, wy] = web
+        px[wx, wy + i] = web
     for i in range(5):
-        px[49 - i // 2, 36 + i] = web
+        px[wx - 3 - i // 2, wy + 2 + i] = web
     im.save(ROOT / 'assets' / 'props' / 'bench-broken.png')
 
 
@@ -443,8 +436,8 @@ if __name__ == '__main__':
     room()
     window()
     furnishings()
-    broken_bench()
     facings()
+    broken_bench()
     consume()
     effects()
     print('wrote the plank atlas, the tower room, its window and furnishings, the consume clip and seven effect sheets')
