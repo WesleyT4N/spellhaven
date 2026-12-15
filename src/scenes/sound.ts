@@ -50,6 +50,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'shot-burst': out.add(tagOf(e.spell) === 'fire' ? 'impact-fire' : 'hit'); break;
       case 'actor-hurt': out.add(e.actor === 'mage' ? 'mage-hurt' : 'hit'); break;
       case 'hit-blocked': out.add('shell-block'); break;
+      case 'monster-strike': if (e.row === 'shell-crab') out.add('crab-snap'); break; // the only monster with an attack sound of its own so far
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
       case 'interact': out.add('interact'); break;
       case 'area-changed': out.add('area-change'); break;
