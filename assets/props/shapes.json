@@ -21,7 +21,6 @@
  "props/trees/pine-stump": { "shape": "model" },
  "props/bush": { "shape": "model" },
  "props/rock": { "shape": "model" },
-
  "props/fireplace": { "shape": "box", "depth": 12 },
  "props/bed": { "shape": "box", "depth": 38, "side": 26 },
  "props/armchair": { "shape": "box", "depth": 20, "side": 20 },
@@ -34,7 +33,6 @@
  "props/driftlog": { "shape": "box", "depth": 8 },
  "props/fallen-tree": { "shape": "box", "depth": 14 },
  "props/rowboat": { "shape": "box", "depth": 14 },
-
  "props/rug": { "shape": "flat" },
  "props/doormat": { "shape": "flat" },
  "props/upgrade-rug": { "shape": "flat" },
@@ -46,12 +44,10 @@
  "props/cabbages-beetles": { "shape": "flat" },
  "props/cabbages-burnt": { "shape": "flat" },
  "plants/sown": { "shape": "flat" },
-
  "props/upgrade-door-runes": { "shape": "decal" },
  "props/upgrade-crystal-top": { "shape": "decal" },
  "props/upgrade-chimney": { "shape": "decal" },
  "props/tower-window": { "shape": "decal" },
-
  "props/plant": { "shape": "card" },
  "props/lamp": { "shape": "card" },
  "props/lantern": { "shape": "card" },
