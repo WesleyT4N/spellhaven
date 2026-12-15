@@ -65,6 +65,26 @@ function draw(): void {
   c.drawImage(layerCanvas, 0, 0, canvas.width, canvas.height);
   c.setTransform(scale, 0, 0, scale, 0, 0);
   scene.drawText?.(c, scale);
+  if (DEV_TOOLS && dev.timing) drawTiming(scale);
+}
+
+// The Cheats menu's frame timer (dev build): frames drawn a second and the script time of one, averaged over the
+// last second, with the slowest of that second. It is how the game is timed on a real phone.
+const timing = { since: 0, frames: 0, ms: 0, worst: 0, text: '' };
+function timed(now: number, took: number): void {
+  timing.frames++; timing.ms += took; timing.worst = Math.max(timing.worst, took);
+  if (now - timing.since < 1000) return;
+  timing.text = `${Math.round(timing.frames * 1000 / (now - timing.since))} fps  ${(timing.ms / timing.frames).toFixed(1)} ms  worst ${timing.worst.toFixed(1)}`;
+  timing.since = now; timing.frames = 0; timing.ms = 0; timing.worst = 0;
+}
+function drawTiming(scale: number): void {
+  if (!timing.text) return;
+  c.setTransform(scale, 0, 0, scale, 0, 0);
+  c.font = '16px "Jersey 10"'; c.textAlign = 'center'; c.textBaseline = 'top';
+  const w = c.measureText(timing.text).width + 10;
+  c.fillStyle = 'rgba(20, 16, 30, 0.8)'; c.fillRect(view.w / 2 - w / 2, 2, w, 16);
+  c.fillStyle = '#fff'; c.fillText(timing.text, view.w / 2, 3);
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 }
 
 // Fixed steps: the game advances STEP_HZ times a second however fast the screen refreshes.
@@ -77,6 +97,7 @@ function frame(now: number): void {
   owed += Math.min(100, now - last);
   last = now;
   let stepped = false;
+  const began = DEV_TOOLS && dev.timing ? performance.now() : 0;
   while (owed >= STEP_MS) {
     // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
     // the Cheats menu's fast-forward takes several steps for each one owed; a key press counts in the first only
@@ -94,6 +115,7 @@ function frame(now: number): void {
     feelFrame(now);
     draw();
     stale = false;
+    if (DEV_TOOLS && dev.timing) timed(now, performance.now() - began);
   }
   requestAnimationFrame(frame);
 }

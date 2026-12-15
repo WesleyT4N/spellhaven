@@ -2,16 +2,17 @@
 // is told how to stand. Each sprite (by its path without ".png") has one entry:
 //
 //   flat   it lies on the ground (a rug, a garden plot) and throws no shadow
-//   card   it stands as an upright picture (a lamp post, a sign, a potted plant): right for thin and small things
+//   card   it stands as an upright picture (a lamp post, a sign): right for thin and small things
 //   box    it has real depth: the stage builds a box fitted to the sprite, `depth` pixels deep (`side` when the
 //          furniture is turned east or west). The sprite's top `depth` rows are its top, the rest its front.
-//          Facing south it can say more: `back` rows above the top stand upright at its far edge (a headboard,
-//          a chair's back, the bottles on a table), `sides` gives a solid thing side walls, `legs` shows a
-//          table's far legs
+//          It can say more: `back` rows above the top stand upright at its far edge (a headboard, a chair's
+//          back, the bottles on a table), `sides` gives a solid thing side walls, `legs` shows a table's far legs.
+//          Those three belong to one picture, so a turned sprite has them only from an entry of its own
 //   model  it has a model made by hand in hdModels.ts (buildings, trees, the well)
 //   decal  a picture laid over another prop (a window on a wall, runes on a door): upright, no shadow
 //
-// A sprite turned another way (`-e`, `-n`, `-w`) uses the entry of the one facing south. tests/shapes.ts fails if
+// A sprite turned another way (`-e`, `-n`, `-w`) uses its own entry if it has one (`-w` may share `-e`'s, its
+// mirror), else the entry of the one facing south. tests/shapes.ts fails if
 // a prop sprite has no entry, so new art cannot reach the game without one.
 import SHAPES from '../../assets/props/shapes.json';
 
@@ -27,7 +28,13 @@ export const shapes = (): Readonly<Record<string, Shape>> => ALL;
 /** The entry for a sprite path, or undefined if it has none. */
 export function shapeEntry(path: string): Shape | undefined {
   const key = path.replace(/\.png$/, '');
-  return ALL[key] ?? ALL[key.replace(TURNED, '')];
+  return ALL[key] ?? ALL[key.replace(/-w$/, '-e')] ?? ALL[key.replace(TURNED, '')];
+}
+
+/** Is the entry this sprite uses written for the way it is turned (its own, or its mirror's), not borrowed from the one facing south? */
+export function ownShape(path: string): boolean {
+  const key = path.replace(/\.png$/, '');
+  return !TURNED.test(key) || key in ALL || key.replace(/-w$/, '-e') in ALL;
 }
 
 /** The shape of a sprite on the stage. One with no entry stands as a card. */
@@ -35,7 +42,7 @@ export const shapeOf = (path: string): Shape => shapeEntry(path) ?? { shape: 'ca
 
 /** How deep a box-shaped sprite is, as it is turned now. */
 export function depthOf(path: string): number {
-  const s = shapeOf(path), side = /-(e|w)\.png$/.test(path);
+  const s = shapeOf(path), side = /-(e|w)\.png$/.test(path) && !ownShape(path);
   return (side ? s.side : undefined) ?? s.depth ?? 0;
 }
 

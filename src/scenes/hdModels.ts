@@ -12,7 +12,7 @@
 // A point is [X, Y, H]: X pixels right of the prop's foot point, Y pixels BACK from it (away from the viewer) and
 // H pixels up. Texture places are in the sprite's own pixels. All the depths are Claude's, measured by eye.
 
-import { depthOf, shapeOf } from './shapes';
+import { depthOf, ownShape, shapeOf } from './shapes';
 
 export type V = [number, number, number];
 export type UV = [number, number];
@@ -404,6 +404,14 @@ function hay(): Model {
   return k.m;
 }
 
+/** A potted plant: the pot in the round, its leaves standing over the middle of it as drawn, and the same leaves turned round behind them, darker, for its far side. `cx` is the middle of the pot in the sprite, `rim` the row of its top. */
+function plant(w: number, fy: number, cx: number, rim: number): Model {
+  const k = new Kit(w / 2, fy), c = cx - w / 2, top = rim + 3, H0 = fy - top;
+  k.quad([c + cx, 4, fy], [c - (w - cx), 4, fy], [c + cx, 4, H0], [c - (w - cx), 4, H0], T(0, 0, w, top), 0.62);
+  k.wall(0, 0, w, top, 0).drum(10.5, 4, 0, 0, fy - rim - 1, 8, c);
+  return k.m;
+}
+
 function fence(): Model {
   const k = new Kit(30, 25);
   // the pickets as drawn, with the two end posts standing a little forward of them
@@ -491,6 +499,10 @@ export const MODELS: Readonly<Record<string, Model>> = {
   'props/farmhouse.png': farmhouse(),
   'props/tower.png': tower(),
   'props/well.png': well(),
+  'props/plant.png': plant(32, 48, 15.5, 31),
+  'props/plant-e.png': plant(32, 49, 12.5, 34),
+  'props/plant-n.png': plant(33, 47, 16.5, 29),
+  'props/plant-w.png': plant(32, 48, 19.5, 33),
   'props/stall.png': stall(),
   'props/forge.png': forge(),
   'props/forge-hot.png': forgeHot(),
@@ -546,9 +558,9 @@ export function modelFor(path: string, id: string, size?: { w: number; h: number
   const kind = shapeOf(path).shape;
   if (kind === 'box') {
     if (!size) return undefined;
-    // what a piece shows facing south (its back, its sides, its far legs) is not where the sprite draws it once it is turned: turned, it is a plain top and front
-    const e = shapeOf(path), south = !/-(e|n|w)\.png$/.test(path);
-    return boxOf(size.w, size.h, size.foot.x, size.foot.y, depthOf(path), south ? e.back : 0, south && e.sides, south && e.legs);
+    // its back, its sides and its far legs are where one picture draws them: a turned sprite has them only from an entry of its own, and is otherwise a plain top and front
+    const e = shapeOf(path), own = ownShape(path);
+    return boxOf(size.w, size.h, size.foot.x, size.foot.y, depthOf(path), own ? e.back : 0, own && e.sides, own && e.legs);
   }
   if (kind !== 'model') return undefined;
   const shapes = SHAPES[path];

@@ -21,8 +21,9 @@ import { parseScript, runOps } from './script';
 /**
  * `manual`: while true, main.ts stops stepping the game on its own: only the hook's step() and run() advance it.
  * `speed`: how many steps main.ts takes for each one the clock owes (the Cheats menu's fast-forward, devMenus.ts).
+ * `timing`: main.ts shows frames a second and the time a frame takes at the top of the screen (the Cheats menu's frame timer).
  */
-export const dev = { manual: false, speed: 1 };
+export const dev = { manual: false, speed: 1, timing: false };
 
 function play(): PlayScene {
   const s = getScene();
@@ -38,6 +39,8 @@ export function installDevHook(): void {
     get world(): World { return play().world; },
     /** Stop (true) or resume (false) the game's own clock. */
     manual(on = true): void { dev.manual = on; },
+    /** Show (true) or hide the frame timer, as the Cheats menu's row does. */
+    timing(on = true): void { dev.timing = on; },
     /** Start a fresh game with a seed, with the clock stopped. */
     reset(seed = 1): string {
       dev.manual = true;
