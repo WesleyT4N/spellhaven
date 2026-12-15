@@ -38,7 +38,7 @@ def text_art(colors: dict[str, str], rows: list[str], size: tuple[int, int] | No
     return im
 
 
-INK, CREAM, PINK, TAN, WET = '2a2230', 'fff6e6', 'd5aead', 'ca976f', 'e4ce86'
+INK, CREAM, PINK, TAN, WET = '2a2230', 'fff6e6', 'd5aead', 'ca976f', 'cdb47f'
 
 made = []
 for src, name in (('rowboat', 'rowboat'), ('driftlog', 'driftlog'), ('searock', 'sea-rock'), ('dunegrass', 'dune-grass')):

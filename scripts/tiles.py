@@ -41,7 +41,10 @@ OUT = ROOT / 'assets'
 
 GRASS = (0x2f, 0x8a, 0x4a)
 # the beach's sand, its specks, and the wet sand and foam of the shore: colours the first sets never had
-SAND, SAND_SPECK, WET_SAND, FOAM = (0xfc, 0xf3, 0xb2), (0xef, 0xe1, 0x92), (0xe4, 0xce, 0x86), (0xff, 0xf6, 0xe6)
+SAND, SAND_SPECK, WET_SAND, FOAM = (0xe6, 0xd3, 0xa3), (0xcd, 0xb4, 0x7f), (0xd2, 0xb9, 0x83), (0xff, 0xf6, 0xe6)
+SAND_LIGHT = (0xf4, 0xe7, 0xc3)
+# the same three as PixelLab drew them, a bright yellow: the sheets are snapped to these and then recoloured
+RAW_SAND = {(0xfc, 0xf3, 0xb2): SAND, (0xef, 0xe1, 0x92): SAND_SPECK, (0xe4, 0xce, 0x86): WET_SAND}
 WATER = (0x2f, 0x6f, 0xc0)
 # terrain -> (old sample map for the palette, its flat colour, how many plain tiles to make)
 TERRAINS = {
@@ -49,7 +52,7 @@ TERRAINS = {
     'cobble': ('grass_cobble', (0xc9, 0xbc, 0xc4), 1),
     'water': ('water_grass', (0x2f, 0x6f, 0xc0), 4),
     'forest': ('grass_forest', (0x1f, 0x4a, 0x3a), 6),
-    'sand': ('grass_dirt', SAND, 5),
+    'sand': ('grass_dirt', SAND, 6),
 }
 GRASS_FILLS = 8
 OVERLAYS = ('dirt', 'cobble', 'water', 'sand')
@@ -174,6 +177,61 @@ def scatter_fills(plain: Image.Image, flat: tuple[int, int, int], count: int, rn
     return strip
 
 
+def soften_sand(im: Image.Image) -> Image.Image:
+    """PixelLab's bright yellow sand in the game's softer sand colours."""
+    out = im.copy()
+    out.putdata([(*RAW_SAND[p[:3]], p[3]) if p[:3] in RAW_SAND else p for p in out.get_flattened_data()])
+    return out
+
+
+def grain(tile: Image.Image, rng: random.Random, share: float = 0.035) -> Image.Image:
+    """Grains on a tile's open sand: single dark and light pixels, only where every pixel around is plain sand,
+    so they never touch a border and a tile still joins its neighbours."""
+    out = tile.copy()
+    px, src = out.load(), tile.load()
+    for y in range(1, T - 1):
+        for x in range(1, T - 1):
+            if all(src[x + dx, y + dy][:3] == SAND and src[x + dx, y + dy][3] == 255 for dx in (-1, 0, 1) for dy in (-1, 0, 1)) and rng.random() < share:
+                px[x, y] = (*(SAND_SPECK if rng.random() < 0.6 else SAND_LIGHT), 255)
+    return out
+
+
+# small marks for the open sand: wind ripples, a dimple with a lit rim, a pair of pebbles ('d' dark, 'l' light)
+SAND_MARKS = [
+    ['.dd...dd.', 'd..ddd..d'],
+    ['..ddd....', 'dd...ddd.', '........d'],
+    ['.ddd.', 'd...d', '.lll.'],
+    ['dd....', '.lddd.', '...lld'],
+    ['d.d', '.l.'],
+    ['.dddd..', 'd....dd', '.......'],
+    ['l.', 'dl', '.d'],
+]
+
+
+def sand_fills(count: int, rng: random.Random) -> Image.Image:
+    """Plain sand tiles with texture: grains everywhere and a few ripples and dimples, clear of the edges so the
+    tiles all join each other. They go from nearly bare to busy."""
+    strip = Image.new('RGBA', (count * T, T))
+    for i in range(count):
+        tile = Image.new('RGBA', (T, T), (*SAND, 255))
+        used: list[tuple[int, int, int, int]] = []
+        for _ in range(60):
+            if len(used) >= 1 + i:
+                break
+            m = rng.choice(SAND_MARKS)
+            w, h = len(m[0]), len(m)
+            ox, oy = rng.randint(2, T - 2 - w), rng.randint(2, T - 2 - h)
+            if any(ox < ux + uw + 3 and ux < ox + w + 3 and oy < uy + uh + 3 and uy < oy + h + 3 for ux, uy, uw, uh in used):
+                continue
+            used.append((ox, oy, w, h))
+            for y, row in enumerate(m):
+                for x, ch in enumerate(row):
+                    if ch != '.':
+                        tile.putpixel((ox + x, oy + y), (*(SAND_SPECK if ch == 'd' else SAND_LIGHT), 255))
+        strip.paste(grain(tile, rng, 0.03), (i * T, 0))
+    return strip
+
+
 GREY, CREAM = (0xc9, 0xbc, 0xc4), (0xf3, 0xcf, 0xa0)
 
 
@@ -240,12 +298,17 @@ def main() -> None:
     grass_plain = None
     for name, (old, flat, fills) in TERRAINS.items():
         pal = palette_of(Image.open(SRC / 'tiles' / f'{old}.png'))
-        if name == 'sand':  # the sample map is only read for its greens: the sand keeps its own two colours
-            pal = [c for c in pal if c in GREENS | GRASS_DARKS] + [SAND, SAND_SPECK]
+        if name == 'sand':  # the sample map is only read for its greens: the sand keeps its own colours
+            pal = [c for c in pal if c in GREENS | GRASS_DARKS] + list(RAW_SAND)[:2]
         sheet = snap(Image.open(SRC / 'tiles' / f'{name}_sheet.png').convert('RGBA'), pal)
         if name == 'cobble':
             sheet = all_grey(sheet)
+        if name == 'sand':
+            sheet = soften_sand(sheet)
         tiles = wang(sheet, flat)
+        if name == 'sand':  # the sand has its own dice, so adding it left every older strip as it was
+            sand_rng = random.Random(20261215)
+            tiles = {m: grain(t, sand_rng) for m, t in tiles.items()}
         atlas(tiles).save(OUT / 'tiles' / f'{name}.png')
         made.append(f'tiles/{name}.png')
         if name in OVERLAYS:
@@ -258,15 +321,14 @@ def main() -> None:
             (OUT / 'tiles' / 'cobble-stones.json').write_text(json.dumps({'stones': rows}, indent=1) + '\n')
             made.append('tiles/cobble-stones.png')
         else:
-            # the sand came later and has its own dice, so adding it left every older strip as it was
-            strip = scatter_fills(tiles[15], flat, fills, random.Random(20261215) if name == 'sand' else rng)
+            strip = sand_fills(fills, sand_rng) if name == 'sand' else scatter_fills(tiles[15], flat, fills, rng)
         strip.save(OUT / 'tiles' / f'{name}-fill.png')
         made.append(f'tiles/{name}-fill.png')
         grass_plain = grass_plain or tiles[0]
     # the shore: sea meeting sand with no grass between, foam along the line. Tile index counts the WATER corners
     water_pal = [c for c in palette_of(Image.open(SRC / 'tiles' / 'water_grass.png')) if c not in GREENS | GRASS_DARKS]
-    shore = snap(Image.open(SRC / 'tiles' / 'shore_sheet.png').convert('RGBA'), water_pal + [SAND, SAND_SPECK, WET_SAND, FOAM])
-    atlas(wang(shore, WATER, SAND)).save(OUT / 'tiles' / 'shore.png')
+    shore = soften_sand(snap(Image.open(SRC / 'tiles' / 'shore_sheet.png').convert('RGBA'), water_pal + list(RAW_SAND) + [FOAM]))
+    atlas({m: grain(t, sand_rng) for m, t in wang(shore, WATER, SAND).items()}).save(OUT / 'tiles' / 'shore.png')
     made.append('tiles/shore.png')
     scatter_fills(grass_plain, GRASS, GRASS_FILLS, rng).save(OUT / 'tiles' / 'grass-fill.png')
     made.append('tiles/grass-fill.png')

@@ -19,7 +19,7 @@ import { cornerAt, spotHash, TERRAINS, TILE, type Area, type Terrain } from './a
 export interface GroundLayer { sheet: string; sx: number; sy: number }
 
 /** How many plain tiles each terrain's fill strip holds (scripts/tiles.py makes them). */
-export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0, sand: 5 };
+export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0, sand: 6 };
 
 /**
  * Which terrain lies on top where two meet in one tile: a later one is laid over an earlier one. Only the lowest
