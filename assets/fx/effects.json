@@ -735,6 +735,36 @@
    ],
    "layer": "behind",
    "note": "The mark on the ground under the target of the aim lock. Anchor = its feet. Drawn by scripts/lockart.py."
+  },
+  "shell-clink": {
+   "file": "fx/shell-clink.png",
+   "frameWidth": 32,
+   "frameHeight": 32,
+   "frames": 5,
+   "columns": 5,
+   "fps": 20,
+   "loop": false,
+   "anchor": [
+    16,
+    16
+   ],
+   "layer": "front",
+   "note": "A glint where a hit bounces off a shell. Anchor = hit point. Frame 0 is the hit frame. Drawn by scripts/beachart.py."
+  },
+  "open-stars": {
+   "file": "fx/open-stars.png",
+   "frameWidth": 32,
+   "frameHeight": 16,
+   "frames": 36,
+   "columns": 12,
+   "fps": 10,
+   "loop": true,
+   "anchor": [
+    16,
+    8
+   ],
+   "layer": "front",
+   "note": "Stars circling over a monster whose shell is open after its attack. Anchor = the middle of the circle, above its head. Three rows of 12 frames: one, two and three stars; the scene picks the row by how much of its rest is left. Drawn by scripts/beachart.py."
   }
  }
 }

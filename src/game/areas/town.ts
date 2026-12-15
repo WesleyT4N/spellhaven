@@ -3,7 +3,7 @@
 //
 // The layout is a stand-in: a cobbled square with the inn on its north side and the well in the middle, a dirt lane
 // that winds north-west to the tower's hill (areas/hill.ts), a road that winds north-east past the smithy to the forest
-// (areas/forest.ts), Old Fen's cottage by the lane, Tobin's farm in the south-west and the pond in the south-east.
+// (areas/forest.ts), a road south to the beach (areas/beach.ts), Old Fen's cottage by the lane, Tobin's farm in the south-west and the pond in the south-east.
 import { blob, newArea, patch, stroke, TILE, type Area, type Prop } from '../area';
 
 export const COLS = 48;
@@ -17,7 +17,7 @@ stroke(town, 'dirt', [[19, 14.2], [14.5, 14.3], [11.5, 13.4], [9.6, 11.4], [7.4,
 stroke(town, 'dirt', [[13.5, 10.9], [13.3, 12.2], [13.8, 13.8]], 1.5);                                    // ... with a footpath to Fen's door
 stroke(town, 'dirt', [[29, 14.2], [33.5, 14.2], [35.6, 13.4], [37.2, 12.2], [41, 11.8], [44.5, 12.3], [48, 12]], 2.4); // road east, off the map to the forest
 stroke(town, 'dirt', [[36.5, 10.2], [36.3, 11.2], [36.9, 12.2]], 1.5);                                    // ... with a footpath to the smithy
-stroke(town, 'dirt', [[24, 17], [24.4, 20.5], [23.5, 24], [24.2, 28]], 2.4);                              // road south, off the map
+stroke(town, 'dirt', [[24, 17], [24.4, 20.5], [23.5, 24], [24.2, 28]], 2.4);                              // road south, off the map to the beach
 stroke(town, 'dirt', [[16, 23], [16.8, 24.4], [20, 24.9], [23.6, 24.2]], 1.5);                            // ... with a footpath to the farmhouse
 stroke(town, 'dirt', [[11.5, 23], [13.5, 24.2], [16.8, 24.4]], 1.5);                                      // ... and on to the field
 blob(town, 'cobble', 24, 14.4, 6.4, 3.5);                                                                 // the square
@@ -80,6 +80,7 @@ town.props = [
   prop('board', 'board', 26.7, 12, 48, 48, 24, 44, { halfW: 14, up: 6, down: 2 }, 'board'),
   prop('sign-forest', 'sign', 44.2, 10.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
   prop('sign-hill', 'sign', 2.5, 7.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
+  prop('sign-beach', 'sign', 26.2, 26.4, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
   // the square
   lamp(1, 18.6, 17.4), lamp(2, 29.6, 17.4), 
   flowers(1, 19, 11), flowers(2, 28.8, 18.4), flowers(3, 20, 18.6),
@@ -112,11 +113,12 @@ town.props = [
   prop('stall', 'stall', 28.8, 11.6, 96, 96, 48, 88, { halfW: 40, up: 20, down: 2 }, 'store'), signOf('store', 30.35, 11.9),
 ];
 
-// Walking off the east end of the road leads into the forest, and off the west end of the lane to the tower's
-// hill (the other halves are in forest.ts and hill.ts).
+// Walking off the east end of the road leads into the forest, off the west end of the lane to the tower's hill and
+// off the bottom of the south road to the beach (the other halves are in forest.ts, hill.ts and beach.ts).
 town.exits = [
   { id: 'to-forest', x0: COLS * TILE - 14, y0: 11 * TILE, x1: COLS * TILE, y1: 13 * TILE, to: 'forest', at: { x: 1.5 * TILE, y: 11.5 * TILE }, dir: 'east' },
   { id: 'to-hill', x0: 0, y0: 8 * TILE, x1: 14, y1: 10 * TILE, to: 'hill', at: { x: 30.5 * TILE, y: 16 * TILE }, dir: 'west' },
+  { id: 'to-beach', x0: 22.5 * TILE, y0: ROWS * TILE - 14, x1: 25.5 * TILE, y1: ROWS * TILE, to: 'beach', at: { x: 22 * TILE, y: 2 * TILE }, dir: 'south' },
 ];
 
 // No monster lives in the town: by day it is safe. The only ones ever here are the night's, which the defense

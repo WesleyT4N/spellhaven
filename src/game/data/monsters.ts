@@ -1,4 +1,4 @@
-// The monster table. Stream E owns it. The three monsters and their behaviors are decided; every number, the tag
+// The monster table. Stream E owns it. The three forest monsters and their behaviors are decided; every number, the tag
 // each one's hit carries and what each one drops are placeholders. How each behavior plays out is in ../monsters.ts.
 import type { Tag } from '../effects';
 
@@ -27,6 +27,11 @@ export interface MonsterRow {
   poise: number;
   /** How far a hit knocks it back: 1 is normal, less is heavier. */
   shove: number;
+  /**
+   * It has a hard shell: tucked in (standing, noticing, walking up) no hit hurts or shoves it. It is only open
+   * while it attacks: the wind-up, the strike and the rest afterwards, and while a hit has staggered it.
+   */
+  shell?: boolean;
   /** The element it is weak to: effects with this tag deal WEAK_DAMAGE times their damage (decided by Wes, 2026-12-15). */
   weak: Tag;
   /** Item ids from items.ts and the chance (0 to 1) each drops. */
@@ -43,6 +48,10 @@ export const MONSTERS: MonsterRow[] = [
     notice: 170, range: 130, radius: 18, windup: 36, strike: 12, recover: 60, poise: 1, shove: 1, drops: [{ item: 'shroom', chance: 0.5 }] },
   { id: 'lantern-shade', name: 'Lantern Shade', sprite: 'monsters/lantern-shade.png', hp: 40, speed: 40, behavior: 'brute', damage: 18, tag: 'force', weak: 'water',
     notice: 170, range: 30, radius: 34, windup: 48, strike: 16, recover: 60, poise: 2, shove: 0.4, drops: [{ item: 'ore', chance: 0.5 }] },
+  // the beach's crab (Wes picked the hard shell; the name and every number are placeholders). A slow chaser that
+  // cannot be hurt until it opens up to pinch, so the fight is waiting for the wind-up and then hitting back
+  { id: 'shell-crab', name: 'Shell Crab', sprite: 'monsters/shell-crab.png', hp: 24, speed: 62, behavior: 'chaser', damage: 7, tag: 'force', weak: 'earth',
+    notice: 120, range: 36, radius: 22, windup: 34, strike: 10, recover: 150, poise: 1, shove: 0.8, shell: true, drops: [{ item: 'shell', chance: 0.75 }] },
 ];
 
 export function monsterRow(id: string): MonsterRow {

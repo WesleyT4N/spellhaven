@@ -8,11 +8,15 @@ import type { Overlay } from './overlay';
 
 export class PauseOverlay implements Overlay {
   private menu = { index: 0 };
-  /** `onQuit` is called when the player chooses to save and leave, `onOptions` when they ask for the options menu. */
-  constructor(private onQuit: () => void = () => {}, private onOptions: () => void = () => {}) {}
+  /**
+   * `onQuit` is called when the player chooses to save and leave, `onOptions` when they ask for the options menu.
+   * `onCheats` is the dev build's: given one, the menu has a fourth button that opens the Cheats menu.
+   */
+  constructor(private onQuit: () => void = () => {}, private onOptions: () => void = () => {}, private onCheats?: () => void) {}
 
-  private box(): Rect { return { x: Math.round(view.w / 2) - 90, y: H / 2 - 69, w: 180, h: 172 }; }
-  private buttons(): Rect[] { const b = this.box(); return [0, 1, 2].map(i => ({ x: b.x + 25, y: b.y + 58 + i * 34, w: 130, h: 28 })); }
+  private labels(): string[] { return ['Back to the game', 'Options', 'Save and quit', ...(this.onCheats ? ['Cheats'] : [])]; }
+  private box(): Rect { const n = this.labels().length; return { x: Math.round(view.w / 2) - 90, y: H / 2 - 69 - (n - 3) * 17, w: 180, h: 172 + (n - 3) * 34 }; }
+  private buttons(): Rect[] { const b = this.box(); return this.labels().map((_, i) => ({ x: b.x + 25, y: b.y + 58 + i * 34, w: 130, h: 28 })); }
 
   update(ui: UiInput): 'close' | void {
     if (ui.cancel) return 'close';
@@ -20,6 +24,7 @@ export class PauseOverlay implements Overlay {
     if (chosen === null) return;
     // the options menu opens over this one, which is still here when it shuts
     if (chosen === 1) { this.onOptions(); return; }
+    if (chosen === 3) { this.onCheats?.(); return; }
     if (chosen === 2) this.onQuit();
     return 'close';
   }
@@ -33,6 +38,6 @@ export class PauseOverlay implements Overlay {
   drawText(c: Ctx): void {
     const b = this.box();
     label(c, 'Paused', b.x + b.w / 2, b.y + 36, { size: 32, align: 'center' });
-    drawButtonText(c, this.buttons(), ['Back to the game', 'Options', 'Save and quit'], this.menu.index);
+    drawButtonText(c, this.buttons(), this.labels(), this.menu.index);
   }
 }

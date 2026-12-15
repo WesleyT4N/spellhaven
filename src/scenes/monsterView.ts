@@ -1,6 +1,6 @@
 // Drawing monsters: each has a strip of frames per action (idle, walk, wind-up, attack, hurt, death) described by
 // assets/monsters/<id>/<id>.json, and the clip shown follows its state. On top of that come the warning ring on
-// the ground where its hit will land, the wind-up's shake and blink, the Capling's glob in the air, and the death
+// the ground where its hit will land, the wind-up's red glow, the stars over an open Shell Crab, the Capling's glob in the air, and the death
 // clip the scene plays where a monster fell. Everything is read from the World each frame except those deaths.
 import { assetData, assetImage } from '../engine/assets';
 import { cell, sprite, type Ctx } from '../engine/gfx';
@@ -17,6 +17,10 @@ import { kitColor } from './ui';
 
 /** Where a monster's feet are in its single 48px frame (only drawn if its sheet is missing). */
 const FOOT = { x: 24, y: 43 };
+/** How red a monster is at the start and at the end of its wind-up (0 to 1). */
+const WARN_GLOW = { from: 0.15, to: 0.65 };
+/** How far above a shelled monster's feet its stars circle. */
+const STARS_UP = 40;
 /** How high a glob flies at the top of its arc, and how high it leaves the Capling, in pixels. */
 const SPIT_ARC = 30, SPIT_FROM = 14;
 
@@ -60,7 +64,7 @@ export function drawSpits(c: Ctx, world: World): void {
 
 /** assets/monsters/<id>/<id>.json: one strip of 56px frames per action. */
 interface Clip { sheet: string; frames: number; fps: number }
-interface MonsterSheet { cell: number; foot: { x: number; y: number }; idle: Clip; walk: Clip; windup: Clip; attack: Clip; hurt: Clip; death: Clip }
+interface MonsterSheet { cell: number; foot: { x: number; y: number }; idle: Clip; walk: Clip; windup: Clip; attack: Clip; hurt: Clip; death: Clip; tuck?: Clip; scuttle?: Clip; dazed?: Clip }
 const sheetOf = (row: string): MonsterSheet | undefined => assetData<MonsterSheet>(`monsters/${row}/${row}.json`);
 /** The frame of a clip `t` steps in: looping, or played once and held on its last frame. */
 const looped = (clip: Clip, t: number): number => Math.floor(t * clip.fps / STEP_HZ) % clip.frames;
@@ -70,7 +74,8 @@ const lengthOf = (clip: Clip): number => Math.ceil(clip.frames * STEP_HZ / clip.
 /**
  * Which clip and frame a monster shows. Every action has its own clip: walking, winding up, attacking, being
  * staggered. Standing uses the idle clip, and so do noticing someone and catching its breath, which are both
- * just standing there.
+ * just standing there. A monster with a shell (the Shell Crab) has two more: `tuck`, folding into its shell, and
+ * `scuttle`, moving while shut.
  */
 function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: number } {
   const row = monsterRow(a.row), t = a.t;
@@ -78,9 +83,16 @@ function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: num
   if (a.state === 'strike') return { clip: s.attack, frame: once(s.attack, t) };
   // the attack clip runs on into the recovery, then it stands and breathes
   if (a.state === 'recover' && row.strike + t < lengthOf(s.attack)) return { clip: s.attack, frame: once(s.attack, row.strike + t) };
+  // a shelled monster spends the rest of its recovery slumped and dazed: the opening to hit it
+  if (a.state === 'recover' && row.shell && s.dazed) return { clip: s.dazed, frame: looped(s.dazed, t) };
   if (a.state === 'stagger') return { clip: s.hurt, frame: Math.min(s.hurt.frames - 1, Math.floor(t / MONSTER.stagger * s.hurt.frames)) };
   const brain = world.monsters.brains[a.id];
   const moving = a.state === 'approach' || (a.state === 'idle' && brain && Math.hypot(a.x - brain.home.x, a.y - brain.home.y) > 2);
+  // a shelled monster is shut whenever it is not attacking or catching its breath after: it folds in once and holds, and shuffles along shut
+  if (row.shell && s.tuck && s.scuttle && a.state !== 'recover') {
+    if (moving) return { clip: s.scuttle, frame: looped(s.scuttle, t) };
+    return { clip: s.tuck, frame: a.state === 'notice' ? s.tuck.frames - 1 : once(s.tuck, t) };
+  }
   return moving ? { clip: s.walk, frame: looped(s.walk, t) } : { clip: s.idle, frame: looped(s.idle, t) };
 }
 
@@ -95,15 +107,19 @@ export function drawMonsterBody(c: Ctx, world: World, a: Actor, x: number, y: nu
 /** One monster, in the clip for what it is doing, with a small health bar once it is hurt. */
 export function drawMonster(c: Ctx, world: World, a: Actor, feel: HitFeelView): void {
   const row = monsterRow(a.row);
-  let dx = 0, dy = 0, flash = false;
+  let dy = 0, glow = 0;
   if (a.state === 'notice') dy = -Math.sin(Math.PI * Math.min(1, a.t / MONSTER.notice)) * 5;
-  else if (a.state === 'windup') {
-    // the warning on top of the clip: it shakes, and blinks white faster and faster
-    const k = Math.min(1, a.t / row.windup);
-    dx = k > 0.3 ? (Math.floor(a.t / 2) % 2 ? 1 : -1) : 0;
-    flash = a.t % (k > 0.66 ? 4 : 8) < 2;
+  // the warning on top of the clip: it turns steadily redder until it strikes. Nothing blinks or shakes
+  else if (a.state === 'windup') glow = WARN_GLOW.from + (WARN_GLOW.to - WARN_GLOW.from) * Math.min(1, a.t / row.windup);
+  feel.actor(c, a, g => drawMonsterBody(g, world, a, Math.round(a.x), Math.round(a.y + dy)), glow);
+  // a shelled monster resting open after its attack: stars circle its head, three, then two, then one as its time runs out
+  if (row.shell && (a.state === 'recover' || a.state === 'stagger')) {
+    const d = EFFECTS['open-stars'], img = assetImage(d.file), per = d.columns;
+    const left = a.state === 'recover' ? 1 - a.t / row.recover : 1;
+    const n = Math.max(0, Math.min(2, Math.floor(left * 3)));
+    const f = Math.floor(a.t * d.fps / STEP_HZ) % per;
+    if (img) c.drawImage(img, f * d.frameWidth, n * d.frameHeight, d.frameWidth, d.frameHeight, Math.round(a.x) - d.anchor[0], Math.round(a.y) - STARS_UP - d.anchor[1], d.frameWidth, d.frameHeight);
   }
-  feel.actor(c, a, g => drawMonsterBody(g, world, a, Math.round(a.x + dx), Math.round(a.y + dy)), flash);
   if (a.hp >= a.maxHp) return;
   const x = Math.round(a.x) - 12, y = Math.round(a.y) - FOOT.y - 4;
   c.fillStyle = kitColor('ink');

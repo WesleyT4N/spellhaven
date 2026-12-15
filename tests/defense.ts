@@ -64,7 +64,8 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
     assert.ok(DEFENSE.start + row.at < DEFENSE.end - 30, 'every group arrives with time left to fight it');
   }
   assert.deepEqual([...new Set(WAVES.map(r => r.wave))], Array.from({ length: WAVE_COUNT }, (_, i) => i + 1));
-  for (const m of MONSTERS) assert.ok(WAVES.some(r => r.monster === m.id), `${m.name} comes on the night`);
+  // every monster of the forest comes on the night; the beach's Shell Crab keeps to the beach
+  for (const m of MONSTERS) assert.equal(WAVES.some(r => r.monster === m.id), !m.shell, `${m.name} on the night`);
 }
 
 // ---- unlocking: day 5 opens the defenses
