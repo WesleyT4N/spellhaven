@@ -55,6 +55,12 @@ const UPGRADES: Record<number, (world: Json) => void> = {
     const old = Array.isArray(progress.unlocks) ? progress.unlocks as unknown[] : [];
     progress.unlocks = [...old.filter(u => u !== 'rune-earth' && u !== 'rune-wind' && u !== 'rune-slot-2'), 'rune-slot-2'];
   },
+  // 11 to 12: daily jobs. A game that was started as a new game (the story runs in it) gets them from its next
+  // morning; a plain world stays without.
+  11: world => {
+    const requests = isObject(world.requests) ? world.requests : (world.requests = {});
+    requests.dailyJobs = isObject(world.story) && world.story.guided === true;
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

@@ -13,7 +13,7 @@ import { DEFENSE, INN_DOOR, innHealth, nightOn, placeSpot } from '../game/defens
 import type { GameEvent } from '../game/events';
 import { ripe } from '../game/bag';
 import { unlocked } from '../game/progress';
-import { boardRequests, openRequests } from '../game/requests';
+import { boardRequests, handIn, leaves, openRequests } from '../game/requests';
 import { REQUESTS } from '../game/data/requests';
 import { VILLAGERS } from '../game/data/villagers';
 import { hearts } from '../game/villagers';
@@ -131,6 +131,8 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (!next) break;
       if (!bot.use('forest', next.id) && !bot.foes().some(f => dist(m, f) < 190)) { note(`could not pick ${next.id}`); skip.add(next.id); }
     }
+    // a spot he could not get at can leave him back on the road to town
+    if (deep && !bot.travel('forest')) return;
     if (deep) {
       // the far clearing's monsters: thorns, ore and redcaps come off them
       for (let n = 0; n < 6 && w.time.minutes < until; n++) {
@@ -226,6 +228,31 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     bot.wait(600);
   }
 
+  /** The morning's small jobs: hear out whoever has one, and do the ones a spell in the town settles. */
+  function chores(): void {
+    for (const r of openRequests(w).filter(q => q.daily)) {
+      if (r.source === 'talk' && !w.requests.byId[r.id].taken) attempt(`hear ${r.from} out`, () => !!bot.talk(r.from));
+      for (const g of leaves(r.goal)) {
+        if (g.kind !== 'tag' || g.target.kind !== 'prop' || r.area !== 'town') continue;
+        const id = g.target.id, prop = areaOf('town').props.find(p => p.id === id)!;
+        for (let i = 0; i < (g.count ?? 1) && open(r.id); i++) {
+          bot.rest(12);
+          attempt(`do ${r.id}`, () => id.startsWith('plot-') ? bot.castAt('town', prop, [g.tag], 30) : bot.shootProp('town', id, [g.tag]));
+        }
+      }
+    }
+    handIns();
+  }
+  /** Hand over whatever the open small jobs want that is already in the bag. */
+  function handIns(): void {
+    for (const r of openRequests(w).filter(q => q.daily && w.requests.byId[q.id].taken)) {
+      const want = handIn(r.goal);
+      if (want && have(want.item) >= want.count) attempt(`hand in ${r.id}`, () => !!bot.talk(r.from));
+    }
+  }
+  /** Is a small job open that wants something beaten in the forest? Then the trip goes on to the far clearing. */
+  const hunting = (): boolean => openRequests(w).some(r => r.daily && leaves(r.goal).some(g => g.kind === 'defeat'));
+
   // --- the days ---------------------------------------------------------------------------------------------
 
   const days: Record<number, () => void> = {
@@ -250,7 +277,8 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       attempt('talk to Old Fen', () => !!bot.talk('fen'));
       if (open('tobin-plots')) for (const p of areaOf('town').props.filter(q => q.id.startsWith('plot-'))) { bot.rest(10); attempt(`water ${p.id}`, () => bot.castAt('town', p, WATER, 30)); }
       if (open('maren-hearth')) attempt('light the hearth', () => bot.shootProp('town', 'hearth', FIRE));
-      if (!opts.lazy) forest(false, EVENING_START);
+      chores();
+      if (!opts.lazy) { forest(hunting(), EVENING_START); handIns(); }
       sleep();
     },
     3: () => {
@@ -258,7 +286,9 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       attempt('hear Old Fen out', () => !!bot.talk('fen'));
       attempt('talk to Tobin', () => !!bot.talk('tobin'));
       if (open('tobin-beetles')) { const c = areaOf('town').props.find(p => p.id === 'cabbages')!; attempt('wash the beetles off', () => bot.castAt('town', { x: c.x, y: c.y + 4 }, WATER, 34)); }
+      chores();
       forest(true, EVENING_START);
+      handIns();
       // the first night is tomorrow: what the forest gave goes into defenses before it goes to Isolde
       if (!opts.lazy) { chop(2, EVENING_START); make('trap', 1); make('barrier', 1); make('ward', 1); }
       thorns(false);
@@ -268,8 +298,10 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       takeBoard();
       if (open('isolde-forge')) for (let i = 0; i < 3 && open('isolde-forge'); i++) { bot.rest(10); attempt('heat the forge', () => bot.shootProp('town', 'forge', FIRE)); }
       if (open('maren-tree')) attempt('clear the tree', () => bot.shootActor('town', 'fallen-tree', FIRE));
+      chores();
       if (!opts.lazy) {
-        forest(false, 14 * 60);
+        forest(hunting(), 14 * 60);
+        handIns();
         make('trap', 2); make('barrier', 1); make('ward', 1);
         setDefenses();
         atStore(() => { while (w.progress.gold >= 8 && have('bread') < 2) buy('bread', 1); });
@@ -283,9 +315,11 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       attempt('talk to Old Fen', () => !!bot.talk('fen'));
       if (open('fen-wound')) attempt('mend Old Fen', () => { const fen = bot.villager('fen'); bot.rest(20); return !!fen && bot.walk(p => dist(p, fen) <= 30 && dist(p, fen) >= 12, { moving: true }) && bot.cast(HEAL); });
       thorns(!opts.lazy);
+      chores();
       if (!opts.lazy) atStore(() => { if (canBrew(w)) { buy('honey', 1); buy('salt', 1); } });
       forest(true, EVENING_START);
       if (!opts.lazy) chop(2, EVENING_START);
+      handIns();
       if (!opts.lazy) brew(have('herb') >= 2 && have('honey') ? 'healing' : 'mana');
       thorns(false);
       sleep();
@@ -294,9 +328,11 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (!opts.lazy) { collect(); brew(have('shroom') >= 2 && have('salt') ? 'mana' : 'healing'); }
       takeBoard();
       thorns(!opts.lazy);
+      chores();
       if (!opts.lazy) {
         atStore(() => { buy('salt', 1); buy('honey', 1); });
-        forest(false, 15 * 60);
+        forest(hunting(), 15 * 60);
+        handIns();
         chop(4, 15 * 60 + 30);
         make('trap', 3); make('ward', 2); make('barrier', 2);
         setDefenses();
@@ -304,6 +340,8 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       sleep();
     },
     7: () => {
+      takeBoard();
+      chores();
       if (!opts.lazy) {
         collect();
         atStore(() => { while (w.progress.gold >= 18 && have('pie') < 3) buy('pie', 1); while (w.progress.gold >= 8 && have('bread') < 2) buy('bread', 1); });
