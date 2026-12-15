@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
-import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, shotPropAt, terrainAtPx, TERRAINS } from '../src/game/area';
+import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS } from '../src/game/areas';
 import { DOORS, town } from '../src/game/areas/town';
@@ -30,6 +30,8 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
+import { cropRow } from '../src/game/data/crops';
+import { canPlot, MAX_PLOTS, plotKey } from '../src/game/garden';
 import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
 import { monsterRow, MONSTERS } from '../src/game/data/monsters';
@@ -1079,7 +1081,7 @@ check('the hotbar follows the bag: six slots, no item twice, none that has run o
       assert.ok(Number.isInteger(w.bag.held) && w.bag.held >= 0 && w.bag.held < BAR_SLOTS);
       assert.equal(new Set(on).size, on.length, 'no item is on the bar twice');
       for (const id of on) assert.ok(countItem(w.bag, id) > 0 && canHold(itemRow(id)), `${id} is on the bar`);
-      for (const row of ITEMS) if (row.hold && countItem(w.bag, row.id) > 0) assert.ok(on.includes(row.id), `${row.id} is owned and so on the bar`);
+      for (const row of ITEMS) if ((row.hold === 'staff' || row.hold === 'place') && countItem(w.bag, row.id) > 0) assert.ok(on.includes(row.id), `${row.id} is owned and so on the bar`);
       if (!staff) {
         assert.equal(eventsOf(events, 'rune-pressed').length, 0, 'no rune without the staff in hand');
         assert.equal(eventsOf(events, 'cast-start').filter(e => e.actor === w.mage.id).length, 0, 'no cast without the staff in hand');
@@ -1394,5 +1396,59 @@ check('whatever the player does in a new game, the story stays whole: a known be
       assert.deepEqual(loadSave(saveText(w)), w);
     }
   }, Math.max(20, Math.round(RUNS / 3)));
+
+// --- the garden ---------------------------------------------------------------------------------------------
+const openTiles: Array<{ tx: number; ty: number }> = [];
+for (let ty = 0; ty < AREAS.hill.rows; ty++) for (let tx = 0; tx < AREAS.hill.cols; tx++) if (canPlot(AREAS.hill, tx, ty)) openTiles.push({ tx, ty });
+check('the garden keeps its books: plots are only made on open grass by the tower and never too many, a crop never grows past ripe or without water, seeds and harvests add up, and the use hint says what the key does',
+  fc.tuple(seed,
+    fc.array(fc.record({ tile: fc.nat(), crop: fc.constantFrom(null, 'herb', 'shroom'), growth: fc.nat(3), watered: fc.boolean() }), { maxLength: 6 }),
+    fc.array(fc.tuple(session, fc.nat(), fc.integer({ min: -30, max: 30 }), fc.integer({ min: -30, max: 30 }), dir, fc.boolean()), { minLength: 1, maxLength: 8 })), ([s, start, visits]) => {
+    const w = newWorld(s);
+    w.mage.area = 'hill';
+    // some tiles start as plots, at any point of a crop's life, so the short sessions meet every state
+    for (const pl of start) {
+      const t = openTiles[pl.tile % openTiles.length];
+      w.garden.plots[plotKey('hill', t.tx, t.ty)] = { area: 'hill', ...t, crop: pl.crop, growth: pl.crop ? Math.min(pl.growth, cropRow(pl.crop)!.growDays) : 0, watered: pl.watered };
+    }
+    addItem(w.bag, 'herb-seed', 3); addItem(w.bag, 'shroom-spore', 3);
+    const seeds = (): number => countItem(w.bag, 'herb-seed') + countItem(w.bag, 'shroom-spore');
+    const step = (intent: Intent, night = false): void => {
+      const before = JSON.parse(JSON.stringify(w.garden.plots)) as typeof w.garden.plots, hadSeeds = seeds(), hint = w.mage.area === 'hill' ? useHint(w) : null, day = w.time.day;
+      const live = liveSteps(w), stood = `${w.mage.x},${w.mage.y},${w.mage.dir},${w.mage.state}`;
+      if (night) w.time.day++;
+      const events = stepWorld(w, intent);
+      const sown = eventsOf(events, 'sown'), cut = eventsOf(events, 'harvested');
+      // (walking as he presses can carry a plot into or out of his reach: not this property)
+      if (intent.interact && liveSteps(w) === live + 1 && w.time.day === day && w.mage.area === 'hill' && stood === `${w.mage.x},${w.mage.y},${w.mage.dir},${w.mage.state}`) {
+        assert.equal(sown.length > 0, hint === 'sow', `sow, hint ${hint}`);
+        assert.equal(cut.length > 0, hint === 'harvest', `harvest, hint ${hint}`);
+      }
+      assert.equal(seeds(), hadSeeds - sown.length, 'each sowing takes one seed');
+      for (const e of cut) { const row = cropRow(e.crop)!; assert.ok(e.count >= row.min && e.count <= row.max && e.item === row.item); }
+      assert.ok(Object.keys(w.garden.plots).length <= Math.max(MAX_PLOTS, Object.keys(before).length), 'never more plots than the garden holds');
+      for (const [key, pl] of Object.entries(w.garden.plots)) {
+        assert.equal(key, plotKey(pl.area, pl.tx, pl.ty));
+        assert.ok(canPlot(AREAS[pl.area], pl.tx, pl.ty), `${key} is open grass by the tower`);
+        const row = pl.crop ? cropRow(pl.crop)! : null, was = before[key];
+        assert.ok(pl.growth >= 0 && pl.growth <= (row?.growDays ?? 0), `${key} growth ${pl.growth}`);
+        if (was && was.crop === pl.crop && pl.crop) {
+          // it grows at most a day at a time, only over a night, and only if it was watered the day before
+          assert.ok(pl.growth === was.growth || (pl.growth === was.growth + 1 && w.time.day > day && was.watered), `${key} grew from ${was.growth} to ${pl.growth}`);
+        }
+        if (w.time.day > day) assert.ok(!pl.watered || events.some(e => e.type === 'plot-watered' || e.type === 'plot-made'), 'the soil dries overnight');
+      }
+      for (const key of Object.keys(before)) assert.ok(w.garden.plots[key], 'a plot stays a plot');
+    };
+    for (const [steps, pick, dx, dy, d, night] of visits) {
+      // stand near a plot (or some open grass), facing some way, and play; some visits end with a night going by
+      const plots = Object.values(w.garden.plots), t = plots.length ? plots[pick % plots.length] : openTiles[pick % openTiles.length];
+      const x = (t.tx + 0.5) * TILE + dx, y = (t.ty + 0.5) * TILE + dy;
+      if (w.mage.hp > 0 && canStand(AREAS.hill, x, y, w.mage.feet, w.areas.hill.actors)) { w.mage.area = 'hill'; w.mage.x = x; w.mage.y = y; w.mage.dir = d; }
+      steps.forEach(i => step(i));
+      if (night) step({ ...IDLE }, true);
+    }
+    assert.deepEqual(loadSave(saveText(w)), w);
+  });
 
 console.log(`properties ok (${RUNS} runs each)`);

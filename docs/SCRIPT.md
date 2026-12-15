@@ -45,6 +45,7 @@ What each kind of entry shows:
 | `beat.<id>.touch` | The same, always as on a phone |
 | `names.town`, `screen.name.*` | The naming screen, with the name you are on picked. You can type a name into it and press its button; `toast.named` then pops up with that name |
 | `toast.named` | The line at the top of the screen |
+| `garden.*` | The line at the top of the screen, over the town |
 | `request.<id>.title`, `.note` | The request board among that day's other notes, for a request on the board; the request log, for one asked in talk |
 | `request.<id>.hint` | The request log |
 | `request.<id>.ask`, `.remind`, `.thanks`, `.spoiled` | The talk box alone, with the villager who asks, and the request's title in its corner |
@@ -119,6 +120,7 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `spell.<id>.hint` | Written in the grimoire, in quotes, when a villager or a request points at the spell, until the mage casts it | 1 | 90 | none |
 | `screen.name.title`, `.prompt`, `.help`, `.confirm` | The naming screen: heading, the line under it, the help line, the button | 1 | 20, 44, 46, 16 | none |
 | `toast.named` | Pops up at the top of the screen once the town is named | 1 | 32 | `{town}` |
+| `garden.seeds`, `.dry`, `.growing`, `.full` | Pops up at the top of the screen to say why nothing happened in the garden: the interact key at an empty plot with no seeds in the pack, at a crop not watered today, at a watered crop not ripe yet; and an earth spell when the garden already has all the plots it can hold | 1 | 60 | none |
 | `screen.week.open` | The button on the defense night's summary that opens the end-of-week page | 1 | 14 | none |
 | `screen.week.title` | The end-of-week page's heading | 1 | 34 | `{week}`, `{town}` |
 | `screen.week.requests`, `.spells` | Rows of the page: requests done, spells found | 1 | 30 | `{n}`, `{of}` |

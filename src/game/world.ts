@@ -12,6 +12,7 @@ import { stepHotbar, tidyBar } from './hotbar';
 import { newDefense, nightOn, stepDefense, type DefenseState, pickUpDefense } from './defense';
 import type { Target } from './effects';
 import type { GameEvent } from './events';
+import { newGarden, PLOT_USE, plotCentre, plotsIn, stepGarden, type GardenState } from './garden';
 import { dropFlights } from './flights';
 import { stepHitPause } from './hitFeel';
 import type { Intent } from './intent';
@@ -28,7 +29,7 @@ import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 9;
+export const WORLD_VERSION = 10;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -54,6 +55,7 @@ export interface World {
   requests: RequestsState;
   bag: BagState;
   tower: TowerState;
+  garden: GardenState;
   defense: DefenseState;
   progress: Progress;
   story: StoryState;
@@ -65,7 +67,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), defense: newDefense(), progress: newProgress(), story: newStory(),
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(),
   };
   world.progress.unlocks.push(THIRD_RUNE); // a plain world has no story to hand the third rune over, so it starts with it
   placeVillagers(world);
@@ -113,6 +115,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   pickUpDefense(world, intent, events); // I: or, with nothing else in reach, a defense beside him is picked up
   stepTalk(world, events);              // C: a villager it reached says a line
   stepBag(world, intent, events);       // D: gathering
+  stepGarden(world, intent, events);    //    the garden: the morning's growth, earth and water spells on the ground, sowing and harvesting
   stepRequests(world, intent, events);  // G: reads this step's events
   stepTower(world, intent, events);     // H: brewing, repairs, the store
   storyAfter(world, events);            // K: reads this step's events to end the current beat
@@ -126,7 +129,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
 /** How far in front of the mage the interact key reaches, and how close to that point something must be. */
 export const REACH = 16, REACH_RADIUS = 20;
 
-/** What the interact key would reach now: the nearest actor or usable prop in front of the mage, or null. */
+/** What the interact key would reach now: the nearest actor, usable prop or garden plot in front of the mage, or null. */
 export function reachTarget(world: World): { target: Target; use: string } | null {
   const m = world.mage;
   if (m.state === 'cast') return null;
@@ -144,6 +147,11 @@ export function reachTarget(world: World): { target: Target; use: string } | nul
     const dx = Math.max(p.x - s.halfW - px, 0, px - (p.x + s.halfW)), dy = Math.max(p.y - s.up - py, 0, py - (p.y + s.down));
     const d = Math.hypot(dx, dy);
     if (d < bestD) { bestD = d; best = { target: { kind: 'prop', id: p.id }, use: p.use }; }
+  }
+  // a garden plot is ground, not a prop: it is reached by its middle
+  for (const plot of plotsIn(world, m.area)) {
+    const c = plotCentre(plot), d = Math.hypot(c.x - px, c.y - py);
+    if (d < bestD) { bestD = d; best = { target: { kind: 'tile', tx: plot.tx, ty: plot.ty }, use: PLOT_USE }; }
   }
   return best;
 }

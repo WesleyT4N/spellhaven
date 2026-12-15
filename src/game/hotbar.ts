@@ -15,7 +15,7 @@ import type { World } from './world';
 /** Can this item go on the hotbar? The staff, a defense, or something to eat or drink. */
 export const canHold = (row: ItemRow | undefined): boolean => !!row && (!!row.hold || !!row.use);
 /** Items that put themselves on the bar: the staff and the defenses. */
-const always = (row: ItemRow): boolean => !!row.hold;
+const always = (row: ItemRow): boolean => row.hold === 'staff' || row.hold === 'place';
 
 /** What the action key would do with the item in hand, for the HUD's button and hints. */
 export function heldAction(world: World): 'cast' | 'place' | 'eat' | 'drink' | null {
@@ -53,7 +53,7 @@ export function tidyBar(world: World, events: GameEvent[]): void {
   }
 }
 
-/** Put an item on the hotbar, or take it off if it is there. Only food and potions can be moved: the staff and the defenses keep their place. */
+/** Put an item on the hotbar, or take it off if it is there. Only food, potions and seeds can be moved: the staff and the defenses keep their place. */
 export function toggleBar(world: World, events: GameEvent[], id: string): boolean {
   const bag = world.bag, row = itemRow(id);
   const refuse = (reason: 'unknown' | 'items' | 'full'): false => { events.push({ type: 'act-refused', act: 'bar', reason }); return false; };
