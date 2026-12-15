@@ -5,7 +5,7 @@
 import { newActor, type Actor } from '../../game/actors';
 import { canStand } from '../../game/area';
 import { MONSTERS } from '../../game/data/monsters';
-import { RUNES } from '../../game/data/runes';
+import { RUNES, SECOND_SLOT } from '../../game/data/runes';
 import type { SpellRow } from '../../game/data/spells';
 import { VILLAGERS } from '../../game/data/villagers';
 import { IDLE, type Intent } from '../../game/intent';
@@ -33,10 +33,10 @@ function spotNear(world: World, x: number, y: number, feet: Actor['feet'], taken
   return { x, y };
 }
 
-/** A fresh World laid out for testing: every rune known, and the targets standing round the mage. */
+/** A fresh World laid out for testing: every rune known and both rune slots open, and the targets standing round the mage. */
 export function newRange(seed = 1): { world: World; range: Range } {
   const world = newWorld(seed);
-  for (const r of RUNES) if (r.unlock && !world.progress.unlocks.includes(r.unlock)) world.progress.unlocks.push(r.unlock);
+  for (const flag of [SECOND_SLOT, ...RUNES.map(r => r.unlock)]) if (flag && !world.progress.unlocks.includes(flag)) world.progress.unlocks.push(flag);
   // monsters that think (once they do) stand still here, so a spell can be watched landing
   const monsters = world.monsters as { calm?: boolean };
   if ('calm' in monsters) monsters.calm = true;

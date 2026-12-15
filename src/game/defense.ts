@@ -20,7 +20,6 @@
 import { alive } from './actors';
 import { heldItem } from './bag';
 import { itemRow } from './data/items';
-import { RUNES } from './data/runes';
 import { wardRow } from './data/wards';
 import { landEffect } from './effects';
 import type { GameEvent } from './events';
@@ -60,15 +59,10 @@ export function stepDefense(world: World, intent: Intent, events: GameEvent[]): 
   d.wasDown = isDown(world);
 }
 
-/** Day 5: the defenses can be placed, and the fourth rune wakes if XP has not woken it already (decided: both come on day 5). */
+/** Day 5: the defenses can be placed. */
 function unlock(world: World, events: GameEvent[]): void {
   grant(world, events, { unlock: DEFENSES_UNLOCK });
   events.push({ type: 'defenses-unlocked' });
-  for (const rune of RUNES) {
-    if (!rune.unlock || unlocked(world, rune.unlock)) continue;
-    grant(world, events, { unlock: rune.unlock });
-    events.push({ type: 'rune-unlocked', rune: rune.id });
-  }
 }
 
 /**

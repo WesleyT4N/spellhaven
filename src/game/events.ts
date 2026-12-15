@@ -46,6 +46,7 @@ export type GameEvent =
   | { type: 'combo-cleared' }
   | { type: 'rune-locked'; rune: string }
   | { type: 'rune-unlocked'; rune: string }
+  | { type: 'rune-slot-unlocked'; slots: number }
   | { type: 'spell-fizzled'; actor: string; reason: FizzleReason; combo: string[]; x: number; y: number }
   | { type: 'spell-discovered'; spell: string }
   | { type: 'spell-hinted'; spell: string }
