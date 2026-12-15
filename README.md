@@ -40,6 +40,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run touchart` | Redraw the touch screen's use and clear buttons and the clear key hint (needs Python with Pillow) |
 | `npm run lockart` | Redraw the aim lock's ring, touch buttons and key hint (needs Python with Pillow) |
 | `npm run signs` | Redraw the building signs in `assets/props/` (needs Python with Pillow) |
+| `npm run buildings` | Rebuild the buildings, the stall and the request board in `assets/props/` from `art-src/buildings/` (needs Python with Pillow) |
 | `npm run tower` | Rebuild the round tower room's picture, the mage's eating clip and the alchemy effect sheets (needs Python with Pillow) |
 | `npm run icons` | Redraw the store's item icons in the UI kit (needs Python with Pillow) |
 | `npm run carry` | Rebuild the mage's carry sprites from `art-src/mage/` (needs Python with Pillow) |

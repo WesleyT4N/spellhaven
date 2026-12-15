@@ -32,7 +32,7 @@ const stump = (n: number, tx: number, ty: number): Prop => prop(`stump-${n}`, 's
 const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind}`, `sign-${kind}`, tx, ty, 39, 59, 7, 57, { halfW: 3, up: 3, down: 1 });
 
 /** The tower: five tiles wide and nine tall. It blocks the ground under its walls; the door is in the middle. */
-const tower = prop('tower', 'tower', 16, 11.1, 164, 297, 82, 289, { halfW: 50, up: 44, down: 0 }, 'tower-door');
+const tower = prop('tower', 'tower', 16, 11.1, 172, 346, 85, 334, { halfW: 60, up: 54, down: 0 }, 'tower-door');
 
 /** Where to stand at the tower's door, in map pixels. */
 export const TOWER_DOOR = { x: tower.x, y: tower.y + 10 };

@@ -56,13 +56,13 @@ const staged = (id: string, sprite: string, stages: string[], tx: number, ty: nu
 const plot = (n: number, tx: number, ty: number): Prop => staged(`plot-${n}`, 'plot-dry', ['plot-wet'], tx, ty, 32, 32, 22);
 
 /**
- * The four buildings, all drawn front on (facing south). Each is five to seven tiles wide, so a door is taller than the people who use
+ * The four buildings, all facing south and seen from a high three-quarter camera (roof from above, front wall below it). Each is five to seven tiles wide, so a door is taller than the people who use
  * it. A building blocks the ground under its walls; `DOORS` says where somebody stands at each front door.
  */
-const inn = prop('inn', 'inn', 22.5, 10.9, 220, 198, 110, 196, { halfW: 104, up: 72, down: 0 });
-const cottage = prop('cottage', 'cottage', 13.5, 10.5, 172, 164, 86, 162, { halfW: 75, up: 52, down: 0 });
-const smithy = prop('smithy', 'smithy', 36.5, 9.7, 203, 180, 101, 174, { halfW: 82, up: 56, down: 0 });
-const farmhouse = prop('farmhouse', 'farmhouse', 16, 22.6, 180, 175, 90, 172, { halfW: 72, up: 56, down: 0 });
+const inn = prop('inn', 'inn', 22.5, 10.9, 220, 198, 109, 196, { halfW: 100, up: 72, down: 0 });
+const cottage = prop('cottage', 'cottage', 13.5, 10.5, 174, 179, 86, 177, { halfW: 75, up: 62, down: 0 });
+const smithy = prop('smithy', 'smithy', 36.5, 9.7, 224, 227, 111, 225, { halfW: 95, up: 76, down: 0 });
+const farmhouse = prop('farmhouse', 'farmhouse', 16, 22.6, 199, 200, 99, 198, { halfW: 84, up: 66, down: 0 });
 
 /** Where to stand at each building's front door (and at the smithy's anvil), in map pixels. */
 export const DOORS = {
@@ -70,14 +70,14 @@ export const DOORS = {
   cottage: { x: cottage.x, y: cottage.y + 8 },
   smithy: { x: smithy.x, y: smithy.y + 8 },
   anvil: { x: smithy.x - 59, y: smithy.y + 12 },
-  farmhouse: { x: farmhouse.x - 3, y: farmhouse.y + 8 },
+  farmhouse: { x: farmhouse.x, y: farmhouse.y + 8 },
 };
 
 town.props = [
   inn, cottage, smithy, farmhouse,
   signOf('inn', 25.1, 11.3), signOf('smithy', 38.5, 10.2),
   prop('well', 'well', 24, 14.6, 48, 64, 24, 58, { halfW: 17, up: 16, down: 2 }, 'well'),
-  prop('board', 'board', 26.7, 12, 48, 48, 24, 44, { halfW: 14, up: 6, down: 2 }, 'board'),
+  prop('board', 'board', 26.5, 12, 44, 50, 22, 48, { halfW: 14, up: 6, down: 2 }, 'board'),
   prop('sign-forest', 'sign', 44.2, 10.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
   prop('sign-hill', 'sign', 2.5, 7.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
   prop('sign-beach', 'sign', 26.2, 26.4, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
@@ -89,12 +89,12 @@ town.props = [
   tree(1, 3, 6.5), tree(2, 17.6, 6.4), tree(3, 5.5, 12.6), tree(4, 2, 16.5), tree(5, 7, 6.6),
   pine(1, 1.5, 2.8), pine(2, 3.8, 3.6), pine(3, 5.2, 2.2),
   // the smithy and the road to the forest
-  lamp(5, 34.5, 12.8), barrel(3, 39.6, 9.9), rock(1, 40.6, 14.2), bush(2, 31.5, 9), flowers(7, 38.5, 14),
+  lamp(5, 34.5, 12.8), barrel(3, 40.1, 9.9), rock(1, 40.6, 14.2), bush(2, 31.5, 9), flowers(7, 38.5, 14),
   tree(6, 28.6, 6.8), tree(7, 31.2, 5), tree(8, 41, 9.4), tree(9, 46.5, 16),
   pine(4, 44, 4), pine(5, 47.2, 4.6), pine(6, 34, 1.9), pine(7, 38.5, 1.8), pine(8, 43, 1.6), pine(9, 46.8, 2.6),
   // Tobin's farm
   fence(1, 4, 19.5), fence(2, 5.9, 19.5), fence(3, 7.8, 19.5), fence(4, 9.7, 19.5),
-  hay(1, 12.3, 24.6), hay(2, 13.2, 25.1), hay(3, 12.8, 25.8), flowers(8, 18.7, 23), barrel(4, 13.4, 22.5),
+  hay(1, 12.3, 24.6), hay(2, 13.2, 25.1), hay(3, 12.8, 25.8), flowers(8, 18.7, 23), barrel(4, 12.6, 21.8),
   tree(10, 2.5, 27), tree(11, 19.5, 25.5), tree(12, 9, 17.6), tree(13, 15, 27.4),
   // the pond
   rock(2, 32.4, 25.4), rock(3, 43.8, 20.4), bush(3, 32.2, 19.6), flowers(9, 44, 23.5), flowers(10, 34.3, 18.4),
@@ -110,7 +110,7 @@ town.props = [
   staged('cat-ground', 'cat', [''], 23.5, 11.35, 32, 32, 29),
   staged('cat-roof', '', ['cat-stuck'], 24.1, 10.95, 32, 32, 29 + 115),
   // the general store's stall, on the north-east corner of the square with its sign beside it (stream H). A stand-in for a store building
-  prop('stall', 'stall', 28.8, 11.6, 96, 96, 48, 88, { halfW: 40, up: 20, down: 2 }, 'store'), signOf('store', 30.35, 11.9),
+  prop('stall', 'stall', 28.8, 11.6, 98, 96, 49, 92, { halfW: 42, up: 20, down: 2 }, 'store'), signOf('store', 30.5, 11.9),
 ];
 
 // Walking off the east end of the road leads into the forest, off the west end of the lane to the tower's hill and
