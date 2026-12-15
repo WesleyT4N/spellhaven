@@ -64,7 +64,7 @@ import { label } from './ui';
 import { TimberView } from './timberView';
 import { drawFx, fxFromEvents } from './worldFx';
 import { hdFor, HdView, nightOf } from './hdView';
-import { HINGE, MODELS, type V } from './hdModels';
+import { HINGE, MODELS, modelFor, type V } from './hdModels';
 
 /** How many steps the screen takes to come up from black after walking into another area. */
 const FADE_STEPS = 24;
@@ -448,7 +448,7 @@ export class PlayScene implements Scene {
   private propHd(p: Prop, night: number): void {
     const v = this.hdView, world = this.world, path = this.propSprite(p);
     const flatProp = !throwsShadow(path);
-    const model = MODELS[path], pose = this.timber.pose(world, world.mage.area, p);
+    const model = modelFor(path, p.id), pose = this.timber.pose(world, world.mage.area, p);
     if (pose && model && MODELS[pose.stump]) {
       // a tree being cut: its model with the cuts in its trunk, rocking at each one, then hinging over above the stump and dissolving where it lies
       const hinge = HINGE[path] ?? 12, c = Math.cos(pose.lean), s = Math.sin(pose.lean) * pose.side;

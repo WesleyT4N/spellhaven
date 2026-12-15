@@ -181,12 +181,15 @@ class Kit {
   /**
    * A ball of leaves that is its own thing in space, not a piece of this prop's picture: a round dome `r` across its
    * half, standing at `c` and swelling toward the viewer, wearing the round picture `of` (another sprite: its file,
-   * the middle of its ball and the ball's radius there).
+   * the middle of its ball and the ball's radius there). `shape` makes it an uneven oval.
    */
-  ball(c: V, r: number, of: { path: string; x: number; y: number; r: number }, shade = 1, n = 10): this {
+  ball(c: V, r: number, of: { path: string; x: number; y: number; r: number }, shade = 1, shape: { wide?: number; tall?: number; tilt?: number; lumps?: number; turn?: number } = {}, n = 12): this {
+    const wide = shape.wide ?? 1, tall = shape.tall ?? 1, tilt = shape.tilt ?? 0, lumps = shape.lumps ?? 0, turn = shape.turn ?? 0, ct = Math.cos(tilt), st = Math.sin(tilt);
     const mid: V = [c[0], c[1] - r * 0.55, c[2] + r * 0.1], at = (i: number): [V, UV] => {
-      const a = Math.PI * 2 * i / n, k = 1.12;
-      return [[c[0] + r * k * Math.cos(a), c[1], c[2] + r * k * Math.sin(a)], [of.x + of.r * k * Math.cos(a), of.y - of.r * k * Math.sin(a)]];
+      // the rim is an oval, tipped over and pushed in and out a little, so no two clumps have the same outline
+      const a = Math.PI * 2 * i / n, k = 1.12 * (1 + lumps * Math.sin(a * 3 + turn) + lumps * 0.6 * Math.sin(a * 5 + turn * 2.3));
+      const x = r * k * wide * Math.cos(a), h = r * k * tall * Math.sin(a);
+      return [[c[0] + x * ct - h * st, c[1], c[2] + x * st + h * ct], [of.x + of.r * 1.12 * Math.cos(a), of.y - of.r * 1.12 * Math.sin(a)]];
     };
     for (let i = 0; i < n; i++) {
       const [pa, ua] = at(i), [pb, ub] = at(i + 1);
@@ -199,8 +202,9 @@ class Kit {
    * r0 at h0, about depth `y`. The piece `t` of the sprite is carried round the half toward the viewer and again,
    * turned over, round the far half; each face is lit by where it looks, brightest up and to the left.
    */
-  ring(y: number, h0: number, r0: number, h1: number, r1: number, t: Tex, n = 10, dim = 1): this {
-    const at = (i: number, r: number, h: number): V => { const a = Math.PI * 2 * i / n; return [-r * Math.cos(a), y - r * Math.sin(a), h]; };
+  ring(y: number, h0: number, r0: number, h1: number, r1: number, t: Tex, n = 10, dim = 1, uneven = 0, turn = 0, off = 0): this {
+    // `uneven` lets the boughs reach out and droop by different amounts round the ring; `off` sets the ring to one side of the trunk
+    const at = (i: number, r: number, h: number): V => { const a = Math.PI * 2 * i / n, k = r === r0 ? 1 + uneven * Math.sin(i * 2.4 + turn) : 1; return [off - r * k * Math.cos(a), y - r * k * Math.sin(a), h - (r === r0 ? uneven * 14 * Math.sin(i * 1.7 + turn * 2) : 0)]; };
     const u = (i: number): number => { const f = i / n * 2; return t.x + t.w * (f <= 1 ? f : 2 - f); };
     for (let i = 0; i < n; i++) {
       const a = Math.PI * 2 * (i + 0.5) / n, lit = Math.sin(a) > -0.2 ? 0.66 + 0.34 * Math.max(0, Math.cos(a - 0.9)) : 0.56;
@@ -408,27 +412,49 @@ function fence(): Model {
 /** The round ball of leaves every clump of an oak's crown wears: the bush's picture. */
 const LEAVES = { path: 'props/bush.png', x: 16, y: 15, r: 13.5 };
 
-function oak(): Model {
-  const k = new Kit(32, 74);
+/** A small repeatable dice roll for giving each kind of tree a few shapes: the same seed always gives the same numbers. */
+function dice(seed: number): (lo: number, hi: number) => number {
+  let a = seed * 2654435761 >>> 0;
+  return (lo, hi) => { a = Math.imul(a ^ a >>> 15, a | 1) >>> 0; a ^= a + Math.imul(a ^ a >>> 7, a | 61); return lo + (hi - lo) * ((a ^ a >>> 14) >>> 0) / 4294967296; };
+}
+
+/** An oak, in one of several shapes: `kind` 0 is the plain one, the others are taller, squatter, leaning or lopsided. */
+function oak(kind = 0): Model {
+  const k = new Kit(32, 74), d = dice(kind + 11);
+  const size = [1, 1.1, 0.9, 1.02, 0.95][kind % 5], lift = [0, 5, -3, 2, -1][kind % 5], lean = [0, 2, -3, 5, -5][kind % 5], spread = [1, 0.92, 1.15, 1.05, 1][kind % 5];
   // a round trunk with its roots spread at the foot, as the sprite draws them
-  k.wall(18, 66, 46, 80, -4.5).drum(7, 3.5, 0, 6, 34, 6);
+  k.wall(18, 66, 46, 80, -4.5).drum(7, 3.5, 0, 6, 34 + lift, 6);
   const from = k.m.faces.length;
-  // the crown: separate balls of leaves set all round the top of the trunk, the far ones and the low ones in shade
+  // the crown: separate clumps of leaves set all round the top of the trunk, the far ones and the low ones in shade.
+  // Each clump is an uneven oval of its own, and each shape of oak sets them a little differently and leaves one or two out
   const crown: Array<[number, number, number, number, number]> = [ // x, how far back, height, size, how bright
     [0, 13, 50, 14, 0.62], [-15, 9, 44, 12, 0.66], [15, 9, 44, 12, 0.6],                 // behind the trunk
     [-19, 0, 42, 12, 0.92], [19, 0, 40, 12, 0.74], [0, 3, 62, 13, 1],                    // left, right and top
     [-10, -8, 54, 13, 1], [10, -7, 52, 13, 0.9], [-9, -13, 38, 11, 0.86], [9, -13, 37, 11, 0.76], [0, -16, 46, 12, 0.96], // toward the viewer
   ];
-  for (const [x, y, h, r, lit] of crown) k.ball([x, y, h], r, LEAVES, lit);
+  const skip = kind === 0 ? -1 : 3 + Math.floor(d(0, 8));
+  crown.forEach(([x, y, h, r, lit], i) => {
+    if (i === skip) return;
+    const up = (h - 46) * size + 46 + lift;
+    k.ball([x * size * spread + lean * (up - 30) / 30 + d(-3, 3), y * size + d(-2, 2), up + d(-3, 3)], r * size * d(0.88, 1.14), LEAVES, Math.min(1, lit * d(0.94, 1.06)),
+      { wide: d(0.95, 1.3), tall: d(0.78, 1.02), tilt: d(-0.5, 0.5), lumps: d(0.05, 0.11), turn: d(0, 6) });
+  });
+  if (kind % 2) k.ball([(kind % 4 === 1 ? -1 : 1) * 24 * size, -3, 33 + lift], 9 * size, LEAVES, 0.82, { wide: 1.25, tall: 0.8, tilt: d(-0.4, 0.4), lumps: 0.1, turn: d(0, 6) });
   return k.windy(from, 1.3, 72).m;
 }
-function pine(): Model {
-  const k = new Kit(32, 90), boughs = T(8, 54, 48, 31), tip = T(19, 0, 26, 32);
+/** A pine, in one of several shapes: taller or shorter, fuller or thinner, its skirts of boughs uneven and a little off centre. */
+function pine(kind = 0): Model {
+  const k = new Kit(32, 90), boughs = T(8, 54, 48, 31), tip = T(19, 0, 26, 32), d = dice(kind + 41);
+  const tall = [1, 1.12, 0.88, 1.05][kind % 4], wide = [1, 0.9, 1.1, 1.02][kind % 4];
   k.wall(22, 84, 42, 95, -3.5).drum(6, 3, 0, 4, 22, 6);
   const from = k.m.faces.length;
-  // the crown: three skirts of boughs all the way round, each smaller than the one below, and the pointed tip
-  k.ring(0, 14, 25, 42, 9, boughs, 10, 0.9).ring(0, 36, 19, 62, 6, boughs, 10, 0.96).ring(0, 56, 13, 78, 3, boughs, 8);
-  k.ring(0, 70, 9, 90, 0.5, tip, 8);
+  // the crown: skirts of boughs all the way round, each smaller than the one below, and the pointed tip
+  const H = (h: number): number => 14 + (h - 14) * tall, tiers = kind % 4 === 1 ? 4 : 3;
+  for (let i = 0; i < tiers; i++) {
+    const f = i / tiers, g = (i + 1) / tiers, r0 = (25 - 13 * f * (3 / tiers) * (tiers / 3)) * wide * d(0.92, 1.08);
+    k.ring(0, H(14 + 44 * f), r0, H(14 + 44 * f + 62 / tiers + 6), r0 * 0.34, boughs, 10, 0.9 + 0.1 * g, d(0.05, 0.12), d(0, 6), d(-1.5, 1.5));
+  }
+  k.ring(0, H(68), 9 * wide, H(90), 0.5, tip, 8, 1, 0.04, d(0, 6), d(-1, 1));
   return k.windy(from, 1.3, 90).m;
 }
 function oakStump(): Model { const k = new Kit(14, 20); k.wall(0, 12, 26, 23, -3).drum(5, 2.5, 0, 3, 17, 6, -1).lid(7, 0, 19, 4, 17); return k.m; }
@@ -453,8 +479,8 @@ export const MODELS: Readonly<Record<string, Model>> = {
   'props/barrel.png': barrel(),
   'props/hay.png': hay(),
   'props/fence.png': fence(),
-  'props/tree.png': oak(),
-  'props/pine.png': pine(),
+  'props/tree.png': oak(0),
+  'props/pine.png': pine(0),
   'props/trees/oak-stump.png': oakStump(),
   'props/trees/pine-stump.png': pineStump(),
   'props/bush.png': bush(),
@@ -463,3 +489,17 @@ export const MODELS: Readonly<Record<string, Model>> = {
 
 /** How high up its trunk a tree's model hinges when it is felled, by its sprite: the height of the stump it leaves. */
 export const HINGE: Readonly<Record<string, number>> = { 'props/tree.png': 16, 'props/pine.png': 7 };
+
+/** The other shapes of the props that come in several (trees), by sprite: a prop picks one by its id, so a tree keeps its shape. */
+const SHAPES: Readonly<Record<string, Model[]>> = {
+  'props/tree.png': [MODELS['props/tree.png'], oak(1), oak(2), oak(3), oak(4)],
+  'props/pine.png': [MODELS['props/pine.png'], pine(1), pine(2), pine(3)],
+};
+/** The model for a prop's sprite, or undefined if it stands as a flat card. `id` chooses among the shapes of a kind that has several. */
+export function modelFor(path: string, id: string): Model | undefined {
+  const shapes = SHAPES[path];
+  if (!shapes) return MODELS[path];
+  let n = 7;
+  for (let i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) >>> 0;
+  return shapes[n % shapes.length];
+}
