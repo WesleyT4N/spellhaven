@@ -3,7 +3,7 @@
 // it. The tests check script/script.json against this list (tests/script.ts), scripts/scriptsync.ts sends it to
 // the script editor page with the words, and checkScript() is what both use to say what is wrong with a script.
 import { INTRO, DAYS, LINES, CARDS, NAME_MAX, NAME_MIN } from '../game/data/story';
-import { REQUESTS } from '../game/data/requests';
+import { ALL_REQUESTS } from '../game/data/requests';
 import { SPELLS } from '../game/data/spells';
 import { VILLAGERS, villagerRow } from '../game/data/villagers';
 
@@ -91,11 +91,12 @@ export function scriptCatalogue(): ScriptEntry[] {
   }
 
   // --- requests
-  for (const r of REQUESTS) {
+  for (const r of ALL_REQUESTS) {
     const who = nameOf(r.from), how = r.source === 'board' ? 'pinned on the request board' : `asked by talking to ${who}`;
-    const section = 'Requests', group = `Day ${r.day}: ${r.title}`;
+    // a daily job is one of the small ones the villagers post fresh each morning: it has no day of its own
+    const section = r.daily ? 'Daily jobs' : 'Requests', group = r.daily ? `${who}: ${r.title}` : `Day ${r.day}: ${r.title}`;
     add({ id: `request.${r.id}.title`, section, group, label: 'Title', note: 'A few words for the board, the log and the tracker on screen.', max: 24 });
-    add({ id: `request.${r.id}.note`, section, group, label: r.source === 'board' ? 'Note on the board' : 'Entry in the log', note: `Opens on day ${r.day}, ${how}. ${r.source === 'board' ? 'Written by the villager, so it ends with their name.' : 'Written about the villager.'}`, max: 110 });
+    add({ id: `request.${r.id}.note`, section, group, label: r.source === 'board' ? 'Note on the board' : 'Entry in the log', note: `${r.daily ? 'A small daily job that may come up on any morning from day 2' : `Opens on day ${r.day}`}, ${how}. ${r.source === 'board' ? 'Written by the villager, so it ends with their name.' : 'Written about the villager.'}`, max: 110 });
     add({ id: `request.${r.id}.ask`, section, group, label: 'Asking', who, note: r.source === 'talk' ? 'What they say to offer it.' : 'What they say if the mage talks to them before taking the note.', max: TALK, tokens: [TOWN] });
     add({ id: `request.${r.id}.remind`, section, group, label: 'Reminder', who, note: 'What they say while it is open and not yet done. A good place for a nudge toward a way to solve it.', max: TALK, tokens: [TOWN] });
     add({ id: `request.${r.id}.thanks`, section, group, label: 'Thanks', who, note: 'What they say once it is done.', max: TALK, tokens: [TOWN] });

@@ -27,7 +27,7 @@ import { BagOverlay } from '../src/scenes/overlays/bag';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string, seed = 3): World => { const w = newWorld(seed); play(w, script); return w; };
 /** Everything a defense could cost, some of each defense ready made, and day 5 so they are unlocked. */
-const STOCKED = 'calm; day 4; give thorn 12; give firewood 12; give shroom 12; give salt 12; give herb 12; give trap 6; give ward 12; give barrier 6; wait 1';
+const STOCKED = 'calm; day 4; give thorn 12; give firewood 12; give shroom 12; give ore 12; give salt 12; give herb 12; give trap 6; give ward 12; give barrier 6; wait 1';
 /** A clear patch of the square's south end, facing south. */
 const ON_SQUARE = 'tp 24 17.5; face s';
 const nightMonsters = (w: World): Actor[] => w.areas.town.actors.filter(a => a.id.startsWith('night:'));
@@ -419,7 +419,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.deepEqual(b, a);
 }
 
-// ---- the bag's Craft tab: there from day 5, C switches to it, pick one and making it is asked for; it says why not
+// ---- the bag's Craft tab: there from day 3, C switches to it, pick one and making it is asked for; it says why not
 {
   const w = fresh(`${STOCKED}; ${ON_SQUARE}`);
   const asked: unknown[] = [];

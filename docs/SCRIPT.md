@@ -56,7 +56,7 @@ What each kind of entry shows:
 Stand-ins, so they do not look like part of the line:
 
 - **A talk is shown as the talk box and nothing else**, at the size the game draws it. For every other screen, **the world behind it is a still picture**: a screen's worth of the town square, or of the tower room. Nobody walks, there is no time of day and no sound. The two pictures (`script/editor/backdrop-town.png`, `backdrop-tower.png`) are taken from the real game by `npm run editor:shots` (after `npm run build`), and must be taken again when the town's or the tower's art changes.
-- **The numbers are samples.** The end-of-week page shows 14 monsters, 310 gold, five spells and seven requests; for `screen.week.heartsLost` one villager has died. The villagers' hearts are made up, from one to three. The board shows the notes of the request's own day.
+- **The numbers are samples.** The end-of-week page shows 14 monsters, 310 gold, five spells and seven requests; for `screen.week.heartsLost` one villager has died. The villagers' hearts are made up, from one to three. The board shows the notes of the request's own day; a daily job has no day of its own, so its note is shown alone on the board.
 
 If the pictures do not load, the page is still the whole editor, without them. Someone who has asked their browser for less motion gets the words at once everywhere. On a wide page (1280 pixels and up) the picture sits beside the entries; on a narrower one it sits above them and stays in sight while the group scrolls by; on a phone it scrolls with the page. A picture out of sight stops drawing.
 
@@ -96,7 +96,7 @@ flowchart LR
 
 ## The entries
 
-The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` and `tobin`. Requests are `wick-lantern`, `wick-cat`, `maren-hearth`, `maren-tree`, `tobin-plots`, `tobin-beetles`, `isolde-forge`, `isolde-thorns`, `fen-wound` and `fen-wards`. Beats are `arrive`, `name`, `follow-maren`, `meet`, `lantern`, `follow-wick`, `tower`, `home`, `board`, `fen-warning`, `forest`, `gather`, `craft`, `place`, `ready`, `bench` and `brew`. `place` and `ready` come round with each defense night, every third day; each has one entry, filed under its first day (day 4). `npm run script:list` prints every entry with its note and its lines.
+The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` and `tobin`. Requests are `wick-lantern`, `wick-cat`, `maren-hearth`, `maren-tree`, `tobin-plots`, `tobin-beetles`, `isolde-forge`, `isolde-thorns`, `fen-wound` and `fen-wards`. The small daily jobs, filed in the editor under "Daily jobs" and grouped by who asks, are `daily-herbs`, `daily-firewood`, `daily-redcaps`, `daily-ore`, `daily-fish`, `daily-imps`, `daily-caplings`, `daily-shade`, `daily-plots`, `daily-hearth`, `daily-forge`, `daily-lantern`, `daily-washing` and `daily-trough`; they have the same six entries as a request (`request.daily-<id>.title`, `.note`, `.ask`, `.remind`, `.thanks`, `.hint`) and none can be spoiled. Beats are `arrive`, `name`, `follow-maren`, `meet`, `lantern`, `follow-wick`, `tower`, `home`, `board`, `fen-warning`, `forest`, `gather`, `craft`, `place`, `ready`, `bench` and `brew`. `place` and `ready` come round with each defense night, every third day; each has one entry, filed under its first day (day 4). `npm run script:list` prints every entry with its note and its lines.
 
 "Characters" counts a line as the game shows it, with `{town}` as a 14-letter name.
 

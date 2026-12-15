@@ -55,7 +55,7 @@ assert.equal(heard[2].step - heard[1].step, 36, 'the whoosh comes a cast time af
 // a second fireball kills the monster: its poof joins the burst. Each sound plays once per step however many events ask
 heard.length = 0;
 run('cast; wait 70');
-assert.deepEqual(heard[2].sounds, ['impact-fire', 'hit', 'monster-die']);
+assert.deepEqual(heard[2].sounds.filter(s => s !== 'pickup'), ['impact-fire', 'hit', 'monster-die'], 'the pickup of a drop may join them: drops are by chance');
 assert.deepEqual(soundsForEvents([
   { type: 'actor-hurt', actor: 'a', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
   { type: 'actor-hurt', actor: 'b', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },

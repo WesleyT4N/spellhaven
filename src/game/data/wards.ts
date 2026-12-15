@@ -35,7 +35,7 @@ export const WARDS: WardRow[] = [
   { id: 'ward', name: 'Frost ward', kind: 'ward', icon: 'icon_ward_frost',
     about: 'A cluster of standing crystals that slows every monster near it until its light runs out.',
     effects: [{ tag: 'water', slow: 80 }], size: 2, charges: 30, radius: 88, every: 60,
-    cost: [{ item: 'shroom', count: 2 }, { item: 'salt', count: 1 }] },
+    cost: [{ item: 'ore', count: 1 }, { item: 'salt', count: 1 }] },
   { id: 'barrier', name: 'Root barrier', kind: 'barrier', icon: 'icon_ward_barrier',
     about: 'Roots that rise into a thicket on the defense night. Two side by side close a road.',
     effects: [], size: 2, charges: 0, radius: 0, every: 0, hp: 90,

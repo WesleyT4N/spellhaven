@@ -9,7 +9,8 @@ export const nameOfVillager = (id: string): string => villagerRow(id)?.name ?? i
 export function rewardLine(reward: Reward, hearts: number, villager: string): string {
   const parts = reward.gold ? [`+${reward.gold} gold`] : [];
   for (const i of reward.items ?? []) parts.push(`+${i.count} ${ITEMS.find(x => x.id === i.item)?.name ?? i.item}`);
-  if (hearts) parts.push(`+${hearts} ${hearts === 1 ? 'heart' : 'hearts'} with ${nameOfVillager(villager)}`);
+  if (hearts >= 1) parts.push(`+${hearts} ${hearts === 1 ? 'heart' : 'hearts'} with ${nameOfVillager(villager)}`);
+  else if (hearts > 0) parts.push(`${nameOfVillager(villager)} likes you a little more`);
   return `${parts.join(', ')}.`;
 }
 
