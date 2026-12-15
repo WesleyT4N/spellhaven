@@ -9,7 +9,9 @@ import { areaH, areaW } from '../game/area';
 import { clockText } from '../game/time';
 import { areaHere, newWorld, type World } from '../game/world';
 import { drawDaylight } from './day';
+import { devSeam } from './devSeam';
 import { OptionsOverlay } from './overlays/options';
+import type { Overlay } from './overlays/overlay';
 import { readControls, type UiInput } from './controls';
 import { drawButtons, drawButtonText, menuInput } from './menu';
 import { PlayScene } from './play';
@@ -46,12 +48,16 @@ export class TitleScene implements Scene {
   private menu = { index: 0 };
   /** New game was chosen once while a save exists: it asks again before replacing it. */
   private sure = false;
-  /** The options menu, while it is open over the title. */
-  private options: OptionsOverlay | null = null;
+  /** The menu open over the title: the options, or the dev build's "Jump to" (devSeam.ts). */
+  private options: Overlay | null = null;
 
+  /** The buttons, top to bottom. "Jump to" is the dev build's. */
+  private rows(): Array<'continue' | 'new' | 'jump' | 'options'> {
+    return [...(this.saved ? ['continue' as const] : []), 'new', ...(devSeam.jump ? ['jump' as const] : []), 'options'];
+  }
   private labels(): string[] {
-    const fresh = this.sure ? 'Replace the saved game?' : 'New game';
-    return this.saved ? [`Continue: day ${this.saved.time.day}, ${clockText(this.saved.time.minutes, 10)}`, fresh, 'Options'] : [fresh, 'Options'];
+    return this.rows().map(row => row === 'continue' ? `Continue: day ${this.saved!.time.day}, ${clockText(this.saved!.time.minutes, 10)}`
+      : row === 'new' ? (this.sure ? 'Replace the saved game?' : 'New game') : row === 'jump' ? 'Jump to' : 'Options');
   }
   private buttons(): Rect[] {
     const x = Math.round(view.w / 2) - 100;
@@ -70,15 +76,17 @@ export class TitleScene implements Scene {
       return;
     }
     const before = this.menu.index;
-    const chosen = menuInput(this.menu, ui, this.buttons());
-    const last = this.labels().length - 1; // Options; New game is the one before it
-    if (this.menu.index !== before || (chosen !== null && chosen !== last - 1)) this.sure = false;
-    // Options opens a menu on top; starting a game leaves this one; the "replace?" question stays, like no choice at all
-    const asks = chosen === last - 1 && this.saved !== null && !this.sure;
-    titleSounds(ui, chosen === null || asks ? 'open' : chosen === last ? 'opened' : 'closed');
+    const index = menuInput(this.menu, ui, this.buttons());
+    const chosen = index === null ? null : this.rows()[index];
+    if (this.menu.index !== before || (chosen !== null && chosen !== 'new')) this.sure = false;
+    // Options and Jump to open a menu on top; starting a game leaves this one; the "replace?" question stays, like no choice at all
+    const asks = chosen === 'new' && this.saved !== null && !this.sure;
+    titleSounds(ui, chosen === null || asks ? 'open' : chosen === 'options' || chosen === 'jump' ? 'opened' : 'closed');
     if (chosen === null) return;
-    if (chosen === last) { this.options = new OptionsOverlay(); return; }
-    if (this.saved && chosen === 0) { setScene(new PlayScene(this.saved)); return; }
+    if (chosen === 'options') { this.options = new OptionsOverlay(); return; }
+    // a jump point is played like any game: it saves as it goes, in the one slot
+    if (chosen === 'jump') { this.options = devSeam.jump!(world => setScene(new PlayScene(world))); return; }
+    if (chosen === 'continue') { setScene(new PlayScene(this.saved!)); return; }
     if (this.saved && !this.sure) { this.sure = true; return; }
     // a new game is saved as it begins: the first morning
     const scene = new PlayScene();
@@ -178,7 +186,7 @@ export class TitleScene implements Scene {
   }
 
   drawText(c: Ctx): void {
-    if (this.options) { this.options.drawText(c); return; }
+    if (this.options) { this.options.drawText?.(c); return; }
     const mid = view.w / 2;
     drawButtonText(c, this.buttons(), this.labels(), this.menu.index);
     // only a warning goes here: where the page has no storage, a save lasts until the page closes

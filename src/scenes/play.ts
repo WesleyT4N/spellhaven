@@ -48,6 +48,7 @@ import { StoryCardOverlay } from './overlays/card';
 import { NameTownOverlay } from './overlays/nameTown';
 import { WeekSummaryOverlay } from './overlays/weekSummary';
 import { drawObjectiveText, drawStoryEdge, drawStoryMarks } from './storyView';
+import { devSeam } from './devSeam';
 import { saveGame } from './saving';
 import { setScene, type Scene } from './scene';
 import { TitleScene } from './title';
@@ -76,7 +77,7 @@ export class PlayScene implements Scene {
   overlays = new OverlayStack();
   /** The menus the player opens: how each is built. Which key opens and shuts which is in menus.ts. */
   private menus = new Menus(this.overlays, {
-    pause: () => new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay())),
+    pause: () => new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay()), devSeam.cheats && (() => this.overlays.push(devSeam.cheats!(this)))),
     bag: () => new BagOverlay(this.world, this.ask),
     craft: () => new BagOverlay(this.world, this.ask, 'craft'),
     grimoire: () => new GrimoireOverlay(this.world),
@@ -236,7 +237,7 @@ export class PlayScene implements Scene {
       if (e.type === 'interact' && e.use === BED_USE) {
         // I: no sleeping through the defense night
         if (nightAhead(this.world)) this.toasts.push({ text: 'No sleeping tonight: the monsters come at dusk.', t: 0 });
-        else this.overlays.push(new SleepOverlay(this.world.time.minutes, () => { this.wantSleep = true; }));
+        else this.overlays.push(new SleepOverlay(this.world.time.minutes, () => this.sleepSoon()));
       }
       if (e.type === 'night-ended') this.lastNight = e;
       if (e.type === 'day-ended') {
@@ -253,6 +254,9 @@ export class PlayScene implements Scene {
 
   /** The page is being hidden or closed: save, so the day can be picked up where it was left. */
   leave(): void { this.save(); }
+
+  /** The next step's intent asks to sleep: the bed's question was answered yes (or the dev build's cheat chose it). */
+  sleepSoon(): void { this.wantSleep = true; }
 
   /** Save and go back to the title screen (the pause menu's button). */
   private quit(): void {
