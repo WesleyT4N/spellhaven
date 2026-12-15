@@ -11,7 +11,7 @@ import type { GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { newWorld, stepWorld } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
-import { Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
+import { Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, ambienceFor, AMBIENCE, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
 
@@ -98,6 +98,23 @@ assert.equal(musicFor(w), 'town-day');
 w.mage.area = 'forest';
 w.time.minutes = 23 * 60;
 assert.equal(musicFor(w), 'forest');
+// the tower's room has its own calm theme and the fire's crackle under it; nowhere else has the crackle
+assert.equal(ambienceFor(w), null);
+w.mage.area = 'tower';
+assert.equal(musicFor(w), 'home');
+assert.equal(ambienceFor(w), 'hearth');
+asset(AMBIENCE.hearth.file);
+{
+  const d = new SoundDirector();
+  clearAudioLog();
+  d.afterStep(w, []); d.afterStep(w, []);
+  assert.deepEqual(audioState().log.filter(e => e.kind === 'ambience').map(e => e.path), [AMBIENCE.hearth.file], 'the crackle is asked for once, not every step');
+  assert.equal(audioState().ambience, AMBIENCE.hearth.file);
+  w.mage.area = 'town';
+  d.afterStep(w, []);
+  assert.equal(audioState().ambience, null, 'and it stops at the door');
+  w.mage.area = 'tower';
+}
 
 // the defense night: the bell at six, the battle track from dusk, a horn for the first wave, and each defense's own sound
 w = newWorld(5);

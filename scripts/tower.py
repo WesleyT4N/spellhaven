@@ -4,8 +4,13 @@
 usage: python3 scripts/tower.py        (needs Pillow)
 
 - assets/tiles/planks.png: the floor atlas (all 16 cells the one plank tile). It lies under the room's picture.
-- assets/props/tower-room.png: the whole round room as one picture (288x256): a round plank floor, the curved brick
-  wall behind it with one window, and dark outside.
+- assets/props/tower-room.png: the whole round room as one picture (288x288): a round plank floor, the curved brick
+  wall behind it, and dark outside. The windows and the fireplace are drawn over it by the game.
+- assets/props/tower-window.png: the window four times over, 32x48 each: at dawn, by day, at dusk and at night.
+- assets/props/fireplace.png, armchair.png, rug.png, plant.png, tea-table.png: the room's cosy things, tidied from
+  the PixelLab pictures in art-src/tower/.
+- assets/fx/hearth-fire.png: the fire in the fireplace, from PixelLab's effect sheet, cut to the firebox so it burns
+  behind the grate, with its glow on the firebox's walls.
 - assets/characters/mage/consume.png: the eating and drinking clip, from PixelLab's rows (one direction per row,
   56px frames with the still reference frame first) cut into the mage's 64px cells.
 - assets/fx/: bubbles and a glint for the bench, dust for the repair, and the marks over the mage when he eats or
@@ -42,16 +47,15 @@ def planks() -> None:
 
 
 # The round room. These numbers are mirrored in src/game/areas/tower.ts.
-ROOM_W, ROOM_H = 288, 256
-CX, CY, R = 144, 152, 100
-WALL_H = 48
+ROOM_W, ROOM_H = 288, 288
+CX, CY, R = 144, 172, 108
+WALL_H = 64
 
 
 def room() -> None:
     """The whole inside of the tower as one picture: a round plank floor, the curved wall behind it, dark outside."""
     plank = Image.open(SRC / 'planks.png').convert('RGBA')
     brick = Image.open(SRC / 'wall.png').convert('RGBA').crop((0, 0, 64, 32))
-    window = Image.open(SRC / 'window.png').convert('RGBA')
     out = Image.new('RGBA', (ROOM_W, ROOM_H), (0, 0, 0, 255))
     px, pp, bp = out.load(), plank.load(), brick.load()
     dark = lambda c, k: (int(c[0] * k), int(c[1] * k), int(c[2] * k), 255)
@@ -84,14 +88,145 @@ def room() -> None:
                 px[x, y] = (96, 84, 110, 255) if inside(x, y, R + 5) else (58, 48, 70, 255)
             if (edge and y >= CY) or top or (y < CY and not inside(x, y) and inside(x, y + 1)):
                 px[x, y] = INK
-    # one window, in the middle of the back wall where the wall faces the room straight on, so it is drawn square
-    pane = window.crop(window.getbbox())
-    out.alpha_composite(pane, (CX - pane.width // 2, CY - R - WALL_H + 3))
     # the doorway at the bottom: a gap in the edge with a stone step
     for y in range(CY + R - 6, ROOM_H):
         for x in range(CX - 18, CX + 18):
             px[x, y] = pp[x % 32, y % 32] if abs(x - CX) < 16 else INK
     out.save(ROOT / 'assets' / 'props' / 'tower-room.png')
+
+
+# The window's glass, by colour. Everything else in the picture is its frame and bars.
+GLASS = {(26, 46, 99), (43, 79, 158), (62, 110, 196), (47, 111, 192)}
+LIGHTS = {(255, 246, 230), (201, 188, 196), (253, 250, 248), (243, 207, 160), (216, 174, 141), (202, 151, 111)}
+# The sky in each pane, top to bottom, and what hangs in it. Night is the picture as PixelLab drew it.
+SKIES = {
+    'dawn': [(126, 138, 204), (214, 150, 170), (255, 190, 140), (255, 224, 160)],
+    'day': [(92, 170, 232), (120, 190, 238), (150, 208, 242), (186, 226, 246)],
+    'dusk': [(74, 60, 136), (150, 74, 130), (232, 110, 84), (255, 170, 80)],
+}
+WINDOW_FRAMES = ['dawn', 'day', 'dusk', 'night']
+
+
+def window() -> None:
+    """The window at four times of day, side by side. The game fades from one to the next (scenes/towerView.ts)."""
+    src = Image.open(SRC / 'window.png').convert('RGBA')
+    w, h = src.size
+    sp = src.load()
+    # stray glass-blue pixels outside the frame's inner edge are PixelLab's, and belong to the stone
+    glass = {(x, y) for y in range(h) for x in range(w) if sp[x, y][:3] in GLASS and 6 <= x <= 26}
+    # the moon and the stars: light pixels with glass on at least two sides
+    for _ in range(3):
+        for y in range(1, h - 1):
+            for x in range(6, 27):
+                if sp[x, y][:3] in LIGHTS and sum((x + dx, y + dy) in glass for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) >= 2:
+                    glass.add((x, y))
+    top, bottom = min(y for _, y in glass), max(y for _, y in glass)
+    sheet = Image.new('RGBA', (w * len(WINDOW_FRAMES), h))
+    for i, name in enumerate(WINDOW_FRAMES):
+        im = src.copy()
+        px = im.load()
+        for y in range(h):
+            for x in range(w):
+                if px[x, y][:3] in GLASS and (x, y) not in glass:
+                    px[x, y] = (84, 67, 90, 255)
+        if name != 'night':
+            bands = SKIES[name]
+            for x, y in glass:
+                px[x, y] = bands[min(len(bands) - 1, (y - top) * len(bands) // (bottom - top + 1))] + (255,)
+            if name == 'day':
+                # two small clouds
+                for cx, cy, half in ((12, top + 8, 3), (21, top + 19, 4)):
+                    for dx in range(-half, half + 1):
+                        for dy in (0, -1):
+                            if (cx + dx, cy + dy) in glass and (dy == 0 or abs(dx) < half - 1):
+                                px[cx + dx, cy + dy] = (255, 246, 230, 255)
+            else:
+                # the sun, low in the bottom panes
+                sun = (255, 246, 200, 255) if name == 'dawn' else (255, 214, 120, 255)
+                for x, y in glass:
+                    if (x - 16.5) ** 2 + (y - bottom - 1) ** 2 < 30:
+                        px[x, y] = sun
+        sheet.paste(im, (i * w, 0))
+    sheet.save(ROOT / 'assets' / 'props' / 'tower-window.png')
+
+
+# The fireplace. PixelLab drew it 80x96 with a tall chimney; the top is cut off level so it fits under the wall's top.
+FP_CUT = 18
+# The fire's sheet from PixelLab's effects workbench: 31x32 frames, three across, eight of them, anchor at its base.
+FIRE_W, FIRE_H, FIRE_COLS, FIRE_N, FIRE_ANCHOR = 31, 32, 3, 8, (15, 27)
+# Where the fire's base sits in the fireplace picture (after the cut), and the part of that picture the effect covers.
+FIRE_AT = (39, 59)
+FIRE_BOX = (20, 26, 60, 64)
+# What the firebox is made of: its black inside, the paler back wall behind the logs, and the logs. The grate is the
+# back wall's colour too, so the back wall and the logs only count above the grate's top rail.
+HOLLOW = (10, 5, 5)
+BACK = (42, 34, 48)
+LOGS = {(221, 154, 85), (168, 100, 47), (122, 66, 39), (106, 61, 31), (218, 180, 151), (230, 190, 102), (216, 174, 141)}
+GRATE_TOP = 53
+FP_FOOT = (40, 72)
+
+
+def fireplace() -> list:
+    """The fireplace prop, and the frames of the fire that burns in it."""
+    src = Image.open(SRC / 'fireplace.png').convert('RGBA')
+    fp = src.crop((0, FP_CUT, src.width, src.height))
+    px = fp.load()
+    for x in range(fp.width):
+        if px[x, 0][3]:
+            px[x, 0] = INK
+    fp.save(ROOT / 'assets' / 'props' / 'fireplace.png')
+    fire = Image.open(SRC / 'hearth-fire.png').convert('RGBA')
+    x0, y0, x1, y1 = FIRE_BOX
+    frames = []
+    for i in range(FIRE_N):
+        cellx, celly = (i % FIRE_COLS) * FIRE_W, (i // FIRE_COLS) * FIRE_H
+        flame = fire.crop((cellx, celly, cellx + FIRE_W, celly + FIRE_H))
+        layer = Image.new('RGBA', fp.size)
+        lp = layer.load()
+        # the glow on the firebox's inside, breathing a little with the frame
+        reach = 17 + (1 if i % 4 < 2 else 0)
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                c = px[x, y][:3]
+                d = math.hypot(x - FIRE_AT[0], (y - FIRE_AT[1] + 8) * 1.15)
+                if d < reach and c == HOLLOW:
+                    lp[x, y] = (84, 30, 26, 255) if d < reach - 6 else (48, 18, 20, 255)
+                elif d < reach and c == BACK and y < GRATE_TOP:
+                    lp[x, y] = (128, 52, 34, 255)
+        layer.alpha_composite(flame, (FIRE_AT[0] - FIRE_ANCHOR[0], FIRE_AT[1] - FIRE_ANCHOR[1]))
+        out = Image.new('RGBA', (x1 - x0, y1 - y0))
+        op = out.load()
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                c = px[x, y][:3]
+                # the fire is behind the grate's bars, and in front of the back wall and the logs above the grate
+                if lp[x, y][3] and (c == HOLLOW or (y < GRATE_TOP and (c == BACK or c in LOGS))):
+                    op[x - x0, y - y0] = lp[x, y]
+        frames.append(out)
+    return frames
+
+
+def furnishings() -> None:
+    """The armchair without the shadow PixelLab drew under it, the tea table without its blue steam, the rug and the plant as they came, trimmed."""
+    chair = Image.open(SRC / 'armchair.png').convert('RGBA')
+    px = chair.load()
+    for y in range(chair.height):
+        for x in range(chair.width):
+            r, g, b, a = px[x, y]
+            if a and abs(r - g) < 24 and abs(g - b) < 24 and r > 150 and y > chair.height - 8:
+                px[x, y] = (0, 0, 0, 0)
+    chair.save(ROOT / 'assets' / 'props' / 'armchair.png')
+    table = Image.open(SRC / 'tea-table.png').convert('RGBA')
+    px = table.load()
+    for y in range(table.height // 3):
+        for x in range(table.width):
+            r, g, b, a = px[x, y]
+            if a and b > r + 30:
+                px[x, y] = (0, 0, 0, 0)
+    table.save(ROOT / 'assets' / 'props' / 'tea-table.png')
+    rug = Image.open(SRC / 'rug.png').convert('RGBA')
+    rug.crop(rug.getbbox()).save(ROOT / 'assets' / 'props' / 'rug.png')
+    Image.open(SRC / 'plant.png').convert('RGBA').save(ROOT / 'assets' / 'props' / 'plant.png')
 
 
 def broken_bench() -> None:
@@ -258,7 +393,9 @@ def crumbs() -> list:
 
 def effects() -> None:
     by = 'Drawn by scripts/tower.py.'
+    fire = fireplace()
     made = {
+        'hearth-fire': entry('hearth-fire.png', fire, 4, 10, True, [FP_FOOT[0] - FIRE_BOX[0], FP_FOOT[1] - FIRE_BOX[1]], 'front', "The fire in the tower's fireplace, burning behind the grate, with its glow on the firebox. Anchor = the fireplace's base point. PixelLab's effect, cut to the firebox by scripts/tower.py."),
         'brew-bubbles': entry('brew-bubbles.png', bubbles(), 6, 10, True, [16, 34], 'front', f'Bubbles over the cauldron while a potion brews. Anchor = the cauldron mouth. {by}'),
         'brew-ready': entry('brew-ready.png', glint(), 4, 10, True, [16, 26], 'front', f'Glint over the cauldron when the potion is ready. Anchor = the cauldron mouth. {by}'),
         'mend-burst': entry('mend-burst.png', mend(), 4, 12, False, [36, 54], 'front', f'Dust and stars when the bench is mended. Anchor = the foot of the bench. {by}'),
@@ -275,7 +412,9 @@ def effects() -> None:
 if __name__ == '__main__':
     planks()
     room()
+    window()
+    furnishings()
     broken_bench()
     consume()
     effects()
-    print('wrote the plank atlas, the tower room, the consume clip and six effect sheets')
+    print('wrote the plank atlas, the tower room, its window and furnishings, the consume clip and seven effect sheets')

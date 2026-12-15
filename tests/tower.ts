@@ -6,7 +6,7 @@ import { MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
 import { BREWING, brewLeft, brewProgress, canBrew } from '../src/game/alchemy';
 import { TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
-import { tower } from '../src/game/areas/tower';
+import { BENCH, FIREPLACE, ROOM, WINDOWS, tower } from '../src/game/areas/tower';
 import { hill } from '../src/game/areas/hill';
 import { countItem } from '../src/game/bag';
 import { STEP_HZ } from '../src/game/clock';
@@ -18,6 +18,8 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
 import { sellable, stock, storeOpen } from '../src/game/store';
 import { gameMinutes } from '../src/game/tower';
+import { EFFECTS } from '../src/game/fx';
+import { WINDOW_FRAMES, fireGlow, roomTint, windowMix } from '../src/scenes/towerView';
 import { newWorld, type World } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
 import { BenchOverlay } from '../src/scenes/overlays/bench';
@@ -25,7 +27,7 @@ import { BagOverlay, bagStacks } from '../src/scenes/overlays/bag';
 import { StoreOverlay } from '../src/scenes/overlays/store';
 import type { Act } from '../src/game/intent';
 
-const AT_STALL = 'calm; tp 28.8 12.1; face n', AT_BENCH = 'area tower; tp 3.125 3.3; face n';
+const AT_STALL = 'calm; tp 28.8 12.1; face n', AT_BENCH = 'area tower; tp 2.22 4.7; face n';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string): World => { const w = newWorld(3); play(w, script); return w; };
 
@@ -188,6 +190,41 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   assert.equal(w.mage.mana, 5 + 1200 / MANA_REGEN_STEPS);
   const blue = itemRow('potion-blue')!.use![0].mana!;
   assert.ok(blue * MANA_REGEN_STEPS >= 20 * STEP_HZ, 'a mana potion is still worth carrying');
+}
+
+// ---- the tower room's furniture: everything stands inside the round floor, the fireplace is in the middle of the
+// back wall with a window either side, and the fire has its own looping sheet
+{
+  const prop = (id: string) => tower.props.find(p => p.id === id)!;
+  for (const id of ['fireplace', 'rug', 'armchair', 'bench', 'shelf', 'bed', 'tea-table', 'plant', 'mat']) assert.ok(prop(id), `the room has its ${id}`);
+  for (const p of tower.props.filter(p => p.solid && !p.id.startsWith('edge-'))) {
+    for (const dx of [-p.solid!.halfW, p.solid!.halfW]) assert.ok(Math.hypot(p.x + dx - ROOM.cx, p.y - ROOM.cy) <= ROOM.r + 1 || p.id === 'fireplace', `${p.id} stands on the floor`);
+  }
+  assert.deepEqual([prop('fireplace').x, prop('fireplace').y], [FIREPLACE.x, FIREPLACE.y]);
+  assert.deepEqual([prop('bench').x, prop('bench').y], [BENCH.x, BENCH.y]);
+  assert.equal(FIREPLACE.x, ROOM.cx);
+  assert.equal(WINDOWS.length, 2);
+  assert.equal(WINDOWS[0].x + 32 + WINDOWS[1].x, ROOM.cx * 2, 'the windows mirror each other across the fireplace');
+  assert.ok(EFFECTS['hearth-fire'].loop && EFFECTS['hearth-fire'].frames >= 8, 'the fire is an animation of its own');
+}
+
+// ---- the windows show the hour: dawn at 6, day from 7:30 to 5, dusk at 7, night from 9, fading in between
+{
+  const at = (h: number) => windowMix(h * 60);
+  const shows = (h: number) => { const m = at(h); return m.k < 0.5 ? WINDOW_FRAMES[m.from] : WINDOW_FRAMES[m.to]; };
+  assert.equal(shows(6), 'dawn');
+  assert.equal(shows(12), 'day');
+  assert.equal(at(12).k, 0);
+  assert.equal(shows(19), 'dusk');
+  assert.equal(shows(23), 'night');
+  assert.equal(shows(24.5), 'night', 'and after midnight');
+  const half = at(18);
+  assert.deepEqual([WINDOW_FRAMES[half.from], WINDOW_FRAMES[half.to], half.k], ['day', 'dusk', 0.5]);
+  for (let m = 6 * 60; m <= 25 * 60; m += 7) { const x = windowMix(m); assert.ok(x.k >= 0 && x.k <= 1 && WINDOW_FRAMES[x.from] && WINDOW_FRAMES[x.to]); }
+  // the room's light: untouched at noon, dimmer at night but never as dark as outdoors, and the fire glows strongest then
+  assert.deepEqual(roomTint(12 * 60), [255, 255, 255]);
+  assert.ok(roomTint(23 * 60)[0] < 200 && roomTint(23 * 60)[0] > 84);
+  assert.ok(fireGlow(23 * 60) > fireGlow(12 * 60) && fireGlow(12 * 60) > 0);
 }
 
 // ---- the tower room and its door

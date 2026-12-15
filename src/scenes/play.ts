@@ -35,7 +35,7 @@ import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from 
 import { BagOverlay } from './overlays/bag';
 import { BenchOverlay } from './overlays/bench';
 import { StoreOverlay } from './overlays/store';
-import { benchSprite, drawBench } from './towerView';
+import { benchSprite, drawBench, drawOnProp, drawRoomLight } from './towerView';
 import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
 import { Menus } from './menus';
@@ -62,6 +62,9 @@ import { drawFx, fxFromEvents } from './worldFx';
 
 /** How many steps the screen takes to come up from black after walking into another area. */
 const FADE_STEPS = 24;
+
+/** How much of the screen's height the rune row and the hotbar take at the bottom. */
+const BOTTOM_BARS = 80;
 
 export class PlayScene implements Scene {
   world: World;
@@ -273,17 +276,18 @@ export class PlayScene implements Scene {
     }
   }
 
-  /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. An area smaller than the screen (the tower's room) is centred. */
+  /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. An area smaller than the screen (the tower's room) is centred, sideways on the screen and up and down in the space above the bars at the bottom, so they do not cover its door. */
   private camera(): { x: number; y: number } {
     const area = areaHere(this.world), m = this.world.mage;
-    const clamp = (v: number, max: number): number => Math.round(max < 0 ? max / 2 : Math.max(0, Math.min(max, v)));
-    return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H) };
+    const clamp = (v: number, max: number, taken = 0): number => Math.round(max < 0 ? Math.min(0, (max + taken) / 2) : Math.max(0, Math.min(max, v)));
+    return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H, BOTTOM_BARS) };
   }
 
   draw(c: Ctx): void {
     const world = this.world;
     this.drawWorld(c, this.camera());
-    if (world.mage.area !== HOME_AREA) drawDaylight(c, world.time.minutes); // the tower's room is lit from inside
+    if (world.mage.area !== HOME_AREA) drawDaylight(c, world.time.minutes);
+    else drawRoomLight(c, world, this.camera()); // the tower's room is lit from inside: a milder tint, and the fire's glow
     if (this.fade > 0) {
       c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
       c.fillRect(0, 0, view.w, H);
@@ -315,7 +319,7 @@ export class PlayScene implements Scene {
     for (const t of order) {
       if ('ward' in t) drawWard(c, world, t);
       else if (t === world.mage) this.feel.actor(c, world.mage, g => drawMage(g, world, this));
-      else if ('sprite' in t) sprite(c, this.propSprite(t), t.x - t.foot.x, t.y - t.foot.y);
+      else if ('sprite' in t) { sprite(c, this.propSprite(t), t.x - t.foot.x, t.y - t.foot.y); drawOnProp(c, world, t); }
       else if (t.kind === 'monster') drawMonster(c, world, t, this.feel);
       else if (isDefenseActor(t)) this.feel.actor(c, t, g => drawDefenseActor(g, t));
       else if (t.kind === 'obstacle') this.feel.actor(c, t, g => drawObstacle(g, t));
@@ -344,7 +348,7 @@ export class PlayScene implements Scene {
     const area = areaHere(this.world);
     this.drawGround(c, { x: 0, y: 0 }, areaW(area), areaH(area));
     drawPlots(c, this.world, area.id);
-    for (const p of [...area.props, ...cropProps(this.world, area.id)].sort((a, b) => a.y - b.y)) sprite(c, this.propSprite(p), p.x - p.foot.x, p.y - p.foot.y);
+    for (const p of [...area.props, ...cropProps(this.world, area.id)].sort((a, b) => a.y - b.y)) { sprite(c, this.propSprite(p), p.x - p.foot.x, p.y - p.foot.y); drawOnProp(c, this.world, p, area.id); }
   }
 
   /** The ground under a w by h window whose top-left corner is at `cam`, from the picture kept of the area's ground (groundView.ts). */

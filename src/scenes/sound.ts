@@ -8,9 +8,10 @@
 import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
 import soundTable from '../../assets/audio/sounds.json';
+import ambienceTable from '../../assets/audio/ambience.json';
 import voiceTable from '../../assets/audio/voices.json';
 import { terrainAtPx, type Terrain } from '../game/area';
-import { isMuted, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
+import { isMuted, playAmbience, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
 import { SPELLS } from '../game/data/spells';
 import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
@@ -97,7 +98,7 @@ export const footstepAt = (world: World): boolean => world.mage.state === 'walk'
 /** Night in town runs from 8 PM to 6 AM. Placeholder hours until the day loop sets them. */
 const NIGHT_FROM = 20 * 60, NIGHT_UNTIL = 6 * 60;
 /** Areas with a track of their own. Anywhere else plays the town's. */
-const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest' };
+const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home' };
 
 /** The track for where and when the mage is. */
 export function musicFor(world: World): MusicName {
@@ -107,6 +108,15 @@ export function musicFor(world: World): MusicName {
   const m = world.time.minutes;
   return m >= NIGHT_FROM || m < NIGHT_UNTIL ? 'town-night' : 'town-day';
 }
+
+/** The steady noise of a place, a row of assets/audio/ambience.json: a file that loops whole, and how loud. */
+export interface AmbienceRow { file: string; volume: number }
+export type AmbienceName = keyof typeof ambienceTable;
+export const AMBIENCE: Record<AmbienceName, AmbienceRow> = ambienceTable;
+/** Areas with a noise of their own: the fire crackling in the tower's room. */
+const AREA_AMBIENCE: Record<string, AmbienceName> = { tower: 'hearth' };
+/** The noise of where the mage is, or null where there is none. */
+export const ambienceFor = (world: World): AmbienceName | null => AREA_AMBIENCE[world.mage.area] ?? null;
 
 /**
  * A babble voice, a row of assets/audio/voices.json: five short syllables (one per vowel, made by
@@ -183,6 +193,7 @@ export function titleSounds(ui: UiInput, change: MenuChange): void {
   const row = MUSIC[TITLE_MUSIC];
   playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
   setMusicDuck(1);
+  playAmbience(null);
   menuStep(ui, change);
 }
 
@@ -223,5 +234,7 @@ export class SoundDirector {
     const row = MUSIC[musicFor(world)];
     playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
     setMusicDuck(menu ? MENU_DUCK : 1);
+    const noise = ambienceFor(world);
+    playAmbience(noise && AMBIENCE[noise].file, noise ? AMBIENCE[noise].volume : 0);
   }
 }
