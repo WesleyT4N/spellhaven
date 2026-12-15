@@ -736,6 +736,21 @@
    "layer": "behind",
    "note": "The mark on the ground under the target of the aim lock. Anchor = its feet. Drawn by scripts/lockart.py."
   },
+  "hearth-fire": {
+   "file": "fx/hearth-fire.png",
+   "frameWidth": 40,
+   "frameHeight": 38,
+   "frames": 8,
+   "columns": 4,
+   "fps": 10,
+   "loop": true,
+   "anchor": [
+    20,
+    46
+   ],
+   "layer": "front",
+   "note": "The fire in the tower's fireplace, burning behind the grate, with its glow on the firebox. Anchor = the fireplace's base point. PixelLab's effect, cut to the firebox by scripts/tower.py."
+  },
   "wood-chips": {
    "file": "fx/wood-chips.png",
    "frameWidth": 48,

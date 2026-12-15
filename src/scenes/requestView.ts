@@ -6,7 +6,7 @@ import { clockBottom } from './day';
 import type { Actor } from '../game/actors';
 import type { Prop } from '../game/area';
 import { areaOf } from '../game/areas';
-import { REQUESTS } from '../game/data/requests';
+import { requestRow } from '../game/data/requests';
 import { VILLAGERS } from '../game/data/villagers';
 import { boardRequests, propStage, requestProgress, takenRequests, villagerMark } from '../game/requests';
 import { villagerActor } from '../game/villagers';
@@ -78,4 +78,4 @@ export function drawTrackerText(c: Ctx, world: World): void {
 }
 
 /** A request's title, for a toast or a note. */
-export const requestTitle = (id: string): string => REQUESTS.find(r => r.id === id)?.title ?? id;
+export const requestTitle = (id: string): string => requestRow(id)?.title ?? id;

@@ -9,9 +9,10 @@ import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
 import { monsterRow } from '../game/data/monsters';
 import soundTable from '../../assets/audio/sounds.json';
+import ambienceTable from '../../assets/audio/ambience.json';
 import voiceTable from '../../assets/audio/voices.json';
 import { terrainAtPx, type Terrain } from '../game/area';
-import { isMuted, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
+import { isMuted, playAmbience, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
 import { SPELLS } from '../game/data/spells';
 import { BENCH_USE } from '../game/alchemy';
 import { nightOn } from '../game/defense';
@@ -69,6 +70,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'interact': out.add('interact'); break;
       case 'gathered': case 'harvested': out.add('gather'); break;
       case 'sown': out.add('sow'); break;
+      case 'furniture-lifted': out.add('furniture-lift'); break;
+      // (a piece turned in the air makes no sound: Wes's call)
+      case 'furniture-moved': case 'furniture-returned': case 'furniture-tidied': out.add('furniture-set'); break;
       // something asked for that cannot be done: one soft knock for all of them
       case 'plot-refused': case 'act-refused': case 'no-staff': case 'rune-locked': out.add('refuse'); break;
       case 'spell-discovered': case 'rune-unlocked': case 'defenses-unlocked': case 'town-named': out.add('discover'); break;
@@ -99,6 +103,11 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'villager-sheltered': out.add('door-shut'); break;
       case 'monster-arrived': case 'monster-fled': out.add('gate-puff'); break;
       case 'defense-fired': out.add(e.ward === 'trap' ? 'impact-fire' : 'ward-pulse'); break;
+      // the scouts at the east gate on a defense day (dusk has the bell); lying down until the bell sounds like going to bed
+      case 'night-omen': if (e.omen === 'scout') out.add('omen'); break;
+      case 'rested': out.add('sleep'); break;
+      case 'upgrade-ordered': out.add('upgrade-ordered'); break;
+      case 'upgrade-built': out.add('upgrade-built'); break;
       case 'bell-rang': out.add('bell'); break;
       case 'night-started': out.add('bell'); break;
       case 'wave-started': out.add('wave-horn'); break;
@@ -163,7 +172,7 @@ export function ambientSounds(world: World): SoundName[] {
 /** Night in town runs from 8 PM to 6 AM. Placeholder hours until the day loop sets them. */
 const NIGHT_FROM = 20 * 60, NIGHT_UNTIL = 6 * 60;
 /** Areas with a track of their own. Anywhere else plays the town's. */
-const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest' };
+const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home' };
 
 /** The track for where and when the mage is. */
 export function musicFor(world: World): MusicName {
@@ -173,6 +182,15 @@ export function musicFor(world: World): MusicName {
   const m = world.time.minutes;
   return m >= NIGHT_FROM || m < NIGHT_UNTIL ? 'town-night' : 'town-day';
 }
+
+/** The steady noise of a place, a row of assets/audio/ambience.json: a file that loops whole, and how loud. */
+export interface AmbienceRow { file: string; volume: number }
+export type AmbienceName = keyof typeof ambienceTable;
+export const AMBIENCE: Record<AmbienceName, AmbienceRow> = ambienceTable;
+/** Areas with a noise of their own: the fire crackling in the tower's room. */
+const AREA_AMBIENCE: Record<string, AmbienceName> = { tower: 'hearth' };
+/** The noise of where the mage is, or null where there is none. */
+export const ambienceFor = (world: World): AmbienceName | null => AREA_AMBIENCE[world.mage.area] ?? null;
 
 /**
  * A babble voice, a row of assets/audio/voices.json: five short syllables (one per vowel, made by
@@ -249,6 +267,7 @@ export function titleSounds(ui: UiInput, change: MenuChange): void {
   const row = MUSIC[TITLE_MUSIC];
   playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
   setMusicDuck(1);
+  playAmbience(null);
   menuStep(ui, change);
 }
 
@@ -294,5 +313,7 @@ export class SoundDirector {
     const row = MUSIC[musicFor(world)];
     playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
     setMusicDuck(menu ? MENU_DUCK : 1);
+    const noise = ambienceFor(world);
+    playAmbience(noise && AMBIENCE[noise].file, noise ? AMBIENCE[noise].volume : 0);
   }
 }

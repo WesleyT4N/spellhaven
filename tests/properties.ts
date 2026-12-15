@@ -5,24 +5,27 @@
 // A new core rule should come with the property it must keep (see docs/ARCHITECTURE.md, "Testing and CI").
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
+import { UPGRADE, UPGRADES } from '../src/game/data/upgrades';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
-import { areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
+import { type Face, areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS } from '../src/game/areas';
+import { ROOM } from '../src/game/areas/tower';
+import { GRID, areaIn, furniture, groundOf, roomFault } from '../src/game/furniture';
 import { DOORS, town } from '../src/game/areas/town';
 import { addItem, BAR_SLOTS, countItem, holdingStaff, HOME, newBag, removeItem, ripe } from '../src/game/bag';
 import { canHold } from '../src/game/hotbar';
 import { ITEMS, itemRow } from '../src/game/data/items';
 import { recipeRow, RECIPES } from '../src/game/data/recipes';
 import { repairRow } from '../src/game/data/repairs';
-import { BENCH_USE, canBrew } from '../src/game/alchemy';
+import { BENCH_USE, BREWING, canBrew } from '../src/game/alchemy';
 import { QUICK_SLOTS, USE_WALK } from '../src/game/consume';
 import { STORE_USE, storeOpen } from '../src/game/store';
 import { gameMinutes } from '../src/game/tower';
 import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
-import { REQUESTS, requestRow } from '../src/game/data/requests';
+import { ALL_REQUESTS, requestRow } from '../src/game/data/requests';
 import { RUNES, SECOND_SLOT, SLOT_XP } from '../src/game/data/runes';
 import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
 import { landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
@@ -36,10 +39,11 @@ import { treeRow } from '../src/game/data/trees';
 import { cutsIn, felled, standsOn } from '../src/game/timber';
 import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
+import { MAGE_HP, MAGE_MANA } from '../src/game/mage';
 import { monsterRow, MONSTERS, WEAK_DAMAGE } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
-import { unlocked } from '../src/game/progress';
+import { grant, unlocked } from '../src/game/progress';
 import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from '../src/game/requests';
 import { DISCOVERY_XP, FIZZLE_MANA, runeKnown, runeSlots } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
@@ -748,7 +752,7 @@ check('what the use hint promises is what the interact key does: it talks, picks
     assert.equal(eventsOf(events, 'talk').length > 0, hint === 'talk', `talk, hint ${hint}`);
     assert.equal(eventsOf(events, 'gathered').length > 0, hint === 'gather', `gather, hint ${hint}`);
     assert.equal(eventsOf(events, 'defense-lifted').length > 0, hint === 'lift', `lift, hint ${hint}`);
-    const used = eventsOf(events, 'interact').filter(e => e.target.kind === 'prop' && ['bed', 'board', 'store', 'bench'].includes(e.use));
+    const used = eventsOf(events, 'interact').filter(e => e.target.kind === 'prop' && ['bed', 'board', 'store', 'bench', 'orders'].includes(e.use));
     assert.equal(used.length > 0, hint !== null && !['talk', 'gather', 'lift'].includes(hint), `use, hint ${hint}`);
   });
 
@@ -963,13 +967,13 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
 /** Spots a request is solved from: in front of each thing a request is about and each villager, and by the board. */
 const requestSpots = [
   [18, 15.15, 'east'], [6.5, 22.35, 'north'], [5, 22.6, 'north'], [18.6, 12.7, 'north'], [10, 25.1, 'north'], [32.2, 11.5, 'north'], [36, 14.6, 'north'],
-  [24.1, 11.9, 'north'], [20.1, 17.1, 'north'], [7.5, 23.1, 'north'], [21.3, 13, 'north'], [25.4, 13.8, 'north'], [34.66, 10.66, 'north'], [26.7, 12.7, 'north'],
+  [17.6, 10.4, 'north'], [20.2, 23.7, 'north'], [24.1, 11.9, 'north'], [20.1, 17.1, 'north'], [7.5, 23.1, 'north'], [21.3, 13, 'north'], [25.4, 13.8, 'north'], [34.66, 10.66, 'north'], [26.7, 12.7, 'north'],
 ] as const;
 const requestOp = fc.oneof(
   { weight: 9, arbitrary: fc.record({ kind: fc.constant('cast' as const), spot: fc.nat(requestSpots.length - 1), runes: fc.array(runeIndexOf(), { minLength: 1, maxLength: 2 }) }) },
   { weight: 4, arbitrary: fc.record({ kind: fc.constant('talk' as const), spot: fc.nat(requestSpots.length - 1) }) },
-  { weight: 2, arbitrary: fc.record({ kind: fc.constant('take' as const), id: fc.constantFrom(...REQUESTS.map(r => r.id), 'no-such-request') }) },
-  { weight: 2, arbitrary: fc.record({ kind: fc.constant('give' as const), item: fc.constantFrom('firewood', 'thorn', 'fish', 'potion-red'), n: fc.integer({ min: 1, max: 3 }) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('take' as const), id: fc.constantFrom(...ALL_REQUESTS.map(r => r.id), 'no-such-request') }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('give' as const), item: fc.constantFrom('firewood', 'thorn', 'fish', 'potion-red', 'herb', 'shroom', 'ore'), n: fc.integer({ min: 1, max: 3 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('night' as const), days: fc.integer({ min: 1, max: 2 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('deed' as const), deed: fc.constantFrom('ward-east-gate', 'ward-south-gate') }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('kill' as const), who: fc.nat(VILLAGERS.length - 1) }) },
@@ -978,8 +982,9 @@ const requestOp = fc.oneof(
 function runeIndexOf(): fc.Arbitrary<number> { return fc.integer({ min: 0, max: RUNES.length - 1 }); }
 
 check('requests keep their books: each ends once and stays ended, pays exactly its reward once, and the map follows',
-  fc.tuple(seed, fc.integer({ min: 1, max: 6 }), fc.array(requestOp, { minLength: 1, maxLength: 30 })), ([s, day, ops]) => {
+  fc.tuple(seed, fc.integer({ min: 1, max: 6 }), fc.array(requestOp, { minLength: 1, maxLength: 30 }), fc.boolean()), ([s, day, ops, dailies]) => {
     const w = newWorld(s);
+    w.requests.dailyJobs = dailies; // with and without the small daily jobs, which can come round again
     w.time.day = day; // start anywhere in the week, so the later requests are played as often as the first
     w.monsters.calm = true;
     w.progress.xp = 30; // every rune
@@ -988,6 +993,8 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
     const hearts0: Record<string, number> = {};
     const settle = (events: GameEvent[]): void => {
       for (const e of events) {
+        // a daily job can be asked again on a later morning: each asking ends once
+        if (e.type === 'request-opened' && requestRow(e.request)!.daily) delete ended[e.request];
         if (e.type === 'request-done' || e.type === 'request-failed') {
           assert.equal(ended[e.request], undefined, `${e.request} ends once`);
           ended[e.request] = e.type === 'request-done' ? 'done' : e.reason === 'spoiled' ? 'failed' : e.reason;
@@ -1002,10 +1009,11 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
       }
       assert.equal(w.progress.gold, gold, 'gold is exactly what finished requests paid');
       assert.equal(w.progress.xp, xp, 'and so is XP, with discoveries');
-      for (const row of REQUESTS) {
+      for (const row of ALL_REQUESTS) {
         const st = w.requests.byId[row.id];
         if (!st) { assert.equal(ended[row.id], undefined); continue; }
-        assert.equal(st.status, ended[row.id] ?? 'open', `${row.id}: its record agrees with what was reported`);
+        // (a daily job nobody took comes off the board with nothing reported)
+        if (!(row.daily && !st.taken && st.status === 'expired')) assert.equal(st.status, ended[row.id] ?? 'open', `${row.id}: its record agrees with what was reported`);
         assert.equal(st.counts.length, leaves(row.goal).length);
         assert.ok(st.counts.every(n => Number.isFinite(n) && n >= 0));
         const p = requestProgress(w, row.id);
@@ -1015,10 +1023,14 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
         // what a request puts on the map is there exactly while the request is open
         if (row.spawn) assert.equal(w.areas[row.area].actors.some(a => a.id === row.spawn!.id && alive(a)), st.status === 'open', `${row.id}: its ${row.spawn.id}`);
       }
+      // the daily jobs: none unless the world has them, and never more than one on the board and one asked at a time
+      const jobs = ALL_REQUESTS.filter(r => r.daily && w.requests.byId[r.id]?.status === 'open');
+      if (!dailies) assert.ok(ALL_REQUESTS.every(r => !r.daily || !w.requests.byId[r.id]), 'no daily jobs in a world without them');
+      assert.ok(jobs.filter(r => r.source === 'board').length <= 1 && jobs.filter(r => r.source === 'talk').length <= 1, `daily jobs open: ${jobs.map(r => r.id)}`);
       // every prop is in a stage it has a look for, and stages are only set on props that have them
       for (const p of town.props) assert.ok(propStage(w, 'town', p.id) <= (p.stages?.length ?? 0), `${p.id} stage ${propStage(w, 'town', p.id)}`);
       // friendship: a villager has at least the hearts their finished requests paid (talking adds a little more)
-      for (const v of VILLAGERS) if (!w.villagers.byId[v.id].dead) assert.ok(hearts(w, v.id) >= Math.min(MAX_HEARTS, hearts0[v.id] ?? 0));
+      for (const v of VILLAGERS) if (!w.villagers.byId[v.id].dead) assert.ok(hearts(w, v.id) >= Math.min(MAX_HEARTS, Math.floor(hearts0[v.id] ?? 0)));
       assert.deepEqual(JSON.parse(JSON.stringify(w.requests)), w.requests);
     };
     const run = (steps: Intent[]): void => { for (const i of steps) settle(stepWorld(w, i)); };
@@ -1037,6 +1049,51 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
       else if (op.kind === 'deed') { noteDeed(w, op.deed); run(wait(1)); }
       else if (op.kind === 'kill') { const a = w.areas.town.actors.find(o => o.id === VILLAGERS[op.who].id); if (a) a.hp = 0; run(wait(2)); }
       else run(Array.from({ length: op.part.hold }, () => ({ ...IDLE, x: op.part.x, y: op.part.y })));
+    }
+  });
+
+// --- tower upgrades ---------------------------------------------------------------------------------------------
+check('tower upgrades keep their books: gold is never spent twice, nothing is built twice, and the bars follow what is built',
+  fc.tuple(seed, fc.array(fc.oneof(
+    fc.record({ kind: fc.constant('order' as const), id: fc.constantFrom(...UPGRADES.map(u => u.id), 'nothing'), near: fc.boolean() }),
+    fc.record({ kind: fc.constant('night' as const), days: fc.integer({ min: 1, max: 2 }) }),
+    fc.record({ kind: fc.constant('stock' as const), gold: fc.integer({ min: 0, max: 150 }), item: fc.constantFrom('ore', 'firewood', 'thorn', 'shroom'), n: fc.integer({ min: 1, max: 4 }) }),
+    fc.record({ kind: fc.constant('clock' as const), hour: fc.integer({ min: 6, max: 23 }) }),
+    fc.record({ kind: fc.constant('mend' as const) }),
+  ), { minLength: 1, maxLength: 40 })), ([s, ops]) => {
+    const w = newWorld(s);
+    w.monsters.calm = true;
+    const book = town.props.find(p => p.use === 'orders')!;
+    let spent = 0, given = 0;
+    for (const op of ops) {
+      const goldBefore = w.progress.gold, orderBefore = w.tower.upgrades.order;
+      let events: GameEvent[] = [];
+      if (op.kind === 'order') {
+        w.mage.area = 'town'; w.mage.x = op.near ? book.x : 20 * 32; w.mage.y = op.near ? book.y + 14 : 16 * 32;
+        events = stepWorld(w, { ...IDLE, act: { kind: 'order', upgrade: op.id } });
+        const ordered = events.filter(e => e.type === 'upgrade-ordered');
+        if (ordered.length) {
+          const row = UPGRADES.find(u => u.id === op.id)!;
+          assert.ok(op.near && !orderBefore && !w.tower.upgrades.built.includes(op.id), 'only at the book, one at a time, never twice');
+          assert.equal(w.progress.gold, goldBefore - row.gold);
+          spent += row.gold;
+          assert.deepEqual(w.tower.upgrades.order, { id: op.id, day: w.time.day });
+        } else assert.equal(w.progress.gold, goldBefore, 'a refused order costs nothing');
+      } else if (op.kind === 'night') { w.time.day += op.days; events = stepWorld(w, IDLE); }
+      else if (op.kind === 'stock') { w.progress.gold += op.gold; given += op.gold; addItem(w.bag, op.item, op.n); }
+      else if (op.kind === 'clock') w.time.minutes = op.hour * 60;
+      else if (!w.progress.unlocks.includes('brewing')) w.progress.unlocks.push('brewing');
+      for (const e of events) if (e.type === 'upgrade-built') assert.ok(orderBefore?.id === e.upgrade && w.time.day > orderBefore.day, 'built only after a night');
+      const up = w.tower.upgrades;
+      assert.equal(new Set(up.built).size, up.built.length, 'nothing is built twice');
+      assert.ok(up.built.every(id => UPGRADES.some(u => u.id === id)) && !(up.order && up.built.includes(up.order.id)));
+      assert.equal(w.progress.gold, given - spent);
+      assert.ok(w.progress.gold >= 0);
+      for (const id of Object.keys(w.bag.items)) assert.ok(w.bag.items[id] >= 0);
+      assert.equal(w.mage.maxMana, MAGE_MANA + (up.built.includes('crystal') ? UPGRADE.mana : 0));
+      assert.equal(w.mage.maxHp, MAGE_HP + (up.built.includes('pot') ? UPGRADE.hp : 0));
+      assert.ok(w.mage.mana <= w.mage.maxMana && w.mage.hp <= w.mage.maxHp);
+      assert.deepEqual(JSON.parse(JSON.stringify(w.tower)), w.tower);
     }
   });
 
@@ -1478,6 +1535,62 @@ check('the garden keeps its books: plots are only made on open grass by the towe
       if (w.mage.hp > 0 && canStand(AREAS.hill, x, y, w.mage.feet, w.areas.hill.actors)) { w.mage.area = 'hill'; w.mage.x = x; w.mage.y = y; w.mage.dir = d; }
       steps.forEach(i => step(i));
       if (night) step({ ...IDLE }, true);
+    }
+    assert.deepEqual(loadSave(saveText(w)), w);
+  });
+
+// --- the tower's furniture ------------------------------------------------------------------------------------
+check('however the furniture is floated, turned, set down, sent back and walked around, the room stays whole: every piece on the floor and on no other, the mage never inside one, the door, the bed and the bench never shut off, every piece set down is on the room\'s grid, and the save keeps it',
+  fc.tuple(seed, fc.array(fc.oneof(
+    fc.record({ kind: fc.constant('move' as const), piece: fc.nat(20), x: fc.integer({ min: 0, max: 288 }), y: fc.integer({ min: 0, max: 288 }), face: fc.constantFrom<Face>('s', 's', 'e', 'n', 'w'), mended: fc.boolean() }),
+    fc.record({ kind: fc.constant('walk' as const), x: axis, y: axis, steps: fc.integer({ min: 1, max: 40 }) }),
+    fc.record({ kind: fc.constant('tidy' as const) }),
+    fc.record({ kind: fc.constant('key' as const), key: fc.constantFrom('interact' as const, 'interact' as const, 'lock' as const, 'cast' as const, 'dodge' as const), face: dir }),
+  ), { minLength: 1, maxLength: 40 })),
+  ([s, todo]) => {
+    const w = newWorld(s);
+    w.mage.area = 'tower'; w.mage.x = AREAS.tower.start.x; w.mage.y = AREAS.tower.start.y;
+    const ids = furniture(w).map(p => p.id);
+    for (const t of todo) {
+      const layout = JSON.stringify(w.tower.layout);
+      if (t.kind === 'walk') {
+        for (let i = 0; i < t.steps && w.mage.area === 'tower'; i++) stepWorld(w, { ...IDLE, x: t.x, y: t.y });
+        if (w.mage.area !== 'tower') { w.mage.area = 'tower'; const at = roomNear(areaIn(w, 'tower'), AREAS.tower.start.x, AREAS.tower.start.y, w.mage.feet); w.mage.x = at.x; w.mage.y = at.y; }
+        assert.equal(JSON.stringify(w.tower.layout), layout, 'walking moves no furniture');
+      } else if (t.kind === 'key') {
+        // the floating spell's keys: lift what is in reach, turn it, set it down in front of him, send it back
+        w.mage.dir = t.face;
+        const was = w.tower.held ? { ...w.tower.held } : null, hp = w.mage.hp, mana = w.mage.mana;
+        const events = stepWorld(w, { ...IDLE, [t.key]: true });
+        const lifted = events.some(e => e.type === 'furniture-lifted'), down = events.find(e => e.type === 'furniture-moved'), sent = events.some(e => e.type === 'furniture-returned');
+        if (was) {
+          assert.ok(!lifted && !events.some(e => e.type === 'interact' || e.type === 'cast-start'), 'with a piece in the air the keys do nothing else');
+          assert.ok(w.mage.state !== 'dodge' && w.mage.state !== 'cast' && w.mage.mana >= mana && w.mage.hp === hp);
+          if (down || sent) assert.equal(w.tower.held, null);
+          else assert.equal(w.tower.held?.prop, was.prop, 'it stays in the air until it is set down or sent back');
+          if (!down) assert.equal(JSON.stringify(w.tower.layout), layout, 'only setting it down moves it');
+        } else {
+          assert.ok(!down && !sent);
+          assert.equal(lifted, w.tower.held !== null);
+          assert.equal(JSON.stringify(w.tower.layout), layout, 'lifting moves nothing yet');
+        }
+        if (w.tower.held) assert.ok(!areaIn(w, 'tower').props.some(p => p.id === w.tower.held!.prop), 'the piece in the air is not in the room');
+      } else {
+        if (w.tower.held && t.kind === 'move') stepWorld(w, { ...IDLE, dodge: true });
+        if (w.tower.held && t.kind === 'move') continue; // he stands where it belongs: it stays in the air
+        const act = t.kind === 'tidy' ? { kind: 'tidy' as const } : { kind: 'move' as const, prop: ids[t.piece % ids.length], x: t.x, y: t.y, face: t.face };
+        if (t.kind === 'move' && t.mended && !unlocked(w, BREWING)) grant(w, [], { unlock: BREWING });
+        const events = stepWorld(w, { ...IDLE, act });
+        const done = events.some(e => e.type === 'furniture-moved' || e.type === 'furniture-tidied'), refused = events.some(e => e.type === 'act-refused');
+        assert.ok(done !== refused, 'a move lands or is refused, never both and never neither');
+        if (refused) assert.equal(JSON.stringify(w.tower.layout), layout, 'a refused move changes nothing');
+      }
+      assert.equal(roomFault(w), null);
+      for (const p of furniture(w)) if (w.tower.layout[p.id]) {
+        const g = groundOf(p);
+        assert.ok((p.x - g.halfW - ROOM.x0) % GRID === 0 || p.x + g.halfW === ROOM.x1, `${p.id} is on the grid across or against the right wall`);
+        assert.ok((p.y - g.up - ROOM.y0) % GRID === 0 || p.y + g.down === ROOM.y1, `${p.id} is on the grid down or against the bottom wall`);
+      }
     }
     assert.deepEqual(loadSave(saveText(w)), w);
   });

@@ -23,6 +23,8 @@ interface MageSheet {
   walk: Clip; dodge: Clip; knockout: Clip;
   /** With something other than the staff in hand: no staff, hands up, and the item drawn over his head. */
   carryIdle: { sheet: string; cell: number; columns: Dir[] }; carryWalk: Clip; carryAt: { y: number };
+  /** Floating a piece of furniture in front of him (furniture.ts): no staff, both arms held out toward it. */
+  levitateIdle: { sheet: string; cell: number; columns: Dir[] }; levitateWalk: Clip;
   /** Eating or drinking. */
   consume: Clip;
   /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
@@ -67,15 +69,17 @@ export function drawMage(c: Ctx, world: World, move: MageMove): void {
     return;
   }
   // with an item in hand instead of the staff he holds it up over his head, standing and walking
-  const held = heldItem(world), carried = held && held !== STAFF ? itemRow(held) : undefined;
+  // floating a piece of furniture he holds nothing: both arms are out toward it, standing and walking
+  const floats = world.tower.held !== null && world.tower.held !== undefined;
+  const held = heldItem(world), carried = !floats && held && held !== STAFF ? itemRow(held) : undefined;
   if (m.state === 'idle') {
-    const idle = carried ? s.carryIdle : s.idle, pad = (s.cell - idle.cell) / 2;
+    const idle = floats ? s.levitateIdle : carried ? s.carryIdle : s.idle, pad = (s.cell - idle.cell) / 2;
     cell(c, idle.sheet, idle.columns.indexOf(m.dir) * idle.cell, 0, idle.cell, idle.cell, x + pad, y + pad);
     if (carried) drawCarried(c, world, s, carried.icon, 0);
     return;
   }
   // each action has its own clip: walking, carrying, sidestepping round a locked target, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
-  const clip = m.state === 'walk' ? (carried ? s.carryWalk : move.guarding ? s.guardStep : s.walk) : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
+  const clip = m.state === 'walk' ? (floats ? s.levitateWalk : carried ? s.carryWalk : move.guarding ? s.guardStep : s.walk) : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
     : move.shuffling === 'forward' ? s.castWalk : move.shuffling === 'strafe' ? s.castStrafe
     : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
   // walking and the casts loop; the dodge and the channel play once and hold their last frame

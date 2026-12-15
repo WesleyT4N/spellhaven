@@ -12,7 +12,7 @@ import type { GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { newWorld, stepWorld } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
-import { BUBBLE_EVERY, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
+import { BUBBLE_EVERY, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, ambienceFor, AMBIENCE, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
 
@@ -55,7 +55,7 @@ assert.equal(heard[2].step - heard[1].step, 36, 'the whoosh comes a cast time af
 // a second fireball kills the monster: its poof joins the burst. Each sound plays once per step however many events ask
 heard.length = 0;
 run('cast; wait 70');
-assert.deepEqual(heard[2].sounds, ['impact-fire', 'hit', 'monster-die']);
+assert.deepEqual(heard[2].sounds.filter(s => s !== 'pickup'), ['impact-fire', 'hit', 'monster-die'], 'the pickup of a drop may join them: drops are by chance');
 assert.deepEqual(soundsForEvents([
   { type: 'actor-hurt', actor: 'a', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
   { type: 'actor-hurt', actor: 'b', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
@@ -176,7 +176,30 @@ assert.equal(musicFor(w), 'town-day');
 w.mage.area = 'forest';
 w.time.minutes = 23 * 60;
 assert.equal(musicFor(w), 'forest');
+// the tower's room has its own calm theme and the fire's crackle under it; nowhere else has the crackle
+assert.equal(ambienceFor(w), null);
+w.mage.area = 'tower';
+assert.equal(musicFor(w), 'home');
+assert.equal(ambienceFor(w), 'hearth');
+asset(AMBIENCE.hearth.file);
+{
+  const d = new SoundDirector();
+  clearAudioLog();
+  d.afterStep(w, []); d.afterStep(w, []);
+  assert.deepEqual(audioState().log.filter(e => e.kind === 'ambience').map(e => e.path), [AMBIENCE.hearth.file], 'the crackle is asked for once, not every step');
+  assert.equal(audioState().ambience, AMBIENCE.hearth.file);
+  w.mage.area = 'town';
+  d.afterStep(w, []);
+  assert.equal(audioState().ambience, null, 'and it stops at the door');
+  w.mage.area = 'tower';
+}
 
+// a defense day: the scouts at the gate have their own sound, the morning page and dusk do not need one, and a rest sounds like bed
+assert.deepEqual(soundsForEvents([{ type: 'night-omen', day: 4, night: 1, omen: 'scout' }]), ['omen']);
+assert.deepEqual(soundsForEvents([{ type: 'upgrade-ordered', upgrade: 'pot', gold: 60 }]), ['upgrade-ordered']);
+assert.deepEqual(soundsForEvents([{ type: 'upgrade-built', upgrade: 'pot' }]), ['upgrade-built']);
+assert.deepEqual(soundsForEvents([{ type: 'night-omen', day: 4, night: 1, omen: 'morning' }, { type: 'night-omen', day: 4, night: 1, omen: 'dusk' }]), []);
+assert.deepEqual(soundsForEvents([{ type: 'rested', from: 400, minutes: 680 }]), ['sleep']);
 // the defense night: the bell at six, the battle track from dusk, a horn for the first wave, and each defense's own sound
 w = newWorld(5);
 heard.length = 0;

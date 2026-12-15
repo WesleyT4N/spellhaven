@@ -87,6 +87,11 @@ forest.spawns = [
   { id: 'far-2', x: 35 * TILE, y: 13 * TILE, monster: 'capling', returns: true },
   { id: 'far-3', x: 31.5 * TILE, y: 13.5 * TILE, monster: 'lantern-shade', returns: true },
   { id: 'grove-1', x: 16 * TILE, y: 19.5 * TILE, monster: 'bramble-imp', returns: true },
+  // a livelier forest: one more of each in the clearings nearer the town, and a second Shade in the far south
+  { id: 'north-1', x: 22 * TILE, y: 6 * TILE, monster: 'bramble-imp', returns: true },
+  { id: 'west-1', x: 9 * TILE, y: 6 * TILE, monster: 'capling', returns: true },
+  { id: 'grove-2', x: 9 * TILE, y: 20 * TILE, monster: 'capling', returns: true },
+  { id: 'far-4', x: 32.5 * TILE, y: 15.5 * TILE, monster: 'lantern-shade', returns: true },
 ];
 
 /** On the path, just inside the forest. */

@@ -27,7 +27,7 @@ import { BagOverlay } from '../src/scenes/overlays/bag';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string, seed = 3): World => { const w = newWorld(seed); play(w, script); return w; };
 /** Everything a defense could cost, some of each defense ready made, and day 5 so they are unlocked. */
-const STOCKED = 'calm; day 4; give thorn 12; give firewood 12; give shroom 12; give salt 12; give herb 12; give trap 6; give ward 12; give barrier 6; wait 1';
+const STOCKED = 'calm; day 4; give thorn 12; give firewood 12; give shroom 12; give ore 12; give salt 12; give herb 12; give trap 6; give ward 12; give barrier 6; wait 1';
 /** A clear patch of the square's south end, facing south. */
 const ON_SQUARE = 'tp 24 17.5; face s';
 const nightMonsters = (w: World): Actor[] => w.areas.town.actors.filter(a => a.id.startsWith('night:'));
@@ -205,7 +205,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.ok(nightAhead(w));
   assert.equal(minutesToNight(w), NIGHT_START - w.time.minutes);
   // the bed says no
-  const events = play(w, 'area tower; tp 5.6 5.4; face e; sleep');
+  const events = play(w, 'area tower; tp 6.3 5.9; face e; sleep');
   assert.equal(eventsOf(events, 'day-ended').length, 0);
   assert.equal(w.time.day, 7);
   // watched from the square, they walk to the door and go in one by one
@@ -419,7 +419,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.deepEqual(b, a);
 }
 
-// ---- the bag's Craft tab: there from day 5, C switches to it, pick one and making it is asked for; it says why not
+// ---- the bag's Craft tab: there from day 3, C switches to it, pick one and making it is asked for; it says why not
 {
   const w = fresh(`${STOCKED}; ${ON_SQUARE}`);
   const asked: unknown[] = [];

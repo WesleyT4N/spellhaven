@@ -6,7 +6,9 @@ import { MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
 import { BREWING, brewLeft, brewProgress, canBrew } from '../src/game/alchemy';
 import { TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
-import { tower } from '../src/game/areas/tower';
+import { BENCH, FIREPLACE, ROOM, WINDOWS, tower } from '../src/game/areas/tower';
+import { faced, faces, type Face } from '../src/game/area';
+import { readFileSync } from 'node:fs';
 import { hill } from '../src/game/areas/hill';
 import { countItem } from '../src/game/bag';
 import { STEP_HZ } from '../src/game/clock';
@@ -18,6 +20,8 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
 import { sellable, stock, storeOpen } from '../src/game/store';
 import { gameMinutes } from '../src/game/tower';
+import { EFFECTS } from '../src/game/fx';
+import { WINDOW_FRAMES, fireGlow, roomTint, windowMix } from '../src/scenes/towerView';
 import { newWorld, type World } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
 import { BenchOverlay } from '../src/scenes/overlays/bench';
@@ -25,7 +29,7 @@ import { BagOverlay, bagStacks } from '../src/scenes/overlays/bag';
 import { StoreOverlay } from '../src/scenes/overlays/store';
 import type { Act } from '../src/game/intent';
 
-const AT_STALL = 'calm; tp 28.8 12.1; face n', AT_BENCH = 'area tower; tp 3.125 3.3; face n';
+const AT_STALL = 'calm; tp 28.8 12.1; face n', AT_BENCH = 'area tower; tp 1.94 5; face n';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string): World => { const w = newWorld(3); play(w, script); return w; };
 
@@ -188,6 +192,72 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   assert.equal(w.mage.mana, 5 + 1200 / MANA_REGEN_STEPS);
   const blue = itemRow('potion-blue')!.use![0].mana!;
   assert.ok(blue * MANA_REGEN_STEPS >= 20 * STEP_HZ, 'a mana potion is still worth carrying');
+}
+
+// ---- the tower room's furniture: everything stands on the square floor, the fireplace is in the middle of the
+// back wall with a window either side, and the fire has its own looping sheet
+{
+  const prop = (id: string) => tower.props.find(p => p.id === id)!;
+  for (const id of ['fireplace', 'rug', 'armchair', 'bench', 'shelf', 'bed', 'tea-table', 'plant', 'mat']) assert.ok(prop(id), `the room has its ${id}`);
+  for (const p of tower.props.filter(p => p.solid && !p.id.startsWith('edge-'))) {
+    assert.ok(p.x - p.solid!.halfW >= ROOM.x0 && p.x + p.solid!.halfW <= ROOM.x1 && p.y >= ROOM.y0 && p.y <= ROOM.y1, `${p.id} stands on the floor`);
+  }
+  assert.deepEqual([prop('fireplace').x, prop('fireplace').y], [FIREPLACE.x, FIREPLACE.y]);
+  assert.deepEqual([prop('bench').x, prop('bench').y], [BENCH.x, BENCH.y]);
+  assert.equal(FIREPLACE.x, (ROOM.x0 + ROOM.x1) / 2);
+  assert.equal(WINDOWS.length, 2);
+  assert.equal(WINDOWS[0].x + 32 + WINDOWS[1].x, ROOM.x0 + ROOM.x1, 'the windows mirror each other across the fireplace');
+  assert.ok(EFFECTS['hearth-fire'].loop && EFFECTS['hearth-fire'].frames >= 8, 'the fire is an animation of its own');
+}
+
+// ---- every piece of furniture can face four ways: each facing has its own picture of the size the prop says, a
+// base point inside it, and blocked ground; turning keeps the spot, and turning back gives the south view again
+{
+  const size = (path: string): number[] => { const b = readFileSync(new URL(`../assets/${path}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  const furniture = ['rug', 'armchair', 'bench', 'shelf', 'bed', 'tea-table', 'plant', 'mat'].map(id => tower.props.find(p => p.id === id)!);
+  for (const p of furniture) {
+    assert.deepEqual(faces(p), ['s', 'e', 'n', 'w'], `${p.id} faces four ways`);
+    const sprites = new Set<string>();
+    for (const f of faces(p)) {
+      const t = faced(p, f);
+      assert.equal(t.face ?? 's', f);
+      assert.deepEqual([t.x, t.y, t.id, t.use], [p.x, p.y, p.id, p.use], `${p.id} turned ${f} stands where it stood`);
+      assert.deepEqual(size(t.sprite), [t.w, t.h], `${t.sprite} is the size the prop says`);
+      assert.ok(t.foot.x > 0 && t.foot.x < t.w && t.foot.y >= 0 && t.foot.y <= t.h, `${t.sprite}: the base point is on the picture`);
+      assert.equal(t.solid === undefined, p.solid === undefined, `${p.id} blocks ground facing ${f} if it does facing south`);
+      if (t.solid) assert.ok(t.solid.halfW * 2 <= t.w, `${p.id} facing ${f} blocks no more than its width`);
+      sprites.add(t.sprite);
+      const look = (q: typeof t) => [q.sprite, q.w, q.h, q.foot, q.solid, q.face ?? 's'];
+      for (const back of faces(t)) assert.deepEqual(look(faced(faced(t, back), f)), look(t), `${p.id}: ${f} to ${back} and back`);
+      const south = faced(t, 's');
+      assert.deepEqual([south.sprite, south.w, south.h, south.foot, south.solid], [p.sprite, p.w, p.h, p.foot, p.solid], `${p.id} turns back to its south view`);
+    }
+    assert.equal(sprites.size, 4, `${p.id} has a picture of its own for each facing`);
+  }
+  const fire = tower.props.find(p => p.id === 'fireplace')!;
+  assert.deepEqual(faces(fire), ['s'], 'the fireplace is built into the wall and does not turn');
+  assert.equal(faced(fire, 'e' as Face), fire, 'a facing with no art gives the prop back');
+  const side = faced(tower.props.find(p => p.id === 'bed')!, 'e').solid!, long = tower.props.find(p => p.id === 'bed')!.solid!;
+  assert.ok(side.halfW > long.halfW && side.up < long.up, 'a bed turned sideways blocks a wide, shallow strip');
+}
+
+// ---- the windows show the hour: dawn at 6, day from 7:30 to 5, dusk at 7, night from 9, fading in between
+{
+  const at = (h: number) => windowMix(h * 60);
+  const shows = (h: number) => { const m = at(h); return m.k < 0.5 ? WINDOW_FRAMES[m.from] : WINDOW_FRAMES[m.to]; };
+  assert.equal(shows(6), 'dawn');
+  assert.equal(shows(12), 'day');
+  assert.equal(at(12).k, 0);
+  assert.equal(shows(19), 'dusk');
+  assert.equal(shows(23), 'night');
+  assert.equal(shows(24.5), 'night', 'and after midnight');
+  const half = at(18);
+  assert.deepEqual([WINDOW_FRAMES[half.from], WINDOW_FRAMES[half.to], half.k], ['day', 'dusk', 0.5]);
+  for (let m = 6 * 60; m <= 25 * 60; m += 7) { const x = windowMix(m); assert.ok(x.k >= 0 && x.k <= 1 && WINDOW_FRAMES[x.from] && WINDOW_FRAMES[x.to]); }
+  // the room's light: untouched at noon, dimmer at night but never as dark as outdoors, and the fire glows strongest then
+  assert.deepEqual(roomTint(12 * 60), [255, 255, 255]);
+  assert.ok(roomTint(23 * 60)[0] < 200 && roomTint(23 * 60)[0] > 84);
+  assert.ok(fireGlow(23 * 60) > fireGlow(12 * 60) && fireGlow(12 * 60) > 0);
 }
 
 // ---- the tower room and its door

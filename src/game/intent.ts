@@ -1,6 +1,8 @@
 // What the player asks for in one step. src/scenes/controls.ts builds it from keys or touch; tests and the dev
 // script build it by hand. The rules never know which.
 
+import type { Face } from './area';
+
 export interface Intent {
   /** Walk direction: each axis is -1, 0 or 1 (screen axes: +x east, +y south). */
   x: number; y: number;
@@ -46,6 +48,8 @@ export type Act =
   | { kind: 'repair'; repair: string }
   | { kind: 'brew'; recipe: string }
   | { kind: 'collect' }
+  // order a tower upgrade from the smith (upgrades.ts)
+  | { kind: 'order'; upgrade: string }
   | { kind: 'use'; item: string }
   | { kind: 'quick'; slot: number; item: string }
   // put an item on the hotbar, or take it off if it is there; with a slot, put it in that slot (hotbar.ts, placeOnBar)
@@ -54,6 +58,9 @@ export type Act =
   | { kind: 'make'; ward: string }
   | { kind: 'place'; ward: string }
   | { kind: 'lift' }
+  // the tower's furniture (furniture.ts): stand a piece at a spot, facing a way, or put every piece back
+  | { kind: 'move'; prop: string; x: number; y: number; face?: Face }
+  | { kind: 'tidy' }
   // the story (stream K): the name chosen for the town on the naming screen
   | { kind: 'name'; name: string };
 

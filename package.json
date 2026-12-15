@@ -27,6 +27,7 @@
     "signs": "python3 scripts/signs.py",
     "buildings": "python3 scripts/buildings.py",
     "requestart": "python3 scripts/requestart.py",
+    "upgradeart": "python3 scripts/upgradeart.py",
     "icons": "python3 scripts/icons.py",
     "appicon": "python3 scripts/appicon.py",
     "tower": "python3 scripts/tower.py",

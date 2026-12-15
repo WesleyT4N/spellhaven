@@ -74,6 +74,34 @@ def cabbages():
     burnt.save(PROPS / 'cabbages-burnt.png')
 
 
+def washing():
+    dry = load('washing')
+    dry.save(PROPS / 'washing.png')
+    # wet: everything on the line hangs darker and heavier, and drips
+    clothes = (16, 19, 48, 33)
+    wet = recolour(dry, {'#d9e3e5': '#b9b9b9', '#c9bcc4': '#8a7690', '#b9b9b9': '#7e7a81', '#7c6c95': '#58476d', '#58476d': '#2a2230',
+                         '#a8642f': '#764128', '#dd9a55': '#a8642f', '#764128': '#4e2620'}, clothes)
+    dots(wet, '#5ab6e8', [(20, 32), (24, 34), (30, 34), (34, 36), (32, 38), (41, 30), (44, 33)])
+    wet.save(PROPS / 'washing-wet.png')
+
+
+def trough():
+    src = load('trough')
+    # the image came with a grey shadow painted under it: the game throws its own
+    for y in range(src.height):
+        for x in range(src.width):
+            if src.getpixel((x, y)) == rgb('#7e7a81'):
+                src.putpixel((x, y), (0, 0, 0, 0))
+    src.save(PROPS / 'trough-empty.png')
+    full = src.copy()
+    for y, x0, x1 in [(13, 12, 38), (14, 10, 40)]:
+        for x in range(x0, x1):
+            full.putpixel((x, y), rgb('#5ab6e8'))
+    dots(full, '#fff6e6', [(15, 13), (16, 13), (27, 14), (28, 14), (33, 13)])
+    dots(full, '#2f6fc0', [(12, 13), (37, 13), (10, 14), (39, 14), (21, 14), (22, 14)])
+    full.save(PROPS / 'trough.png')
+
+
 def copies():
     load('cat').save(PROPS / 'cat.png')
     load('cat-stuck').save(PROPS / 'cat-stuck.png')
@@ -189,5 +217,5 @@ def menu_button():
 
 
 if __name__ == '__main__':
-    plot(); cabbages(); copies(); icons(); menu_button()
+    plot(); cabbages(); washing(); trough(); copies(); icons(); menu_button()
     print('request art written')
