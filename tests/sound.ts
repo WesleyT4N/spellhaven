@@ -196,6 +196,8 @@ asset(AMBIENCE.hearth.file);
 
 // a defense day: the scouts at the gate have their own sound, the morning page and dusk do not need one, and a rest sounds like bed
 assert.deepEqual(soundsForEvents([{ type: 'night-omen', day: 4, night: 1, omen: 'scout' }]), ['omen']);
+assert.deepEqual(soundsForEvents([{ type: 'upgrade-ordered', upgrade: 'pot', gold: 60 }]), ['upgrade-ordered']);
+assert.deepEqual(soundsForEvents([{ type: 'upgrade-built', upgrade: 'pot' }]), ['upgrade-built']);
 assert.deepEqual(soundsForEvents([{ type: 'night-omen', day: 4, night: 1, omen: 'morning' }, { type: 'night-omen', day: 4, night: 1, omen: 'dusk' }]), []);
 assert.deepEqual(soundsForEvents([{ type: 'rested', from: 400, minutes: 680 }]), ['sleep']);
 // the defense night: the bell at six, the battle track from dusk, a horn for the first wave, and each defense's own sound

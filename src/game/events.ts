@@ -92,6 +92,9 @@ export type GameEvent =
   | { type: 'repaired'; repair: string; prop: string; x: number; y: number }
   | { type: 'brew-started'; recipe: string; readyAt: number; x: number; y: number }
   | { type: 'brew-ready'; recipe: string }
+  // tower upgrades: ordered and paid for at the smithy, built by the next morning
+  | { type: 'upgrade-ordered'; upgrade: string; gold: number }
+  | { type: 'upgrade-built'; upgrade: string }
   | { type: 'brew-collected'; recipe: string; item: string; x: number; y: number }
   | { type: 'use-start'; actor: string; item: string; steps: number; x: number; y: number }
   | { type: 'use-cancelled'; actor: string; item: string }

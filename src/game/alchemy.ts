@@ -11,6 +11,7 @@ import { repairRow, type RepairRow } from './data/repairs';
 import type { GameEvent } from './events';
 import { grant, unlocked } from './progress';
 import { gameMinutes, nearUse } from './tower';
+import { brewTime } from './upgrades';
 import type { World } from './world';
 
 export interface Brew {
@@ -83,8 +84,9 @@ export function startBrew(world: World, events: GameEvent[], id: string): boolea
   if (!hasAll(world, row.ingredients)) return refuse(events, 'brew', 'items');
   for (const i of row.ingredients) removeItem(world.bag, i.item, i.count);
   const now = gameMinutes(world);
-  world.tower.brew = { recipe: row.id, startedAt: now, readyAt: now + row.brewMinutes, ready: false };
-  events.push({ type: 'brew-started', recipe: row.id, readyAt: now + row.brewMinutes, x: prop.x, y: prop.y });
+  const minutes = brewTime(world, row.brewMinutes);
+  world.tower.brew = { recipe: row.id, startedAt: now, readyAt: now + minutes, ready: false };
+  events.push({ type: 'brew-started', recipe: row.id, readyAt: now + minutes, x: prop.x, y: prop.y });
   return true;
 }
 

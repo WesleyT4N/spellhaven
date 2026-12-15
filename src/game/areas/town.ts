@@ -110,6 +110,8 @@ town.props = [
   // the trough east of Tobin's farmhouse (empty while his is). Spots and boxes are placeholders
   staged('washing', 'washing', ['washing-wet'], 17.6, 9.7, 64, 48, 36, { halfW: 22, up: 3, down: 1 }, { halfW: 24, up: 18, down: 6 }),
   staged('trough', 'trough', ['trough-empty'], 20.2, 22.9, 48, 32, 21, { halfW: 21, up: 8, down: 1 }, { halfW: 24, up: 14, down: 6 }),
+  // the smith's order book, by the smithy's door: where the tower's upgrades are ordered (upgrades.ts). The spot is a placeholder
+  prop('orders', 'orders', 33.7, 10.2, 27, 43, 13.5, 42, { halfW: 8, up: 5, down: 1 }, 'orders'),
   // the inn cat: by the door on most days, up on the inn roof (drawn 115 pixels above her spot) while Wick's request is open
   staged('cat-ground', 'cat', [''], 23.5, 11.35, 32, 32, 29),
   staged('cat-roof', '', ['cat-stuck'], 24.1, 10.95, 32, 32, 29 + 115),

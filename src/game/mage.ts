@@ -9,6 +9,7 @@ import type { Intent } from './intent';
 import { finishUse, USE_STEPS, USE_WALK } from './consume';
 import { holdingStaff } from './bag';
 import { beginCast } from './runes';
+import { regenSteps } from './upgrades';
 import { actorsHere, areaHere, stateHere, type World } from './world';
 
 export interface Mage extends Actor {
@@ -195,9 +196,9 @@ export function tryDodge(world: World, intent: Intent, events: GameEvent[]): boo
 }
 
 /** Mana trickles back while he is not casting: a point every MANA_REGEN_STEPS, up to a full bar. */
-function regenMana(m: Mage): void {
+function regenMana(m: Mage, every: number): void {
   if (m.state === 'cast' || m.mana >= m.maxMana) { if (m.mana >= m.maxMana) m.regen = 0; return; }
-  if (++m.regen < MANA_REGEN_STEPS) return;
+  if (++m.regen < every) return;
   m.regen = 0;
   m.mana = Math.min(m.maxMana, m.mana + 1);
 }
@@ -217,7 +218,7 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (m.dodgeCd > 0) m.dodgeCd--;
   // a mage with no HP left does nothing and goes nowhere
   if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; m.using = null; m.lock = null; return; }
-  regenMana(m);
+  regenMana(m, regenSteps(world, MANA_REGEN_STEPS));
   stepLock(world, intent, events);
   // locked on, he faces his target whatever else he does, except through a dodge, which keeps its own direction
   if (m.state !== 'dodge' || m.t >= DODGE_STEPS) faceLock(world);

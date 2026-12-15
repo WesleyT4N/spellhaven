@@ -37,6 +37,8 @@ import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from 
 import { BagOverlay } from './overlays/bag';
 import { BenchOverlay } from './overlays/bench';
 import { StoreOverlay } from './overlays/store';
+import { OrdersOverlay } from './overlays/orders';
+import { hasUpgrade, ORDERS_USE, ordersOpen, smithGone } from '../game/upgrades';
 import { benchSprite, drawBench, drawOnProp, drawRoomLight } from './towerView';
 import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
@@ -91,6 +93,7 @@ export class PlayScene implements Scene {
     board: () => new BoardOverlay(this.world, id => this.takes.push(id)),
     store: () => new StoreOverlay(this.world, this.ask),
     bench: () => new BenchOverlay(this.world, this.ask),
+    orders: () => new OrdersOverlay(this.world, this.ask),
   }, () => this.sound.menuOpened(this.world));
   /** The screen kick, flashes, recoil and damage numbers (looks only). */
   feel = new HitFeelView();
@@ -311,6 +314,9 @@ export class PlayScene implements Scene {
       if (e.use === 'store') {
         if (storeOpen(this.world)) this.menus.open('store');
         else this.toasts.push({ text: 'The store is shut for the night.', t: 0 });
+      } else if (e.use === ORDERS_USE) {
+        if (ordersOpen(this.world)) this.menus.open('orders');
+        else this.toasts.push({ text: smithGone(this.world) ? 'Nobody takes orders now.' : 'Isolde takes orders by day.', t: 0 });
       } else if (e.use === 'bench' && !events.some(x => x.type === 'brew-collected')) {
         this.menus.open('bench');
       }
@@ -430,6 +436,7 @@ export class PlayScene implements Scene {
   /** A gathering spot shows its plant, or what is left while it grows back; a crop (gardenView.ts) comes with its own. Anything else has one sprite. */
   private propSprite(p: Prop): string {
     if (p.use === 'bench') return benchSprite(this.world);
+    if (p.upgrade) return hasUpgrade(this.world, p.upgrade) ? p.sprite : '';
     if (!p.plant) return stagedSprite(this.world, this.world.mage.area, p);
     const row = plantRow(p.plant);
     return ripe(this.world, this.world.mage.area, p) ? row.sprite : row.picked;

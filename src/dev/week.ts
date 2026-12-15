@@ -20,6 +20,8 @@ import { hearts } from '../game/villagers';
 import { storeOpen } from '../game/store';
 import { felled } from '../game/timber';
 import { EVENING_START } from '../game/time';
+import { UPGRADES } from '../game/data/upgrades';
+import { hasUpgrade, orderBlock, ordersOpen } from '../game/upgrades';
 import { Bot, type Tally } from './bot';
 
 export interface DayReport {
@@ -250,6 +252,15 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (want && have(want.item) >= want.count) attempt(`hand in ${r.id}`, () => !!bot.talk(r.from));
     }
   }
+  /** Order the first tower upgrade he can pay for, keeping back the gold the bench's repair and the night's food need. */
+  function orderUpgrade(): void {
+    if (opts.lazy || w.tower.upgrades.order || !ordersOpen(w)) return;
+    const keep = canBrew(w) ? 30 : 70;
+    const row = UPGRADES.find(u => !hasUpgrade(w, u.id) && !orderBlock(w, u) && w.progress.gold - u.gold >= keep);
+    if (!row) return;
+    if (!bot.use('town', 'orders')) { note('could not reach the order book'); return; }
+    if (bot.act({ kind: 'order', upgrade: row.id })) bot.note(`ordered the ${row.name}`);
+  }
   /** Is a small job open that wants something beaten in the forest? Then the trip goes on to the far clearing. */
   const hunting = (): boolean => openRequests(w).some(r => r.daily && leaves(r.goal).some(g => g.kind === 'defeat'));
 
@@ -279,6 +290,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (open('maren-hearth')) attempt('light the hearth', () => bot.shootProp('town', 'hearth', FIRE));
       chores();
       if (!opts.lazy) { forest(hunting(), EVENING_START); handIns(); }
+      orderUpgrade();
       sleep();
     },
     3: () => {
@@ -292,6 +304,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       // the first night is tomorrow: what the forest gave goes into defenses before it goes to Isolde
       if (!opts.lazy) { chop(2, EVENING_START); make('trap', 1); make('barrier', 1); make('ward', 1); }
       thorns(false);
+      orderUpgrade();
       sleep();
     },
     4: () => {
@@ -322,6 +335,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       handIns();
       if (!opts.lazy) brew(have('herb') >= 2 && have('honey') ? 'healing' : 'mana');
       thorns(false);
+      orderUpgrade();
       sleep();
     },
     6: () => {
@@ -337,6 +351,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
         make('trap', 3); make('ward', 2); make('barrier', 2);
         setDefenses();
       }
+      orderUpgrade();
       sleep();
     },
     7: () => {
