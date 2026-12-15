@@ -14,13 +14,16 @@ assert.equal(irisRadius(0, 0, full), null);
 const closing = Array.from({ length: CROSS_STEPS }, (_, i) => irisRadius(CROSS_STEPS - i, 0, full)!);
 assert.ok(closing[0] <= full && closing[0] > full * 0.9);
 for (let i = 1; i < closing.length; i++) assert.ok(closing[i] <= closing[i - 1], `the circle grew at step ${i} of closing`);
-assert.ok(new Set(closing.filter(r => r > 10 && r < 40)).size === 1 && closing.filter(r => r > 10 && r < 40).length >= 4, 'it holds still around him for a few steps');
+{
+  const held = closing.filter((r, i) => i > 0 && r === closing[i - 1]);
+  assert.ok(held.length >= 4 && new Set(held).size === 1 && held[0] > 10 && held[0] < 40, 'it holds still around him for a few steps');
+}
 assert.ok(closing[closing.length - 1] < 8);
 // opening: shut on the step he arrives (the last of closing and the first of opening meet in black), only ever grows, the same hold, and nearly the whole screen at the end
 const opening = Array.from({ length: IRIS_OPEN_STEPS }, (_, i) => irisRadius(0, IRIS_OPEN_STEPS - i, full)!);
 assert.equal(opening[0], 0);
 for (let i = 1; i < opening.length; i++) assert.ok(opening[i] >= opening[i - 1], `the circle shrank at step ${i} of opening`);
-assert.ok(opening.filter(r => r > 10 && r < 40).length >= 4);
+assert.ok(opening.filter((r, i) => i > 0 && r === opening[i - 1] && r > 10 && r < 40).length >= 4, 'the same hold as it opens');
 assert.ok(opening[opening.length - 1] > full * 0.85);
 // a crossing wins over an opening still going (he turned straight back): the circle closes from where the rule says
 assert.equal(irisRadius(CROSS_STEPS, 5, full), closing[0]);
