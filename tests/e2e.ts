@@ -101,7 +101,7 @@ try {
   assert.ok(await game.hook(r => r.world.mage.hp < r.world.mage.maxHp && r.world.monsters.feel.frozen > 0), 'the mage was hurt and the world paused for it');
   const sparks = await game.hook(r => { for (let i = 0; i < 600; i++) if (r.step(1).some((e: { type: string }) => e.type === 'hit')) return r.fx(); return -1; });
   assert.ok(sparks > 0, 'a hit starts a spark');
-  // the defense night: the bag's Craft tab opens by its key from day 5 and makes a trap, which is set down from the hotbar; at dusk on day 7 the
+  // the defense night: the bag's Craft tab opens by its key from day 3 and makes a trap, which is set down from the hotbar; at dusk on day 7 the
   // inn gets its health bar, the villagers are inside, a wave walks in, and it all draws with no errors
   await game.hook(r => r.reset(5));
   await game.run('craft');
@@ -114,7 +114,22 @@ try {
   const set = await game.run('ui cancel; next; shot hotbar; cast; wait 20');
   assert.ok(set.some(l => l.startsWith('defense-placed')), 'the action key sets down the defense in hand');
   assert.deepEqual(await game.hook(r => [r.overlays(), r.world.defense.placed.length, r.fx() > 0, r.world.bag.held]), [0, 1, true, 0]);
-  const dusk = await game.run('calm off; day 2; clock 20:59; wait 70; wait 420; shot night');
+  // the day of the night shows its signs: a page on waking, the scout at the east gate (he is in town), and the gate again at the bell.
+  // Each holds the world until it is read or cut short
+  const morning = await game.run('calm off; day 2; wait 1; shot omen');
+  assert.ok(morning.some(l => l.startsWith('night-omen') && l.includes('omen=morning')), 'the morning of the night has its page');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  // once the page is read the world moves again, and the first thing it shows is the scout
+  await game.run('ui confirm; ui confirm; ui confirm; live 12; ui confirm; live 40; live 110; shot scout');
+  assert.deepEqual(await game.hook(r => r.world.defense.omens.shown), ['morning', 'scout'], 'the scout is seen at the gate');
+  assert.equal(await game.hook(r => r.overlays()), 1);
+  await game.run('ui cancel; live 80');
+  assert.equal(await game.hook(r => r.overlays()), 0, 'cancel cuts the look at the gate short');
+  const bell = await game.run('clock 17:59; wait 70; live 110; shot dusk');
+  assert.ok(bell.some(l => l.startsWith('bell-rang')) && bell.some(l => l.includes('omen=dusk')), 'the bell rings and the gate is shown again');
+  await game.run('ui cancel; live 80');
+  assert.equal(await game.hook(r => r.overlays()), 0);
+  const dusk = await game.run('clock 20:59; wait 70; wait 420; shot night');
   assert.ok(dusk.some(l => l.startsWith('night-started')) && dusk.some(l => l.startsWith('monster-arrived')), 'night fell and the first wave came');
   assert.ok(await game.hook(r => r.world.defense.night.innHp > 0 && r.world.defense.sheltered.length === 5));
   await game.hook(r => r.reset(5));

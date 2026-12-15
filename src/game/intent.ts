@@ -24,6 +24,8 @@ export interface Intent {
   /** Go to bed and sleep until morning. It only works next to a bed (see time.ts); the play scene sets it once the
    *  player has said yes at the bed. */
   sleep?: boolean;
+  /** Lie down until dusk on a defense day, when the bed will not let him sleep the night away (see time.ts). */
+  rest?: boolean;
   /**
    * Something chosen in a menu: a trade at the store, a repair or a brew at the bench, an item used from the bag.
    * The play scene sets it for one step once the player has chosen; tower.ts checks it and carries it out.

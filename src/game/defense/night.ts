@@ -5,7 +5,7 @@ import { moveActor, roomNear } from '../area';
 import { DOORS } from '../areas/town';
 import { STEP_HZ } from '../clock';
 import { wardRow } from '../data/wards';
-import { GATES, WAVE_COUNT, WAVES } from '../data/waves';
+import { GATES, waveCount, wavesOf } from '../data/waves';
 import type { GameEvent } from '../events';
 import { dropFlights } from '../flights';
 import { isDown, knockOut, settle } from '../hitFeel';
@@ -16,7 +16,7 @@ import { addFriendship, VILLAGER_SPEED } from '../villagers';
 import type { World } from '../world';
 import { wayToInn } from './field';
 import { raise } from './placing';
-import { DEFENSE, INN_DOOR, isDefenseActor, isNightMonster, MONSTER_FEET, TOWN, town, townActors, type Night } from './state';
+import { DEFENSE, INN_DOOR, isDefenseActor, isNightMonster, MONSTER_FEET, nightReward, TOWN, town, townActors, type Night } from './state';
 
 /** Take a villager off the map and into the inn. */
 function shelter(world: World, events: GameEvent[], a: Actor): void {
@@ -102,9 +102,10 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
 
   // the groups whose time has come join the queue at their gates, and the queue walks in one at a time
   const since = world.time.minutes - DEFENSE.start;
-  while (n.arrived < WAVES.length && WAVES[n.arrived].at <= since) {
-    const w = WAVES[n.arrived++];
-    if (w.wave > n.wave) { n.wave = w.wave; events.push({ type: 'wave-started', wave: w.wave, of: WAVE_COUNT }); }
+  const waves = wavesOf(n.day);
+  while (n.arrived < waves.length && waves[n.arrived].at <= since) {
+    const w = waves[n.arrived++];
+    if (w.wave > n.wave) { n.wave = w.wave; events.push({ type: 'wave-started', wave: w.wave, of: waveCount(n.day) }); }
     for (let i = 0; i < w.count; i++) n.queue.push({ monster: w.monster, gate: w.gate });
   }
   if (n.gap > 0) n.gap--;
@@ -126,7 +127,7 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
     n.gap = DEFENSE.spawnGap;
   }
 
-  const allIn = n.arrived >= WAVES.length && n.queue.length === 0;
+  const allIn = n.arrived >= waves.length && n.queue.length === 0;
   if ((allIn && n.out.length === 0) || world.time.minutes >= DEFENSE.end) win(world, events, n);
 }
 
@@ -139,9 +140,10 @@ function win(world: World, events: GameEvent[], n: Night): void {
   n.out = [];
   const door = list.find(a => a.id === INN_DOOR.id);
   if (door) n.innHp = door.hp;
-  grant(world, events, DEFENSE.reward);
+  const reward = nightReward(n.day);
+  grant(world, events, reward);
   for (const a of world.defense.sheltered) addFriendship(world, events, a.id, DEFENSE.rewardFriendship);
-  events.push({ type: 'night-ended', day: n.day, result: 'won', killed: n.killed, innHp: n.innHp, reward: DEFENSE.reward, lostGold: 0, hurt: [], died: [] });
+  events.push({ type: 'night-ended', day: n.day, result: 'won', killed: n.killed, innHp: n.innHp, reward, lostGold: 0, hurt: [], died: [] });
 }
 
 /** The door is down: everyone inside is hurt, the weakest may not live, and the monsters carry off part of the mage's gold. */

@@ -111,6 +111,10 @@ export type GameEvent =
   | { type: 'defense-spent'; id: string; ward: string; x: number; y: number }
   | { type: 'actor-slowed'; actor: string; source: string; steps: number; x: number; y: number }
   | { type: 'bell-rang'; day: number }
+  /** A defense day shows a sign of its night: `night` is which night it is, from 1. */
+  | { type: 'night-omen'; day: number; night: number; omen: 'morning' | 'scout' | 'dusk' }
+  /** The mage lay down on a defense day and got up at dusk. */
+  | { type: 'rested'; from: number; minutes: number }
   | { type: 'villager-sheltered'; villager: string; x: number; y: number }
   | { type: 'night-started'; day: number }
   | { type: 'wave-started'; wave: number; of: number }

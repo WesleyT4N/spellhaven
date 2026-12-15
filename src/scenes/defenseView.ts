@@ -8,7 +8,7 @@ import { touchActive } from '../engine/input';
 import type { Actor } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import { wardRow } from '../game/data/wards';
-import { WAVE_COUNT } from '../game/data/waves';
+import { waveCount } from '../game/data/waves';
 import { heldItem } from '../game/bag';
 import { TILE } from '../game/area';
 import { DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, placeSpot, TOWN, type Placed } from '../game/defense';
@@ -133,7 +133,7 @@ export function drawNightText(c: Ctx, world: World): void {
   const n = world.defense.night, b = hudBox(), mid = b.x + b.w / 2, left = minutesToNight(world);
   if (n) {
     label(c, 'The inn', b.x + 10, b.y + 18);
-    label(c, n.wave ? `Wave ${n.wave} of ${WAVE_COUNT}` : 'Night falls', b.x + b.w - 10, b.y + 18, { align: 'right', color: 'text_muted' });
+    label(c, n.wave ? `Wave ${n.wave} of ${waveCount(n.day)}` : 'Night falls', b.x + b.w - 10, b.y + 18, { align: 'right', color: 'text_muted' });
     if (n.phase !== 'fight') {
       label(c, n.phase === 'won' ? 'The inn held!' : 'The inn has fallen', view.w / 2, H / 2 - 24, { size: 48, align: 'center', outline: true, color: n.phase === 'won' ? 'highlight' : 'hp' });
       label(c, n.phase === 'won' ? 'The monsters slink back into the woods.' : 'The night is lost.', view.w / 2, H / 2, { align: 'center', outline: true });

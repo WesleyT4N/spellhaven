@@ -28,8 +28,11 @@ export interface DayReport {
 }
 export interface WeekReport {
   days: DayReport[]; done: string[]; missed: string[]; spells: number; hearts: number; tally: Tally;
-  night: { result: 'won' | 'lost'; innHp: number; innMax: number; killed: number; placed: number; hurt: number; downs: number } | null;
+  /** The last defense night played, and every night in order (day 4's small one, then day 7's). */
+  night: NightReport | null;
+  nights: NightReport[];
 }
+export interface NightReport { day: number; result: 'won' | 'lost'; innHp: number; innMax: number; killed: number; placed: number; hurt: number; downs: number }
 export interface WeekOptions {
   /** A player who sets no defenses, brews nothing and buys no food. */
   lazy?: boolean;
@@ -47,7 +50,7 @@ const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   const w = bot.world, m = bot.mage;
-  const report: WeekReport = { days: [], done: [], missed: [], spells: 0, hearts: 0, tally: bot.tally, night: null };
+  const report: WeekReport = { days: [], done: [], missed: [], spells: 0, hearts: 0, tally: bot.tally, night: null, nights: [] };
   let today: DayReport = fresh(1), before = { ...bot.tally }, placed = 0, nightHurt = 0, nightDowns = 0;
   function fresh(day: number): DayReport {
     return { day, ended: 0, reason: 'unfinished', gold: 0, goldGained: 0, xp: 0, lowHp: m.maxHp, lowMana: m.maxMana, hurt: 0, casts: 0, kills: 0, requests: [], notes: [] };
@@ -64,7 +67,8 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       else if (e.type === 'night-started') { nightHurt = bot.tally.hurt; nightDowns = bot.tally.downs; bot.note('the night begins'); }
       else if (e.type === 'wave-started') bot.note(`wave ${e.wave} (inn ${innHealth(w)?.hp})`);
       else if (e.type === 'night-ended') {
-        report.night = { result: e.result, innHp: e.innHp, innMax: DEFENSE.innHp, killed: e.killed, placed: w.defense.placed.length + 0, hurt: bot.tally.hurt - nightHurt, downs: bot.tally.downs - nightDowns };
+        report.night = { day: e.day, result: e.result, innHp: e.innHp, innMax: DEFENSE.innHp, killed: e.killed, placed, hurt: bot.tally.hurt - nightHurt, downs: bot.tally.downs - nightDowns };
+        report.nights.push(report.night);
         bot.note(`night ${e.result}: inn ${e.innHp}, killed ${e.killed}`);
       } else if (e.type === 'day-ended') {
         const t = bot.tally;
@@ -182,6 +186,46 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     return false;
   }
 
+  /** Hand Isolde her thorns if he has them; with `shop`, buy the last one or two first. */
+  function thorns(shop: boolean): void {
+    if (!open('isolde-thorns')) return;
+    const short = 3 - have('thorn');
+    if (short > 0 && short <= 2 && shop) atStore(() => buy('thorn', short));
+    if (have('thorn') >= 3) attempt('hand Isolde the thorns', () => !!bot.talk('isolde'));
+  }
+  /** Set down whatever defenses are in the bag: one by each gate, which is also what Old Fen asks for, and the rest along the two roads in. */
+  function setDefenses(): void {
+    const east = GATES.east, south = GATES.south;
+    const spots: Point[] = [{ x: east.x - 150, y: east.y }, { x: south.x, y: south.y - 150 }, { x: east.x - 400, y: east.y }, { x: south.x, y: south.y - 320 }, { x: INN_DOOR.x + 130, y: INN_DOOR.y + 60 }, { x: INN_DOOR.x - 60, y: INN_DOOR.y + 110 }];
+    for (const spot of spots) {
+      const ward = ['trap', 'ward', 'barrier'].find(id => have(id) > 0);
+      if (!ward) break;
+      attempt(`set a ${ward}`, () => place(ward, spot));
+    }
+  }
+  /** A defense day's evening and night: wait by the inn, then fight whoever is nearest its door. */
+  function night(): void {
+    bot.goTo('town', { x: INN_DOOR.x + 40, y: INN_DOOR.y + 70 }, 24);
+    while (!nightOn(w)) bot.step();
+    for (let n = 0; n < 60000 && nightOn(w); n++) {
+      // the night's own monsters, and any other that has come for him
+      const foes = bot.foes().filter(f => f.id.startsWith('night:') || dist(m, f) < 90).sort((a, b) => dist(INN_DOOR, a) - dist(INN_DOOR, b));
+      if (!foes.length || !alive(m)) {
+        // between waves: back to the door, a bite if he needs one
+        if (alive(m) && dist(m, INN_DOOR) > 110) { const p = bot.path(q => dist(q, INN_DOOR) <= 90); bot.step(p && p.length ? { x: Math.sign(p[Math.min(1, p.length - 1)].x - m.x), y: Math.sign(p[Math.min(1, p.length - 1)].y - m.y) } : {}); }
+        else if (alive(m) && m.hp <= 60 && (m.state === 'idle' || m.state === 'walk')) { const food = ['potion-red', 'stew', 'pie', 'bread', 'turnip'].find(i => have(i) > 0); if (food) bot.act({ kind: 'use', item: food }); else bot.step(); }
+        else bot.step();
+        continue;
+      }
+      // badly hurt, he eats before anything else: a knockout loses the night
+      if (m.hp <= 40 && (m.state === 'idle' || m.state === 'walk')) { const food = ['potion-red', 'stew', 'pie', 'bread', 'turnip'].find(i => have(i) > 0); if (food && bot.act({ kind: 'use', item: food })) continue; }
+      // one that is on him comes first (running from it while the others chew the door loses the night), then the one nearest the door
+      const onHim = foes.filter(f => w.monsters.brains[f.id]?.target === m.id && dist(m, f) < 130).sort((a, b) => dist(m, a) - dist(m, b));
+      bot.fightStep(onHim[0] ?? foes[0], SHOTS);
+    }
+    bot.wait(600);
+  }
+
   // --- the days ---------------------------------------------------------------------------------------------
 
   const days: Record<number, () => void> = {
@@ -211,59 +255,51 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     },
     3: () => {
       takeBoard();
+      attempt('hear Old Fen out', () => !!bot.talk('fen'));
       attempt('talk to Tobin', () => !!bot.talk('tobin'));
       if (open('tobin-beetles')) { const c = areaOf('town').props.find(p => p.id === 'cabbages')!; attempt('wash the beetles off', () => bot.castAt('town', { x: c.x, y: c.y + 4 }, WATER, 34)); }
       forest(true, EVENING_START);
-      if (open('isolde-thorns')) {
-        const short = 3 - have('thorn');
-        if (short > 0 && short <= 2 && !opts.lazy) atStore(() => buy('thorn', short));
-        if (have('thorn') >= 3) attempt('hand Isolde the thorns', () => !!bot.talk('isolde'));
-      }
+      // the first night is tomorrow: what the forest gave goes into defenses before it goes to Isolde
+      if (!opts.lazy) { chop(2, EVENING_START); make('trap', 1); make('barrier', 1); make('ward', 1); }
+      thorns(false);
       sleep();
     },
     4: () => {
-      if (!opts.lazy) atBench(() => { if (!bot.act({ kind: 'repair', repair: 'bench' })) note('could not afford the bench'); });
       takeBoard();
       if (open('isolde-forge')) for (let i = 0; i < 3 && open('isolde-forge'); i++) { bot.rest(10); attempt('heat the forge', () => bot.shootProp('town', 'forge', FIRE)); }
       if (open('maren-tree')) attempt('clear the tree', () => bot.shootActor('town', 'fallen-tree', FIRE));
-      if (open('isolde-thorns') && have('thorn') >= 3) bot.talk('isolde');
       if (!opts.lazy) {
-        atStore(() => { if (canBrew(w)) { buy('honey', 1); buy('salt', 1); } });
-        forest(false, EVENING_START);
-        brew(have('herb') >= 2 && have('honey') ? 'healing' : 'mana');
+        forest(false, 14 * 60);
+        make('trap', 2); make('barrier', 1); make('ward', 1);
+        setDefenses();
+        atStore(() => { while (w.progress.gold >= 8 && have('bread') < 2) buy('bread', 1); });
       }
-      sleep();
+      night();
     },
     5: () => {
-      if (!opts.lazy) { collect(); brew('mana'); }
-      attempt('hear Old Fen out', () => !!bot.talk('fen'));
+      if (!opts.lazy) atBench(() => { if (!bot.act({ kind: 'repair', repair: 'bench' })) note('could not afford the bench'); });
       attempt('talk to Wick', () => !!bot.talk('wick'));
       if (open('wick-cat')) { const c = areaOf('town').props.find(p => p.id === 'cat-roof')!; attempt('coax the cat down', () => bot.castAt('town', { x: c.x, y: c.y }, EARTH, 34)); }
-      if (!open('fen-wound')) bot.talk('fen');
+      attempt('talk to Old Fen', () => !!bot.talk('fen'));
       if (open('fen-wound')) attempt('mend Old Fen', () => { const fen = bot.villager('fen'); bot.rest(20); return !!fen && bot.walk(p => dist(p, fen) <= 30 && dist(p, fen) >= 12, { moving: true }) && bot.cast(HEAL); });
-      if (open('isolde-thorns') && have('thorn') < 3 && !opts.lazy) atStore(() => buy('thorn', 3 - have('thorn')));
-      if (open('isolde-thorns') && have('thorn') >= 3) bot.talk('isolde');
+      thorns(!opts.lazy);
+      if (!opts.lazy) atStore(() => { if (canBrew(w)) { buy('honey', 1); buy('salt', 1); } });
       forest(true, EVENING_START);
       if (!opts.lazy) chop(2, EVENING_START);
-      if (!opts.lazy) { make('ward', 1); make('trap', 1); make('barrier', 1); }
+      if (!opts.lazy) brew(have('herb') >= 2 && have('honey') ? 'healing' : 'mana');
+      thorns(false);
       sleep();
     },
     6: () => {
-      if (!opts.lazy) { collect(); brew(have('herb') >= 2 && have('honey') ? 'healing' : 'mana'); }
+      if (!opts.lazy) { collect(); brew(have('shroom') >= 2 && have('salt') ? 'mana' : 'healing'); }
       takeBoard();
+      thorns(!opts.lazy);
       if (!opts.lazy) {
         atStore(() => { buy('salt', 1); buy('honey', 1); });
         forest(false, 15 * 60);
         chop(4, 15 * 60 + 30);
         make('trap', 3); make('ward', 2); make('barrier', 2);
-        // one by each gate, which is also what Old Fen asked for, and the rest along the two roads in
-        const east = GATES.east, south = GATES.south;
-        const spots: Point[] = [{ x: east.x - 150, y: east.y }, { x: south.x, y: south.y - 150 }, { x: east.x - 400, y: east.y }, { x: south.x, y: south.y - 320 }, { x: INN_DOOR.x + 130, y: INN_DOOR.y + 60 }, { x: INN_DOOR.x - 60, y: INN_DOOR.y + 110 }];
-        for (const spot of spots) {
-          const ward = ['trap', 'ward', 'barrier'].find(id => have(id) > 0);
-          if (!ward) break;
-          attempt(`set a ${ward}`, () => place(ward, spot));
-        }
+        setDefenses();
       }
       sleep();
     },
@@ -272,24 +308,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
         collect();
         atStore(() => { while (w.progress.gold >= 18 && have('pie') < 3) buy('pie', 1); while (w.progress.gold >= 8 && have('bread') < 2) buy('bread', 1); });
       }
-      bot.goTo('town', { x: INN_DOOR.x + 40, y: INN_DOOR.y + 70 }, 24);
-      while (!nightOn(w)) bot.step();
-      // the night: whoever is nearest the inn's door first
-      for (let n = 0; n < 60000 && nightOn(w); n++) {
-        // the night's own monsters, and any other that has come for him
-        const foes = bot.foes().filter(f => f.id.startsWith('night:') || dist(m, f) < 90).sort((a, b) => dist(INN_DOOR, a) - dist(INN_DOOR, b));
-        if (!foes.length || !alive(m)) {
-          // between waves: back to the door, a bite if he needs one
-          if (alive(m) && dist(m, INN_DOOR) > 110) { const p = bot.path(q => dist(q, INN_DOOR) <= 90); bot.step(p && p.length ? { x: Math.sign(p[Math.min(1, p.length - 1)].x - m.x), y: Math.sign(p[Math.min(1, p.length - 1)].y - m.y) } : {}); }
-          else if (alive(m) && m.hp <= 60 && (m.state === 'idle' || m.state === 'walk')) { const food = ['potion-red', 'stew', 'pie', 'bread', 'turnip'].find(i => have(i) > 0); if (food) bot.act({ kind: 'use', item: food }); else bot.step(); }
-          else bot.step();
-          continue;
-        }
-        // one that is on him comes first (running from it while the others chew the door loses the night), then the one nearest the door
-        const onHim = foes.filter(f => w.monsters.brains[f.id]?.target === m.id && dist(m, f) < 130).sort((a, b) => dist(m, a) - dist(m, b));
-        bot.fightStep(onHim[0] ?? foes[0], SHOTS);
-      }
-      bot.wait(600);
+      night();
     },
   };
 
@@ -302,7 +321,6 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   for (const r of REQUESTS) if (!w.requests.byId[r.id] && !report.missed.includes(r.id) && r.day <= w.time.day) report.missed.push(r.id);
   report.spells = w.spells.known.length;
   report.hearts = VILLAGERS.reduce((n, v) => n + hearts(w, v.id), 0);
-  if (report.night) report.night.placed = placed;
   void unlocked;
   return report;
 }
