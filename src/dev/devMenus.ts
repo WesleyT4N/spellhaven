@@ -20,7 +20,7 @@ import { closeHint, dim, drawButtons, drawButtonText, menuInput, tappedOutside }
 import type { Overlay } from '../scenes/overlays/overlay';
 import type { PlayScene } from '../scenes/play';
 import { loadGame } from '../scenes/saving';
-import { label, panel, type Rect } from '../scenes/ui';
+import { iconCentred, label, panel, type Rect } from '../scenes/ui';
 import { dev } from './hook';
 import { jumpWorld, makeJumps, type Jump } from './jumps';
 
@@ -51,11 +51,17 @@ class Grid {
     if (ui.left && this.index - rows >= 0) this.index -= rows;
     return n ? menuInput(this, ui, this.rects()) : null;
   }
-  draw(c: Ctx): void { dim(c); panel(c, 'panel_parchment', this.box()); drawButtons(c, this.rects(), this.index); }
-  drawText(c: Ctx, title: string, labels: string[], foot: string): void {
+  /** `marked` buttons carry a moon at each end (the Jump menu's defense-night days). */
+  draw(c: Ctx, marked: boolean[] = []): void {
+    dim(c); panel(c, 'panel_parchment', this.box()); drawButtons(c, this.rects(), this.index);
+    this.rects().forEach((r, i) => { if (marked[i]) for (const x of [r.x + 13, r.x + r.w - 13]) iconCentred(c, 'icon_moon', x, r.y + r.h / 2); });
+  }
+  /** Marked buttons' words are red (cream when chosen, like any button). */
+  drawText(c: Ctx, title: string, labels: string[], foot: string, marked: boolean[] = []): void {
     const b = this.box();
     label(c, title, b.x + b.w / 2, b.y + 32, { size: 32, align: 'center' });
-    drawButtonText(c, this.rects(), labels, this.index);
+    drawButtonText(c, this.rects(), labels.map((l, i) => marked[i] ? '' : l), this.index);
+    this.rects().forEach((r, i) => { if (marked[i]) label(c, labels[i], r.x + r.w / 2, r.y + r.h / 2 + 5, { align: 'center', color: i === this.index ? 'cream' : 'hp' }); });
     label(c, foot, b.x + b.w / 2, b.y + b.h - 10, { align: 'center', color: 'text_muted', size: 14 });
   }
 }
@@ -77,10 +83,11 @@ export class JumpOverlay implements Overlay {
     this.go(jumpWorld(jumps[chosen]));
     return 'close';
   }
-  draw(c: Ctx): void { this.grid.draw(c); }
+  private marked(): boolean[] { return (jumps ?? []).map(j => j.night === true); }
+  draw(c: Ctx): void { this.grid.draw(c, this.marked()); }
   drawText(c: Ctx): void {
     const foot = !jumps ? 'The test player is playing the week...' : this.saved ? `Takes the place of the saved game. ${closeHint()}` : closeHint();
-    this.grid.drawText(c, 'Jump to', (jumps ?? []).map(j => j.label), foot);
+    this.grid.drawText(c, 'Jump to', (jumps ?? []).map(j => j.label), foot, this.marked());
   }
 }
 

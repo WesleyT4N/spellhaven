@@ -14,6 +14,8 @@ export interface Jump {
   id: string;
   /** What the menu calls it. */
   label: string;
+  /** A defense night comes on this point's day: the menu marks it. */
+  night?: true;
   /** The World at that point, as save text (game/save.ts). */
   save: string;
 }
@@ -24,16 +26,16 @@ const ARRIVED = 'tower';
 /** Play the week once and keep a save at each jump point, in the order they are reached. */
 export function makeJumps(seed = 1): Jump[] {
   const bot = new Bot(newGame(seed)), w = bot.world, jumps: Jump[] = [];
-  const keep = (id: string, label: string): void => { if (!jumps.some(j => j.id === id)) jumps.push({ id, label, save: saveText(w) }); };
+  const keep = (id: string, label: string): void => { if (!jumps.some(j => j.id === id)) jumps.push({ id, label, ...(isDefenseDay(w.time.day) ? { night: true as const } : {}), save: saveText(w) }); };
   let arrived = false, evening = 0;
   playWeek(bot, {
     watch: events => {
       if (!arrived && w.time.day === 1 && w.story.beat === ARRIVED) { arrived = true; keep('arrived', 'Day 1: arrival done'); }
-      for (const e of events) if (e.type === 'day-started') keep(`day-${e.day}`, `Day ${e.day}: morning`);
+      for (const e of events) if (e.type === 'day-started') keep(`day-${e.day}`, isDefenseDay(e.day) ? `Day ${e.day}: morning (raid)` : `Day ${e.day}: morning`);
       // the evening of a defense night, with the day's preparing done and the night still to come
       if (evening !== w.time.day && isDefenseDay(w.time.day) && w.time.minutes >= EVENING_START) {
         evening = w.time.day;
-        keep(`day-${w.time.day}-evening`, `Day ${w.time.day}: before the night`);
+        keep(`day-${w.time.day}-evening`, `Day ${w.time.day}: evening (raid)`);
       }
     },
   });

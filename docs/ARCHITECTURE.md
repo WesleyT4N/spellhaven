@@ -1448,6 +1448,8 @@ flowchart LR
 | `day-2` to `day-8` | Each `day-started`: the morning, at home |
 | `day-N-evening` | 6 PM of a defense day (day 7 in the first week), with the day's preparing done and the night still to come |
 
+
+A point whose day has a defense night (`isDefenseDay`) carries `night: true`. The menu draws its button with red words, "(raid)" after its name and a moon at each end, so the days that matter most for a playtest stand out.
 None of the points is a stored file, so they cannot go stale: each is a state the current rules produce. `vite build` runs `makeJumps()` for the dev build and packs the result in as the define `__JUMPS__` (see [Build and publish](#build-and-publish)). The dev server leaves it undefined, and the page plays the week itself the first time the menu opens, which takes about 2 seconds while the menu says so. `jumpWorld(jump)` turns a point back into a World with `loadSave`, a fresh one each call. A jumped game is played like any other and saves into the one save slot; when a save exists, the menu's foot says the jump takes its place.
 
 **Cheats.** `CHEATS` is a table of buttons, in the menu's order, each a label and what it does:

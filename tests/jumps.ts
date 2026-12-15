@@ -37,6 +37,8 @@ for (const j of jumps) {
     assert.equal(w.time.day, 1);
     assert.ok(w.story.guided && w.villagers.byId.maren.met, 'the arrival is behind him');
   }
+  assert.equal(j.night === true, isDefenseDay(w.time.day), `${j.id} is marked if its day has a defense night`);
+  assert.ok(j.label.length <= (j.night ? 24 : 30), `"${j.label}" fits its button`);
   assert.ok(w.mage.hp > 0, `${j.id}: he is on his feet`);
   // it plays on: ten seconds of standing still, and the save it makes then loads again
   for (let i = 0; i < 600; i++) stepWorld(w, { ...IDLE });
