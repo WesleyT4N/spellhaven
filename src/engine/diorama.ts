@@ -95,8 +95,11 @@ void main(){
   vec4 t = vMisc.x < 0.5 ? a : b;
   if (t.a < 0.04) discard;
   vec3 light = uAmbient + pointLights(vMap);
-  light = mix(light, max(light, vec3(1.0)) * 1.15, vMisc.z);
+  // vMisc.z: 0 to 1 shines by itself; below 0 is a wall turned from the light; above 1 is a window lit from inside
+  light = mix(light, max(light, vec3(1.0)) * 1.15, clamp(vMisc.z, 0.0, 1.0)) * (1.0 + min(vMisc.z, 0.0));
   vec3 col = t.rgb * light;
+  float lit = max(vMisc.z - 1.0, 0.0);
+  col += vec3(1.7, 1.05, 0.42) * lit * t.a * (0.3 + 0.7 * dot(t.rgb, vec3(0.3, 0.59, 0.11)));
   col = mix(col, uFog * t.a, smoothstep(64.0, 520.0, outside(vMap.xy)));
   o = vec4(col, t.a);
 }`;
@@ -451,6 +454,17 @@ export class Diorama {
     this.quadTo(this.shadows,
       [[x + up * lean, footY + up * reach, 0], [x + w + up * lean, footY + up * reach, 0], [x, footY, 0], [x + w, footY, 0]],
       [[u, v], [u + w, v], [u, v + up], [u + w, v + up]], atlas, [0, 0, 0, 0], 0, strength);
+  }
+
+  /**
+   * A flat piece of an atlas set anywhere on the stage: four corners (top left, top right, bottom left, bottom
+   * right), each [x, y, h] with its [u, v]. Walls and roofs are made of these. `glow` is as for a card; below 0
+   * darkens it (a wall turned from the light), above 1 lights it like a window. With `shadow` it throws one.
+   */
+  panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: { lean: number; reach: number } } = {}): void {
+    this.quadTo(this.cards, p, uv, atlas, [0, 0, 0, 0], o.glow ?? 0, 0);
+    const s = o.shadow;
+    if (s) this.quadTo(this.shadows, p.map(q => [q[0] + q[2] * s.lean, q[1] + q[2] * s.reach, 0]), uv, atlas, [0, 0, 0, 0], 0, 1);
   }
 
   /** A soft dark oval on the ground under something's feet. */

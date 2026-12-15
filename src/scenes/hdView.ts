@@ -12,6 +12,7 @@ import { cornerAt } from '../game/area';
 import { skyColour } from './day';
 import { lightAt } from './shadows';
 import { settings } from './settings';
+import type { BuildingShape } from './hdBuildings';
 
 /** The stage and whether it is in use. The player's choice is in the settings; `off` is the link's (#classic); without WebGL2 there is no stage and the game is drawn flat. */
 export const hd = { off: false, stage: null as Diorama | null, canvas: null as HTMLCanvasElement | null, layer: null as Ctx | null, drew: false };
@@ -142,18 +143,54 @@ export class HdView {
   /** A picture standing on the ground where `sprite(c, path, x, y)` would paint it, meeting the ground at `footY`. */
   sprite(path: string, x: number, y: number, footY: number, o: CardOpts = {}): void {
     if (!path) return;
-    let cell = this.fixedCells.get(path);
-    if (cell === undefined) {
-      const d = drawable(path);
-      if (!d) return;
-      const w = d.width + d.pad * 2, h = d.height + d.pad * 2;
-      cell = this.fixedShelves.take(w, h);
-      this.fixedCells.set(path, cell);
-      if (cell) { this.fixed.g.drawImage(d.img, cell.u, cell.v); this.fixedDirty = true; }
-    }
+    const cell = this.fixedCell(path);
     if (!cell) return;
     const pad = (cell.w - (drawable(path)?.width ?? cell.w)) / 2;
     this.place(0, cell, Math.round(x) - pad, Math.round(y) - pad, footY, cell, o);
+  }
+
+  private fixedCell(path: string): Cell | null {
+    let cell = this.fixedCells.get(path);
+    if (cell === undefined) {
+      const d = drawable(path);
+      if (!d) return null;
+      cell = this.fixedShelves.take(d.width + d.pad * 2, d.height + d.pad * 2);
+      this.fixedCells.set(path, cell);
+      if (cell) { this.fixed.g.drawImage(d.img, cell.u, cell.v); this.fixedDirty = true; }
+    }
+    return cell;
+  }
+
+  /**
+   * A building, folded into a shape from its one picture (hdBuildings.ts): the front wall stands at `footY`, the
+   * roof leans back over the ground behind it, and a strip of the wall goes round each corner as a side wall.
+   * `lit` (0 to 1) lights its windows from inside.
+   */
+  building(path: string, x: number, y: number, footY: number, s: BuildingShape, lit: number): void {
+    const cell = this.fixedCell(path), d = drawable(path);
+    if (!cell || !d) return;
+    const st = this.stage, pad = d.pad, X = Math.round(x), Y = Math.round(y), shadow = this.shadowK > 0 ? { lean: this.lean, reach: this.reach } : undefined;
+    const u0 = cell.u + pad, v0 = cell.v + pad, foot = footY - Y, wallH = foot - s.split, back = Math.min(s.depth, s.split), backH = wallH + s.split - back;
+    // the front wall, with whatever of the picture hangs below the ground line lying on the ground
+    st.card(0, cell.u, v0 + s.split, cell.w, cell.h - pad - s.split, X - pad, Y + s.split, footY);
+    if (shadow) st.shade(0, cell.u, v0 + s.split, cell.w, wallH, X - pad, Y + s.split, footY, this.lean, this.reach, 1);
+    // the roof, from the top of the wall back and up
+    const xl = X - pad, xr = X - pad + cell.w, top = cell.v;
+    st.panel(0, [[xl, footY - back, backH + pad], [xr, footY - back, backH + pad], [xl, footY, wallH], [xr, footY, wallH]],
+      [[cell.u, top], [cell.u + cell.w, top], [cell.u, v0 + s.split], [cell.u + cell.w, v0 + s.split]], { shadow });
+    // the side walls: the wall's own texture folded round the corner, in shade
+    const cx = X + d.width / 2, sideH = s.eave ?? wallH, sideBackH = s.eave ?? backH, vt = v0 + foot - sideH, vb = v0 + foot;
+    for (const dir of [-1, 1]) {
+      const wx = cx + dir * s.halfW, uc = u0 + d.width / 2 + dir * s.halfW, ub = uc - dir * s.side;
+      st.panel(0, [[wx, footY, sideH], [wx, footY - back, sideBackH], [wx, footY, 0], [wx, footY - back, 0]],
+        [[uc, vt], [ub, vt], [uc, vb], [ub, vb]], { glow: -0.3, shadow });
+    }
+    if (lit > 0.02) for (const [wx, wy, ww, wh] of s.windows) {
+      const h1 = foot - wy, h0 = foot - wy - wh, fy = footY + 0.8;
+      st.panel(0, [[X + wx, fy, h1], [X + wx + ww, fy, h1], [X + wx, fy, h0], [X + wx + ww, fy, h0]],
+        [[u0 + wx, v0 + wy], [u0 + wx + ww, v0 + wy], [u0 + wx, v0 + wy + wh], [u0 + wx + ww, v0 + wy + wh]], { glow: 1 + lit });
+      st.glow(X + wx + ww / 2, footY + 3, (h0 + h1) / 2, ww * 0.9, 0.5 * lit, 0.3 * lit, 0.1 * lit);
+    }
   }
 
   /** Whatever `draw` paints (in map pixels) inside `box`, as a card that meets the ground at `footY`. */

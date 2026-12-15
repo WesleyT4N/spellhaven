@@ -64,6 +64,7 @@ import { label } from './ui';
 import { TimberView } from './timberView';
 import { drawFx, fxFromEvents } from './worldFx';
 import { hdFor, HdView, nightOf } from './hdView';
+import { BUILDING_SHAPES } from './hdBuildings';
 
 /** How many steps the screen takes to come up from black after walking into another area. */
 const FADE_STEPS = 24;
@@ -449,6 +450,13 @@ export class PlayScene implements Scene {
     const flatProp = !throwsShadow(path);
     if (this.timber.busy(world, world.mage.area, p)) {
       v.drawn({ x: Math.round(p.x) - 128, y: Math.round(p.y) - 168, w: 256, h: 192 }, p.y, g => this.feel.actor(g, p, q => this.drawProp(q, p)), { shadow: true });
+      return;
+    }
+    const shape = BUILDING_SHAPES[path];
+    if (shape) {
+      v.building(path, p.x - p.foot.x, p.y - p.foot.y, p.y, shape, night);
+      // the light of its windows spills out in front
+      if (night > 0.05) v.light(p.x, p.y + 18, 24, 150, 1.2 * night, 0.85 * night, 0.42 * night);
       return;
     }
     const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
