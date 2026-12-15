@@ -4,7 +4,7 @@
 // note is handed back to the play scene, which presses it as part of the next step's intent.
 import { H, view, type Ctx } from '../../engine/gfx';
 import { ITEMS } from '../../game/data/items';
-import { REQUESTS, type RequestRow } from '../../game/data/requests';
+import { ALL_REQUESTS, type RequestRow } from '../../game/data/requests';
 import { villagerRow } from '../../game/data/villagers';
 import type { Reward } from '../../game/progress';
 import { boardRequests, lastDay, requestProgress, takenRequests } from '../../game/requests';
@@ -120,9 +120,12 @@ export class BoardOverlay implements Overlay {
 const LIST_W = 150, ROW_H = 18, LOG_H = 236;
 const ENDED: Record<string, string> = { done: 'Done', failed: 'Spoiled', expired: 'Ran out', closed: 'Closed' };
 
-/** What the log lists: the requests the mage has taken, then the ones that have ended, newest first. */
+/**
+ * What the log lists: the requests the mage has taken, then the ones that have ended, newest first. A daily job
+ * he never took is not listed: it came off the board without a word.
+ */
 export function logEntries(world: World): RequestRow[] {
-  const ended = REQUESTS.filter(r => { const st = world.requests.byId[r.id]; return st && st.status !== 'open'; })
+  const ended = ALL_REQUESTS.filter(r => { const st = world.requests.byId[r.id]; return st && st.status !== 'open' && (!r.daily || st.taken); })
     .sort((a, b) => world.requests.byId[b.id].ended - world.requests.byId[a.id].ended);
   return [...takenRequests(world), ...ended];
 }

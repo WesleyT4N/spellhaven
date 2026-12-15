@@ -6,7 +6,7 @@ import { AREAS } from '../src/game/areas';
 import { countItem } from '../src/game/bag';
 import { ITEMS } from '../src/game/data/items';
 import { MONSTERS } from '../src/game/data/monsters';
-import { REQUESTS, requestRow, type Goal } from '../src/game/data/requests';
+import { ALL_REQUESTS, DAILIES, DAILY, REQUESTS, requestRow, type Goal } from '../src/game/data/requests';
 import { SPELLS } from '../src/game/data/spells';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { TAGS } from '../src/game/effects';
@@ -14,8 +14,9 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import {
   boardRequests, handIn, lastDay, leaves, noteDeed, openRequests, propStage, requestProgress, takenRequests, villagerMark,
 } from '../src/game/requests';
-import { hearts } from '../src/game/villagers';
-import { newWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { hearts, HEART_POINTS } from '../src/game/villagers';
+import { loadSave, saveText } from '../src/game/save';
+import { newGame, newWorld, WORLD_VERSION, type World } from '../src/game/world';
 
 const status = (w: World, id: string) => w.requests.byId[id]?.status;
 /** A world on a given day with the monsters asleep and every rune unlocked, one step in so the day's requests are open. */
@@ -358,6 +359,101 @@ for (const [name, runes] of [['earth', 'rune 3'], ['wind', 'rune 4']] as const) 
   const w = worldOn(4, 'take maren-tree; tp 36 14.6; face n; rune 3; cast; wait 60');
   assert.deepEqual(JSON.parse(JSON.stringify(w)), w);
   assert.equal(w.version, WORLD_VERSION);
+}
+
+// --- the small daily jobs ------------------------------------------------------------------------------------------
+{
+  // the table: three kinds, from the board and from villagers, each paying a little gold, a little XP and part of a heart
+  assert.equal(new Set(ALL_REQUESTS.map(r => r.id)).size, REQUESTS.length + DAILIES.length, 'ids are unique across both tables');
+  const kinds = new Set(DAILIES.flatMap(r => leaves(r.goal).map(g => g.kind)));
+  assert.ok(kinds.has('items') && kinds.has('defeat') && kinds.has('tag'), 'fetching, hunting and spell chores');
+  for (const source of ['board', 'talk'] as const) assert.ok(DAILIES.some(r => r.source === source), `some come from ${source}`);
+  for (const r of DAILIES) {
+    assert.ok(r.daily && r.id.startsWith('daily-') && r.openDays === 1, `${r.id}: a job for one day`);
+    assert.ok(VILLAGERS.some(v => v.id === r.from) && AREAS[r.area]);
+    const gold = r.reward.gold ?? 0;
+    assert.ok(gold >= 8 && gold <= 15 && r.reward.xp === DAILY.xp && r.hearts > 0 && r.hearts < 1, `${r.id}: pays a little gold and part of a heart`);
+    assert.ok(r.title.length <= 24 && r.text.length <= 110, `${r.id}: the title and note fit the board`);
+    for (const line of [r.ask, r.remind, r.thanks]) assert.ok(line.length <= 150, `${r.id}: "${line}" fits the talk box`);
+    if (r.waitsFor) assert.ok(REQUESTS.some(q => q.id === r.waitsFor), `${r.id}: waits for a request of the week`);
+    for (const g of leaves(r.goal)) {
+      if (g.kind === 'items') assert.ok(ITEMS.some(i => i.id === g.item));
+      if (g.kind === 'defeat') assert.ok(MONSTERS.some(m => m.id === g.monster) && AREAS[r.area].spawns.filter(sp => sp.monster === g.monster).length >= (g.count ?? 1), `${r.id}: enough ${g.monster}s live there`);
+      if (g.kind === 'tag' && g.target.kind === 'prop') assert.ok(AREAS[r.area].props.some(p => p.id === (g.target as { id: string }).id), `${r.id}: its prop is on the map`);
+    }
+  }
+}
+const openDailies = (w: World): string[] => openRequests(w).filter(r => r.daily).map(r => r.id);
+{
+  // a plain world has none; a new game has one on the board and one a villager asks for, each morning from day 2
+  const plain = newWorld(3);
+  play(plain, 'day 3; wait 1');
+  assert.deepEqual(openDailies(plain), [], 'no daily jobs unless the world has them');
+  const w = newGame(3);
+  assert.equal(w.requests.dailyJobs, true);
+  w.story.guided = false; // the story holds nothing here: this is about the mornings
+  play(w, 'calm; wait 1');
+  assert.deepEqual(openDailies(w), [], 'none on the day of arrival');
+  const seen = new Set<string>();
+  let last: string[] = [];
+  for (let day = 2; day <= 7; day++) {
+    const morning = play(w, 'day 1; wait 1');
+    const jobs = openDailies(w).map(id => requestRow(id)!);
+    assert.equal(jobs.filter(r => r.source === 'board').length, 1, `day ${day}: one on the board`);
+    assert.equal(jobs.filter(r => r.source === 'talk').length, 1, `day ${day}: one a villager asks for`);
+    for (const r of jobs) {
+      assert.ok(has(morning, 'request-opened', r.id));
+      assert.ok(!last.includes(r.id), `day ${day}: ${r.id} was not also yesterday's`);
+      if (r.waitsFor) assert.notEqual(status(w, r.waitsFor), 'open', `${r.id} waits for ${r.waitsFor}`);
+      if (r.waitsFor) assert.notEqual(status(w, r.waitsFor), undefined);
+      seen.add(r.id);
+    }
+    assert.ok(boardRequests(w).some(r => r.daily), 'the board shows its job');
+    // yesterday's untaken jobs came off without a word
+    for (const id of last) { assert.equal(status(w, id), 'expired'); assert.ok(!has(morning, 'request-failed', id)); }
+    last = jobs.map(r => r.id);
+  }
+  assert.ok(seen.size >= 5, `the jobs vary over a week (${[...seen]})`);
+}
+{
+  // a spell chore with its own prop: Tobin's trough is empty while he asks, and water fills it
+  const w = worldOn(2);
+  w.requests.dailyJobs = true;
+  const row = requestRow('daily-trough')!;
+  assert.equal(propStage(w, 'town', 'trough'), 0, 'full on an ordinary day');
+  // open it by hand: which jobs come up is the morning's pick
+  w.requests.byId[row.id] = { status: 'open', opened: w.time.day, ended: 0, taken: false, thanked: false, counts: leaves(row.goal).map(() => 0) };
+  w.areas.town.props.trough = { stage: 1 };
+  const gold = w.progress.gold, xp = w.progress.xp, friends = w.villagers.byId.tobin.friendship;
+  const done = play(w, 'tp 20.2 23.7; face n; rune 2; cast; wait 80');
+  assert.ok(has(done, 'request-done', row.id), 'water on the trough fills it');
+  assert.equal(propStage(w, 'town', 'trough'), 0);
+  assert.equal(w.progress.gold, gold + row.reward.gold!);
+  assert.ok(w.progress.xp >= xp + DAILY.xp);
+  assert.equal(w.villagers.byId.tobin.friendship, friends + DAILY.hearts * HEART_POINTS, 'part of a heart');
+  assert.equal(hearts(w, 'tobin'), 0);
+  // and the washing line by the inn dries in a wind
+  const wash = requestRow('daily-washing')!;
+  w.requests.byId[wash.id] = { status: 'open', opened: w.time.day, ended: 0, taken: false, thanked: false, counts: [0] };
+  w.areas.town.props.washing = { stage: 1 };
+  assert.ok(has(play(w, 'tp 17.6 10.4; face n; rune 4; cast; wait 80'), 'request-done', wash.id), 'wind dries the washing');
+  assert.equal(propStage(w, 'town', 'washing'), 0);
+  // a taken job that is not done by morning runs out like any request; the save keeps all of it
+  const fish = requestRow('daily-fish')!;
+  w.requests.byId[fish.id] = { status: 'open', opened: w.time.day, ended: 0, taken: true, thanked: false, counts: [0] };
+  const back = loadSave(saveText(w))!;
+  assert.deepEqual(back.requests, w.requests);
+  assert.ok(has(play(w, 'day 1; wait 1'), 'request-failed', fish.id));
+}
+{
+  // a save from before the daily jobs gets them only if it is a guided game
+  const before = (w: World): string => {
+    const save = JSON.parse(saveText(w));
+    save.version = save.world.version = 9; delete save.world.requests.dailyJobs;
+    return JSON.stringify(save);
+  };
+  assert.equal(loadSave(before(newGame(2)))!.requests.dailyJobs, true);
+  assert.equal(loadSave(before(newWorld(2)))!.requests.dailyJobs, false);
 }
 
 console.log('requests: ok');

@@ -15,7 +15,7 @@ COLOURS = {
 BOARD = (243, 207, 160, 255)
 BOARD_EDGE = (168, 100, 47, 255)
 # the board's face in blank.png (after the 1px outline is added): left, top, right, bottom, edges included
-FACE = (12, 13, 33, 30)
+FACE = (13, 18, 36, 31)
 
 ICONS = {
     'inn': [  # a mug of ale

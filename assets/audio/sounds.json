@@ -42,6 +42,7 @@
   "ui-confirm": { "file": "audio/sfx/ui-select.mp3", "volume": 0.5, "rate": 1.2 },
   "bell": { "file": "audio/sfx/bell.mp3", "volume": 0.7 },
   "wave-horn": { "file": "audio/sfx/wave-horn.mp3", "volume": 0.7 },
+  "omen": { "file": "audio/sfx/omen.mp3", "volume": 0.7 },
   "night-won": { "file": "audio/sfx/night-won.mp3", "volume": 0.8 },
   "night-lost": { "file": "audio/sfx/night-lost.mp3", "volume": 0.8 },
   "barrier-rise": { "file": "audio/sfx/barrier-rise.mp3", "volume": 0.7 },

@@ -10,7 +10,7 @@ import { itemRow } from '../src/game/data/items';
 import { MONSTERS } from '../src/game/data/monsters';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS, wardRow } from '../src/game/data/wards';
-import { GATES, WAVE_COUNT, WAVES } from '../src/game/data/waves';
+import { FIRST_NIGHT, GATES, waveCount, WAVES, wavesOf } from '../src/game/data/waves';
 import { crosses, DEFENSE, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, marchOn, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { isDown } from '../src/game/hitFeel';
@@ -18,7 +18,7 @@ import { IDLE } from '../src/game/intent';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { unlocked } from '../src/game/progress';
 import { loadSave, saveText } from '../src/game/save';
-import { DAY_END, EVENING_START, HOME_AREA, NIGHT_START } from '../src/game/time';
+import { canRest, DAY_END, EVENING_START, HOME_AREA, NIGHT_START } from '../src/game/time';
 import { hearts, villagerAlive } from '../src/game/villagers';
 import { newWorld, stepWorld, type World } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
@@ -27,7 +27,7 @@ import { BagOverlay } from '../src/scenes/overlays/bag';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string, seed = 3): World => { const w = newWorld(seed); play(w, script); return w; };
 /** Everything a defense could cost, some of each defense ready made, and day 5 so they are unlocked. */
-const STOCKED = 'calm; day 4; give thorn 12; give firewood 12; give shroom 12; give salt 12; give herb 12; give trap 6; give ward 12; give barrier 6; wait 1';
+const STOCKED = 'calm; day 4; give thorn 12; give firewood 12; give shroom 12; give ore 12; give salt 12; give herb 12; give trap 6; give ward 12; give barrier 6; wait 1';
 /** A clear patch of the square's south end, facing south. */
 const ON_SQUARE = 'tp 24 17.5; face s';
 const nightMonsters = (w: World): Actor[] => w.areas.town.actors.filter(a => a.id.startsWith('night:'));
@@ -56,24 +56,32 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
     assert.ok(canStand(town, g.x, g.y, { halfW: 9, halfD: 4 }), `a monster can stand at the ${id} gate`);
     assert.ok(Number.isFinite(distToInn(w, g.x, g.y)), `there is a way from the ${id} gate to the inn`);
   }
-  let last = 0;
-  for (const row of WAVES) {
-    assert.ok(MONSTERS.some(m => m.id === row.monster) && GATES[row.gate] && row.count > 0);
-    assert.ok(row.at >= last, 'waves are listed in the order they arrive');
-    last = row.at;
-    assert.ok(DEFENSE.start + row.at < DEFENSE.end - 30, 'every group arrives with time left to fight it');
+  // both tables: the small first night (day 4) and every night after it
+  assert.equal(wavesOf(4), FIRST_NIGHT);
+  assert.equal(wavesOf(7), WAVES);
+  assert.equal(wavesOf(10), WAVES);
+  for (const [day, rows] of [[4, FIRST_NIGHT], [7, WAVES]] as const) {
+    let last = 0;
+    for (const row of rows) {
+      assert.ok(MONSTERS.some(m => m.id === row.monster) && GATES[row.gate] && row.count > 0);
+      assert.ok(row.at >= last, 'waves are listed in the order they arrive');
+      last = row.at;
+      assert.ok(DEFENSE.start + row.at < DEFENSE.end - 30, 'every group arrives with time left to fight it');
+    }
+    assert.deepEqual([...new Set(rows.map(r => r.wave))], Array.from({ length: waveCount(day) }, (_, i) => i + 1));
+    // every monster of the forest comes on each night; the beach's Shell Crab keeps to the beach
+    for (const m of MONSTERS) assert.equal(rows.some(r => r.monster === m.id), !m.shell, `${m.name} on the night of day ${day}`);
   }
-  assert.deepEqual([...new Set(WAVES.map(r => r.wave))], Array.from({ length: WAVE_COUNT }, (_, i) => i + 1));
-  // every monster of the forest comes on the night; the beach's Shell Crab keeps to the beach
-  for (const m of MONSTERS) assert.equal(WAVES.some(r => r.monster === m.id), !m.shell, `${m.name} on the night`);
+  const count = (rows: typeof WAVES): number => rows.reduce((n, r) => n + r.count, 0);
+  assert.ok(count(FIRST_NIGHT) < count(WAVES) / 2, 'the first night is much the smaller');
 }
 
-// ---- unlocking: day 5 opens the defenses
+// ---- unlocking: day 3 (the day before the first night) opens the defenses
 {
-  const w = fresh('calm; day 3; give thorn 5; give firewood 5; wait 2');
-  assert.ok(!unlocked(w, DEFENSES_UNLOCK));
+  const w = fresh('calm; day 1; give thorn 5; give firewood 5; wait 2');
+  assert.ok(w.time.day === 2 && !unlocked(w, DEFENSES_UNLOCK));
   assert.deepEqual(refusals(play(w, `${ON_SQUARE}; place trap`)), ['place:locked']);
-  const events = play(w, 'day 1; wait 1');
+  let events = play(w, 'day 1; wait 1');
   assert.ok(unlocked(w, DEFENSES_UNLOCK) && eventsOf(events, 'defenses-unlocked').length === 1);
   assert.equal(eventsOf(play(w, 'wait 5'), 'defenses-unlocked').length, 0, 'once');
 }
@@ -110,7 +118,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
 
 // ---- making: the materials become the item, which goes in the pack and onto the hotbar
 {
-  const w = fresh('calm; day 3; give thorn 5; give firewood 5; wait 2');
+  const w = fresh('calm; day 1; give thorn 5; give firewood 5; wait 2');
   assert.deepEqual(refusals(play(w, 'make trap')), ['make:locked']);
   play(w, 'day 1; wait 1');
   const events = play(w, 'make trap; wait 1');
@@ -411,7 +419,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.deepEqual(b, a);
 }
 
-// ---- the bag's Craft tab: there from day 5, C switches to it, pick one and making it is asked for; it says why not
+// ---- the bag's Craft tab: there from day 3, C switches to it, pick one and making it is asked for; it says why not
 {
   const w = fresh(`${STOCKED}; ${ON_SQUARE}`);
   const asked: unknown[] = [];
@@ -436,6 +444,53 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.ok(!early.canCraft() && early.tab === 'pack');
   early.update({ ...NO_UI, tab: true });
   assert.equal(early.tab, 'pack');
+}
+
+// ---- the signs of the night: a page on waking, the scout the first time he is in town, the gate again at the bell; each once, kept by a save
+{
+  const omens = (events: GameEvent[]): string[] => eventsOf(events, 'night-omen').map(e => `${e.omen}:${e.night}`);
+  const w = fresh('calm; day 2; area tower; wait 1');
+  assert.deepEqual(omens(play(w, 'wait 30')), [], 'day 3 is no defense day');
+  assert.deepEqual(omens(play(w, 'day 1; wait 1')), ['morning:1'], 'day 4 is the first night\'s');
+  assert.deepEqual(omens(play(w, 'wait 30')), [], 'nothing more while he is at home');
+  assert.deepEqual(omens(play(w, 'area town; wait 2')), ['scout:1']);
+  assert.deepEqual(omens(play(w, 'wait 30; area forest; wait 2; area town; wait 2')), [], 'once');
+  const saved = loadSave(saveText(w))!;
+  assert.deepEqual(saved.defense.omens, { day: 4, shown: ['morning', 'scout'] });
+  assert.deepEqual(omens(play(saved, 'wait 5')), [], 'a loaded game does not show them again');
+  assert.deepEqual(omens(play(w, 'clock 17:59; wait 70')), ['dusk:1'], 'as the bell rings');
+  assert.deepEqual(omens(play(w, 'wait 200')), []);
+  // away from the town at the bell, there is no gate to look at
+  const away = fresh('calm; day 6; area forest; wait 2; clock 17:59; wait 70');
+  assert.deepEqual(away.defense.omens, { day: 7, shown: ['morning'] });
+  assert.deepEqual(omens(play(away, 'area town; wait 2')), ['dusk:2'], 'the scout\'s moment is past: it is the gate at dusk he sees');
+  // a save from before the signs existed is given the slot
+  const old = JSON.parse(saveText(w)) as { world: { defense: { omens?: unknown } } };
+  delete old.world.defense.omens;
+  assert.deepEqual(loadSave(JSON.stringify(old))!.defense.omens, { day: 0, shown: [] });
+}
+
+// ---- a rest until dusk: on a defense day the bed will not take him for the night, but he can lie down until the bell
+{
+  const TO_BED = 'area tower; tp 5.6 5.4; face e';
+  const w = fresh(`calm; day 3; wait 1; mana 10; ${TO_BED}`);
+  assert.ok(canRest(w));
+  w.mage.hp = 40;
+  const events = steps(w, 0);
+  events.push(...stepWorld(w, { ...IDLE, rest: true }));
+  assert.deepEqual(eventsOf(events, 'rested').map(e => [e.from, e.minutes]), [[360, EVENING_START]]);
+  assert.deepEqual([w.time.day, w.time.minutes, w.mage.hp, w.mage.mana], [4, EVENING_START, w.mage.maxHp, w.mage.maxMana], 'the same day, at six, rested');
+  assert.equal(eventsOf(events, 'day-ended').length, 0);
+  assert.ok(!canRest(w), 'not twice: it is evening');
+  assert.equal(eventsOf(stepWorld(w, { ...IDLE, rest: true }), 'rested').length, 0);
+  assert.equal(eventsOf(events, 'bell-rang').length, 1, 'and the bell rings as he gets up');
+  // not on an ordinary day, and not away from the bed
+  const plain = fresh(`calm; day 2; wait 1; ${TO_BED}`);
+  assert.ok(!canRest(plain));
+  assert.equal(eventsOf(stepWorld(plain, { ...IDLE, rest: true }), 'rested').length, 0);
+  const far = fresh('calm; day 3; wait 1; area town');
+  assert.ok(!canRest(far));
+  assert.equal(far.time.minutes, eventsOf(stepWorld(far, { ...IDLE, rest: true }), 'rested').length + far.time.minutes);
 }
 
 console.log('defense ok');

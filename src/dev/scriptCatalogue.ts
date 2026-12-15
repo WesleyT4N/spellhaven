@@ -3,7 +3,7 @@
 // it. The tests check script/script.json against this list (tests/script.ts), scripts/scriptsync.ts sends it to
 // the script editor page with the words, and checkScript() is what both use to say what is wrong with a script.
 import { INTRO, DAYS, LINES, CARDS, NAME_MAX, NAME_MIN } from '../game/data/story';
-import { REQUESTS } from '../game/data/requests';
+import { ALL_REQUESTS } from '../game/data/requests';
 import { SPELLS } from '../game/data/spells';
 import { VILLAGERS, villagerRow } from '../game/data/villagers';
 
@@ -34,13 +34,19 @@ const STORY: Record<keyof typeof LINES, { who: string; group: string; label: str
   square: { who: 'maren', group: 'The arrival', label: 'Maren in the square', note: 'When she and the mage reach the square.' },
   wickLeads: { who: 'wick', group: 'The arrival', label: 'Wick offers to lead', note: 'Added after his thanks for the lantern. He then runs ahead up the lane.' },
   lane: { who: 'wick', group: 'The arrival', label: 'Wick at the end of the lane', note: 'Where he stops, by the sign for the tower.' },
-  fenWarning: { who: 'fen', group: 'Later days', label: 'Fen warns of the seventh night', note: 'Day 5, when the defenses unlock.' },
+  fenWarning: { who: 'fen', group: 'Later days', label: 'Fen warns of the first night', note: 'Day 3, the day before the first defense night, when the defenses unlock. A night comes every third day.' },
 };
 /** The villager who says one of the story's speeches (a key of LINES), by id. */
 export const storySpeaker = (key: string): string | undefined => (STORY as Record<string, { who: string } | undefined>)[key]?.who;
 const CARD_NOTES: Record<string, { label: string; note: string }> = {
   opening: { label: 'Opening card', note: 'Shown over black as a new game starts, one line fading in after another.' },
   home: { label: 'First time in the tower', note: 'Shown over the tower room the first time the mage steps inside.' },
+  'omen-first': { label: 'Morning of the first night', note: 'Day 4, as the mage wakes: the first sign that monsters come tonight.' },
+  omen: { label: 'Morning of a later night', note: 'Day 7 and every third day after, as the mage wakes.' },
+  'scout-first': { label: 'The scout at the east gate, first night', note: 'Day 4, the first time the mage walks into town: the view slides to the east gate, where one Bramble Imp is watching. These lines show under it, one at a time.' },
+  scout: { label: 'The scout at the east gate, later nights', note: 'The same look at the gate on day 7 and after. This time there are more of them.' },
+  'dusk-first': { label: 'Dusk at the east gate, first night', note: 'Day 4 as the inn bell rings at 6 PM: the view slides to the east gate, where shapes wait in the trees. These lines show under it.' },
+  dusk: { label: 'Dusk at the east gate, later nights', note: 'The same at 6 PM on day 7 and after.' },
 };
 
 const TALK = 150, SPEECH = 190, TOWN = '{town}';
@@ -60,7 +66,11 @@ export function scriptCatalogue(): ScriptEntry[] {
     add({ id: `story.${key}`, section: 'Story', group: s.group, label: s.label, who: nameOf(s.who), note: `${s.note} Each line is one page of the talk box.`, max: SPEECH, most: 4, tokens: [TOWN] });
   }
   const beats = [...INTRO.map(b => ({ b, group: 'Goals: the arrival' })), ...Object.entries(DAYS).flatMap(([day, rows]) => rows.map(b => ({ b, group: `Goals: day ${day}` })))];
+  const seen = new Set<string>();
   for (const { b, group } of beats) {
+    // a goal that comes round again (set a defense, the night itself) is one entry, filed under its first day
+    if (seen.has(b.id)) continue;
+    seen.add(b.id);
     const keys = ['[interact]', '[cast]', '[rune0]', '[rune1]', '[rune2]', '[rune3]', '[craft]', '[bag]', '[requests]', '[grimoire]', '[dodge]', '[lock]'];
     add({ id: `beat.${b.id}.goal`, section: 'Story', group, label: `Goal "${b.id}"`, note: 'The line at the top of the screen while this is the thing to do.', max: 40, tokens: b.id === 'meet' ? ['{n}', '{of}'] : [] });
     add({ id: `beat.${b.id}.hint`, section: 'Story', group, label: `Goal "${b.id}": how`, note: 'A smaller line under the goal. Leave it empty for none. A word in square brackets becomes the key for that action.', max: 44, min: 0, tokens: keys });
@@ -81,11 +91,12 @@ export function scriptCatalogue(): ScriptEntry[] {
   }
 
   // --- requests
-  for (const r of REQUESTS) {
+  for (const r of ALL_REQUESTS) {
     const who = nameOf(r.from), how = r.source === 'board' ? 'pinned on the request board' : `asked by talking to ${who}`;
-    const section = 'Requests', group = `Day ${r.day}: ${r.title}`;
+    // a daily job is one of the small ones the villagers post fresh each morning: it has no day of its own
+    const section = r.daily ? 'Daily jobs' : 'Requests', group = r.daily ? `${who}: ${r.title}` : `Day ${r.day}: ${r.title}`;
     add({ id: `request.${r.id}.title`, section, group, label: 'Title', note: 'A few words for the board, the log and the tracker on screen.', max: 24 });
-    add({ id: `request.${r.id}.note`, section, group, label: r.source === 'board' ? 'Note on the board' : 'Entry in the log', note: `Opens on day ${r.day}, ${how}. ${r.source === 'board' ? 'Written by the villager, so it ends with their name.' : 'Written about the villager.'}`, max: 110 });
+    add({ id: `request.${r.id}.note`, section, group, label: r.source === 'board' ? 'Note on the board' : 'Entry in the log', note: `${r.daily ? 'A small daily job that may come up on any morning from day 2' : `Opens on day ${r.day}`}, ${how}. ${r.source === 'board' ? 'Written by the villager, so it ends with their name.' : 'Written about the villager.'}`, max: 110 });
     add({ id: `request.${r.id}.ask`, section, group, label: 'Asking', who, note: r.source === 'talk' ? 'What they say to offer it.' : 'What they say if the mage talks to them before taking the note.', max: TALK, tokens: [TOWN] });
     add({ id: `request.${r.id}.remind`, section, group, label: 'Reminder', who, note: 'What they say while it is open and not yet done. A good place for a nudge toward a way to solve it.', max: TALK, tokens: [TOWN] });
     add({ id: `request.${r.id}.thanks`, section, group, label: 'Thanks', who, note: 'What they say once it is done.', max: TALK, tokens: [TOWN] });

@@ -55,7 +55,7 @@ for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
 forest.props = [
   ...trees,
   // the way back to town
-  at('sign-town', 'sign', 2.5, 10.4, 32, 48, 44, { halfW: 4, up: 4, down: 1 }),
+  at('sign-town', 'sign', 2.5, 10.4, 32, 52, 50, { halfW: 4, up: 4, down: 1 }),
   // the west glade
   oak('glade-oak', 8, 8.5), stump(1, 13.5, 8), bush(1, 6.5, 15.5), rock(1, 14, 16),
   plant('herb-1', 'herb-patch', 7, 10), plant('herb-2', 'herb-patch', 9.5, 14.5), plant('herb-3', 'herb-patch', 14, 9.5),
@@ -87,6 +87,11 @@ forest.spawns = [
   { id: 'far-2', x: 35 * TILE, y: 13 * TILE, monster: 'capling', returns: true },
   { id: 'far-3', x: 31.5 * TILE, y: 13.5 * TILE, monster: 'lantern-shade', returns: true },
   { id: 'grove-1', x: 16 * TILE, y: 19.5 * TILE, monster: 'bramble-imp', returns: true },
+  // a livelier forest: one more of each in the clearings nearer the town, and a second Shade in the far south
+  { id: 'north-1', x: 22 * TILE, y: 6 * TILE, monster: 'bramble-imp', returns: true },
+  { id: 'west-1', x: 9 * TILE, y: 6 * TILE, monster: 'capling', returns: true },
+  { id: 'grove-2', x: 9 * TILE, y: 20 * TILE, monster: 'capling', returns: true },
+  { id: 'far-4', x: 32.5 * TILE, y: 15.5 * TILE, monster: 'lantern-shade', returns: true },
 ];
 
 /** On the path, just inside the forest. */

@@ -42,8 +42,13 @@ export const STEPS_PER_MINUTE = 63;
 /** A full day in real seconds. */
 export const DAY_SECONDS = (DAY_END - DAY_START) * STEPS_PER_MINUTE / STEP_HZ;
 
-/** Decided: the MVP is one week, and its defense night is the seventh day. */
-export const WEEK_DAYS = 7, DEFENSE_DAY = 7;
+/** Decided: the MVP is one week. */
+export const WEEK_DAYS = 7;
+/**
+ * Decided: a defense night comes every third day. The first is day 4 (day 1 is only the afternoon he arrives, so
+ * three whole days pass before it), then day 7, which closes the first week, and so on.
+ */
+export const DEFENSE_EVERY = 3, FIRST_DEFENSE_DAY = 4;
 /** Where the mage wakes: the tower's room, at the spot the area starts him. */
 export const HOME_AREA = 'tower';
 /** The prop `use` that counts as a bed: the one in the tower's room. */
@@ -57,9 +62,14 @@ export const phaseOf = (minutes: number): Phase => minutes >= NIGHT_START ? 'nig
 export const dayOfWeek = (day: number): number => (day - 1) % WEEK_DAYS + 1;
 /** Which week a day is in, from 1. */
 export const weekOf = (day: number): number => Math.floor((day - 1) / WEEK_DAYS) + 1;
-export const isDefenseDay = (day: number): boolean => dayOfWeek(day) === DEFENSE_DAY;
+export const isDefenseDay = (day: number): boolean => day >= FIRST_DEFENSE_DAY && (day - FIRST_DEFENSE_DAY) % DEFENSE_EVERY === 0;
 /** Days until the next defense night; 0 on the day itself. */
-export const daysToDefense = (day: number): number => DEFENSE_DAY - dayOfWeek(day);
+export const daysToDefense = (day: number): number =>
+  day <= FIRST_DEFENSE_DAY ? FIRST_DEFENSE_DAY - day : (DEFENSE_EVERY - (day - FIRST_DEFENSE_DAY) % DEFENSE_EVERY) % DEFENSE_EVERY;
+/** Which defense night a defense day's is, from 1. */
+export const nightNumber = (day: number): number => Math.floor((day - FIRST_DEFENSE_DAY) / DEFENSE_EVERY) + 1;
+/** The defense night that closes a week: the week's page follows it. */
+export const closesWeek = (day: number): boolean => isDefenseDay(day) && dayOfWeek(day) === WEEK_DAYS;
 
 /** "6:00 AM". `every` rounds down to that many minutes (the HUD shows ten-minute steps). */
 export function clockText(minutes: number, every = 1): string {
@@ -79,11 +89,23 @@ export function nearBed(world: World): boolean {
   });
 }
 
+/** Can he lie down until dusk? Only by the bed, on a day whose night is still to come, before the evening. */
+export const canRest = (world: World): boolean =>
+  nearBed(world) && nightAhead(world) && world.time.minutes < EVENING_START && world.mage.hp > 0;
+
 /** Called once per step by stepWorld, before every other system. */
 export function stepTime(world: World, intent: Intent, events: GameEvent[]): void {
   const t = world.time;
   // no sleeping through a defense night: the bed says no until the night is over (defense.ts ends that day itself)
   if (intent.sleep && nearBed(world) && !nightAhead(world)) { endDay(world, events, 'slept'); return; }
+  // on such a day he can lie down until dusk instead: the clock jumps to the evening and he gets up rested
+  if (intent.rest && canRest(world)) {
+    const m = world.mage, from = t.minutes;
+    t.minutes = EVENING_START; t.tick = 0;
+    m.hp = m.maxHp; m.mana = m.maxMana;
+    events.push({ type: 'rested', from, minutes: t.minutes });
+    return;
+  }
   if (++t.tick < STEPS_PER_MINUTE) return;
   t.tick = 0;
   t.minutes++;

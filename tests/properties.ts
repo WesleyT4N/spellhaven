@@ -24,7 +24,7 @@ import { STORE_USE, storeOpen } from '../src/game/store';
 import { gameMinutes } from '../src/game/tower';
 import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
-import { REQUESTS, requestRow } from '../src/game/data/requests';
+import { ALL_REQUESTS, requestRow } from '../src/game/data/requests';
 import { RUNES, SECOND_SLOT, SLOT_XP } from '../src/game/data/runes';
 import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
 import { landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
@@ -965,13 +965,13 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
 /** Spots a request is solved from: in front of each thing a request is about and each villager, and by the board. */
 const requestSpots = [
   [18, 15.15, 'east'], [6.5, 22.35, 'north'], [5, 22.6, 'north'], [18.6, 12.7, 'north'], [10, 25.1, 'north'], [32.2, 11.5, 'north'], [36, 14.6, 'north'],
-  [24.1, 11.9, 'north'], [20.1, 17.1, 'north'], [7.5, 23.1, 'north'], [21.3, 13, 'north'], [25.4, 13.8, 'north'], [34.66, 10.66, 'north'], [26.7, 12.7, 'north'],
+  [17.6, 10.4, 'north'], [20.2, 23.7, 'north'], [24.1, 11.9, 'north'], [20.1, 17.1, 'north'], [7.5, 23.1, 'north'], [21.3, 13, 'north'], [25.4, 13.8, 'north'], [34.66, 10.66, 'north'], [26.7, 12.7, 'north'],
 ] as const;
 const requestOp = fc.oneof(
   { weight: 9, arbitrary: fc.record({ kind: fc.constant('cast' as const), spot: fc.nat(requestSpots.length - 1), runes: fc.array(runeIndexOf(), { minLength: 1, maxLength: 2 }) }) },
   { weight: 4, arbitrary: fc.record({ kind: fc.constant('talk' as const), spot: fc.nat(requestSpots.length - 1) }) },
-  { weight: 2, arbitrary: fc.record({ kind: fc.constant('take' as const), id: fc.constantFrom(...REQUESTS.map(r => r.id), 'no-such-request') }) },
-  { weight: 2, arbitrary: fc.record({ kind: fc.constant('give' as const), item: fc.constantFrom('firewood', 'thorn', 'fish', 'potion-red'), n: fc.integer({ min: 1, max: 3 }) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('take' as const), id: fc.constantFrom(...ALL_REQUESTS.map(r => r.id), 'no-such-request') }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('give' as const), item: fc.constantFrom('firewood', 'thorn', 'fish', 'potion-red', 'herb', 'shroom', 'ore'), n: fc.integer({ min: 1, max: 3 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('night' as const), days: fc.integer({ min: 1, max: 2 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('deed' as const), deed: fc.constantFrom('ward-east-gate', 'ward-south-gate') }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('kill' as const), who: fc.nat(VILLAGERS.length - 1) }) },
@@ -980,8 +980,9 @@ const requestOp = fc.oneof(
 function runeIndexOf(): fc.Arbitrary<number> { return fc.integer({ min: 0, max: RUNES.length - 1 }); }
 
 check('requests keep their books: each ends once and stays ended, pays exactly its reward once, and the map follows',
-  fc.tuple(seed, fc.integer({ min: 1, max: 6 }), fc.array(requestOp, { minLength: 1, maxLength: 30 })), ([s, day, ops]) => {
+  fc.tuple(seed, fc.integer({ min: 1, max: 6 }), fc.array(requestOp, { minLength: 1, maxLength: 30 }), fc.boolean()), ([s, day, ops, dailies]) => {
     const w = newWorld(s);
+    w.requests.dailyJobs = dailies; // with and without the small daily jobs, which can come round again
     w.time.day = day; // start anywhere in the week, so the later requests are played as often as the first
     w.monsters.calm = true;
     w.progress.xp = 30; // every rune
@@ -990,6 +991,8 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
     const hearts0: Record<string, number> = {};
     const settle = (events: GameEvent[]): void => {
       for (const e of events) {
+        // a daily job can be asked again on a later morning: each asking ends once
+        if (e.type === 'request-opened' && requestRow(e.request)!.daily) delete ended[e.request];
         if (e.type === 'request-done' || e.type === 'request-failed') {
           assert.equal(ended[e.request], undefined, `${e.request} ends once`);
           ended[e.request] = e.type === 'request-done' ? 'done' : e.reason === 'spoiled' ? 'failed' : e.reason;
@@ -1004,10 +1007,11 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
       }
       assert.equal(w.progress.gold, gold, 'gold is exactly what finished requests paid');
       assert.equal(w.progress.xp, xp, 'and so is XP, with discoveries');
-      for (const row of REQUESTS) {
+      for (const row of ALL_REQUESTS) {
         const st = w.requests.byId[row.id];
         if (!st) { assert.equal(ended[row.id], undefined); continue; }
-        assert.equal(st.status, ended[row.id] ?? 'open', `${row.id}: its record agrees with what was reported`);
+        // (a daily job nobody took comes off the board with nothing reported)
+        if (!(row.daily && !st.taken && st.status === 'expired')) assert.equal(st.status, ended[row.id] ?? 'open', `${row.id}: its record agrees with what was reported`);
         assert.equal(st.counts.length, leaves(row.goal).length);
         assert.ok(st.counts.every(n => Number.isFinite(n) && n >= 0));
         const p = requestProgress(w, row.id);
@@ -1017,10 +1021,14 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
         // what a request puts on the map is there exactly while the request is open
         if (row.spawn) assert.equal(w.areas[row.area].actors.some(a => a.id === row.spawn!.id && alive(a)), st.status === 'open', `${row.id}: its ${row.spawn.id}`);
       }
+      // the daily jobs: none unless the world has them, and never more than one on the board and one asked at a time
+      const jobs = ALL_REQUESTS.filter(r => r.daily && w.requests.byId[r.id]?.status === 'open');
+      if (!dailies) assert.ok(ALL_REQUESTS.every(r => !r.daily || !w.requests.byId[r.id]), 'no daily jobs in a world without them');
+      assert.ok(jobs.filter(r => r.source === 'board').length <= 1 && jobs.filter(r => r.source === 'talk').length <= 1, `daily jobs open: ${jobs.map(r => r.id)}`);
       // every prop is in a stage it has a look for, and stages are only set on props that have them
       for (const p of town.props) assert.ok(propStage(w, 'town', p.id) <= (p.stages?.length ?? 0), `${p.id} stage ${propStage(w, 'town', p.id)}`);
       // friendship: a villager has at least the hearts their finished requests paid (talking adds a little more)
-      for (const v of VILLAGERS) if (!w.villagers.byId[v.id].dead) assert.ok(hearts(w, v.id) >= Math.min(MAX_HEARTS, hearts0[v.id] ?? 0));
+      for (const v of VILLAGERS) if (!w.villagers.byId[v.id].dead) assert.ok(hearts(w, v.id) >= Math.min(MAX_HEARTS, Math.floor(hearts0[v.id] ?? 0)));
       assert.deepEqual(JSON.parse(JSON.stringify(w.requests)), w.requests);
     };
     const run = (steps: Intent[]): void => { for (const i of steps) settle(stepWorld(w, i)); };

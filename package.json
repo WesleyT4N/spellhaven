@@ -25,6 +25,7 @@
     "lockart": "python3 scripts/lockart.py",
     "touchart": "python3 scripts/touchart.py",
     "signs": "python3 scripts/signs.py",
+    "buildings": "python3 scripts/buildings.py",
     "requestart": "python3 scripts/requestart.py",
     "icons": "python3 scripts/icons.py",
     "appicon": "python3 scripts/appicon.py",

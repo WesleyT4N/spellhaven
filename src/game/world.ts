@@ -31,7 +31,7 @@ import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 11;
+export const WORLD_VERSION = 12;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -84,6 +84,7 @@ export function newWorld(seed = 1): World {
  */
 export function newGame(seed = 1): World {
   const world = newWorld(seed);
+  world.requests.dailyJobs = true;
   beginStory(world);
   return world;
 }

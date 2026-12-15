@@ -120,7 +120,12 @@ export function placeMonsters(world: World): void {
 function returnMonsters(world: World): void {
   for (const area of Object.values(AREAS)) for (const s of area.spawns) {
     const id = `${area.id}:${s.id}`;
-    if (!s.returns || !MONSTERS.some(m => m.id === s.monster) || world.areas[area.id].actors.some(a => a.id === id)) continue;
+    if (!s.returns || !MONSTERS.some(m => m.id === s.monster)) continue;
+    const state = world.areas[area.id];
+    if (state.actors.some(a => a.id === id && alive(a))) continue;
+    // one beaten as the mage left the area is still lying there: it goes, and a fresh one stands in its place
+    state.actors = state.actors.filter(a => a.id !== id);
+    delete world.monsters.brains[id];
     spawnMonster(world, area.id, s.monster!, id, s.x, s.y);
   }
 }

@@ -38,7 +38,7 @@ What each kind of entry shows:
 
 | Entry | The picture |
 | --- | --- |
-| `card.opening`, `card.home` | The story card: over black for the opening, over the tower room for `home` |
+| `card.*` | The story card: over black for the opening, over the tower room for the rest. The scout and dusk cards are shown this way too, as a stand-in: in the game their lines show one at a time under a look at the east gate, between black bars |
 | `story.*` | The talk box alone, with the villager who says the speech, starting on the page you are on |
 | `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn |
 | `beat.<id>.goal`, `.hint`, `beat.lantern.ask`, `.told` | The goal at the top of the screen with the hint under it, over the town. "As on a phone" shows the touch line in place of the hint |
@@ -50,13 +50,13 @@ What each kind of entry shows:
 | `request.<id>.hint` | The request log |
 | `request.<id>.ask`, `.remind`, `.thanks`, `.spoiled` | The talk box alone, with the villager who asks, and the request's title in its corner |
 | `spell.<id>.hint` | The grimoire, with the spell hinted and not yet found |
-| `screen.week.open` | The day's summary after the defense night, with its button |
+| `screen.week.open` | The day's summary after the defense night that closes the week (day 7), with its button |
 | `screen.week.*`, `week.won`, `week.lost` | The end-of-week page |
 
 Stand-ins, so they do not look like part of the line:
 
 - **A talk is shown as the talk box and nothing else**, at the size the game draws it. For every other screen, **the world behind it is a still picture**: a screen's worth of the town square, or of the tower room. Nobody walks, there is no time of day and no sound. The two pictures (`script/editor/backdrop-town.png`, `backdrop-tower.png`) are taken from the real game by `npm run editor:shots` (after `npm run build`), and must be taken again when the town's or the tower's art changes.
-- **The numbers are samples.** The end-of-week page shows 14 monsters, 310 gold, five spells and seven requests; for `screen.week.heartsLost` one villager has died. The villagers' hearts are made up, from one to three. The board shows the notes of the request's own day.
+- **The numbers are samples.** The end-of-week page shows 14 monsters, 310 gold, five spells and seven requests; for `screen.week.heartsLost` one villager has died. The villagers' hearts are made up, from one to three. The board shows the notes of the request's own day; a daily job has no day of its own, so its note is shown alone on the board.
 
 If the pictures do not load, the page is still the whole editor, without them. Someone who has asked their browser for less motion gets the words at once everywhere. On a wide page (1280 pixels and up) the picture sits beside the entries; on a narrower one it sits above them and stays in sight while the group scrolls by; on a phone it scrolls with the page. A picture out of sight stops drawing.
 
@@ -96,13 +96,15 @@ flowchart LR
 
 ## The entries
 
-The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` and `tobin`. Requests are `wick-lantern`, `wick-cat`, `maren-hearth`, `maren-tree`, `tobin-plots`, `tobin-beetles`, `isolde-forge`, `isolde-thorns`, `fen-wound` and `fen-wards`. Beats are `arrive`, `name`, `follow-maren`, `meet`, `lantern`, `follow-wick`, `tower`, `home`, `board`, `forest`, `gather`, `bench`, `brew`, `fen-warning`, `craft`, `place` and `ready`. `npm run script:list` prints every entry with its note and its lines.
+The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` and `tobin`. Requests are `wick-lantern`, `wick-cat`, `maren-hearth`, `maren-tree`, `tobin-plots`, `tobin-beetles`, `isolde-forge`, `isolde-thorns`, `fen-wound` and `fen-wards`. The small daily jobs, filed in the editor under "Daily jobs" and grouped by who asks, are `daily-herbs`, `daily-firewood`, `daily-redcaps`, `daily-ore`, `daily-fish`, `daily-imps`, `daily-caplings`, `daily-shade`, `daily-plots`, `daily-hearth`, `daily-forge`, `daily-lantern`, `daily-washing` and `daily-trough`; they have the same six entries as a request (`request.daily-<id>.title`, `.note`, `.ask`, `.remind`, `.thanks`, `.hint`) and none can be spoiled. Beats are `arrive`, `name`, `follow-maren`, `meet`, `lantern`, `follow-wick`, `tower`, `home`, `board`, `fen-warning`, `forest`, `gather`, `craft`, `place`, `ready`, `bench` and `brew`. `place` and `ready` come round with each defense night, every third day; each has one entry, filed under its first day (day 4). `npm run script:list` prints every entry with its note and its lines.
 
 "Characters" counts a line as the game shows it, with `{town}` as a 14-letter name.
 
 | Entry | Where it shows | Lines | Characters a line | Fill-in words |
 | --- | --- | --- | --- | --- |
 | `card.opening`, `card.home` | A page over a dark screen: as a new game starts, and the first time the mage steps into the tower | 1 to 4 | 110 | none |
+| `card.omen-first`, `card.omen` | A page over the darkened tower room as the mage wakes on the day of a defense night, read after the day's summary: the first night (day 4), and every later one (day 7, 10 and so on) | 1 to 4 | 110 | none |
+| `card.scout-first`, `card.scout`, `card.dusk-first`, `card.dusk` | The lines under a short cutscene at the east gate on the day of a defense night, one at a time: the scouts, the first time the mage walks into town that day; dusk, as the inn's bell rings at 6 PM. The `-first` ones are for the first night | 1 to 4 | 110 | none |
 | `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenWarning` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}` |
 | `beat.<id>.goal` | The goal at the top of the screen while it is the thing to do | 1 | 40 | `{n}`, `{of}` in `beat.meet.goal` only |
 | `beat.<id>.hint` | A smaller line under the goal: how to do it. May be empty | 0 or 1 | 44 | keys |
@@ -121,7 +123,7 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `screen.name.title`, `.prompt`, `.help`, `.confirm` | The naming screen: heading, the line under it, the help line, the button | 1 | 20, 44, 46, 16 | none |
 | `toast.named` | Pops up at the top of the screen once the town is named | 1 | 32 | `{town}` |
 | `garden.seeds`, `.dry`, `.growing`, `.full` | Pops up at the top of the screen to say why nothing happened in the garden: the interact key at an empty plot with no seeds in the pack, at a crop not watered today, at a watered crop not ripe yet; and an earth spell when the garden already has all the plots it can hold | 1 | 60 | none |
-| `screen.week.open` | The button on the defense night's summary that opens the end-of-week page | 1 | 14 | none |
+| `screen.week.open` | The button on the summary of the night that closes the week (day 7) that opens the end-of-week page | 1 | 14 | none |
 | `screen.week.title` | The end-of-week page's heading | 1 | 34 | `{week}`, `{town}` |
 | `screen.week.requests`, `.spells` | Rows of the page: requests done, spells found | 1 | 30 | `{n}`, `{of}` |
 | `screen.week.hearts`, `.monsters`, `.gold` | Rows of the page: hearts earned, monsters beaten, gold earned | 1 | 30 | `{n}` |

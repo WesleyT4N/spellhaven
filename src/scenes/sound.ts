@@ -103,6 +103,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'villager-sheltered': out.add('door-shut'); break;
       case 'monster-arrived': case 'monster-fled': out.add('gate-puff'); break;
       case 'defense-fired': out.add(e.ward === 'trap' ? 'impact-fire' : 'ward-pulse'); break;
+      // the scouts at the east gate on a defense day (dusk has the bell); lying down until the bell sounds like going to bed
+      case 'night-omen': if (e.omen === 'scout') out.add('omen'); break;
+      case 'rested': out.add('sleep'); break;
       case 'bell-rang': out.add('bell'); break;
       case 'night-started': out.add('bell'); break;
       case 'wave-started': out.add('wave-horn'); break;

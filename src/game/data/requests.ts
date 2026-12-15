@@ -61,6 +61,16 @@ export interface RequestRow {
   after?: PropStage[];
   /** An effect that ruins the request if the mage lands it: it fails, the villager says `line`, and `after` is set instead. */
   spoil?: { tag: Tag; target: Target; line: string; after?: PropStage[] };
+  /**
+   * A small daily job: it has no day of its own. Each morning from DAILY.from the rules pick one for the board and
+   * one a villager asks for by talking (../requests.ts), and it is gone the next morning, done or not.
+   */
+  daily?: boolean;
+  /**
+   * A daily job that reuses something a request of the week also changes (the lantern, the plots) waits until that
+   * request is over: its id.
+   */
+  waitsFor?: string;
   /** Something put on the map while the request is open: an actor on the wild side that spells can hurt and shove. */
   spawn?: { id: string; row: string; x: number; y: number; hp: number; feet: Feet };
 }
@@ -163,6 +173,50 @@ function worded(row: Bare): RequestRow {
   return full;
 }
 
+/** The ten requests of the first week. */
 export const REQUESTS: RequestRow[] = ROWS.map(worded);
 
-export const requestRow = (id: string): RequestRow | undefined => REQUESTS.find(r => r.id === id);
+/** Placeholders: the first day with daily jobs (day 1 is the arrival), and what one pays beside its gold. */
+export const DAILY = { from: 2, xp: 3, hearts: 0.25 };
+
+const daily = (id: string, from: string, source: 'board' | 'talk', area: string, gold: number, goal: Goal, more: Partial<Bare> = {}): Bare =>
+  ({ id: `daily-${id}`, from, source, day: 0, openDays: 1, area, goal, reward: { gold, xp: DAILY.xp }, hearts: DAILY.hearts, daily: true, ...more });
+const fetch = (item: string, count: number): Goal => ({ kind: 'items', item, count });
+const hunt = (monster: string, count: number): Goal => ({ kind: 'defeat', monster, count });
+
+/**
+ * The small daily jobs (decided: villagers post them fresh each morning, on the board and by asking, and they are
+ * of three kinds: fetching, hunting and chores done with spells). Which jobs, who asks and every number are
+ * placeholders. The words are the script's, as for the week's requests.
+ */
+const DAILY_ROWS: Bare[] = [
+  // fetching: handed over by talking to the villager
+  daily('herbs', 'maren', 'board', 'town', 10, fetch('herb', 2)),
+  daily('firewood', 'isolde', 'board', 'town', 8, fetch('firewood', 2)),
+  daily('redcaps', 'fen', 'board', 'town', 12, fetch('shroom', 2)),
+  daily('ore', 'isolde', 'board', 'town', 12, fetch('ore', 1)),
+  daily('fish', 'wick', 'talk', 'town', 8, fetch('fish', 1)),
+  // hunting: beaten in the forest
+  daily('imps', 'fen', 'board', 'forest', 12, hunt('bramble-imp', 2)),
+  daily('caplings', 'tobin', 'board', 'forest', 12, hunt('capling', 2)),
+  daily('shade', 'fen', 'board', 'forest', 15, hunt('lantern-shade', 1)),
+  // chores: a spell on something in the town
+  daily('plots', 'tobin', 'talk', 'town', 10, { kind: 'all', of: PLOTS.map(id => ({ kind: 'tag', tag: 'water', target: prop(id), stage: 1 } as Goal)) },
+    { waitsFor: 'tobin-plots', opens: PLOTS.map(id => ({ prop: id, stage: 0 })) }),
+  daily('hearth', 'maren', 'talk', 'town', 8, { kind: 'any', of: [{ kind: 'tag', tag: 'fire', target: prop('hearth') }, fetch('firewood', 2)] },
+    { waitsFor: 'maren-hearth', opens: [{ prop: 'hearth', stage: 1 }], after: [{ prop: 'hearth', stage: 0 }] }),
+  daily('forge', 'isolde', 'talk', 'town', 10, { kind: 'tag', tag: 'fire', target: prop('forge'), count: 2 },
+    { waitsFor: 'isolde-forge', opens: [{ prop: 'forge', stage: 0 }], after: [{ prop: 'forge', stage: 1 }] }),
+  daily('lantern', 'wick', 'talk', 'town', 8, { kind: 'tag', tag: 'fire', target: prop('lantern'), stage: 1 },
+    { waitsFor: 'wick-lantern', opens: [{ prop: 'lantern', stage: 0 }] }),
+  // the two chores with a prop of their own, so they can come up from the first morning
+  daily('washing', 'maren', 'talk', 'town', 8, { kind: 'tag', tag: 'wind', target: prop('washing'), stage: 0 }, { opens: [{ prop: 'washing', stage: 1 }] }),
+  daily('trough', 'tobin', 'talk', 'town', 8, { kind: 'tag', tag: 'water', target: prop('trough'), stage: 0 }, { opens: [{ prop: 'trough', stage: 1 }] }),
+];
+
+export const DAILIES: RequestRow[] = DAILY_ROWS.map(worded);
+
+/** Every request there is: the week's ten and the daily jobs. */
+export const ALL_REQUESTS: RequestRow[] = [...REQUESTS, ...DAILIES];
+
+export const requestRow = (id: string): RequestRow | undefined => ALL_REQUESTS.find(r => r.id === id);
