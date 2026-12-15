@@ -47,16 +47,6 @@ def dots(im, colour, points):
 INK = '#0a0505'
 
 
-def lantern():
-    lit = load('lantern')
-    # the generated lantern has a candle in it: that is the lit one, with the glass warmed up around the flame
-    glass = (11, 8, 22, 19)
-    lit = recolour(lit, {'#7e7a81': '#e6be66', '#b9b9b9': '#fff6e6', '#b6b6b6': '#fff6e6', '#d9e3e5': '#fff6e6', '#7c6c95': '#ffb04a'}, glass)
-    dark = recolour(load('lantern'), {'#e6be66': '#58476d', '#fff6e6': '#7c6c95', '#d9e3e5': '#7c6c95', '#b9b9b9': '#7e7a81', '#b6b6b6': '#7e7a81'}, glass)
-    dark.save(PROPS / 'lantern.png')
-    lit.save(PROPS / 'lantern-lit.png')
-
-
 def plot():
     dry = load('plot')
     # dry: the seedling droops to a dull olive
@@ -199,5 +189,5 @@ def menu_button():
 
 
 if __name__ == '__main__':
-    lantern(); plot(); cabbages(); copies(); icons(); menu_button()
+    plot(); cabbages(); copies(); icons(); menu_button()
     print('request art written')

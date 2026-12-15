@@ -21,7 +21,7 @@ const prop = (id: string, sprite: string, tx: number, ty: number, w: number, h: 
   ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: footX, y: footY }, solid, use });
 const oak = (n: number, tx: number, ty: number): Prop => ({ ...prop(`tree-${n}`, 'tree', tx, ty, 64, 80, 32, 74, { halfW: 8, up: 8, down: 2 }), tree: 'oak' });
 const pine = (id: string, tx: number, ty: number): Prop => ({ ...prop(id, 'pine', tx, ty, 64, 96, 32, 90, { halfW: 7, up: 8, down: 2 }), tree: 'pine' });
-const lamp = (n: number, tx: number, ty: number): Prop => prop(`lamp-${n}`, 'lamp', tx, ty, 12, 61, 6, 59, { halfW: 4, up: 4, down: 1 });
+const lamp = (n: number, tx: number, ty: number): Prop => prop(`lamp-${n}`, 'lamp', tx, ty, 16, 75, 8, 73, { halfW: 4, up: 4, down: 1 });
 const fence = (n: number, tx: number, ty: number): Prop => prop(`fence-${n}`, 'fence', tx, ty, 60, 27, 30, 25, { halfW: 30, up: 4, down: 1 });
 const flowers = (n: number, tx: number, ty: number): Prop => prop(`flowers-${n}`, 'flowers', tx, ty, 24, 25, 12, 23);
 const bush = (n: number, tx: number, ty: number): Prop => prop(`bush-${n}`, 'bush', tx, ty, 32, 32, 16, 27, { halfW: 11, up: 8, down: 1 });
@@ -29,7 +29,7 @@ const rock = (n: number, tx: number, ty: number): Prop => prop(`rock-${n}`, 'roc
 const stump = (n: number, tx: number, ty: number): Prop => prop(`stump-${n}`, 'stump', tx, ty, 32, 32, 16, 27, { halfW: 11, up: 9, down: 1 });
 
 /** A building's sign: the same post and hanging board everywhere, with the building's icon (scripts/signs.py). */
-const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind}`, `sign-${kind}`, tx, ty, 39, 59, 7, 57, { halfW: 3, up: 3, down: 1 });
+const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind}`, `sign-${kind}`, tx, ty, 42, 66, 6, 64, { halfW: 3, up: 3, down: 1 });
 
 /** The tower: five tiles wide and nine tall. It blocks the ground under its walls; the door is in the middle. */
 const tower = prop('tower', 'tower', 16, 11.1, 172, 346, 85, 334, { halfW: 60, up: 54, down: 0 }, 'tower-door');
@@ -60,7 +60,7 @@ hill.props = [
   bush(1, 12.4, 10.2), bush(2, 19.8, 10), rock(1, 6.2, 17.6), rock(2, 23.5, 5.5), stump(1, 24.5, 19.6), stump(2, 6.5, 8),
   oak(1, 8.5, 6.5), oak(2, 23, 8.4), oak(3, 11.5, 18.6), oak(4, 28.5, 12.5), oak(5, 21, 20.6), oak(6, 5.6, 11),
   fence(1, 22.4, 14.6), fence(2, 24.3, 14.6), fence(3, 26.2, 14.6),
-  prop('sign-town', 'sign', 29.5, 14.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
+  prop('sign-town', 'sign', 29.5, 14.6, 32, 52, 14, 50, { halfW: 4, up: 4, down: 1 }),
 ];
 
 // Walking off the east end of the path leads back to the town's west lane (the other half is in town.ts).

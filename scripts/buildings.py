@@ -2,8 +2,8 @@
 
 Reads the PixelLab map objects kept as they came in art-src/buildings/ and writes assets/props/<name>.png.
 PixelLab stands each building on a grey paving slab; this cuts the slab away, keeps the building's own pixels
-and trims the picture to them. The stall, board, well, barrel and hay are only trimmed. The hearth and the forge
-also get their other look here (cold, hot), made from the same picture so the two line up to the pixel. It prints each sprite's size, the centre of its front wall and the wall's half
+and trims the picture to them. The stall, board, well, barrel, hay, lamp post and signpost are only trimmed. The hearth, the forge and
+Wick's lantern also get their other look here (cold, hot, lit), made from the same picture so the two line up to the pixel. It prints each sprite's size, the centre of its front wall and the wall's half
 width, which are the numbers the area files (src/game/areas/town.ts, hill.ts) need.
 """
 from collections import deque
@@ -15,7 +15,7 @@ SRC = ROOT / 'art-src' / 'buildings'
 PROPS = ROOT / 'assets' / 'props'
 
 ON_A_SLAB = ['inn', 'cottage', 'smithy', 'farmhouse', 'tower']
-TRIM_ONLY = ['stall', 'board', 'well', 'barrel', 'hay']
+TRIM_ONLY = ['stall', 'board', 'well', 'barrel', 'hay', 'lamp', 'sign']
 INSIDE = (42, 26, 20, 255)   # the dark inside of the stall, behind its goods
 
 
@@ -148,6 +148,28 @@ def hearth():
     print(f'hearth: {lit.width} by {lit.height}')
 
 
+def lantern():
+    """Wick's lantern: dark, its candle out, and lit, its glass warmed through."""
+    src = Image.open(SRC / 'lantern.png').convert('RGBA')
+    src = src.crop(src.getbbox())
+    dark = src.copy(); lit = src.copy()
+    sp = src.load(); dp = dark.load(); lp = lit.load()
+    for y in range(10, 26):               # the lantern's head
+        for x in range(src.width):
+            r, g, b, a = sp[x, y]
+            if not a:
+                continue
+            candle = r > 150 and g > 130 and b < 140
+            glass = g >= r and g + 4 >= b and r + g + b > 230 and not candle
+            if candle:
+                dp[x, y] = (89, 107, 111, 255); lp[x, y] = (255, 246, 230, 255)
+            elif glass:
+                lp[x, y] = (255, 246, 230, 255) if r + g + b > 380 else (230, 190, 102, 255) if r + g + b > 280 else (255, 176, 74, 255)
+    dark.save(PROPS / 'lantern.png')
+    lit.save(PROPS / 'lantern-lit.png')
+    print(f'lantern: {src.width} by {src.height}')
+
+
 SPARK_ROOM = 5   # clear rows above the forge's chimney, for the hot forge's sparks
 
 
@@ -185,7 +207,7 @@ def forge():
 
 
 def main():
-    hearth(); forge()
+    hearth(); forge(); lantern()
     for name in ON_A_SLAB:
         im = cut_slab(Image.open(SRC / f'{name}.png').convert('RGBA'))
         if name == 'smithy':

@@ -38,7 +38,7 @@ const prop = (id: string, sprite: string, tx: number, ty: number, w: number, h: 
   ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: footX, y: footY }, solid, use });
 const tree = (n: number, tx: number, ty: number): Prop => ({ ...prop(`tree-${n}`, 'tree', tx, ty, 64, 80, 32, 74, { halfW: 8, up: 8, down: 2 }), tree: 'oak' });
 const pine = (n: number, tx: number, ty: number): Prop => ({ ...prop(`pine-${n}`, 'pine', tx, ty, 64, 96, 32, 90, { halfW: 7, up: 8, down: 2 }), tree: 'pine' });
-const lamp = (n: number, tx: number, ty: number): Prop => prop(`lamp-${n}`, 'lamp', tx, ty, 12, 61, 6, 59, { halfW: 4, up: 4, down: 1 });
+const lamp = (n: number, tx: number, ty: number): Prop => prop(`lamp-${n}`, 'lamp', tx, ty, 16, 75, 8, 73, { halfW: 4, up: 4, down: 1 });
 const fence = (n: number, tx: number, ty: number): Prop => prop(`fence-${n}`, 'fence', tx, ty, 60, 27, 30, 25, { halfW: 30, up: 4, down: 1 });
 const barrel = (n: number, tx: number, ty: number): Prop => prop(`barrel-${n}`, 'barrel', tx, ty, 18, 26, 9, 24, { halfW: 8, up: 8, down: 1 });
 const hay = (n: number, tx: number, ty: number): Prop => prop(`hay-${n}`, 'hay', tx, ty, 35, 35, 17, 31, { halfW: 15, up: 16, down: 1 });
@@ -47,7 +47,7 @@ const bush = (n: number, tx: number, ty: number): Prop => prop(`bush-${n}`, 'bus
 const rock = (n: number, tx: number, ty: number): Prop => prop(`rock-${n}`, 'rock', tx, ty, 32, 32, 16, 27, { halfW: 13, up: 10, down: 1 });
 
 /** A building's sign: the same post and hanging board everywhere, with the building's icon (scripts/signs.py). */
-const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind}`, `sign-${kind}`, tx, ty, 39, 59, 7, 57, { halfW: 3, up: 3, down: 1 });
+const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind}`, `sign-${kind}`, tx, ty, 42, 66, 6, 64, { halfW: 3, up: 3, down: 1 });
 
 /** A prop a request changes: `stages` are its other looks (see Prop.stages), '' for nothing drawn. */
 const staged = (id: string, sprite: string, stages: string[], tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid'], hit?: Prop['hit']): Prop =>
@@ -78,9 +78,9 @@ town.props = [
   signOf('inn', 25.1, 11.3), signOf('smithy', 38.5, 10.2),
   prop('well', 'well', 24, 14.6, 52, 66, 26, 62, { halfW: 22, up: 18, down: 2 }, 'well'),
   prop('board', 'board', 26.5, 12, 44, 50, 22, 48, { halfW: 14, up: 6, down: 2 }, 'board'),
-  prop('sign-forest', 'sign', 44.2, 10.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
-  prop('sign-hill', 'sign', 2.5, 7.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
-  prop('sign-beach', 'sign', 26.2, 26.4, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
+  prop('sign-forest', 'sign', 44.2, 10.6, 32, 52, 14, 50, { halfW: 4, up: 4, down: 1 }),
+  prop('sign-hill', 'sign', 2.5, 7.6, 32, 52, 14, 50, { halfW: 4, up: 4, down: 1 }),
+  prop('sign-beach', 'sign', 26.2, 26.4, 32, 52, 14, 50, { halfW: 4, up: 4, down: 1 }),
   // the square
   lamp(1, 18.6, 17.4), lamp(2, 29.6, 17.4), 
   flowers(1, 19, 11), flowers(2, 28.8, 18.4), flowers(3, 20, 18.6),
@@ -101,7 +101,7 @@ town.props = [
   tree(14, 29, 22.5), tree(15, 45, 18.6), tree(16, 46, 26.5), tree(17, 31, 27), tree(18, 39.5, 17.4),
   // what the requests are about (stream G). Spots are placeholders.
   // Wick's, on the square. A thin post to walk round, with a much bigger box for spells so lighting it is not fiddly (numbers are placeholders)
-  staged('lantern', 'lantern', ['lantern-lit'], 19, 15.2, 32, 64, 62, { halfW: 4, up: 4, down: 1 }, { halfW: 12, up: 14, down: 8 }),
+  staged('lantern', 'lantern', ['lantern-lit'], 19, 15.2, 18, 72, 70, { halfW: 4, up: 4, down: 1 }, { halfW: 12, up: 14, down: 8 }),
   staged('hearth', 'hearth', ['hearth-cold'], 18.2, 11.9, 56, 58, 54, { halfW: 24, up: 22, down: 1 }),  // Maren's, beside the inn
   staged('forge', 'forge', ['forge-hot'], 31.9, 10.6, 67, 74, 72, { halfW: 30, up: 22, down: 2 }),      // Isolde's, beside the smithy
   plot(1, 5, 21.6), plot(2, 6.5, 21.6), plot(3, 8, 21.6), plot(4, 5, 23.1), plot(5, 6.5, 23.1), plot(6, 8, 23.1),
