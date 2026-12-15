@@ -10,12 +10,12 @@ import { REQUESTS } from '../game/data/requests';
 import { requestProgress } from '../game/requests';
 import { areaHere, stateHere, type World } from '../game/world';
 
-const GROUND: Record<Terrain, string> = { grass: '.', dirt: ':', cobble: '=', water: '~', forest: '%', planks: '_' };
+const GROUND: Record<Terrain, string> = { grass: '.', dirt: ':', cobble: '=', water: '~', forest: '%', planks: '_', sand: '-' };
 
 /**
  * A map of the mage's area, one character per tile: @ the mage, v a villager, m a monster, o something a request put there, * a shot, # ground a
- * prop blocks, > an exit, g a gathering spot that can be picked and , one growing back, and . : = ~ % _ for grass,
- * dirt, cobble, water, forest floor and floorboards.
+ * prop blocks, > an exit, g a gathering spot that can be picked and , one growing back, and . : = ~ % _ - for grass,
+ * dirt, cobble, water, forest floor, floorboards and sand.
  */
 export function asciiMap(world: World): string {
   const area = areaHere(world);

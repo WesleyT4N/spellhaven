@@ -23,9 +23,9 @@ import { gameMinutes } from '../src/game/tower';
 import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
 import { REQUESTS, requestRow } from '../src/game/data/requests';
-import { RUNES } from '../src/game/data/runes';
+import { RUNES, SECOND_SLOT, SLOT_XP } from '../src/game/data/runes';
 import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
-import { landEffect, TAGS } from '../src/game/effects';
+import { landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
@@ -36,12 +36,12 @@ import { treeRow } from '../src/game/data/trees';
 import { cutsIn, felled, standsOn } from '../src/game/timber';
 import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
-import { monsterRow, MONSTERS } from '../src/game/data/monsters';
+import { monsterRow, MONSTERS, WEAK_DAMAGE } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
 import { unlocked } from '../src/game/progress';
 import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from '../src/game/requests';
-import { DISCOVERY_XP, FIZZLE_MANA, runeKnown } from '../src/game/runes';
+import { DISCOVERY_XP, FIZZLE_MANA, runeKnown, runeSlots } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
 import { loadSave, saveText } from '../src/game/save';
 import { DAY_END, DAY_START, HOME_AREA, isDefenseDay, LATE_WAKE, nearBed, STEPS_PER_MINUTE } from '../src/game/time';
@@ -181,8 +181,8 @@ function playSound(w: World, steps: Intent[]): void {
     }
     // shots are on the map with range left
     for (const shot of w.spells.shots) assert.ok(shot.left > 0 && shot.x >= 0 && shot.y >= 0 && shot.x <= areaW(areaHere(w)) && shot.y <= areaH(areaHere(w)), `stray shot: ${where()}`);
-    // the combination holds at most two runes, all of them runes he has; the grimoire lists real spells once each
-    assert.ok(w.spells.combo.length <= MAX_RUNES);
+    // the combination holds no more runes than he has slots, all of them runes he has; the grimoire lists real spells once each
+    assert.ok(w.spells.combo.length <= runeSlots(w) && runeSlots(w) <= MAX_RUNES);
     for (const id of w.spells.combo) assert.ok(runeKnown(w, RUNES.find(r => r.id === id)!), `a locked rune in the combination: ${where()}`);
     assert.equal(new Set(w.spells.known).size, w.spells.known.length);
     for (const id of [...w.spells.known, ...w.spells.hinted]) spellRow(id);
@@ -628,9 +628,26 @@ check('a shot that crosses any part of a monster\'s body lands on it, and one th
     const events = playAll(w, Array.from({ length: 40 }, () => IDLE));
     const burst = eventsOf(events, 'shot-burst')[0];
     fc.pre(burst.target?.kind !== 'prop'); // something solid in the way took it
-    assert.equal(burst.target !== null && foe.hp < foe.maxHp, Math.abs(dy) < reach, `${dy}px off its feet`);
+    assert.equal(burst.target !== null && (foe.hp < foe.maxHp || eventsOf(events, 'hit-blocked').length > 0), Math.abs(dy) < reach, `${dy}px off its feet`);
     // it bursts on the near side of the body, never past the middle
     if (burst.target) assert.ok(east ? burst.x <= x0 : burst.x >= x0);
+  });
+
+check('a shell turns away every hit and shove while its owner is tucked in, and none once it has opened to attack',
+  fc.tuple(anyMonster, fc.constantFrom('idle', 'notice', 'approach', 'windup', 'strike', 'recover', 'stagger'), fc.constantFrom<Tag>('fire', 'water', 'earth', 'wind', 'force'),
+    fc.integer({ min: 0, max: 60 }), fc.integer({ min: 0, max: 60 }), fc.boolean()), ([row, state, tag, damage, push, foeSide]) => {
+    const { w, foe } = lone(row, 60, 0);
+    foe.state = state;
+    const shut = monsterRow(row).shell === true && ['idle', 'notice', 'approach'].includes(state);
+    assert.equal(shelled(foe), shut);
+    const at = { x: foe.x, y: foe.y }, out: GameEvent[] = [];
+    landEffect(w, out, { tag, damage, push }, { id: 'mage', team: foeSide ? 'town' : foe.team }, { kind: 'actor', id: foe.id }, foe.x, foe.y);
+    const blocked = eventsOf(out, 'hit-blocked').length;
+    if (shut || !foeSide) assert.deepEqual([foe.hp, foe.x, foe.y], [foe.maxHp, at.x, at.y], 'untouched');
+    else assert.equal(foe.hp, Math.max(0, foe.maxHp - damage * (tag === monsterRow(row).weak ? WEAK_DAMAGE : 1)));
+    // it says so exactly when there was something to turn away, and never together with being hurt
+    assert.equal(blocked, shut && foeSide && (damage > 0 || push > 0) ? 1 : 0);
+    if (blocked) assert.equal(eventsOf(out, 'actor-hurt').length, 0);
   });
 
 check('a shot leaves along the facing or within the aim cone of it, and at a foe exactly when one is in the cone and in range',
@@ -661,7 +678,7 @@ check('a fireball thrown at a lone monster inside the aim cone and in range hits
     const events = playAll(w, Array.from({ length: 120 }, () => IDLE));
     const burst = eventsOf(events, 'shot-burst')[0];
     // only something solid standing in the way can take the shot instead
-    if (burst.target?.kind !== 'prop') assert.ok(foe.hp < foe.maxHp, `missed a foe ${far}px away, ${turn} rad off`);
+    if (burst.target?.kind !== 'prop') assert.ok(foe.hp < foe.maxHp || eventsOf(events, 'hit-blocked').some(e => e.actor === foe.id), `missed a foe ${far}px away, ${turn} rad off`);
   });
 
 check('a shot flies over what its caster\'s side has built, and lands on what the other side has',
@@ -686,8 +703,8 @@ check('a shot flies over what its caster\'s side has built, and lands on what th
   });
 
 // --- runes ---------------------------------------------------------------------------------------------------
-/** A session with XP already earned on some seeds, so the fourth rune is in play in about half the games. */
-const headStart = (w: World, s: number): void => { if (s % 2) w.progress.xp = 30; };
+/** A session that starts with one rune slot on some seeds, as a new game does, so about half the games earn the second by XP. */
+const headStart = (w: World, s: number): void => { if (s % 2) w.progress.unlocks = w.progress.unlocks.filter(u => u !== SECOND_SLOT); };
 
 check('clear drops the runes pressed and touches nothing else, and a cast after it has nothing to cast', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
@@ -709,7 +726,7 @@ check('clear drops the runes pressed and touches nothing else, and a cast after 
 
 const hintsSeen: Record<string, number> = {};
 check('what the use hint promises is what the interact key does: it talks, picks or takes exactly when the hint says so',
-  fc.tuple(seed, fc.constantFrom('town', 'forest'), fc.nat(), fc.integer({ min: -34, max: 34 }), fc.integer({ min: -34, max: 34 }), dir, fc.integer({ min: 0, max: 600 })), ([s, areaId, pick, dx, dy, d, wait]) => {
+  fc.tuple(seed, fc.constantFrom('town', 'forest', 'beach'), fc.nat(), fc.integer({ min: -34, max: 34 }), fc.integer({ min: -34, max: 34 }), dir, fc.integer({ min: 0, max: 600 })), ([s, areaId, pick, dx, dy, d, wait]) => {
     const w = newWorld(s);
     playAll(w, Array.from({ length: wait }, () => ({ ...IDLE })));
     const area = AREAS[areaId];
@@ -769,7 +786,7 @@ check('mana only goes where the rules say: a cast costs its spell, a fizzle a li
 check('what the mage learns is kept: each spell is discovered once, pays once, and a locked rune is never pressed', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
   headStart(w, s);
-  const xp0 = w.progress.xp;
+  const xp0 = w.progress.xp, slots0 = runeSlots(w);
   const found: string[] = [];
   let requestXp = 0;
   for (const i of steps) {
@@ -791,6 +808,9 @@ check('what the mage learns is kept: each spell is discovered once, pays once, a
   // a rune with an XP total is unlocked exactly when the total has been reached (checked at the start of a step)
   playAll(w, [IDLE]);
   for (const r of RUNES) if (r.unlock && r.unlockXp !== undefined) assert.equal(unlocked(w, r.unlock), w.progress.xp >= r.unlockXp);
+  // the second rune slot is open once its XP total has been reached, and a slot once open stays open
+  if (w.progress.xp >= SLOT_XP) assert.equal(runeSlots(w), MAX_RUNES);
+  assert.ok(runeSlots(w) >= slots0);
 });
 
 const runeIndex = fc.integer({ min: 0, max: RUNES.length - 1 });
@@ -1080,7 +1100,7 @@ check('the hotbar follows the bag: six slots, no item twice, none that has run o
       const inHand = w.bag.bar[w.bag.held], placing = !!gift && !gift[1];
       const events = stepWorld(w, { ...intent, ...(gift ? { act: { kind: 'bar', item: gift[0], ...(placing ? { slot: (s + n) % (BAR_SLOTS + 1) } : {}) } } : n % 31 === 30 ? { hold: spot } : {}) });
       // putting an item in a slot never takes the staff or a defense out of his hand
-      if (placing && inHand && itemRow(inHand)?.hold && countItem(w.bag, inHand) > 0 && !eventsOf(events, 'held').length) assert.equal(w.bag.bar[w.bag.held], inHand, 'his hand stays on what it held');
+      if (placing && inHand && (itemRow(inHand)?.hold === 'staff' || itemRow(inHand)?.hold === 'place') && countItem(w.bag, inHand) > 0 && !eventsOf(events, 'held').length) assert.equal(w.bag.bar[w.bag.held], inHand, 'his hand stays on what it held');
       const bar = w.bag.bar, on = bar.filter((id): id is string => id !== null);
       assert.equal(bar.length, BAR_SLOTS);
       assert.ok(Number.isInteger(w.bag.held) && w.bag.held >= 0 && w.bag.held < BAR_SLOTS);
@@ -1180,9 +1200,13 @@ check('any mix of terrains at a tile draws', fc.array(fc.constantFrom(...TERRAIN
   const layers = groundLayers(a, 0, 0), kinds = new Set<string>(c.filter(t => t !== 'grass'));
   assert.ok(layers.length >= 1 && layers.length <= Math.max(1, kinds.size));
   assert.doesNotMatch(layers[0].sheet, /-over/);
-  for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(dirt|cobble|water)-over\.png$/);
+  for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(sand|dirt|cobble|water)-over\.png$/);
+  // sand and water alone are the shore, which has one sheet of its own; anything else ends with its top terrain
+  const shore = kinds.size === 2 && kinds.has('sand') && kinds.has('water') && !c.includes('grass');
+  assert.equal(layers.some(l => l.sheet === 'tiles/shore.png'), shore);
+  if (shore) assert.equal(layers.length, 1);
   const top = [...LAYER_ORDER].reverse().find(t => kinds.has(t)) ?? 'grass';
-  assert.ok(layers[layers.length - 1].sheet.startsWith(`tiles/${top}`), `${c.join(',')} ends with ${layers[layers.length - 1].sheet}`);
+  if (!shore) assert.ok(layers[layers.length - 1].sheet.startsWith(`tiles/${top}`), `${c.join(',')} ends with ${layers[layers.length - 1].sheet}`);
   assert.deepEqual(groundLayers(a, 0, 0), layers);
 });
 
@@ -1362,8 +1386,8 @@ check('whatever the player does in a new game, the story stays whole: a known be
   ([s, moves]) => {
     const w = newGame(s);
     w.monsters.calm = true;
-    let named: string | null = null, runes = RUNES.filter(r => runeKnown(w, r)).length;
-    assert.equal(runes, 2);
+    let named: string | null = null, runes = RUNES.filter(r => runeKnown(w, r)).length, slots = runeSlots(w);
+    assert.deepEqual([runes, slots], [RUNES.length, 1], 'a new game has every rune and one slot');
     for (const mv of moves) {
       // edits a script could make: walking through an exit, a night passing, having met everyone
       if (mv.press === 'hill' || mv.press === 'tower' || mv.press === 'town') { w.mage.area = mv.press; w.mage.x = AREAS[mv.press].start.x; w.mage.y = AREAS[mv.press].start.y; }
@@ -1394,6 +1418,8 @@ check('whatever the player does in a new game, the story stays whole: a known be
       const known = RUNES.filter(r => runeKnown(w, r)).length;
       assert.ok(known >= runes, 'a rune once known stays known');
       runes = known;
+      assert.ok(runeSlots(w) >= slots && w.spells.combo.length <= runeSlots(w), 'a rune slot once open stays open, and holds the combination');
+      slots = runeSlots(w);
       // what the screen reads never fails, and every marker has somewhere to be
       const o = objective(w);
       if (o) for (const spot of o.spots) { const at = wayTo(w, spot); if (at) assert.ok(Number.isFinite(at.x) && Number.isFinite(at.y)); }

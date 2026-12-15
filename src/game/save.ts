@@ -48,6 +48,13 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   },
   // 9 to 10: the garden. A game saved before it has no plots yet; the missing slot is filled in as a new world's.
   9: () => {},
+  // 10 to 11: every rune is known from the start and the second rune slot became an unlock. A game saved before
+  // it could always press two runes, so it keeps both slots; the two rune flags mean nothing now and go.
+  10: world => {
+    const progress = isObject(world.progress) ? world.progress : (world.progress = { gold: 0, xp: 0, unlocks: [] });
+    const old = Array.isArray(progress.unlocks) ? progress.unlocks as unknown[] : [];
+    progress.unlocks = [...old.filter(u => u !== 'rune-earth' && u !== 'rune-wind' && u !== 'rune-slot-2'), 'rune-slot-2'];
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
@@ -66,6 +73,7 @@ export function loadSave(text: string): World | null {
   }
   if (version !== WORLD_VERSION) return null; // written by a newer build
   fill(world, newWorld(1) as unknown as Json);
+  unbrained(world);
   return sound(world) ? world as unknown as World : null;
 }
 
@@ -78,6 +86,19 @@ function fill(saved: Json, fresh: Json): void {
     const a = saved[key], b = fresh[key];
     if (a === undefined) saved[key] = b;
     else if (isObject(a) && isObject(b)) for (const k of Object.keys(b)) if (a[k] === undefined) a[k] = b[k];
+  }
+}
+
+/**
+ * An area added since the save was written comes in with the monsters a new World stands there, but the save holds
+ * no brain for them. Take those off the map: where their spawn point `returns`, they are back the next morning.
+ */
+function unbrained(w: Json): void {
+  const brains = isObject(w.monsters) && isObject(w.monsters.brains) ? w.monsters.brains : {};
+  if (!isObject(w.areas)) return;
+  for (const slot of Object.values(w.areas)) {
+    if (!isObject(slot) || !Array.isArray(slot.actors)) continue;
+    slot.actors = (slot.actors as unknown[]).filter(a => !isObject(a) || a.kind !== 'monster' || (typeof a.id === 'string' && a.id in brains));
   }
 }
 

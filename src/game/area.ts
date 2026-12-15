@@ -1,9 +1,9 @@
 // An area is one map the mage can walk on: its ground, the props standing on it, its exits and its spawn points.
-// The town is one (areas/town.ts); the forest and the tower's inside will be others. An Area is fixed data and
+// The town is one (areas/town.ts); the forest, the hill, the tower's inside and the beach are others. An Area is fixed data and
 // is never saved. What changes on it during play (who is there, prop states) is an AreaState inside the World.
 //
 // Ground. An area is cols by rows tiles of 32px. Terrain is stored on the tile CORNERS, not on the tiles: a grid
-// of (cols+1) by (rows+1) corner points, each one grass, dirt, cobble, water, forest floor or planks. A tile is
+// of (cols+1) by (rows+1) corner points, each one grass, dirt, cobble, water, forest floor, planks or sand. A tile is
 // then picked by its four corners (corner tiles, also called Wang tiles), which is what gives the wavy borders.
 // Which pictures a tile is drawn with, and the small details scattered over the ground, are worked out in
 // ground.ts. Roads and patches are laid with `stroke`, `blob` and `patch` below, which wobble their edges so
@@ -12,7 +12,7 @@ import { alive, hurtBox, type Actor, type Dir, type Feet } from './actors';
 
 export const TILE = 32;
 
-export const TERRAINS = ['grass', 'dirt', 'cobble', 'water', 'forest', 'planks'] as const;
+export const TERRAINS = ['grass', 'dirt', 'cobble', 'water', 'forest', 'planks', 'sand'] as const;
 export type Terrain = typeof TERRAINS[number];
 
 /**

@@ -4,22 +4,23 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { canStand } from '../src/game/area';
 import { town } from '../src/game/areas/town';
-import { RUNES } from '../src/game/data/runes';
-import { SPELLS, spellFor, spellRow } from '../src/game/data/spells';
+import { RUNES, SECOND_SLOT, SLOT_XP, START_SLOTS, type RuneRow } from '../src/game/data/runes';
+import { MAX_RUNES, SPELLS, spellFor, spellRow } from '../src/game/data/spells';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
-import { DISCOVERY_XP, FIZZLE_MANA, giveHint } from '../src/game/runes';
+import { DISCOVERY_XP, FIZZLE_MANA, giveHint, runeKnown, runeSlots } from '../src/game/runes';
 import { MANA_REGEN_STEPS } from '../src/game/mage';
-import { actorsHere, newWorld } from '../src/game/world';
+import { actorsHere, newGame, newWorld } from '../src/game/world';
 
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);
 const cast = (events: GameEvent[]): string[] => eventsOf(events, 'spell-cast').map(e => e.spell);
 
-// a new mage has pressed nothing, knows no spells, and has three runes: wind is locked
+// a new mage has pressed nothing, knows no spells, and has all four runes
 let w = newWorld();
 assert.deepEqual(w.spells, { combo: [], spent: false, known: [], hinted: [], shots: [] });
 assert.deepEqual(RUNES.map(r => r.id), ['fire', 'water', 'earth', 'wind']);
-assert.deepEqual(play(w, 'rune 4'), [{ type: 'rune-locked', rune: 'wind' }]);
+assert.ok(RUNES.every(r => runeKnown(w, r)));
+assert.deepEqual(types(play(w, 'rune 4; clear')), ['rune-pressed', 'combo-cleared']);
 assert.deepEqual(w.spells.combo, []);
 
 // cast with no runes does nothing but say so, and costs nothing
@@ -105,18 +106,43 @@ play(w, 'rune 2; rune 3; cast; wait 40');
 assert.deepEqual(w.spells.hinted, []);
 assert.deepEqual(w.spells.known, ['fireball', 'heal']);
 
-// wind unlocks at its XP total, however the XP was earned, and only once
-const wind = RUNES.find(r => r.id === 'wind')!;
-w = newWorld();
-events = play(w, `xp ${wind.unlockXp! - 1}; wait 1; rune 4`);
-assert.deepEqual(types(events), ['rune-locked']);
-events = play(w, 'xp 1; wait 2; rune 4; cast; wait 30');
-assert.deepEqual(eventsOf(events, 'rune-unlocked'), [{ type: 'rune-unlocked', rune: 'wind' }]);
-assert.ok(unlocked(w, 'rune-wind'));
-assert.deepEqual(cast(events), ['gust']);
-// discovering every spell the first three runes make is enough XP on its own
-const three = SPELLS.filter(s => !s.runes.includes('wind'));
-assert.ok(three.length * DISCOVERY_XP >= wind.unlockXp!, 'wind can be reached by experimenting alone');
+// a rune added later can be locked: a row with an unlock flag is dark until the flag is granted, by its XP total if it has one
+{
+  const late: RuneRow = { id: 'late', name: 'Late', tag: 'fire', icon: 'rune_ember', unlock: 'rune-late', unlockXp: 40 };
+  RUNES.push(late);
+  try {
+    w = newWorld();
+    events = play(w, 'xp 39; wait 1; rune 5');
+    assert.deepEqual(types(events), ['rune-locked']);
+    assert.deepEqual(w.spells.combo, []);
+    events = play(w, 'xp 1; wait 2; rune 5');
+    assert.deepEqual(eventsOf(events, 'rune-unlocked'), [{ type: 'rune-unlocked', rune: 'late' }]);
+    assert.ok(unlocked(w, 'rune-late') && runeKnown(w, late));
+    assert.deepEqual(w.spells.combo, ['late']);
+  } finally { RUNES.pop(); }
+}
+
+// rune slots: a new game has one, so a spell holds one rune and a second press starts over
+w = newGame();
+play(w, 'wait 90'); // (he walks in by himself first)
+assert.deepEqual([START_SLOTS, runeSlots(w), unlocked(w, SECOND_SLOT)], [1, 1, false]);
+events = play(w, 'rune 1; rune 2');
+assert.deepEqual(eventsOf(events, 'rune-pressed').map(e => e.combo), [['fire'], ['water']]);
+events = play(w, 'rune 2; cast; wait 40; rune 3; cast; wait 40; rune 4; cast; wait 30; rune 1; cast; wait 40');
+assert.deepEqual(cast(events), ['sprinkle', 'sprout', 'gust', 'fireball'], 'the four plain spells are his from the start');
+// the four of them alone do not open the second slot; XP does, however it was earned, and only once
+const plain = SPELLS.filter(s => s.runes.length === 1);
+assert.ok(plain.length * DISCOVERY_XP < SLOT_XP && w.progress.xp === plain.length * DISCOVERY_XP);
+events = play(w, `xp ${SLOT_XP - w.progress.xp - 1}; wait 2`);
+assert.equal(runeSlots(w), 1);
+events = play(w, 'xp 1; wait 2');
+assert.deepEqual(eventsOf(events, 'rune-slot-unlocked'), [{ type: 'rune-slot-unlocked', slots: MAX_RUNES }]);
+assert.ok(unlocked(w, SECOND_SLOT) && runeSlots(w) === MAX_RUNES);
+assert.equal(eventsOf(play(w, 'wait 5'), 'rune-slot-unlocked').length, 0, 'once');
+events = play(w, 'mana 99; rune 1; rune 2; cast; wait 50');
+assert.deepEqual(cast(events), ['steam']);
+// a world with no story has both slots from the start
+assert.equal(runeSlots(newWorld()), MAX_RUNES);
 
 // every spell in the table can be cast from its runes
 w = newWorld();

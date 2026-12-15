@@ -27,6 +27,16 @@ export interface Effect {
   mana?: number;
 }
 
+/** The states a shelled monster is tucked in for: everything but attacking (wind-up, strike, the rest after) and being staggered. */
+const TUCKED: readonly string[] = ['idle', 'notice', 'approach'];
+/**
+ * Is this actor a monster with a hard shell (data/monsters.ts, `shell`) that is tucked into it right now? While
+ * it is, damage and pushes do nothing to it; it opens up only to attack.
+ */
+export function shelled(a: Actor): boolean {
+  return a.kind === 'monster' && TUCKED.includes(a.state) && MONSTERS.some(m => m.id === a.row && m.shell === true);
+}
+
 /** What an effect lands on: an actor or a prop by id, or a tile of the area the mage is in. */
 export type Target =
   | { kind: 'actor'; id: string }
@@ -39,14 +49,17 @@ export interface Source { id: string; team: Team }
 /**
  * Land one effect on one target at (x, y). Always emits 'effect-landed'. On an actor it also changes HP:
  * damage only hurts the other side, and not while the target's `invuln` is counting down (a dodge step), and heal only mends the same side (placeholder rules, no friendly fire).
- * A push shoves an actor on the other side away from the source, as far as there is room. Mana goes to the mage only, from his own side.
+ * A push shoves an actor on the other side away from the source, as far as there is room. A monster tucked in its shell (`shelled`) takes neither: 'hit-blocked' is emitted instead. Mana goes to the mage only, from his own side.
  */
 export function landEffect(world: World, events: GameEvent[], effect: Effect, source: Source, target: Target, x: number, y: number): void {
   events.push({ type: 'effect-landed', effect, source: source.id, target, x, y });
   if (target.kind !== 'actor') return;
   const a = findActor(world, target.id);
   if (!a || a.hp <= 0) return;
-  if (effect.damage && a.team !== source.team && a.invuln <= 0) {
+  // a hard shell turns away what would hurt or shove it, and says so, so the scene can show the hit bouncing off
+  const shut = a.team !== source.team && shelled(a);
+  if (shut && (effect.damage || effect.push)) events.push({ type: 'hit-blocked', actor: a.id, tag: effect.tag, source: source.id, x: a.x, y: a.y });
+  if (effect.damage && a.team !== source.team && a.invuln <= 0 && !shut) {
     const weak = isWeakTo(a, effect.tag);
     const amount = hurt(a, weak ? effect.damage * WEAK_DAMAGE : effect.damage);
     if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y, ...(weak ? { weak } : {}) });
@@ -59,7 +72,7 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
       events.push({ type: 'actor-slowed', actor: a.id, source: source.id, steps: effect.slow, x: a.x, y: a.y });
     }
   }
-  if (effect.push && a.hp > 0 && a.team !== source.team) shove(world, events, a, source, effect.push);
+  if (effect.push && a.hp > 0 && a.team !== source.team && !shut) shove(world, events, a, source, effect.push);
   if (effect.heal && a.team === source.team) {
     const amount = mend(a, effect.heal);
     if (amount > 0) events.push({ type: 'actor-healed', actor: a.id, amount, hp: a.hp, source: source.id, x: a.x, y: a.y });

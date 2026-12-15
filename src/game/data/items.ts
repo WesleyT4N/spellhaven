@@ -43,6 +43,7 @@ export const ITEMS: ItemRow[] = [
     consume: 'eat', use: [{ tag: 'heal', heal: 25, mana: 30 }] },
   { id: 'wood', about: 'A length of timber from a tree felled with a wind spell. Good for building.', name: 'Wood', icon: 'icon_wood', buy: null, sell: 4 },
   { id: 'firewood', about: 'A bundle of dry sticks from the forest floor. It will burn where damp logs will not.', name: 'Firewood', icon: 'icon_firewood', buy: null, sell: 3 },
+  { id: 'shell', about: 'A pretty seashell from the beach south of town. The store pays well for them.', name: 'Seashell', icon: 'icon_shell', buy: null, sell: 7 },
   { id: 'thorn', about: 'A long, hard thorn shed by a beaten Bramble Imp. Tougher than a nail.', name: 'Imp thorn', icon: 'icon_thorn', buy: 12, sell: 6 },
   { id: 'turnip', about: 'A fat turnip from Tobin\'s field. Eating it restores a little health.', name: 'Turnip', icon: 'icon_turnip', buy: null, sell: 4, consume: 'eat', use: [{ tag: 'heal', heal: 5 }] },
   { id: 'fish', about: 'A small fresh fish. A cat would follow it anywhere.', name: 'Fish', icon: 'icon_fish', buy: 6, sell: 3, consume: 'eat', use: [{ tag: 'heal', heal: 5 }] },

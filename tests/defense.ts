@@ -17,8 +17,6 @@ import { isDown } from '../src/game/hitFeel';
 import { IDLE } from '../src/game/intent';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { unlocked } from '../src/game/progress';
-import { runeKnown } from '../src/game/runes';
-import { RUNES } from '../src/game/data/runes';
 import { loadSave, saveText } from '../src/game/save';
 import { DAY_END, EVENING_START, HOME_AREA, NIGHT_START } from '../src/game/time';
 import { hearts, villagerAlive } from '../src/game/villagers';
@@ -66,17 +64,17 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
     assert.ok(DEFENSE.start + row.at < DEFENSE.end - 30, 'every group arrives with time left to fight it');
   }
   assert.deepEqual([...new Set(WAVES.map(r => r.wave))], Array.from({ length: WAVE_COUNT }, (_, i) => i + 1));
-  for (const m of MONSTERS) assert.ok(WAVES.some(r => r.monster === m.id), `${m.name} comes on the night`);
+  // every monster of the forest comes on the night; the beach's Shell Crab keeps to the beach
+  for (const m of MONSTERS) assert.equal(WAVES.some(r => r.monster === m.id), !m.shell, `${m.name} on the night`);
 }
 
-// ---- unlocking: day 5 opens the defenses and the fourth rune
+// ---- unlocking: day 5 opens the defenses
 {
   const w = fresh('calm; day 3; give thorn 5; give firewood 5; wait 2');
   assert.ok(!unlocked(w, DEFENSES_UNLOCK));
   assert.deepEqual(refusals(play(w, `${ON_SQUARE}; place trap`)), ['place:locked']);
   const events = play(w, 'day 1; wait 1');
   assert.ok(unlocked(w, DEFENSES_UNLOCK) && eventsOf(events, 'defenses-unlocked').length === 1);
-  assert.ok(RUNES.every(r => runeKnown(w, r)), 'the fourth rune wakes on day 5 too');
   assert.equal(eventsOf(play(w, 'wait 5'), 'defenses-unlocked').length, 0, 'once');
 }
 

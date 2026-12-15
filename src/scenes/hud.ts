@@ -2,13 +2,13 @@
 import { H, view, type Ctx } from '../engine/gfx';
 import { moveAxis, stick, touchActive } from '../engine/input';
 import { RUNES, type RuneRow } from '../game/data/runes';
-import { MAX_RUNES, spellFor } from '../game/data/spells';
+import { spellFor } from '../game/data/spells';
 import { brewLeft } from '../game/alchemy';
 import { BAR_SLOTS, countItem, holdingStaff } from '../game/bag';
 import { heldAction } from '../game/hotbar';
 import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
-import { runeKnown, spellKnown } from '../game/runes';
+import { runeKnown, runeSlots, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { drawTracker, drawTrackerText } from './requestView';
 import { hintFor, walkHint, type ActionId, slotKeyFree } from './settings';
@@ -128,10 +128,11 @@ export function drawHud(c: Ctx, world: World): void {
       else icon(c, 'rune_empty_20', x + 7, SLOT_Y + 7);
     });
   }
-  // the combination so far, above the bar, in the order pressed
-  for (let k = 0; staff && k < MAX_RUNES; k++) {
+  // the combination so far, above the bar, in the order pressed: one stone per rune slot he has
+  const slots = runeSlots(world);
+  for (let k = 0; staff && k < slots; k++) {
     const rune = runeOf(s.combo[k]);
-    icon(c, rune ? `${rune.icon}_20` : 'rune_empty_20', comboX(touch) - 21 + k * 22, comboY(touch));
+    icon(c, rune ? `${rune.icon}_20` : 'rune_empty_20', comboX(touch) - slots * 11 + 1 + k * 22, comboY(touch));
   }
 
   if (!touch) {

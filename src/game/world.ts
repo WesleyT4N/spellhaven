@@ -23,14 +23,14 @@ import { newRequests, placeRequests, stepRequests, type RequestsState } from './
 import { newRng, type Rng } from './rng';
 import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
 import { beginStory, newStory, stepStory, storyAfter, storyIntent, type StoryState } from './story';
-import { THIRD_RUNE } from './data/story';
+import { SECOND_SLOT } from './data/runes';
 import { stepTimber } from './timber';
 import { newTime, stepTime, type TimeState } from './time';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 10;
+export const WORLD_VERSION = 11;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -70,7 +70,7 @@ export function newWorld(seed = 1): World {
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
     bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(),
   };
-  world.progress.unlocks.push(THIRD_RUNE); // a plain world has no story to hand the third rune over, so it starts with it
+  world.progress.unlocks.push(SECOND_SLOT); // a plain world has no story to hand the second rune slot over, so it starts with it
   placeVillagers(world);
   placeMonsters(world);
   placeRequests(world);
@@ -79,7 +79,7 @@ export function newWorld(seed = 1): World {
 
 /**
  * The World a new game starts with: a newWorld with the story switched on (story.ts). The mage walks in along the
- * south road at noon with two runes, and the first week's beats run from there.
+ * south road at noon with one rune slot, and the first week's beats run from there.
  */
 export function newGame(seed = 1): World {
   const world = newWorld(seed);
