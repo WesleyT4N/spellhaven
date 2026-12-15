@@ -81,7 +81,7 @@ void main(){
   col *= light;
   col = col * (1.0 - glow.a) + glow.rgb * 1.25;
   float far = outside(m);
-  col = mix(col, uFog, max(smoothstep(64.0, 520.0, far), step(0.5, uVoid) * step(0.0, far)));
+  col = mix(col, uFog, max(smoothstep(64.0, 520.0, far), step(0.5, uVoid) * step(-2.0, far)));
   o = vec4(col, 1.0);
 }`;
 
@@ -377,6 +377,15 @@ export class Diorama {
     return u => { if (!pr.u.has(u)) pr.u.set(u, gl.getUniformLocation(pr.p, u)); return pr.u.get(u)!; };
   }
 
+  private strips = new Map<string, HTMLCanvasElement>();
+  /** A canvas of exactly this size, kept for sending part of a picture. */
+  private strip(w: number, h: number): HTMLCanvasElement {
+    const key = `${w} ${h}`;
+    let c = this.strips.get(key);
+    if (!c) { c = Object.assign(document.createElement('canvas'), { width: w, height: h }); this.strips.set(key, c); }
+    return c;
+  }
+
   /** Hand over a picture (a canvas or image) under a name: 'ground', 'over', 'atlas0', 'atlas1'. Pixel art, so no mipmaps. With `rows`, only that many rows (starting at row `from`) are sent when the picture's size has not changed. */
   picture(name: string, src: TexImageSource, w: number, h: number, rows = h, from = 0): void {
     const gl = this.gl;
@@ -384,11 +393,13 @@ export class Diorama {
     gl.bindTexture(gl.TEXTURE_2D, t);
     const had = this.texSize[name];
     if (had && had[0] === w && had[1] === h && rows < h) {
-      // only `rows` rows changed, starting at row `from`: send those alone
+      // only `rows` rows changed, starting at row `from`: send those alone. They are copied to a strip first and the
+      // strip is sent whole: sending part of a canvas straight to a texture draws garbage on iPhones
       if (rows > 0) {
-        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, from);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, src);
-        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+        const tall = Math.ceil(rows / 64) * 64, strip = this.strip(w, Math.min(h - from, tall)), g = strip.getContext('2d')!;
+        g.globalCompositeOperation = 'copy';
+        g.drawImage(src as CanvasImageSource, 0, from, w, strip.height, 0, 0, w, strip.height);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, gl.RGBA, gl.UNSIGNED_BYTE, strip);
       }
       return;
     }
@@ -657,7 +668,10 @@ export class Diorama {
     const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2;
     const ground = this.one; ground.length = 0;
     this.quadTo(ground, [[gx0, gy0, 0], [gx1, gy0, 0], [gx0, gy1, 0], [gx1, gy1, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]], 0, STILL, 0, 0);
+    // the ground is pushed a hair back, so a model's face lying on it (a room's floor) always wins and never flickers with it
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 4);
     drawWorld(ground);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
     // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
     // edge at the end. Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
     if (this.panels.length) {
@@ -672,7 +686,9 @@ export class Diorama {
     gl.uniform1f(u('uPlain'), 0);
     if (this.panels.length) gl.drawArrays(gl.TRIANGLES, 0, this.panels.length / FLOATS); // still in the buffer
     gl.uniform1f(u('uPlain'), 1);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
     drawWorld(ground);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fb);
     if (this.cards.length) {
       common('card');
