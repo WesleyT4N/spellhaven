@@ -78,12 +78,12 @@ export class HdView {
   private area: Area | null = null; private groundPic: HTMLCanvasElement | null = null;
   private backdrop: Array<{ path: string; x: number; y: number; footX: number; footY: number }> = [];
   private lean = 0; private reach = 0.3; private shadowK = 1;
-  private time = 0; private focus = { x: 0, y: 0 };
+  private time = 0; private focus = { x: 0, y: 0 }; private indoors = false;
 
   private get stage(): Diorama { return hd.stage!; }
 
   /** Start a frame. `cam` is the flat game's camera corner; `ground` is the picture of the area's whole ground. */
-  begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }): void {
+  begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }, indoors = false): void {
     const st = this.stage;
     st.begin({ x: cam.x, y: cam.y, viewW: view.w, viewH: H });
     this.time = step / 60; this.focus = focus;
@@ -93,7 +93,7 @@ export class HdView {
       const w = area.cols + 1, h = area.rows + 1, wet = new Uint8Array(w * h);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) wet[y * w + x] = cornerAt(area, x, y) === 'water' ? 255 : 0;
       st.grid('water', w, h, wet);
-      this.backdrop = makeBackdrop(area);
+      this.backdrop = indoors ? [] : makeBackdrop(area);
     }
     // the part of the map the screen can see: worked out once for each shape of screen, then it moves with the camera
     const key = `${view.w}`;
@@ -114,7 +114,8 @@ export class HdView {
     this.live.g.clearRect(0, 0, 2048, 1024);
     this.liveShelves.reset();
     // the sun: the flat game's shadow directions, thrown further, because here the ground has room for them
-    const l = lightAt(minutes, false);
+    this.indoors = indoors;
+    const l = lightAt(minutes, indoors);
     this.lean = l.lean * 1.9; this.reach = l.reach * 2.4; this.shadowK = l.alpha;
     for (const b of this.backdrop) this.sprite(b.path, b.x - b.footX, b.y - b.footY, b.y, { shadow: true, sway: 1.2 });
   }
@@ -193,7 +194,7 @@ export class HdView {
 
   /** Finish the frame: the air's dust or fireflies, the look for the hour, and the stage draws. */
   end(minutes: number, cam: { x: number; y: number }): void {
-    const st = this.stage, night = nightOf(minutes), day = 1 - night, t = this.time;
+    const st = this.stage, night = this.indoors ? 0 : nightOf(minutes), day = this.indoors ? 0.5 : 1 - night, t = this.time;
     const mx = cam.x + view.w / 2, my = cam.y + H / 2;
     // motes of dust by day, fireflies by night: each keeps its own place in the world and drifts round it
     const BW = 760, BH = 560;
@@ -215,7 +216,13 @@ export class HdView {
     st.picture('atlas1', this.live.cv, 2048, 1024);
     st.picture('over', this.over.cv, this.rect.w, this.rect.h * 3);
     const sky = skyColour(minutes), dusk = Math.max(0, 1 - Math.abs(night - 0.35) / 0.35);
-    const look: DioramaLook = {
+    // a room: warm lamplight that dims a little after dark, nothing beyond its walls, no shafts
+    const dark = nightOf(minutes);
+    const look: DioramaLook = this.indoors ? {
+      ambient: [1.0 - dark * 0.3, 0.95 - dark * 0.33, 0.88 - dark * 0.28], fog: [0.03, 0.02, 0.05],
+      shadowTint: [0.62, 0.58, 0.8], shadowAlpha: this.shadowK, lean: this.lean, reach: this.reach,
+      shaft: [1, 0.85, 0.6, 0], bloom: 0.5, dofRange: 150, dofFall: 320, vignette: 0.42, void: true,
+    } : {
       ambient: rgb(sky, 1.03),
       fog: [sky[0] / 255 * 0.66, sky[1] / 255 * 0.8, sky[2] / 255 * 0.84],
       shadowTint: [0.6, 0.6, 0.84], shadowAlpha: this.shadowK,

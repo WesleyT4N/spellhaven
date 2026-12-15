@@ -329,7 +329,7 @@ export class PlayScene implements Scene {
   draw(c: Ctx): void {
     const world = this.world;
     // outdoors the world goes onto the HD stage when it is on, lit there for the hour; otherwise it is painted flat and tinted
-    this.onStage = hdFor(c) && !isIndoors(world.mage.area) && this.drawWorldHd(c, this.camera());
+    this.onStage = hdFor(c) && this.drawWorldHd(c, this.camera());
     if (!this.onStage) {
       this.drawWorld(c, this.camera());
       if (world.mage.area !== HOME_AREA) drawDaylight(c, world.time.minutes); // the tower's room is lit from inside
@@ -394,9 +394,10 @@ export class PlayScene implements Scene {
     const world = this.world, area = areaHere(world), shots = world.spells.shots, kick = this.feel.offset(), v = this.hdView;
     const ground = this.ground.of(area);
     if (!ground) return false;
-    const cam = { x: flat.x - kick.x, y: flat.y - kick.y }, minutes = world.time.minutes, night = nightOf(minutes);
+    const cam = { x: flat.x - kick.x, y: flat.y - kick.y }, minutes = world.time.minutes, night = isIndoors(world.mage.area) ? 0.6 : nightOf(minutes);
     const focus = this.cut ?? world.mage;
-    v.begin(area, cam, ground, minutes, world.step, { x: focus.x, y: focus.y });
+    const indoors = isIndoors(world.mage.area);
+    v.begin(area, cam, ground, minutes, world.step, { x: focus.x, y: focus.y }, indoors);
     const r = v.covered;
     v.lit(g => {
       this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, world.step);
