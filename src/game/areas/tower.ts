@@ -22,9 +22,9 @@ export const FIREPLACE = { x: 144, y: 74 };
 /** The alchemy bench's base point, by the wall on the left. */
 export const BENCH = { x: 62, y: 150 };
 /** The top-left corner of each window's picture (32 by 48) on the back wall, either side of the fireplace. */
+export const WINDOWS = [{ x: 68, y: 8 }, { x: 188, y: 8 }];
 /** What using a piece of furniture that does nothing else asks for: arranging the room. */
 export const ARRANGE_USE = 'arrange';
-export const WINDOWS = [{ x: 68, y: 8 }, { x: 188, y: 8 }];
 
 const tower: Area = newArea('tower', COLS, ROWS);
 paint(tower, 'planks', 0, 0, COLS, ROWS);

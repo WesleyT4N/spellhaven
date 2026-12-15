@@ -3,7 +3,7 @@
 // everything that asks the World for an area (walking, reach, spells, drawing, shadows) then sees the piece where
 // it stands now. Only props marked `movable` in areas/tower.ts can be moved.
 //
-// A piece is moved by an `Act` like everything else a screen asks for (`move`), and `canPlace` is the one rule
+// A piece is moved by an `Act` like everything else a screen asks for (`move`), and `placeRefusal` is the one rule
 // that says where it may stand: on the floor, on no other piece and not on the mage, and never where it would
 // shut him off from the door, the bed or the bench. The grid and the reasons are Claude's picks.
 import type { Feet } from './actors';
