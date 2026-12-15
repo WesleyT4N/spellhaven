@@ -51,7 +51,7 @@ export const MONSTERS: MonsterRow[] = [
   // the beach's crab (Wes picked the hard shell; the name and every number are placeholders). A slow chaser that
   // cannot be hurt until it opens up to pinch, so the fight is waiting for the wind-up and then hitting back
   { id: 'shell-crab', name: 'Shell Crab', sprite: 'monsters/shell-crab.png', hp: 24, speed: 62, behavior: 'chaser', damage: 7, tag: 'force', weak: 'earth',
-    notice: 120, range: 36, radius: 22, windup: 34, strike: 10, recover: 70, poise: 1, shove: 0.8, shell: true, drops: [{ item: 'shell', chance: 0.75 }] },
+    notice: 120, range: 36, radius: 22, windup: 34, strike: 10, recover: 150, poise: 1, shove: 0.8, shell: true, drops: [{ item: 'shell', chance: 0.75 }] },
 ];
 
 export function monsterRow(id: string): MonsterRow {
