@@ -18,7 +18,7 @@ export const benchSprite = (world: World, bench?: Prop): string => canBrew(world
 /** Where the cauldron sits on the bench sprite, measured from the bench's base point. */
 export const CAULDRON = { x: -14, y: -42 };
 /** The same for a bench that has been turned (furniture.ts), by the way it faces. Read off the turned sprites. */
-const CAULDRON_TURNED: Partial<Record<Face, { x: number; y: number }>> = { e: { x: -1, y: -42 }, n: { x: 15, y: -40 }, w: { x: 0, y: -51 } };
+const CAULDRON_TURNED: Partial<Record<Face, { x: number; y: number }>> = { e: { x: -1, y: -41 }, n: { x: 15, y: -40 }, w: { x: 0, y: -50 } };
 
 /** Over the bench, in map pixels: steam and bubbles while it brews, a sparkle when the potion is ready. */
 export function drawBench(c: Ctx, world: World, props: readonly Prop[] = areaHere(world).props): void {
