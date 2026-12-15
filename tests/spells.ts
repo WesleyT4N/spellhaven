@@ -48,17 +48,17 @@ events = play(w, 'face east; rune 1; cast; wait 120');
 assert.ok(eventsOf(events, 'shot-burst')[0].x < well.x, 'the well stops it');
 assert.deepEqual(eventsOf(events, 'effect-landed').map(e => [e.effect.tag, e.target]), [['fire', { kind: 'prop', id: 'well' }]]);
 
-// fireball: hurts a monster, and a second one kills it and takes it off the map
+// fireball: hurts a monster, and a second one kills it and takes it off the map (a Capling: fire is not its weakness)
 w = newWorld();
 w.monsters.calm = true; // the monsters stand still for this one (their own behaviour is in tests/monsters.ts)
-play(w, 'monster bramble-imp 45.5 6.8');
-const imp = w.areas.town.actors.find(a => a.row === 'bramble-imp')!;
+play(w, 'monster capling 45.5 6.8');
+const imp = w.areas.town.actors.find(a => a.row === 'capling')!;
 w.mage.x = imp.x - 80; w.mage.y = imp.y;
 events = play(w, 'face east; rune 1; cast; wait 80');
 assert.deepEqual(eventsOf(events, 'actor-hurt').map(e => [e.actor, e.amount, e.hp, e.tag]), [[imp.id, 10, 10, 'fire']]);
 assert.equal(imp.hp, 10);
 events = play(w, 'cast; wait 80');
-assert.deepEqual(eventsOf(events, 'actor-died').map(e => [e.actor, e.kind, e.row]), [[imp.id, 'monster', 'bramble-imp']]);
+assert.deepEqual(eventsOf(events, 'actor-died').map(e => [e.actor, e.kind, e.row]), [[imp.id, 'monster', 'capling']]);
 assert.ok(!w.areas.town.actors.includes(imp), 'the dead are taken off the map');
 
 // fireball: lands on a villager but does not hurt them (no friendly fire for now)

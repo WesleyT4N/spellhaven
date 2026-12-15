@@ -617,6 +617,7 @@ const anyMonster = fc.constantFrom(...MONSTERS.map(m => m.id));
 check('a shot that crosses any part of a monster\'s body lands on it, and one that stays clear of it does not',
   fc.tuple(anyMonster, fc.double({ min: -40, max: 40, noNaN: true }), fc.boolean()), ([row, dy, east]) => {
     const { w, foe } = lone(row, 120, 0);
+    const x0 = foe.x; // where it stood when hit (a big hit knocks it back afterwards)
     const reach = MONSTER_BODY.halfD + SHOT_PAD;
     fc.pre(Math.abs(Math.abs(dy) - reach) > 1e-6);
     w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: foe.x + (east ? -60 : 60), y: foe.y + dy, vx: east ? 4 : -4, vy: 0, left: 120, t: 0 });
@@ -625,7 +626,7 @@ check('a shot that crosses any part of a monster\'s body lands on it, and one th
     fc.pre(burst.target?.kind !== 'prop'); // something solid in the way took it
     assert.equal(burst.target !== null && foe.hp < foe.maxHp, Math.abs(dy) < reach, `${dy}px off its feet`);
     // it bursts on the near side of the body, never past the middle
-    if (burst.target) assert.ok(east ? burst.x <= foe.x : burst.x >= foe.x);
+    if (burst.target) assert.ok(east ? burst.x <= x0 : burst.x >= x0);
   });
 
 check('a shot leaves along the facing or within the aim cone of it, and at a foe exactly when one is in the cone and in range',
