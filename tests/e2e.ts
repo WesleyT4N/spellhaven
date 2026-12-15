@@ -158,13 +158,13 @@ try {
 
   // the forest: the road leads there, a herb is picked with a note over it, and the bag screen shows it
   await game.hook(r => r.reset(5));
-  await game.run('tp 45 12; walk e 80; shot forest');
+  await game.run('tp 45 12; walk e 100; shot forest');
   assert.equal(await game.hook(r => r.world.mage.area), 'forest');
   await game.run('tp 7 10.7; face n; interact; wait 10; shot gathered');
   const herbs = await game.hook(r => r.world.bag.items.herb);
   assert.ok(herbs >= 1 && await game.hook(r => r.notes()) === 1, 'a herb is in the bag and a note floats up');
   const forestNode = newWorld(5);
-  play(forestNode, 'tp 45 12; walk e 80; tp 7 10.7; face n; interact; wait 10');
+  play(forestNode, 'tp 45 12; walk e 100; tp 7 10.7; face n; interact; wait 10');
   assert.deepEqual(JSON.parse(await game.hook(r => JSON.stringify(r.world))), JSON.parse(JSON.stringify(forestNode)), 'gathering plays the same in Node');
   // the garden: an earth spell makes the grass in front of him a plot, a seed goes in, water wets it, and two watered nights later it is picked
   await game.hook(r => r.reset(5));

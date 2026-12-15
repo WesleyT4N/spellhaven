@@ -21,7 +21,7 @@ assert.equal(AREAS.beach, beach);
 
 // walking off the bottom of the town's south road leads to the beach, and back up the road leads home
 let w = newWorld(4);
-let events = play(w, 'tp 24 26.5; walk s 80');
+let events = play(w, 'tp 24 26.5; walk s 100');
 assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'town', to: 'beach' }]);
 assert.ok(w.mage.area === 'beach' && w.mage.dir === 'south' && exitAt(beach, w.mage.x, w.mage.y) === null);
 // Shell Crabs live there: one at each spawn point, on sand it can stand on, away from where he walks in, back each morning

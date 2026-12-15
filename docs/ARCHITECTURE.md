@@ -456,16 +456,16 @@ flowchart LR
 
 ### The crossing and its circle
 
-Walking through an exit takes a moment, and the screen closes on the mage in a circle and opens on him again in the new area. The rule side is in `world.ts`. When `stepExits` finds him on an exit (and no defense night is on) it does not move him: it sets `world.crossing` to `CROSS_STEPS` (26) and reports `area-leaving`, with the two areas and where he stands. From the next step `stepCrossing`, the first thing `stepWorld` does, holds the whole world still while the count runs down. Those steps count as frozen, like a hit pause's, so `liveSteps` does not move, and presses made meanwhile are dropped. On the last of them he is put in the other area at the exit's spot (or the nearest free spot, through `roomNear`), facing the exit's way, the shots and globs in flight are dropped, and `area-changed` is reported. The count is part of the World, so a save made mid-crossing arrives when it is loaded. The other two ways he changes area, waking at home on a new day and being brought to the town at dusk on a defense night, have no crossing.
+Walking through an exit takes a moment, and the screen closes on the mage in a circle and opens on him again in the new area. The rule side is in `world.ts`. When `stepExits` finds him on an exit (and no defense night is on) it does not move him: it sets `world.crossing` to `CROSS_STEPS` (34) and reports `area-leaving`, with the two areas and where he stands. From the next step `stepCrossing`, the first thing `stepWorld` does, holds the whole world still while the count runs down. Those steps count as frozen, like a hit pause's, so `liveSteps` does not move, and presses made meanwhile are dropped. On the last of them he is put in the other area at the exit's spot (or the nearest free spot, through `roomNear`), facing the exit's way, the shots and globs in flight are dropped, and `area-changed` is reported. The count is part of the World, so a save made mid-crossing arrives when it is loaded. The other two ways he changes area, waking at home on a new day and being brought to the town at dusk on a defense night, have no crossing.
 
-The circle is looks only: `src/scenes/iris.ts`, drawn by the play scene. Its centre is the middle of the mage's body, `IRIS_UP` (15) pixels above his feet; on the [HD stage](#the-hd-stage) his place on the screen comes from `HdView.spot`, in the flat game from the camera. `irisRadius` gives its radius. Closing is read straight from `world.crossing`, so it needs no state of the scene's: the circle shrinks from the whole screen to a small circle round him (22 pixels), holds there a moment, then shuts. On `area-changed` the scene sets its own count, `iris`, to `IRIS_OPEN_STEPS` (30): the circle pops open to the same small circle round him in the new area, holds, then grows until the whole screen shows. That count runs down every scene step, also under an open menu or a line of talk, and a new day clears it. Inside the tower's room the stage draws everything bigger (`HdView.scale`), and the small circle is as much bigger. `drawIris` paints black over the whole screen but the circle, one row of game pixels at a time, so its edge is as hard as the sprites'. It covers the world and the HUD; the HUD's words, on the sharp text layer, are clipped to the same circle. Overlays (menus, the talk box, story cards) are drawn over it. `sound.ts` plays `iris-close` on `area-leaving` and `area-change` on `area-changed`, as he arrives.
+The circle is looks only: `src/scenes/iris.ts`, drawn by the play scene. Its centre is the middle of the mage's body, `IRIS_UP` (15) pixels above his feet; on the [HD stage](#the-hd-stage) his place on the screen comes from `HdView.spot`, in the flat game from the camera. `irisRadius` gives its radius. Closing is read straight from `world.crossing`, so it needs no state of the scene's: the circle shrinks from the whole screen to a small circle round him (22 pixels), holds there a moment, then shuts. On `area-changed` the scene sets its own count, `iris`, to `IRIS_OPEN_STEPS` (38): the circle pops open to the same small circle round him in the new area, holds, then grows until the whole screen shows. That count runs down every scene step, also under an open menu or a line of talk, and a new day clears it. Inside the tower's room the stage draws everything bigger (`HdView.scale`), and the small circle is as much bigger. `drawIris` paints black over the whole screen but the circle, one row of game pixels at a time, so its edge is as hard as the sprites'. It covers the world and the HUD; the HUD's words, on the sharp text layer, are clipped to the same circle. Overlays (menus, the talk box, story cards) are drawn over it. `sound.ts` plays `iris-close` on `area-leaving` and `area-change` on `area-changed`, as he arrives.
 
 ```mermaid
 sequenceDiagram
   participant W as stepWorld
   participant S as PlayScene
   participant I as iris.ts
-  W->>W: stepExits: he is on an exit, crossing = CROSS_STEPS (26)
+  W->>W: stepExits: he is on an exit, crossing = CROSS_STEPS (34)
   W-->>S: area-leaving
   S->>S: play iris-close
   loop 26 frozen steps, presses dropped
@@ -474,8 +474,8 @@ sequenceDiagram
   end
   W->>W: last step: he is moved to the other area, flights dropped
   W-->>S: area-changed
-  S->>S: play area-change, drop effects and notes, iris = IRIS_OPEN_STEPS (30)
-  loop 30 scene steps
+  S->>S: play area-change, drop effects and notes, iris = IRIS_OPEN_STEPS (38)
+  loop 38 scene steps
     S->>I: irisRadius(0, iris): the circle opens on him, holds, grows to the whole screen
   end
 ```

@@ -185,7 +185,8 @@ export class PlayScene implements Scene {
       return [];
     }
     // a menu key opens its menu (menus.ts); the craft key only once there is something to make
-    if (this.menus.keys(controls, canDefend)) return [];
+    // (not on his way through an exit: the world would drop what the menu asked for)
+    if (this.world.crossing <= 0 && this.menus.keys(controls, canDefend)) return [];
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
     const take = this.takes.shift();

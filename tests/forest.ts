@@ -69,7 +69,7 @@ for (const area of Object.values(AREAS)) for (const e of area.exits) {
 
 // walking east along the town's road leads into the forest, and west along the path leads back
 let w = newWorld(4);
-let events = play(w, 'tp 45 12; walk e 80');
+let events = play(w, 'tp 45 12; walk e 100');
 assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'town', to: 'forest' }]);
 assert.ok(w.mage.area === 'forest' && w.mage.dir === 'east' && exitAt(forest, w.mage.x, w.mage.y) === null);
 assert.equal(w.areas.forest.actors.filter(a => a.kind === 'monster').length, forest.spawns.length, 'the forest monsters are waiting');
@@ -123,7 +123,7 @@ assert.ok(removeItem(w.bag, 'herb', herbs - 1));
 assert.deepEqual(w.bag.trip, { herb: 1, shroom: 1 });
 assert.ok(removeItem(w.bag, 'shroom'));
 assert.deepEqual(w.bag.trip, { herb: 1 });
-play(w, 'tp 2 11.5; walk w 60');
+play(w, 'tp 2 11.5; walk w 80');
 assert.equal(w.mage.area, 'town');
 play(w, 'wait 1');
 assert.deepEqual(w.bag.trip, {});

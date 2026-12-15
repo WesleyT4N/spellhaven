@@ -1570,6 +1570,12 @@ check('however the furniture is floated, turned, set down, sent back and walked 
     w.mage.area = 'tower'; w.mage.x = AREAS.tower.start.x; w.mage.y = AREAS.tower.start.y;
     const ids = furniture(w).map(p => p.id);
     for (const t of todo) {
+      // a walk or a dodge may have carried him onto the door: the crossing runs its course first (no menu opens
+      // during one, so nothing is asked meanwhile), and he is put back in the room
+      if (w.crossing > 0) {
+        while (w.crossing > 0) stepWorld(w, { ...IDLE });
+        if (w.mage.area !== 'tower') { w.mage.area = 'tower'; const at = roomNear(areaIn(w, 'tower'), AREAS.tower.start.x, AREAS.tower.start.y, w.mage.feet); w.mage.x = at.x; w.mage.y = at.y; }
+      }
       const layout = JSON.stringify(w.tower.layout);
       if (t.kind === 'walk') {
         for (let i = 0; i < t.steps && w.mage.area === 'tower'; i++) stepWorld(w, { ...IDLE, x: t.x, y: t.y });

@@ -69,7 +69,7 @@ export interface World {
 }
 
 /** How many steps the world stands still between the mage stepping onto an exit and his arriving in the other area. */
-export const CROSS_STEPS = 26;
+export const CROSS_STEPS = 34;
 
 export function newWorld(seed = 1): World {
   const areas: Record<string, AreaState> = {};

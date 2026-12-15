@@ -4,7 +4,7 @@
     python3 scripts/irissfx.py        # or: npm run irissfx
 
 Nothing is recorded. It is a soft, round "whoop" that falls: a sine sliding down from about 520 Hz to 170 Hz
-over four tenths of a second (as long as the circle takes to close), with a quiet octave above it and a breath
+over half a second (as long as the circle takes to close), with a quiet octave above it and a breath
 of air noise following the same fall, then a small low bump as the circle shuts. Kept low and soft, like the
 menu sounds. Needs ffmpeg and numpy.
 """
@@ -16,8 +16,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "audio" / "sfx" / "iris-close.mp3"
 RATE = 44100
-SECONDS = 0.5
-FALL = 0.4          # the slide down takes this long; the bump comes at its end
+SECONDS = 0.64
+FALL = 0.53         # the slide down takes this long; the bump comes at its end
 FRAME, HOP = 1024, 256
 
 

@@ -4,7 +4,7 @@ import type { Ctx } from '../engine/gfx';
 import { CROSS_STEPS } from '../game/world';
 
 /** How many steps the circle takes to open again after he arrives. */
-export const IRIS_OPEN_STEPS = 30;
+export const IRIS_OPEN_STEPS = 38;
 /** The circle stops at this radius for a moment, with only him in it, before it shuts (and after it first opens). */
 const PEEK = 22;
 /** Closing, as parts of the whole: shrinking to the peek until here, then holding, then shutting from here. */
