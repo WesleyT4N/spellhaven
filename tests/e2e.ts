@@ -151,6 +151,12 @@ try {
   const forestNode = newWorld(5);
   play(forestNode, 'tp 45 12; walk e 80; tp 7 10.7; face n; interact; wait 10');
   assert.deepEqual(JSON.parse(await game.hook(r => JSON.stringify(r.world))), JSON.parse(JSON.stringify(forestNode)), 'gathering plays the same in Node');
+  // the garden: an earth spell makes the grass in front of him a plot, a seed goes in, water wets it, and two watered nights later it is picked
+  await game.hook(r => r.reset(5));
+  await game.run('area hill; give herb-seed 1; tp 23.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; shot garden-sown');
+  assert.deepEqual(await game.hook(r => r.world.garden.plots['hill:23,11']), { area: 'hill', tx: 23, ty: 11, crop: 'herb', growth: 0, watered: true });
+  await game.run('day 1; wait 2; rune 2; cast; wait 60; day 1; wait 2; shot garden-ripe; interact; wait 10');
+  assert.ok(await game.hook(r => r.world.bag.items.herb) >= 2 && await game.hook(r => r.notes()) === 1, 'the herbs are in the bag and a note floats up');
   await game.run('bag; shot bag');
   assert.equal(await game.hook(r => r.overlays()), 1);
   await game.run('bag');
