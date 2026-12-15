@@ -7,15 +7,18 @@
 // The functions that choose are pure, so tests/sound.ts checks them in Node.
 import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
+import { monsterRow } from '../game/data/monsters';
 import soundTable from '../../assets/audio/sounds.json';
 import voiceTable from '../../assets/audio/voices.json';
 import { terrainAtPx, type Terrain } from '../game/area';
 import { isMuted, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
 import { SPELLS } from '../game/data/spells';
+import { BENCH_USE } from '../game/alchemy';
 import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
-import { areaHere, type World } from '../game/world';
+import { liveSteps } from '../game/hitFeel';
+import { areaHere, stateHere, type World } from '../game/world';
 import type { UiInput } from './controls';
 import { feelPress } from './menuFeel';
 import { settings } from './settings';
@@ -56,19 +59,45 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'hit-blocked': out.add('shell-block'); break;
       case 'monster-strike': { const snd = STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
+      case 'monster-noticed': out.add(monsterRow(e.row)?.shell ? 'crab-tuck' : 'monster-notice'); break; // a shelled monster shuts itself in as it notices
+      case 'monster-windup': out.add('monster-windup'); break;
+      case 'spit-landed': out.add('spit-splat'); break;
+      case 'mage-down': out.add('mage-down'); break;
+      case 'mage-woke': out.add('mage-woke'); break;
+      case 'lock-on': out.add('lock-on'); break;
+      case 'lock-off': out.add('lock-off'); break;
       case 'interact': out.add('interact'); break;
+      case 'gathered': case 'harvested': out.add('gather'); break;
+      case 'sown': out.add('sow'); break;
+      // something asked for that cannot be done: one soft knock for all of them
+      case 'plot-refused': case 'act-refused': case 'no-staff': case 'rune-locked': out.add('refuse'); break;
+      case 'spell-discovered': case 'rune-unlocked': case 'defenses-unlocked': case 'town-named': out.add('discover'); break;
+      case 'spell-hinted': case 'story-card': out.add('page-turn'); break;
+      case 'friendship': if (e.gained > 0) out.add('heart'); break;
+      case 'held': out.add('equip'); break;
+      case 'bar-set': out.add('ui-select'); break;
+      case 'day-started': out.add('day-start'); break;
+      case 'day-ended': if (e.reason === 'slept') out.add('sleep'); else if (e.reason === 'passed-out') out.add('mage-down'); break; // a defense night ends with its own fanfare
       case 'area-changed': out.add('area-change'); break;
-      case 'bought': out.add('coin'); break;
+      case 'bought': case 'sold': out.add('coin'); break;
+      case 'brew-collected': out.add('pickup'); break;
       case 'repaired': out.add('repair'); break;
       case 'brew-started': out.add('brew-start'); break;
       case 'brew-ready': out.add('brew-ready'); break;
       case 'item-used': out.add(itemRow(e.item)?.consume === 'eat' ? 'eat' : 'drink'); break;
+      case 'request-opened': if (e.source === 'board') out.add('note-pin'); break;
+      case 'request-progress': out.add('progress'); break;
       case 'request-taken': out.add('request-new'); break;
       case 'request-done': out.add('request-done'); break;
-      case 'request-failed': if (e.reason === 'spoiled') out.add('request-spoiled'); break;
+      case 'request-failed': if (e.reason !== 'closed') out.add('request-spoiled'); break;
       // the defense night (stream I)
       case 'defense-placed': out.add('ward-set'); break;
       case 'defense-lifted': out.add('pickup'); break;
+      case 'defense-made': out.add('craft'); break;
+      case 'defense-spent': out.add('ward-spent'); break;
+      case 'actor-slowed': out.add('frost-slow'); break;
+      case 'villager-sheltered': out.add('door-shut'); break;
+      case 'monster-arrived': case 'monster-fled': out.add('gate-puff'); break;
       case 'defense-fired': out.add(e.ward === 'trap' ? 'impact-fire' : 'ward-pulse'); break;
       case 'bell-rang': out.add('bell'); break;
       case 'night-started': out.add('bell'); break;
@@ -76,6 +105,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'barrier-raised': out.add('barrier-rise'); break;
       case 'barrier-broken': out.add('barrier-break'); break;
       case 'night-ended': out.add(e.result === 'won' ? 'night-won' : 'night-lost'); break;
+      // wood cutting: the cut, and the trunk giving way (the crash comes when the crown lands: the play scene plays it)
+      case 'tree-cut': out.add('tree-chop'); break;
+      case 'tree-felled': out.add('tree-chop'); out.add('tree-crack'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');
@@ -93,13 +125,40 @@ const FOOTSTEP_RATES = [1, 0.92, 1.06, 0.96];
 /** What a footstep sounds like on each kind of ground. (He cannot stand on water; it is listed for completeness.) */
 const STEP_SOUND: Record<Terrain, SoundName> = {
   grass: 'footstep', dirt: 'footstep-dirt', cobble: 'footstep-cobble', planks: 'footstep-planks', forest: 'footstep-forest', water: 'footstep',
-  sand: 'footstep-dirt', // a stand-in: sand has no footstep of its own yet
+  sand: 'footstep-sand',
 };
 /** The footstep for the ground under the mage's feet. */
 export const footstepSound = (world: World): SoundName => STEP_SOUND[terrainAtPx(areaHere(world), world.mage.x, world.mage.y)];
 
 /** The mage puts a foot down on this step. */
 export const footstepAt = (world: World): boolean => world.mage.state === 'walk' && world.mage.t % FOOTSTEP_EVERY === 0;
+
+/**
+ * Things that move with no event of their own make their sound off the World, as footsteps do: a shut Shell Crab
+ * shuffling along, a crab slumping dazed after its pinch, the cauldron while a brew is on, the sea on the beach.
+ */
+export const SCUTTLE_EVERY = 14, DAZED_AT = 12, BUBBLE_EVERY = 96, WAVE_EVERY = 288;
+/** How far off (map pixels) a monster's own noises are still heard. */
+export const HEAR = 320;
+/** Areas with a sound of their own that comes round every so many steps. */
+const AREA_SOUND: Record<string, { sound: SoundName; every: number }> = { beach: { sound: 'wave-wash', every: WAVE_EVERY } };
+
+/** The sounds this step calls for from what is going on in the World around the mage, each at most once. */
+export function ambientSounds(world: World): SoundName[] {
+  const out = new Set<SoundName>(), m = world.mage;
+  for (const a of stateHere(world).actors) {
+    if (a.kind !== 'monster' || a.hp <= 0 || !monsterRow(a.row)?.shell || Math.hypot(a.x - m.x, a.y - m.y) > HEAR) continue;
+    const home = world.monsters.brains[a.id]?.home;
+    const moving = a.state === 'approach' || (a.state === 'idle' && !!home && Math.hypot(a.x - home.x, a.y - home.y) > 2);
+    if (moving && a.t % SCUTTLE_EVERY === 0) out.add('crab-scuttle');
+    if (a.state === 'recover' && a.t === DAZED_AT) out.add('dazed');
+  }
+  const brew = world.tower.brew;
+  if (brew && !brew.ready && world.step % BUBBLE_EVERY === 0 && areaHere(world).props.some(p => p.use === BENCH_USE)) out.add('bubble');
+  const here = AREA_SOUND[m.area];
+  if (here && world.step % here.every === 0) out.add(here.sound);
+  return [...out];
+}
 
 /** Night in town runs from 8 PM to 6 AM. Placeholder hours until the day loop sets them. */
 const NIGHT_FROM = 20 * 60, NIGHT_UNTIL = 6 * 60;
@@ -199,6 +258,8 @@ const MENU_DUCK = 0.45;
 /** Plays the game's sounds. The play scene owns one and tells it what happened each step. */
 export class SoundDirector {
   private steps = 0;
+  /** The last live step heard, so a hit pause (which holds every actor's clock still) does not repeat a sound. */
+  private live = -1;
 
   play(name: SoundName, rate = 1): void {
     const row = SOUNDS[name];
@@ -209,6 +270,9 @@ export class SoundDirector {
   afterStep(world: World, events: readonly GameEvent[]): void {
     for (const name of soundsForEvents(events)) this.play(name);
     if (footstepAt(world)) this.play(footstepSound(world), FOOTSTEP_RATES[this.steps++ % FOOTSTEP_RATES.length]);
+    const live = liveSteps(world);
+    if (live !== this.live) for (const name of ambientSounds(world)) this.play(name);
+    this.live = live;
     this.music(world, false);
   }
 

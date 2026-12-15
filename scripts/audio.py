@@ -29,6 +29,12 @@ PAD = 1.0  # seconds of track kept before the loop start and after the loop end
 FADE = 0.25  # seconds of cross-fade before the loop end, when the track repeats itself
 LONG_FADE = 2.5  # and when it does not
 REPEATS = 0.4  # a match this good or better counts as the track repeating itself
+# A generated effect that came out as several sounds, or with a long quiet lead: the stretch of the download to keep,
+# in seconds from and to. Everything else about the effect is built as usual from that stretch.
+CUTS = {
+    "craft": (0.15, 0.65), "footstep-sand": (0.05, 0.45), "gate-puff": (0.0, 1.1), "lock-on": (0.1, 0.35),
+    "page-turn": (1.2, 1.95), "sow": (2.8, 3.45), "note-pin": (0.2, 0.8), "equip": (0.2, 1.0),
+}
 
 
 def decode(path: Path, channels: int) -> np.ndarray:
@@ -50,6 +56,9 @@ def encode(samples: np.ndarray, path: Path, bitrate: str) -> None:
 def build_sfx(src: Path) -> dict:
     """Trim, level and fade one effect. Returns what was measured."""
     x = decode(src, 1)[:, 0]
+    if src.stem in CUTS:
+        a, b = CUTS[src.stem]
+        x = x[int(a * RATE):int(b * RATE)]
     peak = float(np.abs(x).max())
     if peak < 0.01:
         raise SystemExit(f"{src.name} is silent (peak {peak:.4f})")

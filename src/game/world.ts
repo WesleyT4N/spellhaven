@@ -24,6 +24,7 @@ import { newRng, type Rng } from './rng';
 import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
 import { beginStory, newStory, stepStory, storyAfter, storyIntent, type StoryState } from './story';
 import { SECOND_SLOT } from './data/runes';
+import { stepTimber } from './timber';
 import { newTime, stepTime, type TimeState } from './time';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
@@ -116,6 +117,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepTalk(world, events);              // C: a villager it reached says a line
   stepBag(world, intent, events);       // D: gathering
   stepGarden(world, intent, events);    //    the garden: the morning's growth, earth and water spells on the ground, sowing and harvesting
+  stepTimber(world, events);            //    wood cutting: wind spells biting into the forest's trees, and trees coming down
   stepRequests(world, intent, events);  // G: reads this step's events
   stepTower(world, intent, events);     // H: brewing, repairs, the store
   storyAfter(world, events);            // K: reads this step's events to end the current beat

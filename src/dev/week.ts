@@ -18,6 +18,7 @@ import { REQUESTS } from '../game/data/requests';
 import { VILLAGERS } from '../game/data/villagers';
 import { hearts } from '../game/villagers';
 import { storeOpen } from '../game/store';
+import { felled } from '../game/timber';
 import { EVENING_START } from '../game/time';
 import { Bot, type Tally } from './bot';
 
@@ -43,6 +44,7 @@ export interface WeekOptions {
 
 const FIRE = ['fire'], BIG_FIRE = ['fire', 'fire'], WATER = ['water'], EARTH = ['earth'], HEAL = ['water', 'earth'];
 const SHOTS = [BIG_FIRE, FIRE];
+const WIND = ['wind'];
 type Point = { x: number; y: number };
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -141,6 +143,23 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     }
   }
 
+  /** Cut trees by the forest path with the wind until he carries `want` wood (the root barrier is built of it). Nothing happens before the wind rune wakes. */
+  function chop(want: number, until: number): void {
+    if (have('wood') >= want || !bot.canCast(WIND) || !bot.travel('forest')) return;
+    const area = areaOf('forest');
+    const skip = new Set<string>();
+    for (let n = 0; n < 6 && have('wood') < want && w.time.minutes < until; n++) {
+      if (bot.foes().some(f => dist(m, f) < 190)) { bot.fight(SHOTS, { reach: 230 }); continue; }
+      const tree = area.props.filter(p => p.tree && !skip.has(p.id) && !felled(w, 'forest', p) && p.x < 900).sort((a, b) => dist(m, a) - dist(m, b))[0];
+      if (!tree) break;
+      for (let cut = 0; cut < 4 && !felled(w, 'forest', tree); cut++) {
+        bot.rest(12, 600);
+        if (!bot.castAt('forest', tree, WIND, 30)) { skip.add(tree.id); break; }
+      }
+      if (felled(w, 'forest', tree)) bot.note(`felled ${tree.id}`); else if (!skip.has(tree.id)) { note(`could not fell ${tree.id}`); skip.add(tree.id); }
+    }
+  }
+
   /** Make as many of a defense as the bag allows, up to `most`. */
   function make(ward: string, most: number): number {
     let n = 0;
@@ -198,6 +217,8 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
         else bot.step();
         continue;
       }
+      // badly hurt, he eats before anything else: a knockout loses the night
+      if (m.hp <= 40 && (m.state === 'idle' || m.state === 'walk')) { const food = ['potion-red', 'stew', 'pie', 'bread', 'turnip'].find(i => have(i) > 0); if (food && bot.act({ kind: 'use', item: food })) continue; }
       // one that is on him comes first (running from it while the others chew the door loses the night), then the one nearest the door
       const onHim = foes.filter(f => w.monsters.brains[f.id]?.target === m.id && dist(m, f) < 130).sort((a, b) => dist(m, a) - dist(m, b));
       bot.fightStep(onHim[0] ?? foes[0], SHOTS);
@@ -239,7 +260,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (open('tobin-beetles')) { const c = areaOf('town').props.find(p => p.id === 'cabbages')!; attempt('wash the beetles off', () => bot.castAt('town', { x: c.x, y: c.y + 4 }, WATER, 34)); }
       forest(true, EVENING_START);
       // the first night is tomorrow: what the forest gave goes into defenses before it goes to Isolde
-      if (!opts.lazy) { make('trap', 1); make('barrier', 1); make('ward', 1); }
+      if (!opts.lazy) { chop(2, EVENING_START); make('trap', 1); make('barrier', 1); make('ward', 1); }
       thorns(false);
       sleep();
     },
@@ -264,6 +285,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       thorns(!opts.lazy);
       if (!opts.lazy) atStore(() => { if (canBrew(w)) { buy('honey', 1); buy('salt', 1); } });
       forest(true, EVENING_START);
+      if (!opts.lazy) chop(2, EVENING_START);
       if (!opts.lazy) brew(have('herb') >= 2 && have('honey') ? 'healing' : 'mana');
       thorns(false);
       sleep();
@@ -275,6 +297,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (!opts.lazy) {
         atStore(() => { buy('salt', 1); buy('honey', 1); });
         forest(false, 15 * 60);
+        chop(4, 15 * 60 + 30);
         make('trap', 3); make('ward', 2); make('barrier', 2);
         setDefenses();
       }
