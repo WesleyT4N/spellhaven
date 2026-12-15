@@ -1,10 +1,10 @@
-// Drawing the ground of an area. The ground never changes during play (src/game/ground.ts works it out from the
-// area alone), so it is drawn once, whole, onto a picture of its own the size of the area, and every frame after
+// Drawing the ground of an area. Apart from the waves on a shore (drawn over it each frame, see `waves`), the
+// ground never changes during play (src/game/ground.ts works it out from the area alone), so it is drawn once, whole, onto a picture of its own the size of the area, and every frame after
 // that copies the part the camera sees: one picture drawn a frame in place of several hundred tiles, and nothing
 // worked out again. Looks only; nothing here is saved.
 import { cell, spriteCentred, TILE, type Ctx } from '../engine/gfx';
 import { areaH, areaW, type Area } from '../game/area';
-import { decalAt, groundLayers, stonesAt } from '../game/ground';
+import { decalAt, groundLayers, shoreCell, stonesAt, waveLayer } from '../game/ground';
 
 /** The ground of tiles (tx0, ty0) to (tx1, ty1) of an area, in map pixels: each tile's layers, then the details. */
 export function drawGroundTiles(c: Ctx, area: Area, tx0: number, ty0: number, tx1: number, ty1: number): void {
@@ -38,6 +38,8 @@ export function windowOn(fullW: number, fullH: number, x: number, y: number, w: 
 export class GroundCache {
   private canvas: HTMLCanvasElement | null = null;
   private area: Area | null = null;
+  /** The shore tiles of the area whose waves were last drawn: the only part of the ground that moves. */
+  private shore: { area: Area; tiles: { tx: number; ty: number }[] } | null = null;
 
   /** The whole ground of an area as a picture (drawn now if it is not the one held), or null where there are no canvases. */
   private of(area: Area): HTMLCanvasElement | null {
@@ -60,5 +62,23 @@ export class GroundCache {
     if (!canvas) { drawGroundTiles(c, area, Math.floor(cam.x / TILE), Math.floor(cam.y / TILE), Math.floor((cam.x + w) / TILE), Math.floor((cam.y + h) / TILE)); return; }
     const part = windowOn(canvas.width, canvas.height, cam.x, cam.y, w, h);
     if (part) c.drawImage(canvas, part.x, part.y, part.w, part.h, part.x, part.y, part.w, part.h);
+  }
+
+  /**
+   * The waves on the shore, over the ground just drawn: one small see-through cell per shore tile in the window,
+   * for the moment `t` (in steps). An area with no shore draws nothing.
+   */
+  waves(c: Ctx, area: Area, cam: { x: number; y: number }, w: number, h: number, t: number): void {
+    if (this.shore?.area !== area) {
+      const tiles: { tx: number; ty: number }[] = [];
+      for (let ty = 0; ty < area.rows; ty++) for (let tx = 0; tx < area.cols; tx++) if (shoreCell(area, tx, ty) !== null) tiles.push({ tx, ty });
+      this.shore = { area, tiles };
+    }
+    for (const { tx, ty } of this.shore.tiles) {
+      const x = tx * TILE, y = ty * TILE;
+      if (x + TILE <= cam.x || y + TILE <= cam.y || x >= cam.x + w || y >= cam.y + h) continue;
+      const l = waveLayer(area, tx, ty, t);
+      if (l) cell(c, l.sheet, l.sx, l.sy, TILE, TILE, x, y);
+    }
   }
 }
