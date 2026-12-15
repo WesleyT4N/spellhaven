@@ -3,7 +3,8 @@
 // or a potion is eaten or drunk (here, through consume.ts). An empty hand does nothing.
 //
 // The bar lives in the bag (world.bag.bar, world.bag.held). The staff and the defenses are always on it while he
-// owns them; food and potions go on it only when the player puts them there from the pack screen. A slot whose
+// owns them; food and potions go on it only when the player puts them there from the pack screen, where any item on the bar
+// can also be moved to another slot. A slot whose
 // item has run out empties, and if that was the one in hand he takes his staff up again.
 import { BAR_SLOTS, countItem, heldItem, type BagState } from './bag';
 import { beginUse } from './consume';
@@ -15,7 +16,9 @@ import type { World } from './world';
 /** Can this item go on the hotbar? The staff, a defense, or something to eat or drink. */
 export const canHold = (row: ItemRow | undefined): boolean => !!row && (!!row.hold || !!row.use);
 /** Items that put themselves on the bar: the staff and the defenses. */
-const always = (row: ItemRow): boolean => !!row.hold;
+const always = (row: ItemRow): boolean => row.hold === 'staff' || row.hold === 'place';
+/** Does this item keep a slot of the hotbar for as long as he owns it? Such an item can be moved along the bar but not taken off it. */
+export const keepsSlot = always;
 
 /** What the action key would do with the item in hand, for the HUD's button and hints. */
 export function heldAction(world: World): 'cast' | 'place' | 'eat' | 'drink' | null {
@@ -53,7 +56,7 @@ export function tidyBar(world: World, events: GameEvent[]): void {
   }
 }
 
-/** Put an item on the hotbar, or take it off if it is there. Only food and potions can be moved: the staff and the defenses keep their place. */
+/** Put an item on the hotbar, or take it off if it is there. Only food, potions and seeds can be moved: the staff and the defenses keep their place. */
 export function toggleBar(world: World, events: GameEvent[], id: string): boolean {
   const bag = world.bag, row = itemRow(id);
   const refuse = (reason: 'unknown' | 'items' | 'full'): false => { events.push({ type: 'act-refused', act: 'bar', reason }); return false; };
@@ -68,11 +71,45 @@ export function toggleBar(world: World, events: GameEvent[], id: string): boolea
   return true;
 }
 
+/**
+ * Put an item in one slot of the hotbar: what dragging it there in the pack screen asks for. Anything that can be
+ * held can be put anywhere. An item already on the bar changes places with what was in that slot. A new one takes
+ * the slot: food that was there comes off the bar, and the staff or a defense that was there moves to a free slot
+ * (with none free it is refused, since those always keep a slot). His hand stays on the item it held.
+ */
+export function placeOnBar(world: World, events: GameEvent[], id: string, slot: number): boolean {
+  const bag = world.bag, bar = bag.bar, row = itemRow(id);
+  const refuse = (reason: 'unknown' | 'items' | 'full'): false => { events.push({ type: 'act-refused', act: 'bar', reason }); return false; };
+  if (!row || !canHold(row) || !Number.isInteger(slot) || slot < 0 || slot >= BAR_SLOTS) return refuse('unknown');
+  if (countItem(bag, id) < 1) return refuse('items');
+  const at = bar.indexOf(id), there = bar[slot];
+  if (at === slot) return true;
+  if (at >= 0) {
+    bar[at] = there; bar[slot] = id;
+    if (bag.held === at) bag.held = slot; else if (bag.held === slot) bag.held = at;
+    events.push({ type: 'bar-set', slot: at, item: there }, { type: 'bar-set', slot, item: id });
+    return true;
+  }
+  if (there && always(itemRow(there)!)) {
+    const free = bar.indexOf(null);
+    if (free < 0) return refuse('full');
+    bar[free] = there;
+    if (bag.held === slot) bag.held = free;
+    events.push({ type: 'bar-set', slot: free, item: there });
+  }
+  bar[slot] = id;
+  events.push({ type: 'bar-set', slot, item: id });
+  return true;
+}
+
 /** Called once per step by stepWorld, after the mage has moved: choosing a slot, and eating or drinking what is in hand.
  *  stepWorld calls tidyBar itself at the end of the step, once everything that moves items has run. */
 export function stepHotbar(world: World, intent: Intent, events: GameEvent[]): void {
   const bag = world.bag;
-  if (intent.act?.kind === 'bar') toggleBar(world, events, intent.act.item);
+  if (intent.act?.kind === 'bar') {
+    if (intent.act.slot === undefined) toggleBar(world, events, intent.act.item);
+    else placeOnBar(world, events, intent.act.item, intent.act.slot);
+  }
   if (intent.hold !== undefined) hold(bag, events, intent.hold);
   else if (intent.cycle) {
     // the next filled slot that way, going round

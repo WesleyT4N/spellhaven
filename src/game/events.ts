@@ -25,7 +25,8 @@ export type GameEvent =
   | { type: 'cast-start'; actor: string; spell: string; x: number; y: number; steps: number }
   | { type: 'cast-end'; actor: string; spell: string }
   | { type: 'cast-cancelled'; actor: string; spell: string }
-  | { type: 'spell-cast'; actor: string; spell: string; x: number; y: number; dir: Dir }
+  /** `at` is where a spray or an aura came down and how wide (a shot has none: it lands where it bursts). */
+  | { type: 'spell-cast'; actor: string; spell: string; x: number; y: number; dir: Dir; at?: { x: number; y: number; radius: number } }
   | { type: 'shot-burst'; spell: string; x: number; y: number; target: Target | null }
   // the effect pipeline
   | { type: 'effect-landed'; effect: Effect; source: string; target: Target; x: number; y: number }
@@ -56,6 +57,13 @@ export type GameEvent =
   | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
   // forest and gathering (stream D)
   | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number }
+  // the garden: a tile made into a plot by an earth spell, a plot watered, a seed sown, a crop harvested, and why nothing
+  // happened (the interact key at a plot with nothing to do, or an earth spell with the garden already full)
+  | { type: 'plot-made'; tx: number; ty: number; x: number; y: number }
+  | { type: 'plot-watered'; tx: number; ty: number; x: number; y: number }
+  | { type: 'sown'; tx: number; ty: number; crop: string; x: number; y: number }
+  | { type: 'harvested'; tx: number; ty: number; crop: string; item: string; count: number; x: number; y: number }
+  | { type: 'plot-refused'; reason: 'seeds' | 'dry' | 'growing' | 'full' }
   // monsters and hit feel (stream E)
   | { type: 'monster-noticed'; actor: string; row: string; x: number; y: number }
   | { type: 'monster-windup'; actor: string; row: string; x: number; y: number; steps: number }

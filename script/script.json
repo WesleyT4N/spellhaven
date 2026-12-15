@@ -507,5 +507,17 @@
   "week.lost": [
     "The inn fell on the seventh night.",
     "The town will mend. Next time, then."
+  ],
+  "garden.seeds": [
+    "No seeds. The store on the square sells them."
+  ],
+  "garden.dry": [
+    "The soil is dry. Cast a water spell on it."
+  ],
+  "garden.growing": [
+    "Watered for today. It will grow overnight."
+  ],
+  "garden.full": [
+    "The garden can't hold any more plots."
   ]
 }

@@ -442,6 +442,14 @@
    "w": 21,
    "h": 23,
    "note": "small menu button for the keyboard HUD, built by scripts/menubuttons.py"
+  },
+  "icon_seed_herb": {
+   "w": 11,
+   "h": 11
+  },
+  "icon_seed_shroom": {
+   "w": 11,
+   "h": 11
   }
  }
 }
