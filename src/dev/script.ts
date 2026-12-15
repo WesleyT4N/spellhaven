@@ -39,7 +39,7 @@
 //   brew <recipe>        ask the bench to start a brew; `collect` takes the finished potion
 //   use <item>           eat or drink an item from the bag, as the bag screen does
 //   name <text>          name the town, as the naming screen does (only works while the story asks for a name)
-//   move <prop> <x> <y> [face]   stand a piece of the tower room's furniture at a spot in map pixels, as the arranging screen does; `tidy` puts every piece back
+//   move <prop> <x> <y> [face]   stand a piece of the tower room's furniture at a spot in map pixels (brought onto the room's grid), without floating it there; `tidy` puts every piece back. The floating spell itself is the keys: interact or lock lifts, interact sets down, cast or lock turns, dodge sends it back
 //   quick <n>            press quick-item key n (1 or 2); `quickset <n> <item>` puts an item in that slot
 //
 // Commands are separated by ; or new lines. 60 steps are one second.

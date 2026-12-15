@@ -24,6 +24,13 @@
   },
   "carryWalk": { "sheet": "characters/mage/carry-walk.png", "frames": 6, "fps": 10, "note": "walking with the item held up" },
   "carryAt": { "y": 37, "note": "the bottom of the held item's icon is this many pixels above his feet, so it rests on the tip of his hat" },
+  "levitateIdle": {
+    "sheet": "characters/mage/levitate-idle.png",
+    "cell": 48,
+    "note": "standing with a piece of furniture floating in front of him: no staff, both arms held out toward it, a pale glow on his hands. PixelLab state 8f11cf78-2a44-4d33-900f-afcd2694e63f. Same layout as idle.",
+    "columns": ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"]
+  },
+  "levitateWalk": { "sheet": "characters/mage/levitate-walk.png", "frames": 6, "fps": 10, "note": "walking a floating piece of furniture across the room, arms still held out" },
   "guardStep": { "sheet": "characters/mage/guard-step.png", "frames": 6, "fps": 10, "note": "a wary shuffle with the staff held ready: sidestepping or backing away from the foe he is locked onto, still facing it" },
   "consume": { "sheet": "characters/mage/consume.png", "frames": 6, "fps": 10, "note": "eating or drinking: he lifts it to his mouth and lowers it, played once over the 36 steps it takes" }
 }

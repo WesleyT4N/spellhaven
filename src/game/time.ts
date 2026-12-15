@@ -7,7 +7,7 @@
 // Other systems hang off this in two ways: they read `world.time` (is it evening, which day of the week), and
 // they read the 'day-started' event, which stepTime reports before any other system runs in that step.
 import { canStand } from './area';
-import { areaIn } from './furniture';
+import { areaIn, letGo } from './furniture';
 import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
 import { dropFlights } from './flights';
@@ -107,6 +107,7 @@ export function endDay(world: World, events: GameEvent[], reason: 'slept' | 'pas
   // he wakes at home, whatever he was doing and wherever he was. Sleep restores health (decided); passing out
   // costs half the mana bar (decided)
   const from = m.area;
+  letGo(world); // a piece of furniture he was floating goes back where it stood
   const home = areaIn(world, HOME_AREA);
   m.area = HOME_AREA;
   const spot = freeSpot(world, home.start.x, home.start.y);

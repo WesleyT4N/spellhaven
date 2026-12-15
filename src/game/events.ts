@@ -99,7 +99,10 @@ export type GameEvent =
   | { type: 'item-used'; actor: string; item: string; x: number; y: number }
   | { type: 'quick-set'; slot: number; item: string }
   | { type: 'act-refused'; act: Act['kind']; reason: RefuseReason }
-  // the tower's furniture (furniture.ts): a piece set down at a new spot, or every piece put back
+  // the tower's furniture (furniture.ts): a piece lifted into the air, turned there, set down at a new spot or sent back, or every piece put back
+  | { type: 'furniture-lifted'; prop: string }
+  | { type: 'furniture-turned'; prop: string; face: Face }
+  | { type: 'furniture-returned'; prop: string }
   | { type: 'furniture-moved'; prop: string; x: number; y: number; face: Face }
   | { type: 'furniture-tidied' }
   // the hotbar: a slot taken in hand, an item put on or taken off the bar, a rune or cast pressed without the staff in hand

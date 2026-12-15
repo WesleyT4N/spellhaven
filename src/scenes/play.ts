@@ -5,8 +5,7 @@ import { sprite, view, H, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import { vecOf, type Actor } from '../game/actors';
-import { areaH, areaW, faced, type Prop } from '../game/area';
-import { ARRANGE_USE } from '../game/areas/tower';
+import { areaH, areaW, type Prop } from '../game/area';
 import { ripe } from '../game/bag';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
@@ -29,11 +28,12 @@ import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNi
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
 import { HitFeelView } from './hitFeelView';
+import { floating } from '../game/furniture';
 import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
-import { ArrangeOverlay } from './overlays/arrange';
+import { drawFloatFloor, drawFloatHints, floatLift, ROOM_PROP } from './furnitureView';
 import { BagOverlay } from './overlays/bag';
 import { BenchOverlay } from './overlays/bench';
 import { StoreOverlay } from './overlays/store';
@@ -287,10 +287,6 @@ export class PlayScene implements Scene {
         else this.toasts.push({ text: 'The store is shut for the night.', t: 0 });
       } else if (e.use === 'bench' && !events.some(x => x.type === 'brew-collected')) {
         this.menus.open('bench');
-      } else if (e.use === ARRANGE_USE && e.target.kind === 'prop') {
-        // a piece of furniture with nothing else to do: arrange the room, starting with that piece
-        this.overlays.push(new ArrangeOverlay(this.world, this.ask, () => this.camera(), name => this.sound.play(name), e.target.id));
-        this.sound.menuOpened(this.world);
       }
     }
   }
@@ -312,22 +308,16 @@ export class PlayScene implements Scene {
       c.fillRect(0, 0, view.w, H);
     }
     if (!this.overlays.open) drawStoryEdge(c, world, this.camera()); // K: the way to what the story points at
-    // arranging the room: nothing but the room and that screen's own buttons
-    if (!this.arranging()) {
-      drawHud(c, world);
-      drawClock(c, world);
-      drawNightHud(c, world); // I
-    }
+    drawHud(c, world);
+    drawClock(c, world);
+    drawNightHud(c, world); // I
     this.overlays.draw(c);
   }
 
-  /** The room-arranging screen, while it is the one open. */
-  private arranging(): ArrangeOverlay | null { const top = this.overlays.top; return top instanceof ArrangeOverlay ? top : null; }
-
-  /** The props of the area he is in. A piece of furniture in hand on the arranging screen is where that screen has it. */
+  /** The props of the area he is in, with the piece of furniture he is floating over the square of floor it would be set down on. */
   private propsHere(): Prop[] {
-    const props = areaHere(this.world).props, held = this.arranging()?.carried;
-    return held ? props.map(p => (p.id === held.id ? faced({ ...p, x: held.x, y: held.y }, held.face) : p)) : props;
+    const props = areaHere(this.world).props, up = floating(this.world);
+    return up ? [...props, up] : props;
   }
 
   /** The area and everything standing in it, seen from a camera, with no tint and no HUD. The title screen draws the town with this too. */
@@ -345,19 +335,22 @@ export class PlayScene implements Scene {
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
     // things further down the screen draw later, so the mage can walk behind a building and in front of it
-    const arranging = this.arranging(), held = arranging?.carried, lift = arranging?.lift() ?? 0;
+    const held = world.tower.held?.prop, lift = floatLift(world);
     const order: Array<Prop | Actor | Placed> = [...this.propsHere(), ...cropProps(world, world.mage.area), ...stateHere(world).actors, world.mage, ...wardsStanding(world)];
     order.sort((a, b) => a.y - b.y);
     for (const t of order) {
       if ('ward' in t) drawWard(c, world, t);
       else if (t === world.mage) this.feel.actor(c, world.mage, g => drawMage(g, world, this));
-      else if ('sprite' in t) { this.feel.actor(c, t, g => this.drawProp(g, t, t.id === held?.id ? lift : 0)); drawOnProp(c, world, t); }
+      else if ('sprite' in t) {
+        this.feel.actor(c, t, g => this.drawProp(g, t, t.id === held ? lift : 0)); drawOnProp(c, world, t);
+        if (t.id === ROOM_PROP) drawFloatFloor(c, world); // on the room's floor, under everything standing in it: its grid and the square a floating piece of furniture would take
+      }
       else if (t.kind === 'monster') drawMonster(c, world, t, this.feel);
       else if (isDefenseActor(t)) this.feel.actor(c, t, g => drawDefenseActor(g, t));
       else if (t.kind === 'obstacle') this.feel.actor(c, t, g => drawObstacle(g, t));
       else this.feel.actor(c, t, g => drawStandee(g, t));
     }
-    drawBench(c, world, this.propsHere()); // H: the cauldron bubbling, or the finished potion glinting
+    drawBench(c, world, this.propsHere().map(p => (p.id === held ? { ...p, y: p.y - lift } : p))); // H: the cauldron bubbling, or the finished potion glinting
     drawSlowed(c, world); // I: frost on what a ward has slowed
     drawFx(c, this.fx, shots, 'front');
     drawSpits(c, world);
@@ -371,7 +364,7 @@ export class PlayScene implements Scene {
   drawText(c: Ctx): void {
     this.feel.drawText(c, this.camera());
     if (this.overlays.open) this.overlays.drawText(c);
-    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawObjectiveText(c, this.world); }
+    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawObjectiveText(c, this.world); drawFloatHints(c, this.world); }
     if (this.showDebug) this.drawDebugText(c);
   }
 

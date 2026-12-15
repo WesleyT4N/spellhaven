@@ -1485,12 +1485,13 @@ check('the garden keeps its books: plots are only made on open grass by the towe
   });
 
 // --- the tower's furniture ------------------------------------------------------------------------------------
-check('however the furniture is moved, turned and walked around, the room stays whole: every piece on the floor and on no other, the mage never inside one, the door, the bed and the bench never shut off, and the save keeps it',
+check('however the furniture is floated, turned, set down, sent back and walked around, the room stays whole: every piece on the floor and on no other, the mage never inside one, the door, the bed and the bench never shut off, every piece set down is on the room\'s grid, and the save keeps it',
   fc.tuple(seed, fc.array(fc.oneof(
     fc.record({ kind: fc.constant('move' as const), piece: fc.nat(20), x: fc.integer({ min: 0, max: 288 }), y: fc.integer({ min: 0, max: 288 }), face: fc.constantFrom<Face>('s', 's', 'e', 'n', 'w'), mended: fc.boolean() }),
     fc.record({ kind: fc.constant('walk' as const), x: axis, y: axis, steps: fc.integer({ min: 1, max: 40 }) }),
     fc.record({ kind: fc.constant('tidy' as const) }),
-  ), { minLength: 1, maxLength: 30 })),
+    fc.record({ kind: fc.constant('key' as const), key: fc.constantFrom('interact' as const, 'interact' as const, 'lock' as const, 'cast' as const, 'dodge' as const), face: dir }),
+  ), { minLength: 1, maxLength: 40 })),
   ([s, todo]) => {
     const w = newWorld(s);
     w.mage.area = 'tower'; w.mage.x = AREAS.tower.start.x; w.mage.y = AREAS.tower.start.y;
@@ -1501,7 +1502,27 @@ check('however the furniture is moved, turned and walked around, the room stays 
         for (let i = 0; i < t.steps && w.mage.area === 'tower'; i++) stepWorld(w, { ...IDLE, x: t.x, y: t.y });
         if (w.mage.area !== 'tower') { w.mage.area = 'tower'; const at = roomNear(areaIn(w, 'tower'), AREAS.tower.start.x, AREAS.tower.start.y, w.mage.feet); w.mage.x = at.x; w.mage.y = at.y; }
         assert.equal(JSON.stringify(w.tower.layout), layout, 'walking moves no furniture');
+      } else if (t.kind === 'key') {
+        // the floating spell's keys: lift what is in reach, turn it, set it down in front of him, send it back
+        w.mage.dir = t.face;
+        const was = w.tower.held ? { ...w.tower.held } : null, hp = w.mage.hp, mana = w.mage.mana;
+        const events = stepWorld(w, { ...IDLE, [t.key]: true });
+        const lifted = events.some(e => e.type === 'furniture-lifted'), down = events.find(e => e.type === 'furniture-moved'), sent = events.some(e => e.type === 'furniture-returned');
+        if (was) {
+          assert.ok(!lifted && !events.some(e => e.type === 'interact' || e.type === 'cast-started'), 'with a piece in the air the keys do nothing else');
+          assert.ok(w.mage.state !== 'dodge' && w.mage.state !== 'cast' && w.mage.mana >= mana && w.mage.hp === hp);
+          if (down || sent) assert.equal(w.tower.held, null);
+          else assert.equal(w.tower.held?.prop, was.prop, 'it stays in the air until it is set down or sent back');
+          if (!down) assert.equal(JSON.stringify(w.tower.layout), layout, 'only setting it down moves it');
+        } else {
+          assert.ok(!down && !sent);
+          assert.equal(lifted, w.tower.held !== null);
+          assert.equal(JSON.stringify(w.tower.layout), layout, 'lifting moves nothing yet');
+        }
+        if (w.tower.held) assert.ok(!areaIn(w, 'tower').props.some(p => p.id === w.tower.held!.prop), 'the piece in the air is not in the room');
       } else {
+        if (w.tower.held && t.kind === 'move') stepWorld(w, { ...IDLE, dodge: true });
+        if (w.tower.held && t.kind === 'move') continue; // he stands where it belongs: it stays in the air
         const act = t.kind === 'tidy' ? { kind: 'tidy' as const } : { kind: 'move' as const, prop: ids[t.piece % ids.length], x: t.x, y: t.y, face: t.face };
         if (t.kind === 'move' && t.mended && !unlocked(w, BREWING)) grant(w, [], { unlock: BREWING });
         const events = stepWorld(w, { ...IDLE, act });
@@ -1510,7 +1531,11 @@ check('however the furniture is moved, turned and walked around, the room stays 
         if (refused) assert.equal(JSON.stringify(w.tower.layout), layout, 'a refused move changes nothing');
       }
       assert.equal(roomFault(w), null);
-      for (const p of furniture(w)) if (w.tower.layout[p.id]) assert.ok(p.x % GRID === 0 || p.x - groundOf(p).halfW === ROOM.x0 || p.x + groundOf(p).halfW === ROOM.x1, `${p.id} is on the grid or against a wall`);
+      for (const p of furniture(w)) if (w.tower.layout[p.id]) {
+        const g = groundOf(p);
+        assert.ok((p.x - g.halfW - ROOM.x0) % GRID === 0 || p.x + g.halfW === ROOM.x1, `${p.id} is on the grid across or against the right wall`);
+        assert.ok((p.y - g.up - ROOM.y0) % GRID === 0 || p.y + g.down === ROOM.y1, `${p.id} is on the grid down or against the bottom wall`);
+      }
     }
     assert.deepEqual(loadSave(saveText(w)), w);
   });

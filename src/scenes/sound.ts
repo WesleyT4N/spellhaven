@@ -70,7 +70,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'interact': out.add('interact'); break;
       case 'gathered': case 'harvested': out.add('gather'); break;
       case 'sown': out.add('sow'); break;
-      case 'furniture-moved': case 'furniture-tidied': out.add('furniture-set'); break;
+      case 'furniture-lifted': out.add('furniture-lift'); break;
+      case 'furniture-turned': out.add('furniture-turn'); break;
+      case 'furniture-moved': case 'furniture-returned': case 'furniture-tidied': out.add('furniture-set'); break;
       // something asked for that cannot be done: one soft knock for all of them
       case 'plot-refused': case 'act-refused': case 'no-staff': case 'rune-locked': out.add('refuse'); break;
       case 'spell-discovered': case 'rune-unlocked': case 'defenses-unlocked': case 'town-named': out.add('discover'); break;

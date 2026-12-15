@@ -35,7 +35,6 @@
     "storyart": "python3 scripts/storyart.py",
     "beachart": "python3 scripts/beachart.py",
     "gardenart": "python3 scripts/gardenart.py",
-    "arrangeart": "python3 scripts/arrangeart.py",
     "treeart": "python3 scripts/treeart.py",
     "audio": "python3 scripts/audio.py",
     "test:e2e": "tsx tests/e2e.ts && tsx tests/labBrowser.ts && tsx tests/editorBrowser.ts",
