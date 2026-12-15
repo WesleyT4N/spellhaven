@@ -5,6 +5,7 @@
 // bench (alchemy.ts), eating or drinking something (consume.ts). A menu can only ask; the rules here decide, so a
 // test, a script and the screen all go through the same checks.
 import type { Prop } from './area';
+import { newUpgrades, order, stepUpgrades, type UpgradesState } from './upgrades';
 import { collectBrew, newBrewState, startBrew, repair, stepBrew, type Brew } from './alchemy';
 import { beginUse, fillQuick, setQuick } from './consume';
 import type { GameEvent } from './events';
@@ -22,8 +23,10 @@ export interface TowerState {
   layout: Layout;
   /** The piece of furniture floating in front of the mage, or null (furniture.ts). */
   held: Held | null;
+  /** What has been built onto the tower, and what is on order (upgrades.ts). */
+  upgrades: UpgradesState;
 }
-export const newTower = (): TowerState => ({ brew: newBrewState(), quick: [null, null], layout: {}, held: null });
+export const newTower = (): TowerState => ({ brew: newBrewState(), quick: [null, null], layout: {}, held: null, upgrades: newUpgrades() });
 
 /** Game minutes since the first midnight. It only ever goes up, through nights and late wakes, so times can be compared. */
 export const gameMinutes = (world: World): number => (world.time.day - 1) * 24 * 60 + world.time.minutes;
@@ -42,6 +45,7 @@ export function nearUse(world: World, use: string): Prop | null {
 
 /** Called once per step by stepWorld, after stepInteract and stepBag. `asked` is the intent before a floating piece took its keys (furniture.ts). */
 export function stepTower(world: World, intent: Intent, events: GameEvent[], asked: Intent = intent): void {
+  stepUpgrades(world, events);
   stepBrew(world, events);
   stepFurniture(world, asked, events);
   // interacting with the bench while a potion waits on it picks the potion up; anything else opens its screen (the scene does that)
@@ -54,6 +58,7 @@ export function stepTower(world: World, intent: Intent, events: GameEvent[], ask
     else if (act.kind === 'brew') startBrew(world, events, act.recipe);
     else if (act.kind === 'collect') collectBrew(world, events);
     else if (act.kind === 'use') beginUse(world, events, act.item);
+    else if (act.kind === 'order') order(world, events, act.upgrade);
     else if (act.kind === 'quick') setQuick(world, events, act.slot, act.item);
     else if (act.kind === 'move') moveFurniture(world, events, act.prop, act.x, act.y, act.face);
     else if (act.kind === 'tidy') tidyFurniture(world, events);

@@ -62,6 +62,8 @@ export interface Prop {
   stages?: string[];
   /** Makes it a tree a wind spell can cut down where trees can be cut: a row id in data/trees.ts (see timber.ts). */
   tree?: string;
+  /** A tower upgrade's id (data/upgrades.ts): the prop is part of the tower's look and is drawn only once that upgrade is built. Never solid. */
+  upgrade?: string;
   /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */
   plant?: string;
 }

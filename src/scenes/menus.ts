@@ -7,7 +7,7 @@
 import type { Overlay, OverlayStack } from './overlays/overlay';
 
 /** The menus a key or a use opens. `craft` is the bag on its Craft tab; `requests` is the request log. */
-export type MenuId = 'pause' | 'bag' | 'craft' | 'grimoire' | 'requests' | 'board' | 'store' | 'bench';
+export type MenuId = 'pause' | 'bag' | 'craft' | 'grimoire' | 'requests' | 'board' | 'store' | 'bench' | 'orders';
 
 /** This step's menu keys (the Controls' own fields). */
 export interface MenuKeys { pause: boolean; bag: boolean; grimoire?: boolean; requests?: boolean; craft?: boolean }

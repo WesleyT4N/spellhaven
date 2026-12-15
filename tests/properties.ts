@@ -5,6 +5,7 @@
 // A new core rule should come with the property it must keep (see docs/ARCHITECTURE.md, "Testing and CI").
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
+import { UPGRADE, UPGRADES } from '../src/game/data/upgrades';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
 import { type Face, areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
@@ -38,6 +39,7 @@ import { treeRow } from '../src/game/data/trees';
 import { cutsIn, felled, standsOn } from '../src/game/timber';
 import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
+import { MAGE_HP, MAGE_MANA } from '../src/game/mage';
 import { monsterRow, MONSTERS, WEAK_DAMAGE } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
@@ -750,7 +752,7 @@ check('what the use hint promises is what the interact key does: it talks, picks
     assert.equal(eventsOf(events, 'talk').length > 0, hint === 'talk', `talk, hint ${hint}`);
     assert.equal(eventsOf(events, 'gathered').length > 0, hint === 'gather', `gather, hint ${hint}`);
     assert.equal(eventsOf(events, 'defense-lifted').length > 0, hint === 'lift', `lift, hint ${hint}`);
-    const used = eventsOf(events, 'interact').filter(e => e.target.kind === 'prop' && ['bed', 'board', 'store', 'bench'].includes(e.use));
+    const used = eventsOf(events, 'interact').filter(e => e.target.kind === 'prop' && ['bed', 'board', 'store', 'bench', 'orders'].includes(e.use));
     assert.equal(used.length > 0, hint !== null && !['talk', 'gather', 'lift'].includes(hint), `use, hint ${hint}`);
   });
 
@@ -1047,6 +1049,51 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
       else if (op.kind === 'deed') { noteDeed(w, op.deed); run(wait(1)); }
       else if (op.kind === 'kill') { const a = w.areas.town.actors.find(o => o.id === VILLAGERS[op.who].id); if (a) a.hp = 0; run(wait(2)); }
       else run(Array.from({ length: op.part.hold }, () => ({ ...IDLE, x: op.part.x, y: op.part.y })));
+    }
+  });
+
+// --- tower upgrades ---------------------------------------------------------------------------------------------
+check('tower upgrades keep their books: gold is never spent twice, nothing is built twice, and the bars follow what is built',
+  fc.tuple(seed, fc.array(fc.oneof(
+    fc.record({ kind: fc.constant('order' as const), id: fc.constantFrom(...UPGRADES.map(u => u.id), 'nothing'), near: fc.boolean() }),
+    fc.record({ kind: fc.constant('night' as const), days: fc.integer({ min: 1, max: 2 }) }),
+    fc.record({ kind: fc.constant('stock' as const), gold: fc.integer({ min: 0, max: 150 }), item: fc.constantFrom('ore', 'firewood', 'thorn', 'shroom'), n: fc.integer({ min: 1, max: 4 }) }),
+    fc.record({ kind: fc.constant('clock' as const), hour: fc.integer({ min: 6, max: 23 }) }),
+    fc.record({ kind: fc.constant('mend' as const) }),
+  ), { minLength: 1, maxLength: 40 })), ([s, ops]) => {
+    const w = newWorld(s);
+    w.monsters.calm = true;
+    const book = town.props.find(p => p.use === 'orders')!;
+    let spent = 0, given = 0;
+    for (const op of ops) {
+      const goldBefore = w.progress.gold, orderBefore = w.tower.upgrades.order;
+      let events: GameEvent[] = [];
+      if (op.kind === 'order') {
+        w.mage.area = 'town'; w.mage.x = op.near ? book.x : 20 * 32; w.mage.y = op.near ? book.y + 14 : 16 * 32;
+        events = stepWorld(w, { ...IDLE, act: { kind: 'order', upgrade: op.id } });
+        const ordered = events.filter(e => e.type === 'upgrade-ordered');
+        if (ordered.length) {
+          const row = UPGRADES.find(u => u.id === op.id)!;
+          assert.ok(op.near && !orderBefore && !w.tower.upgrades.built.includes(op.id), 'only at the book, one at a time, never twice');
+          assert.equal(w.progress.gold, goldBefore - row.gold);
+          spent += row.gold;
+          assert.deepEqual(w.tower.upgrades.order, { id: op.id, day: w.time.day });
+        } else assert.equal(w.progress.gold, goldBefore, 'a refused order costs nothing');
+      } else if (op.kind === 'night') { w.time.day += op.days; events = stepWorld(w, IDLE); }
+      else if (op.kind === 'stock') { w.progress.gold += op.gold; given += op.gold; addItem(w.bag, op.item, op.n); }
+      else if (op.kind === 'clock') w.time.minutes = op.hour * 60;
+      else if (!w.progress.unlocks.includes('brewing')) w.progress.unlocks.push('brewing');
+      for (const e of events) if (e.type === 'upgrade-built') assert.ok(orderBefore?.id === e.upgrade && w.time.day > orderBefore.day, 'built only after a night');
+      const up = w.tower.upgrades;
+      assert.equal(new Set(up.built).size, up.built.length, 'nothing is built twice');
+      assert.ok(up.built.every(id => UPGRADES.some(u => u.id === id)) && !(up.order && up.built.includes(up.order.id)));
+      assert.equal(w.progress.gold, given - spent);
+      assert.ok(w.progress.gold >= 0);
+      for (const id of Object.keys(w.bag.items)) assert.ok(w.bag.items[id] >= 0);
+      assert.equal(w.mage.maxMana, MAGE_MANA + (up.built.includes('crystal') ? UPGRADE.mana : 0));
+      assert.equal(w.mage.maxHp, MAGE_HP + (up.built.includes('pot') ? UPGRADE.hp : 0));
+      assert.ok(w.mage.mana <= w.mage.maxMana && w.mage.hp <= w.mage.maxHp);
+      assert.deepEqual(JSON.parse(JSON.stringify(w.tower)), w.tower);
     }
   });
 

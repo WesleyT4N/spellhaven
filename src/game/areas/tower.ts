@@ -34,6 +34,10 @@ const prop = (id: string, sprite: string, x: number, y: number, w: number, h: nu
 /** A piece of furniture the player can move (furniture.ts). One with nothing else to do is lifted by using it. */
 const movable = (p: Prop): Prop => ({ ...p, movable: true, use: p.use ?? ARRANGE_USE });
 
+/** Something an upgrade adds to the room: standing on its bottom edge, drawn only once the upgrade is built. */
+const built = (upgrade: string, sprite: string, x: number, y: number, w: number, h: number): Prop =>
+  ({ id: `up-${upgrade}`, sprite: `props/upgrade-${sprite}.png`, x, y, w, h, foot: { x: w / 2, y: h - 1 }, upgrade });
+
 type Solid = NonNullable<Prop['solid']>;
 type Sizes = Record<string, Partial<Record<Face, { w: number; h: number; footY: number }>>>;
 const SIZES = FACINGS as Sizes;
@@ -97,6 +101,15 @@ tower.props = [
   movable(piece('tea-table', 'tea-table', 234, 130, { halfW: 11, up: 8, down: 0 }, { halfW: 11, up: 8, down: 0 })),
   // the mat inside the door
   turns(flat('mat', 'doormat', W / 2, ROOM.y1 - 34, 48, 32)),
+  // what the tower's upgrades add to the room (data/upgrades.ts): each is drawn only once it is built, and none
+  // blocks the floor, so they stand where there is little walking: the stew pot left of the fireplace, the still
+  // below the bench, the crystal left of the bed, the rack in the near corner on the left, the rune rug flat on the
+  // floor between the fire's rug and the doormat. Spots are placeholders
+  built('pot', 'pot', 90, 82, 26, 45),
+  built('still', 'still', 46, 180, 24, 40),
+  built('crystal', 'crystal', 194, 240, 20, 39),
+  built('rack', 'rack', 64, 250, 42, 42),
+  { id: 'up-door', sprite: 'props/upgrade-rug.png', x: W / 2, y: 172, w: 47, h: 27, foot: { x: 23.5, y: 0 }, upgrade: 'door' },
 ];
 
 // Walking down through the doorway, at the bottom of the room, leads out to the tower's door on the hill (the other half is in hill.ts).

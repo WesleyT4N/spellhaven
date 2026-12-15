@@ -10,6 +10,7 @@ import { RUNES } from '../game/data/runes';
 import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { line, withTown } from '../game/script';
+import { upgradeRow } from '../game/data/upgrades';
 import { wardRow } from '../game/data/wards';
 import { MAKE_REFUSED, PLACE_REFUSED } from './overlays/craft';
 import { nameOfVillager, rewardLine } from './requestText';
@@ -30,6 +31,7 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'rune-slot-unlocked') return 'Your staff holds two runes now.';
   if (e.type === 'rune-unlocked') return `A new rune wakes: ${RUNES.find(r => r.id === e.rune)?.name ?? e.rune}.`;
   if (e.type === 'brew-ready') return `Your ${itemRow(recipeRow(e.recipe)?.makes ?? '')?.name.toLowerCase() ?? 'potion'} is ready at the bench.`;
+  if (e.type === 'upgrade-built') return `Isolde built your ${upgradeRow(e.upgrade)?.name.toLowerCase() ?? 'order'} overnight.`;
   if (e.type === 'repaired') return 'The alchemy bench is mended. You can brew potions now.';
   if (e.type === 'act-refused' && (e.act === 'use' || e.act === 'collect')) {
     return e.reason === 'full' ? 'You do not need that right now.' : e.reason === 'items' ? 'You have none left.' : e.reason === 'not-ready' ? 'The potion is still brewing.' : null;

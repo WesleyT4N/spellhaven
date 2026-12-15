@@ -32,6 +32,7 @@
 //   give <item> <n>      put items in the bag (an edit)
 //   set <path> <value>   write a number into the World, such as `set time.minutes 1080` (an edit, not a key)
 //   gold <n>             add gold (an edit)
+//   order <upgrade>      order a tower upgrade at the smith's book; upgrade <id> has it built on the next step (an edit)
 //   give <item> [n]      put items in the bag (an edit)
 //   pass <minutes>       move the clock on that many game minutes (an edit: a brew finishes on the next step)
 //   buy <item>, sell <item>     ask the store for one trade, as its screen does (only works at the stall)
@@ -145,6 +146,8 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'buy') press({ act: { kind: 'buy', item: a ?? '' } });
     else if (cmd === 'sell') press({ act: { kind: 'sell', item: a ?? '' } });
     else if (cmd === 'repair') press({ act: { kind: 'repair', repair: a ?? 'bench' } });
+    else if (cmd === 'order') press({ act: { kind: 'order', upgrade: a ?? '' } });
+    else if (cmd === 'upgrade') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { w.tower.upgrades.order = { id, day: w.time.day - 1 }; } }); }
     else if (cmd === 'brew') press({ act: { kind: 'brew', recipe: a ?? '' } });
     else if (cmd === 'collect') press({ act: { kind: 'collect' } });
     else if (cmd === 'move') press({ act: { kind: 'move', prop: a ?? '', x: Number(b), y: Number(line.split(/\s+/)[3]), ...(line.split(/\s+/)[4] ? { face: line.split(/\s+/)[4] as 's' } : {}) } });
@@ -162,7 +165,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'name') press({ act: { kind: 'name', name: line.slice(4).trim() } });
     else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
     else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, clear, sleep, clock, face, tp, monster, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, brew, collect, use, quick, quickset)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, clear, sleep, clock, face, tp, monster, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, order, upgrade, brew, collect, use, quick, quickset)`);
   }
   return ops;
 }

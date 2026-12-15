@@ -10,9 +10,9 @@ import { PLOT_USE, plotAt, plotUse } from './garden';
 import { BED_USE } from './time';
 import { reachTarget, type World } from './world';
 
-export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'lift' | 'sow' | 'harvest' | 'arrange' | 'setdown';
+export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'orders' | 'lift' | 'sow' | 'harvest' | 'arrange' | 'setdown';
 /** The props that do something when used. A prop marked usable that nothing answers yet (the well) gives no hint. */
-const ANSWERED: readonly string[] = [BED_USE, 'board', 'store', 'bench', 'arrange'];
+const ANSWERED: readonly string[] = [BED_USE, 'board', 'store', 'bench', 'orders', 'arrange'];
 
 export function useHint(world: World): UseHint | null {
   const m = world.mage;
