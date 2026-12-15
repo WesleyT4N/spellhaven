@@ -216,11 +216,13 @@ void main(){
   float di = inkAt(g); vec4 mi = texture(uInkId, g);
   float slack = 2.6 + di * 0.004, outline = 0.0, fold = 0.0, crease = 0.0;
   vec3 beside = vec3(1.0);
-  for (int k = 0; k < 4; k++) {
-    vec2 at = g + (k == 0 ? vec2(uPx.x, 0.0) : k == 1 ? vec2(0.0, uPx.y) : k == 2 ? vec2(-uPx.x, 0.0) : vec2(0.0, -uPx.y));
+  for (int k = 0; k < 8; k++) {
+    // the four pixels beside this one, then the four one further out: an outline is two pixels wide, the rest one
+    vec2 at = g + (k % 4 == 0 ? vec2(uPx.x, 0.0) : k % 4 == 1 ? vec2(0.0, uPx.y) : k % 4 == 2 ? vec2(-uPx.x, 0.0) : vec2(0.0, -uPx.y)) * (k < 4 ? 1.0 : 2.0);
     float dk = inkAt(at); vec4 mk = texture(uInkId, at);
     bool other = abs(mk.a - mi.a) > 0.002;
     if (other && dk < di) { outline = 1.0; beside = min(beside, texture(uScene, at).rgb); }
+    else if (k > 3) continue;
     else if (!other && di - dk > slack) { fold = max(fold, mix(0.25, 0.8, smoothstep(5.0, 22.0, di - dk))); beside = min(beside, texture(uScene, at).rgb); }
     else if (!other && k < 2 && abs(di - dk) < slack && dot(mk.rgb * 2.0 - 1.0, mi.rgb * 2.0 - 1.0) < 0.7) crease = 1.0;
   }
@@ -275,6 +277,18 @@ export interface Cam { x: number; y: number; viewW: number; viewH: number }
 /** The camera: how steeply it looks down (degrees from level) and its field of view. */
 export const PITCH = 36, FOV = 32;
 
+/** A list of numbers for the graphics card that is filled anew each frame without making anything new. */
+class Floats {
+  a = new Float32Array(1 << 14); length = 0;
+  room(n: number): void {
+    if (this.length + n <= this.a.length) return;
+    const b = new Float32Array(Math.max(this.a.length * 2, this.length + n));
+    b.set(this.a.subarray(0, this.length)); this.a = b;
+  }
+  get view(): Float32Array { return this.a.subarray(0, this.length); }
+}
+
+const CORNERS = [0, 1, 2, 2, 1, 3], STILL = [0, 0, 0, 0];
 const FLOATS = 9; // x, y, h, u, v, tex, sway, emissive, shadow strength
 
 type Mat = Float32Array;
@@ -303,7 +317,7 @@ export class Diorama {
   private hdr: boolean;
   private w = 0; private h = 0;
   // this frame
-  private cards: number[] = []; private panels: number[] = []; private shadows: number[] = []; private glows: number[] = []; private lights: DioramaLight[] = [];
+  private cards = new Floats(); private panels = new Floats(); private shadows = new Floats(); private glows = new Floats(); private one = new Floats(); private lights: DioramaLight[] = [];
   private vp: Mat = new Float32Array(16); private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
   private stretch: [number, number] = [1, 1]; private near = 1; private far = 2;
   private up: [number, number, number] = [0, 1, 0];
@@ -363,11 +377,17 @@ export class Diorama {
     return u => { if (!pr.u.has(u)) pr.u.set(u, gl.getUniformLocation(pr.p, u)); return pr.u.get(u)!; };
   }
 
-  /** Hand over a picture (a canvas or image) under a name: 'ground', 'over', 'atlas0', 'atlas1'. Pixel art, so no mipmaps. */
-  picture(name: string, src: TexImageSource, w: number, h: number): void {
+  /** Hand over a picture (a canvas or image) under a name: 'ground', 'over', 'atlas0', 'atlas1'. Pixel art, so no mipmaps. With `rows`, only that many rows from the top are sent when the picture's size has not changed. */
+  picture(name: string, src: TexImageSource, w: number, h: number, rows = h): void {
     const gl = this.gl;
     const t = this.tex[name] ??= gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
+    const had = this.texSize[name];
+    if (had && had[0] === w && had[1] === h && rows < h) {
+      // only the top `rows` rows changed: send those alone
+      if (rows > 0) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      return;
+    }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
     this.params(name === 'ground' ? gl.CLAMP_TO_EDGE : gl.CLAMP_TO_EDGE);
     this.texSize[name] = [w, h];
@@ -492,11 +512,14 @@ export class Diorama {
     return m[3] * x + m[11] * y * s + m[15] > 0 ? { x, y } : null;
   }
 
-  private vert(list: number[], x: number, y: number, h: number, u: number, v: number, tex: number, sway: number, glow: number, sh: number): void {
-    list.push(x, y, h, u, v, tex, sway, glow, sh);
-  }
-  private quadTo(list: number[], p: number[][], uv: number[][], tex: number, sway: number[], glow: number, sh: number): void {
-    for (const i of [0, 1, 2, 2, 1, 3]) this.vert(list, p[i][0], p[i][1], p[i][2], uv[i][0], uv[i][1], tex, sway[i], glow, sh);
+  private quadTo(list: Floats, p: number[][], uv: number[][], tex: number, sway: number[], glow: number, sh: number): void {
+    list.room(6 * FLOATS);
+    const a = list.a; let n = list.length;
+    for (let k = 0; k < 6; k++) {
+      const i = CORNERS[k], q = p[i], t = uv[i];
+      a[n++] = q[0]; a[n++] = q[1]; a[n++] = q[2]; a[n++] = t[0]; a[n++] = t[1]; a[n++] = tex; a[n++] = sway[i]; a[n++] = glow; a[n++] = sh;
+    }
+    list.length = n;
   }
 
   /**
@@ -511,7 +534,7 @@ export class Diorama {
       [[u, v], [u + w, v], [u, v + up], [u + w, v + up]], atlas, [sway, sway, 0, 0], glow, 0);
     if (up < h) this.quadTo(this.cards,
       [[x, y + up, 0.4 + lift], [x + w, y + up, 0.4 + lift], [x, y + h, 0.4 + lift], [x + w, y + h, 0.4 + lift]],
-      [[u, v + up], [u + w, v + up], [u, v + h], [u + w, v + h]], atlas, [0, 0, 0, 0], glow, 0);
+      [[u, v + up], [u + w, v + up], [u, v + h], [u + w, v + h]], atlas, STILL, glow, 0);
   }
 
   /** The shadow a card throws on the ground: its standing part, laid over by the light. `strength` is 0 to 1. */
@@ -520,7 +543,7 @@ export class Diorama {
     if (up <= 0) return;
     this.quadTo(this.shadows,
       [[x + up * lean, footY + up * reach, 0], [x + w + up * lean, footY + up * reach, 0], [x, footY, 0], [x + w, footY, 0]],
-      [[u, v], [u + w, v], [u, v + up], [u + w, v + up]], atlas, [0, 0, 0, 0], 0, strength);
+      [[u, v], [u + w, v], [u, v + up], [u + w, v + up]], atlas, STILL, 0, strength);
   }
 
   /**
@@ -531,21 +554,21 @@ export class Diorama {
    * of: the ink outlines each model against its neighbours.
    */
   panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: { lean: number; reach: number }; sway?: number[]; fade?: number; id?: number } = {}): void {
-    this.quadTo(this.panels, p, uv, atlas + 4 * (o.id ?? 1), o.sway ?? [0, 0, 0, 0], o.glow ?? 0, o.fade ?? 0);
+    this.quadTo(this.panels, p, uv, atlas + 4 * (o.id ?? 1), o.sway ?? STILL, o.glow ?? 0, o.fade ?? 0);
     const s = o.shadow;
-    if (s) this.quadTo(this.shadows, p.map(q => [q[0] + q[2] * s.lean, q[1] + q[2] * s.reach, 0]), uv, atlas, [0, 0, 0, 0], 0, 1);
+    if (s) this.quadTo(this.shadows, p.map(q => [q[0] + q[2] * s.lean, q[1] + q[2] * s.reach, 0]), uv, atlas, STILL, 0, 1);
   }
 
   /** The dark where something big meets the ground: a soft-edged patch over its footprint, from (x0, y0) to (x1, y1) on the map. */
   contact(x0: number, y0: number, x1: number, y1: number): void {
-    this.quadTo(this.shadows, [[x0, y0, 0], [x1, y0, 0], [x0, y1, 0], [x1, y1, 0]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], 3, [0, 0, 0, 0], 0, 1);
+    this.quadTo(this.shadows, [[x0, y0, 0], [x1, y0, 0], [x0, y1, 0], [x1, y1, 0]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], 3, STILL, 0, 1);
   }
 
   /** A soft dark oval on the ground under something's feet. */
   blob(x: number, y: number, halfW: number): void {
     const rx = Math.max(8, halfW * 1.7), ry = Math.max(4.5, halfW * 0.9);
     this.quadTo(this.shadows, [[x - rx, y - ry, 0], [x + rx, y - ry, 0], [x - rx, y + ry, 0], [x + rx, y + ry, 0]],
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]], 2, [0, 0, 0, 0], 0, 1);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]], 2, STILL, 0, 1);
   }
 
   /** A light at a point: it lights the ground and the cards near it. */
@@ -553,7 +576,8 @@ export class Diorama {
 
   /** A soft ball of light in the air (a lamp's halo, a firefly, a mote of dust): `size` is its radius in pixels. */
   glow(x: number, y: number, h: number, size: number, r: number, g: number, b: number): void {
-    for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]]) this.glows.push(x, y, h, cx, cy, size, r, g, b);
+    const l = this.glows; l.room(54);
+    for (let k = 0; k < 6; k++) { const i = CORNERS[k]; l.a.set([x, y, h, i % 2 ? 1 : -1, i > 1 ? 1 : -1, size, r, g, b], l.length); l.length += 9; }
   }
 
   /** Draw the frame onto the canvas. `overRect` is the part of the map the 'over' picture covers (three sheets, one under the other: lit ground, glowing ground, front). */
@@ -582,9 +606,9 @@ export class Diorama {
       return u;
     };
     bind(0, this.tex.atlas0); bind(1, this.tex.atlas1); bind(2, this.tex.ground); bind(3, this.tex.over); bind(5, this.tex.water);
-    const drawWorld = (data: number[]): void => {
+    const drawWorld = (data: Floats): void => {
       gl.bindVertexArray(this.worldVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.worldBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, data.view, gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.TRIANGLES, 0, data.length / FLOATS);
     };
     const pass = (t: Target | null, name: string, src: WebGLTexture): ((u: string) => WebGLUniformLocation | null) => {
@@ -627,8 +651,8 @@ export class Diorama {
     gl.uniform4f(u('uShadowTint'), look.shadowTint[0], look.shadowTint[1], look.shadowTint[2], look.shadowAlpha);
     gl.uniform1f(u('uVoid'), look.void ? 1 : 0);
     const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2;
-    const ground: number[] = [];
-    this.quadTo(ground, [[gx0, gy0, 0], [gx1, gy0, 0], [gx0, gy1, 0], [gx1, gy1, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]], 0, [0, 0, 0, 0], 0, 0);
+    const ground = this.one; ground.length = 0;
+    this.quadTo(ground, [[gx0, gy0, 0], [gx1, gy0, 0], [gx0, gy1, 0], [gx1, gy1, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]], 0, STILL, 0, 0);
     drawWorld(ground);
     // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
     // edge at the end. Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
@@ -654,9 +678,9 @@ export class Diorama {
     // what plays over the stage lies on a sheet a little above the ground, in front of everything
     u = common('front');
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const r = overRect, front: number[] = [], L = frontLift;
+    const r = overRect, front = this.one, L = frontLift; front.length = 0;
     this.quadTo(front, [[r.x, r.y + L, L], [r.x + r.w, r.y + L, L], [r.x, r.y + r.h + L, L], [r.x + r.w, r.y + r.h + L, L]],
-      [[0, 2 * r.h], [r.w, 2 * r.h], [0, 3 * r.h], [r.w, 3 * r.h]], 0, [0, 0, 0, 0], 0, 0);
+      [[0, 2 * r.h], [r.w, 2 * r.h], [0, 3 * r.h], [r.w, 3 * r.h]], 0, STILL, 0, 0);
     drawWorld(front);
     if (this.glows.length) {
       u = this.use('glow');
@@ -665,7 +689,7 @@ export class Diorama {
       gl.uniform3f(u('uRight'), 1, 0, 0); gl.uniform3f(u('uUp'), this.up[0], this.up[1], this.up[2]);
       gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE);
       gl.bindVertexArray(this.glowVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.glows), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this.glows.view, gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.TRIANGLES, 0, this.glows.length / 9);
       gl.depthMask(true);
     }

@@ -36,6 +36,8 @@ class Shelves {
   private x = 0; private y = 0; private rowH = 0;
   constructor(readonly w: number, readonly h: number) {}
   reset(): void { this.x = this.y = this.rowH = 0; }
+  /** How many rows from the top have been handed out. */
+  get used(): number { return Math.min(this.h, this.y + this.rowH); }
   take(w: number, h: number): Cell | null {
     const W = w + 2, Hh = h + 2;
     if (this.x + W > this.w) { this.x = 0; this.y += this.rowH; this.rowH = 0; }
@@ -279,7 +281,7 @@ export class HdView {
       }
     }
     if (this.fixedDirty) { st.picture('atlas0', this.fixed.cv, 2048, 2048); this.fixedDirty = false; }
-    st.picture('atlas1', this.live.cv, 2048, 1024);
+    st.picture('atlas1', this.live.cv, 2048, 1024, this.liveShelves.used);
     st.picture('over', this.over.cv, this.rect.w, this.rect.h * 3);
     const sky = skyColour(minutes), dusk = Math.max(0, 1 - Math.abs(night - 0.35) / 0.35);
     // a room: warm lamplight that dims a little after dark, nothing beyond its walls, no shafts
