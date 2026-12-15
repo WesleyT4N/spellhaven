@@ -40,8 +40,8 @@ const tree = (n: number, tx: number, ty: number): Prop => ({ ...prop(`tree-${n}`
 const pine = (n: number, tx: number, ty: number): Prop => ({ ...prop(`pine-${n}`, 'pine', tx, ty, 64, 96, 32, 90, { halfW: 7, up: 8, down: 2 }), tree: 'pine' });
 const lamp = (n: number, tx: number, ty: number): Prop => prop(`lamp-${n}`, 'lamp', tx, ty, 12, 61, 6, 59, { halfW: 4, up: 4, down: 1 });
 const fence = (n: number, tx: number, ty: number): Prop => prop(`fence-${n}`, 'fence', tx, ty, 60, 27, 30, 25, { halfW: 30, up: 4, down: 1 });
-const barrel = (n: number, tx: number, ty: number): Prop => prop(`barrel-${n}`, 'barrel', tx, ty, 22, 28, 11, 26, { halfW: 10, up: 8, down: 1 });
-const hay = (n: number, tx: number, ty: number): Prop => prop(`hay-${n}`, 'hay', tx, ty, 28, 22, 14, 20, { halfW: 13, up: 8, down: 1 });
+const barrel = (n: number, tx: number, ty: number): Prop => prop(`barrel-${n}`, 'barrel', tx, ty, 18, 26, 9, 24, { halfW: 8, up: 8, down: 1 });
+const hay = (n: number, tx: number, ty: number): Prop => prop(`hay-${n}`, 'hay', tx, ty, 35, 35, 17, 31, { halfW: 15, up: 16, down: 1 });
 const flowers = (n: number, tx: number, ty: number): Prop => prop(`flowers-${n}`, 'flowers', tx, ty, 24, 25, 12, 23);
 const bush = (n: number, tx: number, ty: number): Prop => prop(`bush-${n}`, 'bush', tx, ty, 32, 32, 16, 27, { halfW: 11, up: 8, down: 1 });
 const rock = (n: number, tx: number, ty: number): Prop => prop(`rock-${n}`, 'rock', tx, ty, 32, 32, 16, 27, { halfW: 13, up: 10, down: 1 });
@@ -76,7 +76,7 @@ export const DOORS = {
 town.props = [
   inn, cottage, smithy, farmhouse,
   signOf('inn', 25.1, 11.3), signOf('smithy', 38.5, 10.2),
-  prop('well', 'well', 24, 14.6, 48, 64, 24, 58, { halfW: 17, up: 16, down: 2 }, 'well'),
+  prop('well', 'well', 24, 14.6, 52, 66, 26, 62, { halfW: 22, up: 18, down: 2 }, 'well'),
   prop('board', 'board', 26.5, 12, 44, 50, 22, 48, { halfW: 14, up: 6, down: 2 }, 'board'),
   prop('sign-forest', 'sign', 44.2, 10.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
   prop('sign-hill', 'sign', 2.5, 7.6, 32, 48, 16, 44, { halfW: 4, up: 4, down: 1 }),
@@ -102,8 +102,8 @@ town.props = [
   // what the requests are about (stream G). Spots are placeholders.
   // Wick's, on the square. A thin post to walk round, with a much bigger box for spells so lighting it is not fiddly (numbers are placeholders)
   staged('lantern', 'lantern', ['lantern-lit'], 19, 15.2, 32, 64, 62, { halfW: 4, up: 4, down: 1 }, { halfW: 12, up: 14, down: 8 }),
-  staged('hearth', 'hearth', ['hearth-cold'], 18.6, 11.9, 48, 48, 43, { halfW: 15, up: 12, down: 1 }),  // Maren's, beside the inn
-  staged('forge', 'forge', ['forge-hot'], 32.2, 10.6, 64, 64, 56, { halfW: 22, up: 18, down: 2 }),      // Isolde's, beside the smithy
+  staged('hearth', 'hearth', ['hearth-cold'], 18.2, 11.9, 56, 58, 54, { halfW: 24, up: 22, down: 1 }),  // Maren's, beside the inn
+  staged('forge', 'forge', ['forge-hot'], 31.9, 10.6, 67, 74, 72, { halfW: 30, up: 22, down: 2 }),      // Isolde's, beside the smithy
   plot(1, 5, 21.6), plot(2, 6.5, 21.6), plot(3, 8, 21.6), plot(4, 5, 23.1), plot(5, 6.5, 23.1), plot(6, 8, 23.1),
   staged('cabbages', 'cabbages', ['cabbages-beetles', 'cabbages-burnt'], 10, 24.2, 64, 32, 27, { halfW: 24, up: 8, down: 1 }),
   // the inn cat: by the door on most days, up on the inn roof (drawn 115 pixels above her spot) while Wick's request is open

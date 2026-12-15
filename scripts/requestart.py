@@ -70,42 +70,6 @@ def plot():
     wet.save(PROPS / 'plot-wet.png')
 
 
-def hearth():
-    lit = load('hearth')
-    lit.save(PROPS / 'hearth.png')
-    fire = (12, 12, 36, 41)
-    cold = recolour(lit, {'#f26b3a': '#2a2230', '#c6ea7a': '#54435a', '#e6be66': '#54435a', '#ffb04a': '#54435a', '#7a1f2b': INK, '#fff6e6': '#8a7690'}, fire)
-    for y in range(fire[1], fire[3]):
-        for x in range(fire[0] + 6, fire[2] - 6):
-            r, g, b, a = cold.getpixel((x, y))
-            if a and r > 190 and g > 140 and b < 150:  # what is left of the flame
-                cold.putpixel((x, y), rgb('#54435a'))
-    cold.save(PROPS / 'hearth-cold.png')
-
-
-def forge():
-    cool = load('forge')
-    # not hot enough: the fire in the mouth is banked down to a dull red
-    mouth = (18, 28, 42, 46)
-    recolour(cool, {'#e6be66': '#f26b3a', '#fff6e6': '#f26b3a', '#f26b3a': '#7a1f2b', '#ffb04a': '#7a1f2b'}, mouth).save(PROPS / 'forge.png')
-    hot = cool.copy()
-    warm = {rgb(c) for c in ('#f26b3a', '#e6be66', '#ffb04a', '#fff6e6')}
-    core = [(x, y) for y in range(mouth[1], mouth[3]) for x in range(mouth[0], mouth[2]) if cool.getpixel((x, y)) in warm]
-    # the fire swells: everything within two pixels of it that is not outline catches, and the old fire goes white-hot
-    for x, y in core:
-        for dx in range(-2, 3):
-            for dy in range(-2, 3):
-                p = cool.getpixel((x + dx, y + dy))
-                if p[3] and p != rgb(INK) and p not in warm:
-                    hot.putpixel((x + dx, y + dy), rgb('#f26b3a'))
-    for x, y in core:
-        hot.putpixel((x, y), rgb('#fff6e6') if cool.getpixel((x, y)) == rgb('#e6be66') else rgb('#e6be66'))
-    # sparks out of the chimney
-    dots(hot, '#f26b3a', [(31, 2), (36, 1), (27, 4)])
-    dots(hot, '#e6be66', [(33, 0), (29, 1)])
-    hot.save(PROPS / 'forge-hot.png')
-
-
 def cabbages():
     clean = load('cabbages')
     clean.save(PROPS / 'cabbages.png')
@@ -235,5 +199,5 @@ def menu_button():
 
 
 if __name__ == '__main__':
-    lantern(); plot(); hearth(); forge(); cabbages(); copies(); icons(); menu_button()
+    lantern(); plot(); cabbages(); copies(); icons(); menu_button()
     print('request art written')

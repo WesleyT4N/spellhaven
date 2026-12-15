@@ -1,8 +1,9 @@
-"""The buildings, seen from a high three-quarter camera: `npm run buildings`.
+"""The buildings and the town's small structures, seen from a high three-quarter camera: `npm run buildings`.
 
 Reads the PixelLab map objects kept as they came in art-src/buildings/ and writes assets/props/<name>.png.
 PixelLab stands each building on a grey paving slab; this cuts the slab away, keeps the building's own pixels
-and trims the picture to them. It prints each sprite's size, the centre of its front wall and the wall's half
+and trims the picture to them. The stall, board, well, barrel and hay are only trimmed. The hearth and the forge
+also get their other look here (cold, hot), made from the same picture so the two line up to the pixel. It prints each sprite's size, the centre of its front wall and the wall's half
 width, which are the numbers the area files (src/game/areas/town.ts, hill.ts) need.
 """
 from collections import deque
@@ -14,7 +15,7 @@ SRC = ROOT / 'art-src' / 'buildings'
 PROPS = ROOT / 'assets' / 'props'
 
 ON_A_SLAB = ['inn', 'cottage', 'smithy', 'farmhouse', 'tower']
-TRIM_ONLY = ['stall', 'board']
+TRIM_ONLY = ['stall', 'board', 'well', 'barrel', 'hay']
 INSIDE = (42, 26, 20, 255)   # the dark inside of the stall, behind its goods
 
 
@@ -119,7 +120,72 @@ def fill_inside(im):
     return im
 
 
+def fire(p):
+    """Is this pixel flame: 0 no, 1 the orange of it, 2 its yellow heart?"""
+    r, g, b, a = p
+    if a < 128 or r < 200 or b > 140 or r - b < 90 or g < 80:
+        return 0
+    return 2 if g > 180 else 1
+
+
+def refire(im, heart, flame):
+    """A copy with the flame's two colours swapped for others."""
+    out = im.copy(); px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            f = fire(px[x, y])
+            if f:
+                px[x, y] = heart if f == 2 else flame
+    return out
+
+
+def hearth():
+    """Maren's hearth: lit as PixelLab drew it, and cold, its fire turned to ash."""
+    lit = Image.open(SRC / 'hearth.png').convert('RGBA')
+    lit = lit.crop(lit.getbbox())
+    lit.save(PROPS / 'hearth.png')
+    refire(lit, (84, 67, 90, 255), (42, 34, 48, 255)).save(PROPS / 'hearth-cold.png')
+    print(f'hearth: {lit.width} by {lit.height}')
+
+
+SPARK_ROOM = 5   # clear rows above the forge's chimney, for the hot forge's sparks
+
+
+def forge():
+    """Isolde's forge: banked to a dull red, and hot, its fire swollen and white with sparks off the chimney."""
+    src = Image.open(SRC / 'forge.png').convert('RGBA')
+    px = src.load()
+    for y in range(src.height):           # the pale rim of the slab PixelLab stood it on
+        for x in range(src.width):
+            r, g, b, a = px[x, y]
+            if a and (a < 250 or (min(r, g, b) > 150 and max(r, g, b) - min(r, g, b) < 40 and y > src.height * 0.75)):
+                px[x, y] = (0, 0, 0, 0)
+    biggest_piece(src)
+    src = src.crop(src.getbbox())
+    src = src.crop((0, 0, src.width, src.height - 2))   # the slab's shadow under the base
+    src = src.crop(src.getbbox())
+    base = Image.new('RGBA', (src.width, src.height + SPARK_ROOM), (0, 0, 0, 0))
+    base.paste(src, (0, SPARK_ROOM))
+    refire(base, (242, 107, 58, 255), (122, 31, 43, 255)).save(PROPS / 'forge.png')
+    hot = refire(base, (255, 246, 230, 255), (255, 176, 74, 255))
+    bp = base.load(); hp = hot.load(); w, h = base.size
+    for y in range(h):                    # the fire swells a pixel into whatever is not ink
+        for x in range(w):
+            if fire(bp[x, y]):
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < w and 0 <= ny < h and bp[nx, ny][3] and not fire(bp[nx, ny]) and sum(bp[nx, ny][:3]) > 150:
+                        hp[nx, ny] = (242, 107, 58, 255)
+    top = [x for x in range(w) if bp[x, SPARK_ROOM][3]]
+    cx = (top[0] + top[-1]) // 2
+    for dx, dy, c in ((-5, 3, (242, 107, 58, 255)), (4, 1, (242, 107, 58, 255)), (0, 2, (230, 190, 102, 255)), (-2, 0, (230, 190, 102, 255)), (6, 3, (242, 107, 58, 255))):
+        hp[cx + dx, dy] = c
+    hot.save(PROPS / 'forge-hot.png')
+    print(f'forge: {base.width} by {base.height}')
+
+
 def main():
+    hearth(); forge()
     for name in ON_A_SLAB:
         im = cut_slab(Image.open(SRC / f'{name}.png').convert('RGBA'))
         if name == 'smithy':
