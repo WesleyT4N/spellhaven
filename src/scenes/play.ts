@@ -64,7 +64,7 @@ import { label } from './ui';
 import { TimberView } from './timberView';
 import { drawFx, fxFromEvents } from './worldFx';
 import { hdFor, HdView, nightOf } from './hdView';
-import { MODELS } from './hdModels';
+import { HINGE, MODELS, type V } from './hdModels';
 
 /** How many steps the screen takes to come up from black after walking into another area. */
 const FADE_STEPS = 24;
@@ -448,11 +448,19 @@ export class PlayScene implements Scene {
   private propHd(p: Prop, night: number): void {
     const v = this.hdView, world = this.world, path = this.propSprite(p);
     const flatProp = !throwsShadow(path);
-    if (this.timber.busy(world, world.mage.area, p)) {
+    const model = MODELS[path], pose = this.timber.pose(world, world.mage.area, p);
+    if (pose && model && MODELS[pose.stump]) {
+      // a tree being cut: its model with the cuts in its trunk, rocking at each one, then hinging over above the stump and dissolving where it lies
+      const hinge = HINGE[path] ?? 12, c = Math.cos(pose.lean), s = Math.sin(pose.lean) * pose.side;
+      const turn = (q: V): V => (q[2] <= hinge ? q : [q[0] * c + (q[2] - hinge) * s, q[1], Math.max(pose.down ? 1.5 : -99, hinge + (q[2] - hinge) * c - q[0] * s)]);
+      if (pose.down) v.model(pose.stump, p.x, p.y, MODELS[pose.stump], 0);
+      if (pose.fade < 1) v.model(path, p.x, p.y, model, 0, { tex: pose.tex, turn: pose.lean ? turn : undefined, still: true, fade: pose.fade });
+      return;
+    }
+    if (pose) {
       v.drawn({ x: Math.round(p.x) - 128, y: Math.round(p.y) - 168, w: 256, h: 192 }, p.y, g => this.feel.actor(g, p, q => this.drawProp(q, p)), { shadow: true });
       return;
     }
-    const model = MODELS[path];
     if (model) {
       v.model(path, p.x, p.y, model, night);
       // the light of its windows spills out in front

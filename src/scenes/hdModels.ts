@@ -21,7 +21,7 @@ interface Fit { shade?: number; dx?: number; dy?: number }
 /** A piece of the sprite: x, y, width, height. */
 export interface Tex { x: number; y: number; w: number; h: number }
 /** One flat face: corners top left, top right, bottom left, bottom right (a triangle repeats its top), and how bright it is (1 faces the light). */
-export interface Face { p: [V, V, V, V]; uv: [UV, UV, UV, UV]; shade: number; sway?: [number, number, number, number] }
+export interface Face { p: [V, V, V, V]; uv: [UV, UV, UV, UV]; shade: number; sway?: [number, number, number, number]; flat?: boolean }
 export interface Model { faces: Face[]; windows: Face[] }
 
 const T = (x: number, y: number, w: number, h: number): Tex => ({ x, y, w, h });
@@ -159,6 +159,28 @@ class Kit {
     const apex: V = [0, cy, top];
     for (let i = 0; i < n; i++) this.same(apex, apex, at(i), at(i + 1));
     for (let i = n; i < 2 * n; i++) this.triOf(apex, at(i), at(i + 1), t, 0.7);
+    return this;
+  }
+  /**
+   * A clump of leaves: an oval of the sprite about (cx, cy), `rx` by `ry` pixels, standing out as a low dome. Its rim
+   * lies at the depths `rim` gives (so it can sit just proud of what is behind it) and its middle `bulge` nearer.
+   * It throws no shadow of its own: the crown behind it does.
+   */
+  clump(cx: number, cy: number, rx: number, ry: number, rim: (sx: number, sy: number) => number, bulge: number, n = 8): this {
+    const c: S = [cx, cy, rim(cx, cy) - bulge], at = (i: number): S => { const a = Math.PI * 2 * i / n, x = cx + rx * Math.cos(a), y = cy + ry * Math.sin(a); return [x, y, rim(x, y)]; };
+    for (let i = 0; i < n; i++) { this.fit3(c, at(i), at(i + 1)); this.m.faces[this.m.faces.length - 1].flat = true; }
+    return this;
+  }
+  /** One tier of a conifer: the near half of a cone, its point at the sprite's (cx, top) and its skirt `rx` wide reaching down to row `bot` in front, about depth `y`. */
+  tier(cx: number, top: number, bot: number, rx: number, ry: number, y: number, n = 6): this {
+    const apex: V = [cx - this.fx, y, this.fy - top - y], h = this.fy - bot - y + ry;
+    const at = (i: number): V => { const a = Math.PI * i / n; return [cx - this.fx - rx * Math.cos(a), y - ry * Math.sin(a), h]; };
+    for (let i = 0; i < n; i++) this.same(apex, apex, at(i), at(i + 1));
+    return this;
+  }
+  /** Makes every face added since `from` move in the wind, the higher the more (`k` at height `top`). */
+  windy(from: number, k: number, top: number): this {
+    for (const f of this.m.faces.slice(from)) f.sway = f.p.map(q => k * Math.max(0, q[2]) / top) as [number, number, number, number];
     return this;
   }
   /** A flat piece lying level at height `h`, wearing the sprite as drawn. */
@@ -353,8 +375,27 @@ function fence(): Model {
   return k.m;
 }
 
-function oak(): Model { const k = new Kit(32, 74); k.wall(20, 46, 46, 80, -4).puff(2, 1, 62, 53, -4, 15, 6, 1.3); return k.m; }
-function pine(): Model { const k = new Kit(32, 90); k.wall(22, 76, 42, 95, -3).puff(6, 0, 58, 84, -3, 12, 6, 1.3); return k.m; }
+function oak(): Model {
+  const k = new Kit(32, 74), Y = 2, B = 9;
+  // a round trunk with its roots spread at the foot
+  k.wall(18, 66, 46, 80, -4.5).drum(7, 3.5, 0, 6, 30, 6);
+  const from = k.m.faces.length;
+  // the crown: the whole of it as one rounded mass behind, and the clumps the sprite draws standing out of it one by one
+  k.puff(2, 1, 62, 53, Y, B, 4);
+  const back = (sx: number, sy: number): number => { const u = (sx - 32) / 30, v = (sy - 27) / 26; return Y - B * Math.sqrt(Math.max(0, 1 - u * u - v * v)) - 2.5; };
+  k.clump(27, 24, 19, 15, back, 9, 10).clump(31, 10, 14, 7, back, 5).clump(50, 34, 10, 12, back, 6).clump(13, 39, 10, 9, back, 6).clump(32, 43, 14, 7, back, 5);
+  return k.windy(from, 1.3, 72).m;
+}
+function pine(): Model {
+  const k = new Kit(32, 90);
+  k.wall(22, 84, 42, 95, -3.5).drum(6, 3, 0, 4, 16, 6);
+  const from = k.m.faces.length;
+  // the crown as drawn behind, and its three tiers as cones, each skirt standing out over the tier below
+  k.wall(4, 0, 60, 84, 1).tier(32, 1, 33, 13, 5, 0).tier(32, 22, 60, 21, 7, 0).tier(32, 46, 84, 26, 9, 0);
+  return k.windy(from, 1.3, 90).m;
+}
+function oakStump(): Model { const k = new Kit(14, 20); k.wall(0, 12, 26, 23, -3).drum(5, 2.5, 0, 3, 17, 6, -1).lid(7, 0, 19, 4, 17); return k.m; }
+function pineStump(): Model { const k = new Kit(8, 10); k.drum(6, 2, 0, 0, 7, 6).lid(1, 0, 15, 4, 7); return k.m; }
 function bush(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 8, 4, 0.6); return k.m; }
 function rock(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 6, 4); return k.m; }
 
@@ -377,6 +418,11 @@ export const MODELS: Readonly<Record<string, Model>> = {
   'props/fence.png': fence(),
   'props/tree.png': oak(),
   'props/pine.png': pine(),
+  'props/trees/oak-stump.png': oakStump(),
+  'props/trees/pine-stump.png': pineStump(),
   'props/bush.png': bush(),
   'props/rock.png': rock(),
 };
+
+/** How high up its trunk a tree's model hinges when it is felled, by its sprite: the height of the stump it leaves. */
+export const HINGE: Readonly<Record<string, number>> = { 'props/tree.png': 16, 'props/pine.png': 7 };

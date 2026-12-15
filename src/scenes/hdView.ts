@@ -12,7 +12,7 @@ import { cornerAt } from '../game/area';
 import { skyColour } from './day';
 import { lightAt } from './shadows';
 import { settings } from './settings';
-import type { Model } from './hdModels';
+import type { Model, V } from './hdModels';
 
 /** The stage and whether it is in use. The player's choice is in the settings; `off` is the link's (#classic); without WebGL2 there is no stage and the game is drawn flat. */
 export const hd = { off: false, stage: null as Diorama | null, canvas: null as HTMLCanvasElement | null, layer: null as Ctx | null, drew: false };
@@ -52,6 +52,8 @@ function sheet(w: number, h: number): { cv: HTMLCanvasElement; g: Ctx } {
   return { cv, g };
 }
 
+/** How a model is drawn this frame when it is not simply standing: wearing another picture of the same layout (`tex`, with where its foot is relative to the model's), moved (`turn`, on each corner), held still in the wind, or dissolving (`fade`, 0 to 1). */
+export interface ModelOpts { tex?: { path: string; dx: number; dy: number }; turn?: (q: V) => V; still?: boolean; fade?: number }
 export interface CardOpts {
   /** Throws a shadow: true for its own picture, or a drawing of what throws it (a body without its health bar). */
   shadow?: boolean | ((g: Ctx) => void);
@@ -165,11 +167,15 @@ export class HdView {
    * A prop with real depth, as a model (hdModels.ts): flat faces in space, each wearing a piece of the prop's own
    * sprite. (ox, oy) is where it meets the ground, the middle of its base. `lit` (0 to 1) lights its windows from inside.
    */
-  model(path: string, ox: number, oy: number, m: Model, lit: number): void {
-    const cell = this.fixedCell(path), d = drawable(path);
+  model(path: string, ox: number, oy: number, m: Model, lit: number, o: ModelOpts = {}): void {
+    const cell = this.fixedCell(o.tex?.path ?? path), d = drawable(o.tex?.path ?? path);
     if (!cell || !d) return;
-    const st = this.stage, u0 = cell.u + d.pad, v0 = cell.v + d.pad, shadow = this.shadowK > 0 ? { lean: this.lean, reach: this.reach } : undefined;
-    for (const f of m.faces) st.panel(0, f.p.map(q => [ox + q[0], oy - q[1], q[2]]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow, sway: f.sway });
+    const st = this.stage, u0 = cell.u + d.pad + (o.tex?.dx ?? 0), v0 = cell.v + d.pad + (o.tex?.dy ?? 0), fade = o.fade ?? 0;
+    const shadow = this.shadowK > 0 && fade < 0.4 ? { lean: this.lean, reach: this.reach } : undefined, turn = o.turn;
+    for (const f of m.faces) {
+      const p = turn ? f.p.map(turn) : f.p;
+      st.panel(0, p.map(q => [ox + q[0], oy - q[1], q[2]]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow: f.flat ? undefined : shadow, sway: o.still ? undefined : f.sway, fade });
+    }
     if (lit > 0.02) for (const f of m.windows) {
       st.panel(0, f.p.map(q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: 1 + lit });
       const a = f.p[0], b = f.p[3];

@@ -94,6 +94,8 @@ void main(){
   vec4 a = texAA(uAtlas0, vUV, w, uSize0), b = texAA(uAtlas1, vUV, w, uSize1);
   vec4 t = vMisc.x < 0.5 ? a : b;
   if (t.a < 0.04) discard;
+  // vMisc.w: how far a card has faded away, as a pattern of holes two pixels wide (no see-through pixels, so depth still works)
+  if (vMisc.w > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < vMisc.w) discard;
   vec3 light = uAmbient + pointLights(vMap);
   // vMisc.z: 0 to 1 shines by itself; below 0 is a wall turned from the light; above 1 is a window lit from inside
   light = mix(light, max(light, vec3(1.0)) * 1.15, clamp(vMisc.z, 0.0, 1.0)) * (1.0 + min(vMisc.z, 0.0));
@@ -466,9 +468,10 @@ export class Diorama {
    * A flat piece of an atlas set anywhere on the stage: four corners (top left, top right, bottom left, bottom
    * right), each [x, y, h] with its [u, v]. Walls and roofs are made of these. `glow` is as for a card; below 0
    * darkens it (a wall turned from the light), above 1 lights it like a window. With `shadow` it throws one.
+   * `sway` moves each corner in the wind, and `fade` (0 to 1) dissolves it.
    */
-  panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: { lean: number; reach: number }; sway?: number[] } = {}): void {
-    this.quadTo(this.cards, p, uv, atlas, o.sway ?? [0, 0, 0, 0], o.glow ?? 0, 0);
+  panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: { lean: number; reach: number }; sway?: number[]; fade?: number } = {}): void {
+    this.quadTo(this.cards, p, uv, atlas, o.sway ?? [0, 0, 0, 0], o.glow ?? 0, o.fade ?? 0);
     const s = o.shadow;
     if (s) this.quadTo(this.shadows, p.map(q => [q[0] + q[2] * s.lean, q[1] + q[2] * s.reach, 0]), uv, atlas, [0, 0, 0, 0], 0, 1);
   }
