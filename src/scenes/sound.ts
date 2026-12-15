@@ -71,7 +71,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'gathered': case 'harvested': out.add('gather'); break;
       case 'sown': out.add('sow'); break;
       case 'furniture-lifted': out.add('furniture-lift'); break;
-      case 'furniture-turned': out.add('furniture-turn'); break;
+      // (a piece turned in the air makes no sound: Wes's call)
       case 'furniture-moved': case 'furniture-returned': case 'furniture-tidied': out.add('furniture-set'); break;
       // something asked for that cannot be done: one soft knock for all of them
       case 'plot-refused': case 'act-refused': case 'no-staff': case 'rune-locked': out.add('refuse'); break;

@@ -284,6 +284,52 @@ def broken_bench() -> None:
     for i in range(5):
         px[wx - 3 - i // 2, wy + 2 + i] = web
     im.save(ROOT / 'assets' / 'props' / 'bench-broken.png')
+    for face in ('e', 'n', 'w'):
+        broken_bench_turned(face)
+
+
+def broken_bench_turned(face: str) -> None:
+    """The unmended bench seen from its other sides, made from the mended one's view the same way: bottles gone, dulled and dusty, a split in the top."""
+    im = Image.open(ROOT / 'assets' / 'props' / f'bench-{face}.png').convert('RGBA')
+    px = im.load()
+    w, h = im.size
+    wood = lambda c: c[3] and c[0] > c[1] > c[2] and c[0] - c[2] > 30 and c[0] < 180
+    dark = lambda c: c[3] and max(c[:3]) < 90  # an outline, or the cauldron
+    body = next(y for y in range(h) if sum(1 for x in range(w) if wood(px[x, y])) > w * 0.5)  # the table top's first row
+    if face == 'n':
+        # the bottles stand on the left of the top: clear them down to the top's outline
+        for y in range(body - 1):
+            for x in range(0, w - PAD - 21):
+                px[x, y] = (0, 0, 0, 0)
+        for y in range(body - 1, body + 3):
+            for x in range(PAD + 3, w - PAD - 21):
+                if not wood(px[x, y]) and wood(px[x, body + 3]) and y >= body:
+                    px[x, y] = px[x, body + 3]
+        split = (w - PAD - 31, body)
+    else:
+        # seen from an end the bottles stand in line with the cauldron: what shows of them over the cauldron goes, and
+        # where one hides part of the cauldron or the top, it takes the colour beside it
+        rim = next(y for y in range(h) if sum(1 for x in range(w) if dark(px[x, y])) >= 8)  # the cauldron's first wide row
+        for y in range(rim):
+            for x in range(w):
+                px[x, y] = (0, 0, 0, 0)
+        glass = {(x, y) for y in range(h // 2) for x in range(w) if px[x, y][3] and not dark(px[x, y]) and not wood(px[x, y])}
+        bottle = glass | {(x + dx, y + dy) for x, y in glass for dx in (-1, 0, 1) for dy in (-1, 0, 1) if 0 <= x + dx < w and 0 <= y + dy < h and dark(px[x + dx, y + dy])}
+        for x, y in sorted(bottle):
+            side = next((px[x + d, y] for n in range(1, w) for d in (-n, n) if 0 <= x + d < w and (x + d, y) not in bottle and px[x + d, y][3]), (0, 0, 0, 0))
+            px[x, y] = side
+        split = (w // 2 + 4, body + 3)
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a and (r, g, b) != INK[:3]:
+                grey = (r + g + b) // 3
+                px[x, y] = (int(r * 0.6 + grey * 0.3 + 10), int(g * 0.6 + grey * 0.3 + 10), int(b * 0.6 + grey * 0.3 + 14), 255)
+    sx, sy = split
+    for dx, dy in ((0, 0), (0, 1), (-1, 2), (-1, 3), (-2, 4), (-1, 5), (-1, 6), (0, 7)):
+        if 0 <= sx + dx < w and 0 <= sy + dy < h and px[sx + dx, sy + dy][3]:
+            px[sx + dx, sy + dy] = INK
+    im.save(ROOT / 'assets' / 'props' / f'bench-broken-{face}.png')
 
 
 def consume() -> None:

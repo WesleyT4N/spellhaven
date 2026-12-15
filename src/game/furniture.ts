@@ -10,7 +10,7 @@
 // off from the door, the bed or the bench. Pieces line up on a grid that starts in the room's top-left corner
 // (decided by Wes: a fine grid that matches the room). The reasons a spot is refused are Claude's picks.
 import { vecOf, type Feet } from './actors';
-import { BENCH_USE, canBrew } from './alchemy';
+import { BENCH_USE } from './alchemy';
 import { areaH, areaW, canStand, exitAt, faced, faces, type Area, type Face, type Prop } from './area';
 import { areaOf } from './areas';
 import { ARRANGE_USE, ROOM, tower } from './areas/tower';
@@ -37,8 +37,8 @@ const NEAR = 20;
 
 type Box = NonNullable<Prop['solid']>;
 
-/** The ways a piece can be turned now. The unmended bench has only its one broken look, so it turns once it is mended. */
-export const turnsOf = (world: World, p: Prop): Face[] => (p.use === BENCH_USE && !canBrew(world) ? ['s'] : faces(p));
+/** The ways a piece can be turned. */
+export const turnsOf = (_world: World, p: Prop): Face[] => faces(p);
 
 /** The ground a piece takes: what it blocks, or for something lying flat (a rug) the whole of its picture. */
 export const groundOf = (p: Prop): Box => p.solid ?? { halfW: p.w / 2, up: p.foot.y, down: p.h - p.foot.y };

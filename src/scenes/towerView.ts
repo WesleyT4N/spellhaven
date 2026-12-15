@@ -13,7 +13,12 @@ import { skyColour } from './day';
 import { drawFrame } from './worldFx';
 
 /** The bench's sprite for the state it is in. */
-export const benchSprite = (world: World, bench?: Prop): string => canBrew(world) ? bench?.sprite ?? 'props/bench.png' : 'props/bench-broken.png';
+export const benchSprite = (world: World, bench?: Prop): string => {
+  if (canBrew(world)) return bench?.sprite ?? 'props/bench.png';
+  // unmended, it has a broken picture for each way it can face (scripts/tower.py)
+  const face = bench?.face ?? 's';
+  return face === 's' ? 'props/bench-broken.png' : `props/bench-broken-${face}.png`;
+};
 
 /** Where the cauldron sits on the bench sprite, measured from the bench's base point. */
 export const CAULDRON = { x: -14, y: -42 };

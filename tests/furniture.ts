@@ -14,6 +14,10 @@ import { useHint } from '../src/game/useHint';
 import { areaHere, newWorld, type World } from '../src/game/world';
 import { soundsForEvents, SOUNDS } from '../src/scenes/sound';
 import { mainButtonUse, USE_NAME } from '../src/scenes/touch';
+import { benchSprite } from '../src/scenes/towerView';
+import { readFileSync } from 'node:fs';
+
+const pngSize = (path: string): number[] => { const b = readFileSync(new URL(`../assets/${path}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script = 'area tower'): World => { const w = newWorld(3); play(w, script); return w; };
@@ -178,7 +182,7 @@ export function assertRoom(w: World): void {
   // he only walks while it floats: cast and aim lock turn it, runes and quick items do nothing
   const turned = play(w, 'rune 1; cast; lock');
   assert.deepEqual(eventsOf(turned, 'furniture-turned').map(e => e.face), ['e', 'n']);
-  assert.deepEqual(soundsForEvents(turned), ['furniture-turn']);
+  assert.deepEqual(soundsForEvents(turned), [], 'turning is silent');
   assert.ok(!turned.some(e => e.type === 'cast-start' || e.type === 'spell-cast'), 'no spell is cast');
   assert.equal(w.spells.combo.length, 0);
   assert.equal(w.mage.state, 'idle');
@@ -200,7 +204,7 @@ export function assertRoom(w: World): void {
   assert.ok(!nearBed(w), 'no bed to sleep in while it floats');
   assert.equal(tower.props.find(p => p.id === 'bed')!.use, 'bed');
   assert.equal(tower.props.find(p => p.id === 'bench')!.use, 'bench');
-  for (const name of ['furniture-lift', 'furniture-set', 'furniture-turn'] as const) assert.ok(SOUNDS[name], `${name} has a sound`);
+  for (const name of ['furniture-lift', 'furniture-set'] as const) assert.ok(SOUNDS[name], `${name} has a sound`);
   // nothing is lifted from outside the room
   const out = newWorld(3);
   assert.equal(liftablePiece(out), null);
@@ -267,11 +271,11 @@ export function assertRoom(w: World): void {
   play(w, 'tp 6.19 3.85');
   assert.deepEqual(refusals(play(w, 'dodge')), ['move:spot']);
   assert.equal(w.tower.held?.prop, 'armchair');
-  // the unmended bench has one look: it can be floated but not turned
+  // the unmended bench floats and turns like any other piece
   const b = fresh('area tower; tp 1.94 5; face n; lock');
   assert.equal(b.tower.held?.prop, 'bench');
-  assert.deepEqual(refusals(play(b, 'cast')), ['move:locked']);
-  assert.equal(b.tower.held?.face, 's');
+  assert.deepEqual(refusals(play(b, 'cast')), []);
+  assert.equal(b.tower.held?.face, 'e');
   // the `move` act waits for the piece in the air
   assert.deepEqual(refusals(play(b, 'move plant 120 200')), ['move:busy']);
 }
@@ -316,22 +320,23 @@ export function assertRoom(w: World): void {
   play(w, 'move armchair 112 192 s');
   assert.equal(areaHere(w).props.find(p => p.id === 'armchair')!.sprite, 'props/armchair.png');
   assert.deepEqual(refusals(play(w, 'move armchair 112 192 up')), ['move:unknown']);
-  // the unmended bench has one look only: it turns once it is mended
+  // the bench turns mended or not: unmended it shows its broken picture for that side
   const bench = furniture(w).find(p => p.id === 'bench')!;
-  assert.deepEqual(turnsOf(w, bench), ['s']);
-  assert.deepEqual(refusals(play(w, 'move bench 62 150 e')), ['move:locked']);
-  w.progress.unlocks.push('brewing');
   assert.deepEqual(turnsOf(w, bench), ['s', 'e', 'n', 'w']);
+  assert.equal(benchSprite(w, areaHere(w).props.find(p => p.id === 'bench')), 'props/bench-broken.png');
   assert.deepEqual(refusals(play(w, 'move bench 62 150 e')), []);
-  assert.equal(areaHere(w).props.find(p => p.id === 'bench')!.sprite, 'props/bench-e.png');
-  // in the air the turn goes one way round, each with its sound
+  assert.equal(benchSprite(w, areaHere(w).props.find(p => p.id === 'bench')), 'props/bench-broken-e.png');
+  for (const f of ['e', 'n', 'w']) assert.deepEqual(pngSize(`props/bench-broken-${f}.png`), pngSize(`props/bench-${f}.png`), `the broken bench facing ${f} is the mended one's size`);
+  w.progress.unlocks.push('brewing');
+  assert.equal(benchSprite(w, areaHere(w).props.find(p => p.id === 'bench')), 'props/bench-e.png');
+  // in the air the turn goes one way round, without a sound
   play(w, 'tidy; tp 1.5 3.2; face n');
   assert.equal(liftablePiece(w)?.id, 'plant');
   play(w, 'interact');
   const turned: string[] = [], played: string[] = [];
   for (let i = 0; i < 4; i++) { played.push(...soundsForEvents(play(w, 'cast'))); turned.push(w.tower.held!.face); }
   assert.deepEqual(turned, ['e', 'n', 'w', 's']);
-  assert.deepEqual(played, ['furniture-turn', 'furniture-turn', 'furniture-turn', 'furniture-turn']);
+  assert.deepEqual(played, []);
 }
 
 console.log('furniture ok');
