@@ -23,12 +23,16 @@ export const FIREPLACE = { x: 144, y: 74 };
 export const BENCH = { x: 62, y: 150 };
 /** The top-left corner of each window's picture (32 by 48) on the back wall, either side of the fireplace. */
 export const WINDOWS = [{ x: 68, y: 8 }, { x: 188, y: 8 }];
+/** The use of a piece of furniture that does nothing else: using it lifts it (furniture.ts). */
+export const ARRANGE_USE = 'arrange';
 
 const tower: Area = newArea('tower', COLS, ROWS);
 paint(tower, 'planks', 0, 0, COLS, ROWS);
 
 const prop = (id: string, sprite: string, x: number, y: number, w: number, h: number, footY: number, solid?: Prop['solid'], use?: string): Prop =>
   ({ id, sprite: `props/${sprite}.png`, x, y, w, h, foot: { x: w / 2, y: footY }, solid, use });
+/** A piece of furniture the player can move (furniture.ts). One with nothing else to do is lifted by using it. */
+const movable = (p: Prop): Prop => ({ ...p, movable: true, use: p.use ?? ARRANGE_USE });
 
 /** Something an upgrade adds to the room: standing on its bottom edge, drawn only once the upgrade is built. */
 const built = (upgrade: string, sprite: string, x: number, y: number, w: number, h: number): Prop =>
@@ -85,16 +89,16 @@ tower.props = [
   // the fireplace, in the middle of the back wall. Its fire is an effect drawn over it (scenes/towerView.ts)
   prop('fireplace', 'fireplace', FIREPLACE.x, FIREPLACE.y, 80, 78, 72, { halfW: 33, up: 12, down: 0 }),
   // the rug in front of the fire, the armchair beside it and a tea table by the armchair
-  turns(flat('rug', 'rug', W / 2, 88, 60, 60)),
-  piece('armchair', 'armchair', 198, 126, { halfW: 17, up: 10, down: 0 }, { halfW: 13, up: 14, down: 0 }),
+  movable(turns(flat('rug', 'rug', W / 2, 88, 60, 60))),
+  movable(piece('armchair', 'armchair', 198, 126, { halfW: 17, up: 10, down: 0 }, { halfW: 13, up: 14, down: 0 })),
   // a plant in the back corner on the left, the bookshelf in the one on the right
-  piece('plant', 'plant', 48, 78, { halfW: 8, up: 6, down: 0 }, { halfW: 8, up: 6, down: 0 }),
-  piece('shelf', 'bookshelf', 237, 74, { halfW: 17, up: 8, down: 2 }, { halfW: 11, up: 22, down: 0 }),
+  movable(piece('plant', 'plant', 48, 78, { halfW: 8, up: 6, down: 0 }, { halfW: 8, up: 6, down: 0 })),
+  movable(piece('shelf', 'bookshelf', 237, 74, { halfW: 17, up: 8, down: 2 }, { halfW: 11, up: 22, down: 0 })),
   // the alchemy bench, by the wall on the left. Its sprite follows whether it has been repaired (scenes/towerView.ts)
-  piece('bench', 'bench', BENCH.x, BENCH.y, { halfW: 27, up: 16, down: 2 }, { halfW: 12, up: 32, down: 0 }, 'bench'),
+  movable(piece('bench', 'bench', BENCH.x, BENCH.y, { halfW: 27, up: 16, down: 2 }, { halfW: 12, up: 32, down: 0 }, 'bench')),
   // the bed, in the near corner on the right
-  piece('bed', 'bed', 232, 222, { halfW: 21, up: 50, down: 0 }, { halfW: 30, up: 28, down: 0 }, 'bed'),
-  piece('tea-table', 'tea-table', 234, 130, { halfW: 11, up: 8, down: 0 }, { halfW: 11, up: 8, down: 0 }),
+  movable(piece('bed', 'bed', 232, 222, { halfW: 21, up: 50, down: 0 }, { halfW: 30, up: 28, down: 0 }, 'bed')),
+  movable(piece('tea-table', 'tea-table', 234, 130, { halfW: 11, up: 8, down: 0 }, { halfW: 11, up: 8, down: 0 })),
   // the mat inside the door
   turns(flat('mat', 'doormat', W / 2, ROOM.y1 - 34, 48, 32)),
   // what the tower's upgrades add to the room (data/upgrades.ts): each is drawn only once it is built, and none

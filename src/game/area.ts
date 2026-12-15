@@ -46,6 +46,8 @@ export interface Prop {
    */
   hit?: { halfW: number; up: number; down: number };
   use?: string;
+  /** Furniture the player can move about its room (furniture.ts). Only the tower room's pieces are. */
+  movable?: boolean;
   /** Which way it faces, for furniture that can be turned. Left out, it faces south, toward the camera. */
   face?: Face;
   /**

@@ -4,6 +4,7 @@
 //
 // Adding an event: add one line to the union under your stream's heading. Positions are map pixels.
 import type { ActorKind, Dir } from './actors';
+import type { Face } from './area';
 import type { Effect, Tag, Target } from './effects';
 import type { Hit } from './hitFeel';
 import type { Act } from './intent';
@@ -18,7 +19,7 @@ export type FizzleReason = 'empty' | 'unknown' | 'mana';
  * already on, nothing is ready, nothing to restore (or no room for more), the mage is busy, there is no such thing, or
  * (a defense) it cannot stand on that spot.
  */
-export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown' | 'spot';
+export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown' | 'spot' | 'way';
 
 export type GameEvent =
   // casting and spells
@@ -101,6 +102,12 @@ export type GameEvent =
   | { type: 'item-used'; actor: string; item: string; x: number; y: number }
   | { type: 'quick-set'; slot: number; item: string }
   | { type: 'act-refused'; act: Act['kind']; reason: RefuseReason }
+  // the tower's furniture (furniture.ts): a piece lifted into the air, turned there, set down at a new spot or sent back, or every piece put back
+  | { type: 'furniture-lifted'; prop: string }
+  | { type: 'furniture-turned'; prop: string; face: Face }
+  | { type: 'furniture-returned'; prop: string }
+  | { type: 'furniture-moved'; prop: string; x: number; y: number; face: Face }
+  | { type: 'furniture-tidied' }
   // the hotbar: a slot taken in hand, an item put on or taken off the bar, a rune or cast pressed without the staff in hand
   | { type: 'held'; slot: number; item: string | null }
   | { type: 'bar-set'; slot: number; item: string | null }

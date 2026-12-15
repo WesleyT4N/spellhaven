@@ -5,28 +5,34 @@
 // they are not in the play scene's list of effects. The colours and strengths are Claude's picks.
 import { cell, H, view, type Ctx } from '../engine/gfx';
 import { BENCH_USE, canBrew } from '../game/alchemy';
-import type { Prop } from '../game/area';
-import { areaOf } from '../game/areas';
+import type { Face, Prop } from '../game/area';
 import { FIREPLACE, ROOM, WINDOWS } from '../game/areas/tower';
 import { fxFrame } from '../game/fx';
-import type { World } from '../game/world';
+import { areaHere, type World } from '../game/world';
 import { skyColour } from './day';
 import { drawFrame } from './worldFx';
 
 /** The bench's sprite for the state it is in. */
-export const benchSprite = (world: World): string => canBrew(world) ? 'props/bench.png' : 'props/bench-broken.png';
+export const benchSprite = (world: World, bench?: Prop): string => {
+  if (canBrew(world)) return bench?.sprite ?? 'props/bench.png';
+  // unmended, it has a broken picture for each way it can face (scripts/tower.py)
+  const face = bench?.face ?? 's';
+  return face === 's' ? 'props/bench-broken.png' : `props/bench-broken-${face}.png`;
+};
 
 /** Where the cauldron sits on the bench sprite, measured from the bench's base point. */
 export const CAULDRON = { x: -14, y: -42 };
+/** The same for a bench that has been turned (furniture.ts), by the way it faces. Read off the turned sprites. */
+const CAULDRON_TURNED: Partial<Record<Face, { x: number; y: number }>> = { e: { x: -1, y: -41 }, n: { x: 15, y: -40 }, w: { x: 0, y: -50 } };
 
 /** Over the bench, in map pixels: steam and bubbles while it brews, a sparkle when the potion is ready. */
-export function drawBench(c: Ctx, world: World): void {
+export function drawBench(c: Ctx, world: World, props: readonly Prop[] = areaHere(world).props): void {
   const brew = world.tower.brew;
   if (!brew) return;
-  const bench = areaOf(world.mage.area).props.find(p => p.use === BENCH_USE);
+  const bench = props.find(p => p.use === BENCH_USE);
   if (!bench) return;
-  const name = brew.ready ? 'brew-ready' : 'brew-bubbles';
-  drawFrame(c, name, fxFrame({ name, t: world.step }), bench.x + CAULDRON.x, bench.y + CAULDRON.y);
+  const name = brew.ready ? 'brew-ready' : 'brew-bubbles', at = CAULDRON_TURNED[bench.face ?? 's'] ?? CAULDRON;
+  drawFrame(c, name, fxFrame({ name, t: world.step }), bench.x + at.x, bench.y + at.y);
 }
 
 const WINDOW = 'props/tower-window.png', WINDOW_W = 32, WINDOW_H = 48;

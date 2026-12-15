@@ -40,6 +40,7 @@
 //   brew <recipe>        ask the bench to start a brew; `collect` takes the finished potion
 //   use <item>           eat or drink an item from the bag, as the bag screen does
 //   name <text>          name the town, as the naming screen does (only works while the story asks for a name)
+//   move <prop> <x> <y> [face]   stand a piece of the tower room's furniture at a spot in map pixels (brought onto the room's grid), without floating it there; `tidy` puts every piece back. The floating spell itself is the keys: interact or lock lifts, interact sets down, cast or lock turns, dodge sends it back
 //   quick <n>            press quick-item key n (1 or 2); `quickset <n> <item>` puts an item in that slot
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
@@ -149,6 +150,8 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'upgrade') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { w.tower.upgrades.order = { id, day: w.time.day - 1 }; } }); }
     else if (cmd === 'brew') press({ act: { kind: 'brew', recipe: a ?? '' } });
     else if (cmd === 'collect') press({ act: { kind: 'collect' } });
+    else if (cmd === 'move') press({ act: { kind: 'move', prop: a ?? '', x: Number(b), y: Number(line.split(/\s+/)[3]), ...(line.split(/\s+/)[4] ? { face: line.split(/\s+/)[4] as 's' } : {}) } });
+    else if (cmd === 'tidy') press({ act: { kind: 'tidy' } });
     else if (cmd === 'use') press({ act: { kind: 'use', item: a ?? '' } });
     else if (cmd === 'quick') press({ quick: num(a, line) - 1 });
     else if (cmd === 'quickset') press({ act: { kind: 'quick', slot: num(a, line) - 1, item: b ?? '' } });

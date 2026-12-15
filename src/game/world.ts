@@ -6,12 +6,13 @@
 // the only thing that changes a World during play, so a test and the game always agree.
 import { alive, vecOf, type Actor } from './actors';
 import { exitAt, roomNear, type Area } from './area';
-import { AREAS, areaOf } from './areas';
+import { AREAS } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
 import { stepHotbar, tidyBar } from './hotbar';
 import { newDefense, nightOn, stepDefense, type DefenseState, pickUpDefense } from './defense';
 import type { Target } from './effects';
 import type { GameEvent } from './events';
+import { areaIn, carryIntent } from './furniture';
 import { newGarden, PLOT_USE, plotCentre, plotsIn, stepGarden, type GardenState } from './garden';
 import { dropFlights } from './flights';
 import { stepHitPause } from './hitFeel';
@@ -89,7 +90,7 @@ export function newGame(seed = 1): World {
 }
 
 /** The area the mage is in. Only this area is stepped. */
-export const areaHere = (world: World): Area => areaOf(world.mage.area);
+export const areaHere = (world: World): Area => areaIn(world, world.mage.area);
 export const stateHere = (world: World): AreaState => world.areas[world.mage.area];
 /** Every actor in the mage's area, the mage included. */
 export const actorsHere = (world: World): Actor[] => [world.mage, ...stateHere(world).actors];
@@ -103,7 +104,8 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   world.step++;
   const live = stepHitPause(world, intent, events); // E: null while a hit pause holds the world, else the intent to play
   if (!live) return events;
-  intent = storyIntent(world, live);    // K: he walks into town by himself as a new game opens
+  const asked = storyIntent(world, live); // K: he walks into town by himself as a new game opens
+  intent = carryIntent(world, asked);   //    with a piece of furniture in the air he only walks: its keys are stepTower's
   stepTime(world, intent, events);      // B: the clock, sleeping and the change of day
   stepStory(world, intent, events);     // K: the day's beat, the town's name, a villager leading the way
   readRunes(world, intent, events);     // A: rune presses
@@ -120,7 +122,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepGarden(world, intent, events);    //    the garden: the morning's growth, earth and water spells on the ground, sowing and harvesting
   stepTimber(world, events);            //    wood cutting: wind spells biting into the forest's trees, and trees coming down
   stepRequests(world, intent, events);  // G: reads this step's events
-  stepTower(world, intent, events);     // H: brewing, repairs, the store
+  stepTower(world, intent, events, asked); // H: brewing, repairs, the store, the furniture
   storyAfter(world, events);            // K: reads this step's events to end the current beat
   stepExits(world, events);             //    walking into another area
   tidyBar(world, events);               //    the hotbar follows what the bag now holds
