@@ -7,6 +7,7 @@ import type { Actor } from '../game/actors';
 import type { GameEvent } from '../game/events';
 import { EFFECTS, spawnFx, type EffectName, type Fx } from '../game/fx';
 import type { Tier } from '../game/hitFeel';
+import { CUT_TIER, FELL_TIER } from '../game/timber';
 import { label } from './ui';
 
 /** Screen kick in pixels by hit tier (light, solid, big, finishing), and how many steps it takes to settle. */
@@ -17,6 +18,8 @@ const RECOIL = [2, 4, 6, 7], RECOIL_KEEP = 0.78;
 const FLASH = [5, 8, 11, 14];
 /** How high above an actor's feet a hit lands. */
 const BODY = 16;
+/** How high above a tree's foot a cut lands. */
+const TRUNK = 12;
 const NUMBER_STEPS = 42;
 
 interface Struck { flash: number; t: number; rx: number; ry: number }
@@ -50,10 +53,24 @@ export class HitFeelView {
         // a light hit does not kick, but it still sets which way the pause shudders
         if (e.dx || e.dy) { if (tier > 0 || this.kickT >= KICK_STEPS) this.dir = { x: e.dx, y: e.dy }; }
         if (tier > 0 && (KICK[tier] >= this.kick || this.kickT > KICK_STEPS / 2)) { this.kick = KICK[tier]; this.kickT = 0; }
+      } else if (e.type === 'tree-cut' || e.type === 'tree-felled') {
+        // the wind biting into a tree lands like a blow: the tree flashes and rocks away, sparks fly from the cut, the cuts
+        // so far pop up like a damage number, and the mage's own cut kicks the screen
+        const tier: Tier = e.type === 'tree-felled' ? FELL_TIER : CUT_TIER;
+        this.struck.set(e.prop, { flash: FLASH[tier], t: 0, rx: e.away * RECOIL[tier], ry: 0 });
+        spawnFx(fx, 'hit-spark-wind', e.x - e.away * 4, e.y - TRUNK);
+        if (e.type === 'tree-cut') this.pops.push({ text: `${e.cuts}/${e.of}`, x: e.x, y: e.y - 44, t: 0, tier, mine: false, weak: false, side: e.away });
+        if (e.pause > 0 || tier >= 2) { this.dir = { x: e.away, y: 0 }; this.kick = Math.max(this.kickT < KICK_STEPS ? this.kick : 0, KICK[tier]); this.kickT = 0; }
       } else if (e.type === 'monster-noticed') spawnFx(fx, 'notice-mark', e.x, e.y - 44);
       else if (e.type === 'spit-landed' && !e.hit) spawnFx(fx, 'hit-light', e.x, e.y - 2);
       else if (e.type === 'area-changed') this.clear();
     }
+  }
+
+  /** A thud that is nobody's blow (a felled tree's crown hitting the ground): kick the screen that way. */
+  thud(dx: number, dy: number, tier: Tier): void {
+    this.dir = { x: dx, y: dy };
+    this.kick = KICK[tier]; this.kickT = 0;
   }
 
   clear(): void { this.struck.clear(); this.pops.length = 0; this.kick = 0; this.kickT = KICK_STEPS; }
@@ -94,7 +111,7 @@ export class HitFeelView {
    * Draw an actor through `draw`, shifted by its recoil, and white if it was just struck (or if `flash` asks, as a
    * monster's wind-up does). `draw` must draw with the context it is given: the white copy goes through a scratch canvas.
    */
-  actor(c: Ctx, a: Actor, draw: (c: Ctx) => void, flash = false): void {
+  actor(c: Ctx, a: Pick<Actor, 'id' | 'x' | 'y'>, draw: (c: Ctx) => void, flash = false): void {
     const s = this.struck.get(a.id);
     const rx = s ? Math.round(s.rx) : 0, ry = s ? Math.round(s.ry) : 0;
     c.save();

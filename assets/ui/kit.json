@@ -450,6 +450,10 @@
   "icon_seed_shroom": {
    "w": 11,
    "h": 11
+  },
+  "icon_wood": {
+   "w": 17,
+   "h": 12
   }
  }
 }

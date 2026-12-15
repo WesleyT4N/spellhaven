@@ -21,6 +21,8 @@ export interface Effect {
   push?: number;
   /** Steps an actor on the other side walks slowly for (monsters only; a ward carries it). */
   slow?: number;
+  /** How deep it bites into a tree it lands on (timber.ts): a tree falls once its cuts reach its toughness. The wind spells carry it. */
+  cut?: number;
   /** Mana given back to an actor on the same side that has a mana bar (the mage). Food and potions carry it. */
   mana?: number;
 }

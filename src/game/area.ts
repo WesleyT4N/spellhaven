@@ -39,6 +39,8 @@ export interface Prop {
    * stages[n - 1] instead of `sprite`. An empty path draws nothing, here and in `sprite`.
    */
   stages?: string[];
+  /** Makes it a tree a wind spell can cut down where trees can be cut: a row id in data/trees.ts (see timber.ts). */
+  tree?: string;
   /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */
   plant?: string;
 }

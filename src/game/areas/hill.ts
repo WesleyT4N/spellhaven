@@ -19,8 +19,8 @@ blob(hill, 'water', 8.6, 15.5, 2.1, 2);   // the pond
 const prop = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footX: number, footY: number,
   solid?: Prop['solid'], use?: string): Prop =>
   ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: footX, y: footY }, solid, use });
-const oak = (n: number, tx: number, ty: number): Prop => prop(`tree-${n}`, 'tree', tx, ty, 64, 80, 32, 74, { halfW: 8, up: 8, down: 2 });
-const pine = (id: string, tx: number, ty: number): Prop => prop(id, 'pine', tx, ty, 64, 96, 32, 90, { halfW: 7, up: 8, down: 2 });
+const oak = (n: number, tx: number, ty: number): Prop => ({ ...prop(`tree-${n}`, 'tree', tx, ty, 64, 80, 32, 74, { halfW: 8, up: 8, down: 2 }), tree: 'oak' });
+const pine = (id: string, tx: number, ty: number): Prop => ({ ...prop(id, 'pine', tx, ty, 64, 96, 32, 90, { halfW: 7, up: 8, down: 2 }), tree: 'pine' });
 const lamp = (n: number, tx: number, ty: number): Prop => prop(`lamp-${n}`, 'lamp', tx, ty, 12, 61, 6, 59, { halfW: 4, up: 4, down: 1 });
 const fence = (n: number, tx: number, ty: number): Prop => prop(`fence-${n}`, 'fence', tx, ty, 60, 27, 30, 25, { halfW: 30, up: 4, down: 1 });
 const flowers = (n: number, tx: number, ty: number): Prop => prop(`flowers-${n}`, 'flowers', tx, ty, 24, 25, 12, 23);

@@ -70,6 +70,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'barrier-raised': out.add('barrier-rise'); break;
       case 'barrier-broken': out.add('barrier-break'); break;
       case 'night-ended': out.add(e.result === 'won' ? 'night-won' : 'night-lost'); break;
+      // wood cutting: the cut, and the trunk giving way (the crash comes when the crown lands: the play scene plays it)
+      case 'tree-cut': out.add('tree-chop'); break;
+      case 'tree-felled': out.add('tree-chop'); out.add('tree-crack'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');

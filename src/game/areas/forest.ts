@@ -26,8 +26,8 @@ blob(forest, 'water', 24.5, 3.5, 2.1, 1.9);                                     
 
 const at = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid']): Prop =>
   ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid });
-const oak = (id: string, tx: number, ty: number): Prop => at(id, 'tree', tx, ty, 64, 80, 74, { halfW: 8, up: 8, down: 2 });
-const pine = (id: string, tx: number, ty: number): Prop => at(id, 'pine', tx, ty, 64, 96, 90, { halfW: 7, up: 8, down: 2 });
+const oak = (id: string, tx: number, ty: number): Prop => ({ ...at(id, 'tree', tx, ty, 64, 80, 74, { halfW: 8, up: 8, down: 2 }), tree: 'oak' });
+const pine = (id: string, tx: number, ty: number): Prop => ({ ...at(id, 'pine', tx, ty, 64, 96, 90, { halfW: 7, up: 8, down: 2 }), tree: 'pine' });
 const bush = (n: number, tx: number, ty: number): Prop => at(`bush-${n}`, 'bush', tx, ty, 32, 32, 27, { halfW: 11, up: 8, down: 1 });
 const rock = (n: number, tx: number, ty: number): Prop => at(`rock-${n}`, 'rock', tx, ty, 32, 32, 27, { halfW: 13, up: 10, down: 1 });
 const stump = (n: number, tx: number, ty: number): Prop => at(`stump-${n}`, 'stump', tx, ty, 32, 32, 27, { halfW: 11, up: 9, down: 1 });

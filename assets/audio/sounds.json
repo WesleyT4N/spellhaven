@@ -42,5 +42,8 @@
   "barrier-rise": { "file": "audio/sfx/barrier-rise.mp3", "volume": 0.7 },
   "barrier-break": { "file": "audio/sfx/barrier-break.mp3", "volume": 0.8 },
   "ward-pulse": { "file": "audio/sfx/ward-pulse.mp3", "volume": 0.45 },
-  "ward-set": { "file": "audio/sfx/ward-set.mp3", "volume": 0.6 }
+  "ward-set": { "file": "audio/sfx/ward-set.mp3", "volume": 0.6 },
+  "tree-chop": { "file": "audio/sfx/tree-chop.mp3", "volume": 0.8 },
+  "tree-crack": { "file": "audio/sfx/tree-crack.mp3", "volume": 0.7 },
+  "tree-crash": { "file": "audio/sfx/tree-crash.mp3", "volume": 0.8 }
 }
