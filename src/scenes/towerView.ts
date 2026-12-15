@@ -67,8 +67,7 @@ export function drawOnProp(c: Ctx, world: World, p: Prop, area = world.mage.area
 }
 
 type Rgb = [number, number, number];
-/** How tall the back wall is drawn, as in scripts/tower.py. */
-const WALL_H = 64;
+
 /** How far the room follows the sky's colour outside. The room never gets as dark as the town. */
 const ROOM_FOLLOWS = 0.6;
 /** The colour the room is multiplied by: the sky's, most of the way back to white. */
@@ -91,11 +90,10 @@ export function drawRoomLight(c: Ctx, world: World, cam: { x: number; y: number 
   light.addColorStop(0, `rgba(255, 176, 90, ${glow})`);
   light.addColorStop(0.45, `rgba(255, 140, 64, ${glow * 0.45})`);
   light.addColorStop(1, 'rgba(255, 120, 50, 0)');
-  // the glow stays inside the room: its floor, and the wall standing behind it
+  // the glow stays inside the room: its floor, the wall standing behind it, and the doorway
   c.beginPath();
-  c.arc(ROOM.cx - cam.x, ROOM.cy - cam.y, ROOM.r + 1, 0, Math.PI * 2);
-  c.arc(ROOM.cx - cam.x, ROOM.cy - WALL_H - cam.y, ROOM.r + 1, 0, Math.PI * 2);
-  c.rect(ROOM.cx - ROOM.r - 1 - cam.x, ROOM.cy - WALL_H - cam.y, ROOM.r * 2 + 2, WALL_H);
+  c.rect(ROOM.x0 - cam.x, ROOM.y0 - ROOM.wall - cam.y, ROOM.x1 - ROOM.x0, ROOM.y1 - ROOM.y0 + ROOM.wall);
+  c.rect(FIREPLACE.x - 16 - cam.x, ROOM.y1 - cam.y, 32, 32);
   c.clip();
   c.globalCompositeOperation = 'lighter';
   c.fillStyle = light;

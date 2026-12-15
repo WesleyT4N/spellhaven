@@ -4,8 +4,8 @@
 usage: python3 scripts/tower.py        (needs Pillow)
 
 - assets/tiles/planks.png: the floor atlas (all 16 cells the one plank tile). It lies under the room's picture.
-- assets/props/tower-room.png: the whole round room as one picture (288x288): a round plank floor, the curved brick
-  wall behind it, and dark outside. The windows and the fireplace are drawn over it by the game.
+- assets/props/tower-room.png: the whole square room as one picture (288x288): a plank floor, the straight brick wall
+  behind it, the tops of the other walls, and dark outside. The windows and the fireplace are drawn over it by the game.
 - assets/props/tower-window.png: the window four times over, 32x48 each: at dawn, by day, at dusk and at night.
 - assets/props/fireplace.png, armchair.png, rug.png, plant.png, tea-table.png: the room's cosy things, tidied from
   the PixelLab pictures in art-src/tower/.
@@ -46,52 +46,51 @@ def planks() -> None:
     atlas.save(ROOT / 'assets' / 'tiles' / 'planks.png')
 
 
-# The round room. These numbers are mirrored in src/game/areas/tower.ts.
+# The square room. These numbers are mirrored in src/game/areas/tower.ts.
 ROOM_W, ROOM_H = 288, 288
-CX, CY, R = 144, 172, 108
+X0, Y0, X1, Y1 = 32, 64, 256, 264  # the floor
+CX = 144
 WALL_H = 64
+DOOR = 16  # half the doorway's width
+SIDE = 6  # how thick the side and near walls look from above
 
 
 def room() -> None:
-    """The whole inside of the tower as one picture: a round plank floor, the curved wall behind it, dark outside."""
+    """The whole inside of the tower as one picture: a square plank floor, the straight brick wall behind it, the tops of the other three walls, and dark outside."""
     plank = Image.open(SRC / 'planks.png').convert('RGBA')
     brick = Image.open(SRC / 'wall.png').convert('RGBA').crop((0, 0, 64, 32))
     out = Image.new('RGBA', (ROOM_W, ROOM_H), (0, 0, 0, 255))
     px, pp, bp = out.load(), plank.load(), brick.load()
     dark = lambda c, k: (int(c[0] * k), int(c[1] * k), int(c[2] * k), 255)
-
-    def inside(x: float, y: float, r: float = R) -> bool:
-        return (x + 0.5 - CX) ** 2 + (y + 0.5 - CY) ** 2 < r * r
-
+    TOP, RIM = (96, 84, 110, 255), (58, 48, 70, 255)
     for y in range(ROOM_H):
         for x in range(ROOM_W):
-            if inside(x, y):
+            floor = (X0 <= x < X1 and Y0 <= y < Y1) or (abs(x + 0.5 - CX) < DOOR and y >= Y1)
+            if floor:
                 c = pp[x % 32, y % 32]
                 # the wall's shadow falls on the boards nearest it
-                px[x, y] = dark(c, 0.72) if y < CY and not inside(x, y - 7) else c
-            elif y < CY and inside(x, y + WALL_H):
-                # the wall: the floor's upper edge lifted by the wall's height, bricks bending round with it
-                lift = next(d for d in range(WALL_H + 1) if inside(x, y + d))
-                u = int((math.atan2(CY - y - lift, x - CX) / math.pi) * 320) % 64
-                c = bp[u, (WALL_H - lift) % 32]
-                px[x, y] = dark(c, 0.8 + 0.2 * math.sin(math.atan2(CY - y - lift, x - CX)))
-    # ink round the floor and along the top of the wall, and a skirting board where they meet
-    for y in range(ROOM_H):
-        for x in range(ROOM_W):
-            edge = inside(x, y, R + 2) and not inside(x, y)
-            top = y < CY and inside(x, y + WALL_H + 2) and not inside(x, y + WALL_H)
-            skirt = y < CY and not inside(x, y) and inside(x, y + 4)
-            if skirt:
-                px[x, y] = (106, 61, 31, 255) if inside(x, y + 2) else (168, 100, 47, 255)
-            if y >= CY and inside(x, y, R + 6) and not inside(x, y, R + 1):
-                # the top of the near wall, seen from above
-                px[x, y] = (96, 84, 110, 255) if inside(x, y, R + 5) else (58, 48, 70, 255)
-            if (edge and y >= CY) or top or (y < CY and not inside(x, y) and inside(x, y + 1)):
-                px[x, y] = INK
-    # the doorway at the bottom: a gap in the edge with a stone step
-    for y in range(CY + R - 6, ROOM_H):
-        for x in range(CX - 18, CX + 18):
-            px[x, y] = pp[x % 32, y % 32] if abs(x - CX) < 16 else INK
+                px[x, y] = dark(c, 0.72) if y < Y0 + 7 else c
+            elif X0 <= x < X1 and Y0 - WALL_H <= y < Y0:
+                # the back wall, straight on, a little darker toward its corners
+                c = bp[(x - X0) % 64, (y - Y0 + WALL_H) % 32]
+                px[x, y] = dark(c, 1 - 0.18 * (abs(x + 0.5 - CX) / (CX - X0)) ** 2)
+            elif (X0 - SIDE <= x < X0 or X1 <= x < X1 + SIDE) and y < Y1 + SIDE or (Y1 <= y < Y1 + SIDE and X0 - SIDE <= x < X1 + SIDE):
+                # the tops of the side walls and the near wall, seen from above
+                edge = x in (X0 - SIDE, X1 + SIDE - 1) or y == Y1 + SIDE - 1
+                px[x, y] = RIM if edge else TOP
+    # a skirting board where the back wall meets the floor, and ink along the floor's edges and the wall's top
+    for x in range(X0, X1):
+        px[x, Y0 - 4], px[x, Y0 - 3] = (168, 100, 47, 255), (168, 100, 47, 255)
+        px[x, Y0 - 2], px[x, Y0 - 1] = (106, 61, 31, 255), INK
+        px[x, Y0 - WALL_H] = INK
+    for y in range(0, Y1):
+        px[X0 - 1, y] = px[X1, y] = INK
+    for x in range(X0 - 1, X1 + 1):
+        if abs(x + 0.5 - CX) >= DOOR:
+            px[x, Y1] = INK
+    # the doorway: its posts
+    for y in range(Y1, ROOM_H):
+        px[CX - DOOR - 1, y] = px[CX + DOOR, y] = INK
     out.save(ROOT / 'assets' / 'props' / 'tower-room.png')
 
 

@@ -27,7 +27,7 @@ import { BagOverlay, bagStacks } from '../src/scenes/overlays/bag';
 import { StoreOverlay } from '../src/scenes/overlays/store';
 import type { Act } from '../src/game/intent';
 
-const AT_STALL = 'calm; tp 28.8 12.1; face n', AT_BENCH = 'area tower; tp 2.22 4.7; face n';
+const AT_STALL = 'calm; tp 28.8 12.1; face n', AT_BENCH = 'area tower; tp 1.94 5; face n';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string): World => { const w = newWorld(3); play(w, script); return w; };
 
@@ -192,19 +192,19 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   assert.ok(blue * MANA_REGEN_STEPS >= 20 * STEP_HZ, 'a mana potion is still worth carrying');
 }
 
-// ---- the tower room's furniture: everything stands inside the round floor, the fireplace is in the middle of the
+// ---- the tower room's furniture: everything stands on the square floor, the fireplace is in the middle of the
 // back wall with a window either side, and the fire has its own looping sheet
 {
   const prop = (id: string) => tower.props.find(p => p.id === id)!;
   for (const id of ['fireplace', 'rug', 'armchair', 'bench', 'shelf', 'bed', 'tea-table', 'plant', 'mat']) assert.ok(prop(id), `the room has its ${id}`);
   for (const p of tower.props.filter(p => p.solid && !p.id.startsWith('edge-'))) {
-    for (const dx of [-p.solid!.halfW, p.solid!.halfW]) assert.ok(Math.hypot(p.x + dx - ROOM.cx, p.y - ROOM.cy) <= ROOM.r + 1 || p.id === 'fireplace', `${p.id} stands on the floor`);
+    assert.ok(p.x - p.solid!.halfW >= ROOM.x0 && p.x + p.solid!.halfW <= ROOM.x1 && p.y >= ROOM.y0 && p.y <= ROOM.y1, `${p.id} stands on the floor`);
   }
   assert.deepEqual([prop('fireplace').x, prop('fireplace').y], [FIREPLACE.x, FIREPLACE.y]);
   assert.deepEqual([prop('bench').x, prop('bench').y], [BENCH.x, BENCH.y]);
-  assert.equal(FIREPLACE.x, ROOM.cx);
+  assert.equal(FIREPLACE.x, (ROOM.x0 + ROOM.x1) / 2);
   assert.equal(WINDOWS.length, 2);
-  assert.equal(WINDOWS[0].x + 32 + WINDOWS[1].x, ROOM.cx * 2, 'the windows mirror each other across the fireplace');
+  assert.equal(WINDOWS[0].x + 32 + WINDOWS[1].x, ROOM.x0 + ROOM.x1, 'the windows mirror each other across the fireplace');
   assert.ok(EFFECTS['hearth-fire'].loop && EFFECTS['hearth-fire'].frames >= 8, 'the fire is an animation of its own');
 }
 

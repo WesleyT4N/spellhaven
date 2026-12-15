@@ -19,7 +19,7 @@ import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/worl
 import { skyColour } from '../src/scenes/day';
 
 /** A script that walks the mage to the tower door, the stand-in bed. */
-const TO_BED = 'area tower; tp 5.8 5.75; face e';
+const TO_BED = 'area tower; tp 6.3 5.9; face e';
 
 // the clock: a new game is day 1 at 6 AM, a game minute is 63 steps, and a whole day is about 20 real minutes
 let w = newWorld(1);
