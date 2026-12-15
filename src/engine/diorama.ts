@@ -123,7 +123,8 @@ uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; unifo
 out vec4 o;
 void main(){
   float s;
-  if (vMisc.x > 1.5) { float d = length(vUV); s = smoothstep(1.0, 0.35, d) * 0.85; }
+  if (vMisc.x > 2.5) { vec2 d = abs(vUV); s = (1.0 - smoothstep(0.7, 1.0, d.x)) * (1.0 - smoothstep(0.55, 1.0, d.y)) * 0.8; } // the dark under something's whole footprint
+  else if (vMisc.x > 1.5) { float d = length(vUV); s = smoothstep(1.0, 0.3, d) * 0.9; }
   else {
     vec2 w = fwidth(vUV);
     float a = texAA(uAtlas0, vUV, w, uSize0).a, b = texAA(uAtlas1, vUV, w, uSize1).a;
@@ -476,9 +477,14 @@ export class Diorama {
     if (s) this.quadTo(this.shadows, p.map(q => [q[0] + q[2] * s.lean, q[1] + q[2] * s.reach, 0]), uv, atlas, [0, 0, 0, 0], 0, 1);
   }
 
+  /** The dark where something big meets the ground: a soft-edged patch over its footprint, from (x0, y0) to (x1, y1) on the map. */
+  contact(x0: number, y0: number, x1: number, y1: number): void {
+    this.quadTo(this.shadows, [[x0, y0, 0], [x1, y0, 0], [x0, y1, 0], [x1, y1, 0]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], 3, [0, 0, 0, 0], 0, 1);
+  }
+
   /** A soft dark oval on the ground under something's feet. */
   blob(x: number, y: number, halfW: number): void {
-    const rx = halfW * 1.5, ry = halfW * 0.8;
+    const rx = Math.max(8, halfW * 1.7), ry = Math.max(4.5, halfW * 0.9);
     this.quadTo(this.shadows, [[x - rx, y - ry, 0], [x + rx, y - ry, 0], [x - rx, y + ry, 0], [x + rx, y + ry, 0]],
       [[-1, -1], [1, -1], [-1, 1], [1, 1]], 2, [0, 0, 0, 0], 0, 1);
   }

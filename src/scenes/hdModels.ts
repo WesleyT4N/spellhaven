@@ -21,7 +21,7 @@ interface Fit { shade?: number; dx?: number; dy?: number }
 /** A piece of the sprite: x, y, width, height. */
 export interface Tex { x: number; y: number; w: number; h: number }
 /** One flat face: corners top left, top right, bottom left, bottom right (a triangle repeats its top), and how bright it is (1 faces the light). */
-export interface Face { p: [V, V, V, V]; uv: [UV, UV, UV, UV]; shade: number; sway?: [number, number, number, number]; flat?: boolean }
+export interface Face { p: [V, V, V, V]; uv: [UV, UV, UV, UV]; shade: number; sway?: [number, number, number, number]; flat?: boolean; tex?: string }
 export interface Model { faces: Face[]; windows: Face[] }
 
 const T = (x: number, y: number, w: number, h: number): Tex => ({ x, y, w, h });
@@ -176,6 +176,36 @@ class Kit {
     const apex: V = [cx - this.fx, y, this.fy - top - y], h = this.fy - bot - y + ry;
     const at = (i: number): V => { const a = Math.PI * i / n; return [cx - this.fx - rx * Math.cos(a), y - ry * Math.sin(a), h]; };
     for (let i = 0; i < n; i++) this.same(apex, apex, at(i), at(i + 1));
+    return this;
+  }
+  /**
+   * A ball of leaves that is its own thing in space, not a piece of this prop's picture: a round dome `r` across its
+   * half, standing at `c` and swelling toward the viewer, wearing the round picture `of` (another sprite: its file,
+   * the middle of its ball and the ball's radius there).
+   */
+  ball(c: V, r: number, of: { path: string; x: number; y: number; r: number }, shade = 1, n = 10): this {
+    const mid: V = [c[0], c[1] - r * 0.55, c[2] + r * 0.1], at = (i: number): [V, UV] => {
+      const a = Math.PI * 2 * i / n, k = 1.12;
+      return [[c[0] + r * k * Math.cos(a), c[1], c[2] + r * k * Math.sin(a)], [of.x + of.r * k * Math.cos(a), of.y - of.r * k * Math.sin(a)]];
+    };
+    for (let i = 0; i < n; i++) {
+      const [pa, ua] = at(i), [pb, ub] = at(i + 1);
+      this.m.faces.push({ p: [mid, mid, pa, pb], uv: [[of.x, of.y], [of.x, of.y], ua, ub], shade, tex: of.path });
+    }
+    return this;
+  }
+  /**
+   * One tier of a conifer, all the way round: a ring of `n` flat faces from radius r1 at height h1 down and out to
+   * r0 at h0, about depth `y`. The piece `t` of the sprite is carried round the half toward the viewer and again,
+   * turned over, round the far half; each face is lit by where it looks, brightest up and to the left.
+   */
+  ring(y: number, h0: number, r0: number, h1: number, r1: number, t: Tex, n = 10, dim = 1): this {
+    const at = (i: number, r: number, h: number): V => { const a = Math.PI * 2 * i / n; return [-r * Math.cos(a), y - r * Math.sin(a), h]; };
+    const u = (i: number): number => { const f = i / n * 2; return t.x + t.w * (f <= 1 ? f : 2 - f); };
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * 2 * (i + 0.5) / n, lit = Math.sin(a) > -0.2 ? 0.66 + 0.34 * Math.max(0, Math.cos(a - 0.9)) : 0.56;
+      this.m.faces.push({ p: [at(i, r1, h1), at(i + 1, r1, h1), at(i, r0, h0), at(i + 1, r0, h0)], uv: [[u(i), t.y], [u(i + 1), t.y], [u(i), t.y + t.h], [u(i + 1), t.y + t.h]], shade: Math.min(1, lit * dim) });
+    }
     return this;
   }
   /** Makes every face added since `from` move in the wind, the higher the more (`k` at height `top`). */
@@ -375,23 +405,30 @@ function fence(): Model {
   return k.m;
 }
 
+/** The round ball of leaves every clump of an oak's crown wears: the bush's picture. */
+const LEAVES = { path: 'props/bush.png', x: 16, y: 15, r: 13.5 };
+
 function oak(): Model {
-  const k = new Kit(32, 74), Y = 2, B = 9;
-  // a round trunk with its roots spread at the foot
-  k.wall(18, 66, 46, 80, -4.5).drum(7, 3.5, 0, 6, 30, 6);
+  const k = new Kit(32, 74);
+  // a round trunk with its roots spread at the foot, as the sprite draws them
+  k.wall(18, 66, 46, 80, -4.5).drum(7, 3.5, 0, 6, 34, 6);
   const from = k.m.faces.length;
-  // the crown: the whole of it as one rounded mass behind, and the clumps the sprite draws standing out of it one by one
-  k.puff(2, 1, 62, 53, Y, B, 4);
-  const back = (sx: number, sy: number): number => { const u = (sx - 32) / 30, v = (sy - 27) / 26; return Y - B * Math.sqrt(Math.max(0, 1 - u * u - v * v)) - 2.5; };
-  k.clump(27, 24, 19, 15, back, 9, 10).clump(31, 10, 14, 7, back, 5).clump(50, 34, 10, 12, back, 6).clump(13, 39, 10, 9, back, 6).clump(32, 43, 14, 7, back, 5);
+  // the crown: separate balls of leaves set all round the top of the trunk, the far ones and the low ones in shade
+  const crown: Array<[number, number, number, number, number]> = [ // x, how far back, height, size, how bright
+    [0, 13, 50, 14, 0.62], [-15, 9, 44, 12, 0.66], [15, 9, 44, 12, 0.6],                 // behind the trunk
+    [-19, 0, 42, 12, 0.92], [19, 0, 40, 12, 0.74], [0, 3, 62, 13, 1],                    // left, right and top
+    [-10, -8, 54, 13, 1], [10, -7, 52, 13, 0.9], [-9, -13, 38, 11, 0.86], [9, -13, 37, 11, 0.76], [0, -16, 46, 12, 0.96], // toward the viewer
+  ];
+  for (const [x, y, h, r, lit] of crown) k.ball([x, y, h], r, LEAVES, lit);
   return k.windy(from, 1.3, 72).m;
 }
 function pine(): Model {
-  const k = new Kit(32, 90);
-  k.wall(22, 84, 42, 95, -3.5).drum(6, 3, 0, 4, 16, 6);
+  const k = new Kit(32, 90), boughs = T(8, 54, 48, 31), tip = T(19, 0, 26, 32);
+  k.wall(22, 84, 42, 95, -3.5).drum(6, 3, 0, 4, 22, 6);
   const from = k.m.faces.length;
-  // the crown as drawn behind, and its three tiers as cones, each skirt standing out over the tier below
-  k.wall(4, 0, 60, 84, 1).tier(32, 1, 33, 13, 5, 0).tier(32, 22, 60, 21, 7, 0).tier(32, 46, 84, 26, 9, 0);
+  // the crown: three skirts of boughs all the way round, each smaller than the one below, and the pointed tip
+  k.ring(0, 14, 25, 42, 9, boughs, 10, 0.9).ring(0, 36, 19, 62, 6, boughs, 10, 0.96).ring(0, 56, 13, 78, 3, boughs, 8);
+  k.ring(0, 70, 9, 90, 0.5, tip, 8);
   return k.windy(from, 1.3, 90).m;
 }
 function oakStump(): Model { const k = new Kit(14, 20); k.wall(0, 12, 26, 23, -3).drum(5, 2.5, 0, 3, 17, 6, -1).lid(7, 0, 19, 4, 17); return k.m; }

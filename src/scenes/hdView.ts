@@ -119,7 +119,7 @@ export class HdView {
     // the sun: the flat game's shadow directions, thrown further, because here the ground has room for them
     this.indoors = indoors;
     const l = lightAt(minutes, indoors);
-    this.lean = l.lean * 1.9; this.reach = l.reach * 2.4; this.shadowK = l.alpha;
+    this.lean = l.lean * 1.25; this.reach = l.reach * 1.5; this.shadowK = l.alpha;
     for (const b of this.backdrop) this.sprite(b.path, b.x - b.footX, b.y - b.footY, b.y, { shadow: true, sway: 1.2 });
   }
 
@@ -174,7 +174,13 @@ export class HdView {
     const shadow = this.shadowK > 0 && fade < 0.4 ? { lean: this.lean, reach: this.reach } : undefined, turn = o.turn;
     for (const f of m.faces) {
       const p = turn ? f.p.map(turn) : f.p;
-      st.panel(0, p.map(q => [ox + q[0], oy - q[1], q[2]]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow: f.flat ? undefined : shadow, sway: o.still ? undefined : f.sway, fade });
+      let u = u0, w = v0;
+      if (f.tex) { // a face that wears another sprite than the model's own
+        const c2 = this.fixedCell(f.tex), d2 = drawable(f.tex);
+        if (!c2 || !d2) continue;
+        u = c2.u + d2.pad; w = c2.v + d2.pad;
+      }
+      st.panel(0, p.map(q => [ox + q[0], oy - q[1], q[2]]), f.uv.map(t => [u + t[0], w + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow: f.flat ? undefined : shadow, sway: o.still ? undefined : f.sway, fade });
     }
     if (lit > 0.02) for (const f of m.windows) {
       st.panel(0, f.p.map(q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: 1 + lit });
@@ -210,6 +216,11 @@ export class HdView {
     if (o.shadow && this.shadowK > 0) st.shade(atlas, shade.u, shade.v, shade.w, shade.h, x, y, footY, this.lean, this.reach, 1);
     if (o.blob) st.blob(x + c.w / 2, footY, o.blob);
   }
+
+  /** The dark under a standing prop's footprint, so it sits on the ground and joins the shadow it throws. */
+  contact(x0: number, y0: number, x1: number, y1: number): void { if (this.shadowK > 0) this.stage.contact(x0, y0, x1, y1); }
+  /** The same under something small and round. */
+  blob(x: number, y: number, halfW: number): void { if (this.shadowK > 0) this.stage.blob(x, y, halfW); }
 
   /** A light at a point of the map, `h` pixels up. Colour 0 to 1 and more. */
   light(x: number, y: number, h: number, radius: number, r: number, g: number, b: number): void { this.stage.light({ x, y, h, radius, r, g, b }); }
@@ -247,7 +258,7 @@ export class HdView {
     const dark = nightOf(minutes);
     const look: DioramaLook = this.indoors ? {
       ambient: [1.0 - dark * 0.3, 0.95 - dark * 0.33, 0.88 - dark * 0.28], fog: [0.03, 0.02, 0.05],
-      shadowTint: [0.62, 0.58, 0.8], shadowAlpha: this.shadowK, lean: this.lean, reach: this.reach,
+      shadowTint: [0.5, 0.48, 0.74], shadowAlpha: this.shadowK, lean: this.lean, reach: this.reach,
       shaft: [1, 0.85, 0.6, 0], bloom: 0.5, dofRange: 150, dofFall: 320, vignette: 0.42, void: true,
     } : {
       ambient: rgb(sky, 1.03),

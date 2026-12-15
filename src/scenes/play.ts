@@ -470,6 +470,11 @@ export class PlayScene implements Scene {
       const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
       v.sprite(path, p.x - p.foot.x, p.y - p.foot.y, flatProp ? p.y - p.foot.y - 4 : p.y, { shadow: !flatProp, sway, glow: lit ? 0.5 : 0 });
     }
+    // where it meets the ground: dark under the whole footprint of something big, a soft oval under something small
+    if (!flatProp && p.solid) {
+      if (p.solid.halfW >= 20) v.contact(p.x - p.solid.halfW - 4, p.y - p.solid.up - 3, p.x + p.solid.halfW + 4, p.y + p.solid.down + 6);
+      else v.blob(p.x, p.y - (p.solid.up - p.solid.down) / 4, p.solid.halfW);
+    }
     const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
     if (/lamp\.png|lantern-lit/.test(path) && night > 0.05) {
       const k = night * flick, top = p.foot.y - 8;
