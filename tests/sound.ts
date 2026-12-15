@@ -2,7 +2,7 @@
 // walk, the music follows the place and the hour, and choosing sounds never changes the World.
 import assert from 'node:assert/strict';
 import { MONSTERS } from '../src/game/data/monsters';
-import { cornerAt, TILE } from '../src/game/area';
+import { cornerAt, terrainAtPx, TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { existsSync } from 'node:fs';
@@ -12,7 +12,7 @@ import type { GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { newWorld, stepWorld } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
-import { Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
+import { BUBBLE_EVERY, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
 
@@ -48,7 +48,8 @@ const run = (script: string): GameEvent[] => {
 // (two monsters are put by the east road and kept calm: this is about what a fireball sounds like, not a fight.
 // The second is there so the kill below is not the area's last, which would slow the world for a finishing blow)
 run('calm; monster capling 45.5 6.8; monster bramble-imp 43 6; tp 44 8.6; face ne; rune 1; cast; wait 70');
-assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire'], ['impact-fire', 'hit']]);
+// (the first fireball is a spell found, and a monster that is hit turns to look)
+assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire', 'discover'], ['impact-fire', 'hit', 'monster-notice']]);
 assert.equal(heard[2].step - heard[1].step, 36, 'the whoosh comes a cast time after the charge');
 
 // a second fireball kills the monster: its poof joins the burst. Each sound plays once per step however many events ask
@@ -68,8 +69,8 @@ assert.deepEqual(heard.map(h => h.sounds), [['dodge'], ['cast-charge'], ['dodge'
 // other spells (water, earth, and the two together for a heal), the mage being hurt, interacting, changing area and being paid
 heard.length = 0;
 run('rune 2; cast; wait 40; rune 3; cast; wait 40; rune 2; rune 3; cast; wait 60');
-assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water'], ['rune-select'], ['cast-charge'], ['spell-earth'],
-  ['rune-select'], ['rune-select'], ['cast-charge'], ['spell-heal']]);
+assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water', 'discover'], ['rune-select'], ['cast-charge'], ['spell-earth', 'discover'],
+  ['rune-select'], ['rune-select'], ['cast-charge'], ['spell-heal', 'discover']]);
 assert.deepEqual(soundsForEvents([{ type: 'actor-hurt', actor: 'mage', amount: 5, hp: 95, tag: 'force', source: 'imp', x: 0, y: 0 }]), ['mage-hurt']);
 // the Shell Crab: its pincers snap as it strikes, and a hit on its shell clinks
 assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'c', row: 'shell-crab', x: 0, y: 0 }]), ['crab-snap']);
@@ -86,6 +87,72 @@ assert.deepEqual(soundsForEvents([{ type: 'area-changed', from: 'town', to: 'for
 assert.deepEqual(soundsForEvents([{ type: 'granted', reward: { gold: 5, items: [{ item: 'herb', count: 1 }] } }]), ['coin', 'pickup']);
 assert.deepEqual(soundsForEvents([{ type: 'granted', reward: { xp: 5 } }]), []);
 assert.deepEqual(soundsForEvents([]), []);
+
+// everything that animates makes a sound. Monsters: noticing (a crab shuts itself in instead), winding up, a glob landing
+const at = { x: 0, y: 0 };
+assert.deepEqual(soundsForEvents([{ type: 'monster-noticed', actor: 'i', row: 'bramble-imp', ...at }]), ['monster-notice']);
+assert.deepEqual(soundsForEvents([{ type: 'monster-noticed', actor: 'c', row: 'shell-crab', ...at }]), ['crab-tuck']);
+assert.deepEqual(soundsForEvents([{ type: 'monster-windup', actor: 'i', row: 'bramble-imp', ...at, steps: 30 }]), ['monster-windup']);
+assert.deepEqual(soundsForEvents([{ type: 'spit-landed', row: 'capling', ...at, hit: false }]), ['spit-splat']);
+assert.deepEqual(soundsForEvents([{ type: 'monster-arrived', actor: 'i', row: 'bramble-imp', gate: 'east', ...at }, { type: 'monster-fled', actor: 'i', row: 'bramble-imp', ...at }]), ['gate-puff']);
+// the mage: knocked out and waking, locking on and letting go, taking something in hand
+assert.deepEqual(soundsForEvents([{ type: 'mage-down', ...at }, { type: 'mage-woke', ...at, from: at }]), ['mage-down', 'mage-woke']);
+assert.deepEqual(soundsForEvents([{ type: 'lock-on', target: 'i', ...at }, { type: 'lock-off', target: 'i', reason: 'pressed' }]), ['lock-on', 'lock-off']);
+assert.equal(SOUNDS['lock-off'].file, SOUNDS['lock-on'].file, 'letting go is the same latch, played lower');
+assert.deepEqual(soundsForEvents([{ type: 'held', slot: 1, item: 'herb' }, { type: 'bar-set', slot: 1, item: 'herb' }]), ['equip', 'ui-select']);
+// gathering and the garden
+assert.deepEqual(soundsForEvents([{ type: 'gathered', prop: 'p', plant: 'herb-bush', item: 'herb', count: 1, ...at }]), ['gather']);
+assert.deepEqual(soundsForEvents([{ type: 'sown', tx: 1, ty: 1, crop: 'herb', ...at }, { type: 'harvested', tx: 1, ty: 1, crop: 'herb', item: 'herb', count: 2, ...at }]), ['sow', 'gather']);
+// one soft knock for anything that cannot be done
+assert.deepEqual(soundsForEvents([{ type: 'plot-refused', reason: 'dry' }, { type: 'act-refused', act: 'buy', reason: 'gold' }, { type: 'no-staff' }, { type: 'rune-locked', rune: 'wind' }]), ['refuse']);
+// finding things out, friends, requests, trade
+assert.deepEqual(soundsForEvents([{ type: 'spell-discovered', spell: 'fireball' }, { type: 'rune-unlocked', rune: 'wind' }, { type: 'spell-hinted', spell: 'steam' }]), ['discover', 'page-turn']);
+assert.deepEqual(soundsForEvents([{ type: 'friendship', villager: 'maren', gained: 10, points: 10, hearts: 0 }]), ['heart']);
+assert.deepEqual(soundsForEvents([{ type: 'friendship', villager: 'maren', gained: -5, points: 5, hearts: 0 }]), []);
+assert.deepEqual(soundsForEvents([{ type: 'request-opened', request: 'r', source: 'board' }, { type: 'request-progress', request: 'r', done: 1, of: 3, ...at }]), ['note-pin', 'progress']);
+assert.deepEqual(soundsForEvents([{ type: 'request-opened', request: 'r', source: 'talk' }]), []);
+assert.deepEqual(soundsForEvents([{ type: 'request-failed', request: 'r', villager: 'maren', reason: 'expired' }]), ['request-spoiled']);
+assert.deepEqual(soundsForEvents([{ type: 'sold', item: 'herb', gold: 3 }, { type: 'brew-collected', recipe: 'r', item: 'potion', ...at }]), ['coin', 'pickup']);
+// the day: a lullaby into bed, bells in the morning, a page for a story card
+assert.deepEqual(soundsForEvents([{ type: 'day-ended', day: 1, reason: 'slept', minutes: 0, gold: 0, xp: 0 }, { type: 'day-started', day: 2, late: false }]), ['sleep', 'day-start']);
+assert.deepEqual(soundsForEvents([{ type: 'day-ended', day: 1, reason: 'passed-out', minutes: 0, gold: 0, xp: 0 }]), ['mage-down']);
+assert.deepEqual(soundsForEvents([{ type: 'day-ended', day: 7, reason: 'defended', minutes: 0, gold: 0, xp: 0 }]), []);
+assert.deepEqual(soundsForEvents([{ type: 'story-card', card: 'c' }]), ['page-turn']);
+// the defenses: made, spent, slowing a monster; a villager going indoors
+assert.deepEqual(soundsForEvents([{ type: 'defense-made', ward: 'trap' }, { type: 'defense-spent', id: 'ward:1', ward: 'ward', ...at }, { type: 'actor-slowed', actor: 'i', source: 'ward:1', steps: 60, ...at },
+  { type: 'villager-sheltered', villager: 'maren', ...at }]), ['craft', 'ward-spent', 'frost-slow', 'door-shut']);
+
+// sounds off the World: the sea on the beach, a shut crab shuffling up, the crab dazed after its pinch, the cauldron while it brews
+w = newWorld(5);
+assert.deepEqual(ambientSounds(w), [], 'the town is quiet');
+run('calm; area beach');
+// (sand has a footstep of its own)
+const home = { x: w.mage.x, y: w.mage.y };
+sand: for (let ty = 1; ty < AREAS.beach.rows; ty++) for (let tx = 1; tx < AREAS.beach.cols; tx++) {
+  if (terrainAtPx(AREAS.beach, tx * TILE, ty * TILE) === 'sand') { w.mage.x = tx * TILE; w.mage.y = ty * TILE; break sand; }
+}
+assert.equal(footstepSound(w), 'footstep-sand');
+Object.assign(w.mage, home);
+w.step = WAVE_EVERY;
+assert.ok(ambientSounds(w).includes('wave-wash'));
+w.step = WAVE_EVERY + 1;
+assert.ok(!ambientSounds(w).includes('wave-wash'));
+const crab = w.areas.beach.actors.find(a => a.row === 'shell-crab')!;
+Object.assign(crab, { x: w.mage.x + 60, y: w.mage.y, state: 'approach', t: SCUTTLE_EVERY * 2 });
+assert.deepEqual(ambientSounds(w), ['crab-scuttle']);
+crab.t++;
+assert.deepEqual(ambientSounds(w), []);
+Object.assign(crab, { state: 'recover', t: DAZED_AT });
+assert.deepEqual(ambientSounds(w), ['dazed']);
+Object.assign(crab, { x: w.mage.x + HEAR + 10, state: 'approach', t: 0 });
+assert.deepEqual(ambientSounds(w), [], 'too far off to hear');
+run('area tower');
+w.tower.brew = { recipe: 'r', readyAt: 9999, ready: false } as typeof w.tower.brew;
+w.step = BUBBLE_EVERY;
+assert.deepEqual(ambientSounds(w), ['bubble']);
+w.tower.brew!.ready = true;
+assert.deepEqual(ambientSounds(w), [], 'a finished potion sits still');
+
 
 // footsteps: one as the walk begins, then one every FOOTSTEP_EVERY steps, and none standing still or casting
 w = newWorld(5);
@@ -143,7 +210,7 @@ assert.equal(state.running, false);
 assert.equal(state.wanted, MUSIC['town-day'].file);
 assert.deepEqual(state.log.filter(e => e.kind === 'music').map(e => e.path), [MUSIC['town-day'].file], 'the track is asked for once, not every step');
 assert.deepEqual(state.log.filter(e => e.kind === 'sfx').map(e => e.path.replace('audio/sfx/', '').replace('.mp3', '')),
-  ['rune-select', 'cast-charge', 'spell-water', 'footstep-cobble', 'footstep-cobble', 'footstep-cobble']);
+  ['rune-select', 'cast-charge', 'spell-water', 'discover', 'footstep-cobble', 'footstep-cobble', 'footstep-cobble']);
 assert.ok(state.log.every(e => !e.heard));
 
 // menus: opening, moving, confirming and backing out each have a sound, and the music drops while one is open
