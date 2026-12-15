@@ -36,6 +36,7 @@ What art and audio is in the repo, where it came from, and what is still a place
 | `assets/ui/story/marker.png`, `arrow.png` | The story's pointers: a 13px gold arrowhead that bobs over what the current beat points at, and eight 17px frames of a gold arrow (east first, then clockwise) shown at the edge of the screen when that is out of sight | Stand-ins drawn by `scripts/storyart.py` (`npm run storyart`) in the UI kit's colours. Claude's pick, not reviewed |
 | `assets/ui/kit/icon_ward_trap.png`, `icon_ward_frost.png`, `icon_ward_barrier.png`, `icon_staff.png` | The three defenses' icons and the staff's, for the hotbar, the pack and the Craft tab | Drawn by `scripts/defenseart.py` and added to `kit.json`. Stand-ins. |
 | `assets/ui/kit/menu_book.png`, `menu_bag.png`, `menu_requests.png`, `menu_pause.png` | The small round menu buttons (21 by 23) the keyboard HUD stacks bottom right | Built by `scripts/menubuttons.py` (`npm run menubuttons`) from the touch buttons of the same name: the same picture at half size on a smaller face. |
+| `build/icon.png`, `android/app/src/main/res/mipmap-*/`, `android/app/src/main/res/drawable*/splash.png` | The apps' pictures, not under `assets/`: the Windows app's icon (512px), the Android launcher icons (square, round and the adaptive icon's foreground, at five densities) and the Android splash pictures (landscape and portrait). The icons are the logo's tower and hat on a night-blue square; the splash is the whole logo on black | Made by `scripts/appicon.py` (`npm run appicon`) from `assets/ui/title/logo.png`, scaled by whole numbers. Only the apps use them; the game itself never loads them. |
 
 ## How a build ships them
 
@@ -46,9 +47,10 @@ flowchart LR
   glob --> reg["engine/assets.ts registry"]
   data --> reg
   reg -->|"npm run build / build:prod"| one["one index.html,<br/>assets packed in as data URLs"]
+  reg -->|"npm run build:native"| native["dist-native/: index.html with every PNG,<br/>MP3 and font as a file beside it, for the apps"]
 ```
 
-A build must be a single self-contained page so it can be published as a claude.ai artifact, so `vite-plugin-singlefile` packs every asset into it at build time. Only the build output holds them that way.
+The dev and prod builds must each be a single self-contained page so they can be published as a claude.ai artifact, so `vite-plugin-singlefile` packs every asset into them at build time. Only the build output holds them that way. The native build, which the Windows and Android apps load from disk, keeps every PNG, MP3 and font as its own file and loads it by relative path; the JSON is bundled into its code.
 
 ## Loading
 

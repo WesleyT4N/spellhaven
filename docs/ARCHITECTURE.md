@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at 539c819 (2026-12-14).
+How the game is put together, one section per system. Describes `main` at 101a1bd (2026-12-14).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc. A readable, mostly diagram version for sharing is the Claude Doc [Spellhaven: Architecture](https://claude.ai/artifact/Rx8xwUH1ZccPYYdoNU7kRB); a change here updates it too.
 
@@ -37,12 +37,13 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 - [Verification tools](#verification-tools)
 - [Asset lab](#asset-lab)
 - [Build and publish](#build-and-publish)
+- [Releases and the apps](#releases-and-the-apps)
 - [Testing and CI](#testing-and-ci)
 - [Not here yet](#not-here-yet)
 
 ## Overview
 
-TypeScript and plain Canvas 2D, no engine, built by Vite into one self-contained HTML file. The game opens on a title screen, which starts the play scene with a new or a saved game. Everything that changes during play is one plain object, the `World`. One function, `stepWorld(world, intent)`, advances it a step and returns a list of events. The play scene turns input into that `Intent`, steps the World, turns the events into effects and sounds, and draws what it finds. Nothing in `src/game/` draws or touches the browser, so the tests and tools run it in Node.
+TypeScript and plain Canvas 2D, no engine, built by Vite into one self-contained HTML file for the browser, and into a page with its asset files beside it for the Windows and Android apps. The game opens on a title screen, which starts the play scene with a new or a saved game. Everything that changes during play is one plain object, the `World`. One function, `stepWorld(world, intent)`, advances it a step and returns a list of events. The play scene turns input into that `Intent`, steps the World, turns the events into effects and sounds, and draws what it finds. Nothing in `src/game/` draws or touches the browser, so the tests and tools run it in Node.
 
 ```mermaid
 flowchart LR
@@ -80,6 +81,7 @@ flowchart LR
   root --> artsrc["art-src/<br/>source art, not shipped"]
   root --> src["src/"]
   root --> other["tests/ · scripts/ · docs/"]
+  root --> apps["electron/ · android/ · build/ · capacitor.config.json<br/>the Windows and Android apps"]
   root --> scriptdir["script/<br/>script.json, editor/ (the page and its backdrops)"]
   src --> game["game/<br/>the rules"]
   game --> gdata["data/<br/>content tables"]
@@ -101,6 +103,7 @@ flowchart LR
   sync["scripts/scriptsync.ts"] -. "checks, pulls, pushes" .-> scriptdir
   shots["scripts/editorshots.ts"] -. "takes the backdrops from the dev build" .-> scriptdir
   scriptdir -. "the backdrops, read by dev/scriptPreview.ts" .-> dev
+  assets -. "scripts/appicon.py, from the title logo" .-> apps
 ```
 
 | Path | What lives there |
@@ -135,7 +138,10 @@ flowchart LR
 | `script/` | `script.json`, every line of text the player reads, one entry per id; `editor/index.html`, the script editor page; `editor/backdrop-town.png` and `backdrop-tower.png`, the still pictures its previews stand on (editor resources, not game assets). See [The script](#the-script) |
 | `assets/` | Art, UI kit, fonts, sounds and music as real files. Nothing is written into the code. Detail in [ASSETS.md](ASSETS.md) |
 | `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews, and `requests/`, the PixelLab images the request props are built from, and `tower/`, the tower room's tiles and the eating clip's rows, and `defenses/`, the frost crystal and the root wall) |
-| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases, their cut-out copies, the plain-tile strips, the paving stones and the ground details), `title.py` (trims the title logo from `art-src/title/`, closes its outline, and builds its shine and the sparkle and smoke sheets), `hitfx.py` (draws the hit effect sheets), `babble.py` (builds the villagers' babble syllables from sine waves), `whoosh.py` (builds the dodge whoosh from shaped noise), `lockart.py` (draws the aim lock's ring, touch button and key hint), `touchart.py` (draws the green use face of the big touch button, the clear-runes touch button and its key hint), `signs.py` (draws the building signs from `art-src/signs/blank.png`), `requestart.py` (builds the request props' looks from `art-src/requests/`, and draws five item icons and the requests menu button), `tower.py` (builds the round tower room's picture, the unmended bench from the mended one, the mage's eating clip and the alchemy effect sheets), `icons.py` (draws the store's item icons into the UI kit), `audio.py` (builds `assets/audio/` from generated source audio), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `perf.ts` (measure frame time, canvas calls, allocations and load time of the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk); `menubuttons.py` (builds the small menu buttons of the keyboard HUD), `carry.py` (cuts the mage's carry sprites from the PixelLab sources), `defenseart.py` (builds the defenses' sprites, their effect sheets and their icons from `art-src/defenses/`), `storyart.py` (draws the story's marker and edge arrow), `scriptsync.ts` (checks and lists the script, and carries it to the script editor page and back), `editorshots.ts` (takes the script editor's backdrops from the dev build), `week.ts` (plays the first week with the bot and prints its report) |
+| `scripts/` | `artifact.mjs` (packs a build as an artifact page), `tiles.py` (builds the terrain atlases, their cut-out copies, the plain-tile strips, the paving stones and the ground details), `title.py` (trims the title logo from `art-src/title/`, closes its outline, and builds its shine and the sparkle and smoke sheets), `hitfx.py` (draws the hit effect sheets), `babble.py` (builds the villagers' babble syllables from sine waves), `whoosh.py` (builds the dodge whoosh from shaped noise), `lockart.py` (draws the aim lock's ring, touch button and key hint), `touchart.py` (draws the green use face of the big touch button, the clear-runes touch button and its key hint), `signs.py` (draws the building signs from `art-src/signs/blank.png`), `requestart.py` (builds the request props' looks from `art-src/requests/`, and draws five item icons and the requests menu button), `tower.py` (builds the round tower room's picture, the unmended bench from the mended one, the mage's eating clip and the alchemy effect sheets), `icons.py` (draws the store's item icons into the UI kit), `audio.py` (builds `assets/audio/` from generated source audio), `appicon.py` (cuts the app icons and the Android splash pictures from the title logo), `sim.ts` (play the rules from a terminal), `drive.ts` (drive the built game in a headless browser), `perf.ts` (measure frame time, canvas calls, allocations and load time of the built game in a headless browser), `labSave.ts` (the dev server's endpoint that writes a tweaked JSON asset to disk); `menubuttons.py` (builds the small menu buttons of the keyboard HUD), `carry.py` (cuts the mage's carry sprites from the PixelLab sources), `defenseart.py` (builds the defenses' sprites, their effect sheets and their icons from `art-src/defenses/`), `storyart.py` (draws the story's marker and edge arrow), `scriptsync.ts` (checks and lists the script, and carries it to the script editor page and back), `editorshots.ts` (takes the script editor's backdrops from the dev build), `week.ts` (plays the first week with the bot and prints its report) |
+| `electron/` | `main.cjs`, the Windows app's shell: one Electron window around the native build (`dist-native/`). See [Releases and the apps](#releases-and-the-apps) |
+| `android/`, `capacitor.config.json` | The Android app: a Capacitor project that wraps the native build, with its launcher icons and splash pictures. See [Releases and the apps](#releases-and-the-apps) |
+| `build/` | `icon.png`, the Windows app's icon, made by `scripts/appicon.py` (electron-builder's resources folder; not the output of any build) |
 | `tests/` | Node tests for `src/game/` (the story and the script among them) and for the sound choices in `src/scenes/sound.ts`, the menu highlight's motion, the asset lab's catalogue, the touch buttons' layout, the ground shadows' light, the part of the ground picture a camera copies, the ink outline, property tests, the whole first week played by the bot, and three browser tests (the dev build, the asset lab and the script editor page), run with tsx |
 
 Import rules: `src/game/` imports only from `src/game/`, JSON under `assets/` and the JSON under `script/`. `src/engine/` never imports from `game/` or `scenes/`; `engine/ink.ts` imports nothing, so it runs in Node. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts`, `ascii.ts`, `scriptCatalogue.ts`, `scriptSync.ts`, `bot.ts` and `week.ts` import only from `game/` (and each other), so they run in Node; `hook.ts` also imports scenes. `scriptPreview.ts` imports the engine, scenes and rules and runs only in the browser; nothing in the game imports it. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
@@ -1213,7 +1219,7 @@ Music: `musicFor` picks the area's own track if `AREA_MUSIC` lists one (the fore
 `engine/audio.ts`:
 
 - Most browsers will not let a page make sound before the player presses a key or touches the screen. `initAudio()` (called at boot) creates the `AudioContext` straight away, decodes every file under `audio/sfx/`, queues the music that was asked for and asks the browser to run it: where the browser allows sound at once the title's music plays as the page opens, and elsewhere it plays from the first key press or touch with nothing left to decode. Short sounds asked for while the context is not running are dropped. A track is decoded the first time it plays.
-- A one-file build holds the MP3s as data URLs, which are decoded directly, without a fetch.
+- A one-file build holds the MP3s as data URLs, which are decoded directly, without a fetch. The native build (the apps) fetches them as files by relative path.
 - A track loops between the `loopStart` and `loopEnd` seconds in `music.json`. `scripts/audio.py` writes those and builds the file so that what follows the loop's end is what follows its start.
 - Audio rests while the tab is hidden. M mutes everything; the choice is not saved yet.
 - The player's three volumes (everything, music, sounds) come from the options menu. `setVolumes()` sets them on the master, music and sounds buses, under the mute and the menu duck, and `applyVolumes()` in `scenes/sound.ts` hands the stored ones over at boot.
@@ -1356,6 +1362,10 @@ flowchart LR
 | `npm run dev` | Vite dev server with live reload. Also the only way of running the game in which the asset lab can save tweaks to disk (`scripts/labSave.ts`, a Vite plugin that exists only in the dev server) |
 | `npm run build` | Type-check, then `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off (`--mode prod`) |
+| `npm run build:native` | Type-check, then `dist-native/`: the player build (dev tools off) for the Windows and Android apps, as `index.html` with its asset files beside it (`--mode native`) |
+| `npm run desktop` | `build:native`, then the Windows app's window (`electron .`) on this machine |
+| `npm run dist:win` | `build:native`, then the Windows portable `.exe` into `release/` (electron-builder; works on Linux, nothing is signed) |
+| `npm run android:sync` | `build:native`, then copy it into the Android project (`cap sync android`). `cd android && ./gradlew assembleDebug` then builds the APK, which needs the Android SDK |
 | `npm run perf` | Frame time, canvas calls, allocations and load time of `dist/index.html` in headless Chromium, on a desktop and a phone profile (see [Verification tools](#verification-tools)). Needs `npm run build` first |
 | `npm run build:editor` | Type-check, then `dist-editor/index.html`: the script editor page with its previews of the game in one file, to publish to the editor's artifact page (`vite.editor.config.ts`) |
 | `npm run tiles` | Rebuild `assets/tiles/` and `assets/decals/` from `art-src/` (Python with Pillow) |
@@ -1368,6 +1378,7 @@ flowchart LR
 | `npm run menubuttons` | Rebuild the small round menu buttons of the keyboard HUD (`menu_*` in the UI kit) from the touch buttons of the same name (`scripts/menubuttons.py`, Python with Pillow) |
 | `npm run storyart` | Redraw the story's marker and edge arrow in `assets/ui/story/` (`scripts/storyart.py`, Python with Pillow) |
 | `npm run defenseart` | Rebuild the defenses' sprites in `assets/defenses/`, their effect sheets in `assets/fx/` and their icons in the UI kit, from `art-src/defenses/` and `scripts/defenseart.py` (Python with Pillow) |
+| `npm run appicon` | Remake `build/icon.png` (the Windows icon), the Android launcher icons and the Android splash pictures from `assets/ui/title/logo.png` (`scripts/appicon.py`, Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio: trims and levels the sound effects, finds each track's loop and writes the loop points into `music.json` (Python with numpy, and ffmpeg) |
 | `npm run script:check` | Say what is wrong with `script/script.json`, if anything, and exit with an error if so |
 | `npm run script:list` | Every entry of the script: who says it, when, how much room it has, and its lines |
@@ -1377,11 +1388,55 @@ flowchart LR
 | `npm run editor:shots` | Take the script editor's backdrops, `script/editor/backdrop-town.png` and `backdrop-tower.png`, from the dev build (`scripts/editorshots.ts`; needs `npm run build` first) |
 | `npm run week` | Play the first week with the bot and print its report (`scripts/week.ts`; `-- --seed n`, `-- --hands n`, `-- --lazy`, `-- --log`; see [Verification tools](#verification-tools)) |
 
-`vite-plugin-singlefile` packs the code and every asset (as data URLs) into `index.html` (about 5.4 MB, of which the music is about 4 MB), so a build can be published as a claude.ai artifact page. `vite.config.ts` sets `__DEV_TOOLS__`, which `src/flags.ts` exposes as `DEV_TOOLS`; the prod build drops the dev code. After each build, `scripts/artifact.mjs` also writes `artifact.html` beside it: the canvas, styles and scripts without the outer page.
+The dev and prod builds are one file each: `vite-plugin-singlefile` packs the code and every asset (as data URLs) into `index.html` (about 5.4 MB, of which the music is about 4 MB), so a build can be published as a claude.ai artifact page. The native build is not one file: it is `index.html`, one script file (the code, with the script and the JSON tables in it) and every PNG, MP3 and font as its own file under `dist-native/assets/`, loaded by relative path (`base: './'`), which is what the apps load from disk. `vite.config.ts` sets `__DEV_TOOLS__`, which `src/flags.ts` exposes as `DEV_TOOLS`; the prod and native builds drop the dev code. After the dev and prod builds, `scripts/artifact.mjs` also writes `artifact.html` beside the page: the canvas, styles and scripts without the outer page.
 
-The third build, `vite.editor.config.ts`, starts from `script/editor/index.html` instead of the game. It packs the page, `src/dev/scriptPreview.ts` with the game's screens it draws, the UI kit, the two fonts, the story marker, the villagers' idle frames, the grass strip the page lies on and the two backdrops into `dist-editor/index.html` (about 1.1 MB), with dev tools off. `dist-editor/` is not committed. That file is what Claude publishes, as `index.html`, to the script editor's artifact page; [SCRIPT.md](SCRIPT.md) has the steps.
+The script editor's build, `vite.editor.config.ts`, starts from `script/editor/index.html` instead of the game. It packs the page, `src/dev/scriptPreview.ts` with the game's screens it draws, the UI kit, the two fonts, the story marker, the villagers' idle frames, the grass strip the page lies on and the two backdrops into `dist-editor/index.html` (about 1.1 MB), with dev tools off. `dist-editor/` is not committed. That file is what Claude publishes, as `index.html`, to the script editor's artifact page; [SCRIPT.md](SCRIPT.md) has the steps.
 
-Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set up here.
+## Releases and the apps
+
+The game ships three ways, as in Spell VS Steel: a Windows `.exe` (Electron), an Android APK (Capacitor) and the one-file web page. Both apps wrap the native build, `dist-native/`, and run the same code as the browser. The Release workflow (`.github/workflows/release.yml`) builds all three and attaches them to a GitHub Release.
+
+```mermaid
+flowchart LR
+  subgraph builds ["The builds (vite.config.ts)"]
+    dev["dev: dist/<br/>one file, dev tools on"]
+    prod["prod: dist-prod/<br/>one file, dev tools off"]
+    native["native: dist-native/<br/>index.html, asset files beside it"]
+  end
+  dev --> tests["npm run test:e2e, npm run drive"]
+  prod --> page["artifact page,<br/>Spellhaven-version-web.html"]
+  native --> electron["electron/main.cjs<br/>electron-builder"]
+  native --> cap["cap sync android<br/>gradlew assembleDebug"]
+  trigger["tag v* pushed,<br/>or run by hand with a version"] --> wf["Release workflow"]
+  wf --> win["windows job<br/>npm test, build:native, .exe,<br/>build:prod as the web page"]
+  wf --> and["android job<br/>build:native, cap sync, APK"]
+  win --> rel["release job<br/>gh release create v-version"]
+  and --> rel
+  electron -.-> win
+  cap -.-> and
+  prod -.-> win
+  rel --> gh["GitHub Release<br/>Spellhaven-version-win.exe (portable)<br/>Spellhaven-version-android.apk<br/>Spellhaven-version-web.html"]
+```
+
+| Part | What it is |
+| --- | --- |
+| `electron/main.cjs` | The Windows app's shell: one window (1280 by 768, black behind the game) that loads `dist-native/index.html`. No menu bar, no preload, no quit button of its own. F11 or Alt+Enter toggles fullscreen. A link opens in the real browser instead of in the window. electron-builder's settings are the `build` key in `package.json`: a portable `.exe` named `Spellhaven-<version>-win.exe`, with `build/icon.png` as its icon |
+| `capacitor.config.json`, `android/` | The Android app: a Capacitor project, app id `com.wesleyt4n.spellhaven`, held in landscape, fullscreen, with a black splash showing the logo. `cap sync android` copies `dist-native/` into it. It has no Capacitor plugins. The phone's Back button is not handled yet: it is not wired to the game's pause |
+| `scripts/appicon.py` | Cuts the tower and its hat out of `assets/ui/title/logo.png` onto a night-blue square for `build/icon.png` and the launcher icons under `android/app/src/main/res/mipmap-*`, and puts the whole logo on black for the splash pictures under `res/drawable*/splash.png`. The game itself never loads these |
+
+Saves are the game's usual `localStorage` (see [Saves](#saves)), kept by each app: on Windows in Electron's storage for the app, under the user's app data folder, so a newer `.exe` finds them; on Android in the app's WebView.
+
+**Cutting a release.** Run Actions > Release > Run workflow with a version such as `0.2.0`, or push a tag: `git tag v0.2.0 && git push origin v0.2.0`. The version sets the file names and the version inside both apps. The workflow has three jobs:
+
+- `windows` runs `npm test`, `build:native` and electron-builder for the portable `.exe`, then `build:prod`, copied as `Spellhaven-<version>-web.html`.
+- `android` runs `build:native`, `cap sync android` and `./gradlew assembleDebug`, and names the APK `Spellhaven-<version>-android.apk`. Its version code is the workflow's run number.
+- `release` runs `gh release create v<version>` on the commit that was built, with the three files and notes generated from the pull requests merged since the last release.
+
+Run by hand with the version left blank, or on a pull request that changes the apps' files (the `paths` list in the workflow: the workflow itself, `electron/`, `android/`, `build/`, `capacitor.config.json`, `vite.config.ts`, `package.json`, `package-lock.json`), it only builds, and keeps the files as workflow artifacts for 30 days. No Release is made.
+
+**Signing.** Nothing is store-signed. The `.exe` is unsigned, so Windows SmartScreen asks for "More info > Run anyway". Android asks to allow installs from the browser or file manager. The APK is signed with a play-test key from the repository secrets `ANDROID_KEYSTORE_B64` (the keystore in base64) and `ANDROID_KEYSTORE_PASSWORD` (key alias `playtest`) when they are set; without them it gets a throwaway debug key, and a newer APK will not install over an older one. Both secrets are set, and the workflow prints the signing certificate of each APK it builds in the job's summary.
+
+**What has been checked.** The Electron window was opened on Linux: the game booted with no errors and read a sound file. The `.exe` has been packaged on Linux but not yet run on Windows. The APK is built by the workflow but has not yet been run on a phone.
 
 ## Testing and CI
 
@@ -1466,8 +1521,8 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 | Requests keep their books: a request is only ever open between its days, ends once and stays ended, pays exactly its row through `grant` and friendship and pays once, its progress never passes what it asks, what it put on the map is there exactly while it is open, and a prop's stage is always one it has | Random sessions of casting at the request props, talking, taking and nights passing, starting on any day |
 | Effects always show a frame their sheet has. Random numbers stay in range and replay from their seed. The bag never goes below nothing and matches a simple model | Random inputs |
 
-`npm run typecheck` type-checks the game, the tests and the TypeScript in `scripts/`. CI (`.github/workflows/ci.yml`) type-checks, builds all three builds (the dev build, the player build and the script editor page), runs `npm test`, then installs Chromium and runs `npm run test:e2e`, which is `tests/e2e.ts`, `tests/labBrowser.ts` and `tests/editorBrowser.ts` in turn and needs `npm run build` and `npm run build:editor` first, on every pull request and push to main. A change that touches only Markdown or `docs/` skips CI.
+`npm run typecheck` type-checks the game, the tests and the TypeScript in `scripts/`. CI (`.github/workflows/ci.yml`) type-checks, builds all four builds (the dev build, the player build, the native build for the apps and the script editor page), runs `npm test`, then installs Chromium and runs `npm run test:e2e`, which is `tests/e2e.ts`, `tests/labBrowser.ts` and `tests/editorBrowser.ts` in turn and needs `npm run build` and `npm run build:editor` first, on every pull request and push to main. A change that touches only Markdown or `docs/` skips CI. The Release workflow (see [Releases and the apps](#releases-and-the-apps)) also builds the `.exe` and the APK on a pull request that touches the apps' files, so a broken package shows before it merges.
 
 ## Not here yet
 
-Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town, the tower's hill, the forest and the tower room, gathering, trading at the store, mending the bench and brewing, eating and drinking, fighting the three monsters, casting rune spells, the grimoire, requests, pausing, the day loop, saving, the defense night and the first week's story: villagers giving a spell hint outside a request, a keeper at the store, giving food to a villager outside a request, a saved combination (the R key is read by nothing), portrait art for villagers, monsters facing any way but south, what a knockout costs, dropping what is in the bag, tower repairs beyond the bench, more than two recipes, what the week after the first defense night holds (the days go on and day 14 is another night with the same waves), a defense night's monsters walking in from off the map instead of appearing at a gate, quick items and muting by touch, room for a phone's notch at the screen's edges, and the desktop and Android builds. When one of these lands, give it its own section here.
+Everything in the [design doc](https://claude.ai/artifact/PN9r1RSgLGPNMJTUWhc9RX) beyond walking between the town, the tower's hill, the forest and the tower room, gathering, trading at the store, mending the bench and brewing, eating and drinking, fighting the three monsters, casting rune spells, the grimoire, requests, pausing, the day loop, saving, the defense night and the first week's story: villagers giving a spell hint outside a request, a keeper at the store, giving food to a villager outside a request, a saved combination (the R key is read by nothing), portrait art for villagers, monsters facing any way but south, what a knockout costs, dropping what is in the bag, tower repairs beyond the bench, more than two recipes, what the week after the first defense night holds (the days go on and day 14 is another night with the same waves), a defense night's monsters walking in from off the map instead of appearing at a gate, quick items and muting by touch, room for a phone's notch at the screen's edges, and the Android Back button pausing the game. When one of these lands, give it its own section here.

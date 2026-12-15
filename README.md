@@ -20,6 +20,10 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run dev` | The game with live reload, and an asset lab (F2) that can save tweaks to `assets/` |
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
+| `npm run build:native` | Type-check, then build `dist-native/`: the player build for the Windows and Android apps, with its asset files beside the page |
+| `npm run desktop` | Build it and open the game in the Windows app's window (Electron) on this machine |
+| `npm run dist:win` | Build it and package the Windows portable `.exe` into `release/` (works on Linux, unsigned) |
+| `npm run android:sync` | Build it and copy it into the Android project; then `cd android && ./gradlew assembleDebug` builds the APK (needs the Android SDK) |
 | `npm run build:editor` | Type-check, then build `dist-editor/index.html`: the script editor page with its pictures of the game, in one file to publish |
 | `npm run typecheck` | Type-check the game, the tests and the scripts |
 | `npm test` | The rules in Node: areas, mage, spells, runes, monsters and hit feel, the world, the day loop and saves, the forest and gathering, villagers, requests, the store and the alchemy bench, the defense night, the story, the script, the player's settings and the options menu, the content tables, the sound choices, the menu highlight's motion, the asset lab's catalogue, the ink outline, property tests, and the whole first week played by a bot |
@@ -42,14 +46,19 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run menubuttons` | Rebuild the small menu buttons of the keyboard HUD from the touch buttons (needs Python with Pillow) |
 | `npm run storyart` | Redraw the story's marker and edge arrow (needs Python with Pillow) |
 | `npm run defenseart` | Rebuild the defenses' sprites, effect sheets and icons from `art-src/defenses/` (needs Python with Pillow) |
+| `npm run appicon` | Remake the Windows app's icon and the Android launcher icons and splash from the title logo (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |
 | `npm run script:check`, `npm run script:list` | Check `script/script.json`, the game's words, for problems; list every entry with who says it, when and how much room it has |
 | `npm run script:status -- <listing>`, `script:pull -- <listing>`, `script:push -- [listing]` | Carry the script between `script/script.json` and the script editor page: see what was edited on the page, take it into the file, and write what brings the page up to date into `.scriptsync/` |
 | `npm run editor:shots` | Take the town and tower pictures the script editor's previews stand on, `script/editor/backdrop-*.png`, from the dev build (run `npm run build` first) |
 
+## Releases
+
+Run Actions > Release > Run workflow with a version such as `0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). The workflow makes a GitHub Release of that version with three files: the Windows portable `.exe`, the Android APK and the one-file web page of the player build, and notes listing the pull requests merged since the last release. Nothing is signed for a store: on Windows, SmartScreen needs "More info > Run anyway", and Android asks to allow installs from the browser or file manager. The APK is signed with the play-test key kept in the repository's secrets, so a newer APK installs over an older one and keeps its saves. The `.exe` has not yet been run on Windows, nor the APK on a phone. Details in [Releases and the apps](docs/ARCHITECTURE.md#releases-and-the-apps).
+
 ## Stack
 
-The same as [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel): TypeScript and plain Canvas 2D with no engine, built by Vite into one self-contained HTML file. Spell VS Steel's desktop (Electron) and Android (Capacitor) builds are not set up here yet.
+The same as [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel): TypeScript and plain Canvas 2D with no engine, built by Vite into one self-contained HTML file for the browser, wrapped by Electron for Windows and by Capacitor for Android.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the systems fit together and where the code lives, with diagrams. Kept current: a change to the structure updates it in the same PR.
 - [docs/SCRIPT.md](docs/SCRIPT.md): the game's words, for whoever writes them: where each line shows, how much room it has, how the script editor page shows a line in the game, and how an edit there reaches the game.

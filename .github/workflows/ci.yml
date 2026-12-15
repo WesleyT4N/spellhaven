@@ -31,6 +31,8 @@ jobs:
         run: npm run build
       - name: Player build
         run: npm run build:prod
+      - name: Native build (Windows and Android apps, asset files beside the page)
+        run: npm run build:native
       - name: Script editor page, with its previews of the game
         run: npm run build:editor
       - name: Rules in Node (areas, mage, spells, world, time, forest, data, sound, properties)

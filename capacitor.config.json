@@ -1,0 +1,8 @@
+{
+  "appId": "com.wesleyt4n.spellhaven",
+  "appName": "Spellhaven",
+  "webDir": "dist-native",
+  "android": {
+    "backgroundColor": "#000000"
+  }
+}
