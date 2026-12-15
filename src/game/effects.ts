@@ -3,7 +3,7 @@
 // a sound watches for the 'effect-landed' event. Monster hits, potions, wards and traps land effects the same way.
 import { hurt, mend, vecOf, type Actor, type Team } from './actors';
 import { moveActor } from './area';
-import { MONSTERS } from './data/monsters';
+import { MONSTERS, WEAK_DAMAGE } from './data/monsters';
 import type { GameEvent } from './events';
 import { actorsHere, areaHere, findActor, type World } from './world';
 
@@ -58,8 +58,9 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   const shut = a.team !== source.team && shelled(a);
   if (shut && (effect.damage || effect.push)) events.push({ type: 'hit-blocked', actor: a.id, tag: effect.tag, source: source.id, x: a.x, y: a.y });
   if (effect.damage && a.team !== source.team && a.invuln <= 0 && !shut) {
-    const amount = hurt(a, effect.damage);
-    if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y });
+    const weak = isWeakTo(a, effect.tag);
+    const amount = hurt(a, weak ? effect.damage * WEAK_DAMAGE : effect.damage);
+    if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y, ...(weak ? { weak } : {}) });
     if (a.hp <= 0) events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: source.id, x: a.x, y: a.y });
   }
   if (effect.slow && a.hp > 0 && a.team !== source.team) {
@@ -79,6 +80,11 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
     m.mana += amount;
     if (amount > 0) events.push({ type: 'mana-restored', actor: m.id, amount, mana: m.mana, source: source.id, x: m.x, y: m.y });
   }
+}
+
+/** A monster takes more from its weak element. */
+export function isWeakTo(a: Actor, tag: Tag): boolean {
+  return a.kind === 'monster' && MONSTERS.some(r => r.id === a.row && r.weak === tag);
 }
 
 /** The longest single move of a shove, in pixels: short enough that nothing is pushed through a wall or an actor. */

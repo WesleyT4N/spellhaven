@@ -125,6 +125,8 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
 export interface Hit {
   actor: string; source: string;
   amount: number; tag: Tag; tier: Tier;
+  /** It struck the monster's weak element. */
+  weak?: boolean;
   died: boolean;
   x: number; y: number;
   /** A unit vector from whoever landed it to whoever took it (0, 0 when they stand on the same spot). */
@@ -145,7 +147,7 @@ export function noteHits(world: World, events: GameEvent[], lastFoe: (id: string
     const dead = died.has(e.actor);
     const tier = tierOf(e.amount, dead, e.actor === m.id || lastFoe(e.actor));
     const hit: Hit = { actor: e.actor, source: e.source, amount: e.amount, tag: e.tag, tier, died: dead, x: e.x, y: e.y,
-      dx: len ? (e.x - src!.x) / len : 0, dy: len ? (e.y - src!.y) / len : 0 };
+      dx: len ? (e.x - src!.x) / len : 0, dy: len ? (e.y - src!.y) / len : 0, ...(e.weak ? { weak: true } : {}) };
     hits.push(hit);
     const pauses = e.source === m.id || e.actor === m.id;
     let pause = 0;

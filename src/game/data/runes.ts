@@ -1,4 +1,4 @@
-// The runes. Decided: fire, water, earth and wind. The names Ember, Tide, Root and Gale are working names.
+// The runes. Decided: fire, water, earth and wind, named plainly (Wes, 2026-12-15).
 // The mage starts a new game with two and is given the third, earth, on day 2 (decided; story.ts hands it over,
 // and a world with no story starts with it). The fourth unlocks by XP or on day 5 (decided; placeholder: wind is
 // the fourth, and the XP it takes). Stream A owns this table.
@@ -18,8 +18,8 @@ export interface RuneRow {
 }
 
 export const RUNES: RuneRow[] = [
-  { id: 'fire', name: 'Ember', tag: 'fire', icon: 'rune_ember' },
-  { id: 'water', name: 'Tide', tag: 'water', icon: 'rune_tide' },
-  { id: 'earth', name: 'Root', tag: 'earth', icon: 'rune_root', unlock: 'rune-earth' },
-  { id: 'wind', name: 'Gale', tag: 'wind', icon: 'rune_gale', unlock: 'rune-wind', unlockXp: 30 },
+  { id: 'fire', name: 'Fire', tag: 'fire', icon: 'rune_ember' },
+  { id: 'water', name: 'Water', tag: 'water', icon: 'rune_tide' },
+  { id: 'earth', name: 'Earth', tag: 'earth', icon: 'rune_root', unlock: 'rune-earth' },
+  { id: 'wind', name: 'Wind', tag: 'wind', icon: 'rune_gale', unlock: 'rune-wind', unlockXp: 30 },
 ];

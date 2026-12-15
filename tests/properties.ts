@@ -32,7 +32,7 @@ import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
 import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
-import { monsterRow, MONSTERS } from '../src/game/data/monsters';
+import { monsterRow, MONSTERS, WEAK_DAMAGE } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
 import { unlocked } from '../src/game/progress';
@@ -617,6 +617,7 @@ const anyMonster = fc.constantFrom(...MONSTERS.map(m => m.id));
 check('a shot that crosses any part of a monster\'s body lands on it, and one that stays clear of it does not',
   fc.tuple(anyMonster, fc.double({ min: -40, max: 40, noNaN: true }), fc.boolean()), ([row, dy, east]) => {
     const { w, foe } = lone(row, 120, 0);
+    const x0 = foe.x; // where it stood when hit (a big hit knocks it back afterwards)
     const reach = MONSTER_BODY.halfD + SHOT_PAD;
     fc.pre(Math.abs(Math.abs(dy) - reach) > 1e-6);
     w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: foe.x + (east ? -60 : 60), y: foe.y + dy, vx: east ? 4 : -4, vy: 0, left: 120, t: 0 });
@@ -625,7 +626,7 @@ check('a shot that crosses any part of a monster\'s body lands on it, and one th
     fc.pre(burst.target?.kind !== 'prop'); // something solid in the way took it
     assert.equal(burst.target !== null && (foe.hp < foe.maxHp || eventsOf(events, 'hit-blocked').length > 0), Math.abs(dy) < reach, `${dy}px off its feet`);
     // it bursts on the near side of the body, never past the middle
-    if (burst.target) assert.ok(east ? burst.x <= foe.x : burst.x >= foe.x);
+    if (burst.target) assert.ok(east ? burst.x <= x0 : burst.x >= x0);
   });
 
 check('a shell turns away every hit and shove while its owner is tucked in, and none once it has opened to attack',
@@ -639,7 +640,7 @@ check('a shell turns away every hit and shove while its owner is tucked in, and 
     landEffect(w, out, { tag, damage, push }, { id: 'mage', team: foeSide ? 'town' : foe.team }, { kind: 'actor', id: foe.id }, foe.x, foe.y);
     const blocked = eventsOf(out, 'hit-blocked').length;
     if (shut || !foeSide) assert.deepEqual([foe.hp, foe.x, foe.y], [foe.maxHp, at.x, at.y], 'untouched');
-    else assert.equal(foe.hp, Math.max(0, foe.maxHp - damage));
+    else assert.equal(foe.hp, Math.max(0, foe.maxHp - damage * (tag === monsterRow(row).weak ? WEAK_DAMAGE : 1)));
     // it says so exactly when there was something to turn away, and never together with being hurt
     assert.equal(blocked, shut && foeSide && (damage > 0 || push > 0) ? 1 : 0);
     if (blocked) assert.equal(eventsOf(out, 'actor-hurt').length, 0);
