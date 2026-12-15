@@ -51,6 +51,8 @@ export function nineSlice(c: Ctx, path: string, s: Slice, x: number, y: number, 
   const img = assetImage(path);
   if (!img) return;
   const iw = img.width, ih = img.height;
+  // a piece asked for at its own size (a slot, a ring at rest) is the picture as it is: one call, not nine
+  if (w === iw && h === ih) { c.drawImage(img, x, y); return; }
   // three columns and three rows, with no lists made: this runs for every panel on screen, every frame
   for (let r = 0; r < 3; r++) {
     const sy = r === 0 ? 0 : r === 1 ? s.top : ih - s.bottom, sh = (r === 0 ? s.top : r === 1 ? ih - s.bottom : ih) - sy;

@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at 03f95dd (2026-12-15).
+How the game is put together, one section per system. Describes `main` at 4599e5a (2026-12-15).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc. A readable, mostly diagram version for sharing is the Claude Doc [Spellhaven: Architecture](https://claude.ai/artifact/Rx8xwUH1ZccPYYdoNU7kRB); a change here updates it too.
 
@@ -148,7 +148,7 @@ flowchart LR
 | `electron/` | `main.cjs`, the Windows app's shell: one Electron window around the native build (`dist-native/`). See [Releases and the apps](#releases-and-the-apps) |
 | `android/`, `capacitor.config.json` | The Android app: a Capacitor project that wraps the native build, with its launcher icons and splash pictures. See [Releases and the apps](#releases-and-the-apps) |
 | `build/` | `icon.png`, the Windows app's icon, made by `scripts/appicon.py` (electron-builder's resources folder; not the output of any build) |
-| `tests/` | Node tests for `src/game/` (the story and the script among them) and for the sound choices in `src/scenes/sound.ts`, the menu highlight's motion, the asset lab's catalogue, the touch buttons' layout, the ground shadows' light, the part of the ground picture a camera copies, the ink outline, property tests, the whole first week played by the bot, the Jump to menu's points and the cheats, and three browser tests (the dev build, the asset lab and the script editor page), run with tsx |
+| `tests/` | Node tests for `src/game/` (the story and the script among them) and for the sound choices in `src/scenes/sound.ts`, the menu highlight's motion, the asset lab's catalogue, the touch buttons' layout, the ground shadows' light, the part of the ground picture a camera copies, the ink outline, property tests, the whole first week played by the bot, the Jump to menu's points and the cheats, and three browser tests (the dev build, the asset lab and the script editor page), run with tsx; `run.ts` is the runner `npm test` starts |
 
 Import rules: `src/game/` imports only from `src/game/`, JSON under `assets/` and the JSON under `script/`. `src/engine/` never imports from `game/` or `scenes/`; `engine/ink.ts` imports nothing, so it runs in Node. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts`, `ascii.ts`, `scriptCatalogue.ts`, `scriptSync.ts`, `bot.ts`, `week.ts` and `jumps.ts` import only from `game/` (and each other), so they run in Node; `hook.ts` and `devMenus.ts` also import the engine and scenes. The title screen and the pause menu do not import the dev menus: they reach them only through `scenes/devSeam.ts`, which the dev build fills in at boot. `scriptPreview.ts` imports the engine, scenes and rules and runs only in the browser; nothing in the game imports it. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
 
@@ -1667,7 +1667,7 @@ Run by hand with the version left blank, or on a pull request that changes the a
 
 ## Testing and CI
 
-`npm test` runs the Node tests with tsx. Each is a plain script of assertions over `src/game/`.
+`npm test` runs `tests/run.ts`, which finds every `tests/*.ts` but itself and the three browser tests and runs each in its own tsx process, one per core at a time. Each is a plain script of assertions over `src/game/`, so it passes when its process ends cleanly; a new file in `tests/` is picked up without being listed anywhere. Every test runs even after one fails, each test's output is printed in name order, and the failed ones are listed together at the end with the command to re-run them. `npm test -- mage defense` runs only the named tests.
 
 | Test | Checks |
 | --- | --- |
