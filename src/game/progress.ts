@@ -7,7 +7,7 @@ import type { World } from './world';
 export interface Progress {
   gold: number;
   xp: number;
-  /** Flags other systems check ('rune-wind', 'brewing'). */
+  /** Flags other systems check ('rune-slot-2', 'brewing'). */
   unlocks: string[];
 }
 export const newProgress = (): Progress => ({ gold: 0, xp: 0, unlocks: [] });

@@ -27,6 +27,7 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'spell-discovered') return `New spell: ${spellRow(e.spell).name}.`;
   if (e.type === 'spell-hinted') return 'A hint was written in your grimoire.';
   if (e.type === 'rune-locked') return 'That rune is still dark.';
+  if (e.type === 'rune-slot-unlocked') return 'Your staff holds two runes now.';
   if (e.type === 'rune-unlocked') return `A new rune wakes: ${RUNES.find(r => r.id === e.rune)?.name ?? e.rune}.`;
   if (e.type === 'brew-ready') return `Your ${itemRow(recipeRow(e.recipe)?.makes ?? '')?.name.toLowerCase() ?? 'potion'} is ready at the bench.`;
   if (e.type === 'repaired') return 'The alchemy bench is mended. You can brew potions now.';

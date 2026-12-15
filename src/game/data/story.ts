@@ -1,6 +1,6 @@
 // The story of the first week as a table: the arrival, and one or two things each day points the mage at.
-// Stream K (week script) owns it. Decided: the week as drafted (day 1 arrive, name the town, two runes and Wick's
-// lantern; day 2 the board fills and the third rune; day 3 the forest; day 4 the bench; day 5 the fourth rune and
+// Stream K (week script) owns it. Decided: the week as drafted (day 1 arrive, name the town, four runes in one slot and Wick's
+// lantern; day 2 the board fills; day 3 the forest; day 4 the bench; day 5
 // the defenses; day 6 prepare; day 7 the defense night). Every line of text is in the script (script/script.json, see ../script.ts), not here; who says what, the paths
 // villagers walk and the hour the mage arrives are placeholders for Wes to edit. How a beat starts and ends is in ../story.ts.
 import { TILE } from '../area';
@@ -21,8 +21,6 @@ export const ARRIVE_MINUTES = 12 * 60;
 /** Where he comes in: the bottom of the south road, walking north for this many steps before the player has him. */
 export const ARRIVE_AT = at(24.2, 27.2), ARRIVE_STEPS = 80;
 
-/** The rune the mage does not have yet on day 1 (decided: he starts with two and gets the third on day 2). */
-export const THIRD_RUNE = 'rune-earth';
 
 /**
  * The ways villagers lead the mage, in map pixels. The first point is where the villager waits and the last is where
@@ -46,7 +44,6 @@ export const LINES = {
   square: lines('story.square'),
   wickLeads: lines('story.wickLeads'),
   lane: lines('story.lane'),
-  fenRune: lines('story.fenRune'),
   fenWarning: lines('story.fenWarning'),
 } satisfies Record<string, string[]>;
 
@@ -97,7 +94,7 @@ export const INTRO: BeatRow[] = [
 
 /** What each later day points at, in order. A day's beats end with the day, done or not. */
 export const DAYS: Record<number, BeatRow[]> = {
-  2: [beat('board', { area: 'town', prop: 'board' }), beat('fen-rune', { villager: 'fen' })],
+  2: [beat('board', { area: 'town', prop: 'board' })],
   3: [beat('forest', { area: 'forest' }), beat('gather')],
   4: [beat('bench', { area: 'tower', prop: 'bench' }), beat('brew', { area: 'tower', prop: 'bench' })],
   5: [beat('fen-warning', { villager: 'fen' }), beat('craft')],
