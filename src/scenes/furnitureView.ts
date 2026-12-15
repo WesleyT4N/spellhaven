@@ -57,18 +57,18 @@ export function drawFloatFloor(c: Ctx, world: World): void {
 /** The prop that is the room's floor and walls (areas/tower.ts): the grid is drawn straight after it. */
 export const ROOM_PROP = 'room';
 
-/** Down the left side, under the purse: which key does what with a piece in the air, or how to lift the piece in reach. Touch buttons name themselves (hud.ts). */
+/** Down the left side, under the purse, a word a key (the touch buttons' own words): what the keys do with a piece in the air, or the key that lifts the piece in reach. Touch buttons name themselves (hud.ts). */
 export function drawFloatHints(c: Ctx, world: World): void {
   if (touchActive()) return;
   const lines: string[] = [];
   if (world.tower.held) {
     const p = floating(world);
-    lines.push(`${hintFor('interact')}: set down`);
+    lines.push(`${hintFor('interact')}: set`);
     if (p && turnsOf(world, p).length > 1) lines.push(`${hintFor('cast')}: turn`);
-    lines.push(`${hintFor('dodge')}: put back`);
+    lines.push(`${hintFor('dodge')}: back`);
   } else {
     const near = liftablePiece(world);
-    if (near) lines.push(`${near.use === 'arrange' ? hintFor('interact') : hintFor('lock')}: move it`);
+    if (near) lines.push(`${near.use === 'arrange' ? hintFor('interact') : hintFor('lock')}: lift`);
   }
   lines.forEach((line, i) => label(c, line, 10, 104 + i * 14, { outline: true }));
 }

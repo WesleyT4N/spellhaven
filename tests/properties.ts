@@ -1509,7 +1509,7 @@ check('however the furniture is floated, turned, set down, sent back and walked 
         const events = stepWorld(w, { ...IDLE, [t.key]: true });
         const lifted = events.some(e => e.type === 'furniture-lifted'), down = events.find(e => e.type === 'furniture-moved'), sent = events.some(e => e.type === 'furniture-returned');
         if (was) {
-          assert.ok(!lifted && !events.some(e => e.type === 'interact' || e.type === 'cast-started'), 'with a piece in the air the keys do nothing else');
+          assert.ok(!lifted && !events.some(e => e.type === 'interact' || e.type === 'cast-start'), 'with a piece in the air the keys do nothing else');
           assert.ok(w.mage.state !== 'dodge' && w.mage.state !== 'cast' && w.mage.mana >= mana && w.mage.hp === hp);
           if (down || sent) assert.equal(w.tower.held, null);
           else assert.equal(w.tower.held?.prop, was.prop, 'it stays in the air until it is set down or sent back');

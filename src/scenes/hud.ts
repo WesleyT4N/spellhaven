@@ -180,7 +180,7 @@ export function drawHudText(c: Ctx, world: World): void {
       if (b.id === 'cast') label(c, use ? USE_NAME[use] : act ? ACTION_NAME[act] : '', b.x, b.y + 5 + down, { align: 'center', outline: true });
       // with a piece of furniture in the air (furniture.ts) dodge sends it back and aim lock turns it; aim lock also lifts one in reach
       else if (b.id === 'dodge') label(c, world.tower.held ? 'Back' : 'Dodge', b.x, b.y + 5 + down, { align: 'center', outline: true });
-      else if (b.id === 'lock' && (world.tower.held || liftablePiece(world))) label(c, world.tower.held ? 'Turn' : 'Move', b.x, b.y + 5 + down, { align: 'center', outline: true });
+      else if (b.id === 'lock' && (world.tower.held || liftablePiece(world))) label(c, world.tower.held ? 'Turn' : 'Lift', b.x, b.y + 5 + down, { align: 'center', outline: true });
     }
     return;
   }

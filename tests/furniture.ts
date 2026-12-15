@@ -179,7 +179,7 @@ export function assertRoom(w: World): void {
   const turned = play(w, 'rune 1; cast; lock');
   assert.deepEqual(eventsOf(turned, 'furniture-turned').map(e => e.face), ['e', 'n']);
   assert.deepEqual(soundsForEvents(turned), ['furniture-turn']);
-  assert.ok(!turned.some(e => e.type === 'rune-pressed' || e.type === 'cast-started'), 'no spell is cast');
+  assert.ok(!turned.some(e => e.type === 'cast-start' || e.type === 'spell-cast'), 'no spell is cast');
   assert.equal(w.spells.combo.length, 0);
   assert.equal(w.mage.state, 'idle');
   // dodge sends it back where it stood, as it was
@@ -230,7 +230,7 @@ export function assertRoom(w: World): void {
   assertRoom(w);
   // turned in the air, it is set down turned
   play(w, 'interact');
-  assert.equal(w.tower.held?.prop, 'armchair', 'lifted again from where it now stands');
+  assert.equal((w.tower.held as { prop: string } | null)?.prop, 'armchair', 'lifted again from where it now stands');
   play(w, 'cast; tp 5 4.5; face w; interact');
   assert.equal(w.tower.held, null);
   assert.equal(areaHere(w).props.find(p => p.id === 'armchair')!.sprite, 'props/armchair-e.png');
