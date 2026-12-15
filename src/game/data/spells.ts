@@ -73,9 +73,9 @@ const ROWS: Array<Omit<SpellRow, 'hint'>> = [
   },
   {
     id: 'gust', name: 'Gust', runes: ['wind'], mana: 6, castSteps: 24,
-    about: 'A quick puff of wind that shoves things back.',
+    about: 'A quick puff of wind that shoves things back and bites into a tree.',
     shape: { kind: 'spray', dist: 34, radius: 30 },
-    effects: [{ tag: 'wind', damage: 2, push: 28 }],
+    effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1 }],
     fx: { cast: { sheets: ['gust'], at: 'staff', aim: true } },
   },
   // the same rune twice: an empowered version of that rune's spell (decided), bigger and dearer
@@ -102,9 +102,9 @@ const ROWS: Array<Omit<SpellRow, 'hint'>> = [
   },
   {
     id: 'gale', name: 'Gale', runes: ['wind', 'wind'], mana: 13, castSteps: 30,
-    about: 'A blast of wind that throws things a long way back.',
+    about: 'A blast of wind that throws things a long way back and fells a tree at a stroke.',
     shape: { kind: 'spray', dist: 40, radius: 40 },
-    effects: [{ tag: 'wind', damage: 5, push: 60 }],
+    effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3 }],
     fx: { cast: { sheets: ['gale'], at: 'staff', aim: true } },
   },
   // two different runes
@@ -126,7 +126,7 @@ const ROWS: Array<Omit<SpellRow, 'hint'>> = [
     id: 'flame-gust', name: 'Flame Gust', runes: ['fire', 'wind'], mana: 12, castSteps: 36,
     about: 'A wide breath of fire that drives things back.',
     shape: { kind: 'spray', dist: 38, radius: 34 },
-    effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16 }],
+    effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16, cut: 1 }],
     fx: { cast: { sheets: ['flame-gust'], at: 'staff', aim: true } },
   },
   {
@@ -140,14 +140,14 @@ const ROWS: Array<Omit<SpellRow, 'hint'>> = [
     id: 'mist', name: 'Mist', runes: ['water', 'wind'], mana: 8, castSteps: 36,
     about: 'A fine rain over everything around you.',
     shape: { kind: 'aura', radius: 56 },
-    effects: [{ tag: 'water' }, { tag: 'wind' }],
+    effects: [{ tag: 'water' }, { tag: 'wind', cut: 1 }],
     fx: { cast: { sheets: ['mist'], at: 'feet' } },
   },
   {
     id: 'sandstorm', name: 'Sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42,
     about: 'Grit whirls out from you and throws things clear.',
     shape: { kind: 'aura', radius: 48 },
-    effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32 }],
+    effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32, cut: 1 }],
     fx: { cast: { sheets: ['sandstorm'], at: 'feet' } },
   },
 ];

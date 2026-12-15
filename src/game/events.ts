@@ -58,6 +58,9 @@ export type GameEvent =
   | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
   // forest and gathering (stream D)
   | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number }
+  // wood cutting: a wind spell bit into a tree (`away` is the side it leans and will fall to: 1 east, -1 west), and a tree came down
+  | { type: 'tree-cut'; prop: string; tree: string; cuts: number; of: number; away: 1 | -1; x: number; y: number; /** Steps of hit pause it started. */ pause: number }
+  | { type: 'tree-felled'; prop: string; tree: string; item: string; count: number; away: 1 | -1; x: number; y: number; pause: number }
   // the garden: a tile made into a plot by an earth spell, a plot watered, a seed sown, a crop harvested, and why nothing
   // happened (the interact key at a plot with nothing to do, or an earth spell with the garden already full)
   | { type: 'plot-made'; tx: number; ty: number; x: number; y: number }

@@ -32,6 +32,8 @@ import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
 import { cropRow } from '../src/game/data/crops';
 import { canPlot, MAX_PLOTS, plotKey } from '../src/game/garden';
+import { treeRow } from '../src/game/data/trees';
+import { cutsIn, felled, standsOn } from '../src/game/timber';
 import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
 import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
 import { monsterRow, MONSTERS, WEAK_DAMAGE } from '../src/game/data/monsters';
@@ -1474,6 +1476,59 @@ check('the garden keeps its books: plots are only made on open grass by the towe
       const plots = Object.values(w.garden.plots), t = plots.length ? plots[pick % plots.length] : openTiles[pick % openTiles.length];
       const x = (t.tx + 0.5) * TILE + dx, y = (t.ty + 0.5) * TILE + dy;
       if (w.mage.hp > 0 && canStand(AREAS.hill, x, y, w.mage.feet, w.areas.hill.actors)) { w.mage.area = 'hill'; w.mage.x = x; w.mage.y = y; w.mage.dir = d; }
+      steps.forEach(i => step(i));
+      if (night) step({ ...IDLE }, true);
+    }
+    assert.deepEqual(loadSave(saveText(w)), w);
+  });
+
+// --- wood cutting -------------------------------------------------------------------------------------------
+const forestTrees = AREAS.forest.props.filter(p => p.tree);
+check('wood cutting keeps its books: cuts only ever go up to a tree\'s toughness, only a felled tree gives wood and gives it once, a stump stays down until its days are up, and no tree outside the forest is touched',
+  fc.tuple(seed,
+    fc.array(fc.tuple(session, fc.nat(), fc.integer({ min: -40, max: 40 }), fc.integer({ min: -40, max: 40 }), dir, fc.constantFrom('forest', 'forest', 'forest', 'town', 'hill'), fc.boolean()), { minLength: 1, maxLength: 8 })), ([s, visits]) => {
+    const w = newWorld(s);
+    w.progress.xp = 99; // the wind rune is awake
+    const step = (intent: Intent, night = false): void => {
+      const here = w.mage.area, wood = countItem(w.bag, 'wood'), day = w.time.day;
+      const was = new Map(AREAS[here].props.filter(p => p.tree).map(p => [p.id, { cuts: cutsIn(w, here, p), down: felled(w, here, p) }]));
+      if (night) w.time.day++;
+      w.mage.mana = w.mage.maxMana;
+      const events = stepWorld(w, intent);
+      const cut = eventsOf(events, 'tree-cut'), fell = eventsOf(events, 'tree-felled');
+      if (w.mage.area !== 'forest' && here !== 'forest') {
+        assert.deepEqual([...cut, ...fell], [], 'nothing is cut outside the forest');
+        assert.ok(!AREAS[here].props.some(p => p.tree && (felled(w, here, p) || cutsIn(w, here, p) > 0)), 'every tree there is whole');
+      }
+      let gained = 0;
+      for (const e of fell) {
+        const row = treeRow(e.tree), before = was.get(e.prop);
+        assert.ok(before && !before.down, `${e.prop} was standing`);
+        assert.ok(e.count >= row.min && e.count <= row.max && e.item === row.item);
+        assert.equal(fell.filter(o => o.prop === e.prop).length, 1, 'a tree falls once');
+        gained += e.count;
+      }
+      assert.ok(countItem(w.bag, 'wood') >= wood + gained, 'the wood of every felled tree is in the bag');
+      if (!fell.length && w.time.day === day) assert.ok(countItem(w.bag, 'wood') <= wood, 'no wood without a tree coming down');
+      for (const e of cut) assert.ok(e.cuts >= 1 && e.cuts < e.of && e.of === treeRow(e.tree).toughness && (e.away === 1 || e.away === -1));
+      if (w.mage.area !== here) return;
+      for (const p of AREAS[here].props) {
+        if (!p.tree) continue;
+        const before = was.get(p.id)!, cuts = cutsIn(w, here, p), down = felled(w, here, p);
+        assert.ok(cuts >= 0 && cuts < treeRow(p.tree).toughness, `${p.id} cuts ${cuts}`);
+        if (down) assert.equal(cuts, 0);
+        if (down && !before.down) assert.ok(fell.some(e => e.prop === p.id), `${p.id} came down with an event`);
+        if (before.down && !down) assert.ok(w.time.day > day, 'a stump only grows back overnight');
+        if (!before.down && !down && w.time.day === day) assert.ok(cuts >= before.cuts, 'a cut does not heal in a day');
+        if (cuts > before.cuts) assert.ok(cut.some(e => e.prop === p.id));
+        if (down) assert.ok(standsOn(w, here, p)! > w.time.day);
+      }
+    };
+    for (const [steps, pick, dx, dy, d, area, night] of visits) {
+      // stand near a tree, facing some way, and play; some visits end with a night going by
+      const trees = area === 'forest' ? forestTrees : AREAS[area].props.filter(p => p.tree), t = trees[pick % trees.length];
+      const x = t.x + dx, y = t.y + dy;
+      if (w.mage.hp > 0 && w.mage.state !== 'cast' && canStand(AREAS[area], x, y, w.mage.feet, w.areas[area].actors)) { w.mage.area = area; w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.spells.shots = []; }
       steps.forEach(i => step(i));
       if (night) step({ ...IDLE }, true);
     }

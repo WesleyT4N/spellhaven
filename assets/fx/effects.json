@@ -736,6 +736,36 @@
    "layer": "behind",
    "note": "The mark on the ground under the target of the aim lock. Anchor = its feet. Drawn by scripts/lockart.py."
   },
+  "wood-chips": {
+   "file": "fx/wood-chips.png",
+   "frameWidth": 48,
+   "frameHeight": 48,
+   "frames": 7,
+   "columns": 7,
+   "fps": 18,
+   "loop": false,
+   "anchor": [
+    24,
+    24
+   ],
+   "layer": "front",
+   "note": "Chips where a wind spell cuts into a tree. Anchor = the cut in the trunk. Frame 0 is the hit frame. Faces a cut made from the west. Drawn by scripts/treeart.py."
+  },
+  "leaf-burst": {
+   "file": "fx/leaf-burst.png",
+   "frameWidth": 64,
+   "frameHeight": 64,
+   "frames": 10,
+   "columns": 5,
+   "fps": 12,
+   "loop": false,
+   "anchor": [
+    32,
+    26
+   ],
+   "layer": "front",
+   "note": "Leaves shaken out of a tree that was cut or has come down. Anchor = the middle of the crown. Drawn by scripts/treeart.py."
+  },
   "shell-clink": {
    "file": "fx/shell-clink.png",
    "frameWidth": 32,

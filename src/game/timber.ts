@@ -1,0 +1,84 @@
+// Wood cutting: the wind does the axe work.
+//
+// A tree is a Prop with a `tree` (a row of data/trees.ts). In an area where trees can be cut (the forest), every
+// effect that lands on one with a `cut` bites that deep into its trunk: the plain wind spell cuts 1 and the same
+// rune twice cuts through at once. When the cuts reach the row's toughness the tree falls, pays its wood out
+// through grant(), and leaves a stump. The stump blocks the ground the trunk did, so nothing about walking changes.
+// The tree stands again once its row's regrowDays have passed, so nothing has to tick: like a gathering spot, the
+// calendar moving on is what grows it back.
+//
+// A cut the mage makes lands like a hit in a fight: the world holds still for a moment (hitFeel.ts), and the scene
+// shakes the tree and the screen.
+//
+// Spells reach a tree through the 'effect-landed' event, the same as everything else that reacts to a spell, so a
+// shot, a spray or an aura that carries a cut all work, and a wide one cuts every tree it covers.
+import type { Prop } from './area';
+import { areaOf } from './areas';
+import { HOME } from './bag';
+import { treeRow } from './data/trees';
+import type { GameEvent } from './events';
+import { pauseFor, type Tier } from './hitFeel';
+import { grant } from './progress';
+import { rand } from './rng';
+import { findActor, type World } from './world';
+
+/** The areas whose trees can be cut. Decided: the forest; the trees of the town and the hill stay standing. */
+export const TIMBER_AREAS: readonly string[] = ['forest'];
+
+/** How hard a cut and the felling stroke land, as hit tiers (hitFeel.ts): the mage's own pause the world like a solid hit and a big one. */
+export const CUT_TIER: Tier = 1, FELL_TIER: Tier = 2;
+
+/** The prop-state keys: cuts made in a standing tree, and the day it was felled. */
+const CUTS = 'cuts', FELLED = 'felledDay';
+
+/** Can this prop be cut down here? */
+export const cuttable = (area: string, prop: Prop): boolean => !!prop.tree && TIMBER_AREAS.includes(area);
+
+/** Is this tree down, a stump growing back? False for a prop that is not a tree. */
+export function felled(world: World, area: string, prop: Prop): boolean {
+  if (!prop.tree) return false;
+  const day = world.areas[area].props[prop.id]?.[FELLED];
+  return day !== undefined && world.time.day < day + treeRow(prop.tree).regrowDays;
+}
+
+/** The day a felled tree stands again, or null if it is standing now (or is not a tree). */
+export function standsOn(world: World, area: string, prop: Prop): number | null {
+  if (!felled(world, area, prop)) return null;
+  return world.areas[area].props[prop.id][FELLED] + treeRow(prop.tree!).regrowDays;
+}
+
+/** How many cuts a standing tree has taken: 0 for one that is whole, down, or has grown back. */
+export function cutsIn(world: World, area: string, prop: Prop): number {
+  const state = world.areas[area].props[prop.id];
+  if (!prop.tree || !state || state[FELLED] !== undefined) return 0;
+  return state[CUTS] ?? 0;
+}
+
+/** Called once per step by stepWorld, after stepGarden: the cuts this step's effects made, and the trees they brought down. */
+export function stepTimber(world: World, events: GameEvent[]): void {
+  const here = world.mage.area;
+  if (!TIMBER_AREAS.includes(here)) return;
+  // read only what was reported before this line: grant() below adds to the same list
+  for (const e of events.slice()) {
+    if (e.type !== 'effect-landed' || e.target.kind !== 'prop' || !e.effect.cut || e.effect.cut <= 0) continue;
+    const id = e.target.id;
+    const prop = areaOf(here).props.find(p => p.id === id);
+    if (!prop || !cuttable(here, prop) || felled(world, here, prop)) continue;
+    const row = treeRow(prop.tree!), props = world.areas[here].props;
+    const cuts = Math.min(row.toughness, cutsIn(world, here, prop) + e.effect.cut);
+    // it falls away from whoever cut it: east if they stand to its west (or dead in line), else west
+    const from = findActor(world, e.source);
+    const away: 1 | -1 = from && from.x > prop.x ? -1 : 1;
+    const mine = e.source === world.mage.id;
+    if (cuts < row.toughness) {
+      props[id] = { [CUTS]: cuts };
+      events.push({ type: 'tree-cut', prop: id, tree: row.id, cuts, of: row.toughness, away, x: prop.x, y: prop.y, pause: mine ? pauseFor(world, CUT_TIER) : 0 });
+      continue;
+    }
+    const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1));
+    props[id] = { [FELLED]: world.time.day };
+    grant(world, events, { items: [{ item: row.item, count }] });
+    if (here !== HOME) world.bag.trip[row.item] = (world.bag.trip[row.item] ?? 0) + count;
+    events.push({ type: 'tree-felled', prop: id, tree: row.id, item: row.item, count, away, x: prop.x, y: prop.y, pause: mine ? pauseFor(world, FELL_TIER) : 0 });
+  }
+}
