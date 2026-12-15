@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Bot } from '../src/dev/bot';
 import { playWeek } from '../src/dev/week';
 import { REQUESTS } from '../src/game/data/requests';
-import { WAVES } from '../src/game/data/waves';
+import { FIRST_NIGHT, WAVES } from '../src/game/data/waves';
 import { DEFENSE } from '../src/game/defense';
 import { newGame } from '../src/game/world';
 
@@ -15,7 +15,7 @@ const w = bot.world;
 
 assert.equal(report.days.length, 7, 'seven days, each one ended');
 assert.deepEqual(report.days.map(d => d.day), [1, 2, 3, 4, 5, 6, 7]);
-assert.ok(report.days.slice(0, 6).every(d => d.reason === 'slept'), `he got to bed every night (${report.days.map(d => d.reason).join(', ')})`);
+assert.deepEqual(report.days.map(d => d.reason), ['slept', 'slept', 'slept', 'defended', 'slept', 'slept', 'defended'], 'he got to bed every night but the two he held the inn');
 assert.equal(w.time.day, 8, 'and woke on the eighth morning');
 assert.ok(!w.story.beat, `the story ran out of things to ask (${w.story.beat})`);
 assert.ok(report.tally.stuck <= 3, `the bot found its way (${report.tally.stuck} times stuck)`);
@@ -35,4 +35,12 @@ assert.equal(night.killed, WAVES.reduce((n, r) => n + r.count, 0), 'nothing got 
 assert.equal(night.innMax, DEFENSE.innHp);
 assert.ok(night.innHp >= DEFENSE.innHp * 0.5, `the inn kept most of its door (${night.innHp} of ${night.innMax})`);
 assert.equal(report.days[6].reason, 'defended');
+
+// the first night, on day 4: a small one, won with the door barely touched and something set down for it
+assert.deepEqual(report.nights.map(n => n.day), [4, 7]);
+const first = report.nights[0];
+assert.equal(first.result, 'won');
+assert.equal(first.killed, FIRST_NIGHT.reduce((n, r) => n + r.count, 0), 'nothing got away on the first night either');
+assert.ok(first.placed >= 1, `${first.placed} defenses set for the first night`);
+assert.ok(first.innHp >= DEFENSE.innHp * 0.8, `the first night barely scratched the door (${first.innHp})`);
 console.log('week ok');

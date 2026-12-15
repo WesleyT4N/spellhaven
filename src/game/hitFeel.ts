@@ -99,6 +99,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
     if (intent.hold !== undefined) { h.hold = intent.hold; delete h.cycle; }
     else if (intent.cycle) h.cycle = intent.cycle;
     if (intent.sleep) h.sleep = true;
+    if (intent.rest) h.rest = true;
     if (intent.clear) { h.clear = true; h.runes = []; }
     return null;
   }
@@ -113,6 +114,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
   if (h.clear) live.clear = true;
   if (live.hold === undefined && !live.cycle) { if (h.hold !== undefined) live.hold = h.hold; else if (h.cycle) live.cycle = h.cycle; }
   if (h.sleep) live.sleep = true;
+  if (h.rest) live.rest = true;
   f.held = { ...noPress(), runes: h.runes, cast: more && (intent.cast || h.cast) };
   if (f.down > 0) {
     if (--f.down === 0) wake(world, events);

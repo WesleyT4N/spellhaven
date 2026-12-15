@@ -27,4 +27,5 @@ for (const d of report.days) {
 }
 console.log(`requests done ${report.done.length} of ${report.done.length + report.missed.length}${report.missed.length ? ` (missed: ${report.missed.join(', ')})` : ''}`);
 console.log(`spells found ${report.spells}, hearts ${report.hearts}, downs ${report.tally.downs}, stuck ${report.tally.stuck}, eaten ${JSON.stringify(report.tally.eaten)}`);
-console.log(report.night ? `night: ${report.night.result}, inn ${report.night.innHp} of ${report.night.innMax}, killed ${report.night.killed}, defenses set ${report.night.placed}, mage hurt ${report.night.hurt}, downs ${report.night.downs}` : 'night: never came');
+for (const n of report.nights) console.log(`night of day ${n.day}: ${n.result}, inn ${n.innHp} of ${n.innMax}, killed ${n.killed}, defenses set so far ${n.placed}, mage hurt ${n.hurt}, downs ${n.downs}`);
+if (!report.nights.length) console.log('night: never came');

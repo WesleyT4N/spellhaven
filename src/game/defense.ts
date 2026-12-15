@@ -30,7 +30,8 @@ import { grant, unlocked } from './progress';
 import type { World } from './world';
 import { beginNight, stepNight, stepShelter } from './defense/night';
 import { lift, make, place } from './defense/placing';
-import { DEFENSE, DEFENSES_UNLOCK, nightAhead, TOWN, townActors } from './defense/state';
+import { DEFENSE, DEFENSES_UNLOCK, nightAhead, TOWN, townActors, type Omen } from './defense/state';
+import { nightNumber } from './time';
 
 export { crosses, distToInn, marchOn, wayToInn } from './defense/field';
 export { liftable, makeRefusal, pickUpDefense, placeRefusal, placeSpot } from './defense/placing';
@@ -43,6 +44,7 @@ export {
 export function stepDefense(world: World, intent: Intent, events: GameEvent[]): void {
   const d = world.defense, t = world.time;
   if (t.day >= DEFENSE.unlockDay && !unlocked(world, DEFENSES_UNLOCK)) unlock(world, events);
+  if (t.day >= DEFENSE.runeDay) wakeRunes(world, events);
   const act = intent.act;
   if (act?.kind === 'make') make(world, events, act.ward);
   else if (act?.kind === 'place') place(world, events, act.ward);
@@ -52,6 +54,7 @@ export function stepDefense(world: World, intent: Intent, events: GameEvent[]): 
   if (intent.cast && !act && held && itemRow(held)?.hold === 'place') place(world, events, held);
 
   if (nightAhead(world) && !d.night) {
+    stepOmens(world, events);
     if (t.minutes >= DEFENSE.start) beginNight(world, events);
     else if (t.minutes >= DEFENSE.bell) stepShelter(world, events);
   }
@@ -64,6 +67,10 @@ export function stepDefense(world: World, intent: Intent, events: GameEvent[]): 
 function unlock(world: World, events: GameEvent[]): void {
   grant(world, events, { unlock: DEFENSES_UNLOCK });
   events.push({ type: 'defenses-unlocked' });
+}
+
+/** The morning after the first night, whatever runes he still lacks wake for him (the fourth, and the third if Old Fen never handed it over). */
+function wakeRunes(world: World, events: GameEvent[]): void {
   for (const rune of RUNES) {
     if (!rune.unlock || unlocked(world, rune.unlock)) continue;
     grant(world, events, { unlock: rune.unlock });
@@ -97,4 +104,22 @@ function stepPlaced(world: World, events: GameEvent[]): void {
       events.push({ type: 'defense-spent', id: p.id, ward: row.id, x: p.x, y: p.y });
     }
   }
+}
+
+/**
+ * The signs of the night, on its day: each is reported once, when its moment comes. The morning's as the day
+ * begins; the scout's the first time the mage stands in the town before the bell (not while a villager is talking
+ * him through the story); dusk's once the bell has rung and he is in town.
+ */
+function stepOmens(world: World, events: GameEvent[]): void {
+  const d = world.defense, t = world.time, here = world.mage.area === TOWN;
+  if (d.omens.day !== t.day) d.omens = { day: t.day, shown: [] };
+  const show = (omen: Omen): void => {
+    if (d.omens.shown.includes(omen)) return;
+    d.omens.shown.push(omen);
+    events.push({ type: 'night-omen', day: t.day, night: nightNumber(t.day), omen });
+  };
+  if (!d.omens.shown.includes('morning')) show('morning');
+  else if (t.minutes >= DEFENSE.bell) { if (here && d.bellDay === t.day) show('dusk'); }
+  else if (here && world.mage.hp > 0) show('scout');
 }

@@ -6,7 +6,7 @@ import { DOORS } from '../areas/town';
 import { STEP_HZ } from '../clock';
 import type { WardRow } from '../data/wards';
 import type { Reward } from '../progress';
-import { isDefenseDay } from '../time';
+import { isDefenseDay, nightNumber } from '../time';
 import type { World } from '../world';
 
 /** The night happens in the town, whatever else the game grows. */
@@ -16,8 +16,10 @@ export const DEFENSES_UNLOCK = 'defenses';
 
 /** Placeholders, in game minutes, steps, pixels and HP. */
 export const DEFENSE = {
-  /** Decided: the defenses (and the fourth rune) unlock on day 5. */
-  unlockDay: 5,
+  /** Placeholder: the defenses unlock on day 3, the day before the first night, when Old Fen gives his warning. */
+  unlockDay: 3,
+  /** Decided: the fourth rune is his on day 5. That is now the morning after the first night. */
+  runeDay: 5,
   /**
    * The inn's bell rings and the villagers walk to the inn (as evening starts); the night begins (as the clock's night does); the monsters
    * give up (20 minutes before 1 AM). Written out because time.ts and this file import each other; tests/defense.ts checks them against time.ts.
@@ -43,6 +45,8 @@ export const DEFENSE = {
   barrierCost: 40,
   /** Holding the inn pays this, and this much friendship with every villager. */
   reward: { gold: 150, xp: 60 } as Reward, rewardFriendship: 100,
+  /** Placeholder: the small first night pays less. */
+  firstReward: { gold: 60, xp: 30 } as Reward,
   /** If the inn falls: HP each villager inside loses, and the share of the mage's gold the monsters carry off. */
   lossHurt: 20, lossGold: 0.25,
 } as const;
@@ -98,8 +102,20 @@ export interface DefenseState {
   bellDay: number;
   /** The mage was knocked out on the last step (to notice him falling and waking). */
   wasDown: boolean;
+  /** The signs of the coming night already shown on a defense day (see OMENS), so each is shown once, also across a save. */
+  omens: { day: number; shown: Omen[] };
 }
-export const newDefense = (): DefenseState => ({ placed: [], made: 0, night: null, sheltered: [], doneDay: 0, last: null, bellDay: 0, wasDown: false });
+
+/**
+ * The signs a defense day gives of its night, in the order they come: a page as he wakes, something seen at the
+ * east gate the first time he is in town, and the gate again as the inn's bell rings. The rules only say when;
+ * the play scene shows them (scenes/overlays/cutscene.ts).
+ */
+export type Omen = 'morning' | 'scout' | 'dusk';
+export const newDefense = (): DefenseState => ({ placed: [], made: 0, night: null, sheltered: [], doneDay: 0, last: null, bellDay: 0, wasDown: false, omens: { day: 0, shown: [] } });
+
+/** What holding the inn pays on a defense day's night. */
+export const nightReward = (day: number): Reward => nightNumber(day) <= 1 ? DEFENSE.firstReward : DEFENSE.reward;
 
 /** Today ends in a defense night that has not happened yet. The bed says no until it has. */
 export const nightAhead = (world: World): boolean => isDefenseDay(world.time.day) && world.defense.doneDay !== world.time.day;

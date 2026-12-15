@@ -54,6 +54,12 @@ export const LINES = {
 export const CARDS: Record<string, string[]> = {
   opening: lines('card.opening'),
   home: lines('card.home'),
+  'omen-first': lines('card.omen-first'),
+  omen: lines('card.omen'),
+  'scout-first': lines('card.scout-first'),
+  scout: lines('card.scout'),
+  'dusk-first': lines('card.dusk-first'),
+  dusk: lines('card.dusk'),
 };
 
 /** Where a beat points: a villager, a prop of an area, or just an area (the way there is worked out). */
@@ -95,14 +101,24 @@ export const INTRO: BeatRow[] = [
   beat('home', { area: 'tower', prop: 'bed' }),
 ];
 
+/** The two goals of every defense night: set a defense the day before (and on the day), and be there when it falls. */
+const PLACE = beat('place'), READY = beat('ready');
+
 /** What each later day points at, in order. A day's beats end with the day, done or not. */
 export const DAYS: Record<number, BeatRow[]> = {
   2: [beat('board', { area: 'town', prop: 'board' }), beat('fen-rune', { villager: 'fen' })],
-  3: [beat('forest', { area: 'forest' }), beat('gather')],
-  4: [beat('bench', { area: 'tower', prop: 'bench' }), beat('brew', { area: 'tower', prop: 'bench' })],
-  5: [beat('fen-warning', { villager: 'fen' }), beat('craft')],
-  6: [beat('place')],
-  7: [beat('ready')],
+  3: [beat('fen-warning', { villager: 'fen' }), beat('forest', { area: 'forest' }), beat('gather'), beat('craft')],
+  4: [PLACE, READY],
+  5: [beat('bench', { area: 'tower', prop: 'bench' }), beat('brew', { area: 'tower', prop: 'bench' })],
+  6: [PLACE],
+  7: [READY],
 };
+
+/** Beats that come round again with each defense night: done once, they are asked for again the next time their day lists them. */
+export const AGAIN = ['place', 'ready'];
+
+/** The pages of a defense day (see Omen in ../defense/state.ts): what he reads on waking, and the words under the two looks at the east gate. */
+export const omenCard = (omen: 'morning' | 'scout' | 'dusk', night: number): string =>
+  `${omen === 'morning' ? 'omen' : omen}${night <= 1 ? '-first' : ''}`;
 
 export const beatRow = (id: string): BeatRow | undefined => INTRO.find(b => b.id === id) ?? Object.values(DAYS).flat().find(b => b.id === id);

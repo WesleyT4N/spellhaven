@@ -9,6 +9,32 @@
     "The alchemy bench is in a sorry state. Someone's made the bed, though.",
     "Sleeping ends the day. Be in bed before 1 AM."
   ],
+  "card.omen-first": [
+    "No birds this morning. The forest is too quiet.",
+    "Something has scratched at your door in the night. The marks are low and fresh.",
+    "Tonight is the night Fen warned you about."
+  ],
+  "card.omen": [
+    "No birds again. You know what that means now.",
+    "There are tracks all round the tower, more than last time.",
+    "They come tonight."
+  ],
+  "card.scout-first": [
+    "A small thorny thing stands on the east road, looking at the town.",
+    "It stays long enough to count the doors. Then it runs back into the trees."
+  ],
+  "card.scout": [
+    "Three imps stand on the east road this time. They don't bother to hide.",
+    "They watch the inn for a long while before they go back into the trees."
+  ],
+  "card.dusk-first": [
+    "The inn bell rings. Out past the east gate, a few shapes wait at the edge of the trees.",
+    "They'll come once it's dark. Get to the inn and be ready."
+  ],
+  "card.dusk": [
+    "The inn bell rings. More of them wait at the tree line tonight, and something big behind them.",
+    "It carries a light and moves slowly. They'll come once it's dark. Be ready."
+  ],
   "story.welcome": [
     "Oh, you came! I'm Maren, I run the inn. I'm the one who wrote to you. We'd half given up on anyone answering, to be honest.",
     "Now, the old mage had some name for this place, and none of us can remember it. So you'd better pick a new one. What'll you call us?"
@@ -31,8 +57,8 @@
     "Rune stone. Root, she called it. The earth rune. Been sitting in my drawer thirty years. Take it, it's no use to me."
   ],
   "story.fenWarning": [
-    "You been counting the days, mage? Every seventh night, things come out of the wood. That's two nights from now. They'll go for the inn. That's where we'll all be.",
-    "The last mage didn't fight them on her own. She set traps and wards on the roads. You can make them now. Look in your pack. And a new rune woke up for you this morning. Didn't it?",
+    "You been counting the days, mage? Every third night, things come out of the wood. First one's tomorrow night. They'll go for the inn. That's where we'll all be.",
+    "The last mage didn't fight them on her own. She set traps and wards on the roads. You can make them now. Look in your pack.",
     "Keep them off the inn's door. Hold it till the small hours and they give up and go home."
   ],
   "beat.arrive.goal": [

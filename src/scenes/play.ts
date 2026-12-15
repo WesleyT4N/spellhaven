@@ -4,7 +4,7 @@
 import { sprite, view, H, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
-import { vecOf, type Actor } from '../game/actors';
+import { newActor, vecOf, type Actor } from '../game/actors';
 import { areaH, areaW, type Prop } from '../game/area';
 import { ripe } from '../game/bag';
 import { IDLE, type Act, type Intent } from '../game/intent';
@@ -15,9 +15,11 @@ import { followFx, spawnFx, stepFx, type Fx } from '../game/fx';
 import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
 import { liveSteps } from '../game/hitFeel';
 import { unlocked } from '../game/progress';
-import { CARDS } from '../game/data/story';
+import { CARDS, omenCard } from '../game/data/story';
 import { line } from '../game/script';
-import { BED_USE, HOME_AREA, isDefenseDay, weekOf } from '../game/time';
+import { BED_USE, canRest, closesWeek, HOME_AREA, weekOf } from '../game/time';
+import { GATES } from '../game/data/waves';
+import { CutsceneOverlay, type Cut, type CutActor } from './overlays/cutscene';
 import { areaHere, newGame, stateHere, stepWorld, type World } from '../game/world';
 import { touchActive } from '../engine/input';
 import { drawBody, drawMage, drawStandee } from './characterView';
@@ -101,6 +103,10 @@ export class PlayScene implements Scene {
   showBoxes = false;
   /** The player said yes at the bed: the next step's intent asks to sleep. */
   private wantSleep = false;
+  /** The same on a defense day, when the bed only offers a rest until dusk. */
+  private wantRest = false;
+  /** A cutscene's view and the stand-ins it shows, while one runs (overlays/cutscene.ts). Looks only. */
+  cut: Cut | null = null;
   /** Requests chosen on the board, waiting to be pressed: one goes into each step's intent (looks to the rules like a key). */
   private takes: string[] = [];
   /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
@@ -152,8 +158,8 @@ export class PlayScene implements Scene {
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
     const take = this.takes.shift();
-    const intent = this.takeAct({ ...controls.intent, ...(take ? { take } : {}), ...(this.wantSleep ? { sleep: true } : {}) });
-    this.wantSleep = false;
+    const intent = this.takeAct({ ...controls.intent, ...(take ? { take } : {}), ...(this.wantSleep ? { sleep: true } : {}), ...(this.wantRest ? { rest: true } : {}) });
+    this.wantSleep = this.wantRest = false;
     const events = stepWorld(this.world, intent);
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
@@ -234,20 +240,42 @@ export class PlayScene implements Scene {
     for (const e of events) {
       if (e.type === 'interact' && e.use === BED_USE) {
         // I: no sleeping through the defense night
-        if (nightAhead(this.world)) this.toasts.push({ text: 'No sleeping tonight: the monsters come at dusk.', t: 0 });
+        if (canRest(this.world)) this.overlays.push(new SleepOverlay(this.world.time.minutes, () => { this.wantRest = true; }, true));
+        else if (nightAhead(this.world)) this.toasts.push({ text: 'No sleeping tonight: the monsters come at dusk.', t: 0 });
         else this.overlays.push(new SleepOverlay(this.world.time.minutes, () => { this.wantSleep = true; }));
       }
       if (e.type === 'night-ended') this.lastNight = e;
       if (e.type === 'day-ended') {
         this.fx.length = 0; this.notes.length = 0; this.remains.length = 0; this.fade = 0;
         // K: the defense night closes a week: the week's page lies under the night's, so it is read after it
-        const week = isDefenseDay(e.day) && (e.reason === 'defended' || e.reason === 'overrun');
+        const week = closesWeek(e.day) && (e.reason === 'defended' || e.reason === 'overrun');
         if (week) this.overlays.push(new WeekSummaryOverlay(this.world, weekOf(e.day), e.reason === 'defended'));
         this.overlays.push(new DaySummaryOverlay(e, this.world, this.lastNight?.day === e.day ? this.lastNight : null, week ? line('screen.week.open') : undefined));
         this.lastNight = null;
       }
       if (e.type === 'day-started') this.save();
+      if (e.type === 'rested') { this.fade = FADE_STEPS; this.fx.length = 0; this.notes.length = 0; }
+      if (e.type === 'night-omen') this.omen(e.omen, e.night);
     }
+  }
+
+  /**
+   * A sign of the coming night. The morning's is a page of lines, read after the day's summary. The other two are
+   * looks at the east gate: one scout by day, and at dusk the shapes of everything that is about to come in.
+   */
+  private omen(omen: 'morning' | 'scout' | 'dusk', night: number): void {
+    const lines = CARDS[omenCard(omen, night)] ?? [];
+    if (!lines.length) return;
+    if (omen === 'morning') { this.overlays.pushUnder(new StoryCardOverlay(lines, 0.72)); return; }
+    const gate = GATES.east, first = night <= 1;
+    const stand = (i: number, row: string, x: number, y: number): Actor =>
+      newActor({ id: `cut:${i}`, kind: 'monster', team: 'wild', row, x: gate.x + x, y: gate.y + y, maxHp: 1 });
+    const cast: CutActor[] = omen === 'scout'
+      ? (first ? [[-84, 2]] : [[-84, 2], [-52, -14], [-40, 16]]).map(([x, y], i) => ({ actor: stand(i, 'bramble-imp', x, y), flees: { x: 2.2, y: 0 } }))
+      : [['bramble-imp', -70, 4], ['bramble-imp', -38, -16], ['capling', -22, 14], ...(first ? [] : [['lantern-shade', -100, -10], ['bramble-imp', -128, 14], ['capling', -8, -12]] as const)]
+        .map(([row, x, y], i) => ({ actor: stand(i, row as string, x as number, y as number) }));
+    const cam = this.camera();
+    this.overlays.push(new CutsceneOverlay(this, { x: cam.x + view.w / 2, y: cam.y + H / 2 }, { x: gate.x - 70, y: gate.y }, lines, cast));
   }
 
   /** The page is being hidden or closed: save, so the day can be picked up where it was left. */
@@ -274,7 +302,7 @@ export class PlayScene implements Scene {
 
   /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. An area smaller than the screen (the tower's room) is centred. */
   private camera(): { x: number; y: number } {
-    const area = areaHere(this.world), m = this.world.mage;
+    const area = areaHere(this.world), m = this.cut ?? this.world.mage;
     const clamp = (v: number, max: number): number => Math.round(max < 0 ? max / 2 : Math.max(0, Math.min(max, v)));
     return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H) };
   }
@@ -288,9 +316,12 @@ export class PlayScene implements Scene {
       c.fillRect(0, 0, view.w, H);
     }
     if (!this.overlays.open) drawStoryEdge(c, world, this.camera()); // K: the way to what the story points at
-    drawHud(c, world);
-    drawClock(c, world);
-    drawNightHud(c, world); // I
+    // a cutscene has the screen to itself
+    if (!this.cut) {
+      drawHud(c, world);
+      drawClock(c, world);
+      drawNightHud(c, world); // I
+    }
     this.overlays.draw(c);
   }
 
@@ -308,7 +339,7 @@ export class PlayScene implements Scene {
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
     // things further down the screen draw later, so the mage can walk behind a building and in front of it
-    const order: Array<Prop | Actor | Placed> = [...areaHere(world).props, ...stateHere(world).actors, world.mage, ...wardsStanding(world)];
+    const order: Array<Prop | Actor | Placed> = [...areaHere(world).props, ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
     order.sort((a, b) => a.y - b.y);
     for (const t of order) {
       if ('ward' in t) drawWard(c, world, t);
