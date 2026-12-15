@@ -434,7 +434,7 @@ try {
   // the options menu opens from the pause menu, and a key chosen there is kept in the browser's storage
   await game.run('pause; ui down; ui confirm');
   assert.equal(await game.hook(r => r.overlays()), 2, 'the options menu is open over the pause menu');
-  await game.run('ui left; ui down; ui down; ui down; ui down; ui down; ui down; ui down; shot options; ui confirm');
+  await game.run('ui left; ui down; ui down; ui down; ui down; ui down; ui down; ui down; ui down; shot options; ui confirm'); // past the volumes and the HD-2D row to the first key
   await game.hook(r => r.ui({ keys: ['KeyT'] }));
   const kept = await game.page.evaluate(() => JSON.parse(localStorage.getItem('spellhaven.settings')!));
   assert.deepEqual([kept.keys.rune0, kept.volume.master], [['KeyT'], 0.9]);

@@ -3,7 +3,7 @@
 // always used; here they are caught on sheets and atlases, which the stage shows as a ground plane, upright cards
 // and sheets of effects, lit and finished with shadows, depth of field and bloom. Looks only: nothing here is saved.
 //
-// A PROTOTYPE: the outdoor areas only (the tower's room is still drawn flat), and the numbers are Claude's picks.
+// Every area is shown here, the tower's room too, and the numbers are Claude's picks.
 import { assetImage, drawable } from '../engine/assets';
 import { stripOutline } from '../engine/ink';
 import { Diorama, type DioramaLook } from '../engine/diorama';
