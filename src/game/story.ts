@@ -14,7 +14,7 @@ import { canStand } from './area';
 import { AREAS, areaOf } from './areas';
 import { STEP_HZ } from './clock';
 import { SECOND_SLOT } from './data/runes';
-import { ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, NAME_MIN, PATHS, type Aim } from './data/story';
+import { AGAIN, ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, NAME_MIN, PATHS, type Aim } from './data/story';
 import { VILLAGERS, villagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
 import { IDLE, type Intent } from './intent';
@@ -158,6 +158,7 @@ function newDay(world: World, events: GameEvent[]): void {
   s.walkIn = 0;
   s.lead = null;
   s.beat = '';
+  s.done = s.done.filter(id => !AGAIN.includes(id));
   nextBeat(world, events);
 }
 

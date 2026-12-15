@@ -29,7 +29,8 @@ const talkTo = (id: string): string => `${SPOT[id]}; face n; interact; wait 1`;
 // every beat has its own id and a line short enough for the top of a narrow screen
 {
   const all = [...INTRO, ...Object.values(DAYS).flat()];
-  assert.equal(new Set(all.map(b => b.id)).size, all.length, 'beat ids are unique');
+  // the same beat on two days (set a defense, the night) is the same row
+  assert.equal(new Set(all.map(b => b.id)).size, new Set(all).size, 'beat ids are unique');
   for (const b of all) {
     assert.ok(b.goal.length <= 40 && (b.hint ?? '').length <= 44, `${b.id}: its lines fit the top of the screen`);
     assert.equal(beatRow(b.id), b);
@@ -251,37 +252,45 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
 
 {
   const w = newGame(6);
-  // day 3: the forest, then gathering
-  play(w, 'calm; wait 90; day 2; wait 1');
-  assert.deepEqual([w.time.day, w.story.beat, objective(w)!.goal], [3, 'forest', beatRow('forest')!.goal]);
+  // day 3: Old Fen's warning first (the defenses come with the day), then the forest, gathering, and making a defense
+  let events = play(w, 'calm; wait 90; day 2; wait 1');
+  assert.deepEqual([w.time.day, w.story.beat], [3, 'fen-warning']);
+  assert.ok(events.some(e => e.type === 'defenses-unlocked'));
+  events = play(w, `area town; ${talkTo('fen')}`);
+  assert.deepEqual([eventsOf(events, 'talk')[0].line, eventsOf(events, 'talk')[0].more], [withTown(LINES.fenWarning[0], DEFAULT_TOWN), LINES.fenWarning.slice(1).map(l => withTown(l, DEFAULT_TOWN))], 'he gives his warning, with the town named wherever the script names it');
+  assert.deepEqual([beats(events), objective(w)!.goal], [['forest'], beatRow('forest')!.goal]);
   assert.ok(wayTo(w, objective(w)!.spots[0])!.x > 47 * TILE, 'the marker is on the east road out of town');
-  let events = play(w, 'area forest; wait 1');
+  events = play(w, 'area forest; wait 1');
   assert.deepEqual(beats(events), ['gather']);
-  // day 4: the bench (and brewing after it); a beat left undone is dropped with its day
+  events = play(w, 'tp 7 10.6; face n; interact; wait 1');
+  assert.deepEqual(beats(events), ['craft'], describe(w));
+  events = play(w, 'give thorn 4; give firewood 2; make trap; wait 1');
+  assert.deepEqual(beats(events), ['']);
+  // day 4, the first night: set a defense, then be there
   events = play(w, 'day 1; wait 1');
-  assert.deepEqual(beats(events), ['bench']);
+  assert.deepEqual(beats(events), ['place']);
+  assert.deepEqual(eventsOf(events, 'night-omen').map(e => [e.omen, e.night]), [['morning', 1]]);
+  events = play(w, 'area town; tp 30 14.2; face e; hold trap; cast; wait 1');
+  assert.ok(events.some(e => e.type === 'defense-placed'), describe(w));
+  assert.deepEqual([beats(events), objective(w)!.goal], [['ready'], beatRow('ready')!.goal]);
+  assert.deepEqual(eventsOf(events, 'night-omen').map(e => e.omen), ['scout'], 'the scout is seen the first time he is in town');
+  // day 5: the bench (and brewing after it); a beat left undone is dropped with its day
+  events = play(w, 'day 1; wait 1');
+  assert.deepEqual([w.time.day, beats(events)], [5, ['bench']]);
   events = play(w, 'gold 40; give herb 5; give shroom 2; give honey 1; area tower; tp 3.1 3.4; face n; repair; wait 1');
   assert.ok(events.some(e => e.type === 'repaired'), describe(w));
   assert.deepEqual(beats(events), ['brew']);
   events = play(w, 'brew healing; wait 1');
   assert.deepEqual(beats(events), ['']);
-  // day 5: Old Fen's warning, then making a defense. The defenses come with the day
-  events = play(w, 'day 1; wait 1');
-  assert.deepEqual(beats(events), ['fen-warning']);
-  assert.ok(events.some(e => e.type === 'defenses-unlocked'));
-  events = play(w, `area town; ${talkTo('fen')}`);
-  assert.deepEqual([eventsOf(events, 'talk')[0].line, eventsOf(events, 'talk')[0].more], [withTown(LINES.fenWarning[0], DEFAULT_TOWN), LINES.fenWarning.slice(1).map(l => withTown(l, DEFAULT_TOWN))], 'he gives his warning, with the town named wherever the script names it');
-  assert.deepEqual(beats(events), ['craft']);
-  events = play(w, 'give thorn 4; give firewood 2; make trap; wait 1');
-  assert.deepEqual(beats(events), ['']);
-  // day 6: setting one down; day 7: the night, until it begins
+  // day 6: setting one down again; day 7: the night again
   events = play(w, 'day 1; wait 1');
   assert.deepEqual(beats(events), ['place']);
-  events = play(w, 'tp 30 14.2; face e; hold trap; cast; wait 1');
+  events = play(w, 'give trap 1; area town; tp 30 16.2; face e; place trap; wait 1');
   assert.ok(events.some(e => e.type === 'defense-placed'), describe(w));
   assert.deepEqual(beats(events), ['']);
   events = play(w, 'day 1; wait 1');
   assert.deepEqual([beats(events), objective(w)!.goal], [['ready'], beatRow('ready')!.goal]);
+  assert.deepEqual(eventsOf(events, 'night-omen').map(e => [e.omen, e.night]), [['morning', 2]]);
   events = play(w, 'clock 20:59; wait 70');
   assert.ok(events.some(e => e.type === 'night-started'));
   assert.equal(objective(w), null);

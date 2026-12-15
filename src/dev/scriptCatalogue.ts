@@ -34,13 +34,19 @@ const STORY: Record<keyof typeof LINES, { who: string; group: string; label: str
   square: { who: 'maren', group: 'The arrival', label: 'Maren in the square', note: 'When she and the mage reach the square.' },
   wickLeads: { who: 'wick', group: 'The arrival', label: 'Wick offers to lead', note: 'Added after his thanks for the lantern. He then runs ahead up the lane.' },
   lane: { who: 'wick', group: 'The arrival', label: 'Wick at the end of the lane', note: 'Where he stops, by the sign for the tower.' },
-  fenWarning: { who: 'fen', group: 'Later days', label: 'Fen warns of the seventh night', note: 'Day 5, when the defenses unlock.' },
+  fenWarning: { who: 'fen', group: 'Later days', label: 'Fen warns of the first night', note: 'Day 3, the day before the first defense night, when the defenses unlock. A night comes every third day.' },
 };
 /** The villager who says one of the story's speeches (a key of LINES), by id. */
 export const storySpeaker = (key: string): string | undefined => (STORY as Record<string, { who: string } | undefined>)[key]?.who;
 const CARD_NOTES: Record<string, { label: string; note: string }> = {
   opening: { label: 'Opening card', note: 'Shown over black as a new game starts, one line fading in after another.' },
   home: { label: 'First time in the tower', note: 'Shown over the tower room the first time the mage steps inside.' },
+  'omen-first': { label: 'Morning of the first night', note: 'Day 4, as the mage wakes: the first sign that monsters come tonight.' },
+  omen: { label: 'Morning of a later night', note: 'Day 7 and every third day after, as the mage wakes.' },
+  'scout-first': { label: 'The scout at the east gate, first night', note: 'Day 4, the first time the mage walks into town: the view slides to the east gate, where one Bramble Imp is watching. These lines show under it, one at a time.' },
+  scout: { label: 'The scout at the east gate, later nights', note: 'The same look at the gate on day 7 and after. This time there are more of them.' },
+  'dusk-first': { label: 'Dusk at the east gate, first night', note: 'Day 4 as the inn bell rings at 6 PM: the view slides to the east gate, where shapes wait in the trees. These lines show under it.' },
+  dusk: { label: 'Dusk at the east gate, later nights', note: 'The same at 6 PM on day 7 and after.' },
 };
 
 const TALK = 150, SPEECH = 190, TOWN = '{town}';
@@ -60,7 +66,11 @@ export function scriptCatalogue(): ScriptEntry[] {
     add({ id: `story.${key}`, section: 'Story', group: s.group, label: s.label, who: nameOf(s.who), note: `${s.note} Each line is one page of the talk box.`, max: SPEECH, most: 4, tokens: [TOWN] });
   }
   const beats = [...INTRO.map(b => ({ b, group: 'Goals: the arrival' })), ...Object.entries(DAYS).flatMap(([day, rows]) => rows.map(b => ({ b, group: `Goals: day ${day}` })))];
+  const seen = new Set<string>();
   for (const { b, group } of beats) {
+    // a goal that comes round again (set a defense, the night itself) is one entry, filed under its first day
+    if (seen.has(b.id)) continue;
+    seen.add(b.id);
     const keys = ['[interact]', '[cast]', '[rune0]', '[rune1]', '[rune2]', '[rune3]', '[craft]', '[bag]', '[requests]', '[grimoire]', '[dodge]', '[lock]'];
     add({ id: `beat.${b.id}.goal`, section: 'Story', group, label: `Goal "${b.id}"`, note: 'The line at the top of the screen while this is the thing to do.', max: 40, tokens: b.id === 'meet' ? ['{n}', '{of}'] : [] });
     add({ id: `beat.${b.id}.hint`, section: 'Story', group, label: `Goal "${b.id}": how`, note: 'A smaller line under the goal. Leave it empty for none. A word in square brackets becomes the key for that action.', max: 44, min: 0, tokens: keys });

@@ -3,7 +3,7 @@
 // the page the player reads before stepping out into it.
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { GameEvent } from '../../game/events';
-import { clockText, daysToDefense } from '../../game/time';
+import { daysToDefense } from '../../game/time';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { nameOfVillager } from '../requestText';
@@ -32,25 +32,20 @@ export class DaySummaryOverlay implements Overlay {
       this.lines = won ? [
         night?.killed ? `You beat back ${night.killed} monster${night.killed === 1 ? '' : 's'}. The inn stands.` : 'The monsters are gone and the inn stands.',
         'Everyone in town gives you a heart.',
-        'You wake at 6 AM in the tower, rested.',
       ] : [
         dead.length ? `The monsters broke in. ${dead.join(' and ')} did not live.` : 'The monsters broke in. Everyone inside was hurt.',
-        night?.lostGold ? `They carried off ${night.lostGold} of your gold.` : 'The town will need time to mend.',
-        'You wake at 6 AM in the tower.',
+        ...(night?.lostGold ? [`They carried off ${night.lostGold} of your gold.`] : []),
       ];
       return;
     }
     this.lines = [
-      ended.reason === 'slept' ? `You went to bed at ${clockText(ended.minutes, 10)} and slept well.`
-        : 'Still up at 1 AM, you passed out where you stood.',
-      ended.reason === 'slept' ? 'You wake at 6 AM, rested: full health and mana.'
-        : `You wake late, at ${clockText(t.minutes)}, with half your mana.`,
+      ...(ended.reason === 'slept' ? [] : ['You passed out at 1 AM. Half your mana is gone.']),
       left === 0 ? 'The defense night is tonight.' : `The defense night is in ${left} day${left === 1 ? '' : 's'}.`,
     ];
   }
 
-  private box(): Rect { return { x: Math.round(view.w / 2) - 150, y: H / 2 - 104, w: 300, h: 208 }; }
-  private button(): Rect { const b = this.box(); return { x: b.x + 75, y: b.y + 164, w: 150, h: 28 }; }
+  private box(): Rect { return { x: Math.round(view.w / 2) - 150, y: H / 2 - 90, w: 300, h: 180 }; }
+  private button(): Rect { const b = this.box(); return { x: b.x + 75, y: b.y + 136, w: 150, h: 28 }; }
 
   update(ui: UiInput): 'close' | void {
     if (this.t < FADE) { this.t++; return; }
@@ -73,7 +68,7 @@ export class DaySummaryOverlay implements Overlay {
     label(c, this.title || `Day ${this.ended.day} is done`, mid, b.y + 36, { size: 32, align: 'center' });
     label(c, `${this.ended.gold} gold`, b.x + 102, b.y + 62, {});
     label(c, `${this.ended.xp} experience`, b.x + 168, b.y + 62, {});
-    this.lines.forEach((line, i) => label(c, line, mid, b.y + 92 + i * 20, { align: 'center', color: i === 2 ? 'text_muted' : 'text' }));
+    this.lines.forEach((line, i) => label(c, line, mid, b.y + 92 + i * 20, { align: 'center' }));
     label(c, this.next ?? `Start day ${this.day}`, btn.x + btn.w / 2, btn.y + 19, { align: 'center', color: 'cream' });
   }
 }
