@@ -228,6 +228,36 @@ def furnishings() -> None:
     Image.open(SRC / 'plant.png').convert('RGBA').save(ROOT / 'assets' / 'props' / 'plant.png')
 
 
+# The furniture that can be turned: PixelLab's rotations of the south-facing sprite, one file per other facing.
+TURNED = ['armchair', 'plant', 'tea-table', 'bed', 'bookshelf', 'bench']
+# What lies flat on the floor is turned by turning its picture.
+FLAT = {'rug': 'rug', 'doormat': 'doormat'}
+PAD = 2  # clear pixels kept round a turned sprite, for the ink line
+
+
+def facings() -> None:
+    """Each piece of furniture facing east, north and west (the plain file is the south view), and facings.json: the size of every one."""
+    props = ROOT / 'assets' / 'props'
+    sizes: dict = {}
+    for name in TURNED:
+        sizes[name] = {}
+        for d in 'enw':
+            im = Image.open(SRC / 'facing' / f'{name}-{d}.png').convert('RGBA')
+            x0, y0, x1, y1 = im.getbbox()
+            out = Image.new('RGBA', (x1 - x0 + 2 * PAD, y1 - y0 + 2 * PAD), (0, 0, 0, 0))
+            out.paste(im.crop((x0, y0, x1, y1)), (PAD, PAD))
+            out.save(props / f'{name}-{d}.png')
+            sizes[name][d] = {'w': out.width, 'h': out.height, 'footY': out.height - PAD}
+    for name in FLAT:
+        im = Image.open(props / f'{name}.png').convert('RGBA')
+        sizes[name] = {}
+        for d, turn in (('e', Image.Transpose.ROTATE_270), ('n', Image.Transpose.ROTATE_180), ('w', Image.Transpose.ROTATE_90)):
+            out = im.transpose(turn)
+            out.save(props / f'{name}-{d}.png')
+            sizes[name][d] = {'w': out.width, 'h': out.height, 'footY': 0}
+    (props / 'facings.json').write_text(json.dumps(sizes, indent=1) + '\n')
+
+
 def broken_bench() -> None:
     """The bench before it is mended, made from the mended one so both stand the same way: bottles gone, a split top, dust and a cobweb."""
     im = Image.open(ROOT / 'assets' / 'props' / 'bench.png').convert('RGBA')
@@ -414,6 +444,7 @@ if __name__ == '__main__':
     window()
     furnishings()
     broken_bench()
+    facings()
     consume()
     effects()
     print('wrote the plank atlas, the tower room, its window and furnishings, the consume clip and seven effect sheets')
