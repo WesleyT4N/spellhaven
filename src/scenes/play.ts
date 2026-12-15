@@ -70,12 +70,16 @@ import { drawFx, fxFromEvents } from './worldFx';
 import { hdFor, HdView, nightOf } from './hdView';
 import { HINGE, MODELS, modelFor, type V } from './hdModels';
 import { shapeOf } from './shapes';
+import { WINDOWS } from '../game/areas/tower';
 
 /** How many steps the screen takes to come up from black after walking into another area. */
 const FADE_STEPS = 24;
 
 /** How much of the screen's height the rune row and the hotbar take at the bottom. */
 const BOTTOM_BARS = 80;
+
+/** How much closer the HD stage's camera comes inside a room, at most: less on a narrow screen, so the walls stay in view. */
+const ROOM_ZOOM = 1.5;
 
 export class PlayScene implements Scene {
   world: World;
@@ -423,10 +427,13 @@ export class PlayScene implements Scene {
     const world = this.world, area = areaHere(world), shots = world.spells.shots, kick = this.feel.offset(), v = this.hdView;
     const ground = this.ground.of(area);
     if (!ground) return false;
-    const cam = { x: flat.x - kick.x, y: flat.y - kick.y }, minutes = world.time.minutes, night = isIndoors(world.mage.area) ? 0.6 : nightOf(minutes);
+    const indoors = isIndoors(world.mage.area), zoom = indoors && !look ? Math.max(1, Math.min(ROOM_ZOOM, view.w / (areaW(area) + 40))) : 1;
+    // a room is small: the camera comes in so it fills the screen, and follows him up and down it
+    const vw = view.w / zoom, vh = H / zoom, who = this.cut ?? world.mage;
+    const near = zoom === 1 ? flat : { x: Math.round((areaW(area) - vw) / 2), y: Math.round(Math.max(-8, Math.min(areaH(area) - vh + BOTTOM_BARS / zoom, who.y - vh * 0.5))) };
+    const cam = { x: near.x - kick.x, y: near.y - kick.y }, minutes = world.time.minutes, night = isIndoors(world.mage.area) ? 0.6 : nightOf(minutes);
     const focus = look ?? this.cut ?? world.mage;
-    const indoors = isIndoors(world.mage.area);
-    v.begin(area, cam, ground, minutes, world.step, { x: focus.x, y: focus.y }, indoors);
+    v.begin(area, cam, ground, minutes, world.step, { x: focus.x, y: focus.y }, indoors, zoom);
     const r = v.covered;
     v.lit(g => {
       this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, world.step);
@@ -506,6 +513,16 @@ export class PlayScene implements Scene {
     }
     // where it meets the ground: dark under the whole footprint of something big, a soft oval under something small
     // what plays over a prop of the tower's room: the sky in the windows on the back wall, the fire in the fireplace
+    if (p.id === ROOM_PROP) {
+      // a room is lit by what is in it: daylight (or the moon) falls in a pool under each window
+      const dusk = nightOf(world.time.minutes), day = 1 - dusk;
+      for (const w of WINDOWS) v.light(w.x + 16, 104, 26, 96, 0.75 * day + 0.16 * dusk, 0.7 * day + 0.2 * dusk, 0.56 * day + 0.36 * dusk);
+    } else if (p.id === 'fireplace') {
+      // and by the fire, which carries the room after dark
+      const k = (0.75 + 0.5 * nightOf(world.time.minutes)) * (1 + 0.08 * Math.sin(world.step * 0.31) + 0.05 * Math.sin(world.step * 0.83));
+      v.light(p.x, p.y + 16, 16, 170, 1.5 * k, 0.78 * k, 0.3 * k);
+      v.halo(p.x, p.y + 2, 18, 24, 0.7 * k, 0.32 * k, 0.1 * k);
+    }
     if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
     else if (p.id === 'fireplace') v.drawn({ x: Math.round(p.x) - 40, y: Math.round(p.y) - 80, w: 80, h: 84 }, p.y + 0.6, g => drawOnProp(g, world, p), { glow: 1 });
     if (kind !== 'flat' && kind !== 'decal' && p.solid && !up) {

@@ -91,7 +91,7 @@ The standard steps for new art, so it fits the HD-2D look (the world on a lit 3D
    | --- | --- | --- |
    | `card` | Thin or small things: a lamp post, a sign, a potted plant | An upright picture that throws its shadow |
    | `flat` | Whatever lies on the ground: a rug, a plot, cabbages | Laid on the ground, no shadow |
-   | `box` | Furniture, or anything with a plain top and front | A box fitted to the sprite. `depth` is how many rows at the top of the sprite are its top face; the rows below it are its front. `side` is the same for the east and west views of furniture |
+   | `box` | Furniture, or anything with a plain top and front | A box fitted to the sprite. `depth` is how many rows at the top of the sprite are its top face; the rows below it are its front. `side` is the same for the east and west views of furniture. Facing south it can say more: `back` is how many rows above the top stand upright at its far edge (a headboard, a chair's back, the bottles on a table), `sides: true` gives a solid piece side walls, and `legs: true` shows a table's far legs |
    | `model` | A building, or anything whose faces are not a plain top and front | A model made by hand in `src/scenes/hdModels.ts` (`MODELS`), fitted to the sprite's drawn lines: each corner the sprite draws stands where it lands on its own pixel, and only the depths are chosen |
    | `decal` | A picture laid over another prop: a window on a wall, runes on a door | Upright, no shadow |
 

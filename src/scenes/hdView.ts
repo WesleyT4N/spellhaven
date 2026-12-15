@@ -92,14 +92,16 @@ export class HdView {
   private area: Area | null = null; private groundPic: HTMLCanvasElement | null = null;
   private backdrop: Array<{ path: string; x: number; y: number; footX: number; footY: number }> = [];
   private lean = 0; private reach = 0.3; private shadowK = 1;
-  private time = 0; private focus = { x: 0, y: 0 }; private indoors = false;
+  private time = 0; private focus = { x: 0, y: 0 }; private indoors = false; private zoom = 1;
 
   private get stage(): Diorama { return hd.stage!; }
 
-  /** Start a frame. `cam` is the flat game's camera corner; `ground` is the picture of the area's whole ground. */
-  begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }, indoors = false): void {
+  /** Start a frame. `cam` is the camera's top-left corner on the map; with `zoom` the stage shows 1/zoom of the flat game's view from there, drawn that much bigger; `ground` is the picture of the area's whole ground. */
+  begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }, indoors = false, zoom = 1): void {
     const st = this.stage;
-    st.begin({ x: cam.x, y: cam.y, viewW: view.w, viewH: H });
+    const vw = view.w / zoom, vh = H / zoom;
+    this.zoom = zoom;
+    st.begin({ x: cam.x, y: cam.y, viewW: vw, viewH: vh });
     this.time = step / 60; this.focus = focus;
     if (area !== this.area || ground !== this.groundPic) {
       this.area = area; this.groundPic = ground;
@@ -110,9 +112,9 @@ export class HdView {
       this.backdrop = indoors ? [] : makeBackdrop(area);
     }
     // the part of the map the screen can see: worked out once for each shape of screen, then it moves with the camera
-    const key = `${view.w}`;
+    const key = `${view.w} ${zoom}`;
     if (key !== this.rectFor) {
-      const pts = [[0, 0], [view.w, 0], [0, H], [view.w, H]].map(([x, y]) => st.ground(x, y) ?? { x: cam.x, y: cam.y });
+      const pts = [[0, 0], [vw, 0], [0, vh], [vw, vh]].map(([x, y]) => st.ground(x, y) ?? { x: cam.x, y: cam.y });
       const x0 = Math.floor(Math.min(...pts.map(p => p.x))) - 24, x1 = Math.ceil(Math.max(...pts.map(p => p.x))) + 24;
       const y0 = Math.floor(Math.min(...pts.map(p => p.y))) - 40, y1 = Math.ceil(Math.max(...pts.map(p => p.y))) + 24;
       this.rectOff = { x: x0 - cam.x, y: y0 - cam.y };
@@ -284,12 +286,12 @@ export class HdView {
   halo(x: number, y: number, h: number, size: number, r: number, g: number, b: number): void { this.stage.glow(x, y, h, size, r, g, b); }
 
   /** Where a point of the flat world lands on the screen, in game pixels: for text written over the world. */
-  at = (x: number, y: number): { x: number; y: number } => this.stage.project(x, y + FRONT_LIFT, FRONT_LIFT);
+  at = (x: number, y: number): { x: number; y: number } => { const p = this.stage.project(x, y + FRONT_LIFT, FRONT_LIFT); return { x: p.x * this.zoom, y: p.y * this.zoom }; };
 
   /** Finish the frame: the air's dust or fireflies, the look for the hour, and the stage draws. */
   end(minutes: number, cam: { x: number; y: number }): void {
     const st = this.stage, night = this.indoors ? 0 : nightOf(minutes), day = this.indoors ? 0.5 : 1 - night, t = this.time;
-    const mx = cam.x + view.w / 2, my = cam.y + H / 2;
+    const mx = cam.x + view.w / this.zoom / 2, my = cam.y + H / this.zoom / 2;
     // motes of dust by day, fireflies by night: each keeps its own place in the world and drifts round it
     const BW = 760, BH = 560;
     for (let i = 0; i < 46; i++) {
@@ -316,9 +318,9 @@ export class HdView {
     // a room: warm lamplight that dims a little after dark, nothing beyond its walls, no shafts
     const dark = nightOf(minutes);
     const look: DioramaLook = this.indoors ? {
-      ambient: [1.0 - dark * 0.3, 0.95 - dark * 0.33, 0.88 - dark * 0.28], fog: [0.03, 0.02, 0.05],
+      ambient: [0.7 - dark * 0.22, 0.64 - dark * 0.24, 0.62 - dark * 0.18], fog: [0.03, 0.02, 0.05],
       shadowTint: [0.5, 0.48, 0.74], shadowAlpha: this.shadowK, lean: this.lean, reach: this.reach,
-      shaft: [1, 0.85, 0.6, 0], bloom: 0.5, dofRange: 150, dofFall: 320, vignette: 0.42, void: true,
+      shaft: [1, 0.85, 0.6, 0], bloom: 0.6, dofRange: 150, dofFall: 320, vignette: 0.55, void: true,
     } : {
       ambient: rgb(sky, 1.03),
       fog: [sky[0] / 255 * 0.66, sky[1] / 255 * 0.8, sky[2] / 255 * 0.84],

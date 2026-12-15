@@ -466,12 +466,20 @@ function pineStump(): Model { const k = new Kit(8, 10); k.drum(6, 2, 0, 0, 7, 6)
 function bush(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 8, 4, 0.6); return k.m; }
 function rock(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 6, 4); return k.m; }
 
-/** The tower's room: its plank floor lying flat and its back wall standing up behind it, 64 pixels high, as the picture draws them. The foot line is the top of the picture. */
+/** The tower's room: its plank floor lying flat and its back wall standing up behind it, 64 pixels high, as the picture draws them, and a wall down each side. The foot line is the top of the picture. */
 function room(): Model {
   const k = new Kit(144, 0);
   k.face([0, 64, -64], [288, 64, -64], [0, 288, -288], [288, 288, -288]);
-  k.m.faces[0].flat = true;
   k.wall(0, 0, 288, 64, -64);
+  // the side walls stand too, wearing the back wall's stone: seen from inside, they close the room in
+  const stone = T(36, 4, 56, 56), cap = T(40, 6, 24, 10), W = 112, T0 = 14;
+  k.tiled([-W, -64, 64], [-W, -264, 64], [-W, -64, 0], [-W, -264, 0], stone, 0.78);
+  k.tiled([W, -264, 64], [W, -64, 64], [W, -264, 0], [W, -64, 0], stone, 0.86);
+  // the walls are thick, and the room is cut open from above: their tops show, dark, all the way round
+  k.tiled([-W - T0, -64 + T0, 64], [W + T0, -64 + T0, 64], [-W - T0, -64, 64], [W + T0, -64, 64], cap, 0.42);
+  k.tiled([-W - T0, -64, 64], [-W, -64, 64], [-W - T0, -264, 64], [-W, -264, 64], cap, 0.42);
+  k.tiled([W, -64, 64], [W + T0, -64, 64], [W, -264, 64], [W + T0, -264, 64], cap, 0.42);
+  for (const f of k.m.faces) f.flat = true; // a room throws no shadow on its own floor
   return k.m;
 }
 
@@ -510,13 +518,21 @@ const SHAPES: Readonly<Record<string, Model[]>> = {
   'props/pine.png': [MODELS['props/pine.png'], pine(1), pine(2), pine(3)],
 };
 const BOXES = new Map<string, Model>();
-/** A box fitted to a sprite w by h with its foot at (fx, fy): the top `depth` rows are its top, laid level; the rest is its front. Rows under the foot line lie on the ground. */
-function boxOf(w: number, h: number, fx: number, fy: number, depth: number): Model {
-  const key = `${w} ${h} ${fx} ${fy} ${depth}`, had = BOXES.get(key);
+/**
+ * A piece of furniture fitted to a sprite w by h with its foot at (fx, fy), `depth` pixels deep. Read from the top
+ * of the sprite down: `back` rows stand upright at its far edge (a headboard, a chair's back, what stands on a
+ * table), the next `depth` rows are its top, laid level, and the rest is its front. With `sides` the front's edges
+ * are carried round as side walls (a solid thing: a bed, a bookshelf); with `legs` the front is seen again at the
+ * far edge, darker (a table's far legs). Rows under the foot line lie on the ground.
+ */
+function boxOf(w: number, h: number, fx: number, fy: number, depth: number, back = 0, sides = false, legs = false): Model {
+  const key = `${w} ${h} ${fx} ${fy} ${depth} ${back} ${sides} ${legs}`, had = BOXES.get(key);
   if (had) return had;
-  const k = new Kit(fx, fy), lid = Math.max(1, Math.min(depth, fy - 4));
-  // no side walls: furniture is rarely a plain block (legs, arms, gaps), and a strip of it carried round the corner shows as a ragged edge
-  k.wall(0, lid, w, fy, 0).flat(0, 0, w, lid, 0);
+  const k = new Kit(fx, fy), lid = Math.max(1, Math.min(depth, fy - back - 4)), top = back + lid, tall = fy - top;
+  if (legs) k.quad([-fx, lid, tall], [w - fx, lid, tall], [-fx, lid, 0], [w - fx, lid, 0], T(0, top, w, tall), 0.6);
+  if (back) k.wall(0, 0, w, back, lid);
+  k.flat(0, back, w, top, 0).wall(0, top, w, fy, 0);
+  if (sides) { const strip = Math.min(5, w / 3); k.wrap(-1, 1, top, fy, 0, lid, 2, 2 + strip).wrap(1, w - 1, top, fy, 0, lid, w - 2, w - 2 - strip); }
   if (h > fy) k.flat(0, fy, w, h, fy - h);
   BOXES.set(key, k.m);
   return k.m;
@@ -528,7 +544,12 @@ function boxOf(w: number, h: number, fx: number, fy: number, depth: number): Mod
  */
 export function modelFor(path: string, id: string, size?: { w: number; h: number; foot: { x: number; y: number } }): Model | undefined {
   const kind = shapeOf(path).shape;
-  if (kind === 'box') return size ? boxOf(size.w, size.h, size.foot.x, size.foot.y, depthOf(path)) : undefined;
+  if (kind === 'box') {
+    if (!size) return undefined;
+    // what a piece shows facing south (its back, its sides, its far legs) is not where the sprite draws it once it is turned: turned, it is a plain top and front
+    const e = shapeOf(path), south = !/-(e|n|w)\.png$/.test(path);
+    return boxOf(size.w, size.h, size.foot.x, size.foot.y, depthOf(path), south ? e.back : 0, south && e.sides, south && e.legs);
+  }
   if (kind !== 'model') return undefined;
   const shapes = SHAPES[path];
   if (!shapes) return MODELS[path];

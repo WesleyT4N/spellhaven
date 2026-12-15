@@ -4,7 +4,10 @@
 //   flat   it lies on the ground (a rug, a garden plot) and throws no shadow
 //   card   it stands as an upright picture (a lamp post, a sign, a potted plant): right for thin and small things
 //   box    it has real depth: the stage builds a box fitted to the sprite, `depth` pixels deep (`side` when the
-//          furniture is turned east or west). The sprite's top `depth` rows are its top, the rest its front
+//          furniture is turned east or west). The sprite's top `depth` rows are its top, the rest its front.
+//          Facing south it can say more: `back` rows above the top stand upright at its far edge (a headboard,
+//          a chair's back, the bottles on a table), `sides` gives a solid thing side walls, `legs` shows a
+//          table's far legs
 //   model  it has a model made by hand in hdModels.ts (buildings, trees, the well)
 //   decal  a picture laid over another prop (a window on a wall, runes on a door): upright, no shadow
 //
@@ -13,7 +16,7 @@
 import SHAPES from '../../assets/props/shapes.json';
 
 export type ShapeKind = 'flat' | 'card' | 'box' | 'model' | 'decal';
-export interface Shape { shape: ShapeKind; depth?: number; side?: number }
+export interface Shape { shape: ShapeKind; depth?: number; side?: number; back?: number; sides?: boolean; legs?: boolean }
 
 const ALL = SHAPES as Record<string, Shape>;
 const TURNED = /-(e|n|w)$/;
