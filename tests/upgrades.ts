@@ -18,7 +18,7 @@ import { OrdersOverlay } from '../src/scenes/overlays/orders';
 import { useHint } from '../src/game/useHint';
 import { throwsShadow } from '../src/scenes/shadows';
 
-const AT_BOOK = 'calm; tp 37.6 10.9; face n';
+const AT_BOOK = 'calm; tp 33.7 10.9; face n';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script = ''): World => { const w = newWorld(4); play(w, `${AT_BOOK}; ${script}`); return w; };
 const pay = (id: string): string => { const r = upgradeRow(id)!; return `gold ${r.gold}; ${r.items.map(i => `give ${i.item} ${i.count}`).join('; ')}`; };
