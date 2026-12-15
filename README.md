@@ -36,7 +36,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run title` | Rebuild the title screen logo, sparkles and smoke in `assets/ui/title/` (needs Python with Pillow) |
 | `npm run requestart` | Rebuild the request props' looks, five item icons and the requests menu button from `art-src/requests/` (needs Python with Pillow) |
 | `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` (needs Python with Pillow) |
-| `npm run babble`, `npm run whoosh`, `npm run clink` | Rebuild the villagers' babble syllables in `assets/audio/sfx/voice/`, the dodge whoosh, and the Shell Crab's two sounds (a hit knocking on its shell and its pincers snapping) (need Python with numpy, and ffmpeg) |
+| `npm run babble`, `npm run whoosh`, `npm run clink`, `npm run attacksfx` | Rebuild the villagers' babble syllables in `assets/audio/sfx/voice/`, the dodge whoosh, the Shell Crab's two sounds (a hit knocking on its shell and its pincers snapping), and the forest monsters' attack sounds (need Python with numpy, and ffmpeg) |
 | `npm run touchart` | Redraw the touch screen's use and clear buttons and the clear key hint (needs Python with Pillow) |
 | `npm run lockart` | Redraw the aim lock's ring, touch buttons and key hint (needs Python with Pillow) |
 | `npm run signs` | Redraw the building signs in `assets/props/` (needs Python with Pillow) |

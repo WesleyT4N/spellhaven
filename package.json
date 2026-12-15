@@ -21,6 +21,7 @@
     "babble": "python3 scripts/babble.py",
     "whoosh": "python3 scripts/whoosh.py",
     "clink": "python3 scripts/clink.py",
+    "attacksfx": "python3 scripts/attacksfx.py",
     "lockart": "python3 scripts/lockart.py",
     "touchart": "python3 scripts/touchart.py",
     "signs": "python3 scripts/signs.py",

@@ -34,6 +34,10 @@ export const MUSIC: Record<MusicName, MusicRow> = musicTable;
 const CAST_SOUND: Record<Tag, SoundName> = {
   fire: 'spell-fire', water: 'spell-water', earth: 'spell-earth', wind: 'spell-wind', heal: 'spell-heal', force: 'spell-wind',
 };
+/** What each monster's attack sounds like as it strikes, by its row in data/monsters.ts. */
+const STRIKE_SOUND: Record<string, SoundName> = {
+  'bramble-imp': 'imp-lunge', 'capling': 'capling-spit', 'lantern-shade': 'shade-slam', 'shell-crab': 'crab-snap',
+};
 const tagOf = (spell: string): Tag | undefined => SPELLS.find(s => s.id === spell)?.effects[0]?.tag;
 
 /** The sounds one step's events call for, in order, each at most once. */
@@ -50,7 +54,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'shot-burst': out.add(tagOf(e.spell) === 'fire' ? 'impact-fire' : 'hit'); break;
       case 'actor-hurt': out.add(e.actor === 'mage' ? 'mage-hurt' : 'hit'); break;
       case 'hit-blocked': out.add('shell-block'); break;
-      case 'monster-strike': if (e.row === 'shell-crab') out.add('crab-snap'); break; // the only monster with an attack sound of its own so far
+      case 'monster-strike': { const snd = STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
       case 'interact': out.add('interact'); break;
       case 'area-changed': out.add('area-change'); break;
