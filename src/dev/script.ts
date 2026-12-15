@@ -24,7 +24,7 @@
 //   take <request>       take a request, as choosing its note on the board does (a press, like a key)
 //   hold <slot|item>     take a hotbar slot in hand (1 to 6), or the slot holding an item (staff, trap ...)
 //   next / last          step along the hotbar, as the X and Z keys do
-//   bar <item>           put food or a potion on the hotbar, or take it off
+//   bar <item> [slot]    put food or a potion on the hotbar, or take it off; with a slot (1 to 6), put any item that can be held in that slot
 //   make <ward>          make a defense from its materials (trap, ward or barrier), as the bag's Craft tab does
 //   place <ward>         set a defense from the pack down in front of the mage, as holding it and pressing cast does
 //   lift                 take back the nearest placed defense
@@ -152,7 +152,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'hold') { if (/^\d+$/.test(a ?? '')) press({ hold: num(a, line) - 1 }); else ops.push({ kind: 'edit', run: w => { const i = w.bag.bar.indexOf(a ?? ''); if (i < 0) throw new Error(`"${line}": ${a} is not on the hotbar`); w.bag.held = i; } }); }
     else if (cmd === 'next') press({ cycle: 1 });
     else if (cmd === 'last') press({ cycle: -1 });
-    else if (cmd === 'bar') press({ act: { kind: 'bar', item: a ?? '' } });
+    else if (cmd === 'bar') press({ act: { kind: 'bar', item: a ?? '', ...(b !== undefined ? { slot: num(b, line) - 1 } : {}) } });
     else if (cmd === 'make') press({ act: { kind: 'make', ward: a ?? '' } });
     else if (cmd === 'place') press({ act: { kind: 'place', ward: a ?? '' } });
     else if (cmd === 'lift') press({ act: { kind: 'lift' } });

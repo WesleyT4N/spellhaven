@@ -46,8 +46,8 @@ export type Act =
   | { kind: 'collect' }
   | { kind: 'use'; item: string }
   | { kind: 'quick'; slot: number; item: string }
-  // put an item on the hotbar, or take it off if it is there
-  | { kind: 'bar'; item: string }
+  // put an item on the hotbar, or take it off if it is there; with a slot, put it in that slot (hotbar.ts, placeOnBar)
+  | { kind: 'bar'; item: string; slot?: number }
   // defense night (stream I): make a defense from its materials, set one down in front of the mage, or take back the nearest one
   | { kind: 'make'; ward: string }
   | { kind: 'place'; ward: string }
