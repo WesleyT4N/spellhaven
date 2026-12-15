@@ -96,7 +96,7 @@ flowchart LR
 
 ## The entries
 
-The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` and `tobin`. Requests are `wick-lantern`, `wick-cat`, `maren-hearth`, `maren-tree`, `tobin-plots`, `tobin-beetles`, `isolde-forge`, `isolde-thorns`, `fen-wound` and `fen-wards`. Beats are `arrive`, `name`, `follow-maren`, `meet`, `lantern`, `follow-wick`, `tower`, `home`, `board`, `fen-rune`, `fen-warning`, `forest`, `gather`, `craft`, `place`, `ready`, `bench` and `brew`. `place` and `ready` come round with each defense night, every third day; each has one entry, filed under its first day (day 4). `npm run script:list` prints every entry with its note and its lines.
+The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` and `tobin`. Requests are `wick-lantern`, `wick-cat`, `maren-hearth`, `maren-tree`, `tobin-plots`, `tobin-beetles`, `isolde-forge`, `isolde-thorns`, `fen-wound` and `fen-wards`. Beats are `arrive`, `name`, `follow-maren`, `meet`, `lantern`, `follow-wick`, `tower`, `home`, `board`, `fen-warning`, `forest`, `gather`, `craft`, `place`, `ready`, `bench` and `brew`. `place` and `ready` come round with each defense night, every third day; each has one entry, filed under its first day (day 4). `npm run script:list` prints every entry with its note and its lines.
 
 "Characters" counts a line as the game shows it, with `{town}` as a 14-letter name.
 
@@ -105,7 +105,7 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `card.opening`, `card.home` | A page over a dark screen: as a new game starts, and the first time the mage steps into the tower | 1 to 4 | 110 | none |
 | `card.omen-first`, `card.omen` | A page over the darkened tower room as the mage wakes on the day of a defense night, read after the day's summary: the first night (day 4), and every later one (day 7, 10 and so on) | 1 to 4 | 110 | none |
 | `card.scout-first`, `card.scout`, `card.dusk-first`, `card.dusk` | The lines under a short cutscene at the east gate on the day of a defense night, one at a time: the scouts, the first time the mage walks into town that day; dusk, as the inn's bell rings at 6 PM. The `-first` ones are for the first night | 1 to 4 | 110 | none |
-| `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenRune`, `.fenWarning` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}` |
+| `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenWarning` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}` |
 | `beat.<id>.goal` | The goal at the top of the screen while it is the thing to do | 1 | 40 | `{n}`, `{of}` in `beat.meet.goal` only |
 | `beat.<id>.hint` | A smaller line under the goal: how to do it. May be empty | 0 or 1 | 44 | keys |
 | `beat.<id>.touch` | Shown in place of the hint on a phone or tablet. May be empty: the hint is then reused if it names no key | 0 or 1 | 44 | none |

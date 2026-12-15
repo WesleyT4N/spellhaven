@@ -4,21 +4,21 @@
 // The story is a string of beats. One beat is current at a time (world.story.beat); it shows as a line at the top
 // of the screen and a marker over what it points at, and it ends when the thing it asks for happens. Beats never
 // lock anything: every one can be ignored, and a night clears whatever is left of the day's. Three things here do
-// change the game: the mage starts a new game with two runes and is given the third by Old Fen on day 2, he names
+// change the game: the mage starts a new game with one rune slot (the second is earned with XP, see runes.ts), he names
 // the town, and during the arrival two villagers walk ahead of him (Maren to the square, Wick to the tower's lane).
 //
 // Only a world started with newGame (world.ts) is guided. A plain newWorld has no story: the town is already
-// named, all three starting runes are known and nothing below runs. Tests and the dev tools use that.
+// named, both rune slots are open and nothing below runs. Tests and the dev tools use that.
 import { alive, dirOf, setState, type Actor, type Dir } from './actors';
 import { canStand } from './area';
 import { AREAS, areaOf } from './areas';
 import { STEP_HZ } from './clock';
-import { RUNES } from './data/runes';
-import { AGAIN, ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, NAME_MIN, PATHS, THIRD_RUNE, type Aim } from './data/story';
+import { SECOND_SLOT } from './data/runes';
+import { AGAIN, ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, NAME_MIN, PATHS, type Aim } from './data/story';
 import { VILLAGERS, villagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
 import { IDLE, type Intent } from './intent';
-import { grant, unlocked } from './progress';
+import { unlocked } from './progress';
 import { fill, withTown } from './script';
 import { villagerActor, villagerAlive } from './villagers';
 import type { World } from './world';
@@ -75,13 +75,13 @@ export function cleanName(raw: string): string | null {
 }
 
 /**
- * Turn a fresh World into the start of a new game: noon on day 1, the mage at the bottom of the south road with two
- * runes, and Maren waiting for him a little way up it. Called by newGame.
+ * Turn a fresh World into the start of a new game: noon on day 1, the mage at the bottom of the south road with one
+ * rune slot, and Maren waiting for him a little way up it. Called by newGame.
  */
 export function beginStory(world: World): void {
   const s = world.story, m = world.mage;
   Object.assign(s, newStory(), { guided: true, beat: 'arrive', named: false, walkIn: ARRIVE_STEPS, day: world.time.day });
-  world.progress.unlocks = world.progress.unlocks.filter(u => u !== THIRD_RUNE);
+  world.progress.unlocks = world.progress.unlocks.filter(u => u !== SECOND_SLOT);
   world.time.minutes = ARRIVE_MINUTES;
   m.area = 'town'; m.x = ARRIVE_AT.x; m.y = ARRIVE_AT.y; m.dir = 'north';
   s.lead = { path: 'welcome', next: 0, go: false, back: false };
@@ -128,7 +128,6 @@ function say(world: World, events: GameEvent[], villager: string, key: keyof typ
 
 /** Is there nothing left for this beat to ask for, before it has even begun? Such a beat is passed over. */
 function moot(world: World, beat: string): boolean {
-  if (beat === 'fen-rune') return unlocked(world, THIRD_RUNE) || !villagerAlive(world, 'fen');
   if (beat === 'fen-warning') return !villagerAlive(world, 'fen');
   if (beat === 'bench') return unlocked(world, 'brewing');
   if (beat === 'brew') return world.tower.brew !== null;
@@ -260,14 +259,6 @@ export function storyTalk(world: World, events: GameEvent[], villager: string): 
   const s = world.story;
   if (!s.guided) return null;
   if (s.beat === 'arrive' && villager === 'maren') { setBeat(world, events, 'name'); return pages(world, 'welcome'); }
-  // Old Fen hands over the third rune on day 2, or whenever the mage first comes by after that
-  if (villager === 'fen' && world.time.day >= 2 && !unlocked(world, THIRD_RUNE)) {
-    grant(world, events, { unlock: THIRD_RUNE });
-    const rune = RUNES.find(r => r.unlock === THIRD_RUNE);
-    if (rune) events.push({ type: 'rune-unlocked', rune: rune.id });
-    finish(world, events, 'fen-rune');
-    return pages(world, 'fenRune');
-  }
   if (s.beat === 'fen-warning' && villager === 'fen') { finish(world, events, 'fen-warning'); return pages(world, 'fenWarning'); }
   return null;
 }

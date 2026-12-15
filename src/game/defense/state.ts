@@ -18,8 +18,6 @@ export const DEFENSES_UNLOCK = 'defenses';
 export const DEFENSE = {
   /** Placeholder: the defenses unlock on day 3, the day before the first night, when Old Fen gives his warning. */
   unlockDay: 3,
-  /** Decided: the fourth rune is his on day 5. That is now the morning after the first night. */
-  runeDay: 5,
   /**
    * The inn's bell rings and the villagers walk to the inn (as evening starts); the night begins (as the clock's night does); the monsters
    * give up (20 minutes before 1 AM). Written out because time.ts and this file import each other; tests/defense.ts checks them against time.ts.

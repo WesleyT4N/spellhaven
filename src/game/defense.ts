@@ -20,7 +20,6 @@
 import { alive } from './actors';
 import { heldItem } from './bag';
 import { itemRow } from './data/items';
-import { RUNES } from './data/runes';
 import { wardRow } from './data/wards';
 import { landEffect } from './effects';
 import type { GameEvent } from './events';
@@ -44,7 +43,6 @@ export {
 export function stepDefense(world: World, intent: Intent, events: GameEvent[]): void {
   const d = world.defense, t = world.time;
   if (t.day >= DEFENSE.unlockDay && !unlocked(world, DEFENSES_UNLOCK)) unlock(world, events);
-  if (t.day >= DEFENSE.runeDay) wakeRunes(world, events);
   const act = intent.act;
   if (act?.kind === 'make') make(world, events, act.ward);
   else if (act?.kind === 'place') place(world, events, act.ward);
@@ -63,19 +61,10 @@ export function stepDefense(world: World, intent: Intent, events: GameEvent[]): 
   d.wasDown = isDown(world);
 }
 
-/** Day 5: the defenses can be placed, and the fourth rune wakes if XP has not woken it already (decided: both come on day 5). */
+/** Day 5: the defenses can be placed. */
 function unlock(world: World, events: GameEvent[]): void {
   grant(world, events, { unlock: DEFENSES_UNLOCK });
   events.push({ type: 'defenses-unlocked' });
-}
-
-/** The morning after the first night, whatever runes he still lacks wake for him (the fourth, and the third if Old Fen never handed it over). */
-function wakeRunes(world: World, events: GameEvent[]): void {
-  for (const rune of RUNES) {
-    if (!rune.unlock || unlocked(world, rune.unlock)) continue;
-    grant(world, events, { unlock: rune.unlock });
-    events.push({ type: 'rune-unlocked', rune: rune.id });
-  }
 }
 
 /**

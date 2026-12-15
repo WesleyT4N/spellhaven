@@ -17,8 +17,6 @@ import { isDown } from '../src/game/hitFeel';
 import { IDLE } from '../src/game/intent';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { unlocked } from '../src/game/progress';
-import { runeKnown } from '../src/game/runes';
-import { RUNES } from '../src/game/data/runes';
 import { loadSave, saveText } from '../src/game/save';
 import { canRest, DAY_END, EVENING_START, HOME_AREA, NIGHT_START } from '../src/game/time';
 import { hearts, villagerAlive } from '../src/game/villagers';
@@ -71,24 +69,21 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
       assert.ok(DEFENSE.start + row.at < DEFENSE.end - 30, 'every group arrives with time left to fight it');
     }
     assert.deepEqual([...new Set(rows.map(r => r.wave))], Array.from({ length: waveCount(day) }, (_, i) => i + 1));
-    for (const m of MONSTERS) assert.ok(rows.some(r => r.monster === m.id), `${m.name} comes on the night of day ${day}`);
+    // every monster of the forest comes on each night; the beach's Shell Crab keeps to the beach
+    for (const m of MONSTERS) assert.equal(rows.some(r => r.monster === m.id), !m.shell, `${m.name} on the night of day ${day}`);
   }
   const count = (rows: typeof WAVES): number => rows.reduce((n, r) => n + r.count, 0);
   assert.ok(count(FIRST_NIGHT) < count(WAVES) / 2, 'the first night is much the smaller');
 }
 
-// ---- unlocking: day 3 (the day before the first night) opens the defenses; the fourth rune wakes on day 5
+// ---- unlocking: day 3 (the day before the first night) opens the defenses
 {
   const w = fresh('calm; day 1; give thorn 5; give firewood 5; wait 2');
   assert.ok(w.time.day === 2 && !unlocked(w, DEFENSES_UNLOCK));
   assert.deepEqual(refusals(play(w, `${ON_SQUARE}; place trap`)), ['place:locked']);
   let events = play(w, 'day 1; wait 1');
   assert.ok(unlocked(w, DEFENSES_UNLOCK) && eventsOf(events, 'defenses-unlocked').length === 1);
-  assert.ok(!RUNES.every(r => runeKnown(w, r)), 'the fourth rune is still dark');
   assert.equal(eventsOf(play(w, 'wait 5'), 'defenses-unlocked').length, 0, 'once');
-  events = play(w, 'day 2; wait 1');
-  assert.equal(w.time.day, DEFENSE.runeDay);
-  assert.ok(RUNES.every(r => runeKnown(w, r)) && eventsOf(events, 'rune-unlocked').length === 1, 'the fourth rune wakes on day 5');
 }
 
 // ---- placing: it costs its materials, goes down in front of the mage, and the rules can say no

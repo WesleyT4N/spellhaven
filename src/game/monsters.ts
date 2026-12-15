@@ -4,9 +4,10 @@
 //                                   \-> stagger (a hard enough hit breaks the wind-up) -> approach
 //
 // The wind-up is the warning: the monster stops, and where its hit will land is fixed when the wind-up starts, so
-// the mage can step out of it or risk finishing a cast. Three behaviors make the three monsters (data/monsters.ts):
+// the mage can step out of it or risk finishing a cast. Three behaviors make the monsters (data/monsters.ts):
 // the chaser lunges, the spitter lobs a glob at a spot, the brute slams the ground in front of it. Every hit goes
-// through landEffect, the same as a spell. What a monster is thinking (its Brain) is kept beside the actor, by id.
+// through landEffect, the same as a spell. A monster with a shell (the beach's crab) is a chaser that cannot be hurt
+// until its wind-up starts: effects.ts (`shelled`) turns hits away while it is tucked in. What a monster is thinking (its Brain) is kept beside the actor, by id.
 import { alive, DIRS, newActor, setState, type Actor, type Team } from './actors';
 import { moveActor } from './area';
 import { AREAS } from './areas';
@@ -221,6 +222,15 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
       events.push({ type: 'monster-noticed', actor: a.id, row: a.row, x: a.x, y: a.y });
     }
     if (h.tier >= row.poise) setState(a, 'stagger');
+  }
+  // a hit that bounced off a shell hurt nothing, but it still tells the monster who threw it
+  for (const e of events) {
+    if (e.type !== 'hit-blocked') continue;
+    const a = monsters.find(o => o.id === e.actor), b = a && s.brains[a.id];
+    if (!a || !b || b.target || s.calm || !actorsHere(world).some(o => o.id === e.source && alive(o) && o.team !== a.team)) continue;
+    b.target = e.source;
+    if (a.state === 'idle') setState(a, 'notice');
+    events.push({ type: 'monster-noticed', actor: a.id, row: a.row, x: a.x, y: a.y });
   }
 }
 

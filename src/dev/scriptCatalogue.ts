@@ -34,7 +34,6 @@ const STORY: Record<keyof typeof LINES, { who: string; group: string; label: str
   square: { who: 'maren', group: 'The arrival', label: 'Maren in the square', note: 'When she and the mage reach the square.' },
   wickLeads: { who: 'wick', group: 'The arrival', label: 'Wick offers to lead', note: 'Added after his thanks for the lantern. He then runs ahead up the lane.' },
   lane: { who: 'wick', group: 'The arrival', label: 'Wick at the end of the lane', note: 'Where he stops, by the sign for the tower.' },
-  fenRune: { who: 'fen', group: 'Later days', label: 'Fen gives the earth rune', note: 'Day 2 or later, the first time the mage talks to him without the earth rune.' },
   fenWarning: { who: 'fen', group: 'Later days', label: 'Fen warns of the first night', note: 'Day 3, the day before the first defense night, when the defenses unlock. A night comes every third day.' },
 };
 /** The villager who says one of the story's speeches (a key of LINES), by id. */
