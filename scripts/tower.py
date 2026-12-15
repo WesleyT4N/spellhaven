@@ -4,8 +4,13 @@
 usage: python3 scripts/tower.py        (needs Pillow)
 
 - assets/tiles/planks.png: the floor atlas (all 16 cells the one plank tile). It lies under the room's picture.
-- assets/props/tower-room.png: the whole round room as one picture (288x256): a round plank floor, the curved brick
-  wall behind it with one window, and dark outside.
+- assets/props/tower-room.png: the whole square room as one picture (288x288): a plank floor, the straight brick wall
+  behind it, the tops of the other walls, and dark outside. The windows and the fireplace are drawn over it by the game.
+- assets/props/tower-window.png: the window four times over, 32x48 each: at dawn, by day, at dusk and at night.
+- assets/props/fireplace.png, armchair.png, rug.png, plant.png, tea-table.png: the room's cosy things, tidied from
+  the PixelLab pictures in art-src/tower/.
+- assets/fx/hearth-fire.png: the fire in the fireplace, from PixelLab's effect sheet, cut to the firebox so it burns
+  behind the grate, with its glow on the firebox's walls.
 - assets/characters/mage/consume.png: the eating and drinking clip, from PixelLab's rows (one direction per row,
   56px frames with the still reference frame first) cut into the mage's 64px cells.
 - assets/fx/: bubbles and a glint for the bench, dust for the repair, and the marks over the mage when he eats or
@@ -41,86 +46,243 @@ def planks() -> None:
     atlas.save(ROOT / 'assets' / 'tiles' / 'planks.png')
 
 
-# The round room. These numbers are mirrored in src/game/areas/tower.ts.
-ROOM_W, ROOM_H = 288, 256
-CX, CY, R = 144, 152, 100
-WALL_H = 48
+# The square room. These numbers are mirrored in src/game/areas/tower.ts.
+ROOM_W, ROOM_H = 288, 288
+X0, Y0, X1, Y1 = 32, 64, 256, 264  # the floor
+CX = 144
+WALL_H = 64
+DOOR = 16  # half the doorway's width
+SIDE = 6  # how thick the side and near walls look from above
 
 
 def room() -> None:
-    """The whole inside of the tower as one picture: a round plank floor, the curved wall behind it, dark outside."""
+    """The whole inside of the tower as one picture: a square plank floor, the straight brick wall behind it, the tops of the other three walls, and dark outside."""
     plank = Image.open(SRC / 'planks.png').convert('RGBA')
     brick = Image.open(SRC / 'wall.png').convert('RGBA').crop((0, 0, 64, 32))
-    window = Image.open(SRC / 'window.png').convert('RGBA')
     out = Image.new('RGBA', (ROOM_W, ROOM_H), (0, 0, 0, 255))
     px, pp, bp = out.load(), plank.load(), brick.load()
     dark = lambda c, k: (int(c[0] * k), int(c[1] * k), int(c[2] * k), 255)
-
-    def inside(x: float, y: float, r: float = R) -> bool:
-        return (x + 0.5 - CX) ** 2 + (y + 0.5 - CY) ** 2 < r * r
-
+    TOP, RIM = (96, 84, 110, 255), (58, 48, 70, 255)
     for y in range(ROOM_H):
         for x in range(ROOM_W):
-            if inside(x, y):
+            floor = (X0 <= x < X1 and Y0 <= y < Y1) or (abs(x + 0.5 - CX) < DOOR and y >= Y1)
+            if floor:
                 c = pp[x % 32, y % 32]
                 # the wall's shadow falls on the boards nearest it
-                px[x, y] = dark(c, 0.72) if y < CY and not inside(x, y - 7) else c
-            elif y < CY and inside(x, y + WALL_H):
-                # the wall: the floor's upper edge lifted by the wall's height, bricks bending round with it
-                lift = next(d for d in range(WALL_H + 1) if inside(x, y + d))
-                u = int((math.atan2(CY - y - lift, x - CX) / math.pi) * 320) % 64
-                c = bp[u, (WALL_H - lift) % 32]
-                px[x, y] = dark(c, 0.8 + 0.2 * math.sin(math.atan2(CY - y - lift, x - CX)))
-    # ink round the floor and along the top of the wall, and a skirting board where they meet
-    for y in range(ROOM_H):
-        for x in range(ROOM_W):
-            edge = inside(x, y, R + 2) and not inside(x, y)
-            top = y < CY and inside(x, y + WALL_H + 2) and not inside(x, y + WALL_H)
-            skirt = y < CY and not inside(x, y) and inside(x, y + 4)
-            if skirt:
-                px[x, y] = (106, 61, 31, 255) if inside(x, y + 2) else (168, 100, 47, 255)
-            if y >= CY and inside(x, y, R + 6) and not inside(x, y, R + 1):
-                # the top of the near wall, seen from above
-                px[x, y] = (96, 84, 110, 255) if inside(x, y, R + 5) else (58, 48, 70, 255)
-            if (edge and y >= CY) or top or (y < CY and not inside(x, y) and inside(x, y + 1)):
-                px[x, y] = INK
-    # one window, in the middle of the back wall where the wall faces the room straight on, so it is drawn square
-    pane = window.crop(window.getbbox())
-    out.alpha_composite(pane, (CX - pane.width // 2, CY - R - WALL_H + 3))
-    # the doorway at the bottom: a gap in the edge with a stone step
-    for y in range(CY + R - 6, ROOM_H):
-        for x in range(CX - 18, CX + 18):
-            px[x, y] = pp[x % 32, y % 32] if abs(x - CX) < 16 else INK
+                px[x, y] = dark(c, 0.72) if y < Y0 + 7 else c
+            elif X0 <= x < X1 and Y0 - WALL_H <= y < Y0:
+                # the back wall, straight on, a little darker toward its corners
+                c = bp[(x - X0) % 64, (y - Y0 + WALL_H) % 32]
+                px[x, y] = dark(c, 1 - 0.18 * (abs(x + 0.5 - CX) / (CX - X0)) ** 2)
+            elif (X0 - SIDE <= x < X0 or X1 <= x < X1 + SIDE) and y < Y1 + SIDE or (Y1 <= y < Y1 + SIDE and X0 - SIDE <= x < X1 + SIDE):
+                # the tops of the side walls and the near wall, seen from above
+                edge = x in (X0 - SIDE, X1 + SIDE - 1) or y == Y1 + SIDE - 1
+                px[x, y] = RIM if edge else TOP
+    # a skirting board where the back wall meets the floor, and ink along the floor's edges and the wall's top
+    for x in range(X0, X1):
+        px[x, Y0 - 4], px[x, Y0 - 3] = (168, 100, 47, 255), (168, 100, 47, 255)
+        px[x, Y0 - 2], px[x, Y0 - 1] = (106, 61, 31, 255), INK
+        px[x, Y0 - WALL_H] = INK
+    for y in range(0, Y1):
+        px[X0 - 1, y] = px[X1, y] = INK
+    for x in range(X0 - 1, X1 + 1):
+        if abs(x + 0.5 - CX) >= DOOR:
+            px[x, Y1] = INK
+    # the doorway: its posts
+    for y in range(Y1, ROOM_H):
+        px[CX - DOOR - 1, y] = px[CX + DOOR, y] = INK
     out.save(ROOT / 'assets' / 'props' / 'tower-room.png')
+
+
+# The window's glass, by colour. Everything else in the picture is its frame and bars.
+GLASS = {(26, 46, 99), (43, 79, 158), (62, 110, 196), (47, 111, 192)}
+LIGHTS = {(255, 246, 230), (201, 188, 196), (253, 250, 248), (243, 207, 160), (216, 174, 141), (202, 151, 111)}
+# The sky in each pane, top to bottom, and what hangs in it. Night is the picture as PixelLab drew it.
+SKIES = {
+    'dawn': [(126, 138, 204), (214, 150, 170), (255, 190, 140), (255, 224, 160)],
+    'day': [(92, 170, 232), (120, 190, 238), (150, 208, 242), (186, 226, 246)],
+    'dusk': [(74, 60, 136), (150, 74, 130), (232, 110, 84), (255, 170, 80)],
+}
+WINDOW_FRAMES = ['dawn', 'day', 'dusk', 'night']
+
+
+def window() -> None:
+    """The window at four times of day, side by side. The game fades from one to the next (scenes/towerView.ts)."""
+    src = Image.open(SRC / 'window.png').convert('RGBA')
+    w, h = src.size
+    sp = src.load()
+    # stray glass-blue pixels outside the frame's inner edge are PixelLab's, and belong to the stone
+    glass = {(x, y) for y in range(h) for x in range(w) if sp[x, y][:3] in GLASS and 6 <= x <= 26}
+    # the moon and the stars: light pixels with glass on at least two sides
+    for _ in range(3):
+        for y in range(1, h - 1):
+            for x in range(6, 27):
+                if sp[x, y][:3] in LIGHTS and sum((x + dx, y + dy) in glass for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) >= 2:
+                    glass.add((x, y))
+    top, bottom = min(y for _, y in glass), max(y for _, y in glass)
+    sheet = Image.new('RGBA', (w * len(WINDOW_FRAMES), h))
+    for i, name in enumerate(WINDOW_FRAMES):
+        im = src.copy()
+        px = im.load()
+        for y in range(h):
+            for x in range(w):
+                if px[x, y][:3] in GLASS and (x, y) not in glass:
+                    px[x, y] = (84, 67, 90, 255)
+        if name != 'night':
+            bands = SKIES[name]
+            for x, y in glass:
+                px[x, y] = bands[min(len(bands) - 1, (y - top) * len(bands) // (bottom - top + 1))] + (255,)
+            if name == 'day':
+                # two small clouds
+                for cx, cy, half in ((12, top + 8, 3), (21, top + 19, 4)):
+                    for dx in range(-half, half + 1):
+                        for dy in (0, -1):
+                            if (cx + dx, cy + dy) in glass and (dy == 0 or abs(dx) < half - 1):
+                                px[cx + dx, cy + dy] = (255, 246, 230, 255)
+            else:
+                # the sun, low in the bottom panes
+                sun = (255, 246, 200, 255) if name == 'dawn' else (255, 214, 120, 255)
+                for x, y in glass:
+                    if (x - 16.5) ** 2 + (y - bottom - 1) ** 2 < 30:
+                        px[x, y] = sun
+        sheet.paste(im, (i * w, 0))
+    sheet.save(ROOT / 'assets' / 'props' / 'tower-window.png')
+
+
+# The fireplace. PixelLab drew it 80x96 with a tall chimney; the top is cut off level so it fits under the wall's top.
+FP_CUT = 18
+# The fire's sheet from PixelLab's effects workbench: 31x32 frames, three across, eight of them, anchor at its base.
+FIRE_W, FIRE_H, FIRE_COLS, FIRE_N, FIRE_ANCHOR = 31, 32, 3, 8, (15, 27)
+# Where the fire's base sits in the fireplace picture (after the cut), and the part of that picture the effect covers.
+FIRE_AT = (39, 59)
+FIRE_BOX = (20, 26, 60, 64)
+# What the firebox is made of: its black inside, the paler back wall behind the logs, and the logs. The grate is the
+# back wall's colour too, so the back wall and the logs only count above the grate's top rail.
+HOLLOW = (10, 5, 5)
+BACK = (42, 34, 48)
+LOGS = {(221, 154, 85), (168, 100, 47), (122, 66, 39), (106, 61, 31), (218, 180, 151), (230, 190, 102), (216, 174, 141)}
+GRATE_TOP = 53
+FP_FOOT = (40, 72)
+
+
+def fireplace() -> list:
+    """The fireplace prop, and the frames of the fire that burns in it."""
+    src = Image.open(SRC / 'fireplace.png').convert('RGBA')
+    fp = src.crop((0, FP_CUT, src.width, src.height))
+    px = fp.load()
+    for x in range(fp.width):
+        if px[x, 0][3]:
+            px[x, 0] = INK
+    fp.save(ROOT / 'assets' / 'props' / 'fireplace.png')
+    fire = Image.open(SRC / 'hearth-fire.png').convert('RGBA')
+    x0, y0, x1, y1 = FIRE_BOX
+    frames = []
+    for i in range(FIRE_N):
+        cellx, celly = (i % FIRE_COLS) * FIRE_W, (i // FIRE_COLS) * FIRE_H
+        flame = fire.crop((cellx, celly, cellx + FIRE_W, celly + FIRE_H))
+        layer = Image.new('RGBA', fp.size)
+        lp = layer.load()
+        # the glow on the firebox's inside, breathing a little with the frame
+        reach = 17 + (1 if i % 4 < 2 else 0)
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                c = px[x, y][:3]
+                d = math.hypot(x - FIRE_AT[0], (y - FIRE_AT[1] + 8) * 1.15)
+                if d < reach and c == HOLLOW:
+                    lp[x, y] = (84, 30, 26, 255) if d < reach - 6 else (48, 18, 20, 255)
+                elif d < reach and c == BACK and y < GRATE_TOP:
+                    lp[x, y] = (128, 52, 34, 255)
+        layer.alpha_composite(flame, (FIRE_AT[0] - FIRE_ANCHOR[0], FIRE_AT[1] - FIRE_ANCHOR[1]))
+        out = Image.new('RGBA', (x1 - x0, y1 - y0))
+        op = out.load()
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                c = px[x, y][:3]
+                # the fire is behind the grate's bars, and in front of the back wall and the logs above the grate
+                if lp[x, y][3] and (c == HOLLOW or (y < GRATE_TOP and (c == BACK or c in LOGS))):
+                    op[x - x0, y - y0] = lp[x, y]
+        frames.append(out)
+    return frames
+
+
+def furnishings() -> None:
+    """The rug as it came, trimmed. The rest of the furniture is cut by `facings`."""
+    rug = Image.open(SRC / 'rug.png').convert('RGBA')
+    rug.crop(rug.getbbox()).save(ROOT / 'assets' / 'props' / 'rug.png')
+
+
+# The furniture that can be turned: PixelLab drew each piece from a high three-quarter camera facing south, east,
+# north and west (art-src/tower/facing/<name>-<s|e|n|w>.png).
+TURNED = ['armchair', 'plant', 'tea-table', 'bed', 'bookshelf', 'bench']
+# What lies flat on the floor is turned by turning its picture.
+FLAT = {'rug': 'rug', 'doormat': 'doormat'}
+SHEET_BG = (31, 37, 44)  # the backdrop of PixelLab's sheets
+FLOOR_PATCH = (120, 143, 169)  # a flat patch of floor it drew under the bench's side views
+PAD = 2  # clear pixels kept round a turned sprite, for the ink line
+
+
+def facings() -> None:
+    """Each piece of furniture facing south (the plain file), east, north and west, trimmed, and facings.json: the size of every one."""
+    props = ROOT / 'assets' / 'props'
+    sizes: dict = {}
+    for name in TURNED:
+        sizes[name] = {}
+        for d in 'senw':
+            im = Image.open(SRC / 'facing' / f'{name}-{d}.png').convert('RGBA')
+            # the sheet's backdrop where the sprite closes round it (between a table's legs), and the patch of floor
+            # PixelLab drew under the bench seen from the side: the room's floor shows there
+            im.putdata([(0, 0, 0, 0) if px[:3] in (SHEET_BG, FLOOR_PATCH) else px for px in im.getdata()])
+            x0, y0, x1, y1 = im.getbbox()
+            out = Image.new('RGBA', (x1 - x0 + 2 * PAD, y1 - y0 + 2 * PAD), (0, 0, 0, 0))
+            out.paste(im.crop((x0, y0, x1, y1)), (PAD, PAD))
+            out.save(props / (f'{name}.png' if d == 's' else f'{name}-{d}.png'))
+            sizes[name][d] = {'w': out.width, 'h': out.height, 'footY': out.height - PAD}
+    for name in FLAT:
+        im = Image.open(props / f'{name}.png').convert('RGBA')
+        sizes[name] = {}
+        for d, turn in (('e', Image.Transpose.ROTATE_270), ('n', Image.Transpose.ROTATE_180), ('w', Image.Transpose.ROTATE_90)):
+            out = im.transpose(turn)
+            out.save(props / f'{name}-{d}.png')
+            sizes[name][d] = {'w': out.width, 'h': out.height, 'footY': 0}
+    (props / 'facings.json').write_text(json.dumps(sizes, indent=1) + '\n')
 
 
 def broken_bench() -> None:
     """The bench before it is mended, made from the mended one so both stand the same way: bottles gone, a split top, dust and a cobweb."""
     im = Image.open(ROOT / 'assets' / 'props' / 'bench.png').convert('RGBA')
     px = im.load()
-    for y in range(24):
-        for x in range(28, 64):
+    w, h = im.size
+    top = PAD + 13  # the first row of the table top
+    for y in range(top):
+        for x in range(PAD + 23, w):
             px[x, y] = (0, 0, 0, 0)  # the bottles
-    for y in range(64):
-        for x in range(64):
+    for y in range(top, top + 3):
+        for x in range(PAD + 23, w - PAD - 3):
+            r, g, b, a = px[x, y]
+            if a and not (r > g > b and r - b > 30):
+                px[x, y] = px[x, top + 3]  # where a bottle stood on the top
+    for y in range(h):
+        for x in range(w):
             r, g, b, a = px[x, y]
             if a and (r, g, b) != INK[:3]:
                 grey = (r + g + b) // 3
                 px[x, y] = (int(r * 0.6 + grey * 0.3 + 10), int(g * 0.6 + grey * 0.3 + 10), int(b * 0.6 + grey * 0.3 + 14), 255)
     # a split through the top, with a bite out of the front edge
-    for x, y in ((38, 24), (38, 25), (37, 26), (37, 27), (36, 28), (37, 29), (37, 30), (38, 31), (38, 32), (36, 31), (36, 32), (37, 31), (37, 32)):
-        px[x, y] = INK
-    for x in range(36, 39):
-        px[x, 32] = (0, 0, 0, 0)
+    sx, sy = PAD + 31, top
+    for dx, dy in ((0, 0), (0, 1), (-1, 2), (-1, 3), (-2, 4), (-1, 5), (-1, 6), (0, 7), (0, 8), (-2, 7), (-2, 8), (-1, 7), (-1, 8)):
+        px[sx + dx, sy + dy] = INK
+    for x in range(sx - 2, sx + 1):
+        px[x, sy + 8] = (0, 0, 0, 0)
     # a cobweb in the corner under the top, and one strand down to the shelf
     web = (201, 188, 196, 255)
-    for i in range(9):
-        px[52 - i, 34 + i] = web
-    for i in range(0, 9, 2):
-        px[52 - i, 34] = web
-        px[52, 34 + i] = web
+    wx, wy = PAD + 44, top + 10
+    for i in range(8):
+        px[wx - i, wy + i] = web
+    for i in range(0, 8, 2):
+        px[wx - i, wy] = web
+        px[wx, wy + i] = web
     for i in range(5):
-        px[49 - i // 2, 36 + i] = web
+        px[wx - 3 - i // 2, wy + 2 + i] = web
     im.save(ROOT / 'assets' / 'props' / 'bench-broken.png')
 
 
@@ -258,7 +420,9 @@ def crumbs() -> list:
 
 def effects() -> None:
     by = 'Drawn by scripts/tower.py.'
+    fire = fireplace()
     made = {
+        'hearth-fire': entry('hearth-fire.png', fire, 4, 10, True, [FP_FOOT[0] - FIRE_BOX[0], FP_FOOT[1] - FIRE_BOX[1]], 'front', "The fire in the tower's fireplace, burning behind the grate, with its glow on the firebox. Anchor = the fireplace's base point. PixelLab's effect, cut to the firebox by scripts/tower.py."),
         'brew-bubbles': entry('brew-bubbles.png', bubbles(), 6, 10, True, [16, 34], 'front', f'Bubbles over the cauldron while a potion brews. Anchor = the cauldron mouth. {by}'),
         'brew-ready': entry('brew-ready.png', glint(), 4, 10, True, [16, 26], 'front', f'Glint over the cauldron when the potion is ready. Anchor = the cauldron mouth. {by}'),
         'mend-burst': entry('mend-burst.png', mend(), 4, 12, False, [36, 54], 'front', f'Dust and stars when the bench is mended. Anchor = the foot of the bench. {by}'),
@@ -275,7 +439,10 @@ def effects() -> None:
 if __name__ == '__main__':
     planks()
     room()
+    window()
+    furnishings()
+    facings()
     broken_bench()
     consume()
     effects()
-    print('wrote the plank atlas, the tower room, the consume clip and six effect sheets')
+    print('wrote the plank atlas, the tower room, its window and furnishings, the consume clip and seven effect sheets')

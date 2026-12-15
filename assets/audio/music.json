@@ -28,5 +28,11 @@
     "volume": 0.5,
     "loopStart": 1.0,
     "loopEnd": 42.8191
+  },
+  "home": {
+    "file": "audio/music/home.mp3",
+    "volume": 0.5,
+    "loopStart": 1.0,
+    "loopEnd": 40.9967
   }
 }

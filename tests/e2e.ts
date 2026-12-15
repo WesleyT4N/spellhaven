@@ -88,7 +88,7 @@ try {
   assert.equal(await game.hook(r => r.overlays()), 1, 'the store opens');
   await game.run('ui confirm; shot store');
   assert.ok(await game.hook(r => r.world.progress.gold === 54 && r.world.bag.items.honey === 1), 'Enter buys the first thing on the list');
-  await game.run('ui cancel; area tower; tp 3.125 3.3; face n; interact; ui confirm; shot bench');
+  await game.run('ui cancel; area tower; tp 1.94 5; face n; interact; ui confirm; shot bench');
   assert.ok(await game.hook(r => r.world.progress.unlocks.includes('brewing')), 'the bench is mended from its screen');
   const brewed = await game.run('ui confirm; ui cancel; pass 180; wait 2; interact; wait 2; mana 10; quick 2; wait 40; shot tower');
   assert.ok(brewed.some(l => l.startsWith('brew-ready')) && brewed.some(l => l.startsWith('brew-collected')), 'the potion brews and is taken');
@@ -379,7 +379,7 @@ try {
   assert.equal(await game.hook(r => r.audio().wanted), 'audio/music/town-day.mp3', 'starting the game goes back to the town music');
 
   // the bed asks first; saying yes ends the day, saves the new morning and shows the day's summary
-  await game.run('clock 22:00; area tower; tp 5.6 5.4; face e; interact');
+  await game.run('clock 22:00; area tower; tp 6.3 5.9; face e; interact');
   assert.equal(await game.hook(r => r.overlays()), 1, 'the bed asks');
   await game.run('ui cancel; wait 5');
   assert.deepEqual(await game.hook(r => [r.overlays(), r.world.time.day]), [0, 1], 'staying up changes nothing');

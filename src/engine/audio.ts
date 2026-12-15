@@ -3,7 +3,8 @@
 //
 // A browser will not start audio until the player has pressed a key or touched the screen, so nothing here makes
 // a sound before the first such gesture. Sounds asked for earlier are dropped; the music asked for earlier starts
-// at the gesture. Short sounds are decoded then, in one go. A music track is decoded the first time it plays.
+// at the gesture. Short sounds are decoded then, in one go. A music track is decoded the first time it plays, and
+// so is an ambience: a steady noise of a place (a fire crackling) that loops under the music at the short sounds' volume.
 //
 // In Node (tests) there is no AudioContext: every call still records what was asked for, and nothing plays.
 import { assetPaths, assetUrl } from './assets';
@@ -23,7 +24,7 @@ export interface MusicOptions {
   fade?: number;
 }
 /** One thing that was asked for. `heard` is false when audio was not running or the file was not ready. */
-export interface AudioLogEntry { kind: 'sfx' | 'music'; path: string; heard: boolean }
+export interface AudioLogEntry { kind: 'sfx' | 'music' | 'ambience'; path: string; heard: boolean }
 
 /** Short sounds live under this folder and are all decoded as the page opens. */
 const SFX_PREFIX = 'audio/sfx/';
@@ -46,7 +47,11 @@ let wanted: { path: string; options: MusicOptions } | null = null;
 /** The music that is playing. */
 let current: { path: string; source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
-function record(kind: 'sfx' | 'music', path: string, heard: boolean): void {
+/** The ambience that should be playing, and the one that is. */
+let wantedAmbience: { path: string; volume: number } | null = null;
+let ambience: { path: string; source: AudioBufferSourceNode; gain: GainNode } | null = null;
+
+function record(kind: AudioLogEntry['kind'], path: string, heard: boolean): void {
   log.push({ kind, path, heard });
   if (log.length > LOG_SIZE) log.splice(0, log.length - LOG_SIZE);
 }
@@ -93,6 +98,7 @@ function unlock(): void {
     sfxBus.gain.value = volume.sfx;
     for (const path of assetPaths(SFX_PREFIX)) void decode(path);
     startWanted();
+    startAmbience();
   }
   if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
 }
@@ -167,6 +173,46 @@ function startWanted(): void {
   });
 }
 
+/** Loop the noise of a place, fading in over whatever was there. Null fades to silence. Asking again for the one
+ *  that is playing only updates its volume. The whole file loops, so it must be built to (scripts/audio.py). */
+export function playAmbience(path: string | null, volume = 1): void {
+  if (path === (wantedAmbience?.path ?? null)) {
+    if (wantedAmbience) wantedAmbience.volume = volume;
+    if (ctx && ambience && path === ambience.path) ambience.gain.gain.setTargetAtTime(volume, ctx.currentTime, 0.1);
+    return;
+  }
+  wantedAmbience = path === null ? null : { path, volume };
+  if (path !== null) record('ambience', path, !!ctx && ctx.state === 'running');
+  startAmbience();
+}
+
+const AMBIENCE_FADE = 0.6;
+function startAmbience(): void {
+  if (!ctx || !sfxBus) return;
+  const audio = ctx, bus = sfxBus, want = wantedAmbience;
+  if (ambience && ambience.path !== want?.path) {
+    const old = ambience;
+    ambience = null;
+    old.gain.gain.cancelScheduledValues(audio.currentTime);
+    old.gain.gain.setTargetAtTime(0, audio.currentTime, AMBIENCE_FADE / 3);
+    old.source.stop(audio.currentTime + AMBIENCE_FADE * 2);
+  }
+  if (!want || ambience) return;
+  void decode(want.path).then(buffer => {
+    if (!buffer || wantedAmbience !== want || ambience) return;
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0, audio.currentTime);
+    gain.gain.linearRampToValueAtTime(want.volume, audio.currentTime + AMBIENCE_FADE);
+    source.connect(gain);
+    gain.connect(bus);
+    source.start();
+    ambience = { path: want.path, source, gain };
+  });
+}
+
 /** Turn the music down (0 to 1) without changing the track, for menus. 1 is full. */
 export function setMusicDuck(level: number): void {
   if (level === duck) return;
@@ -201,10 +247,10 @@ export function audioLevel(): number {
 }
 
 /** Where audio stands, for the dev hook and tests. */
-export function audioState(): { running: boolean; muted: boolean; duck: number; volume: { master: number; music: number; sfx: number }; wanted: string | null; music: string | null; decoded: number; level: number; log: AudioLogEntry[] } {
+export function audioState(): { running: boolean; muted: boolean; duck: number; volume: { master: number; music: number; sfx: number }; wanted: string | null; music: string | null; ambience: string | null; decoded: number; level: number; log: AudioLogEntry[] } {
   return {
     running: ctx?.state === 'running', muted, duck, volume: { ...volume },
-    wanted: wanted?.path ?? null, music: current?.path ?? null,
+    wanted: wanted?.path ?? null, music: current?.path ?? null, ambience: wantedAmbience?.path ?? null,
     decoded: buffers.size, level: audioLevel(), log: [...log],
   };
 }
