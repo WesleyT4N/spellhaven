@@ -1,7 +1,7 @@
 // Requests: the table, how a request opens, is taken, solved in each of its ways, spoiled, runs out and pays.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
-import { canStand } from '../src/game/area';
+import { canStand, propAt, shotPropAt } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
 import { countItem } from '../src/game/bag';
 import { ITEMS } from '../src/game/data/items';
@@ -125,6 +125,30 @@ assert.ok(AREAS.forest.props.filter(p => p.plant === 'deadwood').length >= 3, 'e
   // it pays once: more fire on the lantern does nothing
   const again = play(w, 'tp 18 15.15; face e; cast; wait 80');
   assert.ok(!has(again, 'request-done', row.id) && w.progress.gold === gold + 10);
+}
+
+// --- the lantern is an easy target: a fireball lights it from spots and facings that miss its thin post ----------
+{
+  const lantern = AREAS.town.props.find(p => p.id === 'lantern')!;
+  assert.ok(lantern.hit && lantern.solid && lantern.hit.halfW > lantern.solid.halfW, 'its hit box is wider than the post');
+  assert.equal(propAt(AREAS.town, lantern.x + lantern.hit.halfW - 1, lantern.y), null, 'the wider box blocks no walking');
+  assert.equal(shotPropAt(AREAS.town, lantern.x + lantern.hit.halfW - 1, lantern.y), lantern);
+  assert.ok(canStand(AREAS.town, lantern.x + 9, lantern.y - 6, { halfW: 4, halfD: 3 }), 'he can still stand close beside the post');
+  // [where he stands in tiles, the way he faces]: off its row, off its column, from a corner, and from the far side
+  const from: Array<[number, number, string]> = [
+    [17, 14.6, 'e'], [17, 15.8, 'e'], [21, 14.7, 'w'], [19.5, 17.4, 'n'], [18.4, 13, 's'], [17.2, 13.8, 'se'], [20.5, 13.6, 'sw'], [16.5, 16.3, 'e'],
+  ];
+  for (const [tx, ty, dir] of from) {
+    const w = worldOn(1, `${meet('wick')}; ${talk('wick')}`);
+    const lit = play(w, `tp ${tx} ${ty}; face ${dir}; rune 1; cast; wait 90`);
+    assert.ok(has(lit, 'request-done', 'wick-lantern'), `a fireball cast at ${tx}, ${ty} facing ${dir} lights the lantern`);
+  }
+  // but it is not a magnet: facing away, or with it outside the cone, the fireball flies the way he faces
+  for (const [tx, ty, dir] of [[17, 15.15, 'w'], [17, 13, 'e'], [19, 17.5, 'e']] as Array<[number, number, string]>) {
+    const w = worldOn(1, `${meet('wick')}; ${talk('wick')}`);
+    const miss = play(w, `tp ${tx} ${ty}; face ${dir}; rune 1; cast; wait 90`);
+    assert.ok(!has(miss, 'request-done', 'wick-lantern'), `a fireball cast at ${tx}, ${ty} facing ${dir} does not find the lantern`);
+  }
 }
 
 // --- request 2: six plots, one at a time or all at once ---------------------------------------------------------

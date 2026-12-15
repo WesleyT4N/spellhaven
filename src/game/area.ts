@@ -27,6 +27,12 @@ export interface Prop {
   w: number; h: number;
   foot: { x: number; y: number };
   solid?: { halfW: number; up: number; down: number };
+  /**
+   * What a spell must reach to land on it, when that is bigger than `solid`: a thin thing a spell is meant for
+   * (Wick's lantern) is a small target by its blocked ground alone. A shot's aim assist also bends toward a prop
+   * that has one (spells.ts, `aimShot`). Walking never looks at it.
+   */
+  hit?: { halfW: number; up: number; down: number };
   use?: string;
   /**
    * Other looks, by stage: while a request has put the prop in stage n (requests.ts, propStage), it is drawn with
@@ -184,11 +190,23 @@ export function propAt(a: Area, x: number, y: number): Prop | null {
   return null;
 }
 
+/** The ground a spell must reach to land on a prop: its `hit` box when it has one, else its `solid` box, else nothing. */
+export const hitBox = (p: Prop): Prop['solid'] => p.hit ?? p.solid;
+
+/** The prop a shot at (x, y) lands on, if any: the first whose hit box (see `hitBox`) covers the point. */
+export function shotPropAt(a: Area, x: number, y: number): Prop | null {
+  for (const p of a.props) {
+    const s = hitBox(p);
+    if (s && Math.abs(x - p.x) < s.halfW && y > p.y - s.up && y < p.y + s.down) return p;
+  }
+  return null;
+}
+
 /** Is (x, y) off the map? */
 export const offMap = (a: Area, x: number, y: number): boolean => x < 0 || y < 0 || x > areaW(a) || y > areaH(a);
 
-/** Does a spell flying through the air stop at (x, y)? Solid props and the map edge stop it; water does not. */
-export const blocksShot = (a: Area, x: number, y: number): boolean => offMap(a, x, y) || propAt(a, x, y) !== null;
+/** Does a spell flying through the air stop at (x, y)? A prop's hit box and the map edge stop it; water does not. */
+export const blocksShot = (a: Area, x: number, y: number): boolean => offMap(a, x, y) || shotPropAt(a, x, y) !== null;
 
 /** The living actor whose hurt box (a monster's body, anyone else's feet) is within `pad` pixels of (x, y), if any (`skip` is never returned). */
 export function actorAt(actors: readonly Actor[], x: number, y: number, pad: number, skip?: string): Actor | null {

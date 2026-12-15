@@ -4,7 +4,7 @@
 // questions (buy, brew, make, take a request). It never writes into the World. scripts/week.ts gives it a week
 // to play (`npm run week`), which is how the week's numbers are checked. Pure: it runs in Node.
 import { alive, dirToward, vecOf, type Actor, type Dir } from '../game/actors';
-import { actorAt, canStand, propAt, type Area, type Prop } from '../game/area';
+import { actorAt, canStand, shotPropAt, type Area, type Prop } from '../game/area';
 import { AREAS, areaOf } from '../game/areas';
 import { countItem, heldItem } from '../game/bag';
 import { itemRow, STAFF } from '../game/data/items';
@@ -170,10 +170,10 @@ export class Bot {
   }
 
   /** The eight-way push that takes the mage toward a point. */
-  private toward(p: Point): { x: number; y: number } {
+  private toward(p: Point, slack = 0.8): { x: number; y: number } {
     const dx = p.x - this.mage.x, dy = p.y - this.mage.y;
     // less than a step off counts as there, but not much less: a pixel off a cell is enough to catch on a post beside it
-    return { x: Math.abs(dx) > 0.8 ? Math.sign(dx) : 0, y: Math.abs(dy) > 0.8 ? Math.sign(dy) : 0 };
+    return { x: Math.abs(dx) > slack ? Math.sign(dx) : 0, y: Math.abs(dy) > slack ? Math.sign(dy) : 0 };
   }
 
   /**
@@ -196,7 +196,8 @@ export class Bot {
         path = this.path(goal); i = 0; continue;
       }
       const x = m.x, y = m.y;
-      this.step({ ...this.toward(path[i]), ...opts.press });
+      // held up for a moment: he may be a hair off the cell and caught on a post beside it, so line up exactly
+      this.step({ ...this.toward(path[i], still > 6 ? 0.01 : 0.8), ...opts.press });
       still = Math.hypot(m.x - x, m.y - y) < 0.2 ? still + 1 : 0;
       if (still > 24 || (opts.moving && ++since > 40)) {
         if (still > 24) { this.tally.stuck++; if (++tries > 6) return false; this.jiggle(); }
@@ -366,7 +367,7 @@ export class Bot {
     const s = p.solid ?? { halfW: 6, up: 6, down: 0 }, mid = { x: p.x, y: p.y - (s.up - s.down) / 2 };
     const clear = (from: Point): boolean => {
       const d = dist(from, mid);
-      for (let t = 6; t < d; t += 4) { const q = propAt(a, from.x + (mid.x - from.x) * t / d, from.y + (mid.y - from.y) * t / d); if (q && q !== p) return false; }
+      for (let t = 6; t < d; t += 4) { const q = shotPropAt(a, from.x + (mid.x - from.x) * t / d, from.y + (mid.y - from.y) * t / d); if (q && q !== p) return false; }
       return true;
     };
     const ways: Array<[number, number]> = [[0, 1], [0, -1], [1, 0], [-1, 0]];
@@ -510,7 +511,7 @@ export class Bot {
     for (let t = 6; t < d; t += 2) {
       const x = from.x + (target.x - from.x) * t / d, y = from.y + (target.y - from.y) * t / d;
       if (actorAt([target], x, y, SHOT_PAD)) return true;
-      if (propAt(area, x, y) || (roomy && t < d - 30 && (propAt(area, x + nx, y + ny) || propAt(area, x - nx, y - ny))) || actorAt(inTheWay, x, y, SHOT_PAD)) return false;
+      if (shotPropAt(area, x, y) || (roomy && t < d - 30 && (shotPropAt(area, x + nx, y + ny) || shotPropAt(area, x - nx, y - ny))) || actorAt(inTheWay, x, y, SHOT_PAD)) return false;
     }
     return true;
   }
