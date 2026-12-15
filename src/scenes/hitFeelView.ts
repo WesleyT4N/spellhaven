@@ -144,14 +144,15 @@ export class HitFeelView {
   }
 
   /** The damage numbers, in the UI font. Call from drawText with the camera's corner. Bigger hits are bigger numbers. */
-  drawText(c: Ctx, cam: { x: number; y: number }): void {
+  drawText(c: Ctx, cam: { x: number; y: number }, at?: (x: number, y: number) => { x: number; y: number }): void {
     for (const p of this.pops) {
       const k = p.t / NUMBER_STEPS;
       // pop up fast, hang, and drift to the side the hit went
       const rise = 18 * (1 - (1 - Math.min(1, k * 2.2)) ** 3);
       const size = [16, 16, 24, 32][p.tier] + (p.weak ? 8 : 0) + (p.t < 4 ? 8 : 0);
       if (k > 0.8 && p.t % 2) continue;
-      label(c, p.text, Math.round(p.x - cam.x + p.side * 10 * k), Math.round(p.y - cam.y - rise), { size, align: 'center', outline: true, color: p.mine ? 'hp' : p.tier >= 2 || p.weak ? 'highlight' : 'cream' });
+      const q = at ? at(p.x + p.side * 10 * k, p.y - rise) : { x: p.x - cam.x + p.side * 10 * k, y: p.y - cam.y - rise };
+      label(c, p.text, Math.round(q.x), Math.round(q.y), { size, align: 'center', outline: true, color: p.mine ? 'hp' : p.tier >= 2 || p.weak ? 'highlight' : 'cream' });
     }
   }
 }

@@ -13,6 +13,7 @@ import { getScene, setScene } from './scenes/scene';
 import { applyVolumes } from './scenes/sound';
 import { feelFrame } from './scenes/menuFeel';
 import { TitleScene } from './scenes/title';
+import { hd, installHd } from './scenes/hdView';
 
 // The game draws at its own small resolution (384 game pixels tall) on an offscreen layer, which is then scaled
 // up to the window with no smoothing so the pixel art stays crisp. Text is drawn afterwards straight onto the
@@ -21,6 +22,8 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 const c = canvas.getContext('2d')!;
 const layerCanvas = document.createElement('canvas');
 const layer = layerCanvas.getContext('2d')!;
+/** The HD stage's canvas lies under the game's: where a scene shows its world on the stage, the game's canvas is left clear. */
+const hdCanvas = document.getElementById('hd') as HTMLCanvasElement;
 
 /** Screen pixels per game pixel. */
 let scale = 1;
@@ -40,6 +43,10 @@ function fit(): void {
   const backW = Math.max(1, Math.round(cw * dpr)), backH = Math.max(1, Math.round(ch * dpr));
   if (canvas.width !== backW || canvas.height !== backH) { canvas.width = backW; canvas.height = backH; }
   scale = canvas.width / view.w;
+  // the HD stage draws at the screen's own resolution, up to a limit
+  const k = Math.min(1, 1600 / backH);
+  const hw = Math.max(1, Math.round(backW * k)), hh = Math.max(1, Math.round(backH * k));
+  if (hdCanvas.width !== hw || hdCanvas.height !== hh) { hdCanvas.width = hw; hdCanvas.height = hh; }
   stale = true; // resizing a canvas wipes it
 }
 
@@ -49,9 +56,12 @@ function draw(): void {
   layer.imageSmoothingEnabled = false;
   layer.fillStyle = '#000';
   layer.fillRect(0, 0, view.w, H);
+  hd.drew = false;
   scene.draw(layer);
+  hdCanvas.style.visibility = hd.drew ? 'visible' : 'hidden';
   c.imageSmoothingEnabled = false; // resizing a canvas resets its context
   c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, canvas.width, canvas.height);
   c.drawImage(layerCanvas, 0, 0, canvas.width, canvas.height);
   c.setTransform(scale, 0, 0, scale, 0, 0);
   scene.drawText?.(c, scale);
@@ -96,6 +106,7 @@ async function boot(): Promise<void> {
   // a hidden or closing page is the player leaving: let go of the keys and let the scene save
   document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); getScene()?.leave?.(); } });
   window.addEventListener('pagehide', () => getScene()?.leave?.());
+  installHd(hdCanvas, layer);
   fit();
   await Promise.all([loadImages(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
   inkImages(assetData<InkRule>('ink.json'));

@@ -44,6 +44,9 @@ export function drawNotes(c: Ctx, list: readonly Note[]): void {
 }
 
 /** The words, in screen pixels: `cam` is the top-left corner of the screen in map pixels. */
-export function drawNotesText(c: Ctx, list: readonly Note[], cam: { x: number; y: number }): void {
-  for (const n of list) label(c, n.text, n.x - 13 - cam.x, n.y - rise(n) - cam.y, { outline: true });
+export function drawNotesText(c: Ctx, list: readonly Note[], cam: { x: number; y: number }, at?: (x: number, y: number) => { x: number; y: number }): void {
+  for (const n of list) {
+    const p = at ? at(n.x - 13, n.y - rise(n)) : { x: n.x - 13 - cam.x, y: n.y - rise(n) - cam.y };
+    label(c, n.text, Math.round(p.x), Math.round(p.y), { outline: true });
+  }
 }

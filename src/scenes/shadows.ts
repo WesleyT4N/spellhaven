@@ -11,6 +11,7 @@
 // The light is one direction for the whole screen. Outdoors it follows the World's clock, as the sun crosses from
 // east to west behind the scene: long shadows leaning west in the morning, short ones straight toward the viewer
 // at midday, long ones leaning east in the evening, a faint one by moonlight. Indoors it is a short fixed one.
+import { liesFlat } from './shapes';
 import { H, view, type Ctx } from '../engine/gfx';
 
 /** How a shadow lies on the ground, for everything on screen. */
@@ -75,13 +76,8 @@ export function shadowPoint(light: Light, footY: number, x: number, y: number): 
   return { x: x + h * light.lean, y: footY + h * light.reach };
 }
 
-/** Props that lie flat on the ground, or are the ground (the tower's room), and throw nothing. */
-const FLAT = new Set([
-  'props/doormat.png', 'props/rug.png', 'props/upgrade-rug.png', 'props/upgrade-door-runes.png', 'props/upgrade-crystal-top.png', 'props/upgrade-chimney.png', 'plants/sown.png', 'props/plot-dry.png', 'props/plot-wet.png', 'props/tower-room.png',
-  'props/cabbages.png', 'props/cabbages-beetles.png', 'props/cabbages-burnt.png',
-]);
-/** Does a prop sprite throw a shadow? */
-export const throwsShadow = (sprite: string): boolean => sprite !== '' && !FLAT.has(sprite);
+/** Does a prop sprite throw a shadow? Not one that lies flat on the ground or on another prop, or is the ground (shapes.ts). */
+export const throwsShadow = (sprite: string): boolean => sprite !== '' && !liesFlat(sprite);
 
 /** Half the width and height of the oval under a character whose feet are `halfW` wide. */
 export const ovalOf = (halfW: number): { rx: number; ry: number } => ({ rx: Math.round(halfW + 4), ry: Math.max(2, Math.round((halfW + 4) * 0.38)) });

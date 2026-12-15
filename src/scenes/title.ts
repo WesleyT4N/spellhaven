@@ -139,9 +139,13 @@ export class TitleScene implements Scene {
   draw(c: Ctx): void {
     const t = this.t, mid = Math.round(view.w / 2);
     const cam = this.camera();
-    this.town.drawWorld(c, cam);
-    drawDaylight(c, NIGHT);
-    this.drawHomes(c, cam);
+    // on the HD stage the town is lit for the night there, windows and all; flat, it is tinted and its windows painted on
+    this.town.world.time.minutes = NIGHT;
+    if (!this.town.drawStage(c, cam)) {
+      this.town.drawWorld(c, cam);
+      drawDaylight(c, NIGHT);
+      this.drawHomes(c, cam);
+    }
     // darker towards the top, so the logo stands clear of the roofs
     const shade = c.createLinearGradient(0, 0, 0, H);
     shade.addColorStop(0, 'rgba(20, 10, 36, 0.6)');

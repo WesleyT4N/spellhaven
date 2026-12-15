@@ -77,13 +77,23 @@ for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
   }
 }
 
+// the HD-2D row sits under the volumes and turns the lit stage on and off
+{
+  const m = new OptionsOverlay(), before = settings().hd;
+  for (let i = 0; i < 3; i++) m.update({ ...NO_UI, down: true });
+  m.update({ ...NO_UI, confirm: true });
+  assert.equal(settings().hd, !before, 'confirm on the HD-2D row flips it');
+  m.update({ ...NO_UI, confirm: true });
+  assert.equal(settings().hd, before);
+}
+
 // through the menu: down to the fire rune, confirm, press a key; Esc while it waits leaves the key alone
 const menu = new OptionsOverlay();
 const ui = (o: object) => menu.update({ ...NO_UI, ...o });
 ui({ right: true }); // on a slider, left and right turn it
 ui({ left: true }); ui({ left: true });
 assert.equal(settings().volume.master, 0.8, 'it stops at full');
-for (let i = 0; i < 7; i++) ui({ down: true });
+for (let i = 0; i < 8; i++) ui({ down: true });
 ui({ confirm: true });
 assert.ok(menu.capturing());
 assert.equal(ui({ cancel: true, keys: ['Escape'] }), undefined, 'Esc does not shut the menu while it waits');

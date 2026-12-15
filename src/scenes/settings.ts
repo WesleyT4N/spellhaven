@@ -46,6 +46,8 @@ export interface Settings {
   keys: Record<ActionId, string[]>;
   /** 0 to 1 each. */
   volume: Record<VolumeId, number>;
+  /** The world is shown on the HD-2D stage (hdView.ts) where the device can; off paints it flat. */
+  hd: boolean;
 }
 
 const SLOT = 'spellhaven.settings';
@@ -54,7 +56,7 @@ const VERSION = 1;
 export function defaultKeys(): Settings['keys'] {
   return Object.fromEntries(ACTIONS.map(a => [a.id, [...a.keys]])) as Settings['keys'];
 }
-export const defaultSettings = (): Settings => ({ keys: defaultKeys(), volume: { master: 1, music: 1, sfx: 1 } });
+export const defaultSettings = (): Settings => ({ keys: defaultKeys(), volume: { master: 1, music: 1, sfx: 1 }, hd: true });
 
 const clamp01 = (n: unknown, fallback: number): number => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback);
 
@@ -63,7 +65,8 @@ export function parseSettings(text: string | null): Settings {
   const out = defaultSettings();
   if (text === null) return out;
   try {
-    const raw = JSON.parse(text) as { keys?: Record<string, unknown>; volume?: Record<string, unknown> };
+    const raw = JSON.parse(text) as { keys?: Record<string, unknown>; volume?: Record<string, unknown>; hd?: unknown };
+    out.hd = raw.hd !== false;
     for (const v of VOLUMES) out.volume[v.id] = clamp01(raw.volume?.[v.id], 1);
     const taken = new Set<string>(FIXED_KEYS);
     const stored = new Map<ActionId, string[]>();
@@ -121,6 +124,9 @@ export function rebind(id: ActionId, code: string): boolean {
 }
 
 export function resetKeys(): void { settings().keys = defaultKeys(); saveSettings(); }
+
+/** Turn the HD-2D view on or off. */
+export function setHd(on: boolean): void { settings().hd = on; saveSettings(); }
 
 /** Set a volume, rounded to a tenth. */
 export function setVolume(id: VolumeId, level: number): void {

@@ -12,6 +12,7 @@ The docs are maintained, not written once. Every PR that changes what they descr
 | Adds a system (requests, runes, saves, sound, a new scene and so on) | A new section in `docs/ARCHITECTURE.md` with a diagram, a line in its contents list, and remove it from "Not here yet" |
 | Changes how a system works (data flow, state machine, draw order, the loop, input, collision) | That system's section and its diagram |
 | Adds, replaces or removes anything under `assets/` or `art-src/`, or changes a placeholder's status | The table in `docs/ASSETS.md` (and the PixelLab ids list for new PixelLab art) |
+| Adds a prop, furniture or building sprite | Its entry in `assets/props/shapes.json` (and a hand-made model in `src/scenes/hdModels.ts` if its shape is `model`); see "The asset pipeline" in `docs/ASSETS.md` |
 | Changes an npm script, the build, or CI | "Build and publish" or "Testing and CI" in `docs/ARCHITECTURE.md`, and the command table in `README.md` |
 | Adds or changes a test file | The test table in "Testing and CI" |
 | Changes controls | "Input" in `docs/ARCHITECTURE.md` and the "Run it" paragraph in `README.md` |
