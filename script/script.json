@@ -523,6 +523,258 @@
     "The inn fell on the seventh night.",
     "The town will mend. Next time, then."
   ],
+  "request.daily-herbs.title": [
+    "Herbs for the stew"
+  ],
+  "request.daily-herbs.note": [
+    "Wanted: two herbs for the stew pot. They grow in the forest clearings. Supper's on me. Maren, at the inn"
+  ],
+  "request.daily-herbs.ask": [
+    "Oh, you saw my note? Two herbs is all I need, love. The stew's very sad without them."
+  ],
+  "request.daily-herbs.remind": [
+    "Two herbs, love. Look in the clearings in the forest. They grow low, near the ground."
+  ],
+  "request.daily-herbs.thanks": [
+    "Lovely, these are nice and fresh. In the pot they go. Here's a little something for you, love."
+  ],
+  "request.daily-herbs.hint": [
+    "Pick two herbs in the forest clearings and bring them to Maren."
+  ],
+  "request.daily-firewood.title": [
+    "Wood for the forge"
+  ],
+  "request.daily-firewood.note": [
+    "Wanted: two bundles of firewood for the forge. Dry if you can find it. Isolde, at the forge"
+  ],
+  "request.daily-firewood.ask": [
+    "You saw the note? The forge eats wood like nothing else. Two bundles keeps it fed for the day."
+  ],
+  "request.daily-firewood.remind": [
+    "Two bundles, mage. Fallen branches in the forest. Plenty lying about."
+  ],
+  "request.daily-firewood.thanks": [
+    "That'll keep her burning till evening. Good dry wood, too. Here's your pay."
+  ],
+  "request.daily-firewood.hint": [
+    "Gather two bundles of firewood from fallen branches in the forest. Bring them to Isolde."
+  ],
+  "request.daily-redcaps.title": [
+    "Redcaps for Fen"
+  ],
+  "request.daily-redcaps.note": [
+    "Need two redcaps. Forest has them. So do the Caplings. Tea or joints, haven't decided. Fen"
+  ],
+  "request.daily-redcaps.ask": [
+    "Saw the note, did you? Two redcaps. Tea if I'm thirsty. Rubbed on the knees if I'm not."
+  ],
+  "request.daily-redcaps.remind": [
+    "Two redcaps. Pick them in the forest or take them off the Caplings. Either works."
+  ],
+  "request.daily-redcaps.thanks": [
+    "Good ones. Knees'll thank you. Or my stomach will. Here. For your trouble."
+  ],
+  "request.daily-redcaps.hint": [
+    "Pick two redcaps in the forest, or beat Caplings for them. Bring them to Old Fen."
+  ],
+  "request.daily-ore.title": [
+    "A lump of ore"
+  ],
+  "request.daily-ore.note": [
+    "Wanted: one lump of ore. Lantern Shades in the far forest carry it. Isolde, at the forge"
+  ],
+  "request.daily-ore.ask": [
+    "One lump of ore, that's all. The Shades in the far forest have it. I'd go myself, but someone has to mind the fire."
+  ],
+  "request.daily-ore.remind": [
+    "Ore, mage. Lantern Shades drop it. They're slow, so don't stand in front of them."
+  ],
+  "request.daily-ore.thanks": [
+    "Decent ore. I'll make something worth having out of it. Here's your pay."
+  ],
+  "request.daily-ore.hint": [
+    "Beat a Lantern Shade in the far forest for a lump of ore. Bring it to Isolde."
+  ],
+  "request.daily-fish.title": [
+    "Fish for Pepper"
+  ],
+  "request.daily-fish.note": [
+    "Pepper wants fish for supper. Buy one at the store stall and bring it to Wick."
+  ],
+  "request.daily-fish.ask": [
+    "Pepper's being really loud. I think she wants fish. Can you get her one? The stall sells them! I'd go but I spent my coin."
+  ],
+  "request.daily-fish.remind": [
+    "Pepper's still yowling! The store stall has fish. Just one. She's only small. Mostly."
+  ],
+  "request.daily-fish.thanks": [
+    "Pepper, look! Fish! She's eating it already. She likes you now. Thanks!"
+  ],
+  "request.daily-fish.hint": [
+    "Buy a fish at the store stall and bring it to Wick."
+  ],
+  "request.daily-imps.title": [
+    "Imps near the road"
+  ],
+  "request.daily-imps.note": [
+    "Imps getting too close to the road again. Need two of them seen off. Pay's fair. Fen"
+  ],
+  "request.daily-imps.ask": [
+    "Imps. Getting bold. Coming up near the road. Knock two of them down and they'll back off a while."
+  ],
+  "request.daily-imps.remind": [
+    "Two imps. In the forest, near the road. Small, fast. Don't let them get behind you."
+  ],
+  "request.daily-imps.thanks": [
+    "Two down. That'll keep the rest back for a bit. Here. You earned it."
+  ],
+  "request.daily-imps.hint": [
+    "Beat two Bramble Imps in the forest."
+  ],
+  "request.daily-caplings.title": [
+    "Caplings off my field"
+  ],
+  "request.daily-caplings.note": [
+    "Wanted: two Caplings sorted out. Their spores keep landing on my field. Got weeds enough. Tobin"
+  ],
+  "request.daily-caplings.ask": [
+    "Caplings again. Their spores blow right onto my rows. Like I haven't got enough sprouting where I don't want it."
+  ],
+  "request.daily-caplings.remind": [
+    "Two Caplings. In the forest. They spit, so keep moving. Rather you than me."
+  ],
+  "request.daily-caplings.thanks": [
+    "Two fewer Caplings. My field thanks you. I don't do thanks much, so that'll have to do. And this."
+  ],
+  "request.daily-caplings.hint": [
+    "Beat two Caplings in the forest."
+  ],
+  "request.daily-shade.title": [
+    "One Lantern Shade"
+  ],
+  "request.daily-shade.note": [
+    "One Lantern Shade, far forest. Big. Slow. Hits hard. Don't stand still. Fen"
+  ],
+  "request.daily-shade.ask": [
+    "Shades are wandering closer. One needs putting down. Slow as mud, but if it lands a hit you'll feel it."
+  ],
+  "request.daily-shade.remind": [
+    "One Shade. Far forest. Watch the arm. Hit it, step back, hit it again."
+  ],
+  "request.daily-shade.thanks": [
+    "Took one down. Not bad. Took me three tries, my first. Here's your pay."
+  ],
+  "request.daily-shade.hint": [
+    "Beat a Lantern Shade in the far forest."
+  ],
+  "request.daily-plots.title": [
+    "Water the plots"
+  ],
+  "request.daily-plots.note": [
+    "Tobin's vegetable plots are dry. Water all six with a water spell."
+  ],
+  "request.daily-plots.ask": [
+    "No rain again. Course not. Would you water my plots? All six. The well's a long walk for these knees."
+  ],
+  "request.daily-plots.remind": [
+    "All six plots, mage. Water spell on each one. Don't skip the ones at the back. I'll know."
+  ],
+  "request.daily-plots.thanks": [
+    "Look at that. Wet soil and I didn't carry a single bucket. Now it'll rain tomorrow, you watch."
+  ],
+  "request.daily-plots.hint": [
+    "Cast water on each of Tobin's six vegetable plots."
+  ],
+  "request.daily-hearth.title": [
+    "Relight the hearth"
+  ],
+  "request.daily-hearth.note": [
+    "The cooking hearth by the inn has gone out. Get it going again for Maren."
+  ],
+  "request.daily-hearth.ask": [
+    "Hearth's gone out again, love. Can't cook a thing on cold stones. Could you get it going for me?"
+  ],
+  "request.daily-hearth.remind": [
+    "A bit of fire on the hearth would do it, love. Or two bundles of firewood and I'll light it myself."
+  ],
+  "request.daily-hearth.thanks": [
+    "There we are, nice and warm. Supper will be on time for once. Thank you, love."
+  ],
+  "request.daily-hearth.hint": [
+    "Cast fire on the hearth by the inn, or bring Maren two bundles of firewood."
+  ],
+  "request.daily-forge.title": [
+    "Heat the forge"
+  ],
+  "request.daily-forge.note": [
+    "Isolde's forge has gone cold. Cast fire on it twice to get it hot."
+  ],
+  "request.daily-forge.ask": [
+    "My forge has gone cold. The bellows won't do it fast enough. Two good blasts of fire would, if you're offering."
+  ],
+  "request.daily-forge.remind": [
+    "Twice, mage. Once warms it. Twice gets it hot enough to work."
+  ],
+  "request.daily-forge.thanks": [
+    "Listen to that roar. Now that's a forge. I can work with this. Here's your pay."
+  ],
+  "request.daily-forge.hint": [
+    "Cast fire on Isolde's forge twice."
+  ],
+  "request.daily-lantern.title": [
+    "Light the lantern"
+  ],
+  "request.daily-lantern.note": [
+    "The lantern in the square has gone out. Light it with fire for Wick."
+  ],
+  "request.daily-lantern.ask": [
+    "The lantern in the square went out again! Can you do the fire thing? Like before? It's the best thing ever."
+  ],
+  "request.daily-lantern.remind": [
+    "The lantern's in the square! Just a little fire. Not too much. Okay, a bit much is fine."
+  ],
+  "request.daily-lantern.thanks": [
+    "It's lit! Did you see it go whoosh? I didn't blow on it, by the way. Probably."
+  ],
+  "request.daily-lantern.hint": [
+    "Cast fire on the lantern in the square."
+  ],
+  "request.daily-washing.title": [
+    "Dry the washing"
+  ],
+  "request.daily-washing.note": [
+    "The inn's washing won't dry on the line beside the inn. Blow it dry with wind."
+  ],
+  "request.daily-washing.ask": [
+    "My washing's been out all day and it's still damp, love. You couldn't give it a bit of a breeze, could you?"
+  ],
+  "request.daily-washing.remind": [
+    "The line's just round the side of the inn, love. A bit of wind should do it. Not so much it ends up on the roof."
+  ],
+  "request.daily-washing.thanks": [
+    "Dry as anything! And it smells lovely. You're a treasure, love. Here, take this."
+  ],
+  "request.daily-washing.hint": [
+    "Cast wind on the washing line beside the inn."
+  ],
+  "request.daily-trough.title": [
+    "Fill the trough"
+  ],
+  "request.daily-trough.note": [
+    "The water trough by Tobin's farmhouse is empty. Fill it with a water spell."
+  ],
+  "request.daily-trough.ask": [
+    "The trough's empty again. Rains all week when I don't need it, then nothing. Fill it up for me, would you?"
+  ],
+  "request.daily-trough.remind": [
+    "The trough's by the farmhouse. Water spell, right in it. Aim for the trough, not me."
+  ],
+  "request.daily-trough.thanks": [
+    "Full to the brim. Better than I'd do with a bucket. Don't tell anyone I said that."
+  ],
+  "request.daily-trough.hint": [
+    "Cast water on the trough by Tobin's farmhouse."
+  ],
   "garden.seeds": [
     "No seeds. The store on the square sells them."
   ],

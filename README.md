@@ -34,12 +34,13 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run week` | A bot plays the first week from New game through the week's two defense nights and prints what each day earned, the requests done and how each night went (`--seed n`, `--hands n` for another player, `--lazy` for one who does not prepare, `--log` for every note it made) |
 | `npm run tiles` | Rebuild the ground art in `assets/tiles/` (the waves on the shore among it) and `assets/decals/` from `art-src/` (needs Python with Pillow) |
 | `npm run title` | Rebuild the title screen logo, sparkles and smoke in `assets/ui/title/` (needs Python with Pillow) |
-| `npm run requestart` | Rebuild the request props' looks, five item icons and the requests menu button from `art-src/requests/` (needs Python with Pillow) |
+| `npm run requestart` | Rebuild the looks of the plots and cabbages, five item icons and the requests menu button from `art-src/requests/` (needs Python with Pillow) |
 | `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` (needs Python with Pillow) |
 | `npm run babble`, `npm run whoosh`, `npm run clink`, `npm run attacksfx` | Rebuild the villagers' babble syllables in `assets/audio/sfx/voice/`, the dodge whoosh, the Shell Crab's two sounds (a hit knocking on its shell and its pincers snapping), and the forest monsters' attack sounds (need Python with numpy, and ffmpeg) |
 | `npm run touchart` | Redraw the touch screen's use and clear buttons and the clear key hint (needs Python with Pillow) |
 | `npm run lockart` | Redraw the aim lock's ring, touch buttons and key hint (needs Python with Pillow) |
 | `npm run signs` | Redraw the building signs in `assets/props/` (needs Python with Pillow) |
+| `npm run buildings` | Rebuild the buildings, the stall, the request board, the well, the barrel, the hay bale, the lamp post, the signpost, Wick's lantern, the hearth and the forge (with their other looks) in `assets/props/` from `art-src/buildings/` (needs Python with Pillow) |
 | `npm run tower` | Rebuild the square tower room's picture, its window at four times of day, its fireplace and rug, each piece of furniture's south, east, north and west views cut from their PixelLab sources, the mage's eating clip, the alchemy effect sheets and the hearth's fire (needs Python with Pillow) |
 | `npm run icons` | Redraw the store's item icons in the UI kit (needs Python with Pillow) |
 | `npm run carry` | Rebuild the mage's carry sprites from `art-src/mage/` (needs Python with Pillow) |

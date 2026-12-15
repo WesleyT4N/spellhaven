@@ -13,12 +13,14 @@ import { alive, newActor } from './actors';
 import { roomNear } from './area';
 import { areaOf } from './areas';
 import { countItem, removeItem } from './bag';
-import { REQUESTS, requestRow, type Goal, type PropStage, type RequestRow } from './data/requests';
+import { ALL_REQUESTS, DAILIES, DAILY, requestRow, type Goal, type PropStage, type RequestRow } from './data/requests';
+import { pick } from './rng';
 import type { Target } from './effects';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
-import { grant } from './progress';
+import { grant, unlocked } from './progress';
 import { giveHint } from './runes';
+import { RUNES } from './data/runes';
 import { addFriendship, HEART_POINTS, villagerAlive } from './villagers';
 import type { World } from './world';
 
@@ -45,8 +47,13 @@ export interface RequestsState {
   byId: Record<string, RequestState>;
   /** Deeds other systems have reported (see noteDeed). */
   deeds: string[];
+  /**
+   * Do the villagers post daily jobs? True in a new game (newGame). A plain newWorld has none, like the story, so
+   * tests and dev scripts get the week's requests and nothing they did not ask for.
+   */
+  dailyJobs: boolean;
 }
-export const newRequests = (): RequestsState => ({ day: 0, byId: {}, deeds: [] });
+export const newRequests = (): RequestsState => ({ day: 0, byId: {}, deeds: [], dailyJobs: false });
 
 /** The prop-state key a stage is kept under (world.areas[area].props[prop].stage). */
 const STAGE = 'stage';
@@ -103,7 +110,7 @@ export function requestProgress(world: World, id: string): { done: number; of: n
 export const lastDay = (row: RequestRow, st: RequestState): number => st.opened + row.openDays - 1;
 
 /** Open requests, in table order. */
-export const openRequests = (world: World): RequestRow[] => REQUESTS.filter(r => world.requests.byId[r.id]?.status === 'open');
+export const openRequests = (world: World): RequestRow[] => ALL_REQUESTS.filter(r => world.requests.byId[r.id]?.status === 'open');
 /** Open requests the mage has taken: what the HUD tracks and the log lists first. */
 export const takenRequests = (world: World): RequestRow[] => openRequests(world).filter(r => world.requests.byId[r.id].taken);
 /** The notes on the board: board requests that are open, taken or not. */
@@ -112,7 +119,7 @@ export const boardRequests = (world: World): RequestRow[] => openRequests(world)
 /** What a villager has to say about requests, for the mark over their head: something to ask, to thank for, or to take. */
 export function villagerMark(world: World, villager: string): 'ask' | 'thanks' | 'give' | null {
   if (!villagerAlive(world, villager)) return null;
-  for (const row of REQUESTS) {
+  for (const row of ALL_REQUESTS) {
     if (row.from !== villager) continue;
     const st = world.requests.byId[row.id];
     if (!st) continue;
@@ -194,12 +201,47 @@ function fail(world: World, events: GameEvent[], row: RequestRow, st: RequestSta
 function newDay(world: World, events: GameEvent[]): void {
   const rs = world.requests, today = world.time.day;
   rs.day = today;
-  for (const row of REQUESTS) {
+  for (const row of ALL_REQUESTS) {
     const st = rs.byId[row.id];
-    if (st?.status === 'open' && today > lastDay(row, st)) fail(world, events, row, st, 'expired');
+    if (st?.status === 'open' && today > lastDay(row, st)) {
+      // a daily job nobody took comes off the board without a word
+      if (row.daily && !st.taken) { end(world, [], row, st, 'expired'); st.thanked = true; }
+      else fail(world, events, row, st, 'expired');
+    }
     // a request whose days have all gone by before it was ever seen (the calendar jumped) never opens
-    if (!st && row.day <= today && today < row.day + row.openDays && villagerAlive(world, row.from)) open(world, events, row);
+    if (!row.daily && !st && row.day <= today && today < row.day + row.openDays && villagerAlive(world, row.from)) open(world, events, row);
   }
+  if (rs.dailyJobs && today >= DAILY.from) openDailies(world, events);
+}
+
+/** Can the mage meet this goal with the runes known today? A spell chore is not asked before its rune is known. */
+function castable(world: World, goal: Goal): boolean {
+  if (goal.kind === 'tag') return RUNES.some(r => r.tag === goal.tag && (!r.unlock || unlocked(world, r.unlock)));
+  if (goal.kind === 'any') return goal.of.some(g => castable(world, g));
+  if (goal.kind === 'all') return goal.of.every(g => castable(world, g));
+  return true;
+}
+
+/**
+ * Can this daily job be asked this morning? Its villager is alive, it was not yesterday's, what it reuses is free
+ * and the mage knows the rune it takes.
+ */
+function dailyFits(world: World, row: RequestRow): boolean {
+  const rs = world.requests, st = rs.byId[row.id];
+  if (!villagerAlive(world, row.from) || st?.status === 'open' || st?.opened === world.time.day - 1) return false;
+  if (row.waitsFor) { const first = rs.byId[row.waitsFor]; if (!first || first.status === 'open') return false; }
+  return castable(world, row.goal);
+}
+
+/** The morning's daily jobs: one pinned to the board and one a villager asks for, from two different villagers where that can be. */
+function openDailies(world: World, events: GameEvent[]): void {
+  const fits = DAILIES.filter(r => dailyFits(world, r));
+  const board = fits.filter(r => r.source === 'board');
+  const first = board.length ? pick(world.rng, board) : null;
+  if (first) open(world, events, first);
+  const talk = fits.filter(r => r.source === 'talk'), others = talk.filter(r => r.from !== first?.from);
+  const second = others.length ? pick(world.rng, others) : talk.length ? pick(world.rng, talk) : null;
+  if (second) open(world, events, second);
 }
 
 /** Open the first day's requests. Called by newWorld, after the villagers are placed; nothing is reported. */
@@ -221,7 +263,7 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
     const row = requestRow(intent.take), st = rs.byId[intent.take];
     if (row && st?.status === 'open') take(world, events, row, st);
   }
-  for (const row of REQUESTS) {
+  for (const row of ALL_REQUESTS) {
     const st = rs.byId[row.id];
     if (st?.status !== 'open') continue;
     if (!villagerAlive(world, row.from)) { fail(world, events, row, st, 'closed'); continue; }
@@ -255,7 +297,7 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
  * request, and a reminder of one the mage has taken. Called by stepTalk, before stepRequests in the step.
  */
 export function requestTalk(world: World, events: GameEvent[], villager: string): { line: string; request: string; about: 'thanks' | 'sorry' | 'ask' | 'remind' } | null {
-  const mine = REQUESTS.filter(r => r.from === villager && world.requests.byId[r.id]);
+  const mine = ALL_REQUESTS.filter(r => r.from === villager && world.requests.byId[r.id]);
   const stateOf = (r: RequestRow): RequestState => world.requests.byId[r.id];
   for (const row of mine) {
     const st = stateOf(row), way = handIn(row.goal);
