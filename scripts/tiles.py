@@ -11,10 +11,12 @@ Sources
                                       the new sheets are snapped to them, so the lips stay in the Inkwell palette.
   art-src/decals/<name>.png           small ground details as PixelLab drew them (32x32, transparent).
 
-Outputs, for each terrain T of dirt, cobble, water, forest
+  art-src/tiles/shore_sheet.png       the same kind of sheet joining the sea with the beach's sand.
+
+Outputs, for each terrain T of dirt, cobble, water, forest, sand
   assets/tiles/T.png        4x4 atlas. Tile index = NW*1 + NE*2 + SW*4 + SE*8, counting the corners that are T
                             and not grass. Index 0 is plain grass, 15 is all T.
-  assets/tiles/T-over.png   the same atlas with the grass cut out (dirt, cobble and water only), to lay over
+  assets/tiles/T-over.png   the same atlas with the grass cut out (dirt, cobble, water and sand only), to lay over
                             another terrain where two of them meet.
   assets/tiles/T-fill.png   a strip of plain tiles of T that all join each other, so the ground does not repeat
                             one tile. Also grass-fill.png. For the flat terrains the small marks of the plain
@@ -23,6 +25,7 @@ Outputs, for each terrain T of dirt, cobble, water, forest
   assets/tiles/cobble-stones.png, .json   every stone of that tile as a cream sprite and where it goes, so the
                             map can pick which stones are cream (src/game/ground.ts) and the paving does not
                             repeat.
+  assets/tiles/shore.png    4x4 atlas of water meeting sand. Tile index counts the corners that are water.
   assets/decals/<name>.png  the decals, trimmed.
 """
 import json
@@ -37,19 +40,23 @@ SRC = ROOT / 'art-src'
 OUT = ROOT / 'assets'
 
 GRASS = (0x2f, 0x8a, 0x4a)
+# the beach's sand, its specks, and the wet sand and foam of the shore: colours the first sets never had
+SAND, SAND_SPECK, WET_SAND, FOAM = (0xfc, 0xf3, 0xb2), (0xef, 0xe1, 0x92), (0xe4, 0xce, 0x86), (0xff, 0xf6, 0xe6)
+WATER = (0x2f, 0x6f, 0xc0)
 # terrain -> (old sample map for the palette, its flat colour, how many plain tiles to make)
 TERRAINS = {
     'dirt': ('grass_dirt', (0xdd, 0x9a, 0x55), 5),
     'cobble': ('grass_cobble', (0xc9, 0xbc, 0xc4), 1),
     'water': ('water_grass', (0x2f, 0x6f, 0xc0), 4),
     'forest': ('grass_forest', (0x1f, 0x4a, 0x3a), 6),
+    'sand': ('grass_dirt', SAND, 5),
 }
 GRASS_FILLS = 8
-OVERLAYS = ('dirt', 'cobble', 'water')
+OVERLAYS = ('dirt', 'cobble', 'water', 'sand')
 # colours that only ever belong to grass and its lip, and darks that belong to it when they touch those
 GREENS = {GRASS, (0xc6, 0xea, 0x7a), (0x6f, 0xc4, 0x5a)}
 GRASS_DARKS = {(0x1f, 0x4a, 0x3a), (0x2a, 0x22, 0x30)}
-DECALS = ['daisies', 'buttercups', 'pebbles', 'tuft', 'moss', 'leaves', 'twigs', 'lilypad', 'mushrooms']
+DECALS = ['daisies', 'buttercups', 'pebbles', 'tuft', 'moss', 'leaves', 'twigs', 'lilypad', 'mushrooms', 'starfish', 'seaweed']
 
 
 def snap(im: Image.Image, palette: list[tuple[int, int, int]]) -> Image.Image:
@@ -74,8 +81,9 @@ def palette_of(im: Image.Image, least: int = 12) -> list[tuple[int, int, int]]:
     return [c for c, n in counts.items() if n >= least]
 
 
-def wang(sheet: Image.Image, flat: tuple[int, int, int]) -> dict[int, Image.Image]:
-    """The 16 tiles by corner mask (a corner counts when it shows the terrain's flat colour more than grass)."""
+def wang(sheet: Image.Image, flat: tuple[int, int, int], other: tuple[int, int, int] = GRASS) -> dict[int, Image.Image]:
+    """The 16 tiles by corner mask (a corner counts when it shows the terrain's flat colour more than `other`, the
+    flat colour of what it is joined with: grass unless said)."""
     tiles: dict[int, Image.Image] = {}
     for ty in range(4):
         for tx in range(4):
@@ -83,7 +91,7 @@ def wang(sheet: Image.Image, flat: tuple[int, int, int]) -> dict[int, Image.Imag
             m = 0
             for i, (cx, cy) in enumerate(((0, 0), (T - 6, 0), (0, T - 6), (T - 6, T - 6))):
                 px = [t.getpixel((cx + x, cy + y))[:3] for x in range(6) for y in range(6)]
-                if sum(p == flat for p in px) > sum(p == GRASS for p in px):
+                if sum(p == flat for p in px) > sum(p == other for p in px):
                     m |= 1 << i
             assert m not in tiles, f'two tiles with corners {m}'
             tiles[m] = t
@@ -92,7 +100,7 @@ def wang(sheet: Image.Image, flat: tuple[int, int, int]) -> dict[int, Image.Imag
 
 
 # the dark line drawn along a cut edge, so the terrain keeps an outline where it lies over another one
-CUT_LINE = {'dirt': (0x6a, 0x3d, 0x1f), 'cobble': (0x54, 0x43, 0x5a), 'water': (0x1e, 0x3a, 0x6a)}
+CUT_LINE = {'dirt': (0x6a, 0x3d, 0x1f), 'cobble': (0x54, 0x43, 0x5a), 'water': (0x1e, 0x3a, 0x6a), 'sand': (0xa0, 0x6c, 0x57)}
 
 
 def cut_grass(tile: Image.Image, line: tuple[int, int, int]) -> Image.Image:
@@ -232,6 +240,8 @@ def main() -> None:
     grass_plain = None
     for name, (old, flat, fills) in TERRAINS.items():
         pal = palette_of(Image.open(SRC / 'tiles' / f'{old}.png'))
+        if name == 'sand':  # the sample map is only read for its greens: the sand keeps its own two colours
+            pal = [c for c in pal if c in GREENS | GRASS_DARKS] + [SAND, SAND_SPECK]
         sheet = snap(Image.open(SRC / 'tiles' / f'{name}_sheet.png').convert('RGBA'), pal)
         if name == 'cobble':
             sheet = all_grey(sheet)
@@ -248,10 +258,16 @@ def main() -> None:
             (OUT / 'tiles' / 'cobble-stones.json').write_text(json.dumps({'stones': rows}, indent=1) + '\n')
             made.append('tiles/cobble-stones.png')
         else:
-            strip = scatter_fills(tiles[15], flat, fills, rng)
+            # the sand came later and has its own dice, so adding it left every older strip as it was
+            strip = scatter_fills(tiles[15], flat, fills, random.Random(20261215) if name == 'sand' else rng)
         strip.save(OUT / 'tiles' / f'{name}-fill.png')
         made.append(f'tiles/{name}-fill.png')
         grass_plain = grass_plain or tiles[0]
+    # the shore: sea meeting sand with no grass between, foam along the line. Tile index counts the WATER corners
+    water_pal = [c for c in palette_of(Image.open(SRC / 'tiles' / 'water_grass.png')) if c not in GREENS | GRASS_DARKS]
+    shore = snap(Image.open(SRC / 'tiles' / 'shore_sheet.png').convert('RGBA'), water_pal + [SAND, SAND_SPECK, WET_SAND, FOAM])
+    atlas(wang(shore, WATER, SAND)).save(OUT / 'tiles' / 'shore.png')
+    made.append('tiles/shore.png')
     scatter_fills(grass_plain, GRASS, GRASS_FILLS, rng).save(OUT / 'tiles' / 'grass-fill.png')
     made.append('tiles/grass-fill.png')
 

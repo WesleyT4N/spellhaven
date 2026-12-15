@@ -87,6 +87,7 @@ const FOOTSTEP_RATES = [1, 0.92, 1.06, 0.96];
 /** What a footstep sounds like on each kind of ground. (He cannot stand on water; it is listed for completeness.) */
 const STEP_SOUND: Record<Terrain, SoundName> = {
   grass: 'footstep', dirt: 'footstep-dirt', cobble: 'footstep-cobble', planks: 'footstep-planks', forest: 'footstep-forest', water: 'footstep',
+  sand: 'footstep-dirt', // a stand-in: sand has no footstep of its own yet
 };
 /** The footstep for the ground under the mage's feet. */
 export const footstepSound = (world: World): SoundName => STEP_SOUND[terrainAtPx(areaHere(world), world.mage.x, world.mage.y)];

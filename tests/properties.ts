@@ -704,7 +704,7 @@ check('clear drops the runes pressed and touches nothing else, and a cast after 
 
 const hintsSeen: Record<string, number> = {};
 check('what the use hint promises is what the interact key does: it talks, picks or takes exactly when the hint says so',
-  fc.tuple(seed, fc.constantFrom('town', 'forest'), fc.nat(), fc.integer({ min: -34, max: 34 }), fc.integer({ min: -34, max: 34 }), dir, fc.integer({ min: 0, max: 600 })), ([s, areaId, pick, dx, dy, d, wait]) => {
+  fc.tuple(seed, fc.constantFrom('town', 'forest', 'beach'), fc.nat(), fc.integer({ min: -34, max: 34 }), fc.integer({ min: -34, max: 34 }), dir, fc.integer({ min: 0, max: 600 })), ([s, areaId, pick, dx, dy, d, wait]) => {
     const w = newWorld(s);
     playAll(w, Array.from({ length: wait }, () => ({ ...IDLE })));
     const area = AREAS[areaId];
@@ -1172,9 +1172,13 @@ check('any mix of terrains at a tile draws', fc.array(fc.constantFrom(...TERRAIN
   const layers = groundLayers(a, 0, 0), kinds = new Set<string>(c.filter(t => t !== 'grass'));
   assert.ok(layers.length >= 1 && layers.length <= Math.max(1, kinds.size));
   assert.doesNotMatch(layers[0].sheet, /-over/);
-  for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(dirt|cobble|water)-over\.png$/);
+  for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(sand|dirt|cobble|water)-over\.png$/);
+  // sand and water alone are the shore, which has one sheet of its own; anything else ends with its top terrain
+  const shore = kinds.size === 2 && kinds.has('sand') && kinds.has('water') && !c.includes('grass');
+  assert.equal(layers.some(l => l.sheet === 'tiles/shore.png'), shore);
+  if (shore) assert.equal(layers.length, 1);
   const top = [...LAYER_ORDER].reverse().find(t => kinds.has(t)) ?? 'grass';
-  assert.ok(layers[layers.length - 1].sheet.startsWith(`tiles/${top}`), `${c.join(',')} ends with ${layers[layers.length - 1].sheet}`);
+  if (!shore) assert.ok(layers[layers.length - 1].sheet.startsWith(`tiles/${top}`), `${c.join(',')} ends with ${layers[layers.length - 1].sheet}`);
   assert.deepEqual(groundLayers(a, 0, 0), layers);
 });
 

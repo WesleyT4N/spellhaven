@@ -5,28 +5,30 @@
 // The art (assets/tiles/, built by scripts/tiles.py) has, for each terrain T that is not grass:
 //   T.png       a 4x4 atlas blending T with grass. Tile index = NW*1 + NE*2 + SW*4 + SE*8 over the corners that
 //               count as T.
-//   T-over.png  the same tiles with the grass cut away, to lay over another terrain (dirt, cobble, water).
+//   T-over.png  the same tiles with the grass cut away, to lay over another terrain (sand, dirt, cobble, water).
 //   T-fill.png  a strip of plain tiles of T. They all join each other, and one is picked per tile by `spotHash`,
 //               so open ground does not repeat. grass-fill.png is the same for grass.
+// shore.png is one more atlas: the sea meeting the beach's sand with no grass between. Its tile index counts the
+// corners that are WATER.
 // The cobbles have one plain tile, all grey, and cobble-stones.png holds each of its stones in cream: which stones
 // of which tile are cream is picked here (`stonesAt`), so the paving has no repeating pattern of cream stones.
 import stoneData from '../../assets/tiles/cobble-stones.json';
-import { cornerAt, spotHash, TILE, type Area, type Terrain } from './area';
+import { cornerAt, spotHash, TERRAINS, TILE, type Area, type Terrain } from './area';
 
 /** One picture to draw for a tile: a 32px cell of a sheet under assets/. Layers are drawn in order. */
 export interface GroundLayer { sheet: string; sx: number; sy: number }
 
 /** How many plain tiles each terrain's fill strip holds (scripts/tiles.py makes them). */
-export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0 };
+export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0, sand: 5 };
 
 /**
  * Which terrain lies on top where two meet in one tile: a later one is laid over an earlier one. Only the lowest
  * terrain in a tile is drawn blended with grass; the others go over it with their grass cut away. Forest floor
  * and planks have no cut-out sheet, which is why they are lowest.
  */
-export const LAYER_ORDER: readonly Terrain[] = ['grass', 'planks', 'forest', 'dirt', 'cobble', 'water'];
+export const LAYER_ORDER: readonly Terrain[] = ['grass', 'planks', 'forest', 'sand', 'dirt', 'cobble', 'water'];
 /** The terrains with a cut-out sheet. */
-const OVER: readonly Terrain[] = ['dirt', 'cobble', 'water'];
+const OVER: readonly Terrain[] = ['sand', 'dirt', 'cobble', 'water'];
 const rank = (t: Terrain): number => LAYER_ORDER.indexOf(t);
 
 const fill = (t: Terrain, tx: number, ty: number): GroundLayer =>
@@ -42,6 +44,12 @@ export const tileCorners = (a: Area, tx: number, ty: number): Terrain[] =>
 /** The pictures a tile is drawn with, bottom first. */
 export function groundLayers(a: Area, tx: number, ty: number): GroundLayer[] {
   const c = tileCorners(a, tx, ty);
+  // the shore: a tile that is only sand and water has its own picture, with foam along the line
+  if (c.every(t => t === 'sand' || t === 'water') && c.includes('sand') && c.includes('water')) {
+    let wet = 0;
+    c.forEach((k, n) => { if (k === 'water') wet |= 1 << n; });
+    return [cell('tiles/shore.png', wet)];
+  }
   const present = LAYER_ORDER.filter(t => t !== 'grass' && c.includes(t));
   const out: GroundLayer[] = [];
   present.forEach((t, i) => {
@@ -57,6 +65,8 @@ export function groundLayers(a: Area, tx: number, ty: number): GroundLayer[] {
   return out;
 }
 
+const SAND = TERRAINS.indexOf('sand');
+
 /** A small detail lying on the ground. (x, y) is where its middle goes, in map pixels. */
 export interface Decal { sprite: string; x: number; y: number }
 
@@ -67,6 +77,7 @@ const DECALS: Readonly<Partial<Record<Terrain, ReadonlyArray<readonly [string, n
   cobble: [['moss', 0.05]],
   forest: [['leaves', 0.035], ['mushrooms', 0.03], ['twigs', 0.04]],
   water: [['lilypad', 0.05]],
+  sand: [['pebbles', 0.03], ['starfish', 0.015], ['seaweed', 0.02]],  // no loose shells: they would look like something to pick up
 };
 
 /**
@@ -76,6 +87,7 @@ const DECALS: Readonly<Partial<Record<Terrain, ReadonlyArray<readonly [string, n
 export function decalAt(a: Area, tx: number, ty: number): Decal | null {
   const c = tileCorners(a, tx, ty);
   if (c.some(t => t !== c[0])) return null;
+  if (c[0] === 'water' && a.corners.includes(SAND)) return null; // lily pads grow on ponds, not on the sea: an area with a beach has none
   let roll = spotHash(tx, ty, 41 + a.cols);
   for (const [name, share] of DECALS[c[0]] ?? []) {
     if (roll < share) {

@@ -442,6 +442,10 @@
    "w": 21,
    "h": 23,
    "note": "small menu button for the keyboard HUD, built by scripts/menubuttons.py"
+  },
+  "icon_shell": {
+   "w": 11,
+   "h": 9
   }
  }
 }
