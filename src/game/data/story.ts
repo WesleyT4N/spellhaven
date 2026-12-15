@@ -1,7 +1,7 @@
 // The story of the first week as a table: the arrival, and one or two things each day points the mage at.
 // Stream K (week script) owns it. Decided: the week as drafted (day 1 arrive, name the town, four runes in one slot and Wick's
-// lantern; day 2 the board fills; day 3 the forest; day 4 the bench; day 5
-// the defenses; day 6 prepare; day 7 the defense night). Every line of text is in the script (script/script.json, see ../script.ts), not here; who says what, the paths
+// lantern; day 2 the board fills; day 3 Old Fen's warning, the forest and the defenses;
+// day 4 the first, small defense night; day 5 the bench; day 6 prepare; day 7 the second night). Every line of text is in the script (script/script.json, see ../script.ts), not here; who says what, the paths
 // villagers walk and the hour the mage arrives are placeholders for Wes to edit. How a beat starts and ends is in ../story.ts.
 import { TILE } from '../area';
 import { line, lines, maybe } from '../script';
@@ -51,6 +51,12 @@ export const LINES = {
 export const CARDS: Record<string, string[]> = {
   opening: lines('card.opening'),
   home: lines('card.home'),
+  'omen-first': lines('card.omen-first'),
+  omen: lines('card.omen'),
+  'scout-first': lines('card.scout-first'),
+  scout: lines('card.scout'),
+  'dusk-first': lines('card.dusk-first'),
+  dusk: lines('card.dusk'),
 };
 
 /** Where a beat points: a villager, a prop of an area, or just an area (the way there is worked out). */
@@ -92,14 +98,24 @@ export const INTRO: BeatRow[] = [
   beat('home', { area: 'tower', prop: 'bed' }),
 ];
 
+/** The two goals of every defense night: set a defense the day before (and on the day), and be there when it falls. */
+const PLACE = beat('place'), READY = beat('ready');
+
 /** What each later day points at, in order. A day's beats end with the day, done or not. */
 export const DAYS: Record<number, BeatRow[]> = {
   2: [beat('board', { area: 'town', prop: 'board' })],
-  3: [beat('forest', { area: 'forest' }), beat('gather')],
-  4: [beat('bench', { area: 'tower', prop: 'bench' }), beat('brew', { area: 'tower', prop: 'bench' })],
-  5: [beat('fen-warning', { villager: 'fen' }), beat('craft')],
-  6: [beat('place')],
-  7: [beat('ready')],
+  3: [beat('fen-warning', { villager: 'fen' }), beat('forest', { area: 'forest' }), beat('gather'), beat('craft')],
+  4: [PLACE, READY],
+  5: [beat('bench', { area: 'tower', prop: 'bench' }), beat('brew', { area: 'tower', prop: 'bench' })],
+  6: [PLACE],
+  7: [READY],
 };
+
+/** Beats that come round again with each defense night: done once, they are asked for again the next time their day lists them. */
+export const AGAIN = ['place', 'ready'];
+
+/** The pages of a defense day (see Omen in ../defense/state.ts): what he reads on waking, and the words under the two looks at the east gate. */
+export const omenCard = (omen: 'morning' | 'scout' | 'dusk', night: number): string =>
+  `${omen === 'morning' ? 'omen' : omen}${night <= 1 ? '-first' : ''}`;
 
 export const beatRow = (id: string): BeatRow | undefined => INTRO.find(b => b.id === id) ?? Object.values(DAYS).flat().find(b => b.id === id);

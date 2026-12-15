@@ -29,6 +29,8 @@ export class OverlayStack {
   get top(): Overlay | undefined { return this.items[this.items.length - 1]; }
 
   push(o: Overlay): void { this.items.push(o); }
+  /** Put one under everything open, to be read after it. */
+  pushUnder(o: Overlay): void { this.items.unshift(o); }
   pop(): Overlay | undefined { return this.items.pop(); }
   clear(): void { this.items.length = 0; }
 

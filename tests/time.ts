@@ -12,8 +12,8 @@ import { IDLE } from '../src/game/intent';
 import { grant } from '../src/game/progress';
 import { loadSave, saveText } from '../src/game/save';
 import {
-  clockText, DAY_END, DAY_SECONDS, DAY_START, dayOfWeek, daysToDefense, isDefenseDay, LATE_WAKE, nearBed, phaseOf,
-  STEPS_PER_MINUTE, weekOf,
+  clockText, closesWeek, DAY_END, DAY_SECONDS, DAY_START, dayOfWeek, daysToDefense, isDefenseDay, LATE_WAKE, nearBed, phaseOf,
+  nightNumber, STEPS_PER_MINUTE, weekOf,
 } from '../src/game/time';
 import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { skyColour } from '../src/scenes/day';
@@ -89,11 +89,13 @@ play(w, `${TO_BED}; sleep`);
 assert.ok(canStand(tower, w.mage.x, w.mage.y, w.mage.feet, w.areas.tower.actors, w.mage));
 assert.ok(Math.hypot(w.mage.x - tower.start.x, w.mage.y - tower.start.y) <= 32);
 
-// the week: seven days, the defense night on the seventh
+// the week: seven days. A defense night comes every third day: day 4 first, then day 7, which closes the week
 assert.deepEqual([1, 7, 8, 14, 15].map(dayOfWeek), [1, 7, 1, 7, 1]);
 assert.deepEqual([1, 7, 8, 15].map(weekOf), [1, 1, 2, 3]);
-assert.deepEqual([1, 6, 7, 8].map(daysToDefense), [6, 1, 0, 6]);
-assert.ok(isDefenseDay(7) && isDefenseDay(14) && !isDefenseDay(6));
+assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 10].map(daysToDefense), [3, 2, 1, 0, 2, 1, 0, 2, 0]);
+assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14].filter(isDefenseDay), [4, 7, 10, 13]);
+assert.deepEqual([4, 7, 10].map(nightNumber), [1, 2, 3]);
+assert.deepEqual([4, 7, 10, 14].map(closesWeek), [false, true, false, false], 'only the night of a week\'s seventh day closes it');
 
 // how the time reads and looks
 assert.deepEqual([360, 719, 720, 1439, 1440, 1499].map(m => clockText(m)), ['6:00 AM', '11:59 AM', '12:00 PM', '11:59 PM', '12:00 AM', '12:59 AM']);

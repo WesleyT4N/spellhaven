@@ -29,7 +29,8 @@ import { grant, unlocked } from './progress';
 import type { World } from './world';
 import { beginNight, stepNight, stepShelter } from './defense/night';
 import { lift, make, place } from './defense/placing';
-import { DEFENSE, DEFENSES_UNLOCK, nightAhead, TOWN, townActors } from './defense/state';
+import { DEFENSE, DEFENSES_UNLOCK, nightAhead, TOWN, townActors, type Omen } from './defense/state';
+import { nightNumber } from './time';
 
 export { crosses, distToInn, marchOn, wayToInn } from './defense/field';
 export { liftable, makeRefusal, pickUpDefense, placeRefusal, placeSpot } from './defense/placing';
@@ -51,6 +52,7 @@ export function stepDefense(world: World, intent: Intent, events: GameEvent[]): 
   if (intent.cast && !act && held && itemRow(held)?.hold === 'place') place(world, events, held);
 
   if (nightAhead(world) && !d.night) {
+    stepOmens(world, events);
     if (t.minutes >= DEFENSE.start) beginNight(world, events);
     else if (t.minutes >= DEFENSE.bell) stepShelter(world, events);
   }
@@ -91,4 +93,22 @@ function stepPlaced(world: World, events: GameEvent[]): void {
       events.push({ type: 'defense-spent', id: p.id, ward: row.id, x: p.x, y: p.y });
     }
   }
+}
+
+/**
+ * The signs of the night, on its day: each is reported once, when its moment comes. The morning's as the day
+ * begins; the scout's the first time the mage stands in the town before the bell (not while a villager is talking
+ * him through the story); dusk's once the bell has rung and he is in town.
+ */
+function stepOmens(world: World, events: GameEvent[]): void {
+  const d = world.defense, t = world.time, here = world.mage.area === TOWN;
+  if (d.omens.day !== t.day) d.omens = { day: t.day, shown: [] };
+  const show = (omen: Omen): void => {
+    if (d.omens.shown.includes(omen)) return;
+    d.omens.shown.push(omen);
+    events.push({ type: 'night-omen', day: t.day, night: nightNumber(t.day), omen });
+  };
+  if (!d.omens.shown.includes('morning')) show('morning');
+  else if (t.minutes >= DEFENSE.bell) { if (here && d.bellDay === t.day) show('dusk'); }
+  else if (here && world.mage.hp > 0) show('scout');
 }
