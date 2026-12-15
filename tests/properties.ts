@@ -55,7 +55,7 @@ import { GATES } from '../src/game/data/waves';
 import { addFriendship, HEART_POINTS, hearts, injured, isEvening, MAX_HEARTS, VILLAGER_SPEED } from '../src/game/villagers';
 import { beatRow, DEFAULT_TOWN } from '../src/game/data/story';
 import { cleanName, inIntro, leading as storyLeading, objective, wayTo } from '../src/game/story';
-import { actorsHere, areaHere, newGame, newWorld, REACH, stateHere, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { actorsHere, areaHere, CROSS_STEPS, newGame, newWorld, REACH, stateHere, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { useHint } from '../src/game/useHint';
 
 const RUNS = Number(process.env.FC_RUNS ?? 150);
@@ -106,9 +106,20 @@ function playSound(w: World, steps: Intent[]): void {
     const before = { x: w.mage.x, y: w.mage.y, vx: w.mage.vx, vy: w.mage.vy, step: w.step, area: w.mage.area, dir: w.mage.dir, state: w.mage.state, lock: w.mage.lock, live: liveSteps(w) };
     const was = new Map(stateHere(w).actors.map(a => [a.id, { x: a.x, y: a.y }]));
     const snap = JSON.stringify({ ...w, step: 0, monsters: { ...w.monsters, feel: 0 } });
+    const crossing = w.crossing;
     const events = stepWorld(w, i);
     const where = (): string => describe(w);
     assert.equal(w.step, before.step + 1);
+    // on his way through an exit the world stands still: the count runs down and nothing else changes, until the last step puts him in the other area
+    if (crossing > 0) {
+      assert.equal(liveSteps(w), before.live, 'a step of a crossing is a frozen one');
+      assert.equal(w.crossing, crossing - 1);
+      if (crossing > 1) {
+        assert.deepEqual(events, []);
+        assert.equal(JSON.stringify({ ...w, step: 0, crossing, monsters: { ...w.monsters, feel: 0 } }), snap, 'a step of a crossing moved something');
+      } else assert.equal(eventsOf(events, 'area-changed').length, 1, 'the crossing ends in the other area');
+      continue;
+    }
     // a step frozen by a hit pause changes nothing but the pause itself
     if (liveSteps(w) === before.live) {
       assert.deepEqual(events, []);
@@ -311,8 +322,10 @@ check('time only runs forward, a day never passes 1 AM, and every morning finds 
       if (isDefenseDay(w.time.day)) break; // that day ends its own way: see the defense night's properties
       if (toBed) { w.mage.area = HOME_AREA; w.mage.x = 5.6 * 32; w.mage.y = 5.4 * 32; w.mage.state = 'idle'; w.mage.casting = null; }
       w.mage.mana = Math.max(0, w.mage.mana - 3); w.mage.hp = Math.max(1, w.mage.hp - 2); // spent before bed
-      const before = { ...w.time }, atBed = nearBed(w);
+      const before = { ...w.time }, atBed = nearBed(w), held = w.crossing > 0;
       const events = stepWorld(w, intent);
+      // on his way through an exit the clock stands still with everything else
+      if (held) { assert.deepEqual(w.time, before); continue; }
       const ended = eventsOf(events, 'day-ended'), started = eventsOf(events, 'day-started');
       const t = w.time;
       assert.ok(Number.isInteger(t.minutes) && t.minutes >= DAY_START && t.minutes < DAY_END, `clock out of the day: ${describe(w)}`);
@@ -535,7 +548,7 @@ check('a dodge from anywhere, any way, with anything held, never ends a step ins
       const m = w.mage;
       assert.ok(canStand(areaHere(w), m.x, m.y, m.feet, actorsHere(w), m), `standing in something: ${describe(w)}`);
       // the road out of town may carry him to another area mid-dodge: distances mean nothing across that
-      if (m.area !== 'town') { left = true; return; }
+      if (m.area !== 'town' || w.crossing > 0) { left = true; return; }
       if (i < DODGE_STEPS) {
         assert.equal(m.state, 'dodge');
         far += dodgeSpeed(i);
@@ -892,9 +905,13 @@ check('walking between areas, he always arrives somewhere he can stand and nothi
     const w = newWorld(s);
     w.mage.area = door.area; w.mage.x = door.x; w.mage.y = door.y;
     for (const i of steps) {
-      const from = w.mage.area;
+      const from = w.mage.area, crossing = w.crossing;
       const events = stepWorld(w, i);
       const moved = eventsOf(events, 'area-changed');
+      // he only ever changes area on the last step of a crossing, CROSS_STEPS steps after stepping onto the exit
+      assert.ok(w.crossing >= 0 && w.crossing <= CROSS_STEPS);
+      assert.equal(moved.length, crossing === 1 ? 1 : 0, 'he arrives as the crossing ends, and only then');
+      assert.equal(eventsOf(events, 'area-leaving').length, crossing === 0 && w.crossing === CROSS_STEPS ? 1 : 0, 'a crossing starts with its event');
       assert.ok(AREAS[w.mage.area], 'he is in an area that exists');
       assert.ok(canStand(areaHere(w), w.mage.x, w.mage.y, w.mage.feet, actorsHere(w), w.mage), `standing in something: ${describe(w)}`);
       if (w.mage.area === from) assert.equal(moved.length, 0);
@@ -1285,6 +1302,7 @@ const defenseWorld = (s: number): World => {
 const standAt = (w: World, at: { x: number; y: number }, d: Dir = 'south'): void => {
   const m = w.mage;
   m.area = 'town'; m.x = at.x; m.y = at.y; m.dir = d; m.vx = m.vy = 0; m.state = 'idle'; m.casting = null;
+  w.crossing = 0; // put there by hand: he is not on his way through an exit
 };
 
 check('placing and taking back defenses keeps the books: the pack moves by exactly the one set down or taken back, and never more than the limit stand',
@@ -1504,7 +1522,7 @@ check('the garden keeps its books: plots are only made on open grass by the towe
     const step = (intent: Intent, night = false): void => {
       const before = JSON.parse(JSON.stringify(w.garden.plots)) as typeof w.garden.plots, hadSeeds = seeds(), hint = w.mage.area === 'hill' ? useHint(w) : null, day = w.time.day;
       const live = liveSteps(w), stood = `${w.mage.x},${w.mage.y},${w.mage.dir},${w.mage.state}`;
-      if (night) w.time.day++;
+      if (night) { w.time.day++; w.crossing = 0; } // the night is put on by hand: it is not spent on the way through an exit
       const events = stepWorld(w, intent);
       const sown = eventsOf(events, 'sown'), cut = eventsOf(events, 'harvested');
       // (walking as he presses can carry a plot into or out of his reach: not this property)
@@ -1532,7 +1550,7 @@ check('the garden keeps its books: plots are only made on open grass by the towe
       // stand near a plot (or some open grass), facing some way, and play; some visits end with a night going by
       const plots = Object.values(w.garden.plots), t = plots.length ? plots[pick % plots.length] : openTiles[pick % openTiles.length];
       const x = (t.tx + 0.5) * TILE + dx, y = (t.ty + 0.5) * TILE + dy;
-      if (w.mage.hp > 0 && canStand(AREAS.hill, x, y, w.mage.feet, w.areas.hill.actors)) { w.mage.area = 'hill'; w.mage.x = x; w.mage.y = y; w.mage.dir = d; }
+      if (w.mage.hp > 0 && canStand(AREAS.hill, x, y, w.mage.feet, w.areas.hill.actors)) { w.mage.area = 'hill'; w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.crossing = 0; }
       steps.forEach(i => step(i));
       if (night) step({ ...IDLE }, true);
     }

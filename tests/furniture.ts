@@ -290,7 +290,7 @@ export function assertRoom(w: World): void {
   const old = JSON.parse(saveText(w)) as { world: { tower: { held?: unknown } } };
   delete old.world.tower.held;
   assert.equal(loadSave(JSON.stringify(old))!.tower.held, null);
-  play(w, 'tp 4.5 8.2; walk s 30');
+  play(w, 'tp 4.5 8.2; walk s 60');
   assert.notEqual(w.mage.area, 'tower');
   play(w, 'wait 1');
   assert.equal(w.tower.held, null);

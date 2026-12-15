@@ -31,7 +31,7 @@ import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 12;
+export const WORLD_VERSION = 13;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -61,7 +61,15 @@ export interface World {
   defense: DefenseState;
   progress: Progress;
   story: StoryState;
+  /**
+   * Steps left of the mage's walk through an exit, 0 when he is not on his way out. He stepped onto an exit and
+   * the world stands still for this long (the screen closes on him) before he is in the other area.
+   */
+  crossing: number;
 }
+
+/** How many steps the world stands still between the mage stepping onto an exit and his arriving in the other area. */
+export const CROSS_STEPS = 26;
 
 export function newWorld(seed = 1): World {
   const areas: Record<string, AreaState> = {};
@@ -69,7 +77,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(),
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), crossing: 0,
   };
   world.progress.unlocks.push(SECOND_SLOT); // a plain world has no story to hand the second rune slot over, so it starts with it
   placeVillagers(world);
@@ -102,6 +110,7 @@ export const findActor = (world: World, id: string): Actor | undefined =>
 export function stepWorld(world: World, intent: Intent): GameEvent[] {
   const events: GameEvent[] = [];
   world.step++;
+  if (stepCrossing(world, events)) return events; // on his way through an exit: nothing else moves
   const live = stepHitPause(world, intent, events); // E: null while a hit pause holds the world, else the intent to play
   if (!live) return events;
   const asked = storyIntent(world, live); // K: he walks into town by himself as a new game opens
@@ -168,11 +177,30 @@ function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
   if (reached) events.push({ type: 'interact', ...reached });
 }
 
-/** The mage stepped onto an exit: move him to the other area. Shots and globs in flight are dropped. */
+/**
+ * The mage stepped onto an exit: he is on his way out. Nothing moves him yet: `stepCrossing` holds the world for
+ * CROSS_STEPS steps first, then puts him in the other area.
+ */
 function stepExits(world: World, events: GameEvent[]): void {
   const m = world.mage;
   const exit = exitAt(areaHere(world), m.x, m.y);
   if (!exit || !AREAS[exit.to] || nightOn(world)) return; // I: nobody leaves the town on the defense night
+  world.crossing = CROSS_STEPS;
+  events.push({ type: 'area-leaving', from: m.area, to: exit.to, x: m.x, y: m.y });
+}
+
+/**
+ * The first thing stepWorld does. While the mage is on his way through an exit the world stands still (these
+ * steps count as frozen, like a hit pause's, and presses made meanwhile are dropped), and it returns true. On the
+ * last of them he is moved to the other area. Shots and globs in flight are dropped.
+ */
+function stepCrossing(world: World, events: GameEvent[]): boolean {
+  if (world.crossing <= 0) return false;
+  world.monsters.feel.frozen++;
+  if (--world.crossing > 0) return true;
+  const m = world.mage;
+  const exit = exitAt(areaHere(world), m.x, m.y);
+  if (!exit || !AREAS[exit.to]) return true; // a save edited by hand: he stays where he is
   const from = m.area;
   m.area = exit.to;
   // somebody may be standing where the road comes in: arrive beside them, not inside them
@@ -181,4 +209,5 @@ function stepExits(world: World, events: GameEvent[]): void {
   if (exit.dir) m.dir = exit.dir;
   dropFlights(world);
   events.push({ type: 'area-changed', from, to: exit.to });
+  return true;
 }

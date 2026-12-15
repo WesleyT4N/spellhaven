@@ -38,6 +38,7 @@ export type GameEvent =
   // the world
   | { type: 'interact'; target: Target; use: string }
   | { type: 'dodge-start'; actor: string; x: number; y: number; dir: Dir }
+  | { type: 'area-leaving'; from: string; to: string; x: number; y: number }
   | { type: 'area-changed'; from: string; to: string }
   | { type: 'lock-on'; target: string; x: number; y: number }
   | { type: 'lock-off'; target: string; reason: 'pressed' | 'lost' | 'died' }
