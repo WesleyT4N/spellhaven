@@ -174,18 +174,24 @@ void main(){
 const FRAG_FINAL = `#version 300 es
 precision highp float;
 in vec2 vUV;
-uniform sampler2D uScene; uniform sampler2D uBlur; uniform sampler2D uBloom; uniform sampler2D uDepth;
+uniform sampler2D uScene; uniform sampler2D uBlur; uniform sampler2D uBloom; uniform sampler2D uDepth; uniform sampler2D uInkDepth;
 uniform vec2 uNearFar; uniform vec2 uPx; uniform vec4 uInk; uniform vec3 uFocus; uniform float uBloomK; uniform float uTime; uniform vec4 uShaft; uniform float uVignette;
 out vec4 o;
 float depthAt(vec2 uv){
   float z = texture(uDepth, uv).r * 2.0 - 1.0;
   return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
 }
+float inkAt(vec2 uv){
+  float z = texture(uInkDepth, uv).r * 2.0 - 1.0;
+  return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
+}
 void main(){
   float d = depthAt(vUV);
   // ink: a dark line just outside anything that stands clear in front of what is behind it, like the art's outlines
-  float nearest = min(min(depthAt(vUV + vec2(uPx.x, 0.0)), depthAt(vUV - vec2(uPx.x, 0.0))), min(depthAt(vUV + vec2(0.0, uPx.y)), depthAt(vUV - vec2(0.0, uPx.y))));
-  float ink = step(7.0 + d * 0.012, d - nearest);
+  // (only the ground and the models are inked: a sprite in front of them hides the line, and has its own)
+  float di = inkAt(vUV);
+  float nearest = min(min(inkAt(vUV + vec2(uPx.x, 0.0)), inkAt(vUV - vec2(uPx.x, 0.0))), min(inkAt(vUV + vec2(0.0, uPx.y)), inkAt(vUV - vec2(0.0, uPx.y))));
+  float ink = step(7.0 + di * 0.012, di - nearest) * step(abs(d - di), 0.5);
   float off = d - uFocus.x;
   // sharp around what the camera looks at, soft far behind it and close in front of it
   float coc = clamp((abs(off) - uFocus.y) / (off > 0.0 ? uFocus.z : uFocus.z * 0.7), 0.0, 1.0);
@@ -254,12 +260,12 @@ export class Diorama {
   private glowVao: WebGLVertexArrayObject; private glowBuf: WebGLBuffer;
   private tex: Record<string, WebGLTexture> = {};
   private texSize: Record<string, [number, number]> = {};
-  private scene: (Target & { depth: WebGLTexture }) | null = null;
+  private scene: (Target & { depth: WebGLTexture; inkDepth: WebGLTexture; inkFb: WebGLFramebuffer }) | null = null;
   private half: Target[] = []; private quarter: Target[] = []; private shadow: Target[] = [];
   private hdr: boolean;
   private w = 0; private h = 0;
   // this frame
-  private cards: number[] = []; private shadows: number[] = []; private glows: number[] = []; private lights: DioramaLight[] = [];
+  private cards: number[] = []; private panels: number[] = []; private shadows: number[] = []; private glows: number[] = []; private lights: DioramaLight[] = [];
   private vp: Mat = new Float32Array(16); private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
   private stretch: [number, number] = [1, 1]; private near = 1; private far = 2;
   private up: [number, number, number] = [0, 1, 0];
@@ -366,7 +372,7 @@ export class Diorama {
     if (w === this.w && h === this.h) return;
     const gl = this.gl;
     this.w = w; this.h = h;
-    if (this.scene) gl.deleteTexture(this.scene.depth);
+    if (this.scene) { gl.deleteTexture(this.scene.depth); gl.deleteTexture(this.scene.inkDepth); gl.deleteFramebuffer(this.scene.inkFb); }
     [this.scene, ...this.half, ...this.quarter, ...this.shadow].forEach(t => this.free(t));
     const scene = this.target(w, h, this.hdr), depth = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, depth);
@@ -381,7 +387,16 @@ export class Diorama {
       this.hdr = false; this.w = 0; gl.deleteTexture(depth); this.free(scene); this.scene = null; this.half = []; this.quarter = []; this.shadow = [];
       this.resize(w, h); return;
     }
-    this.scene = { ...scene, depth };
+    // a second depth picture, of the ground and the models only (see `end`)
+    const inkDepth = gl.createTexture()!, inkFb = gl.createFramebuffer()!;
+    gl.bindTexture(gl.TEXTURE_2D, inkDepth);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, inkFb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, inkDepth, 0);
+    gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    this.scene = { ...scene, depth, inkDepth, inkFb };
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
     this.half = [this.target(hw, hh, this.hdr), this.target(hw, hh, this.hdr)];
     this.quarter = [this.target(qw, qh, this.hdr), this.target(qw, qh, this.hdr)];
@@ -391,7 +406,7 @@ export class Diorama {
   /** Start a frame: where the flat game's camera is (its top-left corner and size in game pixels). */
   begin(cam: Cam): void {
     this.cam = cam;
-    this.cards.length = this.shadows.length = this.glows.length = this.lights.length = 0;
+    this.cards.length = this.panels.length = this.shadows.length = this.glows.length = this.lights.length = 0;
     const th = PITCH * Math.PI / 180, sin = Math.sin(th), cos = Math.cos(th);
     this.stretch = [1 / sin, 1 / cos];
     const f = 1 / Math.tan(FOV * Math.PI / 360), D = cam.viewH / 2 * f;
@@ -472,7 +487,7 @@ export class Diorama {
    * `sway` moves each corner in the wind, and `fade` (0 to 1) dissolves it.
    */
   panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: { lean: number; reach: number }; sway?: number[]; fade?: number } = {}): void {
-    this.quadTo(this.cards, p, uv, atlas, o.sway ?? [0, 0, 0, 0], o.glow ?? 0, o.fade ?? 0);
+    this.quadTo(this.panels, p, uv, atlas, o.sway ?? [0, 0, 0, 0], o.glow ?? 0, o.fade ?? 0);
     const s = o.shadow;
     if (s) this.quadTo(this.shadows, p.map(q => [q[0] + q[2] * s.lean, q[1] + q[2] * s.reach, 0]), uv, atlas, [0, 0, 0, 0], 0, 1);
   }
@@ -571,6 +586,16 @@ export class Diorama {
     const ground: number[] = [];
     this.quadTo(ground, [[gx0, gy0, 0], [gx1, gy0, 0], [gx0, gy1, 0], [gx1, gy1, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]], 0, [0, 0, 0, 0], 0, 0);
     drawWorld(ground);
+    // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
+    // edge at the end. Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
+    if (this.panels.length) {
+      common('card');
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      drawWorld(this.panels);
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.inkFb);
+    gl.blitFramebuffer(0, 0, scene.w, scene.h, 0, 0, scene.w, scene.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fb);
     if (this.cards.length) {
       common('card');
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -605,8 +630,8 @@ export class Diorama {
 
     // 4. put it together on the screen
     u = pass(null, 'final', scene.tex);
-    bind(1, h0.tex); bind(2, q0.tex); bind(3, scene.depth);
-    gl.uniform1i(u('uScene'), 0); gl.uniform1i(u('uBlur'), 1); gl.uniform1i(u('uBloom'), 2); gl.uniform1i(u('uDepth'), 3);
+    bind(1, h0.tex); bind(2, q0.tex); bind(3, scene.depth); bind(4, scene.inkDepth);
+    gl.uniform1i(u('uScene'), 0); gl.uniform1i(u('uBlur'), 1); gl.uniform1i(u('uBloom'), 2); gl.uniform1i(u('uDepth'), 3); gl.uniform1i(u('uInkDepth'), 4);
     gl.uniform2f(u('uNearFar'), this.near, this.far);
     gl.uniform2f(u('uPx'), 1 / cam.viewW, 1 / cam.viewH);
     gl.uniform4f(u('uInk'), 0.16, 0.13, 0.22, 0.85);

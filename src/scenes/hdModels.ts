@@ -183,13 +183,13 @@ class Kit {
    * half, standing at `c` and swelling toward the viewer, wearing the round picture `of` (another sprite: its file,
    * the middle of its ball and the ball's radius there). `shape` makes it an uneven oval.
    */
-  ball(c: V, r: number, of: { path: string; x: number; y: number; r: number }, shade = 1, shape: { wide?: number; tall?: number; tilt?: number; lumps?: number; turn?: number } = {}, n = 12): this {
+  ball(c: V, r: number, of: { path: string; x: number; y: number; r: number }, shade = 1, shape: { wide?: number; tall?: number; tilt?: number; lumps?: number; turn?: number } = {}, n = 16): this {
     const wide = shape.wide ?? 1, tall = shape.tall ?? 1, tilt = shape.tilt ?? 0, lumps = shape.lumps ?? 0, turn = shape.turn ?? 0, ct = Math.cos(tilt), st = Math.sin(tilt);
-    const mid: V = [c[0], c[1] - r * 0.55, c[2] + r * 0.1], at = (i: number): [V, UV] => {
+    const mid: V = [c[0], c[1] - r * 0.38, c[2] + r * 0.1], at = (i: number): [V, UV] => {
       // the rim is an oval, tipped over and pushed in and out a little, so no two clumps have the same outline
-      const a = Math.PI * 2 * i / n, k = 1.12 * (1 + lumps * Math.sin(a * 3 + turn) + lumps * 0.6 * Math.sin(a * 5 + turn * 2.3));
+      const a = Math.PI * 2 * i / n, k = (1 + lumps * Math.sin(a * 3 + turn) + lumps * 0.6 * Math.sin(a * 5 + turn * 2.3));
       const x = r * k * wide * Math.cos(a), h = r * k * tall * Math.sin(a);
-      return [[c[0] + x * ct - h * st, c[1], c[2] + x * st + h * ct], [of.x + of.r * 1.12 * Math.cos(a), of.y - of.r * 1.12 * Math.sin(a)]];
+      return [[c[0] + x * ct - h * st, c[1], c[2] + x * st + h * ct], [of.x + of.r * 0.86 * Math.cos(a), of.y - of.r * 0.86 * Math.sin(a)]]; // the picture stops inside its own dark outline: clumps of one crown run together
     };
     for (let i = 0; i < n; i++) {
       const [pa, ua] = at(i), [pb, ub] = at(i + 1);
@@ -202,10 +202,11 @@ class Kit {
    * r0 at h0, about depth `y`. The piece `t` of the sprite is carried round the half toward the viewer and again,
    * turned over, round the far half; each face is lit by where it looks, brightest up and to the left.
    */
-  ring(y: number, h0: number, r0: number, h1: number, r1: number, t: Tex, n = 10, dim = 1, uneven = 0, turn = 0, off = 0): this {
+  ring(y: number, h0: number, r0: number, h1: number, r1: number, t: Tex, n = 10, dim = 1, uneven = 0, turn = 0, off = 0, whole = false): this {
     // `uneven` lets the boughs reach out and droop by different amounts round the ring; `off` sets the ring to one side of the trunk
     const at = (i: number, r: number, h: number): V => { const a = Math.PI * 2 * i / n, k = r === r0 ? 1 + uneven * Math.sin(i * 2.4 + turn) : 1; return [off - r * k * Math.cos(a), y - r * k * Math.sin(a), h - (r === r0 ? uneven * 14 * Math.sin(i * 1.7 + turn * 2) : 0)]; };
-    const u = (i: number): number => { const f = i / n * 2; return t.x + t.w * (f <= 1 ? f : 2 - f); };
+    const u = (i: number): number => { if (!whole) return i % 2 ? t.x + t.w : t.x; const f = i / n * 2; return t.x + t.w * (f <= 1 ? f : 2 - f); }; // (`whole`: the piece once round each half instead)
+    // the piece is laid once on each face, turned over on every other one so the joins match
     for (let i = 0; i < n; i++) {
       const a = Math.PI * 2 * (i + 0.5) / n, lit = Math.sin(a) > -0.2 ? 0.66 + 0.34 * Math.max(0, Math.cos(a - 0.9)) : 0.56;
       this.m.faces.push({ p: [at(i, r1, h1), at(i + 1, r1, h1), at(i, r0, h0), at(i + 1, r0, h0)], uv: [[u(i), t.y], [u(i + 1), t.y], [u(i), t.y + t.h], [u(i + 1), t.y + t.h]], shade: Math.min(1, lit * dim) });
@@ -428,33 +429,34 @@ function oak(kind = 0): Model {
   // the crown: separate clumps of leaves set all round the top of the trunk, the far ones and the low ones in shade.
   // Each clump is an uneven oval of its own, and each shape of oak sets them a little differently and leaves one or two out
   const crown: Array<[number, number, number, number, number]> = [ // x, how far back, height, size, how bright
-    [0, 13, 50, 14, 0.62], [-15, 9, 44, 12, 0.66], [15, 9, 44, 12, 0.6],                 // behind the trunk
-    [-19, 0, 42, 12, 0.92], [19, 0, 40, 12, 0.74], [0, 3, 62, 13, 1],                    // left, right and top
-    [-10, -8, 54, 13, 1], [10, -7, 52, 13, 0.9], [-9, -13, 38, 11, 0.86], [9, -13, 37, 11, 0.76], [0, -16, 46, 12, 0.96], // toward the viewer
+    [2, 6, 52, 17, 0.66],                                               // behind the trunk
+    [-17, 1, 44, 14, 0.94], [17, 1, 42, 14, 0.78], [0, 1, 61, 15, 1],   // left, right and top
+    [-8, -5, 50, 15, 1], [9, -5, 47, 14, 0.9], [0, -8, 38, 12, 0.84],   // toward the viewer
   ];
-  const skip = kind === 0 ? -1 : 3 + Math.floor(d(0, 8));
+  const skip = kind % 2 ? 6 : -1;
   crown.forEach(([x, y, h, r, lit], i) => {
     if (i === skip) return;
     const up = (h - 46) * size + 46 + lift;
     k.ball([x * size * spread + lean * (up - 30) / 30 + d(-3, 3), y * size + d(-2, 2), up + d(-3, 3)], r * size * d(0.88, 1.14), LEAVES, Math.min(1, lit * d(0.94, 1.06)),
-      { wide: d(0.95, 1.3), tall: d(0.78, 1.02), tilt: d(-0.5, 0.5), lumps: d(0.05, 0.11), turn: d(0, 6) });
+      { wide: d(1, 1.2), tall: d(0.85, 1), tilt: d(-0.35, 0.35), lumps: d(0.03, 0.06), turn: d(0, 6) });
   });
-  if (kind % 2) k.ball([(kind % 4 === 1 ? -1 : 1) * 24 * size, -3, 33 + lift], 9 * size, LEAVES, 0.82, { wide: 1.25, tall: 0.8, tilt: d(-0.4, 0.4), lumps: 0.1, turn: d(0, 6) });
+  if (kind % 2) k.ball([(kind % 4 === 1 ? -1 : 1) * 23 * size, -2, 34 + lift], 9 * size, LEAVES, 0.82, { wide: 1.2, tall: 0.85, tilt: d(-0.3, 0.3), lumps: 0.04, turn: d(0, 6) });
   return k.windy(from, 1.3, 72).m;
 }
 /** A pine, in one of several shapes: taller or shorter, fuller or thinner, its skirts of boughs uneven and a little off centre. */
 function pine(kind = 0): Model {
-  const k = new Kit(32, 90), boughs = T(8, 54, 48, 31), tip = T(19, 0, 26, 32), d = dice(kind + 41);
-  const tall = [1, 1.12, 0.88, 1.05][kind % 4], wide = [1, 0.9, 1.1, 1.02][kind % 4];
+  const k = new Kit(32, 90), bough = T(14, 56, 12, 23), tip = T(19, 2, 26, 30), d = dice(kind + 41);
+  const tall = [1, 1.1, 0.9, 1.04][kind % 4], wide = [1, 0.92, 1.08, 1][kind % 4];
   k.wall(22, 84, 42, 95, -3.5).drum(6, 3, 0, 4, 22, 6);
   const from = k.m.faces.length;
-  // the crown: skirts of boughs all the way round, each smaller than the one below, and the pointed tip
-  const H = (h: number): number => 14 + (h - 14) * tall, tiers = kind % 4 === 1 ? 4 : 3;
+  // the crown: skirts of boughs all the way round, each smaller than the one below and lapping over it, under a
+  // pointed tip. Each face of a skirt is one bough: a strip of the sprite's needles with its own ragged end
+  const H = (h: number): number => 12 + (h - 12) * tall, tiers = kind % 4 === 1 ? 4 : 3;
   for (let i = 0; i < tiers; i++) {
-    const f = i / tiers, g = (i + 1) / tiers, r0 = (25 - 13 * f * (3 / tiers) * (tiers / 3)) * wide * d(0.92, 1.08);
-    k.ring(0, H(14 + 44 * f), r0, H(14 + 44 * f + 62 / tiers + 6), r0 * 0.34, boughs, 10, 0.9 + 0.1 * g, d(0.05, 0.12), d(0, 6), d(-1.5, 1.5));
+    const f = i / tiers, r0 = (25 - 14 * f) * wide * d(0.95, 1.05), h0 = 12 + 50 * f;
+    k.ring(0, H(h0), r0, H(h0 + 60 / tiers + 9), r0 * 0.36, bough, 10, 0.84 + 0.16 * (i + 1) / tiers, d(0.02, 0.05), d(0, 6), d(-1, 1));
   }
-  k.ring(0, H(68), 9 * wide, H(90), 0.5, tip, 8, 1, 0.04, d(0, 6), d(-1, 1));
+  k.ring(0, H(60), 11 * wide, H(90), 0.5, tip, 8, 1, 0, 0, 0, true);
   return k.windy(from, 1.3, 90).m;
 }
 function oakStump(): Model { const k = new Kit(14, 20); k.wall(0, 12, 26, 23, -3).drum(5, 2.5, 0, 3, 17, 6, -1).lid(7, 0, 19, 4, 17); return k.m; }
