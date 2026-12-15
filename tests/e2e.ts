@@ -200,6 +200,31 @@ try {
   await game.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await game.page.mouse.wheel(0, 100);
   await game.page.waitForFunction(() => (window as any).spellhaven.world.bag.held === 0, undefined, { timeout: 5000 });
+  // the bag screen with a real mouse: bread is dragged from the pack onto the fourth slot of the hotbar, then along the bar to the second
+  await game.page.evaluate(() => { (window as any).spellhaven.world.bag.items.bread = 2; });
+  await game.page.keyboard.press('KeyB');
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 1, undefined, { timeout: 5000 });
+  const breadAt = await game.hook(r => ['staff', 'herb', 'shroom', 'ore', 'honey', 'salt', 'bread'].filter(id => r.world.bag.items[id] > 0).indexOf('bread'));
+  const bagLeft = Math.round((w - 422) / 2) + 20, px = (x: number, y: number): [number, number] => [box.x + x * scale, box.y + y * scale];
+  const dragTo = async (from: [number, number], to: [number, number], name?: string): Promise<void> => {
+    await game.page.mouse.move(...px(...from));
+    await game.page.mouse.down();
+    await game.page.mouse.move(...px((from[0] + to[0]) / 2, (from[1] + to[1]) / 2), { steps: 4 });
+    await game.page.mouse.move(...px(...to), { steps: 4 });
+    await game.page.waitForTimeout(100);
+    if (name) await game.shot(`shots/${name}.png`);
+    await game.page.mouse.up();
+  };
+  await dragTo([bagLeft + (breadAt % 6) * 38 + 17, 91 + Math.floor(breadAt / 6) * 38 + 17], [bagLeft + 3 * 38 + 17, 278], 'bag-drag');
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.bag.bar[3] === 'bread', undefined, { timeout: 5000 });
+  await dragTo([bagLeft + 3 * 38 + 17, 278], [bagLeft + 38 + 17, 278]);
+  await game.page.waitForFunction(() => { const b = (window as any).spellhaven.world.bag.bar; return b[1] === 'bread' && b[3] === null; }, undefined, { timeout: 5000 });
+  // dragged off the bar, it comes off; the staff stays in hand through all of it
+  await dragTo([bagLeft + 38 + 17, 278], [bagLeft + 2 * 38 + 17, 200]);
+  await game.page.waitForFunction(() => !(window as any).spellhaven.world.bag.bar.includes('bread'), undefined, { timeout: 5000 });
+  assert.deepEqual(await game.hook(r => [r.world.bag.held, r.world.bag.bar[0], r.overlays()]), [0, 'staff', 1]);
+  await game.page.keyboard.press('KeyB');
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 0, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');
   await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');

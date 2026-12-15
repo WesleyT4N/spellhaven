@@ -21,7 +21,9 @@ import { gameMinutes } from '../src/game/tower';
 import { newWorld, type World } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
 import { BenchOverlay } from '../src/scenes/overlays/bench';
+import { BagOverlay, bagStacks } from '../src/scenes/overlays/bag';
 import { StoreOverlay } from '../src/scenes/overlays/store';
+import type { Act } from '../src/game/intent';
 
 const AT_STALL = 'calm; tp 28.8 12.1; face n', AT_BENCH = 'area tower; tp 3.125 3.3; face n';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
@@ -222,6 +224,77 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   asked = null;
   bench.update({ ...NO_UI, confirm: true });
   assert.deepEqual(asked, { kind: 'brew', recipe: 'healing' });
+}
+
+// ---- a slot of the hotbar: anything that can be held goes where it is put, and what was there gives way
+{
+  const w = fresh('give bread 2; give pie 1; give herb 3');
+  const bar = (script: string): Array<string | null> => { play(w, script); return [...w.bag.bar]; };
+  assert.deepEqual(bar('bar bread 4'), ['staff', null, null, 'bread', null, null], 'food goes in the slot asked for');
+  assert.deepEqual(bar('bar bread 2'), ['staff', 'bread', null, null, null, null], 'and moves to another');
+  assert.deepEqual(bar('bar pie 2'), ['staff', 'pie', null, null, null, null], 'new food takes the place of food, which comes off the bar');
+  assert.deepEqual([bar('bar pie 1'), w.bag.held], [['pie', 'staff', null, null, null, null], 1], 'two items on the bar change places, and his hand stays on the staff');
+  assert.deepEqual([bar('bar bread 2'), w.bag.held], [['pie', 'bread', 'staff', null, null, null], 2], 'the staff makes room for a new item and stays in hand');
+  assert.deepEqual(bar('bar staff 1'), ['staff', 'bread', 'pie', null, null, null], 'the staff can be moved too');
+  const refused = (script: string): string[] => refusals(play(w, script));
+  assert.deepEqual(refused('bar herb 3'), ['bar:unknown'], 'a herb cannot be held');
+  assert.deepEqual(refused('bar bread 7'), ['bar:unknown']);
+  assert.deepEqual(refused('bar stew 3'), ['bar:items'], 'nor can food he has none of');
+  assert.deepEqual(bar('wait 1'), ['staff', 'bread', 'pie', null, null, null], 'a refusal changes nothing');
+  // with every slot taken the staff has nowhere to go, so its slot is refused; food's slot is not
+  play(w, 'give trap 1; give ward 1; give barrier 1; give fish 1; wait 1; bar fish 6');
+  assert.equal(w.bag.bar.filter(Boolean).length, 6, 'the bar is full');
+  assert.deepEqual(refused('bar stew 1'), ['bar:items']);
+  play(w, 'give stew 1');
+  assert.deepEqual(refused('bar stew 1'), ['bar:full'], 'the staff keeps its slot when the bar is full');
+  assert.equal(w.bag.bar[0], 'staff');
+}
+
+// ---- the bag screen: an item is dragged onto a slot, moved along the bar, and dragged off it
+{
+  const w = fresh('give bread 2; give herb 3; give potion-blue 1');
+  const asked: Act[] = [];
+  const bag = new BagOverlay(w, a => { asked.push(a); });
+  const mid = (r: { x: number; y: number; w: number; h: number }): { x: number; y: number } => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  const packSlot = (id: string): { x: number; y: number } => mid((bag as any).slot(bagStacks(w).findIndex(s => s.row.id === id)));
+  const drag = (from: { x: number; y: number }, to: { x: number; y: number }): void => {
+    bag.update({ ...NO_UI, tap: from, point: from });
+    bag.update({ ...NO_UI, point: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 } });
+    assert.ok(bag.dragged(), 'it is in the air');
+    bag.update({ ...NO_UI, drop: to });
+    assert.equal(bag.dragged(), null);
+  };
+  const last = (): Act | undefined => asked.splice(0).pop();
+  drag(packSlot('bread'), mid(bag.barSlot(3)));
+  assert.deepEqual(last(), { kind: 'bar', item: 'bread', slot: 3 }, 'dropped on a hotbar slot, it is put there');
+  play(w, 'bar bread 4');
+  drag(mid(bag.barSlot(3)), mid(bag.barSlot(1)));
+  assert.deepEqual(last(), { kind: 'bar', item: 'bread', slot: 1 }, 'dragged along the bar, it moves');
+  drag(mid(bag.barSlot(3)), packSlot('herb'));
+  assert.deepEqual(last(), { kind: 'bar', item: 'bread' }, 'dragged off the bar, it comes off');
+  drag(mid(bag.barSlot(0)), packSlot('herb'));
+  assert.equal(last(), undefined, 'the staff cannot be dragged off the bar');
+  drag(packSlot('herb'), mid(bag.barSlot(2)));
+  assert.equal(last(), undefined, 'a herb cannot be held, so it drops back');
+  drag(packSlot('potion-blue'), mid(bag.quickSlot(1)));
+  assert.deepEqual(last(), { kind: 'quick', slot: 1, item: 'potion-blue' }, 'food and potions drop on a quick slot');
+  drag(packSlot('staff'), mid(bag.quickSlot(0)));
+  assert.equal(last(), undefined, 'the staff does not');
+  // a press that does not move only chooses; a tap on an empty slot puts the chosen item there; and the slots' keys do the same
+  const at = packSlot('potion-blue');
+  bag.update({ ...NO_UI, tap: at, point: at });
+  bag.update({ ...NO_UI, drop: at });
+  assert.deepEqual([last(), bagStacks(w)[bag.selected].row.id], [undefined, 'potion-blue']);
+  bag.update({ ...NO_UI, tap: mid(bag.barSlot(4)) });
+  assert.deepEqual(last(), { kind: 'bar', item: 'potion-blue', slot: 4 });
+  bag.update({ ...NO_UI, tap: mid(bag.barSlot(3)) });
+  assert.deepEqual([last(), bagStacks(w)[bag.selected].row.id], [undefined, 'bread'], 'a tap on a filled slot chooses what is in it');
+  bag.update({ ...NO_UI, slot: 5 });
+  assert.deepEqual(last(), { kind: 'bar', item: 'bread', slot: 5 }, 'a number key puts the chosen item in its slot');
+  bag.update({ ...NO_UI, quick: 0 });
+  assert.deepEqual(last(), { kind: 'quick', slot: 0, item: 'bread' });
+  assert.equal(bag.update({ ...NO_UI, confirm: true }), 'close');
+  assert.deepEqual(last(), { kind: 'use', item: 'bread' });
 }
 
 console.log('tower ok');
