@@ -1,0 +1,251 @@
+// The HD-2D view: the play scene's world shown on the diorama stage (src/engine/diorama.ts) instead of being
+// painted flat. This file is the go-between. The scene still draws everything with the same 2D drawing calls it
+// always used; here they are caught on sheets and atlases, which the stage shows as a ground plane, upright cards
+// and sheets of effects, lit and finished with shadows, depth of field and bloom. Looks only: nothing here is saved.
+//
+// A PROTOTYPE: the outdoor areas only (the tower's room is still drawn flat), and the numbers are Claude's picks.
+import { drawable } from '../engine/assets';
+import { Diorama, type DioramaLook } from '../engine/diorama';
+import { H, view, type Ctx } from '../engine/gfx';
+import { areaH, areaW, TILE, type Area } from '../game/area';
+import { cornerAt } from '../game/area';
+import { skyColour } from './day';
+import { lightAt } from './shadows';
+import { settings } from './settings';
+
+/** The stage and whether it is in use. The player's choice is in the settings; `off` is the link's (#classic); without WebGL2 there is no stage and the game is drawn flat. */
+export const hd = { off: false, stage: null as Diorama | null, canvas: null as HTMLCanvasElement | null, layer: null as Ctx | null, drew: false };
+
+/** Set up the stage on its own canvas, under the game's. `layer` is the context the scenes draw to: only it is ever shown in HD. */
+export function installHd(canvas: HTMLCanvasElement, layer: Ctx): void {
+  hd.canvas = canvas; hd.layer = layer;
+  hd.stage = Diorama.make(canvas);
+  if (location.hash.includes('classic')) hd.off = true;
+}
+/** Is a world drawn to `c` this frame to go on the stage? */
+export const hdFor = (c: Ctx): boolean => !hd.off && settings().hd && !!hd.stage && c === hd.layer;
+
+/** How far above the ground the sheet of effects floats: about the height of a staff's tip. */
+export const FRONT_LIFT = 14;
+
+interface Cell { u: number; v: number; w: number; h: number }
+/** Shelves: cells side by side along a row, a new row when one is full. */
+class Shelves {
+  private x = 0; private y = 0; private rowH = 0;
+  constructor(readonly w: number, readonly h: number) {}
+  reset(): void { this.x = this.y = this.rowH = 0; }
+  take(w: number, h: number): Cell | null {
+    const W = w + 2, Hh = h + 2;
+    if (this.x + W > this.w) { this.x = 0; this.y += this.rowH; this.rowH = 0; }
+    if (this.y + Hh > this.h || W > this.w) return null;
+    const c = { u: this.x + 1, v: this.y + 1, w, h };
+    this.x += W; this.rowH = Math.max(this.rowH, Hh);
+    return c;
+  }
+}
+
+function sheet(w: number, h: number): { cv: HTMLCanvasElement; g: Ctx } {
+  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = cv.getContext('2d')!;
+  g.imageSmoothingEnabled = false;
+  return { cv, g };
+}
+
+export interface CardOpts {
+  /** Throws a shadow: true for its own picture, or a drawing of what throws it (a body without its health bar). */
+  shadow?: boolean | ((g: Ctx) => void);
+  /** The oval under a character's feet: half the width of the feet. */
+  blob?: number;
+  /** Sways in the wind: pixels at its top. */
+  sway?: number;
+  /** Shines by itself (0 to 1): the dark does not dim it. */
+  glow?: number;
+}
+
+const rgb = (c: readonly number[], k = 1): [number, number, number] => [c[0] / 255 * k, c[1] / 255 * k, c[2] / 255 * k];
+
+/** How dark it is, 0 (day) to 1 (deep night), from the sky's tint. */
+export function nightOf(minutes: number): number {
+  const [r, g, b] = skyColour(minutes);
+  return Math.max(0, Math.min(1, (1 - (r * 0.3 + g * 0.59 + b * 0.11) / 255) / 0.6));
+}
+
+/** One frame of a world on the stage. The play scene owns one and calls it in the order it used to paint. */
+export class HdView {
+  private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedDirty = true;
+  private live = sheet(2048, 1024); private liveShelves = new Shelves(2048, 1024);
+  private over = sheet(4, 12); private rect = { x: 0, y: 0, w: 4, h: 4 }; private rectFor = ''; private rectOff = { x: 0, y: 0 };
+  private area: Area | null = null; private groundPic: HTMLCanvasElement | null = null;
+  private backdrop: Array<{ path: string; x: number; y: number; footX: number; footY: number }> = [];
+  private lean = 0; private reach = 0.3; private shadowK = 1;
+  private time = 0; private focus = { x: 0, y: 0 };
+
+  private get stage(): Diorama { return hd.stage!; }
+
+  /** Start a frame. `cam` is the flat game's camera corner; `ground` is the picture of the area's whole ground. */
+  begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }): void {
+    const st = this.stage;
+    st.begin({ x: cam.x, y: cam.y, viewW: view.w, viewH: H });
+    this.time = step / 60; this.focus = focus;
+    if (area !== this.area || ground !== this.groundPic) {
+      this.area = area; this.groundPic = ground;
+      st.picture('ground', ground, areaW(area), areaH(area));
+      const w = area.cols + 1, h = area.rows + 1, wet = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) wet[y * w + x] = cornerAt(area, x, y) === 'water' ? 255 : 0;
+      st.grid('water', w, h, wet);
+      this.backdrop = makeBackdrop(area);
+    }
+    // the part of the map the screen can see: worked out once for each shape of screen, then it moves with the camera
+    const key = `${view.w}`;
+    if (key !== this.rectFor) {
+      const pts = [[0, 0], [view.w, 0], [0, H], [view.w, H]].map(([x, y]) => st.ground(x, y) ?? { x: cam.x, y: cam.y });
+      const x0 = Math.floor(Math.min(...pts.map(p => p.x))) - 24, x1 = Math.ceil(Math.max(...pts.map(p => p.x))) + 24;
+      const y0 = Math.floor(Math.min(...pts.map(p => p.y))) - 40, y1 = Math.ceil(Math.max(...pts.map(p => p.y))) + 24;
+      this.rectOff = { x: x0 - cam.x, y: y0 - cam.y };
+      this.rect.w = Math.min(2048, x1 - x0); this.rect.h = Math.min(1300, y1 - y0);
+      this.over = sheet(this.rect.w, this.rect.h * 3);
+      this.rectFor = key;
+    }
+    this.rect.x = Math.round(cam.x + this.rectOff.x); this.rect.y = Math.round(cam.y + this.rectOff.y);
+    const g = this.over.g;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, this.over.cv.width, this.over.cv.height);
+    this.live.g.setTransform(1, 0, 0, 1, 0, 0);
+    this.live.g.clearRect(0, 0, 2048, 1024);
+    this.liveShelves.reset();
+    // the sun: the flat game's shadow directions, thrown further, because here the ground has room for them
+    const l = lightAt(minutes, false);
+    this.lean = l.lean * 1.9; this.reach = l.reach * 2.4; this.shadowK = l.alpha;
+    for (const b of this.backdrop) this.sprite(b.path, b.x - b.footX, b.y - b.footY, b.y, { shadow: true, sway: 1.2 });
+  }
+
+  /** The rectangle of the map the sheets cover. */
+  get covered(): { x: number; y: number; w: number; h: number } { return this.rect; }
+
+  private onSheet(n: 0 | 1 | 2, draw: (g: Ctx) => void): void {
+    const g = this.over.g, r = this.rect;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.beginPath(); g.rect(0, n * r.h, r.w, r.h); g.clip();
+    g.translate(-r.x, -r.y + n * r.h);
+    draw(g);
+    g.restore();
+  }
+  /** Draw (in map pixels) onto the ground, where the light and shadows fall on it. */
+  lit(draw: (g: Ctx) => void): void { this.onSheet(0, draw); }
+  /** Draw onto the ground something that shines: a rune circle, a warning. */
+  shining(draw: (g: Ctx) => void): void { this.onSheet(1, draw); }
+  /** Draw over everything: spell effects, marks over heads. */
+  front(draw: (g: Ctx) => void): void { this.onSheet(2, draw); }
+
+  /** A picture standing on the ground where `sprite(c, path, x, y)` would paint it, meeting the ground at `footY`. */
+  sprite(path: string, x: number, y: number, footY: number, o: CardOpts = {}): void {
+    if (!path) return;
+    let cell = this.fixedCells.get(path);
+    if (cell === undefined) {
+      const d = drawable(path);
+      if (!d) return;
+      const w = d.width + d.pad * 2, h = d.height + d.pad * 2;
+      cell = this.fixedShelves.take(w, h);
+      this.fixedCells.set(path, cell);
+      if (cell) { this.fixed.g.drawImage(d.img, cell.u, cell.v); this.fixedDirty = true; }
+    }
+    if (!cell) return;
+    const pad = (cell.w - (drawable(path)?.width ?? cell.w)) / 2;
+    this.place(0, cell, Math.round(x) - pad, Math.round(y) - pad, footY, cell, o);
+  }
+
+  /** Whatever `draw` paints (in map pixels) inside `box`, as a card that meets the ground at `footY`. */
+  drawn(box: { x: number; y: number; w: number; h: number }, footY: number, draw: (g: Ctx) => void, o: CardOpts = {}): void {
+    const cell = this.capture(box, draw);
+    if (!cell) return;
+    const shade = typeof o.shadow === 'function' ? this.capture(box, o.shadow) : cell;
+    this.place(1, cell, box.x, box.y, footY, shade ?? cell, o);
+  }
+
+  private capture(box: { x: number; y: number; w: number; h: number }, draw: (g: Ctx) => void): Cell | null {
+    const cell = this.liveShelves.take(box.w, box.h);
+    if (!cell) return null;
+    const g = this.live.g;
+    g.save();
+    g.beginPath(); g.rect(cell.u, cell.v, cell.w, cell.h); g.clip();
+    g.translate(cell.u - box.x, cell.v - box.y);
+    draw(g);
+    g.restore();
+    g.globalAlpha = 1;
+    return cell;
+  }
+
+  private place(atlas: 0 | 1, c: Cell, x: number, y: number, footY: number, shade: Cell, o: CardOpts): void {
+    const st = this.stage;
+    st.card(atlas, c.u, c.v, c.w, c.h, x, y, footY, { sway: o.sway, glow: o.glow });
+    if (o.shadow && this.shadowK > 0) st.shade(atlas, shade.u, shade.v, shade.w, shade.h, x, y, footY, this.lean, this.reach, 1);
+    if (o.blob) st.blob(x + c.w / 2, footY, o.blob);
+  }
+
+  /** A light at a point of the map, `h` pixels up. Colour 0 to 1 and more. */
+  light(x: number, y: number, h: number, radius: number, r: number, g: number, b: number): void { this.stage.light({ x, y, h, radius, r, g, b }); }
+  /** A soft ball of light in the air. */
+  halo(x: number, y: number, h: number, size: number, r: number, g: number, b: number): void { this.stage.glow(x, y, h, size, r, g, b); }
+
+  /** Where a point of the flat world lands on the screen, in game pixels: for text written over the world. */
+  at = (x: number, y: number): { x: number; y: number } => this.stage.project(x, y + FRONT_LIFT, FRONT_LIFT);
+
+  /** Finish the frame: the air's dust or fireflies, the look for the hour, and the stage draws. */
+  end(minutes: number, cam: { x: number; y: number }): void {
+    const st = this.stage, night = nightOf(minutes), day = 1 - night, t = this.time;
+    const mx = cam.x + view.w / 2, my = cam.y + H / 2;
+    // motes of dust by day, fireflies by night: each keeps its own place in the world and drifts round it
+    const BW = 760, BH = 560;
+    for (let i = 0; i < 46; i++) {
+      const a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin(i * 78.233) * 12543.123, hx = a - Math.floor(a), hy = b - Math.floor(b);
+      const wx = hx * BW + Math.sin(t * 0.21 + i) * 26 + t * 3, wy = hy * BH + Math.cos(t * 0.17 + i * 1.7) * 18;
+      const x = mx - BW / 2 + ((wx - mx) % BW + BW) % BW, y = my - BH * 0.62 + ((wy - my) % BH + BH) % BH;
+      const hgt = 14 + (i * 37 % 60) + Math.sin(t * 0.5 + i * 2.1) * 6;
+      if (i % 3 === 0 && night > 0.3) {
+        const k = night * (0.55 + 0.45 * Math.sin(t * 2.2 + i * 1.3));
+        st.glow(x, y, hgt * 0.6, 5, 1.5 * k, 1.7 * k, 0.5 * k);
+        st.glow(x, y, hgt * 0.6, 1.4, 2.4 * k, 2.6 * k, 1.2 * k);
+      } else if (day > 0.2) {
+        const k = day * (0.5 + 0.5 * Math.sin(t * 0.9 + i));
+        st.glow(x, y, hgt, 1.6, 0.9 * k, 0.85 * k, 0.6 * k);
+      }
+    }
+    if (this.fixedDirty) { st.picture('atlas0', this.fixed.cv, 2048, 2048); this.fixedDirty = false; }
+    st.picture('atlas1', this.live.cv, 2048, 1024);
+    st.picture('over', this.over.cv, this.rect.w, this.rect.h * 3);
+    const sky = skyColour(minutes), dusk = Math.max(0, 1 - Math.abs(night - 0.35) / 0.35);
+    const look: DioramaLook = {
+      ambient: rgb(sky, 1.03),
+      fog: [sky[0] / 255 * 0.66, sky[1] / 255 * 0.8, sky[2] / 255 * 0.84],
+      shadowTint: [0.6, 0.6, 0.84], shadowAlpha: this.shadowK,
+      lean: this.lean, reach: this.reach,
+      shaft: night > 0.6 ? [0.45, 0.55, 1, 0.05] : [1, 0.86 - dusk * 0.2, 0.6 - dusk * 0.25, 0.1 * day + 0.08 * dusk],
+      bloom: 0.55 + night * 0.35,
+      dofRange: 120, dofFall: 300,
+      vignette: 0.28 + night * 0.12,
+      void: false,
+    };
+    st.end(look, this.rect, t, FRONT_LIFT, this.focus);
+    hd.drew = true;
+  }
+}
+
+/** Trees standing off the edge of the map, so the stage does not end in bare ground: wherever the edge is grass or forest floor. */
+function makeBackdrop(area: Area): HdView['backdrop'] {
+  const out: HdView['backdrop'] = [];
+  const green = (tx: number, ty: number): boolean => {
+    const cx = Math.max(0, Math.min(area.cols, tx)), cy = Math.max(0, Math.min(area.rows, ty));
+    const t = cornerAt(area, cx, cy);
+    return t === 'grass' || t === 'forest';
+  };
+  const rnd = (x: number, y: number, n: number): number => { const s = Math.sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453; return s - Math.floor(s); };
+  for (let ty = -9; ty <= area.rows + 3; ty++) for (let tx = -10; tx <= area.cols + 10; tx++) {
+    const outBy = Math.max(-tx, tx - area.cols, -ty, ty - area.rows);
+    if (outBy < 1 || !green(tx, ty) || !green(tx + 1, ty) || !green(tx, ty + 1)) continue;
+    if (rnd(tx, ty, 0) > (outBy === 1 ? 0.45 : 0.7)) continue;
+    const pine = rnd(tx, ty, 1) < (ty < 0 ? 0.6 : 0.3);
+    out.push({ path: pine ? 'props/pine.png' : 'props/tree.png', x: Math.round((tx + rnd(tx, ty, 2)) * TILE), y: Math.round((ty + rnd(tx, ty, 3)) * TILE), footX: 32, footY: pine ? 90 : 74 });
+  }
+  return out.sort((a, b) => a.y - b.y);
+}

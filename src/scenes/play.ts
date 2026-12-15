@@ -63,6 +63,7 @@ import { SoundDirector } from './sound';
 import { label } from './ui';
 import { TimberView } from './timberView';
 import { drawFx, fxFromEvents } from './worldFx';
+import { hdFor, HdView, nightOf } from './hdView';
 
 /** How many steps the screen takes to come up from black after walking into another area. */
 const FADE_STEPS = 24;
@@ -103,6 +104,10 @@ export class PlayScene implements Scene {
   private shadows = new ShadowLayer();
   /** The ground of the area he is in, drawn once and kept (looks only). */
   private ground = new GroundCache();
+  /** The HD stage's sheets and atlases for this scene's world (hdView.ts). */
+  private hdView = new HdView();
+  /** This frame's world went onto the HD stage, not onto the flat layer. */
+  private onStage = false;
   private showDebug = false;
   /** Draw the dev boxes (devBoxes.ts) without the dev overlay's text: the asset lab's test ground sets it. */
   showBoxes = false;
@@ -323,8 +328,12 @@ export class PlayScene implements Scene {
 
   draw(c: Ctx): void {
     const world = this.world;
-    this.drawWorld(c, this.camera());
-    if (world.mage.area !== HOME_AREA) drawDaylight(c, world.time.minutes); // the tower's room is lit from inside
+    // outdoors the world goes onto the HD stage when it is on, lit there for the hour; otherwise it is painted flat and tinted
+    this.onStage = hdFor(c) && !isIndoors(world.mage.area) && this.drawWorldHd(c, this.camera());
+    if (!this.onStage) {
+      this.drawWorld(c, this.camera());
+      if (world.mage.area !== HOME_AREA) drawDaylight(c, world.time.minutes); // the tower's room is lit from inside
+    }
     if (this.fade > 0) {
       c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
       c.fillRect(0, 0, view.w, H);
@@ -376,10 +385,95 @@ export class PlayScene implements Scene {
     c.restore();
   }
 
+  /**
+   * The same world as `drawWorld`, shown on the HD stage (hdView.ts): the ground as a plane, everything standing
+   * on it as an upright card, the effects on sheets, with lights for the lamps, fires, windows and spells. The
+   * flat layer is left clear where the stage shows through. Returns false if there is no picture of the ground.
+   */
+  private drawWorldHd(c: Ctx, flat: { x: number; y: number }): boolean {
+    const world = this.world, area = areaHere(world), shots = world.spells.shots, kick = this.feel.offset(), v = this.hdView;
+    const ground = this.ground.of(area);
+    if (!ground) return false;
+    const cam = { x: flat.x - kick.x, y: flat.y - kick.y }, minutes = world.time.minutes, night = nightOf(minutes);
+    const focus = this.cut ?? world.mage;
+    v.begin(area, cam, ground, minutes, world.step, { x: focus.x, y: focus.y });
+    const r = v.covered;
+    v.lit(g => {
+      this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, world.step);
+      drawPlots(g, world, world.mage.area);
+      drawDefensesGround(g, world);
+      drawRemains(g, this.remains);
+    });
+    v.shining(g => { drawPlaceGhost(g, world); drawWarnings(g, world); drawLock(g, world); drawFx(g, this.fx, shots, 'behind'); });
+    const box = (t: { x: number; y: number }, w = 128, h = 136): { x: number; y: number; w: number; h: number } => ({ x: Math.round(t.x) - w / 2, y: Math.round(t.y) - h + 24, w, h });
+    const things: Array<Prop | Actor | Placed> = [...area.props, ...cropProps(world, world.mage.area), ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
+    for (const t of things) {
+      // only what the sheets cover can be seen
+      if (t.x < r.x - 160 || t.x > r.x + r.w + 160 || t.y < r.y - 40 || t.y > r.y + r.h + 380) continue;
+      if ('ward' in t) v.drawn(box(t), t.y, g => drawWard(g, world, t), { shadow: true, glow: 0.6 });
+      else if (t === world.mage) v.drawn(box(t), t.y, g => this.feel.actor(g, world.mage, q => drawMage(q, world, this)), { shadow: g => drawMage(g, world, this), blob: world.mage.feet.halfW });
+      else if ('sprite' in t) this.propHd(t, night);
+      else if (t.kind === 'monster') {
+        v.drawn(box(t), t.y, g => drawMonster(g, world, t, this.feel), { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
+        if (t.row === 'lantern-shade') v.light(t.x, t.y, 22, 90, 0.75, 0.5, 1.1);
+      }
+      else if (isDefenseActor(t)) v.drawn(box(t, 160), t.y, g => this.feel.actor(g, t, q => drawDefenseActor(q, t)), { shadow: true });
+      else if (t.kind === 'obstacle') v.drawn(box(t, 192), t.y, g => this.feel.actor(g, t, q => drawObstacle(q, t)), { shadow: g => drawObstacleBody(g, t) });
+      else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
+    }
+    v.front(g => {
+      drawBench(g, world);
+      drawSlowed(g, world);
+      drawFx(g, this.fx, shots, 'front');
+      drawSpits(g, world);
+      drawNotes(g, this.notes);
+      drawRequestMarks(g, world);
+      drawStoryMarks(g, world);
+      if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);
+    });
+    // a spell in flight carries its own light, and so does the mage while he casts
+    for (const s of shots) {
+      const [lr, lg, lb] = /fire|ember|flame/.test(s.spell) ? [1.5, 0.75, 0.3] : /water|frost|ice/.test(s.spell) ? [0.4, 0.8, 1.5] : /earth|stone|vine/.test(s.spell) ? [0.8, 1.2, 0.4] : [0.9, 1.1, 1.3];
+      v.light(s.x, s.y, 16, 110, lr, lg, lb);
+    }
+    if (world.mage.state === 'cast') v.light(world.mage.x, world.mage.y, 26, 80, 0.5, 0.55, 0.9);
+    v.end(minutes, cam);
+    c.clearRect(0, 0, view.w, H);
+    return true;
+  }
+
+  /** One prop on the HD stage: its picture as a card, with the light it gives if it is a lamp, a fire or a house at night. */
+  private propHd(p: Prop, night: number): void {
+    const v = this.hdView, world = this.world, path = this.propSprite(p);
+    const flatProp = !throwsShadow(path);
+    if (this.timber.busy(world, world.mage.area, p)) {
+      v.drawn({ x: Math.round(p.x) - 128, y: Math.round(p.y) - 168, w: 256, h: 192 }, p.y, g => this.feel.actor(g, p, q => this.drawProp(q, p)), { shadow: true });
+      return;
+    }
+    const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
+    const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
+    v.sprite(path, p.x - p.foot.x, p.y - p.foot.y, flatProp ? p.y - p.foot.y - 4 : p.y, { shadow: !flatProp, sway, glow: lit ? 0.5 : 0 });
+    const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
+    if (/lamp\.png|lantern-lit/.test(path) && night > 0.05) {
+      const k = night * flick, top = p.foot.y - 8;
+      v.light(p.x, p.y + 6, top, 210, 2.3 * k, 1.6 * k, 0.75 * k);
+      v.halo(p.x, p.y + 1, top, 22, 0.9 * k, 0.6 * k, 0.25 * k);
+      v.halo(p.x, p.y + 1, top, 6, 1.6 * k, 1.3 * k, 0.8 * k);
+    } else if (/forge-hot|hearth\.png/.test(path)) {
+      const k = (0.45 + 0.55 * night) * flick;
+      v.light(p.x, p.y + 6, 14, 120, 1.5 * k, 0.75 * k, 0.3 * k);
+      v.halo(p.x, p.y + 1, 16, 26, 0.7 * k, 0.32 * k, 0.1 * k);
+    } else if (p.solid && p.solid.halfW >= 60 && night > 0.05) {
+      // a house at night: the light of its windows spills out at the door
+      v.light(p.x, p.y + 14, 20, 130, 1.1 * night, 0.8 * night, 0.42 * night);
+    }
+  }
+
   drawText(c: Ctx): void {
-    this.feel.drawText(c, this.camera());
+    const at = this.onStage ? this.hdView.at : undefined;
+    this.feel.drawText(c, this.camera(), at);
     if (this.overlays.open) this.overlays.drawText(c);
-    else { drawNotesText(c, this.notes, this.camera()); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawObjectiveText(c, this.world); }
+    else { drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawObjectiveText(c, this.world); }
     if (this.showDebug) this.drawDebugText(c);
   }
 

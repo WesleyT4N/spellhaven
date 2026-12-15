@@ -92,6 +92,12 @@ export class TimberView {
     return areaHere(world).props.find(p => p.id === id);
   }
 
+  /** Is this prop a tree that `draw` would draw (cut, shaking, falling or a stump), not simply its own picture? */
+  busy(world: World, area: string, p: Prop): boolean {
+    if (!cuttable(area, p) || !artOf(p)) return false;
+    return this.playing.has(p.id) || felled(world, area, p) || cutsIn(world, area, p) > 0;
+  }
+
   /**
    * Draw a tree that is not simply standing whole, and say so: true when it drew, false when the prop's own picture
    * is the one to draw (a whole tree, a tree where none can be cut, anything that is not a tree).

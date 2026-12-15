@@ -7,7 +7,7 @@ import { H, view, type Ctx } from '../../engine/gfx';
 import { touchActive } from '../../engine/input';
 import type { UiInput } from '../controls';
 import { applyVolumes } from '../sound';
-import { ACTIONS, VOLUMES, hintFor, rebind, resetKeys, setVolume, settings, type ActionId, type VolumeId } from '../settings';
+import { ACTIONS, VOLUMES, hintFor, rebind, resetKeys, setHd, setVolume, settings, type ActionId, type VolumeId } from '../settings';
 import { dim } from '../menu';
 import { highlight, inRect, kitSprite, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
@@ -15,7 +15,7 @@ import type { Overlay } from './overlay';
 type Item =
   | { kind: 'volume'; id: VolumeId; name: string; rect: Rect }
   | { kind: 'key'; id: ActionId; name: string; rect: Rect }
-  | { kind: 'reset' | 'back'; rect: Rect };
+  | { kind: 'reset' | 'back' | 'hd'; rect: Rect };
 
 const W = 440, ROW = 17, KEY_ROWS = Math.ceil(ACTIONS.length / 2);
 /** The slider of a volume row, from the row's left edge. */
@@ -23,10 +23,11 @@ const SLIDER_X = 150, SLIDER_W = 180;
 
 /** Where everything in the menu sits. `keys` is false on a touch screen. */
 export function optionsLayout(keys: boolean): { box: Rect; items: Item[] } {
-  const h = keys ? 163 + KEY_ROWS * ROW : 150;
+  const h = keys ? 183 + KEY_ROWS * ROW : 170;
   const box = { x: Math.round(view.w / 2) - W / 2, y: Math.round((H - h) / 2), w: W, h };
   const items: Item[] = VOLUMES.map((v, i) => ({ kind: 'volume', id: v.id, name: v.name, rect: { x: box.x + 20, y: box.y + 44 + i * 20, w: W - 40, h: 18 } }));
-  let y = box.y + 44 + VOLUMES.length * 20 + 8;
+  items.push({ kind: 'hd', rect: { x: box.x + 20, y: box.y + 44 + VOLUMES.length * 20, w: W - 40, h: 18 } });
+  let y = box.y + 44 + VOLUMES.length * 20 + 28;
   if (keys) {
     // two columns, filled top to bottom
     ACTIONS.forEach((a, i) => items.push({
@@ -102,6 +103,7 @@ export class OptionsOverlay implements Overlay {
     const it = items[this.index];
     if (it.kind === 'key') this.waiting = it.id;
     else if (it.kind === 'reset') resetKeys();
+    else if (it.kind === 'hd') setHd(!settings().hd);
     else if (it.kind === 'back') return 'close';
   }
 
@@ -117,6 +119,8 @@ export class OptionsOverlay implements Overlay {
         const w = Math.round((SLIDER_W - 4) * settings().volume[it.id]);
         const fill = assetImage(kitSprite('bar_fill_good_6'));
         if (fill && w > 0) c.drawImage(fill, 0, 0, 4, 6, r.x + SLIDER_X + 2, r.y + 6, w, 6);
+      } else if (it.kind === 'hd') {
+        if (on) highlight(c, 'panel_parchment_flat', r);
       } else if (it.kind === 'key') {
         if (on) highlight(c, 'panel_parchment_flat', r);
         panel(c, 'keycap', { x: r.x + r.w - 50, y: r.y + 3, w: 44, h: 12 });
@@ -132,6 +136,9 @@ export class OptionsOverlay implements Overlay {
       if (it.kind === 'volume') {
         label(c, it.name, r.x + 6, r.y + 14);
         label(c, `${Math.round(settings().volume[it.id] * 100)}%`, r.x + r.w - 6, r.y + 14, { align: 'right' });
+      } else if (it.kind === 'hd') {
+        label(c, 'HD-2D graphics', r.x + 6, r.y + 14);
+        label(c, settings().hd ? 'On' : 'Off', r.x + r.w - 6, r.y + 14, { align: 'right' });
       } else if (it.kind === 'key') {
         label(c, it.name, r.x + 6, r.y + 14);
         const wait = this.waiting === it.id;

@@ -42,7 +42,7 @@ export class GroundCache {
   private shore: { area: Area; tiles: { tx: number; ty: number }[] } | null = null;
 
   /** The whole ground of an area as a picture (drawn now if it is not the one held), or null where there are no canvases. */
-  private of(area: Area): HTMLCanvasElement | null {
+  of(area: Area): HTMLCanvasElement | null {
     if (this.area === area && this.canvas) return this.canvas;
     if (typeof document === 'undefined') return null;
     const canvas = this.canvas ??= document.createElement('canvas');
