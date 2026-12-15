@@ -239,6 +239,7 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
       () => toast(withTown(SCRIPT['toast.named']?.[0] ?? '', picked)),
     ] };
   }
+  if (id.startsWith('garden.')) return { backdrop: 'town', parts: [() => toast(lines[0] ?? '')] };
   if (id === 'toast.named') return { backdrop: 'town', parts: [() => toast(withTown(lines[0] ?? '', townNow()))] };
 
   if (id === 'screen.week.open') {

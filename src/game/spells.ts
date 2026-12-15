@@ -107,8 +107,11 @@ export function castSpell(world: World, events: GameEvent[], caster: Actor, row:
   // a locked mage's spray is laid toward his target, not just along the nearest of his eight facings
   const v = lockAim(world, caster) ?? vecOf(caster.dir);
   const source: Source = { id: caster.id, team: caster.team };
-  events.push({ type: 'spell-cast', actor: caster.id, spell: row.id, x: caster.x, y: caster.y, dir: caster.dir });
   const shape = row.shape;
+  // where a spray or an aura comes down, for whatever reads the ground under a spell (the garden)
+  const at = shape.kind === 'spray' ? { x: caster.x + v.x * shape.dist, y: caster.y + v.y * shape.dist, radius: shape.radius }
+    : shape.kind === 'aura' ? { x: caster.x, y: caster.y, radius: shape.radius } : undefined;
+  events.push({ type: 'spell-cast', actor: caster.id, spell: row.id, x: caster.x, y: caster.y, dir: caster.dir, ...(at ? { at } : {}) });
   const land = (target: Target, x: number, y: number): void => { for (const fx of row.effects) landEffect(world, events, fx, source, target, x, y); };
   if (shape.kind === 'shot') {
     const aim = aimShot(world, caster, shape.range);

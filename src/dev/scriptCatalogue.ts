@@ -126,6 +126,12 @@ export function scriptCatalogue(): ScriptEntry[] {
   add({ ...week, id: 'screen.week.next', label: 'Button', note: '{n} is the day that starts next.', max: 16, tokens: ['{n}'] });
   add({ id: 'week.won', section: 'Screens', group: 'End of the week', label: 'The inn held', note: 'The closing lines of the page after a defense night that was won.', max: 44, most: 2, tokens: [TOWN] });
   add({ id: 'week.lost', section: 'Screens', group: 'End of the week', label: 'The inn fell', note: 'The closing lines of the page after a defense night that was lost.', max: 44, most: 2, tokens: [TOWN] });
+  const garden = { section: 'Screens', group: 'The garden', max: 60 };
+  const gardenNote = 'A short line that pops up at the top of the screen when the interact key is pressed at a garden plot and there is nothing to do there.';
+  add({ ...garden, id: 'garden.seeds', label: 'An empty plot, and no seeds', note: `${gardenNote} The store sells seeds.` });
+  add({ ...garden, id: 'garden.dry', label: 'A crop that has not been watered today', note: `${gardenNote} It should point at a water spell.` });
+  add({ ...garden, id: 'garden.growing', label: 'A watered crop that is not ripe yet', note: gardenNote });
+  add({ ...garden, id: 'garden.full', label: 'No room for another plot', note: 'Pops up at the top of the screen when an earth spell would make a plot and the garden already has as many as it can hold.' });
   return out;
 }
 

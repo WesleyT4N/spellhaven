@@ -27,6 +27,7 @@ import { readControls, type Controls } from './controls';
 import { clearShown, mainButtonUse } from './touch';
 import { drawClock, drawClockText, drawDaylight } from './day';
 import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, drawSlowed, drawWard, wardsStanding } from './defenseView';
+import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
 import { HitFeelView } from './hitFeelView';
 import { drawHud, drawHudText } from './hud';
@@ -49,6 +50,7 @@ import { StoryCardOverlay } from './overlays/card';
 import { NameTownOverlay } from './overlays/nameTown';
 import { WeekSummaryOverlay } from './overlays/weekSummary';
 import { drawObjectiveText, drawStoryEdge, drawStoryMarks } from './storyView';
+import { devSeam } from './devSeam';
 import { saveGame } from './saving';
 import { setScene, type Scene } from './scene';
 import { TitleScene } from './title';
@@ -77,7 +79,7 @@ export class PlayScene implements Scene {
   overlays = new OverlayStack();
   /** The menus the player opens: how each is built. Which key opens and shuts which is in menus.ts. */
   private menus = new Menus(this.overlays, {
-    pause: () => new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay())),
+    pause: () => new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay()), devSeam.cheats && (() => this.overlays.push(devSeam.cheats!(this)))),
     bag: () => new BagOverlay(this.world, this.ask),
     craft: () => new BagOverlay(this.world, this.ask, 'craft'),
     grimoire: () => new GrimoireOverlay(this.world),
@@ -242,7 +244,7 @@ export class PlayScene implements Scene {
         // I: no sleeping through the defense night
         if (canRest(this.world)) this.overlays.push(new SleepOverlay(this.world.time.minutes, () => { this.wantRest = true; }, true));
         else if (nightAhead(this.world)) this.toasts.push({ text: 'No sleeping tonight: the monsters come at dusk.', t: 0 });
-        else this.overlays.push(new SleepOverlay(this.world.time.minutes, () => { this.wantSleep = true; }));
+        else this.overlays.push(new SleepOverlay(this.world.time.minutes, () => this.sleepSoon()));
       }
       if (e.type === 'night-ended') this.lastNight = e;
       if (e.type === 'day-ended') {
@@ -280,6 +282,9 @@ export class PlayScene implements Scene {
 
   /** The page is being hidden or closed: save, so the day can be picked up where it was left. */
   leave(): void { this.save(); }
+
+  /** The next step's intent asks to sleep: the bed's question was answered yes (or the dev build's cheat chose it). */
+  sleepSoon(): void { this.wantSleep = true; }
 
   /** Save and go back to the title screen (the pause menu's button). */
   private quit(): void {
@@ -331,6 +336,7 @@ export class PlayScene implements Scene {
     c.save();
     c.translate(-cam.x + kick.x, -cam.y + kick.y);
     this.drawGround(c, cam, view.w, H);
+    drawPlots(c, world, world.mage.area); // the garden's soil lies on the ground, under the shadows
     this.drawShadows(c, cam);
     drawDefensesGround(c, world); // I: trap runes and sleeping barriers lie on the ground
     drawPlaceGhost(c, world);     //    and the square a defense in hand would take
@@ -339,7 +345,7 @@ export class PlayScene implements Scene {
     drawRemains(c, this.remains);
     drawFx(c, this.fx, shots, 'behind');
     // things further down the screen draw later, so the mage can walk behind a building and in front of it
-    const order: Array<Prop | Actor | Placed> = [...areaHere(world).props, ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
+    const order: Array<Prop | Actor | Placed> = [...areaHere(world).props, ...cropProps(world, world.mage.area), ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
     order.sort((a, b) => a.y - b.y);
     for (const t of order) {
       if ('ward' in t) drawWard(c, world, t);
@@ -372,7 +378,8 @@ export class PlayScene implements Scene {
   drawAreaMap(c: Ctx): void {
     const area = areaHere(this.world);
     this.drawGround(c, { x: 0, y: 0 }, areaW(area), areaH(area));
-    for (const p of [...area.props].sort((a, b) => a.y - b.y)) sprite(c, this.propSprite(p), p.x - p.foot.x, p.y - p.foot.y);
+    drawPlots(c, this.world, area.id);
+    for (const p of [...area.props, ...cropProps(this.world, area.id)].sort((a, b) => a.y - b.y)) sprite(c, this.propSprite(p), p.x - p.foot.x, p.y - p.foot.y);
   }
 
   /** The ground under a w by h window whose top-left corner is at `cam`, from the picture kept of the area's ground (groundView.ts). */
@@ -387,7 +394,7 @@ export class PlayScene implements Scene {
   private drawShadows(c: Ctx, cam: { x: number; y: number }): void {
     const world = this.world, sh = this.shadows;
     sh.begin(cam, lightAt(world.time.minutes, isIndoors(world.mage.area)));
-    for (const p of areaHere(world).props) {
+    for (const p of [...areaHere(world).props, ...cropProps(world, world.mage.area)]) {
       const art = this.propSprite(p);
       if (throwsShadow(art)) sh.cast(p.y, g => sprite(g, art, p.x - p.foot.x, p.y - p.foot.y));
     }
@@ -402,7 +409,7 @@ export class PlayScene implements Scene {
     sh.finish(c);
   }
 
-  /** A gathering spot shows its plant, or what is left while it grows back. Anything else has one sprite. */
+  /** A gathering spot shows its plant, or what is left while it grows back; a crop (gardenView.ts) comes with its own. Anything else has one sprite. */
   private propSprite(p: Prop): string {
     if (p.use === 'bench') return benchSprite(this.world);
     if (!p.plant) return stagedSprite(this.world, this.world.mage.area, p);
