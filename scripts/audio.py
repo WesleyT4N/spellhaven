@@ -3,7 +3,7 @@
 
     python3 scripts/audio.py <source folder>        # or: npm run audio -- <source folder>
 
-The source folder holds sfx/<name>.mp3 and music/<name>.mp3 as downloaded. Needs ffmpeg and numpy.
+The source folder holds sfx/<name>.mp3, music/<name>.mp3 and ambience/<name>.mp3 as downloaded. Needs ffmpeg and numpy.
 
 Sound effects: silence is cut from both ends, the level is raised so the peak sits just under full scale, the
 ends get a very short fade so nothing clicks, and the result is a mono MP3 in assets/audio/sfx/.
@@ -14,6 +14,10 @@ The last quarter second before the loop's end is cross-faded into what comes bef
 on from the end and jumping back to the start sound the same. A track that never repeats itself is looped
 nearly whole instead, ending where its beat lines up with its start, with a 2.5 second cross-fade. The loop points (seconds into the written file) go
 into assets/audio/music.json as loopStart and loopEnd, which is what the game plays between.
+
+Ambience (a fire crackling): a steady noise that plays round and round as a whole file. Its loudest pops are pressed
+down toward the rest so the loop has no beat, its first second is cross-faded into its last so the join cannot be
+heard, and the top is rolled off a little. Each gets a row in assets/audio/ambience.json.
 """
 import json
 import subprocess
@@ -74,6 +78,27 @@ def build_sfx(src: Path) -> dict:
     y[-fout:] *= np.linspace(1, 0, fout)
     encode(y.reshape(-1, 1), OUT / "sfx" / src.name, "96k")
     return {"seconds": round(len(y) / RATE, 3), "source_peak": round(peak, 3)}
+
+
+def build_ambience(src: Path) -> dict:
+    """Level one steady noise and make its end run into its start."""
+    x = decode(src, 1)[:, 0]
+    x = x[int(RATE * 0.3):len(x) - int(RATE * 0.3)]
+    # pops many times louder than the bed would come round like a drum: press everything over about ten times the bed's level down
+    limit = float(np.sqrt((x * x).mean())) * 9
+    x = np.tanh(x / limit) * limit
+    fade = RATE
+    body = x[fade:].copy()
+    k = np.linspace(0, 1, fade)
+    body[-fade:] = body[-fade:] * np.cos(k * np.pi / 2) + x[:fade] * np.sin(k * np.pi / 2)
+    body *= 0.7 / float(np.abs(body).max())
+    out = OUT / "ambience" / src.name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-i", "-", "-af", "lowpass=f=6000",
+         "-codec:a", "libmp3lame", "-b:a", "96k", "-map_metadata", "-1", str(out)],
+        check=True, input=body.astype(np.float32).tobytes())
+    return {"seconds": round(len(body) / RATE, 3)}
 
 
 def features(mono: np.ndarray, hop: int) -> np.ndarray:
@@ -182,6 +207,12 @@ def main() -> None:
         print(f"music {f.stem:<14} {info}")
         row = table.setdefault(f.stem, {"file": f"audio/music/{f.name}", "volume": 0.5})
         row["loopStart"], row["loopEnd"] = info["loopStart"], info["loopEnd"]
+    table_path.write_text(json.dumps(table, indent=2) + "\n")
+    table_path = OUT / "ambience.json"
+    table = json.loads(table_path.read_text()) if table_path.exists() else {}
+    for f in sorted((src / "ambience").glob("*.mp3")):
+        print(f"ambience {f.stem:<11} {build_ambience(f)}")
+        table.setdefault(f.stem, {"file": f"audio/ambience/{f.name}", "volume": 0.3})
     table_path.write_text(json.dumps(table, indent=2) + "\n")
 
 

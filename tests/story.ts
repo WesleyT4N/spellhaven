@@ -208,7 +208,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.deepEqual(loadSave(saveText(w)), w);
 
   // sleeping ends the arrival; day 2 begins with the board, and nothing more is asked that day
-  events = play(w, 'tp 5.6 5.4; face e; sleep; wait 1');
+  events = play(w, 'tp 6.3 5.9; face e; sleep; wait 1');
   assert.ok(!inIntro(w));
   assert.deepEqual([w.time.day, w.story.beat], [2, 'board']);
   events = play(w, 'area town; tp 26.7 12.8; face n; interact; wait 1');
@@ -224,7 +224,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
 // asleep before the town is named: it keeps its name, the arrival is over, and everyone is where they belong
 {
   const w = newGame(4);
-  play(w, 'wait 90; area tower; tp 5.6 5.4; face e; sleep; wait 2');
+  play(w, 'wait 90; area tower; tp 6.3 5.9; face e; sleep; wait 2');
   assert.deepEqual([w.time.day, w.mage.area, inIntro(w), w.story.named, townName(w)], [2, HOME_AREA, false, true, DEFAULT_TOWN]);
   assert.ok(!leading(w, 'maren'));
   assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [villagerRow('maren')!.route[0].x, villagerRow('maren')!.route[0].y]);
@@ -277,7 +277,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   // day 5: the bench (and brewing after it); a beat left undone is dropped with its day
   events = play(w, 'day 1; wait 1');
   assert.deepEqual([w.time.day, beats(events)], [5, ['bench']]);
-  events = play(w, 'gold 40; give herb 5; give shroom 2; give honey 1; area tower; tp 3.1 3.4; face n; repair; wait 1');
+  events = play(w, 'gold 40; give herb 5; give shroom 2; give honey 1; area tower; tp 1.94 5; face n; repair; wait 1');
   assert.ok(events.some(e => e.type === 'repaired'), describe(w));
   assert.deepEqual(beats(events), ['brew']);
   events = play(w, 'brew healing; wait 1');

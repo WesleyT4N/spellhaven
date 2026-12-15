@@ -205,7 +205,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.ok(nightAhead(w));
   assert.equal(minutesToNight(w), NIGHT_START - w.time.minutes);
   // the bed says no
-  const events = play(w, 'area tower; tp 5.6 5.4; face e; sleep');
+  const events = play(w, 'area tower; tp 6.3 5.9; face e; sleep');
   assert.equal(eventsOf(events, 'day-ended').length, 0);
   assert.equal(w.time.day, 7);
   // watched from the square, they walk to the door and go in one by one
