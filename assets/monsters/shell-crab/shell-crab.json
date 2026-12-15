@@ -12,7 +12,13 @@
     "sheet": "monsters/shell-crab/idle.png",
     "frames": 4,
     "fps": 6,
-    "note": "loops while it stands open: catching its breath after an attack"
+    "note": "it standing open and breathing. Not shown while it has dazed: kept for the asset lab"
+  },
+  "dazed": {
+    "sheet": "monsters/shell-crab/dazed.png",
+    "frames": 4,
+    "fps": 5,
+    "note": "loops while it rests after an attack, slumped with its pincers on the sand: this is when it can be hurt"
   },
   "walk": {
     "sheet": "monsters/shell-crab/walk.png",

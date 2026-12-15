@@ -7,7 +7,7 @@ import type { Actor } from '../game/actors';
 import type { GameEvent } from '../game/events';
 import { EFFECTS, spawnFx, type EffectName, type Fx } from '../game/fx';
 import type { Tier } from '../game/hitFeel';
-import { label } from './ui';
+import { kitColor, label } from './ui';
 
 /** Screen kick in pixels by hit tier (light, solid, big, finishing), and how many steps it takes to settle. */
 const KICK = [0, 3, 4.5, 6], KICK_STEPS = 14;
@@ -94,17 +94,19 @@ export class HitFeelView {
   }
 
   /**
-   * Draw an actor through `draw`, shifted by its recoil, and white if it was just struck (or if `flash` asks, as a
-   * monster's wind-up does). `draw` must draw with the context it is given: the white copy goes through a scratch canvas.
+   * Draw an actor through `draw`, shifted by its recoil, and white if it was just struck. `glow` (0 to 1) lays a
+   * steady red over it instead, as strong as asked: a monster's wind-up builds it up. `draw` must draw with the
+   * context it is given: the coloured copy goes through a scratch canvas.
    */
-  actor(c: Ctx, a: Actor, draw: (c: Ctx) => void, flash = false): void {
+  actor(c: Ctx, a: Actor, draw: (c: Ctx) => void, glow = 0): void {
     const s = this.struck.get(a.id);
     const rx = s ? Math.round(s.rx) : 0, ry = s ? Math.round(s.ry) : 0;
     c.save();
     c.translate(rx, ry);
     draw(c);
-    if (flash || this.white(a.id)) {
-      // draw it again on its own canvas, turn every pixel it covers white, and lay that over it
+    const white = this.white(a.id);
+    if (white || glow > 0) {
+      // draw it again on its own canvas, turn every pixel it covers one colour, and lay that over it
       const S = 144, ox = Math.round(a.x) - S / 2, oy = Math.round(a.y) - S + 32;
       const sc = this.scratch ??= Object.assign(document.createElement('canvas'), { width: S, height: S });
       const g = sc.getContext('2d')!;
@@ -115,9 +117,11 @@ export class HitFeelView {
       draw(g);
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = 'source-atop';
-      g.fillStyle = '#fff6e6';
+      g.fillStyle = white ? '#fff6e6' : kitColor('hp', '#c8352f');
       g.fillRect(0, 0, S, S);
+      c.globalAlpha = white ? 1 : Math.min(1, glow);
       c.drawImage(sc, ox, oy);
+      c.globalAlpha = 1;
     }
     c.restore();
   }

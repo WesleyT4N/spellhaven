@@ -51,6 +51,7 @@ These are standing rules from Wes, the repo owner, for the claude.ai artifact pa
 - Art is files under `assets/`, read through `src/engine/assets.ts`. Never write art into the code.
 - The script (what villagers say, story cards, goals, request text, hints, and the labels of the story's screens) lives in `script/script.json` and is read through `src/game/script.ts`. Never write such a line as a string in code. Names of things and the menus' labels are still in the code; new dialogue or story text never is.
 - Distinct character actions (walk, cast, dodge, hurt, attack and so on) each have their own sprite animation. Reuse a clip only where it makes sense, such as two things that are really the same motion; do not stand one action in for a different one.
+- A sprite also shows its state with its own animation where it can: a monster that can be hurt, is dazed, is tucked away or is charging looks different from one that is not. An overlay (a glow, stars, a mark) may add to that but does not replace it, and nothing signals a state by flickering or blinking.
 
 ## Checks
 

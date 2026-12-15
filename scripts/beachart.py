@@ -129,9 +129,11 @@ def shifted(f: Image.Image, dx: int, dy: int) -> Image.Image:
     return out
 
 
+dazed = Image.open(SRC / 'crab-dazed.png').convert('RGBA')
 tucked = frame(tuck, 0, 5)
 clips = {
-    'idle': ([frame(rows, 0, c) for c in range(1, 5)], 6, 'loops while it stands open: catching its breath after an attack'),
+    'idle': ([frame(rows, 0, c) for c in range(1, 5)], 6, 'it standing open and breathing. Not shown while it has dazed: kept for the asset lab'),
+    'dazed': ([frame(dazed, 0, c) for c in (5, 6, 7, 6)], 5, 'loops while it rests after an attack, slumped with its pincers on the sand: this is when it can be hurt'),
     'walk': ([frame(rows, 1, c) for c in range(1, 7)], 10, 'loops while it walks with its pincers out (not used while it is tucked in: see scuttle)'),
     'windup': ([frame(tuck, 0, c) for c in (5, 4, 3, 2, 1, 0)] + [frame(rows, 2, 4), frame(rows, 2, 5)], 8,
                'played once across the whole wind-up: it unfolds out of its shell and raises its pincers. From here it can be hurt'),
@@ -175,5 +177,26 @@ fx_path = OUT / 'fx' / 'effects.json'
 fx = json.loads(fx_path.read_text())
 fx['effects']['shell-clink'] = {'file': 'fx/shell-clink.png', 'frameWidth': CL, 'frameHeight': CL, 'frames': 5, 'columns': 5, 'fps': 20, 'loop': False,
                                 'anchor': [16, 16], 'layer': 'front', 'note': 'A glint where a hit bounces off a shell. Anchor = hit point. Frame 0 is the hit frame. Drawn by scripts/beachart.py.'}
+# the stars that circle over a monster whose shell is open after its attack: three rows of twelve frames, with one,
+# two and three stars, so the scene can count them down as its time runs out
+import math
+YEL = rgb('ffe37a')
+SW, SH, SN = 32, 16, 12
+STAR = ['  #  ', ' #y# ', '#yyy#', ' #y# ', '  #  ']
+stars = Image.new('RGBA', (SW * SN, SH * 3), (0, 0, 0, 0))
+for row in range(3):
+    for f in range(SN):
+        spots = []
+        for i in range(row + 1):
+            turn = 2 * math.pi * (f / SN + i / (row + 1))
+            spots.append((math.sin(turn), round(16 + math.cos(turn) * 12), round(8 + math.sin(turn) * 4)))
+        for _, cx, cy in sorted(spots):  # the ones at the back first
+            for y, line in enumerate(STAR):
+                for x, ch in enumerate(line):
+                    if ch != ' ':
+                        stars.putpixel((f * SW + cx - 2 + x, row * SH + cy - 2 + y), INKC if ch == '#' else YEL)
+stars.save(OUT / 'fx' / 'open-stars.png')
+fx['effects']['open-stars'] = {'file': 'fx/open-stars.png', 'frameWidth': SW, 'frameHeight': SH, 'frames': SN * 3, 'columns': SN, 'fps': 10, 'loop': True,
+                               'anchor': [16, 8], 'layer': 'front', 'note': 'Stars circling over a monster whose shell is open after its attack. Anchor = the middle of the circle, above its head. Three rows of 12 frames: one, two and three stars; the scene picks the row by how much of its rest is left. Drawn by scripts/beachart.py.'}
 fx_path.write_text(json.dumps(fx, indent=1) + '\n')
 print('monsters/shell-crab:', ', '.join(f'{n} {len(f)}' for n, (f, _, _) in clips.items()))
