@@ -74,12 +74,14 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
     if (++n.after >= DEFENSE.after) endNight(world, events, n);
     return;
   }
-  // a knockout on the night: he lies there longer, and wakes at the inn's door with part of his health
-  if (isDown(world) && !d.wasDown) knockOut(world, DEFENSE.knockout);
-  if (!isDown(world) && d.wasDown && m.hp > 0) {
-    m.hp = Math.max(1, Math.round(m.maxHp * DEFENSE.wakeHp));
-    const at = roomNear(town(), DOORS.inn.x, DOORS.inn.y + 14, m.feet, list, m);
-    m.x = at.x; m.y = at.y;
+  // a knockout on the night loses it (decided by Wes, 2026-12-15): with the mage down, the monsters break into the
+  // inn. He lies there until the morning after, which settles him.
+  if (isDown(world) && !d.wasDown) {
+    knockOut(world, DEFENSE.after + STEP_HZ);
+    const door = list.find(a => a.id === INN_DOOR.id);
+    if (door) door.hp = 0;
+    lose(world, events, n);
+    return;
   }
 
   // barriers that were broken since the last step
