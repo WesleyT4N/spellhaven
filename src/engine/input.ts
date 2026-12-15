@@ -2,7 +2,8 @@
 // step; src/scenes/controls.ts decides what each key means.
 //
 // Touch: a drag that starts on the left half of the screen is the walk stick. Every tap or click is remembered
-// as a point for one step, for buttons and menus. Several fingers work at once.
+// as a point for one step, for buttons and menus. Several fingers work at once. The first finger or mouse button
+// to go down is also followed until it lifts, so a menu can let something be dragged.
 import { view } from './gfx';
 
 const held = new Set<string>();
@@ -15,6 +16,10 @@ let touchSeen = false;
 /** A tap or click: where it landed, in game pixels. */
 export interface Tap { x: number; y: number; touch: boolean }
 let tapList: Tap[] = [];
+/** The pointer being followed while it is down (the first finger, or the mouse button), in game pixels. */
+const drag = { id: -1, x: 0, y: 0 };
+/** Where followed pointers were let go since the last step. */
+let dropList: Array<{ x: number; y: number }> = [];
 /** Notches the mouse wheel turned since the last step: more than 0 is down (toward the player). */
 let wheel = 0;
 /** True once the player has touched the screen: the HUD then shows the touch controls. */
@@ -38,6 +43,11 @@ export function initInput(canvas: HTMLCanvasElement): void {
     const touch = e.pointerType === 'touch';
     const at = { x: x * view.w / r.width, y: y * view.h / r.height };
     tapList.push({ ...at, touch });
+    if (drag.id < 0) {
+      Object.assign(drag, { id: e.pointerId, ...at });
+      // keep hearing from it if it leaves the canvas, so what is dragged is always let go
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
+    }
     if (!touch) return;
     touchSeen = true;
     if (x < r.width / 2 && stick.id < 0) Object.assign(stick, { id: e.pointerId, x0: x, y0: y, x, y });
@@ -48,11 +58,18 @@ export function initInput(canvas: HTMLCanvasElement): void {
   // a finger resting on a button is not a request for the browser's menu
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointermove', e => {
-    if (e.pointerId !== stick.id) return;
     const r = canvas.getBoundingClientRect();
+    if (e.pointerId === drag.id) { drag.x = (e.clientX - r.left) * view.w / r.width; drag.y = (e.clientY - r.top) * view.h / r.height; }
+    if (e.pointerId !== stick.id) return;
     stick.x = e.clientX - r.left; stick.y = e.clientY - r.top;
   });
-  const up = (e: PointerEvent): void => { if (e.pointerId === stick.id) stick.id = -1; };
+  const up = (e: PointerEvent): void => {
+    if (e.pointerId === stick.id) stick.id = -1;
+    if (e.pointerId !== drag.id) return;
+    const r = canvas.getBoundingClientRect();
+    dropList.push({ x: (e.clientX - r.left) * view.w / r.width, y: (e.clientY - r.top) * view.h / r.height });
+    drag.id = -1;
+  };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
 }
@@ -67,6 +84,11 @@ export const wheelTurn = (): 1 | -1 | 0 => (wheel > 0 ? 1 : wheel < 0 ? -1 : 0);
 export const taps = (): readonly Tap[] => tapList;
 /** Where the screen was first tapped or clicked this step, in game pixels, or null. */
 export const tapped = (): { x: number; y: number } | null => tapList[0] ?? null;
+
+/** Where the pointer that is held down is now, in game pixels, or null while none is down. */
+export const pointerHeld = (): { x: number; y: number } | null => (drag.id < 0 ? null : { x: drag.x, y: drag.y });
+/** Where a held pointer was let go this step, in game pixels, or null. */
+export const pointerDropped = (): { x: number; y: number } | null => dropList[0] ?? null;
 
 /** How far the thumb must travel (CSS pixels) before the stick counts as pushed. */
 const STICK_DEAD = 10;
@@ -94,6 +116,7 @@ export function moveAxis(keys: WalkKeys = WALK_KEYS): { x: number; y: number } {
 export function endStep(): void {
   pressed.clear();
   tapList = [];
+  dropList = [];
   wheel = 0;
 }
 
@@ -101,6 +124,8 @@ export function releaseAll(): void {
   held.clear();
   pressed.clear();
   stick.id = -1;
+  drag.id = -1;
   tapList = [];
+  dropList = [];
   wheel = 0;
 }

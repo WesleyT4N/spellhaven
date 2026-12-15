@@ -2,7 +2,7 @@
 // the only file that knows which key does what, so no rule and no overlay knows whether a keyboard or a touch
 // screen is in use. Where the touch buttons sit is in touch.ts. Which key does what is the player's choice: the
 // keys come from settings.ts, which the options menu changes.
-import { moveAxis, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
+import { moveAxis, pointerDropped, pointerHeld, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
 import type { Intent } from '../game/intent';
 import { tapTarget } from './layout';
 import { actionOf, keysFor, SLOT_KEYS, slotKeyFree, type ActionId } from './settings';
@@ -15,6 +15,12 @@ export interface UiInput {
   confirm: boolean; cancel: boolean;
   /** Where the screen was tapped or clicked this step, in game pixels, or null. */
   tap: { x: number; y: number } | null;
+  /** Where the finger or mouse button that is down is now, in game pixels, or null: the bag screen drags an item with it. */
+  point?: { x: number; y: number } | null;
+  /** Where it was let go this step, or null. */
+  drop?: { x: number; y: number } | null;
+  /** A hotbar slot's number key pressed this step (0 is the first slot), for the bag screen to put the chosen item in that slot. */
+  slot?: number | null;
   /** A quick-item key pressed this step (0 or 1), for the bag screen to put the chosen item in that slot. */
   quick?: number | null;
   /** A hotbar key was pressed this step, for the bag screen to put the chosen item on the hotbar or take it off. */
@@ -105,6 +111,8 @@ export function readControls(state: TouchState = { use: false, clear: false }): 
       left: wasPressed(...menuKeys(['ArrowLeft'], ['left'])), right: wasPressed(...menuKeys(['ArrowRight'], ['right'])),
       confirm: wasPressed(...menuKeys(['Enter', 'Space'], ['cast', 'interact'])), cancel: wasPressed('Escape'),
       tap: all[0] ?? null,
+      point: pointerHeld(), drop: pointerDropped(),
+      slot: firstSlotKey(),
       quick: firstPressed(QUICK_ACTIONS),
       keys: pressedKeys(),
       bar: pressed('barNext') || pressed('barLast'),

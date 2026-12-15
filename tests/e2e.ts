@@ -64,7 +64,7 @@ try {
   await game.run('pause; tap 10 10');
   assert.equal(await game.hook(r => r.overlays()), 1);
   const w = await game.page.evaluate(() => { const cv = document.getElementById('game') as HTMLCanvasElement; return cv.width / (cv.height / 384); });
-  await game.run(`tap ${Math.round(w / 2)} 195`);
+  await game.run(`tap ${Math.round(w / 2)} 180`);
   assert.equal(await game.hook(r => r.overlays()), 0);
 
   // sound: audio is started as the page opens. This browser lets a page play at once, so with no key pressed
@@ -206,6 +206,31 @@ try {
   await game.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await game.page.mouse.wheel(0, 100);
   await game.page.waitForFunction(() => (window as any).spellhaven.world.bag.held === 0, undefined, { timeout: 5000 });
+  // the bag screen with a real mouse: bread is dragged from the pack onto the fourth slot of the hotbar, then along the bar to the second
+  await game.page.evaluate(() => { (window as any).spellhaven.world.bag.items.bread = 2; });
+  await game.page.keyboard.press('KeyB');
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 1, undefined, { timeout: 5000 });
+  const breadAt = await game.hook(r => ['staff', 'herb', 'shroom', 'ore', 'honey', 'salt', 'bread'].filter(id => r.world.bag.items[id] > 0).indexOf('bread'));
+  const bagLeft = Math.round((w - 422) / 2) + 20, px = (x: number, y: number): [number, number] => [box.x + x * scale, box.y + y * scale];
+  const dragTo = async (from: [number, number], to: [number, number], name?: string): Promise<void> => {
+    await game.page.mouse.move(...px(...from));
+    await game.page.mouse.down();
+    await game.page.mouse.move(...px((from[0] + to[0]) / 2, (from[1] + to[1]) / 2), { steps: 4 });
+    await game.page.mouse.move(...px(...to), { steps: 4 });
+    await game.page.waitForTimeout(100);
+    if (name) await game.shot(`shots/${name}.png`);
+    await game.page.mouse.up();
+  };
+  await dragTo([bagLeft + (breadAt % 6) * 38 + 17, 91 + Math.floor(breadAt / 6) * 38 + 17], [bagLeft + 3 * 38 + 17, 278], 'bag-drag');
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.bag.bar[3] === 'bread', undefined, { timeout: 5000 });
+  await dragTo([bagLeft + 3 * 38 + 17, 278], [bagLeft + 38 + 17, 278]);
+  await game.page.waitForFunction(() => { const b = (window as any).spellhaven.world.bag.bar; return b[1] === 'bread' && b[3] === null; }, undefined, { timeout: 5000 });
+  // dragged off the bar, it comes off; the staff stays in hand through all of it
+  await dragTo([bagLeft + 38 + 17, 278], [bagLeft + 2 * 38 + 17, 200]);
+  await game.page.waitForFunction(() => !(window as any).spellhaven.world.bag.bar.includes('bread'), undefined, { timeout: 5000 });
+  assert.deepEqual(await game.hook(r => [r.world.bag.held, r.world.bag.bar[0], r.overlays()]), [0, 'staff', 1]);
+  await game.page.keyboard.press('KeyB');
+  await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 0, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');
   await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 1, undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyG');
@@ -303,7 +328,7 @@ try {
   const step = await world(w => w.step);
   await frames(6);
   assert.equal(await world(w => w.step), step, 'the pause button stops the World');
-  await touch(Math.round(w / 2), 195);
+  await touch(Math.round(w / 2), 180);
   await game.page.waitForFunction(() => (window as any).spellhaven.overlays() === 0, undefined, { timeout: 5000 });
   assert.equal(await overlays(), 0);
   // with a villager in front of him the big button is the use button: it talks, and does not cast
@@ -374,6 +399,21 @@ try {
   assert.equal(await game.hook(r => r.scene()), 'title', 'the first press only asks');
   await game.run('ui confirm');
   assert.deepEqual(await game.hook(r => [r.scene(), r.world.step, r.saved().step, r.world.time.day]), ['play', 0, 0, 1]);
+  await game.run(PAST_CARD);
+
+  // the dev build's playtest menus: "Jump to" on the title starts play at a point of the week, and the pause
+  // menu's Cheats button opens the cheats, which change the game being played
+  await game.hook(r => r.title());
+  await game.run('ui down; ui down; ui confirm; shot jump-menu');
+  assert.equal(await game.hook(r => r.scene()), 'title', 'the Jump menu is open over the title');
+  await game.run('ui down; ui down; ui confirm');
+  assert.deepEqual(await game.hook(r => [r.scene(), r.world.time.day, r.world.mage.area]), ['play', 3, 'tower'], 'the third point is the morning of day 3');
+  const goldBefore = await game.hook(r => r.world.progress.gold);
+  await game.run('pause; ui up; ui confirm');
+  assert.equal(await game.hook(r => r.overlays()), 2, 'the Cheats menu is open over the pause menu');
+  await game.run('shot cheats; ui confirm; ui cancel; ui cancel');
+  assert.deepEqual(await game.hook(r => [r.overlays(), r.world.progress.gold]), [0, goldBefore + 100]);
+  await game.hook(r => { r.clearSave(); r.newGame(1); });
   await game.run(PAST_CARD);
 
   // the options menu opens from the pause menu, and a key chosen there is kept in the browser's storage

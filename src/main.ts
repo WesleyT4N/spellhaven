@@ -5,6 +5,7 @@ import { initAudio } from './engine/audio';
 import { H, setView, view } from './engine/gfx';
 import { endStep, initInput, releaseAll } from './engine/input';
 import { dev, installDevHook } from './dev/hook';
+import { installDevMenus } from './dev/devMenus';
 import { installLab } from './dev/lab';
 import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
@@ -68,8 +69,11 @@ function frame(now: number): void {
   let stepped = false;
   while (owed >= STEP_MS) {
     // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
-    if (!(DEV_TOOLS && dev.manual)) getScene()?.update();
-    endStep();
+    // the Cheats menu's fast-forward takes several steps for each one owed; a key press counts in the first only
+    for (let n = DEV_TOOLS ? dev.speed : 1; n > 0; n--) {
+      if (!(DEV_TOOLS && dev.manual)) getScene()?.update();
+      endStep();
+    }
     owed -= STEP_MS;
     stepped = true;
   }
@@ -96,7 +100,7 @@ async function boot(): Promise<void> {
   await Promise.all([loadImages(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
   inkImages(assetData<InkRule>('ink.json'));
   setScene(new TitleScene());
-  if (DEV_TOOLS) { installDevHook(); installLab(); }
+  if (DEV_TOOLS) { installDevHook(); installLab(); installDevMenus(); }
   canvas.focus();
   last = performance.now();
   requestAnimationFrame(frame);
