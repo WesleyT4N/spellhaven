@@ -509,15 +509,15 @@
     "The town will mend. Next time, then."
   ],
   "garden.seeds": [
-    "The plot is ready, but you have no seeds."
+    "No seeds. The store on the square sells them."
   ],
   "garden.dry": [
-    "The soil is dry. A water spell would help."
+    "The soil is dry. Cast a water spell on it."
   ],
   "garden.growing": [
-    "Watered and growing. Give it time."
+    "Watered for today. It will grow overnight."
   ],
   "garden.full": [
-    "The garden has no room for another plot."
+    "The garden can't hold any more plots."
   ]
 }

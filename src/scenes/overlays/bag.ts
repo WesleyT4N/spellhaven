@@ -68,6 +68,12 @@ export class BagOverlay implements Overlay {
     return this.act && row?.use ? row : null;
   }
 
+  /** A seed can only be put on the hotbar (or taken off): holding it chooses what the garden is sown with. It gets the last button alone. */
+  private seed(): ItemRow | null {
+    const row = bagStacks(this.world)[this.selected]?.row;
+    return this.act && row?.hold === 'sow' ? row : null;
+  }
+
   update(ui: UiInput): 'close' | void {
     if (ui.cancel) return 'close';
     if (this.canCraft()) {
@@ -84,6 +90,8 @@ export class BagOverlay implements Overlay {
       const slot = ui.quick ?? (tapped === 1 || tapped === 2 ? tapped - 1 : null);
       if (slot !== null) { this.act({ kind: 'quick', slot, item: usable.id }); return; }
     }
+    const seed = this.seed();
+    if (seed && this.act && (ui.confirm || ui.bar || (ui.tap && inRect(ui.tap, this.buttons()[3])))) { this.act({ kind: 'bar', item: seed.id }); return; }
     const col = this.selected % BAG_COLS, row = Math.floor(this.selected / BAG_COLS);
     if (ui.left && col > 0) this.selected--;
     if (ui.right && col < BAG_COLS - 1) this.selected++;
@@ -123,6 +131,8 @@ export class BagOverlay implements Overlay {
       const quick = this.world.tower.quick;
       const on = (i: number): boolean => i === 0 || (i === 3 ? this.world.bag.bar.includes(chosen!.row.id) : quick[i - 1] === chosen!.row.id);
       this.buttons().forEach((b, i) => panel(c, on(i) ? 'button_primary' : 'button_secondary', b));
+    } else if (this.seed()) {
+      panel(c, this.world.bag.bar.includes(chosen!.row.id) ? 'button_primary' : 'button_secondary', this.buttons()[3]);
     }
   }
 
@@ -150,6 +160,9 @@ export class BagOverlay implements Overlay {
     if (this.usable()) {
       const names = [chosen.row.consume === 'drink' ? 'Drink' : 'Eat', hintFor('quick0'), hintFor('quick1'), 'Bar'];
       this.buttons().forEach((b, i) => label(c, names[i], b.x + b.w / 2, b.y + 15, { align: 'center', color: 'cream' }));
+    } else if (this.seed()) {
+      const b = this.buttons()[3];
+      label(c, 'Bar', b.x + b.w / 2, b.y + 15, { align: 'center', color: 'cream' });
     }
     if (!chosen.row.keep) label(c, `Sells for ${chosen.row.sell} gold`, side.x + 10, side.y + side.h - 12, { color: 'text_muted' });
   }

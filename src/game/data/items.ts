@@ -51,8 +51,8 @@ export const ITEMS: ItemRow[] = [
   { id: 'potion-blue', about: 'A brewed potion that restores a lot of mana.', name: 'Mana potion', icon: 'icon_potion_blue', buy: null, sell: 20,
     consume: 'drink', use: [{ tag: 'heal', mana: 60 }] },
   // seeds for the garden (data/crops.ts): sown in a plot made with an earth spell
-  { id: 'herb-seed', about: 'A pinch of herb seeds. Wake a patch of grass by your tower with an earth spell, sow them, and water them each day.', name: 'Herb seeds', icon: 'icon_seed_herb', buy: 3, sell: 1, hold: 'sow' },
-  { id: 'shroom-spore', about: 'A twist of paper full of redcap spores. Wake a patch of grass by your tower with an earth spell, sow them, and water them each day.', name: 'Redcap spores', icon: 'icon_seed_shroom', buy: 4, sell: 2, hold: 'sow' },
+  { id: 'herb-seed', about: 'Herb seeds. Sow them in a plot made with an earth spell by your tower. Water daily.', name: 'Herb seeds', icon: 'icon_seed_herb', buy: 3, sell: 1, hold: 'sow' },
+  { id: 'shroom-spore', about: 'Redcap spores. Sow them in a plot made with an earth spell by your tower. Water daily.', name: 'Redcap spores', icon: 'icon_seed_shroom', buy: 4, sell: 2, hold: 'sow' },
   // the three defenses (data/wards.ts, same ids): made on the bag's Craft tab, held on the hotbar and set down in the town
   { id: 'trap', about: 'A rune that bursts into flame under the first monster to step on it. Hold it and set it down in the town.', name: 'Ember trap', icon: 'icon_ward_trap', buy: null, sell: 6, hold: 'place' },
   { id: 'ward', about: 'A crystal that slows every monster near it. Hold it and set it down in the town.', name: 'Frost ward', icon: 'icon_ward_frost', buy: null, sell: 6, hold: 'place' },
