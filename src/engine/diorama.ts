@@ -172,15 +172,21 @@ const FRAG_FINAL = `#version 300 es
 precision highp float;
 in vec2 vUV;
 uniform sampler2D uScene; uniform sampler2D uBlur; uniform sampler2D uBloom; uniform sampler2D uDepth;
-uniform vec2 uNearFar; uniform vec3 uFocus; uniform float uBloomK; uniform float uTime; uniform vec4 uShaft; uniform float uVignette;
+uniform vec2 uNearFar; uniform vec2 uPx; uniform vec4 uInk; uniform vec3 uFocus; uniform float uBloomK; uniform float uTime; uniform vec4 uShaft; uniform float uVignette;
 out vec4 o;
+float depthAt(vec2 uv){
+  float z = texture(uDepth, uv).r * 2.0 - 1.0;
+  return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
+}
 void main(){
-  float z = texture(uDepth, vUV).r * 2.0 - 1.0;
-  float d = 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
+  float d = depthAt(vUV);
+  // ink: a dark line just outside anything that stands clear in front of what is behind it, like the art's outlines
+  float nearest = min(min(depthAt(vUV + vec2(uPx.x, 0.0)), depthAt(vUV - vec2(uPx.x, 0.0))), min(depthAt(vUV + vec2(0.0, uPx.y)), depthAt(vUV - vec2(0.0, uPx.y))));
+  float ink = step(7.0 + d * 0.012, d - nearest);
   float off = d - uFocus.x;
   // sharp around what the camera looks at, soft far behind it and close in front of it
   float coc = clamp((abs(off) - uFocus.y) / (off > 0.0 ? uFocus.z : uFocus.z * 0.7), 0.0, 1.0);
-  vec3 c = mix(texture(uScene, vUV).rgb, texture(uBlur, vUV).rgb, coc);
+  vec3 c = mix(texture(uScene, vUV).rgb * mix(vec3(1.0), uInk.rgb, ink * uInk.a), texture(uBlur, vUV).rgb, coc);
   c += texture(uBloom, vUV).rgb * uBloomK;
   // shafts of light slanting in from the top left
   vec2 p = vec2(vUV.x + (1.0 - vUV.y) * 0.45, vUV.y);
@@ -593,6 +599,8 @@ export class Diorama {
     bind(1, h0.tex); bind(2, q0.tex); bind(3, scene.depth);
     gl.uniform1i(u('uScene'), 0); gl.uniform1i(u('uBlur'), 1); gl.uniform1i(u('uBloom'), 2); gl.uniform1i(u('uDepth'), 3);
     gl.uniform2f(u('uNearFar'), this.near, this.far);
+    gl.uniform2f(u('uPx'), 1 / cam.viewW, 1 / cam.viewH);
+    gl.uniform4f(u('uInk'), 0.16, 0.13, 0.22, 0.85);
     gl.uniform3f(u('uFocus'), this.vp[3] * focus.x + this.vp[11] * focus.y * this.stretch[0] + this.vp[15], look.dofRange, look.dofFall);
     gl.uniform1f(u('uBloomK'), look.bloom); gl.uniform1f(u('uTime'), time);
     gl.uniform4fv(u('uShaft'), look.shaft); gl.uniform1f(u('uVignette'), look.vignette);

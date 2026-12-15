@@ -12,7 +12,7 @@ import { cornerAt } from '../game/area';
 import { skyColour } from './day';
 import { lightAt } from './shadows';
 import { settings } from './settings';
-import type { BuildingShape } from './hdBuildings';
+import type { Model } from './hdModels';
 
 /** The stage and whether it is in use. The player's choice is in the settings; `off` is the link's (#classic); without WebGL2 there is no stage and the game is drawn flat. */
 export const hd = { off: false, stage: null as Diorama | null, canvas: null as HTMLCanvasElement | null, layer: null as Ctx | null, drew: false };
@@ -162,34 +162,18 @@ export class HdView {
   }
 
   /**
-   * A building, folded into a shape from its one picture (hdBuildings.ts): the front wall stands at `footY`, the
-   * roof leans back over the ground behind it, and a strip of the wall goes round each corner as a side wall.
-   * `lit` (0 to 1) lights its windows from inside.
+   * A prop with real depth, as a model (hdModels.ts): flat faces in space, each wearing a piece of the prop's own
+   * sprite. (ox, oy) is where it meets the ground, the middle of its base. `lit` (0 to 1) lights its windows from inside.
    */
-  building(path: string, x: number, y: number, footY: number, s: BuildingShape, lit: number): void {
+  model(path: string, ox: number, oy: number, m: Model, lit: number): void {
     const cell = this.fixedCell(path), d = drawable(path);
     if (!cell || !d) return;
-    const st = this.stage, pad = d.pad, X = Math.round(x), Y = Math.round(y), shadow = this.shadowK > 0 ? { lean: this.lean, reach: this.reach } : undefined;
-    const u0 = cell.u + pad, v0 = cell.v + pad, foot = footY - Y, wallH = foot - s.split, back = Math.min(s.depth, s.split), backH = wallH + s.split - back;
-    // the front wall, with whatever of the picture hangs below the ground line lying on the ground
-    st.card(0, cell.u, v0 + s.split, cell.w, cell.h - pad - s.split, X - pad, Y + s.split, footY);
-    if (shadow) st.shade(0, cell.u, v0 + s.split, cell.w, wallH, X - pad, Y + s.split, footY, this.lean, this.reach, 1);
-    // the roof, from the top of the wall back and up
-    const xl = X - pad, xr = X - pad + cell.w, top = cell.v;
-    st.panel(0, [[xl, footY - back, backH + pad], [xr, footY - back, backH + pad], [xl, footY, wallH], [xr, footY, wallH]],
-      [[cell.u, top], [cell.u + cell.w, top], [cell.u, v0 + s.split], [cell.u + cell.w, v0 + s.split]], { shadow });
-    // the side walls: the wall's own texture folded round the corner, in shade
-    const cx = X + d.width / 2, sideH = s.eave ?? wallH, sideBackH = s.eave ?? backH, vt = v0 + foot - sideH, vb = v0 + foot;
-    for (const dir of [-1, 1]) {
-      const wx = cx + dir * s.halfW, uc = u0 + d.width / 2 + dir * s.halfW, ub = uc - dir * s.side;
-      st.panel(0, [[wx, footY, sideH], [wx, footY - back, sideBackH], [wx, footY, 0], [wx, footY - back, 0]],
-        [[uc, vt], [ub, vt], [uc, vb], [ub, vb]], { glow: -0.3, shadow });
-    }
-    if (lit > 0.02) for (const [wx, wy, ww, wh] of s.windows) {
-      const h1 = foot - wy, h0 = foot - wy - wh, fy = footY + 0.8;
-      st.panel(0, [[X + wx, fy, h1], [X + wx + ww, fy, h1], [X + wx, fy, h0], [X + wx + ww, fy, h0]],
-        [[u0 + wx, v0 + wy], [u0 + wx + ww, v0 + wy], [u0 + wx, v0 + wy + wh], [u0 + wx + ww, v0 + wy + wh]], { glow: 1 + lit });
-      st.glow(X + wx + ww / 2, footY + 3, (h0 + h1) / 2, ww * 0.9, 0.5 * lit, 0.3 * lit, 0.1 * lit);
+    const st = this.stage, u0 = cell.u + d.pad, v0 = cell.v + d.pad, shadow = this.shadowK > 0 ? { lean: this.lean, reach: this.reach } : undefined;
+    for (const f of m.faces) st.panel(0, f.p.map(q => [ox + q[0], oy - q[1], q[2]]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow });
+    if (lit > 0.02) for (const f of m.windows) {
+      st.panel(0, f.p.map(q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: 1 + lit });
+      const a = f.p[0], b = f.p[3];
+      st.glow(ox + (a[0] + b[0]) / 2, oy - a[1] + 3, (a[2] + b[2]) / 2, Math.abs(b[0] - a[0]) * 0.9, 0.5 * lit, 0.3 * lit, 0.1 * lit);
     }
   }
 
