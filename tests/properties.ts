@@ -1074,11 +1074,14 @@ check('the hotbar follows the bag: six slots, no item twice, none that has run o
   fc.tuple(seed, session, fc.array(fc.tuple(fc.constantFrom(...ITEMS.map(i => i.id)), fc.boolean()), { maxLength: 8 })), ([s, steps, gifts]) => {
     const w = newWorld(s);
     steps.forEach((intent, n) => {
-      // now and then something turns up in the pack, and food is put on the bar or taken off
+      // now and then something turns up in the pack, and it is put on the bar or taken off, or put in a slot of its own choosing
       const gift = n % 9 === 0 ? gifts[n / 9] : undefined;
       if (gift) addItem(w.bag, gift[0], 2);
       const staff = holdingStaff(w), spot = Math.floor(n / 9) % BAR_SLOTS;
-      const events = stepWorld(w, { ...intent, ...(gift?.[1] ? { act: { kind: 'bar', item: gift[0] } } : n % 31 === 30 ? { hold: spot } : {}) });
+      const inHand = w.bag.bar[w.bag.held], placing = !!gift && !gift[1];
+      const events = stepWorld(w, { ...intent, ...(gift ? { act: { kind: 'bar', item: gift[0], ...(placing ? { slot: (s + n) % (BAR_SLOTS + 1) } : {}) } } : n % 31 === 30 ? { hold: spot } : {}) });
+      // putting an item in a slot never takes the staff or a defense out of his hand
+      if (placing && inHand && itemRow(inHand)?.hold && countItem(w.bag, inHand) > 0 && !eventsOf(events, 'held').length) assert.equal(w.bag.bar[w.bag.held], inHand, 'his hand stays on what it held');
       const bar = w.bag.bar, on = bar.filter((id): id is string => id !== null);
       assert.equal(bar.length, BAR_SLOTS);
       assert.ok(Number.isInteger(w.bag.held) && w.bag.held >= 0 && w.bag.held < BAR_SLOTS);
