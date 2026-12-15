@@ -26,13 +26,9 @@
   "story.lane": [
     "Here! It's up that path, past the sign. Gran says I can't go any further than this. Come back and tell me what it's like inside!"
   ],
-  "story.fenRune": [
-    "Got something of yours. The last mage left it with me. Night before the tower went dark.",
-    "Rune stone. Earth, she called it. Been sitting in my drawer thirty years. Take it, it's no use to me."
-  ],
   "story.fenWarning": [
     "You been counting the days, mage? Every seventh night, things come out of the wood. That's two nights from now. They'll go for the inn. That's where we'll all be.",
-    "The last mage didn't fight them on her own. She set traps and wards on the roads. You can make them now. Look in your pack. And a new rune woke up for you this morning. Didn't it?",
+    "The last mage didn't fight them on her own. She set traps and wards on the roads. You can make them now. Look in your pack.",
     "Keep them off the inn's door. Hold it till the small hours and they give up and go home."
   ],
   "beat.arrive.goal": [
@@ -94,11 +90,6 @@
   ],
   "beat.board.hint": [],
   "beat.board.touch": [],
-  "beat.fen-rune.goal": [
-    "Old Fen wants a word"
-  ],
-  "beat.fen-rune.hint": [],
-  "beat.fen-rune.touch": [],
   "beat.forest.goal": [
     "Visit the forest, east of town"
   ],

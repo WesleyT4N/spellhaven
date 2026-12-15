@@ -1,9 +1,9 @@
 // Runes: the keys the mage presses to build a spell. Stream A (runes and spells) owns this file. A press adds a
 // rune to the combination held in world.spells; cast looks the combination up in the spell table (data/spells.ts)
 // and either starts the cast or fizzles. This file also keeps what the mage has learned: the spells he has cast
-// (the grimoire), the hints he has been given, and the runes he has unlocked.
+// (the grimoire), the hints he has been given, the runes he has unlocked and how many rune slots he has.
 import { holdingStaff } from './bag';
-import { RUNES, type RuneRow } from './data/runes';
+import { RUNES, SECOND_SLOT, SLOT_XP, START_SLOTS, type RuneRow } from './data/runes';
 import { MAX_RUNES, spellFor, spellRow, type SpellRow } from './data/spells';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
@@ -16,12 +16,18 @@ export const FIZZLE_MANA = 3;
 export const DISCOVERY_XP = 5;
 /** Can the mage press this rune yet? */
 export const runeKnown = (world: World, rune: RuneRow): boolean => !rune.unlock || unlocked(world, rune.unlock);
+/** How many runes one of his spells holds now: one until the second slot is open, then MAX_RUNES. */
+export const runeSlots = (world: World): number => (unlocked(world, SECOND_SLOT) ? MAX_RUNES : START_SLOTS);
 /** Has the mage cast this spell before? */
 export const spellKnown = (world: World, spell: string): boolean => world.spells.known.includes(spell);
 
-/** A rune key was pressed: add it to the combination. Also unlocks any rune whose XP has been reached. */
+/** A rune key was pressed: add it to the combination. Also opens the second rune slot, and unlocks any rune, whose XP has been reached. */
 export function readRunes(world: World, intent: Intent, events: GameEvent[]): void {
   const s = world.spells;
+  if (world.progress.xp >= SLOT_XP && !unlocked(world, SECOND_SLOT)) {
+    grant(world, events, { unlock: SECOND_SLOT });
+    events.push({ type: 'rune-slot-unlocked', slots: runeSlots(world) });
+  }
   for (const rune of RUNES) {
     if (rune.unlock && rune.unlockXp !== undefined && world.progress.xp >= rune.unlockXp && !unlocked(world, rune.unlock)) {
       grant(world, events, { unlock: rune.unlock });
@@ -37,7 +43,7 @@ export function readRunes(world: World, intent: Intent, events: GameEvent[]): vo
   if (!holdingStaff(world)) { events.push({ type: 'no-staff' }); return; }
   if (!runeKnown(world, rune)) { events.push({ type: 'rune-locked', rune: rune.id }); return; }
   // a combination that is full, or has already been cast, starts over with this rune
-  if (s.spent || s.combo.length >= MAX_RUNES) { s.combo = []; s.spent = false; }
+  if (s.spent || s.combo.length >= runeSlots(world)) { s.combo = []; s.spent = false; }
   s.combo.push(rune.id);
   events.push({ type: 'rune-pressed', rune: rune.id, combo: [...s.combo] });
 }

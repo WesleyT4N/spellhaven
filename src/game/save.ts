@@ -48,6 +48,13 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   },
   // 9 to 10: the garden. A game saved before it has no plots yet; the missing slot is filled in as a new world's.
   9: () => {},
+  // 10 to 11: every rune is known from the start and the second rune slot became an unlock. A game saved before
+  // it could always press two runes, so it keeps both slots; the two rune flags mean nothing now and go.
+  10: world => {
+    const progress = isObject(world.progress) ? world.progress : (world.progress = { gold: 0, xp: 0, unlocks: [] });
+    const old = Array.isArray(progress.unlocks) ? progress.unlocks as unknown[] : [];
+    progress.unlocks = [...old.filter(u => u !== 'rune-earth' && u !== 'rune-wind' && u !== 'rune-slot-2'), 'rune-slot-2'];
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

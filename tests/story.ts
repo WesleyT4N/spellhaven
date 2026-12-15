@@ -6,12 +6,11 @@ import { WALKER_FEET } from '../src/game/actors';
 import { canStand, TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
 import { RUNES } from '../src/game/data/runes';
-import { ARRIVE_MINUTES, beatRow, CARDS, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, PATHS, THIRD_RUNE, TOWN_NAMES } from '../src/game/data/story';
+import { ARRIVE_MINUTES, beatRow, CARDS, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, PATHS, TOWN_NAMES } from '../src/game/data/story';
 import { villagerRow } from '../src/game/data/villagers';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
-import { unlocked } from '../src/game/progress';
-import { runeKnown } from '../src/game/runes';
+import { runeKnown, runeSlots } from '../src/game/runes';
 import { loadSave, saveText } from '../src/game/save';
 import { fill, withTown } from '../src/game/script';
 import { cleanName, inIntro, LEAD, leading, objective, townName, wayTo } from '../src/game/story';
@@ -21,7 +20,6 @@ import { newGame, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/
 const actor = (w: World, id: string) => w.areas.town.actors.find(a => a.id === id)!;
 const beats = (events: GameEvent[]): string[] => eventsOf(events, 'story-beat').map(e => e.beat);
 const talks = (events: GameEvent[]): string[] => eventsOf(events, 'talk').map(e => e.villager);
-const rune = (id: string) => RUNES.find(r => r.id === id)!;
 /** Stand just below a villager's day spot, facing them. */
 const SPOT: Record<string, string> = { wick: 'tp 20.1 17.1', tobin: 'tp 7.5 23.1', maren: 'tp 21.3 13', fen: 'tp 25.4 13.8', isolde: 'tp 34.66 10.66' };
 const talkTo = (id: string): string => `${SPOT[id]}; face n; interact; wait 1`;
@@ -79,7 +77,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.ok(!w.story.guided && w.story.named && !inIntro(w));
   assert.equal(townName(w), DEFAULT_TOWN);
   assert.equal(objective(w), null);
-  assert.ok(runeKnown(w, rune('earth')) && !runeKnown(w, rune('wind')), 'it starts with the three runes');
+  assert.ok(RUNES.every(r => runeKnown(w, r)) && runeSlots(w) === 2, 'it starts with the four runes and both slots');
   const events = play(w, `${talkTo('maren')}; ${talkTo('fen')}; name Nowhere; wait 5`);
   assert.deepEqual(beats(events), []);
   assert.ok(!events.some(e => e.type === 'town-named'));
@@ -93,8 +91,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   const w = newGame(3);
   assert.ok(w.story.guided && !w.story.named && inIntro(w));
   assert.deepEqual([w.time.day, w.time.minutes, w.mage.area, w.mage.dir], [1, ARRIVE_MINUTES, 'town', 'north']);
-  assert.ok(runeKnown(w, rune('fire')) && runeKnown(w, rune('water')), 'he arrives with two runes');
-  assert.ok(!runeKnown(w, rune('earth')) && !runeKnown(w, rune('wind')));
+  assert.ok(RUNES.every(r => runeKnown(w, r)) && runeSlots(w) === 1, 'he arrives with all four runes and one slot');
   assert.ok(leading(w, 'maren') && !leading(w, 'wick'));
   assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [PATHS.welcome.points[0].x, PATHS.welcome.points[0].y], 'Maren waits on the south road');
   assert.equal(objective(w)!.goal, beatRow('arrive')!.goal);
@@ -108,9 +105,11 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   const rested = w.mage.y;
   play(w, 'walk s 10');
   assert.ok(w.mage.y > rested, 'then the player has him');
-  // a locked rune stays dark
-  events = play(w, 'rune 3');
-  assert.ok(events.some(e => e.type === 'rune-locked' && e.rune === 'earth'));
+  // every rune is his, in one slot: a second press starts the combination over
+  events = play(w, 'rune 3; rune 4');
+  assert.deepEqual(eventsOf(events, 'rune-pressed').map(e => e.combo), [['earth'], ['wind']]);
+  assert.equal(runeSlots(w), 1);
+  play(w, 'clear');
 
   // Maren welcomes him and the story waits for a name
   events = play(w, 'tp 24.2 24.1; face n; interact; wait 1');
@@ -207,20 +206,16 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   // a save in the middle of the story reads back the same
   assert.deepEqual(loadSave(saveText(w)), w);
 
-  // sleeping ends the arrival; day 2 begins with the board and Old Fen's rune
+  // sleeping ends the arrival; day 2 begins with the board, and nothing more is asked that day
   events = play(w, 'tp 5.8 5.75; face e; sleep; wait 1');
   assert.ok(!inIntro(w));
   assert.deepEqual([w.time.day, w.story.beat], [2, 'board']);
   events = play(w, 'area town; tp 26.7 12.8; face n; interact; wait 1');
-  assert.deepEqual(beats(events), ['fen-rune']);
-  events = play(w, talkTo('fen'));
-  assert.deepEqual([eventsOf(events, 'talk')[0].line, eventsOf(events, 'talk')[0].more], [LINES.fenRune[0], LINES.fenRune.slice(1)]);
-  assert.deepEqual(eventsOf(events, 'rune-unlocked').map(e => e.rune), ['earth']);
-  assert.ok(unlocked(w, THIRD_RUNE) && runeKnown(w, rune('earth')));
-  assert.equal(w.story.beat, '', 'nothing more is asked on day 2');
+  assert.deepEqual(beats(events), ['']);
   assert.equal(objective(w), null);
+  // Old Fen has nothing of the story's to say on day 2
   events = play(w, talkTo('fen'));
-  assert.ok(!eventsOf(events, 'rune-unlocked').length && eventsOf(events, 'talk')[0].line !== LINES.fenRune[0], 'he hands it over once');
+  assert.ok(eventsOf(events, 'talk').length === 1 && !beats(events).length && runeSlots(w) === 1);
 }
 
 // --- the arrival can be walked away from ---------------------------------------------------------------------------
@@ -233,11 +228,9 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.ok(!leading(w, 'maren'));
   assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [villagerRow('maren')!.route[0].x, villagerRow('maren')!.route[0].y]);
   assert.equal(w.story.beat, 'board');
-  // Maren is met like anyone else now, and Old Fen still has the rune whenever the mage comes by
-  let events = play(w, `area town; ${talkTo('maren')}`);
+  // Maren is met like anyone else now
+  const events = play(w, `area town; ${talkTo('maren')}`);
   assert.equal(eventsOf(events, 'talk')[0].line, villagerRow('maren')!.talk.hello);
-  events = play(w, `day 1; wait 1; ${talkTo('fen')}`);
-  assert.deepEqual(eventsOf(events, 'rune-unlocked').map(e => e.rune), ['earth']);
 }
 
 // going on ahead of Wick: the tower is asked for at once, and he goes home
@@ -272,10 +265,10 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.deepEqual(beats(events), ['brew']);
   events = play(w, 'brew healing; wait 1');
   assert.deepEqual(beats(events), ['']);
-  // day 5: Old Fen's warning, then making a defense. The fourth rune and the defenses come with the day
+  // day 5: Old Fen's warning, then making a defense. The defenses come with the day
   events = play(w, 'day 1; wait 1');
   assert.deepEqual(beats(events), ['fen-warning']);
-  assert.ok(events.some(e => e.type === 'defenses-unlocked') && runeKnown(w, rune('wind')) && runeKnown(w, rune('earth')));
+  assert.ok(events.some(e => e.type === 'defenses-unlocked'));
   events = play(w, `area town; ${talkTo('fen')}`);
   assert.deepEqual([eventsOf(events, 'talk')[0].line, eventsOf(events, 'talk')[0].more], [withTown(LINES.fenWarning[0], DEFAULT_TOWN), LINES.fenWarning.slice(1).map(l => withTown(l, DEFAULT_TOWN))], 'he gives his warning, with the town named wherever the script names it');
   assert.deepEqual(beats(events), ['craft']);
@@ -316,7 +309,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   const w = loadSave(JSON.stringify(old))!;
   assert.ok(w, 'a version 7 save still loads');
   assert.equal(w.version, WORLD_VERSION);
-  assert.ok(!w.story.guided && w.story.named && runeKnown(w, rune('earth')));
+  assert.ok(!w.story.guided && w.story.named && runeSlots(w) === 2, 'and keeps the two slots it always had');
   assert.deepEqual(w.story, newWorld(2).story);
 }
 

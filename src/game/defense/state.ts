@@ -16,7 +16,7 @@ export const DEFENSES_UNLOCK = 'defenses';
 
 /** Placeholders, in game minutes, steps, pixels and HP. */
 export const DEFENSE = {
-  /** Decided: the defenses (and the fourth rune) unlock on day 5. */
+  /** Decided: the defenses unlock on day 5. */
   unlockDay: 5,
   /**
    * The inn's bell rings and the villagers walk to the inn (as evening starts); the night begins (as the clock's night does); the monsters

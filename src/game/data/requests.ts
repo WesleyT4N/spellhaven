@@ -69,7 +69,7 @@ const prop = (id: string): Target => ({ kind: 'prop', id });
 const actor = (id: string): Target => ({ kind: 'actor', id });
 const PLOTS = [1, 2, 3, 4, 5, 6].map(n => `plot-${n}`);
 
-/** XP for a finished request. Placeholder: three requests reach the fourth rune by themselves. */
+/** XP for a finished request. Placeholder. */
 const XP = 10;
 
 /** A request as this table writes it: everything but its words, which are the script's. */
