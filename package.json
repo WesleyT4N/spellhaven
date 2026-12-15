@@ -20,6 +20,7 @@
     "hitfx": "python3 scripts/hitfx.py",
     "babble": "python3 scripts/babble.py",
     "whoosh": "python3 scripts/whoosh.py",
+    "irissfx": "python3 scripts/irissfx.py",
     "clink": "python3 scripts/clink.py",
     "attacksfx": "python3 scripts/attacksfx.py",
     "lockart": "python3 scripts/lockart.py",

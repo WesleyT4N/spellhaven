@@ -83,6 +83,8 @@ assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'c', row: 'sh
 assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'i', row: 'bramble-imp', x: 0, y: 0 }]), ['imp-lunge']);
 assert.deepEqual(soundsForEvents([{ type: 'hit-blocked', actor: 'c', tag: 'fire', source: 'mage', x: 0, y: 0 }]), ['shell-block']);
 assert.deepEqual(soundsForEvents([{ type: 'interact', target: { kind: 'tile', tx: 0, ty: 0 }, use: 'board' }]), ['interact']);
+// the circle closing on him as he steps onto an exit has its own sound, and arriving keeps the area's
+assert.deepEqual(soundsForEvents([{ type: 'area-leaving', from: 'town', to: 'forest', x: 0, y: 0 }]), ['iris-close']);
 assert.deepEqual(soundsForEvents([{ type: 'area-changed', from: 'town', to: 'forest' }]), ['area-change']);
 assert.deepEqual(soundsForEvents([{ type: 'granted', reward: { gold: 5, items: [{ item: 'herb', count: 1 }] } }]), ['coin', 'pickup']);
 assert.deepEqual(soundsForEvents([{ type: 'granted', reward: { xp: 5 } }]), []);

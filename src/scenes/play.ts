@@ -68,12 +68,16 @@ import { label } from './ui';
 import { TimberView } from './timberView';
 import { drawFx, fxFromEvents } from './worldFx';
 import { hdFor, HdView, nightOf } from './hdView';
+import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { HINGE, MODELS, modelFor, type V } from './hdModels';
 import { shapeOf } from './shapes';
 import { WINDOWS } from '../game/areas/tower';
 
-/** How many steps the screen takes to come up from black after walking into another area. */
+/** How many steps the screen takes to come up from black after a rest. */
 const FADE_STEPS = 24;
+
+/** How far above his feet the middle of the transition's circle is: about the middle of his body. */
+const IRIS_UP = 15;
 
 /** How much of the screen's height the rune row and the hotbar take at the bottom. */
 const BOTTOM_BARS = 80;
@@ -87,8 +91,10 @@ export class PlayScene implements Scene {
   fx: Fx[] = [];
   /** Pickup notes floating over the world. Looks only, like fx. */
   notes: Note[] = [];
-  /** Steps left of the fade up from black after changing area. */
+  /** Steps left of the fade up from black after a rest. */
   fade = 0;
+  /** Steps left of the circle opening on him after he arrives in another area (iris.ts). */
+  iris = 0;
   /** Lines of text shown at the top of the screen for a moment (a fizzle, a new spell). Not saved either. */
   toasts: Toast[] = [];
   overlays = new OverlayStack();
@@ -162,6 +168,7 @@ export class PlayScene implements Scene {
     if (controls.mute && !this.overlays.top?.capturing?.()) this.sound.toggleMute();
     const canDefend = unlocked(this.world, DEFENSES_UNLOCK);
     this.storyPages();
+    if (this.iris > 0) this.iris--; // the circle goes on opening under a menu or a line of talk
     if (this.overlays.open) {
       const before = this.overlays.count;
       // a menu's own key shuts it, and the requests key opens the log over the board (menus.ts); the rest is the menu's
@@ -178,7 +185,8 @@ export class PlayScene implements Scene {
       return [];
     }
     // a menu key opens its menu (menus.ts); the craft key only once there is something to make
-    if (this.menus.keys(controls, canDefend)) return [];
+    // (not on his way through an exit: the world would drop what the menu asked for)
+    if (this.world.crossing <= 0 && this.menus.keys(controls, canDefend)) return [];
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
     const take = this.takes.shift();
@@ -252,8 +260,8 @@ export class PlayScene implements Scene {
     notesFromEvents(this.notes, events);
     if (events.some(e => e.type === 'mage-woke')) this.fx.length = 0;
     toastsFromEvents(this.toasts, events);
-    // a new area: nothing playing follows him there, and the screen comes up from black
-    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.fade = FADE_STEPS; }
+    // a new area: nothing playing follows him there, and the circle that closed on him opens again
+    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.iris = IRIS_OPEN_STEPS; }
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
     for (const e of eventsOf(events, 'story-card')) if (CARDS[e.card]) this.overlays.push(new StoryCardOverlay(CARDS[e.card], 0.72)); // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
@@ -276,7 +284,7 @@ export class PlayScene implements Scene {
       }
       if (e.type === 'night-ended') this.lastNight = e;
       if (e.type === 'day-ended') {
-        this.fx.length = 0; this.notes.length = 0; this.remains.length = 0; this.fade = 0;
+        this.fx.length = 0; this.notes.length = 0; this.remains.length = 0; this.fade = 0; this.iris = 0;
         // K: the defense night closes a week: the week's page lies under the night's, so it is read after it
         const week = closesWeek(e.day) && (e.reason === 'defended' || e.reason === 'overrun');
         if (week) this.overlays.push(new WeekSummaryOverlay(this.world, weekOf(e.day), e.reason === 'defended'));
@@ -363,7 +371,24 @@ export class PlayScene implements Scene {
       drawClock(c, world);
       drawNightHud(c, world); // I
     }
+    this.drawIris(c);
     this.overlays.draw(c);
+  }
+
+  /** The circle closing on him on his way through an exit, or opening on him after it: black over the world and the HUD around the middle of his body. */
+  private drawIris(c: Ctx): void {
+    const iris = this.irisNow();
+    if (iris) drawIris(c, iris.x, iris.y, iris.r, view.w, H);
+  }
+
+  /** Where the transition's circle is on the screen and how wide, in game pixels, or null when there is none. */
+  private irisNow(): { x: number; y: number; r: number } | null {
+    const world = this.world;
+    if (world.crossing <= 0 && this.iris <= 0) return null;
+    const m = world.mage, cam = this.camera();
+    const at = this.onStage ? this.hdView.spot(m.x, m.y, IRIS_UP) : { x: m.x - cam.x, y: m.y - cam.y - IRIS_UP };
+    const r = irisRadius(world.crossing, this.iris, irisFull(at.x, at.y, view.w, H), this.onStage ? this.hdView.scale : 1);
+    return r === null ? null : { x: Math.round(at.x), y: Math.round(at.y), r };
   }
 
   /** The props of the area he is in, with the piece of furniture he is floating over the square of floor it would be set down on. */
@@ -549,7 +574,13 @@ export class PlayScene implements Scene {
     const at = this.onStage ? this.hdView.at : undefined;
     this.feel.drawText(c, this.camera(), at);
     if (this.overlays.open) this.overlays.drawText(c);
-    else { drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawObjectiveText(c, this.world); drawFloatHints(c, this.world); }
+    else {
+      // the transition's circle covers the HUD, so its words show only inside the circle too
+      const iris = this.irisNow();
+      if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
+      drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawObjectiveText(c, this.world); drawFloatHints(c, this.world);
+      if (iris) c.restore();
+    }
     if (this.showDebug) this.drawDebugText(c);
   }
 

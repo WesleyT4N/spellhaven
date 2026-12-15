@@ -82,6 +82,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'bar-set': out.add('ui-select'); break;
       case 'day-started': out.add('day-start'); break;
       case 'day-ended': if (e.reason === 'slept') out.add('sleep'); else if (e.reason === 'passed-out') out.add('mage-down'); break; // a defense night ends with its own fanfare
+      case 'area-leaving': out.add('iris-close'); break;
       case 'area-changed': out.add('area-change'); break;
       case 'bought': case 'sold': out.add('coin'); break;
       case 'brew-collected': out.add('pickup'); break;

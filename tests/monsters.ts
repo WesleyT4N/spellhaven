@@ -335,7 +335,7 @@ function fireballLands(w: World): GameEvent[] {
 {
   const w = newWorld(2);
   w.monsters.calm = true;
-  play(w, 'tp 45 12; walk e 80');
+  play(w, 'tp 45 12; walk e 100');
   assert.equal(w.mage.area, 'forest');
   const at = { x: 47 * 32 - 8, y: 12 * 32 };
   spawnMonster(w, 'town', 'lantern-shade', 'gatecrasher', at.x, at.y);
