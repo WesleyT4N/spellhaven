@@ -52,6 +52,8 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'barrier-broken') return 'A root barrier has been broken through!';
   if (e.type === 'act-refused' && e.act === 'place') return PLACE_REFUSED[e.reason] ?? null;
   if (e.type === 'act-refused' && e.act === 'lift') return e.reason === 'busy' ? 'The roots will not go back down tonight.' : 'There is no defense beside you.';
+  // the garden: why the interact key did nothing at a plot, or an earth spell made no more of them
+  if (e.type === 'plot-refused') return line(`garden.${e.reason}`);
   return null;
 }
 

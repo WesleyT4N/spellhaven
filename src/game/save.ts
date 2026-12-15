@@ -46,6 +46,8 @@ const UPGRADES: Record<number, (world: Json) => void> = {
     if (Array.isArray(town.actors)) town.actors = (town.actors as unknown[]).filter(a => !lived(a));
     for (const id of Object.keys(brains)) if (id.startsWith('town:')) delete brains[id];
   },
+  // 9 to 10: the garden. A game saved before it has no plots yet; the missing slot is filled in as a new world's.
+  9: () => {},
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

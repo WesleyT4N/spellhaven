@@ -17,6 +17,7 @@
 //   craft            press the craft key (the bag on its Craft tab, from day 5)
 //   ui <what>        one menu input: confirm, cancel, up, down, left, right
 //   tap <x> <y>      tap a point of the screen, in game pixels
+//   drag <x1> <y1> <x2> <y2>   press at one point, move, and let go at another (game pixels): drags an item in the bag screen
 //   touch <x> <y> [steps]   a real finger on the screen at a point (game pixels), held for some steps (1 if not
 //                    given), then lifted. The first one also brings up the touch buttons
 //   press <button> [steps]  the same on a touch button: cast (which is the use button while there is something to use), dodge, lock, clear, rune0 to rune3, pause, bag, grimoire, requests
@@ -44,7 +45,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 
 /** Where the touch stick is pushed for each direction. */
 const STICK: Record<string, [number, number]> = { n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1] };
-const DRIVER_ONLY = ['shot', 'mapshot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'craft', 'ui', 'tap', 'touch', 'press', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title', 'newgame', 'keys'];
+const DRIVER_ONLY = ['shot', 'mapshot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'craft', 'ui', 'tap', 'drag', 'touch', 'press', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title', 'newgame', 'keys'];
 /** "20" is a number, "true" a switch, anything else text. */
 const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
 
@@ -147,7 +148,13 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
         if (!v) throw new Error(`"${line}": "${a}" is not a direction (${Object.keys(STICK).join(', ')})`);
         await page.evaluate(([x, y, n]) => (window as any).spellhaven.finger({ x: 64, y: 320 }, n, { x: 64 + x * 30, y: 320 + y * 30 }), [v[0], v[1], Number(b ?? 1)]);
       } else if (cmd === 'live') await page.evaluate(n => (window as any).spellhaven.live(n), Number(a ?? 1));
-      else if (cmd === 'tap') await page.evaluate(p => (window as any).spellhaven.ui({ tap: p }), { x: Number(a), y: Number(b) });
+      else if (cmd === 'drag') {
+        const [x1, y1, x2, y2] = line.split(/\s+/).slice(1).map(Number);
+        await page.evaluate(([from, to]) => {
+          const r = (window as any).spellhaven, mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+          r.ui({ tap: from, point: from }); r.ui({ point: mid }); r.ui({ point: to }); r.ui({ drop: to });
+        }, [{ x: x1, y: y1 }, { x: x2, y: y2 }]);
+      } else if (cmd === 'tap') await page.evaluate(p => (window as any).spellhaven.ui({ tap: p }), { x: Number(a), y: Number(b) });
     }
     await flush();
     return out;

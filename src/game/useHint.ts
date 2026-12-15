@@ -6,10 +6,11 @@ import { areaOf } from './areas';
 import { ripe } from './bag';
 import { villagerRow } from './data/villagers';
 import { liftable } from './defense';
+import { PLOT_USE, plotAt, plotUse } from './garden';
 import { BED_USE } from './time';
 import { reachTarget, type World } from './world';
 
-export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'lift';
+export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'lift' | 'sow' | 'harvest';
 /** The props that do something when used. A prop marked usable that nothing answers yet (the well) gives no hint. */
 const ANSWERED: readonly string[] = [BED_USE, 'board', 'store', 'bench'];
 
@@ -27,6 +28,10 @@ export function useHint(world: World): UseHint | null {
     const prop = areaOf(m.area).props.find(p => p.id === id);
     if (prop?.plant) return ripe(world, m.area, prop) ? 'gather' : null;
     return ANSWERED.includes(reached.use) ? (reached.use as UseHint) : null;
+  }
+  if (reached?.target.kind === 'tile' && reached.use === PLOT_USE) {
+    const plot = plotAt(world, m.area, reached.target.tx, reached.target.ty), use = plot ? plotUse(world, plot) : null;
+    return use === 'sow' || use === 'harvest' ? use : null;
   }
   // nothing in front of him: a defense beside him is picked up
   return liftable(world) ? 'lift' : null;

@@ -1,5 +1,7 @@
 // The content tables agree with each other and with the assets, so a bad row fails here and not in play.
 import assert from 'node:assert/strict';
+import { CROPS } from '../src/game/data/crops';
+import { PLOT_SPRITES } from '../src/scenes/gardenView';
 import { existsSync, readFileSync } from 'node:fs';
 import { AREAS } from '../src/game/areas';
 import { ITEMS } from '../src/game/data/items';
@@ -92,6 +94,8 @@ for (const v of VILLAGERS) {
   assert.deepEqual(pngSize(`${v.sprite}/walk.png`), [6 * 64, 8 * 64], `${v.id}: walk sheet`);
 }
 for (const v of VILLAGERS) { assert.ok(v.hp > 0 && AREAS[v.area], `${v.id} lives in an area that exists`); }
+for (const c of CROPS) { item(c.seed); item(c.item); c.sprites.forEach(asset); }
+Object.values(PLOT_SPRITES).forEach(asset);
 for (const area of Object.values(AREAS)) {
   for (const s of area.spawns) if (s.monster) assert.ok(MONSTERS.some(m => m.id === s.monster), `spawn ${s.id}: monster "${s.monster}"`);
   for (const p of area.props) {
