@@ -38,7 +38,7 @@ const plant = (id: string, row: string, tx: number, ty: number): Prop =>
 
 beach.props = [
   // the grass along the top, and the way back to town
-  at('sign-town', 'sign', 23.8, 3, 32, 48, 44, { halfW: 4, up: 4, down: 1 }),
+  at('sign-town', 'sign', 23.8, 3, 32, 52, 50, { halfW: 4, up: 4, down: 1 }),
   oak(1, 3, 3.4), oak(2, 12.5, 2.6), oak(3, 17.5, 4), oak(4, 27.5, 3.2), oak(5, 36, 2.8), oak(6, 42, 4.6), oak(7, 7.5, 1.8), oak(8, 31.5, 1.6),
   bush(1, 15, 1.6), bush(2, 25.6, 1.4), bush(3, 39, 1.8), bush(4, 41.6, 9),
   // where the grass gives out

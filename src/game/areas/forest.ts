@@ -55,7 +55,7 @@ for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
 forest.props = [
   ...trees,
   // the way back to town
-  at('sign-town', 'sign', 2.5, 10.4, 32, 48, 44, { halfW: 4, up: 4, down: 1 }),
+  at('sign-town', 'sign', 2.5, 10.4, 32, 52, 50, { halfW: 4, up: 4, down: 1 }),
   // the west glade
   oak('glade-oak', 8, 8.5), stump(1, 13.5, 8), bush(1, 6.5, 15.5), rock(1, 14, 16),
   plant('herb-1', 'herb-patch', 7, 10), plant('herb-2', 'herb-patch', 9.5, 14.5), plant('herb-3', 'herb-patch', 14, 9.5),
