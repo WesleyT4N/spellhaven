@@ -456,12 +456,12 @@ export class PlayScene implements Scene {
     if (model) {
       v.model(path, p.x, p.y, model, night);
       // the light of its windows spills out in front
-      if (night > 0.05 && model.windows.length) v.light(p.x, p.y + 18, 24, 150, 1.2 * night, 0.85 * night, 0.42 * night);
-      return;
+      if (night > 0.05 && model.windows.length > 1) v.light(p.x, p.y + 18, 24, 150, 1.2 * night, 0.85 * night, 0.42 * night);
+    } else {
+      const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
+      const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
+      v.sprite(path, p.x - p.foot.x, p.y - p.foot.y, flatProp ? p.y - p.foot.y - 4 : p.y, { shadow: !flatProp, sway, glow: lit ? 0.5 : 0 });
     }
-    const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
-    const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
-    v.sprite(path, p.x - p.foot.x, p.y - p.foot.y, flatProp ? p.y - p.foot.y - 4 : p.y, { shadow: !flatProp, sway, glow: lit ? 0.5 : 0 });
     const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
     if (/lamp\.png|lantern-lit/.test(path) && night > 0.05) {
       const k = night * flick, top = p.foot.y - 8;
@@ -472,7 +472,7 @@ export class PlayScene implements Scene {
       const k = (0.45 + 0.55 * night) * flick;
       v.light(p.x, p.y + 6, 14, 120, 1.5 * k, 0.75 * k, 0.3 * k);
       v.halo(p.x, p.y + 1, 16, 26, 0.7 * k, 0.32 * k, 0.1 * k);
-    } else if (p.solid && p.solid.halfW >= 60 && night > 0.05) {
+    } else if (!model && p.solid && p.solid.halfW >= 60 && night > 0.05) {
       // a house at night: the light of its windows spills out at the door
       v.light(p.x, p.y + 14, 20, 130, 1.1 * night, 0.8 * night, 0.42 * night);
     }

@@ -1,18 +1,27 @@
 // 3D models for the HD stage (hdView.ts, `model`): the buildings and other props with real depth, built from flat
-// faces. A model has no art of its own. Every face is textured with a piece of the prop's ordinary sprite: the
-// front wall is the sprite's front wall as drawn, and roofs, side walls and chimneys are covered with patches cut
-// from the same picture (a square of roof tiles, a strip of stonework), stretched or laid as tiles. So a model
-// always wears the art in assets/, and redrawing a sprite means re-measuring its rows here.
+// faces. A model has no art of its own: every face wears the prop's ordinary sprite.
+//
+// The models are FITTED TO THE SPRITE'S DRAWN LINES. The stage is set up so that, in the middle of the screen, a
+// point Y pixels back and H pixels up is drawn Y + H rows above its foot. So a corner the sprite draws at pixel
+// (sx, sy) can stand at any depth Y, at height H = footY - sy - Y, and it still lands on its own pixel. Every face
+// the sprite shows is given by such corners (`S` = [sx, sy, Y]): a roof's edges are the roof's edges as drawn, and
+// the picture lies on the shape exactly as it was painted. Depth is the only thing chosen here. Faces the sprite
+// does not show (side walls, the far slope of a roof, what a porch hides) are covered with a clean piece of the
+// same picture: a strip of the front wall carried round the corner with its rows kept level, or a patch of tiles.
 //
 // A point is [X, Y, H]: X pixels right of the prop's foot point, Y pixels BACK from it (away from the viewer) and
-// H pixels up. Texture places are in the sprite's own pixels. All the shapes are Claude's, measured by eye.
+// H pixels up. Texture places are in the sprite's own pixels. All the depths are Claude's, measured by eye.
 
 export type V = [number, number, number];
 export type UV = [number, number];
+/** A corner as the sprite draws it: its pixel (sx, sy), and how far back it stands. */
+export type S = [number, number, number];
+/** How a fitted face differs from the plain picture: darker or lighter, or wearing the picture from `dx`, `dy` pixels away (to cover what something nearer hides). */
+interface Fit { shade?: number; dx?: number; dy?: number }
 /** A piece of the sprite: x, y, width, height. */
 export interface Tex { x: number; y: number; w: number; h: number }
 /** One flat face: corners top left, top right, bottom left, bottom right (a triangle repeats its top), and how bright it is (1 faces the light). */
-export interface Face { p: [V, V, V, V]; uv: [UV, UV, UV, UV]; shade: number }
+export interface Face { p: [V, V, V, V]; uv: [UV, UV, UV, UV]; shade: number; sway?: [number, number, number, number] }
 export interface Model { faces: Face[]; windows: Face[] }
 
 const T = (x: number, y: number, w: number, h: number): Tex => ({ x, y, w, h });
@@ -23,7 +32,7 @@ const span = (a: V, b: V): number => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[
 /** Builds one model. `fx`, `fy` is the sprite's foot point, so a piece of the sprite can be stood up exactly where it is drawn. */
 class Kit {
   readonly m: Model = { faces: [], windows: [] };
-  constructor(private fx: number, private fy: number) {}
+  constructor(readonly fx: number, readonly fy: number) {}
 
   /** A face with a piece of the sprite stretched over it. */
   quad(tl: V, tr: V, bl: V, br: V, t: Tex, shade = 1): this {
@@ -49,15 +58,78 @@ class Kit {
   triOf(top: V, bl: V, br: V, t: Tex, shade = 1): this {
     return this.tri(top, bl, br, [t.x + t.w / 2, t.y], [t.x, t.y + t.h], [t.x + t.w, t.y + t.h], shade);
   }
-  /** Where a point of the sprite stands when its piece of wall is at depth `y`. */
-  at(sx: number, sy: number, y: number): V { return [sx - this.fx, y, this.fy - sy]; }
-  /** A piece of the sprite stood up where it is drawn, as a wall facing the viewer at depth `y`. */
-  front(t: Tex, y = 0, shade = 1): this {
-    return this.quad(this.at(t.x, t.y, y), this.at(t.x + t.w, t.y, y), this.at(t.x, t.y + t.h, y), this.at(t.x + t.w, t.y + t.h, y), t, shade);
+  /** Where a corner of the sprite stands. */
+  P(s: S): V { return [s[0] - this.fx, s[2], this.fy - s[1] - s[2]]; }
+  /** A fitted face: four corners of the sprite, each at its own depth, wearing the picture between them as drawn. */
+  face(tl: S, tr: S, bl: S, br: S, o: Fit = {}): this {
+    const dx = o.dx ?? 0, dy = o.dy ?? 0, uv = (s: S): UV => [s[0] + dx, s[1] + dy];
+    this.m.faces.push({ p: [this.P(tl), this.P(tr), this.P(bl), this.P(br)], uv: [uv(tl), uv(tr), uv(bl), uv(br)], shade: o.shade ?? 1 });
+    return this;
   }
-  /** A window on a front wall at depth `y`: lit from inside at night. */
-  window(t: Tex, y = 0): this {
-    this.m.windows.push({ p: [this.at(t.x, t.y, y), this.at(t.x + t.w, t.y, y), this.at(t.x, t.y + t.h, y), this.at(t.x + t.w, t.y + t.h, y)], uv: [[t.x, t.y], [t.x + t.w, t.y], [t.x, t.y + t.h], [t.x + t.w, t.y + t.h]], shade: 1 });
+  /** A fitted triangle. */
+  fit3(a: S, b: S, c: S, o: Fit = {}): this { return this.face(a, a, b, c, o); }
+  /** An upright piece of the sprite, from (x0, y0) to (x1, y1), standing at depth `y`. */
+  wall(x0: number, y0: number, x1: number, y1: number, y: number, o: Fit = {}): this {
+    return this.face([x0, y0, y], [x1, y0, y], [x0, y1, y], [x1, y1, y], o);
+  }
+  /** A piece of the sprite that leans: its top row stands at depth `yTop`, its bottom row at `yBot` (a roof slope, or with the top further back by its own height, a level top). */
+  slope(x0: number, y0: number, x1: number, y1: number, yTop: number, yBot: number, o: Fit = {}): this {
+    return this.face([x0, y0, yTop], [x1, y0, yTop], [x0, y1, yBot], [x1, y1, yBot], o);
+  }
+  /** A piece of the sprite lying level, its bottom row at depth `yFront`. */
+  flat(x0: number, y0: number, x1: number, y1: number, yFront: number, o: Fit = {}): this {
+    return this.slope(x0, y0, x1, y1, yFront + (y1 - y0), yFront, o);
+  }
+  /** A piece of the sprite lying level at height `h`. */
+  lid(x0: number, y0: number, x1: number, y1: number, h: number, o: Fit = {}): this { return this.flat(x0, y0, x1, y1, this.fy - y1 - h, o); }
+  /** A window: an upright piece at depth `y` that is lit from inside at night. */
+  window(x0: number, y0: number, x1: number, y1: number, y: number): this {
+    const s: S[] = [[x0, y0, y], [x1, y0, y], [x0, y1, y], [x1, y1, y]];
+    this.m.windows.push({ p: s.map(q => this.P(q)) as [V, V, V, V], uv: s.map(q => [q[0], q[1]]) as [UV, UV, UV, UV], shade: 1 });
+    return this;
+  }
+  /**
+   * A wall the sprite does not show, round the corner from one it does: it faces left (dir -1) or right (dir 1) at
+   * the sprite's column `sx`, runs back from depth y0 to y1, and wears the sprite's rows `top` to `bot` kept level
+   * with the front wall, so beams and courses of stone carry on round the corner. Across, it repeats the strip of
+   * columns from `near` (at the corner) to `far`, turned over each time so the joins do not show.
+   */
+  wrap(dir: -1 | 1, sx: number, top: number, bot: number, y0: number, y1: number, near: number, far: number, shade = dir < 0 ? 0.74 : 0.8): this {
+    const x = sx - this.fx, h1 = this.fy - top - y0, h0 = this.fy - bot - y0, w = Math.abs(far - near), n = Math.max(1, Math.round((y1 - y0) / w));
+    for (let i = 0; i < n; i++) {
+      const ya = y0 + (y1 - y0) * i / n, yb = y0 + (y1 - y0) * (i + 1) / n, ua = i % 2 ? far : near, ub = i % 2 ? near : far;
+      const front: [V, V, UV, UV] = [[x, ya, h1], [x, ya, h0], [ua, top], [ua, bot]], back: [V, V, UV, UV] = [[x, yb, h1], [x, yb, h0], [ub, top], [ub, bot]];
+      const [l, r] = dir < 0 ? [back, front] : [front, back];
+      this.m.faces.push({ p: [l[0], r[0], l[1], r[1]], uv: [l[2], r[2], l[3], r[3]], shade });
+    }
+    return this;
+  }
+  /**
+   * A box the sprite shows from the front: its front face as drawn at depth `y`, `deep` pixels of side wall carried
+   * round from the strips just inside its edges, and its top. With `lid` rows given, the sprite draws the top above
+   * the front face and it is laid level as drawn; otherwise the top is the front's top rows laid as tiles.
+   */
+  block(x0: number, y0: number, x1: number, y1: number, y: number, deep: number, lid = 0, strip = Math.min(6, (x1 - x0) / 2), topT?: Tex): this {
+    this.wall(x0, y0 + lid, x1, y1, y).wrap(-1, x0, y0 + lid, y1, y, y + deep, x0 + 1, x0 + 1 + strip).wrap(1, x1, y0 + lid, y1, y, y + deep, x1 - 1, x1 - 1 - strip);
+    if (lid) return this.flat(x0, y0, x1, y0 + lid, y);
+    const h = this.fy - y0 - y, a = x0 - this.fx, b = x1 - this.fx;
+    return this.tiled([a, y + deep, h], [b, y + deep, h], [a, y, h], [b, y, h], topT ?? T(x0 + 1, y0 + 1, x1 - x0 - 2, Math.min(deep, y1 - y0 - 2)), 1.06);
+  }
+  /**
+   * Something round and soft (a tree's crown, a bush, a rock): the piece of the sprite from (x0, y0) to (x1, y1)
+   * swollen toward the viewer like the near half of a ball, `bulge` pixels at its middle, about depth `y`. With
+   * `sway` it moves in the wind, the top most.
+   */
+  puff(x0: number, y0: number, x1: number, y1: number, y: number, bulge: number, n = 5, sway = 0): this {
+    const top = this.fy - y0, at = (i: number, j: number): S => {
+      const u = i / n * 2 - 1, v = j / n * 2 - 1;
+      return [x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * j / n, y - bulge * Math.sqrt(Math.max(0, 1 - u * u - v * v))];
+    };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const s = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)];
+      this.face(s[0], s[1], s[2], s[3]);
+      if (sway) this.m.faces[this.m.faces.length - 1].sway = s.map(q => sway * Math.max(0, this.P(q)[2]) / top) as [number, number, number, number];
+    }
     return this;
   }
   /** A wall facing left (dir -1) or right (dir 1) at `x`, from depth y0 (front) to y1, with the texture's `corner` edge at the front. */
@@ -69,13 +141,6 @@ class Kit {
     const flip = dir < 0 ? T(t.x + t.w, t.y, -t.w, t.h) : t;
     return this.quad(tl, tr, bl, br, flip, shade);
   }
-  /** A box: front face, both sides and top (chimneys, posts, counters). */
-  box(x0: number, x1: number, y0: number, y1: number, h0: number, h1: number, frontT: Tex, sideT: Tex = frontT, topT: Tex = frontT, tile = false): this {
-    const f: [V, V, V, V] = [[x0, y0, h1], [x1, y0, h1], [x0, y0, h0], [x1, y0, h0]];
-    if (tile) this.tiled(...f, frontT); else this.quad(...f, frontT);
-    this.side(-1, x0, y0, y1, h0, h1, sideT, 0.74, tile).side(1, x1, y0, y1, h0, h1, sideT, 0.8, tile);
-    return this.tiled([x0, y1, h1], [x1, y1, h1], [x0, y0, h1], [x1, y0, h1], topT, 1.06);
-  }
   /** A face that wears exactly the piece of the sprite it covers when seen from the front: for curved walls, which are drawn in the round. */
   same(tl: V, tr: V, bl: V, br: V, shade = 1): this {
     const uv = (q: V): UV => [this.fx + q[0], this.fy - q[1] - q[2]];
@@ -83,8 +148,8 @@ class Kit {
     return this;
   }
   /** The half of a round wall that faces the viewer: an oval `rx` wide and `ry` deep about depth `cy`, from height h0 to h1, in `n` flat pieces. */
-  drum(rx: number, ry: number, cy: number, h0: number, h1: number, n = 10): this {
-    const at = (i: number, h: number): V => { const a = Math.PI * i / n; return [-rx * Math.cos(a), cy - ry * Math.sin(a), h]; };
+  drum(rx: number, ry: number, cy: number, h0: number, h1: number, n = 10, cx = 0): this {
+    const at = (i: number, h: number): V => { const a = Math.PI * i / n; return [cx - rx * Math.cos(a), cy - ry * Math.sin(a), h]; };
     for (let i = 0; i < n; i++) this.same(at(i, h1), at(i + 1, h1), at(i, h0), at(i + 1, h0));
     return this;
   }
@@ -100,68 +165,105 @@ class Kit {
   level(x0: number, x1: number, y0: number, y1: number, h: number): this {
     return this.same([x0, y1, h], [x1, y1, h], [x0, y0, h], [x1, y0, h]);
   }
+}
 
-  /** A roof whose ridge runs left to right: a slope toward the viewer and one away. */
-  roofAcross(x0: number, x1: number, yFront: number, yBack: number, eave: number, ridgeY: number, ridgeH: number, t: Tex, scale = 1): this {
-    this.tiled([x0, ridgeY, ridgeH], [x1, ridgeY, ridgeH], [x0, yFront, eave], [x1, yFront, eave], t, 1, scale);
-    return this.tiled([x1, ridgeY, ridgeH], [x0, ridgeY, ridgeH], [x1, yBack, eave], [x0, yBack, eave], t, 0.68, scale);
-  }
-  /** A roof whose ridge runs front to back: a slope to the left and one to the right. */
-  roofAlong(x0: number, x1: number, yFront: number, yBack: number, eave: number, ridgeX: number, ridgeH: number, t: Tex, scale = 1, backRidgeY = yBack): this {
-    this.tiled([ridgeX, backRidgeY, ridgeH], [ridgeX, yFront, ridgeH], [x0, yBack, eave], [x0, yFront, eave], t, 0.9, scale);
-    return this.tiled([ridgeX, yFront, ridgeH], [ridgeX, backRidgeY, ridgeH], [x1, yFront, eave], [x1, yBack, eave], t, 0.78, scale);
-  }
+/** A long roof whose ridge runs left to right, with the roof of a gabled bay running out of its middle toward the viewer. Rows and columns are the sprite's. */
+interface Cross {
+  x0: number; x1: number;            // the roof's left and right edges
+  cap: number; top: number;          // the ridge cap's top row, and the row where the slope starts under it
+  eave: number;                      // the row of the front eave
+  ridgeY: number; eaveY: number; back: number; // how far back the ridge, the front eave and the far eave stand
+  l: number; r: number;              // the bay's roof, left and right edges
+  capL: number; capR: number;        // its ridge cap
+  meet: number; bayEave: number;     // the rows where its ridge and its eaves run into the long roof
+  cl: number; cr: number; cRow: number; bRow: number; frontY: number; // its front edge: the eave ends (cl, cRow) and (cr, cRow), the ridge end at bRow, at depth frontY
+  patch: Tex;                        // tiles for the far slope
+}
+function crossRoof(k: Kit, c: Cross): void {
+  const yAt = (row: number): number => c.ridgeY + (c.eaveY - c.ridgeY) * (row - c.top) / (c.eave - c.top);
+  const bot = c.eave + 1, yb = yAt(bot), A = yAt(c.meet), D = yAt(c.bayEave), f = c.frontY;
+  // the long slope as drawn: either side of the bay, above it, and the two corners beside its ridge
+  k.slope(c.x0, c.top, c.l, bot, c.ridgeY, yb).slope(c.r, c.top, c.x1, bot, c.ridgeY, yb).slope(c.l, c.top, c.r, c.meet, c.ridgeY, A);
+  k.fit3([c.capL, c.meet, A], [c.l, c.meet, A], [c.l, c.bayEave, D]).fit3([c.capR, c.meet, A], [c.r, c.meet, A], [c.r, c.bayEave, D]);
+  // the bay's roof: two slopes and the ridge cap between them, from the long roof out to the bay's front
+  k.face([c.l, c.bayEave, D], [c.capL, c.meet, A], [c.cl, c.cRow, f], [c.capL, c.bRow, f]);
+  k.face([c.capL, c.meet, A], [c.capR, c.meet, A], [c.capL, c.bRow, f], [c.capR, c.bRow, f]);
+  k.face([c.capR, c.meet, A], [c.r, c.bayEave, D], [c.capR, c.bRow, f], [c.cr, c.cRow, f]);
+  // the ridge cap, standing along the ridge, and the far slope
+  k.wall(c.x0, c.cap, c.x1, c.top, c.ridgeY);
+  const a = c.x0 - k.fx, b = c.x1 - k.fx, rh = k.fy - c.top - c.ridgeY, eh = k.fy - c.eave - c.eaveY;
+  k.tiled([b, c.ridgeY, rh], [a, c.ridgeY, rh], [b, c.back, eh], [a, c.back, eh], c.patch, 0.68);
 }
 
 function inn(): Model {
-  const k = new Kit(109, 196), tiles = T(14, 48, 48, 44), plaster = T(65, 150, 6, 12), D = 72, W = 91, RY = 34, RH = 135;
-  // the walls: the sprite's own front, with the porch and its gable standing a little forward of it
-  k.front(T(8, 105, 64, 91)).front(T(148, 105, 63, 91)).tiled([-37, 0, W], [39, 0, W], [-37, 0, 40], [39, 0, 40], plaster);
-  k.front(T(72, 148, 76, 48), -6).tri(k.at(110, 68, -6), k.at(72, 148, -6), k.at(148, 148, -6), [110, 68], [72, 148], [148, 148]);
-  k.side(-1, -37, -6, 0, 0, 48, T(72, 150, 8, 46)).side(1, 39, -6, 0, 0, 48, T(140, 150, 8, 46));
-  k.side(-1, -101, 0, D, 0, W, T(8, 105, 62, 91)).side(1, 102, 0, D, 0, W, T(149, 105, 62, 91));
-  k.triOf([-101, RY, RH], [-101, D, W], [-101, 0, W], plaster, 0.76).triOf([102, RY, RH], [102, 0, W], [102, D, W], plaster, 0.8);
-  // the roofs: the long one across, and the gable's own running back into it
-  k.roofAcross(-110, 111, -5, D + 5, 86, RY, RH, tiles);
-  k.roofAlong(-39, 41, -8, 0, 48, 1, 128, tiles, 1, 30);
-  k.box(-89, -67, 40, 54, 120, 158, T(20, 5, 22, 32), T(21, 20, 14, 16), T(21, 22, 12, 10));
-  k.box(67, 91, 40, 54, 120, 160, T(176, 3, 24, 34), T(178, 20, 14, 16), T(178, 22, 12, 10));
-  for (const w of [T(30, 109, 32, 20), T(159, 109, 32, 20), T(32, 147, 32, 20), T(155, 147, 32, 20)]) k.window(w);
+  const k = new Kit(109, 196), D = 72, plaster = T(152, 118, 4, 10);
+  // the walls as drawn, and the bay with the door standing out from them
+  k.wall(8, 98, 72, 192, 4).wall(148, 98, 211, 192, 4);
+  k.face([108, 113, -2], [112, 113, -2], [71, 150, -2], [148, 150, -2]).wall(71, 150, 149, 198, -2);
+  k.wrap(-1, 72, 150, 198, -2, 4, 73, 78).wrap(1, 148, 150, 198, -2, 4, 147, 142);
+  k.triOf([-38, 4, 91], [-38, 4, 48], [-38, -2, 48], plaster, 0.76).triOf([39, 4, 91], [39, -2, 48], [39, 4, 48], plaster, 0.8);
+  // the end walls, with the front's beams and stone base carried round, and their gables
+  k.wrap(-1, 8, 106, 192, 4, D, 9, 21).wrap(1, 211, 106, 192, 4, D, 210, 198);
+  k.triOf([-101, 36, 117], [-101, D, 86], [-101, 4, 86], plaster, 0.76).triOf([102, 36, 117], [102, 4, 86], [102, D, 86], plaster, 0.8);
+  crossRoof(k, { x0: 1, x1: 219, cap: 38, top: 43, eave: 105, ridgeY: 36, eaveY: 0, back: D, l: 71, r: 148, capL: 108, capR: 112, meet: 70, bayEave: 104,
+    cl: 71, cr: 148, cRow: 150, bRow: 113, frontY: -2, patch: T(14, 48, 48, 44) });
+  // the chimneys behind the ridge: brick, a stone cap with its top as drawn, and the pots standing on it
+  k.block(22, 27, 40, 46, 37, 10).block(19, 12, 42, 26, 36, 10, 8).wall(23, 3, 29, 19, 41).wall(32, 5, 38, 19, 41);
+  k.block(179, 27, 198, 46, 37, 10).block(176, 13, 200, 26, 36, 10, 7).wall(181, 5, 188, 19, 41).wall(190, 1, 198, 19, 41);
+  k.window(33, 110, 60, 130, 4).window(37, 150, 66, 170, 4).window(160, 110, 188, 130, 4).window(157, 150, 186, 170, 4);
+  k.window(84, 157, 90, 168, -2).window(129, 157, 135, 168, -2).window(106, 124, 115, 137, -2);
   return k.m;
 }
 
 function cottage(): Model {
-  const k = new Kit(86, 177), thatch = T(10, 36, 30, 56), plaster = T(56, 140, 5, 14), D = 62, W = 62, RY = 30, RH = 140;
-  k.front(T(10, 115, 40, 62)).front(T(120, 115, 45, 62)).tiled([-36, 0, W], [34, 0, W], [-36, 0, 40], [34, 0, 40], plaster);
-  k.front(T(50, 130, 70, 47), -6).tri(k.at(85, 43, -6), k.at(42, 130, -6), k.at(128, 130, -6), [85, 43], [42, 130], [128, 130]);
-  k.side(-1, -36, -6, 0, 0, 47, T(50, 132, 6, 45)).side(1, 34, -6, 0, 0, 47, T(114, 132, 6, 45));
-  k.side(-1, -76, 0, D, 0, W, T(10, 115, 40, 62)).side(1, 79, 0, D, 0, W, T(125, 115, 40, 62));
-  k.triOf([-76, RY, RH], [-76, D, W], [-76, 0, W], plaster, 0.76).triOf([79, RY, RH], [79, 0, W], [79, D, W], plaster, 0.8);
-  k.roofAcross(-84, 86, -6, D + 5, 56, RY, RH, thatch);
-  k.roofAlong(-44, 42, -8, 0, 47, -1, 134, thatch, 1, 27);
-  k.box(67, 84, 36, 50, 112, 168, T(153, 2, 17, 46), T(154, 14, 12, 20), T(154, 16, 10, 8));
-  k.window(T(27, 121, 17, 21)).window(T(75, 100, 24, 21), -6).window(T(129, 121, 18, 21));
+  const k = new Kit(86, 177), D = 61, plaster = T(152, 122, 6, 12);
+  k.wall(8, 106, 50, 173, 5).wall(122, 106, 166, 173, 5);
+  k.face([79, 86, -1], [92, 86, -1], [52, 133, -1], [119, 133, -1]).wall(49, 133, 123, 179, -1);
+  k.wrap(-1, 50, 133, 179, -1, 5, 51, 57).wrap(1, 122, 133, 179, -1, 5, 121, 115);
+  k.triOf([-36, 5, 64], [-36, 5, 45], [-36, -1, 45], plaster, 0.76).triOf([36, 5, 64], [36, -1, 45], [36, 5, 45], plaster, 0.8);
+  k.wrap(-1, 8, 115, 173, 5, D, 9, 23).wrap(1, 165, 115, 173, 5, D, 164, 150);
+  k.triOf([-78, 33, 115], [-78, D, 57], [-78, 5, 57], plaster, 0.76).triOf([79, 33, 115], [79, 5, 57], [79, D, 57], plaster, 0.8);
+  crossRoof(k, { x0: 1, x1: 173, cap: 20, top: 29, eave: 113, ridgeY: 33, eaveY: 1, back: D + 4, l: 47, r: 124, capL: 79, capR: 92, meet: 45, bayEave: 112,
+    cl: 52, cr: 119, cRow: 133, bRow: 86, frontY: -1, patch: T(10, 50, 30, 50) });
+  // the chimney at the east end, standing in the front slope
+  k.block(153, 18, 173, 58, 27, 12).block(152, 2, 173, 18, 26, 14);
+  k.window(31, 124, 45, 142, 5).window(77, 102, 95, 122, -1).window(131, 124, 147, 142, 5);
   return k.m;
 }
 
+/**
+ * A house whose gable faces the viewer: the whole front as drawn, standing at depth `y`, and the two slopes of the
+ * roof running back from the line the sprite draws along its front edge (from the ridge end at (mid, apex) down to
+ * (0, foot)), each one flat. `backTop` is the row of the ridge's far end. Returns how far back a point of the east
+ * slope stands, for what is built on it.
+ */
+function gableFront(k: Kit, w: number, apex: number, foot: number, y: number, backTop: number): (sx: number, sy: number) => number {
+  const mid = w / 2, a = (foot - apex) / mid, back = y + apex - backTop, depth = (sx: number, sy: number): number => back + backTop - sy + a * Math.abs(mid - sx);
+  k.fit3([mid, apex, y], [0, foot, y], [w, foot, y]).wall(0, foot, w, k.fy + 4, y);
+  const far = foot - (apex - backTop) - 0.5; // the row of the eave's far end, on the same flat slope
+  k.face([mid, backTop, back], [mid, apex, y], [0, far, depth(0, far)], [0, foot, y]);
+  k.face([mid, apex, y], [mid, backTop, back], [w, foot, y], [w, far, depth(w, far)]);
+  return depth;
+}
+
 function smithy(): Model {
-  const k = new Kit(111, 225), slate = T(18, 95, 24, 24), stone = T(15, 160, 28, 60), D = 76, E = 70;
-  // the gable faces the viewer: the sprite's whole front, as one wall with a pointed top
-  k.front(T(13, 155, 198, 70)).tri(k.at(112, 62, 0), k.at(13, 155, 0), k.at(211, 155, 0), [112, 62], [13, 155], [211, 155]);
-  k.side(-1, -98, 0, D, 0, E, stone, 0.74, true).side(1, 100, 0, D, 0, E, stone, 0.8, true);
-  k.roofAlong(-109, 111, -8, D + 4, 64, 1, 164, slate);
-  k.box(40, 68, 34, 52, 100, 176, T(151, 2, 28, 58), T(153, 20, 20, 30), T(153, 24, 16, 10));
-  k.window(T(100, 90, 24, 34));
+  const k = new Kit(111, 225), on = gableFront(k, 224, 68, 158.5, 3, 0);
+  // the side walls: the front's stonework carried round, up to the beam under the eave
+  k.wrap(-1, 13, 148, 222, 3, 72, 20, 52).wrap(1, 211, 148, 222, 3, 72, 204, 172);
+  // the round chimney stands in the east slope: clean slates where the sprite paints it on the roof, then the chimney itself
+  k.face([150, 27, on(150, 27) - 0.4], [181, 49, on(181, 49) - 0.4], [150, 64, on(150, 64) - 0.4], [181, 64, on(181, 64) - 0.4], { dx: -31 });
+  k.drum(14.5, 5, 55, 104, 167, 8, 54.5).level(40, 69, 50, 60, 167);
+  k.window(101, 96, 123, 126, 2.6);
   return k.m;
 }
 
 function farmhouse(): Model {
-  const k = new Kit(99, 198), shingle = T(37, 64, 16, 32), planks = T(14, 140, 16, 50), D = 66, E = 65;
-  k.front(T(12, 133, 175, 65)).tri(k.at(99, 58, 0), k.at(12, 133, 0), k.at(187, 133, 0), [99, 58], [12, 133], [187, 133]);
-  k.side(-1, -87, 0, D, 0, E, planks, 0.74, true).side(1, 88, 0, D, 0, E, planks, 0.8, true);
-  k.roofAlong(-101, 101, -8, D + 4, 58, 0, 142, shingle);
-  k.box(70, 84, 22, 32, 96, 150, T(168, 44, 15, 56), T(170, 60, 10, 30), T(170, 44, 10, 6));
-  k.window(T(88, 95, 24, 20)).window(T(32, 154, 23, 21)).window(T(144, 154, 23, 21));
+  const k = new Kit(99, 198), on = gableFront(k, 199, 62, 147, 2, 0);
+  k.wrap(-1, 12, 137, 198, 2, 63, 13, 29).wrap(1, 187, 137, 198, 2, 63, 186, 170);
+  // the stove pipe in the east slope
+  k.face([167, 58, on(167, 58) - 0.4], [183, 71, on(183, 71) - 0.4], [167, 104, on(167, 104) - 0.4], [183, 104, on(183, 104) - 0.4], { dx: -20 });
+  k.drum(7.5, 3, 31, 64, 123, 6, 76).level(68, 84, 28, 34, 123);
+  k.window(91, 99, 108, 113, 1.6).window(34, 157, 53, 175, 1.6).window(147, 157, 166, 175, 1.6);
   return k.m;
 }
 
@@ -170,41 +272,91 @@ function tower(): Model {
   // a round shaft, a wider ring of battlements on top of it and a pointed roof, each wearing the sprite as drawn
   k.drum(70, 27, 27, 0, 182, 14).drum(82, 31, 27, 178, 224, 14).cone(64, 24, 27, 214, 312, T(60, 60, 30, 30), 12);
   k.quad([-25, 0, 0.5], [25, 0, 0.5], [-25, -12, 0.5], [25, -12, 0.5], T(60, 334, 50, 12));
-  k.window(T(79, 183, 14, 22), -0.5).window(T(79, 229, 14, 24), -0.5);
+  k.window(79, 183, 93, 205, -0.5).window(79, 229, 93, 253, -0.5);
   return k.m;
 }
 
 function well(): Model {
-  const k = new Kit(26, 62);
-  // the stone ring, its top as drawn, the posts and bucket standing in the middle, and a small roof over them
-  k.drum(26, 11, 8, 0, 18, 10).level(-26, 26, -3, 19, 18);
-  k.front(T(0, 18, 52, 26), 8);
-  k.roofAcross(-21, 21, -2, 18, 47, 8, 59, T(10, 3, 30, 12), 0.5);
+  const k = new Kit(26, 62), H = 12;
+  // the stone ring and its top as drawn; where the sprite paints the bucket and posts across the top, clean dark water and stone instead
+  k.drum(26, 15, 13, 0, H, 12).lid(0, 22, 52, 52, H);
+  k.tiled([-8, 26, H + 0.2], [8, 26, H + 0.2], [-8, 6, H + 0.2], [8, 6, H + 0.2], T(14, 33, 4, 8));
+  k.lid(9, 26, 13, 40, H + 0.2, { dx: -4 }).lid(39, 26, 43, 40, H + 0.2, { dx: 4 });
+  // the posts, the bar and the bucket stand in the middle, under a small roof
+  k.wall(9, 17, 13, 41, 13).wall(39, 17, 43, 41, 13).wall(13, 20, 39, 26, 13).wall(19, 25, 33, 44, 13);
+  k.quad([-17, 13, 40], [-13, 13, 40], [-17, 13, 30], [-13, 13, 30], T(10, 20, 3, 8)).quad([13, 13, 40], [17, 13, 40], [13, 13, 30], [17, 13, 30], T(40, 20, 3, 8));
+  k.slope(5, 1, 47, 19, 17, 8).tiled([21, 17, 44], [-21, 17, 44], [21, 25, 35], [-21, 25, 35], T(21, 3, 9, 13), 0.68);
   return k.m;
 }
 
 function stall(): Model {
-  const k = new Kit(49, 92), dark = T(40, 38, 10, 4), wood = T(12, 62, 70, 4);
-  k.tiled([-39, 20, 60], [37, 20, 60], [-39, 20, 0], [37, 20, 0], dark, 0.9);                       // the back, in shadow
-  k.front(T(0, 66, 98, 26), -2).quad([-39, 14, 26], [37, 14, 26], [-39, -2, 26], [37, -2, 26], wood, 1.05); // the counter and its top
-  k.side(-1, -39, -2, 14, 0, 26, T(12, 68, 10, 24)).side(1, 37, -2, 14, 0, 26, T(74, 68, 10, 24));
-  k.front(T(12, 40, 70, 26), 7);                                                                  // what stands on it
-  k.front(T(8, 30, 6, 36), -2).front(T(84, 30, 6, 36), -2);                                        // the front posts
-  k.side(-1, -41, -2, 20, 26, 62, T(8, 30, 6, 36)).side(1, 41, -2, 20, 26, 62, T(84, 30, 6, 36));
-  // the awning slopes down toward the viewer, with its scalloped edge hanging from the front
-  k.quad([-44, 20, 72], [44, 20, 72], [-44, -7, 62], [44, -7, 62], T(5, 4, 88, 22));
-  k.front(T(5, 26, 88, 10), -7);
+  const k = new Kit(49, 92);
+  k.tiled([-39, 8, 62], [41, 8, 62], [-39, 8, 0], [41, 8, 0], T(34, 38, 10, 4), 0.9);        // the back, in shadow
+  // the counter: its front and top as drawn, its ends carried round, and the goods standing on it
+  k.wall(10, 72, 90, 94, -2).flat(10, 66, 90, 72, -2).tiled([-39, 8, 22], [41, 8, 22], [-39, 4, 22], [41, 4, 22], T(20, 67, 40, 4));
+  k.wrap(-1, 10, 72, 94, -2, 8, 11, 19).wrap(1, 90, 72, 94, -2, 8, 89, 81);
+  k.wall(18, 43, 82, 67, 3);
+  // the posts, and the awning: a back bar, the cloth sloping down toward the viewer, and its scalloped edge hanging
+  k.wall(9, 30, 18, 72, -2).wall(82, 30, 91, 72, -2).wrap(-1, 10, 30, 72, -2, 1, 11, 14).wrap(1, 90, 30, 72, -2, 1, 89, 86);
+  k.wall(2, 1, 96, 13, 4).slope(6, 12, 92, 28, 4, -6).wall(5, 28, 93, 37, -6);
+  // the crate of bread and the jar on the ground in front
+  k.wall(0, 69, 33, 96, -4).wall(80, 74, 98, 96, -4);
   return k.m;
 }
 
 function forge(): Model {
-  const k = new Kit(33.5, 72), stone = T(11, 30, 10, 30);
-  k.box(-26, 27, -2, 24, 0, 8, T(8, 62, 52, 10), T(9, 63, 12, 8), T(10, 62, 14, 4));
-  k.box(-24, 25, 0, 22, 8, 44, T(10, 28, 48, 36), stone, T(12, 28, 12, 6));
-  k.box(-16, 19, 3, 19, 44, 68, T(17, 5, 35, 23), T(19, 8, 12, 18), T(20, 5, 12, 5));
+  const k = new Kit(33.5, 72);
+  // a stone base, the body with its arch, and the brick chimney in three steps
+  k.block(9, 64, 59, 74, -2, 24, 0, 6, T(10, 65, 48, 4)).block(10, 30, 57, 64, 0, 20, 0, 6, T(12, 31, 44, 5));
+  k.block(15, 22, 52, 30, 4, 12, 0, 4, T(22, 23, 24, 6)).block(19, 12, 48, 22, 4, 12).block(17, 5, 49, 12, 3, 14, 0, 4, T(20, 6, 26, 5));
   return k.m;
 }
-function forgeHot(): Model { const m = forge(); return { faces: m.faces, windows: [{ p: [[-14, -0.5, 36], [14, -0.5, 36], [-14, -0.5, 10], [14, -0.5, 10]], uv: [[19, 36], [47, 36], [19, 62], [47, 62]], shade: 1 }] }; }
+function forgeHot(): Model { const k = new Kit(33.5, 72); k.window(19, 38, 50, 63, -0.5); return { faces: forge().faces, windows: k.m.windows }; }
+
+function hearth(): Model {
+  const k = new Kit(28, 54), H = 5;
+  // a low ring of stones with its top as drawn, the fire standing in the middle and the pot hanging over it
+  k.drum(27.5, 20, 17, 0, H, 12).lid(0, 12, 56, 52, H);
+  k.wall(20, 21, 36, 40, 14).wall(17, 0, 39, 31, 17);
+  return k.m;
+}
+
+function board(): Model {
+  const k = new Kit(22, 48);
+  // the posts and the notices as drawn, under a little roof with two slopes
+  k.wall(0, 11, 44, 50, 0).slope(0, 0, 44, 11, 3, -4).tiled([22, 3, 45], [-22, 3, 45], [22, 9, 40], [-22, 9, 40], T(4, 2, 36, 8), 0.68);
+  return k.m;
+}
+
+function barrel(): Model {
+  const k = new Kit(9, 24);
+  k.drum(8.5, 2.5, 1.5, 0, 19, 8).lid(0, 1, 18, 6, 19);
+  return k.m;
+}
+
+function hay(): Model {
+  const k = new Kit(17, 31), R = 16.5, n = 9, straw = T(11, 5, 12, 4);
+  // a round bale lying end on: its face as drawn, and its body running back behind it
+  k.wall(0, 0, 35, 35, -2);
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI * (-0.15 + 1.3 * i / n), b = Math.PI * (-0.15 + 1.3 * (i + 1) / n), p = (t: number, y: number): V => [0.5 + R * Math.cos(t), y, R + R * Math.sin(t)];
+    k.quad(p(b, 10), p(a, 10), p(b, -2), p(a, -2), straw, 0.7 + 0.3 * Math.sin((a + b) / 2));
+  }
+  return k.m;
+}
+
+function fence(): Model {
+  const k = new Kit(30, 25);
+  // the pickets as drawn, with the two end posts standing a little forward of them
+  k.wall(7, 0, 53, 27, 1).wall(0, 0, 7, 27, -1).wall(53, 0, 60, 27, -1);
+  k.wrap(-1, 1, 2, 26, -1, 3, 2, 5).wrap(1, 59, 2, 26, -1, 3, 58, 55).wrap(1, 7, 2, 26, -1, 1, 6, 4).wrap(-1, 53, 2, 26, -1, 1, 54, 56);
+  return k.m;
+}
+
+function oak(): Model { const k = new Kit(32, 74); k.wall(20, 46, 46, 80, -4).puff(2, 1, 62, 53, -4, 15, 6, 1.3); return k.m; }
+function pine(): Model { const k = new Kit(32, 90); k.wall(22, 76, 42, 95, -3).puff(6, 0, 58, 84, -3, 12, 6, 1.3); return k.m; }
+function bush(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 8, 4, 0.6); return k.m; }
+function rock(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 6, 4); return k.m; }
 
 /** The models, by the sprite they are made from. A prop whose sprite is not here stands as a flat card. */
 export const MODELS: Readonly<Record<string, Model>> = {
@@ -217,4 +369,14 @@ export const MODELS: Readonly<Record<string, Model>> = {
   'props/stall.png': stall(),
   'props/forge.png': forge(),
   'props/forge-hot.png': forgeHot(),
+  'props/hearth.png': hearth(),
+  'props/hearth-cold.png': hearth(),
+  'props/board.png': board(),
+  'props/barrel.png': barrel(),
+  'props/hay.png': hay(),
+  'props/fence.png': fence(),
+  'props/tree.png': oak(),
+  'props/pine.png': pine(),
+  'props/bush.png': bush(),
+  'props/rock.png': rock(),
 };

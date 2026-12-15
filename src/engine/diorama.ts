@@ -467,8 +467,8 @@ export class Diorama {
    * right), each [x, y, h] with its [u, v]. Walls and roofs are made of these. `glow` is as for a card; below 0
    * darkens it (a wall turned from the light), above 1 lights it like a window. With `shadow` it throws one.
    */
-  panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: { lean: number; reach: number } } = {}): void {
-    this.quadTo(this.cards, p, uv, atlas, [0, 0, 0, 0], o.glow ?? 0, 0);
+  panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: { lean: number; reach: number }; sway?: number[] } = {}): void {
+    this.quadTo(this.cards, p, uv, atlas, o.sway ?? [0, 0, 0, 0], o.glow ?? 0, 0);
     const s = o.shadow;
     if (s) this.quadTo(this.shadows, p.map(q => [q[0] + q[2] * s.lean, q[1] + q[2] * s.reach, 0]), uv, atlas, [0, 0, 0, 0], 0, 1);
   }
