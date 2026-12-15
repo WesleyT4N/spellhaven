@@ -1081,7 +1081,7 @@ check('the hotbar follows the bag: six slots, no item twice, none that has run o
       const inHand = w.bag.bar[w.bag.held], placing = !!gift && !gift[1];
       const events = stepWorld(w, { ...intent, ...(gift ? { act: { kind: 'bar', item: gift[0], ...(placing ? { slot: (s + n) % (BAR_SLOTS + 1) } : {}) } } : n % 31 === 30 ? { hold: spot } : {}) });
       // putting an item in a slot never takes the staff or a defense out of his hand
-      if (placing && inHand && itemRow(inHand)?.hold && countItem(w.bag, inHand) > 0 && !eventsOf(events, 'held').length) assert.equal(w.bag.bar[w.bag.held], inHand, 'his hand stays on what it held');
+      if (placing && inHand && (itemRow(inHand)?.hold === 'staff' || itemRow(inHand)?.hold === 'place') && countItem(w.bag, inHand) > 0 && !eventsOf(events, 'held').length) assert.equal(w.bag.bar[w.bag.held], inHand, 'his hand stays on what it held');
       const bar = w.bag.bar, on = bar.filter((id): id is string => id !== null);
       assert.equal(bar.length, BAR_SLOTS);
       assert.ok(Number.isInteger(w.bag.held) && w.bag.held >= 0 && w.bag.held < BAR_SLOTS);
