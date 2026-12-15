@@ -216,6 +216,8 @@ def furnishings() -> None:
 TURNED = ['armchair', 'plant', 'tea-table', 'bed', 'bookshelf', 'bench']
 # What lies flat on the floor is turned by turning its picture.
 FLAT = {'rug': 'rug', 'doormat': 'doormat'}
+SHEET_BG = (31, 37, 44)  # the backdrop of PixelLab's sheets
+FLOOR_PATCH = (120, 143, 169)  # a flat patch of floor it drew under the bench's side views
 PAD = 2  # clear pixels kept round a turned sprite, for the ink line
 
 
@@ -227,6 +229,9 @@ def facings() -> None:
         sizes[name] = {}
         for d in 'senw':
             im = Image.open(SRC / 'facing' / f'{name}-{d}.png').convert('RGBA')
+            # the sheet's backdrop where the sprite closes round it (between a table's legs), and the patch of floor
+            # PixelLab drew under the bench seen from the side: the room's floor shows there
+            im.putdata([(0, 0, 0, 0) if px[:3] in (SHEET_BG, FLOOR_PATCH) else px for px in im.getdata()])
             x0, y0, x1, y1 = im.getbbox()
             out = Image.new('RGBA', (x1 - x0 + 2 * PAD, y1 - y0 + 2 * PAD), (0, 0, 0, 0))
             out.paste(im.crop((x0, y0, x1, y1)), (PAD, PAD))
