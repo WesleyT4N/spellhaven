@@ -63,7 +63,7 @@ tower.props = [
   prop('bench', 'bench', BENCH.x, BENCH.y, 64, 64, 58, { halfW: 27, up: 16, down: 2 }, 'bench'),
   // the bed, in the near corner on the right, with tea on the table beside it
   prop('bed', 'bed', 232, 222, 48, 64, 62, { halfW: 21, up: 50, down: 0 }, 'bed'),
-  prop('tea-table', 'tea-table', 196, 212, 32, 48, 44, { halfW: 11, up: 8, down: 0 }),
+  prop('tea-table', 'tea-table', 234, 130, 32, 48, 44, { halfW: 11, up: 8, down: 0 }),
   // the mat inside the door
   flat('mat', 'doormat', W / 2, ROOM.y1 - 34, 48, 32),
 ];
