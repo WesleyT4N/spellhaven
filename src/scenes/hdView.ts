@@ -85,7 +85,9 @@ export function nightOf(minutes: number): number {
 
 /** One frame of a world on the stage. The play scene owns one and calls it in the order it used to paint. */
 export class HdView {
-  private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedDirty = true;
+  private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedSent = false;
+  // the part of the fixed atlas that new sprites were put on since it was last sent: [x0, y0, x1, y1], empty when x0 > x1
+  private fixedBox = [1, 0, 0, 0];
   private live = sheet(2048, 1024); private liveShelves = new Shelves(2048, 1024);
   private over = sheet(4, 12); private rect = { x: 0, y: 0, w: 4, h: 4 }; private rectFor = ''; private rectOff = { x: 0, y: 0 };
   private models = 0; private overSent: HTMLCanvasElement | null = null;
@@ -219,6 +221,13 @@ export class HdView {
     this.place(0, cell, Math.round(x) - pad, Math.round(y) - pad, footY, cell, o);
   }
 
+  /** A cell of the fixed atlas has a new picture: only that part is sent to the graphics card, so a sprite seen for the first time does not send the whole atlas again. */
+  private fresh(c: Cell): void {
+    const b = this.fixedBox, x0 = Math.max(0, c.u - 2), y0 = Math.max(0, c.v - 2), x1 = Math.min(2048, c.u + c.w + 2), y1 = Math.min(2048, c.v + c.h + 2);
+    if (b[0] > b[2]) { b[0] = x0; b[1] = y0; b[2] = x1; b[3] = y1; }
+    else { b[0] = Math.min(b[0], x0); b[1] = Math.min(b[1], y0); b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], y1); }
+  }
+
   private fixedCell(path: string): Cell | null {
     let cell = this.fixedCells.get(path);
     if (cell === undefined) {
@@ -226,7 +235,7 @@ export class HdView {
       if (!d) return null;
       cell = this.fixedShelves.take(d.width + d.pad * 2, d.height + d.pad * 2);
       this.fixedCells.set(path, cell);
-      if (cell) { this.fixed.g.drawImage(d.img, cell.u, cell.v); this.fixedDirty = true; }
+      if (cell) { this.fixed.g.drawImage(d.img, cell.u, cell.v); this.fresh(cell); }
     }
     return cell;
   }
@@ -249,7 +258,7 @@ export class HdView {
         const data = g.getImageData(0, 0, c.width, c.height);
         stripOutline(data.data, c.width, c.height);
         g.putImageData(data, 0, 0);
-        this.fixed.g.drawImage(c, cell.u + 1, cell.v + 1); this.fixedDirty = true;
+        this.fixed.g.drawImage(c, cell.u + 1, cell.v + 1); this.fresh(cell);
       }
     }
     return cell;
@@ -343,7 +352,10 @@ export class HdView {
         st.glow(x, y, hgt, 1.6, 0.9 * k, 0.85 * k, 0.6 * k);
       }
     }
-    if (this.fixedDirty) { st.picture('atlas0', this.fixed.cv, 2048, 2048); this.fixedDirty = false; }
+    const fb = this.fixedBox;
+    if (!this.fixedSent) { st.picture('atlas0', this.fixed.cv, 2048, 2048); this.fixedSent = true; }
+    else if (fb[0] < fb[2]) st.picture('atlas0', this.fixed.cv, 2048, 2048, fb[3] - fb[1], fb[1], fb[2] - fb[0], fb[0]);
+    fb[0] = 1; fb[2] = 0;
     { const rows = this.liveShelves.used, cols = this.liveShelves.wide; st.picture('atlas1', this.live.cv, 2048, 1024, Math.max(rows, 1), 0, Math.max(cols, 1)); }
     // each of the three sheets is sent only if something was drawn on it, or to wipe what it showed last frame
     const rw = this.rect.w, rh = this.rect.h;

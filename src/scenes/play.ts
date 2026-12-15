@@ -5,7 +5,7 @@ import { sprite, view, H, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import { newActor, vecOf, type Actor } from '../game/actors';
-import { areaH, areaW, type Prop } from '../game/area';
+import { areaH, areaW, type Area, type Prop } from '../game/area';
 import { ripe } from '../game/bag';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
@@ -118,6 +118,8 @@ export class PlayScene implements Scene {
   private shadows = new ShadowLayer();
   /** The ground of the area he is in, drawn once and kept (looks only). */
   private ground = new GroundCache();
+  /** The area whose sprites have all been put on the HD stage's atlas (looks only). */
+  private warmFor: Area | null = null;
   /** The HD stage's sheets and atlases for this scene's world (hdView.ts). */
   private hdView = new HdView();
   /** This frame's world went onto the HD stage, not onto the flat layer. */
@@ -445,10 +447,12 @@ export class PlayScene implements Scene {
     v.shining(g => { drawPlaceGhost(g, world); drawWarnings(g, world); drawLock(g, world); drawFx(g, this.fx, shots, 'behind'); });
     const box = (t: { x: number; y: number }, w = 128, h = 136): { x: number; y: number; w: number; h: number } => ({ x: Math.round(t.x) - w / 2, y: Math.round(t.y) - h + 24, w, h });
     const held = world.tower.held?.prop, lift = floatLift(world);
+    const warm = this.warmFor === area; this.warmFor = area;
     const things: Array<Prop | Actor | Placed> = [...this.propsHere(), ...cropProps(world, world.mage.area), ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
     for (const t of things) {
-      // only what the sheets cover can be seen
-      if (t.x < r.x - 160 || t.x > r.x + r.w + 160 || t.y < r.y - 40 || t.y > r.y + r.h + 380) continue;
+      // only what the sheets cover can be seen. On the first frame in an area everything is drawn, so every sprite is on the
+      // atlas before he walks: a sprite first met mid-dash would be prepared and sent then, and the frame would be late
+      if (warm && (t.x < r.x - 160 || t.x > r.x + r.w + 160 || t.y < r.y - 40 || t.y > r.y + r.h + 380)) continue;
       if ('ward' in t) v.drawn(box(t), t.y, g => drawWard(g, world, t), { shadow: true, glow: 0.6 });
       else if (t === world.mage) v.drawn(box(t), t.y, g => this.feel.actor(g, world.mage, q => drawMage(q, world, this)), { shadow: g => drawMage(g, world, this), blob: world.mage.feet.halfW });
       else if ('sprite' in t) this.propHd(t, night, t.id === held ? lift : 0);

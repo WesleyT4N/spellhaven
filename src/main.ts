@@ -69,13 +69,17 @@ function draw(): void {
 }
 
 // The Cheats menu's frame timer (dev build): frames drawn a second and the script time of one, averaged over the
-// last second, with the slowest of that second. It is how the game is timed on a real phone.
-const timing = { since: 0, frames: 0, ms: 0, worst: 0, text: '' };
-function timed(now: number, took: number): void {
-  timing.frames++; timing.ms += took; timing.worst = Math.max(timing.worst, took);
+// last second, with the slowest of that second, the longest wait between two frames (ms) and the most steps one frame
+// had to take to catch up. It is how the game is timed on a real phone.
+const timing = { since: 0, frames: 0, ms: 0, worst: 0, steps: 0, drawn: 0, gap: 0, text: '' };
+function timed(now: number, took: number, steps: number): void {
+  // the wait since the frame before: long while the script time stays short means the graphics card is the slow part
+  if (timing.drawn) timing.gap = Math.max(timing.gap, now - timing.drawn);
+  timing.drawn = now;
+  timing.frames++; timing.ms += took; timing.worst = Math.max(timing.worst, took); timing.steps = Math.max(timing.steps, steps);
   if (now - timing.since < 1000) return;
-  timing.text = `${Math.round(timing.frames * 1000 / (now - timing.since))} fps  ${(timing.ms / timing.frames).toFixed(1)} ms  worst ${timing.worst.toFixed(1)}`;
-  timing.since = now; timing.frames = 0; timing.ms = 0; timing.worst = 0;
+  timing.text = `${Math.round(timing.frames * 1000 / (now - timing.since))} fps  ${(timing.ms / timing.frames).toFixed(1)} ms  worst ${timing.worst.toFixed(1)}  gap ${Math.round(timing.gap)}  steps ${timing.steps}`;
+  timing.since = now; timing.frames = 0; timing.ms = 0; timing.worst = 0; timing.gap = 0; timing.steps = 0;
 }
 function drawTiming(scale: number): void {
   if (!timing.text) return;
@@ -96,7 +100,7 @@ function frame(now: number): void {
   // after a pause (tab in the background) don't try to catch up on the time missed
   owed += Math.min(100, now - last);
   last = now;
-  let stepped = false;
+  let stepped = false, steps = 0;
   const began = DEV_TOOLS && dev.timing ? performance.now() : 0;
   while (owed >= STEP_MS) {
     // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
@@ -106,7 +110,7 @@ function frame(now: number): void {
       endStep();
     }
     owed -= STEP_MS;
-    stepped = true;
+    stepped = true; steps++;
   }
   // A screen that refreshes faster than the game steps (120 Hz against 60) asks for frames in which nothing has
   // moved: those are not drawn again. With the clock stopped the dev hook steps the game between frames, so
@@ -115,7 +119,7 @@ function frame(now: number): void {
     feelFrame(now);
     draw();
     stale = false;
-    if (DEV_TOOLS && dev.timing) timed(now, performance.now() - began);
+    if (DEV_TOOLS && dev.timing) timed(now, performance.now() - began, steps);
   }
   requestAnimationFrame(frame);
 }
