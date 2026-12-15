@@ -92,7 +92,7 @@ out vec4 o;
 void main(){
   vec2 w = fwidth(vUV);
   vec4 a = texAA(uAtlas0, vUV, w, uSize0), b = texAA(uAtlas1, vUV, w, uSize1);
-  vec4 t = vMisc.x < 0.5 ? a : b;
+  vec4 t = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? a : b;
   if (t.a < 0.04) discard;
   // vMisc.w: how far a card has faded away, as a pattern of holes two pixels wide (no see-through pixels, so depth still works)
   if (vMisc.w > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < vMisc.w) discard;
@@ -104,6 +104,25 @@ void main(){
   col += vec3(1.7, 1.05, 0.42) * lit * t.a * (0.3 + 0.7 * dot(t.rgb, vec3(0.3, 0.59, 0.11)));
   col = mix(col, uFog * t.a, smoothstep(64.0, 520.0, outside(vMap.xy)));
   o = vec4(col, t.a);
+}`;
+
+/**
+ * What the ink is worked out from: for each pixel of a model, which model it is (alpha, 0 for the ground) and which
+ * way its face is turned (rgb). The same holes as the card shader, so the line follows what is seen.
+ */
+const FRAG_ID = COMMON + `
+in vec3 vMap; in vec2 vUV; in vec4 vMisc;
+uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1; uniform float uPlain;
+out vec4 o;
+void main(){
+  if (uPlain > 0.5) { o = vec4(0.5, 0.5, 1.0, 0.0); return; }
+  vec2 w = fwidth(vUV);
+  vec4 a = texAA(uAtlas0, vUV, w, uSize0), b = texAA(uAtlas1, vUV, w, uSize1);
+  vec4 t = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? a : b;
+  if (t.a < 0.04) discard;
+  if (vMisc.w > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < vMisc.w) discard;
+  vec3 n = normalize(cross(dFdx(vMap), dFdy(vMap)));
+  o = vec4(n * 0.5 + 0.5, floor(floor(vMisc.x + 0.5) / 4.0) / 255.0);
 }`;
 
 /** The front sheet: what plays over the stage (spell effects, marks), unlit, so it shines at night. */
@@ -174,7 +193,7 @@ void main(){
 const FRAG_FINAL = `#version 300 es
 precision highp float;
 in vec2 vUV;
-uniform sampler2D uScene; uniform sampler2D uBlur; uniform sampler2D uBloom; uniform sampler2D uDepth; uniform sampler2D uInkDepth;
+uniform sampler2D uScene; uniform sampler2D uBlur; uniform sampler2D uBloom; uniform sampler2D uDepth; uniform sampler2D uInkDepth; uniform sampler2D uInkId;
 uniform vec2 uNearFar; uniform vec2 uPx; uniform vec4 uInk; uniform vec3 uFocus; uniform float uBloomK; uniform float uTime; uniform vec4 uShaft; uniform float uVignette;
 out vec4 o;
 float depthAt(vec2 uv){
@@ -187,25 +206,30 @@ float inkAt(vec2 uv){
 }
 void main(){
   float d = depthAt(vUV);
-  // ink: the outline of every model, drawn from its shape. Worked out on the game's own pixel grid from the depth of
-  // the ground and the models (sprites carry their own drawn outline and hide the line where they stand in front):
-  //   an edge   - this pixel lies just outside something nearer: a line in a dark shade of that thing's own colour
-  //   a crease  - two faces meet here at an angle (a ridge, a corner, a wall on the ground): a fainter line
+  // ink: the outline of every model, drawn from its shape, on the game's own pixel grid. Three pictures of the
+  // ground and the models tell it where: how far each pixel is, which model it belongs to, which way its face is turned.
+  //   an outline - the pixel beside this one belongs to another model (or the ground) and this one is the farther
+  //   a fold     - the same model, but the pixel beside is much nearer (an eave over a wall, one clump over the next)
+  //   a crease   - the same model and the same distance, but the face turns sharply (a ridge, a corner)
+  // Sprites carry their own drawn outline, and hide the line where they stand in front.
   vec2 g = (floor(vUV / uPx) + 0.5) * uPx;
-  float di = inkAt(g), iL = inkAt(g - vec2(uPx.x, 0.0)), iR = inkAt(g + vec2(uPx.x, 0.0)), iD = inkAt(g - vec2(0.0, uPx.y)), iU = inkAt(g + vec2(0.0, uPx.y));
-  float nearest = min(min(iL, iR), min(iD, iU));
-  vec2 toward = nearest == iL ? vec2(-uPx.x, 0.0) : nearest == iR ? vec2(uPx.x, 0.0) : nearest == iD ? vec2(0.0, -uPx.y) : vec2(0.0, uPx.y);
-  float slack = 2.6 + di * 0.004;
-  float edge = step(slack, di - nearest) * step(slack, max(abs(iL + iR - 2.0 * di), abs(iD + iU - 2.0 * di)));
-  float farthest = max(max(iL, iR), max(iD, iU));
-  float crease = (1.0 - edge) * step(farthest - di, slack) * smoothstep(0.9, 1.5, max(abs(iL + iR - 2.0 * di), abs(iD + iU - 2.0 * di)));
+  float di = inkAt(g); vec4 mi = texture(uInkId, g);
+  float slack = 2.6 + di * 0.004, outline = 0.0, fold = 0.0, crease = 0.0;
+  vec3 beside = vec3(1.0);
+  for (int k = 0; k < 4; k++) {
+    vec2 at = g + (k == 0 ? vec2(uPx.x, 0.0) : k == 1 ? vec2(0.0, uPx.y) : k == 2 ? vec2(-uPx.x, 0.0) : vec2(0.0, -uPx.y));
+    float dk = inkAt(at); vec4 mk = texture(uInkId, at);
+    bool other = abs(mk.a - mi.a) > 0.002;
+    if (other && dk < di) { outline = 1.0; beside = min(beside, texture(uScene, at).rgb); }
+    else if (!other && di - dk > slack) { fold = max(fold, mix(0.25, 0.8, smoothstep(5.0, 22.0, di - dk))); beside = min(beside, texture(uScene, at).rgb); }
+    else if (!other && k < 2 && abs(di - dk) < slack && dot(mk.rgb * 2.0 - 1.0, mi.rgb * 2.0 - 1.0) < 0.7) crease = 1.0;
+  }
   float seen = step(abs(d - inkAt(vUV)), 0.75);
   vec3 shown = texture(uScene, vUV).rgb;
-  // the line is always darker than both sides of it, so a dark roof is outlined as clearly as a pale wall;
-  // a small step (one clump of leaves in front of the next) gets a lighter line than a real outline
-  vec3 inkLine = mix(shown * 0.62, min(texture(uScene, g + toward).rgb, shown + 0.08) * uInk.rgb, edge);
-  float weight = max(edge * uInk.a * mix(0.5, 1.0, smoothstep(4.0, 14.0, di - nearest)), crease * 0.5);
-  shown = mix(shown, inkLine, weight * seen);
+  // the line is a dark shade of the darker side of it, so a dark roof is outlined as clearly as a pale wall
+  float line = max(outline, fold);
+  vec3 inkLine = mix(shown * 0.45, min(beside, shown) * uInk.rgb, step(0.01, line));
+  shown = mix(shown, inkLine, max(line * uInk.a, crease * 0.55) * seen);
   float off = d - uFocus.x;
   // sharp around what the camera looks at, soft far behind it and close in front of it
   float coc = clamp((abs(off) - uFocus.y) / (off > 0.0 ? uFocus.z : uFocus.z * 0.7), 0.0, 1.0);
@@ -274,7 +298,7 @@ export class Diorama {
   private glowVao: WebGLVertexArrayObject; private glowBuf: WebGLBuffer;
   private tex: Record<string, WebGLTexture> = {};
   private texSize: Record<string, [number, number]> = {};
-  private scene: (Target & { depth: WebGLTexture; inkDepth: WebGLTexture; inkFb: WebGLFramebuffer }) | null = null;
+  private scene: (Target & { depth: WebGLTexture; inkDepth: WebGLTexture; inkId: WebGLTexture; inkFb: WebGLFramebuffer }) | null = null;
   private half: Target[] = []; private quarter: Target[] = []; private shadow: Target[] = [];
   private hdr: boolean;
   private w = 0; private h = 0;
@@ -298,6 +322,7 @@ export class Diorama {
     this.prog('card', VERT_WORLD, FRAG_CARD, world);
     this.prog('front', VERT_WORLD, FRAG_FRONT, world);
     this.prog('shadow', VERT_WORLD, FRAG_SHADOW, world);
+    this.prog('id', VERT_WORLD, FRAG_ID, world);
     this.prog('glow', VERT_GLOW, FRAG_GLOW, ['aPos', 'aCorner', 'aCol']);
     for (const [n, f] of [['copy', FRAG_COPY], ['blur', FRAG_BLUR], ['bright', FRAG_BRIGHT], ['final', FRAG_FINAL]]) this.prog(n, VERT_FULL, f, ['aPos']);
     this.quad = gl.createVertexArray()!;
@@ -386,7 +411,7 @@ export class Diorama {
     if (w === this.w && h === this.h) return;
     const gl = this.gl;
     this.w = w; this.h = h;
-    if (this.scene) { gl.deleteTexture(this.scene.depth); gl.deleteTexture(this.scene.inkDepth); gl.deleteFramebuffer(this.scene.inkFb); }
+    if (this.scene) { gl.deleteTexture(this.scene.depth); gl.deleteTexture(this.scene.inkDepth); gl.deleteTexture(this.scene.inkId); gl.deleteFramebuffer(this.scene.inkFb); }
     [this.scene, ...this.half, ...this.quarter, ...this.shadow].forEach(t => this.free(t));
     const scene = this.target(w, h, this.hdr), depth = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, depth);
@@ -401,16 +426,20 @@ export class Diorama {
       this.hdr = false; this.w = 0; gl.deleteTexture(depth); this.free(scene); this.scene = null; this.half = []; this.quarter = []; this.shadow = [];
       this.resize(w, h); return;
     }
-    // a second depth picture, of the ground and the models only (see `end`)
-    const inkDepth = gl.createTexture()!, inkFb = gl.createFramebuffer()!;
+    // the ink's own pictures, of the ground and the models only (see `end`): how far, and which model facing which way
+    const inkDepth = gl.createTexture()!, inkId = gl.createTexture()!, inkFb = gl.createFramebuffer()!;
+    gl.bindTexture(gl.TEXTURE_2D, inkId);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.bindTexture(gl.TEXTURE_2D, inkDepth);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, inkFb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, inkDepth, 0);
-    gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
-    this.scene = { ...scene, depth, inkDepth, inkFb };
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, inkId, 0);
+    this.scene = { ...scene, depth, inkDepth, inkId, inkFb };
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
     this.half = [this.target(hw, hh, this.hdr), this.target(hw, hh, this.hdr)];
     this.quarter = [this.target(qw, qh, this.hdr), this.target(qw, qh, this.hdr)];
@@ -498,10 +527,11 @@ export class Diorama {
    * A flat piece of an atlas set anywhere on the stage: four corners (top left, top right, bottom left, bottom
    * right), each [x, y, h] with its [u, v]. Walls and roofs are made of these. `glow` is as for a card; below 0
    * darkens it (a wall turned from the light), above 1 lights it like a window. With `shadow` it throws one.
-   * `sway` moves each corner in the wind, and `fade` (0 to 1) dissolves it.
+   * `sway` moves each corner in the wind, and `fade` (0 to 1) dissolves it. `id` (1 to 255) says which model it is part
+   * of: the ink outlines each model against its neighbours.
    */
-  panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: { lean: number; reach: number }; sway?: number[]; fade?: number } = {}): void {
-    this.quadTo(this.panels, p, uv, atlas, o.sway ?? [0, 0, 0, 0], o.glow ?? 0, o.fade ?? 0);
+  panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: { lean: number; reach: number }; sway?: number[]; fade?: number; id?: number } = {}): void {
+    this.quadTo(this.panels, p, uv, atlas + 4 * (o.id ?? 1), o.sway ?? [0, 0, 0, 0], o.glow ?? 0, o.fade ?? 0);
     const s = o.shadow;
     if (s) this.quadTo(this.shadows, p.map(q => [q[0] + q[2] * s.lean, q[1] + q[2] * s.reach, 0]), uv, atlas, [0, 0, 0, 0], 0, 1);
   }
@@ -607,8 +637,14 @@ export class Diorama {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       drawWorld(this.panels);
     }
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.inkFb);
-    gl.blitFramebuffer(0, 0, scene.w, scene.h, 0, 0, scene.w, scene.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.inkFb);
+    gl.clearColor(0.5, 0.5, 1, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.BLEND);
+    u = common('id');
+    gl.uniform1f(u('uPlain'), 0);
+    if (this.panels.length) gl.drawArrays(gl.TRIANGLES, 0, this.panels.length / FLOATS); // still in the buffer
+    gl.uniform1f(u('uPlain'), 1);
+    drawWorld(ground);
     gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fb);
     if (this.cards.length) {
       common('card');
@@ -644,11 +680,11 @@ export class Diorama {
 
     // 4. put it together on the screen
     u = pass(null, 'final', scene.tex);
-    bind(1, h0.tex); bind(2, q0.tex); bind(3, scene.depth); bind(4, scene.inkDepth);
-    gl.uniform1i(u('uScene'), 0); gl.uniform1i(u('uBlur'), 1); gl.uniform1i(u('uBloom'), 2); gl.uniform1i(u('uDepth'), 3); gl.uniform1i(u('uInkDepth'), 4);
+    bind(1, h0.tex); bind(2, q0.tex); bind(3, scene.depth); bind(4, scene.inkDepth); bind(5, scene.inkId);
+    gl.uniform1i(u('uScene'), 0); gl.uniform1i(u('uBlur'), 1); gl.uniform1i(u('uBloom'), 2); gl.uniform1i(u('uDepth'), 3); gl.uniform1i(u('uInkDepth'), 4); gl.uniform1i(u('uInkId'), 5);
     gl.uniform2f(u('uNearFar'), this.near, this.far);
     gl.uniform2f(u('uPx'), 1 / cam.viewW, 1 / cam.viewH);
-    gl.uniform4f(u('uInk'), 0.3, 0.26, 0.38, 0.95); // the line: this shade of the colour it outlines, and how solid
+    gl.uniform4f(u('uInk'), 0.17, 0.14, 0.24, 1); // the line: this shade of the colour it outlines, and how solid
     gl.uniform3f(u('uFocus'), this.vp[3] * focus.x + this.vp[11] * focus.y * this.stretch[0] + this.vp[15], look.dofRange, look.dofFall);
     gl.uniform1f(u('uBloomK'), look.bloom); gl.uniform1f(u('uTime'), time);
     gl.uniform4fv(u('uShaft'), look.shaft); gl.uniform1f(u('uVignette'), look.vignette);

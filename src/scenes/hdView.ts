@@ -79,6 +79,7 @@ export class HdView {
   private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedDirty = true;
   private live = sheet(2048, 1024); private liveShelves = new Shelves(2048, 1024);
   private over = sheet(4, 12); private rect = { x: 0, y: 0, w: 4, h: 4 }; private rectFor = ''; private rectOff = { x: 0, y: 0 };
+  private models = 0;
   private area: Area | null = null; private groundPic: HTMLCanvasElement | null = null;
   private backdrop: Array<{ path: string; x: number; y: number; footX: number; footY: number }> = [];
   private lean = 0; private reach = 0.3; private shadowK = 1;
@@ -117,6 +118,7 @@ export class HdView {
     this.live.g.setTransform(1, 0, 0, 1, 0, 0);
     this.live.g.clearRect(0, 0, 2048, 1024);
     this.liveShelves.reset();
+    this.models = 0;
     // the sun: the flat game's shadow directions, thrown further, because here the ground has room for them
     this.indoors = indoors;
     const l = lightAt(minutes, indoors);
@@ -195,6 +197,7 @@ export class HdView {
   model(path: string, ox: number, oy: number, m: Model, lit: number, o: ModelOpts = {}): void {
     const cell = this.bareCell(o.tex?.path ?? path);
     if (!cell) return;
+    const id = this.models++ % 255 + 1; // which model this is, for the ink
     const st = this.stage, u0 = cell.u + 1 + (o.tex?.dx ?? 0), v0 = cell.v + 1 + (o.tex?.dy ?? 0), fade = o.fade ?? 0;
     const shadow = this.shadowK > 0 && fade < 0.4 ? { lean: this.lean, reach: this.reach } : undefined, turn = o.turn;
     for (const f of m.faces) {
@@ -205,10 +208,10 @@ export class HdView {
         if (!c2) continue;
         u = c2.u + 1; w = c2.v + 1;
       }
-      st.panel(0, p.map(q => [ox + q[0], oy - q[1], q[2]]), f.uv.map(t => [u + t[0], w + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow: f.flat ? undefined : shadow, sway: o.still ? undefined : f.sway, fade });
+      st.panel(0, p.map(q => [ox + q[0], oy - q[1], q[2]]), f.uv.map(t => [u + t[0], w + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow: f.flat ? undefined : shadow, sway: o.still ? undefined : f.sway, fade, id });
     }
     if (lit > 0.02) for (const f of m.windows) {
-      st.panel(0, f.p.map(q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: 1 + lit });
+      st.panel(0, f.p.map(q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: 1 + lit, id });
       const a = f.p[0], b = f.p[3];
       st.glow(ox + (a[0] + b[0]) / 2, oy - a[1] + 3, (a[2] + b[2]) / 2, Math.abs(b[0] - a[0]) * 0.9, 0.5 * lit, 0.3 * lit, 0.1 * lit);
     }
