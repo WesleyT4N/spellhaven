@@ -1,0 +1,23 @@
+// Open a built page in headless Chromium, walk and dash, and save screenshots: node web/check.mjs <page> <outdir>
+import { chromium } from 'playwright';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { mkdirSync } from 'node:fs';
+const [file = 'dist/index.html', out = 'shots'] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 768 } });
+page.on('console', m => console.log('console', m.type(), m.text()));
+page.on('pageerror', e => console.log('pageerror', e));
+await page.goto(pathToFileURL(resolve(file)).href);
+await page.waitForTimeout(2500);
+await page.screenshot({ path: `${out}/start.png` });
+await page.keyboard.down('KeyD'); await page.waitForTimeout(700);
+await page.keyboard.press('ShiftLeft'); await page.waitForTimeout(100);
+await page.screenshot({ path: `${out}/dash.png` });
+await page.waitForTimeout(600); await page.keyboard.up('KeyD');
+await page.keyboard.down('KeyW'); await page.waitForTimeout(1500); await page.keyboard.up('KeyW');
+await page.waitForTimeout(1200);
+await page.screenshot({ path: `${out}/walked.png` });
+console.log('timer', await page.textContent('#timer'));
+await browser.close();

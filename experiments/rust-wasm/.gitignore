@@ -1,0 +1,6 @@
+crate/target/
+pkg/
+dist/
+shots/
+baked/capture.json
+baked/atlas.png

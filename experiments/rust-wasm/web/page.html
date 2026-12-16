@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Spellhaven: Rust WebAssembly experiment</title>
+<meta name="claude:search" content="A playable test slice of the cozy wizard life sim Spellhaven, rebuilt in Rust and compiled to WebAssembly. Walk the young mage round the lit 3D pixel-art town and dash about to feel how smoothly it runs. A frame timer and a speed test compare it with the TypeScript version.">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  body { display: flex; align-items: center; justify-content: center; font: 13px/1.2 ui-monospace, Menlo, Consolas, monospace; }
+  #stage { display: block; image-rendering: auto; }
+  #bar { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; color: #fff; }
+  #timer { background: rgba(20, 16, 30, .8); padding: 3px 8px; border-radius: 4px; white-space: nowrap; }
+  #bar button { font: inherit; color: #fff; background: rgba(20, 16, 30, .8); border: 1px solid #6a5a8a; border-radius: 4px; padding: 3px 8px; }
+  #bar button.on { background: #5b3f9a; }
+  #bench { position: fixed; top: 34px; left: 50%; transform: translateX(-50%); background: rgba(20, 16, 30, .9); color: #fff; padding: 8px 12px; border-radius: 6px; display: none; white-space: pre; }
+  #stick { position: fixed; left: 0; top: 0; width: 100px; height: 100px; border-radius: 50%; background: rgba(255, 255, 255, .12); border: 2px solid rgba(255, 255, 255, .3); display: none; pointer-events: none; box-sizing: border-box; }
+  #knob { position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .45); }
+  #dash { position: fixed; right: 28px; bottom: 28px; width: 76px; height: 76px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .45); background: rgba(91, 63, 154, .55); color: #fff; font: inherit; display: none; touch-action: none; }
+  @media (pointer: coarse) { #dash { display: block; } }
+  img.src { display: none; }
+  #err { color: #f88; position: fixed; inset: 40% 10% auto; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="bar"><span id="timer">loading</span><button id="auto">Auto dash</button><button id="speed">Speed test</button></div>
+<div id="bench"></div>
+<div id="stick"><div id="knob"></div></div>
+<button id="dash">Dash</button>
+<img class="src" id="ground-png" src="%GROUND%"><img class="src" id="atlas-png" src="%ATLAS%">
+<img class="src" id="walk-png" src="%WALK%"><img class="src" id="dodge-png" src="%DODGE%"><img class="src" id="idle-png" src="%IDLE%">
+<div id="err"></div>
+<script>%BENCH%</script>
+<script type="module">
+%GLUE%
+const wasmBytes = Uint8Array.from(atob('%WASM%'), c => c.charCodeAt(0));
+try {
+  await Promise.all([...document.querySelectorAll('img.src')].map(i => i.decode()));
+  const t0 = performance.now();
+  await __wbg_init({ module_or_path: wasmBytes });
+  console.log('wasm started in', (performance.now() - t0).toFixed(1), 'ms');
+} catch (e) { document.getElementById('err').textContent = 'Could not start: ' + e; throw e; }
+const auto = document.getElementById('auto');
+auto.onclick = () => { auto.classList.toggle('on'); set_auto_dash(auto.classList.contains('on')); };
+document.getElementById('speed').onclick = async () => {
+  const out = document.getElementById('bench');
+  if (out.style.display === 'block') { out.style.display = 'none'; return; }
+  out.style.display = 'block'; out.textContent = 'Running...';
+  await new Promise(r => setTimeout(r, 50));
+  // the ink pass over the mage's walk sheet, many times over, in both languages
+  const img = document.getElementById('walk-png'), cv = document.createElement('canvas');
+  cv.width = img.naturalWidth + 2; cv.height = img.naturalHeight + 2;
+  const g = cv.getContext('2d'); g.drawImage(img, 1, 1);
+  const src = g.getImageData(0, 0, cv.width, cv.height).data, N = 30;
+  const time = f => { f(); const t = performance.now(); for (let i = 0; i < N; i++) f(); return (performance.now() - t) / N; };
+  const ts = time(() => tsBench.inkTs(new Uint8ClampedArray(src), cv.width, cv.height));
+  const rs = time(() => ink_bench(new Uint8Array(src), cv.width, cv.height));
+  out.textContent = `Ink pass on the walk sheet (${cv.width}x${cv.height}), average of ${N}\nTypeScript  ${ts.toFixed(2)} ms\nRust        ${rs.toFixed(2)} ms\nRust is ${(ts / rs).toFixed(1)}x as fast`;
+};
+</script>
+</body>
+</html>
