@@ -1,5 +1,5 @@
 // What the asset lab shows, worked out from the asset registry alone: the list of registered file paths and the
-// parsed JSON files. Nothing here names a particular asset, so a new sprite, character sheet, effect or sound
+// parsed JSON files. Nothing here names a particular asset, so a new sprite, character sheet, effect, sound or model
 // turns up in the lab as soon as its file is under assets/. Pure (no DOM, no drawing), so it is tested in Node.
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -34,7 +34,10 @@ export interface SoundEntry {
   json?: string; table?: string; key?: string;
 }
 
-export interface Catalogue { sprites: SpriteEntry[]; clips: ClipEntry[]; effects: EffectEntry[]; sounds: SoundEntry[] }
+/** A model file under assets/models/ (a .glb), and the sprite it is made from and wears. */
+export interface ModelEntry { path: string; sprite: string; name: string }
+
+export interface Catalogue { sprites: SpriteEntry[]; clips: ClipEntry[]; effects: EffectEntry[]; sounds: SoundEntry[]; models: ModelEntry[] }
 
 /** "props/well.png" is in group "props" and is called "well". */
 const split = (path: string): { group: string; name: string } => {
@@ -71,7 +74,7 @@ export function clipDirs(sheet: JsonObject, clip: string): string[] {
   return list.filter((d): d is string => typeof d === 'string');
 }
 
-/** Sort everything the registry holds into the lab's four lists. */
+/** Sort everything the registry holds into the lab's five lists. */
 export function buildCatalogue(paths: readonly string[], data: Readonly<Record<string, unknown>>): Catalogue {
   const sprites = paths.filter(p => /\.png$/i.test(p)).sort().map(path => ({ path, ...split(path) }));
   const clips: ClipEntry[] = [], effects: EffectEntry[] = [], sounds: SoundEntry[] = [];
@@ -89,7 +92,9 @@ export function buildCatalogue(paths: readonly string[], data: Readonly<Record<s
     }
   }
   for (const path of paths.filter(p => AUDIO_EXT.test(p) && !named.has(p)).sort()) sounds.push({ name: path.replace(AUDIO_EXT, ''), files: [path] });
-  return { sprites, clips, effects, sounds };
+  // a model file is named like its sprite: models/props/inn.glb is made from props/inn.png
+  const models = paths.filter(p => /^models\/.*\.glb$/i.test(p)).sort().map(path => ({ path, sprite: path.replace(/^models\//, '').replace(/\.glb$/i, '.png'), name: path.replace(/^models\//, '').replace(/\.glb$/i, '') }));
+  return { sprites, clips, effects, sounds, models };
 }
 
 /** Where one frame of a clip sits in its sheet, and where it goes in the character's cell. */

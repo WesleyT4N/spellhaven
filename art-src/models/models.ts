@@ -29,8 +29,8 @@ const span = (a: V, b: V): number => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[
 
 /** Builds one model. `fx`, `fy` is the sprite's foot point, so a piece of the sprite can be stood up exactly where it is drawn. */
 class Kit {
-  readonly m: Model = { faces: [], windows: [] };
-  constructor(readonly fx: number, readonly fy: number) {}
+  readonly m: Model;
+  constructor(readonly fx: number, readonly fy: number) { this.m = { faces: [], windows: [], foot: [fx, fy] }; }
 
   /** A face with a piece of the sprite stretched over it. */
   quad(tl: V, tr: V, bl: V, br: V, t: Tex, shade = 1): this {
@@ -366,7 +366,7 @@ function forge(): Model {
   k.block(15, 22, 52, 30, 4, 12, 0, 4, T(22, 23, 24, 6)).block(19, 12, 48, 22, 4, 12).block(17, 5, 49, 12, 3, 14, 0, 4, T(20, 6, 26, 5));
   return k.m;
 }
-function forgeHot(): Model { const k = new Kit(33.5, 72); k.window(19, 38, 50, 63, -0.5); return { faces: forge().faces, windows: k.m.windows }; }
+function forgeHot(): Model { const k = new Kit(33.5, 72); k.window(19, 38, 50, 63, -0.5); return { faces: forge().faces, windows: k.m.windows, foot: k.m.foot }; }
 
 function hearth(): Model {
   const k = new Kit(28, 54), H = 5;

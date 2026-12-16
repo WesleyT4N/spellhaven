@@ -15,13 +15,15 @@
 //   viewer shows the sprite on it, and the game reads the pixels exactly.
 // - Each corner also carries _SHADE (how bright its face is, 1 faces the light), _SWAY (pixels it moves in the wind)
 //   and _FLAT (1: the face throws no shadow), glTF's way of adding data of one's own.
+// - A scene's `extras` hold the sprite's foot point the shape was fitted to: a corner (0, 0, 0) lands on that pixel.
 // - The file's `extras` hold the sprite's path, its size and foot point when a box was fitted to it, and `hinge`
 //   (how high up a tree's trunk it hinges when felled).
 export type V = [number, number, number];
 export type UV = [number, number];
 /** One flat face: corners top left, top right, bottom left, bottom right (a triangle repeats its top), and how bright it is (1 faces the light). `tex` names another sprite it wears than the model's own. */
 export interface Face { p: [V, V, V, V]; uv: [UV, UV, UV, UV]; shade: number; sway?: [number, number, number, number]; flat?: boolean; tex?: string }
-export interface Model { faces: Face[]; windows: Face[] }
+/** A model: its faces, its windows that light up at night, and the sprite's foot point it was fitted to (where (0, 0, 0) lands on the sprite). */
+export interface Model { faces: Face[]; windows: Face[]; foot?: UV }
 /** What a file holds: the sprite it is made from, the shapes, and what else was noted. */
 export interface ModelFile { sprite: string; shapes: Model[]; names: string[]; size?: { w: number; h: number; fx: number; fy: number }; hinge?: number }
 
@@ -31,7 +33,7 @@ interface Json {
   asset: { version: string; generator: string };
   extras: { sprite: string; size?: ModelFile['size']; hinge?: number };
   extensionsUsed: string[];
-  scene: number; scenes: Array<{ name: string; nodes: number[] }>;
+  scene: number; scenes: Array<{ name: string; nodes: number[]; extras?: { foot: UV } }>;
   nodes: Array<{ name: string; children?: number[]; mesh?: number; scale?: V }>;
   meshes: Array<{ name: string; primitives: Array<{ attributes: Record<string, number>; indices: number; material: number }> }>;
   materials: Array<{ name: string; doubleSided: boolean; alphaMode: string; alphaCutoff: number; pbrMetallicRoughness: { baseColorTexture: { index: number; extensions: { KHR_texture_transform: { scale: UV } } }; metallicFactor: number }; extensions: { KHR_materials_unlit: Record<string, never> } }>;
@@ -127,7 +129,7 @@ export function writeModel(file: ModelFile, sprites: Record<string, { w: number;
     json.nodes.push({ name: 'faces', mesh: mesh(`${file.names[s]} faces`, m.faces) }); kids.push(json.nodes.length - 1);
     if (m.windows.length) { json.nodes.push({ name: 'windows', mesh: mesh(`${file.names[s]} windows`, m.windows) }); kids.push(json.nodes.length - 1); }
     json.nodes.push({ name: file.names[s], children: kids, scale: [1 / 32, 1 / 32, 1 / 32] });
-    json.scenes.push({ name: file.names[s], nodes: [json.nodes.length - 1] });
+    json.scenes.push({ name: file.names[s], nodes: [json.nodes.length - 1], ...(m.foot ? { extras: { foot: m.foot } } : {}) });
   });
   json.buffers.push({ byteLength: length });
   // the binary file: a header, the JSON (padded with spaces) and the data (padded with zeros)
@@ -177,7 +179,7 @@ export function readModel(bytes: Uint8Array): ModelFile {
   };
   const shapes: Model[] = [], names: string[] = [];
   for (const sc of json.scenes) {
-    const root = json.nodes[sc.nodes[0]], m: Model = { faces: [], windows: [] };
+    const root = json.nodes[sc.nodes[0]], m: Model = { faces: [], windows: [], ...(sc.extras?.foot ? { foot: sc.extras.foot } : {}) };
     for (const k of root.children ?? []) {
       const n = json.nodes[k];
       if (n.mesh === undefined) continue;

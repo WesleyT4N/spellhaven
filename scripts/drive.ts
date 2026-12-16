@@ -28,7 +28,7 @@
 //   newgame          start a new game as the title screen's New game does (the story's arrival on day 1)
 //   keys <code>...   one step of menu input with these key codes pressed (KeyA, Backspace, Enter): types on the naming screen
 //   audio            print the music and the sounds asked for since the last reset
-//   lab <tab> [key]  open the asset lab on a tab (sprites, anims, fx, sounds, play) and an entry; `lab close` leaves it
+//   lab <tab> [key]  open the asset lab on a tab (sprites, anims, fx, models, sounds, play) and an entry; `lab close` leaves it
 //   labstep <n>      advance the lab n steps
 //   labcast <spell>  in the lab's test ground (`lab play`), cast a spell by its id: `lab play; labcast steam; labstep 60`
 //   labview <k=v>... lab view settings, e.g. `labview zoom=3 bg=dark dir=south stand=staff`
