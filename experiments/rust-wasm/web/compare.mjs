@@ -38,7 +38,8 @@ async function run(name, file, setup) {
   await ctx.close();
 }
 await run('Rust', 'dist/index.html', p => p.waitForFunction(() => /fps/.test(document.getElementById('timer').textContent), undefined, { timeout: 60000 }));
-await run('TypeScript', '../../dist/index.html', async p => {
+await run('TypeScript twin', 'dist-ts/index.html', p => p.waitForFunction(() => /fps/.test(document.getElementById('timer').textContent), undefined, { timeout: 60000 }));
+await run('Current game', '../../dist/index.html', async p => {
   await p.waitForFunction(() => 'spellhaven' in window, undefined, { timeout: 60000 });
   await p.evaluate(() => { const h = window.spellhaven; h.reset(1); h.run('clock 10:00; wait 2'); h.manual(false); });
 });

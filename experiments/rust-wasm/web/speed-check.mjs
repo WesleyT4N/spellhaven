@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 768 } });
+await p.goto(pathToFileURL(resolve('dist/index.html')).href);
+await p.waitForFunction(() => /fps/.test(document.getElementById('timer').textContent), undefined, { timeout: 60000 });
+await p.click('#speed'); await p.waitForFunction(() => /as fast/.test(document.getElementById('bench').textContent), undefined, { timeout: 60000 });
+console.log(await p.textContent('#bench'));
+await p.screenshot({ path: '/tmp/rshots/bench.png' });
+await b.close();
