@@ -16,6 +16,7 @@ import { wrap } from './bag';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
 import { closeHint, dim, listMove, tappedOutside } from '../menu';
+import { must } from '../../must';
 
 /** "3 h", "2 h 10 min", "40 min": a stretch of game time in words. */
 export function timeText(minutes: number): string {
@@ -44,7 +45,7 @@ export class BenchOverlay implements Overlay {
   private go(): void {
     const s = this.state();
     if (s === 'broken') this.act({ kind: 'repair', repair: 'bench' });
-    else if (s === 'empty') this.act({ kind: 'brew', recipe: RECIPES[this.selected].id });
+    else if (s === 'empty') this.act({ kind: 'brew', recipe: must(RECIPES[this.selected], 'the chosen recipe').id });
     else this.act({ kind: 'collect' });
   }
 
@@ -79,7 +80,7 @@ export class BenchOverlay implements Overlay {
     panel(c, 'panel_wood', b);
     panel(c, 'panel_parchment_flat', n);
     if (s === 'broken') {
-      const row = repairRow('bench')!;
+      const row = must(repairRow('bench'), 'the bench repair');
       icon(c, 'icon_coin', n.x + 14, n.y + 66);
       row.items.forEach((it, i) => this.itemIcon(c, it.item, n.x + 18, n.y + 85 + i * 16, 1));
       panel(c, canAfford(w, row) ? 'button_primary' : 'button_secondary', this.button());
@@ -92,7 +93,7 @@ export class BenchOverlay implements Overlay {
         r.ingredients.forEach((it, k) => this.itemIcon(c, it.item, box.x + 54 + k * 92, box.y + 31, 1));
       });
     } else {
-      const brew = w.tower.brew!, r = recipeRow(brew.recipe);
+      const brew = must(w.tower.brew, 'the brew'), r = recipeRow(brew.recipe);
       panel(c, 'slot_42', { x: n.x + n.w / 2 - 21, y: n.y + 34, w: 42, h: 42 });
       if (r) this.itemIcon(c, r.makes, n.x + n.w / 2, n.y + 55, 2);
       bar(c, 'icon_moon', 'good', n.x + n.w / 2 - 59, n.y + 92, brewProgress(w));
@@ -104,7 +105,7 @@ export class BenchOverlay implements Overlay {
     label(c, 'Alchemy bench', b.x + 14, b.y + 22, { size: 24, color: 'cream', outline: true });
     label(c, closeHint(undefined, 'leave'), b.x + b.w - 14, b.y + 20, { align: 'right', color: 'cream', outline: true });
     if (s === 'broken') {
-      const row = repairRow('bench')!;
+      const row = must(repairRow('bench'), 'the bench repair');
       c.font = '16px "Jersey 10", monospace';
       wrap(row.about, n.w - 24, t => c.measureText(t).width).forEach((line, i) => label(c, line, n.x + 12, n.y + 22 + i * 14));
       label(c, 'To mend it:', n.x + 12, n.y + 58, { color: 'text_muted' });
@@ -128,7 +129,7 @@ export class BenchOverlay implements Overlay {
         });
       });
     } else {
-      const brew = w.tower.brew!, r = recipeRow(brew.recipe), left = brewLeft(w) ?? 0;
+      const brew = must(w.tower.brew, 'the brew'), r = recipeRow(brew.recipe), left = brewLeft(w) ?? 0;
       label(c, `Brewing: ${itemRow(r?.makes ?? '')?.name ?? brew.recipe}`, n.x + n.w / 2, n.y + 24, { size: 20, align: 'center' });
       label(c, brew.ready ? 'It is ready.' : `Ready in ${timeText(left)}.`, n.x + n.w / 2, n.y + 122, { align: 'center', color: 'text_muted' });
     }

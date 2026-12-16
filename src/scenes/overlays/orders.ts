@@ -14,6 +14,7 @@ import { icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
 import { wrap } from './bag';
 import type { Overlay } from './overlay';
 import { closeHint, dim, listMove, tappedOutside } from '../menu';
+import { must } from '../../must';
 
 const REFUSED: Record<string, string> = {
   gold: 'Not enough gold.', items: 'Not enough materials.', busy: 'Isolde is still working on your last order.', far: 'Step up to the book.',
@@ -33,7 +34,7 @@ export class OrdersOverlay implements Overlay {
   private button(): Rect { const d = this.detail(); return { x: d.x + d.w / 2 - 60, y: d.y + d.h - 32, w: 120, h: 24 }; }
   private rowBox(i: number): Rect { const n = this.list(); return { x: n.x + 5, y: n.y + 8 + i * ROW_H, w: n.w - 10, h: ROW_H - 2 }; }
 
-  private go(): void { this.act({ kind: 'order', upgrade: UPGRADES[this.selected].id }); }
+  private go(): void { this.act({ kind: 'order', upgrade: must(UPGRADES[this.selected], 'the chosen upgrade').id }); }
 
   update(ui: UiInput): 'close' | void {
     if (ui.cancel) return 'close';
@@ -63,7 +64,7 @@ export class OrdersOverlay implements Overlay {
 
   draw(c: Ctx): void {
     dim(c);
-    const b = this.box(), d = this.detail(), w = this.world, row = UPGRADES[this.selected];
+    const b = this.box(), d = this.detail(), w = this.world, row = must(UPGRADES[this.selected], 'the chosen upgrade');
     panel(c, 'panel_wood', b);
     panel(c, 'panel_parchment_flat', this.list());
     panel(c, 'panel_parchment_flat', d);
@@ -75,7 +76,7 @@ export class OrdersOverlay implements Overlay {
   }
 
   drawText(c: Ctx): void {
-    const b = this.box(), d = this.detail(), w = this.world, row = UPGRADES[this.selected];
+    const b = this.box(), d = this.detail(), w = this.world, row = must(UPGRADES[this.selected], 'the chosen upgrade');
     label(c, "Isolde's order book", b.x + 14, b.y + 22, { size: 24, color: 'cream', outline: true });
     label(c, closeHint(undefined, 'leave'), b.x + b.w - 14, b.y + 20, { align: 'right', color: 'cream', outline: true });
     UPGRADES.forEach((u, i) => {

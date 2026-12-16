@@ -17,7 +17,8 @@ import { liveSteps } from '../game/hitFeel';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { lockTarget } from '../game/mage';
 import { runeKnown, runeSlots } from '../game/runes';
-import { stepWorld, type World } from '../game/world';
+import { stateIn, stepWorld, type World } from '../game/world';
+import { must } from '../must';
 
 const CELL = 8;
 type Point = { x: number; y: number };
@@ -122,7 +123,7 @@ export class Bot {
   path(goal: (p: Point) => boolean, around?: Actor[]): Point[] | null {
     const area = areaOf(this.mage.area), base = this.grid(area), m = this.mage;
     const cols = area.cols * 4 + 1, rows = area.rows * 4 + 1;
-    const others = around ?? this.world.areas[m.area].actors.filter(a => alive(a));
+    const others = around ?? stateIn(this.world, m.area).actors.filter(a => alive(a));
     const free = (cx: number, cy: number): boolean => {
       if (cx < 0 || cy < 0 || cx >= cols || cy >= rows || !base[cy * cols + cx]) return false;
       const x = cx * CELL, y = cy * CELL;
@@ -145,7 +146,7 @@ export class Bot {
     let edge = [start];
     const done = (i: number): Point[] => {
       const out: Point[] = [];
-      for (let at = i; at !== start; at = from[at]) out.push({ x: (at % cols) * CELL, y: Math.floor(at / cols) * CELL });
+      for (let at = i; at !== start; at = from[at] ?? start) out.push({ x: (at % cols) * CELL, y: Math.floor(at / cols) * CELL });
       out.push({ x: sx * CELL, y: sy * CELL });
       return out.reverse();
     };
@@ -157,7 +158,7 @@ export class Bot {
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
           if (!dx && !dy) continue;
           const nx = cx + dx, ny = cy + dy, n = ny * cols + nx;
-          if (!free(nx, ny) || from[n] >= 0) continue;
+          if (!free(nx, ny) || (from[n] ?? -1) >= 0) continue;
           if (dx && dy && (!free(cx + dx, cy) || !free(cx, cy + dy))) continue; // no cutting corners
           from[n] = i;
           if (goal({ x: nx * CELL, y: ny * CELL })) return done(n);
@@ -186,18 +187,19 @@ export class Bot {
     for (let n = 0; n < limit; n++) {
       if (m.area !== area) return false;
       if (!path) { if (++tries > 4) return false; this.jiggle(); path = this.path(goal); i = 0; continue; }
-      while (i < path.length - 1 && dist(m, path[i]) < 6) i++;
-      if (i >= path.length - 1) {
+      for (let p = path[i]; i < path.length - 1 && p && dist(m, p) < 6; p = path[i]) i++;
+      const at = path[i];
+      if (i >= path.length - 1 || !at) {
         // the last cell is one the goal accepts: step onto it, since he stops a little off wherever he walks to
         if (goal(m) && Math.hypot(m.vx, m.vy) < 0.3) return true;
-        const end = path[path.length - 1];
+        const end = must(path[path.length - 1], 'the end of the path');
         if (dist(m, end) <= 2.5 || this.settle(end, 1.6)) return true;
         if (++tries > 4) return false;
         path = this.path(goal); i = 0; continue;
       }
       const x = m.x, y = m.y;
       // held up for a moment: he may be a hair off the cell and caught on a post beside it, so line up exactly
-      this.step({ ...this.toward(path[i], still > 6 ? 0.01 : 0.8), ...opts.press });
+      this.step({ ...this.toward(at, still > 6 ? 0.01 : 0.8), ...opts.press });
       still = Math.hypot(m.x - x, m.y - y) < 0.2 ? still + 1 : 0;
       if (still > 24 || (opts.moving && ++since > 40)) {
         if (still > 24) { this.tally.stuck++; if (++tries > 6) return false; this.jiggle(); }
@@ -210,7 +212,7 @@ export class Bot {
   /** A few steps in some free direction, to get off whatever he is caught on. */
   private jiggle(): void {
     const ways: Dir[] = ['north', 'east', 'south', 'west', 'north-east', 'south-west', 'north-west', 'south-east'];
-    const v = vecOf(ways[(this.tally.steps + this.tally.stuck) % ways.length]);
+    const v = vecOf(must(ways[(this.tally.steps + this.tally.stuck) % ways.length], 'a way to jiggle'));
     for (let i = 0; i < 14; i++) this.step({ x: Math.sign(Math.round(v.x)), y: Math.sign(Math.round(v.y)) });
   }
 
@@ -221,10 +223,11 @@ export class Bot {
     while (edge.length) {
       const next: typeof edge = [];
       for (const s of edge) {
-        if (seen.has(s.to) || !AREAS[s.to]) continue;
+        const there = AREAS[s.to];
+        if (seen.has(s.to) || !there) continue;
         if (s.to === to) return s.first;
         seen.add(s.to);
-        for (const e of AREAS[s.to].exits) next.push({ first: s.first, to: e.to });
+        for (const e of there.exits) next.push({ first: s.first, to: e.to });
       }
       edge = next;
     }
@@ -278,7 +281,7 @@ export class Bot {
   }
 
   /** The villager's actor, wherever they are in their area. */
-  villager(id: string): Actor | undefined { return this.world.areas.town.actors.find(a => a.id === id && alive(a)); }
+  villager(id: string): Actor | undefined { return stateIn(this.world, 'town').actors.find(a => a.id === id && alive(a)); }
 
   /** Walk up to a villager and talk. Returns the talk event, or null. */
   talk(id: string): Extract<GameEvent, { type: 'talk' }> | null {
@@ -391,9 +394,10 @@ export class Bot {
   /** Lock onto an actor that is not a monster (something a request put on the map) and throw shots until it is gone. */
   shootActor(area: string, id: string, runes: string[], most = 6): boolean {
     if (!this.travel(area)) return false;
-    const who = (): Actor | undefined => this.world.areas[area].actors.find(o => o.id === id && alive(o));
-    for (let n = 0; n < most && who(); n++) {
-      const o = who()!;
+    const who = (): Actor | undefined => stateIn(this.world, area).actors.find(o => o.id === id && alive(o));
+    for (let n = 0; n < most; n++) {
+      const o = who();
+      if (!o) break;
       if (!this.walk(q => { const d = dist(q, o); return d <= 120 && d >= 60; })) return false;
       this.face(o);
       if (lockTarget(this.world)?.id !== id) { if (lockTarget(this.world)) this.step({ lock: true }); this.step({ lock: true }); }
@@ -420,7 +424,7 @@ export class Bot {
   // --- fighting -------------------------------------------------------------------------------------------
 
   /** The living monsters in the mage's area. */
-  foes(): Actor[] { return this.world.areas[this.mage.area].actors.filter(a => a.kind === 'monster' && a.team !== this.mage.team && alive(a)); }
+  foes(): Actor[] { return stateIn(this.world, this.mage.area).actors.filter(a => a.kind === 'monster' && a.team !== this.mage.team && alive(a)); }
 
   /** The best thing in the bag for getting health or mana back, or null. */
   private remedy(kind: 'hp' | 'mana'): string | null {
@@ -475,7 +479,7 @@ export class Bot {
     const coming = w.spells.shots.filter(o => o.source.id === m.id).reduce((n, o) => n + spellRow(o.spell).effects.reduce((k, fx) => k + (fx.damage ?? 0), 0), 0);
     if (coming >= target.hp) { this.step(td < 70 ? away : {}); return; }
     // the first spell on the list that reaches; a foe one small hit from done gets the last on the list (the cheap one)
-    const reaches = spells.filter(r => this.canCast(r) && (spellFor(r)!.shape.kind !== 'shot' || (spellFor(r)!.shape as { range: number }).range - 16 >= td));
+    const reaches = spells.filter(r => { const shape = this.canCast(r) ? must(spellFor(r), `the spell of ${r.join('+')}`).shape : null; return !!shape && (shape.kind !== 'shot' || shape.range - 16 >= td); });
     const pick = target.hp <= 10 ? reaches[reaches.length - 1] : reaches[0];
     if (pick) { this.load(pick); this.step({ cast: true }); return; }
     // nothing to throw: close in if he is too far, back off if too near, and let the mana come back
@@ -504,7 +508,7 @@ export class Bot {
    */
   sees(from: Point, target: Actor, roomy = false): boolean {
     const area = areaOf(this.mage.area), d = dist(from, target);
-    const inTheWay = this.world.areas[this.mage.area].actors.filter(a => a.id !== target.id && a.kind !== 'monster' && !(a.kind === 'obstacle' && a.team === this.mage.team) && alive(a));
+    const inTheWay = stateIn(this.world, this.mage.area).actors.filter(a => a.id !== target.id && a.kind !== 'monster' && !(a.kind === 'obstacle' && a.team === this.mage.team) && alive(a));
     // `roomy` (asked when choosing where to stand) wants a little clear to each side of the line too, short of the
     // target, which may stand hard against a wall: both of them move while the spell is being cast, and a post is thin
     const nx = -(target.y - from.y) / Math.max(1, d) * 5, ny = (target.x - from.x) / Math.max(1, d) * 5;
@@ -529,8 +533,8 @@ export class Bot {
     const p = this.spot.path;
     if (!p || !p.length) return this.toward(foe);
     let i = 0;
-    while (i < p.length - 1 && dist(this.mage, p[i]) < 6) i++;
-    return this.toward(p[i]);
+    for (let at = p[i]; i < p.length - 1 && at && dist(this.mage, at) < 6; at = p[i]) i++;
+    return this.toward(p[i] ?? foe);
   }
 
   /** Fight every monster within `reach` of the mage until none is left, he is down, or `until` says stop. */
@@ -539,8 +543,9 @@ export class Bot {
     for (let n = 0; n < (opts.maxSteps ?? 7200); n++) {
       if (opts.until?.()) return true;
       const near = this.foes().filter(f => dist(this.mage, f) <= reach).sort((a, b) => dist(this.mage, a) - dist(this.mage, b));
-      if (!near.length) return true;
-      this.fightStep(near[0], spells);
+      const first = near[0];
+      if (!first) return true;
+      this.fightStep(first, spells);
     }
     return false;
   }

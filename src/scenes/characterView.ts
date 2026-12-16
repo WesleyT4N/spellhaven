@@ -88,7 +88,7 @@ export function drawMage(c: Ctx, world: World, move: MageMove): void {
   const row = s.rows.indexOf(m.dir) * s.cell;
   if (m.state === 'dodge') {
     // a trail: two fading copies of him where he was a few steps ago
-    for (const [back, alpha] of [[5, 0.2], [2.5, 0.4]]) {
+    for (const [back, alpha] of [[5, 0.2], [2.5, 0.4]] as const) {
       c.globalAlpha = alpha;
       cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x - m.vx * back, y - m.vy * back);
     }

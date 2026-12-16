@@ -6,6 +6,7 @@ import { INTRO, DAYS, LINES, CARDS, NAME_MAX, NAME_MIN } from '../game/data/stor
 import { ALL_REQUESTS } from '../game/data/requests';
 import { SPELLS } from '../game/data/spells';
 import { VILLAGERS, villagerRow } from '../game/data/villagers';
+import { keysOf } from '../guards';
 
 export interface ScriptEntry {
   /** The entry's key in script/script.json. */
@@ -36,8 +37,9 @@ const STORY: Record<keyof typeof LINES, { who: string; group: string; label: str
   lane: { who: 'wick', group: 'The arrival', label: 'Wick at the end of the lane', note: 'Where he stops, by the sign for the tower.' },
   fenWarning: { who: 'fen', group: 'Later days', label: 'Fen warns of the first night', note: 'Day 3, the day before the first defense night, when the defenses unlock. A night comes every third day.' },
 };
+const SPEAKERS: Partial<Record<string, { who: string }>> = STORY;
 /** The villager who says one of the story's speeches (a key of LINES), by id. */
-export const storySpeaker = (key: string): string | undefined => (STORY as Record<string, { who: string } | undefined>)[key]?.who;
+export const storySpeaker = (key: string): string | undefined => SPEAKERS[key]?.who;
 const CARD_NOTES: Record<string, { label: string; note: string }> = {
   opening: { label: 'Opening card', note: 'Shown over black as a new game starts, one line fading in after another.' },
   home: { label: 'First time in the tower', note: 'Shown over the tower room the first time the mage steps inside.' },
@@ -61,7 +63,7 @@ export function scriptCatalogue(): ScriptEntry[] {
 
   // --- the story
   for (const id of Object.keys(CARDS)) add({ id: `card.${id}`, section: 'Story', group: 'Story cards', label: CARD_NOTES[id]?.label ?? id, note: CARD_NOTES[id]?.note ?? 'A page of lines over a dark screen.', max: 110, most: 4 });
-  for (const key of Object.keys(LINES) as Array<keyof typeof LINES>) {
+  for (const key of keysOf(LINES)) {
     const s = STORY[key];
     add({ id: `story.${key}`, section: 'Story', group: s.group, label: s.label, who: nameOf(s.who), note: `${s.note} Each line is one page of the talk box.`, max: SPEECH, most: 4, tokens: [TOWN] });
   }

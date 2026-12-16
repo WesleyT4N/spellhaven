@@ -14,6 +14,7 @@ import type { UiInput } from '../controls';
 import { listMove, tappedOutside } from '../menu';
 import { iconCentred, inRect, label, panel, type Rect } from '../ui';
 import { wrap } from './wrap';
+import { must } from '../../must';
 
 /** Why a defense cannot be set down, in words, for toasts.ts. */
 export const PLACE_REFUSED: Partial<Record<RefuseReason, string>> = {
@@ -39,7 +40,7 @@ export class CraftPanel {
 
   /** Making one leaves the screen open, to make another. */
   private go(): void {
-    const row = WARDS[this.selected], no = makeRefusal(this.world, row.id);
+    const row = must(WARDS[this.selected], 'the chosen ward'), no = makeRefusal(this.world, row.id);
     if (no) { this.message = MAKE_REFUSED[no] ?? 'That cannot be done.'; return; }
     this.act({ kind: 'make', ward: row.id });
     this.message = `${row.name} made. It is on your hotbar.`;

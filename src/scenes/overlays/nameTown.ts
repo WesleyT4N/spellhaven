@@ -12,12 +12,12 @@ import type { Overlay } from './overlay';
 
 /** What a key types: letters, and the three marks a name may carry. */
 function typed(code: string): string | null {
-  if (/^Key[A-Z]$/.test(code)) return code[3].toLowerCase();
+  if (/^Key[A-Z]$/.test(code)) return code.charAt(3).toLowerCase();
   return code === 'Space' ? ' ' : code === 'Minus' ? '-' : code === 'Quote' ? '\'' : null;
 }
 
 export class NameTownOverlay implements Overlay {
-  private name = TOWN_NAMES[0];
+  private name = TOWN_NAMES[0] ?? '';
   /** Which idea is showing, or -1 once the player has typed something of their own. */
   private idea = 0;
   /** The first key typed replaces the idea on show instead of adding to it. */
@@ -37,7 +37,7 @@ export class NameTownOverlay implements Overlay {
 
   private turn(by: number): void {
     this.idea = ((this.idea < 0 ? (by > 0 ? -1 : 0) : this.idea) + by + TOWN_NAMES.length) % TOWN_NAMES.length;
-    this.name = TOWN_NAMES[this.idea];
+    this.name = TOWN_NAMES[this.idea] ?? '';
     this.fresh = true;
   }
 

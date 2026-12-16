@@ -23,6 +23,7 @@ import { EVENING_START } from '../game/time';
 import { UPGRADES } from '../game/data/upgrades';
 import { hasUpgrade, orderBlock, ordersOpen } from '../game/upgrades';
 import { Bot, type Tally } from './bot';
+import { must } from '../must';
 
 export interface DayReport {
   day: number; ended: number; reason: string; gold: number; goldGained: number; xp: number;
@@ -90,7 +91,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
 
   function sleep(): void {
     if (!bot.travel('tower')) { note('could not get home'); return; }
-    const bed = areaOf('tower').props.find(p => p.id === 'bed')!;
+    const bed = must(areaOf('tower').props.find(p => p.id === 'bed'), 'the bed');
     bot.walk(p => Math.abs(p.x - bed.x) < 40 && p.y > bed.y && p.y - bed.y < 24);
     for (let i = 0; i < 30; i++) bot.step({ sleep: true });
     note('the bed would not have him');
@@ -104,9 +105,9 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     }
   }
   function takeBoard(): void {
-    if (!boardRequests(w).some(r => !w.requests.byId[r.id].taken)) return;
+    if (!boardRequests(w).some(r => !must(w.requests.byId[r.id], `request ${r.id}`).taken)) return;
     if (!bot.use('town', 'board')) { note('could not reach the board'); return; }
-    for (const r of boardRequests(w)) if (!w.requests.byId[r.id].taken) bot.step({ take: r.id });
+    for (const r of boardRequests(w)) if (!must(w.requests.byId[r.id], `request ${r.id}`).taken) bot.step({ take: r.id });
   }
   function atStore(run: () => void): void {
     if (!storeOpen(w)) return;
@@ -115,7 +116,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   const buy = (item: string, n: number): void => { for (let i = 0; i < n; i++) if (!bot.act({ kind: 'buy', item })) return; };
   function atBench(run: () => void): void { if (bot.use('tower', 'bench')) run(); else note('could not reach the bench'); }
   function brew(recipe: string): void {
-    const row = recipeRow(recipe)!;
+    const row = must(recipeRow(recipe), `the recipe ${recipe}`);
     if (!canBrew(w) || w.tower.brew || row.ingredients.some(i => have(i.item) < i.count)) return;
     atBench(() => { if (bot.act({ kind: 'brew', recipe })) bot.note(`brewing ${recipe}`); });
   }
@@ -172,7 +173,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   }
   /** Set a defense down on clear ground near a point of the town. */
   function place(ward: string, near: Point): boolean {
-    const row = wardRow(ward)!;
+    const row = must(wardRow(ward), `the ward ${ward}`);
     if (have(ward) < 1 || !bot.travel('town')) return false;
     const ways: Dir[] = ['north', 'south', 'east', 'west'];
     for (let ring = 0; ring <= 3; ring++) for (let i = 0; i < (ring ? 8 : 1); i++) {
@@ -199,7 +200,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   }
   /** Set down whatever defenses are in the bag: one by each gate, which is also what Old Fen asks for, and the rest along the two roads in. */
   function setDefenses(): void {
-    const east = GATES.east, south = GATES.south;
+    const east = must(GATES.east, 'the east gate'), south = must(GATES.south, 'the south gate');
     const spots: Point[] = [{ x: east.x - 150, y: east.y }, { x: south.x, y: south.y - 150 }, { x: east.x - 400, y: east.y }, { x: south.x, y: south.y - 320 }, { x: INN_DOOR.x + 130, y: INN_DOOR.y + 60 }, { x: INN_DOOR.x - 60, y: INN_DOOR.y + 110 }];
     for (const spot of spots) {
       const ward = ['trap', 'ward', 'barrier'].find(id => have(id) > 0);
@@ -216,7 +217,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       const foes = bot.foes().filter(f => f.id.startsWith('night:') || dist(m, f) < 90).sort((a, b) => dist(INN_DOOR, a) - dist(INN_DOOR, b));
       if (!foes.length || !alive(m)) {
         // between waves: back to the door, a bite if he needs one
-        if (alive(m) && dist(m, INN_DOOR) > 110) { const p = bot.path(q => dist(q, INN_DOOR) <= 90); bot.step(p && p.length ? { x: Math.sign(p[Math.min(1, p.length - 1)].x - m.x), y: Math.sign(p[Math.min(1, p.length - 1)].y - m.y) } : {}); }
+        if (alive(m) && dist(m, INN_DOOR) > 110) { const p = bot.path(q => dist(q, INN_DOOR) <= 90), to = p?.[1] ?? p?.[0]; bot.step(to ? { x: Math.sign(to.x - m.x), y: Math.sign(to.y - m.y) } : {}); }
         else if (alive(m) && m.hp <= 60 && (m.state === 'idle' || m.state === 'walk')) { const food = ['potion-red', 'stew', 'pie', 'bread', 'turnip'].find(i => have(i) > 0); if (food) bot.act({ kind: 'use', item: food }); else bot.step(); }
         else bot.step();
         continue;
@@ -225,7 +226,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (m.hp <= 40 && (m.state === 'idle' || m.state === 'walk')) { const food = ['potion-red', 'stew', 'pie', 'bread', 'turnip'].find(i => have(i) > 0); if (food && bot.act({ kind: 'use', item: food })) continue; }
       // one that is on him comes first (running from it while the others chew the door loses the night), then the one nearest the door
       const onHim = foes.filter(f => w.monsters.brains[f.id]?.target === m.id && dist(m, f) < 130).sort((a, b) => dist(m, a) - dist(m, b));
-      bot.fightStep(onHim[0] ?? foes[0], SHOTS);
+      bot.fightStep(must(onHim[0] ?? foes[0], 'a foe'), SHOTS);
     }
     bot.wait(600);
   }
@@ -233,10 +234,10 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   /** The morning's small jobs: hear out whoever has one, and do the ones a spell in the town settles. */
   function chores(): void {
     for (const r of openRequests(w).filter(q => q.daily)) {
-      if (r.source === 'talk' && !w.requests.byId[r.id].taken) attempt(`hear ${r.from} out`, () => !!bot.talk(r.from));
+      if (r.source === 'talk' && !must(w.requests.byId[r.id], `request ${r.id}`).taken) attempt(`hear ${r.from} out`, () => !!bot.talk(r.from));
       for (const g of leaves(r.goal)) {
         if (g.kind !== 'tag' || g.target.kind !== 'prop' || r.area !== 'town') continue;
-        const id = g.target.id, prop = areaOf('town').props.find(p => p.id === id)!;
+        const id = g.target.id, prop = must(areaOf('town').props.find(p => p.id === id), `the prop ${id}`);
         for (let i = 0; i < (g.count ?? 1) && open(r.id); i++) {
           bot.rest(12);
           attempt(`do ${r.id}`, () => id.startsWith('plot-') ? bot.castAt('town', prop, [g.tag], 30) : bot.shootProp('town', id, [g.tag]));
@@ -247,7 +248,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   }
   /** Hand over whatever the open small jobs want that is already in the bag. */
   function handIns(): void {
-    for (const r of openRequests(w).filter(q => q.daily && w.requests.byId[q.id].taken)) {
+    for (const r of openRequests(w).filter(q => q.daily && must(w.requests.byId[q.id], `request ${q.id}`).taken)) {
       const want = handIn(r.goal);
       if (want && have(want.item) >= want.count) attempt(`hand in ${r.id}`, () => !!bot.talk(r.from));
     }
@@ -273,7 +274,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
         if (beat === 'arrive') { bot.wait(90, () => w.story.walkIn <= 0); attempt('talk to Maren', () => !!bot.talk('maren')); }
         else if (beat === 'name') bot.act({ kind: 'name', name: 'Elm Bay' });
         else if (beat === 'follow-maren') follow('maren', beat);
-        else if (beat === 'meet') { const left = VILLAGERS.find(v => !w.villagers.byId[v.id].met); if (left) attempt(`meet ${left.id}`, () => !!bot.talk(left.id)); }
+        else if (beat === 'meet') { const left = VILLAGERS.find(v => !must(w.villagers.byId[v.id], `the record of ${v.id}`).met); if (left) attempt(`meet ${left.id}`, () => !!bot.talk(left.id)); }
         else if (beat === 'lantern') {
           const st = w.requests.byId['wick-lantern'];
           if (st?.status === 'open' && st.taken) attempt('light the lantern', () => bot.shootProp('town', 'lantern', FIRE));
@@ -297,7 +298,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       takeBoard();
       attempt('hear Old Fen out', () => !!bot.talk('fen'));
       attempt('talk to Tobin', () => !!bot.talk('tobin'));
-      if (open('tobin-beetles')) { const c = areaOf('town').props.find(p => p.id === 'cabbages')!; attempt('wash the beetles off', () => bot.castAt('town', { x: c.x, y: c.y + 4 }, WATER, 34)); }
+      if (open('tobin-beetles')) { const c = must(areaOf('town').props.find(p => p.id === 'cabbages'), 'the cabbages'); attempt('wash the beetles off', () => bot.castAt('town', { x: c.x, y: c.y + 4 }, WATER, 34)); }
       chores();
       forest(true, EVENING_START);
       handIns();
@@ -324,7 +325,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     5: () => {
       if (!opts.lazy) atBench(() => { if (!bot.act({ kind: 'repair', repair: 'bench' })) note('could not afford the bench'); });
       attempt('talk to Wick', () => !!bot.talk('wick'));
-      if (open('wick-cat')) { const c = areaOf('town').props.find(p => p.id === 'cat-roof')!; attempt('coax the cat down', () => bot.castAt('town', { x: c.x, y: c.y }, EARTH, 34)); }
+      if (open('wick-cat')) { const c = must(areaOf('town').props.find(p => p.id === 'cat-roof'), 'the cat on the roof'); attempt('coax the cat down', () => bot.castAt('town', { x: c.x, y: c.y }, EARTH, 34)); }
       attempt('talk to Old Fen', () => !!bot.talk('fen'));
       if (open('fen-wound')) attempt('mend Old Fen', () => { const fen = bot.villager('fen'); bot.rest(20); return !!fen && bot.walk(p => dist(p, fen) <= 30 && dist(p, fen) >= 12, { moving: true }) && bot.cast(HEAL); });
       thorns(!opts.lazy);
@@ -367,7 +368,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
 
   for (let day = 1; day <= (opts.lastDay ?? 7); day++) {
     if (w.time.day !== day) break;
-    bot.playDay(days[day]);
+    bot.playDay(must(days[day], `the plan for day ${day}`));
     if (w.time.day === day) { note('the day never ended'); break; }
   }
   report.missed.push(...openRequests(w).map(r => r.id).filter(id => !report.missed.includes(id)));

@@ -69,8 +69,9 @@ function decode(path: string): Promise<AudioBuffer | null> {
   const known = decoding.get(path);
   if (known) return known;
   const url = assetUrl(path);
-  const job = !ctx || !url ? Promise.resolve(null) : bytes(url)
-    .then(data => ctx!.decodeAudioData(data))
+  const audio = ctx;
+  const job = !audio || !url ? Promise.resolve(null) : bytes(url)
+    .then(data => audio.decodeAudioData(data))
     .then(buffer => { buffers.set(path, buffer); return buffer; })
     .catch(() => { console.warn(`audio ${path} did not decode`); return null; });
   decoding.set(path, job);
@@ -168,7 +169,7 @@ function startWanted(): void {
     const source = audio.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
-    if ((o.loopEnd ?? 0) > (o.loopStart ?? 0)) { source.loopStart = o.loopStart ?? 0; source.loopEnd = o.loopEnd!; }
+    if (o.loopEnd !== undefined && o.loopEnd > (o.loopStart ?? 0)) { source.loopStart = o.loopStart ?? 0; source.loopEnd = o.loopEnd; }
     const gain = audio.createGain();
     gain.gain.setValueAtTime(0, audio.currentTime);
     gain.gain.linearRampToValueAtTime(o.volume ?? 1, audio.currentTime + fade);

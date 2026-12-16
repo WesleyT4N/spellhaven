@@ -26,7 +26,7 @@ export class StoryCardOverlay implements Overlay {
     this.t++;
     if (this.lifting >= 0) return ++this.lifting >= LIFT ? 'close' : undefined;
     const all = this.began.length >= this.lines.length;
-    const since = this.t - this.began[this.began.length - 1];
+    const since = this.t - (this.began[this.began.length - 1] ?? 0);
     const press = ui.confirm || ui.cancel || ui.tap !== null;
     // the lines follow each other without help; a press hurries the next one in, and after the last it closes the page
     if (!all && (press || since >= LINE_GAP)) { this.began.push(this.t); return; }

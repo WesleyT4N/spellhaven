@@ -16,6 +16,10 @@ export interface EffectDef {
 }
 export type EffectName = keyof typeof sheet.effects;
 export const EFFECTS: Record<EffectName, EffectDef> = sheet.effects;
+/** An effect's anchor as x and y (effects.json gives every sheet both). */
+export const anchorOf = (d: EffectDef): readonly [number, number] => [d.anchor[0] ?? 0, d.anchor[1] ?? 0];
+/** Is this the name of an effect sheet? */
+export const isEffectName = (name: string): name is EffectName => name in EFFECTS;
 
 /** One effect playing in the world. */
 export interface Fx {

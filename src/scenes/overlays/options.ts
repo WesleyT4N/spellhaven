@@ -11,6 +11,7 @@ import { ACTIONS, VOLUMES, hintFor, rebind, resetKeys, setVolume, settings, type
 import { dim } from '../menu';
 import { highlight, inRect, kitSprite, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
+import { must } from '../../must';
 
 type Item =
   | { kind: 'volume'; id: VolumeId; name: string; rect: Rect }
@@ -42,7 +43,7 @@ export function optionsLayout(keys: boolean): { box: Rect; items: Item[] } {
 
 /** The item reached from `from` by a step that way: the nearest one in that direction, or `from` if there is none. */
 export function optionsMove(items: Item[], from: number, dx: number, dy: number): number {
-  const a = items[from].rect, ax = a.x + a.w / 2, ay = a.y + a.h / 2;
+  const a = must(items[from], 'the item moved from').rect, ax = a.x + a.w / 2, ay = a.y + a.h / 2;
   let best = from, score = Infinity;
   items.forEach((it, i) => {
     if (i === from) return;
@@ -81,18 +82,20 @@ export class OptionsOverlay implements Overlay {
     const { items } = optionsLayout(this.keys);
     this.index = Math.min(this.index, items.length - 1);
     let chosen = false;
-    if (ui.tap) {
-      const i = items.findIndex(it => inRect(ui.tap!, it.rect));
+    const tap = ui.tap;
+    if (tap) {
+      const i = items.findIndex(it => inRect(tap, it.rect));
       if (i < 0) return;
       this.index = i;
       const it = items[i];
+      if (!it) return;
       // a tap on a slider sets it to where the tap landed
-      if (it.kind === 'volume') { setVolume(it.id, (ui.tap.x - it.rect.x - SLIDER_X) / SLIDER_W); applyVolumes(); return; }
+      if (it.kind === 'volume') { setVolume(it.id, (tap.x - it.rect.x - SLIDER_X) / SLIDER_W); applyVolumes(); return; }
       chosen = true;
     }
     const here = items[this.index];
     if (!chosen) {
-      if (here.kind === 'volume' && (ui.left || ui.right)) { this.nudge(here.id, ui.right ? 0.1 : -0.1); return; }
+      if (here?.kind === 'volume' && (ui.left || ui.right)) { this.nudge(here.id, ui.right ? 0.1 : -0.1); return; }
       if (ui.up) this.index = optionsMove(items, this.index, 0, -1);
       else if (ui.down) this.index = optionsMove(items, this.index, 0, 1);
       else if (ui.left) this.index = optionsMove(items, this.index, -1, 0);
@@ -100,6 +103,7 @@ export class OptionsOverlay implements Overlay {
       if (!ui.confirm) return;
     }
     const it = items[this.index];
+    if (!it) return;
     if (it.kind === 'key') this.waiting = it.id;
     else if (it.kind === 'reset') resetKeys();
     else if (it.kind === 'back') return 'close';

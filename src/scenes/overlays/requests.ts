@@ -15,6 +15,7 @@ import { icon, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 import { wrapText } from './talk';
 import { hintFor } from '../settings';
+import { must } from '../../must';
 
 const FONT = '16px "Jersey 10", monospace', LINE_H = 13;
 const nameOf = (id: string): string => villagerRow(id)?.name ?? id;
@@ -126,7 +127,7 @@ const ENDED: Record<string, string> = { done: 'Done', failed: 'Spoiled', expired
  */
 export function logEntries(world: World): RequestRow[] {
   const ended = ALL_REQUESTS.filter(r => { const st = world.requests.byId[r.id]; return st && st.status !== 'open' && (!r.daily || st.taken); })
-    .sort((a, b) => world.requests.byId[b.id].ended - world.requests.byId[a.id].ended);
+    .sort((a, b) => must(world.requests.byId[b.id], `request ${b.id}`).ended - must(world.requests.byId[a.id], `request ${a.id}`).ended);
   return [...takenRequests(world), ...ended];
 }
 
@@ -162,7 +163,7 @@ export class RequestLogOverlay implements Overlay {
       panel(c, 'select_ring_30', { x: r.x - 1, y: r.y, w: r.w + 2, h: r.h });
     }
     entries.forEach((row, i) => {
-      const r = this.rowBox(i), status = this.world.requests.byId[row.id].status;
+      const r = this.rowBox(i), status = must(this.world.requests.byId[row.id], `request ${row.id}`).status;
       icon(c, status === 'open' ? 'icon_pin' : status === 'done' ? 'icon_seal' : 'icon_heart_empty', r.x + 4, r.y + (status === 'open' ? 6 : 4));
     });
   }
@@ -172,7 +173,7 @@ export class RequestLogOverlay implements Overlay {
     label(c, 'Requests', b.x + PAD + 2, b.y + 23, { size: 24, color: 'cream', outline: true });
     label(c, closeHint('requests'), b.x + b.w - PAD - 2, b.y + 21, { align: 'right', color: 'cream', outline: true });
     entries.forEach((row, i) => {
-      const r = this.rowBox(i), open = world.requests.byId[row.id].status === 'open';
+      const r = this.rowBox(i), open = must(world.requests.byId[row.id], `request ${row.id}`).status === 'open';
       label(c, row.title, r.x + 17, r.y + 13, { color: open ? 'text' : 'text_muted' });
     });
     c.font = FONT;
@@ -183,7 +184,7 @@ export class RequestLogOverlay implements Overlay {
         .forEach((line, i) => label(c, line, side.x + 10, side.y + 24 + i * LINE_H, { color: 'text_muted' }));
       return;
     }
-    const st = world.requests.byId[row.id], open = st.status === 'open';
+    const st = must(world.requests.byId[row.id], `request ${row.id}`), open = st.status === 'open';
     label(c, row.title, side.x + 10, side.y + 26, { size: 24 });
     label(c, `For ${nameOf(row.from)}  ·  ${open ? daysLeftText(world, row) : ENDED[st.status]}`, side.x + 10, side.y + 42, { color: 'text_muted' });
     let y = side.y + 62;

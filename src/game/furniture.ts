@@ -11,7 +11,7 @@
 // (decided by Wes: a fine grid that matches the room). The reasons a spot is refused are Claude's picks.
 import { vecOf, type Feet } from './actors';
 import { BENCH_USE } from './alchemy';
-import { areaH, areaW, canStand, exitAt, faced, faces, type Area, type Face, type Prop } from './area';
+import { areaH, areaW, canStand, exitAt, FACES, faced, faces, type Area, type Face, type Prop } from './area';
 import { areaOf } from './areas';
 import { ARRANGE_USE, ROOM, tower } from './areas/tower';
 import type { GameEvent, RefuseReason } from './events';
@@ -275,12 +275,14 @@ export function stepFurniture(world: World, asked: Intent, events: GameEvent[]):
 }
 
 /** Move a piece (the `move` act). Only from inside the room, and with nothing in the air; the spot is brought onto the grid first. */
-export function moveFurniture(world: World, events: GameEvent[], id: string, x: number, y: number, face?: Face): boolean {
+export function moveFurniture(world: World, events: GameEvent[], id: string, x: number, y: number, asked?: string): boolean {
   const refuse = (reason: RefuseReason): false => refusal(events, 'move', reason);
   if (world.mage.area !== FURNISHED) return refuse('far');
   if (world.tower.held) return refuse('busy');
   const base = baseOf(id);
   if (!base?.movable) return refuse('unknown');
+  const face = FACES.find(f => f === asked);
+  if (asked && !face) return refuse('unknown');
   if (face && face !== 's' && !turnsOf(world, base).includes(face)) return refuse(faces(base).includes(face) ? 'locked' : 'unknown');
   const spot = settle(world, id, x, y, face), why = placeRefusal(world, id, spot);
   if (why) return refuse(why);

@@ -7,7 +7,7 @@ import { villagerMark } from '../game/requests';
 import { beatRow } from '../game/data/story';
 import { objective, wayTo, type Objective } from '../game/story';
 import type { World } from '../game/world';
-import { hintFor, type ActionId } from './settings';
+import { hintFor, isActionId } from './settings';
 import { label } from './ui';
 
 const MARKER = 'ui/story/marker.png', ARROW = 'ui/story/arrow.png';
@@ -18,7 +18,7 @@ const EDGE = { side: 22, top: 62, bottom: 100 };
 
 /** A beat's lines as the player reads them: `[action]` becomes the key that does it. */
 export function objectiveText(o: Objective, touch = touchActive()): { goal: string; hint?: string } {
-  const keys = (s: string): string => s.replace(/\[(\w+)\]/g, (_, id: string) => hintFor(id as ActionId));
+  const keys = (s: string): string => s.replace(/\[(\w+)\]/g, (all: string, id: string) => (isActionId(id) ? hintFor(id) : all));
   // on a touch screen the script's touch line stands in for a hint that names a key
   const hint = touch ? beatRow(o.beat)?.touch ?? (o.hint?.includes('[') ? undefined : o.hint) : o.hint;
   return { goal: keys(o.goal), hint: hint === undefined ? undefined : keys(hint) };

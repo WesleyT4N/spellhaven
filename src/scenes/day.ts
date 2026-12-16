@@ -5,6 +5,7 @@ import { clockText, DAY_END, phaseOf } from '../game/time';
 import { touchActive } from '../engine/input';
 import type { World } from '../game/world';
 import { icon, label, panel } from './ui';
+import { must } from '../must';
 
 type Rgb = [number, number, number];
 /** The colour the world is multiplied by through the day. White changes nothing. */
@@ -20,12 +21,16 @@ const SKY: Array<[minutes: number, colour: Rgb]> = [
 
 /** The tint for a time of day, blended between the hours listed above. */
 export function skyColour(minutes: number): Rgb {
-  if (minutes <= SKY[0][0]) return SKY[0][1];
-  for (let i = 1; i < SKY.length; i++) {
-    const [t1, c1] = SKY[i], [t0, c0] = SKY[i - 1];
-    if (minutes <= t1) { const k = (minutes - t0) / (t1 - t0); return [0, 1, 2].map(j => Math.round(c0[j] + (c1[j] - c0[j]) * k)) as Rgb; }
+  let [t0, c0] = must(SKY[0], 'the first sky colour');
+  if (minutes <= t0) return c0;
+  for (const [t1, c1] of SKY.slice(1)) {
+    if (minutes <= t1) {
+      const k = (minutes - t0) / (t1 - t0), mix = (j: 0 | 1 | 2): number => Math.round(c0[j] + (c1[j] - c0[j]) * k);
+      return [mix(0), mix(1), mix(2)];
+    }
+    [t0, c0] = [t1, c1];
   }
-  return SKY[SKY.length - 1][1];
+  return c0;
 }
 
 /** The clock sits top right, under the touch menu buttons when they are on screen. */

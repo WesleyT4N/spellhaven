@@ -39,12 +39,13 @@ import { talkTag } from '../scenes/requestText';
 import { drawObjectiveText } from '../scenes/storyView';
 import { drawToasts } from '../scenes/toasts';
 import { storySpeaker } from './scriptCatalogue';
+import { must } from '../must';
 
 registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png'], { query: '?url', import: 'default', eager: true }));
 registerAssetData(import.meta.glob(['../../assets/ui/kit.json', '../../assets/ink.json'], { import: 'default', eager: true }));
 
 /** The preview's copy of the script: the same object the game's `line()` reads, so writing here changes what the screens say. */
-const SCRIPT = raw as Record<string, string[]>;
+const SCRIPT: Record<string, string[]> = raw;
 
 // --- what the page tells it ---------------------------------------------------------------------------------
 
@@ -59,7 +60,7 @@ const townNow = (): string => asked || TOWN_NAMES[0] || 'Spellhaven';
  */
 function setEntry(id: string, lines: readonly string[]): void {
   SCRIPT[id] = lines.length ? [...lines] : [''];
-  const [family, key, part] = id.split('.'), first = lines[0] ?? '';
+  const [family, key = '', part] = id.split('.'), first = lines[0] ?? '';
   if (id === 'names.town') {
     const names = lines.filter(n => n.trim());
     TOWN_NAMES.splice(0, TOWN_NAMES.length, ...(names.length ? names : ['']));
@@ -124,7 +125,7 @@ function sample(): World {
   const world = newGame(1);
   world.story.town = townNow();
   world.story.named = true;
-  VILLAGERS.forEach((v, i) => { const rec = world.villagers.byId[v.id]; rec.met = true; rec.friendship = HEART_POINTS * ((i % 3) + 1); });
+  VILLAGERS.forEach((v, i) => { const rec = must(world.villagers.byId[v.id], `the record of ${v.id}`); rec.met = true; rec.friendship = HEART_POINTS * ((i % 3) + 1); });
   return world;
 }
 
@@ -150,7 +151,7 @@ const toast = (text: string): Part => ({ text: c => drawToasts(c, [{ text, t: 0 
 
 /** A world where one request is open, and taken if `taken`; on the board it sits among the day's other notes. */
 function requestWorld(id: string, taken: boolean): World {
-  const world = sample(), row = requestRow(id)!;
+  const world = sample(), row = must(requestRow(id), `the request ${id}`);
   world.time.day = row.day;
   world.requests.byId = {};
   for (const r of REQUESTS) {
@@ -166,13 +167,13 @@ function weekWorld(lost: boolean): World {
   world.story.tally = { monsters: 14, gold: 310 };
   world.spells.known = SPELLS.slice(0, 5).map(s => s.id);
   REQUESTS.slice(0, 7).forEach(r => { world.requests.byId[r.id] = { status: 'done', taken: true, counts: [], opened: r.day, ended: r.day, thanked: true }; });
-  if (lost) world.villagers.byId[VILLAGERS[VILLAGERS.length - 1].id].dead = true;
+  if (lost) must(world.villagers.byId[must(VILLAGERS[VILLAGERS.length - 1], 'a villager').id], 'the last villager\'s record').dead = true;
   return world;
 }
 
 /** The scene for an entry of the script, or null when there is nothing to show for it. */
 function sceneFor(id: string, o: ShowOptions): Scene | null {
-  const lines = SCRIPT[id] ?? [], [family, key, part] = id.split('.'), at = Math.min(o.line ?? 0, Math.max(0, lines.length - 1));
+  const lines = SCRIPT[id] ?? [], [family, key = '', part] = id.split('.'), at = Math.min(o.line ?? 0, Math.max(0, lines.length - 1));
 
   if (family === 'card') return { backdrop: key === 'opening' ? 'black' : 'tower', parts: [quick => card(lines.filter(Boolean), key === 'opening' ? 1 : 0.72, quick)] };
 
@@ -218,7 +219,7 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
     const world = sample();
     world.story.guided = true;
     world.story.beat = key;
-    if (key === 'meet') VILLAGERS.slice(2).forEach(v => { world.villagers.byId[v.id].met = false; });
+    if (key === 'meet') VILLAGERS.slice(2).forEach(v => { must(world.villagers.byId[v.id], `the record of ${v.id}`).met = false; });
     if (key === 'lantern') {
       const st = world.requests.byId['wick-lantern'];
       if (st) { st.taken = part !== 'ask'; if (part === 'told') st.status = 'done'; }
@@ -336,7 +337,7 @@ class Stage {
     this.t = 0; this.gap = 0; this.part = null;
     if (!this.scene) return;
     this.index = index % this.scene.parts.length;
-    try { this.part = this.scene.parts[this.index](quick); } catch (err) { this.fail(err); }
+    try { this.part = must(this.scene.parts[this.index], 'a part of the scene')(quick); } catch (err) { this.fail(err); }
   }
 
   step(): void {
@@ -436,7 +437,7 @@ async function boot(): Promise<void> {
     has(id) { try { return sceneFor(id, {}) !== null; } catch { return false; } },
     stage: canvas => new Stage(canvas),
   };
-  (window as unknown as { spellhavenPreview: ScriptPreview }).spellhavenPreview = api;
+  Object.assign(window, { spellhavenPreview: api });
   window.dispatchEvent(new CustomEvent('spellhaven-preview', { detail: api }));
 }
 void boot();
