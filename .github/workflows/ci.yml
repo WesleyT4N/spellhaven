@@ -1,4 +1,5 @@
-# Runs on every PR and on every push to main.
+# Runs on every PR and on every push to main. Three kinds of job run side by side, so the wait is the longest one
+# rather than all of them in a row: the checks and builds, the Node tests, and one job per browser test.
 name: CI
 
 on:
@@ -15,9 +16,9 @@ concurrency:
 
 jobs:
   checks:
-    name: Type-check, builds, tests
+    name: Type-check, lint, builds
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,17 +30,60 @@ jobs:
         run: npm run typecheck
       - name: Lint (no any, as or !, every switch case named)
         run: npm run lint
-      - name: Dev build
-        run: npm run build
+      # the dev build and the script editor page are built by the browser jobs, which test them
       - name: Player build
         run: npm run build:prod
       - name: Native build (Windows and Android apps, asset files beside the page)
         run: npm run build:native
-      - name: Script editor page, with its previews of the game
-        run: npm run build:editor
+
+  rules:
+    name: Rules in Node
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Rules in Node (areas, mage, spells, world, time, forest, data, sound, properties)
         run: npm test
-      - name: Install the browser for the end-to-end test
-        run: npx playwright install --with-deps chromium
-      - name: The dev build and the script editor page in a headless browser
-        run: npm run test:e2e
+
+  browser:
+    name: Browser test (${{ matrix.test }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # one failing test does not stop the others, so a run shows every browser test that fails
+      fail-fast: false
+      matrix:
+        include:
+          - test: e2e
+            build: build
+          - test: labBrowser
+            build: build
+          - test: editorBrowser
+            build: build:editor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the page it tests
+        run: npm run ${{ matrix.build }}
+      # the browser download is kept between runs, keyed on the Playwright version that needs it
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-shell
+      # only the headless shell: the tests never open a browser window
+      - name: Install the browser
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: The page in a headless browser
+        run: npx tsx tests/${{ matrix.test }}.ts

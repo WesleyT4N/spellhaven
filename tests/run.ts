@@ -23,14 +23,27 @@ if (unknown.length) {
   console.error(`No such test: ${unknown.join(', ')}. The tests are: ${all.join(', ')}`);
   process.exit(2);
 }
-const names = asked.length ? all.filter(n => asked.includes(n)) : all;
+const picked = asked.length ? all.filter(n => asked.includes(n)) : all;
+
+/** The property tests take far longer than any other file, so they run as one part per core (PROPS_PART in properties.ts). */
+const PARTS = Math.max(2, availableParallelism());
+interface Job { name: string; file: string; part?: string }
+const jobs: Job[] = picked.flatMap(n => n !== 'properties' ? [{ name: n, file: n }]
+  : Array.from({ length: PARTS }, (_, i) => ({ name: `properties ${i + 1}/${PARTS}`, file: n, part: `${i}/${PARTS}` })));
+// the long ones start first, so no core sits idle at the end waiting for them
+const SLOW = ['properties', 'furniture'];
+const rank = (j: Job): number => (SLOW.includes(j.file) ? SLOW.indexOf(j.file) : SLOW.length);
+const order = jobs.map((_, i) => i).sort((a, b) => rank(jobs[a]) - rank(jobs[b]) || a - b);
+const names = jobs.map(j => j.name);
 
 interface Result { name: string; code: number; out: string; seconds: number }
 
-function run(name: string): Promise<Result> {
+function run(job: Job): Promise<Result> {
+  const name = job.name;
   return new Promise(done => {
     const started = Date.now();
-    const child = spawn(process.execPath, ['--import', 'tsx', join(here, `${name}.ts`)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const env = job.part ? { ...process.env, PROPS_PART: job.part } : process.env;
+    const child = spawn(process.execPath, ['--import', 'tsx', join(here, `${job.file}.ts`)], { stdio: ['ignore', 'pipe', 'pipe'], env });
     let out = '';
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { out += d; });
@@ -50,19 +63,19 @@ function show(): void {
   }
 }
 async function worker(): Promise<void> {
-  while (next < names.length) {
-    const i = next++;
-    results[i] = await run(names[i]);
+  while (next < order.length) {
+    const i = order[next++];
+    results[i] = await run(jobs[i]);
     show();
   }
 }
-await Promise.all(Array.from({ length: Math.min(availableParallelism(), names.length) }, worker));
+await Promise.all(Array.from({ length: Math.min(availableParallelism(), jobs.length) }, worker));
 
 const failed = results.filter(r => r.code !== 0);
 const took = ((Date.now() - started) / 1000).toFixed(1);
 if (failed.length) {
-  console.log(`\n${failed.length} of ${names.length} tests failed in ${took} s: ${failed.map(r => r.name).join(', ')}`);
-  console.log(`Run them again with: npm test -- ${failed.map(r => r.name).join(' ')}`);
+  console.log(`\n${failed.length} of ${jobs.length} test runs failed in ${took} s: ${failed.map(r => r.name).join(', ')}`);
+  console.log(`Run them again with: npm test -- ${[...new Set(failed.map(r => r.name.split(' ')[0]))].join(' ')}`);
   process.exit(1);
 }
-console.log(`\n${names.length} tests passed in ${took} s`);
+console.log(`\n${picked.length} tests passed in ${took} s`);
