@@ -11,6 +11,7 @@ import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { icon, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
+import { must } from '../../must';
 
 const WEEK_WORDS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 
@@ -24,7 +25,7 @@ export class WeekSummaryOverlay implements Overlay {
   constructor(world: World, week: number, won: boolean) {
     const done = REQUESTS.filter(r => world.requests.byId[r.id]?.status === 'done').length;
     const friends = VILLAGERS.reduce((n, v) => n + hearts(world, v.id), 0);
-    const lost = VILLAGERS.filter(v => world.villagers.byId[v.id].dead).length;
+    const lost = VILLAGERS.filter(v => must(world.villagers.byId[v.id], `the record of ${v.id}`).dead).length;
     const say = (part: string, values: Record<string, string | number>): string => fill(line(`screen.week.${part}`), { town: townName(world), ...values });
     this.title = say('title', { week: WEEK_WORDS[week - 1] ?? 'latest' });
     this.rows = [

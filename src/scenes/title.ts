@@ -18,6 +18,7 @@ import { loadGame, saveGame, savesKept } from './saving';
 import { setScene, type Scene } from './scene';
 import { titleSounds } from './sound';
 import { label, type Rect } from './ui';
+import { must } from '../must';
 
 const LOGO = 'ui/title/logo.png', SPARKLE_BLUE = 'ui/title/sparkle-blue.png', SHINE = 'ui/title/shine.png', SPARKLE = 'ui/title/sparkle.png';
 /** The sparkle sheet: four frames of an 11px star, small to big and back. */
@@ -53,7 +54,8 @@ export class TitleScene implements Scene {
     return [...(this.saved ? ['continue' as const] : []), 'new', ...(devSeam.jump ? ['jump' as const] : []), 'options'];
   }
   private labels(): string[] {
-    return this.rows().map(row => row === 'continue' ? `Continue: day ${this.saved!.time.day}, ${clockText(this.saved!.time.minutes, 10)}`
+    const saved = this.saved;
+    return this.rows().map(row => row === 'continue' && saved ? `Continue: day ${saved.time.day}, ${clockText(saved.time.minutes, 10)}`
       : row === 'new' ? (this.sure ? 'Replace the saved game?' : 'New game') : row === 'jump' ? 'Jump to' : 'Options');
   }
   private buttons(): Rect[] {
@@ -82,8 +84,8 @@ export class TitleScene implements Scene {
     if (chosen === null) return;
     if (chosen === 'options') { this.options = new OptionsOverlay(); return; }
     // a jump point is played like any game: it saves as it goes, in the one slot
-    if (chosen === 'jump') { this.options = devSeam.jump!(world => setScene(new PlayScene(world))); return; }
-    if (chosen === 'continue') { setScene(new PlayScene(this.saved!)); return; }
+    if (chosen === 'jump') { this.options = must(devSeam.jump, 'the Jump to menu')(world => setScene(new PlayScene(world))); return; }
+    if (chosen === 'continue') { setScene(new PlayScene(must(this.saved, 'the saved game'))); return; }
     if (this.saved && !this.sure) { this.sure = true; return; }
     // a new game is saved as it begins: the first morning
     const scene = new PlayScene();
@@ -143,9 +145,9 @@ export class TitleScene implements Scene {
     for (let i = 0; i < LOGO_SPARKLES; i++) {
       const every = 70 + i * 9, turn = Math.floor((t + i * 31) / every), at = (t + i * 31) % every;
       if (at >= SPARKLE_STEPS) continue;
-      const [x, y] = SPARKLE_SPOTS[(turn * 7 + i * 5) % SPARKLE_SPOTS.length];
+      const [x, y] = must(SPARKLE_SPOTS[(turn * 7 + i * 5) % SPARKLE_SPOTS.length], 'a sparkle spot');
       const frame = Math.floor(at / (SPARKLE_STEPS / 5));  // small, mid, big, mid, small
-      cell(c, (turn + i) % 3 === 0 ? SPARKLE : SPARKLE_BLUE, [0, 1, 2, 1, 0][frame] * SPARK, 0, SPARK, SPARK, lx + x - 5, ly + y - 5);
+      cell(c, (turn + i) % 3 === 0 ? SPARKLE : SPARKLE_BLUE, ([0, 1, 2, 1, 0][frame] ?? 0) * SPARK, 0, SPARK, SPARK, lx + x - 5, ly + y - 5);
     }
     drawButtons(c, this.buttons(), this.menu.index);
     this.options?.draw(c);

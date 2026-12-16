@@ -5,17 +5,21 @@
 import type { Ctx } from '../engine/gfx';
 import type { Actor } from '../game/actors';
 import type { GameEvent } from '../game/events';
-import { EFFECTS, spawnFx, type EffectName, type Fx } from '../game/fx';
+import { isEffectName, spawnFx, type Fx } from '../game/fx';
 import type { Tier } from '../game/hitFeel';
 import { CUT_TIER, FELL_TIER } from '../game/timber';
 import { kitColor, label } from './ui';
+import { must } from '../must';
 
 /** Screen kick in pixels by hit tier (light, solid, big, finishing), and how many steps it takes to settle. */
-const KICK = [0, 3, 4.5, 6], KICK_STEPS = 14;
+type PerTier = readonly [number, number, number, number];
+const KICK: PerTier = [0, 3, 4.5, 6], KICK_STEPS = 14;
 /** How far a struck actor is drawn knocked back, by tier, and how much of it is left each step. */
-const RECOIL = [2, 4, 6, 7], RECOIL_KEEP = 0.78;
+const RECOIL: PerTier = [2, 4, 6, 7], RECOIL_KEEP = 0.78;
 /** Steps an actor shows white after a hit, by tier (the hit pause holds it longer). */
-const FLASH = [5, 8, 11, 14];
+const FLASH: PerTier = [5, 8, 11, 14];
+/** The size of a hit's number, by tier. */
+const NUMBER_SIZE: PerTier = [16, 16, 24, 32];
 /** How high above an actor's feet a hit lands. */
 const BODY = 16;
 /** How high above a tree's foot a cut lands. */
@@ -47,7 +51,7 @@ export class HitFeelView {
         this.struck.set(e.actor, { flash: FLASH[tier], t: 0, rx: e.dx * RECOIL[tier], ry: e.dy * RECOIL[tier] });
         // the spark: a tick for a light hit, the element's burst for the rest, and a ground ring under a big one
         const spark = `hit-spark-${e.tag}`;
-        spawnFx(fx, (tier === 0 && !e.weak) || !(spark in EFFECTS) ? 'hit-light' : spark as EffectName, e.x + e.dx * 3, e.y - BODY + e.dy * 3);
+        spawnFx(fx, (tier === 0 && !e.weak) || !isEffectName(spark) ? 'hit-light' : spark, e.x + e.dx * 3, e.y - BODY + e.dy * 3);
         if (tier >= 2) spawnFx(fx, 'hit-ring', e.x, e.y);
         // a second number on the same actor in quick succession starts higher, so the two can both be read
         const crowd = this.pops.filter(p => p.t < 20 && Math.abs(p.x - e.x) < 16).length;
@@ -82,7 +86,7 @@ export class HitFeelView {
   step(frozen: boolean): void {
     this.frozen = frozen;
     this.tick++;
-    for (let i = this.pops.length - 1; i >= 0; i--) if (++this.pops[i].t >= NUMBER_STEPS) this.pops.splice(i, 1);
+    for (let i = this.pops.length - 1; i >= 0; i--) { const p = this.pops[i]; if (p && ++p.t >= NUMBER_STEPS) this.pops.splice(i, 1); }
     if (frozen) return;
     if (this.kickT < KICK_STEPS) this.kickT++;
     for (const [id, s] of this.struck) {
@@ -126,7 +130,7 @@ export class HitFeelView {
       // draw it again on its own canvas, turn every pixel it covers one colour, and lay that over it
       const S = 144, ox = Math.round(a.x) - S / 2, oy = Math.round(a.y) - S + 32;
       const sc = this.scratch ??= Object.assign(document.createElement('canvas'), { width: S, height: S });
-      const g = sc.getContext('2d')!;
+      const g = must(sc.getContext('2d'), 'a 2D canvas');
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, S, S);
@@ -149,7 +153,7 @@ export class HitFeelView {
       const k = p.t / NUMBER_STEPS;
       // pop up fast, hang, and drift to the side the hit went
       const rise = 18 * (1 - (1 - Math.min(1, k * 2.2)) ** 3);
-      const size = [16, 16, 24, 32][p.tier] + (p.weak ? 8 : 0) + (p.t < 4 ? 8 : 0);
+      const size = NUMBER_SIZE[p.tier] + (p.weak ? 8 : 0) + (p.t < 4 ? 8 : 0);
       if (k > 0.8 && p.t % 2) continue;
       const q = at ? at(p.x + p.side * 10 * k, p.y - rise) : { x: p.x - cam.x + p.side * 10 * k, y: p.y - cam.y - rise };
       label(c, p.text, Math.round(q.x), Math.round(q.y), { size, align: 'center', outline: true, color: p.mine ? 'hp' : p.tier >= 2 || p.weak ? 'highlight' : 'cream' });

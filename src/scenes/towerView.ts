@@ -41,12 +41,16 @@ const WINDOW_AT: Array<[minutes: number, frame: number]> = [[6 * 60, 0], [7.5 * 
 
 /** What the windows show at a time of day: one picture, with the next one over it at `k` (0 to 1). */
 export function windowMix(minutes: number): { from: number; to: number; k: number } {
-  if (minutes <= WINDOW_AT[0][0]) return { from: WINDOW_AT[0][1], to: WINDOW_AT[0][1], k: 0 };
-  for (let i = 1; i < WINDOW_AT.length; i++) {
-    const [t0, f0] = WINDOW_AT[i - 1], [t1, f1] = WINDOW_AT[i];
-    if (minutes <= t1) return { from: f0, to: f1, k: f0 === f1 ? 0 : (minutes - t0) / (t1 - t0) };
+  let before: [minutes: number, frame: number] | undefined;
+  for (const [t1, f1] of WINDOW_AT) {
+    if (minutes <= t1) {
+      if (!before) return { from: f1, to: f1, k: 0 };
+      const [t0, f0] = before;
+      return { from: f0, to: f1, k: f0 === f1 ? 0 : (minutes - t0) / (t1 - t0) };
+    }
+    before = [t1, f1];
   }
-  const last = WINDOW_AT[WINDOW_AT.length - 1][1];
+  const last = before?.[1] ?? 0;
   return { from: last, to: last, k: 0 };
 }
 

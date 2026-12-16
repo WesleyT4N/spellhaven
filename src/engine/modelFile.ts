@@ -18,6 +18,9 @@
 // - A scene's `extras` hold the sprite's foot point the shape was fitted to: a corner (0, 0, 0) lands on that pixel.
 // - The file's `extras` hold the sprite's path, its size and foot point when a box was fitted to it, and `hinge`
 //   (how high up a tree's trunk it hinges when felled).
+import { isList, isRecord } from '../guards';
+import { must } from '../must';
+
 export type V = [number, number, number];
 export type UV = [number, number];
 /** One flat face: corners top left, top right, bottom left, bottom right (a triangle repeats its top), and how bright it is (1 faces the light). `tex` names another sprite it wears than the model's own. */
@@ -71,7 +74,7 @@ export function writeModel(file: ModelFile, sprites: Record<string, { w: number;
     const a: Json['accessors'][number] = { bufferView: view(data, target), componentType: data instanceof Float32Array ? FLOAT : data instanceof Uint16Array ? U16 : U32, count: data.length / size, type };
     if (target === ARRAY && type !== 'VEC2' || type === 'VEC3') {
       const min: number[] = [], max: number[] = [];
-      for (let k = 0; k < size; k++) { let lo = Infinity, hi = -Infinity; for (let i = k; i < data.length; i += size) { lo = Math.min(lo, data[i]); hi = Math.max(hi, data[i]); } min.push(lo); max.push(hi); }
+      for (let k = 0; k < size; k++) { let lo = Infinity, hi = -Infinity; for (let i = k; i < data.length; i += size) { const x = data[i]; if (x === undefined) continue; lo = Math.min(lo, x); hi = Math.max(hi, x); } min.push(lo); max.push(hi); }
       a.min = min; a.max = max;
     }
     json.accessors.push(a);
@@ -100,19 +103,19 @@ export function writeModel(file: ModelFile, sprites: Record<string, { w: number;
     const prims: Json['meshes'][number]['primitives'] = [];
     for (let i = 0; i < faces.length;) {
       // a run of faces wearing the same picture
-      const tex = faces[i].tex ?? file.sprite;
+      const tex = must(faces[i], 'face').tex ?? file.sprite;
       let j = i;
-      while (j < faces.length && (faces[j].tex ?? file.sprite) === tex) j++;
+      while (j < faces.length && (faces[j]?.tex ?? file.sprite) === tex) j++;
       const run = faces.slice(i, j), n = run.length * 4;
       const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), shade = new Float32Array(n), sway = new Float32Array(n), flat = new Float32Array(n);
       const idx = n > 65535 ? new Uint32Array(run.length * 6) : new Uint16Array(run.length * 6);
       run.forEach((f, q) => {
-        for (let c = 0; c < 4; c++) {
-          const v = q * 4 + c, p = f.p[c];
+        f.p.forEach((p, c) => {
+          const v = q * 4 + c, t = must(f.uv[c], `${file.sprite}: a corner's uv`);
           pos[v * 3] = p[0]; pos[v * 3 + 1] = p[2]; pos[v * 3 + 2] = -p[1];
-          uv[v * 2] = f.uv[c][0]; uv[v * 2 + 1] = f.uv[c][1];
+          uv[v * 2] = t[0]; uv[v * 2 + 1] = t[1];
           shade[v] = f.shade; sway[v] = f.sway?.[c] ?? 0; flat[v] = f.flat ? 1 : 0;
-        }
+        });
         idx.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4 + 2, q * 4 + 1, q * 4 + 3], q * 6);
       });
       const attributes: Record<string, number> = { POSITION: accessor(pos, 'VEC3', 3, ARRAY), TEXCOORD_0: accessor(uv, 'VEC2', 2, ARRAY), _SHADE: accessor(shade, 'SCALAR', 1, ARRAY) };
@@ -125,11 +128,11 @@ export function writeModel(file: ModelFile, sprites: Record<string, { w: number;
     return json.meshes.length - 1;
   };
   file.shapes.forEach((m, s) => {
-    const kids: number[] = [];
-    json.nodes.push({ name: 'faces', mesh: mesh(`${file.names[s]} faces`, m.faces) }); kids.push(json.nodes.length - 1);
-    if (m.windows.length) { json.nodes.push({ name: 'windows', mesh: mesh(`${file.names[s]} windows`, m.windows) }); kids.push(json.nodes.length - 1); }
-    json.nodes.push({ name: file.names[s], children: kids, scale: [1 / 32, 1 / 32, 1 / 32] });
-    json.scenes.push({ name: file.names[s], nodes: [json.nodes.length - 1], ...(m.foot ? { extras: { foot: m.foot } } : {}) });
+    const kids: number[] = [], name = must(file.names[s], `${file.sprite}: the name of shape ${s}`);
+    json.nodes.push({ name: 'faces', mesh: mesh(`${name} faces`, m.faces) }); kids.push(json.nodes.length - 1);
+    if (m.windows.length) { json.nodes.push({ name: 'windows', mesh: mesh(`${name} windows`, m.windows) }); kids.push(json.nodes.length - 1); }
+    json.nodes.push({ name, children: kids, scale: [1 / 32, 1 / 32, 1 / 32] });
+    json.scenes.push({ name, nodes: [json.nodes.length - 1], ...(m.foot ? { extras: { foot: m.foot } } : {}) });
   });
   json.buffers.push({ byteLength: length });
   // the binary file: a header, the JSON (padded with spaces) and the data (padded with zeros)
@@ -145,32 +148,52 @@ export function writeModel(file: ModelFile, sprites: Record<string, { w: number;
   return out;
 }
 
+// Reading checks every part of the file it uses, and throws naming what is missing or of the wrong kind.
+const obj = (v: unknown, what: string): Record<string, unknown> => { if (!isRecord(v)) throw new Error(`model file: ${what} is not an object`); return v; };
+const arr = (v: unknown, what: string): unknown[] => { if (!isList(v)) throw new Error(`model file: ${what} is not a list`); return v; };
+const num = (v: unknown, what: string): number => { if (typeof v !== 'number') throw new Error(`model file: ${what} is not a number`); return v; };
+const text = (v: unknown, what: string): string => { if (typeof v !== 'string') throw new Error(`model file: ${what} is not a string`); return v; };
+const pair = (v: unknown, what: string): UV => { const a = arr(v, what); return [num(a[0], what), num(a[1], what)]; };
+/** A number of a list read off the file: there, or the file is broken. */
+const nth = (a: ArrayLike<number>, i: number): number => must(a[i], `model file: number ${i} of a list`);
+
 /** Read a model file written by `writeModel`. */
 export function readModel(bytes: Uint8Array): ModelFile {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('not a glb file');
   const jlen = dv.getUint32(12, true);
-  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jlen))) as Json;
+  const json = obj(JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jlen))), 'the JSON');
   const bin = 20 + jlen + 8;
+  const accessors = arr(json.accessors, 'accessors'), views = arr(json.bufferViews, 'bufferViews'), meshes = arr(json.meshes, 'meshes'), nodes = arr(json.nodes, 'nodes');
+  const materials = arr(json.materials, 'materials'), textures = arr(json.textures, 'textures'), images = arr(json.images, 'images');
   const read = (i: number): Float32Array | Uint16Array | Uint32Array => {
-    const a = json.accessors[i], v = json.bufferViews[a.bufferView], at = bytes.byteOffset + bin + v.byteOffset;
-    const n = a.count * (a.type === 'VEC3' ? 3 : a.type === 'VEC2' ? 2 : 1);
+    const a = obj(accessors[i], `accessor ${i}`), v = obj(views[num(a.bufferView, 'bufferView')], `the bufferView of accessor ${i}`);
+    const type = text(a.type, 'accessor type'), comp = num(a.componentType, 'componentType');
+    const at = bytes.byteOffset + bin + (v.byteOffset === undefined ? 0 : num(v.byteOffset, 'byteOffset'));
+    const n = num(a.count, 'count') * (type === 'VEC3' ? 3 : type === 'VEC2' ? 2 : 1);
     // copied, so each list starts where its kind of number needs it to
-    const raw = bytes.buffer.slice(at, at + v.byteLength);
-    return a.componentType === FLOAT ? new Float32Array(raw, 0, n) : a.componentType === U16 ? new Uint16Array(raw, 0, n) : new Uint32Array(raw, 0, n);
+    const raw = bytes.buffer.slice(at, at + num(v.byteLength, 'byteLength'));
+    return comp === FLOAT ? new Float32Array(raw, 0, n) : comp === U16 ? new Uint16Array(raw, 0, n) : new Uint32Array(raw, 0, n);
   };
-  const sprite = json.extras.sprite;
+  const extras = obj(json.extras, 'extras'), sprite = text(extras.sprite, 'extras.sprite');
   const facesOf = (mesh: number): Face[] => {
     const out: Face[] = [];
-    for (const prim of json.meshes[mesh].primitives) {
-      const pos = read(prim.attributes.POSITION), uv = read(prim.attributes.TEXCOORD_0), shade = read(prim.attributes._SHADE);
-      const sway = prim.attributes._SWAY !== undefined ? read(prim.attributes._SWAY) : null, flat = prim.attributes._FLAT !== undefined ? read(prim.attributes._FLAT) : null;
-      const tex = json.images[json.textures[json.materials[prim.material].pbrMetallicRoughness.baseColorTexture.index].source].name;
+    for (const pv of arr(obj(meshes[mesh], `mesh ${mesh}`).primitives, 'primitives')) {
+      const prim = obj(pv, 'primitive'), att = obj(prim.attributes, 'attributes');
+      const pos = read(num(att.POSITION, 'POSITION')), uv = read(num(att.TEXCOORD_0, 'TEXCOORD_0')), shade = read(num(att._SHADE, '_SHADE'));
+      const sway = att._SWAY !== undefined ? read(num(att._SWAY, '_SWAY')) : null, flat = att._FLAT !== undefined ? read(num(att._FLAT, '_FLAT')) : null;
+      const mat = obj(materials[num(prim.material, 'material')], 'material');
+      const tx = obj(textures[num(obj(obj(mat.pbrMetallicRoughness, 'pbrMetallicRoughness').baseColorTexture, 'baseColorTexture').index, 'texture index')], 'texture');
+      const tex = text(obj(images[num(tx.source, 'texture source')], 'image').name, 'image name');
       for (let v = 0; v < pos.length / 3; v += 4) {
-        const p = [0, 1, 2, 3].map(c => [pos[(v + c) * 3], -pos[(v + c) * 3 + 2], pos[(v + c) * 3 + 1]] as V) as Face['p'];
-        const f: Face = { p, uv: [0, 1, 2, 3].map(c => [uv[(v + c) * 2], uv[(v + c) * 2 + 1]] as UV) as Face['uv'], shade: shade[v] };
-        if (sway && (sway[v] || sway[v + 1] || sway[v + 2] || sway[v + 3])) f.sway = [sway[v], sway[v + 1], sway[v + 2], sway[v + 3]];
-        if (flat && flat[v]) f.flat = true;
+        const corner = (c: number): V => [nth(pos, (v + c) * 3), -nth(pos, (v + c) * 3 + 2), nth(pos, (v + c) * 3 + 1)];
+        const at = (c: number): UV => [nth(uv, (v + c) * 2), nth(uv, (v + c) * 2 + 1)];
+        const f: Face = { p: [corner(0), corner(1), corner(2), corner(3)], uv: [at(0), at(1), at(2), at(3)], shade: nth(shade, v) };
+        if (sway) {
+          const s: [number, number, number, number] = [nth(sway, v), nth(sway, v + 1), nth(sway, v + 2), nth(sway, v + 3)];
+          if (s.some(x => x !== 0)) f.sway = s;
+        }
+        if (flat && nth(flat, v)) f.flat = true;
         if (tex !== sprite) f.tex = tex;
         out.push(f);
       }
@@ -178,14 +201,22 @@ export function readModel(bytes: Uint8Array): ModelFile {
     return out;
   };
   const shapes: Model[] = [], names: string[] = [];
-  for (const sc of json.scenes) {
-    const root = json.nodes[sc.nodes[0]], m: Model = { faces: [], windows: [], ...(sc.extras?.foot ? { foot: sc.extras.foot } : {}) };
-    for (const k of root.children ?? []) {
-      const n = json.nodes[k];
+  for (const sv of arr(json.scenes, 'scenes')) {
+    const sc = obj(sv, 'scene'), root = obj(nodes[num(arr(sc.nodes, 'scene nodes')[0], 'scene node')], 'root node');
+    const se = sc.extras === undefined ? undefined : obj(sc.extras, 'scene extras');
+    const m: Model = { faces: [], windows: [], ...(se?.foot !== undefined ? { foot: pair(se.foot, 'foot') } : {}) };
+    for (const k of root.children === undefined ? [] : arr(root.children, 'children')) {
+      const n = obj(nodes[num(k, 'child')], 'node');
       if (n.mesh === undefined) continue;
-      if (n.name === 'windows') m.windows = facesOf(n.mesh); else m.faces = facesOf(n.mesh);
+      const faces = facesOf(num(n.mesh, 'mesh'));
+      if (n.name === 'windows') m.windows = faces; else m.faces = faces;
     }
-    shapes.push(m); names.push(sc.name);
+    shapes.push(m); names.push(text(sc.name, 'scene name'));
   }
-  return { sprite, shapes, names, ...(json.extras.size ? { size: json.extras.size } : {}), ...(json.extras.hinge !== undefined ? { hinge: json.extras.hinge } : {}) };
+  const size = extras.size === undefined ? undefined : obj(extras.size, 'extras.size');
+  return {
+    sprite, shapes, names,
+    ...(size ? { size: { w: num(size.w, 'size.w'), h: num(size.h, 'size.h'), fx: num(size.fx, 'size.fx'), fy: num(size.fy, 'size.fy') } } : {}),
+    ...(extras.hinge !== undefined ? { hinge: num(extras.hinge, 'hinge') } : {}),
+  };
 }

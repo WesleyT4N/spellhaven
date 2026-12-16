@@ -3,6 +3,7 @@
 // controls.ts reads the keys from here, the HUD its key hints, and the options menu changes them. This file only
 // keeps the choices: whoever changes a volume hands it on to the audio engine (see applyVolumes in sound.ts).
 import { readText, writeText } from '../engine/storage';
+import { isRecord } from '../guards';
 
 /** Everything that has a key. `order` is the order the options menu lists them in. */
 export const ACTIONS = [
@@ -30,6 +31,10 @@ export const ACTIONS = [
   { id: 'mute', name: 'Mute', keys: ['KeyM'] },
 ] as const;
 export type ActionId = typeof ACTIONS[number]['id'];
+/** Is this the id of an action (a key in square brackets in the script names one)? */
+export const isActionId = (id: string): id is ActionId => ACTIONS.some(a => a.id === id);
+/** The four rune keys' actions, in the order of the runes. */
+export const RUNE_ACTIONS: readonly ActionId[] = ['rune0', 'rune1', 'rune2', 'rune3'];
 
 /** Keys with a fixed job, which no action can take: pause and go back, the dev overlay and the asset lab. */
 export const FIXED_KEYS: readonly string[] = ['Escape', 'Backquote', 'F2'];
@@ -43,7 +48,7 @@ export type VolumeId = typeof VOLUMES[number]['id'];
 
 export interface Settings {
   /** The keys of each action, as KeyboardEvent codes. The first is the one the hints show. */
-  keys: Record<ActionId, string[]>;
+  keys: Partial<Record<ActionId, string[]>>;
   /** 0 to 1 each. */
   volume: Record<VolumeId, number>;
 }
@@ -52,7 +57,9 @@ const SLOT = 'spellhaven.settings';
 const VERSION = 1;
 
 export function defaultKeys(): Settings['keys'] {
-  return Object.fromEntries(ACTIONS.map(a => [a.id, [...a.keys]])) as Settings['keys'];
+  const keys: Settings['keys'] = {};
+  for (const a of ACTIONS) keys[a.id] = [...a.keys];
+  return keys;
 }
 export const defaultSettings = (): Settings => ({ keys: defaultKeys(), volume: { master: 1, music: 1, sfx: 1 } });
 
@@ -63,12 +70,14 @@ export function parseSettings(text: string | null): Settings {
   const out = defaultSettings();
   if (text === null) return out;
   try {
-    const raw = JSON.parse(text) as { keys?: Record<string, unknown>; volume?: Record<string, unknown> };
-    for (const v of VOLUMES) out.volume[v.id] = clamp01(raw.volume?.[v.id], 1);
+    const raw: unknown = JSON.parse(text);
+    if (!isRecord(raw)) return out;
+    const volume = isRecord(raw.volume) ? raw.volume : {}, storedKeys = isRecord(raw.keys) ? raw.keys : {};
+    for (const v of VOLUMES) out.volume[v.id] = clamp01(volume[v.id], 1);
     const taken = new Set<string>(FIXED_KEYS);
     const stored = new Map<ActionId, string[]>();
     for (const a of ACTIONS) {
-      const list = raw.keys?.[a.id];
+      const list = storedKeys[a.id];
       if (!Array.isArray(list)) continue;
       const keys = list.filter((k): k is string => typeof k === 'string' && !taken.has(k));
       if (!keys.length) continue;
@@ -93,27 +102,28 @@ export function saveSettings(): void { writeText(SLOT, JSON.stringify({ v: VERSI
 /** Forget what is in memory and read storage again (tests). */
 export function reloadSettings(): Settings { current = null; return settings(); }
 
-export const keysFor = (id: ActionId): readonly string[] => settings().keys[id];
+export const keysFor = (id: ActionId): readonly string[] => settings().keys[id] ?? [];
 /** The action a key belongs to, or null. */
 export function actionOf(code: string): ActionId | null {
   const keys = settings().keys;
-  return ACTIONS.find(a => keys[a.id].includes(code))?.id ?? null;
+  return ACTIONS.find(a => (keys[a.id] ?? []).includes(code))?.id ?? null;
 }
 
 /** The number row: key n takes hotbar slot n in hand. They are not in the options menu; a digit the player gives to an action stops taking its slot. */
 export const SLOT_KEYS: readonly string[] = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
 /** Whether a slot's number key still takes that slot (the HUD writes the number on the slot if so). */
-export const slotKeyFree = (i: number): boolean => actionOf(SLOT_KEYS[i]) === null;
+export const slotKeyFree = (i: number): boolean => { const key = SLOT_KEYS[i]; return key === undefined || actionOf(key) === null; };
 
 /** Give an action one key, in place of whatever it had. If another action had that key it loses it, and takes
  *  this action's old main key if that leaves it with none: the two swap. Returns false for a key that cannot be used. */
 export function rebind(id: ActionId, code: string): boolean {
   if (!code || FIXED_KEYS.includes(code)) return false;
-  const keys = settings().keys, old = keys[id][0];
+  const keys = settings().keys, old = keys[id]?.[0];
   for (const a of ACTIONS) {
-    if (a.id === id || !keys[a.id].includes(code)) continue;
-    keys[a.id] = keys[a.id].filter(k => k !== code);
-    if (!keys[a.id].length && old && old !== code) keys[a.id] = [old];
+    const had = keys[a.id] ?? [];
+    if (a.id === id || !had.includes(code)) continue;
+    const left = had.filter(k => k !== code);
+    keys[a.id] = !left.length && old && old !== code ? [old] : left;
   }
   keys[id] = [code];
   saveSettings();

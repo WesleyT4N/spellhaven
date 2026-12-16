@@ -16,6 +16,7 @@ import type { GameEvent } from '../game/events';
 import { spawnFx, type Fx } from '../game/fx';
 import { cutsIn, cuttable, felled } from '../game/timber';
 import { areaHere, type World } from '../game/world';
+import { must } from '../must';
 
 interface Clip { sheet: string; frames: number; fps: number }
 /** A tree's layout file. */
@@ -111,7 +112,7 @@ export class TimberView {
    */
   pose(world: World, area: string, p: Prop): TreePose | null {
     if (!this.busy(world, area, p)) return null;
-    const art = artOf(p)!, side = this.side.get(p.id) ?? 1, playing = this.playing.get(p.id), cuts = cutsIn(world, area, p);
+    const art = must(artOf(p), `the tree art of ${p.id}`), side = this.side.get(p.id) ?? 1, playing = this.playing.get(p.id), cuts = cutsIn(world, area, p);
     const sheet = (n: number): TreePose['tex'] => (n > 0 ? { path: (n >= 2 ? art.cut2 : art.cut1).sheet, dx: art.foot.x - p.foot.x, dy: art.foot.y - p.foot.y } : undefined);
     const base = { side, lean: 0, fade: 0, stump: art.stump.file, down: false };
     if (playing?.clip === 'fall') {

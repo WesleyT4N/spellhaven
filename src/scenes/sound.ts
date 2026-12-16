@@ -23,6 +23,7 @@ import { areaHere, stateHere, type World } from '../game/world';
 import type { UiInput } from './controls';
 import { feelPress } from './menuFeel';
 import { settings } from './settings';
+import { must } from '../must';
 
 /** Hand the player's volumes (settings.ts) to the audio engine. Called at boot and whenever the options menu changes one. */
 export const applyVolumes = (): void => setVolumes(settings().volume);
@@ -122,6 +123,11 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');
         break;
+      // no sound of their own: another event of the same moment makes it, or nothing is seen happening
+      case 'actor-healed': case 'actor-pushed': case 'cast-cancelled': case 'cast-end': case 'effect-landed':
+      case 'furniture-turned': case 'hit': case 'mana-restored': case 'plot-made': case 'plot-watered': case 'quick-set':
+      case 'request-cleared': case 'rune-slot-unlocked': case 'story-beat': case 'talk': case 'use-cancelled': case 'use-start':
+        break;
     }
   }
   return [...out];
@@ -201,7 +207,8 @@ export const ambienceFor = (world: World): AmbienceName | null => AREA_AMBIENCE[
  */
 export interface VoiceRow { files: string[]; rate: number; spread: number; volume: number; every: number }
 export const VOICES: Record<string, VoiceRow> = voiceTable;
-export const voiceFor = (speaker: string): VoiceRow => VOICES[speaker] ?? VOICES.default;
+const DEFAULT_VOICE = must(VOICES.default, 'the default voice');
+export const voiceFor = (speaker: string): VoiceRow => VOICES[speaker] ?? DEFAULT_VOICE;
 
 const VOWEL_ORDER = 'aeiou';
 /**
@@ -214,7 +221,7 @@ export function babbleAt(voice: VoiceRow, line: string, index: number): { file: 
   const ch = line[index]?.toLowerCase() ?? '';
   if (!/[a-z0-9]/.test(ch)) return null;
   const vowel = VOWEL_ORDER.indexOf(ch), code = ch.charCodeAt(0);
-  const file = voice.files[(vowel >= 0 ? vowel : code) % voice.files.length];
+  const file = must(voice.files[(vowel >= 0 ? vowel : code) % voice.files.length], 'a voice file');
   const stray = (((code * 7 + index * 13) % 11) / 5 - 1) * voice.spread; // -spread to +spread, in eleven steps
   const asks = line.trimEnd().endsWith('?') && index >= line.length - 6 ? 0.12 : 0;
   return { file, rate: voice.rate * (1 + stray + asks) };

@@ -6,7 +6,7 @@ import { vecOf } from '../game/actors';
 import { itemRow } from '../game/data/items';
 import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
-import { EFFECTS, fxFrame, spawnFx, type EffectName, type Fx } from '../game/fx';
+import { anchorOf, EFFECTS, fxFrame, spawnFx, type EffectName, type Fx } from '../game/fx';
 import { STAFF_H, type Shot } from '../game/spells';
 
 /** How far to the side of the caster the staff tip is, in pixels. */
@@ -66,7 +66,7 @@ export function drawFrame(c: Ctx, name: EffectName, frame: number, x: number, y:
   }
   if (flip) c.scale(-1, 1);
   c.drawImage(img, (frame % d.columns) * d.frameWidth, Math.floor(frame / d.columns) * d.frameHeight, d.frameWidth, d.frameHeight,
-    -d.anchor[0], -d.anchor[1], d.frameWidth, d.frameHeight);
+    -anchorOf(d)[0], -anchorOf(d)[1], d.frameWidth, d.frameHeight);
   c.restore();
 }
 
