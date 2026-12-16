@@ -1,0 +1,75 @@
+# The Godot experiment (godot/): builds its Android app (a debug build with the frame timer) and its web export,
+# and keeps both as workflow artifacts. Runs on pushes that touch godot/, and by hand.
+name: Godot experiment
+
+on:
+  push:
+    paths: ['godot/**', '.github/workflows/godot.yml']
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: '4.7-stable'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Get Godot and its Android and web templates
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT_VERSION
+          curl -sSL -o godot.zip $base/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          unzip -q godot.zip && mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          curl -sSL -o templates.tpz $base/Godot_v${GODOT_VERSION}_export_templates.tpz
+          dir=~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p $dir
+          unzip -qj templates.tpz 'templates/android_*.apk' 'templates/web_nothreads_*' 'templates/version.txt' -d $dir
+          rm templates.tpz godot.zip
+
+      - name: Point Godot at the Android SDK and a debug key
+        run: |
+          keytool -genkeypair -v -keystore ~/debug.keystore -storepass android -keypass android -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          sed -i 's/^          //' ~/.config/godot/editor_settings-4.7.tres
+
+      - name: Import
+        working-directory: godot
+        run: godot --headless --import || true
+
+      - name: Android app
+        working-directory: godot
+        run: |
+          mkdir -p ../dist-godot/android
+          godot --headless --export-debug "Android" ../dist-godot/android/spellhaven-godot.apk
+          ls -la ../dist-godot/android
+
+      - name: Web page
+        run: GODOT=godot godot/tools/build-web.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spellhaven-godot-android
+          path: dist-godot/android/spellhaven-godot.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spellhaven-godot-web
+          path: dist-godot/web

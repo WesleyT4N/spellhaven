@@ -10,3 +10,7 @@ shots
 dist-native
 release
 *.keystore
+
+# Godot experiment
+dist-godot/
+godot/.godot/
