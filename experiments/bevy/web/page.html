@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Spellhaven: Bevy experiment</title>
+<meta name="claude:search" content="A playable test slice of the cozy wizard life sim Spellhaven, rebuilt on the Bevy game engine in Rust and compiled to WebAssembly. Walk the young mage round the lit 3D pixel-art town and dash about to feel how smoothly it runs, with a frame timer to compare against the TypeScript version.">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  #bevy { display: block; width: 100%; height: 100%; outline: none; }
+  #wait { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #cbb8f0; font: 15px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+<div id="wait">Loading…</div>
+<canvas id="bevy"></canvas>
+<script>
+%GLUE%
+(async () => {
+  const wait = document.getElementById('wait');
+  const t0 = performance.now();
+  let bytes;
+  const b64 = '%WASM%';
+  if (b64.length > 100) bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  else {
+    // the engine is its own file beside the page: show it arriving
+    const res = await fetch('spellhaven_bevy.wasm');
+    const total = +res.headers.get('Content-Length') || %WASM_SIZE%;
+    const reader = res.body.getReader(), parts = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value); got += value.length;
+      wait.textContent = `Loading the Bevy engine… ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`;
+    }
+    bytes = new Uint8Array(got);
+    let at = 0;
+    for (const p of parts) { bytes.set(p, at); at += p.length; }
+  }
+  wait.textContent = 'Starting…';
+  try {
+    await __wbg_init({ module_or_path: bytes });
+  } catch (e) {
+    // Bevy hands control to the browser's frame loop by throwing; that is not a failure
+    if (!String(e).includes('Using exceptions for control flow')) { document.getElementById('wait').textContent = 'Could not start: ' + e; throw e; }
+  }
+  window.__ready = performance.now() - t0;
+})();
+const hide = () => { const w = document.getElementById('wait'); if (w) w.remove(); };
+new MutationObserver(hide).observe(document.getElementById('bevy'), { attributes: true });
+</script>
+</body>
+</html>

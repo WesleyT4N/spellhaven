@@ -1,0 +1,30 @@
+[package]
+name = "spellhaven_bevy"
+version = "0.1.0"
+edition = "2024"
+description = "Experiment: the Spellhaven town slice (HD stage, the mage walking and dashing) on the Bevy engine"
+publish = false
+
+[dependencies]
+# the pure rules from the bare-metal Rust experiment: mage walk and dodge, town collision, sprite ink
+spellhaven_rs = { path = "../rust-wasm/crate", default-features = false }
+bevy = { version = "=0.20.1", default-features = false, features = [
+  "std", "async_executor", "bevy_log", "bevy_asset", "bevy_winit", "bevy_window",
+  "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_post_process", "bevy_light",
+  "bevy_camera", "bevy_color", "bevy_image", "bevy_mesh", "bevy_shader", "bevy_material",
+  "bevy_ui", "bevy_ui_render", "bevy_text", "default_font", "png", "webgl2",
+] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+# small wasm: optimise for size
+[profile.web]
+inherits = "release"
+opt-level = "z"
+
+[profile.dev.package."*"]
+opt-level = 2
