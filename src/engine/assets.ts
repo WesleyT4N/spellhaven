@@ -26,8 +26,18 @@ export function registerAssetData(map: Record<string, unknown>): void {
   for (const [path, v] of Object.entries(map)) data.set(path.replace(/^.*?assets\//, ''), v);
 }
 
-/** A JSON asset file's contents ("characters/mage/mage.json"), or undefined when there is none. */
-export const assetData = <T>(path: string): T | undefined => data.get(path) as T | undefined;
+/**
+ * A JSON asset file's contents ("characters/mage/mage.json"), or undefined when there is none, read as the shape its
+ * caller names. Like a save (src/game/save.ts), this is a place where a guard takes a value it has only partly checked:
+ * the files ship inside the build, never come from outside, and tests/data.ts checks the character and monster
+ * sheets among them against what the game reads.
+ */
+export function assetData<T>(path: string): T | undefined {
+  const v = data.get(path);
+  return shipped<T>(v) ? v : undefined;
+}
+/** Only that a JSON asset holds an object or a list: see `assetData`. */
+function shipped<T>(v: unknown): v is T { return typeof v === 'object' && v !== null; }
 
 /** Every registered JSON asset path under a folder, sorted. */
 export const assetDataPaths = (prefix: string): string[] => [...data.keys()].filter(k => k.startsWith(prefix)).sort();
@@ -113,8 +123,9 @@ function inkOne(path: string, rule: InkRule): Drawable | undefined {
 /** Ink a few of the images still waiting, then come back for the rest: the page never stops for the whole job. */
 function inkSome(): void {
   const rule = inkRule, until = performance.now() + INK_SLICE_MS;
-  while (rule && inkQueue.length && performance.now() < until) {
-    const path = inkQueue.pop()!;
+  while (rule && performance.now() < until) {
+    const path = inkQueue.pop();
+    if (path === undefined) break;
     if (!inked.has(path)) inkOne(path, rule);
   }
   if (inkQueue.length) setTimeout(inkSome, INK_REST_MS);

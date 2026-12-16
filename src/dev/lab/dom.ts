@@ -67,5 +67,11 @@ export function choice<T extends string | number | boolean>(options: Array<[T, s
   return options.map(([v, text]) => button(text, () => pick(v), { on: v === current }));
 }
 
+/** The element an event came from, which must be of this kind (the lab's handlers sit on its inputs and selects). */
+export function targetOf<T extends Element>(e: Event, kind: { new (): T }): T {
+  if (!(e.target instanceof kind)) throw new Error(`expected an event from a ${kind.name}`);
+  return e.target;
+}
+
 export const check = (text: string, on: boolean, set: (on: boolean) => void): HTMLLabelElement =>
   h('label', {}, h('input', { type: 'checkbox', checked: on, onchange: e => set(e.target instanceof HTMLInputElement && e.target.checked) }), text);

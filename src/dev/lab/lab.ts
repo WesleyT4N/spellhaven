@@ -6,8 +6,8 @@
 // shows whatever fields an entry has, so new art, new effects and new fields appear without touching this file.
 // Tweaks change the very objects the game reads, so they also show in play until the page reloads.
 import { assetData, assetDataPaths, assetImage, assetModel, assetPaths, assetUrl, drawable, inkImages, inkIsOn, setInk } from '../../engine/assets';
-import { PITCH } from '../../engine/diorama';
-import type { Face } from '../../engine/modelFile';
+import { PITCH, eachCorner, type Four } from '../../engine/diorama';
+import type { Face, V } from '../../engine/modelFile';
 import type { InkRule } from '../../engine/ink';
 import { cell, view, H, TILE, type Ctx } from '../../engine/gfx';
 import { tapped } from '../../engine/input';
@@ -21,7 +21,7 @@ import { PlayScene } from '../../scenes/play';
 import { formatEvent } from '../ascii';
 import { mergeControls, newRange, spellPresses, tendRange, type Range } from './playground';
 import { STEP_HZ } from '../../game/clock';
-import { EFFECTS, fxFrame, fxSteps, type EffectName } from '../../game/fx';
+import { EFFECTS, anchorOf, fxFrame, fxSteps, isEffectName } from '../../game/fx';
 import { STAFF_H } from '../../game/spells';
 import type { Scene } from '../../scenes/scene';
 import { label } from '../../scenes/ui';
@@ -30,7 +30,8 @@ import {
   buildCatalogue, changes, clipFrame, effectProblems, fields, getAt, restore, setAt,
   type Catalogue, type Json, type JsonObject, type Path,
 } from './catalogue';
-import { button, check, choice, h, row } from './dom';
+import { button, check, choice, h, row, targetOf } from './dom';
+import { isRecord } from '../../guards';
 
 export const TABS = ['sprites', 'anims', 'fx', 'models', 'sounds', 'play'] as const;
 export type Tab = typeof TABS[number];
@@ -42,6 +43,14 @@ const INK_JSON = 'ink.json';
 const STAFF_X = 13;
 /** Steps of nothing between two plays of an effect that plays once. */
 const GAP = 30;
+/** A corner of a quad: 0 top left, 1 top right, 2 bottom left, 3 bottom right. */
+type Corner = 0 | 1 | 2 | 3;
+
+/** A character sheet's foot point, where it gives one. */
+function footOf(sheet: JsonObject): { x: number; y: number } | null {
+  const f = sheet.foot;
+  return isRecord(f) && typeof f.x === 'number' && typeof f.y === 'number' ? { x: f.x, y: f.y } : null;
+}
 
 /** One thing in a tab's list. */
 interface Item { key: string; text: string; group?: boolean }
@@ -114,7 +123,7 @@ export class LabScene implements Scene {
     for (const el of [this.left, this.right]) el.addEventListener('keydown', e => { if (e.code !== 'F2') e.stopPropagation(); });
     for (const tab of TABS) this.pick[tab] = tab === 'play' ? '' : this.items(tab).find(i => !i.group)?.key ?? '';
     if (location.protocol.startsWith('http')) {
-      fetch('/__lab/ping').then(r => r.json()).then(j => { this.canSave = !!(j as { ok?: boolean }).ok; }, () => { this.canSave = false; }).then(() => this.buildRight());
+      fetch('/__lab/ping').then(r => r.json()).then((j: unknown) => { this.canSave = isRecord(j) && !!j.ok; }, () => { this.canSave = false; }).then(() => this.buildRight());
     } else this.canSave = false;
   }
 
@@ -229,7 +238,7 @@ export class LabScene implements Scene {
     const p = path.split('.').map(k => (/^\d+$/.test(k) ? Number(k) : k));
     if (typeof getAt(d.data, p) !== typeof value) throw new Error(`${json} has no ${typeof value} at ${path}`);
     setAt(d.data, p, value);
-    if (json === INK_JSON) inkImages(d.data as unknown as InkRule); // the outlines were made with the old rule: start them again
+    if (json === INK_JSON) inkImages(assetData<InkRule>(INK_JSON)); // the same object as d.data; the outlines were made with the old rule: start them again
     this.edited(json);
   }
 
@@ -237,9 +246,9 @@ export class LabScene implements Scene {
   private edited(json: string): void {
     const d = this.docs.get(json);
     for (const e of this.catalogue.effects) {
-      if (e.json !== json || !(e.name in EFFECTS) || !d) continue;
-      const def = getAt(d.data, e.table ? [e.table, e.name] : [e.name]);
-      if (def && def !== (EFFECTS[e.name as EffectName] as unknown)) Object.assign(EFFECTS[e.name as EffectName], def);
+      if (e.json !== json || !isEffectName(e.name) || !d) continue;
+      const def = getAt(d.data, e.table ? [e.table, e.name] : [e.name]), live: unknown = EFFECTS[e.name];
+      if (def && def !== live) Object.assign(EFFECTS[e.name], def);
     }
   }
 
@@ -256,10 +265,10 @@ export class LabScene implements Scene {
     if (!d) return false;
     try {
       const r = await fetch('/__lab/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: json, data: d.data }) });
-      const j = await r.json() as { ok: boolean; path?: string; error?: string };
-      if (!j.ok) throw new Error(j.error);
+      const j: unknown = await r.json();
+      if (!isRecord(j) || !j.ok) throw new Error(isRecord(j) && typeof j.error === 'string' ? j.error : undefined);
       d.original = structuredClone(d.data);
-      this.status = `Saved ${j.path}`;
+      this.status = `Saved ${typeof j.path === 'string' ? j.path : ''}`;
     } catch (e) {
       this.status = `Not saved: ${e instanceof Error ? e.message : String(e)}`;
     }
@@ -273,7 +282,7 @@ export class LabScene implements Scene {
     const items = this.items(this.tab), f = this.filter.toLowerCase();
     const list = h('div', { class: 'list' }, ...items.filter(i => !f || i.key.toLowerCase().includes(f)).map(i =>
       h('button', { class: `${i.group ? 'group' : ''} ${i.key === this.pick[this.tab] ? 'on' : ''}`, title: i.key, onclick: () => this.select(this.tab, i.key) }, i.text)));
-    const filter = h('input', { type: 'text', placeholder: 'filter', value: this.filter, oninput: e => { this.filter = (e.target as HTMLInputElement).value; this.buildLeft(); filterFocus(); } });
+    const filter = h('input', { type: 'text', placeholder: 'filter', value: this.filter, oninput: e => { this.filter = targetOf(e, HTMLInputElement).value; this.buildLeft(); filterFocus(); } });
     const filterFocus = (): void => { const el = this.left.querySelector('input'); el?.focus(); el?.setSelectionRange(this.filter.length, this.filter.length); };
     this.left.replaceChildren(
       h('h2', {}, 'Asset lab'),
@@ -316,7 +325,7 @@ export class LabScene implements Scene {
     if (inkRule && this.tab !== 'sounds') kids.push(
       row('Ink', check('outline', this.ink, redo(v => { this.ink = v; })),
         check('heavy', inkRule.corners, redo(v => this.set(INK_JSON, 'corners', v))),
-        h('input', { type: 'color', value: inkRule.color, title: 'Outline colour', onchange: e => { this.set(INK_JSON, 'color', (e.target as HTMLInputElement).value); this.buildRight(); } }),
+        h('input', { type: 'color', value: inkRule.color, title: 'Outline colour', onchange: e => { this.set(INK_JSON, 'color', targetOf(e, HTMLInputElement).value); this.buildRight(); } }),
         INK_JSON in this.dirty() && button('Save', () => void this.save(INK_JSON), { disabled: !this.canSave, title: this.canSave ? `Rewrites assets/${INK_JSON}` : 'Needs the dev server (npm run dev)' })),
     );
     if (this.tab === 'models') kids.push(
@@ -334,27 +343,27 @@ export class LabScene implements Scene {
     );
     if (this.tab === 'anims') {
       const e = this.catalogue.clips.find(x => `${x.json}#${x.clip}` === this.pick.anims);
-      if (e) kids.push(row('Facing', h('select', { onchange: ev => { this.dir = (ev.target as HTMLSelectElement).value; } },
+      if (e) kids.push(row('Facing', h('select', { onchange: ev => { this.dir = targetOf(ev, HTMLSelectElement).value; } },
         ...['all', ...e.dirs].map(d => h('option', { value: d, selected: d === this.dir }, d)))));
     }
     if (this.tab === 'fx') {
       kids.push(
         row('Mage', ...choice<LabScene['stand']>([['none', 'none'], ['feet', 'feet on anchor'], ['staff', 'staff on anchor']], this.stand, redo(v => { this.stand = v; }))),
         row('Turn', check('flip', this.flip, redo(v => { this.flip = v; })),
-          h('select', { onchange: ev => { this.angle = Number((ev.target as HTMLSelectElement).value); } },
+          h('select', { onchange: ev => { this.angle = Number(targetOf(ev, HTMLSelectElement).value); } },
             ...[0, 45, 90, 135, 180, 225, 270, 315].map(a => h('option', { value: a, selected: a === this.angle }, `${a} deg`)))),
         h('h2', {}, 'Play along with'),
         h('div', { class: 'row' }, ...this.items('fx').filter(i => i.key !== this.pick.fx).map(i =>
           check(i.text, this.along.has(i.key), on => { if (on) this.along.add(i.key); else this.along.delete(i.key); }))),
       );
-      const def = EFFECTS[this.pick.fx as EffectName];
-      const bad = def ? effectProblems(def as unknown as JsonObject, assetImage(def.file)) : [];
+      const fx = this.pick.fx, def = isEffectName(fx) ? EFFECTS[fx] : undefined;
+      const bad = def ? effectProblems(def, assetImage(def.file)) : [];
       kids.push(...bad.map(b => h('div', { class: 'bad' }, b)));
     }
     if (this.tab === 'sounds') {
       const e = this.catalogue.sounds.find(x => x.name === this.pick.sounds);
       const slider = (value: number, max: number, set: (v: number) => void): HTMLInputElement =>
-        h('input', { type: 'range', min: 0, max, step: 0.05, value, oninput: ev => set(Number((ev.target as HTMLInputElement).value)) });
+        h('input', { type: 'range', min: 0, max, step: 0.05, value, oninput: ev => set(Number(targetOf(ev, HTMLInputElement).value)) });
       if (e) kids.push(
         h('h2', {}, 'Listen'),
         ...e.files.map(f => h('div', { class: 'row' }, button('Play', () => this.play(f, e)), h('span', { class: 'muted' }, f))),
@@ -392,12 +401,12 @@ export class LabScene implements Scene {
           refresh();
         };
         let input: HTMLInputElement;
-        if (typeof f.value === 'boolean') input = h('input', { type: 'checkbox', checked: f.value, onchange: e => apply(e.target as HTMLInputElement, (e.target as HTMLInputElement).checked) });
+        if (typeof f.value === 'boolean') input = h('input', { type: 'checkbox', checked: f.value, onchange: e => { const el = targetOf(e, HTMLInputElement); apply(el, el.checked); } });
         else if (typeof f.value === 'number') input = h('input', {
           type: 'number', value: f.value, step: Number.isInteger(was) ? 1 : 0.05,
-          oninput: e => { const el = e.target as HTMLInputElement, v = Number(el.value); if (el.value !== '' && Number.isFinite(v)) apply(el, v); },
+          oninput: e => { const el = targetOf(e, HTMLInputElement), v = Number(el.value); if (el.value !== '' && Number.isFinite(v)) apply(el, v); },
         });
-        else input = h('input', { type: 'text', value: f.value, oninput: e => apply(e.target as HTMLInputElement, (e.target as HTMLInputElement).value) });
+        else input = h('input', { type: 'text', value: f.value, oninput: e => { const el = targetOf(e, HTMLInputElement); apply(el, el.value); } });
         input.title = `was ${JSON.stringify(was)}`;
         input.dataset.path = f.path.join('.');
         if (f.value !== was) input.classList.add('mod');
@@ -425,8 +434,9 @@ export class LabScene implements Scene {
   private play(file: string, e: { json?: string; table?: string; key?: string }): void {
     const url = assetUrl(file);
     if (!url) return;
-    const def = e.json && e.key ? getAt(this.doc(e.json)?.data ?? null, e.table ? [e.table, e.key] : [e.key]) as JsonObject | undefined : undefined;
-    const num = (v: Json | undefined): number => (typeof v === 'number' ? v : 1);
+    const got = e.json && e.key ? getAt(this.doc(e.json)?.data ?? null, e.table ? [e.table, e.key] : [e.key]) : undefined;
+    const def = isRecord(got) ? got : undefined;
+    const num = (v: unknown): number => (typeof v === 'number' ? v : 1);
     this.audio?.pause();
     this.audio = new Audio(url);
     this.audio.volume = Math.max(0, Math.min(1, this.volume * num(def?.volume)));
@@ -438,10 +448,11 @@ export class LabScene implements Scene {
 
   /** Frames a second of what is playing. */
   private fps(): number {
-    if (this.tab === 'fx') return EFFECTS[this.pick.fx as EffectName]?.fps ?? 12;
+    const fx = this.pick.fx;
+    if (this.tab === 'fx') return isEffectName(fx) ? EFFECTS[fx].fps : 12;
     const e = this.catalogue.clips.find(x => `${x.json}#${x.clip}` === this.pick.anims);
-    const clip = e && (assetData<JsonObject>(e.json)?.[e.clip] as JsonObject | undefined);
-    return typeof clip?.fps === 'number' && clip.fps > 0 ? clip.fps : 10;
+    const clip = e && assetData<JsonObject>(e.json)?.[e.clip];
+    return isRecord(clip) && typeof clip.fps === 'number' && clip.fps > 0 ? clip.fps : 10;
   }
 
   /** Pause and move one frame forward or back. */
@@ -560,26 +571,26 @@ export class LabScene implements Scene {
       c.drawImage(img, lx, ty, img.width * z, img.height * z);
       c.strokeStyle = 'rgba(255, 227, 122, 0.8)'; c.lineWidth = 1;
       for (const f of all) {
-        const q = [0, 1, 3, 2].map(i => f.p[i]).map(p => [lx + (fx + p[0]) * z, ty + (fy - p[1] - p[2]) * z]);
-        c.beginPath(); c.moveTo(q[0][0], q[0][1]); for (const [x, y] of q.slice(1)) c.lineTo(x, y); c.closePath(); c.stroke();
+        const [p0, p1, p2, p3] = f.p, on = (p: V): readonly [number, number] => [lx + (fx + p[0]) * z, ty + (fy - p[1] - p[2]) * z];
+        c.beginPath(); c.moveTo(...on(p0)); for (const p of [p1, p3, p2]) c.lineTo(...on(p)); c.closePath(); c.stroke();
       }
       this.cross(c, lx + fx * z, ty + fy * z);
     } else {
       // the turning model: from the stage's own angle, faces far to near
       const a = this.t * 0.012, ca = Math.cos(a), sa = Math.sin(a), sp = Math.sin(PITCH * Math.PI / 180), cp = Math.cos(PITCH * Math.PI / 180);
       const ox = lx + fx * z, oy = ty + fy * z;
-      const at = (p: number[]): [number, number, number] => {
+      const at = (p: V): [number, number, number] => {
         const x = p[0] * ca - p[1] * sa, y = p[0] * sa + p[1] * ca;
         return [ox + x * z, oy - (y * sp + p[2] * cp) * z, y * cp - p[2] * sp];
       };
-      const faces = all.map(f => ({ f, q: f.p.map(at) })).sort((u, v) => (v.q[0][2] + v.q[3][2]) - (u.q[0][2] + u.q[3][2]));
-      for (const { f, q } of faces) for (const t of [[0, 1, 2], [2, 1, 3]]) this.texTri(c, f, q, t);
+      const faces = all.map(f => ({ f, q: eachCorner(f.p, at) })).sort((u, v) => (v.q[0][2] + v.q[3][2]) - (u.q[0][2] + u.q[3][2]));
+      for (const { f, q } of faces) for (const t of [[0, 1, 2], [2, 1, 3]] as const) this.texTri(c, f, q, t);
     }
     this.info.push(`${e.path}${file.shapes.length > 1 ? `, shape ${Number(shape) || 0} of ${file.shapes.length}` : ''}`, `${m.faces.length} faces${m.windows.length ? `, ${m.windows.length} windows lit at night` : ''}`, `made from ${e.sprite}${file.hinge !== undefined ? `, hinges ${file.hinge}px up its trunk` : ''}`);
   }
 
   /** One triangle of a face, wearing its piece of the picture, darkened or lightened by the face's shade. */
-  private texTri(c: Ctx, f: Face, q: Array<[number, number, number]>, t: number[]): void {
+  private texTri(c: Ctx, f: Face, q: Four<[number, number, number]>, t: readonly [Corner, Corner, Corner]): void {
     const [i, j, k] = t, img = assetImage(f.tex ?? this.catalogue.models.find(m => m.path === this.pick.models.split('#')[0])?.sprite ?? '');
     if (!img) return;
     const [x0, y0] = q[i], [x1, y1] = q[j], [x2, y2] = q[k], [u0, v0] = f.uv[i], [u1, v1] = f.uv[j], [u2, v2] = f.uv[k];
@@ -602,14 +613,15 @@ export class LabScene implements Scene {
     const key = this.pick.sprites;
     if (key.endsWith('/*')) {
       // a whole folder, laid out in rows; a click on one opens it
-      const all = this.catalogue.sprites.filter(e => `${e.group}/*` === key).map(e => ({ e, img: drawable(e.path) })).filter(x => x.img);
+      const all = this.catalogue.sprites.filter(e => `${e.group}/*` === key).flatMap(e => { const img = drawable(e.path); return img ? [{ e, img }] : []; });
       const gap = 6;
       const layout = (z: number): { rows: Array<typeof all>; height: number } => {
-        const rows: Array<typeof all> = [[]];
+        let line: typeof all = [];
+        const rows = [line];
         let x = 0, height = 0, tall = 0;
         for (const it of all) {
-          if (x > 0 && x + it.img!.width > (s.w - 16) / z) { rows.push([]); height += tall + gap; x = 0; tall = 0; }
-          rows[rows.length - 1].push(it); x += it.img!.width + gap; tall = Math.max(tall, it.img!.height);
+          if (x > 0 && x + it.img.width > (s.w - 16) / z) { line = []; rows.push(line); height += tall + gap; x = 0; tall = 0; }
+          line.push(it); x += it.img.width + gap; tall = Math.max(tall, it.img.height);
         }
         return { rows, height: height + tall };
       };
@@ -619,11 +631,10 @@ export class LabScene implements Scene {
       this.drawBackground(c, z, cx, cy);
       let y = Math.max(s.y + 40, cy - Math.round(height * z / 2));
       for (const r of rows) {
-        const width = r.reduce((w, it) => w + it.img!.width + gap, -gap), tall = Math.max(0, ...r.map(it => it.img!.height));
+        const width = r.reduce((w, it) => w + it.img.width + gap, -gap), tall = Math.max(0, ...r.map(it => it.img.height));
         let x = cx - Math.round(width * z / 2);
         for (const it of r) {
-          const w = it.img!.width * z, hh = it.img!.height * z;
-          const d = it.img!, p = d.pad;
+          const d = it.img, p = d.pad, w = d.width * z, hh = d.height * z;
           c.drawImage(d.img, x - p * z, y + (tall * z - hh) - p * z, w + 2 * p * z, hh + 2 * p * z);
           this.tiles.push({ key: it.e.path, x, y, w, h: tall * z });
           x += w + gap * z;
@@ -657,7 +668,7 @@ export class LabScene implements Scene {
     const z = this.zoomFor(cols * size, rows * (size + gapY));
     const x0 = cx - Math.round(cols * size * z / 2), y0 = cy - Math.round(rows * (size + gapY) * z / 2);
     this.drawBackground(c, z, x0, y0);
-    const foot = sheet.foot as { x?: number; y?: number } | undefined;
+    const foot = footOf(sheet);
     let shown = '';
     dirs.forEach((dir, i) => {
       const x = x0 + (i % cols) * size * z, y = y0 + Math.floor(i / cols) * (size + gapY) * z;
@@ -667,13 +678,13 @@ export class LabScene implements Scene {
       if (f) shown = `frame ${f.frame + 1} of ${f.frames}`;
       if (this.marks) {
         this.box(c, x, y, size * z, size * z);
-        if (typeof foot?.x === 'number' && typeof foot.y === 'number') {
+        if (foot) {
           this.cross(c, x + foot.x * z, y + foot.y * z);
           // a monster's sheet also gets the two boxes the rules give every monster: its feet (yellow) and its hurt box (orange)
           if (e.json.startsWith('monsters/')) {
             const at = (b: { halfW: number; halfD: number }, color: string): void => {
               c.strokeStyle = color;
-              c.strokeRect(x + (foot.x! - b.halfW) * z + 0.5, y + (foot.y! - b.halfD) * z + 0.5, b.halfW * 2 * z - 1, b.halfD * 2 * z - 1);
+              c.strokeRect(x + (foot.x - b.halfW) * z + 0.5, y + (foot.y - b.halfD) * z + 0.5, b.halfW * 2 * z - 1, b.halfD * 2 * z - 1);
             };
             at(MONSTER_FEET, '#ffe37a'); at(MONSTER_BODY, '#ff7a3c');
           }
@@ -685,16 +696,17 @@ export class LabScene implements Scene {
   }
 
   private drawEffect(c: Ctx, cx: number, cy: number): void {
-    const name = this.pick.fx as EffectName, d = EFFECTS[name];
-    if (!d) { this.drawBackground(c, 1, 0, 0); return; }
+    const name = this.pick.fx;
+    if (!isEffectName(name)) { this.drawBackground(c, 1, 0, 0); return; }
+    const d = EFFECTS[name], [anchorX, anchorY] = anchorOf(d);
     // leave room for the mage beside a small effect
     const z = this.zoomFor(Math.max(d.frameWidth, 96), Math.max(d.frameHeight, 96));
     // the frame box is centred on the stage; (ax, ay) is where the anchor lands
-    const ax = cx + Math.round((d.anchor[0] - d.frameWidth / 2) * z), ay = cy + Math.round((d.anchor[1] - d.frameHeight / 2) * z);
+    const ax = cx + Math.round((anchorX - d.frameWidth / 2) * z), ay = cy + Math.round((anchorY - d.frameHeight / 2) * z);
     this.drawBackground(c, z, ax, ay);
     const cycle = d.loop ? fxSteps(name) : fxSteps(name) + GAP;
     const t = Math.floor(this.t) % Math.max(1, cycle);
-    const names = [name, ...[...this.along].filter(n => n in EFFECTS)] as EffectName[];
+    const names = [name, ...[...this.along].filter(isEffectName)];
     const layer = (which: string): void => {
       for (const n of names) {
         if (EFFECTS[n].layer !== which && !(which === 'front' && EFFECTS[n].layer !== 'behind')) continue;
@@ -710,7 +722,7 @@ export class LabScene implements Scene {
     layer('front');
     c.restore();
     if (this.marks) {
-      if (!this.angle) this.box(c, ax - (this.flip ? d.frameWidth - d.anchor[0] : d.anchor[0]) * z, ay - d.anchor[1] * z, d.frameWidth * z, d.frameHeight * z);
+      if (!this.angle) this.box(c, ax - (this.flip ? d.frameWidth - anchorX : anchorX) * z, ay - anchorY * z, d.frameWidth * z, d.frameHeight * z);
       this.cross(c, ax, ay);
     }
     const shown = !d.loop && t >= fxSteps(name) ? 'between plays' : `frame ${fxFrame({ name, t }) + 1} of ${d.frames}`;
@@ -721,8 +733,8 @@ export class LabScene implements Scene {
   private drawStandIn(c: Ctx): void {
     const e = this.catalogue.clips.find(x => x.clip === 'idle') ?? this.catalogue.clips[0];
     const sheet = e && assetData<JsonObject>(e.json);
-    const f = sheet && clipFrame(sheet, e.clip, e.dirs.includes('south') ? 'south' : e.dirs[0], 0, STEP_HZ);
-    const foot = sheet?.foot as { x: number; y: number } | undefined;
+    const f = sheet && clipFrame(sheet, e.clip, e.dirs.includes('south') ? 'south' : e.dirs[0] ?? 'south', 0, STEP_HZ);
+    const foot = sheet && footOf(sheet);
     if (!f || !foot) return;
     const fx = this.stand === 'staff' ? (this.flip ? STAFF_X : -STAFF_X) : 0, fy = this.stand === 'staff' ? STAFF_H : 0;
     cell(c, f.sheet, f.sx, f.sy, f.size, f.size, fx - foot.x + f.pad, fy - foot.y + f.pad);
