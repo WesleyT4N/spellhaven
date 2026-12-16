@@ -73,6 +73,11 @@ export function initInput(canvas: HTMLCanvasElement): void {
   };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
+  // A finger's own events are answered here so the browser does nothing more with a tap: no made-up mouse events
+  // and click after it, no waiting to see whether a second tap makes a double tap, no highlight. On a phone that
+  // work lands on the page between frames, and quick taps on a button then cost frames.
+  const mine = (e: TouchEvent): void => { if (e.cancelable) e.preventDefault(); };
+  for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) canvas.addEventListener(type, mine, { passive: false });
 }
 
 export const isHeld = (...codes: string[]): boolean => codes.some(k => held.has(k));
