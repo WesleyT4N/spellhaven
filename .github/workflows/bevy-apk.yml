@@ -1,0 +1,67 @@
+# Experiment only (experiments/bevy): the Bevy slice's web build wrapped as its own Android app ("Spellhaven Bevy",
+# id com.wesleyt4n.spellhaven.bevy) that installs beside the real game and the other experiments. Built the same way
+# as the Rust and TS experiment apps, so the three compare fairly. Runs on pushes to the experiment's branch that
+# touch it, or by hand.
+name: Bevy experiment APK
+
+on:
+  push:
+    branches: ['claude/project-thread-iua0px']
+    paths: ['experiments/bevy/**', '.github/workflows/bevy-apk.yml']
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - name: Rust, wasm-bindgen and wasm-opt
+        run: |
+          rustup update stable && rustup default stable
+          rustup target add wasm32-unknown-unknown
+          curl -sSL https://github.com/rustwasm/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz -C /tmp
+          echo "/tmp/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+          curl -sSL https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-linux.tar.gz | tar xz -C /tmp
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            experiments/bevy/target
+          key: bevy-${{ hashFiles('experiments/bevy/Cargo.lock') }}
+      - name: Build the page
+        run: WASM_OPT=/tmp/binaryen-version_123/bin/wasm-opt experiments/bevy/build.sh
+      - name: Wrap it as its own app
+        run: |
+          rm -rf dist-native && mkdir dist-native && cp experiments/bevy/dist-web/index.html experiments/bevy/dist-web/spellhaven_bevy.wasm dist-native/
+          sed -i 's/"com.wesleyt4n.spellhaven"/"com.wesleyt4n.spellhaven.bevy"/; s/"appName": "Spellhaven"/"appName": "Spellhaven Bevy"/' capacitor.config.json
+          sed -i 's/applicationId "com.wesleyt4n.spellhaven"/applicationId "com.wesleyt4n.spellhaven.bevy"/' android/app/build.gradle
+          sed -i 's/>Spellhaven</>Spellhaven Bevy</g' android/app/src/main/res/values/strings.xml
+          npx cap sync android
+      - name: Build the APK
+        working-directory: android
+        env:
+          SPELLHAVEN_VERSION_CODE: ${{ github.run_number }}
+          SPELLHAVEN_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          SPELLHAVEN_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export SPELLHAVEN_VERSION=0.0.0
+          if [ -n "$SPELLHAVEN_KEYSTORE_B64" ]; then echo "$SPELLHAVEN_KEYSTORE_B64" | base64 -d > app/playtest.keystore; fi
+          ./gradlew assembleDebug --no-daemon
+      - run: mkdir -p release && cp android/app/build/outputs/apk/debug/app-debug.apk release/Spellhaven-Bevy-experiment.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spellhaven-bevy-android
+          path: release/*.apk
+          retention-days: 30
