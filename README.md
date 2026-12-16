@@ -64,7 +64,7 @@ Run Actions > Release > Run workflow with a version such as `0.2.0`, or push a t
 
 ## Stack
 
-The same as [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel): TypeScript and plain Canvas 2D with no engine, built by Vite into one self-contained HTML file for the browser, wrapped by Electron for Windows and by Capacitor for Android.
+The same as [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel): TypeScript and plain Canvas 2D with no engine, and [Three.js](https://threejs.org) for the 3D stage the world is shown on, built by Vite into one self-contained HTML file for the browser, wrapped by Electron for Windows and by Capacitor for Android.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the systems fit together and where the code lives, with diagrams. Kept current: a change to the structure updates it in the same PR.
 - [docs/SCRIPT.md](docs/SCRIPT.md): the game's words, for whoever writes them: where each line shows, how much room it has, how the script editor page shows a line in the game, and how an edit there reaches the game.
