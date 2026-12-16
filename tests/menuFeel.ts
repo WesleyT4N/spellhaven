@@ -1,7 +1,7 @@
 // The menu highlight's motion (src/scenes/menuFeel.ts): it pops when it lands on an item, dips when the item is
 // chosen, and otherwise sits still.
 import assert from 'node:assert/strict';
-import { FLASH, POP, PRESS, feelFrame, feelHighlight, feelPress, feelReset } from '../src/scenes/menuFeel';
+import { FLASH, POP, PRESS, feelFrame, feelHighlight, feelPress, feelReset, feelStill } from '../src/scenes/menuFeel';
 
 const TICK = 1000 / 60;
 let t = 0;
@@ -42,4 +42,14 @@ const slow: number[] = [];
 for (let i = 0; i < 5; i++) { feelFrame(t); t += TICK * 2; slow.push(feelHighlight('a').grow); }
 assert.deepEqual(slow, [POP[0], POP[2], POP[4], POP[6], POP[8]]);
 
+// held still (the dev build's stopped clock), a highlight that lands or is chosen is drawn at rest; let go, a new one pops again
+feelReset();
+feelStill(true);
+assert.deepEqual(draw('s')[0], { grow: 0, flash: 0 }, 'a highlight landing while held is at rest');
+feelPress();
+assert.deepEqual(draw('s')[0], { grow: 0, flash: 0 }, 'and so is one chosen');
+feelStill(false);
+for (let i = 0; i < PRESS.length; i++) draw();
+assert.equal(draw('t')[0]?.grow, POP[0], 'let go, a new highlight pops');
+feelReset();
 console.log('menu feel ok');
