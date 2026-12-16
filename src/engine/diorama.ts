@@ -21,6 +21,7 @@ import {
   WebGLRenderTarget, type IUniform, type TextureDataType,
 } from 'three';
 import { must } from '../must';
+import { isRecord } from '../guards';
 
 /**
  * The sun's shadow map is SUN by SUN texels over the part of the map the screen sees. SUN_REACH is the tallest a thing
@@ -415,7 +416,14 @@ const UNSTRETCH = STRETCH.clone().invert();
 const SUN_FAR = 10000;
 const GROUND = new Plane(new Vector3(0, 1, 0), 0);
 
-const CORNERS = [0, 1, 2, 2, 1, 3], STILL = [0, 0, 0, 0];
+const CORNERS = [0, 1, 2, 2, 1, 3] as const, STILL = [0, 0, 0, 0] as const;
+/** Four of a thing, one for each corner of a quad: top left, top right, bottom left, bottom right. */
+export type Four<T> = readonly [T, T, T, T];
+/** A corner in map pixels, [x, y, h], and a place on an atlas, [u, v]. */
+export type Corner = readonly [number, number, number];
+export type AtlasPoint = readonly [number, number];
+/** Each of a quad's four corners, as `f` makes it from the same corner of `q`. */
+export function eachCorner<T, U>(q: Four<T>, f: (t: T) => U): [U, U, U, U] { return [f(q[0]), f(q[1]), f(q[2]), f(q[3])]; }
 const FLOATS = 9; // x, y, h, u, v, tex, sway, emissive, shadow strength
 const WORLD: Array<[string, number, number]> = [['position', 3, 0], ['aUV', 2, 3], ['aMisc', 4, 5]];
 
@@ -460,6 +468,29 @@ class Batch {
 }
 
 type Uniforms = Record<string, IUniform>;
+// uniforms, each kept with its own type so the code that sets them needs no casts
+const num = (value = 0): { value: number } => ({ value });
+const vec2 = (): { value: Vector2 } => ({ value: new Vector2(1, 1) });
+const vec3 = (): { value: Vector3 } => ({ value: new Vector3() });
+const vec4 = (value = [0, 0, 0, 0]): { value: number[] } => ({ value });
+const tex = (): { value: Texture | null } => ({ value: null });
+/** The uniforms every stage material shares. */
+const shared = () => ({
+  uTime: num(), uFog: vec3(), uArea: vec2(), uOverRect: vec4(), uSize0: vec2(), uSize1: vec2(), uViewToMap: { value: new Matrix4() },
+  uAtlas0: tex(), uAtlas1: tex(), uGround: tex(), uOver: tex(), uShadow: tex(), uWater: tex(),
+});
+/** The uniforms of the materials with some of their own, as the frame sets them. */
+const own = () => ({
+  ground: { uRes: vec2(), uVoid: num() },
+  lampDepth: { uOwn: vec3() },
+  copy: { uTex: tex() },
+  blur: { uTex: tex(), uDir: vec2() },
+  bright: { uTex: tex(), uCut: num(0.78) },
+  final: {
+    uTex: tex(), uScene: tex(), uBlur: tex(), uBloom: tex(), uDepth: tex(), uInkDepth: tex(), uInkId: tex(),
+    uNearFar: vec2(), uPx: vec2(), uInk: vec4([0.17, 0.14, 0.24, 1]), uFocus: vec3(), uBloomK: num(), uTime: num(), uShaft: vec4(), uVignette: num(),
+  },
+});
 const PREMULT = { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor };
 const DEPTH = { depthTest: true, depthWrite: true, depthFunc: LessEqualDepth };
 /** The ground is pushed a hair back, so a model's face lying on it (a room's floor) always wins and never flickers with it. */
@@ -488,8 +519,6 @@ interface Targets {
   half: [WebGLRenderTarget, WebGLRenderTarget]; quarter: [WebGLRenderTarget, WebGLRenderTarget]; shadow: [WebGLRenderTarget, WebGLRenderTarget];
 }
 
-/** Which shader texture each named picture is. */
-const SLOT: Record<string, string> = { atlas0: 'uAtlas0', atlas1: 'uAtlas1', ground: 'uGround', over: 'uOver', water: 'uWater' };
 
 export class Diorama {
   private readonly r: WebGLRenderer;
@@ -497,7 +526,9 @@ export class Diorama {
   /** The camera for passes that fill the screen: their shader ignores it. */
   private readonly flat = new Camera();
   /** Uniforms every stage material shares, so they are set once a frame. */
-  private readonly u: Uniforms;
+  private readonly u = shared();
+  /** Uniforms of single materials. */
+  private readonly mu = own();
   private readonly m: Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'depth' | 'lampDepth' | 'sunGround' | 'glow' | 'copy' | 'blur' | 'bright' | 'final', ShaderMaterial>;
   /**
    * The lit scene: the lights, what throws shadows (on the CASTS layer, which only the shadow maps see), and the lit
@@ -546,32 +577,24 @@ export class Diorama {
     // one hard shadow lookup a pixel, as the pixel art wants: the soft kinds take five, too slow on phones
     r.shadowMap.enabled = true; r.shadowMap.type = BasicShadowMap; r.shadowMap.autoUpdate = false;
     this.hdr = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float');
-    const v2 = (): IUniform => ({ value: new Vector2(1, 1) }), v3 = (): IUniform => ({ value: new Vector3() }), v4 = (): IUniform => ({ value: [0, 0, 0, 0] });
-    const u: Uniforms = this.u = {
-      uTime: { value: 0 }, uFog: v3(), uArea: v2(), uOverRect: v4(), uSize0: v2(), uSize1: v2(), uViewToMap: { value: new Matrix4() },
-      uAtlas0: { value: null }, uAtlas1: { value: null }, uGround: { value: null }, uOver: { value: null }, uShadow: { value: null }, uWater: { value: null },
-    };
-    const tex = (): IUniform => ({ value: null });
+    const u = this.u, mu = this.mu;
     this.m = {
-      ground: lit(FRAG_GROUND, { ...u, uRes: v2(), uVoid: { value: 0 } }, { ...DEPTH, ...BEHIND }),
+      ground: lit(FRAG_GROUND, { ...u, ...mu.ground }, { ...DEPTH, ...BEHIND }),
       card: lit(FRAG_CARD, u, { ...DEPTH, ...PREMULT }),
-      id: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: { value: 0 } }, DEPTH),
-      idGround: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: { value: 1 } }, { ...DEPTH, ...BEHIND }),
+      id: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: num(0) }, DEPTH),
+      idGround: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: num(1) }, { ...DEPTH, ...BEHIND }),
       front: shader(VERT_WORLD, FRAG_FRONT, u, PREMULT),
       // shadows overlap without getting darker: the darkest wins
       shadow: shader(VERT_WORLD, FRAG_SHADOW, u, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       // what throws a shadow, into the lights' shadow maps (the lamp's leaves out the thing that holds it)
       depth: shader(VERT_WORLD, FRAG_DEPTH, u, DEPTH),
-      lampDepth: shader(VERT_WORLD, FRAG_DEPTH, { ...u, uOwn: { value: new Vector3() } }, { ...DEPTH, defines: { OWN: 1 } }),
+      lampDepth: shader(VERT_WORLD, FRAG_DEPTH, { ...u, ...mu.lampDepth }, { ...DEPTH, defines: { OWN: 1 } }),
       sunGround: lit(FRAG_SUN_GROUND, u, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       glow: shader(VERT_GLOW, FRAG_GLOW, {}, { depthTest: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor }),
-      copy: shader(VERT_FULL, FRAG_COPY, { uTex: tex() }),
-      blur: shader(VERT_FULL, FRAG_BLUR, { uTex: tex(), uDir: v2() }),
-      bright: shader(VERT_FULL, FRAG_BRIGHT, { uTex: tex(), uCut: { value: 0.78 } }),
-      final: shader(VERT_FULL, FRAG_FINAL, {
-        uTex: tex(), uScene: tex(), uBlur: tex(), uBloom: tex(), uDepth: tex(), uInkDepth: tex(), uInkId: tex(),
-        uNearFar: v2(), uPx: v2(), uInk: { value: [0.17, 0.14, 0.24, 1] }, uFocus: v3(), uBloomK: { value: 0 }, uTime: { value: 0 }, uShaft: v4(), uVignette: { value: 0 },
-      }),
+      copy: shader(VERT_FULL, FRAG_COPY, mu.copy),
+      blur: shader(VERT_FULL, FRAG_BLUR, mu.blur),
+      bright: shader(VERT_FULL, FRAG_BRIGHT, mu.bright),
+      final: shader(VERT_FULL, FRAG_FINAL, mu.final),
     };
     const m = this.m;
     this.cards = new Batch(FLOATS, WORLD, 1 << 15, [m.card]);
@@ -620,7 +643,9 @@ export class Diorama {
       if (mat.lights) w.add(this.post);
       r.compile(mat.lights ? w : this.post, this.camera);
       w.remove(this.post);
-      (r.properties.get(mat) as { currentProgram?: { getUniforms(): unknown } }).currentProgram?.getUniforms();
+      // reading the program's uniforms makes Three.js link it now, so a broken shader shows here
+      const props: unknown = r.properties.get(mat), program = isRecord(props) ? props.currentProgram : undefined;
+      if (isRecord(program) && typeof program.getUniforms === 'function') Reflect.apply(program.getUniforms, program, []);
       if (bad) throw new Error(`shader: ${bad}`);
     }
     this.post.material = m.copy;
@@ -629,27 +654,28 @@ export class Diorama {
   /** Hand over a picture (a canvas or image) under a name: 'ground', 'over', 'atlas0', 'atlas1'. Pixel art, so no mipmaps. With `rows`, only that many rows (starting at row `from`) are sent when the picture's size has not changed, and with `cols` only that many columns of them (starting at `left`). */
   picture(name: string, src: TexImageSource, w: number, h: number, rows = h, from = 0, cols = w, left = 0): void {
     let t = this.tex[name];
-    const had = this.texSize[name], same = !!t && had[0] === w && had[1] === h;
-    if (same && t.image === src && (rows < h || cols < w)) {
-      // only a rectangle changed: send that alone, from the canvas (`src[name]` stands for the canvas and is never drawn with itself)
-      if (rows > 0 && cols > 0) {
-        this.sentBytes += rows * cols * 4;
-        const s = this.src[name] ??= new Texture();
-        s.image = src;
-        this.region.min.set(left, from); this.region.max.set(left + cols, from + rows); this.at.set(left, from);
-        this.r.copyTextureToTexture(s, t, this.region, this.at);
+    const had = this.texSize[name];
+    if (t && had && had[0] === w && had[1] === h) {
+      if (t.image === src && (rows < h || cols < w)) {
+        // only a rectangle changed: send that alone, from the canvas (`src[name]` stands for the canvas and is never drawn with itself)
+        if (rows > 0 && cols > 0) {
+          this.sentBytes += rows * cols * 4;
+          const s = this.src[name] ??= new Texture();
+          s.image = src;
+          this.region.min.set(left, from); this.region.max.set(left + cols, from + rows); this.at.set(left, from);
+          this.r.copyTextureToTexture(s, t, this.region, this.at);
+        }
+        return;
       }
-      return;
-    }
-    if (!same) {
+    } else {
       // a texture keeps the size it was made with: a new size needs a new one
       t?.dispose();
       t = this.tex[name] = pixels(new Texture(src));
       this.texSize[name] = [w, h];
-      this.u[SLOT[name]].value = t;
-      if (name === 'atlas0') (this.u.uSize0.value as Vector2).set(w, h);
-      if (name === 'atlas1') (this.u.uSize1.value as Vector2).set(w, h);
-      if (name === 'ground') (this.u.uArea.value as Vector2).set(w, h);
+      this.slot(name).value = t;
+      if (name === 'atlas0') this.u.uSize0.value.set(w, h);
+      if (name === 'atlas1') this.u.uSize1.value.set(w, h);
+      if (name === 'ground') this.u.uArea.value.set(w, h);
     }
     t.image = src;
     t.needsUpdate = true;
@@ -662,7 +688,20 @@ export class Diorama {
     const t = this.tex[name] = pixels(new DataTexture(data, w, h, RedFormat, UnsignedByteType), false);
     t.unpackAlignment = 1;
     t.needsUpdate = true;
-    this.u[SLOT[name]].value = t;
+    this.slot(name).value = t;
+  }
+
+  /** The shader texture a named picture is. */
+  private slot(name: string): { value: Texture | null } {
+    const u = this.u;
+    switch (name) {
+      case 'atlas0': return u.uAtlas0;
+      case 'atlas1': return u.uAtlas1;
+      case 'ground': return u.uGround;
+      case 'over': return u.uOver;
+      case 'water': return u.uWater;
+      default: throw new Error(`the stage has no picture called ${name}`);
+    }
   }
 
   /** Size the stage's own pictures for a canvas of w by h real pixels. */
@@ -749,7 +788,7 @@ export class Diorama {
     a[n++] = x3; a[n++] = y3; a[n++] = h3; a[n++] = u3; a[n++] = v3; a[n++] = tex; a[n++] = s3; a[n++] = glow; a[n++] = sh;
     list.length = n;
   }
-  private quadTo(list: Batch, p: number[][], uv: number[][], tex: number, sway: number[], glow: number, sh: number): void {
+  private quadTo(list: Batch, p: Four<Corner>, uv: Four<AtlasPoint>, tex: number, sway: Four<number>, glow: number, sh: number): void {
     const a = p[0], b = p[1], c = p[2], d = p[3], t = uv[0], u = uv[1], v = uv[2], w = uv[3];
     this.q(list, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2], t[0], t[1], u[0], u[1], v[0], v[1], w[0], w[1], tex, sway[0], sway[1], sway[2], sway[3], glow, sh);
   }
@@ -783,7 +822,7 @@ export class Diorama {
    * `sway` moves each corner in the wind, and `fade` (0 to 1) dissolves it. `id` (1 to 255) says which model it is part
    * of: the ink outlines each model against its neighbours.
    */
-  panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: boolean; sway?: number[]; fade?: number; id?: number } = {}): void {
+  panel(atlas: 0 | 1, p: Four<Corner>, uv: Four<AtlasPoint>, o: { glow?: number; shadow?: boolean; sway?: Four<number>; fade?: number; id?: number } = {}): void {
     const tex = atlas + 4 * (o.id ?? 1), sway = o.sway ?? STILL;
     this.quadTo(this.toPanels, p, uv, tex, sway, o.glow ?? 0, o.fade ?? 0);
     if (o.shadow) this.quadTo(this.toCasters, p, uv, tex, sway, 0, 0);
@@ -794,7 +833,7 @@ export class Diorama {
    * raised by `lift`, wearing its `uv` moved by (du, dv). `glow`, `sway`, `fade` and `id` are as for `panel`; with
    * `shadow` it goes on the sun's shadow map too.
    */
-  face(p: number[][], uv: number[][], ox: number, oy: number, lift: number, du: number, dv: number, glow: number, sway: number[] | undefined, fade: number, id: number, shadow: boolean): void {
+  face(p: Four<Corner>, uv: Four<AtlasPoint>, ox: number, oy: number, lift: number, du: number, dv: number, glow: number, sway: Four<number> | undefined, fade: number, id: number, shadow: boolean): void {
     const a = p[0], b = p[1], c = p[2], d = p[3], t = uv[0], u = uv[1], v = uv[2], w = uv[3], s = sway ?? STILL;
     const ax = ox + a[0], ay = oy - a[1], ah = a[2] + lift, bx = ox + b[0], by = oy - b[1], bh = b[2] + lift, cx = ox + c[0], cy = oy - c[1], ch = c[2] + lift, dx = ox + d[0], dy = oy - d[1], dh = d[2] + lift;
     const u0 = du + t[0], v0 = dv + t[1], u1 = du + u[0], v1 = dv + u[1], u2 = du + v[0], v2 = dv + v[1], u3 = du + w[0], v3 = dv + w[1];
@@ -820,27 +859,27 @@ export class Diorama {
   glow(x: number, y: number, h: number, size: number, r: number, g: number, b: number): void {
     const l = this.glows; l.room(54);
     const a = l.a; let n = l.length;
-    for (let k = 0; k < 6; k++) { const i = CORNERS[k]; a[n++] = x; a[n++] = y; a[n++] = h; a[n++] = i % 2 ? 1 : -1; a[n++] = i > 1 ? 1 : -1; a[n++] = size; a[n++] = r; a[n++] = g; a[n++] = b; }
+    for (const i of CORNERS) { a[n++] = x; a[n++] = y; a[n++] = h; a[n++] = i % 2 ? 1 : -1; a[n++] = i > 1 ? 1 : -1; a[n++] = size; a[n++] = r; a[n++] = g; a[n++] = b; }
     l.length = n;
   }
 
   /** Fill the screen from `src` with a pass's material, into `t` (the canvas when null). */
-  private pass(t: WebGLRenderTarget | null, m: ShaderMaterial, src: Texture): void {
-    m.uniforms.uTex.value = src;
-    this.post.material = m;
+  private pass(t: WebGLRenderTarget | null, which: 'copy' | 'blur' | 'bright' | 'final', src: Texture): void {
+    this.mu[which].uTex.value = src;
+    this.post.material = this.m[which];
     this.r.setRenderTarget(t);
     this.r.render(this.post, this.flat);
   }
   private blur(a: WebGLRenderTarget, b: WebGLRenderTarget, step: number): void {
-    const m = this.m.blur, dir = m.uniforms.uDir.value as Vector2;
-    dir.set(step / a.width, 0); this.pass(b, m, a.texture);
-    dir.set(0, step / a.height); this.pass(a, m, b.texture);
+    const dir = this.mu.blur.uDir.value;
+    dir.set(step / a.width, 0); this.pass(b, 'blur', a.texture);
+    dir.set(0, step / a.height); this.pass(a, 'blur', b.texture);
   }
   /** Draw a list, if anything is on it, into the target already set. */
   private draw(b: Batch, mesh = 0): void {
     if (!b.length) return;
     if (mesh === 0 && b !== this.groundB && (!b.kept || b.dirty)) { b.sync(); b.dirty = false; }
-    this.r.render(b.meshes[mesh], this.camera);
+    this.r.render(must(b.meshes[mesh], 'the list\'s mesh'), this.camera);
   }
   /**
    * Draw lit lists (the still scenery's, then this frame's) in the scene's lights and shadows: they are the only
@@ -851,10 +890,10 @@ export class Diorama {
     for (const b of lists) {
       if (!b.length) continue;
       if (mesh === 0 && b !== this.groundB && (!b.kept || b.dirty)) { b.sync(); b.dirty = false; }
-      b.meshes[mesh].visible = any = true;
+      must(b.meshes[mesh], 'the list\'s mesh').visible = any = true;
     }
     if (any) this.r.render(this.world, this.camera);
-    for (const b of lists) b.meshes[mesh].visible = false;
+    for (const b of lists) { const it = b.meshes[mesh]; if (it) it.visible = false; }
   }
 
   /** What the graphics card did for the last frame: draw calls and triangles, and the textures and buffers it holds. */
@@ -903,14 +942,14 @@ export class Diorama {
 
   /** Draw the frame onto the canvas. `overRect` is the part of the map the 'over' picture covers (three sheets, one under the other: lit ground, glowing ground, front). */
   end(look: DioramaLook, overRect: { x: number; y: number; w: number; h: number }, time: number, frontLift: number, focus: { x: number; y: number }): void {
-    const r = this.r, canvas = r.domElement, cam = this.cam, u = this.u, m = this.m;
+    const r = this.r, canvas = r.domElement, cam = this.cam, u = this.u;
     this.resize(canvas.width, canvas.height);
     const T = must(this.targets, 'the stage\'s pictures');
     r.info.reset();
     u.uTime.value = time;
-    (u.uFog.value as Vector3).fromArray(look.fog);
-    const or = u.uOverRect.value as number[]; or[0] = overRect.x; or[1] = overRect.y; or[2] = overRect.w; or[3] = overRect.h;
-    (u.uViewToMap.value as Matrix4).multiplyMatrices(UNSTRETCH, this.camera.matrixWorld);
+    u.uFog.value.fromArray(look.fog);
+    const or = u.uOverRect.value; or[0] = overRect.x; or[1] = overRect.y; or[2] = overRect.w; or[3] = overRect.h;
+    u.uViewToMap.value.multiplyMatrices(UNSTRETCH, this.camera.matrixWorld);
 
     // 1. the lights. In the sun's shadow there is the sky's light alone; the sun brings the rest
     const a = look.ambient, t = look.shadowTint, k = look.shadowAlpha;
@@ -921,10 +960,11 @@ export class Diorama {
     const lights = this.lights.sort((p, q) => Math.hypot(p.x - mx, p.y - my) - p.radius - (Math.hypot(q.x - mx, q.y - my) - q.radius));
     const lamps = this.lamps, first = lights.findIndex(l => l.shadow !== undefined);
     let j = 1;
-    for (let i = 0; i < lights.length && j < LAMPS; i++) if (i !== first) this.lamp(lamps[j++], lights[i]);
-    for (; j < LAMPS; j++) this.lamp(lamps[j], undefined);
-    this.lamp(lamps[0], lights[first]);
-    const own = lights[first]?.shadow, ownAt = m.lampDepth.uniforms.uOwn.value as Vector3;
+    const shadowLamp = must(lamps[0], 'the lamp that throws shadows');
+    for (let i = 0; i < lights.length && j < LAMPS; i++) if (i !== first) this.lamp(must(lamps[j++], 'a lamp'), lights[i]);
+    for (; j < LAMPS; j++) this.lamp(must(lamps[j], 'a lamp'), undefined);
+    this.lamp(shadowLamp, lights[first]);
+    const own = lights[first]?.shadow, ownAt = this.mu.lampDepth.uOwn.value;
     if (own) ownAt.set(own.x, own.y, own.r);
 
     // 2. the shadow maps, drawn by Three.js at the first lit draw: everything that throws a shadow, seen from the sun
@@ -933,8 +973,8 @@ export class Diorama {
     this.casters.sync();
     if (this.stillCasters.dirty) { this.stillCasters.sync(); this.stillCasters.dirty = false; }
     this.sun.shadow.intensity = casting ? 1 : 0;
-    lamps[0].shadow.intensity = casting && first >= 0 ? 1 : 0;
-    lamps[0].shadow.needsUpdate = casting && first >= 0;
+    shadowLamp.shadow.intensity = casting && first >= 0 ? 1 : 0;
+    shadowLamp.shadow.needsUpdate = casting && first >= 0;
     r.shadowMap.needsUpdate = casting;
     if (casting) this.aimSun(overRect, look.lean, look.reach);
     // the ground's shadows, seen from the camera, into a picture of their own, then softened: the sun's shadow on the
@@ -954,8 +994,8 @@ export class Diorama {
     r.setRenderTarget(T.scene);
     r.setClearColor(this.col.fromArray(look.fog), 1);
     r.clear(true, true, false);
-    const g = m.ground.uniforms;
-    (g.uRes.value as Vector2).set(T.scene.width, T.scene.height);
+    const g = this.mu.ground;
+    g.uRes.value.set(T.scene.width, T.scene.height);
     g.uVoid.value = look.void ? 1 : 0;
     this.drawLit([ground]);
     // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
@@ -975,21 +1015,21 @@ export class Diorama {
 
     // 4. soft copies: one for what is out of focus, one of only the bright parts for the bloom
     const [h0, h1] = T.half, [q0, q1] = T.quarter;
-    this.pass(h0, m.copy, T.scene.texture);
+    this.pass(h0, 'copy', T.scene.texture);
     this.blur(h0, h1, 1.2);
-    this.pass(q0, m.bright, h0.texture);
+    this.pass(q0, 'bright', h0.texture);
     this.blur(q0, q1, 1.0); this.blur(q0, q1, 2.2);
 
     // 5. put it together on the screen
-    const f = m.final.uniforms;
+    const f = this.mu.final;
     f.uScene.value = T.scene.texture; f.uBlur.value = h0.texture; f.uBloom.value = q0.texture;
     f.uDepth.value = T.scene.depthTexture; f.uInkDepth.value = T.ink.depthTexture; f.uInkId.value = T.ink.texture;
-    (f.uNearFar.value as Vector2).set(this.camera.near, this.camera.far);
-    (f.uPx.value as Vector2).set(1 / cam.viewW, 1 / cam.viewH);
+    f.uNearFar.value.set(this.camera.near, this.camera.far);
+    f.uPx.value.set(1 / cam.viewW, 1 / cam.viewH);
     // how far the focus is from the camera, along its view
     const depth = -this.v.set(focus.x, 0, focus.y / SIN).applyMatrix4(this.camera.matrixWorldInverse).z;
-    (f.uFocus.value as Vector3).set(depth, look.dofRange, look.dofFall);
+    f.uFocus.value.set(depth, look.dofRange, look.dofFall);
     f.uBloomK.value = look.bloom; f.uTime.value = time; f.uShaft.value = look.shaft; f.uVignette.value = look.vignette;
-    this.pass(null, m.final, T.scene.texture);
+    this.pass(null, 'final', T.scene.texture);
   }
 }

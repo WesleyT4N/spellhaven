@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at 302b2ad (2026-12-16).
+How the game is put together, one section per system. Describes `main` at 178032f (2026-12-16).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc. A readable, mostly diagram version for sharing is the Claude Doc [Spellhaven: Architecture](https://claude.ai/artifact/Rx8xwUH1ZccPYYdoNU7kRB); a change here updates it too.
 
@@ -2141,7 +2141,7 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 | Tower upgrades keep their books: an order is placed only at the book, one at a time and never for one built, costs exactly its gold and a refusal nothing, gold never goes below nothing and matches what was given less what was spent, nothing is built twice and only after a night, and the maximum mana and health are exactly the base plus what the crystal and the pot give | Random runs of orders (real and made up, at the book and away from it), nights, gold and materials given, the clock set, and the bench mended |
 | Effects always show a frame their sheet has. Random numbers stay in range and replay from their seed. The bag never goes below nothing and matches a simple model | Random inputs |
 
-`npm run typecheck` type-checks the game, the tests and the TypeScript in `scripts/`, and checks the files listed in `tsconfig.strict.json` and `tests/tsconfig.strict.json` a second time with the index check (below). `npm run lint` runs ESLint. CI (`.github/workflows/ci.yml`) runs on every pull request and push to main as five jobs side by side, so a run takes as long as its slowest job rather than all of them in a row:
+`npm run typecheck` type-checks the game, the tests, the TypeScript in `scripts/` and the model sources in `art-src/`, with the rules in [Strict types and the lint](#strict-types-and-the-lint). `npm run lint` runs ESLint. CI (`.github/workflows/ci.yml`) runs on every pull request and push to main as five jobs side by side, so a run takes as long as its slowest job rather than all of them in a row:
 
 | Job | Does |
 | --- | --- |
@@ -2153,41 +2153,34 @@ The core rules are covered by property tests ([fast-check](https://fast-check.de
 
 ### Strict types and the lint
 
-Nobody reads this code line by line before it merges, so the compiler and the lint act as its reviewers. Three layers check it, and each one fails CI.
+Nobody reads this code line by line before it merges, so the compiler and the lint act as its reviewers. Two layers check every TypeScript file in the repo, and each one fails CI.
 
 ```mermaid
 flowchart LR
-  code["src/, tests/, scripts/"] --> tsc["tsc with tsconfig.json<br/>strict, no unused names, every path returns,<br/>override marked, no switch fallthrough"]
-  code --> strict["tsc with tsconfig.strict.json<br/>and tests/tsconfig.strict.json<br/>noUncheckedIndexedAccess<br/>on the files they list"]
-  code --> lint["ESLint with eslint.config.js<br/>no any, no as, no !, every switch case named,<br/>no comment that turns a check off<br/>on STRICT, less LATER"]
+  code["src/, tests/, scripts/, art-src/"] --> tsc["tsc with tsconfig.json<br/>strict, noUncheckedIndexedAccess,<br/>no unused names, every path returns,<br/>override marked, no switch fallthrough"]
+  code --> lint["ESLint with eslint.config.js<br/>no any, no as, no !, every switch case named,<br/>no comment that turns a check off"]
   tsc --> ci["npm run typecheck, npm run lint: CI"]
-  strict --> ci
   lint --> ci
 ```
 
-- `tsconfig.json` turns on TypeScript's `strict` family, plus `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noImplicitReturns` and `noImplicitOverride`. It covers the whole of `src/`, and `tests/tsconfig.json` adds the tests and `scripts/`.
-- `tsconfig.strict.json` (for `src/`) and `tests/tsconfig.strict.json` (for the tests and `scripts/`) add `noUncheckedIndexedAccess`. With it, reading a list or a record by index (`list[i]`, `byId[id]`) gives a value that may be `undefined`, and the code must deal with that before using it.
-- `eslint.config.js` (ESLint with typescript-eslint, using the type information) bans:
+- `tsconfig.json` turns on TypeScript's `strict` family, plus `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `noImplicitReturns` and `noImplicitOverride`. It covers the whole of `src/`, and `tests/tsconfig.json` adds the tests, `scripts/` and `art-src/`. With `noUncheckedIndexedAccess`, reading a list or a record by index (`list[i]`, `byId[id]`) gives a value that may be `undefined`, and the code must deal with that before using it.
+- `eslint.config.js` (ESLint with typescript-eslint, using the type information) covers every TypeScript file in the repo and bans:
   - `any`, and anything done with an `any` value: assigning it, calling it, reading a field of it, passing it on or returning it.
   - Type assertions: `as` and `<T>`. `as const` is still allowed.
   - Non-null assertions: `!`.
   - A switch over a union that leaves out a case. A `default` does not count, so adding a member to a union flags every switch that does not name it.
   - `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`. Inline ESLint comments are off too (`noInlineConfig`), so no rule can be switched off for a line.
 
-These rules are turned on a part of the repo at a time.
-
-- The lint covers what `STRICT` in `eslint.config.js` lists, less the files in `LATER`. `STRICT` is all of `src/`, `tests/` and `scripts/`. `LATER` holds the files of the HD stage and the asset lab that other work is still changing: `src/main.ts`, `src/assetUrls.ts`, `src/engine/diorama.ts`, `src/engine/assets.ts`, `src/scenes/hdView.ts`, `src/scenes/hdModels.ts`, `src/scenes/play.ts` and `src/dev/lab/` but for `dom.ts` and `playground.ts`.
-- The index check covers what `include` in `tsconfig.strict.json` and `tests/tsconfig.strict.json` lists. The compiler also checks every file a listed one imports, however far down. So a file can only be listed once nothing it imports is still waiting. Most scenes, the overlays and the dev menus import `play.ts`, which imports `hdView.ts`, so they wait for the HD stage even though their own code already passes. Listed now: `src/game/`, `src/engine/` but for `diorama.ts`, `src/must.ts`, `src/guards.ts`, `src/flags.ts`, `src/assetUrls.ts`, and the files of `src/dev/` and `src/scenes/` that import nothing still waiting (the list in the file names them). For the tests and scripts, the Node tests and scripts that reach none of the HD stage's files are listed; the browser tests wait, since the typed dev hooks they read (`tests/helpers/window.d.ts`) are built in files that import `play.ts`.
-
-When both cover the whole repo, `noUncheckedIndexedAccess` moves into `tsconfig.json`, both `tsconfig.strict.json` files go, and `LATER` is emptied.
+Both cover the whole repo, so new code anywhere meets them as it is written.
 
 How the code meets the rules:
 
 - Where the code knows a value is there but the types cannot show it (an index inside a list's length, the row of an id the code made itself, the state of an area every World has), it uses `must(value, what)` from `src/must.ts`. That makes the same claim as `!`, but checks it when the game runs, and a broken claim throws an error naming `what`. Lookups the rules make often have their own reader built on it, such as `stateIn(world, id)` for an area's state.
 - In a loop by index, the loop reads the item once into a local and skips the turn if the item is missing. A `for...of` loop needs no check at all.
-- Data that comes in from outside, such as save text, a JSON file, storage or the page, is checked by a type guard (`(v: unknown): v is T`) where it comes in, never cast. The shared guards are in `src/guards.ts`; a guard that knows one shape, such as `isEffectName` or `isActionId`, sits beside that shape. `scenes/shapes.ts` checks each entry of `assets/props/shapes.json` against the shape kinds as the game loads, and throws on one it does not know. `src/game/save.ts` is the one place a guard accepts a value it has only partly checked: past `sound`, a save is taken to be the World it claims to be.
+- Data that comes in from outside, such as save text, a JSON file, storage or the page, is checked by a type guard (`(v: unknown): v is T`) where it comes in, never cast. The shared guards are in `src/guards.ts`; a guard that knows one shape, such as `isEffectName` or `isActionId`, sits beside that shape. `scenes/shapes.ts` checks each entry of `assets/props/shapes.json` against the shape kinds as the game loads, and throws on one it does not know. Two guards accept a value they have only partly checked. In `src/game/save.ts`, past `sound`, a save is taken to be the World it claims to be. In `src/engine/assets.ts`, `assetData<T>` takes a JSON file under `assets/` to be the shape its reader names once it is an object: the files ship inside the build, and `tests/data.ts` checks the character and monster sheets against what the game reads.
 - A string that should be one of a fixed set (a monster's state, a use hint, an action's id) is checked against a `const` list by a guard, such as `isMonsterState` or `oneOf(FACES, word)`, before the code treats it as that set. Where a rule takes a word from outside, the rule itself checks it: the `move` act's `face` is any string, and `moveFurniture` refuses one that is no facing.
-- A table indexed by a small union, such as the hit tiers 0 to 3, is typed as a tuple of that length, so reading it by a tier needs no check.
+- A table indexed by a small union, such as the hit tiers 0 to 3, is typed as a tuple of that length, so reading it by a tier needs no check. The 3D stage does the same with a quad's four corners (`Four<T>` and `eachCorner` in `engine/diorama.ts`) and the three sprite sheets, and keeps each shader's settings in a typed object, so no setting is read by a name it might not have.
+- The page's own elements and the asset lab's inputs are checked for their kind as they are read: `elementById(id, HTMLCanvasElement)` in `src/guards.ts`, and `targetOf(event, HTMLInputElement)` in `src/dev/lab/dom.ts`.
 - A page element is fetched with `elementById(id, HTMLCanvasElement)`, which checks its kind, and the dev hooks are put on `window` with `Object.assign`. Each hook's type is taken from the function that builds it (`DevHook` in `src/dev/hook.ts`, `LabHook` in `src/dev/lab/index.ts`), and `tests/helpers/window.d.ts` declares them on `window` for the browser tests and scripts.
 - The tests follow the same rules. Loose JSON (asset files, an old save edited by hand) is read through `tests/helpers/json.ts`, whose readers check the kind of the value at a path and throw naming the path. `jsonCopy` clones a value through JSON and checks the copy is equal, so the clone keeps its type. Code sent into the page with `page.evaluate` runs in the browser, where `must` is not loaded, so it checks with `if (!x) throw` or `?.` instead; a function that tsx would rename is sent as a string, with its result type given as `page.evaluate<T>(...)`.
 
