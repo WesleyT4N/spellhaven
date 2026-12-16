@@ -1,7 +1,9 @@
 // The shape every prop sprite takes on the HD stage, from assets/props/shapes.json: the one place a new prop's art
 // is told how to stand. Each sprite (by its path without ".png") has one entry:
 //
-//   flat   it lies on the ground (a rug, a garden plot) and throws no shadow
+//   flat   it lies on the ground (a rug, cabbages) and throws no shadow
+//   ground it is painted into the ground itself, under everything, with no outline from the stage's ink: the soil of a plot,
+//          the mage's own and Tobin's alike (drawn with gardenView.ts's drawPlots)
 //   card   it stands as an upright picture (a lamp post, a sign): right for thin and small things
 //   box    it has real depth: the stage builds a box fitted to the sprite, `depth` pixels deep (`side` when the
 //          furniture is turned east or west). The sprite's top `depth` rows are its top, the rest its front.
@@ -17,7 +19,7 @@
 import SHAPES from '../../assets/props/shapes.json';
 import { oneOf } from '../guards';
 
-const KINDS = ['flat', 'card', 'box', 'model', 'decal'] as const;
+const KINDS = ['flat', 'ground', 'card', 'box', 'model', 'decal'] as const;
 export type ShapeKind = typeof KINDS[number];
 export interface Shape { shape: ShapeKind; depth?: number; side?: number; back?: number; sides?: boolean; legs?: boolean }
 
@@ -55,4 +57,7 @@ export function depthOf(path: string): number {
 }
 
 /** Does it lie on the ground or on another prop, throwing no shadow? */
-export const liesFlat = (path: string): boolean => { const s = shapeOf(path).shape; return s === 'flat' || s === 'decal' || path === 'props/tower-room.png'; };
+export const liesFlat = (path: string): boolean => { const s = shapeOf(path).shape; return s === 'flat' || s === 'ground' || s === 'decal' || path === 'props/tower-room.png'; };
+
+/** Is it painted into the ground, drawn with the ground rather than as a prop on the stage? */
+export const inGround = (path: string): boolean => shapeOf(path).shape === 'ground';

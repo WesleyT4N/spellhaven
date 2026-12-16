@@ -1,8 +1,8 @@
-"""Draws the garden's art: the soil of a plot, dry and watered, the mound
-of a seed just sown, and the two seed icons. Copies the young redcaps (a PixelLab image kept in art-src/garden/)
-into place. Run: npm run gardenart (Python with Pillow).
+"""Draws the garden's art: the soil of a plot, dry and watered (Tobin's plots in town use it too), the mound
+of a seed just sown, and the two seed icons. Copies the young redcaps and Tobin's turnips (PixelLab images kept in
+art-src/garden/) into place. Run: npm run gardenart (Python with Pillow).
 
-The soil colours are the ones Tobin's plots use, so the garden sits in the same world. The game inks the outline."""
+The game inks the outline."""
 import json, os, random
 from PIL import Image
 
@@ -61,6 +61,8 @@ SOWN = ['....bbbbbb....',
         '.aaaaaaaaaaaa.']
 from_text({'a': '4a2c1a', 'b': '7a4e30', 'c': 'f3cfa0'}, SOWN, (32, 32), (9, 22)).save(os.path.join(ASSETS, 'plants', 'sown.png'))
 Image.open(os.path.join(ROOT, 'art-src', 'garden', 'shroom-young.png')).convert('RGBA').save(os.path.join(ASSETS, 'plants', 'shroom-young.png'))
+# the turnips on Tobin's plots in town, a PixelLab image too
+Image.open(os.path.join(ROOT, 'art-src', 'garden', 'turnips.png')).convert('RGBA').save(os.path.join(ASSETS, 'plants', 'turnips.png'))
 
 # the seed icons, in the UI kit's style (black outline, flat colours)
 INK, CREAM = '000000', 'fff6e6'

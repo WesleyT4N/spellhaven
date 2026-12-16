@@ -40,7 +40,7 @@ for (let m = SUNRISE; m < SUNSET; m++) {
 
 // flat props lie on the ground and throw nothing; everything standing does. The sprites named as flat exist
 // (a renamed file would quietly start throwing a shadow)
-for (const flat of ['props/doormat.png', 'props/plot-dry.png', 'props/plot-wet.png', 'props/tower-room.png', 'props/cabbages.png', 'props/cabbages-beetles.png', 'props/cabbages-burnt.png']) {
+for (const flat of ['props/doormat.png', 'props/plot-soil.png', 'props/plot-soil-wet.png', 'props/tower-room.png', 'props/cabbages.png', 'props/cabbages-beetles.png', 'props/cabbages-burnt.png']) {
   assert.ok(liesFlat(flat), flat);
   assert.ok(existsSync(new URL(`../assets/${flat}`, import.meta.url)), `${flat} exists`);
 }

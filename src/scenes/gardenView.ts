@@ -9,9 +9,13 @@ import type { World } from '../game/world';
 /** The soil pictures, one tile each. */
 export const PLOT_SPRITES = { dry: 'props/plot-soil.png', wet: 'props/plot-soil-wet.png' } as const;
 
-/** The soil of every plot in an area, in map pixels. */
-export function drawPlots(c: Ctx, world: World, area: string): void {
+/**
+ * The soil of every plot in an area, in map pixels: the garden's, and the props painted into the ground (Tobin's
+ * plots, whose soil is the same picture), given with the sprite each shows now.
+ */
+export function drawPlots(c: Ctx, world: World, area: string, ground: ReadonlyArray<{ prop: Prop; sprite: string }> = []): void {
   for (const plot of plotsIn(world, area)) sprite(c, plot.watered ? PLOT_SPRITES.wet : PLOT_SPRITES.dry, plot.tx * TILE, plot.ty * TILE);
+  for (const { prop, sprite: path } of ground) sprite(c, path, prop.x - prop.foot.x, prop.y - prop.foot.y);
 }
 
 /** What grows on the plots of an area, as props: each a 32 by 32 picture standing a little below the middle of its plot. */

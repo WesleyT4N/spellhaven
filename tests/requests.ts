@@ -160,14 +160,14 @@ assert.ok(areaOf('forest').props.filter(p => p.plant === 'deadwood').length >= 3
 {
   const w = worldOn(2);
   // Sprinkle wets the plot in front of him
-  const one = play(w, 'tp 5 22.6; face n; rune 2; cast; wait 60');
+  const one = play(w, 'tp 6.5 22.6; face n; rune 2; cast; wait 60');
   assert.deepEqual(eventsOf(one, 'request-progress').map(e => [e.request, e.done, e.of]), [['tobin-plots', 1, 6]]);
   assert.ok(has(one, 'request-taken', 'tobin-plots'), 'making a start takes a board request');
   assert.equal(propStage(w, 'town', 'plot-1'), 1);
   assert.equal(propStage(w, 'town', 'plot-2'), 0);
   assert.deepEqual(requestProgress(w, 'tobin-plots'), { done: 1, of: 6 });
   // Mist (water + wind) from the middle of the field reaches the rest
-  const rest = play(w, 'tp 6.5 22.35; rune 2; rune 4; cast; wait 60');
+  const rest = play(w, 'tp 7.5 22.5; rune 2; rune 4; cast; wait 60');
   assert.ok(has(rest, 'request-done', 'tobin-plots'), 'one wide spell waters the rest');
   for (let n = 1; n <= 6; n++) assert.equal(propStage(w, 'town', `plot-${n}`), 1);
   assert.equal(countItem(w.bag, 'turnip'), 3, 'Tobin pays in turnips too');

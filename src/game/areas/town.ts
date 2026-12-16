@@ -52,8 +52,16 @@ const signOf = (kind: string, tx: number, ty: number): Prop => prop(`sign-${kind
 /** A prop a request changes: `stages` are its other looks (see Prop.stages), '' for nothing drawn. */
 const staged = (id: string, sprite: string, stages: string[], tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid'], hit?: Prop['hit']): Prop =>
   ({ id, sprite: sprite && `props/${sprite}.png`, stages: stages.map(s => s && `props/${s}.png`), x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid, ...(hit ? { hit } : {}) });
-/** One of Tobin's six plots: dry until watered. Walked over, so a wide spell cast from the middle reaches them all. */
-const plot = (n: number, tx: number, ty: number): Prop => staged(`plot-${n}`, 'plot-dry', ['plot-wet'], tx, ty, 32, 32, 22);
+/**
+ * One of Tobin's six plots, on the tile whose top-left corner is tx, ty: the same soil as a plot the mage makes in his
+ * own garden (gardenView.ts), dry until watered. Walked over, so a wide spell cast from the middle reaches them all.
+ */
+const plot = (n: number, tx: number, ty: number): Prop => staged(`plot-${n}`, 'plot-soil', ['plot-soil-wet'], tx + 0.5, ty + 0.5, 32, 32, 16);
+/** The turnips growing on a plot of Tobin's, standing where a crop stands on a garden plot (cropProps in gardenView.ts). */
+const turnips = (n: number, tx: number, ty: number): Prop =>
+  ({ id: `turnips-${n}`, sprite: 'plants/turnips.png', x: Math.round((tx + 0.5) * TILE), y: Math.round((ty + 0.5) * TILE) + 7, w: 32, h: 32, foot: { x: 16, y: 27 } });
+/** Tobin's field: two rows of three plots, each with its turnips, and a path between the rows where he stands. */
+const FIELD = [[6, 21], [7, 21], [8, 21], [6, 23], [7, 23], [8, 23]] as const;
 
 /**
  * The four buildings, all facing south and seen from a high three-quarter camera (roof from above, front wall below it). Each is five to seven tiles wide, so a door is taller than the people who use
@@ -104,7 +112,7 @@ town.props = [
   staged('lantern', 'lantern', ['lantern-lit'], 19, 15.2, 18, 72, 70, { halfW: 4, up: 4, down: 1 }, { halfW: 12, up: 14, down: 8 }),
   staged('hearth', 'hearth', ['hearth-cold'], 18.2, 11.9, 56, 58, 54, { halfW: 24, up: 22, down: 1 }),  // Maren's, beside the inn
   staged('forge', 'forge', ['forge-hot'], 31.9, 10.6, 67, 74, 72, { halfW: 30, up: 22, down: 2 }),      // Isolde's, beside the smithy
-  plot(1, 5, 21.6), plot(2, 6.5, 21.6), plot(3, 8, 21.6), plot(4, 5, 23.1), plot(5, 6.5, 23.1), plot(6, 8, 23.1),
+  ...FIELD.flatMap(([tx, ty], i) => [plot(i + 1, tx, ty), turnips(i + 1, tx, ty)]),
   staged('cabbages', 'cabbages', ['cabbages-beetles', 'cabbages-burnt'], 10, 24.2, 64, 32, 27, { halfW: 24, up: 8, down: 1 }),
   // the daily chores' own two: the inn's washing line in the gap west of the inn (wet while Maren's job is open), and
   // the trough east of Tobin's farmhouse (empty while his is). Spots and boxes are placeholders
