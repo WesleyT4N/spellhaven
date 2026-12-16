@@ -12,7 +12,7 @@ import { newWorld } from '../src/game/world';
 /** Read a new game's opening card to the end: a press for each line, a moment, a press to close it, and the fade. */
 const PAST_CARD = 'ui confirm; ui confirm; live 12; ui confirm; live 40';
 
-const game = await openGame({ seed: 5, outDir: 'shots/e2e' });
+const game = await openGame({ seed: 5, width: 640, height: 384, outDir: 'shots/e2e' });
 try {
   // it booted, and the canvas holds a picture and not one flat colour
   assert.deepEqual(game.errors, []);
@@ -21,7 +21,7 @@ try {
     const cv = document.getElementById('game') as HTMLCanvasElement;
     const px = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height).data;
     const seen = new Set<number>();
-    for (let i = 0; i < px.length; i += 4 * 97) seen.add((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]);
+    for (let i = 0; i < px.length; i += 4 * 23) seen.add((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]);
     return seen.size;
   });
   assert.ok(colours > 30, `the screen shows the town (${colours} colours sampled)`);
