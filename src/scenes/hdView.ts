@@ -100,7 +100,7 @@ export class HdView {
 
   private get stage(): Diorama { return hd.stage!; }
 
-  /** Start a frame. `cam` is the camera's top-left corner on the map; with `zoom` the stage shows 1/zoom of the flat game's view from there, drawn that much bigger; `ground` is the picture of the area's whole ground. */
+  /** Start a frame. `cam` is the camera's top-left corner on the map; with `zoom` the stage shows 1/zoom of the screen's view from there, drawn that much bigger; `ground` is the picture of the area's whole ground. */
   begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }, indoors = false, zoom = 1): void {
     const st = this.stage;
     const vw = view.w / zoom, vh = H / zoom;
@@ -135,7 +135,7 @@ export class HdView {
     this.liveShelves.reset();
     this.models = 0; this.touched[0] = this.touched[1] = this.touched[2] = false;
     for (const b of this.box) { b[0] = 1; b[2] = 0; }
-    // the sun: the flat game's shadow directions, thrown further, because here the ground has room for them
+    // the sun: the light of the hour (shadows.ts), thrown further, because the ground has room for it
     this.indoors = indoors;
     const l = lightAt(minutes, indoors);
     this.lean = l.lean * 1.25; this.reach = l.reach * 1.5; this.shadowK = l.alpha;
