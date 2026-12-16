@@ -1,5 +1,5 @@
 import './assetUrls';
-import { assetData, inkImages, loadFont, loadImages } from './engine/assets';
+import { assetData, inkImages, loadFont, loadImages, loadModels } from './engine/assets';
 import type { InkRule } from './engine/ink';
 import { initAudio } from './engine/audio';
 import { H, setView, view } from './engine/gfx';
@@ -197,7 +197,7 @@ async function boot(): Promise<void> {
   window.addEventListener('pagehide', () => getScene()?.leave?.());
   installHd(hdCanvas, layer);
   fit();
-  await Promise.all([loadImages(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
+  await Promise.all([loadImages(), loadModels(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
   inkImages(assetData<InkRule>('ink.json'));
   setScene(new TitleScene());
   if (DEV_TOOLS) { installDevHook(); installLab(); installDevMenus(); }

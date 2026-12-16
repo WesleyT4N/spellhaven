@@ -12,7 +12,7 @@
 // draw call. The look itself is the stage's own shaders (below), run as Three.js raw shader materials.
 import {
   AddEquation, Box2, BufferGeometry, Camera, Color, ColorManagement, CustomBlending, DataTexture, DepthTexture, DoubleSide,
-  DynamicDrawUsage, GLSL3, HalfFloatType, InterleavedBuffer, InterleavedBufferAttribute, LessEqualDepth,
+  DynamicDrawUsage, GLSL3, StaticDrawUsage, HalfFloatType, InterleavedBuffer, InterleavedBufferAttribute, LessEqualDepth,
   LinearFilter, LinearSRGBColorSpace, Matrix4, MaxEquation, Mesh, NearestFilter, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
   Plane, PerspectiveCamera, PlaneGeometry, Ray, RawShaderMaterial, RedFormat, Texture, UnsignedByteType, UnsignedIntType,
   Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type IUniform, type TextureDataType,
@@ -56,6 +56,17 @@ out vec3 vMap; out vec2 vUV; out vec4 vMisc;
 void main(){
   vec3 p = position;
   p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
+  vMap = p; vUV = aUV; vMisc = aMisc;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`;
+
+// A shadow's corners keep their height: the light of the hour lays them over onto the ground here, so a shadow
+// sent to the graphics card once (still scenery) follows the sun as the day goes on.
+const VERT_SHADOW = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform vec2 uLay;
+in vec3 position; in vec2 aUV; in vec4 aMisc;
+out vec3 vMap; out vec2 vUV; out vec4 vMisc;
+void main(){
+  vec3 p = vec3(position.xy + position.z * uLay, 0.0);
   vMap = p; vUV = aUV; vMisc = aMisc;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
@@ -300,7 +311,9 @@ class Batch {
   a: Float32Array; length = 0;
   private geo!: BufferGeometry; private buf!: InterleavedBuffer;
   readonly meshes: Mesh[];
-  constructor(private stride: number, private attrs: Array<[string, number, number]>, size: number, mats: RawShaderMaterial[]) {
+  /** Filled and sent only now and then (still scenery), not anew each frame. */
+  dirty = false;
+  constructor(private stride: number, private attrs: Array<[string, number, number]>, size: number, mats: RawShaderMaterial[], readonly kept = false) {
     this.a = new Float32Array(size);
     this.build();
     this.meshes = mats.map(m => {
@@ -310,7 +323,7 @@ class Batch {
     });
   }
   private build(): void {
-    this.buf = new InterleavedBuffer(this.a, this.stride).setUsage(DynamicDrawUsage);
+    this.buf = new InterleavedBuffer(this.a, this.stride).setUsage(this.kept ? StaticDrawUsage : DynamicDrawUsage);
     this.geo = new BufferGeometry();
     for (const [name, size, at] of this.attrs) this.geo.setAttribute(name, new InterleavedBufferAttribute(this.buf, size, at));
   }
@@ -371,6 +384,12 @@ export class Diorama {
   private w = 0; private h = 0;
   // this frame
   private cards: Batch; private panels: Batch; private shadows: Batch; private glows: Batch; private groundB: Batch; private frontB: Batch;
+  // the still scenery (see `record`): filled once and drawn every frame until it changes
+  private stillCards: Batch; private stillPanels: Batch; private stillShadows: Batch;
+  // where cards, model faces and shadows go now: this frame's lists, or the still scenery's while it is recorded
+  private toCards: Batch; private toPanels: Batch; private toShadows: Batch;
+  /** Who recorded the still scenery now held, and what it was of: the scene that drew it compares this to know whether it is still right. */
+  scenery: unknown = null;
   private lights: DioramaLight[] = [];
   private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
   private lp = new Float32Array(64); private lc = new Float32Array(48);
@@ -403,7 +422,7 @@ export class Diorama {
       idGround: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: { value: 1 } }, { ...DEPTH, ...BEHIND }),
       front: shader(VERT_WORLD, FRAG_FRONT, u, PREMULT),
       // shadows overlap without getting darker: the darkest wins
-      shadow: shader(VERT_WORLD, FRAG_SHADOW, u, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
+      shadow: shader(VERT_SHADOW, FRAG_SHADOW, { ...u, uLay: v2() }, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       glow: shader(VERT_GLOW, FRAG_GLOW, {}, { depthTest: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       copy: shader(VERT_FULL, FRAG_COPY, { uTex: tex() }),
       blur: shader(VERT_FULL, FRAG_BLUR, { uTex: tex(), uDir: v2() }),
@@ -421,6 +440,10 @@ export class Diorama {
     this.groundB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.ground, m.idGround]);
     this.frontB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.front]);
     this.glows = new Batch(9, [['position', 3, 0], ['aCorner', 3, 3], ['aCol', 3, 6]], 1 << 12, [m.glow]);
+    this.stillCards = new Batch(FLOATS, WORLD, 1 << 14, [m.card], true);
+    this.stillPanels = new Batch(FLOATS, WORLD, 1 << 18, [m.card, m.id], true);
+    this.stillShadows = new Batch(FLOATS, WORLD, 1 << 17, [m.shadow], true);
+    this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows;
     this.post = new Mesh(new PlaneGeometry(2, 2), m.copy);
     this.post.frustumCulled = false;
     // a shader that does not build means no stage (main.ts says so)
@@ -500,6 +523,7 @@ export class Diorama {
   begin(cam: Cam): void {
     this.cam = cam;
     this.cards.length = this.panels.length = this.shadows.length = this.glows.length = this.lights.length = 0;
+    this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows;
     const f = 1 / Math.tan(FOV * Math.PI / 360), D = cam.viewH / 2 * f, c = this.camera;
     c.near = D * 0.3; c.far = D * 4.5; c.aspect = cam.viewW / cam.viewH;
     c.updateProjectionMatrix();
@@ -523,6 +547,20 @@ export class Diorama {
     ray.origin.copy(c.position); ray.direction.copy(this.v).sub(c.position).normalize();
     const hit = ray.intersectPlane(GROUND, this.v);
     return hit ? { x: hit.x, y: hit.z * SIN } : null;
+  }
+
+  /**
+   * Record the still scenery: what `draw` puts on the stage (cards, model faces, their shadows) is kept on the
+   * graphics card and drawn every frame from then on, until the next recording replaces it. Nothing else may be
+   * drawn inside `draw` that changes from frame to frame: it would stand still. `owner` is noted in `scenery`.
+   */
+  record(owner: unknown, draw: () => void): void {
+    const c = this.stillCards, p = this.stillPanels, s = this.stillShadows;
+    c.length = p.length = s.length = 0;
+    this.toCards = c; this.toPanels = p; this.toShadows = s;
+    try { draw(); } finally { this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; }
+    c.dirty = p.dirty = s.dirty = true;
+    this.scenery = owner;
   }
 
   /** One quad into a list of corners, from plain numbers: nothing is made on the way, so a frame of thousands leaves no garbage. Corners are top left, top right, bottom left, bottom right. */
@@ -551,15 +589,15 @@ export class Diorama {
   card(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, o: { sway?: number; glow?: number; lift?: number } = {}): void {
     const up = Math.max(0, Math.min(h, footY - y)), sway = o.sway ?? 0, glow = o.glow ?? 0, lift = o.lift ?? 0;
     const L = lift, x1 = x + w;
-    if (up > 0) this.q(this.cards, x, footY, up + L, x1, footY, up + L, x, footY, L, x1, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, atlas, sway, sway, 0, 0, glow, 0);
-    if (up < h) this.q(this.cards, x, y + up, 0.4 + L, x1, y + up, 0.4 + L, x, y + h, 0.4 + L, x1, y + h, 0.4 + L, u, v + up, u + w, v + up, u, v + h, u + w, v + h, atlas, 0, 0, 0, 0, glow, 0);
+    if (up > 0) this.q(this.toCards, x, footY, up + L, x1, footY, up + L, x, footY, L, x1, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, atlas, sway, sway, 0, 0, glow, 0);
+    if (up < h) this.q(this.toCards, x, y + up, 0.4 + L, x1, y + up, 0.4 + L, x, y + h, 0.4 + L, x1, y + h, 0.4 + L, u, v + up, u + w, v + up, u, v + h, u + w, v + h, atlas, 0, 0, 0, 0, glow, 0);
   }
 
-  /** The shadow a card throws on the ground: its standing part, laid over by the light. `strength` is 0 to 1. */
-  shade(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, lean: number, reach: number, strength = 1): void {
+  /** The shadow a card throws on the ground: its standing part, laid over by the light (the shadow shader does that). `strength` is 0 to 1. */
+  shade(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, strength = 1): void {
     const up = Math.max(0, Math.min(h, footY - y));
     if (up <= 0) return;
-    this.q(this.shadows, x + up * lean, footY + up * reach, 0, x + w + up * lean, footY + up * reach, 0, x, footY, 0, x + w, footY, 0, u, v, u + w, v, u, v + up, u + w, v + up, atlas, 0, 0, 0, 0, 0, strength);
+    this.q(this.toShadows, x, footY, up, x + w, footY, up, x, footY, 0, x + w, footY, 0, u, v, u + w, v, u, v + up, u + w, v + up, atlas, 0, 0, 0, 0, 0, strength);
   }
 
   /**
@@ -569,34 +607,33 @@ export class Diorama {
    * `sway` moves each corner in the wind, and `fade` (0 to 1) dissolves it. `id` (1 to 255) says which model it is part
    * of: the ink outlines each model against its neighbours.
    */
-  panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: { lean: number; reach: number }; sway?: number[]; fade?: number; id?: number } = {}): void {
-    this.quadTo(this.panels, p, uv, atlas + 4 * (o.id ?? 1), o.sway ?? STILL, o.glow ?? 0, o.fade ?? 0);
-    const s = o.shadow;
-    if (s) this.quadTo(this.shadows, p.map(q => [q[0] + q[2] * s.lean, q[1] + q[2] * s.reach, 0]), uv, atlas, STILL, 0, 1);
+  panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: boolean; sway?: number[]; fade?: number; id?: number } = {}): void {
+    this.quadTo(this.toPanels, p, uv, atlas + 4 * (o.id ?? 1), o.sway ?? STILL, o.glow ?? 0, o.fade ?? 0);
+    if (o.shadow) this.quadTo(this.toShadows, p, uv, atlas, STILL, 0, 1);
   }
 
   /**
    * One face of a model, without making anything: its corners `p` (each [x, y back, h]) set down at (ox, oy) and
    * raised by `lift`, wearing its `uv` moved by (du, dv). `glow`, `sway`, `fade` and `id` are as for `panel`; with
-   * `shadow` it throws one, leaning by `lean` and `reach`.
+   * `shadow` it throws one.
    */
-  face(p: number[][], uv: number[][], ox: number, oy: number, lift: number, du: number, dv: number, glow: number, sway: number[] | undefined, fade: number, id: number, shadow: boolean, lean: number, reach: number): void {
+  face(p: number[][], uv: number[][], ox: number, oy: number, lift: number, du: number, dv: number, glow: number, sway: number[] | undefined, fade: number, id: number, shadow: boolean): void {
     const a = p[0], b = p[1], c = p[2], d = p[3], t = uv[0], u = uv[1], v = uv[2], w = uv[3], s = sway ?? STILL;
     const ax = ox + a[0], ay = oy - a[1], ah = a[2] + lift, bx = ox + b[0], by = oy - b[1], bh = b[2] + lift, cx = ox + c[0], cy = oy - c[1], ch = c[2] + lift, dx = ox + d[0], dy = oy - d[1], dh = d[2] + lift;
     const u0 = du + t[0], v0 = dv + t[1], u1 = du + u[0], v1 = dv + u[1], u2 = du + v[0], v2 = dv + v[1], u3 = du + w[0], v3 = dv + w[1];
-    this.q(this.panels, ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 4 * id, s[0], s[1], s[2], s[3], glow, fade);
-    if (shadow) this.q(this.shadows, ax + ah * lean, ay + ah * reach, 0, bx + bh * lean, by + bh * reach, 0, cx + ch * lean, cy + ch * reach, 0, dx + dh * lean, dy + dh * reach, 0, u0, v0, u1, v1, u2, v2, u3, v3, 0, 0, 0, 0, 0, 0, 1);
+    this.q(this.toPanels, ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 4 * id, s[0], s[1], s[2], s[3], glow, fade);
+    if (shadow) this.q(this.toShadows, ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 0, 0, 0, 0, 0, 0, 1);
   }
 
   /** The dark where something big meets the ground: a soft-edged patch over its footprint, from (x0, y0) to (x1, y1) on the map. */
   contact(x0: number, y0: number, x1: number, y1: number): void {
-    this.q(this.shadows, x0, y0, 0, x1, y0, 0, x0, y1, 0, x1, y1, 0, -1, -1, 1, -1, -1, 1, 1, 1, 3, 0, 0, 0, 0, 0, 1);
+    this.q(this.toShadows, x0, y0, 0, x1, y0, 0, x0, y1, 0, x1, y1, 0, -1, -1, 1, -1, -1, 1, 1, 1, 3, 0, 0, 0, 0, 0, 1);
   }
 
   /** A soft dark oval on the ground under something's feet. */
   blob(x: number, y: number, halfW: number): void {
     const rx = Math.max(8, halfW * 1.7), ry = Math.max(4.5, halfW * 0.9);
-    this.q(this.shadows, x - rx, y - ry, 0, x + rx, y - ry, 0, x - rx, y + ry, 0, x + rx, y + ry, 0, -1, -1, 1, -1, -1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 1);
+    this.q(this.toShadows, x - rx, y - ry, 0, x + rx, y - ry, 0, x - rx, y + ry, 0, x + rx, y + ry, 0, -1, -1, 1, -1, -1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 1);
   }
 
   /** A light at a point: it lights the ground and the cards near it. */
@@ -625,7 +662,7 @@ export class Diorama {
   /** Draw a list, if anything is on it, into the target already set. */
   private draw(b: Batch, mesh = 0): void {
     if (!b.length) return;
-    if (mesh === 0) b.sync();
+    if (mesh === 0 && (!b.kept || b.dirty)) { b.sync(); b.dirty = false; }
     this.r.render(b.meshes[mesh], this.camera);
   }
 
@@ -653,7 +690,8 @@ export class Diorama {
     // 1. the shadows, seen from the camera, into a picture of their own, then softened
     const [s0, s1] = T.shadow;
     r.setRenderTarget(s0); r.setClearColor(0x000000, 0); r.clear(true, false, false);
-    if (this.shadows.length) { this.draw(this.shadows); this.blur(s0, s1, 1.0); }
+    (m.shadow.uniforms.uLay.value as Vector2).set(look.lean, look.reach);
+    if (this.shadows.length || this.stillShadows.length) { this.draw(this.stillShadows); this.draw(this.shadows); this.blur(s0, s1, 1.0); }
     u.uShadow.value = s0.texture;
 
     // 2. the stage
@@ -670,12 +708,12 @@ export class Diorama {
     this.draw(ground);
     // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
     // edge at the end. Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
-    this.draw(this.panels);
+    this.draw(this.stillPanels); this.draw(this.panels);
     r.setRenderTarget(T.ink); r.setClearColor(this.col.setRGB(0.5, 0.5, 1), 0); r.clear(true, true, false);
-    this.draw(this.panels, 1);
+    this.draw(this.stillPanels, 1); this.draw(this.panels, 1);
     this.draw(ground, 1);
     r.setRenderTarget(T.scene);
-    this.draw(this.cards);
+    this.draw(this.stillCards); this.draw(this.cards);
     // what plays over the stage lies on a sheet a little above the ground, in front of everything
     const o = overRect, L = frontLift, front = this.frontB;
     front.length = 0;
