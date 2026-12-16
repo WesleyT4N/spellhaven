@@ -1,5 +1,5 @@
-// Drops on the stage: every piece lying on the ground or flying to the mage (drops.ts), drawn as its item's icon
-// standing up as a small card with a soft round shadow on the ground under it. A piece at rest hovers a little,
+// Drops on the stage: every piece lying on the ground or flying to the mage (drops.ts), drawn as its item's icon,
+// twice its size, standing up as a small card with a soft round shadow on the ground under it. A piece at rest hovers a little,
 // up and down, so it reads as something to pick up; a piece in the air is drawn at the height the rules give it.
 // Looks only: where the pieces are and how high is the World's.
 import { assetImage } from '../engine/assets';
@@ -11,8 +11,10 @@ import { kitSprite } from './ui';
 
 /** How far a resting piece hovers up and down (pixels), how high it floats at the middle of that, and the steps of one hover. */
 export const HOVER = 1.5, HOVER_MID = 2.5, HOVER_STEPS = 56;
+/** A piece is its item's icon at this many times its size (the kit's item icons are about 9 pixels across, too small to see on the ground; the hotbar shows them at the same size). */
+export const DROP_SCALE = 2;
 /** The half width of a piece's shadow on the ground. */
-const SHADOW_HALF_W = 4;
+const SHADOW_HALF_W = 7;
 
 /** How high a piece is drawn above the ground this step. */
 export function dropLift(d: Drop, step: number): number {
@@ -29,8 +31,9 @@ export function drawDropsHd(v: HdView, world: World): void {
     if (d.t < 0) continue; // not out yet
     const row = itemRow(d.item);
     if (!row) continue;
-    const path = kitSprite(row.icon), img = assetImage(path);
+    const img = assetImage(kitSprite(row.icon));
     if (!img) continue;
-    v.sprite(path, d.x - img.width / 2, d.y - img.height, d.y, { lift: dropLift(d, world.step), blob: d.flying > 0 ? undefined : SHADOW_HALF_W });
+    const w = img.width * DROP_SCALE, h = img.height * DROP_SCALE, x = Math.round(d.x - w / 2), y = Math.round(d.y - h);
+    v.drawn({ x, y, w, h }, d.y, g => { g.imageSmoothingEnabled = false; g.drawImage(img, x, y, w, h); }, { lift: dropLift(d, world.step), blob: d.flying > 0 ? undefined : SHADOW_HALF_W });
   }
 }
