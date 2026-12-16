@@ -18,6 +18,13 @@ import {
   Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type IUniform, type TextureDataType,
 } from 'three';
 
+/**
+ * The sun's shadow map: SUN by SUN texels over the part of the map the screen sees, each holding a height from
+ * SUN_LO to SUN_LO + SUN_SPAN map pixels. SUN_REACH is the tallest a thing is reckoned to be, for the margin the
+ * map needs round the screen (a tall thing's shadow, and the light on its top, lands that far off its foot).
+ */
+const SUN = 1024, SUN_LO = -32, SUN_SPAN = 1056, SUN_REACH = 256;
+
 const VERT_FULL = `in vec3 position; out vec2 vUV;
 void main(){ vUV = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
@@ -29,6 +36,8 @@ uniform vec3 uAmbient;
 uniform vec3 uFog;
 uniform vec2 uArea;
 uniform float uTime;
+uniform vec4 uShadowTint;
+uniform mat4 uSun; uniform sampler2D uSunMap; uniform vec2 uSunTexel; uniform float uSunOn;
 vec3 pointLights(vec3 p){
   vec3 sum = vec3(0.0);
   for (int i = 0; i < 16; i++) {
@@ -43,6 +52,25 @@ vec4 texAA(sampler2D t, vec2 px, vec2 w, vec2 size){
   vec2 f = fract(px);
   vec2 o = clamp((f - 1.0 + w * 0.5) / w, 0.0, 0.5) + clamp((f - w * 0.5) / w, -0.5, 0.0);
   return texture(t, (floor(px) + 0.5 + o) / size);
+}
+// the sun's shadow map (see SUN_LO): one texel says how high the topmost thing the sun meets there is, and which thing
+// it is. A point is in shadow when something higher stands between it and the sun, unless that is the point's own
+// model or card (so nothing shadows itself, and a wall facing away from the sun is not dark all over).
+float sunAt(vec2 uv, float h, float self){
+  vec4 t = texture(uSunMap, uv);
+  float top = ${SUN_LO.toFixed(1)} + (t.r * 65280.0 + t.g * 255.0) / 65535.0 * ${SUN_SPAN.toFixed(1)};
+  float id = floor(t.b * 255.0 + 0.5) * 256.0 + floor(t.a * 255.0 + 0.5);
+  return top > h + 1.5 && abs(id - self) > 0.5 ? 1.0 : 0.0;
+}
+// how much of the sun a point of the map (x, y, h) is hidden from, 0 to 1, softened over one texel; self is its own shadow id
+float sunShade(vec3 p, float self){
+  if (uSunOn < 0.5) return 0.0;
+  vec2 uv = (uSun * vec4(p, 1.0)).xy * 0.5 + 0.5;
+  if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) return 0.0;
+  vec2 t = uv / uSunTexel - 0.5, f = fract(t), b = (floor(t) + 0.5) * uSunTexel;
+  float a = sunAt(b, p.z, self), c = sunAt(b + vec2(uSunTexel.x, 0.0), p.z, self);
+  float d = sunAt(b + vec2(0.0, uSunTexel.y), p.z, self), e = sunAt(b + uSunTexel, p.z, self);
+  return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);
 }
 float outside(vec2 m){ return max(max(-m.x, m.x - uArea.x), max(-m.y, m.y - uArea.y)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -60,21 +88,10 @@ void main(){
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 
-// A shadow's corners keep their height: the light of the hour lays them over onto the ground here, so a shadow
-// sent to the graphics card once (still scenery) follows the sun as the day goes on.
-const VERT_SHADOW = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform vec2 uLay;
-in vec3 position; in vec2 aUV; in vec4 aMisc;
-out vec3 vMap; out vec2 vUV; out vec4 vMisc;
-void main(){
-  vec3 p = vec3(position.xy + position.z * uLay, 0.0);
-  vMap = p; vUV = aUV; vMisc = aMisc;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}`;
-
 const FRAG_GROUND = COMMON + `
 in vec3 vMap; in vec2 vUV; in vec4 vMisc;
 uniform sampler2D uGround; uniform sampler2D uOver; uniform sampler2D uShadow; uniform sampler2D uWater;
-uniform vec4 uOverRect; uniform vec2 uRes; uniform vec4 uShadowTint; uniform float uVoid;
+uniform vec4 uOverRect; uniform vec2 uRes; uniform float uVoid;
 out vec4 o;
 void main(){
   vec2 m = vMap.xy;
@@ -97,6 +114,7 @@ void main(){
     col = col * (1.0 - lit.a) + lit.rgb;
     glow = texAA(uOver, m - uOverRect.xy + vec2(0.0, uOverRect.w), w, size);
   }
+  // the sun's shadow and the soft dark under things' feet, from the camera's own softened picture of them
   float sh = texture(uShadow, gl_FragCoord.xy / uRes).r;
   vec3 light = uAmbient * mix(vec3(1.0), uShadowTint.rgb, sh * uShadowTint.a) + pointLights(vec3(m, 0.0));
   col *= light;
@@ -117,7 +135,9 @@ void main(){
   if (t.a < 0.04) discard;
   // vMisc.w: how far a card has faded away, as a pattern of holes two pixels wide (no see-through pixels, so depth still works)
   if (vMisc.w > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < vMisc.w) discard;
-  vec3 light = uAmbient + pointLights(vMap);
+  // in the sun's shadow unless it is its own (vMisc.x is its atlas plus 4 times its shadow id)
+  float sh = sunShade(vMap, floor(floor(vMisc.x + 0.5) / 4.0));
+  vec3 light = uAmbient * mix(vec3(1.0), uShadowTint.rgb, sh * uShadowTint.a) + pointLights(vMap);
   // vMisc.z: 0 to 1 shines by itself; below 0 is a wall turned from the light; above 1 is a window lit from inside
   light = mix(light, max(light, vec3(1.0)) * 1.15, clamp(vMisc.z, 0.0, 1.0)) * (1.0 + min(vMisc.z, 0.0));
   vec3 col = t.rgb * light;
@@ -157,20 +177,47 @@ void main(){
   o = vec4(t.rgb * 1.2, t.a);
 }`;
 
-const FRAG_SHADOW = COMMON + `
+/** The soft dark where things meet the ground: a patch over a footprint, or an oval under feet. */
+const FRAG_SHADOW = `precision highp float;
 in vec3 vMap; in vec2 vUV; in vec4 vMisc;
-uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
 out vec4 o;
 void main(){
   float s;
   if (vMisc.x > 2.5) { vec2 d = abs(vUV); s = (1.0 - smoothstep(0.7, 1.0, d.x)) * (1.0 - smoothstep(0.55, 1.0, d.y)) * 0.8; } // the dark under something's whole footprint
-  else if (vMisc.x > 1.5) { float d = length(vUV); s = smoothstep(1.0, 0.3, d) * 0.9; }
-  else {
-    vec2 w = fwidth(vUV);
-    float a = texAA(uAtlas0, vUV, w, uSize0).a, b = texAA(uAtlas1, vUV, w, uSize1).a;
-    s = (vMisc.x < 0.5 ? a : b) * vMisc.w;
-  }
+  else { float d = length(vUV); s = smoothstep(1.0, 0.3, d) * 0.9; }
   o = vec4(s);
+}`;
+
+/** The sun's shadow on the ground plane, into the picture of the ground's shadows (which is then softened). */
+const FRAG_SUN_GROUND = COMMON + `
+in vec3 vMap; in vec2 vUV; in vec4 vMisc;
+out vec4 o;
+void main(){ o = vec4(sunShade(vec3(vMap.xy, 0.0), 0.0)); }`;
+
+/**
+ * The sun's shadow map: everything that throws a shadow, seen along the sun's light (`uSun`). Each texel keeps the
+ * height of the topmost thing there (16 bits, red and green) and its shadow id (16 bits, blue and alpha); the depth
+ * test keeps the topmost. Cut out by the picture's own alpha, and swaying as the thing does.
+ */
+const VERT_SUN = `uniform mat4 uSun; uniform float uTime;
+in vec3 position; in vec2 aUV; in vec4 aMisc;
+out vec3 vMap; out vec2 vUV; out vec4 vMisc;
+void main(){
+  vec3 p = position;
+  p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
+  vMap = p; vUV = aUV; vMisc = aMisc;
+  gl_Position = uSun * vec4(p, 1.0);
+}`;
+const FRAG_SUN = `precision highp float;
+in vec3 vMap; in vec2 vUV; in vec4 vMisc;
+uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
+out vec4 o;
+void main(){
+  float tex = floor(vMisc.x + 0.5), id = floor(tex / 4.0);
+  vec4 t = mod(tex, 4.0) < 0.5 ? texture(uAtlas0, (floor(vUV) + 0.5) / uSize0) : texture(uAtlas1, (floor(vUV) + 0.5) / uSize1);
+  if (t.a < 0.5) discard;
+  float q = floor(clamp((vMap.z - ${SUN_LO.toFixed(1)}) / ${SUN_SPAN.toFixed(1)}, 0.0, 1.0) * 65535.0 + 0.5);
+  o = vec4(floor(q / 256.0), mod(q, 256.0), floor(id / 256.0), mod(id, 256.0)) / 255.0;
 }`;
 
 // a glow faces the camera: its corners are spread in the camera's own space
@@ -374,7 +421,7 @@ export class Diorama {
   private readonly flat = new Camera();
   /** Uniforms every stage material shares, so they are set once a frame. */
   private readonly u: Uniforms;
-  private readonly m: Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'glow' | 'copy' | 'blur' | 'bright' | 'final', RawShaderMaterial>;
+  private readonly m: Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'sun' | 'sunGround' | 'glow' | 'copy' | 'blur' | 'bright' | 'final', RawShaderMaterial>;
   private readonly post: Mesh;
   private tex: Record<string, Texture> = {};
   private src: Record<string, Texture> = {};
@@ -383,13 +430,20 @@ export class Diorama {
   private hdr: boolean;
   private w = 0; private h = 0;
   // this frame
-  private cards: Batch; private panels: Batch; private shadows: Batch; private glows: Batch; private groundB: Batch; private frontB: Batch;
+  private cards: Batch; private panels: Batch; private shadows: Batch; private casters: Batch; private glows: Batch; private groundB: Batch; private frontB: Batch;
   // the still scenery (see `record`): filled once and drawn every frame until it changes
-  private stillCards: Batch; private stillPanels: Batch; private stillShadows: Batch;
+  private stillCards: Batch; private stillPanels: Batch; private stillShadows: Batch; private stillCasters: Batch;
   // where cards, model faces and shadows go now: this frame's lists, or the still scenery's while it is recorded
-  private toCards: Batch; private toPanels: Batch; private toShadows: Batch;
+  private toCards: Batch; private toPanels: Batch; private toShadows: Batch; private toCasters: Batch;
   /** Who recorded the still scenery now held, and what it was of: the scene that drew it compares this to know whether it is still right. */
   scenery: unknown = null;
+  /**
+   * The shadow id of the card made last: cards count from 256 up, after the models' 1 to 255. The still scenery's
+   * cards take theirs when it is recorded, and each frame's cards count on from the last of those (`stillTop`).
+   */
+  private cardId = 255; private stillTop = 255;
+  /** The sun's shadow map (see SUN) and the matrix that takes map pixels onto it. */
+  private readonly sunT: WebGLRenderTarget; private readonly sunM = new Matrix4();
   private lights: DioramaLight[] = [];
   private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
   private lp = new Float32Array(64); private lc = new Float32Array(48);
@@ -413,16 +467,22 @@ export class Diorama {
       uTime: { value: 0 }, uLightPos: { value: this.lp }, uLightCol: { value: this.lc }, uLightN: { value: 0 },
       uAmbient: v3(), uFog: v3(), uArea: v2(), uOverRect: v4(), uSize0: v2(), uSize1: v2(),
       uAtlas0: { value: null }, uAtlas1: { value: null }, uGround: { value: null }, uOver: { value: null }, uShadow: { value: null }, uWater: { value: null },
+      uShadowTint: v4(), uSun: { value: this.sunM }, uSunMap: { value: null }, uSunTexel: { value: new Vector2(1 / SUN, 1 / SUN) }, uSunOn: { value: 0 },
     };
+    this.sunT = new WebGLRenderTarget(SUN, SUN, { type: UnsignedByteType, depthBuffer: true, stencilBuffer: false, generateMipmaps: false, minFilter: NearestFilter, magFilter: NearestFilter });
+    u.uSunMap.value = this.sunT.texture;
     const tex = (): IUniform => ({ value: null });
     this.m = {
-      ground: shader(VERT_WORLD, FRAG_GROUND, { ...u, uRes: v2(), uShadowTint: v4(), uVoid: { value: 0 } }, { ...DEPTH, ...BEHIND }),
+      ground: shader(VERT_WORLD, FRAG_GROUND, { ...u, uRes: v2(), uVoid: { value: 0 } }, { ...DEPTH, ...BEHIND }),
       card: shader(VERT_WORLD, FRAG_CARD, u, { ...DEPTH, ...PREMULT }),
       id: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: { value: 0 } }, DEPTH),
       idGround: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: { value: 1 } }, { ...DEPTH, ...BEHIND }),
       front: shader(VERT_WORLD, FRAG_FRONT, u, PREMULT),
       // shadows overlap without getting darker: the darkest wins
-      shadow: shader(VERT_SHADOW, FRAG_SHADOW, { ...u, uLay: v2() }, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
+      shadow: shader(VERT_WORLD, FRAG_SHADOW, u, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
+      // the sun's shadow map: the topmost thing wins
+      sun: shader(VERT_SUN, FRAG_SUN, u, DEPTH),
+      sunGround: shader(VERT_WORLD, FRAG_SUN_GROUND, u, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       glow: shader(VERT_GLOW, FRAG_GLOW, {}, { depthTest: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       copy: shader(VERT_FULL, FRAG_COPY, { uTex: tex() }),
       blur: shader(VERT_FULL, FRAG_BLUR, { uTex: tex(), uDir: v2() }),
@@ -436,14 +496,16 @@ export class Diorama {
     this.cards = new Batch(FLOATS, WORLD, 1 << 15, [m.card]);
     // a model's faces are drawn twice: in colour, and into the ink's own picture
     this.panels = new Batch(FLOATS, WORLD, 1 << 17, [m.card, m.id]);
-    this.shadows = new Batch(FLOATS, WORLD, 1 << 16, [m.shadow]);
-    this.groundB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.ground, m.idGround]);
+    this.shadows = new Batch(FLOATS, WORLD, 1 << 12, [m.shadow]);
+    this.casters = new Batch(FLOATS, WORLD, 1 << 16, [m.sun]);
+    this.groundB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.ground, m.idGround, m.sunGround]);
     this.frontB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.front]);
     this.glows = new Batch(9, [['position', 3, 0], ['aCorner', 3, 3], ['aCol', 3, 6]], 1 << 12, [m.glow]);
     this.stillCards = new Batch(FLOATS, WORLD, 1 << 14, [m.card], true);
     this.stillPanels = new Batch(FLOATS, WORLD, 1 << 18, [m.card, m.id], true);
-    this.stillShadows = new Batch(FLOATS, WORLD, 1 << 17, [m.shadow], true);
-    this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows;
+    this.stillShadows = new Batch(FLOATS, WORLD, 1 << 12, [m.shadow], true);
+    this.stillCasters = new Batch(FLOATS, WORLD, 1 << 18, [m.sun], true);
+    this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
     this.post = new Mesh(new PlaneGeometry(2, 2), m.copy);
     this.post.frustumCulled = false;
     // a shader that does not build means no stage (main.ts says so)
@@ -522,8 +584,9 @@ export class Diorama {
   /** Start a frame: where the flat game's camera is (its top-left corner and size in game pixels). */
   begin(cam: Cam): void {
     this.cam = cam;
-    this.cards.length = this.panels.length = this.shadows.length = this.glows.length = this.lights.length = 0;
-    this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows;
+    this.cards.length = this.panels.length = this.shadows.length = this.casters.length = this.glows.length = this.lights.length = 0;
+    this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
+    this.cardId = this.stillTop;
     const f = 1 / Math.tan(FOV * Math.PI / 360), D = cam.viewH / 2 * f, c = this.camera;
     c.near = D * 0.3; c.far = D * 4.5; c.aspect = cam.viewW / cam.viewH;
     c.updateProjectionMatrix();
@@ -555,11 +618,15 @@ export class Diorama {
    * drawn inside `draw` that changes from frame to frame: it would stand still. `owner` is noted in `scenery`.
    */
   record(owner: unknown, draw: () => void): void {
-    const c = this.stillCards, p = this.stillPanels, s = this.stillShadows;
-    c.length = p.length = s.length = 0;
-    this.toCards = c; this.toPanels = p; this.toShadows = s;
-    try { draw(); } finally { this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; }
-    c.dirty = p.dirty = s.dirty = true;
+    const c = this.stillCards, p = this.stillPanels, s = this.stillShadows, k = this.stillCasters, before = this.cardId;
+    c.length = p.length = s.length = k.length = 0;
+    this.toCards = c; this.toPanels = p; this.toShadows = s; this.toCasters = k;
+    this.cardId = 255;
+    try { draw(); } finally {
+      this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
+      this.stillTop = this.cardId; this.cardId = Math.max(before, this.stillTop);
+    }
+    c.dirty = p.dirty = s.dirty = k.dirty = true;
     this.scenery = owner;
   }
 
@@ -588,16 +655,20 @@ export class Diorama {
    */
   card(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, o: { sway?: number; glow?: number; lift?: number } = {}): void {
     const up = Math.max(0, Math.min(h, footY - y)), sway = o.sway ?? 0, glow = o.glow ?? 0, lift = o.lift ?? 0;
-    const L = lift, x1 = x + w;
-    if (up > 0) this.q(this.toCards, x, footY, up + L, x1, footY, up + L, x, footY, L, x1, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, atlas, sway, sway, 0, 0, glow, 0);
-    if (up < h) this.q(this.toCards, x, y + up, 0.4 + L, x1, y + up, 0.4 + L, x, y + h, 0.4 + L, x1, y + h, 0.4 + L, u, v + up, u + w, v + up, u, v + h, u + w, v + h, atlas, 0, 0, 0, 0, glow, 0);
+    const L = lift, x1 = x + w, tex = atlas + 4 * ++this.cardId;
+    if (up > 0) this.q(this.toCards, x, footY, up + L, x1, footY, up + L, x, footY, L, x1, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, tex, sway, sway, 0, 0, glow, 0);
+    if (up < h) this.q(this.toCards, x, y + up, 0.4 + L, x1, y + up, 0.4 + L, x, y + h, 0.4 + L, x1, y + h, 0.4 + L, u, v + up, u + w, v + up, u, v + h, u + w, v + h, tex, 0, 0, 0, 0, glow, 0);
   }
 
-  /** The shadow a card throws on the ground: its standing part, laid over by the light (the shadow shader does that). `strength` is 0 to 1. */
-  shade(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, strength = 1): void {
-    const up = Math.max(0, Math.min(h, footY - y));
+  /**
+   * The shadow the card made last throws: the part of an atlas at (u, v) (its own picture, or one without its health
+   * bar) standing just where the card stands, for the sun's shadow map. It shadows the ground, models and other cards,
+   * never the card itself.
+   */
+  shade(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, o: { sway?: number; lift?: number } = {}): void {
+    const up = Math.max(0, Math.min(h, footY - y)), sway = o.sway ?? 0, L = o.lift ?? 0;
     if (up <= 0) return;
-    this.q(this.toShadows, x, footY, up, x + w, footY, up, x, footY, 0, x + w, footY, 0, u, v, u + w, v, u, v + up, u + w, v + up, atlas, 0, 0, 0, 0, 0, strength);
+    this.q(this.toCasters, x, footY, up + L, x + w, footY, up + L, x, footY, L, x + w, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, atlas + 4 * this.cardId, sway, sway, 0, 0, 0, 0);
   }
 
   /**
@@ -608,21 +679,22 @@ export class Diorama {
    * of: the ink outlines each model against its neighbours.
    */
   panel(atlas: 0 | 1, p: number[][], uv: number[][], o: { glow?: number; shadow?: boolean; sway?: number[]; fade?: number; id?: number } = {}): void {
-    this.quadTo(this.toPanels, p, uv, atlas + 4 * (o.id ?? 1), o.sway ?? STILL, o.glow ?? 0, o.fade ?? 0);
-    if (o.shadow) this.quadTo(this.toShadows, p, uv, atlas, STILL, 0, 1);
+    const tex = atlas + 4 * (o.id ?? 1), sway = o.sway ?? STILL;
+    this.quadTo(this.toPanels, p, uv, tex, sway, o.glow ?? 0, o.fade ?? 0);
+    if (o.shadow) this.quadTo(this.toCasters, p, uv, tex, sway, 0, 0);
   }
 
   /**
    * One face of a model, without making anything: its corners `p` (each [x, y back, h]) set down at (ox, oy) and
    * raised by `lift`, wearing its `uv` moved by (du, dv). `glow`, `sway`, `fade` and `id` are as for `panel`; with
-   * `shadow` it throws one.
+   * `shadow` it goes on the sun's shadow map too.
    */
   face(p: number[][], uv: number[][], ox: number, oy: number, lift: number, du: number, dv: number, glow: number, sway: number[] | undefined, fade: number, id: number, shadow: boolean): void {
     const a = p[0], b = p[1], c = p[2], d = p[3], t = uv[0], u = uv[1], v = uv[2], w = uv[3], s = sway ?? STILL;
     const ax = ox + a[0], ay = oy - a[1], ah = a[2] + lift, bx = ox + b[0], by = oy - b[1], bh = b[2] + lift, cx = ox + c[0], cy = oy - c[1], ch = c[2] + lift, dx = ox + d[0], dy = oy - d[1], dh = d[2] + lift;
     const u0 = du + t[0], v0 = dv + t[1], u1 = du + u[0], v1 = dv + u[1], u2 = du + v[0], v2 = dv + v[1], u3 = du + w[0], v3 = dv + w[1];
     this.q(this.toPanels, ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 4 * id, s[0], s[1], s[2], s[3], glow, fade);
-    if (shadow) this.q(this.toShadows, ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 0, 0, 0, 0, 0, 0, 1);
+    if (shadow) this.q(this.toCasters, ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 4 * id, s[0], s[1], s[2], s[3], 0, 0);
   }
 
   /** The dark where something big meets the ground: a soft-edged patch over its footprint, from (x0, y0) to (x1, y1) on the map. */
@@ -662,7 +734,7 @@ export class Diorama {
   /** Draw a list, if anything is on it, into the target already set. */
   private draw(b: Batch, mesh = 0): void {
     if (!b.length) return;
-    if (mesh === 0 && (!b.kept || b.dirty)) { b.sync(); b.dirty = false; }
+    if (mesh === 0 && b !== this.groundB && (!b.kept || b.dirty)) { b.sync(); b.dirty = false; }
     this.r.render(b.meshes[mesh], this.camera);
   }
 
@@ -670,6 +742,23 @@ export class Diorama {
   get info(): { calls: number; triangles: number; textures: number; geometries: number } {
     const i = this.r.info;
     return { calls: i.render.calls, triangles: i.render.triangles, textures: i.memory.textures, geometries: i.memory.geometries };
+  }
+
+  /**
+   * Point the sun's shadow map: a point (x, y, h) of the map lands on it where its shadow falls on the ground,
+   * (x + h * lean, y + h * reach), and the higher the point the nearer the sun. It covers the part of the map the
+   * screen sees (`rect`) with room round it for tall things, in texels of a fixed size for each size of screen, and
+   * moves only by whole texels, so shadow edges do not crawl as the camera moves.
+   */
+  private aimSun(rect: { x: number; y: number; w: number; h: number }, lean: number, reach: number): void {
+    const W = rect.w + SUN_REACH * 1.2, H = rect.h + SUN_REACH * 0.5, tx = W / SUN, ty = H / SUN;
+    const x0 = Math.floor((rect.x - SUN_REACH * 0.6) / tx) * tx, y0 = Math.floor((rect.y - 8) / ty) * ty;
+    this.sunM.set(
+      2 / W, 0, 2 * lean / W, -2 * x0 / W - 1,
+      0, 2 / H, 2 * reach / H, -2 * y0 / H - 1,
+      0, 0, -2 / SUN_SPAN, 1 + 2 * SUN_LO / SUN_SPAN,
+      0, 0, 0, 1,
+    );
   }
 
   /** Draw the frame onto the canvas. `overRect` is the part of the map the 'over' picture covers (three sheets, one under the other: lit ground, glowing ground, front). */
@@ -687,11 +776,27 @@ export class Diorama {
     (u.uAmbient.value as Vector3).fromArray(look.ambient); (u.uFog.value as Vector3).fromArray(look.fog);
     const or = u.uOverRect.value as number[]; or[0] = overRect.x; or[1] = overRect.y; or[2] = overRect.w; or[3] = overRect.h;
 
-    // 1. the shadows, seen from the camera, into a picture of their own, then softened
+    const st = u.uShadowTint.value as number[]; st[0] = look.shadowTint[0]; st[1] = look.shadowTint[1]; st[2] = look.shadowTint[2]; st[3] = look.shadowAlpha;
+
+    // 1. the sun's shadow map: everything that throws a shadow, seen along the light
+    const casting = this.casters.length > 0 || this.stillCasters.length > 0, shadows = this.shadows.length > 0 || this.stillShadows.length > 0;
+    u.uSunOn.value = casting ? 1 : 0;
+    if (casting) {
+      this.aimSun(overRect, look.lean, look.reach);
+      r.setRenderTarget(this.sunT); r.setClearColor(0x000000, 0); r.clear(true, true, false);
+      this.draw(this.stillCasters); this.draw(this.casters);
+    }
+    // the ground's shadows, seen from the camera, into a picture of their own, then softened: the sun's shadow on the
+    // ground plane, and the soft dark where things meet the ground
+    const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2, ground = this.groundB;
+    ground.length = 0;
+    this.q(ground, gx0, gy0, 0, gx1, gy0, 0, gx0, gy1, 0, gx1, gy1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    ground.sync();
     const [s0, s1] = T.shadow;
     r.setRenderTarget(s0); r.setClearColor(0x000000, 0); r.clear(true, false, false);
-    (m.shadow.uniforms.uLay.value as Vector2).set(look.lean, look.reach);
-    if (this.shadows.length || this.stillShadows.length) { this.draw(this.stillShadows); this.draw(this.shadows); this.blur(s0, s1, 1.0); }
+    if (casting) this.draw(ground, 2);
+    this.draw(this.stillShadows); this.draw(this.shadows);
+    if (casting || shadows) this.blur(s0, s1, 1.0);
     u.uShadow.value = s0.texture;
 
     // 2. the stage
@@ -700,12 +805,8 @@ export class Diorama {
     r.clear(true, true, false);
     const g = m.ground.uniforms;
     (g.uRes.value as Vector2).set(T.scene.width, T.scene.height);
-    const st = g.uShadowTint.value as number[]; st[0] = look.shadowTint[0]; st[1] = look.shadowTint[1]; st[2] = look.shadowTint[2]; st[3] = look.shadowAlpha;
     g.uVoid.value = look.void ? 1 : 0;
-    const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2, ground = this.groundB;
-    ground.length = 0;
-    this.q(ground, gx0, gy0, 0, gx1, gy0, 0, gx0, gy1, 0, gx1, gy1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    this.draw(ground);
+    this.draw(ground, 0);
     // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
     // edge at the end. Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
     this.draw(this.stillPanels); this.draw(this.panels);

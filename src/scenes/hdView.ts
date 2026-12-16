@@ -354,7 +354,7 @@ export class HdView {
   private place(atlas: 0 | 1, c: Cell, x: number, y: number, footY: number, shade: Cell, o: CardOpts): void {
     const st = this.stage;
     st.card(atlas, c.u, c.v, c.w, c.h, x, y, footY, { sway: o.sway, glow: o.glow, lift: o.lift });
-    if (o.shadow && this.shadowK > 0) st.shade(atlas, shade.u, shade.v, shade.w, shade.h, x, y, footY, 1);
+    if (o.shadow && this.shadowK > 0) st.shade(atlas, shade.u, shade.v, shade.w, shade.h, x, y, footY, { sway: o.sway, lift: o.lift });
     if (o.blob) st.blob(x + c.w / 2, footY, o.blob);
   }
 
