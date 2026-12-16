@@ -4,9 +4,9 @@
 pub mod ink;
 pub mod mage;
 pub mod town;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "web"))]
 mod stage;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "web"))]
 mod web;
 
 pub static TOWN_BIN: &[u8] = include_bytes!("../../baked/town.bin");
