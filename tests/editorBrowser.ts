@@ -60,16 +60,35 @@ try {
     });
   };
 
-  // every entry can be put on its stage, and something is drawn for it
-  for (const id of Object.keys(docs)) {
-    const card = page.locator(`[id="e-${id}"]`);
-    await card.locator('.see').click();
-    assert.equal(await card.evaluate(c => c.classList.contains('on-stage')), true, `${id} is on its stage`);
-    assert.equal(await stageOf(id).locator('.stage-wait').isHidden(), true, `${id} has a picture`);
-    // a screen that fades in from black takes a moment to show
+  // every entry can be put on its stage, and something is drawn for it. All of an entry's steps run inside the page
+  // in one call: with a few hundred entries, a round trip to the browser for each step was most of this test's time.
+  // (Written as text, like the store above, so tsx adds no helpers the page does not have.)
+  const showEntry = `async id => {
+    const frame = () => new Promise(r => requestAnimationFrame(() => r()));
+    const card = document.getElementById('e-' + id);
+    card.querySelector('.see').click();
+    const stage = card.closest('section.group').querySelector('.stage');
+    const wait = stage.querySelector('.stage-wait'), canvas = stage.querySelector('canvas');
+    const shown = wait !== null && wait.getClientRects().length > 0 && getComputedStyle(wait).visibility !== 'hidden';
+    // a stage wakes when it scrolls into sight, a moment after it does; a screen that fades in from black takes a moment to show
+    canvas.scrollIntoView({ block: 'nearest' });
+    for (let tries = 0; tries < 100 && canvas.width === 0; tries++) await new Promise(r => setTimeout(r, 20));
+    // two frames before the first look, so the canvas shows the entry just put on stage; one between later looks
+    await frame();
     let colours = 0;
-    for (let tries = 0; tries < 40 && colours <= 3; tries++) colours = (await picture(id)).colours;
-    assert.ok(colours > 3, `${id}'s picture is drawn`);
+    for (let tries = 0; tries < 80 && colours <= 3; tries++) {
+      await frame();
+      const px = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data, seen = new Set();
+      for (let i = 0; i < px.length && seen.size <= 3; i += 4) seen.add((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]);
+      colours = seen.size;
+    }
+    return { onStage: card.classList.contains('on-stage'), waitShown: shown, colours };
+  }`;
+  for (const id of Object.keys(docs)) {
+    const got = await page.evaluate<{ onStage: boolean; waitShown: boolean; colours: number }>(`(${showEntry})(${JSON.stringify(id)})`);
+    assert.equal(got.onStage, true, `${id} is on its stage`);
+    assert.equal(got.waitShown, false, `${id} has a picture`);
+    assert.ok(got.colours > 3, `${id}'s picture is drawn`);
   }
 
   // typing in a line shows on the picture at once, and is saved

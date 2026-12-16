@@ -62,7 +62,12 @@ import { jsonCopy } from './helpers/json';
 import { keysOf } from '../src/guards';
 
 const RUNS = Number(process.env.FC_RUNS ?? 150);
+/** `PROPS_PART=2/4` checks only every fourth property, from the third on: tests/run.ts splits this file over the cores that way. */
+const partMatch = /^(\d+)\/(\d+)$/.exec(process.env.PROPS_PART ?? '');
+const PART = Number(partMatch?.[1] ?? 0), PARTS = Number(partMatch?.[2] ?? 1);
+let checks = 0;
 const check = <T>(name: string, arb: fc.Arbitrary<T>, prop: (v: T) => void, runs = RUNS): void => {
+  if (checks++ % PARTS !== PART) return;
   const t0 = Date.now();
   try {
     fc.assert(fc.property(arb, prop), { numRuns: runs });
@@ -1676,4 +1681,4 @@ check('wood cutting keeps its books: cuts only ever go up to a tree\'s toughness
     assert.deepEqual(loadSave(saveText(w)), w);
   });
 
-console.log(`properties ok (${RUNS} runs each)`);
+console.log(`properties ok (${RUNS} runs each${PARTS > 1 ? `, part ${PART + 1} of ${PARTS}` : ''})`);
