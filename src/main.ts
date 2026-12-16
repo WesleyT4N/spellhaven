@@ -125,6 +125,9 @@ function timed(now: number, took: number, steps: number): void {
   if (now - timing.since < 1000) return;
   timing.text = `${Math.round(timing.frames * 1000 / (now - timing.since))} fps  ${(timing.ms / timing.frames).toFixed(1)} ms  worst ${timing.worst.toFixed(1)}  gap ${Math.round(timing.gap)} (code ${timing.gapCode.toFixed(0)})  steps ${timing.steps}`;
   timing.more = `in gap: stall ${Math.round(gapWas.stall)}  touches ${gapWas.touches} late ${Math.round(gapWas.late)}  resize ${gapWas.resizes}  calls ${gapWas.calls}  hands ${gapWas.hands.toFixed(1)}  after ${Math.round(gapWas.after)}`;
+  // what the stage asked of the graphics card for the last frame (Three.js's own count)
+  const gpu = hd.stage?.info;
+  if (gpu) timing.more += `  stage ${gpu.calls} draws ${gpu.triangles} tris ${gpu.textures} tex`;
   timing.since = now; timing.frames = 0; timing.ms = 0; timing.worst = 0; timing.gap = 0; timing.steps = 0;
 }
 function drawTiming(scale: number): void {
