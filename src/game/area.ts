@@ -9,6 +9,7 @@
 // ground.ts. Roads and patches are laid with `stroke`, `blob` and `patch` below, which wobble their edges so
 // nothing on a map is a ruler-straight box; `paint` fills an exact block.
 import { alive, hurtBox, type Actor, type Dir, type Feet } from './actors';
+import { must } from '../must';
 
 export const TILE = 32;
 
@@ -109,7 +110,7 @@ export function paint(a: Area, t: Terrain, x0: number, y0: number, x1: number, y
 /** The terrain at a corner point (grass outside the map). */
 export function cornerAt(a: Area, cx: number, cy: number): Terrain {
   if (cx < 0 || cy < 0 || cx > a.cols || cy > a.rows) return 'grass';
-  return TERRAINS[a.corners[cy * (a.cols + 1) + cx]];
+  return must(TERRAINS[a.corners[cy * (a.cols + 1) + cx] ?? -1], `the corner (${cx}, ${cy}) of ${a.id}`);
 }
 
 /**
@@ -142,7 +143,10 @@ export function stroke(a: Area, t: Terrain, points: ReadonlyArray<readonly [numb
   const salt = TERRAINS.indexOf(t) + 11;
   for (let y = 0; y <= a.rows; y++) for (let x = 0; x <= a.cols; x++) {
     let d = Infinity;
-    for (let i = 0; i + 1 < points.length; i++) d = Math.min(d, fromSegment(x, y, points[i][0], points[i][1], points[i + 1][0], points[i + 1][1]));
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [x0, y0] = must(points[i], 'a stroke point'), [x1, y1] = must(points[i + 1], 'a stroke point');
+      d = Math.min(d, fromSegment(x, y, x0, y0, x1, y1));
+    }
     if (d <= Math.max(0.71, width / 2 + (spotHash(x, y, salt) - 0.5) * 0.7)) setCorner(a, t, x, y);
   }
 }

@@ -15,6 +15,7 @@
 // of which tile are cream is picked here (`stonesAt`), so the paving has no repeating pattern of cream stones.
 import stoneData from '../../assets/tiles/cobble-stones.json';
 import { cornerAt, spotHash, TERRAINS, TILE, type Area, type Terrain } from './area';
+import { must } from '../must';
 
 /** One picture to draw for a tile: a 32px cell of a sheet under assets/. Layers are drawn in order. */
 export interface GroundLayer { sheet: string; sx: number; sy: number }
@@ -39,7 +40,7 @@ const fill = (t: Terrain, tx: number, ty: number): GroundLayer =>
 const cell = (sheet: string, index: number): GroundLayer => ({ sheet, sx: (index % 4) * TILE, sy: Math.floor(index / 4) * TILE });
 
 /** The four corner terrains of a tile: NW, NE, SW, SE. */
-export const tileCorners = (a: Area, tx: number, ty: number): Terrain[] =>
+export const tileCorners = (a: Area, tx: number, ty: number): [Terrain, Terrain, Terrain, Terrain] =>
   [cornerAt(a, tx, ty), cornerAt(a, tx + 1, ty), cornerAt(a, tx, ty + 1), cornerAt(a, tx + 1, ty + 1)];
 
 /**
@@ -121,8 +122,10 @@ export function decalAt(a: Area, tx: number, ty: number): Decal | null {
 /** A piece of a sheet to draw at a spot: `sx`, `w`, `h` cut it from the sheet's top row, (x, y) is its top-left corner in map pixels. */
 export interface GroundPiece { sheet: string; sx: number; w: number; h: number; x: number; y: number }
 
-interface Stone { sx: number; w: number; h: number; dx: number; dy: number; over: number[][] }
-const STONES: readonly Stone[] = stoneData.stones;
+interface Stone { sx: number; w: number; h: number; dx: number; dy: number; over: Array<[number, number]> }
+const STONES: readonly Stone[] = stoneData.stones.map(s => ({
+  ...s, over: s.over.map(([ox, oy]): [number, number] => [must(ox, 'a stone tile x (cobble-stones.json)'), must(oy, 'a stone tile y (cobble-stones.json)')]),
+}));
 /** The share of paving stones that are cream. */
 export const CREAM_SHARE = 0.17;
 

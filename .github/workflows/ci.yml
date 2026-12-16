@@ -27,6 +27,8 @@ jobs:
       - run: npm ci
       - name: Type-check (game, tests and scripts)
         run: npm run typecheck
+      - name: Lint (no any, as or !, every switch case named)
+        run: npm run lint
       - name: Dev build
         run: npm run build
       - name: Player build

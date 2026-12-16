@@ -58,7 +58,7 @@ export function setQuick(world: World, events: GameEvent[], slot: number, id: st
   }
   // moving an item from the other slot swaps the two
   const other = q.indexOf(id);
-  if (other >= 0 && other !== slot) q[other] = q[slot];
+  if (other >= 0 && other !== slot) q[other] = q[slot] ?? null;
   q[slot] = id;
   events.push({ type: 'quick-set', slot, item: id });
   return true;

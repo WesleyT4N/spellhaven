@@ -161,7 +161,7 @@ export function noteHits(world: World, events: GameEvent[], lastFoe: (id: string
     const dead = died.has(e.actor);
     const tier = tierOf(e.amount, dead, e.actor === m.id || lastFoe(e.actor));
     const hit: Hit = { actor: e.actor, source: e.source, amount: e.amount, tag: e.tag, tier, died: dead, x: e.x, y: e.y,
-      dx: len ? (e.x - src!.x) / len : 0, dy: len ? (e.y - src!.y) / len : 0, ...(e.weak ? { weak: true } : {}) };
+      dx: src && len ? (e.x - src.x) / len : 0, dy: src && len ? (e.y - src.y) / len : 0, ...(e.weak ? { weak: true } : {}) };
     hits.push(hit);
     const pauses = e.source === m.id || e.actor === m.id;
     let pause = 0;

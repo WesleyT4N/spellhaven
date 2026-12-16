@@ -8,7 +8,7 @@
 // the chaser lunges, the spitter lobs a glob at a spot, the brute slams the ground in front of it. Every hit goes
 // through landEffect, the same as a spell. A monster with a shell (the beach's crab) is a chaser that cannot be hurt
 // until its wind-up starts: effects.ts (`shelled`) turns hits away while it is tucked in. What a monster is thinking (its Brain) is kept beside the actor, by id.
-import { alive, DIRS, newActor, setState, type Actor, type Team } from './actors';
+import { alive, dirToward, newActor, setState, type Actor, type Team } from './actors';
 import { moveActor } from './area';
 import { AREAS } from './areas';
 import { STEP_HZ } from './clock';
@@ -19,9 +19,12 @@ import type { GameEvent } from './events';
 import { newHitFeel, noteHits, type HitFeelState } from './hitFeel';
 import { grant } from './progress';
 import { rand } from './rng';
-import { actorsHere, areaHere, stateHere, type World } from './world';
+import { actorsHere, areaHere, stateHere, stateIn, type World } from './world';
+import { must } from '../must';
 
-export type MonsterState = 'idle' | 'notice' | 'approach' | 'windup' | 'strike' | 'recover' | 'stagger';
+const MONSTER_STATES = ['idle', 'notice', 'approach', 'windup', 'strike', 'recover', 'stagger'] as const;
+export type MonsterState = typeof MONSTER_STATES[number];
+const isMonsterState = (s: string): s is MonsterState => MONSTER_STATES.some(m => m === s);
 
 /** What one monster is thinking. Plain data, kept in the World under the monster's actor id. */
 export interface Brain {
@@ -96,14 +99,14 @@ const FEET = MONSTER_FEET;
 export function spawnMonster(world: World, area: string, row: string, id: string, x: number, y: number): Actor {
   const r = monsterRow(row);
   const a = newActor({ id, kind: 'monster', team: 'wild', row: r.id, x, y, maxHp: r.hp, feet: { ...FEET } });
-  world.areas[area].actors.push(a);
+  stateIn(world, area).actors.push(a);
   world.monsters.brains[id] = { area, home: { x, y }, target: null, aim: { x: 0, y: 0 }, struck: false, kx: 0, ky: 0 };
   return a;
 }
 
 /** Take monsters off an area's map, each with its brain. Returns the ones removed, in the order they stood in the list. */
 export function removeMonsters(world: World, area: string, which: (a: Actor) => boolean): Actor[] {
-  const list = world.areas[area].actors, gone = list.filter(a => a.kind === 'monster' && which(a));
+  const list = stateIn(world, area).actors, gone = list.filter(a => a.kind === 'monster' && which(a));
   // in place: callers hold on to the list
   for (const a of gone) { list.splice(list.indexOf(a), 1); delete world.monsters.brains[a.id]; }
   return gone;
@@ -112,7 +115,7 @@ export function removeMonsters(world: World, area: string, which: (a: Actor) => 
 /** Stand a monster on every spawn point that names one. Called by newWorld. */
 export function placeMonsters(world: World): void {
   for (const area of Object.values(AREAS)) for (const s of area.spawns) {
-    if (MONSTERS.some(m => m.id === s.monster)) spawnMonster(world, area.id, s.monster!, `${area.id}:${s.id}`, s.x, s.y);
+    if (s.monster && MONSTERS.some(m => m.id === s.monster)) spawnMonster(world, area.id, s.monster, `${area.id}:${s.id}`, s.x, s.y);
   }
 }
 
@@ -120,13 +123,13 @@ export function placeMonsters(world: World): void {
 function returnMonsters(world: World): void {
   for (const area of Object.values(AREAS)) for (const s of area.spawns) {
     const id = `${area.id}:${s.id}`;
-    if (!s.returns || !MONSTERS.some(m => m.id === s.monster)) continue;
-    const state = world.areas[area.id];
+    if (!s.returns || !s.monster || !MONSTERS.some(m => m.id === s.monster)) continue;
+    const state = stateIn(world, area.id);
     if (state.actors.some(a => a.id === id && alive(a))) continue;
     // one beaten as the mage left the area is still lying there: it goes, and a fresh one stands in its place
     state.actors = state.actors.filter(a => a.id !== id);
     delete world.monsters.brains[id];
-    spawnMonster(world, area.id, s.monster!, id, s.x, s.y);
+    spawnMonster(world, area.id, s.monster, id, s.x, s.y);
   }
 }
 
@@ -135,9 +138,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number 
 /** Turn an actor to face along (dx, dy), to the nearest of the eight directions. */
 function face(a: Actor, dx: number, dy: number): void {
   if (!dx && !dy) return;
-  // DIRS starts at south and goes round by way of east, an eighth of a turn each
-  const turn = Math.round(Math.atan2(dx, dy) / (Math.PI / 4));
-  a.dir = DIRS[((turn % 8) + 8) % 8];
+  a.dir = dirToward(dx, dy);
 }
 
 /** Walk an actor toward a point at a speed in pixels per second, sliding along whatever is in the way. */
@@ -192,7 +193,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
   const monsters = here.actors.filter(a => a.kind === 'monster');
   // forget the brains of monsters that are gone, and globs left behind in another area
   const ids = new Set(monsters.map(a => a.id));
-  for (const id of Object.keys(s.brains)) if (s.brains[id].area === area && !ids.has(id)) delete s.brains[id];
+  for (const [id, brain] of Object.entries(s.brains)) if (brain.area === area && !ids.has(id)) delete s.brains[id];
   if (s.spits.some(p => p.area !== area)) s.spits = s.spits.filter(p => p.area === area);
 
   for (const a of monsters) {
@@ -214,7 +215,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
   for (const h of hits) {
     const a = monsters.find(o => o.id === h.actor);
     if (!a) continue;
-    const row = monsterRow(a.row), b = s.brains[a.id];
+    const row = monsterRow(a.row), b = must(s.brains[a.id], `the brain of ${a.id}`);
     if (h.died) {
       for (const d of row.drops) if (rand(world.rng) < d.chance) grant(world, events, { items: [{ item: d.item, count: 1 }] });
       continue;
@@ -246,7 +247,7 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, row: Monst
   if (target && !b.march && (dist(target, b.home) > MONSTER.leash || dist(target, a) > row.notice * MONSTER.loseAt)) target = null;
   if (target && b.march && target.kind !== 'obstacle' && dist(target, a) > row.notice) target = null;
   if (!target && b.target) { b.target = null; delete b.reach; b.stuck = 0; if (a.state === 'approach' || a.state === 'notice') setState(a, 'idle'); }
-  const state = a.state as MonsterState;
+  const state = isMonsterState(a.state) ? a.state : null;
   const speed = row.speed * (b.slow ? MONSTER.slowed : 1);
 
   if (state === 'idle' && b.march) {
@@ -337,7 +338,7 @@ function stepSpits(world: World, events: GameEvent[]): void {
   const spits = world.monsters.spits;
   for (let i = spits.length - 1; i >= 0; i--) {
     const p = spits[i];
-    if (++p.t < p.steps) continue;
+    if (!p || ++p.t < p.steps) continue;
     spits.splice(i, 1);
     const row = monsterRow(p.row);
     const hit = strikeAt(world, events, { id: p.source, team: p.team }, row, p.tx, p.ty, row.radius);

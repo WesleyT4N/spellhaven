@@ -12,7 +12,7 @@ const at = (tx: number, ty: number): Point => ({ x: tx * TILE, y: ty * TILE });
 /** Names the naming screen offers, for a player with no keyboard or no idea (the script's `names.town`). */
 export const TOWN_NAMES = lines('names.town');
 /** What the town is called until the mage names it, and in a world that was not started as a new game: the first of them. */
-export const DEFAULT_TOWN = TOWN_NAMES[0];
+export const DEFAULT_TOWN = line('names.town');
 /** The shortest and longest a town's name can be. */
 export const NAME_MIN = 2, NAME_MAX = 14;
 

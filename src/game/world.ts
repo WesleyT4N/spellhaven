@@ -29,6 +29,7 @@ import { stepTimber } from './timber';
 import { newTime, stepTime, type TimeState } from './time';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
+import { must } from '../must';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
 export const WORLD_VERSION = 13;
@@ -99,7 +100,9 @@ export function newGame(seed = 1): World {
 
 /** The area the mage is in. Only this area is stepped. */
 export const areaHere = (world: World): Area => areaIn(world, world.mage.area);
-export const stateHere = (world: World): AreaState => world.areas[world.mage.area];
+/** An area's state: its actors and props. Every area of AREAS has one. */
+export const stateIn = (world: World, id: string): AreaState => must(world.areas[id], `the state of area ${id}`);
+export const stateHere = (world: World): AreaState => stateIn(world, world.mage.area);
 /** Every actor in the mage's area, the mage included. */
 export const actorsHere = (world: World): Actor[] => [world.mage, ...stateHere(world).actors];
 /** An actor in the mage's area by id. */

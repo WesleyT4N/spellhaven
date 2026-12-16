@@ -26,7 +26,8 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run dist:win` | Build it and package the Windows portable `.exe` into `release/` (works on Linux, unsigned) |
 | `npm run android:sync` | Build it and copy it into the Android project; then `cd android && ./gradlew assembleDebug` builds the APK (needs the Android SDK) |
 | `npm run build:editor` | Type-check, then build `dist-editor/index.html`: the script editor page with its pictures of the game, in one file to publish |
-| `npm run typecheck` | Type-check the game, the tests and the scripts |
+| `npm run typecheck` | Type-check the game, the tests and the scripts, and the folders `tsconfig.strict.json` lists a second time with the index check |
+| `npm run lint` | ESLint: no `any`, `as` or `!`, every switch case named, on the folders `eslint.config.js` lists (see "Strict types and the lint" in `docs/ARCHITECTURE.md`) |
 | `npm test` | The rules in Node: areas, mage, spells, runes, monsters and hit feel, the world, the day loop and saves, the forest, the beach and gathering, villagers, requests, the store and the alchemy bench, the garden, wood cutting, the defense night, the story, the script, the player's settings and the options menu, the content tables, the sound choices, the menu highlight's motion, the asset lab's catalogue, the ink outline, property tests, the whole first week played by a bot, and the dev build's Jump to points and cheats. `npm test -- <names>` runs only the named tests |
 | `npm run test:e2e` | The dev build, its asset lab and the script editor page in a headless browser (run `npm run build` and `npm run build:editor` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |

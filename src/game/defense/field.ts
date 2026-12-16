@@ -7,6 +7,7 @@ import { DOORS } from '../areas/town';
 import type { MonsterRow } from '../data/monsters';
 import type { World } from '../world';
 import { DEFENSE, feetDist, INN_DOOR, isDefenseActor, MONSTER_FEET, town, townActors } from './state';
+import { must } from '../../must';
 
 /** The field's cells are half-tiles. */
 const CELL = 16;
@@ -53,28 +54,30 @@ function buildField(walls: readonly Actor[]): Field {
   const start = Math.floor(DOORS.inn.y / CELL) * cols + Math.floor(DOORS.inn.x / CELL);
   const heap: Array<[number, number]> = [[0, start]];
   dist[start] = 0;
+  const key = (k: number): number => heap[k]?.[0] ?? Infinity;
+  const swap = (a: number, b: number): void => { const x = heap[a], y = heap[b]; if (x && y) { heap[a] = y; heap[b] = x; } };
   const push = (d: number, i: number): void => {
     let k = heap.push([d, i]) - 1;
-    while (k > 0) { const up = (k - 1) >> 1; if (heap[up][0] <= d) break; [heap[k], heap[up]] = [heap[up], heap[k]]; k = up; }
+    while (k > 0) { const up = (k - 1) >> 1; if (key(up) <= d) break; swap(k, up); k = up; }
   };
   const pop = (): [number, number] => {
-    const top = heap[0], last = heap.pop()!;
+    const top = must(heap[0], 'the top of the heap'), last = must(heap.pop(), 'the end of the heap');
     if (heap.length) {
       heap[0] = last;
       for (let k = 0; ;) {
         const l = k * 2 + 1, r = l + 1;
         let m = k;
-        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
-        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (l < heap.length && key(l) < key(m)) m = l;
+        if (r < heap.length && key(r) < key(m)) m = r;
         if (m === k) break;
-        [heap[k], heap[m]] = [heap[m], heap[k]]; k = m;
+        swap(k, m); k = m;
       }
     }
     return top;
   };
   while (heap.length) {
     const [d, i] = pop();
-    if (d > dist[i]) continue;
+    if (d > (dist[i] ?? Infinity)) continue;
     const cx = i % cols, cy = Math.floor(i / cols);
     for (const [dx, dy] of NEAR) {
       const nx = cx + dx, ny = cy + dy;
@@ -83,7 +86,7 @@ function buildField(walls: readonly Actor[]): Field {
       if (kind[n] === 1 || (dx && dy && (kind[cy * cols + nx] === 1 || kind[ny * cols + cx] === 1))) continue;
       // walking out of a barrier's cell toward the door is what costs: the price of breaking it
       const nd = d + (dx && dy ? Math.SQRT2 : 1) + (kind[i] === 2 ? DEFENSE.barrierCost : 0);
-      if (nd < dist[n]) { dist[n] = nd; push(nd, n); }
+      if (nd < (dist[n] ?? Infinity)) { dist[n] = nd; push(nd, n); }
     }
   }
   return { cols, rows, dist, kind };
@@ -93,7 +96,7 @@ const NEAR: ReadonlyArray<readonly [number, number]> = [[1, 0], [-1, 0], [0, 1],
 /** The next half-tile on the way to the inn's door from a point, and whether a barrier stands on it. Null at the door, or where there is no way. */
 export function wayToInn(world: World, x: number, y: number): { x: number; y: number; barrier: boolean } | null {
   const f = fieldFor(world), cx = Math.max(0, Math.min(f.cols - 1, Math.floor(x / CELL))), cy = Math.max(0, Math.min(f.rows - 1, Math.floor(y / CELL)));
-  let best = -1, bestD = f.dist[cy * f.cols + cx];
+  let best = -1, bestD = f.dist[cy * f.cols + cx] ?? Infinity;
   if (bestD === Infinity) {
     // standing where the field has no cell (tight against a wall, between two cells): make for the nearest cell that has a way
     const near = cellNear(f, x, y);
@@ -104,7 +107,8 @@ export function wayToInn(world: World, x: number, y: number): { x: number; y: nu
     if (nx < 0 || ny < 0 || nx >= f.cols || ny >= f.rows) continue;
     const n = ny * f.cols + nx;
     if (f.kind[n] === 1 || (dx && dy && (f.kind[cy * f.cols + nx] === 1 || f.kind[ny * f.cols + cx] === 1))) continue;
-    if (f.dist[n] < bestD) { bestD = f.dist[n]; best = n; }
+    const nd = f.dist[n] ?? Infinity;
+    if (nd < bestD) { bestD = nd; best = n; }
   }
   if (best < 0) return null;
   return { x: (best % f.cols + 0.5) * CELL, y: (Math.floor(best / f.cols) + 0.5) * CELL, barrier: f.kind[best] === 2 };
@@ -113,10 +117,10 @@ export function wayToInn(world: World, x: number, y: number): { x: number; y: nu
 /** Walking distance from a point to the inn's door, in pixels (Infinity if there is no way). For tests and the dev tools. */
 export function distToInn(world: World, x: number, y: number): number {
   const f = fieldFor(world), cx = Math.max(0, Math.min(f.cols - 1, Math.floor(x / CELL))), cy = Math.max(0, Math.min(f.rows - 1, Math.floor(y / CELL)));
-  const here = f.dist[cy * f.cols + cx];
+  const here = f.dist[cy * f.cols + cx] ?? Infinity;
   if (here < Infinity) return here * CELL;
   const near = cellNear(f, x, y);
-  return near < 0 ? Infinity : f.dist[near] * CELL + Math.hypot((near % f.cols + 0.5) * CELL - x, (Math.floor(near / f.cols) + 0.5) * CELL - y);
+  return near < 0 ? Infinity : (f.dist[near] ?? Infinity) * CELL + Math.hypot((near % f.cols + 0.5) * CELL - x, (Math.floor(near / f.cols) + 0.5) * CELL - y);
 }
 
 /** The cell with a way to the inn whose middle is nearest a point, looking a few cells round it; -1 if there is none. */
