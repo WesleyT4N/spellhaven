@@ -7,7 +7,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
-import { formatLike, savePath, type Json } from '../src/dev/lab/catalogue.ts';
+import { formatLike, savePath } from '../src/dev/lab/catalogue.ts';
+import { isJson, isRecord } from '../src/guards.ts';
 
 /** Write one JSON asset. Returns the path written, or throws with the reason. */
 export function saveAsset(root: string, path: unknown, data: unknown): string {
@@ -15,8 +16,8 @@ export function saveAsset(root: string, path: unknown, data: unknown): string {
   if (!rel) throw new Error('only .json files under assets/ can be saved');
   const file = resolve(root, 'assets', rel);
   if (!existsSync(file)) throw new Error(`assets/${rel} does not exist`);
-  if (data === null || typeof data !== 'object') throw new Error('the file must hold an object or a list');
-  writeFileSync(file, formatLike(readFileSync(file, 'utf8'), data as Json));
+  if (data === null || typeof data !== 'object' || !isJson(data)) throw new Error('the file must hold an object or a list');
+  writeFileSync(file, formatLike(readFileSync(file, 'utf8'), data));
   return `assets/${rel}`;
 }
 
@@ -40,7 +41,8 @@ export function labSave(root: string = process.cwd()): Plugin {
         req.on('data', chunk => { text += chunk; });
         req.on('end', () => {
           try {
-            const body = JSON.parse(text) as { path?: unknown; data?: unknown };
+            const body: unknown = JSON.parse(text);
+            if (!isRecord(body)) throw new Error('the request must be an object');
             send(200, { ok: true, path: saveAsset(root, body.path, body.data) });
           } catch (e) {
             send(400, { ok: false, error: e instanceof Error ? e.message : String(e) });

@@ -16,6 +16,8 @@ import { soundsForEvents, SOUNDS } from '../src/scenes/sound';
 import { mainButtonUse, USE_NAME } from '../src/scenes/touch';
 import { benchSprite } from '../src/scenes/towerView';
 import { readFileSync } from 'node:fs';
+import { must } from '../src/must';
+import { obj, parseObj } from './helpers/json';
 
 const pngSize = (path: string): number[] => { const b = readFileSync(new URL(`../assets/${path}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 
@@ -23,11 +25,13 @@ const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refuse
 const fresh = (script = 'area tower'): World => { const w = newWorld(3); play(w, script); return w; };
 /** A piece's square of floor has its top-left corner on the room's grid, or the piece is flush against the right or the bottom wall. */
 export function assertOnGrid(w: World, id: string): void {
-  const p = areaIn(w, 'tower').props.find(q => q.id === id)!, g = groundOf(p);
+  const p = must(areaIn(w, 'tower').props.find(q => q.id === id), "areaIn(w, 'tower').props.find(q => q.id === id)"), g = groundOf(p);
   assert.ok((p.x - g.halfW - ROOM.x0) % GRID === 0 || p.x + g.halfW === ROOM.x1, `${id} is on the grid's lines across (${p.x})`);
   assert.ok((p.y - g.up - ROOM.y0) % GRID === 0 || p.y + g.down === ROOM.y1, `${id} is on the grid's lines down (${p.y})`);
 }
-const at = (w: World, id: string): { x: number; y: number } => { const p = areaHere(w).props.find(q => q.id === id)!; return { x: p.x, y: p.y }; };
+/** The piece in the air, read through a call so an earlier check does not narrow it. */
+const heldProp = (w: World): string | undefined => w.tower.held?.prop;
+const at = (w: World, id: string): { x: number; y: number } => { const p = must(areaHere(w).props.find(q => q.id === id), 'areaHere(w).props.find(q => q.id === id)'); return { x: p.x, y: p.y }; };
 
 /** Everything the room must still be, however the furniture stands: every piece on the floor and on no other, the mage on free ground, and the door, the bed and the bench within his reach. */
 export function assertRoom(w: World): void {
@@ -38,7 +42,7 @@ export function assertRoom(w: World): void {
     assert.ok(p.x - g.halfW >= ROOM.x0 && p.x + g.halfW <= ROOM.x1 && p.y - g.up >= ROOM.y0 && p.y + g.down <= ROOM.y1, `${p.id} is on the floor`);
     if (p.solid) for (const q of solid) {
       if (q.id === p.id) continue;
-      const apart = Math.abs(p.x - q.x) >= g.halfW + q.solid!.halfW || p.y + g.down <= q.y - q.solid!.up || p.y - g.up >= q.y + q.solid!.down;
+      const apart = Math.abs(p.x - q.x) >= g.halfW + must(q.solid, 'q.solid').halfW || p.y + g.down <= q.y - must(q.solid, 'q.solid').up || p.y - g.up >= q.y + must(q.solid, 'q.solid').down;
       assert.ok(apart, `${p.id} stands clear of ${q.id}`);
     }
   }
@@ -47,16 +51,16 @@ export function assertRoom(w: World): void {
   const need = area.props.filter(p => p.use === 'bed' || p.use === 'bench'), found = new Set<string>();
   let out = false;
   // pixel by pixel, as the rule does: a gap just as wide as he is counts
-  const W = 320, seen = new Uint8Array(W * W), queue = [Math.round(m.y) * W + Math.round(m.x)];
-  seen[queue[0]] = 1;
+  const W = 320, seen = new Uint8Array(W * W), start = Math.round(m.y) * W + Math.round(m.x), queue = [start];
+  seen[start] = 1;
   while (queue.length) {
-    const k = queue.pop()!, p = { x: k % W, y: Math.floor(k / W) };
+    const k = must(queue.pop(), 'queue.pop()'), p = { x: k % W, y: Math.floor(k / W) };
     if (area.exits.some(e => p.x >= e.x0 - 8 && p.x <= e.x1 + 8 && p.y >= e.y0 - 8)) out = true;
     for (const q of need) {
-      const s = q.solid!;
+      const s = must(q.solid, 'q.solid');
       if (Math.hypot(Math.max(q.x - s.halfW - p.x, 0, p.x - q.x - s.halfW), Math.max(q.y - s.up - p.y, 0, p.y - q.y - s.down)) <= 36) found.add(q.id);
     }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const x = p.x + dx, y = p.y + dy, n = y * W + x;
       if (x >= 0 && y >= 0 && x < W && y < W && !seen[n] && canStand(area, x, y, m.feet)) { seen[n] = 1; queue.push(n); }
     }
@@ -69,7 +73,7 @@ export function assertRoom(w: World): void {
 {
   const w = fresh();
   assert.deepEqual(furniture(w).map(p => p.id).sort(), ['armchair', 'bed', 'bench', 'plant', 'rug', 'shelf', 'tea-table']);
-  for (const id of ['room', 'fireplace', 'mat', 'edge-top']) assert.ok(!tower.props.find(p => p.id === id)!.movable, `${id} stays where it is`);
+  for (const id of ['room', 'fireplace', 'mat', 'edge-top']) assert.ok(!must(tower.props.find(p => p.id === id), 'tower.props.find(p => p.id === id)').movable, `${id} stays where it is`);
   // every piece can stand where the room first has it, so it can always be put back
   for (const p of furniture(w)) assert.equal(placeRefusal(w, p.id, { x: p.x, y: p.y }), null, `${p.id} fits its own spot`);
   // an untouched room is the fixed area itself
@@ -87,10 +91,10 @@ export function assertRoom(w: World): void {
   assertOnGrid(w, 'armchair');
   // the room is a whole number of squares wide, so a piece against the left wall and one against the right are both on it
   assert.equal((ROOM.x1 - ROOM.x0) % GRID, 0);
-  assert.deepEqual(settle(w, 'plant', 0, 150).x - groundOf(furniture(w).find(p => p.id === 'plant')!).halfW, ROOM.x0);
+  assert.deepEqual(settle(w, 'plant', 0, 150).x - groundOf(must(furniture(w).find(p => p.id === 'plant'), "furniture(w).find(p => p.id === 'plant')")).halfW, ROOM.x0);
   assert.deepEqual(soundsForEvents(ev), ['furniture-set']);
   // the fixed area is untouched, and the floor it stood on is free while its new spot is not
-  assert.deepEqual([tower.props.find(p => p.id === 'armchair')!.x, tower.props.find(p => p.id === 'armchair')!.y], [198, 126]);
+  assert.deepEqual([must(tower.props.find(p => p.id === 'armchair'), "tower.props.find(p => p.id === 'armchair')").x, must(tower.props.find(p => p.id === 'armchair'), "tower.props.find(p => p.id === 'armchair')").y], [198, 126]);
   assert.ok(canStand(areaHere(w), 198, 122, w.mage.feet) && !canStand(areaHere(w), 97, 198, w.mage.feet));
   assert.ok(!canStand(areaOf('tower'), 198, 122, w.mage.feet));
   // the bed and the bench are found where they stand now
@@ -99,12 +103,12 @@ export function assertRoom(w: World): void {
   play(w, 'tp 7 8');
   assert.ok(!nearBed(w), 'nothing is left where the bed was');
   // a save keeps the layout, and a save from before furniture moved gets an empty one
-  const back = loadSave(saveText(w))!;
+  const back = must(loadSave(saveText(w)), 'loadSave(saveText(w))');
   assert.deepEqual(back.tower.layout, w.tower.layout);
   assert.deepEqual(at(back, 'bed'), at(w, 'bed'));
-  const old = JSON.parse(saveText(w)) as { world: { tower: { layout?: unknown } } };
-  delete old.world.tower.layout;
-  assert.deepEqual(loadSave(JSON.stringify(old))!.tower.layout, {});
+  const old = parseObj(saveText(w));
+  delete obj(old, 'world.tower').layout;
+  assert.deepEqual(must(loadSave(JSON.stringify(old)), 'loadSave(JSON.stringify(old))').tower.layout, {});
   // putting everything back
   assert.deepEqual(eventsOf(play(w, 'tidy'), 'furniture-tidied').length, 1);
   assert.deepEqual(w.tower.layout, {});
@@ -125,7 +129,7 @@ export function assertRoom(w: World): void {
   assert.deepEqual(w.tower.layout, {}, 'a refused move changes nothing');
   // pushed at a wall it stops against it, wholly on the floor
   play(w, 'move shelf 400 400');
-  const shelf = areaHere(w).props.find(p => p.id === 'shelf')!, g = groundOf(shelf);
+  const shelf = must(areaHere(w).props.find(p => p.id === 'shelf'), "areaHere(w).props.find(p => p.id === 'shelf')"), g = groundOf(shelf);
   assert.deepEqual([shelf.x + g.halfW, shelf.y + g.down], [ROOM.x1, ROOM.y1]);
   // the rug lies flat: it may go under furniture, and furniture and the mage may stand on it, but not under the fireplace
   assert.deepEqual(refusals(play(w, 'move rug 112 180; move armchair 112 208; move plant 113 200')), ['move:spot']);
@@ -176,7 +180,7 @@ export function assertRoom(w: World): void {
   assert.equal(mainButtonUse(w), 'setdown');
   assert.equal(liftablePiece(w), null);
   // it hangs ahead of him: its square of floor is past his feet the way he faces, on the grid
-  const m = w.mage, up = floating(w)!, g = groundOf(up);
+  const m = w.mage, up = must(floating(w), 'floating(w)'), g = groundOf(up);
   assert.ok(up.y + g.down <= m.y - m.feet.halfD && Math.abs(up.x - m.x) <= GRID, 'ahead of him, to the north');
   assert.equal((up.x - g.halfW - ROOM.x0) % GRID, 0);
   // he only walks while it floats: cast and aim lock turn it, runes and quick items do nothing
@@ -192,7 +196,7 @@ export function assertRoom(w: World): void {
   assert.deepEqual(soundsForEvents(back), ['furniture-set']);
   assert.equal(w.tower.held, null);
   assert.deepEqual(at(w, 'armchair'), { x: 198, y: 126 });
-  assert.equal(areaHere(w).props.find(p => p.id === 'armchair')!.face ?? 's', 's');
+  assert.equal(must(areaHere(w).props.find(p => p.id === 'armchair'), "areaHere(w).props.find(p => p.id === 'armchair')").face ?? 's', 's');
   assert.equal(w.mage.state, 'idle', 'he did not dodge');
 
   // the bed answers interact itself (sleep); the aim-lock key lifts it
@@ -202,8 +206,8 @@ export function assertRoom(w: World): void {
   assert.equal(eventsOf(play(w, 'interact'), 'furniture-lifted').length, 0);
   assert.deepEqual(eventsOf(play(w, 'lock'), 'furniture-lifted').map(e => e.prop), ['bed']);
   assert.ok(!nearBed(w), 'no bed to sleep in while it floats');
-  assert.equal(tower.props.find(p => p.id === 'bed')!.use, 'bed');
-  assert.equal(tower.props.find(p => p.id === 'bench')!.use, 'bench');
+  assert.equal(must(tower.props.find(p => p.id === 'bed'), "tower.props.find(p => p.id === 'bed')").use, 'bed');
+  assert.equal(must(tower.props.find(p => p.id === 'bench'), "tower.props.find(p => p.id === 'bench')").use, 'bench');
   for (const name of ['furniture-lift', 'furniture-set'] as const) assert.ok(SOUNDS[name], `${name} has a sound`);
   // nothing is lifted from outside the room
   const out = newWorld(3);
@@ -216,13 +220,13 @@ export function assertRoom(w: World): void {
 {
   const w = fresh('area tower; tp 6.19 4.45; face n; interact');
   // it follows him: where it would land moves with him and with the way he faces
-  const first = floating(w)!;
+  const first = must(floating(w), 'floating(w)');
   play(w, 'tp 3.5 6.5; face s');
-  const up = floating(w)!, g = groundOf(up), m = w.mage;
+  const up = must(floating(w), 'floating(w)'), g = groundOf(up), m = w.mage;
   assert.ok(up.x !== first.x && up.y - g.up >= m.y + m.feet.halfD, 'now ahead of him, to the south');
   play(w, 'walk w 6');
-  assert.ok(floating(w)!.x <= up.x, 'it moved with him');
-  const want = floating(w)!;
+  assert.ok(must(floating(w), 'floating(w)').x <= up.x, 'it moved with him');
+  const want = must(floating(w), 'floating(w)');
   assert.equal(placeRefusal(w, 'armchair', { x: want.x, y: want.y }), null);
   const ev = play(w, 'interact');
   assert.deepEqual(eventsOf(ev, 'furniture-moved'), [{ type: 'furniture-moved', prop: 'armchair', x: want.x, y: want.y, face: 's' }]);
@@ -234,11 +238,11 @@ export function assertRoom(w: World): void {
   assertRoom(w);
   // turned in the air, it is set down turned
   play(w, 'interact');
-  assert.equal((w.tower.held as { prop: string } | null)?.prop, 'armchair', 'lifted again from where it now stands');
+  assert.equal(heldProp(w), 'armchair', 'lifted again from where it now stands');
   play(w, 'cast; tp 5 4.5; face w; interact');
   assert.equal(w.tower.held, null);
-  assert.equal(areaHere(w).props.find(p => p.id === 'armchair')!.sprite, 'props/armchair-e.png');
-  assert.equal(w.tower.layout.armchair.face, 'e');
+  assert.equal(must(areaHere(w).props.find(p => p.id === 'armchair'), "areaHere(w).props.find(p => p.id === 'armchair')").sprite, 'props/armchair-e.png');
+  assert.equal(must(w.tower.layout.armchair, 'w.tower.layout.armchair').face, 'e');
   assertOnGrid(w, 'armchair');
   assertRoom(w);
   // against a wall it stops flush: facing the left wall from close by
@@ -246,7 +250,7 @@ export function assertRoom(w: World): void {
   play(w, 'tp 5.6 4.5; face w; interact');
   if (w.tower.held) {
     play(w, 'tp 1.6 6.5; face w; interact');
-    const chair = areaHere(w).props.find(p => p.id === 'armchair')!;
+    const chair = must(areaHere(w).props.find(p => p.id === 'armchair'), "areaHere(w).props.find(p => p.id === 'armchair')");
     assert.equal(chair.x - groundOf(chair).halfW, ROOM.x0, 'flush against the left wall');
   }
 }
@@ -256,7 +260,7 @@ export function assertRoom(w: World): void {
   // the bed across the doorway would shut him in
   const w = fresh('area tower; tp 6.3 5.9; face e; lock; tp 4.5 6.2; face s');
   assert.equal(w.tower.held?.prop, 'bed');
-  const up = floating(w)!;
+  const up = must(floating(w), 'floating(w)');
   assert.equal(placeRefusal(w, 'bed', { x: up.x, y: up.y }), 'way');
   const ev = play(w, 'interact');
   assert.deepEqual(refusals(ev), ['move:way']);
@@ -283,18 +287,19 @@ export function assertRoom(w: World): void {
 // ---- whatever ends the spell, the piece goes back: leaving the room, the night, putting all back. A save keeps it in the air
 {
   const w = fresh('area tower; tp 6.19 4.45; face n; interact');
-  const back = loadSave(saveText(w))!;
+  const back = must(loadSave(saveText(w)), 'loadSave(saveText(w))');
   assert.deepEqual(back.tower.held, { prop: 'armchair', face: 's' });
   assert.deepEqual(floating(back), floating(w));
   // a save from before the spell has nothing in the air
-  const old = JSON.parse(saveText(w)) as { world: { tower: { held?: unknown } } };
-  delete old.world.tower.held;
-  assert.equal(loadSave(JSON.stringify(old))!.tower.held, null);
+  const old = parseObj(saveText(w));
+  delete obj(old, 'world.tower').held;
+  assert.equal(must(loadSave(JSON.stringify(old)), 'loadSave(JSON.stringify(old))').tower.held, null);
   play(w, 'tp 4.5 8.2; walk s 80');
   assert.notEqual(w.mage.area, 'tower');
   play(w, 'wait 1');
   assert.equal(w.tower.held, null);
-  assert.deepEqual(at({ ...w, mage: { ...w.mage, area: 'tower' } } as World, 'armchair'), { x: 198, y: 126 });
+  const inRoom: World = { ...w, mage: { ...w.mage, area: 'tower' } };
+  assert.deepEqual(at(inRoom, 'armchair'), { x: 198, y: 126 });
   const n = fresh('area tower; tp 6.19 4.45; face n; interact');
   endDay(n, [], 'passed-out');
   assert.equal(n.tower.held, null);
@@ -309,19 +314,19 @@ export function assertRoom(w: World): void {
   const w = fresh();
   const ev = play(w, 'move armchair 112 208 e');
   assert.deepEqual(eventsOf(ev, 'furniture-moved').map(e => e.face), ['e']);
-  const chair = areaHere(w).props.find(p => p.id === 'armchair')!;
+  const chair = must(areaHere(w).props.find(p => p.id === 'armchair'), "areaHere(w).props.find(p => p.id === 'armchair')");
   assert.equal(chair.sprite, 'props/armchair-e.png');
   assert.deepEqual(chair.solid, { halfW: 13, up: 14, down: 0 });
   assert.deepEqual(w.tower.layout.armchair, { x: 109, y: 206, face: 'e' });
-  assert.equal(areaHere(loadSave(saveText(w))!).props.find(p => p.id === 'armchair')!.sprite, 'props/armchair-e.png');
+  assert.equal(must(areaHere(must(loadSave(saveText(w)), 'loadSave(saveText(w))')).props.find(p => p.id === 'armchair'), 'areaHere(loadSave(saveText(w))).props.find(p => p.id === ...').sprite, 'props/armchair-e.png');
   // moved again without a facing, it stays turned; turned south it is the room's own picture again
   play(w, 'move armchair 112 192');
-  assert.equal(areaHere(w).props.find(p => p.id === 'armchair')!.face, 'e');
+  assert.equal(must(areaHere(w).props.find(p => p.id === 'armchair'), "areaHere(w).props.find(p => p.id === 'armchair')").face, 'e');
   play(w, 'move armchair 112 192 s');
-  assert.equal(areaHere(w).props.find(p => p.id === 'armchair')!.sprite, 'props/armchair.png');
+  assert.equal(must(areaHere(w).props.find(p => p.id === 'armchair'), "areaHere(w).props.find(p => p.id === 'armchair')").sprite, 'props/armchair.png');
   assert.deepEqual(refusals(play(w, 'move armchair 112 192 up')), ['move:unknown']);
   // the bench turns mended or not: unmended it shows its broken picture for that side
-  const bench = furniture(w).find(p => p.id === 'bench')!;
+  const bench = must(furniture(w).find(p => p.id === 'bench'), "furniture(w).find(p => p.id === 'bench')");
   assert.deepEqual(turnsOf(w, bench), ['s', 'e', 'n', 'w']);
   assert.equal(benchSprite(w, areaHere(w).props.find(p => p.id === 'bench')), 'props/bench-broken.png');
   assert.deepEqual(refusals(play(w, 'move bench 62 150 e')), []);
@@ -334,7 +339,7 @@ export function assertRoom(w: World): void {
   assert.equal(liftablePiece(w)?.id, 'plant');
   play(w, 'interact');
   const turned: string[] = [], played: string[] = [];
-  for (let i = 0; i < 4; i++) { played.push(...soundsForEvents(play(w, 'cast'))); turned.push(w.tower.held!.face); }
+  for (let i = 0; i < 4; i++) { played.push(...soundsForEvents(play(w, 'cast'))); turned.push(must(w.tower.held, 'w.tower.held').face); }
   assert.deepEqual(turned, ['e', 'n', 'w', 's']);
   assert.deepEqual(played, []);
 }

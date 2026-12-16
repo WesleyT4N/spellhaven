@@ -3,16 +3,17 @@
 import assert from 'node:assert/strict';
 import { MONSTERS } from '../src/game/data/monsters';
 import { cornerAt, terrainAtPx, TILE } from '../src/game/area';
-import { AREAS } from '../src/game/areas';
+import { areaOf } from '../src/game/areas';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { existsSync } from 'node:fs';
 import { play } from '../src/dev/script';
 import { audioState, clearAudioLog } from '../src/engine/audio';
 import type { GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
-import { newWorld, stepWorld } from '../src/game/world';
+import { newWorld, stepWorld, stateIn } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
 import { BUBBLE_EVERY, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, ambienceFor, AMBIENCE, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
+import { must } from '../src/must';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
 
@@ -50,12 +51,12 @@ const run = (script: string): GameEvent[] => {
 run('calm; monster capling 45.5 6.8; monster bramble-imp 43 6; tp 44 8.6; face ne; rune 1; cast; wait 70');
 // (the first fireball is a spell found, and a monster that is hit turns to look)
 assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire', 'discover'], ['impact-fire', 'hit', 'monster-notice']]);
-assert.equal(heard[2].step - heard[1].step, 36, 'the whoosh comes a cast time after the charge');
+assert.equal(must(heard[2], 'heard[2]').step - must(heard[1], 'heard[1]').step, 36, 'the whoosh comes a cast time after the charge');
 
 // a second fireball kills the monster: its poof joins the burst. Each sound plays once per step however many events ask
 heard.length = 0;
 run('cast; wait 70');
-assert.deepEqual(heard[2].sounds.filter(s => s !== 'pickup'), ['impact-fire', 'hit', 'monster-die'], 'the pickup of a drop may join them: drops are by chance');
+assert.deepEqual(must(heard[2], 'heard[2]').sounds.filter(s => s !== 'pickup'), ['impact-fire', 'hit', 'monster-die'], 'the pickup of a drop may join them: drops are by chance');
 assert.deepEqual(soundsForEvents([
   { type: 'actor-hurt', actor: 'a', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
   { type: 'actor-hurt', actor: 'b', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
@@ -130,8 +131,8 @@ assert.deepEqual(ambientSounds(w), [], 'the town is quiet');
 run('calm; area beach');
 // (sand has a footstep of its own)
 const home = { x: w.mage.x, y: w.mage.y };
-sand: for (let ty = 1; ty < AREAS.beach.rows; ty++) for (let tx = 1; tx < AREAS.beach.cols; tx++) {
-  if (terrainAtPx(AREAS.beach, tx * TILE, ty * TILE) === 'sand') { w.mage.x = tx * TILE; w.mage.y = ty * TILE; break sand; }
+sand: for (let ty = 1; ty < areaOf('beach').rows; ty++) for (let tx = 1; tx < areaOf('beach').cols; tx++) {
+  if (terrainAtPx(areaOf('beach'), tx * TILE, ty * TILE) === 'sand') { w.mage.x = tx * TILE; w.mage.y = ty * TILE; break sand; }
 }
 assert.equal(footstepSound(w), 'footstep-sand');
 Object.assign(w.mage, home);
@@ -139,7 +140,7 @@ w.step = WAVE_EVERY;
 assert.ok(ambientSounds(w).includes('wave-wash'));
 w.step = WAVE_EVERY + 1;
 assert.ok(!ambientSounds(w).includes('wave-wash'));
-const crab = w.areas.beach.actors.find(a => a.row === 'shell-crab')!;
+const crab = must(stateIn(w, 'beach').actors.find(a => a.row === 'shell-crab'), "stateIn(w, 'beach').actors.find(a => a.row === 'shell-crab')");
 Object.assign(crab, { x: w.mage.x + 60, y: w.mage.y, state: 'approach', t: SCUTTLE_EVERY * 2 });
 assert.deepEqual(ambientSounds(w), ['crab-scuttle']);
 crab.t++;
@@ -149,10 +150,10 @@ assert.deepEqual(ambientSounds(w), ['dazed']);
 Object.assign(crab, { x: w.mage.x + HEAR + 10, state: 'approach', t: 0 });
 assert.deepEqual(ambientSounds(w), [], 'too far off to hear');
 run('area tower');
-w.tower.brew = { recipe: 'r', readyAt: 9999, ready: false } as typeof w.tower.brew;
+w.tower.brew = { recipe: 'r', startedAt: 0, readyAt: 9999, ready: false };
 w.step = BUBBLE_EVERY;
 assert.deepEqual(ambientSounds(w), ['bubble']);
-w.tower.brew!.ready = true;
+must(w.tower.brew, 'w.tower.brew').ready = true;
 assert.deepEqual(ambientSounds(w), [], 'a finished potion sits still');
 
 
@@ -214,7 +215,8 @@ assert.equal(musicFor(w), 'defense-night');
 assert.ok(heard.some(h => h.sounds.includes('wave-horn')));
 assert.deepEqual(soundsForEvents([{ type: 'defense-fired', id: 'ward:1', ward: 'trap', x: 0, y: 0, left: 2 }, { type: 'defense-fired', id: 'ward:2', ward: 'ward', x: 0, y: 0, left: 2 }]), ['impact-fire', 'ward-pulse']);
 assert.deepEqual(soundsForEvents([{ type: 'barrier-raised', id: 'ward:1', x: 0, y: 0 }, { type: 'barrier-broken', id: 'ward:1', x: 0, y: 0 }]), ['barrier-rise', 'barrier-break']);
-const over = { type: 'night-ended' as const, day: 7, killed: 0, innHp: 0, reward: {}, lostGold: 0, hurt: [] as string[], died: [] as string[] };
+const NOBODY: string[] = [];
+const over = { type: 'night-ended' as const, day: 7, killed: 0, innHp: 0, reward: {}, lostGold: 0, hurt: NOBODY, died: NOBODY };
 assert.deepEqual(soundsForEvents([{ ...over, result: 'won' }]), ['night-won']);
 assert.deepEqual(soundsForEvents([{ ...over, result: 'lost' }]), ['night-lost']);
 
@@ -249,7 +251,7 @@ assert.equal(audioState().duck, 1);
 director.menuOpened(w);
 director.inMenu(w, { ...NO_UI, cancel: true }, true);
 state = audioState();
-assert.deepEqual(state.log.map(e => e.path), ['ui-open', 'ui-move', 'ui-confirm', 'ui-open', 'ui-close'].map(n => SOUNDS[n as SoundName].file));
+assert.deepEqual(state.log.map(e => e.path), (['ui-open', 'ui-move', 'ui-confirm', 'ui-open', 'ui-close'] as const).map(n => SOUNDS[n].file));
 
 // the title screen: its own track, asked for once however many steps pass, and the menu sounds for what its menu did
 clearAudioLog();
@@ -262,7 +264,7 @@ titleSounds({ ...NO_UI, confirm: true }, 'closed'); // a game starts
 state = audioState();
 assert.equal(state.wanted, MUSIC[TITLE_MUSIC].file);
 assert.equal(state.duck, 1);
-assert.deepEqual(state.log.map(e => e.path), [MUSIC.title.file, ...['ui-move', 'ui-select', 'ui-open', 'ui-close', 'ui-confirm'].map(n => SOUNDS[n as SoundName].file)]);
+assert.deepEqual(state.log.map(e => e.path), [MUSIC.title.file, ...(['ui-move', 'ui-select', 'ui-open', 'ui-close', 'ui-confirm'] as const).map(n => SOUNDS[n].file)]);
 
 // every menu: choosing something in a menu that stays open is the select sound, by key or by tap; moving is the
 // tick; a menu opening on top, and the two ways out, keep their own sounds; and no input is no sound
@@ -278,13 +280,13 @@ assert.equal(menuSound({ ...NO_UI, cancel: true }, 'closed'), 'ui-close');
 clearAudioLog();
 director.inMenu(w, { ...NO_UI, confirm: true }, false);
 director.inMenu(w, { ...NO_UI, confirm: true }, false, true);
-assert.deepEqual(audioState().log.filter(e => e.kind === 'sfx').map(e => e.path), ['ui-select', 'ui-open'].map(n => SOUNDS[n as SoundName].file));
+assert.deepEqual(audioState().log.filter(e => e.kind === 'sfx').map(e => e.path), (['ui-select', 'ui-open'] as const).map(n => SOUNDS[n].file));
 
 // footsteps by ground: the sound follows what is under the mage's feet, in whichever area he is
 {
   const g = newWorld(5);
   const spot = (area: string, terrain: string): { x: number; y: number } => {
-    const a = AREAS[area];
+    const a = areaOf(area);
     for (let ty = 2; ty < a.rows - 2; ty++) for (let tx = 2; tx < a.cols - 2; tx++) if (cornerAt(a, tx, ty) === terrain) return { x: tx * TILE, y: ty * TILE };
     throw new Error(`no ${terrain} in ${area}`);
   };
@@ -311,7 +313,7 @@ for (const [name, v] of Object.entries(VOICES)) {
 }
 assert.ok(VOICES.default);
 // the women's voices are higher than the men's: Maren and Isolde speak with sets of their own
-for (const who of ['maren', 'isolde']) assert.ok(/voice\/(soft|clear)-/.test(voiceFor(who).files[0]), `${who} has a woman's voice`);
+for (const who of ['maren', 'isolde']) assert.ok(/voice\/(soft|clear)-/.test(must(voiceFor(who).files[0], 'voiceFor(who).files[0]')), `${who} has a woman's voice`);
 assert.equal(voiceFor('nobody'), VOICES.default);
 for (const v of VILLAGERS) assert.ok(VOICES[v.id], `${v.name} has a voice`);
 assert.equal(new Set(VILLAGERS.map(v => `${voiceFor(v.id).files[0]} ${voiceFor(v.id).rate}`)).size, VILLAGERS.length, 'no two villagers sound alike');
@@ -329,7 +331,7 @@ for (let i = 0; i < 20; i++) {
   if (b) assert.ok(Math.abs(b.rate / voice.rate - 1) <= voice.spread + 1e-9, 'within the spread');
 }
 assert.ok(new Set(Array.from(said, (_, i) => babbleAt(voice, said, i)?.rate).filter(r => r !== undefined)).size > 3, 'the pitch moves about');
-assert.ok(babbleAt(voice, said, said.length - 2)!.rate > babbleAt(voice, said.replace('?', '.'), said.length - 2)!.rate, 'a question lifts');
+assert.ok(must(babbleAt(voice, said, said.length - 2), 'babbleAt(voice, said, said.length - 2)').rate > must(babbleAt(voice, said.replace('?', '.'), said.length - 2), "babbleAt(voice, said.replace('?', '.'), said.length - 2)").rate, 'a question lifts');
 // typed out by the talk box: syllables come no closer than the voice's pace, none on a step with no new letter,
 // and a different villager says the same line with different sounds
 const typed = (who: string): Array<{ step: number; path: string }> => {
@@ -340,14 +342,14 @@ const typed = (who: string): Array<{ step: number; path: string }> => {
     const before = Math.floor(shown), n = audioState().log.length;
     shown = Math.min(said.length, shown + 0.75);
     b.step(said, before, Math.floor(shown));
-    if (audioState().log.length > n) out.push({ step, path: audioState().log[audioState().log.length - 1].path });
+    if (audioState().log.length > n) out.push({ step, path: must(audioState().log[audioState().log.length - 1], 'audioState().log[audioState().log.length - 1]').path });
     if (out.length >= 12) break;
   }
   return out;
 };
 const marenSays = typed('maren'), wickSays = typed('wick');
 assert.ok(marenSays.length >= 8, 'a line is babbled all the way along');
-for (let i = 1; i < marenSays.length; i++) assert.ok(marenSays[i].step - marenSays[i - 1].step >= voice.every, 'no faster than her pace');
+for (let i = 1; i < marenSays.length; i++) assert.ok(must(marenSays[i], 'marenSays[i]').step - must(marenSays[i - 1], 'marenSays[i - 1]').step >= voice.every, 'no faster than her pace');
 assert.ok(marenSays.every(e => voice.files.includes(e.path)));
 assert.ok(wickSays.every(e => voiceFor('wick').files.includes(e.path)) && !wickSays.some(e => voice.files.includes(e.path)), 'Wick has his own syllables');
 clearAudioLog();

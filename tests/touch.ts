@@ -8,9 +8,10 @@ import { setTouchSeen } from '../src/engine/input';
 import { play } from '../src/dev/script';
 import { BAR_SLOTS } from '../src/game/bag';
 import { useHint } from '../src/game/useHint';
-import { newWorld } from '../src/game/world';
+import { newWorld, stateIn } from '../src/game/world';
 import { hotbarPlace, hotbarSlot, hotbarSlotAt, quickSlot, runeSlot, tapTarget } from '../src/scenes/layout';
 import { clearShown, mainButtonUse, touchButtonAt, touchButtons, TOUCH_SLOP, USE_NAME } from '../src/scenes/touch';
+import { must } from '../src/must';
 
 for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   setView(aspect);
@@ -59,7 +60,7 @@ for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   for (let i = 0; i < BAR_SLOTS; i++) for (const p of corners(hotbarSlot(i))) assert.deepEqual(tapTarget(p, touch), { on: 'hotbar', slot: i }, `hotbar slot ${i} on a ${view.w} wide screen`);
   for (let i = 0; i < 2; i++) for (const p of corners(quickSlot(i))) assert.deepEqual(tapTarget(p, touch), { on: 'quick', slot: i }, `quick slot ${i} on a ${view.w} wide screen`);
   for (let i = 0; i < RUNES.length; i++) assert.notEqual(tapTarget(mid(runeSlot(i)), touch)?.on, 'rune');
-  const clear = all.find(b => b.id === 'clear')!;
+  const clear = must(all.find(b => b.id === 'clear'), "all.find(b => b.id === 'clear')");
   assert.notEqual(tapTarget(clear, { touch: true, clear: false })?.on, 'button', 'a clear button that is not shown takes no touch');
   assert.equal(tapTarget({ x: 40, y: H - 120 }, touch), null, 'bare ground');
   setTouchSeen(false);
@@ -77,11 +78,11 @@ setView(5 / 3);
 // the big button: it is the action button until there is something to use, and then it is that
 {
   const w = newWorld();
-  const maren = w.areas.town.actors.find(a => a.kind === 'villager')!;
+  const maren = must(stateIn(w, 'town').actors.find(a => a.kind === 'villager'), "stateIn(w, 'town').actors.find(a => a.kind === 'villager')");
   assert.equal(mainButtonUse(w), null, 'nothing in reach on open ground');
   w.mage.x = maren.x; w.mage.y = maren.y + 20; w.mage.dir = 'north';
   assert.equal(useHint(w), 'talk');
-  assert.equal(USE_NAME[mainButtonUse(w)!], 'Talk');
+  assert.equal(USE_NAME[must(mainButtonUse(w), 'mainButtonUse(w)')], 'Talk');
   // facing away there is nobody to talk to
   w.mage.dir = 'south';
   assert.equal(mainButtonUse(w), null);
@@ -102,11 +103,11 @@ setView(5 / 3);
   w.mage.lock = null;
   // a monster in reach is nothing to use, and nor is a villager who has died
   play(w, 'monster bramble-imp 45.5 6.8');
-  const imp = w.areas.town.actors.find(a => a.kind === 'monster');
+  const imp = stateIn(w, 'town').actors.find(a => a.kind === 'monster');
   assert.ok(imp);
   { w.mage.x = imp.x; w.mage.y = imp.y + 20; assert.equal(useHint(w), null); }
   w.mage.x = maren.x; w.mage.y = maren.y + 20;
-  w.villagers.byId[maren.id].dead = true;
+  must(w.villagers.byId[maren.id], 'w.villagers.byId[maren.id]').dead = true;
   assert.equal(useHint(w), null);
 }
 

@@ -12,16 +12,18 @@ import { IDLE } from '../src/game/intent';
 import { grant, unlocked } from '../src/game/progress';
 import { liveSteps } from '../src/game/hitFeel';
 import { loadSave, saveText } from '../src/game/save';
-import { actorsHere, CROSS_STEPS, newWorld, stepWorld, WORLD_VERSION } from '../src/game/world';
+import { actorsHere, CROSS_STEPS, newWorld, stepWorld, WORLD_VERSION, stateIn } from '../src/game/world';
 import { NO_UI, type UiInput } from '../src/scenes/controls';
 import { OverlayStack, type Overlay } from '../src/scenes/overlays/overlay';
+import { must } from '../src/must';
+import { jsonCopy } from './helpers/json';
 
 // a new world: the mage in town, the five villagers and no monster (the town is safe by day), every actor id unique
 let w = newWorld(7);
 assert.equal(w.version, WORLD_VERSION);
 assert.equal(w.mage.area, 'town');
-assert.deepEqual(w.areas.town.actors.filter(a => a.kind === 'villager').map(a => a.id).sort(), VILLAGERS.map(v => v.id).sort());
-assert.equal(w.areas.town.actors.filter(a => a.kind === 'monster').length, 0);
+assert.deepEqual(stateIn(w, 'town').actors.filter(a => a.kind === 'villager').map(a => a.id).sort(), VILLAGERS.map(v => v.id).sort());
+assert.equal(stateIn(w, 'town').actors.filter(a => a.kind === 'monster').length, 0);
 assert.equal(new Set(actorsHere(w).map(a => a.id)).size, actorsHere(w).length);
 assert.deepEqual(Object.keys(w.areas).sort(), Object.keys(AREAS).sort());
 assert.deepEqual(stepWorld(w, IDLE), [], 'standing still, nothing happens');
@@ -54,7 +56,7 @@ try {
     assert.equal(JSON.stringify({ mage: w.mage, areas: w.areas, time: w.time, spells: w.spells }), held, 'nothing moves on the way through, whatever is pressed');
     assert.equal(liveSteps(w), live, 'the steps of a crossing are frozen ones');
     // a save made on the way through arrives just the same
-    const copy = loadSave(saveText(w))!;
+    const copy = must(loadSave(saveText(w)), 'loadSave(saveText(w))');
     assert.deepEqual(stepWorld(copy, { ...IDLE }), [{ type: 'area-changed', from: 'test-a', to: 'test-b' }]);
     assert.deepEqual([copy.mage.area, copy.crossing], ['test-b', 0]);
   }
@@ -76,8 +78,7 @@ try {
 w = newWorld(3);
 play(w, 'walk e 40; rune 1; cast; wait 37; walk s 5; cast; wait 10');
 assert.ok(w.spells.shots.length === 1 && w.mage.state === 'cast');
-const loaded = JSON.parse(JSON.stringify(w));
-assert.deepEqual(loaded, w);
+const loaded = jsonCopy(w);
 const rest = 'wait 40; walk nw 90; rune 3; rune 2; cast; wait 50; rune 1; rune 1; cast; interact';
 assert.deepEqual(play(loaded, rest), play(w, rest));
 assert.deepEqual(loaded, w);

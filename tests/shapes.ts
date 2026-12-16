@@ -9,6 +9,7 @@ import { assetModel } from '../src/engine/assets';
 import { modelFor } from '../src/scenes/hdModels';
 import { loadBakedModels } from '../scripts/models';
 import { depthOf, liesFlat, shapeEntry, shapes } from '../src/scenes/shapes';
+import { must } from '../src/must';
 
 loadBakedModels();
 const PROPS = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'props');
@@ -25,7 +26,7 @@ const tests: Record<string, () => void> = {
   },
   'every prop an area places has a shape entry'() {
     for (const area of Object.values(AREAS)) for (const p of area.props) {
-      for (const sprite of [p.sprite, ...Object.values(p.faces ?? {}).map(f => f!.sprite)]) if (sprite) assert.ok(shapeEntry(sprite), `${area.id}: ${sprite} has no entry in shapes.json`);
+      for (const sprite of [p.sprite, ...Object.values(p.faces ?? {}).map(f => must(f, 'f').sprite)]) if (sprite) assert.ok(shapeEntry(sprite), `${area.id}: ${sprite} has no entry in shapes.json`);
     }
   },
   'every entry names a real sprite and a known shape'() {

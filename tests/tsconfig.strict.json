@@ -1,0 +1,14 @@
+// The index check (`noUncheckedIndexedAccess`, see ../tsconfig.strict.json) for the tests and scripts. As there, the
+// compiler checks every file a listed one imports, so only those that reach none of the 3D stage's files are listed:
+// most of the rest import src/scenes/play.ts. A browser test that reads the dev hooks off `window` needs
+// helpers/window.d.ts, which imports them, so those wait too.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noUncheckedIndexedAccess": true },
+  "include": [
+    "area.ts", "beach.ts", "data.ts", "garden.ts", "groundView.ts", "ink.ts", "iris.ts", "mage.ts", "menuFeel.ts",
+    "monsters.ts", "properties.ts", "requests.ts", "run.ts", "script.ts", "shadows.ts", "spells.ts", "story.ts",
+    "timber.ts", "time.ts", "touch.ts", "villagers.ts", "week.ts", "helpers/json.ts",
+    "../scripts/scriptsync.ts", "../scripts/sim.ts", "../scripts/week.ts"
+  ]
+}

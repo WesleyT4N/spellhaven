@@ -8,6 +8,7 @@ import { REQUESTS } from '../src/game/data/requests';
 import { FIRST_NIGHT, WAVES } from '../src/game/data/waves';
 import { DEFENSE } from '../src/game/defense';
 import { newGame } from '../src/game/world';
+import { must } from '../src/must';
 
 const bot = new Bot(newGame(1));
 const report = playWeek(bot);
@@ -24,7 +25,7 @@ assert.equal(report.tally.downs, 0, 'never knocked out');
 // the requests: a player who does what is asked finishes nearly all of them
 assert.ok(report.done.length >= REQUESTS.length - 1, `requests done: ${report.done.join(', ')}; missed: ${report.missed.join(', ')}`);
 assert.ok(report.spells >= 5, `${report.spells} spells found on the way`);
-assert.ok(report.days[5].gold >= 60, `gold in hand on the last morning of preparing (${report.days[5].gold})`);
+assert.ok(must(report.days[5], 'report.days[5]').gold >= 60, `gold in hand on the last morning of preparing (${must(report.days[5], 'report.days[5]').gold})`);
 
 // the night: it came, he had defenses down, every monster was dealt with and the inn stood with most of its door
 const night = report.night;
@@ -35,11 +36,11 @@ assert.ok(night.placed >= 3, `${night.placed} defenses set`);
 assert.ok(night.killed >= WAVES.reduce((n, r) => n + r.count, 0) - 1, `at most one got away (killed ${night.killed})`);
 assert.equal(night.innMax, DEFENSE.innHp);
 assert.ok(night.innHp >= DEFENSE.innHp * 0.5, `the inn kept most of its door (${night.innHp} of ${night.innMax})`);
-assert.equal(report.days[6].reason, 'defended');
+assert.equal(must(report.days[6], 'report.days[6]').reason, 'defended');
 
 // the first night, on day 4: a small one, won with the door barely touched and something set down for it
 assert.deepEqual(report.nights.map(n => n.day), [4, 7]);
-const first = report.nights[0];
+const first = must(report.nights[0], 'report.nights[0]');
 assert.equal(first.result, 'won');
 assert.equal(first.killed, FIRST_NIGHT.reduce((n, r) => n + r.count, 0), 'nothing got away on the first night either');
 assert.ok(first.placed >= 1, `${first.placed} defenses set for the first night`);

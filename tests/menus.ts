@@ -34,7 +34,12 @@ for (const k of ['pause', 'bag', 'grimoire', 'requests', 'craft'] as const) asse
   const stack = new OverlayStack(), built: MenuId[] = [];
   let sounds = 0;
   const overlay = (): Overlay => ({ update: () => {}, draw: () => {} });
-  const menus = new Menus(stack, Object.fromEntries(ALL.map(id => [id, () => { built.push(id); return overlay(); }])) as Record<MenuId, () => Overlay>, () => { sounds++; });
+  const make = (id: MenuId) => (): Overlay => { built.push(id); return overlay(); };
+  const builders: Record<MenuId, () => Overlay> = {
+    pause: make('pause'), bag: make('bag'), craft: make('craft'), grimoire: make('grimoire'), requests: make('requests'),
+    board: make('board'), store: make('store'), bench: make('bench'), orders: make('orders'),
+  };
+  const menus = new Menus(stack, builders, () => { sounds++; });
   assert.equal(menus.top, null);
   assert.equal(menus.keys(NONE, true), false);
   assert.equal(menus.keys(key('bag'), true), true);

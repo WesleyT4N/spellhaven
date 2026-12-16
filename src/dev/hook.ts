@@ -48,10 +48,11 @@ function play(): PlayScene {
   return s;
 }
 
-export function installDevHook(): void {
+/** `window.spellhaven`: what a script or the browser tests can ask of the game. */
+function makeHook() {
   const controls = (c: Partial<Controls>): Controls => ({ intent: { ...IDLE }, ui: NO_UI, pause: false, bag: false, debug: false, ...c });
   const stepOnce = (intent: Intent): GameEvent[] => play().step(controls({ intent }));
-  const hook = {
+  return {
     /** The live World (plain data: JSON.stringify it to copy it out). */
     get world(): World { return play().world; },
     /** Draw the next frame. With the clock stopped the game draws only after a call that may change the screen; this is one. */
@@ -160,7 +161,11 @@ export function installDevHook(): void {
     /** One step with the mute key pressed. */
     mute(): void { play().step({ intent: { ...IDLE }, ui: NO_UI, pause: false, bag: false, debug: false, mute: true }); },
   };
+}
+export type DevHook = ReturnType<typeof makeHook>;
+
+export function installDevHook(): void {
   // a redraw is asked for by every member but these, which only read
   const reads = ['world', 'touchButtons', 'toasts', 'describe', 'map', 'areaShot', 'overlays', 'notes', 'fx', 'audio'] as const;
-  Object.assign(window, { spellhaven: watched(hook, reads) });
+  Object.assign(window, { spellhaven: watched(makeHook(), reads) });
 }

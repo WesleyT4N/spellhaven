@@ -11,6 +11,7 @@ import { readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { must } from '../src/must';
 
 /** The tests that need a built page and a browser: `npm run test:e2e` runs those. */
 const BROWSER = ['e2e', 'labBrowser', 'editorBrowser'];
@@ -33,7 +34,7 @@ const jobs: Job[] = picked.flatMap(n => n !== 'properties' ? [{ name: n, file: n
 // the long ones start first, so no core sits idle at the end waiting for them
 const SLOW = ['properties', 'furniture'];
 const rank = (j: Job): number => (SLOW.includes(j.file) ? SLOW.indexOf(j.file) : SLOW.length);
-const order = jobs.map((_, i) => i).sort((a, b) => rank(jobs[a]) - rank(jobs[b]) || a - b);
+const order = jobs.map((_, i) => i).sort((a, b) => rank(must(jobs[a], 'a job')) - rank(must(jobs[b], 'a job')) || a - b);
 const names = jobs.map(j => j.name);
 
 interface Result { name: string; code: number; out: string; seconds: number }
@@ -57,15 +58,15 @@ let next = 0, shown = 0;
 /** Prints the finished tests in name order, each as soon as all before it are done. */
 function show(): void {
   for (; shown < names.length && results[shown]; shown++) {
-    const r = results[shown];
+    const r = must(results[shown], 'results[shown]');
     process.stdout.write(r.out.endsWith('\n') || !r.out ? r.out : `${r.out}\n`);
     if (r.code !== 0) console.log(`FAILED ${r.name} (exit code ${r.code})`);
   }
 }
 async function worker(): Promise<void> {
   while (next < order.length) {
-    const i = order[next++];
-    results[i] = await run(jobs[i]);
+    const i = must(order[next++], 'a place in the order');
+    results[i] = await run(must(jobs[i], 'the job at that place'));
     show();
   }
 }

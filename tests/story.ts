@@ -4,7 +4,7 @@ import { play } from '../src/dev/script';
 import { describe } from '../src/dev/ascii';
 import { WALKER_FEET } from '../src/game/actors';
 import { canStand, TILE } from '../src/game/area';
-import { AREAS } from '../src/game/areas';
+import { AREAS, areaOf } from '../src/game/areas';
 import { RUNES } from '../src/game/data/runes';
 import { ARRIVE_MINUTES, beatRow, CARDS, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, PATHS, TOWN_NAMES } from '../src/game/data/story';
 import { villagerRow } from '../src/game/data/villagers';
@@ -15,9 +15,11 @@ import { loadSave, saveText } from '../src/game/save';
 import { fill, withTown } from '../src/game/script';
 import { cleanName, inIntro, LEAD, leading, objective, townName, wayTo } from '../src/game/story';
 import { HOME_AREA } from '../src/game/time';
-import { newGame, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { newGame, newWorld, stepWorld, WORLD_VERSION, type World, stateIn } from '../src/game/world';
+import { must } from '../src/must';
+import { obj, parseObj } from './helpers/json';
 
-const actor = (w: World, id: string) => w.areas.town.actors.find(a => a.id === id)!;
+const actor = (w: World, id: string) => must(stateIn(w, 'town').actors.find(a => a.id === id), "stateIn(w, 'town').actors.find(a => a.id === id)");
 const beats = (events: GameEvent[]): string[] => eventsOf(events, 'story-beat').map(e => e.beat);
 const talks = (events: GameEvent[]): string[] => eventsOf(events, 'talk').map(e => e.villager);
 /** Stand just below a villager's day spot, facing them. */
@@ -38,7 +40,7 @@ const talkTo = (id: string): string => `${SPOT[id]}; face n; interact; wait 1`;
     else if (b.aim) {
       const aim = b.aim;
       assert.ok(AREAS[aim.area], `${b.id} points at an area that exists`);
-      if (aim.prop) assert.ok(AREAS[aim.area].props.some(p => p.id === aim.prop), `${b.id} points at a prop that exists`);
+      if (aim.prop) assert.ok(areaOf(aim.area).props.some(p => p.id === aim.prop), `${b.id} points at a prop that exists`);
     }
   }
   for (const day of Object.keys(DAYS)) assert.ok(Number(day) >= 2 && Number(day) <= 7, 'the later beats belong to days 2 to 7');
@@ -50,19 +52,19 @@ const talkTo = (id: string): string => `${SPOT[id]}; face n; interact; wait 1`;
 
 // the paths villagers lead along: every leg is clear all the way, and each joins its villager's own route
 for (const [id, path] of Object.entries(PATHS)) {
-  const row = villagerRow(path.villager)!, feet = { halfW: 9, halfD: 4 };
+  const row = must(villagerRow(path.villager), 'villagerRow(path.villager)'), feet = { halfW: 9, halfD: 4 };
   for (let i = 1; i < path.points.length; i++) {
-    const a = path.points[i - 1], b = path.points[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
+    const a = must(path.points[i - 1], 'path.points[i - 1]'), b = must(path.points[i], 'path.points[i]'), n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
     for (let k = 0; k <= n; k++) {
       const x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n;
-      assert.ok(canStand(AREAS[row.area], x, y, feet), `${id}: leg ${i} is blocked at tile ${(x / TILE).toFixed(1)}, ${(y / TILE).toFixed(1)}`);
+      assert.ok(canStand(areaOf(row.area), x, y, feet), `${id}: leg ${i} is blocked at tile ${(x / TILE).toFixed(1)}, ${(y / TILE).toFixed(1)}`);
       // and the mage, who is wider, can walk beside it
-      assert.ok(canStand(AREAS[row.area], x, y, WALKER_FEET), `${id}: leg ${i} is too narrow for the mage at tile ${(x / TILE).toFixed(1)}, ${(y / TILE).toFixed(1)}`);
+      assert.ok(canStand(areaOf(row.area), x, y, WALKER_FEET), `${id}: leg ${i} is too narrow for the mage at tile ${(x / TILE).toFixed(1)}, ${(y / TILE).toFixed(1)}`);
     }
   }
 }
-assert.deepEqual(PATHS.welcome.points.at(-1), villagerRow('maren')!.route[0], 'Maren ends her walk on her day spot');
-assert.deepEqual(PATHS.lane.points[0], villagerRow('wick')!.route[0], 'Wick starts and ends his on his');
+assert.deepEqual(must(PATHS.welcome, 'PATHS.welcome').points.at(-1), must(villagerRow('maren'), "villagerRow('maren')").route[0], 'Maren ends her walk on her day spot');
+assert.deepEqual(must(PATHS.lane, 'PATHS.lane').points[0], must(villagerRow('wick'), "villagerRow('wick')").route[0], 'Wick starts and ends his on his');
 
 // names: letters and a few marks, a capital first, a sensible length
 assert.equal(cleanName('  willow  mere '), 'Willow mere');
@@ -82,7 +84,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   const events = play(w, `${talkTo('maren')}; ${talkTo('fen')}; name Nowhere; wait 5`);
   assert.deepEqual(beats(events), []);
   assert.ok(!events.some(e => e.type === 'town-named'));
-  assert.equal(eventsOf(events, 'talk')[0].line, villagerRow('maren')!.talk.hello);
+  assert.equal(must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, must(villagerRow('maren'), "villagerRow('maren')").talk.hello);
   assert.equal(w.story.beat, '');
 }
 
@@ -94,9 +96,9 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.deepEqual([w.time.day, w.time.minutes, w.mage.area, w.mage.dir], [1, ARRIVE_MINUTES, 'town', 'north']);
   assert.ok(RUNES.every(r => runeKnown(w, r)) && runeSlots(w) === 1, 'he arrives with all four runes and one slot');
   assert.ok(leading(w, 'maren') && !leading(w, 'wick'));
-  assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [PATHS.welcome.points[0].x, PATHS.welcome.points[0].y], 'Maren waits on the south road');
-  assert.equal(objective(w)!.goal, beatRow('arrive')!.goal);
-  assert.equal(objective(w)!.spots[0].villager, 'maren');
+  assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [must(must(PATHS.welcome, 'PATHS.welcome').points[0], 'PATHS.welcome.points[0]').x, must(must(PATHS.welcome, 'PATHS.welcome').points[0], 'PATHS.welcome.points[0]').y], 'Maren waits on the south road');
+  assert.equal(must(objective(w), 'objective(w)').goal, must(beatRow('arrive'), "beatRow('arrive')").goal);
+  assert.equal(must(must(objective(w), 'objective(w)').spots[0], 'objective(w).spots[0]').villager, 'maren');
 
   // he walks in by himself: the keys are not read until he has
   const y0 = w.mage.y;
@@ -115,19 +117,19 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   // Maren welcomes him and the story waits for a name
   events = play(w, 'tp 24.2 24.1; face n; interact; wait 1');
   assert.deepEqual(talks(events), ['maren']);
-  assert.deepEqual([eventsOf(events, 'talk')[0].line, eventsOf(events, 'talk')[0].more], [LINES.welcome[0], [LINES.welcome[1]]]);
+  assert.deepEqual([must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").more], [LINES.welcome[0], [LINES.welcome[1]]]);
   assert.deepEqual(beats(events), ['name']);
-  assert.ok(w.villagers.byId.maren.met, 'that was the two of them meeting');
-  assert.equal(objective(w)!.goal, 'Name the town');
+  assert.ok(must(w.villagers.byId.maren, 'w.villagers.byId.maren').met, 'that was the two of them meeting');
+  assert.equal(must(objective(w), 'objective(w)').goal, 'Name the town');
   // talking to her again changes nothing, and she does not walk off yet
   play(w, 'wait 60');
-  assert.equal(actor(w, 'maren').y, PATHS.welcome.points[0].y);
+  assert.equal(actor(w, 'maren').y, must(must(PATHS.welcome, 'PATHS.welcome').points[0], 'PATHS.welcome.points[0]').y);
 
   // naming it sends her off to the square
   events = play(w, 'name willowmere');
   assert.deepEqual(eventsOf(events, 'town-named').map(e => e.name), ['Willowmere']);
   assert.equal(townName(w), 'Willowmere');
-  assert.equal(eventsOf(events, 'talk')[0].line, withTown(LINES.named[0], 'Willowmere'));
+  assert.equal(must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, withTown(must(LINES.named[0], 'LINES.named[0]'), 'Willowmere'));
   assert.deepEqual(beats(events), ['follow-maren']);
   events = play(w, 'name Other');
   assert.equal(townName(w), 'Willowmere', 'the town is named once');
@@ -147,37 +149,37 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   // following her to the square: she says her piece and goes back to her day
   events = play(w, 'walk n 200; walk w 70; walk n 110; wait 200');
   assert.deepEqual(beats(events), ['meet']);
-  assert.ok(eventsOf(events, 'talk').some(e => e.villager === 'maren' && e.line === withTown(LINES.square[0], 'Willowmere')));
+  assert.ok(eventsOf(events, 'talk').some(e => e.villager === 'maren' && e.line === withTown(must(LINES.square[0], 'LINES.square[0]'), 'Willowmere')));
   assert.ok(!leading(w, 'maren'));
-  assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [villagerRow('maren')!.route[0].x, villagerRow('maren')!.route[0].y]);
-  let o = objective(w)!;
-  assert.equal(o.goal, fill(beatRow('meet')!.goal, { n: 1, of: 5 }));
+  assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [must(must(villagerRow('maren'), "villagerRow('maren')").route[0], "villagerRow('maren').route[0]").x, must(must(villagerRow('maren'), "villagerRow('maren')").route[0], "villagerRow('maren').route[0]").y]);
+  let o = must(objective(w), 'objective(w)');
+  assert.equal(o.goal, fill(must(beatRow('meet'), "beatRow('meet')").goal, { n: 1, of: 5 }));
   assert.deepEqual(o.spots.map(s => s.villager).sort(), ['fen', 'isolde', 'tobin', 'wick']);
 
   // meeting the rest, Wick last
   events = play(w, ['fen', 'isolde', 'tobin'].map(talkTo).join('; '));
-  assert.equal(objective(w)!.goal, fill(beatRow('meet')!.goal, { n: 4, of: 5 }));
+  assert.equal(must(objective(w), 'objective(w)').goal, fill(must(beatRow('meet'), "beatRow('meet')").goal, { n: 4, of: 5 }));
   events = play(w, talkTo('wick'));
   assert.deepEqual(beats(events), ['lantern']);
-  assert.deepEqual([objective(w)!.goal, objective(w)!.spots[0].villager], [LANTERN_GOALS.ask, 'wick']);
+  assert.deepEqual([must(objective(w), 'objective(w)').goal, must(must(objective(w), 'objective(w)').spots[0], 'objective(w).spots[0]').villager], [LANTERN_GOALS.ask, 'wick']);
   // he asks for the lantern; lighting it is the first spell
   play(w, talkTo('wick'));
-  o = objective(w)!;
-  assert.deepEqual([o.goal, o.hint, o.spots.length], [beatRow('lantern')!.goal, beatRow('lantern')!.hint, 1]);
+  o = must(objective(w), 'objective(w)');
+  assert.deepEqual([o.goal, o.hint, o.spots.length], [must(beatRow('lantern'), "beatRow('lantern')").goal, must(beatRow('lantern'), "beatRow('lantern')").hint, 1]);
   events = play(w, 'tp 19 16.4; face n; rune 1; cast; wait 90');
   assert.ok(events.some(e => e.type === 'request-done' && e.request === 'wick-lantern'));
-  assert.equal(objective(w)!.goal, LANTERN_GOALS.told);
+  assert.equal(must(objective(w), 'objective(w)').goal, LANTERN_GOALS.told);
   assert.equal(w.story.beat, 'lantern');
 
   // his thanks runs on into showing the way, and he sets off down the lane
   events = play(w, talkTo('wick'));
-  const thanks = eventsOf(events, 'talk')[0];
+  const thanks = must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]");
   assert.deepEqual([thanks.about, thanks.more], ['thanks', LINES.wickLeads]);
   assert.deepEqual(beats(events), ['follow-wick']);
   assert.ok(leading(w, 'wick'));
   // the mage keeps up along the lane
   events = [];
-  for (const p of PATHS.lane.points.slice(1)) {
+  for (const p of must(PATHS.lane, 'PATHS.lane').points.slice(1)) {
     for (let n = 0; n < 900 && Math.hypot(actor(w, 'wick').x - p.x, actor(w, 'wick').y - p.y) > 1; n++) {
       const wick = actor(w, 'wick'), dx = wick.x - w.mage.x, dy = wick.y + 30 - w.mage.y;
       events.push(...stepWorld(w, { ...IDLE, x: Math.abs(dx) > 6 ? Math.sign(dx) : 0, y: Math.abs(dy) > 6 ? Math.sign(dy) : 0 }));
@@ -187,22 +189,22 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.deepEqual(beats(events), ['tower'], `Wick reached the end of the lane with the mage: ${describe(w)}`);
   assert.ok(eventsOf(events, 'talk').some(e => e.villager === 'wick' && e.line === LINES.lane[0]));
   // the way to the tower is the lane's end here, and the tower's door on the hill
-  const way = wayTo(w, objective(w)!.spots[0])!;
+  const way = must(wayTo(w, must(must(objective(w), 'objective(w)').spots[0], 'objective(w).spots[0]')), 'wayTo(w, objective(w).spots[0])');
   assert.ok(way.exit && way.x < 20, 'the marker is on the way out to the hill');
   // Wick walks home by himself
   play(w, 'wait 1500');
   assert.ok(!leading(w, 'wick'));
-  assert.deepEqual([actor(w, 'wick').x, actor(w, 'wick').y], [villagerRow('wick')!.route[0].x, villagerRow('wick')!.route[0].y]);
+  assert.deepEqual([actor(w, 'wick').x, actor(w, 'wick').y], [must(must(villagerRow('wick'), "villagerRow('wick')").route[0], "villagerRow('wick').route[0]").x, must(must(villagerRow('wick'), "villagerRow('wick')").route[0], "villagerRow('wick').route[0]").y]);
 
   // up to the tower and in: the card, and the bed is the last thing asked
   events = play(w, 'area hill');
-  const door = wayTo(w, objective(w)!.spots[0])!;
+  const door = must(wayTo(w, must(must(objective(w), 'objective(w)').spots[0], 'objective(w).spots[0]')), 'wayTo(w, objective(w).spots[0])');
   assert.ok(door.exit && Math.abs(door.x - 16 * TILE) < 12, 'on the hill the marker is on the tower\'s door');
   events = play(w, 'area tower; wait 1');
   assert.deepEqual(beats(events), ['home']);
   assert.deepEqual(eventsOf(events, 'story-card').map(e => e.card), ['home']);
-  assert.equal(objective(w)!.goal, beatRow('home')!.goal);
-  assert.ok(wayTo(w, objective(w)!.spots[0]) && !wayTo(w, objective(w)!.spots[0])!.exit);
+  assert.equal(must(objective(w), 'objective(w)').goal, must(beatRow('home'), "beatRow('home')").goal);
+  assert.ok(wayTo(w, must(must(objective(w), 'objective(w)').spots[0], 'objective(w).spots[0]')) && !must(wayTo(w, must(must(objective(w), 'objective(w)').spots[0], 'objective(w).spots[0]')), 'wayTo(w, objective(w).spots[0])').exit);
 
   // a save in the middle of the story reads back the same
   assert.deepEqual(loadSave(saveText(w)), w);
@@ -227,11 +229,11 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   play(w, 'wait 90; area tower; tp 6.3 5.9; face e; sleep; wait 2');
   assert.deepEqual([w.time.day, w.mage.area, inIntro(w), w.story.named, townName(w)], [2, HOME_AREA, false, true, DEFAULT_TOWN]);
   assert.ok(!leading(w, 'maren'));
-  assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [villagerRow('maren')!.route[0].x, villagerRow('maren')!.route[0].y]);
+  assert.deepEqual([actor(w, 'maren').x, actor(w, 'maren').y], [must(must(villagerRow('maren'), "villagerRow('maren')").route[0], "villagerRow('maren').route[0]").x, must(must(villagerRow('maren'), "villagerRow('maren')").route[0], "villagerRow('maren').route[0]").y]);
   assert.equal(w.story.beat, 'board');
   // Maren is met like anyone else now
   const events = play(w, `area town; ${talkTo('maren')}`);
-  assert.equal(eventsOf(events, 'talk')[0].line, villagerRow('maren')!.talk.hello);
+  assert.equal(must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, must(villagerRow('maren'), "villagerRow('maren')").talk.hello);
 }
 
 // going on ahead of Wick: the tower is asked for at once, and he goes home
@@ -245,7 +247,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.deepEqual(beats(events), ['tower']);
   play(w, 'area town; wait 2');
   assert.ok(!leading(w, 'wick'));
-  assert.deepEqual([actor(w, 'wick').x, actor(w, 'wick').y], [villagerRow('wick')!.route[0].x, villagerRow('wick')!.route[0].y]);
+  assert.deepEqual([actor(w, 'wick').x, actor(w, 'wick').y], [must(must(villagerRow('wick'), "villagerRow('wick')").route[0], "villagerRow('wick').route[0]").x, must(must(villagerRow('wick'), "villagerRow('wick')").route[0], "villagerRow('wick').route[0]").y]);
 }
 
 // --- the days after ---------------------------------------------------------------------------------------------
@@ -257,9 +259,9 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.deepEqual([w.time.day, w.story.beat], [3, 'fen-warning']);
   assert.ok(events.some(e => e.type === 'defenses-unlocked'));
   events = play(w, `area town; ${talkTo('fen')}`);
-  assert.deepEqual([eventsOf(events, 'talk')[0].line, eventsOf(events, 'talk')[0].more], [withTown(LINES.fenWarning[0], DEFAULT_TOWN), LINES.fenWarning.slice(1).map(l => withTown(l, DEFAULT_TOWN))], 'he gives his warning, with the town named wherever the script names it');
-  assert.deepEqual([beats(events), objective(w)!.goal], [['forest'], beatRow('forest')!.goal]);
-  assert.ok(wayTo(w, objective(w)!.spots[0])!.x > 47 * TILE, 'the marker is on the east road out of town');
+  assert.deepEqual([must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").more], [withTown(must(LINES.fenWarning[0], 'LINES.fenWarning[0]'), DEFAULT_TOWN), LINES.fenWarning.slice(1).map(l => withTown(l, DEFAULT_TOWN))], 'he gives his warning, with the town named wherever the script names it');
+  assert.deepEqual([beats(events), must(objective(w), 'objective(w)').goal], [['forest'], must(beatRow('forest'), "beatRow('forest')").goal]);
+  assert.ok(must(wayTo(w, must(must(objective(w), 'objective(w)').spots[0], 'objective(w).spots[0]')), 'wayTo(w, objective(w).spots[0])').x > 47 * TILE, 'the marker is on the east road out of town');
   events = play(w, 'area forest; wait 1');
   assert.deepEqual(beats(events), ['gather']);
   events = play(w, 'tp 7 10.6; face n; interact; wait 1');
@@ -272,7 +274,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.deepEqual(eventsOf(events, 'night-omen').map(e => [e.omen, e.night]), [['morning', 1]]);
   events = play(w, 'area town; tp 30 14.2; face e; hold trap; cast; wait 1');
   assert.ok(events.some(e => e.type === 'defense-placed'), describe(w));
-  assert.deepEqual([beats(events), objective(w)!.goal], [['ready'], beatRow('ready')!.goal]);
+  assert.deepEqual([beats(events), must(objective(w), 'objective(w)').goal], [['ready'], must(beatRow('ready'), "beatRow('ready')").goal]);
   assert.deepEqual(eventsOf(events, 'night-omen').map(e => e.omen), ['scout'], 'the scout is seen the first time he is in town');
   // day 5: the bench (and brewing after it); a beat left undone is dropped with its day
   events = play(w, 'day 1; wait 1');
@@ -289,7 +291,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.ok(events.some(e => e.type === 'defense-placed'), describe(w));
   assert.deepEqual(beats(events), ['']);
   events = play(w, 'day 1; wait 1');
-  assert.deepEqual([beats(events), objective(w)!.goal], [['ready'], beatRow('ready')!.goal]);
+  assert.deepEqual([beats(events), must(objective(w), 'objective(w)').goal], [['ready'], must(beatRow('ready'), "beatRow('ready')").goal]);
   assert.deepEqual(eventsOf(events, 'night-omen').map(e => [e.omen, e.night]), [['morning', 2]]);
   events = play(w, 'clock 20:59; wait 70');
   assert.ok(events.some(e => e.type === 'night-started'));
@@ -311,11 +313,11 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
 
 // a save from before the story is a plain world: named, unguided, and it keeps the earth rune it had
 {
-  const old = JSON.parse(saveText(newWorld(2)));
-  delete old.world.story;
-  old.world.progress.unlocks = [];
-  old.world.version = old.version = 7;
-  const w = loadSave(JSON.stringify(old))!;
+  const old = parseObj(saveText(newWorld(2))), world = obj(old, 'world');
+  delete world.story;
+  obj(world, 'progress').unlocks = [];
+  world.version = old.version = 7;
+  const w = must(loadSave(JSON.stringify(old)), 'loadSave(JSON.stringify(old))');
   assert.ok(w, 'a version 7 save still loads');
   assert.equal(w.version, WORLD_VERSION);
   assert.ok(!w.story.guided && w.story.named && runeSlots(w) === 2, 'and keeps the two slots it always had');

@@ -78,7 +78,8 @@ export class BagOverlay implements Overlay {
   }
   private gridBox(): Rect { const b = this.box(); return { x: b.x + PAD, y: b.y + 30, w: GRID_W + PAD * 2, h: GRID_H + PAD * 2 }; }
   private sideBox(): Rect { const g = this.gridBox(); return { x: g.x + g.w + 6, y: g.y, w: SIDE_W, h: g.h }; }
-  private slot(i: number): Rect {
+  /** The box of the bag's slot `i`, on the screen. */
+  slot(i: number): Rect {
     const g = this.gridBox();
     return { x: g.x + PAD + (i % BAG_COLS) * (SLOT + GAP), y: g.y + PAD + Math.floor(i / BAG_COLS) * (SLOT + GAP), w: SLOT, h: SLOT };
   }

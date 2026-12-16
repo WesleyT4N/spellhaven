@@ -1,15 +1,16 @@
 // Areas: the town's tiles all have art, and standing, blocking, moving and exits work on any area.
 import assert from 'node:assert/strict';
 import { newActor, WALKER_FEET } from '../src/game/actors';
-import { actorAt, areaH, blocksShot, canStand, cornerAt, exitAt, moveActor, newArea, paint, patch, propAt, stroke, TILE, type Area, type Terrain } from '../src/game/area';
-import { AREAS } from '../src/game/areas';
+import { actorAt, areaH, blocksShot, canStand, cornerAt, exitAt, moveActor, newArea, paint, patch, propAt, stroke, TERRAINS, TILE, type Area } from '../src/game/area';
+import { AREAS, areaOf } from '../src/game/areas';
 import { decalAt, FILLS, groundLayers, stonesAt, tileCorners } from '../src/game/ground';
 import { hill, TOWER_DOOR } from '../src/game/areas/hill';
 import { DOORS, town } from '../src/game/areas/town';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { eventsOf } from '../src/game/events';
-import { newWorld } from '../src/game/world';
+import { newWorld, stateIn } from '../src/game/world';
 import { play } from '../src/dev/script';
+import { must } from '../src/must';
 
 // Every tile of every area has pictures to draw, and each names a sheet and a cell the art has.
 for (const area of Object.values(AREAS)) {
@@ -18,7 +19,8 @@ for (const area of Object.values(AREAS)) {
     assert.ok(layers.length >= 1, `${area.id} tile ${tx},${ty} has something to draw`);
     for (const l of layers) {
       const fill = /^tiles\/(\w+)-fill\.png$/.exec(l.sheet);
-      if (fill) assert.ok(l.sy === 0 && l.sx / TILE < FILLS[fill[1] as Terrain], `${area.id} tile ${tx},${ty}: ${l.sheet} has no tile ${l.sx / TILE}`);
+      const terrain = fill && TERRAINS.find(t => t === fill[1]);
+      if (fill) assert.ok(terrain && l.sy === 0 && l.sx / TILE < FILLS[terrain], `${area.id} tile ${tx},${ty}: ${l.sheet} has no tile ${l.sx / TILE}`);
       else assert.ok(/^tiles\/\w+(-over)?\.png$/.test(l.sheet) && l.sx < 4 * TILE && l.sy < 4 * TILE, `${area.id} tile ${tx},${ty}: ${l.sheet}`);
     }
     // only sand, dirt, cobble and water have a cut-out sheet to lay over another terrain
@@ -35,8 +37,8 @@ for (const area of Object.values(AREAS)) {
   for (const s of area.spawns) assert.ok(canStand(area, s.x, s.y, WALKER_FEET), `spawn ${s.id} is standable`);
   for (const e of area.exits) {
     assert.ok(AREAS[e.to], `exit ${e.id} leads to an area that exists`);
-    assert.ok(canStand(AREAS[e.to], e.at.x, e.at.y, WALKER_FEET), `exit ${e.id} arrives somewhere standable`);
-    assert.equal(exitAt(AREAS[e.to], e.at.x, e.at.y), null, `exit ${e.id} does not arrive on another exit`);
+    assert.ok(canStand(areaOf(e.to), e.at.x, e.at.y, WALKER_FEET), `exit ${e.id} arrives somewhere standable`);
+    assert.equal(exitAt(areaOf(e.to), e.at.x, e.at.y), null, `exit ${e.id} does not arrive on another exit`);
   }
 }
 
@@ -45,7 +47,7 @@ assert.ok(!canStand(town, 38 * TILE, 22 * TILE, WALKER_FEET), 'the pond is not w
 assert.ok(!canStand(town, -5, 100, WALKER_FEET) && !canStand(town, 100, areaH(town) + 5, WALKER_FEET), 'the map edge blocks');
 assert.ok(blocksShot(town, -1, 50) && !blocksShot(town, 38 * TILE, 22 * TILE), 'the edge stops a shot, water does not');
 for (const v of VILLAGERS) for (const spot of v.route) {
-  assert.ok(canStand(AREAS[v.area], spot.x, spot.y, WALKER_FEET), `${v.id} can stand at every point of their route`);
+  assert.ok(canStand(areaOf(v.area), spot.x, spot.y, WALKER_FEET), `${v.id} can stand at every point of their route`);
 }
 
 // a small made-up area: actors block each other, the dead do not, and movement slides
@@ -74,7 +76,7 @@ assert.equal(exitAt(yard, 70, 300), null);
 
 // every exit has a way back: the area it leads to has an exit that returns
 for (const area of Object.values(AREAS)) for (const e of area.exits) {
-  assert.ok(AREAS[e.to].exits.some(back => back.to === area.id), `${area.id} can be reached again from ${e.to}`);
+  assert.ok(areaOf(e.to).exits.some(back => back.to === area.id), `${area.id} can be reached again from ${e.to}`);
 }
 
 /** Every spot (on an 8px grid) a walker can get to from the area's start, as "x,y" keys. */
@@ -83,8 +85,8 @@ function reachable(area: Area): Set<string> {
   const first = { x: snap(area.start.x), y: snap(area.start.y) };
   const seen = new Set([key(first.x, first.y)]), todo = [first];
   while (todo.length) {
-    const p = todo.pop()!;
-    for (const [dx, dy] of [[8, 0], [-8, 0], [0, 8], [0, -8]]) {
+    const p = must(todo.pop(), 'todo.pop()');
+    for (const [dx, dy] of [[8, 0], [-8, 0], [0, 8], [0, -8]] as const) {
       const q = { x: p.x + dx, y: p.y + dy };
       if (seen.has(key(q.x, q.y)) || !canStand(area, q.x, q.y, WALKER_FEET)) continue;
       seen.add(key(q.x, q.y)); todo.push(q);
@@ -114,13 +116,13 @@ for (const area of Object.values(AREAS)) {
 
 // the buildings: each is far bigger than the people who use it, blocks the ground under its walls, and leaves the
 // spot at its door free with the wall right behind it
-const building = (area: Area, id: string) => area.props.find(p => p.id === id)!;
+const building = (area: Area, id: string) => must(area.props.find(p => p.id === id), 'area.props.find(p => p.id === id)');
 for (const [id, door] of Object.entries({ inn: DOORS.inn, cottage: DOORS.cottage, smithy: DOORS.smithy, farmhouse: DOORS.farmhouse })) {
   const b = building(town, id);
   assert.ok(b.w >= 5 * TILE && b.h >= 4.5 * TILE, `${id} is at least five tiles wide and four and a half tall`);
   assert.ok(canStand(town, door.x, door.y, WALKER_FEET), `${id}: the door spot is free`);
   assert.equal(propAt(town, door.x, door.y - 12), b, `${id}: its wall is right behind the door spot`);
-  assert.ok(Math.abs(door.x - b.x) < b.solid!.halfW, `${id}: the door is in its front wall`);
+  assert.ok(Math.abs(door.x - b.x) < must(b.solid, 'b.solid').halfW, `${id}: the door is in its front wall`);
 }
 assert.ok(canStand(town, DOORS.anvil.x, DOORS.anvil.y, WALKER_FEET), 'there is room to stand at the anvil');
 
@@ -135,7 +137,7 @@ assert.ok(canStand(hill, TOWER_DOOR.x, TOWER_DOOR.y, WALKER_FEET) && propAt(hill
   let events = play(w, 'tp 3 9; walk w 100');
   assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'town', to: 'hill' }]);
   assert.ok(w.mage.area === 'hill' && w.mage.dir === 'west' && exitAt(hill, w.mage.x, w.mage.y) === null);
-  assert.equal(w.areas.hill.actors.length, 0, 'nobody lives or spawns on the hill');
+  assert.equal(stateIn(w, 'hill').actors.length, 0, 'nobody lives or spawns on the hill');
   w.mage.x = TOWER_DOOR.x; w.mage.y = TOWER_DOOR.y;
   events = play(w, 'face n; interact');
   assert.deepEqual(events, [{ type: 'interact', target: { kind: 'prop', id: 'tower' }, use: 'tower-door' }]);
@@ -157,14 +159,14 @@ assert.ok(!town.props.some(p => p.id.startsWith('sign-') && p.sprite !== 'props/
 // Ground: how a tile's pictures are picked from its corners (ground.ts), and the tools that lay roads (area.ts)
 {
   const g = newArea('ground', 8, 8);
-  assert.match(groundLayers(g, 0, 0)[0].sheet, /grass-fill/, 'plain grass is a grass fill tile');
+  assert.match(must(groundLayers(g, 0, 0)[0], 'groundLayers(g, 0, 0)[0]').sheet, /grass-fill/, 'plain grass is a grass fill tile');
   paint(g, 'dirt', 2, 2, 4, 4);
   assert.deepEqual(groundLayers(g, 1, 1), [{ sheet: 'tiles/dirt.png', sx: 0, sy: 2 * TILE }], 'dirt at the SE corner only is tile 8');
-  assert.match(groundLayers(g, 2, 2)[0].sheet, /dirt-fill/, 'all four corners dirt is a dirt fill tile');
+  assert.match(must(groundLayers(g, 2, 2)[0], 'groundLayers(g, 2, 2)[0]').sheet, /dirt-fill/, 'all four corners dirt is a dirt fill tile');
   paint(g, 'cobble', 4, 2, 6, 4);
   // tile 3,2: dirt on its west corners, cobble on its east: dirt all over underneath, the cobbles' east half laid on top
   assert.deepEqual(groundLayers(g, 3, 2).map(l => l.sheet), ['tiles/dirt-fill.png', 'tiles/cobble-over.png']);
-  assert.deepEqual([groundLayers(g, 3, 2)[1].sx, groundLayers(g, 3, 2)[1].sy], [2 * TILE, 2 * TILE], 'NE and SE is tile 10');
+  assert.deepEqual([must(groundLayers(g, 3, 2)[1], 'groundLayers(g, 3, 2)[1]').sx, must(groundLayers(g, 3, 2)[1], 'groundLayers(g, 3, 2)[1]').sy], [2 * TILE, 2 * TILE], 'NE and SE is tile 10');
   // tile 3,1: grass on top, dirt SW, cobble SE: dirt blended with grass over both south corners, then the cobble corner
   assert.deepEqual(groundLayers(g, 3, 1), [{ sheet: 'tiles/dirt.png', sx: 0, sy: 3 * TILE }, { sheet: 'tiles/cobble-over.png', sx: 0, sy: 2 * TILE }]);
   assert.deepEqual(groundLayers(g, 3, 2), groundLayers(g, 3, 2), 'the same tile is always drawn the same way');
@@ -189,7 +191,7 @@ assert.ok(!town.props.some(p => p.id.startsWith('sign-') && p.sprite !== 'props/
   const dirt = (x: number, y: number): boolean => x >= 0 && y >= 0 && x <= 30 && y <= 20 && cornerAt(r, x, y) === 'dirt';
   const seen = new Set<string>(), todo: Array<[number, number]> = [[0, 3]];
   while (todo.length) {
-    const [x, y] = todo.pop()!;
+    const [x, y] = must(todo.pop(), 'todo.pop()');
     if (seen.has(`${x},${y}`) || !dirt(x, y)) continue;
     seen.add(`${x},${y}`);
     todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
