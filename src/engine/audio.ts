@@ -122,14 +122,16 @@ export function playSound(path: string, o: SoundOptions = {}): void {
   const buffer = buffers.get(path);
   // a context the browser has not let run yet would hold the sound and play it late, with every other one held
   if (!ctx || !sfxBus || !buffer || ctx.state !== 'running') { record('sfx', path, false); return; }
+  // turned all the way down, a sound is not started at all
+  if (muted || volume.master <= 0 || volume.sfx <= 0) { record('sfx', path, false); return; }
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.playbackRate.value = o.rate ?? 1;
   // one volume knob for each loudness asked for, kept: making and wiring a new one for every sound is work the
   // browser does on its main thread, and on a phone a burst of sounds then holds up the picture
-  const volume = o.volume ?? 1;
-  let gain = knobs.get(volume);
-  if (!gain) { gain = ctx.createGain(); gain.gain.value = volume; gain.connect(sfxBus); knobs.set(volume, gain); }
+  const loud = o.volume ?? 1;
+  let gain = knobs.get(loud);
+  if (!gain) { gain = ctx.createGain(); gain.gain.value = loud; gain.connect(sfxBus); knobs.set(loud, gain); }
   source.connect(gain);
   source.start();
   record('sfx', path, ctx.state === 'running');

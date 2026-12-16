@@ -4,6 +4,7 @@
 // keys come from settings.ts, which the options menu changes.
 import { moveAxis, pointerDropped, pointerHeld, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
 import type { Intent } from '../game/intent';
+import { devSeam } from './devSeam';
 import { tapTarget } from './layout';
 import { actionOf, keysFor, SLOT_KEYS, slotKeyFree, type ActionId } from './settings';
 import { notePush, touchStep, type TouchButtonId } from './touch';
@@ -95,7 +96,7 @@ export function readControls(state: TouchState = { use: false, clear: false }): 
     intent: {
       x: axis.x, y: axis.y,
       cast: pressed('cast') || (on.has('cast') && !state.use),
-      dodge: pressed('dodge') || on.has('dodge'),
+      dodge: pressed('dodge') || on.has('dodge') || devSeam.autoDash === true,
       lock: pressed('lock') || on.has('lock'),
       rune: firstPressed(RUNE_ACTIONS) ?? (rune < 0 ? slot : rune),
       interact: pressed('interact') || (on.has('cast') && state.use),
