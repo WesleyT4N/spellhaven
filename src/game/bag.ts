@@ -16,7 +16,7 @@ import type { Intent } from './intent';
 import { grant } from './progress';
 import { rand } from './rng';
 import { gatherBonus } from './upgrades';
-import type { World } from './world';
+import { stateIn, type World } from './world';
 
 export interface BagState {
   /** Count by item id (data/items.ts). An item with none left has no key. */
@@ -66,14 +66,16 @@ const PICKED = 'pickedDay';
 /** Can this gathering spot be picked today? False for a prop that is not a gathering spot. */
 export function ripe(world: World, area: string, prop: Prop): boolean {
   if (!prop.plant) return false;
-  const picked = world.areas[area].props[prop.id]?.[PICKED];
+  const picked = stateIn(world, area).props[prop.id]?.[PICKED];
   return picked === undefined || world.time.day >= picked + plantRow(prop.plant).regrowDays;
 }
 
 /** The day a picked spot can be picked again, or null if it is ripe now (or is not a gathering spot). */
 export function ripeOn(world: World, area: string, prop: Prop): number | null {
-  if (!prop.plant || ripe(world, area, prop)) return null;
-  return world.areas[area].props[prop.id][PICKED] + plantRow(prop.plant).regrowDays;
+  if (!prop.plant) return null;
+  const picked = stateIn(world, area).props[prop.id]?.[PICKED];
+  if (picked === undefined || ripe(world, area, prop)) return null;
+  return picked + plantRow(prop.plant).regrowDays;
 }
 
 /** Called once per step by stepWorld, after stepInteract: picks the spot the interact key reached, if it is ripe. */
@@ -91,7 +93,7 @@ export function stepBag(world: World, _intent: Intent, events: GameEvent[]): voi
     if (!prop?.plant || !ripe(world, here, prop)) continue;
     const row = plantRow(prop.plant);
     const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1)) + gatherBonus(world);
-    world.areas[here].props[prop.id] = { ...world.areas[here].props[prop.id], [PICKED]: world.time.day };
+    stateIn(world, here).props[prop.id] = { ...stateIn(world, here).props[prop.id], [PICKED]: world.time.day };
     grant(world, events, { items: [{ item: row.item, count }] });
     if (here !== HOME) bag.trip[row.item] = (bag.trip[row.item] ?? 0) + count;
     events.push({ type: 'gathered', prop: prop.id, plant: row.id, item: row.item, count, x: prop.x, y: prop.y });

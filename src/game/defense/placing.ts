@@ -12,6 +12,7 @@ import { unlocked } from '../progress';
 import { noteDeed } from '../requests';
 import type { World } from '../world';
 import { DEFENSE, DEFENSES_UNLOCK, feetOf, fighting, TOWN, town, townActors, type Placed } from './state';
+import { must } from '../../must';
 
 /** Where a defense would go if the mage placed it now, and whether it can go there. */
 export function placeSpot(world: World, row: WardRow): { x: number; y: number; ok: boolean } {
@@ -32,7 +33,7 @@ export function placeSpot(world: World, row: WardRow): { x: number; y: number; o
     && spots.every(p => terrainAtPx(area, p.x, p.y) !== 'water' && !exitAt(area, p.x, p.y))
     && Math.hypot(x - DOORS.inn.x, y - DOORS.inn.y) >= DEFENSE.doorClear + feet.halfW;
   for (const p of world.defense.placed) {
-    const other = feetOf(wardRow(p.ward)!);
+    const other = feetOf(must(wardRow(p.ward), `the ward ${p.ward}`));
     if (Math.abs(x - p.x) < feet.halfW + other.halfW + 4 && Math.abs(y - p.y) < feet.halfD + other.halfD + 4) ok = false;
   }
   return { x, y, ok };
@@ -64,7 +65,7 @@ export function makeRefusal(world: World, ward: string): RefuseReason | null {
 export function make(world: World, events: GameEvent[], ward: string): void {
   const no = makeRefusal(world, ward);
   if (no) { events.push({ type: 'act-refused', act: 'make', reason: no }); return; }
-  const row = wardRow(ward)!;
+  const row = must(wardRow(ward), `the ward ${ward}`);
   for (const c of row.cost) removeItem(world.bag, c.item, c.count);
   addItem(world.bag, row.id, 1);
   events.push({ type: 'defense-made', ward: row.id });
@@ -73,7 +74,7 @@ export function make(world: World, events: GameEvent[], ward: string): void {
 export function place(world: World, events: GameEvent[], ward: string): void {
   const no = placeRefusal(world, ward);
   if (no) { events.push({ type: 'act-refused', act: 'place', reason: no }); return; }
-  const row = wardRow(ward)!, d = world.defense, at = placeSpot(world, row);
+  const row = must(wardRow(ward), `the ward ${ward}`), d = world.defense, at = placeSpot(world, row);
   removeItem(world.bag, row.id, 1);
   const p: Placed = { id: `ward:${++d.made}`, ward: row.id, x: at.x, y: at.y, charges: row.charges, cd: 0 };
   d.placed.push(p);
@@ -88,7 +89,7 @@ export function liftable(world: World): Placed | null {
   let best: Placed | null = null, bestD: number = DEFENSE.liftReach;
   if (m.area !== TOWN) return null;
   for (const p of world.defense.placed) {
-    const feet = feetOf(wardRow(p.ward)!);
+    const feet = feetOf(must(wardRow(p.ward), `the ward ${p.ward}`));
     const d = Math.hypot(Math.max(0, Math.abs(p.x - m.x) - feet.halfW), Math.max(0, Math.abs(p.y - m.y) - feet.halfD));
     if (d <= bestD) { best = p; bestD = d; }
   }
@@ -108,7 +109,7 @@ export function pickUpDefense(world: World, intent: Intent, events: GameEvent[])
 export function lift(world: World, events: GameEvent[]): void {
   const p = liftable(world), d = world.defense;
   if (!p) { events.push({ type: 'act-refused', act: 'lift', reason: 'far' }); return; }
-  const row = wardRow(p.ward)!;
+  const row = must(wardRow(p.ward), `the ward ${p.ward}`);
   if (row.kind === 'barrier' && townActors(world).some(a => a.id === p.id)) { events.push({ type: 'act-refused', act: 'lift', reason: 'busy' }); return; }
   d.placed.splice(d.placed.indexOf(p), 1);
   const whole = p.charges === row.charges;
@@ -118,7 +119,7 @@ export function lift(world: World, events: GameEvent[]): void {
 
 /** A barrier rises: it becomes an actor on the town's side, and anyone standing where it comes up is moved aside. */
 export function raise(world: World, events: GameEvent[], p: Placed): void {
-  const row = wardRow(p.ward)!, list = townActors(world);
+  const row = must(wardRow(p.ward), `the ward ${p.ward}`), list = townActors(world);
   if (list.some(a => a.id === p.id)) return;
   const wall = newActor({ id: p.id, kind: 'obstacle', team: 'town', row: 'barrier', x: p.x, y: p.y, maxHp: row.hp ?? 1, feet: feetOf(row) });
   list.push(wall);

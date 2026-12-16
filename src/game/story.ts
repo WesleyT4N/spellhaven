@@ -22,6 +22,7 @@ import { unlocked } from './progress';
 import { fill, withTown } from './script';
 import { villagerActor, villagerAlive } from './villagers';
 import type { World } from './world';
+import { must } from '../must';
 
 /** A villager walking ahead of the mage along one of PATHS. */
 export interface Lead {
@@ -61,6 +62,11 @@ export const newStory = (): StoryState =>
 /** Placeholders: how fast a leading villager walks (px/s), how far behind the mage may fall before they wait, and how near he must be at the end. */
 export const LEAD = { speed: 78, wait: 116, near: 76 };
 
+/** One of PATHS: a lead's path, by its key. */
+const pathOf = (id: string): { villager: string; points: Array<{ x: number; y: number }> } => must(PATHS[id], `the story path ${id}`);
+/** A point of a path. */
+const pointOf = (path: { points: Array<{ x: number; y: number }> }, i: number): { x: number; y: number } => must(path.points[i], `point ${i} of a story path`);
+
 /** The town's name. */
 export const townName = (world: World): string => world.story.town;
 /** Is the arrival still going on? */
@@ -71,7 +77,7 @@ export const leading = (world: World, villager: string): boolean => { const l = 
 /** A name as the town can carry it: letters, spaces, apostrophes and hyphens, a capital first, NAME_MIN to NAME_MAX long. Null if nothing usable is left. */
 export function cleanName(raw: string): string | null {
   const s = raw.replace(/[^A-Za-z' -]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
-  return s.length < NAME_MIN ? null : s[0].toUpperCase() + s.slice(1);
+  return s.length < NAME_MIN ? null : s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /**
@@ -86,7 +92,7 @@ export function beginStory(world: World): void {
   m.area = 'town'; m.x = ARRIVE_AT.x; m.y = ARRIVE_AT.y; m.dir = 'north';
   s.lead = { path: 'welcome', next: 0, go: false, back: false };
   const maren = leader(world);
-  if (maren) { const p = PATHS.welcome.points[0]; maren.x = p.x; maren.y = p.y; maren.dir = 'south'; }
+  if (maren) { const p = pointOf(pathOf('welcome'), 0); maren.x = p.x; maren.y = p.y; maren.dir = 'south'; }
 }
 
 /** While the mage walks into town at the start of a new game, the player's keys are not read: he walks north. */
@@ -112,7 +118,7 @@ function dirToward(dx: number, dy: number): Dir | null {
 
 /** The actor of the villager who is leading, if they are alive. */
 function leader(world: World): Actor | undefined {
-  const l = world.story.lead, row = l && villagerRow(PATHS[l.path].villager);
+  const l = world.story.lead, row = l && villagerRow(pathOf(l.path).villager);
   const a = row ? villagerActor(world, row) : undefined;
   return a && alive(a) ? a : undefined;
 }
@@ -121,7 +127,7 @@ function leader(world: World): Actor | undefined {
 function say(world: World, events: GameEvent[], villager: string, key: keyof typeof LINES): void {
   const row = villagerRow(villager), a = row && villagerActor(world, row), m = world.mage, p = pages(world, key);
   if (a && m.area === row.area) a.dir = dirToward(m.x - a.x, m.y - a.y) ?? a.dir;
-  events.push({ type: 'talk', villager, line: p[0], ...(p.length > 1 ? { more: p.slice(1) } : {}) });
+  events.push({ type: 'talk', villager, line: must(p[0], `the story lines ${key}`), ...(p.length > 1 ? { more: p.slice(1) } : {}) });
 }
 
 // --- the beats -----------------------------------------------------------------------------------------------
@@ -177,7 +183,7 @@ function nameTown(world: World, events: GameEvent[], raw: string): void {
 
 /** The leading villager is at the end of the walk with the mage beside them. */
 function arrived(world: World, events: GameEvent[], lead: Lead, a: Actor): void {
-  const s = world.story, path = PATHS[lead.path];
+  const s = world.story, path = pathOf(lead.path);
   if (lead.path === 'welcome') {
     say(world, events, path.villager, 'square');
     release(world, a);
@@ -203,17 +209,17 @@ function release(world: World, a: Actor): void {
 function stepLead(world: World, events: GameEvent[]): void {
   const s = world.story, lead = s.lead;
   if (!lead) return;
-  const a = leader(world), path = PATHS[lead.path], m = world.mage;
+  const a = leader(world), path = pathOf(lead.path), m = world.mage;
   if (!a) { s.lead = null; return; }
   a.t++;
-  const row = villagerRow(path.villager)!, here = m.area === row.area;
+  const row = must(villagerRow(path.villager), `the villager ${path.villager}`), here = m.area === row.area;
   const gap = here ? Math.hypot(m.x - a.x, m.y - a.y) : Infinity;
   const wait = (): void => { if (here && gap < LEAD.wait * 2) a.dir = dirToward(m.x - a.x, m.y - a.y) ?? a.dir; setState(a, 'idle'); };
   if (!lead.go) { wait(); return; }
   const last = path.points.length - 1;
   // nobody is watching: they are simply where the walk ends
-  if (!here) { const end = path.points[lead.back ? 0 : last]; a.x = end.x; a.y = end.y; lead.next = lead.back ? 0 : last; }
-  const p = path.points[lead.next];
+  if (!here) { const end = pointOf(path, lead.back ? 0 : last); a.x = end.x; a.y = end.y; lead.next = lead.back ? 0 : last; }
+  const p = pointOf(path, lead.next);
   const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy);
   if (d < 0.5) {
     if (lead.back) { if (lead.next === 0) release(world, a); else lead.next--; return; }
@@ -223,7 +229,7 @@ function stepLead(world: World, events: GameEvent[]): void {
     return;
   }
   // the mage has fallen behind (a way off, and further from the end of the walk than they are): stand and look back at him
-  const end = path.points[last];
+  const end = pointOf(path, last);
   if (!lead.back && gap > LEAD.wait && Math.hypot(end.x - m.x, end.y - m.y) > Math.hypot(end.x - a.x, end.y - a.y)) { wait(); return; }
   const reach = LEAD.speed / STEP_HZ, arrive = d <= reach;
   const nx = arrive ? p.x : a.x + dx / d * reach, ny = arrive ? p.y : a.y + dy / d * reach;
@@ -274,7 +280,7 @@ export function storyAfter(world: World, events: GameEvent[]): void {
   const has = (type: GameEvent['type']): boolean => events.some(e => e.type === type);
   switch (s.beat) {
     case 'meet':
-      if (VILLAGERS.every(v => world.villagers.byId[v.id].dead || world.villagers.byId[v.id].met)) setBeat(world, events, 'lantern');
+      if (VILLAGERS.every(v => world.villagers.byId[v.id]?.dead || world.villagers.byId[v.id]?.met)) setBeat(world, events, 'lantern');
       break;
     case 'lantern': {
       const st = world.requests.byId['wick-lantern'];
@@ -340,7 +346,7 @@ export function objective(world: World): Objective | null {
   if (!row) return null;
   let goal = row.goal, hint = row.hint, aims: Aim[] = row.aim ? [row.aim] : [];
   if (row.id === 'meet') {
-    const left = VILLAGERS.filter(v => !world.villagers.byId[v.id].dead && !world.villagers.byId[v.id].met);
+    const left = VILLAGERS.filter(v => !world.villagers.byId[v.id]?.dead && !world.villagers.byId[v.id]?.met);
     goal = fill(goal, { n: VILLAGERS.length - left.length, of: VILLAGERS.length });
     aims = left.map(v => ({ villager: v.id }));
   } else if (row.id === 'lantern') {
@@ -364,10 +370,11 @@ export function wayTo(world: World, spot: Spot): { x: number; y: number; up: num
   while (edge.length) {
     const next: typeof edge = [];
     for (const step of edge) {
-      if (seen.has(step.to) || !AREAS[step.to]) continue;
+      const to = AREAS[step.to];
+      if (seen.has(step.to) || !to) continue;
       if (step.to === spot.area) return { x: (step.first.x0 + step.first.x1) / 2, y: (step.first.y0 + step.first.y1) / 2, up: 26, exit: true };
       seen.add(step.to);
-      for (const e of AREAS[step.to].exits) next.push({ first: step.first, to: e.to });
+      for (const e of to.exits) next.push({ first: step.first, to: e.to });
     }
     edge = next;
   }

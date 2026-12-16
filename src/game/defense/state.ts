@@ -7,12 +7,15 @@ import { STEP_HZ } from '../clock';
 import type { WardRow } from '../data/wards';
 import type { Reward } from '../progress';
 import { isDefenseDay, nightNumber } from '../time';
-import type { World } from '../world';
+import { stateIn, type World } from '../world';
 
 /** The night happens in the town, whatever else the game grows. */
 export const TOWN = 'town';
 /** The unlock flag the defenses wait for. */
 export const DEFENSES_UNLOCK = 'defenses';
+
+// what holding the inn pays (DEFENSE.reward and firstReward)
+const NIGHT_REWARD: Reward = { gold: 150, xp: 60 }, FIRST_NIGHT_REWARD: Reward = { gold: 60, xp: 30 };
 
 /** Placeholders, in game minutes, steps, pixels and HP. */
 export const DEFENSE = {
@@ -40,9 +43,9 @@ export const DEFENSE = {
   /** How long a detour a monster takes before it breaks a barrier instead, in half-tiles. */
   barrierCost: 40,
   /** Holding the inn pays this, and this much friendship with every villager. */
-  reward: { gold: 150, xp: 60 } as Reward, rewardFriendship: 100,
+  reward: NIGHT_REWARD, rewardFriendship: 100,
   /** Placeholder: the small first night pays less. */
-  firstReward: { gold: 60, xp: 30 } as Reward,
+  firstReward: FIRST_NIGHT_REWARD,
   /** If the inn falls: HP each villager inside loses, and the share of the mage's gold the monsters carry off. */
   lossHurt: 20, lossGold: 0.25,
 } as const;
@@ -134,7 +137,7 @@ export const isDefenseActor = (a: Actor): boolean => a.kind === 'obstacle' && a.
 export const isNightMonster = (a: Actor): boolean => a.kind === 'monster' && a.id.startsWith('night:');
 
 export const town = () => areaOf(TOWN);
-export const townActors = (world: World): Actor[] => world.areas[TOWN].actors;
+export const townActors = (world: World): Actor[] => stateIn(world, TOWN).actors;
 /** How far a point is from the ground an actor's feet cover (0 inside it). */
 export const feetDist = (p: { x: number; y: number }, a: Actor): number =>
   Math.hypot(Math.max(0, Math.abs(p.x - a.x) - a.feet.halfW), Math.max(0, Math.abs(p.y - a.y) - a.feet.halfD));

@@ -136,6 +136,7 @@ function stepShots(world: World, events: GameEvent[]): void {
   const area = areaHere(world), shots = world.spells.shots;
   for (let i = shots.length - 1; i >= 0; i--) {
     const s = shots[i];
+    if (!s) continue;
     s.x += s.vx; s.y += s.vy; s.t++;
     s.left -= Math.hypot(s.vx, s.vy);
     const actor = actorAt(actorsHere(world).filter(o => o.kind !== 'obstacle' || o.team !== s.source.team), s.x, s.y, SHOT_PAD, s.source.id);

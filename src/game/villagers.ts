@@ -13,7 +13,8 @@ import { sheltering } from './defense';
 import { requestTalk } from './requests';
 import { withTown } from './script';
 import { leading, storyTalk, townName } from './story';
-import type { World } from './world';
+import { stateIn, type World } from './world';
+import { must } from '../must';
 
 /** Walking speed in map pixels per second: half the mage's. Placeholder. */
 export const VILLAGER_SPEED = 48;
@@ -57,8 +58,9 @@ export function newVillagers(): VillagersState {
 export function placeVillagers(world: World): void {
   world.villagers.day = world.time.day;
   for (const v of VILLAGERS) {
-    world.areas[v.area].actors.push(newActor({
-      id: v.id, kind: 'villager', team: 'town', row: v.id, x: v.route[0].x, y: v.route[0].y, maxHp: v.hp, feet: { halfW: 9, halfD: 4 },
+    const spot = must(v.route[0], `the daytime spot of ${v.id}`);
+    stateIn(world, v.area).actors.push(newActor({
+      id: v.id, kind: 'villager', team: 'town', row: v.id, x: spot.x, y: spot.y, maxHp: v.hp, feet: { halfW: 9, halfD: 4 },
     }));
   }
 }
@@ -75,7 +77,7 @@ export const injured = (a: Actor): boolean => alive(a) && a.hp < a.maxHp;
 export const isEvening = (world: World): boolean => world.time.minutes >= EVENING_STARTS || world.time.minutes < MORNING_STARTS;
 
 /** The villager's actor, wherever it is. Undefined once they are dead and gone. */
-export const villagerActor = (world: World, row: VillagerRow): Actor | undefined => world.areas[row.area].actors.find(a => a.id === row.id);
+export const villagerActor = (world: World, row: VillagerRow): Actor | undefined => stateIn(world, row.area).actors.find(a => a.id === row.id);
 
 // --- friendship ----------------------------------------------------------------------------------------------
 
@@ -103,7 +105,7 @@ function dirToward(dx: number, dy: number): Dir | null {
 /** Who a walking villager waits for: the mage and monsters. Villagers pass each other, so two never jam a lane. */
 const inTheWay = (world: World, row: VillagerRow): Actor[] => [
   ...(world.mage.area === row.area ? [world.mage] : []),
-  ...world.areas[row.area].actors.filter(a => a.kind !== 'villager'),
+  ...stateIn(world, row.area).actors.filter(a => a.kind !== 'villager'),
 ];
 
 /**
@@ -116,7 +118,7 @@ export function stepVillagers(world: World, events: GameEvent[]): void {
   const morning = world.time.day !== vs.day;
   vs.day = world.time.day;
   for (const row of VILLAGERS) {
-    const rec = vs.byId[row.id];
+    const rec = must(vs.byId[row.id], `the state of ${row.id}`);
     // I: from the bell on a defense day until the morning after, the defense night moves the villagers (defense.ts)
     // K: and the story walks whoever is showing the mage the way (story.ts)
     if (rec.dead || sheltering(world, row.id) || leading(world, row.id)) continue;
@@ -139,7 +141,7 @@ function settle(world: World, row: VillagerRow, rec: VillagerState, a: Actor, go
   const back = goal === 0 ? 1 : -1;
   for (let i = goal; i >= 0 && i < row.route.length; i += back) {
     const p = row.route[i];
-    if (!canStand(area, p.x, p.y, a.feet, others, a)) continue;
+    if (!p || !canStand(area, p.x, p.y, a.feet, others, a)) continue;
     a.x = p.x; a.y = p.y;
     rec.from = rec.to = i;
     if (i === goal) a.dir = 'south';
@@ -157,7 +159,7 @@ function walk(world: World, row: VillagerRow, rec: VillagerState, a: Actor, goal
     // the goal changed mid-leg: turn round and walk back along the same leg
     [rec.from, rec.to] = [rec.to, rec.from];
   }
-  const p = row.route[rec.to];
+  const p = must(row.route[rec.to], `point ${rec.to} of ${row.id}'s route`);
   const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy), reach = VILLAGER_SPEED / STEP_HZ;
   const arrive = d <= reach;
   const nx = arrive ? p.x : a.x + (dx / d) * reach, ny = arrive ? p.y : a.y + (dy / d) * reach;
@@ -188,12 +190,12 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     const told = storyTalk(world, events, row.id);
     // once they have met, a request comes before small talk: handing in, thanks, asking, a reminder (requests.ts)
     const asked = !told && !injured(a) && rec.met ? requestTalk(world, events, row.id) : null;
-    if (told) line = told[0];
+    if (told) line = must(told[0], 'a story line');
     else if (injured(a)) line = row.talk.hurt;
     else if (!rec.met) line = row.talk.hello;
     else if (asked) line = asked.line;
     else if (isEvening(world)) line = row.talk.evening;
-    else line = row.talk.day[rec.talks++ % row.talk.day.length];
+    else line = must(row.talk.day[rec.talks++ % row.talk.day.length], `a day line of ${row.id}`);
     rec.met = true;
     // any line of the script may name the town
     line = withTown(line, townName(world));

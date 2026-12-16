@@ -17,6 +17,7 @@ import { ARRANGE_USE, ROOM, tower } from './areas/tower';
 import type { GameEvent, RefuseReason } from './events';
 import type { Intent } from './intent';
 import { reachTarget, type World } from './world';
+import { must } from '../must';
 
 /** Where a moved piece stands: its base point in map pixels, and its facing once it has been turned. */
 export interface Spot { x: number; y: number; face?: Face }
@@ -43,7 +44,7 @@ export const turnsOf = (_world: World, p: Prop): Face[] => faces(p);
 /** The ground a piece takes: what it blocks, or for something lying flat (a rug) the whole of its picture. */
 export const groundOf = (p: Prop): Box => p.solid ?? { halfW: p.w / 2, up: p.foot.y, down: p.h - p.foot.y };
 
-const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null && Number.isFinite((v as Spot).x) && Number.isFinite((v as Spot).y);
+const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null && 'x' in v && 'y' in v && Number.isFinite(v.x) && Number.isFinite(v.y);
 
 const laid = new WeakMap<Layout, Area>();
 const withSpot = (p: Prop, s: Spot): Prop => faced({ ...p, x: s.x, y: s.y }, s.face ?? 's');
@@ -60,7 +61,7 @@ export function areaIn(world: World, id: string): Area {
     // the piece in the air is not in the room: a change of what is held replaces the layout too, so this is worked out again
     const up = world.tower.held?.prop;
     const moved = base.props.some(p => p.movable && (p.id === up || isSpot(layout[p.id])));
-    area = moved ? { ...base, props: base.props.filter(p => p.id !== up).map(p => (p.movable && isSpot(layout[p.id]) ? withSpot(p, layout[p.id]) : p)) } : base;
+    area = moved ? { ...base, props: base.props.filter(p => p.id !== up).map(p => { const s = layout[p.id]; return p.movable && isSpot(s) ? withSpot(p, s) : p; }) } : base;
     laid.set(layout, area);
   }
   return area;
@@ -127,14 +128,14 @@ function wayOpen(area: Area, from: { x: number; y: number }, feet: Feet): boolea
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (canStand(area, x, y, feet)) { free[y * W + x] = 1; open++; }
   // he stands between pixels: start from a corner of his pixel that is free
   const fx = Math.floor(from.x), fy = Math.floor(from.y);
-  const start = [[fx, fy], [fx + 1, fy], [fx, fy + 1], [fx + 1, fy + 1]].find(([x, y]) => x >= 0 && y >= 0 && x < W && y < H && free[y * W + x]);
+  const start = ([[fx, fy], [fx + 1, fy], [fx, fy + 1], [fx + 1, fy + 1]] as const).find(([x, y]) => x >= 0 && y >= 0 && x < W && y < H && free[y * W + x]);
   if (!start) return false;
   const need = area.props.filter(p => p.use === 'bed' || p.use === BENCH_USE), found = new Set<Prop>();
-  const queue = [start[1] * W + start[0]];
-  free[queue[0]] = 2;
+  const first = start[1] * W + start[0], queue = [first];
+  free[first] = 2;
   let out = area.exits.length === 0, reached = 1;
-  while (queue.length) {
-    const at = queue.pop()!, x = at % W, y = (at - x) / W;
+  for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+    const x = at % W, y = (at - x) / W;
     if (!out && exitAt(area, x, y)) out = true;
     for (const p of need) {
       if (found.has(p)) continue;
@@ -209,18 +210,18 @@ function lift(world: World, events: GameEvent[], p: Prop): void {
 }
 
 /** Turn the piece in the air to its next facing. */
-function turn(world: World, events: GameEvent[]): boolean {
-  const h = world.tower.held!, base = baseOf(h.prop);
+function turn(world: World, events: GameEvent[], h: Held): boolean {
+  const base = baseOf(h.prop);
   const can = base ? turnsOf(world, base) : [];
   if (can.length < 2) return refusal(events, 'move', 'locked');
-  h.face = can[(can.indexOf(h.face) + 1) % can.length];
+  h.face = must(can[(can.indexOf(h.face) + 1) % can.length], 'a facing');
   events.push({ type: 'furniture-turned', prop: h.prop, face: h.face });
   return true;
 }
 
 /** Set the piece in the air down on the square of floor in front of him, if it may stand there. */
-function setDown(world: World, events: GameEvent[]): boolean {
-  const h = world.tower.held!, at = floating(world);
+function setDown(world: World, events: GameEvent[], h: Held): boolean {
+  const at = floating(world);
   if (!at) { letGo(world); return false; }
   const spot: Spot = { x: at.x, y: at.y, face: h.face };
   const why = placeRefusal(world, h.prop, spot);
@@ -232,8 +233,8 @@ function setDown(world: World, events: GameEvent[]): boolean {
 }
 
 /** Send the piece in the air back to where it stood. Not while he stands on that spot. */
-function putBack(world: World, events: GameEvent[]): boolean {
-  const h = world.tower.held!, m = world.mage;
+function putBack(world: World, events: GameEvent[], h: Held): boolean {
+  const m = world.mage;
   world.tower.held = null;
   world.tower.layout = { ...world.tower.layout };
   if (!canStand(areaIn(world, FURNISHED), m.x, m.y, m.feet)) {
@@ -259,11 +260,12 @@ export const carryIntent = (world: World, intent: Intent): Intent =>
  * it, and dodge sends it back where it stood.
  */
 export function stepFurniture(world: World, asked: Intent, events: GameEvent[]): void {
-  if (world.tower.held) {
+  const held = world.tower.held;
+  if (held) {
     if (world.mage.area !== FURNISHED || world.mage.hp <= 0) { letGo(world); return; }
-    if (asked.interact) setDown(world, events);
-    else if (asked.cast || asked.lock) turn(world, events);
-    else if (asked.dodge) putBack(world, events);
+    if (asked.interact) setDown(world, events, held);
+    else if (asked.cast || asked.lock) turn(world, events, held);
+    else if (asked.dodge) putBack(world, events, held);
     return;
   }
   const used = events.find(e => e.type === 'interact' && e.use === ARRANGE_USE);

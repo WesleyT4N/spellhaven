@@ -20,8 +20,9 @@ export function lines(id: string): string[] {
 /** An entry that is one line. Throws if it is missing or empty. */
 export function line(id: string): string {
   const entry = lines(id);
-  if (!entry.length) throw new Error(`the script's entry "${id}" is empty (script/script.json)`);
-  return entry[0];
+  const first = entry[0];
+  if (first === undefined) throw new Error(`the script's entry "${id}" is empty (script/script.json)`);
+  return first;
 }
 
 /** An entry that may be left empty or left out (a hint that is not always needed): its line, or undefined. */

@@ -13,6 +13,8 @@ const GAME = 'spellhaven';
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+// Array.isArray alone would let the list's items be anything (`any`), which the lint bans
+const isList = (v: unknown): v is unknown[] => Array.isArray(v);
 
 /** The World as save text. */
 export const saveText = (world: World): string => JSON.stringify({ game: GAME, version: world.version, world });
@@ -35,7 +37,7 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // guided, the town already named), and the earth rune, which became an unlock, is one it already had.
   7: world => {
     const progress = isObject(world.progress) ? world.progress : (world.progress = { gold: 0, xp: 0, unlocks: [] });
-    const unlocks = Array.isArray(progress.unlocks) ? progress.unlocks as unknown[] : (progress.unlocks = [] as unknown[]);
+    const unlocks = isList(progress.unlocks) ? progress.unlocks : (progress.unlocks = []);
     if (!unlocks.includes('rune-earth')) unlocks.push('rune-earth');
   },
   // 8 to 9: no monster lives in the town. The three that stood at its forest edge (`town:edge-...`) are taken
@@ -44,7 +46,7 @@ const UPGRADES: Record<number, (world: Json) => void> = {
     const areas = isObject(world.areas) ? world.areas : {}, town = isObject(areas.town) ? areas.town : {};
     const brains = isObject(world.monsters) && isObject(world.monsters.brains) ? world.monsters.brains : {};
     const lived = (a: unknown): boolean => isObject(a) && typeof a.id === 'string' && a.id.startsWith('town:');
-    if (Array.isArray(town.actors)) town.actors = (town.actors as unknown[]).filter(a => !lived(a));
+    if (isList(town.actors)) town.actors = town.actors.filter(a => !lived(a));
     for (const id of Object.keys(brains)) if (id.startsWith('town:')) delete brains[id];
   },
   // 9 to 10: the garden. A game saved before it has no plots yet; the missing slot is filled in as a new world's.
@@ -53,7 +55,7 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // it could always press two runes, so it keeps both slots; the two rune flags mean nothing now and go.
   10: world => {
     const progress = isObject(world.progress) ? world.progress : (world.progress = { gold: 0, xp: 0, unlocks: [] });
-    const old = Array.isArray(progress.unlocks) ? progress.unlocks as unknown[] : [];
+    const old = isList(progress.unlocks) ? progress.unlocks : [];
     progress.unlocks = [...old.filter(u => u !== 'rune-earth' && u !== 'rune-wind' && u !== 'rune-slot-2'), 'rune-slot-2'];
   },
   // 11 to 12: daily jobs. A game that was started as a new game (the story runs in it) gets them from its next
@@ -73,29 +75,30 @@ export function loadSave(text: string): World | null {
   try { data = JSON.parse(text); } catch { return null; }
   if (!isObject(data) || data.game !== GAME || !isObject(data.world)) return null;
   const world = data.world;
-  let version = world.version;
-  if (!Number.isInteger(version) || version !== data.version) return null;
-  while ((version as number) < WORLD_VERSION) {
-    const up = UPGRADES[version as number];
+  if (!isNumber(world.version) || !Number.isInteger(world.version) || world.version !== data.version) return null;
+  let version: number = world.version;
+  while (version < WORLD_VERSION) {
+    const up = UPGRADES[version];
     if (!up) return null;
     up(world);
-    world.version = version = (version as number) + 1;
+    world.version = version = version + 1;
   }
   if (version !== WORLD_VERSION) return null; // written by a newer build
-  fill(world, newWorld(1) as unknown as Json);
+  fill(world, newWorld(1));
   unbrained(world);
+  if (!sound(world)) return null;
   // furniture laid out for a room that has since changed (a piece now stands where something new is): back to the room as it first was
-  if (sound(world) && roomFault(world as unknown as World)) (world.tower as Json).layout = {};
-  return sound(world) ? world as unknown as World : null;
+  if (roomFault(world)) world.tower.layout = {};
+  return world;
 }
 
 /**
  * Give a save whatever a new World has and it lacks, one level deep: a whole slot (a system added since), a field
  * of a slot, an area added since. It never changes a value the save already holds.
  */
-function fill(saved: Json, fresh: Json): void {
-  for (const key of Object.keys(fresh)) {
-    const a = saved[key], b = fresh[key];
+function fill(saved: Json, fresh: object): void {
+  for (const [key, value] of Object.entries(fresh)) {
+    const a = saved[key], b: unknown = value;
     if (a === undefined) saved[key] = b;
     else if (isObject(a) && isObject(b)) for (const k of Object.keys(b)) if (a[k] === undefined) a[k] = b[k];
   }
@@ -109,17 +112,23 @@ function unbrained(w: Json): void {
   const brains = isObject(w.monsters) && isObject(w.monsters.brains) ? w.monsters.brains : {};
   if (!isObject(w.areas)) return;
   for (const slot of Object.values(w.areas)) {
-    if (!isObject(slot) || !Array.isArray(slot.actors)) continue;
-    slot.actors = (slot.actors as unknown[]).filter(a => !isObject(a) || a.kind !== 'monster' || (typeof a.id === 'string' && a.id in brains));
+    if (!isObject(slot) || !isList(slot.actors)) continue;
+    slot.actors = slot.actors.filter(a => !isObject(a) || a.kind !== 'monster' || (typeof a.id === 'string' && a.id in brains));
   }
 }
 
-/** The few things the game cannot run without. Not a full check of every field. */
-function sound(w: Json): boolean {
-  const m = w.mage, t = w.time;
-  return isNumber(w.step) && isObject(w.rng) && isObject(w.areas)
-    && isObject(m) && isNumber(m.x) && isNumber(m.y) && isNumber(m.hp) && isNumber(m.mana) && typeof m.area === 'string' && m.area in AREAS
-    && isObject(w.areas[m.area]) && Array.isArray((w.areas[m.area] as Json).actors)
+/**
+ * The few things the game cannot run without. Not a full check of every field: past these, a save is taken to be
+ * the World it says it is. This is the one place the game takes outside data at its word.
+ */
+function sound(w: unknown): w is World {
+  if (!isObject(w)) return false;
+  const m = w.mage, t = w.time, areas = w.areas;
+  if (!isObject(m) || !isObject(areas) || typeof m.area !== 'string') return false;
+  const here = areas[m.area];
+  return isNumber(w.step) && isObject(w.rng)
+    && isNumber(m.x) && isNumber(m.y) && isNumber(m.hp) && isNumber(m.mana) && m.area in AREAS
+    && isObject(here) && isList(here.actors)
     && isObject(t) && isNumber(t.day) && t.day >= 1 && isNumber(t.minutes) && isNumber(t.tick)
-    && isObject(w.spells) && Array.isArray(w.spells.shots) && isObject(w.progress) && isObject(w.bag);
+    && isObject(w.spells) && isList(w.spells.shots) && isObject(w.progress) && isObject(w.bag);
 }

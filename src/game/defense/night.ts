@@ -1,6 +1,6 @@
 // The night itself: the villagers walking to the inn after the bell, the night beginning, the waves walking in
 // from the gates, and how it ends (the inn held, or the door broken) and the morning after.
-import { alive, DIRS, newActor, setState, type Actor } from '../actors';
+import { alive, dirToward, newActor, setState, type Actor } from '../actors';
 import { moveActor, roomNear } from '../area';
 import { DOORS } from '../areas/town';
 import { STEP_HZ } from '../clock';
@@ -13,10 +13,11 @@ import { removeMonsters, spawnMonster } from '../monsters';
 import { grant } from '../progress';
 import { endDay } from '../time';
 import { addFriendship, VILLAGER_SPEED } from '../villagers';
-import type { World } from '../world';
 import { wayToInn } from './field';
 import { raise } from './placing';
 import { DEFENSE, INN_DOOR, isDefenseActor, isNightMonster, MONSTER_FEET, nightReward, TOWN, town, townActors, type Night } from './state';
+import { stateIn, type World } from '../world';
+import { must } from '../../must';
 
 /** Take a villager off the map and into the inn. */
 function shelter(world: World, events: GameEvent[], a: Actor): void {
@@ -40,7 +41,7 @@ export function stepShelter(world: World, events: GameEvent[]): void {
     const others = [world.mage, ...townActors(world).filter(o => o.kind !== 'villager')];
     a.t++;
     if (moveActor(town(), others, a, (dx / len) * s, (dy / len) * s)) {
-      a.dir = DIRS[((Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) % 8) + 8) % 8];
+      a.dir = dirToward(dx, dy);
       setState(a, 'walk');
     } else setState(a, 'idle');
   }
@@ -87,7 +88,7 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
   // barriers that were broken since the last step
   for (let i = d.placed.length - 1; i >= 0; i--) {
     const p = d.placed[i];
-    if (wardRow(p.ward)?.kind !== 'barrier' || list.some(a => a.id === p.id && alive(a))) continue;
+    if (!p || wardRow(p.ward)?.kind !== 'barrier' || list.some(a => a.id === p.id && alive(a))) continue;
     d.placed.splice(i, 1);
     events.push({ type: 'barrier-broken', id: p.id, x: p.x, y: p.y });
   }
@@ -103,8 +104,8 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
   // the groups whose time has come join the queue at their gates, and the queue walks in one at a time
   const since = world.time.minutes - DEFENSE.start;
   const waves = wavesOf(n.day);
-  while (n.arrived < waves.length && waves[n.arrived].at <= since) {
-    const w = waves[n.arrived++];
+  for (let w = waves[n.arrived]; w && w.at <= since; w = waves[n.arrived]) {
+    n.arrived++;
     if (w.wave > n.wave) { n.wave = w.wave; events.push({ type: 'wave-started', wave: w.wave, of: waveCount(n.day) }); }
     for (let i = 0; i < w.count; i++) n.queue.push({ monster: w.monster, gate: w.gate });
   }
@@ -115,10 +116,10 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
     n.queue = n.queue.filter(q => {
       if (gates.has(q.gate)) return true;
       gates.add(q.gate);
-      const g = GATES[q.gate], id = `night:${++n.sent}`;
+      const g = must(GATES[q.gate], `the gate ${q.gate}`), id = `night:${++n.sent}`;
       const at = roomNear(town(), g.x, g.y, MONSTER_FEET, [m, ...list]);
       spawnMonster(world, TOWN, q.monster, id, at.x, at.y);
-      const b = world.monsters.brains[id];
+      const b = must(world.monsters.brains[id], `the brain of ${id}`);
       b.march = true; b.home = { x: DOORS.inn.x, y: DOORS.inn.y };
       n.out.push(id);
       events.push({ type: 'monster-arrived', actor: id, row: q.monster, gate: q.gate, x: at.x, y: at.y });
@@ -163,7 +164,7 @@ function lose(world: World, events: GameEvent[], n: Night): void {
 
 /** The morning after: everything the night put on the map comes off it, the villagers come out, and the day ends. */
 function endNight(world: World, events: GameEvent[], n: Night): void {
-  const d = world.defense, area = world.areas[TOWN];
+  const d = world.defense, area = stateIn(world, TOWN);
   removeMonsters(world, TOWN, isNightMonster);
   area.actors = area.actors.filter(a => !isDefenseActor(a));
   // barriers that were never broken sink back and wait for the next night; the living villagers come out

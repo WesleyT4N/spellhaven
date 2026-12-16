@@ -22,7 +22,8 @@ import { grant, unlocked } from './progress';
 import { giveHint } from './runes';
 import { RUNES } from './data/runes';
 import { addFriendship, HEART_POINTS, villagerAlive } from './villagers';
-import type { World } from './world';
+import { stateIn, type World } from './world';
+import { must } from '../must';
 
 /** Where a request is. Only 'open' can change; the other four are ends. */
 export type RequestStatus = 'open' | 'done' | 'failed' | 'expired' | 'closed';
@@ -55,7 +56,7 @@ export interface RequestsState {
 }
 export const newRequests = (): RequestsState => ({ day: 0, byId: {}, deeds: [], dailyJobs: false });
 
-/** The prop-state key a stage is kept under (world.areas[area].props[prop].stage). */
+/** The prop-state key a stage is kept under (stateIn(world, area).props[prop].stage). */
 const STAGE = 'stage';
 
 // --- reading -------------------------------------------------------------------------------------------------
@@ -112,7 +113,7 @@ export const lastDay = (row: RequestRow, st: RequestState): number => st.opened 
 /** Open requests, in table order. */
 export const openRequests = (world: World): RequestRow[] => ALL_REQUESTS.filter(r => world.requests.byId[r.id]?.status === 'open');
 /** Open requests the mage has taken: what the HUD tracks and the log lists first. */
-export const takenRequests = (world: World): RequestRow[] => openRequests(world).filter(r => world.requests.byId[r.id].taken);
+export const takenRequests = (world: World): RequestRow[] => openRequests(world).filter(r => world.requests.byId[r.id]?.taken);
 /** The notes on the board: board requests that are open, taken or not. */
 export const boardRequests = (world: World): RequestRow[] => openRequests(world).filter(r => r.source === 'board');
 
@@ -136,7 +137,7 @@ export function villagerMark(world: World, villager: string): 'ask' | 'thanks' |
 
 function setStages(world: World, row: RequestRow, stages: PropStage[] | undefined): void {
   for (const s of stages ?? []) {
-    const props = world.areas[row.area].props;
+    const props = stateIn(world, row.area).props;
     props[s.prop] = { ...props[s.prop], [STAGE]: s.stage };
   }
 }
@@ -159,7 +160,7 @@ function open(world: World, events: GameEvent[], row: RequestRow): void {
   world.requests.byId[row.id] = { status: 'open', taken: false, counts: leaves(row.goal).map(() => 0), opened: world.time.day, ended: 0, thanked: false };
   setStages(world, row, row.opens);
   if (row.spawn) {
-    const s = row.spawn, here = world.areas[row.area].actors;
+    const s = row.spawn, here = stateIn(world, row.area).actors;
     const actors = world.mage.area === row.area ? [world.mage, ...here] : here;
     const at = roomNear(areaOf(row.area), s.x, s.y, s.feet, actors);
     here.push(newActor({ id: s.id, kind: 'obstacle', team: 'wild', row: s.row, x: at.x, y: at.y, maxHp: s.hp, feet: { ...s.feet } }));
@@ -173,7 +174,7 @@ function end(world: World, events: GameEvent[], row: RequestRow, st: RequestStat
   st.ended = world.time.day;
   setStages(world, row, stages);
   if (row.spawn) {
-    const a = world.areas[row.area].actors.find(o => o.id === row.spawn!.id);
+    const spawned = row.spawn.id, a = stateIn(world, row.area).actors.find(o => o.id === spawned);
     if (a && alive(a)) {
       a.hp = 0; // stepWorld sweeps it away at the end of the step
       events.push({ type: 'request-cleared', request: row.id, actor: a.id, row: a.row, x: a.x, y: a.y });
@@ -271,15 +272,17 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
     const before = measure(world, row.goal, st.counts).done;
     let spoiled = false;
     leaves(row.goal).forEach((g, i) => {
-      const had = st.counts[i];
+      const had = st.counts[i] ?? 0;
+      let count = had;
       for (const e of seen) {
         if (e.type === 'effect-landed' && e.source === mage) {
           if (row.spoil && e.effect.tag === row.spoil.tag && sameTarget(row.spoil.target, e.target)) spoiled = true;
-          if (g.kind === 'tag' && e.effect.tag === g.tag && sameTarget(g.target, e.target)) st.counts[i]++;
-        } else if (e.type === 'actor-died' && e.source === mage && g.kind === 'defeat' && e.row === g.monster) st.counts[i]++;
-        else if (e.type === 'actor-pushed' && e.source === mage && g.kind === 'push' && e.actor === g.actor) st.counts[i] += Math.hypot(e.dx, e.dy);
+          if (g.kind === 'tag' && e.effect.tag === g.tag && sameTarget(g.target, e.target)) count++;
+        } else if (e.type === 'actor-died' && e.source === mage && g.kind === 'defeat' && e.row === g.monster) count++;
+        else if (e.type === 'actor-pushed' && e.source === mage && g.kind === 'push' && e.actor === g.actor) count += Math.hypot(e.dx, e.dy);
       }
-      if (g.kind === 'tag' && g.stage !== undefined && g.target.kind === 'prop' && had < need(g) && st.counts[i] >= need(g)) setStages(world, row, [{ prop: g.target.id, stage: g.stage }]);
+      st.counts[i] = count;
+      if (g.kind === 'tag' && g.stage !== undefined && g.target.kind === 'prop' && had < need(g) && count >= need(g)) setStages(world, row, [{ prop: g.target.id, stage: g.stage }]);
     });
     if (spoiled) { fail(world, events, row, st, 'spoiled'); continue; }
     if (met(world, row.goal, st.counts)) { finish(world, events, row, st); continue; }
@@ -298,7 +301,7 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
  */
 export function requestTalk(world: World, events: GameEvent[], villager: string): { line: string; request: string; about: 'thanks' | 'sorry' | 'ask' | 'remind' } | null {
   const mine = ALL_REQUESTS.filter(r => r.from === villager && world.requests.byId[r.id]);
-  const stateOf = (r: RequestRow): RequestState => world.requests.byId[r.id];
+  const stateOf = (r: RequestRow): RequestState => must(world.requests.byId[r.id], `the state of request ${r.id}`);
   for (const row of mine) {
     const st = stateOf(row), way = handIn(row.goal);
     if (st.status !== 'open' || !way || countItem(world.bag, way.item) < way.count) continue;
