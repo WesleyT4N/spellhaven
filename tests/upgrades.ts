@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { canStand } from '../src/game/area';
-import { AREAS } from '../src/game/areas';
+import { AREAS, areaOf } from '../src/game/areas';
 import { countItem } from '../src/game/bag';
 import { ITEMS } from '../src/game/data/items';
 import { RECIPES } from '../src/game/data/recipes';
@@ -12,16 +12,18 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { MAGE_HP, MAGE_MANA, MANA_REGEN_STEPS } from '../src/game/mage';
 import { loadSave, saveText } from '../src/game/save';
 import { brewTime, gatherBonus, hasUpgrade, ORDERS_USE, ordersOpen, regenSteps, smithGone } from '../src/game/upgrades';
-import { newWorld, type World } from '../src/game/world';
+import { newWorld, type World, stateIn } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
 import { OrdersOverlay } from '../src/scenes/overlays/orders';
 import { useHint } from '../src/game/useHint';
 import { liesFlat } from '../src/scenes/shapes';
+import { must } from '../src/must';
+import { obj, parseObj } from './helpers/json';
 
 const AT_BOOK = 'calm; tp 33.7 10.9; face n';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script = ''): World => { const w = newWorld(4); play(w, `${AT_BOOK}; ${script}`); return w; };
-const pay = (id: string): string => { const r = upgradeRow(id)!; return `gold ${r.gold}; ${r.items.map(i => `give ${i.item} ${i.count}`).join('; ')}`; };
+const pay = (id: string): string => { const r = must(upgradeRow(id), 'upgradeRow(id)'); return `gold ${r.gold}; ${r.items.map(i => `give ${i.item} ${i.count}`).join('; ')}`; };
 
 // ---- the table: a mix of both kinds, each paid for in gold and materials, each with a look inside and outside
 assert.ok(UPGRADES.length >= 4 && new Set(UPGRADES.map(u => u.id)).size === UPGRADES.length);
@@ -31,18 +33,18 @@ for (const u of UPGRADES) {
   for (const i of u.items) assert.ok(ITEMS.some(x => x.id === i.item) && i.count > 0, `${u.id}: ${i.item} is an item`);
   assert.ok(u.name.length <= 16 && u.about.length <= 80, `${u.id}: its words fit the order book`);
   for (const area of ['tower', 'hill']) {
-    const looks = AREAS[area].props.filter(p => p.upgrade === u.id);
+    const looks = areaOf(area).props.filter(p => p.upgrade === u.id);
     assert.equal(looks.length, 1, `${u.id} changes the look of the ${area}`);
-    assert.ok(!looks[0].solid && !looks[0].use, `${u.id}: its look blocks nothing`);
+    assert.ok(!must(looks[0], 'looks[0]').solid && !must(looks[0], 'looks[0]').use, `${u.id}: its look blocks nothing`);
   }
 }
 for (const area of Object.values(AREAS)) for (const p of area.props) if (p.upgrade) assert.ok(upgradeRow(p.upgrade), `${p.id} belongs to a real upgrade`);
 // what stands on the tower itself or lies on the floor throws no shadow of its own
-for (const p of AREAS.hill.props) if (p.upgrade && ['crystal', 'pot', 'door'].includes(p.upgrade)) assert.ok(liesFlat(p.sprite));
+for (const p of areaOf('hill').props) if (p.upgrade && ['crystal', 'pot', 'door'].includes(p.upgrade)) assert.ok(liesFlat(p.sprite));
 // the book is at the smithy and can be walked up to
 {
-  const book = AREAS.town.props.find(p => p.use === ORDERS_USE)!;
-  assert.ok(book && canStand(AREAS.town, book.x, book.y + 14, { halfW: 9, halfD: 4 }));
+  const book = must(areaOf('town').props.find(p => p.use === ORDERS_USE), 'AREAS.town.props.find(p => p.use === ORDERS_USE)');
+  assert.ok(book && canStand(areaOf('town'), book.x, book.y + 14, { halfW: 9, halfD: 4 }));
 }
 
 // ---- ordering: paid at once, one at a time, built by the next morning
@@ -68,7 +70,7 @@ for (const p of AREAS.hill.props) if (p.upgrade && ['crystal', 'pot', 'door'].in
   assert.deepEqual(refusals(play(w, 'order pot')), ['order:busy'], 'one order at a time');
   assert.deepEqual(eventsOf(play(w, 'wait 200'), 'upgrade-built'), [], 'nothing is built the same day');
   // the order rides through a save
-  const back = loadSave(saveText(w))!;
+  const back = must(loadSave(saveText(w)), 'loadSave(saveText(w))');
   assert.deepEqual(back.tower.upgrades, w.tower.upgrades);
   const morning = play(w, 'day 1; wait 1');
   assert.deepEqual(eventsOf(morning, 'upgrade-built').map(e => e.upgrade), ['crystal']);
@@ -83,7 +85,7 @@ for (const p of AREAS.hill.props) if (p.upgrade && ['crystal', 'pot', 'door'].in
   assert.equal(w.mage.hp, w.mage.maxHp);
   assert.deepEqual(w.tower.upgrades.built, ['crystal', 'pot']);
   // sleeping fills the bigger bars
-  const kept = loadSave(saveText(w))!;
+  const kept = must(loadSave(saveText(w)), 'loadSave(saveText(w))');
   assert.equal(kept.mage.maxMana, MAGE_MANA + UPGRADE.mana);
   assert.deepEqual(JSON.parse(JSON.stringify(w.tower)), w.tower);
 }
@@ -96,15 +98,15 @@ for (const p of AREAS.hill.props) if (p.upgrade && ['crystal', 'pot', 'door'].in
   assert.ok(!ordersOpen(w));
   assert.deepEqual(refusals(play(w, 'order pot')), ['order:closed']);
   play(w, 'clock 9:00');
-  w.areas.town.actors.find(a => a.id === 'isolde')!.hp = 0;
+  must(stateIn(w, 'town').actors.find(a => a.id === 'isolde'), "stateIn(w, 'town').actors.find(a => a.id === 'isolde')").hp = 0;
   play(w, 'wait 2');
   assert.deepEqual(refusals(play(w, 'order pot')), ['order:closed']);
 }
 // a save from before the upgrades gets an empty slot
 {
-  const save = JSON.parse(saveText(newWorld(2)));
-  delete save.world.tower.upgrades;
-  assert.deepEqual(loadSave(JSON.stringify(save))!.tower.upgrades, { built: [], order: null });
+  const save = parseObj(saveText(newWorld(2)));
+  delete obj(save, 'world.tower').upgrades;
+  assert.deepEqual(must(loadSave(JSON.stringify(save)), 'loadSave(JSON.stringify(save))').tower.upgrades, { built: [], order: null });
 }
 
 // ---- what each one gives
@@ -124,9 +126,9 @@ for (const p of AREAS.hill.props) if (p.upgrade && ['crystal', 'pot', 'door'].in
   play(w, `wait ${UPGRADE.regenSteps * 10}`);
   assert.equal(w.mage.mana, 10);
   // a brew really is quicker
-  const recipe = RECIPES[0];
+  const recipe = must(RECIPES[0], 'RECIPES[0]');
   play(w, `area tower; tp 3.125 3.3; face n; gold 100; ${recipe.ingredients.map(i => `give ${i.item} ${i.count}`).join('; ')}; give herb 3; give shroom 2; repair; brew ${recipe.id}`);
-  assert.equal(w.tower.brew!.readyAt - w.tower.brew!.startedAt, Math.ceil(recipe.brewMinutes * UPGRADE.brew));
+  assert.equal(must(w.tower.brew, 'w.tower.brew').readyAt - must(w.tower.brew, 'w.tower.brew').startedAt, Math.ceil(recipe.brewMinutes * UPGRADE.brew));
   // and a gathering spot gives one more
   const plain = newWorld(9), racked = newWorld(9);
   const pick = (x: World): number => eventsOf(play(x, 'calm; area forest; tp 7 10.5; face n; interact; wait 2'), 'gathered').reduce((n, e) => n + e.count, 0);
@@ -142,10 +144,10 @@ for (const p of AREAS.hill.props) if (p.upgrade && ['crystal', 'pot', 'door'].in
   const asked: unknown[] = [];
   const o = new OrdersOverlay(w, a => asked.push(a));
   o.update({ ...NO_UI, confirm: true });
-  assert.deepEqual(asked, [{ kind: 'order', upgrade: UPGRADES[0].id }]);
+  assert.deepEqual(asked, [{ kind: 'order', upgrade: must(UPGRADES[0], 'UPGRADES[0]').id }]);
   o.update({ ...NO_UI, down: true });
   o.update({ ...NO_UI, confirm: true });
-  assert.deepEqual(asked[1], { kind: 'order', upgrade: UPGRADES[1].id });
+  assert.deepEqual(asked[1], { kind: 'order', upgrade: must(UPGRADES[1], 'UPGRADES[1]').id });
   o.onEvents([{ type: 'act-refused', act: 'order', reason: 'gold' }]);
   assert.match(o.message, /gold/);
   assert.equal(o.update({ ...NO_UI, cancel: true }), 'close');

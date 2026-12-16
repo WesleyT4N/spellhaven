@@ -10,7 +10,8 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
 import { DISCOVERY_XP, FIZZLE_MANA, giveHint, runeKnown, runeSlots } from '../src/game/runes';
 import { MANA_REGEN_STEPS } from '../src/game/mage';
-import { actorsHere, newGame, newWorld } from '../src/game/world';
+import { actorsHere, newGame, newWorld, stateIn } from '../src/game/world';
+import { must } from '../src/must';
 
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);
 const cast = (events: GameEvent[]): string[] => eventsOf(events, 'spell-cast').map(e => e.spell);
@@ -58,16 +59,16 @@ assert.deepEqual(w.spells.combo, ['fire']);
 
 // the same rune twice is an empowered version of that rune's spell: dearer, and it does more
 for (const rune of RUNES) {
-  const plain = spellFor([rune.id])!, great = spellFor([rune.id, rune.id])!;
+  const plain = must(spellFor([rune.id]), 'spellFor([rune.id])'), great = must(spellFor([rune.id, rune.id]), 'spellFor([rune.id, rune.id])');
   assert.ok(great && great.id !== plain.id, `${rune.id} twice is a spell of its own`);
   assert.equal(great.shape.kind, plain.shape.kind);
-  assert.equal(great.effects[0].tag, plain.effects[0].tag);
+  assert.equal(must(great.effects[0], 'great.effects[0]').tag, must(plain.effects[0], 'plain.effects[0]').tag);
   assert.ok(great.mana > plain.mana, `${great.id} costs more`);
   // and it has effect art of its own, not its plain spell's
   const sheets = (s: typeof plain): string[] => [...(s.fx.cast?.sheets ?? []), s.fx.shot ?? '', s.fx.burst ?? ''].filter(Boolean);
   assert.ok(sheets(great).length > 0 && sheets(great).every(name => !sheets(plain).includes(name)), `${great.id} has its own effects`);
   const reach = (s: typeof plain): number => s.shape.kind === 'shot' ? s.shape.range : s.shape.radius;
-  assert.ok(reach(great) > reach(plain) && (great.effects[0].damage ?? 0) >= (plain.effects[0].damage ?? 0) && (great.effects[0].push ?? 0) >= (plain.effects[0].push ?? 0));
+  assert.ok(reach(great) > reach(plain) && (must(great.effects[0], 'great.effects[0]').damage ?? 0) >= (must(plain.effects[0], 'plain.effects[0]').damage ?? 0) && (must(great.effects[0], 'great.effects[0]').push ?? 0) >= (must(plain.effects[0], 'plain.effects[0]').push ?? 0));
 }
 w = newWorld();
 events = play(w, 'rune 1; rune 1; cast');
@@ -76,7 +77,7 @@ assert.deepEqual(eventsOf(play(w, 'wait 60'), 'spell-cast').map(e => e.spell), [
 
 // a combination that means nothing fizzles: a little mana is lost and the runes are cleared. Every combination
 // means something today, so one row is taken out of the table for this check
-const goneAt = SPELLS.findIndex(s => s.id === 'great-fireball'), gone = SPELLS.splice(goneAt, 1)[0];
+const goneAt = SPELLS.findIndex(s => s.id === 'great-fireball'), gone = must(SPELLS.splice(goneAt, 1)[0], 'SPELLS.splice(goneAt, 1)[0]');
 assert.equal(spellFor(['fire', 'fire']), undefined);
 w = newWorld();
 events = play(w, 'rune 1; rune 1; cast');
@@ -159,27 +160,27 @@ assert.equal(w.spells.shots.length, 0);
 w = newWorld();
 w.monsters.calm = true; // the monsters stand still for this: it is about the shove alone
 play(w, 'xp 999; monster bramble-imp 45.5 6.8; wait 1');
-const imp = w.areas.town.actors.find(a => a.row === 'bramble-imp')!;
+const imp = must(stateIn(w, 'town').actors.find(a => a.row === 'bramble-imp'), "stateIn(w, 'town').actors.find(a => a.row === 'bramble-imp')");
 w.mage.x = imp.x - 30; w.mage.y = imp.y;
 const impX = imp.x;
 events = play(w, 'face e; rune 4; cast; wait 30');
 const pushed = eventsOf(events, 'actor-pushed');
 assert.deepEqual(pushed.map(e => e.actor), [imp.id]);
 // (being hit also knocks it back a little, which is the monsters' own rule: the shove itself is what the spell says)
-assert.ok(imp.x > impX && pushed[0].dx > 0 && pushed[0].dx <= 28 + 1e-9 && imp.y === pushed[0].y, 'pushed east, no further than the spell says');
+assert.ok(imp.x > impX && must(pushed[0], 'pushed[0]').dx > 0 && must(pushed[0], 'pushed[0]').dx <= 28 + 1e-9 && imp.y === must(pushed[0], 'pushed[0]').y, 'pushed east, no further than the spell says');
 assert.ok(canStand(town, imp.x, imp.y, imp.feet, actorsHere(w), imp));
-const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
+const maren = must(stateIn(w, 'town').actors.find(a => a.id === 'maren'), "stateIn(w, 'town').actors.find(a => a.id === 'maren')");
 w.mage.x = maren.x - 30; w.mage.y = maren.y;
 const marenX = maren.x;
 events = play(w, 'mana 100; cast; wait 30');
 assert.ok(eventsOf(events, 'effect-landed').some(e => e.target.kind === 'actor' && e.target.id === 'maren'));
 assert.equal(maren.x, marenX);
 // something solid stops a shove: an imp against the well goes nowhere
-const well = town.props.find(t => t.id === 'well')!;
-imp.x = well.x - well.solid!.halfW - imp.feet.halfW; imp.y = well.y - 2;
+const well = must(town.props.find(t => t.id === 'well'), "town.props.find(t => t.id === 'well')");
+imp.x = well.x - must(well.solid, 'well.solid').halfW - imp.feet.halfW; imp.y = well.y - 2;
 w.mage.x = imp.x - 30; w.mage.y = imp.y;
 play(w, 'mana 100; face e; cast; wait 30');
-assert.equal(imp.x, well.x - well.solid!.halfW - imp.feet.halfW);
+assert.equal(imp.x, well.x - must(well.solid, 'well.solid').halfW - imp.feet.halfW);
 
 // mana comes back by itself, a point every MANA_REGEN_STEPS, and stops at a full bar (food and potions restore it faster: tests/tower.ts)
 w = newWorld();
@@ -213,8 +214,8 @@ console.log('runes ok');
   const { grimoireHeight } = await import('../src/scenes/overlays/grimoire');
   const { H } = await import('../src/engine/gfx');
   const lines = [
-    toastFor({ type: 'spell-discovered', actor: 'mage', spell: 'fireball' } as never),
-    ...(['empty', 'mana', 'unknown'] as const).map(reason => toastFor({ type: 'spell-fizzled', actor: 'mage', reason, combo: [], x: 0, y: 0 } as never)),
+    toastFor({ type: 'spell-discovered', spell: 'fireball' }),
+    ...(['empty', 'mana', 'unknown'] as const).map(reason => toastFor({ type: 'spell-fizzled', actor: 'mage', reason, combo: [], x: 0, y: 0 })),
   ];
   assert.equal(lines[0], 'New spell: Fireball.');
   for (const line of lines) assert.ok(line && line.split('. ').length <= 2 && line.length <= 32, `"${line}" is a short toast`);

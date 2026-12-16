@@ -17,9 +17,14 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { checkScript, scriptCatalogue } from '../src/dev/scriptCatalogue';
 import { editedOnPage, pull, push, readListing, scriptText, type Held } from '../src/dev/scriptSync';
+import { isRecordOf, isStrings } from '../src/guards';
 
 const FILE = 'script/script.json';
-const read = (): Record<string, string[]> => JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, string[]>;
+const read = (): Record<string, string[]> => {
+  const v: unknown = JSON.parse(readFileSync(FILE, 'utf8'));
+  if (!isRecordOf(v, isStrings)) throw new Error(`${FILE} is not a table of lines`);
+  return v;
+};
 
 const OUT = '.scriptsync';
 function listing(path: string | undefined): Record<string, Held> {

@@ -16,6 +16,7 @@ import { WARDS } from '../src/game/data/wards';
 import { TAGS, type Effect } from '../src/game/effects';
 import { EFFECTS } from '../src/game/fx';
 import type { Reward } from '../src/game/progress';
+import { list, num, parseObj, str } from './helpers/json';
 
 const unique = (name: string, rows: Array<{ id: string }>): void => assert.equal(new Set(rows.map(r => r.id)).size, rows.length, `${name} ids are unique`);
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
@@ -72,15 +73,15 @@ for (const m of MONSTERS) {
 const ACTIONS = ['idle', 'walk', 'windup', 'attack', 'hurt', 'death'];
 function strips(json: string, clips: string[], rows: number): void {
   asset(json);
-  const sheet = JSON.parse(readFileSync(new URL(`../assets/${json}`, import.meta.url), 'utf8'));
+  const sheet = parseObj(readFileSync(new URL(`../assets/${json}`, import.meta.url), 'utf8')), cellSize = num(sheet, 'cell');
   for (const name of clips) {
-    const clip = sheet[name];
-    assert.ok(clip && clip.frames > 0 && clip.fps > 0, `${json}: a ${name} clip`);
-    asset(clip.sheet);
-    const png = readFileSync(new URL(`../assets/${clip.sheet}`, import.meta.url));
-    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [clip.frames * sheet.cell, rows * sheet.cell], `${clip.sheet} is ${clip.frames} frames by ${rows} rows`);
+    const frames = num(sheet, `${name}.frames`), file = str(sheet, `${name}.sheet`);
+    assert.ok(frames > 0 && num(sheet, `${name}.fps`) > 0, `${json}: a ${name} clip`);
+    asset(file);
+    const png = readFileSync(new URL(`../assets/${file}`, import.meta.url));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [frames * cellSize, rows * cellSize], `${file} is ${frames} frames by ${rows} rows`);
   }
-  assert.equal(sheet.rows.length, rows);
+  assert.equal(list(sheet, 'rows').length, rows);
 }
 for (const m of MONSTERS) strips(`monsters/${m.id}/${m.id}.json`, ACTIONS, 1);
 assert.equal(new Set(MONSTERS.flatMap(m => ACTIONS.map(a => `monsters/${m.id}/${a}.png`))).size, MONSTERS.length * ACTIONS.length);
@@ -124,10 +125,10 @@ console.log('data ok');
 
 // the mage has one clip per action, and every clip's sheet is on disk with a row per direction
 {
-  const mage = JSON.parse(readFileSync(new URL('../assets/characters/mage/mage.json', import.meta.url), 'utf8'));
-  assert.equal(mage.rows.length, 8);
+  const mage = parseObj(readFileSync(new URL('../assets/characters/mage/mage.json', import.meta.url), 'utf8'));
+  assert.equal(list(mage, 'rows').length, 8);
   for (const clip of ['walk', 'carryWalk', 'levitateWalk', 'dodge', 'cast', 'channel', 'castWalk', 'castStrafe', 'guardStep']) {
-    assert.ok(mage[clip].frames > 0 && mage[clip].fps > 0, clip);
-    asset(mage[clip].sheet);
+    assert.ok(num(mage, `${clip}.frames`) > 0 && num(mage, `${clip}.fps`) > 0, clip);
+    asset(str(mage, `${clip}.sheet`));
   }
 }

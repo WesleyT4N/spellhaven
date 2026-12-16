@@ -100,7 +100,9 @@ const nextOf = (list: number[], v: number): number => must(list[(list.indexOf(v)
 const name = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);
 const unlock = (w: World, flag: string): void => { if (!w.progress.unlocks.includes(flag)) w.progress.unlocks.push(flag); };
 
-interface Cheat { label: (w: World) => string; run: (w: World, scene: PlayScene) => void | 'play' }
+/** What a cheat may ask of the play scene. */
+type CheatScene = Pick<PlayScene, 'sleepSoon'>;
+interface Cheat { label: (w: World) => string; run: (w: World, scene: CheatScene) => void | 'play' }
 
 function goTo(w: World, area: string): void {
   const a = areaOf(area);

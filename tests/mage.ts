@@ -8,7 +8,8 @@ import { eventsOf } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { landEffect } from '../src/game/effects';
 import { ACCEL_STEPS, CAST_WALK, DODGE_INVULN, DODGE_REST, DODGE_SPEED, DODGE_STEPS, STOP_STEPS, WALK_SPEED } from '../src/game/mage';
-import { newWorld, stepWorld } from '../src/game/world';
+import { newWorld, stepWorld, stateIn } from '../src/game/world';
+import { must } from '../src/must';
 
 assert.equal(dirOf(1, 0), 'east');
 assert.equal(dirOf(-1, 1), 'south-west');
@@ -49,7 +50,8 @@ assert.equal(w.mage.x, xs);
 // turning round is eased too: he slows, stops and comes back, never jumping to full speed the other way
 for (let i = 0; i < 20; i++) stepWorld(w, east);
 stepWorld(w, { ...IDLE, x: -1 });
-assert.ok(w.mage.vx > 0 && (w.mage.dir as string) === 'west', 'he faces the new way at once but still drifts east for a moment');
+assert.ok(w.mage.vx > 0, 'he still drifts east for a moment');
+assert.equal(w.mage.dir, 'west', 'but faces the new way at once');
 for (let i = 0; i < 2 * ACCEL_STEPS; i++) stepWorld(w, { ...IDLE, x: -1 });
 assert.ok(near(w.mage.vx, -TOP));
 // a diagonal tops out at the same speed as a straight line
@@ -91,18 +93,18 @@ stepWorld(w, { ...east, cast: true });
 assert.ok(Math.abs(Math.hypot(w.mage.vx, w.mage.vy) - WALK_SPEED * CAST_WALK / STEP_HZ) < 1e-9);
 
 // walking into the well stops him, and pushing diagonally slides him along it
-const well = town.props.find(t => t.id === 'well')!;
+const well = must(town.props.find(t => t.id === 'well'), "town.props.find(t => t.id === 'well')");
 w = newWorld();
 w.mage.x = well.x - 60; w.mage.y = well.y - 4;
 for (let i = 0; i < 3 * STEP_HZ; i++) stepWorld(w, east);
-assert.ok(w.mage.x < well.x - well.solid!.halfW, 'the well blocks');
+assert.ok(w.mage.x < well.x - must(well.solid, 'well.solid').halfW, 'the well blocks');
 const stuckX = w.mage.x;
 for (let i = 0; i < STEP_HZ; i++) stepWorld(w, southEast);
 assert.ok(w.mage.y > well.y - 4 && w.mage.x >= stuckX, 'he slides along it');
 
 // a villager blocks him too
 w = newWorld();
-const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
+const maren = must(stateIn(w, 'town').actors.find(a => a.id === 'maren'), "stateIn(w, 'town').actors.find(a => a.id === 'maren')");
 w.mage.x = maren.x - 40; w.mage.y = maren.y;
 for (let i = 0; i < 2 * STEP_HZ; i++) stepWorld(w, east);
 assert.ok(w.mage.x <= maren.x - maren.feet.halfW - w.mage.feet.halfW, 'Maren is in the way');
@@ -136,7 +138,7 @@ assert.equal(eventsOf(stepWorld(w, dodge), 'dodge-start').length, 1);
 // with a direction held he dodges that way, whatever he was facing
 w = newWorld();
 dodges = eventsOf(stepWorld(w, { ...dodge, x: -1, y: -1 }), 'dodge-start');
-assert.equal(dodges[0].dir, 'north-west');
+assert.equal(must(dodges[0], 'dodges[0]').dir, 'north-west');
 assert.ok(w.mage.x < x0 && w.mage.y < y0);
 // nothing can hurt him for the first DODGE_INVULN steps of a dodge; after that he can be hit again
 w = newWorld();
@@ -184,16 +186,17 @@ assert.deepEqual(stepWorld(w, { ...IDLE, cast: true }), []);
 assert.ok(w.mage.castQueued && w.mage.state === 'dodge');
 for (let i = 2; i < DODGE_STEPS; i++) assert.deepEqual(stepWorld(w, IDLE), []);
 assert.deepEqual(stepWorld(w, IDLE).map(e => e.type), ['cast-start']);
-assert.ok((w.mage.state as string) === 'cast' && !w.mage.castQueued);
+assert.equal(w.mage.state, 'cast');
+assert.ok(!w.mage.castQueued);
 // and only once: after that cast he is idle again
 for (let i = 0; i < steps; i++) stepWorld(w, IDLE);
 assert.equal(w.mage.state, 'idle');
 for (let i = 0; i < 30; i++) assert.equal(eventsOf(stepWorld(w, IDLE), 'cast-start').length, 0);
 // dodging into the well stops him flush against it, not inside it and not short of it
 w = newWorld();
-w.mage.x = well.x - well.solid!.halfW - w.mage.feet.halfW - 21.5; w.mage.y = well.y - 4; w.mage.dir = 'east';
+w.mage.x = well.x - must(well.solid, 'well.solid').halfW - w.mage.feet.halfW - 21.5; w.mage.y = well.y - 4; w.mage.dir = 'east';
 for (let i = 0; i <= DODGE_STEPS; i++) stepWorld(w, i ? IDLE : dodge);
-const gap = well.x - well.solid!.halfW - w.mage.feet.halfW - w.mage.x;
+const gap = well.x - must(well.solid, 'well.solid').halfW - w.mage.feet.halfW - w.mage.x;
 assert.ok(gap >= 0 && gap < 2, `flush against the well (${gap})`);
 assert.equal(w.mage.vx, 0, 'the wall takes his speed');
 // with no HP left he does nothing

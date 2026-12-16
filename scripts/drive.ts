@@ -42,9 +42,10 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
+import type { DevHook } from '../src/dev/hook';
 
 /** Where the touch stick is pushed for each direction. */
-const STICK: Record<string, [number, number]> = { n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1] };
+const STICK: Partial<Record<string, readonly [number, number]>> = { n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1] };
 const DRIVER_ONLY = ['shot', 'mapshot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'craft', 'ui', 'tap', 'drag', 'touch', 'press', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title', 'newgame', 'keys'];
 /** "20" is a number, "true" a switch, anything else text. */
 const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
@@ -57,7 +58,7 @@ export interface Game {
   /** Run a script. Returns the lines it printed (events, state, map). */
   run(script: string): Promise<string[]>;
   /** Evaluate against the dev hook: game.hook(r => r.describe()). */
-  hook<T>(fn: (r: any) => T): Promise<T>;
+  hook<T>(fn: (r: DevHook) => T): Promise<T>;
   /** Save the canvas as a PNG. */
   shot(path: string): Promise<void>;
   close(): Promise<void>;
@@ -75,18 +76,20 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(pathToFileURL(file).href);
   await page.waitForFunction(() => 'spellhaven' in window, undefined, { timeout: 15000 });
-  await page.evaluate(seed => (window as any).spellhaven.reset(seed), o.seed ?? 1);
+  await page.evaluate(seed => window.spellhaven.reset(seed), o.seed ?? 1);
 
-  const hook = <T>(fn: (r: any) => T): Promise<T> => page.evaluate(`(${fn.toString()})(window.spellhaven)`) as Promise<T>;
+  // `fn` is sent to the page as its source and called there with the hook, so what comes back is what it returns
+  // (by way of the page's copy of it): Playwright is told so, since a function given as text has no type of its own
+  const hook = <T>(fn: (r: DevHook) => T): Promise<T> => page.evaluate<T>(`(${fn.toString()})(window.spellhaven)`);
   // two frames, so the canvas shows the state after the last step. With the clock stopped the game draws only when
   // asked (dev.redraw in src/dev/hook.ts), so a picture is asked for, in case something was written straight into the World
   const settle = (): Promise<void> => page.evaluate(() => new Promise<void>(r => {
-    (window as any).spellhaven.redraw();
+    window.spellhaven.redraw();
     requestAnimationFrame(() => requestAnimationFrame(() => r()));
   }));
   const shot = async (path: string): Promise<void> => {
     await settle();
-    if (await page.evaluate(() => !!(window as any).spellhavenLab?.isOpen())) await page.screenshot({ path });
+    if (await page.evaluate(() => !!window.spellhavenLab?.isOpen())) await page.screenshot({ path });
     else await page.locator('#game').screenshot({ path });
   };
 
@@ -97,10 +100,10 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       if (!pending.length) return;
       const text = pending.join(';');
       pending = [];
-      out.push(...await page.evaluate(s => (window as any).spellhaven.run(s) as string[], text));
+      out.push(...await page.evaluate(s => window.spellhaven.run(s), text));
     };
     for (const line of script.split(/[;\n]/).map(s => s.trim()).filter(Boolean)) {
-      const [cmd, a, b, ...more] = line.split(/\s+/);
+      const [cmd = '', a, b, ...more] = line.split(/\s+/);
       if (!DRIVER_ONLY.includes(cmd)) { pending.push(line); continue; }
       await flush();
       if (cmd === 'shot') {
@@ -111,7 +114,7 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       } else if (cmd === 'mapshot') {
         mkdirSync(outDir, { recursive: true });
         const path = `${outDir}/${a ?? 'map'}.png`;
-        writeFileSync(path, Buffer.from((await hook(r => r.areaShot() as string)).split(',')[1], 'base64'));
+        writeFileSync(path, Buffer.from((await hook(r => r.areaShot())).split(',')[1] ?? '', 'base64'));
         out.push(`saved ${path}`);
       } else if (cmd === 'state') out.push(await hook(r => r.describe()));
       else if (cmd === 'map') out.push(await hook(r => r.map()));
@@ -123,42 +126,42 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       else if (cmd === 'debug') await hook(r => r.debug());
       else if (cmd === 'title') await hook(r => r.title());
       else if (cmd === 'newgame') await hook(r => r.newGame());
-      else if (cmd === 'keys') await page.evaluate(k => (window as any).spellhaven.ui({ keys: k }), [a, b, ...more].filter(Boolean));
+      else if (cmd === 'keys') await page.evaluate(k => window.spellhaven.ui({ keys: k }), [a, b, ...more].filter((k): k is string => !!k));
       else if (cmd === 'audio') {
         const a = await hook(r => r.audio());
         const name = (p: string): string => p.replace(/^audio\/(sfx|music)\//, '').replace('.mp3', '');
         out.push(`audio ${a.running ? 'running' : 'not started'}${a.muted ? ', muted' : ''} | music ${a.wanted ? name(a.wanted) : 'none'} | ` +
           a.log.filter((e: { kind: string }) => e.kind === 'sfx').map((e: { path: string }) => name(e.path)).join(' '));
       }
-      else if (cmd === 'ui') await page.evaluate(k => (window as any).spellhaven.ui({ [k]: true }), a);
+      else if (cmd === 'ui') await page.evaluate(k => window.spellhaven.ui({ [k]: true }), a ?? '');
       else if (cmd === 'lab') {
-        if (a === 'close') await page.evaluate(() => (window as any).spellhavenLab.close());
-        else await page.evaluate(([tab, key]) => (window as any).spellhavenLab.open(tab, key), [a, b]);
-        out.push(JSON.stringify(await page.evaluate(() => (window as any).spellhavenLab.state())));
-      } else if (cmd === 'labcast') await page.evaluate(id => (window as any).spellhavenLab.cast(id), a);
-      else if (cmd === 'labstep') await page.evaluate(n => (window as any).spellhavenLab.step(n), Number(a ?? 1));
-      else if (cmd === 'labview') await page.evaluate(o => (window as any).spellhavenLab.view(o), Object.fromEntries([a, b, ...more].filter(Boolean).map(kv => { const [k, v] = kv.split('='); return [k, k === 'along' ? v.split(',') : value(v)]; })));
-      else if (cmd === 'labset') await page.evaluate(([file, path, v]) => (window as any).spellhavenLab.set(file, path, v), [a, b, value(more.join(' '))] as [string, string, number | boolean | string]);
-      else if (cmd === 'touch') await page.evaluate(([x, y, n]) => (window as any).spellhaven.finger({ x, y }, n), [Number(a), Number(b), Number(more[0] ?? 1)]);
+        if (a === 'close') await page.evaluate(() => window.spellhavenLab.close());
+        else await page.evaluate(([tab, key]) => window.spellhavenLab.open(tab, key), [a, b]);
+        out.push(JSON.stringify(await page.evaluate(() => window.spellhavenLab.state())));
+      } else if (cmd === 'labcast') await page.evaluate(id => window.spellhavenLab.cast(id), a ?? '');
+      else if (cmd === 'labstep') await page.evaluate(n => window.spellhavenLab.step(n), Number(a ?? 1));
+      else if (cmd === 'labview') await page.evaluate(o => window.spellhavenLab.view(o), Object.fromEntries([a, b, ...more].filter((kv): kv is string => !!kv).map(kv => { const [k = '', v = ''] = kv.split('='); return [k, k === 'along' ? v.split(',') : value(v)]; })));
+      else if (cmd === 'labset') { const args: [string, string, number | boolean | string] = [a ?? '', b ?? '', value(more.join(' '))]; await page.evaluate(([file, path, v]) => window.spellhavenLab.set(file, path, v), args); }
+      else if (cmd === 'touch') await page.evaluate(([x, y, n]) => window.spellhaven.finger({ x, y }, n), [Number(a), Number(b), Number(more[0] ?? 1)] as const);
       else if (cmd === 'press') {
         const found = await page.evaluate(([id, n]) => {
-          const r = (window as any).spellhaven, at = r.touchButtons().find((t: { id: string }) => t.id === id);
+          const r = window.spellhaven, at = r.touchButtons().find(t => t.id === id);
           if (at) r.finger({ x: at.x, y: at.y }, n);
           return !!at;
-        }, [a, Number(b ?? 1)] as [string, number]);
+        }, [a ?? '', Number(b ?? 1)] as const);
         if (!found) throw new Error(`"${line}": "${a}" is not a touch button`);
       } else if (cmd === 'stick') {
         const v = STICK[a ?? ''];
         if (!v) throw new Error(`"${line}": "${a}" is not a direction (${Object.keys(STICK).join(', ')})`);
-        await page.evaluate(([x, y, n]) => (window as any).spellhaven.finger({ x: 64, y: 320 }, n, { x: 64 + x * 30, y: 320 + y * 30 }), [v[0], v[1], Number(b ?? 1)]);
-      } else if (cmd === 'live') await page.evaluate(n => (window as any).spellhaven.live(n), Number(a ?? 1));
+        await page.evaluate(([x, y, n]) => window.spellhaven.finger({ x: 64, y: 320 }, n, { x: 64 + x * 30, y: 320 + y * 30 }), [v[0], v[1], Number(b ?? 1)] as const);
+      } else if (cmd === 'live') await page.evaluate(n => window.spellhaven.live(n), Number(a ?? 1));
       else if (cmd === 'drag') {
-        const [x1, y1, x2, y2] = line.split(/\s+/).slice(1).map(Number);
+        const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = line.split(/\s+/).slice(1).map(Number);
         await page.evaluate(([from, to]) => {
-          const r = (window as any).spellhaven, mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+          const r = window.spellhaven, mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
           r.ui({ tap: from, point: from }); r.ui({ point: mid }); r.ui({ point: to }); r.ui({ drop: to });
-        }, [{ x: x1, y: y1 }, { x: x2, y: y2 }]);
-      } else if (cmd === 'tap') await page.evaluate(p => (window as any).spellhaven.ui({ tap: p }), { x: Number(a), y: Number(b) });
+        }, [{ x: x1, y: y1 }, { x: x2, y: y2 }] as const);
+      } else if (cmd === 'tap') await page.evaluate(p => window.spellhaven.ui({ tap: p }), { x: Number(a), y: Number(b) });
     }
     await flush();
     return out;
@@ -178,7 +181,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     for (const line of await game.run(args.join(' '))) console.log(line);
     // the last line says where the game is; a script that ends in the lab has no game running to describe
-    if (!await game.page.evaluate(() => !!(window as any).spellhavenLab?.isOpen())) console.log(await game.hook(r => r.scene() === 'play' ? r.describe() : 'on the title screen'));
+    if (!await game.page.evaluate(() => !!window.spellhavenLab?.isOpen())) console.log(await game.hook(r => r.scene() === 'play' ? r.describe() : 'on the title screen'));
     if (game.errors.length) { console.error(`page errors:\n${game.errors.join('\n')}`); process.exitCode = 1; }
   } finally {
     await game.close();

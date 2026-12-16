@@ -5,15 +5,17 @@ import { asciiMap, describe } from '../src/dev/ascii';
 import { play } from '../src/dev/script';
 import { WALKER_FEET } from '../src/game/actors';
 import { areaH, areaW, canStand, exitAt, TILE, type Area } from '../src/game/area';
-import { AREAS } from '../src/game/areas';
+import { AREAS, areaOf } from '../src/game/areas';
 import { forest } from '../src/game/areas/forest';
 import { town } from '../src/game/areas/town';
 import { countItem, HOME, removeItem, ripe, ripeOn } from '../src/game/bag';
 import { PLANTS, plantRow } from '../src/game/data/plants';
 import { eventsOf } from '../src/game/events';
-import { newWorld } from '../src/game/world';
+import { newWorld, stateIn } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
 import { BAG_COLS, BAG_ROWS, BagOverlay, bagStacks, wrap } from '../src/scenes/overlays/bag';
+import { must } from '../src/must';
+import { jsonCopy } from './helpers/json';
 
 // the forest is one map about as big as the town (decided), and both are in the area list
 assert.ok(forest.cols * forest.rows >= town.cols * town.rows * 0.7 && forest.cols * forest.rows <= town.cols * town.rows * 1.3);
@@ -27,8 +29,8 @@ function reachable(area: Area): Set<string> {
   const todo = [start];
   seen.add(key(start.x, start.y));
   while (todo.length) {
-    const p = todo.pop()!;
-    for (const [dx, dy] of [[G, 0], [-G, 0], [0, G], [0, -G]]) {
+    const p = must(todo.pop(), 'todo.pop()');
+    for (const [dx, dy] of [[G, 0], [-G, 0], [0, G], [0, -G]] as const) {
       const x = p.x + dx, y = p.y + dy;
       if (x < 0 || y < 0 || x > areaW(area) || y > areaH(area) || seen.has(key(x, y)) || !canStand(area, x, y, WALKER_FEET)) continue;
       seen.add(key(x, y));
@@ -64,7 +66,7 @@ for (const area of Object.values(AREAS)) {
 assert.ok(forest.props.filter(p => p.plant === 'herb-patch').length >= 6 && forest.props.filter(p => p.plant === 'shroom-ring').length >= 6);
 // exits come in pairs: walking back through where he arrived leads to where he left
 for (const area of Object.values(AREAS)) for (const e of area.exits) {
-  assert.ok(AREAS[e.to].exits.some(back => back.to === area.id), `${area.id}: ${e.id} has a way back`);
+  assert.ok(areaOf(e.to).exits.some(back => back.to === area.id), `${area.id}: ${e.id} has a way back`);
 }
 
 // walking east along the town's road leads into the forest, and west along the path leads back
@@ -72,7 +74,7 @@ let w = newWorld(4);
 let events = play(w, 'tp 45 12; walk e 100');
 assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'town', to: 'forest' }]);
 assert.ok(w.mage.area === 'forest' && w.mage.dir === 'east' && exitAt(forest, w.mage.x, w.mage.y) === null);
-assert.equal(w.areas.forest.actors.filter(a => a.kind === 'monster').length, forest.spawns.length, 'the forest monsters are waiting');
+assert.equal(stateIn(w, 'forest').actors.filter(a => a.kind === 'monster').length, forest.spawns.length, 'the forest monsters are waiting');
 events = play(w, 'walk w 200');
 assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'forest', to: 'town' }]);
 assert.deepEqual([w.mage.area, w.mage.dir], ['town', 'west']);
@@ -85,19 +87,19 @@ assert.equal(w.mage.area, 'forest', 'the road from the square reaches the forest
 // gathering: interact with a ripe spot and its item is in the bag
 w = newWorld(4);
 play(w, 'area forest');
-const herb1 = forest.props.find(p => p.id === 'herb-1')!;
+const herb1 = must(forest.props.find(p => p.id === 'herb-1'), "forest.props.find(p => p.id === 'herb-1')");
 assert.ok(ripe(w, 'forest', herb1) && ripeOn(w, 'forest', herb1) === null);
 events = play(w, 'tp 7 10.7; face n; interact');
 const got = eventsOf(events, 'gathered');
 assert.equal(got.length, 1);
 assert.deepEqual({ ...got[0], count: 0 }, { type: 'gathered', prop: 'herb-1', plant: 'herb-patch', item: 'herb', count: 0, x: herb1.x, y: herb1.y });
 const herbRow = plantRow('herb-patch');
-assert.ok(got[0].count >= herbRow.min && got[0].count <= herbRow.max);
-assert.equal(countItem(w.bag, 'herb'), got[0].count);
-assert.deepEqual(w.bag.trip, { herb: got[0].count });
-assert.deepEqual(eventsOf(events, 'granted'), [{ type: 'granted', reward: { items: [{ item: 'herb', count: got[0].count }] } }], 'it pays out through grant');
+assert.ok(must(got[0], 'got[0]').count >= herbRow.min && must(got[0], 'got[0]').count <= herbRow.max);
+assert.equal(countItem(w.bag, 'herb'), must(got[0], 'got[0]').count);
+assert.deepEqual(w.bag.trip, { herb: must(got[0], 'got[0]').count });
+assert.deepEqual(eventsOf(events, 'granted'), [{ type: 'granted', reward: { items: [{ item: 'herb', count: must(got[0], 'got[0]').count }] } }], 'it pays out through grant');
 assert.deepEqual(eventsOf(events, 'interact').map(e => e.use), ['gather']);
-assert.ok(asciiMap(w).includes(',') && describe(w).includes(`herb ${got[0].count}`));
+assert.ok(asciiMap(w).includes(',') && describe(w).includes(`herb ${must(got[0], 'got[0]').count}`));
 
 // a picked spot gives nothing more until its days have passed
 assert.ok(!ripe(w, 'forest', herb1));
@@ -132,8 +134,7 @@ assert.equal(countItem(w.bag, 'herb'), 1, 'the items themselves come home');
 // a save holds which spots are picked: the loaded copy agrees about every spot and plays on the same
 w = newWorld(9);
 play(w, 'area forest; tp 7 10.7; face n; interact; day 1; tp 14 10.2; interact');
-const loaded = JSON.parse(JSON.stringify(w));
-assert.deepEqual(loaded, w);
+const loaded = jsonCopy(w);
 for (const p of forest.props) assert.equal(ripe(loaded, 'forest', p), ripe(w, 'forest', p));
 const rest = 'day 1; tp 7 10.7; interact; tp 14 10.2; interact; tp 21.5 5.2; interact';
 assert.deepEqual(play(loaded, rest), play(w, rest));
