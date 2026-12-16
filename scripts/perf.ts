@@ -82,7 +82,7 @@ export interface PerfProbe { calls: { image: number; rect: number; text: number;
 interface Result {
   profile: string; scene: string; frames: number;
   jsMean: number; jsP95: number; paintMean: number; paintP95: number;
-  image: number; rect: number; text: number; allocKb: number; gcPerSec: number; late: number;
+  image: number; rect: number; text: number; allocKb: number; gcPerSec: number; late: number; sentKb: number;
   top: Array<{ name: string; ms: number }>; topAlloc: Array<{ name: string; kb: number }>;
 }
 
@@ -106,7 +106,9 @@ async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Sc
   await cdp.send('HeapProfiler.collectGarbage');
   await cdp.send('Profiler.start');
   await cdp.send('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  const sent0 = await page.evaluate(() => window.spellhaven.stageInfo?.()?.sent ?? 0);
   const a = await measure(page, ms, false);
+  const sent1 = await page.evaluate(() => window.spellhaven.stageInfo?.()?.sent ?? 0);
   const heap = (await cdp.send('HeapProfiler.stopSampling')).profile.head;
   const cpu = (await cdp.send('Profiler.stop')).profile;
   // 2: the same with the canvas made to finish inside the frame
@@ -141,7 +143,7 @@ async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Sc
     profile: profile.name, scene: scene.name, frames: a.frames.length,
     jsMean: mean(a.frames), jsP95: pct(a.frames, 0.95), paintMean: mean(b.frames), paintP95: pct(b.frames, 0.95),
     image: a.calls.image / n, rect: a.calls.rect / n, text: a.calls.text / n,
-    allocKb: total / n / 1024, gcPerSec: gcs / (ms / 1000), late: a.gaps.filter(g => g > 20).length / (a.gaps.length || 1),
+    allocKb: total / n / 1024, sentKb: (sent1 - sent0) / n / 1024, gcPerSec: gcs / (ms / 1000), late: a.gaps.filter(g => g > 20).length / (a.gaps.length || 1),
     top: topList, topAlloc: [...al].sort((x, y) => y[1] - x[1]).slice(0, top).map(([name, s]) => ({ name, kb: s / n / 1024 })),
   };
 }
@@ -191,6 +193,7 @@ try {
       console.log(`${r.scene.padEnd(18)} ${`${f1(r.jsMean)} / ${f1(r.jsP95)}`.padEnd(19)} ${`${f1(r.paintMean)} / ${f1(r.paintP95)}`.padEnd(17)} ${`${r.image.toFixed(0)} / ${r.rect.toFixed(0)} / ${r.text.toFixed(0)}`.padEnd(21)} ${r.allocKb.toFixed(1).padEnd(15)} ${r.gcPerSec.toFixed(1).padEnd(6)} ${(r.late * 100).toFixed(0)}%`);
       console.log(`    time, ms a frame: ${r.top.map(t => `${t.name} ${t.ms.toFixed(2)}`).join(', ')}`);
       console.log(`    allocations, KB a frame: ${r.topAlloc.map(t => `${t.name} ${t.kb.toFixed(1)}`).join(', ')}`);
+      console.log(`    pictures sent to the graphics card: ${r.sentKb.toFixed(0)} KB a frame`);
     }
     if (errors.length) { console.error(`page errors:\n${errors.join('\n')}`); process.exitCode = 1; }
     await context.close();

@@ -10,6 +10,7 @@ import { IDLE, type Intent } from '../game/intent';
 import { newGame, newWorld, type World } from '../game/world';
 import type { GameEvent } from '../game/events';
 import { NO_UI, type Controls, type UiInput } from '../scenes/controls';
+import { hd } from '../scenes/hdView';
 import { PlayScene } from '../scenes/play';
 import { clearSave, loadGame } from '../scenes/saving';
 import { getScene, setScene } from '../scenes/scene';
@@ -63,6 +64,8 @@ function makeHook() {
     timing(on = true): void { dev.timing = on; },
     /** Draw the HD stage at no more than this many rows of pixels (1600 is the usual limit). */
     stage(rows = 1600): void { dev.stageRows = rows; },
+    /** What the HD stage asked of the graphics card (Three.js's counts) and the bytes of pictures it has sent so far. */
+    stageInfo(): { calls: number; triangles: number; textures: number; geometries: number; sent: number } | null { return hd.stage?.info ?? null; },
     /** Start a fresh game with a seed, with the clock stopped. */
     reset(seed = 1): string {
       dev.manual = true;

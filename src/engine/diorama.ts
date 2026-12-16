@@ -523,6 +523,8 @@ export class Diorama {
   private toCards: Batch; private toPanels: Batch; private toShadows: Batch; private toCasters: Batch;
   /** Who recorded the still scenery now held, and what it was of: the scene that drew it compares this to know whether it is still right. */
   scenery: unknown = null;
+  /** Bytes of pictures sent to the graphics card since the stage was made (`info.sent`): the frame timer and `npm run perf` show it a frame. */
+  private sentBytes = 0;
   private lights: DioramaLight[] = [];
   private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
   // kept for reuse, so a frame makes nothing new
@@ -631,6 +633,7 @@ export class Diorama {
     if (same && t.image === src && (rows < h || cols < w)) {
       // only a rectangle changed: send that alone, from the canvas (`src[name]` stands for the canvas and is never drawn with itself)
       if (rows > 0 && cols > 0) {
+        this.sentBytes += rows * cols * 4;
         const s = this.src[name] ??= new Texture();
         s.image = src;
         this.region.min.set(left, from); this.region.max.set(left + cols, from + rows); this.at.set(left, from);
@@ -650,6 +653,7 @@ export class Diorama {
     }
     t.image = src;
     t.needsUpdate = true;
+    this.sentBytes += w * h * 4;
   }
 
   /** A small grid of 0 to 255 values (which corners of the map are water), stretched smoothly over the area. */
@@ -854,9 +858,9 @@ export class Diorama {
   }
 
   /** What the graphics card did for the last frame: draw calls and triangles, and the textures and buffers it holds. */
-  get info(): { calls: number; triangles: number; textures: number; geometries: number } {
+  get info(): { calls: number; triangles: number; textures: number; geometries: number; sent: number } {
     const i = this.r.info;
-    return { calls: i.render.calls, triangles: i.render.triangles, textures: i.memory.textures, geometries: i.memory.geometries };
+    return { calls: i.render.calls, triangles: i.render.triangles, textures: i.memory.textures, geometries: i.memory.geometries, sent: this.sentBytes };
   }
 
   /**
