@@ -33,7 +33,7 @@ export function notesFromEvents(list: Note[], events: readonly GameEvent[]): voi
 /** Age every note one step and drop the finished ones. */
 export function stepNotes(list: Note[]): void {
   for (const n of list) n.t++;
-  for (let i = list.length - 1; i >= 0; i--) if (list[i].t >= NOTE_STEPS) list.splice(i, 1);
+  for (let i = list.length - 1; i >= 0; i--) if ((list[i]?.t ?? NOTE_STEPS) >= NOTE_STEPS) list.splice(i, 1);
 }
 
 const rise = (n: Note): number => Math.round(NOTE_RISE * Math.min(1, n.t / (NOTE_STEPS * 0.6)));

@@ -48,8 +48,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
     if (v === undefined || v === false) continue;
     if (typeof v === 'function') el.addEventListener(k.replace(/^on/, ''), v);
     else if (k === 'class') el.className = String(v);
-    else if (k === 'value' && 'value' in el) (el as HTMLInputElement).value = String(v);
-    else if (k === 'checked' && 'checked' in el) (el as HTMLInputElement).checked = !!v;
+    else if (k === 'value' && (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement)) el.value = String(v);
+    else if (k === 'checked' && el instanceof HTMLInputElement) el.checked = !!v;
     else el.setAttribute(k, v === true ? '' : String(v));
   }
   for (const c of kids) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
@@ -68,4 +68,4 @@ export function choice<T extends string | number | boolean>(options: Array<[T, s
 }
 
 export const check = (text: string, on: boolean, set: (on: boolean) => void): HTMLLabelElement =>
-  h('label', {}, h('input', { type: 'checkbox', checked: on, onchange: e => set((e.target as HTMLInputElement).checked) }), text);
+  h('label', {}, h('input', { type: 'checkbox', checked: on, onchange: e => set(e.target instanceof HTMLInputElement && e.target.checked) }), text);

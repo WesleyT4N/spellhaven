@@ -5,7 +5,7 @@ import { audioState, clearAudioLog } from '../engine/audio';
 import { view } from '../engine/gfx';
 import { endStep } from '../engine/input';
 import { areaH, areaW } from '../game/area';
-import { AREAS } from '../game/areas';
+import { areaOf } from '../game/areas';
 import { IDLE, type Intent } from '../game/intent';
 import { newGame, newWorld, type World } from '../game/world';
 import type { GameEvent } from '../game/events';
@@ -17,6 +17,8 @@ import { TitleScene } from '../scenes/title';
 import { touchButtons, type TouchButton } from '../scenes/touch';
 import { asciiMap, describe, formatEvent } from './ascii';
 import { parseScript, runOps } from './script';
+import { elementById } from '../guards';
+import { must } from '../must';
 
 /**
  * `manual`: while true, main.ts stops stepping the game on its own: only the hook's step() and run() advance it.
@@ -121,7 +123,7 @@ export function installDevHook(): void {
      * and lift it. With `to`, the finger slides there first, which is how the walk stick is pushed.
      */
     finger(at: { x: number; y: number }, steps = 1, to?: { x: number; y: number }): void {
-      const canvas = document.getElementById('game') as HTMLCanvasElement, r = canvas.getBoundingClientRect();
+      const canvas = elementById('game', HTMLCanvasElement), r = canvas.getBoundingClientRect();
       const send = (type: string, p: { x: number; y: number }): void => {
         canvas.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 31, bubbles: true,
           clientX: r.left + p.x * r.width / view.w, clientY: r.top + p.y * r.height / view.h }));
@@ -142,9 +144,9 @@ export function installDevHook(): void {
     map: (): string => asciiMap(play().world),
     /** A picture of the whole area the mage is in (ground and props), as a PNG data URL. */
     areaShot(): string {
-      const area = AREAS[play().world.mage.area], canvas = document.createElement('canvas');
+      const area = areaOf(play().world.mage.area), canvas = document.createElement('canvas');
       canvas.width = areaW(area); canvas.height = areaH(area);
-      play().drawAreaMap(canvas.getContext('2d')!);
+      play().drawAreaMap(must(canvas.getContext('2d'), 'a 2D canvas'));
       return canvas.toDataURL('image/png');
     },
     /** How many overlays are open. */
@@ -160,5 +162,5 @@ export function installDevHook(): void {
   };
   // a redraw is asked for by every member but these, which only read
   const reads = ['world', 'touchButtons', 'toasts', 'describe', 'map', 'areaShot', 'overlays', 'notes', 'fx', 'audio'] as const;
-  (window as unknown as { spellhaven: typeof hook }).spellhaven = watched(hook, reads);
+  Object.assign(window, { spellhaven: watched(hook, reads) });
 }

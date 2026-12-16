@@ -6,6 +6,7 @@
 // An entry whose `lines` differ from its `game` has been edited on the page and is not in the game yet.
 // Everything here is pure: scripts/scriptsync.ts reads and writes the files, and docs/SCRIPT.md has the routine.
 import { checkScript, scriptCatalogue, type ScriptEntry } from './scriptCatalogue';
+import { isRecord, isStrings, keysOf } from '../guards';
 
 export type Script = Record<string, string[]>;
 
@@ -18,14 +19,14 @@ export interface EditorDoc extends Omit<ScriptEntry, 'id' | 'who'> {
 }
 
 /** What the editor holds for one entry, as a listing of its documents gives it. */
-export interface Held { data: Partial<EditorDoc> & Record<string, unknown>; version: number }
+export interface Held { data: Record<string, unknown>; version: number }
 
 /** One write to the editor: a whole document, some fields of one, or its removal. */
 export interface Write { op: 'set' | 'merge' | 'delete'; id: string; data?: Partial<EditorDoc>; ifVersion?: number }
 
 const same = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined): boolean =>
   !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
-const strings = (v: unknown): string[] | undefined => (Array.isArray(v) && v.every(x => typeof x === 'string') ? (v as string[]) : undefined);
+const strings = (v: unknown): string[] | undefined => (isStrings(v) ? v : undefined);
 
 /** The catalogue's row for each entry, as the editor keeps it. */
 function rows(): Map<string, Omit<EditorDoc, 'lines' | 'game'>> {
@@ -70,7 +71,7 @@ export function pull(script: Script, held: Record<string, Held>): Pull {
   const out: Pull = { script: Object.fromEntries(Object.entries(script).map(([id, lines]) => [id, [...lines]])), taken: [], held: [] };
   const known = rows();
   for (const [id, lines] of Object.entries(editedOnPage(held))) {
-    const file = script[id], game = strings(held[id].data.game);
+    const file = script[id], game = strings(held[id]?.data.game);
     if (!known.has(id) || !file) { out.held.push({ id, why: 'the game has no such entry' }); continue; }
     if (same(file, lines)) continue;
     if (game && !same(file, game)) { out.held.push({ id, why: 'the file changed too since the last push: choose one by hand' }); continue; }
@@ -98,11 +99,12 @@ export function push(script: Script, held: Record<string, Held>): Write[] {
     // an edit on the page stays, unless the file has caught up with it
     if (id in edits && !same(edits[id], data.game)) delete want.lines;
     const change: Partial<EditorDoc> = {};
-    for (const key of Object.keys(want) as Array<keyof EditorDoc>) {
+    const compare = <K extends keyof EditorDoc>(key: K): void => {
       const now = h.data[key], next = want[key];
       const equal = Array.isArray(next) ? same(next, strings(now)) : now === next;
-      if (!equal) (change as Record<string, unknown>)[key] = next;
-    }
+      if (!equal) change[key] = next;
+    };
+    for (const key of keysOf(want)) compare(key);
     if (Object.keys(change).length) out.push({ op: 'merge', id, data: change, ifVersion: h.version });
   }
   const known = rows();
@@ -118,9 +120,8 @@ export function readListing(text: string): Record<string, Held> {
     if (!line.startsWith('{')) continue;
     let row: unknown;
     try { row = JSON.parse(line); } catch { continue; }
-    const r = row as { id?: unknown; data?: unknown; version?: unknown };
-    if (typeof r.id !== 'string' || typeof r.version !== 'number' || !r.data || typeof r.data !== 'object') continue;
-    out[r.id.replace(/^script\//, '')] = { data: r.data as Held['data'], version: r.version };
+    if (!isRecord(row) || typeof row.id !== 'string' || typeof row.version !== 'number' || !isRecord(row.data)) continue;
+    out[row.id.replace(/^script\//, '')] = { data: row.data, version: row.version };
   }
   return out;
 }

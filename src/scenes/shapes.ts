@@ -15,11 +15,19 @@
 // mirror), else the entry of the one facing south. tests/shapes.ts fails if
 // a prop sprite has no entry, so new art cannot reach the game without one.
 import SHAPES from '../../assets/props/shapes.json';
+import { oneOf } from '../guards';
 
-export type ShapeKind = 'flat' | 'card' | 'box' | 'model' | 'decal';
+const KINDS = ['flat', 'card', 'box', 'model', 'decal'] as const;
+export type ShapeKind = typeof KINDS[number];
 export interface Shape { shape: ShapeKind; depth?: number; side?: number; back?: number; sides?: boolean; legs?: boolean }
 
-const ALL = SHAPES as Record<string, Shape>;
+// shapes.json gives each kind as a plain string, so each is checked against the kinds here as the game loads
+const ALL: Record<string, Shape> = {};
+for (const [path, entry] of Object.entries(SHAPES)) {
+  const kind = entry.shape;
+  if (!oneOf(KINDS, kind)) throw new Error(`assets/props/shapes.json: "${path}" has no shape called "${kind}"`);
+  ALL[path] = { ...entry, shape: kind };
+}
 const TURNED = /-(e|n|w)$/;
 
 /** Every entry, by sprite path without ".png". */

@@ -1,7 +1,6 @@
 // What the player asks for in one step. src/scenes/controls.ts builds it from keys or touch; tests and the dev
 // script build it by hand. The rules never know which.
 
-import type { Face } from './area';
 
 export interface Intent {
   /** Walk direction: each axis is -1, 0 or 1 (screen axes: +x east, +y south). */
@@ -58,8 +57,9 @@ export type Act =
   | { kind: 'make'; ward: string }
   | { kind: 'place'; ward: string }
   | { kind: 'lift' }
-  // the tower's furniture (furniture.ts): stand a piece at a spot, facing a way, or put every piece back
-  | { kind: 'move'; prop: string; x: number; y: number; face?: Face }
+  // the tower's furniture (furniture.ts): stand a piece at a spot, facing a way, or put every piece back. `face` is
+  // any word, since a hand-written script can send anything: the rule refuses one that is no facing
+  | { kind: 'move'; prop: string; x: number; y: number; face?: string }
   | { kind: 'tidy' }
   // the story (stream K): the name chosen for the town on the naming screen
   | { kind: 'name'; name: string };

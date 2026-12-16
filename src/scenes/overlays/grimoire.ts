@@ -36,8 +36,9 @@ export class GrimoireOverlay implements Overlay {
       const y = b.y + TOP + i * ROW_H;
       const known = s.known.includes(spell.id);
       for (let k = 0; k < 2; k++) {
-        if (known && !spell.runes[k]) continue;
-        icon(c, known ? iconOf(spell.runes[k]) : 'rune_empty_20', b.x + 18 + k * 22, y);
+        const rune = spell.runes[k];
+        if (known && !rune) continue;
+        icon(c, known && rune ? iconOf(rune) : 'rune_empty_20', b.x + 18 + k * 22, y);
       }
     });
     panel(c, 'button_secondary', this.button());

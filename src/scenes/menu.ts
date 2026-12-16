@@ -40,8 +40,9 @@ export function closeHint(key?: ActionId, verb = 'close'): string {
 export function menuInput(state: { index: number }, ui: UiInput, rects: Rect[]): number | null {
   if (ui.up) state.index = (state.index + rects.length - 1) % rects.length;
   if (ui.down) state.index = (state.index + 1) % rects.length;
-  if (ui.tap) {
-    const i = rects.findIndex(r => inRect(ui.tap!, r));
+  const tap = ui.tap;
+  if (tap) {
+    const i = rects.findIndex(r => inRect(tap, r));
     if (i >= 0) { state.index = i; return i; }
     return null;
   }
@@ -54,5 +55,5 @@ export function drawButtons(c: Ctx, rects: Rect[], index: number): void {
 }
 
 export function drawButtonText(c: Ctx, rects: Rect[], labels: string[], index: number): void {
-  rects.forEach((r, i) => label(c, labels[i], r.x + r.w / 2, r.y + r.h / 2 + 5, { align: 'center', color: i === index ? 'cream' : 'text' }));
+  rects.forEach((r, i) => label(c, labels[i] ?? '', r.x + r.w / 2, r.y + r.h / 2 + 5, { align: 'center', color: i === index ? 'cream' : 'text' }));
 }

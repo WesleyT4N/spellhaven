@@ -12,6 +12,7 @@ import { boardRequests, propStage, requestProgress, takenRequests, villagerMark 
 import { villagerActor } from '../game/villagers';
 import type { World } from '../game/world';
 import { icon, kitColor, label } from './ui';
+import { must } from '../must';
 
 /** The sprite a prop shows now: its own, or the one for the stage a request has put it in. '' draws nothing. */
 export function stagedSprite(world: World, area: string, p: Prop): string {
@@ -53,7 +54,7 @@ export function drawRequestMarks(c: Ctx, world: World): void {
     if (mark === 'thanks') icon(c, 'icon_heart', Math.round(a.x) - 4, Math.round(a.y) - 58 + bob);
     else icon(c, 'marker_request', Math.round(a.x) - 7, Math.round(a.y) - 64 + bob);
   }
-  if (boardRequests(world).some(r => !world.requests.byId[r.id].taken)) {
+  if (boardRequests(world).some(r => !must(world.requests.byId[r.id], `request ${r.id}`).taken)) {
     for (const p of areaOf(here).props) if (p.use === 'board') icon(c, 'marker_request', p.x - 7, p.y - p.foot.y - 16 + bob);
   }
 }

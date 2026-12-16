@@ -37,7 +37,7 @@ interface Press { item: string; from: 'pack' | 'bar' | 'quick'; x: number; y: nu
 
 /** The stacks in the bag, in item-table order: the same bag always fills the same slots. */
 export function bagStacks(world: World): Array<{ row: ItemRow; count: number }> {
-  return ITEMS.filter(row => (world.bag.items[row.id] ?? 0) > 0).map(row => ({ row, count: world.bag.items[row.id] }));
+  return ITEMS.filter(row => (world.bag.items[row.id] ?? 0) > 0).map(row => ({ row, count: world.bag.items[row.id] ?? 0 }));
 }
 
 /** The ring round a slot something can be dropped on. Drawn still: the selection's ring is the one that moves. */
@@ -48,6 +48,7 @@ function nineRing(c: Ctx, s: Rect): void {
 
 export { wrap } from './wrap';
 import { wrap } from './wrap';
+import { must } from '../../must';
 
 export class BagOverlay implements Overlay {
   /** The chosen slot, 0 to BAG_COLS * BAG_ROWS - 1. */
@@ -124,7 +125,8 @@ export class BagOverlay implements Overlay {
       this.press = null; this.at = tap;
       for (let i = 0; i < BAG_COLS * BAG_ROWS; i++) if (inRect(tap, this.slot(i))) {
         this.selected = i;
-        if (stacks[i] && this.act) this.press = { item: stacks[i].row.id, from: 'pack', ...tap, dragging: false };
+        const stack = stacks[i];
+        if (stack && this.act) this.press = { item: stack.row.id, from: 'pack', ...tap, dragging: false };
       }
       if (t) {
         const there = t.on === 'bar' ? world.bag.bar[t.slot] : world.tower.quick[t.slot];
@@ -153,9 +155,9 @@ export class BagOverlay implements Overlay {
   update(ui: UiInput): 'close' | void {
     if (ui.cancel) return 'close';
     if (this.canCraft()) {
-      const tapped = ui.tap ? [0, 1].findIndex(i => inRect(ui.tap!, this.tabBox(i))) : -1;
+      const tap = ui.tap, tapped = tap ? [0, 1].findIndex(i => inRect(tap, this.tabBox(i))) : -1;
       if (ui.tab || tapped >= 0) { this.tab = tapped >= 0 ? (tapped ? 'craft' : 'pack') : this.tab === 'pack' ? 'craft' : 'pack'; return; }
-      if (this.tab === 'craft') return this.craft!.update(ui);
+      if (this.tab === 'craft') return must(this.craft, 'the craft tab').update(ui);
     } else this.tab = 'pack';
     const usable = this.usable(), chosen = this.chosen();
     if (this.act && !this.press) {
@@ -190,7 +192,7 @@ export class BagOverlay implements Overlay {
     panel(c, 'panel_parchment_flat', this.quickBox());
     const stacks = bagStacks(this.world), press = this.press, drag = this.dragged();
     // the slot a dragged item was lifted from shows it faintly until it lands
-    const lifted = (from: Press['from'], item: string): boolean => !!drag && press!.from === from && press!.item === item;
+    const lifted = (from: Press['from'], item: string): boolean => !!drag && !!press && press.from === from && press.item === item;
     const slotIcon = (row: ItemRow | undefined, s: Rect, faint: boolean): void => {
       if (!row) return;
       c.globalAlpha = faint ? 0.35 : 1;
@@ -200,7 +202,8 @@ export class BagOverlay implements Overlay {
     for (let i = 0; i < BAG_COLS * BAG_ROWS; i++) {
       const s = this.slot(i);
       panel(c, 'slot_34', s);
-      slotIcon(stacks[i]?.row, s, !!stacks[i] && lifted('pack', stacks[i].row.id));
+      const stack = stacks[i];
+      slotIcon(stack?.row, s, !!stack && lifted('pack', stack.row.id));
       if (i === this.selected) panel(c, 'select_ring_30', { x: s.x - 2, y: s.y - 2, w: SLOT + 4, h: SLOT + 4 });
     }
     // the hotbar and the quick slots, as they are on the HUD. While an item is dragged, the slots it can go in are ringed
@@ -234,11 +237,11 @@ export class BagOverlay implements Overlay {
 
   drawText(c: Ctx): void {
     const side = this.sideBox(), stacks = bagStacks(this.world);
-    const f = this.frame(), crafting = this.tab === 'craft' && !!this.craft;
+    const f = this.frame(), craft = this.tab === 'craft' ? this.craft : null, crafting = !!craft;
     label(c, 'Pack', this.tabBox(0).x + 4, f.y + 22, { size: 24, color: crafting ? 'text_muted' : 'cream', outline: true });
     if (this.canCraft()) label(c, 'Craft', this.tabBox(1).x + 4, f.y + 22, { size: 24, color: crafting ? 'cream' : 'text_muted', outline: true });
     label(c, this.canCraft() ? keysOnly(`${hintFor('craft')}: switch   `) + closeHint() : closeHint('bag'), f.x + f.w - PAD - 4, f.y + 20, { align: 'right', color: 'cream', outline: true });
-    if (crafting) { this.craft!.drawText(c); return; }
+    if (craft) { craft.drawText(c); return; }
     stacks.slice(0, BAG_COLS * BAG_ROWS).forEach((s, i) => {
       const r = this.slot(i);
       if (!s.row.keep) label(c, String(s.count), r.x + SLOT - 3, r.y + SLOT - 3, { align: 'right', outline: true });
@@ -251,7 +254,7 @@ export class BagOverlay implements Overlay {
     this.world.bag.bar.forEach((id, i) => {
       const r = this.barSlot(i);
       count(id, r);
-      if (slotKeyFree(i)) label(c, keysOnly(SLOT_KEYS[i].replace('Digit', '')), r.x + 3, r.y + 10, { size: 12, outline: true });
+      if (slotKeyFree(i)) label(c, keysOnly(must(SLOT_KEYS[i], 'a slot key').replace('Digit', '')), r.x + 3, r.y + 10, { size: 12, outline: true });
     });
     this.world.tower.quick.forEach((id, i) => {
       const r = this.quickSlot(i);

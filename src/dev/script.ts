@@ -71,9 +71,9 @@ const SHORT: Record<string, Dir> = {
 };
 
 function dir(word: string | undefined, line: string): Dir {
-  const d = SHORT[word ?? ''] ?? (DIRS as readonly string[]).find(x => x === word);
+  const d = SHORT[word ?? ''] ?? DIRS.find(x => x === word);
   if (!d) throw new Error(`"${line}": "${word}" is not a direction`);
-  return d as Dir;
+  return d;
 }
 
 function num(word: string | undefined, line: string): number {
@@ -101,7 +101,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'sleep') press({ sleep: true });
     else if (cmd === 'clock') {
       const [h, m] = (a ?? '').split(':').map(Number);
-      if (!Number.isInteger(h) || !Number.isInteger(m ?? 0) || h < 0 || h > 23 || (m ?? 0) < 0 || (m ?? 0) > 59) throw new Error(`"${line}": expected a time like 23:30`);
+      if (h === undefined || !Number.isInteger(h) || !Number.isInteger(m ?? 0) || h < 0 || h > 23 || (m ?? 0) < 0 || (m ?? 0) > 59) throw new Error(`"${line}": expected a time like 23:30`);
       const minutes = h * 60 + (m ?? 0) + (h * 60 < DAY_START ? 24 * 60 : 0);
       if (minutes >= DAY_END) throw new Error(`"${line}": the day ends at 1:00`);
       ops.push({ kind: 'edit', run: w => { w.time.minutes = minutes; w.time.tick = 0; } });
@@ -113,10 +113,12 @@ export function parseScript(text: string): Op[] {
     } else if (cmd === 'set') {
       const keys = (a ?? '').split('.'), value = num(b, line);
       ops.push({ kind: 'edit', run: w => {
-        let at: any = w;
-        for (const k of keys.slice(0, -1)) at = at?.[k];
-        const last = keys[keys.length - 1];
-        if (typeof at?.[last] !== 'number') throw new Error(`"${line}": "${a}" is not a number in the World`);
+        // any object or list on the way: a list's items are read by their number, as a field
+        const box = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+        let at: unknown = w;
+        for (const k of keys.slice(0, -1)) at = box(at) ? at[k] : undefined;
+        const last = keys[keys.length - 1] ?? '';
+        if (!box(at) || typeof at[last] !== 'number') throw new Error(`"${line}": "${a}" is not a number in the World`);
         at[last] = value;
       } });
     } else if (cmd === 'area') {
@@ -150,7 +152,10 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'upgrade') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { w.tower.upgrades.order = { id, day: w.time.day - 1 }; } }); }
     else if (cmd === 'brew') press({ act: { kind: 'brew', recipe: a ?? '' } });
     else if (cmd === 'collect') press({ act: { kind: 'collect' } });
-    else if (cmd === 'move') press({ act: { kind: 'move', prop: a ?? '', x: Number(b), y: Number(line.split(/\s+/)[3]), ...(line.split(/\s+/)[4] ? { face: line.split(/\s+/)[4] as 's' } : {}) } });
+    else if (cmd === 'move') {
+      const [, , , y, face] = line.split(/\s+/);
+      press({ act: { kind: 'move', prop: a ?? '', x: Number(b), y: Number(y), ...(face ? { face } : {}) } });
+    }
     else if (cmd === 'tidy') press({ act: { kind: 'tidy' } });
     else if (cmd === 'use') press({ act: { kind: 'use', item: a ?? '' } });
     else if (cmd === 'quick') press({ quick: num(a, line) - 1 });

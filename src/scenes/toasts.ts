@@ -72,7 +72,7 @@ export function toastsFromEvents(list: Toast[], events: readonly GameEvent[]): v
 }
 
 export function stepToasts(list: Toast[]): void {
-  for (let i = list.length - 1; i >= 0; i--) if (++list[i].t >= TOAST_STEPS) list.splice(i, 1);
+  for (let i = list.length - 1; i >= 0; i--) { const t = list[i]; if (t && ++t.t >= TOAST_STEPS) list.splice(i, 1); }
 }
 
 export function drawToasts(c: Ctx, list: readonly Toast[]): void {

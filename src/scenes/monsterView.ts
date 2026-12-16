@@ -8,7 +8,7 @@ import type { Actor } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import { monsterRow } from '../game/data/monsters';
 import type { GameEvent } from '../game/events';
-import { EFFECTS, spawnFx, type EffectName, type Fx } from '../game/fx';
+import { anchorOf, EFFECTS, spawnFx, type EffectName, type Fx } from '../game/fx';
 import { MONSTER, spitAt } from '../game/monsters';
 import { lockTarget } from '../game/mage';
 import { stateHere, type World } from '../game/world';
@@ -26,11 +26,11 @@ const SPIT_ARC = 30, SPIT_FROM = 14;
 
 /** One frame of an effect sheet with its anchor at (x, y), picked by a step count. */
 function frame(c: Ctx, name: EffectName, t: number, x: number, y: number): void {
-  const d = EFFECTS[name], img = assetImage(d.file);
+  const d = EFFECTS[name], img = assetImage(d.file), [ax, ay] = anchorOf(d);
   if (!img) return;
   const f = Math.floor(t * d.fps / STEP_HZ) % d.frames;
   c.drawImage(img, (f % d.columns) * d.frameWidth, Math.floor(f / d.columns) * d.frameHeight, d.frameWidth, d.frameHeight,
-    Math.round(x) - d.anchor[0], Math.round(y) - d.anchor[1], d.frameWidth, d.frameHeight);
+    Math.round(x) - ax, Math.round(y) - ay, d.frameWidth, d.frameHeight);
 }
 
 /** Under the characters: a warning ring wherever a slam or a glob is about to land. */
@@ -118,7 +118,7 @@ export function drawMonster(c: Ctx, world: World, a: Actor, feel: HitFeelView): 
     const left = a.state === 'recover' ? 1 - a.t / row.recover : 1;
     const n = Math.max(0, Math.min(2, Math.floor(left * 3)));
     const f = Math.floor(a.t * d.fps / STEP_HZ) % per;
-    if (img) c.drawImage(img, f * d.frameWidth, n * d.frameHeight, d.frameWidth, d.frameHeight, Math.round(a.x) - d.anchor[0], Math.round(a.y) - STARS_UP - d.anchor[1], d.frameWidth, d.frameHeight);
+    if (img) c.drawImage(img, f * d.frameWidth, n * d.frameHeight, d.frameWidth, d.frameHeight, Math.round(a.x) - anchorOf(d)[0], Math.round(a.y) - STARS_UP - anchorOf(d)[1], d.frameWidth, d.frameHeight);
   }
   if (a.hp >= a.maxHp) return;
   const x = Math.round(a.x) - 12, y = Math.round(a.y) - FOOT.y - 4;
@@ -143,7 +143,9 @@ export function remainsFromEvents(list: Remains[], events: readonly GameEvent[])
 /** Advance the deaths one step (not on a step frozen by a hit pause). A puff of dust marks where each one ends. */
 export function stepRemains(list: Remains[], fx: Fx[]): void {
   for (let i = list.length - 1; i >= 0; i--) {
-    const r = list[i], s = sheetOf(r.row), len = s ? lengthOf(s.death) : 0;
+    const r = list[i];
+    if (!r) continue;
+    const s = sheetOf(r.row), len = s ? lengthOf(s.death) : 0;
     if (r.t === len) spawnFx(fx, 'death-puff', r.x, r.y);
     if (++r.t > len + FADE) list.splice(i, 1);
   }

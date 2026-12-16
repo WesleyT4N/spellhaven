@@ -201,7 +201,9 @@ try {
   await game.page.mouse.click(box.x + (w / 2 - 77 + 2 * 40 + 17) * scale, box.y + (384 - 80 + 17) * scale);
   await game.page.waitForFunction(() => (window as any).spellhaven.world.spells.combo.join() === 'water,earth', undefined, { timeout: 5000 });
   await game.page.keyboard.press('KeyK');
-  await game.page.waitForFunction(() => (window as any).spellhaven.world.spells.known.includes('heal'), undefined, { timeout: 5000 });
+  // a cast takes its wind-up in game steps, and a frame owes at most 100 ms of them: on CI's software GL a frame takes
+  // longer than that, so game time runs slower than the clock and 5 s of waiting can hold less than the wind-up
+  await game.page.waitForFunction(() => (window as any).spellhaven.world.spells.known.includes('heal'), undefined, { timeout: 20000 });
   // the hotbar: the staff is in hand; clicking an empty slot empties his hand, where a rune key does nothing, and E takes the staff up again
   assert.deepEqual(await game.hook(r => [r.world.bag.held, r.world.bag.bar[0]]), [0, 'staff']);
   await game.page.mouse.click(box.x + (w / 2 - 97 + 2 * 33 + 15) * scale, box.y + (384 - 38 + 15) * scale);
