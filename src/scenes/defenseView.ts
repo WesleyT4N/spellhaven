@@ -14,9 +14,9 @@ import { TILE } from '../game/area';
 import { DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, placeSpot, TOWN, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
-import { EFFECTS, spawnFx, type Fx } from '../game/fx';
+import { anchorOf, EFFECTS, spawnFx, type Fx } from '../game/fx';
 import { clockText } from '../game/time';
-import { stateHere, type World } from '../game/world';
+import { stateHere, stateIn, type World } from '../game/world';
 import { timeText } from './overlays/bench';
 import { kitColor, kitSprite, label, panel } from './ui';
 
@@ -32,7 +32,7 @@ function drawLook(c: Ctx, name: string, x: number, y: number, t: number, row = 0
   cell(c, s.file, frame * s.w, Math.min(row, (s.rows ?? 1) - 1) * s.h, s.w, s.h, Math.round(x) - s.foot[0], Math.round(y) - s.foot[1]);
 }
 
-const raised = (world: World, p: Placed): boolean => world.areas[TOWN].actors.some(a => a.id === p.id);
+const raised = (world: World, p: Placed): boolean => stateIn(world, TOWN).actors.some(a => a.id === p.id);
 
 /** Under the characters: trap runes glowing on the ground (fewer embers as its bursts are used), and barriers still asleep. */
 export function drawDefensesGround(c: Ctx, world: World): void {
@@ -87,13 +87,13 @@ export function drawDefenseActor(c: Ctx, a: Actor): void {
 
 /** Over the characters: frost clinging to every monster a ward has slowed. */
 export function drawSlowed(c: Ctx, world: World): void {
-  const d = EFFECTS['slowed'], img = assetImage(d.file);
+  const d = EFFECTS['slowed'], img = assetImage(d.file), [ax, ay] = anchorOf(d);
   if (!img) return;
   for (const a of stateHere(world).actors) {
     if (a.kind !== 'monster' || !world.monsters.brains[a.id]?.slow) continue;
     const f = Math.floor(world.step * d.fps / STEP_HZ) % d.frames;
     c.drawImage(img, (f % d.columns) * d.frameWidth, Math.floor(f / d.columns) * d.frameHeight, d.frameWidth, d.frameHeight,
-      Math.round(a.x) - d.anchor[0], Math.round(a.y) - d.anchor[1], d.frameWidth, d.frameHeight);
+      Math.round(a.x) - ax, Math.round(a.y) - ay, d.frameWidth, d.frameHeight);
   }
 }
 

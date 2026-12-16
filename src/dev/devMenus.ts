@@ -23,6 +23,7 @@ import { loadGame } from '../scenes/saving';
 import { iconCentred, label, panel, type Rect } from '../scenes/ui';
 import { dev } from './hook';
 import { jumpWorld, makeJumps, type Jump } from './jumps';
+import { must } from '../must';
 
 // The build packs the jump points in (vite.config.ts plays the week while building); the dev server does not,
 // and the page plays the week itself the first time the menu opens.
@@ -61,7 +62,7 @@ class Grid {
     const b = this.box();
     label(c, title, b.x + b.w / 2, b.y + 32, { size: 32, align: 'center' });
     drawButtonText(c, this.rects(), labels.map((l, i) => marked[i] ? '' : l), this.index);
-    this.rects().forEach((r, i) => { if (marked[i]) label(c, labels[i], r.x + r.w / 2, r.y + r.h / 2 + 5, { align: 'center', color: i === this.index ? 'cream' : 'hp' }); });
+    this.rects().forEach((r, i) => { const l = labels[i]; if (marked[i] && l !== undefined) label(c, l, r.x + r.w / 2, r.y + r.h / 2 + 5, { align: 'center', color: i === this.index ? 'cream' : 'hp' }); });
     label(c, foot, b.x + b.w / 2, b.y + b.h - 10, { align: 'center', color: 'text_muted', size: 14 });
   }
 }
@@ -80,7 +81,7 @@ export class JumpOverlay implements Overlay {
     if (!jumps) { if (++this.waited >= 3) jumps = makeJumps(); return; }
     const chosen = this.grid.input(ui);
     if (chosen === null) return;
-    this.go(jumpWorld(jumps[chosen]));
+    this.go(jumpWorld(must(jumps[chosen], 'the chosen jump')));
     return 'close';
   }
   private marked(): boolean[] { return (jumps ?? []).map(j => j.night === true); }
@@ -94,7 +95,9 @@ export class JumpOverlay implements Overlay {
 /** The steps a second the game runs at, as a multiple: the Cheats menu steps through these. */
 const STAGE_ROWS = [1600, 768, 384];
 const SPEEDS = [1, 2, 4, 8];
-const name = (id: string): string => id[0].toUpperCase() + id.slice(1);
+/** The entry after `v` in `list`, back to the first after the last (or when `v` is not in it). */
+const nextOf = (list: number[], v: number): number => must(list[(list.indexOf(v) + 1) % list.length], 'an entry of a non-empty list');
+const name = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);
 const unlock = (w: World, flag: string): void => { if (!w.progress.unlocks.includes(flag)) w.progress.unlocks.push(flag); };
 
 interface Cheat { label: (w: World) => string; run: (w: World, scene: PlayScene) => void | 'play' }
@@ -112,11 +115,11 @@ export const CHEATS: Cheat[] = [
   { label: () => 'Unlock runes, bench, defenses', run: w => { for (const r of RUNES) if (r.unlock) unlock(w, r.unlock); unlock(w, BREWING); unlock(w, DEFENSES_UNLOCK); } },
   { label: () => 'Full health and mana', run: w => { w.mage.hp = w.mage.maxHp; w.mage.mana = w.mage.maxMana; } },
   { label: w => `Monsters: ${w.monsters.calm ? 'calm' : 'awake'}`, run: w => { w.monsters.calm = !w.monsters.calm; } },
-  { label: () => `Speed: ${dev.speed}x`, run: () => { dev.speed = SPEEDS[(SPEEDS.indexOf(dev.speed) + 1) % SPEEDS.length]; } },
+  { label: () => `Speed: ${dev.speed}x`, run: () => { dev.speed = nextOf(SPEEDS, dev.speed); } },
   { label: () => `Frame timer: ${dev.timing ? 'on' : 'off'}`, run: () => { dev.timing = !dev.timing; } },
   { label: () => `Auto dash: ${devSeam.autoDash ? 'on' : 'off'}`, run: () => { devSeam.autoDash = !devSeam.autoDash; } },
   // the stage is drawn at up to this many rows of pixels (384 is one for each game pixel); main.ts sizes it again when this changes
-  { label: () => `Stage size: ${dev.stageRows === 1600 ? 'full' : `${dev.stageRows / 384}x`}`, run: () => { dev.stageRows = STAGE_ROWS[(STAGE_ROWS.indexOf(dev.stageRows) + 1) % STAGE_ROWS.length]; } },
+  { label: () => `Stage size: ${dev.stageRows === 1600 ? 'full' : `${dev.stageRows / 384}x`}`, run: () => { dev.stageRows = nextOf(STAGE_ROWS, dev.stageRows); } },
   { label: w => `Clock +1 hour (${clockText(w.time.minutes, 10)})`, run: w => { w.time.minutes = Math.min(DAY_END - 1, w.time.minutes + 60); } },
   { label: () => 'Skip to 6 PM', run: w => { if (w.time.minutes < EVENING_START) { w.time.minutes = EVENING_START; w.time.tick = 0; } } },
   {
@@ -144,7 +147,7 @@ export class CheatsOverlay implements Overlay {
     const chosen = this.grid.input(ui);
     if (chosen === null) return;
     // shutting every menu takes this one with it, so there is nothing left to close
-    if (CHEATS[chosen].run(this.scene.world, this.scene) === 'play') this.scene.overlays.clear();
+    if (must(CHEATS[chosen], 'the chosen cheat').run(this.scene.world, this.scene) === 'play') this.scene.overlays.clear();
   }
   draw(c: Ctx): void { this.grid.draw(c); }
   drawText(c: Ctx): void { this.grid.drawText(c, 'Cheats', CHEATS.map(x => x.label(this.scene.world)), closeHint()); }

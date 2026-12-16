@@ -55,8 +55,10 @@ export function describe(world: World): string {
 
 /** Every request whose day has come: open ones with how far along they are (* once taken), ended ones with how they ended. */
 function requests(world: World): string {
-  const out = REQUESTS.filter(r => world.requests.byId[r.id]).map(r => {
-    const st = world.requests.byId[r.id], p = requestProgress(world, r.id);
+  const out = REQUESTS.flatMap(r => {
+    const st = world.requests.byId[r.id];
+    if (!st) return [];
+    const p = requestProgress(world, r.id);
     return st.status === 'open' ? `${r.id}${st.taken ? '*' : ''} ${p.done}/${p.of}` : `${r.id} ${st.status}`;
   });
   return out.length ? out.join(', ') : 'none';

@@ -11,12 +11,19 @@
 // same for the compiler's index check. When every folder is listed, both cover the whole repo.
 import tseslint from 'typescript-eslint';
 
-const STRICT = ['src/game/**/*.ts', 'src/must.ts'];
+const STRICT = ['src/**/*.ts'];
+// Files left out for now: two other pieces of work are changing them (the renderer's scenery upload and its shadows).
+const LATER = [
+  'src/main.ts', 'src/assetUrls.ts', 'src/engine/diorama.ts', 'src/engine/assets.ts',
+  'src/scenes/hdView.ts', 'src/scenes/hdModels.ts', 'src/scenes/play.ts',
+  'src/dev/lab/lab.ts', 'src/dev/lab/index.ts', 'src/dev/lab/catalogue.ts',
+];
 
 export default tseslint.config(
   { ignores: ['dist*/**', 'node_modules/**', 'android/**', 'release/**', 'electron/**', 'shots/**'] },
   {
     files: STRICT,
+    ignores: LATER,
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: { project: ['./tsconfig.json', './tests/tsconfig.json'], tsconfigRootDir: import.meta.dirname },

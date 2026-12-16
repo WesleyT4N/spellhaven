@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at 23c73fe (2026-12-16).
+How the game is put together, one section per system. Describes `main` at 2e278d4 (2026-12-16).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc. A readable, mostly diagram version for sharing is the Claude Doc [Spellhaven: Architecture](https://claude.ai/artifact/Rx8xwUH1ZccPYYdoNU7kRB); a change here updates it too.
 
@@ -120,6 +120,7 @@ flowchart LR
 | `src/assetUrls.ts` | Hands every file under `assets/` to the asset registry (browser only) |
 | `src/flags.ts` | Build flags (`DEV_TOOLS`) |
 | `src/must.ts` | `must(value, what)`: says a value the type checker cannot see is there, and throws naming `what` if it is not. The lint bans `!`, so this is how the code makes that claim. See [Strict types and the lint](#strict-types-and-the-lint) |
+| `src/guards.ts` | Type guards for values that come in from outside the code (JSON, storage, the page): `isRecord`, `isList`, `isStrings`, `oneOf` (one of a `const` list), `keysOf` (an object's keys, typed as its keys) and `elementById` (a page element of a given kind). The lint bans `as`, so this is how the code proves a value's type |
 | `src/game/world.ts` | The `World` type, `newWorld()` (a plain world) and `newGame()` (the one New game starts, with the story on), `stepWorld()` with the step order, interacting, and exits and the crossing that takes the mage through one (`stepExits`, `stepCrossing`, `CROSS_STEPS`) |
 | `src/game/events.ts`, `intent.ts`, `clock.ts`, `rng.ts` | The event list, the `Intent`, the step rate, seeded random numbers |
 | `src/game/time.ts`, `save.ts` | The clock, the week, going to bed and the change of day; a World to save text and back |
@@ -156,7 +157,7 @@ flowchart LR
 | `build/` | `icon.png`, the Windows app's icon, made by `scripts/appicon.py` (electron-builder's resources folder; not the output of any build) |
 | `tests/` | Node tests for `src/game/` (the story and the script among them) and for the sound choices in `src/scenes/sound.ts`, the menu highlight's motion, the asset lab's catalogue, the touch buttons' layout, the ground shadows' light, the part of the ground picture a camera copies, the ink outline, the shape every prop sprite takes on the HD stage, the circle that closes on the mage between areas, the tower upgrades and their order screen, property tests, the whole first week played by the bot, the Jump to menu's points and the cheats, and three browser tests (the dev build, the asset lab and the script editor page), run with tsx; `run.ts` is the runner `npm test` starts |
 
-Import rules: `src/game/` imports only from `src/game/`, `src/must.ts`, JSON under `assets/` and the JSON under `script/`. `src/engine/` never imports from `game/` or `scenes/`; `engine/ink.ts` imports nothing and runs in Node; `engine/diorama.ts` imports only `three`. `scenes/shapes.ts` and `scenes/hdModels.ts` load in Node too, so `tests/shapes.ts` can build every model. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts`, `ascii.ts`, `scriptCatalogue.ts`, `scriptSync.ts`, `bot.ts`, `week.ts` and `jumps.ts` import only from `game/` (and each other), so they run in Node; `hook.ts` and `devMenus.ts` also import the engine and scenes. The title screen and the pause menu do not import the dev menus: they reach them only through `scenes/devSeam.ts`, which the dev build fills in at boot. `scriptPreview.ts` imports the engine, scenes and rules and runs only in the browser; nothing in the game imports it. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
+Import rules: `src/game/` imports only from `src/game/`, `src/must.ts`, JSON under `assets/` and the JSON under `script/`. `src/must.ts` and `src/guards.ts` import nothing. `src/engine/` never imports from `game/` or `scenes/`; `engine/ink.ts` imports nothing and runs in Node; `engine/diorama.ts` imports only `three`. `scenes/shapes.ts` and `scenes/hdModels.ts` load in Node too, so `tests/shapes.ts` can build every model. Scenes may import from both. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts`, `ascii.ts`, `scriptCatalogue.ts`, `scriptSync.ts`, `bot.ts`, `week.ts` and `jumps.ts` import only from `game/` (and each other), so they run in Node; `hook.ts` and `devMenus.ts` also import the engine and scenes. The title screen and the pause menu do not import the dev menus: they reach them only through `scenes/devSeam.ts`, which the dev build fills in at boot. `scriptPreview.ts` imports the engine, scenes and rules and runs only in the browser; nothing in the game imports it. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.
 
 ## Assets
 
@@ -2112,8 +2113,8 @@ Nobody reads this code line by line before it merges, so the compiler and the li
 ```mermaid
 flowchart LR
   code["src/, tests/, scripts/"] --> tsc["tsc with tsconfig.json<br/>strict, no unused names, every path returns,<br/>override marked, no switch fallthrough"]
-  code --> strict["tsc with tsconfig.strict.json<br/>noUncheckedIndexedAccess<br/>on the folders it lists"]
-  code --> lint["ESLint with eslint.config.js<br/>no any, no as, no !, every switch case named,<br/>no comment that turns a check off<br/>on the folders STRICT lists"]
+  code --> strict["tsc with tsconfig.strict.json<br/>noUncheckedIndexedAccess<br/>on the files it lists"]
+  code --> lint["ESLint with eslint.config.js<br/>no any, no as, no !, every switch case named,<br/>no comment that turns a check off<br/>on STRICT, less LATER"]
   tsc --> ci["npm run typecheck, npm run lint: CI"]
   strict --> ci
   lint --> ci
@@ -2128,14 +2129,21 @@ flowchart LR
   - A switch over a union that leaves out a case. A `default` does not count, so adding a member to a union flags every switch that does not name it.
   - `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`. Inline ESLint comments are off too (`noInlineConfig`), so no rule can be switched off for a line.
 
-These rules are turned on a folder at a time. `tsconfig.strict.json` lists the folders that pass the index check in `include`. `eslint.config.js` lists the folders that pass the lint in `STRICT`. Both cover `src/game/` and `src/must.ts`. When both lists cover the whole repo, `noUncheckedIndexedAccess` moves into `tsconfig.json`, `tsconfig.strict.json` goes, and `STRICT` becomes every TypeScript file.
+These rules are turned on a part of the repo at a time.
+
+- The lint covers what `STRICT` in `eslint.config.js` lists, less the files in `LATER`. `STRICT` is all of `src/`. `LATER` holds the files of the HD stage and the asset lab that other work is still changing: `src/main.ts`, `src/assetUrls.ts`, `src/engine/diorama.ts`, `src/engine/assets.ts`, `src/scenes/hdView.ts`, `src/scenes/hdModels.ts`, `src/scenes/play.ts` and `src/dev/lab/` but for `dom.ts` and `playground.ts`.
+- The index check covers what `include` in `tsconfig.strict.json` lists. The compiler also checks every file a listed one imports, however far down. So a file can only be listed once nothing it imports is still waiting. Most scenes, the overlays and the dev menus import `play.ts`, which imports `hdView.ts`, so they wait for the HD stage even though their own code already passes. Listed now: `src/game/`, `src/engine/` but for `diorama.ts`, `src/must.ts`, `src/guards.ts`, `src/flags.ts`, `src/assetUrls.ts`, and the files of `src/dev/` and `src/scenes/` that import nothing still waiting (the list in the file names them).
+
+When both cover the whole repo, `noUncheckedIndexedAccess` moves into `tsconfig.json`, `tsconfig.strict.json` goes, and the lint covers every TypeScript file.
 
 How the code meets the rules:
 
 - Where the code knows a value is there but the types cannot show it (an index inside a list's length, the row of an id the code made itself, the state of an area every World has), it uses `must(value, what)` from `src/must.ts`. That makes the same claim as `!`, but checks it when the game runs, and a broken claim throws an error naming `what`. Lookups the rules make often have their own reader built on it, such as `stateIn(world, id)` for an area's state.
 - In a loop by index, the loop reads the item once into a local and skips the turn if the item is missing. A `for...of` loop needs no check at all.
-- Data that comes in from outside, such as save text or a JSON file, is checked by a type guard (`(v: unknown): v is T`) where it comes in, never cast. `src/game/save.ts` is the one place a guard accepts a value it has only partly checked: past `sound`, a save is taken to be the World it claims to be.
-- A string that should be one of a fixed set (a monster's state, a use hint) is checked against a `const` list by a guard, such as `isMonsterState`, before the code treats it as that set.
+- Data that comes in from outside, such as save text, a JSON file, storage or the page, is checked by a type guard (`(v: unknown): v is T`) where it comes in, never cast. The shared guards are in `src/guards.ts`; a guard that knows one shape, such as `isEffectName` or `isActionId`, sits beside that shape. `scenes/shapes.ts` checks each entry of `assets/props/shapes.json` against the shape kinds as the game loads, and throws on one it does not know. `src/game/save.ts` is the one place a guard accepts a value it has only partly checked: past `sound`, a save is taken to be the World it claims to be.
+- A string that should be one of a fixed set (a monster's state, a use hint, an action's id) is checked against a `const` list by a guard, such as `isMonsterState` or `oneOf(FACES, word)`, before the code treats it as that set. Where a rule takes a word from outside, the rule itself checks it: the `move` act's `face` is any string, and `moveFurniture` refuses one that is no facing.
+- A table indexed by a small union, such as the hit tiers 0 to 3, is typed as a tuple of that length, so reading it by a tier needs no check.
+- A page element is fetched with `elementById(id, HTMLCanvasElement)`, which checks its kind, and the dev hooks are put on `window` with `Object.assign`.
 
 ## Not here yet
 

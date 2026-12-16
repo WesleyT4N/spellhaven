@@ -10,6 +10,7 @@ import type { SpellRow } from '../../game/data/spells';
 import { VILLAGERS } from '../../game/data/villagers';
 import { IDLE, type Intent } from '../../game/intent';
 import { areaHere, newWorld, stateHere, type World } from '../../game/world';
+import { keysOf } from '../../guards';
 
 /** Steps before a dummy that died stands up again, and before a healed villager is hurt again. */
 export const RESPAWN_STEPS = 90;
@@ -38,8 +39,7 @@ export function newRange(seed = 1): { world: World; range: Range } {
   const world = newWorld(seed);
   for (const flag of [SECOND_SLOT, ...RUNES.map(r => r.unlock)]) if (flag && !world.progress.unlocks.includes(flag)) world.progress.unlocks.push(flag);
   // monsters that think (once they do) stand still here, so a spell can be watched landing
-  const monsters = world.monsters as { calm?: boolean };
-  if ('calm' in monsters) monsters.calm = true;
+  world.monsters.calm = true;
   const m = world.mage, plan: Actor[] = [];
   m.dir = 'east'; // towards the first dummy, so the first cast lands on something
   const dummy = (i: number, dx: number, dy: number): void => {
@@ -70,8 +70,8 @@ export function tendRange(world: World, range: Range, o: RangeOptions): void {
     const now = actors.find(a => a.id === fresh.id);
     const waiting = !now || (fresh.hp < fresh.maxHp && now.hp >= now.maxHp);
     if (!waiting) { delete range.since[fresh.id]; continue; }
-    range.since[fresh.id] ??= world.step;
-    if (world.step - range.since[fresh.id] < RESPAWN_STEPS) continue;
+    const since = (range.since[fresh.id] ??= world.step);
+    if (world.step - since < RESPAWN_STEPS) continue;
     delete range.since[fresh.id];
     if (now) now.hp = fresh.hp;
     else if (canStand(areaHere(world), fresh.x, fresh.y, fresh.feet, [m, ...actors])) actors.push(structuredClone(fresh));
@@ -91,14 +91,18 @@ export function spellPresses(row: SpellRow): Intent[] {
  * and a press must not fall between them. A press in either counts, held directions are the latest, and a
  * picked slot or a tap is the first one seen.
  */
-export function mergeControls<T>(held: T, now: T): T {
-  if (typeof now === 'boolean') return ((held as boolean) || now) as T;
-  if (now === null || typeof now !== 'object') return (held ?? now) as T;
+export function mergeControls<T extends object>(held: T, now: T): T {
+  const out = { ...held };
+  for (const k of new Set([...keysOf(held), ...keysOf(now)])) out[k] = k === 'x' || k === 'y' ? now[k] : mergeValue(held[k], now[k]);
+  return out;
+}
+
+/** One field of mergeControls: a press in either, the first number, tap or point seen, and objects field by field. */
+function mergeValue<V>(held: V, now: V): V {
+  if (held === undefined) return now;
+  if (now === undefined) return held;
+  if (typeof now === 'boolean') return held || now;
+  if (now === null || typeof now !== 'object') return held ?? now;
   if (held === null || typeof held !== 'object') return held === null ? now : held;
-  const out: Record<string, unknown> = {};
-  for (const k of new Set([...Object.keys(held), ...Object.keys(now)])) {
-    const a = (held as Record<string, unknown>)[k], b = (now as Record<string, unknown>)[k];
-    out[k] = k === 'x' || k === 'y' ? b : a === undefined ? b : b === undefined ? a : mergeControls(a, b);
-  }
-  return out as T;
+  return mergeControls(held, now);
 }

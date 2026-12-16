@@ -32,17 +32,23 @@ export const inks = (rule: InkRule, path: string): boolean =>
 
 /** The style a rule gives one asset path. */
 export function inkStyle(rule: InkRule, path: string): InkStyle {
-  const best = Object.keys(rule.styles ?? {}).filter(k => path.startsWith(k)).sort((a, b) => b.length - a.length)[0];
-  return { color: rule.color, corners: rule.corners, tint: rule.tint, ...(best ? rule.styles![best] : {}) };
+  const styles = rule.styles ?? {};
+  const best = Object.keys(styles).filter(k => path.startsWith(k)).sort((a, b) => b.length - a.length)[0];
+  return { color: rule.color, corners: rule.corners, tint: rule.tint, ...(best ? styles[best] : {}) };
 }
 
 /** How far inside the sprite a tinted line looks for colour, how dark a pixel is too dark to count, and how much the colour found is darkened. */
 const TINT_REACH = 3, TINT_FLOOR = 40, TINT_DARKEN = 0.42;
 
+/** A byte of an image (0 past its end, which the loops here never reach). */
+const byte = (a: Uint8ClampedArray | Uint8Array, i: number): number => a[i] ?? 0;
+
 /** "#rrggbb" as [r, g, b]. Anything else is black. */
 export function inkRgb(color: string): [number, number, number] {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
-  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [0, 0, 0];
+  if (!m) return [0, 0, 0];
+  const [, r = '0', g = '0', b = '0'] = m;
+  return [parseInt(r, 16), parseInt(g, 16), parseInt(b, 16)];
 }
 
 /**
@@ -54,22 +60,23 @@ export function inkRgb(color: string): [number, number, number] {
 export function inkOutline(rgba: Uint8ClampedArray, w: number, h: number, style: InkStyle): number {
   const color = inkRgb(style.color), tint = Math.min(1, Math.max(0, style.tint || 0));
   const drawn = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) drawn[i] = rgba[i * 4 + 3] > 0 ? 1 : 0;
-  const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : drawn[y * w + x]);
+  for (let i = 0; i < w * h; i++) drawn[i] = byte(rgba, i * 4 + 3) > 0 ? 1 : 0;
+  const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : byte(drawn, y * w + x));
   let n = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (drawn[y * w + x]) continue;
     const beside = at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1);
     if (!beside && !(style.corners && (at(x - 1, y - 1) || at(x + 1, y - 1) || at(x - 1, y + 1) || at(x + 1, y + 1)))) continue;
-    let r = color[0], g = color[1], b = color[2];
+    let [r, g, b] = color;
     if (tint > 0) {
       // the art's own colour near this spot: the drawn pixels close by that are not already dark line
       let sr = 0, sg = 0, sb = 0, k = 0;
       for (let dy = -TINT_REACH; dy <= TINT_REACH; dy++) for (let dx = -TINT_REACH; dx <= TINT_REACH; dx++) {
         if (!at(x + dx, y + dy)) continue;
         const j = ((y + dy) * w + x + dx) * 4;
-        if (Math.max(rgba[j], rgba[j + 1], rgba[j + 2]) < TINT_FLOOR) continue;
-        sr += rgba[j]; sg += rgba[j + 1]; sb += rgba[j + 2]; k++;
+        const jr = byte(rgba, j), jg = byte(rgba, j + 1), jb = byte(rgba, j + 2);
+        if (Math.max(jr, jg, jb) < TINT_FLOOR) continue;
+        sr += jr; sg += jg; sb += jb; k++;
       }
       if (k) {
         r = Math.round(r + (sr / k * TINT_DARKEN - r) * tint);
@@ -94,12 +101,12 @@ export function stripOutline(rgba: Uint8ClampedArray, w: number, h: number, pass
   let n = 0;
   for (let pass = 0; pass < passes; pass++) {
     const drawn = new Uint8Array(w * h);
-    for (let i = 0; i < w * h; i++) drawn[i] = rgba[i * 4 + 3] > 0 ? 1 : 0;
-    const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : drawn[y * w + x]);
+    for (let i = 0; i < w * h; i++) drawn[i] = byte(rgba, i * 4 + 3) > 0 ? 1 : 0;
+    const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : byte(drawn, y * w + x));
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       if (!drawn[y * w + x] || (at(x - 1, y) && at(x + 1, y) && at(x, y - 1) && at(x, y + 1))) continue;
-      if (rgba[i] * 0.3 + rgba[i + 1] * 0.59 + rgba[i + 2] * 0.11 < dark) { rgba[i + 3] = 0; n++; }
+      if (byte(rgba, i) * 0.3 + byte(rgba, i + 1) * 0.59 + byte(rgba, i + 2) * 0.11 < dark) { rgba[i + 3] = 0; n++; }
     }
   }
   return n;

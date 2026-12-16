@@ -12,8 +12,10 @@ import { H, view } from '../engine/gfx';
 import { holdingStaff } from '../game/bag';
 import { useHint, type UseHint } from '../game/useHint';
 import type { World } from '../game/world';
+import { must } from '../must';
 
 export type TouchButtonId = 'cast' | 'dodge' | 'lock' | 'clear' | 'rune0' | 'rune1' | 'rune2' | 'rune3' | 'pause' | 'bag' | 'grimoire' | 'requests';
+const RUNE_BUTTONS: readonly TouchButtonId[] = ['rune0', 'rune1', 'rune2', 'rune3'];
 
 export interface TouchButton {
   id: TouchButtonId;
@@ -40,7 +42,7 @@ export function touchButtons(): TouchButton[] {
   const button = (id: TouchButtonId, sprite: string, at: { x: number; y: number }, r: number): TouchButton => ({ id, sprite, ...at, r, hit: r + TOUCH_SLOP });
   return [
     button('cast', 'touch_cast', { x: cx, y: cy }, 30),
-    ...RUNE_AT.map((deg, i) => button(`rune${i}` as TouchButtonId, 'touch_rune', on(RUNE_ARC, deg), 19)),
+    ...RUNE_AT.map((deg, i) => button(must(RUNE_BUTTONS[i], 'a rune button'), 'touch_rune', on(RUNE_ARC, deg), 19)),
     button('dodge', 'touch_dodge', on(OUTER_ARC, DODGE_AT), 22),
     button('lock', 'touch_lock', on(OUTER_ARC, LOCK_AT), 19),
     // drops the runes pressed so far; on screen only while there are some (clearShown)

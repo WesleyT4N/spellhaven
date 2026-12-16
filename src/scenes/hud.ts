@@ -11,11 +11,12 @@ import { recipeRow } from '../game/data/recipes';
 import { runeKnown, runeSlots, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
 import { drawTracker, drawTrackerText } from './requestView';
-import { hintFor, walkHint, type ActionId, slotKeyFree } from './settings';
+import { hintFor, walkHint, RUNE_ACTIONS, slotKeyFree } from './settings';
 import { BAR, BAR_Y, hotbarSlot, QUICK, quickSlot, RUNE_Y, runeSlot } from './layout';
 import { liftablePiece } from '../game/furniture';
 import { clearShown, isPushed, mainButtonUse, touchButtons, USE_NAME, type TouchButton } from './touch';
 import { bar, icon, iconCentred, kit, label, panel } from './ui';
+import { must } from '../must';
 
 /** What the action button says for the item in hand. */
 const ACTION_NAME = { cast: 'Cast', place: 'Place', eat: 'Eat', drink: 'Drink' } as const;
@@ -78,7 +79,7 @@ const PLAY_GAP = 13, PLAY_ALPHA = 0.7, PLAY_X = 8;
 /** The top of a play key's row: the last row sits at the bottom of the screen. */
 const playY = (i: number, n: number): number => H - 8 - (n - i) * PLAY_GAP;
 
-const runeOf = (id: string): RuneRow | undefined => RUNES.find(r => r.id === id);
+const runeOf = (id: string | undefined): RuneRow | undefined => RUNES.find(r => r.id === id);
 
 /** One touch button: pushed in for a moment after a press. A rune button is ringed while its rune is in the combination, and grey while locked. */
 function drawTouchButton(c: Ctx, world: World, b: TouchButton): void {
@@ -193,7 +194,7 @@ export function drawHudText(c: Ctx, world: World): void {
   const held = itemRow(world.bag.bar[world.bag.held] ?? '');
   if (held && act && !staff) label(c, `${held.name}  (${hintFor('cast')}: ${ACTION_NAME[act].toLowerCase()})`, view.w / 2, BAR_Y - 8, { align: 'center', outline: true });
   // the rune keys, and the key on each menu button's keycap
-  if (staff) RUNES.forEach((_, i) => label(c, hintFor(`rune${i}` as ActionId), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
+  if (staff) RUNES.forEach((_, i) => label(c, hintFor(must(RUNE_ACTIONS[i], 'a rune key')), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
   MENU_KEYS.forEach((m, i) => label(c, m.key(), menuX() - 3 - keycapW(m.key()) / 2 + 0.5, menuY(i) + 14, { size: 12, align: 'center' }));
   c.globalAlpha = PLAY_ALPHA;
   playKeys(world).forEach((k, i, all) => label(c, k.key(), PLAY_X + 15, playY(i, all.length) + 9, { size: 12, outline: true }));
