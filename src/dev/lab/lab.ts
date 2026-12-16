@@ -5,7 +5,9 @@
 // Nothing here names an asset. The four lists come from the asset registry (see catalogue.ts), and the editor
 // shows whatever fields an entry has, so new art, new effects and new fields appear without touching this file.
 // Tweaks change the very objects the game reads, so they also show in play until the page reloads.
-import { assetData, assetDataPaths, assetImage, assetPaths, assetUrl, drawable, inkImages, inkIsOn, setInk } from '../../engine/assets';
+import { assetData, assetDataPaths, assetImage, assetModel, assetPaths, assetUrl, drawable, inkImages, inkIsOn, setInk } from '../../engine/assets';
+import { PITCH } from '../../engine/diorama';
+import type { Face } from '../../engine/modelFile';
 import type { InkRule } from '../../engine/ink';
 import { cell, view, H, TILE, type Ctx } from '../../engine/gfx';
 import { tapped } from '../../engine/input';
@@ -30,9 +32,9 @@ import {
 } from './catalogue';
 import { button, check, choice, h, row } from './dom';
 
-export const TABS = ['sprites', 'anims', 'fx', 'sounds', 'play'] as const;
+export const TABS = ['sprites', 'anims', 'fx', 'models', 'sounds', 'play'] as const;
 export type Tab = typeof TABS[number];
-const TAB_NAMES: Record<Tab, string> = { sprites: 'Sprites', anims: 'Animations', fx: 'Effects', sounds: 'Sounds', play: 'Test ground' };
+const TAB_NAMES: Record<Tab, string> = { sprites: 'Sprites', anims: 'Animations', fx: 'Effects', models: 'Models', sounds: 'Sounds', play: 'Test ground' };
 type Background = 'grass' | 'dark' | 'light' | 'checker';
 const LEFT_W = 220, RIGHT_W = 320;
 const INK_JSON = 'ink.json';
@@ -50,11 +52,13 @@ export class LabScene implements Scene {
   catalogue: Catalogue = buildCatalogue(assetPaths(''), Object.fromEntries(assetDataPaths('').map(p => [p, assetData(p)])));
   tab: Tab = 'fx';
   /** The picked entry of each tab. */
-  pick: Record<Tab, string> = { sprites: '', anims: '', fx: '', sounds: '', play: '' };
+  pick: Record<Tab, string> = { sprites: '', anims: '', fx: '', models: '', sounds: '', play: '' };
   /** Steps played, at the chosen speed. */
   t = 0;
   speed = 1;
   paused = false;
+  /** The Models tab shows the model over its sprite, not turning. */
+  fitted = false;
   /** Whole-pixel zoom, or 0 to fit the window. */
   zoom = 0;
   bg: Background = 'grass';
@@ -127,6 +131,11 @@ export class LabScene implements Scene {
     if (tab === 'anims') return c.clips.map(e => ({ key: `${e.json}#${e.clip}`, text: e.name }));
     if (tab === 'fx') return c.effects.filter(e => e.name in EFFECTS).map(e => ({ key: e.name, text: e.name }));
     if (tab === 'sounds') return c.sounds.map(e => ({ key: e.name, text: e.name }));
+    // a model with several shapes (the trees) lists each
+    if (tab === 'models') return c.models.flatMap(e => {
+      const n = assetModel(e.sprite)?.shapes.length ?? 1;
+      return Array.from({ length: n }, (_, i) => ({ key: `${e.path}#${i}`, text: n > 1 ? `${e.name} ${i}` : e.name }));
+    });
     if (tab === 'play') return SPELLS.map(s => ({ key: s.id, text: `${s.name}  (${s.runes.join(' + ')})` }));
     const out: Item[] = [];
     let group: string | null = null;
@@ -309,6 +318,10 @@ export class LabScene implements Scene {
         check('heavy', inkRule.corners, redo(v => this.set(INK_JSON, 'corners', v))),
         h('input', { type: 'color', value: inkRule.color, title: 'Outline colour', onchange: e => { this.set(INK_JSON, 'color', (e.target as HTMLInputElement).value); this.buildRight(); } }),
         INK_JSON in this.dirty() && button('Save', () => void this.save(INK_JSON), { disabled: !this.canSave, title: this.canSave ? `Rewrites assets/${INK_JSON}` : 'Needs the dev server (npm run dev)' })),
+    );
+    if (this.tab === 'models') kids.push(
+      row('Turn', button(this.paused ? 'Turn' : 'Stop', () => { this.paused = !this.paused; this.buildRight(); }), button('Front', () => { this.t = 0; })),
+      row('Show', ...choice<boolean>([[false, 'turning'], [true, 'on its sprite']], this.fitted, redo(v => { this.fitted = v; }))),
     );
     if (this.tab === 'anims' || this.tab === 'fx') kids.push(
       row('Speed', ...choice<number>([[0.1, '0.1x'], [0.25, '1/4'], [0.5, '1/2'], [1, '1x'], [2, '2x']], this.speed, redo(v => { this.speed = v; }))),
@@ -512,6 +525,7 @@ export class LabScene implements Scene {
     if (this.tab === 'sprites') this.drawSprites(c, s, cx, cy);
     else if (this.tab === 'anims') this.drawAnim(c, cx, cy);
     else if (this.tab === 'fx') this.drawEffect(c, cx, cy);
+    else if (this.tab === 'models') this.drawModel(c, cx, cy);
     else { this.drawBackground(c, 1, 0, 0); this.drawSound(); }
   }
 
@@ -525,6 +539,63 @@ export class LabScene implements Scene {
     c.translate(s.x, 0);
     view.w = s.w;
     try { draw(); } finally { view.w = full; c.restore(); }
+  }
+
+  /**
+   * A model file: the model turning, each face wearing its piece of the sprite, or (`fitted`) its sprite with the
+   * model's edges drawn over it as the stage sees them from the front, where every corner lands on its own pixel.
+   * Drawn with the canvas, not the stage, so it shows the file as it is.
+   */
+  private drawModel(c: Ctx, cx: number, cy: number): void {
+    const [path, shape] = this.pick.models.split('#'), e = this.catalogue.models.find(m => m.path === path);
+    const file = e && assetModel(e.sprite), m = file?.shapes[Number(shape) || 0], img = e && assetImage(e.sprite);
+    this.drawBackground(c, 1, 0, 0);
+    if (!e || !file || !m || !img) { if (e) this.info.push(`${e.path}: not loaded`); return; }
+    // the foot point the model was fitted to: a corner at (X, Y, H) lands on the sprite's pixel (fx + X, fy - Y - H)
+    const all = [...m.faces, ...m.windows], [fx, fy] = m.foot ?? [img.width / 2, img.height];
+    const z = this.zoomFor(img.width * 1.4, img.height + 40);
+    const lx = Math.round(cx - img.width * z / 2), ty = Math.round(cy - img.height * z / 2);
+    if (this.fitted) {
+      c.imageSmoothingEnabled = false;
+      c.drawImage(img, lx, ty, img.width * z, img.height * z);
+      c.strokeStyle = 'rgba(255, 227, 122, 0.8)'; c.lineWidth = 1;
+      for (const f of all) {
+        const q = [0, 1, 3, 2].map(i => f.p[i]).map(p => [lx + (fx + p[0]) * z, ty + (fy - p[1] - p[2]) * z]);
+        c.beginPath(); c.moveTo(q[0][0], q[0][1]); for (const [x, y] of q.slice(1)) c.lineTo(x, y); c.closePath(); c.stroke();
+      }
+      this.cross(c, lx + fx * z, ty + fy * z);
+    } else {
+      // the turning model: from the stage's own angle, faces far to near
+      const a = this.t * 0.012, ca = Math.cos(a), sa = Math.sin(a), sp = Math.sin(PITCH * Math.PI / 180), cp = Math.cos(PITCH * Math.PI / 180);
+      const ox = lx + fx * z, oy = ty + fy * z;
+      const at = (p: number[]): [number, number, number] => {
+        const x = p[0] * ca - p[1] * sa, y = p[0] * sa + p[1] * ca;
+        return [ox + x * z, oy - (y * sp + p[2] * cp) * z, y * cp - p[2] * sp];
+      };
+      const faces = all.map(f => ({ f, q: f.p.map(at) })).sort((u, v) => (v.q[0][2] + v.q[3][2]) - (u.q[0][2] + u.q[3][2]));
+      for (const { f, q } of faces) for (const t of [[0, 1, 2], [2, 1, 3]]) this.texTri(c, f, q, t);
+    }
+    this.info.push(`${e.path}${file.shapes.length > 1 ? `, shape ${Number(shape) || 0} of ${file.shapes.length}` : ''}`, `${m.faces.length} faces${m.windows.length ? `, ${m.windows.length} windows lit at night` : ''}`, `made from ${e.sprite}${file.hinge !== undefined ? `, hinges ${file.hinge}px up its trunk` : ''}`);
+  }
+
+  /** One triangle of a face, wearing its piece of the picture, darkened or lightened by the face's shade. */
+  private texTri(c: Ctx, f: Face, q: Array<[number, number, number]>, t: number[]): void {
+    const [i, j, k] = t, img = assetImage(f.tex ?? this.catalogue.models.find(m => m.path === this.pick.models.split('#')[0])?.sprite ?? '');
+    if (!img) return;
+    const [x0, y0] = q[i], [x1, y1] = q[j], [x2, y2] = q[k], [u0, v0] = f.uv[i], [u1, v1] = f.uv[j], [u2, v2] = f.uv[k];
+    const d = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
+    if (Math.abs(d) < 1e-6 || Math.abs((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)) < 0.01) return;
+    const A = ((x1 - x0) * (v2 - v0) - (x2 - x0) * (v1 - v0)) / d, B = ((y1 - y0) * (v2 - v0) - (y2 - y0) * (v1 - v0)) / d;
+    const C = ((x2 - x0) * (u1 - u0) - (x1 - x0) * (u2 - u0)) / d, D = ((y2 - y0) * (u1 - u0) - (y1 - y0) * (u2 - u0)) / d;
+    c.save();
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineTo(x2, y2); c.closePath(); c.clip();
+    c.transform(A, B, C, D, x0 - A * u0 - C * v0, y0 - B * u0 - D * v0);
+    c.drawImage(img, 0, 0);
+    c.restore();
+    if (f.shade !== 1) {
+      c.fillStyle = f.shade < 1 ? `rgba(20, 16, 30, ${Math.min(0.8, 1 - f.shade)})` : `rgba(255, 246, 220, ${Math.min(0.5, f.shade - 1)})`;
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineTo(x2, y2); c.closePath(); c.fill();
+    }
   }
 
   private drawSprites(c: Ctx, s: { x: number; y: number; w: number; h: number }, cx: number, cy: number): void {
