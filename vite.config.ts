@@ -10,13 +10,14 @@ import { makeJumps } from './src/dev/jumps.ts';
 //   playable artifact page.
 // - `--mode native` (dist-native/): the player build for the Windows app (Electron) and the Android app
 //   (Capacitor): index.html with the game's script and every asset as real files beside it, loaded by relative path.
+// - `--mode native-dev` (dist-native/): the same files with the dev tools on, for trying the dev build as an app on a phone.
 // The dev server also lets the asset lab save tweaked JSON back into assets/ (scripts/labSave.ts).
 // The dev build also packs in the Jump menu's starting points: the test player plays the week here, while
 // building, so they come from the rules being built (src/dev/jumps.ts). The dev server leaves them out and the
 // page makes them itself, so they follow the code as it is edited.
 export default defineConfig(({ mode, command }) => {
-  const native = mode === 'native';
-  const prod = mode === 'prod' || native;
+  const native = mode === 'native' || mode === 'native-dev';
+  const prod = mode === 'prod' || mode === 'native';
   return {
     base: native ? './' : '/',
     plugins: native ? [] : [viteSingleFile(), labSave()],

@@ -6,8 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AREAS } from '../src/game/areas';
 import { MODELS, modelFor } from '../src/scenes/hdModels';
-import { depthOf, shapeEntry, shapes } from '../src/scenes/shapes';
-import { throwsShadow } from '../src/scenes/shadows';
+import { depthOf, liesFlat, shapeEntry, shapes } from '../src/scenes/shapes';
 
 const PROPS = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'props');
 const sizeOf = (file: string): { w: number; h: number } => { const b = readFileSync(file); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
@@ -45,11 +44,11 @@ const tests: Record<string, () => void> = {
     }
   },
   'flat things and decals throw no shadow, the rest do'() {
-    assert.equal(throwsShadow('props/rug.png'), false);
-    assert.equal(throwsShadow('props/rug-e.png'), false);
-    assert.equal(throwsShadow('props/upgrade-chimney.png'), false);
-    assert.equal(throwsShadow('props/bed.png'), true);
-    assert.equal(throwsShadow('props/lamp.png'), true);
+    assert.equal(liesFlat('props/rug.png'), true);
+    assert.equal(liesFlat('props/rug-e.png'), true);
+    assert.equal(liesFlat('props/upgrade-chimney.png'), true);
+    assert.equal(liesFlat('props/bed.png'), false);
+    assert.equal(liesFlat('props/lamp.png'), false);
   },
 };
 

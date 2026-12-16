@@ -21,7 +21,7 @@ import { unlocked } from '../src/game/progress';
 import { sellable, stock, storeOpen } from '../src/game/store';
 import { gameMinutes } from '../src/game/tower';
 import { EFFECTS } from '../src/game/fx';
-import { WINDOW_FRAMES, fireGlow, roomTint, windowMix } from '../src/scenes/towerView';
+import { WINDOW_FRAMES, windowMix } from '../src/scenes/towerView';
 import { newWorld, type World } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
 import { BenchOverlay } from '../src/scenes/overlays/bench';
@@ -254,10 +254,6 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   const half = at(18);
   assert.deepEqual([WINDOW_FRAMES[half.from], WINDOW_FRAMES[half.to], half.k], ['day', 'dusk', 0.5]);
   for (let m = 6 * 60; m <= 25 * 60; m += 7) { const x = windowMix(m); assert.ok(x.k >= 0 && x.k <= 1 && WINDOW_FRAMES[x.from] && WINDOW_FRAMES[x.to]); }
-  // the room's light: untouched at noon, dimmer at night but never as dark as outdoors, and the fire glows strongest then
-  assert.deepEqual(roomTint(12 * 60), [255, 255, 255]);
-  assert.ok(roomTint(23 * 60)[0] < 200 && roomTint(23 * 60)[0] > 84);
-  assert.ok(fireGlow(23 * 60) > fireGlow(12 * 60) && fireGlow(12 * 60) > 0);
 }
 
 // ---- the tower room and its door

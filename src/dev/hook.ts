@@ -21,9 +21,10 @@ import { parseScript, runOps } from './script';
 /**
  * `manual`: while true, main.ts stops stepping the game on its own: only the hook's step() and run() advance it.
  * `speed`: how many steps main.ts takes for each one the clock owes (the Cheats menu's fast-forward, devMenus.ts).
+ * `stageRows`: the most rows of pixels the HD stage is drawn at (the Cheats menu's stage size), for trying a lighter stage on a phone.
  * `timing`: main.ts shows frames a second and the time a frame takes at the top of the screen (the Cheats menu's frame timer).
  */
-export const dev = { manual: false, speed: 1, timing: false };
+export const dev = { manual: false, speed: 1, timing: false, stageRows: 1600 };
 
 function play(): PlayScene {
   const s = getScene();
@@ -41,6 +42,8 @@ export function installDevHook(): void {
     manual(on = true): void { dev.manual = on; },
     /** Show (true) or hide the frame timer, as the Cheats menu's row does. */
     timing(on = true): void { dev.timing = on; },
+    /** Draw the HD stage at no more than this many rows of pixels (1600 is the usual limit). */
+    stage(rows = 1600): void { dev.stageRows = rows; },
     /** Start a fresh game with a seed, with the clock stopped. */
     reset(seed = 1): string {
       dev.manual = true;

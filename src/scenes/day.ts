@@ -1,6 +1,6 @@
 // How the time of day looks: the colour the world is tinted and the clock in the corner of the HUD. Both read
 // world.time and hold no state. The colours are Claude's pick, not final art direction.
-import { H, view, type Ctx } from '../engine/gfx';
+import { view, type Ctx } from '../engine/gfx';
 import { clockText, DAY_END, phaseOf } from '../game/time';
 import { touchActive } from '../engine/input';
 import type { World } from '../game/world';
@@ -26,17 +26,6 @@ export function skyColour(minutes: number): Rgb {
     if (minutes <= t1) { const k = (minutes - t0) / (t1 - t0); return [0, 1, 2].map(j => Math.round(c0[j] + (c1[j] - c0[j]) * k)) as Rgb; }
   }
   return SKY[SKY.length - 1][1];
-}
-
-/** Tint everything drawn so far (the world, not the HUD) for the time of day. */
-export function drawDaylight(c: Ctx, minutes: number): void {
-  const [r, g, b] = skyColour(minutes);
-  if (r === 255 && g === 255 && b === 255) return;
-  c.save();
-  c.globalCompositeOperation = 'multiply';
-  c.fillStyle = `rgb(${r}, ${g}, ${b})`;
-  c.fillRect(0, 0, view.w, H);
-  c.restore();
 }
 
 /** The clock sits top right, under the touch menu buttons when they are on screen. */

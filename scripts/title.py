@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Builds the title screen's art in assets/ui/title/: the Spellhaven logo, its shine, and the sparkle and smoke sheets.
+"""Builds the title screen's art in assets/ui/title/: the Spellhaven logo, its shine, and the sparkle sheets.
 
 usage: python3 scripts/title.py        (needs Pillow)
 
 The logo is PixelLab art, kept as it came in art-src/title/logo.png: a small stone tower wearing a blue wizard's hat, with
 the game's name on a wide wooden sign hanging from its bar, in a simple 16-bit look. This script trims the empty edges off
 it and closes the gaps in its black outline; the title draws sparkles around it. shine.png is the
-sign's letters alone in cream, picked out of the logo by colour, for the shimmer that sweeps over them. The smoke sheet is
-four 12px frames of a chimney puff. The sparkle sheet is four frames of a four-point star, 11px cells, in gold (sparkle.png, the
+sign's letters alone in cream, picked out of the logo by colour, for the shimmer that sweeps over them. The sparkle sheet is four frames of a four-point star, 11px cells, in gold (sparkle.png, the
 fireflies and twinkles) and in sky blue (sparkle-blue.png, twinkles).
 """
 import colorsys
@@ -98,18 +97,6 @@ def sparkles():
         sheet.save(OUT / name)
 
 
-def smoke():
-    cell = 12
-    sheet = Image.new('RGBA', (cell * 4, cell), (0, 0, 0, 0))
-    d = ImageDraw.Draw(sheet)
-    for i, (r, alpha) in enumerate(((2, 230), (3, 200), (4, 150), (5, 90))):
-        cx, cy = i * cell + cell // 2, cell // 2
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(214, 204, 226, alpha))
-        d.ellipse((cx - r + 1, cy - r, cx + r - 2, cy + r - 2), fill=(240, 234, 246, alpha))
-    sheet.save(OUT / 'smoke.png')
-
-
 if __name__ == '__main__':
     print('logo', logo())
     sparkles()
-    smoke()

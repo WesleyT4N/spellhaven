@@ -37,6 +37,7 @@ const SCENES: Scene[] = [
   { name: 'title', setup: '', title: true },
   { name: 'town-stand', setup: 'area town; wait 2' },
   { name: 'town-walk', setup: 'area town; tp 6 16; wait 2', keys: ['KeyD'] },
+  { name: 'town-dodge', setup: 'area town; tp 6 16; wait 2', keys: ['KeyD', 'ShiftLeft'] },
   { name: 'town-dusk', setup: 'area town; clock 19:30; wait 2' },
   { name: 'town-night-fight', setup: 'area town; day 6; clock 20:59; wait 600' },
   { name: 'hill', setup: 'area hill; wait 2' },

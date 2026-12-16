@@ -16,7 +16,7 @@ import { newWorld, type World } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
 import { OrdersOverlay } from '../src/scenes/overlays/orders';
 import { useHint } from '../src/game/useHint';
-import { throwsShadow } from '../src/scenes/shadows';
+import { liesFlat } from '../src/scenes/shapes';
 
 const AT_BOOK = 'calm; tp 33.7 10.9; face n';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
@@ -38,7 +38,7 @@ for (const u of UPGRADES) {
 }
 for (const area of Object.values(AREAS)) for (const p of area.props) if (p.upgrade) assert.ok(upgradeRow(p.upgrade), `${p.id} belongs to a real upgrade`);
 // what stands on the tower itself or lies on the floor throws no shadow of its own
-for (const p of AREAS.hill.props) if (p.upgrade && ['crystal', 'pot', 'door'].includes(p.upgrade)) assert.ok(!throwsShadow(p.sprite));
+for (const p of AREAS.hill.props) if (p.upgrade && ['crystal', 'pot', 'door'].includes(p.upgrade)) assert.ok(liesFlat(p.sprite));
 // the book is at the smithy and can be walked up to
 {
   const book = AREAS.town.props.find(p => p.use === ORDERS_USE)!;

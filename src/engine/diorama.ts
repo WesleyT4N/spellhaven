@@ -377,29 +377,18 @@ export class Diorama {
     return u => { if (!pr.u.has(u)) pr.u.set(u, gl.getUniformLocation(pr.p, u)); return pr.u.get(u)!; };
   }
 
-  private strips = new Map<string, HTMLCanvasElement>();
-  /** A canvas of exactly this size, kept for sending part of a picture. */
-  private strip(w: number, h: number): HTMLCanvasElement {
-    const key = `${w} ${h}`;
-    let c = this.strips.get(key);
-    if (!c) { c = Object.assign(document.createElement('canvas'), { width: w, height: h }); this.strips.set(key, c); }
-    return c;
-  }
-
-  /** Hand over a picture (a canvas or image) under a name: 'ground', 'over', 'atlas0', 'atlas1'. Pixel art, so no mipmaps. With `rows`, only that many rows (starting at row `from`) are sent when the picture's size has not changed. */
-  picture(name: string, src: TexImageSource, w: number, h: number, rows = h, from = 0): void {
+  /** Hand over a picture (a canvas or image) under a name: 'ground', 'over', 'atlas0', 'atlas1'. Pixel art, so no mipmaps. With `rows`, only that many rows (starting at row `from`) are sent when the picture's size has not changed, and with `cols` only that many columns of them (starting at `left`). */
+  picture(name: string, src: TexImageSource, w: number, h: number, rows = h, from = 0, cols = w, left = 0): void {
     const gl = this.gl;
     const t = this.tex[name] ??= gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
     const had = this.texSize[name];
-    if (had && had[0] === w && had[1] === h && rows < h) {
-      // only `rows` rows changed, starting at row `from`: send those alone. They are copied to a strip first and the
-      // strip is sent whole: sending part of a canvas straight to a texture draws garbage on iPhones
+    if (had && had[0] === w && had[1] === h && (rows < h || cols < w)) {
+      // only `rows` rows changed, starting at row `from` (and of those only `cols` columns from `left`): send those alone
       if (rows > 0) {
-        const tall = Math.ceil(rows / 64) * 64, strip = this.strip(w, Math.min(h - from, tall)), g = strip.getContext('2d')!;
-        g.globalCompositeOperation = 'copy';
-        g.drawImage(src as CanvasImageSource, 0, from, w, strip.height, 0, 0, w, strip.height);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, gl.RGBA, gl.UNSIGNED_BYTE, strip);
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, from); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, left);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, left, from, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, src);
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
       }
       return;
     }
@@ -527,14 +516,23 @@ export class Diorama {
     return m[3] * x + m[11] * y * s + m[15] > 0 ? { x, y } : null;
   }
 
-  private quadTo(list: Floats, p: number[][], uv: number[][], tex: number, sway: number[], glow: number, sh: number): void {
+  /** One quad into a list of corners, from plain numbers: nothing is made on the way, so a frame of thousands leaves no garbage. Corners are top left, top right, bottom left, bottom right. */
+  private q(list: Floats, x0: number, y0: number, h0: number, x1: number, y1: number, h1: number, x2: number, y2: number, h2: number, x3: number, y3: number, h3: number,
+    u0: number, v0: number, u1: number, v1: number, u2: number, v2: number, u3: number, v3: number, tex: number, s0: number, s1: number, s2: number, s3: number, glow: number, sh: number): void {
     list.room(6 * FLOATS);
     const a = list.a; let n = list.length;
-    for (let k = 0; k < 6; k++) {
-      const i = CORNERS[k], q = p[i], t = uv[i];
-      a[n++] = q[0]; a[n++] = q[1]; a[n++] = q[2]; a[n++] = t[0]; a[n++] = t[1]; a[n++] = tex; a[n++] = sway[i]; a[n++] = glow; a[n++] = sh;
-    }
+    // two triangles: corners 0 1 2, then 2 1 3
+    a[n++] = x0; a[n++] = y0; a[n++] = h0; a[n++] = u0; a[n++] = v0; a[n++] = tex; a[n++] = s0; a[n++] = glow; a[n++] = sh;
+    a[n++] = x1; a[n++] = y1; a[n++] = h1; a[n++] = u1; a[n++] = v1; a[n++] = tex; a[n++] = s1; a[n++] = glow; a[n++] = sh;
+    a[n++] = x2; a[n++] = y2; a[n++] = h2; a[n++] = u2; a[n++] = v2; a[n++] = tex; a[n++] = s2; a[n++] = glow; a[n++] = sh;
+    a[n++] = x2; a[n++] = y2; a[n++] = h2; a[n++] = u2; a[n++] = v2; a[n++] = tex; a[n++] = s2; a[n++] = glow; a[n++] = sh;
+    a[n++] = x1; a[n++] = y1; a[n++] = h1; a[n++] = u1; a[n++] = v1; a[n++] = tex; a[n++] = s1; a[n++] = glow; a[n++] = sh;
+    a[n++] = x3; a[n++] = y3; a[n++] = h3; a[n++] = u3; a[n++] = v3; a[n++] = tex; a[n++] = s3; a[n++] = glow; a[n++] = sh;
     list.length = n;
+  }
+  private quadTo(list: Floats, p: number[][], uv: number[][], tex: number, sway: number[], glow: number, sh: number): void {
+    const a = p[0], b = p[1], c = p[2], d = p[3], t = uv[0], u = uv[1], v = uv[2], w = uv[3];
+    this.q(list, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2], t[0], t[1], u[0], u[1], v[0], v[1], w[0], w[1], tex, sway[0], sway[1], sway[2], sway[3], glow, sh);
   }
 
   /**
@@ -544,21 +542,16 @@ export class Diorama {
    */
   card(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, o: { sway?: number; glow?: number; lift?: number } = {}): void {
     const up = Math.max(0, Math.min(h, footY - y)), sway = o.sway ?? 0, glow = o.glow ?? 0, lift = o.lift ?? 0;
-    if (up > 0) this.quadTo(this.cards,
-      [[x, footY, up + lift], [x + w, footY, up + lift], [x, footY, lift], [x + w, footY, lift]],
-      [[u, v], [u + w, v], [u, v + up], [u + w, v + up]], atlas, [sway, sway, 0, 0], glow, 0);
-    if (up < h) this.quadTo(this.cards,
-      [[x, y + up, 0.4 + lift], [x + w, y + up, 0.4 + lift], [x, y + h, 0.4 + lift], [x + w, y + h, 0.4 + lift]],
-      [[u, v + up], [u + w, v + up], [u, v + h], [u + w, v + h]], atlas, STILL, glow, 0);
+    const L = lift, x1 = x + w;
+    if (up > 0) this.q(this.cards, x, footY, up + L, x1, footY, up + L, x, footY, L, x1, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, atlas, sway, sway, 0, 0, glow, 0);
+    if (up < h) this.q(this.cards, x, y + up, 0.4 + L, x1, y + up, 0.4 + L, x, y + h, 0.4 + L, x1, y + h, 0.4 + L, u, v + up, u + w, v + up, u, v + h, u + w, v + h, atlas, 0, 0, 0, 0, glow, 0);
   }
 
   /** The shadow a card throws on the ground: its standing part, laid over by the light. `strength` is 0 to 1. */
   shade(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, lean: number, reach: number, strength = 1): void {
     const up = Math.max(0, Math.min(h, footY - y));
     if (up <= 0) return;
-    this.quadTo(this.shadows,
-      [[x + up * lean, footY + up * reach, 0], [x + w + up * lean, footY + up * reach, 0], [x, footY, 0], [x + w, footY, 0]],
-      [[u, v], [u + w, v], [u, v + up], [u + w, v + up]], atlas, STILL, 0, strength);
+    this.q(this.shadows, x + up * lean, footY + up * reach, 0, x + w + up * lean, footY + up * reach, 0, x, footY, 0, x + w, footY, 0, u, v, u + w, v, u, v + up, u + w, v + up, atlas, 0, 0, 0, 0, 0, strength);
   }
 
   /**
@@ -574,16 +567,28 @@ export class Diorama {
     if (s) this.quadTo(this.shadows, p.map(q => [q[0] + q[2] * s.lean, q[1] + q[2] * s.reach, 0]), uv, atlas, STILL, 0, 1);
   }
 
+  /**
+   * One face of a model, without making anything: its corners `p` (each [x, y back, h]) set down at (ox, oy) and
+   * raised by `lift`, wearing its `uv` moved by (du, dv). `glow`, `sway`, `fade` and `id` are as for `panel`; with
+   * `shadow` it throws one, leaning by `lean` and `reach`.
+   */
+  face(p: number[][], uv: number[][], ox: number, oy: number, lift: number, du: number, dv: number, glow: number, sway: number[] | undefined, fade: number, id: number, shadow: boolean, lean: number, reach: number): void {
+    const a = p[0], b = p[1], c = p[2], d = p[3], t = uv[0], u = uv[1], v = uv[2], w = uv[3], s = sway ?? STILL;
+    const ax = ox + a[0], ay = oy - a[1], ah = a[2] + lift, bx = ox + b[0], by = oy - b[1], bh = b[2] + lift, cx = ox + c[0], cy = oy - c[1], ch = c[2] + lift, dx = ox + d[0], dy = oy - d[1], dh = d[2] + lift;
+    const u0 = du + t[0], v0 = dv + t[1], u1 = du + u[0], v1 = dv + u[1], u2 = du + v[0], v2 = dv + v[1], u3 = du + w[0], v3 = dv + w[1];
+    this.q(this.panels, ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 4 * id, s[0], s[1], s[2], s[3], glow, fade);
+    if (shadow) this.q(this.shadows, ax + ah * lean, ay + ah * reach, 0, bx + bh * lean, by + bh * reach, 0, cx + ch * lean, cy + ch * reach, 0, dx + dh * lean, dy + dh * reach, 0, u0, v0, u1, v1, u2, v2, u3, v3, 0, 0, 0, 0, 0, 0, 1);
+  }
+
   /** The dark where something big meets the ground: a soft-edged patch over its footprint, from (x0, y0) to (x1, y1) on the map. */
   contact(x0: number, y0: number, x1: number, y1: number): void {
-    this.quadTo(this.shadows, [[x0, y0, 0], [x1, y0, 0], [x0, y1, 0], [x1, y1, 0]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], 3, STILL, 0, 1);
+    this.q(this.shadows, x0, y0, 0, x1, y0, 0, x0, y1, 0, x1, y1, 0, -1, -1, 1, -1, -1, 1, 1, 1, 3, 0, 0, 0, 0, 0, 1);
   }
 
   /** A soft dark oval on the ground under something's feet. */
   blob(x: number, y: number, halfW: number): void {
     const rx = Math.max(8, halfW * 1.7), ry = Math.max(4.5, halfW * 0.9);
-    this.quadTo(this.shadows, [[x - rx, y - ry, 0], [x + rx, y - ry, 0], [x - rx, y + ry, 0], [x + rx, y + ry, 0]],
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]], 2, STILL, 0, 1);
+    this.q(this.shadows, x - rx, y - ry, 0, x + rx, y - ry, 0, x - rx, y + ry, 0, x + rx, y + ry, 0, -1, -1, 1, -1, -1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 1);
   }
 
   /** A light at a point: it lights the ground and the cards near it. */
@@ -592,7 +597,9 @@ export class Diorama {
   /** A soft ball of light in the air (a lamp's halo, a firefly, a mote of dust): `size` is its radius in pixels. */
   glow(x: number, y: number, h: number, size: number, r: number, g: number, b: number): void {
     const l = this.glows; l.room(54);
-    for (let k = 0; k < 6; k++) { const i = CORNERS[k]; l.a.set([x, y, h, i % 2 ? 1 : -1, i > 1 ? 1 : -1, size, r, g, b], l.length); l.length += 9; }
+    const a = l.a; let n = l.length;
+    for (let k = 0; k < 6; k++) { const i = CORNERS[k]; a[n++] = x; a[n++] = y; a[n++] = h; a[n++] = i % 2 ? 1 : -1; a[n++] = i > 1 ? 1 : -1; a[n++] = size; a[n++] = r; a[n++] = g; a[n++] = b; }
+    l.length = n;
   }
 
   /** Draw the frame onto the canvas. `overRect` is the part of the map the 'over' picture covers (three sheets, one under the other: lit ground, glowing ground, front). */

@@ -8,7 +8,6 @@ import { cell, sprite, H, view, type Ctx } from '../engine/gfx';
 import { areaH, areaW } from '../game/area';
 import { clockText } from '../game/time';
 import { areaHere, newWorld, type World } from '../game/world';
-import { drawDaylight } from './day';
 import { devSeam } from './devSeam';
 import { OptionsOverlay } from './overlays/options';
 import type { Overlay } from './overlays/overlay';
@@ -20,9 +19,7 @@ import { setScene, type Scene } from './scene';
 import { titleSounds } from './sound';
 import { label, type Rect } from './ui';
 
-const LOGO = 'ui/title/logo.png', SPARKLE_BLUE = 'ui/title/sparkle-blue.png', SHINE = 'ui/title/shine.png', SPARKLE = 'ui/title/sparkle.png', SMOKE = 'ui/title/smoke.png';
-/** The smoke sheet: four 12px frames of a puff, thinning out. */
-const PUFF = 12, PUFF_STEPS = 200, PUFF_EVERY = 66;
+const LOGO = 'ui/title/logo.png', SPARKLE_BLUE = 'ui/title/sparkle-blue.png', SHINE = 'ui/title/shine.png', SPARKLE = 'ui/title/sparkle.png';
 /** The sparkle sheet: four frames of an 11px star, small to big and back. */
 const SPARK = 11, SPARK_FRAMES = 4;
 /** The hour the town behind the title is tinted for. */
@@ -101,37 +98,6 @@ export class TitleScene implements Scene {
     return { x: Math.round(Math.max(0, areaW(area) - view.w) * k), y: Math.round(Math.max(0, areaH(area) - H) * 0.5) };
   }
 
-  /** Every building is lit from inside: warm light spills from its door and windows, and its chimney smokes. */
-  private drawHomes(c: Ctx, cam: { x: number; y: number }): void {
-    const t = this.t;
-    c.save();
-    c.translate(-cam.x, -cam.y);
-    areaHere(this.town.world).props.forEach((p, i) => {
-      if (!p.solid || p.w < 96) return;
-      // the light: brightest at the door, flickering a little, each home in its own time
-      const flicker = 0.5 + 0.05 * Math.sin(t / 23 + i * 1.9) + 0.03 * Math.sin(t / 7 + i);
-      const lights: Array<[number, number, number]> = [[p.x, p.y - 26, Math.round(p.w * 0.5)], [p.x, p.y - p.h * 0.55, Math.round(p.w * 0.3)]];
-      c.globalCompositeOperation = 'lighter';
-      for (const [x, y, r] of lights) {
-        const g = c.createRadialGradient(x, y, 2, x, y, r);
-        g.addColorStop(0, `rgba(255, 190, 96, ${flicker})`);
-        g.addColorStop(0.5, `rgba(255, 150, 70, ${flicker * 0.4})`);
-        g.addColorStop(1, 'rgba(255, 140, 60, 0)');
-        c.fillStyle = g;
-        c.fillRect(x - r, y - r, r * 2, r * 2);
-      }
-      c.globalCompositeOperation = 'source-over';
-      // smoke: a puff leaves the chimney now and then, rises, drifts and thins
-      for (let n = 0; n < Math.ceil(PUFF_STEPS / PUFF_EVERY); n++) {
-        const age = (t + i * 23 + n * PUFF_EVERY) % (Math.ceil(PUFF_STEPS / PUFF_EVERY) * PUFF_EVERY);
-        if (age >= PUFF_STEPS) continue;
-        const k = age / PUFF_STEPS;
-        cell(c, SMOKE, Math.min(3, Math.floor(k * 4)) * PUFF, 0, PUFF, PUFF, Math.round(p.x + p.w * 0.2 + k * 14 + Math.sin(age / 26 + n) * 3) - 6, Math.round(p.y - p.h * 0.8 - k * 40) - 6);
-      }
-    });
-    c.restore();
-  }
-
   private spark(c: Ctx, frame: number, x: number, y: number): void {
     cell(c, SPARKLE, (frame % SPARK_FRAMES) * SPARK, 0, SPARK, SPARK, Math.round(x) - 5, Math.round(y) - 5);
   }
@@ -139,13 +105,9 @@ export class TitleScene implements Scene {
   draw(c: Ctx): void {
     const t = this.t, mid = Math.round(view.w / 2);
     const cam = this.camera();
-    // on the HD stage the town is lit for the night there, windows and all; flat, it is tinted and its windows painted on
+    // the town is lit for the night on the HD stage, windows and all
     this.town.world.time.minutes = NIGHT;
-    if (!this.town.drawStage(c, cam)) {
-      this.town.drawWorld(c, cam);
-      drawDaylight(c, NIGHT);
-      this.drawHomes(c, cam);
-    }
+    this.town.drawStage(c, cam);
     // darker towards the top, so the logo stands clear of the roofs
     const shade = c.createLinearGradient(0, 0, 0, H);
     shade.addColorStop(0, 'rgba(20, 10, 36, 0.6)');

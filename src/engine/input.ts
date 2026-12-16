@@ -46,7 +46,8 @@ export function initInput(canvas: HTMLCanvasElement): void {
     if (drag.id < 0) {
       Object.assign(drag, { id: e.pointerId, ...at });
       // keep hearing from it if it leaves the canvas, so what is dragged is always let go
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
+      // (a finger is already held to the canvas it went down on; asking again is work on every tap)
+      if (!touch) try { canvas.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
     }
     if (!touch) return;
     touchSeen = true;
@@ -72,6 +73,11 @@ export function initInput(canvas: HTMLCanvasElement): void {
   };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
+  // A finger's own events are answered here so the browser does nothing more with a tap: no made-up mouse events
+  // and click after it, no waiting to see whether a second tap makes a double tap, no highlight. On a phone that
+  // work lands on the page between frames, and quick taps on a button then cost frames.
+  const mine = (e: TouchEvent): void => { if (e.cancelable) e.preventDefault(); };
+  for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) canvas.addEventListener(type, mine, { passive: false });
 }
 
 export const isHeld = (...codes: string[]): boolean => codes.some(k => held.has(k));

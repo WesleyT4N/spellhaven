@@ -12,20 +12,18 @@ import { areaH, areaW, TILE, type Area } from '../game/area';
 import { cornerAt } from '../game/area';
 import { skyColour } from './day';
 import { lightAt } from './shadows';
-import { settings } from './settings';
 import type { Model, V } from './hdModels';
 
-/** The stage and whether it is in use. The player's choice is in the settings; `off` is the link's (#classic); without WebGL2 there is no stage and the game is drawn flat. */
-export const hd = { off: false, stage: null as Diorama | null, canvas: null as HTMLCanvasElement | null, layer: null as Ctx | null, drew: false };
+/** The stage. Without WebGL2 there is none, and the world cannot be shown (main.ts says so). */
+export const hd = { stage: null as Diorama | null, canvas: null as HTMLCanvasElement | null, layer: null as Ctx | null, drew: false };
 
 /** Set up the stage on its own canvas, under the game's. `layer` is the context the scenes draw to: only it is ever shown in HD. */
 export function installHd(canvas: HTMLCanvasElement, layer: Ctx): void {
   hd.canvas = canvas; hd.layer = layer;
   hd.stage = Diorama.make(canvas);
-  if (location.hash.includes('classic')) hd.off = true;
 }
 /** Is a world drawn to `c` this frame to go on the stage? */
-export const hdFor = (c: Ctx): boolean => !hd.off && settings().hd && !!hd.stage && c === hd.layer;
+export const hdFor = (c: Ctx): boolean => !!hd.stage && c === hd.layer;
 
 /** How far above the ground the sheet of effects floats: about the height of a staff's tip. */
 export const FRONT_LIFT = 14;
@@ -36,9 +34,11 @@ interface Cell { u: number; v: number; w: number; h: number }
 const DRAWS = new Set(['drawImage', 'fill', 'fillRect', 'stroke', 'strokeRect', 'fillText', 'strokeText', 'putImageData']);
 
 class Shelves {
-  private x = 0; private y = 0; private rowH = 0;
+  private x = 0; private y = 0; private rowH = 0; private far = 0;
   constructor(readonly w: number, readonly h: number) {}
-  reset(): void { this.x = this.y = this.rowH = 0; }
+  reset(): void { this.x = this.y = this.rowH = this.far = 0; }
+  /** How many columns from the left have been handed out, in any row. */
+  get wide(): number { return this.far; }
   /** How many rows from the top have been handed out. */
   get used(): number { return Math.min(this.h, this.y + this.rowH); }
   take(w: number, h: number): Cell | null {
@@ -46,7 +46,7 @@ class Shelves {
     if (this.x + W > this.w) { this.x = 0; this.y += this.rowH; this.rowH = 0; }
     if (this.y + Hh > this.h || W > this.w) return null;
     const c = { u: this.x + 1, v: this.y + 1, w, h };
-    this.x += W; this.rowH = Math.max(this.rowH, Hh);
+    this.x += W; this.rowH = Math.max(this.rowH, Hh); this.far = Math.max(this.far, this.x);
     return c;
   }
 }
@@ -83,12 +83,16 @@ export function nightOf(minutes: number): number {
 
 /** One frame of a world on the stage. The play scene owns one and calls it in the order it used to paint. */
 export class HdView {
-  private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedDirty = true;
+  private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedSent = false;
+  // the part of the fixed atlas that new sprites were put on since it was last sent: [x0, y0, x1, y1], empty when x0 > x1
+  private fixedBox = [1, 0, 0, 0];
   private live = sheet(2048, 1024); private liveShelves = new Shelves(2048, 1024);
   private over = sheet(4, 12); private rect = { x: 0, y: 0, w: 4, h: 4 }; private rectFor = ''; private rectOff = { x: 0, y: 0 };
   private models = 0; private overSent: HTMLCanvasElement | null = null;
   // which of the three sheets were drawn on this frame, and which still hold last frame's drawing on the graphics card
-  private touched = [false, false, false]; private held = [true, true, true]; private sheetN = 0; private watched: Ctx | null = null; private watchedFor: Ctx | null = null;
+  private touched = [false, false, false]; private held = [true, true, true]; private sheetN = 0;
+  // the part of each sheet drawn on this frame, and the part the graphics card still holds from the last one: [x0, y0, x1, y1] in the sheet's own pixels, empty when x0 > x1
+  private box = [[1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0]]; private sent = [[1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0]]; private watched: Ctx | null = null; private watchedFor: Ctx | null = null;
   private area: Area | null = null; private groundPic: HTMLCanvasElement | null = null;
   private backdrop: Array<{ path: string; x: number; y: number; footX: number; footY: number }> = [];
   private lean = 0; private reach = 0.3; private shadowK = 1;
@@ -96,7 +100,7 @@ export class HdView {
 
   private get stage(): Diorama { return hd.stage!; }
 
-  /** Start a frame. `cam` is the camera's top-left corner on the map; with `zoom` the stage shows 1/zoom of the flat game's view from there, drawn that much bigger; `ground` is the picture of the area's whole ground. */
+  /** Start a frame. `cam` is the camera's top-left corner on the map; with `zoom` the stage shows 1/zoom of the screen's view from there, drawn that much bigger; `ground` is the picture of the area's whole ground. */
   begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }, indoors = false, zoom = 1): void {
     const st = this.stage;
     const vw = view.w / zoom, vh = H / zoom;
@@ -130,7 +134,8 @@ export class HdView {
     this.live.g.clearRect(0, 0, 2048, 1024);
     this.liveShelves.reset();
     this.models = 0; this.touched[0] = this.touched[1] = this.touched[2] = false;
-    // the sun: the flat game's shadow directions, thrown further, because here the ground has room for them
+    for (const b of this.box) { b[0] = 1; b[2] = 0; }
+    // the sun: the light of the hour (shadows.ts), thrown further, because the ground has room for it
     this.indoors = indoors;
     const l = lightAt(minutes, indoors);
     this.lean = l.lean * 1.25; this.reach = l.reach * 1.5; this.shadowK = l.alpha;
@@ -140,22 +145,52 @@ export class HdView {
   /** The rectangle of the map the sheets cover. */
   get covered(): { x: number; y: number; w: number; h: number } { return this.rect; }
 
-  /** The sheet's drawing context, noting when something is really drawn on it: an empty sheet is not sent to the graphics card again. */
+  /**
+   * The sheet's drawing context, noting where something is really drawn on it: an empty sheet is not sent to the
+   * graphics card again, and of a sheet with a little on it only that part is. A picture or a rectangle says where
+   * it lands; anything else (a path, text) counts as the whole sheet.
+   */
   private watch(g: Ctx): Ctx {
     if (this.watchedFor === g && this.watched) return this.watched;
-    const bound = new Map<PropertyKey, unknown>(), mark = (): void => { this.touched[this.sheetN] = true; };
+    const made = new Map<PropertyKey, unknown>();
     this.watchedFor = g;
     return this.watched = new Proxy(g, {
       get: (t, k) => {
         const v = (t as unknown as Record<PropertyKey, unknown>)[k];
         if (typeof v !== 'function') return v;
-        if (DRAWS.has(k as string)) mark();
-        let f = bound.get(k);
-        if (!f) bound.set(k, f = (v as (...a: unknown[]) => unknown).bind(t));
+        let f = made.get(k);
+        if (!f) {
+          const real = v as (...a: unknown[]) => unknown;
+          made.set(k, f = DRAWS.has(k as string) ? (...a: unknown[]) => { this.note(t, k as string, a); return real.apply(t, a); } : real.bind(t));
+        }
         return f;
       },
       set: (t, k, v) => { (t as unknown as Record<PropertyKey, unknown>)[k] = v; return true; },
     });
+  }
+
+  /** Note where on the sheet a drawing call lands. */
+  private note(g: Ctx, call: string, a: unknown[]): void {
+    const n = this.sheetN, b = this.box[n], rw = this.rect.w, rh = this.rect.h;
+    this.touched[n] = true;
+    let x = 0, y = 0, w = -1, h = 0;
+    if (call === 'drawImage') {
+      if (a.length >= 9) { x = a[5] as number; y = a[6] as number; w = a[7] as number; h = a[8] as number; }
+      else if (a.length >= 5) { x = a[1] as number; y = a[2] as number; w = a[3] as number; h = a[4] as number; }
+      else { const im = a[0] as { width: number; height: number }; x = a[1] as number; y = a[2] as number; w = im.width; h = im.height; }
+    } else if (call === 'fillRect') { x = a[0] as number; y = a[1] as number; w = a[2] as number; h = a[3] as number; }
+    if (w < 0 || !Number.isFinite(x + y + w + h)) { b[0] = 0; b[1] = 0; b[2] = rw; b[3] = rh; return; }
+    // through the context's transform, to the sheet's own pixels, with a pixel to spare
+    const m = g.getTransform(), top = n * rh;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < 4; i++) {
+      const px = i % 2 ? x + w : x, py = i > 1 ? y + h : y, sx = m.a * px + m.c * py + m.e, sy = m.b * px + m.d * py + m.f - top;
+      if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
+    }
+    x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(rw, Math.ceil(x1) + 2); y1 = Math.min(rh, Math.ceil(y1) + 2);
+    if (x0 >= x1 || y0 >= y1) return;
+    if (b[0] > b[2]) { b[0] = x0; b[1] = y0; b[2] = x1; b[3] = y1; }
+    else { b[0] = Math.min(b[0], x0); b[1] = Math.min(b[1], y0); b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], y1); }
   }
 
   private onSheet(n: 0 | 1 | 2, draw: (g: Ctx) => void): void {
@@ -184,6 +219,13 @@ export class HdView {
     this.place(0, cell, Math.round(x) - pad, Math.round(y) - pad, footY, cell, o);
   }
 
+  /** A cell of the fixed atlas has a new picture: only that part is sent to the graphics card, so a sprite seen for the first time does not send the whole atlas again. */
+  private fresh(c: Cell): void {
+    const b = this.fixedBox, x0 = Math.max(0, c.u - 2), y0 = Math.max(0, c.v - 2), x1 = Math.min(2048, c.u + c.w + 2), y1 = Math.min(2048, c.v + c.h + 2);
+    if (b[0] > b[2]) { b[0] = x0; b[1] = y0; b[2] = x1; b[3] = y1; }
+    else { b[0] = Math.min(b[0], x0); b[1] = Math.min(b[1], y0); b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], y1); }
+  }
+
   private fixedCell(path: string): Cell | null {
     let cell = this.fixedCells.get(path);
     if (cell === undefined) {
@@ -191,7 +233,7 @@ export class HdView {
       if (!d) return null;
       cell = this.fixedShelves.take(d.width + d.pad * 2, d.height + d.pad * 2);
       this.fixedCells.set(path, cell);
-      if (cell) { this.fixed.g.drawImage(d.img, cell.u, cell.v); this.fixedDirty = true; }
+      if (cell) { this.fixed.g.drawImage(d.img, cell.u, cell.v); this.fresh(cell); }
     }
     return cell;
   }
@@ -214,7 +256,7 @@ export class HdView {
         const data = g.getImageData(0, 0, c.width, c.height);
         stripOutline(data.data, c.width, c.height);
         g.putImageData(data, 0, 0);
-        this.fixed.g.drawImage(c, cell.u + 1, cell.v + 1); this.fixedDirty = true;
+        this.fixed.g.drawImage(c, cell.u + 1, cell.v + 1); this.fresh(cell);
       }
     }
     return cell;
@@ -229,7 +271,7 @@ export class HdView {
     if (!cell) return;
     const id = this.models++ % 255 + 1; // which model this is, for the ink
     const st = this.stage, u0 = cell.u + 1 + (o.tex?.dx ?? 0), v0 = cell.v + 1 + (o.tex?.dy ?? 0), fade = o.fade ?? 0, lift = o.lift ?? 0;
-    const shadow = this.shadowK > 0 && fade < 0.4 ? { lean: this.lean, reach: this.reach } : undefined, turn = o.turn;
+    const casts = this.shadowK > 0 && fade < 0.4, turn = o.turn;
     for (const f of m.faces) {
       const p = turn ? f.p.map(turn) : f.p;
       let u = u0, w = v0;
@@ -238,7 +280,7 @@ export class HdView {
         if (!c2) continue;
         u = c2.u + 1; w = c2.v + 1;
       }
-      st.panel(0, p.map(q => [ox + q[0], oy - q[1], q[2] + lift]), f.uv.map(t => [u + t[0], w + t[1]]), { glow: f.shade >= 1 ? 0 : f.shade - 1, shadow: f.flat ? undefined : shadow, sway: o.still ? undefined : f.sway, fade, id });
+      st.face(p, f.uv, ox, oy, lift, u, w, f.shade >= 1 ? 0 : f.shade - 1, o.still ? undefined : f.sway, fade, id, casts && !f.flat, this.lean, this.reach);
     }
     if (lit > 0.02) for (const f of m.windows) {
       st.panel(0, f.p.map(q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: 1 + lit, id });
@@ -313,12 +355,25 @@ export class HdView {
         st.glow(x, y, hgt, 1.6, 0.9 * k, 0.85 * k, 0.6 * k);
       }
     }
-    if (this.fixedDirty) { st.picture('atlas0', this.fixed.cv, 2048, 2048); this.fixedDirty = false; }
-    st.picture('atlas1', this.live.cv, 2048, 1024, this.liveShelves.used);
+    const fb = this.fixedBox;
+    if (!this.fixedSent) { st.picture('atlas0', this.fixed.cv, 2048, 2048); this.fixedSent = true; }
+    else if (fb[0] < fb[2]) st.picture('atlas0', this.fixed.cv, 2048, 2048, fb[3] - fb[1], fb[1], fb[2] - fb[0], fb[0]);
+    fb[0] = 1; fb[2] = 0;
+    { const rows = this.liveShelves.used, cols = this.liveShelves.wide; st.picture('atlas1', this.live.cv, 2048, 1024, Math.max(rows, 1), 0, Math.max(cols, 1)); }
     // each of the three sheets is sent only if something was drawn on it, or to wipe what it showed last frame
     const rw = this.rect.w, rh = this.rect.h;
-    if (this.overSent !== this.over.cv) { st.picture('over', this.over.cv, rw, rh * 3); this.overSent = this.over.cv; this.held = [...this.touched]; }
-    else for (let n = 0; n < 3; n++) if (this.touched[n] || this.held[n]) { st.picture('over', this.over.cv, rw, rh * 3, rh, n * rh); this.held[n] = this.touched[n]; }
+    if (this.overSent !== this.over.cv) {
+      st.picture('over', this.over.cv, rw, rh * 3); this.overSent = this.over.cv; this.held = [...this.touched];
+      for (let n = 0; n < 3; n++) this.sent[n] = [...this.box[n]];
+    } else for (let n = 0; n < 3; n++) if (this.touched[n] || this.held[n]) {
+      // what was drawn now, and what was drawn last frame and must be wiped: one rectangle round both
+      const b = this.box[n], was = this.sent[n], none = b[0] > b[2], gone = was[0] > was[2];
+      const x0 = none ? was[0] : gone ? b[0] : Math.min(b[0], was[0]), y0 = none ? was[1] : gone ? b[1] : Math.min(b[1], was[1]);
+      const x1 = none ? was[2] : gone ? b[2] : Math.max(b[2], was[2]), y1 = none ? was[3] : gone ? b[3] : Math.max(b[3], was[3]);
+      if (x1 > x0 && y1 > y0) st.picture('over', this.over.cv, rw, rh * 3, y1 - y0, n * rh + y0, x1 - x0, x0);
+      this.held[n] = this.touched[n];
+      was[0] = b[0]; was[1] = b[1]; was[2] = b[2]; was[3] = b[3];
+    }
     const sky = skyColour(minutes), dusk = Math.max(0, 1 - Math.abs(night - 0.35) / 0.35);
     // a room: warm lamplight that dims a little after dark, nothing beyond its walls, no shafts
     const dark = nightOf(minutes);

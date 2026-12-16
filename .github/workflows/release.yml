@@ -1,7 +1,8 @@
 # Releases: the Windows .exe, the Android APK and the one-file web page of the player build. Push a tag like
 # v0.2.0, or run it by hand (Actions > Release) with a version filled in, and all three are attached to a GitHub
 # Release of that name, with notes listing the pull requests merged since the last one (a run by hand makes the
-# tag on the commit it built). Run it with the version left blank to get the files as workflow artifacts only;
+# tag on the commit it built). Run it with the version left blank to get the files as workflow artifacts only
+# (tick dev_tools then for an APK with the Cheats menu and frame timer);
 # a pull request that changes the apps' own files does the same, so a broken package is caught before it merges.
 # Nothing is store-signed: Windows shows a SmartScreen "More info > Run anyway", and Android asks to allow
 # installs from the browser or file manager.
@@ -16,6 +17,11 @@ on:
         description: 'Release version, e.g. 0.2.0 (blank: build only, no Release)'
         required: false
         default: ''
+      dev_tools:
+        description: 'Android APK with the dev tools (Cheats, frame timer). Build only: ignored when a version is given'
+        type: boolean
+        required: false
+        default: false
   pull_request:
     paths: ['.github/workflows/release.yml', 'electron/**', 'android/**', 'build/**', 'capacitor.config.json', 'vite.config.ts', 'package.json', 'package-lock.json']
 
@@ -81,8 +87,13 @@ jobs:
           java-version: 21
           cache: gradle
       - run: npm ci
+      # a release is always the player build; a build-only run by hand may ask for the dev tools
       - name: Player build (asset files beside the page)
+        if: ${{ !(inputs.dev_tools && env.TAG == '') }}
         run: npm run build:native
+      - name: Dev build (asset files beside the page)
+        if: ${{ inputs.dev_tools && env.TAG == '' }}
+        run: npm run build:native:dev
       - name: Copy the game into the Android project
         run: npx cap sync android
       # the runner image has the Android SDK; the APK is signed with the play-test key from the repo secrets

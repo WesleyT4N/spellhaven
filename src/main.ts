@@ -27,6 +27,8 @@ const hdCanvas = document.getElementById('hd') as HTMLCanvasElement;
 
 /** Screen pixels per game pixel. */
 let scale = 1;
+/** The most rows of pixels the HD stage was last sized for (the dev build can change it: dev/hook.ts). */
+let stageRows = 1600;
 
 // The screen takes the window's shape (between 4:3 and 21:9) and shows more of the town instead of black bars.
 function fit(): void {
@@ -44,7 +46,8 @@ function fit(): void {
   if (canvas.width !== backW || canvas.height !== backH) { canvas.width = backW; canvas.height = backH; }
   scale = canvas.width / view.w;
   // the HD stage draws at the screen's own resolution, up to a limit
-  const k = Math.min(1, 1600 / backH);
+  stageRows = DEV_TOOLS ? dev.stageRows : 1600;
+  const k = Math.min(1, stageRows / backH);
   const hw = Math.max(1, Math.round(backW * k)), hh = Math.max(1, Math.round(backH * k));
   if (hdCanvas.width !== hw || hdCanvas.height !== hh) { hdCanvas.width = hw; hdCanvas.height = hh; }
   stale = true; // resizing a canvas wipes it
@@ -65,17 +68,64 @@ function draw(): void {
   c.drawImage(layerCanvas, 0, 0, canvas.width, canvas.height);
   c.setTransform(scale, 0, 0, scale, 0, 0);
   scene.drawText?.(c, scale);
+  // no stage: the device has no WebGL2 (or a shader failed), and there is no other way to show the world
+  if (!hd.stage) {
+    c.font = '16px "Jersey 10", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
+    c.fillStyle = 'rgba(20, 16, 30, 0.8)'; c.fillRect(0, H - 22, view.w, 18);
+    c.fillStyle = '#fff'; c.fillText('This device cannot draw the world (it needs WebGL2).', view.w / 2, H - 20);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  }
   if (DEV_TOOLS && dev.timing) drawTiming(scale);
 }
 
 // The Cheats menu's frame timer (dev build): frames drawn a second and the script time of one, averaged over the
-// last second, with the slowest of that second. It is how the game is timed on a real phone.
-const timing = { since: 0, frames: 0, ms: 0, worst: 0, text: '' };
-function timed(now: number, took: number): void {
-  timing.frames++; timing.ms += took; timing.worst = Math.max(timing.worst, took);
+// last second, with the slowest of that second, the longest wait between two frames (ms) and the most steps one frame
+// had to take to catch up. It is how the game is timed on a real phone.
+const timing = { since: 0, frames: 0, ms: 0, worst: 0, steps: 0, drawn: 0, gap: 0, gapCode: 0, text: '', more: '' };
+// What went on between two drawn frames, kept for the longest wait of the second: the longest the page itself was
+// held up (`stall`: a 4 ms timer that came late), touches and how late the latest came, window resizes, and frames
+// the screen asked for that drew nothing. A long wait with no stall is the screen not asking; with one, the page was busy.
+// `hands` is the time the game's own pointer and touch handlers took, and `after` the longest the browser kept the page
+// once a frame's drawing was handed over (its own drawing work: a message posted at the end of the frame came that late).
+const between = { stall: 0, tick: 0, touches: 0, late: 0, resizes: 0, calls: 0, hands: 0, after: 0 };
+const gapWas = { ...between };
+let watching = false;
+const handed = new MessageChannel();
+function watch(): void {
+  if (watching) return;
+  watching = true;
+  setInterval(() => {
+    const t = performance.now();
+    if (dev.timing && between.tick) between.stall = Math.max(between.stall, t - between.tick - 4);
+    between.tick = t;
+  }, 4);
+  for (const type of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel']) {
+    window.addEventListener(type, e => {
+      if (type !== 'pointermove') between.touches++;
+      // some browsers stamp events on another clock: a lateness that makes no sense is left out
+      const late = performance.now() - e.timeStamp;
+      if (late >= 0 && late < 1000) between.late = Math.max(between.late, late);
+    }, { capture: true, passive: true });
+  }
+  window.addEventListener('resize', () => { between.resizes++; });
+  // the game's handlers run between these two: the first listener to hear an event and the last
+  let heard = 0;
+  for (const type of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+    window.addEventListener(type, () => { heard = performance.now(); }, { capture: true, passive: true });
+    window.addEventListener(type, () => { if (heard) between.hands += performance.now() - heard; heard = 0; }, { passive: true });
+  }
+  handed.port1.onmessage = e => { between.after = Math.max(between.after, performance.now() - (e.data as number)); };
+}
+function timed(now: number, took: number, steps: number): void {
+  // the wait since the frame before: long while the script time stays short means the graphics card is the slow part
+  if (timing.drawn && now - timing.drawn > timing.gap) { timing.gap = now - timing.drawn; timing.gapCode = took; Object.assign(gapWas, between); }
+  timing.drawn = now;
+  between.stall = 0; between.touches = 0; between.late = 0; between.resizes = 0; between.calls = 0; between.hands = 0; between.after = 0;
+  timing.frames++; timing.ms += took; timing.worst = Math.max(timing.worst, took); timing.steps = Math.max(timing.steps, steps);
   if (now - timing.since < 1000) return;
-  timing.text = `${Math.round(timing.frames * 1000 / (now - timing.since))} fps  ${(timing.ms / timing.frames).toFixed(1)} ms  worst ${timing.worst.toFixed(1)}`;
-  timing.since = now; timing.frames = 0; timing.ms = 0; timing.worst = 0;
+  timing.text = `${Math.round(timing.frames * 1000 / (now - timing.since))} fps  ${(timing.ms / timing.frames).toFixed(1)} ms  worst ${timing.worst.toFixed(1)}  gap ${Math.round(timing.gap)} (code ${timing.gapCode.toFixed(0)})  steps ${timing.steps}`;
+  timing.more = `in gap: stall ${Math.round(gapWas.stall)}  touches ${gapWas.touches} late ${Math.round(gapWas.late)}  resize ${gapWas.resizes}  calls ${gapWas.calls}  hands ${gapWas.hands.toFixed(1)}  after ${Math.round(gapWas.after)}`;
+  timing.since = now; timing.frames = 0; timing.ms = 0; timing.worst = 0; timing.gap = 0; timing.steps = 0;
 }
 function drawTiming(scale: number): void {
   if (!timing.text) return;
@@ -83,22 +133,36 @@ function drawTiming(scale: number): void {
   c.font = '16px "Jersey 10"'; c.textAlign = 'center'; c.textBaseline = 'top';
   const w = c.measureText(timing.text).width + 10;
   c.fillStyle = 'rgba(20, 16, 30, 0.8)'; c.fillRect(view.w / 2 - w / 2, 2, w, 16);
-  c.fillStyle = '#fff'; c.fillText(timing.text, view.w / 2, 3);
+  const w2 = c.measureText(timing.more).width + 10;
+  c.fillStyle = 'rgba(20, 16, 30, 0.8)'; c.fillRect(view.w / 2 - w2 / 2, 18, w2, 16);
+  c.fillStyle = '#fff'; c.fillText(timing.text, view.w / 2, 3); c.fillText(timing.more, view.w / 2, 19);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 }
 
 // Fixed steps: the game advances STEP_HZ times a second however fast the screen refreshes.
 const STEP_MS = 1000 / STEP_HZ;
 let last = 0, owed = 0;
+/**
+ * The time since the last frame, as the screen meant it. A screen asks for frames at an even beat (60 a second,
+ * or 120, or 30), but the clock reports each a little early or late. Taken as read, a frame that came a hair early
+ * owes no step and is not drawn, and the next takes two: a stutter with nothing slow behind it, plainest when
+ * something moves fast. So a wait within a millisecond and a half of a whole number of half steps counts as exactly that.
+ */
+function paced(dt: number): number {
+  const half = STEP_MS / 2, n = Math.round(dt / half);
+  return n >= 1 && Math.abs(dt - n * half) < 1.5 ? n * half : dt;
+}
 /** The screen is out of date: nothing has been drawn yet, or the window changed shape. */
 let stale = true;
 function frame(now: number): void {
   // after a pause (tab in the background) don't try to catch up on the time missed
-  owed += Math.min(100, now - last);
+  owed += paced(Math.min(100, now - last));
   last = now;
-  let stepped = false;
+  let stepped = false, steps = 0;
   const began = DEV_TOOLS && dev.timing ? performance.now() : 0;
-  while (owed >= STEP_MS) {
+  if (DEV_TOOLS && dev.timing) { watch(); between.calls++; }
+  if (DEV_TOOLS && dev.stageRows !== stageRows) fit();
+  while (owed >= STEP_MS - 0.001) {
     // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
     // the Cheats menu's fast-forward takes several steps for each one owed; a key press counts in the first only
     for (let n = DEV_TOOLS ? dev.speed : 1; n > 0; n--) {
@@ -106,7 +170,7 @@ function frame(now: number): void {
       endStep();
     }
     owed -= STEP_MS;
-    stepped = true;
+    stepped = true; steps++;
   }
   // A screen that refreshes faster than the game steps (120 Hz against 60) asks for frames in which nothing has
   // moved: those are not drawn again. With the clock stopped the dev hook steps the game between frames, so
@@ -115,7 +179,7 @@ function frame(now: number): void {
     feelFrame(now);
     draw();
     stale = false;
-    if (DEV_TOOLS && dev.timing) timed(now, performance.now() - began);
+    if (DEV_TOOLS && dev.timing) { timed(now, performance.now() - began, steps); handed.port2.postMessage(performance.now()); }
   }
   requestAnimationFrame(frame);
 }

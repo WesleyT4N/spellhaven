@@ -10,4 +10,6 @@ export const devSeam: {
   jump?: (go: (world: World) => void) => Overlay;
   /** The pause menu's "Cheats" menu, for the game being played. */
   cheats?: (scene: PlayScene) => Overlay;
+  /** The Cheats menu's auto dash: he dodges whenever he can, with no button pressed (to tell a slow dash from slow taps on a phone). */
+  autoDash?: boolean;
 } = {};

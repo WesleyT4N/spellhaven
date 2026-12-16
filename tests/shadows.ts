@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import fc from 'fast-check';
 import { AREAS } from '../src/game/areas';
-import { HIGH_SUN, INDOORS, MOON, MOONLIGHT, SUNRISE, SUNRISE_LIGHT, SUNSET, SUNSET_LIGHT, isIndoors, lightAt, ovalOf, shadowPoint, throwsShadow } from '../src/scenes/shadows';
+import { HIGH_SUN, INDOORS, MOON, MOONLIGHT, SUNRISE, SUNRISE_LIGHT, SUNSET, SUNSET_LIGHT, isIndoors, lightAt } from '../src/scenes/shadows';
+import { liesFlat } from '../src/scenes/shapes';
 
 // the named moments
 const close = (a: { lean: number; reach: number; alpha: number }, b: typeof a, what: string): void =>
@@ -37,36 +38,16 @@ for (let m = SUNRISE; m < SUNSET; m++) {
   if (m < noon) assert.ok(b.reach <= a.reach); else assert.ok(b.reach >= a.reach);
 }
 
-fc.assert(fc.property(fc.integer({ min: 0, max: 1500 }), fc.integer({ min: -500, max: 500 }), fc.integer({ min: 0, max: 600 }), fc.integer({ min: 0, max: 300 }), (m, x, footY, h) => {
-  const l = lightAt(m);
-  // a shadow is pinned where the thing meets the ground
-  assert.deepEqual(shadowPoint(l, footY, x, footY), { x, y: footY });
-  // and anything above the ground lands on the viewer's side of the ground line, flatter than it stood,
-  // on the side the light leans to
-  const p = shadowPoint(l, footY, x, footY - h);
-  assert.ok(p.y >= footY && p.y - footY <= h && (p.x - x) * l.lean >= 0);
-  // taller things throw longer shadows
-  const q = shadowPoint(l, footY, x, footY - h - 10);
-  assert.ok(Math.abs(q.x - x) >= Math.abs(p.x - x) && q.y > p.y);
-}));
-
-// flat props throw nothing; everything standing does. Every prop in every area is one or the other, and the
-// sprites named as flat exist (a renamed file would quietly start throwing a shadow)
+// flat props lie on the ground and throw nothing; everything standing does. The sprites named as flat exist
+// (a renamed file would quietly start throwing a shadow)
 for (const flat of ['props/doormat.png', 'props/plot-dry.png', 'props/plot-wet.png', 'props/tower-room.png', 'props/cabbages.png', 'props/cabbages-beetles.png', 'props/cabbages-burnt.png']) {
-  assert.ok(!throwsShadow(flat), flat);
+  assert.ok(liesFlat(flat), flat);
   assert.ok(existsSync(new URL(`../assets/${flat}`, import.meta.url)), `${flat} exists`);
 }
-assert.ok(!throwsShadow(''));
 const sprites = new Set(Object.values(AREAS).flatMap(a => a.props.flatMap(p => [p.sprite, ...(p.stages ?? [])])));
 for (const s of ['props/tree.png', 'props/tower.png', 'props/inn.png', 'props/lamp.png', 'props/well.png']) {
   assert.ok(sprites.has(s), `${s} is on a map`);
-  assert.ok(throwsShadow(s), s);
-}
-
-// the oval under a character is wider than its feet and flat
-for (let halfW = 4; halfW <= 20; halfW++) {
-  const o = ovalOf(halfW);
-  assert.ok(o.rx > halfW && o.ry >= 2 && o.ry < o.rx);
+  assert.ok(!liesFlat(s), s);
 }
 
 console.log('shadows ok');
