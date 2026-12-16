@@ -11,6 +11,7 @@ import { holdingStaff } from './bag';
 import { beginCast } from './runes';
 import { regenSteps } from './upgrades';
 import { actorsHere, areaHere, stateHere, type World } from './world';
+import { must } from '../must';
 
 export interface Mage extends Actor {
   kind: 'mage';
@@ -237,7 +238,7 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (m.state === 'cast') {
     if (tryDodge(world, intent, events)) return;
     if (m.t >= m.castSteps) {
-      events.push({ type: 'cast-end', actor: m.id, spell: m.casting! });
+      events.push({ type: 'cast-end', actor: m.id, spell: must(m.casting, 'the spell being cast') });
       m.state = 'idle'; m.t = 0; m.casting = null;
       return;
     }

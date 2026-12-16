@@ -55,7 +55,7 @@ const hash = (tx: number, ty: number, salt: number): number => {
 // Pines fill the woods: one on about half of the tiles whose four corners are all forest floor, as in the forest.
 const pines: Prop[] = [];
 for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
-  const deep = [[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => cornerAt(hill, tx + dx, ty + dy) === 'forest');
+  const deep = ([[0, 0], [1, 0], [0, 1], [1, 1]] as const).every(([dx, dy]) => cornerAt(hill, tx + dx, ty + dy) === 'forest');
   if (!deep || hash(tx, ty, 5) > 0.5) continue;
   pines.push(pine(`pine-${tx}-${ty}`, tx + 0.5 + (hash(tx, ty, 6) - 0.5) * 0.4, Math.max(1.2, ty + 0.75 + (hash(tx, ty, 7) - 0.5) * 0.3)));
 }

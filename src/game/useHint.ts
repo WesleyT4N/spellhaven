@@ -12,7 +12,8 @@ import { reachTarget, type World } from './world';
 
 export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'orders' | 'lift' | 'sow' | 'harvest' | 'arrange' | 'setdown';
 /** The props that do something when used. A prop marked usable that nothing answers yet (the well) gives no hint. */
-const ANSWERED: readonly string[] = [BED_USE, 'board', 'store', 'bench', 'orders', 'arrange'];
+const ANSWERED: readonly UseHint[] = [BED_USE, 'board', 'store', 'bench', 'orders', 'arrange'];
+const answered = (use: string): use is UseHint => ANSWERED.some(u => u === use);
 
 export function useHint(world: World): UseHint | null {
   const m = world.mage;
@@ -30,7 +31,7 @@ export function useHint(world: World): UseHint | null {
     const prop = areaIn(world, m.area).props.find(p => p.id === id);
     if (prop?.plant) return ripe(world, m.area, prop) ? 'gather' : null;
     if (reached.use === 'arrange') return liftablePiece(world) ? 'arrange' : null;
-    return ANSWERED.includes(reached.use) ? (reached.use as UseHint) : null;
+    return answered(reached.use) ? reached.use : null;
   }
   if (reached?.target.kind === 'tile' && reached.use === PLOT_USE) {
     const plot = plotAt(world, m.area, reached.target.tx, reached.target.ty), use = plot ? plotUse(world, plot) : null;

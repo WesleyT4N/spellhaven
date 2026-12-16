@@ -20,7 +20,7 @@ import type { GameEvent } from './events';
 import { pauseFor, type Tier } from './hitFeel';
 import { grant } from './progress';
 import { rand } from './rng';
-import { findActor, type World } from './world';
+import { findActor, stateIn, type World } from './world';
 
 /** The areas whose trees can be cut. Decided: the forest; the trees of the town and the hill stay standing. */
 export const TIMBER_AREAS: readonly string[] = ['forest'];
@@ -37,19 +37,20 @@ export const cuttable = (area: string, prop: Prop): boolean => !!prop.tree && TI
 /** Is this tree down, a stump growing back? False for a prop that is not a tree. */
 export function felled(world: World, area: string, prop: Prop): boolean {
   if (!prop.tree) return false;
-  const day = world.areas[area].props[prop.id]?.[FELLED];
+  const day = stateIn(world, area).props[prop.id]?.[FELLED];
   return day !== undefined && world.time.day < day + treeRow(prop.tree).regrowDays;
 }
 
 /** The day a felled tree stands again, or null if it is standing now (or is not a tree). */
 export function standsOn(world: World, area: string, prop: Prop): number | null {
-  if (!felled(world, area, prop)) return null;
-  return world.areas[area].props[prop.id][FELLED] + treeRow(prop.tree!).regrowDays;
+  const day = stateIn(world, area).props[prop.id]?.[FELLED];
+  if (!prop.tree || day === undefined || !felled(world, area, prop)) return null;
+  return day + treeRow(prop.tree).regrowDays;
 }
 
 /** How many cuts a standing tree has taken: 0 for one that is whole, down, or has grown back. */
 export function cutsIn(world: World, area: string, prop: Prop): number {
-  const state = world.areas[area].props[prop.id];
+  const state = stateIn(world, area).props[prop.id];
   if (!prop.tree || !state || state[FELLED] !== undefined) return 0;
   return state[CUTS] ?? 0;
 }
@@ -63,8 +64,8 @@ export function stepTimber(world: World, events: GameEvent[]): void {
     if (e.type !== 'effect-landed' || e.target.kind !== 'prop' || !e.effect.cut || e.effect.cut <= 0) continue;
     const id = e.target.id;
     const prop = areaOf(here).props.find(p => p.id === id);
-    if (!prop || !cuttable(here, prop) || felled(world, here, prop)) continue;
-    const row = treeRow(prop.tree!), props = world.areas[here].props;
+    if (!prop?.tree || !cuttable(here, prop) || felled(world, here, prop)) continue;
+    const row = treeRow(prop.tree), props = stateIn(world, here).props;
     const cuts = Math.min(row.toughness, cutsIn(world, here, prop) + e.effect.cut);
     // it falls away from whoever cut it: east if they stand to its west (or dead in line), else west
     const from = findActor(world, e.source);

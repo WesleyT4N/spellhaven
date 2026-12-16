@@ -1,5 +1,6 @@
 // Seeded random numbers. The generator's whole state is one number kept in the World, so a saved game plays out
 // the same way after loading and a test can replay a day. Rules must never call Math.random.
+import { must } from '../must';
 
 export interface Rng { s: number }
 
@@ -18,4 +19,4 @@ export function rand(r: Rng): number {
 export const randInt = (r: Rng, n: number): number => Math.floor(rand(r) * n);
 
 /** One item of a list (the list must not be empty). */
-export const pick = <T>(r: Rng, list: readonly T[]): T => list[randInt(r, list.length)];
+export const pick = <T>(r: Rng, list: readonly T[]): T => must(list[randInt(r, list.length)], 'an item of an empty list');

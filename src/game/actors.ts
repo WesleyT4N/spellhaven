@@ -1,5 +1,6 @@
 // Actors: the mage, villagers and monsters share one shape, so spells, collision and drawing treat them alike.
 // Each kind keeps its own state machine in `state` (the mage's is in mage.ts).
+import { must } from '../must';
 
 export const DIRS = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'] as const;
 export type Dir = typeof DIRS[number];
@@ -7,8 +8,8 @@ export type Dir = typeof DIRS[number];
 /** The facing for a walk direction (screen axes: +x east, +y south). */
 export function dirOf(x: number, y: number): Dir | null {
   if (!x && !y) return null;
-  const ns = y > 0 ? 'south' : y < 0 ? 'north' : '', ew = x > 0 ? 'east' : x < 0 ? 'west' : '';
-  return (ns && ew ? `${ns}-${ew}` : ns || ew) as Dir;
+  const ns = y > 0 ? 'south' : y < 0 ? 'north' : null, ew = x > 0 ? 'east' : x < 0 ? 'west' : null;
+  return ns && ew ? `${ns}-${ew}` : ns ?? ew;
 }
 
 /** The facing nearest to a direction (dx, dy), of the eight. `fallback` when the direction has no length. */
@@ -16,7 +17,7 @@ export function dirToward(dx: number, dy: number, fallback: Dir = 'south'): Dir 
   if (!dx && !dy) return fallback;
   // DIRS starts at south and goes round by way of east, an eighth of a turn each
   const turn = Math.round(Math.atan2(dx, dy) / (Math.PI / 4));
-  return DIRS[((turn % 8) + 8) % 8];
+  return must(DIRS[((turn % 8) + 8) % 8], 'one of eight facings');
 }
 
 /** A unit vector for a facing (screen axes: +x east, +y south). */

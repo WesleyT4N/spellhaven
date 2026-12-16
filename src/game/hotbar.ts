@@ -12,6 +12,7 @@ import { ITEMS, itemRow, STAFF, type ItemRow } from './data/items';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
 import type { World } from './world';
+import { must } from '../must';
 
 /** Can this item go on the hotbar? The staff, a defense, or something to eat or drink. */
 export const canHold = (row: ItemRow | undefined): boolean => !!row && (!!row.hold || !!row.use);
@@ -33,7 +34,7 @@ export function heldAction(world: World): 'cast' | 'place' | 'eat' | 'drink' | n
 function hold(bag: BagState, events: GameEvent[], slot: number): void {
   if (!Number.isInteger(slot) || slot < 0 || slot >= BAR_SLOTS || slot === bag.held) return;
   bag.held = slot;
-  events.push({ type: 'held', slot, item: bag.bar[slot] });
+  events.push({ type: 'held', slot, item: bag.bar[slot] ?? null });
 }
 
 /**
@@ -43,11 +44,11 @@ function hold(bag: BagState, events: GameEvent[], slot: number): void {
 export function tidyBar(world: World, events: GameEvent[]): void {
   const bag = world.bag, bar = bag.bar;
   const was = bar[bag.held];
-  for (let i = 0; i < BAR_SLOTS; i++) if (bar[i] && countItem(bag, bar[i]!) < 1) bar[i] = null;
+  for (let i = 0; i < BAR_SLOTS; i++) { const item = bar[i]; if (item && countItem(bag, item) < 1) bar[i] = null; }
   for (const row of ITEMS) {
     if (!always(row) || countItem(bag, row.id) < 1 || bar.includes(row.id)) continue;
     let slot = bar.indexOf(null);
-    if (slot < 0) for (let i = BAR_SLOTS - 1; i >= 0 && slot < 0; i--) if (!always(itemRow(bar[i]!)!)) slot = i;
+    if (slot < 0) for (let i = BAR_SLOTS - 1; i >= 0 && slot < 0; i--) if (!always(must(itemRow(must(bar[i], 'a full hotbar slot')), 'the row of an item on the hotbar'))) slot = i;
     if (slot >= 0) bar[slot] = row.id;
   }
   if (was && !bar[bag.held]) {
@@ -82,7 +83,7 @@ export function placeOnBar(world: World, events: GameEvent[], id: string, slot: 
   const refuse = (reason: 'unknown' | 'items' | 'full'): false => { events.push({ type: 'act-refused', act: 'bar', reason }); return false; };
   if (!row || !canHold(row) || !Number.isInteger(slot) || slot < 0 || slot >= BAR_SLOTS) return refuse('unknown');
   if (countItem(bag, id) < 1) return refuse('items');
-  const at = bar.indexOf(id), there = bar[slot];
+  const at = bar.indexOf(id), there = bar[slot] ?? null;
   if (at === slot) return true;
   if (at >= 0) {
     bar[at] = there; bar[slot] = id;
@@ -90,7 +91,7 @@ export function placeOnBar(world: World, events: GameEvent[], id: string, slot: 
     events.push({ type: 'bar-set', slot: at, item: there }, { type: 'bar-set', slot, item: id });
     return true;
   }
-  if (there && always(itemRow(there)!)) {
+  if (there && always(must(itemRow(there), `the row of ${there}`))) {
     const free = bar.indexOf(null);
     if (free < 0) return refuse('full');
     bar[free] = there;

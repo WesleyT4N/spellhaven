@@ -76,8 +76,8 @@ function stepPlaced(world: World, events: GameEvent[]): void {
   const all = townActors(world).filter(a => a.kind === 'monster' && a.team === 'wild' && alive(a));
   const awake = all.filter(a => a.state !== 'idle' || brains[a.id]?.march);
   for (let i = d.placed.length - 1; i >= 0; i--) {
-    const p = d.placed[i], row = wardRow(p.ward);
-    if (!row || row.kind === 'barrier') continue;
+    const p = d.placed[i], row = p && wardRow(p.ward);
+    if (!p || !row || row.kind === 'barrier') continue;
     if (p.cd > 0) { p.cd--; continue; }
     const monsters = row.kind === 'ward' ? awake : all;
     if (!monsters.some(a => alive(a) && Math.hypot(a.x - p.x, a.y - p.y) <= row.radius)) continue;

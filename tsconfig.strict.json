@@ -1,0 +1,9 @@
+// The stricter compiler checks, turned on a folder at a time. `noUncheckedIndexedAccess` makes every read of a list
+// or a record by index say it may be missing (the code then checks, or claims it with `must` from src/must.ts).
+// `npm run typecheck` checks the folders listed here with it. Once every folder is listed, the flag moves into
+// tsconfig.json and this file goes.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noUncheckedIndexedAccess": true },
+  "include": ["src/game", "src/must.ts"]
+}

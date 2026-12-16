@@ -13,7 +13,7 @@ import type { GameEvent } from './events';
 import { dropFlights } from './flights';
 import type { Intent } from './intent';
 import { nightAhead } from './defense';
-import { REACH, REACH_RADIUS, type World } from './world';
+import { REACH, REACH_RADIUS, stateIn, type World } from './world';
 
 export interface TimeState {
   /** Day 1 is the first day. */
@@ -145,7 +145,7 @@ export function endDay(world: World, events: GameEvent[], reason: 'slept' | 'pas
 
 /** The nearest spot to (x, y) in the home area where the mage can stand, in case someone is on it. */
 function freeSpot(world: World, x: number, y: number): { x: number; y: number } {
-  const area = areaIn(world, HOME_AREA), others = world.areas[HOME_AREA].actors, m = world.mage;
+  const area = areaIn(world, HOME_AREA), others = stateIn(world, HOME_AREA).actors, m = world.mage;
   for (let r = 0; r <= 320; r += 8) {
     for (let i = 0; i < (r ? 16 : 1); i++) {
       const a = i * Math.PI / 8, px = Math.round(x + Math.cos(a) * r), py = Math.round(y + Math.sin(a) * r);
