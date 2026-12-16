@@ -95,7 +95,7 @@ const ROWS: Bare[] = [
   {
     id: 'tobin-plots', from: 'tobin', source: 'board', day: 2, openDays: 3, area: 'town',
     hintSpell: 'mist',
-    goal: { kind: 'all', of: PLOTS.map(id => ({ kind: 'tag', tag: 'water', target: prop(id), stage: 1 } as Goal)) },
+    goal: { kind: 'all', of: PLOTS.map((id): Goal => ({ kind: 'tag', tag: 'water', target: prop(id), stage: 1 })) },
     reward: { gold: 20, xp: XP, items: [{ item: 'turnip', count: 3 }] }, hearts: 1,
   },
   {
@@ -201,7 +201,7 @@ const DAILY_ROWS: Bare[] = [
   daily('caplings', 'tobin', 'board', 'forest', 12, hunt('capling', 2)),
   daily('shade', 'fen', 'board', 'forest', 15, hunt('lantern-shade', 1)),
   // chores: a spell on something in the town
-  daily('plots', 'tobin', 'talk', 'town', 10, { kind: 'all', of: PLOTS.map(id => ({ kind: 'tag', tag: 'water', target: prop(id), stage: 1 } as Goal)) },
+  daily('plots', 'tobin', 'talk', 'town', 10, { kind: 'all', of: PLOTS.map((id): Goal => ({ kind: 'tag', tag: 'water', target: prop(id), stage: 1 })) },
     { waitsFor: 'tobin-plots', opens: PLOTS.map(id => ({ prop: id, stage: 0 })) }),
   daily('hearth', 'maren', 'talk', 'town', 8, { kind: 'any', of: [{ kind: 'tag', tag: 'fire', target: prop('hearth') }, fetch('firewood', 2)] },
     { waitsFor: 'maren-hearth', opens: [{ prop: 'hearth', stage: 1 }], after: [{ prop: 'hearth', stage: 0 }] }),

@@ -54,7 +54,7 @@ export function fxFrame(fx: Pick<Fx, 'name' | 't'>): number {
 export function followFx(list: Fx[], mage: { x: number; y: number; state: string }): void {
   for (let i = list.length - 1; i >= 0; i--) {
     const fx = list[i];
-    if (!fx.follow) continue;
+    if (!fx?.follow) continue;
     if (mage.state !== 'cast') list.splice(i, 1);
     else { fx.x = mage.x; fx.y = mage.y; }
   }
@@ -62,5 +62,8 @@ export function followFx(list: Fx[], mage: { x: number; y: number; state: string
 
 /** Advance every effect one step and drop the finished ones. */
 export function stepFx(list: Fx[]): void {
-  for (let i = list.length - 1; i >= 0; i--) if (++list[i].t >= list[i].life) list.splice(i, 1);
+  for (let i = list.length - 1; i >= 0; i--) {
+    const fx = list[i];
+    if (fx && ++fx.t >= fx.life) list.splice(i, 1);
+  }
 }

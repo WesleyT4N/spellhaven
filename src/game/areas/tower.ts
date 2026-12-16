@@ -9,6 +9,7 @@
 import { newArea, paint, TILE, type Area, type Face, type Prop } from '../area';
 import FACINGS from '../../../assets/props/facings.json';
 import { TOWER_DOOR } from './hill';
+import { must } from '../../must';
 
 export const COLS = 9;
 export const ROWS = 9;
@@ -40,7 +41,9 @@ const built = (upgrade: string, sprite: string, x: number, y: number, w: number,
 
 type Solid = NonNullable<Prop['solid']>;
 type Sizes = Record<string, Partial<Record<Face, { w: number; h: number; footY: number }>>>;
-const SIZES = FACINGS as Sizes;
+const SIZES: Sizes = FACINGS;
+/** A piece's picture size facing one way, from facings.json. */
+const sizeOf = (name: string, f: Face): { w: number; h: number; footY: number } => must(SIZES[name]?.[f], `the ${f} facing of ${name} (facings.json)`);
 
 /**
  * A piece of furniture that can face four ways (area.ts, `faced`). Its art is `props/<name>.png` facing south and
@@ -50,17 +53,17 @@ const SIZES = FACINGS as Sizes;
  */
 function piece(id: string, name: string, x: number, y: number, solid: Solid, side: Solid, use?: string): Prop {
   const facing = (f: Face, blocks: Solid) => {
-    const size = SIZES[name][f]!;
+    const size = sizeOf(name, f);
     return { sprite: f === 's' ? `props/${name}.png` : `props/${name}-${f}.png`, w: size.w, h: size.h, foot: { x: size.w / 2, y: size.footY }, solid: blocks };
   };
-  const north = { ...solid, halfW: Math.min(solid.halfW, Math.floor(SIZES[name].n!.w / 2)) };
+  const north = { ...solid, halfW: Math.min(solid.halfW, Math.floor(sizeOf(name, 'n').w / 2)) };
   return { id, x, y, ...facing('s', solid), use, faces: { e: facing('e', side), n: facing('n', north), w: facing('w', side) } };
 }
 
 /** The other facings of something lying flat (the rug, the doormat): its picture turned, blocking nothing. */
 function turns(p: Prop): Prop {
   const name = p.sprite.slice('props/'.length, -'.png'.length);
-  const facing = (f: 'e' | 'n' | 'w') => ({ sprite: `props/${name}-${f}.png`, w: SIZES[name][f]!.w, h: SIZES[name][f]!.h, foot: { x: SIZES[name][f]!.w / 2, y: 0 } });
+  const facing = (f: 'e' | 'n' | 'w') => ({ sprite: `props/${name}-${f}.png`, w: sizeOf(name, f).w, h: sizeOf(name, f).h, foot: { x: sizeOf(name, f).w / 2, y: 0 } });
   return { ...p, faces: { e: facing('e'), n: facing('n'), w: facing('w') } };
 }
 

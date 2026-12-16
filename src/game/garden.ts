@@ -20,6 +20,7 @@ import type { Intent } from './intent';
 import { grant } from './progress';
 import { rand } from './rng';
 import type { World } from './world';
+import { must } from '../must';
 
 /** What the interact key reports when it reaches a plot (the `use` of its 'interact' event). */
 export const PLOT_USE = 'plot';
@@ -60,7 +61,7 @@ export const plotCentre = (p: { tx: number; ty: number }): { x: number; y: numbe
  */
 export function canPlot(area: Area, tx: number, ty: number): boolean {
   if (!GARDEN_AREAS.includes(area.id) || tx < 0 || ty < 0 || tx >= area.cols || ty >= area.rows) return false;
-  for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (cornerAt(area, tx + dx, ty + dy) !== 'grass') return false;
+  for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) if (cornerAt(area, tx + dx, ty + dy) !== 'grass') return false;
   const x0 = tx * TILE, y0 = ty * TILE, x1 = x0 + TILE, y1 = y0 + TILE;
   for (const p of area.props) {
     if (p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1) return false;
@@ -74,7 +75,7 @@ export function canPlot(area: Area, tx: number, ty: number): boolean {
 /** The crop growing in a plot, if one is. */
 export const cropIn = (plot: Plot | undefined): CropRow | undefined => (plot?.crop ? cropRow(plot.crop) : undefined);
 /** Can this plot be harvested? */
-export const ripeCrop = (plot: Plot | undefined): boolean => { const row = cropIn(plot); return !!row && plot!.growth >= row.growDays; };
+export const ripeCrop = (plot: Plot | undefined): boolean => { const row = cropIn(plot); return !!plot && !!row && plot.growth >= row.growDays; };
 
 /** The seed an empty plot would be sown with: the one in his hand if he holds a seed, or else the first kind in the crop table he carries. */
 export function seedToSow(world: World): CropRow | undefined {
@@ -102,10 +103,10 @@ const carries = (spell: string, tag: Tag): boolean => !!SPELLS.find(s => s.id ==
 
 /** The tiles a spell that came down at (x, y) covers: the one under its middle, and every tile whose middle is inside its circle. */
 function tilesUnder(x: number, y: number, radius: number): Array<{ tx: number; ty: number }> {
-  const out = [{ tx: Math.floor(x / TILE), ty: Math.floor(y / TILE) }];
+  const centre = { tx: Math.floor(x / TILE), ty: Math.floor(y / TILE) }, out = [centre];
   for (let ty = Math.floor((y - radius) / TILE); ty <= Math.floor((y + radius) / TILE); ty++) {
     for (let tx = Math.floor((x - radius) / TILE); tx <= Math.floor((x + radius) / TILE); tx++) {
-      if (tx === out[0].tx && ty === out[0].ty) continue;
+      if (tx === centre.tx && ty === centre.ty) continue;
       if (Math.hypot((tx + 0.5) * TILE - x, (ty + 0.5) * TILE - y) <= radius) out.push({ tx, ty });
     }
   }
@@ -147,12 +148,12 @@ export function stepGarden(world: World, _intent: Intent, events: GameEvent[]): 
       if (!plot) continue;
       const use = plotUse(world, plot), at = plotCentre(plot);
       if (use === 'sow') {
-        const row = seedToSow(world)!;
+        const row = must(seedToSow(world), 'a seed to sow');
         removeItem(world.bag, row.seed, 1);
         plot.crop = row.id; plot.growth = 0;
         events.push({ type: 'sown', tx: plot.tx, ty: plot.ty, crop: row.id, ...at });
       } else if (use === 'harvest') {
-        const row = cropIn(plot)!;
+        const row = must(cropIn(plot), 'a crop to harvest');
         const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1));
         plot.crop = null; plot.growth = 0;
         grant(world, events, { items: [{ item: row.item, count }] });

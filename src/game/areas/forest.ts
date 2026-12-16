@@ -46,7 +46,7 @@ const hash = (tx: number, ty: number, salt: number): number => {
 // off-centre. A tree blocks only its trunk, so there is always a way between them.
 const trees: Prop[] = [];
 for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
-  const deep = [[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => cornerAt(forest, tx + dx, ty + dy) === 'forest');
+  const deep = ([[0, 0], [1, 0], [0, 1], [1, 1]] as const).every(([dx, dy]) => cornerAt(forest, tx + dx, ty + dy) === 'forest');
   if (!deep || hash(tx, ty, 1) > 0.5) continue;
   const x = tx + 0.5 + (hash(tx, ty, 2) - 0.5) * 0.4, y = Math.max(1.2, ty + 0.75 + (hash(tx, ty, 3) - 0.5) * 0.3);
   trees.push(hash(tx, ty, 4) < 0.55 ? pine(`pine-${tx}-${ty}`, x, y) : oak(`oak-${tx}-${ty}`, x, y));

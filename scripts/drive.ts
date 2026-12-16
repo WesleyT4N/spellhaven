@@ -78,8 +78,12 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
   await page.evaluate(seed => (window as any).spellhaven.reset(seed), o.seed ?? 1);
 
   const hook = <T>(fn: (r: any) => T): Promise<T> => page.evaluate(`(${fn.toString()})(window.spellhaven)`) as Promise<T>;
-  // two frames, so the canvas shows the state after the last step
-  const settle = (): Promise<void> => page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+  // two frames, so the canvas shows the state after the last step. With the clock stopped the game draws only when
+  // asked (dev.redraw in src/dev/hook.ts), so a picture is asked for, in case something was written straight into the World
+  const settle = (): Promise<void> => page.evaluate(() => new Promise<void>(r => {
+    (window as any).spellhaven.redraw();
+    requestAnimationFrame(() => requestAnimationFrame(() => r()));
+  }));
   const shot = async (path: string): Promise<void> => {
     await settle();
     if (await page.evaluate(() => !!(window as any).spellhavenLab?.isOpen())) await page.screenshot({ path });
