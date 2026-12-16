@@ -363,8 +363,13 @@ export class HdView {
   /** The same under something small and round. */
   blob(x: number, y: number, halfW: number): void { if (this.shadowK > 0) this.stage.blob(x, y, halfW); }
 
-  /** A light at a point of the map, `h` pixels up. Colour 0 to 1 and more. */
-  light(x: number, y: number, h: number, radius: number, r: number, g: number, b: number): void { this.stage.light({ x, y, h, radius, r, g, b }); }
+  /**
+   * A light at a point of the map, `h` pixels up. Colour 0 to 1 and more. With `shadow` it may throw shadows (the
+   * nearest such light does): the foot of what holds it and how far round that to leave out of them (see DioramaLight).
+   */
+  light(x: number, y: number, h: number, radius: number, r: number, g: number, b: number, shadow?: { x: number; y: number; r: number }): void {
+    this.stage.light({ x, y, h, radius, r, g, b, shadow });
+  }
   /** A soft ball of light in the air. */
   halo(x: number, y: number, h: number, size: number, r: number, g: number, b: number): void { this.stage.glow(x, y, h, size, r, g, b); }
 
