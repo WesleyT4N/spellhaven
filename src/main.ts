@@ -71,14 +71,40 @@ function draw(): void {
 // The Cheats menu's frame timer (dev build): frames drawn a second and the script time of one, averaged over the
 // last second, with the slowest of that second, the longest wait between two frames (ms) and the most steps one frame
 // had to take to catch up. It is how the game is timed on a real phone.
-const timing = { since: 0, frames: 0, ms: 0, worst: 0, steps: 0, drawn: 0, gap: 0, gapCode: 0, text: '' };
+const timing = { since: 0, frames: 0, ms: 0, worst: 0, steps: 0, drawn: 0, gap: 0, gapCode: 0, text: '', more: '' };
+// What went on between two drawn frames, kept for the longest wait of the second: the longest the page itself was
+// held up (`stall`: a 4 ms timer that came late), touches and how late the latest came, window resizes, and frames
+// the screen asked for that drew nothing. A long wait with no stall is the screen not asking; with one, the page was busy.
+const between = { stall: 0, tick: 0, touches: 0, late: 0, resizes: 0, calls: 0 };
+const gapWas = { ...between };
+let watching = false;
+function watch(): void {
+  if (watching) return;
+  watching = true;
+  setInterval(() => {
+    const t = performance.now();
+    if (dev.timing && between.tick) between.stall = Math.max(between.stall, t - between.tick - 4);
+    between.tick = t;
+  }, 4);
+  for (const type of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel']) {
+    window.addEventListener(type, e => {
+      if (type !== 'pointermove') between.touches++;
+      // some browsers stamp events on another clock: a lateness that makes no sense is left out
+      const late = performance.now() - e.timeStamp;
+      if (late >= 0 && late < 1000) between.late = Math.max(between.late, late);
+    }, { capture: true, passive: true });
+  }
+  window.addEventListener('resize', () => { between.resizes++; });
+}
 function timed(now: number, took: number, steps: number): void {
   // the wait since the frame before: long while the script time stays short means the graphics card is the slow part
-  if (timing.drawn && now - timing.drawn > timing.gap) { timing.gap = now - timing.drawn; timing.gapCode = took; }
+  if (timing.drawn && now - timing.drawn > timing.gap) { timing.gap = now - timing.drawn; timing.gapCode = took; Object.assign(gapWas, between); }
   timing.drawn = now;
+  between.stall = 0; between.touches = 0; between.late = 0; between.resizes = 0; between.calls = 0;
   timing.frames++; timing.ms += took; timing.worst = Math.max(timing.worst, took); timing.steps = Math.max(timing.steps, steps);
   if (now - timing.since < 1000) return;
   timing.text = `${Math.round(timing.frames * 1000 / (now - timing.since))} fps  ${(timing.ms / timing.frames).toFixed(1)} ms  worst ${timing.worst.toFixed(1)}  gap ${Math.round(timing.gap)} (code ${timing.gapCode.toFixed(0)})  steps ${timing.steps}`;
+  timing.more = `in gap: stall ${Math.round(gapWas.stall)}  touches ${gapWas.touches} late ${Math.round(gapWas.late)}  resize ${gapWas.resizes}  calls ${gapWas.calls}`;
   timing.since = now; timing.frames = 0; timing.ms = 0; timing.worst = 0; timing.gap = 0; timing.steps = 0;
 }
 function drawTiming(scale: number): void {
@@ -87,7 +113,9 @@ function drawTiming(scale: number): void {
   c.font = '16px "Jersey 10"'; c.textAlign = 'center'; c.textBaseline = 'top';
   const w = c.measureText(timing.text).width + 10;
   c.fillStyle = 'rgba(20, 16, 30, 0.8)'; c.fillRect(view.w / 2 - w / 2, 2, w, 16);
-  c.fillStyle = '#fff'; c.fillText(timing.text, view.w / 2, 3);
+  const w2 = c.measureText(timing.more).width + 10;
+  c.fillStyle = 'rgba(20, 16, 30, 0.8)'; c.fillRect(view.w / 2 - w2 / 2, 18, w2, 16);
+  c.fillStyle = '#fff'; c.fillText(timing.text, view.w / 2, 3); c.fillText(timing.more, view.w / 2, 19);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 }
 
@@ -112,6 +140,7 @@ function frame(now: number): void {
   last = now;
   let stepped = false, steps = 0;
   const began = DEV_TOOLS && dev.timing ? performance.now() : 0;
+  if (DEV_TOOLS && dev.timing) { watch(); between.calls++; }
   while (owed >= STEP_MS - 0.001) {
     // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
     // the Cheats menu's fast-forward takes several steps for each one owed; a key press counts in the first only
