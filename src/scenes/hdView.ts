@@ -280,7 +280,7 @@ export class HdView {
         if (!c2) continue;
         u = c2.u + 1; w = c2.v + 1;
       }
-      st.face(p, f.uv, ox, oy, lift, u, w, f.shade >= 1 ? 0 : f.shade - 1, o.still ? undefined : f.sway, fade, id, casts && !f.flat, this.lean, this.reach);
+      st.face(p, f.uv, ox, oy, lift, u, w, f.shade >= 1 ? 0 : f.shade - 1, o.still ? undefined : f.sway, fade, id, casts && !f.flat);
     }
     if (lit > 0.02) for (const f of m.windows) {
       st.panel(0, f.p.map(q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: 1 + lit, id });
@@ -313,7 +313,7 @@ export class HdView {
   private place(atlas: 0 | 1, c: Cell, x: number, y: number, footY: number, shade: Cell, o: CardOpts): void {
     const st = this.stage;
     st.card(atlas, c.u, c.v, c.w, c.h, x, y, footY, { sway: o.sway, glow: o.glow, lift: o.lift });
-    if (o.shadow && this.shadowK > 0) st.shade(atlas, shade.u, shade.v, shade.w, shade.h, x, y, footY, this.lean, this.reach, 1);
+    if (o.shadow && this.shadowK > 0) st.shade(atlas, shade.u, shade.v, shade.w, shade.h, x, y, footY, { sway: o.sway, lift: o.lift });
     if (o.blob) st.blob(x + c.w / 2, footY, o.blob);
   }
 
