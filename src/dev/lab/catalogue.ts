@@ -46,7 +46,7 @@ const split = (path: string): { group: string; name: string } => {
 };
 
 /** A clip inside a character sheet file: an object that names a sheet image. */
-const isClip = (v: Json): v is JsonObject => isObject(v) && typeof v.sheet === 'string';
+const isClip = (v: Json | undefined): v is JsonObject & { sheet: string } => isObject(v) && typeof v.sheet === 'string';
 /** A character sheet file: it gives a cell size and at least one clip. */
 export const isCharacterSheet = (v: unknown): v is JsonObject => isObject(v) && typeof v.cell === 'number' && Object.values(v).some(isClip);
 /** An effect sheet entry: an image cut into frames. */
@@ -112,7 +112,7 @@ export function clipFrame(sheet: JsonObject, clip: string, dir: string, t: numbe
   const size = typeof c.cell === 'number' ? c.cell : sheet.cell;
   const at = clipDirs(sheet, clip).indexOf(dir);
   if (at < 0 || size <= 0) return null;
-  const base = { sheet: c.sheet as string, size, pad: (sheet.cell - size) / 2 };
+  const base = { sheet: c.sheet, size, pad: (sheet.cell - size) / 2 };
   if (Array.isArray(c.columns)) return { ...base, sx: at * size, sy: 0, frame: 0, frames: 1 };
   const frames = Math.max(1, typeof c.frames === 'number' ? Math.floor(c.frames) : 1);
   const fps = typeof c.fps === 'number' ? c.fps : 0;
@@ -121,8 +121,8 @@ export function clipFrame(sheet: JsonObject, clip: string, dir: string, t: numbe
 }
 
 /** What is wrong with an effect entry, given its image's size. Empty when its layout adds up. */
-export function effectProblems(def: JsonObject, image: { width: number; height: number } | null): string[] {
-  const n = (k: string): number => (typeof def[k] === 'number' ? def[k] as number : NaN);
+export function effectProblems(def: object, image: { width: number; height: number } | null): string[] {
+  const n = (k: string): number => { const v: unknown = Reflect.get(def, k); return typeof v === 'number' ? v : NaN; };
   const out: string[] = [];
   for (const k of ['frameWidth', 'frameHeight', 'frames', 'columns', 'fps']) if (!(n(k) > 0)) out.push(`${k} must be more than 0`);
   if (out.length || !image) return out;
@@ -145,13 +145,15 @@ export function fields(v: Json, at: Path = []): Array<{ path: Path; value: numbe
 }
 
 export const getAt = (root: Json, path: Path): Json | undefined =>
-  path.reduce<Json | undefined>((o, k) => (o !== null && typeof o === 'object' ? (o as Record<string | number, Json>)[k] : undefined), root);
+  path.reduce<Json | undefined>((o, k) => (Array.isArray(o) ? o[Number(k)] : isObject(o) ? o[k] : undefined), root);
 
 /** Set a value in place. The object keeps its identity, so code holding it sees the edit. */
 export function setAt(root: Json, path: Path, value: Json): void {
-  const parent = getAt(root, path.slice(0, -1));
-  if (parent === null || typeof parent !== 'object' || !path.length) throw new Error(`nothing at ${path.join('.')}`);
-  (parent as Record<string | number, Json>)[path[path.length - 1]] = value;
+  const parent = getAt(root, path.slice(0, -1)), key = path[path.length - 1];
+  if (key === undefined) throw new Error('nothing at an empty path');
+  if (Array.isArray(parent)) parent[Number(key)] = value;
+  else if (isObject(parent)) parent[key] = value;
+  else throw new Error(`nothing at ${path.join('.')}`);
 }
 
 /** Copy every value of `from` into `into`, keeping `into` and the objects inside it as the same objects. */
@@ -171,14 +173,14 @@ export const changes = (now: Json, before: Json): string[] =>
  * value on its own line (the effect table, the UI kit).
  */
 export function formatLike(oldText: string, data: Json): string {
-  const indent = /\n( +)\S/.exec(oldText)?.[1].length ?? 2;
+  const indent = /\n( +)\S/.exec(oldText)?.[1]?.length ?? 2;
   const end = oldText.endsWith('\n') ? '\n' : '';
   const spread = JSON.stringify(data, null, indent) + end;
   let wasSpread = true;
   try { // a whole number a script wrote as "1.0" comes back as "1" either way
     wasSpread = JSON.stringify(JSON.parse(oldText), null, indent) + end === oldText.replace(/(\d)\.0(?=[,\s])/g, '$1'); } catch { /* a new or broken file */ }
   if (wasSpread) return spread;
-  const flat = (v: Json): boolean => v === null || typeof v !== 'object';
+  const flat = (v: Json): v is null | boolean | number | string => v === null || typeof v !== 'object';
   const print = (v: Json, depth: number): string => {
     if (flat(v)) return JSON.stringify(v);
     const pad = ' '.repeat(indent * (depth + 1)), close = ' '.repeat(indent * depth);
@@ -186,7 +188,7 @@ export function formatLike(oldText: string, data: Json): string {
       if (v.every(flat)) return `[${v.map(x => JSON.stringify(x)).join(', ')}]`;
       return `[\n${v.map(x => pad + print(x, depth + 1)).join(',\n')}\n${close}]`;
     }
-    const entries = Object.entries(v as JsonObject);
+    const entries = Object.entries(v);
     if (!entries.length) return '{}';
     if (depth > 0 && entries.every(([, x]) => flat(x))) return `{ ${entries.map(([k, x]) => `${JSON.stringify(k)}: ${JSON.stringify(x)}`).join(', ')} }`;
     return `{\n${entries.map(([k, x]) => `${pad}${JSON.stringify(k)}: ${print(x, depth + 1)}`).join(',\n')}\n${close}}`;

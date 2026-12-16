@@ -14,16 +14,18 @@ import { applyVolumes } from './scenes/sound';
 import { feelFrame, feelStill } from './scenes/menuFeel';
 import { TitleScene } from './scenes/title';
 import { hd, installHd } from './scenes/hdView';
+import { elementById } from './guards';
+import { must } from './must';
 
 // The game draws at its own small resolution (384 game pixels tall) on an offscreen layer, which is then scaled
 // up to the window with no smoothing so the pixel art stays crisp. Text is drawn afterwards straight onto the
 // screen, so it is sharp at any zoom.
-const canvas = document.getElementById('game') as HTMLCanvasElement;
-const c = canvas.getContext('2d')!;
+const canvas = elementById('game', HTMLCanvasElement);
+const c = must(canvas.getContext('2d'), 'the screen\'s 2D canvas');
 const layerCanvas = document.createElement('canvas');
-const layer = layerCanvas.getContext('2d')!;
+const layer = must(layerCanvas.getContext('2d'), 'the game layer\'s 2D canvas');
 /** The HD stage's canvas lies under the game's: where a scene shows its world on the stage, the game's canvas is left clear. */
-const hdCanvas = document.getElementById('hd') as HTMLCanvasElement;
+const hdCanvas = elementById('hd', HTMLCanvasElement);
 
 /** Screen pixels per game pixel. */
 let scale = 1;
@@ -114,7 +116,7 @@ function watch(): void {
     window.addEventListener(type, () => { heard = performance.now(); }, { capture: true, passive: true });
     window.addEventListener(type, () => { if (heard) between.hands += performance.now() - heard; heard = 0; }, { passive: true });
   }
-  handed.port1.onmessage = e => { between.after = Math.max(between.after, performance.now() - (e.data as number)); };
+  handed.port1.onmessage = e => { const sent: unknown = e.data; if (typeof sent === 'number') between.after = Math.max(between.after, performance.now() - sent); };
 }
 function timed(now: number, took: number, steps: number): void {
   // the wait since the frame before: long while the script time stays short means the graphics card is the slow part

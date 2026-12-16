@@ -55,6 +55,7 @@ import { NameTownOverlay } from './overlays/nameTown';
 import { WeekSummaryOverlay } from './overlays/weekSummary';
 import { drawObjectiveText, drawStoryEdge, drawStoryMarks } from './storyView';
 import { devSeam } from './devSeam';
+import { must } from '../must';
 import { saveGame } from './saving';
 import { setScene, type Scene } from './scene';
 import { TitleScene } from './title';
@@ -100,7 +101,10 @@ export class PlayScene implements Scene {
   overlays = new OverlayStack();
   /** The menus the player opens: how each is built. Which key opens and shuts which is in menus.ts. */
   private menus = new Menus(this.overlays, {
-    pause: () => new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay()), devSeam.cheats && (() => this.overlays.push(devSeam.cheats!(this)))),
+    pause: () => {
+      const cheats = devSeam.cheats;
+      return new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay()), cheats && (() => this.overlays.push(cheats(this))));
+    },
     bag: () => new BagOverlay(this.world, this.ask),
     craft: () => new BagOverlay(this.world, this.ask, 'craft'),
     grimoire: () => new GrimoireOverlay(this.world),
@@ -221,7 +225,8 @@ export class PlayScene implements Scene {
   private storyPages(): void {
     const s = this.world.story;
     if (!s.guided || this.overlays.open) return;
-    if (!this.opened && s.beat === 'arrive' && this.world.step === 0) this.overlays.push(new StoryCardOverlay(CARDS.opening));
+    const opening = CARDS.opening;
+    if (opening && !this.opened && s.beat === 'arrive' && this.world.step === 0) this.overlays.push(new StoryCardOverlay(opening));
     else if (s.beat === 'name' && this.pendingAct?.kind !== 'name') this.overlays.push(new NameTownOverlay(name => this.ask({ kind: 'name', name })));
     this.opened = true;
   }
@@ -265,7 +270,7 @@ export class PlayScene implements Scene {
     // a new area: nothing playing follows him there, and the circle that closed on him opens again
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.iris = IRIS_OPEN_STEPS; }
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
-    for (const e of eventsOf(events, 'story-card')) if (CARDS[e.card]) this.overlays.push(new StoryCardOverlay(CARDS[e.card], 0.72)); // K
+    for (const e of eventsOf(events, 'story-card')) { const card = CARDS[e.card]; if (card) this.overlays.push(new StoryCardOverlay(card, 0.72)); } // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
     if (events.some(e => e.type === 'interact' && e.use === 'board')) this.menus.open('board');
     for (const e of eventsOf(events, 'request-cleared')) spawnFx(this.fx, 'death-puff', e.x, e.y);
@@ -307,13 +312,13 @@ export class PlayScene implements Scene {
     const lines = CARDS[omenCard(omen, night)] ?? [];
     if (!lines.length) return;
     if (omen === 'morning') { this.overlays.pushUnder(new StoryCardOverlay(lines, 0.72)); return; }
-    const gate = GATES.east, first = night <= 1;
+    const gate = must(GATES.east, 'the east gate'), first = night <= 1;
     const stand = (i: number, row: string, x: number, y: number): Actor =>
       newActor({ id: `cut:${i}`, kind: 'monster', team: 'wild', row, x: gate.x + x, y: gate.y + y, maxHp: 1 });
     const cast: CutActor[] = omen === 'scout'
-      ? (first ? [[-84, 2]] : [[-84, 2], [-52, -14], [-40, 16]]).map(([x, y], i) => ({ actor: stand(i, 'bramble-imp', x, y), flees: { x: 2.2, y: 0 } }))
-      : [['bramble-imp', -70, 4], ['bramble-imp', -38, -16], ['capling', -22, 14], ...(first ? [] : [['lantern-shade', -100, -10], ['bramble-imp', -128, 14], ['capling', -8, -12]] as const)]
-        .map(([row, x, y], i) => ({ actor: stand(i, row as string, x as number, y as number) }));
+      ? (first ? [[-84, 2] as const] : [[-84, 2], [-52, -14], [-40, 16]] as const).map(([x, y], i) => ({ actor: stand(i, 'bramble-imp', x, y), flees: { x: 2.2, y: 0 } }))
+      : ([['bramble-imp', -70, 4], ['bramble-imp', -38, -16], ['capling', -22, 14], ...(first ? [] : [['lantern-shade', -100, -10], ['bramble-imp', -128, 14], ['capling', -8, -12]] as const)] as const)
+        .map(([row, x, y], i) => ({ actor: stand(i, row, x, y) }));
     const cam = this.camera();
     this.overlays.push(new CutsceneOverlay(this, { x: cam.x + view.w / 2, y: cam.y + H / 2 }, { x: gate.x - 70, y: gate.y }, lines, cast));
   }

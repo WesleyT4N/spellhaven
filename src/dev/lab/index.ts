@@ -12,7 +12,7 @@ let lab: LabScene | null = null;
 /** The scene the lab was opened over. */
 let under: Scene | null = null;
 
-const isTab = (v: unknown): v is Tab => TABS.includes(v as Tab);
+const isTab = (v: unknown): v is Tab => TABS.some(t => t === v);
 const isOpen = (): boolean => lab !== null && getScene() === lab;
 
 /** The address is a convenience: a page inside a sandboxed frame (a published build) may not change it. */

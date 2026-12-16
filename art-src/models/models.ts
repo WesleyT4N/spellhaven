@@ -14,9 +14,14 @@
 // A point is [X, Y, H]: X pixels right of the prop's foot point, Y pixels BACK from it (away from the viewer) and
 // H pixels up. Texture places are in the sprite's own pixels. All the depths are Claude's, measured by eye.
 import type { Model, UV, V } from '../../src/engine/modelFile';
+import { must } from '../../src/must';
 
 /** A corner as the sprite draws it: its pixel (sx, sy), and how far back it stands. */
 type S = [number, number, number];
+/** The same done to each of a quad's four corners. */
+const four = <T, U>(q: readonly [T, T, T, T], f: (t: T) => U): [U, U, U, U] => [f(q[0]), f(q[1]), f(q[2]), f(q[3])];
+/** A tree's shape number picks one of a list of settings, going round again past its end. */
+const nth = (list: readonly number[], kind: number): number => must(list[kind % list.length], 'a setting for this shape');
 /** How a fitted face differs from the plain picture: darker or lighter, or wearing the picture from `dx`, `dy` pixels away (to cover what something nearer hides). */
 interface Fit { shade?: number; dx?: number; dy?: number }
 /** A piece of the sprite: x, y, width, height. */
@@ -82,8 +87,8 @@ class Kit {
   lid(x0: number, y0: number, x1: number, y1: number, h: number, o: Fit = {}): this { return this.flat(x0, y0, x1, y1, this.fy - y1 - h, o); }
   /** A window: an upright piece at depth `y` that is lit from inside at night. */
   window(x0: number, y0: number, x1: number, y1: number, y: number): this {
-    const s: S[] = [[x0, y0, y], [x1, y0, y], [x0, y1, y], [x1, y1, y]];
-    this.m.windows.push({ p: s.map(q => this.P(q)) as [V, V, V, V], uv: s.map(q => [q[0], q[1]]) as [UV, UV, UV, UV], shade: 1 });
+    const s: [S, S, S, S] = [[x0, y0, y], [x1, y0, y], [x0, y1, y], [x1, y1, y]];
+    this.m.windows.push({ p: four(s, q => this.P(q)), uv: four(s, (q): UV => [q[0], q[1]]), shade: 1 });
     return this;
   }
   /**
@@ -124,9 +129,10 @@ class Kit {
       return [x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * j / n, y - bulge * Math.sqrt(Math.max(0, 1 - u * u - v * v))];
     };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const s = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)];
+      const s: [S, S, S, S] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)];
       this.face(s[0], s[1], s[2], s[3]);
-      if (sway) this.m.faces[this.m.faces.length - 1].sway = s.map(q => sway * Math.max(0, this.P(q)[2]) / top) as [number, number, number, number];
+      const added = this.m.faces[this.m.faces.length - 1];
+      if (sway && added) added.sway = four(s, q => sway * Math.max(0, this.P(q)[2]) / top);
     }
     return this;
   }
@@ -166,7 +172,7 @@ class Kit {
    */
   clump(cx: number, cy: number, rx: number, ry: number, rim: (sx: number, sy: number) => number, bulge: number, n = 8): this {
     const c: S = [cx, cy, rim(cx, cy) - bulge], at = (i: number): S => { const a = Math.PI * 2 * i / n, x = cx + rx * Math.cos(a), y = cy + ry * Math.sin(a); return [x, y, rim(x, y)]; };
-    for (let i = 0; i < n; i++) { this.fit3(c, at(i), at(i + 1)); this.m.faces[this.m.faces.length - 1].flat = true; }
+    for (let i = 0; i < n; i++) { this.fit3(c, at(i), at(i + 1)); const added = this.m.faces[this.m.faces.length - 1]; if (added) added.flat = true; }
     return this;
   }
   /** One tier of a conifer: the near half of a cone, its point at the sprite's (cx, top) and its skirt `rx` wide reaching down to row `bot` in front, about depth `y`. */
@@ -213,7 +219,7 @@ class Kit {
   }
   /** Makes every face added since `from` move in the wind, the higher the more (`k` at height `top`). */
   windy(from: number, k: number, top: number): this {
-    for (const f of this.m.faces.slice(from)) f.sway = f.p.map(q => k * Math.max(0, q[2]) / top) as [number, number, number, number];
+    for (const f of this.m.faces.slice(from)) f.sway = four(f.p, q => k * Math.max(0, q[2]) / top);
     return this;
   }
   /** A flat piece lying level at height `h`, wearing the sprite as drawn. */
@@ -428,7 +434,7 @@ function dice(seed: number): (lo: number, hi: number) => number {
 /** An oak, in one of several shapes: `kind` 0 is the plain one, the others are taller, squatter, leaning or lopsided. */
 function oak(kind = 0): Model {
   const k = new Kit(32, 74), d = dice(kind + 11);
-  const size = [1, 1.1, 0.9, 1.02, 0.95][kind % 5], lift = [0, 5, -3, 2, -1][kind % 5], lean = [0, 2, -3, 5, -5][kind % 5], spread = [1, 0.92, 1.15, 1.05, 1][kind % 5];
+  const size = nth([1, 1.1, 0.9, 1.02, 0.95], kind), lift = nth([0, 5, -3, 2, -1], kind), lean = nth([0, 2, -3, 5, -5], kind), spread = nth([1, 0.92, 1.15, 1.05, 1], kind);
   // a round trunk with its roots spread at the foot, as the sprite draws them
   k.wall(18, 66, 46, 80, -4.5).drum(7, 3.5, 0, 6, 34 + lift, 6);
   const from = k.m.faces.length;
@@ -452,7 +458,7 @@ function oak(kind = 0): Model {
 /** A pine, in one of several shapes: taller or shorter, fuller or thinner, its skirts of boughs uneven and a little off centre. */
 function pine(kind = 0): Model {
   const k = new Kit(32, 90), bough = T(14, 56, 12, 23), tip = T(19, 2, 26, 30), d = dice(kind + 41);
-  const tall = [1, 1.1, 0.9, 1.04][kind % 4], wide = [1, 0.92, 1.08, 1][kind % 4];
+  const tall = nth([1, 1.1, 0.9, 1.04], kind), wide = nth([1, 0.92, 1.08, 1], kind);
   k.wall(22, 84, 42, 95, -3.5).drum(6, 3, 0, 4, 22, 6);
   const from = k.m.faces.length;
   // the crown: skirts of boughs all the way round, each smaller than the one below and lapping over it, under a

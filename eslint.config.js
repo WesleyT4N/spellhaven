@@ -7,23 +7,16 @@
 // - A switch over a union names every case, so adding a member shows every switch that has to handle it.
 // - No comment switches a check off: no `eslint-disable`, `@ts-ignore` or `@ts-expect-error`.
 //
-// The rules cover STRICT less LATER. tsconfig.strict.json and tests/tsconfig.strict.json list what the compiler's
-// index check covers. Once LATER is empty and those list everything, both cover the whole repo.
+// The rules cover every TypeScript file in the repo, as the compiler's index check (`noUncheckedIndexedAccess` in
+// tsconfig.json) does.
 import tseslint from 'typescript-eslint';
 
-const STRICT = ['src/**/*.ts', 'tests/**/*.ts', 'scripts/**/*.ts'];
-// Files left out for now: two other pieces of work are changing them (the renderer's scenery upload and its shadows).
-const LATER = [
-  'src/main.ts', 'src/assetUrls.ts', 'src/engine/diorama.ts', 'src/engine/assets.ts',
-  'src/scenes/hdView.ts', 'src/scenes/hdModels.ts', 'src/scenes/play.ts',
-  'src/dev/lab/lab.ts', 'src/dev/lab/index.ts', 'src/dev/lab/catalogue.ts',
-];
+const CODE = ['src/**/*.ts', 'tests/**/*.ts', 'scripts/**/*.ts', 'art-src/**/*.ts'];
 
 export default tseslint.config(
   { ignores: ['dist*/**', 'node_modules/**', 'android/**', 'release/**', 'electron/**', 'shots/**'] },
   {
-    files: STRICT,
-    ignores: LATER,
+    files: CODE,
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: { project: ['./tsconfig.json', './tests/tsconfig.json'], tsconfigRootDir: import.meta.dirname },
