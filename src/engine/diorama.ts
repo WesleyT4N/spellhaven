@@ -16,7 +16,7 @@ import {
   AddEquation, AmbientLight, Box2, Box3, BufferGeometry, Camera, Color, ColorManagement, CustomBlending, DataTexture, DepthTexture,
   DirectionalLight, DoubleSide, DynamicDrawUsage, GLSL3, StaticDrawUsage, HalfFloatType, InterleavedBuffer, InterleavedBufferAttribute,
   LessEqualDepth, LinearFilter, LinearSRGBColorSpace, Matrix4, MaxEquation, Mesh, NearestFilter, NoBlending, OneFactor,
-  OneMinusSrcAlphaFactor, PCFShadowMap, Plane, PerspectiveCamera, PlaneGeometry, PointLight, Ray, RawShaderMaterial, RedFormat,
+  OneMinusSrcAlphaFactor, BasicShadowMap, Plane, PerspectiveCamera, PlaneGeometry, PointLight, Ray, RawShaderMaterial, RedFormat,
   Scene, ShaderMaterial, Texture, UniformsLib, UniformsUtils, UnsignedByteType, UnsignedIntType, Vector2, Vector3, WebGLRenderer,
   WebGLRenderTarget, type IUniform, type TextureDataType,
 } from 'three';
@@ -541,7 +541,8 @@ export class Diorama {
     r.autoClear = false; r.sortObjects = false;
     r.info.autoReset = false; // counted over the whole frame: `end` resets it
     // the shadow maps are drawn once a frame, at the first lit draw (`end` asks for them)
-    r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.shadowMap.autoUpdate = false;
+    // one hard shadow lookup a pixel, as the pixel art wants: the soft kinds take five, too slow on phones
+    r.shadowMap.enabled = true; r.shadowMap.type = BasicShadowMap; r.shadowMap.autoUpdate = false;
     this.hdr = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float');
     const v2 = (): IUniform => ({ value: new Vector2(1, 1) }), v3 = (): IUniform => ({ value: new Vector3() }), v4 = (): IUniform => ({ value: [0, 0, 0, 0] });
     const u: Uniforms = this.u = {
@@ -597,7 +598,6 @@ export class Diorama {
       if (i === 0) {
         // the one lamp that throws shadows: its map is drawn only on frames it is lit
         l.castShadow = true; l.shadow.mapSize.set(LAMP, LAMP); l.shadow.camera.layers.set(CASTS); l.shadow.autoUpdate = false; l.shadow.needsUpdate = true;
-        l.shadow.radius = 1;
       }
       this.lamps.push(l); w.add(l);
     }
