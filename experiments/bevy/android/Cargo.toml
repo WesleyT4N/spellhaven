@@ -1,0 +1,19 @@
+[package]
+name = "spellhaven_bevy_android"
+version = "0.1.0"
+edition = "2024"
+description = "The Bevy experiment as a native Android app (Vulkan, no browser)"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+spellhaven_bevy = { path = ".." }
+bevy = { version = "=0.20.1", default-features = false, features = ["android-native-activity"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

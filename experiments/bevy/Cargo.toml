@@ -12,8 +12,12 @@ bevy = { version = "=0.20.1", default-features = false, features = [
   "std", "async_executor", "bevy_log", "bevy_asset", "bevy_winit", "bevy_window",
   "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_post_process", "bevy_light",
   "bevy_camera", "bevy_color", "bevy_image", "bevy_mesh", "bevy_shader", "bevy_material",
-  "bevy_ui", "bevy_ui_render", "bevy_text", "default_font", "png", "webgl2",
+  "bevy_ui", "bevy_ui_render", "bevy_text", "default_font", "png",
 ] }
+
+# in the browser Bevy draws through WebGL2; elsewhere wgpu picks Vulkan, Metal or DX12
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = ["webgl2"] }
 
 [profile.release]
 opt-level = 3

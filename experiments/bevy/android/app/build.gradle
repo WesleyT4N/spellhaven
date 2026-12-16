@@ -1,0 +1,21 @@
+// The native Bevy app: NativeActivity (with a small subclass that hides the system bars) loading
+// libspellhaven_bevy_android.so, which cargo-ndk puts in src/main/jniLibs.
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.wesleyt4n.spellhaven.bevy'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.wesleyt4n.spellhaven.bevynative'
+        minSdk 26
+        targetSdk 36
+        versionCode Integer.parseInt(System.getenv('SPELLHAVEN_VERSION_CODE') ?: '1')
+        versionName '0.0.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
