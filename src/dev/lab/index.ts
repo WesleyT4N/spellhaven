@@ -5,6 +5,7 @@
 //   #lab               open the page straight in the lab; #lab/fx/fireball-impact opens one entry
 import { getScene, setScene, type Scene } from '../../scenes/scene';
 import { LabScene, TABS, type Tab } from './lab';
+import { watched } from '../hook';
 
 let lab: LabScene | null = null;
 /** The scene the lab was opened over. */
@@ -79,7 +80,7 @@ export function installLab(): void {
     save: (json: string): Promise<boolean> => lab?.save(json) ?? Promise.resolve(false),
     state: (): object => (lab ? { open: isOpen(), tab: lab.tab, pick: lab.pick[lab.tab], t: lab.t, canSave: lab.canSave } : { open: false }),
   };
-  (window as unknown as { spellhavenLab: typeof hook }).spellhavenLab = hook;
+  (window as unknown as { spellhavenLab: typeof hook }).spellhavenLab = watched(hook, ['isOpen', 'list', 'state'] as const);
   const fromHash = (): void => {
     const m = /^#lab(?:\/(\w+))?(?:\/(.+))?$/.exec(location.hash);
     if (m) openLab(m[1], m[2] && decodeURIComponent(m[2]));

@@ -11,7 +11,7 @@ import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { getScene, setScene } from './scenes/scene';
 import { applyVolumes } from './scenes/sound';
-import { feelFrame } from './scenes/menuFeel';
+import { feelFrame, feelStill } from './scenes/menuFeel';
 import { TitleScene } from './scenes/title';
 import { hd, installHd } from './scenes/hdView';
 
@@ -176,9 +176,12 @@ function frame(now: number): void {
     stepped = true; steps++;
   }
   // A screen that refreshes faster than the game steps (120 Hz against 60) asks for frames in which nothing has
-  // moved: those are not drawn again. With the clock stopped the dev hook steps the game between frames, so
-  // every frame is drawn.
-  if (stepped || stale || (DEV_TOOLS && dev.manual)) {
+  // moved: those are not drawn again. With the clock stopped the dev hook steps the game between frames, and a
+  // frame is drawn when a call to the hook may have changed something (`dev.redraw`).
+  const held = DEV_TOOLS && dev.manual;
+  if ((stepped && !held) || stale || (held && dev.redraw)) {
+    if (DEV_TOOLS) dev.redraw = false;
+    feelStill(held);
     feelFrame(now);
     draw();
     stale = false;
