@@ -19,6 +19,17 @@ This writes two outputs:
 
 `node tools/compare3.mjs [--phone]` times the TypeScript dev build, the Rust slice and this slice the same way in headless Chromium.
 
+## Android
+
+`.github/workflows/bevy-apk.yml` (on the experiment branch only) builds two apps that install beside the real game:
+
+| App | What it is |
+| --- | --- |
+| Spellhaven Bevy | The web build in the same WebView wrapper as the Rust and TS experiment apps, so the three compare fairly. |
+| Spellhaven Bevy native | Bevy built for Android itself: Vulkan, no browser. `android/` holds a small crate whose `bevy_main` calls `run`, and a Gradle project with a NativeActivity that hides the system bars. Built with `cargo ndk -t arm64-v8a`. |
+
+The app lives in `src/lib.rs` (`run`) so both `src/main.rs` and the Android crate can start it. WebGL2 is only turned on for wasm32.
+
 ## How it draws
 
 Three cameras render each frame:
