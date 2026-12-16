@@ -1,0 +1,2 @@
+# glTF model files (npm run models): binary, never merged or diffed as text
+*.glb binary

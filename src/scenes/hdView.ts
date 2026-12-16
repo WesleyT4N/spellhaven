@@ -88,7 +88,7 @@ export class HdView {
   private fixedBox = [1, 0, 0, 0];
   private live = sheet(2048, 1024); private liveShelves = new Shelves(2048, 1024);
   private over = sheet(4, 12); private rect = { x: 0, y: 0, w: 4, h: 4 }; private rectFor = ''; private rectOff = { x: 0, y: 0 };
-  private models = 0; private overSent: HTMLCanvasElement | null = null;
+  private models = 0; private stillModels = 0; private overSent: HTMLCanvasElement | null = null;
   // which of the three sheets were drawn on this frame, and which still hold last frame's drawing on the graphics card
   private touched = [false, false, false]; private held = [true, true, true]; private sheetN = 0;
   // the part of each sheet drawn on this frame, and the part the graphics card still holds from the last one: [x0, y0, x1, y1] in the sheet's own pixels, empty when x0 > x1
@@ -133,13 +133,44 @@ export class HdView {
     this.live.g.setTransform(1, 0, 0, 1, 0, 0);
     this.live.g.clearRect(0, 0, 2048, 1024);
     this.liveShelves.reset();
-    this.models = 0; this.touched[0] = this.touched[1] = this.touched[2] = false;
+    this.models = this.stillModels; this.touched[0] = this.touched[1] = this.touched[2] = false;
     for (const b of this.box) { b[0] = 1; b[2] = 0; }
     // the sun: the light of the hour (shadows.ts), thrown further, because the ground has room for it
     this.indoors = indoors;
     const l = lightAt(minutes, indoors);
     this.lean = l.lean * 1.25; this.reach = l.reach * 1.5; this.shadowK = l.alpha;
-    for (const b of this.backdrop) this.sprite(b.path, b.x - b.footX, b.y - b.footY, b.y, { shadow: true, sway: 1.2 });
+    this.seen = 0; this.changed = false;
+  }
+
+  // The still scenery (props that do not move, the trees beyond the map's edge) is sent to the graphics card once and
+  // drawn from there every frame (Diorama.record). Each frame the scene says what it would put there (`still`); only
+  // when that differs from what was recorded is it recorded again (`stale`, then `scenery`).
+  private kept: Array<string | number> = []; private seen = 0; private changed = false;
+  private keptFor: { area: Area | null; casts: boolean } = { area: null, casts: false };
+
+  /** One piece of still scenery this frame, by what decides how it looks: its id, its picture and where it stands. Nothing is made. */
+  still(id: string, path: string, x: number, y: number): void {
+    const k = this.kept, i = this.seen;
+    if (k[i] !== id || k[i + 1] !== path || k[i + 2] !== x || k[i + 3] !== y) { k[i] = id; k[i + 1] = path; k[i + 2] = x; k[i + 3] = y; this.changed = true; }
+    this.seen = i + 4;
+  }
+
+  /** Does the still scenery need recording again: something in it changed, or another area or scene drew last, or the shadows came or went. */
+  get stale(): boolean {
+    const f = this.keptFor, casts = this.shadowK > 0;
+    return this.changed || this.seen !== this.kept.length || f.area !== this.area || f.casts !== casts || this.stage.scenery !== f;
+  }
+
+  /** Record the still scenery: what `draw` puts on the stage, with the trees beyond the edge, is drawn every frame from now until it is recorded again. */
+  scenery(draw: () => void): void {
+    this.kept.length = this.seen;
+    const f = this.keptFor = { area: this.area, casts: this.shadowK > 0 };
+    this.models = 0;
+    this.stage.record(f, () => {
+      for (const b of this.backdrop) this.sprite(b.path, b.x - b.footX, b.y - b.footY, b.y, { shadow: true, sway: 1.2 });
+      draw();
+    });
+    this.stillModels = this.models;
   }
 
   /** The rectangle of the map the sheets cover. */
@@ -264,11 +295,12 @@ export class HdView {
 
   /**
    * A prop with real depth, as a model (hdModels.ts): flat faces in space, each wearing a piece of the prop's own
-   * sprite. (ox, oy) is where it meets the ground, the middle of its base. `lit` (0 to 1) lights its windows from inside.
+   * sprite. (ox, oy) is where it meets the ground, the middle of its base. Its windows lit at night are `windows`.
+   * Gives which model it is for the ink (1 to 255), 0 if it was not drawn.
    */
-  model(path: string, ox: number, oy: number, m: Model, lit: number, o: ModelOpts = {}): void {
+  model(path: string, ox: number, oy: number, m: Model, o: ModelOpts = {}): number {
     const cell = this.bareCell(o.tex?.path ?? path);
-    if (!cell) return;
+    if (!cell) return 0;
     const id = this.models++ % 255 + 1; // which model this is, for the ink
     const st = this.stage, u0 = cell.u + 1 + (o.tex?.dx ?? 0), v0 = cell.v + 1 + (o.tex?.dy ?? 0), fade = o.fade ?? 0, lift = o.lift ?? 0;
     const casts = this.shadowK > 0 && fade < 0.4, turn = o.turn;
@@ -282,7 +314,16 @@ export class HdView {
       }
       st.face(p, f.uv, ox, oy, lift, u, w, f.shade >= 1 ? 0 : f.shade - 1, o.still ? undefined : f.sway, fade, id, casts && !f.flat);
     }
-    if (lit > 0.02) for (const f of m.windows) {
+    return id;
+  }
+
+  /** A model's windows, lit from inside (`lit`, 0 to 1) at night, drawn each frame over its faces. `id` is the model's (from `model`), so the ink sees one model. */
+  windows(path: string, ox: number, oy: number, m: Model, lit: number, id: number): void {
+    if (lit <= 0.02 || !m.windows.length || !id) return;
+    const cell = this.bareCell(path);
+    if (!cell) return;
+    const st = this.stage, u0 = cell.u + 1, v0 = cell.v + 1;
+    for (const f of m.windows) {
       st.panel(0, f.p.map(q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2]), f.uv.map(t => [u0 + t[0], v0 + t[1]]), { glow: 1 + lit, id });
       const a = f.p[0], b = f.p[3];
       st.glow(ox + (a[0] + b[0]) / 2, oy - a[1] + 3, (a[2] + b[2]) / 2, Math.abs(b[0] - a[0]) * 0.9, 0.5 * lit, 0.3 * lit, 0.1 * lit);

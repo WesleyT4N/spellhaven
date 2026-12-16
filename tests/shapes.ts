@@ -5,10 +5,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AREAS } from '../src/game/areas';
-import { MODELS, modelFor } from '../src/scenes/hdModels';
+import { assetModel } from '../src/engine/assets';
+import { modelFor } from '../src/scenes/hdModels';
+import { loadBakedModels } from '../scripts/models';
 import { depthOf, liesFlat, shapeEntry, shapes } from '../src/scenes/shapes';
 import { must } from '../src/must';
 
+loadBakedModels();
 const PROPS = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'props');
 const sizeOf = (file: string): { w: number; h: number } => { const b = readFileSync(file); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
 const sprites = [
@@ -32,15 +35,29 @@ const tests: Record<string, () => void> = {
       assert.doesNotThrow(() => sizeOf(join(PROPS, '..', `${key}.png`)), `${key}: no such sprite`);
     }
   },
-  'a model entry has a hand-made model, and only those do'() {
-    for (const [key, s] of Object.entries(shapes())) assert.equal(`${key}.png` in MODELS, s.shape === 'model', `${key}: shapes.json and hdModels.ts disagree`);
+  'a model entry has a model file, and only model and box entries do'() {
+    for (const [key, s] of Object.entries(shapes())) {
+      const file = assetModel(`${key}.png`);
+      if (s.shape === 'model') assert.ok(file, `${key}: no assets/models/${key}.glb (add its model to art-src/models/models.ts and run \`npm run models\`)`);
+      else if (s.shape !== 'box') assert.equal(file, undefined, `${key}: a ${s.shape} has no model file`);
+    }
+  },
+  'every box prop an area places has a box fitted to its size'() {
+    for (const area of Object.values(AREAS)) for (const p of area.props) {
+      for (const f of [{ sprite: p.sprite, w: p.w, h: p.h, foot: p.foot }, ...Object.values(p.faces ?? {})]) {
+        if (!f || !f.sprite || shapeEntry(f.sprite)?.shape !== 'box') continue;
+        const s = assetModel(f.sprite)?.size;
+        assert.deepEqual(s, { w: f.w, h: f.h, fx: f.foot.x, fy: f.foot.y }, `${area.id}: ${f.sprite} has no box of its size (run \`npm run models\`)`);
+      }
+    }
   },
   'a box is shallower than its sprite is tall, turned any way, and can be built'() {
     for (const sprite of sprites) {
       if (shapeEntry(sprite)?.shape !== 'box') continue;
-      const { w, h } = sizeOf(join(PROPS, '..', sprite)), depth = depthOf(sprite);
+      const { h } = sizeOf(join(PROPS, '..', sprite)), depth = depthOf(sprite);
       assert.ok(depth > 0 && depth < h - 4, `${sprite}: depth ${depth} does not fit a sprite ${h} tall`);
-      const m = modelFor(sprite, 'x', { w, h, foot: { x: w / 2, y: h - 2 } });
+      if (!assetModel(sprite)) continue; // no area places it (an obstacle drawn as a card)
+      const m = modelFor(sprite, 'x');
       assert.ok(m && m.faces.length >= 2, `${sprite}: no box`);
     }
   },

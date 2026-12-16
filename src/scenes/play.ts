@@ -69,7 +69,7 @@ import { TimberView } from './timberView';
 import { drawFx, fxFromEvents } from './worldFx';
 import { hdFor, HdView, nightOf } from './hdView';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
-import { HINGE, MODELS, modelFor, type V } from './hdModels';
+import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { shapeOf } from './shapes';
 import { WINDOWS } from '../game/areas/tower';
 
@@ -124,6 +124,8 @@ export class PlayScene implements Scene {
   private ground = new GroundCache();
   /** The area whose sprites have all been put on the HD stage's atlas (looks only). */
   private warmFor: Area | null = null;
+  /** This frame's props that stand still, and the ink id each one's model got when the still scenery was recorded (in the same order). */
+  private stills: Prop[] = []; private stillIds: number[] = [];
   /** The HD stage's sheets and atlases for this scene's world (hdView.ts). */
   private hdView = new HdView();
   /** This frame's world went onto the HD stage, not onto the flat layer. */
@@ -425,7 +427,17 @@ export class PlayScene implements Scene {
     const box = (t: { x: number; y: number }, w = 128, h = 136): { x: number; y: number; w: number; h: number } => ({ x: Math.round(t.x) - w / 2, y: Math.round(t.y) - h + 24, w, h });
     const held = world.tower.held?.prop, lift = floatLift(world);
     const warm = this.warmFor === area; this.warmFor = area;
-    const things: Array<Prop | Actor | Placed> = [...this.propsHere(), ...cropProps(world, world.mage.area), ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
+    // the props that stand still are the still scenery: sent to the graphics card once, and again only when one changes
+    const stills = this.stills, moving: Prop[] = [];
+    stills.length = 0;
+    for (const p of [...this.propsHere(), ...cropProps(world, world.mage.area)]) {
+      if (p.id === held || this.timber.pose(world, world.mage.area, p)) { moving.push(p); continue; }
+      v.still(p.id, this.propSprite(p), p.x, p.y);
+      stills.push(p);
+    }
+    if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(this.propShape(p)); });
+    stills.forEach((p, i) => this.propLights(p, night, this.stillIds[i] ?? 0));
+    const things: Array<Prop | Actor | Placed> = [...moving, ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
     for (const t of things) {
       // only what the sheets cover can be seen. On the first frame in an area everything is drawn, so every sprite is on the
       // atlas before he walks: a sprite first met mid-dash would be prepared and sent then, and the frame would be late
@@ -467,32 +479,62 @@ export class PlayScene implements Scene {
    * card, or lying flat. With the light it gives if it is a lamp, a fire or a house at night. `up` holds it off the ground.
    */
   private propHd(p: Prop, night: number, up = 0): void {
-    const v = this.hdView, world = this.world, path = this.propSprite(p);
+    const world = this.world, pose = this.timber.pose(world, world.mage.area, p);
+    if (pose) this.timberHd(p, pose);
+    else this.propLights(p, night, this.propShape(p, up));
+  }
+
+  /** A tree being cut: its model with the cuts in its trunk, rocking at each one, then hinging over above the stump and dissolving where it lies; or, with no model, its picture. */
+  private timberHd(p: Prop, pose: NonNullable<ReturnType<TimberView['pose']>>): void {
+    const v = this.hdView, path = this.propSprite(p), model = path ? modelFor(path, p.id) : undefined, stump = modelOf(pose.stump);
     if (!path) return;
-    const kind = shapeOf(path).shape, flatProp = kind === 'flat';
-    const model = modelFor(path, p.id, p), pose = this.timber.pose(world, world.mage.area, p);
-    if (pose && model && MODELS[pose.stump]) {
-      // a tree being cut: its model with the cuts in its trunk, rocking at each one, then hinging over above the stump and dissolving where it lies
-      const hinge = HINGE[path] ?? 12, c = Math.cos(pose.lean), s = Math.sin(pose.lean) * pose.side;
+    if (model && stump) {
+      const hinge = hingeOf(path) ?? 12, c = Math.cos(pose.lean), s = Math.sin(pose.lean) * pose.side;
       const turn = (q: V): V => (q[2] <= hinge ? q : [q[0] * c + (q[2] - hinge) * s, q[1], Math.max(pose.down ? 1.5 : -99, hinge + (q[2] - hinge) * c - q[0] * s)]);
-      if (pose.down) v.model(pose.stump, p.x, p.y, MODELS[pose.stump], 0);
-      if (pose.fade < 1) v.model(path, p.x, p.y, model, 0, { tex: pose.tex, turn: pose.lean ? turn : undefined, still: true, fade: pose.fade });
+      if (pose.down) v.model(pose.stump, p.x, p.y, stump);
+      if (pose.fade < 1) v.model(path, p.x, p.y, model, { tex: pose.tex, turn: pose.lean ? turn : undefined, still: true, fade: pose.fade });
       return;
     }
-    if (pose) {
-      v.drawn({ x: Math.round(p.x) - 128, y: Math.round(p.y) - 168, w: 256, h: 192 }, p.y, g => this.feel.actor(g, p, q => this.drawProp(q, p)), { shadow: true });
-      return;
-    }
-    if (model) {
-      v.model(path, p.x, p.y, model, night, { lift: up });
-      // the light of its windows spills out in front
-      if (night > 0.05 && model.windows.length > 1) v.light(p.x, p.y + 18, 24, 150, 1.2 * night, 0.85 * night, 0.42 * night);
-    } else {
+    v.drawn({ x: Math.round(p.x) - 128, y: Math.round(p.y) - 168, w: 256, h: 192 }, p.y, g => this.feel.actor(g, p, q => this.drawProp(q, p)), { shadow: true });
+  }
+
+  /**
+   * A prop's shape on the HD stage, as shapes.json gives its sprite: a model, a box fitted to it, an upright card, or
+   * lying flat, with the dark where it meets the ground. Nothing in it changes from frame to frame (a prop that stands
+   * still is drawn once into the still scenery with it). `up` holds it off the ground. Gives its model's ink id, or 0.
+   */
+  private propShape(p: Prop, up = 0): number {
+    const v = this.hdView, path = this.propSprite(p);
+    if (!path) return 0;
+    const kind = shapeOf(path).shape, flatProp = kind === 'flat', model = modelFor(path, p.id);
+    let id = 0;
+    if (model) id = v.model(path, p.x, p.y, model, { lift: up });
+    else {
       const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
       const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
       v.sprite(path, p.x - p.foot.x, p.y - p.foot.y, flatProp ? p.y - p.foot.y - 4 : p.y, { shadow: kind === 'card', sway, glow: lit ? 0.5 : 0, lift: up });
     }
     // where it meets the ground: dark under the whole footprint of something big, a soft oval under something small
+    if (kind !== 'flat' && kind !== 'decal' && p.solid && !up) {
+      if (p.solid.halfW >= 20) v.contact(p.x - p.solid.halfW - 4, p.y - p.solid.up - 3, p.x + p.solid.halfW + 4, p.y + p.solid.down + 6);
+      else v.blob(p.x, p.y - (p.solid.up - p.solid.down) / 4, p.solid.halfW);
+    }
+    return id;
+  }
+
+  /**
+   * What a prop adds each frame on top of its shape: the light it gives if it is a lamp, a fire or a house at night,
+   * its lit windows (`id` is its model's ink id), and what plays over it in the tower's room.
+   */
+  private propLights(p: Prop, night: number, id: number): void {
+    const v = this.hdView, world = this.world, path = this.propSprite(p);
+    if (!path) return;
+    const model = shapeOf(path).shape === 'model' ? modelFor(path, p.id) : undefined;
+    if (model && model.windows.length) {
+      v.windows(path, p.x, p.y, model, night, id);
+      // the light of its windows spills out in front
+      if (night > 0.05 && model.windows.length > 1) v.light(p.x, p.y + 18, 24, 150, 1.2 * night, 0.85 * night, 0.42 * night);
+    }
     // what plays over a prop of the tower's room: the sky in the windows on the back wall, the fire in the fireplace
     if (p.id === ROOM_PROP) {
       // a room is lit by what is in it: daylight (or the moon) falls in a pool under each window
@@ -506,10 +548,6 @@ export class PlayScene implements Scene {
     }
     if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
     else if (p.id === 'fireplace') v.drawn({ x: Math.round(p.x) - 40, y: Math.round(p.y) - 80, w: 80, h: 84 }, p.y + 0.6, g => drawOnProp(g, world, p), { glow: 1 });
-    if (kind !== 'flat' && kind !== 'decal' && p.solid && !up) {
-      if (p.solid.halfW >= 20) v.contact(p.x - p.solid.halfW - 4, p.y - p.solid.up - 3, p.x + p.solid.halfW + 4, p.y + p.solid.down + 6);
-      else v.blob(p.x, p.y - (p.solid.up - p.solid.down) / 4, p.solid.halfW);
-    }
     const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
     if (/lamp\.png|lantern-lit/.test(path) && night > 0.05) {
       const k = night * flick, top = p.foot.y - 8;

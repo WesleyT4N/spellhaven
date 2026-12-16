@@ -9,6 +9,7 @@
 //
 // In Node (tests) nothing is registered: every lookup comes back empty and nothing draws.
 import { inkOutline, inkStyle, inks, type InkRule } from './ink';
+import { readModel, type ModelFile } from './modelFile';
 
 const urls = new Map<string, string>();
 const data = new Map<string, unknown>();
@@ -50,6 +51,22 @@ export function loadImages(): Promise<void> {
   }
   return (loading = Promise.all(jobs).then(() => undefined));
 }
+
+const models = new Map<string, ModelFile>();
+/** Read a model file (a .glb under assets/models/) and keep it under the sprite it is made from. */
+export function addModel(bytes: Uint8Array): void { const m = readModel(bytes); models.set(m.sprite, m); }
+/** Read every model file. Resolves once all are in (a file that fails is left out). */
+export function loadModels(): Promise<void> {
+  if (typeof fetch === 'undefined') return Promise.resolve();
+  const jobs: Array<Promise<void>> = [];
+  for (const [path, url] of urls) {
+    if (!path.endsWith('.glb')) continue;
+    jobs.push(fetch(url).then(r => r.arrayBuffer()).then(b => addModel(new Uint8Array(b)), () => console.warn(`model ${path} did not load`)));
+  }
+  return Promise.all(jobs).then(() => undefined);
+}
+/** The model file made for a sprite ("props/inn.png"), after loadModels, or undefined. */
+export const assetModel = (sprite: string): ModelFile | undefined => models.get(sprite);
 
 /** A decoded image asset (after loadImages), or null. This is the file as it is, never the inked copy. */
 export const assetImage = (path: string): HTMLImageElement | null => images.get(path) ?? null;

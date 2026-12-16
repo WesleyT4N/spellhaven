@@ -57,25 +57,25 @@ What art and audio is in the repo, where it came from, and what is still a place
 
 ```mermaid
 flowchart LR
-  files["assets/**/*.png, *.ttf, *.mp3"] --> glob["src/assetUrls.ts<br/>(Vite import.meta.glob ?url)"]
+  files["assets/**/*.png, *.ttf, *.mp3, *.glb"] --> glob["src/assetUrls.ts<br/>(Vite import.meta.glob ?url)"]
   meta["assets/**/*.json"] --> data["bundled as data<br/>(mage.json, effects.json, kit.json,<br/>sounds.json, music.json, ambience.json)"]
   glob --> reg["engine/assets.ts registry"]
   data --> reg
   reg -->|"npm run build / build:prod"| one["one index.html,<br/>assets packed in as data URLs"]
-  reg -->|"npm run build:native"| native["dist-native/: index.html with every PNG,<br/>MP3 and font as a file beside it, for the apps"]
+  reg -->|"npm run build:native"| native["dist-native/: index.html with every PNG,<br/>MP3, font and model as a file beside it, for the apps"]
 ```
 
-The dev and prod builds must each be a single self-contained page so they can be published as a claude.ai artifact, so `vite-plugin-singlefile` packs every asset into them at build time. Only the build output holds them that way. The native build, which the Windows and Android apps load from disk, keeps every PNG, MP3 and font as its own file and loads it by relative path; the JSON is bundled into its code.
+The dev and prod builds must each be a single self-contained page so they can be published as a claude.ai artifact, so `vite-plugin-singlefile` packs every asset into them at build time. Only the build output holds them that way. The native build, which the Windows and Android apps load from disk, keeps every PNG, MP3, font and model as its own file and loads it by relative path; the JSON is bundled into its code.
 
 ## Loading
 
-- `main.ts` waits for `loadImages()` and the Jersey 10 font before the first screen, so every PNG is decoded and drawing code reads them synchronously: `assetImage('props/well.png')`.
+- `main.ts` waits for `loadImages()`, `loadModels()` and the Jersey 10 font before the first screen, so every PNG is decoded and every model file read, and drawing code reads them synchronously: `assetImage('props/well.png')`, `assetModel('props/well.png')` (a model by the sprite it is made from).
 - JSON is read with `assetData('ui/kit.json')`. `assets/fx/effects.json` is also imported directly by `src/game/fx.ts`, because the rules need its frame counts in Node.
-- In Node (tests) nothing is registered: lookups come back empty and nothing draws, so the rules never depend on art.
+- In Node (tests) nothing is registered: lookups come back empty and nothing draws, so the rules never depend on art. A test that needs the models reads them from disk with `loadBakedModels()` from `scripts/models.ts`.
 
 ## Adding an asset
 
-Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf` and `.json` under `assets/` on the next build. It then shows in the asset lab (F2 in the dev build, see [ARCHITECTURE.md](ARCHITECTURE.md#asset-lab)) with no further step: look at it there, and tweak its numbers there when it has a JSON entry. Paths are relative to `assets/`. A sprite in a folder `assets/ink.json` names gets its bold outline from the game, so draw it with its normal thin line; in a sheet, leave one clear pixel around each frame (`tests/ink.ts` checks). A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up, and `tests/data.ts` that every sheet a spell names exists and that no two spells share one). Source art that gets processed goes in `art-src/` with a script in `scripts/`. Art drawn or built by a script (`scripts/hitfx.py`, `scripts/tower.py`, `scripts/icons.py`, `scripts/gardenart.py`, `scripts/treeart.py`, `scripts/buildings.py`) is written straight into `assets/` and committed. Then add or update its row in the table above, with where it came from and whether it is a placeholder. A new prop sprite also needs its entry in `assets/props/shapes.json`: see [The asset pipeline](#the-asset-pipeline).
+Drop the file in the right folder; `src/assetUrls.ts` picks up every `.png`, `.ttf`, `.mp3`, `.glb` and `.json` under `assets/` on the next build. It then shows in the asset lab (F2 in the dev build, see [ARCHITECTURE.md](ARCHITECTURE.md#asset-lab)) with no further step: look at it there, and tweak its numbers there when it has a JSON entry. Paths are relative to `assets/`. A sprite in a folder `assets/ink.json` names gets its bold outline from the game, so draw it with its normal thin line; in a sheet, leave one clear pixel around each frame (`tests/ink.ts` checks). A new effect sheet also needs an entry in `assets/fx/effects.json` (`tests/spells.ts` checks that every entry's layout adds up, and `tests/data.ts` that every sheet a spell names exists and that no two spells share one). Source art that gets processed goes in `art-src/` with a script in `scripts/`. Art drawn or built by a script (`scripts/hitfx.py`, `scripts/tower.py`, `scripts/icons.py`, `scripts/gardenart.py`, `scripts/treeart.py`, `scripts/buildings.py`) is written straight into `assets/` and committed. Then add or update its row in the table above, with where it came from and whether it is a placeholder. A new prop sprite also needs its entry in `assets/props/shapes.json`: see [The asset pipeline](#the-asset-pipeline).
 
 ## The asset pipeline
 
@@ -92,17 +92,29 @@ The standard steps for new art, so it fits the HD-2D look (the world on a lit 3D
    | `card` | Thin or small things: a lamp post, a sign | An upright picture that throws its shadow |
    | `flat` | Whatever lies on the ground: a rug, a plot, cabbages | Laid on the ground, no shadow |
    | `box` | Furniture, or anything with a plain top and front | A box fitted to the sprite. `depth` is how many rows at the top of the sprite are its top face; the rows below it are its front. `side` is the same for the east and west views of furniture that borrow the south view's entry. It can say more: `back` is how many rows above the top stand upright at its far edge (a headboard, a chair's back, the bottles on a table), `sides: true` gives a solid piece side walls, and `legs: true` shows a table's far legs. Those three are used only by the picture the entry is written for: the south view, or a turned view with its own entry |
-   | `model` | A building, or anything whose faces are not a plain top and front | A model made by hand in `src/scenes/hdModels.ts` (`MODELS`), fitted to the sprite's drawn lines: each corner the sprite draws stands where it lands on its own pixel, and only the depths are chosen |
+   | `model` | A building, or anything whose faces are not a plain top and front | A model made by hand in `art-src/models/models.ts` (`SOURCES`), fitted to the sprite's drawn lines: each corner the sprite draws stands where it lands on its own pixel, and only the depths are chosen |
    | `decal` | A picture laid over another prop: a window on a wall, runes on a door | Upright, no shadow |
 
-   A `model` entry also needs its model in `MODELS` under the sprite's path; `tests/shapes.ts` checks that the two agree. The depths in `shapes.json` today are chosen by eye: try a box in the game and change `depth` until its top lies level.
-4. Draw the outline as usual. For models and boxes the outer outline is taken off automatically (`stripOutline`), because the stage draws their edges from their shape; cards keep the game's [ink outline](ARCHITECTURE.md#ink-outlines).
+   A `model` entry also needs its model in `SOURCES` under the sprite's path. The depths in `shapes.json` today are chosen by eye: try a box in the game and change `depth` until its top lies level.
+4. For a `model` or a `box`, run `npm run models`. It writes the model as a glTF file, `assets/models/<the sprite's path>.glb`, which is what the game reads (see [Models](#models)); a box is fitted to the size and foot point the areas place the sprite at. `tests/shapes.ts` fails while a `model` entry has no file, and `tests/models.ts` while a file differs from its source.
+5. Draw the outline as usual. For models and boxes the outer outline is taken off automatically (`stripOutline`), because the stage draws their edges from their shape; cards keep the game's [ink outline](ARCHITECTURE.md#ink-outlines).
 
 **Furniture.** Each piece faces four ways: the plain file is the south view, and `-e`, `-n` and `-w` beside it are the east, north and west views. Make it with PixelLab's `create_8_direction_object`, view "high top-down", and keep south, east, north and west, cut into `art-src/tower/facing/` as `<name>-s.png`, `-e.png`, `-n.png` and `-w.png`. `scripts/tower.py` (`npm run tower`) trims them into `assets/props/` and writes each facing's size and ground line to `assets/props/facings.json`. The piece is usually a `box`, with `side` for its turned views. A turned view uses its own entry when it has one (`props/bed-e`, `props/bench-n`), a `-w` view the `-e` entry, its mirror, and otherwise the south view's entry as a plain top and front. A piece that turns gets an entry per facing if its back, sides or legs should show when turned. The potted plant is a `model` instead, with one entry and one model per facing.
 
 **Characters.** Characters and monsters stand on the stage as cards with their own animation sheets (see the mage's, the villagers' and the monsters' rows above for the layouts), and get their outline from `assets/ink.json`: a sprite in a folder it lists is inked, and a new folder of characters goes in its `folders`. Each distinct action has its own animation, and each animation that shows something happening has its own sound, a row in `assets/audio/sounds.json` chosen in `src/scenes/sound.ts` (see [CLAUDE.md](../CLAUDE.md)).
 
 **Every kind.** Add its row to the table at the top of this file, with where it came from and whether it is a placeholder. It shows in the asset lab (F2 in the dev build) with no further step. `npm test` fails (`tests/shapes.ts`) until every sprite directly in `assets/props/`, every tree stump and every sprite an area places has its entry in `shapes.json`.
+
+## Models
+
+The HD stage's models are files: one glTF 2.0 binary (`.glb`) for each sprite with a `model` or `box` shape, in `assets/models/` under the sprite's own path (`assets/props/inn.png` has `assets/models/props/inn.glb`). glTF is the standard format for 3D models, so a file opens in Blender or any glTF viewer, wearing its sprite: its material points at the sprite's PNG, with nearest-pixel filtering, unlit, its texture coordinates in the sprite's own pixels scaled to the picture (`KHR_texture_transform`). Places are in map pixels, with the root node scaled down 32 times so a tile is a metre in a viewer. A model's faces and its windows that light up at night are two meshes; each face also carries its shade, its sway in the wind and whether it throws a shadow (`_SHADE`, `_SWAY`, `_FLAT`). A kind with several shapes (the oak has five, the pine four) holds each as a scene. The full layout is at the top of `src/engine/modelFile.ts`.
+
+The files are made, never edited by hand. Their source is `art-src/models/models.ts`, the code that shapes each model and fits it to its sprite's drawn lines; `npm run models` (`scripts/models.ts`) runs it and writes every file, and deletes any left from a sprite that no longer has one. Run it after changing a model, a `box` entry in `shapes.json`, or the size or foot point a box sprite is placed at, and commit the changed files. `tests/models.ts` checks that every file is byte for byte what the source makes now and that Khronos's glTF validator finds no error or warning in it. The asset lab's Models tab shows each file turning, or laid over its sprite.
+
+| Path | What it is | Status |
+| --- | --- | --- |
+| `assets/models/props/*.glb`, `assets/models/props/trees/*.glb` | 55 files: the five buildings, the tower and its room, the well, the stall, the board, the forge (cold and hot), the hearth (lit and cold), the barrel, the hay bale, the fence, the oak (five shapes) and the pine (four), their two stumps, the bush, the rock, the potted plant in its four facings, and a box for each furniture sprite and box prop the areas place (the armchair, bed, bookshelf, bench, mended and not, and tea table in their four facings, the fireplace, the trough full and empty, the driftwood log and the rowboat) | In use. Made by `npm run models` from `art-src/models/models.ts`. The shapes and depths are Claude's, measured by eye. |
+| `art-src/models/models.ts` | The models' source: the `Kit` that fits faces to a sprite's drawn lines, each hand-made model, `HINGE` (how high up a tree's trunk it hinges when felled) and `boxOf`, which fits a box to a sprite from its `shapes.json` entry | Not shipped: only `scripts/models.ts` and the tests run it. |
 
 ## Ground tiles
 
