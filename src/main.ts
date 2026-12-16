@@ -85,9 +85,12 @@ const timing = { since: 0, frames: 0, ms: 0, worst: 0, steps: 0, drawn: 0, gap: 
 // What went on between two drawn frames, kept for the longest wait of the second: the longest the page itself was
 // held up (`stall`: a 4 ms timer that came late), touches and how late the latest came, window resizes, and frames
 // the screen asked for that drew nothing. A long wait with no stall is the screen not asking; with one, the page was busy.
-const between = { stall: 0, tick: 0, touches: 0, late: 0, resizes: 0, calls: 0 };
+// `hands` is the time the game's own pointer and touch handlers took, and `after` the longest the browser kept the page
+// once a frame's drawing was handed over (its own drawing work: a message posted at the end of the frame came that late).
+const between = { stall: 0, tick: 0, touches: 0, late: 0, resizes: 0, calls: 0, hands: 0, after: 0 };
 const gapWas = { ...between };
 let watching = false;
+const handed = new MessageChannel();
 function watch(): void {
   if (watching) return;
   watching = true;
@@ -105,16 +108,23 @@ function watch(): void {
     }, { capture: true, passive: true });
   }
   window.addEventListener('resize', () => { between.resizes++; });
+  // the game's handlers run between these two: the first listener to hear an event and the last
+  let heard = 0;
+  for (const type of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+    window.addEventListener(type, () => { heard = performance.now(); }, { capture: true, passive: true });
+    window.addEventListener(type, () => { if (heard) between.hands += performance.now() - heard; heard = 0; }, { passive: true });
+  }
+  handed.port1.onmessage = e => { between.after = Math.max(between.after, performance.now() - (e.data as number)); };
 }
 function timed(now: number, took: number, steps: number): void {
   // the wait since the frame before: long while the script time stays short means the graphics card is the slow part
   if (timing.drawn && now - timing.drawn > timing.gap) { timing.gap = now - timing.drawn; timing.gapCode = took; Object.assign(gapWas, between); }
   timing.drawn = now;
-  between.stall = 0; between.touches = 0; between.late = 0; between.resizes = 0; between.calls = 0;
+  between.stall = 0; between.touches = 0; between.late = 0; between.resizes = 0; between.calls = 0; between.hands = 0; between.after = 0;
   timing.frames++; timing.ms += took; timing.worst = Math.max(timing.worst, took); timing.steps = Math.max(timing.steps, steps);
   if (now - timing.since < 1000) return;
   timing.text = `${Math.round(timing.frames * 1000 / (now - timing.since))} fps  ${(timing.ms / timing.frames).toFixed(1)} ms  worst ${timing.worst.toFixed(1)}  gap ${Math.round(timing.gap)} (code ${timing.gapCode.toFixed(0)})  steps ${timing.steps}`;
-  timing.more = `in gap: stall ${Math.round(gapWas.stall)}  touches ${gapWas.touches} late ${Math.round(gapWas.late)}  resize ${gapWas.resizes}  calls ${gapWas.calls}`;
+  timing.more = `in gap: stall ${Math.round(gapWas.stall)}  touches ${gapWas.touches} late ${Math.round(gapWas.late)}  resize ${gapWas.resizes}  calls ${gapWas.calls}  hands ${gapWas.hands.toFixed(1)}  after ${Math.round(gapWas.after)}`;
   timing.since = now; timing.frames = 0; timing.ms = 0; timing.worst = 0; timing.gap = 0; timing.steps = 0;
 }
 function drawTiming(scale: number): void {
@@ -169,7 +179,7 @@ function frame(now: number): void {
     feelFrame(now);
     draw();
     stale = false;
-    if (DEV_TOOLS && dev.timing) timed(now, performance.now() - began, steps);
+    if (DEV_TOOLS && dev.timing) { timed(now, performance.now() - began, steps); handed.port2.postMessage(performance.now()); }
   }
   requestAnimationFrame(frame);
 }
