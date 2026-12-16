@@ -21,6 +21,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on (it plays the first week with the bot to make the Jump to menu's starting points) |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run build:native` | Type-check, then build `dist-native/`: the player build for the Windows and Android apps, with its asset files beside the page |
+| `npm run build:native:dev` | The same files with the dev tools on, for trying the dev build as an app on a phone |
 | `npm run desktop` | Build it and open the game in the Windows app's window (Electron) on this machine |
 | `npm run dist:win` | Build it and package the Windows portable `.exe` into `release/` (works on Linux, unsigned) |
 | `npm run android:sync` | Build it and copy it into the Android project; then `cd android && ./gradlew assembleDebug` builds the APK (needs the Android SDK) |

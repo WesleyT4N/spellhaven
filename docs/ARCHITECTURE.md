@@ -1850,6 +1850,7 @@ A cheat edits the World directly, as the dev script's edits do; it is a tool, no
 | `npm run build` | Type-check, then `dist/index.html`: the whole game in one file, dev tools on (with the Jump to menu's points, made by playing the first week while building) |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off (`--mode prod`) |
 | `npm run build:native` | Type-check, then `dist-native/`: the player build (dev tools off) for the Windows and Android apps, as `index.html` with its asset files beside it (`--mode native`) |
+| `npm run build:native:dev` | The same into `dist-native/` with the dev tools on (`--mode native-dev`), for trying the dev build as an app on a phone |
 | `npm run desktop` | `build:native`, then the Windows app's window (`electron .`) on this machine |
 | `npm run dist:win` | `build:native`, then the Windows portable `.exe` into `release/` (electron-builder; works on Linux, nothing is signed) |
 | `npm run android:sync` | `build:native`, then copy it into the Android project (`cap sync android`). `cd android && ./gradlew assembleDebug` then builds the APK, which needs the Android SDK |
@@ -1923,7 +1924,7 @@ Saves are the game's usual `localStorage` (see [Saves](#saves)), kept by each ap
 **Cutting a release.** Run Actions > Release > Run workflow with a version such as `0.2.0`, or push a tag: `git tag v0.2.0 && git push origin v0.2.0`. The version sets the file names and the version inside both apps. The workflow has three jobs:
 
 - `windows` runs `npm test`, `build:native` and electron-builder for the portable `.exe`, then `build:prod`, copied as `Spellhaven-<version>-web.html`.
-- `android` runs `build:native`, `cap sync android` and `./gradlew assembleDebug`, and names the APK `Spellhaven-<version>-android.apk`. Its version code is the workflow's run number.
+- `android` runs `build:native`, `cap sync android` and `./gradlew assembleDebug`, and names the APK `Spellhaven-<version>-android.apk`. Its version code is the workflow's run number. A run by hand with no version may tick `dev_tools`: the job then runs `build:native:dev`, so the APK has the Cheats menu and the frame timer. A release is always the player build.
 - `release` runs `gh release create v<version>` on the commit that was built, with the three files and notes generated from the pull requests merged since the last release.
 
 Run by hand with the version left blank, or on a pull request that changes the apps' files (the `paths` list in the workflow: the workflow itself, `electron/`, `android/`, `build/`, `capacitor.config.json`, `vite.config.ts`, `package.json`, `package-lock.json`), it only builds, and keeps the files as workflow artifacts for 30 days. No Release is made.

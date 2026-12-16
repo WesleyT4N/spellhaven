@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build && node scripts/artifact.mjs",
     "build:prod": "tsc --noEmit && vite build --mode prod && node scripts/artifact.mjs dist-prod",
     "build:native": "tsc --noEmit && vite build --mode native",
+    "build:native:dev": "tsc --noEmit && vite build --mode native-dev",
     "typecheck": "tsc --noEmit && tsc -p tests --noEmit",
     "preview": "vite preview",
     "desktop": "npm run build:native && electron .",
