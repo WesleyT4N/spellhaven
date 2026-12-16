@@ -27,6 +27,8 @@ const hdCanvas = document.getElementById('hd') as HTMLCanvasElement;
 
 /** Screen pixels per game pixel. */
 let scale = 1;
+/** The most rows of pixels the HD stage was last sized for (the dev build can change it: dev/hook.ts). */
+let stageRows = 1600;
 
 // The screen takes the window's shape (between 4:3 and 21:9) and shows more of the town instead of black bars.
 function fit(): void {
@@ -44,7 +46,8 @@ function fit(): void {
   if (canvas.width !== backW || canvas.height !== backH) { canvas.width = backW; canvas.height = backH; }
   scale = canvas.width / view.w;
   // the HD stage draws at the screen's own resolution, up to a limit
-  const k = Math.min(1, 1600 / backH);
+  stageRows = DEV_TOOLS ? dev.stageRows : 1600;
+  const k = Math.min(1, stageRows / backH);
   const hw = Math.max(1, Math.round(backW * k)), hh = Math.max(1, Math.round(backH * k));
   if (hdCanvas.width !== hw || hdCanvas.height !== hh) { hdCanvas.width = hw; hdCanvas.height = hh; }
   stale = true; // resizing a canvas wipes it
@@ -65,6 +68,13 @@ function draw(): void {
   c.drawImage(layerCanvas, 0, 0, canvas.width, canvas.height);
   c.setTransform(scale, 0, 0, scale, 0, 0);
   scene.drawText?.(c, scale);
+  // no stage: the device has no WebGL2 (or a shader failed), and there is no other way to show the world
+  if (!hd.stage) {
+    c.font = '16px "Jersey 10", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
+    c.fillStyle = 'rgba(20, 16, 30, 0.8)'; c.fillRect(0, H - 22, view.w, 18);
+    c.fillStyle = '#fff'; c.fillText('This device cannot draw the world (it needs WebGL2).', view.w / 2, H - 20);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  }
   if (DEV_TOOLS && dev.timing) drawTiming(scale);
 }
 
@@ -141,6 +151,7 @@ function frame(now: number): void {
   let stepped = false, steps = 0;
   const began = DEV_TOOLS && dev.timing ? performance.now() : 0;
   if (DEV_TOOLS && dev.timing) { watch(); between.calls++; }
+  if (DEV_TOOLS && dev.stageRows !== stageRows) fit();
   while (owed >= STEP_MS - 0.001) {
     // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
     // the Cheats menu's fast-forward takes several steps for each one owed; a key press counts in the first only

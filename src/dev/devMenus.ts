@@ -92,6 +92,7 @@ export class JumpOverlay implements Overlay {
 }
 
 /** The steps a second the game runs at, as a multiple: the Cheats menu steps through these. */
+const STAGE_ROWS = [1600, 768, 384];
 const SPEEDS = [1, 2, 4, 8];
 const name = (id: string): string => id[0].toUpperCase() + id.slice(1);
 const unlock = (w: World, flag: string): void => { if (!w.progress.unlocks.includes(flag)) w.progress.unlocks.push(flag); };
@@ -114,6 +115,8 @@ export const CHEATS: Cheat[] = [
   { label: () => `Speed: ${dev.speed}x`, run: () => { dev.speed = SPEEDS[(SPEEDS.indexOf(dev.speed) + 1) % SPEEDS.length]; } },
   { label: () => `Frame timer: ${dev.timing ? 'on' : 'off'}`, run: () => { dev.timing = !dev.timing; } },
   { label: () => `Auto dash: ${devSeam.autoDash ? 'on' : 'off'}`, run: () => { devSeam.autoDash = !devSeam.autoDash; } },
+  // the stage is drawn at up to this many rows of pixels (384 is one for each game pixel); main.ts sizes it again when this changes
+  { label: () => `Stage size: ${dev.stageRows === 1600 ? 'full' : `${dev.stageRows / 384}x`}`, run: () => { dev.stageRows = STAGE_ROWS[(STAGE_ROWS.indexOf(dev.stageRows) + 1) % STAGE_ROWS.length]; } },
   { label: w => `Clock +1 hour (${clockText(w.time.minutes, 10)})`, run: w => { w.time.minutes = Math.min(DAY_END - 1, w.time.minutes + 60); } },
   { label: () => 'Skip to 6 PM', run: w => { if (w.time.minutes < EVENING_START) { w.time.minutes = EVENING_START; w.time.tick = 0; } } },
   {

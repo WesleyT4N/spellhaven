@@ -1,15 +1,13 @@
 // How the tower's room looks beyond its props. The alchemy bench: broken until it is mended, then bubbling while a
 // brew is on and glinting once the potion is ready. The fire in the fireplace. The windows, which show the sky for
-// the time of day. And the room's light: plain by day, dimmer and bluer as night comes, with the fire's warm glow
-// over it. It reads the World and holds no state; the looping effect sheets keep time by the World's step count, so
+// the time of day. (The room's light is the HD stage's: hdView.ts.) It reads the World and holds no state; the looping effect sheets keep time by the World's step count, so
 // they are not in the play scene's list of effects. The colours and strengths are Claude's picks.
-import { cell, H, view, type Ctx } from '../engine/gfx';
+import { cell, type Ctx } from '../engine/gfx';
 import { BENCH_USE, canBrew } from '../game/alchemy';
 import type { Face, Prop } from '../game/area';
-import { FIREPLACE, ROOM, WINDOWS } from '../game/areas/tower';
+import { WINDOWS } from '../game/areas/tower';
 import { fxFrame } from '../game/fx';
 import { areaHere, type World } from '../game/world';
-import { skyColour } from './day';
 import { drawFrame } from './worldFx';
 
 /** The bench's sprite for the state it is in. */
@@ -70,39 +68,4 @@ export function drawOnProp(c: Ctx, world: World, p: Prop, area = world.mage.area
   if (area !== 'tower') return;
   if (p.id === 'room') drawWindows(c, world);
   else if (p.id === 'fireplace') drawFrame(c, 'hearth-fire', fxFrame({ name: 'hearth-fire', t: world.step }), p.x, p.y);
-}
-
-type Rgb = [number, number, number];
-
-/** How far the room follows the sky's colour outside. The room never gets as dark as the town. */
-const ROOM_FOLLOWS = 0.6;
-/** The colour the room is multiplied by: the sky's, most of the way back to white. */
-export const roomTint = (minutes: number): Rgb => skyColour(minutes).map(v => Math.round(255 - (255 - v) * ROOM_FOLLOWS)) as Rgb;
-/** How strong the fire's glow is, 0 to 1: faint in daylight, strongest in the dark. */
-export const fireGlow = (minutes: number): number => { const [r] = roomTint(minutes); return 0.12 + 0.3 * Math.min(1, (255 - r) / 100); };
-
-/** The room's light, over the finished room and under the HUD: the tint for the hour, then the fire's glow, which swells and sinks slowly. */
-export function drawRoomLight(c: Ctx, world: World, cam: { x: number; y: number }): void {
-  const [r, g, b] = roomTint(world.time.minutes);
-  c.save();
-  if (r !== 255 || g !== 255 || b !== 255) {
-    c.globalCompositeOperation = 'multiply';
-    c.fillStyle = `rgb(${r}, ${g}, ${b})`;
-    c.fillRect(0, 0, view.w, H);
-  }
-  const t = world.step, glow = fireGlow(world.time.minutes) * (1 + 0.07 * Math.sin(t / 19) + 0.04 * Math.sin(t / 7.3));
-  const x = FIREPLACE.x - cam.x, y = FIREPLACE.y - 14 - cam.y, reach = 150;
-  const light = c.createRadialGradient(x, y, 4, x, y, reach);
-  light.addColorStop(0, `rgba(255, 176, 90, ${glow})`);
-  light.addColorStop(0.45, `rgba(255, 140, 64, ${glow * 0.45})`);
-  light.addColorStop(1, 'rgba(255, 120, 50, 0)');
-  // the glow stays inside the room: its floor, the wall standing behind it, and the doorway
-  c.beginPath();
-  c.rect(ROOM.x0 - cam.x, ROOM.y0 - ROOM.wall - cam.y, ROOM.x1 - ROOM.x0, ROOM.y1 - ROOM.y0 + ROOM.wall);
-  c.rect(FIREPLACE.x - 16 - cam.x, ROOM.y1 - cam.y, 32, 32);
-  c.clip();
-  c.globalCompositeOperation = 'lighter';
-  c.fillStyle = light;
-  c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
-  c.restore();
 }

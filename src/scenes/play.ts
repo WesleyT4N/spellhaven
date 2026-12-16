@@ -17,7 +17,7 @@ import { liveSteps } from '../game/hitFeel';
 import { unlocked } from '../game/progress';
 import { CARDS, omenCard } from '../game/data/story';
 import { line } from '../game/script';
-import { BED_USE, canRest, closesWeek, HOME_AREA, weekOf } from '../game/time';
+import { BED_USE, canRest, closesWeek, weekOf } from '../game/time';
 import { GATES } from '../game/data/waves';
 import { CutsceneOverlay, type Cut, type CutActor } from './overlays/cutscene';
 import { areaHere, newGame, stateHere, stepWorld, type World } from '../game/world';
@@ -25,7 +25,7 @@ import { touchActive } from '../engine/input';
 import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, mainButtonUse } from './touch';
-import { drawClock, drawClockText, drawDaylight } from './day';
+import { drawClock, drawClockText } from './day';
 import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, drawSlowed, drawWard, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
@@ -41,7 +41,7 @@ import { BenchOverlay } from './overlays/bench';
 import { StoreOverlay } from './overlays/store';
 import { OrdersOverlay } from './overlays/orders';
 import { hasUpgrade, ORDERS_USE, ordersOpen, smithGone } from '../game/upgrades';
-import { benchSprite, drawBench, drawOnProp, drawRoomLight } from './towerView';
+import { benchSprite, drawBench, drawOnProp } from './towerView';
 import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
 import { Menus } from './menus';
@@ -62,7 +62,7 @@ import { BoardOverlay, RequestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
 import { drawObstacle, drawObstacleBody, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
 import { talkTag } from './requestText';
-import { isIndoors, lightAt, ShadowLayer, throwsShadow } from './shadows';
+import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
 import { label } from './ui';
 import { TimberView } from './timberView';
@@ -114,8 +114,6 @@ export class PlayScene implements Scene {
   sound = new SoundDirector();
   /** The last few events, newest last, for the dev overlay and the dev hook. */
   recent: Array<{ step: number; event: GameEvent }> = [];
-  /** The layer each frame's ground shadows are gathered on (looks only). */
-  private shadows = new ShadowLayer();
   /** The ground of the area he is in, drawn once and kept (looks only). */
   private ground = new GroundCache();
   /** The area whose sprites have all been put on the HD stage's atlas (looks only). */
@@ -347,13 +345,8 @@ export class PlayScene implements Scene {
 
   draw(c: Ctx): void {
     const world = this.world;
-    // the world goes onto the HD stage when it is on, lit there for the hour; otherwise it is painted flat and tinted
-    this.onStage = hdFor(c) && this.drawWorldHd(c, this.camera());
-    if (!this.onStage) {
-      this.drawWorld(c, this.camera());
-      if (world.mage.area !== HOME_AREA) drawDaylight(c, world.time.minutes);
-      else drawRoomLight(c, world, this.camera()); // the tower's room is lit from inside: a milder tint, and the fire's glow
-    }
+    // the world goes onto the HD stage, lit there for the hour
+    this.onStage = this.drawStage(c, this.camera(), false);
     if (this.fade > 0) {
       c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
       c.fillRect(0, 0, view.w, H);
@@ -374,54 +367,13 @@ export class PlayScene implements Scene {
     return up ? [...props, up] : props;
   }
 
-  /** The same on the HD stage, lit for the world's hour, sharp around the middle of the screen. False if the stage is off: draw it flat then. The title screen uses this. */
-  drawStage(c: Ctx, cam: { x: number; y: number }): boolean {
-    return hdFor(c) && this.drawWorldHd(c, cam, { x: cam.x + view.w / 2, y: cam.y + H * 0.6 });
-  }
-
-  /** The area and everything standing in it, seen from a camera, with no tint and no HUD. The title screen draws the town with this too. */
-  drawWorld(c: Ctx, cam: { x: number; y: number }): void {
-    const world = this.world, shots = world.spells.shots, kick = this.feel.offset();
-    c.save();
-    c.translate(-cam.x + kick.x, -cam.y + kick.y);
-    this.drawGround(c, cam, view.w, H);
-    drawPlots(c, world, world.mage.area); // the garden's soil lies on the ground, under the shadows
-    this.drawShadows(c, cam);
-    drawDefensesGround(c, world); // I: trap runes and sleeping barriers lie on the ground
-    drawPlaceGhost(c, world);     //    and the square a defense in hand would take
-    drawWarnings(c, world);
-    drawLock(c, world);
-    drawRemains(c, this.remains);
-    drawFx(c, this.fx, shots, 'behind');
-    // things further down the screen draw later, so the mage can walk behind a building and in front of it
-    const held = world.tower.held?.prop, lift = floatLift(world);
-    const order: Array<Prop | Actor | Placed> = [...this.propsHere(), ...cropProps(world, world.mage.area), ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
-    order.sort((a, b) => a.y - b.y);
-    for (const t of order) {
-      if ('ward' in t) drawWard(c, world, t);
-      else if (t === world.mage) this.feel.actor(c, world.mage, g => drawMage(g, world, this));
-      else if ('sprite' in t) {
-        this.feel.actor(c, t, g => this.drawProp(g, t, t.id === held ? lift : 0)); drawOnProp(c, world, t);
-        if (t.id === ROOM_PROP) drawFloatFloor(c, world); // on the room's floor, under everything standing in it: its grid and the square a floating piece of furniture would take
-      }
-      else if (t.kind === 'monster') drawMonster(c, world, t, this.feel);
-      else if (isDefenseActor(t)) this.feel.actor(c, t, g => drawDefenseActor(g, t));
-      else if (t.kind === 'obstacle') this.feel.actor(c, t, g => drawObstacle(g, t));
-      else this.feel.actor(c, t, g => drawStandee(g, t));
-    }
-    drawBench(c, world, this.propsHere().map(p => (p.id === held ? { ...p, y: p.y - lift } : p))); // H: the cauldron bubbling, or the finished potion glinting
-    drawSlowed(c, world); // I: frost on what a ward has slowed
-    drawFx(c, this.fx, shots, 'front');
-    drawSpits(c, world);
-    drawNotes(c, this.notes);
-    drawRequestMarks(c, world);
-    drawStoryMarks(c, world); // K
-    if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(c, world);
-    c.restore();
+  /** The world on the HD stage, lit for its hour. The title screen shows the town with this, sharp around the middle of the screen (`wide`). False if nothing was shown. */
+  drawStage(c: Ctx, cam: { x: number; y: number }, wide = true): boolean {
+    return hdFor(c) && this.drawWorldHd(c, cam, wide ? { x: cam.x + view.w / 2, y: cam.y + H * 0.6 } : undefined);
   }
 
   /**
-   * The same world as `drawWorld`, shown on the HD stage (hdView.ts): the ground as a plane, everything standing
+   * The area and everything in it, shown on the HD stage (hdView.ts): the ground as a plane, everything standing
    * on it as an upright card, the effects on sheets, with lights for the lamps, fires, windows and spells. The
    * flat layer is left clear where the stage shows through. Returns false if there is no picture of the ground.
    */
@@ -569,27 +521,6 @@ export class PlayScene implements Scene {
   private drawGround(c: Ctx, cam: { x: number; y: number }, w: number, h: number): void {
     this.ground.draw(c, areaHere(this.world), cam, w, h);
     this.ground.waves(c, areaHere(this.world), cam, w, h, this.world.step);
-  }
-
-  /**
-   * The ground shadows, over the ground and under everything else: each prop and character drawn again, laid over
-   * on the ground by the light of the hour (shadows.ts). Characters get an oval under their feet too.
-   */
-  private drawShadows(c: Ctx, cam: { x: number; y: number }): void {
-    const world = this.world, sh = this.shadows;
-    sh.begin(cam, lightAt(world.time.minutes, isIndoors(world.mage.area)));
-    for (const p of [...this.propsHere(), ...cropProps(world, world.mage.area)]) {
-      if (throwsShadow(this.propSprite(p))) sh.cast(p.y, g => this.drawProp(g, p));
-    }
-    for (const a of stateHere(world).actors) {
-      if (a.kind === 'obstacle') { sh.cast(a.y, g => drawObstacleBody(g, a)); continue; }
-      sh.oval(a.x, a.y, a.feet.halfW);
-      if (a.kind === 'monster') sh.cast(a.y, g => drawMonsterBody(g, world, a, Math.round(a.x), Math.round(a.y)));
-      else sh.cast(a.y, g => drawBody(g, a));
-    }
-    sh.oval(world.mage.x, world.mage.y, world.mage.feet.halfW);
-    sh.cast(world.mage.y, g => drawMage(g, world, this));
-    sh.finish(c);
   }
 
   /** A prop standing on the ground: a tree that has been cut, is falling or is a stump is the timber view's to draw; anything else is one picture. */

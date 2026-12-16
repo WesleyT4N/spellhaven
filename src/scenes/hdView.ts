@@ -12,20 +12,18 @@ import { areaH, areaW, TILE, type Area } from '../game/area';
 import { cornerAt } from '../game/area';
 import { skyColour } from './day';
 import { lightAt } from './shadows';
-import { settings } from './settings';
 import type { Model, V } from './hdModels';
 
-/** The stage and whether it is in use. The player's choice is in the settings; `off` is the link's (#classic); without WebGL2 there is no stage and the game is drawn flat. */
-export const hd = { off: false, stage: null as Diorama | null, canvas: null as HTMLCanvasElement | null, layer: null as Ctx | null, drew: false };
+/** The stage. Without WebGL2 there is none, and the world cannot be shown (main.ts says so). */
+export const hd = { stage: null as Diorama | null, canvas: null as HTMLCanvasElement | null, layer: null as Ctx | null, drew: false };
 
 /** Set up the stage on its own canvas, under the game's. `layer` is the context the scenes draw to: only it is ever shown in HD. */
 export function installHd(canvas: HTMLCanvasElement, layer: Ctx): void {
   hd.canvas = canvas; hd.layer = layer;
   hd.stage = Diorama.make(canvas);
-  if (location.hash.includes('classic')) hd.off = true;
 }
 /** Is a world drawn to `c` this frame to go on the stage? */
-export const hdFor = (c: Ctx): boolean => !hd.off && settings().hd && !!hd.stage && c === hd.layer;
+export const hdFor = (c: Ctx): boolean => !!hd.stage && c === hd.layer;
 
 /** How far above the ground the sheet of effects floats: about the height of a staff's tip. */
 export const FRONT_LIFT = 14;
