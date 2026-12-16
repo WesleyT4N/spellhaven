@@ -32,7 +32,7 @@ export const FADE_STEPS = 30;
 /** How high above the ground a cut lands in the trunk, and where the middle of the crown is, for the effects. */
 const CUT_H = 12, CROWN_H = 50;
 /** The fall's frame on which the crown hits the ground, and how far from the trunk. */
-const CRASH_FRAME = 7, CRASH_X = 62;
+export const CRASH_FRAME = 7, CRASH_X = 62;
 
 /** How far over a felled tree lies, in radians: not quite flat, since it rests on its crown. */
 const LYING = 1.2;

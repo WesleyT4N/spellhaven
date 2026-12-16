@@ -35,6 +35,7 @@ import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
 import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
+import { drawDropsHd } from './dropView';
 import { drawFloatFloor, drawFloatHints, floatLift, ROOM_PROP } from './furnitureView';
 import { BagOverlay } from './overlays/bag';
 import { BenchOverlay } from './overlays/bench';
@@ -458,6 +459,7 @@ export class PlayScene implements Scene {
       else if (t.kind === 'obstacle') v.drawn(box(t, 192), t.y, g => this.feel.actor(g, t, q => drawObstacle(q, t)), { shadow: g => drawObstacleBody(g, t) });
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }
+    drawDropsHd(v, world);
     v.front(g => {
       drawBench(g, world, this.propsHere().map(p => (p.id === held ? { ...p, y: p.y - lift } : p)));
       drawSlowed(g, world);

@@ -84,12 +84,16 @@ w = newWorld(4);
 play(w, 'tp 31 14; walk e 110; walk ne 60; walk e 600');
 assert.equal(w.mage.area, 'forest', 'the road from the square reaches the forest');
 
-// gathering: interact with a ripe spot and its item is in the bag
+// gathering: interact with a ripe spot and its item pops out onto the ground beside him, then flies into the bag
 w = newWorld(4);
 play(w, 'area forest');
 const herb1 = must(forest.props.find(p => p.id === 'herb-1'), "forest.props.find(p => p.id === 'herb-1')");
 assert.ok(ripe(w, 'forest', herb1) && ripeOn(w, 'forest', herb1) === null);
 events = play(w, 'tp 7 10.7; face n; interact');
+assert.equal(countItem(w.bag, 'herb'), 0, 'not in the bag yet: it is on its way to the ground');
+assert.ok(w.drops.list.length >= 1 && w.drops.list.every(d => d.item === 'herb'));
+events.push(...play(w, 'wait 90'));
+assert.equal(w.drops.list.length, 0, 'he stood beside it, so it all came to him');
 const got = eventsOf(events, 'gathered');
 assert.equal(got.length, 1);
 assert.deepEqual({ ...got[0], count: 0 }, { type: 'gathered', prop: 'herb-1', plant: 'herb-patch', item: 'herb', count: 0, x: herb1.x, y: herb1.y });
@@ -97,7 +101,7 @@ const herbRow = plantRow('herb-patch');
 assert.ok(must(got[0], 'got[0]').count >= herbRow.min && must(got[0], 'got[0]').count <= herbRow.max);
 assert.equal(countItem(w.bag, 'herb'), must(got[0], 'got[0]').count);
 assert.deepEqual(w.bag.trip, { herb: must(got[0], 'got[0]').count });
-assert.deepEqual(eventsOf(events, 'granted'), [{ type: 'granted', reward: { items: [{ item: 'herb', count: must(got[0], 'got[0]').count }] } }], 'it pays out through grant');
+assert.equal(eventsOf(events, 'granted').reduce((n, e) => n + (e.reward.items?.[0]?.count ?? 0), 0), must(got[0], 'got[0]').count, 'each piece pays out through grant');
 assert.deepEqual(eventsOf(events, 'interact').map(e => e.use), ['gather']);
 assert.ok(asciiMap(w).includes(',') && describe(w).includes(`herb ${must(got[0], 'got[0]').count}`));
 
@@ -113,9 +117,9 @@ assert.equal(ripeOn(w, 'forest', herb1), w.time.day + herbRow.regrowDays);
 assert.ok(forest.props.filter(p => p.plant && p.id !== 'herb-1').every(p => ripe(w, 'forest', p)));
 assert.deepEqual(eventsOf(play(w, 'tp 9.5 15.2; face n; rune 1; cast; interact; wait 40'), 'gathered'), []);
 assert.deepEqual(eventsOf(play(w, 'tp 9.5 17; face n; interact'), 'gathered'), []);
-assert.equal(eventsOf(play(w, 'tp 9.5 15.2; face n; interact'), 'gathered').length, 1);
+assert.equal(eventsOf(play(w, 'tp 9.5 15.2; face n; interact; wait 90'), 'gathered').length, 1);
 // a redcap
-events = play(w, 'tp 18.5 21.7; face n; interact');
+events = play(w, 'tp 18.5 21.7; face n; interact; wait 90');
 assert.deepEqual(eventsOf(events, 'gathered').map(e => [e.item, e.count]), [['shroom', 1]]);
 
 // the trip: what was gathered since leaving home. Taking items out shrinks it, and coming home clears it

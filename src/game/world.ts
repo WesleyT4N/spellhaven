@@ -15,6 +15,7 @@ import type { GameEvent } from './events';
 import { areaIn, carryIntent } from './furniture';
 import { newGarden, PLOT_USE, plotCentre, plotsIn, stepGarden, type GardenState } from './garden';
 import { dropFlights } from './flights';
+import { newDrops, stepDrops, type DropsState } from './drops';
 import { stepHitPause } from './hitFeel';
 import type { Intent } from './intent';
 import { newMage, stepMage, type Mage } from './mage';
@@ -32,7 +33,7 @@ import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersSt
 import { must } from '../must';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 13;
+export const WORLD_VERSION = 14;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -62,6 +63,8 @@ export interface World {
   defense: DefenseState;
   progress: Progress;
   story: StoryState;
+  /** What lies on the ground (or flies to the mage) waiting to go into the bag. */
+  drops: DropsState;
   /**
    * Steps left of the mage's walk through an exit, 0 when he is not on his way out. He stepped onto an exit and
    * the world stands still for this long (the screen closes on him) before he is in the other area.
@@ -78,7 +81,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), crossing: 0,
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), crossing: 0,
   };
   world.progress.unlocks.push(SECOND_SLOT); // a plain world has no story to hand the second rune slot over, so it starts with it
   placeVillagers(world);
@@ -133,6 +136,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepBag(world, intent, events);       // D: gathering
   stepGarden(world, intent, events);    //    the garden: the morning's growth, earth and water spells on the ground, sowing and harvesting
   stepTimber(world, events);            //    wood cutting: wind spells biting into the forest's trees, and trees coming down
+  stepDrops(world, events);             //    what all of those spilled: falling, settling, flying to the mage and into the bag
   stepRequests(world, intent, events);  // G: reads this step's events
   stepTower(world, intent, events, asked); // H: brewing, repairs, the store, the furniture
   storyAfter(world, events);            // K: reads this step's events to end the current beat

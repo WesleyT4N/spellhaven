@@ -3,7 +3,7 @@
 // A tree is a Prop with a `tree` (a row of data/trees.ts). In an area where trees can be cut (the forest), every
 // effect that lands on one with a `cut` bites that deep into its trunk: the plain wind spell cuts 1 and the same
 // rune twice cuts through at once. When the cuts reach the row's toughness the tree falls, pays its wood out
-// through grant(), and leaves a stump. The stump blocks the ground the trunk did, so nothing about walking changes.
+// on the ground where the crown fell (drops.ts), and leaves a stump. The stump blocks the ground the trunk did, so nothing about walking changes.
 // The tree stands again once its row's regrowDays have passed, so nothing has to tick: like a gathering spot, the
 // calendar moving on is what grows it back.
 //
@@ -14,11 +14,10 @@
 // shot, a spray or an aura that carries a cut all work, and a wide one cuts every tree it covers.
 import type { Prop } from './area';
 import { areaOf } from './areas';
-import { HOME } from './bag';
 import { treeRow } from './data/trees';
 import type { GameEvent } from './events';
 import { pauseFor, type Tier } from './hitFeel';
-import { grant } from './progress';
+import { spill } from './drops';
 import { rand } from './rng';
 import { findActor, stateIn, type World } from './world';
 
@@ -27,6 +26,12 @@ export const TIMBER_AREAS: readonly string[] = ['forest'];
 
 /** How hard a cut and the felling stroke land, as hit tiers (hitFeel.ts): the mage's own pause the world like a solid hit and a big one. */
 export const CUT_TIER: Tier = 1, FELL_TIER: Tier = 2;
+/**
+ * A felled tree's wood pops out where its crown comes down: this far to the side it falls (map pixels), this many
+ * steps after the felling stroke. The fall clip (scenes/timberView.ts) shows the crown landing then: frame 7 of 12
+ * at 12 a second, 62 pixels out.
+ */
+export const FALL_SPILL = 46, FALL_STEPS = 35;
 
 /** The prop-state keys: cuts made in a standing tree, and the day it was felled. */
 const CUTS = 'cuts', FELLED = 'felledDay';
@@ -59,7 +64,7 @@ export function cutsIn(world: World, area: string, prop: Prop): number {
 export function stepTimber(world: World, events: GameEvent[]): void {
   const here = world.mage.area;
   if (!TIMBER_AREAS.includes(here)) return;
-  // read only what was reported before this line: grant() below adds to the same list
+  // read only what was reported before this line: spill() below adds to the same list
   for (const e of events.slice()) {
     if (e.type !== 'effect-landed' || e.target.kind !== 'prop' || !e.effect.cut || e.effect.cut <= 0) continue;
     const id = e.target.id;
@@ -78,8 +83,7 @@ export function stepTimber(world: World, events: GameEvent[]): void {
     }
     const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1));
     props[id] = { [FELLED]: world.time.day };
-    grant(world, events, { items: [{ item: row.item, count }] });
-    if (here !== HOME) world.bag.trip[row.item] = (world.bag.trip[row.item] ?? 0) + count;
+    spill(world, events, row.item, count, prop.x + away * FALL_SPILL, prop.y, undefined, FALL_STEPS);
     events.push({ type: 'tree-felled', prop: id, tree: row.id, item: row.item, count, away, x: prop.x, y: prop.y, pause: mine ? pauseFor(world, FELL_TIER) : 0 });
   }
 }

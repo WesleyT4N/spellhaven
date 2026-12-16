@@ -59,6 +59,7 @@ import { actorsHere, areaHere, CROSS_STEPS, newGame, newWorld, REACH, stateHere,
 import { useHint } from '../src/game/useHint';
 import { must } from '../src/must';
 import { jsonCopy } from './helpers/json';
+import { dropsIn, PIECE_FEET, PULL, SETTLE, spill } from '../src/game/drops';
 import { keysOf } from '../src/guards';
 
 const RUNS = Number(process.env.FC_RUNS ?? 150);
@@ -66,6 +67,9 @@ const RUNS = Number(process.env.FC_RUNS ?? 150);
 const partMatch = /^(\d+)\/(\d+)$/.exec(process.env.PROPS_PART ?? '');
 const PART = Number(partMatch?.[1] ?? 0), PARTS = Number(partMatch?.[2] ?? 1);
 let checks = 0;
+/** What the mage has of an item: in the bag, and spilled on the ground (or flying to him) waiting to go in. */
+const owned = (w: World, item: string): number => countItem(w.bag, item) + w.drops.list.reduce((n, d) => n + (d.item === item ? d.count : 0), 0);
+
 const check = <T>(name: string, arb: fc.Arbitrary<T>, prop: (v: T) => void, runs = RUNS): void => {
   if (checks++ % PARTS !== PART) return;
   const t0 = Date.now();
@@ -949,8 +953,8 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
       if (op.kind === 'night') { w.time.day += op.days; continue; }
       if (op.kind === 'save') { w = jsonCopy(w); continue; }
       if (op.kind === 'sell') {
-        const ok = removeItem(w.bag, op.item, op.n);
-        assert.equal(ok, (have[op.item] ?? 0) >= op.n);
+        const inBag = countItem(w.bag, op.item), ok = removeItem(w.bag, op.item, op.n);
+        assert.equal(ok, inBag >= op.n);
         if (ok) have[op.item] = must(have[op.item], 'have[op.item]') - op.n;
         continue;
       }
@@ -965,13 +969,13 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
       assert.equal(got.length, shouldBeRipe ? 1 : 0, shouldBeRipe ? 'a ripe spot pays out' : 'a picked spot gives nothing');
       if (shouldBeRipe) {
         assert.ok(must(got[0], 'got[0]').prop === prop.id && must(got[0], 'got[0]').item === row.item && Number.isInteger(must(got[0], 'got[0]').count) && must(got[0], 'got[0]').count >= row.min && must(got[0], 'got[0]').count <= row.max);
-        // (day 5's unlocks are granted too, on the first step of that day: they give no items)
-        assert.deepEqual(eventsOf(events, 'granted').map(e => e.reward).filter(r => r.items), [{ items: [{ item: row.item, count: must(got[0], 'got[0]').count }] }]);
+        assert.deepEqual(eventsOf(events, 'dropped').map(e => [e.item, e.count, e.x, e.y]), [[row.item, must(got[0], 'got[0]').count, prop.x, prop.y]], 'it spills where it grew');
         have[row.item] = (have[row.item] ?? 0) + must(got[0], 'got[0]').count;
         pickedDay.set(id, w.time.day);
         assert.ok(!ripe(w, area, prop), 'it is picked now');
-      } else assert.equal(eventsOf(events, 'granted').filter(e => e.reward.items).length, 0);
-      for (const item of ITEMS) assert.equal(countItem(w.bag, item.id), have[item.id] ?? 0, `the bag's ${item.id} count`);
+      } else assert.equal(eventsOf(events, 'dropped').length, 0);
+      // (what was spilled lies on the ground until he comes near it, and once he does it is in the bag)
+      for (const item of ITEMS) assert.equal(owned(w, item.id), have[item.id] ?? 0, `the bag's and the ground's ${item.id} count`);
       for (const [item, n] of Object.entries(w.bag.trip)) assert.ok(n > 0 && n <= countItem(w.bag, item), 'the trip is part of the bag');
       // picking one spot never changes another
       for (const o of spots) if (o !== spots[op.spot]) {
@@ -979,11 +983,69 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
         assert.equal(ripe(w, o.area, o.prop), d === undefined || w.time.day >= d + plantRow(must(o.prop.plant, 'o.prop.plant')).regrowDays);
       }
     }
-    // home again: one step there ends the trip, and the bag keeps everything
+    // home again: one step there ends the trip, and the bag and the ground keep everything
     w.mage.area = HOME; w.mage.x = areaOf(HOME).start.x; w.mage.y = areaOf(HOME).start.y;
     stepWorld(w, IDLE);
     assert.deepEqual(w.bag.trip, {});
-    for (const item of ITEMS) assert.equal(countItem(w.bag, item.id), have[item.id] ?? 0);
+    for (const item of ITEMS) assert.equal(owned(w, item.id), have[item.id] ?? 0);
+  });
+
+// --- drops --------------------------------------------------------------------------------------------------
+check('drops keep their books: a spilled piece is on the ground or in the bag and never both, never rests inside anything, flies only once it has landed and settled near him, and walking up to every piece gets all of it',
+  fc.tuple(seed, fc.constantFrom('forest', 'beach', 'town'),
+    fc.array(fc.record({ fx: fc.double({ min: 0, max: 1, noNaN: true }), fy: fc.double({ min: 0, max: 1, noNaN: true }), item: fc.constantFrom('herb', 'wood', 'shell'), count: fc.integer({ min: 1, max: 7 }), lean: fc.boolean() }), { minLength: 1, maxLength: 6 }),
+    session), ([s, areaId, spills, steps]) => {
+    const w = newWorld(s), area = areaOf(areaId);
+    for (const a of Object.keys(w.areas)) stateIn(w, a).actors = [];
+    w.monsters.calm = true;
+    const at = roomNear(area, area.start.x, area.start.y, w.mage.feet);
+    w.mage.area = areaId; w.mage.x = at.x; w.mage.y = at.y;
+    for (const sp of spills) {
+      const x = sp.fx * areaW(area), y = sp.fy * areaH(area);
+      if (!canStand(area, x, y, PIECE_FEET)) continue;
+      spill(w, [], sp.item, sp.count, x, y, sp.lean ? w.mage : undefined);
+    }
+    const items = ['herb', 'wood', 'shell'];
+    const ids = new Set<number>();
+    for (const d of w.drops.list) { assert.ok(!ids.has(d.id), 'every piece has its own id'); ids.add(d.id); }
+    const check1 = (events: GameEvent[], before: Record<string, number>): void => {
+      for (const item of items) {
+        const spilt = eventsOf(events, 'dropped').filter(e => e.item === item).reduce((n, e) => n + e.count, 0);
+        assert.equal(owned(w, item), (before[item] ?? 0) + spilt, `nothing of ${item} is lost or made`);
+      }
+      for (const e of eventsOf(events, 'drop-collected')) assert.ok(eventsOf(events, 'granted').some(g => g.reward.items?.some(i => i.item === e.item && i.count === e.count)), 'a caught piece is paid out');
+      for (const d of w.drops.list) {
+        assert.ok(d.count > 0 && Number.isFinite(d.x) && Number.isFinite(d.y) && d.h >= 0);
+        if (d.flying > 0) assert.ok(d.bounces > 0 && d.t >= SETTLE, 'only a piece that landed and settled flies');
+        else if (d.area === w.mage.area) assert.ok(canStand(area, d.x, d.y, PIECE_FEET), `a piece at ${d.x},${d.y} is inside something`);
+      }
+      for (const e of eventsOf(events, 'drop-pulled')) assert.ok(Math.hypot(e.x - w.mage.x, e.y - w.mage.y) <= PULL + 0.001, 'pulled only from near him');
+    };
+    for (const i of steps) {
+      const before = Object.fromEntries(items.map(k => [k, owned(w, k)]));
+      const events = stepWorld(w, i);
+      if (w.mage.area !== areaId || eventsOf(events, 'day-started').length) return; // walked out, or a night went by: the rest is other properties' business
+      check1(events, before);
+    }
+    // now he walks up to every piece left: each one comes to him (and is not on his way out through an exit)
+    w.crossing = 0;
+    for (let guard = 0; guard < 40 && dropsIn(w, areaId).length; guard++) {
+      const d = must(dropsIn(w, areaId)[0], 'a piece');
+      const near = roomNear(area, d.x, d.y, w.mage.feet, []);
+      w.mage.x = near.x; w.mage.y = near.y; w.mage.state = 'idle';
+      for (let k = 0; k < 120 && w.drops.list.includes(d); k++) {
+        const before = Object.fromEntries(items.map(it => [it, owned(w, it)]));
+        check1(stepWorld(w, IDLE), before);
+      }
+      assert.ok(!w.drops.list.includes(d), `the piece at ${d.x},${d.y} came to him`);
+    }
+    assert.equal(dropsIn(w, areaId).length, 0);
+    // and a new day sweeps away whatever is left anywhere
+    spill(w, [], 'herb', 3, w.mage.x, w.mage.y);
+    w.drops.list.forEach(d => { d.area = 'hill'; });
+    w.time.minutes = DAY_END - 1; w.time.tick = STEPS_PER_MINUTE - 1; w.mage.area = HOME;
+    assert.equal(eventsOf(stepWorld(w, IDLE), 'day-started').length, 1);
+    assert.equal(w.drops.list.length, 0, 'the ground is clear in the morning');
   });
 
 // --- requests -------------------------------------------------------------------------------------------------
@@ -1636,7 +1698,7 @@ check('wood cutting keeps its books: cuts only ever go up to a tree\'s toughness
     const w = newWorld(s);
     w.progress.xp = 99; // the wind rune is awake
     const step = (intent: Intent, night = false): void => {
-      const here = w.mage.area, wood = countItem(w.bag, 'wood'), day = w.time.day;
+      const here = w.mage.area, wood = owned(w, 'wood'), day = w.time.day;
       const was = new Map(areaOf(here).props.filter(p => p.tree).map(p => [p.id, { cuts: cutsIn(w, here, p), down: felled(w, here, p) }]));
       if (night) w.time.day++;
       w.mage.mana = w.mage.maxMana;
@@ -1654,8 +1716,8 @@ check('wood cutting keeps its books: cuts only ever go up to a tree\'s toughness
         assert.equal(fell.filter(o => o.prop === e.prop).length, 1, 'a tree falls once');
         gained += e.count;
       }
-      assert.ok(countItem(w.bag, 'wood') >= wood + gained, 'the wood of every felled tree is in the bag');
-      if (!fell.length && w.time.day === day) assert.ok(countItem(w.bag, 'wood') <= wood, 'no wood without a tree coming down');
+      assert.ok(owned(w, 'wood') >= wood + gained, 'the wood of every felled tree is spilled or in the bag');
+      if (!fell.length && w.time.day === day) assert.ok(owned(w, 'wood') <= wood, 'no wood without a tree coming down');
       for (const e of cut) assert.ok(e.cuts >= 1 && e.cuts < e.of && e.of === treeRow(e.tree).toughness && (e.away === 1 || e.away === -1));
       if (w.mage.area !== here) return;
       for (const p of areaOf(here).props) {

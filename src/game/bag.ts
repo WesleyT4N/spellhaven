@@ -1,7 +1,7 @@
 // The bag and gathering. Stream D (forest and gathering) owns this file.
 //
 // The bag is items stacked by kind. A gathering spot is a Prop with a `plant` (a row of data/plants.ts): when the
-// interact key reaches one that is ripe, it pays its item out through grant() and remembers the day it was picked
+// interact key reaches one that is ripe, it spills its item on the ground (drops.ts) and remembers the day it was picked
 // in the area's prop state. It is ripe again once its row's regrowDays have passed, so nothing has to tick: the
 // calendar (time.ts) moving on is what grows it back.
 //
@@ -13,7 +13,7 @@ import { STAFF } from './data/items';
 import { plantRow } from './data/plants';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
-import { grant } from './progress';
+import { spill } from './drops';
 import { rand } from './rng';
 import { gatherBonus } from './upgrades';
 import { stateIn, type World } from './world';
@@ -84,7 +84,7 @@ export function stepBag(world: World, _intent: Intent, events: GameEvent[]): voi
   if (here === HOME) {
     if (Object.keys(bag.trip).length) bag.trip = {};
   }
-  // read only what was reported before this line: grant() below adds to the same list
+  // read only what was reported before this line: spill() below adds to the same list
   const reached = events.filter(e => e.type === 'interact');
   for (const e of reached) {
     if (e.type !== 'interact' || e.target.kind !== 'prop') continue;
@@ -94,8 +94,7 @@ export function stepBag(world: World, _intent: Intent, events: GameEvent[]): voi
     const row = plantRow(prop.plant);
     const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1)) + gatherBonus(world);
     stateIn(world, here).props[prop.id] = { ...stateIn(world, here).props[prop.id], [PICKED]: world.time.day };
-    grant(world, events, { items: [{ item: row.item, count }] });
-    if (here !== HOME) bag.trip[row.item] = (bag.trip[row.item] ?? 0) + count;
+    spill(world, events, row.item, count, prop.x, prop.y, world.mage);
     events.push({ type: 'gathered', prop: prop.id, plant: row.id, item: row.item, count, x: prop.x, y: prop.y });
   }
 }

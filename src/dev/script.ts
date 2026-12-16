@@ -42,6 +42,7 @@
 //   name <text>          name the town, as the naming screen does (only works while the story asks for a name)
 //   move <prop> <x> <y> [face]   stand a piece of the tower room's furniture at a spot in map pixels (brought onto the room's grid), without floating it there; `tidy` puts every piece back. The floating spell itself is the keys: interact or lock lifts, interact sets down, cast or lock turns, dodge sends it back
 //   quick <n>            press quick-item key n (1 or 2); `quickset <n> <item>` puts an item in that slot
+//   pickup               every piece lying in the mage's area goes into the bag at once, as if he had walked to each (an edit)
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
 import { DIRS, vecOf, type Dir } from '../game/actors';
@@ -53,7 +54,8 @@ import type { GameEvent } from '../game/events';
 import { dropFlights } from '../game/flights';
 import { IDLE, type Intent } from '../game/intent';
 import { DAY_END, DAY_START } from '../game/time';
-import { addItem } from '../game/bag';
+import { addItem, HOME } from '../game/bag';
+import { dropsIn } from '../game/drops';
 import { itemRow } from '../game/data/items';
 import { requestRow } from '../game/data/requests';
 import { noteDeed } from '../game/requests';
@@ -137,6 +139,7 @@ export function parseScript(text: string): Op[] {
       } });
     } else if (cmd === 'calm') { const on = a !== 'off'; ops.push({ kind: 'edit', run: w => { w.monsters.calm = on; } }); }
     else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
+    else if (cmd === 'pickup') ops.push({ kind: 'edit', run: pickUpAll });
     else if (cmd === 'xp') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.xp += n; } }); }
     else if (cmd === 'hint') { const id = a ?? ''; spellRow(id); ops.push({ kind: 'edit', run: w => { giveHint(w, [], id); } }); }
     else if (cmd === 'gold') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.gold = Math.max(0, w.progress.gold + n); } }); }
@@ -187,3 +190,13 @@ export function runOps(ops: Op[], world: () => World, step: (intent: Intent) => 
 
 /** Run a script straight on a World with stepWorld (no scene). Returns every event it caused. */
 export const play = (world: World, text: string): GameEvent[] => runOps(parseScript(text), () => world, intent => stepWorld(world, intent));
+
+/** The `pickup` edit: every piece in the mage's area is his, without the walk (the rules' own pickup is stepDrops). */
+function pickUpAll(w: World): void {
+  const here = dropsIn(w, w.mage.area);
+  for (const d of here) {
+    addItem(w.bag, d.item, d.count);
+    if (w.mage.area !== HOME) w.bag.trip[d.item] = (w.bag.trip[d.item] ?? 0) + d.count;
+  }
+  w.drops.list = w.drops.list.filter(d => !here.includes(d));
+}

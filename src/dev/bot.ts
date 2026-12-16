@@ -3,6 +3,7 @@
 // props on a grid), faces, presses interact, presses runes and cast, locks on, dodges, eats, and asks the menus'
 // questions (buy, brew, make, take a request). It never writes into the World. scripts/week.ts gives it a week
 // to play (`npm run week`), which is how the week's numbers are checked. Pure: it runs in Node.
+import { dropsIn, PULL, SETTLE } from '../game/drops';
 import { alive, dirToward, vecOf, type Actor, type Dir } from '../game/actors';
 import { actorAt, canStand, shotPropAt, type Area, type Prop } from '../game/area';
 import { AREAS, areaOf } from '../game/areas';
@@ -257,6 +258,22 @@ export class Bot {
 
   // --- hands ----------------------------------------------------------------------------------------------
 
+  /**
+   * Pick up what lies on the ground here: walk near each piece that has not come to him yet, nearest first, and wait
+   * while it flies over. A piece he cannot get near is left.
+   */
+  collect(): void {
+    const w = this.world, left = new Set<number>();
+    for (let n = 0; n < 16; n++) {
+      if (this.foes().some(f => dist(this.mage, f) < 190)) return; // not with a monster about: they come first
+      const here = dropsIn(w, this.mage.area).filter(d => d.flying === 0 && !left.has(d.id)).sort((a, b) => dist(this.mage, a) - dist(this.mage, b));
+      const d = here[0];
+      if (!d) { this.wait(40, () => !dropsIn(w, this.mage.area).some(o => o.flying > 0)); return; }
+      if (dist(this.mage, d) > PULL - 6 && !this.walk(p => dist(p, d) <= PULL - 14, { maxSteps: 900 })) { left.add(d.id); continue; }
+      if (!this.wait(SETTLE + 40, () => !w.drops.list.includes(d))) left.add(d.id);
+    }
+  }
+
   /** Turn to face a point (a tap of the direction; he barely moves). */
   face(at: Point): void {
     const m = this.mage, want = dirToward(at.x - m.x, at.y - m.y, m.dir);
@@ -274,7 +291,10 @@ export class Bot {
       if (!this.walk(q => propGap(p, q) <= 10 + n * 3 && propGap(p, q) >= (n > 1 ? 4 : 0))) return null;
       this.face(aim);
       const events = this.step({ interact: true });
-      if (events.some(e => e.type === 'interact' && e.target.kind === 'prop' && e.target.id === propId)) return events;
+      if (events.some(e => e.type === 'interact' && e.target.kind === 'prop' && e.target.id === propId)) {
+        if (events.some(e => e.type === 'dropped')) this.collect();
+        return events;
+      }
       this.jiggle();
     }
     return null;
@@ -544,7 +564,7 @@ export class Bot {
       if (opts.until?.()) return true;
       const near = this.foes().filter(f => dist(this.mage, f) <= reach).sort((a, b) => dist(this.mage, a) - dist(this.mage, b));
       const first = near[0];
-      if (!first) return true;
+      if (!first) { this.collect(); return true; }
       this.fightStep(first, spells);
     }
     return false;

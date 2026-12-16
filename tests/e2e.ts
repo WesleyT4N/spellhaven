@@ -159,21 +159,23 @@ try {
   await game.run('requests');
   assert.equal(await game.hook(r => r.overlays()), 0, 'the requests key closes the log');
 
-  // the forest: the road leads there, a herb is picked with a note over it, and the bag screen shows it
+  // the forest: the road leads there, a herb is picked: it pops out onto the ground, flies to him with a note over him, and the bag screen shows it
   await game.hook(r => r.reset(5));
   await game.run('tp 45 12; walk e 100; shot forest');
   assert.equal(await game.hook(r => r.world.mage.area), 'forest');
-  await game.run('tp 7 10.7; face n; interact; wait 10; shot gathered');
+  await game.run('tp 7 10.7; face n; interact; wait 12; shot drops-spilled');
+  assert.ok(await game.hook(r => r.world.drops.list.length) >= 1 && await game.hook(r => r.world.bag.items.herb ?? 0) === 0, 'the herbs are in the air, not yet in the bag');
+  await game.run('wait 58; shot gathered');
   const herbs = await game.hook(r => r.world.bag.items.herb ?? 0);
-  assert.ok(herbs >= 1 && await game.hook(r => r.notes()) === 1, 'a herb is in the bag and a note floats up');
+  assert.ok(herbs >= 1 && await game.hook(r => r.world.drops.list.length) === 0 && await game.hook(r => r.notes()) === 1, 'the herbs flew into the bag and one note floats up');
   const forestNode = newWorld(5);
-  play(forestNode, 'tp 45 12; walk e 100; tp 7 10.7; face n; interact; wait 10');
+  play(forestNode, 'tp 45 12; walk e 100; tp 7 10.7; face n; interact; wait 12; wait 58');
   assert.deepEqual(JSON.parse(await game.hook(r => JSON.stringify(r.world))), JSON.parse(JSON.stringify(forestNode)), 'gathering plays the same in Node');
   // the garden: an earth spell makes the grass in front of him a plot, a seed goes in, water wets it, and two watered nights later it is picked
   await game.hook(r => r.reset(5));
   await game.run('area hill; give herb-seed 1; tp 23.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; shot garden-sown');
   assert.deepEqual(await game.hook(r => r.world.garden.plots['hill:23,11']), { area: 'hill', tx: 23, ty: 11, crop: 'herb', growth: 0, watered: true });
-  await game.run('day 1; wait 2; rune 2; cast; wait 60; day 1; wait 2; shot garden-ripe; interact; wait 10');
+  await game.run('day 1; wait 2; rune 2; cast; wait 60; day 1; wait 2; shot garden-ripe; interact; wait 70');
   assert.ok(await game.hook(r => r.world.bag.items.herb ?? 0) >= 2 && await game.hook(r => r.notes()) === 1, 'the herbs are in the bag and a note floats up');
   await game.run('bag; shot bag');
   assert.equal(await game.hook(r => r.overlays()), 1);

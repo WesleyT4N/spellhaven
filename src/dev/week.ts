@@ -161,7 +161,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
         bot.rest(12, 600);
         if (!bot.castAt('forest', tree, WIND, 30)) { skip.add(tree.id); break; }
       }
-      if (felled(w, 'forest', tree)) bot.note(`felled ${tree.id}`); else if (!skip.has(tree.id)) { note(`could not fell ${tree.id}`); skip.add(tree.id); }
+      if (felled(w, 'forest', tree)) { bot.note(`felled ${tree.id}`); bot.collect(); } else if (!skip.has(tree.id)) { note(`could not fell ${tree.id}`); skip.add(tree.id); }
     }
   }
 

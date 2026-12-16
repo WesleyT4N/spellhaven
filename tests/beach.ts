@@ -88,7 +88,7 @@ play(w, 'area beach');
 for (const [id, item] of [['shell-1', 'shell'], ['salt-1', 'salt'], ['drift-1', 'firewood']] as const) {
   const p = must(beach.props.find(q => q.id === id), 'beach.props.find(q => q.id === id)');
   const before = countItem(w.bag, item);
-  events = play(w, `tp ${p.x / TILE} ${(p.y + 14) / TILE}; face n; interact`);
+  events = play(w, `tp ${p.x / TILE} ${(p.y + 14) / TILE}; face n; interact; wait 90`);
   const got = eventsOf(events, 'gathered');
   assert.deepEqual(got.map(e => [e.prop, e.item]), [[id, item]]);
   const row = plantRow(must(p.plant, 'p.plant'));

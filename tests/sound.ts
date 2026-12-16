@@ -12,7 +12,7 @@ import type { GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { newWorld, stepWorld, stateIn } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
-import { BUBBLE_EVERY, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, ambienceFor, AMBIENCE, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
+import { BUBBLE_EVERY, CATCH_TOP, catchRate, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, ambienceFor, AMBIENCE, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
 import { must } from '../src/must';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
@@ -61,6 +61,21 @@ assert.deepEqual(soundsForEvents([
   { type: 'actor-hurt', actor: 'a', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
   { type: 'actor-hurt', actor: 'b', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
 ]), ['hit']);
+
+// what the dead monster dropped lands with a soft tok and, if it lay close enough, flies to him with its own sound
+heard.length = 0;
+run('wait 150; pickup');
+assert.ok(heard.every(h => h.sounds.every(s => s === 'drop-land' || s === 'drop-collect')), 'nothing but its drops is heard');
+assert.equal(w.drops.list.length, 0);
+assert.deepEqual(soundsForEvents([
+  { type: 'drop-landed', id: 1, item: 'herb', x: 0, y: 0, bounce: 1 }, { type: 'drop-landed', id: 2, item: 'herb', x: 0, y: 0, bounce: 2 },
+]), ['drop-land'], 'only the first touch of the ground is heard');
+assert.deepEqual(soundsForEvents([{ type: 'drop-landed', id: 2, item: 'herb', x: 0, y: 0, bounce: 2 }]), [], 'a smaller bounce after it is not');
+assert.deepEqual(soundsForEvents([
+  { type: 'granted', reward: { items: [{ item: 'herb', count: 1 }] } }, { type: 'drop-collected', id: 1, item: 'herb', count: 1, x: 0, y: 0 },
+]), ['drop-collect'], 'a caught piece is its own sound, not the reward chime');
+assert.deepEqual(soundsForEvents([{ type: 'dropped', item: 'herb', count: 2, x: 0, y: 0 }, { type: 'drop-pulled', id: 1, item: 'herb', x: 0, y: 0 }]), []);
+assert.ok(catchRate(0) === 1 && catchRate(1) > 1 && catchRate(CATCH_TOP + 5) === catchRate(CATCH_TOP), 'a run of catches climbs, then holds');
 
 // a dodge has its own whoosh, and one that cuts a cast short adds nothing else
 heard.length = 0;

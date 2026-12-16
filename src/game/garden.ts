@@ -4,7 +4,7 @@
 // plot with the interact key, a water spell waters the plots it covers, and each morning a crop that was watered
 // the day before has grown a day (the garden keeps the day it last looked, so nothing has to tick while he is
 // away). A day without water is a day it stands still; nothing dies. Once it has grown its row's days
-// (data/crops.ts) the interact key harvests it through grant(), and the plot is ready for the next seed.
+// (data/crops.ts) the interact key harvests it, spilling the crop on the ground (drops.ts), and the plot is ready for the next seed.
 //
 // Spells reach the ground through the 'spell-cast' event, which says where a spray or an aura came down and how
 // wide: this file only reads the step's events, so any spell that carries earth or water works, a wide one on
@@ -17,7 +17,7 @@ import { SPELLS } from './data/spells';
 import type { Tag } from './effects';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
-import { grant } from './progress';
+import { spill } from './drops';
 import { rand } from './rng';
 import type { World } from './world';
 import { must } from '../must';
@@ -125,7 +125,7 @@ export function stepGarden(world: World, _intent: Intent, events: GameEvent[]): 
       plot.watered = false;
     }
   }
-  // read only what was reported before this line: grant() below adds to the same list
+  // read only what was reported before this line: spill() below adds to the same list
   for (const e of events.slice()) {
     if (e.type === 'spell-cast' && e.at) {
       const earth = carries(e.spell, 'earth'), water = carries(e.spell, 'water');
@@ -156,7 +156,7 @@ export function stepGarden(world: World, _intent: Intent, events: GameEvent[]): 
         const row = must(cropIn(plot), 'a crop to harvest');
         const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1));
         plot.crop = null; plot.growth = 0;
-        grant(world, events, { items: [{ item: row.item, count }] });
+        spill(world, events, row.item, count, at.x, at.y, world.mage);
         events.push({ type: 'harvested', tx: plot.tx, ty: plot.ty, crop: row.id, item: row.item, count, ...at });
       } else {
         events.push({ type: 'plot-refused', reason: use });

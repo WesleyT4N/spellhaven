@@ -67,6 +67,9 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 12 to 13: walking through an exit takes a moment (`crossing`). A game saved before it was never on its way
   // through one; the missing count is filled in as a new world's.
   12: () => {},
+  // 13 to 14: drops land on the ground before they reach the bag. A game saved before it has none lying about; the
+  // missing slot is filled in as a new world's.
+  13: () => {},
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
