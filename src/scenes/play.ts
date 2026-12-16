@@ -34,7 +34,7 @@ import { floating } from '../game/furniture';
 import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
-import { drawNotes, drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
+import { drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { drawDropsHd } from './dropView';
 import { drawFloatFloor, drawFloatHints, floatLift, ROOM_PROP } from './furnitureView';
 import { BagOverlay } from './overlays/bag';
@@ -465,7 +465,6 @@ export class PlayScene implements Scene {
       drawSlowed(g, world);
       drawFx(g, this.fx, shots, 'front');
       drawSpits(g, world);
-      drawNotes(g, this.notes);
       drawRequestMarks(g, world);
       drawStoryMarks(g, world);
       if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);
