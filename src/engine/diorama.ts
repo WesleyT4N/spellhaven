@@ -9,71 +9,116 @@
 // height both cover one game pixel, exactly as in the flat game; away from the middle, perspective takes over.
 //
 // Three.js owns the graphics card here: the renderer, the camera, the render targets, textures, buffers and every
-// draw call. The look itself is the stage's own shaders (below), run as Three.js raw shader materials.
+// draw call, and the light. The sky, the sun or moon, and every lamp, fire and window are Three.js lights in a scene
+// of their own (`world`); Three.js works out their shadow maps and hands the stage's shaders their colours, places
+// and shadows. The look itself is the stage's own shaders (below), run as Three.js shader materials.
 import {
-  AddEquation, Box2, BufferGeometry, Camera, Color, ColorManagement, CustomBlending, DataTexture, DepthTexture, DoubleSide,
-  DynamicDrawUsage, GLSL3, StaticDrawUsage, HalfFloatType, InterleavedBuffer, InterleavedBufferAttribute, LessEqualDepth,
-  LinearFilter, LinearSRGBColorSpace, Matrix4, MaxEquation, Mesh, NearestFilter, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
-  Plane, PerspectiveCamera, PlaneGeometry, Ray, RawShaderMaterial, RedFormat, Texture, UnsignedByteType, UnsignedIntType,
-  Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type IUniform, type TextureDataType,
+  AddEquation, AmbientLight, Box2, Box3, BufferGeometry, Camera, Color, ColorManagement, CustomBlending, DataTexture, DepthTexture,
+  DirectionalLight, DoubleSide, DynamicDrawUsage, GLSL3, StaticDrawUsage, HalfFloatType, InterleavedBuffer, InterleavedBufferAttribute,
+  LessEqualDepth, LinearFilter, LinearSRGBColorSpace, Matrix4, MaxEquation, Mesh, NearestFilter, NoBlending, OneFactor,
+  OneMinusSrcAlphaFactor, BasicShadowMap, Plane, PerspectiveCamera, PlaneGeometry, PointLight, Ray, RawShaderMaterial, RedFormat,
+  Scene, ShaderMaterial, Texture, UniformsLib, UniformsUtils, UnsignedByteType, UnsignedIntType, Vector2, Vector3, WebGLRenderer,
+  WebGLRenderTarget, type IUniform, type TextureDataType,
 } from 'three';
+import { must } from '../must';
 
 /**
- * The sun's shadow map: SUN by SUN texels over the part of the map the screen sees, each holding a height from
- * SUN_LO to SUN_LO + SUN_SPAN map pixels. SUN_REACH is the tallest a thing is reckoned to be, for the margin the
- * map needs round the screen (a tall thing's shadow, and the light on its top, lands that far off its foot).
+ * The sun's shadow map is SUN by SUN texels over the part of the map the screen sees. SUN_REACH is the tallest a thing
+ * is reckoned to be, for the room the map needs round the screen (a tall thing's top shows above the screen's bottom
+ * edge, and its shadow lands that far off its foot). LAMPS is how many point lights the stage has; LAMP is the size of
+ * each face of the one lamp's shadow map (a cube: six faces).
  */
-const SUN = 1024, SUN_LO = -32, SUN_SPAN = 1056, SUN_REACH = 256;
+const SUN = 1024, SUN_REACH = 256, LAMPS = 16, LAMP = 256;
+/** How much nearer its lamp a point is looked up in the lamp's shadow map (scene units), so nothing shadows itself. */
+const LAMP_BIAS = 4;
+/** Cards count as shadow id CARD (models are 1 to 255): a card is lit as a flat picture, a model's face by which way it faces. */
+const CARD = 256;
+/** The layer of the scene that only the shadow maps see: what throws a shadow. */
+const CASTS = 1;
+
+/** The camera: how steeply it looks down (degrees from level) and its field of view. */
+export const PITCH = 36, FOV = 32;
+
+const TH = PITCH * Math.PI / 180, SIN = Math.sin(TH), COS = Math.cos(TH);
 
 const VERT_FULL = `in vec3 position; out vec2 vUV;
 void main(){ vUV = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 const COMMON = `precision highp float;
-uniform vec4 uLightPos[16];
-uniform vec3 uLightCol[16];
-uniform int uLightN;
-uniform vec3 uAmbient;
 uniform vec3 uFog;
 uniform vec2 uArea;
 uniform float uTime;
-uniform vec4 uShadowTint;
-uniform mat4 uSun; uniform sampler2D uSunMap; uniform vec2 uSunTexel; uniform float uSunOn;
-vec3 pointLights(vec3 p){
-  vec3 sum = vec3(0.0);
-  for (int i = 0; i < 16; i++) {
-    if (i >= uLightN) break;
-    float a = max(0.0, 1.0 - length(p - uLightPos[i].xyz) / uLightPos[i].w);
-    sum += uLightCol[i] * a * a;
-  }
-  return sum;
-}
 // pixel art drawn bigger than it is: each texel keeps a hard edge, softened over one screen pixel only
 vec4 texAA(sampler2D t, vec2 px, vec2 w, vec2 size){
   vec2 f = fract(px);
   vec2 o = clamp((f - 1.0 + w * 0.5) / w, 0.0, 0.5) + clamp((f - w * 0.5) / w, -0.5, 0.0);
   return texture(t, (floor(px) + 0.5 + o) / size);
 }
-// the sun's shadow map (see SUN_LO): one texel says how high the topmost thing the sun meets there is, and which thing
-// it is. A point is in shadow when something higher stands between it and the sun, unless that is the point's own
-// model or card (so nothing shadows itself, and a wall facing away from the sun is not dark all over).
-float sunAt(vec2 uv, float h, float self){
-  vec4 t = texture(uSunMap, uv);
-  float top = ${SUN_LO.toFixed(1)} + (t.r * 65280.0 + t.g * 255.0) / 65535.0 * ${SUN_SPAN.toFixed(1)};
-  float id = floor(t.b * 255.0 + 0.5) * 256.0 + floor(t.a * 255.0 + 0.5);
-  return top > h + 1.5 && abs(id - self) > 0.5 ? 1.0 : 0.0;
-}
-// how much of the sun a point of the map (x, y, h) is hidden from, 0 to 1, softened over one texel; self is its own shadow id
-float sunShade(vec3 p, float self){
-  if (uSunOn < 0.5) return 0.0;
-  vec2 uv = (uSun * vec4(p, 1.0)).xy * 0.5 + 0.5;
-  if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) return 0.0;
-  vec2 t = uv / uSunTexel - 0.5, f = fract(t), b = (floor(t) + 0.5) * uSunTexel;
-  float a = sunAt(b, p.z, self), c = sunAt(b + vec2(uSunTexel.x, 0.0), p.z, self);
-  float d = sunAt(b + vec2(0.0, uSunTexel.y), p.z, self), e = sunAt(b + uSunTexel, p.z, self);
-  return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);
-}
 float outside(vec2 m){ return max(max(-m.x, m.x - uArea.x), max(-m.y, m.y - uArea.y)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+`;
+
+/**
+ * The light, from Three.js: its own uniforms for the sky (ambientLightColor), the sun or moon (directionalLights[0])
+ * and the lamps (pointLights), and its own shadow maps and their lookups (getShadow, getPointShadow). How they add up
+ * is the stage's: no surface turns its face to a light (the sprites are painted with their shading), so the sky lights
+ * everything, the sun lights what it can see, and a lamp lights what is near it on the map. Lamps reach as far in
+ * every direction across the map, so their pools stay round on the screen as in the flat game; Three.js holds their
+ * reach in the stretched scene (1 / SIN of it), and the shaders turn its places back into map pixels (uViewToMap).
+ * A model's face turned away from a light is not tested against its shadow map: the map cannot tell the face's own
+ * model from another, and every wall facing the camera would be dark under its own roof (the sun stands behind).
+ */
+const LIT = COMMON + `
+#include <common>
+#include <packing>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+uniform mat4 uViewToMap;
+// how much of the sun reaches a point (0 to 1); with test false the light is taken as it is
+float sunLit(bool test){
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  if (test) return getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity,
+    directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
+#endif
+  return 1.0;
+}
+// which way the sun is, in map pixels
+vec3 toSun(){
+#if NUM_DIR_LIGHTS > 0
+  return (uViewToMap * vec4(directionalLights[0].direction, 0.0)).xyz;
+#else
+  return vec3(0.0, 0.0, 1.0);
+#endif
+}
+vec3 sunColour(){
+#if NUM_DIR_LIGHTS > 0
+  return directionalLights[0].color;
+#else
+  return vec3(0.0);
+#endif
+}
+// the lamps' light at a point of the map p whose seen side faces n; with always the lamp's shadow is tested whichever way it faces
+vec3 lamps(vec3 p, vec3 n, bool always){
+  vec3 sum = vec3(0.0);
+#if NUM_POINT_LIGHTS > 0
+  for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+    if (pointLights[i].distance <= 0.0) continue;
+    vec3 at = (uViewToMap * vec4(pointLights[i].position, 1.0)).xyz;
+    float a = max(0.0, 1.0 - length(p - at) / (pointLights[i].distance * ${SIN.toFixed(6)}));
+    if (a <= 0.0) continue;
+    vec3 c = pointLights[i].color * a * a;
+#if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
+    // looked up a little nearer the lamp, so a card is not darkened by itself
+    vec3 back = vPointShadowCoord[0].xyz;
+    back -= normalize(back) * ${LAMP_BIAS.toFixed(1)};
+    if (i == 0 && (always || dot(n, at - p) > 0.0)) c *= getPointShadow(pointShadowMap[0], pointLightShadows[0].shadowMapSize, pointLightShadows[0].shadowIntensity,
+      pointLightShadows[0].shadowBias, pointLightShadows[0].shadowRadius, vec4(back, 1.0), pointLightShadows[0].shadowCameraNear, pointLightShadows[0].shadowCameraFar);
+#endif
+    sum += c;
+  }
+#endif
+  return sum;
+}
 `;
 
 // Everything on the stage is given in map pixels (x, y, h); the mesh's own matrix (`STRETCH`) turns that into the
@@ -88,7 +133,29 @@ void main(){
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 
-const FRAG_GROUND = COMMON + `
+/** The same, for what is lit: Three.js declares the matrices and the corner's place, and it is set on the shadow maps too. */
+const VERT_LIT = `#include <common>
+#include <shadowmap_pars_vertex>
+uniform float uTime;
+in vec2 aUV; in vec4 aMisc;
+out vec3 vMap; out vec2 vUV; out vec4 vMisc;
+void main(){
+  vec3 p = position;
+  p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
+  vMap = p; vUV = aUV; vMisc = aMisc;
+  vec4 worldPosition = modelMatrix * vec4(p, 1.0);
+#ifdef USE_SHADOWMAP
+#if NUM_DIR_LIGHT_SHADOWS > 0
+  vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * worldPosition;
+#endif
+#if NUM_POINT_LIGHT_SHADOWS > 0
+  vPointShadowCoord[0] = pointShadowMatrix[0] * worldPosition;
+#endif
+#endif
+  gl_Position = projectionMatrix * viewMatrix * worldPosition;
+}`;
+
+const FRAG_GROUND = LIT + `
 in vec3 vMap; in vec2 vUV; in vec4 vMisc;
 uniform sampler2D uGround; uniform sampler2D uOver; uniform sampler2D uShadow; uniform sampler2D uWater;
 uniform vec4 uOverRect; uniform vec2 uRes; uniform float uVoid;
@@ -104,7 +171,7 @@ void main(){
   vec3 col = texAA(uGround, px, w0, uArea).rgb;
   // the sun on the water: a slow sheen and pin-point glints
   float glint = step(0.988, hash(floor(m / 2.0) + floor(uTime * 5.0) * 7.0));
-  col += water * (0.07 * sin(m.x * 0.05 + m.y * 0.11 + uTime * 0.8) + 0.05 + glint * 0.9) * (0.35 + uAmbient);
+  col += water * (0.07 * sin(m.x * 0.05 + m.y * 0.11 + uTime * 0.8) + 0.05 + glint * 0.9) * (0.35 + ambientLightColor + sunColour());
   vec2 ov = (m - uOverRect.xy) / uOverRect.zw;
   vec4 glow = vec4(0.0);
   vec2 w = fwidth(m);
@@ -114,9 +181,10 @@ void main(){
     col = col * (1.0 - lit.a) + lit.rgb;
     glow = texAA(uOver, m - uOverRect.xy + vec2(0.0, uOverRect.w), w, size);
   }
-  // the sun's shadow and the soft dark under things' feet, from the camera's own softened picture of them
+  // the sky, the sun where neither its shadow nor the soft dark under things' feet takes it (both from the camera's
+  // own softened picture of them), and the lamps
   float sh = texture(uShadow, gl_FragCoord.xy / uRes).r;
-  vec3 light = uAmbient * mix(vec3(1.0), uShadowTint.rgb, sh * uShadowTint.a) + pointLights(vec3(m, 0.0));
+  vec3 light = ambientLightColor + sunColour() * (1.0 - sh) + lamps(vec3(m, 0.0), vec3(0.0, 0.0, 1.0), true);
   col *= light;
   col = col * (1.0 - glow.a) + glow.rgb * 1.25;
   float far = outside(m);
@@ -124,7 +192,7 @@ void main(){
   o = vec4(col, 1.0);
 }`;
 
-const FRAG_CARD = COMMON + `
+const FRAG_CARD = LIT + `
 in vec3 vMap; in vec2 vUV; in vec4 vMisc;
 uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
 out vec4 o;
@@ -135,9 +203,11 @@ void main(){
   if (t.a < 0.04) discard;
   // vMisc.w: how far a card has faded away, as a pattern of holes two pixels wide (no see-through pixels, so depth still works)
   if (vMisc.w > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < vMisc.w) discard;
-  // in the sun's shadow unless it is its own (vMisc.x is its atlas plus 4 times its shadow id)
-  float sh = sunShade(vMap, floor(floor(vMisc.x + 0.5) / 4.0));
-  vec3 light = uAmbient * mix(vec3(1.0), uShadowTint.rgb, sh * uShadowTint.a) + pointLights(vMap);
+  // a card always meets the shadows that fall on it; a model's face only those of lights it faces (vMisc.x is the
+  // atlas plus 4 times the shadow id, and the side seen faces n)
+  bool card = floor(floor(vMisc.x + 0.5) / 4.0) >= ${CARD.toFixed(1)};
+  vec3 n = -cross(dFdx(vMap), dFdy(vMap));
+  vec3 light = ambientLightColor + sunColour() * sunLit(card || dot(n, toSun()) > 0.0) + lamps(vMap, n, card);
   // vMisc.z: 0 to 1 shines by itself; below 0 is a wall turned from the light; above 1 is a window lit from inside
   light = mix(light, max(light, vec3(1.0)) * 1.15, clamp(vMisc.z, 0.0, 1.0)) * (1.0 + min(vMisc.z, 0.0));
   vec3 col = t.rgb * light;
@@ -189,35 +259,30 @@ void main(){
 }`;
 
 /** The sun's shadow on the ground plane, into the picture of the ground's shadows (which is then softened). */
-const FRAG_SUN_GROUND = COMMON + `
+const FRAG_SUN_GROUND = LIT + `
 in vec3 vMap; in vec2 vUV; in vec4 vMisc;
 out vec4 o;
-void main(){ o = vec4(sunShade(vec3(vMap.xy, 0.0), 0.0)); }`;
+void main(){ o = vec4(1.0 - sunLit(true)); }`;
 
 /**
- * The sun's shadow map: everything that throws a shadow, seen along the sun's light (`uSun`). Each texel keeps the
- * height of the topmost thing there (16 bits, red and green) and its shadow id (16 bits, blue and alpha); the depth
- * test keeps the topmost. Cut out by the picture's own alpha, and swaying as the thing does.
+ * What throws a shadow, as the shadow maps see it (Three.js draws it from each light): cut out by the picture's own
+ * alpha, and swaying as the thing does. Only its depth counts.
  */
-const VERT_SUN = `uniform mat4 uSun; uniform float uTime;
-in vec3 position; in vec2 aUV; in vec4 aMisc;
-out vec3 vMap; out vec2 vUV; out vec4 vMisc;
-void main(){
-  vec3 p = position;
-  p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
-  vMap = p; vUV = aUV; vMisc = aMisc;
-  gl_Position = uSun * vec4(p, 1.0);
-}`;
-const FRAG_SUN = `precision highp float;
+const FRAG_DEPTH = `precision highp float;
 in vec3 vMap; in vec2 vUV; in vec4 vMisc;
 uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
+#ifdef OWN
+uniform vec3 uOwn;
+#endif
 out vec4 o;
 void main(){
-  float tex = floor(vMisc.x + 0.5), id = floor(tex / 4.0);
+#ifdef OWN
+  if (length(vMap.xy - uOwn.xy) < uOwn.z) discard;
+#endif
+  float tex = floor(vMisc.x + 0.5);
   vec4 t = mod(tex, 4.0) < 0.5 ? texture(uAtlas0, (floor(vUV) + 0.5) / uSize0) : texture(uAtlas1, (floor(vUV) + 0.5) / uSize1);
   if (t.a < 0.5) discard;
-  float q = floor(clamp((vMap.z - ${SUN_LO.toFixed(1)}) / ${SUN_SPAN.toFixed(1)}, 0.0, 1.0) * 65535.0 + 0.5);
-  o = vec4(floor(q / 256.0), mod(q, 256.0), floor(id / 256.0), mod(id, 256.0)) / 255.0;
+  o = vec4(1.0);
 }`;
 
 // a glow faces the camera: its corners are spread in the camera's own space
@@ -315,16 +380,21 @@ void main(){
   o = vec4(c, 1.0);
 }`;
 
-export interface DioramaLight { x: number; y: number; h: number; radius: number; r: number; g: number; b: number }
+/**
+ * A light at a point of the map, reaching `radius` pixels. With `shadow` it may throw shadows (the nearest such light
+ * does): it names the thing that holds the light (a lamp post, a hearth), whatever stands within `r` pixels of its
+ * foot (x, y) on the map, which throws no shadow in its own light.
+ */
+export interface DioramaLight { x: number; y: number; h: number; radius: number; r: number; g: number; b: number; shadow?: { x: number; y: number; r: number } }
 /** How the stage is lit and finished this frame. Colours are 0 to 1. */
 export interface DioramaLook {
-  /** The light everything gets (the sky's). */
+  /** The light everything gets in the open (the sky's and the sun's or moon's together). */
   ambient: [number, number, number];
   /** The haze the far ground fades into, and the colour of nothing. */
   fog: [number, number, number];
-  /** What shadowed ground is multiplied by, and how strong the shadows are (0 to 1). */
+  /** What the light in the sun's shadow is multiplied by, and how strong the shadows are (0 to 1): the sky gets what is left in the shadow, the sun the rest. */
   shadowTint: [number, number, number]; shadowAlpha: number;
-  /** How far a shadow leans east and reaches toward the viewer, in pixels for each pixel of height. */
+  /** How far a shadow leans east and reaches toward the viewer, in pixels for each pixel of height: which way the sun shines. */
   lean: number; reach: number;
   /** Light shafts: colour and strength. */
   shaft: [number, number, number, number];
@@ -338,12 +408,11 @@ export interface DioramaLook {
 
 export interface Cam { x: number; y: number; viewW: number; viewH: number }
 
-/** The camera: how steeply it looks down (degrees from level) and its field of view. */
-export const PITCH = 36, FOV = 32;
-
-const TH = PITCH * Math.PI / 180, SIN = Math.sin(TH), COS = Math.cos(TH);
 /** From map pixels (x, y, h) to the scene's space: x stays, h goes up and y goes back, each stretched (see the top). */
 const STRETCH = new Matrix4().set(1, 0, 0, 0, 0, 0, 1 / COS, 0, 0, 1 / SIN, 0, 0, 0, 0, 0, 1);
+const UNSTRETCH = STRETCH.clone().invert();
+/** How far back along its light the sun stands from the middle of the map (any distance well past the map will do). */
+const SUN_FAR = 10000;
 const GROUND = new Plane(new Vector3(0, 1, 0), 0);
 
 const CORNERS = [0, 1, 2, 2, 1, 3], STILL = [0, 0, 0, 0];
@@ -360,7 +429,7 @@ class Batch {
   readonly meshes: Mesh[];
   /** Filled and sent only now and then (still scenery), not anew each frame. */
   dirty = false;
-  constructor(private stride: number, private attrs: Array<[string, number, number]>, size: number, mats: RawShaderMaterial[], readonly kept = false) {
+  constructor(private stride: number, private attrs: Array<[string, number, number]>, size: number, mats: ShaderMaterial[], readonly kept = false) {
     this.a = new Float32Array(size);
     this.build();
     this.meshes = mats.map(m => {
@@ -373,6 +442,7 @@ class Batch {
     this.buf = new InterleavedBuffer(this.a, this.stride).setUsage(this.kept ? StaticDrawUsage : DynamicDrawUsage);
     this.geo = new BufferGeometry();
     for (const [name, size, at] of this.attrs) this.geo.setAttribute(name, new InterleavedBufferAttribute(this.buf, size, at));
+    this.geo.setDrawRange(0, 0);
   }
   /** Make room for `n` more numbers. A buffer on the graphics card cannot grow, so a bigger list gets a new one. */
   room(n: number): void {
@@ -398,6 +468,13 @@ const BEHIND = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits
 function shader(vertexShader: string, fragmentShader: string, uniforms: Uniforms, o: Record<string, unknown> = {}): RawShaderMaterial {
   return new RawShaderMaterial({ vertexShader, fragmentShader, uniforms, glslVersion: GLSL3, side: DoubleSide, depthTest: false, depthWrite: false, blending: NoBlending, ...o });
 }
+/** A material lit by the scene's Three.js lights: Three.js hands it their uniforms and shadow maps. */
+function lit(fragmentShader: string, uniforms: Uniforms, o: Record<string, unknown> = {}): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: VERT_LIT, fragmentShader, uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...uniforms }, lights: true, toneMapped: false,
+    glslVersion: GLSL3, side: DoubleSide, depthTest: false, depthWrite: false, blending: NoBlending, ...o,
+  });
+}
 
 /** A picture for the stage: pixel art, so no mipmaps; sent as it is drawn (no flip), with its alpha multiplied in. */
 function pixels<T extends Texture>(t: T, premultiply = true): T {
@@ -421,7 +498,16 @@ export class Diorama {
   private readonly flat = new Camera();
   /** Uniforms every stage material shares, so they are set once a frame. */
   private readonly u: Uniforms;
-  private readonly m: Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'sun' | 'sunGround' | 'glow' | 'copy' | 'blur' | 'bright' | 'final', RawShaderMaterial>;
+  private readonly m: Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'depth' | 'lampDepth' | 'sunGround' | 'glow' | 'copy' | 'blur' | 'bright' | 'final', ShaderMaterial>;
+  /**
+   * The lit scene: the lights, what throws shadows (on the CASTS layer, which only the shadow maps see), and the lit
+   * meshes, each hidden but while it is drawn (`draw`), so a draw of the scene draws that one mesh in Three.js's light.
+   */
+  private readonly world = new Scene();
+  private readonly sky = new AmbientLight(0xffffff, 1);
+  private readonly sun = new DirectionalLight(0xffffff, 1);
+  /** The lamps: always LAMPS of them, so the shaders never change; those not lit this frame are dark. The first may throw shadows. */
+  private readonly lamps: PointLight[] = [];
   private readonly post: Mesh;
   private tex: Record<string, Texture> = {};
   private src: Record<string, Texture> = {};
@@ -437,20 +523,13 @@ export class Diorama {
   private toCards: Batch; private toPanels: Batch; private toShadows: Batch; private toCasters: Batch;
   /** Who recorded the still scenery now held, and what it was of: the scene that drew it compares this to know whether it is still right. */
   scenery: unknown = null;
-  /**
-   * The shadow id of the card made last: cards count from 256 up, after the models' 1 to 255. The still scenery's
-   * cards take theirs when it is recorded, and each frame's cards count on from the last of those (`stillTop`).
-   */
-  private cardId = 255; private stillTop = 255;
   /** Bytes of pictures sent to the graphics card since the stage was made (`info.sent`): the frame timer and `npm run perf` show it a frame. */
   private sentBytes = 0;
-  /** The sun's shadow map (see SUN) and the matrix that takes map pixels onto it. */
-  private readonly sunT: WebGLRenderTarget; private readonly sunM = new Matrix4();
   private lights: DioramaLight[] = [];
   private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
-  private lp = new Float32Array(64); private lc = new Float32Array(48);
   // kept for reuse, so a frame makes nothing new
   private v = new Vector3(); private col = new Color(); private ray = new Ray(); private region = new Box2(); private at = new Vector2();
+  private box = new Box3(); private corner = new Vector3();
 
   static make(canvas: HTMLCanvasElement): Diorama | null {
     try { return new Diorama(canvas); } catch (e) { console.warn('diorama: no WebGL stage', e); return null; }
@@ -463,28 +542,28 @@ export class Diorama {
     r.outputColorSpace = LinearSRGBColorSpace;
     r.autoClear = false; r.sortObjects = false;
     r.info.autoReset = false; // counted over the whole frame: `end` resets it
+    // the shadow maps are drawn once a frame, at the first lit draw (`end` asks for them)
+    // one hard shadow lookup a pixel, as the pixel art wants: the soft kinds take five, too slow on phones
+    r.shadowMap.enabled = true; r.shadowMap.type = BasicShadowMap; r.shadowMap.autoUpdate = false;
     this.hdr = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float');
     const v2 = (): IUniform => ({ value: new Vector2(1, 1) }), v3 = (): IUniform => ({ value: new Vector3() }), v4 = (): IUniform => ({ value: [0, 0, 0, 0] });
     const u: Uniforms = this.u = {
-      uTime: { value: 0 }, uLightPos: { value: this.lp }, uLightCol: { value: this.lc }, uLightN: { value: 0 },
-      uAmbient: v3(), uFog: v3(), uArea: v2(), uOverRect: v4(), uSize0: v2(), uSize1: v2(),
+      uTime: { value: 0 }, uFog: v3(), uArea: v2(), uOverRect: v4(), uSize0: v2(), uSize1: v2(), uViewToMap: { value: new Matrix4() },
       uAtlas0: { value: null }, uAtlas1: { value: null }, uGround: { value: null }, uOver: { value: null }, uShadow: { value: null }, uWater: { value: null },
-      uShadowTint: v4(), uSun: { value: this.sunM }, uSunMap: { value: null }, uSunTexel: { value: new Vector2(1 / SUN, 1 / SUN) }, uSunOn: { value: 0 },
     };
-    this.sunT = new WebGLRenderTarget(SUN, SUN, { type: UnsignedByteType, depthBuffer: true, stencilBuffer: false, generateMipmaps: false, minFilter: NearestFilter, magFilter: NearestFilter });
-    u.uSunMap.value = this.sunT.texture;
     const tex = (): IUniform => ({ value: null });
     this.m = {
-      ground: shader(VERT_WORLD, FRAG_GROUND, { ...u, uRes: v2(), uVoid: { value: 0 } }, { ...DEPTH, ...BEHIND }),
-      card: shader(VERT_WORLD, FRAG_CARD, u, { ...DEPTH, ...PREMULT }),
+      ground: lit(FRAG_GROUND, { ...u, uRes: v2(), uVoid: { value: 0 } }, { ...DEPTH, ...BEHIND }),
+      card: lit(FRAG_CARD, u, { ...DEPTH, ...PREMULT }),
       id: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: { value: 0 } }, DEPTH),
       idGround: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: { value: 1 } }, { ...DEPTH, ...BEHIND }),
       front: shader(VERT_WORLD, FRAG_FRONT, u, PREMULT),
       // shadows overlap without getting darker: the darkest wins
       shadow: shader(VERT_WORLD, FRAG_SHADOW, u, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
-      // the sun's shadow map: the topmost thing wins
-      sun: shader(VERT_SUN, FRAG_SUN, u, DEPTH),
-      sunGround: shader(VERT_WORLD, FRAG_SUN_GROUND, u, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
+      // what throws a shadow, into the lights' shadow maps (the lamp's leaves out the thing that holds it)
+      depth: shader(VERT_WORLD, FRAG_DEPTH, u, DEPTH),
+      lampDepth: shader(VERT_WORLD, FRAG_DEPTH, { ...u, uOwn: { value: new Vector3() } }, { ...DEPTH, defines: { OWN: 1 } }),
+      sunGround: lit(FRAG_SUN_GROUND, u, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       glow: shader(VERT_GLOW, FRAG_GLOW, {}, { depthTest: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       copy: shader(VERT_FULL, FRAG_COPY, { uTex: tex() }),
       blur: shader(VERT_FULL, FRAG_BLUR, { uTex: tex(), uDir: v2() }),
@@ -499,23 +578,48 @@ export class Diorama {
     // a model's faces are drawn twice: in colour, and into the ink's own picture
     this.panels = new Batch(FLOATS, WORLD, 1 << 17, [m.card, m.id]);
     this.shadows = new Batch(FLOATS, WORLD, 1 << 12, [m.shadow]);
-    this.casters = new Batch(FLOATS, WORLD, 1 << 16, [m.sun]);
+    this.casters = new Batch(FLOATS, WORLD, 1 << 16, [m.depth]);
     this.groundB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.ground, m.idGround, m.sunGround]);
     this.frontB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.front]);
     this.glows = new Batch(9, [['position', 3, 0], ['aCorner', 3, 3], ['aCol', 3, 6]], 1 << 12, [m.glow]);
     this.stillCards = new Batch(FLOATS, WORLD, 1 << 14, [m.card], true);
     this.stillPanels = new Batch(FLOATS, WORLD, 1 << 18, [m.card, m.id], true);
     this.stillShadows = new Batch(FLOATS, WORLD, 1 << 12, [m.shadow], true);
-    this.stillCasters = new Batch(FLOATS, WORLD, 1 << 18, [m.sun], true);
+    this.stillCasters = new Batch(FLOATS, WORLD, 1 << 18, [m.depth], true);
     this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
     this.post = new Mesh(new PlaneGeometry(2, 2), m.copy);
     this.post.frustumCulled = false;
+
+    // the lights. The sun's shadow camera looks along its light with north up the map, and sees only what throws shadows
+    const w = this.world, sun = this.sun, sh = sun.shadow;
+    sun.castShadow = true; sh.mapSize.set(SUN, SUN); sh.radius = 0;
+    sh.camera.up.set(0, 0, -1); sh.camera.layers.set(CASTS);
+    w.add(this.sky, sun, sun.target);
+    for (let i = 0; i < LAMPS; i++) {
+      const l = new PointLight(0xffffff, 0, 0, 0);
+      if (i === 0) {
+        // the one lamp that throws shadows: its map is drawn only on frames it is lit
+        l.castShadow = true; l.shadow.mapSize.set(LAMP, LAMP); l.shadow.camera.layers.set(CASTS); l.shadow.autoUpdate = false; l.shadow.needsUpdate = true;
+      }
+      this.lamps.push(l); w.add(l);
+    }
+    for (const b of [this.casters, this.stillCasters]) for (const mesh of b.meshes) {
+      mesh.layers.set(CASTS); mesh.castShadow = true; mesh.customDepthMaterial = m.depth; mesh.customDistanceMaterial = m.lampDepth;
+      w.add(mesh);
+    }
+    // in the order they are drawn: the still scenery before this frame's
+    for (const b of [this.groundB, this.stillPanels, this.panels, this.stillCards, this.cards]) for (const mesh of b.meshes) {
+      if (mesh.material instanceof ShaderMaterial && mesh.material.lights) { mesh.visible = false; w.add(mesh); }
+    }
     // a shader that does not build means no stage (main.ts says so)
     let bad = '';
     r.debug.onShaderError = (gl, program, vs, fs) => { bad = `${gl.getShaderInfoLog(vs) ?? ''} ${gl.getShaderInfoLog(fs) ?? ''} ${gl.getProgramInfoLog(program) ?? ''}`.trim() || 'link failed'; };
     for (const mat of Object.values(m)) {
       this.post.material = mat;
-      r.compile(this.post, this.camera);
+      // a lit material is built for the lights it will have
+      if (mat.lights) w.add(this.post);
+      r.compile(mat.lights ? w : this.post, this.camera);
+      w.remove(this.post);
       (r.properties.get(mat) as { currentProgram?: { getUniforms(): unknown } }).currentProgram?.getUniforms();
       if (bad) throw new Error(`shader: ${bad}`);
     }
@@ -590,7 +694,6 @@ export class Diorama {
     this.cam = cam;
     this.cards.length = this.panels.length = this.shadows.length = this.casters.length = this.glows.length = this.lights.length = 0;
     this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
-    this.cardId = this.stillTop;
     const f = 1 / Math.tan(FOV * Math.PI / 360), D = cam.viewH / 2 * f, c = this.camera;
     c.near = D * 0.3; c.far = D * 4.5; c.aspect = cam.viewW / cam.viewH;
     c.updateProjectionMatrix();
@@ -622,13 +725,11 @@ export class Diorama {
    * drawn inside `draw` that changes from frame to frame: it would stand still. `owner` is noted in `scenery`.
    */
   record(owner: unknown, draw: () => void): void {
-    const c = this.stillCards, p = this.stillPanels, s = this.stillShadows, k = this.stillCasters, before = this.cardId;
+    const c = this.stillCards, p = this.stillPanels, s = this.stillShadows, k = this.stillCasters;
     c.length = p.length = s.length = k.length = 0;
     this.toCards = c; this.toPanels = p; this.toShadows = s; this.toCasters = k;
-    this.cardId = 255;
     try { draw(); } finally {
       this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
-      this.stillTop = this.cardId; this.cardId = Math.max(before, this.stillTop);
     }
     c.dirty = p.dirty = s.dirty = k.dirty = true;
     this.scenery = owner;
@@ -659,20 +760,20 @@ export class Diorama {
    */
   card(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, o: { sway?: number; glow?: number; lift?: number } = {}): void {
     const up = Math.max(0, Math.min(h, footY - y)), sway = o.sway ?? 0, glow = o.glow ?? 0, lift = o.lift ?? 0;
-    const L = lift, x1 = x + w, tex = atlas + 4 * ++this.cardId;
+    const L = lift, x1 = x + w, tex = atlas + 4 * CARD;
     if (up > 0) this.q(this.toCards, x, footY, up + L, x1, footY, up + L, x, footY, L, x1, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, tex, sway, sway, 0, 0, glow, 0);
     if (up < h) this.q(this.toCards, x, y + up, 0.4 + L, x1, y + up, 0.4 + L, x, y + h, 0.4 + L, x1, y + h, 0.4 + L, u, v + up, u + w, v + up, u, v + h, u + w, v + h, tex, 0, 0, 0, 0, glow, 0);
   }
 
   /**
-   * The shadow the card made last throws: the part of an atlas at (u, v) (its own picture, or one without its health
-   * bar) standing just where the card stands, for the sun's shadow map. It shadows the ground, models and other cards,
-   * never the card itself.
+   * The shadow a card throws: the part of an atlas at (u, v) (its own picture, or one without its health bar)
+   * standing just where the card stands, for the lights' shadow maps. It shadows the ground, models and other cards;
+   * the card itself is never darkened by it (it stands in the same plane, and the maps allow for that).
    */
   shade(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, o: { sway?: number; lift?: number } = {}): void {
     const up = Math.max(0, Math.min(h, footY - y)), sway = o.sway ?? 0, L = o.lift ?? 0;
     if (up <= 0) return;
-    this.q(this.toCasters, x, footY, up + L, x + w, footY, up + L, x, footY, L, x + w, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, atlas + 4 * this.cardId, sway, sway, 0, 0, 0, 0);
+    this.q(this.toCasters, x, footY, up + L, x + w, footY, up + L, x, footY, L, x + w, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, atlas + 4 * CARD, sway, sway, 0, 0, 0, 0);
   }
 
   /**
@@ -712,7 +813,7 @@ export class Diorama {
     this.q(this.toShadows, x - rx, y - ry, 0, x + rx, y - ry, 0, x - rx, y + ry, 0, x + rx, y + ry, 0, -1, -1, 1, -1, -1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 1);
   }
 
-  /** A light at a point: it lights the ground and the cards near it. */
+  /** A light at a point: it lights the ground, the cards and the models near it (a Three.js point light, see `end`). */
   light(l: DioramaLight): void { this.lights.push(l); }
 
   /** A soft ball of light in the air (a lamp's halo, a firefly, a mote of dust): `size` is its radius in pixels. */
@@ -724,7 +825,7 @@ export class Diorama {
   }
 
   /** Fill the screen from `src` with a pass's material, into `t` (the canvas when null). */
-  private pass(t: WebGLRenderTarget | null, m: RawShaderMaterial, src: Texture): void {
+  private pass(t: WebGLRenderTarget | null, m: ShaderMaterial, src: Texture): void {
     m.uniforms.uTex.value = src;
     this.post.material = m;
     this.r.setRenderTarget(t);
@@ -741,6 +842,20 @@ export class Diorama {
     if (mesh === 0 && b !== this.groundB && (!b.kept || b.dirty)) { b.sync(); b.dirty = false; }
     this.r.render(b.meshes[mesh], this.camera);
   }
+  /**
+   * Draw lit lists (the still scenery's, then this frame's) in the scene's lights and shadows: they are the only
+   * things shown in the lit scene while it is drawn.
+   */
+  private drawLit(lists: Batch[], mesh = 0): void {
+    let any = false;
+    for (const b of lists) {
+      if (!b.length) continue;
+      if (mesh === 0 && b !== this.groundB && (!b.kept || b.dirty)) { b.sync(); b.dirty = false; }
+      b.meshes[mesh].visible = any = true;
+    }
+    if (any) this.r.render(this.world, this.camera);
+    for (const b of lists) b.meshes[mesh].visible = false;
+  }
 
   /** What the graphics card did for the last frame: draw calls and triangles, and the textures and buffers it holds. */
   get info(): { calls: number; triangles: number; textures: number; geometries: number; sent: number } {
@@ -749,47 +864,79 @@ export class Diorama {
   }
 
   /**
-   * Point the sun's shadow map: a point (x, y, h) of the map lands on it where its shadow falls on the ground,
-   * (x + h * lean, y + h * reach), and the higher the point the nearer the sun. It covers the part of the map the
-   * screen sees (`rect`) with room round it for tall things, in texels of a fixed size for each size of screen, and
-   * moves only by whole texels, so shadow edges do not crawl as the camera moves.
+   * Point the sun: its light leans `lean` east and reaches `reach` toward the viewer for each pixel it falls, and its
+   * shadow camera covers what the screen may see (`rect`, with room for tall things) in texels of a fixed size for
+   * each size of screen, moving only by whole texels, so shadow edges do not crawl as the camera moves.
    */
   private aimSun(rect: { x: number; y: number; w: number; h: number }, lean: number, reach: number): void {
-    const W = rect.w + SUN_REACH * 1.2, H = rect.h + SUN_REACH * 0.5, tx = W / SUN, ty = H / SUN;
-    const x0 = Math.floor((rect.x - SUN_REACH * 0.6) / tx) * tx, y0 = Math.floor((rect.y - 8) / ty) * ty;
-    this.sunM.set(
-      2 / W, 0, 2 * lean / W, -2 * x0 / W - 1,
-      0, 2 / H, 2 * reach / H, -2 * y0 / H - 1,
-      0, 0, -2 / SUN_SPAN, 1 + 2 * SUN_LO / SUN_SPAN,
-      0, 0, 0, 1,
-    );
+    const sun = this.sun, c = sun.shadow.camera, d = this.v.set(lean, -1 / COS, reach / SIN);
+    // how far the light goes in the scene for each pixel of height it falls
+    const perH = d.length();
+    d.multiplyScalar(-SUN_FAR / perH);
+    sun.position.copy(d); sun.target.position.set(0, 0, 0);
+    sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
+    c.position.copy(d); c.lookAt(0, 0, 0); c.updateMatrixWorld();
+    // what may be seen, in the light's own view
+    const box = this.box.makeEmpty();
+    for (let k = 0; k < 8; k++) {
+      const x = k & 1 ? rect.x + rect.w + 8 : rect.x - 8, y = k & 2 ? rect.y + rect.h + SUN_REACH : rect.y - 8, h = k & 4 ? SUN_REACH : -32;
+      box.expandByPoint(this.corner.set(x, h / COS, y / SIN).applyMatrix4(c.matrixWorldInverse));
+    }
+    const tx = (box.max.x - box.min.x) / (SUN - 2), ty = (box.max.y - box.min.y) / (SUN - 2);
+    c.left = Math.floor(box.min.x / tx) * tx; c.right = c.left + tx * SUN;
+    c.bottom = Math.floor(box.min.y / ty) * ty; c.top = c.bottom + ty * SUN;
+    // a thing up to SUN_REACH tall may stand between the sun and what is seen
+    c.near = -box.max.z - SUN_REACH * perH; c.far = -box.min.z + 8;
+    c.updateProjectionMatrix();
+    // a card stands nearly edge-on to the sun, so one texel of the map spans a stretch of its height: a point is lit
+    // unless something stands more than that much higher between it and the sun
+    sun.shadow.bias = -(2 + 1.5 * tx / Math.max(reach, 0.08)) * perH / (c.far - c.near);
+  }
+
+  /** Set a lamp from a light of the scene's, or put it out. */
+  private lamp(l: PointLight, d: DioramaLight | undefined): void {
+    if (!d) { l.intensity = 0; l.distance = 0; return; }
+    l.position.set(d.x, d.h / COS, d.y / SIN); l.color.setRGB(d.r, d.g, d.b); l.intensity = 1;
+    // its reach on the map, as far as it may be in the stretched scene (see LIT)
+    l.distance = d.radius / SIN;
   }
 
   /** Draw the frame onto the canvas. `overRect` is the part of the map the 'over' picture covers (three sheets, one under the other: lit ground, glowing ground, front). */
   end(look: DioramaLook, overRect: { x: number; y: number; w: number; h: number }, time: number, frontLift: number, focus: { x: number; y: number }): void {
     const r = this.r, canvas = r.domElement, cam = this.cam, u = this.u, m = this.m;
     this.resize(canvas.width, canvas.height);
-    const T = this.targets!;
+    const T = must(this.targets, 'the stage\'s pictures');
     r.info.reset();
-    // the nearest lights win when there are too many
-    const mx = cam.x + cam.viewW / 2, my = cam.y + cam.viewH / 2;
-    const lights = this.lights.sort((a, b) => Math.hypot(a.x - mx, a.y - my) - a.radius - (Math.hypot(b.x - mx, b.y - my) - b.radius));
-    const n = Math.min(16, lights.length), lp = this.lp, lc = this.lc;
-    for (let i = 0; i < n; i++) { const l = lights[i]; lp[i * 4] = l.x; lp[i * 4 + 1] = l.y; lp[i * 4 + 2] = l.h; lp[i * 4 + 3] = l.radius; lc[i * 3] = l.r; lc[i * 3 + 1] = l.g; lc[i * 3 + 2] = l.b; }
-    u.uLightN.value = n; u.uTime.value = time;
-    (u.uAmbient.value as Vector3).fromArray(look.ambient); (u.uFog.value as Vector3).fromArray(look.fog);
+    u.uTime.value = time;
+    (u.uFog.value as Vector3).fromArray(look.fog);
     const or = u.uOverRect.value as number[]; or[0] = overRect.x; or[1] = overRect.y; or[2] = overRect.w; or[3] = overRect.h;
+    (u.uViewToMap.value as Matrix4).multiplyMatrices(UNSTRETCH, this.camera.matrixWorld);
 
-    const st = u.uShadowTint.value as number[]; st[0] = look.shadowTint[0]; st[1] = look.shadowTint[1]; st[2] = look.shadowTint[2]; st[3] = look.shadowAlpha;
+    // 1. the lights. In the sun's shadow there is the sky's light alone; the sun brings the rest
+    const a = look.ambient, t = look.shadowTint, k = look.shadowAlpha;
+    this.sky.color.setRGB(a[0] * (1 - k * (1 - t[0])), a[1] * (1 - k * (1 - t[1])), a[2] * (1 - k * (1 - t[2])));
+    this.sun.color.setRGB(a[0] * k * (1 - t[0]), a[1] * k * (1 - t[1]), a[2] * k * (1 - t[2]));
+    // the lamps: the nearest win when there are too many, and the nearest that may throw shadows does
+    const mx = cam.x + cam.viewW / 2, my = cam.y + cam.viewH / 2;
+    const lights = this.lights.sort((p, q) => Math.hypot(p.x - mx, p.y - my) - p.radius - (Math.hypot(q.x - mx, q.y - my) - q.radius));
+    const lamps = this.lamps, first = lights.findIndex(l => l.shadow !== undefined);
+    let j = 1;
+    for (let i = 0; i < lights.length && j < LAMPS; i++) if (i !== first) this.lamp(lamps[j++], lights[i]);
+    for (; j < LAMPS; j++) this.lamp(lamps[j], undefined);
+    this.lamp(lamps[0], lights[first]);
+    const own = lights[first]?.shadow, ownAt = m.lampDepth.uniforms.uOwn.value as Vector3;
+    if (own) ownAt.set(own.x, own.y, own.r);
 
-    // 1. the sun's shadow map: everything that throws a shadow, seen along the light
+    // 2. the shadow maps, drawn by Three.js at the first lit draw: everything that throws a shadow, seen from the sun
+    // and from the shadow lamp. With nothing to throw one, the maps are left as they are and not used
     const casting = this.casters.length > 0 || this.stillCasters.length > 0, shadows = this.shadows.length > 0 || this.stillShadows.length > 0;
-    u.uSunOn.value = casting ? 1 : 0;
-    if (casting) {
-      this.aimSun(overRect, look.lean, look.reach);
-      r.setRenderTarget(this.sunT); r.setClearColor(0x000000, 0); r.clear(true, true, false);
-      this.draw(this.stillCasters); this.draw(this.casters);
-    }
+    this.casters.sync();
+    if (this.stillCasters.dirty) { this.stillCasters.sync(); this.stillCasters.dirty = false; }
+    this.sun.shadow.intensity = casting ? 1 : 0;
+    lamps[0].shadow.intensity = casting && first >= 0 ? 1 : 0;
+    lamps[0].shadow.needsUpdate = casting && first >= 0;
+    r.shadowMap.needsUpdate = casting;
+    if (casting) this.aimSun(overRect, look.lean, look.reach);
     // the ground's shadows, seen from the camera, into a picture of their own, then softened: the sun's shadow on the
     // ground plane, and the soft dark where things meet the ground
     const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2, ground = this.groundB;
@@ -798,27 +945,27 @@ export class Diorama {
     ground.sync();
     const [s0, s1] = T.shadow;
     r.setRenderTarget(s0); r.setClearColor(0x000000, 0); r.clear(true, false, false);
-    if (casting) this.draw(ground, 2);
+    if (casting) this.drawLit([ground], 2);
     this.draw(this.stillShadows); this.draw(this.shadows);
     if (casting || shadows) this.blur(s0, s1, 1.0);
     u.uShadow.value = s0.texture;
 
-    // 2. the stage
+    // 3. the stage
     r.setRenderTarget(T.scene);
     r.setClearColor(this.col.fromArray(look.fog), 1);
     r.clear(true, true, false);
     const g = m.ground.uniforms;
     (g.uRes.value as Vector2).set(T.scene.width, T.scene.height);
     g.uVoid.value = look.void ? 1 : 0;
-    this.draw(ground, 0);
+    this.drawLit([ground]);
     // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
     // edge at the end. Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
-    this.draw(this.stillPanels); this.draw(this.panels);
+    this.drawLit([this.stillPanels, this.panels]);
     r.setRenderTarget(T.ink); r.setClearColor(this.col.setRGB(0.5, 0.5, 1), 0); r.clear(true, true, false);
     this.draw(this.stillPanels, 1); this.draw(this.panels, 1);
     this.draw(ground, 1);
     r.setRenderTarget(T.scene);
-    this.draw(this.stillCards); this.draw(this.cards);
+    this.drawLit([this.stillCards, this.cards]);
     // what plays over the stage lies on a sheet a little above the ground, in front of everything
     const o = overRect, L = frontLift, front = this.frontB;
     front.length = 0;
@@ -826,14 +973,14 @@ export class Diorama {
     this.draw(front);
     this.draw(this.glows);
 
-    // 3. soft copies: one for what is out of focus, one of only the bright parts for the bloom
+    // 4. soft copies: one for what is out of focus, one of only the bright parts for the bloom
     const [h0, h1] = T.half, [q0, q1] = T.quarter;
     this.pass(h0, m.copy, T.scene.texture);
     this.blur(h0, h1, 1.2);
     this.pass(q0, m.bright, h0.texture);
     this.blur(q0, q1, 1.0); this.blur(q0, q1, 2.2);
 
-    // 4. put it together on the screen
+    // 5. put it together on the screen
     const f = m.final.uniforms;
     f.uScene.value = T.scene.texture; f.uBlur.value = h0.texture; f.uBloom.value = q0.texture;
     f.uDepth.value = T.scene.depthTexture; f.uInkDepth.value = T.ink.depthTexture; f.uInkId.value = T.ink.texture;

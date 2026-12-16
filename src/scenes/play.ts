@@ -543,7 +543,7 @@ export class PlayScene implements Scene {
     } else if (p.id === 'fireplace') {
       // and by the fire, which carries the room after dark
       const k = (0.75 + 0.5 * nightOf(world.time.minutes)) * (1 + 0.08 * Math.sin(world.step * 0.31) + 0.05 * Math.sin(world.step * 0.83));
-      v.light(p.x, p.y + 16, 16, 170, 1.5 * k, 0.78 * k, 0.3 * k);
+      v.light(p.x, p.y + 16, 16, 170, 1.5 * k, 0.78 * k, 0.3 * k, { x: p.x, y: p.y, r: 36 });
       v.halo(p.x, p.y + 2, 18, 24, 0.7 * k, 0.32 * k, 0.1 * k);
     }
     if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
@@ -551,12 +551,12 @@ export class PlayScene implements Scene {
     const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
     if (/lamp\.png|lantern-lit/.test(path) && night > 0.05) {
       const k = night * flick, top = p.foot.y - 8;
-      v.light(p.x, p.y + 6, top, 210, 2.3 * k, 1.6 * k, 0.75 * k);
+      v.light(p.x, p.y + 6, top, 210, 2.3 * k, 1.6 * k, 0.75 * k, { x: p.x, y: p.y, r: 12 });
       v.halo(p.x, p.y + 1, top, 22, 0.9 * k, 0.6 * k, 0.25 * k);
       v.halo(p.x, p.y + 1, top, 6, 1.6 * k, 1.3 * k, 0.8 * k);
     } else if (/forge-hot|hearth\.png/.test(path)) {
       const k = (0.45 + 0.55 * night) * flick;
-      v.light(p.x, p.y + 6, 14, 120, 1.5 * k, 0.75 * k, 0.3 * k);
+      v.light(p.x, p.y + 6, 14, 120, 1.5 * k, 0.75 * k, 0.3 * k, night > 0.05 ? { x: p.x, y: p.y, r: 28 } : undefined);
       v.halo(p.x, p.y + 1, 16, 26, 0.7 * k, 0.32 * k, 0.1 * k);
     } else if (!model && p.solid && p.solid.halfW >= 60 && night > 0.05) {
       // a house at night: the light of its windows spills out at the door
