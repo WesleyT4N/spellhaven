@@ -113,7 +113,8 @@ export class LabScene implements Scene {
     // typing in a panel must not reach the game's keys (which also swallow Space and the arrows); F2 still closes
     for (const el of [this.left, this.right]) el.addEventListener('keydown', e => { if (e.code !== 'F2') e.stopPropagation(); });
     for (const tab of TABS) this.pick[tab] = tab === 'play' ? '' : this.items(tab).find(i => !i.group)?.key ?? '';
-    if (location.protocol.startsWith('http')) {
+    // only the dev server (`npm run dev`) can save; a built page, served or opened from disk, has nothing to ask
+    if (import.meta.env.DEV) {
       fetch('/__lab/ping').then(r => r.json()).then(j => { this.canSave = !!(j as { ok?: boolean }).ok; }, () => { this.canSave = false; }).then(() => this.buildRight());
     } else this.canSave = false;
   }

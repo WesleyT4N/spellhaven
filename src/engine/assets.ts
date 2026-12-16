@@ -1,5 +1,6 @@
 // Game assets are real files under the repo's assets/ folder (PNG sheets, JSON metadata, fonts); none are written
-// into the code. The browser entry (src/assetUrls.ts) hands this module the URL of every file. Images decode once
+// into the code. The browser entry (src/assetUrls.ts) hands this module the URL of every file: a file beside the
+// page, or a data URL in the one-file build. Images decode once
 // at boot (loadImages) so drawing code can read them synchronously. Paths are relative to assets/, e.g.
 // "characters/mage/walk.png".
 //
@@ -46,10 +47,27 @@ export function loadImages(): Promise<void> {
   for (const [path, url] of urls) {
     if (!path.endsWith('.png')) continue;
     const img = new Image();
+    // asked for as a cross-origin read: a page whose files are served from another origin than the page itself
+    // still gets pictures it may read back (the ink pass and the 3D stage do), and a same-origin file is unchanged
+    img.crossOrigin = 'anonymous';
     img.src = url;
     jobs.push(img.decode().then(() => { images.set(path, img); }, () => console.warn(`asset ${path} did not decode`)));
   }
   return (loading = Promise.all(jobs).then(() => undefined));
+}
+
+/** The bytes of an asset file. A data URL (the one-file build, and the model files in every build) is decoded here
+ *  rather than fetched: a claude.ai page may not fetch data URLs. */
+export async function assetBytes(url: string): Promise<ArrayBuffer> {
+  if (!url.startsWith('data:')) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${url} answered ${r.status}`);
+    return r.arrayBuffer();
+  }
+  const bin = atob(url.slice(url.indexOf(',') + 1));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
 }
 
 const models = new Map<string, ModelFile>();
@@ -57,11 +75,11 @@ const models = new Map<string, ModelFile>();
 export function addModel(bytes: Uint8Array): void { const m = readModel(bytes); models.set(m.sprite, m); }
 /** Read every model file. Resolves once all are in (a file that fails is left out). */
 export function loadModels(): Promise<void> {
-  if (typeof fetch === 'undefined') return Promise.resolve();
+  if (typeof atob === 'undefined') return Promise.resolve();
   const jobs: Array<Promise<void>> = [];
   for (const [path, url] of urls) {
     if (!path.endsWith('.glb')) continue;
-    jobs.push(fetch(url).then(r => r.arrayBuffer()).then(b => addModel(new Uint8Array(b)), () => console.warn(`model ${path} did not load`)));
+    jobs.push(assetBytes(url).then(b => addModel(new Uint8Array(b)), () => console.warn(`model ${path} did not load`)));
   }
   return Promise.all(jobs).then(() => undefined);
 }

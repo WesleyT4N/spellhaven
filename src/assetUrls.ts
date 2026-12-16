@@ -1,5 +1,5 @@
 // Every image, font and sound file under assets/, handed to the asset registry (src/engine/assets.ts). Vite resolves the
-// URLs at build time (data URLs inside the one-file web page). The JSON metadata beside them (frame layouts,
+// URLs at build time (files beside the page, or data URLs in the one-file build). The JSON metadata beside them (frame layouts,
 // the UI kit's sizes) is small and is bundled with the code as data.
 import { registerAssets, registerAssetData } from './engine/assets';
 

@@ -43,6 +43,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 import type { DevHook } from '../src/dev/hook';
+import { serveBuild } from './serve';
 
 /** Where the touch stick is pushed for each direction. */
 const STICK: Partial<Record<string, readonly [number, number]>> = { n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1] };
@@ -53,6 +54,8 @@ const value = (v: string): number | boolean | string => (v === 'true' ? true : v
 export interface Game {
   browser: Browser;
   page: Page;
+  /** The page's address (the build is served over http on this machine, see scripts/serve.ts). */
+  url: string;
   /** Page errors and console errors seen so far. */
   errors: string[];
   /** Run a script. Returns the lines it printed (events, state, map). */
@@ -68,13 +71,14 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
   const file = resolve(o.file ?? 'dist/index.html');
   if (!existsSync(file)) throw new Error(`${file} is missing: run "npm run build" first`);
   const outDir = o.outDir ?? 'shots';
+  const served = await serveBuild(file);
   const browser = await chromium.launch();
   // 1280 by 768 is the game's 640 by 384 screen at exactly 2x
   const page = await browser.newPage({ viewport: { width: o.width ?? 1280, height: o.height ?? 768 }, deviceScaleFactor: 1 });
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(pathToFileURL(file).href);
+  await page.goto(served.url);
   await page.waitForFunction(() => 'spellhaven' in window, undefined, { timeout: 15000 });
   await page.evaluate(seed => window.spellhaven.reset(seed), o.seed ?? 1);
 
@@ -167,7 +171,7 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
     return out;
   }
 
-  return { browser, page, errors, run, hook, shot, close: () => browser.close() };
+  return { browser, page, url: served.url, errors, run, hook, shot, close: async () => { await browser.close(); await served.close(); } };
 }
 
 // run from the command line

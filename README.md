@@ -18,8 +18,9 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | The game with live reload, and an asset lab (F2) that can save tweaks to `assets/` |
-| `npm run build` | Type-check, then build `dist/index.html`: the whole game in one file, dev tools on (it plays the first week with the bot to make the Jump to menu's starting points) |
+| `npm run build` | Type-check, then build `dist/`: `index.html` with every picture, sound and font as a file beside it, dev tools on (it plays the first week with the bot to make the Jump to menu's starting points) |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
+| `npm run build:onefile` | The player build as one self-contained `dist-onefile/index.html`, for playing from a downloaded file (the release's web page) |
 | `npm run build:native` | Type-check, then build `dist-native/`: the player build for the Windows and Android apps, with its asset files beside the page |
 | `npm run build:native:dev` | The same files with the dev tools on, for trying the dev build as an app on a phone |
 | `npm run desktop` | Build it and open the game in the Windows app's window (Electron) on this machine |
