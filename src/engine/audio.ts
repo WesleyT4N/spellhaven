@@ -3,11 +3,12 @@
 //
 // A browser will not start audio until the player has pressed a key or touched the screen, so nothing here makes
 // a sound before the first such gesture. Sounds asked for earlier are dropped; the music asked for earlier starts
-// at the gesture. Short sounds are decoded then, in one go. A music track is decoded the first time it plays, and
-// so is an ambience: a steady noise of a place (a fire crackling) that loops under the music at the short sounds' volume.
+// at the gesture. Short sounds are decoded then, in one go. A music track is fetched and decoded the first time it
+// plays, and so is an ambience: a steady noise of a place (a fire crackling) that loops under the music at the short
+// sounds' volume. A track's decoded sound is let go once it has faded out (`release`).
 //
 // In Node (tests) there is no AudioContext: every call still records what was asked for, and nothing plays.
-import { assetPaths, assetUrl } from './assets';
+import { assetBytes, assetPaths, assetUrl } from './assets';
 
 export interface SoundOptions {
   /** 0 to 1. Default 1. */
@@ -56,26 +57,28 @@ function record(kind: AudioLogEntry['kind'], path: string, heard: boolean): void
   if (log.length > LOG_SIZE) log.splice(0, log.length - LOG_SIZE);
 }
 
-/** The bytes of an asset. A one-file build holds assets as data URLs, which are decoded here without a fetch. */
-async function bytes(url: string): Promise<ArrayBuffer> {
-  if (!url.startsWith('data:')) return (await fetch(url)).arrayBuffer();
-  const bin = atob(url.slice(url.indexOf(',') + 1));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out.buffer;
-}
-
 function decode(path: string): Promise<AudioBuffer | null> {
   const known = decoding.get(path);
   if (known) return known;
   const url = assetUrl(path);
   const audio = ctx;
-  const job = !audio || !url ? Promise.resolve(null) : bytes(url)
+  const job = !audio || !url ? Promise.resolve(null) : assetBytes(url)
     .then(data => audio.decodeAudioData(data))
     .then(buffer => { buffers.set(path, buffer); return buffer; })
     .catch(() => { console.warn(`audio ${path} did not decode`); return null; });
   decoding.set(path, job);
   return job;
+}
+
+/**
+ * Forget a music track's or an ambience's decoded sound once nothing plays it or waits for it: a minute of music is
+ * about 20 MB once decoded. It is fetched and decoded again the next time it is asked for (the browser keeps the
+ * file, so only the decoding is done again). Short sounds are kept: they are small and wanted at once.
+ */
+function release(path: string): void {
+  if (path === wanted?.path || path === current?.path || path === wantedAmbience?.path || path === ambience?.path) return;
+  buffers.delete(path);
+  decoding.delete(path);
 }
 
 /** Start audio: make the context and decode the sounds, then ask the browser to let it run. Runs as the page opens,
@@ -159,12 +162,13 @@ function startWanted(): void {
     current = null;
     old.gain.gain.cancelScheduledValues(audio.currentTime);
     old.gain.gain.setTargetAtTime(0, audio.currentTime, fade / 3);
+    old.source.onended = () => release(old.path);
     old.source.stop(audio.currentTime + fade * 2);
   }
   if (!want || current) return;
   void decode(want.path).then(buffer => {
     // the wanted track may have changed while this one decoded
-    if (!buffer || wanted !== want || current) return;
+    if (!buffer || wanted !== want || current) { release(want.path); return; }
     const o = want.options, fade = o.fade ?? 0.8;
     const source = audio.createBufferSource();
     source.buffer = buffer;
@@ -202,11 +206,12 @@ function startAmbience(): void {
     ambience = null;
     old.gain.gain.cancelScheduledValues(audio.currentTime);
     old.gain.gain.setTargetAtTime(0, audio.currentTime, AMBIENCE_FADE / 3);
+    old.source.onended = () => release(old.path);
     old.source.stop(audio.currentTime + AMBIENCE_FADE * 2);
   }
   if (!want || ambience) return;
   void decode(want.path).then(buffer => {
-    if (!buffer || wantedAmbience !== want || ambience) return;
+    if (!buffer || wantedAmbience !== want || ambience) { release(want.path); return; }
     const source = audio.createBufferSource();
     source.buffer = buffer;
     source.loop = true;

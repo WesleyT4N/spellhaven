@@ -33,8 +33,10 @@ jobs:
       # the dev build and the script editor page are built by the browser jobs, which test them
       - name: Player build
         run: npm run build:prod
-      - name: Native build (Windows and Android apps, asset files beside the page)
+      - name: Native build (Windows and Android apps)
         run: npm run build:native
+      - name: One-file build (the release's web page)
+        run: npm run build:onefile
 
   rules:
     name: Rules in Node

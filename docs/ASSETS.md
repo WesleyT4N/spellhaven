@@ -61,11 +61,13 @@ flowchart LR
   meta["assets/**/*.json"] --> data["bundled as data<br/>(mage.json, effects.json, kit.json,<br/>sounds.json, music.json, ambience.json)"]
   glob --> reg["engine/assets.ts registry"]
   data --> reg
-  reg -->|"npm run build / build:prod"| one["one index.html,<br/>assets packed in as data URLs"]
-  reg -->|"npm run build:native"| native["dist-native/: index.html with every PNG,<br/>MP3, font and model as a file beside it, for the apps"]
+  reg -->|"npm run build / build:prod / build:native"| files["index.html with every PNG, MP3 and font<br/>as a file beside it (PNGs squeezed);<br/>the models packed into the code"]
+  reg -->|"npm run build:onefile"| one["one index.html,<br/>assets packed in as data URLs"]
 ```
 
-The dev and prod builds must each be a single self-contained page so they can be published as a claude.ai artifact, so `vite-plugin-singlefile` packs every asset into them at build time. Only the build output holds them that way. The native build, which the Windows and Android apps load from disk, keeps every PNG, MP3, font and model as its own file and loads it by relative path; the JSON is bundled into its code.
+Every build but the one-file one keeps each PNG, MP3 and font as its own file beside `index.html` and loads it by relative path, so a browser downloads them side by side, keeps them between visits and fetches a music track only when it first plays: the dev and prod builds are published that way as the claude.ai pages, and the native build is what the Windows and Android apps load from disk. The model files are packed into the code as data URLs instead, because a claude.ai page cannot serve a `.glb` file. The one-file build (`npm run build:onefile`) packs everything into one `index.html` with `vite-plugin-singlefile`, for the release's web page. The JSON is bundled into the code in every build.
+
+Every build squeezes the PNGs it ships without changing a pixel (`scripts/squeezePng.ts`, oxipng through `@napi-rs/image`; about 1.9 MB of pictures become 0.6 MB). The files under `assets/` are left as they were made, so nothing needs doing to a new picture.
 
 ## Loading
 

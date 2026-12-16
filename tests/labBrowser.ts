@@ -3,10 +3,10 @@
 // `npm run build` first (and `npm run build:prod` for the last check). Uses scripts/drive.ts.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { openGame } from '../scripts/drive';
+import { serveBuild } from '../scripts/serve';
 import { EFFECTS } from '../src/game/fx';
 import type { LabHook } from '../src/dev/lab';
 
@@ -131,9 +131,8 @@ try {
   assert.deepEqual(game.errors, []);
 
   // the address opens one entry directly
-  const file = pathToFileURL(resolve('dist/index.html')).href;
   await game.page.goto('about:blank');
-  await game.page.goto(`${file}#lab/anims/${encodeURIComponent('characters/mage/mage.json#cast')}`);
+  await game.page.goto(`${game.url}#lab/anims/${encodeURIComponent('characters/mage/mage.json#cast')}`);
   await game.page.waitForFunction(() => window.spellhavenLab?.isOpen(), undefined, { timeout: 15000 });
   assert.deepEqual(await lab(l => { const s = l.state(); return [s.tab, s.pick]; }), ['anims', 'characters/mage/mage.json#cast']);
   assert.deepEqual(game.errors, [], 'no page errors along the way');
@@ -143,16 +142,18 @@ try {
 
 // the player build has no lab: no hook, and neither F2 nor #lab does anything
 if (existsSync('dist-prod/index.html')) {
+  const served = await serveBuild('dist-prod/index.html');
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    await page.goto(`${pathToFileURL(resolve('dist-prod/index.html')).href}#lab`);
+    await page.goto(`${served.url}#lab`);
     await page.waitForFunction(() => { const cv = document.getElementById('game'); return cv instanceof HTMLCanvasElement && cv.width > 300; }, undefined, { timeout: 15000 });
     await page.keyboard.press('F2');
     assert.equal(await page.evaluate(() => 'spellhavenLab' in window), false);
     assert.equal(await page.locator('.lab').count(), 0);
   } finally {
     await browser.close();
+    await served.close();
   }
 } else console.log('lab e2e: dist-prod/ is not built, so the player build was not checked');
 console.log('lab e2e ok');
