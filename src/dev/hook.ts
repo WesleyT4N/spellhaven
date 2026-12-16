@@ -25,8 +25,22 @@ import { must } from '../must';
  * `speed`: how many steps main.ts takes for each one the clock owes (the Cheats menu's fast-forward, devMenus.ts).
  * `stageRows`: the most rows of pixels the HD stage is drawn at (the Cheats menu's stage size), for trying a lighter stage on a phone.
  * `timing`: main.ts shows frames a second and the time a frame takes at the top of the screen (the Cheats menu's frame timer).
+ * `redraw`: while the clock is stopped main.ts draws only when this is set, and clears it. A call to the hook that can
+ *   change what is on screen sets it (see `watched`), so a script that only reads the World costs no frames.
  */
-export const dev = { manual: false, speed: 1, timing: false, stageRows: 1600 };
+export const dev = { manual: false, speed: 1, timing: false, stageRows: 1600, redraw: true };
+
+/**
+ * The hook as scripts see it: reaching for any of its members but the plain reads named here asks for a redraw.
+ * Drawing the stage is by far the slowest thing the page does (a third of a second a frame on a machine with no
+ * graphics card), and every call a test makes waits for the frame in progress, so a stopped game that redrew every
+ * frame made each call that slow. A test that writes into the World directly and then wants a picture goes through
+ * the driver's `shot`, which asks for one itself.
+ */
+export function watched<T extends object>(hook: T, reads: ReadonlyArray<keyof T>): T {
+  const quiet = new Set<PropertyKey>(reads);
+  return new Proxy(hook, { get(target, key, receiver): unknown { if (!quiet.has(key)) dev.redraw = true; return Reflect.get(target, key, receiver); } });
+}
 
 function play(): PlayScene {
   const s = getScene();
@@ -40,6 +54,8 @@ export function installDevHook(): void {
   const hook = {
     /** The live World (plain data: JSON.stringify it to copy it out). */
     get world(): World { return play().world; },
+    /** Draw the next frame. With the clock stopped the game draws only after a call that may change the screen; this is one. */
+    redraw(): void { dev.redraw = true; },
     /** Stop (true) or resume (false) the game's own clock. */
     manual(on = true): void { dev.manual = on; },
     /** Show (true) or hide the frame timer, as the Cheats menu's row does. */
@@ -144,5 +160,7 @@ export function installDevHook(): void {
     /** One step with the mute key pressed. */
     mute(): void { play().step({ intent: { ...IDLE }, ui: NO_UI, pause: false, bag: false, debug: false, mute: true }); },
   };
-  Object.assign(window, { spellhaven: hook });
+  // a redraw is asked for by every member but these, which only read
+  const reads = ['world', 'touchButtons', 'toasts', 'describe', 'map', 'areaShot', 'overlays', 'notes', 'fx', 'audio'] as const;
+  Object.assign(window, { spellhaven: watched(hook, reads) });
 }

@@ -26,8 +26,15 @@ export function feelFrame(ms: number): void {
 /** The item under the highlight was chosen: every highlight on screen dips. */
 export function feelPress(): void { pressed = now; }
 
+/**
+ * Hold every highlight at rest (true) or let it move again. The dev build holds them while its clock is stopped, so
+ * a picture taken by a script shows the menu as it settles and not some moment of a pop that the real clock picked.
+ */
+let still = false;
+export function feelStill(on: boolean): void { still = on; }
+
 /** Forget everything (tests). */
-export function feelReset(): void { frame = 0; now = 0; pressed = -Infinity; seen = new Map(); }
+export function feelReset(): void { frame = 0; now = 0; pressed = -Infinity; seen = new Map(); still = false; }
 
 /**
  * A highlight piece is being drawn at this place (a key made of its name and rectangle). Returns how far to grow
@@ -38,6 +45,7 @@ export function feelHighlight(key: string): { grow: number; flash: number } {
   let s = seen.get(key);
   if (!s) { s = { born: now, frame }; seen.set(key, s); }
   s.frame = frame;
+  if (still) return { grow: 0, flash: 0 };
   // a hair is added so a frame that is exactly a tick later counts as one, whatever the rounding of the clock
   const age = Math.floor((now - s.born) / TICK_MS + 0.001), since = Math.floor((now - pressed) / TICK_MS + 0.001);
   return { grow: (POP[age] ?? 0) + (PRESS[since] ?? 0), flash: FLASH[age] ?? 0 };
