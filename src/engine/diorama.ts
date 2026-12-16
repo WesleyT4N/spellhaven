@@ -442,6 +442,8 @@ export class Diorama {
    * cards take theirs when it is recorded, and each frame's cards count on from the last of those (`stillTop`).
    */
   private cardId = 255; private stillTop = 255;
+  /** Bytes of pictures sent to the graphics card since the stage was made (`info.sent`): the frame timer and `npm run perf` show it a frame. */
+  private sentBytes = 0;
   /** The sun's shadow map (see SUN) and the matrix that takes map pixels onto it. */
   private readonly sunT: WebGLRenderTarget; private readonly sunM = new Matrix4();
   private lights: DioramaLight[] = [];
@@ -527,6 +529,7 @@ export class Diorama {
     if (same && t.image === src && (rows < h || cols < w)) {
       // only a rectangle changed: send that alone, from the canvas (`src[name]` stands for the canvas and is never drawn with itself)
       if (rows > 0 && cols > 0) {
+        this.sentBytes += rows * cols * 4;
         const s = this.src[name] ??= new Texture();
         s.image = src;
         this.region.min.set(left, from); this.region.max.set(left + cols, from + rows); this.at.set(left, from);
@@ -546,6 +549,7 @@ export class Diorama {
     }
     t.image = src;
     t.needsUpdate = true;
+    this.sentBytes += w * h * 4;
   }
 
   /** A small grid of 0 to 255 values (which corners of the map are water), stretched smoothly over the area. */
@@ -739,9 +743,9 @@ export class Diorama {
   }
 
   /** What the graphics card did for the last frame: draw calls and triangles, and the textures and buffers it holds. */
-  get info(): { calls: number; triangles: number; textures: number; geometries: number } {
+  get info(): { calls: number; triangles: number; textures: number; geometries: number; sent: number } {
     const i = this.r.info;
-    return { calls: i.render.calls, triangles: i.render.triangles, textures: i.memory.textures, geometries: i.memory.geometries };
+    return { calls: i.render.calls, triangles: i.render.triangles, textures: i.memory.textures, geometries: i.memory.geometries, sent: this.sentBytes };
   }
 
   /**

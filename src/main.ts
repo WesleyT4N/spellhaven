@@ -81,7 +81,7 @@ function draw(): void {
 // The Cheats menu's frame timer (dev build): frames drawn a second and the script time of one, averaged over the
 // last second, with the slowest of that second, the longest wait between two frames (ms) and the most steps one frame
 // had to take to catch up. It is how the game is timed on a real phone.
-const timing = { since: 0, frames: 0, ms: 0, worst: 0, steps: 0, drawn: 0, gap: 0, gapCode: 0, text: '', more: '' };
+const timing = { since: 0, frames: 0, ms: 0, worst: 0, steps: 0, drawn: 0, gap: 0, gapCode: 0, sent: 0, text: '', more: '' };
 // What went on between two drawn frames, kept for the longest wait of the second: the longest the page itself was
 // held up (`stall`: a 4 ms timer that came late), touches and how late the latest came, window resizes, and frames
 // the screen asked for that drew nothing. A long wait with no stall is the screen not asking; with one, the page was busy.
@@ -127,7 +127,7 @@ function timed(now: number, took: number, steps: number): void {
   timing.more = `in gap: stall ${Math.round(gapWas.stall)}  touches ${gapWas.touches} late ${Math.round(gapWas.late)}  resize ${gapWas.resizes}  calls ${gapWas.calls}  hands ${gapWas.hands.toFixed(1)}  after ${Math.round(gapWas.after)}`;
   // what the stage asked of the graphics card for the last frame (Three.js's own count)
   const gpu = hd.stage?.info;
-  if (gpu) timing.more += `  stage ${gpu.calls} draws ${gpu.triangles} tris ${gpu.textures} tex`;
+  if (gpu) { timing.more += `  stage ${gpu.calls} draws ${gpu.triangles} tris ${gpu.textures} tex ${Math.round((gpu.sent - timing.sent) / timing.frames / 1024)} KB sent`; timing.sent = gpu.sent; }
   timing.since = now; timing.frames = 0; timing.ms = 0; timing.worst = 0; timing.gap = 0; timing.steps = 0;
 }
 function drawTiming(scale: number): void {
