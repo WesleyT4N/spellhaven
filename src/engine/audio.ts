@@ -115,6 +115,8 @@ export function initAudio(): void {
   });
 }
 
+const knobs = new Map<number, GainNode>();
+
 /** Play a short sound once. Dropped if audio is not running yet or the file is not decoded yet. */
 export function playSound(path: string, o: SoundOptions = {}): void {
   const buffer = buffers.get(path);
@@ -123,10 +125,12 @@ export function playSound(path: string, o: SoundOptions = {}): void {
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.playbackRate.value = o.rate ?? 1;
-  const gain = ctx.createGain();
-  gain.gain.value = o.volume ?? 1;
+  // one volume knob for each loudness asked for, kept: making and wiring a new one for every sound is work the
+  // browser does on its main thread, and on a phone a burst of sounds then holds up the picture
+  const volume = o.volume ?? 1;
+  let gain = knobs.get(volume);
+  if (!gain) { gain = ctx.createGain(); gain.gain.value = volume; gain.connect(sfxBus); knobs.set(volume, gain); }
   source.connect(gain);
-  gain.connect(sfxBus);
   source.start();
   record('sfx', path, ctx.state === 'running');
 }

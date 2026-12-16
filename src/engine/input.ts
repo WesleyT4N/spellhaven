@@ -46,7 +46,8 @@ export function initInput(canvas: HTMLCanvasElement): void {
     if (drag.id < 0) {
       Object.assign(drag, { id: e.pointerId, ...at });
       // keep hearing from it if it leaves the canvas, so what is dragged is always let go
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
+      // (a finger is already held to the canvas it went down on; asking again is work on every tap)
+      if (!touch) try { canvas.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
     }
     if (!touch) return;
     touchSeen = true;

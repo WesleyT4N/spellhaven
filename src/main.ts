@@ -71,14 +71,14 @@ function draw(): void {
 // The Cheats menu's frame timer (dev build): frames drawn a second and the script time of one, averaged over the
 // last second, with the slowest of that second, the longest wait between two frames (ms) and the most steps one frame
 // had to take to catch up. It is how the game is timed on a real phone.
-const timing = { since: 0, frames: 0, ms: 0, worst: 0, steps: 0, drawn: 0, gap: 0, text: '' };
+const timing = { since: 0, frames: 0, ms: 0, worst: 0, steps: 0, drawn: 0, gap: 0, gapCode: 0, text: '' };
 function timed(now: number, took: number, steps: number): void {
   // the wait since the frame before: long while the script time stays short means the graphics card is the slow part
-  if (timing.drawn) timing.gap = Math.max(timing.gap, now - timing.drawn);
+  if (timing.drawn && now - timing.drawn > timing.gap) { timing.gap = now - timing.drawn; timing.gapCode = took; }
   timing.drawn = now;
   timing.frames++; timing.ms += took; timing.worst = Math.max(timing.worst, took); timing.steps = Math.max(timing.steps, steps);
   if (now - timing.since < 1000) return;
-  timing.text = `${Math.round(timing.frames * 1000 / (now - timing.since))} fps  ${(timing.ms / timing.frames).toFixed(1)} ms  worst ${timing.worst.toFixed(1)}  gap ${Math.round(timing.gap)}  steps ${timing.steps}`;
+  timing.text = `${Math.round(timing.frames * 1000 / (now - timing.since))} fps  ${(timing.ms / timing.frames).toFixed(1)} ms  worst ${timing.worst.toFixed(1)}  gap ${Math.round(timing.gap)} (code ${timing.gapCode.toFixed(0)})  steps ${timing.steps}`;
   timing.since = now; timing.frames = 0; timing.ms = 0; timing.worst = 0; timing.gap = 0; timing.steps = 0;
 }
 function drawTiming(scale: number): void {
@@ -94,15 +94,25 @@ function drawTiming(scale: number): void {
 // Fixed steps: the game advances STEP_HZ times a second however fast the screen refreshes.
 const STEP_MS = 1000 / STEP_HZ;
 let last = 0, owed = 0;
+/**
+ * The time since the last frame, as the screen meant it. A screen asks for frames at an even beat (60 a second,
+ * or 120, or 30), but the clock reports each a little early or late. Taken as read, a frame that came a hair early
+ * owes no step and is not drawn, and the next takes two: a stutter with nothing slow behind it, plainest when
+ * something moves fast. So a wait within a millisecond and a half of a whole number of half steps counts as exactly that.
+ */
+function paced(dt: number): number {
+  const half = STEP_MS / 2, n = Math.round(dt / half);
+  return n >= 1 && Math.abs(dt - n * half) < 1.5 ? n * half : dt;
+}
 /** The screen is out of date: nothing has been drawn yet, or the window changed shape. */
 let stale = true;
 function frame(now: number): void {
   // after a pause (tab in the background) don't try to catch up on the time missed
-  owed += Math.min(100, now - last);
+  owed += paced(Math.min(100, now - last));
   last = now;
   let stepped = false, steps = 0;
   const began = DEV_TOOLS && dev.timing ? performance.now() : 0;
-  while (owed >= STEP_MS) {
+  while (owed >= STEP_MS - 0.001) {
     // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
     // the Cheats menu's fast-forward takes several steps for each one owed; a key press counts in the first only
     for (let n = DEV_TOOLS ? dev.speed : 1; n > 0; n--) {
