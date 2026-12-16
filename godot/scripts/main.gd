@@ -15,8 +15,8 @@ const VIEW_H := 384.0
 var data: Dictionary
 var rules: MageRules
 var camera: Camera3D
-var mage_mesh: MeshInstance3D
-var mage_mat: ShaderMaterial
+var mage_mesh: Node3D
+var mage_mats: Array[ShaderMaterial] = []
 var hud: Hud
 
 var _sin := sin(deg_to_rad(PITCH))
@@ -26,6 +26,7 @@ var _cur := Vector2.ZERO
 var _dodge_held := false
 var _tex_cache := {}
 var _card_shader := preload("res://shaders/card.gdshader")
+var _card_shadow_shader := preload("res://shaders/card_shadow.gdshader")
 var _model_shader := preload("res://shaders/model.gdshader")
 
 
@@ -190,28 +191,37 @@ func _card_mesh(w: float, h: float, fx: float, fy: float) -> ArrayMesh:
 	return st.commit()
 
 
+## A card as two meshes: the one seen, drawn after the ink, and an opaque one that only throws the shadow.
+func _card(mesh: ArrayMesh, tex: Texture2D) -> Node3D:
+	var root := Node3D.new()
+	var mats: Array[ShaderMaterial] = []
+	for shadow in [false, true]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		var m := ShaderMaterial.new()
+		m.shader = _card_shadow_shader if shadow else _card_shader
+		m.render_priority = 10
+		m.set_shader_parameter("tex", tex)
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		mats.append(m)
+	root.set_meta("mats", mats)
+	add_child(root)
+	return root
+
+
 func _build_card(p: Dictionary) -> void:
-	var tex := _tex(p.tex)
 	var pad: float = p.pad
-	var mi := MeshInstance3D.new()
-	mi.mesh = _card_mesh(p.w + pad * 2, p.h + pad * 2, p.foot.x + pad, p.foot.y + pad)
-	var m := ShaderMaterial.new()
-	m.shader = _card_shader
-	m.set_shader_parameter("tex", tex)
-	mi.material_override = m
-	mi.position = P(p.x, p.y, 0)
-	add_child(mi)
+	var c := _card(_card_mesh(p.w + pad * 2, p.h + pad * 2, p.foot.x + pad, p.foot.y + pad), _tex(p.tex))
+	c.position = P(p.x, p.y, 0)
 
 
 func _build_mage() -> void:
 	var md: Dictionary = data.mage
 	var c: float = md.cell
-	mage_mesh = MeshInstance3D.new()
-	mage_mesh.mesh = _card_mesh(c, c, md.foot.x, md.foot.y)
-	mage_mat = ShaderMaterial.new()
-	mage_mat.shader = _card_shader
-	mage_mesh.material_override = mage_mat
-	add_child(mage_mesh)
+	mage_mesh = _card(_card_mesh(c, c, md.foot.x, md.foot.y), _tex(md.idle.tex))
+	mage_mats.assign(mage_mesh.get_meta("mats"))
 
 
 func _build_camera() -> void:
@@ -236,6 +246,7 @@ func _build_camera() -> void:
 	ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/ink.gdshader")
+	m.render_priority = -10
 	ink.material_override = m
 	ink.set_meta("mat", m)
 	camera.add_child(ink)
@@ -306,8 +317,9 @@ func _pose_mage() -> void:
 	var pad: float = sheet.pad
 	var tw := float(tex.get_width())
 	var th := float(tex.get_height())
-	mage_mat.set_shader_parameter("tex", tex)
-	mage_mat.set_shader_parameter("region", Vector4((u + pad) / tw, (v + pad) / th, c / tw, c / th))
+	for m in mage_mats:
+		m.set_shader_parameter("tex", tex)
+		m.set_shader_parameter("region", Vector4((u + pad) / tw, (v + pad) / th, c / tw, c / th))
 
 
 ## Follow the mage as the web game's camera does: centred on him, held inside the map.

@@ -23,7 +23,7 @@ npx tsx godot/tools/export.ts
 
 One Godot unit is one 32-pixel tile. The camera looks down at 36 degrees with a 32 degree field of view. The stage is stretched as `src/engine/diorama.ts` stretches it: depth by 1 / sin 36 and height by 1 / cos 36, so mid-screen a map pixel and a pixel of height each cover one game pixel, and the exported faces land on the same pixels they do in the web game. `scripts/main.gd` builds everything from the JSON. `scripts/mage_rules.gd` ports the walk easing, the dodge and the standing rule from `src/game/mage.ts` and `src/game/area.ts`. `scripts/hud.gd` handles the stick, the dodge button and the timer.
 
-The shaders are in `shaders/`. `model` and `card` light faces with a soft wrap, so a face turned from the sun is shaded rather than black. `ink` is a full-screen pass that draws a 2-game-pixel line wherever a neighbouring pixel is much nearer. It works from depth alone, so unlike the web stage it also outlines the sprites, which already carry their own line. Godot's environment adds the fog, bloom and, on the Mobile renderer, depth of field.
+The shaders are in `shaders/`. `model` and `card` light faces with a soft wrap, so a face turned from the sun is shaded rather than black. `ink` is a full-screen pass that draws a 2-game-pixel line wherever a neighbouring pixel is much nearer. It works from depth alone. Cards (sprites) are drawn after it in the transparent pass, so they keep only their own drawn line, as on the web stage; an opaque shadow-only copy of each card throws its shadow. Godot's environment adds the fog, bloom and, on the Mobile renderer, depth of field.
 
 ## Building
 
