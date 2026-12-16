@@ -70,6 +70,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'lock-off': out.add('lock-off'); break;
       case 'interact': out.add('interact'); break;
       case 'gathered': case 'harvested': out.add('gather'); break;
+      // drops: a piece's first touch of the ground, and its reaching the mage (the swish of its flight is the start of that sound)
+      case 'drop-landed': if (e.bounce === 1) out.add('drop-land'); break;
+      case 'drop-collected': out.add('drop-collect'); break;
       case 'sown': out.add('sow'); break;
       case 'furniture-lifted': out.add('furniture-lift'); break;
       // (a piece turned in the air makes no sound: Wes's call)
@@ -127,9 +130,13 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'actor-healed': case 'actor-pushed': case 'cast-cancelled': case 'cast-end': case 'effect-landed':
       case 'furniture-turned': case 'hit': case 'mana-restored': case 'plot-made': case 'plot-watered': case 'quick-set':
       case 'request-cleared': case 'rune-slot-unlocked': case 'story-beat': case 'talk': case 'use-cancelled': case 'use-start':
+      // spilling is heard as whatever spilled it (a monster falling, a tree, a plant pulled); a piece setting off for the mage as its catch
+      case 'dropped': case 'drop-pulled':
         break;
     }
   }
+  // a caught piece is paid out like any reward, but it has its own sound in place of the reward's chime
+  if (out.has('drop-collect')) out.delete('pickup');
   return [...out];
 }
 
@@ -279,6 +286,11 @@ export function titleSounds(ui: UiInput, change: MenuChange): void {
   menuStep(ui, change);
 }
 
+/** Pieces caught one after another sound a little higher each time, like a run of notes: steps a run lasts between catches, the rise a catch, the most it rises. */
+export const CATCH_RUN = 30, CATCH_RISE = 0.06, CATCH_TOP = 6;
+/** The playback rate of the n-th catch of a run (0 is the first). */
+export const catchRate = (n: number): number => 1 + CATCH_RISE * Math.min(n, CATCH_TOP);
+
 /** How far the music drops while a menu is open. */
 const MENU_DUCK = 0.45;
 
@@ -287,6 +299,9 @@ export class SoundDirector {
   private steps = 0;
   /** The last live step heard, so a hit pause (which holds every actor's clock still) does not repeat a sound. */
   private live = -1;
+  /** The run of catches: how many so far, and the step of the last. */
+  private run = 0;
+  private lastCatch = -Infinity;
 
   play(name: SoundName, rate = 1): void {
     const row = SOUNDS[name];
@@ -295,7 +310,12 @@ export class SoundDirector {
 
   /** After a step of the World: the sounds of its events, footsteps, and the right music. */
   afterStep(world: World, events: readonly GameEvent[]): void {
-    for (const name of soundsForEvents(events)) this.play(name);
+    for (const name of soundsForEvents(events)) {
+      if (name !== 'drop-collect') { this.play(name); continue; }
+      this.run = world.step - this.lastCatch <= CATCH_RUN ? this.run + 1 : 0;
+      this.lastCatch = world.step;
+      this.play(name, catchRate(this.run));
+    }
     if (footstepAt(world)) this.play(footstepSound(world), FOOTSTEP_RATES[this.steps++ % FOOTSTEP_RATES.length]);
     const live = liveSteps(world);
     if (live !== this.live) for (const name of ambientSounds(world)) this.play(name);

@@ -17,7 +17,7 @@ import { feetDist, marchOn } from './defense';
 import { landEffect } from './effects';
 import type { GameEvent } from './events';
 import { newHitFeel, noteHits, type HitFeelState } from './hitFeel';
-import { grant } from './progress';
+import { spill } from './drops';
 import { rand } from './rng';
 import { actorsHere, areaHere, stateHere, stateIn, type World } from './world';
 import { must } from '../must';
@@ -217,7 +217,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
     if (!a) continue;
     const row = monsterRow(a.row), b = must(s.brains[a.id], `the brain of ${a.id}`);
     if (h.died) {
-      for (const d of row.drops) if (rand(world.rng) < d.chance) grant(world, events, { items: [{ item: d.item, count: 1 }] });
+      for (const d of row.drops) if (rand(world.rng) < d.chance) spill(world, events, d.item, 1, a.x, a.y);
       continue;
     }
     b.kx = h.dx * MONSTER.shove[h.tier] * row.shove; b.ky = h.dy * MONSTER.shove[h.tier] * row.shove;

@@ -114,6 +114,8 @@ const plot1 = (w: World) => plotAt(w, 'hill', T1.tx, T1.ty);
   assert.equal(useHint(w), 'harvest');
   const had = countItem(w.bag, 'herb');
   events = play(w, 'interact');
+  assert.equal(countItem(w.bag, 'herb'), had, 'the crop pops out onto the ground first');
+  play(w, 'wait 90');
   const got = eventsOf(events, 'harvested');
   assert.equal(got.length, 1);
   assert.ok(must(got[0], 'got[0]').count >= must(cropRow('herb'), "cropRow('herb')").min && must(got[0], 'got[0]').count <= must(cropRow('herb'), "cropRow('herb')").max);

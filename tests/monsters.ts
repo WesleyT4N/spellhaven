@@ -242,8 +242,9 @@ function fireballLands(w: World): GameEvent[] {
   assert.deepEqual([hit.tier, hit.died, hit.pause], [3, true, HIT_FEEL.stop[3]]);
   assert.equal(w.monsters.feel.slow, HIT_FEEL.slowLast);
   assert.ok(!stateIn(w, 'town').actors.includes(foe));
-  const drops = eventsOf(events, 'granted').length;
-  assert.equal((w.bag.items.herb ?? 0) + (w.bag.items.thorn ?? 0), drops, 'what dropped is in the bag');
+  const drops = eventsOf(events, 'dropped');
+  assert.equal(w.drops.list.reduce((n, d) => n + d.count, 0), drops.length, 'what it dropped lies on the ground');
+  assert.ok(drops.every(e => e.x === foe.x && e.y === foe.y), 'where it fell');
   // slow motion: 3 live steps in every 10 until it runs out
   wait(w, HIT_FEEL.stop[3]);
   const live0 = liveSteps(w);
@@ -630,7 +631,7 @@ function fireballLands(w: World): GameEvent[] {
     d.w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: d.foe.x - 30, y: d.foe.y, vx: 4, vy: 0, left: 120, t: 0 });
     const out = wait(d.w, 30);
     assert.equal(eventsOf(out, 'actor-died').length, 1);
-    shells += eventsOf(out, 'granted').filter(e => e.reward.items?.some(i => i.item === 'shell')).length;
+    shells += eventsOf(out, 'dropped').filter(e => e.item === 'shell').length;
   }
   assert.ok(shells > 20 && shells < 40, `${shells} shells from 40 crabs`);
 }

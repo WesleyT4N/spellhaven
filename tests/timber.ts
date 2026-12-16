@@ -13,7 +13,11 @@ import { wardRow } from '../src/game/data/wards';
 import { eventsOf } from '../src/game/events';
 import { HIT_FEEL } from '../src/game/hitFeel';
 import { loadSave, saveText } from '../src/game/save';
-import { CUT_TIER, cutsIn, cuttable, felled, FELL_TIER, standsOn, TIMBER_AREAS } from '../src/game/timber';
+import { readFileSync } from 'node:fs';
+import { STEP_HZ } from '../src/game/clock';
+import { CRASH_FRAME, CRASH_X } from '../src/scenes/timberView';
+import { num, obj, parseObj } from './helpers/json';
+import { CUT_TIER, cutsIn, FALL_SPILL, FALL_STEPS, cuttable, felled, FELL_TIER, standsOn, TIMBER_AREAS } from '../src/game/timber';
 import { newWorld, type World } from '../src/game/world';
 import { must } from '../src/must';
 
@@ -78,6 +82,16 @@ for (const kind of ['oak', 'pine']) {
   assert.equal(must(fell[0], 'fell[0]').item, 'wood');
   assert.ok(must(fell[0], 'fell[0]').count >= row.min && must(fell[0], 'fell[0]').count <= row.max);
   assert.equal(must(fell[0], 'fell[0]').pause, HIT_FEEL.stop[FELL_TIER]);
+  // the wood pops out where the crown comes down, as it lands, and comes to him once he walks over
+  assert.equal(countItem(w.bag, 'wood'), 0);
+  const spilt = (): number => w.drops.list.filter(d => d.item === 'wood').reduce((n, d) => n + d.count, 0);
+  assert.equal(spilt(), must(fell[0], 'fell[0]').count);
+  const fall = obj(parseObj(readFileSync(`assets/props/trees/${kind}.json`, 'utf8')), 'fall');
+  assert.equal(FALL_STEPS, Math.round(CRASH_FRAME * STEP_HZ / num(fall, 'fps')), 'the wood waits for the crown to land in the fall clip');
+  assert.ok(FALL_SPILL > 24 && FALL_SPILL < CRASH_X, 'under the crown, clear of the stump');
+  assert.ok(w.drops.list.every(d => Math.sign(d.x - tree.x) === must(fell[0], 'fell[0]').away || Math.abs(d.x - tree.x) < 8), 'on the side it fell to');
+  play(w, `tp ${(tree.x + must(fell[0], 'fell[0]').away * FALL_SPILL) / TILE} ${(tree.y + 12) / TILE}; wait 120`);
+  assert.equal(spilt(), 0);
   assert.equal(countItem(w.bag, 'wood'), must(fell[0], 'fell[0]').count);
   assert.equal(w.bag.trip.wood, must(fell[0], 'fell[0]').count, 'it counts as gathered on this trip');
   assert.ok(felled(w, 'forest', tree));
@@ -104,6 +118,7 @@ for (const kind of ['oak', 'pine']) {
   const had = countItem(w.bag, 'wood');
   events = play(w, `calm; ${beside(tree)}; mana 99; ${gale}`);
   assert.equal(eventsOf(events, 'tree-felled').filter(e => e.prop === tree.id).length, 1);
+  play(w, 'pickup');
   assert.ok(countItem(w.bag, 'wood') >= had + row.min);
 }
 
