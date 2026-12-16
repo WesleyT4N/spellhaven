@@ -23,6 +23,7 @@
   "footstep-forest": { "file": "audio/sfx/footstep-forest.mp3", "volume": 0.25 },
   "interact": { "file": "audio/sfx/interact.mp3", "volume": 0.6 },
   "area-change": { "file": "audio/sfx/area-change.mp3", "volume": 0.6 },
+  "iris-close": { "file": "audio/sfx/iris-close.mp3", "volume": 0.45 },
   "rune-select": { "file": "audio/sfx/rune-select.mp3", "volume": 0.5 },
   "coin": { "file": "audio/sfx/coin.mp3", "volume": 0.7 },
   "pickup": { "file": "audio/sfx/pickup.mp3", "volume": 0.7 },

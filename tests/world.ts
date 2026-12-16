@@ -10,7 +10,9 @@ import { VILLAGERS } from '../src/game/data/villagers';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { grant, unlocked } from '../src/game/progress';
-import { actorsHere, newWorld, stepWorld, WORLD_VERSION } from '../src/game/world';
+import { liveSteps } from '../src/game/hitFeel';
+import { loadSave, saveText } from '../src/game/save';
+import { actorsHere, CROSS_STEPS, newWorld, stepWorld, WORLD_VERSION } from '../src/game/world';
 import { NO_UI, type UiInput } from '../src/scenes/controls';
 import { OverlayStack, type Overlay } from '../src/scenes/overlays/overlay';
 
@@ -41,12 +43,29 @@ AREAS['test-a'] = a; AREAS['test-b'] = b;
 try {
   w = newWorld();
   w.mage.area = 'test-a'; w.mage.x = 300; w.mage.y = 100;
-  let events = play(w, 'face e; rune 1; cast; wait 36; walk e 60');
+  // stepping onto the exit starts the crossing: the world stands still for CROSS_STEPS steps, and only then is he through
+  let events = play(w, 'face e; rune 1; cast; wait 36');
+  while (w.crossing === 0) events = stepWorld(w, { ...IDLE, x: 1 });
+  assert.deepEqual(eventsOf(events, 'area-leaving'), [{ type: 'area-leaving', from: 'test-a', to: 'test-b', x: w.mage.x, y: w.mage.y }]);
+  assert.equal(w.crossing, CROSS_STEPS);
+  {
+    const held = JSON.stringify({ mage: w.mage, areas: w.areas, time: w.time, spells: w.spells }), live = liveSteps(w);
+    for (let i = 1; i < CROSS_STEPS; i++) assert.deepEqual(stepWorld(w, { ...IDLE, x: -1, cast: true, interact: true }), []);
+    assert.equal(JSON.stringify({ mage: w.mage, areas: w.areas, time: w.time, spells: w.spells }), held, 'nothing moves on the way through, whatever is pressed');
+    assert.equal(liveSteps(w), live, 'the steps of a crossing are frozen ones');
+    // a save made on the way through arrives just the same
+    const copy = loadSave(saveText(w))!;
+    assert.deepEqual(stepWorld(copy, { ...IDLE }), [{ type: 'area-changed', from: 'test-a', to: 'test-b' }]);
+    assert.deepEqual([copy.mage.area, copy.crossing], ['test-b', 0]);
+  }
+  events = stepWorld(w, { ...IDLE });
   assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'test-a', to: 'test-b' }]);
+  assert.equal(w.crossing, 0);
+  play(w, 'walk e 10');
   assert.equal(w.mage.area, 'test-b');
   assert.equal(w.spells.shots.length, 0);
   assert.ok(w.mage.x >= 48 && w.mage.y === 120 && w.mage.dir === 'east');
-  events = play(w, 'walk w 60');
+  events = play(w, 'walk w 90');
   assert.equal(w.mage.area, 'test-a');
   assert.ok(asciiMap(w).includes('@') && asciiMap(w).includes('>'));
 } finally {

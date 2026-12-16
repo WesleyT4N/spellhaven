@@ -330,6 +330,11 @@ export class HdView {
   /** Where a point of the flat world lands on the screen, in game pixels: for text written over the world. */
   at = (x: number, y: number): { x: number; y: number } => { const p = this.stage.project(x, y + FRONT_LIFT, FRONT_LIFT); return { x: p.x * this.zoom, y: p.y * this.zoom }; };
 
+  /** Where a point `h` pixels above a spot of the map lands on the screen, in game pixels. */
+  spot = (x: number, y: number, h: number): { x: number; y: number } => { const p = this.stage.project(x, y, h); return { x: p.x * this.zoom, y: p.y * this.zoom }; };
+  /** How much bigger than the flat game this frame is drawn (more than 1 inside a room). */
+  get scale(): number { return this.zoom; }
+
   /** Finish the frame: the air's dust or fireflies, the look for the hour, and the stage draws. */
   end(minutes: number, cam: { x: number; y: number }): void {
     const st = this.stage, night = this.indoors ? 0 : nightOf(minutes), day = this.indoors ? 0.5 : 1 - night, t = this.time;

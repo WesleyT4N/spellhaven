@@ -132,7 +132,7 @@ assert.ok(canStand(hill, TOWER_DOOR.x, TOWER_DOOR.y, WALKER_FEET) && propAt(hill
 // walking west along the lane leads up the hill, the door there can be used, and the path leads back
 {
   const w = newWorld(3);
-  let events = play(w, 'tp 3 9; walk w 80');
+  let events = play(w, 'tp 3 9; walk w 100');
   assert.deepEqual(eventsOf(events, 'area-changed'), [{ type: 'area-changed', from: 'town', to: 'hill' }]);
   assert.ok(w.mage.area === 'hill' && w.mage.dir === 'west' && exitAt(hill, w.mage.x, w.mage.y) === null);
   assert.equal(w.areas.hill.actors.length, 0, 'nobody lives or spawns on the hill');
