@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-prod
+dist-onefile
 dist-editor
 .DS_Store
 __pycache__/

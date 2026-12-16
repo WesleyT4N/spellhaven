@@ -21,10 +21,10 @@
 //
 // A headless browser draws without a graphics card, so the times are for comparing one build with another on the
 // same machine, not for what a player's device will show.
-import { existsSync, statSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { chromium, type CDPSession, type Page } from 'playwright';
+import { serveBuild } from './serve';
 
 interface Profile { name: string; width: number; height: number; dpr: number; slow: number }
 const PROFILES: Profile[] = [
@@ -156,7 +156,11 @@ if (!existsSync(file)) throw new Error(`${file} is missing: run "npm run build" 
 
 const f1 = (x: number): string => x.toFixed(x < 10 ? 2 : 1);
 const results: Result[] = [], loads: Array<{ profile: string; loadMs: number; bytes: number }> = [];
-const bytes = statSync(file).size;
+// the page and every file beside it that it loads (artifact.html, written beside it by the build, is not)
+const sizes = (dir: string): number => readdirSync(dir, { withFileTypes: true })
+  .reduce((n, e) => n + (e.isDirectory() ? sizes(join(dir, e.name)) : e.name === 'artifact.html' && dir === dirname(file) ? 0 : statSync(join(dir, e.name)).size), 0);
+const bytes = basename(file) === 'index.html' ? sizes(dirname(file)) : statSync(file).size;
+const served = await serveBuild(file);
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 try {
   for (const profile of PROFILES.filter(p => !onlyProfile || p.name === onlyProfile)) {
@@ -174,7 +178,7 @@ try {
     if (profile.slow > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: profile.slow });
     // opening the page: from the start of the load to the first frame the game could draw
     await cdp.send('Profiler.start');
-    await page.goto(pathToFileURL(file).href);
+    await page.goto(served.url);
     await page.waitForFunction(() => 'spellhaven' in window, undefined, { timeout: 60000 });
     const loadMs = await page.evaluate(() => performance.now());
     const boot = (await cdp.send('Profiler.stop')).profile;
@@ -184,7 +188,7 @@ try {
     for (const n of boot.nodes) { const f = n.callFrame.functionName || '(anonymous)'; if (f !== '(idle)' && f !== '(root)') bootBy.set(f, (bootBy.get(f) ?? 0) + (bself.get(n.id) ?? 0)); }
     loads.push({ profile: profile.name, loadMs, bytes });
     console.log(`\n== ${profile.name}: ${profile.width}x${profile.height} at ${profile.dpr}x, processor slowed ${profile.slow}x ==`);
-    console.log(`page: ${(bytes / 1024 / 1024).toFixed(2)} MB`);
+    console.log(`page and its files: ${(bytes / 1024 / 1024).toFixed(2)} MB`);
     console.log(`page open to first frame: ${loadMs.toFixed(0)} ms. Where the time went: ${[...bootBy].sort((x, y) => y[1] - x[1]).slice(0, top).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')}`);
     console.log('scene              frame ms mean/p95   +paint mean/p95   calls img/rect/text   alloc KB/frame  GC/s   late');
     for (const scene of SCENES.filter(s => !only || s.name.startsWith(only))) {
@@ -200,5 +204,6 @@ try {
   }
 } finally {
   await browser.close();
+  await served.close();
 }
 if (json) { writeFileSync(json, JSON.stringify({ loads, results }, null, 1)); console.log(`\nsaved ${json}`); }
