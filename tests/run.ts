@@ -11,6 +11,7 @@ import { readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { must } from '../src/must';
 
 /** The tests that need a built page and a browser: `npm run test:e2e` runs those. */
 const BROWSER = ['e2e', 'labBrowser', 'editorBrowser'];
@@ -44,7 +45,7 @@ let next = 0, shown = 0;
 /** Prints the finished tests in name order, each as soon as all before it are done. */
 function show(): void {
   for (; shown < names.length && results[shown]; shown++) {
-    const r = results[shown];
+    const r = must(results[shown], 'results[shown]');
     process.stdout.write(r.out.endsWith('\n') || !r.out ? r.out : `${r.out}\n`);
     if (r.code !== 0) console.log(`FAILED ${r.name} (exit code ${r.code})`);
   }
@@ -52,7 +53,7 @@ function show(): void {
 async function worker(): Promise<void> {
   while (next < names.length) {
     const i = next++;
-    results[i] = await run(names[i]);
+    results[i] = await run(must(names[i], 'names[i]'));
     show();
   }
 }

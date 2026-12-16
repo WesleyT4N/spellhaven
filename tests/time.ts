@@ -15,8 +15,10 @@ import {
   clockText, closesWeek, DAY_END, DAY_SECONDS, DAY_START, dayOfWeek, daysToDefense, isDefenseDay, LATE_WAKE, nearBed, phaseOf,
   nightNumber, STEPS_PER_MINUTE, weekOf,
 } from '../src/game/time';
-import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { newWorld, stepWorld, WORLD_VERSION, type World, stateIn } from '../src/game/world';
 import { skyColour } from '../src/scenes/day';
+import { must } from '../src/must';
+import { obj, parseObj, type Obj } from './helpers/json';
 
 /** A script that walks the mage to the tower door, the stand-in bed. */
 const TO_BED = 'area tower; tp 6.3 5.9; face e';
@@ -81,12 +83,12 @@ assert.equal(w.time.day, 4);
 
 // waking with someone standing on his spot: he wakes beside them, not inside them
 w = newWorld(1);
-const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
-w.areas.town.actors.splice(w.areas.town.actors.indexOf(maren), 1);
-w.areas.tower.actors.push(maren);
+const maren = must(stateIn(w, 'town').actors.find(a => a.id === 'maren'), "stateIn(w, 'town').actors.find(a => a.id === 'maren')");
+stateIn(w, 'town').actors.splice(stateIn(w, 'town').actors.indexOf(maren), 1);
+stateIn(w, 'tower').actors.push(maren);
 maren.x = tower.start.x; maren.y = tower.start.y;
 play(w, `${TO_BED}; sleep`);
-assert.ok(canStand(tower, w.mage.x, w.mage.y, w.mage.feet, w.areas.tower.actors, w.mage));
+assert.ok(canStand(tower, w.mage.x, w.mage.y, w.mage.feet, stateIn(w, 'tower').actors, w.mage));
 assert.ok(Math.hypot(w.mage.x - tower.start.x, w.mage.y - tower.start.y) <= 32);
 
 // the week: seven days. A defense night comes every third day: day 4 first, then day 7, which closes the week
@@ -115,7 +117,7 @@ assert.throws(() => play(newWorld(), 'clock noon'), /expected a time/);
 w = newWorld(3);
 play(w, 'walk e 40; rune 1; cast; wait 37; walk s 5; rune 1; cast; wait 10');
 assert.ok(w.spells.shots.length === 1 && w.mage.state === 'cast' && w.time.tick > 0);
-let loaded = loadSave(saveText(w))!;
+let loaded = must(loadSave(saveText(w)), 'loadSave(saveText(w))');
 assert.deepEqual(loaded, w);
 const rest = `wait 40; walk nw 90; rune 3; cast; wait 50; ${TO_BED}; sleep; walk e 30`;
 assert.deepEqual(play(loaded, rest), play(w, rest));
@@ -126,29 +128,29 @@ assert.equal(loaded.time.day, 2);
 const text = saveText(newWorld(2));
 for (const bad of ['', 'not json', 'null', '[]', '{}', '{"game":"spellhaven"}', '{"game":"other","version":2,"world":{}}',
   text.replace('"game":"spellhaven"', '"game":"chess"'), text.slice(0, text.length / 2)]) assert.equal(loadSave(bad), null, bad.slice(0, 40));
-const edit = (change: (save: { version: number; world: Record<string, any> }) => void): World | null => {
-  const save = JSON.parse(text);
+const edit = (change: (save: Obj) => void): World | null => {
+  const save = parseObj(text);
   change(save);
   return loadSave(JSON.stringify(save));
 };
-assert.equal(edit(s => { s.version = s.world.version = WORLD_VERSION + 1; }), null, 'a save from a newer build');
-assert.equal(edit(s => { s.version = 0; s.world.version = 0; }), null, 'a version with no way up');
-assert.equal(edit(s => { s.world.mage.area = 'the-moon'; }), null, 'an area this build does not have');
-assert.equal(edit(s => { s.world.mage.x = null; }), null);
-assert.equal(edit(s => { delete s.world.areas.town; s.world.areas.town = 3; }), null);
+assert.equal(edit(s => { s.version = obj(s, 'world').version = WORLD_VERSION + 1; }), null, 'a save from a newer build');
+assert.equal(edit(s => { s.version = 0; obj(s, 'world').version = 0; }), null, 'a version with no way up');
+assert.equal(edit(s => { obj(s, 'world.mage').area = 'the-moon'; }), null, 'an area this build does not have');
+assert.equal(edit(s => { obj(s, 'world.mage').x = null; }), null);
+assert.equal(edit(s => { const areas = obj(s, 'world.areas'); delete areas.town; areas.town = 3; }), null);
 
 // saving began at version 6: a World from before it has no way up and is dropped
-assert.equal(edit(s => { s.version = s.world.version = 5; }), null, 'a save from before saving began');
+assert.equal(edit(s => { s.version = obj(s, 'world').version = 5; }), null, 'a save from before saving began');
 // a version 6 save (before the hotbar) is brought up: the mage is handed his staff, on the hotbar and in his hand
 {
-  const old = edit(s => { s.version = s.world.version = 6; s.world.bag = { items: { herb: 2 }, trip: {} }; })!;
+  const old = must(edit(s => { const world = obj(s, 'world'); s.version = world.version = 6; world.bag = { items: { herb: 2 }, trip: {} }; }), 'the version 6 save');
   assert.equal(old.version, WORLD_VERSION);
   assert.deepEqual(old.bag.items, { herb: 2, staff: 1 });
   assert.deepEqual([old.bag.bar[0], old.bag.held, old.bag.bar.length], ['staff', 0, 6]);
 }
 
 // a save from before a system or a field existed is given the new game's value for it, and nothing else changes
-loaded = edit(s => { delete s.world.tower; delete s.world.progress.unlocks; s.world.progress.gold = 9; s.world.time.day = 5; })!;
+loaded = must(edit(s => { const world = obj(s, 'world'), progress = obj(world, 'progress'); delete world.tower; delete progress.unlocks; progress.gold = 9; obj(world, 'time').day = 5; }), 'the save with fields taken out');
 assert.deepEqual(loaded.tower, newWorld().tower);
 assert.deepEqual([loaded.progress.unlocks, loaded.progress.gold, loaded.time.day], [['rune-slot-2'], 9, 5]);
 

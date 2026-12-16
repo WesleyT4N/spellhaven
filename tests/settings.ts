@@ -5,6 +5,7 @@ import { setView, view, H } from '../src/engine/gfx';
 import { NO_UI } from '../src/scenes/controls';
 import { OptionsOverlay, optionsLayout, optionsMove } from '../src/scenes/overlays/options';
 import { ACTIONS, FIXED_KEYS, actionOf, defaultKeys, hintFor, keyLabel, keysFor, parseSettings, SLOT_KEYS, slotKeyFree, rebind, reloadSettings, resetKeys, setVolume, settings, walkHint } from '../src/scenes/settings';
+import { must } from '../src/must';
 
 const unique = (): void => {
   const all = ACTIONS.flatMap(a => [...keysFor(a.id)]);
@@ -69,8 +70,8 @@ for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
     for (const it of items) assert.ok(it.rect.x >= box.x && it.rect.y >= box.y && it.rect.x + it.rect.w <= box.x + box.w && it.rect.y + it.rect.h <= box.y + box.h);
     const seen = new Set([0]), todo = [0];
     while (todo.length) {
-      const i = todo.pop()!;
-      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const j = optionsMove(items, i, dx, dy); if (!seen.has(j)) { seen.add(j); todo.push(j); } }
+      const i = must(todo.pop(), 'todo.pop()');
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) { const j = optionsMove(items, i, dx, dy); if (!seen.has(j)) { seen.add(j); todo.push(j); } }
     }
     assert.equal(seen.size, items.length, 'every item is reachable');
     assert.equal(items.filter(i => i.kind === 'key').length, keys ? ACTIONS.length : 0);

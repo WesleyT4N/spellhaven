@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { canStand, TILE, type Prop } from '../src/game/area';
-import { AREAS } from '../src/game/areas';
+import { AREAS, areaOf } from '../src/game/areas';
 import { forest } from '../src/game/areas/forest';
 import { countItem } from '../src/game/bag';
 import { itemRow } from '../src/game/data/items';
@@ -15,6 +15,7 @@ import { HIT_FEEL } from '../src/game/hitFeel';
 import { loadSave, saveText } from '../src/game/save';
 import { CUT_TIER, cutsIn, cuttable, felled, FELL_TIER, standsOn, TIMBER_AREAS } from '../src/game/timber';
 import { newWorld, type World } from '../src/game/world';
+import { must } from '../src/must';
 
 // ---- the tables hang together
 for (const t of TREES) {
@@ -29,12 +30,12 @@ for (const a of Object.values(AREAS)) for (const p of a.props) if (p.tree) {
 }
 assert.deepEqual(TIMBER_AREAS, ['forest']);
 assert.ok(forest.props.filter(p => p.tree).length > 100, 'the forest is full of trees to cut');
-assert.equal(wardRow('barrier')!.cost.find(c => c.item === 'wood')?.count, 2, 'the root barrier is built of wood');
+assert.equal(must(wardRow('barrier'), "wardRow('barrier')").cost.find(c => c.item === 'wood')?.count, 2, 'the root barrier is built of wood');
 
 // decided: the plain wind spell takes three casts, the same rune twice takes one; every spell with wind in it cuts
-const cutOf = (runes: string[]): number => spellFor(runes)!.effects.reduce((n, e) => n + (e.cut ?? 0), 0);
+const cutOf = (runes: string[]): number => must(spellFor(runes), 'spellFor(runes)').effects.reduce((n, e) => n + (e.cut ?? 0), 0);
 assert.equal(cutOf(['wind']), 1);
-assert.equal(cutOf(['wind', 'wind']), TREES[0].toughness);
+assert.equal(cutOf(['wind', 'wind']), must(TREES[0], 'TREES[0]').toughness);
 for (const t of TREES) assert.equal(t.toughness, 3);
 for (const s of SPELLS) assert.equal(cutOf(s.runes) > 0, s.runes.includes('wind'), `${s.id}: wind cuts, nothing else does`);
 
@@ -44,7 +45,7 @@ const lone = (a: typeof forest, kind: string): Prop => {
   const p = a.props.find(t => t.tree === kind && canStand(a, t.x - 26, t.y, feet)
     && a.props.every(o => o === t || !o.tree || Math.hypot(o.x - (t.x + 8), o.y - t.y) > 60));
   assert.ok(p, `a lone ${kind} in ${a.id}`);
-  return p!;
+  return must(p, 'p');
 };
 const WIND = 4;
 const gust = `rune ${WIND}; cast; wait 60`, gale = `rune ${WIND}; rune ${WIND}; cast; wait 60`;
@@ -64,7 +65,7 @@ for (const kind of ['oak', 'pine']) {
   let events = play(w, gust);
   let cut = eventsOf(events, 'tree-cut').filter(e => e.prop === tree.id);
   assert.deepEqual(cut.map(e => [e.cuts, e.of, e.away, e.tree]), [[1, 3, 1, kind]], 'it leans away from him');
-  assert.equal(cut[0].pause, HIT_FEEL.stop[CUT_TIER]);
+  assert.equal(must(cut[0], 'cut[0]').pause, HIT_FEEL.stop[CUT_TIER]);
   play(w, gust);
   assert.equal(cutsIn(w, 'forest', tree), 2);
   assert.ok(!felled(w, 'forest', tree));
@@ -74,11 +75,11 @@ for (const kind of ['oak', 'pine']) {
   events = play(w, gust);
   const fell = eventsOf(events, 'tree-felled').filter(e => e.prop === tree.id);
   assert.equal(fell.length, 1);
-  assert.equal(fell[0].item, 'wood');
-  assert.ok(fell[0].count >= row.min && fell[0].count <= row.max);
-  assert.equal(fell[0].pause, HIT_FEEL.stop[FELL_TIER]);
-  assert.equal(countItem(w.bag, 'wood'), fell[0].count);
-  assert.equal(w.bag.trip.wood, fell[0].count, 'it counts as gathered on this trip');
+  assert.equal(must(fell[0], 'fell[0]').item, 'wood');
+  assert.ok(must(fell[0], 'fell[0]').count >= row.min && must(fell[0], 'fell[0]').count <= row.max);
+  assert.equal(must(fell[0], 'fell[0]').pause, HIT_FEEL.stop[FELL_TIER]);
+  assert.equal(countItem(w.bag, 'wood'), must(fell[0], 'fell[0]').count);
+  assert.equal(w.bag.trip.wood, must(fell[0], 'fell[0]').count, 'it counts as gathered on this trip');
   assert.ok(felled(w, 'forest', tree));
   assert.equal(cutsIn(w, 'forest', tree), 0);
   assert.equal(standsOn(w, 'forest', tree), w.time.day + row.regrowDays);
@@ -90,7 +91,7 @@ for (const kind of ['oak', 'pine']) {
   assert.ok(!canStand(forest, tree.x, tree.y, feet));
 
   // it survives a save, and stands again, whole, after its days
-  const back = loadSave(saveText(w))!;
+  const back = must(loadSave(saveText(w)), 'loadSave(saveText(w))');
   assert.ok(felled(back, 'forest', tree));
   play(w, `day ${row.regrowDays - 1}; wait 1`);
   assert.ok(felled(w, 'forest', tree));
@@ -109,7 +110,7 @@ for (const kind of ['oak', 'pine']) {
 {
   // from the east it falls west
   const tree = lone(forest, 'oak'), w = newWorld(3);
-  const east = forest.props.find(t => t.tree && canStand(forest, t.x + 26, t.y, feet))!;
+  const east = must(forest.props.find(t => t.tree && canStand(forest, t.x + 26, t.y, feet)), 'forest.props.find(t => t.tree && canStand(forest, t.x + 2...');
   play(w, `calm; xp 30; wait 1; area forest; mana 99; tp ${(east.x + 26) / TILE} ${east.y / TILE}; face w; ${gust}`);
   assert.equal(eventsOf(play(w, gust), 'tree-cut').find(e => e.prop === east.id)?.away ?? -1, -1);
   assert.ok(tree);
@@ -117,8 +118,8 @@ for (const kind of ['oak', 'pine']) {
 
 // ---- the trees of the town and the hill stand whatever the wind does
 for (const id of ['town', 'hill']) {
-  const a = AREAS[id];
-  const tree = a.props.find(t => t.tree && canStand(a, t.x - 26, t.y, feet))!;
+  const a = areaOf(id);
+  const tree = must(a.props.find(t => t.tree && canStand(a, t.x - 26, t.y, feet)), 'a.props.find(t => t.tree && canStand(a, t.x - 26, t.y, fe...');
   assert.ok(tree, `${id} has a tree to try`);
   const w = fresh(id, tree);
   const events = play(w, `${gale}; mana 99; ${gust}`);

@@ -7,7 +7,7 @@ import { BREWING, brewLeft, brewProgress, canBrew } from '../src/game/alchemy';
 import { TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
 import { BENCH, FIREPLACE, ROOM, WINDOWS, tower } from '../src/game/areas/tower';
-import { faced, faces, type Face } from '../src/game/area';
+import { faced, faces } from '../src/game/area';
 import { readFileSync } from 'node:fs';
 import { hill } from '../src/game/areas/hill';
 import { countItem } from '../src/game/bag';
@@ -28,9 +28,13 @@ import { BenchOverlay } from '../src/scenes/overlays/bench';
 import { BagOverlay, bagStacks } from '../src/scenes/overlays/bag';
 import { StoreOverlay } from '../src/scenes/overlays/store';
 import type { Act } from '../src/game/intent';
+import { must } from '../src/must';
+import { jsonCopy } from './helpers/json';
 
 const AT_STALL = 'calm; tp 28.8 12.1; face n', AT_BENCH = 'area tower; tp 1.94 5; face n';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
+/** What is on the bench (read through a call, so an earlier check that it was empty does not narrow it). */
+const brewOf = (w: World): NonNullable<World['tower']['brew']> => must(w.tower.brew, 'a brew on the bench');
 const fresh = (script: string): World => { const w = newWorld(3); play(w, script); return w; };
 
 // ---- the tables hang together
@@ -38,11 +42,11 @@ for (const r of RECIPES) {
   assert.ok(itemRow(r.makes)?.use, `${r.id} makes something to drink`);
   for (const i of r.ingredients) assert.ok(itemRow(i.item), `${r.id} needs a real item`);
   // every recipe needs something the store sells and something gathered, so both halves of the loop matter
-  assert.ok(r.ingredients.some(i => itemRow(i.item)!.buy !== null) && r.ingredients.some(i => itemRow(i.item)!.buy === null));
+  assert.ok(r.ingredients.some(i => must(itemRow(i.item), 'itemRow(i.item)').buy !== null) && r.ingredients.some(i => must(itemRow(i.item), 'itemRow(i.item)').buy === null));
 }
 for (const i of ITEMS) if (i.buy !== null) assert.ok(i.sell < i.buy, `${i.id} cannot be sold back for a profit`);
 assert.equal(REPAIRS.length, 1);
-assert.equal(REPAIRS[0].unlock, BREWING);
+assert.equal(must(REPAIRS[0], 'REPAIRS[0]').unlock, BREWING);
 assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).length >= 2, 'the store sells food and a couple of ingredients');
 
 // ---- the store
@@ -91,7 +95,7 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   play(w, 'give herb 4; give honey 2; give shroom 2; give salt 1');
   const t0 = gameMinutes(w);
   const started = eventsOf(play(w, 'brew healing'), 'brew-started');
-  assert.equal(started[0].readyAt, t0 + 180);
+  assert.equal(must(started[0], 'started[0]').readyAt, t0 + 180);
   assert.deepEqual([countItem(w.bag, 'herb'), countItem(w.bag, 'honey')], [2, 1]);
   assert.equal(brewLeft(w), 180);
   // one brew at a time, and nothing to take until it is done
@@ -105,7 +109,7 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   assert.equal(eventsOf(play(w, 'day 1; set time.minutes 400; wait 5'), 'brew-ready').length, 0);
   assert.equal(brewLeft(w), 0);
   // a brew survives a save: the World is plain data
-  const copy: World = JSON.parse(JSON.stringify(w));
+  const copy = jsonCopy(w);
   assert.deepEqual(copy.tower, w.tower);
   // pressing interact at the bench takes the potion
   const got = play(w, 'interact');
@@ -115,7 +119,7 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   assert.equal(eventsOf(play(w, 'interact'), 'brew-collected').length, 0);
   // a brew started at 11 PM runs over midnight: at 1 AM it has an hour left
   play(w, 'set time.minutes 1380; brew mana; day 1; set time.minutes 60; wait 1');
-  assert.ok(!w.tower.brew!.ready);
+  assert.ok(!brewOf(w).ready);
   assert.equal(brewLeft(w), 60);
   play(w, 'pass 60; collect');
   assert.equal(countItem(w.bag, 'potion-blue'), 1);
@@ -129,7 +133,7 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   assert.equal(countItem(w.bag, 'bread'), 2);
   w.mage.hp = 30; w.mage.mana = 10;
   let ev = play(w, 'use bread');
-  assert.equal(eventsOf(ev, 'use-start')[0].steps, USE_STEPS);
+  assert.equal(must(eventsOf(ev, 'use-start')[0], "eventsOf(ev, 'use-start')[0]").steps, USE_STEPS);
   assert.equal(w.mage.state, 'use');
   assert.equal(countItem(w.bag, 'bread'), 2, 'the bread is not gone until he has eaten it');
   assert.deepEqual(refusals(play(w, 'use bread')), ['use:busy']);
@@ -190,23 +194,23 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
 {
   const w = fresh('calm; mana 5; wait 1200');
   assert.equal(w.mage.mana, 5 + 1200 / MANA_REGEN_STEPS);
-  const blue = itemRow('potion-blue')!.use![0].mana!;
+  const blue = must(must(must(must(itemRow('potion-blue'), "itemRow('potion-blue')").use, "itemRow('potion-blue').use")[0], "itemRow('potion-blue').use[0]").mana, "itemRow('potion-blue').use[0].mana");
   assert.ok(blue * MANA_REGEN_STEPS >= 20 * STEP_HZ, 'a mana potion is still worth carrying');
 }
 
 // ---- the tower room's furniture: everything stands on the square floor, the fireplace is in the middle of the
 // back wall with a window either side, and the fire has its own looping sheet
 {
-  const prop = (id: string) => tower.props.find(p => p.id === id)!;
+  const prop = (id: string) => must(tower.props.find(p => p.id === id), 'tower.props.find(p => p.id === id)');
   for (const id of ['fireplace', 'rug', 'armchair', 'bench', 'shelf', 'bed', 'tea-table', 'plant', 'mat']) assert.ok(prop(id), `the room has its ${id}`);
   for (const p of tower.props.filter(p => p.solid && !p.id.startsWith('edge-'))) {
-    assert.ok(p.x - p.solid!.halfW >= ROOM.x0 && p.x + p.solid!.halfW <= ROOM.x1 && p.y >= ROOM.y0 && p.y <= ROOM.y1, `${p.id} stands on the floor`);
+    assert.ok(p.x - must(p.solid, 'p.solid').halfW >= ROOM.x0 && p.x + must(p.solid, 'p.solid').halfW <= ROOM.x1 && p.y >= ROOM.y0 && p.y <= ROOM.y1, `${p.id} stands on the floor`);
   }
   assert.deepEqual([prop('fireplace').x, prop('fireplace').y], [FIREPLACE.x, FIREPLACE.y]);
   assert.deepEqual([prop('bench').x, prop('bench').y], [BENCH.x, BENCH.y]);
   assert.equal(FIREPLACE.x, (ROOM.x0 + ROOM.x1) / 2);
   assert.equal(WINDOWS.length, 2);
-  assert.equal(WINDOWS[0].x + 32 + WINDOWS[1].x, ROOM.x0 + ROOM.x1, 'the windows mirror each other across the fireplace');
+  assert.equal(must(WINDOWS[0], 'WINDOWS[0]').x + 32 + must(WINDOWS[1], 'WINDOWS[1]').x, ROOM.x0 + ROOM.x1, 'the windows mirror each other across the fireplace');
   assert.ok(EFFECTS['hearth-fire'].loop && EFFECTS['hearth-fire'].frames >= 8, 'the fire is an animation of its own');
 }
 
@@ -214,7 +218,7 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
 // base point inside it, and blocked ground; turning keeps the spot, and turning back gives the south view again
 {
   const size = (path: string): number[] => { const b = readFileSync(new URL(`../assets/${path}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
-  const furniture = ['rug', 'armchair', 'bench', 'shelf', 'bed', 'tea-table', 'plant', 'mat'].map(id => tower.props.find(p => p.id === id)!);
+  const furniture = ['rug', 'armchair', 'bench', 'shelf', 'bed', 'tea-table', 'plant', 'mat'].map(id => must(tower.props.find(p => p.id === id), 'tower.props.find(p => p.id === id)'));
   for (const p of furniture) {
     assert.deepEqual(faces(p), ['s', 'e', 'n', 'w'], `${p.id} faces four ways`);
     const sprites = new Set<string>();
@@ -234,10 +238,10 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
     }
     assert.equal(sprites.size, 4, `${p.id} has a picture of its own for each facing`);
   }
-  const fire = tower.props.find(p => p.id === 'fireplace')!;
+  const fire = must(tower.props.find(p => p.id === 'fireplace'), "tower.props.find(p => p.id === 'fireplace')");
   assert.deepEqual(faces(fire), ['s'], 'the fireplace is built into the wall and does not turn');
-  assert.equal(faced(fire, 'e' as Face), fire, 'a facing with no art gives the prop back');
-  const side = faced(tower.props.find(p => p.id === 'bed')!, 'e').solid!, long = tower.props.find(p => p.id === 'bed')!.solid!;
+  assert.equal(faced(fire, 'e'), fire, 'a facing with no art gives the prop back');
+  const side = must(faced(must(tower.props.find(p => p.id === 'bed'), "tower.props.find(p => p.id === 'bed')"), 'e').solid, "faced(tower.props.find(p => p.id === 'bed'), 'e').solid"), long = must(must(tower.props.find(p => p.id === 'bed'), "tower.props.find(p => p.id === 'bed')").solid, "tower.props.find(p => p.id === 'bed').solid");
   assert.ok(side.halfW > long.halfW && side.up < long.up, 'a bed turned sideways blocks a wide, shallow strip');
 }
 
@@ -260,7 +264,7 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
 {
   assert.equal(AREAS.tower, tower);
   assert.ok(tower.props.some(p => p.use === 'bench') && tower.props.some(p => p.use === 'bed'));
-  const door = hill.exits.find(e => e.to === 'tower')!, out = tower.exits.find(e => e.to === 'hill')!;
+  const door = must(hill.exits.find(e => e.to === 'tower'), "hill.exits.find(e => e.to === 'tower')"), out = must(tower.exits.find(e => e.to === 'hill'), "tower.exits.find(e => e.to === 'hill')");
   const w = fresh(`calm; area hill; tp ${door.x0 / TILE + 0.28} ${door.y1 / TILE + 0.5}; walk n 60`);
   assert.equal(w.mage.area, 'tower');
   play(w, 'walk s 90');
@@ -278,7 +282,7 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   let asked: unknown = null;
   const store = new StoreOverlay(w, a => { asked = a; });
   store.update({ ...NO_UI, confirm: true });
-  assert.deepEqual(asked, { kind: 'buy', item: stock()[0].id });
+  assert.deepEqual(asked, { kind: 'buy', item: must(stock()[0], 'stock()[0]').id });
   assert.equal(store.update({ ...NO_UI, cancel: true }), 'close');
 
   const t = fresh(`${AT_BENCH}; gold 40; give herb 3; give shroom 2`);
@@ -322,7 +326,7 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   const asked: Act[] = [];
   const bag = new BagOverlay(w, a => { asked.push(a); });
   const mid = (r: { x: number; y: number; w: number; h: number }): { x: number; y: number } => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-  const packSlot = (id: string): { x: number; y: number } => mid((bag as any).slot(bagStacks(w).findIndex(s => s.row.id === id)));
+  const packSlot = (id: string): { x: number; y: number } => mid(bag.slot(bagStacks(w).findIndex(s => s.row.id === id)));
   const drag = (from: { x: number; y: number }, to: { x: number; y: number }): void => {
     bag.update({ ...NO_UI, tap: from, point: from });
     bag.update({ ...NO_UI, point: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 } });
@@ -350,11 +354,11 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   const at = packSlot('potion-blue');
   bag.update({ ...NO_UI, tap: at, point: at });
   bag.update({ ...NO_UI, drop: at });
-  assert.deepEqual([last(), bagStacks(w)[bag.selected].row.id], [undefined, 'potion-blue']);
+  assert.deepEqual([last(), must(bagStacks(w)[bag.selected], 'bagStacks(w)[bag.selected]').row.id], [undefined, 'potion-blue']);
   bag.update({ ...NO_UI, tap: mid(bag.barSlot(4)) });
   assert.deepEqual(last(), { kind: 'bar', item: 'potion-blue', slot: 4 });
   bag.update({ ...NO_UI, tap: mid(bag.barSlot(3)) });
-  assert.deepEqual([last(), bagStacks(w)[bag.selected].row.id], [undefined, 'bread'], 'a tap on a filled slot chooses what is in it');
+  assert.deepEqual([last(), must(bagStacks(w)[bag.selected], 'bagStacks(w)[bag.selected]').row.id], [undefined, 'bread'], 'a tap on a filled slot chooses what is in it');
   bag.update({ ...NO_UI, slot: 5 });
   assert.deepEqual(last(), { kind: 'bar', item: 'bread', slot: 5 }, 'a number key puts the chosen item in its slot');
   bag.update({ ...NO_UI, quick: 0 });

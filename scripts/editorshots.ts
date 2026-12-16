@@ -19,23 +19,24 @@ const game = await openGame();
 try {
   for (const s of SHOTS) {
     await game.run(`area ${s.area}`);
-    const whole = await game.hook(r => r.areaShot() as string);
+    const whole = await game.hook(r => r.areaShot());
     const cut = await game.page.evaluate(async ([url, x, y, w, h]) => {
       const img = new Image();
-      img.src = url as string;
+      img.src = url;
       await img.decode();
       const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
-      const c = canvas.getContext('2d')!;
+      const c = canvas.getContext('2d');
+      if (!c) throw new Error('no 2D canvas');
       c.fillStyle = '#000';
-      c.fillRect(0, 0, w as number, h as number);
+      c.fillRect(0, 0, w, h);
       // an area smaller than the screen sits in the middle of it, as it does in the game
-      const dx = img.width < (w as number) ? Math.round(((w as number) - img.width) / 2) : -(x as number);
-      const dy = img.height < (h as number) ? Math.round(((h as number) - img.height) / 2) : -(y as number);
+      const dx = img.width < w ? Math.round((w - img.width) / 2) : -x;
+      const dy = img.height < h ? Math.round((h - img.height) / 2) : -y;
       c.drawImage(img, dx, dy);
       return canvas.toDataURL('image/png');
     }, [whole, s.x, s.y, W, H] as const);
     const path = `script/editor/backdrop-${s.name}.png`;
-    writeFileSync(path, Buffer.from(cut.split(',')[1], 'base64'));
+    writeFileSync(path, Buffer.from(cut.split(',')[1] ?? '', 'base64'));
     console.log(`saved ${path}`);
   }
 } finally {

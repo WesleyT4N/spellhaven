@@ -7,12 +7,16 @@ import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import fc from 'fast-check';
 import { inkOutline, stripOutline, inkRgb, inkStyle, inks, type InkRule, type InkStyle } from '../src/engine/ink';
+import { must } from '../src/must';
+import inkFile from '../assets/ink.json';
+import { isRecord } from '../src/guards';
+import { num, parseObj } from './helpers/json';
 
 const INK: [number, number, number] = [23, 18, 28];
 const flat = (corners: boolean): InkStyle => ({ color: '#17121c', corners, tint: 0 });
 /** A picture from rows of text: '#' is a drawn (red) pixel, anything else is clear. */
 const picture = (rows: string[]): { px: Uint8ClampedArray; w: number; h: number } => {
-  const w = rows[0].length, h = rows.length, px = new Uint8ClampedArray(w * h * 4);
+  const w = must(rows[0], 'rows[0]').length, h = rows.length, px = new Uint8ClampedArray(w * h * 4);
   rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '#') px.set([200, 30, 30, 255], (y * w + x) * 4); }));
   return { px, w, h };
 };
@@ -50,7 +54,7 @@ const show = (px: Uint8ClampedArray, w: number, h: number): string[] => Array.fr
   assert.deepEqual(top, [84, 13, 13, 255], 'red art gives a dark red line');
   const half = picture(['...', '.#.', '...']);
   inkOutline(half.px, half.w, half.h, { color: '#17121c', corners: false, tint: 0.5 });
-  assert.ok(half.px[4] > INK[0] && half.px[4] < 84, 'half tint is in between');
+  assert.ok(must(half.px[4], 'half.px[4]') > INK[0] && must(half.px[4], 'half.px[4]') < 84, 'half tint is in between');
   const dark = picture(['...', '.#.', '...']);
   dark.px.set([5, 2, 1, 255], 16);
   inkOutline(dark.px, dark.w, dark.h, { color: '#17121c', corners: false, tint: 1 });
@@ -74,7 +78,7 @@ fc.assert(fc.property(pictures, fc.boolean(), fc.double({ min: 0, max: 1, noNaN:
   clear.forEach((c, i) => { if (c) before[i * 4 + 3] = 0; });
   const after = Uint8ClampedArray.from(before);
   const n = inkOutline(after, w, h, { color: '#17121c', corners, tint });
-  const drawn = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && before[(y * w + x) * 4 + 3] > 0;
+  const drawn = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && must(before[(y * w + x) * 4 + 3], 'before[(y * w + x) * 4 + 3]') > 0;
   let inked = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (y * w + x) * 4;
@@ -87,7 +91,7 @@ fc.assert(fc.property(pictures, fc.boolean(), fc.double({ min: 0, max: 1, noNaN:
     inked++;
     if (tint === 0) assert.deepEqual([...after.slice(i, i + 3)], INK);
     // a tinted line is never brighter than the brightest art, darkened, or than the flat colour
-    else for (let k = 0; k < 3; k++) assert.ok(after[i + k] <= Math.max(INK[k], 108), 'the line stays dark');
+    else for (let k = 0; k < 3; k++) assert.ok(must(after[i + k], 'after[i + k]') <= Math.max(must(INK[k], 'INK[k]'), 108), 'the line stays dark');
   }
   assert.equal(n, inked);
   // and the outline is one pixel: inking with corners never inks less than without
@@ -96,7 +100,7 @@ fc.assert(fc.property(pictures, fc.boolean(), fc.double({ min: 0, max: 1, noNaN:
 
 // ---- the real files: assets/ink.json names real folders, and every inked sheet has room for its outlines ----
 const ASSETS = new URL('../assets/', import.meta.url).pathname;
-const rule = JSON.parse(readFileSync(join(ASSETS, 'ink.json'), 'utf8')) as InkRule;
+const rule: InkRule = inkFile;
 assert.match(rule.color, /^#[0-9a-f]{6}$/i);
 assert.ok(rule.tint >= 0 && rule.tint <= 1);
 for (const [prefix, st] of Object.entries(rule.styles ?? {})) {
@@ -121,14 +125,14 @@ function pngAlpha(path: string): { w: number; h: number; alpha: Uint8Array } {
   }
   const raw = inflateSync(Buffer.concat(idat)), stride = w * 4, out = new Uint8Array(h * stride), alpha = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
-    const filter = raw[y * (stride + 1)], line = y * (stride + 1) + 1;
+    const filter = raw[y * (stride + 1)] ?? 0, line = y * (stride + 1) + 1;
     for (let i = 0; i < stride; i++) {
-      const left = i >= 4 ? out[y * stride + i - 4] : 0, up = y ? out[(y - 1) * stride + i] : 0, corner = y && i >= 4 ? out[(y - 1) * stride + i - 4] : 0;
+      const left = i >= 4 ? out[y * stride + i - 4] ?? 0 : 0, up = y ? out[(y - 1) * stride + i] ?? 0 : 0, corner = y && i >= 4 ? out[(y - 1) * stride + i - 4] ?? 0 : 0;
       const p = left + up - corner, pa = Math.abs(p - left), pb = Math.abs(p - up), pc = Math.abs(p - corner);
-      const guess = [0, left, up, (left + up) >> 1, pa <= pb && pa <= pc ? left : pb <= pc ? up : corner][filter];
-      out[y * stride + i] = (raw[line + i] + guess) & 255;
+      const guess = [0, left, up, (left + up) >> 1, pa <= pb && pa <= pc ? left : pb <= pc ? up : corner][filter] ?? 0;
+      out[y * stride + i] = ((raw[line + i] ?? 0) + guess) & 255;
     }
-    for (let x = 0; x < w; x++) alpha[y * w + x] = out[y * stride + x * 4 + 3];
+    for (let x = 0; x < w; x++) alpha[y * w + x] = out[y * stride + x * 4 + 3] ?? 0;
   }
   return { w, h, alpha };
 }
@@ -137,13 +141,12 @@ function pngAlpha(path: string): { w: number; h: number; alpha: Uint8Array } {
 function sheets(): Array<{ path: string; cell: number }> {
   const out: Array<{ path: string; cell: number }> = [];
   const read = (json: string, folders: string[]): void => {
-    const data = JSON.parse(readFileSync(join(ASSETS, json), 'utf8')) as Record<string, unknown>;
-    for (const v of Object.values(data)) {
-      if (!v || typeof v !== 'object') continue;
-      const clip = v as { sheet?: string; file?: string; cell?: number };
-      const cell = clip.cell ?? (data.cell as number);
-      if (clip.sheet) out.push({ path: clip.sheet, cell });
-      else if (clip.file) for (const f of folders) out.push({ path: `${f}/${clip.file}`, cell });
+    const data = parseObj(readFileSync(join(ASSETS, json), 'utf8'));
+    for (const clip of Object.values(data)) {
+      if (!isRecord(clip)) continue;
+      const cell = typeof clip.cell === 'number' ? clip.cell : num(data, 'cell');
+      if (typeof clip.sheet === 'string' && clip.sheet) out.push({ path: clip.sheet, cell });
+      else if (typeof clip.file === 'string' && clip.file) for (const f of folders) out.push({ path: `${f}/${clip.file}`, cell });
     }
   };
   read('characters/mage/mage.json', []);

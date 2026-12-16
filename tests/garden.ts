@@ -16,11 +16,13 @@ import { loadSave, saveText } from '../src/game/save';
 import { stock } from '../src/game/store';
 import { useHint } from '../src/game/useHint';
 import { newWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { must } from '../src/must';
+import { obj, parseObj } from './helpers/json';
 
 // ---- the tables hang together
 for (const c of CROPS) {
   assert.ok(itemRow(c.seed)?.buy, `${c.id}: the store sells its seed`);
-  assert.equal(itemRow(c.seed)!.hold, 'sow');
+  assert.equal(must(itemRow(c.seed), 'itemRow(c.seed)').hold, 'sow');
   assert.ok(itemRow(c.item), `${c.id} gives a real item`);
   assert.equal(c.sprites.length, c.growDays + 1, `${c.id} has a picture for every day`);
   assert.ok(c.min >= 1 && c.max >= c.min && c.growDays >= 1);
@@ -36,7 +38,7 @@ let open = 0;
 for (let ty = -1; ty <= hill.rows; ty++) for (let tx = -1; tx <= hill.cols; tx++) {
   if (!canPlot(hill, tx, ty)) continue;
   open++;
-  for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) assert.equal(cornerAt(hill, tx + dx, ty + dy), 'grass');
+  for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) assert.equal(cornerAt(hill, tx + dx, ty + dy), 'grass');
   for (const p of hill.props) assert.ok(Math.floor(p.x / TILE) !== tx || Math.floor(p.y / TILE) !== ty, `nothing stands on ${tx},${ty}`);
 }
 assert.ok(open >= 40, `plenty of room on the hill (${open} tiles)`);
@@ -70,7 +72,7 @@ const plot1 = (w: World) => plotAt(w, 'hill', T1.tx, T1.ty);
   assert.equal(plotsIn(w, 'hill').length, made);
 
   // an empty plot and no seeds
-  assert.equal(plotUse(w, plot1(w)!), 'seeds');
+  assert.equal(plotUse(w, must(plot1(w), 'plot1(w)')), 'seeds');
   assert.equal(useHint(w), null);
   assert.deepEqual(refused(w, 'interact'), ['seeds']);
 
@@ -80,13 +82,13 @@ const plot1 = (w: World) => plotAt(w, 'hill', T1.tx, T1.ty);
   events = play(w, 'interact');
   assert.deepEqual(eventsOf(events, 'sown').map(e => [e.tx, e.ty, e.crop]), [[T1.tx, T1.ty, 'herb']]);
   assert.equal(countItem(w.bag, 'herb-seed'), 1);
-  assert.equal(cropSprite(plot1(w)!), 'plants/sown.png');
+  assert.equal(cropSprite(must(plot1(w), 'plot1(w)')), 'plants/sown.png');
   assert.deepEqual(refused(w, 'interact'), ['dry'], 'a sown plot takes no second seed');
   assert.equal(countItem(w.bag, 'herb-seed'), 1);
 
   // a dry night: nothing grows
   play(w, 'day 1; wait 1');
-  assert.equal(plot1(w)!.growth, 0);
+  assert.equal(must(plot1(w), 'plot1(w)').growth, 0);
 
   // water it, and it grows a day each morning it was watered
   play(w, `area hill; ${at(T1)}`);
@@ -96,16 +98,16 @@ const plot1 = (w: World) => plotAt(w, 'hill', T1.tx, T1.ty);
   assert.deepEqual(refused(w, 'interact'), ['growing']);
   play(w, 'day 1; wait 1');
   assert.deepEqual(plot1(w), { area: 'hill', ...T1, crop: 'herb', growth: 1, watered: false });
-  assert.equal(cropSprite(plot1(w)!), 'plants/herb-picked.png');
+  assert.equal(cropSprite(must(plot1(w), 'plot1(w)')), 'plants/herb-picked.png');
   assert.ok(!ripeCrop(plot1(w)));
   play(w, `area hill; ${at(T1)}; ${cast(RUNE.water)}; day 1; wait 1; area hill; ${at(T1)}`);
   assert.ok(ripeCrop(plot1(w)));
-  assert.equal(cropSprite(plot1(w)!), 'plants/herb.png');
+  assert.equal(cropSprite(must(plot1(w), 'plot1(w)')), 'plants/herb.png');
 
   // a ripe crop does not grow past ripe, and the save keeps the garden
   play(w, `${cast(RUNE.water)}; day 1; wait 1; area hill; ${at(T1)}`);
-  assert.equal(plot1(w)!.growth, cropRow('herb')!.growDays);
-  const loaded = loadSave(saveText(w))!;
+  assert.equal(must(plot1(w), 'plot1(w)').growth, must(cropRow('herb'), "cropRow('herb')").growDays);
+  const loaded = must(loadSave(saveText(w)), 'loadSave(saveText(w))');
   assert.deepEqual(loaded.garden, w.garden);
 
   // harvest: the herbs go in the pack and the plot is ready for the next seed
@@ -114,20 +116,20 @@ const plot1 = (w: World) => plotAt(w, 'hill', T1.tx, T1.ty);
   events = play(w, 'interact');
   const got = eventsOf(events, 'harvested');
   assert.equal(got.length, 1);
-  assert.ok(got[0].count >= cropRow('herb')!.min && got[0].count <= cropRow('herb')!.max);
-  assert.equal(countItem(w.bag, 'herb'), had + got[0].count);
+  assert.ok(must(got[0], 'got[0]').count >= must(cropRow('herb'), "cropRow('herb')").min && must(got[0], 'got[0]').count <= must(cropRow('herb'), "cropRow('herb')").max);
+  assert.equal(countItem(w.bag, 'herb'), had + must(got[0], 'got[0]').count);
   assert.deepEqual(plot1(w), { area: 'hill', ...T1, crop: null, growth: 0, watered: false });
-  assert.equal(cropSprite(plot1(w)!), '');
+  assert.equal(cropSprite(must(plot1(w), 'plot1(w)')), '');
   assert.equal(useHint(w), 'sow', 'the plot stays a plot');
 }
 
 {
   // the seed in hand is the one sown; with none in hand, the first kind in the table he carries
   const w = fresh(`give herb-seed 1; give shroom-spore 1; ${at(T2)}; ${cast(RUNE.earth)}`);
-  assert.equal(seedToSow(w)!.id, 'herb');
+  assert.equal(must(seedToSow(w), 'seedToSow(w)').id, 'herb');
   assert.ok(toggleBar(w, [], 'shroom-spore'));
   play(w, `hold ${w.bag.bar.indexOf('shroom-spore') + 1}`);
-  assert.equal(seedToSow(w)!.id, 'shroom');
+  assert.equal(must(seedToSow(w), 'seedToSow(w)').id, 'shroom');
   assert.deepEqual(eventsOf(play(w, 'interact'), 'sown').map(e => e.crop), ['shroom']);
   assert.equal(countItem(w.bag, 'shroom-spore'), 0);
   assert.equal(countItem(w.bag, 'herb-seed'), 1);
@@ -163,9 +165,9 @@ const plot1 = (w: World) => plotAt(w, 'hill', T1.tx, T1.ty);
 {
   // a save from before the garden is brought up with an empty one
   const w = newWorld(2);
-  const old = JSON.parse(saveText(w)) as { version: number; world: Record<string, unknown> };
-  old.version = 9; old.world.version = 9; delete old.world.garden;
-  const loaded = loadSave(JSON.stringify(old))!;
+  const old = parseObj(saveText(w)), world = obj(old, 'world');
+  old.version = 9; world.version = 9; delete world.garden;
+  const loaded = must(loadSave(JSON.stringify(old)), 'loadSave(JSON.stringify(old))');
   assert.equal(loaded.version, WORLD_VERSION);
   assert.deepEqual(loaded.garden, { plots: {}, day: 1 });
 }

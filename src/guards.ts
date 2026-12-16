@@ -10,6 +10,20 @@ export const isList = (v: unknown): v is unknown[] => Array.isArray(v);
 /** A list of strings. */
 export const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string');
 
+/** An object whose every value passes `item`. */
+export const isRecordOf = <T>(v: unknown, item: (x: unknown) => x is T): v is Record<string, T> =>
+  isRecord(v) && Object.values(v).every(item);
+
+/** JSON data: what JSON.parse can give. */
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [k: string]: JsonValue };
+
+/** Is this JSON data all the way down? */
+export function isJson(v: unknown): v is JsonValue {
+  if (v === null || typeof v === 'boolean' || typeof v === 'number' || typeof v === 'string') return true;
+  if (Array.isArray(v)) return v.every(isJson);
+  return isRecord(v) && Object.values(v).every(isJson);
+}
+
 /** One of a fixed list of values, such as a union's members kept in a `const` list. */
 export const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.some(x => x === v);
 

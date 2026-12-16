@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { AREAS } from '../src/game/areas';
 import { MODELS, modelFor } from '../src/scenes/hdModels';
 import { depthOf, liesFlat, shapeEntry, shapes } from '../src/scenes/shapes';
+import { must } from '../src/must';
 
 const PROPS = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'props');
 const sizeOf = (file: string): { w: number; h: number } => { const b = readFileSync(file); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
@@ -22,7 +23,7 @@ const tests: Record<string, () => void> = {
   },
   'every prop an area places has a shape entry'() {
     for (const area of Object.values(AREAS)) for (const p of area.props) {
-      for (const sprite of [p.sprite, ...Object.values(p.faces ?? {}).map(f => f!.sprite)]) if (sprite) assert.ok(shapeEntry(sprite), `${area.id}: ${sprite} has no entry in shapes.json`);
+      for (const sprite of [p.sprite, ...Object.values(p.faces ?? {}).map(f => must(f, 'f').sprite)]) if (sprite) assert.ok(shapeEntry(sprite), `${area.id}: ${sprite} has no entry in shapes.json`);
     }
   },
   'every entry names a real sprite and a known shape'() {

@@ -10,7 +10,7 @@ import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
 import { type Face, areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
-import { AREAS } from '../src/game/areas';
+import { AREAS, areaOf } from '../src/game/areas';
 import { ROOM } from '../src/game/areas/tower';
 import { GRID, areaIn, furniture, groundOf, roomFault } from '../src/game/furniture';
 import { DOORS, town } from '../src/game/areas/town';
@@ -31,7 +31,7 @@ import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
 import { landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { VILLAGERS } from '../src/game/data/villagers';
-import { EFFECTS, fxFrame, type EffectName } from '../src/game/fx';
+import { EFFECTS, fxFrame } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
 import { cropRow } from '../src/game/data/crops';
 import { canPlot, MAX_PLOTS, plotKey } from '../src/game/garden';
@@ -55,8 +55,11 @@ import { GATES } from '../src/game/data/waves';
 import { addFriendship, HEART_POINTS, hearts, injured, isEvening, MAX_HEARTS, VILLAGER_SPEED } from '../src/game/villagers';
 import { beatRow, DEFAULT_TOWN } from '../src/game/data/story';
 import { cleanName, inIntro, leading as storyLeading, objective, wayTo } from '../src/game/story';
-import { actorsHere, areaHere, CROSS_STEPS, newGame, newWorld, REACH, stateHere, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { actorsHere, areaHere, CROSS_STEPS, newGame, newWorld, REACH, stateHere, stepWorld, WORLD_VERSION, type World, stateIn } from '../src/game/world';
 import { useHint } from '../src/game/useHint';
+import { must } from '../src/must';
+import { jsonCopy } from './helpers/json';
+import { keysOf } from '../src/guards';
 
 const RUNS = Number(process.env.FC_RUNS ?? 150);
 const check = <T>(name: string, arb: fc.Arbitrary<T>, prop: (v: T) => void, runs = RUNS): void => {
@@ -170,7 +173,7 @@ function playSound(w: World, steps: Intent[]): void {
     // monsters stay on ground they can stand on, clear of everyone, and never move faster than a lunge plus a shove
     for (const a of stateHere(w).actors) {
       if (a.kind !== 'monster') continue;
-      const row = monsterRow(a.row), from = w.mage.area === before.area ? was.get(a.id)! : a;
+      const row = monsterRow(a.row), from = w.mage.area === before.area ? must(was.get(a.id), 'was.get(a.id)') : a;
       assert.ok(canStand(areaHere(w), a.x, a.y, a.feet, actorsHere(w), a), `${a.id} is standing in something: ${where()}`);
       // (plus a spell's own shove on the step one lands)
       const pushed = eventsOf(events, 'actor-pushed').filter(e => e.actor === a.id).reduce((far, e) => far + Math.hypot(e.dx, e.dy), 0);
@@ -198,7 +201,7 @@ function playSound(w: World, steps: Intent[]): void {
     for (const shot of w.spells.shots) assert.ok(shot.left > 0 && shot.x >= 0 && shot.y >= 0 && shot.x <= areaW(areaHere(w)) && shot.y <= areaH(areaHere(w)), `stray shot: ${where()}`);
     // the combination holds no more runes than he has slots, all of them runes he has; the grimoire lists real spells once each
     assert.ok(w.spells.combo.length <= runeSlots(w) && runeSlots(w) <= MAX_RUNES);
-    for (const id of w.spells.combo) assert.ok(runeKnown(w, RUNES.find(r => r.id === id)!), `a locked rune in the combination: ${where()}`);
+    for (const id of w.spells.combo) assert.ok(runeKnown(w, must(RUNES.find(r => r.id === id), 'RUNES.find(r => r.id === id)')), `a locked rune in the combination: ${where()}`);
     assert.equal(new Set(w.spells.known).size, w.spells.known.length);
     for (const id of [...w.spells.known, ...w.spells.hinted]) spellRow(id);
     // every cast that starts ends, in order: never two starts without an end between
@@ -222,7 +225,7 @@ function fightWorld(s: number, near: { x: number; y: number }): World {
   return w;
 }
 /** A standable point within reach of the fight worlds' monsters, and not on top of one. */
-const nearMonsters = standableIn(36 * 32, 2 * 32, 47 * 32, 14 * 32).filter(p => canStand(town, p.x, p.y, WALKER_FEET, fightWorld(1, { x: 0, y: 0 }).areas.town.actors));
+const nearMonsters = standableIn(36 * 32, 2 * 32, 47 * 32, 14 * 32).filter(p => canStand(town, p.x, p.y, WALKER_FEET, must(fightWorld(1, { x: 0, y: 0 }).areas.town, 'fightWorld(1, { x: 0, y: 0 }).areas.town').actors));
 
 check('whatever the player presses, the world stays sound', fc.tuple(seed, session), ([s, steps]) => playSound(newWorld(s), steps));
 
@@ -237,8 +240,7 @@ check('a fight replays from its seed and survives a save at any moment', fc.tupl
   const at = cut % (steps.length + 1);
   const a = fightWorld(s, near), c = fightWorld(s, near);
   assert.deepEqual(playAll(a, steps.slice(0, at)), playAll(c, steps.slice(0, at)));
-  const b: World = JSON.parse(JSON.stringify(a));
-  assert.deepEqual(b, a);
+  const b = jsonCopy(a);
   assert.deepEqual(playAll(b, steps.slice(at)), playAll(a, steps.slice(at)));
   assert.deepEqual(b, a);
 });
@@ -272,8 +274,7 @@ check('a world survives being saved and loaded at any moment', fc.tuple(seed, se
   const a = newWorld(s);
   playAll(a, steps.slice(0, at));
   // a save is the World as JSON, so it must hold nothing JSON cannot (no Infinity, NaN, undefined, classes)
-  const b: World = JSON.parse(JSON.stringify(a));
-  assert.deepEqual(b, a);
+  const b = jsonCopy(a);
   assert.deepEqual(playAll(b, steps.slice(at)), playAll(a, steps.slice(at)));
   assert.deepEqual(b, a);
 });
@@ -339,10 +340,10 @@ check('time only runs forward, a day never passes 1 AM, and every morning finds 
         continue;
       }
       // a day ended only because he slept at a bed or the clock reached 1 AM, and the next one is set up whole
-      const slept = ended[0].reason === 'slept';
+      const slept = must(ended[0], 'ended[0]').reason === 'slept';
       assert.ok(slept ? !!intent.sleep && atBed : before.minutes === DAY_END - 1 && before.tick === STEPS_PER_MINUTE - 1);
-      assert.deepEqual([ended[0].day, started[0].day, t.day], [before.day, before.day + 1, before.day + 1]);
-      assert.deepEqual([t.minutes, t.late, started[0].late], slept ? [DAY_START, false, false] : [LATE_WAKE, true, true]);
+      assert.deepEqual([must(ended[0], 'ended[0]').day, must(started[0], 'started[0]').day, t.day], [before.day, before.day + 1, before.day + 1]);
+      assert.deepEqual([t.minutes, t.late, must(started[0], 'started[0]').late], slept ? [DAY_START, false, false] : [LATE_WAKE, true, true]);
       // (the rest of the waking step still runs: a cast pressed on it has already cost its mana, and the slow
       // regeneration may have ticked once)
       const woke = slept ? w.mage.maxMana : Math.floor(w.mage.maxMana / 2);
@@ -388,7 +389,7 @@ check('reading a save never throws, whatever the text, and gives a World of this
     return text.slice(0, i) + junk + text.slice(i + junk.length);
   })), text => {
     const w = loadSave(text);
-    if (w) assert.ok(w.version === WORLD_VERSION && Number.isFinite(w.mage.x) && w.areas[w.mage.area].actors.length >= 0 && w.time.day >= 1);
+    if (w) assert.ok(w.version === WORLD_VERSION && Number.isFinite(w.mage.x) && stateIn(w, w.mage.area).actors.length >= 0 && w.time.day >= 1);
   });
 
 // --- areas and movement -------------------------------------------------------------------------------------
@@ -430,7 +431,7 @@ check('two actors never end up standing in each other', fc.tuple(standable, stan
 check('a facing and its vector agree', fc.tuple(axis, axis), ([x, y]) => {
   const d = dirOf(x, y);
   if (!x && !y) { assert.equal(d, null); return; }
-  const v = vecOf(d!);
+  const v = vecOf(must(d, 'd'));
   assert.ok(Math.abs(Math.hypot(v.x, v.y) - 1) < 1e-12, 'unit length');
   assert.deepEqual([Math.sign(v.x), Math.sign(v.y)], [x, y]);
 });
@@ -453,7 +454,7 @@ const segmentGap = (p: { x: number; y: number }, a: { x: number; y: number }, b:
   const t = len2 ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2)) : 0;
   return Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y)));
 };
-const villagerOf = (w: World, id: string) => w.areas.town.actors.find(a => a.id === id);
+const villagerOf = (w: World, id: string) => stateIn(w, 'town').actors.find(a => a.id === id);
 
 check('villagers keep to their routes, never walk into the mage, never run, and the dead stay dead',
   fc.tuple(seed, fc.array(townStretch, { minLength: 1, maxLength: 25 })), ([s, parts]) => {
@@ -465,28 +466,28 @@ check('villagers keep to their routes, never walk into the mage, never run, and 
       // the defense night takes the villagers off their routes and into the inn: its own properties are further down
       if (isDefenseDay(w.time.day)) w.time.day++;
       if (part.knock) {
-        const id = VILLAGERS[part.knock.who].id, target = villagerOf(w, id);
+        const id = must(VILLAGERS[part.knock.who], 'VILLAGERS[part.knock.who]').id, target = villagerOf(w, id);
         if (target) landEffect(w, [], part.knock.heal ? { tag: 'heal', heal: part.knock.damage } : { tag: 'force', damage: part.knock.damage },
           { id: 'x', team: part.knock.heal ? 'town' : 'wild' }, { kind: 'actor', id }, target.x, target.y);
       }
       let morning = part.night;
       for (const intent of intentsOf(part.play)) {
-        const before = new Map(VILLAGERS.map(v => [v.id, villagerOf(w, v.id)]).map(([id, a]) => [id as string, a ? { x: (a as any).x, y: (a as any).y } : null]));
+        const before = new Map(VILLAGERS.map((v): [string, { x: number; y: number } | null] => { const a = villagerOf(w, v.id); return [v.id, a ? { x: a.x, y: a.y } : null]; }));
         stepWorld(w, intent);
         for (const v of VILLAGERS) {
-          const rec = w.villagers.byId[v.id], a = villagerOf(w, v.id);
+          const rec = must(w.villagers.byId[v.id], 'w.villagers.byId[v.id]'), a = villagerOf(w, v.id);
           assert.equal(rec.dead, !a, 'a record is dead exactly when its actor is gone');
           if (gone.has(v.id)) assert.ok(rec.dead, 'the dead stay dead');
           if (rec.dead) { gone.add(v.id); continue; }
-          assert.ok(a!.hp > 0 && a!.hp <= a!.maxHp);
+          assert.ok(must(a, 'a').hp > 0 && must(a, 'a').hp <= must(a, 'a').maxHp);
           assert.ok(Math.abs(rec.to - rec.from) <= 1 && rec.from >= 0 && rec.to >= 0 && rec.from < v.route.length && rec.to < v.route.length);
-          assert.ok(segmentGap(a!, v.route[rec.from], v.route[rec.to]) < 1e-6, 'on the leg of the route they are walking');
-          if (rec.from === rec.to) assert.deepEqual({ x: a!.x, y: a!.y }, v.route[rec.from]);
+          assert.ok(segmentGap(must(a, 'a'), must(v.route[rec.from], 'v.route[rec.from]'), must(v.route[rec.to], 'v.route[rec.to]')) < 1e-6, 'on the leg of the route they are walking');
+          if (rec.from === rec.to) assert.deepEqual({ x: must(a, 'a').x, y: must(a, 'a').y }, v.route[rec.from]);
           // (while the mage is indoors or away, a villager is simply put where the hour says, so neither check applies)
           const away = w.mage.area !== v.area;
-          assert.ok(away || Math.abs(a!.x - w.mage.x) >= a!.feet.halfW + w.mage.feet.halfW || Math.abs(a!.y - w.mage.y) >= a!.feet.halfD + w.mage.feet.halfD, 'not standing in the mage');
+          assert.ok(away || Math.abs(must(a, 'a').x - w.mage.x) >= must(a, 'a').feet.halfW + w.mage.feet.halfW || Math.abs(must(a, 'a').y - w.mage.y) >= must(a, 'a').feet.halfD + w.mage.feet.halfD, 'not standing in the mage');
           const was = before.get(v.id);
-          if (was && !morning && !away) assert.ok(Math.hypot(a!.x - was.x, a!.y - was.y) <= VILLAGER_SPEED / STEP_HZ + 1e-9, 'never faster than a villager walks');
+          if (was && !morning && !away) assert.ok(Math.hypot(must(a, 'a').x - was.x, must(a, 'a').y - was.y) <= VILLAGER_SPEED / STEP_HZ + 1e-9, 'never faster than a villager walks');
           assert.ok(rec.friendship >= 0 && rec.friendship <= MAX_HEARTS * HEART_POINTS && hearts(w, v.id) === Math.floor(rec.friendship / HEART_POINTS));
         }
         morning = false;
@@ -499,19 +500,19 @@ check('left alone, every living villager ends up where the hour and their health
   const w = newWorld(s);
   for (const part of parts) {
     if (part.clock !== undefined) w.time.minutes = part.clock;
-    if (part.knock && !part.knock.heal) { const a = villagerOf(w, VILLAGERS[part.knock.who].id); if (a) a.hp = Math.max(1, a.hp - part.knock.damage); }
+    if (part.knock && !part.knock.heal) { const a = villagerOf(w, must(VILLAGERS[part.knock.who], 'VILLAGERS[part.knock.who]').id); if (a) a.hp = Math.max(1, a.hp - part.knock.damage); }
     playAll(w, intentsOf(part.play));
   }
   // the mage steps out of everyone's way, to the middle of the square
   w.mage.x = town.start.x; w.mage.y = town.start.y; w.mage.state = 'idle'; w.mage.casting = null;
   w.time.minutes = minutes;
-  const longest = Math.max(...VILLAGERS.map(v => v.route.reduce((n, p, i, r) => i ? n + Math.hypot(p.x - r[i - 1].x, p.y - r[i - 1].y) : 0, 0)));
+  const longest = Math.max(...VILLAGERS.map(v => v.route.reduce((n, p, i, r) => i ? n + Math.hypot(p.x - must(r[i - 1], 'r[i - 1]').x, p.y - must(r[i - 1], 'r[i - 1]').y) : 0, 0)));
   fc.pre(!nightAhead(w) && w.defense.sheltered.length === 0); // not on the defense night, which has its own properties
   const evening = isEvening(w);
   playAll(w, Array.from({ length: Math.ceil(longest / (VILLAGER_SPEED / STEP_HZ)) + 5 }, () => IDLE));
   fc.pre(isEvening(w) === evening); // the clock runs: a walk that 6 AM or 6 PM cut across is turning round, not done
   for (const v of VILLAGERS) {
-    const a = villagerOf(w, v.id)!;
+    const a = must(villagerOf(w, v.id), 'villagerOf(w, v.id)');
     const spot = injured(a) || isEvening(w) ? v.route[v.route.length - 1] : v.route[0];
     assert.deepEqual({ x: a.x, y: a.y, state: a.state }, { ...spot, state: 'idle' }, `${v.id} at ${minutes} minutes`);
   }
@@ -520,10 +521,10 @@ check('left alone, every living villager ends up where the hour and their health
 check('hearts follow the points, which never leave zero to five hearts', fc.array(fc.tuple(fc.nat(VILLAGERS.length - 1), fc.integer({ min: -300, max: 300 })), { maxLength: 40 }), ops => {
   const w = newWorld(), model: Record<string, number> = {}, events: GameEvent[] = [];
   for (const [who, points] of ops) {
-    const id = VILLAGERS[who].id, before = model[id] ?? 0, n = events.length;
+    const id = must(VILLAGERS[who], 'VILLAGERS[who]').id, before = model[id] ?? 0, n = events.length;
     model[id] = Math.max(0, Math.min(MAX_HEARTS * HEART_POINTS, before + points));
     addFriendship(w, events, id, points);
-    assert.equal(w.villagers.byId[id].friendship, model[id]);
+    assert.equal(must(w.villagers.byId[id], 'w.villagers.byId[id]').friendship, model[id]);
     assert.equal(events.length, n + (model[id] === before ? 0 : 1), 'reported exactly when it changed');
     assert.equal(hearts(w, id), Math.floor(model[id] / HEART_POINTS));
   }
@@ -565,7 +566,7 @@ check('a dodge cannot be used to get somewhere walking cannot: he stays on the s
     // dodge, then walk straight back the other way for long enough: with nothing in between he passes his start,
     // and a wall he hit on the way out cannot now be behind him
     const w = newWorld();
-    w.areas.town.actors = [];
+    stateIn(w, 'town').actors = [];
     w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
     const path: Array<{ x: number; y: number }> = [{ ...p }];
     stepWorld(w, { ...IDLE, dodge: true });
@@ -574,7 +575,7 @@ check('a dodge cannot be used to get somewhere walking cannot: he stays on the s
     for (let i = 1; i < DODGE_STEPS && w.mage.area === 'town'; i++) { stepWorld(w, IDLE); if (w.mage.area === 'town') path.push({ x: w.mage.x, y: w.mage.y }); }
     // every point between two steps of the dodge is ground he could have stood on, checked every half pixel
     for (let i = 1; i < path.length; i++) {
-      const a = path[i - 1], b = path[i], n = Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 2);
+      const a = must(path[i - 1], 'path[i - 1]'), b = must(path[i], 'path[i]'), n = Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 2);
       for (let k = 1; k < n; k++) {
         const x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n;
         // one axis moves first inside a piece, so allow the corner of either order
@@ -604,10 +605,10 @@ check('nothing hurts the mage in the first part of a dodge, whenever it lands',
 check('a shot fired from anywhere lands or bursts within its range and its time', fc.tuple(standable, dir), ([p, d]) => {
   fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out, he would cast from the next area
   const w = newWorld();
-  w.areas.town.actors = []; // an empty town, so only props and the edge can stop it
+  stateIn(w, 'town').actors = []; // an empty town, so only props and the edge can stop it
   fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out of town would carry him to the forest first
   w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
-  const row = SPELLS[0];
+  const row = must(SPELLS[0], 'SPELLS[0]');
   if (row.shape.kind !== 'shot') throw new Error('the first spell is a shot');
   stepWorld(w, { ...IDLE, rune: RUNES.findIndex(r => r.id === row.runes[0]) });
   stepWorld(w, { ...IDLE, cast: true });
@@ -619,15 +620,15 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
   const bursts = eventsOf(events, 'shot-burst');
   assert.equal(bursts.length, 1, 'exactly one burst');
   assert.equal(w.spells.shots.length, 0);
-  assert.ok(Math.hypot(bursts[0].x - from.x, bursts[0].y - from.y) <= row.shape.range + row.shape.speed / STEP_HZ + 1e-6);
+  assert.ok(Math.hypot(must(bursts[0], 'bursts[0]').x - from.x, must(bursts[0], 'bursts[0]').y - from.y) <= row.shape.range + row.shape.speed / STEP_HZ + 1e-6);
   // it lands an effect exactly when it hit something
-  assert.equal(eventsOf(events, 'effect-landed').length, bursts[0].target ? row.effects.length : 0);
+  assert.equal(eventsOf(events, 'effect-landed').length, must(bursts[0], 'bursts[0]').target ? row.effects.length : 0);
 });
 
 /** A town with nobody in it but the mage on the open grass along its north side and one still monster by him. */
 function lone(row: string, dx: number, dy: number): { w: World; foe: Actor } {
   const w = newWorld();
-  w.areas.town.actors = [];
+  stateIn(w, 'town').actors = [];
   w.monsters.brains = {};
   w.monsters.calm = true;
   w.mage.x = 16 * 32; w.mage.y = 4 * 32;
@@ -643,7 +644,7 @@ check('a shot that crosses any part of a monster\'s body lands on it, and one th
     fc.pre(Math.abs(Math.abs(dy) - reach) > 1e-6);
     w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: foe.x + (east ? -60 : 60), y: foe.y + dy, vx: east ? 4 : -4, vy: 0, left: 120, t: 0 });
     const events = playAll(w, Array.from({ length: 40 }, () => IDLE));
-    const burst = eventsOf(events, 'shot-burst')[0];
+    const burst = must(eventsOf(events, 'shot-burst')[0], "eventsOf(events, 'shot-burst')[0]");
     fc.pre(burst.target?.kind !== 'prop'); // something solid in the way took it
     assert.equal(burst.target !== null && (foe.hp < foe.maxHp || eventsOf(events, 'hit-blocked').length > 0), Math.abs(dy) < reach, `${dy}px off its feet`);
     // it bursts on the near side of the body, never past the middle
@@ -693,7 +694,7 @@ check('a fireball thrown at a lone monster inside the aim cone and in range hits
     w.spells.combo = ['fire'];
     stepWorld(w, { ...IDLE, cast: true });
     const events = playAll(w, Array.from({ length: 120 }, () => IDLE));
-    const burst = eventsOf(events, 'shot-burst')[0];
+    const burst = must(eventsOf(events, 'shot-burst')[0], "eventsOf(events, 'shot-burst')[0]");
     // only something solid standing in the way can take the shot instead
     if (burst.target?.kind !== 'prop') assert.ok(foe.hp < foe.maxHp || eventsOf(events, 'hit-blocked').some(e => e.actor === foe.id), `missed a foe ${far}px away, ${turn} rad off`);
   });
@@ -705,10 +706,10 @@ check('a shot flies over what its caster\'s side has built, and lands on what th
     fc.pre(propAt(town, foe.x, foe.y) === null);
     // a thicket of roots (or a fallen tree, when it is not his) across the line between them
     const wall = newActor({ id: 'wall', kind: 'obstacle', team: own ? 'town' : 'wild', row: 'barrier', x: w.mage.x + side * at, y: w.mage.y + dy, maxHp: 90, feet: { halfW: 30, halfD: 30 } });
-    w.areas.town.actors.push(wall);
+    stateIn(w, 'town').actors.push(wall);
     w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: w.mage.x, y: w.mage.y, vx: side * 4, vy: 0, left: 176, t: 0 });
     const events = playAll(w, Array.from({ length: 60 }, () => IDLE));
-    const burst = eventsOf(events, 'shot-burst')[0];
+    const burst = must(eventsOf(events, 'shot-burst')[0], "eventsOf(events, 'shot-burst')[0]");
     fc.pre(burst.target?.kind !== 'prop'); // something solid in the way took it
     if (own) {
       assert.deepEqual(burst.target, { kind: 'actor', id: foe.id }, 'over his own wall and onto the monster');
@@ -728,7 +729,7 @@ check('clear drops the runes pressed and touches nothing else, and a cast after 
   headStart(w, s);
   playAll(w, steps);
   const live = liveSteps(w);
-  const plain: World = JSON.parse(JSON.stringify(w));
+  const plain = jsonCopy(w);
   const events = stepWorld(w, { ...IDLE, clear: true });
   stepWorld(plain, { ...IDLE });
   fc.pre(liveSteps(w) === live + 1); // (a hit pause keeps the press for later)
@@ -746,13 +747,13 @@ check('what the use hint promises is what the interact key does: it talks, picks
   fc.tuple(seed, fc.constantFrom('town', 'forest', 'beach'), fc.nat(), fc.integer({ min: -34, max: 34 }), fc.integer({ min: -34, max: 34 }), dir, fc.integer({ min: 0, max: 600 })), ([s, areaId, pick, dx, dy, d, wait]) => {
     const w = newWorld(s);
     playAll(w, Array.from({ length: wait }, () => ({ ...IDLE })));
-    const area = AREAS[areaId];
+    const area = areaOf(areaId);
     // stand somewhere near a villager, a monster or something usable, so the hint has something to say about
-    const things = [...w.areas[areaId].actors, ...area.props.filter(t => t.use)];
-    const near = things[pick % things.length];
+    const things = [...stateIn(w, areaId).actors, ...area.props.filter(t => t.use)];
+    const near = must(things[pick % things.length], 'things[pick % things.length]');
     const x = near.x + dx, y = near.y + dy;
     w.mage.area = areaId;
-    fc.pre(canStand(area, x, y, w.mage.feet, w.areas[areaId].actors));
+    fc.pre(canStand(area, x, y, w.mage.feet, stateIn(w, areaId).actors));
     fc.pre(!exitAt(area, x, y));
     w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.mage.vx = w.mage.vy = 0;
     const hint = useHint(w);
@@ -783,7 +784,7 @@ check('mana only goes where the rules say: a cast costs its spell, a fizzle a li
     for (const e of fizzles) {
       assert.equal(starts.length, 0, 'a fizzle is not a cast');
       if (e.reason === 'unknown') { spent += Math.min(FIZZLE_MANA, before); assert.equal(spellFor(e.combo), undefined); }
-      if (e.reason === 'mana') assert.ok(before < spellFor(e.combo)!.mana);
+      if (e.reason === 'mana') assert.ok(before < must(spellFor(e.combo), 'spellFor(e.combo)').mana);
       if (e.reason === 'empty') assert.equal(e.combo.length, 0);
     }
     const restored = eventsOf(events, 'mana-restored').reduce((n, e) => n + e.amount, 0);
@@ -813,7 +814,7 @@ check('what the mage learns is kept: each spell is discovered once, pays once, a
       if (e.type === 'request-done') requestXp += e.reward.xp ?? 0;
       if (e.type === 'spell-cast') assert.ok(w.spells.known.includes(e.spell), 'a spell that has gone off is in the grimoire');
       if (e.type === 'rune-pressed') {
-        assert.ok(runeKnown(w, RUNES.find(r => r.id === e.rune)!));
+        assert.ok(runeKnown(w, must(RUNES.find(r => r.id === e.rune), 'RUNES.find(r => r.id === e.rune)')));
         assert.deepEqual(e.combo, w.spells.combo);
         assert.equal(e.combo[e.combo.length - 1], e.rune);
       }
@@ -844,7 +845,7 @@ check('the order the runes are pressed in never matters', fc.tuple(seed, runeInd
   ab.w.spells.combo.sort(); ba.w.spells.combo.sort();
   assert.deepEqual(ab.w, ba.w);
   // and it is the spell the table gives for the pair, or a fizzle if the pair means nothing
-  const row = spellFor([RUNES[a].id, RUNES[b].id]);
+  const row = spellFor([must(RUNES[a], 'RUNES[a]').id, must(RUNES[b], 'RUNES[b]').id]);
   assert.deepEqual(eventsOf(ab.events, 'spell-cast').map(e => e.spell), row ? [row.id] : []);
 });
 
@@ -870,10 +871,10 @@ check('damage only crosses sides, healing only stays on one, and a death is repo
     const all = actorsHere(w);
     const events: GameEvent[] = [];
     for (const h of hits) {
-      const target = all[h.target % all.length], before = target.hp, at = { x: target.x, y: target.y };
+      const target = must(all[h.target % all.length], 'all[h.target % all.length]'), before = target.hp, at = { x: target.x, y: target.y };
       const team = h.fromTown ? 'town' : 'wild';
       // town effects come from the mage and wild ones from the first monster, so a push has somewhere to push from
-      const from = all.find(a => a.team === team && a !== target) ?? all[0];
+      const from = must(all.find(a => a.team === team && a !== target) ?? all[0], 'a source for the effect');
       landEffect(w, events, { tag: h.tag, damage: h.damage, heal: h.heal, push: h.push }, { id: from.id, team }, { kind: 'actor', id: target.id }, target.x, target.y);
       if (target.team === team) { assert.ok(target.hp >= before, 'no friendly fire'); assert.deepEqual({ x: target.x, y: target.y }, at, 'a push does not move a friend'); }
       else assert.ok(target.hp <= before, 'no healing the other side');
@@ -892,7 +893,7 @@ check('damage only crosses sides, healing only stays on one, and a death is repo
     for (const a of all) assert.equal(a.hp, a.maxHp - lost(a.id) + gained(a.id), 'the events add up to the HP');
   });
 
-check('an effect always shows a frame its sheet has', fc.tuple(fc.constantFrom(...Object.keys(EFFECTS) as EffectName[]), fc.nat(100000)), ([name, t]) => {
+check('an effect always shows a frame its sheet has', fc.tuple(fc.constantFrom(...keysOf(EFFECTS)), fc.nat(100000)), ([name, t]) => {
   const f = fxFrame({ name, t });
   assert.ok(Number.isInteger(f) && f >= 0 && f < EFFECTS[name].frames);
 });
@@ -936,20 +937,20 @@ const gatherOp = fc.oneof(
 check('a gathering spot pays out exactly when it is ripe, grows back on its day, and the bag holds what the events say',
   fc.tuple(seed, fc.array(gatherOp, { maxLength: 60 })), ([s, ops]) => {
     let w = newWorld(s);
-    for (const a of Object.keys(w.areas)) w.areas[a].actors = []; // nobody standing on a spot
+    for (const a of Object.keys(w.areas)) stateIn(w, a).actors = []; // nobody standing on a spot
     // (the staff is in the bag from the start)
     const pickedDay = new Map<string, number>(), have: Record<string, number> = { staff: 1 };
     for (const op of ops) {
       if (op.kind === 'night') { w.time.day += op.days; continue; }
-      if (op.kind === 'save') { const copy: World = JSON.parse(JSON.stringify(w)); assert.deepEqual(copy, w); w = copy; continue; }
+      if (op.kind === 'save') { w = jsonCopy(w); continue; }
       if (op.kind === 'sell') {
         const ok = removeItem(w.bag, op.item, op.n);
         assert.equal(ok, (have[op.item] ?? 0) >= op.n);
-        if (ok) have[op.item] -= op.n;
+        if (ok) have[op.item] = must(have[op.item], 'have[op.item]') - op.n;
         continue;
       }
       // stand just south of the spot, face it and press interact
-      const { area, prop } = spots[op.spot], row = plantRow(prop.plant!), id = `${area}:${prop.id}`;
+      const { area, prop } = must(spots[op.spot], 'a plant spot'), row = plantRow(must(prop.plant, 'prop.plant')), id = `${area}:${prop.id}`;
       w.mage.area = area; w.mage.x = prop.x; w.mage.y = prop.y + REACH; w.mage.dir = 'north';
       const last = pickedDay.get(id);
       const shouldBeRipe = last === undefined || w.time.day >= last + row.regrowDays;
@@ -958,10 +959,10 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
       const got = eventsOf(events, 'gathered');
       assert.equal(got.length, shouldBeRipe ? 1 : 0, shouldBeRipe ? 'a ripe spot pays out' : 'a picked spot gives nothing');
       if (shouldBeRipe) {
-        assert.ok(got[0].prop === prop.id && got[0].item === row.item && Number.isInteger(got[0].count) && got[0].count >= row.min && got[0].count <= row.max);
+        assert.ok(must(got[0], 'got[0]').prop === prop.id && must(got[0], 'got[0]').item === row.item && Number.isInteger(must(got[0], 'got[0]').count) && must(got[0], 'got[0]').count >= row.min && must(got[0], 'got[0]').count <= row.max);
         // (day 5's unlocks are granted too, on the first step of that day: they give no items)
-        assert.deepEqual(eventsOf(events, 'granted').map(e => e.reward).filter(r => r.items), [{ items: [{ item: row.item, count: got[0].count }] }]);
-        have[row.item] = (have[row.item] ?? 0) + got[0].count;
+        assert.deepEqual(eventsOf(events, 'granted').map(e => e.reward).filter(r => r.items), [{ items: [{ item: row.item, count: must(got[0], 'got[0]').count }] }]);
+        have[row.item] = (have[row.item] ?? 0) + must(got[0], 'got[0]').count;
         pickedDay.set(id, w.time.day);
         assert.ok(!ripe(w, area, prop), 'it is picked now');
       } else assert.equal(eventsOf(events, 'granted').filter(e => e.reward.items).length, 0);
@@ -970,11 +971,11 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
       // picking one spot never changes another
       for (const o of spots) if (o !== spots[op.spot]) {
         const d = pickedDay.get(`${o.area}:${o.prop.id}`);
-        assert.equal(ripe(w, o.area, o.prop), d === undefined || w.time.day >= d + plantRow(o.prop.plant!).regrowDays);
+        assert.equal(ripe(w, o.area, o.prop), d === undefined || w.time.day >= d + plantRow(must(o.prop.plant, 'o.prop.plant')).regrowDays);
       }
     }
     // home again: one step there ends the trip, and the bag keeps everything
-    w.mage.area = HOME; w.mage.x = AREAS[HOME].start.x; w.mage.y = AREAS[HOME].start.y;
+    w.mage.area = HOME; w.mage.x = areaOf(HOME).start.x; w.mage.y = areaOf(HOME).start.y;
     stepWorld(w, IDLE);
     assert.deepEqual(w.bag.trip, {});
     for (const item of ITEMS) assert.equal(countItem(w.bag, item.id), have[item.id] ?? 0);
@@ -1011,13 +1012,13 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
     const settle = (events: GameEvent[]): void => {
       for (const e of events) {
         // a daily job can be asked again on a later morning: each asking ends once
-        if (e.type === 'request-opened' && requestRow(e.request)!.daily) delete ended[e.request];
+        if (e.type === 'request-opened' && must(requestRow(e.request), 'requestRow(e.request)').daily) delete ended[e.request];
         if (e.type === 'request-done' || e.type === 'request-failed') {
           assert.equal(ended[e.request], undefined, `${e.request} ends once`);
           ended[e.request] = e.type === 'request-done' ? 'done' : e.reason === 'spoiled' ? 'failed' : e.reason;
         }
         if (e.type === 'request-done') {
-          const row = requestRow(e.request)!;
+          const row = must(requestRow(e.request), 'requestRow(e.request)');
           gold += row.reward.gold ?? 0; xp += row.reward.xp ?? 0;
           hearts0[row.from] = (hearts0[row.from] ?? 0) + row.hearts;
         }
@@ -1038,7 +1039,7 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
         if (st.status === 'done') assert.ok(st.taken && st.ended >= st.opened);
         if (st.status === 'open') assert.ok(w.time.day >= st.opened && w.time.day <= st.opened + row.openDays - 1 || w.requests.day !== w.time.day, `${row.id} is open only on its days`);
         // what a request puts on the map is there exactly while the request is open
-        if (row.spawn) assert.equal(w.areas[row.area].actors.some(a => a.id === row.spawn!.id && alive(a)), st.status === 'open', `${row.id}: its ${row.spawn.id}`);
+        if (row.spawn) assert.equal(stateIn(w, row.area).actors.some(a => a.id === must(row.spawn, 'row.spawn').id && alive(a)), st.status === 'open', `${row.id}: its ${row.spawn.id}`);
       }
       // the daily jobs: none unless the world has them, and never more than one on the board and one asked at a time
       const jobs = ALL_REQUESTS.filter(r => r.daily && w.requests.byId[r.id]?.status === 'open');
@@ -1047,15 +1048,15 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
       // every prop is in a stage it has a look for, and stages are only set on props that have them
       for (const p of town.props) assert.ok(propStage(w, 'town', p.id) <= (p.stages?.length ?? 0), `${p.id} stage ${propStage(w, 'town', p.id)}`);
       // friendship: a villager has at least the hearts their finished requests paid (talking adds a little more)
-      for (const v of VILLAGERS) if (!w.villagers.byId[v.id].dead) assert.ok(hearts(w, v.id) >= Math.min(MAX_HEARTS, Math.floor(hearts0[v.id] ?? 0)));
+      for (const v of VILLAGERS) if (!must(w.villagers.byId[v.id], 'w.villagers.byId[v.id]').dead) assert.ok(hearts(w, v.id) >= Math.min(MAX_HEARTS, Math.floor(hearts0[v.id] ?? 0)));
       assert.deepEqual(JSON.parse(JSON.stringify(w.requests)), w.requests);
     };
     const run = (steps: Intent[]): void => { for (const i of steps) settle(stepWorld(w, i)); };
     const wait = (n: number): Intent[] => Array.from({ length: n }, () => IDLE);
     for (const op of ops) {
       if (op.kind === 'cast' || op.kind === 'talk') {
-        const [tx, ty, d] = requestSpots[op.spot];
-        if (canStand(town, tx * 32, ty * 32, w.mage.feet, w.areas.town.actors)) { w.mage.area = 'town'; w.mage.x = tx * 32; w.mage.y = ty * 32; }
+        const [tx, ty, d] = must(requestSpots[op.spot], 'a request spot');
+        if (canStand(town, tx * 32, ty * 32, w.mage.feet, stateIn(w, 'town').actors)) { w.mage.area = 'town'; w.mage.x = tx * 32; w.mage.y = ty * 32; }
         w.mage.dir = d;
         w.mage.mana = w.mage.maxMana;
         if (op.kind === 'talk') run([{ ...IDLE, interact: true }, ...wait(2)]);
@@ -1064,7 +1065,7 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
       else if (op.kind === 'give') addItem(w.bag, op.item, op.n);
       else if (op.kind === 'night') { w.time.day += op.days; run(wait(2)); }
       else if (op.kind === 'deed') { noteDeed(w, op.deed); run(wait(1)); }
-      else if (op.kind === 'kill') { const a = w.areas.town.actors.find(o => o.id === VILLAGERS[op.who].id); if (a) a.hp = 0; run(wait(2)); }
+      else if (op.kind === 'kill') { const a = stateIn(w, 'town').actors.find(o => o.id === must(VILLAGERS[op.who], 'VILLAGERS[op.who]').id); if (a) a.hp = 0; run(wait(2)); }
       else run(Array.from({ length: op.part.hold }, () => ({ ...IDLE, x: op.part.x, y: op.part.y })));
     }
   });
@@ -1080,7 +1081,7 @@ check('tower upgrades keep their books: gold is never spent twice, nothing is bu
   ), { minLength: 1, maxLength: 40 })), ([s, ops]) => {
     const w = newWorld(s);
     w.monsters.calm = true;
-    const book = town.props.find(p => p.use === 'orders')!;
+    const book = must(town.props.find(p => p.use === 'orders'), "town.props.find(p => p.use === 'orders')");
     let spent = 0, given = 0;
     for (const op of ops) {
       const goldBefore = w.progress.gold, orderBefore = w.tower.upgrades.order;
@@ -1090,7 +1091,7 @@ check('tower upgrades keep their books: gold is never spent twice, nothing is bu
         events = stepWorld(w, { ...IDLE, act: { kind: 'order', upgrade: op.id } });
         const ordered = events.filter(e => e.type === 'upgrade-ordered');
         if (ordered.length) {
-          const row = UPGRADES.find(u => u.id === op.id)!;
+          const row = must(UPGRADES.find(u => u.id === op.id), 'UPGRADES.find(u => u.id === op.id)');
           assert.ok(op.near && !orderBefore && !w.tower.upgrades.built.includes(op.id), 'only at the book, one at a time, never twice');
           assert.equal(w.progress.gold, goldBefore - row.gold);
           spent += row.gold;
@@ -1106,7 +1107,7 @@ check('tower upgrades keep their books: gold is never spent twice, nothing is bu
       assert.ok(up.built.every(id => UPGRADES.some(u => u.id === id)) && !(up.order && up.built.includes(up.order.id)));
       assert.equal(w.progress.gold, given - spent);
       assert.ok(w.progress.gold >= 0);
-      for (const id of Object.keys(w.bag.items)) assert.ok(w.bag.items[id] >= 0);
+      for (const id of Object.keys(w.bag.items)) assert.ok(must(w.bag.items[id], 'w.bag.items[id]') >= 0);
       assert.equal(w.mage.maxMana, MAGE_MANA + (up.built.includes('crystal') ? UPGRADE.mana : 0));
       assert.equal(w.mage.maxHp, MAGE_HP + (up.built.includes('pot') ? UPGRADE.hp : 0));
       assert.ok(w.mage.mana <= w.mage.maxMana && w.mage.hp <= w.mage.maxHp);
@@ -1137,7 +1138,7 @@ check('the bag never holds less than nothing and keeps count',
       else {
         const ok = removeItem(bag, item, n);
         assert.equal(ok, n > 0 && (model[item] ?? 0) >= n);
-        if (ok) model[item] -= n;
+        if (ok) model[item] = must(model[item], 'model[item]') - n;
       }
       for (const k of ['herb', 'ore', 'bread']) assert.equal(countItem(bag, k), model[k] ?? 0);
       assert.ok(Object.values(bag.items).every(c => c > 0), 'no empty stacks are kept');
@@ -1146,16 +1147,17 @@ check('the bag never holds less than nothing and keeps count',
 
 // --- the store, the bench and eating (stream H) ----------------------------------------------------------------
 const anyItem = fc.constantFrom(...ITEMS.map(i => i.id), 'nothing');
+const towerAct: fc.Arbitrary<Act> = fc.oneof(
+  fc.record({ kind: fc.constant('buy' as const), item: anyItem }),
+  fc.record({ kind: fc.constant('sell' as const), item: anyItem }),
+  fc.record({ kind: fc.constant('repair' as const), repair: fc.constantFrom('bench', 'roof') }),
+  fc.record({ kind: fc.constant('brew' as const), recipe: fc.constantFrom(...RECIPES.map(r => r.id), 'soup') }),
+  fc.record({ kind: fc.constant('collect' as const) }),
+  fc.record({ kind: fc.constant('use' as const), item: anyItem }),
+  fc.record({ kind: fc.constant('quick' as const), slot: fc.integer({ min: -1, max: 2 }), item: anyItem }),
+);
 const towerOp = fc.oneof(
-  fc.record({ kind: fc.constant('act' as const), act: fc.oneof(
-    fc.record({ kind: fc.constant('buy' as const), item: anyItem }),
-    fc.record({ kind: fc.constant('sell' as const), item: anyItem }),
-    fc.record({ kind: fc.constant('repair' as const), repair: fc.constantFrom('bench', 'roof') }),
-    fc.record({ kind: fc.constant('brew' as const), recipe: fc.constantFrom(...RECIPES.map(r => r.id), 'soup') }),
-    fc.record({ kind: fc.constant('collect' as const) }),
-    fc.record({ kind: fc.constant('use' as const), item: anyItem }),
-    fc.record({ kind: fc.constant('quick' as const), slot: fc.integer({ min: -1, max: 2 }), item: anyItem }),
-  ) as fc.Arbitrary<Act> }),
+  fc.record({ kind: fc.constant('act' as const), act: towerAct }),
   fc.record({ kind: fc.constant('press' as const), quick: fc.constantFrom(0, 1), dodge: fc.boolean(), interact: fc.boolean() }),
   fc.record({ kind: fc.constant('walk' as const), x: axis, y: axis, steps: fc.integer({ min: 1, max: 50 }) }),
   fc.record({ kind: fc.constant('pass' as const), minutes: fc.integer({ min: 0, max: 400 }) }),
@@ -1205,19 +1207,19 @@ check('trading, mending, brewing and eating never make or lose anything: gold an
       const dBag: Record<string, number> = {};
       const bag = (item: string, n: number): void => { dBag[item] = (dBag[item] ?? 0) + n; };
       for (const e of events) {
-        if (e.type === 'bought') { dGold -= e.gold; bag(e.item, 1); assert.equal(e.gold, itemRow(e.item)!.buy); assert.ok(storeOpen(w)); }
-        if (e.type === 'sold') { dGold += e.gold; bag(e.item, -1); assert.equal(e.gold, itemRow(e.item)!.sell); }
-        if (e.type === 'repaired') { const r = repairRow(e.repair)!; dGold -= r.gold; for (const i of r.items) bag(i.item, -i.count); }
+        if (e.type === 'bought') { dGold -= e.gold; bag(e.item, 1); assert.equal(e.gold, must(itemRow(e.item), 'itemRow(e.item)').buy); assert.ok(storeOpen(w)); }
+        if (e.type === 'sold') { dGold += e.gold; bag(e.item, -1); assert.equal(e.gold, must(itemRow(e.item), 'itemRow(e.item)').sell); }
+        if (e.type === 'repaired') { const r = must(repairRow(e.repair), 'repairRow(e.repair)'); dGold -= r.gold; for (const i of r.items) bag(i.item, -i.count); }
         if (e.type === 'brew-started') {
           assert.equal(brewing, null, 'one brew at a time');
           assert.ok(canBrew(w), 'no brewing on a broken bench');
           brewing = e.recipe; readySaid = false;
-          for (const i of recipeRow(e.recipe)!.ingredients) bag(i.item, -i.count);
-          assert.equal(e.readyAt, gameMinutes(w) + recipeRow(e.recipe)!.brewMinutes);
+          for (const i of must(recipeRow(e.recipe), 'recipeRow(e.recipe)').ingredients) bag(i.item, -i.count);
+          assert.equal(e.readyAt, gameMinutes(w) + must(recipeRow(e.recipe), 'recipeRow(e.recipe)').brewMinutes);
         }
-        if (e.type === 'brew-ready') { assert.equal(e.recipe, brewing); assert.ok(!readySaid, 'said once'); readySaid = true; assert.ok(gameMinutes(w) >= w.tower.brew!.readyAt); }
-        if (e.type === 'brew-collected') { assert.equal(e.recipe, brewing); assert.ok(readySaid, 'nothing is taken before it is ready'); bag(e.item, 1); assert.equal(e.item, recipeRow(e.recipe)!.makes); brewing = null; }
-        if (e.type === 'item-used') { bag(e.item, -1); assert.ok(itemRow(e.item)!.use); }
+        if (e.type === 'brew-ready') { assert.equal(e.recipe, brewing); assert.ok(!readySaid, 'said once'); readySaid = true; assert.ok(gameMinutes(w) >= must(w.tower.brew, 'w.tower.brew').readyAt); }
+        if (e.type === 'brew-collected') { assert.equal(e.recipe, brewing); assert.ok(readySaid, 'nothing is taken before it is ready'); bag(e.item, 1); assert.equal(e.item, must(recipeRow(e.recipe), 'recipeRow(e.recipe)').makes); brewing = null; }
+        if (e.type === 'item-used') { bag(e.item, -1); assert.ok(must(itemRow(e.item), 'itemRow(e.item)').use); }
       }
       assert.equal(w.progress.gold, gold0 + dGold, 'gold moved without an event');
       assert.ok(w.progress.gold >= 0);
@@ -1244,10 +1246,10 @@ check('trading, mending, brewing and eating never make or lose anything: gold an
       else if (op.kind === 'hurt') { w.mage.hp = Math.min(w.mage.maxHp, op.hp); w.mage.mana = Math.min(w.mage.maxMana, op.mana); }
       else {
         const [area, use] = op.to === 'stall' ? ['town', STORE_USE] : ['tower', BENCH_USE];
-        const p = AREAS[area].props.find(q => q.use === use)!;
+        const p = must(areaOf(area).props.find(q => q.use === use), 'AREAS[area].props.find(q => q.use === use)');
         if (w.mage.state === 'use') continue;
         w.mage.area = area; w.mage.x = p.x; w.mage.y = p.y + 12; w.mage.vx = w.mage.vy = 0; w.mage.dir = 'north';
-        assert.ok(canStand(AREAS[area], w.mage.x, w.mage.y, WALKER_FEET), `he can stand at the ${op.to}`);
+        assert.ok(canStand(areaOf(area), w.mage.x, w.mage.y, WALKER_FEET), `he can stand at the ${op.to}`);
       }
     }
     // and all of it survives a save
@@ -1257,7 +1259,7 @@ check('trading, mending, brewing and eating never make or lose anything: gold an
 check('buying and selling back never turns a profit', fc.tuple(fc.integer({ min: 0, max: 300 }), fc.array(fc.tuple(fc.boolean(), fc.constantFrom(...ITEMS.filter(i => i.buy !== null).map(i => i.id))), { maxLength: 80 })), ([gold, trades]) => {
   const w = newWorld(1);
   w.monsters.calm = true;
-  const stall = town.props.find(p => p.use === STORE_USE)!;
+  const stall = must(town.props.find(p => p.use === STORE_USE), 'town.props.find(p => p.use === STORE_USE)');
   w.mage.x = stall.x; w.mage.y = stall.y + 12; w.mage.dir = 'north';
   w.progress.gold = gold;
   for (const [buying, item] of trades) stepWorld(w, { ...IDLE, act: buying ? { kind: 'buy', item } : { kind: 'sell', item } });
@@ -1273,14 +1275,14 @@ check('any mix of terrains at a tile draws', fc.array(fc.constantFrom(...TERRAIN
   c.forEach((t, i) => { a.corners[i] = TERRAINS.indexOf(t); });
   const layers = groundLayers(a, 0, 0), kinds = new Set<string>(c.filter(t => t !== 'grass'));
   assert.ok(layers.length >= 1 && layers.length <= Math.max(1, kinds.size));
-  assert.doesNotMatch(layers[0].sheet, /-over/);
+  assert.doesNotMatch(must(layers[0], 'layers[0]').sheet, /-over/);
   for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(sand|dirt|cobble|water)-over\.png$/);
   // sand and water alone are the shore, which has one sheet of its own; anything else ends with its top terrain
   const shore = kinds.size === 2 && kinds.has('sand') && kinds.has('water') && !c.includes('grass');
   assert.equal(layers.some(l => l.sheet === 'tiles/shore.png'), shore);
   if (shore) assert.equal(layers.length, 1);
   const top = [...LAYER_ORDER].reverse().find(t => kinds.has(t)) ?? 'grass';
-  if (!shore) assert.ok(layers[layers.length - 1].sheet.startsWith(`tiles/${top}`), `${c.join(',')} ends with ${layers[layers.length - 1].sheet}`);
+  if (!shore) assert.ok(must(layers[layers.length - 1], 'layers[layers.length - 1]').sheet.startsWith(`tiles/${top}`), `${c.join(',')} ends with ${must(layers[layers.length - 1], 'layers[layers.length - 1]').sheet}`);
   assert.deepEqual(groundLayers(a, 0, 0), layers);
 });
 
@@ -1318,10 +1320,10 @@ check('placing and taking back defenses keeps the books: the pack moves by exact
       const events = stepWorld(w, { ...IDLE, act: op.kind === 'place' ? { kind: 'place', ward: op.ward } : { kind: 'lift' } });
       const placed = eventsOf(events, 'defense-placed'), lifted = eventsOf(events, 'defense-lifted'), refused = eventsOf(events, 'act-refused');
       assert.equal(placed.length + lifted.length + refused.length, 1, 'every ask gets exactly one answer');
-      const moved = (item: string): number => countItem(w.bag, item) - bag[item];
+      const moved = (item: string): number => countItem(w.bag, item) - must(bag[item], 'bag[item]');
       if (placed.length) {
-        const row = wardRow(placed[0].ward)!, p = w.defense.placed.find(q => q.id === placed[0].id);
-        if (!p) { assert.ok(eventsOf(events, 'defense-spent').some(f => f.id === placed[0].id)); continue; }
+        const row = must(wardRow(must(placed[0], 'placed[0]').ward), 'wardRow(placed[0].ward)'), p = w.defense.placed.find(q => q.id === must(placed[0], 'placed[0]').id);
+        if (!p) { assert.ok(eventsOf(events, 'defense-spent').some(f => f.id === must(placed[0], 'placed[0]').id)); continue; }
         assert.equal(expected, null);
         for (const i of ITEMS) assert.equal(moved(i.id), i.id === row.id ? -1 : 0, `placing took one ${row.id} from the pack and nothing else`);
         // (a trap set down under a monster's feet goes off at once)
@@ -1330,11 +1332,11 @@ check('placing and taking back defenses keeps the books: the pack moves by exact
         assert.ok(canStand(town, p.x, p.y, feetOf(row)), `a defense on bad ground at ${p.x},${p.y}`);
         assert.ok(Math.hypot(p.x - DOORS.inn.x, p.y - DOORS.inn.y) >= DEFENSE.doorClear);
       } else if (lifted.length) {
-        const row = wardRow(lifted[0].ward)!;
-        assert.ok(stood.includes(lifted[0].id) && !w.defense.placed.some(q => q.id === lifted[0].id));
-        for (const i of ITEMS) assert.equal(moved(i.id), lifted[0].refund && i.id === row.id ? 1 : 0);
+        const row = must(wardRow(must(lifted[0], 'lifted[0]').ward), 'wardRow(lifted[0].ward)');
+        assert.ok(stood.includes(must(lifted[0], 'lifted[0]').id) && !w.defense.placed.some(q => q.id === must(lifted[0], 'lifted[0]').id));
+        for (const i of ITEMS) assert.equal(moved(i.id), must(lifted[0], 'lifted[0]').refund && i.id === row.id ? 1 : 0);
       } else {
-        if (op.kind === 'place') assert.equal(refused[0].reason, expected);
+        if (op.kind === 'place') assert.equal(must(refused[0], 'refused[0]').reason, expected);
         for (const i of ITEMS) assert.equal(moved(i.id), 0, 'a refusal costs nothing');
         assert.deepEqual(w.defense.placed.map(q => q.id), stood);
       }
@@ -1354,7 +1356,7 @@ check('whatever barriers stand, there is a way from every gate to the inn, and f
     w.time.day = 7; w.time.minutes = DEFENSE.start - 1; w.time.tick = STEPS_PER_MINUTE - 1;
     stepWorld(w, IDLE);
     assert.ok(nightOn(w));
-    assert.equal(w.areas.town.actors.filter(a => a.row.startsWith('barrier')).length, w.defense.placed.length, 'every barrier rose');
+    assert.equal(stateIn(w, 'town').actors.filter(a => a.row.startsWith('barrier')).length, w.defense.placed.length, 'every barrier rose');
     for (const from of [...Object.values(GATES), ...starts]) {
       assert.ok(Number.isFinite(distToInn(w, from.x, from.y)), `no way to the inn from ${from.x},${from.y}`);
       let at = { x: from.x, y: from.y }, left = distToInn(w, at.x, at.y);
@@ -1382,37 +1384,37 @@ check('a defense night always ends: by 1 AM it is the next morning, the mage is 
     standAt(w, town.start);
     w.mage.hp = hp;
     w.time.day = 7; w.time.minutes = DEFENSE.start - 1; w.time.tick = 0;
-    const lives = new Set(VILLAGERS.filter(v => !w.villagers.byId[v.id].dead).map(v => v.id));
+    const lives = new Set(VILLAGERS.filter(v => !must(w.villagers.byId[v.id], 'w.villagers.byId[v.id]').dead).map(v => v.id));
     // the same few seconds of play over and over, until the morning
     const loop = parts.flatMap(intentsOf);
     let ended: Extract<GameEvent, { type: 'night-ended' }> | null = null, morning = false, sawDoor = false;
     const limit = (DAY_END - DEFENSE.start + 2) * STEPS_PER_MINUTE * 3; // (hit pauses stop the clock, so allow plenty)
     for (let n = 0; n < limit && !morning; n++) {
-      const events = stepWorld(w, loop[n % loop.length]);
+      const events = stepWorld(w, must(loop[n % loop.length], 'loop[n % loop.length]'));
       const inn = innHealth(w);
       if (inn) { sawDoor = true; assert.ok(inn.hp >= 0 && inn.hp <= inn.max); }
       if (nightOn(w)) assert.equal(w.mage.area, 'town', 'nobody leaves the town on the night');
-      else assert.ok(!w.areas.town.actors.some(a => a.kind === 'monster'), 'outside the night, no monster is in the town');
+      else assert.ok(!stateIn(w, 'town').actors.some(a => a.kind === 'monster'), 'outside the night, no monster is in the town');
       for (const e of eventsOf(events, 'night-ended')) { assert.equal(ended, null, 'the night is decided once'); ended = e; }
       for (const e of eventsOf(events, 'day-ended')) {
         morning = true;
         assert.ok(ended, 'the day ends after the night is decided');
-        assert.equal(e.reason, ended!.result === 'won' ? 'defended' : 'overrun');
+        assert.equal(e.reason, must(ended, 'ended').result === 'won' ? 'defended' : 'overrun');
         assert.ok(e.minutes < DAY_END);
       }
     }
     assert.ok(morning && sawDoor, `the night never ended: ${describe(w)}`);
     assert.deepEqual([w.time.day, w.time.minutes, w.mage.area, w.mage.hp], [8, DAY_START, HOME_AREA, w.mage.maxHp]);
     assert.ok(!nightOn(w) && !nightAhead(w) && w.defense.sheltered.length === 0);
-    assert.ok(!w.areas.town.actors.some(a => a.id.startsWith('night:') || (a.kind === 'obstacle' && a.team === 'town')), 'the night leaves nothing behind on the map');
+    assert.ok(!stateIn(w, 'town').actors.some(a => a.id.startsWith('night:') || (a.kind === 'obstacle' && a.team === 'town')), 'the night leaves nothing behind on the map');
     assert.ok(Object.keys(w.monsters.brains).every(id => !id.startsWith('night:')));
     // every villager who went in is back on the map or was lost when the inn fell
     for (const id of lives) {
-      const a = villagerOf(w, id), rec = w.villagers.byId[id];
-      assert.equal(!!a, !ended!.died.includes(id), `${id} is home again unless the night took them`);
+      const a = villagerOf(w, id), rec = must(w.villagers.byId[id], 'w.villagers.byId[id]');
+      assert.equal(!!a, !must(ended, 'ended').died.includes(id), `${id} is home again unless the night took them`);
       if (a) assert.ok(a.hp > 0 && !rec.dead);
     }
-    if (ended!.result === 'won') assert.deepEqual([ended!.died, ended!.hurt, ended!.lostGold], [[], [], 0]);
+    if (must(ended, 'ended').result === 'won') assert.deepEqual([must(ended, 'ended').died, must(ended, 'ended').hurt, must(ended, 'ended').lostGold], [[], [], 0]);
     assert.deepEqual(JSON.parse(JSON.stringify(w)), w, 'and it all saves');
   }, Math.max(8, Math.round(RUNS / 10)));
 
@@ -1422,7 +1424,7 @@ check('no monster is ever in the town outside a defense night, and on one only t
   fc.tuple(seed, fc.boolean(), fc.integer({ min: 1, max: 9 }), clock, session), ([s, guided, day, c, steps]) => {
     const w = guided ? newGame(s) : newWorld(s);
     const sound = (): void => {
-      const monsters = w.areas.town.actors.filter(a => a.kind === 'monster');
+      const monsters = stateIn(w, 'town').actors.filter(a => a.kind === 'monster');
       if (!nightOn(w)) assert.deepEqual(monsters.map(a => a.id), [], `day ${w.time.day}, ${w.time.minutes} minutes`);
       else assert.ok(monsters.every(a => a.id.startsWith('night:')));
       assert.ok(Object.values(w.monsters.brains).every(b => b.area !== 'town' || nightOn(w)));
@@ -1438,10 +1440,12 @@ check('no monster is ever in the town outside a defense night, and on one only t
   }, Math.max(8, Math.round(RUNS / 10)));
 
 // stream E, hit pauses: whatever is pressed while the world stands still is played on the first step that moves, and only once
+const LIFT: Act = { kind: 'lift' };
+const nameAct = (name: string): Act => ({ kind: 'name', name });
 const press: fc.Arbitrary<Partial<Intent>> = fc.oneof(
   fc.constant({ cast: true }), fc.constant({ dodge: true }), fc.constant({ lock: true }), fc.constant({ interact: true }), fc.constant({ saved: true }), fc.constant({ sleep: true }),
   fc.constant({ clear: true }), fc.integer({ min: 0, max: 1 }).map(quick => ({ quick })), fc.integer({ min: 0, max: BAR_SLOTS - 1 }).map(hold => ({ hold })),
-  fc.constantFrom(1 as const, -1 as const).map(cycle => ({ cycle })), fc.constant({ take: 'a-request' }), fc.constant({ act: { kind: 'lift' } as Act }));
+  fc.constantFrom(1 as const, -1 as const).map(cycle => ({ cycle })), fc.constant({ take: 'a-request' }), fc.constant({ act: LIFT }));
 check('no press is lost in a hit pause: it is played once the world moves, and once only', fc.tuple(fc.integer({ min: 1, max: 12 }), fc.nat(11), press), ([stop, at, p]) => {
   const w = newWorld(1), when = at % stop;
   w.monsters.feel.stop = stop;
@@ -1465,14 +1469,14 @@ check('whatever the player does in a new game, the story stays whole: a known be
     assert.deepEqual([runes, slots], [RUNES.length, 1], 'a new game has every rune and one slot');
     for (const mv of moves) {
       // edits a script could make: walking through an exit, a night passing, having met everyone
-      if (mv.press === 'hill' || mv.press === 'tower' || mv.press === 'town') { w.mage.area = mv.press; w.mage.x = AREAS[mv.press].start.x; w.mage.y = AREAS[mv.press].start.y; }
+      if (mv.press === 'hill' || mv.press === 'tower' || mv.press === 'town') { w.mage.area = mv.press; w.mage.x = areaOf(mv.press).start.x; w.mage.y = areaOf(mv.press).start.y; }
       if (mv.press === 'night') w.time.day++;
-      if (mv.press === 'meet') for (const v of VILLAGERS) w.villagers.byId[v.id].met = true;
+      if (mv.press === 'meet') for (const v of VILLAGERS) must(w.villagers.byId[v.id], 'w.villagers.byId[v.id]').met = true;
       for (let i = 0; i < mv.n; i++) {
         const first = i === 0;
         const intent: Intent = { ...IDLE, x: mv.x, y: mv.y, interact: first && mv.press === 'interact', cast: first && mv.press === 'cast', dodge: first && mv.press === 'dodge',
           rune: first && mv.press === 'rune' ? mv.n % 4 : null,
-          ...(first && mv.press === 'name' ? { act: { kind: 'name', name: mv.name } as Act } : {}), ...(first && mv.press === 'sleep' ? { sleep: true } : {}) };
+          ...(first && mv.press === 'name' ? { act: nameAct(mv.name) } : {}), ...(first && mv.press === 'sleep' ? { sleep: true } : {}) };
         const events = stepWorld(w, intent);
         for (const e of eventsOf(events, 'town-named')) { assert.equal(named, null, 'the town is named once'); named = e.name; }
         for (const e of eventsOf(events, 'story-beat')) assert.ok(e.beat === '' || beatRow(e.beat), `"${e.beat}" is a beat`);
@@ -1486,8 +1490,8 @@ check('whatever the player does in a new game, the story stays whole: a known be
       // whoever is leading is alive, in the town and on ground they can stand on
       for (const v of VILLAGERS) {
         if (!storyLeading(w, v.id)) continue;
-        const a = w.areas[v.area].actors.find(x => x.id === v.id);
-        assert.ok(a && alive(a) && canStand(AREAS[v.area], a.x, a.y, a.feet), `${v.id} leads from open ground: ${describe(w)}`);
+        const a = stateIn(w, v.area).actors.find(x => x.id === v.id);
+        assert.ok(a && alive(a) && canStand(areaOf(v.area), a.x, a.y, a.feet), `${v.id} leads from open ground: ${describe(w)}`);
       }
       if (w.time.day > 1) assert.ok(!inIntro(w) && st.lead === null && st.named, 'a night ends the arrival');
       const known = RUNES.filter(r => runeKnown(w, r)).length;
@@ -1505,7 +1509,7 @@ check('whatever the player does in a new game, the story stays whole: a known be
 
 // --- the garden ---------------------------------------------------------------------------------------------
 const openTiles: Array<{ tx: number; ty: number }> = [];
-for (let ty = 0; ty < AREAS.hill.rows; ty++) for (let tx = 0; tx < AREAS.hill.cols; tx++) if (canPlot(AREAS.hill, tx, ty)) openTiles.push({ tx, ty });
+for (let ty = 0; ty < areaOf('hill').rows; ty++) for (let tx = 0; tx < areaOf('hill').cols; tx++) if (canPlot(areaOf('hill'), tx, ty)) openTiles.push({ tx, ty });
 check('the garden keeps its books: plots are only made on open grass by the tower and never too many, a crop never grows past ripe or without water, seeds and harvests add up, and the use hint says what the key does',
   fc.tuple(seed,
     fc.array(fc.record({ tile: fc.nat(), crop: fc.constantFrom(null, 'herb', 'shroom'), growth: fc.nat(3), watered: fc.boolean() }), { maxLength: 6 }),
@@ -1514,13 +1518,13 @@ check('the garden keeps its books: plots are only made on open grass by the towe
     w.mage.area = 'hill';
     // some tiles start as plots, at any point of a crop's life, so the short sessions meet every state
     for (const pl of start) {
-      const t = openTiles[pl.tile % openTiles.length];
-      w.garden.plots[plotKey('hill', t.tx, t.ty)] = { area: 'hill', ...t, crop: pl.crop, growth: pl.crop ? Math.min(pl.growth, cropRow(pl.crop)!.growDays) : 0, watered: pl.watered };
+      const t = must(openTiles[pl.tile % openTiles.length], 'openTiles[pl.tile % openTiles.length]');
+      w.garden.plots[plotKey('hill', t.tx, t.ty)] = { area: 'hill', ...t, crop: pl.crop, growth: pl.crop ? Math.min(pl.growth, must(cropRow(pl.crop), 'cropRow(pl.crop)').growDays) : 0, watered: pl.watered };
     }
     addItem(w.bag, 'herb-seed', 3); addItem(w.bag, 'shroom-spore', 3);
     const seeds = (): number => countItem(w.bag, 'herb-seed') + countItem(w.bag, 'shroom-spore');
     const step = (intent: Intent, night = false): void => {
-      const before = JSON.parse(JSON.stringify(w.garden.plots)) as typeof w.garden.plots, hadSeeds = seeds(), hint = w.mage.area === 'hill' ? useHint(w) : null, day = w.time.day;
+      const before = jsonCopy(w.garden.plots), hadSeeds = seeds(), hint = w.mage.area === 'hill' ? useHint(w) : null, day = w.time.day;
       const live = liveSteps(w), stood = `${w.mage.x},${w.mage.y},${w.mage.dir},${w.mage.state}`;
       if (night) { w.time.day++; w.crossing = 0; } // the night is put on by hand: it is not spent on the way through an exit
       const events = stepWorld(w, intent);
@@ -1531,12 +1535,12 @@ check('the garden keeps its books: plots are only made on open grass by the towe
         assert.equal(cut.length > 0, hint === 'harvest', `harvest, hint ${hint}`);
       }
       assert.equal(seeds(), hadSeeds - sown.length, 'each sowing takes one seed');
-      for (const e of cut) { const row = cropRow(e.crop)!; assert.ok(e.count >= row.min && e.count <= row.max && e.item === row.item); }
+      for (const e of cut) { const row = must(cropRow(e.crop), 'cropRow(e.crop)'); assert.ok(e.count >= row.min && e.count <= row.max && e.item === row.item); }
       assert.ok(Object.keys(w.garden.plots).length <= Math.max(MAX_PLOTS, Object.keys(before).length), 'never more plots than the garden holds');
       for (const [key, pl] of Object.entries(w.garden.plots)) {
         assert.equal(key, plotKey(pl.area, pl.tx, pl.ty));
-        assert.ok(canPlot(AREAS[pl.area], pl.tx, pl.ty), `${key} is open grass by the tower`);
-        const row = pl.crop ? cropRow(pl.crop)! : null, was = before[key];
+        assert.ok(canPlot(areaOf(pl.area), pl.tx, pl.ty), `${key} is open grass by the tower`);
+        const row = pl.crop ? must(cropRow(pl.crop), 'cropRow(pl.crop)') : null, was = before[key];
         assert.ok(pl.growth >= 0 && pl.growth <= (row?.growDays ?? 0), `${key} growth ${pl.growth}`);
         if (was && was.crop === pl.crop && pl.crop) {
           // it grows at most a day at a time, only over a night, and only if it was watered the day before
@@ -1548,9 +1552,9 @@ check('the garden keeps its books: plots are only made on open grass by the towe
     };
     for (const [steps, pick, dx, dy, d, night] of visits) {
       // stand near a plot (or some open grass), facing some way, and play; some visits end with a night going by
-      const plots = Object.values(w.garden.plots), t = plots.length ? plots[pick % plots.length] : openTiles[pick % openTiles.length];
+      const plots = Object.values(w.garden.plots), t = must(plots.length ? plots[pick % plots.length] : openTiles[pick % openTiles.length], 'a tile to stand by');
       const x = (t.tx + 0.5) * TILE + dx, y = (t.ty + 0.5) * TILE + dy;
-      if (w.mage.hp > 0 && canStand(AREAS.hill, x, y, w.mage.feet, w.areas.hill.actors)) { w.mage.area = 'hill'; w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.crossing = 0; }
+      if (w.mage.hp > 0 && canStand(areaOf('hill'), x, y, w.mage.feet, stateIn(w, 'hill').actors)) { w.mage.area = 'hill'; w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.crossing = 0; }
       steps.forEach(i => step(i));
       if (night) step({ ...IDLE }, true);
     }
@@ -1567,19 +1571,19 @@ check('however the furniture is floated, turned, set down, sent back and walked 
   ), { minLength: 1, maxLength: 40 })),
   ([s, todo]) => {
     const w = newWorld(s);
-    w.mage.area = 'tower'; w.mage.x = AREAS.tower.start.x; w.mage.y = AREAS.tower.start.y;
+    w.mage.area = 'tower'; w.mage.x = areaOf('tower').start.x; w.mage.y = areaOf('tower').start.y;
     const ids = furniture(w).map(p => p.id);
     for (const t of todo) {
       // a walk or a dodge may have carried him onto the door: the crossing runs its course first (no menu opens
       // during one, so nothing is asked meanwhile), and he is put back in the room
       if (w.crossing > 0) {
         while (w.crossing > 0) stepWorld(w, { ...IDLE });
-        if (w.mage.area !== 'tower') { w.mage.area = 'tower'; const at = roomNear(areaIn(w, 'tower'), AREAS.tower.start.x, AREAS.tower.start.y, w.mage.feet); w.mage.x = at.x; w.mage.y = at.y; }
+        if (w.mage.area !== 'tower') { w.mage.area = 'tower'; const at = roomNear(areaIn(w, 'tower'), areaOf('tower').start.x, areaOf('tower').start.y, w.mage.feet); w.mage.x = at.x; w.mage.y = at.y; }
       }
       const layout = JSON.stringify(w.tower.layout);
       if (t.kind === 'walk') {
         for (let i = 0; i < t.steps && w.mage.area === 'tower'; i++) stepWorld(w, { ...IDLE, x: t.x, y: t.y });
-        if (w.mage.area !== 'tower') { w.mage.area = 'tower'; const at = roomNear(areaIn(w, 'tower'), AREAS.tower.start.x, AREAS.tower.start.y, w.mage.feet); w.mage.x = at.x; w.mage.y = at.y; }
+        if (w.mage.area !== 'tower') { w.mage.area = 'tower'; const at = roomNear(areaIn(w, 'tower'), areaOf('tower').start.x, areaOf('tower').start.y, w.mage.feet); w.mage.x = at.x; w.mage.y = at.y; }
         assert.equal(JSON.stringify(w.tower.layout), layout, 'walking moves no furniture');
       } else if (t.kind === 'key') {
         // the floating spell's keys: lift what is in reach, turn it, set it down in front of him, send it back
@@ -1598,11 +1602,11 @@ check('however the furniture is floated, turned, set down, sent back and walked 
           assert.equal(lifted, w.tower.held !== null);
           assert.equal(JSON.stringify(w.tower.layout), layout, 'lifting moves nothing yet');
         }
-        if (w.tower.held) assert.ok(!areaIn(w, 'tower').props.some(p => p.id === w.tower.held!.prop), 'the piece in the air is not in the room');
+        if (w.tower.held) assert.ok(!areaIn(w, 'tower').props.some(p => p.id === must(w.tower.held, 'w.tower.held').prop), 'the piece in the air is not in the room');
       } else {
         if (w.tower.held && t.kind === 'move') stepWorld(w, { ...IDLE, dodge: true });
         if (w.tower.held && t.kind === 'move') continue; // he stands where it belongs: it stays in the air
-        const act = t.kind === 'tidy' ? { kind: 'tidy' as const } : { kind: 'move' as const, prop: ids[t.piece % ids.length], x: t.x, y: t.y, face: t.face };
+        const act = t.kind === 'tidy' ? { kind: 'tidy' as const } : { kind: 'move' as const, prop: must(ids[t.piece % ids.length], 'a piece'), x: t.x, y: t.y, face: t.face };
         if (t.kind === 'move' && t.mended && !unlocked(w, BREWING)) grant(w, [], { unlock: BREWING });
         const events = stepWorld(w, { ...IDLE, act });
         const done = events.some(e => e.type === 'furniture-moved' || e.type === 'furniture-tidied'), refused = events.some(e => e.type === 'act-refused');
@@ -1620,7 +1624,7 @@ check('however the furniture is floated, turned, set down, sent back and walked 
   });
 
 // --- wood cutting -------------------------------------------------------------------------------------------
-const forestTrees = AREAS.forest.props.filter(p => p.tree);
+const forestTrees = areaOf('forest').props.filter(p => p.tree);
 check('wood cutting keeps its books: cuts only ever go up to a tree\'s toughness, only a felled tree gives wood and gives it once, a stump stays down until its days are up, and no tree outside the forest is touched',
   fc.tuple(seed,
     fc.array(fc.tuple(session, fc.nat(), fc.integer({ min: -40, max: 40 }), fc.integer({ min: -40, max: 40 }), dir, fc.constantFrom('forest', 'forest', 'forest', 'town', 'hill'), fc.boolean()), { minLength: 1, maxLength: 8 })), ([s, visits]) => {
@@ -1628,14 +1632,14 @@ check('wood cutting keeps its books: cuts only ever go up to a tree\'s toughness
     w.progress.xp = 99; // the wind rune is awake
     const step = (intent: Intent, night = false): void => {
       const here = w.mage.area, wood = countItem(w.bag, 'wood'), day = w.time.day;
-      const was = new Map(AREAS[here].props.filter(p => p.tree).map(p => [p.id, { cuts: cutsIn(w, here, p), down: felled(w, here, p) }]));
+      const was = new Map(areaOf(here).props.filter(p => p.tree).map(p => [p.id, { cuts: cutsIn(w, here, p), down: felled(w, here, p) }]));
       if (night) w.time.day++;
       w.mage.mana = w.mage.maxMana;
       const events = stepWorld(w, intent);
       const cut = eventsOf(events, 'tree-cut'), fell = eventsOf(events, 'tree-felled');
       if (w.mage.area !== 'forest' && here !== 'forest') {
         assert.deepEqual([...cut, ...fell], [], 'nothing is cut outside the forest');
-        assert.ok(!AREAS[here].props.some(p => p.tree && (felled(w, here, p) || cutsIn(w, here, p) > 0)), 'every tree there is whole');
+        assert.ok(!areaOf(here).props.some(p => p.tree && (felled(w, here, p) || cutsIn(w, here, p) > 0)), 'every tree there is whole');
       }
       let gained = 0;
       for (const e of fell) {
@@ -1649,23 +1653,23 @@ check('wood cutting keeps its books: cuts only ever go up to a tree\'s toughness
       if (!fell.length && w.time.day === day) assert.ok(countItem(w.bag, 'wood') <= wood, 'no wood without a tree coming down');
       for (const e of cut) assert.ok(e.cuts >= 1 && e.cuts < e.of && e.of === treeRow(e.tree).toughness && (e.away === 1 || e.away === -1));
       if (w.mage.area !== here) return;
-      for (const p of AREAS[here].props) {
+      for (const p of areaOf(here).props) {
         if (!p.tree) continue;
-        const before = was.get(p.id)!, cuts = cutsIn(w, here, p), down = felled(w, here, p);
+        const before = must(was.get(p.id), 'was.get(p.id)'), cuts = cutsIn(w, here, p), down = felled(w, here, p);
         assert.ok(cuts >= 0 && cuts < treeRow(p.tree).toughness, `${p.id} cuts ${cuts}`);
         if (down) assert.equal(cuts, 0);
         if (down && !before.down) assert.ok(fell.some(e => e.prop === p.id), `${p.id} came down with an event`);
         if (before.down && !down) assert.ok(w.time.day > day, 'a stump only grows back overnight');
         if (!before.down && !down && w.time.day === day) assert.ok(cuts >= before.cuts, 'a cut does not heal in a day');
         if (cuts > before.cuts) assert.ok(cut.some(e => e.prop === p.id));
-        if (down) assert.ok(standsOn(w, here, p)! > w.time.day);
+        if (down) assert.ok(must(standsOn(w, here, p), 'standsOn(w, here, p)') > w.time.day);
       }
     };
     for (const [steps, pick, dx, dy, d, area, night] of visits) {
       // stand near a tree, facing some way, and play; some visits end with a night going by
-      const trees = area === 'forest' ? forestTrees : AREAS[area].props.filter(p => p.tree), t = trees[pick % trees.length];
+      const trees = area === 'forest' ? forestTrees : areaOf(area).props.filter(p => p.tree), t = must(trees[pick % trees.length], 'trees[pick % trees.length]');
       const x = t.x + dx, y = t.y + dy;
-      if (w.mage.hp > 0 && w.mage.state !== 'cast' && canStand(AREAS[area], x, y, w.mage.feet, w.areas[area].actors)) { w.mage.area = area; w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.spells.shots = []; }
+      if (w.mage.hp > 0 && w.mage.state !== 'cast' && canStand(areaOf(area), x, y, w.mage.feet, stateIn(w, area).actors)) { w.mage.area = area; w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.spells.shots = []; }
       steps.forEach(i => step(i));
       if (night) step({ ...IDLE }, true);
     }

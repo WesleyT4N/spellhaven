@@ -20,9 +20,11 @@ import { unlocked } from '../src/game/progress';
 import { loadSave, saveText } from '../src/game/save';
 import { canRest, DAY_END, EVENING_START, HOME_AREA, NIGHT_START } from '../src/game/time';
 import { hearts, villagerAlive } from '../src/game/villagers';
-import { newWorld, stepWorld, type World } from '../src/game/world';
+import { newWorld, stepWorld, type World, stateIn } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
 import { BagOverlay } from '../src/scenes/overlays/bag';
+import { must } from '../src/must';
+import { obj, parseObj } from './helpers/json';
 
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const fresh = (script: string, seed = 3): World => { const w = newWorld(seed); play(w, script); return w; };
@@ -30,7 +32,9 @@ const fresh = (script: string, seed = 3): World => { const w = newWorld(seed); p
 const STOCKED = 'calm; day 4; give thorn 12; give firewood 12; give shroom 12; give ore 12; give salt 12; give herb 12; give trap 6; give ward 12; give barrier 6; wait 1';
 /** A clear patch of the square's south end, facing south. */
 const ON_SQUARE = 'tp 24 17.5; face s';
-const nightMonsters = (w: World): Actor[] => w.areas.town.actors.filter(a => a.id.startsWith('night:'));
+/** The night under way (read through a call, so an earlier `night = null` in a test does not narrow it). */
+const nightOf = (w: World): NonNullable<World['defense']['night']> => must(w.defense.night, 'a night under way');
+const nightMonsters = (w: World): Actor[] => stateIn(w, 'town').actors.filter(a => a.id.startsWith('night:'));
 const steps = (w: World, n: number, each?: () => void): GameEvent[] => {
   const out: GameEvent[] = [];
   for (let i = 0; i < n; i++) { out.push(...stepWorld(w, { ...IDLE })); each?.(); }
@@ -45,8 +49,8 @@ for (const w of WARDS) {
   if (w.kind === 'barrier') assert.ok((w.hp ?? 0) > 0 && w.effects.length === 0);
   else assert.ok(w.charges > 0 && w.radius > 0 && w.every > 0 && w.effects.length > 0, `${w.id} fires`);
 }
-assert.ok(wardRow('trap')!.effects.some(e => e.damage), 'the trap damages');
-assert.ok(wardRow('ward')!.effects.some(e => e.slow), 'the ward slows');
+assert.ok(must(wardRow('trap'), "wardRow('trap')").effects.some(e => e.damage), 'the trap damages');
+assert.ok(must(wardRow('ward'), "wardRow('ward')").effects.some(e => e.slow), 'the ward slows');
 assert.equal(DEFENSE.bell, EVENING_START);
 assert.equal(DEFENSE.start, NIGHT_START);
 assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is over before the mage would pass out');
@@ -94,10 +98,10 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.equal(placed.length, 1);
   assert.equal(w.defense.placed.length, 1);
   // it snaps to the tile grid: a trap takes the 2 by 2 tiles below the one he stands on, lined up with the nearest tile edge
-  assert.deepEqual([placed[0].x, placed[0].y], [Math.round(w.mage.x / 32) * 32, (Math.floor(w.mage.y / 32) + 2) * 32]);
-  assert.deepEqual([placed[0].x % 32, placed[0].y % 32], [0, 0]);
-  assert.equal(feetOf(wardRow('trap')!).halfW, 30);
-  assert.equal(feetOf(wardRow('barrier')!).halfW, 30, 'and so is a barrier');
+  assert.deepEqual([must(placed[0], 'placed[0]').x, must(placed[0], 'placed[0]').y], [Math.round(w.mage.x / 32) * 32, (Math.floor(w.mage.y / 32) + 2) * 32]);
+  assert.deepEqual([must(placed[0], 'placed[0]').x % 32, must(placed[0], 'placed[0]').y % 32], [0, 0]);
+  assert.equal(feetOf(must(wardRow('trap'), "wardRow('trap')")).halfW, 30);
+  assert.equal(feetOf(must(wardRow('barrier'), "wardRow('barrier')")).halfW, 30, 'and so is a barrier');
   assert.equal(countItem(w.bag, 'trap'), 5, 'the one set down left the pack');
   assert.equal(countItem(w.bag, 'thorn'), 12, 'setting one down costs no materials: making it did');
   // the same spot twice, water, a wall, too far from town, an empty bag, something that is not a defense
@@ -164,18 +168,18 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
 // ---- the trap: a monster stepping on it is burned, with whoever stands close, three times and then it is gone
 {
   const w = fresh(`${STOCKED}; ${ON_SQUARE}; place trap`);
-  const p = w.defense.placed[0];
+  const p = must(w.defense.placed[0], 'w.defense.placed[0]');
   const a = spawnMonster(w, 'town', 'lantern-shade', 'test:1', p.x + 4, p.y), near = spawnMonster(w, 'town', 'capling', 'test:2', p.x - 24, p.y);
   const far = spawnMonster(w, 'town', 'capling', 'test:3', p.x + 80, p.y);
   let events = steps(w, 1);
-  const dmg = wardRow('trap')!.effects[0].damage!;
+  const dmg = must(must(must(wardRow('trap'), "wardRow('trap')").effects[0], "wardRow('trap').effects[0]").damage, "wardRow('trap').effects[0].damage");
   assert.equal(a.hp, a.maxHp - dmg);
   assert.equal(near.hp, near.maxHp - dmg, 'the burst reaches the monster beside it');
   assert.equal(far.hp, far.maxHp);
   assert.equal(eventsOf(events, 'defense-fired').length, 1);
   assert.ok(eventsOf(events, 'hit').some(h => h.actor === 'test:1' && h.pause === 0), 'a trap\'s hit is read as a hit, and never pauses the game');
   assert.equal(w.mage.hp, w.mage.maxHp, 'it never hurts the mage standing next to it');
-  events = steps(w, wardRow('trap')!.every * 3);
+  events = steps(w, must(wardRow('trap'), "wardRow('trap')").every * 3);
   assert.equal(eventsOf(events, 'defense-fired').length, 2);
   assert.equal(eventsOf(events, 'defense-spent').length, 1);
   assert.equal(w.defense.placed.length, 0);
@@ -187,7 +191,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   const run = (warded: boolean): number => {
     const w = fresh(`${STOCKED}; ${ON_SQUARE}${warded ? '; place ward' : ''}; tp 24 14; calm off`);
     const a = spawnMonster(w, 'town', 'lantern-shade', 'test:1', 24 * TILE - 40, 18.4 * TILE);
-    w.monsters.brains['test:1'].home = { x: a.x + 80, y: a.y };
+    must(w.monsters.brains['test:1'], "w.monsters.brains['test:1']").home = { x: a.x + 80, y: a.y };
     // it is away from home and nobody is near: it walks back, past the ward
     w.mage.x = 2 * TILE; w.mage.y = 26 * TILE;
     const x0 = a.x;
@@ -231,7 +235,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.equal(w.mage.area, 'town');
   assert.ok(nightOn(w) && fighting(w));
   assert.deepEqual(innHealth(w), { hp: DEFENSE.innHp, max: DEFENSE.innHp });
-  const door = w.areas.town.actors.find(a => a.id === INN_DOOR.id)!;
+  const door = must(stateIn(w, 'town').actors.find(a => a.id === INN_DOOR.id), "stateIn(w, 'town').actors.find(a => a.id === INN_DOOR.id)");
   assert.ok(door && door.team === 'town');
   play(w, 'tp 47.8 12; walk e 30');
   assert.equal(w.mage.area, 'town', 'the roads out are shut');
@@ -240,27 +244,27 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
 // ---- nobody defends: the monsters walk in from both gates, break the door, and the night ends early
 {
   const w = fresh('day 6; tp 4 26; clock 20:59; gold 100');
-  w.areas.town.actors.find(a => a.id === 'wick')!.hp = 15;
+  must(stateIn(w, 'town').actors.find(a => a.id === 'wick'), "stateIn(w, 'town').actors.find(a => a.id === 'wick')").hp = 15;
   const events = steps(w, 12000, () => { if (w.defense.night) for (const a of nightMonsters(w)) assert.ok(canStand(town, a.x, a.y, a.feet), `${a.id} is on the ground`); });
   const gates = new Set(eventsOf(events, 'monster-arrived').map(e => e.gate));
   assert.deepEqual([...gates].sort(), ['east', 'south']);
   const ended = eventsOf(events, 'night-ended');
   assert.equal(ended.length, 1);
-  assert.equal(ended[0].result, 'lost');
-  assert.deepEqual(ended[0].died, ['wick'], 'the one who was already hurt does not live through it');
-  assert.equal(ended[0].hurt.length, VILLAGERS.length - 1);
-  assert.equal(ended[0].lostGold, 25);
+  assert.equal(must(ended[0], 'ended[0]').result, 'lost');
+  assert.deepEqual(must(ended[0], 'ended[0]').died, ['wick'], 'the one who was already hurt does not live through it');
+  assert.equal(must(ended[0], 'ended[0]').hurt.length, VILLAGERS.length - 1);
+  assert.equal(must(ended[0], 'ended[0]').lostGold, 25);
   assert.equal(w.progress.gold, 75);
   const day = eventsOf(events, 'day-ended');
   assert.equal(day.length, 1);
-  assert.equal(day[0].reason, 'overrun');
-  assert.ok(day[0].minutes < DEFENSE.end, 'the night ended early');
+  assert.equal(must(day[0], 'day[0]').reason, 'overrun');
+  assert.ok(must(day[0], 'day[0]').minutes < DEFENSE.end, 'the night ended early');
   assert.equal(w.time.day, 8);
   assert.equal(w.mage.area, HOME_AREA);
   assert.ok(!nightOn(w) && !nightAhead(w) && w.defense.last === 'lost');
   assert.ok(!villagerAlive(w, 'wick') && villagerAlive(w, 'maren'));
-  assert.equal(w.areas.town.actors.filter(a => a.kind === 'villager').length, VILLAGERS.length - 1, 'the living are back in town');
-  assert.ok(!w.areas.town.actors.some(a => a.id === INN_DOOR.id || a.id.startsWith('night:')), 'nothing of the night is left on the map');
+  assert.equal(stateIn(w, 'town').actors.filter(a => a.kind === 'villager').length, VILLAGERS.length - 1, 'the living are back in town');
+  assert.ok(!stateIn(w, 'town').actors.some(a => a.id === INN_DOOR.id || a.id.startsWith('night:')), 'nothing of the night is left on the map');
   assert.ok(!Object.keys(w.monsters.brains).some(id => id.startsWith('night:')));
 }
 
@@ -274,43 +278,43 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   });
   for (const e of eventsOf(events, 'wave-started')) waves.push(e.wave);
   assert.deepEqual(waves, [1, 2, 3, 4, 5]);
-  const ended = eventsOf(events, 'night-ended')[0];
+  const ended = must(eventsOf(events, 'night-ended')[0], "eventsOf(events, 'night-ended')[0]");
   assert.equal(ended.result, 'won');
   assert.equal(ended.killed, WAVES.reduce((n, r) => n + r.count, 0));
   assert.equal(killed, ended.killed);
   assert.equal(w.progress.gold, DEFENSE.reward.gold);
   assert.equal(w.progress.xp, DEFENSE.reward.xp);
   assert.ok(VILLAGERS.every(v => hearts(w, v.id) === 1), 'a heart with everyone who sheltered');
-  assert.equal(eventsOf(events, 'day-ended')[0].reason, 'defended');
-  assert.equal(eventsOf(events, 'day-ended')[0].gold, DEFENSE.reward.gold, 'the reward shows in the day\'s takings');
+  assert.equal(must(eventsOf(events, 'day-ended')[0], "eventsOf(events, 'day-ended')[0]").reason, 'defended');
+  assert.equal(must(eventsOf(events, 'day-ended')[0], "eventsOf(events, 'day-ended')[0]").gold, DEFENSE.reward.gold, 'the reward shows in the day\'s takings');
   assert.equal(w.time.day, 8);
   assert.equal(w.defense.last, 'won');
-  assert.equal(w.areas.town.actors.filter(a => a.kind === 'villager').length, VILLAGERS.length);
+  assert.equal(stateIn(w, 'town').actors.filter(a => a.kind === 'villager').length, VILLAGERS.length);
 }
 
 // ---- nobody beaten but the inn still standing at the end: the monsters give up and run
 {
   const w = fresh('day 6; tp 4 26; clock 20:59; wait 70');
-  const door = w.areas.town.actors.find(a => a.id === INN_DOOR.id)!;
+  const door = must(stateIn(w, 'town').actors.find(a => a.id === INN_DOOR.id), "stateIn(w, 'town').actors.find(a => a.id === INN_DOOR.id)");
   const events = steps(w, 16000, () => { if (alive(door)) door.hp = door.maxHp; });
-  const ended = eventsOf(events, 'night-ended')[0];
+  const ended = must(eventsOf(events, 'night-ended')[0], "eventsOf(events, 'night-ended')[0]");
   assert.equal(ended.result, 'won');
   assert.ok(eventsOf(events, 'monster-fled').length > 0);
-  assert.equal(eventsOf(events, 'day-ended')[0].reason, 'defended');
-  assert.ok(eventsOf(events, 'day-ended')[0].minutes < DAY_END, 'he does not pass out at the end of it');
+  assert.equal(must(eventsOf(events, 'day-ended')[0], "eventsOf(events, 'day-ended')[0]").reason, 'defended');
+  assert.ok(must(eventsOf(events, 'day-ended')[0], "eventsOf(events, 'day-ended')[0]").minutes < DAY_END, 'he does not pass out at the end of it');
 }
 
 // ---- a barrier: it rises at dusk, the way round it is longer, and monsters that meet it break it
 {
   const w = fresh(`${STOCKED}; calm off`);
   // across the east road where it runs between the smithy's corner and the trees
-  const east = GATES.east;
+  const east = must(GATES.east, 'GATES.east');
   const before = distToInn(w, east.x, east.y);
   // two side by side close the east road
   play(w, 'tp 44 11; face e; place barrier; tp 44 13; face e; place barrier; tp 4 26; day 2; clock 20:59; wait 70');
-  const walls = w.areas.town.actors.filter(a => a.row === 'barrier');
+  const walls = stateIn(w, 'town').actors.filter(a => a.row === 'barrier');
   assert.equal(walls.length, 2, 'both barriers rose');
-  assert.deepEqual(walls[0].feet, { halfW: 30, halfD: 30 });
+  assert.deepEqual(must(walls[0], 'walls[0]').feet, { halfW: 30, halfD: 30 });
   const after = distToInn(w, east.x, east.y);
   assert.ok(after > before + 30, `the way from the east gate got longer (${before} to ${after})`);
   assert.ok(Number.isFinite(after), 'and there still is one');
@@ -328,13 +332,13 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
     w.defense.placed.push({ id: `ward:t${dx}${dy}`, ward: 'barrier', x: g.x + dx, y: g.y + dy, charges: 0, cd: 0 });
   }
   // the next step of a night in progress does not raise new ones, so raise them the way dusk does: through a save and a new dusk
-  w.defense.night = null; w.areas.town.actors = w.areas.town.actors.filter(a => a.id !== INN_DOOR.id); w.time.minutes = NIGHT_START - 1; w.time.tick = 62;
+  w.defense.night = null; stateIn(w, 'town').actors = stateIn(w, 'town').actors.filter(a => a.id !== INN_DOOR.id); w.time.minutes = NIGHT_START - 1; w.time.tick = 62;
   steps(w, 2);
-  assert.equal(w.areas.town.actors.filter(a => a.row.startsWith('barrier')).length, 8);
+  assert.equal(stateIn(w, 'town').actors.filter(a => a.row.startsWith('barrier')).length, 8);
   const a = spawnMonster(w, 'town', 'bramble-imp', 'night:cage', g.x, g.y);
-  w.monsters.brains[a.id].march = true;
-  w.monsters.brains[a.id].home = { ...DOORS.inn };
-  w.defense.night!.out.push(a.id);
+  must(w.monsters.brains[a.id], 'w.monsters.brains[a.id]').march = true;
+  must(w.monsters.brains[a.id], 'w.monsters.brains[a.id]').home = { ...DOORS.inn };
+  nightOf(w).out.push(a.id);
   const events = steps(w, 2400);
   // (a strike that lands between two walls wears both down, so more than one may fall)
   const broken = eventsOf(events, 'barrier-broken').length;
@@ -349,9 +353,9 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   const w = fresh(`${STOCKED}; calm off; day 2; tp 4 26; clock 20:59; wait 70`);
   const g = { x: 24 * TILE, y: 18.5 * TILE };
   w.defense.placed.push({ id: 'ward:sight', ward: 'barrier', x: g.x, y: g.y, charges: 0, cd: 0 });
-  w.defense.night = null; w.areas.town.actors = w.areas.town.actors.filter(a => a.id !== INN_DOOR.id); w.time.minutes = NIGHT_START - 1; w.time.tick = 62;
+  w.defense.night = null; stateIn(w, 'town').actors = stateIn(w, 'town').actors.filter(a => a.id !== INN_DOOR.id); w.time.minutes = NIGHT_START - 1; w.time.tick = 62;
   steps(w, 2);
-  const wall = w.areas.town.actors.find(a => a.row === 'barrier')!;
+  const wall = must(stateIn(w, 'town').actors.find(a => a.row === 'barrier'), "stateIn(w, 'town').actors.find(a => a.row === 'barrier')");
   assert.ok(wall && alive(wall), 'the barrier rose');
   assert.ok(crosses({ x: g.x - 40, y: g.y }, { x: g.x + 40, y: g.y }, wall), 'a line through the wall crosses it');
   assert.ok(crosses({ x: g.x - 40, y: g.y - 20 }, { x: g.x + 40, y: g.y + 20 }, wall), 'so does a slanted one');
@@ -359,11 +363,11 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.ok(!crosses({ x: g.x - 80, y: g.y }, { x: g.x - 40, y: g.y }, wall), 'nor one that stops short of it');
   assert.ok(!crosses({ x: g.x - 40, y: g.y + 31 }, { x: g.x - 40, y: g.y - 31 }, wall), 'nor one along its edge');
   const shade = spawnMonster(w, 'town', 'lantern-shade', 'night:sight', g.x + 40, g.y);
-  const brain = w.monsters.brains[shade.id];
+  const brain = must(w.monsters.brains[shade.id], 'w.monsters.brains[shade.id]');
   brain.march = true; brain.home = { ...DOORS.inn };
-  w.defense.night!.out.push(shade.id);
+  nightOf(w).out.push(shade.id);
   w.mage.x = g.x - 38; w.mage.y = g.y;
-  const row = MONSTERS.find(m => m.id === 'lantern-shade')!;
+  const row = must(MONSTERS.find(m => m.id === 'lantern-shade'), "MONSTERS.find(m => m.id === 'lantern-shade')");
   assert.ok(Math.hypot(w.mage.x - shade.x, w.mage.y - shade.y) < row.notice * DEFENSE.notice, 'he is near enough to be noticed');
   const behind = marchOn(w, shade, row, false);
   assert.ok(behind && !('foe' in behind && behind.foe === w.mage), 'a monster of the night does not turn aside for someone behind a barrier');
@@ -395,14 +399,14 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.ok(isDown(w));
   const ended = eventsOf(first, 'night-ended');
   assert.equal(ended.length, 1);
-  assert.equal(ended[0].result, 'lost');
-  assert.equal(ended[0].innHp, 0);
-  assert.equal(ended[0].lostGold, 25);
-  assert.equal(ended[0].hurt.length, VILLAGERS.length, 'everyone inside is hurt');
+  assert.equal(must(ended[0], 'ended[0]').result, 'lost');
+  assert.equal(must(ended[0], 'ended[0]').innHp, 0);
+  assert.equal(must(ended[0], 'ended[0]').lostGold, 25);
+  assert.equal(must(ended[0], 'ended[0]').hurt.length, VILLAGERS.length, 'everyone inside is hurt');
   const rest = steps(w, DEFENSE.after + 20);
   const day = eventsOf(rest, 'day-ended');
   assert.equal(day.length, 1);
-  assert.equal(day[0].reason, 'overrun');
+  assert.equal(must(day[0], 'day[0]').reason, 'overrun');
   assert.ok(!isDown(w), 'he is up in the morning');
   assert.equal(w.mage.hp, w.mage.maxHp);
   assert.equal(w.mage.area, HOME_AREA);
@@ -413,7 +417,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
 {
   const a = fresh('day 6; tp 4 26; clock 20:59; wait 3200', 9);
   assert.ok(fighting(a) && nightMonsters(a).length > 0);
-  const b = loadSave(saveText(a))!;
+  const b = must(loadSave(saveText(a)), 'loadSave(saveText(a))');
   assert.ok(b);
   steps(a, 4000); steps(b, 4000);
   assert.deepEqual(b, a);
@@ -429,7 +433,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.equal(o.tab, 'craft');
   assert.equal(o.update({ ...NO_UI, down: true }), undefined);
   assert.equal(o.update({ ...NO_UI, confirm: true }), undefined, 'making leaves the screen open, to make another');
-  assert.deepEqual(asked, [{ kind: 'make', ward: WARDS[1].id }]);
+  assert.deepEqual(asked, [{ kind: 'make', ward: must(WARDS[1], 'WARDS[1]').id }]);
   assert.equal(o.update({ ...NO_UI, tab: true }), undefined);
   assert.equal(o.tab, 'pack', 'and C goes back to the pack');
   const poor = fresh(`calm; day 4; wait 1; ${ON_SQUARE}`);
@@ -455,7 +459,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.deepEqual(omens(play(w, 'wait 30')), [], 'nothing more while he is at home');
   assert.deepEqual(omens(play(w, 'area town; wait 2')), ['scout:1']);
   assert.deepEqual(omens(play(w, 'wait 30; area forest; wait 2; area town; wait 2')), [], 'once');
-  const saved = loadSave(saveText(w))!;
+  const saved = must(loadSave(saveText(w)), 'loadSave(saveText(w))');
   assert.deepEqual(saved.defense.omens, { day: 4, shown: ['morning', 'scout'] });
   assert.deepEqual(omens(play(saved, 'wait 5')), [], 'a loaded game does not show them again');
   assert.deepEqual(omens(play(w, 'clock 17:59; wait 70')), ['dusk:1'], 'as the bell rings');
@@ -465,9 +469,9 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.deepEqual(away.defense.omens, { day: 7, shown: ['morning'] });
   assert.deepEqual(omens(play(away, 'area town; wait 2')), ['dusk:2'], 'the scout\'s moment is past: it is the gate at dusk he sees');
   // a save from before the signs existed is given the slot
-  const old = JSON.parse(saveText(w)) as { world: { defense: { omens?: unknown } } };
-  delete old.world.defense.omens;
-  assert.deepEqual(loadSave(JSON.stringify(old))!.defense.omens, { day: 0, shown: [] });
+  const old = parseObj(saveText(w));
+  delete obj(old, 'world.defense').omens;
+  assert.deepEqual(must(loadSave(JSON.stringify(old)), 'loadSave(JSON.stringify(old))').defense.omens, { day: 0, shown: [] });
 }
 
 // ---- a rest until dusk: on a defense day the bed will not take him for the night, but he can lie down until the bell

@@ -7,11 +7,11 @@
 // - A switch over a union names every case, so adding a member shows every switch that has to handle it.
 // - No comment switches a check off: no `eslint-disable`, `@ts-ignore` or `@ts-expect-error`.
 //
-// The rules are turned on a folder at a time: STRICT lists the folders done so far. tsconfig.strict.json does the
-// same for the compiler's index check. When every folder is listed, both cover the whole repo.
+// The rules cover STRICT less LATER. tsconfig.strict.json and tests/tsconfig.strict.json list what the compiler's
+// index check covers. Once LATER is empty and those list everything, both cover the whole repo.
 import tseslint from 'typescript-eslint';
 
-const STRICT = ['src/**/*.ts'];
+const STRICT = ['src/**/*.ts', 'tests/**/*.ts', 'scripts/**/*.ts'];
 // Files left out for now: two other pieces of work are changing them (the renderer's scenery upload and its shadows).
 const LATER = [
   'src/main.ts', 'src/assetUrls.ts', 'src/engine/diorama.ts', 'src/engine/assets.ts',

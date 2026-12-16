@@ -49,14 +49,14 @@ const SCENES: Scene[] = [
 
 /** Runs in the page before the game: counts canvas calls and times every frame. */
 function instrument(): void {
-  const w = window as any;
-  w.hookOf = () => w.spellhaven;
-  const p = { calls: { image: 0, rect: 0, text: 0, other: 0 }, frames: [] as number[], gaps: [] as number[], on: false, flush: false, last: 0 };
-  w.__perf = p;
-  const proto = CanvasRenderingContext2D.prototype as any;
-  const wrap = (name: string, kind: 'image' | 'rect' | 'text' | 'other'): void => {
-    const real = proto[name];
-    proto[name] = function (...a: unknown[]) { if (p.on) p.calls[kind]++; return real.apply(this, a); };
+  const p: PerfProbe = { calls: { image: 0, rect: 0, text: 0, other: 0 }, frames: [], gaps: [], on: false, flush: false, last: 0 };
+  window.__perf = p;
+  const proto = CanvasRenderingContext2D.prototype;
+  // each drawing call is swapped for one that counts it and then does the real thing
+  const wrap = (name: string, kind: keyof PerfProbe['calls']): void => {
+    const real: unknown = Reflect.get(proto, name);
+    if (typeof real !== 'function') return;
+    Reflect.set(proto, name, function (this: unknown, ...a: unknown[]): unknown { if (p.on) p.calls[kind]++; const out: unknown = Reflect.apply(real, this, a); return out; });
   };
   wrap('drawImage', 'image'); wrap('fillRect', 'rect'); wrap('clearRect', 'rect'); wrap('fillText', 'text'); wrap('strokeText', 'text');
   for (const n of ['getImageData', 'putImageData', 'createRadialGradient', 'createLinearGradient', 'fill', 'stroke']) wrap(n, 'other');
@@ -66,18 +66,19 @@ function instrument(): void {
     const t0 = performance.now();
     cb(now);
     // reading a pixel back makes the canvas finish everything it was asked to draw
-    if (p.flush) (document.getElementById('game') as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 1, 1);
+    const cv = document.getElementById('game');
+    if (p.flush && cv instanceof HTMLCanvasElement) cv.getContext('2d')?.getImageData(0, 0, 1, 1);
     p.frames.push(performance.now() - t0);
     if (p.last) p.gaps.push(now - p.last);
     p.last = now;
   });
 }
 
-declare function hookOf(): any;
-const pct = (xs: number[], q: number): number => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : 0; };
+const pct = (xs: number[], q: number): number => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * q))] ?? 0; };
 const mean = (xs: number[]): number => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
 
-interface Node { id: number; callFrame: { functionName: string; url: string; lineNumber: number }; selfSize?: number; children?: Node[] }
+/** What instrument() leaves on the page as `window.__perf`, for measure() to read. */
+export interface PerfProbe { calls: { image: number; rect: number; text: number; other: number }; frames: number[]; gaps: number[]; on: boolean; flush: boolean; last: number }
 interface Result {
   profile: string; scene: string; frames: number;
   jsMean: number; jsP95: number; paintMean: number; paintP95: number;
@@ -86,17 +87,17 @@ interface Result {
 }
 
 async function measure(page: Page, ms: number, flush: boolean): Promise<{ frames: number[]; gaps: number[]; calls: { image: number; rect: number; text: number } }> {
-  await page.evaluate(f => { const p = (window as any).__perf; p.frames = []; p.gaps = []; p.calls = { image: 0, rect: 0, text: 0, other: 0 }; p.flush = f; p.last = 0; p.on = true; }, flush);
+  await page.evaluate(f => { const p = window.__perf; if (!p) throw new Error('the page is not instrumented'); p.frames = []; p.gaps = []; p.calls = { image: 0, rect: 0, text: 0, other: 0 }; p.flush = f; p.last = 0; p.on = true; }, flush);
   await page.waitForTimeout(ms);
-  return page.evaluate(() => { const p = (window as any).__perf; p.on = false; return { frames: p.frames, gaps: p.gaps, calls: p.calls }; });
+  return page.evaluate(() => { const p = window.__perf; if (!p) throw new Error('the page is not instrumented'); p.on = false; return { frames: p.frames, gaps: p.gaps, calls: p.calls }; });
 }
 
 async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Scene, ms: number, top: number): Promise<Result> {
-  if (scene.title) await page.evaluate(() => { const r = hookOf(); r.title(); r.manual(false); });
+  if (scene.title) await page.evaluate(() => { const r = window.spellhaven; r.title(); r.manual(false); });
   else {
-    await page.evaluate(s => { const r = hookOf(); r.reset(1); r.run(s); }, scene.setup);
-    if (scene.hookCall) await page.evaluate(k => hookOf()[k](), scene.hookCall);
-    await page.evaluate(() => hookOf().manual(false));
+    await page.evaluate(s => { const r = window.spellhaven; r.reset(1); r.run(s); }, scene.setup);
+    if (scene.hookCall === 'bag') await page.evaluate(() => window.spellhaven.bag());
+    await page.evaluate(() => window.spellhaven.manual(false));
   }
   for (const k of scene.keys ?? []) await page.keyboard.down(k);
   await page.waitForTimeout(300);
@@ -106,7 +107,7 @@ async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Sc
   await cdp.send('Profiler.start');
   await cdp.send('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
   const a = await measure(page, ms, false);
-  const heap = (await cdp.send('HeapProfiler.stopSampling')).profile.head as Node;
+  const heap = (await cdp.send('HeapProfiler.stopSampling')).profile.head;
   const cpu = (await cdp.send('Profiler.stop')).profile;
   // 2: the same with the canvas made to finish inside the frame
   const b = await measure(page, ms, true);
@@ -126,15 +127,15 @@ async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Sc
   // allocations by function
   const al = new Map<string, number>();
   let total = 0;
-  const walk = (x: Node): void => {
+  const walk = (x: typeof heap): void => {
     const f = x.callFrame.functionName || '(anonymous)';
     al.set(f, (al.get(f) ?? 0) + (x.selfSize ?? 0)); total += x.selfSize ?? 0;
     x.children?.forEach(walk);
   };
   walk(heap);
   const gcs = (cpu.samples ?? []).reduce((count: number, id: number, i: number, arr: number[]) => {
-    const isGc = (k: number): boolean => cpu.nodes.find((q: any) => q.id === k)?.callFrame.functionName === '(garbage collector)';
-    return count + (isGc(id) && (i === 0 || !isGc(arr[i - 1])) ? 1 : 0);
+    const isGc = (k: number): boolean => cpu.nodes.find(q => q.id === k)?.callFrame.functionName === '(garbage collector)';
+    return count + (isGc(id) && (i === 0 || !isGc(arr[i - 1] ?? -1)) ? 1 : 0);
   }, 0);
   return {
     profile: profile.name, scene: scene.name, frames: a.frames.length,

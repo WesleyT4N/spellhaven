@@ -6,6 +6,7 @@
 import { getScene, setScene, type Scene } from '../../scenes/scene';
 import { LabScene, TABS, type Tab } from './lab';
 import { watched } from '../hook';
+import type { World } from '../../game/world';
 
 let lab: LabScene | null = null;
 /** The scene the lab was opened over. */
@@ -43,13 +44,9 @@ export function closeLab(): void {
   document.getElementById('game')?.focus();
 }
 
-export function installLab(): void {
-  window.addEventListener('keydown', e => {
-    if (e.code !== 'F2') return;
-    e.preventDefault();
-    if (isOpen()) closeLab(); else openLab();
-  });
-  const hook = {
+/** `window.spellhavenLab`: what a script or the browser tests can ask of the lab. */
+function makeLabHook() {
+  return {
     /** Open the lab, on a tab ('sprites', 'anims', 'fx', 'sounds', 'play') and an entry of it. */
     open: openLab,
     close: closeLab,
@@ -69,7 +66,7 @@ export function installLab(): void {
     /** Test ground: cast a spell by its id in the spell table, as its runes and then cast. */
     cast(spell: string): void { openLab('play', spell); },
     /** Test ground: its World (plain data), or null before the tab has been opened. */
-    get world(): unknown { return lab?.ground?.scene.world ?? null; },
+    get world(): World | null { return lab?.ground?.scene.world ?? null; },
     /** Test ground: the last few events as text. */
     log: (): string[] => [...(lab?.log ?? [])],
     /** Tweak one value: spellhavenLab.set('fx/effects.json', 'effects.fireball-shot.fps', 20). */
@@ -78,9 +75,18 @@ export function installLab(): void {
     dirty: (): Record<string, string[]> => lab?.dirty() ?? {},
     /** Write a file back through the dev server (npm run dev). */
     save: (json: string): Promise<boolean> => lab?.save(json) ?? Promise.resolve(false),
-    state: (): object => (lab ? { open: isOpen(), tab: lab.tab, pick: lab.pick[lab.tab], t: lab.t, canSave: lab.canSave } : { open: false }),
+    state: (): { open: boolean; tab?: Tab; pick?: string; t?: number; canSave?: boolean | null } => (lab ? { open: isOpen(), tab: lab.tab, pick: lab.pick[lab.tab], t: lab.t, canSave: lab.canSave } : { open: false }),
   };
-  (window as unknown as { spellhavenLab: typeof hook }).spellhavenLab = watched(hook, ['isOpen', 'list', 'state'] as const);
+}
+export type LabHook = ReturnType<typeof makeLabHook>;
+
+export function installLab(): void {
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'F2') return;
+    e.preventDefault();
+    if (isOpen()) closeLab(); else openLab();
+  });
+  Object.assign(window, { spellhavenLab: watched(makeLabHook(), ['isOpen', 'list', 'state'] as const) });
   const fromHash = (): void => {
     const m = /^#lab(?:\/(\w+))?(?:\/(.+))?$/.exec(location.hash);
     if (m) openLab(m[1], m[2] && decodeURIComponent(m[2]));

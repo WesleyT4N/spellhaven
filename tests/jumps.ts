@@ -7,11 +7,11 @@ import { CHEATS } from '../src/dev/devMenus';
 import { nightOn } from '../src/game/defense';
 import { runeKnown } from '../src/game/runes';
 import { RUNES } from '../src/game/data/runes';
-import type { PlayScene } from '../src/scenes/play';
 import { IDLE } from '../src/game/intent';
 import { loadSave, saveText } from '../src/game/save';
 import { DAY_START, EVENING_START, isDefenseDay } from '../src/game/time';
 import { stepWorld } from '../src/game/world';
+import { must } from '../src/must';
 
 const jumps = makeJumps();
 const ids = jumps.map(j => j.id);
@@ -35,7 +35,7 @@ for (const j of jumps) {
   }
   if (j.id === 'arrived') {
     assert.equal(w.time.day, 1);
-    assert.ok(w.story.guided && w.villagers.byId.maren.met, 'the arrival is behind him');
+    assert.ok(w.story.guided && must(w.villagers.byId.maren, 'w.villagers.byId.maren').met, 'the arrival is behind him');
   }
   assert.equal(j.night === true, isDefenseDay(w.time.day), `${j.id} is marked if its day has a defense night`);
   assert.ok(j.label.length <= (j.night ? 24 : 30), `"${j.label}" fits its button`);
@@ -46,14 +46,14 @@ for (const j of jumps) {
 }
 
 // the evening point runs into the night by itself
-const eve = jumpWorld(jumps.find(j => j.id === 'day-7-evening')!);
+const eve = jumpWorld(must(jumps.find(j => j.id === 'day-7-evening'), "jumps.find(j => j.id === 'day-7-evening')"));
 for (let i = 0; i < 60 * 60 * 6 && !nightOn(eve); i++) stepWorld(eve, { ...IDLE });
 assert.ok(nightOn(eve), 'the night comes');
 
 // the cheats: every one runs on a morning's World, and the World steps and saves afterwards
-const w = jumpWorld(jumps.find(j => j.id === 'day-3')!);
+const w = jumpWorld(must(jumps.find(j => j.id === 'day-3'), "jumps.find(j => j.id === 'day-3')"));
 let slept = 0;
-const scene = { world: w, sleepSoon: () => { slept++; } } as unknown as PlayScene;
+const scene = { sleepSoon: (): void => { slept++; } };
 const gold = w.progress.gold;
 for (const cheat of CHEATS) {
   assert.ok(cheat.label(w).length > 0 && cheat.label(w).length <= 30, `"${cheat.label(w)}" fits its button`);
@@ -65,7 +65,7 @@ assert.ok(RUNES.every(r => runeKnown(w, r)), 'every rune is unlocked');
 assert.equal(slept, 1, 'the sleep cheat asks the scene to press sleep');
 assert.ok(loadSave(saveText(w)), 'a cheated World still saves');
 // the sleep cheat stands him where the bed takes him
-const bedside = jumpWorld(jumps.find(j => j.id === 'day-3')!);
-CHEATS.find(c => c.label(bedside) === 'Sleep until morning')!.run(bedside, scene);
+const bedside = jumpWorld(must(jumps.find(j => j.id === 'day-3'), "jumps.find(j => j.id === 'day-3')"));
+must(CHEATS.find(c => c.label(bedside) === 'Sleep until morning'), "CHEATS.find(c => c.label(bedside) === 'Sleep until morning')").run(bedside, scene);
 assert.ok(stepWorld(bedside, { ...IDLE, sleep: true }).some(e => e.type === 'day-ended'), 'sleeping from the cheat ends the day');
 console.log('jumps ok');

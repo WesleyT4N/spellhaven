@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import raw from '../script/script.json';
 import { editorDocs } from '../src/dev/scriptSync';
+import { must } from '../src/must';
 
 const file = resolve('dist-editor/index.html');
 if (!existsSync(file)) throw new Error(`${file} is missing: run "npm run build:editor" first`);
@@ -50,9 +51,11 @@ try {
     for (let tries = 0; tries < 100 && await canvas.evaluate((cv: HTMLCanvasElement) => cv.width === 0); tries++) await page.waitForTimeout(20);
     await page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     return canvas.evaluate((cv: HTMLCanvasElement) => {
-      const px = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height).data, seen = new Set<number>();
+      const ctx = cv.getContext('2d');
+      if (!ctx) throw new Error('the picture has no 2D canvas');
+      const px = ctx.getImageData(0, 0, cv.width, cv.height).data, seen = new Set<number>();
       let hash = 0;
-      for (let i = 0; i < px.length; i += 4) { const v = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2]; seen.add(v); hash = (hash * 31 + v) | 0; }
+      for (let i = 0; i < px.length; i += 4) { const v = ((px[i] ?? 0) << 16) | ((px[i + 1] ?? 0) << 8) | (px[i + 2] ?? 0); seen.add(v); hash = (hash * 31 + v) | 0; }
       return { colours: seen.size, hash };
     });
   };
@@ -76,13 +79,13 @@ try {
   await hello.fill('A line that was never in the script.');
   const after = await picture('villager.maren.hello');
   assert.notEqual(after.hash, before.hash, 'the picture follows the typing');
-  await page.waitForFunction(() => (window as unknown as { writes: unknown[] }).writes.length > 0, undefined, { timeout: 5000 });
+  await page.waitForFunction(() => (window.writes?.length ?? 0) > 0, undefined, { timeout: 5000 });
 
   // a click on the picture goes on: the naming screen takes a name and the toast follows
   await page.locator('[id="e-screen.name.title"] .see').click();
   const naming = await picture('screen.name.title');
   const canvas = stageOf('screen.name.title').locator('canvas');
-  const box = (await canvas.boundingBox())!;
+  const box = must(await canvas.boundingBox(), 'the picture on the page');
   // the Confirm button sits at (245..395, 238..266) of the game's 640 by 384 screen
   await page.mouse.click(box.x + 320 / 640 * box.width, box.y + 252 / 384 * box.height);
   await page.waitForTimeout(1200);
@@ -92,7 +95,7 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(300);
   const widths = await page.locator('.stage canvas').evaluateAll((all: HTMLCanvasElement[]) => all.map(c => c.width));
-  assert.ok(widths[0] > 300, 'the stage in sight is drawn');
+  assert.ok((widths[0] ?? 0) > 300, 'the stage in sight is drawn');
   assert.ok(widths.filter(w => w === 0).length >= groups - 4, 'the stages out of sight have given their pictures back');
 
   assert.deepEqual(errors, [], 'the page reported no errors');

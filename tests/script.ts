@@ -14,6 +14,7 @@ import { eventsOf } from '../src/game/events';
 import { line, lines, maybe, scriptIds, withTown } from '../src/game/script';
 import { newWorld } from '../src/game/world';
 import { ACTIONS } from '../src/scenes/settings';
+import { must } from '../src/must';
 
 const script: Record<string, string[]> = raw;
 
@@ -30,7 +31,7 @@ for (const e of catalogue) {
   assert.match(e.id, /^[A-Za-z0-9._-]+$/);
 }
 // a key named in square brackets is a real action
-for (const e of catalogue) for (const text of script[e.id]) for (const token of text.match(/\[(\w+)\]/g) ?? []) {
+for (const e of catalogue) for (const text of must(script[e.id], 'script[e.id]')) for (const token of text.match(/\[(\w+)\]/g) ?? []) {
   assert.ok(ACTIONS.some(a => `[${a.id}]` === token), `${e.id}: ${token} is not an action with a key`);
 }
 for (const e of catalogue) for (const token of e.tokens.filter(t => t.startsWith('['))) assert.ok(ACTIONS.some(a => `[${a.id}]` === token), `${token} is an action`);
@@ -39,19 +40,19 @@ for (const e of catalogue) for (const token of e.tokens.filter(t => t.startsWith
 
 {
   const broken = (change: (s: Record<string, string[]>) => void): string[] => {
-    const copy: Record<string, string[]> = JSON.parse(JSON.stringify(script));
+    const copy = structuredClone(script);
     change(copy);
     return checkScript(copy);
   };
-  assert.match(broken(s => { delete s['villager.maren.hello']; })[0], /"villager\.maren\.hello" is missing/);
-  assert.match(broken(s => { s['villager.maren.mood'] = ['Fine.']; })[0], /not an entry the game reads/);
-  assert.match(broken(s => { s['villager.maren.hello'] = ['x'.repeat(151)]; })[0], /151 characters and has room for 150/);
-  assert.match(broken(s => { s['villager.maren.hello'] = ['One.', 'Two.']; })[0], /has 2 lines and room for 1/);
-  assert.match(broken(s => { s['villager.maren.day'] = []; })[0], /needs at least 1 line/);
-  assert.match(broken(s => { s['villager.maren.hello'] = ['  ']; })[0], /line 1 is empty/);
-  assert.match(broken(s => { s['villager.maren.hello'] = ['Hello {name}.']; })[0], /uses \{name\}/);
-  assert.match(broken(s => { s['beat.arrive.goal'] = ['Press [interact]']; })[0], /uses \[interact\]/, 'a goal names no key: its hint does');
-  assert.match(broken(s => { s['names.town'] = [...s['names.town'], s['names.town'][0]]; })[0], /offered twice/);
+  assert.match(must(broken(s => { delete s['villager.maren.hello']; })[0], "broken(s => { delete s['villager.maren.hello']; })[0]"), /"villager\.maren\.hello" is missing/);
+  assert.match(must(broken(s => { s['villager.maren.mood'] = ['Fine.']; })[0], "broken(s => { s['villager.maren.mood'] = ['Fine.']; })[0]"), /not an entry the game reads/);
+  assert.match(must(broken(s => { s['villager.maren.hello'] = ['x'.repeat(151)]; })[0], "broken(s => { s['villager.maren.hello'] = ['x'.repeat(151..."), /151 characters and has room for 150/);
+  assert.match(must(broken(s => { s['villager.maren.hello'] = ['One.', 'Two.']; })[0], "broken(s => { s['villager.maren.hello'] = ['One.', 'Two.'..."), /has 2 lines and room for 1/);
+  assert.match(must(broken(s => { s['villager.maren.day'] = []; })[0], "broken(s => { s['villager.maren.day'] = []; })[0]"), /needs at least 1 line/);
+  assert.match(must(broken(s => { s['villager.maren.hello'] = ['  ']; })[0], "broken(s => { s['villager.maren.hello'] = [' ']; })[0]"), /line 1 is empty/);
+  assert.match(must(broken(s => { s['villager.maren.hello'] = ['Hello {name}.']; })[0], "broken(s => { s['villager.maren.hello'] = ['Hello {name}...."), /uses \{name\}/);
+  assert.match(must(broken(s => { s['beat.arrive.goal'] = ['Press [interact]']; })[0], "broken(s => { s['beat.arrive.goal'] = ['Press [interact]'..."), /uses \[interact\]/, 'a goal names no key: its hint does');
+  assert.match(must(broken(s => { s['names.town'] = [...must(s['names.town'], "s['names.town']"), must(must(s['names.town'], "s['names.town']")[0], "s['names.town'][0]")]; })[0], "broken(s => { s['names.town'] = [...s['names.town'], s['n..."), /offered twice/);
   // the town's name counts at its longest
   assert.equal(shownLength('{town}!'), NAME_MAX + 1);
   assert.deepEqual(broken(s => { s['beat.arrive.hint'] = []; }), [], 'a hint may be left empty');
@@ -61,7 +62,7 @@ for (const e of catalogue) for (const token of e.tokens.filter(t => t.startsWith
 
 assert.deepEqual(lines('card.opening'), script['card.opening']);
 assert.notEqual(lines('card.opening'), lines('card.opening'), 'each caller gets its own list');
-assert.equal(line('villager.maren.hello'), script['villager.maren.hello'][0]);
+assert.equal(line('villager.maren.hello'), must(script['villager.maren.hello'], "script['villager.maren.hello']")[0]);
 assert.throws(() => lines('no.such.entry'), /has no entry "no\.such\.entry"/);
 assert.throws(() => line('beat.name.hint'), /is empty/);
 assert.equal(maybe('beat.name.hint'), undefined);
@@ -71,30 +72,30 @@ assert.equal(withTown('Welcome to {town}, {town}!', 'Ember'), 'Welcome to Ember,
 // --- the tables carry the script's words, and nothing else's -----------------------------------------------------------
 
 for (const v of VILLAGERS) {
-  assert.deepEqual([v.talk.hello, v.talk.evening, v.talk.hurt], [`villager.${v.id}.hello`, `villager.${v.id}.evening`, `villager.${v.id}.hurt`].map(id => script[id][0]));
+  assert.deepEqual([v.talk.hello, v.talk.evening, v.talk.hurt], [`villager.${v.id}.hello`, `villager.${v.id}.evening`, `villager.${v.id}.hurt`].map(id => must(script[id], 'script[id]')[0]));
   assert.deepEqual(v.talk.day, script[`villager.${v.id}.day`]);
 }
 for (const r of REQUESTS) {
   const say = (part: string): string | undefined => script[`request.${r.id}.${part}`]?.[0];
   assert.deepEqual([r.title, r.text, r.ask, r.remind, r.thanks, r.hint, r.spoil?.line], [say('title'), say('note'), say('ask'), say('remind'), say('thanks'), say('hint'), say('spoiled')]);
 }
-for (const s of SPELLS) assert.equal(s.hint, script[`spell.${s.id}.hint`][0]);
+for (const s of SPELLS) assert.equal(s.hint, must(script[`spell.${s.id}.hint`], 'script[`spell.${s.id}.hint`]')[0]);
 for (const b of [...INTRO, ...Object.values(DAYS).flat()]) {
-  assert.deepEqual([b.goal, b.hint, b.touch], [script[`beat.${b.id}.goal`][0], script[`beat.${b.id}.hint`][0], script[`beat.${b.id}.touch`][0]]);
+  assert.deepEqual([b.goal, b.hint, b.touch], [must(script[`beat.${b.id}.goal`], 'script[`beat.${b.id}.goal`]')[0], must(script[`beat.${b.id}.hint`], 'script[`beat.${b.id}.hint`]')[0], must(script[`beat.${b.id}.touch`], 'script[`beat.${b.id}.touch`]')[0]]);
   assert.equal(beatRow(b.id), b);
 }
 for (const [key, said] of Object.entries(LINES)) assert.deepEqual(said, script[`story.${key}`]);
 for (const [key, card] of Object.entries(CARDS)) assert.deepEqual(card, script[`card.${key}`]);
 assert.deepEqual(TOWN_NAMES, script['names.town']);
-assert.equal(DEFAULT_TOWN, script['names.town'][0]);
+assert.equal(DEFAULT_TOWN, must(script['names.town'], "script['names.town']")[0]);
 
 // any line a villager says may name the town
 {
-  const w = newWorld(4), maren = villagerRow('maren')!, was = maren.talk.hello;
+  const w = newWorld(4), maren = must(villagerRow('maren'), "villagerRow('maren')"), was = maren.talk.hello;
   maren.talk.hello = 'Welcome to {town}.';
   const events = play(w, 'tp 21.3 13; face n; interact; wait 1');
   maren.talk.hello = was;
-  assert.equal(eventsOf(events, 'talk')[0].line, `Welcome to ${DEFAULT_TOWN}.`);
+  assert.equal(must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, `Welcome to ${DEFAULT_TOWN}.`);
 }
 
 // --- the editor page and back ----------------------------------------------------------------------------------
@@ -120,7 +121,7 @@ assert.equal(DEFAULT_TOWN, script['names.town'][0]);
     return held;
   };
   assert.equal(Object.keys(listed()).length, catalogue.length);
-  assert.equal(listed()['story.named'].version, 3);
+  assert.equal(must(listed()['story.named'], "listed()['story.named']").version, 3);
 
   // nothing edited: nothing to take, nothing to write
   assert.deepEqual(editedOnPage(listed()), {});
@@ -128,12 +129,12 @@ assert.equal(DEFAULT_TOWN, script['names.town'][0]);
   assert.deepEqual(push(script, listed()), []);
 
   // an edit on the page is taken into the file, and the push after it only moves `game`
-  const edited = listed(h => { h['story.named'].data.lines = ['{town}. That will do nicely.']; });
+  const edited = listed(h => { must(h['story.named'], "h['story.named']").data.lines = ['{town}. That will do nicely.']; });
   assert.deepEqual(Object.keys(editedOnPage(edited)), ['story.named']);
   const got = pull(script, edited);
   assert.deepEqual(got.taken, ['story.named']);
   assert.deepEqual(got.script['story.named'], ['{town}. That will do nicely.']);
-  assert.deepEqual(script['story.named'], raw['story.named' as keyof typeof raw], 'pull does not write into the script it was given');
+  assert.deepEqual(script['story.named'], raw['story.named'], 'pull does not write into the script it was given');
   assert.deepEqual(checkScript(got.script), []);
   assert.deepEqual(push(got.script, edited), [{ op: 'merge', id: 'story.named', data: { game: ['{town}. That will do nicely.'] }, ifVersion: 3 }]);
 
@@ -141,29 +142,29 @@ assert.equal(DEFAULT_TOWN, script['names.town'][0]);
   assert.deepEqual(push(script, edited), []);
 
   // an edit that would not fit stays on the page, with the reason
-  const long = listed(h => { h['beat.board.goal'].data.lines = ['x'.repeat(200)]; });
+  const long = listed(h => { must(h['beat.board.goal'], "h['beat.board.goal']").data.lines = ['x'.repeat(200)]; });
   const kept = pull(script, long);
   assert.deepEqual(kept.taken, []);
   assert.equal(kept.held.length, 1);
-  assert.match(kept.held[0].why, /200 characters/);
+  assert.match(must(kept.held[0], 'kept.held[0]').why, /200 characters/);
 
   // the file changed too since the last push: neither side is thrown away
-  const clash = listed(h => { h['story.named'].data.lines = ['Page.']; h['story.named'].data.game = ['What the file used to say.']; });
+  const clash = listed(h => { must(h['story.named'], "h['story.named']").data.lines = ['Page.']; must(h['story.named'], "h['story.named']").data.game = ['What the file used to say.']; });
   const stuck = pull(script, clash);
   assert.deepEqual(stuck.taken, []);
-  assert.match(stuck.held[0].why, /choose one by hand/);
+  assert.match(must(stuck.held[0], 'stuck.held[0]').why, /choose one by hand/);
   assert.deepEqual(push(script, clash), [{ op: 'merge', id: 'story.named', data: { game: script['story.named'] }, ifVersion: 3 }], 'the page keeps its edit and learns the file\'s lines');
 
   // a changed file line reaches a page nobody edited; a row the catalogue changed is corrected; a stray document goes
   const moved = { ...script, 'story.named': ['{town}. Good name.'] };
   assert.deepEqual(push(moved, listed()), [{ op: 'merge', id: 'story.named', data: { lines: ['{town}. Good name.'], game: ['{town}. Good name.'] }, ifVersion: 3 }]);
-  const stale = listed(h => { h['story.named'].data.max = 5; h['old.entry'] = { data: { lines: ['x'], game: ['x'] }, version: 9 }; });
+  const stale = listed(h => { must(h['story.named'], "h['story.named']").data.max = 5; h['old.entry'] = { data: { lines: ['x'], game: ['x'] }, version: 9 }; });
   assert.deepEqual(push(script, stale), [
-    { op: 'merge', id: 'story.named', data: { max: catalogue.find(e => e.id === 'story.named')!.max }, ifVersion: 3 },
+    { op: 'merge', id: 'story.named', data: { max: must(catalogue.find(e => e.id === 'story.named'), "catalogue.find(e => e.id === 'story.named')").max }, ifVersion: 3 },
     { op: 'delete', id: 'old.entry', ifVersion: 9 },
   ]);
   const stray = listed(h => { h['old.entry'] = { data: { lines: ['new'], game: ['x'] }, version: 9 }; });
-  assert.match(pull(script, stray).held[0].why, /no such entry/);
+  assert.match(must(pull(script, stray).held[0], 'pull(script, stray).held[0]').why, /no such entry/);
 }
 
 console.log('script ok');

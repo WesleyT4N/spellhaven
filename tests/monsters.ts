@@ -16,7 +16,10 @@ import { IDLE, type Intent } from '../src/game/intent';
 import { MONSTER, removeMonsters, spawnMonster } from '../src/game/monsters';
 import { aimShot, SHOT_PAD } from '../src/game/spells';
 import { loadSave, saveText } from '../src/game/save';
-import { actorsHere, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { actorsHere, newWorld, stepWorld, WORLD_VERSION, type World, stateIn } from '../src/game/world';
+import { must } from '../src/must';
+import { jsonCopy, list, obj, parseObj } from './helpers/json';
+import { keysOf } from '../src/guards';
 
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);
 /** An open stretch of grass along the town's north side, clear of props for 400 pixels east and west. */
@@ -25,7 +28,7 @@ const FIELD = { x: 16 * 32, y: 4 * 32 };
 /** A world with nobody in town but the mage at the field and one monster `dx` pixels east of him. */
 function duel(row: string, dx: number, seed = 1): { w: World; foe: Actor } {
   const w = newWorld(seed);
-  w.areas.town.actors = [];
+  stateIn(w, 'town').actors = [];
   w.requests.byId = {}; // nobody is left to ask for anything
   w.monsters.brains = {};
   w.mage.x = FIELD.x; w.mage.y = FIELD.y;
@@ -48,15 +51,15 @@ const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
       const hurt = eventsOf(events, 'actor-hurt');
       assert.equal(hurt.length, 1);
       const weak = tag === row.weak;
-      assert.equal(hurt[0].amount, weak ? 5 * WEAK_DAMAGE : 5, `${tag} on ${row.id}`);
-      assert.equal(!!hurt[0].weak, weak);
+      assert.equal(must(hurt[0], 'hurt[0]').amount, weak ? 5 * WEAK_DAMAGE : 5, `${tag} on ${row.id}`);
+      assert.equal(!!must(hurt[0], 'hurt[0]').weak, weak);
     }
   }
   // the mage has no weakness
   const w = newWorld();
   const events: GameEvent[] = [];
   landEffect(w, events, { tag: 'fire', damage: 5 }, { id: 'x', team: 'wild' }, { kind: 'actor', id: 'mage' }, w.mage.x, w.mage.y);
-  assert.equal(eventsOf(events, 'actor-hurt')[0].amount, 5);
+  assert.equal(must(eventsOf(events, 'actor-hurt')[0], "eventsOf(events, 'actor-hurt')[0]").amount, 5);
 }
 
 // a new world: every spawn point's monster is there, idle, with a brain that remembers its home. They are in the
@@ -65,20 +68,20 @@ const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
 {
   const w = newWorld();
   assert.ok(!town.spawns.some(s => s.monster), 'no monster lives in the town');
-  assert.deepEqual(w.areas.town.actors.filter(a => a.kind === 'monster'), []);
+  assert.deepEqual(stateIn(w, 'town').actors.filter(a => a.kind === 'monster'), []);
   assert.ok(Object.values(w.monsters.brains).every(b => b.area === 'forest' || b.area === 'beach'));
-  const crabs = w.areas.beach.actors.filter(a => a.kind === 'monster');
+  const crabs = stateIn(w, 'beach').actors.filter(a => a.kind === 'monster');
   assert.ok(crabs.length > 0 && crabs.every(a => a.row === 'shell-crab'), 'only Shell Crabs live on the beach');
-  const monsters = [...w.areas.forest.actors.filter(a => a.kind === 'monster'), ...crabs];
-  assert.ok(!w.areas.forest.actors.some(a => a.row === 'shell-crab'));
+  const monsters = [...stateIn(w, 'forest').actors.filter(a => a.kind === 'monster'), ...crabs];
+  assert.ok(!stateIn(w, 'forest').actors.some(a => a.row === 'shell-crab'));
   assert.deepEqual([...new Set(monsters.map(a => a.row))].sort(), MONSTERS.map(m => m.id).sort());
   for (const a of monsters) {
     assert.equal(a.state, 'idle');
-    assert.deepEqual(w.monsters.brains[a.id].home, { x: a.x, y: a.y });
+    assert.deepEqual(must(w.monsters.brains[a.id], 'w.monsters.brains[a.id]').home, { x: a.x, y: a.y });
   }
   // nobody near: they stay where they are
   wait(w, 300);
-  for (const a of monsters) assert.deepEqual({ x: a.x, y: a.y }, w.monsters.brains[a.id].home);
+  for (const a of monsters) assert.deepEqual({ x: a.x, y: a.y }, must(w.monsters.brains[a.id], 'w.monsters.brains[a.id]').home);
 }
 
 // tiers come from the damage, a kill is big, and only a finishing blow is tier 3
@@ -93,10 +96,10 @@ assert.equal(tierOf(99, false, true), 2);
   const { w, foe } = duel('bramble-imp', 120);
   const events = wait(w, 140);
   assert.deepEqual(types(events).slice(0, 4), ['monster-noticed', 'monster-windup', 'monster-strike', 'effect-landed']);
-  const hurt = eventsOf(events, 'actor-hurt')[0];
+  const hurt = must(eventsOf(events, 'actor-hurt')[0], "eventsOf(events, 'actor-hurt')[0]");
   assert.deepEqual([hurt.actor, hurt.amount, hurt.tag, hurt.source], ['mage', imp.damage, 'force', 'foe']);
   assert.equal(w.mage.hp, w.mage.maxHp - imp.damage * eventsOf(events, 'actor-hurt').length);
-  const hit = eventsOf(events, 'hit')[0];
+  const hit = must(eventsOf(events, 'hit')[0], "eventsOf(events, 'hit')[0]");
   assert.equal(hit.tier, 0, 'a scratch is a light hit');
   assert.ok(hit.dx < -0.9, 'the hit travelled west, from the imp to the mage');
   assert.equal(hit.pause, HIT_FEEL.stop[0]);
@@ -111,9 +114,9 @@ assert.equal(tierOf(99, false, true), 2);
   const { w, foe } = duel('bramble-imp', 120);
   let events: GameEvent[] = [];
   while (foe.state !== 'windup') events = events.concat(stepWorld(w, IDLE));
-  const aim = { ...w.monsters.brains.foe.aim };
+  const aim = { ...must(w.monsters.brains.foe, 'w.monsters.brains.foe').aim };
   events = events.concat(play(w, 'walk n 40'));
-  assert.deepEqual(w.monsters.brains.foe.aim, aim, 'the lunge keeps the direction it was aimed in');
+  assert.deepEqual(must(w.monsters.brains.foe, 'w.monsters.brains.foe').aim, aim, 'the lunge keeps the direction it was aimed in');
   assert.equal(eventsOf(events, 'monster-strike').length, 1);
   assert.equal(eventsOf(events, 'actor-hurt').length, 0, 'dodged');
   assert.equal(w.mage.hp, w.mage.maxHp);
@@ -125,14 +128,14 @@ assert.equal(tierOf(99, false, true), 2);
   const { w, foe } = duel('capling', 110);
   let events = wait(w, MONSTER.notice + 2);
   assert.equal(foe.state, 'windup');
-  assert.deepEqual(w.monsters.brains.foe.aim, FIELD, 'it aims at where its target stands');
+  assert.deepEqual(must(w.monsters.brains.foe, 'w.monsters.brains.foe').aim, FIELD, 'it aims at where its target stands');
   assert.equal(foe.x, FIELD.x + 110, 'in range already, it does not come closer');
   events = wait(w, cap.windup + 2);
   assert.equal(w.monsters.spits.length, 1, 'the glob is in the air');
   events = wait(w, 80);
-  const landed = eventsOf(events, 'spit-landed')[0];
+  const landed = must(eventsOf(events, 'spit-landed')[0], "eventsOf(events, 'spit-landed')[0]");
   assert.deepEqual([landed.x, landed.y, landed.hit], [FIELD.x, FIELD.y, true]);
-  assert.equal(eventsOf(events, 'hit')[0].tier, 1, 'a solid hit');
+  assert.equal(must(eventsOf(events, 'hit')[0], "eventsOf(events, 'hit')[0]").tier, 1, 'a solid hit');
   assert.equal(w.mage.hp, w.mage.maxHp - cap.damage);
 
   // walking off the marked spot is enough to dodge it
@@ -150,7 +153,7 @@ assert.equal(tierOf(99, false, true), 2);
   const shade = monsterRow('lantern-shade');
   const { w, foe } = duel('lantern-shade', 60);
   const events = wait(w, 160);
-  const hit = eventsOf(events, 'hit')[0];
+  const hit = must(eventsOf(events, 'hit')[0], "eventsOf(events, 'hit')[0]");
   assert.deepEqual([hit.actor, hit.amount, hit.tier, hit.pause], ['mage', shade.damage, 2, HIT_FEEL.stop[2]]);
   assert.ok(foe.x > FIELD.x + shade.range - 8, 'it stopped at arm\'s length');
   // walking away during the long wind-up gets clear of it
@@ -165,7 +168,7 @@ assert.equal(tierOf(99, false, true), 2);
   const { w, foe } = duel('lantern-shade', 60);
   let events: GameEvent[] = [];
   while (!events.some(e => e.type === 'hit')) events = stepWorld(w, IDLE);
-  const pause = eventsOf(events, 'hit')[0].pause;
+  const pause = must(eventsOf(events, 'hit')[0], "eventsOf(events, 'hit')[0]").pause;
   const before = JSON.stringify({ mage: w.mage, foe, live: liveSteps(w) });
   for (let i = 0; i < pause; i++) {
     assert.deepEqual(stepWorld(w, { ...IDLE, x: 1, cast: i === 0 }), [], 'nothing happens in a frozen step');
@@ -181,17 +184,17 @@ assert.equal(tierOf(99, false, true), 2);
   const { w } = duel('lantern-shade', 400);
   w.monsters.calm = true;
   const a = fireballLands(w), b = fireballLands(w);
-  assert.ok(eventsOf(a, 'hit')[0].pause > 0);
+  assert.ok(must(eventsOf(a, 'hit')[0], "eventsOf(a, 'hit')[0]").pause > 0);
   assert.equal(b.length, 0, 'the pause from the first holds the world');
   for (let i = 0; i < 20 && w.monsters.feel.stop > 0; i++) stepWorld(w, IDLE);
   const c = fireballLands(w);
-  assert.equal(eventsOf(c, 'hit')[0].pause, 0, 'inside the gap, no second pause');
+  assert.equal(must(eventsOf(c, 'hit')[0], "eventsOf(c, 'hit')[0]").pause, 0, 'inside the gap, no second pause');
   wait(w, HIT_FEEL.gap + 1);
-  assert.ok(eventsOf(fireballLands(w), 'hit')[0].pause > 0, 'after the gap, hits pause again');
+  assert.ok(must(eventsOf(fireballLands(w), 'hit')[0], "eventsOf(fireballLands(w), 'hit')[0]").pause > 0, 'after the gap, hits pause again');
 }
 /** One step in which a fireball of the mage's, already one step short of the monster, lands on it. */
 function fireballLands(w: World): GameEvent[] {
-  const foe = w.areas.town.actors.find(a => a.id === 'foe')!;
+  const foe = must(stateIn(w, 'town').actors.find(a => a.id === 'foe'), "stateIn(w, 'town').actors.find(a => a.id === 'foe')");
   w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: foe.x - 4, y: foe.y, vx: 4, vy: 0, left: 50, t: 0 });
   return stepWorld(w, IDLE);
 }
@@ -202,7 +205,7 @@ function fireballLands(w: World): GameEvent[] {
   while (foe.state !== 'windup') stepWorld(w, IDLE);
   const x0 = foe.x;
   const events = fireballLands(w);
-  assert.equal(eventsOf(events, 'hit')[0].tier, 1);
+  assert.equal(must(eventsOf(events, 'hit')[0], "eventsOf(events, 'hit')[0]").tier, 1);
   assert.equal(foe.state, 'stagger', 'a solid hit breaks its wind-up');
   wait(w, HIT_FEEL.stop[1] + 8);
   assert.ok(foe.x > x0 + 6 && foe.x < x0 + 20, `knocked back east (${foe.x - x0}px)`);
@@ -226,7 +229,7 @@ function fireballLands(w: World): GameEvent[] {
   assert.equal(foe.state, 'idle', 'too far to notice');
   const events = fireballLands(w);
   assert.ok(types(events).includes('monster-noticed'));
-  assert.equal(w.monsters.brains.foe.target, 'mage');
+  assert.equal(must(w.monsters.brains.foe, 'w.monsters.brains.foe').target, 'mage');
 }
 
 // the last monster standing: a finishing blow, the longest pause, then slow motion; and its drop is rolled
@@ -235,10 +238,10 @@ function fireballLands(w: World): GameEvent[] {
   w.monsters.calm = true;
   foe.hp = 5;
   const events = fireballLands(w);
-  const hit = eventsOf(events, 'hit')[0];
+  const hit = must(eventsOf(events, 'hit')[0], "eventsOf(events, 'hit')[0]");
   assert.deepEqual([hit.tier, hit.died, hit.pause], [3, true, HIT_FEEL.stop[3]]);
   assert.equal(w.monsters.feel.slow, HIT_FEEL.slowLast);
-  assert.ok(!w.areas.town.actors.includes(foe));
+  assert.ok(!stateIn(w, 'town').actors.includes(foe));
   const drops = eventsOf(events, 'granted').length;
   assert.equal((w.bag.items.herb ?? 0) + (w.bag.items.thorn ?? 0), drops, 'what dropped is in the bag');
   // slow motion: 3 live steps in every 10 until it runs out
@@ -254,16 +257,17 @@ function fireballLands(w: World): GameEvent[] {
   b.w.monsters.calm = true;
   spawnMonster(b.w, 'town', 'capling', 'other', FIELD.x, FIELD.y + 200);
   b.foe.hp = 5;
-  assert.equal(eventsOf(fireballLands(b.w), 'hit')[0].tier, 2);
+  assert.equal(must(eventsOf(fireballLands(b.w), 'hit')[0], "eventsOf(fireballLands(b.w), 'hit')[0]").tier, 2);
 }
 
 // a monster hurting a villager gets its hit and its tier, but the world does not pause for it
 {
   const { w } = duel('lantern-shade', 60);
   w.mage.x = FIELD.x - 400;
-  w.areas.town.actors.push({ ...w.mage, id: 'bystander', kind: 'villager', x: FIELD.x, y: FIELD.y, hp: 30, maxHp: 30 } as Actor);
+  const bystander: Actor = { ...w.mage, id: 'bystander', kind: 'villager', x: FIELD.x, y: FIELD.y, hp: 30, maxHp: 30 };
+  stateIn(w, 'town').actors.push(bystander);
   const events = wait(w, 200);
-  const hit = eventsOf(events, 'hit')[0];
+  const hit = must(eventsOf(events, 'hit')[0], "eventsOf(events, 'hit')[0]");
   assert.deepEqual([hit.actor, hit.pause], ['bystander', 0]);
   assert.equal(w.monsters.feel.frozen, 0);
 }
@@ -274,7 +278,7 @@ function fireballLands(w: World): GameEvent[] {
   w.mage.hp = 5;
   let events: GameEvent[] = [];
   while (!events.some(e => e.type === 'mage-down')) events = stepWorld(w, { ...IDLE, cast: true });
-  assert.equal(eventsOf(events, 'hit')[0].tier, 3);
+  assert.equal(must(eventsOf(events, 'hit')[0], "eventsOf(events, 'hit')[0]").tier, 3);
   assert.ok(isDown(w) && !alive(w.mage));
   assert.equal(w.mage.casting, null, 'the cast he was in is dropped');
   const at = { x: w.mage.x, y: w.mage.y };
@@ -288,7 +292,7 @@ function fireballLands(w: World): GameEvent[] {
   assert.deepEqual(types(events), ['mage-woke']);
   assert.ok(!isDown(w));
   assert.deepEqual([w.mage.x, w.mage.y, w.mage.hp], [town.start.x, town.start.y, w.mage.maxHp]);
-  assert.equal(w.monsters.brains.foe.target, null);
+  assert.equal(must(w.monsters.brains.foe, 'w.monsters.brains.foe').target, null);
   wait(w, 600);
   assert.ok(Math.hypot(foe.x - (FIELD.x + 60), foe.y - FIELD.y) < 3, 'the monster walked home');
 }
@@ -380,7 +384,7 @@ function fireballLands(w: World): GameEvent[] {
   assert.equal(at(100, -45).foe.hp, 10);
   const wide = at(60, 100);
   assert.equal(wide.foe.hp, 20, 'a foe far off to the side is not');
-  const burst = eventsOf(wide.events, 'shot-burst')[0];
+  const burst = must(eventsOf(wide.events, 'shot-burst')[0], "eventsOf(wide.events, 'shot-burst')[0]");
   assert.ok(Math.abs(burst.y - FIELD.y) < 1e-6 && burst.target === null, 'and the shot flies straight on');
   assert.equal(at(100, 30, 'west').foe.hp, 20, 'nor one behind him');
   // the nearer of two foes in the cone is the one it flies at
@@ -392,7 +396,7 @@ function fireballLands(w: World): GameEvent[] {
   // it never bends toward his own side
   const w = newWorld();
   w.monsters.calm = true;
-  const maren = w.areas.town.actors.find(a => a.id === 'maren')!;
+  const maren = must(stateIn(w, 'town').actors.find(a => a.id === 'maren'), "stateIn(w, 'town').actors.find(a => a.id === 'maren')");
   w.mage.x = maren.x - 80; w.mage.y = maren.y - 30; w.mage.dir = 'east';
   assert.deepEqual(aimShot(w, w.mage, 176), { x: 1, y: 0 });
 }
@@ -443,8 +447,8 @@ function fireballLands(w: World): GameEvent[] {
   assert.equal(far.w.mage.lock, null);
   const town = newWorld();
   town.monsters.calm = true;
-  town.areas.town.actors = town.areas.town.actors.filter(a => a.kind === 'villager');
-  const maren = town.areas.town.actors.find(a => a.id === 'maren')!;
+  stateIn(town, 'town').actors = stateIn(town, 'town').actors.filter(a => a.kind === 'villager');
+  const maren = must(stateIn(town, 'town').actors.find(a => a.id === 'maren'), "stateIn(town, 'town').actors.find(a => a.id === 'maren')");
   town.mage.x = maren.x - 40; town.mage.y = maren.y;
   play(town, 'lock');
   assert.equal(town.mage.lock, null, 'a villager is never locked onto');
@@ -468,7 +472,7 @@ function fireballLands(w: World): GameEvent[] {
   assert.deepEqual(eventsOf(events, 'lock-off').map(e => e.reason), ['died']);
   assert.deepEqual(eventsOf(events, 'lock-on').map(e => e.target), ['foe', 'next']);
   assert.equal(b.w.mage.lock, 'next');
-  assert.equal(b.w.mage.dir as string, 'west', 'he turns to the next one');
+  assert.equal(b.w.mage.dir, 'west', 'he turns to the next one');
 }
 // a dodge keeps its own direction, and a knockout drops the lock
 {
@@ -500,27 +504,30 @@ function fireballLands(w: World): GameEvent[] {
     assert.equal(stepHitPause(w, IDLE, []), null);
     const live = stepHitPause(w, IDLE, []);
     assert.ok(live, 'it plays again');
-    for (const [k, v] of Object.entries(press)) assert.deepEqual((live as unknown as Record<string, unknown>)[k], v, `${name} is kept through a hit pause`);
+    for (const k of keysOf(press)) assert.deepEqual(live[k], press[k], `${name} is kept through a hit pause`);
     assert.deepEqual(stepHitPause(w, IDLE, []), IDLE, `${name} is played once`);
   }
 }
 
 // knockOut and settle are the only ways another system touches the knockout; removeMonsters takes the brain too
 {
-  const { w, foe } = duel(MONSTERS[0].id, 60);
+  const { w, foe } = duel(must(MONSTERS[0], 'MONSTERS[0]').id, 60);
   knockOut(w, 7);
   assert.deepEqual([isDown(w), w.monsters.feel.down, w.monsters.feel.downFor], [true, 7, 7]);
   w.monsters.feel.stop = 3; w.monsters.feel.slow = 5;
   settle(w);
   assert.deepEqual([isDown(w), w.monsters.feel.stop, w.monsters.feel.slow], [false, 0, 0]);
-  const list = w.areas.town.actors;
+  const list = stateIn(w, 'town').actors;
   assert.deepEqual(removeMonsters(w, 'town', a => a.id === foe.id), [foe]);
-  assert.ok(list === w.areas.town.actors && !list.includes(foe) && !(foe.id in w.monsters.brains), 'gone from the same list, with its brain');
+  assert.ok(list === stateIn(w, 'town').actors && !list.includes(foe) && !(foe.id in w.monsters.brains), 'gone from the same list, with its brain');
 }
 
 // whatever takes the mage elsewhere leaves everything in the air behind: shots and globs alike
 {
-  const fly = (w: World): void => { w.spells.shots = [{} as World['spells']['shots'][number]]; w.monsters.spits = [{} as World['monsters']['spits'][number]]; };
+  const fly = (w: World): void => {
+    w.spells.shots = [{ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: 0, y: 0, vx: 1, vy: 0, left: 99, t: 0 }];
+    w.monsters.spits = [{ area: w.mage.area, source: 'capling', team: 'wild', row: 'capling', x0: 0, y0: 0, tx: 9, ty: 9, t: 0, steps: 99 }];
+  };
   const w = newWorld(1);
   fly(w); dropFlights(w);
   assert.deepEqual([w.spells.shots.length, w.monsters.spits.length], [0, 0]);
@@ -530,23 +537,23 @@ function fireballLands(w: World): GameEvent[] {
 // the forest stays wild: a monster beaten there is back the next morning, and the morning puts none in the town
 {
   const w = newWorld(4);
-  const ids = (area: string): string[] => w.areas[area].actors.filter(a => a.kind === 'monster').map(a => a.id).sort();
+  const ids = (area: string): string[] => stateIn(w, area).actors.filter(a => a.kind === 'monster').map(a => a.id).sort();
   const forestAll = ids('forest');
   assert.ok(forestAll.length >= 3);
   assert.ok(forest.spawns.every(s => s.returns));
-  w.areas.forest.actors = w.areas.forest.actors.filter(a => a.id !== 'forest:far-1' && a.id !== 'forest:grove-1');
-  const hurt = w.areas.forest.actors.find(a => a.id === 'forest:far-3')!;
+  stateIn(w, 'forest').actors = stateIn(w, 'forest').actors.filter(a => a.id !== 'forest:far-1' && a.id !== 'forest:grove-1');
+  const hurt = must(stateIn(w, 'forest').actors.find(a => a.id === 'forest:far-3'), "stateIn(w, 'forest').actors.find(a => a.id === 'forest:fa...");
   hurt.hp = 7;
   play(w, 'wait 30');
   assert.equal(ids('forest').length, forestAll.length - 2, 'nothing comes back during the day');
   const events = play(w, 'clock 0:59; wait 70');
   assert.equal(eventsOf(events, 'day-started').length, 1);
   assert.deepEqual(ids('forest'), forestAll, 'the forest is full again in the morning');
-  const back = w.areas.forest.actors.find(a => a.id === 'forest:far-1')!;
-  const spot = forest.spawns.find(s => s.id === 'far-1')!;
-  assert.deepEqual([back.x, back.y, back.hp, back.row], [spot.x, spot.y, monsterRow(spot.monster!).hp, spot.monster], 'whole, and where it lives');
-  assert.deepEqual(w.monsters.brains[back.id].home, { x: spot.x, y: spot.y });
-  assert.equal(w.areas.forest.actors.filter(a => a.id === 'forest:far-3').length, 1, 'one that was never beaten is not doubled');
+  const back = must(stateIn(w, 'forest').actors.find(a => a.id === 'forest:far-1'), "stateIn(w, 'forest').actors.find(a => a.id === 'forest:fa...");
+  const spot = must(forest.spawns.find(s => s.id === 'far-1'), "forest.spawns.find(s => s.id === 'far-1')");
+  assert.deepEqual([back.x, back.y, back.hp, back.row], [spot.x, spot.y, monsterRow(must(spot.monster, 'spot.monster')).hp, spot.monster], 'whole, and where it lives');
+  assert.deepEqual(must(w.monsters.brains[back.id], 'w.monsters.brains[back.id]').home, { x: spot.x, y: spot.y });
+  assert.equal(stateIn(w, 'forest').actors.filter(a => a.id === 'forest:far-3').length, 1, 'one that was never beaten is not doubled');
   assert.equal(hurt.hp, 7, 'nor healed');
   assert.deepEqual(ids('town'), [], 'and the town is still empty of them');
   JSON.stringify(w);
@@ -554,23 +561,23 @@ function fireballLands(w: World): GameEvent[] {
 // a save from when three monsters lived at the town's forest edge: they are gone when it loads, with their brains;
 // the forest's are untouched, and so are a night's own monsters in a save made in the middle of one
 {
-  const old = JSON.parse(saveText(newWorld(3)));
+  const old = parseObj(saveText(newWorld(3)));
   const lodger = (id: string, row: string, x: number, y: number): void => {
     const w = newWorld(3), a = spawnMonster(w, 'town', row, id, x, y);
-    old.world.areas.town.actors.push(JSON.parse(JSON.stringify(a)));
-    old.world.monsters.brains[id] = JSON.parse(JSON.stringify(w.monsters.brains[id]));
+    list(old, 'world.areas.town.actors').push(jsonCopy(a));
+    obj(old, 'world.monsters.brains')[id] = jsonCopy(must(w.monsters.brains[id], `the brain of ${id}`));
   };
   lodger('town:edge-1', 'capling', 43 * 32, 6 * 32);
   lodger('town:edge-3', 'lantern-shade', 46.5 * 32, 9.5 * 32);
   lodger('night:4', 'bramble-imp', 40 * 32, 12 * 32);
-  old.world.version = old.version = 8;
-  const w = loadSave(JSON.stringify(old))!;
+  obj(old, 'world').version = old.version = 8;
+  const w = must(loadSave(JSON.stringify(old)), 'loadSave(JSON.stringify(old))');
   assert.ok(w, 'a version 8 save still loads');
   assert.equal(w.version, WORLD_VERSION);
-  assert.deepEqual(w.areas.town.actors.filter(a => a.kind === 'monster').map(a => a.id), ['night:4']);
+  assert.deepEqual(stateIn(w, 'town').actors.filter(a => a.kind === 'monster').map(a => a.id), ['night:4']);
   assert.deepEqual(Object.keys(w.monsters.brains).filter(id => !id.startsWith('forest:') && !id.startsWith('beach:')), ['night:4']);
-  assert.deepEqual(w.areas.forest.actors, newWorld(3).areas.forest.actors);
-  assert.equal(w.areas.town.actors.filter(a => a.kind === 'villager').length, 5);
+  assert.deepEqual(stateIn(w, 'forest').actors, must(newWorld(3).areas.forest, 'newWorld(3).areas.forest').actors);
+  assert.equal(stateIn(w, 'town').actors.filter(a => a.kind === 'villager').length, 5);
 }
 
 // the Shell Crab: tucked in its shell it shrugs off a hit, which only tells it who threw it; once it opens up to
@@ -588,7 +595,7 @@ function fireballLands(w: World): GameEvent[] {
   assert.equal(foe.hp, foe.maxHp, 'the shell took it');
   assert.deepEqual([eventsOf(events, 'actor-hurt').length, eventsOf(events, 'hit').length], [0, 0], 'no hurt, no hit pause');
   assert.ok(types(events).indexOf('monster-noticed') > types(events).indexOf('hit-blocked'), 'the knock on its shell is what it noticed');
-  assert.equal(w.monsters.brains.foe.target, 'mage');
+  assert.equal(must(w.monsters.brains.foe, 'w.monsters.brains.foe').target, 'mage');
   // it walks in shut, then opens to pinch: from the wind-up until it has caught its breath, it can be hurt
   events = wait(w, 400);
   assert.ok(eventsOf(events, 'monster-strike').length > 0, 'it attacked');
