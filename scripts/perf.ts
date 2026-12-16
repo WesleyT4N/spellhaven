@@ -43,6 +43,7 @@ const SCENES: Scene[] = [
   { name: 'hill', setup: 'area hill; wait 2' },
   { name: 'forest-walk', setup: 'area forest; wait 2', keys: ['KeyD'] },
   { name: 'tower', setup: 'area tower; wait 2' },
+  { name: 'beach-walk', setup: 'area beach; wait 2', keys: ['KeyD'] },
   { name: 'town-bag', setup: 'area town; wait 2', hookCall: 'bag' },
 ];
 
