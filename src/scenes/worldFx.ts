@@ -8,6 +8,7 @@ import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { anchorOf, EFFECTS, fxFrame, spawnFx, type EffectName, type Fx } from '../game/fx';
 import { STAFF_H, type Shot } from '../game/spells';
+import { mageScale } from './characterView';
 
 /** How far to the side of the caster the staff tip is, in pixels. */
 const STAFF_X = 13;
@@ -46,8 +47,8 @@ export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
     } else if (e.type === 'item-used') {
       // crumbs at the mouth for food; hearts or drops over the head for a potion, by what it restores
       const row = itemRow(e.item);
-      if (row?.consume === 'eat') spawnFx(list, 'eat-crumbs', e.x, e.y - MOUTH_H);
-      else spawnFx(list, row?.use?.some(f => f.heal) ? 'drink-heal' : 'drink-mana', e.x, e.y - HEAD_H);
+      if (row?.consume === 'eat') spawnFx(list, 'eat-crumbs', e.x, e.y - Math.round(MOUTH_H * mageScale()));
+      else spawnFx(list, row?.use?.some(f => f.heal) ? 'drink-heal' : 'drink-mana', e.x, e.y - Math.round(HEAD_H * mageScale()));
     }
   }
 }

@@ -3,6 +3,7 @@
 import type { Ctx } from '../engine/gfx';
 import { ITEMS } from '../game/data/items';
 import type { GameEvent } from '../game/events';
+import { mageScale } from './characterView';
 import { requestTitle } from './requestView';
 import { assetImage } from '../engine/assets';
 import { iconCentred, kitSprite, label } from './ui';
@@ -40,13 +41,13 @@ export function notesFromEvents(list: Note[], events: readonly GameEvent[]): voi
       if (prior) { prior.count = count; prior.text = text; prior.t = Math.min(prior.t, 8); }
       else {
         const stacked = list.filter(n => n.item !== undefined && n.t < NOTE_MERGE).length;
-        list.push({ text, icon: row.icon, x: e.x, y: e.y - OVER_HEAD - stacked * NOTE_LINE, t: 0, item: e.item, count });
+        list.push({ text, icon: row.icon, x: e.x, y: e.y - Math.round(OVER_HEAD * mageScale()) - stacked * NOTE_LINE, t: 0, item: e.item, count });
       }
       continue;
     }
     if (e.type !== 'brew-collected') continue;
     const row = ITEMS.find(i => i.id === e.item);
-    if (row) list.push({ text: `+1 ${row.name}`, icon: row.icon, x: e.x, y: e.y - OVER_HEAD, t: 0 });
+    if (row) list.push({ text: `+1 ${row.name}`, icon: row.icon, x: e.x, y: e.y - Math.round(OVER_HEAD * mageScale()), t: 0 });
   }
 }
 
