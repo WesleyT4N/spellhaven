@@ -18,6 +18,8 @@ import { kitColor, kitSprite } from './ui';
 interface MageSheet {
   cell: number;
   foot: { x: number; y: number };
+  /** How much larger (or smaller) than his art he is drawn, around his feet. */
+  scale?: number;
   idle: { sheet: string; cell: number; columns: Dir[] };
   rows: Dir[];
   walk: Clip; dodge: Clip; knockout: Clip;
@@ -47,6 +49,9 @@ const SPRITES: Record<string, string> = Object.fromEntries(MONSTERS.map(r => [r.
 const VILLAGER_ART: Record<string, string> = Object.fromEntries(VILLAGERS.map(r => [r.id, r.sprite]));
 
 const mageSheet = (): MageSheet | undefined => assetData<MageSheet>('characters/mage/mage.json');
+
+/** How much larger (or smaller) than his art the mage is drawn: what lifts things that sit on his head or mouth. */
+export const mageScale = (): number => mageSheet()?.scale ?? 1;
 const villagerSheet = (): VillagerSheet | undefined => assetData<VillagerSheet>('villagers/villagers.json');
 
 /** How the mage moved this step, which picks between clips the World's state alone cannot tell apart. */
@@ -61,11 +66,12 @@ export interface MageMove {
 export function drawMage(c: Ctx, world: World, move: MageMove): void {
   const s = mageSheet(), m = world.mage;
   if (!s) return;
-  const x = m.x - s.foot.x, y = m.y - s.foot.y;
+  // drawn at his scale around his feet: every cell's corner and size is scaled, the feet stay where they are
+  const k = s.scale ?? 1, x = Math.round(m.x) - Math.round(s.foot.x * k), y = Math.round(m.y) - Math.round(s.foot.y * k);
   if (isDown(world)) {
     // knocked out: he falls the way he was facing, once, and lies there until he wakes
     const clip = s.knockout, fallen = (world.monsters.feel.downFor ?? HIT_FEEL.down) - world.monsters.feel.down;
-    cell(c, clip.sheet, Math.min(clip.frames - 1, Math.floor(fallen * clip.fps / STEP_HZ)) * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y);
+    cell(c, clip.sheet, Math.min(clip.frames - 1, Math.floor(fallen * clip.fps / STEP_HZ)) * s.cell, s.rows.indexOf(m.dir) * s.cell, s.cell, s.cell, x, y, k);
     return;
   }
   // with an item in hand instead of the staff he holds it up over his head, standing and walking
@@ -74,7 +80,7 @@ export function drawMage(c: Ctx, world: World, move: MageMove): void {
   const held = heldItem(world), carried = !floats && held && held !== STAFF ? itemRow(held) : undefined;
   if (m.state === 'idle') {
     const idle = floats ? s.levitateIdle : carried ? s.carryIdle : s.idle, pad = (s.cell - idle.cell) / 2;
-    cell(c, idle.sheet, idle.columns.indexOf(m.dir) * idle.cell, 0, idle.cell, idle.cell, x + pad, y + pad);
+    cell(c, idle.sheet, idle.columns.indexOf(m.dir) * idle.cell, 0, idle.cell, idle.cell, x + Math.round(pad * k), y + Math.round(pad * k), k);
     if (carried) drawCarried(c, world, s, carried.icon, 0);
     return;
   }
@@ -90,11 +96,11 @@ export function drawMage(c: Ctx, world: World, move: MageMove): void {
     // a trail: two fading copies of him where he was a few steps ago
     for (const [back, alpha] of [[5, 0.2], [2.5, 0.4]] as const) {
       c.globalAlpha = alpha;
-      cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x - m.vx * back, y - m.vy * back);
+      cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x - m.vx * back, y - m.vy * back, k);
     }
     c.globalAlpha = 1;
   }
-  cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x, y);
+  cell(c, clip.sheet, frame * s.cell, row, s.cell, s.cell, x, y, k);
   // the item bobs a pixel with his steps
   if (carried && m.state === 'walk') drawCarried(c, world, s, carried.icon, frame % 3 === 1 ? -1 : 0);
 }
@@ -102,7 +108,7 @@ export function drawMage(c: Ctx, world: World, move: MageMove): void {
 /** The item in his hands, over his head: its icon at the size the hotbar shows it, resting on the tip of his hat. */
 function drawCarried(c: Ctx, world: World, s: MageSheet, icon: string, bob: number): void {
   const img = assetImage(kitSprite(icon)), m = world.mage;
-  if (img) c.drawImage(img, Math.round(m.x - img.width), Math.round(m.y - s.carryAt.y - img.height * 2) + bob, img.width * 2, img.height * 2);
+  if (img) c.drawImage(img, Math.round(m.x - img.width), Math.round(m.y - s.carryAt.y * (s.scale ?? 1) - img.height * 2) + bob, img.width * 2, img.height * 2);
 }
 
 /** A villager: the frame for their facing while they stand, their walk clip while they walk. */
