@@ -147,8 +147,11 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   return events;
 }
 
-/** How far in front of the mage the interact key reaches, and how close to that point something must be. */
-export const REACH = 16, REACH_RADIUS = 20;
+/**
+ * How far in front of the mage the interact key reaches, and how close to that point something must be: a wide
+ * circle a little ahead of him, so a thing beside him is in reach too (a touch stick's facing is rough).
+ */
+export const REACH = 16, REACH_RADIUS = 26;
 
 /** What the interact key would reach now: the nearest actor, usable prop or garden plot in front of the mage, or null. */
 export function reachTarget(world: World): { target: Target; use: string } | null {
@@ -158,7 +161,8 @@ export function reachTarget(world: World): { target: Target; use: string } | nul
   const px = m.x + v.x * REACH, py = m.y + v.y * REACH;
   let best: { target: Target; use: string } | null = null, bestD = REACH_RADIUS;
   for (const a of stateHere(world).actors) {
-    const d = Math.hypot(a.x - px, a.y - py);
+    // distance to their feet (as to a prop's blocked ground below), so the one he stands at wins over what is behind them
+    const d = Math.hypot(Math.max(Math.abs(a.x - px) - a.feet.halfW, 0), Math.max(Math.abs(a.y - py) - a.feet.halfD, 0));
     if (alive(a) && d < bestD) { bestD = d; best = { target: { kind: 'actor', id: a.id }, use: a.kind }; }
   }
   for (const p of areaHere(world).props) {

@@ -26,6 +26,9 @@ export const tappedOutside = (ui: UiInput, box: Rect): boolean => ui.tap !== nul
 /** A hint that only makes sense with a keyboard ("C: switch"): empty while touch controls are on screen. */
 export const keysOnly = (hint: string): string => (touchActive() ? '' : hint);
 
+/** The corner mark on a line of talk or story that waits to go on: its key, or "Tap" with touch controls on screen. */
+export const nextHint = (): string => (touchActive() ? 'Tap' : hintFor('interact'));
+
 /**
  * How to leave a menu, for its hint line: "Esc: close", or "Esc or B: close" for a menu its own key also shuts.
  * With touch controls on screen there is no Esc, so it says to tap outside. Menus ask here and never ask which

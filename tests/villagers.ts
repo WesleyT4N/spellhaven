@@ -1,7 +1,7 @@
 // Villagers: their routes, where they are through the day, talking, hearts, injury and death.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
-import { canStand, TILE } from '../src/game/area';
+import { canStand, PERSONAL_SPACE, TILE } from '../src/game/area';
 import { areaOf } from '../src/game/areas';
 import { STEP_HZ } from '../src/game/clock';
 import { VILLAGERS, villagerRow } from '../src/game/data/villagers';
@@ -90,7 +90,9 @@ w.time.minutes = EVENING_STARTS;
 w.mage.x = 20.1 * TILE; w.mage.y = 13 * TILE;
 wait(w, LONG);
 const waiting = must(actor(w, 'wick'), "actor(w, 'wick')");
-assert.ok(waiting.y > w.mage.y + 7 && waiting.y < w.mage.y + 12 && waiting.state === 'idle', 'Wick waits just short of the mage');
+// their feet (4 deep each) and the room a villager keeps from him (PERSONAL_SPACE, 8 more)
+const short = w.mage.feet.halfD + waiting.feet.halfD + PERSONAL_SPACE.halfD;
+assert.ok(waiting.y > w.mage.y + short - 1 && waiting.y < w.mage.y + short + 4 && waiting.state === 'idle', 'Wick waits just short of the mage');
 w.mage.x = 13 * TILE;
 wait(w, LONG);
 assert.deepEqual([waiting.x, waiting.y], [20.1 * TILE, 11.2 * TILE]);

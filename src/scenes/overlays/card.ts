@@ -3,7 +3,7 @@
 // (the lines are CARDS in game/data/story.ts). Confirm or a tap shows the next line, then closes it.
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { UiInput } from '../controls';
-import { hintFor } from '../settings';
+import { nextHint } from '../menu';
 import { label } from '../ui';
 import { wrapText } from './talk';
 import type { Overlay } from './overlay';
@@ -53,7 +53,7 @@ export class StoryCardOverlay implements Overlay {
       y += 14;
     });
     c.globalAlpha = 0.6 * k;
-    if (this.lifting < 0) label(c, hintFor('interact'), view.w - 16, H - 14, { align: 'right', color: 'cream' });
+    if (this.lifting < 0) label(c, nextHint(), view.w - 16, H - 14, { align: 'right', color: 'cream' });
     c.globalAlpha = 1;
   }
 }

@@ -5,7 +5,7 @@
 // to play (`npm run week`), which is how the week's numbers are checked. Pure: it runs in Node.
 import { dropsIn, PULL, SETTLE } from '../game/drops';
 import { alive, dirToward, vecOf, type Actor, type Dir } from '../game/actors';
-import { actorAt, canStand, shotPropAt, type Area, type Prop } from '../game/area';
+import { actorAt, canStand, feetMeet, shotPropAt, spaceBetween, type Area, type Prop } from '../game/area';
 import { AREAS, areaOf } from '../game/areas';
 import { countItem, heldItem } from '../game/bag';
 import { itemRow, STAFF } from '../game/data/items';
@@ -125,10 +125,11 @@ export class Bot {
     const area = areaOf(this.mage.area), base = this.grid(area), m = this.mage;
     const cols = area.cols * 4 + 1, rows = area.rows * 4 + 1;
     const others = around ?? stateIn(this.world, m.area).actors.filter(a => alive(a));
+    const wider = { halfW: m.feet.halfW + 1, halfD: m.feet.halfD + 1 };
     const free = (cx: number, cy: number): boolean => {
       if (cx < 0 || cy < 0 || cx >= cols || cy >= rows || !base[cy * cols + cx]) return false;
       const x = cx * CELL, y = cy * CELL;
-      for (const o of others) if (Math.abs(x - o.x) < m.feet.halfW + o.feet.halfW + 1 && Math.abs(y - o.y) < m.feet.halfD + o.feet.halfD + 1) return false;
+      for (const o of others) if (feetMeet(x, y, wider, o, spaceBetween(m, o))) return false;
       return true;
     };
     // start from the free cell nearest his feet (he is rarely dead on one)
@@ -309,7 +310,8 @@ export class Bot {
     for (let n = 0; n < 6; n++) {
       const a = this.villager(id);
       if (!a) return null;
-      if (!this.walk(p => { const d = dist(p, a); return d <= 24 && d >= 12; }, { moving: true })) { this.jiggle(); continue; }
+      // in front of them first (straight south, where there is room to stand and nothing else to reach past them), then anywhere near
+      if (!this.walk(p => { const d = dist(p, a); return d <= 36 && d >= 12 && (n >= 3 || (p.y > a.y + 8 && Math.abs(p.x - a.x) < 8)); }, { moving: true })) { this.jiggle(); continue; }
       this.face(a);
       const events = this.step({ interact: true });
       const said = events.find((e): e is Extract<GameEvent, { type: 'talk' }> => e.type === 'talk' && e.villager === id);

@@ -7,7 +7,7 @@
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { Actor } from '../../game/actors';
 import type { UiInput } from '../controls';
-import { hintFor } from '../settings';
+import { nextHint } from '../menu';
 import { label } from '../ui';
 import { wrapText } from './talk';
 import type { Overlay } from './overlay';
@@ -84,7 +84,7 @@ export class CutsceneOverlay implements Overlay {
     let y = H - BAR_H - 22 + Math.round((BAR_H + 22 - rows.length * LINE_H) / 2) + 14;
     for (const row of rows) { label(c, row, view.w / 2, y, { size: TEXT_SIZE, align: 'center', color: 'cream' }); y += LINE_H; }
     c.globalAlpha = 0.6;
-    label(c, hintFor('interact'), view.w - 12, H - 8, { align: 'right', color: 'cream' });
+    label(c, nextHint(), view.w - 12, H - 8, { align: 'right', color: 'cream' });
     c.globalAlpha = 1;
   }
 }
