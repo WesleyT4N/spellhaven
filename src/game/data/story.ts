@@ -64,9 +64,9 @@ export type Aim = { villager: string } | { area: string; prop?: string };
 
 export interface BeatRow {
   id: string;
-  /** The line at the top of the screen. `{n}` and `{of}` are a count, `[action]` a key (scenes/storyView.ts fills it in). */
+  /** The quest tracker's line. `{n}` and `{of}` are a count, `[action]` a key (scenes/storyView.ts fills it in). */
   goal: string;
-  /** A smaller line under it: how to do it. */
+  /** How to do it, under the goal in the quest log. */
   hint?: string;
   /** That smaller line on a touch screen, where it names a button instead of a key. */
   touch?: string;

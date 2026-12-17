@@ -1,6 +1,6 @@
 # The script
 
-The script is the game's words: the story cards, what the villagers say, the goals at the top of the screen, the request notes, the grimoire's hints, and the labels of the naming screen and the end-of-week page. It lives in one file, `script/script.json`. Nothing in the code repeats it, so a line changed there is the line the player reads.
+The script is the game's words: the story cards, what the villagers say, the goals the quest tracker shows, the request notes, the grimoire's hints, and the labels of the naming screen and the end-of-week page. It lives in one file, `script/script.json`. Nothing in the code repeats it, so a line changed there is the line the player reads.
 
 Not every word is in the script yet. The names of villagers, items, spells and runes, the bag's and the grimoire's descriptions, most of the short lines that pop up at the top of the screen, and the menus' labels are still written in the code.
 
@@ -26,7 +26,7 @@ The page wears the game's own UI. Its panels and buttons are the UI kit's 9-slic
 
 ## Seeing a line in the game
 
-On the editor page each group of entries has one picture of the game, with a caption saying which entry it shows. The picture is drawn by the game's own screens (the talk box, the story card, the goal line, the board and so on) with the words the page holds right now, not the ones in the file. So a line that fits in the picture fits in the game, wraps where the game wraps it and takes as many pages.
+On the editor page each group of entries has one picture of the game, with a caption saying which entry it shows. The picture is drawn by the game's own screens (the talk box, the story card, the quest tracker, the board and so on) with the words the page holds right now, not the ones in the file. So a line that fits in the picture fits in the game, wraps where the game wraps it and takes as many pages.
 
 - **Working on a line shows it.** Click into a line or type in it and the picture shows that line at once, with no typing out or fading in.
 - **"Show in the game"** on an entry plays it from the start as the game does: the words type out, a card's lines fade in one after another.
@@ -41,13 +41,14 @@ What each kind of entry shows:
 | `card.*` | The story card: over black for the opening, over the tower room for the rest. The scout and dusk cards are shown this way too, as a stand-in: in the game their lines show one at a time under a look at the east gate, between black bars |
 | `story.*` | The talk box alone, with the villager who says the speech, starting on the page you are on |
 | `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn |
-| `beat.<id>.goal`, `.hint`, `beat.lantern.ask`, `.told` | The goal at the top of the screen with the hint under it, over the town. "As on a phone" shows the touch line in place of the hint |
+| `beat.<id>.goal`, `beat.lantern.ask`, `.told` | The quest tracker under the clock, over the town |
+| `beat.<id>.hint` | The quest log with the goal picked and its how-to under it. "As on a phone" shows the touch line in place of the hint |
 | `beat.<id>.touch` | The same, always as on a phone |
 | `names.town`, `screen.name.*` | The naming screen, with the name you are on picked. You can type a name into it and press its button; `toast.named` then pops up with that name |
 | `toast.named` | The line at the top of the screen |
 | `garden.*` | The line at the top of the screen, over the town |
-| `request.<id>.title`, `.note` | The request board among that day's other notes, for a request on the board; the request log, for one asked in talk |
-| `request.<id>.hint` | The request log |
+| `request.<id>.title`, `.note` | The request board among that day's other notes, for a request on the board; the quest log, for one asked in talk |
+| `request.<id>.hint` | The quest log |
 | `request.<id>.ask`, `.remind`, `.thanks`, `.spoiled` | The talk box alone, with the villager who asks, and the request's title in its corner |
 | `spell.<id>.hint` | The grimoire, with the spell hinted and not yet found |
 | `screen.week.open` | The day's summary after the defense night that closes the week (day 7), with its button |
@@ -106,18 +107,18 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `card.omen-first`, `card.omen` | A page over the darkened tower room as the mage wakes on the day of a defense night, read after the day's summary: the first night (day 4), and every later one (day 7, 10 and so on) | 1 to 4 | 110 | none |
 | `card.scout-first`, `card.scout`, `card.dusk-first`, `card.dusk` | The lines under a short cutscene at the east gate on the day of a defense night, one at a time: the scouts, the first time the mage walks into town that day; dusk, as the inn's bell rings at 6 PM. The `-first` ones are for the first night | 1 to 4 | 110 | none |
 | `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenWarning` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}` |
-| `beat.<id>.goal` | The goal at the top of the screen while it is the thing to do | 1 | 40 | `{n}`, `{of}` in `beat.meet.goal` only |
-| `beat.<id>.hint` | A smaller line under the goal: how to do it. May be empty | 0 or 1 | 44 | keys |
+| `beat.<id>.goal` | The quest tracker's line (and the quest log's) while it is the thing to do | 1 | 40 | `{n}`, `{of}` in `beat.meet.goal` only |
+| `beat.<id>.hint` | How to do it, under the goal in the quest log. May be empty | 0 or 1 | 44 | keys |
 | `beat.<id>.touch` | Shown in place of the hint on a phone or tablet. May be empty: the hint is then reused if it names no key | 0 or 1 | 44 | none |
 | `beat.lantern.ask`, `beat.lantern.told` | Stand in for the lantern goal before Wick has asked, and once the lantern is lit | 1 | 40 | none |
 | `names.town` | The names the naming screen offers. The first is the town's name if the player never names it | 1 to 10 | 14 (each 2 to 14 letters) | none |
 | `villager.<id>.hello` | The first time the mage talks to them | 1 | 150 | `{town}` |
 | `villager.<id>.day` | By day: one line per talk, in order, then round again | 1 to 8 | 150 | `{town}` |
 | `villager.<id>.evening`, `.hurt` | At home after 6 PM; while they are injured | 1 | 150 | `{town}` |
-| `request.<id>.title` | The board, the request log and the tracker on screen | 1 | 24 | none |
+| `request.<id>.title` | The board, the quest log and the quest tracker on screen | 1 | 24 | none |
 | `request.<id>.note` | The note on the board, or the entry in the log for a request asked in talk | 1 | 110 | none |
 | `request.<id>.ask`, `.remind`, `.thanks` | What the villager says to offer it, while it is open, and once it is done | 1 | 150 | `{town}` |
-| `request.<id>.hint` | A line in the request log pointing at ways to solve it. May be empty | 0 or 1 | 110 | none |
+| `request.<id>.hint` | A line in the quest log pointing at ways to solve it. May be empty | 0 or 1 | 110 | none |
 | `request.<id>.spoiled` | What they say when a spell ruins it. Only requests a spell can spoil have one (today `tobin-beetles`) | 1 | 150 | `{town}` |
 | `spell.<id>.hint` | Written in the grimoire, in quotes, when a villager or a request points at the spell, until the mage casts it | 1 | 90 | none |
 | `screen.name.title`, `.prompt`, `.help`, `.confirm` | The naming screen: heading, the line under it, the help line, the button | 1 | 20, 44, 46, 16 | none |

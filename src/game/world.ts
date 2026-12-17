@@ -33,7 +33,7 @@ import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersSt
 import { must } from '../must';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 14;
+export const WORLD_VERSION = 15;
 
 /** What changes on one area during play. */
 export interface AreaState {

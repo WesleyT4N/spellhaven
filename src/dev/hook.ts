@@ -96,7 +96,7 @@ function makeHook() {
     pause(): void { dev.manual = true; play().step(controls({ ui: { ...NO_UI, cancel: true }, pause: true })); },
     /** One step with the bag key pressed (opens the bag screen, or closes it). */
     bag(): void { dev.manual = true; play().step(controls({ bag: true })); },
-    /** One step with the request log key pressed (opens the log, or closes it). */
+    /** One step with the quest log key pressed (opens the quest log, or closes it). */
     requests(): void { dev.manual = true; play().step(controls({ requests: true })); },
     craft(): void { dev.manual = true; play().step(controls({ craft: true })); },
     /** One step of menu input for the top overlay: spellhaven.ui({ confirm: true }) or ({ tap: { x, y } }). */

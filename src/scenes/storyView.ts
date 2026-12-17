@@ -1,6 +1,7 @@
-// How the story shows on screen: the current beat's line at the top, a gold marker bobbing over what it points
-// at, and an arrow at the edge of the screen when that is out of sight (or in another area, where it points at
-// the way there). Reads the World (game/story.ts) and draws; it holds no state.
+// How the story shows on screen: a gold marker bobbing over what the current beat points at, and an arrow at the
+// edge of the screen when that is out of sight (or in another area, where it points at the way there). The beat's
+// goal is a quest in the quest tracker (questView.ts) and the quest log, where its how-to line is shown too.
+// Reads the World (game/story.ts) and draws; it holds no state.
 import { cell, sprite, H, view, type Ctx } from '../engine/gfx';
 import { touchActive } from '../engine/input';
 import { villagerMark } from '../game/requests';
@@ -8,7 +9,6 @@ import { beatRow } from '../game/data/story';
 import { objective, wayTo, type Objective } from '../game/story';
 import type { World } from '../game/world';
 import { hintFor, isActionId } from './settings';
-import { label } from './ui';
 
 const MARKER = 'ui/story/marker.png', ARROW = 'ui/story/arrow.png';
 /** The arrow sheet: eight 17px frames, east first and then clockwise. */
@@ -59,13 +59,4 @@ export function drawStoryEdge(c: Ctx, world: World, cam: { x: number; y: number 
   const x = Math.max(EDGE.side, Math.min(view.w - EDGE.side, best.x)), y = Math.max(EDGE.top, Math.min(H - EDGE.bottom, best.y));
   const pulse = Math.round(Math.sin(world.step / 9) * 2), a = frame * Math.PI / 4;
   cell(c, ARROW, frame * ARROW_CELL, 0, ARROW_CELL, ARROW_CELL, Math.round(x + Math.cos(a) * pulse) - 8, Math.round(y + Math.sin(a) * pulse) - 8);
-}
-
-/** The beat's line, top middle, with how to do it under it. `touch` says which form of the hint to show. */
-export function drawObjectiveText(c: Ctx, world: World, touch = touchActive()): void {
-  const o = objective(world);
-  if (!o) return;
-  const t = objectiveText(o, touch);
-  label(c, t.goal, view.w / 2, 22, { align: 'center', outline: true, color: 'highlight', size: 18 });
-  if (t.hint) label(c, t.hint, view.w / 2, 37, { align: 'center', outline: true, size: 14 });
 }

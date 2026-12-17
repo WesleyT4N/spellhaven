@@ -323,7 +323,7 @@ export interface Spot { area: string; x: number; y: number; up: number; /** The 
 
 export interface Objective {
   beat: string;
-  /** The line at the top of the screen, with any count filled in. `[action]` is still a key for the screen to name. */
+  /** The quest tracker's line, with any count filled in. `[action]` is still a key for the screen to name. */
   goal: string;
   hint?: string;
   /** What to mark. Several while he is meeting the villagers. */
