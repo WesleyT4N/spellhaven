@@ -38,7 +38,7 @@
     "tower": "python3 scripts/tower.py",
     "menubuttons": "python3 scripts/menubuttons.py",
     "defenseart": "python3 scripts/defenseart.py",
-    "carry": "python3 scripts/carry.py",
+    "mage": "python3 scripts/mage.py",
     "storyart": "python3 scripts/storyart.py",
     "beachart": "python3 scripts/beachart.py",
     "gardenart": "python3 scripts/gardenart.py",

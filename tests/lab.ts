@@ -70,11 +70,11 @@ for (const c of cat.clips) {
 const mage = jsonObject(data['characters/mage/mage.json']);
 for (const t of [0, 5, 6, 17, 36, 359]) {
   const f = must(clipFrame(mage, 'walk', 'west', t, STEP_HZ), "clipFrame(mage, 'walk', 'west', t, STEP_HZ)");
-  assert.equal(f.sx, (Math.floor(t * num(mage, 'walk.fps') / STEP_HZ) % num(mage, 'walk.frames')) * 64);
-  assert.equal(f.sy, list(mage, 'rows').indexOf('west') * 64);
+  assert.equal(f.sx, (Math.floor(t * num(mage, 'walk.fps') / STEP_HZ) % num(mage, 'walk.frames')) * num(mage, 'cell'));
+  assert.equal(f.sy, list(mage, 'rows').indexOf('west') * num(mage, 'cell'));
   assert.equal(f.pad, 0);
 }
-assert.deepEqual(clipFrame(mage, 'idle', 'east', 99, STEP_HZ), { sheet: 'characters/mage/idle.png', size: 48, pad: 8, sx: 96, sy: 0, frame: 0, frames: 1 });
+assert.deepEqual(clipFrame(mage, 'idle', 'east', 99, STEP_HZ), { sheet: 'characters/mage/idle.png', size: 52, pad: 14, sx: 104, sy: 0, frame: 0, frames: 1 });
 assert.equal(clipFrame(mage, 'walk', 'up', 0, STEP_HZ), null, 'no art for a direction it does not have');
 assert.equal(clipFrame(mage, 'swim', 'south', 0, STEP_HZ), null);
 
