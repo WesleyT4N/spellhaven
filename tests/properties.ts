@@ -58,7 +58,7 @@ import { beatRow, DEFAULT_TOWN } from '../src/game/data/story';
 import { cleanName, inIntro, leading as storyLeading, objective, wayTo } from '../src/game/story';
 import { CROSS_STEPS, newGame, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { actorsHere, areaHere, stateHere, stateIn } from '../src/game/here';
-import { REACH } from '../src/game/reach';
+import { REACH, REACH_RADIUS } from '../src/game/reach';
 import { useHint } from '../src/game/useHint';
 import { must } from '../src/must';
 import { RUNS } from './helpers/depth';
@@ -949,12 +949,12 @@ check('walking between areas, he always arrives somewhere he can stand and nothi
 /** Every gathering spot in the game. */
 const spots = Object.values(AREAS).flatMap(a => a.props.filter(p => p.plant).map(p => ({ area: a.id, prop: p })));
 const gatherOp = fc.oneof(
-  { weight: 5, arbitrary: fc.record({ kind: fc.constant('pick' as const), spot: fc.nat(spots.length - 1) }) },
+  { weight: 5, arbitrary: fc.record({ kind: fc.constant('pick' as const), spot: fc.nat(spots.length - 1), face: fc.constantFrom(...DIRS) }) },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('night' as const), days: fc.integer({ min: 1, max: 3 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('save' as const) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('sell' as const), item: fc.constantFrom('herb', 'shroom'), n: fc.integer({ min: 1, max: 3 }) }) },
 );
-check('a gathering spot pays out exactly when it is ripe, grows back on its day, and the bag holds what the events say',
+check('a gathering spot pays out exactly when it is ripe, whichever way he faces beside it, grows back on its day, and the bag holds what the events say',
   fc.tuple(seed, fc.array(gatherOp, { maxLength: 60 })), ([s, ops]) => {
     let w = newWorld(s);
     for (const a of Object.keys(w.areas)) stateIn(w, a).actors = []; // nobody standing on a spot
@@ -969,13 +969,15 @@ check('a gathering spot pays out exactly when it is ripe, grows back on its day,
         if (ok) have[op.item] = must(have[op.item], 'have[op.item]') - op.n;
         continue;
       }
-      // stand just south of the spot, face it and press interact
+      // stand just south of the spot, facing any way, and press interact: he gets it, and ends up facing it
       const { area, prop } = must(spots[op.spot], 'a plant spot'), row = plantRow(must(prop.plant, 'prop.plant')), id = `${area}:${prop.id}`;
-      w.mage.area = area; w.mage.x = prop.x; w.mage.y = prop.y + REACH; w.mage.dir = 'north';
+      w.mage.area = area; w.mage.x = prop.x; w.mage.y = prop.y + REACH; w.mage.dir = op.face;
       const last = pickedDay.get(id);
       const shouldBeRipe = last === undefined || w.time.day >= last + row.regrowDays;
       assert.equal(ripe(w, area, prop), shouldBeRipe);
       const events = stepWorld(w, { ...IDLE, interact: true });
+      const v = vecOf(w.mage.dir);
+      assert.ok(Math.hypot(w.mage.x + v.x * REACH - prop.x, w.mage.y + v.y * REACH - prop.y) < REACH_RADIUS, `he ends up facing the spot, not ${w.mage.dir}`);
       const got = eventsOf(events, 'gathered');
       assert.equal(got.length, shouldBeRipe ? 1 : 0, shouldBeRipe ? 'a ripe spot pays out' : 'a picked spot gives nothing');
       if (shouldBeRipe) {
