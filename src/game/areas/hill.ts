@@ -65,7 +65,7 @@ hill.props = [
   tower, signOf('tower', 18, 11.7),
   // what the tower's upgrades add to its outside (data/upgrades.ts), each drawn only once it is built: a crystal on
   // the spire, a smoking chimney on the roof, runes on the door's arch, a drying rack and a copper barrel at its foot
-  onTower('crystal', 'crystal-top', 77, -14, 16, 28), onTower('pot', 'chimney', 96, 42, 25, 45), onTower('door', 'door-runes', 65, 270, 42, 46),
+  onTower('crystal', 'crystal-top', 80, -3, 10, 17), onTower('pot', 'chimney', 96, 42, 25, 45), onTower('door', 'door-runes', 65, 270, 42, 46),
   onTower('rack', 'rack', 4, 290, 42, 42), onTower('still', 'barrel', 130, 292, 22, 40),
   lamp(1, 13.4, 12.8), lamp(2, 20.5, 14.6),
   flowers(1, 13.6, 11.2), flowers(2, 18.5, 11), flowers(3, 12.4, 13.6), flowers(4, 21.4, 12.4), flowers(5, 6.4, 13.6), flowers(6, 11, 16.4),

@@ -1,7 +1,7 @@
 """Builds the art of the tower's upgrades (npm run upgradeart).
 
 The sources in art-src/upgrades/ are PixelLab images. Each upgrade shows in the tower's room and on the tower
-outside; the looks that are not a plain copy (the crystal's glow, the crystal for the spire, the rug's lit runes,
+outside; the looks that are not a plain copy (the crystal for the spire, the rug's lit runes,
 the runes round the door) are made here from those images, so they line up to the pixel.
 
 Writes into assets/props/ as upgrade-<name>.png, and the smith's order book as orders.png.
@@ -27,22 +27,13 @@ def trim(im):
     return im.crop(im.getbbox())
 
 
-GLOW = {'#fff6e6': '#fff6e6', '#d9e3e5': '#b9ecff', '#c9bcc4': '#5ab6e8', '#b9b9b9': '#5ab6e8', '#8a7690': '#2f6fc0', '#7e7a81': '#2f6fc0', '#7c6c95': '#2f6fc0'}
-
-
 def crystal():
     src = load('crystal')
-    # the stone itself is everything above the pedestal's rim: light it blue
-    lit = src.copy()
-    for y in range(0, 34):
-        for x in range(src.width):
-            p = src.getpixel((x, y))
-            for a, b in GLOW.items():
-                if p == rgb(a):
-                    lit.putpixel((x, y), rgb(b))
-    trim(lit).save(PROPS / 'upgrade-crystal.png')
-    # for the spire: the stone alone, cut off above the pedestal
-    trim(lit.crop((0, 0, lit.width, 32))).save(PROPS / 'upgrade-crystal-top.png')
+    # the PixelLab picture is the crystal already lit violet on its wooden stand, so it reads as a piece of the
+    # room's furniture and not as a frost ward (pale blue crystals on stone)
+    trim(src).save(PROPS / 'upgrade-crystal.png')
+    # for the spire: the stone alone, cut off above the stand's bowl
+    trim(src.crop((11, 0, 21, 23))).save(PROPS / 'upgrade-crystal-top.png')
 
 
 def rug():

@@ -55,7 +55,7 @@ import { SleepOverlay } from './overlays/sleep';
 import { StoryCardOverlay } from './overlays/card';
 import { NameTownOverlay } from './overlays/nameTown';
 import { WeekSummaryOverlay } from './overlays/weekSummary';
-import { drawStoryEdge, drawStoryMarks } from './storyView';
+import { drawStoryEdge, storyMarks } from './storyView';
 import { drawQuest, drawQuestText, QuestTracker } from './questView';
 import { devSeam } from './devSeam';
 import { must } from '../must';
@@ -64,7 +64,7 @@ import { setScene, type Scene } from './scene';
 import { TitleScene } from './title';
 import { BoardOverlay, QuestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
-import { drawObstacle, drawObstacleBody, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
+import { drawObstacle, drawObstacleBody, MARK_FRONT, requestMarks, requestTitle, stagedSprite } from './requestView';
 import { talkTag } from './requestText';
 import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
@@ -470,13 +470,13 @@ export class PlayScene implements Scene {
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }
     drawDropsHd(v, world);
+    // the marks over heads and over the board stand up as cards just in front of what they mark, shining by themselves
+    for (const m of [...requestMarks(world), ...storyMarks(world)]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 });
     v.front(g => {
       drawBench(g, world, this.propsHere().map(p => (p.id === held ? { ...p, y: p.y - lift } : p)));
       drawSlowed(g, world);
       drawFx(g, this.fx, shots, 'front');
       drawSpits(g, world);
-      drawRequestMarks(g, world);
-      drawStoryMarks(g, world);
       if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);
     });
     // a spell in flight carries its own light, and so does the mage while he casts
@@ -528,7 +528,10 @@ export class PlayScene implements Scene {
     else {
       const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
       const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
-      v.sprite(path, p.x - p.foot.x, p.y - p.foot.y, flatProp ? p.y - p.foot.y - 4 : p.y, { shadow: kind === 'card', sway, glow: lit ? 0.5 : 0, lift: up });
+      // a picture that hangs above its ground line (a piece on the tower's spire) is held up by the gap under it, or
+      // the card would stand it on the ground
+      const above = flatProp ? 0 : Math.max(0, p.foot.y - p.h);
+      v.sprite(path, p.x - p.foot.x, p.y - p.foot.y + above, flatProp ? p.y - p.foot.y - 4 : p.y, { shadow: kind === 'card', sway, glow: lit ? 0.5 : 0, lift: up + above });
     }
     // where it meets the ground: dark under the whole footprint of something big, a soft oval under something small
     if (kind !== 'flat' && kind !== 'decal' && p.solid && !up) {
@@ -561,6 +564,10 @@ export class PlayScene implements Scene {
       const k = (0.75 + 0.5 * nightOf(world.time.minutes)) * (1 + 0.08 * Math.sin(world.step * 0.31) + 0.05 * Math.sin(world.step * 0.83));
       v.light(p.x, p.y + 16, 16, 170, 1.5 * k, 0.78 * k, 0.3 * k, { x: p.x, y: p.y, r: 36 });
       v.halo(p.x, p.y + 2, 18, 24, 0.7 * k, 0.32 * k, 0.1 * k);
+    } else if (p.upgrade === 'crystal' && world.mage.area === 'tower') {
+      // the mana crystal on its stand gives off a soft violet light, slowly breathing
+      const k = 0.9 + 0.1 * Math.sin(world.step * 0.05);
+      v.light(p.x, p.y + 6, 30, 70, 0.75 * k, 0.35 * k, 1.1 * k);
     }
     if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
     else if (p.id === 'fireplace') v.drawn({ x: Math.round(p.x) - 40, y: Math.round(p.y) - 80, w: 80, h: 84 }, p.y + 0.6, g => drawOnProp(g, world, p), { glow: 1 });

@@ -38,7 +38,7 @@ const CARD = 256;
 const CASTS = 1;
 
 /** The camera: how steeply it looks down (degrees from level) and its field of view. */
-export const PITCH = 36, FOV = 32;
+export const PITCH = 36, FOV = 14;
 
 const TH = PITCH * Math.PI / 180, SIN = Math.sin(TH), COS = Math.cos(TH);
 

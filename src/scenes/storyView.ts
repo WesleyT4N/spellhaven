@@ -9,7 +9,7 @@ import { beatRow } from '../game/data/story';
 import { objective, wayTo, type Objective } from '../game/story';
 import type { World } from '../game/world';
 import { hintFor, isActionId } from './settings';
-import { NOTE_TALL } from './requestView';
+import { NOTE_TALL, type Mark } from './requestView';
 
 const MARKER = 'ui/story/marker.png', ARROW = 'ui/story/arrow.png';
 /** The arrow sheet: eight 17px frames, east first and then clockwise. */
@@ -25,18 +25,20 @@ export function objectiveText(o: Objective, touch = touchActive()): { goal: stri
   return { goal: keys(o.goal), hint: hint === undefined ? undefined : keys(hint) };
 }
 
-/** The markers over what the beat points at, in map pixels (call inside the world's camera). */
-export function drawStoryMarks(c: Ctx, world: World): void {
+/** The markers over what the beat points at, in map pixels, each standing up from the foot of what it marks (see `Mark`). */
+export function storyMarks(world: World): Mark[] {
   const o = objective(world);
-  if (!o) return;
-  const bob = Math.round(Math.sin(world.step / 11) * 2);
+  if (!o) return [];
+  const bob = Math.round(Math.sin(world.step / 11) * 2), out: Mark[] = [];
   for (const spot of o.spots) {
     const at = wayTo(world, spot);
     if (!at) continue;
     // a villager with a request mark over their head already: the story's marker sits above it
     const lift = spot.villager && villagerMark(world, spot.villager) ? NOTE_TALL : 0;
-    sprite(c, MARKER, Math.round(at.x) - 6, Math.round(at.y) - at.up - 13 - lift + bob);
+    const x = Math.round(at.x), y = Math.round(at.y);
+    out.push({ x, y, draw: c => sprite(c, MARKER, x - 6, y - at.up - 13 - lift + bob) });
   }
+  return out;
 }
 
 /** The arrow at the edge of the screen toward the nearest marked thing that is out of sight. `cam` is the screen's top-left corner in map pixels. */
