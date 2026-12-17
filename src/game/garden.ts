@@ -52,6 +52,13 @@ export const plotKey = (area: string, tx: number, ty: number): string => `${area
 export const plotAt = (world: World, area: string, tx: number, ty: number): Plot | undefined => world.garden.plots[plotKey(area, tx, ty)];
 /** The plots of one area. */
 export const plotsIn = (world: World, area: string): Plot[] => Object.values(world.garden.plots).filter(p => p.area === area);
+/**
+ * Which sides of tile (tx, ty) touch another plot, as the soil sheet's cell: north 1, east 2, south 4, west 8.
+ * `tiles` holds every plot tile of the area as `tx,ty` (the garden's and Tobin's alike), so beds side by side join.
+ */
+export function soilJoins(tiles: ReadonlySet<string>, tx: number, ty: number): number {
+  return (tiles.has(`${tx},${ty - 1}`) ? 1 : 0) | (tiles.has(`${tx + 1},${ty}`) ? 2 : 0) | (tiles.has(`${tx},${ty + 1}`) ? 4 : 0) | (tiles.has(`${tx - 1},${ty}`) ? 8 : 0);
+}
 /** The middle of a plot, in map pixels. */
 export const plotCentre = (p: { tx: number; ty: number }): { x: number; y: number } => ({ x: (p.tx + 0.5) * TILE, y: (p.ty + 0.5) * TILE });
 

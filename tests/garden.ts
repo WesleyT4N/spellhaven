@@ -10,7 +10,7 @@ import { CROPS, cropOfSeed, cropRow } from '../src/game/data/crops';
 import { itemRow } from '../src/game/data/items';
 import { RECIPES } from '../src/game/data/recipes';
 import { eventsOf } from '../src/game/events';
-import { canPlot, cropSprite, GARDEN_AREAS, MAX_PLOTS, plotAt, plotsIn, plotUse, ripeCrop, seedToSow } from '../src/game/garden';
+import { canPlot, cropSprite, GARDEN_AREAS, MAX_PLOTS, plotAt, plotsIn, plotUse, ripeCrop, seedToSow, soilJoins } from '../src/game/garden';
 import { toggleBar } from '../src/game/hotbar';
 import { loadSave, saveText } from '../src/game/save';
 import { stock } from '../src/game/store';
@@ -82,7 +82,7 @@ const plot1 = (w: World) => plotAt(w, 'hill', T1.tx, T1.ty);
   events = play(w, 'interact');
   assert.deepEqual(eventsOf(events, 'sown').map(e => [e.tx, e.ty, e.crop]), [[T1.tx, T1.ty, 'herb']]);
   assert.equal(countItem(w.bag, 'herb-seed'), 1);
-  assert.equal(cropSprite(must(plot1(w), 'plot1(w)')), 'plants/sown.png');
+  assert.equal(cropSprite(must(plot1(w), 'plot1(w)')), 'plants/herb-sown.png');
   assert.deepEqual(refused(w, 'interact'), ['dry'], 'a sown plot takes no second seed');
   assert.equal(countItem(w.bag, 'herb-seed'), 1);
 
@@ -172,6 +172,25 @@ const plot1 = (w: World) => plotAt(w, 'hill', T1.tx, T1.ty);
   const loaded = must(loadSave(JSON.stringify(old)), 'loadSave(JSON.stringify(old))');
   assert.equal(loaded.version, WORLD_VERSION);
   assert.deepEqual(loaded.garden, { plots: {}, day: 1 });
+}
+
+{
+  // every crop looks like itself from the day it is sown: no picture is shared between two crops
+  const seen = new Map<string, string>();
+  for (const c of CROPS) for (const s of c.sprites) {
+    assert.equal(seen.get(s) ?? c.id, c.id, `${s} is drawn for ${seen.get(s) ?? ''} and ${c.id}`);
+    seen.set(s, c.id);
+  }
+}
+
+{
+  // the soil's cell says which sides touch another plot: north 1, east 2, south 4, west 8
+  const tiles = new Set(['5,5', '6,5', '7,5', '6,4', '6,6', '9,9']);
+  assert.equal(soilJoins(tiles, 6, 5), 15, 'a plot in the middle of a cross joins on every side');
+  assert.equal(soilJoins(tiles, 5, 5), 2);
+  assert.equal(soilJoins(tiles, 7, 5), 8);
+  assert.equal(soilJoins(tiles, 6, 4), 4);
+  assert.equal(soilJoins(tiles, 9, 9), 0, 'a plot on its own joins nothing');
 }
 
 console.log('garden: ok');

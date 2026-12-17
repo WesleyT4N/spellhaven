@@ -17,9 +17,9 @@ export interface CropRow {
 
 export const CROPS: CropRow[] = [
   { id: 'herb', name: 'Herb', seed: 'herb-seed', item: 'herb', min: 2, max: 3, growDays: 2,
-    sprites: ['plants/sown.png', 'plants/herb-picked.png', 'plants/herb.png'] },
+    sprites: ['plants/herb-sown.png', 'plants/herb-picked.png', 'plants/herb.png'] },
   { id: 'shroom', name: 'Redcap', seed: 'shroom-spore', item: 'shroom', min: 2, max: 2, growDays: 3,
-    sprites: ['plants/sown.png', 'plants/shroom-picked.png', 'plants/shroom-young.png', 'plants/shroom.png'] },
+    sprites: ['plants/shroom-sown.png', 'plants/shroom-picked.png', 'plants/shroom-young.png', 'plants/shroom.png'] },
 ];
 
 export const cropRow = (id: string): CropRow | undefined => CROPS.find(c => c.id === id);

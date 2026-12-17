@@ -52,7 +52,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run storyart` | Redraw the story's marker and edge arrow (needs Python with Pillow) |
 | `npm run beachart` | Rebuild the beach's props, gathering spots, the seashell's icon and the Shell Crab's strips from `art-src/beach/`, and draw the glint of a hit on its shell (needs Python with Pillow) |
 | `npm run defenseart` | Rebuild the defenses' sprites, effect sheets and icons from `art-src/defenses/` (needs Python with Pillow) |
-| `npm run gardenart` | Redraw the garden's soil, the sown-seed mound and the two seed icons, and copy the young redcaps from `art-src/garden/` (needs Python with Pillow) |
+| `npm run gardenart` | Redraw the garden's soil sheets, each seed's sown mound and the two seed icons, and copy the young redcaps from `art-src/garden/` (needs Python with Pillow) |
 | `npm run treeart` | Rebuild the trees' cut, shake and fall sheets and stumps in `assets/props/trees/` from `art-src/trees/`, and draw the wood chips and leaf burst effects and the Wood icon (needs Python with Pillow) |
 | `npm run upgradeart` | Rebuild the tower upgrades' sprites and the smith's order book from `art-src/upgrades/` (needs Python with Pillow) |
 | `npm run appicon` | Remake the Windows app's icon and the Android launcher icons and splash from the title logo (needs Python with Pillow) |
