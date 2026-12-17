@@ -6,7 +6,7 @@ import { villagerRow } from '../../game/data/villagers';
 import { hearts, MAX_HEARTS } from '../../game/villagers';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { hintFor } from '../settings';
+import { nextHint } from '../menu';
 import { Babbler, voiceFor } from '../sound';
 import { icon, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
@@ -81,6 +81,6 @@ export class TalkOverlay implements Overlay {
       if (left > 0) label(c, text.slice(0, left), x, b.y + 42 + i * LINE_H, { size: TEXT_SIZE });
       left -= text.length + 1;
     });
-    if (this.shown >= this.line.length) label(c, hintFor('interact'), b.x + b.w - 16, b.y + b.h - 12, { align: 'right', color: 'text_muted' });
+    if (this.shown >= this.line.length) label(c, nextHint(), b.x + b.w - 16, b.y + b.h - 12, { align: 'right', color: 'text_muted' });
   }
 }

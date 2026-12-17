@@ -15,7 +15,7 @@ import { bar, icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
 import { wrap } from './bag';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
-import { closeHint, dim, listMove, tappedOutside } from '../menu';
+import { closeHint, dim, keysOnly, listMove, tappedOutside } from '../menu';
 import { must } from '../../must';
 
 /** "3 h", "2 h 10 min", "40 min": a stretch of game time in words. */
@@ -133,7 +133,7 @@ export class BenchOverlay implements Overlay {
       label(c, `Brewing: ${itemRow(r?.makes ?? '')?.name ?? brew.recipe}`, n.x + n.w / 2, n.y + 24, { size: 20, align: 'center' });
       label(c, brew.ready ? 'It is ready.' : `Ready in ${timeText(left)}.`, n.x + n.w / 2, n.y + 122, { align: 'center', color: 'text_muted' });
     }
-    const hint = s === 'broken' ? 'Enter: mend it' : s === 'empty' ? `${hintFor('up')} ${hintFor('down')}: choose     Enter: start the brew` : 'Come back when it is done.';
+    const hint = s === 'broken' ? keysOnly('Enter: mend it') : s === 'empty' ? keysOnly(`${hintFor('up')} ${hintFor('down')}: choose     Enter: start the brew`) : 'Come back when it is done.';
     label(c, this.message || hint, b.x + 14, b.y + b.h - 10, { color: 'cream', outline: true });
   }
 }

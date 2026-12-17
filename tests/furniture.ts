@@ -246,13 +246,11 @@ export function assertRoom(w: World): void {
   assertOnGrid(w, 'armchair');
   assertRoom(w);
   // against a wall it stops flush: facing the left wall from close by
-  play(w, 'tp 1.3 6.5; face e');
   play(w, 'tp 5.6 4.5; face w; interact');
-  if (w.tower.held) {
-    play(w, 'tp 1.6 6.5; face w; interact');
-    const chair = must(areaHere(w).props.find(p => p.id === 'armchair'), "areaHere(w).props.find(p => p.id === 'armchair')");
-    assert.equal(chair.x - groundOf(chair).halfW, ROOM.x0, 'flush against the left wall');
-  }
+  assert.equal(heldProp(w), 'armchair', 'lifted from beside it');
+  play(w, 'tp 2.4 6.5; face w; interact');
+  const chair = must(areaHere(w).props.find(p => p.id === 'armchair'), "areaHere(w).props.find(p => p.id === 'armchair')");
+  assert.equal(chair.x - groundOf(chair).halfW, ROOM.x0, 'flush against the left wall');
 }
 
 // ---- where it cannot be set down it stays in the air
