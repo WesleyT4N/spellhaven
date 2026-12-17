@@ -10,7 +10,8 @@ import { STEP_HZ } from './clock';
 import type { Tag } from './effects';
 import { eventsOf, type GameEvent } from './events';
 import { IDLE, type Intent } from './intent';
-import { actorsHere, areaHere, findActor, type World } from './world';
+import type { World } from './world';
+import { actorsHere, areaHere, findActor } from './here';
 
 /** How hard a hit is: 0 light, 1 solid, 2 big, 3 a finishing blow. Everything else about a hit follows from it. */
 export type Tier = 0 | 1 | 2 | 3;

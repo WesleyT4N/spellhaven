@@ -7,7 +7,8 @@ import { landEffect } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { EFFECTS, followFx, fxFrame, fxSteps, spawnFx, stepFx, type Fx } from '../src/game/fx';
 import { spellRow } from '../src/game/data/spells';
-import { newWorld, stateIn } from '../src/game/world';
+import { newWorld } from '../src/game/world';
+import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
 
 // every sheet's layout adds up

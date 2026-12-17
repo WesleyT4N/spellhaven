@@ -11,7 +11,8 @@ import { IDLE } from '../src/game/intent';
 import {
   addFriendship, CHAT_POINTS, EVENING_STARTS, HEART_POINTS, hearts, MAX_HEARTS, MORNING_STARTS, REST_HP, villagerAlive, VILLAGER_SPEED,
 } from '../src/game/villagers';
-import { newWorld, stepWorld, type World, stateIn } from '../src/game/world';
+import { newWorld, stepWorld, type World } from '../src/game/world';
+import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
 
 const actor = (w: World, id: string) => stateIn(w, 'town').actors.find(a => a.id === id);

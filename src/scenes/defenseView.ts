@@ -16,7 +16,8 @@ import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import { anchorOf, EFFECTS, spawnFx, type Fx } from '../game/fx';
 import { clockText } from '../game/time';
-import { stateHere, stateIn, type World } from '../game/world';
+import type { World } from '../game/world';
+import { stateHere, stateIn } from '../game/here';
 import { timeText } from './overlays/bench';
 import { kitColor, kitSprite, label, panel } from './ui';
 

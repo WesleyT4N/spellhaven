@@ -7,7 +7,8 @@ import { BENCH_USE, canBrew } from '../game/alchemy';
 import type { Face, Prop } from '../game/area';
 import { WINDOWS } from '../game/areas/tower';
 import { fxFrame } from '../game/fx';
-import { areaHere, type World } from '../game/world';
+import type { World } from '../game/world';
+import { areaHere } from '../game/here';
 import { drawFrame } from './worldFx';
 
 /** The bench's sprite for the state it is in. */

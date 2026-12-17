@@ -11,12 +11,14 @@
 // (decided by Wes: a fine grid that matches the room). The reasons a spot is refused are Claude's picks.
 import { vecOf, type Feet } from './actors';
 import { BENCH_USE } from './alchemy';
-import { areaH, areaW, canStand, exitAt, FACES, faced, faces, type Area, type Face, type Prop } from './area';
+import { areaH, areaW, canStand, exitAt, FACES, faces, type Area, type Face, type Prop } from './area';
 import { areaOf } from './areas';
-import { ARRANGE_USE, ROOM, tower } from './areas/tower';
+import { ARRANGE_USE, ROOM } from './areas/tower';
 import type { GameEvent, RefuseReason } from './events';
 import type { Intent } from './intent';
-import { reachTarget, type World } from './world';
+import { areaIn, FURNISHED, withSpot } from './here';
+import { reachTarget } from './reach';
+import type { World } from './world';
 import { must } from '../must';
 
 /** Where a moved piece stands: its base point in map pixels, and its facing once it has been turned. */
@@ -26,8 +28,6 @@ export type Layout = Record<string, Spot>;
 /** The piece floating in front of the mage, and the way it is turned. Where it stood stays in the layout until it is set down. */
 export interface Held { prop: string; face: Face }
 
-/** The area whose furniture can be moved. */
-export const FURNISHED = tower.id;
 /** Pieces are set down on a grid this many pixels apart: half a tile. Its lines start at the room's top-left corner
  *  (`ROOM.x0`, `ROOM.y0`), and a piece's square of floor has its top-left corner on a crossing. */
 export const GRID = 16;
@@ -43,29 +43,6 @@ export const turnsOf = (_world: World, p: Prop): Face[] => faces(p);
 
 /** The ground a piece takes: what it blocks, or for something lying flat (a rug) the whole of its picture. */
 export const groundOf = (p: Prop): Box => p.solid ?? { halfW: p.w / 2, up: p.foot.y, down: p.h - p.foot.y };
-
-const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null && 'x' in v && 'y' in v && Number.isFinite(v.x) && Number.isFinite(v.y);
-
-const laid = new WeakMap<Layout, Area>();
-const withSpot = (p: Prop, s: Spot): Prop => faced({ ...p, x: s.x, y: s.y }, s.face ?? 's');
-
-/**
- * An area as it is in this World: the fixed area, with the furniture where the player has put it. Kept per layout,
- * which is why a move replaces `world.tower.layout` rather than writing into it.
- */
-export function areaIn(world: World, id: string): Area {
-  const base = areaOf(id), layout = world.tower.layout;
-  if (id !== FURNISHED || !layout) return base;
-  let area = laid.get(layout);
-  if (!area) {
-    // the piece in the air is not in the room: a change of what is held replaces the layout too, so this is worked out again
-    const up = world.tower.held?.prop;
-    const moved = base.props.some(p => p.movable && (p.id === up || isSpot(layout[p.id])));
-    area = moved ? { ...base, props: base.props.filter(p => p.id !== up).map(p => { const s = layout[p.id]; return p.movable && isSpot(s) ? withSpot(p, s) : p; }) } : base;
-    laid.set(layout, area);
-  }
-  return area;
-}
 
 /** The pieces of the room that can be moved, where they stand now. */
 export const furniture = (world: World): Prop[] => areaIn(world, FURNISHED).props.filter(p => p.movable);

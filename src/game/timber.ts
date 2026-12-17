@@ -19,7 +19,8 @@ import type { GameEvent } from './events';
 import { pauseFor, type Tier } from './hitFeel';
 import { spill } from './drops';
 import { rand } from './rng';
-import { findActor, stateIn, type World } from './world';
+import type { World } from './world';
+import { findActor, stateIn } from './here';
 
 /** The areas whose trees can be cut. Decided: the forest; the trees of the town and the hill stay standing. */
 export const TIMBER_AREAS: readonly string[] = ['forest'];

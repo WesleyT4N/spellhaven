@@ -8,7 +8,8 @@ import { brewLeft } from '../game/alchemy';
 import { ripe } from '../game/bag';
 import { REQUESTS } from '../game/data/requests';
 import { requestProgress } from '../game/requests';
-import { areaHere, stateHere, type World } from '../game/world';
+import type { World } from '../game/world';
+import { areaHere, stateHere } from '../game/here';
 
 const GROUND: Record<Terrain, string> = { grass: '.', dirt: ':', cobble: '=', water: '~', forest: '%', planks: '_', sand: '-' };
 
