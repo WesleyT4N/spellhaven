@@ -84,10 +84,12 @@ setView(5 / 3);
   w.mage.x = maren.x; w.mage.y = maren.y + 20; w.mage.dir = 'north';
   assert.equal(useHint(w), 'talk');
   assert.equal(USE_NAME[must(mainButtonUse(w), 'mainButtonUse(w)')], 'Talk');
-  // facing away there is nobody to talk to
+  // facing away she is still in reach right beside him; a step further off she is not
   w.mage.dir = 'south';
+  assert.equal(mainButtonUse(w), 'talk');
+  w.mage.y = maren.y + 44;
   assert.equal(mainButtonUse(w), null);
-  w.mage.dir = 'north';
+  w.mage.y = maren.y + 20; w.mage.dir = 'north';
   // runes pressed and not yet cast keep it the cast button (the spell may be for her); once cast, or cleared, it is Talk again
   play(w, 'rune 1');
   assert.equal(clearShown(w), true);
