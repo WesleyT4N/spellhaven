@@ -110,7 +110,7 @@ export class StoreOverlay implements Overlay {
     label(c, 'General store', b.x + PAD + 4, b.y + 22, { size: 24, color: 'cream', outline: true });
     label(c, String(w.progress.gold), b.x + b.w - PAD - 48, b.y + 20, { color: 'cream', outline: true });
     label(c, closeHint(undefined, 'leave'), b.x + b.w - PAD - 4, b.y + 44, { align: 'right', color: 'cream', outline: true });
-    (['Buy', 'Sell'] as const).forEach((name, i) => { const t = this.tabBox(i); label(c, name, t.x + t.w / 2, t.y + 15, { align: 'center', color: 'cream' }); });
+    (['Buy', 'Sell'] as const).forEach((name, i) => { const t = this.tabBox(i); label(c, name, t.x + t.w / 2, t.y + 15, { align: 'center', color: (i === 0) === (this.tab === 'buy') ? 'cream' : 'text' }); });
     rows.slice(0, ROWS).forEach((row, i) => {
       const r = this.rowBox(i), have = countItem(w.bag, row.id);
       label(c, row.name, r.x + 28, r.y + 16);

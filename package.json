@@ -41,6 +41,7 @@
     "carry": "python3 scripts/carry.py",
     "storyart": "python3 scripts/storyart.py",
     "markart": "python3 scripts/markart.py",
+    "uiart": "python3 scripts/uiart.py",
     "beachart": "python3 scripts/beachart.py",
     "gardenart": "python3 scripts/gardenart.py",
     "treeart": "python3 scripts/treeart.py",

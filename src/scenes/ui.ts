@@ -17,8 +17,8 @@ export const kitColor = (name: string, fallback = '#000'): string => kit()?.colo
 
 /** The UI's two typefaces, files under assets/ui/fonts/: titles (24px and up) and everything else. `scale` sizes a face
  *  so its letters take about the room the layouts were made for. */
-const TITLE_FONT = { family: 'UI Title', file: 'ui/fonts/Jersey10-Regular.ttf', scale: 1 };
-const BODY_FONT = { family: 'UI Body', file: 'ui/fonts/Jersey10-Regular.ttf', scale: 1 };
+const TITLE_FONT = { family: 'UI Title', file: 'ui/fonts/PixelifySans-SemiBold.ttf', scale: 0.75 };
+const BODY_FONT = { family: 'UI Body', file: 'ui/fonts/PixelifySans-Medium.ttf', scale: 0.68 };
 /** Load both UI typefaces. Call before the first screen. */
 export const loadUiFonts = (): Promise<unknown> => Promise.all([TITLE_FONT, BODY_FONT].map(f => loadFont(f.family, f.file)));
 /** A canvas font at a size in game pixels: the title face from 24px up, the body face below. */
@@ -79,7 +79,7 @@ export function label(c: Ctx, text: string, x: number, y: number, o: { size?: nu
   c.textBaseline = 'alphabetic';
   if (o.outline) {
     c.lineJoin = 'round';
-    c.lineWidth = 3;
+    c.lineWidth = (o.size ?? 16) >= 24 ? 3 : 2; // thinner round small letters, or the outline fills them in
     c.strokeStyle = kitColor('ink');
     c.strokeText(text, x, y);
   }

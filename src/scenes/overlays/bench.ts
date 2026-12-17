@@ -117,7 +117,7 @@ export class BenchOverlay implements Overlay {
         label(c, `(you have ${have})`, n.x + 100, n.y + 90 + i * 16, { color: 'text_muted' });
       });
       const btn = this.button();
-      label(c, 'Mend the bench', btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: 'cream' });
+      label(c, 'Mend the bench', btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: canAfford(w, row) ? 'cream' : 'text' });
     } else if (s === 'empty') {
       RECIPES.forEach((r, i) => {
         const box = this.rowBox(i), can = hasAll(w, r.ingredients);

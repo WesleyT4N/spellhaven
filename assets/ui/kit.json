@@ -1,9 +1,9 @@
 {
- "style": "A, wood and parchment (Inkwell Cartoon)",
+ "style": "Cozy wooden frames: honey wood round cream paper, drawn by scripts/uiart.py",
  "scale_note": "Sprites are at native game pixels (640x384 screen). Render with nearest-neighbour scaling.",
  "fonts": {
-  "body": "Jersey 10 at 16px",
-  "heading": "Jersey 10 at 20px",
+  "heading": "Pixelify Sans SemiBold, 24px and up",
+  "body": "Pixelify Sans Medium",
   "keycap": "Silkscreen at 8px",
   "license": "SIL Open Font License"
  },
@@ -23,48 +23,48 @@
  },
  "sprites": {
   "panel_parchment": {
-   "w": 50,
-   "h": 50,
-   "slice": {
-    "left": 8,
-    "top": 8,
-    "right": 10,
-    "bottom": 10
-   },
-   "note": "9-slice; includes 2px drop shadow right and bottom"
-  },
-  "panel_wood": {
-   "w": 50,
-   "h": 50,
-   "slice": {
-    "left": 8,
-    "top": 8,
-    "right": 10,
-    "bottom": 10
-   },
-   "note": "9-slice; includes 2px drop shadow right and bottom"
-  },
-  "panel_note": {
-   "w": 50,
-   "h": 50,
-   "slice": {
-    "left": 8,
-    "top": 8,
-    "right": 10,
-    "bottom": 10
-   },
-   "note": "9-slice; includes 2px drop shadow right and bottom"
-  },
-  "panel_parchment_flat": {
    "w": 48,
    "h": 48,
    "slice": {
-    "left": 8,
-    "top": 8,
-    "right": 8,
-    "bottom": 8
+    "left": 10,
+    "top": 10,
+    "right": 10,
+    "bottom": 10
    },
-   "note": "9-slice, no shadow (tabs, insets)"
+   "note": "9-slice; the same window, for menus over the world and HUD boxes"
+  },
+  "panel_wood": {
+   "w": 48,
+   "h": 48,
+   "slice": {
+    "left": 10,
+    "top": 10,
+    "right": 10,
+    "bottom": 10
+   },
+   "note": "9-slice; the window: honey wood round cream paper, a nail in each corner"
+  },
+  "panel_note": {
+   "w": 24,
+   "h": 24,
+   "slice": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   },
+   "note": "9-slice; the same inset, for notes and the name field"
+  },
+  "panel_parchment_flat": {
+   "w": 24,
+   "h": 24,
+   "slice": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   },
+   "note": "9-slice; thin wood round paper, for panels inside a window"
   },
   "tab_inactive": {
    "w": 48,
@@ -86,7 +86,7 @@
     "right": 6,
     "bottom": 6
    },
-   "note": "9-slice"
+   "note": "9-slice; an item slot, thin wood round a dark hollow"
   },
   "slot_34": {
    "w": 34,
@@ -97,7 +97,7 @@
     "right": 6,
     "bottom": 6
    },
-   "note": "9-slice"
+   "note": "9-slice; an item slot, thin wood round a dark hollow"
   },
   "slot_42": {
    "w": 42,
@@ -108,7 +108,7 @@
     "right": 6,
     "bottom": 6
    },
-   "note": "9-slice"
+   "note": "9-slice; an item slot, thin wood round a dark hollow"
   },
   "select_ring_30": {
    "w": 34,
@@ -180,20 +180,20 @@
     "left": 6,
     "top": 6,
     "right": 6,
-    "bottom": 8
+    "bottom": 6
    },
-   "note": "9-slice"
+   "note": "9-slice; the chosen button, toasted brown"
   },
   "button_secondary": {
    "w": 48,
-   "h": 24,
+   "h": 26,
    "slice": {
     "left": 6,
     "top": 6,
     "right": 6,
     "bottom": 6
    },
-   "note": "9-slice"
+   "note": "9-slice; a button"
   },
   "keycap": {
    "w": 20,

@@ -7,21 +7,23 @@
 <meta name="claude:search" content="An editor for the script of Spellhaven, a cozy wizard life sim: every line the villagers say, the story cards, on-screen goals, request notes, grimoire hints and screen labels. Lines are grouped by story part, villager and request, each in its own text box with a count of how much room it has in the game. Edits save as you type and are shared with everyone who can open the page. Also called a dialogue editor or a game writing tool.">
 <style>
 /* The page wears the game's own UI: its parchment, wood and note-paper panels (the 9-slice sprites of the UI kit,
-   drawn as border images at whole multiples so every pixel stays square), its buttons, its two fonts and its
+   drawn as border images at whole multiples so every pixel stays square), its buttons, its fonts and its
    colours (assets/ui/kit.json), on the town's grass. Layout: a contents board on the left, the script down the
    middle, each part beside a framed picture of the game, and a wooden bar on top that always says how much of the
    script differs from the game. */
-@font-face { font-family: "Jersey 10"; src: url("../../assets/ui/fonts/Jersey10-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "UI Body"; src: url("../../assets/ui/fonts/PixelifySans-Medium.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "UI Title"; src: url("../../assets/ui/fonts/PixelifySans-SemiBold.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "Silkscreen"; src: url("../../assets/ui/fonts/Silkscreen-Regular.ttf") format("truetype"); font-display: swap; }
 :root {
   /* the kit's colours */
   --ink: #000000;
   --text: #2a2230;
   --muted: #54435a;
-  --parchment: #f3cfa0;
-  --parchment-shade: #dd9a55;
-  --wood: #a8642f;
-  --wood-shade: #6a3d1f;
+  --parchment: #f6e3b8;
+  --parchment-shade: #e6c890;
+  --wood: #d0863a;
+  --wood-shade: #8a4c1e;
+  --toast: #9a5428;
   --cream: #fff6e6;
   --hp: #c8352f;
   --bad: #9a1c17;
@@ -30,8 +32,9 @@
   --good-ink: #1e5a30;
   --highlight: #ffe37a;
   --night: rgba(12, 10, 40, 0);
-  --ui: "Jersey 10", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
-  --tiny: "Silkscreen", "Jersey 10", ui-monospace, monospace;
+  --ui: "UI Body", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --title: "UI Title", "UI Body", "Trebuchet MS", system-ui, sans-serif;
+  --tiny: "Silkscreen", "UI Body", ui-monospace, monospace;
   color-scheme: light;
 }
 /* dark is the same town after dusk: the panels keep their colours, the grass goes dim */
@@ -42,7 +45,7 @@
 html { scroll-behavior: smooth; scroll-padding-top: calc(var(--top, 112px) + 20px); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body {
-  margin: 0; color: var(--text); font: 400 22px/1.15 var(--ui); image-rendering: pixelated;
+  margin: 0; color: var(--text); font: 400 16px/1.2 var(--ui); image-rendering: pixelated;
   background: linear-gradient(var(--night), var(--night)), #2f8a4a url("../../assets/tiles/grass-fill.png") 0 0 / 768px 96px;
   background-attachment: fixed;
 }
@@ -54,16 +57,16 @@ button, input, textarea, select { font: inherit; color: inherit; }
    is the plain colour of its middle, so a page whose pictures did not load still reads */
 .entry, .contents, .setup, .how, .notice, .toast, .line textarea, .search, .goto, .setup input, .stage, .group > header, .btn, .chip { border-color: transparent; background-clip: padding-box; }
 .entry, .contents, .setup {
-  background-color: var(--parchment); border-style: solid; border-width: 16px 20px 20px 16px;
-  border-image: url("../../assets/ui/kit/panel_parchment.png") 8 10 10 8 fill / 16px 20px 20px 16px;
+  background-color: var(--parchment); border-style: solid; border-width: 20px;
+  border-image: url("../../assets/ui/kit/panel_parchment.png") 10 fill / 20px;
 }
 .how, .notice, .toast, .line textarea, .search, .goto, .setup input {
-  background-color: var(--cream); border-style: solid; border-width: 16px 20px 20px 16px;
-  border-image: url("../../assets/ui/kit/panel_note.png") 8 10 10 8 fill / 16px 20px 20px 16px;
+  background-color: var(--parchment); border-style: solid; border-width: 10px;
+  border-image: url("../../assets/ui/kit/panel_note.png") 5 fill / 10px;
 }
 .stage, .group > header {
-  background-color: var(--wood); border-style: solid; border-width: 16px 20px 20px 16px;
-  border-image: url("../../assets/ui/kit/panel_wood.png") 8 10 10 8 fill / 16px 20px 20px 16px;
+  background-color: var(--wood); border-style: solid; border-width: 20px;
+  border-image: url("../../assets/ui/kit/panel_wood.png") 10 fill / 20px;
 }
 .btn, .chip {
   border-style: solid; border-width: 12px; background-color: var(--parchment-shade); cursor: pointer; padding: 0 6px; min-height: 44px; line-height: 20px;
@@ -72,8 +75,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .btn:hover, .chip:hover { filter: brightness(1.08); }
 .btn:active, .chip:active { transform: translateY(2px); }
 .chip[aria-pressed="true"], .stage .btn[aria-pressed="true"], .btn.see {
-  color: var(--cream); background-color: var(--good); border-width: 12px 12px 16px;
-  border-image: url("../../assets/ui/kit/button_primary.png") 6 6 8 6 fill / 12px 12px 16px;
+  color: var(--cream); background-color: var(--toast);
+  border-image: url("../../assets/ui/kit/button_primary.png") 6 fill / 12px;
 }
 .btn.quiet { border: 0; border-image: none; background: none; min-height: 0; padding: 4px 8px; color: var(--muted); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .btn.quiet:hover { color: var(--text); filter: none; }
@@ -82,7 +85,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .top { position: sticky; top: 0; z-index: 5; background: var(--wood); border-bottom: 4px solid var(--ink); box-shadow: inset 0 -6px 0 var(--wood-shade), inset 0 4px 0 rgba(255, 246, 230, 0.16); }
 .top-in { max-width: 1560px; margin: 0 auto; padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 8px; }
 .title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
-h1 { margin: 0; font: 400 40px/1 var(--ui); color: var(--highlight); text-shadow: 2px 0 var(--ink), -2px 0 var(--ink), 0 2px var(--ink), 0 -2px var(--ink), 2px 4px var(--ink); letter-spacing: 0.02em; text-wrap: balance; }
+h1 { margin: 0; font: 400 30px/1 var(--title); color: var(--highlight); text-shadow: 2px 0 var(--ink), -2px 0 var(--ink), 0 2px var(--ink), 0 -2px var(--ink), 2px 4px var(--ink); letter-spacing: 0.02em; text-wrap: balance; }
 .tally { color: var(--cream); font-variant-numeric: tabular-nums; text-shadow: 0 2px var(--wood-shade); }
 .tally b { color: var(--highlight); font-weight: 400; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
@@ -111,7 +114,7 @@ h1 { margin: 0; font: 400 40px/1 var(--ui); color: var(--highlight); text-shadow
 .group { display: flex; flex-direction: column; gap: 12px; }
 /* a part's name is a wooden sign */
 .group > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 0 4px; width: fit-content; max-width: 100%; }
-.group h2 { margin: 0; font: 400 30px/1 var(--ui); color: var(--cream); text-shadow: 0 2px var(--wood-shade), 2px 2px var(--wood-shade); text-wrap: balance; }
+.group h2 { margin: 0; font: 400 22px/1 var(--title); color: var(--cream); text-shadow: 0 2px var(--wood-shade), 2px 2px var(--wood-shade); text-wrap: balance; }
 .group .section { font: 400 12px/1.2 var(--tiny); letter-spacing: 0.04em; text-transform: uppercase; color: var(--highlight); }
 
 /* a group's entries, and the stage that shows the one being worked on as the game draws it. The stage stays in
@@ -139,26 +142,26 @@ h1 { margin: 0; font: 400 40px/1 var(--ui); color: var(--highlight); text-shadow
 
 .entry { position: relative; padding: 0 2px; display: flex; flex-direction: column; gap: 8px; }
 /* a flag on the corner, as the game flags a request: yellow for a change the game does not have yet, red for a problem */
-.entry.is-changed::before, .entry.is-bad::before { content: "!"; position: absolute; top: -28px; right: -12px; width: 26px; height: 28px; display: grid; place-items: center; font: 400 26px/1 var(--ui); background: var(--highlight); color: var(--text); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.entry.is-changed::before, .entry.is-bad::before { content: "!"; position: absolute; top: -28px; right: -12px; width: 26px; height: 28px; display: grid; place-items: center; font: 400 20px/1 var(--title); background: var(--highlight); color: var(--text); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
 .entry.is-bad::before { background: var(--hp); color: var(--cream); }
 /* the entry on the stage wears the game's goal marker, bobbing as it does over a goal */
 .entry.on-stage::after { content: ""; position: absolute; top: -34px; left: -6px; width: 26px; height: 26px; background: url("../../assets/ui/story/marker.png") 0 0 / 26px 26px no-repeat; animation: bob 0.9s steps(2, jump-none) infinite alternate; }
 @keyframes bob { from { transform: translateY(-4px); } to { transform: translateY(2px); } }
 @media (prefers-reduced-motion: reduce) { .entry.on-stage::after { animation: none; } .btn:active, .chip:active { transform: none; } }
 .entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.entry h3 { margin: 0; font: 400 26px/1.1 var(--ui); }
+.entry h3 { margin: 0; font: 400 19px/1.1 var(--title); }
 .who { padding: 0 8px; background: #5ab4e6; color: var(--text); border: 2px solid var(--ink); }
 .pill { padding: 0 8px; border: 2px solid var(--ink); }
 .pill.changed { background: var(--highlight); color: var(--text); }
 .state { margin-left: auto; color: var(--muted); font: 400 12px/1.2 var(--tiny); }
 .state.saving { color: var(--text); }
 .state.failed { color: var(--bad); }
-.note { margin: 0; color: var(--muted); font-size: 20px; max-width: 72ch; }
+.note { margin: 0; color: var(--muted); font-size: 15px; max-width: 72ch; }
 /* what the game fills in is drawn as a key cap */
-.note code { font: 400 18px/0.7 var(--ui); color: var(--text); padding: 0 2px; border-style: solid; border-width: 6px 8px 10px; border-image: url("../../assets/ui/kit/keycap.png") 3 4 5 4 fill / 6px 8px 10px; white-space: nowrap; }
+.note code { font: 400 14px/0.7 var(--ui); color: var(--text); padding: 0 2px; border-style: solid; border-width: 6px 8px 10px; border-image: url("../../assets/ui/kit/keycap.png") 3 4 5 4 fill / 6px 8px 10px; white-space: nowrap; }
 .lines { display: flex; flex-direction: column; gap: 6px; }
 .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; }
-.line textarea { width: 100%; min-height: 62px; resize: none; overflow: hidden; padding: 0 2px; font: 400 24px/1.15 var(--ui); }
+.line textarea { width: 100%; min-height: 62px; resize: none; overflow: hidden; padding: 0 2px; font: 400 17px/1.2 var(--ui); }
 .line.over textarea, .line.empty textarea { color: var(--bad); }
 .side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 84px; padding-top: 14px; }
 .count { font: 400 12px/1 var(--tiny); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -167,11 +170,11 @@ h1 { margin: 0; font: 400 40px/1 var(--ui); color: var(--highlight); text-shadow
 .room { width: 84px; height: 10px; background: #2a2230; border: 2px solid var(--ink); overflow: hidden; }
 .room i { display: block; height: 100%; background: var(--good); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35); }
 .line.over .room i { background: var(--hp); }
-.problems { margin: 0; padding: 0; list-style: none; color: var(--bad); font-size: 20px; }
+.problems { margin: 0; padding: 0; list-style: none; color: var(--bad); font-size: 15px; }
 .entry-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.was { font-size: 20px; color: var(--muted); flex: 1 1 100%; }
+.was { font-size: 15px; color: var(--muted); flex: 1 1 100%; }
 .was summary { cursor: pointer; width: fit-content; }
-.was ol { margin: 6px 0 0; padding-left: 26px; font: 400 22px/1.15 var(--ui); color: var(--text); }
+.was ol { margin: 6px 0 0; padding-left: 26px; font: 400 16px/1.2 var(--ui); color: var(--text); }
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 0 6px; z-index: 9; max-width: calc(100% - 32px); }
 
 @media (max-width: 820px) {
@@ -179,11 +182,11 @@ h1 { margin: 0; font: 400 40px/1 var(--ui); color: var(--highlight); text-shadow
   .contents { display: none; }
   .goto { display: block; }
   .top-in { padding: 8px 12px 14px; gap: 6px; }
-  h1 { font-size: 30px; }
+  h1 { font-size: 24px; }
   .tools { gap: 4px 6px; }
   .search { flex-basis: 100%; max-width: none; }
   .chips { gap: 4px; flex-wrap: nowrap; }
-  .chip { font-size: 19px; padding: 0 2px; min-height: 40px; line-height: 16px; white-space: nowrap; }
+  .chip { font-size: 14px; padding: 0 2px; min-height: 40px; line-height: 16px; white-space: nowrap; }
   .goto { flex: 1 1 120px; min-width: 0; }
   .spacer { display: none; }
   .line { grid-template-columns: minmax(0, 1fr); }

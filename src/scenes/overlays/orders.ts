@@ -98,7 +98,7 @@ export class OrdersOverlay implements Overlay {
         label(c, `(you have ${have})`, d.x + 96, d.y + 112 + i * 16, { color: 'text_muted' });
       });
       const btn = this.button();
-      label(c, 'Order', btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: 'cream' });
+      label(c, 'Order', btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: orderBlock(w, row) ? 'text' : 'cream' });
     }
     if (this.message) label(c, this.message, b.x + 14, b.y + b.h - 10, { color: 'cream', outline: true });
   }
