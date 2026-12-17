@@ -26,14 +26,14 @@ import { newRequests, placeRequests, stepRequests, type RequestsState } from './
 import { newRng, type Rng } from './rng';
 import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
 import { beginStory, newStory, stepStory, storyAfter, storyIntent, type StoryState } from './story';
-import { SECOND_SLOT } from './data/runes';
+import { TWIN_RUNES } from './data/skills';
 import { stepTimber } from './timber';
 import { newTime, stepTime, type TimeState } from './time';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 15;
+export const WORLD_VERSION = 16;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -83,7 +83,8 @@ export function newWorld(seed = 1): World {
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
     bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), crossing: 0,
   };
-  world.progress.unlocks.push(SECOND_SLOT); // a plain world has no story to hand the second rune slot over, so it starts with it
+  // a plain world has no story to lead the mage to the skill tree, so it starts with its first skill, the second rune slot
+  world.progress.skills.push(TWIN_RUNES);
   placeVillagers(world);
   placeMonsters(world);
   placeRequests(world);

@@ -7,6 +7,7 @@ import { STEP_HZ } from '../game/clock';
 import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
 import { RUNES } from '../game/data/runes';
+import { TWIN_RUNES } from '../game/data/skills';
 import { spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { line, withTown } from '../game/script';
@@ -28,7 +29,8 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'spell-discovered') return `New spell: ${spellRow(e.spell).name}.`;
   if (e.type === 'spell-hinted') return 'A hint was written in your grimoire.';
   if (e.type === 'rune-locked') return 'That rune is still dark.';
-  if (e.type === 'rune-slot-unlocked') return 'Your staff holds two runes now.';
+  if (e.type === 'level-up') return `Level ${e.level}!`;
+  if (e.type === 'skill-learned' && e.skill === TWIN_RUNES) return 'Your staff holds two runes now.';
   if (e.type === 'rune-unlocked') return `A new rune wakes: ${RUNES.find(r => r.id === e.rune)?.name ?? e.rune}.`;
   if (e.type === 'brew-ready') return `Your ${itemRow(recipeRow(e.recipe)?.makes ?? '')?.name.toLowerCase() ?? 'potion'} is ready at the bench.`;
   if (e.type === 'upgrade-built') return `Isolde built your ${upgradeRow(e.upgrade)?.name.toLowerCase() ?? 'order'} overnight.`;

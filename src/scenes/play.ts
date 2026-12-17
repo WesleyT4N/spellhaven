@@ -14,7 +14,7 @@ import { eventsOf, type GameEvent } from '../game/events';
 import { followFx, spawnFx, stepFx, type Fx } from '../game/fx';
 import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
 import { liveSteps } from '../game/hitFeel';
-import { unlocked } from '../game/progress';
+import { skillPoints, unlocked } from '../game/progress';
 import { CARDS, omenCard } from '../game/data/story';
 import { line } from '../game/script';
 import { BED_USE, canRest, closesWeek, weekOf } from '../game/time';
@@ -110,7 +110,8 @@ export class PlayScene implements Scene {
     },
     bag: () => new BagOverlay(this.world, this.ask),
     craft: () => new BagOverlay(this.world, this.ask, 'craft'),
-    grimoire: () => new GrimoireOverlay(this.world),
+    // with skill points to spend it opens on the skill tree
+    grimoire: () => new GrimoireOverlay(this.world, this.ask, skillPoints(this.world.progress) > 0 ? 'skills' : 'spells'),
     requests: () => new QuestLogOverlay(this.world, id => this.tracks.push(id)),
     board: () => new BoardOverlay(this.world, id => this.takes.push(id)),
     store: () => new StoreOverlay(this.world, this.ask),

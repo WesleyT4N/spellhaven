@@ -1,7 +1,7 @@
 // The runes. Decided: fire, water, earth and wind, named plainly (Wes, 2026-12-15).
 // Decided (Wes, 2026-12-15): the mage starts a new game with all four, and with one rune slot, so a spell holds
-// one rune until the second slot opens. Decided: it is earned with XP (SLOT_XP below, a placeholder total;
-// a world with no story starts with it open). Runes added later are to be discovered: a row with an `unlock` flag is
+// one rune until the second slot opens. It is the skill tree's first skill (Twin runes, data/skills.ts;
+// a world with no story starts with it). Runes added later are to be discovered: a row with an `unlock` flag is
 // locked until something grants it. No row has one today. Stream A owns this table.
 import type { Tag } from '../effects';
 
@@ -18,12 +18,8 @@ export interface RuneRow {
   unlockXp?: number;
 }
 
-/** The rune slots a new game starts with: how many runes one spell holds until SECOND_SLOT is granted. */
+/** The rune slots a new game starts with: how many runes one spell holds until Twin runes is learned. */
 export const START_SLOTS = 1;
-/** The unlock flag that opens the second rune slot, and with it every spell made of two runes. */
-export const SECOND_SLOT = 'rune-slot-2';
-/** The XP total at which the second slot opens (runes.ts does it). Placeholder: the four plain spells and one request. */
-export const SLOT_XP = 30;
 
 export const RUNES: RuneRow[] = [
   { id: 'fire', name: 'Fire', tag: 'fire', icon: 'rune_ember' },

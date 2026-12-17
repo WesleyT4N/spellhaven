@@ -83,11 +83,13 @@ heard.length = 0;
 run('dodge; wait 60; cast; wait 5; dodge; wait 60');
 assert.deepEqual(heard.map(h => h.sounds), [['dodge'], ['cast-charge'], ['dodge']]);
 
-// other spells (water, earth, and the two together for a heal), the mage being hurt, interacting, changing area and being paid
+// other spells (water, earth, and the two together for a heal), the mage being hurt, interacting, changing area and being paid;
+// the fourth discovery's XP fills the first level, which chimes as well
 heard.length = 0;
 run('rune 2; cast; wait 40; rune 3; cast; wait 40; rune 2; rune 3; cast; wait 60');
 assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water', 'discover'], ['rune-select'], ['cast-charge'], ['spell-earth', 'discover'],
-  ['rune-select'], ['rune-select'], ['cast-charge'], ['spell-heal', 'discover']]);
+  ['rune-select'], ['rune-select'], ['cast-charge'], ['spell-heal', 'discover', 'level-up']]);
+assert.deepEqual(soundsForEvents([{ type: 'skill-learned', skill: 'sturdy', points: 0 }]), ['skill-learn']);
 assert.deepEqual(soundsForEvents([{ type: 'actor-hurt', actor: 'mage', amount: 5, hp: 95, tag: 'force', source: 'imp', x: 0, y: 0 }]), ['mage-hurt']);
 // the Shell Crab: its pincers snap as it strikes, and a hit on its shell clinks
 assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'c', row: 'shell-crab', x: 0, y: 0 }]), ['crab-snap']);

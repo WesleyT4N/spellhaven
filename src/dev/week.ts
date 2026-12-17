@@ -12,7 +12,7 @@ import { canBrew } from '../game/alchemy';
 import { DEFENSE, INN_DOOR, innHealth, nightOn, placeSpot } from '../game/defense';
 import type { GameEvent } from '../game/events';
 import { ripe } from '../game/bag';
-import { unlocked } from '../game/progress';
+import { skillPoints, unlocked } from '../game/progress';
 import { boardRequests, handIn, leaves, openRequests } from '../game/requests';
 import { REQUESTS } from '../game/data/requests';
 import { VILLAGERS } from '../game/data/villagers';
@@ -22,6 +22,8 @@ import { felled } from '../game/timber';
 import { EVENING_START } from '../game/time';
 import { UPGRADES } from '../game/data/upgrades';
 import { hasUpgrade, orderBlock, ordersOpen } from '../game/upgrades';
+import { TWIN_RUNES } from '../game/data/skills';
+import { hasSkill } from '../game/skills';
 import { Bot, type Tally } from './bot';
 import { must } from '../must';
 
@@ -50,6 +52,9 @@ const SHOTS = [BIG_FIRE, FIRE];
 const WIND = ['wind'];
 type Point = { x: number; y: number };
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** The order the bot spends skill points in (data/skills.ts). */
+const LEARN_ORDER = [TWIN_RUNES, 'sturdy', 'quick-casting', 'green-thumb', 'nimble', 'thrift', 'woodcraft', 'power', 'deep-well', 'good-neighbour'];
 
 export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   const w = bot.world, m = bot.mage;
@@ -262,6 +267,13 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     if (!bot.use('town', 'orders')) { note('could not reach the order book'); return; }
     if (bot.act({ kind: 'order', upgrade: row.id })) bot.note(`ordered the ${row.name}`);
   }
+  /** Spend every skill point he has, in a fixed order: the second rune slot first, then round the branches. */
+  function learnSkills(): void {
+    for (const id of LEARN_ORDER) {
+      if (skillPoints(w.progress) < 1) return;
+      if (!hasSkill(w, id) && bot.act({ kind: 'learn', skill: id })) bot.note(`learned ${id}`);
+    }
+  }
   /** Is a small job open that wants something beaten in the forest? Then the trip goes on to the far clearing. */
   const hunting = (): boolean => openRequests(w).some(r => r.daily && leaves(r.goal).some(g => g.kind === 'defeat'));
 
@@ -368,7 +380,8 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
 
   for (let day = 1; day <= (opts.lastDay ?? 7); day++) {
     if (w.time.day !== day) break;
-    bot.playDay(must(days[day], `the plan for day ${day}`));
+    const plan = must(days[day], `the plan for day ${day}`);
+    bot.playDay(() => { learnSkills(); plan(); });
     if (w.time.day === day) { note('the day never ended'); break; }
   }
   report.missed.push(...openRequests(w).map(r => r.id).filter(id => !report.missed.includes(id)));

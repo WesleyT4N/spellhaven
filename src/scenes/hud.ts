@@ -9,9 +9,11 @@ import { heldAction } from '../game/hotbar';
 import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
 import { runeKnown, runeSlots, spellKnown } from '../game/runes';
+import { manaCost } from '../game/skills';
+import { levelFill, levelOf, skillPoints } from '../game/progress';
 import type { World } from '../game/world';
 import { hintFor, walkHint, RUNE_ACTIONS, slotKeyFree } from './settings';
-import { BAR, BAR_Y, hotbarSlot, QUICK, quickSlot, RUNE_Y, runeSlot } from './layout';
+import { BAR, BAR_Y, hotbarSlot, QUICK, QUICK_Y, quickSlot, RUNE_Y, runeSlot } from './layout';
 import { liftablePiece } from '../game/furniture';
 import { clearShown, isPushed, mainButtonUse, touchButtons, USE_NAME, type TouchButton } from './touch';
 import { bar, icon, iconCentred, kit, label, panel } from './ui';
@@ -25,10 +27,13 @@ const barX = (i: number): number => hotbarSlot(i).x, slotX = (i: number): number
 /** "2:10" for 130 game minutes. */
 const hoursText = (minutes: number): string => `${Math.floor(minutes / 60)}:${String(Math.ceil(minutes) % 60).padStart(2, '0')}`;
 
+/** The top of the gold box, under the health, mana and XP box (the quick slots line up with it, layout.ts). */
+const PURSE_Y = QUICK_Y;
+
 /** Gold, the quick slots and the brew timer: the part of the HUD that belongs to the store and the bench (stream H). */
 function drawPurse(c: Ctx, world: World): void {
-  panel(c, 'panel_parchment_flat', { x: 8, y: 54, w: 58, h: 20 });
-  icon(c, 'icon_coin', 15, 61);
+  panel(c, 'panel_parchment_flat', { x: 8, y: PURSE_Y, w: 58, h: 20 });
+  icon(c, 'icon_coin', 15, PURSE_Y + 7);
   world.tower.quick.forEach((id, i) => {
     const b = quickBox(i), row = id ? itemRow(id) : undefined;
     panel(c, 'slot_34', { x: b.x, y: b.y, w: QUICK, h: QUICK });
@@ -40,19 +45,19 @@ function drawPurse(c: Ctx, world: World): void {
   });
   const brew = world.tower.brew, makes = brew ? itemRow(recipeRow(brew.recipe)?.makes ?? '') : undefined;
   if (brew && makes) {
-    panel(c, 'panel_parchment_flat', { x: 8, y: 78, w: 58, h: 20 });
-    icon(c, makes.icon, 13, 82);
+    panel(c, 'panel_parchment_flat', { x: 8, y: PURSE_Y + 24, w: 58, h: 20 });
+    icon(c, makes.icon, 13, PURSE_Y + 28);
   }
 }
 function drawPurseText(c: Ctx, world: World): void {
-  label(c, String(world.progress.gold), 60, 69, { align: 'right' });
+  label(c, String(world.progress.gold), 60, PURSE_Y + 15, { align: 'right' });
   world.tower.quick.forEach((id, i) => {
     const b = quickBox(i);
     if (!touchActive()) label(c, hintFor(i ? 'quick1' : 'quick0'), b.x + 3, b.y + 10, { size: 12, outline: true });
     if (id) label(c, String(countItem(world.bag, id)), b.x + QUICK - 3, b.y + QUICK - 3, { align: 'right', outline: true });
   });
   const left = brewLeft(world);
-  if (left !== null) label(c, left > 0 ? hoursText(left) : 'Ready', 60, 93, { align: 'right', color: left > 0 ? 'text' : 'good' });
+  if (left !== null) label(c, left > 0 ? hoursText(left) : 'Ready', 60, PURSE_Y + 39, { align: 'right', color: left > 0 ? 'text' : 'good' });
 }
 
 /** The menu buttons, with a keyboard: a column of small round buttons bottom right, each the symbol of a menu with
@@ -78,6 +83,11 @@ const PLAY_GAP = 13, PLAY_ALPHA = 0.7, PLAY_X = 8;
 /** The top of a play key's row: the last row sits at the bottom of the screen. */
 const playY = (i: number, n: number): number => H - 8 - (n - i) * PLAY_GAP;
 
+/** The XP bar's row in the top left box. */
+const XP_Y = 42;
+/** Where the count of skill points goes on the touch grimoire button: its top right. */
+const bookTouch = (): { x: number; y: number } | null => { const b = touchButtons().find(t => t.id === 'grimoire'); return b ? { x: b.x + b.r - 2, y: b.y - b.r + 6 } : null; };
+
 const runeOf = (id: string | undefined): RuneRow | undefined => RUNES.find(r => r.id === id);
 
 /** One touch button: pushed in for a moment after a press. A rune button is ringed while its rune is in the combination, and grey while locked. */
@@ -102,10 +112,11 @@ function drawTouchButton(c: Ctx, world: World, b: TouchButton): void {
 
 export function drawHud(c: Ctx, world: World): void {
   const m = world.mage, s = world.spells, touch = touchActive();
-  // health and mana, top left
-  panel(c, 'panel_parchment', { x: 8, y: 8, w: 126, h: 42 });
+  // health, mana and XP, top left. The XP bar fills toward the next level; its level number is written where the icon goes
+  panel(c, 'panel_parchment', { x: 8, y: 8, w: 126, h: 55 });
   bar(c, 'icon_heart', 'hp', 17, 16, m.hp / m.maxHp);
   bar(c, 'icon_mana_drop', 'mana', 17, 29, m.mana / m.maxMana);
+  bar(c, null, 'xp', 17, XP_Y, levelFill(world.progress.xp));
   drawPurse(c, world); // H: gold, quick slots, brew timer
 
   // the rune bar, bottom middle: one slot per rune key, ringed while it is in the combination; a rune not yet
@@ -161,9 +172,16 @@ const comboX = (touch: boolean): number => (touch ? Math.round((barX(0) + barX(B
 export function drawHudText(c: Ctx, world: World): void {
   // what the combination makes, once he has cast it; a combination he has not tried shows only its runes
   const s = world.spells, spell = spellFor(s.combo), touch = touchActive();
+  label(c, String(levelOf(world.progress.xp)), 22, XP_Y + 9, { size: 12, align: 'center', color: 'highlight', outline: true });
+  // skill points waiting to be spent: their count by the grimoire's button, which opens on the skill tree
+  const points = skillPoints(world.progress);
+  if (points > 0) {
+    const at = touch ? bookTouch() : { x: menuX() + MENU_W - 1, y: menuY(0) + 6 };
+    if (at) label(c, `+${points}`, at.x, at.y, { size: 12, align: 'center', color: 'highlight', outline: true });
+  }
   drawPurseText(c, world); // H
   const staff = holdingStaff(world), act = heldAction(world);
-  if (staff && spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, comboX(touch), comboY(touch) - 5, { align: 'center', outline: true });
+  if (staff && spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${manaCost(world, spell.mana)} mana)`, comboX(touch), comboY(touch) - 5, { align: 'center', outline: true });
   // the hotbar: how many of each
   world.bag.bar.forEach((id, i) => {
     if (id && itemRow(id)?.hold !== 'staff') label(c, String(countItem(world.bag, id)), barX(i) + BAR - 3, BAR_Y + BAR - 3, { align: 'right', outline: true });

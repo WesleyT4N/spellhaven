@@ -18,6 +18,7 @@ import { liveSteps } from '../game/hitFeel';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { lockTarget } from '../game/mage';
 import { runeKnown, runeSlots } from '../game/runes';
+import { manaCost } from '../game/skills';
 import { stepWorld, type World } from '../game/world';
 import { stateIn } from '../game/here';
 import { must } from '../must';
@@ -339,7 +340,7 @@ export class Bot {
   /** Can he cast this combination now (runes known, slots enough, mana enough)? */
   canCast(runes: string[]): boolean {
     const row = spellFor(runes);
-    return !!row && runes.length <= runeSlots(this.world) && this.mage.mana >= row.mana && runes.every(r => { const rune = RUNES.find(x => x.id === r); return !!rune && runeKnown(this.world, rune); });
+    return !!row && runes.length <= runeSlots(this.world) && this.mage.mana >= manaCost(this.world, row.mana) && runes.every(r => { const rune = RUNES.find(x => x.id === r); return !!rune && runeKnown(this.world, rune); });
   }
 
   /** Press the runes of a spell unless they are already loaded. */

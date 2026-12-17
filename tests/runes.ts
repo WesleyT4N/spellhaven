@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { canStand } from '../src/game/area';
 import { town } from '../src/game/areas/town';
-import { RUNES, SECOND_SLOT, SLOT_XP, START_SLOTS, type RuneRow } from '../src/game/data/runes';
+import { RUNES, START_SLOTS, type RuneRow } from '../src/game/data/runes';
+import { levelCost, TWIN_RUNES } from '../src/game/data/skills';
+import { hasSkill } from '../src/game/skills';
 import { MAX_RUNES, SPELLS, spellFor, spellRow } from '../src/game/data/spells';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
@@ -127,20 +129,20 @@ assert.deepEqual(w.spells.known, ['fireball', 'heal']);
 // rune slots: a new game has one, so a spell holds one rune and a second press starts over
 w = newGame();
 play(w, 'wait 90'); // (he walks in by himself first)
-assert.deepEqual([START_SLOTS, runeSlots(w), unlocked(w, SECOND_SLOT)], [1, 1, false]);
+assert.deepEqual([START_SLOTS, runeSlots(w), hasSkill(w, TWIN_RUNES)], [1, 1, false]);
 events = play(w, 'rune 1; rune 2');
 assert.deepEqual(eventsOf(events, 'rune-pressed').map(e => e.combo), [['fire'], ['water']]);
 events = play(w, 'rune 2; cast; wait 40; rune 3; cast; wait 40; rune 4; cast; wait 30; rune 1; cast; wait 40');
 assert.deepEqual(cast(events), ['sprinkle', 'sprout', 'gust', 'fireball'], 'the four plain spells are his from the start');
-// the four of them alone do not open the second slot; XP does, however it was earned, and only once
+// the four of them alone reach level 2 (the plain spells pay 5 each), but XP alone opens no slot: the second slot
+// is the skill tree's first skill (tests/skills.ts), bought with the point level 2 gives
 const plain = SPELLS.filter(s => s.runes.length === 1);
-assert.ok(plain.length * DISCOVERY_XP < SLOT_XP && w.progress.xp === plain.length * DISCOVERY_XP);
-events = play(w, `xp ${SLOT_XP - w.progress.xp - 1}; wait 2`);
+assert.ok(plain.length * DISCOVERY_XP >= levelCost(1) && w.progress.xp === plain.length * DISCOVERY_XP);
+play(w, 'xp 500; wait 2');
 assert.equal(runeSlots(w), 1);
-events = play(w, 'xp 1; wait 2');
-assert.deepEqual(eventsOf(events, 'rune-slot-unlocked'), [{ type: 'rune-slot-unlocked', slots: MAX_RUNES }]);
-assert.ok(unlocked(w, SECOND_SLOT) && runeSlots(w) === MAX_RUNES);
-assert.equal(eventsOf(play(w, 'wait 5'), 'rune-slot-unlocked').length, 0, 'once');
+events = play(w, `learn ${TWIN_RUNES}`);
+assert.deepEqual(eventsOf(events, 'skill-learned').map(e => e.skill), [TWIN_RUNES]);
+assert.ok(runeSlots(w) === MAX_RUNES);
 events = play(w, 'mana 99; rune 1; rune 2; cast; wait 50');
 assert.deepEqual(cast(events), ['steam']);
 // a world with no story has both slots from the start

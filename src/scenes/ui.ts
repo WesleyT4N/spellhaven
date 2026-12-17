@@ -63,9 +63,9 @@ export function highlight(c: Ctx, name: string, r: Rect): void {
   c.restore();
 }
 
-/** A framed bar 92 wide with its icon to the left. `fill` is 'hp', 'mana' or 'good'; `amount` is 0 to 1. */
-export function bar(c: Ctx, iconName: string, fill: 'hp' | 'mana' | 'good', x: number, y: number, amount: number): void {
-  icon(c, iconName, x, y + 1);
+/** A framed bar 92 wide with its icon to the left (null: none, the caller writes something there). `fill` is 'hp', 'mana', 'good' or 'xp'; `amount` is 0 to 1. */
+export function bar(c: Ctx, iconName: string | null, fill: 'hp' | 'mana' | 'good' | 'xp', x: number, y: number, amount: number): void {
+  if (iconName) icon(c, iconName, x, y + 1);
   panel(c, 'bar_frame_10', { x: x + 13, y, w: 92, h: 10 });
   const img = assetImage(kitSprite(`bar_fill_${fill}_6`));
   const w = Math.round(88 * Math.max(0, Math.min(1, amount)));

@@ -458,6 +458,61 @@
   "icon_wood": {
    "w": 17,
    "h": 12
+  },
+  "skill_twin_runes": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_quick_casting": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_thrift": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_deep_well": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_sturdy": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_nimble": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_power": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_green_thumb": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_woodcraft": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_good_neighbour": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "bar_fill_xp_6": {
+   "w": 4,
+   "h": 6,
+   "note": "stretch horizontally inside bar_frame_10; the XP bar"
   }
  }
 }

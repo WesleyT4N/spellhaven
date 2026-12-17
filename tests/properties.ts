@@ -27,7 +27,9 @@ import { gameMinutes } from '../src/game/tower';
 import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
 import { ALL_REQUESTS, requestRow } from '../src/game/data/requests';
-import { RUNES, SECOND_SLOT, SLOT_XP } from '../src/game/data/runes';
+import { RUNES } from '../src/game/data/runes';
+import { SKILLS, TWIN_RUNES } from '../src/game/data/skills';
+import { skillRow } from '../src/game/skills';
 import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
 import { landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
@@ -44,7 +46,7 @@ import { MAGE_HP, MAGE_MANA } from '../src/game/mage';
 import { monsterRow, MONSTERS, WEAK_DAMAGE } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
-import { grant, unlocked } from '../src/game/progress';
+import { grant, levelOf, skillPoints, unlocked } from '../src/game/progress';
 import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from '../src/game/requests';
 import { DISCOVERY_XP, FIZZLE_MANA, runeKnown, runeSlots } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
@@ -742,7 +744,7 @@ check('a shot flies over what its caster\'s side has built, and lands on what th
 
 // --- runes ---------------------------------------------------------------------------------------------------
 /** A session that starts with one rune slot on some seeds, as a new game does, so about half the games earn the second by XP. */
-const headStart = (w: World, s: number): void => { if (s % 2) w.progress.unlocks = w.progress.unlocks.filter(u => u !== SECOND_SLOT); };
+const headStart = (w: World, s: number): void => { if (s % 2) w.progress.skills = w.progress.skills.filter(u => u !== TWIN_RUNES); };
 
 check('clear drops the runes pressed and touches nothing else, and a cast after it has nothing to cast', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
@@ -846,10 +848,36 @@ check('what the mage learns is kept: each spell is discovered once, pays once, a
   // a rune with an XP total is unlocked exactly when the total has been reached (checked at the start of a step)
   playAll(w, [IDLE]);
   for (const r of RUNES) if (r.unlock && r.unlockXp !== undefined) assert.equal(unlocked(w, r.unlock), w.progress.xp >= r.unlockXp);
-  // the second rune slot is open once its XP total has been reached, and a slot once open stays open
-  if (w.progress.xp >= SLOT_XP) assert.equal(runeSlots(w), MAX_RUNES);
-  assert.ok(runeSlots(w) >= slots0);
+  // XP alone opens no rune slot: that takes a skill (tests/skills.ts), and nothing here learns one
+  assert.equal(runeSlots(w), slots0);
 });
+
+check('the skill tree keeps its books: a point per level, each skill learned once, after the one above it, and a level-up only when the level rises',
+  fc.tuple(seed, fc.array(fc.oneof(fc.integer({ min: 0, max: 60 }), fc.constantFrom(...SKILLS.map(sk => sk.id), 'nothing')), { maxLength: 40 })), ([s, ops]) => {
+    const w = newGame(s);
+    playAll(w, Array.from({ length: 90 }, () => IDLE)); // he walks in first
+    const maxHp = w.mage.maxHp, maxMana = w.mage.maxMana;
+    for (const op of ops) {
+      const before = levelOf(w.progress.xp), had = [...w.progress.skills];
+      const events: GameEvent[] = [];
+      if (typeof op === 'number') grant(w, events, { xp: op });
+      else events.push(...stepWorld(w, { ...IDLE, act: { kind: 'learn', skill: op } }));
+      const after = levelOf(w.progress.xp);
+      assert.equal(eventsOf(events, 'level-up').length, after > before ? 1 : 0);
+      for (const e of eventsOf(events, 'skill-learned')) {
+        assert.ok(!had.includes(e.skill), 'a skill is learned once');
+        const row = must(skillRow(e.skill), 'a skill in the table');
+        assert.ok(!row.needs || had.includes(row.needs), 'after the skill above it');
+      }
+      assert.equal(new Set(w.progress.skills).size, w.progress.skills.length);
+      assert.equal(w.progress.spent, w.progress.skills.length, 'a new game pays a point for every skill');
+      assert.ok(w.progress.spent <= levelOf(w.progress.xp) - 1 && skillPoints(w.progress) >= 0);
+      assert.equal(skillPoints(w.progress), levelOf(w.progress.xp) - 1 - w.progress.spent);
+    }
+    const sum = (key: 'maxHp' | 'maxMana'): number => w.progress.skills.reduce((n, id) => n + (skillRow(id)?.effect[key] ?? 0), 0);
+    assert.deepEqual([w.mage.maxHp, w.mage.maxMana], [maxHp + sum('maxHp'), maxMana + sum('maxMana')]);
+    assert.equal(runeSlots(w), w.progress.skills.includes(TWIN_RUNES) ? MAX_RUNES : 1);
+  });
 
 const runeIndex = fc.integer({ min: 0, max: RUNES.length - 1 });
 check('the order the runes are pressed in never matters', fc.tuple(seed, runeIndex, runeIndex, dir), ([s, a, b, d]) => {

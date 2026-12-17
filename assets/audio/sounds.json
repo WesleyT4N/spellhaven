@@ -86,5 +86,7 @@
   "bubble": { "file": "audio/sfx/bubble.mp3", "volume": 0.3 },
   "equip": { "file": "audio/sfx/equip.mp3", "volume": 0.4 },
   "footstep-sand": { "file": "audio/sfx/footstep-sand.mp3", "volume": 0.3 },
-  "frost-slow": { "file": "audio/sfx/frost-slow.mp3", "volume": 0.4 }
+  "frost-slow": { "file": "audio/sfx/frost-slow.mp3", "volume": 0.4 },
+  "level-up": { "file": "audio/sfx/level-up.mp3", "volume": 0.6 },
+  "skill-learn": { "file": "audio/sfx/skill-learn.mp3", "volume": 0.5 }
 }
