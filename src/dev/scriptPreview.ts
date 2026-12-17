@@ -13,7 +13,7 @@
 import raw from '../../script/script.json';
 import townUrl from '../../script/editor/backdrop-town.png?url';
 import towerUrl from '../../script/editor/backdrop-tower.png?url';
-import { assetData, inkImages, loadFont, loadImages, registerAssetData, registerAssets } from '../engine/assets';
+import { assetData, inkImages, loadImages, registerAssetData, registerAssets } from '../engine/assets';
 import { H, setView, view, type Ctx } from '../engine/gfx';
 import type { InkRule } from '../engine/ink';
 import { STEP_HZ } from '../game/clock';
@@ -36,6 +36,7 @@ import { BoardOverlay, QuestLogOverlay } from '../scenes/overlays/requests';
 import { TalkOverlay } from '../scenes/overlays/talk';
 import { WeekSummaryOverlay } from '../scenes/overlays/weekSummary';
 import { talkTag } from '../scenes/requestText';
+import { loadUiFonts } from '../scenes/ui';
 import { drawQuest, drawQuestText } from '../scenes/questView';
 import { drawToasts } from '../scenes/toasts';
 import { storySpeaker } from './scriptCatalogue';
@@ -431,7 +432,7 @@ async function boot(): Promise<void> {
   // the game's screen as it was drawn for: 640 by 384
   setView(640 / H);
   layerCanvas.width = view.w; layerCanvas.height = H;
-  await Promise.all([loadImages(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf'), loadPicture('town', townUrl), loadPicture('tower', towerUrl)]);
+  await Promise.all([loadImages(), loadUiFonts(), loadPicture('town', townUrl), loadPicture('tower', towerUrl)]);
   inkImages(assetData<InkRule>('ink.json'));
   const api: ScriptPreview = {
     set: setEntry,

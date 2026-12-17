@@ -4,7 +4,7 @@
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { UiInput } from '../controls';
 import { nextHint } from '../menu';
-import { label } from '../ui';
+import { label, uiFont } from '../ui';
 import { wrapText } from './talk';
 import type { Overlay } from './overlay';
 
@@ -42,7 +42,7 @@ export class StoryCardOverlay implements Overlay {
 
   drawText(c: Ctx): void {
     const k = this.fade(), mid = view.w / 2;
-    c.font = `${TEXT_SIZE}px "Jersey 10", monospace`;
+    c.font = uiFont(TEXT_SIZE);
     const blocks = this.lines.map(l => wrapText(s => c.measureText(s).width, l, Math.min(view.w - 60, 420)));
     const total = blocks.reduce((n, b) => n + b.length * LINE_H + 14, -14);
     let y = Math.round(H / 2 - total / 2) + 14;

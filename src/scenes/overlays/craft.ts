@@ -12,7 +12,7 @@ import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { listMove, tappedOutside } from '../menu';
-import { iconCentred, inRect, label, panel, type Rect } from '../ui';
+import { iconCentred, inRect, label, panel, type Rect, uiFont } from '../ui';
 import { wrap } from './wrap';
 import { must } from '../../must';
 
@@ -76,7 +76,7 @@ export class CraftPanel {
       const box = this.rowBox(i), can = !makeRefusal(w, row.id);
       label(c, row.name, box.x + 46, box.y + 15, { size: 20, color: can ? 'text' : 'text_muted' });
       label(c, `Have ${countItem(w.bag, row.id)}`, box.x + box.w - 6, box.y + 15, { align: 'right', color: 'text_muted' });
-      c.font = '12px "Jersey 10", monospace';
+      c.font = uiFont(12);
       wrap(row.about, box.w - 54, t => c.measureText(t).width).slice(0, 2).forEach((line, k) => label(c, line, box.x + 46, box.y + 27 + k * 10, { size: 12, color: 'text_muted' }));
       row.cost.forEach((it, k) => {
         const have = countItem(w.bag, it.item);

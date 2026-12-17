@@ -11,7 +11,7 @@ import type { GameEvent } from '../../game/events';
 import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { bar, icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
+import { bar, icon, iconCentred, inRect, label, panel, type Rect, uiFont } from '../ui';
 import { wrap } from './bag';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
@@ -106,7 +106,7 @@ export class BenchOverlay implements Overlay {
     label(c, closeHint(undefined, 'leave'), b.x + b.w - 14, b.y + 20, { align: 'right', color: 'cream', outline: true });
     if (s === 'broken') {
       const row = must(repairRow('bench'), 'the bench repair');
-      c.font = '16px "Jersey 10", monospace';
+      c.font = uiFont(16);
       wrap(row.about, n.w - 24, t => c.measureText(t).width).forEach((line, i) => label(c, line, n.x + 12, n.y + 22 + i * 14));
       label(c, 'To mend it:', n.x + 12, n.y + 58, { color: 'text_muted' });
       label(c, `${row.gold} gold`, n.x + 30, n.y + 74, { color: w.progress.gold >= row.gold ? 'text' : 'hp' });
@@ -117,7 +117,7 @@ export class BenchOverlay implements Overlay {
         label(c, `(you have ${have})`, n.x + 100, n.y + 90 + i * 16, { color: 'text_muted' });
       });
       const btn = this.button();
-      label(c, 'Mend the bench', btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: 'cream' });
+      label(c, 'Mend the bench', btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: canAfford(w, row) ? 'cream' : 'text' });
     } else if (s === 'empty') {
       RECIPES.forEach((r, i) => {
         const box = this.rowBox(i), can = hasAll(w, r.ingredients);

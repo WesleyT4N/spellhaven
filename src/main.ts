@@ -1,5 +1,5 @@
 import './assetUrls';
-import { assetData, inkImages, loadFont, loadImages, loadModels } from './engine/assets';
+import { assetData, inkImages, loadImages, loadModels } from './engine/assets';
 import type { InkRule } from './engine/ink';
 import { initAudio } from './engine/audio';
 import { H, setView, view } from './engine/gfx';
@@ -13,6 +13,7 @@ import { getScene, setScene } from './scenes/scene';
 import { applyVolumes } from './scenes/sound';
 import { feelFrame, feelStill } from './scenes/menuFeel';
 import { TitleScene } from './scenes/title';
+import { loadUiFonts, uiFont } from './scenes/ui';
 import { hd, installHd } from './scenes/hdView';
 import { elementById } from './guards';
 import { must } from './must';
@@ -72,7 +73,7 @@ function draw(): void {
   scene.drawText?.(c, scale);
   // no stage: the device has no WebGL2 (or a shader failed), and there is no other way to show the world
   if (!hd.stage) {
-    c.font = '16px "Jersey 10", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
+    c.font = uiFont(16); c.textAlign = 'center'; c.textBaseline = 'top';
     c.fillStyle = 'rgba(20, 16, 30, 0.8)'; c.fillRect(0, H - 22, view.w, 18);
     c.fillStyle = '#fff'; c.fillText('This device cannot draw the world (it needs WebGL2).', view.w / 2, H - 20);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
@@ -135,7 +136,7 @@ function timed(now: number, took: number, steps: number): void {
 function drawTiming(scale: number): void {
   if (!timing.text) return;
   c.setTransform(scale, 0, 0, scale, 0, 0);
-  c.font = '16px "Jersey 10"'; c.textAlign = 'center'; c.textBaseline = 'top';
+  c.font = uiFont(16); c.textAlign = 'center'; c.textBaseline = 'top';
   const w = c.measureText(timing.text).width + 10;
   c.fillStyle = 'rgba(20, 16, 30, 0.8)'; c.fillRect(view.w / 2 - w / 2, 2, w, 16);
   const w2 = c.measureText(timing.more).width + 10;
@@ -202,7 +203,7 @@ async function boot(): Promise<void> {
   window.addEventListener('pagehide', () => getScene()?.leave?.());
   installHd(hdCanvas, layer);
   fit();
-  await Promise.all([loadImages(), loadModels(), loadFont('Jersey 10', 'ui/fonts/Jersey10-Regular.ttf')]);
+  await Promise.all([loadImages(), loadModels(), loadUiFonts()]);
   inkImages(assetData<InkRule>('ink.json'));
   setScene(new TitleScene());
   if (DEV_TOOLS) { installDevHook(); installLab(); installDevMenus(); }

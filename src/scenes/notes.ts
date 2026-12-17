@@ -6,7 +6,7 @@ import type { GameEvent } from '../game/events';
 import { mageScale } from './characterView';
 import { requestTitle } from './requestView';
 import { assetImage } from '../engine/assets';
-import { iconCentred, kitSprite, label } from './ui';
+import { iconCentred, kitSprite, label, uiFont } from './ui';
 
 export interface Note {
   text: string;
@@ -68,7 +68,7 @@ const ICON_SCALE = 3, ICON_GAP = 3;
  * stage draws the world.
  */
 export function drawNotesText(c: Ctx, list: readonly Note[], cam: { x: number; y: number }, at?: (x: number, y: number) => { x: number; y: number }): void {
-  c.font = `16px "Jersey 10", monospace`;
+  c.font = uiFont(16);
   for (const n of list) {
     const p = at ? at(n.x, n.y - rise(n)) : { x: n.x - cam.x, y: n.y - rise(n) - cam.y };
     const img = assetImage(kitSprite(n.icon)), iw = img ? img.width * ICON_SCALE : 0;

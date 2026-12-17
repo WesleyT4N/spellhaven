@@ -15,13 +15,13 @@ import { currentQuest } from '../questView';
 import { objectiveText } from '../storyView';
 import type { UiInput } from '../controls';
 import { closeHint, dim, keysOnly, listMove, tappedOutside } from '../menu';
-import { icon, inRect, label, panel, type Rect } from '../ui';
+import { icon, inRect, label, panel, type Rect, uiFont } from '../ui';
 import type { Overlay } from './overlay';
 import { wrapText } from './talk';
 import { hintFor } from '../settings';
 import { must } from '../../must';
 
-const FONT = '16px "Jersey 10", monospace', LINE_H = 13;
+const FONT = uiFont(16), LINE_H = 13;
 const nameOf = (id: string): string => villagerRow(id)?.name ?? id;
 
 /** A reward in words: "20 gold, 3 Turnip". */
@@ -228,7 +228,7 @@ export class QuestLogOverlay implements Overlay {
     }
     if (chosen.kind === 'story') {
       let y = side.y + 24;
-      c.font = '20px "Jersey 10", monospace';
+      c.font = uiFont(20);
       for (const line of wrapText(s => c.measureText(s).width, chosen.goal, side.w - 20)) { label(c, line, side.x + 10, y, { size: 20 }); y += 17; }
       if (chosen.hint) {
         y += 6;

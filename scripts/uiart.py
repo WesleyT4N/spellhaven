@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Draws the UI kit's frames, buttons and item slots (the cozy wooden look) and makes the UI fonts.
+
+usage: python3 scripts/uiart.py        (needs Pillow and fontTools: pip install fonttools)
+
+Every piece is drawn here pixel by pixel, no source picture: a rounded box is peeled into rings from its edge in,
+and each ring gets its colour (outline, lit or shaded wood, inner line, paper). Light comes from the top left.
+
+- assets/ui/kit/panel_wood.png and panel_parchment.png: the window, honey wood four pixels thick round cream paper,
+  with a nail in each corner. Both names draw the same window: a big menu and a small box on the HUD.
+- assets/ui/kit/panel_parchment_flat.png and panel_note.png: the inset, thin wood round paper, for panels inside a
+  window and the note and name fields.
+- assets/ui/kit/button_secondary.png and button_primary.png: a button, and the chosen button in toasted brown.
+- assets/ui/kit/slot_30.png, slot_34.png and slot_42.png: item slots, thin wood round a dark hollow, drawn at each
+  size so a slot is never stretched.
+
+Each piece's size and 9-slice margins are written into assets/ui/kit.json.
+
+The fonts: art-src/fonts/PixelifySans-Variable.ttf (SIL Open Font License, art-src/fonts/OFL-PixelifySans.txt) is cut
+into two fixed weights, assets/ui/fonts/PixelifySans-SemiBold.ttf for titles and PixelifySans-Medium.ttf for the
+rest, since a canvas cannot pick a variable font's weight from a font file loaded under its own name.
+"""
+import json
+import random
+from pathlib import Path
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+KIT = ROOT / 'assets' / 'ui' / 'kit'
+FONTS = ROOT / 'assets' / 'ui' / 'fonts'
+
+
+def hexc(h: str) -> tuple[int, int, int, int]:
+    h = h.lstrip('#')
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+
+
+BARK = hexc('#3b2014')  # outline
+WOOD_HI = hexc('#f0b45e')
+WOOD = hexc('#d0863a')
+WOOD_MID = hexc('#b86e2c')
+WOOD_SH = hexc('#8a4c1e')
+NAIL = hexc('#5a3420')
+PAPER = hexc('#f6e3b8')
+PAPER_SH = hexc('#e6c890')
+TOAST = hexc('#9a5428')
+TOAST_SH = hexc('#7e4220')
+HOLLOW = hexc('#3a2a22')
+HOLLOW_SH = hexc('#2a1c16')
+
+# pixels cut from each corner, row by row, for a corner of radius r
+CORNERS = {2: [2, 1], 3: [3, 1, 1]}
+
+
+def rounded(w: int, h: int, r: int) -> list[list[bool]]:
+    m = [[True] * w for _ in range(h)]
+    for i, cut in enumerate(CORNERS[r]):
+        for x in range(cut):
+            for yy, xx in ((i, x), (i, w - 1 - x), (h - 1 - i, x), (h - 1 - i, w - 1 - x)):
+                m[yy][xx] = False
+    return m
+
+
+def rings(m: list[list[bool]]) -> list[list[int]]:
+    """How far each pixel of the mask is from its edge: 0 on the outline, 1 just inside it, and so on."""
+    h, w = len(m), len(m[0])
+    d = [[-1] * w for _ in range(h)]
+    cur = [row[:] for row in m]
+    k = 0
+    while any(any(row) for row in cur):
+        nxt = [[False] * w for _ in range(h)]
+        for y in range(h):
+            for x in range(w):
+                if not cur[y][x]:
+                    continue
+                if all(0 <= x + dx < w and 0 <= y + dy < h and cur[y + dy][x + dx] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    nxt[y][x] = True
+                else:
+                    d[y][x] = k
+        cur = nxt
+        k += 1
+    return d
+
+
+def lit(x: int, y: int, w: int, h: int) -> bool:
+    """True on the top and left sides of a box, which face the light."""
+    dy, dx = (h - 1 - y) - y, (w - 1 - x) - x
+    return dy > 0 if abs(dy) * w > abs(dx) * h else dx > 0
+
+
+def grain(x: int, y: int) -> bool:
+    """A few darker flecks in the wood, the same every run."""
+    return random.Random(x * 7919 + y * 104729).random() < 0.12
+
+
+def wood_box(w: int, h: int, r: int, width: int, fill, fill_sh, nails: bool = False) -> Image.Image:
+    """A rounded box: outline, `width` rings of wood, an inner outline, then `fill` with a shaded first ring."""
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    m = rounded(w, h, r)
+    d = rings(m)
+    for y in range(h):
+        for x in range(w):
+            if not m[y][x]:
+                continue
+            k, light = d[y][x], lit(x, y, w, h)
+            if k == 0 or k == width + 1:
+                c = BARK
+            elif k == 1:
+                c = WOOD_HI if light else WOOD_MID
+            elif k == width:
+                c = WOOD_SH if light else WOOD
+            elif k < width:
+                c = NAIL if nails and k == 2 and x in (3, w - 4) and y in (3, h - 4) else WOOD_MID if grain(x, y) else WOOD
+            elif k == width + 2:
+                c = fill_sh if light else fill
+            else:
+                c = fill
+            im.putpixel((x, y), c)
+    return im
+
+
+def slice_of(n: int) -> dict[str, int]:
+    return {'left': n, 'top': n, 'right': n, 'bottom': n}
+
+
+def pieces() -> dict[str, tuple[Image.Image, int, str]]:
+    window = wood_box(48, 48, 3, 4, PAPER, PAPER_SH, nails=True)
+    inset = wood_box(24, 24, 2, 2, PAPER, PAPER_SH)
+    out = {
+        'panel_wood': (window, 10, '9-slice; the window: honey wood round cream paper, a nail in each corner'),
+        'panel_parchment': (window, 10, '9-slice; the same window, for menus over the world and HUD boxes'),
+        'panel_parchment_flat': (inset, 5, '9-slice; thin wood round paper, for panels inside a window'),
+        'panel_note': (inset, 5, '9-slice; the same inset, for notes and the name field'),
+        'button_secondary': (wood_box(48, 26, 2, 2, PAPER, PAPER_SH), 6, '9-slice; a button'),
+        'button_primary': (wood_box(48, 26, 2, 2, TOAST, TOAST_SH), 6, '9-slice; the chosen button, toasted brown'),
+    }
+    for size in (30, 34, 42):
+        out[f'slot_{size}'] = (wood_box(size, size, 2, 2, HOLLOW, HOLLOW_SH), 6, '9-slice; an item slot, thin wood round a dark hollow')
+    return out
+
+
+def fonts() -> None:
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
+    for weight, name in ((600, 'PixelifySans-SemiBold.ttf'), (500, 'PixelifySans-Medium.ttf')):
+        font = TTFont(str(ROOT / 'art-src' / 'fonts' / 'PixelifySans-Variable.ttf'))
+        instancer.instantiateVariableFont(font, {'wght': weight}, inplace=True)
+        font.save(str(FONTS / name))
+        print(f'assets/ui/fonts/{name}')
+
+
+def main() -> None:
+    kit_path = ROOT / 'assets' / 'ui' / 'kit.json'
+    kit = json.loads(kit_path.read_text())
+    for name, (im, margin, note) in pieces().items():
+        im.save(KIT / f'{name}.png')
+        kit['sprites'][name] = {'w': im.width, 'h': im.height, 'slice': slice_of(margin), 'note': note}
+        print(f'assets/ui/kit/{name}.png {im.width}x{im.height}')
+    kit['style'] = 'Cozy wooden frames: honey wood round cream paper, drawn by scripts/uiart.py'
+    kit['fonts'] = {'heading': 'Pixelify Sans SemiBold, 24px and up', 'body': 'Pixelify Sans Medium', 'keycap': 'Silkscreen at 8px',
+                    'license': 'SIL Open Font License'}
+    kit_path.write_text(json.dumps(kit, indent=1) + '\n')
+    fonts()
+
+
+if __name__ == '__main__':
+    main()

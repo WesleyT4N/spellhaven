@@ -9,7 +9,7 @@ import type { Act } from '../../game/intent';
 import { sellable, stock } from '../../game/store';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
+import { icon, iconCentred, inRect, label, panel, type Rect, uiFont } from '../ui';
 import { wrap } from './bag';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
@@ -110,7 +110,7 @@ export class StoreOverlay implements Overlay {
     label(c, 'General store', b.x + PAD + 4, b.y + 22, { size: 24, color: 'cream', outline: true });
     label(c, String(w.progress.gold), b.x + b.w - PAD - 48, b.y + 20, { color: 'cream', outline: true });
     label(c, closeHint(undefined, 'leave'), b.x + b.w - PAD - 4, b.y + 44, { align: 'right', color: 'cream', outline: true });
-    (['Buy', 'Sell'] as const).forEach((name, i) => { const t = this.tabBox(i); label(c, name, t.x + t.w / 2, t.y + 15, { align: 'center', color: 'cream' }); });
+    (['Buy', 'Sell'] as const).forEach((name, i) => { const t = this.tabBox(i); label(c, name, t.x + t.w / 2, t.y + 15, { align: 'center', color: (i === 0) === (this.tab === 'buy') ? 'cream' : 'text' }); });
     rows.slice(0, ROWS).forEach((row, i) => {
       const r = this.rowBox(i), have = countItem(w.bag, row.id);
       label(c, row.name, r.x + 28, r.y + 16);
@@ -122,7 +122,7 @@ export class StoreOverlay implements Overlay {
     if (chosen) {
       label(c, chosen.name, side.x + 60, side.y + 28, { size: 20 });
       label(c, `In the pack: ${countItem(w.bag, chosen.id)}`, side.x + 60, side.y + 44, { color: 'text_muted' });
-      c.font = '16px "Jersey 10", monospace';
+      c.font = uiFont(16);
       const lines = wrap(`${chosen.about} ${this.tab === 'buy' ? '' : useLine(chosen)}`.trim(), side.w - 20, s => c.measureText(s).width);
       lines.slice(0, 5).forEach((line, i) => label(c, line, side.x + 10, side.y + 72 + i * 14));
       const btn = this.button(), price = this.tab === 'buy' ? chosen.buy : chosen.sell;

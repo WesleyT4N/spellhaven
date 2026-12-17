@@ -10,7 +10,7 @@ import type { Act } from '../../game/intent';
 import { hasUpgrade, orderBlock } from '../../game/upgrades';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
+import { icon, iconCentred, inRect, label, panel, type Rect, uiFont } from '../ui';
 import { wrap } from './bag';
 import type { Overlay } from './overlay';
 import { closeHint, dim, listMove, tappedOutside } from '../menu';
@@ -85,7 +85,7 @@ export class OrdersOverlay implements Overlay {
       if (st) label(c, st === 'built' ? '✓' : '…', box.x + box.w - 6, box.y + 14, { align: 'right', color: 'text_muted' });
     });
     label(c, row.name, d.x + 10, d.y + 22, { size: 20 });
-    c.font = '16px "Jersey 10", monospace';
+    c.font = uiFont(16);
     wrap(row.about, d.w - 20, t => c.measureText(t).width).forEach((line, i) => label(c, line, d.x + 10, d.y + 42 + i * 14));
     const st = this.status(row.id);
     if (st) label(c, st === 'built' ? 'Built' : 'Ready by morning', d.x + 10, d.y + 96, { color: 'text_muted' });
@@ -98,7 +98,7 @@ export class OrdersOverlay implements Overlay {
         label(c, `(you have ${have})`, d.x + 96, d.y + 112 + i * 16, { color: 'text_muted' });
       });
       const btn = this.button();
-      label(c, 'Order', btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: 'cream' });
+      label(c, 'Order', btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: orderBlock(w, row) ? 'text' : 'cream' });
     }
     if (this.message) label(c, this.message, b.x + 14, b.y + b.h - 10, { color: 'cream', outline: true });
   }
