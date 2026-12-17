@@ -110,7 +110,7 @@ vec3 lamps(vec3 p, vec3 n, bool always){
     vec3 c = pointLights[i].color * a * a;
 #if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
     // looked up a little nearer the lamp, so a card is not darkened by itself
-    vec3 back = vPointShadowCoord[0].xyz;
+    vec3 back = vPointShadowCoord[0].xyz / vPointShadowCoord[0].w;
     back -= normalize(back) * ${LAMP_BIAS.toFixed(1)};
     if (i == 0 && (always || dot(n, at - p) > 0.0)) c *= getPointShadow(pointShadowMap[0], pointLightShadows[0].shadowMapSize, pointLightShadows[0].shadowIntensity,
       pointLightShadows[0].shadowBias, pointLightShadows[0].shadowRadius, vec4(back, 1.0), pointLightShadows[0].shadowCameraNear, pointLightShadows[0].shadowCameraFar);
@@ -122,16 +122,46 @@ vec3 lamps(vec3 p, vec3 n, bool always){
 }
 `;
 
+/**
+ * Upright things stand upright on the screen. A camera that looks down leans everything that stands outward toward
+ * the screen's sides (more the wider the screen, so most on a phone held sideways), and pixel art sheared like that
+ * looks wrong. So each corner above the ground is moved across, in the camera's own space, to where the screen
+ * shows the ground under it: a post stands straight wherever it is, and a sprite is a plain rectangle. Its depth is
+ * kept, so what hides what is unchanged. `s` (the corner's depth over its foot's) goes out with every value passed
+ * on, and the fragment shaders divide it back out (`vMapS`, `vUVS`), so a picture is spread across the moved shape
+ * evenly, without a kink along the diagonal of a quad. The lights' shadow maps (LIGHT_VIEW) see things as they are.
+ */
+/** The values a fragment shader is handed, taken back out of the weighting `straight` gave them. */
+const UNPACK = 'vec3 vMap = vMapS.xyz / vMapS.w; vec2 vUV = vUVS.xy / vUVS.z;';
+const STRAIGHT = `
+vec4 straight(mat4 toView, vec3 p, out float s){
+  vec4 v = toView * vec4(p, 1.0);
+  vec4 f = toView * vec4(p.xy, 0.0, 1.0);
+  s = 1.0;
+  // the ground's own corners lie far out, some behind the camera: what lies on the ground needs no moving
+  if (p.z == 0.0 || f.z > -1.0) return v;
+  v.x = f.x * v.z / f.z;
+  s = v.z / f.z;
+  return v;
+}`;
+
 // Everything on the stage is given in map pixels (x, y, h); the mesh's own matrix (`STRETCH`) turns that into the
 // scene's space, so the shaders keep working in map pixels.
 const VERT_WORLD = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uTime;
 in vec3 position; in vec2 aUV; in vec4 aMisc;
-out vec3 vMap; out vec2 vUV; out vec4 vMisc;
+out vec4 vMapS; out vec3 vUVS; out vec4 vMisc;
+${STRAIGHT}
 void main(){
   vec3 p = position;
   p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
-  vMap = p; vUV = aUV; vMisc = aMisc;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  float s = 1.0;
+#ifdef LIGHT_VIEW
+  vec4 v = modelViewMatrix * vec4(p, 1.0);
+#else
+  vec4 v = straight(modelViewMatrix, p, s);
+#endif
+  vMapS = vec4(p * s, s); vUVS = vec3(aUV * s, s); vMisc = aMisc;
+  gl_Position = projectionMatrix * v;
 }`;
 
 /** The same, for what is lit: Three.js declares the matrices and the corner's place, and it is set on the shadow maps too. */
@@ -139,29 +169,33 @@ const VERT_LIT = `#include <common>
 #include <shadowmap_pars_vertex>
 uniform float uTime;
 in vec2 aUV; in vec4 aMisc;
-out vec3 vMap; out vec2 vUV; out vec4 vMisc;
+out vec4 vMapS; out vec3 vUVS; out vec4 vMisc;
+${STRAIGHT}
 void main(){
   vec3 p = position;
   p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
-  vMap = p; vUV = aUV; vMisc = aMisc;
+  float s;
+  vec4 v = straight(viewMatrix * modelMatrix, p, s);
+  vMapS = vec4(p * s, s); vUVS = vec3(aUV * s, s); vMisc = aMisc;
+  // the shadow maps are looked up where the corner really is (getShadow divides by w, and so does lamps())
   vec4 worldPosition = modelMatrix * vec4(p, 1.0);
 #ifdef USE_SHADOWMAP
 #if NUM_DIR_LIGHT_SHADOWS > 0
-  vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * worldPosition;
+  vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * worldPosition * s;
 #endif
 #if NUM_POINT_LIGHT_SHADOWS > 0
-  vPointShadowCoord[0] = pointShadowMatrix[0] * worldPosition;
+  vPointShadowCoord[0] = pointShadowMatrix[0] * worldPosition * s;
 #endif
 #endif
-  gl_Position = projectionMatrix * viewMatrix * worldPosition;
+  gl_Position = projectionMatrix * v;
 }`;
 
 const FRAG_GROUND = LIT + `
-in vec3 vMap; in vec2 vUV; in vec4 vMisc;
+in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
 uniform sampler2D uGround; uniform sampler2D uOver; uniform sampler2D uShadow; uniform sampler2D uWater;
 uniform vec4 uOverRect; uniform vec2 uRes; uniform float uVoid;
 out vec4 o;
-void main(){
+void main(){ ${UNPACK}
   vec2 m = vMap.xy;
   vec2 w0 = fwidth(m);
   vec2 t = m / 32.0, cells = uArea / 32.0;
@@ -194,10 +228,10 @@ void main(){
 }`;
 
 const FRAG_CARD = LIT + `
-in vec3 vMap; in vec2 vUV; in vec4 vMisc;
+in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
 uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
 out vec4 o;
-void main(){
+void main(){ ${UNPACK}
   vec2 w = fwidth(vUV);
   vec4 a = texAA(uAtlas0, vUV, w, uSize0), b = texAA(uAtlas1, vUV, w, uSize1);
   vec4 t = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? a : b;
@@ -223,10 +257,10 @@ void main(){
  * way its face is turned (rgb). The same holes as the card shader, so the line follows what is seen.
  */
 const FRAG_ID = COMMON + `
-in vec3 vMap; in vec2 vUV; in vec4 vMisc;
+in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
 uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1; uniform float uPlain;
 out vec4 o;
-void main(){
+void main(){ ${UNPACK}
   if (uPlain > 0.5) { o = vec4(0.5, 0.5, 1.0, 0.0); return; }
   vec2 w = fwidth(vUV);
   vec4 a = texAA(uAtlas0, vUV, w, uSize0), b = texAA(uAtlas1, vUV, w, uSize1);
@@ -239,10 +273,10 @@ void main(){
 
 /** The front sheet: what plays over the stage (spell effects, marks), unlit, so it shines at night. */
 const FRAG_FRONT = COMMON + `
-in vec3 vMap; in vec2 vUV; in vec4 vMisc;
+in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
 uniform sampler2D uOver; uniform vec4 uOverRect;
 out vec4 o;
-void main(){
+void main(){ ${UNPACK}
   vec4 t = texAA(uOver, vUV, fwidth(vUV), vec2(uOverRect.z, uOverRect.w * 3.0));
   if (t.a < 0.02) discard;
   o = vec4(t.rgb * 1.2, t.a);
@@ -250,9 +284,9 @@ void main(){
 
 /** The soft dark where things meet the ground: a patch over a footprint, or an oval under feet. */
 const FRAG_SHADOW = `precision highp float;
-in vec3 vMap; in vec2 vUV; in vec4 vMisc;
+in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
 out vec4 o;
-void main(){
+void main(){ ${UNPACK}
   float s;
   if (vMisc.x > 2.5) { vec2 d = abs(vUV); s = (1.0 - smoothstep(0.7, 1.0, d.x)) * (1.0 - smoothstep(0.55, 1.0, d.y)) * 0.8; } // the dark under something's whole footprint
   else { float d = length(vUV); s = smoothstep(1.0, 0.3, d) * 0.9; }
@@ -261,22 +295,22 @@ void main(){
 
 /** The sun's shadow on the ground plane, into the picture of the ground's shadows (which is then softened). */
 const FRAG_SUN_GROUND = LIT + `
-in vec3 vMap; in vec2 vUV; in vec4 vMisc;
+in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
 out vec4 o;
-void main(){ o = vec4(1.0 - sunLit(true)); }`;
+void main(){ ${UNPACK} o = vec4(1.0 - sunLit(true)); }`;
 
 /**
  * What throws a shadow, as the shadow maps see it (Three.js draws it from each light): cut out by the picture's own
  * alpha, and swaying as the thing does. Only its depth counts.
  */
 const FRAG_DEPTH = `precision highp float;
-in vec3 vMap; in vec2 vUV; in vec4 vMisc;
+in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
 uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
 #ifdef OWN
 uniform vec3 uOwn;
 #endif
 out vec4 o;
-void main(){
+void main(){ ${UNPACK}
 #ifdef OWN
   if (length(vMap.xy - uOwn.xy) < uOwn.z) discard;
 #endif
@@ -286,13 +320,15 @@ void main(){
   o = vec4(1.0);
 }`;
 
-// a glow faces the camera: its corners are spread in the camera's own space
+// a glow faces the camera: its corners are spread in the camera's own space (from where it stands up straight, as a lamp's post does)
 const VERT_GLOW = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix;
 in vec3 position; in vec3 aCorner; in vec3 aCol;
 out vec2 vC; out vec3 vCol;
+${STRAIGHT}
 void main(){
   vC = aCorner.xy; vCol = aCol;
-  vec4 v = modelViewMatrix * vec4(position, 1.0);
+  float s;
+  vec4 v = straight(modelViewMatrix, position, s);
   v.xy += aCorner.xy * aCorner.z;
   gl_Position = projectionMatrix * v;
 }`;
@@ -587,8 +623,8 @@ export class Diorama {
       // shadows overlap without getting darker: the darkest wins
       shadow: shader(VERT_WORLD, FRAG_SHADOW, u, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       // what throws a shadow, into the lights' shadow maps (the lamp's leaves out the thing that holds it)
-      depth: shader(VERT_WORLD, FRAG_DEPTH, u, DEPTH),
-      lampDepth: shader(VERT_WORLD, FRAG_DEPTH, { ...u, ...mu.lampDepth }, { ...DEPTH, defines: { OWN: 1 } }),
+      depth: shader(VERT_WORLD, FRAG_DEPTH, u, { ...DEPTH, defines: { LIGHT_VIEW: 1 } }),
+      lampDepth: shader(VERT_WORLD, FRAG_DEPTH, { ...u, ...mu.lampDepth }, { ...DEPTH, defines: { OWN: 1, LIGHT_VIEW: 1 } }),
       sunGround: lit(FRAG_SUN_GROUND, u, { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       glow: shader(VERT_GLOW, FRAG_GLOW, {}, { depthTest: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       copy: shader(VERT_FULL, FRAG_COPY, mu.copy),
@@ -743,10 +779,14 @@ export class Diorama {
     c.updateMatrixWorld();
   }
 
-  /** Where a point of the map lands on the screen, in game pixels (the middle of the screen is where the flat game puts it). */
+  /**
+   * Where a point of the map lands on the screen, in game pixels (the middle of the screen is where the flat game puts
+   * it). As the shaders draw it (`STRAIGHT`): straight above the point of the ground under it.
+   */
   project(x: number, y: number, h = 0): { x: number; y: number } {
-    const p = this.v.set(x, h / COS, y / SIN).project(this.camera);
-    return { x: (p.x * 0.5 + 0.5) * this.cam.viewW, y: (0.5 - p.y * 0.5) * this.cam.viewH };
+    const sx = this.v.set(x, 0, y / SIN).project(this.camera).x;
+    const sy = this.v.set(x, h / COS, y / SIN).project(this.camera).y;
+    return { x: (sx * 0.5 + 0.5) * this.cam.viewW, y: (0.5 - sy * 0.5) * this.cam.viewH };
   }
 
   /** The point of the ground under a point of the screen (game pixels), or null above the horizon. */

@@ -8,7 +8,7 @@ import fc from 'fast-check';
 import { UPGRADE, UPGRADES } from '../src/game/data/upgrades';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
-import { type Face, areaH, areaW, canStand, exitAt, moveActor, newArea, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
+import { type Face, areaH, areaW, canStand, exitAt, moveActor, newArea, PERSONAL_SPACE, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS, areaOf } from '../src/game/areas';
 import { ROOM } from '../src/game/areas/tower';
@@ -465,7 +465,7 @@ const segmentGap = (p: { x: number; y: number }, a: { x: number; y: number }, b:
 };
 const villagerOf = (w: World, id: string) => stateIn(w, 'town').actors.find(a => a.id === id);
 
-check('villagers keep to their routes, never walk into the mage, never run, and the dead stay dead',
+check('villagers keep to their routes, never walk into the mage, keep their room from him, never run, and the dead stay dead',
   fc.tuple(seed, fc.array(townStretch, { minLength: 1, maxLength: 25 })), ([s, parts]) => {
     const w = newWorld(s);
     const gone = new Set<string>();
@@ -482,6 +482,7 @@ check('villagers keep to their routes, never walk into the mage, never run, and 
       let morning = part.night;
       for (const intent of intentsOf(part.play)) {
         const before = new Map(VILLAGERS.map((v): [string, { x: number; y: number } | null] => { const a = villagerOf(w, v.id); return [v.id, a ? { x: a.x, y: a.y } : null]; }));
+        const mageWas = { x: w.mage.x, y: w.mage.y, area: w.mage.area };
         stepWorld(w, intent);
         for (const v of VILLAGERS) {
           const rec = must(w.villagers.byId[v.id], 'w.villagers.byId[v.id]'), a = villagerOf(w, v.id);
@@ -496,6 +497,13 @@ check('villagers keep to their routes, never walk into the mage, never run, and 
           const away = w.mage.area !== v.area;
           assert.ok(away || Math.abs(must(a, 'a').x - w.mage.x) >= must(a, 'a').feet.halfW + w.mage.feet.halfW || Math.abs(must(a, 'a').y - w.mage.y) >= must(a, 'a').feet.halfD + w.mage.feet.halfD, 'not standing in the mage');
           const was = before.get(v.id);
+          // the mage and a villager keep PERSONAL_SPACE between them: neither walks into it (only a jump, a morning or an arrival can put them there)
+          const close = (p: { x: number; y: number }, q: { x: number; y: number }): boolean =>
+            Math.abs(p.x - q.x) < must(a, 'a').feet.halfW + w.mage.feet.halfW + PERSONAL_SPACE.halfW && Math.abs(p.y - q.y) < must(a, 'a').feet.halfD + w.mage.feet.halfD + PERSONAL_SPACE.halfD;
+          if (was && !morning && !away && mageWas.area === w.mage.area && close(must(a, 'a'), w.mage)) {
+            assert.ok(close(was, mageWas), 'no step brings them inside the room they keep');
+            assert.ok(Math.hypot(must(a, 'a').x - w.mage.x, must(a, 'a').y - w.mage.y) >= Math.hypot(was.x - mageWas.x, was.y - mageWas.y) - VILLAGER_SPEED / STEP_HZ - 1e-9, 'and once inside, the mage only steps away');
+          }
           if (was && !morning && !away) assert.ok(Math.hypot(must(a, 'a').x - was.x, must(a, 'a').y - was.y) <= VILLAGER_SPEED / STEP_HZ + 1e-9, 'never faster than a villager walks');
           assert.ok(rec.friendship >= 0 && rec.friendship <= MAX_HEARTS * HEART_POINTS && hearts(w, v.id) === Math.floor(rec.friendship / HEART_POINTS));
         }

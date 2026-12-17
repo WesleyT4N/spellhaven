@@ -179,9 +179,19 @@ export const terrainAtPx = (a: Area, x: number, y: number): Terrain => cornerAt(
 /** How far from the top edge feet must stay, so a walker's body stays on the map. */
 export const HEAD_ROOM = 24;
 
-/** Do two actors' feet overlap if the first stands at (x, y)? */
-const feetMeet = (x: number, y: number, feet: Feet, o: Actor): boolean =>
-  Math.abs(x - o.x) < feet.halfW + o.feet.halfW && Math.abs(y - o.y) < feet.halfD + o.feet.halfD;
+/**
+ * The room the mage and a villager keep between them, on top of their feet: their drawn bodies are much bigger than
+ * their feet, and without it he could walk up close enough to stand in them.
+ */
+export const PERSONAL_SPACE: Feet = { halfW: 10, halfD: 8 };
+
+export const spaceBetween = (self: Actor | undefined, o: Actor): number =>
+  (self?.kind === 'mage' && o.kind === 'villager') || (self?.kind === 'villager' && o.kind === 'mage') ? 1 : 0;
+
+/** Do two actors' feet overlap if the first stands at (x, y)? `space` 1 adds PERSONAL_SPACE. */
+export const feetMeet = (x: number, y: number, feet: Feet, o: Actor, space = 0): boolean =>
+  Math.abs(x - o.x) < feet.halfW + o.feet.halfW + space * PERSONAL_SPACE.halfW &&
+  Math.abs(y - o.y) < feet.halfD + o.feet.halfD + space * PERSONAL_SPACE.halfD;
 
 /**
  * Can feet be centred at (x, y)? Blocked by the map edge, water, solid props, and the living actors in
@@ -195,7 +205,14 @@ export function canStand(a: Area, x: number, y: number, feet: Feet, others: read
     if (!s) continue;
     if (Math.abs(x - p.x) < s.halfW + feet.halfW && y + feet.halfD > p.y - s.up && y - feet.halfD < p.y + s.down) return false;
   }
-  for (const o of others) if (o !== self && alive(o) && feetMeet(x, y, feet, o)) return false;
+  for (const o of others) {
+    if (o === self || !alive(o)) continue;
+    const space = spaceBetween(self, o);
+    if (!feetMeet(x, y, feet, o, space)) continue;
+    // already too close (someone walked up, or a scene put them there): a step that does not come closer is let through
+    if (self && space && feetMeet(self.x, self.y, feet, o, space) && Math.hypot(x - o.x, y - o.y) >= Math.hypot(self.x - o.x, self.y - o.y)) continue;
+    return false;
+  }
   return true;
 }
 
