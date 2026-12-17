@@ -7,13 +7,16 @@
 // Other systems hang off this in two ways: they read `world.time` (is it evening, which day of the week), and
 // they read the 'day-started' event, which stepTime reports before any other system runs in that step.
 import { canStand } from './area';
-import { areaIn, letGo } from './furniture';
+import { letGo } from './furniture';
+import { areaIn } from './here';
 import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
 import { dropFlights } from './flights';
 import type { Intent } from './intent';
 import { nightAhead } from './defense';
-import { REACH, REACH_RADIUS, stateIn, type World } from './world';
+import type { World } from './world';
+import { stateIn } from './here';
+import { REACH, REACH_RADIUS } from './reach';
 
 export interface TimeState {
   /** Day 1 is the first day. */

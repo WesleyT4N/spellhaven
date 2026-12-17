@@ -11,7 +11,8 @@ import type { GameEvent } from '../game/events';
 import { anchorOf, EFFECTS, spawnFx, type EffectName, type Fx } from '../game/fx';
 import { MONSTER, spitAt } from '../game/monsters';
 import { lockTarget } from '../game/mage';
-import { stateHere, type World } from '../game/world';
+import type { World } from '../game/world';
+import { stateHere } from '../game/here';
 import type { HitFeelView } from './hitFeelView';
 import { kitColor } from './ui';
 

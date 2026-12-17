@@ -7,7 +7,8 @@ import { describe } from '../src/dev/ascii';
 import { play } from '../src/dev/script';
 import { WALK_SPEED } from '../src/game/mage';
 import { line, withTown } from '../src/game/script';
-import { newWorld, stateIn, type World } from '../src/game/world';
+import { newWorld, type World } from '../src/game/world';
+import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
 import { list, num, parseObj, str } from './helpers/json';
 

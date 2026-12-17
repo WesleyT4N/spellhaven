@@ -19,7 +19,8 @@ import type { GameEvent } from './events';
 import { newHitFeel, noteHits, type HitFeelState } from './hitFeel';
 import { spill } from './drops';
 import { rand } from './rng';
-import { actorsHere, areaHere, stateHere, stateIn, type World } from './world';
+import type { World } from './world';
+import { actorsHere, areaHere, stateHere, stateIn } from './here';
 import { must } from '../must';
 
 const MONSTER_STATES = ['idle', 'notice', 'approach', 'windup', 'strike', 'recover', 'stagger'] as const;

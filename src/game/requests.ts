@@ -22,7 +22,8 @@ import { grant, unlocked } from './progress';
 import { giveHint } from './runes';
 import { RUNES } from './data/runes';
 import { addFriendship, HEART_POINTS, villagerAlive } from './villagers';
-import { stateIn, type World } from './world';
+import type { World } from './world';
+import { stateIn } from './here';
 import { must } from '../must';
 
 /** Where a request is. Only 'open' can change; the other four are ends. */

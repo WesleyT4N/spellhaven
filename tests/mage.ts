@@ -8,7 +8,8 @@ import { eventsOf } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { landEffect } from '../src/game/effects';
 import { ACCEL_STEPS, CAST_WALK, DODGE_INVULN, DODGE_REST, DODGE_SPEED, DODGE_STEPS, STOP_STEPS, WALK_SPEED } from '../src/game/mage';
-import { newWorld, stepWorld, stateIn } from '../src/game/world';
+import { newWorld, stepWorld } from '../src/game/world';
+import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
 
 assert.equal(dirOf(1, 0), 'east');

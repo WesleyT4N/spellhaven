@@ -4,16 +4,16 @@
 //
 // stepWorld(world, intent) advances every system one step, in a fixed order, and returns what happened. It is
 // the only thing that changes a World during play, so a test and the game always agree.
-import { alive, vecOf, type Actor } from './actors';
-import { exitAt, roomNear, type Area } from './area';
+import { alive, type Actor } from './actors';
+import { exitAt, roomNear } from './area';
 import { AREAS } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
 import { stepHotbar, tidyBar } from './hotbar';
 import { newDefense, nightOn, stepDefense, type DefenseState, pickUpDefense } from './defense';
-import type { Target } from './effects';
 import type { GameEvent } from './events';
-import { areaIn, carryIntent } from './furniture';
-import { newGarden, PLOT_USE, plotCentre, plotsIn, stepGarden, type GardenState } from './garden';
+import { carryIntent } from './furniture';
+import { actorsHere, areaHere, stateHere } from './here';
+import { newGarden, stepGarden, type GardenState } from './garden';
 import { dropFlights } from './flights';
 import { newDrops, stepDrops, type DropsState } from './drops';
 import { stepHitPause } from './hitFeel';
@@ -21,6 +21,7 @@ import type { Intent } from './intent';
 import { newMage, stepMage, type Mage } from './mage';
 import { newMonsters, placeMonsters, stepMonsters, type MonstersState } from './monsters';
 import { newProgress, type Progress } from './progress';
+import { reachTarget } from './reach';
 import { newRequests, placeRequests, stepRequests, type RequestsState } from './requests';
 import { newRng, type Rng } from './rng';
 import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
@@ -30,7 +31,6 @@ import { stepTimber } from './timber';
 import { newTime, stepTime, type TimeState } from './time';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
-import { must } from '../must';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
 export const WORLD_VERSION = 15;
@@ -101,17 +101,6 @@ export function newGame(seed = 1): World {
   return world;
 }
 
-/** The area the mage is in. Only this area is stepped. */
-export const areaHere = (world: World): Area => areaIn(world, world.mage.area);
-/** An area's state: its actors and props. Every area of AREAS has one. */
-export const stateIn = (world: World, id: string): AreaState => must(world.areas[id], `the state of area ${id}`);
-export const stateHere = (world: World): AreaState => stateIn(world, world.mage.area);
-/** Every actor in the mage's area, the mage included. */
-export const actorsHere = (world: World): Actor[] => [world.mage, ...stateHere(world).actors];
-/** An actor in the mage's area by id. */
-export const findActor = (world: World, id: string): Actor | undefined =>
-  id === world.mage.id ? world.mage : stateHere(world).actors.find(a => a.id === id);
-
 /** Advance the world one step (1 / STEP_HZ seconds). The order below is fixed; each stream fills its own line. */
 export function stepWorld(world: World, intent: Intent): GameEvent[] {
   const events: GameEvent[] = [];
@@ -145,40 +134,6 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   const here = stateHere(world);
   if (here.actors.some(a => !alive(a))) here.actors = here.actors.filter(alive);
   return events;
-}
-
-/**
- * How far in front of the mage the interact key reaches, and how close to that point something must be: a wide
- * circle a little ahead of him, so a thing beside him is in reach too (a touch stick's facing is rough).
- */
-export const REACH = 16, REACH_RADIUS = 26;
-
-/** What the interact key would reach now: the nearest actor, usable prop or garden plot in front of the mage, or null. */
-export function reachTarget(world: World): { target: Target; use: string } | null {
-  const m = world.mage;
-  if (m.state === 'cast') return null;
-  const v = vecOf(m.dir);
-  const px = m.x + v.x * REACH, py = m.y + v.y * REACH;
-  let best: { target: Target; use: string } | null = null, bestD = REACH_RADIUS;
-  for (const a of stateHere(world).actors) {
-    // distance to their feet (as to a prop's blocked ground below), so the one he stands at wins over what is behind them
-    const d = Math.hypot(Math.max(Math.abs(a.x - px) - a.feet.halfW, 0), Math.max(Math.abs(a.y - py) - a.feet.halfD, 0));
-    if (alive(a) && d < bestD) { bestD = d; best = { target: { kind: 'actor', id: a.id }, use: a.kind }; }
-  }
-  for (const p of areaHere(world).props) {
-    if (!p.use) continue;
-    // distance to the ground the prop blocks (or to its base point if it blocks none)
-    const s = p.solid ?? { halfW: 0, up: 0, down: 0 };
-    const dx = Math.max(p.x - s.halfW - px, 0, px - (p.x + s.halfW)), dy = Math.max(p.y - s.up - py, 0, py - (p.y + s.down));
-    const d = Math.hypot(dx, dy);
-    if (d < bestD) { bestD = d; best = { target: { kind: 'prop', id: p.id }, use: p.use }; }
-  }
-  // a garden plot is ground, not a prop: it is reached by its middle
-  for (const plot of plotsIn(world, m.area)) {
-    const c = plotCentre(plot), d = Math.hypot(c.x - px, c.y - py);
-    if (d < bestD) { bestD = d; best = { target: { kind: 'tile', tx: plot.tx, ty: plot.ty }, use: PLOT_USE }; }
-  }
-  return best;
 }
 
 /** Interact was pressed: report what it reached, if anything. */

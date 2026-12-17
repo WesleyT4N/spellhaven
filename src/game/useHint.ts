@@ -2,13 +2,15 @@
 // what a press will do, and the touch screen's main button turns into it (scenes/touch.ts). It reads the same
 // reach the key itself uses (reachTarget, liftable), and only names things that would really happen: a monster
 // in reach, a dead villager, a patch that has been picked or a prop nothing answers give nothing.
-import { areaIn, liftablePiece } from './furniture';
+import { liftablePiece } from './furniture';
+import { areaIn } from './here';
 import { ripe } from './bag';
 import { villagerRow } from './data/villagers';
 import { liftable } from './defense';
 import { PLOT_USE, plotAt, plotUse } from './garden';
 import { BED_USE } from './time';
-import { reachTarget, type World } from './world';
+import type { World } from './world';
+import { reachTarget } from './reach';
 
 export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'orders' | 'lift' | 'sow' | 'harvest' | 'arrange' | 'setdown';
 /** The props that do something when used. A prop marked usable that nothing answers yet (the well) gives no hint. */

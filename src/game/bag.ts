@@ -16,7 +16,8 @@ import type { Intent } from './intent';
 import { spill } from './drops';
 import { rand } from './rng';
 import { gatherBonus } from './upgrades';
-import { stateIn, type World } from './world';
+import type { World } from './world';
+import { stateIn } from './here';
 
 export interface BagState {
   /** Count by item id (data/items.ts). An item with none left has no key. */

@@ -10,7 +10,8 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
 import { DISCOVERY_XP, FIZZLE_MANA, giveHint, runeKnown, runeSlots } from '../src/game/runes';
 import { MANA_REGEN_STEPS } from '../src/game/mage';
-import { actorsHere, newGame, newWorld, stateIn } from '../src/game/world';
+import { newGame, newWorld } from '../src/game/world';
+import { actorsHere, stateIn } from '../src/game/here';
 import { must } from '../src/must';
 
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);

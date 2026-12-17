@@ -15,7 +15,8 @@ import {
   clockText, closesWeek, DAY_END, DAY_SECONDS, DAY_START, dayOfWeek, daysToDefense, isDefenseDay, LATE_WAKE, nearBed, phaseOf,
   nightNumber, STEPS_PER_MINUTE, weekOf,
 } from '../src/game/time';
-import { newWorld, stepWorld, WORLD_VERSION, type World, stateIn } from '../src/game/world';
+import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { stateIn } from '../src/game/here';
 import { skyColour } from '../src/scenes/day';
 import { must } from '../src/must';
 import { obj, parseObj, type Obj } from './helpers/json';

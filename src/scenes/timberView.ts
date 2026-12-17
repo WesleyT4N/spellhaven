@@ -15,7 +15,8 @@ import { treeRow } from '../game/data/trees';
 import type { GameEvent } from '../game/events';
 import { spawnFx, type Fx } from '../game/fx';
 import { cutsIn, cuttable, felled } from '../game/timber';
-import { areaHere, type World } from '../game/world';
+import type { World } from '../game/world';
+import { areaHere } from '../game/here';
 import { must } from '../must';
 
 interface Clip { sheet: string; frames: number; fps: number }

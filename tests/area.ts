@@ -8,7 +8,8 @@ import { hill, TOWER_DOOR } from '../src/game/areas/hill';
 import { DOORS, town } from '../src/game/areas/town';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { eventsOf } from '../src/game/events';
-import { newWorld, stateIn } from '../src/game/world';
+import { newWorld } from '../src/game/world';
+import { stateIn } from '../src/game/here';
 import { play } from '../src/dev/script';
 import { must } from '../src/must';
 

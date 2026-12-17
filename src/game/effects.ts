@@ -5,7 +5,8 @@ import { hurt, mend, vecOf, type Actor, type Team } from './actors';
 import { moveActor } from './area';
 import { MONSTERS, WEAK_DAMAGE } from './data/monsters';
 import type { GameEvent } from './events';
-import { actorsHere, areaHere, findActor, type World } from './world';
+import type { World } from './world';
+import { actorsHere, areaHere, findActor } from './here';
 
 /** What an effect is made of. The four runes plus heal and plain force. Add a tag here before using it. */
 export const TAGS = ['fire', 'water', 'earth', 'wind', 'heal', 'force'] as const;

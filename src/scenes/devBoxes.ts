@@ -7,7 +7,8 @@ import { monsterRow } from '../game/data/monsters';
 import { spellRow } from '../game/data/spells';
 import { lockTarget } from '../game/mage';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../game/spells';
-import { areaHere, stateHere, type World } from '../game/world';
+import type { World } from '../game/world';
+import { areaHere, stateHere } from '../game/here';
 
 type Ctx = CanvasRenderingContext2D;
 

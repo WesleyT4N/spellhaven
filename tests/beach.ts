@@ -15,7 +15,8 @@ import { GATES } from '../src/game/data/waves';
 import { eventsOf } from '../src/game/events';
 import { decalAt, groundLayers, shoreCell, tileCorners, waveLayer, WAVES } from '../src/game/ground';
 import { loadSave, saveText } from '../src/game/save';
-import { newWorld, stateIn } from '../src/game/world';
+import { newWorld } from '../src/game/world';
+import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
 import { obj, parseObj } from './helpers/json';
 

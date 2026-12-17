@@ -16,7 +16,8 @@ import { addFriendship, VILLAGER_SPEED } from '../villagers';
 import { wayToInn } from './field';
 import { raise } from './placing';
 import { DEFENSE, INN_DOOR, isDefenseActor, isNightMonster, MONSTER_FEET, nightReward, TOWN, town, townActors, type Night } from './state';
-import { stateIn, type World } from '../world';
+import type { World } from '../world';
+import { stateIn } from '../here';
 import { must } from '../../must';
 
 /** Take a villager off the map and into the inn. */

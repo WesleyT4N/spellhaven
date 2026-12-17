@@ -35,10 +35,17 @@ const TURNED = /-(e|n|w)$/;
 /** Every entry, by sprite path without ".png". */
 export const shapes = (): Readonly<Record<string, Shape>> => ALL;
 
+// the table never changes once loaded, and the stage asks for the same few dozen sprites many times a frame: each
+// path's answer is worked out once, so a frame makes no strings to look one up
+const found = new Map<string, Shape | undefined>();
+
 /** The entry for a sprite path, or undefined if it has none. */
 export function shapeEntry(path: string): Shape | undefined {
+  if (found.has(path)) return found.get(path);
   const key = path.replace(/\.png$/, '');
-  return ALL[key] ?? ALL[key.replace(/-w$/, '-e')] ?? ALL[key.replace(TURNED, '')];
+  const entry = ALL[key] ?? ALL[key.replace(/-w$/, '-e')] ?? ALL[key.replace(TURNED, '')];
+  found.set(path, entry);
+  return entry;
 }
 
 /** Is the entry this sprite uses written for the way it is turned (its own, or its mirror's), not borrowed from the one facing south? */
@@ -48,7 +55,8 @@ export function ownShape(path: string): boolean {
 }
 
 /** The shape of a sprite on the stage. One with no entry stands as a card. */
-export const shapeOf = (path: string): Shape => shapeEntry(path) ?? { shape: 'card' };
+export const shapeOf = (path: string): Shape => shapeEntry(path) ?? CARD;
+const CARD: Shape = { shape: 'card' };
 
 /** How deep a box-shaped sprite is, as it is turned now. */
 export function depthOf(path: string): number {

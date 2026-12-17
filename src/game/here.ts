@@ -1,0 +1,51 @@
+// Where things are in a World: the area the mage is in and its state, the actors in it, and an area as this World
+// has it (the furniture of his room where the player has put it). Plain readers: nothing here changes a World.
+//
+// They live apart from world.ts so that a system can read the World without importing the module that steps every
+// system: world.ts imports each system's step, and a system that imported world.ts back for these would close a loop.
+import type { Actor } from './actors';
+import { faced, type Area, type Prop } from './area';
+import { areaOf } from './areas';
+import { tower } from './areas/tower';
+import type { Layout, Spot } from './furniture';
+import type { AreaState, World } from './world';
+import { must } from '../must';
+
+/** The area whose furniture can be moved (furniture.ts). */
+export const FURNISHED = tower.id;
+
+/** A prop moved to a spot: its base point there, turned the way the spot says. */
+export const withSpot = (p: Prop, s: Spot): Prop => faced({ ...p, x: s.x, y: s.y }, s.face ?? 's');
+
+const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null && 'x' in v && 'y' in v && Number.isFinite(v.x) && Number.isFinite(v.y);
+
+const laid = new WeakMap<Layout, Area>();
+
+/**
+ * An area as it is in this World: the fixed area, with the furniture where the player has put it. Kept per layout,
+ * which is why a move replaces `world.tower.layout` rather than writing into it.
+ */
+export function areaIn(world: World, id: string): Area {
+  const base = areaOf(id), layout = world.tower.layout;
+  if (id !== FURNISHED || !layout) return base;
+  let area = laid.get(layout);
+  if (!area) {
+    // the piece in the air is not in the room: a change of what is held replaces the layout too, so this is worked out again
+    const up = world.tower.held?.prop;
+    const moved = base.props.some(p => p.movable && (p.id === up || isSpot(layout[p.id])));
+    area = moved ? { ...base, props: base.props.filter(p => p.id !== up).map(p => { const s = layout[p.id]; return p.movable && isSpot(s) ? withSpot(p, s) : p; }) } : base;
+    laid.set(layout, area);
+  }
+  return area;
+}
+
+/** The area the mage is in. Only this area is stepped. */
+export const areaHere = (world: World): Area => areaIn(world, world.mage.area);
+/** An area's state: its actors and props. Every area of AREAS has one. */
+export const stateIn = (world: World, id: string): AreaState => must(world.areas[id], `the state of area ${id}`);
+export const stateHere = (world: World): AreaState => stateIn(world, world.mage.area);
+/** Every actor in the mage's area, the mage included. */
+export const actorsHere = (world: World): Actor[] => [world.mage, ...stateHere(world).actors];
+/** An actor in the mage's area by id. */
+export const findActor = (world: World, id: string): Actor | undefined =>
+  id === world.mage.id ? world.mage : stateHere(world).actors.find(a => a.id === id);

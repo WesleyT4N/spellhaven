@@ -18,7 +18,8 @@ import { liveSteps } from '../game/hitFeel';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { lockTarget } from '../game/mage';
 import { runeKnown, runeSlots } from '../game/runes';
-import { stateIn, stepWorld, type World } from '../game/world';
+import { stepWorld, type World } from '../game/world';
+import { stateIn } from '../game/here';
 import { must } from '../must';
 
 const CELL = 8;
