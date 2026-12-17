@@ -9,6 +9,7 @@ import { beatRow } from '../game/data/story';
 import { objective, wayTo, type Objective } from '../game/story';
 import type { World } from '../game/world';
 import { hintFor, isActionId } from './settings';
+import { NOTE_TALL } from './requestView';
 
 const MARKER = 'ui/story/marker.png', ARROW = 'ui/story/arrow.png';
 /** The arrow sheet: eight 17px frames, east first and then clockwise. */
@@ -33,7 +34,7 @@ export function drawStoryMarks(c: Ctx, world: World): void {
     const at = wayTo(world, spot);
     if (!at) continue;
     // a villager with a request mark over their head already: the story's marker sits above it
-    const lift = spot.villager && villagerMark(world, spot.villager) ? 16 : 0;
+    const lift = spot.villager && villagerMark(world, spot.villager) ? NOTE_TALL : 0;
     sprite(c, MARKER, Math.round(at.x) - 6, Math.round(at.y) - at.up - 13 - lift + bob);
   }
 }

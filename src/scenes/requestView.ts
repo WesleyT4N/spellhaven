@@ -43,6 +43,10 @@ export function drawObstacle(c: Ctx, a: Actor): void {
   c.fillRect(x, y, Math.ceil(24 * a.hp / a.maxHp), 3);
 }
 
+/** The request note's size (assets/ui/kit/marker_request.png): it is drawn centred, standing on the point it marks. */
+export const NOTE_TALL = 26;
+const NOTE_HALF = 9;
+
 /** The marks over heads, in map pixels: a note over a villager who will ask or take something, a heart over one with thanks to give, a note over the board. */
 export function drawRequestMarks(c: Ctx, world: World): void {
   const here = world.mage.area, bob = Math.round(Math.sin(world.step / 14) * 1.5);
@@ -51,10 +55,10 @@ export function drawRequestMarks(c: Ctx, world: World): void {
     const mark = villagerMark(world, row.id), a = mark && villagerActor(world, row);
     if (!a) continue;
     if (mark === 'thanks') icon(c, 'icon_heart', Math.round(a.x) - 4, Math.round(a.y) - 58 + bob);
-    else icon(c, 'marker_request', Math.round(a.x) - 7, Math.round(a.y) - 64 + bob);
+    else icon(c, 'marker_request', Math.round(a.x) - NOTE_HALF, Math.round(a.y) - 48 - NOTE_TALL + bob);
   }
   if (boardRequests(world).some(r => !must(world.requests.byId[r.id], `request ${r.id}`).taken)) {
-    for (const p of areaOf(here).props) if (p.use === 'board') icon(c, 'marker_request', p.x - 7, p.y - p.foot.y - 16 + bob);
+    for (const p of areaOf(here).props) if (p.use === 'board') icon(c, 'marker_request', p.x - NOTE_HALF, p.y - p.foot.y - NOTE_TALL + bob);
   }
 }
 

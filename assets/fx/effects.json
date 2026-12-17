@@ -513,18 +513,18 @@
   },
   "notice-mark": {
    "file": "fx/notice-mark.png",
-   "frameWidth": 16,
-   "frameHeight": 22,
-   "frames": 6,
-   "columns": 6,
-   "fps": 16,
+   "frameWidth": 32,
+   "frameHeight": 32,
+   "frames": 8,
+   "columns": 8,
+   "fps": 12,
    "loop": false,
    "anchor": [
-    8,
-    22
+    16,
+    30
    ],
    "layer": "front",
-   "note": "The \"!\" over a monster that noticed someone. Anchor = just above its head. Drawn by scripts/hitfx.py."
+   "note": "The \"!\" over a monster that noticed someone: pops up squashed, stretches, flashes its burst lines and holds. Anchor = the foot of its dot, just above the head. Built by scripts/markart.py from a PixelLab still."
   },
   "brew-bubbles": {
    "file": "fx/brew-bubbles.png",
