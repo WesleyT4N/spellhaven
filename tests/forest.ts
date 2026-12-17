@@ -119,6 +119,12 @@ assert.ok(forest.props.filter(p => p.plant && p.id !== 'herb-1').every(p => ripe
 assert.deepEqual(eventsOf(play(w, 'tp 9.5 15.2; face n; rune 1; cast; interact; wait 40'), 'gathered'), []);
 assert.deepEqual(eventsOf(play(w, 'tp 9.5 17; face n; interact'), 'gathered'), []);
 assert.equal(eventsOf(play(w, 'tp 9.5 15.2; face n; interact; wait 90'), 'gathered').length, 1);
+// a spot right behind him is picked without turning to it first, and he turns to face it; one a step further is not
+events = play(w, 'tp 14 9; face n; interact; wait 90');
+assert.deepEqual(eventsOf(events, 'gathered').map(e => e.prop), ['herb-3']);
+assert.equal(w.mage.dir, 'south');
+assert.deepEqual(eventsOf(play(w, 'day 2; tp 14 8.4; face n; interact'), 'gathered'), []);
+assert.equal(w.mage.dir, 'north');
 // a redcap
 events = play(w, 'tp 18.5 21.7; face n; interact; wait 90');
 assert.deepEqual(eventsOf(events, 'gathered').map(e => [e.item, e.count]), [['shroom', 1]]);

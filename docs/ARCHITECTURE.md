@@ -1,6 +1,6 @@
 # Spellhaven architecture
 
-How the game is put together, one section per system. Describes `main` at e317ef5 (2026-12-17).
+How the game is put together, one section per system. Describes `main` at 9cb3e50 (2026-12-17).
 
 Keep this file current: when a PR changes the structure described here (a new folder or module, a new system, a changed data flow, draw order, build step or test), update the matching section in the same PR and move the commit and date above. [CLAUDE.md](../CLAUDE.md) spells out which change touches which doc. A readable, mostly diagram version for sharing is the Claude Doc [Spellhaven: Architecture](https://claude.ai/artifact/Rx8xwUH1ZccPYYdoNU7kRB); a change here updates it too.
 
@@ -130,7 +130,7 @@ flowchart LR
 | `src/guards.ts` | Type guards for values that come in from outside the code (JSON, storage, the page): `isRecord`, `isList`, `isStrings`, `oneOf` (one of a `const` list), `keysOf` (an object's keys, typed as its keys) and `elementById` (a page element of a given kind). The lint bans `as`, so this is how the code proves a value's type |
 | `src/game/world.ts` | The `World` type, `newWorld()` (a plain world) and `newGame()` (the one New game starts, with the story on), `stepWorld()` with the step order, interacting, and exits and the crossing that takes the mage through one (`stepExits`, `stepCrossing`, `CROSS_STEPS`) |
 | `src/game/here.ts` | The readers every system uses to look at the World: the area the mage is in as it stands now (`areaHere`, and `areaIn` for any area, with the tower room's moved furniture laid over it), an area's state (`stateIn`, `stateHere`), the actors in his area (`actorsHere`, `findActor`) |
-| `src/game/reach.ts` | What the interact key reaches: `reachTarget`, `REACH` and `REACH_RADIUS` (see [Villagers and talk](#villagers-and-talk)) |
+| `src/game/reach.ts` | What the interact key reaches: `reachTarget` and `reachOf`, `REACH`, `REACH_RADIUS` and `REACH_AROUND` (see [Villagers and talk](#villagers-and-talk)) |
 | `src/game/events.ts`, `intent.ts`, `clock.ts`, `rng.ts` | The event list, the `Intent`, the step rate, seeded random numbers |
 | `src/game/time.ts`, `save.ts` | The clock, the week, going to bed and the change of day; a World to save text and back |
 | `src/game/actors.ts`, `mage.ts` | The shared actor shape with HP; the mage |
@@ -690,7 +690,18 @@ flowchart TD
 
 ![Old Fen in the talk box, with two hearts, and a hurt Isolde walking home](media/talk.png)
 
-What the interact key reaches is worked out by `reachTarget` (`reach.ts`): the nearest actor, usable prop or garden plot to a point `REACH` (16) pixels in front of the mage, within `REACH_RADIUS` (26) of it, measured to an actor's feet, a prop's blocked ground (or its base point if it blocks none) and a plot's middle. The circle is wide enough that something beside him is in reach too, since a touch stick's facing is rough, but not something behind him. The numbers are placeholders.
+What the interact key reaches is worked out by `reachOf` (`reach.ts`; `reachTarget` gives the same without where the thing is): the nearest actor, usable prop or garden plot to a point `REACH` (16) pixels in front of the mage, within `REACH_RADIUS` (26) of it, measured to an actor's feet, a prop's blocked ground (or its base point if it blocks none) and a plot's middle. When nothing is in that circle, the nearest such thing within `REACH_AROUND` (30, about a tile) of the mage himself is reached instead, whichever way he faces, so a herb beside or behind him is picked without turning to it first. Anything in front always wins over anything only around him. When the key reaches something that way, `stepInteract` turns him to face it (`dirToward`) before reporting the `interact` event, so he is seen picking it. The numbers are placeholders.
+
+```mermaid
+flowchart LR
+  press["Interact pressed"] --> front{"Anything within REACH_RADIUS<br/>of the point REACH ahead?"}
+  front -- yes --> near["The nearest one to that point"]
+  front -- no --> around{"Anything within REACH_AROUND<br/>of the mage himself?"}
+  around -- yes --> turn["The nearest one to him;<br/>he turns to face it"]
+  around -- no --> none["Nothing reached"]
+  near --> ev["interact event"]
+  turn --> ev
+```
 
 Talking is a rule, not just a menu. `stepTalk` runs right after `stepInteract`: if the interact key reached a living villager, they turn to face the mage and a `talk` event carries the line. The story comes first: `storyTalk` (`story.ts`) may hand back pages for them to say, and saying them moves the story on. Otherwise the line is their hurt line if injured, a hello the first time, their evening line at home, and otherwise the next of their daytime lines in turn. The lines come from the script (`villager.<id>.hello`, `.day`, `.evening` and `.hurt`, see [The script](#the-script)), and whatever line is said, `stepTalk` puts the town's name in place of `{town}` (`withTown`). The first talk with each villager each day adds `CHAT_POINTS` of friendship. The play scene answers the `talk` event by opening the talk box (see [Scenes, overlays and HUD](#scenes-overlays-and-hud)). Once the villager has been met and is not hurt, `stepTalk` first asks `requestTalk` whether they have something to say about a request of theirs, and that line is said in place of the daytime one.
 
