@@ -1,6 +1,6 @@
 """Draws the garden's art: the soil of a plot, dry and watered, as a sheet of joining cells (Tobin's plots in town
-use it too), each crop's freshly sown mound, and the two seed icons. Copies the young redcaps and Tobin's turnips (PixelLab images kept in
-art-src/garden/) into place. Run: npm run gardenart (Python with Pillow).
+use it too) and the two seed icons. Copies each crop's freshly sown mound, the young redcaps and Tobin's turnips
+(PixelLab images kept in art-src/garden/) into place. Run: npm run gardenart (Python with Pillow).
 
 The game inks the sown mounds' outline; the soil draws its own."""
 import json, os, random
@@ -94,50 +94,10 @@ props = os.path.join(ASSETS, 'props')
 soil(('4e2f1c', '6f4526', '8a5832', 'a06a3c', 'bf8a57'), 12).save(os.path.join(props, 'plot-soil.png'))
 soil(('26160d', '3a2215', '4b2e1d', '5e3a24', '774c31'), 12, drops=True).save(os.path.join(props, 'plot-soil-wet.png'))
 
-# a seed just sown, the first picture of its crop: a wide mound of turned earth (base at y 27, filling most of the
-# plot's width), each crop its own. Herb seeds: pale seeds pressed in and a two-leaf sprout. Redcap spores: red
-# flecks on the soil and fine white threads creeping out of it.
-def mound(colours, marks):
-    """A 32px picture: an earth mound 24 wide and 9 high, lit from the top left, with marks {(x, y): colour}."""
-    dark, rim, mid, base, light = (rgb(c) for c in colours)
-    im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
-    cx, top, foot, half = 15.5, 18, 27, 12.0
-    for y in range(top, foot + 1):
-        t = (y - top + 0.5) / (foot - top + 1)              # 0 at the crown, 1 at the foot
-        w = half * (0.45 + 0.55 * min(1.0, t * 1.6)) ** 0.8
-        for x in range(32):
-            d = (x + 0.5 - cx) / w
-            if abs(d) > 1: continue
-            if y == foot or abs(d) > 0.93: c = dark
-            elif y == foot - 1 or (t > 0.7 and abs(d) > 0.75): c = rim
-            elif d < -0.1 and t < 0.45: c = light
-            elif d > 0.45 or t > 0.65: c = mid
-            else: c = base
-            if c in (base, mid) and _noise(31, x * 64 + y) > 0.72: c = light if c == base else base
-            im.putpixel((x, y), c)
-    for (x, y), c in marks.items(): im.putpixel((x, y), rgb(c))
-    return im
-
-SEED, SEED_SHADE, LEAF, LEAF_DARK = 'f3cfa0', 'c99a68', '6fc45a', '3f8a3a'
-herb_marks = {}
-for x, y in [(7, 22), (11, 20), (20, 21), (24, 23), (13, 25), (18, 24), (9, 25), (22, 25)]:
-    herb_marks[(x, y)] = SEED; herb_marks[(x + 1, y)] = SEED_SHADE
-# the sprout: a stem out of the crown with a leaf to each side
-for y in range(14, 19): herb_marks[(15, y)] = LEAF_DARK
-for x, y in [(12, 14), (13, 13), (13, 14), (14, 14), (14, 15), (17, 12), (18, 12), (16, 13), (17, 13), (16, 14)]:
-    herb_marks[(x, y)] = LEAF
-for x, y in [(12, 15), (13, 15), (18, 13), (17, 14)]: herb_marks[(x, y)] = LEAF_DARK
-mound(('3a2214', '4a2c1a', '6a4430', '7a4e30', '946240'), herb_marks).save(os.path.join(ASSETS, 'plants', 'herb-sown.png'))
-
-RED, RED_DARK, THREAD = 'c8352f', '8a2420', 'efe6d8'
-shroom_marks = {}
-for x, y in [(8, 22), (12, 19), (19, 20), (23, 22), (15, 23), (10, 25), (20, 25), (17, 18)]:
-    shroom_marks[(x, y)] = RED; shroom_marks[(x, y + 1)] = RED_DARK
-# white threads creeping up out of the mound and out along the ground at its sides
-for x, y in [(11, 17), (10, 16), (10, 15), (9, 14), (15, 17), (15, 16), (16, 15), (16, 14), (20, 18), (21, 17),
-             (21, 16), (22, 15), (3, 26), (2, 25), (1, 25), (28, 26), (29, 25), (30, 25), (4, 27), (27, 27)]:
-    shroom_marks[(x, y)] = THREAD
-mound(('3a2214', '4a2c1a', '5e3a26', '6a4430', '84583a'), shroom_marks).save(os.path.join(ASSETS, 'plants', 'shroom-sown.png'))
+# a seed just sown, the first picture of its crop, each crop its own: PixelLab pixflux images in art-src/garden/.
+# Herb seeds: a mound of tilled earth with a two-leaf sprout. Redcap spores: a mound flecked with red spores.
+for crop in ('herb', 'shroom'):
+    Image.open(os.path.join(ROOT, 'art-src', 'garden', crop + '-sown.png')).convert('RGBA').save(os.path.join(ASSETS, 'plants', crop + '-sown.png'))
 Image.open(os.path.join(ROOT, 'art-src', 'garden', 'shroom-young.png')).convert('RGBA').save(os.path.join(ASSETS, 'plants', 'shroom-young.png'))
 # the turnips on Tobin's plots in town, a PixelLab image too
 Image.open(os.path.join(ROOT, 'art-src', 'garden', 'turnips.png')).convert('RGBA').save(os.path.join(ASSETS, 'plants', 'turnips.png'))
