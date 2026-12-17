@@ -54,13 +54,14 @@ import { SleepOverlay } from './overlays/sleep';
 import { StoryCardOverlay } from './overlays/card';
 import { NameTownOverlay } from './overlays/nameTown';
 import { WeekSummaryOverlay } from './overlays/weekSummary';
-import { drawObjectiveText, drawStoryEdge, drawStoryMarks } from './storyView';
+import { drawStoryEdge, drawStoryMarks } from './storyView';
+import { drawQuest, drawQuestText, QuestTracker } from './questView';
 import { devSeam } from './devSeam';
 import { must } from '../must';
 import { saveGame } from './saving';
 import { setScene, type Scene } from './scene';
 import { TitleScene } from './title';
-import { BoardOverlay, RequestLogOverlay } from './overlays/requests';
+import { BoardOverlay, QuestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
 import { drawObstacle, drawObstacleBody, drawRequestMarks, requestTitle, stagedSprite } from './requestView';
 import { talkTag } from './requestText';
@@ -109,7 +110,7 @@ export class PlayScene implements Scene {
     bag: () => new BagOverlay(this.world, this.ask),
     craft: () => new BagOverlay(this.world, this.ask, 'craft'),
     grimoire: () => new GrimoireOverlay(this.world),
-    requests: () => new RequestLogOverlay(this.world),
+    requests: () => new QuestLogOverlay(this.world, id => this.tracks.push(id)),
     board: () => new BoardOverlay(this.world, id => this.takes.push(id)),
     store: () => new StoreOverlay(this.world, this.ask),
     bench: () => new BenchOverlay(this.world, this.ask),
@@ -146,6 +147,10 @@ export class PlayScene implements Scene {
   cut: Cut | null = null;
   /** Requests chosen on the board, waiting to be pressed: one goes into each step's intent (looks to the rules like a key). */
   private takes: string[] = [];
+  /** The same for a quest chosen in the quest log to follow ('' is the story's goal). */
+  private tracks: string[] = [];
+  /** The quest tracker's memory of the quest just done (questView.ts). Looks only. */
+  private quests = new QuestTracker();
   /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
   shuffling: 'forward' | 'strafe' | null = null;
   /** He moved this step while locked onto a foe, and not toward it: the guard-step clip plays in place of the walk. */
@@ -196,8 +201,8 @@ export class PlayScene implements Scene {
     if (this.world.crossing <= 0 && this.menus.keys(controls, canDefend)) return [];
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world);
-    const take = this.takes.shift();
-    const intent = this.takeAct({ ...controls.intent, ...(take ? { take } : {}), ...(this.wantSleep ? { sleep: true } : {}), ...(this.wantRest ? { rest: true } : {}) });
+    const take = this.takes.shift(), track = this.tracks.shift();
+    const intent = this.takeAct({ ...controls.intent, ...(take ? { take } : {}), ...(track !== undefined ? { track } : {}), ...(this.wantSleep ? { sleep: true } : {}), ...(this.wantRest ? { rest: true } : {}) });
     this.wantSleep = this.wantRest = false;
     const events = stepWorld(this.world, intent);
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
@@ -268,6 +273,8 @@ export class PlayScene implements Scene {
     notesFromEvents(this.notes, events);
     if (events.some(e => e.type === 'mage-woke')) this.fx.length = 0;
     toastsFromEvents(this.toasts, events);
+    // the quest tracker's seal on a story goal just done rings like a request done (a request's own event already does)
+    if (this.quests.update(this.world, events) === 'story') this.sound.play('request-done');
     // a new area: nothing playing follows him there, and the circle that closed on him opens again
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.iris = IRIS_OPEN_STEPS; }
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
@@ -372,6 +379,7 @@ export class PlayScene implements Scene {
     if (!this.cut) {
       drawHud(c, world);
       drawClock(c, world);
+      drawQuest(c, world, this.quests);
       drawNightHud(c, world); // I
     }
     this.drawIris(c);
@@ -579,7 +587,7 @@ export class PlayScene implements Scene {
       // the transition's circle covers the HUD, so its words show only inside the circle too
       const iris = this.irisNow();
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
-      drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawObjectiveText(c, this.world); drawFloatHints(c, this.world);
+      drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
       if (iris) c.restore();
     }
     if (this.showDebug) this.drawDebugText(c);

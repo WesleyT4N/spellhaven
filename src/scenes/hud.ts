@@ -10,7 +10,6 @@ import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
 import { runeKnown, runeSlots, spellKnown } from '../game/runes';
 import type { World } from '../game/world';
-import { drawTracker, drawTrackerText } from './requestView';
 import { hintFor, walkHint, RUNE_ACTIONS, slotKeyFree } from './settings';
 import { BAR, BAR_Y, hotbarSlot, QUICK, quickSlot, RUNE_Y, runeSlot } from './layout';
 import { liftablePiece } from '../game/furniture';
@@ -108,8 +107,6 @@ export function drawHud(c: Ctx, world: World): void {
   bar(c, 'icon_heart', 'hp', 17, 16, m.hp / m.maxHp);
   bar(c, 'icon_mana_drop', 'mana', 17, 29, m.mana / m.maxMana);
   drawPurse(c, world); // H: gold, quick slots, brew timer
-  // the requests he has taken, top right
-  drawTracker(c, world);
 
   // the rune bar, bottom middle: one slot per rune key, ringed while it is in the combination; a rune not yet
   // unlocked shows an empty stone. With touch buttons on screen the rune buttons take its place.
@@ -165,7 +162,6 @@ export function drawHudText(c: Ctx, world: World): void {
   // what the combination makes, once he has cast it; a combination he has not tried shows only its runes
   const s = world.spells, spell = spellFor(s.combo), touch = touchActive();
   drawPurseText(c, world); // H
-  drawTrackerText(c, world);
   const staff = holdingStaff(world), act = heldAction(world);
   if (staff && spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${spell.mana} mana)`, comboX(touch), comboY(touch) - 5, { align: 'center', outline: true });
   // the hotbar: how many of each

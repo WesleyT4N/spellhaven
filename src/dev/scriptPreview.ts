@@ -1,5 +1,5 @@
 // The script editor's previews: an entry of the script shown the way the game shows it. This is the game's own
-// screens (the talk box, the story card, the goal line, the request board and log, the grimoire, the naming
+// screens (the talk box, the story card, the quest tracker, the request board and the quest log, the grimoire, the naming
 // screen, the end-of-week page) drawn on a small copy of the game's canvas, over a still picture of the town or
 // the tower, with the words the editor holds right now instead of the ones in script/script.json.
 //
@@ -32,11 +32,11 @@ import { DaySummaryOverlay } from '../scenes/overlays/daySummary';
 import { GrimoireOverlay } from '../scenes/overlays/grimoire';
 import { NameTownOverlay } from '../scenes/overlays/nameTown';
 import type { Overlay } from '../scenes/overlays/overlay';
-import { BoardOverlay, RequestLogOverlay } from '../scenes/overlays/requests';
+import { BoardOverlay, QuestLogOverlay } from '../scenes/overlays/requests';
 import { TalkOverlay } from '../scenes/overlays/talk';
 import { WeekSummaryOverlay } from '../scenes/overlays/weekSummary';
 import { talkTag } from '../scenes/requestText';
-import { drawObjectiveText } from '../scenes/storyView';
+import { drawQuest, drawQuestText } from '../scenes/questView';
 import { drawToasts } from '../scenes/toasts';
 import { storySpeaker } from './scriptCatalogue';
 import { must } from '../must';
@@ -203,7 +203,7 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
         return { overlay };
       }] };
     }
-    return { backdrop: 'town', parts: [() => ({ overlay: new RequestLogOverlay(requestWorld(key, true)) })] };
+    return { backdrop: 'town', parts: [() => ({ overlay: new QuestLogOverlay(requestWorld(key, true)) })] };
   }
 
   if (family === 'spell') {
@@ -225,7 +225,9 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
       if (st) { st.taken = part !== 'ask'; if (part === 'told') st.status = 'done'; }
     }
     const touch = o.touch === true || part === 'touch';
-    return { backdrop: 'town', parts: [() => ({ text: c => drawObjectiveText(c, world, touch) })] };
+    // the goal is the quest tracker's line; how to do it is in the quest log, under the goal
+    if (part === 'hint' || part === 'touch') return { backdrop: 'town', parts: [() => ({ overlay: new QuestLogOverlay(world, undefined, touch) })] };
+    return { backdrop: 'town', parts: [() => ({ text: c => { c.imageSmoothingEnabled = false; drawQuest(c, world); drawQuestText(c, world); } })] };
   }
 
   if (id === 'names.town' || id.startsWith('screen.name.')) {

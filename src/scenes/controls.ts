@@ -48,7 +48,7 @@ export interface Controls {
   grimoire?: boolean;
   /** The mute key was pressed. */
   mute?: boolean;
-  /** The request log key was pressed. */
+  /** The quest log key was pressed. */
   requests?: boolean;
   /** The craft key was pressed: it opens the bag screen on its Craft tab. */
   craft?: boolean;

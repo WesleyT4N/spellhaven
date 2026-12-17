@@ -70,6 +70,9 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 13 to 14: drops land on the ground before they reach the bag. A game saved before it has none lying about; the
   // missing slot is filled in as a new world's.
   13: () => {},
+  // 14 to 15: the quest tracker can follow a chosen request. A game saved before it follows the story's goal; the
+  // missing slot is filled in as a new world's.
+  14: () => {},
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

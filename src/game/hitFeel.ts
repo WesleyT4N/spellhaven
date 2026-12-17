@@ -108,6 +108,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
     h.quick = intent.quick ?? h.quick;
     h.act = intent.act ?? h.act;
     if (intent.take) h.take = intent.take;
+    if (intent.track !== undefined) h.track = intent.track;
     if (intent.hold !== undefined) { h.hold = intent.hold; delete h.cycle; }
     else if (intent.cycle) h.cycle = intent.cycle;
     if (intent.sleep) h.sleep = true;
@@ -123,6 +124,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
   const act = intent.act ?? h.act;
   if (act) live.act = act;
   if (h.take && !live.take) live.take = h.take;
+  if (h.track !== undefined && live.track === undefined) live.track = h.track;
   if (h.clear) live.clear = true;
   if (live.hold === undefined && !live.cycle) { if (h.hold !== undefined) live.hold = h.hold; else if (h.cycle) live.cycle = h.cycle; }
   if (h.sleep) live.sleep = true;

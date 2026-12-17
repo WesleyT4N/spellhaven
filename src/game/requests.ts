@@ -53,8 +53,13 @@ export interface RequestsState {
    * tests and dev scripts get the week's requests and nothing they did not ask for.
    */
   dailyJobs: boolean;
+  /**
+   * The taken request the player chose to follow in the quest tracker instead of the story's goal (see
+   * trackedRequest), or null for the story. It goes back to null when that request ends.
+   */
+  tracked: string | null;
 }
-export const newRequests = (): RequestsState => ({ day: 0, byId: {}, deeds: [], dailyJobs: false });
+export const newRequests = (): RequestsState => ({ day: 0, byId: {}, deeds: [], dailyJobs: false, tracked: null });
 
 /** The prop-state key a stage is kept under (stateIn(world, area).props[prop].stage). */
 const STAGE = 'stage';
@@ -115,6 +120,12 @@ export const openRequests = (world: World): RequestRow[] => ALL_REQUESTS.filter(
 /** Open requests the mage has taken: what the HUD tracks and the log lists first. */
 export const takenRequests = (world: World): RequestRow[] => openRequests(world).filter(r => world.requests.byId[r.id]?.taken);
 /** The notes on the board: board requests that are open, taken or not. */
+/** The request the quest tracker follows instead of the story's goal: the one chosen, while it is taken and open. */
+export function trackedRequest(world: World): RequestRow | null {
+  const id = world.requests.tracked;
+  return id === null ? null : takenRequests(world).find(r => r.id === id) ?? null;
+}
+/** The board's notes: board requests that are open, taken or not. */
 export const boardRequests = (world: World): RequestRow[] => openRequests(world).filter(r => r.source === 'board');
 
 /** What a villager has to say about requests, for the mark over their head: something to ask, to thank for, or to take. */
@@ -172,6 +183,8 @@ function open(world: World, events: GameEvent[], row: RequestRow): void {
 function end(world: World, events: GameEvent[], row: RequestRow, st: RequestState, status: Exclude<RequestStatus, 'open'>, stages = row.after): void {
   st.status = status;
   st.ended = world.time.day;
+  // the quest tracker goes back to the story's goal
+  if (world.requests.tracked === row.id) world.requests.tracked = null;
   setStages(world, row, stages);
   if (row.spawn) {
     const spawned = row.spawn.id, a = stateIn(world, row.area).actors.find(o => o.id === spawned);
@@ -263,6 +276,12 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
   if (intent.take) {
     const row = requestRow(intent.take), st = rs.byId[intent.take];
     if (row && st?.status === 'open') take(world, events, row, st);
+  }
+  // follow a taken request in the quest tracker, or ('' or the one already followed) go back to the story's goal
+  if (intent.track !== undefined) {
+    const st = rs.byId[intent.track];
+    rs.tracked = intent.track !== rs.tracked && st?.taken && st.status === 'open' ? intent.track : null;
+    events.push({ type: 'quest-tracked', request: rs.tracked });
   }
   for (const row of ALL_REQUESTS) {
     const st = rs.byId[row.id];

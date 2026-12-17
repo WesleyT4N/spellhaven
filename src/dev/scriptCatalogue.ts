@@ -74,8 +74,8 @@ export function scriptCatalogue(): ScriptEntry[] {
     if (seen.has(b.id)) continue;
     seen.add(b.id);
     const keys = ['[interact]', '[cast]', '[rune0]', '[rune1]', '[rune2]', '[rune3]', '[craft]', '[bag]', '[requests]', '[grimoire]', '[dodge]', '[lock]'];
-    add({ id: `beat.${b.id}.goal`, section: 'Story', group, label: `Goal "${b.id}"`, note: 'The line at the top of the screen while this is the thing to do.', max: 40, tokens: b.id === 'meet' ? ['{n}', '{of}'] : [] });
-    add({ id: `beat.${b.id}.hint`, section: 'Story', group, label: `Goal "${b.id}": how`, note: 'A smaller line under the goal. Leave it empty for none. A word in square brackets becomes the key for that action.', max: 44, min: 0, tokens: keys });
+    add({ id: `beat.${b.id}.goal`, section: 'Story', group, label: `Goal "${b.id}"`, note: 'The quest tracker\'s line (top right) and the quest log\'s while this is the thing to do.', max: 40, tokens: b.id === 'meet' ? ['{n}', '{of}'] : [] });
+    add({ id: `beat.${b.id}.hint`, section: 'Story', group, label: `Goal "${b.id}": how`, note: 'How to do it, under the goal in the quest log. Leave it empty for none. A word in square brackets becomes the key for that action.', max: 44, min: 0, tokens: keys });
     add({ id: `beat.${b.id}.touch`, section: 'Story', group, label: `Goal "${b.id}": how, on a touch screen`, note: 'Shown instead of the line above on a phone or tablet, where there are buttons and no keys. Leave it empty to reuse the line above when it names no key.', max: 44, min: 0 });
   }
   const lantern = { section: 'Story', group: 'Goals: the arrival', max: 40 };
@@ -97,12 +97,12 @@ export function scriptCatalogue(): ScriptEntry[] {
     const who = nameOf(r.from), how = r.source === 'board' ? 'pinned on the request board' : `asked by talking to ${who}`;
     // a daily job is one of the small ones the villagers post fresh each morning: it has no day of its own
     const section = r.daily ? 'Daily jobs' : 'Requests', group = r.daily ? `${who}: ${r.title}` : `Day ${r.day}: ${r.title}`;
-    add({ id: `request.${r.id}.title`, section, group, label: 'Title', note: 'A few words for the board, the log and the tracker on screen.', max: 24 });
+    add({ id: `request.${r.id}.title`, section, group, label: 'Title', note: 'A few words for the board, the quest log and the quest tracker on screen.', max: 24 });
     add({ id: `request.${r.id}.note`, section, group, label: r.source === 'board' ? 'Note on the board' : 'Entry in the log', note: `${r.daily ? 'A small daily job that may come up on any morning from day 2' : `Opens on day ${r.day}`}, ${how}. ${r.source === 'board' ? 'Written by the villager, so it ends with their name.' : 'Written about the villager.'}`, max: 110 });
     add({ id: `request.${r.id}.ask`, section, group, label: 'Asking', who, note: r.source === 'talk' ? 'What they say to offer it.' : 'What they say if the mage talks to them before taking the note.', max: TALK, tokens: [TOWN] });
     add({ id: `request.${r.id}.remind`, section, group, label: 'Reminder', who, note: 'What they say while it is open and not yet done. A good place for a nudge toward a way to solve it.', max: TALK, tokens: [TOWN] });
     add({ id: `request.${r.id}.thanks`, section, group, label: 'Thanks', who, note: 'What they say once it is done.', max: TALK, tokens: [TOWN] });
-    add({ id: `request.${r.id}.hint`, section, group, label: 'Hint in the log', note: 'A line in the request log that points at the ways to solve it. Leave it empty for none.', max: 110, min: 0 });
+    add({ id: `request.${r.id}.hint`, section, group, label: 'Hint in the log', note: 'A line in the quest log that points at the ways to solve it. Leave it empty for none.', max: 110, min: 0 });
     if (r.spoil) add({ id: `request.${r.id}.spoiled`, section, group, label: 'When the mage ruins it', who, note: `What they say when a ${r.spoil.tag} spell spoils the request.`, max: TALK, tokens: [TOWN] });
   }
 

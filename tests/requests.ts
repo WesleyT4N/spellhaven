@@ -12,7 +12,7 @@ import { VILLAGERS } from '../src/game/data/villagers';
 import { TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import {
-  boardRequests, handIn, lastDay, leaves, noteDeed, openRequests, propStage, requestProgress, takenRequests, villagerMark,
+  boardRequests, handIn, lastDay, leaves, noteDeed, openRequests, propStage, requestProgress, takenRequests, trackedRequest, villagerMark,
 } from '../src/game/requests';
 import { hearts, HEART_POINTS } from '../src/game/villagers';
 import { loadSave, saveText } from '../src/game/save';
@@ -458,6 +458,33 @@ const openDailies = (w: World): string[] => openRequests(w).filter(r => r.daily)
   };
   assert.equal(must(loadSave(before(newGame(2))), 'loadSave(before(newGame(2)))').requests.dailyJobs, true);
   assert.equal(must(loadSave(before(newWorld(2))), 'loadSave(before(newWorld(2)))').requests.dailyJobs, false);
+}
+
+// --- following a request in the quest tracker -----------------------------------------------------------------
+{
+  const w = worldOn(2, 'take maren-hearth');
+  assert.equal(trackedRequest(w), null, 'taking a request does not follow it');
+  play(w, 'track fen-wards');
+  assert.equal(w.requests.tracked, null, 'a request not taken cannot be followed');
+  const on = play(w, 'track maren-hearth');
+  assert.equal(trackedRequest(w)?.id, 'maren-hearth');
+  assert.deepEqual(eventsOf(on, 'quest-tracked').map(e => e.request), ['maren-hearth']);
+  play(w, 'track maren-hearth');
+  assert.equal(w.requests.tracked, null, 'choosing the one followed goes back to the story');
+  play(w, 'track maren-hearth; track');
+  assert.equal(w.requests.tracked, null, 'no request is the story');
+  // the choice is saved, and goes back to the story when the request ends
+  play(w, 'track maren-hearth');
+  assert.equal(must(loadSave(saveText(w)), 'loadSave(saveText(w))').requests.tracked, 'maren-hearth');
+  play(w, 'day 3; wait 1');
+  assert.equal(w.requests.tracked, null, 'a request that ran out is no longer followed');
+  assert.equal(trackedRequest(w), null);
+}
+{
+  // a save from before the quest tracker follows the story's goal
+  const save = parseObj(saveText(worldOn(2)));
+  save.version = obj(save, 'world').version = 14; delete obj(save, 'world.requests').tracked;
+  assert.equal(must(loadSave(JSON.stringify(save)), 'loadSave(old save)').requests.tracked, null);
 }
 
 console.log('requests: ok');

@@ -1,14 +1,18 @@
-// The two request screens. The request board (opened by using the board in the square) shows the notes pinned to
-// it, and choosing one takes the request. The request log (the R key) lists what the mage has taken, with the hint
-// and how far along each is, and what has ended. Both work by key and by tap. Neither changes the World: taking a
-// note is handed back to the play scene, which presses it as part of the next step's intent.
-import { H, view, type Ctx } from '../../engine/gfx';
+// The request board and the quest log. The board (opened by using the board in the square) shows the notes pinned
+// to it, and choosing one takes the request. The quest log (the R key) lists the story's goal with how to do it,
+// the requests the mage has taken with their hints and how far along each is, and what has ended; choosing a quest
+// follows it in the quest tracker (questView.ts). Both work by key and by tap. Neither changes the World: taking a
+// note or following a quest is handed back to the play scene, which presses it as part of the next step's intent.
+import { H, sprite, view, type Ctx } from '../../engine/gfx';
 import { ITEMS } from '../../game/data/items';
 import { ALL_REQUESTS, type RequestRow } from '../../game/data/requests';
 import { villagerRow } from '../../game/data/villagers';
 import type { Reward } from '../../game/progress';
 import { boardRequests, lastDay, requestProgress, takenRequests } from '../../game/requests';
+import { objective } from '../../game/story';
 import type { World } from '../../game/world';
+import { currentQuest } from '../questView';
+import { objectiveText } from '../storyView';
 import type { UiInput } from '../controls';
 import { closeHint, dim, keysOnly, listMove, tappedOutside } from '../menu';
 import { icon, inRect, label, panel, type Rect } from '../ui';
@@ -116,39 +120,69 @@ export class BoardOverlay implements Overlay {
   }
 }
 
-// --- the log --------------------------------------------------------------------------------------------------
+// --- the quest log --------------------------------------------------------------------------------------------
 
 const LIST_W = 150, ROW_H = 18, LOG_H = 236;
 const ENDED: Record<string, string> = { done: 'Done', failed: 'Spoiled', expired: 'Ran out', closed: 'Closed' };
+const MARKER = 'ui/story/marker.png';
+
+/** A line of the quest log: the story's goal, or a request. */
+export type LogEntry = { kind: 'story'; goal: string; hint?: string } | { kind: 'request'; row: RequestRow };
 
 /**
- * What the log lists: the requests the mage has taken, then the ones that have ended, newest first. A daily job
- * he never took is not listed: it came off the board without a word.
+ * What the log lists: the story's goal, the requests the mage has taken, then the requests that have ended, newest
+ * first. A daily job he never took is not listed: it came off the board without a word.
  */
-export function logEntries(world: World): RequestRow[] {
+export function logEntries(world: World, touch?: boolean): LogEntry[] {
   const ended = ALL_REQUESTS.filter(r => { const st = world.requests.byId[r.id]; return st && st.status !== 'open' && (!r.daily || st.taken); })
     .sort((a, b) => must(world.requests.byId[b.id], `request ${b.id}`).ended - must(world.requests.byId[a.id], `request ${a.id}`).ended);
-  return [...takenRequests(world), ...ended];
+  const o = objective(world), story: LogEntry[] = [];
+  if (o) { const t = objectiveText(o, touch); story.push(t.hint ? { kind: 'story', goal: t.goal, hint: t.hint } : { kind: 'story', goal: t.goal }); }
+  return [...story, ...[...takenRequests(world), ...ended].map((row): LogEntry => ({ kind: 'request', row }))];
 }
 
-export class RequestLogOverlay implements Overlay {
+/**
+ * The quest log (the requests key): every quest, and the one the quest tracker follows. Choosing a quest that is
+ * still open follows it instead (choosing the one followed goes back to the story's goal). Like the board, the
+ * choice is handed back to the play scene for the next step, and the log keeps its own copy until then.
+ */
+export class QuestLogOverlay implements Overlay {
   selected = 0;
+  /** The request followed, as the World will have it once it hears of this log's choices. */
+  private tracked: string | null;
 
-  constructor(private world: World) {}
+  /** `touch` picks the form of the story's how-to line; left out, it follows the screen (the script editor's preview sets it). */
+  constructor(private world: World, private onTrack: (id: string) => void = () => undefined, private touch?: boolean) { this.tracked = world.requests.tracked; }
 
   private box(): Rect { const w = Math.min(480, view.w - 24); return { x: Math.round((view.w - w) / 2), y: Math.round((H - LOG_H) / 2) - 6, w, h: LOG_H }; }
   private listBox(): Rect { const b = this.box(); return { x: b.x + PAD, y: b.y + HEAD, w: LIST_W, h: b.h - HEAD - PAD }; }
   private sideBox(): Rect { const b = this.box(), l = this.listBox(); return { x: l.x + l.w + 6, y: l.y, w: b.w - PAD * 2 - l.w - 6, h: l.h }; }
   private rowBox(i: number): Rect { const l = this.listBox(); return { x: l.x + 4, y: l.y + 6 + i * ROW_H, w: l.w - 8, h: ROW_H }; }
 
+  /** The key of the quest the tracker shows, as questView.ts names it. */
+  private followed(): string | undefined { return currentQuest(this.world, this.tracked)?.key; }
+  private keyOf(e: LogEntry): string { return e.kind === 'story' ? `story:${objective(this.world)?.beat ?? ''}` : `request:${e.row.id}`; }
+  private open(e: LogEntry): boolean { return e.kind === 'story' || this.world.requests.byId[e.row.id]?.status === 'open'; }
+
+  private follow(i: number): void {
+    const e = logEntries(this.world, this.touch)[i];
+    if (!e || !this.open(e)) return;
+    const id = e.kind === 'story' ? '' : e.row.id;
+    // the same rule as the World's (requests.ts): the one already followed, or the story, goes back to the story
+    this.tracked = id && id !== this.tracked ? id : null;
+    this.onTrack(id);
+  }
+
   update(ui: UiInput): 'close' | void {
     if (ui.cancel) return 'close';
-    const n = logEntries(this.world).length;
+    const n = logEntries(this.world, this.touch).length;
     this.selected = listMove(ui, this.selected, n);
+    if (ui.confirm) this.follow(this.selected);
     if (tappedOutside(ui, this.box())) return 'close';
     if (ui.tap) {
       const tap = ui.tap;
-      for (let i = 0; i < n; i++) if (inRect(tap, this.rowBox(i))) this.selected = i;
+      // a tap picks a quest; a tap on the picked quest follows it
+      for (let i = 0; i < n; i++) if (inRect(tap, this.rowBox(i))) { if (i === this.selected) this.follow(i); else this.selected = i; }
     }
   }
 
@@ -157,34 +191,53 @@ export class RequestLogOverlay implements Overlay {
     panel(c, 'panel_wood', this.box());
     panel(c, 'panel_parchment_flat', this.listBox());
     panel(c, 'panel_parchment_flat', this.sideBox());
-    const entries = logEntries(this.world);
+    const entries = logEntries(this.world, this.touch), followed = this.followed();
     if (entries[this.selected]) {
       const r = this.rowBox(this.selected);
       panel(c, 'select_ring_30', { x: r.x - 1, y: r.y, w: r.w + 2, h: r.h });
     }
-    entries.forEach((row, i) => {
-      const r = this.rowBox(i), status = must(this.world.requests.byId[row.id], `request ${row.id}`).status;
+    entries.forEach((e, i) => {
+      const r = this.rowBox(i);
+      // the gold marker is the quest on show in the tracker
+      if (this.keyOf(e) === followed) { sprite(c, MARKER, r.x + 1, r.y + 3); return; }
+      if (e.kind === 'story') { c.globalAlpha = 0.45; sprite(c, MARKER, r.x + 1, r.y + 3); c.globalAlpha = 1; return; }
+      const status = must(this.world.requests.byId[e.row.id], `request ${e.row.id}`).status;
       icon(c, status === 'open' ? 'icon_pin' : status === 'done' ? 'icon_seal' : 'icon_heart_empty', r.x + 4, r.y + (status === 'open' ? 6 : 4));
     });
   }
 
   drawText(c: Ctx): void {
-    const b = this.box(), side = this.sideBox(), world = this.world, entries = logEntries(world);
-    label(c, 'Requests', b.x + PAD + 2, b.y + 23, { size: 24, color: 'cream', outline: true });
-    label(c, closeHint('requests'), b.x + b.w - PAD - 2, b.y + 21, { align: 'right', color: 'cream', outline: true });
-    entries.forEach((row, i) => {
-      const r = this.rowBox(i), open = must(world.requests.byId[row.id], `request ${row.id}`).status === 'open';
-      label(c, row.title, r.x + 17, r.y + 13, { color: open ? 'text' : 'text_muted' });
-    });
+    const b = this.box(), side = this.sideBox(), world = this.world, entries = logEntries(world, this.touch);
+    const chosen = entries[this.selected], on = chosen !== undefined && this.keyOf(chosen) === this.followed();
+    // the gold marker in the list already says which quest is followed, so only the key to follow another is written
+    const follow = chosen && this.open(chosen) && !on ? keysOnly(`${hintFor('interact')}: follow     `) : '';
+    label(c, 'Quests', b.x + PAD + 2, b.y + 23, { size: 24, color: 'cream', outline: true });
+    label(c, follow + closeHint('requests'), b.x + b.w - PAD - 2, b.y + 21, { align: 'right', color: 'cream', outline: true });
     c.font = FONT;
     const measure = (s: string): number => c.measureText(s).width;
-    const row = entries[this.selected];
-    if (!row) {
+    entries.forEach((e, i) => {
+      const r = this.rowBox(i);
+      const text = e.kind === 'story' ? e.goal : e.row.title;
+      label(c, fit(c, text, r.w - 20), r.x + 17, r.y + 13, { color: this.open(e) ? 'text' : 'text_muted' });
+    });
+    c.font = FONT;
+    if (!chosen) {
       wrapText(measure, 'Nothing yet. Talk to people in town, and read the board by the well.', side.w - 20)
         .forEach((line, i) => label(c, line, side.x + 10, side.y + 24 + i * LINE_H, { color: 'text_muted' }));
       return;
     }
-    const st = must(world.requests.byId[row.id], `request ${row.id}`), open = st.status === 'open';
+    if (chosen.kind === 'story') {
+      let y = side.y + 24;
+      c.font = '20px "Jersey 10", monospace';
+      for (const line of wrapText(s => c.measureText(s).width, chosen.goal, side.w - 20)) { label(c, line, side.x + 10, y, { size: 20 }); y += 17; }
+      if (chosen.hint) {
+        y += 6;
+        c.font = FONT;
+        for (const line of wrapText(measure, chosen.hint, side.w - 20)) { label(c, line, side.x + 10, y, { color: 'text_muted' }); y += LINE_H; }
+      }
+      return;
+    }
+    const row = chosen.row, st = must(world.requests.byId[row.id], `request ${row.id}`), open = st.status === 'open';
     label(c, row.title, side.x + 10, side.y + 26, { size: 24 });
     label(c, `For ${nameOf(row.from)}  ·  ${open ? daysLeftText(world, row) : ENDED[st.status]}`, side.x + 10, side.y + 42, { color: 'text_muted' });
     let y = side.y + 62;
@@ -199,4 +252,13 @@ export class RequestLogOverlay implements Overlay {
     if (open) label(c, `Progress ${p.done} of ${p.of}`, side.x + 10, side.y + side.h - 26);
     label(c, `Reward: ${rewardText(row.reward)}`, side.x + 10, side.y + side.h - 11, { color: 'text_muted' });
   }
+}
+
+/** A line cut short with an ellipsis to fit a width, in the font set on `c`. */
+function fit(c: Ctx, text: string, w: number): string {
+  c.font = FONT;
+  if (c.measureText(text).width <= w) return text;
+  let t = text;
+  while (t.length > 1 && c.measureText(`${t}…`).width > w) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
 }
