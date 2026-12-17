@@ -5,7 +5,7 @@ usage: python3 scripts/hitfx.py        (needs Pillow)
 
 These are the small effects a fight needs: impact sparks (one per element, plus a tick for light hits), the
 ground ring under a big hit, the puff when a monster dies, the warning rings under a wind-up, the Capling's glob
-and its shadow, and the "!" over a monster that has noticed someone. They follow Spell VS Steel's effect rules
+and its shadow. (The "!" over a monster that notices someone is built by markart.py.) They follow Spell VS Steel's effect rules
 (docs/FX.md there): frame 0 of an impact is the hit frame, the brightest and biggest; solid pixels come from one
 palette (Inkwell here); and every shape gets a 1px black outline like the characters.
 
@@ -232,17 +232,6 @@ def shadow() -> list:
     return [f.render(['#000000'], outline=False, alpha=90)]
 
 
-def notice() -> list:
-    """The "!" over a monster that has seen someone, 16x22, six frames: it pops up and settles."""
-    out = []
-    for dy, tall in [(6, 6), (1, 11), (-1, 12), (1, 10), (0, 11), (0, 11)]:
-        f = Frame(16, 22)
-        top = 14 - tall + dy
-        f.d.rectangle((7, top, 9, top + tall - 4), fill=3)
-        f.d.rectangle((7, top + tall - 2, 9, top + tall), fill=3)
-        f.d.point((9, top + tall - 4), fill=2)
-        out.append(f.render(RAMPS['gold']))
-    return out
 
 
 def entry(file: str, frames: list, columns: int, fps: int, loop: bool, anchor: list, layer: str, note: str) -> dict:
@@ -266,7 +255,6 @@ def main() -> None:
                                     'Warning on the ground where a glob will land (radius 18). Anchor = its centre. Drawn by scripts/hitfx.py.')
     made['spore-shot'] = entry('spore-shot.png', spore(), 4, 12, True, [8, 8], 'front', "The Capling's glob in the air. Anchor = its centre. Drawn by scripts/hitfx.py.")
     made['spore-shadow'] = entry('spore-shadow.png', shadow(), 1, 1, True, [6, 3], 'behind', "The glob's shadow on the ground. Drawn by scripts/hitfx.py.")
-    made['notice-mark'] = entry('notice-mark.png', notice(), 6, 16, False, [8, 22], 'front', 'The "!" over a monster that noticed someone. Anchor = just above its head. Drawn by scripts/hitfx.py.')
 
     path = OUT / 'effects.json'
     data = json.loads(path.read_text())

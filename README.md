@@ -50,6 +50,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run carry` | Rebuild the mage's carry and levitate sprites from `art-src/mage/` (needs Python with Pillow) |
 | `npm run menubuttons` | Rebuild the small menu buttons of the keyboard HUD from the touch buttons (needs Python with Pillow) |
 | `npm run storyart` | Redraw the story's marker and edge arrow (needs Python with Pillow) |
+| `npm run markart` | Rebuild the two "!" marks (a monster noticing, a villager's request) from `art-src/marks/` (needs Python with Pillow) |
 | `npm run beachart` | Rebuild the beach's props, gathering spots, the seashell's icon and the Shell Crab's strips from `art-src/beach/`, and draw the glint of a hit on its shell (needs Python with Pillow) |
 | `npm run defenseart` | Rebuild the defenses' sprites, effect sheets and icons from `art-src/defenses/` (needs Python with Pillow) |
 | `npm run gardenart` | Redraw the garden's soil sheets and the two seed icons, and copy the sown mounds, the young redcaps and the turnips from `art-src/garden/` (needs Python with Pillow) |

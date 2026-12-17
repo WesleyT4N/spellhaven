@@ -40,6 +40,7 @@
     "defenseart": "python3 scripts/defenseart.py",
     "carry": "python3 scripts/carry.py",
     "storyart": "python3 scripts/storyart.py",
+    "markart": "python3 scripts/markart.py",
     "beachart": "python3 scripts/beachart.py",
     "gardenart": "python3 scripts/gardenart.py",
     "treeart": "python3 scripts/treeart.py",
