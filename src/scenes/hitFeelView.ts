@@ -114,6 +114,9 @@ export class HitFeelView {
     return !!s && s.flash > 0 && (s.t < 5 || Math.floor(s.t / 3) % 2 === 0);
   }
 
+  /** Whether `actor` would draw it just as it is: not recoiling from a blow, not white from one. */
+  still(id: string): boolean { const s = this.struck.get(id); return !this.white(id) && !(s && (Math.round(s.rx) || Math.round(s.ry))); }
+
   /**
    * Draw an actor through `draw`, shifted by its recoil, and white if it was just struck. `glow` (0 to 1) lays a
    * steady red over it instead, as strong as asked: a monster's wind-up builds it up. `draw` must draw with the
