@@ -25,7 +25,7 @@ export const NOTE_STEPS = 60, NOTE_RISE = 18;
 /** A piece caught while a note for its item is younger than this adds to that note instead of starting another. */
 export const NOTE_MERGE = 40;
 /** How far over the mage's feet a pickup note starts, and how much higher each note of another item caught meanwhile starts, so they stack instead of overlapping. */
-const OVER_HEAD = 65, NOTE_LINE = 26;
+const OVER_HEAD = 56, NOTE_LINE = 26;
 
 /** Start the notes a step's events call for. */
 export function notesFromEvents(list: Note[], events: readonly GameEvent[]): void {

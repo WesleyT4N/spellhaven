@@ -14,7 +14,7 @@ const STAFF_X = 13;
 
 /** Start the effects a step's events call for. */
 /** How far above his feet the mage's mouth and the top of his hat are. */
-const MOUTH_H = 34, HEAD_H = 49;
+const MOUTH_H = 24, HEAD_H = 40;
 
 export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
   for (const e of events) {
