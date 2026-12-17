@@ -85,11 +85,12 @@ function strips(json: string, clips: string[], rows: number): void {
 }
 for (const m of MONSTERS) strips(`monsters/${m.id}/${m.id}.json`, ACTIONS, 1);
 assert.equal(new Set(MONSTERS.flatMap(m => ACTIONS.map(a => `monsters/${m.id}/${a}.png`))).size, MONSTERS.length * ACTIONS.length);
-strips('characters/mage/mage.json', ['walk', 'carryWalk', 'levitateWalk', 'cast', 'channel', 'castWalk', 'castStrafe', 'guardStep', 'dodge', 'knockout'], 8);
+strips('characters/mage/mage.json', ['walk', 'carryWalk', 'levitateWalk', 'cast', 'channel', 'castWalk', 'castStrafe', 'guardStep', 'dodge', 'knockout', 'consume'], 8);
 // a PNG's width and height are in its header
 const pngSize = (path: string): number[] => { const b = readFileSync(new URL(`../assets/${path}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
-assert.deepEqual(pngSize('characters/mage/carry-idle.png'), [8 * 48, 48], 'the carry pose has a frame per direction');
-assert.deepEqual(pngSize('characters/mage/levitate-idle.png'), [8 * 48, 48], 'the levitate pose has a frame per direction');
+assert.deepEqual(pngSize('characters/mage/idle.png'), [8 * 52, 52], 'he stands in a frame per direction');
+assert.deepEqual(pngSize('characters/mage/carry-idle.png'), [8 * 52, 52], 'the carry pose has a frame per direction');
+assert.deepEqual(pngSize('characters/mage/levitate-idle.png'), [8 * 52, 52], 'the levitate pose has a frame per direction');
 for (const v of VILLAGERS) {
   // 8 facings of 48px in a row, and 8 rows of 6 walk frames in 64px cells (assets/villagers/villagers.json)
   assert.deepEqual(pngSize(`${v.sprite}/idle.png`), [8 * 48, 48], `${v.id}: idle sheet`);
