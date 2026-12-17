@@ -19,6 +19,7 @@ import { mainButtonUse, USE_NAME } from '../src/scenes/touch';
 import { benchSprite } from '../src/scenes/towerView';
 import { readFileSync } from 'node:fs';
 import { must } from '../src/must';
+import { tries } from './helpers/depth';
 import { obj, parseObj } from './helpers/json';
 
 const pngSize = (path: string): number[] => { const b = readFileSync(new URL(`../assets/${path}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
@@ -152,13 +153,14 @@ export function assertRoom(w: World): void {
   const rnd = (max: number): number => { n = (n * 1103515245 + 12345) & 0x7fffffff; return n % max; };
   const ids = furniture(w).map(p => p.id);
   let moved = 0, shut = 0;
-  for (let i = 0; i < 600; i++) {
+  const moves = tries(600);
+  for (let i = 0; i < moves; i++) {
     const ev = play(w, `move ${ids[rnd(ids.length)]} ${ROOM.x0 + rnd(ROOM.x1 - ROOM.x0)} ${ROOM.y0 + rnd(ROOM.y1 - ROOM.y0)}`);
     moved += eventsOf(ev, 'furniture-moved').length;
     shut += refusals(ev).filter(r => r === 'move:way').length;
     assertRoom(w);
   }
-  assert.ok(moved > 100 && shut > 0, `${moved} moves landed and ${shut} were refused for shutting something off`);
+  assert.ok(moved > moves / 6 && shut > 0, `${moved} moves landed and ${shut} were refused for shutting something off`);
 }
 
 // ---- lifting: interact lifts a piece that does nothing else, the aim-lock key lifts any piece; the bed and the bench keep their own use

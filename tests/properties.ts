@@ -61,11 +61,11 @@ import { actorsHere, areaHere, stateHere, stateIn } from '../src/game/here';
 import { REACH } from '../src/game/reach';
 import { useHint } from '../src/game/useHint';
 import { must } from '../src/must';
+import { RUNS } from './helpers/depth';
 import { jsonCopy } from './helpers/json';
 import { dropsIn, PIECE_FEET, PULL, SETTLE, spill } from '../src/game/drops';
 import { keysOf } from '../src/guards';
 
-const RUNS = Number(process.env.FC_RUNS ?? 150);
 /** `PROPS_PART=2/4` checks only every fourth property, from the third on: tests/run.ts splits this file over the cores that way. */
 const partMatch = /^(\d+)\/(\d+)$/.exec(process.env.PROPS_PART ?? '');
 const PART = Number(partMatch?.[1] ?? 0), PARTS = Number(partMatch?.[2] ?? 1);

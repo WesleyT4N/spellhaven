@@ -1,5 +1,8 @@
 # Runs on every PR and on every push to main. Three kinds of job run side by side, so the wait is the longest one
-# rather than all of them in a row: the checks and builds, the Node tests, and one job per browser test.
+# rather than all of them in a row: the checks and builds, the Node tests, and one job per browser test (the game's
+# own test in four parts). A pull request gets a lighter pass: the random tests play a fifth as many games
+# (TEST_DEPTH=quick, tests/helpers/depth.ts) and only the player build is made. A push to main, and a run by hand
+# (Actions > CI > Run workflow, on any branch), runs everything at full depth.
 name: CI
 
 on:
@@ -9,10 +12,14 @@ on:
   push:
     branches: [main]
     paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  TEST_DEPTH: ${{ github.event_name == 'pull_request' && 'quick' || 'full' }}
 
 jobs:
   checks:
@@ -33,9 +40,13 @@ jobs:
       # the dev build and the script editor page are built by the browser jobs, which test them
       - name: Player build
         run: npm run build:prod
+      # the apps' builds differ from the player build only in how vite.config.ts packs it, so a PR leaves them to
+      # main (and release.yml builds the apps on a PR that changes their files)
       - name: Native build (Windows and Android apps)
+        if: github.event_name != 'pull_request'
         run: npm run build:native
       - name: One-file build (the release's web page)
+        if: github.event_name != 'pull_request'
         run: npm run build:onefile
 
   rules:
@@ -53,15 +64,26 @@ jobs:
         run: npm test
 
   browser:
-    name: Browser test (${{ matrix.test }})
+    name: Browser test (${{ matrix.test }}${{ matrix.part && format(' {0}', matrix.part) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       # one failing test does not stop the others, so a run shows every browser test that fails
       fail-fast: false
       matrix:
+        # tests/e2e.ts is by far the longest, so its parts (E2E_PART) run as jobs of their own
         include:
           - test: e2e
+            part: scripted
+            build: build
+          - test: e2e
+            part: keys
+            build: build
+          - test: e2e
+            part: touch
+            build: build
+          - test: e2e
+            part: title
             build: build
           - test: labBrowser
             build: build
@@ -84,8 +106,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-shell
-      # only the headless shell: the tests never open a browser window
+      # only the headless shell: the tests never open a browser window. The runner image already has the libraries
+      # it needs (it ships Google Chrome), so no --with-deps and its apt-get install
       - name: Install the browser
-        run: npx playwright install --with-deps --only-shell chromium
+        run: npx playwright install --only-shell chromium
       - name: The page in a headless browser
+        env:
+          E2E_PART: ${{ matrix.part }}
         run: npx tsx tests/${{ matrix.test }}.ts
