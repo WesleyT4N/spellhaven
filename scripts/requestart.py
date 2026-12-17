@@ -1,7 +1,7 @@
 """Builds the art the villager requests use (npm run requestart).
 
-The props in art-src/requests/ are PixelLab images. A request changes how some of them look (a lantern is lit, a
-plot is watered), and each of those other looks is made here from the same image, so the two line up to the
+The props in art-src/requests/ are PixelLab images. A request changes how some of them look (cabbages crawl with
+beetles, the washing is wet), and each of those other looks is made here from the same image, so the two line up to the
 pixel. The five small item icons are drawn here from pixel maps, in the style of the UI kit's other icons.
 
 Writes into assets/props/, assets/plants/ and assets/ui/kit/. Run it again after changing a source image.
@@ -45,19 +45,6 @@ def dots(im, colour, points):
 
 
 INK = '#0a0505'
-
-
-def plot():
-    dry = load('plot')
-    # dry: the seedling droops to a dull olive
-    recolour(dry, {'#6fc45a': '#4c7e42', '#4c7e42': '#6a3d1f'}).save(PROPS / 'plot-dry.png')
-    wet = recolour(dry, {'#efbe8f': '#7a4227', '#a8642f': '#4e2620', '#dd9a55': '#6a3d1f', '#764128': '#442321', '#7a4227': '#442321'})
-    # a few drops shining on the soil
-    soil = [(x, y) for y in range(wet.height) for x in range(wet.width) if wet.getpixel((x, y)) == rgb('#7a4227')]
-    for i, (x, y) in enumerate(soil):
-        if i % 11 == 5:
-            wet.putpixel((x, y), rgb('#5ab6e8'))
-    wet.save(PROPS / 'plot-wet.png')
 
 
 def cabbages():
@@ -217,5 +204,5 @@ def menu_button():
 
 
 if __name__ == '__main__':
-    plot(); cabbages(); washing(); trough(); copies(); icons(); menu_button()
+    cabbages(); washing(); trough(); copies(); icons(); menu_button()
     print('request art written')

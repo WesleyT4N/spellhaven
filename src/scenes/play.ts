@@ -72,7 +72,7 @@ import { drawFx, fxFromEvents } from './worldFx';
 import { hdFor, HdView, nightOf } from './hdView';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
-import { shapeOf } from './shapes';
+import { inGround, shapeOf } from './shapes';
 import { WINDOWS } from '../game/areas/tower';
 
 /** How many steps the screen takes to come up from black after a rest. */
@@ -424,7 +424,7 @@ export class PlayScene implements Scene {
     const r = v.covered;
     v.lit(g => {
       this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, world.step);
-      drawPlots(g, world, world.mage.area);
+      drawPlots(g, world, world.mage.area, this.groundHere());
       drawDefensesGround(g, world);
       drawRemains(g, this.remains);
       drawFloatFloor(g, world); // the room's grid and the square a floating piece of furniture would take
@@ -437,6 +437,7 @@ export class PlayScene implements Scene {
     const stills = this.stills, moving: Prop[] = [];
     stills.length = 0;
     for (const p of [...this.propsHere(), ...cropProps(world, world.mage.area)]) {
+      if (inGround(this.propSprite(p))) continue; // painted with the ground, above
       if (p.id === held || this.timber.pose(world, world.mage.area, p)) { moving.push(p); continue; }
       v.still(p.id, this.propSprite(p), p.x, p.y);
       stills.push(p);
@@ -588,8 +589,11 @@ export class PlayScene implements Scene {
   drawAreaMap(c: Ctx): void {
     const area = areaHere(this.world);
     this.drawGround(c, { x: 0, y: 0 }, areaW(area), areaH(area));
-    drawPlots(c, this.world, area.id);
-    for (const p of [...area.props, ...cropProps(this.world, area.id)].sort((a, b) => a.y - b.y)) { this.drawProp(c, p); drawOnProp(c, this.world, p, area.id); }
+    drawPlots(c, this.world, area.id, this.groundHere());
+    for (const p of [...area.props, ...cropProps(this.world, area.id)].sort((a, b) => a.y - b.y)) {
+      if (inGround(this.propSprite(p))) continue;
+      this.drawProp(c, p); drawOnProp(c, this.world, p, area.id);
+    }
   }
 
   /** The ground under a w by h window whose top-left corner is at `cam`, from the picture kept of the area's ground (groundView.ts). */
@@ -604,6 +608,13 @@ export class PlayScene implements Scene {
   }
 
   /** A gathering spot shows its plant, or what is left while it grows back; a crop (gardenView.ts) comes with its own. Anything else has one sprite. */
+  /** The props here painted into the ground (shapes.ts `ground`), each with the sprite it shows now. */
+  private groundHere(): Array<{ prop: Prop; sprite: string }> {
+    const out: Array<{ prop: Prop; sprite: string }> = [];
+    for (const prop of this.propsHere()) { const sprite = this.propSprite(prop); if (inGround(sprite)) out.push({ prop, sprite }); }
+    return out;
+  }
+
   private propSprite(p: Prop): string {
     if (p.use === 'bench') return benchSprite(this.world, p);
     if (p.upgrade) return hasUpgrade(this.world, p.upgrade) ? p.sprite : '';

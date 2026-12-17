@@ -31,7 +31,7 @@ const tests: Record<string, () => void> = {
   },
   'every entry names a real sprite and a known shape'() {
     for (const [key, s] of Object.entries(shapes())) {
-      assert.ok(['flat', 'card', 'box', 'model', 'decal'].includes(s.shape), `${key}: unknown shape ${s.shape}`);
+      assert.ok(['flat', 'ground', 'card', 'box', 'model', 'decal'].includes(s.shape), `${key}: unknown shape ${s.shape}`);
       assert.doesNotThrow(() => sizeOf(join(PROPS, '..', `${key}.png`)), `${key}: no such sprite`);
     }
   },
@@ -61,10 +61,11 @@ const tests: Record<string, () => void> = {
       assert.ok(m && m.faces.length >= 2, `${sprite}: no box`);
     }
   },
-  'flat things and decals throw no shadow, the rest do'() {
+  'flat things, ground and decals throw no shadow, the rest do'() {
     assert.equal(liesFlat('props/rug.png'), true);
     assert.equal(liesFlat('props/rug-e.png'), true);
     assert.equal(liesFlat('props/upgrade-chimney.png'), true);
+    assert.equal(liesFlat('props/plot-soil.png'), true, 'the soil of a plot is painted into the ground');
     assert.equal(liesFlat('props/bed.png'), false);
     assert.equal(liesFlat('props/lamp.png'), false);
   },
