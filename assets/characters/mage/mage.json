@@ -2,6 +2,7 @@
   "note": "PixelLab character c48ffc83-a9c7-4810-b610-631bc2b2dbfa (white hair, blue robe). The feet sit at (32, 52) in a 64px cell.",
   "cell": 64,
   "foot": { "x": 32, "y": 52 },
+  "scale": 1.125,
   "idle": {
     "sheet": "characters/mage/idle.png",
     "cell": 48,
