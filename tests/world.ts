@@ -32,8 +32,14 @@ assert.equal(w.step, 1);
 
 // interact reports what is in front of him: the board, a villager, or nothing
 w = newWorld();
-assert.deepEqual(play(w, 'tp 26.7 12.8; face n; interact'), [{ type: 'interact', target: { kind: 'prop', id: 'board' }, use: 'board' }]);
-assert.deepEqual(play(w, 'face s; interact'), []);
+const board = [{ type: 'interact', target: { kind: 'prop', id: 'board' }, use: 'board' }];
+assert.deepEqual(play(w, 'tp 26.7 12.8; face n; interact'), board);
+// right beside him it is reached whichever way he faces, and he turns to it; a little further off, only facing it
+assert.deepEqual(play(w, 'face s; interact'), board);
+assert.equal(w.mage.dir, 'north', 'he turns to what he reached behind him');
+assert.deepEqual(play(w, 'tp 26.7 13.1; face s; interact'), []);
+assert.equal(w.mage.dir, 'south');
+assert.deepEqual(play(w, 'face n; interact'), board);
 assert.deepEqual(play(w, 'tp 20.5 12.4; face e; interact')[0], { type: 'interact', target: { kind: 'actor', id: 'maren' }, use: 'villager' });
 assert.deepEqual(play(w, 'tp 5 5; interact'), []);
 

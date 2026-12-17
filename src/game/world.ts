@@ -4,7 +4,7 @@
 //
 // stepWorld(world, intent) advances every system one step, in a fixed order, and returns what happened. It is
 // the only thing that changes a World during play, so a test and the game always agree.
-import { alive, type Actor } from './actors';
+import { alive, dirToward, type Actor } from './actors';
 import { exitAt, roomNear } from './area';
 import { AREAS } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
@@ -21,7 +21,7 @@ import type { Intent } from './intent';
 import { newMage, stepMage, type Mage } from './mage';
 import { newMonsters, placeMonsters, stepMonsters, type MonstersState } from './monsters';
 import { newProgress, type Progress } from './progress';
-import { reachTarget } from './reach';
+import { reachOf } from './reach';
 import { newRequests, placeRequests, stepRequests, type RequestsState } from './requests';
 import { newRng, type Rng } from './rng';
 import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
@@ -137,11 +137,14 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   return events;
 }
 
-/** Interact was pressed: report what it reached, if anything. */
+/** Interact was pressed: report what it reached, if anything. Something reached beside or behind him turns him to it. */
 function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
   if (!intent.interact) return;
-  const reached = reachTarget(world);
-  if (reached) events.push({ type: 'interact', ...reached });
+  const reached = reachOf(world);
+  if (!reached) return;
+  const m = world.mage;
+  if (!reached.front) m.dir = dirToward(reached.at.x - m.x, reached.at.y - m.y, m.dir);
+  events.push({ type: 'interact', target: reached.target, use: reached.use });
 }
 
 /**
