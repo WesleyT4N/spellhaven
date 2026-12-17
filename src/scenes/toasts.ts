@@ -41,7 +41,7 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'request-done') return `Request done: ${requestTitle(e.request)}. ${rewardLine(e.reward, e.hearts, e.villager)}`;
   if (e.type === 'request-failed') return e.reason === 'spoiled' ? `Request spoiled: ${requestTitle(e.request)}.` : e.reason === 'expired' ? `A request ran out: ${requestTitle(e.request)}.` : `${nameOfVillager(e.villager)} is gone, and the request with them.`;
   // the defense night (stream I)
-  if (e.type === 'defenses-unlocked') return 'You can make defenses now: see the Craft tab of your pack.';
+  if (e.type === 'defenses-unlocked') return 'You can make defenses now.';
   if (e.type === 'bell-rang') return 'The inn bell rings. The villagers are heading inside.';
   if (e.type === 'night-started') return 'Night falls. Keep the monsters out of the inn!';
   if (e.type === 'wave-started') return e.wave === e.of ? 'The last wave is coming!' : `Wave ${e.wave} of ${e.of} is coming.`;

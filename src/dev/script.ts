@@ -22,6 +22,7 @@
 //   xp <n>               add XP (an edit; a rune unlocked by XP opens on the next step)
 //   hint <spell>         give the mage the hint for a spell, as a villager would (an edit)
 //   take <request>       take a request, as choosing its note on the board does (a press, like a key)
+//   track [request]      follow a taken request in the quest tracker, as choosing it in the quest log does; no request is the story's goal
 //   hold <slot|item>     take a hotbar slot in hand (1 to 6), or the slot holding an item (staff, trap ...)
 //   next / last          step along the hotbar, as the X and Z keys do
 //   bar <item> [slot]    put food or a potion on the hotbar, or take it off; with a slot (1 to 6), put any item that can be held in that slot
@@ -172,8 +173,9 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'lift') press({ act: { kind: 'lift' } });
     else if (cmd === 'name') press({ act: { kind: 'name', name: line.slice(4).trim() } });
     else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
+    else if (cmd === 'track') { const id = a ?? ''; if (id && !requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ track: id }); }
     else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, clear, sleep, clock, face, tp, monster, calm, area, day, mana, xp, hint, take, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, order, upgrade, brew, collect, use, quick, quickset)`);
+    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, clear, sleep, clock, face, tp, monster, calm, area, day, mana, xp, hint, take, track, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, order, upgrade, brew, collect, use, quick, quickset)`);
   }
   return ops;
 }

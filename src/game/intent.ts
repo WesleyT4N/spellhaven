@@ -38,6 +38,8 @@ export interface Intent {
   cycle?: 1 | -1;
   /** A request id the mage takes this step (chosen on the request board). Left out on most steps. */
   take?: string;
+  /** A taken request to follow in the quest tracker (chosen in the quest log); '' or the one already followed goes back to the story's goal. */
+  track?: string;
 }
 
 /** What a menu can ask the rules to do. Each one is checked by the rules: being asked is not enough. */

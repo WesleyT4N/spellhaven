@@ -89,6 +89,8 @@ export type GameEvent =
   // requests and rewards (stream G)
   | { type: 'request-opened'; request: string; source: 'board' | 'talk' }
   | { type: 'request-taken'; request: string; villager: string }
+  /** The quest tracker follows this request now, or (null) the story's goal again. */
+  | { type: 'quest-tracked'; request: string | null }
   | { type: 'request-progress'; request: string; done: number; of: number; x: number; y: number }
   | { type: 'request-done'; request: string; villager: string; reward: Reward; hearts: number }
   | { type: 'request-failed'; request: string; villager: string; reason: 'spoiled' | 'expired' | 'closed' }

@@ -1,17 +1,16 @@
-// How requests show in the world and on the HUD: the look a request has given a prop, the things a request puts
-// on the map, the marks over a villager with something to say and over the board with a note to take, and the
-// short list of taken requests in the corner. Reads the World and draws; it holds no state.
-import { sprite, view, type Ctx } from '../engine/gfx';
-import { clockBottom } from './day';
+// How requests show in the world: the look a request has given a prop, the things a request puts on the map, and
+// the marks over a villager with something to say and over the board with a note to take. Reads the World and
+// draws; it holds no state. (The quest tracker on the HUD is questView.ts.)
+import { sprite, type Ctx } from '../engine/gfx';
 import type { Actor } from '../game/actors';
 import type { Prop } from '../game/area';
 import { areaOf } from '../game/areas';
 import { requestRow } from '../game/data/requests';
 import { VILLAGERS } from '../game/data/villagers';
-import { boardRequests, propStage, requestProgress, takenRequests, villagerMark } from '../game/requests';
+import { boardRequests, propStage, villagerMark } from '../game/requests';
 import { villagerActor } from '../game/villagers';
 import type { World } from '../game/world';
-import { icon, kitColor, label } from './ui';
+import { icon, kitColor } from './ui';
 import { must } from '../must';
 
 /** The sprite a prop shows now: its own, or the one for the stage a request has put it in. '' draws nothing. */
@@ -61,25 +60,6 @@ export function drawRequestMarks(c: Ctx, world: World): void {
   if (boardRequests(world).some(r => !must(world.requests.byId[r.id], `request ${r.id}`).taken)) {
     for (const p of areaOf(here).props) if (p.use === 'board') icon(c, 'marker_request', p.x - NOTE_HALF, p.y - p.foot.y - NOTE_TALL + bob);
   }
-}
-
-/** The most requests the corner list shows. */
-const TRACKED = 3;
-/** The list starts under the clock panel (which itself sits under the touch menu buttons when they are on screen). */
-const trackY = (): number => clockBottom();
-
-/** The taken requests, top right: a pin each (the text is drawn by drawTrackerText). */
-export function drawTracker(c: Ctx, world: World): void {
-  takenRequests(world).slice(0, TRACKED).forEach((_, i) => icon(c, 'icon_pin', view.w - 16, trackY() + 13 + i * 15));
-}
-
-export function drawTrackerText(c: Ctx, world: World): void {
-  const taken = takenRequests(world);
-  taken.slice(0, TRACKED).forEach((row, i) => {
-    const p = requestProgress(world, row.id);
-    label(c, p.of > 1 ? `${row.title}  ${p.done}/${p.of}` : row.title, view.w - 21, trackY() + 20 + i * 15, { align: 'right', outline: true });
-  });
-  if (taken.length > TRACKED) label(c, `and ${taken.length - TRACKED} more (J)`, view.w - 21, trackY() + 20 + TRACKED * 15, { align: 'right', outline: true, size: 12 });
 }
 
 /** A request's title, for a toast or a note. */
