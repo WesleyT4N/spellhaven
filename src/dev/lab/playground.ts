@@ -9,7 +9,8 @@ import { RUNES, SECOND_SLOT } from '../../game/data/runes';
 import type { SpellRow } from '../../game/data/spells';
 import { VILLAGERS } from '../../game/data/villagers';
 import { IDLE, type Intent } from '../../game/intent';
-import { areaHere, newWorld, stateHere, type World } from '../../game/world';
+import { newWorld, type World } from '../../game/world';
+import { areaHere, stateHere } from '../../game/here';
 import { keysOf } from '../../guards';
 
 /** Steps before a dummy that died stands up again, and before a healed villager is hurt again. */

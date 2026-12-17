@@ -13,7 +13,8 @@ import { sheltering } from './defense';
 import { requestTalk } from './requests';
 import { withTown } from './script';
 import { leading, storyTalk, townName } from './story';
-import { stateIn, type World } from './world';
+import type { World } from './world';
+import { stateIn } from './here';
 import { must } from '../must';
 
 /** Walking speed in map pixels per second: half the mage's. Placeholder. */

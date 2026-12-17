@@ -16,7 +16,8 @@ import {
 } from '../src/game/requests';
 import { hearts, HEART_POINTS } from '../src/game/villagers';
 import { loadSave, saveText } from '../src/game/save';
-import { newGame, newWorld, WORLD_VERSION, type World, stateIn } from '../src/game/world';
+import { newGame, newWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
 import { obj, parseObj } from './helpers/json';
 

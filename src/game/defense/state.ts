@@ -7,7 +7,8 @@ import { STEP_HZ } from '../clock';
 import type { WardRow } from '../data/wards';
 import type { Reward } from '../progress';
 import { isDefenseDay, nightNumber } from '../time';
-import { stateIn, type World } from '../world';
+import type { World } from '../world';
+import { stateIn } from '../here';
 
 /** The night happens in the town, whatever else the game grows. */
 export const TOWN = 'town';

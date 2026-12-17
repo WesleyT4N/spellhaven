@@ -10,7 +10,8 @@ import { finishUse, USE_STEPS, USE_WALK } from './consume';
 import { holdingStaff } from './bag';
 import { beginCast } from './runes';
 import { regenSteps } from './upgrades';
-import { actorsHere, areaHere, stateHere, type World } from './world';
+import type { World } from './world';
+import { actorsHere, areaHere, stateHere } from './here';
 import { must } from '../must';
 
 export interface Mage extends Actor {

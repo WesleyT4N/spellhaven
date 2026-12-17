@@ -15,7 +15,8 @@ import { loadSave, saveText } from '../src/game/save';
 import { fill, withTown } from '../src/game/script';
 import { cleanName, inIntro, LEAD, leading, objective, townName, wayTo } from '../src/game/story';
 import { HOME_AREA } from '../src/game/time';
-import { newGame, newWorld, stepWorld, WORLD_VERSION, type World, stateIn } from '../src/game/world';
+import { newGame, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
 import { obj, parseObj } from './helpers/json';
 

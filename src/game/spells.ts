@@ -9,7 +9,8 @@ import { landEffect, type Source, type Target } from './effects';
 import { eventsOf, type GameEvent } from './events';
 import { lockTarget } from './mage';
 import { noteCast } from './runes';
-import { actorsHere, areaHere, findActor, type World } from './world';
+import type { World } from './world';
+import { actorsHere, areaHere, findActor } from './here';
 
 /** A spell in flight. (x, y) is the spot on the ground under it. */
 export interface Shot {

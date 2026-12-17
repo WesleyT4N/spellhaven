@@ -9,10 +9,12 @@ import { newUpgrades, order, stepUpgrades, type UpgradesState } from './upgrades
 import { collectBrew, newBrewState, startBrew, repair, stepBrew, type Brew } from './alchemy';
 import { beginUse, fillQuick, setQuick } from './consume';
 import type { GameEvent } from './events';
-import { areaIn, moveFurniture, stepFurniture, tidyFurniture, type Held, type Layout } from './furniture';
+import { moveFurniture, stepFurniture, tidyFurniture, type Held, type Layout } from './furniture';
+import { areaIn } from './here';
 import type { Intent } from './intent';
 import { buy, sell } from './store';
-import { REACH, REACH_RADIUS, type World } from './world';
+import type { World } from './world';
+import { REACH, REACH_RADIUS } from './reach';
 
 export interface TowerState {
   /** What is on the bench: brewing, or ready and waiting to be collected. Null when the bench is empty. */
