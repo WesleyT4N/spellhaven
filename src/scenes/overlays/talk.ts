@@ -8,7 +8,7 @@ import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { nextHint } from '../menu';
 import { Babbler, voiceFor } from '../sound';
-import { icon, label, panel, type Rect } from '../ui';
+import { icon, label, panel, type Rect, uiFont } from '../ui';
 import type { Overlay } from './overlay';
 
 /** Letters shown per step while the line types out: 45 a second, slow enough to hear it said. */
@@ -70,11 +70,11 @@ export class TalkOverlay implements Overlay {
   drawText(c: Ctx): void {
     const b = this.box(), x = b.x + 74;
     label(c, this.row?.name ?? this.villager, x, b.y + 24, { size: 20 });
-    c.font = '20px "Jersey 10", monospace';
+    c.font = uiFont(20);
     const nameW = c.measureText(this.row?.name ?? this.villager).width;
     if (this.row && !this.tag) label(c, this.row.role, x + nameW + 8, b.y + 24, { color: 'text_muted' });
     if (this.tag) label(c, this.tag, b.x + b.w - 14, b.y + 24, { align: 'right', color: 'text_muted' });
-    c.font = `${TEXT_SIZE}px "Jersey 10", monospace`;
+    c.font = uiFont(TEXT_SIZE);
     const lines = wrapText(s => c.measureText(s).width, this.line, b.w - 74 - 16);
     let left = Math.floor(this.shown);
     lines.forEach((text, i) => {

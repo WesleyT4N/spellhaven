@@ -1,7 +1,7 @@
 // Drawing helpers for the parchment UI, on top of the 9-slice code in engine/gfx.ts. Sizes, margins and colours
 // come from assets/ui/kit.json. Sprites and text are drawn in two passes (see Scene), so the sprite helpers go in
 // draw() and label() goes in drawText().
-import { assetData, assetImage } from '../engine/assets';
+import { assetData, assetImage, loadFont } from '../engine/assets';
 import { nineSlice, sprite, type Ctx, type Slice } from '../engine/gfx';
 import { feelHighlight } from './menuFeel';
 
@@ -14,6 +14,18 @@ export const kit = (): Kit | undefined => assetData<Kit>('ui/kit.json');
 export const kitSprite = (name: string): string => `ui/kit/${name}.png`;
 /** A kit colour by name ('ink', 'cream', 'hp' ...), or a fallback when the kit is not loaded. */
 export const kitColor = (name: string, fallback = '#000'): string => kit()?.colors[name] ?? fallback;
+
+/** The UI's two typefaces, files under assets/ui/fonts/: titles (24px and up) and everything else. `scale` sizes a face
+ *  so its letters take about the room the layouts were made for. */
+const TITLE_FONT = { family: 'UI Title', file: 'ui/fonts/Jersey10-Regular.ttf', scale: 1 };
+const BODY_FONT = { family: 'UI Body', file: 'ui/fonts/Jersey10-Regular.ttf', scale: 1 };
+/** Load both UI typefaces. Call before the first screen. */
+export const loadUiFonts = (): Promise<unknown> => Promise.all([TITLE_FONT, BODY_FONT].map(f => loadFont(f.family, f.file)));
+/** A canvas font at a size in game pixels: the title face from 24px up, the body face below. */
+export function uiFont(size: number): string {
+  const f = size >= 24 ? TITLE_FONT : BODY_FONT;
+  return `${Math.round(size * f.scale * 10) / 10}px "${f.family}", monospace`;
+}
 
 export interface Rect { x: number; y: number; w: number; h: number }
 export const inRect = (p: { x: number; y: number }, r: Rect): boolean => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
@@ -62,7 +74,7 @@ export function bar(c: Ctx, iconName: string, fill: 'hp' | 'mana' | 'good', x: n
 
 /** Text in the UI font. Outlined cream text reads over the world; plain ink text goes on parchment. */
 export function label(c: Ctx, text: string, x: number, y: number, o: { size?: number; align?: CanvasTextAlign; color?: string; outline?: boolean } = {}): void {
-  c.font = `${o.size ?? 16}px "Jersey 10", monospace`;
+  c.font = uiFont(o.size ?? 16);
   c.textAlign = o.align ?? 'left';
   c.textBaseline = 'alphabetic';
   if (o.outline) {

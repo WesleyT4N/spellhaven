@@ -8,7 +8,7 @@ import { H, view, type Ctx } from '../../engine/gfx';
 import type { Actor } from '../../game/actors';
 import type { UiInput } from '../controls';
 import { nextHint } from '../menu';
-import { label } from '../ui';
+import { label, uiFont } from '../ui';
 import { wrapText } from './talk';
 import type { Overlay } from './overlay';
 
@@ -78,7 +78,7 @@ export class CutsceneOverlay implements Overlay {
     if (this.phase !== 'lines') return;
     const text = this.lines[this.page];
     if (!text) return;
-    c.font = `${TEXT_SIZE}px "Jersey 10", monospace`;
+    c.font = uiFont(TEXT_SIZE);
     const rows = wrapText(s => c.measureText(s).width, text, Math.min(view.w - 60, 440));
     c.globalAlpha = Math.min(1, this.t / 20);
     let y = H - BAR_H - 22 + Math.round((BAR_H + 22 - rows.length * LINE_H) / 2) + 14;

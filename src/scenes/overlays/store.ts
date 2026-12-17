@@ -9,7 +9,7 @@ import type { Act } from '../../game/intent';
 import { sellable, stock } from '../../game/store';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
+import { icon, iconCentred, inRect, label, panel, type Rect, uiFont } from '../ui';
 import { wrap } from './bag';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
@@ -122,7 +122,7 @@ export class StoreOverlay implements Overlay {
     if (chosen) {
       label(c, chosen.name, side.x + 60, side.y + 28, { size: 20 });
       label(c, `In the pack: ${countItem(w.bag, chosen.id)}`, side.x + 60, side.y + 44, { color: 'text_muted' });
-      c.font = '16px "Jersey 10", monospace';
+      c.font = uiFont(16);
       const lines = wrap(`${chosen.about} ${this.tab === 'buy' ? '' : useLine(chosen)}`.trim(), side.w - 20, s => c.measureText(s).width);
       lines.slice(0, 5).forEach((line, i) => label(c, line, side.x + 10, side.y + 72 + i * 14));
       const btn = this.button(), price = this.tab === 'buy' ? chosen.buy : chosen.sell;

@@ -13,7 +13,7 @@ import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { closeHint, dim, keysOnly, tappedOutside } from '../menu';
-import { iconCentred, inRect, kit, kitSprite, label, panel, type Rect } from '../ui';
+import { iconCentred, inRect, kit, kitSprite, label, panel, type Rect, uiFont } from '../ui';
 import { DEFENSES_UNLOCK } from '../../game/defense';
 import { unlocked } from '../../game/progress';
 import { CraftPanel } from './craft';
@@ -273,7 +273,7 @@ export class BagOverlay implements Overlay {
       return;
     }
     label(c, chosen.row.name, side.x + 60, side.y + 36, { size: 24 });
-    c.font = '16px "Jersey 10", monospace';
+    c.font = uiFont(16);
     const lines = wrap(chosen.row.about, side.w - 20, s => c.measureText(s).width);
     lines.forEach((line, i) => label(c, line, side.x + 10, side.y + 72 + i * 14));
     const use = this.useButton(), usable = this.usable();

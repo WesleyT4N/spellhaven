@@ -13,7 +13,7 @@ import { objective } from '../game/story';
 import type { World } from '../game/world';
 import { clockBottom } from './day';
 import { objectiveText } from './storyView';
-import { icon, label, panel } from './ui';
+import { icon, label, panel, uiFont } from './ui';
 
 /** The quest on show. `key` tells one quest from another ('story:<beat>' or 'request:<id>'); `count` is "2/6" for a request with several parts. */
 export interface Quest { key: string; kind: 'story' | 'request'; title: string; count?: string }
@@ -22,7 +22,7 @@ const MARKER = 'ui/story/marker.png';
 /** How long a quest just done stays, in steps, and the last part of that it spends fading. */
 const DONE_STEPS = 2 * STEP_HZ, FADE_STEPS = 0.6 * STEP_HZ;
 const H = 26, PAD_X = 8, ICON_W = 17, COUNT_GAP = 10, MIN_W = 96;
-const FONT = '16px "Jersey 10", monospace';
+const FONT = uiFont(16);
 
 function requestQuest(world: World, row: RequestRow): Quest {
   const p = requestProgress(world, row.id), q: Quest = { key: `request:${row.id}`, kind: 'request', title: row.title };
