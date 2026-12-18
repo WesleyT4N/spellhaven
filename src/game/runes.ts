@@ -1,6 +1,6 @@
 // Runes: the keys the mage presses to build a spell. Stream A (runes and spells) owns this file. A press adds a
-// rune to the combination held in world.spells; cast looks the combination up in the spell table (data/spells.ts)
-// and either starts the cast or fizzles. This file also keeps what the mage has learned: the spells he has cast
+// rune to the combination held in world.spells, or sets its shape; cast builds the spell from those parts
+// (data/spells.ts, `spellFor`) and either starts the cast or fizzles. This file also keeps what the mage has learned: the spells he has cast
 // (the grimoire), the hints he has been given, the runes he has unlocked and how many rune slots he has.
 import { holdingStaff } from './bag';
 import { RUNES, START_SLOTS, type RuneRow } from './data/runes';
@@ -31,19 +31,31 @@ export function readRunes(world: World, intent: Intent, events: GameEvent[]): vo
       events.push({ type: 'rune-unlocked', rune: rune.id });
     }
   }
-  // clear drops the runes pressed so far, cast already or not. A cast under way is not touched
-  if (intent.clear && s.combo.length) { s.combo = []; s.spent = false; events.push({ type: 'combo-cleared' }); }
+  // clear drops the runes and the shape pressed so far, cast already or not. A cast under way is not touched
+  if (intent.clear && (s.combo.length || s.shape)) { s.combo = []; s.shape = null; s.spent = false; events.push({ type: 'combo-cleared' }); }
+  if (intent.rune === null && intent.shape === undefined) return;
+  // runes and shapes are pressed on the staff: with something else in hand the press does nothing
+  if (!holdingStaff(world)) { events.push({ type: 'no-staff' }); return; }
+  // the parts of a spell go in any order. After a cast, the next press of either starts a new spell
+  const fresh = (): void => { if (s.spent) { s.combo = []; s.shape = null; s.spent = false; } };
+  if (intent.shape !== undefined) {
+    fresh();
+    s.shape = intent.shape; // a second shape replaces the first
+    events.push({ type: 'shape-pressed', shape: intent.shape });
+  }
   if (intent.rune === null) return;
   const rune = RUNES[intent.rune];
   if (!rune) return;
-  // runes are pressed on the staff: with something else in hand the press does nothing
-  if (!holdingStaff(world)) { events.push({ type: 'no-staff' }); return; }
   if (!runeKnown(world, rune)) { events.push({ type: 'rune-locked', rune: rune.id }); return; }
-  // a combination that is full, or has already been cast, starts over with this rune
-  if (s.spent || s.combo.length >= runeSlots(world)) { s.combo = []; s.spent = false; }
+  // a combination that is full starts over with this rune, keeping its shape
+  fresh();
+  if (s.combo.length >= runeSlots(world)) s.combo = [];
   s.combo.push(rune.id);
   events.push({ type: 'rune-pressed', rune: rune.id, combo: [...s.combo] });
 }
+
+/** The spell the parts pressed so far make, if they make one: the runes in the shape pressed, or in their own. */
+export const spellPressed = (world: World): SpellRow | undefined => spellFor(world.spells.combo, world.spells.shape ?? undefined);
 
 /**
  * Cast was pressed. Returns the spell to start casting, with its mana already spent, or null if it fizzled.
@@ -56,11 +68,11 @@ export function beginCast(world: World, events: GameEvent[]): SpellRow | null {
     return null;
   };
   if (!s.combo.length) return fizzle('empty');
-  const row = spellFor(s.combo);
+  const row = spellPressed(world);
   if (!row) {
     fizzle('unknown');
     m.mana = Math.max(0, m.mana - FIZZLE_MANA);
-    s.combo = []; s.spent = false;
+    s.combo = []; s.shape = null; s.spent = false;
     return null;
   }
   const cost = manaCost(world, row.mana);

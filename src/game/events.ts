@@ -9,6 +9,7 @@ import type { Effect, Tag, Target } from './effects';
 import type { Hit } from './hitFeel';
 import type { Act } from './intent';
 import type { Reward } from './progress';
+import type { ShapeId } from './data/spells';
 
 /** Why a cast did not start: no runes pressed, a combination that means nothing, or too little mana. */
 export type FizzleReason = 'empty' | 'unknown' | 'mana';
@@ -45,6 +46,7 @@ export type GameEvent =
   | { type: 'granted'; reward: Reward }
   // runes and spells (stream A)
   | { type: 'rune-pressed'; rune: string; combo: string[] }
+  | { type: 'shape-pressed'; shape: ShapeId }
   | { type: 'combo-cleared' }
   | { type: 'rune-locked'; rune: string }
   | { type: 'rune-unlocked'; rune: string }

@@ -11,7 +11,7 @@ import type { Face, V } from '../../engine/modelFile';
 import type { InkRule } from '../../engine/ink';
 import { cell, view, H, TILE, type Ctx } from '../../engine/gfx';
 import { tapped } from '../../engine/input';
-import { SPELLS, spellRow } from '../../game/data/spells';
+import { everySpell, spellRow } from '../../game/data/spells';
 import type { Intent } from '../../game/intent';
 import { readControls, type Controls } from '../../scenes/controls';
 import { MONSTER_BODY } from '../../game/actors';
@@ -151,7 +151,7 @@ export class LabScene implements Scene {
     });
     // the spells, cast by the mage; then the world's toon effects, played beside him (a burst over and over, a steady one held)
     if (tab === 'play') return [
-      ...SPELLS.map(s => ({ key: s.id, text: `${s.name}  (${s.runes.join(' + ')})` })),
+      ...everySpell().map(s => ({ key: s.id, text: `${s.name}  (${s.runes.join(' + ')})` })),
       { key: 'fx:*', text: 'Effects', group: true },
       ...Object.keys(BURSTS).map(n => ({ key: `fx:${n}`, text: n })),
       ...Object.keys(STEADY).map(n => ({ key: `fx:${n}`, text: `${n}  (steady)` })),
@@ -201,7 +201,7 @@ export class LabScene implements Scene {
     let controls = this.pending ?? readControls();
     this.pending = null;
     const queued = g.scene.overlays.open ? undefined : this.queue.shift();
-    if (queued) controls = { ...controls, intent: { ...controls.intent, rune: queued.rune ?? controls.intent.rune, cast: queued.cast || controls.intent.cast } };
+    if (queued) controls = { ...controls, intent: { ...controls.intent, rune: queued.rune ?? controls.intent.rune, cast: queued.cast || controls.intent.cast, ...(queued.shape ? { shape: queued.shape } : {}) } };
     g.scene.showBoxes = this.boxes;
     const events = g.scene.step(controls);
     this.playFx(g.scene);

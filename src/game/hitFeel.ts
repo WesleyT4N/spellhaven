@@ -114,7 +114,8 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
     else if (intent.cycle) h.cycle = intent.cycle;
     if (intent.sleep) h.sleep = true;
     if (intent.rest) h.rest = true;
-    if (intent.clear) { h.clear = true; h.runes = []; }
+    if (intent.shape) h.shape = intent.shape;
+    if (intent.clear) { h.clear = true; h.runes = []; delete h.shape; }
     return null;
   }
   if (f.sinceStop < HIT_FEEL.gap) f.sinceStop++;
@@ -127,6 +128,7 @@ export function stepHitPause(world: World, intent: Intent, events: GameEvent[]):
   if (h.take && !live.take) live.take = h.take;
   if (h.track !== undefined && live.track === undefined) live.track = h.track;
   if (h.clear) live.clear = true;
+  if (h.shape && !live.shape) live.shape = h.shape;
   if (live.hold === undefined && !live.cycle) { if (h.hold !== undefined) live.hold = h.hold; else if (h.cycle) live.cycle = h.cycle; }
   if (h.sleep) live.sleep = true;
   if (h.rest) live.rest = true;

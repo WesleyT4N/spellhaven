@@ -1,16 +1,17 @@
-// The toon particle effects (src/scenes/particles.ts, spellRecipes.ts, worldRecipes.ts): every spell has a recipe
-// of its own, every colour ramp in them is there, the sim stays finite and runs the same from the same seed, the cast
+// The toon particle effects (src/scenes/particles.ts, spellRecipes.ts, spellBuilder.ts, worldRecipes.ts): every
+// spell, named or built from its parts, has a recipe of its own, every colour ramp in them is there, the sim stays finite and runs the same from the same seed, the cast
 // circle goes when the cast does, every play ends, and a held effect keeps going while it is held and stops after.
 import assert from 'node:assert/strict';
-import { SPELLS } from '../src/game/data/spells';
+import { SPELLS, everySpell } from '../src/game/data/spells';
 import { HELD, HOLD_LEASE, Particles, look, rampFits, type Emitter, type Scene3 } from '../src/scenes/particles';
+import { recipeFor } from '../src/scenes/spellBuilder';
 import { CAST, RECIPES, STAFF } from '../src/scenes/spellRecipes';
 import { BURSTS, STEADY } from '../src/scenes/worldRecipes';
 
-// every spell has a recipe, and no two spells share one
+// every spell, the 14 named ones and the ones built in another shape, has a recipe, and no two spells share one
 const seen = new Set<string>();
-for (const s of SPELLS) {
-  const r = RECIPES.get(s.id);
+for (const s of everySpell()) {
+  const r = recipeFor(s.id);
   assert.ok(r, `${s.id} has a particle recipe`);
   if (!r) continue;
   assert.ok(r.fx.length > 0, `${s.id} puts out particles`);
@@ -22,17 +23,20 @@ for (const s of SPELLS) {
   else assert.ok(r.fx.every(e => e.at !== 'shot'), `${s.id} is no shot`);
 }
 assert.equal(RECIPES.size, SPELLS.length, 'no recipe for a spell that is not in the table');
+assert.equal(recipeFor('fireball'), RECIPES.get('fireball'), 'a named spell keeps its own recipe');
+assert.equal(recipeFor('steam:bolt'), recipeFor('steam:bolt'), 'a built recipe is made once');
+assert.equal(recipeFor('nothing:bolt'), undefined, 'no recipe for a spell that is not there');
 
 // every emitter's slice of its colour ramp holds a colour
 const all: Array<[string, readonly Emitter[]]> = [['cast', CAST]];
-for (const [id, r] of RECIPES) all.push([`${id} fx`, r.fx], [`${id} hit`, r.hit]);
+for (const s of everySpell()) { const r = recipeFor(s.id); if (r) all.push([`${s.id} fx`, r.fx], [`${s.id} hit`, r.hit]); }
 for (const [id, list] of Object.entries(BURSTS)) all.push([id, list]);
 for (const [id, list] of Object.entries(STEADY)) all.push([id, list]);
 for (const [id, list] of all) for (const e of list) assert.ok(rampFits(e.ramp ?? 'fire', e.rampFrom, e.rampTo), `${id}: ${e.kind}'s ramp ${e.ramp} ${e.rampFrom ?? 0}/${e.rampTo ?? 0} is empty`);
 
 /** Play one spell from a fresh sim for `secs`, the mage casting for the first `castFor` seconds; returns the sim. */
 function run(id: string, seed: number, secs: number, castFor = 0.6): Particles {
-  const parts = new Particles(seed), r = RECIPES.get(id);
+  const parts = new Particles(seed), r = recipeFor(id);
   if (!r) throw new Error(`no recipe ${id}`);
   const shot = {}, scene = (t: number): Scene3 => ({ mage: { x: 100, y: 100, casting: t < castFor }, shotAt: s => (s === shot && t < 1 ? { x: 120 + t * 160, y: 100 } : null) });
   parts.start(CAST, { feet: { kind: 'mage', side: 0, ahead: 0, h: 0 }, staff: { kind: 'mage', ...STAFF } }, 1, 0, castFor, true);
@@ -52,7 +56,7 @@ function run(id: string, seed: number, secs: number, castFor = 0.6): Particles {
   return parts;
 }
 
-for (const s of SPELLS) {
+for (const s of everySpell()) {
   // the same seed plays the same
   const a = run(s.id, 7, 0.8), b = run(s.id, 7, 0.8);
   assert.equal(a.list.length, b.list.length, `${s.id} plays the same twice`);

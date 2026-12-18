@@ -228,7 +228,7 @@ function putBack(world: World, events: GameEvent[], h: Held): boolean {
  * things then, which `stepFurniture` reads from the intent as it was asked.
  */
 export const carryIntent = (world: World, intent: Intent): Intent =>
-  world.tower.held ? { ...intent, cast: false, dodge: false, lock: false, rune: null, interact: false, quick: null, saved: false, clear: undefined, sleep: undefined, hold: undefined, cycle: undefined, take: undefined, track: undefined } : intent;
+  world.tower.held ? { ...intent, cast: false, dodge: false, lock: false, rune: null, shape: undefined, interact: false, quick: null, saved: false, clear: undefined, sleep: undefined, hold: undefined, cycle: undefined, take: undefined, track: undefined } : intent;
 
 /**
  * The floating spell, once a step (from stepTower), reading the intent as the player asked it. With nothing in the

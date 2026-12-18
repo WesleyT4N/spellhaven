@@ -327,6 +327,9 @@ try {
     // written as text: a named function handed over by tsx would carry a helper the page does not have
     const frames = (n: number): Promise<void> => game.page.evaluate<void>(`new Promise(done => { let n = ${n}; (function tick() { if (--n < 0) done(); else requestAnimationFrame(tick); })(); })`);
     await rested();
+    // every short sound decoded first: run as a CI job of its own, this part does not follow the keys part's wait
+    const sfxCount = readdirSync(new URL('../assets/audio/sfx/', import.meta.url)).length;
+    await game.page.waitForFunction(n => window.spellhaven.audio().decoded >= n, sfxCount, { timeout: 10000 });
     const charges = (): Promise<number> => game.page.evaluate(() => window.spellhaven.audio().log.filter(e => e.path === 'audio/sfx/cast-charge.mp3').length);
     let before = await charges();
     // the dodge button dodges and does not cast

@@ -2,13 +2,13 @@
 import { H, view, type Ctx } from '../engine/gfx';
 import { moveAxis, stick, touchActive } from '../engine/input';
 import { RUNES, type RuneRow } from '../game/data/runes';
-import { spellFor } from '../game/data/spells';
+import { shapeRow } from '../game/data/spells';
 import { brewLeft } from '../game/alchemy';
 import { BAR_SLOTS, countItem, holdingStaff } from '../game/bag';
 import { heldAction } from '../game/hotbar';
 import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
-import { runeKnown, runeSlots, spellKnown } from '../game/runes';
+import { runeKnown, runeSlots, spellKnown, spellPressed } from '../game/runes';
 import { manaCost } from '../game/skills';
 import { levelFill, levelOf, skillPoints } from '../game/progress';
 import type { World } from '../game/world';
@@ -170,8 +170,8 @@ const comboY = (touch: boolean): number => (touch ? BAR_Y - 26 : SLOT_Y - 26);
 const comboX = (touch: boolean): number => (touch ? Math.round((barX(0) + barX(BAR_SLOTS - 1) + BAR) / 2) : Math.round(view.w / 2));
 
 export function drawHudText(c: Ctx, world: World): void {
-  // what the combination makes, once he has cast it; a combination he has not tried shows only its runes
-  const s = world.spells, spell = spellFor(s.combo), touch = touchActive();
+  // what the runes and shape make, once he has cast it; a spell he has not tried shows only its runes and the shape pressed
+  const s = world.spells, spell = spellPressed(world), touch = touchActive();
   label(c, String(levelOf(world.progress.xp)), 22, XP_Y + 9, { size: 12, align: 'center', color: 'highlight', outline: true });
   // skill points waiting to be spent: their count by the grimoire's button, which opens on the skill tree
   const points = skillPoints(world.progress);
@@ -182,6 +182,7 @@ export function drawHudText(c: Ctx, world: World): void {
   drawPurseText(c, world); // H
   const staff = holdingStaff(world), act = heldAction(world);
   if (staff && spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${manaCost(world, spell.mana)} mana)`, comboX(touch), comboY(touch) - 5, { align: 'center', outline: true });
+  else if (staff && s.shape && !s.spent) label(c, shapeRow(s.shape).name, comboX(touch), comboY(touch) - 5, { align: 'center', outline: true });
   // the hotbar: how many of each
   world.bag.bar.forEach((id, i) => {
     if (id && itemRow(id)?.hold !== 'staff') label(c, String(countItem(world.bag, id)), barX(i) + BAR - 3, BAR_Y + BAR - 3, { align: 'right', outline: true });

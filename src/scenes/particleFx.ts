@@ -14,7 +14,8 @@ import { STEP_HZ } from '../game/clock';
 import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
 import { look, Particles, type Anchor, type At, type Emitter, type Kind, type Particle } from './particles';
-import { CAST, RECIPES, SHOT_H, STAFF } from './spellRecipes';
+import { recipeFor } from './spellBuilder';
+import { CAST, SHOT_H, STAFF } from './spellRecipes';
 import { BURSTS, STEADY, type BurstName, type SteadyName } from './worldRecipes';
 
 /** Is a particle of this kind drawn as a solid shape? */
@@ -50,7 +51,7 @@ export class ParticleFx {
         const v = vecOf(world.mage.dir);
         this.parts.start(CAST, { feet: { kind: 'mage', ahead: 0, side: 0, h: 0 }, staff: { kind: 'mage', ...STAFF } }, v.x, v.y, e.steps / STEP_HZ, true);
       } else if (e.type === 'spell-cast') {
-        const recipe = RECIPES.get(e.spell);
+        const recipe = recipeFor(e.spell);
         if (!recipe) continue;
         const v = vecOf(e.dir), feet = { kind: 'fixed', x: e.x, y: e.y, h: 0 } as const;
         const staff: Anchor = { kind: 'fixed', x: e.x + v.x * STAFF.ahead - v.y * STAFF.side, y: e.y + v.y * STAFF.ahead + v.x * STAFF.side, h: STAFF.h };
@@ -58,7 +59,7 @@ export class ParticleFx {
         const now = recipe.fx.filter(f => f.at !== 'shot');
         if (now.length) this.parts.start(now, { feet, staff, target }, v.x, v.y, 0);
       } else if (e.type === 'shot-burst') {
-        const recipe = RECIPES.get(e.spell);
+        const recipe = recipeFor(e.spell);
         if (recipe?.hit.length) this.parts.start(recipe.hit, { hit: { kind: 'fixed', x: e.x, y: e.y, h: SHOT_H } }, 1, 0, 0);
       }
     }
@@ -70,7 +71,7 @@ export class ParticleFx {
     for (const s of shots) {
       if (this.seen.has(s)) continue;
       this.seen.add(s);
-      const recipe = RECIPES.get(s.spell), along: Emitter[] = recipe ? recipe.fx.filter(f => f.at === 'shot') : [];
+      const recipe = recipeFor(s.spell), along: Emitter[] = recipe ? recipe.fx.filter(f => f.at === 'shot') : [];
       const l = Math.hypot(s.vx, s.vy) || 1;
       if (along.length) this.parts.start(along, { shot: { kind: 'shot', shot: s, h: SHOT_H } }, s.vx / l, s.vy / l, 0);
     }

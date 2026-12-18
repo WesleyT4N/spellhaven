@@ -1,12 +1,12 @@
-// The grimoire, a book with two pages. Spells: every spell the mage has cast, and the hints he has been given for the
-// ones he has not. Skills: the skill tree (data/skills.ts), his level and the points he has to spend, where a point
+// The grimoire, a book with two pages. Spells: a row for each combination of runes and a column for each shape, with
+// what each spell he has cast costs, and the hints he has been given for the ones he has not. Skills: the skill tree (data/skills.ts), his level and the points he has to spend, where a point
 // buys a skill. It only asks: learning is a `learn` act handed to the play scene, and skills.ts decides.
 // Opened with G; Esc, G again or a tap outside shuts it. The craft key, or left from the tree's left edge, turns the page.
-// Its height follows the spell table: 14 rows fit the 384 pixel screen with 34 to spare.
+// Its height follows the spell table: 14 rows and the shapes' heading fit the 384 pixel screen with 20 to spare.
 import { H, view, type Ctx } from '../../engine/gfx';
 import { BRANCHES, SKILLS, TWIN_RUNES, type SkillRow } from '../../game/data/skills';
 import { RUNES } from '../../game/data/runes';
-import { SPELLS } from '../../game/data/spells';
+import { everySpell, SHAPES, SPELLS, spellFor, wordOf } from '../../game/data/spells';
 import type { Act } from '../../game/intent';
 import { levelOf, skillPoints } from '../../game/progress';
 import { hasSkill, learnBlock, manaCost, skillRow } from '../../game/skills';
@@ -19,8 +19,10 @@ import { wrap } from './wrap';
 import { must } from '../../must';
 
 const ROW_H = 20, TOP = 36, PAD = 10, SIDE_W = 150, NODE = 34;
+/** The shapes' heading over the spell table, and where each shape's column starts. */
+const HEAD = 14, SHAPE_X = 150, SHAPE_W = 46;
 /** How tall the panel is, in game pixels. tests/runes.ts holds it inside the screen. */
-export const grimoireHeight = (): number => TOP + SPELLS.length * ROW_H + 34;
+export const grimoireHeight = (): number => TOP + HEAD + SPELLS.length * ROW_H + 34;
 const iconOf = (rune: string): string => `${RUNES.find(r => r.id === rune)?.icon ?? 'rune_empty'}_20`;
 
 export type GrimoirePage = 'spells' | 'skills';
@@ -107,8 +109,8 @@ export class GrimoireOverlay implements Overlay {
   private drawSpells(c: Ctx): void {
     const b = this.box(), s = this.world.spells;
     SPELLS.forEach((spell, i) => {
-      const y = b.y + TOP + i * ROW_H;
-      const known = s.known.includes(spell.id);
+      const y = b.y + TOP + HEAD + i * ROW_H;
+      const known = SHAPES.some(sh => s.known.includes(spellFor(spell.runes, sh.id)?.id ?? ''));
       for (let k = 0; k < 2; k++) {
         const rune = spell.runes[k];
         if (known && !rune) continue;
@@ -164,14 +166,27 @@ export class GrimoireOverlay implements Overlay {
 
   private drawSpellText(c: Ctx): void {
     const b = this.box(), s = this.world.spells;
+    SHAPES.forEach((shape, k) => label(c, shape.name, b.x + SHAPE_X + k * SHAPE_W, b.y + TOP + 10, { size: 12, color: 'text_muted' }));
     SPELLS.forEach((spell, i) => {
-      const y = b.y + TOP + i * ROW_H + 15;
-      const known = s.known.includes(spell.id), hinted = s.hinted.includes(spell.id);
-      label(c, known ? spell.name : '? ? ?', b.x + 68, y, { color: known ? 'text' : 'text_muted' });
-      const line = known ? `${spell.about}  (${manaCost(this.world, spell.mana)} mana)` : hinted ? `"${spell.hint}"` : '';
-      label(c, line, b.x + 150, y, { size: 12, color: 'text_muted' });
+      const y = b.y + TOP + HEAD + i * ROW_H + 15;
+      // the combination's name once he has cast it in any shape: the named spell's own, or the word it goes by in the others
+      const found = SHAPES.map(sh => spellFor(spell.runes, sh.id)).filter(f => f && s.known.includes(f.id));
+      const name = s.known.includes(spell.id) ? spell.name : found.length ? wordOf(spell.id) : '? ? ?';
+      label(c, name, b.x + 68, y, { color: found.length ? 'text' : 'text_muted' });
+      // each shape: its mana once cast, a dash until then
+      SHAPES.forEach((shape, k) => {
+        const row = spellFor(spell.runes, shape.id), known = !!row && s.known.includes(row.id);
+        label(c, known && row ? String(manaCost(this.world, row.mana)) : '-', b.x + SHAPE_X + k * SHAPE_W, y, { size: 12, color: known ? 'text' : 'text_muted' });
+      });
+      // a hint he has been given, after the shapes, on two lines when it is long
+      if (s.hinted.includes(spell.id) && !s.known.includes(spell.id)) {
+        const x = b.x + SHAPE_X + SHAPES.length * SHAPE_W;
+        c.font = uiFont(12);
+        const lines = wrap(`"${spell.hint}"`, b.x + b.w - 18 - x, t => c.measureText(t).width).slice(0, 2);
+        lines.forEach((l, j) => label(c, l, x, y + (lines.length > 1 ? j * 9 - 5 : 0), { size: 12, color: 'text_muted' }));
+      }
     });
-    label(c, `${s.known.length} of ${SPELLS.length} spells found.`, b.x + 18, b.y + b.h - 17, { size: 12, color: 'text_muted' });
+    label(c, `${s.known.length} of ${everySpell().length} spells found.`, b.x + 18, b.y + b.h - 17, { size: 12, color: 'text_muted' });
   }
 
   private drawSkillText(c: Ctx): void {
