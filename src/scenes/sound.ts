@@ -76,6 +76,8 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
         if (dousable(e.row) && e.to === 'wet') out.add('lantern-out');
         else if (dousable(e.row) && e.from === 'wet') out.add('lantern-relit');
         break;
+      // a prop's fire burning out by itself (brambles that burn away are heard as that instead)
+      case 'prop-state-changed': if (e.why === 'wore-off' && e.from === 'burning' && !e.gone) out.add('burn-out'); break;
       case 'plot-fed': out.add('crop-grow'); break;
       case 'hit-blocked': out.add('shell-block'); break;
       case 'monster-strike': { const snd = STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }

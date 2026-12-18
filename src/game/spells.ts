@@ -10,7 +10,7 @@ import { eventsOf, type GameEvent } from './events';
 import { lockTarget } from './mage';
 import { noteCast } from './runes';
 import type { World } from './world';
-import { actorsHere, areaHere, findActor, stateHere } from './here';
+import { actorsHere, areaHere, findActor, spellArea, stateHere } from './here';
 
 /** A spell in flight. (x, y) is the spot on the ground under it. */
 export interface Shot {
@@ -92,7 +92,7 @@ export function aimShot(world: World, caster: Actor, range: number): { x: number
   }
   if (best !== v) return best;
   // no foe to aim at: bend toward the nearest prop a spell is meant for (one with a `hit` box), by the same cone
-  for (const p of areaHere(world).props) {
+  for (const p of spellArea(world).props) {
     if (!p.hit) continue;
     const dx = p.x - caster.x, dy = p.y - caster.y, d = Math.hypot(dx, dy);
     if (d < 1e-6 || d > bestD || (dx * v.x + dy * v.y) / d < Math.cos(AIM_CONE)) continue;
@@ -135,14 +135,14 @@ export function castSpell(world: World, events: GameEvent[], caster: Actor, row:
   } else if (shape.kind === 'spray') {
     const cx = caster.x + v.x * shape.dist, cy = caster.y + v.y * shape.dist;
     for (const a of actorsHere(world)) if (a !== caster && alive(a) && gapTo(a, cx, cy) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
-    for (const p of areaHere(world).props) if (Math.hypot(p.x - cx, p.y - cy) <= shape.radius + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
+    for (const p of spellArea(world).props) if (Math.hypot(p.x - cx, p.y - cy) <= shape.radius + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
     land({ kind: 'tile', tx: Math.floor(cx / TILE), ty: Math.floor(cy / TILE) }, cx, cy);
   } else if (shape.kind === 'wall') {
     raiseWall(world, events, caster, row, v, shape.dist, shape.len, land);
   } else {
     for (const a of actorsHere(world)) if (alive(a) && gapTo(a, caster.x, caster.y) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
     // and on the props inside the circle, as a spray does, so a wide spell reaches a whole field of plots
-    for (const p of areaHere(world).props) if (Math.hypot(p.x - caster.x, p.y - caster.y) <= shape.radius + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
+    for (const p of spellArea(world).props) if (Math.hypot(p.x - caster.x, p.y - caster.y) <= shape.radius + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
   }
 }
 
@@ -163,7 +163,7 @@ function raiseWall(world: World, events: GameEvent[], caster: Actor, row: SpellR
   const n = Math.max(2, Math.round(len / PILLAR_GAP) + 1), spots: Array<{ x: number; y: number }> = [];
   for (let i = 0; i < n; i++) { const along = -half + len * i / (n - 1); spots.push({ x: cx + ux * along, y: cy + uy * along }); }
   for (const a of actorsHere(world)) if (a !== caster && alive(a) && !isPillar(a) && off(a.x, a.y) <= WALL_REACH + Math.max(a.feet.halfW, a.feet.halfD)) land({ kind: 'actor', id: a.id }, a.x, a.y);
-  for (const p of areaHere(world).props) if (off(p.x, p.y) <= WALL_REACH + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
+  for (const p of spellArea(world).props) if (off(p.x, p.y) <= WALL_REACH + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
   const tiles = new Set<string>();
   for (const s of spots) {
     const tx = Math.floor(s.x / TILE), ty = Math.floor(s.y / TILE), key = `${tx},${ty}`;
@@ -199,7 +199,7 @@ function stepWalls(world: World, events: GameEvent[]): void {
  * It flies over what its own side has built (the mage's barriers, the inn's door), so he can fight from behind his wall.
  */
 function stepShots(world: World, events: GameEvent[]): void {
-  const area = areaHere(world), shots = world.spells.shots;
+  const area = spellArea(world), shots = world.spells.shots;
   for (let i = shots.length - 1; i >= 0; i--) {
     const s = shots[i];
     if (!s) continue;

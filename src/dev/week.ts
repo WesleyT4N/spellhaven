@@ -2,6 +2,7 @@
 // villagers' requests each day, trips to the forest, the bench, the defenses and the night. It follows what the
 // game points at (the story's beat, the open requests) and keeps books on the way. `npm run week` prints them.
 // Two players: a prepared one who brews, crafts and sets defenses, and a lazy one who only shows up for the night.
+import { propStateOf } from '../game/states';
 import { alive, vecOf, type Dir } from '../game/actors';
 import { areaOf } from '../game/areas';
 import { countItem } from '../game/bag';
@@ -241,6 +242,11 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     for (const r of openRequests(w).filter(q => q.daily)) {
       if (r.source === 'talk' && !must(w.requests.byId[r.id], `request ${r.id}`).taken) attempt(`hear ${r.from} out`, () => !!bot.talk(r.from));
       for (const g of leaves(r.goal)) {
+        // a fire in the town (Tobin's hay): water on every bale still burning
+        if (g.kind === 'quench' && r.area === 'town') {
+          for (const id of g.props) if (open(r.id) && propStateOf(w, 'town', id) === 'burning') { bot.rest(12); attempt(`do ${r.id}`, () => bot.castAt('town', must(areaOf('town').props.find(p => p.id === id), `the prop ${id}`), ['water'], 30)); }
+          continue;
+        }
         if (g.kind !== 'tag' || g.target.kind !== 'prop' || r.area !== 'town') continue;
         const id = g.target.id, prop = must(areaOf('town').props.find(p => p.id === id), `the prop ${id}`);
         for (let i = 0; i < (g.count ?? 1) && open(r.id); i++) {

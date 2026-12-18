@@ -30,6 +30,7 @@
 //   place <ward>         set a defense from the pack down in front of the mage, as holding it and pressing cast does
 //   lift                 take back the nearest placed defense
 //   deed <name>          report a deed a request waits for, as another system would (an edit)
+//   job <request>        open a request as its morning would, even a daily job the morning did not pick (an edit)
 //   stage <area> <prop> <n>   put a prop in stage n, the look a request would leave it in (an edit; 0 is its own sprite)
 //   give <item> <n>      put items in the bag (an edit)
 //   set <path> <value>   write a number into the World, such as `set time.minutes 1080` (an edit, not a key)
@@ -60,7 +61,7 @@ import { addItem, HOME } from '../game/bag';
 import { dropsIn } from '../game/drops';
 import { itemRow } from '../game/data/items';
 import { requestRow } from '../game/data/requests';
-import { noteDeed, setPropStage } from '../game/requests';
+import { noteDeed, openRequest, setPropStage } from '../game/requests';
 import { spawnMonster } from '../game/monsters';
 import { giveHint } from '../game/runes';
 import { stepWorld, type World } from '../game/world';
@@ -177,6 +178,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'name') press({ act: { kind: 'name', name: line.slice(4).trim() } });
     else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
     else if (cmd === 'track') { const id = a ?? ''; if (id && !requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ track: id }); }
+    else if (cmd === 'job') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); ops.push({ kind: 'edit', run: w => { openRequest(w, [], id); } }); }
     else if (cmd === 'stage') { const area = a ?? '', prop = b ?? '', n = num(c, line); ops.push({ kind: 'edit', run: w => { setPropStage(w, area, prop, n); } }); }
     else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
     else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, clear, sleep, clock, face, tp, monster, calm, area, day, mana, xp, hint, take, track, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, order, upgrade, brew, collect, use, quick, quickset)`);

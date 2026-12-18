@@ -11,8 +11,8 @@ import { anchorOf, EFFECTS, fxFrame, type EffectName, type Fx } from '../game/fx
 import type { ParticleFx } from './particleFx';
 import { STAFF_H } from '../game/spells';
 import { mageScale } from './characterView';
-import { stateOf, type Reaction, type StateId } from '../game/states';
-import { actorsHere } from '../game/here';
+import { propStateOf, stateOf, type Reaction, type StateId } from '../game/states';
+import { actorsHere, areaHere } from '../game/here';
 import type { World } from '../game/world';
 import type { BurstName, SteadyName } from './worldRecipes';
 
@@ -24,14 +24,26 @@ const REACTION_BURST: Record<Reaction, BurstName | null> = {
   wet: 'state-soak', caught: 'react-catch', muddied: 'react-mud', baked: 'react-bake', steam: 'react-steam', doused: 'react-douse',
   smothered: 'react-smother', dried: 'react-dry', washed: 'react-wash', fanned: 'react-fan', longer: null,
 };
+/**
+ * How far up a prop (as a share of its sprite's height above its base point) the look of its state is held, and
+ * how far toward the camera, so it shows on the prop's face rather than inside its model.
+ */
+const PROP_LOOK_UP = 0.7, PROP_LOOK_FORE = 8;
 /** What each lasting state looks like while it is held. */
 const STATE_LOOK: Record<StateId, SteadyName> = { wet: 'state-wet', burning: 'state-burning', muddy: 'state-muddy', baked: 'state-baked' };
 
-/** Hold the look of every lasting state on whoever has one here, for as long as it lasts. */
+/** Hold the look of every lasting state on whoever, or whatever prop, has one here, for as long as it lasts. */
 export function statesFx(parts: ParticleFx, world: World): void {
   for (const a of actorsHere(world)) {
     const id = stateOf(world, a.id);
     if (id) parts.hold(`state:${a.id}:${id}`, STATE_LOOK[id], a.x, a.y);
+  }
+  // a prop's look is held part way up it, so it shows over the prop (a blaze of its own for a fire)
+  const area = world.mage.area;
+  for (const p of areaHere(world).props) {
+    if (!p.catches) continue;
+    const id = propStateOf(world, area, p.id), h = p.foot.y * PROP_LOOK_UP;
+    if (id) parts.hold(`state:prop:${p.id}:${id}`, id === 'burning' ? 'prop-burning' : STATE_LOOK[id], p.x, p.y + PROP_LOOK_FORE, h);
   }
 }
 
@@ -46,7 +58,7 @@ export function fxFromEvents(parts: ParticleFx, events: readonly GameEvent[]): v
     } else if (e.type === 'reaction') {
       const name = REACTION_BURST[e.reaction];
       if (name) parts.burst(name, e.x, e.y);
-    } else if (e.type === 'state-changed' && e.why === 'wore-off') {
+    } else if ((e.type === 'state-changed' || (e.type === 'prop-state-changed' && !e.gone)) && e.why === 'wore-off') {
       if (e.from === 'burning') parts.burst('burn-out', e.x, e.y);
       else if (e.from === 'baked') parts.burst('bake-break', e.x, e.y);
     }

@@ -317,7 +317,7 @@
     "Look at them drink! Best the field's looked all month. Take these. And thank you."
   ],
   "request.tobin-plots.hint": [
-    "Water on each plot, or one wide spell that carries water over several at once."
+    "Water on each plot, or a Water Ring cast from among them waters the lot at once."
   ],
   "request.maren-hearth.title": [
     "Relight the hearth"
@@ -792,6 +792,9 @@
   "request.daily-washing.hint": [
     "Cast wind on the washing line beside the inn."
   ],
+  "request.daily-washing.spoiled": [
+    "Oh, love! That's the inn's good linen, singed right through. Well, I'll be patching sheets all night."
+  ],
   "request.daily-trough.title": [
     "Fill the trough"
   ],
@@ -809,6 +812,42 @@
   ],
   "request.daily-trough.hint": [
     "Cast water on the trough by Tobin's farmhouse."
+  ],
+  "request.daily-hay.title": [
+    "Put out the hay fire"
+  ],
+  "request.daily-hay.note": [
+    "Two of Tobin's hay bales are on fire at his farm. Put them out before it spreads to the third."
+  ],
+  "request.daily-hay.ask": [
+    "Mage! My hay's caught! Put it out, quick, before it gets to the last bale. And no wind, mind. It only feeds it!"
+  ],
+  "request.daily-hay.remind": [
+    "The hay's still burning! Water will do it, or a good fistful of earth. Just don't go fanning it."
+  ],
+  "request.daily-hay.thanks": [
+    "Out, every last spark. I'd have lost the lot. Thank you, mage. I'll stack them further apart from now on."
+  ],
+  "request.daily-hay.hint": [
+    "Water or earth puts a fire out. Wind fans it onto the next bale."
+  ],
+  "request.daily-brambles.title": [
+    "Clear the forest path"
+  ],
+  "request.daily-brambles.note": [
+    "Brambles grown over the forest path, past the pond turn. Burn them off. Wind helps it along. Fen"
+  ],
+  "request.daily-brambles.ask": [
+    "Brambles. Over the forest path, past the pond turn. Burn them off. Give the fire some wind and it'll do the rest."
+  ],
+  "request.daily-brambles.remind": [
+    "Path's still choked. Light one patch, then wind on it. The fire jumps to the next."
+  ],
+  "request.daily-brambles.thanks": [
+    "Path's clear. Saw the smoke from here. Clean work. Here."
+  ],
+  "request.daily-brambles.hint": [
+    "Burn the brambles on the forest path. Wind on a burning patch spreads the fire to the next one."
   ],
   "garden.seeds": [
     "No seeds. The store on the square sells them."

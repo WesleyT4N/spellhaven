@@ -40,8 +40,10 @@ export type GameEvent =
   | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number; /** It struck the monster's weak element. */ weak?: boolean; /** Burning's damage over time (states.ts): no hit pause, shove or stagger. */ dot?: boolean }
   /** An actor's lasting state changed (states.ts): `why` is the reaction that did it, or 'wore-off'. */
   | { type: 'state-changed'; actor: string; row: string; from: StateId | null; to: StateId | null; why: Reaction | 'wore-off'; x: number; y: number }
-  /** An element landed on an actor's state and reacted (states.ts): Steam, Doused, Fanned and so on. */
-  | { type: 'reaction'; reaction: Reaction; actor: string; source: string; x: number; y: number }
+  /** An element landed on an actor's state, or a prop's, and reacted (states.ts): Steam, Doused, Fanned and so on. One of `actor` and `prop` names what held it. */
+  | { type: 'reaction'; reaction: Reaction; actor?: string; prop?: string; source: string; x: number; y: number }
+  /** A prop's lasting state changed (states.ts, props that catch fire): as 'state-changed', for a prop of `area`. */
+  | { type: 'prop-state-changed'; area: string; prop: string; from: StateId | null; to: StateId | null; why: Reaction | 'wore-off'; x: number; y: number; /** Its fire burned it away (`catches.burnsTo`): 'brambles-burned' follows. */ gone?: boolean }
   | { type: 'actor-healed'; actor: string; amount: number; hp: number; source: string; x: number; y: number }
   | { type: 'actor-died'; actor: string; kind: ActorKind; row: string; source: string; x: number; y: number }
   | { type: 'actor-pushed'; actor: string; source: string; x: number; y: number; dx: number; dy: number }

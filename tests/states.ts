@@ -2,14 +2,16 @@
 // reaction table cell by cell, Burning hurting over time, Steam's scald, Fanned flames jumping, Muddy and Baked
 // holding a monster back, a Wet one sliding farther, every state wearing off, each monster's own reaction (the
 // doused Lantern Shade, steam through a crab's shell, imps spreading fire, a muddy Capling unable to spit),
-// villagers soaked or muddied but never burned and remarking on it, and older saves.
+// villagers soaked or muddied but never burned and remarking on it, props that catch fire (hay, brambles), and
+// older saves.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { douseTimes, landEffect, shelled, type Effect, type Tag } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { stateHere } from '../src/game/here';
 import { loadSave, saveText } from '../src/game/save';
-import { BURN_DAMAGE, BURN_EVERY, FAN_REACH, LONGEST, SPREAD_REACH, STATE_STEPS, STEAM_DAMAGE, stateOf, stepStates, type StateId } from '../src/game/states';
+import { BURN_DAMAGE, BURN_EVERY, FAN_REACH, LONGEST, propStateOf, SPREAD_REACH, STATE_STEPS, STEAM_DAMAGE, stateOf, stepStates, type StateId } from '../src/game/states';
+import { areaOf } from '../src/game/areas';
 import { spellFor } from '../src/game/data/spells';
 import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { IDLE } from '../src/game/intent';
@@ -291,6 +293,41 @@ old.version = 17;
 delete world.states;
 const loaded = must(loadSave(JSON.stringify(old)), 'the v17 save loads');
 assert.equal(loaded.version, WORLD_VERSION);
-assert.deepEqual(loaded.states, { actors: {} });
+assert.deepEqual(loaded.states, { actors: {}, props: {} });
+// and a version 18 one, with states on actors only, gets the props' table
+w = town('monster bramble-imp 23 17');
+make(w, 'dev:1', 'wet');
+const v18 = parseObj(saveText(w)), w18 = obj(v18.world);
+w18.version = v18.version = 18;
+delete obj(w18, 'states').props;
+const back = must(loadSave(JSON.stringify(v18)), 'the v18 save loads');
+assert.equal(stateOf(back, 'dev:1'), 'wet');
+assert.deepEqual(back.states.props, {});
+
+// ---- props that catch fire (areas: the hay, the forest's brambles) hold Wet or Burning; other props hold nothing
+{
+  const t = town('');
+  const onProp = (id: string, tag: Tag): string[] => {
+    const p = must(areaOf('town').props.find(o => o.id === id), id), events: GameEvent[] = [];
+    landEffect(t, events, { tag }, MAGE, { kind: 'prop', id }, p.x, p.y);
+    return eventsOf(events, 'reaction').map(e => `${e.prop ?? ''}:${e.reaction}`);
+  };
+  assert.deepEqual(onProp('well', 'fire'), [], 'a prop that does not catch takes nothing');
+  assert.deepEqual(onProp('hay-1', 'water'), ['hay-1:wet']);
+  assert.deepEqual(onProp('hay-1', 'earth'), [], 'no mud on a prop: earth on Wet hay leaves it be');
+  assert.deepEqual(onProp('hay-1', 'fire'), ['hay-1:steam'], 'fire on Wet hay only steams');
+  assert.equal(propStateOf(t, 'town', 'hay-1'), null);
+  assert.deepEqual(onProp('hay-1', 'fire'), ['hay-1:caught']);
+  play(t, `wait ${STATE_STEPS.burning * 3}`);
+  assert.equal(propStateOf(t, 'town', 'hay-1'), 'burning', 'hay feeds its fire');
+  assert.deepEqual(onProp('hay-1', 'wind'), ['hay-1:fanned', 'hay-2:caught'], 'fanned onto the bale beside it');
+  assert.deepEqual(onProp('hay-2', 'water'), ['hay-2:doused']);
+  assert.deepEqual(onProp('hay-2', 'wind'), ['hay-2:dried']);
+  assert.deepEqual(onProp('hay-1', 'earth'), ['hay-1:smothered']);
+  // spells that are already a reaction leave nothing on a prop either
+  const p = must(areaOf('town').props.find(o => o.id === 'hay-3'), 'hay-3'), events: GameEvent[] = [];
+  landEffect(t, events, { tag: 'fire', react: false }, MAGE, { kind: 'prop', id: 'hay-3' }, p.x, p.y);
+  assert.equal(propStateOf(t, 'town', 'hay-3'), null);
+}
 
 console.log('states ok');

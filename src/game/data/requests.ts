@@ -23,6 +23,13 @@ export type Goal =
   | { kind: 'push'; actor: string; dist: number }
   /** Something another system reports with noteDeed (a ward set at a gate). */
   | { kind: 'deed'; deed: string }
+  /** A prop of the request's area is in this stage, however it got there (brambles burned away). */
+  | { kind: 'stage'; prop: string; stage: number }
+  /**
+   * Put out every fire on these props (states.ts: they catch fire). Counts each fire the mage douses or smothers, out
+   * of those put out and those still Burning, so a fire fanned onto the next one adds to the job. Met once none burns.
+   */
+  | { kind: 'quench'; props: string[] }
   | { kind: 'any'; of: Goal[] }
   | { kind: 'all'; of: Goal[] };
 
@@ -71,6 +78,8 @@ export interface RequestRow {
    * request is over: its id.
    */
   waitsFor?: string;
+  /** Props of its area set Burning as it opens (the hay at Tobin's farm). Their states, and a 'quench' goal's, are cleared when it ends. */
+  lights?: string[];
   /** Something put on the map while the request is open: an actor on the wild side that spells can hurt and shove. */
   spawn?: { id: string; row: string; x: number; y: number; hp: number; feet: Feet };
 }
@@ -78,6 +87,13 @@ export interface RequestRow {
 const prop = (id: string): Target => ({ kind: 'prop', id });
 const actor = (id: string): Target => ({ kind: 'actor', id });
 const PLOTS = [1, 2, 3, 4, 5, 6].map(n => `plot-${n}`);
+/** The hay bales at Tobin's farm (areas/town.ts) and the brambles on the forest path (areas/forest.ts), which catch fire. */
+const HAY = [1, 2, 3].map(n => `hay-${n}`);
+const BRAMBLES = [1, 2, 3, 4].map(n => `brambles-${n}`);
+/** A bramble patch's stage once it has burned away. */
+const BURNED = 1;
+/** The washing line's stage once fire has scorched Maren's washing (areas/town.ts). */
+const SCORCHED = 2;
 
 /** XP for a finished request. Placeholder. */
 const XP = 10;
@@ -210,8 +226,14 @@ const DAILY_ROWS: Bare[] = [
   daily('lantern', 'wick', 'talk', 'town', 8, { kind: 'tag', tag: 'fire', target: prop('lantern'), stage: 1 },
     { waitsFor: 'wick-lantern', opens: [{ prop: 'lantern', stage: 0 }] }),
   // the two chores with a prop of their own, so they can come up from the first morning
-  daily('washing', 'maren', 'talk', 'town', 8, { kind: 'tag', tag: 'wind', target: prop('washing'), stage: 0 }, { opens: [{ prop: 'washing', stage: 1 }] }),
+  daily('washing', 'maren', 'talk', 'town', 8, { kind: 'tag', tag: 'wind', target: prop('washing'), stage: 0 },
+    { opens: [{ prop: 'washing', stage: 1 }], spoil: { tag: 'fire', target: prop('washing'), after: [{ prop: 'washing', stage: SCORCHED }] } }),
   daily('trough', 'tobin', 'talk', 'town', 8, { kind: 'tag', tag: 'water', target: prop('trough'), stage: 0 }, { opens: [{ prop: 'trough', stage: 1 }] }),
+  // chores made for lasting states (states.ts): two bales of Tobin's hay burning, to put out with water or earth (wind
+  // fans the fire onto the third), and Fen's brambles on the forest path, to burn away (fire, then wind to spread it)
+  daily('hay', 'tobin', 'talk', 'town', 12, { kind: 'quench', props: HAY }, { lights: HAY.slice(0, 2) }),
+  daily('brambles', 'fen', 'board', 'forest', 12, { kind: 'all', of: BRAMBLES.map((p): Goal => ({ kind: 'stage', prop: p, stage: BURNED })) },
+    { opens: BRAMBLES.map(p => ({ prop: p, stage: 0 })) }),
 ];
 
 export const DAILIES: RequestRow[] = DAILY_ROWS.map(worded);

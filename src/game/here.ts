@@ -49,3 +49,27 @@ export const actorsHere = (world: World): Actor[] => [world.mage, ...stateHere(w
 /** An actor in the mage's area by id. */
 export const findActor = (world: World, id: string): Actor | undefined =>
   id === world.mage.id ? world.mage : stateHere(world).actors.find(a => a.id === id);
+
+/** Per area, its props that can burn away (`catches.burnsTo`), and the area without each set of them that is gone. */
+const burnable = new WeakMap<Area, Prop[]>();
+const standing = new WeakMap<Area, Map<string, Area>>();
+
+/**
+ * The mage's area as spells see it: without the props whose fire has burned them away (the forest path's
+ * brambles), which nothing can land on or be stopped by any more. Walking and drawing use areaHere.
+ */
+export function spellArea(world: World): Area {
+  const base = areaHere(world);
+  let list = burnable.get(base);
+  if (!list) { list = base.props.filter(p => p.catches?.burnsTo !== undefined); burnable.set(base, list); }
+  if (!list.length) return base;
+  const props = stateHere(world).props;
+  const gone = list.filter(p => (props[p.id]?.['stage'] ?? 0) === p.catches?.burnsTo);
+  if (!gone.length) return base;
+  const key = gone.map(p => p.id).join(',');
+  let byKey = standing.get(base);
+  if (!byKey) { byKey = new Map(); standing.set(base, byKey); }
+  let area = byKey.get(key);
+  if (!area) { area = { ...base, props: base.props.filter(p => !gone.includes(p)) }; byKey.set(key, area); }
+  return area;
+}
