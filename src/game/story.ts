@@ -19,7 +19,8 @@ import { eventsOf, type GameEvent } from './events';
 import { IDLE, type Intent } from './intent';
 import { unlocked } from './progress';
 import { fill, withTown } from './script';
-import { villagerActor, villagerAlive } from './villagers';
+import { learnShape, shapeKnown } from './runes';
+import { hearts, villagerActor, villagerAlive } from './villagers';
 import type { World } from './world';
 import { must } from '../must';
 
@@ -256,15 +257,22 @@ export function stepStory(world: World, intent: Intent, events: GameEvent[]): vo
   stepLead(world, events);
 }
 
+/** Hearts of friendship with Old Fen before he teaches the Ring shape. Placeholder. */
+export const RING_LESSON_HEARTS = 1;
+
 /**
  * Called by stepTalk (villagers.ts) before a villager picks a line of their own: what the story has them say to
  * the mage now, as pages, or null. Saying it is what moves the story on.
  */
 export function storyTalk(world: World, events: GameEvent[], villager: string): string[] | null {
   const s = world.story;
-  if (!s.guided) return null;
-  if (s.beat === 'arrive' && villager === 'maren') { setBeat(world, events, 'name'); return pages(world, 'welcome'); }
-  if (s.beat === 'fen-warning' && villager === 'fen') { finish(world, events, 'fen-warning'); return pages(world, 'fenWarning'); }
+  if (s.guided && s.beat === 'arrive' && villager === 'maren') { setBeat(world, events, 'name'); return pages(world, 'welcome'); }
+  if (s.guided && s.beat === 'fen-warning' && villager === 'fen') { finish(world, events, 'fen-warning'); return pages(world, 'fenWarning'); }
+  // once he is a friend, Old Fen teaches the Ring shape, guided or not (the forest's rune stone teaches Wall: lessons.ts)
+  if (villager === 'fen' && !shapeKnown(world, 'ring') && hearts(world, 'fen') >= RING_LESSON_HEARTS) {
+    learnShape(world, events, 'ring', 'fen');
+    return pages(world, 'ringLesson');
+  }
   return null;
 }
 

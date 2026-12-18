@@ -77,6 +77,8 @@
  "props/flowers": { "shape": "card" },
  "props/dune-grass": { "shape": "card" },
  "props/sea-rock": { "shape": "card" },
+ "props/rune-stone": { "shape": "card" },
+ "props/rune-stone-overgrown": { "shape": "card" },
  "props/stump": { "shape": "card" },
  "props/washing": { "shape": "card" },
  "props/washing-wet": { "shape": "card" },

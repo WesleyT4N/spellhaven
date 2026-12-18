@@ -330,6 +330,10 @@ try {
     // every short sound decoded first: run as a CI job of its own, this part does not follow the keys part's wait
     const sfxCount = readdirSync(new URL('../assets/audio/sfx/', import.meta.url)).length;
     await game.page.waitForFunction(n => window.spellhaven.audio().decoded >= n, sfxCount, { timeout: 10000 });
+    // and the audio running: a touch starts it, but the browser resumes it a moment later, so a first press can come
+    // before it runs and go unheard (a slow runner showed it). The game listens for this on the window too
+    await game.page.evaluate(() => window.dispatchEvent(new Event('touchend')));
+    await game.page.waitForFunction(() => window.spellhaven.audio().running, undefined, { timeout: 10000 });
     const charges = (): Promise<number> => game.page.evaluate(() => window.spellhaven.audio().log.filter(e => e.path === 'audio/sfx/cast-charge.mp3').length);
     let before = await charges();
     // the dodge button dodges and does not cast

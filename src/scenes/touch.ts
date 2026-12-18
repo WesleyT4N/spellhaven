@@ -108,6 +108,6 @@ export function mainButtonUse(world: World): UseHint | null {
   return useHint(world);
 }
 /** What the big button says for each thing it can use. */
-export const USE_NAME: Record<UseHint, string> = { talk: 'Talk', gather: 'Pick', board: 'Read', bed: 'Sleep', store: 'Shop', bench: 'Brew', orders: 'Order', lift: 'Take', sow: 'Sow', harvest: 'Pick', arrange: 'Lift', setdown: 'Set' };
+export const USE_NAME: Record<UseHint, string> = { talk: 'Talk', gather: 'Pick', board: 'Read', bed: 'Sleep', store: 'Shop', bench: 'Brew', orders: 'Order', lift: 'Take', sow: 'Sow', harvest: 'Pick', arrange: 'Lift', setdown: 'Set', stone: 'Read' };
 /** The clear button is on screen only while runes are pressed and the staff is in hand. */
 export const clearShown = (world: World): boolean => holdingStaff(world) && world.spells.combo.length > 0;

@@ -45,6 +45,7 @@ export const LINES = {
   wickLeads: lines('story.wickLeads'),
   lane: lines('story.lane'),
   fenWarning: lines('story.fenWarning'),
+  ringLesson: lines('story.ringLesson'),
 } satisfies Record<string, string[]>;
 
 /** The pages shown over black: as a new game opens, and the first time he steps into the tower (entries `card.<id>`). */

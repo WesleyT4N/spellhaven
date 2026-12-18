@@ -81,7 +81,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       // (a piece turned in the air makes no sound: Wes's call)
       case 'furniture-moved': case 'furniture-returned': case 'furniture-tidied': out.add('furniture-set'); break;
       // something asked for that cannot be done: one soft knock for all of them
-      case 'plot-refused': case 'act-refused': case 'no-staff': case 'rune-locked': out.add('refuse'); break;
+      case 'plot-refused': case 'act-refused': case 'no-staff': case 'rune-locked': case 'shape-refused': out.add('refuse'); break;
       case 'spell-discovered': case 'rune-unlocked': case 'defenses-unlocked': case 'town-named': out.add('discover'); break;
       case 'spell-hinted': case 'story-card': out.add('page-turn'); break;
       case 'friendship': if (e.gained > 0) out.add('heart'); break;
@@ -127,7 +127,8 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'tree-felled': out.add('tree-chop'); out.add('tree-crack'); break;
       // the skill tree: the bar filling to a new level, and a point spent on a skill
       case 'level-up': out.add('level-up'); break;
-      case 'skill-learned': out.add('skill-learn'); break;
+      case 'skill-learned': case 'shape-learned': out.add('skill-learn'); break;
+      case 'brambles-burned': out.add('brambles-burn'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');

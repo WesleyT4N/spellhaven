@@ -58,6 +58,9 @@ forest.props = [
   at('sign-town', 'sign', 2.5, 10.4, 32, 52, 50, { halfW: 4, up: 4, down: 1 }),
   // the west glade
   oak('glade-oak', 8, 8.5), stump(1, 13.5, 8), bush(1, 6.5, 15.5), rock(1, 14, 16),
+  // the rune stone (lessons.ts): grown over with brambles until fire burns them off, then it teaches the Wall shape.
+  // Its stages: overgrown, then bare. The place is a stand-in
+  { ...at('rune-stone', 'rune-stone-overgrown', 11.6, 9.4, 44, 58, 50, { halfW: 12, up: 7, down: 2 }), stages: ['props/rune-stone.png'], use: 'stone', hit: { halfW: 16, up: 40, down: 14 } },
   plant('herb-1', 'herb-patch', 7, 10), plant('herb-2', 'herb-patch', 9.5, 14.5), plant('herb-3', 'herb-patch', 14, 9.5),
   // the pond clearing
   bush(2, 16.5, 3), rock(2, 27, 3.4), rock(3, 21.3, 7.6), stump(2, 21, 2.4),

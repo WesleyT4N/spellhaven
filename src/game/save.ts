@@ -83,6 +83,9 @@ const UPGRADES: Record<number, (world: Json) => void> = {
     progress.spent = 0;
     progress.unlocks = old.filter(u => u !== 'rune-slot-2');
   },
+  // 16 to 17: shapes are learned (lessons.ts). A game saved before it knows all four; the missing list is filled in
+  // as a new world's.
+  16: () => {},
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

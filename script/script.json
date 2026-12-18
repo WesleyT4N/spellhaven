@@ -57,6 +57,11 @@
     "The last mage didn't fight them on her own. She set traps and wards on the roads. You can make them now. Look in your pack.",
     "Keep them off the inn's door. Hold it till the small hours and they give up and go home."
   ],
+  "story.ringLesson": [
+    "You've been good to an old man, mage, so here's a trick the last mage never had the patience for. Stop throwing every spell out in front of you.",
+    "Hold it close, then let it go all at once, round you like a ripple on a pond. A ring. Handy when they come at you from every side.",
+    "Steam, mist, sand, healing: those all want to come out round, not straight. Now they can. Go on, try it."
+  ],
   "beat.arrive.goal": [
     "Talk to Maren"
   ],

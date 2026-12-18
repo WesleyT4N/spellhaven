@@ -20,6 +20,8 @@ export function fxFromEvents(parts: ParticleFx, events: readonly GameEvent[]): v
     if (e.type === 'spell-fizzled') {
       // a puff of smoke at the staff, unless there was nothing to cast
       if (e.reason !== 'empty') parts.burst('fizzle-puff', e.x, e.y, STAFF_H);
+    } else if (e.type === 'brambles-burned') {
+      parts.burst('brambles-burn', e.x, e.y);
     } else if (e.type === 'repaired') {
       parts.burst('mend-burst', e.x, e.y);
     } else if (e.type === 'item-used') {

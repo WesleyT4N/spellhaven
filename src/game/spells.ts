@@ -4,7 +4,7 @@
 import { alive, gapTo, isPillar, newActor, PILLAR_ROW, pillarSpell, vecOf, type Actor } from './actors';
 import { actorAt, canStand, hitBox, offMap, shotPropAt, TILE } from './area';
 import { STEP_HZ } from './clock';
-import { spellRow, type ShapeId, type SpellRow } from './data/spells';
+import { SHAPE_IDS, spellRow, type ShapeId, type SpellRow } from './data/spells';
 import { landEffect, type Source, type Target } from './effects';
 import { eventsOf, type GameEvent } from './events';
 import { lockTarget } from './mage';
@@ -37,10 +37,12 @@ export interface SpellsState {
   known: string[];
   /** Spells he has been given a hint for and has not cast yet. */
   hinted: string[];
+  /** The shapes he has learned, in the order learned (lessons.ts). A spell in any other shape will not cast. */
+  shapes: ShapeId[];
   /** Shots in flight in the mage's area. */
   shots: Shot[];
 }
-export const newSpells = (): SpellsState => ({ combo: [], shape: null, spent: false, known: [], hinted: [], shots: [] });
+export const newSpells = (): SpellsState => ({ combo: [], shape: null, spent: false, known: [], hinted: [], shapes: [...SHAPE_IDS], shots: [] });
 
 // world.ts steps runes through this file, which keeps the rune rules in runes.ts without another line there
 export { readRunes } from './runes';

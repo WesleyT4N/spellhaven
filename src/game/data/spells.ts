@@ -16,6 +16,8 @@ export const MAX_RUNES = 2;
 
 /** The shapes a spell can take. */
 export const SHAPE_IDS = ['bolt', 'spray', 'ring', 'wall'] as const;
+/** The shapes a new game starts with. Old Fen teaches Ring and a rune stone in the forest teaches Wall (lessons.ts). */
+export const START_SHAPES: readonly ShapeId[] = ['bolt', 'spray'];
 export type ShapeId = typeof SHAPE_IDS[number];
 export const isShapeId = (s: string): s is ShapeId => SHAPE_IDS.some(id => id === s);
 

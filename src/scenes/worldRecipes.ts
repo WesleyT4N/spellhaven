@@ -115,6 +115,13 @@ const BURST_ROWS = {
     { at: 'hit', n: 10, kind: 'leaf', shape: { sphere: 2 }, dir: [1, 0, 0], speed: [40, 80], spread: 40, up: [10, 40], grav: 260, size: [2.5, 1.5], life: [0.4, 0.7], ramp: 'sand', spin: [10, 16], floor: 'bounce' },
     { at: 'hit', n: 5, kind: 'grain', dir: [1, 0, 0], speed: [30, 60], spread: 30, up: [10, 30], grav: 260, size: [1.5, 1.5], life: [0.3, 0.5], ramp: 'earth', rampFrom: 1 },
   ],
+  /** The brambles on the forest's rune stone going up: a sheet of flame, embers, charred leaves and dark smoke. */
+  'brambles-burn': [
+    { at: 'hit', rate: 70, dur: 0.6, kind: 'flame', shape: { box: [14, 4, 8] }, up: [10, 22], spread: 4, size: [12, 2], sj: 0.25, life: [0.4, 0.65], ramp: 'fire', rampFrom: 2, rampTo: 1, glow: 1.4 },
+    { at: 'hit', n: 22, kind: 'ember', shape: { box: [14, 4, 10] }, up: [30, 70], spread: 30, drag: 1.2, size: [2, 0.5], life: [0.6, 1.1], ramp: 'fire', glow: 2.2 },
+    { at: 'hit', n: 14, kind: 'leaf', shape: { box: [14, 4, 12] }, up: [20, 50], spread: 50, grav: 60, drag: 1.4, swirl: [1, 3], size: [2.5, 2], life: [0.9, 1.4], ramp: 'smoke', spin: [5, 10] },
+    { at: 'hit', t: 0.2, rate: 14, dur: 0.9, kind: 'puff', shape: { box: [12, 4, 14] }, dir: [1, 0, 0], speed: [3, 6], up: [12, 20], spread: 4, drag: 0.3, size: [5, 14], life: [1.2, 1.8], ramp: 'cloud', rampFrom: 1, a: 0.85 },
+  ],
   /** Leaves shaken out of a tree, or thrown up where its crown lands. */
   'leaf-burst': [
     { at: 'hit', n: 16, kind: 'leaf', shape: { sphere: 12 }, spread: 30, up: [5, 20], grav: 40, drag: 1.6, swirl: [1.5, 3], size: [3, 2.5], life: [0.9, 1.4], ramp: 'leaf', spin: [4, 9] },

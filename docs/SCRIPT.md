@@ -106,7 +106,7 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `card.opening`, `card.home` | A page over a dark screen: as a new game starts, and the first time the mage steps into the tower | 1 to 4 | 110 | none |
 | `card.omen-first`, `card.omen` | A page over the darkened tower room as the mage wakes on the day of a defense night, read after the day's summary: the first night (day 4), and every later one (day 7, 10 and so on) | 1 to 4 | 110 | none |
 | `card.scout-first`, `card.scout`, `card.dusk-first`, `card.dusk` | The lines under a short cutscene at the east gate on the day of a defense night, one at a time: the scouts, the first time the mage walks into town that day; dusk, as the inn's bell rings at 6 PM. The `-first` ones are for the first night | 1 to 4 | 110 | none |
-| `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenWarning` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}` |
+| `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenWarning`, `.ringLesson` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}` |
 | `beat.<id>.goal` | The quest tracker's line (and the quest log's) while it is the thing to do | 1 | 40 | `{n}`, `{of}` in `beat.meet.goal` only |
 | `beat.<id>.hint` | How to do it, under the goal in the quest log. May be empty | 0 or 1 | 44 | keys |
 | `beat.<id>.touch` | Shown in place of the hint on a phone or tablet. May be empty: the hint is then reused if it names no key | 0 or 1 | 44 | none |
