@@ -13,7 +13,7 @@ import ambienceTable from '../../assets/audio/ambience.json';
 import voiceTable from '../../assets/audio/voices.json';
 import { terrainAtPx, type Terrain } from '../game/area';
 import { isMuted, playAmbience, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
-import { findSpell } from '../game/data/spells';
+import { findSpell, type SpellRow } from '../game/data/spells';
 import { BENCH_USE } from '../game/alchemy';
 import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
@@ -37,7 +37,7 @@ export interface MusicRow { file: string; volume: number; loopStart: number; loo
 export const SOUNDS: Record<SoundName, SoundRow> = soundTable;
 export const MUSIC: Record<MusicName, MusicRow> = musicTable;
 
-/** What a spell sounds like as it goes off, by the tag of its first effect. */
+/** What each element of a spell sounds like as it goes off, by its effects' tags. */
 const CAST_SOUND: Record<Tag, SoundName> = {
   fire: 'spell-fire', water: 'spell-water', earth: 'spell-earth', wind: 'spell-wind', heal: 'spell-heal', force: 'spell-wind',
 };
@@ -51,6 +51,20 @@ const REACTION_SOUND: Record<Reaction, SoundName | null> = {
   doused: 'react-douse', smothered: 'react-smother', dried: 'react-dry', washed: 'react-wash', fanned: 'react-fan', longer: null,
 };
 const tagOf = (spell: string): Tag | undefined => findSpell(spell)?.effects[0]?.tag;
+/** A spell's shape layer, heard over its elements': the throw of a bolt, the sweep of a spray, the pulse of a ring. A wall is heard as it rises (`wall-raised`). */
+const SHAPE_SOUND: Record<SpellRow['shape']['kind'], SoundName | null> = { bolt: 'shape-bolt', spray: 'shape-spray', ring: 'shape-ring', wall: null };
+
+/**
+ * A spell going off, built from its parts as its look is (the design's "spell sound is layered the same way"):
+ * one sound for each element it is made of (Steam is fire and water) and then its shape's. A reaction it makes
+ * adds its own sound through its `reaction` event.
+ */
+export function spellSounds(spell: string): SoundName[] {
+  const row = findSpell(spell);
+  if (!row) return [CAST_SOUND.wind];
+  const shape = SHAPE_SOUND[row.shape.kind];
+  return [...new Set(row.effects.map(e => CAST_SOUND[e.tag])), ...(shape ? [shape] : [])];
+}
 
 /** The sounds one step's events call for, in order, each at most once. */
 export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
@@ -62,7 +76,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'spell-fizzled': out.add('fizzle'); break;
       case 'cast-start': out.add('cast-charge'); break;
       case 'dodge-start': out.add('dodge'); break;
-      case 'spell-cast': out.add(CAST_SOUND[tagOf(e.spell) ?? 'wind']); break;
+      case 'spell-cast': for (const s of spellSounds(e.spell)) out.add(s); break;
       case 'shot-burst': out.add(tagOf(e.spell) === 'fire' ? 'impact-fire' : 'hit'); break;
       case 'wall-raised': if (e.pillars.length) out.add('wall-rise'); break;
       case 'wall-fell': out.add('wall-fall'); break;
