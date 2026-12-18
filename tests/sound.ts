@@ -13,7 +13,7 @@ import { IDLE } from '../src/game/intent';
 import { newWorld, stepWorld } from '../src/game/world';
 import { stateIn } from '../src/game/here';
 import { NO_UI } from '../src/scenes/controls';
-import { BUBBLE_EVERY, CATCH_TOP, catchRate, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, ambienceFor, AMBIENCE, soundsForEvents, titleSounds, type SoundName } from '../src/scenes/sound';
+import { BUBBLE_EVERY, CATCH_TOP, catchRate, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, ambienceFor, AMBIENCE, soundsForEvents, spellSounds, titleSounds, type SoundName } from '../src/scenes/sound';
 import { must } from '../src/must';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
@@ -51,8 +51,15 @@ const run = (script: string): GameEvent[] => {
 // The second is there so the kill below is not the area's last, which would slow the world for a finishing blow)
 run('calm; monster capling 45.5 6.8; monster bramble-imp 43 6; tp 44 8.6; face ne; rune 1; cast; wait 70');
 // (the first fireball is a spell found, the Capling it hits catches fire, and turns to look)
-assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire', 'discover'], ['impact-fire', 'hit', 'react-catch', 'monster-notice']]);
+assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire', 'shape-bolt', 'discover'], ['impact-fire', 'hit', 'react-catch', 'monster-notice']]);
 assert.equal(must(heard[2], 'heard[2]').step - must(heard[1], 'heard[1]').step, 36, 'the whoosh comes a cast time after the charge');
+
+// a cast is heard as its parts: one sound for each element it carries, then its shape's (a wall is heard as it rises instead)
+assert.deepEqual(spellSounds('steam'), ['spell-fire', 'spell-water', 'shape-ring']);
+assert.deepEqual(spellSounds('steam:bolt'), ['spell-fire', 'spell-water', 'shape-bolt']);
+assert.deepEqual(spellSounds('sandstorm:spray'), ['spell-earth', 'spell-wind', 'shape-spray']);
+assert.deepEqual(spellSounds('great-fireball'), ['spell-fire', 'shape-bolt'], 'two fire runes are one fire sound');
+assert.deepEqual(spellSounds('gust:wall'), ['spell-wind']);
 
 // a second fireball kills the monster: its poof joins the burst. Each sound plays once per step however many events ask
 heard.length = 0;
@@ -89,8 +96,8 @@ assert.deepEqual(heard.map(h => h.sounds), [['dodge'], ['cast-charge'], ['dodge'
 // the fourth discovery's XP fills the first level, which chimes as well
 heard.length = 0;
 run('rune 2; cast; wait 40; rune 3; cast; wait 40; rune 2; rune 3; cast; wait 60');
-assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water', 'discover'], ['rune-select'], ['cast-charge'], ['spell-earth', 'discover'],
-  ['rune-select'], ['rune-select'], ['cast-charge'], ['spell-heal', 'discover', 'level-up']]);
+assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water', 'shape-spray', 'discover'], ['rune-select'], ['cast-charge'], ['spell-earth', 'shape-spray', 'discover'],
+  ['rune-select'], ['rune-select'], ['cast-charge'], ['spell-heal', 'shape-ring', 'discover', 'level-up']]);
 assert.deepEqual(soundsForEvents([{ type: 'skill-learned', skill: 'sturdy', points: 0 }]), ['skill-learn']);
 assert.deepEqual(soundsForEvents([{ type: 'actor-hurt', actor: 'mage', amount: 5, hp: 95, tag: 'force', source: 'imp', x: 0, y: 0 }]), ['mage-hurt']);
 // the Shell Crab: its pincers snap as it strikes, and a hit on its shell clinks
@@ -257,7 +264,7 @@ assert.equal(state.running, false);
 assert.equal(state.wanted, MUSIC['town-day'].file);
 assert.deepEqual(state.log.filter(e => e.kind === 'music').map(e => e.path), [MUSIC['town-day'].file], 'the track is asked for once, not every step');
 assert.deepEqual(state.log.filter(e => e.kind === 'sfx').map(e => e.path.replace('audio/sfx/', '').replace('.mp3', '')),
-  ['rune-select', 'cast-charge', 'spell-water', 'discover', 'footstep-cobble', 'footstep-cobble', 'footstep-cobble']);
+  ['rune-select', 'cast-charge', 'spell-water', 'shape-spray', 'discover', 'footstep-cobble', 'footstep-cobble', 'footstep-cobble']);
 assert.ok(state.log.every(e => !e.heard));
 
 // menus: opening, moving, confirming and backing out each have a sound, and the music drops while one is open

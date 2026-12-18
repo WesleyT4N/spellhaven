@@ -11,7 +11,7 @@ import type { Face, V } from '../../engine/modelFile';
 import type { InkRule } from '../../engine/ink';
 import { cell, view, H, TILE, type Ctx } from '../../engine/gfx';
 import { tapped } from '../../engine/input';
-import { everySpell, spellRow } from '../../game/data/spells';
+import { SHAPES, everySpell, findSpell, spellRow } from '../../game/data/spells';
 import type { Intent } from '../../game/intent';
 import { readControls, type Controls } from '../../scenes/controls';
 import { MONSTER_BODY } from '../../game/actors';
@@ -27,6 +27,7 @@ import type { Scene } from '../../scenes/scene';
 import { label } from '../../scenes/ui';
 import { drawFrame } from '../../scenes/worldFx';
 import { BURSTS, STEADY, isBurstName, isSteadyName } from '../../scenes/worldRecipes';
+import { spellSounds } from '../../scenes/sound';
 import {
   buildCatalogue, changes, clipFrame, effectProblems, fields, getAt, restore, setAt,
   type Catalogue, type Json, type JsonObject, type Path,
@@ -149,9 +150,13 @@ export class LabScene implements Scene {
       const n = assetModel(e.sprite)?.shapes.length ?? 1;
       return Array.from({ length: n }, (_, i) => ({ key: `${e.path}#${i}`, text: n > 1 ? `${e.name} ${i}` : e.name }));
     });
-    // the spells, cast by the mage; then the world's toon effects, played beside him (a burst over and over, a steady one held)
+    // the spells, cast by the mage, each combination of runes under each shape; then the world's toon effects, played beside
+    // him (a burst over and over, a steady one held)
     if (tab === 'play') return [
-      ...everySpell().map(s => ({ key: s.id, text: `${s.name}  (${s.runes.join(' + ')})` })),
+      ...SHAPES.flatMap(shape => [
+        { key: `shape:${shape.id}`, text: shape.name, group: true },
+        ...everySpell().filter(s => s.shape.kind === shape.id).map(s => ({ key: s.id, text: `${s.name}  (${s.runes.join(' + ')})` })),
+      ]),
       { key: 'fx:*', text: 'Effects', group: true },
       ...Object.keys(BURSTS).map(n => ({ key: `fx:${n}`, text: n })),
       ...Object.keys(STEADY).map(n => ({ key: `fx:${n}`, text: `${n}  (steady)` })),
@@ -171,7 +176,7 @@ export class LabScene implements Scene {
     if (tab === 'play') {
       if (!this.ground) this.resetGround();
       // picking a spell from the list casts it; picking an effect plays it beside the mage (stepGround)
-      if (key !== undefined && this.pick.play === key && !key.startsWith('fx:')) this.queue.push(...spellPresses(spellRow(key)));
+      if (key !== undefined && this.pick.play === key && !key.startsWith('fx:') && !key.startsWith('shape:')) this.queue.push(...spellPresses(spellRow(key)));
       this.fxT = 0;
     }
     this.t = 0;
@@ -210,6 +215,20 @@ export class LabScene implements Scene {
     this.log.push(...events.map(e => `${g.scene.world.step}: ${formatEvent(e)}`.slice(0, 110)));
     this.log.splice(0, Math.max(0, this.log.length - 12));
     this.logEl.textContent = this.log.join('\n');
+  }
+
+  /** The parts of the picked spell, and the sounds its cast is heard as: one for each element, then its shape's. */
+  private spellParts(): Node[] {
+    const spell = findSpell(this.pick.play);
+    if (!spell) return [];
+    const shape = SHAPES.find(s => s.id === spell.shape.kind);
+    return [
+      h('h2', {}, spell.name),
+      row('Runes', h('span', {}, spell.runes.join(' + '))),
+      row('Shape', h('span', {}, shape?.name ?? spell.shape.kind)),
+      row('Effects', h('span', {}, spell.effects.map(e => e.tag).join(', '))),
+      row('Sounds', h('span', {}, spellSounds(spell.id).join(' + '))),
+    ];
   }
 
   /** Test ground: the picked world effect, a little east of the mage and as high as a hit: a burst every 1.5 s, a steady one held. */
@@ -329,6 +348,7 @@ export class LabScene implements Scene {
         h('div', { class: 'row' },
           button('Start again', () => { this.resetGround(); this.buildRight(); }),
           button('State and events', () => { this.pending = { ...(this.pending ?? readControls()), debug: true }; if (this.paused) this.stepGround(); })),
+        ...this.spellParts(),
         h('h2', {}, 'What happened'),
         this.logEl,
       );

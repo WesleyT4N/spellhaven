@@ -40,12 +40,16 @@ CUTS = {
     "page-turn": (1.2, 1.95), "sow": (2.8, 3.45), "note-pin": (0.2, 0.8), "equip": (0.2, 1.0),
     "furniture-lift": (0.45, 1.1), "drop-land": (0.65, 1.0), "drop-collect": (0.0, 0.6),
 }
+# A generated effect whose take was right but sat too low or too high: an ffmpeg audio filter run on the download first.
+FILTERS = {
+    "shape-bolt": "highpass=f=300,highpass=f=300",
+}
 
 
-def decode(path: Path, channels: int) -> np.ndarray:
+def decode(path: Path, channels: int, filters: str = "") -> np.ndarray:
     """A file as float samples, shape (n, channels)."""
     raw = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", str(channels), "-ar", str(RATE), "-"],
+        ["ffmpeg", "-v", "error", "-i", str(path), *(["-af", filters] if filters else []), "-f", "f32le", "-ac", str(channels), "-ar", str(RATE), "-"],
         check=True, capture_output=True).stdout
     return np.frombuffer(raw, dtype=np.float32).reshape(-1, channels).copy()
 
@@ -60,7 +64,7 @@ def encode(samples: np.ndarray, path: Path, bitrate: str) -> None:
 
 def build_sfx(src: Path) -> dict:
     """Trim, level and fade one effect. Returns what was measured."""
-    x = decode(src, 1)[:, 0]
+    x = decode(src, 1, FILTERS.get(src.stem, ""))[:, 0]
     if src.stem in CUTS:
         a, b = CUTS[src.stem]
         x = x[int(a * RATE):int(b * RATE)]
