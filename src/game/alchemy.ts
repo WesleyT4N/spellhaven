@@ -10,7 +10,8 @@ import { recipeRow, type RecipeRow } from './data/recipes';
 import { repairRow, type RepairRow } from './data/repairs';
 import type { GameEvent } from './events';
 import { grant, unlocked } from './progress';
-import { gameMinutes, nearUse } from './tower';
+import { gameMinutes } from './clock';
+import { nearUse } from './reach';
 import { brewTime } from './upgrades';
 import type { World } from './world';
 

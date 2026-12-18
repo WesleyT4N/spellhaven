@@ -8,14 +8,15 @@ import fc from 'fast-check';
 import { UPGRADE, UPGRADES } from '../src/game/data/upgrades';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
-import { type Face, areaH, areaW, canStand, exitAt, moveActor, newArea, PERSONAL_SPACE, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
+import { type Face, areaH, areaW, canStand, exitAt, HEAD_ROOM, moveActor, newArea, PERSONAL_SPACE, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS, areaOf } from '../src/game/areas';
 import { ROOM } from '../src/game/areas/tower';
 import { GRID, furniture, groundOf, roomFault } from '../src/game/furniture';
 import { areaIn } from '../src/game/here';
 import { DOORS, town } from '../src/game/areas/town';
-import { addItem, BAR_SLOTS, countItem, holdingStaff, HOME, newBag, removeItem, ripe } from '../src/game/bag';
+import { addItem, BAR_SLOTS, countItem, holdingStaff, HOME, newBag, removeItem } from '../src/game/bag';
+import { ripe } from '../src/game/gather';
 import { canHold } from '../src/game/hotbar';
 import { ITEMS, itemRow } from '../src/game/data/items';
 import { recipeRow, RECIPES } from '../src/game/data/recipes';
@@ -23,7 +24,7 @@ import { repairRow } from '../src/game/data/repairs';
 import { BENCH_USE, BREWING, canBrew } from '../src/game/alchemy';
 import { QUICK_SLOTS, USE_WALK } from '../src/game/consume';
 import { STORE_USE, storeOpen } from '../src/game/store';
-import { gameMinutes } from '../src/game/tower';
+import { gameMinutes } from '../src/game/clock';
 import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
 import { ALL_REQUESTS, requestRow } from '../src/game/data/requests';
@@ -414,6 +415,20 @@ check('anywhere a walker can stand is on the map, out of the water and clear of 
   assert.notEqual(terrainAtPx(town, p.x, p.y), 'water');
   assert.equal(propAt(town, p.x, p.y), null);
 });
+
+check('standing looks only at the props near a point, and says the same as checking every solid prop of the area',
+  fc.tuple(fc.constantFrom(...Object.values(AREAS)), fc.nat(), fc.double({ min: -1, max: 1, noNaN: true }), fc.double({ min: -1, max: 1, noNaN: true }),
+    fc.record({ halfW: fc.integer({ min: 1, max: 24 }), halfD: fc.integer({ min: 1, max: 16 }) })), ([a, pick, fx, fy, feet]) => {
+    // a row of points across a solid prop's blocked ground and just past its sides, where the feet may straddle two strips
+    const solids = a.props.filter(p => p.solid), p = must(solids[pick % solids.length], 'a solid prop');
+    const s = must(p.solid, 'its box');
+    const y = p.y + (fy < 0 ? fy * (s.up + feet.halfD + 2) : fy * (s.down + feet.halfD + 2)), reach = s.halfW + feet.halfW + 2;
+    for (let x = p.x - reach + fx; x <= p.x + reach; x++) {
+      const plain = !(x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) && terrainAtPx(a, x, y) !== 'water' &&
+        a.props.every(q => !q.solid || !(Math.abs(x - q.x) < q.solid.halfW + feet.halfW && y + feet.halfD > q.y - q.solid.up && y - feet.halfD < q.y + q.solid.down));
+      assert.equal(canStand(a, x, y, feet), plain, `${a.id} at (${x}, ${y}) by ${p.id}`);
+    }
+  });
 
 check('a spell lands on a prop wherever its ground is blocked, and a hit box never blocks walking',
   fc.record({ x: fc.double({ min: 0, max: areaW(town), noNaN: true }), y: fc.double({ min: 0, max: areaH(town), noNaN: true }) }), p => {

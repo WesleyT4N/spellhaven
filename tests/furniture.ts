@@ -10,7 +10,7 @@ import { GRID, floating, furniture, groundOf, liftablePiece, placeRefusal, roomF
 import { areaIn } from '../src/game/here';
 import { loadSave, saveText } from '../src/game/save';
 import { endDay, nearBed } from '../src/game/time';
-import { nearUse } from '../src/game/tower';
+import { nearUse } from '../src/game/reach';
 import { useHint } from '../src/game/useHint';
 import { newWorld, type World } from '../src/game/world';
 import { areaHere } from '../src/game/here';

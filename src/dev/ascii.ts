@@ -5,7 +5,7 @@ import { spellPressed } from '../game/runes';
 import type { GameEvent } from '../game/events';
 import { clockText } from '../game/time';
 import { brewLeft } from '../game/alchemy';
-import { ripe } from '../game/bag';
+import { ripe } from '../game/gather';
 import { REQUESTS } from '../game/data/requests';
 import { requestProgress } from '../game/requests';
 import type { World } from '../game/world';

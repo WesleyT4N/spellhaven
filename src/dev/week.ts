@@ -11,7 +11,7 @@ import { wardRow } from '../game/data/wards';
 import { canBrew } from '../game/alchemy';
 import { DEFENSE, INN_DOOR, innHealth, nightOn, placeSpot } from '../game/defense';
 import type { GameEvent } from '../game/events';
-import { ripe } from '../game/bag';
+import { ripe } from '../game/gather';
 import { skillPoints, unlocked } from '../game/progress';
 import { boardRequests, handIn, leaves, openRequests } from '../game/requests';
 import { REQUESTS } from '../game/data/requests';

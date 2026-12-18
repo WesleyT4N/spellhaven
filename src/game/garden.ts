@@ -121,7 +121,7 @@ function tilesUnder(x: number, y: number, radius: number): Array<{ tx: number; t
   return out;
 }
 
-/** Called once per step by stepWorld, after stepBag: the morning's growth, spells coming down on the ground, and the interact key at a plot. */
+/** Called once per step by stepWorld, after stepGather: the morning's growth, spells coming down on the ground, and the interact key at a plot. */
 export function stepGarden(world: World, _intent: Intent, events: GameEvent[]): void {
   const garden = world.garden, plots = garden.plots, here = world.mage.area;
   // a new morning: what was watered yesterday has grown a day, and every plot is dry again
