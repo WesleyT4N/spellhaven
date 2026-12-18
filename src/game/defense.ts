@@ -15,7 +15,8 @@
 // field over the town (every walkable half-tile's distance to the inn's door, counting a barrier as a long detour).
 //
 // The parts live in defense/: state.ts (numbers, saved state, readers), placing.ts (making, placing, lifting, a
-// barrier rising), field.ts (the flow field and marchOn) and night.ts (the bell, the waves, winning and losing).
+// barrier rising), field.ts (the flow field and marchOn), moat.ts (earth on a frost ward's ground making mud) and
+// night.ts (the bell, the waves, winning and losing).
 // This file is the step that ties them together, and everything outside imports from here.
 import { alive } from './actors';
 import { heldItem } from './bag';
@@ -31,8 +32,10 @@ import { beginNight, stepNight, stepShelter } from './defense/night';
 import { lift, make, place } from './defense/placing';
 import { DEFENSE, DEFENSES_UNLOCK, nightAhead, TOWN, townActors, type Omen } from './defense/state';
 import { nightNumber } from './time';
+import { mudOf, stepMoats } from './defense/moat';
 
 export { crosses, distToInn, marchOn, wayToInn } from './defense/field';
+export { MOAT, mudOf, muddies } from './defense/moat';
 export { liftable, makeRefusal, pickUpDefense, placeRefusal, placeSpot } from './defense/placing';
 export {
   DEFENSE, DEFENSES_UNLOCK, INN_DOOR, TOWN, feetDist, feetOf, fighting, innHealth, isDefenseActor, minutesToNight, newDefense, nightAhead, nightOn, sheltering,
@@ -57,6 +60,7 @@ export function stepDefense(world: World, intent: Intent, events: GameEvent[]): 
     else if (t.minutes >= DEFENSE.bell) stepShelter(world, events);
   }
   if (world.mage.area === TOWN) stepPlaced(world, events);
+  stepMoats(world, events);
   if (d.night) stepNight(world, events, d.night);
   d.wasDown = isDown(world);
 }
@@ -84,7 +88,8 @@ function stepPlaced(world: World, events: GameEvent[]): void {
     const reach = row.burst ?? row.radius;
     for (const a of monsters) {
       if (!alive(a) || Math.hypot(a.x - p.x, a.y - p.y) > reach) continue;
-      for (const fx of row.effects) landEffect(world, events, fx, { id: p.id, team: 'town' }, { kind: 'actor', id: a.id }, a.x, a.y);
+      // a ward whose ground is mud leaves its water's state to the mud: its pulse still slows, but neither wets nor washes
+      for (const fx of row.effects) landEffect(world, events, mudOf(p) > 0 ? { ...fx, react: false } : fx, { id: p.id, team: 'town' }, { kind: 'actor', id: a.id }, a.x, a.y);
     }
     p.charges--; p.cd = row.every;
     events.push({ type: 'defense-fired', id: p.id, ward: row.id, x: p.x, y: p.y, left: p.charges });

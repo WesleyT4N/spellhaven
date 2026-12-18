@@ -163,6 +163,9 @@ export type GameEvent =
   | { type: 'monster-fled'; actor: string; row: string; x: number; y: number }
   | { type: 'barrier-raised'; id: string; x: number; y: number }
   | { type: 'barrier-broken'; id: string; x: number; y: number }
+  /** An earth spell churned a frost ward's ground to mud (`longer` when there was mud already), and the mud dried (defense/moat.ts). */
+  | { type: 'moat-made'; id: string; x: number; y: number; longer: boolean }
+  | { type: 'moat-dried'; id: string; x: number; y: number }
   | { type: 'night-ended'; day: number; result: 'won' | 'lost'; killed: number; innHp: number; reward: Reward; lostGold: number; hurt: string[]; died: string[] }
   // the story (stream K): the current beat changed ('' for none), the town was named, a page of story to show over black
   | { type: 'story-beat'; beat: string }

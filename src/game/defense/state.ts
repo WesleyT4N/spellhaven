@@ -67,6 +67,8 @@ export interface Placed {
   charges: number;
   /** Steps until it can fire again. */
   cd: number;
+  /** A frost ward's ground churned to mud by an earth spell: steps until it dries (defense/moat.ts). Absent when it is not. */
+  mud?: number;
 }
 
 export interface Night {

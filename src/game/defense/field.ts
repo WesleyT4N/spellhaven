@@ -1,7 +1,7 @@
 // How the monsters of the night find the inn: a flow field over the town (every walkable half-tile's distance to
-// the inn's door, counting a raised barrier as a long detour), and marchOn, which monsters.ts asks where to go.
+// the inn's door, counting a raised barrier or a wall spell's pillar as a long detour), and marchOn, which monsters.ts asks where to go.
 // Fields are worked out from the World and never saved.
-import { alive, type Actor } from '../actors';
+import { alive, isPillar, type Actor } from '../actors';
 import { areaH, areaW, canStand } from '../area';
 import { DOORS } from '../areas/town';
 import type { MonsterRow } from '../data/monsters';
@@ -22,7 +22,12 @@ interface Field {
 const fields = new Map<string, Field>();
 let ground: Uint8Array | null = null;
 
-export const raisedBarriers = (world: World): Actor[] => townActors(world).filter(a => isDefenseActor(a) && a.id !== INN_DOOR.id && alive(a));
+/**
+ * What stands in the march's way: the raised barriers, and the pillars of a wall spell the mage has raised in the
+ * town (the design's "walls block marching paths"). A monster goes round them if that is short, or breaks through.
+ */
+export const raisedBarriers = (world: World): Actor[] =>
+  townActors(world).filter(a => alive(a) && a.id !== INN_DOOR.id && (isDefenseActor(a) || (isPillar(a) && a.team === 'town')));
 
 function fieldFor(world: World): Field {
   const walls = raisedBarriers(world);
