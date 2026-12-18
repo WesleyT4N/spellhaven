@@ -1,10 +1,12 @@
 // What the interact key reaches: the nearest actor, usable prop or garden plot in front of the mage, or, with nothing
 // in front, the nearest one right beside or behind him. Read by the step (an interact event, which turns him toward
-// what it reached), by the furniture (the piece he would lift) and by the use hint.
+// what it reached), by the furniture (the piece he would lift) and by the use hint. `nearUse` is the wider check the
+// menus use: they stay open while he stands by their prop.
 import { alive, vecOf } from './actors';
 import type { Target } from './effects';
 import { PLOT_USE, plotCentre, plotsIn } from './garden';
-import { areaHere, stateHere } from './here';
+import type { Prop } from './area';
+import { areaHere, areaIn, stateHere } from './here';
 import type { World } from './world';
 
 /**
@@ -66,4 +68,16 @@ export function reachOf(world: World): Reached | null {
   let best: { reached: Reached; score: number } | undefined;
   for (const f of found) if (!best || f.score < best.score) best = f;
   return best?.reached ?? null;
+}
+
+/** The prop with this `use` within the mage's reach, whichever way he faces, or null. Menus stay open while he stands there. */
+export function nearUse(world: World, use: string): Prop | null {
+  const m = world.mage;
+  for (const p of areaIn(world, m.area).props) {
+    if (p.use !== use) continue;
+    const s = p.solid ?? { halfW: 0, up: 0, down: 0 };
+    const dx = Math.max(p.x - s.halfW - m.x, 0, m.x - (p.x + s.halfW)), dy = Math.max(p.y - s.up - m.y, 0, m.y - (p.y + s.down));
+    if (Math.hypot(dx, dy) <= REACH + REACH_RADIUS) return p;
+  }
+  return null;
 }

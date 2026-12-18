@@ -19,7 +19,7 @@ import { REPAIRS } from '../src/game/data/repairs';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
 import { sellable, stock, storeOpen } from '../src/game/store';
-import { gameMinutes } from '../src/game/tower';
+import { gameMinutes } from '../src/game/clock';
 import { HELD } from '../src/scenes/particles';
 import { STEADY } from '../src/scenes/worldRecipes';
 import { WINDOW_FRAMES, windowMix } from '../src/scenes/towerView';

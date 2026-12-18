@@ -4,18 +4,15 @@
 // (an `Act` on the intent) is checked and carried out: a trade at the store (store.ts), a repair or a brew at the
 // bench (alchemy.ts), eating or drinking something (consume.ts). A menu can only ask; the rules here decide, so a
 // test, a script and the screen all go through the same checks.
-import type { Prop } from './area';
 import { newUpgrades, order, stepUpgrades, type UpgradesState } from './upgrades';
 import { collectBrew, newBrewState, startBrew, repair, stepBrew, type Brew } from './alchemy';
 import { beginUse, fillQuick, setQuick } from './consume';
 import type { GameEvent } from './events';
 import { moveFurniture, stepFurniture, tidyFurniture, type Held, type Layout } from './furniture';
-import { areaIn } from './here';
 import type { Intent } from './intent';
 import { learn } from './skills';
 import { buy, sell } from './store';
 import type { World } from './world';
-import { REACH, REACH_RADIUS } from './reach';
 
 export interface TowerState {
   /** What is on the bench: brewing, or ready and waiting to be collected. Null when the bench is empty. */
@@ -31,22 +28,7 @@ export interface TowerState {
 }
 export const newTower = (): TowerState => ({ brew: newBrewState(), quick: [null, null], layout: {}, held: null, upgrades: newUpgrades() });
 
-/** Game minutes since the first midnight. It only ever goes up, through nights and late wakes, so times can be compared. */
-export const gameMinutes = (world: World): number => (world.time.day - 1) * 24 * 60 + world.time.minutes;
-
-/** The prop with this `use` within the mage's reach, whichever way he faces, or null. Menus stay open while he stands there. */
-export function nearUse(world: World, use: string): Prop | null {
-  const m = world.mage;
-  for (const p of areaIn(world, m.area).props) {
-    if (p.use !== use) continue;
-    const s = p.solid ?? { halfW: 0, up: 0, down: 0 };
-    const dx = Math.max(p.x - s.halfW - m.x, 0, m.x - (p.x + s.halfW)), dy = Math.max(p.y - s.up - m.y, 0, m.y - (p.y + s.down));
-    if (Math.hypot(dx, dy) <= REACH + REACH_RADIUS) return p;
-  }
-  return null;
-}
-
-/** Called once per step by stepWorld, after stepInteract and stepBag. `asked` is the intent before a floating piece took its keys (furniture.ts). */
+/** Called once per step by stepWorld, after stepInteract, stepBag and stepGather. `asked` is the intent before a floating piece took its keys (furniture.ts). */
 export function stepTower(world: World, intent: Intent, events: GameEvent[], asked: Intent = intent): void {
   stepUpgrades(world, events);
   stepBrew(world, events);
