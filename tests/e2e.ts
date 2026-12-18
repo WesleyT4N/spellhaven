@@ -353,7 +353,7 @@ try {
     await press('dodge');
     await until(w => w.mage.state === 'dodge');
     await rested();
-    // a rune button held and flicked up casts the runes as a bolt; flicked left, as a spray
+    // a rune button held and flicked up casts the runes as a bolt; flicked left, as a spray; up and right, as a wall
     const flick = async (id: string, dx: number, dy: number): Promise<void> => {
       const b = at(id);
       await send('pointerdown', b.x, b.y, 9);
@@ -366,6 +366,11 @@ try {
     await rested();
     await flick('rune0', -24, 0);
     await until(w => w.mage.state === 'cast' && w.mage.casting === 'fireball:spray');
+    await press('dodge');
+    await rested();
+    // up and right, as a wall
+    await flick('rune2', 17, -17);
+    await until(w => w.mage.state === 'cast' && w.mage.casting === 'sprout:wall');
     await press('dodge');
     await rested();
     // the clear button drops the runes pressed, and with none pressed it is not there to press

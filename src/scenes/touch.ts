@@ -10,7 +10,7 @@
 // press will do, and does that. mainButtonUse decides which, and both controls.ts and hud.ts ask it.
 //
 // A rune button is pressed as the finger goes down. Held and flicked one way, the same finger casts the runes
-// pressed in a shape: up a bolt, left a spray, up and left a ring (FLICKS). A plain tap and the big button cast
+// pressed in a shape: up a bolt, left a spray, up and left a ring, up and right a wall (FLICKS). A plain tap and the big button cast
 // them in their own spell's shape.
 import { H, view } from '../engine/gfx';
 import { holdingStaff } from '../game/bag';
@@ -40,7 +40,7 @@ const RUNE_ARC = 74, OUTER_ARC = 123;
 const RUNE_AT = [171, 206, 241, 276], DODGE_AT = 187, LOCK_AT = 211, CLEAR_AT = 234;
 
 /** The ways a rune button can be flicked, as an angle in degrees with up at 90 and left at 180, and the shape each casts. */
-export const FLICKS: ReadonlyArray<{ shape: ShapeId; deg: number }> = [{ shape: 'bolt', deg: 90 }, { shape: 'ring', deg: 135 }, { shape: 'spray', deg: 180 }];
+export const FLICKS: ReadonlyArray<{ shape: ShapeId; deg: number }> = [{ shape: 'wall', deg: 45 }, { shape: 'bolt', deg: 90 }, { shape: 'ring', deg: 135 }, { shape: 'spray', deg: 180 }];
 /** How far from the way a flick is meant to go it may stray and still count, in degrees. */
 const FLICK_SPREAD = 22.5;
 

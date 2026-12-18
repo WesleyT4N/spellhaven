@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { UPGRADE, UPGRADES } from '../src/game/data/upgrades';
 import { describe } from '../src/dev/ascii';
-import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
+import { alive, DIRS, isPillar, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
 import { type Face, areaH, areaW, canStand, exitAt, HEAD_ROOM, moveActor, newArea, PERSONAL_SPACE, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS, areaOf } from '../src/game/areas';
@@ -46,7 +46,7 @@ import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodge
 import { MAGE_HP, MAGE_MANA } from '../src/game/mage';
 import { monsterRow, MONSTERS, WEAK_DAMAGE } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
-import { AIM_CONE, aimShot, SHOT_PAD } from '../src/game/spells';
+import { AIM_CONE, aimShot, SHOT_PAD, WALL_STEPS } from '../src/game/spells';
 import { grant, levelOf, skillPoints, unlocked } from '../src/game/progress';
 import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from '../src/game/requests';
 import { DISCOVERY_XP, FIZZLE_MANA, runeKnown, runeSlots } from '../src/game/runes';
@@ -94,7 +94,7 @@ const axis = fc.constantFrom(-1, 0, 1);
 const stretch = fc.record({
   hold: fc.integer({ min: 1, max: 45 }),
   x: axis, y: axis,
-  press: fc.constantFrom('none', 'none', 'none', 'cast', 'cast', 'dodge', 'dodge', 'rune0', 'rune1', 'rune2', 'rune3', 'interact', 'quick', 'saved', 'lock', 'next', 'last', 'clear'),
+  press: fc.constantFrom('none', 'none', 'none', 'cast', 'cast', 'dodge', 'dodge', 'rune0', 'rune1', 'rune2', 'rune3', 'interact', 'quick', 'saved', 'lock', 'next', 'last', 'clear', 'wall', 'ring', 'bolt'),
 });
 /** A whole session as one intent per step. */
 const session: fc.Arbitrary<Intent[]> = fc.array(stretch, { minLength: 1, maxLength: 40 }).map(parts => parts.flatMap(p => {
@@ -102,6 +102,7 @@ const session: fc.Arbitrary<Intent[]> = fc.array(stretch, { minLength: 1, maxLen
   const first: Intent = { ...held, cast: p.press === 'cast', dodge: p.press === 'dodge', interact: p.press === 'interact', saved: p.press === 'saved', lock: p.press === 'lock',
     rune: p.press.startsWith('rune') ? Number(p.press.slice(4)) : null, quick: p.press === 'quick' ? 0 : null,
     ...(p.press === 'clear' ? { clear: true } : {}),
+    ...(p.press === 'wall' || p.press === 'ring' || p.press === 'bolt' ? { shape: p.press } : {}),
     ...(p.press === 'next' ? { cycle: 1 as const } : p.press === 'last' ? { cycle: -1 as const } : {}) };
   return [first, ...Array.from({ length: p.hold - 1 }, () => held)];
 }));
@@ -187,6 +188,9 @@ function playSound(w: World, steps: Intent[]): void {
     for (const a of actorsHere(w)) assert.ok(a.hp >= 0 && a.hp <= a.maxHp && Number.isFinite(a.x) && Number.isFinite(a.y), `bad actor ${a.id}: ${where()}`);
     assert.ok(Object.values(w.areas).every(st => st.actors.every(alive)));
     assert.ok(w.mage.mana >= 0 && w.mage.mana <= w.mage.maxMana);
+    // a wall spell's pillars stand clear of everyone, on ground they can stand on, and none outlasts its time
+    for (const st of Object.values(w.areas)) for (const a of st.actors) if (isPillar(a)) assert.ok(a.t < WALL_STEPS, `${a.id} has stood too long: ${where()}`);
+    for (const a of stateHere(w).actors) if (isPillar(a)) assert.ok(canStand(areaHere(w), a.x, a.y, a.feet, actorsHere(w), a), `${a.id} stands in something: ${where()}`);
     // monsters stay on ground they can stand on, clear of everyone, and never move faster than a lunge plus a shove
     for (const a of stateHere(w).actors) {
       if (a.kind !== 'monster') continue;
@@ -763,7 +767,7 @@ check('a shot flies over what its caster\'s side has built, and lands on what th
 /** A session that starts with one rune slot on some seeds, as a new game does, so about half the games earn the second by XP. */
 const headStart = (w: World, s: number): void => { if (s % 2) w.progress.skills = w.progress.skills.filter(u => u !== TWIN_RUNES); };
 
-check('clear drops the runes pressed and touches nothing else, and a cast after it has nothing to cast', fc.tuple(seed, session), ([s, steps]) => {
+check('clear drops the runes and the shape pressed and touches nothing else, and a cast after it has nothing to cast', fc.tuple(seed, session), ([s, steps]) => {
   const w = newWorld(s);
   headStart(w, s);
   playAll(w, steps);
@@ -772,10 +776,10 @@ check('clear drops the runes pressed and touches nothing else, and a cast after 
   const events = stepWorld(w, { ...IDLE, clear: true });
   stepWorld(plain, { ...IDLE });
   fc.pre(liveSteps(w) === live + 1); // (a hit pause keeps the press for later)
-  assert.deepEqual(w.spells.combo, []);
-  assert.equal(eventsOf(events, 'combo-cleared').length, Number(plain.spells.combo.length > 0));
-  // but for the runes, it is the game that an idle step would have left
-  assert.deepEqual({ ...w, spells: { ...w.spells, combo: plain.spells.combo, spent: plain.spells.spent } }, plain);
+  assert.deepEqual([w.spells.combo, w.spells.shape], [[], null]);
+  assert.equal(eventsOf(events, 'combo-cleared').length, Number(plain.spells.combo.length > 0 || plain.spells.shape !== null));
+  // but for the runes and the shape, it is the game that an idle step would have left
+  assert.deepEqual({ ...w, spells: { ...w.spells, combo: plain.spells.combo, shape: plain.spells.shape, spent: plain.spells.spent } }, plain);
   const next = stepWorld(w, { ...IDLE, cast: true });
   if (liveSteps(w) === live + 2 && w.mage.hp > 0 && w.bag.bar[w.bag.held] === 'staff' && eventsOf(next, 'cast-start').length + eventsOf(next, 'spell-fizzled').length)
     assert.deepEqual(eventsOf(next, 'spell-fizzled').map(e => e.reason), ['empty']);
@@ -823,7 +827,7 @@ check('mana only goes where the rules say: a cast costs its spell, a fizzle a li
     for (const e of fizzles) {
       assert.equal(starts.length, 0, 'a fizzle is not a cast');
       if (e.reason === 'unknown') { spent += Math.min(FIZZLE_MANA, before); assert.equal(spellFor(e.combo), undefined); }
-      if (e.reason === 'mana') assert.ok(before < must(spellFor(e.combo), 'spellFor(e.combo)').mana);
+      if (e.reason === 'mana') assert.ok(before < must(spellFor(e.combo, w.spells.shape ?? undefined), 'the spell of the runes and the shape').mana);
       if (e.reason === 'empty') assert.equal(e.combo.length, 0);
     }
     const restored = eventsOf(events, 'mana-restored').reduce((n, e) => n + e.amount, 0);
@@ -857,7 +861,7 @@ check('what the mage learns is kept: each spell is discovered once, pays once, a
         assert.deepEqual(e.combo, w.spells.combo);
         assert.equal(e.combo[e.combo.length - 1], e.rune);
       }
-      if (e.type === 'cast-start') assert.equal(spellFor(w.spells.combo)?.id, e.spell, 'the cast is the spell the runes make');
+      if (e.type === 'cast-start') assert.equal(spellFor(w.spells.combo, w.spells.shape ?? undefined)?.id, e.spell, 'the cast is the spell the runes and the shape make');
     }
   }
   assert.deepEqual(w.spells.known, found);
