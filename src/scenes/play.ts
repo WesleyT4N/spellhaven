@@ -10,6 +10,8 @@ import { ripe } from '../game/gather';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
 import { plantRow } from '../game/data/plants';
+import { dousable } from '../game/data/monsters';
+import { stateOf } from '../game/states';
 import { eventsOf, type GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
 import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
@@ -485,7 +487,8 @@ export class PlayScene implements Scene {
       else if ('sprite' in t) this.propHd(t, night, t.id === held ? lift : 0);
       else if (t.kind === 'monster') {
         v.drawn(box(t), t.y, g => drawMonster(g, world, t, this.feel), { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
-        if (t.row === 'lantern-shade') v.light(t.x, t.y, 22, 90, 0.75, 0.5, 1.1);
+        // its lantern's light, out while a soaking has it doused
+        if (t.row === 'lantern-shade' && !(dousable(t.row) && stateOf(world, t.id) === 'wet')) v.light(t.x, t.y, 22, 90, 0.75, 0.5, 1.1);
       }
       else if (isDefenseActor(t)) { if (!barrierHd(v, t, this.feel.still(t.id))) v.drawn(box(t, 160), t.y, g => this.feel.actor(g, t, q => drawDefenseActor(q, t)), { shadow: true }); }
       else if (isPillar(t)) continue; // a wall spell's pillar is all toon particles (particleFx.ts, `pillars`)

@@ -1632,7 +1632,8 @@ check('whatever the player does in a new game, the story stays whole: a known be
     for (const mv of moves) {
       // edits a script could make: walking through an exit, a night passing, having met everyone
       if (mv.press === 'hill' || mv.press === 'tower' || mv.press === 'town') { w.mage.area = mv.press; w.mage.x = areaOf(mv.press).start.x; w.mage.y = areaOf(mv.press).start.y; }
-      if (mv.press === 'night') w.time.day++;
+      // (the night is put on by hand: it is not spent on the way through an exit, which holds the world until he is across)
+      if (mv.press === 'night') { w.time.day++; w.crossing = 0; }
       if (mv.press === 'meet') for (const v of VILLAGERS) must(w.villagers.byId[v.id], 'w.villagers.byId[v.id]').met = true;
       for (let i = 0; i < mv.n; i++) {
         const first = i === 0;
@@ -1705,8 +1706,11 @@ check('the garden keeps its books: plots are only made on open grass by the towe
         const row = pl.crop ? must(cropRow(pl.crop), 'cropRow(pl.crop)') : null, was = before[key];
         assert.ok(pl.growth >= 0 && pl.growth <= (row?.growDays ?? 0), `${key} growth ${pl.growth}`);
         if (was && was.crop === pl.crop && pl.crop) {
-          // it grows at most a day at a time, only over a night, and only if it was watered the day before
-          assert.ok(pl.growth === was.growth || (pl.growth === was.growth + 1 && w.time.day > day && was.watered), `${key} grew from ${was.growth} to ${pl.growth}`);
+          // it grows at most a day at a time, only over a night if it was watered the day before, or when earth
+          // lands on it watered, at most once a day (garden.ts `fed`)
+          const fed = eventsOf(events, 'plot-fed').some(e => e.tx === pl.tx && e.ty === pl.ty);
+          const overnight = w.time.day > day && was.watered, byEarth = fed && pl.watered && was.fed !== w.time.day && pl.fed === w.time.day;
+          assert.ok(pl.growth === was.growth || (pl.growth === was.growth + 1 && (overnight || byEarth)), `${key} grew from ${was.growth} to ${pl.growth}`);
         }
         if (w.time.day > day) assert.ok(!pl.watered || events.some(e => e.type === 'plot-watered' || e.type === 'plot-made'), 'the soil dries overnight');
       }

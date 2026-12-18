@@ -43,5 +43,12 @@
     "frames": 8,
     "fps": 12,
     "note": "played once by the scene where it died, after the rules have removed it"
+  },
+  "doused": {
+    "sheet": "monsters/lantern-shade/doused.png",
+    "frames": 6,
+    "fps": 5,
+    "from": 2,
+    "note": "in place of idle and walk while it is Wet: soaked and drooping, its lantern out. Frames 0-1 are its eyes closing; it loops the drooping frames from `from` on (PixelLab animation group da385fe6, the lantern's glow darkened by hand)"
   }
 }

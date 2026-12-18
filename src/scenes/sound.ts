@@ -7,7 +7,7 @@
 // The functions that choose are pure, so tests/sound.ts checks them in Node.
 import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
-import { monsterRow } from '../game/data/monsters';
+import { dousable, monsterRow } from '../game/data/monsters';
 import soundTable from '../../assets/audio/sounds.json';
 import ambienceTable from '../../assets/audio/ambience.json';
 import voiceTable from '../../assets/audio/voices.json';
@@ -72,7 +72,11 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'state-changed':
         if (e.why === 'wore-off' && e.from === 'burning') out.add('burn-out');
         else if (e.why === 'wore-off' && e.from === 'baked') out.add('bake-break');
+        // a Lantern Shade's light: snuffed as it is soaked, back as it dries
+        if (dousable(e.row) && e.to === 'wet') out.add('lantern-out');
+        else if (dousable(e.row) && e.from === 'wet') out.add('lantern-relit');
         break;
+      case 'plot-fed': out.add('crop-grow'); break;
       case 'hit-blocked': out.add('shell-block'); break;
       case 'monster-strike': { const snd = STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;

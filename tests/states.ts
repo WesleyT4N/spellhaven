@@ -1,13 +1,14 @@
 // Lasting states and reactions (states.ts): what each element leaves on the mage and monsters, the design's
 // reaction table cell by cell, Burning hurting over time, Steam's scald, Fanned flames jumping, Muddy and Baked
-// holding a monster back, a Wet one sliding farther, every state wearing off, and older saves.
+// holding a monster back, a Wet one sliding farther, every state wearing off, each monster's own reaction (the
+// doused Lantern Shade, steam through a crab's shell, imps spreading fire, a muddy Capling unable to spit), and older saves.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
-import { landEffect, type Effect, type Tag } from '../src/game/effects';
+import { douseTimes, landEffect, shelled, type Effect, type Tag } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { stateHere } from '../src/game/here';
 import { loadSave, saveText } from '../src/game/save';
-import { BURN_DAMAGE, BURN_EVERY, FAN_REACH, LONGEST, STATE_STEPS, STEAM_DAMAGE, stateOf, stepStates, type StateId } from '../src/game/states';
+import { BURN_DAMAGE, BURN_EVERY, FAN_REACH, LONGEST, SPREAD_REACH, STATE_STEPS, STEAM_DAMAGE, stateOf, stepStates, type StateId } from '../src/game/states';
 import { spellFor } from '../src/game/data/spells';
 import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { IDLE } from '../src/game/intent';
@@ -21,11 +22,12 @@ function town(monsters: string): World {
   return w;
 }
 const monster = (w: World, id: string) => must(stateHere(w).actors.find(a => a.id === id), id);
-const MAGE = { id: 'mage', team: 'town' as const };
+const MAGE = { id: 'mage', team: 'town' as const }, WILD = { id: 'dev:9', team: 'wild' as const };
 /** Land one element on an actor from the mage, as a spell would. */
 function land(w: World, id: string, tag: Tag, extra: Partial<Effect> = {}): GameEvent[] {
   const events: GameEvent[] = [], a = id === 'mage' ? w.mage : monster(w, id);
-  landEffect(w, events, { tag, ...extra }, MAGE, { kind: 'actor', id }, a.x, a.y);
+  // (the mage takes states only from the other side: no friendly fire)
+  landEffect(w, events, { tag, ...extra }, id === 'mage' ? WILD : MAGE, { kind: 'actor', id }, a.x, a.y);
   return events;
 }
 const reactions = (events: GameEvent[]): string[] => eventsOf(events, 'reaction').map(e => `${e.actor}:${e.reaction}`);
@@ -157,6 +159,67 @@ const strode = (muddy: boolean): number => {
   return v.mage.x - x0;
 };
 assert.ok(strode(true) < strode(false) * 0.7, `muddy mage ${strode(true)} vs ${strode(false)}`);
+
+// ---- no friendly fire: an element from his own side leaves no state on him
+w = town('');
+for (const tag of ['water', 'earth', 'fire', 'wind'] as const) {
+  const events: GameEvent[] = [];
+  landEffect(w, events, { tag }, MAGE, { kind: 'actor', id: 'mage' }, w.mage.x, w.mage.y);
+  assert.deepEqual(eventsOf(events, 'reaction'), [], `his own ${tag} leaves nothing on him`);
+}
+assert.equal(stateOf(w, 'mage'), null);
+
+// ---- monsters' own reactions (data/monsters.ts)
+// a Wet Lantern Shade has its light out and takes double from every hit until it dries
+const hitFor = (wet: boolean): number => {
+  const v = town('monster lantern-shade 23 17');
+  monster(v, 'dev:1').hp = 99;
+  if (wet) make(v, 'dev:1', 'wet');
+  return eventsOf(land(v, 'dev:1', 'force', { damage: 5 }), 'actor-hurt').reduce((n, e) => n + e.amount, 0);
+};
+assert.equal(hitFor(true), hitFor(false) * douseTimes(monster(town('monster lantern-shade 23 17'), 'dev:1')));
+assert.equal(hitFor(true), 10);
+w = town('monster lantern-shade 23 17');
+events = land(w, 'dev:1', 'water', { damage: 0 });
+assert.deepEqual(eventsOf(events, 'state-changed').map(e => `${e.row}:${e.to}`), ['lantern-shade:wet'], 'the event names its row, for the doused look and sound');
+// fire on a Wet Shell Crab steams inside its shell: it is hurt even tucked in, where a dry one turns the fire away
+const tuckedHit = (wet: boolean): GameEvent[] => {
+  const v = town('monster shell-crab 23 17');
+  monster(v, 'dev:1').hp = 99;
+  if (wet) make(v, 'dev:1', 'wet');
+  assert.ok(shelled(monster(v, 'dev:1')), 'tucked in');
+  return land(v, 'dev:1', 'fire', { damage: 6 });
+};
+assert.equal(eventsOf(tuckedHit(false), 'actor-hurt').length, 0);
+assert.equal(eventsOf(tuckedHit(false), 'hit-blocked').length, 1);
+assert.ok(eventsOf(tuckedHit(true), 'actor-hurt').some(e => e.actor === 'dev:1'), 'steam gets through');
+assert.equal(eventsOf(tuckedHit(true), 'hit-blocked').length, 0);
+// a Burning Bramble Imp lights the flammable monsters beside it, every burn tick; a Capling burns but spreads nothing
+w = town(`monster bramble-imp 23 17; monster capling 23.6 17; monster shell-crab 22.4 17; monster capling ${23 + (SPREAD_REACH + 16) / 32} 17`);
+make(w, 'dev:1', 'burning');
+events = [];
+for (let i = 0; i < BURN_EVERY; i++) stepStates(w, events);
+assert.deepEqual(reactions(events), ['dev:2:caught']);
+assert.equal(stateOf(w, 'dev:2'), 'burning');
+assert.equal(stateOf(w, 'dev:3'), null, 'a crab does not catch');
+assert.equal(stateOf(w, 'dev:4'), null, 'one further off does not');
+w = town('monster capling 23 17; monster bramble-imp 23.6 17');
+make(w, 'dev:1', 'burning');
+events = [];
+for (let i = 0; i < BURN_EVERY * 2; i++) stepStates(w, events);
+assert.equal(stateOf(w, 'dev:2'), null, 'a burning Capling does not spread it');
+// a Muddy Capling cannot spit: in reach of the mage it waits instead of winding up, and spits again once it dries
+const spat = (muddy: boolean, steps: number): number => {
+  const v = newWorld();
+  play(v, 'wait 1; area town; tp 20 17; face e; monster capling 22.5 17');
+  if (muddy) make(v, 'dev:1', 'muddy');
+  let n = 0;
+  for (let i = 0; i < steps; i++) n += eventsOf(stepWorld(v, IDLE), 'monster-windup').length;
+  return n;
+};
+assert.ok(spat(false, 120) > 0, 'a dry Capling spits');
+assert.equal(spat(true, STATE_STEPS.muddy - 2), 0, 'a muddy one never winds up');
+assert.ok(spat(true, STATE_STEPS.muddy + 120) > 0, 'and spits again once the mud wears off');
 
 // ---- in play: Sprinkle wets an imp, then a Fireball on it steams
 w = newWorld();

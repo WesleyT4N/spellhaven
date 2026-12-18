@@ -8,7 +8,7 @@ import type { GameEvent } from './events';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor } from './here';
 import { skillTimes } from './skills';
-import { landElement, pushShare, STEAM_DAMAGE, STEAM_REACH } from './states';
+import { landElement, pushShare, stateOf, STEAM_DAMAGE, STEAM_REACH } from './states';
 
 /** What an effect is made of. The four runes plus heal and plain force. Add a tag here before using it. */
 export const TAGS = ['fire', 'water', 'earth', 'wind', 'heal', 'force'] as const;
@@ -33,6 +33,8 @@ export interface Effect {
    * their reaction (Steam) or whose second element would undo the first (Mist's wind drying its water) says so.
    */
   react?: boolean;
+  /** Steam's scald: it seeps into a shell, so a tucked-in crab is hurt by it. */
+  seeps?: boolean;
 }
 
 /** The four elements: the tags that leave lasting states and react with them (states.ts). */
@@ -68,13 +70,17 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   const a = findActor(world, target.id);
   if (!a || a.hp <= 0) return;
   // a hard shell turns away what would hurt or shove it, and says so, so the scene can show the hit bouncing off
-  const shut = a.team !== source.team && shelled(a);
+  // (fire on a Wet shell steams inside it, and the scald that follows seeps in too)
+  const steamedIn = effect.seeps === true || (effect.tag === 'fire' && stateOf(world, a.id) === 'wet');
+  const shut = a.team !== source.team && shelled(a) && !steamedIn;
   if (shut && (effect.damage || effect.push)) events.push({ type: 'hit-blocked', actor: a.id, tag: effect.tag, source: source.id, x: a.x, y: a.y });
   if (effect.damage && a.team !== source.team && a.invuln <= 0 && !shut) {
     const weak = isWeakTo(a, effect.tag);
     // the mage's own spells hit harder with the Power skill
     const base = source.id === world.mage.id ? effect.damage * skillTimes(world, 'damage') : effect.damage;
-    const amount = hurt(a, weak ? base * WEAK_DAMAGE : base);
+    // a Lantern Shade made Wet has its light out, and takes more from everything until it dries
+    const doused = stateOf(world, a.id) === 'wet' ? douseTimes(a) : 1;
+    const amount = hurt(a, (weak ? base * WEAK_DAMAGE : base) * doused);
     if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y, ...(weak ? { weak } : {}) });
     if (a.hp <= 0) events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: source.id, x: a.x, y: a.y });
   }
@@ -97,14 +103,18 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   }
   // what it leaves behind, or how it reacts with what was there (states.ts). Fire on something Wet scalds
   // everyone on the other side close to it: that damage reacts with nothing, so it cannot steam twice
-  if (a.hp > 0 && effect.react !== false && ELEMENTS.includes(effect.tag) && landElement(world, events, effect.tag, source, a) === 'steam') {
+  // (no friendly fire, Wes 2026-12-18: an element leaves no state on its own side, the caster included)
+  if (a.hp > 0 && a.team !== source.team && effect.react !== false && ELEMENTS.includes(effect.tag) && landElement(world, events, effect.tag, source, a) === 'steam') {
     for (const o of actorsHere(world)) {
       if (o.team !== source.team && o.hp > 0 && Math.hypot(o.x - a.x, o.y - a.y) <= STEAM_REACH) {
-        landEffect(world, events, { tag: 'fire', damage: STEAM_DAMAGE, react: false }, source, { kind: 'actor', id: o.id }, o.x, o.y);
+        landEffect(world, events, { tag: 'fire', damage: STEAM_DAMAGE, react: false, seeps: true }, source, { kind: 'actor', id: o.id }, o.x, o.y);
       }
     }
   }
 }
+
+/** How many times its damage a hit does to a monster while it is Wet: its row's `dousedTimes`, or 1. */
+export const douseTimes = (a: Actor): number => (a.kind === 'monster' ? MONSTERS.find(r => r.id === a.row)?.dousedTimes ?? 1 : 1);
 
 /** A monster takes more from its weak element. */
 export function isWeakTo(a: Actor, tag: Tag): boolean {

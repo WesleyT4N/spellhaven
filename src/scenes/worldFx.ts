@@ -5,6 +5,7 @@
 import { assetImage } from '../engine/assets';
 import type { Ctx } from '../engine/gfx';
 import { itemRow } from '../game/data/items';
+import { dousable } from '../game/data/monsters';
 import type { GameEvent } from '../game/events';
 import { anchorOf, EFFECTS, fxFrame, type EffectName, type Fx } from '../game/fx';
 import type { ParticleFx } from './particleFx';
@@ -48,6 +49,11 @@ export function fxFromEvents(parts: ParticleFx, events: readonly GameEvent[]): v
     } else if (e.type === 'state-changed' && e.why === 'wore-off') {
       if (e.from === 'burning') parts.burst('burn-out', e.x, e.y);
       else if (e.from === 'baked') parts.burst('bake-break', e.x, e.y);
+    }
+    if (e.type === 'state-changed' && dousable(e.row) && (e.to === 'wet' || e.from === 'wet')) {
+      parts.burst(e.to === 'wet' ? 'lantern-out' : 'lantern-relit', e.x, e.y);
+    } else if (e.type === 'plot-fed') {
+      parts.burst('crop-grow', e.x, e.y);
     } else if (e.type === 'repaired') {
       parts.burst('mend-burst', e.x, e.y);
     } else if (e.type === 'item-used') {

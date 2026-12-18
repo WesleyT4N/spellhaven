@@ -6,6 +6,9 @@
 // away). A day without water is a day it stands still; nothing dies. Once it has grown its row's days
 // (data/crops.ts) the interact key harvests it, spilling the crop on the ground (drops.ts), and the plot is ready for the next seed.
 //
+// Water and earth together quicken a crop: earth on a sown plot that is already watered grows it a day there and
+// then, once a day for each plot (`fed`), on top of the morning's growth.
+//
 // Spells reach the ground through the 'spell-cast' event, which says where a spray or a ring came down and how
 // wide: this file only reads the step's events, so any spell that carries earth or water works, a wide one on
 // several tiles at once.
@@ -40,6 +43,8 @@ export interface Plot {
   growth: number;
   /** Watered today. The soil dries overnight. */
   watered: boolean;
+  /** The day earth last landed on it watered and grew it a day there and then (missing: never). */
+  fed?: number;
 }
 export interface GardenState {
   /** The plots made so far, by `area:tx,ty`. */
@@ -148,6 +153,15 @@ export function stepGarden(world: World, _intent: Intent, events: GameEvent[]): 
         } else if (water && plot && !plot.watered) {
           plot.watered = true;
           events.push({ type: 'plot-watered', tx: t.tx, ty: t.ty, ...at });
+        }
+        if (earth && plot && plot.watered && plot.fed !== world.time.day) {
+          // earth on watered soil: the crop comes on a day now (a spell that carries both waters first, then feeds)
+          const row = cropIn(plot);
+          if (row && plot.growth < row.growDays) {
+            plot.growth++;
+            plot.fed = world.time.day;
+            events.push({ type: 'plot-fed', tx: t.tx, ty: t.ty, crop: row.id, growth: plot.growth, ...at });
+          }
         }
       }
       if (full) events.push({ type: 'plot-refused', reason: 'full' });

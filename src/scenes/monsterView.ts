@@ -14,6 +14,7 @@ import { MONSTER, spitAt } from '../game/monsters';
 import { lockTarget } from '../game/mage';
 import type { World } from '../game/world';
 import { stateHere } from '../game/here';
+import { stateOf } from '../game/states';
 import type { HitFeelView } from './hitFeelView';
 import { kitColor } from './ui';
 
@@ -65,8 +66,9 @@ export function spitFx(parts: ParticleFx, world: World): void {
 }
 
 /** assets/monsters/<id>/<id>.json: one strip of 56px frames per action. */
-interface Clip { sheet: string; frames: number; fps: number }
-interface MonsterSheet { cell: number; foot: { x: number; y: number }; idle: Clip; walk: Clip; windup: Clip; attack: Clip; hurt: Clip; death: Clip; tuck?: Clip; scuttle?: Clip; dazed?: Clip }
+/** `from`: a clip that loops only its frames from there on (the ones before are its way in). */
+interface Clip { sheet: string; frames: number; fps: number; from?: number }
+interface MonsterSheet { cell: number; foot: { x: number; y: number }; idle: Clip; walk: Clip; windup: Clip; attack: Clip; hurt: Clip; death: Clip; tuck?: Clip; scuttle?: Clip; dazed?: Clip; doused?: Clip }
 const sheetOf = (row: string): MonsterSheet | undefined => assetData<MonsterSheet>(`monsters/${row}/${row}.json`);
 /** The frame of a clip `t` steps in: looping, or played once and held on its last frame. */
 const looped = (clip: Clip, t: number): number => Math.floor(t * clip.fps / STEP_HZ) % clip.frames;
@@ -94,6 +96,11 @@ function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: num
   if (row.shell && s.tuck && s.scuttle && a.state !== 'recover') {
     if (moving) return { clip: s.scuttle, frame: looped(s.scuttle, t) };
     return { clip: s.tuck, frame: a.state === 'notice' ? s.tuck.frames - 1 : once(s.tuck, t) };
+  }
+  // a monster whose light a soaking puts out (the Lantern Shade) droops, lantern dark, while it is Wet
+  if (s.doused && row.dousedTimes && stateOf(world, a.id) === 'wet') {
+    const from = s.doused.from ?? 0;
+    return { clip: s.doused, frame: from + (Math.floor(world.step * s.doused.fps / STEP_HZ) % (s.doused.frames - from)) };
   }
   return moving ? { clip: s.walk, frame: looped(s.walk, t) } : { clip: s.idle, frame: looped(s.idle, t) };
 }
