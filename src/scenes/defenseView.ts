@@ -18,6 +18,7 @@ import { anchorOf, EFFECTS, spawnFx, type Fx } from '../game/fx';
 import { clockText } from '../game/time';
 import type { World } from '../game/world';
 import { stateHere, stateIn } from '../game/here';
+import type { HdView } from './hdView';
 import { timeText } from './overlays/bench';
 import { kitColor, kitSprite, label, panel } from './ui';
 
@@ -65,10 +66,15 @@ export function drawPlaceGhost(c: Ctx, world: World): void {
 export function wardsStanding(world: World): Placed[] {
   return world.mage.area === TOWN ? world.defense.placed.filter(p => wardRow(p.ward)?.kind === 'ward') : [];
 }
-/** One frost ward: bright, or dim once most of its pulses are spent. */
-export function drawWard(c: Ctx, world: World, p: Placed): void {
-  const row = wardRow(p.ward);
-  drawLook(c, 'ward', p.x, p.y, world.step, row && p.charges * 3 <= row.charges ? 1 : 0);
+/**
+ * One frost ward on the stage: bright, or dim once most of its pulses are spent. Its frames come from the fixed atlas,
+ * so its glint is not drawn and sent to the graphics card again every frame (ten defenses in town made the game lag).
+ */
+export function wardHd(v: HdView, world: World, p: Placed): void {
+  const row = wardRow(p.ward), s = look('ward');
+  if (!s) return;
+  const frame = Math.floor(world.step * s.fps / STEP_HZ) % s.frames, dim = row && p.charges * 3 <= row.charges ? 1 : 0;
+  v.frame(s.file, frame * s.w, Math.min(dim, (s.rows ?? 1) - 1) * s.h, s.w, s.h, Math.round(p.x) - s.foot[0], Math.round(p.y) - s.foot[1], p.y, { shadow: true, glow: 0.6 });
 }
 
 /** A raised barrier, with a health bar once it is hurt. The inn's door is part of the inn's picture: nothing is drawn for it. */
@@ -84,6 +90,19 @@ export function drawDefenseActor(c: Ctx, a: Actor): void {
   c.fillRect(x - 1, y - 1, 26, 5);
   c.fillStyle = kitColor('good', '#2f8a4a');
   c.fillRect(x, y, Math.ceil(24 * a.hp / a.maxHp), 3);
+}
+
+/**
+ * A raised barrier on the stage from the fixed atlas, like a ward (wardHd), while it is whole and not struck: then
+ * it looks just as drawDefenseActor would paint it. False if it is hurt or reeling, for the play scene to draw it
+ * with its health bar and its hit feel. The inn's door draws nothing.
+ */
+export function barrierHd(v: HdView, a: Actor, still: boolean): boolean {
+  if (a.id === INN_DOOR.id) return true;
+  const s = look('barrier');
+  if (!s || !still || a.hp < a.maxHp) return false;
+  v.frame(s.file, 0, 0, s.w, s.h, Math.round(a.x) - s.foot[0], Math.round(a.y + a.feet.halfD) - s.foot[1], a.y, { shadow: true });
+  return true;
 }
 
 /** Over the characters: frost clinging to every monster a ward has slowed. */

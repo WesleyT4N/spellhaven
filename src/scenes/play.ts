@@ -27,7 +27,7 @@ import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, mainButtonUse } from './touch';
 import { drawClock, drawClockText } from './day';
-import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, drawSlowed, drawWard, wardsStanding } from './defenseView';
+import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, drawSlowed, barrierHd, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
 import { HitFeelView } from './hitFeelView';
@@ -458,14 +458,14 @@ export class PlayScene implements Scene {
       // only what the sheets cover can be seen. On the first frame in an area everything is drawn, so every sprite is on the
       // atlas before he walks: a sprite first met mid-dash would be prepared and sent then, and the frame would be late
       if (warm && (t.x < r.x - 160 || t.x > r.x + r.w + 160 || t.y < r.y - 40 || t.y > r.y + r.h + 380)) continue;
-      if ('ward' in t) v.drawn(box(t), t.y, g => drawWard(g, world, t), { shadow: true, glow: 0.6 });
+      if ('ward' in t) wardHd(v, world, t);
       else if (t === world.mage) v.drawn(box(t), t.y, g => this.feel.actor(g, world.mage, q => drawMage(q, world, this)), { shadow: g => drawMage(g, world, this), blob: world.mage.feet.halfW });
       else if ('sprite' in t) this.propHd(t, night, t.id === held ? lift : 0);
       else if (t.kind === 'monster') {
         v.drawn(box(t), t.y, g => drawMonster(g, world, t, this.feel), { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
         if (t.row === 'lantern-shade') v.light(t.x, t.y, 22, 90, 0.75, 0.5, 1.1);
       }
-      else if (isDefenseActor(t)) v.drawn(box(t, 160), t.y, g => this.feel.actor(g, t, q => drawDefenseActor(q, t)), { shadow: true });
+      else if (isDefenseActor(t)) { if (!barrierHd(v, t, this.feel.still(t.id))) v.drawn(box(t, 160), t.y, g => this.feel.actor(g, t, q => drawDefenseActor(q, t)), { shadow: true }); }
       else if (t.kind === 'obstacle') v.drawn(box(t, 192), t.y, g => this.feel.actor(g, t, q => drawObstacle(q, t)), { shadow: g => drawObstacleBody(g, t) });
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }

@@ -105,6 +105,8 @@ export interface Drawable { img: CanvasImageSource; pad: number; width: number; 
 /** How much room the ink pass adds around an image for its outline. */
 const INK_PAD = 1;
 const inked = new Map<string, Drawable>();
+/** The inked copies' canvases: made once and never drawn on again (see unchanging). */
+const inkedPictures = new WeakSet<object>();
 let inkOn = true;
 /** The rule in force, and the images it names that have no inked copy yet. */
 let inkRule: InkRule | undefined;
@@ -135,6 +137,7 @@ function inkOne(path: string, rule: InkRule): Drawable | undefined {
   g.putImageData(px, 0, 0);
   const d = { img: cv, pad: INK_PAD, width: img.width, height: img.height };
   inked.set(path, d);
+  inkedPictures.add(cv);
   return d;
 }
 
@@ -162,6 +165,9 @@ export function inkImages(rule: InkRule | undefined): void {
   for (const path of images.keys()) if (inks(inkRule, path)) inkQueue.push(path);
   setTimeout(inkSome, INK_REST_MS);
 }
+
+/** Whether a picture's pixels never change: a loaded image, or an inked copy. A canvas drawn on during play is not. */
+export const unchanging = (pic: object): boolean => inkedPictures.has(pic) || (typeof HTMLImageElement !== 'undefined' && pic instanceof HTMLImageElement);
 
 /** Turn the inked copies on or off (the asset lab's before and after). */
 export function setInk(on: boolean): void { inkOn = on; }
