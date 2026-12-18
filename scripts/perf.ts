@@ -32,14 +32,21 @@ const PROFILES: Profile[] = [
   { name: 'phone', width: 844, height: 390, dpr: 3, slow: 4 },
 ];
 
-interface Scene { name: string; setup: string; /** Keys held while measuring. */ keys?: string[]; title?: boolean; hookCall?: 'bag' }
+interface Scene {
+  name: string; setup: string;
+  /** Run after `setup`, a command at a time, shutting any card or cutscene first (the morning's omen, the dusk look at the gate): the world stands still under one. */
+  then?: string;
+  /** Keys held while measuring. */ keys?: string[]; title?: boolean; hookCall?: 'bag';
+}
 const SCENES: Scene[] = [
   { name: 'title', setup: '', title: true },
   { name: 'town-stand', setup: 'area town; wait 2' },
   { name: 'town-walk', setup: 'area town; tp 6 16; wait 2', keys: ['KeyD'] },
   { name: 'town-dodge', setup: 'area town; tp 6 16; wait 2', keys: ['KeyD', 'ShiftLeft'] },
+  { name: 'town-defenses', setup: `area town; day 4; clock 12:00; wait 2; give ward 4; give trap 3; give barrier 3; tp 12 13; face s; place ward; tp 15 13; face s; place trap; tp 21 13; face s; place barrier; tp 27 13; face s; place ward; tp 30 13; face s; place trap; tp 33 13; face s; place barrier; tp 36 13; face s; place ward; tp 12 15.5; face s; place trap; tp 15 15.5; face s; place barrier; tp 21 15.5; face s; place ward; tp 24 16; wait 2` },
+  { name: 'town-night-defended', setup: `area town; day 4; clock 12:00; wait 2; give ward 4; give trap 3; give barrier 3; tp 12 13; face s; place ward; tp 15 13; face s; place trap; tp 21 13; face s; place barrier; tp 27 13; face s; place ward; tp 30 13; face s; place trap; tp 33 13; face s; place barrier; tp 36 13; face s; place ward; tp 12 15.5; face s; place trap; tp 15 15.5; face s; place barrier; tp 21 15.5; face s; place ward; tp 24 16; day 2; wait 1`, then: 'clock 20:59; wait 1; wait 2400' },
   { name: 'town-dusk', setup: 'area town; clock 19:30; wait 2' },
-  { name: 'town-night-fight', setup: 'area town; day 6; clock 20:59; wait 600' },
+  { name: 'town-night-fight', setup: 'area town; day 6; wait 1', then: 'clock 20:59; wait 1; wait 2400' },
   { name: 'hill', setup: 'area hill; wait 2' },
   { name: 'forest-walk', setup: 'area forest; wait 2', keys: ['KeyD'] },
   { name: 'tower', setup: 'area tower; wait 2' },
@@ -96,6 +103,10 @@ async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Sc
   if (scene.title) await page.evaluate(() => { const r = window.spellhaven; r.title(); r.manual(false); });
   else {
     await page.evaluate(s => { const r = window.spellhaven; r.reset(1); r.run(s); }, scene.setup);
+    if (scene.then) await page.evaluate(s => {
+      const r = window.spellhaven;
+      for (const line of s.split(';')) { for (let i = 0; i < 10 && r.overlays(); i++) r.pause(); r.run(line); }
+    }, scene.then);
     if (scene.hookCall === 'bag') await page.evaluate(() => window.spellhaven.bag());
     await page.evaluate(() => window.spellhaven.manual(false));
   }
