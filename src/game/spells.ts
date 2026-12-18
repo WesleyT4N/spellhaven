@@ -1,7 +1,7 @@
 // Casting: what a spell does when it goes off. Stream A (runes and spells) owns this file. Which spell is cast
 // is decided in runes.ts (the combination of runes pressed); this file holds the spell state in the World and
 // lands what the spell row says through effects.ts, the same as everything else that affects the world.
-import { alive, gapTo, isPillar, newActor, PILLAR_ROW, pillarSpell, vecOf, type Actor } from './actors';
+import { alive, BANKED, gapTo, isPillar, newActor, PILLAR_ROW, pillarSpell, vecOf, type Actor } from './actors';
 import { actorAt, canStand, hitBox, offMap, shotPropAt, TILE } from './area';
 import { STEP_HZ } from './clock';
 import { SHAPE_IDS, spellRow, type ShapeId, type SpellRow } from './data/spells';
@@ -180,11 +180,14 @@ function raiseWall(world: World, events: GameEvent[], caster: Actor, row: SpellR
   events.push({ type: 'wall-raised', spell: row.id, pillars: raised });
 }
 
-/** Walls stand WALL_STEPS, in whichever area they were raised, then each pillar comes down (and goes at the end of the step). */
+/**
+ * Walls stand WALL_STEPS, in whichever area they were raised, then each pillar comes down (and goes at the end of the
+ * step). A pillar banked against the sea is the tide's to take down (tide.ts).
+ */
 function stepWalls(world: World, events: GameEvent[]): void {
   for (const st of Object.values(world.areas)) {
     for (const a of st.actors) {
-      if (!isPillar(a) || !alive(a)) continue;
+      if (!isPillar(a) || !alive(a) || a.state === BANKED) continue;
       if (++a.t < WALL_STEPS) continue;
       a.hp = 0;
       events.push({ type: 'wall-fell', id: a.id, spell: pillarSpell(a), x: a.x, y: a.y });

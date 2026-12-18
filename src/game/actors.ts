@@ -82,6 +82,11 @@ export const alive = (a: Actor): boolean => a.hp > 0;
 export const PILLAR_ROW = 'spell-wall:';
 /** Is this actor a pillar of a wall spell? Its row tells the scene which spell's look to give it. */
 export const isPillar = (a: Actor): boolean => a.kind === 'obstacle' && a.row.startsWith(PILLAR_ROW);
+/**
+ * A pillar's state once it has set as a sandbank against the sea (tide.ts): an Earth wall raised in the tide's way
+ * stands until the water has gone back down past it, not for WALL_STEPS.
+ */
+export const BANKED = 'banked';
 /** The spell a pillar was raised by. */
 export const pillarSpell = (a: Actor): string => a.row.slice(PILLAR_ROW.length);
 

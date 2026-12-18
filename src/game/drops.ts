@@ -9,7 +9,7 @@
 // Pieces stay where they fell when the mage leaves the area (only the area he is in is stepped), and every piece
 // left on the ground is swept away when a new day starts.
 import { canStand, type Area } from './area';
-import { areaOf } from './areas';
+import { areaIn } from './here';
 import type { Feet } from './actors';
 import { HOME } from './bag';
 import type { GameEvent } from './events';
@@ -125,7 +125,7 @@ export function restSpot(a: Area, x: number, y: number): { x: number; y: number 
 export function stepDrops(world: World, events: GameEvent[]): void {
   const s = world.drops;
   if (s.list.length && events.some(e => e.type === 'day-started')) { s.list = []; return; }
-  const m = world.mage, here = m.area, area = areaOf(here);
+  const m = world.mage, here = m.area, area = areaIn(world, here); // with the tide where it is, so nothing settles in the sea
   const caught: Drop[] = [];
   for (const d of s.list) {
     if (d.area !== here) continue;

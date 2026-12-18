@@ -68,6 +68,9 @@ import { RUNS } from './helpers/depth';
 import { jsonCopy } from './helpers/json';
 import { dropsIn, PIECE_FEET, PULL, SETTLE, spill } from '../src/game/drops';
 import { keysOf } from '../src/guards';
+import { HIGH_LEVEL, holdsWater, lowestAt, tideFalling, tideLevel } from '../src/game/tide';
+import { BANKED } from '../src/game/actors';
+import { beach, CREEK_NECK } from '../src/game/areas/beach';
 import { LONGEST, pushShare, STATE_IDS, STATE_STEPS, stateOf, stepStates, type StateId } from '../src/game/states';
 
 /** `PROPS_PART=2/4` checks only every fourth property, from the third on: tests/run.ts splits this file over the cores that way. */
@@ -1844,6 +1847,34 @@ check('wood cutting keeps its books: cuts only ever go up to a tree\'s toughness
       if (night) step({ ...IDLE }, true);
     }
     assert.deepEqual(loadSave(saveText(w)), w);
+  });
+
+check('the tide never leaves anyone in the sea: whatever the hour, however the clock jumps and whatever walls rise, every walker on the beach ends each step on dry ground, the sea covers only sand, and a bank stands only on ground the tide can reach, until it has gone back past',
+  fc.tuple(seed, fc.integer({ min: DAY_START, max: DAY_END - 120 }), fc.constantFrom<[number, number]>([CREEK_NECK.x, CREEK_NECK.y - 0.8], [15, 20.4], [22, 9], [30, 21]), session, fc.nat(), fc.integer({ min: 0, max: 300 })),
+  ([s, minutes, [tx, ty], steps, at, jump]) => {
+    const w = newWorld(s);
+    w.mage.area = 'beach';
+    w.time.minutes = minutes;
+    const p = roomNear(areaIn(w, 'beach'), tx * TILE, ty * TILE, w.mage.feet, stateIn(w, 'beach').actors);
+    w.mage.x = p.x; w.mage.y = p.y;
+    const sand = TERRAINS.indexOf('sand'), jumpAt = at % steps.length;
+    steps.forEach((i, n) => {
+      // the clock moved on by hand partway (a jump save, a cheat): the sea may now be far over where anyone stood
+      if (n === jumpAt) w.time.minutes = Math.min(DAY_END - 2, w.time.minutes + jump);
+      stepWorld(w, i);
+      if (w.mage.area !== 'beach') return;
+      const area = areaHere(w), here = stateHere(w).actors.filter(a => alive(a) && a.kind !== 'obstacle');
+      for (const a of [w.mage, ...here]) assert.notEqual(terrainAtPx(area, a.x, a.y), 'water', `${a.id} stands in the sea at ${a.x}, ${a.y}`);
+      for (let c = 0; c < area.corners.length; c++) if (area.corners[c] !== beach.corners[c]) assert.ok(beach.corners[c] === sand && area.corners[c] === TERRAINS.indexOf('water'), 'the tide only ever covers sand');
+      const level = tideLevel(w.time.minutes), walls = new Map<string, Actor[]>();
+      for (const a of stateHere(w).actors) if (isPillar(a) && alive(a) && a.state === BANKED) { const k = a.id.replace(/-\d+$/, ''); walls.set(k, [...walls.get(k) ?? [], a]); }
+      for (const wall of walls.values()) {
+        assert.ok(wall.every(holdsWater), 'only an Earth wall banks');
+        const low = Math.min(...wall.map(a => lowestAt(beach, a.x, a.y)));
+        assert.ok(low < HIGH_LEVEL, 'a bank holds ground the tide can reach');
+        assert.ok(!(tideFalling(w.time.minutes) && level < low), 'a bank the sea has gone back past comes down');
+      }
+    });
   });
 
 console.log(`properties ok (${RUNS} runs each${PARTS > 1 ? `, part ${PART + 1} of ${PARTS}` : ''})`);

@@ -80,6 +80,8 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'shot-burst': out.add(tagOf(e.spell) === 'fire' ? 'impact-fire' : 'hit'); break;
       case 'wall-raised': if (e.pillars.length) out.add('wall-rise'); break;
       case 'wall-fell': out.add('wall-fall'); break;
+      // an Earth wall setting as a bank against the tide (tide.ts); the tide turning is not heard, only seen
+      case 'wall-banked': out.add('wall-bank'); break;
       case 'actor-hurt': out.add(e.dot ? 'burn-tick' : e.actor === 'mage' ? 'mage-hurt' : 'hit'); break;
       // lasting states (states.ts): each reaction has its own sound; a spell only making its state longer is heard as the spell
       case 'reaction': { const snd = REACTION_SOUND[e.reaction]; if (snd) out.add(snd); break; }

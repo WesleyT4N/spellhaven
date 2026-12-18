@@ -111,6 +111,7 @@ const goal = (g: Goal): void => {
   else if (g.kind === 'deed') assert.ok(g.deed);
   else if (g.kind === 'stage') assert.ok(g.stage >= 0);
   else if (g.kind === 'quench') assert.ok(g.props.length > 0);
+  else if (g.kind === 'tide') assert.ok(g.prop);
   else { assert.ok(g.of.length > 0); g.of.forEach(goal); }
 };
 for (const r of REQUESTS) { assert.ok(VILLAGERS.some(v => v.id === r.from)); assert.ok(r.day >= 1 && r.openDays >= 1); goal(r.goal); reward(r.reward); }
@@ -120,6 +121,7 @@ for (const r of ALL_REQUESTS) {
   const props = areaOf(r.area).props, named = (id: string): Prop => must(props.find(p => p.id === id), `${r.id}: prop ${id} in ${r.area}`);
   const walk = (g: Goal): void => {
     if (g.kind === 'stage') named(g.prop);
+    else if (g.kind === 'tide') assert.ok(areaOf(r.area).sea, `${r.id}: ${named(g.prop).id} is on an area with a tide`);
     else if (g.kind === 'quench') for (const id of g.props) assert.ok(named(id).catches, `${r.id}: ${id} catches fire`);
     else if (g.kind === 'any' || g.kind === 'all') g.of.forEach(walk);
   };

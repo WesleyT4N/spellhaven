@@ -30,6 +30,11 @@ export type Goal =
    * of those put out and those still Burning, so a fire fanned onto the next one adds to the job. Met once none burns.
    */
   | { kind: 'quench'; props: string[] }
+  /**
+   * Keep the tide off this prop of the request's area (tide.ts) until high water has passed. Met when the tide turns
+   * with the prop still dry; the request fails (spoiled) the moment the sea covers it. Counted wherever the mage is.
+   */
+  | { kind: 'tide'; prop: string }
   | { kind: 'any'; of: Goal[] }
   | { kind: 'all'; of: Goal[] };
 
@@ -66,8 +71,11 @@ export interface RequestRow {
   /** Prop stages set when the request opens, and when it ends in any way. */
   opens?: PropStage[];
   after?: PropStage[];
-  /** An effect that ruins the request if the mage lands it: it fails, the villager says `line`, and `after` is set instead. */
-  spoil?: { tag: Tag; target: Target; line: string; after?: PropStage[] };
+  /**
+   * An effect that ruins the request if the mage lands it: it fails, the villager says `line`, and `after` is set
+   * instead. A request with a 'tide' goal is ruined by the sea instead, and its spoil has no tag or target.
+   */
+  spoil?: { tag?: Tag; target?: Target; line: string; after?: PropStage[] };
   /**
    * A small daily job: it has no day of its own. Each morning from DAILY.from the rules pick one for the board and
    * one a villager asks for by talking (../requests.ts), and it is gone the next morning, done or not.
@@ -94,6 +102,8 @@ const BRAMBLES = [1, 2, 3, 4].map(n => `brambles-${n}`);
 const BURNED = 1;
 /** The washing line's stage once fire has scorched Maren's washing (areas/town.ts). */
 const SCORCHED = 2;
+/** Isolde's nets on the beach's net flat (areas/beach.ts): set out, and tangled by the sea. */
+const NETS_SET = 1, NETS_TANGLED = 2;
 
 /** XP for a finished request. Placeholder. */
 const XP = 10;
@@ -234,6 +244,10 @@ const DAILY_ROWS: Bare[] = [
   daily('hay', 'tobin', 'talk', 'town', 12, { kind: 'quench', props: HAY }, { lights: HAY.slice(0, 2) }),
   daily('brambles', 'fen', 'board', 'forest', 12, { kind: 'all', of: BRAMBLES.map((p): Goal => ({ kind: 'stage', prop: p, stage: BURNED })) },
     { opens: BRAMBLES.map(p => ({ prop: p, stage: 0 })) }),
+  // a chore made for the tide (tide.ts): Isolde's nets lie on the beach's net flat, which the evening tide floods up a
+  // creek; an Earth wall across the creek keeps them dry until the tide turns. Asked only once the mage knows Wall.
+  daily('nets', 'isolde', 'talk', 'beach', 15, { kind: 'tide', prop: 'nets' },
+    { opens: [{ prop: 'nets', stage: NETS_SET }], after: [{ prop: 'nets', stage: 0 }], spoil: { after: [{ prop: 'nets', stage: NETS_TANGLED }] } }),
 ];
 
 export const DAILIES: RequestRow[] = DAILY_ROWS.map(worded);

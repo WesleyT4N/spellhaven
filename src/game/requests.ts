@@ -26,6 +26,7 @@ import { addFriendship, HEART_POINTS, villagerAlive } from './villagers';
 import type { World } from './world';
 import { stateIn } from './here';
 import { clearAllProps, clearProps, lightProp, propStateOf } from './states';
+import { tideTurns, underTide } from './tide';
 import { must } from '../must';
 
 /** Where a request is. Only 'open' can change; the other four are ends. */
@@ -93,6 +94,7 @@ function measure(world: World, area: string, goal: Goal, counts: number[], at = 
   const i = at.i++;
   if (goal.kind === 'quench') { const out = counts[i] ?? 0; return { done: out, of: Math.max(1, out + burning(world, area, goal.props)) }; }
   if (goal.kind === 'stage') return { done: Number(propStage(world, area, goal.prop) === goal.stage), of: 1 };
+  if (goal.kind === 'tide') return { done: Math.min(1, counts[i] ?? 0), of: 1 };
   const of = need(goal);
   const have = goal.kind === 'items' ? countItem(world.bag, goal.item) : goal.kind === 'deed' ? Number(world.requests.deeds.includes(goal.deed)) : counts[i] ?? 0;
   return { done: Math.min(of, Math.floor(have)), of };
@@ -107,6 +109,7 @@ function met(world: World, area: string, goal: Goal, counts: number[], at = { i:
   if (goal.kind === 'quench') return (counts[i] ?? 0) > 0 && burning(world, area, goal.props) === 0;
   if (goal.kind === 'stage') return propStage(world, area, goal.prop) === goal.stage;
   if (goal.kind === 'deed') return world.requests.deeds.includes(goal.deed);
+  if (goal.kind === 'tide') return (counts[i] ?? 0) > 0;
   return (counts[i] ?? 0) >= need(goal);
 }
 
@@ -254,6 +257,8 @@ function newDay(world: World, events: GameEvent[]): void {
 /** Can the mage meet this goal with the runes known today? A spell chore is not asked before its rune is known. */
 function castable(world: World, goal: Goal): boolean {
   if (goal.kind === 'tag') return RUNES.some(r => r.tag === goal.tag && (!r.unlock || unlocked(world, r.unlock)));
+  // holding back the sea takes an Earth wall
+  if (goal.kind === 'tide') return world.spells.shapes.includes('wall');
   if (goal.kind === 'any') return goal.of.some(g => castable(world, g));
   if (goal.kind === 'all') return goal.of.every(g => castable(world, g));
   return true;
@@ -316,6 +321,8 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
     const st = rs.byId[row.id];
     if (st?.status !== 'open') continue;
     if (!villagerAlive(world, row.from)) { fail(world, events, row, st, 'closed'); continue; }
+    // the sea keeps its own hours: a prop it covers spoils the job, and the tide turning with it dry does it, wherever he is
+    if (stepTideGoals(world, events, row, st)) continue;
     if (world.mage.area !== row.area) continue;
     const before = measure(world, row.area, row.goal, st.counts).done;
     let spoiled = false;
@@ -324,7 +331,7 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
       let count = had;
       for (const e of seen) {
         if (e.type === 'effect-landed' && e.source === mage) {
-          if (row.spoil && e.effect.tag === row.spoil.tag && sameTarget(row.spoil.target, e.target)) spoiled = true;
+          if (row.spoil?.tag && row.spoil.target && e.effect.tag === row.spoil.tag && sameTarget(row.spoil.target, e.target)) spoiled = true;
           if (g.kind === 'tag' && e.effect.tag === g.tag && sameTarget(g.target, e.target)) count++;
         } else if (e.type === 'actor-died' && e.source === mage && g.kind === 'defeat' && e.row === g.monster) count++;
         else if (e.type === 'actor-pushed' && e.source === mage && g.kind === 'push' && e.actor === g.actor) count += Math.hypot(e.dx, e.dy);
@@ -341,6 +348,25 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
       events.push({ type: 'request-progress', request: row.id, done: now.done, of: now.of, x: world.mage.x, y: world.mage.y });
     }
   }
+}
+
+/**
+ * A request's 'tide' goals, read before anything else and wherever the mage is: the sea over one of their props
+ * spoils the request, and the tide turning on this step (tide.ts, `tideTurns`) with every one dry counts them done. Returns
+ * true when the request has ended.
+ */
+function stepTideGoals(world: World, events: GameEvent[], row: RequestRow, st: RequestState): boolean {
+  const tides = leaves(row.goal).map((g, i) => ({ g, i })).filter(l => l.g.kind === 'tide');
+  if (!tides.length) return false;
+  const turned = tideTurns(world);
+  for (const { g, i } of tides) {
+    if (g.kind !== 'tide') continue;
+    const p = areaOf(row.area).props.find(o => o.id === g.prop);
+    if (p && underTide(world, row.area, p.x, p.y)) { fail(world, events, row, st, 'spoiled'); return true; }
+    if (turned) st.counts[i] = 1;
+  }
+  if (turned && met(world, row.area, row.goal, st.counts)) { finish(world, events, row, st); return true; }
+  return false;
 }
 
 /**

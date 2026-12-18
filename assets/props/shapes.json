@@ -84,6 +84,8 @@
  "props/washing": { "shape": "card" },
  "props/washing-wet": { "shape": "card" },
  "props/washing-scorched": { "shape": "card" },
+ "props/nets": { "shape": "flat" },
+ "props/nets-tangled": { "shape": "flat" },
  "props/upgrade-barrel": { "shape": "card" },
  "props/upgrade-pot": { "shape": "card" },
  "props/upgrade-still": { "shape": "card" },

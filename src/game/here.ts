@@ -8,6 +8,7 @@ import { faced, type Area, type Prop } from './area';
 import { areaOf } from './areas';
 import { tower } from './areas/tower';
 import type { Layout, Spot } from './furniture';
+import { tideArea } from './areas/sea';
 import type { AreaState, World } from './world';
 import { must } from '../must';
 
@@ -22,11 +23,13 @@ const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null &&
 const laid = new WeakMap<Layout, Area>();
 
 /**
- * An area as it is in this World: the fixed area, with the furniture where the player has put it. Kept per layout,
- * which is why a move replaces `world.tower.layout` rather than writing into it.
+ * An area as it is in this World: the fixed area, with the furniture where the player has put it and the sand the
+ * tide covers now turned to water (tide.ts). Kept per layout, which is why a move replaces `world.tower.layout`
+ * rather than writing into it.
  */
 export function areaIn(world: World, id: string): Area {
   const base = areaOf(id), layout = world.tower.layout;
+  if (base.sea) return tideArea(world, base);
   if (id !== FURNISHED || !layout) return base;
   let area = laid.get(layout);
   if (!area) {
