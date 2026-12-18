@@ -32,6 +32,8 @@ export interface MonsterRow {
    * while it attacks: the wind-up, the strike and the rest afterwards, and while a hit has staggered it.
    */
   shell?: boolean;
+  /** Fire sets it Burning (states.ts). Without it fire only hurts it. */
+  burns?: boolean;
   /** The element it is weak to: effects with this tag deal WEAK_DAMAGE times their damage (decided by Wes, 2026-12-15). */
   weak: Tag;
   /**
@@ -46,9 +48,9 @@ export interface MonsterRow {
 export const WEAK_DAMAGE = 2;
 
 export const MONSTERS: MonsterRow[] = [
-  { id: 'bramble-imp', name: 'Bramble Imp', sprite: 'monsters/bramble-imp.png', hp: 24, speed: 110, behavior: 'chaser', damage: 6, tag: 'force', weak: 'fire',
+  { id: 'bramble-imp', name: 'Bramble Imp', sprite: 'monsters/bramble-imp.png', hp: 24, speed: 110, behavior: 'chaser', damage: 6, tag: 'force', weak: 'fire', burns: true,
     notice: 150, range: 34, radius: 22, windup: 20, strike: 10, recover: 34, poise: 1, shove: 1.2, drops: [{ item: 'thorn', chance: 0.85 }, { item: 'herb', chance: 0.5 }] },
-  { id: 'capling', name: 'Capling', sprite: 'monsters/capling.png', hp: 20, speed: 60, behavior: 'spitter', damage: 8, tag: 'earth', weak: 'wind',
+  { id: 'capling', name: 'Capling', sprite: 'monsters/capling.png', hp: 20, speed: 60, behavior: 'spitter', damage: 8, tag: 'earth', weak: 'wind', burns: true,
     notice: 170, range: 130, radius: 18, windup: 36, strike: 12, recover: 60, poise: 1, shove: 1, drops: [{ item: 'shroom', chance: 0.75 }, { item: 'herb', chance: 0.25 }] },
   { id: 'lantern-shade', name: 'Lantern Shade', sprite: 'monsters/lantern-shade.png', hp: 40, speed: 40, behavior: 'brute', damage: 18, tag: 'force', weak: 'water',
     notice: 170, range: 30, radius: 34, windup: 48, strike: 16, recover: 60, poise: 2, shove: 0.4, drops: [{ item: 'ore', chance: 0.75 }, { item: 'shroom', chance: 0.3 }] },

@@ -68,6 +68,7 @@ import { RUNS } from './helpers/depth';
 import { jsonCopy } from './helpers/json';
 import { dropsIn, PIECE_FEET, PULL, SETTLE, spill } from '../src/game/drops';
 import { keysOf } from '../src/guards';
+import { LONGEST, STATE_IDS, STATE_STEPS, stateOf, stepStates, type StateId } from '../src/game/states';
 
 /** `PROPS_PART=2/4` checks only every fourth property, from the third on: tests/run.ts splits this file over the cores that way. */
 const partMatch = /^(\d+)\/(\d+)$/.exec(process.env.PROPS_PART ?? '');
@@ -217,6 +218,12 @@ function playSound(w: World, steps: Intent[]): void {
       assert.ok(h.tier >= tierOf(h.amount, false, false) && Math.abs(Math.hypot(h.dx, h.dy) - 1) < 1e-9 || (h.dx === 0 && h.dy === 0));
       if (h.actor !== 'mage' && h.source !== 'mage') assert.equal(h.pause, 0);
       if (h.pause) assert.equal(h.pause, HIT_FEEL.stop[h.tier]);
+    }
+    // a lasting state is held only by a living mage or monster here, and never for longer than its cap
+    for (const [id, held] of Object.entries(w.states.actors)) {
+      const a = actorsHere(w).find(o => o.id === id);
+      assert.ok(a && alive(a) && (a.kind === 'mage' || a.kind === 'monster'), `${id} holds ${held.id} but is not here: ${where()}`);
+      assert.ok(held.left > 0 && held.left <= LONGEST * STATE_STEPS[held.id] && Number.isInteger(held.left), `${id}: ${held.id} ${held.left}`);
     }
     // shots are on the map with range left
     for (const shot of w.spells.shots) assert.ok(shot.left > 0 && shot.x >= 0 && shot.y >= 0 && shot.x <= areaW(areaHere(w)) && shot.y <= areaH(areaHere(w)), `stray shot: ${where()}`);
@@ -679,6 +686,31 @@ function lone(row: string, dx: number, dy: number): { w: World; foe: Actor } {
 }
 const anyMonster = fc.constantFrom(...MONSTERS.map(m => m.id));
 
+const ELEMENT_TAGS = ['fire', 'water', 'earth', 'wind'] as const;
+/** The longest any state can be held: every state's cap. */
+const LONGEST_HELD = Math.max(...STATE_IDS.map(id => LONGEST * STATE_STEPS[id]));
+check('lasting states: water always ends Burning, nothing reacts with Baked, and no state lasts forever',
+  fc.tuple(anyMonster, fc.boolean(), fc.array(fc.record({ tag: fc.constantFrom(...ELEMENT_TAGS), wait: fc.integer({ min: 0, max: 400 }) }), { minLength: 1, maxLength: 12 })),
+  ([row, onMage, hits]) => {
+    const { w, foe } = lone(row, 60, 0);
+    foe.hp = foe.maxHp = 9999; // (it must live through every burn to be watched)
+    w.mage.maxHp = w.mage.hp = 9999;
+    const who = onMage ? w.mage : foe, by = onMage ? { id: foe.id, team: foe.team } : { id: 'mage', team: w.mage.team };
+    for (const h of hits) {
+      const was: StateId | null = stateOf(w, who.id);
+      const events: GameEvent[] = [];
+      landEffect(w, events, { tag: h.tag }, by, { kind: 'actor', id: who.id }, who.x, who.y);
+      const now = stateOf(w, who.id);
+      if (h.tag === 'water' && was === 'burning') assert.notEqual(now, 'burning', 'water ends Burning');
+      if (was === 'baked') assert.equal(now, 'baked', 'nothing reacts with Baked');
+      if (now !== null && now !== was) assert.equal(eventsOf(events, 'state-changed').length >= 1, true, 'a change is reported');
+      for (let i = 0; i < h.wait; i++) stepStates(w, []);
+    }
+    for (let i = 0; i < LONGEST_HELD; i++) stepStates(w, []);
+    assert.equal(stateOf(w, who.id), null, 'every state wears off');
+    assert.deepEqual(w.states.actors, {});
+  });
+
 check('a shot that crosses any part of a monster\'s body lands on it, and one that stays clear of it does not',
   fc.tuple(anyMonster, fc.double({ min: -40, max: 40, noNaN: true }), fc.boolean()), ([row, dy, east]) => {
     const { w, foe } = lone(row, 120, 0);
@@ -953,7 +985,8 @@ check('damage only crosses sides, healing only stays on one, and a death is repo
       if (moved > 0) assert.ok(Math.hypot(target.x - from.x, target.y - from.y) > Math.hypot(at.x - from.x, at.y - from.y), 'pushed away from the source');
       if (alive(target)) assert.ok(canStand(town, target.x, target.y, target.feet, all, target), `${target.id} was pushed into something`);
     }
-    assert.equal(eventsOf(events, 'effect-landed').length, hits.length, 'every effect is reported, whatever it did');
+    // (a fire on something Wet also scalds those around it in steam: those are effects of their own, marked to make no state)
+    assert.equal(eventsOf(events, 'effect-landed').filter(e => e.effect.react !== false).length, hits.length, 'every effect is reported, whatever it did');
     const died = eventsOf(events, 'actor-died').map(e => e.actor);
     assert.equal(new Set(died).size, died.length);
     assert.deepEqual(died.sort(), all.filter(a => !alive(a)).map(a => a.id).sort());

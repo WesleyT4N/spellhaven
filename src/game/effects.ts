@@ -8,6 +8,7 @@ import type { GameEvent } from './events';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor } from './here';
 import { skillTimes } from './skills';
+import { landElement, pushShare, STEAM_DAMAGE, STEAM_REACH } from './states';
 
 /** What an effect is made of. The four runes plus heal and plain force. Add a tag here before using it. */
 export const TAGS = ['fire', 'water', 'earth', 'wind', 'heal', 'force'] as const;
@@ -27,7 +28,15 @@ export interface Effect {
   cut?: number;
   /** Mana given back to an actor on the same side that has a mana bar (the mage). Food and potions carry it. */
   mana?: number;
+  /**
+   * false: this element leaves no state and reacts with none (states.ts). A spell of two elements that already is
+   * their reaction (Steam) or whose second element would undo the first (Mist's wind drying its water) says so.
+   */
+  react?: boolean;
 }
+
+/** The four elements: the tags that leave lasting states and react with them (states.ts). */
+const ELEMENTS: readonly Tag[] = ['fire', 'water', 'earth', 'wind'];
 
 /** The states a shelled monster is tucked in for: everything but attacking (wind-up, strike, the rest after) and being staggered. */
 const TUCKED: readonly string[] = ['idle', 'notice', 'approach'];
@@ -86,6 +95,15 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
     m.mana += amount;
     if (amount > 0) events.push({ type: 'mana-restored', actor: m.id, amount, mana: m.mana, source: source.id, x: m.x, y: m.y });
   }
+  // what it leaves behind, or how it reacts with what was there (states.ts). Fire on something Wet scalds
+  // everyone on the other side close to it: that damage reacts with nothing, so it cannot steam twice
+  if (a.hp > 0 && effect.react !== false && ELEMENTS.includes(effect.tag) && landElement(world, events, effect.tag, source, a) === 'steam') {
+    for (const o of actorsHere(world)) {
+      if (o.team !== source.team && o.hp > 0 && Math.hypot(o.x - a.x, o.y - a.y) <= STEAM_REACH) {
+        landEffect(world, events, { tag: 'fire', damage: STEAM_DAMAGE, react: false }, source, { kind: 'actor', id: o.id }, o.x, o.y);
+      }
+    }
+  }
 }
 
 /** A monster takes more from its weak element. */
@@ -97,8 +115,9 @@ export function isWeakTo(a: Actor, tag: Tag): boolean {
 const SHOVE_STEP = 4;
 
 /** Shove an actor directly away from the source (the way the source faces if they stand on the same spot). */
-function shove(world: World, events: GameEvent[], a: Actor, source: Source, dist: number): void {
+function shove(world: World, events: GameEvent[], a: Actor, source: Source, push: number): void {
   const from = findActor(world, source.id);
+  const dist = push * pushShare(world, a.id); // a Wet thing slides farther
   if (!from || from === a) return;
   let dx = a.x - from.x, dy = a.y - from.y;
   const len = Math.hypot(dx, dy);

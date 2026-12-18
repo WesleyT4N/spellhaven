@@ -86,6 +86,9 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 16 to 17: shapes are learned (lessons.ts). A game saved before it knows all four; the missing list is filled in
   // as a new world's.
   16: () => {},
+  // 17 to 18: lasting states (states.ts). A game saved before them holds none; the empty table is filled in as a
+  // new world's.
+  17: () => {},
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

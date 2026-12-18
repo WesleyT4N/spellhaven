@@ -146,6 +146,8 @@ export interface Hit {
   amount: number; tag: Tag; tier: Tier;
   /** It struck the monster's weak element. */
   weak?: boolean;
+  /** Burning's damage over time (states.ts): it pauses, shoves and staggers nothing. */
+  dot?: boolean;
   died: boolean;
   x: number; y: number;
   /** A unit vector from whoever landed it to whoever took it (0, 0 when they stand on the same spot). */
@@ -164,11 +166,12 @@ export function noteHits(world: World, events: GameEvent[], lastFoe: (id: string
     const src = findActor(world, e.source);
     const len = src ? Math.hypot(e.x - src.x, e.y - src.y) : 0;
     const dead = died.has(e.actor);
-    const tier = tierOf(e.amount, dead, e.actor === m.id || lastFoe(e.actor));
+    const tier = e.dot ? 0 : tierOf(e.amount, dead, e.actor === m.id || lastFoe(e.actor));
+    const away = src && len && !e.dot;
     const hit: Hit = { actor: e.actor, source: e.source, amount: e.amount, tag: e.tag, tier, died: dead, x: e.x, y: e.y,
-      dx: src && len ? (e.x - src.x) / len : 0, dy: src && len ? (e.y - src.y) / len : 0, ...(e.weak ? { weak: true } : {}) };
+      dx: away ? (e.x - src.x) / len : 0, dy: away ? (e.y - src.y) / len : 0, ...(e.weak ? { weak: true } : {}), ...(e.dot ? { dot: true } : {}) };
     hits.push(hit);
-    const pauses = e.source === m.id || e.actor === m.id;
+    const pauses = !e.dot && (e.source === m.id || e.actor === m.id);
     let pause = 0;
     if (pauses && (tier === 3 || f.sinceStop >= HIT_FEEL.gap)) {
       pause = HIT_FEEL.stop[tier];

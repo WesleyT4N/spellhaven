@@ -10,6 +10,7 @@ import type { Hit } from './hitFeel';
 import type { Act } from './intent';
 import type { Reward } from './progress';
 import type { ShapeId } from './data/spells';
+import type { Reaction, StateId } from './states';
 
 /** Why a cast did not start: no runes pressed, a combination that means nothing, or too little mana. */
 export type FizzleReason = 'empty' | 'unknown' | 'mana' | 'shape';
@@ -36,7 +37,11 @@ export type GameEvent =
   | { type: 'wall-fell'; id: string; spell: string; x: number; y: number }
   // the effect pipeline
   | { type: 'effect-landed'; effect: Effect; source: string; target: Target; x: number; y: number }
-  | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number; /** It struck the monster's weak element. */ weak?: boolean }
+  | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number; /** It struck the monster's weak element. */ weak?: boolean; /** Burning's damage over time (states.ts): no hit pause, shove or stagger. */ dot?: boolean }
+  /** An actor's lasting state changed (states.ts): `why` is the reaction that did it, or 'wore-off'. */
+  | { type: 'state-changed'; actor: string; from: StateId | null; to: StateId | null; why: Reaction | 'wore-off'; x: number; y: number }
+  /** An element landed on an actor's state and reacted (states.ts): Steam, Doused, Fanned and so on. */
+  | { type: 'reaction'; reaction: Reaction; actor: string; source: string; x: number; y: number }
   | { type: 'actor-healed'; actor: string; amount: number; hp: number; source: string; x: number; y: number }
   | { type: 'actor-died'; actor: string; kind: ActorKind; row: string; source: string; x: number; y: number }
   | { type: 'actor-pushed'; actor: string; source: string; x: number; y: number; dx: number; dy: number }
