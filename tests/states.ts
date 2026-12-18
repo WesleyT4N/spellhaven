@@ -1,7 +1,8 @@
 // Lasting states and reactions (states.ts): what each element leaves on the mage and monsters, the design's
 // reaction table cell by cell, Burning hurting over time, Steam's scald, Fanned flames jumping, Muddy and Baked
 // holding a monster back, a Wet one sliding farther, every state wearing off, each monster's own reaction (the
-// doused Lantern Shade, steam through a crab's shell, imps spreading fire, a muddy Capling unable to spit), and older saves.
+// doused Lantern Shade, steam through a crab's shell, imps spreading fire, a muddy Capling unable to spit),
+// villagers soaked or muddied but never burned and remarking on it, and older saves.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { douseTimes, landEffect, shelled, type Effect, type Tag } from '../src/game/effects';
@@ -12,6 +13,8 @@ import { BURN_DAMAGE, BURN_EVERY, FAN_REACH, LONGEST, SPREAD_REACH, STATE_STEPS,
 import { spellFor } from '../src/game/data/spells';
 import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { IDLE } from '../src/game/intent';
+import { CHAT_POINTS, stepVillagers } from '../src/game/villagers';
+import { villagerRow } from '../src/game/data/villagers';
 import { must } from '../src/must';
 import { obj, parseObj } from './helpers/json';
 
@@ -220,6 +223,47 @@ const spat = (muddy: boolean, steps: number): number => {
 assert.ok(spat(false, 120) > 0, 'a dry Capling spits');
 assert.equal(spat(true, STATE_STEPS.muddy - 2), 0, 'a muddy one never winds up');
 assert.ok(spat(true, STATE_STEPS.muddy + 120) > 0, 'and spits again once the mud wears off');
+
+// ---- villagers: his water and earth leave them Wet or Muddy (never fire: no friendly fire), and they remark on it
+const remarked = (v: World, events: GameEvent[]) => { stepVillagers(v, events); return eventsOf(events, 'villager-remark').map(e => `${e.villager}:${e.state}:${e.feels}`); };
+w = town('');
+const fondness = (id: string): number => must(w.villagers.byId[id], id).friendship;
+const maren = fondness('maren'), hpOf = (id: string): number => monster(w, id).hp, marenHp = hpOf('maren');
+events = land(w, 'maren', 'fire', { damage: 9 });
+assert.equal(stateOf(w, 'maren'), null, 'fire leaves nothing on a villager');
+assert.equal(hpOf('maren'), marenHp, 'nor hurts one');
+assert.deepEqual(remarked(w, events), []);
+events = land(w, 'maren', 'water');
+assert.equal(stateOf(w, 'maren'), 'wet');
+assert.deepEqual(remarked(w, events), ['maren:wet:dislikes']);
+assert.equal(must(eventsOf(events, 'villager-remark')[0], 'the remark').line, must(villagerRow('maren'), 'maren').talk.wet);
+assert.equal(fondness('maren'), maren, 'a soaking she dislikes costs nothing');
+assert.deepEqual(remarked(w, land(w, 'maren', 'water')), [], 'wet again while wet says nothing');
+events = land(w, 'maren', 'fire');
+assert.equal(stateOf(w, 'maren'), 'wet', 'fire on a Wet villager does not steam');
+events = land(w, 'maren', 'earth');
+assert.deepEqual(remarked(w, events), ['maren:muddy:remarks']);
+assert.equal(stateOf(w, 'maren'), 'muddy');
+assert.deepEqual(remarked(w, land(w, 'maren', 'fire')), [], 'and fire on a Muddy one does not bake it');
+assert.equal(stateOf(w, 'maren'), 'muddy');
+// a state they like adds a little friendship, once a day
+const tobin = fondness('tobin');
+assert.deepEqual(remarked(w, land(w, 'tobin', 'water')), ['tobin:wet:likes']);
+assert.equal(fondness('tobin'), tobin + CHAT_POINTS);
+land(w, 'tobin', 'wind');
+assert.equal(stateOf(w, 'tobin'), null, 'wind dries him');
+assert.deepEqual(remarked(w, land(w, 'tobin', 'water')), ['tobin:wet:likes'], 'he remarks again');
+assert.equal(fondness('tobin'), tobin + CHAT_POINTS, 'but the friendship came once today');
+// a Muddy villager walks home at half speed
+const homeward = (muddy: boolean): number => {
+  const v = newWorld();
+  play(v, 'calm; wait 1; area town; tp 30 20; clock 18:00; wait 1');
+  if (muddy) { for (const tag of MAKE.muddy) landEffect(v, [], { tag }, MAGE, { kind: 'actor', id: 'wick' }, 0, 0); }
+  const a = monster(v, 'wick'), x0 = a.x, y0 = a.y;
+  for (let i = 0; i < 40; i++) stepWorld(v, IDLE);
+  return Math.hypot(a.x - x0, a.y - y0);
+};
+assert.ok(homeward(true) > 0 && homeward(true) < homeward(false) * 0.7, `muddy ${homeward(true)} vs ${homeward(false)}`);
 
 // ---- in play: Sprinkle wets an imp, then a Fireball on it steams
 w = newWorld();

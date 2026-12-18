@@ -7,7 +7,7 @@ import { alive, dirOf, mend, newActor, setState, type Actor, type Dir } from './
 import { canStand } from './area';
 import { areaOf } from './areas';
 import { STEP_HZ } from './clock';
-import { VILLAGERS, villagerRow, type VillagerRow } from './data/villagers';
+import { isSoaked, VILLAGERS, villagerRow, type VillagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
 import { sheltering } from './defense';
 import { requestTalk } from './requests';
@@ -15,6 +15,7 @@ import { withTown } from './script';
 import { leading, storyTalk, townName } from './story';
 import type { World } from './world';
 import { stateIn } from './here';
+import { speedShare } from './states';
 import { must } from '../must';
 
 /** Walking speed in map pixels per second: half the mage's. Placeholder. */
@@ -37,6 +38,8 @@ export interface VillagerState {
   talks: number;
   /** The day of the last talk that counted toward friendship; 0 for never. */
   talkedDay: number;
+  /** The day a state they like last added friendship (missing: never). */
+  likedDay?: number;
   /** Where they are on their route: standing at point `from` when the two are equal, else walking from it to `to`. */
   from: number; to: number;
   /** Their HP reached zero. They are gone for good. */
@@ -115,6 +118,7 @@ const inTheWay = (world: World, row: VillagerRow): Actor[] => [
  * is in another area, or a night has passed) is simply put where they should be.
  */
 export function stepVillagers(world: World, events: GameEvent[]): void {
+  remark(world, events);
   const vs = world.villagers;
   const morning = world.time.day !== vs.day;
   vs.day = world.time.day;
@@ -161,7 +165,8 @@ function walk(world: World, row: VillagerRow, rec: VillagerState, a: Actor, goal
     [rec.from, rec.to] = [rec.to, rec.from];
   }
   const p = must(row.route[rec.to], `point ${rec.to} of ${row.id}'s route`);
-  const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy), reach = VILLAGER_SPEED / STEP_HZ;
+  // half speed while Muddy (states.ts)
+  const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy), reach = (VILLAGER_SPEED / STEP_HZ) * speedShare(world, a.id);
   const arrive = d <= reach;
   const nx = arrive ? p.x : a.x + (dx / d) * reach, ny = arrive ? p.y : a.y + (dy / d) * reach;
   if (!canStand(areaOf(row.area), nx, ny, a.feet, inTheWay(world, row), a)) { setState(a, 'idle'); return; }
@@ -171,6 +176,27 @@ function walk(world: World, row: VillagerRow, rec: VillagerState, a: Actor, goal
   if (!arrive) return;
   rec.from = rec.to;
   if (rec.from === goal) { a.dir = 'south'; setState(a, 'idle'); }
+}
+
+// --- remarks -------------------------------------------------------------------------------------------------
+
+/**
+ * A spell left a villager Wet or Muddy this step (a 'state-changed' from stepStates' landing, not a wearing off):
+ * they say their line for it over their head ('villager-remark'), and a state they like adds a little friendship,
+ * once a day. Being made Wet again while Wet says nothing.
+ */
+function remark(world: World, events: GameEvent[]): void {
+  for (const e of eventsOf(events, 'state-changed')) {
+    if (e.why === 'wore-off' || !isSoaked(e.to)) continue;
+    const row = villagerRow(e.actor), rec = world.villagers.byId[e.actor];
+    if (!row || !rec || rec.dead) continue;
+    const feels = row.feels[e.to] ?? 'remarks';
+    events.push({ type: 'villager-remark', villager: row.id, line: withTown(e.to === 'wet' ? row.talk.wet : row.talk.muddy, townName(world)), state: e.to, feels, x: e.x, y: e.y });
+    if (feels === 'likes' && rec.likedDay !== world.time.day) {
+      rec.likedDay = world.time.day;
+      addFriendship(world, events, row.id, CHAT_POINTS);
+    }
+  }
 }
 
 // --- talking -------------------------------------------------------------------------------------------------

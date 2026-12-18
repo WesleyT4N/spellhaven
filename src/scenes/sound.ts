@@ -156,6 +156,8 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'quest-tracked': case 'request-cleared': case 'story-beat': case 'talk': case 'use-cancelled': case 'use-start':
       // spilling is heard as whatever spilled it (a monster falling, a tree, a plant pulled); a piece setting off for the mage as its catch
       case 'dropped': case 'drop-pulled':
+      // a villager's remark is heard in their babble voice as it types out over their head (remarks.ts)
+      case 'villager-remark':
         break;
     }
   }

@@ -34,7 +34,7 @@ import { skillRow } from '../src/game/skills';
 import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
 import { landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
-import { VILLAGERS } from '../src/game/data/villagers';
+import { isSoaked, VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
 import { cropRow } from '../src/game/data/crops';
@@ -68,7 +68,7 @@ import { RUNS } from './helpers/depth';
 import { jsonCopy } from './helpers/json';
 import { dropsIn, PIECE_FEET, PULL, SETTLE, spill } from '../src/game/drops';
 import { keysOf } from '../src/guards';
-import { LONGEST, STATE_IDS, STATE_STEPS, stateOf, stepStates, type StateId } from '../src/game/states';
+import { LONGEST, pushShare, STATE_IDS, STATE_STEPS, stateOf, stepStates, type StateId } from '../src/game/states';
 
 /** `PROPS_PART=2/4` checks only every fourth property, from the third on: tests/run.ts splits this file over the cores that way. */
 const partMatch = /^(\d+)\/(\d+)$/.exec(process.env.PROPS_PART ?? '');
@@ -219,10 +219,12 @@ function playSound(w: World, steps: Intent[]): void {
       if (h.actor !== 'mage' && h.source !== 'mage') assert.equal(h.pause, 0);
       if (h.pause) assert.equal(h.pause, HIT_FEEL.stop[h.tier]);
     }
-    // a lasting state is held only by a living mage or monster here, and never for longer than its cap
+    // a lasting state is held only by a living mage, monster or villager here, never for longer than its cap, and
+    // a villager is only ever Wet or Muddy (no friendly fire)
     for (const [id, held] of Object.entries(w.states.actors)) {
       const a = actorsHere(w).find(o => o.id === id);
-      assert.ok(a && alive(a) && (a.kind === 'mage' || a.kind === 'monster'), `${id} holds ${held.id} but is not here: ${where()}`);
+      assert.ok(a && alive(a) && (a.kind === 'mage' || a.kind === 'monster' || a.kind === 'villager'), `${id} holds ${held.id} but is not here: ${where()}`);
+      if (a.kind === 'villager') assert.ok(isSoaked(held.id), `${id} holds ${held.id}`);
       assert.ok(held.left > 0 && held.left <= LONGEST * STATE_STEPS[held.id] && Number.isInteger(held.left), `${id}: ${held.id} ${held.left}`);
     }
     // shots are on the map with range left
@@ -973,6 +975,8 @@ check('damage only crosses sides, healing only stays on one, and a death is repo
     const events: GameEvent[] = [];
     for (const h of hits) {
       const target = must(all[h.target % all.length], 'all[h.target % all.length]'), before = target.hp, at = { x: target.x, y: target.y };
+      // (a Wet actor slides farther: the state it held as the push landed, since what the effect leaves comes after)
+      const share = pushShare(w, target.id);
       const team = h.fromTown ? 'town' : 'wild';
       // town effects come from the mage and wild ones from the first monster, so a push has somewhere to push from
       const from = must(all.find(a => a.team === team && a !== target) ?? all[0], 'a source for the effect');
@@ -981,7 +985,7 @@ check('damage only crosses sides, healing only stays on one, and a death is repo
       else assert.ok(target.hp <= before, 'no healing the other side');
       // a push never goes further than it says, never away at an angle, and never leaves anyone inside anything
       const moved = Math.hypot(target.x - at.x, target.y - at.y);
-      assert.ok(moved <= (h.push ?? 0) + 1e-9);
+      assert.ok(moved <= (h.push ?? 0) * share + 1e-9);
       if (moved > 0) assert.ok(Math.hypot(target.x - from.x, target.y - from.y) > Math.hypot(at.x - from.x, at.y - from.y), 'pushed away from the source');
       if (alive(target)) assert.ok(canStand(town, target.x, target.y, target.feet, all, target), `${target.id} was pushed into something`);
     }

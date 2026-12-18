@@ -72,6 +72,8 @@ export type GameEvent =
   | { type: 'day-ended'; day: number; reason: 'slept' | 'passed-out' | 'defended' | 'overrun'; minutes: number; gold: number; xp: number }
   | { type: 'day-started'; day: number; late: boolean }
   // villagers and talk (stream C)
+  /** A spell left a villager Wet or Muddy and they say so over their head; `feels` is how they take it. */
+  | { type: 'villager-remark'; villager: string; line: string; state: 'wet' | 'muddy'; feels: 'likes' | 'dislikes' | 'remarks'; x: number; y: number }
   | { type: 'talk'; villager: string; line: string; /** Pages after the first, when they have more to say. */ more?: string[]; request?: string; about?: 'thanks' | 'sorry' | 'ask' | 'remind' }
   | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
   // forest and gathering (stream D)

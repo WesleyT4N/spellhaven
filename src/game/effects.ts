@@ -103,8 +103,9 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   }
   // what it leaves behind, or how it reacts with what was there (states.ts). Fire on something Wet scalds
   // everyone on the other side close to it: that damage reacts with nothing, so it cannot steam twice
-  // (no friendly fire, Wes 2026-12-18: an element leaves no state on its own side, the caster included)
-  if (a.hp > 0 && a.team !== source.team && effect.react !== false && ELEMENTS.includes(effect.tag) && landElement(world, events, effect.tag, source, a) === 'steam') {
+  // (no friendly fire, Wes 2026-12-18: an element leaves no state on its own side, the caster included; but a
+  // villager can be soaked or muddied by the mage, and fire never lands on one, see landElement)
+  if (a.hp > 0 && (a.team !== source.team || a.kind === 'villager') && effect.react !== false && ELEMENTS.includes(effect.tag) && landElement(world, events, effect.tag, source, a) === 'steam') {
     for (const o of actorsHere(world)) {
       if (o.team !== source.team && o.hp > 0 && Math.hypot(o.x - a.x, o.y - a.y) <= STEAM_REACH) {
         landEffect(world, events, { tag: 'fire', damage: STEAM_DAMAGE, react: false, seeps: true }, source, { kind: 'actor', id: o.id }, o.x, o.y);

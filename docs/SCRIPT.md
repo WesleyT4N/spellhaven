@@ -40,7 +40,7 @@ What each kind of entry shows:
 | --- | --- |
 | `card.*` | The story card: over black for the opening, over the tower room for the rest. The scout and dusk cards are shown this way too, as a stand-in: in the game their lines show one at a time under a look at the east gate, between black bars |
 | `story.*` | The talk box alone, with the villager who says the speech, starting on the page you are on |
-| `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn |
+| `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn. A `wet` or `muddy` line is said in the game over their head instead, on a small dark tab |
 | `beat.<id>.goal`, `beat.lantern.ask`, `.told` | The quest tracker under the clock, over the town |
 | `beat.<id>.hint` | The quest log with the goal picked and its how-to under it. "As on a phone" shows the touch line in place of the hint |
 | `beat.<id>.touch` | The same, always as on a phone |
@@ -115,6 +115,7 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `villager.<id>.hello` | The first time the mage talks to them | 1 | 150 | `{town}` |
 | `villager.<id>.day` | By day: one line per talk, in order, then round again | 1 to 8 | 150 | `{town}` |
 | `villager.<id>.evening`, `.hurt` | At home after 6 PM; while they are injured | 1 | 150 | `{town}` |
+| `villager.<id>.wet`, `.muddy` | Over their head, as a spell soaks them or turns them muddy | 1 | 48 | `{town}` |
 | `request.<id>.title` | The board, the quest log and the quest tracker on screen | 1 | 24 | none |
 | `request.<id>.note` | The note on the board, or the entry in the log for a request asked in talk | 1 | 110 | none |
 | `request.<id>.ask`, `.remind`, `.thanks` | What the villager says to offer it, while it is open, and once it is done | 1 | 150 | `{town}` |
