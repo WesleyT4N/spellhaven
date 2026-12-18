@@ -459,6 +459,26 @@
    "w": 17,
    "h": 12
   },
+  "shape_bolt": {
+   "w": 24,
+   "h": 24,
+   "note": "a spell shape's picture in the touch flick fan (hud.ts); PixelLab pixen, art-src/shapes/"
+  },
+  "shape_spray": {
+   "w": 24,
+   "h": 24,
+   "note": "a spell shape's picture in the touch flick fan (hud.ts); PixelLab pixen, art-src/shapes/"
+  },
+  "shape_ring": {
+   "w": 24,
+   "h": 24,
+   "note": "a spell shape's picture in the touch flick fan (hud.ts); PixelLab pixen, art-src/shapes/"
+  },
+  "shape_wall": {
+   "w": 24,
+   "h": 24,
+   "note": "a spell shape's picture in the touch flick fan (hud.ts); PixelLab pixen, art-src/shapes/"
+  },
   "skill_twin_runes": {
    "w": 28,
    "h": 28,
