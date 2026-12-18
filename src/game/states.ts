@@ -127,6 +127,24 @@ export function landElement(world: World, events: GameEvent[], tag: Tag, by: { i
   return r;
 }
 
+/**
+ * Ground that is mud (a frost ward's moat, defense/moat.ts) makes a monster standing in it Muddy, or keeps it Muddy
+ * longer: the same as earth landing on it while Wet, without needing the Wet. Fire on it afterwards Bakes it as usual.
+ */
+export function mire(world: World, events: GameEvent[], by: { id: string; team: Team }, a: Actor): Reaction | null {
+  if (!holdsStates(a) || !alive(a) || a.team === by.team) return null;
+  const held = world.states.actors[a.id];
+  // Baked is already stuck fast, and Burning is put out by the mud as by earth
+  if (held?.id === 'baked') return null;
+  let r: Reaction;
+  // already Muddy: standing in the mud keeps it topped up to a full Muddy, no more
+  if (held?.id === 'muddy') { held.left = Math.max(held.left, STATE_STEPS.muddy); return null; }
+  if (held?.id === 'burning') { r = 'smothered'; put(world, events, a, null, by, r); }
+  else { r = 'muddied'; put(world, events, a, 'muddy', by, r); }
+  events.push({ type: 'reaction', reaction: r, actor: a.id, source: by.id, x: a.x, y: a.y });
+  return r;
+}
+
 /** Wind on something Burning: the flames jump to every flammable actor close by that holds no state yet. */
 function fan(world: World, events: GameEvent[], from: Actor, by: { id: string; team: Team }, reach = FAN_REACH, why: Reaction = 'fanned'): void {
   const lit = world.states.actors[from.id];

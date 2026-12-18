@@ -11,7 +11,7 @@ import { MONSTERS } from '../src/game/data/monsters';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { FIRST_NIGHT, GATES, waveCount, WAVES, wavesOf } from '../src/game/data/waves';
-import { crosses, DEFENSE, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, marchOn, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
+import { crosses, DEFENSE, MOAT, mudOf, muddies, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, marchOn, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { isDown } from '../src/game/hitFeel';
 import { IDLE } from '../src/game/intent';
@@ -25,6 +25,7 @@ import { stateIn } from '../src/game/here';
 import { NO_UI } from '../src/scenes/controls';
 import { BagOverlay } from '../src/scenes/overlays/bag';
 import { must } from '../src/must';
+import { STATE_STEPS, stateOf } from '../src/game/states';
 import { obj, parseObj } from './helpers/json';
 
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
@@ -503,6 +504,77 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   const far = fresh('calm; day 3; wait 1; area town');
   assert.ok(!canRest(far));
   assert.equal(far.time.minutes, eventsOf(stepWorld(far, { ...IDLE, rest: true }), 'rested').length + far.time.minutes);
+}
+
+// ---- a mud moat: an earth spell on a frost ward's ground makes mud, and monsters walking in it are Muddy
+{
+  const w = fresh(`${STOCKED}; ${ON_SQUARE}; place ward; tp 18 17.5; face s; place trap`);
+  const ward = must(w.defense.placed.find(p => p.ward === 'ward'), 'the frost ward');
+  const trap = must(w.defense.placed.find(p => p.ward === 'trap'), 'the trap');
+  assert.ok(muddies(ward) && !muddies(trap), 'only the frost ward keeps its ground wet');
+  // earth sprayed onto the trap's ground does nothing to it
+  w.mage.x = trap.x; w.mage.y = trap.y - 30; w.mage.dir = 'south';
+  let events = play(w, 'rune 3; cast; wait 60');
+  assert.equal(eventsOf(events, 'moat-made').length, 0, 'a trap has no moat');
+  // a water spray on the ward's ground makes no mud either
+  w.mage.x = ward.x; w.mage.y = ward.y - 30; w.mage.dir = 'south'; w.mage.mana = w.mage.maxMana;
+  events = play(w, 'rune 2; cast; wait 60');
+  assert.equal(eventsOf(events, 'moat-made').length, 0, 'water is not earth');
+  // earth on it: mud
+  w.mage.mana = w.mage.maxMana;
+  events = play(w, 'rune 3; cast; wait 1');
+  for (let i = 0; i < 60 && !eventsOf(events, 'moat-made').length; i++) events.push(...stepWorld(w, { ...IDLE }));
+  assert.deepEqual(eventsOf(events, 'moat-made').map(e => [e.id, e.longer]), [[ward.id, false]], 'earth churned the ward\'s ground');
+  assert.ok(mudOf(ward) > MOAT.steps - 80, 'and the mud is fresh');
+  // the mud keeps across a save
+  const again = loadSave(saveText(w));
+  assert.equal(mudOf(must(again?.defense.placed.find(p => p.id === ward.id), 'the saved ward')), mudOf(ward));
+  // a monster walking in it is Muddy (and slow); one outside it is not
+  play(w, 'calm off');
+  w.mage.x = 4 * TILE; w.mage.y = 26 * TILE;
+  const inMud = spawnMonster(w, 'town', 'capling', 'test:mud', ward.x + 44, ward.y);
+  const dry = spawnMonster(w, 'town', 'capling', 'test:dry', ward.x + 120, ward.y);
+  events = steps(w, MOAT.every + 1);
+  assert.equal(stateOf(w, inMud.id), 'muddy', 'in the mud: Muddy');
+  assert.equal(stateOf(w, dry.id), null, 'outside it: not');
+  assert.ok(eventsOf(events, 'reaction').some(e => e.reaction === 'muddied' && e.actor === inMud.id && e.source === ward.id));
+  // standing in it keeps it Muddy past the state's own length
+  steps(w, STATE_STEPS.muddy + MOAT.every);
+  assert.ok(Math.hypot(inMud.x - ward.x, inMud.y - ward.y) <= MOAT.reach, 'it stayed in the mud');
+  assert.equal(stateOf(w, inMud.id), 'muddy', 'still Muddy while it stands in the mud');
+  // the mud dries on its own, once
+  events = steps(w, mudOf(ward) + 1);
+  assert.equal(eventsOf(events, 'moat-dried').length, 1, 'the mud dried');
+  assert.equal(mudOf(ward), 0);
+  assert.equal(ward.mud, undefined, 'and leaves nothing saved behind');
+}
+
+// ---- a wall spell stands in the march's way like a barrier
+{
+  const w = fresh(`${STOCKED}; calm off; day 2; tp 4 26; clock 20:59; wait 70`);
+  assert.ok(fighting(w), 'the night is on');
+  const g = { x: 24 * TILE, y: 18.5 * TILE };
+  // the mage raises an earth wall north-south just east of him
+  w.mage.x = g.x - 26; w.mage.y = g.y; w.mage.dir = 'east'; w.mage.mana = w.mage.maxMana;
+  w.monsters.calm = true;
+  const events = play(w, 'rune 3; shape wall; cast; wait 1');
+  for (let i = 0; i < 60 && !eventsOf(events, 'wall-raised').length; i++) events.push(...stepWorld(w, { ...IDLE }));
+  const raisedWall = must(eventsOf(events, 'wall-raised')[0], 'the wall went up');
+  assert.ok(raisedWall.pillars.length >= 3, 'a row of pillars');
+  const pillars = stateIn(w, 'town').actors.filter(a => raisedWall.pillars.some(p => p.id === a.id));
+  // the march's field counts them: a monster on the far side keeps to its road and does not come for him through them
+  const shade = spawnMonster(w, 'town', 'lantern-shade', 'night:wallsight', g.x + 24, g.y);
+  const brain = must(w.monsters.brains[shade.id], 'w.monsters.brains[shade.id]');
+  brain.march = true; brain.home = { ...DOORS.inn };
+  nightOf(w).out.push(shade.id);
+  const row = must(MONSTERS.find(m => m.id === 'lantern-shade'), 'the shade row');
+  const behind = marchOn(w, shade, row, false);
+  assert.ok(behind && !('foe' in behind && behind.foe === w.mage), 'a monster of the night does not turn aside for someone behind his wall');
+  // once the wall is down, nothing stands between them
+  for (const p of pillars) p.hp = 0;
+  stateIn(w, 'town').actors = stateIn(w, 'town').actors.filter(alive);
+  const open = marchOn(w, shade, row, false);
+  assert.ok(open && 'foe' in open && open.foe === w.mage, 'with the wall gone it goes for him');
 }
 
 console.log('defense ok');

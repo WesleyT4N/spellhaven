@@ -131,6 +131,18 @@ const BURST_ROWS = {
     { at: 'hit', n: 1, kind: 'star', size: [9, 2], sj: 0, life: [0.22, 0.22], ramp: 'steam', glow: 2 },
     { at: 'hit', n: 4, kind: 'star', spread: 40, up: [10, 20], size: [3, 1], life: [0.2, 0.3], ramp: 'cloud', glow: 1.4 },
   ],
+  /** A frost ward's ground churned to mud by earth (defense/moat.ts): a brown ring welling out to the moat's edge, mud flung up and splashing down. */
+  'moat-churn': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [30, 56], thick: [10, 3], life: [0.45, 0.45], ramp: 'earth', rampFrom: 2, rampTo: 0 },
+    { at: 'hit', n: 26, kind: 'ember', shape: { ring: [34, 54] }, up: [25, 55], spread: 25, grav: 300, size: [3.5, 2], life: [0.5, 0.8], ramp: 'earth', rampFrom: 2, floor: 'splash' },
+    { at: 'hit', n: 16, kind: 'drop', shape: { ring: [34, 54] }, up: [20, 45], spread: 30, grav: 280, size: [2.5, 2.5], life: [0.4, 0.6], ramp: 'water', rampFrom: 1, glow: 0.4, stretch: 1.2, floor: 'splash' },
+    { at: 'hit', t: 0.15, n: 12, kind: 'grain', shape: { ring: [34, 54] }, up: [15, 30], grav: 300, size: [2, 1.5], life: [0.35, 0.55], ramp: 'earth', rampFrom: 1, spin: [4, 8], floor: 'bounce' },
+  ],
+  /** The moat drying out: pale dust puffing off its ring and flakes of dried mud. */
+  'moat-dry': [
+    { at: 'hit', n: 22, kind: 'puff', shape: { ring: [34, 54] }, ground: true, off: [0, 0, 2], up: [4, 10], spread: 10, drag: 2, size: [3, 8], life: [0.5, 0.8], ramp: 'sand', a: 0.75 },
+    { at: 'hit', n: 14, kind: 'grain', shape: { ring: [34, 54] }, up: [10, 22], grav: 260, size: [2, 1.5], life: [0.35, 0.5], ramp: 'crust', spin: [4, 8], floor: 'bounce' },
+  ],
   // lasting states (states.ts): one burst for each reaction a spell makes with a state, and for two states ending
   /** Wet: water soaking in, a splash ring at the feet and drops thrown off. */
   'state-soak': [
@@ -285,6 +297,13 @@ const STEADY_ROWS = {
     { at: 'hit', n: 1, follow: true, kind: 'ring', r: [13, 13], thick: [3, 3], life: [1e6, 1e6], ramp: 'crust', rampFrom: 0, rampTo: 0, fade: 'none' },
     { at: 'hit', rate: 22, dur: HELD, kind: 'ember', shape: { box: [10, 2, 0] }, hJ: [2, 22], size: [4, 3.5], life: [0.6, 0.8], ramp: 'sand', rampFrom: 0, rampTo: 1 },
     { at: 'hit', rate: 3, dur: HELD, kind: 'grain', shape: { box: [9, 2, 0] }, hJ: [4, 18], grav: 220, size: [2, 1.5], life: [0.4, 0.6], ramp: 'crust', spin: [3, 6], floor: 'bounce' },
+  ],
+  /** A frost ward's mud moat (defense/moat.ts): a band of wet mud round the ward out to where it takes hold, bubbling and glinting. */
+  'moat-mud': [
+    { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [44, 44], thick: [22, 22], life: [1e6, 1e6], ramp: 'earth', rampFrom: 3, rampTo: 0, a: 0.8, fade: 'none' },
+    { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [56, 56], thick: [3, 3], life: [1e6, 1e6], ramp: 'crust', rampFrom: 1, rampTo: 0, fade: 'none' },
+    { at: 'hit', rate: 12, dur: HELD, kind: 'ember', shape: { ring: [36, 52] }, ground: true, off: [0, 0, 1], up: [2, 6], size: [3, 1], life: [0.4, 0.7], ramp: 'earth', rampFrom: 1, rampTo: 1, glow: 0.2 },
+    { at: 'hit', rate: 3, dur: HELD, kind: 'star', shape: { ring: [36, 52] }, ground: true, off: [0, 0, 1], size: [2.5, 1], life: [0.3, 0.5], ramp: 'water', glow: 1.2 },
   ],
   /** Frost clinging to a monster a ward has slowed: a ring of frost at its feet, glints rising off it. */
   slowed: [

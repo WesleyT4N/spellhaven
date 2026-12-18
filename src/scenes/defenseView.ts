@@ -1,7 +1,7 @@
-// How the defense night looks: the defenses standing in the town, a raised barrier, the frost on a slowed monster,
-// the effects for what the defenses do, and the HUD's panel for the night (the inn's health bar, the wave, and
-// on the day itself how long until dusk). Reads the World and draws; it holds no state. The sprites are laid out
-// by assets/defenses/defenses.json.
+// How the defense night looks: the defenses standing in the town, a raised barrier, the frost on a slowed monster, a
+// frost ward's mud moat, the effects for what the defenses do, and the HUD's panel for the night (the inn's health
+// bar, the wave, and on the day itself how long until dusk). Reads the World and draws; it holds no state. The
+// sprites are laid out by assets/defenses/defenses.json.
 import { assetData, assetImage } from '../engine/assets';
 import { cell, H, view, type Ctx } from '../engine/gfx';
 import { touchActive } from '../engine/input';
@@ -11,7 +11,7 @@ import { wardRow } from '../game/data/wards';
 import { waveCount } from '../game/data/waves';
 import { heldItem } from '../game/bag';
 import { TILE } from '../game/area';
-import { DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, placeSpot, TOWN, type Placed } from '../game/defense';
+import { DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, mudOf, placeSpot, TOWN, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import type { ParticleFx } from './particleFx';
@@ -112,6 +112,12 @@ export function slowedFx(parts: ParticleFx, world: World): void {
   }
 }
 
+/** The mud moat round each frost ward whose ground an earth spell has churned, held for as long as it is wet. */
+export function moatFx(parts: ParticleFx, world: World): void {
+  if (world.mage.area !== TOWN) return;
+  for (const p of world.defense.placed) if (mudOf(p) > 0) parts.hold(`moat:${p.id}`, 'moat-mud', p.x, p.y);
+}
+
 /** Start the effects a step's events call for. */
 export function defenseFx(parts: ParticleFx, events: readonly GameEvent[]): void {
   for (const e of events) {
@@ -121,6 +127,8 @@ export function defenseFx(parts: ParticleFx, events: readonly GameEvent[]): void
     else if (e.type === 'defense-spent') parts.burst('death-puff', e.x, e.y);
     else if (e.type === 'barrier-raised') parts.burst('barrier-rise', e.x, e.y);
     else if (e.type === 'barrier-broken') parts.burst('barrier-break', e.x, e.y);
+    else if (e.type === 'moat-made') parts.burst('moat-churn', e.x, e.y);
+    else if (e.type === 'moat-dried') parts.burst('moat-dry', e.x, e.y);
     else if (e.type === 'monster-arrived') parts.burst('gate-smoke', e.x, e.y);
     else if (e.type === 'monster-fled') parts.burst('gate-smoke', e.x, e.y);
   }

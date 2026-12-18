@@ -29,7 +29,7 @@ import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, mainButtonUse } from './touch';
 import { drawClock, drawClockText } from './day';
-import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, barrierHd, wardHd, wardsStanding } from './defenseView';
+import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, barrierHd, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
 import { HitFeelView } from './hitFeelView';
@@ -426,6 +426,7 @@ export class PlayScene implements Scene {
     for (const p of props) propFx(this.particles, p, this.propSprite(p));
     brewFx(this.particles, world, props);
     slowedFx(this.particles, world);
+    moatFx(this.particles, world);
     statesFx(this.particles, world);
     spitFx(this.particles, world);
     this.particles.pillars(world);
