@@ -50,14 +50,16 @@ const run = (script: string): GameEvent[] => {
 // (two monsters are put by the east road and kept calm: this is about what a fireball sounds like, not a fight.
 // The second is there so the kill below is not the area's last, which would slow the world for a finishing blow)
 run('calm; monster capling 45.5 6.8; monster bramble-imp 43 6; tp 44 8.6; face ne; rune 1; cast; wait 70');
-// (the first fireball is a spell found, and a monster that is hit turns to look)
-assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire', 'discover'], ['impact-fire', 'hit', 'monster-notice']]);
+// (the first fireball is a spell found, the Capling it hits catches fire, and turns to look)
+assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-fire', 'discover'], ['impact-fire', 'hit', 'react-catch', 'monster-notice']]);
 assert.equal(must(heard[2], 'heard[2]').step - must(heard[1], 'heard[1]').step, 36, 'the whoosh comes a cast time after the charge');
 
 // a second fireball kills the monster: its poof joins the burst. Each sound plays once per step however many events ask
 heard.length = 0;
 run('cast; wait 70');
-assert.deepEqual(must(heard[2], 'heard[2]').sounds.filter(s => s !== 'pickup'), ['impact-fire', 'hit', 'monster-die'], 'the pickup of a drop may join them: drops are by chance');
+// (the first fireball set it burning, so the ticks of its burn are heard on steps of their own until then)
+assert.ok(heard.every(h => h.sounds.includes('impact-fire') || h.sounds.join() === 'burn-tick' || h.step < must(heard[2], 'heard[2]').step), 'only burn ticks besides the cast');
+assert.deepEqual(must(heard.find(h => h.sounds.includes('impact-fire')), 'the burst').sounds.filter(s => s !== 'pickup'), ['impact-fire', 'hit', 'monster-die'], 'the pickup of a drop may join them: drops are by chance');
 assert.deepEqual(soundsForEvents([
   { type: 'actor-hurt', actor: 'a', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },
   { type: 'actor-hurt', actor: 'b', amount: 1, hp: 1, tag: 'fire', source: 'mage', x: 0, y: 0 },

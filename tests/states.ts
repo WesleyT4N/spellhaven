@@ -1,0 +1,189 @@
+// Lasting states and reactions (states.ts): what each element leaves on the mage and monsters, the design's
+// reaction table cell by cell, Burning hurting over time, Steam's scald, Fanned flames jumping, Muddy and Baked
+// holding a monster back, a Wet one sliding farther, every state wearing off, and older saves.
+import assert from 'node:assert/strict';
+import { play } from '../src/dev/script';
+import { landEffect, type Effect, type Tag } from '../src/game/effects';
+import { eventsOf, type GameEvent } from '../src/game/events';
+import { stateHere } from '../src/game/here';
+import { loadSave, saveText } from '../src/game/save';
+import { BURN_DAMAGE, BURN_EVERY, FAN_REACH, LONGEST, STATE_STEPS, STEAM_DAMAGE, stateOf, stepStates, type StateId } from '../src/game/states';
+import { spellFor } from '../src/game/data/spells';
+import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { IDLE } from '../src/game/intent';
+import { must } from '../src/must';
+import { obj, parseObj } from './helpers/json';
+
+/** A town world at noon with monsters standing still where the script puts them (dev:1, dev:2 ...). */
+function town(monsters: string): World {
+  const w = newWorld();
+  play(w, `calm; wait 1; area town; tp 20 17; face e; ${monsters}`);
+  return w;
+}
+const monster = (w: World, id: string) => must(stateHere(w).actors.find(a => a.id === id), id);
+const MAGE = { id: 'mage', team: 'town' as const };
+/** Land one element on an actor from the mage, as a spell would. */
+function land(w: World, id: string, tag: Tag, extra: Partial<Effect> = {}): GameEvent[] {
+  const events: GameEvent[] = [], a = id === 'mage' ? w.mage : monster(w, id);
+  landEffect(w, events, { tag, ...extra }, MAGE, { kind: 'actor', id }, a.x, a.y);
+  return events;
+}
+const reactions = (events: GameEvent[]): string[] => eventsOf(events, 'reaction').map(e => `${e.actor}:${e.reaction}`);
+/** Put an actor in a state by landing the elements that make it. */
+const MAKE: Record<StateId, Tag[]> = { wet: ['water'], burning: ['fire'], muddy: ['water', 'earth'], baked: ['water', 'earth', 'fire'] };
+function make(w: World, id: string, s: StateId): void {
+  for (const tag of MAKE[s]) land(w, id, tag, { damage: 0 });
+  assert.equal(stateOf(w, id), s, `${id} made ${s}`);
+}
+
+// ---- each element on a plain Bramble Imp (flammable): water wets, fire sets it Burning, earth and wind leave nothing
+let w = town('monster bramble-imp 23 17');
+assert.deepEqual(reactions(land(w, 'dev:1', 'water')), ['dev:1:wet']);
+assert.equal(stateOf(w, 'dev:1'), 'wet');
+w = town('monster bramble-imp 23 17');
+assert.deepEqual(reactions(land(w, 'dev:1', 'fire', { damage: 1 })), ['dev:1:caught']);
+assert.equal(stateOf(w, 'dev:1'), 'burning');
+for (const tag of ['earth', 'wind'] as const) {
+  w = town('monster bramble-imp 23 17');
+  assert.deepEqual(reactions(land(w, 'dev:1', tag)), [], `${tag} on nothing leaves nothing`);
+  assert.equal(stateOf(w, 'dev:1'), null);
+}
+// a Shell Crab does not burn: fire only hurts it
+w = town('monster shell-crab 23 17');
+land(w, 'dev:1', 'fire', { damage: 1 });
+assert.equal(stateOf(w, 'dev:1'), null, 'a crab does not catch');
+
+// ---- the reaction table, cell by cell: [element, state it lands on, reaction, state after]
+const TABLE: Array<[Tag, StateId, string, StateId | null]> = [
+  ['fire', 'wet', 'steam', null], ['fire', 'burning', 'longer', 'burning'], ['fire', 'muddy', 'baked', 'baked'],
+  ['water', 'wet', 'longer', 'wet'], ['water', 'burning', 'doused', 'wet'], ['water', 'muddy', 'washed', null],
+  ['earth', 'wet', 'muddied', 'muddy'], ['earth', 'burning', 'smothered', null], ['earth', 'muddy', 'longer', 'muddy'],
+  ['wind', 'wet', 'dried', null], ['wind', 'burning', 'fanned', 'burning'], ['wind', 'muddy', 'dried', null],
+];
+for (const [tag, from, reaction, to] of TABLE) {
+  w = town('monster bramble-imp 23 17');
+  make(w, 'dev:1', from);
+  const events = land(w, 'dev:1', tag);
+  assert.deepEqual(reactions(events).filter(r => r.startsWith('dev:1:')), [`dev:1:${reaction}`], `${tag} on ${from}`);
+  assert.equal(stateOf(w, 'dev:1'), to, `${tag} on ${from} leaves ${to}`);
+}
+// nothing reacts with Baked: it holds until it wears off
+for (const tag of ['fire', 'water', 'earth', 'wind'] as const) {
+  w = town('monster bramble-imp 23 17');
+  make(w, 'dev:1', 'baked');
+  assert.deepEqual(reactions(land(w, 'dev:1', tag)), []);
+  assert.equal(stateOf(w, 'dev:1'), 'baked');
+}
+
+// ---- longer never runs past LONGEST times the first length
+w = town('monster bramble-imp 23 17');
+for (let i = 0; i < 5; i++) land(w, 'dev:1', 'water');
+assert.equal(must(w.states.actors['dev:1'], 'held').left, STATE_STEPS.wet * LONGEST);
+
+// ---- Steam: fire on a Wet monster scalds it and the monsters close by, and leaves nothing
+w = town('monster bramble-imp 23 17; monster capling 23.5 17; monster capling 27 17');
+for (const id of ['dev:1', 'dev:2', 'dev:3']) monster(w, id).hp = 99;
+make(w, 'dev:1', 'wet');
+let events = land(w, 'dev:1', 'fire');
+assert.deepEqual(reactions(events), ['dev:1:steam']);
+const scalded = eventsOf(events, 'actor-hurt').map(e => `${e.actor}:${e.amount}`);
+assert.ok(scalded.some(s => s.startsWith('dev:1:')) && scalded.includes(`dev:2:${STEAM_DAMAGE}`), `the puff scalds the one it was on and its neighbour: ${scalded.join(' ')}`);
+assert.ok(!scalded.some(s => s.startsWith('dev:3:')), 'and not one further off');
+assert.equal(stateOf(w, 'dev:2'), null, 'the scald itself leaves nothing');
+
+// ---- Burning hurts BURN_DAMAGE every BURN_EVERY steps for its length, on the mage's behalf, then wears off
+w = town('monster bramble-imp 23 17');
+monster(w, 'dev:1').hp = 99;
+make(w, 'dev:1', 'burning');
+const burns: GameEvent[] = [];
+for (let i = 0; i < STATE_STEPS.burning; i++) stepStates(w, burns);
+const ticks = eventsOf(burns, 'actor-hurt');
+assert.equal(ticks.length, STATE_STEPS.burning / BURN_EVERY);
+assert.ok(ticks.every(e => e.amount === BURN_DAMAGE && e.dot === true && e.source === 'mage' && e.tag === 'fire'));
+assert.equal(stateOf(w, 'dev:1'), null);
+assert.deepEqual(eventsOf(burns, 'state-changed').map(e => e.why), ['wore-off']);
+// burning to death counts as the mage's kill, with no hit pause
+w = town('monster bramble-imp 23 17');
+make(w, 'dev:1', 'burning');
+monster(w, 'dev:1').hp = 1;
+events = [];
+for (let i = 0; i < BURN_EVERY; i++) events.push(...stepWorld(w, IDLE));
+assert.deepEqual(eventsOf(events, 'actor-died').map(e => `${e.actor}:${e.source}`), ['dev:1:mage']);
+assert.ok(eventsOf(events, 'hit').every(e => e.pause === 0 && e.tier === 0));
+assert.equal(w.states.actors['dev:1'], undefined, 'its state goes with it');
+
+// ---- Fanned: wind on a Burning imp lights the flammable monsters close by, not a crab or one far off
+w = town(`monster bramble-imp 23 17; monster capling 23.6 17; monster shell-crab 22.4 17; monster capling ${23 + (FAN_REACH + 16) / 32} 17`);
+make(w, 'dev:1', 'burning');
+events = land(w, 'dev:1', 'wind');
+assert.deepEqual(reactions(events), ['dev:1:fanned', 'dev:2:caught']);
+assert.equal(stateOf(w, 'dev:2'), 'burning');
+assert.equal(stateOf(w, 'dev:3'), null);
+assert.equal(stateOf(w, 'dev:4'), null);
+
+// ---- Wet: a shove carries farther. Muddy: half speed. Baked: stuck, its pose held
+const shoved = (wet: boolean): number => {
+  const v = town('monster shell-crab 23 17');
+  const crab = monster(v, 'dev:1');
+  crab.state = 'windup'; // open, so the shove lands
+  if (wet) make(v, 'dev:1', 'wet');
+  const x0 = crab.x;
+  land(v, 'dev:1', 'force', { push: 16 });
+  return crab.x - x0;
+};
+assert.ok(shoved(true) > shoved(false) * 1.4, `wet ${shoved(true)} dry ${shoved(false)}`);
+const walked = (s: StateId | null): number => {
+  const v = newWorld();
+  play(v, 'wait 1; area town; tp 20 17; face e; monster bramble-imp 26 17');
+  if (s) make(v, 'dev:1', s);
+  const imp = monster(v, 'dev:1'), x0 = imp.x;
+  for (let i = 0; i < 40; i++) stepWorld(v, IDLE);
+  return Math.abs(imp.x - x0);
+};
+const free = walked(null), muddy = walked('muddy'), baked = walked('baked');
+assert.ok(free > 0 && muddy > 0 && muddy < free * 0.7, `muddy ${muddy} free ${free}`);
+assert.equal(baked, 0, 'a baked imp does not move');
+w = town('monster bramble-imp 23 17');
+make(w, 'dev:1', 'baked');
+const t0 = monster(w, 'dev:1').t;
+play(w, 'calm off; wait 20');
+assert.equal(monster(w, 'dev:1').t, t0, 'its pose is held');
+// the mage walks at half speed while Muddy
+const strode = (muddy: boolean): number => {
+  const v = town('');
+  if (muddy) make(v, 'mage', 'muddy');
+  const x0 = v.mage.x;
+  play(v, 'walk e 30');
+  return v.mage.x - x0;
+};
+assert.ok(strode(true) < strode(false) * 0.7, `muddy mage ${strode(true)} vs ${strode(false)}`);
+
+// ---- in play: Sprinkle wets an imp, then a Fireball on it steams
+w = newWorld();
+play(w, 'wait 1; area town; tp 20 17; face e; monster bramble-imp 21 17; calm; mana 99');
+monster(w, 'dev:1').hp = 99;
+events = play(w, 'rune 2; cast; wait 50');
+assert.equal(stateOf(w, 'dev:1'), 'wet', 'Sprinkle wets it');
+events = play(w, 'rune 1; cast; wait 70');
+assert.ok(reactions(events).includes('dev:1:steam'), `the Fireball steams it: ${reactions(events).join(' ')}`);
+
+// ---- spells that already are a reaction, or would undo their own state, leave none
+for (const [runes, why] of [[['fire', 'water'], 'Steam'], [['water', 'wind'], 'Mist leaves Wet']] as const) {
+  const row = must(spellFor(runes), why);
+  w = town('monster bramble-imp 23 17');
+  for (const fx of row.effects) land(w, 'dev:1', fx.tag, { ...fx, damage: 0 });
+  assert.equal(stateOf(w, 'dev:1'), runes[1] === 'wind' ? 'wet' : null, why);
+}
+
+// ---- a version 17 save loads with no states
+w = newWorld();
+const old = parseObj(saveText(w));
+const world = obj(old.world);
+world.version = 17;
+old.version = 17;
+delete world.states;
+const loaded = must(loadSave(JSON.stringify(old)), 'the v17 save loads');
+assert.equal(loaded.version, WORLD_VERSION);
+assert.deepEqual(loaded.states, { actors: {} });
+
+console.log('states ok');

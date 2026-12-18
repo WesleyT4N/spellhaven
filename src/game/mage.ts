@@ -10,6 +10,7 @@ import { finishUse, USE_STEPS, USE_WALK } from './consume';
 import { holdingStaff } from './bag';
 import { beginCast } from './runes';
 import { castTime, skillTimes } from './skills';
+import { speedShare } from './states';
 import { regenSteps } from './upgrades';
 import type { World } from './world';
 import { actorsHere, areaHere, stateHere } from './here';
@@ -153,8 +154,8 @@ function moveMage(world: World): void {
  * stop when nothing is held, then move him. Turns him to face the held direction unless `turn` is false. Every
  * way of walking (plain, or slowed by something) goes through here with its own top speed.
  */
-export function steer(world: World, intent: Intent, topSpeed: number, turn = true): void {
-  const m = world.mage;
+export function steer(world: World, intent: Intent, top: number, turn = true): void {
+  const m = world.mage, topSpeed = top * speedShare(world, m.id); // Muddy: half speed
   const dir = dirOf(intent.x, intent.y);
   let tx = 0, ty = 0;
   if (dir) {

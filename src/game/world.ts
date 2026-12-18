@@ -31,12 +31,13 @@ import { TWIN_RUNES } from './data/skills';
 import { START_SHAPES } from './data/spells';
 import { stepTimber } from './timber';
 import { stepLessons } from './lessons';
+import { newStates, stepStates, type StatesState } from './states';
 import { newTime, stepTime, type TimeState } from './time';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 17;
+export const WORLD_VERSION = 18;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -68,6 +69,8 @@ export interface World {
   story: StoryState;
   /** What lies on the ground (or flies to the mage) waiting to go into the bag. */
   drops: DropsState;
+  /** The lasting states spells left on actors (Wet, Burning, Muddy, Baked) and how long each has left. */
+  states: StatesState;
   /**
    * Steps left of the mage's walk through an exit, 0 when he is not on his way out. He stepped onto an exit and
    * the world stands still for this long (the screen closes on him) before he is in the other area.
@@ -84,7 +87,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), crossing: 0,
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), crossing: 0,
   };
   // a plain world has no story to lead the mage to the skill tree, so it starts with its first skill, the second rune slot
   world.progress.skills.push(TWIN_RUNES);
@@ -120,6 +123,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   readRunes(world, intent, events);     // A: rune presses
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
+  stepStates(world, events);            //    lasting states counting down, Burning hurting (before the monsters, so its hurts are read this step)
   stepHotbar(world, intent, events);    //    the hotbar: which item is in hand, eating what is held
   stepDefense(world, intent, events);   // I: placing defenses, traps and wards firing, the night's waves (before the monsters, so their hits are read this step)
   stepVillagers(world, events);         // C

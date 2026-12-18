@@ -19,6 +19,7 @@ import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
 import { liveSteps } from '../game/hitFeel';
+import type { Reaction } from '../game/states';
 import type { World } from '../game/world';
 import { areaHere, stateHere } from '../game/here';
 import type { UiInput } from './controls';
@@ -44,6 +45,11 @@ const CAST_SOUND: Record<Tag, SoundName> = {
 const STRIKE_SOUND: Record<string, SoundName> = {
   'bramble-imp': 'imp-lunge', 'capling': 'capling-spit', 'lantern-shade': 'shade-slam', 'shell-crab': 'crab-snap',
 };
+/** What each reaction between a spell and a lasting state sounds like. Longer (the same element again) has none of its own. */
+const REACTION_SOUND: Record<Reaction, SoundName | null> = {
+  wet: 'state-soak', caught: 'react-catch', muddied: 'react-mud', baked: 'react-bake', steam: 'react-steam',
+  doused: 'react-douse', smothered: 'react-smother', dried: 'react-dry', washed: 'react-wash', fanned: 'react-fan', longer: null,
+};
 const tagOf = (spell: string): Tag | undefined => findSpell(spell)?.effects[0]?.tag;
 
 /** The sounds one step's events call for, in order, each at most once. */
@@ -60,7 +66,13 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'shot-burst': out.add(tagOf(e.spell) === 'fire' ? 'impact-fire' : 'hit'); break;
       case 'wall-raised': if (e.pillars.length) out.add('wall-rise'); break;
       case 'wall-fell': out.add('wall-fall'); break;
-      case 'actor-hurt': out.add(e.actor === 'mage' ? 'mage-hurt' : 'hit'); break;
+      case 'actor-hurt': out.add(e.dot ? 'burn-tick' : e.actor === 'mage' ? 'mage-hurt' : 'hit'); break;
+      // lasting states (states.ts): each reaction has its own sound; a spell only making its state longer is heard as the spell
+      case 'reaction': { const snd = REACTION_SOUND[e.reaction]; if (snd) out.add(snd); break; }
+      case 'state-changed':
+        if (e.why === 'wore-off' && e.from === 'burning') out.add('burn-out');
+        else if (e.why === 'wore-off' && e.from === 'baked') out.add('bake-break');
+        break;
       case 'hit-blocked': out.add('shell-block'); break;
       case 'monster-strike': { const snd = STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;

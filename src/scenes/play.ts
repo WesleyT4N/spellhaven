@@ -70,7 +70,7 @@ import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
 import { label } from './ui';
 import { TimberView } from './timberView';
-import { drawFx, fxFromEvents } from './worldFx';
+import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
 import { hdFor, HdView, nightOf } from './hdView';
@@ -420,6 +420,7 @@ export class PlayScene implements Scene {
     for (const p of props) propFx(this.particles, p, this.propSprite(p));
     brewFx(this.particles, world, props);
     slowedFx(this.particles, world);
+    statesFx(this.particles, world);
     spitFx(this.particles, world);
     this.particles.pillars(world);
   }

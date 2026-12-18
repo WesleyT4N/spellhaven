@@ -131,6 +131,73 @@ const BURST_ROWS = {
     { at: 'hit', n: 1, kind: 'star', size: [9, 2], sj: 0, life: [0.22, 0.22], ramp: 'steam', glow: 2 },
     { at: 'hit', n: 4, kind: 'star', spread: 40, up: [10, 20], size: [3, 1], life: [0.2, 0.3], ramp: 'cloud', glow: 1.4 },
   ],
+  // lasting states (states.ts): one burst for each reaction a spell makes with a state, and for two states ending
+  /** Wet: water soaking in, a splash ring at the feet and drops thrown off. */
+  'state-soak': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [3, 13], thick: [1.5, 0.5], life: [0.3, 0.3], ramp: 'water', rampFrom: 1, rampTo: 1 },
+    { at: 'hit', n: 9, kind: 'drop', shape: { box: [6, 2, 0] }, hJ: [6, 18], spread: 40, up: [10, 30], grav: 260, size: [2.5, 2.5], life: [0.4, 0.6], ramp: 'water', rampFrom: 1, glow: 0.5, stretch: 1.2, floor: 'splash' },
+  ],
+  /** Steam: fire on something wet, a big white cloud bursting off it and a scalding ring along the ground. */
+  'react-steam': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [4, 24], thick: [3, 0.5], life: [0.35, 0.35], ramp: 'steam', glow: 0.6 },
+    { at: 'hit', n: 18, kind: 'puff', shape: { sphere: 6 }, off: [0, 0, 8], radial: [20, 45], up: [10, 30], drag: 2.2, size: [5, 12], life: [0.6, 1], ramp: 'steam', a: 0.9 },
+    { at: 'hit', t: 0.1, rate: 20, dur: 0.5, kind: 'puff', shape: { disc: 6 }, off: [0, 0, 12], up: [18, 30], spread: 4, drag: 0.4, size: [4, 14], life: [0.9, 1.4], ramp: 'steam', a: 0.75 },
+  ],
+  /** Doused: water on a fire, a hiss of steam and smoke, and the last drops. */
+  'react-douse': [
+    { at: 'hit', n: 10, kind: 'puff', shape: { disc: 5 }, off: [0, 0, 8], up: [14, 26], spread: 8, drag: 1, size: [3, 9], life: [0.6, 0.9], ramp: 'steam', a: 0.85 },
+    { at: 'hit', n: 5, kind: 'puff', shape: { disc: 4 }, off: [0, 0, 10], up: [10, 18], spread: 6, drag: 0.6, size: [3, 8], life: [0.8, 1.2], ramp: 'smoke', a: 0.7 },
+    { at: 'hit', n: 6, kind: 'drop', shape: { box: [6, 2, 0] }, hJ: [8, 16], grav: 260, size: [2.5, 2.5], life: [0.4, 0.5], ramp: 'water', rampFrom: 1, glow: 0.5, floor: 'splash' },
+  ],
+  /** Smothered: earth thrown over a fire, clods falling and a puff of dark smoke squeezed out. */
+  'react-smother': [
+    { at: 'hit', n: 12, kind: 'grain', shape: { sphere: 6 }, off: [0, 0, 16], spread: 30, up: [-10, 10], grav: 300, size: [2.5, 1.5], life: [0.4, 0.6], ramp: 'earth', rampFrom: 1, spin: [4, 8], floor: 'bounce' },
+    { at: 'hit', t: 0.12, n: 8, kind: 'puff', shape: { ring: 6 }, ground: true, off: [0, 0, 2], radial: [18, 32], up: [4, 10], drag: 2.5, size: [3, 8], life: [0.5, 0.8], ramp: 'smoke', a: 0.85 },
+  ],
+  /** Fanned: wind on a fire, flames flaring out sideways and sparks blown far. */
+  'react-fan': [
+    { at: 'hit', n: 14, kind: 'flame', shape: { disc: 4 }, off: [0, 0, 6], radial: [40, 70], up: [6, 14], drag: 2.5, size: [9, 2], sj: 0.25, life: [0.35, 0.55], ramp: 'fire', rampFrom: 1, rampTo: 1, glow: 1.6 },
+    { at: 'hit', n: 16, kind: 'spark', shape: { disc: 4 }, off: [0, 0, 8], radial: [60, 110], up: [10, 30], drag: 1.5, size: [2, 1], life: [0.4, 0.7], ramp: 'fire', glow: 2.2, stretch: 2 },
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [6, 40], thick: [2, 0.5], life: [0.3, 0.3], ramp: 'fire', rampFrom: 2, glow: 1 },
+  ],
+  /** Muddied: earth on something wet, a brown splat ring and blobs of mud flung off. */
+  'react-mud': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [4, 15], thick: [3, 1], life: [0.35, 0.35], ramp: 'earth', rampFrom: 2, rampTo: 1 },
+    { at: 'hit', n: 10, kind: 'ember', shape: { sphere: 5 }, off: [0, 0, 8], spread: 60, up: [10, 30], grav: 280, size: [3, 2], life: [0.4, 0.6], ramp: 'earth', rampFrom: 2, floor: 'splash' },
+  ],
+  /** Baked: fire on mud, a flash of heat and the clay setting hard in a dark crust. */
+  'react-bake': [
+    { at: 'hit', n: 1, kind: 'ember', off: [0, 0, 10], size: [14, 2], sj: 0, life: [0.18, 0.18], ramp: 'fire', rampTo: 2, glow: 2.2 },
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [14, 8], thick: [1, 3], life: [0.4, 0.4], ramp: 'crust', glow: 0.2 },
+    { at: 'hit', n: 10, kind: 'spark', shape: { sphere: 7 }, off: [0, 0, 10], spread: 80, drag: 3, size: [2, 1], life: [0.2, 0.35], ramp: 'fire', glow: 2, stretch: 2 },
+    { at: 'hit', t: 0.1, n: 6, kind: 'puff', shape: { disc: 4 }, off: [0, 0, 14], up: [10, 18], spread: 4, size: [3, 8], life: [0.6, 0.9], ramp: 'smoke', a: 0.7 },
+  ],
+  /** Dried: wind on something wet or muddy, a gust of puffs and the last drops blown off. */
+  'react-dry': [
+    { at: 'hit', n: 10, kind: 'puff', shape: { ring: 6 }, off: [0, 0, 8], radial: [30, 50], up: [2, 8], drag: 3, size: [3, 7], life: [0.35, 0.55], ramp: 'wind', a: 0.85 },
+    { at: 'hit', n: 8, kind: 'drop', shape: { sphere: 5 }, off: [0, 0, 10], radial: [50, 80], up: [5, 15], grav: 200, size: [2, 2], life: [0.3, 0.5], ramp: 'water', rampFrom: 1, glow: 0.4, stretch: 1.5 },
+  ],
+  /** Washed: water on mud, a bright splash and brown bits rinsed away. */
+  'react-wash': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [4, 18], thick: [2, 0.5], life: [0.3, 0.3], ramp: 'water', rampFrom: 1, rampTo: 1 },
+    { at: 'hit', n: 12, kind: 'drop', shape: { sphere: 6 }, off: [0, 0, 10], spread: 70, up: [20, 40], grav: 260, size: [2.5, 2.5], life: [0.4, 0.6], ramp: 'water', glow: 0.5, stretch: 1.2, floor: 'splash' },
+    { at: 'hit', n: 6, kind: 'ember', shape: { sphere: 5 }, off: [0, 0, 6], spread: 50, up: [5, 15], grav: 260, size: [2, 1.5], life: [0.35, 0.5], ramp: 'earth', rampFrom: 1, floor: 'splash' },
+  ],
+  /** Caught: something catching fire, a whoosh of flame up its body. */
+  'react-catch': [
+    { at: 'hit', rate: 60, dur: 0.3, kind: 'flame', shape: { box: [5, 2, 8] }, up: [14, 26], spread: 4, size: [10, 2], sj: 0.25, life: [0.3, 0.5], ramp: 'fire', rampFrom: 1, rampTo: 1, glow: 1.6 },
+    { at: 'hit', n: 10, kind: 'spark', shape: { disc: 4 }, off: [0, 0, 8], up: [30, 60], spread: 25, size: [2, 1], life: [0.35, 0.6], ramp: 'fire', glow: 2.2 },
+  ],
+  /** Burning wore off: a last curl of dark smoke. */
+  'burn-out': [
+    { at: 'hit', n: 6, kind: 'puff', shape: { disc: 4 }, off: [0, 0, 12], dir: [1, 0, 0], speed: [3, 6], up: [10, 16], spread: 3, drag: 0.4, size: [3, 9], life: [0.9, 1.3], ramp: 'smoke', a: 0.8 },
+    { at: 'hit', n: 3, kind: 'spark', shape: { disc: 3 }, off: [0, 0, 10], up: [15, 30], spread: 8, size: [1.5, 1], life: [0.3, 0.5], ramp: 'fire', rampFrom: 2, glow: 1.6 },
+  ],
+  /** Baked wore off: the crust cracking apart in dark shards and dust. */
+  'bake-break': [
+    { at: 'hit', n: 14, kind: 'grain', shape: { sphere: 7 }, off: [0, 0, 10], radial: [20, 45], up: [20, 40], grav: 300, size: [3, 2], life: [0.45, 0.7], ramp: 'crust', spin: [6, 12], floor: 'bounce' },
+    { at: 'hit', n: 8, kind: 'puff', shape: { ring: 6 }, ground: true, off: [0, 0, 2], radial: [15, 25], up: [3, 8], drag: 2.5, size: [3, 6], life: [0.4, 0.6], ramp: 'sand', a: 0.8 },
+  ],
 } as const satisfies Record<string, readonly Emitter[]>;
 
 const STEADY_ROWS = {
@@ -168,6 +235,31 @@ const STEADY_ROWS = {
   /** A gold glint over the cauldron once the potion is ready. */
   'brew-ready': [
     { at: 'hit', rate: 6, dur: HELD, kind: 'star', shape: { disc: 7 }, off: [0, 0, 4], hJ: [0, 6], up: [5, 12], size: [4, 1], life: [0.5, 0.8], ramp: 'gold', glow: 1.8 },
+  ],
+  // lasting states (states.ts), held on whoever has one for as long as it lasts
+  /** Wet: a puddle at the feet, drops running off the body and dripping into it, a glint of water now and then. */
+  'state-wet': [
+    { at: 'hit', n: 1, follow: true, kind: 'ring', r: [11, 11], thick: [2, 2], life: [1e6, 1e6], ramp: 'water', rampFrom: 1, rampTo: 1, glow: 0.6, fade: 'none' },
+    { at: 'hit', rate: 12, dur: HELD, kind: 'drop', shape: { box: [8, 2, 0] }, hJ: [4, 20], grav: 240, size: [3, 3], life: [0.6, 0.6], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.6, stretch: 1.3, floor: 'splash' },
+    { at: 'hit', rate: 3, dur: HELD, kind: 'star', shape: { disc: 7 }, hJ: [6, 22], size: [3, 1], life: [0.3, 0.5], ramp: 'water', glow: 1.4 },
+  ],
+  /** Burning: small flames licking up the body, sparks and a thread of smoke. */
+  'state-burning': [
+    { at: 'hit', rate: 20, dur: HELD, kind: 'flame', shape: { box: [6, 1.5, 8] }, off: [0, 0, 4], up: [8, 14], spread: 2, size: [9, 2], sj: 0.25, life: [0.35, 0.55], ramp: 'fire', rampFrom: 1, rampTo: 1, glow: 1.5 },
+    { at: 'hit', rate: 4, dur: HELD, kind: 'spark', shape: { disc: 5 }, off: [0, 0, 14], up: [25, 45], spread: 10, size: [1.5, 1], life: [0.4, 0.6], ramp: 'fire', glow: 2 },
+    { at: 'hit', rate: 2, dur: HELD, kind: 'puff', shape: { disc: 3 }, off: [0, 0, 22], dir: [1, 0, 0], speed: [2, 4], up: [10, 14], spread: 2, drag: 0.3, size: [2, 7], life: [0.9, 1.3], ramp: 'smoke', a: 0.6 },
+  ],
+  /** Muddy: a ring of mud at the feet, clumps of it stuck on the body, blobs dropping off. */
+  'state-muddy': [
+    { at: 'hit', n: 1, follow: true, kind: 'ring', r: [12, 12], thick: [4, 4], life: [1e6, 1e6], ramp: 'earth', rampFrom: 2, rampTo: 1, fade: 'none' },
+    { at: 'hit', rate: 14, dur: HELD, kind: 'ember', shape: { box: [9, 2, 0] }, hJ: [3, 18], size: [3.5, 3], life: [0.7, 0.9], ramp: 'earth', rampFrom: 2 },
+    { at: 'hit', rate: 5, dur: HELD, kind: 'ember', shape: { box: [8, 2, 0] }, hJ: [4, 14], grav: 200, size: [3, 2], life: [0.5, 0.5], ramp: 'earth', rampFrom: 2, floor: 'splash' },
+  ],
+  /** Baked: set hard in a shell of pale fired clay, a dark crust ring at the feet and flakes crumbling off. */
+  'state-baked': [
+    { at: 'hit', n: 1, follow: true, kind: 'ring', r: [13, 13], thick: [3, 3], life: [1e6, 1e6], ramp: 'crust', rampFrom: 0, rampTo: 0, fade: 'none' },
+    { at: 'hit', rate: 22, dur: HELD, kind: 'ember', shape: { box: [10, 2, 0] }, hJ: [2, 22], size: [4, 3.5], life: [0.6, 0.8], ramp: 'sand', rampFrom: 0, rampTo: 1 },
+    { at: 'hit', rate: 3, dur: HELD, kind: 'grain', shape: { box: [9, 2, 0] }, hJ: [4, 18], grav: 220, size: [2, 1.5], life: [0.4, 0.6], ramp: 'crust', spin: [3, 6], floor: 'bounce' },
   ],
   /** Frost clinging to a monster a ward has slowed: a ring of frost at its feet, glints rising off it. */
   slowed: [

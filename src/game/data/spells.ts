@@ -160,13 +160,13 @@ const ROWS: NamedRow[] = [
     id: 'steam', name: 'Steam', word: 'Steam', runes: ['fire', 'water'], mana: 12, castSteps: 42,
     about: 'A scalding cloud all around you.',
     shape: { kind: 'ring', radius: 44 },
-    effects: [{ tag: 'fire', damage: 8 }, { tag: 'water' }],
+    effects: [{ tag: 'fire', damage: 8, react: false }, { tag: 'water', react: false }],
   },
   {
     id: 'magma', name: 'Magma', word: 'Magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48,
     about: 'A slow, heavy lump of molten rock.',
     shape: { kind: 'bolt', speed: 150, range: 128 },
-    effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8 }],
+    effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8, react: false }],
   },
   {
     id: 'flame-gust', name: 'Flame Gust', word: 'Flame', runes: ['fire', 'wind'], mana: 12, castSteps: 36,
@@ -184,13 +184,13 @@ const ROWS: NamedRow[] = [
     id: 'mist', name: 'Mist', word: 'Mist', runes: ['water', 'wind'], mana: 8, castSteps: 36,
     about: 'A fine rain over everything around you.',
     shape: { kind: 'ring', radius: 56 },
-    effects: [{ tag: 'water' }, { tag: 'wind', cut: 1 }],
+    effects: [{ tag: 'water' }, { tag: 'wind', cut: 1, react: false }],
   },
   {
     id: 'sandstorm', name: 'Sandstorm', word: 'Sand', runes: ['earth', 'wind'], mana: 12, castSteps: 42,
     about: 'Grit whirls out from you and throws things clear.',
     shape: { kind: 'ring', radius: 48 },
-    effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32, cut: 1 }],
+    effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32, cut: 1, react: false }],
   },
 ];
 

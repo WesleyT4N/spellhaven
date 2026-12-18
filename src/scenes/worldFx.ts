@@ -10,9 +10,29 @@ import { anchorOf, EFFECTS, fxFrame, type EffectName, type Fx } from '../game/fx
 import type { ParticleFx } from './particleFx';
 import { STAFF_H } from '../game/spells';
 import { mageScale } from './characterView';
+import { stateOf, type Reaction, type StateId } from '../game/states';
+import { actorsHere } from '../game/here';
+import type { World } from '../game/world';
+import type { BurstName, SteadyName } from './worldRecipes';
 
 /** How far above his feet the mage's mouth and the top of his hat are. */
 const MOUTH_H = 24, HEAD_H = 40;
+
+/** The burst for each reaction between a spell and a lasting state. Longer (the same element again) shows only the spell's own hit. */
+const REACTION_BURST: Record<Reaction, BurstName | null> = {
+  wet: 'state-soak', caught: 'react-catch', muddied: 'react-mud', baked: 'react-bake', steam: 'react-steam', doused: 'react-douse',
+  smothered: 'react-smother', dried: 'react-dry', washed: 'react-wash', fanned: 'react-fan', longer: null,
+};
+/** What each lasting state looks like while it is held. */
+const STATE_LOOK: Record<StateId, SteadyName> = { wet: 'state-wet', burning: 'state-burning', muddy: 'state-muddy', baked: 'state-baked' };
+
+/** Hold the look of every lasting state on whoever has one here, for as long as it lasts. */
+export function statesFx(parts: ParticleFx, world: World): void {
+  for (const a of actorsHere(world)) {
+    const id = stateOf(world, a.id);
+    if (id) parts.hold(`state:${a.id}:${id}`, STATE_LOOK[id], a.x, a.y);
+  }
+}
 
 /** Start the effects a step's events call for. */
 export function fxFromEvents(parts: ParticleFx, events: readonly GameEvent[]): void {
@@ -22,6 +42,12 @@ export function fxFromEvents(parts: ParticleFx, events: readonly GameEvent[]): v
       if (e.reason !== 'empty') parts.burst('fizzle-puff', e.x, e.y, STAFF_H);
     } else if (e.type === 'brambles-burned') {
       parts.burst('brambles-burn', e.x, e.y);
+    } else if (e.type === 'reaction') {
+      const name = REACTION_BURST[e.reaction];
+      if (name) parts.burst(name, e.x, e.y);
+    } else if (e.type === 'state-changed' && e.why === 'wore-off') {
+      if (e.from === 'burning') parts.burst('burn-out', e.x, e.y);
+      else if (e.from === 'baked') parts.burst('bake-break', e.x, e.y);
     } else if (e.type === 'repaired') {
       parts.burst('mend-burst', e.x, e.y);
     } else if (e.type === 'item-used') {

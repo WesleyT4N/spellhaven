@@ -21,6 +21,7 @@ import { spill } from './drops';
 import { rand } from './rng';
 import type { World } from './world';
 import { actorsHere, areaHere, stateHere, stateIn } from './here';
+import { speedShare, stateOf } from './states';
 import { must } from '../must';
 
 const MONSTER_STATES = ['idle', 'notice', 'approach', 'windup', 'strike', 'recover', 'stagger'] as const;
@@ -200,7 +201,9 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
   for (const a of monsters) {
     if (!alive(a)) continue;
     const b = s.brains[a.id] ??= { area, home: { x: a.x, y: a.y }, target: null, aim: { x: 0, y: 0 }, struck: false, kx: 0, ky: 0 };
-    a.t++;
+    // Baked: stuck fast, its pose held, until the crust cracks off (states.ts)
+    const baked = stateOf(world, a.id) === 'baked';
+    if (!baked) a.t++;
     if (b.slow) b.slow--;
     if (b.blind) b.blind--;
     if (b.kx || b.ky) {
@@ -208,7 +211,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
       b.kx *= MONSTER.shoveKeep; b.ky *= MONSTER.shoveKeep;
       if (Math.hypot(b.kx, b.ky) < 0.05) { b.kx = 0; b.ky = 0; }
     }
-    if (!s.calm) think(world, events, a, b, monsterRow(a.row));
+    if (!s.calm && !baked) think(world, events, a, b, monsterRow(a.row));
   }
   stepSpits(world, events);
 
@@ -228,7 +231,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
       if (a.state === 'idle') setState(a, 'notice');
       events.push({ type: 'monster-noticed', actor: a.id, row: a.row, x: a.x, y: a.y });
     }
-    if (h.tier >= row.poise) setState(a, 'stagger');
+    if (h.tier >= row.poise && !h.dot) setState(a, 'stagger');
   }
   // a hit that bounced off a shell hurt nothing, but it still tells the monster who threw it
   for (const e of events) {
@@ -249,7 +252,7 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, row: Monst
   if (target && b.march && target.kind !== 'obstacle' && dist(target, a) > row.notice) target = null;
   if (!target && b.target) { b.target = null; delete b.reach; b.stuck = 0; if (a.state === 'approach' || a.state === 'notice') setState(a, 'idle'); }
   const state = isMonsterState(a.state) ? a.state : null;
-  const speed = row.speed * (b.slow ? MONSTER.slowed : 1);
+  const speed = row.speed * (b.slow ? MONSTER.slowed : 1) * speedShare(world, a.id); // Muddy: half speed
 
   if (state === 'idle' && b.march) {
     const next = marchOn(world, a, row, (b.blind ?? 0) > 0);

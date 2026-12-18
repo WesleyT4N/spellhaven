@@ -128,7 +128,9 @@ const BEFORE = [
   { id: 'mist', runes: ['water', 'wind'], mana: 8, castSteps: 36, shape: { kind: 'ring', radius: 56 }, effects: [{ tag: 'water' }, { tag: 'wind', cut: 1 }] },
   { id: 'sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42, shape: { kind: 'ring', radius: 48 }, effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32, cut: 1 }] },
 ];
-assert.deepEqual(SPELLS.map(({ id, runes, mana, castSteps, shape, effects }) => ({ id, runes, mana, castSteps, shape, effects })), BEFORE);
+// (leaving out which effects make no lasting state: that came later, with states.ts, and is checked in tests/states.ts)
+const noReact = (effects: SpellRow['effects']): SpellRow['effects'] => effects.map(({ react: _react, ...e }) => e);
+assert.deepEqual(SPELLS.map(({ id, runes, mana, castSteps, shape, effects }) => ({ id, runes, mana, castSteps, shape, effects: noReact(effects) })), BEFORE);
 for (const named of SPELLS) {
   assert.equal(spellFor(named.runes), named, `${named.id}: no shape is its own shape`);
   assert.equal(spellFor([...named.runes].reverse(), named.shape.kind), named, `${named.id} in its own shape is itself`);

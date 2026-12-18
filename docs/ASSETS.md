@@ -181,6 +181,19 @@ What was checked without ears: every file's length and level were measured, sile
 | `wall-rise` | A wall spell rises | A short earthy rumble swelling up under a soft shimmer, ending in a thump |
 | `wall-fall` | A wall spell's pillar comes down | A soft crumble of pebbles and an airy fade |
 | `brambles-burn` | Fire burns the brambles off the forest's rune stone | A dry crackling whoosh of brush catching, fading to embers |
+| `state-soak` | A spell makes something Wet | A soft soaking drip |
+| `react-steam` | Fire on something Wet bursts into steam | A short sharp steam hiss |
+| `react-douse` | Water puts out something Burning | A quick sizzle that dies out |
+| `react-smother` | Earth smothers something Burning | A muffled whump of dirt and a soft hiss |
+| `react-fan` | Wind fans a fire onto those nearby | A roaring whoosh as the flames flare |
+| `react-mud` | Earth on something Wet makes it Muddy | A thick sticky mud squelch |
+| `react-bake` | Fire on something Muddy bakes it hard | Clay crackling as it sets in a flash of heat |
+| `react-dry` | Wind dries something Wet or Muddy | A dry airy puff |
+| `react-wash` | Water washes the mud off something | A bright watery rinse |
+| `react-catch` | Something catches fire | A quick whoosh of ignition with a crackle |
+| `burn-tick` | Each second of Burning hurts its holder | One tiny flame crackle |
+| `burn-out` | Burning wears off | A last flicker fading to a smoky fizzle |
+| `bake-break` | Baked wears off | A brittle crack of a clay shell and its bits pattering down |
 | `hit` | An actor is hurt, or another shot bursts | A single punchy thwack |
 | `monster-die` | A monster dies | A quick descending poof |
 | `mage-hurt` | The mage is hurt (nothing hurts him yet) | A short low buzzing blip |
@@ -255,6 +268,7 @@ All in the flow `kIqzHoYzVJDHQNH1greC` ("Game sound set"). Generation ids:
 
 - Music: town-day `z8ynjbmEthDNSp3WqnaY`, town-night `v4N8E3l0XPF3A40JhrZg`, forest `8lqEi7mkdwbKmm2pc5jN`, defense-night `ih6Zt9Q7RCxJ6zGoNBHz`, title `ag0inkCCq7DsJrKKkIMr`, home `7G04ADwkuXZBQb0Mu11P` (see the tower room below).
 - Spells: cast-charge `72wRYSabj5JgwGAADuuY`, spell-fire `aLzEeydXnY4riXypifTe`, spell-water `kmcMMh7H18w8eiXBIqoz`, spell-earth `Kt36ZDLr6nyXYkQzyGkF`, spell-wind `ZnIZAdhpTcMY0MIos0hw`, spell-heal `gsQ8yjY7ibDQxmgzWhId`, impact-fire `CNkzIxJNUB28FlGLzsHR`, fizzle `GJmrdGlRrN4UhYpiTIEM`, wall-rise `xMTFetXeXwl8OlIqcxTy`, wall-fall `zAbeF6M3XoleuaPNausl`, brambles-burn `6RvAq0MEPjYKOyoebD0o`.
+- Lasting states: react-steam `2kdaLU4JujLF8hK5hR1R`, react-douse `QhmbGyw5JcDtW3GuRy3r`, react-smother `OuW37FGJDmh9ll1fSkxS`, react-fan `G4fNAPmOGzS5JzGF8LBY`, react-mud `JyxTxZXk2QI6cck63VQP`, react-bake `SD0svT5r3hOMPM0kZ7XK`, react-dry `FsUx0l3bZf0cFbzOFaZi`, react-wash `Z0l89KRQoAwLl3fZ9ImM`, react-catch `MN1lAEJ1ePdCV9wdAKQk`, burn-tick `E46rMR2X7ejlWfS4UYZj`, burn-out `0W4nBge2pR9GhvU6iSbw`, bake-break `bub9QCnC72rzSXcsztqH`, state-soak `i529oW7RFFtsAMpvcbJL`.
 - Actors and the world: hit `FCS1gvcWKzsRrA2e9hPC`, monster-die `9qHUqR6cXq9pbdw3xgz4`, mage-hurt `Oa9x95mClj6M67TUT9GF`, footstep `HAHnHWuyTFk48vSbORU8`, footstep-dirt `a3nu0UoCHgmkr9UmuTwS`, footstep-cobble `bUBMnQk0eeb18cnvz8C8`, footstep-planks `cID358Ls8i7eWV8voaX9`, footstep-forest `mUU6R7aFvs3iTEdpw41i`, interact `TIAF5sSvbUs9ulTS5qDw`, area-change `3Q3ygJYS6fp9QjgT0oQw`, rune-select `szTJxcW5O2aWvcGcOL4L`, talk `8wlPQZV1JRWu4RL9ILnp`, day-start `kAF2AQL6QBozBxgfF2BH`.
 - Every animation (2026-12-15, one take each, Claude's picks, not listened to by a person): monster-notice `6qZCN1tXG4jTTqptINDj`, monster-windup `oE1xbJNkqFmd7ErcMwXc`, spit-splat `8StQ8QETww0xa1LVj5mk`, crab-tuck `CgjZGNOoNLejETlPoUc8`, crab-scuttle `tKChks4Dus08CAXqaO4n`, dazed `0hC2O0aOHsy53CkRBpaN`, gate-puff `wW9CrpZ11biinHqdTiw3`, mage-down `oepCMeGHOqhaLA5jPbJo`, mage-woke `l4YO786Oqp8o9eutepkK`, gather `FwUbaq4mmYcYhw4ccBvn`, sow `ZgygFKb1knpB6hW1bDTX`, refuse `VkFAeLVMiCkMg2SfkaqH`, lock-on (and lock-off) `P4TEPLSAv53SopIWRRY2`, discover `cBqKiqaHi9qW8CoIBviQ`, heart `anBbG8F0sgGcAGkNMPRU`, progress `7vsSixFzZdmJbfsrfAje`, note-pin `hCxz90nO30lfhvlMM4Ax`, door-shut `GwbE6zTqTeSejVAvjC0s`, ward-spent `xzixm8V1tv7hpGFnpDWH`, craft `Sn3s27vxhNDR23XJHH4R`, page-turn `28ZTf3iQO7TuXFQYpLka`, sleep `lSjAvfdIRiqGzL27mQIB`, wave-wash `36VVTEezHAYwESfIcVwr`, bubble `rc0PEs4oHstxLxApd44E`, equip `jFo0a4cpW8tA1RlAZn2W`, footstep-sand `cfmFu8H6nzyGjAdiozUw`, frost-slow `pBbRnWSD321GLmctHTug`.
 - Rewards and menus: coin `5z9x6F1G8YrthJ1mZHr5`, pickup `IMhAUU9lOBQDv3GM8HWt`, request-done `lnWBUBENPFpgywnU7xSR`, ui-open `igufjJrL7WZ9AbjgUUvh`, ui-move `Sw2ZJhz800xD5WcBzHH9`, ui-select `WVRnLm4f1jX4ldOcezTB`, (replaced takes, no longer in the build: the high move tick `6ncH7igTNSPQomiZzeEq`, the confirm chirp `Y1Z9XFL01ckn0coE3r4P`, the first brighter select `lN8I2YKSUMlD9ZBhhJlD`), request-new `QdkAGmdSnnOaMQfBaLrC`, request-spoiled `A3jNugheRDmi5NAYqVG3`.
