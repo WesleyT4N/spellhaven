@@ -5,7 +5,7 @@ import { play } from '../src/dev/script';
 import { town } from '../src/game/areas/town';
 import { landEffect } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
-import { EFFECTS, followFx, fxFrame, fxSteps, spawnFx, stepFx, type Fx } from '../src/game/fx';
+import { EFFECTS, fxFrame, fxSteps, spawnFx, stepFx, type Fx } from '../src/game/fx';
 import { spellRow } from '../src/game/data/spells';
 import { newWorld } from '../src/game/world';
 import { stateIn } from '../src/game/here';
@@ -19,10 +19,10 @@ for (const [name, d] of Object.entries(EFFECTS)) {
 
 // a one-shot effect holds its last frame and is removed when it has played through
 const list: Fx[] = [];
-const once = spawnFx(list, 'fireball-impact', 0, 0);
-for (let i = 0; i < fxSteps('fireball-impact') - 1; i++) stepFx(list);
+const once = spawnFx(list, 'hit-ring', 0, 0);
+for (let i = 0; i < fxSteps('hit-ring') - 1; i++) stepFx(list);
 assert.equal(list.length, 1);
-assert.equal(fxFrame(once), EFFECTS['fireball-impact'].frames - 1);
+assert.equal(fxFrame(once), EFFECTS['hit-ring'].frames - 1);
 stepFx(list);
 assert.equal(list.length, 0);
 
@@ -107,14 +107,3 @@ landEffect(w, ev, { tag: 'force', damage: 1 }, { id: 'mage', team: 'town' }, { k
 assert.equal(eventsOf(ev, 'actor-died').length, 1, 'the dead do not die twice');
 
 console.log('spells ok');
-
-// an effect that follows the mage stays on his feet while he casts and is dropped when the cast stops; others stay put
-{
-  const playing: Fx[] = [];
-  spawnFx(playing, 'cast-circle-ground', 10, 10, { life: 99, follow: true });
-  spawnFx(playing, 'fireball-impact', 10, 10);
-  followFx(playing, { x: 14, y: 12, state: 'cast' });
-  assert.deepEqual(playing.map(f => [f.x, f.y]), [[14, 12], [10, 10]]);
-  followFx(playing, { x: 20, y: 12, state: 'dodge' });
-  assert.deepEqual(playing.map(f => f.name), ['fireball-impact']);
-}

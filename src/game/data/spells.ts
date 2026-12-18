@@ -3,7 +3,6 @@
 // of that rune's spell. Every name and number here is a placeholder; each spell's hint is in the script (script/script.json, see ../script.ts). A combination with no row
 // fizzles (see runes.ts); today every combination has one.
 import type { Effect } from '../effects';
-import type { EffectName } from '../fx';
 import { line } from '../script';
 
 /** The most runes one spell holds. */
@@ -33,18 +32,6 @@ export interface SpellRow {
   castSteps: number;
   shape: Shape;
   effects: Effect[];
-  /** Which effect sheets play (assets/fx/effects.json). */
-  fx: {
-    /**
-     * When it goes off: at the caster's feet, at the staff tip (mirrored when facing west, or turned to the way
-     * the caster faces with `aim`), or on the ground at the middle of a spray (`target`).
-     */
-    cast?: { sheets: EffectName[]; at: 'feet' | 'staff' | 'target'; aim?: boolean };
-    /** Looping, on a shot in flight. */
-    shot?: EffectName;
-    /** Where a shot lands. */
-    burst?: EffectName;
-  };
 }
 
 /** The spells as this table writes them: everything but the hint, which is the script's (`spell.<id>.hint`). */
@@ -55,28 +42,24 @@ const ROWS: Array<Omit<SpellRow, 'hint'>> = [
     about: 'A ball of fire that flies the way you face.',
     shape: { kind: 'shot', speed: 240, range: 176 },
     effects: [{ tag: 'fire', damage: 10 }],
-    fx: { shot: 'fireball-shot', burst: 'fireball-impact' },
   },
   {
     id: 'sprinkle', name: 'Sprinkle', runes: ['water'], mana: 4, castSteps: 36,
     about: 'A spray of water just in front of you.',
     shape: { kind: 'spray', dist: 30, radius: 26 },
     effects: [{ tag: 'water' }],
-    fx: { cast: { sheets: ['water-sprinkle'], at: 'staff' } },
   },
   {
     id: 'sprout', name: 'Sprout', runes: ['earth'], mana: 4, castSteps: 36,
     about: 'Wakes the ground just in front of you.',
     shape: { kind: 'spray', dist: 30, radius: 26 },
     effects: [{ tag: 'earth' }],
-    fx: { cast: { sheets: ['sprout'], at: 'target' } },
   },
   {
     id: 'gust', name: 'Gust', runes: ['wind'], mana: 6, castSteps: 24,
     about: 'A quick puff of wind that shoves things back and bites into a tree.',
     shape: { kind: 'spray', dist: 34, radius: 30 },
     effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1 }],
-    fx: { cast: { sheets: ['gust'], at: 'staff', aim: true } },
   },
   // the same rune twice: an empowered version of that rune's spell (decided), bigger and dearer
   {
@@ -84,28 +67,24 @@ const ROWS: Array<Omit<SpellRow, 'hint'>> = [
     about: 'A bigger ball of fire that flies further and hits far harder.',
     shape: { kind: 'shot', speed: 260, range: 224 },
     effects: [{ tag: 'fire', damage: 24 }],
-    fx: { shot: 'great-fireball-shot', burst: 'great-fireball-impact' },
   },
   {
     id: 'downpour', name: 'Downpour', runes: ['water', 'water'], mana: 9, castSteps: 42,
     about: 'A heavy shower over a wide patch in front of you.',
     shape: { kind: 'spray', dist: 40, radius: 44 },
     effects: [{ tag: 'water' }],
-    fx: { cast: { sheets: ['downpour'], at: 'target' } },
   },
   {
     id: 'overgrowth', name: 'Overgrowth', runes: ['earth', 'earth'], mana: 9, castSteps: 42,
     about: 'Wakes a wide patch of ground in front of you.',
     shape: { kind: 'spray', dist: 40, radius: 44 },
     effects: [{ tag: 'earth' }],
-    fx: { cast: { sheets: ['overgrowth'], at: 'target' } },
   },
   {
     id: 'gale', name: 'Gale', runes: ['wind', 'wind'], mana: 13, castSteps: 30,
     about: 'A blast of wind that throws things a long way back and fells a tree at a stroke.',
     shape: { kind: 'spray', dist: 40, radius: 40 },
     effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3 }],
-    fx: { cast: { sheets: ['gale'], at: 'staff', aim: true } },
   },
   // two different runes
   {
@@ -113,42 +92,36 @@ const ROWS: Array<Omit<SpellRow, 'hint'>> = [
     about: 'A scalding cloud all around you.',
     shape: { kind: 'aura', radius: 44 },
     effects: [{ tag: 'fire', damage: 8 }, { tag: 'water' }],
-    fx: { cast: { sheets: ['steam'], at: 'feet' } },
   },
   {
     id: 'magma', name: 'Magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48,
     about: 'A slow, heavy lump of molten rock.',
     shape: { kind: 'shot', speed: 150, range: 128 },
     effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8 }],
-    fx: { shot: 'magma-shot', burst: 'magma-impact' },
   },
   {
     id: 'flame-gust', name: 'Flame Gust', runes: ['fire', 'wind'], mana: 12, castSteps: 36,
     about: 'A wide breath of fire that drives things back.',
     shape: { kind: 'spray', dist: 38, radius: 34 },
     effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16, cut: 1 }],
-    fx: { cast: { sheets: ['flame-gust'], at: 'staff', aim: true } },
   },
   {
     id: 'heal', name: 'Heal', runes: ['water', 'earth'], mana: 15, castSteps: 36,
     about: 'Mends you and everyone standing close.',
     shape: { kind: 'aura', radius: 40 },
     effects: [{ tag: 'heal', heal: 15 }],
-    fx: { cast: { sheets: ['heal-ring', 'heal-plus'], at: 'feet' } },
   },
   {
     id: 'mist', name: 'Mist', runes: ['water', 'wind'], mana: 8, castSteps: 36,
     about: 'A fine rain over everything around you.',
     shape: { kind: 'aura', radius: 56 },
     effects: [{ tag: 'water' }, { tag: 'wind', cut: 1 }],
-    fx: { cast: { sheets: ['mist'], at: 'feet' } },
   },
   {
     id: 'sandstorm', name: 'Sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42,
     about: 'Grit whirls out from you and throws things clear.',
     shape: { kind: 'aura', radius: 48 },
     effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32, cut: 1 }],
-    fx: { cast: { sheets: ['sandstorm'], at: 'feet' } },
   },
 ];
 

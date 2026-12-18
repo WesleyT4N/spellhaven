@@ -7,6 +7,7 @@
 import { assetImage, drawable } from '../engine/assets';
 import { stripOutline } from '../engine/ink';
 import { Diorama, eachCorner, type DioramaLook } from '../engine/diorama';
+import type { ToonFx } from '../engine/toonFx';
 import { H, view, type Ctx } from '../engine/gfx';
 import { areaH, areaW, TILE, type Area } from '../game/area';
 import { cornerAt } from '../game/area';
@@ -442,6 +443,8 @@ export class HdView {
   }
   /** A soft ball of light in the air. */
   halo(x: number, y: number, h: number, size: number, r: number, g: number, b: number): void { this.stage.glow(x, y, h, size, r, g, b); }
+  /** The stage's toon particles (the spell effects, spellFx.ts), to be filled this frame. */
+  get toon(): ToonFx { return this.stage.toon; }
 
   /** Where a point of the flat world lands on the screen, in game pixels: for text written over the world. */
   at = (x: number, y: number): { x: number; y: number } => { const p = this.stage.project(x, y + FRONT_LIFT, FRONT_LIFT); return { x: p.x * this.zoom, y: p.y * this.zoom }; };
