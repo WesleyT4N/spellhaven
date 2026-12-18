@@ -8,7 +8,8 @@ import { areaH, areaW, canStand, exitAt, TILE, type Area } from '../src/game/are
 import { AREAS, areaOf } from '../src/game/areas';
 import { forest } from '../src/game/areas/forest';
 import { town } from '../src/game/areas/town';
-import { countItem, HOME, removeItem, ripe, ripeOn } from '../src/game/bag';
+import { countItem, HOME, removeItem } from '../src/game/bag';
+import { ripe, ripeOn } from '../src/game/gather';
 import { PLANTS, plantRow } from '../src/game/data/plants';
 import { eventsOf } from '../src/game/events';
 import { newWorld } from '../src/game/world';

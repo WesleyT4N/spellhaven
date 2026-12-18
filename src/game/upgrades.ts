@@ -7,7 +7,7 @@ import { countItem, removeItem } from './bag';
 import { UPGRADE, upgradeRow, type UpgradeRow } from './data/upgrades';
 import type { GameEvent } from './events';
 import { unlocked } from './progress';
-import { nearUse } from './tower';
+import { nearUse } from './reach';
 import { villagerAlive } from './villagers';
 import type { World } from './world';
 

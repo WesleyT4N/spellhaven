@@ -2,7 +2,8 @@
 // the scenes or the dev tools; the engine imports nothing from the rules or the scenes; and inside the rules no
 // system imports world.ts but for its types (save.ts, which makes and upgrades Worlds, is the one exception), since
 // world.ts imports every system's step and an import back would close a loop. Readers of a World are in here.ts
-// and reach.ts for that reason.
+// and reach.ts for that reason. And the bottom of the rules, the bag (bag.ts), the area readers (here.ts) and the
+// clock (clock.ts), import only the maps and tables, so every system can use them without a loop.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -44,5 +45,11 @@ for (const i of all.filter(i => inside(i.from, 'engine'))) {
 }
 const intoWorld = fromGame.filter(i => i.to === 'game/world' && !i.typeOnly);
 assert.deepEqual(intoWorld.map(i => i.from), ['game/save'], 'in the rules only save.ts imports world.ts for more than its types (readers are in here.ts and reach.ts)');
+
+const BASE = ['game/bag', 'game/here', 'game/clock'];
+const tables = (to: string): boolean => inside(to, 'game/data') || inside(to, 'game/areas') || ['game/areas', 'game/area', 'game/actors', 'must'].includes(to);
+for (const i of fromGame.filter(i => BASE.includes(i.from) && !i.typeOnly)) {
+  assert.ok(tables(i.to), `src/${i.from}.ts imports src/${i.to}.ts: the bag, here.ts and the clock import only the maps and tables`);
+}
 
 console.log('layers ok');

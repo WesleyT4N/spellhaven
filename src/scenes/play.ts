@@ -6,7 +6,7 @@ import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import { isPillar, newActor, vecOf, type Actor } from '../game/actors';
 import { areaH, areaW, type Area, type Prop } from '../game/area';
-import { ripe } from '../game/bag';
+import { ripe } from '../game/gather';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
 import { plantRow } from '../game/data/plants';

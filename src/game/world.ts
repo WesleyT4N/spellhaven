@@ -8,6 +8,7 @@ import { alive, dirToward, type Actor } from './actors';
 import { exitAt, roomNear } from './area';
 import { AREAS } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
+import { stepGather } from './gather';
 import { stepHotbar, tidyBar } from './hotbar';
 import { newDefense, nightOn, stepDefense, type DefenseState, pickUpDefense } from './defense';
 import type { GameEvent } from './events';
@@ -123,7 +124,8 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepInteract(world, intent, events);  //    what the interact key reached
   pickUpDefense(world, intent, events); // I: or, with nothing else in reach, a defense beside him is picked up
   stepTalk(world, events);              // C: a villager it reached says a line
-  stepBag(world, intent, events);       // D: gathering
+  stepBag(world);                       // D: the trip's haul
+  stepGather(world, events);            // D: gathering
   stepGarden(world, intent, events);    //    the garden: the morning's growth, earth and water spells on the ground, sowing and harvesting
   stepTimber(world, events);            //    wood cutting: wind spells biting into the forest's trees, and trees coming down
   stepDrops(world, events);             //    what all of those spilled: falling, settling, flying to the mage and into the bag

@@ -5,7 +5,7 @@ import { countItem, addItem, removeItem } from './bag';
 import { ITEMS, itemRow, type ItemRow } from './data/items';
 import type { GameEvent } from './events';
 import { grant } from './progress';
-import { nearUse } from './tower';
+import { nearUse } from './reach';
 import type { World } from './world';
 
 /** The prop `use` of the store's stall. */

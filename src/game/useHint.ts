@@ -4,7 +4,7 @@
 // in reach, a dead villager, a patch that has been picked or a prop nothing answers give nothing.
 import { liftablePiece } from './furniture';
 import { areaIn } from './here';
-import { ripe } from './bag';
+import { ripe } from './gather';
 import { villagerRow } from './data/villagers';
 import { liftable } from './defense';
 import { PLOT_USE, plotAt, plotUse } from './garden';
