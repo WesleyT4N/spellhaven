@@ -105,12 +105,12 @@ tower.props = [
   // the mat inside the door
   turns(flat('mat', 'doormat', W / 2, ROOM.y1 - 34, 48, 32)),
   // what the tower's upgrades add to the room (data/upgrades.ts): each is drawn only once it is built, and none
-  // blocks the floor, so they stand where there is little walking: the stew pot left of the fireplace, the still
-  // below the bench, the crystal left of the bed, the rack in the near corner on the left, the rune rug flat on the
-  // floor between the fire's rug and the doormat. Spots are placeholders
+  // blocks the floor, so they stand where there is little walking: the stew pot left of the fireplace, the crystal
+  // on its stand against the right wall between the bookshelf and the tea table, the still below the bench, the rack in the near corner on the
+  // left, the rune rug flat on the floor between the fire's rug and the doormat. Spots are placeholders
   built('pot', 'pot', 90, 82, 26, 45),
   built('still', 'still', 46, 180, 24, 40),
-  built('crystal', 'crystal', 194, 240, 20, 39),
+  built('crystal', 'crystal', 244, 98, 20, 39),
   built('rack', 'rack', 64, 250, 42, 42),
   { id: 'up-door', sprite: 'props/upgrade-rug.png', x: W / 2, y: 172, w: 47, h: 27, foot: { x: 23.5, y: 0 }, upgrade: 'door' },
 ];
