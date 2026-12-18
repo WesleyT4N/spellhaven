@@ -26,7 +26,7 @@ export type GameEvent =
   | { type: 'cast-start'; actor: string; spell: string; x: number; y: number; steps: number }
   | { type: 'cast-end'; actor: string; spell: string }
   | { type: 'cast-cancelled'; actor: string; spell: string }
-  /** `at` is where a spray or an aura came down and how wide (a shot has none: it lands where it bursts). */
+  /** `at` is where a spray or a ring came down and how wide (a shot has none: it lands where it bursts). */
   | { type: 'spell-cast'; actor: string; spell: string; x: number; y: number; dir: Dir; at?: { x: number; y: number; radius: number } }
   | { type: 'shot-burst'; spell: string; x: number; y: number; target: Target | null }
   // the effect pipeline

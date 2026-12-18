@@ -48,7 +48,7 @@ for (const s of SPELLS) {
   combos.add(combo);
   assert.ok(s.mana >= 0 && s.castSteps > 0);
   effects(s.effects);
-  if (s.shape.kind === 'shot') assert.ok(s.shape.speed > 0 && s.shape.range > 0, `${s.id}: a shot needs a speed and a range`);
+  if (s.shape.kind === 'bolt') assert.ok(s.shape.speed > 0 && s.shape.range > 0, `${s.id}: a shot needs a speed and a range`);
 }
 
 // every rune makes a spell on its own, so no key is ever dead

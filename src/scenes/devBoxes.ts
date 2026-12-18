@@ -53,12 +53,12 @@ export function drawDevBoxes(c: Ctx, world: World): void {
   // shots in flight: a shot lands when this box meets a hurt box
   c.strokeStyle = 'rgba(255, 90, 210, 1)';
   for (const s of world.spells.shots) outline(c, s.x, s.y, SHOT_PAD, SHOT_PAD);
-  // the spell being cast: where a shot will leave, or the circle a spray or an aura covers
+  // the spell being cast: where a shot will leave, or the circle a spray or a ring covers
   c.strokeStyle = 'rgba(90, 216, 255, 0.95)';
   const facing = vecOf(m.dir);
   if (m.state === 'cast' && m.casting) {
     const shape = spellRow(m.casting).shape;
-    if (shape.kind === 'shot') {
+    if (shape.kind === 'bolt') {
       const v = aimShot(world, m, shape.range);
       seg(c, m.x, m.y, m.x + v.x * shape.range, m.y + v.y * shape.range);
     } else if (shape.kind === 'spray') {

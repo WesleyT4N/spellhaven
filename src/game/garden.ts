@@ -6,14 +6,14 @@
 // away). A day without water is a day it stands still; nothing dies. Once it has grown its row's days
 // (data/crops.ts) the interact key harvests it, spilling the crop on the ground (drops.ts), and the plot is ready for the next seed.
 //
-// Spells reach the ground through the 'spell-cast' event, which says where a spray or an aura came down and how
+// Spells reach the ground through the 'spell-cast' event, which says where a spray or a ring came down and how
 // wide: this file only reads the step's events, so any spell that carries earth or water works, a wide one on
 // several tiles at once.
 import { cornerAt, exitAt, TILE, type Area } from './area';
 import { areaOf } from './areas';
 import { countItem, heldItem, removeItem } from './bag';
 import { CROPS, cropOfSeed, cropRow, type CropRow } from './data/crops';
-import { SPELLS } from './data/spells';
+import { findSpell } from './data/spells';
 import type { Tag } from './effects';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
@@ -107,7 +107,7 @@ export function cropSprite(plot: Plot): string {
 }
 
 /** Does this spell carry this tag? */
-const carries = (spell: string, tag: Tag): boolean => !!SPELLS.find(s => s.id === spell)?.effects.some(e => e.tag === tag);
+const carries = (spell: string, tag: Tag): boolean => !!findSpell(spell)?.effects.some(e => e.tag === tag);
 
 /** The tiles a spell that came down at (x, y) covers: the one under its middle, and every tile whose middle is inside its circle. */
 function tilesUnder(x: number, y: number, radius: number): Array<{ tx: number; ty: number }> {

@@ -631,7 +631,7 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
   fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out of town would carry him to the forest first
   w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
   const row = must(SPELLS[0], 'SPELLS[0]');
-  if (row.shape.kind !== 'shot') throw new Error('the first spell is a shot');
+  if (row.shape.kind !== 'bolt') throw new Error('the first spell is a bolt');
   stepWorld(w, { ...IDLE, rune: RUNES.findIndex(r => r.id === row.runes[0]) });
   stepWorld(w, { ...IDLE, cast: true });
   fc.pre(w.mage.area === 'town'); // standing on the road out, the step takes him to the forest instead

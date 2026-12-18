@@ -6,7 +6,8 @@ import { town } from '../src/game/areas/town';
 import { landEffect } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { EFFECTS, fxFrame, fxSteps, spawnFx, stepFx, type Fx } from '../src/game/fx';
-import { spellRow } from '../src/game/data/spells';
+import { everySpell, findSpell, SHAPE_IDS, SHAPES, SPELLS, spellFor, spellRow, type ShapeId, type SpellRow } from '../src/game/data/spells';
+import { castSpell } from '../src/game/spells';
 import { newWorld } from '../src/game/world';
 import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
@@ -27,7 +28,7 @@ stepFx(list);
 assert.equal(list.length, 0);
 
 const fireball = spellRow('fireball');
-if (fireball.shape.kind !== 'shot') throw new Error('fireball is a shot');
+if (fireball.shape.kind !== 'bolt') throw new Error('fireball is a bolt');
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);
 
 // fireball: goes off when the cast ends, flies the way he faces, bursts at the end of its range on nothing
@@ -105,5 +106,64 @@ assert.deepEqual(eventsOf(ev, 'actor-hurt').map(e => e.amount), [shade.maxHp]);
 assert.equal(eventsOf(ev, 'actor-died').length, 1);
 landEffect(w, ev, { tag: 'force', damage: 1 }, { id: 'mage', team: 'town' }, { kind: 'actor', id: shade.id }, 0, 0);
 assert.equal(eventsOf(ev, 'actor-died').length, 1, 'the dead do not die twice');
+
+// the spell grammar: a spell is its runes and a shape. Today's 14 named spells are each combination in its own
+// shape, and they come out exactly as they were before the grammar (main 982cbcb), number for number
+const BEFORE = [
+  { id: 'fireball', runes: ['fire'], mana: 8, castSteps: 36, shape: { kind: 'bolt', speed: 240, range: 176 }, effects: [{ tag: 'fire', damage: 10 }] },
+  { id: 'sprinkle', runes: ['water'], mana: 4, castSteps: 36, shape: { kind: 'spray', dist: 30, radius: 26 }, effects: [{ tag: 'water' }] },
+  { id: 'sprout', runes: ['earth'], mana: 4, castSteps: 36, shape: { kind: 'spray', dist: 30, radius: 26 }, effects: [{ tag: 'earth' }] },
+  { id: 'gust', runes: ['wind'], mana: 6, castSteps: 24, shape: { kind: 'spray', dist: 34, radius: 30 }, effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1 }] },
+  { id: 'great-fireball', runes: ['fire', 'fire'], mana: 18, castSteps: 48, shape: { kind: 'bolt', speed: 260, range: 224 }, effects: [{ tag: 'fire', damage: 24 }] },
+  { id: 'downpour', runes: ['water', 'water'], mana: 9, castSteps: 42, shape: { kind: 'spray', dist: 40, radius: 44 }, effects: [{ tag: 'water' }] },
+  { id: 'overgrowth', runes: ['earth', 'earth'], mana: 9, castSteps: 42, shape: { kind: 'spray', dist: 40, radius: 44 }, effects: [{ tag: 'earth' }] },
+  { id: 'gale', runes: ['wind', 'wind'], mana: 13, castSteps: 30, shape: { kind: 'spray', dist: 40, radius: 40 }, effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3 }] },
+  { id: 'steam', runes: ['fire', 'water'], mana: 12, castSteps: 42, shape: { kind: 'ring', radius: 44 }, effects: [{ tag: 'fire', damage: 8 }, { tag: 'water' }] },
+  { id: 'magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48, shape: { kind: 'bolt', speed: 150, range: 128 }, effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8 }] },
+  { id: 'flame-gust', runes: ['fire', 'wind'], mana: 12, castSteps: 36, shape: { kind: 'spray', dist: 38, radius: 34 }, effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16, cut: 1 }] },
+  { id: 'heal', runes: ['water', 'earth'], mana: 15, castSteps: 36, shape: { kind: 'ring', radius: 40 }, effects: [{ tag: 'heal', heal: 15 }] },
+  { id: 'mist', runes: ['water', 'wind'], mana: 8, castSteps: 36, shape: { kind: 'ring', radius: 56 }, effects: [{ tag: 'water' }, { tag: 'wind', cut: 1 }] },
+  { id: 'sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42, shape: { kind: 'ring', radius: 48 }, effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32, cut: 1 }] },
+];
+assert.deepEqual(SPELLS.map(({ id, runes, mana, castSteps, shape, effects }) => ({ id, runes, mana, castSteps, shape, effects })), BEFORE);
+for (const named of SPELLS) {
+  assert.equal(spellFor(named.runes), named, `${named.id}: no shape is its own shape`);
+  assert.equal(spellFor([...named.runes].reverse(), named.shape.kind), named, `${named.id} in its own shape is itself`);
+}
+
+// every combination makes a spell in every shape, sound and found again by its id
+assert.equal(everySpell().length, SPELLS.length * SHAPE_IDS.length);
+assert.equal(new Set(everySpell().map(s => s.id)).size, everySpell().length, 'no two spells share an id');
+assert.equal(new Set(everySpell().map(s => s.name)).size, everySpell().length, 'no two spells share a name');
+for (const s of everySpell()) {
+  assert.equal(spellRow(s.id), s, `${s.id} is found by its id, as the same row`);
+  assert.ok(s.mana > 0 && s.castSteps > 0 && s.name && s.about && s.hint, `${s.id}: a cost, a cast time and its lines`);
+  if (s.shape.kind === 'bolt') assert.ok(s.shape.speed > 0 && s.shape.range > 0, `${s.id}: a bolt flies`);
+  else assert.ok(s.shape.radius > 0, `${s.id}: covers something`);
+  const named = must(spellFor(s.runes), 'its named spell');
+  assert.deepEqual(s.effects.map(e => e.tag), named.effects.map(e => e.tag), `${s.id}: lands the same elements as ${named.id}`);
+  assert.deepEqual(s.effects.map(e => [e.push, e.cut]), named.effects.map(e => [e.push, e.cut]), `${s.id}: pushes and cuts as ${named.id} does`);
+}
+for (const shape of SHAPES) for (const size of ['one', 'twice', 'two'] as const) assert.equal(shape.reach[size].kind, shape.id, `${shape.id}: its ${size} reach is its own kind`);
+for (const bad of ['steam:wall', 'steam:ring', 'steam:bolt:bolt', 'nothing', 'nothing:bolt']) assert.equal(findSpell(bad), undefined, `"${bad}" is no spell`);
+
+// a wider shape hits each target softer and costs more: fire as a bolt, a spray and a ring
+const fireAs = (shape: ShapeId): SpellRow => must(spellFor(['fire'], shape), `fire as a ${shape}`);
+const hit = (s: SpellRow): number => s.effects.reduce((n, e) => n + (e.damage ?? 0), 0);
+assert.ok(hit(fireAs('bolt')) > hit(fireAs('spray')) && hit(fireAs('spray')) > hit(fireAs('ring')));
+assert.ok(fireAs('ring').mana > fireAs('bolt').mana && fireAs('ring').castSteps > fireAs('bolt').castSteps);
+assert.equal(fireAs('ring').name, 'Fire Ring');
+assert.equal(must(spellFor(['water', 'fire'], 'bolt'), 'steam as a bolt').name, 'Steam Bolt');
+
+// a built spell goes off like a named one: Steam as a bolt flies and lands fire and water on what it meets
+w = newWorld();
+const sev: GameEvent[] = [];
+play(w, 'monster bramble-imp 8.5 5.5');
+const foe = must(stateIn(w, 'town').actors.find(a => a.row === 'bramble-imp'), 'the imp');
+w.mage.x = 5 * 32; w.mage.y = 5.5 * 32; w.mage.dir = 'east';
+castSpell(w, sev, w.mage, spellRow('steam:bolt'));
+assert.deepEqual(w.spells.shots.map(s => s.spell), ['steam:bolt']);
+const landed: GameEvent[] = play(w, 'wait 60');
+assert.deepEqual(eventsOf(landed, 'effect-landed').filter(e => e.target.kind === 'actor' && e.target.id === foe.id).map(e => e.effect.tag), ['fire', 'water']);
 
 console.log('spells ok');
