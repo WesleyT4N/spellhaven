@@ -39,7 +39,7 @@ export type GameEvent =
   | { type: 'effect-landed'; effect: Effect; source: string; target: Target; x: number; y: number }
   | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number; /** It struck the monster's weak element. */ weak?: boolean; /** Burning's damage over time (states.ts): no hit pause, shove or stagger. */ dot?: boolean }
   /** An actor's lasting state changed (states.ts): `why` is the reaction that did it, or 'wore-off'. */
-  | { type: 'state-changed'; actor: string; from: StateId | null; to: StateId | null; why: Reaction | 'wore-off'; x: number; y: number }
+  | { type: 'state-changed'; actor: string; row: string; from: StateId | null; to: StateId | null; why: Reaction | 'wore-off'; x: number; y: number }
   /** An element landed on an actor's state and reacted (states.ts): Steam, Doused, Fanned and so on. */
   | { type: 'reaction'; reaction: Reaction; actor: string; source: string; x: number; y: number }
   | { type: 'actor-healed'; actor: string; amount: number; hp: number; source: string; x: number; y: number }
@@ -89,6 +89,8 @@ export type GameEvent =
   // happened (the interact key at a plot with nothing to do, or an earth spell with the garden already full)
   | { type: 'plot-made'; tx: number; ty: number; x: number; y: number }
   | { type: 'plot-watered'; tx: number; ty: number; x: number; y: number }
+  /** Earth landed on a watered plot and its crop grew a day there and then (once a day a plot): `growth` is its days now. */
+  | { type: 'plot-fed'; tx: number; ty: number; crop: string; growth: number; x: number; y: number }
   | { type: 'sown'; tx: number; ty: number; crop: string; x: number; y: number }
   | { type: 'harvested'; tx: number; ty: number; crop: string; item: string; count: number; x: number; y: number }
   | { type: 'plot-refused'; reason: 'seeds' | 'dry' | 'growing' | 'full' }

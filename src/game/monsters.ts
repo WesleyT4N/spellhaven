@@ -285,7 +285,8 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, row: Monst
     const at = spotOn(a, target), d = dist(a, at);
     // a spitter with its target too close backs off first, and only spits from there if it is cornered
     if (row.behavior === 'spitter' && d < MONSTER.keepAway && walkTo(world, a, a.x - (at.x - a.x), a.y - (at.y - a.y), speed)) return;
-    if (d <= (b.reach ?? row.range)) windUp(events, a, b, row, at);
+    // a monster that cannot attack while Muddy (the Capling: mud clogs its spit) keeps its distance and waits
+    if (d <= (b.reach ?? row.range)) { if (!(row.muddyStill && stateOf(world, a.id) === 'muddy')) windUp(events, a, b, row, at); }
     else if (!walkTo(world, a, at.x, at.y, speed) && b.march) {
       sidestep(world, a, at.x - a.x, at.y - a.y, speed);
       // a marching monster that cannot get at somebody (a wall between them) gives up and goes on to the inn

@@ -7,7 +7,7 @@ import { alive, hurt, type Actor, type Team } from './actors';
 import type { Tag } from './effects';
 import type { GameEvent } from './events';
 import { actorsHere, findActor } from './here';
-import { MONSTERS } from './data/monsters';
+import { monsterRow, MONSTERS } from './data/monsters';
 import type { World } from './world';
 import { STEP_HZ } from './clock';
 
@@ -44,6 +44,8 @@ export const BURN_DAMAGE = 2, BURN_EVERY = STEP_HZ;
 export const STEAM_REACH = 24, STEAM_DAMAGE = 8;
 /** Fanned flames jump to flammable actors this close, in pixels. */
 export const FAN_REACH = 40;
+/** How near a Burning monster that `spreads` (the Bramble Imp) sets others alight, in map pixels. */
+export const SPREAD_REACH = 32;
 /** A Wet actor is shoved this many times as far. A Muddy one walks at this share of its speed; a Baked one not at all. */
 export const WET_PUSH = 1.5, MUDDY_SPEED = 0.5;
 
@@ -70,7 +72,7 @@ function put(world: World, events: GameEvent[], a: Actor, to: StateId | null, by
   const from = had?.id ?? null;
   if (to === null) delete world.states.actors[a.id];
   else world.states.actors[a.id] = { id: to, left: STATE_STEPS[to], by: by.id, team: by.team };
-  if (from !== to) events.push({ type: 'state-changed', actor: a.id, from, to, why, x: a.x, y: a.y });
+  if (from !== to) events.push({ type: 'state-changed', actor: a.id, row: a.row, from, to, why, x: a.x, y: a.y });
 }
 
 /** Make the state an actor holds last longer: its first length again on top, up to LONGEST times that. */
@@ -115,12 +117,12 @@ export function landElement(world: World, events: GameEvent[], tag: Tag, by: { i
 }
 
 /** Wind on something Burning: the flames jump to every flammable actor close by that holds no state yet. */
-function fan(world: World, events: GameEvent[], from: Actor, by: { id: string; team: Team }): void {
+function fan(world: World, events: GameEvent[], from: Actor, by: { id: string; team: Team }, reach = FAN_REACH, why: Reaction = 'fanned'): void {
   const lit = world.states.actors[from.id];
   if (!lit) return;
   for (const o of actorsHere(world)) {
-    if (o === from || !alive(o) || !flammable(o) || world.states.actors[o.id] || Math.hypot(o.x - from.x, o.y - from.y) > FAN_REACH) continue;
-    put(world, events, o, 'burning', { id: lit.by, team: lit.team }, 'fanned');
+    if (o === from || !alive(o) || !flammable(o) || world.states.actors[o.id] || Math.hypot(o.x - from.x, o.y - from.y) > reach) continue;
+    put(world, events, o, 'burning', { id: lit.by, team: lit.team }, why);
     events.push({ type: 'reaction', reaction: 'caught', actor: o.id, source: by.id, x: o.x, y: o.y });
   }
 }
@@ -144,6 +146,10 @@ export function stepStates(world: World, events: GameEvent[]): void {
         delete world.states.actors[id];
         continue;
       }
+    }
+    // a Burning imp sets the others that burn near it alight, once a second, in the name of whoever lit it
+    if (held.id === 'burning' && held.left % BURN_EVERY === 0 && a.kind === 'monster' && monsterRow(a.row).spreads) {
+      fan(world, events, a, { id: held.by, team: held.team }, SPREAD_REACH, 'caught');
     }
     if (held.left <= 0) put(world, events, a, null, { id: held.by, team: held.team }, 'wore-off');
   }

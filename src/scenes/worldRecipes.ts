@@ -188,6 +188,22 @@ const BURST_ROWS = {
     { at: 'hit', rate: 60, dur: 0.3, kind: 'flame', shape: { box: [5, 2, 8] }, up: [14, 26], spread: 4, size: [10, 2], sj: 0.25, life: [0.3, 0.5], ramp: 'fire', rampFrom: 1, rampTo: 1, glow: 1.6 },
     { at: 'hit', n: 10, kind: 'spark', shape: { disc: 4 }, off: [0, 0, 8], up: [30, 60], spread: 25, size: [2, 1], life: [0.35, 0.6], ramp: 'fire', glow: 2.2 },
   ],
+  /** A Lantern Shade soaked: its lantern snuffed, a curl of steam and blue sparks falling off it. */
+  'lantern-out': [
+    { at: 'hit', n: 6, kind: 'puff', shape: { disc: 3 }, off: [8, 0, 10], up: [10, 18], spread: 4, drag: 0.6, size: [2, 7], life: [0.6, 0.9], ramp: 'steam', a: 0.8 },
+    { at: 'hit', n: 8, kind: 'spark', shape: { disc: 3 }, off: [8, 0, 10], spread: 30, up: [-5, 10], grav: 120, size: [1.5, 1], life: [0.25, 0.45], ramp: 'magic', glow: 1.8 },
+  ],
+  /** A Lantern Shade dry again: its lantern catches in a puff of blue flame. */
+  'lantern-relit': [
+    { at: 'hit', n: 1, kind: 'ember', off: [8, 0, 10], size: [10, 2], sj: 0, life: [0.2, 0.2], ramp: 'magic', rampTo: 2, glow: 2.4 },
+    { at: 'hit', rate: 40, dur: 0.25, kind: 'flame', shape: { disc: 2 }, off: [8, 0, 10], up: [10, 18], size: [6, 1], sj: 0.2, life: [0.25, 0.4], ramp: 'magic', rampTo: 1, glow: 1.8 },
+  ],
+  /** Earth on a watered plot: the crop comes on a day, leaves bursting up and green glints. */
+  'crop-grow': [
+    { at: 'hit', n: 10, kind: 'leaf', shape: { disc: 6 }, up: [20, 40], spread: 20, grav: 50, drag: 1.4, swirl: [1, 2.5], size: [2.5, 2], life: [0.7, 1.1], ramp: 'leaf', spin: [4, 8] },
+    { at: 'hit', n: 8, kind: 'star', shape: { disc: 8 }, hJ: [2, 14], up: [6, 14], size: [3, 1], life: [0.4, 0.7], ramp: 'heal', glow: 1.6 },
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [4, 14], thick: [2, 0.5], life: [0.35, 0.35], ramp: 'green', rampFrom: 1, rampTo: 1 },
+  ],
   /** Burning wore off: a last curl of dark smoke. */
   'burn-out': [
     { at: 'hit', n: 6, kind: 'puff', shape: { disc: 4 }, off: [0, 0, 12], dir: [1, 0, 0], speed: [3, 6], up: [10, 16], spread: 3, drag: 0.4, size: [3, 9], life: [0.9, 1.3], ramp: 'smoke', a: 0.8 },

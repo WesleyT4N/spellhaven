@@ -1705,8 +1705,11 @@ check('the garden keeps its books: plots are only made on open grass by the towe
         const row = pl.crop ? must(cropRow(pl.crop), 'cropRow(pl.crop)') : null, was = before[key];
         assert.ok(pl.growth >= 0 && pl.growth <= (row?.growDays ?? 0), `${key} growth ${pl.growth}`);
         if (was && was.crop === pl.crop && pl.crop) {
-          // it grows at most a day at a time, only over a night, and only if it was watered the day before
-          assert.ok(pl.growth === was.growth || (pl.growth === was.growth + 1 && w.time.day > day && was.watered), `${key} grew from ${was.growth} to ${pl.growth}`);
+          // it grows at most a day at a time, only over a night if it was watered the day before, or when earth
+          // lands on it watered, at most once a day (garden.ts `fed`)
+          const fed = eventsOf(events, 'plot-fed').some(e => e.tx === pl.tx && e.ty === pl.ty);
+          const overnight = w.time.day > day && was.watered, byEarth = fed && pl.watered && was.fed !== w.time.day && pl.fed === w.time.day;
+          assert.ok(pl.growth === was.growth || (pl.growth === was.growth + 1 && (overnight || byEarth)), `${key} grew from ${was.growth} to ${pl.growth}`);
         }
         if (w.time.day > day) assert.ok(!pl.watered || events.some(e => e.type === 'plot-watered' || e.type === 'plot-made'), 'the soil dries overnight');
       }

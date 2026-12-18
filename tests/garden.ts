@@ -1,5 +1,5 @@
 // The garden: an earth spell makes open grass by the tower into a plot, a seed is sown, water spells water it, a watered crop grows
-// a day each morning, and a ripe one is harvested. Also the seeds at the store, the use hint and the save.
+// a day each morning (and a day more when earth lands on it watered), and a ripe one is harvested. Also the seeds at the store, the use hint and the save.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { hill, TOWER_DOOR } from '../src/game/areas/hill';
@@ -137,6 +137,28 @@ const plot1 = (w: World) => plotAt(w, 'hill', T1.tx, T1.ty);
   assert.equal(countItem(w.bag, 'herb-seed'), 1);
   // the staff comes back to hand once the seeds in it are gone
   assert.equal(w.bag.bar[w.bag.held], 'staff');
+}
+
+{
+  // earth on a watered, sown plot grows it a day there and then, once a day; on dry soil it does nothing
+  // (a Redcap, three days to ripe, so there is room to feed it twice)
+  const w = fresh(`give shroom-spore 1; ${at(T1)}; ${cast(RUNE.earth)}; interact`);
+  assert.equal(must(plot1(w), 'plot1(w)').crop, 'shroom');
+  assert.deepEqual(eventsOf(play(w, cast(RUNE.earth)), 'plot-fed'), [], 'not on dry soil');
+  play(w, cast(RUNE.water));
+  const events = play(w, cast(RUNE.earth));
+  assert.deepEqual(eventsOf(events, 'plot-fed').map(e => [e.tx, e.ty, e.crop, e.growth]), [[T1.tx, T1.ty, 'shroom', 1]]);
+  assert.equal(must(plot1(w), 'plot1(w)').growth, 1);
+  assert.deepEqual(eventsOf(play(w, cast(RUNE.earth)), 'plot-fed'), [], 'once a day');
+  // the morning's growth still comes on top, and the next day it can be fed again, up to ripe and no further
+  play(w, `day 1; wait 1; area hill; ${at(T1)}`);
+  assert.equal(must(plot1(w), 'plot1(w)').growth, 2);
+  play(w, cast(RUNE.water));
+  assert.equal(eventsOf(play(w, cast(RUNE.earth)), 'plot-fed').length, 1);
+  assert.ok(ripeCrop(plot1(w)), 'ripe a day early');
+  play(w, `day 1; wait 1; area hill; ${at(T1)}; ${cast(RUNE.water)}`);
+  assert.deepEqual(eventsOf(play(w, cast(RUNE.earth)), 'plot-fed'), [], 'not past ripe');
+  assert.equal(must(plot1(w), 'plot1(w)').growth, must(cropRow('shroom'), "cropRow('shroom')").growDays);
 }
 
 {
