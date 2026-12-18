@@ -22,6 +22,7 @@ import {
 } from 'three';
 import { must } from '../must';
 import { isRecord } from '../guards';
+import { ToonFx } from './toonFx';
 
 /**
  * The sun's shadow map is SUN by SUN texels over the part of the map the screen sees. SUN_REACH is the tallest a thing
@@ -593,6 +594,10 @@ export class Diorama {
   /** Bytes of pictures sent to the graphics card since the stage was made (`info.sent`): the frame timer and `npm run perf` show it a frame. */
   private sentBytes = 0;
   private lights: DioramaLight[] = [];
+  /** The spell effects as toon particles (toonFx.ts): a scene fills it each frame, and it is drawn after the cards. */
+  readonly toon = new ToonFx(STRETCH);
+  /** How far the camera stands from the middle of the view, in scene units: the particles size themselves by it. */
+  private camD = 100;
   private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
   // kept for reuse, so a frame makes nothing new
   private v = new Vector3(); private col = new Color(); private ray = new Ray(); private region = new Box2(); private at = new Vector2();
@@ -768,8 +773,10 @@ export class Diorama {
   begin(cam: Cam): void {
     this.cam = cam;
     this.cards.length = this.panels.length = this.shadows.length = this.casters.length = this.glows.length = this.lights.length = 0;
+    this.toon.begin();
     this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
     const f = 1 / Math.tan(FOV * Math.PI / 360), D = cam.viewH / 2 * f, c = this.camera;
+    this.camD = D;
     c.near = D * 0.3; c.far = D * 4.5; c.aspect = cam.viewW / cam.viewH;
     c.updateProjectionMatrix();
     // the camera stands D back from the middle of the view and looks down at it, PITCH degrees below level
@@ -1059,6 +1066,10 @@ export class Diorama {
     this.blur(h0, h1, 1.2);
     this.pass(q0, 'bright', h0.texture);
     this.blur(q0, q1, 1.0); this.blur(q0, q1, 2.2);
+    // the spell effects, solid and inked, in among everything by their depth. After the soft copies, so their flat
+    // colours stay crisp: bright as fire is, it does not bloom (the lights it gives do the glowing)
+    r.setRenderTarget(T.scene);
+    this.toon.draw(r, this.camera, T.scene.width, T.scene.height, T.scene.height / cam.viewH, this.camD, look.ambient);
 
     // 5. put it together on the screen
     const f = this.mu.final;

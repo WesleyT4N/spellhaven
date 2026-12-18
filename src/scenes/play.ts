@@ -11,7 +11,7 @@ import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
 import { plantRow } from '../game/data/plants';
 import { eventsOf, type GameEvent } from '../game/events';
-import { followFx, spawnFx, stepFx, type Fx } from '../game/fx';
+import { spawnFx, stepFx, type Fx } from '../game/fx';
 import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
 import { liveSteps } from '../game/hitFeel';
 import { skillPoints, unlocked } from '../game/progress';
@@ -71,6 +71,7 @@ import { SoundDirector } from './sound';
 import { label } from './ui';
 import { TimberView } from './timberView';
 import { drawFx, fxFromEvents } from './worldFx';
+import { SpellFx } from './spellFx';
 import { hdFor, HdView, nightOf } from './hdView';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
@@ -93,6 +94,8 @@ export class PlayScene implements Scene {
   world: World;
   /** Effects playing in the world. Looks only: not part of the World and not saved. */
   fx: Fx[] = [];
+  /** The spells' effects, as toon particles on the stage (spellFx.ts). Looks only, like fx. */
+  readonly spells = new SpellFx();
   /** Pickup notes floating over the world. Looks only, like fx. */
   notes: Note[] = [];
   /** Steps left of the fade up from black after a rest. */
@@ -210,10 +213,9 @@ export class PlayScene implements Scene {
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
-    followFx(this.fx, this.world.mage);
     // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
     const frozen = liveSteps(this.world) === live;
-    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); }
+    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); this.spells.step(this.world); }
     this.feel.step(frozen);
     if (!frozen) stepRemains(this.remains, this.fx);
     if (!frozen) {
@@ -267,18 +269,19 @@ export class PlayScene implements Scene {
   /** React to what the rules reported. Each stream adds its own line (notes, opening an overlay). */
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.fx, events);
+    this.spells.onEvents(events, this.world);
     defenseFx(this.fx, events); // I
     this.feel.onEvents(events, this.fx, this.world.mage.id);
     this.timber.onEvents(events, this.fx); // wood cutting: a tree shakes at a cut, and falls
     remainsFromEvents(this.remains, events);
     this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
-    if (events.some(e => e.type === 'mage-woke')) this.fx.length = 0;
+    if (events.some(e => e.type === 'mage-woke')) { this.fx.length = 0; this.spells.clear(); }
     toastsFromEvents(this.toasts, events);
     // the quest tracker's seal on a story goal just done rings like a request done (a request's own event already does)
     if (this.quests.update(this.world, events) === 'story') this.sound.play('request-done');
     // a new area: nothing playing follows him there, and the circle that closed on him opens again
-    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.notes.length = 0; this.iris = IRIS_OPEN_STEPS; }
+    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.spells.clear(); this.notes.length = 0; this.iris = IRIS_OPEN_STEPS; }
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
     for (const e of eventsOf(events, 'story-card')) { const card = CARDS[e.card]; if (card) this.overlays.push(new StoryCardOverlay(card, 0.72)); } // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
@@ -301,7 +304,7 @@ export class PlayScene implements Scene {
       }
       if (e.type === 'night-ended') this.lastNight = e;
       if (e.type === 'day-ended') {
-        this.fx.length = 0; this.notes.length = 0; this.remains.length = 0; this.fade = 0; this.iris = 0;
+        this.fx.length = 0; this.spells.clear(); this.notes.length = 0; this.remains.length = 0; this.fade = 0; this.iris = 0;
         // K: the defense night closes a week: the week's page lies under the night's, so it is read after it
         const week = closesWeek(e.day) && (e.reason === 'defended' || e.reason === 'overrun');
         if (week) this.overlays.push(new WeekSummaryOverlay(this.world, weekOf(e.day), e.reason === 'defended'));
@@ -309,7 +312,7 @@ export class PlayScene implements Scene {
         this.lastNight = null;
       }
       if (e.type === 'day-started') this.save();
-      if (e.type === 'rested') { this.fade = FADE_STEPS; this.fx.length = 0; this.notes.length = 0; }
+      if (e.type === 'rested') { this.fade = FADE_STEPS; this.fx.length = 0; this.spells.clear(); this.notes.length = 0; }
       if (e.type === 'night-omen') this.omen(e.omen, e.night);
     }
   }
@@ -421,7 +424,7 @@ export class PlayScene implements Scene {
    * flat layer is left clear where the stage shows through. Returns false if there is no picture of the ground.
    */
   private drawWorldHd(c: Ctx, flat: { x: number; y: number }, look?: { x: number; y: number }): boolean {
-    const world = this.world, area = areaHere(world), shots = world.spells.shots, kick = this.feel.offset(), v = this.hdView;
+    const world = this.world, area = areaHere(world), kick = this.feel.offset(), v = this.hdView;
     const ground = this.ground.of(area);
     if (!ground) return false;
     const indoors = isIndoors(world.mage.area), zoom = indoors && !look ? Math.max(1, Math.min(ROOM_ZOOM, view.w / (areaW(area) + 40))) : 1;
@@ -439,7 +442,7 @@ export class PlayScene implements Scene {
       drawRemains(g, this.remains);
       drawFloatFloor(g, world); // the room's grid and the square a floating piece of furniture would take
     });
-    v.shining(g => { drawPlaceGhost(g, world); drawWarnings(g, world); drawLock(g, world); drawFx(g, this.fx, shots, 'behind'); });
+    v.shining(g => { drawPlaceGhost(g, world); drawWarnings(g, world); drawLock(g, world); drawFx(g, this.fx, 'behind'); });
     const box = (t: { x: number; y: number }, w = 128, h = 136): { x: number; y: number; w: number; h: number } => ({ x: Math.round(t.x) - w / 2, y: Math.round(t.y) - h + 24, w, h });
     const held = world.tower.held?.prop, lift = floatLift(world);
     const warm = this.warmFor === area; this.warmFor = area;
@@ -476,16 +479,12 @@ export class PlayScene implements Scene {
     v.front(g => {
       drawBench(g, world, this.propsHere().map(p => (p.id === held ? { ...p, y: p.y - lift } : p)));
       drawSlowed(g, world);
-      drawFx(g, this.fx, shots, 'front');
+      drawFx(g, this.fx, 'front');
       drawSpits(g, world);
       if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);
     });
-    // a spell in flight carries its own light, and so does the mage while he casts
-    for (const s of shots) {
-      const [lr, lg, lb] = /fire|ember|flame/.test(s.spell) ? [1.5, 0.75, 0.3] : /water|frost|ice/.test(s.spell) ? [0.4, 0.8, 1.5] : /earth|stone|vine/.test(s.spell) ? [0.8, 1.2, 0.4] : [0.9, 1.1, 1.3];
-      v.light(s.x, s.y, 16, 110, lr, lg, lb);
-    }
-    if (world.mage.state === 'cast') v.light(world.mage.x, world.mage.y, 26, 80, 0.5, 0.55, 0.9);
+    // the spells: solid toon particles among everything else, with the light they give
+    this.spells.draw(v);
     v.end(minutes, cam);
     c.clearRect(0, 0, view.w, H);
     return true;

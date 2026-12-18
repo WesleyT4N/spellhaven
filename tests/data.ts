@@ -14,7 +14,6 @@ import { MAX_RUNES, spellFor, SPELLS } from '../src/game/data/spells';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS } from '../src/game/data/wards';
 import { TAGS, type Effect } from '../src/game/effects';
-import { EFFECTS } from '../src/game/fx';
 import type { Reward } from '../src/game/progress';
 import { list, num, parseObj, str } from './helpers/json';
 
@@ -27,7 +26,6 @@ const effects = (list: Effect[]): void => {
     assert.ok((e.damage ?? 0) >= 0 && (e.heal ?? 0) >= 0 && (e.push ?? 0) >= 0);
   }
 };
-const sheet = (name: string | undefined): void => { if (name !== undefined) assert.ok(name in EFFECTS, `effect sheet "${name}"`); };
 const reward = (r: Reward): void => { for (const i of r.items ?? []) item(i.item); };
 
 unique('rune', RUNES); unique('spell', SPELLS); unique('item', ITEMS); unique('monster', MONSTERS); unique('plant', PLANTS);
@@ -40,7 +38,6 @@ for (const r of RUNES) {
 assert.ok(RUNES.length <= 4, 'there are four rune keys');
 
 const combos = new Set<string>();
-const usedSheets = new Set<string>();
 for (const s of SPELLS) {
   assert.ok(s.runes.length >= 1 && s.runes.length <= MAX_RUNES, `${s.id} uses one or two runes`);
   assert.equal(spellFor([...s.runes].reverse()), s, `${s.id} is found by its runes in either order`);
@@ -51,12 +48,7 @@ for (const s of SPELLS) {
   combos.add(combo);
   assert.ok(s.mana >= 0 && s.castSteps > 0);
   effects(s.effects);
-  s.fx.cast?.sheets.forEach(sheet); sheet(s.fx.shot); sheet(s.fx.burst);
-  // every spell has effect sheets of its own: none is shared with another spell
-  const own = [...(s.fx.cast?.sheets ?? []), s.fx.shot, s.fx.burst].filter((n): n is NonNullable<typeof n> => !!n);
-  assert.ok(own.length > 0, `${s.id} has an effect`);
-  for (const name of own) { assert.ok(!usedSheets.has(name), `${s.id}: "${name}" is already another spell's effect`); usedSheets.add(name); }
-  if (s.shape.kind === 'shot') assert.ok(s.shape.speed > 0 && s.shape.range > 0 && s.fx.shot, `${s.id}: a shot needs a speed, a range and a sheet`);
+  if (s.shape.kind === 'shot') assert.ok(s.shape.speed > 0 && s.shape.range > 0, `${s.id}: a shot needs a speed and a range`);
 }
 
 // every rune makes a spell on its own, so no key is ever dead

@@ -67,9 +67,6 @@ for (const rune of RUNES) {
   assert.equal(great.shape.kind, plain.shape.kind);
   assert.equal(must(great.effects[0], 'great.effects[0]').tag, must(plain.effects[0], 'plain.effects[0]').tag);
   assert.ok(great.mana > plain.mana, `${great.id} costs more`);
-  // and it has effect art of its own, not its plain spell's
-  const sheets = (s: typeof plain): string[] => [...(s.fx.cast?.sheets ?? []), s.fx.shot ?? '', s.fx.burst ?? ''].filter(Boolean);
-  assert.ok(sheets(great).length > 0 && sheets(great).every(name => !sheets(plain).includes(name)), `${great.id} has its own effects`);
   const reach = (s: typeof plain): number => s.shape.kind === 'shot' ? s.shape.range : s.shape.radius;
   assert.ok(reach(great) > reach(plain) && (must(great.effects[0], 'great.effects[0]').damage ?? 0) >= (must(plain.effects[0], 'plain.effects[0]').damage ?? 0) && (must(great.effects[0], 'great.effects[0]').push ?? 0) >= (must(plain.effects[0], 'plain.effects[0]').push ?? 0));
 }

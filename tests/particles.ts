@@ -1,0 +1,84 @@
+// The spells' particle effects (src/scenes/particles.ts, spellRecipes.ts): every spell has a recipe of its own,
+// every colour ramp in them is there, the sim stays finite and runs the same from the same seed, the cast circle
+// goes when the cast does, and every play ends.
+import assert from 'node:assert/strict';
+import { SPELLS } from '../src/game/data/spells';
+import { Particles, look, rampFits, type Emitter, type Scene3 } from '../src/scenes/particles';
+import { CAST, RECIPES, STAFF } from '../src/scenes/spellRecipes';
+
+// every spell has a recipe, and no two spells share one
+const seen = new Set<string>();
+for (const s of SPELLS) {
+  const r = RECIPES.get(s.id);
+  assert.ok(r, `${s.id} has a particle recipe`);
+  if (!r) continue;
+  assert.ok(r.fx.length > 0, `${s.id} puts out particles`);
+  const key = JSON.stringify(r);
+  assert.ok(!seen.has(key), `${s.id}: its recipe is another spell's`);
+  seen.add(key);
+  // a shot's look rides the shot and it bursts where it lands; the others go off where they are cast
+  if (s.shape.kind === 'shot') assert.ok(r.fx.some(e => e.at === 'shot') && r.hit.length > 0, `${s.id}: a shot has a trail and a hit`);
+  else assert.ok(r.fx.every(e => e.at !== 'shot'), `${s.id} is no shot`);
+}
+assert.equal(RECIPES.size, SPELLS.length, 'no recipe for a spell that is not in the table');
+
+// every emitter's slice of its colour ramp holds a colour
+const all: Array<[string, readonly Emitter[]]> = [['cast', CAST]];
+for (const [id, r] of RECIPES) all.push([`${id} fx`, r.fx], [`${id} hit`, r.hit]);
+for (const [id, list] of all) for (const e of list) assert.ok(rampFits(e.ramp ?? 'fire', e.rampFrom, e.rampTo), `${id}: ${e.kind}'s ramp ${e.ramp} ${e.rampFrom ?? 0}/${e.rampTo ?? 0} is empty`);
+
+/** Play one spell from a fresh sim for `secs`, the mage casting for the first `castFor` seconds; returns the sim. */
+function run(id: string, seed: number, secs: number, castFor = 0.6): Particles {
+  const parts = new Particles(seed), r = RECIPES.get(id);
+  if (!r) throw new Error(`no recipe ${id}`);
+  const shot = {}, scene = (t: number): Scene3 => ({ mage: { x: 100, y: 100, casting: t < castFor }, shotAt: s => (s === shot && t < 1 ? { x: 120 + t * 160, y: 100 } : null) });
+  parts.start(CAST, { feet: { kind: 'mage', side: 0, ahead: 0, h: 0 }, staff: { kind: 'mage', ...STAFF } }, 1, 0, castFor, true);
+  let t = 0;
+  for (; t < castFor; t += 1 / 60) parts.step(1 / 60, scene(t));
+  parts.start(r.fx.filter(e => e.at !== 'shot'), { feet: { kind: 'fixed', x: 100, y: 100, h: 0 }, staff: { kind: 'fixed', x: 114, y: 100, h: STAFF.h }, target: { kind: 'fixed', x: 140, y: 100, h: 0 } }, 1, 0, castFor);
+  if (r.hit.length) parts.start(r.fx.filter(e => e.at === 'shot'), { shot: { kind: 'shot', shot, h: 20 } }, 1, 0, castFor);
+  for (; t < secs; t += 1 / 60) {
+    parts.step(1 / 60, scene(t));
+    if (r.hit.length && Math.abs(t - 1) < 0.5 / 60) parts.start(r.hit, { hit: { kind: 'fixed', x: 280, y: 100, h: 20 } }, 1, 0, castFor);
+    for (const p of parts.list) {
+      assert.ok([p.x, p.y, p.h, p.vx, p.vy, p.vh, p.age].every(Number.isFinite), `${id}: a ${p.kind} left the numbers`);
+      const l = look(p);
+      assert.ok([l.size, l.r, l.g, l.b, l.a, l.radius, l.thick].every(Number.isFinite) && l.a >= 0 && l.a <= 1.0001, `${id}: a ${p.kind} looks wrong`);
+    }
+  }
+  return parts;
+}
+
+for (const s of SPELLS) {
+  // the same seed plays the same
+  const a = run(s.id, 7, 0.8), b = run(s.id, 7, 0.8);
+  assert.equal(a.list.length, b.list.length, `${s.id} plays the same twice`);
+  assert.deepEqual(a.list.map(p => [p.kind, p.x.toFixed(3), p.y.toFixed(3), p.h.toFixed(3)]), b.list.map(p => [p.kind, p.x.toFixed(3), p.y.toFixed(3), p.h.toFixed(3)]), `${s.id} plays the same twice`);
+  assert.ok(a.list.length > 0, `${s.id} is showing something`);
+  // and it ends: nothing is left playing after a while
+  const end = run(s.id, 3, 12);
+  assert.equal(end.list.length, 0, `${s.id}: particles left after 12 s`);
+  assert.equal(end.plays.length, 0, `${s.id}: plays left after 12 s`);
+}
+
+// the rune circle rides the mage while he charges, and goes as soon as his cast stops (cut short by a dodge)
+{
+  const parts = new Particles(1);
+  let casting = true, x = 100;
+  const scene = (): Scene3 => ({ mage: { x, y: 100, casting }, shotAt: () => null });
+  parts.start(CAST, { feet: { kind: 'mage', side: 0, ahead: 0, h: 0 }, staff: { kind: 'mage', ...STAFF } }, 1, 0, 2, true);
+  for (let i = 0; i < 30; i++) parts.step(1 / 60, scene());
+  const ring = parts.list.find(p => p.kind === 'ring');
+  assert.ok(ring, 'the circle is drawn');
+  const before = ring?.x ?? 0;
+  x = 110;
+  parts.step(1 / 60, scene());
+  assert.ok(Math.abs((ring?.x ?? 0) - before - 10) < 1e-6, 'the circle moves with him');
+  casting = false;
+  parts.step(1 / 60, scene());
+  assert.equal(parts.list.filter(p => p.fol !== undefined || p.carry !== undefined).length, 0, 'the circle and the staff glow go when the cast stops');
+  for (let i = 0; i < 60; i++) parts.step(1 / 60, scene());
+  assert.equal(parts.list.length, 0, 'and its loose sparks soon after');
+}
+
+console.log('particles ok');
