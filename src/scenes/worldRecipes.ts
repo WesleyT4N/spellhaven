@@ -265,6 +265,15 @@ const STEADY_ROWS = {
     { at: 'hit', rate: 4, dur: HELD, kind: 'spark', shape: { disc: 5 }, off: [0, 0, 14], up: [25, 45], spread: 10, size: [1.5, 1], life: [0.4, 0.6], ramp: 'fire', glow: 2 },
     { at: 'hit', rate: 2, dur: HELD, kind: 'puff', shape: { disc: 3 }, off: [0, 0, 22], dir: [1, 0, 0], speed: [2, 4], up: [10, 14], spread: 2, drag: 0.3, size: [2, 7], life: [0.9, 1.3], ramp: 'smoke', a: 0.6 },
   ],
+  /**
+   * A prop on fire (a hay bale, a bramble patch: states.ts): a wider blaze over its top, held `h` up at its height,
+   * thick with sparks and a column of smoke, so the flames show above the thing that burns.
+   */
+  'prop-burning': [
+    { at: 'hit', rate: 38, dur: HELD, kind: 'flame', shape: { box: [13, 5, 6] }, off: [0, 0, 2], up: [10, 18], spread: 3, size: [12, 2.5], sj: 0.3, life: [0.4, 0.65], ramp: 'fire', rampFrom: 1, rampTo: 1, glow: 1.6 },
+    { at: 'hit', rate: 9, dur: HELD, kind: 'spark', shape: { disc: 9 }, off: [0, 0, 14], up: [30, 55], spread: 14, size: [1.5, 1], life: [0.45, 0.7], ramp: 'fire', glow: 2 },
+    { at: 'hit', rate: 4, dur: HELD, kind: 'puff', shape: { disc: 5 }, off: [0, 0, 26], dir: [1, 0, 0], speed: [3, 6], up: [12, 18], spread: 3, drag: 0.3, size: [3, 10], life: [1.1, 1.6], ramp: 'smoke', a: 0.6 },
+  ],
   /** Muddy: a ring of mud at the feet, clumps of it stuck on the body, blobs dropping off. */
   'state-muddy': [
     { at: 'hit', n: 1, follow: true, kind: 'ring', r: [12, 12], thick: [4, 4], life: [1e6, 1e6], ramp: 'earth', rampFrom: 2, rampTo: 1, fade: 'none' },

@@ -8,7 +8,7 @@ import type { GameEvent } from './events';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor } from './here';
 import { skillTimes } from './skills';
-import { landElement, pushShare, stateOf, STEAM_DAMAGE, STEAM_REACH } from './states';
+import { landElement, landPropElement, pushShare, stateOf, STEAM_DAMAGE, STEAM_REACH } from './states';
 
 /** What an effect is made of. The four runes plus heal and plain force. Add a tag here before using it. */
 export const TAGS = ['fire', 'water', 'earth', 'wind', 'heal', 'force'] as const;
@@ -66,6 +66,8 @@ export interface Source { id: string; team: Team }
  */
 export function landEffect(world: World, events: GameEvent[], effect: Effect, source: Source, target: Target, x: number, y: number): void {
   events.push({ type: 'effect-landed', effect, source: source.id, target, x, y });
+  // a prop that catches fire (hay, brambles) takes an element's state; effects land on props in the mage's area
+  if (target.kind === 'prop' && effect.react !== false && ELEMENTS.includes(effect.tag)) landPropElement(world, events, effect.tag, source, world.mage.area, target.id);
   if (target.kind !== 'actor') return;
   const a = findActor(world, target.id);
   if (!a || a.hp <= 0) return;

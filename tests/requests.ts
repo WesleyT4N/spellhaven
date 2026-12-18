@@ -12,12 +12,15 @@ import { VILLAGERS } from '../src/game/data/villagers';
 import { TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import {
-  boardRequests, handIn, lastDay, leaves, noteDeed, openRequests, propStage, requestProgress, takenRequests, trackedRequest, villagerMark,
+  boardRequests, handIn, lastDay, leaves, noteDeed, openRequests, propStage, requestProgress, stepRequests, takenRequests, trackedRequest, villagerMark,
 } from '../src/game/requests';
+import { landEffect } from '../src/game/effects';
+import { IDLE } from '../src/game/intent';
+import { propStateOf, STATE_STEPS } from '../src/game/states';
 import { hearts, HEART_POINTS } from '../src/game/villagers';
 import { loadSave, saveText } from '../src/game/save';
 import { newGame, newWorld, WORLD_VERSION, type World } from '../src/game/world';
-import { stateIn } from '../src/game/here';
+import { spellArea, stateIn } from '../src/game/here';
 import { must } from '../src/must';
 import { obj, parseObj } from './helpers/json';
 
@@ -492,3 +495,74 @@ const openDailies = (w: World): string[] => openRequests(w).filter(r => r.daily)
 }
 
 console.log('requests: ok');
+
+// --- chores made for lasting states (states.ts: props that catch fire) ------------------------------------------
+{
+  const MAGE = { id: 'mage', team: 'town' as const };
+  /** Land one element on a prop of the mage's area from the mage, and let the requests count it. */
+  const onProp = (w: World, id: string, tag: 'fire' | 'water' | 'earth' | 'wind'): GameEvent[] => {
+    const p = must(areaOf(w.mage.area).props.find(o => o.id === id), id), events: GameEvent[] = [];
+    landEffect(w, events, { tag }, MAGE, { kind: 'prop', id }, p.x, p.y);
+    stepRequests(w, IDLE, events);
+    return events;
+  };
+  // Tobin's hay: the job opens with two bales burning, and hay feeds the fire, so it burns until it is put out
+  const w = worldOn(2, 'area town; job daily-hay; wait 1');
+  const hay = (n: number): string | null => propStateOf(w, 'town', `hay-${n}`);
+  assert.deepEqual([hay(1), hay(2), hay(3)], ['burning', 'burning', null], 'two bales alight');
+  play(w, 'wait 600');
+  assert.deepEqual([hay(1), hay(2)], ['burning', 'burning'], 'a fed fire does not burn out');
+  assert.deepEqual(requestProgress(w, 'daily-hay'), { done: 0, of: 2 });
+  // wind fans it onto the third bale, which adds to the job
+  onProp(w, 'hay-2', 'wind');
+  assert.equal(hay(3), 'burning', 'fanned onto the next bale');
+  assert.deepEqual(requestProgress(w, 'daily-hay'), { done: 0, of: 3 });
+  // water douses one (it is left Wet), earth smothers another
+  onProp(w, 'hay-1', 'water');
+  assert.equal(hay(1), 'wet');
+  onProp(w, 'hay-2', 'earth');
+  assert.equal(hay(2), null);
+  assert.deepEqual(requestProgress(w, 'daily-hay'), { done: 2, of: 3 });
+  assert.equal(status(w, 'daily-hay'), 'open', 'not while one still burns');
+  assert.ok(has(onProp(w, 'hay-3', 'water'), 'request-done', 'daily-hay'), 'every fire out: done');
+  assert.equal(hay(1), null, 'the job ends with the hay put right');
+  // hay the mage sets alight himself burns until it is put out, and never into the next morning
+  onProp(w, 'hay-1', 'fire');
+  assert.equal(hay(1), 'burning');
+  play(w, 'day 1; wait 1');
+  assert.equal(hay(1), null, 'nothing burns overnight');
+}
+{
+  // Fen's brambles on the forest path: fire burns a patch away when its fire burns out; wind on a burning patch
+  // spreads the fire to the next, so fire then wind clears the path
+  const w = worldOn(2, 'area forest; job daily-brambles; wait 1');
+  const stage = (n: number): number => propStage(w, 'forest', `brambles-${n}`);
+  const BURN = STATE_STEPS.burning;
+  assert.deepEqual([1, 2, 3, 4].map(stage), [0, 0, 0, 0], 'grown over');
+  const p1 = must(areaOf('forest').props.find(p => p.id === 'brambles-1'), 'brambles-1');
+  const events: GameEvent[] = [];
+  landEffect(w, events, { tag: 'fire' }, { id: 'mage', team: 'town' }, { kind: 'prop', id: 'brambles-1' }, p1.x, p1.y);
+  assert.equal(propStateOf(w, 'forest', 'brambles-1'), 'burning');
+  // three gusts, each on the patch the last one lit: the fire runs down the path
+  for (const n of [1, 2, 3]) {
+    const p = must(areaOf('forest').props.find(o => o.id === `brambles-${n}`), `brambles-${n}`);
+    landEffect(w, events, { tag: 'wind' }, { id: 'mage', team: 'town' }, { kind: 'prop', id: p.id }, p.x, p.y);
+    assert.equal(propStateOf(w, 'forest', `brambles-${n + 1}`), 'burning', `fanned onto patch ${n + 1}`);
+  }
+  const burned = play(w, `wait ${BURN + 2}`);
+  assert.deepEqual([1, 2, 3, 4].map(stage), [1, 1, 1, 1], 'all burned away');
+  assert.equal(eventsOf(burned, 'brambles-burned').length, 4, 'each heard and seen burning away');
+  assert.ok(has(burned, 'request-done', 'daily-brambles'), 'the path is clear');
+  // a patch that has burned away is gone for spells: a shot flies over it
+  assert.equal(shotPropAt(spellArea(w), p1.x, p1.y - 4), null);
+  assert.ok(shotPropAt(areaOf('forest'), p1.x, p1.y - 4), 'it was a target before');
+}
+{
+  // Maren's washing: wind dries it, fire scorches it and spoils the job
+  const w = worldOn(2, 'area town; job daily-washing; wait 1');
+  assert.equal(propStage(w, 'town', 'washing'), 1);
+  const failed = play(w, 'tp 17.6 10.4; face n; rune 1; cast; wait 80');
+  assert.ok(has(failed, 'request-failed', 'daily-washing'), 'fire spoils it');
+  assert.equal(status(w, 'daily-washing'), 'failed');
+  assert.equal(propStage(w, 'town', 'washing'), 2, 'the washing is scorched');
+}

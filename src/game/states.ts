@@ -1,9 +1,13 @@
 // Lasting states: what a spell leaves behind on whoever it lands on (Wet, Burning, Muddy, Baked), and how the next
 // spell reacts with it. effects.ts calls `landElement` for every element effect that lands on an actor, and
 // stepWorld calls `stepStates` once a step to count them down and let Burning hurt. Each actor holds at most one
-// state, and every state wears off on its own. For now the mage and monsters hold states; villagers, props, crops
-// and the ground come with the world reacting (the spell crafting design's next step).
+// state, and every state wears off on its own. The mage, monsters and villagers hold them (a villager only Wet or
+// Muddy). Props that catch fire (data in area.ts, `catches`: the hay at Tobin's farm, the forest path's brambles)
+// hold Wet or Burning, through `landPropElement`: there fire can be fed (hay burns until put out) and can burn a
+// prop away (brambles).
 import { alive, hurt, type Actor, type Team } from './actors';
+import type { Prop } from './area';
+import { areaOf } from './areas';
 import type { Tag } from './effects';
 import type { GameEvent } from './events';
 import { actorsHere, findActor } from './here';
@@ -26,9 +30,14 @@ export interface Held { id: StateId; left: number; by: string; team: Team }
 export interface StatesState {
   /** By actor id. An actor with no state has no entry. */
   actors: Record<string, Held>;
+  /** By prop, as `<area>/<prop id>` (propKey). Only props that catch fire hold one, and only Wet or Burning. */
+  props: Record<string, Held>;
 }
 
-export const newStates = (): StatesState => ({ actors: {} });
+export const newStates = (): StatesState => ({ actors: {}, props: {} });
+
+/** The key a prop's state is kept under. */
+export const propKey = (area: string, prop: string): string => `${area}/${prop}`;
 
 /**
  * What happened when an element landed on what an actor held. `wet`, `caught` (set Burning), `muddied` and
@@ -129,6 +138,101 @@ function fan(world: World, events: GameEvent[], from: Actor, by: { id: string; t
   }
 }
 
+// --- props -------------------------------------------------------------------------------------------------
+
+/** A prop of an area that catches fire, and its `catches`, or null when it does not (or has burned away). */
+function catcher(world: World, area: string, id: string): { p: Prop; catches: NonNullable<Prop['catches']> } | null {
+  const p = areaOf(area).props.find(o => o.id === id);
+  if (!p?.catches) return null;
+  const stage = world.areas[area]?.props[id]?.['stage'] ?? 0;
+  if (p.catches.burnsTo !== undefined && stage === p.catches.burnsTo) return null;
+  return { p, catches: p.catches };
+}
+
+/** The state a prop holds, or null. */
+export const propStateOf = (world: World, area: string, prop: string): StateId | null => world.states.props[propKey(area, prop)]?.id ?? null;
+
+/** Leave a state on a prop or take it away, as `put` does for an actor ('prop-state-changed'). */
+function putProp(world: World, events: GameEvent[], area: string, p: Prop, to: StateId | null, by: { id: string; team: Team }, why: Reaction | 'wore-off', gone = false): void {
+  const key = propKey(area, p.id), from = world.states.props[key]?.id ?? null;
+  if (to === null) delete world.states.props[key];
+  else world.states.props[key] = { id: to, left: STATE_STEPS[to], by: by.id, team: by.team };
+  if (from !== to) events.push({ type: 'prop-state-changed', area, prop: p.id, from, to, why, x: p.x, y: p.y, ...(gone ? { gone } : {}) });
+}
+
+/**
+ * An element landed on a prop of `area` that catches fire: the same reaction table as for actors, but a prop holds
+ * only Wet or Burning (earth on a Wet prop leaves it be), and fanned flames jump to the props that catch close by.
+ * Anything else, and a prop burned away, is left alone. Returns the reaction, or null.
+ */
+export function landPropElement(world: World, events: GameEvent[], tag: Tag, by: { id: string; team: Team }, area: string, prop: string): Reaction | null {
+  const c = catcher(world, area, prop);
+  if (!c) return null;
+  const p = c.p, held = world.states.props[propKey(area, prop)], now = held?.id ?? null;
+  let r: Reaction | null = null;
+  if (tag === 'fire') {
+    if (now === 'wet') { r = 'steam'; putProp(world, events, area, p, null, by, r); }
+    else if (now === 'burning' && held) { r = 'longer'; lengthen(held); }
+    else if (now === null) { r = 'caught'; putProp(world, events, area, p, 'burning', by, r); }
+  } else if (tag === 'water') {
+    if (now === 'wet' && held) { r = 'longer'; lengthen(held); }
+    else if (now === 'burning') { r = 'doused'; putProp(world, events, area, p, 'wet', by, r); }
+    else if (now === null) { r = 'wet'; putProp(world, events, area, p, 'wet', by, r); }
+  } else if (tag === 'earth') {
+    if (now === 'burning') { r = 'smothered'; putProp(world, events, area, p, null, by, r); }
+  } else if (tag === 'wind') {
+    if (now === 'wet') { r = 'dried'; putProp(world, events, area, p, null, by, r); }
+    else if (now === 'burning') {
+      r = 'fanned';
+      events.push({ type: 'reaction', reaction: r, prop: p.id, source: by.id, x: p.x, y: p.y });
+      fanProps(world, events, area, p, by);
+      return r;
+    }
+  }
+  if (r) events.push({ type: 'reaction', reaction: r, prop: p.id, source: by.id, x: p.x, y: p.y });
+  return r;
+}
+
+/** Wind on a Burning prop: its flames jump to every prop that catches within FAN_REACH and holds no state yet. */
+function fanProps(world: World, events: GameEvent[], area: string, from: Prop, by: { id: string; team: Team }): void {
+  for (const o of areaOf(area).props) {
+    if (o === from || !catcher(world, area, o.id) || world.states.props[propKey(area, o.id)] || Math.hypot(o.x - from.x, o.y - from.y) > FAN_REACH) continue;
+    putProp(world, events, area, o, 'burning', by, 'fanned');
+    events.push({ type: 'reaction', reaction: 'caught', prop: o.id, source: by.id, x: o.x, y: o.y });
+  }
+}
+
+/** Set a prop alight without a spell (a request that opens with the hay on fire). Nothing happens if it cannot catch. */
+export function lightProp(world: World, events: GameEvent[], area: string, prop: string): void {
+  const c = catcher(world, area, prop);
+  if (c) putProp(world, events, area, c.p, 'burning', { id: '', team: 'wild' }, 'caught');
+}
+
+/** Take every state off these props of an area, without a word (a request that ends puts its props right). */
+export function clearProps(world: World, area: string, props: readonly string[]): void {
+  for (const id of props) delete world.states.props[propKey(area, id)];
+}
+
+/** A new morning: no prop holds a state overnight. */
+export function clearAllProps(world: World): void { world.states.props = {}; }
+
+/** Count down the props' states. A fed fire does not burn out; a prop that burns to a stage is put in it when its fire does. */
+function stepPropStates(world: World, events: GameEvent[]): void {
+  for (const [key, held] of Object.entries(world.states.props)) {
+    const cut = key.indexOf('/'), area = key.slice(0, cut), c = catcher(world, area, key.slice(cut + 1));
+    if (!c) { delete world.states.props[key]; continue; }
+    if (held.id === 'burning' && c.catches.fed) continue;
+    if (--held.left > 0) continue;
+    const gone = held.id === 'burning' && c.catches.burnsTo !== undefined;
+    putProp(world, events, area, c.p, null, { id: held.by, team: held.team }, 'wore-off', gone);
+    if (gone && c.catches.burnsTo !== undefined) {
+      const slot = world.areas[area];
+      if (slot) slot.props[c.p.id] = { ...slot.props[c.p.id], stage: c.catches.burnsTo };
+      events.push({ type: 'brambles-burned', area, prop: c.p.id, x: c.p.x, y: c.p.y });
+    }
+  }
+}
+
 /**
  * Once a step: every state counts down and wears off at 0 ('state-changed' with why 'wore-off'), and Burning takes
  * BURN_DAMAGE every BURN_EVERY steps from a holder on the other side of whoever lit it. Those hurts are marked
@@ -136,6 +240,7 @@ function fan(world: World, events: GameEvent[], from: Actor, by: { id: string; t
  * (he left it), goes with it.
  */
 export function stepStates(world: World, events: GameEvent[]): void {
+  stepPropStates(world, events);
   for (const [id, held] of Object.entries(world.states.actors)) {
     const a = findActor(world, id);
     if (!a || !alive(a)) { delete world.states.actors[id]; continue; }

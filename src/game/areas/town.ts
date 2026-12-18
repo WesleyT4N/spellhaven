@@ -41,7 +41,9 @@ const pine = (n: number, tx: number, ty: number): Prop => ({ ...prop(`pine-${n}`
 const lamp = (n: number, tx: number, ty: number): Prop => prop(`lamp-${n}`, 'lamp', tx, ty, 16, 75, 8, 73, { halfW: 4, up: 4, down: 1 });
 const fence = (n: number, tx: number, ty: number): Prop => prop(`fence-${n}`, 'fence', tx, ty, 60, 27, 30, 25, { halfW: 30, up: 4, down: 1 });
 const barrel = (n: number, tx: number, ty: number): Prop => prop(`barrel-${n}`, 'barrel', tx, ty, 18, 26, 9, 24, { halfW: 8, up: 8, down: 1 });
-const hay = (n: number, tx: number, ty: number): Prop => prop(`hay-${n}`, 'hay', tx, ty, 35, 35, 17, 31, { halfW: 15, up: 16, down: 1 });
+/** A bale of hay at Tobin's farm. It catches fire, and the fire is fed: it burns until it is put out (states.ts). */
+const hay = (n: number, tx: number, ty: number): Prop =>
+  ({ ...prop(`hay-${n}`, 'hay', tx, ty, 35, 35, 17, 31, { halfW: 15, up: 16, down: 1 }), catches: { fed: true } });
 const flowers = (n: number, tx: number, ty: number): Prop => prop(`flowers-${n}`, 'flowers', tx, ty, 24, 25, 12, 23);
 const bush = (n: number, tx: number, ty: number): Prop => prop(`bush-${n}`, 'bush', tx, ty, 32, 32, 16, 27, { halfW: 11, up: 8, down: 1 });
 const rock = (n: number, tx: number, ty: number): Prop => prop(`rock-${n}`, 'rock', tx, ty, 32, 32, 16, 27, { halfW: 13, up: 10, down: 1 });
@@ -116,7 +118,7 @@ town.props = [
   staged('cabbages', 'cabbages', ['cabbages-beetles', 'cabbages-burnt'], 10, 24.2, 64, 32, 27, { halfW: 24, up: 8, down: 1 }),
   // the daily chores' own two: the inn's washing line in the gap west of the inn (wet while Maren's job is open), and
   // the trough east of Tobin's farmhouse (empty while his is). Spots and boxes are placeholders
-  staged('washing', 'washing', ['washing-wet'], 17.6, 9.7, 64, 48, 36, { halfW: 22, up: 3, down: 1 }, { halfW: 24, up: 18, down: 6 }),
+  staged('washing', 'washing', ['washing-wet', 'washing-scorched'], 17.6, 9.7, 64, 48, 36, { halfW: 22, up: 3, down: 1 }, { halfW: 24, up: 18, down: 6 }),
   staged('trough', 'trough', ['trough-empty'], 20.2, 22.9, 48, 32, 21, { halfW: 21, up: 8, down: 1 }, { halfW: 24, up: 14, down: 6 }),
   // the smith's order book, by the smithy's door: where the tower's upgrades are ordered (upgrades.ts). The spot is a placeholder
   prop('orders', 'orders', 33.7, 10.2, 27, 43, 13.5, 42, { halfW: 8, up: 5, down: 1 }, 'orders'),

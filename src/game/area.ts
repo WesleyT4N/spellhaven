@@ -67,6 +67,13 @@ export interface Prop {
   upgrade?: string;
   /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */
   plant?: string;
+  /**
+   * It catches fire, and so holds lasting states (states.ts, `landPropElement`): fire sets it Burning, water leaves
+   * it Wet or puts it out, earth smothers it, and wind dries it or fans its flames onto the next one. `fed`: the
+   * fire never burns out by itself (hay), only when something puts it out. `burnsTo`: once its fire burns out, the
+   * prop is put in this stage and is gone for spells (brambles burned away).
+   */
+  catches?: { fed?: boolean; burnsTo?: number };
 }
 
 /** A strip of ground (map pixels, edges included) that moves the mage to a spot in another area. */

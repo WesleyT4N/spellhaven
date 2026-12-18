@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { CROPS } from '../src/game/data/crops';
 import { PLOT_SPRITES } from '../src/scenes/gardenView';
 import { existsSync, readFileSync } from 'node:fs';
-import { AREAS } from '../src/game/areas';
+import { areaOf, AREAS } from '../src/game/areas';
+import type { Prop } from '../src/game/area';
+import { must } from '../src/must';
 import { ITEMS } from '../src/game/data/items';
 import { MONSTERS } from '../src/game/data/monsters';
 import { PLANTS } from '../src/game/data/plants';
 import { RECIPES } from '../src/game/data/recipes';
-import { REQUESTS, type Goal } from '../src/game/data/requests';
+import { ALL_REQUESTS, REQUESTS, type Goal } from '../src/game/data/requests';
 import { RUNES } from '../src/game/data/runes';
 import { MAX_RUNES, spellFor, SPELLS } from '../src/game/data/spells';
 import { VILLAGERS } from '../src/game/data/villagers';
@@ -107,9 +109,23 @@ const goal = (g: Goal): void => {
   else if (g.kind === 'defeat') assert.ok(g.count > 0); // what can be defeated is checked in tests/requests.ts
   else if (g.kind === 'push') assert.ok(g.dist > 0);
   else if (g.kind === 'deed') assert.ok(g.deed);
+  else if (g.kind === 'stage') assert.ok(g.stage >= 0);
+  else if (g.kind === 'quench') assert.ok(g.props.length > 0);
   else { assert.ok(g.of.length > 0); g.of.forEach(goal); }
 };
 for (const r of REQUESTS) { assert.ok(VILLAGERS.some(v => v.id === r.from)); assert.ok(r.day >= 1 && r.openDays >= 1); goal(r.goal); reward(r.reward); }
+// the props a goal reads by state or stage, and those a request sets alight, are props of its area that catch fire
+// (or, for a stage, any prop of it)
+for (const r of ALL_REQUESTS) {
+  const props = areaOf(r.area).props, named = (id: string): Prop => must(props.find(p => p.id === id), `${r.id}: prop ${id} in ${r.area}`);
+  const walk = (g: Goal): void => {
+    if (g.kind === 'stage') named(g.prop);
+    else if (g.kind === 'quench') for (const id of g.props) assert.ok(named(id).catches, `${r.id}: ${id} catches fire`);
+    else if (g.kind === 'any' || g.kind === 'all') g.of.forEach(walk);
+  };
+  walk(r.goal);
+  for (const id of r.lights ?? []) assert.ok(named(id).catches, `${r.id}: ${id} catches fire`);
+}
 for (const r of RECIPES) { item(r.makes); r.ingredients.forEach(i => item(i.item)); assert.ok(r.brewMinutes > 0); }
 for (const wd of WARDS) { effects(wd.effects); wd.cost.forEach(c => item(c.item)); asset(`ui/kit/${wd.icon}.png`); assert.ok(wd.kind === 'barrier' ? (wd.hp ?? 0) > 0 : wd.charges > 0, `${wd.id}: it fires, or it stands`); }
 

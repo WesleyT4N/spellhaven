@@ -25,6 +25,7 @@ import { RUNES } from './data/runes';
 import { addFriendship, HEART_POINTS, villagerAlive } from './villagers';
 import type { World } from './world';
 import { stateIn } from './here';
+import { clearAllProps, clearProps, lightProp, propStateOf } from './states';
 import { must } from '../must';
 
 /** Where a request is. Only 'open' can change; the other four are ends. */
@@ -79,24 +80,32 @@ export function leaves(goal: Goal): Array<Exclude<Goal, { kind: 'any' | 'all' }>
 /** How much of a leaf is wanted. */
 const need = (g: Goal): number => g.kind === 'tag' ? g.count ?? 1 : g.kind === 'items' || g.kind === 'defeat' ? g.count : g.kind === 'push' ? g.dist : 1;
 
+/** How many of these props of an area are Burning now. */
+const burning = (world: World, area: string, props: readonly string[]): number => props.filter(p => propStateOf(world, area, p) === 'burning').length;
+
 /** Walk a goal with its counts, giving each part { done, of }: 'all' adds its parts up, 'any' takes the part furthest along. */
-function measure(world: World, goal: Goal, counts: number[], at = { i: 0 }): { done: number; of: number } {
+function measure(world: World, area: string, goal: Goal, counts: number[], at = { i: 0 }): { done: number; of: number } {
   if (goal.kind === 'all' || goal.kind === 'any') {
-    const parts = goal.of.map(g => measure(world, g, counts, at));
+    const parts = goal.of.map(g => measure(world, area, g, counts, at));
     if (goal.kind === 'all') return { done: parts.reduce((n, p) => n + p.done, 0), of: parts.reduce((n, p) => n + p.of, 0) };
     return parts.reduce((best, p) => p.done / p.of > best.done / best.of ? p : best);
   }
-  const of = need(goal), i = at.i++;
+  const i = at.i++;
+  if (goal.kind === 'quench') { const out = counts[i] ?? 0; return { done: out, of: Math.max(1, out + burning(world, area, goal.props)) }; }
+  if (goal.kind === 'stage') return { done: Number(propStage(world, area, goal.prop) === goal.stage), of: 1 };
+  const of = need(goal);
   const have = goal.kind === 'items' ? countItem(world.bag, goal.item) : goal.kind === 'deed' ? Number(world.requests.deeds.includes(goal.deed)) : counts[i] ?? 0;
   return { done: Math.min(of, Math.floor(have)), of };
 }
 
 /** Is a goal met without handing anything over? Items never count here: they are given by talking (see requestTalk). */
-function met(world: World, goal: Goal, counts: number[], at = { i: 0 }): boolean {
-  if (goal.kind === 'all') return goal.of.map(g => met(world, g, counts, at)).every(Boolean);
-  if (goal.kind === 'any') return goal.of.map(g => met(world, g, counts, at)).some(Boolean);
+function met(world: World, area: string, goal: Goal, counts: number[], at = { i: 0 }): boolean {
+  if (goal.kind === 'all') return goal.of.map(g => met(world, area, g, counts, at)).every(Boolean);
+  if (goal.kind === 'any') return goal.of.map(g => met(world, area, g, counts, at)).some(Boolean);
   const i = at.i++;
   if (goal.kind === 'items') return false;
+  if (goal.kind === 'quench') return (counts[i] ?? 0) > 0 && burning(world, area, goal.props) === 0;
+  if (goal.kind === 'stage') return propStage(world, area, goal.prop) === goal.stage;
   if (goal.kind === 'deed') return world.requests.deeds.includes(goal.deed);
   return (counts[i] ?? 0) >= need(goal);
 }
@@ -111,7 +120,7 @@ export function handIn(goal: Goal): { item: string; count: number } | null {
 /** How far along a request is, for the HUD and the log: the way furthest along when there are several. */
 export function requestProgress(world: World, id: string): { done: number; of: number } {
   const row = requestRow(id), st = world.requests.byId[id];
-  return row && st ? measure(world, row.goal, st.counts) : { done: 0, of: 1 };
+  return row && st ? measure(world, row.area, row.goal, st.counts) : { done: 0, of: 1 };
 }
 
 /** The last day a request can still be done: it runs out on the morning after. */
@@ -178,6 +187,7 @@ function take(world: World, events: GameEvent[], row: RequestRow, st: RequestSta
 function open(world: World, events: GameEvent[], row: RequestRow): void {
   world.requests.byId[row.id] = { status: 'open', taken: false, counts: leaves(row.goal).map(() => 0), opened: world.time.day, ended: 0, thanked: false };
   setStages(world, row, row.opens);
+  for (const prop of row.lights ?? []) lightProp(world, events, row.area, prop);
   if (row.spawn) {
     const s = row.spawn, here = stateIn(world, row.area).actors;
     const actors = world.mage.area === row.area ? [world.mage, ...here] : here;
@@ -194,6 +204,7 @@ function end(world: World, events: GameEvent[], row: RequestRow, st: RequestStat
   // the quest tracker goes back to the story's goal
   if (world.requests.tracked === row.id) world.requests.tracked = null;
   setStages(world, row, stages);
+  clearProps(world, row.area, [...row.lights ?? [], ...leaves(row.goal).flatMap(g => g.kind === 'quench' ? g.props : [])]);
   if (row.spawn) {
     const spawned = row.spawn.id, a = stateIn(world, row.area).actors.find(o => o.id === spawned);
     if (a && alive(a)) {
@@ -225,6 +236,8 @@ function fail(world: World, events: GameEvent[], row: RequestRow, st: RequestSta
 function newDay(world: World, events: GameEvent[]): void {
   const rs = world.requests, today = world.time.day;
   rs.day = today;
+  // nothing burns or stays soaked overnight
+  clearAllProps(world);
   for (const row of ALL_REQUESTS) {
     const st = rs.byId[row.id];
     if (st?.status === 'open' && today > lastDay(row, st)) {
@@ -268,6 +281,12 @@ function openDailies(world: World, events: GameEvent[]): void {
   if (second) open(world, events, second);
 }
 
+/** Open a request now, as its morning would, even a daily job the morning did not pick (the dev scripts' `job`). */
+export function openRequest(world: World, events: GameEvent[], id: string): void {
+  const row = requestRow(id);
+  if (row && world.requests.byId[id]?.status !== 'open') open(world, events, row);
+}
+
 /** Open the first day's requests. Called by newWorld, after the villagers are placed; nothing is reported. */
 export function placeRequests(world: World): void { newDay(world, []); }
 
@@ -298,7 +317,7 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
     if (st?.status !== 'open') continue;
     if (!villagerAlive(world, row.from)) { fail(world, events, row, st, 'closed'); continue; }
     if (world.mage.area !== row.area) continue;
-    const before = measure(world, row.goal, st.counts).done;
+    const before = measure(world, row.area, row.goal, st.counts).done;
     let spoiled = false;
     leaves(row.goal).forEach((g, i) => {
       const had = st.counts[i] ?? 0;
@@ -309,13 +328,14 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
           if (g.kind === 'tag' && e.effect.tag === g.tag && sameTarget(g.target, e.target)) count++;
         } else if (e.type === 'actor-died' && e.source === mage && g.kind === 'defeat' && e.row === g.monster) count++;
         else if (e.type === 'actor-pushed' && e.source === mage && g.kind === 'push' && e.actor === g.actor) count += Math.hypot(e.dx, e.dy);
+        else if (e.type === 'reaction' && e.source === mage && g.kind === 'quench' && e.prop !== undefined && g.props.includes(e.prop) && (e.reaction === 'doused' || e.reaction === 'smothered')) count++;
       }
       st.counts[i] = count;
       if (g.kind === 'tag' && g.stage !== undefined && g.target.kind === 'prop' && had < need(g) && count >= need(g)) setStages(world, row, [{ prop: g.target.id, stage: g.stage }]);
     });
     if (spoiled) { fail(world, events, row, st, 'spoiled'); continue; }
-    if (met(world, row.goal, st.counts)) { finish(world, events, row, st); continue; }
-    const now = measure(world, row.goal, st.counts);
+    if (met(world, row.area, row.goal, st.counts)) { finish(world, events, row, st); continue; }
+    const now = measure(world, row.area, row.goal, st.counts);
     if (now.done > before) {
       take(world, events, row, st);
       events.push({ type: 'request-progress', request: row.id, done: now.done, of: now.of, x: world.mage.x, y: world.mage.y });

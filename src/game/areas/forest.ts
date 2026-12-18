@@ -30,6 +30,13 @@ const oak = (id: string, tx: number, ty: number): Prop => ({ ...at(id, 'tree', t
 const pine = (id: string, tx: number, ty: number): Prop => ({ ...at(id, 'pine', tx, ty, 64, 96, 90, { halfW: 7, up: 8, down: 2 }), tree: 'pine' });
 const bush = (n: number, tx: number, ty: number): Prop => at(`bush-${n}`, 'bush', tx, ty, 32, 32, 27, { halfW: 11, up: 8, down: 1 });
 const rock = (n: number, tx: number, ty: number): Prop => at(`rock-${n}`, 'rock', tx, ty, 32, 32, 27, { halfW: 13, up: 10, down: 1 });
+/**
+ * A patch of brambles across the path in from the town, which Fen asks to have cleared (data/requests.ts). It
+ * catches fire and burns away when its fire burns out (stage 1, drawn as nothing); wind fans the flames onto the
+ * next patch (states.ts). Walked through, so it never blocks the way. Spots are placeholders.
+ */
+const brambles = (n: number, tx: number, ty: number): Prop =>
+  ({ ...at(`brambles-${n}`, 'brambles', tx, ty, 32, 34, 31), stages: [''], hit: { halfW: 15, up: 16, down: 4 }, catches: { burnsTo: 1 } });
 const stump = (n: number, tx: number, ty: number): Prop => at(`stump-${n}`, 'stump', tx, ty, 32, 32, 27, { halfW: 11, up: 9, down: 1 });
 /** A gathering spot: walked over, picked with the interact key. Its sprite follows the plant (data/plants.ts). */
 const plant = (id: string, row: string, tx: number, ty: number): Prop =>
@@ -61,6 +68,8 @@ forest.props = [
   // the rune stone (lessons.ts): grown over with brambles until fire burns them off, then it teaches the Wall shape.
   // Its stages: overgrown, then bare. The place is a stand-in
   { ...at('rune-stone', 'rune-stone-overgrown', 11.6, 9.4, 44, 58, 50, { halfW: 12, up: 7, down: 2 }), stages: ['props/rune-stone.png'], use: 'stone', hit: { halfW: 16, up: 40, down: 14 } },
+  // the brambles on the path, about a tile apart so fanned flames jump from each to the next
+  brambles(1, 20.3, 11.85), brambles(2, 21.15, 11.25), brambles(3, 22.0, 11.75), brambles(4, 22.85, 11.15),
   plant('herb-1', 'herb-patch', 7, 10), plant('herb-2', 'herb-patch', 9.5, 14.5), plant('herb-3', 'herb-patch', 14, 9.5),
   // the pond clearing
   bush(2, 16.5, 3), rock(2, 27, 3.4), rock(3, 21.3, 7.6), stump(2, 21, 2.4),

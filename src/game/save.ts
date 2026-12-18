@@ -89,6 +89,8 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 17 to 18: lasting states (states.ts). A game saved before them holds none; the empty table is filled in as a
   // new world's.
   17: () => {},
+  // 18 to 19: props hold states too (hay and brambles, states.ts). The empty table is filled in as a new world's.
+  18: () => {},
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
