@@ -8,7 +8,7 @@ import fc from 'fast-check';
 import { UPGRADE, UPGRADES } from '../src/game/data/upgrades';
 import { describe } from '../src/dev/ascii';
 import { alive, DIRS, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
-import { type Face, areaH, areaW, canStand, exitAt, moveActor, newArea, PERSONAL_SPACE, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
+import { type Face, areaH, areaW, canStand, exitAt, HEAD_ROOM, moveActor, newArea, PERSONAL_SPACE, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS, areaOf } from '../src/game/areas';
 import { ROOM } from '../src/game/areas/tower';
@@ -415,6 +415,20 @@ check('anywhere a walker can stand is on the map, out of the water and clear of 
   assert.notEqual(terrainAtPx(town, p.x, p.y), 'water');
   assert.equal(propAt(town, p.x, p.y), null);
 });
+
+check('standing looks only at the props near a point, and says the same as checking every solid prop of the area',
+  fc.tuple(fc.constantFrom(...Object.values(AREAS)), fc.nat(), fc.double({ min: -1, max: 1, noNaN: true }), fc.double({ min: -1, max: 1, noNaN: true }),
+    fc.record({ halfW: fc.integer({ min: 1, max: 24 }), halfD: fc.integer({ min: 1, max: 16 }) })), ([a, pick, fx, fy, feet]) => {
+    // a row of points across a solid prop's blocked ground and just past its sides, where the feet may straddle two strips
+    const solids = a.props.filter(p => p.solid), p = must(solids[pick % solids.length], 'a solid prop');
+    const s = must(p.solid, 'its box');
+    const y = p.y + (fy < 0 ? fy * (s.up + feet.halfD + 2) : fy * (s.down + feet.halfD + 2)), reach = s.halfW + feet.halfW + 2;
+    for (let x = p.x - reach + fx; x <= p.x + reach; x++) {
+      const plain = !(x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) && terrainAtPx(a, x, y) !== 'water' &&
+        a.props.every(q => !q.solid || !(Math.abs(x - q.x) < q.solid.halfW + feet.halfW && y + feet.halfD > q.y - q.solid.up && y - feet.halfD < q.y + q.solid.down));
+      assert.equal(canStand(a, x, y, feet), plain, `${a.id} at (${x}, ${y}) by ${p.id}`);
+    }
+  });
 
 check('a spell lands on a prop wherever its ground is blocked, and a hit box never blocks walking',
   fc.record({ x: fc.double({ min: 0, max: areaW(town), noNaN: true }), y: fc.double({ min: 0, max: areaH(town), noNaN: true }) }), p => {

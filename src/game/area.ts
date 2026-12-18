@@ -193,6 +193,29 @@ export const feetMeet = (x: number, y: number, feet: Feet, o: Actor, space = 0):
   Math.abs(x - o.x) < feet.halfW + o.feet.halfW + space * PERSONAL_SPACE.halfW &&
   Math.abs(y - o.y) < feet.halfD + o.feet.halfD + space * PERSONAL_SPACE.halfD;
 
+/** The width of a column in solidColumns. */
+const COLUMN = 64;
+const NONE: readonly Prop[] = [];
+/** Each prop list's solid props, sorted into COLUMN-wide strips of the map, and the list's length when they were. */
+const columnsOf = new WeakMap<readonly Prop[], { length: number; columns: Prop[][] }>();
+/**
+ * The solid props of a prop list, by the COLUMN-wide strips of the map their blocked ground reaches into, so
+ * canStand looks only at the props near a point and not at every prop of the area (the forest has over a hundred).
+ * Kept per list: areas are fixed data, and a list that grows (a test adding a prop) is sorted again.
+ */
+function solidColumns(props: readonly Prop[]): ReadonlyArray<readonly Prop[] | undefined> {
+  const kept = columnsOf.get(props);
+  if (kept && kept.length === props.length) return kept.columns;
+  const columns: Prop[][] = [];
+  for (const p of props) {
+    if (!p.solid) continue;
+    const last = Math.floor((p.x + p.solid.halfW) / COLUMN);
+    for (let c = Math.max(0, Math.floor((p.x - p.solid.halfW) / COLUMN)); c <= last; c++) (columns[c] ??= []).push(p);
+  }
+  columnsOf.set(props, { length: props.length, columns });
+  return columns;
+}
+
 /**
  * Can feet be centred at (x, y)? Blocked by the map edge, water, solid props, and the living actors in
  * `others` (pass the actors of the area; `self` is skipped).
@@ -200,10 +223,13 @@ export const feetMeet = (x: number, y: number, feet: Feet, o: Actor, space = 0):
 export function canStand(a: Area, x: number, y: number, feet: Feet, others: readonly Actor[] = [], self?: Actor): boolean {
   if (x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) return false;
   if (terrainAtPx(a, x, y) === 'water') return false;
-  for (const p of a.props) {
-    const s = p.solid;
-    if (!s) continue;
-    if (Math.abs(x - p.x) < s.halfW + feet.halfW && y + feet.halfD > p.y - s.up && y - feet.halfD < p.y + s.down) return false;
+  const columns = solidColumns(a.props), last = Math.floor((x + feet.halfW) / COLUMN);
+  for (let c = Math.floor((x - feet.halfW) / COLUMN); c <= last; c++) {
+    for (const p of columns[c] ?? NONE) {
+      const s = p.solid;
+      if (!s) continue;
+      if (Math.abs(x - p.x) < s.halfW + feet.halfW && y + feet.halfD > p.y - s.up && y - feet.halfD < p.y + s.down) return false;
+    }
   }
   for (const o of others) {
     if (o === self || !alive(o)) continue;
