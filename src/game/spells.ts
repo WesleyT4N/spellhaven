@@ -1,8 +1,8 @@
 // Casting: what a spell does when it goes off. Stream A (runes and spells) owns this file. Which spell is cast
 // is decided in runes.ts (the combination of runes pressed); this file holds the spell state in the World and
 // lands what the spell row says through effects.ts, the same as everything else that affects the world.
-import { alive, gapTo, vecOf, type Actor } from './actors';
-import { actorAt, hitBox, offMap, shotPropAt, TILE } from './area';
+import { alive, gapTo, isPillar, newActor, PILLAR_ROW, pillarSpell, vecOf, type Actor } from './actors';
+import { actorAt, canStand, hitBox, offMap, shotPropAt, TILE } from './area';
 import { STEP_HZ } from './clock';
 import { spellRow, type ShapeId, type SpellRow } from './data/spells';
 import { landEffect, type Source, type Target } from './effects';
@@ -10,7 +10,7 @@ import { eventsOf, type GameEvent } from './events';
 import { lockTarget } from './mage';
 import { noteCast } from './runes';
 import type { World } from './world';
-import { actorsHere, areaHere, findActor } from './here';
+import { actorsHere, areaHere, findActor, stateHere } from './here';
 
 /** A spell in flight. (x, y) is the spot on the ground under it. */
 export interface Shot {
@@ -49,6 +49,15 @@ export { readRunes } from './runes';
 export const STAFF_H = 18;
 /** How close to an actor's hurt box (see `hurtBox`) a shot must pass to land on it, in pixels. */
 export const SHOT_PAD = 3;
+
+/** How long a wall stands, in steps (4 s). Placeholder. */
+export const WALL_STEPS = 4 * STEP_HZ;
+/** A wall's pillars: how far apart they stand along its line, their feet, and the HP a monster must knock off one to break it. Placeholders. */
+export const PILLAR_GAP = 10;
+export const PILLAR_FEET = { halfW: 6, halfD: 5 } as const;
+export const PILLAR_HP = 24;
+/** How far either side of its line a rising wall lands on things, in pixels. */
+export const WALL_REACH = 8;
 
 /** A shot bends toward a foe that is at most this far off the way the caster faces, in radians (30 degrees: just past half of the 45 between two facings, so no foe in range sits between two aims). */
 export const AIM_CONE = Math.PI / 6;
@@ -103,6 +112,7 @@ export function stepSpells(world: World, events: GameEvent[]): void {
     }
   }
   stepShots(world, events);
+  stepWalls(world, events);
 }
 
 /** A spell goes off from an actor, the way they face (a shot leans toward a foe near that line, see `aimShot`). */
@@ -113,7 +123,8 @@ export function castSpell(world: World, events: GameEvent[], caster: Actor, row:
   const shape = row.shape;
   // where a spray or a ring comes down, for whatever reads the ground under a spell (the garden)
   const at = shape.kind === 'spray' ? { x: caster.x + v.x * shape.dist, y: caster.y + v.y * shape.dist, radius: shape.radius }
-    : shape.kind === 'ring' ? { x: caster.x, y: caster.y, radius: shape.radius } : undefined;
+    : shape.kind === 'ring' ? { x: caster.x, y: caster.y, radius: shape.radius }
+    : shape.kind === 'wall' ? { x: caster.x + v.x * shape.dist, y: caster.y + v.y * shape.dist, radius: shape.len / 2 } : undefined;
   events.push({ type: 'spell-cast', actor: caster.id, spell: row.id, x: caster.x, y: caster.y, dir: caster.dir, ...(at ? { at } : {}) });
   const land = (target: Target, x: number, y: number): void => { for (const fx of row.effects) landEffect(world, events, fx, source, target, x, y); };
   if (shape.kind === 'bolt') {
@@ -124,10 +135,60 @@ export function castSpell(world: World, events: GameEvent[], caster: Actor, row:
     for (const a of actorsHere(world)) if (a !== caster && alive(a) && gapTo(a, cx, cy) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
     for (const p of areaHere(world).props) if (Math.hypot(p.x - cx, p.y - cy) <= shape.radius + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
     land({ kind: 'tile', tx: Math.floor(cx / TILE), ty: Math.floor(cy / TILE) }, cx, cy);
+  } else if (shape.kind === 'wall') {
+    raiseWall(world, events, caster, row, v, shape.dist, shape.len, land);
   } else {
     for (const a of actorsHere(world)) if (alive(a) && gapTo(a, caster.x, caster.y) <= shape.radius) land({ kind: 'actor', id: a.id }, a.x, a.y);
     // and on the props inside the circle, as a spray does, so a wide spell reaches a whole field of plots
     for (const p of areaHere(world).props) if (Math.hypot(p.x - caster.x, p.y - caster.y) <= shape.radius + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
+  }
+}
+
+/**
+ * A wall rises across the aim `v`, centred `dist` in front of the caster and `len` long. It lands its effects once on
+ * every actor and prop along that line (and the tiles under it), as a spray does on its patch, so a wind wall shoves
+ * monsters off it first. Then a pillar stands every PILLAR_GAP pixels along the line, where nothing else stands: an
+ * obstacle on the caster's side, which blocks walkers like any other and which a monster in the way strikes down.
+ * Shots of the caster's side fly over it, as over the mage's barriers. `stepWalls` takes it down after WALL_STEPS.
+ */
+function raiseWall(world: World, events: GameEvent[], caster: Actor, row: SpellRow, v: { x: number; y: number }, dist: number, len: number, land: (t: Target, x: number, y: number) => void): void {
+  const cx = caster.x + v.x * dist, cy = caster.y + v.y * dist, ux = -v.y, uy = v.x, half = len / 2;
+  /** How far a point is from the wall's line (a segment), in pixels. */
+  const off = (x: number, y: number): number => {
+    const along = Math.max(-half, Math.min(half, (x - cx) * ux + (y - cy) * uy));
+    return Math.hypot(x - (cx + ux * along), y - (cy + uy * along));
+  };
+  const n = Math.max(2, Math.round(len / PILLAR_GAP) + 1), spots: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < n; i++) { const along = -half + len * i / (n - 1); spots.push({ x: cx + ux * along, y: cy + uy * along }); }
+  for (const a of actorsHere(world)) if (a !== caster && alive(a) && !isPillar(a) && off(a.x, a.y) <= WALL_REACH + Math.max(a.feet.halfW, a.feet.halfD)) land({ kind: 'actor', id: a.id }, a.x, a.y);
+  for (const p of areaHere(world).props) if (off(p.x, p.y) <= WALL_REACH + (hitBox(p)?.halfW ?? 0)) land({ kind: 'prop', id: p.id }, p.x, p.y);
+  const tiles = new Set<string>();
+  for (const s of spots) {
+    const tx = Math.floor(s.x / TILE), ty = Math.floor(s.y / TILE), key = `${tx},${ty}`;
+    if (!tiles.has(key)) { tiles.add(key); land({ kind: 'tile', tx, ty }, s.x, s.y); }
+  }
+  // the pillars, where there is room for one now that the effects have landed (a shove may have made some)
+  const area = areaHere(world), here = stateHere(world), raised: Array<{ id: string; x: number; y: number }> = [];
+  spots.forEach((s, i) => {
+    if (!canStand(area, s.x, s.y, PILLAR_FEET, actorsHere(world))) return;
+    const id = `wall-${world.step}-${caster.id}-${i}`;
+    here.actors.push(newActor({ id, kind: 'obstacle', team: caster.team, row: PILLAR_ROW + row.id, x: s.x, y: s.y, maxHp: PILLAR_HP, feet: { ...PILLAR_FEET }, state: 'standing' }));
+    raised.push({ id, x: s.x, y: s.y });
+  });
+  events.push({ type: 'wall-raised', spell: row.id, pillars: raised });
+}
+
+/** Walls stand WALL_STEPS, in whichever area they were raised, then each pillar comes down (and goes at the end of the step). */
+function stepWalls(world: World, events: GameEvent[]): void {
+  for (const st of Object.values(world.areas)) {
+    for (const a of st.actors) {
+      if (!isPillar(a) || !alive(a)) continue;
+      if (++a.t < WALL_STEPS) continue;
+      a.hp = 0;
+      events.push({ type: 'wall-fell', id: a.id, spell: pillarSpell(a), x: a.x, y: a.y });
+    }
+    // the sweep at the end of the step takes the fallen ones out of the mage's own area; this takes them out of the rest
+    if (st !== stateHere(world) && st.actors.some(a => isPillar(a) && !alive(a))) st.actors = st.actors.filter(a => !isPillar(a) || alive(a));
   }
 }
 

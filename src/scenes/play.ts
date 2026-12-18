@@ -4,7 +4,7 @@
 import { sprite, view, H, type Ctx } from '../engine/gfx';
 import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
-import { newActor, vecOf, type Actor } from '../game/actors';
+import { isPillar, newActor, vecOf, type Actor } from '../game/actors';
 import { areaH, areaW, type Area, type Prop } from '../game/area';
 import { ripe } from '../game/bag';
 import { IDLE, type Act, type Intent } from '../game/intent';
@@ -410,7 +410,8 @@ export class PlayScene implements Scene {
 
   /**
    * Hold the steady toon effects for another step (particleFx.ts): what burns, smokes or drips on the props here
-   * (propFx.ts, a floating piece where it floats), a brew on the bench, frost on slowed monsters, globs in flight.
+   * (propFx.ts, a floating piece where it floats), a brew on the bench, frost on slowed monsters, globs in flight,
+   * the pillars of a wall spell.
    * Held from the step, not the draw, so they run the same when steps go by undrawn (the dev tools' scripts).
    */
   private holdSteady(): void {
@@ -420,6 +421,7 @@ export class PlayScene implements Scene {
     brewFx(this.particles, world, props);
     slowedFx(this.particles, world);
     spitFx(this.particles, world);
+    this.particles.pillars(world);
   }
 
   /** The props of the area he is in, with the piece of furniture he is floating over the square of floor it would be set down on. */
@@ -485,6 +487,7 @@ export class PlayScene implements Scene {
         if (t.row === 'lantern-shade') v.light(t.x, t.y, 22, 90, 0.75, 0.5, 1.1);
       }
       else if (isDefenseActor(t)) { if (!barrierHd(v, t, this.feel.still(t.id))) v.drawn(box(t, 160), t.y, g => this.feel.actor(g, t, q => drawDefenseActor(q, t)), { shadow: true }); }
+      else if (isPillar(t)) continue; // a wall spell's pillar is all toon particles (particleFx.ts, `pillars`)
       else if (t.kind === 'obstacle') v.drawn(box(t, 192), t.y, g => this.feel.actor(g, t, q => drawObstacle(q, t)), { shadow: g => drawObstacleBody(g, t) });
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }

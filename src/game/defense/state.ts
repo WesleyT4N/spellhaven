@@ -1,6 +1,6 @@
 // The defense night's state and the questions the rest of the game asks about it: its numbers (DEFENSE), what is
 // saved (DefenseState), and readers such as nightAhead and innHealth. Nothing here changes the World.
-import type { Actor, Feet } from '../actors';
+import { isPillar, type Actor, type Feet } from '../actors';
 import { areaOf } from '../areas';
 import { DOORS } from '../areas/town';
 import { STEP_HZ } from '../clock';
@@ -133,8 +133,8 @@ export function innHealth(world: World): { hp: number; max: number } | null {
   const n = world.defense.night;
   return n ? { hp: n.innHp, max: DEFENSE.innHp } : null;
 }
-/** A raised barrier or the inn's door: the things the night puts on the map as actors. */
-export const isDefenseActor = (a: Actor): boolean => a.kind === 'obstacle' && a.team === 'town';
+/** A raised barrier or the inn's door: the things the night puts on the map as actors (not a wall spell's pillars). */
+export const isDefenseActor = (a: Actor): boolean => a.kind === 'obstacle' && a.team === 'town' && !isPillar(a);
 export const isNightMonster = (a: Actor): boolean => a.kind === 'monster' && a.id.startsWith('night:');
 
 export const town = () => areaOf(TOWN);

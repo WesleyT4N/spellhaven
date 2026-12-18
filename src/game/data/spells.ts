@@ -15,7 +15,7 @@ import { line } from '../script';
 export const MAX_RUNES = 2;
 
 /** The shapes a spell can take. */
-export const SHAPE_IDS = ['bolt', 'spray', 'ring'] as const;
+export const SHAPE_IDS = ['bolt', 'spray', 'ring', 'wall'] as const;
 export type ShapeId = typeof SHAPE_IDS[number];
 export const isShapeId = (s: string): s is ShapeId => SHAPE_IDS.some(id => id === s);
 
@@ -26,7 +26,12 @@ export type Shape =
   /** Lands on everything inside a circle `dist` in front of the caster, and on the tile at its centre. */
   | { kind: 'spray'; dist: number; radius: number }
   /** Lands on the caster and every actor and prop within `radius` of them. */
-  | { kind: 'ring'; radius: number };
+  | { kind: 'ring'; radius: number }
+  /**
+   * Rises as a line `len` long across the caster's aim, `dist` in front of them: it lands on everything along that
+   * line, then stands for WALL_STEPS as a row of pillars that block walkers (spells.ts, `raiseWall`).
+   */
+  | { kind: 'wall'; dist: number; len: number };
 
 /** How many runes a spell has, for its reach: one, the same one twice, or two different ones. */
 export type Size = 'one' | 'twice' | 'two';
@@ -45,7 +50,7 @@ export interface ShapeRow {
   reach: Record<Size, Shape>;
 }
 
-/** The shapes. Wall comes later (see the design doc, Spellhaven: Spell crafting). Placeholder numbers. */
+/** The shapes. Placeholder numbers (see the design doc, Spellhaven: Spell crafting). */
 export const SHAPES: readonly ShapeRow[] = [
   {
     id: 'bolt', name: 'Bolt', mana: 1, cast: 1, power: 1,
@@ -61,6 +66,11 @@ export const SHAPES: readonly ShapeRow[] = [
     id: 'ring', name: 'Ring', mana: 1.5, cast: 7 / 6, power: 0.6,
     about: 'Spreads out all around you.',
     reach: { one: { kind: 'ring', radius: 40 }, twice: { kind: 'ring', radius: 52 }, two: { kind: 'ring', radius: 48 } },
+  },
+  {
+    id: 'wall', name: 'Wall', mana: 1.8, cast: 4 / 3, power: 0.6,
+    about: 'Rises in a line in front of you and stands a few seconds, blocking whatever walks.',
+    reach: { one: { kind: 'wall', dist: 26, len: 40 }, twice: { kind: 'wall', dist: 28, len: 64 }, two: { kind: 'wall', dist: 26, len: 52 } },
   },
 ];
 

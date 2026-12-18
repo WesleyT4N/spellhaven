@@ -78,6 +78,13 @@ export function newActor(a: Pick<Actor, 'id' | 'kind' | 'team' | 'x' | 'y' | 'ma
 
 export const alive = (a: Actor): boolean => a.hp > 0;
 
+/** The row of a wall spell's pillar starts with this, then the spell's id (spells.ts, `raiseWall`). */
+export const PILLAR_ROW = 'spell-wall:';
+/** Is this actor a pillar of a wall spell? Its row tells the scene which spell's look to give it. */
+export const isPillar = (a: Actor): boolean => a.kind === 'obstacle' && a.row.startsWith(PILLAR_ROW);
+/** The spell a pillar was raised by. */
+export const pillarSpell = (a: Actor): string => a.row.slice(PILLAR_ROW.length);
+
 /** Take HP off an actor. Returns how much was actually lost (never below zero HP). */
 export function hurt(a: Actor, amount: number): number {
   const lost = Math.max(0, Math.min(a.hp, amount));

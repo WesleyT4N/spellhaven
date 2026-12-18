@@ -58,6 +58,8 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'dodge-start': out.add('dodge'); break;
       case 'spell-cast': out.add(CAST_SOUND[tagOf(e.spell) ?? 'wind']); break;
       case 'shot-burst': out.add(tagOf(e.spell) === 'fire' ? 'impact-fire' : 'hit'); break;
+      case 'wall-raised': if (e.pillars.length) out.add('wall-rise'); break;
+      case 'wall-fell': out.add('wall-fall'); break;
       case 'actor-hurt': out.add(e.actor === 'mage' ? 'mage-hurt' : 'hit'); break;
       case 'hit-blocked': out.add('shell-block'); break;
       case 'monster-strike': { const snd = STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }

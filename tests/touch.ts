@@ -25,7 +25,8 @@ for (const f of FLICKS) {
 assert.equal(flickShape(0, -24), 'bolt');
 assert.equal(flickShape(-24, 0), 'spray');
 assert.equal(flickShape(-17, -17), 'ring');
-for (const deg of [0, 45, 225, 270, 315]) assert.equal(flickShape(...way(deg)), null, `a flick at ${deg} degrees casts nothing`);
+assert.equal(flickShape(17, -17), 'wall');
+for (const deg of [0, 225, 270, 315]) assert.equal(flickShape(...way(deg)), null, `a flick at ${deg} degrees casts nothing`);
 for (const b of touchButtons()) assert.equal(isRuneButton(b.id), b.id.startsWith('rune'), `${b.id} is a rune button or not`);
 
 for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {

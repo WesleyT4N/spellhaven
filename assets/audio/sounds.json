@@ -5,6 +5,8 @@
   "spell-earth": { "file": "audio/sfx/spell-earth.mp3", "volume": 0.8 },
   "spell-wind": { "file": "audio/sfx/spell-wind.mp3", "volume": 0.8 },
   "spell-heal": { "file": "audio/sfx/spell-heal.mp3", "volume": 0.7 },
+  "wall-rise": { "file": "audio/sfx/wall-rise.mp3", "volume": 0.7 },
+  "wall-fall": { "file": "audio/sfx/wall-fall.mp3", "volume": 0.55 },
   "impact-fire": { "file": "audio/sfx/impact-fire.mp3", "volume": 0.8 },
   "hit": { "file": "audio/sfx/hit.mp3", "volume": 0.7 },
   "monster-die": { "file": "audio/sfx/monster-die.mp3", "volume": 0.8 },

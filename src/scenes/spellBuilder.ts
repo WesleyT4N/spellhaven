@@ -1,11 +1,12 @@
 // The effect builder: a spell's particles put together from its parts (Wes's pick: "build every effect from
 // parts"). Each element has its own particles and its own physics (fire rises and flickers, water falls and
 // splashes, earth arcs and bounces, wind swirls), each shape lays them out its own way (a bolt rides its shot and
-// bursts where it lands, a spray fans out in front, a ring spreads all round), and two different elements add a
+// bursts where it lands, a spray fans out in front, a ring spreads all round, a wall rises in a row of pillars that
+// stand while it does), and two different elements add a
 // blend where they meet (steam, magma, a fiery wind, mending, mist, sand). The named spells keep their hand-made
 // recipes from spellRecipes.ts; every other spell is built here, once, and kept. Numbers are Claude's picks.
 import { findSpell, sizeOf, type Shape, type SpellRow } from '../game/data/spells';
-import type { Emitter } from './particles';
+import { HELD, type Emitter } from './particles';
 import { RECIPES, fireHit, fireTrail, type Recipe } from './spellRecipes';
 
 const E = [1, 0, 0] as const;
@@ -114,6 +115,83 @@ const RING: Record<Element, (p: Part) => Emitter[]> = {
   ],
 };
 
+/**
+ * An element as a wall: what rises along its line as it is raised (`len` is the line's length; the box shape is laid
+ * across the aim), and what each of its pillars looks like while it stands (held at the pillar's foot), then as it
+ * comes down. Fire is a column of flame, water a column of falling water, earth a stack of stones, wind a whirl.
+ */
+interface WallLook { rise: (p: Part, len: number) => Emitter[]; stand: (p: Part) => Emitter[]; fall: (p: Part) => Emitter[] }
+const WALL: Record<Element, WallLook> = {
+  fire: {
+    rise: (p, len) => [
+      { at: 'target', n: count(40, p), kind: 'ember', shape: { box: [2, len / 2, 0] }, up: [40, 70], spread: 6, drag: 1.5, size: [4 * p.k, 1], life: [0.4, 0.6], ramp: 'fire', glow: 1.8 },
+      { at: 'target', n: 1, kind: 'light', r: [len * 0.4, len * 0.6], life: [0.6, 0.6], ramp: 'fire', rampFrom: 2, rampTo: 3, a: 0.5, glow: 0.5, fade: 'inout' },
+    ],
+    stand: p => [
+      { at: 'hit', rate: count(22, p), dur: HELD, kind: 'flame', shape: { box: [2.5, 2.5, 0] }, up: [18, 28], spread: 2, size: [8 * p.k, 2], sj: 0.25, life: [0.45, 0.65], ramp: 'fire', rampFrom: 1, rampTo: 1, glow: 1.6 },
+      { at: 'hit', rate: count(4, p), dur: HELD, kind: 'spark', shape: { disc: 3 }, off: [0, 0, 10], up: [30, 50], spread: 10, size: [2, 1], life: [0.4, 0.6], ramp: 'fire', glow: 2.2 },
+    ],
+    fall: p => [
+      { at: 'hit', n: count(6, p), kind: 'puff', shape: { disc: 3 }, off: [0, 0, 4], up: [15, 25], size: [3, 8], life: [0.6, 0.9], ramp: 'smoke', a: 0.8 },
+      { at: 'hit', n: count(6, p), kind: 'spark', shape: { disc: 3 }, up: [20, 40], spread: 20, grav: 60, size: [1.5, 1], life: [0.3, 0.5], ramp: 'fire', glow: 2 },
+    ],
+  },
+  water: {
+    rise: (p, len) => [
+      { at: 'target', n: count(50, p), kind: 'drop', shape: { box: [2, len / 2, 0] }, up: [70, 110], spread: 8, grav: 300, size: [2, 2], life: [2, 2], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.6, stretch: 1.4, floor: 'splash' },
+      { at: 'target', n: 1, kind: 'disc', r: [4, len * 0.5], grow: 0.4, life: [1.6, 1.6], ramp: 'water', rampFrom: 1, rampTo: 2, a: 0.7, fade: 'out' },
+    ],
+    // a fountain that falls back on itself: drops thrown up the middle, falling all round it
+    stand: p => [
+      { at: 'hit', rate: count(30, p), dur: HELD, kind: 'drop', shape: { disc: 1.5 }, up: [80, 95], spread: 7, grav: 300, size: [2, 2], life: [2, 2], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.6, stretch: 1.4, floor: 'splash' },
+      { at: 'hit', n: 1, follow: true, kind: 'disc', r: [5, 7], life: [1e6, 1e6], ramp: 'water', rampFrom: 1, rampTo: 2, a: 0.6, fade: 'none' },
+    ],
+    fall: p => [
+      { at: 'hit', n: count(14, p), kind: 'drop', shape: { sphere: 3 }, off: [0, 0, 12], spread: 40, grav: 300, size: [2, 2], life: [2, 2], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.6, stretch: 1.4, floor: 'splash' },
+    ],
+  },
+  earth: {
+    rise: (p, len) => [
+      { at: 'target', n: count(30, p), kind: 'rock', shape: { box: [3, len / 2, 0] }, up: [40, 70], grav: 320, size: [2.5 * p.k, 2], life: [0.7, 1], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [3, 8] },
+      { at: 'target', t: 0.05, n: count(14, p), kind: 'puff', shape: { box: [4, len / 2, 0] }, up: [8, 18], drag: 1.4, size: [4, 9], life: [0.6, 0.9], ramp: 'sand', a: 0.8 },
+    ],
+    // three stones stacked, still while the wall stands (they stay on the pillar and go with it), and grit trickling off them
+    stand: p => [
+      { at: 'hit', n: 1, follow: true, kind: 'rock', off: [0, 0, 4], size: [10 * p.k, 10 * p.k], sj: 0, life: [1e6, 1e6], ramp: 'earth', rampFrom: 2, rampTo: 2, fade: 'none' },
+      { at: 'hit', n: 1, follow: true, kind: 'rock', off: [0, 0, 12], size: [8 * p.k, 8 * p.k], sj: 0, life: [1e6, 1e6], ramp: 'earth', rampFrom: 1, rampTo: 1, fade: 'none' },
+      { at: 'hit', n: 1, follow: true, kind: 'rock', off: [0, 0, 19], size: [6 * p.k, 6 * p.k], sj: 0, life: [1e6, 1e6], ramp: 'earth', rampFrom: 1, rampTo: 1, fade: 'none' },
+      { at: 'hit', rate: count(3, p), dur: HELD, kind: 'grain', shape: { disc: 4 }, off: [0, 0, 18], grav: 160, size: [1.5, 1.5], life: [0.4, 0.6], ramp: 'sand' },
+    ],
+    fall: p => [
+      { at: 'hit', n: count(10, p), kind: 'rock', shape: { sphere: 4 }, off: [0, 0, 10], spread: 40, up: [20, 50], grav: 320, size: [3 * p.k, 2], life: [0.8, 1.1], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [3, 8] },
+      { at: 'hit', n: count(6, p), kind: 'puff', shape: { disc: 4 }, up: [6, 14], drag: 1.4, size: [4, 9], life: [0.6, 0.9], ramp: 'sand', a: 0.8 },
+    ],
+  },
+  wind: {
+    rise: (p, len) => [
+      { at: 'target', n: count(16, p), kind: 'streak', shape: { box: [3, len / 2, 0] }, swirl: [6, 9], up: [40, 60], drag: 0.8, size: [0, 0], life: [0.5, 0.7], ramp: 'wind', trail: 12, width: [1.4, 2], a: 0.9 },
+      { at: 'target', n: count(10, p), kind: 'leaf', shape: { box: [3, len / 2, 0] }, swirl: [3, 5], up: [30, 50], drag: 1.2, grav: 40, size: [2.5, 2], life: [0.8, 1.1], ramp: 'leaf', spin: [6, 12] },
+    ],
+    // a little whirlwind: streaks winding up round the pillar, carrying leaves
+    stand: p => [
+      { at: 'hit', rate: count(10, p), dur: HELD, kind: 'streak', shape: { ring: 5 }, swirl: [8, 11], up: [22, 32], size: [0, 0], life: [0.6, 0.8], ramp: 'wind', trail: 10, width: [1.2, 1.8], a: 0.85 },
+      { at: 'hit', rate: count(3, p), dur: HELD, kind: 'leaf', shape: { ring: 4 }, swirl: [6, 8], up: [16, 26], size: [2.5, 2], life: [0.8, 1.1], ramp: 'leaf', spin: [6, 12] },
+    ],
+    fall: p => [
+      { at: 'hit', n: count(6, p), kind: 'puff', shape: { ring: 4 }, radial: [30, 50], drag: 3, size: [4, 8], life: [0.5, 0.7], ramp: 'cloud', rampFrom: 1, a: 0.75 },
+      { at: 'hit', n: count(5, p), kind: 'leaf', shape: { sphere: 3 }, off: [0, 0, 12], radial: [20, 40], grav: 50, drag: 1.6, size: [2.5, 2], life: [0.8, 1.1], ramp: 'leaf', spin: [6, 12] },
+    ],
+  },
+};
+
+/** The staff driven into the ground as a wall is raised: a ring of the element round the mage's feet. */
+const WALL_STAMP: Record<Element, Emitter> = {
+  fire: { at: 'feet', n: 1, kind: 'ring', r: [3, 14], thick: [2, 0.5], life: [0.3, 0.3], ramp: 'fire', rampFrom: 1, rampTo: 2, glow: 1 },
+  water: { at: 'feet', n: 1, kind: 'ring', r: [3, 14], thick: [2, 0.5], life: [0.35, 0.35], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.8 },
+  earth: { at: 'feet', n: 1, kind: 'ring', r: [3, 14], thick: [2.5, 0.5], life: [0.35, 0.35], ramp: 'earth', rampFrom: 1, rampTo: 1, glow: 0.3 },
+  wind: { at: 'feet', n: 1, kind: 'ring', r: [3, 16], thick: [1.5, 0.5], life: [0.3, 0.3], ramp: 'wind', rampFrom: 1, glow: 0.4 },
+};
+
 /** What two different elements make where they meet: one emitter laid where the spell lands. */
 type Pair = 'fire+water' | 'earth+fire' | 'fire+wind' | 'earth+water' | 'water+wind' | 'earth+wind';
 const BLEND: Record<Pair, Omit<Emitter, 'at'>> = {
@@ -127,28 +205,46 @@ const BLEND: Record<Pair, Omit<Emitter, 'at'>> = {
 const isPair = (key: string): key is Pair => key in BLEND;
 
 /** How far a shape reaches: a bolt's range, a spray's or a ring's radius. */
-const reachOf = (shape: Shape): number => shape.kind === 'bolt' ? shape.range : shape.radius;
+const reachOf = (shape: Shape): number => shape.kind === 'bolt' ? shape.range : shape.kind === 'wall' ? shape.len / 2 : shape.radius;
+
+/** A spell's elements, each with how it looks in it: the same element twice is one bigger, fuller part; two different ones share the space. */
+function partsOf(spell: SpellRow): Array<[Element, Part]> {
+  const els = spell.runes.filter(isElement), size = sizeOf(spell.runes), reach = reachOf(spell.shape);
+  return size === 'twice' && els[0] ? [[els[0], { k: 1.4, c: 1.5, reach }]]
+    : els.map(el => [el, { k: size === 'two' ? 0.8 : 1, c: size === 'two' ? 0.6 : 1, reach }]);
+}
 
 /** Build a spell's effect from its parts. */
 export function buildRecipe(spell: SpellRow): Recipe {
-  const els = spell.runes.filter(isElement), size = sizeOf(spell.runes);
-  // the same element twice is one bigger, fuller part; two different ones share the space
-  const parts: Array<[Element, Part]> = size === 'twice' && els[0] ? [[els[0], { k: 1.4, c: 1.5, reach: reachOf(spell.shape) }]]
-    : els.map(el => [el, { k: size === 'two' ? 0.8 : 1, c: size === 'two' ? 0.6 : 1, reach: reachOf(spell.shape) }]);
-  const fx: Emitter[] = [], hit: Emitter[] = [];
-  for (const [el, p] of parts) {
-    if (spell.shape.kind === 'bolt') { const r = BOLT[el](p); fx.push(...r.fx); hit.push(...r.hit); }
-    else if (spell.shape.kind === 'spray') fx.push(...SPRAY[el](p));
+  const shape = spell.shape, fx: Emitter[] = [], hit: Emitter[] = [];
+  for (const [el, p] of partsOf(spell)) {
+    if (shape.kind === 'bolt') { const r = BOLT[el](p); fx.push(...r.fx); hit.push(...r.hit); }
+    else if (shape.kind === 'spray') fx.push(...SPRAY[el](p));
+    else if (shape.kind === 'wall') fx.push(WALL_STAMP[el], ...WALL[el].rise(p, shape.len));
     else fx.push(...RING[el](p));
   }
-  const pair = [...new Set(els)].sort().join('+');
+  const pair = [...new Set(spell.runes.filter(isElement))].sort().join('+');
   if (isPair(pair)) {
     const blend = BLEND[pair];
-    if (spell.shape.kind === 'bolt') hit.push({ ...blend, at: 'hit', t: 0.05 });
-    else if (spell.shape.kind === 'spray') fx.push({ ...blend, at: 'target', t: 0.15 });
+    if (shape.kind === 'bolt') hit.push({ ...blend, at: 'hit', t: 0.05 });
+    else if (shape.kind === 'spray' || shape.kind === 'wall') fx.push({ ...blend, at: 'target', t: 0.15 });
     else fx.push({ ...blend, at: 'feet', t: 0.1 });
   }
   return { fx, hit };
+}
+
+/** How a standing pillar of a wall spell looks, and how it comes down, built from the spell's parts and kept. */
+export interface PillarLook { stand: Emitter[]; fall: Emitter[] }
+const pillars = new Map<string, PillarLook>();
+export function pillarLook(id: string): PillarLook | undefined {
+  const have = pillars.get(id);
+  if (have) return have;
+  const spell = findSpell(id);
+  if (!spell || spell.shape.kind !== 'wall') return undefined;
+  const look: PillarLook = { stand: [], fall: [] };
+  for (const [el, p] of partsOf(spell)) { look.stand.push(...WALL[el].stand(p)); look.fall.push(...WALL[el].fall(p)); }
+  pillars.set(id, look);
+  return look;
 }
 
 const built = new Map<string, Recipe>();

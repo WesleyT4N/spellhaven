@@ -4,17 +4,19 @@
 //   spell-cast  the spell's own effect at his feet, his staff or the middle of a spray, turned the way he faces
 //   a new shot  its trail, which stays on the shot while it flies
 //   shot-burst  where it landed
+//   wall-raised its pillars, each held as it stands (`pillars`), and wall-fell as each comes down
 // and the world's (worldRecipes.ts): a `burst` plays once where something happened (a hit, a monster's last breath,
 // a defense going off), and a `hold` keeps a steady one going for as long as the scene asks for it each step (the fire
 // in a hearth, smoke off a chimney, frost on a slowed monster).
 // A light pool in a recipe becomes a real light on the stage, so a fireball lights the ground and walls it passes.
 import { DASHED, HEART, PUDDLE, RING, RUNE, STAR, TOON_KINDS, type ToonFx, type ToonKind } from '../engine/toonFx';
-import { vecOf } from '../game/actors';
+import { alive, isPillar, pillarSpell, vecOf } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
 import { look, Particles, type Anchor, type At, type Emitter, type Kind, type Particle } from './particles';
-import { recipeFor } from './spellBuilder';
+import { pillarLook, recipeFor } from './spellBuilder';
+import { stateHere } from '../game/here';
 import { CAST, SHOT_H, STAFF } from './spellRecipes';
 import { BURSTS, STEADY, type BurstName, type SteadyName } from './worldRecipes';
 
@@ -61,7 +63,18 @@ export class ParticleFx {
       } else if (e.type === 'shot-burst') {
         const recipe = recipeFor(e.spell);
         if (recipe?.hit.length) this.parts.start(recipe.hit, { hit: { kind: 'fixed', x: e.x, y: e.y, h: SHOT_H } }, 1, 0, 0);
+      } else if (e.type === 'wall-fell') {
+        const fall = pillarLook(e.spell)?.fall;
+        if (fall) this.parts.start(fall, { hit: { kind: 'fixed', x: e.x, y: e.y, h: 0 } }, 1, 0, 0);
       }
+    }
+  }
+
+  /** Hold each standing pillar of a wall spell here for another step: its look is built from the spell's parts (spellBuilder.ts). */
+  pillars(world: World): void {
+    for (const a of stateHere(world).actors) {
+      const look = isPillar(a) && alive(a) ? pillarLook(pillarSpell(a)) : undefined;
+      if (look) this.parts.hold(`pillar:${a.id}`, look.stand, { x: a.x, y: a.y, h: 0 });
     }
   }
 

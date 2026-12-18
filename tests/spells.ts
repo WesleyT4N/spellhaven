@@ -7,7 +7,10 @@ import { landEffect } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { EFFECTS, fxFrame, fxSteps, spawnFx, stepFx, type Fx } from '../src/game/fx';
 import { everySpell, findSpell, SHAPE_IDS, SHAPES, SPELLS, spellFor, spellRow, type ShapeId, type SpellRow } from '../src/game/data/spells';
-import { castSpell } from '../src/game/spells';
+import { castSpell, PILLAR_FEET, WALL_STEPS } from '../src/game/spells';
+import { isPillar } from '../src/game/actors';
+import { canStand } from '../src/game/area';
+import { isDefenseActor } from '../src/game/defense';
 import { newWorld } from '../src/game/world';
 import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
@@ -139,13 +142,14 @@ for (const s of everySpell()) {
   assert.equal(spellRow(s.id), s, `${s.id} is found by its id, as the same row`);
   assert.ok(s.mana > 0 && s.castSteps > 0 && s.name && s.about && s.hint, `${s.id}: a cost, a cast time and its lines`);
   if (s.shape.kind === 'bolt') assert.ok(s.shape.speed > 0 && s.shape.range > 0, `${s.id}: a bolt flies`);
+  else if (s.shape.kind === 'wall') assert.ok(s.shape.len > 0 && s.shape.dist > 0, `${s.id}: a wall rises`);
   else assert.ok(s.shape.radius > 0, `${s.id}: covers something`);
   const named = must(spellFor(s.runes), 'its named spell');
   assert.deepEqual(s.effects.map(e => e.tag), named.effects.map(e => e.tag), `${s.id}: lands the same elements as ${named.id}`);
   assert.deepEqual(s.effects.map(e => [e.push, e.cut]), named.effects.map(e => [e.push, e.cut]), `${s.id}: pushes and cuts as ${named.id} does`);
 }
 for (const shape of SHAPES) for (const size of ['one', 'twice', 'two'] as const) assert.equal(shape.reach[size].kind, shape.id, `${shape.id}: its ${size} reach is its own kind`);
-for (const bad of ['steam:wall', 'steam:ring', 'steam:bolt:bolt', 'nothing', 'nothing:bolt']) assert.equal(findSpell(bad), undefined, `"${bad}" is no spell`);
+for (const bad of ['steam:arch', 'steam:ring', 'steam:bolt:bolt', 'nothing', 'nothing:bolt']) assert.equal(findSpell(bad), undefined, `"${bad}" is no spell`);
 
 // a wider shape hits each target softer and costs more: fire as a bolt, a spray and a ring
 const fireAs = (shape: ShapeId): SpellRow => must(spellFor(['fire'], shape), `fire as a ${shape}`);
@@ -165,5 +169,39 @@ castSpell(w, sev, w.mage, spellRow('steam:bolt'));
 assert.deepEqual(w.spells.shots.map(s => s.spell), ['steam:bolt']);
 const landed: GameEvent[] = play(w, 'wait 60');
 assert.deepEqual(eventsOf(landed, 'effect-landed').filter(e => e.target.kind === 'actor' && e.target.id === foe.id).map(e => e.effect.tag), ['fire', 'water']);
+
+// a wall: earth as a wall rises across his aim, in front of him, lands on what is on its line, and blocks walkers
+w = newWorld();
+w.mage.x = 5 * 32; w.mage.y = 5.5 * 32; w.mage.dir = 'east';
+play(w, 'monster bramble-imp 5.95 5.5');
+const wallImp = must(stateIn(w, 'town').actors.find(a => a.row === 'bramble-imp'), 'the imp');
+const wev: GameEvent[] = [];
+const earthWall = must(spellFor(['earth'], 'wall'), 'earth as a wall');
+assert.equal(earthWall.name, 'Earth Wall');
+castSpell(w, wev, w.mage, earthWall);
+assert.deepEqual(eventsOf(wev, 'effect-landed').filter(e => e.target.kind === 'actor').map(e => e.target.kind === 'actor' ? e.target.id : ''), [wallImp.id], 'it lands on the imp on its line');
+const raised = must(eventsOf(wev, 'wall-raised')[0], 'the wall rose');
+const pillars = stateIn(w, 'town').actors.filter(isPillar);
+assert.ok(pillars.length >= 3 && pillars.length === raised.pillars.length, 'a row of pillars stands');
+for (const p of pillars) {
+  assert.ok(Math.abs(p.x - (w.mage.x + 26)) < 1e-6, 'across his aim, in front of him');
+  assert.ok(!isDefenseActor(p), 'a pillar is no defense of the night');
+  assert.ok(!canStand(town, p.x, p.y, { halfW: 4, halfD: 3 }, [w.mage, ...stateIn(w, 'town').actors]), 'nobody can stand in a pillar');
+}
+assert.ok(!pillars.some(p => Math.abs(p.y - wallImp.y) < PILLAR_FEET.halfD + wallImp.feet.halfD && Math.abs(p.x - wallImp.x) < PILLAR_FEET.halfW + wallImp.feet.halfW), 'no pillar rises inside the imp');
+// it stands WALL_STEPS, then every pillar comes down and goes (the imp goes first: its blows would pause the world)
+wallImp.hp = 0;
+const fell: GameEvent[] = play(w, `wait ${WALL_STEPS + 1}`);
+assert.equal(eventsOf(fell, 'wall-fell').length, pillars.length);
+assert.ok(!stateIn(w, 'town').actors.some(isPillar), 'the wall is gone');
+// a wall left behind in another area still comes down on time
+w = newWorld();
+w.mage.x = 5 * 32; w.mage.y = 5.5 * 32; w.mage.dir = 'east';
+castSpell(w, [], w.mage, earthWall);
+const away = stateIn(w, 'town').actors.filter(isPillar);
+stateIn(w, 'town').actors = stateIn(w, 'town').actors.filter(a => !isPillar(a));
+stateIn(w, 'forest').actors.push(...away);
+play(w, `wait ${WALL_STEPS + 1}`);
+assert.ok(!stateIn(w, 'forest').actors.some(isPillar), 'a wall in another area is gone too');
 
 console.log('spells ok');

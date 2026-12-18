@@ -53,7 +53,7 @@ export function drawDevBoxes(c: Ctx, world: World): void {
   // shots in flight: a shot lands when this box meets a hurt box
   c.strokeStyle = 'rgba(255, 90, 210, 1)';
   for (const s of world.spells.shots) outline(c, s.x, s.y, SHOT_PAD, SHOT_PAD);
-  // the spell being cast: where a shot will leave, or the circle a spray or a ring covers
+  // the spell being cast: where a shot will leave, the circle a spray or a ring covers, or the line a wall rises on
   c.strokeStyle = 'rgba(90, 216, 255, 0.95)';
   const facing = vecOf(m.dir);
   if (m.state === 'cast' && m.casting) {
@@ -61,10 +61,12 @@ export function drawDevBoxes(c: Ctx, world: World): void {
     if (shape.kind === 'bolt') {
       const v = aimShot(world, m, shape.range);
       seg(c, m.x, m.y, m.x + v.x * shape.range, m.y + v.y * shape.range);
-    } else if (shape.kind === 'spray') {
+    } else if (shape.kind === 'spray' || shape.kind === 'wall') {
       const o = lockTarget(world), d = o ? Math.hypot(o.x - m.x, o.y - m.y) : 0;
       const v = o && d > 1e-6 ? { x: (o.x - m.x) / d, y: (o.y - m.y) / d } : facing;
-      ring(c, m.x + v.x * shape.dist, m.y + v.y * shape.dist, shape.radius);
+      const cx = m.x + v.x * shape.dist, cy = m.y + v.y * shape.dist;
+      if (shape.kind === 'spray') ring(c, cx, cy, shape.radius);
+      else seg(c, cx + v.y * shape.len / 2, cy - v.x * shape.len / 2, cx - v.y * shape.len / 2, cy + v.x * shape.len / 2);
     } else ring(c, m.x, m.y, shape.radius);
   } else {
     // not casting: the cone a shot's aim assist looks in

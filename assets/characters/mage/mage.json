@@ -15,6 +15,7 @@
   "knockout": { "sheet": "characters/mage/knockout.png", "frames": 7, "fps": 10, "note": "falling when his HP runs out: played once, then he lies on its last frame until he wakes" },
   "cast": { "sheet": "characters/mage/cast.png", "frames": 6, "fps": 10, "note": "the throw, for spells that fly (fireball, magma shot); the hand is empty: the spell's own particles show what is thrown" },
   "channel": { "sheet": "characters/mage/channel.png", "frames": 6, "fps": 10, "hold": true, "note": "staff raised, for sprays and auras; plays once and holds its last frame. The west row is the east row mirrored." },
+  "wallCast": { "sheet": "characters/mage/wall-cast.png", "frames": 6, "fps": 10, "hold": true, "note": "raising a wall: he lifts the staff and drives it into the ground, then holds it planted; plays once and holds its last frame. PixelLab custom v3 animation e5fe0c6f-220d-46f3-8bfe-3f3376e6e56f, 56px frames cut into the 64px cells from art-src/mage/wall-cast-rows.png" },
   "castWalk": { "sheet": "characters/mage/cast-walk.png", "frames": 6, "fps": 10, "note": "the slow walk forward while a cast is running" },
   "castStrafe": { "sheet": "characters/mage/cast-strafe.png", "frames": 6, "fps": 10, "note": "sidestepping or backing away while a cast is running, still facing the way the spell will go. The west row is the east row mirrored." },
   "carryIdle": {

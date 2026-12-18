@@ -23,7 +23,7 @@
 //   press <button> [steps]  the same on a touch button: cast (which is the use button while there is something to use), dodge, lock, clear, rune0 to rune3, pause, bag, grimoire, requests
 //   stick <dir> <steps>     push the touch walk stick a direction (n, ne, e ...) for some steps
 //   flick <button> <dir>    a finger down on a touch button that slides 24 game pixels a direction (n, nw, w ...) and lifts:
-//                    a rune button flicked n casts a bolt, nw a ring, w a spray
+//                    a rune button flicked n casts a bolt, nw a ring, w a spray, ne a wall
 //   live <n>         let n steps pass with the real input path running (after a touch, where `wait` would do too)
 //   debug            toggle the dev overlay (collision boxes, state, recent events)
 //   title            go to the title screen (ui and tap then work its menu; shot works; the rest need a game)

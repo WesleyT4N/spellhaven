@@ -30,6 +30,10 @@ export type GameEvent =
   /** `at` is where a spray or a ring came down and how wide (a shot has none: it lands where it bursts). */
   | { type: 'spell-cast'; actor: string; spell: string; x: number; y: number; dir: Dir; at?: { x: number; y: number; radius: number } }
   | { type: 'shot-burst'; spell: string; x: number; y: number; target: Target | null }
+  /** A wall spell rose: its pillars stand at these points (spells.ts, `raiseWall`). Some may be left out where something stood. */
+  | { type: 'wall-raised'; spell: string; pillars: Array<{ id: string; x: number; y: number }> }
+  /** A wall's pillar came down: its time ran out, or it was knocked down. */
+  | { type: 'wall-fell'; id: string; spell: string; x: number; y: number }
   // the effect pipeline
   | { type: 'effect-landed'; effect: Effect; source: string; target: Target; x: number; y: number }
   | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number; /** It struck the monster's weak element. */ weak?: boolean }
