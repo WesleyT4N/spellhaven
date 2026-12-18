@@ -155,6 +155,12 @@ function setStages(world: World, row: RequestRow, stages: PropStage[] | undefine
   }
 }
 
+/** Puts a prop in a stage straight away, as a request ending would (the dev scripts' `stage`). */
+export function setPropStage(world: World, area: string, prop: string, stage: number): void {
+  const props = stateIn(world, area).props;
+  props[prop] = { ...props[prop], [STAGE]: stage };
+}
+
 /** Another system reports something a 'deed' goal waits for (the defense stream: a ward set at a gate). */
 export function noteDeed(world: World, deed: string): void {
   if (!world.requests.deeds.includes(deed)) world.requests.deeds.push(deed);

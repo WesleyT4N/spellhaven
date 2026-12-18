@@ -157,8 +157,8 @@ function makeHook() {
     overlays: (): number => play().overlays.count,
     /** How many pickup notes are showing. */
     notes: (): number => play().notes.length,
-    /** How many effects are playing: sheets, and the spells' particles. */
-    fx: (): number => play().fx.length + play().spells.parts.list.length,
+    /** How many effects are playing: sheets, and toon particles. */
+    fx: (): number => play().fx.length + play().particles.parts.list.length,
     /** Where sound stands: whether audio is running, the music, and the last sounds asked for (engine/audio.ts). */
     audio: audioState,
     /** One step with the mute key pressed. */

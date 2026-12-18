@@ -139,13 +139,45 @@ def refire(im, heart, flame):
     return out
 
 
+def stone(p):
+    """Is this pixel the grey of stone (or the dark ink round it), not fire or the firebox?"""
+    r, g, b, a = p
+    return a >= 128 and max(r, g, b) - min(r, g, b) < 36
+
+
+def put_out(im, floor):
+    """A copy with the flame painted out, its place filled from what is round it. Flame at or below row `floor` (the
+    logs and the bed under them) stays as coals: the flame itself is drawn by the game as toon particles."""
+    out = im.copy(); px = out.load(); w, h = out.size
+    holes = {(x, y) for y in range(h) for x in range(w) if fire(px[x, y]) and y < floor}
+    coals = [(x, y) for y in range(h) for x in range(w) if fire(px[x, y]) and y >= floor]
+    while holes:
+        filled = {}
+        for x, y in holes:
+            seen = [px[x + dx, y + dy] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1))
+                    if 0 <= x + dx < w and 0 <= y + dy < h and (x + dx, y + dy) not in holes and px[x + dx, y + dy][3]]
+            if seen:
+                filled[(x, y)] = max(set(seen), key=seen.count)
+        if not filled:
+            break
+        for (x, y), c in filled.items():
+            px[x, y] = c
+        holes -= filled.keys()
+    for x, y in coals:
+        px[x, y] = (255, 176, 74, 255) if fire(im.load()[x, y]) == 2 else (242, 107, 58, 255)
+    return out
+
+
+HEARTH_COALS = 36   # the first row of the hearth's logs: flame above it is painted out, below it glows as coals
+
+
 def hearth():
-    """Maren's hearth: lit as PixelLab drew it, and cold, its fire turned to ash."""
-    lit = Image.open(SRC / 'hearth.png').convert('RGBA')
-    lit = lit.crop(lit.getbbox())
-    lit.save(PROPS / 'hearth.png')
-    refire(lit, (84, 67, 90, 255), (42, 34, 48, 255)).save(PROPS / 'hearth-cold.png')
-    print(f'hearth: {lit.width} by {lit.height}')
+    """Maren's hearth: lit, its flame painted out to glowing logs (the game draws the fire), and cold, turned to ash."""
+    src = Image.open(SRC / 'hearth.png').convert('RGBA')
+    src = src.crop(src.getbbox())
+    put_out(src, HEARTH_COALS).save(PROPS / 'hearth.png')
+    refire(src, (84, 67, 90, 255), (42, 34, 48, 255)).save(PROPS / 'hearth-cold.png')
+    print(f'hearth: {src.width} by {src.height}')
 
 
 def lantern():
@@ -170,11 +202,35 @@ def lantern():
     print(f'lantern: {src.width} by {src.height}')
 
 
-SPARK_ROOM = 5   # clear rows above the forge's chimney, for the hot forge's sparks
+SPARK_ROOM = 5   # clear rows above the forge's chimney, where the hot forge's sparks fly (the game draws them)
+FORGE_COALS = 58  # the first row of the forge's logs: the firebox above it is emptied, the fire is the game's
+FIREBOX = (19, 38, 51, 63)  # the firebox's box in the sprite (as the hot forge's model window)
+
+
+def empty_firebox(im):
+    """A copy with the firebox emptied: its flame and the dark red flame painted behind it become the dark inside, the
+    fire's light on its rim becomes the rim's own red. Under FORGE_COALS the logs stay, their flame turned to coals."""
+    out = im.copy(); src = im.load(); px = out.load()
+    x0, y0, x1, y1 = FIREBOX
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            p = src[x, y]
+            r, g, b, a = p
+            glow = fire(p) or (a and 40 < r < 110 and r > g + 25 and b < 45)
+            if not glow:
+                continue
+            if y >= FORGE_COALS:
+                if fire(p):
+                    px[x, y] = (242, 107, 58, 255) if fire(p) == 1 else (255, 176, 74, 255)
+                continue
+            by_stone = any(stone(src[x + dx, y + dy]) and sum(src[x + dx, y + dy][:3]) > 150 for dx, dy in ((1, 0), (-1, 0), (0, -1), (0, 1)))
+            px[x, y] = (131, 48, 20, 255) if by_stone and fire(p) else (41, 16, 13, 255)
+    return out
 
 
 def forge():
-    """Isolde's forge: banked to a dull red, and hot, its fire swollen and white with sparks off the chimney."""
+    """Isolde's forge: its firebox empty but for the logs, banked (dull coals) and hot (bright coals). The game draws
+    the fire in the firebox and the sparks off the chimney as toon particles."""
     src = Image.open(SRC / 'forge.png').convert('RGBA')
     px = src.load()
     for y in range(src.height):           # the pale rim of the slab PixelLab stood it on
@@ -188,21 +244,9 @@ def forge():
     src = src.crop(src.getbbox())
     base = Image.new('RGBA', (src.width, src.height + SPARK_ROOM), (0, 0, 0, 0))
     base.paste(src, (0, SPARK_ROOM))
-    refire(base, (242, 107, 58, 255), (122, 31, 43, 255)).save(PROPS / 'forge.png')
-    hot = refire(base, (255, 246, 230, 255), (255, 176, 74, 255))
-    bp = base.load(); hp = hot.load(); w, h = base.size
-    for y in range(h):                    # the fire swells a pixel into whatever is not ink
-        for x in range(w):
-            if fire(bp[x, y]):
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    nx, ny = x + dx, y + dy
-                    if 0 <= nx < w and 0 <= ny < h and bp[nx, ny][3] and not fire(bp[nx, ny]) and sum(bp[nx, ny][:3]) > 150:
-                        hp[nx, ny] = (242, 107, 58, 255)
-    top = [x for x in range(w) if bp[x, SPARK_ROOM][3]]
-    cx = (top[0] + top[-1]) // 2
-    for dx, dy, c in ((-5, 3, (242, 107, 58, 255)), (4, 1, (242, 107, 58, 255)), (0, 2, (230, 190, 102, 255)), (-2, 0, (230, 190, 102, 255)), (6, 3, (242, 107, 58, 255))):
-        hp[cx + dx, dy] = c
+    hot = empty_firebox(base)
     hot.save(PROPS / 'forge-hot.png')
+    refire(hot, (242, 107, 58, 255), (122, 31, 43, 255)).save(PROPS / 'forge.png')
     print(f'forge: {base.width} by {base.height}')
 
 

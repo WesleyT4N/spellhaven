@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the wood cutting art: each tree's animated sheet and stump, the wood chips and leaf burst effects, and
-the Wood icon.
+"""Builds the wood cutting art: each tree's animated sheet and stump, and the Wood icon.
 
 usage: npm run treeart        (Python with Pillow)
 
@@ -17,8 +16,7 @@ The stump is cut out of the last frame of the fall. PixelLab's pine fell without
 is made here from the foot of its trunk and set under the frames where it has fallen (which are moved east to lie
 beside it). The game inks the outlines (assets/ink.json), and mirrors the sheet for a tree that falls west.
 
-The chips, the leaves and the icon are drawn here the way scripts/hitfx.py draws its sheets. Stand-ins until they
-are made in PixelLab's effects workbench.
+The icon is drawn here pixel by pixel. The chips and leaves a cut throws are toon particles: src/scenes/worldRecipes.ts.
 """
 import json
 import math
@@ -26,7 +24,6 @@ import random
 from pathlib import Path
 from PIL import Image
 
-from hitfx import Frame, entry
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'art-src' / 'trees'
@@ -186,48 +183,6 @@ WOOD = ['#6a3d1f', '#dd9a55', '#f3cfa0']
 LEAF = ['#2f8a4a', '#6fc45a', '#c6ea7a']
 
 
-def chips() -> list:
-    """Wood chips where a cut lands, 48x48, seven frames. Frame 0 is the hit frame: a bright slash across the trunk. Then chips fly east and fall."""
-    rng = random.Random(41)
-    bits = [(rng.uniform(-1.1, 0.5), rng.uniform(1.6, 3.4), rng.choice([1, 2, 2, 3])) for _ in range(9)]
-    out = []
-    for t in range(7):
-        f = Frame(48, 48)
-        if t == 0:
-            f.line(12, 30, 36, 18, 2, 5)
-            f.line(13, 29, 35, 19, 3, 2)
-            f.disc(24, 24, 4, 3)
-        else:
-            if t == 1:
-                f.line(16, 28, 32, 20, 3, 1)
-            for a, v, c in bits:
-                x = 24 + math.cos(a) * v * t * 2.0
-                y = 24 + math.sin(a) * v * t * 2.0 + 0.55 * t * t
-                if t >= 5 and c == 1: continue
-                f.d.rectangle((round(x), round(y), round(x) + (1 if t < 4 else 0), round(y) + (1 if c > 1 and t < 6 else 0)), fill=c)
-        out.append(f.render(WOOD))
-    return out
-
-
-def leaves() -> list:
-    """Leaves shaken out of a crown, 64x64, ten frames: they burst out and drift down, rocking as they go."""
-    rng = random.Random(77)
-    bits = [(rng.uniform(0, math.tau), rng.uniform(1.2, 3.0), rng.uniform(0, math.tau), rng.choice([1, 2, 2, 3])) for _ in range(14)]
-    out = []
-    for t in range(10):
-        f = Frame(64, 64)
-        for a, v, ph, c in bits:
-            k = 1 - math.exp(-t / 2.2)          # fast out, then hanging in the air
-            x = 32 + math.cos(a) * v * 9 * k + math.sin(ph + t * 0.9) * 1.5
-            y = 26 + math.sin(a) * v * 6 * k + 0.32 * t * t
-            if t >= 7 and c == 1: continue
-            if t >= 9 and c == 2: continue
-            flat = (math.floor(t + ph) % 2) == 0
-            f.d.rectangle((round(x), round(y), round(x) + (2 if flat else 1), round(y) + (0 if flat else 1)), fill=c)
-        out.append(f.render(LEAF))
-    return out
-
-
 ICON = ({'k': '000000', 'b': 'a8642f', 'd': '6a3d1f', 't': 'dd9a55', 'w': 'f3cfa0'}, [
     '      kkkkkkk   ',
     '    kkbbbbbbbkk ',
@@ -248,15 +203,6 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for tid, t in TREES.items(): build_tree(tid, t)
 
-    made = {
-        'wood-chips': entry('wood-chips.png', chips(), 7, 18, False, [24, 24], 'front', 'Chips where a wind spell cuts into a tree. Anchor = the cut in the trunk. Frame 0 is the hit frame. Faces a cut made from the west. Drawn by scripts/treeart.py.'),
-        'leaf-burst': entry('leaf-burst.png', leaves(), 5, 12, False, [32, 26], 'front', 'Leaves shaken out of a tree that was cut or has come down. Anchor = the middle of the crown. Drawn by scripts/treeart.py.'),
-    }
-    path = ASSETS / 'fx' / 'effects.json'
-    data = json.loads(path.read_text())
-    data['effects'].update(made)
-    path.write_text(json.dumps(data, indent=1) + '\n')
-
     colors, rows = ICON
     w = max(len(r) for r in rows)
     im = Image.new('RGBA', (w, len(rows)), (0, 0, 0, 0))
@@ -268,7 +214,7 @@ def main() -> None:
     kit = json.loads(kit_path.read_text())
     kit['sprites']['icon_wood'] = {'w': w, 'h': len(rows)}
     kit_path.write_text(json.dumps(kit, indent=1))
-    print('wrote the tree strips, stumps and layouts, two effect sheets and icon_wood')
+    print('wrote the tree strips, stumps and layouts and icon_wood')
 
 
 if __name__ == '__main__':

@@ -121,6 +121,9 @@ assert.ok(areaOf('forest').props.filter(p => p.plant === 'deadwood').length >= 3
   const lit = play(w, 'tp 18 15.15; face e; rune 1; cast; wait 80');
   assert.ok(has(lit, 'request-done', row.id), 'a fireball on the lantern lights it');
   assert.equal(propStage(w, 'town', 'lantern'), 1);
+  // the dev scripts can put a prop in a stage straight away, as a request ending would
+  play(w, 'stage town washing 1');
+  assert.equal(propStage(w, 'town', 'washing'), 1, '`stage` puts a prop in a stage');
   assert.equal(w.progress.gold, gold + 10);
   assert.ok(w.progress.xp >= xp + 10);
   assert.equal(hearts(w, 'wick'), 1, 'a finished request is a heart');

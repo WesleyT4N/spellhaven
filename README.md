@@ -39,13 +39,13 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run tiles` | Rebuild the ground art in `assets/tiles/` (the waves on the shore among it) and `assets/decals/` from `art-src/` (needs Python with Pillow) |
 | `npm run title` | Rebuild the title screen logo, its shine and the sparkles in `assets/ui/title/` (needs Python with Pillow) |
 | `npm run requestart` | Rebuild the looks of the plots and cabbages, five item icons and the requests menu button from `art-src/requests/` (needs Python with Pillow) |
-| `npm run hitfx` | Redraw the hit effect sheets in `assets/fx/` (needs Python with Pillow) |
+| `npm run hitfx` | Redraw the warning rings and the glob's shadow in `assets/fx/` (needs Python with Pillow) |
 | `npm run babble`, `npm run whoosh`, `npm run irissfx`, `npm run clink`, `npm run attacksfx` | Rebuild the villagers' babble syllables in `assets/audio/sfx/voice/`, the dodge whoosh, the whoop of the circle closing on the mage between areas, the Shell Crab's two sounds (a hit knocking on its shell and its pincers snapping), and the forest monsters' attack sounds (need Python with numpy, and ffmpeg) |
 | `npm run touchart` | Redraw the touch screen's use and clear buttons and the clear key hint (needs Python with Pillow) |
 | `npm run lockart` | Redraw the aim lock's ring, touch buttons and key hint (needs Python with Pillow) |
 | `npm run signs` | Redraw the building signs in `assets/props/` (needs Python with Pillow) |
 | `npm run buildings` | Rebuild the buildings, the stall, the request board, the well, the barrel, the hay bale, the lamp post, the signpost, Wick's lantern, the hearth and the forge (with their other looks) in `assets/props/` from `art-src/buildings/` (needs Python with Pillow) |
-| `npm run tower` | Rebuild the square tower room's picture, its window at four times of day, its fireplace and rug, each piece of furniture's south, east, north and west views cut from their PixelLab sources, the mage's eating clip, the alchemy effect sheets and the hearth's fire (needs Python with Pillow) |
+| `npm run tower` | Rebuild the square tower room's picture, its window at four times of day, its fireplace and rug, each piece of furniture's south, east, north and west views cut from their PixelLab sources, the mage's eating clip (needs Python with Pillow) |
 | `npm run icons` | Redraw the store's item icons in the UI kit (needs Python with Pillow) |
 | `npm run carry` | Rebuild the mage's carry and levitate sprites from `art-src/mage/` (needs Python with Pillow) |
 | `npm run menubuttons` | Rebuild the small menu buttons of the keyboard HUD from the touch buttons (needs Python with Pillow) |
@@ -53,9 +53,9 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run markart` | Rebuild the two "!" marks (a monster noticing, a villager's request) from `art-src/marks/` (needs Python with Pillow) |
 | `npm run uiart` | Redraw the UI kit's wooden frames and cut the UI fonts (needs Python with Pillow and fontTools) |
 | `npm run beachart` | Rebuild the beach's props, gathering spots, the seashell's icon and the Shell Crab's strips from `art-src/beach/`, and draw the glint of a hit on its shell (needs Python with Pillow) |
-| `npm run defenseart` | Rebuild the defenses' sprites, effect sheets and icons from `art-src/defenses/` (needs Python with Pillow) |
+| `npm run defenseart` | Rebuild the defenses' sprites and icons from `art-src/defenses/` (needs Python with Pillow) |
 | `npm run gardenart` | Redraw the garden's soil sheets and the two seed icons, and copy the sown mounds, the young redcaps and the turnips from `art-src/garden/` (needs Python with Pillow) |
-| `npm run treeart` | Rebuild the trees' cut, shake and fall sheets and stumps in `assets/props/trees/` from `art-src/trees/`, and draw the wood chips and leaf burst effects and the Wood icon (needs Python with Pillow) |
+| `npm run treeart` | Rebuild the trees' cut, shake and fall sheets and stumps in `assets/props/trees/` from `art-src/trees/`, and draw the Wood icon (needs Python with Pillow) |
 | `npm run upgradeart` | Rebuild the tower upgrades' sprites and the smith's order book from `art-src/upgrades/` (needs Python with Pillow) |
 | `npm run appicon` | Remake the Windows app's icon and the Android launcher icons and splash from the title logo (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |

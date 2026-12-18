@@ -13,7 +13,7 @@ import type { Prop } from '../game/area';
 import { STEP_HZ } from '../game/clock';
 import { treeRow } from '../game/data/trees';
 import type { GameEvent } from '../game/events';
-import { spawnFx, type Fx } from '../game/fx';
+import type { ParticleFx } from './particleFx';
 import { cutsIn, cuttable, felled } from '../game/timber';
 import type { World } from '../game/world';
 import { areaHere } from '../game/here';
@@ -53,17 +53,17 @@ export class TimberView {
   private side = new Map<string, 1 | -1>();
 
   /** Start what a step's events call for. */
-  onEvents(events: readonly GameEvent[], fx: Fx[]): void {
+  onEvents(events: readonly GameEvent[], parts: ParticleFx): void {
     for (const e of events) {
       if (e.type === 'tree-cut') {
         this.side.set(e.prop, e.away);
         this.playing.set(e.prop, { clip: 'shake', t: 0, cuts: e.cuts, x: e.x, y: e.y });
-        spawnFx(fx, 'wood-chips', e.x, e.y - CUT_H, { flip: e.away < 0 });
-        spawnFx(fx, 'leaf-burst', e.x, e.y - CROWN_H);
+        parts.burst('wood-chips', e.x, e.y, CUT_H, e.away < 0);
+        parts.burst('leaf-burst', e.x, e.y, CROWN_H);
       } else if (e.type === 'tree-felled') {
         this.side.set(e.prop, e.away);
         this.playing.set(e.prop, { clip: 'fall', t: 0, cuts: 0, x: e.x, y: e.y });
-        spawnFx(fx, 'wood-chips', e.x, e.y - CUT_H, { flip: e.away < 0 });
+        parts.burst('wood-chips', e.x, e.y, CUT_H, e.away < 0);
       } else if (e.type === 'area-changed') this.clear();
     }
   }
@@ -71,7 +71,7 @@ export class TimberView {
   clear(): void { this.playing.clear(); this.side.clear(); }
 
   /** Advance one step (not while a hit pause holds the world): clips play on, and a crown that lands throws up its leaves. */
-  step(world: World, fx: Fx[]): void {
+  step(world: World, parts: ParticleFx): void {
     for (const [id, p] of this.playing) {
       p.t++;
       const prop = this.propOf(world, id), art = prop && artOf(prop);
@@ -83,8 +83,8 @@ export class TimberView {
       }
       if (!p.crashed && p.t >= CRASH_FRAME * STEP_HZ / art.fall.fps) {
         p.crashed = true;
-        spawnFx(fx, 'leaf-burst', p.x + side * CRASH_X, p.y - 14);
-        spawnFx(fx, 'hit-ring', p.x + side * CRASH_X, p.y);
+        parts.burst('leaf-burst', p.x + side * CRASH_X, p.y, 14);
+        parts.burst('hit-ring', p.x + side * CRASH_X, p.y);
         this.crashes.push({ x: p.x + side * CRASH_X, y: p.y, side });
       }
       if (p.t >= clipSteps(art.fall) + FADE_STEPS) this.playing.delete(id);

@@ -2,7 +2,8 @@
 // console drive it. Dev build only: main.ts calls installLab() behind the DEV_TOOLS flag.
 //
 //   F2                 open the lab, or go back to the game
-//   #lab               open the page straight in the lab; #lab/fx/hit-ring opens one entry
+//   #lab               open the page straight in the lab; #lab/fx/lock-on opens one entry (#lab/play/fx:campfire
+//                      plays a toon effect on the test ground)
 import { getScene, setScene, type Scene } from '../../scenes/scene';
 import { LabScene, TABS, type Tab } from './lab';
 import { watched } from '../hook';

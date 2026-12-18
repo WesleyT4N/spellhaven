@@ -5,7 +5,9 @@
 import type { Ctx } from '../engine/gfx';
 import type { Actor } from '../game/actors';
 import type { GameEvent } from '../game/events';
-import { isEffectName, spawnFx, type Fx } from '../game/fx';
+import { spawnFx, type Fx } from '../game/fx';
+import type { ParticleFx } from './particleFx';
+import { isBurstName } from './worldRecipes';
 import type { Tier } from '../game/hitFeel';
 import { CUT_TIER, FELL_TIER } from '../game/timber';
 import { kitColor, label } from './ui';
@@ -40,19 +42,22 @@ export class HitFeelView {
   private tick = 0;
   private scratch: HTMLCanvasElement | null = null;
 
-  /** Start what a step's events call for. `mage` is the mage's actor id: his hits are the ones that kick the screen. */
-  onEvents(events: readonly GameEvent[], fx: Fx[], mage: string): void {
+  /**
+   * Start what a step's events call for: sparks and glints as toon particles (`parts`), the notice mark as a sheet
+   * (`fx`). `mage` is the mage's actor id: his hits are the ones that kick the screen.
+   */
+  onEvents(events: readonly GameEvent[], fx: Fx[], parts: ParticleFx, mage: string): void {
     const clinked = new Set<string>();
     for (const e of events) {
       // a hit that bounced off a shell: one glint, however many effects the spell carried, and no number
-      if (e.type === 'hit-blocked') { if (!clinked.has(e.actor)) spawnFx(fx, 'shell-clink', e.x, e.y - BODY); clinked.add(e.actor); continue; }
+      if (e.type === 'hit-blocked') { if (!clinked.has(e.actor)) parts.burst('shell-clink', e.x, e.y, BODY); clinked.add(e.actor); continue; }
       if (e.type === 'hit') {
         const tier = e.tier;
         this.struck.set(e.actor, { flash: FLASH[tier], t: 0, rx: e.dx * RECOIL[tier], ry: e.dy * RECOIL[tier] });
         // the spark: a tick for a light hit, the element's burst for the rest, and a ground ring under a big one
         const spark = `hit-spark-${e.tag}`;
-        spawnFx(fx, (tier === 0 && !e.weak) || !isEffectName(spark) ? 'hit-light' : spark, e.x + e.dx * 3, e.y - BODY + e.dy * 3);
-        if (tier >= 2) spawnFx(fx, 'hit-ring', e.x, e.y);
+        parts.burst((tier === 0 && !e.weak) || !isBurstName(spark) ? 'hit-light' : spark, e.x + e.dx * 3, e.y + e.dy * 3, BODY);
+        if (tier >= 2) parts.burst('hit-ring', e.x, e.y);
         // a second number on the same actor in quick succession starts higher, so the two can both be read
         const crowd = this.pops.filter(p => p.t < 20 && Math.abs(p.x - e.x) < 16).length;
         this.pops.push({ text: String(Math.round(e.amount)), x: e.x, y: e.y - 40 - crowd * 14, t: 0, tier, mine: e.actor === mage, weak: !!e.weak, side: e.dx || (this.pops.length % 2 ? 1 : -1) });
@@ -65,11 +70,11 @@ export class HitFeelView {
         // so far pop up like a damage number, and the mage's own cut kicks the screen
         const tier: Tier = e.type === 'tree-felled' ? FELL_TIER : CUT_TIER;
         this.struck.set(e.prop, { flash: FLASH[tier], t: 0, rx: e.away * RECOIL[tier], ry: 0 });
-        spawnFx(fx, 'hit-spark-wind', e.x - e.away * 4, e.y - TRUNK);
+        parts.burst('hit-spark-wind', e.x - e.away * 4, e.y, TRUNK);
         if (e.type === 'tree-cut') this.pops.push({ text: `${e.cuts}/${e.of}`, x: e.x, y: e.y - 44, t: 0, tier, mine: false, weak: false, side: e.away });
         if (e.pause > 0 || tier >= 2) { this.dir = { x: e.away, y: 0 }; this.kick = Math.max(this.kickT < KICK_STEPS ? this.kick : 0, KICK[tier]); this.kickT = 0; }
       } else if (e.type === 'monster-noticed') spawnFx(fx, 'notice-mark', e.x, e.y - 44);
-      else if (e.type === 'spit-landed' && !e.hit) spawnFx(fx, 'hit-light', e.x, e.y - 2);
+      else if (e.type === 'spit-landed' && !e.hit) parts.burst('hit-light', e.x, e.y, 2);
       else if (e.type === 'area-changed') this.clear();
     }
   }

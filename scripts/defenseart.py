@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the defense night's art: the sprites in assets/defenses/, its effect sheets in assets/fx/ and its icons
-in the UI kit.
+"""Builds the defense night's art: the sprites in assets/defenses/ and its icons in the UI kit.
 
 usage: npm run defenseart        (python3 scripts/defenseart.py, needs Pillow)
 
@@ -13,9 +12,9 @@ sheets the game draws:
   barrier-seed.png    a barrier asleep in the ground until the night: a square patch of sprouts
   trap.png            the ember trap: a rune ring on the ground. Rows: three, two and one burst left
 
-The effects (the trap's burst, the ward's pulse, frost on a slowed monster, a barrier rising and breaking, smoke
-where a monster walks in, the glint of a defense being set) are drawn here outright, in the same way and palette as
-scripts/hitfx.py, and are stand-ins like those. Seeded, so running it again gives the same files.
+The night's effects (the trap's burst, the ward's pulse, frost on a slowed monster, a barrier rising and breaking,
+smoke where a monster walks in, the glint of a defense being set) are toon particles: src/scenes/worldRecipes.ts.
+Seeded, so running it again gives the same files.
 """
 import json
 import math
@@ -165,146 +164,6 @@ def trap() -> list:
     return rows
 
 
-# --- effects -------------------------------------------------------------------------------------------------
-
-def trap_burst() -> list:
-    """128x120, 10 frames: flames jump up out of the rune and a ring of fire runs outward along the ground."""
-    rng = random.Random(31)
-    tongues = [(rng.uniform(-44, 44), rng.uniform(-14, 14), rng.uniform(22, 48), rng.uniform(4, 8)) for _ in range(14)]
-    out = []
-    for t in range(10):
-        f = Frame(128, 120)
-        k = t / 9
-        r = 14 + 40 * (1 - (1 - k) ** 2)
-        if t < 8:
-            f.ellipse(64, 80, r, r * 0.7, 3 if t < 2 else 2 if t < 5 else 1, 3 if t < 3 else 2 if t < 6 else 1, None if t < 5 else (5, 4))
-        for x, d, h, w in sorted(tongues, key=lambda q: q[1]):
-            rise = h * math.sin(min(1, k * 1.6) * math.pi * 0.5) * (1 - k * 0.5)
-            wide = w * (1 - k)
-            if wide < 0.6:
-                continue
-            for q5 in range(6):
-                q = q5 / 5
-                f.disc(64 + x * (0.6 + 0.4 * k) + math.sin(q * 5 + t) * 2, 80 + d - rise * q, wide * (1 - q * 0.7), 1 if q > 0.7 else 2 if q > 0.3 or t > 4 else 3)
-        if t == 0:
-            f.disc(64, 78, 22, 3)
-        out.append(f.render(RAMPS['fire']))
-    return out
-
-
-def ward_pulse() -> list:
-    """192x140, 10 frames: a ring of frost runs out along the ground to the ward's reach, with ice glints on it."""
-    out = []
-    for t in range(10):
-        f = Frame(192, 140)
-        k = t / 9
-        r = 24 + 64 * (1 - (1 - k) ** 1.8)
-        w = 3 if t < 3 else 2 if t < 7 else 1
-        f.ellipse(96, 70, r, r * 0.72, 3 if t < 2 else 2 if t < 6 else 1, w, None if t < 6 else (6, 4), t / 3)
-        if t < 8:
-            for i in range(12):
-                a = i / 12 * math.tau + 0.3
-                x, y = 96 + math.cos(a) * r, 70 + math.sin(a) * r * 0.72
-                f.line(x - 2, y, x + 2, y, 3)
-                f.line(x, y - 2, x, y + 2, 3)
-        out.append(f.render(FROST))
-    return out
-
-
-def slowed() -> list:
-    """32x40, 8 frames, loops: snowflakes turning slowly about a monster, and rime at its feet."""
-    out = []
-    for t in range(8):
-        f = Frame(32, 40)
-        f.ellipse(16, 34, 10, 3, 1, 1, (4, 4), t / 8)
-        for i in range(4):
-            a = i / 4 * math.tau + t / 8 * math.tau
-            x, y = 16 + math.cos(a) * 11, 20 + math.sin(a) * 4 - i * 3 + 4
-            c = 3 if math.sin(a) > 0 else 2
-            f.line(x - 1, y, x + 1, y, c)
-            f.line(x, y - 1, x, y + 1, c)
-        out.append(f.render(FROST))
-    return out
-
-
-def ward_set() -> list:
-    """48x48, 8 frames: a ring closes in on the spot and four glints rise from it, as a defense is set."""
-    out = []
-    for t in range(8):
-        f = Frame(48, 48)
-        k = t / 7
-        r = 18 * (1 - k) + 4
-        if t < 6:
-            f.ellipse(24, 34, r, r * 0.5, 3 if t > 3 else 2, 1, (6, 3), t / 4)
-        for i in range(4):
-            x = 24 + (i - 1.5) * 7
-            y = 34 - k * (14 + i % 2 * 6)
-            if t > 1:
-                f.line(x, y - 1, x, y + 1, 3)
-                if t < 6:
-                    f.line(x - 1, y, x + 1, y, 3)
-        out.append(f.render(RAMPS['gold']))
-    return out
-
-
-def barrier_fx(breaking: bool) -> list:
-    """104x120, 10 frames: earth and leaves thrown up all over a barrier's square as it rises, or splinters as it breaks."""
-    w, h = 104, 120
-    rng = random.Random(41 + (5 if breaking else 0))
-    bits = []
-    for _ in range(30 if breaking else 22):
-        bits.append((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(12, 36 if breaking else 26), rng.uniform(1.4, 3.8), rng.choice([1, 1, 2, 3])))
-    out = []
-    for t in range(10):
-        f = Frame(w, h)
-        k = t / 9
-        for gx, gy, up, size, c in sorted(bits, key=lambda q: q[1]):
-            bx = w / 2 + gx * 30 * (1 + (0.4 * k if breaking else 0))
-            by = h - 46 + gy * 30
-            y = by - up * math.sin(min(1, k * 1.15) * math.pi) * (1 if breaking else 0.8) + (k * k * 10 if breaking else 0)
-            r = size * (1 - k ** 2)
-            if r < 0.5:
-                continue
-            if breaking and c == 1:
-                f.line(bx - r, y - r, bx + r, y + r, 1, 1)
-            else:
-                f.disc(bx, y, r, c)
-        if t < 3 and not breaking:
-            # the ground splitting round the square
-            f.line(w / 2 - 30, h - 16, w / 2 + 30, h - 16, 2, 2)
-            f.line(w / 2 - 30, h - 76, w / 2 + 30, h - 76, 2, 2)
-        out.append(f.render(ROOTS))
-    return out
-
-
-def gate_smoke() -> list:
-    """56x64, 10 frames: dark smoke curling up where a monster walks in out of the night (or slips back into it)."""
-    rng = random.Random(53)
-    balls = [(rng.uniform(-14, 14), rng.uniform(0.6, 1.0), rng.uniform(5, 9), rng.uniform(0, math.tau)) for _ in range(8)]
-    out = []
-    for t in range(10):
-        f = Frame(56, 64)
-        k = t / 9
-        for x, sp, size, ph in balls:
-            y = 52 - k * 34 * sp
-            r = size * math.sin(min(1, k * 1.4 + 0.25) * math.pi) * (1 - k * 0.4)
-            if r < 0.6:
-                continue
-            xx = 28 + x * (0.5 + k) + math.sin(ph + k * 5) * 3
-            f.disc(xx, y, r, 1 if k > 0.5 else 2)
-            if r > 3 and k < 0.5:
-                f.disc(xx - r * 0.3, y - r * 0.3, r * 0.4, 3)
-        out.append(f.render(SMOKE))
-    return out
-
-
-def entry(file: str, frames: list, columns: int, fps: int, loop: bool, anchor: list, layer: str, note: str) -> dict:
-    w, h = frames[0].size
-    sheet(frames, columns).save(FX / file)
-    return {'file': f'fx/{file}', 'frameWidth': w, 'frameHeight': h, 'frames': len(frames), 'columns': columns, 'fps': fps,
-            'loop': loop, 'anchor': anchor, 'layer': layer, 'note': note + ' Drawn by scripts/defenseart.py.'}
-
-
 # --- icons ---------------------------------------------------------------------------------------------------
 
 INKH, CREAM = '000000', 'fff6e6'
@@ -406,24 +265,8 @@ def main() -> None:
         'sprites': looks,
     }, indent=1) + '\n')
 
-    made = {
-        'trap-burst': entry('trap-burst.png', trap_burst(), 5, 16, False, [64, 80], 'front', 'The ember trap going off. Anchor = the middle of the trap. Frame 0 is the hit frame.'),
-        'ward-pulse': entry('ward-pulse.png', ward_pulse(), 5, 16, False, [96, 70], 'behind', 'A frost ward\'s pulse running out along the ground (radius 88). Anchor = the middle of the ward.'),
-        'slowed': entry('slowed.png', slowed(), 4, 8, True, [16, 34], 'front', 'Frost on a monster a ward has slowed. Anchor = its feet.'),
-        'ward-set': entry('ward-set.png', ward_set(), 4, 14, False, [24, 34], 'front', 'A defense being set down. Anchor = where it stands.'),
-        'barrier-rise': entry('barrier-rise.png', barrier_fx(False), 5, 14, False, [52, 74], 'front', 'Earth thrown up as a barrier rises. Anchor = the middle of its square.'),
-        'barrier-break': entry('barrier-break.png', barrier_fx(True), 5, 14, False, [52, 74], 'front', 'Splinters as a barrier is broken. Anchor = the middle of its square.'),
-        'gate-smoke': entry('gate-smoke.png', gate_smoke(), 5, 12, False, [28, 52], 'front', 'Dark smoke where a monster walks in at a gate, or slips away at the end of the night. Anchor = its feet.'),
-    }
-    path = FX / 'effects.json'
-    data = json.loads(path.read_text())
-    data['effects'].update(made)
-    for old in ('barrier-rise-along', 'barrier-break-along'):
-        if data['effects'].pop(old, None):
-            (FX / f'{old}.png').unlink(missing_ok=True)
-    path.write_text(json.dumps(data, indent=1) + '\n')
     icons()
-    print(f'wrote {len(looks)} sprites to assets/defenses, {len(made)} effect sheets to assets/fx, and the kit icons')
+    print(f'wrote {len(looks)} sprites to assets/defenses and the kit icons')
 
 
 if __name__ == '__main__':

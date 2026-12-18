@@ -81,9 +81,9 @@ assert.equal(clipFrame(mage, 'swim', 'south', 0, STEP_HZ), null);
 
 // effect layouts add up, and a bad tweak is called out
 for (const [name, def] of Object.entries(EFFECTS)) assert.deepEqual(effectProblems(jsonObject(def), pngSize(def.file)), [], name);
-const shot = jsonObject(EFFECTS['spore-shot']);
-assert.equal(effectProblems({ ...shot, columns: 9 }, pngSize('fx/spore-shot.png')).length, 1);
-assert.equal(effectProblems({ ...shot, frames: 99 }, pngSize('fx/spore-shot.png')).length, 1);
+const shot = jsonObject(EFFECTS['notice-mark']);
+assert.equal(effectProblems({ ...shot, columns: 9 }, pngSize('fx/notice-mark.png')).length, 1);
+assert.equal(effectProblems({ ...shot, frames: 99 }, pngSize('fx/notice-mark.png')).length, 1);
 assert.deepEqual(effectProblems({ ...shot, fps: 0 }, null), ['fps must be more than 0']);
 
 // sounds: a table's entries, and loose audio files no table names. New kinds of asset need no code.
@@ -137,7 +137,7 @@ mkdirSync(join(root, 'assets/fx'), { recursive: true });
 writeFileSync(join(root, 'assets/fx/effects.json'), text('fx/effects.json'));
 writeFileSync(join(root, 'secret.json'), '{}');
 const edited = jsonObject(structuredClone(data['fx/effects.json']));
-setAt(edited, ['effects', 'hit-ring', 'fps'], 9);
+setAt(edited, ['effects', 'lock-on', 'fps'], 9);
 assert.equal(saveAsset(root, 'fx/effects.json', edited), 'assets/fx/effects.json');
 assert.deepEqual(JSON.parse(readFileSync(join(root, 'assets/fx/effects.json'), 'utf8')), edited);
 assert.throws(() => saveAsset(root, '../secret.json', {}), /only .json files/);

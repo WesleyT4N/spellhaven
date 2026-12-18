@@ -19,10 +19,10 @@ for (const [name, d] of Object.entries(EFFECTS)) {
 
 // a one-shot effect holds its last frame and is removed when it has played through
 const list: Fx[] = [];
-const once = spawnFx(list, 'hit-ring', 0, 0);
-for (let i = 0; i < fxSteps('hit-ring') - 1; i++) stepFx(list);
+const once = spawnFx(list, 'notice-mark', 0, 0);
+for (let i = 0; i < fxSteps('notice-mark') - 1; i++) stepFx(list);
 assert.equal(list.length, 1);
-assert.equal(fxFrame(once), EFFECTS['hit-ring'].frames - 1);
+assert.equal(fxFrame(once), EFFECTS['notice-mark'].frames - 1);
 stepFx(list);
 assert.equal(list.length, 0);
 
