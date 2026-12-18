@@ -218,8 +218,8 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   const bell = steps(w, 70);
   assert.equal(eventsOf(bell, 'bell-rang').length, 1);
   assert.ok(VILLAGERS.every(v => sheltering(w, v.id)));
-  const walk = steps(w, 60 * 60);
-  assert.equal(eventsOf(walk, 'villager-sheltered').length, VILLAGERS.length, 'all five reach the inn on foot well before dusk');
+  const walk = steps(w, 60 * 30);
+  assert.equal(eventsOf([...bell, ...walk], 'villager-sheltered').length, VILLAGERS.length, 'all five reach the inn on foot well before dusk');
   assert.equal(w.defense.sheltered.length, VILLAGERS.length);
   assert.ok(VILLAGERS.every(v => villagerAlive(w, v.id)), 'being off the map is not being dead');
   assert.ok(w.time.minutes < NIGHT_START);

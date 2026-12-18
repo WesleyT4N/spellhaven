@@ -24,7 +24,7 @@ import { obj, parseObj, type Obj } from './helpers/json';
 /** A script that walks the mage to the tower door, the stand-in bed. */
 const TO_BED = 'area tower; tp 6.3 5.9; face e';
 
-// the clock: a new game is day 1 at 6 AM, a game minute is 32 steps, and a whole day is about 10 real minutes
+// the clock: a new game is day 1 at 6 AM, a game minute is 16 steps, and a whole day is about 5 real minutes
 let w = newWorld(1);
 assert.deepEqual(w.time, { day: 1, minutes: DAY_START, tick: 0, late: false, dawnGold: 0, dawnXp: 0 });
 play(w, `wait ${STEPS_PER_MINUTE - 1}`);
@@ -33,7 +33,7 @@ play(w, 'wait 1');
 assert.deepEqual([w.time.minutes, w.time.tick], [DAY_START + 1, 0]);
 play(w, `wait ${STEPS_PER_MINUTE * 59}`);
 assert.equal(clockText(w.time.minutes), '7:00 AM');
-assert.ok(Math.abs(DAY_SECONDS - 10 * 60) < 15, `a day is about 10 minutes (${DAY_SECONDS} s)`);
+assert.ok(Math.abs(DAY_SECONDS - 5 * 60) < 15, `a day is about 5 minutes (${DAY_SECONDS} s)`);
 assert.equal((DAY_END - DAY_START) * STEPS_PER_MINUTE / STEP_HZ, DAY_SECONDS);
 
 // going to bed: only next to the bed, and then the next day begins at 6 AM with health and mana full
@@ -60,7 +60,8 @@ assert.deepEqual(eventsOf(events, 'day-ended')[0], { type: 'day-ended', day: 2, 
 
 // still awake at 1 AM: he passes out wherever he is, mid-cast or not, and wakes late with half his mana
 w = newWorld(1);
-play(w, 'clock 0:58; walk e 30; rune 1; cast; wait 20'); // (two game minutes are 64 steps)
+play(w, 'walk e 30; rune 1; cast; wait 20');
+w.time.minutes = DAY_END - 1; w.time.tick = STEPS_PER_MINUTE - 12; // twelve steps before 1 AM, mid-cast
 assert.equal(w.mage.state, 'cast');
 events = play(w, `wait ${STEPS_PER_MINUTE}`);
 assert.deepEqual(eventsOf(events, 'day-ended').map(e => e.reason), ['passed-out']);
