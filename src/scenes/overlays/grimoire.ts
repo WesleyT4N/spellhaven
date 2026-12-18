@@ -6,7 +6,7 @@
 import { H, view, type Ctx } from '../../engine/gfx';
 import { BRANCHES, SKILLS, TWIN_RUNES, type SkillRow } from '../../game/data/skills';
 import { RUNES } from '../../game/data/runes';
-import { everySpell, SHAPES, SPELLS, spellFor, wordOf } from '../../game/data/spells';
+import { everySpell, SHAPES, SPELLS, spellFor, wordOf, type ShapeId } from '../../game/data/spells';
 import type { Act } from '../../game/intent';
 import { levelOf, skillPoints } from '../../game/progress';
 import { hasSkill, learnBlock, manaCost, skillRow } from '../../game/skills';
@@ -166,7 +166,13 @@ export class GrimoireOverlay implements Overlay {
 
   private drawSpellText(c: Ctx): void {
     const b = this.box(), s = this.world.spells;
-    SHAPES.forEach((shape, k) => label(c, shape.name, b.x + SHAPE_X + k * SHAPE_W, b.y + TOP + 10, { size: 12, color: 'text_muted' }));
+    // a shape he has not learned yet (lessons.ts) is a faint heading over an empty column
+    const learned = (shape: ShapeId): boolean => s.shapes.includes(shape);
+    SHAPES.forEach((shape, k) => {
+      c.globalAlpha = learned(shape.id) ? 1 : 0.4;
+      label(c, shape.name, b.x + SHAPE_X + k * SHAPE_W, b.y + TOP + 10, { size: 12, color: 'text_muted' });
+      c.globalAlpha = 1;
+    });
     SPELLS.forEach((spell, i) => {
       const y = b.y + TOP + HEAD + i * ROW_H + 15;
       // the combination's name once he has cast it in any shape: the named spell's own, or the word it goes by in the others
@@ -176,6 +182,7 @@ export class GrimoireOverlay implements Overlay {
       // each shape: its mana once cast, a dash until then
       SHAPES.forEach((shape, k) => {
         const row = spellFor(spell.runes, shape.id), known = !!row && s.known.includes(row.id);
+        if (!learned(shape.id)) return;
         label(c, known && row ? String(manaCost(this.world, row.mana)) : '-', b.x + SHAPE_X + k * SHAPE_W, y, { size: 12, color: known ? 'text' : 'text_muted' });
       });
       // a hint he has been given, after the shapes, on two lines when it is long

@@ -203,8 +203,11 @@ export function drawHudText(c: Ctx, world: World): void {
       const b = touchButtonAt(f);
       if (!b || !isRuneButton(b.id)) continue;
       for (const way of FLICKS) {
-        const a = way.deg * Math.PI / 180, out = b.r + 20;
-        label(c, shapeRow(way.shape).name, b.x + Math.cos(a) * out, b.y - Math.sin(a) * out + 5, { align: 'center', color: 'highlight', outline: true });
+        // a shape he has not learned yet (lessons.ts) is greyed out
+        const a = way.deg * Math.PI / 180, out = b.r + 20, learned = world.spells.shapes.includes(way.shape);
+        c.globalAlpha = learned ? 1 : 0.4;
+        label(c, shapeRow(way.shape).name, b.x + Math.cos(a) * out, b.y - Math.sin(a) * out + 5, { align: 'center', color: learned ? 'highlight' : 'text_muted', outline: true });
+        c.globalAlpha = 1;
       }
     }
     return;
