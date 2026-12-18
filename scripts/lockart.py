@@ -70,7 +70,8 @@ def buttons() -> None:
     mark = crosshair(INK, None, 2)
     for face, name in (('touch_rune', 'touch_lock'), ('touch_rune_on', 'touch_lock_on')):
         im = Image.open(KIT / f'{face}.png').convert('RGBA')
-        im.alpha_composite(mark, (19 - 11 + 1, 19 - 11 + 1))
+        r = im.width // 2  # the face's radius: the 22px mark sits on its middle
+        im.alpha_composite(mark, (r - 11 + 1, r - 11 + 1))
         im.save(KIT / f'{name}.png')
     crosshair(CREAM, INK).save(KIT / 'key_lock.png')
 

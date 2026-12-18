@@ -35,7 +35,7 @@ export interface TouchButton {
 /** How far beyond its edge a button still counts as touched, in game pixels. */
 export const TOUCH_SLOP = 6;
 /** The four rune buttons sit on an arc this far from the middle of the cast button; dodge, aim lock and clear on a wider one. */
-const RUNE_ARC = 74, OUTER_ARC = 123;
+const RUNE_ARC = 92, OUTER_ARC = 154;
 /** Where on its arc each button sits, in degrees (180 is straight left of the cast button, 270 straight up). */
 const RUNE_AT = [171, 206, 241, 276], DODGE_AT = 187, LOCK_AT = 211, CLEAR_AT = 234;
 
@@ -53,19 +53,22 @@ export function flickShape(dx: number, dy: number): ShapeId | null {
 /** Whether a button is one of the four rune buttons. */
 export const isRuneButton = (id: TouchButtonId): boolean => RUNE_BUTTONS.includes(id);
 
-/** Every touch button, for the screen as it is now. */
+/**
+ * Every touch button, for the screen as it is now. The radii match the sprites scripts/touchart.py draws; the
+ * bottom right cluster is a quarter bigger than the first layout.
+ */
 export function touchButtons(): TouchButton[] {
-  const cx = view.w - 54, cy = H - 56;
+  const cx = view.w - 68, cy = H - 70;
   const on = (arc: number, deg: number): { x: number; y: number } =>
     ({ x: Math.round(cx + Math.cos(deg * Math.PI / 180) * arc), y: Math.round(cy + Math.sin(deg * Math.PI / 180) * arc) });
   const button = (id: TouchButtonId, sprite: string, at: { x: number; y: number }, r: number): TouchButton => ({ id, sprite, ...at, r, hit: r + TOUCH_SLOP });
   return [
-    button('cast', 'touch_cast', { x: cx, y: cy }, 30),
-    ...RUNE_AT.map((deg, i) => button(must(RUNE_BUTTONS[i], 'a rune button'), 'touch_rune', on(RUNE_ARC, deg), 19)),
-    button('dodge', 'touch_dodge', on(OUTER_ARC, DODGE_AT), 22),
-    button('lock', 'touch_lock', on(OUTER_ARC, LOCK_AT), 19),
+    button('cast', 'touch_cast', { x: cx, y: cy }, 38),
+    ...RUNE_AT.map((deg, i) => button(must(RUNE_BUTTONS[i], 'a rune button'), 'touch_rune', on(RUNE_ARC, deg), 24)),
+    button('dodge', 'touch_dodge', on(OUTER_ARC, DODGE_AT), 28),
+    button('lock', 'touch_lock', on(OUTER_ARC, LOCK_AT), 24),
     // drops the runes pressed so far; on screen only while there are some (clearShown)
-    button('clear', 'touch_clear', on(OUTER_ARC, CLEAR_AT), 17),
+    button('clear', 'touch_clear', on(OUTER_ARC, CLEAR_AT), 21),
     // the menus, top right
     button('pause', 'touch_pause', { x: view.w - 24, y: 24 }, 15),
     button('bag', 'touch_bag', { x: view.w - 62, y: 24 }, 15),
