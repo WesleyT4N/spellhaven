@@ -50,7 +50,7 @@ export const SPREAD_REACH = 32;
 export const WET_PUSH = 1.5, MUDDY_SPEED = 0.5;
 
 /** Can this actor hold a state? The mage and monsters, for now. */
-export const holdsStates = (a: Actor): boolean => a.kind === 'mage' || a.kind === 'monster';
+export const holdsStates = (a: Actor): boolean => a.kind === 'mage' || a.kind === 'monster' || a.kind === 'villager';
 /** Does fire set this actor Burning? Monsters whose row says `burns`. Anything else only takes fire's damage. */
 export const flammable = (a: Actor): boolean => a.kind === 'monster' && MONSTERS.some(m => m.id === a.row && m.burns === true);
 
@@ -87,6 +87,8 @@ function lengthen(held: Held): void {
  */
 export function landElement(world: World, events: GameEvent[], tag: Tag, by: { id: string; team: Team }, a: Actor): Reaction | null {
   if (!holdsStates(a) || !alive(a)) return null;
+  // no friendly fire: fire does nothing to a villager, so one is only ever Wet or Muddy
+  if (a.kind === 'villager' && tag === 'fire') return null;
   const held = world.states.actors[a.id];
   const now = held?.id ?? null;
   let r: Reaction | null = null;

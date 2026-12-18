@@ -32,21 +32,33 @@ export interface VillagerRow {
     evening: string;
     /** While they are hurt. */
     hurt: string;
+    /** Said over their head when a spell leaves them Wet, or Muddy (states.ts). */
+    wet: string;
+    muddy: string;
   };
+  /** How they take being made Wet or Muddy: a state they like adds a little friendship once a day. Missing: they only remark on it. */
+  feels: Partial<Record<Soaked, 'likes' | 'dislikes'>>;
 }
 
+/** The states a villager can be left in: no friendly fire, so never Burning or Baked (Wes, 2026-12-18). */
+export const SOAKED = ['wet', 'muddy'] as const;
+export type Soaked = (typeof SOAKED)[number];
+export const isSoaked = (s: string | null): s is Soaked => SOAKED.some(k => k === s);
+
 const at = (tx: number, ty: number): Point => ({ x: tx * TILE, y: ty * TILE });
-/** A villager. What they say is the script's: entries `villager.<id>.hello`, `.day`, `.evening` and `.hurt`. */
-const row = (id: string, name: string, role: string, route: Point[]): VillagerRow =>
-  ({ id, name, role, sprite: `villagers/${id}`, hp: 30, area: 'town', route,
-    talk: { hello: line(`villager.${id}.hello`), day: lines(`villager.${id}.day`), evening: line(`villager.${id}.evening`), hurt: line(`villager.${id}.hurt`) } });
+/** A villager. What they say is the script's: entries `villager.<id>.hello`, `.day`, `.evening`, `.hurt`, `.wet` and `.muddy`. */
+const row = (id: string, name: string, role: string, route: Point[], feels: VillagerRow['feels'] = {}): VillagerRow =>
+  ({ id, name, role, sprite: `villagers/${id}`, hp: 30, area: 'town', route, feels,
+    talk: { hello: line(`villager.${id}.hello`), day: lines(`villager.${id}.day`), evening: line(`villager.${id}.evening`), hurt: line(`villager.${id}.hurt`),
+      wet: line(`villager.${id}.wet`), muddy: line(`villager.${id}.muddy`) } });
 
 export const VILLAGERS: VillagerRow[] = [
-  row('maren', 'Maren', 'Innkeeper', [at(21.3, 12.4), DOORS.inn]),
+  // who likes what is Claude's placeholder, from the design (Tobin loves rain over his field, Maren hates anything wet near her washing)
+  row('maren', 'Maren', 'Innkeeper', [at(21.3, 12.4), DOORS.inn], { wet: 'dislikes' }),
   row('fen', 'Old Fen', 'Retired adventurer', [at(25.4, 13.2), at(22, 13.6), { x: DOORS.cottage.x, y: 13.6 * TILE }, DOORS.cottage]),
   row('isolde', 'Isolde', 'Blacksmith', [DOORS.anvil, DOORS.smithy]),
-  row('wick', 'Wick', "Maren's grandchild", [at(20.1, 16.5), at(20.1, 11.2)]),
-  row('tobin', 'Tobin', 'Farmer', [at(7.5, 22.5), DOORS.farmhouse]),
+  row('wick', 'Wick', "Maren's grandchild", [at(20.1, 16.5), at(20.1, 11.2)], { muddy: 'likes' }),
+  row('tobin', 'Tobin', 'Farmer', [at(7.5, 22.5), DOORS.farmhouse], { wet: 'likes' }),
 ];
 
 export const villagerRow = (id: string): VillagerRow | undefined => VILLAGERS.find(v => v.id === id);

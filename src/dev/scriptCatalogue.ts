@@ -53,6 +53,8 @@ const CARD_NOTES: Record<string, { label: string; note: string }> = {
 };
 
 const TALK = 150, SPEECH = 190, TOWN = '{town}';
+/** A remark over a villager's head: short, so it fits on two lines there. */
+const REMARK = 48;
 const nameOf = (id: string): string => villagerRow(id)?.name ?? id;
 
 /** Every entry the game reads, in the order the editor shows them. */
@@ -91,6 +93,9 @@ export function scriptCatalogue(): ScriptEntry[] {
     add({ ...base, id: `villager.${v.id}.day`, label: 'By day', note: 'One line per talk, in order, then round again.', most: 8 });
     add({ ...base, id: `villager.${v.id}.evening`, label: 'In the evening', note: 'At home after 6 PM.' });
     add({ ...base, id: `villager.${v.id}.hurt`, label: 'While hurt', note: 'Said instead of anything else while they are injured.' });
+    const feel = (s: 'wet' | 'muddy'): string => (v.feels[s] === 'likes' ? ' They like it, so it adds a little friendship once a day.' : v.feels[s] === 'dislikes' ? ' They dislike it.' : '');
+    add({ ...base, id: `villager.${v.id}.wet`, label: 'Made wet by a spell', note: `Said over their head as a water spell soaks them.${feel('wet')}`, max: REMARK });
+    add({ ...base, id: `villager.${v.id}.muddy`, label: 'Made muddy by a spell', note: `Said over their head as earth on a soaked villager turns it to mud.${feel('muddy')}`, max: REMARK });
   }
 
   // --- requests

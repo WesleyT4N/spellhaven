@@ -197,6 +197,12 @@
   "villager.maren.hurt": [
     "Oh, it's only a scratch. Give me a few days off my feet and I'll be back behind the counter."
   ],
+  "villager.maren.wet": [
+    "Not my apron! I only just washed it."
+  ],
+  "villager.maren.muddy": [
+    "Mud! I'll be scrubbing this till supper."
+  ],
   "villager.fen.hello": [
     "Hm. Somebody in the tower again. I'm Fen. Knew the last one, long time back."
   ],
@@ -210,6 +216,12 @@
   ],
   "villager.fen.hurt": [
     "I've walked home on worse. Wouldn't say no to some mending, though."
+  ],
+  "villager.fen.wet": [
+    "Been rained on worse. Not by a mage, mind."
+  ],
+  "villager.fen.muddy": [
+    "Haven't been this muddy since my roving days."
   ],
   "villager.isolde.hello": [
     "Isolde. I run the forge. You're the mage? Good. Don't touch anything, it's all hot."
@@ -225,6 +237,12 @@
   "villager.isolde.hurt": [
     "I can still swing a hammer. Just not today."
   ],
+  "villager.isolde.wet": [
+    "Careful. Water and hot iron don't mix."
+  ],
+  "villager.isolde.muddy": [
+    "Mud in my boots. Thanks for that."
+  ],
   "villager.wick.hello": [
     "Are you the mage? A real one? Whoa. I'm Wick! Can you really do magic?"
   ],
@@ -239,6 +257,12 @@
   "villager.wick.hurt": [
     "It hurts a bit. I didn't cry. Not much."
   ],
+  "villager.wick.wet": [
+    "Hey, that's cold! Do it again!"
+  ],
+  "villager.wick.muddy": [
+    "Mud! Gran's going to be so cross. Brilliant!"
+  ],
   "villager.tobin.hello": [
     "Tobin. I farm the plot down the west lane. Glad to have a mage about, I'll tell you. Last few seasons have been hard going."
   ],
@@ -252,6 +276,12 @@
   ],
   "villager.tobin.hurt": [
     "Field won't tend itself, but I can barely lift the hoe like this."
+  ],
+  "villager.tobin.wet": [
+    "Now that's rain! Do the field next, would you?"
+  ],
+  "villager.tobin.muddy": [
+    "Mud's for fields, mage. Not farmers."
   ],
   "request.wick-lantern.title": [
     "Light the lantern"

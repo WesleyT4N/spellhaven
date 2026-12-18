@@ -38,6 +38,7 @@ import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
 import { drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
+import { drawRemarks, remarksFromEvents, stepRemarks, type Remark } from './remarks';
 import { drawDropsHd } from './dropView';
 import { drawFloatFloor, drawFloatHints, floatLift, ROOM_PROP } from './furnitureView';
 import { BagOverlay } from './overlays/bag';
@@ -101,6 +102,8 @@ export class PlayScene implements Scene {
   readonly particles = new ParticleFx();
   /** Pickup notes floating over the world. Looks only, like fx. */
   notes: Note[] = [];
+  /** What villagers are saying over their heads (remarks.ts). */
+  remarks: Remark[] = [];
   /** Steps left of the fade up from black after a rest. */
   fade = 0;
   /** Steps left of the circle opening on him after he arrives in another area (iris.ts). */
@@ -218,7 +221,7 @@ export class PlayScene implements Scene {
     this.onEvents(events);
     // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
     const frozen = liveSteps(this.world) === live;
-    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); this.holdSteady(); this.particles.step(this.world); }
+    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); stepRemarks(this.remarks); this.holdSteady(); this.particles.step(this.world); }
     this.feel.step(frozen);
     if (!frozen) stepRemains(this.remains, this.particles);
     if (!frozen) {
@@ -279,12 +282,13 @@ export class PlayScene implements Scene {
     remainsFromEvents(this.remains, events);
     this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
+    remarksFromEvents(this.remarks, events);
     if (events.some(e => e.type === 'mage-woke')) { this.fx.length = 0; this.particles.clear(); }
     toastsFromEvents(this.toasts, events);
     // the quest tracker's seal on a story goal just done rings like a request done (a request's own event already does)
     if (this.quests.update(this.world, events) === 'story') this.sound.play('request-done');
     // a new area: nothing playing follows him there, and the circle that closed on him opens again
-    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.particles.clear(); this.notes.length = 0; this.iris = IRIS_OPEN_STEPS; }
+    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.particles.clear(); this.notes.length = 0; this.remarks.length = 0; this.iris = IRIS_OPEN_STEPS; }
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
     for (const e of eventsOf(events, 'story-card')) { const card = CARDS[e.card]; if (card) this.overlays.push(new StoryCardOverlay(card, 0.72)); } // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
@@ -614,7 +618,7 @@ export class PlayScene implements Scene {
       // the transition's circle covers the HUD, so its words show only inside the circle too
       const iris = this.irisNow();
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
-      drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
+      drawNotesText(c, this.notes, this.camera(), at); drawRemarks(c, this.remarks, stateHere(this.world).actors, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
       if (iris) c.restore();
     }
     if (this.showDebug) this.drawDebugText(c);
