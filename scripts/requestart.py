@@ -92,6 +92,9 @@ def copies():
     load('cat').save(PROPS / 'cat.png')
     load('cat-stuck').save(PROPS / 'cat-stuck.png')
     load('fallen-tree').save(PROPS / 'fallen-tree.png')
+    # Isolde's nets on the beach, and the same nets once the tide has tangled them (an edit of the first)
+    load('nets').save(PROPS / 'nets.png')
+    load('nets-tangled').save(PROPS / 'nets-tangled.png')
     load('deadwood').save(PLANTS / 'deadwood.png')
     load('deadwood-picked').save(PLANTS / 'deadwood-picked.png')
 

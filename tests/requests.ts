@@ -54,8 +54,10 @@ for (const r of REQUESTS) {
   if (r.hintSpell) assert.ok(SPELLS.some(s => s.id === r.hintSpell), `${r.id}: hints at a real spell`);
   const propIds = new Set(town.props.map(p => p.id));
   const checkTarget = (t: Goal & { kind: 'tag' } | NonNullable<typeof r.spoil>): void => {
-    assert.ok(TAGS.some(tag => tag === t.tag));
+    // a request the sea spoils (a 'tide' goal) has no tag or target to its spoil
     const target = t.target;
+    if (!target) { assert.ok(leaves(r.goal).some(g => g.kind === 'tide'), `${r.id}: a spoil with no target is the tide's`); return; }
+    assert.ok(TAGS.some(tag => tag === t.tag));
     if (target.kind === 'prop') assert.ok(propIds.has(target.id), `${r.id}: prop ${target.id} is on the map`);
     else if (target.kind === 'actor') assert.ok(VILLAGERS.some(v => v.id === target.id) || r.spawn?.id === target.id, `${r.id}: actor ${target.id} exists`);
   };

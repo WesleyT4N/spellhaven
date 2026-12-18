@@ -35,6 +35,9 @@ export type GameEvent =
   | { type: 'wall-raised'; spell: string; pillars: Array<{ id: string; x: number; y: number }> }
   /** A wall's pillar came down: its time ran out, or it was knocked down. */
   | { type: 'wall-fell'; id: string; spell: string; x: number; y: number }
+  /** An Earth wall's pillar raised in the tide's way set as a sandbank (tide.ts): it stands until the sea has gone back down past it. */
+  | { type: 'wall-banked'; id: string; spell: string; x: number; y: number }
+  /** The tide in an area reached high water and began to go out (tide.ts). Once a day. */
   // the effect pipeline
   | { type: 'effect-landed'; effect: Effect; source: string; target: Target; x: number; y: number }
   | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number; /** It struck the monster's weak element. */ weak?: boolean; /** Burning's damage over time (states.ts): no hit pause, shove or stagger. */ dot?: boolean }

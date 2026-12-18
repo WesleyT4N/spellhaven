@@ -849,6 +849,27 @@
   "request.daily-brambles.hint": [
     "Burn the brambles on the forest path. Wind on a burning patch spreads the fire to the next one."
   ],
+  "request.daily-nets.title": [
+    "Keep the nets dry"
+  ],
+  "request.daily-nets.note": [
+    "Isolde's nets are out on the net flat at the beach. Keep the evening tide off them until it turns."
+  ],
+  "request.daily-nets.ask": [
+    "Set my nets out on the flat at the beach. The tide comes up the creek tonight and fills it. Keep the sea off them till it turns?"
+  ],
+  "request.daily-nets.remind": [
+    "The creek's the only way the sea gets onto that flat. Block it before the water does. Earth holds water. Nothing else will."
+  ],
+  "request.daily-nets.thanks": [
+    "Nets came through dry. Full of fish, too. Whatever you did to that creek, do it again sometime. Here."
+  ],
+  "request.daily-nets.hint": [
+    "Raise an Earth Wall across the creek's narrow neck, east of the cove, before the tide comes in."
+  ],
+  "request.daily-nets.spoiled": [
+    "Sea got to them. Knots and weed all through. That's my evening gone, then."
+  ],
   "garden.seeds": [
     "No seeds. The store on the square sells them."
   ],

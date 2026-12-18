@@ -143,6 +143,12 @@ const BURST_ROWS = {
     { at: 'hit', n: 22, kind: 'puff', shape: { ring: [34, 54] }, ground: true, off: [0, 0, 2], up: [4, 10], spread: 10, drag: 2, size: [3, 8], life: [0.5, 0.8], ramp: 'sand', a: 0.75 },
     { at: 'hit', n: 14, kind: 'grain', shape: { ring: [34, 54] }, up: [10, 22], grav: 260, size: [2, 1.5], life: [0.35, 0.5], ramp: 'crust', spin: [4, 8], floor: 'bounce' },
   ],
+  /** An Earth wall setting as a sandbank against the tide (tide.ts): wet sand slapped down round the pillar and a splash off its sea side. */
+  'bank-set': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [4, 16], thick: [5, 2], life: [0.35, 0.35], ramp: 'sand', rampFrom: 1, rampTo: 0 },
+    { at: 'hit', n: 14, kind: 'ember', shape: { disc: 8 }, up: [20, 40], spread: 25, grav: 300, size: [3, 2], life: [0.4, 0.6], ramp: 'sand', floor: 'bounce' },
+    { at: 'hit', n: 10, kind: 'drop', shape: { disc: 6 }, off: [0, 6, 2], up: [25, 45], spread: 30, grav: 300, size: [2, 2], life: [0.4, 0.6], ramp: 'water', rampFrom: 1, glow: 0.4, stretch: 1.2, floor: 'splash' },
+  ],
   // lasting states (states.ts): one burst for each reaction a spell makes with a state, and for two states ending
   /** Wet: water soaking in, a splash ring at the feet and drops thrown off. */
   'state-soak': [
@@ -285,6 +291,12 @@ const STEADY_ROWS = {
     { at: 'hit', rate: 38, dur: HELD, kind: 'flame', shape: { box: [13, 5, 6] }, off: [0, 0, 2], up: [10, 18], spread: 3, size: [12, 2.5], sj: 0.3, life: [0.4, 0.65], ramp: 'fire', rampFrom: 1, rampTo: 1, glow: 1.6 },
     { at: 'hit', rate: 9, dur: HELD, kind: 'spark', shape: { disc: 9 }, off: [0, 0, 14], up: [30, 55], spread: 14, size: [1.5, 1], life: [0.45, 0.7], ramp: 'fire', glow: 2 },
     { at: 'hit', rate: 4, dur: HELD, kind: 'puff', shape: { disc: 5 }, off: [0, 0, 26], dir: [1, 0, 0], speed: [3, 6], up: [12, 18], spread: 3, drag: 0.3, size: [3, 10], life: [1.1, 1.6], ramp: 'smoke', a: 0.6 },
+  ],
+  /** An Earth wall's pillar set as a sandbank (tide.ts): a low mound of wet sand round its foot and the sea lapping at it. */
+  'sandbank': [
+    { at: 'hit', n: 1, follow: true, kind: 'ring', r: [10, 10], thick: [6, 6], life: [1e6, 1e6], ramp: 'sand', rampFrom: 1, rampTo: 1, fade: 'none' },
+    { at: 'hit', rate: 0.9, dur: HELD, kind: 'ring', ground: true, r: [12, 18], thick: [1.5, 0.5], life: [1.1, 1.1], ramp: 'water', rampFrom: 1, rampTo: 1, glow: 0.3 },
+    { at: 'hit', rate: 2, dur: HELD, kind: 'grain', shape: { disc: 6 }, off: [0, 0, 6], grav: 160, size: [1.5, 1.5], life: [0.3, 0.5], ramp: 'sand' },
   ],
   /** Muddy: a ring of mud at the feet, clumps of it stuck on the body, blobs dropping off. */
   'state-muddy': [

@@ -99,6 +99,11 @@ export interface Area {
   spawns: Spawn[];
   /** Where the mage stands when a new game starts here. */
   start: { x: number; y: number };
+  /**
+   * An area with a tide (the beach): how high each corner point stands above the sea at low water, in tiles, as
+   * areas/sea.ts builds it. The tide (areas/sea.ts, tide.ts) covers the sand lower than its level that the sea can reach.
+   */
+  sea?: Float32Array;
 }
 
 /** An all-grass area with nothing on it. */

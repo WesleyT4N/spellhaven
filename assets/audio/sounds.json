@@ -9,6 +9,7 @@
   "shape-spray": { "file": "audio/sfx/shape-spray.mp3", "volume": 0.3 },
   "shape-ring": { "file": "audio/sfx/shape-ring.mp3", "volume": 0.35 },
   "wall-rise": { "file": "audio/sfx/wall-rise.mp3", "volume": 0.7 },
+  "wall-bank": { "file": "audio/sfx/wall-bank.mp3", "volume": 0.6 },
   "wall-fall": { "file": "audio/sfx/wall-fall.mp3", "volume": 0.55 },
   "brambles-burn": { "file": "audio/sfx/brambles-burn.mp3", "volume": 0.6 },
   "react-steam": { "file": "audio/sfx/react-steam.mp3", "volume": 0.6 },
