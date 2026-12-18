@@ -2,7 +2,7 @@
 // defense night, so it is read after the night's own page and before the next morning. It only reads the World.
 import { H, view, type Ctx } from '../../engine/gfx';
 import { REQUESTS } from '../../game/data/requests';
-import { SPELLS } from '../../game/data/spells';
+import { everySpell } from '../../game/data/spells';
 import { VILLAGERS } from '../../game/data/villagers';
 import { fill, line, lines, withTown } from '../../game/script';
 import { townName } from '../../game/story';
@@ -31,7 +31,7 @@ export class WeekSummaryOverlay implements Overlay {
     this.rows = [
       { icon: 'icon_pin', text: say('requests', { n: done, of: REQUESTS.length }) },
       { icon: 'icon_heart', text: say(lost ? 'heartsLost' : 'hearts', { n: friends, lost }) },
-      { icon: 'icon_seal', text: say('spells', { n: world.spells.known.length, of: SPELLS.length }) },
+      { icon: 'icon_seal', text: say('spells', { n: world.spells.known.length, of: everySpell().length }) },
       { icon: 'icon_thorn', text: say('monsters', { n: world.story.tally.monsters }) },
       { icon: 'icon_coin', text: say('gold', { n: world.story.tally.gold }) },
     ];

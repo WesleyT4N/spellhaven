@@ -1,5 +1,6 @@
 // What the player asks for in one step. src/scenes/controls.ts builds it from keys or touch; tests and the dev
 // script build it by hand. The rules never know which.
+import type { ShapeId } from './data/spells';
 
 
 export interface Intent {
@@ -12,6 +13,8 @@ export interface Intent {
   dodge: boolean;
   /** A rune slot pressed this step (0 to 3), or null. It adds that rune to the combination (runes.ts). */
   rune: number | null;
+  /** A shape key pressed this step (7 8 9 on the keyboard): the shape of the spell being built (runes.ts). Left out on most steps. */
+  shape?: ShapeId;
   /** Aim lock was pressed this step: lock onto a foe, or let go of the one he is locked onto (mage.ts). */
   lock: boolean;
   /** Clear was pressed this step: the runes pressed so far are dropped (runes.ts). Left out on most steps. */

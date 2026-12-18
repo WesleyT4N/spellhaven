@@ -194,6 +194,9 @@ const namedFor = (runes: readonly string[]): SpellRow | undefined => {
   return SPELLS.find(s => comboKey(s.runes) === key);
 };
 
+/** What a named spell's combination is called in a spell of another shape ('Steam' in Steam Bolt). */
+export const wordOf = (id: string): string => ROWS.find(r => r.id === id)?.word ?? id;
+
 /** Spells of other shapes, built once each so the same parts always give the same row. */
 const built = new Map<string, SpellRow>();
 
@@ -202,7 +205,7 @@ function reshape(named: SpellRow, to: ShapeId): SpellRow {
   const id = `${named.id}:${to}`, have = built.get(id);
   if (have) return have;
   const from = shapeRow(named.shape.kind), into = shapeRow(to), power = into.power / from.power;
-  const word = ROWS.find(r => r.id === named.id)?.word ?? named.name;
+  const word = wordOf(named.id);
   const scale = (n: number): number => Math.max(1, Math.round(n * power));
   const row: SpellRow = {
     id, name: `${word} ${into.name}`, runes: [...named.runes], about: into.about, hint: named.hint,

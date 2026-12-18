@@ -21,7 +21,7 @@ const cast = (events: GameEvent[]): string[] => eventsOf(events, 'spell-cast').m
 
 // a new mage has pressed nothing, knows no spells, and has all four runes
 let w = newWorld();
-assert.deepEqual(w.spells, { combo: [], spent: false, known: [], hinted: [], shots: [] });
+assert.deepEqual(w.spells, { combo: [], shape: null, spent: false, known: [], hinted: [], shots: [] });
 assert.deepEqual(RUNES.map(r => r.id), ['fire', 'water', 'earth', 'wind']);
 assert.ok(RUNES.every(r => runeKnown(w, r)));
 assert.deepEqual(types(play(w, 'rune 4; clear')), ['rune-pressed', 'combo-cleared']);
@@ -204,6 +204,40 @@ w = newWorld();
 w.mage.hp = 0;
 play(w, `mana 10; wait ${MANA_REGEN_STEPS * 3}`);
 assert.ok(w.mage.mana === 10 || w.mage.hp > 0, 'a mage who is down gets nothing back until he is up');
+
+// a spell is its runes and a shape, pressed in any order (7 8 9 on the keyboard). No shape is the runes' own
+w = newWorld();
+let shaped = play(w, 'rune 1; shape ring; cast');
+assert.deepEqual(eventsOf(shaped, 'shape-pressed').map(e => e.shape), ['ring']);
+assert.deepEqual(eventsOf(shaped, 'cast-start').map(e => e.spell), ['fireball:ring']);
+assert.equal(w.mage.mana, w.mage.maxMana - spellRow('fireball:ring').mana);
+assert.deepEqual(eventsOf(play(w, 'wait 60'), 'spell-cast').map(e => e.spell), ['fireball:ring'], 'Fire Ring goes off');
+w = newWorld();
+shaped = play(w, 'shape spray; rune 1; cast');
+assert.deepEqual(eventsOf(shaped, 'cast-start').map(e => e.spell), ['fireball:spray'], 'the shape can come first');
+w = newWorld();
+shaped = play(w, 'shape spray; shape bolt; rune 2; cast');
+assert.deepEqual(eventsOf(shaped, 'cast-start').map(e => e.spell), ['sprinkle:bolt'], 'a second shape replaces the first');
+w = newWorld();
+shaped = play(w, 'rune 1; shape bolt; cast');
+assert.deepEqual(eventsOf(shaped, 'cast-start').map(e => e.spell), ['fireball'], 'its own shape is the named spell');
+// after a cast the parts stay loaded, so cast repeats it; the next press of either starts a new spell
+w = newWorld();
+play(w, 'rune 2; shape ring; cast; wait 60');
+assert.deepEqual(eventsOf(play(w, 'cast'), 'cast-start').map(e => e.spell), ['sprinkle:ring'], 'cast repeats it');
+play(w, 'wait 60; shape bolt');
+assert.deepEqual([w.spells.combo, w.spells.shape], [[], 'bolt'], 'a shape after a cast starts afresh');
+assert.deepEqual(eventsOf(play(w, 'cast'), 'spell-fizzled').map(e => e.reason), ['empty'], 'a shape alone is no spell');
+play(w, 'rune 1; cast; wait 60; rune 2');
+assert.deepEqual([w.spells.combo, w.spells.shape], [['water'], null], 'a rune after a cast starts afresh too');
+// a full combination starts over with the next rune and keeps its shape; clear drops both
+w = newWorld();
+play(w, 'shape ring; rune 1; rune 2; rune 3');
+assert.deepEqual([w.spells.combo, w.spells.shape], [['earth'], 'ring']);
+assert.deepEqual(eventsOf(play(w, 'clear'), 'combo-cleared').length, 1);
+assert.deepEqual([w.spells.combo, w.spells.shape], [[], null]);
+play(w, 'shape ring');
+assert.equal(eventsOf(play(w, 'clear'), 'combo-cleared').length, 1, 'clear drops a shape pressed alone');
 
 console.log('runes ok');
 

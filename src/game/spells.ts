@@ -4,7 +4,7 @@
 import { alive, gapTo, vecOf, type Actor } from './actors';
 import { actorAt, hitBox, offMap, shotPropAt, TILE } from './area';
 import { STEP_HZ } from './clock';
-import { spellRow, type SpellRow } from './data/spells';
+import { spellRow, type ShapeId, type SpellRow } from './data/spells';
 import { landEffect, type Source, type Target } from './effects';
 import { eventsOf, type GameEvent } from './events';
 import { lockTarget } from './mage';
@@ -29,6 +29,8 @@ export interface Shot {
 export interface SpellsState {
   /** The runes pressed so far, in the order pressed: rune ids from data/runes.ts, at most MAX_RUNES. */
   combo: string[];
+  /** The shape pressed for it, or null for the combination's own shape (data/spells.ts, `spellFor`). */
+  shape: ShapeId | null;
   /** The combination has been cast. It stays loaded so cast repeats it; the next rune press starts a new one. */
   spent: boolean;
   /** The grimoire: ids of the spells the mage has cast, in the order he found them. */
@@ -38,7 +40,7 @@ export interface SpellsState {
   /** Shots in flight in the mage's area. */
   shots: Shot[];
 }
-export const newSpells = (): SpellsState => ({ combo: [], spent: false, known: [], hinted: [], shots: [] });
+export const newSpells = (): SpellsState => ({ combo: [], shape: null, spent: false, known: [], hinted: [], shots: [] });
 
 // world.ts steps runes through this file, which keeps the rune rules in runes.ts without another line there
 export { readRunes } from './runes';

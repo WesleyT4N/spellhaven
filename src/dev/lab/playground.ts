@@ -82,11 +82,11 @@ export function tendRange(world: World, range: Range, o: RangeOptions): void {
   }
 }
 
-/** The presses that cast a spell: its runes, one a step, then cast. */
+/** The presses that cast a spell: its shape, its runes, one a step, then cast. */
 export function spellPresses(row: SpellRow): Intent[] {
   const runes = row.runes.map(id => RUNES.findIndex(r => r.id === id));
   if (runes.some(i => i < 0)) throw new Error(`spell "${row.id}" names a rune that is not in the rune table`);
-  return [...runes.map(rune => ({ ...IDLE, rune })), { ...IDLE, cast: true }];
+  return [{ ...IDLE, shape: row.shape.kind }, ...runes.map(rune => ({ ...IDLE, rune })), { ...IDLE, cast: true }];
 }
 
 /**

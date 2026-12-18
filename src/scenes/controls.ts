@@ -4,9 +4,10 @@
 // keys come from settings.ts, which the options menu changes.
 import { moveAxis, pointerDropped, pointerHeld, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
 import type { Intent } from '../game/intent';
+import { SHAPE_IDS } from '../game/data/spells';
 import { devSeam } from './devSeam';
 import { tapTarget } from './layout';
-import { actionOf, keysFor, SLOT_KEYS, slotKeyFree, type ActionId } from './settings';
+import { actionOf, keysFor, SHAPE_ACTIONS, SLOT_KEYS, slotKeyFree, type ActionId } from './settings';
 import { notePush, touchStep, type TouchButtonId } from './touch';
 
 /** What a menu sees in one step. */
@@ -92,6 +93,7 @@ export function readControls(state: TouchState = { use: false, clear: false }): 
   hold ??= firstSlotKey();
   const turn = wheelTurn();
   const rune = (['rune0', 'rune1', 'rune2', 'rune3'] as const).findIndex(id => on.has(id));
+  const shape = SHAPE_IDS[firstPressed(SHAPE_ACTIONS) ?? -1];
   return {
     intent: {
       x: axis.x, y: axis.y,
@@ -99,6 +101,7 @@ export function readControls(state: TouchState = { use: false, clear: false }): 
       dodge: pressed('dodge') || on.has('dodge') || devSeam.autoDash === true,
       lock: pressed('lock') || on.has('lock'),
       rune: firstPressed(RUNE_ACTIONS) ?? (rune < 0 ? slot : rune),
+      ...(shape !== undefined ? { shape } : {}),
       interact: pressed('interact') || (on.has('cast') && state.use),
       ...(pressed('clear') || on.has('clear') ? { clear: true } : {}),
       quick: firstPressed(QUICK_ACTIONS) ?? quickTap, // H: a tap or click on a quick slot uses it

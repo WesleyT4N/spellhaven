@@ -16,7 +16,7 @@ import { canStand } from '../src/game/area';
 import { areaOf } from '../src/game/areas';
 import { STEP_HZ } from '../src/game/clock';
 import { RUNES } from '../src/game/data/runes';
-import { SPELLS } from '../src/game/data/spells';
+import { everySpell } from '../src/game/data/spells';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { IDLE, type Intent } from '../src/game/intent';
 import { runeKnown } from '../src/game/runes';
@@ -183,7 +183,7 @@ fc.assert(fc.property(anyJson, fc.array(fc.tuple(fc.nat(), fc.oneof(fc.integer()
   const patient = must(here.find(a => a.id === 'lab:patient'), "here.find(a => a.id === 'lab:patient')");
   assert.ok(patient.hp < patient.maxHp, 'the villager starts hurt, so a heal shows');
 
-  // every spell in the table can be cast from its button, back to back, with mana that never runs out
+  // every spell, each combination in each shape, can be cast from its button, back to back, with mana that never runs out
   // one step really played: a hit pause freezes the world for a few steps, and a press made meanwhile is kept
   const step = (intent: Intent): GameEvent[] => {
     for (let press = intent; ; press = { ...IDLE }) {
@@ -192,7 +192,7 @@ fc.assert(fc.property(anyJson, fc.array(fc.tuple(fc.nat(), fc.oneof(fc.integer()
       if (liveSteps(world) > live) return ev;
     }
   };
-  for (const row of SPELLS) {
+  for (const row of everySpell()) {
     const events = [...spellPresses(row).flatMap(step), ...Array.from({ length: row.castSteps + 2 }, () => step({ ...IDLE })).flat()];
     assert.equal(eventsOf(events, 'spell-fizzled').length, 0, `${row.id} does not fizzle`);
     assert.deepEqual(eventsOf(events, 'spell-cast').map(e => e.spell), [row.id], `${row.id} goes off once`);

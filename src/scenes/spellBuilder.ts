@@ -1,0 +1,166 @@
+// The effect builder: a spell's particles put together from its parts (Wes's pick: "build every effect from
+// parts"). Each element has its own particles and its own physics (fire rises and flickers, water falls and
+// splashes, earth arcs and bounces, wind swirls), each shape lays them out its own way (a bolt rides its shot and
+// bursts where it lands, a spray fans out in front, a ring spreads all round), and two different elements add a
+// blend where they meet (steam, magma, a fiery wind, mending, mist, sand). The named spells keep their hand-made
+// recipes from spellRecipes.ts; every other spell is built here, once, and kept. Numbers are Claude's picks.
+import { findSpell, sizeOf, type Shape, type SpellRow } from '../game/data/spells';
+import type { Emitter } from './particles';
+import { RECIPES, fireHit, fireTrail, type Recipe } from './spellRecipes';
+
+const E = [1, 0, 0] as const;
+type Element = 'fire' | 'water' | 'earth' | 'wind';
+const isElement = (r: string): r is Element => r === 'fire' || r === 'water' || r === 'earth' || r === 'wind';
+
+/** How one element looks in one spell: `k` scales its sizes, `c` its counts, and `reach` is the shape's radius or range. */
+interface Part { k: number; c: number; reach: number }
+const count = (n: number, p: Part): number => Math.max(1, Math.round(n * p.c));
+
+/** An element as a bolt: what rides the shot, and what bursts where it lands. */
+const BOLT: Record<Element, (p: Part) => Recipe> = {
+  fire: p => ({ fx: fireTrail(p.k), hit: fireHit(p.k) }),
+  water: p => ({
+    fx: [
+      { at: 'shot', n: 1, follow: true, kind: 'core', size: [8 * p.k, 8 * p.k], sj: 0, life: [5, 5], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 1.2, fade: 'none' },
+      { at: 'shot', n: 1, follow: true, kind: 'light', r: [18 * p.k, 18 * p.k], life: [5, 5], ramp: 'water', rampFrom: 1, rampTo: 2, a: 0.35, glow: 0.4, fade: 'none' },
+      // water is heavy: drops shake off the ball and fall to the ground, where they splash
+      { at: 'shot', rate: count(70, p), dur: 3, kind: 'drop', shape: { sphere: 3 * p.k }, dir: [-1, 0, 0], speed: [10, 30], spread: 14, grav: 280, size: [2, 2], life: [2, 2], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.6, stretch: 1.4, floor: 'splash' },
+      { at: 'shot', rate: count(30, p), dur: 3, kind: 'spark', shape: { sphere: 2 }, spread: 20, size: [1.5, 1], life: [0.2, 0.35], ramp: 'water', glow: 1.6 },
+    ],
+    hit: [
+      { at: 'hit', n: 1, kind: 'ring', ground: true, r: [3, 26 * p.k], thick: [2.5, 0.5], life: [0.4, 0.4], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.8 },
+      { at: 'hit', n: 1, kind: 'disc', ground: true, r: [4, 14 * p.k], grow: 0.4, life: [1.8, 1.8], ramp: 'water', rampFrom: 1, rampTo: 2, a: 0.8, fade: 'out' },
+      { at: 'hit', n: count(30, p), kind: 'drop', shape: { sphere: 3 }, spread: 90, up: [50, 100], grav: 300, size: [2, 2], life: [2, 2], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.7, stretch: 1.4, floor: 'splash' },
+      { at: 'hit', n: count(12, p), kind: 'spark', spread: 120, up: [30, 70], grav: 200, size: [1.5, 1], life: [0.25, 0.45], ramp: 'water', glow: 2 },
+    ],
+  }),
+  earth: p => ({
+    fx: [
+      { at: 'shot', n: 1, follow: true, kind: 'rock', size: [8 * p.k, 8 * p.k], sj: 0, life: [5, 5], ramp: 'earth', rampFrom: 1, rampTo: 2, spin: [6, 6], fade: 'none' },
+      // earth is heavy: grit trails off it and pebbles drop and bounce
+      { at: 'shot', rate: count(40, p), dur: 3, kind: 'grain', shape: { sphere: 3 }, dir: [-1, 0, 0], speed: [10, 25], spread: 12, grav: 160, size: [1.5, 1.5], life: [0.4, 0.7], ramp: 'sand' },
+      { at: 'shot', rate: count(10, p), dur: 3, kind: 'rock', shape: { sphere: 3 }, spread: 10, grav: 320, size: [2, 2], life: [0.9, 1.2], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [3, 8] },
+      { at: 'shot', rate: count(14, p), dur: 3, kind: 'puff', shape: { sphere: 2 }, spread: 6, up: [4, 10], size: [2.5, 6], life: [0.4, 0.6], ramp: 'sand', a: 0.7 },
+    ],
+    hit: [
+      { at: 'hit', n: 1, kind: 'ring', ground: true, r: [3, 26 * p.k], thick: [3, 0.5], life: [0.35, 0.35], ramp: 'earth', rampFrom: 1, rampTo: 1, glow: 0.3 },
+      { at: 'hit', n: count(16, p), kind: 'rock', shape: { sphere: 4 }, spread: 70, up: [60, 110], grav: 320, size: [3 * p.k, 2], life: [0.9, 1.3], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [4, 9] },
+      { at: 'hit', t: 0.05, n: count(10, p), kind: 'puff', shape: { sphere: 4 }, radial: [10, 30], spread: 12, up: [10, 24], drag: 1.4, size: [4, 9], life: [0.6, 0.9], ramp: 'sand', a: 0.85 },
+    ],
+  }),
+  wind: p => ({
+    fx: [
+      // wind has no body: streaks wind round the shot, and a few leaves ride it
+      { at: 'shot', rate: count(36, p), dur: 3, kind: 'streak', shape: { ring: 4 * p.k }, swirl: [9, 12], size: [0, 0], life: [0.25, 0.35], ramp: 'wind', trail: 10, width: [1.2, 1.8], a: 0.9 },
+      { at: 'shot', rate: count(12, p), dur: 3, kind: 'leaf', shape: { sphere: 3 }, swirl: [6, 9], drag: 1.5, size: [2.5, 2], life: [0.4, 0.6], ramp: 'leaf', spin: [6, 12] },
+      { at: 'shot', n: 1, follow: true, kind: 'light', r: [14 * p.k, 14 * p.k], life: [5, 5], ramp: 'wind', rampFrom: 1, rampTo: 1, a: 0.3, glow: 0.3, fade: 'none' },
+    ],
+    hit: [
+      { at: 'hit', n: count(10, p), kind: 'puff', shape: { sphere: 3 }, radial: [40, 70], spread: 10, drag: 3, size: [4, 9 * p.k], life: [0.5, 0.8], ramp: 'cloud', rampFrom: 1, a: 0.8 },
+      { at: 'hit', n: count(6, p), kind: 'streak', shape: { ring: 6 }, swirl: [5, 7], radial: [20, 40], drag: 0.8, size: [0, 0], life: [0.5, 0.7], ramp: 'wind', trail: 12, width: [1.4, 2], a: 0.9 },
+      { at: 'hit', n: count(10, p), kind: 'leaf', shape: { sphere: 3 }, radial: [30, 60], up: [20, 50], drag: 1.6, grav: 50, swirl: [2, 4], size: [2.5, 2], life: [0.8, 1.2], ramp: 'leaf', spin: [6, 12] },
+    ],
+  }),
+};
+
+/** An element as a spray: what fans out from the staff, and what comes down in the patch. `reach` is the patch's radius. */
+const SPRAY: Record<Element, (p: Part) => Emitter[]> = {
+  fire: p => [
+    { at: 'staff', rate: count(220, p), dur: 0.5, kind: 'ember', shape: { sphere: 2 }, off: [0, 0, -8], dir: E, speed: [120, 180], spread: 20 + p.reach * 0.5, spreadH: 0.6, up: [0, 20], drag: 2.2, size: [3, 8 * p.k], life: [0.35, 0.55], ramp: 'fire', rampFrom: 1, rampTo: 1, glow: 1.8 },
+    { at: 'staff', rate: count(36, p), dur: 0.5, kind: 'spark', off: [0, 0, -8], dir: E, speed: [130, 190], spread: 50, up: [10, 40], grav: 80, size: [1.5, 1], life: [0.25, 0.45], ramp: 'fire', glow: 2.4, stretch: 1.6 },
+    { at: 'target', t: 0.15, n: count(6, p), kind: 'puff', shape: { disc: p.reach * 0.5 }, up: [15, 30], size: [3, 8], life: [0.5, 0.8], ramp: 'smoke', a: 0.85 },
+    { at: 'target', n: 1, kind: 'light', r: [p.reach * 0.6, p.reach], life: [0.7, 0.7], ramp: 'fire', rampFrom: 2, rampTo: 3, a: 0.55, glow: 0.5, fade: 'inout' },
+  ],
+  water: p => [
+    { at: 'staff', rate: count(170, p), dur: 0.5, kind: 'drop', shape: { sphere: 2 }, dir: [1, 0, 0.25], speed: [60, 60 + p.reach * 1.6], spread: 16 + p.reach * 0.4, spreadY: 1.2, up: [15, 40], grav: 280, size: [2, 2], life: [2, 2], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.8, stretch: 1.6, floor: 'splash' },
+    { at: 'staff', rate: count(40, p), dur: 0.5, kind: 'spark', dir: E, speed: [40, 80], spread: 30, up: [5, 25], grav: 120, size: [1.5, 1], life: [0.25, 0.45], ramp: 'water', glow: 1.8 },
+    { at: 'target', t: 0.15, n: 1, kind: 'disc', r: [3, p.reach * 0.45], grow: 0.5, life: [1.6, 1.6], ramp: 'water', rampFrom: 1, rampTo: 2, a: 0.8, fade: 'out' },
+  ],
+  earth: p => [
+    { at: 'target', n: 1, kind: 'ring', r: [2, p.reach * 0.85], thick: [2.5, 0.5], life: [0.45, 0.45], ramp: 'earth', rampFrom: 1, rampTo: 1, glow: 0.4 },
+    { at: 'target', n: count(14, p), kind: 'rock', shape: { disc: p.reach * 0.35 }, radial: [10, 30], up: [50, 90], grav: 320, size: [2.5 * p.k, 2], life: [0.7, 1], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [3, 8] },
+    { at: 'target', t: 0.05, n: count(8, p), kind: 'puff', shape: { disc: p.reach * 0.4 }, radial: [8, 20], up: [10, 22], drag: 1.6, size: [3, 8], life: [0.6, 0.9], ramp: 'sand', a: 0.8 },
+    { at: 'staff', rate: count(30, p), dur: 0.35, kind: 'grain', off: [0, 0, -14], dir: E, speed: [100, 150], spread: 24, grav: 200, size: [1.5, 1.5], life: [0.3, 0.5], ramp: 'sand' },
+  ],
+  wind: p => [
+    { at: 'staff', n: count(9, p), kind: 'streak', shape: { arc: [16, 70, 0.6] }, off: [0, 0, -14], dir: E, speed: [150 + p.reach, 170 + p.reach], drag: 0.9, size: [0, 0], life: [0.55, 0.65], ramp: 'wind', trail: 14, width: [1.8, 2.4], a: 0.9 },
+    { at: 'staff', n: count(8, p), kind: 'leaf', shape: { box: [3, 8, 6] }, off: [0, 0, -14], dir: E, speed: [110, 170], spread: 30, up: [10, 30], drag: 2, grav: 60, size: [2.5, 2], life: [0.5, 0.8], ramp: 'leaf', spin: [6, 12] },
+    { at: 'feet', n: count(6, p), kind: 'puff', shape: { disc: 4 }, off: [8, 0, 1], dir: E, speed: [40, 70], spread: 20, spreadH: 0.3, drag: 3, size: [3, 7], life: [0.4, 0.6], ramp: 'cloud', rampFrom: 1, a: 0.75 },
+  ],
+};
+
+/** An element as a ring round the caster. `reach` is the ring's radius; a speed out of `reach * drag` carries a particle about that far. */
+const RING: Record<Element, (p: Part) => Emitter[]> = {
+  fire: p => [
+    { at: 'feet', n: 1, kind: 'ring', r: [6, p.reach], thick: [2.5, 0.5], life: [0.4, 0.4], ramp: 'fire', rampFrom: 1, rampTo: 2, glow: 1 },
+    { at: 'feet', n: 1, kind: 'light', r: [p.reach * 0.4, p.reach], life: [0.6, 0.6], ramp: 'fire', rampFrom: 2, rampTo: 3, a: 0.5, glow: 0.5 },
+    { at: 'feet', n: count(36, p), kind: 'ember', shape: { ring: 8 }, off: [0, 0, 4], radial: [p.reach * 1.6, p.reach * 2.4], drag: 2.4, up: [20, 50], size: [4 * p.k, 0.5], life: [0.4, 0.7], ramp: 'fire', glow: 1.9 },
+    { at: 'feet', t: 0.1, n: count(10, p), kind: 'puff', shape: { ring: [6, 12] }, radial: [p.reach * 0.8, p.reach * 1.4], drag: 2, up: [15, 30], size: [3, 9], life: [0.6, 0.9], ramp: 'smoke', a: 0.85 },
+  ],
+  water: p => [
+    { at: 'feet', n: 1, kind: 'ring', r: [6, p.reach], thick: [2.5, 0.5], life: [0.45, 0.45], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.8 },
+    { at: 'feet', n: count(44, p), kind: 'drop', shape: { ring: 8 }, off: [0, 0, 8], radial: [p.reach * 1.1, p.reach * 1.7], up: [60, 100], grav: 280, size: [1.8, 1.8], life: [2, 2], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.6, stretch: 1.4, floor: 'splash' },
+    { at: 'feet', t: 0.3, n: 1, kind: 'disc', r: [6, p.reach * 0.8], grow: 0.6, life: [1.8, 1.8], ramp: 'water', rampFrom: 1, rampTo: 2, a: 0.7, fade: 'out' },
+  ],
+  earth: p => [
+    { at: 'feet', n: 1, kind: 'ring', r: [8, p.reach], thick: [3, 0.5], life: [0.45, 0.45], ramp: 'earth', rampFrom: 1, rampTo: 1, glow: 0.3 },
+    { at: 'feet', n: count(18, p), kind: 'rock', shape: { ring: 8 }, radial: [p.reach * 1.3, p.reach * 2.2], up: [50, 80], grav: 300, size: [2.5 * p.k, 2], life: [0.8, 1.1], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [5, 10] },
+    { at: 'feet', n: count(14, p), kind: 'puff', shape: { ring: [8, 14] }, radial: [p.reach * 0.8, p.reach * 1.2], drag: 1, up: [6, 14], size: [4, 10], grow: 0.4, life: [0.7, 1], ramp: 'sand', a: 0.8 },
+  ],
+  wind: p => [
+    { at: 'feet', n: count(8, p), kind: 'streak', shape: { ring: [p.reach * 0.4, p.reach * 0.8] }, off: [0, 0, 8], hJ: [0, 12], swirl: [4, 6], radial: [10, 20], drag: 0.6, size: [0, 0], life: [0.7, 0.9], ramp: 'wind', trail: 14, width: [1.4, 2], a: 0.9 },
+    { at: 'feet', n: count(14, p), kind: 'leaf', shape: { ring: [6, 12] }, swirl: [3, 5], radial: [p.reach * 0.8, p.reach * 1.2], drag: 0.8, up: [20, 40], grav: 30, size: [2.5, 2], life: [0.9, 1.3], ramp: 'leaf', spin: [5, 10] },
+    { at: 'feet', n: count(12, p), kind: 'puff', shape: { ring: [6, 10] }, radial: [p.reach * 1.2, p.reach * 1.8], drag: 2.6, size: [4, 9], life: [0.5, 0.8], ramp: 'cloud', rampFrom: 1, a: 0.75 },
+  ],
+};
+
+/** What two different elements make where they meet: one emitter laid where the spell lands. */
+type Pair = 'fire+water' | 'earth+fire' | 'fire+wind' | 'earth+water' | 'water+wind' | 'earth+wind';
+const BLEND: Record<Pair, Omit<Emitter, 'at'>> = {
+  'fire+water': { n: 24, kind: 'puff', shape: { sphere: 6 }, radial: [20, 40], drag: 2, up: [20, 40], size: [5, 13], grow: 0.5, life: [0.9, 1.3], ramp: 'steam', a: 0.95 },
+  'earth+fire': { n: 16, kind: 'drop', shape: { sphere: 4 }, spread: 80, up: [40, 80], grav: 300, size: [2, 2], life: [2, 2], ramp: 'magma', rampFrom: 1, rampTo: 3, glow: 1.8, stretch: 1, floor: 'splash', splash: 'magma', splashSize: 0.7 },
+  'fire+wind': { n: 10, kind: 'streak', shape: { sphere: 6 }, swirl: [5, 8], radial: [20, 40], drag: 1, size: [0, 0], life: [0.4, 0.6], ramp: 'fire', rampTo: 3, trail: 10, width: [1.2, 2], glow: 1.4 },
+  'earth+water': { n: 12, kind: 'plus', shape: { disc: 14 }, off: [0, 0, 4], hJ: [0, 16], up: [16, 26], drag: 0.6, size: [6, 6], sj: 0.1, life: [0.9, 1.3], ramp: 'heal', rampFrom: 1, rampTo: 1, glow: 1.6 },
+  'water+wind': { n: 18, kind: 'puff', shape: { disc: 16 }, off: [0, 0, 3], hJ: [0, 7], radial: [10, 24], spreadH: 0.2, size: [6, 12], life: [1.2, 1.8], ramp: 'steam', a: 0.5, fade: 'inout' },
+  'earth+wind': { n: 60, kind: 'grain', shape: { ring: [6, 12] }, hJ: [0, 10], swirl: [5, 7], radial: [30, 50], drag: 0.6, up: [15, 40], grav: 20, size: [1.5, 1.5], sj: 0.4, life: [0.6, 1], ramp: 'sand' },
+};
+const isPair = (key: string): key is Pair => key in BLEND;
+
+/** How far a shape reaches: a bolt's range, a spray's or a ring's radius. */
+const reachOf = (shape: Shape): number => shape.kind === 'bolt' ? shape.range : shape.radius;
+
+/** Build a spell's effect from its parts. */
+export function buildRecipe(spell: SpellRow): Recipe {
+  const els = spell.runes.filter(isElement), size = sizeOf(spell.runes);
+  // the same element twice is one bigger, fuller part; two different ones share the space
+  const parts: Array<[Element, Part]> = size === 'twice' && els[0] ? [[els[0], { k: 1.4, c: 1.5, reach: reachOf(spell.shape) }]]
+    : els.map(el => [el, { k: size === 'two' ? 0.8 : 1, c: size === 'two' ? 0.6 : 1, reach: reachOf(spell.shape) }]);
+  const fx: Emitter[] = [], hit: Emitter[] = [];
+  for (const [el, p] of parts) {
+    if (spell.shape.kind === 'bolt') { const r = BOLT[el](p); fx.push(...r.fx); hit.push(...r.hit); }
+    else if (spell.shape.kind === 'spray') fx.push(...SPRAY[el](p));
+    else fx.push(...RING[el](p));
+  }
+  const pair = [...new Set(els)].sort().join('+');
+  if (isPair(pair)) {
+    const blend = BLEND[pair];
+    if (spell.shape.kind === 'bolt') hit.push({ ...blend, at: 'hit', t: 0.05 });
+    else if (spell.shape.kind === 'spray') fx.push({ ...blend, at: 'target', t: 0.15 });
+    else fx.push({ ...blend, at: 'feet', t: 0.1 });
+  }
+  return { fx, hit };
+}
+
+const built = new Map<string, Recipe>();
+/** The effect of the spell with this id: a named spell's own recipe, or one built from its parts and kept. */
+export function recipeFor(id: string): Recipe | undefined {
+  const own = RECIPES.get(id);
+  if (own) return own;
+  const have = built.get(id);
+  if (have) return have;
+  const spell = findSpell(id);
+  if (!spell) return undefined;
+  const recipe = buildRecipe(spell);
+  built.set(id, recipe);
+  return recipe;
+}

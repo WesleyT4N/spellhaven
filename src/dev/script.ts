@@ -51,7 +51,7 @@ import { DIRS, vecOf, type Dir } from '../game/actors';
 import { TILE } from '../game/area';
 import { AREAS } from '../game/areas';
 import { monsterRow } from '../game/data/monsters';
-import { spellRow } from '../game/data/spells';
+import { isShapeId, SHAPE_IDS, spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { dropFlights } from '../game/flights';
 import { IDLE, type Intent } from '../game/intent';
@@ -100,6 +100,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'dodge') press({ dodge: true });
     else if (cmd === 'lock') press({ lock: true });
     else if (cmd === 'rune') press({ rune: num(a, line) - 1 });
+    else if (cmd === 'shape') { const id = a ?? ''; if (!isShapeId(id)) throw new Error(`"${line}": expected a shape (${SHAPE_IDS.join(', ')})`); press({ shape: id }); }
     else if (cmd === 'interact') press({ interact: true });
     else if (cmd === 'clear') press({ clear: true });
     else if (cmd === 'sleep') press({ sleep: true });

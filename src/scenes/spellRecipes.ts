@@ -22,8 +22,8 @@ export const CAST: Emitter[] = [
   { at: 'staff', rate: 22, dur: 'charge', kind: 'spark', shape: { sphere: 3 }, spread: 14, size: [2, 1], life: [0.2, 0.35], ramp: 'magic', glow: 2.2 },
 ];
 
-// a shot's fire trail, shared by the fireballs (scaled by k)
-const fireTrail = (k: number): Emitter[] => [
+// a shot's fire trail, shared by the fireballs and the built fire bolts (spellBuilder.ts), scaled by k
+export const fireTrail = (k: number): Emitter[] => [
   { at: 'shot', n: 1, follow: true, kind: 'core', size: [10 * k, 10 * k], sj: 0, life: [5, 5], ramp: 'fire', rampFrom: 3, rampTo: 2, glow: 1.8, fade: 'none' },
   { at: 'shot', n: 1, follow: true, kind: 'ember', off: [0.5, 0, 2.2 * k], size: [7 * k, 7 * k], sj: 0, life: [5, 5], ramp: 'fire', rampFrom: 1, rampTo: 4, glow: 2.4, fade: 'none' },
   { at: 'shot', n: 1, follow: true, kind: 'ember', off: [1, 0, 4 * k], size: [3.5 * k, 3.5 * k], sj: 0, life: [5, 5], ramp: 'fire', rampTo: 5, glow: 3, fade: 'none' },
@@ -32,7 +32,7 @@ const fireTrail = (k: number): Emitter[] => [
   { at: 'shot', rate: 22 * k, dur: 2, kind: 'puff', shape: { sphere: 2 }, spread: 8, up: [10, 22], size: [2.5 * k, 6 * k], life: [0.4, 0.65], ramp: 'smoke', a: 0.8 },
   { at: 'shot', rate: 30 * k, dur: 2, kind: 'spark', spread: 45, up: [10, 30], grav: 60, size: [1.5, 1], life: [0.2, 0.35], ramp: 'fire', rampFrom: 1, glow: 2, stretch: 1.5 },
 ];
-const fireHit = (k: number): Emitter[] => [
+export const fireHit = (k: number): Emitter[] => [
   { at: 'hit', n: 1, kind: 'ember', size: [14 * k, 2], life: [0.18, 0.18], sj: 0, ramp: 'fire', glow: 2.2 },
   { at: 'hit', n: 1, kind: 'light', r: [18 * k, 38 * k], grow: 0.08, life: [0.45, 0.45], ramp: 'fire', rampFrom: 2, rampTo: 3, a: 0.6, glow: 0.5 },
   { at: 'hit', n: 1, kind: 'ring', r: [3, 24 * k], thick: [2.5, 0.5], life: [0.28, 0.28], ramp: 'fire', rampFrom: 2, rampTo: 1, glow: 0.8, ground: true },

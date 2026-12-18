@@ -498,7 +498,7 @@ function fireballLands(w: World): GameEvent[] {
   const PRESSES: Record<Exclude<keyof Intent, 'x' | 'y'>, Partial<Intent>> = {
     cast: { cast: true }, dodge: { dodge: true }, lock: { lock: true }, interact: { interact: true }, rune: { rune: 2 }, quick: { quick: 1 }, saved: { saved: true },
     clear: { clear: true }, sleep: { sleep: true }, rest: { rest: true }, act: { act: { kind: 'lift' } }, hold: { hold: 3 }, cycle: { cycle: -1 }, take: { take: 'wick-lantern' },
-    track: { track: 'wick-lantern' },
+    track: { track: 'wick-lantern' }, shape: { shape: 'ring' },
   };
   for (const [name, press] of Object.entries(PRESSES)) {
     const w = newWorld(1);

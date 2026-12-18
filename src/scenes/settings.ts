@@ -15,6 +15,9 @@ export const ACTIONS = [
   { id: 'rune1', name: 'Water rune', keys: ['KeyI'] },
   { id: 'rune2', name: 'Earth rune', keys: ['KeyO'] },
   { id: 'rune3', name: 'Wind rune', keys: ['KeyP'] },
+  { id: 'shape0', name: 'Bolt shape', keys: ['Digit7'] },
+  { id: 'shape1', name: 'Spray shape', keys: ['Digit8'] },
+  { id: 'shape2', name: 'Ring shape', keys: ['Digit9'] },
   { id: 'cast', name: 'Cast', keys: ['KeyK', 'Space'] },
   { id: 'clear', name: 'Clear runes', keys: ['KeyH'] },
   { id: 'interact', name: 'Use and talk', keys: ['KeyJ'] },
@@ -35,6 +38,8 @@ export type ActionId = typeof ACTIONS[number]['id'];
 export const isActionId = (id: string): id is ActionId => ACTIONS.some(a => a.id === id);
 /** The four rune keys' actions, in the order of the runes. */
 export const RUNE_ACTIONS: readonly ActionId[] = ['rune0', 'rune1', 'rune2', 'rune3'];
+/** The shape keys' actions, in the order of the shapes (SHAPE_IDS in data/spells.ts). */
+export const SHAPE_ACTIONS: readonly ActionId[] = ['shape0', 'shape1', 'shape2'];
 
 /** Keys with a fixed job, which no action can take: pause and go back, the dev overlay and the asset lab. */
 export const FIXED_KEYS: readonly string[] = ['Escape', 'Backquote', 'F2'];
