@@ -5,7 +5,7 @@
 import { alive, vecOf } from './actors';
 import type { Target } from './effects';
 import { PLOT_USE, plotCentre, plotsIn } from './garden';
-import { terrainAtPx, type Prop } from './area';
+import type { Prop } from './area';
 import { areaHere, areaIn, stateHere } from './here';
 import type { World } from './world';
 
@@ -52,11 +52,8 @@ export function reachOf(world: World): Reached | null {
     offer({ kind: 'actor', id: a.id }, a.kind, a, (x, y) =>
       Math.hypot(Math.max(Math.abs(a.x - x) - a.feet.halfW, 0), Math.max(Math.abs(a.y - y) - a.feet.halfD, 0)));
   }
-  const area = areaHere(world);
-  for (const p of area.props) {
+  for (const p of areaHere(world).props) {
     if (!p.use) continue;
-    // a gathering spot the tide has covered (tide.ts) is out of reach until the sea goes out again
-    if (p.plant && terrainAtPx(area, p.x, p.y) === 'water') continue;
     // distance to the ground the prop blocks (or to its base point if it blocks none)
     const s = p.solid ?? { halfW: 0, up: 0, down: 0 };
     offer({ kind: 'prop', id: p.id }, p.use, p, (x, y) =>

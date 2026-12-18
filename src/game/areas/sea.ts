@@ -15,7 +15,7 @@
 // This sits among the maps, not beside tide.ts, because here.ts's `areaIn` hands out the area with the tide on it,
 // and here.ts imports only maps and tables (tests/layers.ts).
 import { alive, isPillar, pillarSpell, type Actor } from '../actors';
-import { TERRAINS, TILE, type Area } from '../area';
+import { TERRAINS, terrainAtPx, TILE, type Area } from '../area';
 import { findSpell } from '../data/spells';
 import type { World } from '../world';
 import { must } from '../../must';
@@ -156,7 +156,7 @@ export function covered(a: Area, level: number, dams: ReadonlySet<number> = new 
   return out.sort((p, q) => p - q);
 }
 
-/** The area with these corner points turned to water. Kept by which corners, so the same tide gives the same Area (and the ground is not drawn again). */
+/** The area with these corner points turned to water, without the gathering spots they cover. Kept by which corners, so the same tide gives the same Area (and the ground is not drawn again). */
 const flooded = new WeakMap<Area, Map<string, Area>>();
 function withSea(base: Area, wet: readonly number[]): Area {
   if (!wet.length) return base;
@@ -167,7 +167,9 @@ function withSea(base: Area, wet: readonly number[]): Area {
   if (!area) {
     const corners = base.corners.slice();
     for (const i of wet) corners[i] = WATER;
-    area = { ...base, corners };
+    const sea: Area = { ...base, corners };
+    // the gathering spots out on the flats go under with them: out of reach and not drawn until the sea goes out
+    area = { ...sea, props: base.props.filter(p => !(p.plant && terrainAtPx(sea, p.x, p.y) === 'water')) };
     if (byKey.size > 48) byKey.clear(); // a day's tide passes through a few dozen of them; older ones are not asked for again
     byKey.set(key, area);
   }
