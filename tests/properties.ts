@@ -1632,7 +1632,8 @@ check('whatever the player does in a new game, the story stays whole: a known be
     for (const mv of moves) {
       // edits a script could make: walking through an exit, a night passing, having met everyone
       if (mv.press === 'hill' || mv.press === 'tower' || mv.press === 'town') { w.mage.area = mv.press; w.mage.x = areaOf(mv.press).start.x; w.mage.y = areaOf(mv.press).start.y; }
-      if (mv.press === 'night') w.time.day++;
+      // (the night is put on by hand: it is not spent on the way through an exit, which holds the world until he is across)
+      if (mv.press === 'night') { w.time.day++; w.crossing = 0; }
       if (mv.press === 'meet') for (const v of VILLAGERS) must(w.villagers.byId[v.id], 'w.villagers.byId[v.id]').met = true;
       for (let i = 0; i < mv.n; i++) {
         const first = i === 0;
