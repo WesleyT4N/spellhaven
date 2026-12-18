@@ -13,7 +13,6 @@ import { alive, dirOf, setState, type Actor, type Dir } from './actors';
 import { canStand } from './area';
 import { AREAS, areaOf } from './areas';
 import { STEP_HZ } from './clock';
-import { SECOND_SLOT } from './data/runes';
 import { AGAIN, ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, NAME_MIN, PATHS, type Aim } from './data/story';
 import { VILLAGERS, villagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
@@ -87,7 +86,7 @@ export function cleanName(raw: string): string | null {
 export function beginStory(world: World): void {
   const s = world.story, m = world.mage;
   Object.assign(s, newStory(), { guided: true, beat: 'arrive', named: false, walkIn: ARRIVE_STEPS, day: world.time.day });
-  world.progress.unlocks = world.progress.unlocks.filter(u => u !== SECOND_SLOT);
+  world.progress.skills = []; // the second rune slot is the skill tree's first skill, bought with his first level
   world.time.minutes = ARRIVE_MINUTES;
   m.area = 'town'; m.x = ARRIVE_AT.x; m.y = ARRIVE_AT.y; m.dir = 'north';
   s.lead = { path: 'welcome', next: 0, go: false, back: false };

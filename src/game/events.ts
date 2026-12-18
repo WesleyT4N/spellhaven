@@ -19,7 +19,7 @@ export type FizzleReason = 'empty' | 'unknown' | 'mana';
  * already on, nothing is ready, nothing to restore (or no room for more), the mage is busy, there is no such thing, or
  * (a defense) it cannot stand on that spot.
  */
-export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown' | 'spot' | 'way';
+export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown' | 'spot' | 'way' | 'points';
 
 export type GameEvent =
   // casting and spells
@@ -48,7 +48,9 @@ export type GameEvent =
   | { type: 'combo-cleared' }
   | { type: 'rune-locked'; rune: string }
   | { type: 'rune-unlocked'; rune: string }
-  | { type: 'rune-slot-unlocked'; slots: number }
+  // XP filled the bar: a new level, and the skill points he now has to spend; a point spent on a skill (skills.ts)
+  | { type: 'level-up'; level: number; points: number }
+  | { type: 'skill-learned'; skill: string; points: number }
   | { type: 'spell-fizzled'; actor: string; reason: FizzleReason; combo: string[]; x: number; y: number }
   | { type: 'spell-discovered'; spell: string }
   | { type: 'spell-hinted'; spell: string }

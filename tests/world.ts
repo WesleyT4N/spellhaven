@@ -95,7 +95,7 @@ w = newWorld();
 const got: GameEvent[] = [];
 grant(w, got, { gold: 12, xp: 5, items: [{ item: 'herb', count: 2 }], unlock: 'rune-wind' });
 grant(w, got, { gold: 3, unlock: 'rune-wind' });
-assert.deepEqual([w.progress.gold, w.progress.xp, w.progress.unlocks, countItem(w.bag, 'herb')], [15, 5, ['rune-slot-2', 'rune-wind'], 2]);
+assert.deepEqual([w.progress.gold, w.progress.xp, w.progress.unlocks, countItem(w.bag, 'herb')], [15, 5, ['rune-wind'], 2]);
 assert.ok(unlocked(w, 'rune-wind') && !unlocked(w, 'brewing'));
 assert.equal(got.length, 2);
 

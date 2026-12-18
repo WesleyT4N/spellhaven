@@ -153,6 +153,7 @@ export function parseScript(text: string): Op[] {
     else if (cmd === 'sell') press({ act: { kind: 'sell', item: a ?? '' } });
     else if (cmd === 'repair') press({ act: { kind: 'repair', repair: a ?? 'bench' } });
     else if (cmd === 'order') press({ act: { kind: 'order', upgrade: a ?? '' } });
+    else if (cmd === 'learn') press({ act: { kind: 'learn', skill: a ?? '' } });
     else if (cmd === 'upgrade') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { w.tower.upgrades.order = { id, day: w.time.day - 1 }; } }); }
     else if (cmd === 'brew') press({ act: { kind: 'brew', recipe: a ?? '' } });
     else if (cmd === 'collect') press({ act: { kind: 'collect' } });

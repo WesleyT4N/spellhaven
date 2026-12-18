@@ -20,6 +20,7 @@ import type { GameEvent } from './events';
 import type { Intent } from './intent';
 import { grant, unlocked } from './progress';
 import { giveHint } from './runes';
+import { skillTimes } from './skills';
 import { RUNES } from './data/runes';
 import { addFriendship, HEART_POINTS, villagerAlive } from './villagers';
 import type { World } from './world';
@@ -200,8 +201,10 @@ function end(world: World, events: GameEvent[], row: RequestRow, st: RequestStat
 function finish(world: World, events: GameEvent[], row: RequestRow, st: RequestState): void {
   st.taken = true; // done before he ever took it: it is his now, with no word about a new request
   end(world, events, row, st, 'done');
-  events.push({ type: 'request-done', request: row.id, villager: row.from, reward: row.reward, hearts: row.hearts });
-  grant(world, events, row.reward);
+  // the Good neighbour skill pays more gold
+  const reward = row.reward.gold ? { ...row.reward, gold: Math.round(row.reward.gold * skillTimes(world, 'requestGold')) } : row.reward;
+  events.push({ type: 'request-done', request: row.id, villager: row.from, reward, hearts: row.hearts });
+  grant(world, events, reward);
   addFriendship(world, events, row.from, row.hearts * HEART_POINTS);
 }
 

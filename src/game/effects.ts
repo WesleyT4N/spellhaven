@@ -7,6 +7,7 @@ import { MONSTERS, WEAK_DAMAGE } from './data/monsters';
 import type { GameEvent } from './events';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor } from './here';
+import { skillTimes } from './skills';
 
 /** What an effect is made of. The four runes plus heal and plain force. Add a tag here before using it. */
 export const TAGS = ['fire', 'water', 'earth', 'wind', 'heal', 'force'] as const;
@@ -62,7 +63,9 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   if (shut && (effect.damage || effect.push)) events.push({ type: 'hit-blocked', actor: a.id, tag: effect.tag, source: source.id, x: a.x, y: a.y });
   if (effect.damage && a.team !== source.team && a.invuln <= 0 && !shut) {
     const weak = isWeakTo(a, effect.tag);
-    const amount = hurt(a, weak ? effect.damage * WEAK_DAMAGE : effect.damage);
+    // the mage's own spells hit harder with the Power skill
+    const base = source.id === world.mage.id ? effect.damage * skillTimes(world, 'damage') : effect.damage;
+    const amount = hurt(a, weak ? base * WEAK_DAMAGE : base);
     if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y, ...(weak ? { weak } : {}) });
     if (a.hp <= 0) events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: source.id, x: a.x, y: a.y });
   }

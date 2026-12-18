@@ -19,6 +19,7 @@ import type { GameEvent } from './events';
 import type { Intent } from './intent';
 import { spill } from './drops';
 import { rand } from './rng';
+import { skillMore } from './skills';
 import type { World } from './world';
 import { must } from '../must';
 
@@ -161,7 +162,7 @@ export function stepGarden(world: World, _intent: Intent, events: GameEvent[]): 
         events.push({ type: 'sown', tx: plot.tx, ty: plot.ty, crop: row.id, ...at });
       } else if (use === 'harvest') {
         const row = must(cropIn(plot), 'a crop to harvest');
-        const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1));
+        const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1)) + skillMore(world, 'harvest');
         plot.crop = null; plot.growth = 0;
         spill(world, events, row.item, count, at.x, at.y, world.mage);
         events.push({ type: 'harvested', tx: plot.tx, ty: plot.ty, crop: row.id, item: row.item, count, ...at });

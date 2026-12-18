@@ -9,6 +9,7 @@ import type { Intent } from './intent';
 import { finishUse, USE_STEPS, USE_WALK } from './consume';
 import { holdingStaff } from './bag';
 import { beginCast } from './runes';
+import { castTime, skillTimes } from './skills';
 import { regenSteps } from './upgrades';
 import type { World } from './world';
 import { actorsHere, areaHere, stateHere } from './here';
@@ -190,7 +191,7 @@ export function tryDodge(world: World, intent: Intent, events: GameEvent[]): boo
   m.using = null;
   // dodge the way the stick points, or the way he faces when nothing is held
   m.dir = dirOf(intent.x, intent.y) ?? m.dir;
-  m.state = 'dodge'; m.t = 0; m.dodgeCd = DODGE_STEPS + DODGE_REST; m.invuln = Math.max(m.invuln, DODGE_INVULN);
+  m.state = 'dodge'; m.t = 0; m.dodgeCd = DODGE_STEPS + Math.round(DODGE_REST * skillTimes(world, 'dodgeRest')); m.invuln = Math.max(m.invuln, DODGE_INVULN);
   m.castQueued = false;
   events.push({ type: 'dodge-start', actor: m.id, x: m.x, y: m.y, dir: m.dir });
   dodgeStep(world);
@@ -265,11 +266,11 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (cast) {
     const row = beginCast(world, events);
     if (row) {
-      m.state = 'cast'; m.t = 0; m.casting = row.id; m.castSteps = row.castSteps;
+      m.state = 'cast'; m.t = 0; m.casting = row.id; m.castSteps = castTime(world, row.castSteps);
       // whatever speed he had drops to the shuffle at once, so a cast never carries him further than it should
       const most = WALK_SPEED * CAST_WALK / STEP_HZ, v = Math.hypot(m.vx, m.vy);
       if (v > most) { m.vx *= most / v; m.vy *= most / v; }
-      events.push({ type: 'cast-start', actor: m.id, spell: row.id, x: m.x, y: m.y, steps: row.castSteps });
+      events.push({ type: 'cast-start', actor: m.id, spell: row.id, x: m.x, y: m.y, steps: m.castSteps });
       return;
     }
   }

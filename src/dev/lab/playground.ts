@@ -5,7 +5,8 @@
 import { newActor, type Actor } from '../../game/actors';
 import { canStand } from '../../game/area';
 import { MONSTERS } from '../../game/data/monsters';
-import { RUNES, SECOND_SLOT } from '../../game/data/runes';
+import { RUNES } from '../../game/data/runes';
+import { TWIN_RUNES } from '../../game/data/skills';
 import type { SpellRow } from '../../game/data/spells';
 import { VILLAGERS } from '../../game/data/villagers';
 import { IDLE, type Intent } from '../../game/intent';
@@ -38,7 +39,8 @@ function spotNear(world: World, x: number, y: number, feet: Actor['feet'], taken
 /** A fresh World laid out for testing: every rune known and both rune slots open, and the targets standing round the mage. */
 export function newRange(seed = 1): { world: World; range: Range } {
   const world = newWorld(seed);
-  for (const flag of [SECOND_SLOT, ...RUNES.map(r => r.unlock)]) if (flag && !world.progress.unlocks.includes(flag)) world.progress.unlocks.push(flag);
+  for (const flag of RUNES.map(r => r.unlock)) if (flag && !world.progress.unlocks.includes(flag)) world.progress.unlocks.push(flag);
+  if (!world.progress.skills.includes(TWIN_RUNES)) world.progress.skills.push(TWIN_RUNES);
   // monsters that think (once they do) stand still here, so a spell can be watched landing
   world.monsters.calm = true;
   const m = world.mage, plan: Actor[] = [];

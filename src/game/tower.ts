@@ -12,6 +12,7 @@ import type { GameEvent } from './events';
 import { moveFurniture, stepFurniture, tidyFurniture, type Held, type Layout } from './furniture';
 import { areaIn } from './here';
 import type { Intent } from './intent';
+import { learn } from './skills';
 import { buy, sell } from './store';
 import type { World } from './world';
 import { REACH, REACH_RADIUS } from './reach';
@@ -64,6 +65,7 @@ export function stepTower(world: World, intent: Intent, events: GameEvent[], ask
     else if (act.kind === 'quick') setQuick(world, events, act.slot, act.item);
     else if (act.kind === 'move') moveFurniture(world, events, act.prop, act.x, act.y, act.face);
     else if (act.kind === 'tidy') tidyFurniture(world, events);
+    else if (act.kind === 'learn') learn(world, events, act.skill);
     // 'bar' is hotbar.ts's, and 'make', 'place' and 'lift' are defense.ts's
   }
   fillQuick(world);

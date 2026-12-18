@@ -73,6 +73,16 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 14 to 15: the quest tracker can follow a chosen request. A game saved before it follows the story's goal; the
   // missing slot is filled in as a new world's.
   14: () => {},
+  // 15 to 16: the skill tree. The second rune slot became its first skill (Twin runes): a game that had the slot's
+  // flag has the skill, given free. His level comes from the XP he has, so a game saved before it has a point for
+  // every level he has passed to spend.
+  15: world => {
+    const progress = isObject(world.progress) ? world.progress : (world.progress = { gold: 0, xp: 0, unlocks: [] });
+    const old = isList(progress.unlocks) ? progress.unlocks : [];
+    progress.skills = old.includes('rune-slot-2') ? ['twin-runes'] : [];
+    progress.spent = 0;
+    progress.unlocks = old.filter(u => u !== 'rune-slot-2');
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

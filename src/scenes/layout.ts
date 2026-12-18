@@ -42,7 +42,9 @@ export const runeSlot = (i: number): Rect =>
 /** The two quick-item slots, under the health and mana bars. */
 export const QUICK = 30;
 /** The box of quick slot i (0 or 1). */
-export const quickSlot = (i: number): Rect => ({ x: 70 + i * (QUICK + 4), y: 54, w: QUICK, h: QUICK });
+/** The top of the quick slots and the gold box, under the health, mana and XP box. */
+export const QUICK_Y = 67;
+export const quickSlot = (i: number): Rect => ({ x: 70 + i * (QUICK + 4), y: QUICK_Y, w: QUICK, h: QUICK });
 
 const slotAt = (p: Point, n: number, box: (i: number) => Rect): number | null => {
   for (let i = 0; i < n; i++) if (inRect(p, box(i))) return i;

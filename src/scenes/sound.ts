@@ -123,6 +123,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       // wood cutting: the cut, and the trunk giving way (the crash comes when the crown lands: the play scene plays it)
       case 'tree-cut': out.add('tree-chop'); break;
       case 'tree-felled': out.add('tree-chop'); out.add('tree-crack'); break;
+      // the skill tree: the bar filling to a new level, and a point spent on a skill
+      case 'level-up': out.add('level-up'); break;
+      case 'skill-learned': out.add('skill-learn'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');
@@ -131,7 +134,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       // quest is chosen in the quest log, which makes the menu's own sound; a story goal done is the play scene's, see questView.ts)
       case 'actor-healed': case 'actor-pushed': case 'cast-cancelled': case 'cast-end': case 'effect-landed':
       case 'furniture-turned': case 'hit': case 'mana-restored': case 'plot-made': case 'plot-watered': case 'quick-set':
-      case 'quest-tracked': case 'request-cleared': case 'rune-slot-unlocked': case 'story-beat': case 'talk': case 'use-cancelled': case 'use-start':
+      case 'quest-tracked': case 'request-cleared': case 'story-beat': case 'talk': case 'use-cancelled': case 'use-start':
       // spilling is heard as whatever spilled it (a monster falling, a tree, a plant pulled); a piece setting off for the mage as its catch
       case 'dropped': case 'drop-pulled':
         break;

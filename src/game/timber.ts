@@ -19,6 +19,7 @@ import type { GameEvent } from './events';
 import { pauseFor, type Tier } from './hitFeel';
 import { spill } from './drops';
 import { rand } from './rng';
+import { skillMore } from './skills';
 import type { World } from './world';
 import { findActor, stateIn } from './here';
 
@@ -82,7 +83,7 @@ export function stepTimber(world: World, events: GameEvent[]): void {
       events.push({ type: 'tree-cut', prop: id, tree: row.id, cuts, of: row.toughness, away, x: prop.x, y: prop.y, pause: mine ? pauseFor(world, CUT_TIER) : 0 });
       continue;
     }
-    const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1));
+    const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1)) + skillMore(world, 'logs');
     props[id] = { [FELLED]: world.time.day };
     spill(world, events, row.item, count, prop.x + away * FALL_SPILL, prop.y, undefined, FALL_STEPS);
     events.push({ type: 'tree-felled', prop: id, tree: row.id, item: row.item, count, away, x: prop.x, y: prop.y, pause: mine ? pauseFor(world, FELL_TIER) : 0 });
