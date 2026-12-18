@@ -312,20 +312,20 @@
    "h": 26
   },
   "touch_rune": {
-   "w": 39,
-   "h": 41
+   "w": 49,
+   "h": 51
   },
   "touch_cast": {
-   "w": 61,
-   "h": 63
+   "w": 77,
+   "h": 79
   },
   "touch_saved": {
    "w": 35,
    "h": 37
   },
   "touch_dodge": {
-   "w": 45,
-   "h": 47
+   "w": 57,
+   "h": 59
   },
   "touch_stick_base": {
    "w": 81,
@@ -360,13 +360,13 @@
    "h": 41
   },
   "touch_rune_on": {
-   "w": 39,
-   "h": 41,
+   "w": 49,
+   "h": 51,
    "note": "a rune button whose rune is in the combination"
   },
   "touch_rune_locked": {
-   "w": 39,
-   "h": 41,
+   "w": 49,
+   "h": 51,
    "note": "a rune button whose rune is not unlocked yet"
   },
   "touch_pause": {
@@ -458,6 +458,26 @@
   "icon_wood": {
    "w": 17,
    "h": 12
+  },
+  "shape_bolt": {
+   "w": 24,
+   "h": 24,
+   "note": "a spell shape's picture in the touch flick fan (hud.ts); PixelLab pixen, art-src/shapes/"
+  },
+  "shape_spray": {
+   "w": 24,
+   "h": 24,
+   "note": "a spell shape's picture in the touch flick fan (hud.ts); PixelLab pixen, art-src/shapes/"
+  },
+  "shape_ring": {
+   "w": 24,
+   "h": 24,
+   "note": "a spell shape's picture in the touch flick fan (hud.ts); PixelLab pixen, art-src/shapes/"
+  },
+  "shape_wall": {
+   "w": 24,
+   "h": 24,
+   "note": "a spell shape's picture in the touch flick fan (hud.ts); PixelLab pixen, art-src/shapes/"
   },
   "skill_twin_runes": {
    "w": 28,

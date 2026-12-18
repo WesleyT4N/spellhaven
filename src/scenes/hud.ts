@@ -2,7 +2,7 @@
 import { H, view, type Ctx } from '../engine/gfx';
 import { fingersDown, moveAxis, stick, touchActive } from '../engine/input';
 import { RUNES, type RuneRow } from '../game/data/runes';
-import { shapeRow } from '../game/data/spells';
+import { shapeRow, type ShapeId } from '../game/data/spells';
 import { brewLeft } from '../game/alchemy';
 import { BAR_SLOTS, countItem, holdingStaff } from '../game/bag';
 import { heldAction } from '../game/hotbar';
@@ -15,8 +15,8 @@ import type { World } from '../game/world';
 import { hintFor, walkHint, RUNE_ACTIONS, slotKeyFree } from './settings';
 import { BAR, BAR_Y, hotbarSlot, QUICK, QUICK_Y, quickSlot, RUNE_Y, runeSlot } from './layout';
 import { liftablePiece } from '../game/furniture';
-import { clearShown, FLICKS, isPushed, isRuneButton, mainButtonUse, touchButtonAt, touchButtons, USE_NAME, type TouchButton } from './touch';
-import { bar, icon, iconCentred, kit, label, panel } from './ui';
+import { clearShown, FLICKS, flickShape, isPushed, isRuneButton, mainButtonUse, touchButtonAt, touchButtons, USE_NAME, type TouchButton } from './touch';
+import { bar, icon, iconCentred, kit, kitColor, label, panel, uiFont } from './ui';
 import { must } from '../must';
 
 /** What the action button says for the item in hand. */
@@ -198,17 +198,13 @@ export function drawHudText(c: Ctx, world: World): void {
       else if (b.id === 'dodge') label(c, world.tower.held ? 'Back' : 'Dodge', b.x, b.y + 5 + down, { align: 'center', outline: true });
       else if (b.id === 'lock' && (world.tower.held || liftablePiece(world))) label(c, world.tower.held ? 'Turn' : 'Lift', b.x, b.y + 5 + down, { align: 'center', outline: true });
     }
-    // a finger held on a rune button: the shapes it can be flicked to, each the way it goes
+    // a finger held on a rune button: a fan of the shapes it can be flicked to, each a picture the way it goes.
+    // Once the finger leans one way, that one is lit and the others fade
     if (staff) for (const f of fingersDown()) {
       const b = touchButtonAt(f);
       if (!b || !isRuneButton(b.id)) continue;
-      for (const way of FLICKS) {
-        // a shape he has not learned yet (lessons.ts) is greyed out
-        const a = way.deg * Math.PI / 180, out = b.r + 20, learned = world.spells.shapes.includes(way.shape);
-        c.globalAlpha = learned ? 1 : 0.4;
-        label(c, shapeRow(way.shape).name, b.x + Math.cos(a) * out, b.y - Math.sin(a) * out + 5, { align: 'center', color: learned ? 'highlight' : 'text_muted', outline: true });
-        c.globalAlpha = 1;
-      }
+      const aim = Math.hypot(f.dx, f.dy) >= FLICK_LEAN ? flickShape(f.dx, f.dy) : null;
+      flickFan(c, world, b, aim);
     }
     return;
   }
@@ -226,4 +222,55 @@ export function drawHudText(c: Ctx, world: World): void {
   c.globalAlpha = PLAY_ALPHA;
   playKeys(world).forEach((k, i, all) => label(c, k.key(), PLAY_X + 15, playY(i, all.length) + 9, { size: 12, outline: true }));
   c.globalAlpha = 1;
+}
+
+/** How far a finger on a rune button must slide (game pixels) before the shape it leans toward is lit; a flick casts at FLICK_DIST. */
+const FLICK_LEAN = 4;
+/** The fan's bubbles: their radius, and how far their middles sit past the rune button's edge (game pixels). Far
+ *  enough apart that neighbours 45 degrees apart do not touch, with room under each for its name. */
+const BUBBLE_R = 26, FAN_OUT = 84;
+/** How much bigger the bubble the finger leans toward is. */
+const LIT_GROW = 1.2;
+
+/**
+ * The flick fan of a held rune button: a dark disc that sinks the other buttons, and a round bubble for each shape
+ * with its picture and its name, each the way its flick goes. The fan keeps its directions but slides in from the
+ * screen's edges so every bubble shows whole. A shape he has not learned yet (lessons.ts) is faint.
+ */
+function flickFan(c: Ctx, world: World, b: TouchButton, aim: ShapeId | null): void {
+  const out = b.r + FAN_OUT, edge = BUBBLE_R * LIT_GROW + 4;
+  const ox = Math.min(b.x, view.w - edge - out * Math.SQRT1_2), oy = Math.max(b.y, edge + out);
+  c.save();
+  c.globalAlpha = 0.62; c.fillStyle = kitColor('ink');
+  c.beginPath(); c.arc(ox, oy, out + 40, 0, Math.PI * 2); c.fill();
+  c.restore();
+  // the held rune again, over the disc, pressed in
+  const rune = RUNES[Number(b.id.slice(4))];
+  icon(c, 'touch_rune_on', b.x - b.r, b.y - b.r + 2);
+  const g = rune && kit()?.sprites[`${rune.icon}_glyph2`];
+  if (rune && g) icon(c, `${rune.icon}_glyph2`, b.x - Math.floor(g.w / 2) + 1, b.y - Math.floor(g.h / 2) + 2);
+  for (const way of FLICKS) {
+    const learned = world.spells.shapes.includes(way.shape);
+    const look = !learned ? 'unknown' : aim === null ? 'shown' : aim === way.shape ? 'lit' : 'faded';
+    const a = way.deg * Math.PI / 180, x = ox + Math.cos(a) * out, y = oy - Math.sin(a) * out;
+    const r = BUBBLE_R * (look === 'lit' ? LIT_GROW : 1);
+    c.save();
+    c.globalAlpha = look === 'unknown' ? 0.35 : look === 'faded' ? 0.7 : 1;
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
+    c.fillStyle = kitColor(look === 'lit' ? 'wood' : 'parchment'); c.fill();
+    c.lineWidth = 2; c.strokeStyle = kitColor('ink'); c.stroke();
+    if (look === 'lit') { c.beginPath(); c.arc(x, y, r + 3, 0, Math.PI * 2); c.strokeStyle = kitColor('highlight'); c.stroke(); }
+    iconCentred(c, `shape_${way.shape}`, x, y);
+    c.restore();
+    // the name on a solid dark tab, so the buttons under the fan never show through it; faint letters for a shape
+    // not learned yet
+    const name = shapeRow(way.shape).name;
+    c.font = uiFont(16);
+    const tw = Math.ceil(c.measureText(name).width) + 8;
+    c.fillStyle = kitColor('ink');
+    c.beginPath(); c.roundRect(Math.round(x - tw / 2), Math.round(y + r + 1), tw, 15, 4); c.fill();
+    c.globalAlpha = look === 'unknown' ? 0.5 : 1;
+    label(c, name, x, y + r + 12, { align: 'center', color: look === 'lit' ? 'highlight' : 'cream' });
+    c.globalAlpha = 1;
+  }
 }

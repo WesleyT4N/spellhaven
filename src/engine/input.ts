@@ -107,8 +107,9 @@ export const wheelTurn = (): 1 | -1 | 0 => (wheel > 0 ? 1 : wheel < 0 ? -1 : 0);
 export const taps = (): readonly Tap[] => tapList;
 /** The flicks since the last step. */
 export const flicks = (): readonly Flick[] => flickList;
-/** Where each finger that is down and has not flicked went down (not the walk stick's), in game pixels. */
-export const fingersDown = (): Array<{ x: number; y: number }> => [...fingers.values()].filter(f => !f.flicked).map(f => ({ x: f.x0, y: f.y0 }));
+/** Where each finger that is down and has not flicked went down (not the walk stick's), and how far it has slid since (dx, dy), in game pixels. */
+export const fingersDown = (): Array<{ x: number; y: number; dx: number; dy: number }> =>
+  [...fingers.values()].filter(f => !f.flicked).map(f => ({ x: f.x0, y: f.y0, dx: f.x - f.x0, dy: f.y - f.y0 }));
 /** Where the screen was first tapped or clicked this step, in game pixels, or null. */
 export const tapped = (): { x: number; y: number } | null => tapList[0] ?? null;
 

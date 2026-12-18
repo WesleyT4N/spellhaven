@@ -24,6 +24,9 @@
 //   stick <dir> <steps>     push the touch walk stick a direction (n, ne, e ...) for some steps
 //   flick <button> <dir>    a finger down on a touch button that slides 24 game pixels a direction (n, nw, w ...) and lifts:
 //                    a rune button flicked n casts a bolt, nw a ring, w a spray, ne a wall
+//   fingerdown <button> [dir] [px]   a finger put down on a touch button and, given a direction, slid px game pixels
+//                    that way (8 if not given), then left down so a shot shows what a held finger shows
+//   fingerup         take up the finger `fingerdown` left down
 //   live <n>         let n steps pass with the real input path running (after a touch, where `wait` would do too)
 //   debug            toggle the dev overlay (collision boxes, state, recent events)
 //   title            go to the title screen (ui and tap then work its menu; shot works; the rest need a game)
@@ -49,7 +52,7 @@ import { serveBuild } from './serve';
 
 /** Where the touch stick is pushed for each direction. */
 const STICK: Partial<Record<string, readonly [number, number]>> = { n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1] };
-const DRIVER_ONLY = ['shot', 'mapshot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'craft', 'ui', 'tap', 'drag', 'touch', 'press', 'flick', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title', 'newgame', 'keys'];
+const DRIVER_ONLY = ['shot', 'mapshot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'craft', 'ui', 'tap', 'drag', 'touch', 'press', 'flick', 'fingerdown', 'fingerup', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title', 'newgame', 'keys'];
 /** "20" is a number, "true" a switch, anything else text. */
 const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
 
@@ -166,7 +169,18 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
           return !!at;
         }, [a ?? '', v[0] * 24 / len, v[1] * 24 / len] as const);
         if (!found) throw new Error(`"${line}": "${a}" is not a touch button`);
-      } else if (cmd === 'stick') {
+      } else if (cmd === 'fingerdown') {
+        const v = b ? STICK[b] : [0, 0];
+        if (!v) throw new Error(`"${line}": "${b}" is not a direction (${Object.keys(STICK).join(', ')})`);
+        const len = Math.hypot(v[0] ?? 0, v[1] ?? 0) || 1, px = Number(more[0] ?? 8);
+        const found = await page.evaluate(([id, x, y]) => {
+          const r = window.spellhaven, at = r.touchButtons().find(t => t.id === id);
+          if (at) r.holdFinger({ x: at.x, y: at.y }, x || y ? { x: at.x + x, y: at.y + y } : undefined);
+          return !!at;
+        }, [a ?? '', (v[0] ?? 0) * px / len, (v[1] ?? 0) * px / len] as const);
+        if (!found) throw new Error(`"${line}": "${a}" is not a touch button`);
+      } else if (cmd === 'fingerup') await page.evaluate(() => window.spellhaven.liftFinger());
+      else if (cmd === 'stick') {
         const v = STICK[a ?? ''];
         if (!v) throw new Error(`"${line}": "${a}" is not a direction (${Object.keys(STICK).join(', ')})`);
         await page.evaluate(([x, y, n]) => window.spellhaven.finger({ x: 64, y: 320 }, n, { x: 64 + x * 30, y: 320 + y * 30 }), [v[0], v[1], Number(b ?? 1)] as const);

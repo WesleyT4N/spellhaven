@@ -50,6 +50,9 @@ function play(): PlayScene {
 }
 
 /** `window.spellhaven`: what a script or the browser tests can ask of the game. */
+/** The finger holdFinger left down: how to send it an event, and where it is. */
+let held: { send: (type: string, at: { x: number; y: number }) => void; at: { x: number; y: number } } | null = null;
+
 function makeHook() {
   const controls = (c: Partial<Controls>): Controls => ({ intent: { ...IDLE }, ui: NO_UI, pause: false, bag: false, debug: false, ...c });
   const stepOnce = (intent: Intent): GameEvent[] => play().step(controls({ intent }));
@@ -136,6 +139,29 @@ function makeHook() {
       if (to) send('pointermove', to);
       this.live(steps);
       send('pointerup', to ?? at);
+      this.live(1);
+    },
+    /**
+     * A real finger put down at a point (game pixels) and, with `to`, slid there, then left down for two steps of
+     * real input, so a screenshot shows what a held finger shows. liftFinger takes it up.
+     */
+    holdFinger(at: { x: number; y: number }, to?: { x: number; y: number }): void {
+      const canvas = elementById('game', HTMLCanvasElement), r = canvas.getBoundingClientRect();
+      const p = to ?? at;
+      const send = (type: string, q: { x: number; y: number }): void => {
+        canvas.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 32, bubbles: true,
+          clientX: r.left + q.x * r.width / view.w, clientY: r.top + q.y * r.height / view.h }));
+      };
+      send('pointerdown', at);
+      if (to) send('pointermove', to);
+      held = { send, at: p };
+      this.live(2);
+    },
+    /** Lift the finger holdFinger put down. */
+    liftFinger(): void {
+      if (!held) return;
+      held.send('pointerup', held.at);
+      held = null;
       this.live(1);
     },
     /** The touch buttons and where they are on this screen. */
