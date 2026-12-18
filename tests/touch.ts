@@ -1,6 +1,7 @@
 // The touch buttons' layout, on every screen shape the game takes (4:3 to 21:9): every button is on screen and
 // on the right half (a touch that starts on the left half is the walk stick), no two overlap, and a finger
-// anywhere on a button presses that button and no other.
+// anywhere on a button presses that button and no other. A rune button flicked up, up-left or left casts a
+// bolt, a ring or a spray, a little off each way still counts, and the other ways cast nothing.
 import assert from 'node:assert/strict';
 import { H, MAX_ASPECT, MIN_ASPECT, setView, view } from '../src/engine/gfx';
 import { RUNES } from '../src/game/data/runes';
@@ -11,8 +12,21 @@ import { useHint } from '../src/game/useHint';
 import { newWorld } from '../src/game/world';
 import { stateIn } from '../src/game/here';
 import { hotbarPlace, hotbarSlot, hotbarSlotAt, quickSlot, runeSlot, tapTarget } from '../src/scenes/layout';
-import { clearShown, mainButtonUse, touchButtonAt, touchButtons, TOUCH_SLOP, USE_NAME } from '../src/scenes/touch';
+import { clearShown, flickShape, FLICKS, isRuneButton, mainButtonUse, touchButtonAt, touchButtons, TOUCH_SLOP, USE_NAME } from '../src/scenes/touch';
 import { must } from '../src/must';
+
+// flicks: each way its shape, 20 degrees off it still, and down or right nothing
+const way = (deg: number, len = 24): [number, number] => [Math.cos(deg * Math.PI / 180) * len, -Math.sin(deg * Math.PI / 180) * len];
+for (const f of FLICKS) {
+  assert.equal(flickShape(...way(f.deg)), f.shape, `a flick at ${f.deg} degrees casts a ${f.shape}`);
+  assert.equal(flickShape(...way(f.deg - 20)), f.shape);
+  assert.equal(flickShape(...way(f.deg + 20)), f.shape);
+}
+assert.equal(flickShape(0, -24), 'bolt');
+assert.equal(flickShape(-24, 0), 'spray');
+assert.equal(flickShape(-17, -17), 'ring');
+for (const deg of [0, 45, 225, 270, 315]) assert.equal(flickShape(...way(deg)), null, `a flick at ${deg} degrees casts nothing`);
+for (const b of touchButtons()) assert.equal(isRuneButton(b.id), b.id.startsWith('rune'), `${b.id} is a rune button or not`);
 
 for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   setView(aspect);
