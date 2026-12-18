@@ -58,15 +58,15 @@ try {
   assert.deepEqual(game.errors, []);
 
   // a tweak applies at once: at twice the frame rate the same moment shows a later frame
-  await game.run('lab fx fireball-shot; labview paused=true t=6 bg=grass');
+  await game.run('lab fx brew-bubbles; labview paused=true t=6 bg=grass');
   const before = await stage();
-  await game.run('labset fx/effects.json effects.fireball-shot.fps 28');
+  await game.run('labset fx/effects.json effects.brew-bubbles.fps 28');
   assert.notEqual((await stage()).hash, before.hash, 'the picture changed with the frame rate');
-  assert.deepEqual(await lab(l => l.dirty()), { 'fx/effects.json': ['effects.fireball-shot.fps'] });
+  assert.deepEqual(await lab(l => l.dirty()), { 'fx/effects.json': ['effects.brew-bubbles.fps'] });
   // typing into the panel does the same, and the page says the file has unsaved tweaks
-  const input = game.page.locator('.lab input[data-path="effects.fireball-shot.anchor.0"]');
+  const input = game.page.locator('.lab input[data-path="effects.brew-bubbles.anchor.0"]');
   await input.fill('30');
-  assert.deepEqual(await lab(l => l.dirty()), { 'fx/effects.json': ['effects.fireball-shot.fps', 'effects.fireball-shot.anchor.0'] });
+  assert.deepEqual(await lab(l => l.dirty()), { 'fx/effects.json': ['effects.brew-bubbles.fps', 'effects.brew-bubbles.anchor.0'] });
   assert.ok(await game.page.locator('.lab button', { hasText: 'Save to file' }).isDisabled(), 'a built page cannot write files');
   await game.run('shot lab-tweak');
   // tweaks survive closing and reopening, and the game is back underneath
