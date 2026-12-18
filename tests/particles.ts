@@ -18,7 +18,7 @@ for (const s of SPELLS) {
   assert.ok(!seen.has(key), `${s.id}: its recipe is another spell's`);
   seen.add(key);
   // a shot's look rides the shot and it bursts where it lands; the others go off where they are cast
-  if (s.shape.kind === 'shot') assert.ok(r.fx.some(e => e.at === 'shot') && r.hit.length > 0, `${s.id}: a shot has a trail and a hit`);
+  if (s.shape.kind === 'bolt') assert.ok(r.fx.some(e => e.at === 'shot') && r.hit.length > 0, `${s.id}: a shot has a trail and a hit`);
   else assert.ok(r.fx.every(e => e.at !== 'shot'), `${s.id} is no shot`);
 }
 assert.equal(RECIPES.size, SPELLS.length, 'no recipe for a spell that is not in the table');

@@ -11,7 +11,7 @@
 // shakes the tree and the screen.
 //
 // Spells reach a tree through the 'effect-landed' event, the same as everything else that reacts to a spell, so a
-// shot, a spray or an aura that carries a cut all work, and a wide one cuts every tree it covers.
+// bolt, a spray or a ring that carries a cut all work, and a wide one cuts every tree it covers.
 import type { Prop } from './area';
 import { areaOf } from './areas';
 import { treeRow } from './data/trees';

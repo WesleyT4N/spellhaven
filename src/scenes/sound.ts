@@ -13,7 +13,7 @@ import ambienceTable from '../../assets/audio/ambience.json';
 import voiceTable from '../../assets/audio/voices.json';
 import { terrainAtPx, type Terrain } from '../game/area';
 import { isMuted, playAmbience, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
-import { SPELLS } from '../game/data/spells';
+import { findSpell } from '../game/data/spells';
 import { BENCH_USE } from '../game/alchemy';
 import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
@@ -44,7 +44,7 @@ const CAST_SOUND: Record<Tag, SoundName> = {
 const STRIKE_SOUND: Record<string, SoundName> = {
   'bramble-imp': 'imp-lunge', 'capling': 'capling-spit', 'lantern-shade': 'shade-slam', 'shell-crab': 'crab-snap',
 };
-const tagOf = (spell: string): Tag | undefined => SPELLS.find(s => s.id === spell)?.effects[0]?.tag;
+const tagOf = (spell: string): Tag | undefined => findSpell(spell)?.effects[0]?.tag;
 
 /** The sounds one step's events call for, in order, each at most once. */
 export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {

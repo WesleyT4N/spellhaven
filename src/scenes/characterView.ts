@@ -29,7 +29,7 @@ interface MageSheet {
   levitateIdle: { sheet: string; cell: number; columns: Dir[] }; levitateWalk: Clip;
   /** Eating or drinking. */
   consume: Clip;
-  /** One clip per casting action: the throw for a shot, the raised staff for a spray or an aura, and the shuffle. */
+  /** One clip per casting action: the throw for a shot, the raised staff for a spray or a ring, and the shuffle. */
   cast: Clip; channel: Clip; castWalk: Clip; castStrafe: Clip; guardStep: Clip;
 }
 interface Clip { sheet: string; frames: number; fps: number; /** Play once and stay on the last frame. */ hold?: boolean }
@@ -87,7 +87,7 @@ export function drawMage(c: Ctx, world: World, move: MageMove): void {
   // each action has its own clip: walking, carrying, sidestepping round a locked target, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff
   const clip = m.state === 'walk' ? (floats ? s.levitateWalk : carried ? s.carryWalk : move.guarding ? s.guardStep : s.walk) : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
     : move.shuffling === 'forward' ? s.castWalk : move.shuffling === 'strafe' ? s.castStrafe
-    : m.casting && spellRow(m.casting).shape.kind === 'shot' ? s.cast : s.channel;
+    : m.casting && spellRow(m.casting).shape.kind === 'bolt' ? s.cast : s.channel;
   // walking and the casts loop; the dodge and the channel play once and hold their last frame
   const at = Math.floor(m.t * clip.fps / STEP_HZ);
   const frame = m.state === 'dodge' || m.state === 'use' || clip.hold ? Math.min(at, clip.frames - 1) : at % clip.frames;

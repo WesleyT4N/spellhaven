@@ -390,7 +390,7 @@ export class Bot {
   shootProp(area: string, propId: string, runes: string[]): boolean {
     if (!this.travel(area)) return false;
     const a = areaOf(area), p = a.props.find(q => q.id === propId), row = spellFor(runes);
-    if (!p || !row || row.shape.kind !== 'shot') return false;
+    if (!p || !row || row.shape.kind !== 'bolt') return false;
     const s = p.solid ?? { halfW: 6, up: 6, down: 0 }, mid = { x: p.x, y: p.y - (s.up - s.down) / 2 };
     const clear = (from: Point): boolean => {
       const d = dist(from, mid);
@@ -503,7 +503,7 @@ export class Bot {
     const coming = w.spells.shots.filter(o => o.source.id === m.id).reduce((n, o) => n + spellRow(o.spell).effects.reduce((k, fx) => k + (fx.damage ?? 0), 0), 0);
     if (coming >= target.hp) { this.step(td < 70 ? away : {}); return; }
     // the first spell on the list that reaches; a foe one small hit from done gets the last on the list (the cheap one)
-    const reaches = spells.filter(r => { const shape = this.canCast(r) ? must(spellFor(r), `the spell of ${r.join('+')}`).shape : null; return !!shape && (shape.kind !== 'shot' || shape.range - 16 >= td); });
+    const reaches = spells.filter(r => { const shape = this.canCast(r) ? must(spellFor(r), `the spell of ${r.join('+')}`).shape : null; return !!shape && (shape.kind !== 'bolt' || shape.range - 16 >= td); });
     const pick = target.hp <= 10 ? reaches[reaches.length - 1] : reaches[0];
     if (pick) { this.load(pick); this.step({ cast: true }); return; }
     // nothing to throw: close in if he is too far, back off if too near, and let the mana come back

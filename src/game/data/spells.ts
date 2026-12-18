@@ -1,23 +1,77 @@
-// The spell table: one row per spell, found by the runes that make it. Stream A owns this table. Decided: a
-// spell holds up to two runes, their order does not matter, and the same rune twice makes an empowered version
-// of that rune's spell. Every name and number here is a placeholder; each spell's hint is in the script (script/script.json, see ../script.ts). A combination with no row
-// fizzles (see runes.ts); today every combination has one.
+// The spell grammar. A spell is one or two runes (its elements) and a shape (how it reaches its targets). Stream A
+// owns this file. Decided: a spell holds up to two runes, their order does not matter, and the same rune twice makes
+// an empowered version of that rune's spell. Decided (Wes, 2026-12-18): elements and a shape, chosen at each cast.
+//
+// The 14 named spells below are each combination of runes with the shape it has always had (its own shape): Fireball
+// is fire as a bolt, Steam is fire and water as a ring. `spellFor(runes, shape)` builds the spell for any shape from
+// that row: the same row when the shape is its own, otherwise a spell scaled from it by the shapes table (`SHAPES`).
+// Every name and number here is a placeholder; each named spell's hint is in the script (script/script.json, see
+// ../script.ts). A combination with no row fizzles (see runes.ts); today every combination has one.
 import type { Effect } from '../effects';
+import { must } from '../../must';
 import { line } from '../script';
 
 /** The most runes one spell holds. */
 export const MAX_RUNES = 2;
 
+/** The shapes a spell can take. */
+export const SHAPE_IDS = ['bolt', 'spray', 'ring'] as const;
+export type ShapeId = typeof SHAPE_IDS[number];
+export const isShapeId = (s: string): s is ShapeId => SHAPE_IDS.some(id => id === s);
+
 /** How a spell reaches its targets, in pixels and pixels per second. */
 export type Shape =
   /** Flies the way the caster faces and lands on the first actor or solid prop it meets. */
-  | { kind: 'shot'; speed: number; range: number }
+  | { kind: 'bolt'; speed: number; range: number }
   /** Lands on everything inside a circle `dist` in front of the caster, and on the tile at its centre. */
   | { kind: 'spray'; dist: number; radius: number }
   /** Lands on the caster and every actor and prop within `radius` of them. */
-  | { kind: 'aura'; radius: number };
+  | { kind: 'ring'; radius: number };
+
+/** How many runes a spell has, for its reach: one, the same one twice, or two different ones. */
+export type Size = 'one' | 'twice' | 'two';
+export const sizeOf = (runes: readonly string[]): Size => runes.length < 2 ? 'one' : runes[0] === runes[1] ? 'twice' : 'two';
+
+export interface ShapeRow {
+  id: ShapeId;
+  name: string;
+  /** The grimoire's line for a spell of this shape that has no name of its own. */
+  about: string;
+  /** Mana, cast time and the power each target takes, as multiples of a bolt's. A wider shape hits each target softer. */
+  mana: number;
+  cast: number;
+  power: number;
+  /** Its reach for one rune, the same rune twice and two different runes, when the spell is not a named one. */
+  reach: Record<Size, Shape>;
+}
+
+/** The shapes. Wall comes later (see the design doc, Spellhaven: Spell crafting). Placeholder numbers. */
+export const SHAPES: readonly ShapeRow[] = [
+  {
+    id: 'bolt', name: 'Bolt', mana: 1, cast: 1, power: 1,
+    about: 'Flies the way you face and lands on the first thing it meets.',
+    reach: { one: { kind: 'bolt', speed: 240, range: 176 }, twice: { kind: 'bolt', speed: 260, range: 224 }, two: { kind: 'bolt', speed: 200, range: 160 } },
+  },
+  {
+    id: 'spray', name: 'Spray', mana: 1, cast: 1, power: 0.8,
+    about: 'Covers a patch just in front of you.',
+    reach: { one: { kind: 'spray', dist: 30, radius: 26 }, twice: { kind: 'spray', dist: 40, radius: 44 }, two: { kind: 'spray', dist: 38, radius: 34 } },
+  },
+  {
+    id: 'ring', name: 'Ring', mana: 1.5, cast: 7 / 6, power: 0.6,
+    about: 'Spreads out all around you.',
+    reach: { one: { kind: 'ring', radius: 40 }, twice: { kind: 'ring', radius: 52 }, two: { kind: 'ring', radius: 48 } },
+  },
+];
+
+export function shapeRow(id: ShapeId): ShapeRow {
+  const row = SHAPES.find(s => s.id === id);
+  if (!row) throw new Error(`no shape "${id}"`);
+  return row;
+}
 
 export interface SpellRow {
+  /** A named spell's own id ('steam'), or its row's id and a shape for any other shape ('steam:bolt'). */
   id: string;
   name: string;
   /** The rune ids that make it, in any order, up to two. */
@@ -34,109 +88,161 @@ export interface SpellRow {
   effects: Effect[];
 }
 
+/** A named spell: a combination of runes with its own shape. `word` names the combination in a spell of any other shape ('Steam' Bolt). */
+type NamedRow = Omit<SpellRow, 'hint'> & { word: string };
+
 /** The spells as this table writes them: everything but the hint, which is the script's (`spell.<id>.hint`). */
-const ROWS: Array<Omit<SpellRow, 'hint'>> = [
+const ROWS: NamedRow[] = [
   // one rune
   {
-    id: 'fireball', name: 'Fireball', runes: ['fire'], mana: 8, castSteps: 36,
+    id: 'fireball', name: 'Fireball', word: 'Fire', runes: ['fire'], mana: 8, castSteps: 36,
     about: 'A ball of fire that flies the way you face.',
-    shape: { kind: 'shot', speed: 240, range: 176 },
+    shape: { kind: 'bolt', speed: 240, range: 176 },
     effects: [{ tag: 'fire', damage: 10 }],
   },
   {
-    id: 'sprinkle', name: 'Sprinkle', runes: ['water'], mana: 4, castSteps: 36,
+    id: 'sprinkle', name: 'Sprinkle', word: 'Water', runes: ['water'], mana: 4, castSteps: 36,
     about: 'A spray of water just in front of you.',
     shape: { kind: 'spray', dist: 30, radius: 26 },
     effects: [{ tag: 'water' }],
   },
   {
-    id: 'sprout', name: 'Sprout', runes: ['earth'], mana: 4, castSteps: 36,
+    id: 'sprout', name: 'Sprout', word: 'Earth', runes: ['earth'], mana: 4, castSteps: 36,
     about: 'Wakes the ground just in front of you.',
     shape: { kind: 'spray', dist: 30, radius: 26 },
     effects: [{ tag: 'earth' }],
   },
   {
-    id: 'gust', name: 'Gust', runes: ['wind'], mana: 6, castSteps: 24,
+    id: 'gust', name: 'Gust', word: 'Wind', runes: ['wind'], mana: 6, castSteps: 24,
     about: 'A quick puff of wind that shoves things back and bites into a tree.',
     shape: { kind: 'spray', dist: 34, radius: 30 },
     effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1 }],
   },
   // the same rune twice: an empowered version of that rune's spell (decided), bigger and dearer
   {
-    id: 'great-fireball', name: 'Great Fireball', runes: ['fire', 'fire'], mana: 18, castSteps: 48,
+    id: 'great-fireball', name: 'Great Fireball', word: 'Great Fire', runes: ['fire', 'fire'], mana: 18, castSteps: 48,
     about: 'A bigger ball of fire that flies further and hits far harder.',
-    shape: { kind: 'shot', speed: 260, range: 224 },
+    shape: { kind: 'bolt', speed: 260, range: 224 },
     effects: [{ tag: 'fire', damage: 24 }],
   },
   {
-    id: 'downpour', name: 'Downpour', runes: ['water', 'water'], mana: 9, castSteps: 42,
+    id: 'downpour', name: 'Downpour', word: 'Great Water', runes: ['water', 'water'], mana: 9, castSteps: 42,
     about: 'A heavy shower over a wide patch in front of you.',
     shape: { kind: 'spray', dist: 40, radius: 44 },
     effects: [{ tag: 'water' }],
   },
   {
-    id: 'overgrowth', name: 'Overgrowth', runes: ['earth', 'earth'], mana: 9, castSteps: 42,
+    id: 'overgrowth', name: 'Overgrowth', word: 'Great Earth', runes: ['earth', 'earth'], mana: 9, castSteps: 42,
     about: 'Wakes a wide patch of ground in front of you.',
     shape: { kind: 'spray', dist: 40, radius: 44 },
     effects: [{ tag: 'earth' }],
   },
   {
-    id: 'gale', name: 'Gale', runes: ['wind', 'wind'], mana: 13, castSteps: 30,
+    id: 'gale', name: 'Gale', word: 'Great Wind', runes: ['wind', 'wind'], mana: 13, castSteps: 30,
     about: 'A blast of wind that throws things a long way back and fells a tree at a stroke.',
     shape: { kind: 'spray', dist: 40, radius: 40 },
     effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3 }],
   },
   // two different runes
   {
-    id: 'steam', name: 'Steam', runes: ['fire', 'water'], mana: 12, castSteps: 42,
+    id: 'steam', name: 'Steam', word: 'Steam', runes: ['fire', 'water'], mana: 12, castSteps: 42,
     about: 'A scalding cloud all around you.',
-    shape: { kind: 'aura', radius: 44 },
+    shape: { kind: 'ring', radius: 44 },
     effects: [{ tag: 'fire', damage: 8 }, { tag: 'water' }],
   },
   {
-    id: 'magma', name: 'Magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48,
+    id: 'magma', name: 'Magma', word: 'Magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48,
     about: 'A slow, heavy lump of molten rock.',
-    shape: { kind: 'shot', speed: 150, range: 128 },
+    shape: { kind: 'bolt', speed: 150, range: 128 },
     effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8 }],
   },
   {
-    id: 'flame-gust', name: 'Flame Gust', runes: ['fire', 'wind'], mana: 12, castSteps: 36,
+    id: 'flame-gust', name: 'Flame Gust', word: 'Flame', runes: ['fire', 'wind'], mana: 12, castSteps: 36,
     about: 'A wide breath of fire that drives things back.',
     shape: { kind: 'spray', dist: 38, radius: 34 },
     effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16, cut: 1 }],
   },
   {
-    id: 'heal', name: 'Heal', runes: ['water', 'earth'], mana: 15, castSteps: 36,
+    id: 'heal', name: 'Heal', word: 'Healing', runes: ['water', 'earth'], mana: 15, castSteps: 36,
     about: 'Mends you and everyone standing close.',
-    shape: { kind: 'aura', radius: 40 },
+    shape: { kind: 'ring', radius: 40 },
     effects: [{ tag: 'heal', heal: 15 }],
   },
   {
-    id: 'mist', name: 'Mist', runes: ['water', 'wind'], mana: 8, castSteps: 36,
+    id: 'mist', name: 'Mist', word: 'Mist', runes: ['water', 'wind'], mana: 8, castSteps: 36,
     about: 'A fine rain over everything around you.',
-    shape: { kind: 'aura', radius: 56 },
+    shape: { kind: 'ring', radius: 56 },
     effects: [{ tag: 'water' }, { tag: 'wind', cut: 1 }],
   },
   {
-    id: 'sandstorm', name: 'Sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42,
+    id: 'sandstorm', name: 'Sandstorm', word: 'Sand', runes: ['earth', 'wind'], mana: 12, castSteps: 42,
     about: 'Grit whirls out from you and throws things clear.',
-    shape: { kind: 'aura', radius: 48 },
+    shape: { kind: 'ring', radius: 48 },
     effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32, cut: 1 }],
   },
 ];
 
-export const SPELLS: SpellRow[] = ROWS.map(row => ({ ...row, hint: line(`spell.${row.id}.hint`) }));
+/** The named spells, one for each combination of runes: the grimoire's pages. */
+export const SPELLS: SpellRow[] = ROWS.map(({ word: _word, ...row }) => ({ ...row, hint: line(`spell.${row.id}.hint`) }));
+
+/** A combination's name whatever order its runes were pressed in: 'earth+water'. */
+export const comboKey = (runes: readonly string[]): string => [...runes].sort().join('+');
+
+/** The named spell a combination makes, if it makes one. Reads the table each time, so a test can take a row out. */
+const namedFor = (runes: readonly string[]): SpellRow | undefined => {
+  const key = comboKey(runes);
+  return SPELLS.find(s => comboKey(s.runes) === key);
+};
+
+/** Spells of other shapes, built once each so the same parts always give the same row. */
+const built = new Map<string, SpellRow>();
+
+/** The spell a named one becomes in another shape: mana, cast time and power scaled by the two shapes' rows, reach from the new one. */
+function reshape(named: SpellRow, to: ShapeId): SpellRow {
+  const id = `${named.id}:${to}`, have = built.get(id);
+  if (have) return have;
+  const from = shapeRow(named.shape.kind), into = shapeRow(to), power = into.power / from.power;
+  const word = ROWS.find(r => r.id === named.id)?.word ?? named.name;
+  const scale = (n: number): number => Math.max(1, Math.round(n * power));
+  const row: SpellRow = {
+    id, name: `${word} ${into.name}`, runes: [...named.runes], about: into.about, hint: named.hint,
+    mana: Math.round(named.mana * into.mana / from.mana),
+    castSteps: Math.round(named.castSteps * into.cast / from.cast),
+    shape: into.reach[sizeOf(named.runes)],
+    effects: named.effects.map(e => ({
+      ...e,
+      ...(e.damage !== undefined ? { damage: scale(e.damage) } : {}),
+      ...(e.heal !== undefined ? { heal: scale(e.heal) } : {}),
+    })),
+  };
+  built.set(id, row);
+  return row;
+}
+
+/**
+ * The spell a combination makes in a shape, if it makes one. With no shape, or its own, it is the named spell
+ * (Fire alone is Fireball); any other shape builds one from it (fire as a ring is Fire Ring).
+ */
+export function spellFor(runes: readonly string[], shape?: ShapeId): SpellRow | undefined {
+  const named = namedFor(runes);
+  if (!named || shape === undefined || shape === named.shape.kind) return named;
+  return reshape(named, shape);
+}
+
+/** The spell with this id, named ('steam') or built ('steam:bolt'), if there is one. */
+export function findSpell(id: string): SpellRow | undefined {
+  const [base = '', shape, more] = id.split(':');
+  const named = SPELLS.find(s => s.id === base);
+  if (!named || more !== undefined) return undefined;
+  if (shape === undefined) return named;
+  return isShapeId(shape) && shape !== named.shape.kind ? reshape(named, shape) : undefined;
+}
 
 export function spellRow(id: string): SpellRow {
-  const row = SPELLS.find(s => s.id === id);
+  const row = findSpell(id);
   if (!row) throw new Error(`no spell "${id}"`);
   return row;
 }
 
-/** A combination's name whatever order its runes were pressed in: 'earth+water'. */
-export const comboKey = (runes: readonly string[]): string => [...runes].sort().join('+');
-/** The spell a combination makes, if it makes one. Reads the table each time, so a test can take a row out. */
-export const spellFor = (runes: readonly string[]): SpellRow | undefined => {
-  const key = comboKey(runes);
-  return SPELLS.find(s => comboKey(s.runes) === key);
-};
+/** Every spell there is: each named spell in each shape. */
+export const everySpell = (): SpellRow[] => SPELLS.flatMap(named => SHAPE_IDS.map(shape => must(spellFor(named.runes, shape), `${named.id} as a ${shape}`)));
