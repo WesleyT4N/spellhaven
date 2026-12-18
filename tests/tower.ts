@@ -119,7 +119,7 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   assert.equal(w.tower.brew, null);
   assert.equal(eventsOf(play(w, 'interact'), 'brew-collected').length, 0);
   // a brew started at 11 PM runs over midnight: at 1 AM it has an hour left
-  play(w, 'set time.minutes 1380; brew mana; day 1; set time.minutes 60; wait 1');
+  play(w, 'set time.minutes 1380; set time.tick 0; brew mana; day 1; set time.minutes 60; set time.tick 0; wait 1');
   assert.ok(!brewOf(w).ready);
   assert.equal(brewLeft(w), 60);
   play(w, 'pass 60; collect');
