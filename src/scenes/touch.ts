@@ -8,8 +8,13 @@
 // The big button is two buttons in one. It is the action button (cast, place, eat: whatever the item in hand
 // does) until there is something in front of the mage to talk to or use, and then it turns green, names what a
 // press will do, and does that. mainButtonUse decides which, and both controls.ts and hud.ts ask it.
+//
+// A rune button is pressed as the finger goes down. Held and flicked one way, the same finger casts the runes
+// pressed in a shape: up a bolt, left a spray, up and left a ring (FLICKS). A plain tap and the big button cast
+// them in their own spell's shape.
 import { H, view } from '../engine/gfx';
 import { holdingStaff } from '../game/bag';
+import type { ShapeId } from '../game/data/spells';
 import { useHint, type UseHint } from '../game/useHint';
 import type { World } from '../game/world';
 import { must } from '../must';
@@ -33,6 +38,20 @@ export const TOUCH_SLOP = 6;
 const RUNE_ARC = 74, OUTER_ARC = 123;
 /** Where on its arc each button sits, in degrees (180 is straight left of the cast button, 270 straight up). */
 const RUNE_AT = [171, 206, 241, 276], DODGE_AT = 187, LOCK_AT = 211, CLEAR_AT = 234;
+
+/** The ways a rune button can be flicked, as an angle in degrees with up at 90 and left at 180, and the shape each casts. */
+export const FLICKS: ReadonlyArray<{ shape: ShapeId; deg: number }> = [{ shape: 'bolt', deg: 90 }, { shape: 'ring', deg: 135 }, { shape: 'spray', deg: 180 }];
+/** How far from the way a flick is meant to go it may stray and still count, in degrees. */
+const FLICK_SPREAD = 22.5;
+
+/** The shape a flick of a rune button casts, from how far it slid in game pixels (y down), or null for a way that casts nothing. */
+export function flickShape(dx: number, dy: number): ShapeId | null {
+  const deg = (Math.atan2(-dy, dx) * 180 / Math.PI + 360) % 360;
+  return FLICKS.find(f => Math.abs(deg - f.deg) <= FLICK_SPREAD)?.shape ?? null;
+}
+
+/** Whether a button is one of the four rune buttons. */
+export const isRuneButton = (id: TouchButtonId): boolean => RUNE_BUTTONS.includes(id);
 
 /** Every touch button, for the screen as it is now. */
 export function touchButtons(): TouchButton[] {

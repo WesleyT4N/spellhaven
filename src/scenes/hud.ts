@@ -1,6 +1,6 @@
 // The HUD: what is always on screen over the world. It reads the World and draws; it holds no state.
 import { H, view, type Ctx } from '../engine/gfx';
-import { moveAxis, stick, touchActive } from '../engine/input';
+import { fingersDown, moveAxis, stick, touchActive } from '../engine/input';
 import { RUNES, type RuneRow } from '../game/data/runes';
 import { shapeRow } from '../game/data/spells';
 import { brewLeft } from '../game/alchemy';
@@ -15,7 +15,7 @@ import type { World } from '../game/world';
 import { hintFor, walkHint, RUNE_ACTIONS, slotKeyFree } from './settings';
 import { BAR, BAR_Y, hotbarSlot, QUICK, QUICK_Y, quickSlot, RUNE_Y, runeSlot } from './layout';
 import { liftablePiece } from '../game/furniture';
-import { clearShown, isPushed, mainButtonUse, touchButtons, USE_NAME, type TouchButton } from './touch';
+import { clearShown, FLICKS, isPushed, isRuneButton, mainButtonUse, touchButtonAt, touchButtons, USE_NAME, type TouchButton } from './touch';
 import { bar, icon, iconCentred, kit, label, panel } from './ui';
 import { must } from '../must';
 
@@ -197,6 +197,15 @@ export function drawHudText(c: Ctx, world: World): void {
       // with a piece of furniture in the air (furniture.ts) dodge sends it back and aim lock turns it; aim lock also lifts one in reach
       else if (b.id === 'dodge') label(c, world.tower.held ? 'Back' : 'Dodge', b.x, b.y + 5 + down, { align: 'center', outline: true });
       else if (b.id === 'lock' && (world.tower.held || liftablePiece(world))) label(c, world.tower.held ? 'Turn' : 'Lift', b.x, b.y + 5 + down, { align: 'center', outline: true });
+    }
+    // a finger held on a rune button: the shapes it can be flicked to, each the way it goes
+    if (staff) for (const f of fingersDown()) {
+      const b = touchButtonAt(f);
+      if (!b || !isRuneButton(b.id)) continue;
+      for (const way of FLICKS) {
+        const a = way.deg * Math.PI / 180, out = b.r + 20;
+        label(c, shapeRow(way.shape).name, b.x + Math.cos(a) * out, b.y - Math.sin(a) * out + 5, { align: 'center', color: 'highlight', outline: true });
+      }
     }
     return;
   }

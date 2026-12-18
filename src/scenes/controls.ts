@@ -2,13 +2,13 @@
 // the only file that knows which key does what, so no rule and no overlay knows whether a keyboard or a touch
 // screen is in use. Where the touch buttons sit is in touch.ts. Which key does what is the player's choice: the
 // keys come from settings.ts, which the options menu changes.
-import { moveAxis, pointerDropped, pointerHeld, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
+import { flicks, moveAxis, pointerDropped, pointerHeld, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
 import type { Intent } from '../game/intent';
-import { SHAPE_IDS } from '../game/data/spells';
+import { SHAPE_IDS, type ShapeId } from '../game/data/spells';
 import { devSeam } from './devSeam';
 import { tapTarget } from './layout';
 import { actionOf, keysFor, SHAPE_ACTIONS, SLOT_KEYS, slotKeyFree, type ActionId } from './settings';
-import { notePush, touchStep, type TouchButtonId } from './touch';
+import { flickShape, isRuneButton, notePush, touchButtonAt, touchStep, type TouchButtonId } from './touch';
 
 /** What a menu sees in one step. */
 export interface UiInput {
@@ -93,11 +93,17 @@ export function readControls(state: TouchState = { use: false, clear: false }): 
   hold ??= firstSlotKey();
   const turn = wheelTurn();
   const rune = (['rune0', 'rune1', 'rune2', 'rune3'] as const).findIndex(id => on.has(id));
-  const shape = SHAPE_IDS[firstPressed(SHAPE_ACTIONS) ?? -1];
+  // a rune button held and flicked one way casts the runes in that way's shape (touch.ts)
+  let flicked: ShapeId | null = null;
+  if (screen.touch) for (const f of flicks()) {
+    const b = touchButtonAt({ x: f.x0, y: f.y0 });
+    if (b && isRuneButton(b.id)) flicked ??= flickShape(f.dx, f.dy);
+  }
+  const shape = SHAPE_IDS[firstPressed(SHAPE_ACTIONS) ?? -1] ?? flicked ?? undefined;
   return {
     intent: {
       x: axis.x, y: axis.y,
-      cast: pressed('cast') || (on.has('cast') && !state.use),
+      cast: pressed('cast') || (on.has('cast') && !state.use) || flicked !== null,
       dodge: pressed('dodge') || on.has('dodge') || devSeam.autoDash === true,
       lock: pressed('lock') || on.has('lock'),
       rune: firstPressed(RUNE_ACTIONS) ?? (rune < 0 ? slot : rune),
