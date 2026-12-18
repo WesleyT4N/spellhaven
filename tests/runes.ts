@@ -21,7 +21,7 @@ const cast = (events: GameEvent[]): string[] => eventsOf(events, 'spell-cast').m
 
 // a new mage has pressed nothing, knows no spells, and has all four runes
 let w = newWorld();
-assert.deepEqual(w.spells, { combo: [], shape: null, spent: false, known: [], hinted: [], shots: [] });
+assert.deepEqual(w.spells, { combo: [], shape: null, spent: false, known: [], hinted: [], shapes: ['bolt', 'spray', 'ring', 'wall'], shots: [] });
 assert.deepEqual(RUNES.map(r => r.id), ['fire', 'water', 'earth', 'wind']);
 assert.ok(RUNES.every(r => runeKnown(w, r)));
 assert.deepEqual(types(play(w, 'rune 4; clear')), ['rune-pressed', 'combo-cleared']);
@@ -140,8 +140,9 @@ assert.equal(runeSlots(w), 1);
 events = play(w, `learn ${TWIN_RUNES}`);
 assert.deepEqual(eventsOf(events, 'skill-learned').map(e => e.skill), [TWIN_RUNES]);
 assert.ok(runeSlots(w) === MAX_RUNES);
-events = play(w, 'mana 99; rune 1; rune 2; cast; wait 50');
-assert.deepEqual(cast(events), ['steam']);
+// (Steam is a ring, which a new game has not learned yet: tests/lessons.ts; as a bolt it casts)
+events = play(w, 'mana 99; rune 1; rune 2; shape bolt; cast; wait 50');
+assert.deepEqual(cast(events), ['steam:bolt']);
 // a world with no story has both slots from the start
 assert.equal(runeSlots(newWorld()), MAX_RUNES);
 
