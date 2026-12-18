@@ -76,10 +76,10 @@ let checks = 0;
 const owned = (w: World, item: string): number => countItem(w.bag, item) + w.drops.list.reduce((n, d) => n + (d.item === item ? d.count : 0), 0);
 
 const check = <T>(name: string, arb: fc.Arbitrary<T>, prop: (v: T) => void, runs = RUNS): void => {
-  if (checks++ % PARTS !== PART) return;
+  if (checks++ % PARTS !== PART || (process.env.FC_ONLY && !name.includes(process.env.FC_ONLY))) return;
   const t0 = Date.now();
   try {
-    fc.assert(fc.property(arb, prop), { numRuns: runs });
+    fc.assert(fc.property(arb, prop), { numRuns: runs, ...(process.env.FC_SEED ? { seed: Number(process.env.FC_SEED), path: process.env.FC_PATH } : {}) });
     if (process.env.FC_TIMES) console.log(`${Date.now() - t0} ms  ${name}`);
   } catch (e) {
     console.error(`property failed: ${name}`);
@@ -168,8 +168,10 @@ function playSound(w: World, steps: Intent[]): void {
     // through a cast he only shuffles, and keeps facing the way he aimed, unless a dodge has just cut the cast short
     if (before.state === 'cast' && m.state !== 'dodge' && sameArea) { // (the road out may carry him off mid-cast, and faces him its way)
       assert.ok(went <= STEP_DIST * CAST_WALK + 1e-9, `too fast for a cast: ${where()}`);
-      // (locked onto a foe he turns with it instead: that has its own property below)
-      if (m.lock === null && before.lock === null) assert.equal(m.dir, before.dir, 'he does not turn while casting');
+      // (locked onto a foe he turns with it instead: that has its own property below; and on the step the cast goes
+      // off he is free again, so a press of Use in that step may turn him to what he reaches)
+      const freed = m.state !== 'cast' && eventsOf(events, 'interact').length > 0;
+      if (m.lock === null && before.lock === null && !freed) assert.equal(m.dir, before.dir, 'he does not turn while casting');
     }
     // aim lock: while a lock holds he faces his target (as it stood when the step began) whatever is held or pressed,
     // except through a dodge; a lock is only ever on a living foe, taken within reach, and a knocked-out mage holds none

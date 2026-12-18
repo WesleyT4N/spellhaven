@@ -137,13 +137,13 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   return events;
 }
 
-/** Interact was pressed: report what it reached, if anything. Something reached beside or behind him turns him to it. */
+/** Interact was pressed: report what it reached, if anything. Something reached beside or behind him turns him to it, unless he is locked onto a foe. */
 function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
   if (!intent.interact) return;
   const reached = reachOf(world);
   if (!reached) return;
   const m = world.mage;
-  if (!reached.front) m.dir = dirToward(reached.at.x - m.x, reached.at.y - m.y, m.dir);
+  if (!reached.front && m.lock === null) m.dir = dirToward(reached.at.x - m.x, reached.at.y - m.y, m.dir);
   events.push({ type: 'interact', target: reached.target, use: reached.use });
 }
 
