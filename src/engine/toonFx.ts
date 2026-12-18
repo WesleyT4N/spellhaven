@@ -1,24 +1,26 @@
-// Toon particles: the spell effects, drawn on the stage as small solid shapes instead of sheets of sprites. Every bit
-// is a low-poly mesh (an ember is a twenty-sided ball, a rock a twelve-sided one, a leaf a flattened diamond) shaded
+// Toon particles: the effects of spells, hits, fires and smoke, drawn on the stage as small solid shapes instead of sheets of sprites. Every bit
+// is a low-poly mesh (an ember is a twenty-sided ball, a rock a twelve-sided one, a leaf a flattened diamond, a flame a pointed teardrop) shaded
 // in three flat steps of light and ringed by a dark ink hull a pixel or so wide, like the game's models. Rings and
 // puddles lie on the ground, trails are ribbons with their own ink, and see-through puffs (mist, a light haze) are
-// flat uninked shapes. Bright colours go above 1 and the stage's bloom picks them up.
+// flat uninked shapes. They are drawn after the stage's soft copies, so they are never bloomed: what glows lights the
+// ground through the stage's lights instead. Every solid bit writes 0 to the scene's alpha (all else leaves it at 1),
+// which tells the final pass to keep it sharp where the picture is out of focus.
 //
 // The stage owns one of these (`Diorama.toon`). A scene fills it each frame with `mesh`, `ground`, `flat` and
 // `trail`, in map pixels like everything else on the stage, and the stage draws it with the depth of the scene, after
-// the cards and before the sheet of effects. It knows nothing of spells: src/scenes/spellFx.ts says what to draw.
+// the cards and before the sheet of effects. It knows nothing of spells or fires: src/scenes/particleFx.ts says what to draw.
 import {
   BackSide, BoxGeometry, BufferGeometry, DataTexture, DodecahedronGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, GLSL3,
-  Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, OctahedronGeometry, Scene,
+  Group, IcosahedronGeometry, InstancedBufferAttribute, LatheGeometry, InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, OctahedronGeometry, Scene,
   ShaderMaterial, Vector2, Vector3, type Camera, type IUniform, type Side, type WebGLRenderer,
 } from 'three';
 import { must } from '../must';
 
 /** The solid shapes a particle can be. */
-export const TOON_KINDS = ['spark', 'ember', 'core', 'puff', 'drop', 'grain', 'rock', 'leaf', 'plus'] as const;
+export const TOON_KINDS = ['spark', 'ember', 'core', 'puff', 'drop', 'grain', 'rock', 'leaf', 'plus', 'flame'] as const;
 export type ToonKind = typeof TOON_KINDS[number];
-/** The shapes of the flat bits: a four-pointed star, or one of four rune glyphs (`RUNE` + 0 to 3). */
-export const STAR = 4, RUNE = 5;
+/** The shapes of the flat bits: a four-pointed star, one of four rune glyphs (`RUNE` + 0 to 3), or a heart. */
+export const STAR = 4, RUNE = 5, HEART = 9;
 /** What lies on the ground: a ring's band, a puddle (inked), or a ring broken into dashes. */
 export const RING = 0, PUDDLE = 2, DASHED = 3;
 
@@ -55,14 +57,14 @@ uniform float uHull; uniform vec3 uSun;
 in vec3 vW; in vec4 vCol; in float vGlow;
 out vec4 o;
 void main(){
-  if (uHull > 0.0) { o = vec4(uInk, 1.0); return; }
+  if (uHull > 0.0) { o = vec4(uInk, 0.0); return; }
   // flat faces: the normal of the face this pixel is on, then three steps of light
   vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
   float l = dot(n, uSun);
   float shade = l > 0.55 ? 1.0 : l > 0.1 ? 0.78 : 0.6;
   float g = clamp(vGlow, 0.0, 1.0);
   // glowing bits keep some shading, so a fireball still reads as a ball and its orange stays orange
-  o = vec4(vCol.rgb * mix(shade, 1.0, g * 0.6) * mix(uAmb, vec3(1.0), g) * (1.0 + min(vGlow, 2.0) * 0.04), 1.0);
+  o = vec4(vCol.rgb * mix(shade, 1.0, g * 0.6) * mix(uAmb, vec3(1.0), g) * (1.0 + min(vGlow, 2.0) * 0.04), 0.0);
 }`;
 
 // flat bits facing the camera: stars, runes, and see-through haze. Sized in game pixels, so they keep their look
@@ -85,23 +87,27 @@ void main(){
   vUv = position.xy; vCol = iCol; vGlow = iGlow; vShape = int(iP.z + 0.5); vSize = size;
 }`;
 const FLAT_FRAG = HEAD + `
-uniform sampler2D uRunes;
+uniform sampler2D uRunes; uniform float uSee;
 in vec2 vUv; in vec4 vCol; in float vGlow; flat in int vShape; in float vSize;
 out vec4 o;
 void main(){
   vec2 u = vUv; float x = abs(u.x), y = abs(u.y);
   float s;
-  if (vShape >= ${RUNE}) {
+  if (vShape == ${HEART}) {
+    // two round lobes over a point, standing upright
+    vec2 h = vec2(x, u.y * 1.1);
+    s = max(0.52 - length(h - vec2(0.42, 0.32)), min((h.y + 0.98) * 0.9 - h.x, 0.4 - h.y) * 0.8);
+  } else if (vShape >= ${RUNE}) {
     vec2 t = vec2((float(vShape - ${RUNE}) * 5.0 + clamp(u.x * 0.5 + 0.5, 0.0, 0.999) * 5.0) / 20.0, clamp(u.y * 0.5 + 0.5, 0.0, 0.999));
     s = texture(uRunes, t).r - 0.5;
   } else if (vShape == ${STAR}) s = max(min(1.0 - x, (0.34 - y) / 0.34), min(1.0 - y, (0.34 - x) / 0.34));
   else s = 1.0 - length(u);
   if (s < 0.0 || vCol.a < 0.02) discard;
   // a solid star has an inked edge; runes and see-through haze do not
-  float edge = vShape >= ${RUNE} || vCol.a < 0.99 ? 0.0 : 2.0 / max(2.0, vSize);
+  float edge = (vShape >= ${RUNE} && vShape < ${HEART}) || vCol.a < 0.99 ? 0.0 : 2.0 / max(2.0, vSize);
   float g = clamp(vGlow, 0.0, 1.0);
   vec3 col = s < edge ? uInk : vCol.rgb * mix(uAmb, vec3(1.0), g) * (1.0 + vGlow * 0.15);
-  o = vec4(col * vCol.a, vCol.a);
+  o = vec4(col * vCol.a, uSee > 0.5 ? vCol.a : 0.0);
 }`;
 
 // what lies on the ground: rings, dashed rings and puddles, each a square around its middle
@@ -128,7 +134,7 @@ void main(){
   float s = sh == ${RING} ? band : r - d;
   if (s < 0.0 || vCol.a < 0.5) discard;
   float g = clamp(vGlow, 0.0, 1.0);
-  o = vec4(s < 0.9 && (sh == ${PUDDLE} || th > 2.2) ? uInk : col * mix(uAmb, vec3(1.0), g) * (1.0 + vGlow * 0.15), 1.0);
+  o = vec4(s < 0.9 && (sh == ${PUDDLE} || th > 2.2) ? uInk : col * mix(uAmb, vec3(1.0), g) * (1.0 + vGlow * 0.15), 0.0);
 }`;
 
 // trails: a ribbon of segments, each its own quad; drawn once wide in ink, then in colour over it
@@ -155,7 +161,7 @@ out vec4 o;
 void main(){
   if (vCol.a < 0.35) discard;
   float g = clamp(vGlow, 0.0, 1.0);
-  o = vec4(uInked > 0.5 ? uInk : vCol.rgb * mix(uAmb, vec3(1.0), g) * (1.0 + vGlow * 0.12), 1.0);
+  o = vec4(uInked > 0.5 ? uInk : vCol.rgb * mix(uAmb, vec3(1.0), g) * (1.0 + vGlow * 0.12), 0.0);
 }`;
 
 /** An instanced draw: a base shape and a row of numbers for each instance, filled again every frame. */
@@ -211,11 +217,16 @@ function plusShape(): BufferGeometry {
   g.setAttribute('position', new Float32BufferAttribute(out, 3));
   return g;
 }
+/** A tongue of flame: a teardrop on its side, round at the bottom and pointed at the top (up is +z), seven-sided. */
+function flameShape(): BufferGeometry {
+  const profile: Array<[number, number]> = [[0, -1], [0.55, -0.85], [0.82, -0.4], [0.72, 0.15], [0.42, 0.7], [0.12, 1.25], [0, 1.45]];
+  return new LatheGeometry(profile.map(([r, h]) => new Vector2(r, h)), 7).rotateX(Math.PI / 2);
+}
 const unindexed = (g: BufferGeometry): BufferGeometry => (g.index ? g.toNonIndexed() : g);
 const SHAPES: Record<ToonKind, () => BufferGeometry> = {
   spark: () => new OctahedronGeometry(1, 0), ember: () => new IcosahedronGeometry(1, 0), core: () => new IcosahedronGeometry(1, 1),
   puff: () => new IcosahedronGeometry(1, 1), drop: () => new IcosahedronGeometry(1, 0), grain: () => new OctahedronGeometry(1, 0),
-  rock: () => new DodecahedronGeometry(1, 0), leaf: () => new OctahedronGeometry(1, 0), plus: plusShape,
+  rock: () => new DodecahedronGeometry(1, 0), leaf: () => new OctahedronGeometry(1, 0), plus: plusShape, flame: flameShape,
 };
 
 function runeTexture(): DataTexture {
@@ -266,9 +277,9 @@ export class ToonFx {
       const ink = new Inst(base, MESH_SPEC, mat(MESH_VERT, MESH_FRAG, { uHull: { value: HULL }, uSun: sun }, { side: BackSide }), 2048);
       m[k] = { fill, ink }; order.push(fill, ink);
     }
-    this.meshes = { spark: must(m.spark, 'sparks'), ember: must(m.ember, 'embers'), core: must(m.core, 'cores'), puff: must(m.puff, 'puffs'), drop: must(m.drop, 'drops'), grain: must(m.grain, 'grains'), rock: must(m.rock, 'rocks'), leaf: must(m.leaf, 'leaves'), plus: must(m.plus, 'pluses') };
-    this.flats = new Inst(quad(-1), FLAT_SPEC, mat(FLAT_VERT, FLAT_FRAG, { uRunes: runes }), 1024);
-    this.haze = new Inst(quad(-1), FLAT_SPEC, mat(FLAT_VERT, FLAT_FRAG, { uRunes: runes }, { see: true }), 512);
+    this.meshes = { spark: must(m.spark, 'sparks'), ember: must(m.ember, 'embers'), core: must(m.core, 'cores'), puff: must(m.puff, 'puffs'), drop: must(m.drop, 'drops'), grain: must(m.grain, 'grains'), rock: must(m.rock, 'rocks'), leaf: must(m.leaf, 'leaves'), plus: must(m.plus, 'pluses'), flame: must(m.flame, 'flames') };
+    this.flats = new Inst(quad(-1), FLAT_SPEC, mat(FLAT_VERT, FLAT_FRAG, { uRunes: runes, uSee: { value: 0 } }), 1024);
+    this.haze = new Inst(quad(-1), FLAT_SPEC, mat(FLAT_VERT, FLAT_FRAG, { uRunes: runes, uSee: { value: 1 } }, { see: true }), 512);
     this.trailInk = new Inst(quad(0), TRAIL_SPEC, mat(TRAIL_VERT, TRAIL_FRAG, { uWiden: { value: 2 }, uInked: { value: 1 } }, { depthWrite: false }), 2048);
     this.trails = new Inst(quad(0), TRAIL_SPEC, mat(TRAIL_VERT, TRAIL_FRAG, { uWiden: { value: 0 }, uInked: { value: 0 } }, { depthWrite: false }), 2048);
     order.push(this.flats, this.trailInk, this.trails, this.haze);

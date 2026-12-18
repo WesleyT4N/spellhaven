@@ -1,10 +1,11 @@
-// The spells' particle effects (src/scenes/particles.ts, spellRecipes.ts): every spell has a recipe of its own,
-// every colour ramp in them is there, the sim stays finite and runs the same from the same seed, the cast circle
-// goes when the cast does, and every play ends.
+// The toon particle effects (src/scenes/particles.ts, spellRecipes.ts, worldRecipes.ts): every spell has a recipe
+// of its own, every colour ramp in them is there, the sim stays finite and runs the same from the same seed, the cast
+// circle goes when the cast does, every play ends, and a held effect keeps going while it is held and stops after.
 import assert from 'node:assert/strict';
 import { SPELLS } from '../src/game/data/spells';
-import { Particles, look, rampFits, type Emitter, type Scene3 } from '../src/scenes/particles';
+import { HELD, HOLD_LEASE, Particles, look, rampFits, type Emitter, type Scene3 } from '../src/scenes/particles';
 import { CAST, RECIPES, STAFF } from '../src/scenes/spellRecipes';
+import { BURSTS, STEADY } from '../src/scenes/worldRecipes';
 
 // every spell has a recipe, and no two spells share one
 const seen = new Set<string>();
@@ -25,6 +26,8 @@ assert.equal(RECIPES.size, SPELLS.length, 'no recipe for a spell that is not in 
 // every emitter's slice of its colour ramp holds a colour
 const all: Array<[string, readonly Emitter[]]> = [['cast', CAST]];
 for (const [id, r] of RECIPES) all.push([`${id} fx`, r.fx], [`${id} hit`, r.hit]);
+for (const [id, list] of Object.entries(BURSTS)) all.push([id, list]);
+for (const [id, list] of Object.entries(STEADY)) all.push([id, list]);
 for (const [id, list] of all) for (const e of list) assert.ok(rampFits(e.ramp ?? 'fire', e.rampFrom, e.rampTo), `${id}: ${e.kind}'s ramp ${e.ramp} ${e.rampFrom ?? 0}/${e.rampTo ?? 0} is empty`);
 
 /** Play one spell from a fresh sim for `secs`, the mage casting for the first `castFor` seconds; returns the sim. */
@@ -79,6 +82,41 @@ for (const s of SPELLS) {
   assert.equal(parts.list.filter(p => p.fol !== undefined || p.carry !== undefined).length, 0, 'the circle and the staff glow go when the cast stops');
   for (let i = 0; i < 60; i++) parts.step(1 / 60, scene());
   assert.equal(parts.list.length, 0, 'and its loose sparks soon after');
+}
+
+/** Check every particle of a sim is finite and looks sane. */
+function sane(parts: Particles, id: string): void {
+  for (const p of parts.list) {
+    assert.ok([p.x, p.y, p.h, p.vx, p.vy, p.vh, p.age].every(Number.isFinite), `${id}: a ${p.kind} left the numbers`);
+    const l = look(p);
+    assert.ok([l.size, l.r, l.g, l.b, l.a, l.radius, l.thick].every(Number.isFinite) && l.a >= 0 && l.a <= 1.0001, `${id}: a ${p.kind} looks wrong`);
+  }
+}
+const still: Scene3 = { mage: { x: 0, y: 0, casting: false }, shotAt: () => null };
+
+// every world burst shows something, plays only at its own anchor, and is gone a few seconds later
+for (const [id, list] of Object.entries(BURSTS)) {
+  assert.ok(list.every(e => e.at === 'hit' && e.dur !== HELD), `${id}: a burst plays once, where it happened`);
+  const parts = new Particles(5);
+  parts.start(list, { hit: { kind: 'fixed', x: 50, y: 50, h: 10 } }, 1, 0, 0);
+  parts.step(1 / 60, still);
+  assert.ok(parts.list.length > 0, `${id} shows something`);
+  for (let t = 0; t < 6; t += 1 / 60) { parts.step(1 / 60, still); sane(parts, id); }
+  assert.equal(parts.list.length + parts.plays.length, 0, `${id}: still playing after 6 s`);
+}
+
+// a steady effect keeps going for as long as it is held (and follows where it is held), and stops soon after
+for (const [id, list] of Object.entries(STEADY)) {
+  const parts = new Particles(9);
+  for (let t = 0, x = 50; t < 3; t += 1 / 60, x += 0.5) { parts.hold('k', list, { x, y: 50, h: 5 }); parts.step(1 / 60, still); sane(parts, id); }
+  assert.ok(parts.list.length > 0, `${id} is still showing after 3 s held`);
+  assert.equal(parts.plays.length, 1, `${id}: holding it again keeps the one play`);
+  for (const p of parts.list.filter(q => q.fol)) assert.ok(Math.abs(p.x - 50 - 0.5 * 179) < 2, `${id}: what stays on it moved with it`);
+  for (let t = 0; t < 4 + HOLD_LEASE; t += 1 / 60) parts.step(1 / 60, still);
+  assert.equal(parts.list.length + parts.plays.length, 0, `${id}: still playing 4 s after it was let go`);
+  // held again after it stopped, it starts afresh
+  parts.hold('k', list, { x: 0, y: 0, h: 0 });
+  assert.equal(parts.plays.length, 1, `${id} starts again`);
 }
 
 console.log('particles ok');

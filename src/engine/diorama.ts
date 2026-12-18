@@ -402,6 +402,9 @@ void main(){
   float off = d - uFocus.x;
   // sharp around what the camera looks at, soft far behind it and close in front of it
   float coc = clamp((abs(off) - uFocus.y) / (off > 0.0 ? uFocus.z : uFocus.z * 0.7), 0.0, 1.0);
+  // the toon effects are drawn after the soft copy, so it has none of them: where one is (it leaves the scene's alpha
+  // at 0, everything else at 1) the picture stays sharp, or an effect out of focus would vanish into the copy
+  coc *= texture(uScene, vUV).a;
   vec3 c = mix(shown, texture(uBlur, vUV).rgb, coc);
   c += texture(uBloom, vUV).rgb * uBloomK;
   // shafts of light slanting in from the top left

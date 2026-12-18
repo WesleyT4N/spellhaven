@@ -110,7 +110,7 @@ for (const [prefix, st] of Object.entries(rule.styles ?? {})) {
 for (const f of rule.folders) assert.ok(readdirSync(join(ASSETS, f)).length > 0, `ink.json folder ${f}`);
 for (const s of rule.skip) { readFileSync(join(ASSETS, s)); assert.ok(rule.folders.some(f => s.startsWith(f)), `${s} is skipped but not in an inked folder`); }
 assert.ok(inks(rule, 'characters/mage/walk.png') && inks(rule, 'props/tree.png'));
-assert.ok(!inks(rule, 'props/tower-room.png') && !inks(rule, 'fx/death-puff.png') && !inks(rule, 'tiles/dirt.png') && !inks(rule, 'ui/kit/panel.png'));
+assert.ok(!inks(rule, 'props/tower-room.png') && !inks(rule, 'fx/warn-ring-large.png') && !inks(rule, 'tiles/dirt.png') && !inks(rule, 'ui/kit/panel.png'));
 
 /** The alpha of every pixel of an 8-bit RGBA PNG (what PixelLab and our scripts write). */
 function pngAlpha(path: string): { w: number; h: number; alpha: Uint8Array } {

@@ -1,14 +1,16 @@
-// The particles the spell effects are made of: where each one is, how it moves and what it looks like as it ages.
+// The particles the toon effects are made of (the spells', and the world's: hits, smoke, fires, drips): where each one is, how it moves and what it looks like as it ages.
 // Looks only, like the effect sheets: the play scene owns the list, nothing here is saved or read by the rules, and
 // it draws from its own random numbers, never the World's. Plain numbers and no drawing, so it runs in Node for tests.
 //
-// An effect is a `Play`: a few emitters (spellRecipes.ts) that start at set times and put out particles at one of the
-// play's anchors (the caster's feet, his staff, the middle of a spray, a shot in flight, where a shot landed). Places
+// An effect is a `Play`: a few emitters (spellRecipes.ts, worldRecipes.ts) that start at set times and put out particles
+// at one of the play's anchors (the caster's feet, his staff, the middle of a spray, a shot in flight, where a shot
+// landed, where something happened). A steady effect (a fire, a chimney's smoke) is `hold`: it plays for as long as
+// something asks for it, frame after frame, and stops soon after they stop asking. Places
 // are map pixels: x east, y south, h up. Recipes are written for a caster facing east; a play turns them to its
 // facing. A particle may stay on its anchor (`follow`), ride along as the anchor moves (`carry`), or fly free.
 
-/** What a particle is drawn as: a solid toon shape, a flat star or rune, a trail with no head, or something on the ground. */
-export type Kind = 'spark' | 'ember' | 'core' | 'puff' | 'drop' | 'grain' | 'rock' | 'leaf' | 'plus' | 'star' | 'rune' | 'streak' | 'ring' | 'light' | 'disc';
+/** What a particle is drawn as: a solid toon shape, a flat star, rune or heart, a trail with no head, or something on the ground. */
+export type Kind = 'spark' | 'ember' | 'core' | 'puff' | 'drop' | 'grain' | 'rock' | 'leaf' | 'plus' | 'flame' | 'star' | 'rune' | 'heart' | 'streak' | 'ring' | 'light' | 'disc';
 /** Where an emitter puts out its particles. */
 export type At = 'feet' | 'staff' | 'target' | 'shot' | 'hit';
 /** A number, or a range to pick one from. */
@@ -31,6 +33,8 @@ const RAMPS = {
   magma: ['#ffe37a', '#ffb04a', '#f26b3a', '#c8352f', '#7a1f2b', '#3a2226'],
   crust: ['#54435a', '#3a2e3a', '#2a2230'],
   heal: ['#ffffff', '#c6ea7a', '#6fc45a', '#2f8a4a'],
+  gold: ['#fff6e6', '#ffe37a', '#ffb04a', '#c8352f'],
+  love: ['#ffd6dc', '#f2708a', '#c8352f'],
 } as const;
 export type RampName = keyof typeof RAMPS;
 type Rgb = readonly [number, number, number];
@@ -39,7 +43,7 @@ const RGB: Record<RampName, Rgb[]> = {
   fire: RAMPS.fire.map(hexRgb), smoke: RAMPS.smoke.map(hexRgb), water: RAMPS.water.map(hexRgb), cloud: RAMPS.cloud.map(hexRgb),
   steam: RAMPS.steam.map(hexRgb), green: RAMPS.green.map(hexRgb), leaf: RAMPS.leaf.map(hexRgb), earth: RAMPS.earth.map(hexRgb),
   sand: RAMPS.sand.map(hexRgb), wind: RAMPS.wind.map(hexRgb), magic: RAMPS.magic.map(hexRgb), magma: RAMPS.magma.map(hexRgb),
-  crust: RAMPS.crust.map(hexRgb), heal: RAMPS.heal.map(hexRgb),
+  crust: RAMPS.crust.map(hexRgb), heal: RAMPS.heal.map(hexRgb), gold: RAMPS.gold.map(hexRgb), love: RAMPS.love.map(hexRgb),
 };
 
 /**
@@ -89,8 +93,15 @@ export interface Play {
   ems: Running[];
   /** It belongs to a cast that is still charging: it stops, and its carried particles go, if the cast does. */
   cast: boolean;
+  /** A held play: seconds left before it stops, unless something asks for it again (`hold`). */
+  lease?: number;
   dead: boolean;
 }
+
+/** How long a held effect keeps playing after the last time something asked for it, in seconds. */
+export const HOLD_LEASE = 0.25;
+/** A `dur` for an emitter of a held effect: it puts out particles for as long as the effect is held. */
+export const HELD = Infinity;
 
 export interface Particle {
   kind: Kind; play: Play;
@@ -125,6 +136,8 @@ const ease = (f: number): number => 1 - (1 - f) * (1 - f);
 export class Particles {
   readonly list: Particle[] = [];
   readonly plays: Play[] = [];
+  /** The held plays, by the key they are held with. */
+  private held = new Map<string, Play>();
   private seed: number;
   constructor(seed = 1) { this.seed = seed >>> 0 || 1; }
 
@@ -145,8 +158,27 @@ export class Particles {
     return play;
   }
 
+  /**
+   * Keep a steady effect playing at `o` (its 'hit' anchor), for as long as this is called again within HOLD_LEASE
+   * seconds: a fire, a chimney's smoke, frost on a slowed monster. `key` tells one held effect from another; calling
+   * it again moves the effect to where it is now, and particles that stay on the anchor go with it.
+   */
+  hold(key: string, emitters: readonly Emitter[], o: Where): Play {
+    const old = this.held.get(key);
+    if (old && !old.dead) {
+      const a = old.anchors.hit;
+      if (a && a.kind === 'fixed') { a.x = o.x; a.y = o.y; a.h = o.h; }
+      old.lease = HOLD_LEASE;
+      return old;
+    }
+    const play = this.start(emitters, { hit: { kind: 'fixed', x: o.x, y: o.y, h: o.h } }, 1, 0, 0);
+    play.lease = HOLD_LEASE;
+    this.held.set(key, play);
+    return play;
+  }
+
   /** Drop everything. */
-  clear(): void { this.list.length = 0; this.plays.length = 0; }
+  clear(): void { this.list.length = 0; this.plays.length = 0; this.held.clear(); }
 
   /** Where an anchor of a play is now, or null if it has gone (a shot that landed, a cast that stopped). */
   anchor(play: Play, at: At, w: Scene3): Where | null {
@@ -168,8 +200,9 @@ export class Particles {
       if (!play) continue;
       const t0 = play.time;
       play.time += dt;
-      // a cast that stopped takes its emitters with it
+      // a cast that stopped takes its emitters with it, and so does a held effect nobody asks for any more
       if (play.cast && !w.mage.casting) play.dead = true;
+      if (play.lease !== undefined && (play.lease -= dt) < 0) play.dead = true;
       let live = false;
       for (const em of play.ems) {
         if (em.done) continue;
@@ -184,7 +217,10 @@ export class Particles {
         if (to > from) { em.acc += (to - from) * e.rate; while (em.acc >= 1) { em.acc -= 1; this.spawn(play, e, o); } }
         if (play.time >= em.start + dur) em.done = true;
       }
-      if (!live) this.plays.splice(i, 1);
+      if (!live) {
+        this.plays.splice(i, 1);
+        for (const [k, held] of this.held) if (held === play) this.held.delete(k);
+      }
     }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const p = this.list[i];

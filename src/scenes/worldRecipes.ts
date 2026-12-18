@@ -1,0 +1,184 @@
+// The world's effects as toon particle emitters, beside the spells' (spellRecipes.ts; particles.ts says what each
+// field does). Every one plays at its 'hit' anchor: where something happened, or the place a steady effect is held.
+// Sizes are game pixels, places map pixels; one with a direction is written facing east (a burst can be flipped).
+// Bursts play once: hits, puffs, a defense going off. Steady effects run for as long as a view holds them: the fires
+// in the hearths, the forge and under the stew pot, smoke off a chimney, drips off wet washing, bubbles in a brew.
+// The numbers and colours are Claude's picks, made to match the spells' toon look.
+import { HELD, type Emitter } from './particles';
+
+/** An impact: a bright flash, a ring of sparks and bits flying off, in one element's colours. */
+const impact = (ramp: Emitter['ramp'], bits: Emitter['kind']): Emitter[] => [
+  { at: 'hit', n: 1, kind: 'ember', size: [9, 1], sj: 0, life: [0.14, 0.14], ramp, rampTo: 2, glow: 2.4 },
+  { at: 'hit', n: 8, kind: 'spark', spread: 150, spreadH: 0.8, drag: 4, size: [2, 1], life: [0.16, 0.26], ramp, glow: 2.2, stretch: 2.4 },
+  { at: 'hit', n: 7, kind: bits, shape: { sphere: 2 }, spread: 90, up: [10, 40], grav: 220, drag: 1.5, size: [2.5, 1], life: [0.3, 0.5], ramp, rampFrom: 1, spin: [6, 12], floor: 'bounce' },
+];
+
+/** A fire burning steadily, `k` times the size of the hearth's. Its light is the prop's own (play.ts), not a particle's. */
+const fire = (k: number): Emitter[] => [
+  // tongues of flame licking up and shrinking away, spread side by side: big orange ones, smaller white-hot ones inside
+  { at: 'hit', rate: 18 * k, dur: HELD, kind: 'flame', shape: { box: [4.5 * k, 1.5, 0] }, up: [6 * k, 12 * k], spread: 2, size: [11 * k, 2], sj: 0.25, life: [0.45, 0.7], ramp: 'fire', rampFrom: 2, rampTo: 1, glow: 1.3 },
+  { at: 'hit', rate: 12 * k, dur: HELD, kind: 'flame', shape: { box: [2.5 * k, 1, 0] }, off: [0, 1, 1], up: [5 * k, 10 * k], size: [7 * k, 1], sj: 0.2, life: [0.3, 0.48], ramp: 'fire', rampTo: 3, glow: 2 },
+  { at: 'hit', rate: 3 + 2 * k, dur: HELD, kind: 'spark', shape: { disc: 3 * k }, off: [0, 0, 8 * k], up: [30, 55], spread: 12, size: [2, 1], life: [0.4, 0.7], ramp: 'fire', glow: 2.2 },
+];
+
+/** Smoke rising and drifting a little east: `rate` puffs a second, pale chimney smoke or dark smoke off something burnt. */
+const smoke = (rate: number, size: number, spread = 2, sooty = false): Emitter[] => [
+  { at: 'hit', rate, dur: HELD, kind: 'puff', shape: { disc: spread }, dir: [1, 0, 0], speed: [3, 6], up: [10, 16], spread: 3, drag: 0.3, size: [size * 0.4, size], life: [1.3, 1.9], ramp: 'cloud', rampFrom: sooty ? 1 : 0, a: 0.85 },
+];
+
+const BURST_ROWS = {
+  /** A grey puff at the staff when a cast fizzles. */
+  'fizzle-puff': [
+    { at: 'hit', n: 7, kind: 'puff', shape: { sphere: 2 }, spread: 12, up: [6, 14], drag: 2, size: [3, 7], life: [0.45, 0.7], ramp: 'cloud', rampFrom: 1, a: 0.9 },
+    { at: 'hit', n: 4, kind: 'spark', spread: 30, up: [5, 15], size: [1.5, 1], life: [0.15, 0.25], ramp: 'magic', rampFrom: 2, glow: 1 },
+  ],
+  'hit-spark-force': impact('wind', 'grain'),
+  'hit-spark-fire': [...impact('fire', 'ember'), { at: 'hit', n: 3, kind: 'puff', spread: 10, up: [8, 16], size: [2, 5], life: [0.4, 0.6], ramp: 'smoke', a: 0.85 }],
+  'hit-spark-water': [...impact('water', 'drop'), { at: 'hit', n: 1, kind: 'ring', ground: true, r: [2, 12], thick: [1.5, 0.5], life: [0.25, 0.25], ramp: 'water', rampFrom: 1, rampTo: 1 }],
+  'hit-spark-earth': impact('green', 'leaf'),
+  'hit-spark-wind': impact('wind', 'leaf'),
+  /** A light tick: a small flash and a few sparks. */
+  'hit-light': [
+    { at: 'hit', n: 1, kind: 'star', size: [6, 2], sj: 0, life: [0.12, 0.12], ramp: 'wind', glow: 2 },
+    { at: 'hit', n: 4, kind: 'spark', spread: 70, drag: 4, size: [1.5, 1], life: [0.1, 0.18], ramp: 'wind', glow: 1.6, stretch: 2 },
+  ],
+  /** A ring running out along the ground under a big hit, or where a tree's crown lands. */
+  'hit-ring': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [4, 34], thick: [2.5, 0.5], life: [0.3, 0.3], ramp: 'cloud', glow: 0.4 },
+    { at: 'hit', n: 8, kind: 'puff', shape: { ring: 10 }, ground: true, off: [0, 0, 1], radial: [30, 50], drag: 3, size: [2, 5], life: [0.35, 0.5], ramp: 'sand', a: 0.8 },
+  ],
+  /** Dust where a monster has gone, a defense is lifted or spent, or a request is cleared. */
+  'death-puff': [
+    { at: 'hit', n: 1, kind: 'ember', off: [0, 0, 8], size: [9, 2], sj: 0, life: [0.12, 0.12], ramp: 'steam', glow: 1.2 },
+    { at: 'hit', n: 12, kind: 'puff', shape: { disc: 6 }, off: [0, 0, 4], hJ: [0, 8], radial: [10, 24], up: [6, 16], drag: 2, size: [4, 7], life: [0.45, 0.75], ramp: 'cloud', a: 0.9 },
+    { at: 'hit', n: 5, kind: 'star', shape: { disc: 8 }, off: [0, 0, 6], up: [14, 26], size: [3, 1], life: [0.35, 0.55], ramp: 'cloud', glow: 1 },
+  ],
+  /** Dust and gold stars when the bench is mended. */
+  'mend-burst': [
+    { at: 'hit', n: 14, kind: 'puff', shape: { box: [16, 4, 1] }, off: [0, 0, 6], radial: [15, 30], up: [4, 10], drag: 2, size: [4, 8], life: [0.55, 0.85], ramp: 'cloud', a: 0.9 },
+    { at: 'hit', t: 0.08, n: 10, kind: 'star', shape: { box: [14, 4, 4] }, off: [0, 0, 16], up: [18, 32], drag: 1, size: [4, 1.5], life: [0.6, 0.9], ramp: 'gold', glow: 1.8 },
+    { at: 'hit', n: 8, kind: 'grain', shape: { box: [14, 4, 4] }, off: [0, 0, 10], spread: 40, up: [20, 40], grav: 200, size: [1.5, 1.5], life: [0.4, 0.6], ramp: 'earth', rampFrom: 1, floor: 'bounce' },
+  ],
+  /** Hearts rising over his head after a healing potion. */
+  'drink-heal': [
+    { at: 'hit', n: 5, kind: 'heart', shape: { box: [8, 2, 3] }, up: [16, 26], drag: 0.6, size: [5, 3.5], sj: 0.15, life: [0.6, 0.9], ramp: 'love', rampTo: 1, glow: 1.2, spin: [4, 7] },
+    { at: 'hit', n: 6, kind: 'star', shape: { box: [10, 2, 3] }, up: [10, 20], size: [2.5, 1], life: [0.3, 0.5], ramp: 'love', glow: 1.4 },
+  ],
+  /** Drops rising over his head after a mana potion. */
+  'drink-mana': [
+    { at: 'hit', n: 6, kind: 'ember', shape: { box: [8, 2, 3] }, up: [16, 26], drag: 0.6, size: [3.5, 2], sj: 0.2, life: [0.6, 0.9], ramp: 'water', rampFrom: 1, rampTo: 1, glow: 1.4 },
+    { at: 'hit', n: 6, kind: 'star', shape: { box: [10, 2, 3] }, up: [10, 20], size: [2.5, 1], life: [0.3, 0.5], ramp: 'magic', glow: 1.6 },
+  ],
+  /** Crumbs off a bite of food, at his mouth. */
+  'eat-crumbs': [
+    { at: 'hit', n: 7, kind: 'grain', shape: { sphere: 1.5 }, dir: [0, 1, 0], speed: [8, 16], spread: 22, up: [6, 18], grav: 220, size: [1.5, 1.5], sj: 0.3, life: [0.4, 0.6], ramp: 'earth', rampTo: 1, spin: [6, 10] },
+  ],
+  /** The ember trap going off: a flash, flames thrown up and embers scattering. */
+  'trap-burst': [
+    { at: 'hit', n: 1, kind: 'ember', off: [0, 0, 6], size: [18, 2], sj: 0, life: [0.16, 0.16], ramp: 'fire', glow: 2.4 },
+    { at: 'hit', n: 1, kind: 'light', r: [24, 52], grow: 0.08, life: [0.55, 0.55], ramp: 'fire', rampFrom: 2, rampTo: 3, a: 0.65, glow: 0.5 },
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [4, 40], thick: [3, 0.5], life: [0.35, 0.35], ramp: 'fire', rampFrom: 2, rampTo: 1, glow: 0.8 },
+    { at: 'hit', rate: 120, dur: 0.35, kind: 'ember', shape: { disc: 14 }, up: [50, 90], spread: 14, drag: 1.5, size: [6, 0.5], life: [0.35, 0.6], ramp: 'fire', glow: 1.9 },
+    { at: 'hit', n: 26, kind: 'spark', shape: { disc: 8 }, spread: 140, up: [40, 90], grav: 260, size: [1.5, 1], life: [0.3, 0.55], ramp: 'fire', glow: 2.4, stretch: 2, floor: 'bounce' },
+    { at: 'hit', t: 0.1, n: 10, kind: 'puff', shape: { disc: 10 }, radial: [10, 25], up: [18, 32], drag: 1.2, size: [4, 10], life: [0.7, 1], ramp: 'smoke', a: 0.85 },
+  ],
+  /** A frost ward's pulse running out along the ground (radius 88), frost glinting where it passes. */
+  'ward-pulse': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [6, 88], thick: [3, 1], life: [0.6, 0.6], ramp: 'magic', rampFrom: 1, rampTo: 2, glow: 1.4 },
+    { at: 'hit', t: 0.1, n: 1, kind: 'ring', ground: true, r: [4, 70], thick: [1.5, 0.5], life: [0.55, 0.55], ramp: 'magic', rampTo: 3, glow: 1.6, dashed: true },
+    { at: 'hit', n: 30, kind: 'star', shape: { ring: [10, 80] }, off: [0, 0, 2], up: [8, 18], size: [3, 1], life: [0.4, 0.8], ramp: 'magic', glow: 1.8 },
+  ],
+  /** A defense set down: a gold ring closing in and motes rising. */
+  'ward-set': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [22, 8], thick: [1.5, 2.5], life: [0.4, 0.4], ramp: 'gold', rampFrom: 1, rampTo: 1, glow: 1.4, dashed: true },
+    { at: 'hit', t: 0.2, n: 8, kind: 'star', shape: { ring: 9 }, up: [16, 30], size: [3, 1], life: [0.4, 0.6], ramp: 'gold', glow: 1.8 },
+  ],
+  /** Earth and turf thrown up as a barrier rises. */
+  'barrier-rise': [
+    { at: 'hit', n: 22, kind: 'rock', shape: { box: [22, 14, 1] }, up: [50, 90], spread: 20, grav: 320, size: [3, 2], life: [0.7, 1], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [4, 9] },
+    { at: 'hit', n: 12, kind: 'leaf', shape: { box: [22, 14, 1] }, up: [40, 70], spread: 20, grav: 120, drag: 1, size: [2.5, 2], life: [0.6, 0.9], ramp: 'leaf', spin: [6, 10] },
+    { at: 'hit', n: 10, kind: 'puff', shape: { box: [24, 14, 1] }, up: [8, 18], drag: 1.5, size: [4, 8], life: [0.5, 0.8], ramp: 'sand', a: 0.85 },
+  ],
+  /** Splinters and clods as a barrier is broken. */
+  'barrier-break': [
+    { at: 'hit', n: 16, kind: 'leaf', shape: { box: [16, 10, 8] }, off: [0, 0, 10], spread: 90, up: [30, 70], grav: 260, size: [3.5, 2.5], life: [0.6, 0.9], ramp: 'sand', spin: [8, 14], floor: 'bounce' },
+    { at: 'hit', n: 10, kind: 'rock', shape: { box: [16, 10, 8] }, off: [0, 0, 8], spread: 70, up: [30, 60], grav: 300, size: [2.5, 2], life: [0.6, 0.9], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [4, 9] },
+    { at: 'hit', n: 8, kind: 'puff', shape: { box: [18, 10, 2] }, up: [8, 16], drag: 1.5, size: [4, 8], life: [0.5, 0.8], ramp: 'sand', a: 0.85 },
+  ],
+  /** Dark smoke where a monster walks in at a gate, or slips away at the end of the night. */
+  'gate-smoke': [
+    { at: 'hit', n: 14, kind: 'puff', shape: { disc: 8 }, off: [0, 0, 3], hJ: [0, 14], radial: [8, 18], up: [8, 18], drag: 1.6, size: [5, 9], life: [0.6, 0.95], ramp: 'crust', a: 0.95 },
+    { at: 'hit', n: 6, kind: 'spark', shape: { disc: 8 }, off: [0, 0, 6], up: [20, 40], spread: 10, size: [1.5, 1], life: [0.3, 0.5], ramp: 'magic', rampFrom: 3, glow: 1 },
+  ],
+  /** Chips where a wind spell cuts into a tree, flying out the far side of the cut. */
+  'wood-chips': [
+    { at: 'hit', n: 10, kind: 'leaf', shape: { sphere: 2 }, dir: [1, 0, 0], speed: [40, 80], spread: 40, up: [10, 40], grav: 260, size: [2.5, 1.5], life: [0.4, 0.7], ramp: 'sand', spin: [10, 16], floor: 'bounce' },
+    { at: 'hit', n: 5, kind: 'grain', dir: [1, 0, 0], speed: [30, 60], spread: 30, up: [10, 30], grav: 260, size: [1.5, 1.5], life: [0.3, 0.5], ramp: 'earth', rampFrom: 1 },
+  ],
+  /** Leaves shaken out of a tree, or thrown up where its crown lands. */
+  'leaf-burst': [
+    { at: 'hit', n: 16, kind: 'leaf', shape: { sphere: 12 }, spread: 30, up: [5, 20], grav: 40, drag: 1.6, swirl: [1.5, 3], size: [3, 2.5], life: [0.9, 1.4], ramp: 'leaf', spin: [4, 9] },
+  ],
+  /** A glint where a hit bounces off a shell. */
+  'shell-clink': [
+    { at: 'hit', n: 1, kind: 'star', size: [9, 2], sj: 0, life: [0.22, 0.22], ramp: 'steam', glow: 2 },
+    { at: 'hit', n: 4, kind: 'star', spread: 40, up: [10, 20], size: [3, 1], life: [0.2, 0.3], ramp: 'cloud', glow: 1.4 },
+  ],
+} as const satisfies Record<string, readonly Emitter[]>;
+
+const STEADY_ROWS = {
+  /** The fire in the tower room's fireplace. */
+  'hearth-fire': fire(1.2),
+  /** Maren's hearth in town, lit. */
+  campfire: fire(1.2),
+  /** Isolde's forge, hot: a bigger fire, and sparks off its chimney (`chimney-sparks`). */
+  'forge-fire': fire(1.3),
+  /** Isolde's forge, banked: a few low flames on the coals. */
+  'forge-embers': [
+    { at: 'hit', rate: 14, dur: HELD, kind: 'flame', shape: { box: [9, 1, 0] }, up: [4, 8], size: [7, 1], sj: 0.25, life: [0.3, 0.5], ramp: 'fire', rampFrom: 2, rampTo: 1, glow: 1.4 },
+    { at: 'hit', rate: 2, dur: HELD, kind: 'spark', shape: { disc: 6 }, up: [15, 30], spread: 6, size: [1.5, 1], life: [0.3, 0.5], ramp: 'fire', rampFrom: 1, glow: 1.8 },
+  ],
+  /** Sparks flying off the hot forge's chimney. */
+  'chimney-sparks': [
+    { at: 'hit', rate: 5, dur: HELD, kind: 'spark', shape: { disc: 5 }, up: [25, 45], spread: 10, grav: 20, size: [2.5, 1], life: [0.5, 0.8], ramp: 'fire', glow: 2.2 },
+    ...smoke(2, 12, 5),
+  ],
+  /** The small fire under the stew pot. */
+  'pot-fire': fire(0.55),
+  /** Smoke off the pot's chimney on the tower. */
+  'chimney-smoke': smoke(2.5, 16, 3),
+  /** Wet washing dripping onto the ground. */
+  drips: [
+    { at: 'hit', rate: 4, dur: HELD, kind: 'drop', shape: { box: [20, 2, 0] }, grav: 260, size: [3.5, 3.5], life: [2, 2], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.6, stretch: 1.2, floor: 'splash' },
+  ],
+  /** Thin smoke off burnt cabbages. */
+  smoulder: smoke(3, 10, 18, true),
+  /** Green bubbles and steam over the cauldron while a brew is on. */
+  'brew-bubbles': [
+    { at: 'hit', rate: 9, dur: HELD, kind: 'ember', shape: { disc: 4 }, up: [12, 20], spread: 3, size: [4, 2], life: [0.5, 0.8], ramp: 'green', rampFrom: 1, rampTo: 2, glow: 0.8 },
+    { at: 'hit', rate: 2.5, dur: HELD, kind: 'puff', shape: { disc: 3 }, off: [0, 0, 2], up: [10, 16], spread: 2, size: [2, 6], life: [0.9, 1.3], ramp: 'steam', a: 0.6 },
+  ],
+  /** A gold glint over the cauldron once the potion is ready. */
+  'brew-ready': [
+    { at: 'hit', rate: 6, dur: HELD, kind: 'star', shape: { disc: 7 }, off: [0, 0, 4], hJ: [0, 6], up: [5, 12], size: [4, 1], life: [0.5, 0.8], ramp: 'gold', glow: 1.8 },
+  ],
+  /** Frost clinging to a monster a ward has slowed: a ring of frost at its feet, glints rising off it. */
+  slowed: [
+    { at: 'hit', n: 1, follow: true, kind: 'ring', r: [9, 9], thick: [1.5, 1.5], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 1, glow: 1.2, dashed: true, spin: [1, 1], fade: 'none' },
+    { at: 'hit', rate: 7, dur: HELD, kind: 'star', shape: { disc: 7 }, hJ: [2, 22], up: [4, 10], size: [3, 1], life: [0.4, 0.7], ramp: 'magic', glow: 1.6 },
+  ],
+  /** The Capling's glob in flight: a ball of green goo, dripping as it goes. */
+  spore: [
+    { at: 'hit', n: 1, follow: true, kind: 'ember', size: [5.5, 5.5], sj: 0, life: [1e6, 1e6], ramp: 'green', rampFrom: 2, rampTo: 1, glow: 0.3, fade: 'none' },
+    { at: 'hit', rate: 18, dur: HELD, kind: 'ember', shape: { sphere: 2 }, spread: 6, grav: 120, size: [2, 0.5], life: [0.25, 0.4], ramp: 'green', rampFrom: 2, glow: 0.3 },
+  ],
+} as const satisfies Record<string, readonly Emitter[]>;
+
+export type BurstName = keyof typeof BURST_ROWS;
+export type SteadyName = keyof typeof STEADY_ROWS;
+export const BURSTS: Readonly<Record<BurstName, readonly Emitter[]>> = BURST_ROWS;
+export const STEADY: Readonly<Record<SteadyName, readonly Emitter[]>> = STEADY_ROWS;
+/** Is this the name of a world burst? */
+export const isBurstName = (name: string): name is BurstName => name in BURSTS;
+/** Is this the name of a steady world effect? */
+export const isSteadyName = (name: string): name is SteadyName => name in STEADY;

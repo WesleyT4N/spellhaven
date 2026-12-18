@@ -11,7 +11,7 @@ import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
 import { plantRow } from '../game/data/plants';
 import { eventsOf, type GameEvent } from '../game/events';
-import { spawnFx, stepFx, type Fx } from '../game/fx';
+import { stepFx, type Fx } from '../game/fx';
 import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
 import { liveSteps } from '../game/hitFeel';
 import { skillPoints, unlocked } from '../game/progress';
@@ -27,14 +27,14 @@ import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, mainButtonUse } from './touch';
 import { drawClock, drawClockText } from './day';
-import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, drawSlowed, barrierHd, wardHd, wardsStanding } from './defenseView';
+import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, barrierHd, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
 import { HitFeelView } from './hitFeelView';
 import { floating } from '../game/furniture';
 import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
-import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawSpits, drawWarnings, remainsFromEvents, stepRemains, type Remains } from './monsterView';
+import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
 import { drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { drawDropsHd } from './dropView';
 import { drawFloatFloor, drawFloatHints, floatLift, ROOM_PROP } from './furnitureView';
@@ -43,7 +43,7 @@ import { BenchOverlay } from './overlays/bench';
 import { StoreOverlay } from './overlays/store';
 import { OrdersOverlay } from './overlays/orders';
 import { hasUpgrade, ORDERS_USE, ordersOpen, smithGone } from '../game/upgrades';
-import { benchSprite, drawBench, drawOnProp } from './towerView';
+import { benchSprite, brewFx, drawOnProp } from './towerView';
 import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
 import { Menus } from './menus';
@@ -71,7 +71,8 @@ import { SoundDirector } from './sound';
 import { label } from './ui';
 import { TimberView } from './timberView';
 import { drawFx, fxFromEvents } from './worldFx';
-import { SpellFx } from './spellFx';
+import { ParticleFx } from './particleFx';
+import { propFx } from './propFx';
 import { hdFor, HdView, nightOf } from './hdView';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
@@ -94,8 +95,8 @@ export class PlayScene implements Scene {
   world: World;
   /** Effects playing in the world. Looks only: not part of the World and not saved. */
   fx: Fx[] = [];
-  /** The spells' effects, as toon particles on the stage (spellFx.ts). Looks only, like fx. */
-  readonly spells = new SpellFx();
+  /** The effects drawn as toon particles on the stage (particleFx.ts): the spells', and nearly every other. Looks only, like fx. */
+  readonly particles = new ParticleFx();
   /** Pickup notes floating over the world. Looks only, like fx. */
   notes: Note[] = [];
   /** Steps left of the fade up from black after a rest. */
@@ -215,12 +216,12 @@ export class PlayScene implements Scene {
     this.onEvents(events);
     // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
     const frozen = liveSteps(this.world) === live;
-    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); this.spells.step(this.world); }
+    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); this.holdSteady(); this.particles.step(this.world); }
     this.feel.step(frozen);
-    if (!frozen) stepRemains(this.remains, this.fx);
+    if (!frozen) stepRemains(this.remains, this.particles);
     if (!frozen) {
       // a tree coming down: its crown lands with a thud that kicks the screen
-      this.timber.step(this.world, this.fx);
+      this.timber.step(this.world, this.particles);
       for (const crash of this.timber.takeCrashes()) { this.feel.thud(crash.side, 0, 2); this.sound.play('tree-crash'); }
     }
     if (this.fade > 0) this.fade--;
@@ -268,25 +269,25 @@ export class PlayScene implements Scene {
 
   /** React to what the rules reported. Each stream adds its own line (notes, opening an overlay). */
   private onEvents(events: GameEvent[]): void {
-    fxFromEvents(this.fx, events);
-    this.spells.onEvents(events, this.world);
-    defenseFx(this.fx, events); // I
-    this.feel.onEvents(events, this.fx, this.world.mage.id);
-    this.timber.onEvents(events, this.fx); // wood cutting: a tree shakes at a cut, and falls
+    fxFromEvents(this.particles, events);
+    this.particles.onEvents(events, this.world);
+    defenseFx(this.particles, events); // I
+    this.feel.onEvents(events, this.fx, this.particles, this.world.mage.id);
+    this.timber.onEvents(events, this.particles); // wood cutting: a tree shakes at a cut, and falls
     remainsFromEvents(this.remains, events);
     this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
-    if (events.some(e => e.type === 'mage-woke')) { this.fx.length = 0; this.spells.clear(); }
+    if (events.some(e => e.type === 'mage-woke')) { this.fx.length = 0; this.particles.clear(); }
     toastsFromEvents(this.toasts, events);
     // the quest tracker's seal on a story goal just done rings like a request done (a request's own event already does)
     if (this.quests.update(this.world, events) === 'story') this.sound.play('request-done');
     // a new area: nothing playing follows him there, and the circle that closed on him opens again
-    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.spells.clear(); this.notes.length = 0; this.iris = IRIS_OPEN_STEPS; }
+    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.particles.clear(); this.notes.length = 0; this.iris = IRIS_OPEN_STEPS; }
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
     for (const e of eventsOf(events, 'story-card')) { const card = CARDS[e.card]; if (card) this.overlays.push(new StoryCardOverlay(card, 0.72)); } // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
     if (events.some(e => e.type === 'interact' && e.use === 'board')) this.menus.open('board');
-    for (const e of eventsOf(events, 'request-cleared')) spawnFx(this.fx, 'death-puff', e.x, e.y);
+    for (const e of eventsOf(events, 'request-cleared')) this.particles.burst('death-puff', e.x, e.y);
     this.onTowerEvents(events); // H
     for (const event of events) this.recent.push({ step: this.world.step, event });
     if (this.recent.length > 8) this.recent.splice(0, this.recent.length - 8);
@@ -304,7 +305,7 @@ export class PlayScene implements Scene {
       }
       if (e.type === 'night-ended') this.lastNight = e;
       if (e.type === 'day-ended') {
-        this.fx.length = 0; this.spells.clear(); this.notes.length = 0; this.remains.length = 0; this.fade = 0; this.iris = 0;
+        this.fx.length = 0; this.particles.clear(); this.notes.length = 0; this.remains.length = 0; this.fade = 0; this.iris = 0;
         // K: the defense night closes a week: the week's page lies under the night's, so it is read after it
         const week = closesWeek(e.day) && (e.reason === 'defended' || e.reason === 'overrun');
         if (week) this.overlays.push(new WeekSummaryOverlay(this.world, weekOf(e.day), e.reason === 'defended'));
@@ -312,7 +313,7 @@ export class PlayScene implements Scene {
         this.lastNight = null;
       }
       if (e.type === 'day-started') this.save();
-      if (e.type === 'rested') { this.fade = FADE_STEPS; this.fx.length = 0; this.spells.clear(); this.notes.length = 0; }
+      if (e.type === 'rested') { this.fade = FADE_STEPS; this.fx.length = 0; this.particles.clear(); this.notes.length = 0; }
       if (e.type === 'night-omen') this.omen(e.omen, e.night);
     }
   }
@@ -407,6 +408,20 @@ export class PlayScene implements Scene {
     return r === null ? null : { x: Math.round(at.x), y: Math.round(at.y), r };
   }
 
+  /**
+   * Hold the steady toon effects for another step (particleFx.ts): what burns, smokes or drips on the props here
+   * (propFx.ts, a floating piece where it floats), a brew on the bench, frost on slowed monsters, globs in flight.
+   * Held from the step, not the draw, so they run the same when steps go by undrawn (the dev tools' scripts).
+   */
+  private holdSteady(): void {
+    const world = this.world, held = world.tower.held?.prop, lift = floatLift(world);
+    const props = this.propsHere().map(p => (p.id === held ? { ...p, y: p.y - lift } : p));
+    for (const p of props) propFx(this.particles, p, this.propSprite(p));
+    brewFx(this.particles, world, props);
+    slowedFx(this.particles, world);
+    spitFx(this.particles, world);
+  }
+
   /** The props of the area he is in, with the piece of furniture he is floating over the square of floor it would be set down on. */
   private propsHere(): Prop[] {
     const props = areaHere(this.world).props, up = floating(this.world);
@@ -477,14 +492,11 @@ export class PlayScene implements Scene {
     // the marks over heads and over the board stand up as cards just in front of what they mark, shining by themselves
     for (const m of [...requestMarks(world), ...storyMarks(world)]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 });
     v.front(g => {
-      drawBench(g, world, this.propsHere().map(p => (p.id === held ? { ...p, y: p.y - lift } : p)));
-      drawSlowed(g, world);
       drawFx(g, this.fx, 'front');
-      drawSpits(g, world);
       if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);
     });
-    // the spells: solid toon particles among everything else, with the light they give
-    this.spells.draw(v);
+    // the toon particles, among everything else, with the light they give
+    this.particles.draw(v);
     v.end(minutes, cam);
     c.clearRect(0, 0, view.w, H);
     return true;
@@ -543,7 +555,8 @@ export class PlayScene implements Scene {
 
   /**
    * What a prop adds each frame on top of its shape: the light it gives if it is a lamp, a fire or a house at night,
-   * its lit windows (`id` is its model's ink id), and what plays over it in the tower's room.
+   * its lit windows (`id` is its model's ink id) and what plays over it in the tower's room. What burns, smokes or
+   * drips on it is held from the step (holdSteady).
    */
   private propLights(p: Prop, night: number, id: number): void {
     const v = this.hdView, world = this.world, path = this.propSprite(p);
@@ -570,7 +583,6 @@ export class PlayScene implements Scene {
       v.light(p.x, p.y + 6, 30, 70, 0.75 * k, 0.35 * k, 1.1 * k);
     }
     if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
-    else if (p.id === 'fireplace') v.drawn({ x: Math.round(p.x) - 40, y: Math.round(p.y) - 80, w: 80, h: 84 }, p.y + 0.6, g => drawOnProp(g, world, p), { glow: 1 });
     const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
     if (/lamp\.png|lantern-lit/.test(path) && night > 0.05) {
       const k = night * flick, top = p.foot.y - 8;

@@ -14,7 +14,7 @@ import { TILE } from '../game/area';
 import { DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, placeSpot, TOWN, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
-import { anchorOf, EFFECTS, spawnFx, type Fx } from '../game/fx';
+import type { ParticleFx } from './particleFx';
 import { clockText } from '../game/time';
 import type { World } from '../game/world';
 import { stateHere, stateIn } from '../game/here';
@@ -105,29 +105,24 @@ export function barrierHd(v: HdView, a: Actor, still: boolean): boolean {
   return true;
 }
 
-/** Over the characters: frost clinging to every monster a ward has slowed. */
-export function drawSlowed(c: Ctx, world: World): void {
-  const d = EFFECTS['slowed'], img = assetImage(d.file), [ax, ay] = anchorOf(d);
-  if (!img) return;
+/** Frost clinging to every monster a ward has slowed: toon particles, held for as long as it is slowed. */
+export function slowedFx(parts: ParticleFx, world: World): void {
   for (const a of stateHere(world).actors) {
-    if (a.kind !== 'monster' || !world.monsters.brains[a.id]?.slow) continue;
-    const f = Math.floor(world.step * d.fps / STEP_HZ) % d.frames;
-    c.drawImage(img, (f % d.columns) * d.frameWidth, Math.floor(f / d.columns) * d.frameHeight, d.frameWidth, d.frameHeight,
-      Math.round(a.x) - ax, Math.round(a.y) - ay, d.frameWidth, d.frameHeight);
+    if (a.kind === 'monster' && world.monsters.brains[a.id]?.slow) parts.hold(`slowed:${a.id}`, 'slowed', a.x, a.y);
   }
 }
 
 /** Start the effects a step's events call for. */
-export function defenseFx(list: Fx[], events: readonly GameEvent[]): void {
+export function defenseFx(parts: ParticleFx, events: readonly GameEvent[]): void {
   for (const e of events) {
-    if (e.type === 'defense-placed') spawnFx(list, 'ward-set', e.x, e.y);
-    else if (e.type === 'defense-lifted') spawnFx(list, 'death-puff', e.x, e.y);
-    else if (e.type === 'defense-fired') spawnFx(list, e.ward === 'trap' ? 'trap-burst' : 'ward-pulse', e.x, e.y);
-    else if (e.type === 'defense-spent') spawnFx(list, 'death-puff', e.x, e.y);
-    else if (e.type === 'barrier-raised') spawnFx(list, 'barrier-rise', e.x, e.y);
-    else if (e.type === 'barrier-broken') spawnFx(list, 'barrier-break', e.x, e.y);
-    else if (e.type === 'monster-arrived') spawnFx(list, 'gate-smoke', e.x, e.y);
-    else if (e.type === 'monster-fled') spawnFx(list, 'gate-smoke', e.x, e.y);
+    if (e.type === 'defense-placed') parts.burst('ward-set', e.x, e.y);
+    else if (e.type === 'defense-lifted') parts.burst('death-puff', e.x, e.y);
+    else if (e.type === 'defense-fired') parts.burst(e.ward === 'trap' ? 'trap-burst' : 'ward-pulse', e.x, e.y);
+    else if (e.type === 'defense-spent') parts.burst('death-puff', e.x, e.y);
+    else if (e.type === 'barrier-raised') parts.burst('barrier-rise', e.x, e.y);
+    else if (e.type === 'barrier-broken') parts.burst('barrier-break', e.x, e.y);
+    else if (e.type === 'monster-arrived') parts.burst('gate-smoke', e.x, e.y);
+    else if (e.type === 'monster-fled') parts.burst('gate-smoke', e.x, e.y);
   }
 }
 

@@ -56,7 +56,7 @@ def cabbages():
         dots(bugs, '#c8352f', [(x + 1, y)])
     bugs.save(PROPS / 'cabbages-beetles.png')
     burnt = recolour(clean, {'#2f8a4a': '#442321', '#6fc45a': '#6a3d1f', '#1f4a3a': '#2a2230', '#c6ea7a': '#a8642f', '#4c7e42': '#4e2620'})
-    dots(burnt, '#7e7a81', [(12, 7), (13, 5), (12, 3), (30, 6), (31, 4), (30, 2), (48, 7), (49, 5), (48, 3)])
+    # embers still glow in the heads; their smoke is the game's, as toon particles
     dots(burnt, '#f26b3a', [(10, 15), (28, 14), (47, 16)])
     burnt.save(PROPS / 'cabbages-burnt.png')
 
@@ -64,11 +64,10 @@ def cabbages():
 def washing():
     dry = load('washing')
     dry.save(PROPS / 'washing.png')
-    # wet: everything on the line hangs darker and heavier, and drips
+    # wet: everything on the line hangs darker and heavier (the game drips it, as toon particles)
     clothes = (16, 19, 48, 33)
     wet = recolour(dry, {'#d9e3e5': '#b9b9b9', '#c9bcc4': '#8a7690', '#b9b9b9': '#7e7a81', '#7c6c95': '#58476d', '#58476d': '#2a2230',
                          '#a8642f': '#764128', '#dd9a55': '#a8642f', '#764128': '#4e2620'}, clothes)
-    dots(wet, '#5ab6e8', [(20, 32), (24, 34), (30, 34), (34, 36), (32, 38), (41, 30), (44, 33)])
     wet.save(PROPS / 'washing-wet.png')
 
 

@@ -26,6 +26,7 @@ import { STAFF_H } from '../../game/spells';
 import type { Scene } from '../../scenes/scene';
 import { label } from '../../scenes/ui';
 import { drawFrame } from '../../scenes/worldFx';
+import { BURSTS, STEADY, isBurstName, isSteadyName } from '../../scenes/worldRecipes';
 import {
   buildCatalogue, changes, clipFrame, effectProblems, fields, getAt, restore, setAt,
   type Catalogue, type Json, type JsonObject, type Path,
@@ -103,6 +104,8 @@ export class LabScene implements Scene {
   // ---- the test ground: the real game, set up for trying spells ----
   /** Its own play scene and World, apart from the game the lab was opened over. Made when the tab first opens. */
   ground: { scene: PlayScene; range: Range } | null = null;
+  /** Test ground: steps since the picked world effect started, to replay a burst. */
+  private fxT = 0;
   /** Mana never runs out. */
   mana = true;
   /** Targets that die, and a villager that is healed, come back after a moment. */
@@ -146,7 +149,13 @@ export class LabScene implements Scene {
       const n = assetModel(e.sprite)?.shapes.length ?? 1;
       return Array.from({ length: n }, (_, i) => ({ key: `${e.path}#${i}`, text: n > 1 ? `${e.name} ${i}` : e.name }));
     });
-    if (tab === 'play') return SPELLS.map(s => ({ key: s.id, text: `${s.name}  (${s.runes.join(' + ')})` }));
+    // the spells, cast by the mage; then the world's toon effects, played beside him (a burst over and over, a steady one held)
+    if (tab === 'play') return [
+      ...SPELLS.map(s => ({ key: s.id, text: `${s.name}  (${s.runes.join(' + ')})` })),
+      { key: 'fx:*', text: 'Effects', group: true },
+      ...Object.keys(BURSTS).map(n => ({ key: `fx:${n}`, text: n })),
+      ...Object.keys(STEADY).map(n => ({ key: `fx:${n}`, text: `${n}  (steady)` })),
+    ];
     const out: Item[] = [];
     let group: string | null = null;
     for (const s of c.sprites) {
@@ -161,8 +170,9 @@ export class LabScene implements Scene {
     if (key !== undefined && this.items(tab).some(i => i.key === key)) this.pick[tab] = key;
     if (tab === 'play') {
       if (!this.ground) this.resetGround();
-      // picking a spell from the list casts it
-      if (key !== undefined && this.pick.play === key) this.queue.push(...spellPresses(spellRow(key)));
+      // picking a spell from the list casts it; picking an effect plays it beside the mage (stepGround)
+      if (key !== undefined && this.pick.play === key && !key.startsWith('fx:')) this.queue.push(...spellPresses(spellRow(key)));
+      this.fxT = 0;
     }
     this.t = 0;
     this.along.clear();
@@ -194,11 +204,19 @@ export class LabScene implements Scene {
     if (queued) controls = { ...controls, intent: { ...controls.intent, rune: queued.rune ?? controls.intent.rune, cast: queued.cast || controls.intent.cast } };
     g.scene.showBoxes = this.boxes;
     const events = g.scene.step(controls);
+    this.playFx(g.scene);
     tendRange(g.scene.world, g.range, { mana: this.mana, respawn: this.respawn });
     if (!events.length) return;
     this.log.push(...events.map(e => `${g.scene.world.step}: ${formatEvent(e)}`.slice(0, 110)));
     this.log.splice(0, Math.max(0, this.log.length - 12));
     this.logEl.textContent = this.log.join('\n');
+  }
+
+  /** Test ground: the picked world effect, a little east of the mage and as high as a hit: a burst every 1.5 s, a steady one held. */
+  private playFx(scene: PlayScene): void {
+    const name = this.pick.play.startsWith('fx:') ? this.pick.play.slice(3) : '', m = scene.world.mage;
+    if (isBurstName(name)) { if (this.fxT++ % Math.round(1.5 * STEP_HZ) === 0) scene.particles.burst(name, m.x + 36, m.y, 16); }
+    else if (isSteadyName(name)) scene.particles.hold(`lab:${name}`, name, m.x + 36, m.y, 8);
   }
 
   // ---- the files being edited ----

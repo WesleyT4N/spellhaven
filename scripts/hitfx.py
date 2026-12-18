@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Draws the hit-feel effect sheets in assets/fx/ and lists them in assets/fx/effects.json.
+"""Draws the fight's ground marks in assets/fx/ and lists them in assets/fx/effects.json.
 
 usage: python3 scripts/hitfx.py        (needs Pillow)
 
-These are the small effects a fight needs: impact sparks (one per element, plus a tick for light hits), the
-ground ring under a big hit, the puff when a monster dies, the warning rings under a wind-up, the Capling's glob
-and its shadow. (The "!" over a monster that notices someone is built by markart.py.) They follow Spell VS Steel's effect rules
-(docs/FX.md there): frame 0 of an impact is the hit frame, the brightest and biggest; solid pixels come from one
-palette (Inkwell here); and every shape gets a 1px black outline like the characters.
+These are the warning rings under a wind-up and the shadow of the Capling's glob. (The sparks, the ground ring under a
+big hit, the puff when a monster dies and the glob itself are toon particles: src/scenes/worldRecipes.ts. The "!" over
+a monster that notices someone is built by markart.py.) Its frame tools (Frame, sheet, entry) are shared by the other
+art scripts. Solid pixels come from one palette (Inkwell here), and every shape gets a 1px black outline like the characters.
 
 Each frame is drawn as palette indices with hard edges (no smoothing), then outlined. The numbers are seeded, so
 running this again gives the same files. Stand-ins until the art thread makes these in PixelLab's effects workbench.
@@ -92,111 +91,6 @@ def sheet(frames: list, columns: int) -> Image.Image:
     return im
 
 
-def spark(el: str, seed: int) -> list:
-    """An impact spark, 48x48, six frames. Frame 0 is the hit frame: a full bright star. Then it flies apart."""
-    rng = random.Random(seed)
-    n = 8
-    angles = [i / n * math.tau + rng.uniform(-0.18, 0.18) for i in range(n)]
-    lens = [rng.uniform(0.8, 1.15) for _ in range(n)]
-    bits = [(rng.uniform(0, math.tau), rng.uniform(0.6, 1.1)) for _ in range(6)]
-    out = []
-    C = 24
-    for t in range(6):
-        f = Frame(48, 48)
-        if t == 0:
-            for a, k in zip(angles, lens):
-                f.ray(C, C, a, 0, 14 * k, 2, 3)
-            for a, k in zip(angles, lens):
-                f.ray(C, C, a, 0, 11 * k, 3, 1)
-            f.disc(C, C, 6, 3)
-        else:
-            # streaks fly out and shorten; the colour cools as they go
-            r0 = 6 + t * 3.6
-            length = max(1.5, 9 - t * 1.9)
-            col = 3 if t <= 2 else 2 if t <= 3 else 1
-            for i, (a, k) in enumerate(zip(angles, lens)):
-                if t >= 4 and i % 2:
-                    continue
-                if el == 'wind':
-                    # wind curls: each streak bends round the centre
-                    a2 = a + 0.25 * t
-                    f.ray(C, C, a2, r0 * k * 0.8, (r0 + length) * k * 0.8, col, 2 if t <= 2 else 1)
-                    f.ray(C, C, a2 + 0.3, (r0 + length) * k * 0.8, (r0 + length + 2) * k * 0.8, col, 1)
-                else:
-                    f.ray(C, C, a, r0 * k, (r0 + length) * k, col, 2 if t <= 2 else 1)
-            if t <= 2:
-                f.ellipse(C, C, 5 + t * 3.5, 5 + t * 3.5, 2 if t == 1 else 1, 2 if t == 1 else 1)
-                f.disc(C, C, 4 - t * 1.5, 3)
-            # element bits: embers rise, drops and chunks fall, force and wind just scatter
-            for a, k in bits:
-                d = (5 + t * 3.4) * k
-                x, y = C + math.cos(a) * d, C + math.sin(a) * d
-                if el == 'fire':
-                    y -= t * t * 0.5
-                elif el in ('water', 'earth'):
-                    y += t * t * 0.45
-                size = {'earth': 1.4, 'water': 1.0, 'fire': 0.8}.get(el, 0.6) * (1 if t <= 3 else 0.5)
-                if t <= 4 or el in ('fire', 'water', 'earth'):
-                    f.disc(x, y, size, 3 if t <= 1 else 2 if t <= 3 else 1)
-        out.append(f.render(RAMPS[el]))
-    return out
-
-
-def light() -> list:
-    """The tick for a light hit, 24x24, four frames."""
-    out = []
-    C = 12
-    for t in range(4):
-        f = Frame(24, 24)
-        for i in range(4):
-            a = i / 4 * math.tau + math.pi / 4
-            if t == 0:
-                f.ray(C, C, a, 0, 7, 3, 1)
-            else:
-                f.ray(C, C, a, 3 + t * 2, 6 + t * 1.6, 3 if t == 1 else 2, 1)
-        if t == 0:
-            f.disc(C, C, 2.6, 3)
-        elif t == 1:
-            f.disc(C, C, 1, 3)
-        out.append(f.render(RAMPS['force']))
-    return out
-
-
-def ring() -> list:
-    """The ground ring under a big hit, 88x48, six frames: a squashed circle running outward."""
-    out = []
-    for t in range(6):
-        f = Frame(88, 48)
-        r = 9 + t * 6.2
-        f.ellipse(44, 24, r, r * 0.5, 3 if t <= 1 else 2 if t <= 3 else 1, 3 if t <= 1 else 2 if t <= 3 else 1,
-                  None if t <= 2 else (5, 3) if t <= 4 else (3, 5))
-        out.append(f.render(RAMPS['force']))
-    return out
-
-
-def puff() -> list:
-    """The puff a monster leaves when it dies, 56x56, eight frames: dust balls spread, rise and shrink."""
-    rng = random.Random(7)
-    balls = [(rng.uniform(0, math.tau), rng.uniform(0.5, 1.0), rng.uniform(4.5, 7.5)) for _ in range(7)]
-    out = []
-    for t in range(8):
-        f = Frame(56, 56)
-        k = t / 7
-        for a, sp, size in balls:
-            d = (4 + 17 * (1 - (1 - k) ** 2)) * sp
-            x, y = 28 + math.cos(a) * d, 34 + math.sin(a) * d * 0.6 - k * 10
-            r = size * (1 - k ** 1.6)
-            if r < 0.5:
-                continue
-            f.disc(x, y, r, 1 if k > 0.6 else 2)
-            if r > 2.5 and k < 0.6:
-                f.disc(x - r * 0.3, y - r * 0.3, r * 0.45, 3)
-        if t == 0:
-            f.disc(28, 32, 9, 3)
-        out.append(f.render(RAMPS['dust']))
-    return out
-
-
 def warn(rx: int, ry: int, w: int, h: int) -> list:
     """A warning ring on the ground where a hit will land: a dashed ellipse whose dashes run round, six frames."""
     out = []
@@ -213,25 +107,10 @@ def warn(rx: int, ry: int, w: int, h: int) -> list:
     return out
 
 
-def spore() -> list:
-    """The Capling's glob, 16x16, four frames: it wobbles as it flies."""
-    out = []
-    for t in range(4):
-        f = Frame(16, 16)
-        sx, sy = [(4.5, 4.5), (5, 4), (4.5, 4.5), (4, 5)][t]
-        f.d.ellipse((round(8 - sx), round(8 - sy), round(8 + sx), round(8 + sy)), fill=2)
-        f.d.ellipse((round(8 - sx), round(8), round(8 + sx), round(8 + sy)), fill=1)
-        f.disc(6.5, 6, 1, 3)
-        out.append(f.render(RAMPS['earth']))
-    return out
-
-
 def shadow() -> list:
     f = Frame(12, 6)
     f.d.ellipse((1, 1, 10, 4), fill=1)
     return [f.render(['#000000'], outline=False, alpha=90)]
-
-
 
 
 def entry(file: str, frames: list, columns: int, fps: int, loop: bool, anchor: list, layer: str, note: str) -> dict:
@@ -243,17 +122,10 @@ def entry(file: str, frames: list, columns: int, fps: int, loop: bool, anchor: l
 
 def main() -> None:
     made = {}
-    for i, el in enumerate(['force', 'fire', 'water', 'earth', 'wind']):
-        made[f'hit-spark-{el}'] = entry(f'hit-spark-{el}.png', spark(el, 11 + i), 6, 20, False, [24, 24], 'front',
-                                        f'Impact spark for a {el} hit. Anchor = hit point. Frame 0 is the hit frame. Drawn by scripts/hitfx.py.')
-    made['hit-light'] = entry('hit-light.png', light(), 4, 20, False, [12, 12], 'front', 'Tick for a light hit. Anchor = hit point. Drawn by scripts/hitfx.py.')
-    made['hit-ring'] = entry('hit-ring.png', ring(), 6, 20, False, [44, 24], 'behind', 'Ground ring under a big hit. Anchor = the feet of whoever was hit. Drawn by scripts/hitfx.py.')
-    made['death-puff'] = entry('death-puff.png', puff(), 4, 14, False, [28, 40], 'front', 'Dust where a monster died. Anchor = its feet. Drawn by scripts/hitfx.py.')
     made['warn-ring-large'] = entry('warn-ring-large.png', warn(34, 17, 76, 42), 6, 12, True, [38, 21], 'behind',
                                     'Warning on the ground where a slam will land (radius 34). Anchor = its centre. Drawn by scripts/hitfx.py.')
     made['warn-ring-small'] = entry('warn-ring-small.png', warn(18, 9, 42, 24), 6, 12, True, [21, 12], 'behind',
                                     'Warning on the ground where a glob will land (radius 18). Anchor = its centre. Drawn by scripts/hitfx.py.')
-    made['spore-shot'] = entry('spore-shot.png', spore(), 4, 12, True, [8, 8], 'front', "The Capling's glob in the air. Anchor = its centre. Drawn by scripts/hitfx.py.")
     made['spore-shadow'] = entry('spore-shadow.png', shadow(), 1, 1, True, [6, 3], 'behind', "The glob's shadow on the ground. Drawn by scripts/hitfx.py.")
 
     path = OUT / 'effects.json'

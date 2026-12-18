@@ -20,7 +20,8 @@ import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
 import { sellable, stock, storeOpen } from '../src/game/store';
 import { gameMinutes } from '../src/game/tower';
-import { EFFECTS } from '../src/game/fx';
+import { HELD } from '../src/scenes/particles';
+import { STEADY } from '../src/scenes/worldRecipes';
 import { WINDOW_FRAMES, windowMix } from '../src/scenes/towerView';
 import { newWorld, type World } from '../src/game/world';
 import { NO_UI } from '../src/scenes/controls';
@@ -211,7 +212,7 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   assert.equal(FIREPLACE.x, (ROOM.x0 + ROOM.x1) / 2);
   assert.equal(WINDOWS.length, 2);
   assert.equal(must(WINDOWS[0], 'WINDOWS[0]').x + 32 + must(WINDOWS[1], 'WINDOWS[1]').x, ROOM.x0 + ROOM.x1, 'the windows mirror each other across the fireplace');
-  assert.ok(EFFECTS['hearth-fire'].loop && EFFECTS['hearth-fire'].frames >= 8, 'the fire is an animation of its own');
+  assert.ok(STEADY['hearth-fire'].some(e => e.rate && e.dur === HELD), 'the fire burns for as long as it is held');
 }
 
 // ---- every piece of furniture can face four ways: each facing has its own picture of the size the prop says, a

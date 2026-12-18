@@ -1,15 +1,14 @@
 // How the tower's room looks beyond its props. The alchemy bench: broken until it is mended, then bubbling while a
-// brew is on and glinting once the potion is ready. The fire in the fireplace. The windows, which show the sky for
-// the time of day. (The room's light is the HD stage's: hdView.ts.) It reads the World and holds no state; the looping effect sheets keep time by the World's step count, so
-// they are not in the play scene's list of effects. The colours and strengths are Claude's picks.
+// brew is on and glinting once the potion is ready. The windows, which show the sky for the time of day. (The room's
+// light is the HD stage's: hdView.ts; the fire in the fireplace is toon particles, held by play.ts with the other
+// props' fires.) It reads the World and holds no state. The colours and strengths are Claude's picks.
 import { cell, type Ctx } from '../engine/gfx';
 import { BENCH_USE, canBrew } from '../game/alchemy';
 import type { Face, Prop } from '../game/area';
 import { WINDOWS } from '../game/areas/tower';
-import { fxFrame } from '../game/fx';
 import type { World } from '../game/world';
 import { areaHere } from '../game/here';
-import { drawFrame } from './worldFx';
+import type { ParticleFx } from './particleFx';
 
 /** The bench's sprite for the state it is in. */
 export const benchSprite = (world: World, bench?: Prop): string => {
@@ -24,14 +23,15 @@ export const CAULDRON = { x: -14, y: -42 };
 /** The same for a bench that has been turned (furniture.ts), by the way it faces. Read off the turned sprites. */
 const CAULDRON_TURNED: Partial<Record<Face, { x: number; y: number }>> = { e: { x: -1, y: -41 }, n: { x: 15, y: -40 }, w: { x: 0, y: -50 } };
 
-/** Over the bench, in map pixels: steam and bubbles while it brews, a sparkle when the potion is ready. */
-export function drawBench(c: Ctx, world: World, props: readonly Prop[] = areaHere(world).props): void {
+/** Over the bench's cauldron, as toon particles: steam and bubbles while it brews, a sparkle when the potion is ready. */
+export function brewFx(parts: ParticleFx, world: World, props: readonly Prop[] = areaHere(world).props): void {
   const brew = world.tower.brew;
   if (!brew) return;
   const bench = props.find(p => p.use === BENCH_USE);
   if (!bench) return;
-  const name = brew.ready ? 'brew-ready' : 'brew-bubbles', at = CAULDRON_TURNED[bench.face ?? 's'] ?? CAULDRON;
-  drawFrame(c, name, fxFrame({ name, t: world.step }), bench.x + at.x, bench.y + at.y);
+  // the cauldron's mouth is measured on the sprite, so it is that far up the bench's card: as high as it is north
+  const at = CAULDRON_TURNED[bench.face ?? 's'] ?? CAULDRON;
+  parts.hold('brew', brew.ready ? 'brew-ready' : 'brew-bubbles', bench.x + at.x, bench.y, -at.y);
 }
 
 const WINDOW = 'props/tower-window.png', WINDOW_W = 32, WINDOW_H = 48;
@@ -68,9 +68,7 @@ function drawWindows(c: Ctx, world: World): void {
   }
 }
 
-/** What the room draws right over one of its props, so it keeps that prop's place in the draw order: the windows on the room's wall, the fire in the fireplace. */
+/** What the room draws right over one of its props, so it keeps that prop's place in the draw order: the windows on the room's wall. */
 export function drawOnProp(c: Ctx, world: World, p: Prop, area = world.mage.area): void {
-  if (area !== 'tower') return;
-  if (p.id === 'room') drawWindows(c, world);
-  else if (p.id === 'fireplace') drawFrame(c, 'hearth-fire', fxFrame({ name: 'hearth-fire', t: world.step }), p.x, p.y);
+  if (area === 'tower' && p.id === 'room') drawWindows(c, world);
 }

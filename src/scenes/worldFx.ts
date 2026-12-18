@@ -1,11 +1,13 @@
-// Effects for what happens in the World. The rules only report events; this file decides which effect sheets
-// those play, keeps the list of effects playing (the scene owns it, it is not saved) and draws them. The spells' own
-// effects (the cast circle, what each spell does, shots and where they land) are toon particles: see spellFx.ts.
+// Effects for what happens in the World. The rules only report events; this file decides which effects those play
+// (the mage's own: a fizzled cast, mending, eating and drinking) and draws the effect sheets that are left (the notice
+// mark, warning rings, the lock-on mark, a shelled monster's stars), from the list the scene keeps (not saved). Every
+// other effect is toon particles: see particleFx.ts.
 import { assetImage } from '../engine/assets';
 import type { Ctx } from '../engine/gfx';
 import { itemRow } from '../game/data/items';
 import type { GameEvent } from '../game/events';
-import { anchorOf, EFFECTS, fxFrame, spawnFx, type EffectName, type Fx } from '../game/fx';
+import { anchorOf, EFFECTS, fxFrame, type EffectName, type Fx } from '../game/fx';
+import type { ParticleFx } from './particleFx';
 import { STAFF_H } from '../game/spells';
 import { mageScale } from './characterView';
 
@@ -13,18 +15,18 @@ import { mageScale } from './characterView';
 const MOUTH_H = 24, HEAD_H = 40;
 
 /** Start the effects a step's events call for. */
-export function fxFromEvents(list: Fx[], events: readonly GameEvent[]): void {
+export function fxFromEvents(parts: ParticleFx, events: readonly GameEvent[]): void {
   for (const e of events) {
     if (e.type === 'spell-fizzled') {
       // a puff of smoke at the staff, unless there was nothing to cast
-      if (e.reason !== 'empty') spawnFx(list, 'fizzle-puff', e.x, e.y - STAFF_H);
+      if (e.reason !== 'empty') parts.burst('fizzle-puff', e.x, e.y, STAFF_H);
     } else if (e.type === 'repaired') {
-      spawnFx(list, 'mend-burst', e.x, e.y);
+      parts.burst('mend-burst', e.x, e.y);
     } else if (e.type === 'item-used') {
       // crumbs at the mouth for food; hearts or drops over the head for a potion, by what it restores
       const row = itemRow(e.item);
-      if (row?.consume === 'eat') spawnFx(list, 'eat-crumbs', e.x, e.y - Math.round(MOUTH_H * mageScale()));
-      else spawnFx(list, row?.use?.some(f => f.heal) ? 'drink-heal' : 'drink-mana', e.x, e.y - Math.round(HEAD_H * mageScale()));
+      if (row?.consume === 'eat') parts.burst('eat-crumbs', e.x, e.y, MOUTH_H * mageScale());
+      else parts.burst(row?.use?.some(f => f.heal) ? 'drink-heal' : 'drink-mana', e.x, e.y, HEAD_H * mageScale());
     }
   }
 }
@@ -47,7 +49,7 @@ export function drawFrame(c: Ctx, name: EffectName, frame: number, x: number, y:
   c.restore();
 }
 
-/** The playing effects on one layer (under or over the characters). The spells' own effects are particles (spellFx.ts). */
+/** The playing effect sheets on one layer (under or over the characters). Most effects are particles (particleFx.ts). */
 export function drawFx(c: Ctx, list: readonly Fx[], layer: 'behind' | 'front'): void {
   for (const fx of list) if (EFFECTS[fx.name].layer === layer) drawFrame(c, fx.name, fxFrame(fx), fx.x, fx.y, fx.flip, fx.angle);
 }

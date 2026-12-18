@@ -153,30 +153,11 @@ for name, (frames, fps, note) in clips.items():
 (CRAB / 'shell-crab.json').write_text(json.dumps(sheet, indent=2) + '\n')
 Image.open(SRC / 'crab.png').convert('RGBA').save(OUT / 'monsters' / 'shell-crab.png')
 
-# the glint where a hit bounces off the shell: a four-point star that opens and fades, with two chips flying off
-INKC, WHITE, STEEL = rgb('2a2230'), rgb('fff6e6'), rgb('c9bcc4')
-CL = 32
-clink = Image.new('RGBA', (CL * 5, CL), (0, 0, 0, 0))
-for i, (arm, chips) in enumerate(((3, 0), (7, 3), (9, 6), (6, 9), (3, 11))):
-    px = set()
-    for k in range(-arm, arm + 1):
-        px.add((16 + k, 16)); px.add((16, 16 + k))
-        if abs(k) <= arm // 3:
-            px.add((16 + k, 15)); px.add((16 + k, 17)); px.add((15, 16 + k)); px.add((17, 16 + k))
-    if chips:
-        for sx in (-1, 1):
-            px.add((16 + sx * chips, 16 - chips)); px.add((16 + sx * (1 + chips), 16 - chips))
-    for x, y in px:  # an ink line round it, then the light itself
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            if (x + dx, y + dy) not in px:
-                clink.putpixel((i * CL + x + dx, y + dy), INKC)
-    for x, y in px:
-        clink.putpixel((i * CL + x, y), WHITE if i < 3 or (x, y) == (16, 16) else STEEL)
-clink.save(OUT / 'fx' / 'shell-clink.png')
+# (the glint where a hit bounces off a shell is toon particles: src/scenes/worldRecipes.ts)
+INKC = rgb('2a2230')
 fx_path = OUT / 'fx' / 'effects.json'
 fx = json.loads(fx_path.read_text())
-fx['effects']['shell-clink'] = {'file': 'fx/shell-clink.png', 'frameWidth': CL, 'frameHeight': CL, 'frames': 5, 'columns': 5, 'fps': 20, 'loop': False,
-                                'anchor': [16, 16], 'layer': 'front', 'note': 'A glint where a hit bounces off a shell. Anchor = hit point. Frame 0 is the hit frame. Drawn by scripts/beachart.py.'}
+fx['effects'].pop('shell-clink', None)
 # the stars that circle over a monster whose shell is open after its attack: three rows of twelve frames, with one,
 # two and three stars, so the scene can count them down as its time runs out
 import math

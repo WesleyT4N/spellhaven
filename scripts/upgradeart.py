@@ -27,6 +27,38 @@ def trim(im):
     return im.crop(im.getbbox())
 
 
+def flame(p):
+    """Is this pixel flame (bright, red-orange, little blue), as scripts/buildings.py tells it?"""
+    r, g, b, a = p
+    return a >= 128 and r >= 200 and b <= 140 and r - b >= 90 and g >= 80
+
+
+def pot():
+    """The stew pot over its fire, the flame taken off (the game draws it as toon particles): what was flame above
+    its last two rows is cleared, and those two rows stay as the coals among the logs."""
+    im = trim(load('pot'))
+    px = im.load()
+    rows = [y for y in range(im.height) for x in range(im.width) if flame(px[x, y])]
+    floor = max(rows) - 1
+    for y in range(im.height):
+        for x in range(im.width):
+            if flame(px[x, y]) and y < floor:
+                px[x, y] = (0, 0, 0, 0)
+    return im
+
+
+def chimney():
+    """The pot's chimney on the tower, its smoke taken off (the game puffs it as toon particles): everything above
+    the chimney's cap, the first row as wide as most of the picture, is cleared. The picture keeps its size."""
+    im = trim(load('chimney'))
+    px = im.load()
+    cap = next(y for y in range(im.height) if sum(1 for x in range(im.width) if px[x, y][3]) > im.width * 0.6)
+    for y in range(cap):
+        for x in range(im.width):
+            px[x, y] = (0, 0, 0, 0)
+    return im
+
+
 def crystal():
     src = load('crystal')
     # the PixelLab picture is the crystal already lit violet on its wooden stand, so it reads as a piece of the
@@ -64,8 +96,10 @@ def door_runes():
 
 
 if __name__ == '__main__':
-    for name in ('pot', 'rack', 'still', 'chimney', 'barrel'):
+    for name in ('rack', 'still', 'barrel'):
         trim(load(name)).save(PROPS / f'upgrade-{name}.png')
+    pot().save(PROPS / 'upgrade-pot.png')
+    chimney().save(PROPS / 'upgrade-chimney.png')
     trim(load('orders')).save(PROPS / 'orders.png')
     crystal(); rug(); door_runes()
     for f in sorted(PROPS.glob('upgrade-*.png')) + [PROPS / 'orders.png']:

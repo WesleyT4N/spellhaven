@@ -8,7 +8,8 @@ import type { Actor } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import { monsterRow } from '../game/data/monsters';
 import type { GameEvent } from '../game/events';
-import { anchorOf, EFFECTS, spawnFx, type EffectName, type Fx } from '../game/fx';
+import { anchorOf, EFFECTS, type EffectName } from '../game/fx';
+import type { ParticleFx } from './particleFx';
 import { MONSTER, spitAt } from '../game/monsters';
 import { lockTarget } from '../game/mage';
 import type { World } from '../game/world';
@@ -55,11 +56,11 @@ export function drawLock(c: Ctx, world: World): void {
   if (o) frame(c, 'lock-on', world.step, o.x, o.y);
 }
 
-/** Over the characters: globs in the air, on an arc from the Capling to the marked spot. */
-export function drawSpits(c: Ctx, world: World): void {
+/** Globs in the air, on an arc from the Capling to the marked spot: toon particles, held while each one flies. */
+export function spitFx(parts: ParticleFx, world: World): void {
   for (const p of world.monsters.spits) {
     const at = spitAt(p);
-    frame(c, 'spore-shot', p.t, at.x, at.y - SPIT_FROM * (1 - at.k) - SPIT_ARC * 4 * at.k * (1 - at.k));
+    parts.hold(`spit:${p.source}:${p.x0}:${p.y0}:${p.tx}:${p.ty}`, 'spore', at.x, at.y, SPIT_FROM * (1 - at.k) + SPIT_ARC * 4 * at.k * (1 - at.k));
   }
 }
 
@@ -142,12 +143,12 @@ export function remainsFromEvents(list: Remains[], events: readonly GameEvent[])
 }
 
 /** Advance the deaths one step (not on a step frozen by a hit pause). A puff of dust marks where each one ends. */
-export function stepRemains(list: Remains[], fx: Fx[]): void {
+export function stepRemains(list: Remains[], parts: ParticleFx): void {
   for (let i = list.length - 1; i >= 0; i--) {
     const r = list[i];
     if (!r) continue;
     const s = sheetOf(r.row), len = s ? lengthOf(s.death) : 0;
-    if (r.t === len) spawnFx(fx, 'death-puff', r.x, r.y);
+    if (r.t === len) parts.burst('death-puff', r.x, r.y);
     if (++r.t > len + FADE) list.splice(i, 1);
   }
 }
