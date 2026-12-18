@@ -40,8 +40,8 @@ export const DAY_END = 25 * 60;
 export const LATE_WAKE = 10 * 60;
 /** Placeholders: when the evening and the night begin (villagers go home in the evening). */
 export const EVENING_START = 18 * 60, NIGHT_START = 21 * 60;
-/** Steps per game minute. 16 makes a full day, 6 AM to 1 AM, last 5 minutes 4 seconds (decided: about 5). */
-export const STEPS_PER_MINUTE = 16;
+/** Steps per game minute. 19 makes a full day, 6 AM to 1 AM, last 6 minutes 1 second (decided: about 6). */
+export const STEPS_PER_MINUTE = 19;
 /** A full day in real seconds. */
 export const DAY_SECONDS = (DAY_END - DAY_START) * STEPS_PER_MINUTE / STEP_HZ;
 /**

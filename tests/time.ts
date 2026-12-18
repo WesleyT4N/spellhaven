@@ -24,7 +24,7 @@ import { obj, parseObj, type Obj } from './helpers/json';
 /** A script that walks the mage to the tower door, the stand-in bed. */
 const TO_BED = 'area tower; tp 6.3 5.9; face e';
 
-// the clock: a new game is day 1 at 6 AM, a game minute is 16 steps, and a whole day is about 5 real minutes
+// the clock: a new game is day 1 at 6 AM, a game minute is 19 steps, and a whole day is about 6 real minutes
 let w = newWorld(1);
 assert.deepEqual(w.time, { day: 1, minutes: DAY_START, tick: 0, late: false, dawnGold: 0, dawnXp: 0 });
 play(w, `wait ${STEPS_PER_MINUTE - 1}`);
@@ -33,7 +33,7 @@ play(w, 'wait 1');
 assert.deepEqual([w.time.minutes, w.time.tick], [DAY_START + 1, 0]);
 play(w, `wait ${STEPS_PER_MINUTE * 59}`);
 assert.equal(clockText(w.time.minutes), '7:00 AM');
-assert.ok(Math.abs(DAY_SECONDS - 5 * 60) < 15, `a day is about 5 minutes (${DAY_SECONDS} s)`);
+assert.ok(Math.abs(DAY_SECONDS - 6 * 60) < 15, `a day is about 6 minutes (${DAY_SECONDS} s)`);
 assert.equal((DAY_END - DAY_START) * STEPS_PER_MINUTE / STEP_HZ, DAY_SECONDS);
 
 // going to bed: only next to the bed, and then the next day begins at 6 AM with health and mana full
