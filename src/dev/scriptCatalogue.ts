@@ -36,6 +36,7 @@ const STORY: Record<keyof typeof LINES, { who: string; group: string; label: str
   wickLeads: { who: 'wick', group: 'The arrival', label: 'Wick offers to lead', note: 'Added after his thanks for the lantern. He then runs ahead up the lane.' },
   lane: { who: 'wick', group: 'The arrival', label: 'Wick at the end of the lane', note: 'Where he stops, by the sign for the tower.' },
   fenWarning: { who: 'fen', group: 'Later days', label: 'Fen warns of the first night', note: 'Day 3, the day before the first defense night, when the defenses unlock. A night comes every third day.' },
+  ringLesson: { who: 'fen', group: 'Later days', label: 'Fen teaches the Ring shape', note: 'The first time the mage talks to Fen once they are friends (one heart). The mage learns the Ring shape as it opens: spells spread out all around him. Steam, Heal, Mist and Sandstorm are rings by nature and wait for it.' },
 };
 const SPEAKERS: Partial<Record<string, { who: string }>> = STORY;
 /** The villager who says one of the story's speeches (a key of LINES), by id. */

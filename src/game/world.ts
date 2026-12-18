@@ -28,13 +28,15 @@ import { newRng, type Rng } from './rng';
 import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
 import { beginStory, newStory, stepStory, storyAfter, storyIntent, type StoryState } from './story';
 import { TWIN_RUNES } from './data/skills';
+import { START_SHAPES } from './data/spells';
 import { stepTimber } from './timber';
+import { stepLessons } from './lessons';
 import { newTime, stepTime, type TimeState } from './time';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 16;
+export const WORLD_VERSION = 17;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -99,6 +101,7 @@ export function newWorld(seed = 1): World {
 export function newGame(seed = 1): World {
   const world = newWorld(seed);
   world.requests.dailyJobs = true;
+  world.spells.shapes = [...START_SHAPES];
   beginStory(world);
   return world;
 }
@@ -128,6 +131,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepGather(world, events);            // D: gathering
   stepGarden(world, intent, events);    //    the garden: the morning's growth, earth and water spells on the ground, sowing and harvesting
   stepTimber(world, events);            //    wood cutting: wind spells biting into the forest's trees, and trees coming down
+  stepLessons(world, events);           //    the forest's rune stone: fire burning off its brambles, and using it to learn Wall
   stepDrops(world, events);             //    what all of those spilled: falling, settling, flying to the mage and into the bag
   stepRequests(world, intent, events);  // G: reads this step's events
   stepTower(world, intent, events, asked); // H: brewing, repairs, the store, the furniture

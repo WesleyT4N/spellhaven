@@ -4,8 +4,8 @@
 // (the grimoire), the hints he has been given, the runes he has unlocked and how many rune slots he has.
 import { holdingStaff } from './bag';
 import { RUNES, START_SLOTS, type RuneRow } from './data/runes';
-import { MAX_RUNES, spellFor, spellRow, type SpellRow } from './data/spells';
-import type { GameEvent } from './events';
+import { MAX_RUNES, spellFor, spellRow, type ShapeId, type SpellRow } from './data/spells';
+import type { FizzleReason, GameEvent } from './events';
 import type { Intent } from './intent';
 import { grant, unlocked } from './progress';
 import { manaCost, skillSlots } from './skills';
@@ -39,6 +39,8 @@ export function readRunes(world: World, intent: Intent, events: GameEvent[]): vo
   // the parts of a spell go in any order. After a cast, the next press of either starts a new spell
   const fresh = (): void => { if (s.spent) { s.combo = []; s.shape = null; s.spent = false; } };
   if (intent.shape !== undefined) {
+    // a shape he has not learned yet (lessons.ts) is not pressed
+    if (!shapeKnown(world, intent.shape)) { events.push({ type: 'shape-refused', shape: intent.shape }); return; }
     fresh();
     s.shape = intent.shape; // a second shape replaces the first
     events.push({ type: 'shape-pressed', shape: intent.shape });
@@ -54,6 +56,17 @@ export function readRunes(world: World, intent: Intent, events: GameEvent[]): vo
   events.push({ type: 'rune-pressed', rune: rune.id, combo: [...s.combo] });
 }
 
+/** He has learned this shape (a new game starts with Bolt and Spray; lessons.ts teaches the rest). */
+export const shapeKnown = (world: World, shape: ShapeId): boolean => world.spells.shapes.includes(shape);
+
+/** Learn a shape, from Old Fen or the forest's rune stone. Says so; false if he knew it already. */
+export function learnShape(world: World, events: GameEvent[], shape: ShapeId, from: 'fen' | 'stone'): boolean {
+  if (shapeKnown(world, shape)) return false;
+  world.spells.shapes.push(shape);
+  events.push({ type: 'shape-learned', shape, from });
+  return true;
+}
+
 /** The spell the parts pressed so far make, if they make one: the runes in the shape pressed, or in their own. */
 export const spellPressed = (world: World): SpellRow | undefined => spellFor(world.spells.combo, world.spells.shape ?? undefined);
 
@@ -63,7 +76,7 @@ export const spellPressed = (world: World): SpellRow | undefined => spellFor(wor
  */
 export function beginCast(world: World, events: GameEvent[]): SpellRow | null {
   const m = world.mage, s = world.spells;
-  const fizzle = (reason: 'empty' | 'unknown' | 'mana'): null => {
+  const fizzle = (reason: FizzleReason): null => {
     events.push({ type: 'spell-fizzled', actor: m.id, reason, combo: [...s.combo], x: m.x, y: m.y });
     return null;
   };
@@ -75,6 +88,8 @@ export function beginCast(world: World, events: GameEvent[]): SpellRow | null {
     s.combo = []; s.shape = null; s.spent = false;
     return null;
   }
+  // runes whose own spell is in a shape he has not learned yet (a ring before Fen's lesson) wait for it
+  if (!shapeKnown(world, row.shape.kind)) return fizzle('shape');
   const cost = manaCost(world, row.mana);
   if (m.mana < cost) return fizzle('mana');
   m.mana -= cost;

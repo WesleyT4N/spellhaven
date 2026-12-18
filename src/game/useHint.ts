@@ -11,8 +11,9 @@ import { PLOT_USE, plotAt, plotUse } from './garden';
 import { BED_USE } from './time';
 import type { World } from './world';
 import { reachTarget } from './reach';
+import { STONE_USE, stoneReady } from './lessons';
 
-export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'orders' | 'lift' | 'sow' | 'harvest' | 'arrange' | 'setdown';
+export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'orders' | 'lift' | 'sow' | 'harvest' | 'arrange' | 'setdown' | 'stone';
 /** The props that do something when used. A prop marked usable that nothing answers yet (the well) gives no hint. */
 const ANSWERED: readonly UseHint[] = [BED_USE, 'board', 'store', 'bench', 'orders', 'arrange'];
 const answered = (use: string): use is UseHint => ANSWERED.some(u => u === use);
@@ -33,6 +34,8 @@ export function useHint(world: World): UseHint | null {
     const prop = areaIn(world, m.area).props.find(p => p.id === id);
     if (prop?.plant) return ripe(world, m.area, prop) ? 'gather' : null;
     if (reached.use === 'arrange') return liftablePiece(world) ? 'arrange' : null;
+    // the rune stone, once its brambles are gone and while it has Wall to teach
+    if (reached.use === STONE_USE) return stoneReady(world) ? 'stone' : null;
     return answered(reached.use) ? reached.use : null;
   }
   if (reached?.target.kind === 'tile' && reached.use === PLOT_USE) {

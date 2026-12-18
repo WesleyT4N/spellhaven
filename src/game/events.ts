@@ -12,7 +12,7 @@ import type { Reward } from './progress';
 import type { ShapeId } from './data/spells';
 
 /** Why a cast did not start: no runes pressed, a combination that means nothing, or too little mana. */
-export type FizzleReason = 'empty' | 'unknown' | 'mana';
+export type FizzleReason = 'empty' | 'unknown' | 'mana' | 'shape';
 
 /**
  * Why something the player asked for at the store, the bench or from the bag did not happen: not standing at it,
@@ -57,6 +57,9 @@ export type GameEvent =
   // XP filled the bar: a new level, and the skill points he now has to spend; a point spent on a skill (skills.ts)
   | { type: 'level-up'; level: number; points: number }
   | { type: 'skill-learned'; skill: string; points: number }
+  | { type: 'shape-refused'; shape: ShapeId }
+  | { type: 'shape-learned'; shape: ShapeId; from: 'fen' | 'stone' }
+  | { type: 'brambles-burned'; area: string; prop: string; x: number; y: number }
   | { type: 'spell-fizzled'; actor: string; reason: FizzleReason; combo: string[]; x: number; y: number }
   | { type: 'spell-discovered'; spell: string }
   | { type: 'spell-hinted'; spell: string }
