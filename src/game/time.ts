@@ -13,7 +13,7 @@ import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
 import { dropFlights } from './flights';
 import type { Intent } from './intent';
-import { nightAhead } from './defense';
+import { nightAhead, nightOn } from './defense';
 import type { World } from './world';
 import { stateIn } from './here';
 import { REACH, REACH_RADIUS } from './reach';
@@ -40,10 +40,18 @@ export const DAY_END = 25 * 60;
 export const LATE_WAKE = 10 * 60;
 /** Placeholders: when the evening and the night begin (villagers go home in the evening). */
 export const EVENING_START = 18 * 60, NIGHT_START = 21 * 60;
-/** Steps per game minute. 63 makes a full day, 6 AM to 1 AM, last 19 minutes 57 seconds (decided: about 20). */
-export const STEPS_PER_MINUTE = 63;
+/** Steps per game minute. 32 makes a full day, 6 AM to 1 AM, last 10 minutes 8 seconds (decided: about 10). */
+export const STEPS_PER_MINUTE = 32;
 /** A full day in real seconds. */
 export const DAY_SECONDS = (DAY_END - DAY_START) * STEPS_PER_MINUTE / STEP_HZ;
+/**
+ * Steps per game minute while a defense night is on. Its waves are timed in game minutes, so the clock slows to
+ * the pace they were tuned at: the fight keeps its length in real time (from 9 PM it lasts at most 3 minutes 51
+ * seconds) while the rest of the day runs at STEPS_PER_MINUTE.
+ */
+export const NIGHT_STEPS_PER_MINUTE = 63;
+/** How many steps the current game minute takes. */
+export const stepsPerMinute = (world: World): number => nightOn(world) ? NIGHT_STEPS_PER_MINUTE : STEPS_PER_MINUTE;
 
 /** Decided: the MVP is one week. */
 export const WEEK_DAYS = 7;
@@ -109,7 +117,7 @@ export function stepTime(world: World, intent: Intent, events: GameEvent[]): voi
     events.push({ type: 'rested', from, minutes: t.minutes });
     return;
   }
-  if (++t.tick < STEPS_PER_MINUTE) return;
+  if (++t.tick < stepsPerMinute(world)) return;
   t.tick = 0;
   t.minutes++;
   if (t.minutes >= DAY_END) endDay(world, events, 'passed-out');

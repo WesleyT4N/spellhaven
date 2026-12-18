@@ -51,7 +51,7 @@ import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from
 import { DISCOVERY_XP, FIZZLE_MANA, runeKnown, runeSlots } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
 import { loadSave, saveText } from '../src/game/save';
-import { DAY_END, DAY_START, HOME_AREA, isDefenseDay, LATE_WAKE, nearBed, STEPS_PER_MINUTE } from '../src/game/time';
+import { DAY_END, DAY_START, HOME_AREA, isDefenseDay, LATE_WAKE, nearBed, NIGHT_STEPS_PER_MINUTE, STEPS_PER_MINUTE } from '../src/game/time';
 import { DEFENSE, feetOf, DEFENSES_UNLOCK, distToInn, innHealth, nightAhead, nightOn, placeRefusal, wayToInn } from '../src/game/defense';
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { GATES } from '../src/game/data/waves';
@@ -1496,7 +1496,7 @@ check('a defense night always ends: by 1 AM it is the next morning, the mage is 
     // the same few seconds of play over and over, until the morning
     const loop = parts.flatMap(intentsOf);
     let ended: Extract<GameEvent, { type: 'night-ended' }> | null = null, morning = false, sawDoor = false;
-    const limit = (DAY_END - DEFENSE.start + 2) * STEPS_PER_MINUTE * 3; // (hit pauses stop the clock, so allow plenty)
+    const limit = (DAY_END - DEFENSE.start + 2) * NIGHT_STEPS_PER_MINUTE * 3; // (hit pauses stop the clock, so allow plenty)
     for (let n = 0; n < limit && !morning; n++) {
       const events = stepWorld(w, must(loop[n % loop.length], 'loop[n % loop.length]'));
       const inn = innHealth(w);

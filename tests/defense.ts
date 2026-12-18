@@ -18,7 +18,7 @@ import { IDLE } from '../src/game/intent';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { unlocked } from '../src/game/progress';
 import { loadSave, saveText } from '../src/game/save';
-import { canRest, DAY_END, EVENING_START, HOME_AREA, NIGHT_START } from '../src/game/time';
+import { canRest, DAY_END, EVENING_START, HOME_AREA, NIGHT_START, NIGHT_STEPS_PER_MINUTE, STEPS_PER_MINUTE } from '../src/game/time';
 import { hearts, villagerAlive } from '../src/game/villagers';
 import { newWorld, stepWorld, type World } from '../src/game/world';
 import { stateIn } from '../src/game/here';
@@ -238,6 +238,13 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.deepEqual(innHealth(w), { hp: DEFENSE.innHp, max: DEFENSE.innHp });
   const door = must(stateIn(w, 'town').actors.find(a => a.id === INN_DOOR.id), "stateIn(w, 'town').actors.find(a => a.id === INN_DOOR.id)");
   assert.ok(door && door.team === 'town');
+  // the night's clock slows to the pace its waves were timed at
+  const at = w.time.minutes;
+  w.time.tick = 0;
+  play(w, `wait ${NIGHT_STEPS_PER_MINUTE - 1}`);
+  assert.deepEqual([w.time.minutes, w.time.tick], [at, NIGHT_STEPS_PER_MINUTE - 1]);
+  play(w, 'wait 1');
+  assert.deepEqual([w.time.minutes, w.time.tick], [at + 1, 0]);
   play(w, 'tp 47.8 12; walk e 30');
   assert.equal(w.mage.area, 'town', 'the roads out are shut');
 }
@@ -333,7 +340,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
     w.defense.placed.push({ id: `ward:t${dx}${dy}`, ward: 'barrier', x: g.x + dx, y: g.y + dy, charges: 0, cd: 0 });
   }
   // the next step of a night in progress does not raise new ones, so raise them the way dusk does: through a save and a new dusk
-  w.defense.night = null; stateIn(w, 'town').actors = stateIn(w, 'town').actors.filter(a => a.id !== INN_DOOR.id); w.time.minutes = NIGHT_START - 1; w.time.tick = 62;
+  w.defense.night = null; stateIn(w, 'town').actors = stateIn(w, 'town').actors.filter(a => a.id !== INN_DOOR.id); w.time.minutes = NIGHT_START - 1; w.time.tick = STEPS_PER_MINUTE - 1;
   steps(w, 2);
   assert.equal(stateIn(w, 'town').actors.filter(a => a.row.startsWith('barrier')).length, 8);
   const a = spawnMonster(w, 'town', 'bramble-imp', 'night:cage', g.x, g.y);
@@ -354,7 +361,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   const w = fresh(`${STOCKED}; calm off; day 2; tp 4 26; clock 20:59; wait 70`);
   const g = { x: 24 * TILE, y: 18.5 * TILE };
   w.defense.placed.push({ id: 'ward:sight', ward: 'barrier', x: g.x, y: g.y, charges: 0, cd: 0 });
-  w.defense.night = null; stateIn(w, 'town').actors = stateIn(w, 'town').actors.filter(a => a.id !== INN_DOOR.id); w.time.minutes = NIGHT_START - 1; w.time.tick = 62;
+  w.defense.night = null; stateIn(w, 'town').actors = stateIn(w, 'town').actors.filter(a => a.id !== INN_DOOR.id); w.time.minutes = NIGHT_START - 1; w.time.tick = STEPS_PER_MINUTE - 1;
   steps(w, 2);
   const wall = must(stateIn(w, 'town').actors.find(a => a.row === 'barrier'), "stateIn(w, 'town').actors.find(a => a.row === 'barrier')");
   assert.ok(wall && alive(wall), 'the barrier rose');
