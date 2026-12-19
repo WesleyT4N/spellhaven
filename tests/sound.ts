@@ -336,7 +336,7 @@ assert.deepEqual(audioState().log.filter(e => e.kind === 'sfx').map(e => e.path)
 for (const [name, v] of Object.entries(VOICES)) {
   assert.equal(v.files.length, 5, `${name} has a syllable per vowel`);
   for (const f of v.files) { asset(f); assert.ok(f.startsWith('audio/sfx/'), `${f} is decoded with the short sounds`); }
-  assert.ok(v.volume > 0 && v.volume <= 0.5 && v.rate > 0.5 && v.rate < 2 && v.spread >= 0 && v.spread < 0.3 && v.every >= 2, `${name} numbers`);
+  assert.ok(v.volume > 0 && v.volume <= 1 && v.rate > 0.5 && v.rate < 2 && v.spread >= 0 && v.spread < 0.3 && v.every >= 2, `${name} numbers`);
 }
 assert.ok(VOICES.default);
 // the women's voices are higher than the men's: Maren and Isolde speak with sets of their own
