@@ -15,7 +15,7 @@ import { currentQuest } from '../questView';
 import { objectiveText } from '../storyView';
 import type { UiInput } from '../controls';
 import { closeHint, dim, keysOnly, listMove, tappedOutside } from '../menu';
-import { fitSize, fitWrap, icon, inRect, label, panel, type Rect, uiFont, lineH } from '../ui';
+import { fitSize, fitWrap, icon, inRect, kitColor, label, panel, type Rect, uiFont, lineH } from '../ui';
 import type { Overlay } from './overlay';
 import { wrapText } from './talk';
 import { hintFor } from '../settings';
@@ -125,6 +125,8 @@ export class BoardOverlay implements Overlay {
 // --- the quest log --------------------------------------------------------------------------------------------
 
 const LIST_W = 150, ROW_H = 18, LOG_H = 236;
+/** How far (game pixels) a finger pressed on the list must slide before it scrolls the list and does not pick a quest. */
+const SLIDE = 5;
 const ENDED: Record<string, string> = { done: 'Done', failed: 'Spoiled', expired: 'Ran out', closed: 'Closed' };
 const MARKER = 'ui/story/marker.png';
 
@@ -150,6 +152,10 @@ export function logEntries(world: World, touch?: boolean): LogEntry[] {
  */
 export class QuestLogOverlay implements Overlay {
   selected = 0;
+  /** The first quest shown: when there are more than the list holds, it scrolls (keys, the wheel, or a finger slid up and down it). */
+  top = 0;
+  /** A finger or the mouse pressed on the list: where, the list's scroll then, and whether it has slid far enough to scroll. */
+  private press: { x: number; y: number; top: number; slid: boolean } | null = null;
   /** The request followed, as the World will have it once it hears of this log's choices. */
   private tracked: string | null;
 
@@ -159,7 +165,15 @@ export class QuestLogOverlay implements Overlay {
   private box(): Rect { const w = Math.min(480, view.w - 24); return { x: Math.round((view.w - w) / 2), y: Math.round((H - LOG_H) / 2) - 6, w, h: LOG_H }; }
   private listBox(): Rect { const b = this.box(); return { x: b.x + PAD, y: b.y + HEAD, w: LIST_W, h: b.h - HEAD - PAD }; }
   private sideBox(): Rect { const b = this.box(), l = this.listBox(); return { x: l.x + l.w + 6, y: l.y, w: b.w - PAD * 2 - l.w - 6, h: l.h }; }
-  private rowBox(i: number): Rect { const l = this.listBox(); return { x: l.x + 4, y: l.y + 6 + i * ROW_H, w: l.w - 8, h: ROW_H }; }
+  /** How many quests the list shows at once. */
+  private rows(): number { return Math.max(1, Math.floor((this.listBox().h - 8) / ROW_H)); }
+  /** Where quest i stands in the list as it is scrolled now (above or below the list when it is not shown). A scrolling list leaves room for its bar. */
+  private rowBox(i: number, n: number): Rect {
+    const l = this.listBox(), bar = n > this.rows() ? 6 : 0;
+    return { x: l.x + 4, y: l.y + 6 + (i - this.top) * ROW_H, w: l.w - 8 - bar, h: ROW_H };
+  }
+  private shown(i: number): boolean { return i >= this.top && i < this.top + this.rows(); }
+  private scrollTo(top: number, n: number): void { this.top = Math.max(0, Math.min(top, n - this.rows())); }
 
   /** The key of the quest the tracker shows, as questView.ts names it. */
   private followed(): string | undefined { return currentQuest(this.world, this.tracked)?.key; }
@@ -178,14 +192,25 @@ export class QuestLogOverlay implements Overlay {
   update(ui: UiInput): 'close' | void {
     if (ui.cancel) return 'close';
     const n = logEntries(this.world, this.touch).length;
+    const was = this.selected;
     this.selected = listMove(ui, this.selected, n);
+    // the keys move the choice, and the list scrolls to keep it in sight
+    if (this.selected !== was) this.scrollTo(Math.min(Math.max(this.top, this.selected - this.rows() + 1), this.selected), n);
     if (ui.confirm) this.follow(this.selected);
+    if (ui.wheel) this.scrollTo(this.top + ui.wheel, n);
     if (tappedOutside(ui, this.box())) return 'close';
-    if (ui.tap) {
-      const tap = ui.tap;
-      // a tap picks a quest; a tap on the picked quest follows it
-      for (let i = 0; i < n; i++) if (inRect(tap, this.rowBox(i))) { if (i === this.selected) this.follow(i); else this.selected = i; }
-    }
+    if (ui.tap && inRect(ui.tap, this.listBox())) this.press = { x: ui.tap.x, y: ui.tap.y, top: this.top, slid: false };
+    const press = this.press;
+    if (!press) { this.scrollTo(this.top, n); return; }
+    // slid up or down, the press scrolls the list with the finger; let go without sliding, it was a tap on a quest
+    const at = ui.point ?? ui.drop ?? null;
+    if (at && Math.abs(at.y - press.y) >= SLIDE) press.slid = true;
+    if (at && press.slid) this.scrollTo(press.top - Math.round((at.y - press.y) / ROW_H), n);
+    if (ui.point && !ui.drop) return;
+    this.press = null;
+    if (press.slid) return;
+    // a tap picks a quest; a tap on the picked quest follows it
+    for (let i = 0; i < n; i++) if (this.shown(i) && inRect(press, this.rowBox(i, n))) { if (i === this.selected) this.follow(i); else this.selected = i; }
   }
 
   draw(c: Ctx): void {
@@ -193,13 +218,22 @@ export class QuestLogOverlay implements Overlay {
     panel(c, 'panel_wood', this.box());
     panel(c, 'panel_parchment_flat', this.listBox());
     panel(c, 'panel_parchment_flat', this.sideBox());
-    const entries = logEntries(this.world, this.touch), followed = this.followed();
-    if (entries[this.selected]) {
-      const r = this.rowBox(this.selected);
+    const entries = logEntries(this.world, this.touch), followed = this.followed(), n = entries.length;
+    if (entries[this.selected] && this.shown(this.selected)) {
+      const r = this.rowBox(this.selected, n);
       panel(c, 'select_ring_30', { x: r.x - 1, y: r.y, w: r.w + 2, h: r.h });
     }
+    // a list longer than it can show scrolls: a bar down its right side says how much is above and below
+    const rows = this.rows();
+    if (n > rows) {
+      const l = this.listBox(), y0 = l.y + 6, h = rows * ROW_H, x = l.x + l.w - 8;
+      c.globalAlpha = 0.3; c.fillStyle = kitColor('text_muted', '#000'); c.fillRect(x, y0, 3, h); c.globalAlpha = 1;
+      const thumb = Math.max(10, Math.round(h * rows / n)), ty = y0 + Math.round((h - thumb) * this.top / (n - rows));
+      c.fillStyle = kitColor('text_muted', '#000'); c.fillRect(x, ty, 3, thumb);
+    }
     entries.forEach((e, i) => {
-      const r = this.rowBox(i);
+      if (!this.shown(i)) return;
+      const r = this.rowBox(i, n);
       // the gold marker is the quest on show in the tracker
       if (this.keyOf(e) === followed) { sprite(c, MARKER, r.x + 1, r.y + 3); return; }
       if (e.kind === 'story') { c.globalAlpha = 0.45; sprite(c, MARKER, r.x + 1, r.y + 3); c.globalAlpha = 1; return; }
@@ -218,7 +252,8 @@ export class QuestLogOverlay implements Overlay {
     c.font = font();
     const measure = (s: string): number => c.measureText(s).width;
     entries.forEach((e, i) => {
-      const r = this.rowBox(i);
+      if (!this.shown(i)) return;
+      const r = this.rowBox(i, entries.length);
       const text = e.kind === 'story' ? e.goal : e.row.title;
       label(c, fit(c, text, r.w - 20), r.x + 17, r.y + 13, { color: this.open(e) ? 'text' : 'text_muted' });
     });

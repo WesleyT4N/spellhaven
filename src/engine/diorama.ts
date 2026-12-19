@@ -17,7 +17,7 @@ import {
   DirectionalLight, DoubleSide, DynamicDrawUsage, GLSL3, StaticDrawUsage, HalfFloatType, InterleavedBuffer, InterleavedBufferAttribute,
   LessEqualDepth, LinearFilter, LinearSRGBColorSpace, Matrix4, MaxEquation, Mesh, NearestFilter, NoBlending, OneFactor,
   OneMinusSrcAlphaFactor, BasicShadowMap, Plane, PerspectiveCamera, PlaneGeometry, PointLight, Ray, RawShaderMaterial, RedFormat,
-  Scene, ShaderMaterial, Texture, UniformsLib, UniformsUtils, UnsignedByteType, UnsignedIntType, Vector2, Vector3, WebGLRenderer,
+  Scene, ShaderMaterial, Texture, UniformsLib, UniformsUtils, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderer,
   WebGLRenderTarget, type IUniform, type TextureDataType,
 } from 'three';
 import { must } from '../must';
@@ -66,7 +66,8 @@ float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
  * is the stage's: no surface turns its face to a light (the sprites are painted with their shading), so the sky lights
  * everything, the sun lights what it can see, and a lamp lights what is near it on the map. Lamps reach as far in
  * every direction across the map, so their pools stay round on the screen as in the flat game; Three.js holds their
- * reach in the stretched scene (1 / SIN of it), and the shaders turn its places back into map pixels (uViewToMap).
+ * reach in the stretched scene (1 / SIN of it). Each lamp's place on the map and its reach there are worked out once a
+ * frame (uLampAt, in the same order as Three.js's pointLights), not again for every pixel.
  * A model's face turned away from a light is not tested against its shadow map: the map cannot tell the face's own
  * model from another, and every wall facing the camera would be dark under its own roof (the sun stands behind).
  */
@@ -76,6 +77,8 @@ const LIT = COMMON + `
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
 uniform mat4 uViewToMap;
+// each lamp's place on the map (x, y and height in map pixels) and 1 over its reach there; 0 for a lamp that is out
+uniform vec4 uLampAt[${LAMPS}];
 // how much of the sun reaches a point (0 to 1); with test false the light is taken as it is
 float sunLit(bool test){
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -104,9 +107,10 @@ vec3 lamps(vec3 p, vec3 n, bool always){
   vec3 sum = vec3(0.0);
 #if NUM_POINT_LIGHTS > 0
   for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
-    if (pointLights[i].distance <= 0.0) continue;
-    vec3 at = (uViewToMap * vec4(pointLights[i].position, 1.0)).xyz;
-    float a = max(0.0, 1.0 - length(p - at) / (pointLights[i].distance * ${SIN.toFixed(6)}));
+    vec4 lamp = uLampAt[i];
+    if (lamp.w <= 0.0) continue;
+    vec3 at = lamp.xyz;
+    float a = 1.0 - length(p - at) * lamp.w;
     if (a <= 0.0) continue;
     vec3 c = pointLights[i].color * a * a;
 #if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
@@ -517,6 +521,7 @@ const tex = (): { value: Texture | null } => ({ value: null });
 /** The uniforms every stage material shares. */
 const shared = () => ({
   uTime: num(), uFog: vec3(), uArea: vec2(), uOverRect: vec4(), uSize0: vec2(), uSize1: vec2(), uViewToMap: { value: new Matrix4() },
+  uLampAt: { value: Array.from({ length: LAMPS }, () => new Vector4()) },
   uAtlas0: tex(), uAtlas1: tex(), uGround: tex(), uOver: tex(), uShadow: tex(), uWater: tex(),
 });
 /** The uniforms of the materials with some of their own, as the frame sets them. */
@@ -982,12 +987,15 @@ export class Diorama {
     sun.shadow.bias = -(2 + 1.5 * tx / Math.max(reach, 0.08)) * perH / (c.far - c.near);
   }
 
-  /** Set a lamp from a light of the scene's, or put it out. */
-  private lamp(l: PointLight, d: DioramaLight | undefined): void {
-    if (!d) { l.intensity = 0; l.distance = 0; return; }
+  /** Set lamp i from a light of the scene's, or put it out. */
+  private lamp(i: number, d: DioramaLight | undefined): void {
+    const l = must(this.lamps[i], 'a lamp'), at = must(this.u.uLampAt.value[i], 'a lamp\'s place');
+    if (!d) { l.intensity = 0; l.distance = 0; at.set(0, 0, 0, 0); return; }
     l.position.set(d.x, d.h / COS, d.y / SIN); l.color.setRGB(d.r, d.g, d.b); l.intensity = 1;
     // its reach on the map, as far as it may be in the stretched scene (see LIT)
     l.distance = d.radius / SIN;
+    // and for the shaders, its place on the map and 1 over its reach there
+    at.set(d.x, d.y, d.h, 1 / d.radius);
   }
 
   /** Draw the frame onto the canvas. `overRect` is the part of the map the 'over' picture covers (three sheets, one under the other: lit ground, glowing ground, front). */
@@ -1005,15 +1013,19 @@ export class Diorama {
     const a = look.ambient, t = look.shadowTint, k = look.shadowAlpha;
     this.sky.color.setRGB(a[0] * (1 - k * (1 - t[0])), a[1] * (1 - k * (1 - t[1])), a[2] * (1 - k * (1 - t[2])));
     this.sun.color.setRGB(a[0] * k * (1 - t[0]), a[1] * k * (1 - t[1]), a[2] * k * (1 - t[2]));
-    // the lamps: the nearest win when there are too many, and the nearest that may throw shadows does
+    // the lamps: only those whose light reaches into the view (and below it, where what stands south of the view rises
+    // into it), the nearest winning when there are too many, and the nearest that may throw shadows does. Every pixel
+    // works out every lamp that is lit, so one out of sight would cost as much as one in it
     const mx = cam.x + cam.viewW / 2, my = cam.y + cam.viewH / 2;
-    const lights = this.lights.sort((p, q) => Math.hypot(p.x - mx, p.y - my) - p.radius - (Math.hypot(q.x - mx, q.y - my) - q.radius));
-    const lamps = this.lamps, first = lights.findIndex(l => l.shadow !== undefined);
+    const x0 = cam.x - 24, x1 = cam.x + cam.viewW + 24, y0 = cam.y - 24, y1 = cam.y + cam.viewH + 160;
+    const lights = this.lights.filter(l => Math.hypot(Math.max(0, x0 - l.x, l.x - x1), Math.max(0, y0 - l.y, l.y - y1)) < l.radius)
+      .sort((p, q) => Math.hypot(p.x - mx, p.y - my) - p.radius - (Math.hypot(q.x - mx, q.y - my) - q.radius));
+    const first = lights.findIndex(l => l.shadow !== undefined);
     let j = 1;
-    const shadowLamp = must(lamps[0], 'the lamp that throws shadows');
-    for (let i = 0; i < lights.length && j < LAMPS; i++) if (i !== first) this.lamp(must(lamps[j++], 'a lamp'), lights[i]);
-    for (; j < LAMPS; j++) this.lamp(must(lamps[j], 'a lamp'), undefined);
-    this.lamp(shadowLamp, lights[first]);
+    const shadowLamp = must(this.lamps[0], 'the lamp that throws shadows');
+    for (let i = 0; i < lights.length && j < LAMPS; i++) if (i !== first) this.lamp(j++, lights[i]);
+    for (; j < LAMPS; j++) this.lamp(j, undefined);
+    this.lamp(0, lights[first]);
     const own = lights[first]?.shadow, ownAt = this.mu.lampDepth.uOwn.value;
     if (own) ownAt.set(own.x, own.y, own.r);
 

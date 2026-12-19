@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { newGame, newWorld, type World } from '../src/game/world';
 import { currentQuest, QuestTracker } from '../src/scenes/questView';
-import { logEntries } from '../src/scenes/overlays/requests';
+import { logEntries, QuestLogOverlay } from '../src/scenes/overlays/requests';
+import { NO_UI, type UiInput } from '../src/scenes/controls';
 
 const key = (w: World): string | undefined => currentQuest(w)?.key;
 /** The quest a tracker shows as just done (read through a call, so a check on it does not narrow it for later lines). */
@@ -60,6 +61,42 @@ const doneKey = (t: QuestTracker): string | undefined => t.done?.quest.key;
   // it fades and goes
   for (let i = 0; i < 200; i++) t.update(w, []);
   assert.equal(t.done, null);
+}
+
+{
+  // a log longer than its list scrolls: the keys keep the choice in sight, a finger slid up the list scrolls it
+  // without picking anything, and a tap that does not slide still picks a quest
+  const w = newWorld(1);
+  const jobs = ['herbs', 'firewood', 'redcaps', 'ore', 'fish', 'imps', 'caplings', 'shade', 'plots', 'hearth', 'forge', 'lantern', 'washing', 'trough', 'hay'];
+  play(w, `day 1; wait 1; ${jobs.map(j => `job daily-${j}; take daily-${j}`).join('; ')}; wait 1`);
+  const n = logEntries(w).length;
+  assert.ok(n >= 15, `a long log (${n})`);
+  const log = new QuestLogOverlay(w), ui = (o: Partial<UiInput>): UiInput => ({ ...NO_UI, ...o });
+  for (let i = 0; i < n + 3; i++) log.update(ui({ down: true }));
+  assert.equal(log.selected, n - 1, 'the keys reach the last quest');
+  assert.ok(log.top > 0, 'and the list scrolled to show it');
+  const bottom = log.top;
+  for (let i = 0; i < n; i++) log.update(ui({ up: true }));
+  assert.equal(log.top, 0, 'back at the top');
+  log.update(ui({ wheel: 1 }));
+  assert.equal(log.top, 1, 'the wheel scrolls');
+  log.update(ui({ wheel: -1 }));
+  assert.equal(log.top, 0);
+  // find a point on the list's third row by tapping down the screen until the choice lands on it
+  let row: { x: number; y: number } | undefined;
+  for (let y = 0; y < 384 && !row; y++) for (let x = 0; x < 640 && !row; x += 8) {
+    const probe = new QuestLogOverlay(w);
+    probe.update(ui({ tap: { x, y }, drop: { x, y } }));
+    if (probe.selected === 2) row = { x, y };
+  }
+  if (!row) throw new Error('no point on the third row');
+  const slide = new QuestLogOverlay(w);
+  slide.update(ui({ tap: row, point: row }));
+  slide.update(ui({ point: { x: row.x, y: row.y - 40 } }));
+  slide.update(ui({ drop: { x: row.x, y: row.y - 40 } }));
+  assert.equal(slide.selected, 0, 'a slide picks nothing');
+  assert.equal(slide.top, 2, 'it scrolled two rows with the finger');
+  assert.ok(bottom >= slide.top);
 }
 
 console.log('quests: ok');
