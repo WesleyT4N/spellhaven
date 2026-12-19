@@ -6,7 +6,7 @@ import type { Feet } from '../actors';
 import { TILE } from '../area';
 import type { Tag, Target } from '../effects';
 import type { Reward } from '../progress';
-import { line, maybe } from '../script';
+import { line } from '../script';
 
 /** A small condition. 'any' is what gives a request more than one solution. */
 export type Goal =
@@ -23,8 +23,11 @@ export type Goal =
   | { kind: 'push'; actor: string; dist: number }
   /** Something another system reports with noteDeed (a ward set at a gate). */
   | { kind: 'deed'; deed: string }
-  /** A prop of the request's area is in this stage, however it got there (brambles burned away). */
-  | { kind: 'stage'; prop: string; stage: number }
+  /**
+   * A prop of the request's area is in this stage, however it got there (brambles burned away). `by` is the tag that
+   * usually gets it there, for the quest log's picture of how to do it; the rule does not read it.
+   */
+  | { kind: 'stage'; prop: string; stage: number; by?: Tag }
   /**
    * Put out every fire on these props (states.ts: they catch fire). Counts each fire the mage douses or smothers, out
    * of those put out and those still Burning, so a fire fanned onto the next one adds to the job. Met once none burns.
@@ -60,8 +63,6 @@ export interface RequestRow {
   ask: string;
   remind: string;
   thanks: string;
-  /** A line that points at a way to solve it, shown in the log. */
-  hint?: string;
   /** A spell whose grimoire hint is given when the request is taken. */
   hintSpell?: string;
   goal: Goal;
@@ -187,14 +188,12 @@ const ROWS: Bare[] = [
 
 /**
  * Give a request its words from the script: entries `request.<id>.title`, `.note` (the note on the board and in the
- * log), `.ask`, `.remind`, `.thanks`, `.hint` (may be empty) and, where fire or the like can ruin it, `.spoiled`.
+ * log), `.ask`, `.remind`, `.thanks` and, where fire or the like can ruin it, `.spoiled`.
  */
 function worded(row: Bare): RequestRow {
   const say = (part: string): string => line(`request.${row.id}.${part}`);
   const { spoil, ...rest } = row;
   const full: RequestRow = { ...rest, title: say('title'), text: say('note'), ask: say('ask'), remind: say('remind'), thanks: say('thanks') };
-  const hint = maybe(`request.${row.id}.hint`);
-  if (hint) full.hint = hint;
   if (spoil) full.spoil = { ...spoil, line: say('spoiled') };
   return full;
 }
@@ -242,7 +241,7 @@ const DAILY_ROWS: Bare[] = [
   // chores made for lasting states (states.ts): two bales of Tobin's hay burning, to put out with water or earth (wind
   // fans the fire onto the third), and Fen's brambles on the forest path, to burn away (fire, then wind to spread it)
   daily('hay', 'tobin', 'talk', 'town', 12, { kind: 'quench', props: HAY }, { lights: HAY.slice(0, 2) }),
-  daily('brambles', 'fen', 'board', 'forest', 12, { kind: 'all', of: BRAMBLES.map((p): Goal => ({ kind: 'stage', prop: p, stage: BURNED })) },
+  daily('brambles', 'fen', 'board', 'forest', 12, { kind: 'all', of: BRAMBLES.map((p): Goal => ({ kind: 'stage', prop: p, stage: BURNED, by: 'fire' })) },
     { opens: BRAMBLES.map(p => ({ prop: p, stage: 0 })) }),
   // a chore made for the tide (tide.ts): Isolde's nets lie on the beach's net flat, which the evening tide floods up a
   // creek; an Earth wall across the creek keeps them dry until the tide turns. Asked only once the mage knows Wall.

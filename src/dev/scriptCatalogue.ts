@@ -108,7 +108,6 @@ export function scriptCatalogue(): ScriptEntry[] {
     add({ id: `request.${r.id}.ask`, section, group, label: 'Asking', who, note: r.source === 'talk' ? 'What they say to offer it.' : 'What they say if the mage talks to them before taking the note.', max: TALK, tokens: [TOWN] });
     add({ id: `request.${r.id}.remind`, section, group, label: 'Reminder', who, note: 'What they say while it is open and not yet done. A good place for a nudge toward a way to solve it.', max: TALK, tokens: [TOWN] });
     add({ id: `request.${r.id}.thanks`, section, group, label: 'Thanks', who, note: 'What they say once it is done.', max: TALK, tokens: [TOWN] });
-    add({ id: `request.${r.id}.hint`, section, group, label: 'Hint in the log', note: 'A line in the quest log that points at the ways to solve it. Leave it empty for none.', max: 110, min: 0 });
     if (r.spoil) add({ id: `request.${r.id}.spoiled`, section, group, label: 'When the mage ruins it', who, note: r.spoil.tag ? `What they say when a ${r.spoil.tag} spell spoils the request.` : 'What they say when the tide covers what the job asked to keep dry.', max: TALK, tokens: [TOWN] });
   }
 

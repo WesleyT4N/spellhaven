@@ -48,7 +48,6 @@ What each kind of entry shows:
 | `toast.named` | The line at the top of the screen |
 | `garden.*` | The line at the top of the screen, over the town |
 | `request.<id>.title`, `.note` | The request board among that day's other notes, for a request on the board; the quest log, for one asked in talk |
-| `request.<id>.hint` | The quest log |
 | `request.<id>.ask`, `.remind`, `.thanks`, `.spoiled` | The talk box alone, with the villager who asks, and the request's title in its corner |
 | `spell.<id>.hint` | The grimoire, with the spell hinted and not yet found |
 | `screen.week.open` | The day's summary after the defense night that closes the week (day 7), with its button |
@@ -97,7 +96,7 @@ flowchart LR
 
 ## The entries
 
-The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` and `tobin`. Requests are `wick-lantern`, `wick-cat`, `maren-hearth`, `maren-tree`, `tobin-plots`, `tobin-beetles`, `isolde-forge`, `isolde-thorns`, `fen-wound` and `fen-wards`. The small daily jobs, filed in the editor under "Daily jobs" and grouped by who asks, are `daily-herbs`, `daily-firewood`, `daily-redcaps`, `daily-ore`, `daily-fish`, `daily-imps`, `daily-caplings`, `daily-shade`, `daily-plots`, `daily-hearth`, `daily-forge`, `daily-lantern`, `daily-washing` and `daily-trough`; they have the same six entries as a request (`request.daily-<id>.title`, `.note`, `.ask`, `.remind`, `.thanks`, `.hint`) and none can be spoiled. Beats are `arrive`, `name`, `follow-maren`, `meet`, `lantern`, `follow-wick`, `tower`, `home`, `board`, `fen-warning`, `forest`, `gather`, `craft`, `place`, `ready`, `bench` and `brew`. `place` and `ready` come round with each defense night, every third day; each has one entry, filed under its first day (day 4). `npm run script:list` prints every entry with its note and its lines.
+The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` and `tobin`. Requests are `wick-lantern`, `wick-cat`, `maren-hearth`, `maren-tree`, `tobin-plots`, `tobin-beetles`, `isolde-forge`, `isolde-thorns`, `fen-wound` and `fen-wards`. The small daily jobs, filed in the editor under "Daily jobs" and grouped by who asks, are `daily-herbs`, `daily-firewood`, `daily-redcaps`, `daily-ore`, `daily-fish`, `daily-imps`, `daily-caplings`, `daily-shade`, `daily-plots`, `daily-hearth`, `daily-forge`, `daily-lantern`, `daily-washing` and `daily-trough`; they have the same five entries as a request (`request.daily-<id>.title`, `.note`, `.ask`, `.remind`, `.thanks`) and none can be spoiled. Beats are `arrive`, `name`, `follow-maren`, `meet`, `lantern`, `follow-wick`, `tower`, `home`, `board`, `fen-warning`, `forest`, `gather`, `craft`, `place`, `ready`, `bench` and `brew`. `place` and `ready` come round with each defense night, every third day; each has one entry, filed under its first day (day 4). `npm run script:list` prints every entry with its note and its lines.
 
 "Characters" counts a line as the game shows it, with `{town}` as a 14-letter name.
 
@@ -119,7 +118,6 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `request.<id>.title` | The board, the quest log and the quest tracker on screen | 1 | 24 | none |
 | `request.<id>.note` | The note on the board, or the entry in the log for a request asked in talk | 1 | 110 | none |
 | `request.<id>.ask`, `.remind`, `.thanks` | What the villager says to offer it, while it is open, and once it is done | 1 | 150 | `{town}` |
-| `request.<id>.hint` | A line in the quest log pointing at ways to solve it. May be empty | 0 or 1 | 110 | none |
 | `request.<id>.spoiled` | What they say when a spell ruins it. Only requests a spell can spoil have one (today `tobin-beetles`) | 1 | 150 | `{town}` |
 | `spell.<id>.hint` | Written in the grimoire, in quotes, when a villager or a request points at the spell, until the mage casts it | 1 | 90 | none |
 | `screen.name.title`, `.prompt`, `.help`, `.confirm` | The naming screen: heading, the line under it, the help line, the button | 1 | 20, 44, 46, 16 | none |

@@ -298,9 +298,6 @@
   "request.wick-lantern.thanks": [
     "You did it! Whoa, it's so bright! I told Gran you were a real mage. Here, this is from my jar."
   ],
-  "request.wick-lantern.hint": [
-    "Any fire that reaches the lantern will light it."
-  ],
   "request.tobin-plots.title": [
     "Water the field"
   ],
@@ -315,9 +312,6 @@
   ],
   "request.tobin-plots.thanks": [
     "Look at them drink! Best the field's looked all month. Take these. And thank you."
-  ],
-  "request.tobin-plots.hint": [
-    "Water on each plot, or a Water Ring cast from among them waters the lot at once."
   ],
   "request.maren-hearth.title": [
     "Relight the hearth"
@@ -334,9 +328,6 @@
   "request.maren-hearth.thanks": [
     "There it goes! Oh, thank goodness. Sit yourself down, this bowl's yours."
   ],
-  "request.maren-hearth.hint": [
-    "Cast fire on the hearth, or bring Maren three bundles of firewood from the forest."
-  ],
   "request.tobin-beetles.title": [
     "Clear the beetles"
   ],
@@ -351,9 +342,6 @@
   ],
   "request.tobin-beetles.thanks": [
     "Not a beetle left! And the leaves are all fine. Tidy work, mage."
-  ],
-  "request.tobin-beetles.hint": [
-    "Blow them off with wind or wash them off with water. Fire would ruin the cabbages."
   ],
   "request.tobin-beetles.spoiled": [
     "My cabbages! I said no fire! Well... the beetles are gone, I'll give you that."
@@ -373,9 +361,6 @@
   "request.isolde-thorns.thanks": [
     "Three thorns. Good ones, too. They'll hold that gate better than any nail I could make. Here's your pay."
   ],
-  "request.isolde-thorns.hint": [
-    "Beat Bramble Imps in the forest and bring Isolde three thorns."
-  ],
   "request.isolde-forge.title": [
     "Heat the forge"
   ],
@@ -390,9 +375,6 @@
   ],
   "request.isolde-forge.thanks": [
     "Now that's a forge! Stand back, I've got hinges to make. Your pay's on the anvil."
-  ],
-  "request.isolde-forge.hint": [
-    "Fire and wind together on the forge, or three fire spells on it."
   ],
   "request.maren-tree.title": [
     "Clear the east road"
@@ -409,9 +391,6 @@
   "request.maren-tree.thanks": [
     "The road's clear! The carter says thank you. And here, this is from me."
   ],
-  "request.maren-tree.hint": [
-    "Burn it away, shift it with earth twice, or shove it off the road with wind."
-  ],
   "request.wick-cat.title": [
     "The cat on the roof"
   ],
@@ -426,9 +405,6 @@
   ],
   "request.wick-cat.thanks": [
     "Pepper! You got her down! She's purring, look! You're the best mage there ever was. Ever!"
-  ],
-  "request.wick-cat.hint": [
-    "Grow her a way down with earth, nudge her with wind, or bring Wick a fish to coax her."
   ],
   "request.fen-wound.title": [
     "Fen's old wound"
@@ -445,9 +421,6 @@
   "request.fen-wound.thanks": [
     "Ah. Hasn't felt this good in years. Listen. Seventh night, they go for the inn. Guard its door."
   ],
-  "request.fen-wound.hint": [
-    "Cast a healing spell beside him, or bring him a healing potion."
-  ],
   "request.fen-wards.title": [
     "Ward the gates"
   ],
@@ -462,9 +435,6 @@
   ],
   "request.fen-wards.thanks": [
     "Both gates done. Good. Now we wait."
-  ],
-  "request.fen-wards.hint": [
-    "Any ward or trap at the east gate and at the south gate."
   ],
   "spell.fireball.hint": [
     "Fire on its own flies straight and burns what it hits."
@@ -573,9 +543,6 @@
   "request.daily-herbs.thanks": [
     "Lovely, these are nice and fresh. In the pot they go. Here's a little something for you, love."
   ],
-  "request.daily-herbs.hint": [
-    "Pick two herbs in the forest clearings and bring them to Maren."
-  ],
   "request.daily-firewood.title": [
     "Wood for the forge"
   ],
@@ -590,9 +557,6 @@
   ],
   "request.daily-firewood.thanks": [
     "That'll keep her burning till evening. Good dry wood, too. Here's your pay."
-  ],
-  "request.daily-firewood.hint": [
-    "Gather two bundles of firewood from fallen branches in the forest. Bring them to Isolde."
   ],
   "request.daily-redcaps.title": [
     "Redcaps for Fen"
@@ -609,9 +573,6 @@
   "request.daily-redcaps.thanks": [
     "Good ones. Knees'll thank you. Or my stomach will. Here. For your trouble."
   ],
-  "request.daily-redcaps.hint": [
-    "Pick two redcaps in the forest, or beat Caplings for them. Bring them to Old Fen."
-  ],
   "request.daily-ore.title": [
     "A lump of ore"
   ],
@@ -626,9 +587,6 @@
   ],
   "request.daily-ore.thanks": [
     "Decent ore. I'll make something worth having out of it. Here's your pay."
-  ],
-  "request.daily-ore.hint": [
-    "Beat a Lantern Shade in the far forest for a lump of ore. Bring it to Isolde."
   ],
   "request.daily-fish.title": [
     "Fish for Pepper"
@@ -645,9 +603,6 @@
   "request.daily-fish.thanks": [
     "Pepper, look! Fish! She's eating it already. She likes you now. Thanks!"
   ],
-  "request.daily-fish.hint": [
-    "Buy a fish at the store stall and bring it to Wick."
-  ],
   "request.daily-imps.title": [
     "Imps near the road"
   ],
@@ -662,9 +617,6 @@
   ],
   "request.daily-imps.thanks": [
     "Two down. That'll keep the rest back for a bit. Here. You earned it."
-  ],
-  "request.daily-imps.hint": [
-    "Beat two Bramble Imps in the forest."
   ],
   "request.daily-caplings.title": [
     "Caplings off my field"
@@ -681,9 +633,6 @@
   "request.daily-caplings.thanks": [
     "Two fewer Caplings. My field thanks you. I don't do thanks much, so that'll have to do. And this."
   ],
-  "request.daily-caplings.hint": [
-    "Beat two Caplings in the forest."
-  ],
   "request.daily-shade.title": [
     "One Lantern Shade"
   ],
@@ -698,9 +647,6 @@
   ],
   "request.daily-shade.thanks": [
     "Took one down. Not bad. Took me three tries, my first. Here's your pay."
-  ],
-  "request.daily-shade.hint": [
-    "Beat a Lantern Shade in the far forest."
   ],
   "request.daily-plots.title": [
     "Water the plots"
@@ -717,9 +663,6 @@
   "request.daily-plots.thanks": [
     "Look at that. Wet soil and I didn't carry a single bucket. Now it'll rain tomorrow, you watch."
   ],
-  "request.daily-plots.hint": [
-    "Cast water on each of Tobin's six vegetable plots."
-  ],
   "request.daily-hearth.title": [
     "Relight the hearth"
   ],
@@ -734,9 +677,6 @@
   ],
   "request.daily-hearth.thanks": [
     "There we are, nice and warm. Supper will be on time for once. Thank you, love."
-  ],
-  "request.daily-hearth.hint": [
-    "Cast fire on the hearth by the inn, or bring Maren two bundles of firewood."
   ],
   "request.daily-forge.title": [
     "Heat the forge"
@@ -753,9 +693,6 @@
   "request.daily-forge.thanks": [
     "Listen to that roar. Now that's a forge. I can work with this. Here's your pay."
   ],
-  "request.daily-forge.hint": [
-    "Cast fire on Isolde's forge twice."
-  ],
   "request.daily-lantern.title": [
     "Light the lantern"
   ],
@@ -771,9 +708,6 @@
   "request.daily-lantern.thanks": [
     "It's lit! Did you see it go whoosh? I didn't blow on it, by the way. Probably."
   ],
-  "request.daily-lantern.hint": [
-    "Cast fire on the lantern in the square."
-  ],
   "request.daily-washing.title": [
     "Dry the washing"
   ],
@@ -788,9 +722,6 @@
   ],
   "request.daily-washing.thanks": [
     "Dry as anything! And it smells lovely. You're a treasure, love. Here, take this."
-  ],
-  "request.daily-washing.hint": [
-    "Cast wind on the washing line beside the inn."
   ],
   "request.daily-washing.spoiled": [
     "Oh, love! That's the inn's good linen, singed right through. Well, I'll be patching sheets all night."
@@ -810,9 +741,6 @@
   "request.daily-trough.thanks": [
     "Full to the brim. Better than I'd do with a bucket. Don't tell anyone I said that."
   ],
-  "request.daily-trough.hint": [
-    "Cast water on the trough by Tobin's farmhouse."
-  ],
   "request.daily-hay.title": [
     "Put out the hay fire"
   ],
@@ -827,9 +755,6 @@
   ],
   "request.daily-hay.thanks": [
     "Out, every last spark. I'd have lost the lot. Thank you, mage. I'll stack them further apart from now on."
-  ],
-  "request.daily-hay.hint": [
-    "Water or earth puts a fire out. Wind fans it onto the next bale."
   ],
   "request.daily-brambles.title": [
     "Clear the forest path"
@@ -846,9 +771,6 @@
   "request.daily-brambles.thanks": [
     "Path's clear. Saw the smoke from here. Clean work. Here."
   ],
-  "request.daily-brambles.hint": [
-    "Burn the brambles on the forest path. Wind on a burning patch spreads the fire to the next one."
-  ],
   "request.daily-nets.title": [
     "Keep the nets dry"
   ],
@@ -863,9 +785,6 @@
   ],
   "request.daily-nets.thanks": [
     "Nets came through dry. Full of fish, too. Whatever you did to that creek, do it again sometime. Here."
-  ],
-  "request.daily-nets.hint": [
-    "Raise an Earth Wall across the creek's narrow neck, east of the cove, before the tide comes in."
   ],
   "request.daily-nets.spoiled": [
     "Sea got to them. Knots and weed all through. That's my evening gone, then."

@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { newGame, newWorld, type World } from '../src/game/world';
 import { currentQuest, QuestTracker } from '../src/scenes/questView';
-import { logEntries, QuestLogOverlay } from '../src/scenes/overlays/requests';
+import { logEntries, QuestLogOverlay, questWays } from '../src/scenes/overlays/requests';
+import { ALL_REQUESTS, requestRow } from '../src/game/data/requests';
+import { must } from '../src/must';
 import { NO_UI, type UiInput } from '../src/scenes/controls';
 
 const key = (w: World): string | undefined => currentQuest(w)?.key;
@@ -97,6 +99,18 @@ const doneKey = (t: QuestTracker): string | undefined => t.done?.quest.key;
   assert.equal(slide.selected, 0, 'a slide picks nothing');
   assert.equal(slide.top, 2, 'it scrolled two rows with the finger');
   assert.ok(bottom >= slide.top);
+}
+
+// the quest log shows the ways to do a request as icons read from its goal: "/" between ways, "+" inside one
+{
+  const icons = (id: string): string[][] => questWays(must(requestRow(id), id).goal).map(way => way.map(p => (p.kind === 'icon' ? p.name : p.sprite) + (p.n > 1 ? ` x${p.n}` : '')));
+  assert.deepEqual(icons('maren-hearth'), [['rune_ember_20'], ['icon_firewood x3']], 'fire, or three firewood');
+  assert.deepEqual(icons('isolde-forge'), [['rune_ember_20', 'rune_gale_20'], ['rune_ember_20 x3']], 'fire and wind together, or fire three times');
+  assert.deepEqual(icons('tobin-plots'), [['rune_tide_20 x6']], 'the six plots are one part asked six times');
+  assert.deepEqual(icons('fen-wound'), [['rune_tide_20', 'rune_root_20'], ['icon_potion_red']], 'healing is water and earth');
+  assert.deepEqual(icons('daily-imps'), [['monsters/bramble-imp.png x2']], 'a hunt shows the monster');
+  // every request has a way to show, so no quest's detail is left without one
+  for (const row of ALL_REQUESTS) assert.ok(questWays(row.goal).length > 0, `${row.id} has a way to show`);
 }
 
 console.log('quests: ok');
