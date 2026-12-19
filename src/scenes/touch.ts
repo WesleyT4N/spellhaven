@@ -9,9 +9,11 @@
 // does) until there is something in front of the mage to talk to or use, and then it turns green, names what a
 // press will do, and does that. mainButtonUse decides which, and both controls.ts and hud.ts ask it.
 //
-// A rune button is pressed as the finger goes down. Held and flicked one way, the same finger casts the runes
-// pressed in a shape: up a bolt, left a spray, up and left a ring, up and right a wall (FLICKS). A plain tap and the big button cast
-// them in their own spell's shape.
+// A rune button is pressed as the finger goes down. The big button casts the runes pressed. While it has runes to
+// cast (fanShown), a finger on it opens a fan of the shapes in the open corner above and left of it, and casts as
+// it lifts, not as it goes down (armCast notes it, controls.ts casts): slid up it casts the runes as a bolt, up and
+// a little left a wall, left and a little up a ring, left a spray (FLICKS, flickCast); lifted where it went down,
+// in their own spell's shape; slid down or right, nothing.
 import { H, view } from '../engine/gfx';
 import { holdingStaff } from '../game/bag';
 import type { ShapeId } from '../game/data/spells';
@@ -39,16 +41,31 @@ const RUNE_ARC = 92, OUTER_ARC = 154;
 /** Where on its arc each button sits, in degrees (180 is straight left of the cast button, 270 straight up). */
 const RUNE_AT = [171, 206, 241, 276], DODGE_AT = 187, LOCK_AT = 211, CLEAR_AT = 234;
 
-/** The ways a rune button can be flicked, as an angle in degrees with up at 90 and left at 180, and the shape each casts. */
-export const FLICKS: ReadonlyArray<{ shape: ShapeId; deg: number }> = [{ shape: 'wall', deg: 45 }, { shape: 'bolt', deg: 90 }, { shape: 'ring', deg: 135 }, { shape: 'spray', deg: 180 }];
-/** How far from the way a flick is meant to go it may stray and still count, in degrees. */
-const FLICK_SPREAD = 22.5;
+/**
+ * The ways the big button can be flicked, as an angle in degrees with up at 90 and left at 180, and the shape
+ * each casts. They share the quarter above and left of the button, because it sits in the screen's corner and a
+ * fan any other way would run off the screen. The two shapes he starts with have the plain ways, up and left.
+ */
+export const FLICKS: ReadonlyArray<{ shape: ShapeId; deg: number }> = [{ shape: 'bolt', deg: 90 }, { shape: 'wall', deg: 120 }, { shape: 'ring', deg: 150 }, { shape: 'spray', deg: 180 }];
+/** How far past the first and last way a flick still counts as that way, in degrees: a thumb drifts. */
+const FLICK_SPARE = 30;
+/** How far a finger must slide from where it went down, in game pixels, before it picks a shape. */
+export const FLICK_DIST = 14;
 
-/** The shape a flick of a rune button casts, from how far it slid in game pixels (y down), or null for a way that casts nothing. */
+/** The shape a flick of the big button casts, from how far it slid in game pixels (y down): the nearest way, or null for a way that casts nothing. */
 export function flickShape(dx: number, dy: number): ShapeId | null {
   const deg = (Math.atan2(-dy, dx) * 180 / Math.PI + 360) % 360;
-  return FLICKS.find(f => Math.abs(deg - f.deg) <= FLICK_SPREAD)?.shape ?? null;
+  const first = FLICKS[0]?.deg ?? 0, last = FLICKS[FLICKS.length - 1]?.deg ?? 0;
+  if (deg < first - FLICK_SPARE || deg > last + FLICK_SPARE) return null;
+  let best: ShapeId | null = null, off = Infinity;
+  for (const f of FLICKS) if (Math.abs(deg - f.deg) < off) { best = f.shape; off = Math.abs(deg - f.deg); }
+  return best;
 }
+/**
+ * What a finger let go of the big button casts, from how far it slid: 'own' (the runes in their own spell's shape)
+ * if it hardly moved, the shape of the way it slid, or null for a way with no shape, which casts nothing.
+ */
+export const flickCast = (dx: number, dy: number): ShapeId | 'own' | null => (Math.hypot(dx, dy) < FLICK_DIST ? 'own' : flickShape(dx, dy));
 
 /** Whether a button is one of the four rune buttons. */
 export const isRuneButton = (id: TouchButtonId): boolean => RUNE_BUTTONS.includes(id);
@@ -112,5 +129,24 @@ export function mainButtonUse(world: World): UseHint | null {
 }
 /** What the big button says for each thing it can use. */
 export const USE_NAME: Record<UseHint, string> = { talk: 'Talk', gather: 'Pick', board: 'Read', bed: 'Sleep', store: 'Shop', bench: 'Brew', orders: 'Order', lift: 'Take', sow: 'Sow', harvest: 'Pick', arrange: 'Lift', setdown: 'Set', stone: 'Read' };
+/**
+ * Whether a finger on the big button opens the flick fan: the staff is in hand, runes are pressed (cast already
+ * or not: a flick casts them again in another shape) and the button is the cast button, not the use button.
+ */
+export const fanShown = (world: World): boolean => holdingStaff(world) && world.spells.combo.length > 0 && mainButtonUse(world) === null;
+
+// Fingers that went down on the big button while it showed the fan, by pointer id: each casts as it lifts.
+const armed = new Set<number>();
+/** A finger went down on the big button with the fan showing. */
+export const armCast = (id: number): void => { armed.add(id); };
+/** Whether a finger is one armCast noted, and forget it: it has lifted, so it casts now. */
+export const fireCast = (id: number): boolean => armed.delete(id);
+/** Whether a finger still down is one armCast noted, so the HUD draws its fan. */
+export const castHeld = (id: number): boolean => armed.has(id);
+/** Forget every noted finger that is no longer down (one let go while the game was not reading the controls). */
+export const keepArmed = (down: ReadonlyArray<{ id: number }>): void => {
+  for (const id of armed) if (!down.some(f => f.id === id)) armed.delete(id);
+};
+
 /** The clear button is on screen only while runes are pressed and the staff is in hand. */
 export const clearShown = (world: World): boolean => holdingStaff(world) && world.spells.combo.length > 0;

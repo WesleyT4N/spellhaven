@@ -231,6 +231,15 @@ assert.deepEqual([w.spells.combo, w.spells.shape], [[], 'bolt'], 'a shape after 
 assert.deepEqual(eventsOf(play(w, 'cast'), 'spell-fizzled').map(e => e.reason), ['empty'], 'a shape alone is no spell');
 play(w, 'rune 1; cast; wait 60; rune 2');
 assert.deepEqual([w.spells.combo, w.spells.shape], [['water'], null], 'a rune after a cast starts afresh too');
+// a shape pressed with cast in one step (a flick of the touch cast button) reshapes what is loaded, cast already or not
+w = newWorld();
+assert.deepEqual(eventsOf(play(w, 'rune 2; cast bolt'), 'cast-start').map(e => e.spell), ['sprinkle:bolt']);
+assert.deepEqual(eventsOf(play(w, 'wait 60; cast ring'), 'cast-start').map(e => e.spell), ['sprinkle:ring'], 'a spell cast already, cast again in another shape');
+assert.deepEqual([w.spells.combo, w.spells.shape], [['water'], 'ring']);
+w.spells.shapes = ['bolt', 'spray', 'ring'];
+const refused = play(w, 'wait 60; shape wall');
+assert.deepEqual(eventsOf(refused, 'shape-refused').map(e => e.shape), ['wall']);
+assert.deepEqual([w.spells.combo, w.spells.shape], [['water'], 'ring'], 'a shape not learned leaves what is loaded');
 // a full combination starts over with the next rune and keeps its shape; clear drops both
 w = newWorld();
 play(w, 'shape ring; rune 1; rune 2; rune 3');

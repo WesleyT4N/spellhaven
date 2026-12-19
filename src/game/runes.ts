@@ -41,7 +41,9 @@ export function readRunes(world: World, intent: Intent, events: GameEvent[]): vo
   if (intent.shape !== undefined) {
     // a shape he has not learned yet (lessons.ts) is not pressed
     if (!shapeKnown(world, intent.shape)) { events.push({ type: 'shape-refused', shape: intent.shape }); return; }
-    fresh();
+    // a shape pressed with cast in the same step (a flick of the touch cast button) casts the runes loaded in
+    // it, even ones cast already: it reshapes the spell rather than starting a new one
+    if (!intent.cast) fresh();
     s.shape = intent.shape; // a second shape replaces the first
     events.push({ type: 'shape-pressed', shape: intent.shape });
   }

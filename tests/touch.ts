@@ -1,7 +1,8 @@
 // The touch buttons' layout, on every screen shape the game takes (4:3 to 21:9): every button is on screen and
 // on the right half (a touch that starts on the left half is the walk stick), no two overlap, and a finger
-// anywhere on a button presses that button and no other. A rune button flicked up, up-left or left casts a
-// bolt, a ring or a spray, a little off each way still counts, and the other ways cast nothing.
+// anywhere on a button presses that button and no other. The cast button flicked up, up-left, left or up-right
+// casts a bolt, a ring, a spray or a wall, a little off each way still counts, and the other ways cast nothing;
+// it has that fan only while runes are pressed, the staff is in hand and it is not the use button.
 import assert from 'node:assert/strict';
 import { H, MAX_ASPECT, MIN_ASPECT, setView, view } from '../src/engine/gfx';
 import { RUNES } from '../src/game/data/runes';
@@ -12,21 +13,28 @@ import { useHint } from '../src/game/useHint';
 import { newWorld } from '../src/game/world';
 import { stateIn } from '../src/game/here';
 import { hotbarPlace, hotbarSlot, hotbarSlotAt, quickSlot, runeSlot, tapTarget } from '../src/scenes/layout';
-import { clearShown, flickShape, FLICKS, isRuneButton, mainButtonUse, touchButtonAt, touchButtons, TOUCH_SLOP, USE_NAME } from '../src/scenes/touch';
+import { clearShown, fanShown, FLICK_DIST, flickCast, flickShape, FLICKS, isRuneButton, mainButtonUse, touchButtonAt, touchButtons, TOUCH_SLOP, USE_NAME } from '../src/scenes/touch';
 import { must } from '../src/must';
 
-// flicks: each way its shape, 20 degrees off it still, and down or right nothing
+// flicks of the cast button: each way its shape, 14 degrees off it still; up and left are a bolt and a spray, a
+// thumb drifting a little right of up or below left still counts, and down or right is nothing
 const way = (deg: number, len = 24): [number, number] => [Math.cos(deg * Math.PI / 180) * len, -Math.sin(deg * Math.PI / 180) * len];
 for (const f of FLICKS) {
   assert.equal(flickShape(...way(f.deg)), f.shape, `a flick at ${f.deg} degrees casts a ${f.shape}`);
-  assert.equal(flickShape(...way(f.deg - 20)), f.shape);
-  assert.equal(flickShape(...way(f.deg + 20)), f.shape);
+  assert.equal(flickShape(...way(f.deg - 14)), f.shape);
+  assert.equal(flickShape(...way(f.deg + 14)), f.shape);
+  assert.ok(f.deg >= 90 && f.deg <= 180, 'every way is up and left of the button, in the open corner');
 }
 assert.equal(flickShape(0, -24), 'bolt');
 assert.equal(flickShape(-24, 0), 'spray');
-assert.equal(flickShape(-17, -17), 'ring');
-assert.equal(flickShape(17, -17), 'wall');
-for (const deg of [0, 225, 270, 315]) assert.equal(flickShape(...way(deg)), null, `a flick at ${deg} degrees casts nothing`);
+assert.equal(flickShape(...way(65)), 'bolt');
+assert.equal(flickShape(...way(205)), 'spray');
+for (const deg of [0, 45, 225, 270, 315]) assert.equal(flickShape(...way(deg)), null, `a flick at ${deg} degrees casts nothing`);
+// let go: hardly moved, the runes' own shape; slid, the way's shape or nothing
+assert.equal(flickCast(0, 0), 'own');
+assert.equal(flickCast(...way(90, FLICK_DIST - 1)), 'own');
+assert.equal(flickCast(...way(90, FLICK_DIST)), 'bolt');
+assert.equal(flickCast(...way(270, 30)), null);
 for (const b of touchButtons()) assert.equal(isRuneButton(b.id), b.id.startsWith('rune'), `${b.id} is a rune button or not`);
 
 for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
@@ -106,12 +114,24 @@ setView(5 / 3);
   assert.equal(mainButtonUse(w), null);
   w.mage.y = maren.y + 20; w.mage.dir = 'north';
   // runes pressed and not yet cast keep it the cast button (the spell may be for her); once cast, or cleared, it is Talk again
+  assert.equal(fanShown(w), false, 'no runes pressed, no fan');
   play(w, 'rune 1');
   assert.equal(clearShown(w), true);
   assert.equal(mainButtonUse(w), null);
+  assert.equal(fanShown(w), true, 'runes pressed: a finger on the cast button opens the fan');
   assert.equal(useHint(w), 'talk');
   assert.deepEqual(play(w, 'clear').map(e => e.type), ['combo-cleared']);
-  assert.deepEqual([w.spells.combo, clearShown(w), mainButtonUse(w)], [[], false, 'talk']);
+  assert.deepEqual([w.spells.combo, clearShown(w), mainButtonUse(w), fanShown(w)], [[], false, 'talk', false]);
+  // runes cast already keep the fan (a flick casts them again in another shape) until there is someone to use
+  w.mage.y = maren.y + 44; w.mage.dir = 'south';
+  play(w, 'rune 2; cast; wait 60');
+  assert.deepEqual([w.spells.spent, fanShown(w)], [true, true]);
+  w.mage.y = maren.y + 20; w.mage.dir = 'north';
+  assert.deepEqual([mainButtonUse(w), fanShown(w)], ['talk', false], 'the use button has no fan');
+  // without the staff in hand there is no spell to shape
+  play(w, 'hold 2');
+  assert.equal(fanShown(w), false);
+  play(w, 'hold staff; clear');
   assert.deepEqual(play(w, 'clear'), [], 'nothing to clear says nothing');
   // what the button promises is what the key does
   assert.ok(play(w, 'interact').some(e => e.type === 'talk'));

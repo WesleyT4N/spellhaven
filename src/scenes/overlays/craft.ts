@@ -12,8 +12,7 @@ import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { listMove, tappedOutside } from '../menu';
-import { iconCentred, inRect, label, panel, type Rect, uiFont } from '../ui';
-import { wrap } from './wrap';
+import { fitWrap, iconCentred, inRect, label, panel, type Rect } from '../ui';
 import { must } from '../../must';
 
 /** Why a defense cannot be set down, in words, for toasts.ts. */
@@ -76,13 +75,13 @@ export class CraftPanel {
       const box = this.rowBox(i), can = !makeRefusal(w, row.id);
       label(c, row.name, box.x + 46, box.y + 15, { size: 20, color: can ? 'text' : 'text_muted' });
       label(c, `Have ${countItem(w.bag, row.id)}`, box.x + box.w - 6, box.y + 15, { align: 'right', color: 'text_muted' });
-      c.font = uiFont(12);
-      wrap(row.about, box.w - 54, t => c.measureText(t).width).slice(0, 2).forEach((line, k) => label(c, line, box.x + 46, box.y + 27 + k * 10, { size: 12, color: 'text_muted' }));
+      const about = fitWrap(c, row.about, box.w - 54, 12, 2);
+      about.lines.forEach((line, k) => label(c, line, box.x + 46, box.y + 27 + k * 10, { size: about.size, color: 'text_muted' }));
       row.cost.forEach((it, k) => {
         const have = countItem(w.bag, it.item);
         label(c, `${itemRow(it.item)?.name ?? it.item} ${have}/${it.count}`, box.x + 64 + k * 100, box.y + 52, { color: have >= it.count ? 'text' : 'hp' });
       });
     });
-    label(c, this.message || 'What you make goes in your pack and onto the hotbar.', b.x + 14, b.y + b.h - 10, { color: 'cream', outline: true });
+    if (this.message) label(c, this.message, b.x + 14, b.y + b.h - 10, { color: 'cream', outline: true });
   }
 }

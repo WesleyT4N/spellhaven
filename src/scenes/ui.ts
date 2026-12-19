@@ -3,7 +3,9 @@
 // draw() and label() goes in drawText().
 import { assetData, assetImage, loadFont } from '../engine/assets';
 import { nineSlice, sprite, type Ctx, type Slice } from '../engine/gfx';
+import { touchActive } from '../engine/input';
 import { feelHighlight } from './menuFeel';
+import { wrap } from './overlays/wrap';
 
 /** assets/ui/kit.json: the UI kit's colours and 9-slice margins. */
 export interface Kit {
@@ -21,10 +23,46 @@ const TITLE_FONT = { family: 'UI Title', file: 'ui/fonts/PixelifySans-SemiBold.t
 const BODY_FONT = { family: 'UI Body', file: 'ui/fonts/PixelifySans-Medium.ttf', scale: 0.68 };
 /** Load both UI typefaces. Call before the first screen. */
 export const loadUiFonts = (): Promise<unknown> => Promise.all([TITLE_FONT, BODY_FONT].map(f => loadFont(f.family, f.file)));
-/** A canvas font at a size in game pixels: the title face from 24px up, the body face below. */
+/**
+ * How much bigger text is drawn while the touch controls are on screen. A phone held sideways shows the game's
+ * 384 rows in about as many CSS pixels, so text at the size the layouts were made for reads too small there.
+ */
+export const TOUCH_TEXT = 1.25;
+/** The text scale in use: TOUCH_TEXT with touch controls, else 1. */
+export const textScale = (): number => (touchActive() ? TOUCH_TEXT : 1);
+/** A gap between lines of text, in game pixels, grown with the text: `h` is the gap at the layouts' own size. */
+export const lineH = (h: number): number => Math.round(h * textScale());
+/** A canvas font at a size in game pixels: the title face from 24px up, the body face below. With touch controls the letters are drawn TOUCH_TEXT bigger. */
 export function uiFont(size: number): string {
   const f = size >= 24 ? TITLE_FONT : BODY_FONT;
-  return `${Math.round(size * f.scale * 10) / 10}px "${f.family}", monospace`;
+  return `${Math.round(size * f.scale * textScale() * 10) / 10}px "${f.family}", monospace`;
+}
+
+/**
+ * Body text wrapped into a box made for `most` lines at `size` (the layout's own size). The bigger touch text needs
+ * more lines, so it is drawn as big as it can be while it still fits, down to the layout's own size (what a keyboard
+ * player sees); lines that do not fit even then are dropped. Given `gap`, the layout's gap between lines, the lines
+ * must also fit the height `most` lines take there with the gap grown as the text grows, and the gap to draw them at
+ * comes back with them; without it they keep the layout's gap. Draw the lines with label() at the size it returns.
+ */
+export function fitWrap(c: Ctx, text: string, width: number, size: number, most: number, gap = 0): { lines: string[]; size: number; gap: number } {
+  const scale = textScale(), least = size / scale;
+  for (let s = size; ; s = Math.max(least, s - 1)) {
+    const g = gap * (s * scale) / size;
+    const room = gap ? Math.floor(((most - 1) * gap + 0.01) / g) + 1 : most;
+    c.font = uiFont(s);
+    const lines = wrap(text, width, t => c.measureText(t).width);
+    if (lines.length <= room || s <= least) return { lines: lines.slice(0, room), size: s, gap: g };
+  }
+}
+
+/** The biggest size up to `size`, and no smaller than the layout's own, at which one line of text fits a width. */
+export function fitSize(c: Ctx, text: string, width: number, size: number): number {
+  const least = size / textScale();
+  for (let s = size; ; s = Math.max(least, s - 1)) {
+    c.font = uiFont(s);
+    if (c.measureText(text).width <= width || s <= least) return s;
+  }
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }

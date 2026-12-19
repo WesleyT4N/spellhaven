@@ -6,7 +6,7 @@ import type { GameEvent } from '../game/events';
 import type { Actor } from '../game/actors';
 import { wrap } from './overlays/wrap';
 import { Babbler, voiceFor } from './sound';
-import { kitColor, label, uiFont } from './ui';
+import { kitColor, label, lineH, uiFont } from './ui';
 
 export interface Remark {
   villager: string;
@@ -54,7 +54,7 @@ export function drawRemarks(c: Ctx, list: readonly Remark[], actors: readonly Ac
     const a = actors.find(x => x.id === r.villager);
     if (!a) continue;
     const lines = wrap(r.line, WIDTH, s => c.measureText(s).width);
-    const w = Math.ceil(Math.max(...lines.map(l => c.measureText(l).width))) + 10, h = lines.length * LINE + 6;
+    const w = Math.ceil(Math.max(...lines.map(l => c.measureText(l).width))) + 10, h = lines.length * lineH(LINE) + 6;
     const p = at ? at(a.x, a.y - OVER_HEAD) : { x: a.x - cam.x, y: a.y - OVER_HEAD - cam.y }, left = Math.round(p.x - w / 2), top = Math.round(p.y - h);
     c.globalAlpha = Math.min(1, (REMARK_STEPS - r.t) / REMARK_FADE);
     c.fillStyle = kitColor('ink');
@@ -66,7 +66,7 @@ export function drawRemarks(c: Ctx, list: readonly Remark[], actors: readonly Ac
     lines.forEach((l, i) => {
       const part = l.slice(0, Math.max(0, left2));
       left2 -= l.length + 1;
-      if (part) label(c, part, left + 5, top + 3 + (i + 1) * LINE - 3, { size: SIZE, color: 'cream' });
+      if (part) label(c, part, left + 5, top + 3 + (i + 1) * lineH(LINE) - 3, { size: SIZE, color: 'cream' });
     });
     c.globalAlpha = 1;
   }

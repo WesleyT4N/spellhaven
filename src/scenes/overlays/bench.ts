@@ -11,8 +11,7 @@ import type { GameEvent } from '../../game/events';
 import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { bar, icon, iconCentred, inRect, label, panel, type Rect, uiFont } from '../ui';
-import { wrap } from './bag';
+import { bar, fitWrap, icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
 import { closeHint, dim, keysOnly, listMove, tappedOutside } from '../menu';
@@ -106,8 +105,8 @@ export class BenchOverlay implements Overlay {
     label(c, closeHint(undefined, 'leave'), b.x + b.w - 14, b.y + 20, { align: 'right', color: 'cream', outline: true });
     if (s === 'broken') {
       const row = must(repairRow('bench'), 'the bench repair');
-      c.font = uiFont(16);
-      wrap(row.about, n.w - 24, t => c.measureText(t).width).forEach((line, i) => label(c, line, n.x + 12, n.y + 22 + i * 14));
+      const about = fitWrap(c, row.about, n.w - 24, 16, 2);
+      about.lines.forEach((line, i) => label(c, line, n.x + 12, n.y + 22 + i * 14, { size: about.size }));
       label(c, 'To mend it:', n.x + 12, n.y + 58, { color: 'text_muted' });
       label(c, `${row.gold} gold`, n.x + 30, n.y + 74, { color: w.progress.gold >= row.gold ? 'text' : 'hp' });
       label(c, `(you have ${w.progress.gold})`, n.x + 100, n.y + 74, { color: 'text_muted' });

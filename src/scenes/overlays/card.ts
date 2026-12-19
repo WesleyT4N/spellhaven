@@ -4,7 +4,7 @@
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { UiInput } from '../controls';
 import { nextHint } from '../menu';
-import { label, uiFont } from '../ui';
+import { label, uiFont, lineH } from '../ui';
 import { wrapText } from './talk';
 import type { Overlay } from './overlay';
 
@@ -44,12 +44,12 @@ export class StoryCardOverlay implements Overlay {
     const k = this.fade(), mid = view.w / 2;
     c.font = uiFont(TEXT_SIZE);
     const blocks = this.lines.map(l => wrapText(s => c.measureText(s).width, l, Math.min(view.w - 60, 420)));
-    const total = blocks.reduce((n, b) => n + b.length * LINE_H + 14, -14);
+    const total = blocks.reduce((n, b) => n + b.length * lineH(LINE_H) + 14, -14);
     let y = Math.round(H / 2 - total / 2) + 14;
     blocks.forEach((block, i) => {
       const began = this.began[i];
       c.globalAlpha = began === undefined ? 0 : Math.min(1, (this.t - began) / LINE_IN) * k;
-      for (const text of block) { label(c, text, mid, y, { size: TEXT_SIZE, align: 'center', color: 'cream' }); y += LINE_H; }
+      for (const text of block) { label(c, text, mid, y, { size: TEXT_SIZE, align: 'center', color: 'cream' }); y += lineH(LINE_H); }
       y += 14;
     });
     c.globalAlpha = 0.6 * k;
