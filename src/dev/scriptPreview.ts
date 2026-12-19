@@ -77,7 +77,6 @@ function setEntry(id: string, lines: readonly string[]): void {
     if (part === 'title') row.title = first;
     else if (part === 'note') row.text = first;
     else if (part === 'ask' || part === 'remind' || part === 'thanks') row[part] = first;
-    else if (part === 'hint') { if (first) row.hint = first; else delete row.hint; }
     else if (part === 'spoiled' && row.spoil) row.spoil.line = first;
   } else if (family === 'spell') {
     const row = SPELLS.find(s => s.id === key);

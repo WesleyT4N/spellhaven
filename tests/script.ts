@@ -77,7 +77,7 @@ for (const v of VILLAGERS) {
 }
 for (const r of REQUESTS) {
   const say = (part: string): string | undefined => script[`request.${r.id}.${part}`]?.[0];
-  assert.deepEqual([r.title, r.text, r.ask, r.remind, r.thanks, r.hint, r.spoil?.line], [say('title'), say('note'), say('ask'), say('remind'), say('thanks'), say('hint'), say('spoiled')]);
+  assert.deepEqual([r.title, r.text, r.ask, r.remind, r.thanks, r.spoil?.line], [say('title'), say('note'), say('ask'), say('remind'), say('thanks'), say('spoiled')]);
 }
 for (const s of SPELLS) assert.equal(s.hint, must(script[`spell.${s.id}.hint`], 'script[`spell.${s.id}.hint`]')[0]);
 for (const b of [...INTRO, ...Object.values(DAYS).flat()]) {
