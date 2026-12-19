@@ -580,7 +580,7 @@ export class PlayScene implements Scene {
     if (model && model.windows.length) {
       v.windows(path, p.x, p.y, model, night, id);
       // the light of its windows spills out in front
-      if (night > 0.05 && model.windows.length > 1) v.light(p.x, p.y + 18, 24, 150, 1.2 * night, 0.85 * night, 0.42 * night);
+      if (night > 0.05 && model.windows.length > 1) v.light(p.x, p.y + 18, 24, 150, 0.8 * night, 0.57 * night, 0.28 * night);
     }
     // what plays over a prop of the tower's room: the sky in the windows on the back wall, the fire in the fireplace
     if (p.id === ROOM_PROP) {
@@ -601,16 +601,16 @@ export class PlayScene implements Scene {
     const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
     if (/lamp\.png|lantern-lit/.test(path) && night > 0.05) {
       const k = night * flick, top = p.foot.y - 8;
-      v.light(p.x, p.y + 6, top, 210, 2.3 * k, 1.6 * k, 0.75 * k, { x: p.x, y: p.y, r: 12 });
-      v.halo(p.x, p.y + 1, top, 22, 0.9 * k, 0.6 * k, 0.25 * k);
-      v.halo(p.x, p.y + 1, top, 6, 1.6 * k, 1.3 * k, 0.8 * k);
+      v.light(p.x, p.y + 6, top, 190, 1.55 * k, 1.04 * k, 0.46 * k, { x: p.x, y: p.y, r: 12 });
+      v.halo(p.x, p.y + 1, top, 22, 0.6 * k, 0.4 * k, 0.17 * k);
+      v.halo(p.x, p.y + 1, top, 6, 1.2 * k, 1.0 * k, 0.6 * k);
     } else if (/forge-hot|hearth\.png/.test(path)) {
       const k = (0.45 + 0.55 * night) * flick;
       v.light(p.x, p.y + 6, 14, 120, 1.5 * k, 0.75 * k, 0.3 * k, night > 0.05 ? { x: p.x, y: p.y, r: 28 } : undefined);
       v.halo(p.x, p.y + 1, 16, 26, 0.7 * k, 0.32 * k, 0.1 * k);
     } else if (!model && p.solid && p.solid.halfW >= 60 && night > 0.05) {
       // a house at night: the light of its windows spills out at the door
-      v.light(p.x, p.y + 14, 20, 130, 1.1 * night, 0.8 * night, 0.42 * night);
+      v.light(p.x, p.y + 14, 20, 130, 0.75 * night, 0.55 * night, 0.28 * night);
     }
   }
 

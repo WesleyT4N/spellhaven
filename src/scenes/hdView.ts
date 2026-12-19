@@ -514,7 +514,8 @@ export class HdView {
       shadowTint: [0.6, 0.6, 0.84], shadowAlpha: this.shadowK,
       lean: this.lean, reach: this.reach,
       shaft: night > 0.6 ? [0.45, 0.55, 1, 0.05] : [1, 0.86 - dusk * 0.2, 0.6 - dusk * 0.25, 0.1 * day + 0.08 * dusk],
-      bloom: 0.55 + night * 0.35,
+      // softer after dark: the lamps' pools are the brightest things then, and a strong bloom washes them out to white
+      bloom: 0.55 - night * 0.25,
       dofRange: 120, dofFall: 300,
       vignette: 0.28 + night * 0.12,
       void: false,

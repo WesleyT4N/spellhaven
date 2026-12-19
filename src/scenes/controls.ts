@@ -23,6 +23,8 @@ export interface UiInput {
   drop?: { x: number; y: number } | null;
   /** A hotbar slot's number key pressed this step (0 is the first slot), for the bag screen to put the chosen item in that slot. */
   slot?: number | null;
+  /** Which way the mouse wheel turned this step (1 down, -1 up, 0 not at all): a long list scrolls with it. */
+  wheel?: 1 | -1 | 0;
   /** A quick-item key pressed this step (0 or 1), for the bag screen to put the chosen item in that slot. */
   quick?: number | null;
   /** A hotbar key was pressed this step, for the bag screen to put the chosen item on the hotbar or take it off. */
@@ -133,7 +135,7 @@ export function readControls(state: TouchState = { use: false, clear: false, fan
       left: wasPressed(...menuKeys(['ArrowLeft'], ['left'])), right: wasPressed(...menuKeys(['ArrowRight'], ['right'])),
       confirm: wasPressed(...menuKeys(['Enter', 'Space'], ['cast', 'interact'])), cancel: wasPressed('Escape'),
       tap: all[0] ?? null,
-      point: pointerHeld(), drop: pointerDropped(),
+      point: pointerHeld(), drop: pointerDropped(), wheel: turn,
       slot: firstSlotKey(),
       quick: firstPressed(QUICK_ACTIONS),
       keys: pressedKeys(),
