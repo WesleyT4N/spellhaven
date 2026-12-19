@@ -441,7 +441,7 @@ check('standing looks only at the props near a point, and says the same as check
     const s = must(p.solid, 'its box');
     const y = p.y + (fy < 0 ? fy * (s.up + feet.halfD + 2) : fy * (s.down + feet.halfD + 2)), reach = s.halfW + feet.halfW + 2;
     for (let x = p.x - reach + fx; x <= p.x + reach; x++) {
-      const plain = !(x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) && terrainAtPx(a, x, y) !== 'water' &&
+      const plain = !(x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) && !['water', 'rock'].includes(terrainAtPx(a, x, y)) &&
         a.props.every(q => !q.solid || !(Math.abs(x - q.x) < q.solid.halfW + feet.halfW && y + feet.halfD > q.y - q.solid.up && y - feet.halfD < q.y + q.solid.down));
       assert.equal(canStand(a, x, y, feet), plain, `${a.id} at (${x}, ${y}) by ${p.id}`);
     }
@@ -812,8 +812,9 @@ check('clear drops the runes and the shape pressed and touches nothing else, and
   const live = liveSteps(w);
   const plain = jsonCopy(w);
   const events = stepWorld(w, { ...IDLE, clear: true });
-  stepWorld(plain, { ...IDLE });
+  const plainEvents = stepWorld(plain, { ...IDLE });
   fc.pre(liveSteps(w) === live + 1); // (a hit pause keeps the press for later)
+  fc.pre(eventsOf(plainEvents, 'cast-start').length === 0); // (a cast held back until now would start from the runes clear drops)
   assert.deepEqual([w.spells.combo, w.spells.shape], [[], null]);
   assert.equal(eventsOf(events, 'combo-cleared').length, Number(plain.spells.combo.length > 0 || plain.spells.shape !== null));
   // but for the runes and the shape, it is the game that an idle step would have left
@@ -1147,7 +1148,10 @@ check('drops keep their books: a spilled piece is on the ground or in the bag an
     spill(w, [], 'herb', 3, w.mage.x, w.mage.y);
     w.drops.list.forEach(d => { d.area = 'hill'; });
     w.time.minutes = DAY_END - 1; w.time.tick = STEPS_PER_MINUTE - 1; w.mage.area = HOME;
-    assert.equal(eventsOf(stepWorld(w, IDLE), 'day-started').length, 1);
+    // (a hit pause left from the session holds the clock for a few steps)
+    let started = 0;
+    for (let k = 0; k < 60 && !started; k++) started = eventsOf(stepWorld(w, IDLE), 'day-started').length;
+    assert.equal(started, 1);
     assert.equal(w.drops.list.length, 0, 'the ground is clear in the morning');
   });
 
@@ -1443,12 +1447,19 @@ check('buying and selling back never turns a profit', fc.tuple(fc.integer({ min:
 check('any mix of terrains at a tile draws', fc.array(fc.constantFrom(...TERRAINS), { minLength: 4, maxLength: 4 }), c => {
   const a = newArea('mix', 1, 1);
   c.forEach((t, i) => { a.corners[i] = TERRAINS.indexOf(t); });
-  const layers = groundLayers(a, 0, 0), kinds = new Set<string>(c.filter(t => t !== 'grass'));
+  const layers = groundLayers(a, 0, 0);
+  // the mine's walls: a tile of only stone and cave rock, with some rock, is one cell of cave.png. Cave rock meets
+  // nothing else in a real area, and where it does it is left out like grass
+  if (c.includes('rock') && c.every(t => t === 'rock' || t === 'stone')) {
+    assert.deepEqual(layers.map(l => l.sheet), ['tiles/cave.png']);
+    return;
+  }
+  const kinds = new Set<string>(c.filter(t => t !== 'grass' && t !== 'rock'));
   assert.ok(layers.length >= 1 && layers.length <= Math.max(1, kinds.size));
   assert.doesNotMatch(must(layers[0], 'layers[0]').sheet, /-over/);
   for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(sand|dirt|cobble|water)-over\.png$/);
   // sand and water alone are the shore, which has one sheet of its own; anything else ends with its top terrain
-  const shore = kinds.size === 2 && kinds.has('sand') && kinds.has('water') && !c.includes('grass');
+  const shore = kinds.size === 2 && kinds.has('sand') && kinds.has('water') && c.every(t => t === 'sand' || t === 'water');
   assert.equal(layers.some(l => l.sheet === 'tiles/shore.png'), shore);
   if (shore) assert.equal(layers.length, 1);
   const top = [...LAYER_ORDER].reverse().find(t => kinds.has(t)) ?? 'grass';

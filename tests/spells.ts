@@ -115,18 +115,18 @@ assert.equal(eventsOf(ev, 'actor-died').length, 1, 'the dead do not die twice');
 const BEFORE = [
   { id: 'fireball', runes: ['fire'], mana: 8, castSteps: 36, shape: { kind: 'bolt', speed: 240, range: 176 }, effects: [{ tag: 'fire', damage: 10 }] },
   { id: 'sprinkle', runes: ['water'], mana: 4, castSteps: 36, shape: { kind: 'spray', dist: 30, radius: 26 }, effects: [{ tag: 'water' }] },
-  { id: 'sprout', runes: ['earth'], mana: 4, castSteps: 36, shape: { kind: 'spray', dist: 30, radius: 26 }, effects: [{ tag: 'earth' }] },
+  { id: 'sprout', runes: ['earth'], mana: 4, castSteps: 36, shape: { kind: 'spray', dist: 30, radius: 26 }, effects: [{ tag: 'earth', chip: 1 }] },
   { id: 'gust', runes: ['wind'], mana: 6, castSteps: 24, shape: { kind: 'spray', dist: 34, radius: 30 }, effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1 }] },
   { id: 'great-fireball', runes: ['fire', 'fire'], mana: 18, castSteps: 48, shape: { kind: 'bolt', speed: 260, range: 224 }, effects: [{ tag: 'fire', damage: 24 }] },
   { id: 'downpour', runes: ['water', 'water'], mana: 9, castSteps: 42, shape: { kind: 'spray', dist: 40, radius: 44 }, effects: [{ tag: 'water' }] },
-  { id: 'overgrowth', runes: ['earth', 'earth'], mana: 9, castSteps: 42, shape: { kind: 'spray', dist: 40, radius: 44 }, effects: [{ tag: 'earth' }] },
+  { id: 'overgrowth', runes: ['earth', 'earth'], mana: 9, castSteps: 42, shape: { kind: 'spray', dist: 40, radius: 44 }, effects: [{ tag: 'earth', chip: 3 }] },
   { id: 'gale', runes: ['wind', 'wind'], mana: 13, castSteps: 30, shape: { kind: 'spray', dist: 40, radius: 40 }, effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3 }] },
   { id: 'steam', runes: ['fire', 'water'], mana: 12, castSteps: 42, shape: { kind: 'ring', radius: 44 }, effects: [{ tag: 'fire', damage: 8 }, { tag: 'water' }] },
-  { id: 'magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48, shape: { kind: 'bolt', speed: 150, range: 128 }, effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8 }] },
+  { id: 'magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48, shape: { kind: 'bolt', speed: 150, range: 128 }, effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8, chip: 1 }] },
   { id: 'flame-gust', runes: ['fire', 'wind'], mana: 12, castSteps: 36, shape: { kind: 'spray', dist: 38, radius: 34 }, effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16, cut: 1 }] },
   { id: 'heal', runes: ['water', 'earth'], mana: 15, castSteps: 36, shape: { kind: 'ring', radius: 40 }, effects: [{ tag: 'heal', heal: 15 }] },
   { id: 'mist', runes: ['water', 'wind'], mana: 8, castSteps: 36, shape: { kind: 'ring', radius: 56 }, effects: [{ tag: 'water' }, { tag: 'wind', cut: 1 }] },
-  { id: 'sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42, shape: { kind: 'ring', radius: 48 }, effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32, cut: 1 }] },
+  { id: 'sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42, shape: { kind: 'ring', radius: 48 }, effects: [{ tag: 'earth', damage: 5, chip: 1 }, { tag: 'wind', push: 32, cut: 1 }] },
 ];
 // (leaving out which effects make no lasting state: that came later, with states.ts, and is checked in tests/states.ts)
 const noReact = (effects: SpellRow['effects']): SpellRow['effects'] => effects.map(({ react: _react, ...e }) => e);

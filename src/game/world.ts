@@ -30,6 +30,8 @@ import { beginStory, newStory, stepStory, storyAfter, storyIntent, type StorySta
 import { TWIN_RUNES } from './data/skills';
 import { START_SHAPES } from './data/spells';
 import { stepTimber } from './timber';
+import { enterFloor, newMine, nextFloor, stepMine, wayIn, type MineState } from './mine';
+import { MINE } from './areas/mine';
 import { stepLessons } from './lessons';
 import { newStates, stepStates, type StatesState } from './states';
 import { newTime, stepTime, type TimeState } from './time';
@@ -39,7 +41,7 @@ import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from
 import { stepRemarks, stepTalk } from './talk';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 19;
+export const WORLD_VERSION = 20;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -73,6 +75,8 @@ export interface World {
   drops: DropsState;
   /** The lasting states spells left on actors (Wet, Burning, Muddy, Baked) and how long each has left. */
   states: StatesState;
+  /** The mine: the floor he is on and its seed, the deepest floor and lift stop reached (mine.ts). */
+  mine: MineState;
   /**
    * Steps left of the mage's walk through an exit, 0 when he is not on his way out. He stepped onto an exit and
    * the world stands still for this long (the screen closes on him) before he is in the other area.
@@ -89,7 +93,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), crossing: 0,
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), mine: newMine(), crossing: 0,
   };
   // a plain world has no story to lead the mage to the skill tree, so it starts with its first skill, the second rune slot
   world.progress.skills.push(TWIN_RUNES);
@@ -140,6 +144,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepGarden(world, intent, events);    //    the garden: the morning's growth, earth and water spells on the ground, sowing and harvesting
   stepTimber(world, events);            //    wood cutting: wind spells biting into the forest's trees, and trees coming down
   stepLessons(world, events);           //    the forest's rune stone: fire burning off its brambles, and using it to learn Wall
+  stepMine(world, events);              //    the mine: earth spells chipping and breaking rock, a floor's monsters all beaten
   stepDrops(world, events);             //    what all of those spilled: falling, settling, flying to the mage and into the bag
   stepRequests(world, intent, events);  // G: reads this step's events
   stepTower(world, intent, events, asked); // H: brewing, repairs, the store, the furniture
@@ -187,8 +192,10 @@ function stepCrossing(world: World, events: GameEvent[]): boolean {
   if (!exit || !AREAS[exit.to]) return true; // a save edited by hand: he stays where he is
   const from = m.area;
   m.area = exit.to;
+  // the mine is a fresh floor each time he comes onto one (mine.ts): he arrives at its ladder
+  const to = exit.to === MINE ? enterFloor(world, nextFloor(world, exit.id), events, wayIn(exit.id)) : exit.at;
   // somebody may be standing where the road comes in: arrive beside them, not inside them
-  const at = roomNear(areaHere(world), exit.at.x, exit.at.y, m.feet, actorsHere(world), m);
+  const at = roomNear(areaHere(world), to.x, to.y, m.feet, actorsHere(world), m);
   m.x = at.x; m.y = at.y;
   if (exit.dir) m.dir = exit.dir;
   dropFlights(world);

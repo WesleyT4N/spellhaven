@@ -8,6 +8,8 @@
 //   T-over.png  the same tiles with the grass cut away, to lay over another terrain (sand, dirt, cobble, water).
 //   T-fill.png  a strip of plain tiles of T. They all join each other, and one is picked per tile by `spotHash`,
 //               so open ground does not repeat. grass-fill.png is the same for grass.
+// stone has a plain tile and an atlas with grass but no cut-out sheet. cave.png is the mine's walls: cave rock
+// meeting the stone floor, its index counting the corners that are ROCK; rock is drawn nowhere else.
 // shore.png is one more atlas: the sea meeting the beach's sand with no grass between. Its tile index counts the
 // corners that are WATER. shore-waves.png holds the waves that move on it: twelve see-through atlases laid out the
 // same way, one under the other, and `waveLayer` picks the cell for a tile and a moment.
@@ -21,14 +23,15 @@ import { must } from '../must';
 export interface GroundLayer { sheet: string; sx: number; sy: number }
 
 /** How many plain tiles each terrain's fill strip holds (scripts/tiles.py makes them). */
-export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0, sand: 6 };
+export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0, sand: 6, stone: 1, rock: 0 };
 
 /**
  * Which terrain lies on top where two meet in one tile: a later one is laid over an earlier one. Only the lowest
- * terrain in a tile is drawn blended with grass; the others go over it with their grass cut away. Forest floor
- * and planks have no cut-out sheet, which is why they are lowest.
+ * terrain in a tile is drawn blended with grass; the others go over it with their grass cut away. Forest floor,
+ * planks and stone have no cut-out sheet, which is why they are lowest. The mine's cave rock is not here: it only
+ * ever meets stone, and such a tile has its own picture (`caveCell`).
  */
-export const LAYER_ORDER: readonly Terrain[] = ['grass', 'planks', 'forest', 'sand', 'dirt', 'cobble', 'water'];
+export const LAYER_ORDER: readonly Terrain[] = ['grass', 'planks', 'forest', 'stone', 'sand', 'dirt', 'cobble', 'water'];
 /** The terrains with a cut-out sheet. */
 const OVER: readonly Terrain[] = ['sand', 'dirt', 'cobble', 'water'];
 const rank = (t: Terrain): number => LAYER_ORDER.indexOf(t);
@@ -55,6 +58,18 @@ export function shoreCell(a: Area, tx: number, ty: number): number | null {
   return wet;
 }
 
+/**
+ * The mine's walls: a tile whose corners are only stone floor and cave rock, with some rock. Its cell in cave.png
+ * counts the corners that are ROCK (15 is solid rock). Null for every other tile.
+ */
+export function caveCell(a: Area, tx: number, ty: number): number | null {
+  const c = tileCorners(a, tx, ty);
+  if (!c.every(t => t === 'stone' || t === 'rock') || !c.includes('rock')) return null;
+  let rock = 0;
+  c.forEach((k, n) => { if (k === 'rock') rock |= 1 << n; });
+  return rock;
+}
+
 /** How many frames the waves on the shore have (scripts/tiles.py draws them, one atlas under the other), and how fast they play. */
 export const WAVES = { sheet: 'tiles/shore-waves.png', frames: 12, fps: 5 };
 /** The waves' picture for a shore tile `t` steps in (60 steps are a second): a cell to lay over the tile, or null if it is not a shore tile. */
@@ -71,6 +86,9 @@ export function groundLayers(a: Area, tx: number, ty: number): GroundLayer[] {
   // the shore: a tile that is only sand and water has its own picture, with foam along the line
   const wet = shoreCell(a, tx, ty);
   if (wet !== null) return [cell('tiles/shore.png', wet)];
+  // the mine's walls: stone floor and cave rock have their own sheet, with no grass between
+  const rock = caveCell(a, tx, ty);
+  if (rock !== null) return [cell('tiles/cave.png', rock)];
   const present = LAYER_ORDER.filter(t => t !== 'grass' && c.includes(t));
   const out: GroundLayer[] = [];
   present.forEach((t, i) => {

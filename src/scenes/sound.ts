@@ -44,6 +44,7 @@ const CAST_SOUND: Record<Tag, SoundName> = {
 /** What each monster's attack sounds like as it strikes, by its row in data/monsters.ts. */
 const STRIKE_SOUND: Record<string, SoundName> = {
   'bramble-imp': 'imp-lunge', 'capling': 'capling-spit', 'lantern-shade': 'shade-slam', 'shell-crab': 'crab-snap',
+  'rubble-mite': 'mite-lunge', 'drip-slime': 'slime-spit',
 };
 /** What each reaction between a spell and a lasting state sounds like. Longer (the same element again) has none of its own. */
 const REACTION_SOUND: Record<Reaction, SoundName | null> = {
@@ -165,6 +166,12 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'level-up': out.add('level-up'); break;
       case 'skill-learned': case 'shape-learned': out.add('skill-learn'); break;
       case 'brambles-burned': out.add('brambles-burn'); break;
+      // the mine: an earth spell chipping rock and breaking it, the ground giving way over a hidden hole or opening
+      // once a floor is cleared, and coming down the ladder at the mouth or riding the lift (a hole is the iris's own)
+      case 'rock-chipped': out.add('rock-chip'); break;
+      case 'rock-broken': out.add('rock-break'); if (e.hole) out.add('hole-open'); break;
+      case 'floor-cleared': out.add('hole-open'); break;
+      case 'floor-entered': if (e.by === 'mouth') out.add('mine-ladder'); else if (e.by === 'lift') out.add('mine-lift'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');
@@ -194,7 +201,7 @@ const FOOTSTEP_RATES = [1, 0.92, 1.06, 0.96];
 /** What a footstep sounds like on each kind of ground. (He cannot stand on water; it is listed for completeness.) */
 const STEP_SOUND: Record<Terrain, SoundName> = {
   grass: 'footstep', dirt: 'footstep-dirt', cobble: 'footstep-cobble', planks: 'footstep-planks', forest: 'footstep-forest', water: 'footstep',
-  sand: 'footstep-sand',
+  sand: 'footstep-sand', stone: 'footstep-cobble', rock: 'footstep-cobble',
 };
 /** The footstep for the ground under the mage's feet. */
 export const footstepSound = (world: World): SoundName => STEP_SOUND[terrainAtPx(areaHere(world), world.mage.x, world.mage.y)];
@@ -232,7 +239,7 @@ export function ambientSounds(world: World): SoundName[] {
 /** Night in town runs from 8 PM to 6 AM. Placeholder hours until the day loop sets them. */
 const NIGHT_FROM = 20 * 60, NIGHT_UNTIL = 6 * 60;
 /** Areas with a track of their own. Anywhere else plays the town's. */
-const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home' };
+const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', mine: 'mine' };
 
 /** The track for where and when the mage is. */
 export function musicFor(world: World): MusicName {
