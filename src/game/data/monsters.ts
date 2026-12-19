@@ -64,6 +64,12 @@ export const MONSTERS: MonsterRow[] = [
   // cannot be hurt until it opens up to pinch, so the fight is waiting for the wind-up and then hitting back
   { id: 'shell-crab', name: 'Shell Crab', sprite: 'monsters/shell-crab.png', hp: 24, speed: 62, behavior: 'chaser', damage: 7, tag: 'force', weak: 'earth',
     notice: 120, range: 36, radius: 22, windup: 34, strike: 10, recover: 150, poise: 1, shove: 0.8, shell: true, drops: [{ item: 'shell', chance: 0.75 }] },
+  // the upper mine's two (data/mine.ts): a quick biter that comes in a pack, and a slime that spits water from range.
+  // Names and every number are placeholders
+  { id: 'rubble-mite', name: 'Rubble Mite', sprite: 'monsters/rubble-mite.png', hp: 18, speed: 95, behavior: 'chaser', damage: 6, tag: 'earth', weak: 'wind',
+    notice: 140, range: 30, radius: 20, windup: 22, strike: 10, recover: 40, poise: 1, shove: 1, drops: [{ item: 'stone', chance: 0.7 }, { item: 'crystal', chance: 0.08 }] },
+  { id: 'drip-slime', name: 'Drip Slime', sprite: 'monsters/drip-slime.png', hp: 26, speed: 45, behavior: 'spitter', damage: 7, tag: 'water', weak: 'fire',
+    notice: 160, range: 120, radius: 18, windup: 40, strike: 12, recover: 66, poise: 1, shove: 0.9, drops: [{ item: 'salt', chance: 0.5 }, { item: 'ore', chance: 0.15 }] },
 ];
 
 /** A monster whose light a soaking puts out: its row has `dousedTimes` (any other row, the mage's too, is not). */

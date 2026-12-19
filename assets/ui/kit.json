@@ -533,6 +533,14 @@
    "w": 4,
    "h": 6,
    "note": "stretch horizontally inside bar_frame_10; the XP bar"
+  },
+  "icon_stone": {
+   "w": 11,
+   "h": 8
+  },
+  "icon_crystal": {
+   "w": 11,
+   "h": 8
   }
  }
 }

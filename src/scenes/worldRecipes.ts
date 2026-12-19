@@ -122,6 +122,23 @@ const BURST_ROWS = {
     { at: 'hit', n: 14, kind: 'leaf', shape: { box: [14, 4, 12] }, up: [20, 50], spread: 50, grav: 60, drag: 1.4, swirl: [1, 3], size: [2.5, 2], life: [0.9, 1.4], ramp: 'smoke', spin: [5, 10] },
     { at: 'hit', t: 0.2, rate: 14, dur: 0.9, kind: 'puff', shape: { box: [12, 4, 14] }, dir: [1, 0, 0], speed: [3, 6], up: [12, 20], spread: 4, drag: 0.3, size: [5, 14], life: [1.2, 1.8], ramp: 'cloud', rampFrom: 1, a: 0.85 },
   ],
+  /** Grit and a puff of dust where an earth spell chips a rock in the mine. */
+  'rock-chip': [
+    { at: 'hit', n: 9, kind: 'rock', shape: { sphere: 3 }, spread: 70, up: [25, 55], grav: 300, size: [2, 1.5], life: [0.4, 0.7], ramp: 'crust', floor: 'bounce', spin: [6, 12] },
+    { at: 'hit', n: 5, kind: 'puff', shape: { sphere: 4 }, up: [6, 14], drag: 1.6, size: [3, 6], life: [0.4, 0.6], ramp: 'sand', a: 0.7 },
+  ],
+  /** A rock breaking apart: a ring of dust on the ground, stones thrown out and bouncing, and a cloud settling. */
+  'rock-break': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [4, 20], thick: [4, 1], life: [0.35, 0.35], ramp: 'sand', rampFrom: 1, rampTo: 0 },
+    { at: 'hit', n: 16, kind: 'rock', shape: { box: [10, 6, 8] }, off: [0, 0, 6], spread: 80, up: [30, 70], grav: 320, size: [3, 2], life: [0.6, 0.9], ramp: 'crust', floor: 'bounce', spin: [4, 10] },
+    { at: 'hit', n: 10, kind: 'puff', shape: { box: [12, 8, 4] }, up: [8, 18], drag: 1.5, size: [4, 9], life: [0.6, 0.9], ramp: 'sand', a: 0.85 },
+  ],
+  /** The way down opening: dust sucked down into the hole and a dark ring where the floor gave way. */
+  'hole-open': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [22, 6], thick: [3, 1], life: [0.5, 0.5], ramp: 'crust', rampFrom: 1, rampTo: 0 },
+    { at: 'hit', n: 14, kind: 'puff', shape: { ring: [10, 18] }, ground: true, off: [0, 0, 2], radial: [-14, -6], up: [2, 6], drag: 1.2, size: [3, 7], life: [0.5, 0.8], ramp: 'sand', a: 0.8 },
+    { at: 'hit', n: 8, kind: 'grain', shape: { disc: 10 }, off: [0, 0, 6], up: [10, 20], grav: 260, size: [1.5, 1.5], life: [0.3, 0.5], ramp: 'crust', floor: 'bounce' },
+  ],
   /** Leaves shaken out of a tree, or thrown up where its crown lands. */
   'leaf-burst': [
     { at: 'hit', n: 16, kind: 'leaf', shape: { sphere: 12 }, spread: 30, up: [5, 20], grav: 40, drag: 1.6, swirl: [1.5, 3], size: [3, 2.5], life: [0.9, 1.4], ramp: 'leaf', spin: [4, 9] },

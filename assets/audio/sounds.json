@@ -113,5 +113,12 @@
   "footstep-sand": { "file": "audio/sfx/footstep-sand.mp3", "volume": 0.3 },
   "frost-slow": { "file": "audio/sfx/frost-slow.mp3", "volume": 0.4 },
   "level-up": { "file": "audio/sfx/level-up.mp3", "volume": 0.6 },
-  "skill-learn": { "file": "audio/sfx/skill-learn.mp3", "volume": 0.5 }
+  "skill-learn": { "file": "audio/sfx/skill-learn.mp3", "volume": 0.5 },
+  "rock-chip": { "file": "audio/sfx/rock-chip.mp3", "volume": 0.6 },
+  "rock-break": { "file": "audio/sfx/rock-break.mp3", "volume": 0.65 },
+  "hole-open": { "file": "audio/sfx/hole-open.mp3", "volume": 0.55 },
+  "mite-lunge": { "file": "audio/sfx/mite-lunge.mp3", "volume": 0.55 },
+  "slime-spit": { "file": "audio/sfx/slime-spit.mp3", "volume": 0.6 },
+  "mine-ladder": { "file": "audio/sfx/mine-ladder.mp3", "volume": 0.5 },
+  "mine-lift": { "file": "audio/sfx/mine-lift.mp3", "volume": 0.5 }
 }

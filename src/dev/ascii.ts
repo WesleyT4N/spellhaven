@@ -1,6 +1,7 @@
 // The world as text, for looking at the game from a terminal or a test failure. Pure: runs in Node.
 import { alive } from '../game/actors';
 import { exitAt, propAt, terrainAtPx, TILE, type Terrain } from '../game/area';
+import { floorOf, isBroken, MINE } from '../game/areas/mine';
 import { spellPressed } from '../game/runes';
 import type { GameEvent } from '../game/events';
 import { clockText } from '../game/calendar';
@@ -11,12 +12,12 @@ import { requestProgress } from '../game/requests';
 import type { World } from '../game/world';
 import { areaHere, stateHere } from '../game/here';
 
-const GROUND: Record<Terrain, string> = { grass: '.', dirt: ':', cobble: '=', water: '~', forest: '%', planks: '_', sand: '-' };
+const GROUND: Record<Terrain, string> = { grass: '.', dirt: ':', cobble: '=', water: '~', forest: '%', planks: '_', sand: '-', stone: "'", rock: '^' };
 
 /**
  * A map of the mage's area, one character per tile: @ the mage, v a villager, m a monster, o something a request put there, * a shot, # ground a
- * prop blocks, > an exit, g a gathering spot that can be picked and , one growing back, and . : = ~ % _ - for grass,
- * dirt, cobble, water, forest floor, floorboards and sand.
+ * prop blocks, r a rock of the mine still standing, > an exit, g a gathering spot that can be picked and , one growing back, and . : = ~ % _ - for grass,
+ * dirt, cobble, water, forest floor, floorboards and sand, ' for bare stone and ^ for the mine's solid rock.
  */
 export function asciiMap(world: World): string {
   const area = areaHere(world);
@@ -34,6 +35,7 @@ export function asciiMap(world: World): string {
     if (rows[ty]?.[tx] !== undefined) rows[ty][tx] = ch;
   };
   for (const p of area.props) if (p.plant) put(p.x, p.y - 1, ripe(world, area.id, p) ? 'g' : ',');
+  if (area.id === MINE) for (const r of floorOf(world).rocks) if (!isBroken(world, r)) put(r.x, r.y - 1, 'r');
   if (area.id === 'town') for (const p of world.defense.placed) put(p.x, p.y, p.ward === 'trap' ? 't' : p.ward === 'ward' ? 'w' : 'b');
   for (const s of world.spells.shots) put(s.x, s.y, '*');
   for (const a of stateHere(world).actors) if (alive(a)) put(a.x, a.y, a.kind === 'villager' ? 'v' : a.id === 'inn-door' ? 'D' : a.kind === 'obstacle' && a.team === 'town' ? 'B' : a.kind === 'obstacle' ? 'o' : 'm');

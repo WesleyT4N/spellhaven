@@ -3,7 +3,7 @@
 // is never saved. What changes on it during play (who is there, prop states) is an AreaState inside the World.
 //
 // Ground. An area is cols by rows tiles of 32px. Terrain is stored on the tile CORNERS, not on the tiles: a grid
-// of (cols+1) by (rows+1) corner points, each one grass, dirt, cobble, water, forest floor, planks or sand. A tile is
+// of (cols+1) by (rows+1) corner points, each one grass, dirt, cobble, water, forest floor, planks, sand, stone or rock. A tile is
 // then picked by its four corners (corner tiles, also called Wang tiles), which is what gives the wavy borders.
 // Which pictures a tile is drawn with, and the small details scattered over the ground, are worked out in
 // ground.ts. Roads and patches are laid with `stroke`, `blob` and `patch` below, which wobble their edges so
@@ -13,7 +13,11 @@ import { must } from '../must';
 
 export const TILE = 32;
 
-export const TERRAINS = ['grass', 'dirt', 'cobble', 'water', 'forest', 'planks', 'sand'] as const;
+/**
+ * Every kind of ground. Stone is the bare rock floor of the mountain and the mine; rock is the solid cave rock of
+ * the mine's walls, which nothing walks or flies through. New kinds go at the end: a map's corners are indices here.
+ */
+export const TERRAINS = ['grass', 'dirt', 'cobble', 'water', 'forest', 'planks', 'sand', 'stone', 'rock'] as const;
 export type Terrain = typeof TERRAINS[number];
 
 /**
@@ -229,12 +233,13 @@ function solidColumns(props: readonly Prop[]): ReadonlyArray<readonly Prop[] | u
 }
 
 /**
- * Can feet be centred at (x, y)? Blocked by the map edge, water, solid props, and the living actors in
+ * Can feet be centred at (x, y)? Blocked by the map edge, water, the mine's rock, solid props, and the living actors in
  * `others` (pass the actors of the area; `self` is skipped).
  */
 export function canStand(a: Area, x: number, y: number, feet: Feet, others: readonly Actor[] = [], self?: Actor): boolean {
   if (x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) return false;
-  if (terrainAtPx(a, x, y) === 'water') return false;
+  const ground = terrainAtPx(a, x, y);
+  if (ground === 'water' || ground === 'rock') return false;
   const columns = solidColumns(a.props), last = Math.floor((x + feet.halfW) / COLUMN);
   for (let c = Math.floor((x - feet.halfW) / COLUMN); c <= last; c++) {
     for (const p of columns[c] ?? NONE) {
@@ -289,8 +294,8 @@ export function shotPropAt(a: Area, x: number, y: number): Prop | null {
 /** Is (x, y) off the map? */
 export const offMap = (a: Area, x: number, y: number): boolean => x < 0 || y < 0 || x > areaW(a) || y > areaH(a);
 
-/** Does a spell flying through the air stop at (x, y)? A prop's hit box and the map edge stop it; water does not. */
-export const blocksShot = (a: Area, x: number, y: number): boolean => offMap(a, x, y) || shotPropAt(a, x, y) !== null;
+/** Does a spell flying through the air stop at (x, y)? A prop's hit box, the mine's solid rock and the map edge stop it; water does not. */
+export const blocksShot = (a: Area, x: number, y: number): boolean => offMap(a, x, y) || terrainAtPx(a, x, y) === 'rock' || shotPropAt(a, x, y) !== null;
 
 /** The living actor whose hurt box (a monster's body, anyone else's feet) is within `pad` pixels of (x, y), if any (`skip` is never returned). */
 export function actorAt(actors: readonly Actor[], x: number, y: number, pad: number, skip?: string): Actor | null {
