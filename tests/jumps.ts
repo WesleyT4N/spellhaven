@@ -9,7 +9,7 @@ import { runeKnown } from '../src/game/runes';
 import { RUNES } from '../src/game/data/runes';
 import { IDLE } from '../src/game/intent';
 import { loadSave, saveText } from '../src/game/save';
-import { DAY_START, EVENING_START, isDefenseDay } from '../src/game/time';
+import { DAY_START, EVENING_START, isDefenseDay } from '../src/game/calendar';
 import { stepWorld } from '../src/game/world';
 import { must } from '../src/must';
 

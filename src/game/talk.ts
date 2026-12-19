@@ -1,0 +1,71 @@
+// What villagers say. Stream C (villagers and talk) owns this file: the line a villager says when the interact key
+// reaches them, and the remark they make when a spell leaves them Wet or Muddy. Either can add friendship.
+//
+// It lives apart from villagers.ts because a line can come from the story or from a request, and both of those
+// read the villagers (hearts, who is alive): kept in villagers.ts, talking would close a loop with each of them.
+import { alive } from './actors';
+import { isSoaked, villagerRow } from './data/villagers';
+import { eventsOf, type GameEvent } from './events';
+import { requestTalk } from './requests';
+import { withTown } from './script';
+import { storyTalk, townName } from './story';
+import { addFriendship, CHAT_POINTS, facingToward, injured, isEvening, villagerActor } from './villagers';
+import type { World } from './world';
+import { must } from '../must';
+
+// --- remarks -------------------------------------------------------------------------------------------------
+
+/**
+ * Called by stepWorld right before stepVillagers. A spell left a villager Wet or Muddy this step (a 'state-changed' from stepStates' landing, not a wearing off):
+ * they say their line for it over their head ('villager-remark'), and a state they like adds a little friendship,
+ * once a day. Being made Wet again while Wet says nothing.
+ */
+export function stepRemarks(world: World, events: GameEvent[]): void {
+  for (const e of eventsOf(events, 'state-changed')) {
+    if (e.why === 'wore-off' || !isSoaked(e.to)) continue;
+    const row = villagerRow(e.actor), rec = world.villagers.byId[e.actor];
+    if (!row || !rec || rec.dead) continue;
+    const feels = row.feels[e.to] ?? 'remarks';
+    events.push({ type: 'villager-remark', villager: row.id, line: withTown(e.to === 'wet' ? row.talk.wet : row.talk.muddy, townName(world)), state: e.to, feels, x: e.x, y: e.y });
+    if (feels === 'likes' && rec.likedDay !== world.time.day) {
+      rec.likedDay = world.time.day;
+      addFriendship(world, events, row.id, CHAT_POINTS);
+    }
+  }
+}
+
+// --- talking -------------------------------------------------------------------------------------------------
+
+/**
+ * Called by stepWorld right after stepInteract. If the interact key reached a villager, they turn to the mage and
+ * say a line ('talk'), and the first talk of each day adds a little friendship.
+ */
+export function stepTalk(world: World, events: GameEvent[]): void {
+  for (const e of eventsOf(events, 'interact')) {
+    if (e.target.kind !== 'actor') continue;
+    const row = villagerRow(e.target.id), rec = world.villagers.byId[e.target.id];
+    const a = row && villagerActor(world, row);
+    if (!row || !rec || rec.dead || !a || !alive(a)) continue;
+    a.dir = facingToward(world.mage.x - a.x, world.mage.y - a.y) ?? a.dir;
+    let line: string;
+    // K: the story comes first, when it has something for them to say (story.ts)
+    const told = storyTalk(world, events, row.id);
+    // once they have met, a request comes before small talk: handing in, thanks, asking, a reminder (requests.ts)
+    const asked = !told && !injured(a) && rec.met ? requestTalk(world, events, row.id) : null;
+    if (told) line = must(told[0], 'a story line');
+    else if (injured(a)) line = row.talk.hurt;
+    else if (!rec.met) line = row.talk.hello;
+    else if (asked) line = asked.line;
+    else if (isEvening(world)) line = row.talk.evening;
+    else line = must(row.talk.day[rec.talks++ % row.talk.day.length], `a day line of ${row.id}`);
+    rec.met = true;
+    // any line of the script may name the town
+    line = withTown(line, townName(world));
+    events.push(asked ? { type: 'talk', villager: row.id, line, request: asked.request, about: asked.about }
+      : told && told.length > 1 ? { type: 'talk', villager: row.id, line, more: told.slice(1) } : { type: 'talk', villager: row.id, line });
+    if (rec.talkedDay !== world.time.day) {
+      rec.talkedDay = world.time.day;
+      addFriendship(world, events, row.id, CHAT_POINTS);
+    }
+  }
+}

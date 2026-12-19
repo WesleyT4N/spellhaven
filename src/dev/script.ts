@@ -56,7 +56,7 @@ import { isShapeId, SHAPE_IDS, spellRow } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { dropFlights } from '../game/flights';
 import { IDLE, type Intent } from '../game/intent';
-import { DAY_END, DAY_START } from '../game/time';
+import { DAY_END, DAY_START } from '../game/calendar';
 import { addItem, HOME } from '../game/bag';
 import { dropsIn } from '../game/drops';
 import { itemRow } from '../game/data/items';

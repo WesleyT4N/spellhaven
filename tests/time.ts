@@ -11,10 +11,8 @@ import { eventsOf } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { grant } from '../src/game/progress';
 import { loadSave, saveText } from '../src/game/save';
-import {
-  clockText, closesWeek, DAY_END, DAY_SECONDS, DAY_START, dayOfWeek, daysToDefense, isDefenseDay, LATE_WAKE, nearBed, phaseOf,
-  nightNumber, STEPS_PER_MINUTE, weekOf,
-} from '../src/game/time';
+import { clockText, closesWeek, DAY_END, DAY_START, dayOfWeek, daysToDefense, isDefenseDay, LATE_WAKE, phaseOf, nightNumber, weekOf } from '../src/game/calendar';
+import { DAY_SECONDS, nearBed, STEPS_PER_MINUTE } from '../src/game/time';
 import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { stateIn } from '../src/game/here';
 import { skyColour } from '../src/scenes/day';

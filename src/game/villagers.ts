@@ -1,5 +1,5 @@
-// Villagers. Stream C (villagers and talk) owns this file: where each villager is through the day, talking to
-// them, friendship, and what being hurt or killed does to them.
+// Villagers. Stream C (villagers and talk) owns this file: where each villager is through the day, friendship,
+// and what being hurt or killed does to them. What they say, talked to or soaked by a spell, is in talk.ts.
 //
 // A villager is an actor in its area's list (so spells, collision and drawing treat it like any other actor)
 // plus a record here in world.villagers, keyed by the same id, for what only villagers have.
@@ -7,12 +7,10 @@ import { alive, dirOf, mend, newActor, setState, type Actor, type Dir } from './
 import { canStand } from './area';
 import { areaOf } from './areas';
 import { STEP_HZ } from './clock';
-import { isSoaked, VILLAGERS, villagerRow, type VillagerRow } from './data/villagers';
-import { eventsOf, type GameEvent } from './events';
-import { sheltering } from './defense';
-import { requestTalk } from './requests';
-import { withTown } from './script';
-import { leading, storyTalk, townName } from './story';
+import { PATHS } from './data/story';
+import { VILLAGERS, type VillagerRow } from './data/villagers';
+import type { GameEvent } from './events';
+import { sheltering } from './defense/state';
 import type { World } from './world';
 import { stateIn } from './here';
 import { speedShare } from './states';
@@ -82,6 +80,8 @@ export const isEvening = (world: World): boolean => world.time.minutes >= EVENIN
 
 /** The villager's actor, wherever it is. Undefined once they are dead and gone. */
 export const villagerActor = (world: World, row: VillagerRow): Actor | undefined => stateIn(world, row.area).actors.find(a => a.id === row.id);
+/** Is the story walking this villager about (story.ts)? Their own routine leaves them alone meanwhile. */
+export const leading = (world: World, villager: string): boolean => { const l = world.story.lead; return l !== null && PATHS[l.path]?.villager === villager; };
 
 // --- friendship ----------------------------------------------------------------------------------------------
 
@@ -100,7 +100,7 @@ export function addFriendship(world: World, events: GameEvent[], id: string, poi
 // --- the step ------------------------------------------------------------------------------------------------
 
 /** The nearest of the 8 facings to a direction. */
-function dirToward(dx: number, dy: number): Dir | null {
+export function facingToward(dx: number, dy: number): Dir | null {
   if (!dx && !dy) return null;
   const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
   return dirOf(Math.round(Math.cos(a)), Math.round(Math.sin(a)));
@@ -118,7 +118,6 @@ const inTheWay = (world: World, row: VillagerRow): Actor[] => [
  * is in another area, or a night has passed) is simply put where they should be.
  */
 export function stepVillagers(world: World, events: GameEvent[]): void {
-  remark(world, events);
   const vs = world.villagers;
   const morning = world.time.day !== vs.day;
   vs.day = world.time.day;
@@ -170,67 +169,10 @@ function walk(world: World, row: VillagerRow, rec: VillagerState, a: Actor, goal
   const arrive = d <= reach;
   const nx = arrive ? p.x : a.x + (dx / d) * reach, ny = arrive ? p.y : a.y + (dy / d) * reach;
   if (!canStand(areaOf(row.area), nx, ny, a.feet, inTheWay(world, row), a)) { setState(a, 'idle'); return; }
-  a.dir = dirToward(dx, dy) ?? a.dir;
+  a.dir = facingToward(dx, dy) ?? a.dir;
   a.x = nx; a.y = ny;
   setState(a, 'walk');
   if (!arrive) return;
   rec.from = rec.to;
   if (rec.from === goal) { a.dir = 'south'; setState(a, 'idle'); }
-}
-
-// --- remarks -------------------------------------------------------------------------------------------------
-
-/**
- * A spell left a villager Wet or Muddy this step (a 'state-changed' from stepStates' landing, not a wearing off):
- * they say their line for it over their head ('villager-remark'), and a state they like adds a little friendship,
- * once a day. Being made Wet again while Wet says nothing.
- */
-function remark(world: World, events: GameEvent[]): void {
-  for (const e of eventsOf(events, 'state-changed')) {
-    if (e.why === 'wore-off' || !isSoaked(e.to)) continue;
-    const row = villagerRow(e.actor), rec = world.villagers.byId[e.actor];
-    if (!row || !rec || rec.dead) continue;
-    const feels = row.feels[e.to] ?? 'remarks';
-    events.push({ type: 'villager-remark', villager: row.id, line: withTown(e.to === 'wet' ? row.talk.wet : row.talk.muddy, townName(world)), state: e.to, feels, x: e.x, y: e.y });
-    if (feels === 'likes' && rec.likedDay !== world.time.day) {
-      rec.likedDay = world.time.day;
-      addFriendship(world, events, row.id, CHAT_POINTS);
-    }
-  }
-}
-
-// --- talking -------------------------------------------------------------------------------------------------
-
-/**
- * Called by stepWorld right after stepInteract. If the interact key reached a villager, they turn to the mage and
- * say a line ('talk'), and the first talk of each day adds a little friendship.
- */
-export function stepTalk(world: World, events: GameEvent[]): void {
-  for (const e of eventsOf(events, 'interact')) {
-    if (e.target.kind !== 'actor') continue;
-    const row = villagerRow(e.target.id), rec = world.villagers.byId[e.target.id];
-    const a = row && villagerActor(world, row);
-    if (!row || !rec || rec.dead || !a || !alive(a)) continue;
-    a.dir = dirToward(world.mage.x - a.x, world.mage.y - a.y) ?? a.dir;
-    let line: string;
-    // K: the story comes first, when it has something for them to say (story.ts)
-    const told = storyTalk(world, events, row.id);
-    // once they have met, a request comes before small talk: handing in, thanks, asking, a reminder (requests.ts)
-    const asked = !told && !injured(a) && rec.met ? requestTalk(world, events, row.id) : null;
-    if (told) line = must(told[0], 'a story line');
-    else if (injured(a)) line = row.talk.hurt;
-    else if (!rec.met) line = row.talk.hello;
-    else if (asked) line = asked.line;
-    else if (isEvening(world)) line = row.talk.evening;
-    else line = must(row.talk.day[rec.talks++ % row.talk.day.length], `a day line of ${row.id}`);
-    rec.met = true;
-    // any line of the script may name the town
-    line = withTown(line, townName(world));
-    events.push(asked ? { type: 'talk', villager: row.id, line, request: asked.request, about: asked.about }
-      : told && told.length > 1 ? { type: 'talk', villager: row.id, line, more: told.slice(1) } : { type: 'talk', villager: row.id, line });
-    if (rec.talkedDay !== world.time.day) {
-      rec.talkedDay = world.time.day;
-      addFriendship(world, events, row.id, CHAT_POINTS);
-    }
-  }
 }

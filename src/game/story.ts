@@ -71,8 +71,6 @@ const pointOf = (path: { points: Array<{ x: number; y: number }> }, i: number): 
 export const townName = (world: World): string => world.story.town;
 /** Is the arrival still going on? */
 export const inIntro = (world: World): boolean => world.story.guided && INTRO.some(b => b.id === world.story.beat);
-/** Is the story walking this villager about? Their own routine (villagers.ts) leaves them alone meanwhile. */
-export const leading = (world: World, villager: string): boolean => { const l = world.story.lead; return l !== null && PATHS[l.path]?.villager === villager; };
 
 /** A name as the town can carry it: letters, spaces, apostrophes and hyphens, a capital first, NAME_MIN to NAME_MAX long. Null if nothing usable is left. */
 export function cleanName(raw: string): string | null {
@@ -261,7 +259,7 @@ export function stepStory(world: World, intent: Intent, events: GameEvent[]): vo
 export const RING_LESSON_HEARTS = 1;
 
 /**
- * Called by stepTalk (villagers.ts) before a villager picks a line of their own: what the story has them say to
+ * Called by stepTalk (talk.ts) before a villager picks a line of their own: what the story has them say to
  * the mage now, as pages, or null. Saying it is what moves the story on.
  */
 export function storyTalk(world: World, events: GameEvent[], villager: string): string[] | null {

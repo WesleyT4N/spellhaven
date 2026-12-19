@@ -15,7 +15,8 @@ import { areaOf } from '../src/game/areas';
 import { spellFor } from '../src/game/data/spells';
 import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { IDLE } from '../src/game/intent';
-import { CHAT_POINTS, stepVillagers } from '../src/game/villagers';
+import { stepRemarks } from '../src/game/talk';
+import { CHAT_POINTS } from '../src/game/villagers';
 import { villagerRow } from '../src/game/data/villagers';
 import { must } from '../src/must';
 import { obj, parseObj } from './helpers/json';
@@ -227,7 +228,7 @@ assert.equal(spat(true, STATE_STEPS.muddy - 2), 0, 'a muddy one never winds up')
 assert.ok(spat(true, STATE_STEPS.muddy + 120) > 0, 'and spits again once the mud wears off');
 
 // ---- villagers: his water and earth leave them Wet or Muddy (never fire: no friendly fire), and they remark on it
-const remarked = (v: World, events: GameEvent[]) => { stepVillagers(v, events); return eventsOf(events, 'villager-remark').map(e => `${e.villager}:${e.state}:${e.feels}`); };
+const remarked = (v: World, events: GameEvent[]) => { stepRemarks(v, events); return eventsOf(events, 'villager-remark').map(e => `${e.villager}:${e.state}:${e.feels}`); };
 w = town('');
 const fondness = (id: string): number => must(w.villagers.byId[id], id).friendship;
 const maren = fondness('maren'), hpOf = (id: string): number => monster(w, id).hp, marenHp = hpOf('maren');

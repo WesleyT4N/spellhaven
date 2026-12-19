@@ -35,7 +35,8 @@ import { newStates, stepStates, type StatesState } from './states';
 import { newTime, stepTime, type TimeState } from './time';
 import { stepTide } from './tide';
 import { newTower, stepTower, type TowerState } from './tower';
-import { newVillagers, placeVillagers, stepTalk, stepVillagers, type VillagersState } from './villagers';
+import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
+import { stepRemarks, stepTalk } from './talk';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
 export const WORLD_VERSION = 19;
@@ -128,7 +129,8 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepTide(world, events);              //    the beach's tide: Earth walls setting as banks, the water moving anyone it reaches, the turn at high water
   stepHotbar(world, intent, events);    //    the hotbar: which item is in hand, eating what is held
   stepDefense(world, intent, events);   // I: placing defenses, traps and wards firing, the night's waves (before the monsters, so their hits are read this step)
-  stepVillagers(world, events);         // C
+  stepRemarks(world, events);           // C: a villager a spell soaked says so
+  stepVillagers(world, events);         //    their walks through the day
   stepMonsters(world, events);          // E
   stepInteract(world, intent, events);  //    what the interact key reached
   pickUpDefense(world, intent, events); // I: or, with nothing else in reach, a defense beside him is picked up

@@ -108,11 +108,14 @@ export function saveSettings(): void { writeText(SLOT, JSON.stringify({ v: VERSI
 /** Forget what is in memory and read storage again (tests). */
 export function reloadSettings(): Settings { current = null; return settings(); }
 
-export const keysFor = (id: ActionId): readonly string[] => settings().keys[id] ?? [];
-/** The action a key belongs to, or null. */
+/** The keys of an action with none. */
+const NO_KEYS: readonly string[] = Object.freeze([]);
+export const keysFor = (id: ActionId): readonly string[] => settings().keys[id] ?? NO_KEYS;
+/** The action a key belongs to, or null. The HUD asks this for every hotbar slot every frame, so it makes nothing. */
 export function actionOf(code: string): ActionId | null {
   const keys = settings().keys;
-  return ACTIONS.find(a => (keys[a.id] ?? []).includes(code))?.id ?? null;
+  for (let i = 0; i < ACTIONS.length; i++) { const id = ACTIONS[i]?.id; if (id !== undefined && keys[id]?.includes(code)) return id; }
+  return null;
 }
 
 /** The number row: key n takes hotbar slot n in hand. They are not in the options menu; a digit the player gives to an action stops taking its slot. */

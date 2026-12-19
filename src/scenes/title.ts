@@ -6,7 +6,7 @@
 import { assetImage } from '../engine/assets';
 import { cell, sprite, H, view, type Ctx } from '../engine/gfx';
 import { areaH, areaW } from '../game/area';
-import { clockText } from '../game/time';
+import { clockText } from '../game/calendar';
 import { newWorld, type World } from '../game/world';
 import { areaHere } from '../game/here';
 import { devSeam } from './devSeam';

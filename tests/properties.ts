@@ -52,13 +52,14 @@ import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from
 import { DISCOVERY_XP, FIZZLE_MANA, runeKnown, runeSlots } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
 import { loadSave, saveText } from '../src/game/save';
-import { DAY_END, DAY_START, HOME_AREA, isDefenseDay, LATE_WAKE, nearBed, NIGHT_STEPS_PER_MINUTE, STEPS_PER_MINUTE } from '../src/game/time';
+import { DAY_END, DAY_START, isDefenseDay, LATE_WAKE } from '../src/game/calendar';
+import { HOME_AREA, nearBed, NIGHT_STEPS_PER_MINUTE, STEPS_PER_MINUTE } from '../src/game/time';
 import { DEFENSE, feetOf, DEFENSES_UNLOCK, distToInn, innHealth, nightAhead, nightOn, placeRefusal, wayToInn } from '../src/game/defense';
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { GATES } from '../src/game/data/waves';
-import { addFriendship, HEART_POINTS, hearts, injured, isEvening, MAX_HEARTS, VILLAGER_SPEED } from '../src/game/villagers';
+import { addFriendship, HEART_POINTS, hearts, injured, isEvening, leading as storyLeading, MAX_HEARTS, VILLAGER_SPEED } from '../src/game/villagers';
 import { beatRow, DEFAULT_TOWN } from '../src/game/data/story';
-import { cleanName, inIntro, leading as storyLeading, objective, wayTo } from '../src/game/story';
+import { cleanName, inIntro, objective, wayTo } from '../src/game/story';
 import { CROSS_STEPS, newGame, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { actorsHere, areaHere, stateHere, stateIn } from '../src/game/here';
 import { REACH, REACH_RADIUS } from '../src/game/reach';

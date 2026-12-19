@@ -3,7 +3,7 @@ import { alive } from '../game/actors';
 import { exitAt, propAt, terrainAtPx, TILE, type Terrain } from '../game/area';
 import { spellPressed } from '../game/runes';
 import type { GameEvent } from '../game/events';
-import { clockText } from '../game/time';
+import { clockText } from '../game/calendar';
 import { brewLeft } from '../game/alchemy';
 import { ripe } from '../game/gather';
 import { REQUESTS } from '../game/data/requests';

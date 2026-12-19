@@ -17,7 +17,9 @@
 // The parts live in defense/: state.ts (numbers, saved state, readers), placing.ts (making, placing, lifting, a
 // barrier rising), field.ts (the flow field and marchOn), moat.ts (earth on a frost ward's ground making mud) and
 // night.ts (the bell, the waves, winning and losing).
-// This file is the step that ties them together, and everything outside imports from here.
+// This file is the step that ties them together. The scenes and dev tools import from here; inside the rules only
+// world.ts does, and other systems import the part they read (mostly state.ts), since this file reaches the
+// villagers, the monsters and the clock through night.ts and an import back would close a loop.
 import { alive } from './actors';
 import { heldItem } from './bag';
 import { itemRow } from './data/items';
@@ -31,7 +33,7 @@ import type { World } from './world';
 import { beginNight, stepNight, stepShelter } from './defense/night';
 import { lift, make, place } from './defense/placing';
 import { DEFENSE, DEFENSES_UNLOCK, nightAhead, TOWN, townActors, type Omen } from './defense/state';
-import { nightNumber } from './time';
+import { nightNumber } from './calendar';
 import { mudOf, stepMoats } from './defense/moat';
 
 export { crosses, distToInn, marchOn, wayToInn } from './defense/field';
