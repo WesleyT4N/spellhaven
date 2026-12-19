@@ -4,7 +4,7 @@
 //
 //   walk <dir> <steps>   hold a direction (n, ne, e, se, s, sw, w, nw, or north, up, left ...)
 //   wait <steps>         let time pass
-//   cast                 press cast
+//   cast [shape]         press cast; with a shape, press it and cast in the same step, as a flick of the touch cast button does
 //   dodge                press dodge (the dodge step)
 //   lock                 press aim lock (locks onto a foe, or lets go)
 //   rune <n>             press rune key n (1 to 4)
@@ -97,6 +97,7 @@ export function parseScript(text: string): Op[] {
       const v = vecOf(dir(a, line));
       ops.push({ kind: 'steps', n: num(b, line), intent: { ...IDLE, x: Math.sign(v.x), y: Math.sign(v.y) } });
     } else if (cmd === 'wait') ops.push({ kind: 'steps', n: num(a, line), intent: { ...IDLE } });
+    else if (cmd === 'cast' && a !== undefined) { if (!isShapeId(a)) throw new Error(`"${line}": expected a shape (${SHAPE_IDS.join(', ')})`); press({ cast: true, shape: a }); }
     else if (cmd === 'cast') press({ cast: true });
     else if (cmd === 'dodge') press({ dodge: true });
     else if (cmd === 'lock') press({ lock: true });

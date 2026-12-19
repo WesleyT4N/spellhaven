@@ -27,7 +27,7 @@ import { areaHere, stateHere } from '../game/here';
 import { touchActive } from '../engine/input';
 import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
-import { clearShown, mainButtonUse } from './touch';
+import { clearShown, fanShown, mainButtonUse } from './touch';
 import { drawClock, drawClockText } from './day';
 import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, barrierHd, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
@@ -183,7 +183,10 @@ export class PlayScene implements Scene {
   constructor(world: World = newGame((Date.now() & 0x7fffffff) || 1), private opts: { keep?: boolean } = {}) { this.world = world; }
   private save(): void { if (this.opts.keep !== false) saveGame(this.world); }
 
-  update(): void { this.step(readControls({ use: touchActive() && mainButtonUse(this.world) !== null, clear: clearShown(this.world) })); }
+  update(): void {
+    const w = this.world, touch = touchActive();
+    this.step(readControls({ use: touch && mainButtonUse(w) !== null, clear: clearShown(w), fan: touch && fanShown(w) ? w.spells.shapes : null }));
+  }
 
   /** One step with the given controls. Returns the World's events (none while an overlay is open). */
   step(controls: Controls): GameEvent[] {

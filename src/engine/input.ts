@@ -4,7 +4,9 @@
 // Touch: a drag that starts on the left half of the screen is the walk stick. Every tap or click is remembered
 // as a point for one step, for buttons and menus. Several fingers work at once. The first finger or mouse button
 // to go down is also followed until it lifts, so a menu can let something be dragged. Every other finger is
-// followed too, and one that slides FLICK_DIST from where it went down is a flick, reported once.
+// followed too: where it went down, how far it has slid, and when it lifts, how far it slid in all (a flick).
+// Taps and lifts carry the pointer's id, so a finger can be told apart from the moment it goes down to the
+// moment it lifts.
 import { view } from './gfx';
 
 const held = new Set<string>();
@@ -14,21 +16,19 @@ const pressed = new Set<string>();
 export const stick: { id: number; x0: number; y0: number; x: number; y: number } = { id: -1, x0: 0, y0: 0, x: 0, y: 0 };
 let touchSeen = false;
 
-/** A tap or click: where it landed, in game pixels. */
-export interface Tap { x: number; y: number; touch: boolean }
+/** A tap or click: where it landed, in game pixels, and the pointer's id. */
+export interface Tap { x: number; y: number; touch: boolean; id: number }
 let tapList: Tap[] = [];
 /** The pointer being followed while it is down (the first finger, or the mouse button), in game pixels. */
 const drag = { id: -1, x: 0, y: 0 };
 /** Where followed pointers were let go since the last step. */
 let dropList: Array<{ x: number; y: number }> = [];
-/** A flick: a finger that went down at (x0, y0) and slid (dx, dy) from there, in game pixels. */
-export interface Flick { x0: number; y0: number; dx: number; dy: number }
-/** How far a finger must slide from where it went down, in game pixels, to be a flick. */
-export const FLICK_DIST = 16;
+/** A finger let go: its pointer id, where it went down (x0, y0) and how far it had slid from there (dx, dy), in game pixels. */
+export interface Lift { id: number; x0: number; y0: number; dx: number; dy: number }
 /** Fingers down that are not the walk stick: where each went down and where it is, in game pixels. */
-const fingers = new Map<number, { x0: number; y0: number; x: number; y: number; flicked: boolean }>();
-/** Flicks since the last step. */
-let flickList: Flick[] = [];
+const fingers = new Map<number, { x0: number; y0: number; x: number; y: number }>();
+/** Fingers let go since the last step. */
+let liftList: Lift[] = [];
 /** Notches the mouse wheel turned since the last step: more than 0 is down (toward the player). */
 let wheel = 0;
 /** True once the player has touched the screen: the HUD then shows the touch controls. */
@@ -51,7 +51,7 @@ export function initInput(canvas: HTMLCanvasElement): void {
     const x = e.clientX - r.left, y = e.clientY - r.top;
     const touch = e.pointerType === 'touch';
     const at = { x: x * view.w / r.width, y: y * view.h / r.height };
-    tapList.push({ ...at, touch });
+    tapList.push({ ...at, touch, id: e.pointerId });
     if (drag.id < 0) {
       Object.assign(drag, { id: e.pointerId, ...at });
       // keep hearing from it if it leaves the canvas, so what is dragged is always let go
@@ -61,7 +61,7 @@ export function initInput(canvas: HTMLCanvasElement): void {
     if (!touch) return;
     touchSeen = true;
     if (x < r.width / 2 && stick.id < 0) Object.assign(stick, { id: e.pointerId, x0: x, y0: y, x, y });
-    else fingers.set(e.pointerId, { x0: at.x, y0: at.y, ...at, flicked: false });
+    else fingers.set(e.pointerId, { x0: at.x, y0: at.y, ...at });
     e.preventDefault();
   });
   // the wheel over the game steps through things (the hotbar) and does not scroll the page
@@ -72,16 +72,14 @@ export function initInput(canvas: HTMLCanvasElement): void {
     const r = canvas.getBoundingClientRect();
     if (e.pointerId === drag.id) { drag.x = (e.clientX - r.left) * view.w / r.width; drag.y = (e.clientY - r.top) * view.h / r.height; }
     const f = fingers.get(e.pointerId);
-    if (f) {
-      f.x = (e.clientX - r.left) * view.w / r.width; f.y = (e.clientY - r.top) * view.h / r.height;
-      const dx = f.x - f.x0, dy = f.y - f.y0;
-      if (!f.flicked && Math.hypot(dx, dy) >= FLICK_DIST) { f.flicked = true; flickList.push({ x0: f.x0, y0: f.y0, dx, dy }); }
-    }
+    if (f) { f.x = (e.clientX - r.left) * view.w / r.width; f.y = (e.clientY - r.top) * view.h / r.height; }
     if (e.pointerId !== stick.id) return;
     stick.x = e.clientX - r.left; stick.y = e.clientY - r.top;
   });
   const up = (e: PointerEvent): void => {
     if (e.pointerId === stick.id) stick.id = -1;
+    const f = fingers.get(e.pointerId);
+    if (f) liftList.push({ id: e.pointerId, x0: f.x0, y0: f.y0, dx: f.x - f.x0, dy: f.y - f.y0 });
     fingers.delete(e.pointerId);
     if (e.pointerId !== drag.id) return;
     const r = canvas.getBoundingClientRect();
@@ -105,11 +103,11 @@ export const pressedKeys = (): string[] => [...pressed];
 export const wheelTurn = (): 1 | -1 | 0 => (wheel > 0 ? 1 : wheel < 0 ? -1 : 0);
 /** Every tap and click since the last step, oldest first. */
 export const taps = (): readonly Tap[] => tapList;
-/** The flicks since the last step. */
-export const flicks = (): readonly Flick[] => flickList;
-/** Where each finger that is down and has not flicked went down (not the walk stick's), and how far it has slid since (dx, dy), in game pixels. */
-export const fingersDown = (): Array<{ x: number; y: number; dx: number; dy: number }> =>
-  [...fingers.values()].filter(f => !f.flicked).map(f => ({ x: f.x0, y: f.y0, dx: f.x - f.x0, dy: f.y - f.y0 }));
+/** The fingers (not the walk stick) let go since the last step, and how far each slid. */
+export const lifts = (): readonly Lift[] => liftList;
+/** Each finger that is down (not the walk stick): its pointer id, where it went down, and how far it has slid since (dx, dy), in game pixels. */
+export const fingersDown = (): Array<{ id: number; x: number; y: number; dx: number; dy: number }> =>
+  [...fingers.entries()].map(([id, f]) => ({ id, x: f.x0, y: f.y0, dx: f.x - f.x0, dy: f.y - f.y0 }));
 /** Where the screen was first tapped or clicked this step, in game pixels, or null. */
 export const tapped = (): { x: number; y: number } | null => tapList[0] ?? null;
 
@@ -145,7 +143,7 @@ export function endStep(): void {
   pressed.clear();
   tapList = [];
   dropList = [];
-  flickList = [];
+  liftList = [];
   wheel = 0;
 }
 
@@ -157,6 +155,6 @@ export function releaseAll(): void {
   fingers.clear();
   tapList = [];
   dropList = [];
-  flickList = [];
+  liftList = [];
   wheel = 0;
 }
