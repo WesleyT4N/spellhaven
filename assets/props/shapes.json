@@ -90,5 +90,15 @@
  "props/upgrade-pot": { "shape": "card" },
  "props/upgrade-still": { "shape": "card" },
  "props/upgrade-crystal": { "shape": "card" },
- "props/upgrade-rack": { "shape": "card" }
+ "props/upgrade-rack": { "shape": "card" },
+ "props/mine-stone": { "shape": "card" },
+ "props/mine-stone-cracked": { "shape": "card" },
+ "props/mine-ore": { "shape": "card" },
+ "props/mine-ore-cracked": { "shape": "card" },
+ "props/mine-crystal": { "shape": "card" },
+ "props/mine-crystal-cracked": { "shape": "card" },
+ "props/mine-ladder": { "shape": "card" },
+ "props/mine-lift": { "shape": "card" },
+ "props/mine-mouth": { "shape": "card" },
+ "props/mine-hole": { "shape": "flat" }
 }

@@ -18,6 +18,8 @@ import type { BurstName, SteadyName } from './worldRecipes';
 
 /** How far above his feet the mage's mouth and the top of his hat are. */
 const MOUTH_H = 24, HEAD_H = 40;
+/** How far above a mine rock's foot a chip lands. */
+const ROCK_H = 8;
 
 /** The burst for each reaction between a spell and a lasting state. Longer (the same element again) shows only the spell's own hit. */
 const REACTION_BURST: Record<Reaction, BurstName | null> = {
@@ -55,6 +57,13 @@ export function fxFromEvents(parts: ParticleFx, events: readonly GameEvent[]): v
       if (e.reason !== 'empty') parts.burst('fizzle-puff', e.x, e.y, STAFF_H);
     } else if (e.type === 'brambles-burned') {
       parts.burst('brambles-burn', e.x, e.y);
+    } else if (e.type === 'rock-chipped') {
+      parts.burst('rock-chip', e.x, e.y, ROCK_H);
+    } else if (e.type === 'rock-broken') {
+      parts.burst('rock-break', e.x, e.y);
+      if (e.hole) parts.burst('hole-open', e.x, e.y);
+    } else if (e.type === 'floor-cleared') {
+      parts.burst('hole-open', e.x, e.y);
     } else if (e.type === 'reaction') {
       const name = REACTION_BURST[e.reaction];
       if (name) parts.burst(name, e.x, e.y);

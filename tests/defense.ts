@@ -8,6 +8,7 @@ import { DOORS, town } from '../src/game/areas/town';
 import { countItem, heldItem } from '../src/game/bag';
 import { itemRow } from '../src/game/data/items';
 import { MONSTERS } from '../src/game/data/monsters';
+import { AREAS } from '../src/game/areas';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { FIRST_NIGHT, GATES, waveCount, WAVES, wavesOf } from '../src/game/data/waves';
@@ -76,8 +77,9 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
       assert.ok(DEFENSE.start + row.at < DEFENSE.end - 30, 'every group arrives with time left to fight it');
     }
     assert.deepEqual([...new Set(rows.map(r => r.wave))], Array.from({ length: waveCount(day) }, (_, i) => i + 1));
-    // every monster of the forest comes on each night; the beach's Shell Crab keeps to the beach
-    for (const m of MONSTERS) assert.equal(rows.some(r => r.monster === m.id), !m.shell, `${m.name} on the night of day ${day}`);
+    // every monster of the forest comes on each night; the beach's Shell Crab keeps to the beach, and the mine's to the mine
+    const mineOnly = (id: string): boolean => !Object.values(AREAS).some(a => a.spawns.some(s => s.monster === id));
+    for (const m of MONSTERS) assert.equal(rows.some(r => r.monster === m.id), !m.shell && !mineOnly(m.id), `${m.name} on the night of day ${day}`);
   }
   const count = (rows: typeof WAVES): number => rows.reduce((n, r) => n + r.count, 0);
   assert.ok(count(FIRST_NIGHT) < count(WAVES) / 2, 'the first night is much the smaller');

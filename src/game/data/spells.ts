@@ -120,9 +120,9 @@ const ROWS: NamedRow[] = [
   },
   {
     id: 'sprout', name: 'Sprout', word: 'Earth', runes: ['earth'], mana: 4, castSteps: 36,
-    about: 'Wakes the ground just in front of you.',
+    about: 'Wakes the ground just in front of you, and chips at rock.',
     shape: { kind: 'spray', dist: 30, radius: 26 },
-    effects: [{ tag: 'earth' }],
+    effects: [{ tag: 'earth', chip: 1 }],
   },
   {
     id: 'gust', name: 'Gust', word: 'Wind', runes: ['wind'], mana: 6, castSteps: 24,
@@ -145,9 +145,9 @@ const ROWS: NamedRow[] = [
   },
   {
     id: 'overgrowth', name: 'Overgrowth', word: 'Great Earth', runes: ['earth', 'earth'], mana: 9, castSteps: 42,
-    about: 'Wakes a wide patch of ground in front of you.',
+    about: 'Wakes a wide patch of ground in front of you and breaks rock.',
     shape: { kind: 'spray', dist: 40, radius: 44 },
-    effects: [{ tag: 'earth' }],
+    effects: [{ tag: 'earth', chip: 3 }],
   },
   {
     id: 'gale', name: 'Gale', word: 'Great Wind', runes: ['wind', 'wind'], mana: 13, castSteps: 30,
@@ -166,7 +166,7 @@ const ROWS: NamedRow[] = [
     id: 'magma', name: 'Magma', word: 'Magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48,
     about: 'A slow, heavy lump of molten rock.',
     shape: { kind: 'bolt', speed: 150, range: 128 },
-    effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8, react: false }],
+    effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8, chip: 1, react: false }],
   },
   {
     id: 'flame-gust', name: 'Flame Gust', word: 'Flame', runes: ['fire', 'wind'], mana: 12, castSteps: 36,
@@ -190,7 +190,7 @@ const ROWS: NamedRow[] = [
     id: 'sandstorm', name: 'Sandstorm', word: 'Sand', runes: ['earth', 'wind'], mana: 12, castSteps: 42,
     about: 'Grit whirls out from you and throws things clear.',
     shape: { kind: 'ring', radius: 48 },
-    effects: [{ tag: 'earth', damage: 5 }, { tag: 'wind', push: 32, cut: 1, react: false }],
+    effects: [{ tag: 'earth', damage: 5, chip: 1 }, { tag: 'wind', push: 32, cut: 1, react: false }],
   },
 ];
 

@@ -12,6 +12,8 @@ Sources
   art-src/decals/<name>.png           small ground details as PixelLab drew them (32x32, transparent).
 
   art-src/tiles/shore_sheet.png       the same kind of sheet joining the sea with the beach's sand.
+  art-src/tiles/stone_sheet.png       the mountain's bare stone floor joining grass (PixelLab pro tileset 4e5cffca).
+  art-src/tiles/cave_sheet.png        the mine's solid cave rock joining that stone floor (PixelLab pro tileset d736e445).
 
 Outputs, for each terrain T of dirt, cobble, water, forest, sand
   assets/tiles/T.png        4x4 atlas. Tile index = NW*1 + NE*2 + SW*4 + SE*8, counting the corners that are T
@@ -27,6 +29,10 @@ Outputs, for each terrain T of dirt, cobble, water, forest, sand
                             repeat.
   assets/tiles/shore.png    4x4 atlas of water meeting sand. Tile index counts the corners that are water.
   assets/tiles/shore-waves.png  the waves that move on it: twelve see-through atlases laid out the same way, one under the other.
+  assets/tiles/stone.png, stone-fill.png   stone floor meeting grass (index counts the stone corners), and its one
+                            plain tile. Stone has no cut-out sheet.
+  assets/tiles/cave.png     4x4 atlas of cave rock meeting the stone floor with no grass between. Tile index counts
+                            the corners that are ROCK; 15 is solid rock.
   assets/decals/<name>.png  the decals, trimmed.
 """
 import json
@@ -352,6 +358,33 @@ def shore_waves(tiles: dict[int, Image.Image]) -> Image.Image:
     return out
 
 
+def is_green(c: tuple[int, int, int]) -> bool:
+    return c[1] > c[0] + 20 and c[1] > c[2] + 20
+
+
+def is_cave_rock(c: tuple[int, int, int]) -> bool:
+    """The cave rock is a neutral grey; the stone floor and its rim are blue-grey."""
+    return abs(c[0] - c[2]) < 6 and abs(c[1] - c[2]) < 6 and c[0] < 0x60
+
+
+def wang_by(sheet: Image.Image, mine, other) -> dict[int, Image.Image]:
+    """Like wang(), for terrains with no single flat colour: a corner counts when more of its pixels pass `mine`
+    than pass `other`."""
+    tiles: dict[int, Image.Image] = {}
+    for ty in range(4):
+        for tx in range(4):
+            t = sheet.crop((tx * T, ty * T, tx * T + T, ty * T + T))
+            m = 0
+            for i, (cx, cy) in enumerate(((0, 0), (T - 6, 0), (0, T - 6), (T - 6, T - 6))):
+                px = [t.getpixel((cx + x, cy + y))[:3] for x in range(6) for y in range(6)]
+                if sum(map(mine, px)) > sum(map(other, px)):
+                    m |= 1 << i
+            assert m not in tiles, f'two tiles with corners {m}'
+            tiles[m] = t
+    assert len(tiles) == 16
+    return tiles
+
+
 def atlas(tiles: dict[int, Image.Image]) -> Image.Image:
     out = Image.new('RGBA', (4 * T, 4 * T))
     for m, t in tiles.items():
@@ -414,6 +447,15 @@ def main() -> None:
                         px[x, y] = (0, 0, 0, 0)
         im.crop(im.getbbox()).save(OUT / 'decals' / f'{name}.png')
         made.append(f'decals/{name}.png')
+
+    # the mountain's stone floor, and the mine's cave rock meeting it. Made last: they use no dice, so the files
+    # above stay as they were
+    stone = wang_by(Image.open(SRC / 'tiles' / 'stone_sheet.png').convert('RGBA'), lambda c: not is_green(c), is_green)
+    atlas(stone).save(OUT / 'tiles' / 'stone.png')
+    stone[15].save(OUT / 'tiles' / 'stone-fill.png')
+    cave = wang_by(Image.open(SRC / 'tiles' / 'cave_sheet.png').convert('RGBA'), is_cave_rock, lambda c: not is_cave_rock(c))
+    atlas(cave).save(OUT / 'tiles' / 'cave.png')
+    made += ['tiles/stone.png', 'tiles/stone-fill.png', 'tiles/cave.png']
     print('\n'.join(made))
 
 

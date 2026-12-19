@@ -92,6 +92,13 @@ export type GameEvent =
   // wood cutting: a wind spell bit into a tree (`away` is the side it leans and will fall to: 1 east, -1 west), and a tree came down
   | { type: 'tree-cut'; prop: string; tree: string; cuts: number; of: number; away: 1 | -1; x: number; y: number; /** Steps of hit pause it started. */ pause: number }
   | { type: 'tree-felled'; prop: string; tree: string; item: string; count: number; away: 1 | -1; x: number; y: number; pause: number }
+  // the mine (mine.ts): an earth spell chipped a rock, a rock broke (`hole`: the floor's hidden hole was under it),
+  // the mage came onto a floor (`reached`: deeper than ever before; `lift`: a new lift stop), and every monster on
+  // the floor is beaten, which opens the hole at (x, y)
+  | { type: 'rock-chipped'; prop: string; rock: string; chips: number; of: number; x: number; y: number; /** Steps of hit pause it started. */ pause: number }
+  | { type: 'rock-broken'; prop: string; rock: string; item: string; count: number; hole: boolean; x: number; y: number; pause: number }
+  | { type: 'floor-entered'; floor: number; reached: boolean; lift: boolean; /** How he came: in at the mouth, down the lift, or through a hole. */ by: 'mouth' | 'lift' | 'hole' }
+  | { type: 'floor-cleared'; floor: number; x: number; y: number }
   // the garden: a tile made into a plot by an earth spell, a plot watered, a seed sown, a crop harvested, and why nothing
   // happened (the interact key at a plot with nothing to do, or an earth spell with the garden already full)
   | { type: 'plot-made'; tx: number; ty: number; x: number; y: number }

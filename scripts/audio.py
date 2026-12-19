@@ -39,6 +39,8 @@ CUTS = {
     "craft": (0.15, 0.65), "footstep-sand": (0.05, 0.45), "gate-puff": (0.0, 1.1), "lock-on": (0.1, 0.35),
     "page-turn": (1.2, 1.95), "sow": (2.8, 3.45), "note-pin": (0.2, 0.8), "equip": (0.2, 1.0),
     "furniture-lift": (0.45, 1.1), "drop-land": (0.65, 1.0), "drop-collect": (0.0, 0.6),
+    "rock-chip": (0.4, 1.5), "rock-break": (0.0, 2.4), "mite-lunge": (0.0, 1.2), "slime-spit": (0.0, 1.45),
+    "hole-open": (0.0, 2.6), "mine-ladder": (0.0, 2.2), "mine-lift": (0.1, 2.4),
 }
 # A generated effect whose take was right but sat too low or too high: an ffmpeg audio filter run on the download first.
 FILTERS = {

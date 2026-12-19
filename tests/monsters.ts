@@ -8,6 +8,8 @@ import { canStand } from '../src/game/area';
 import { forest } from '../src/game/areas/forest';
 import { town } from '../src/game/areas/town';
 import { MONSTERS, monsterRow, WEAK_DAMAGE } from '../src/game/data/monsters';
+import { AREAS } from '../src/game/areas';
+import { BANDS } from '../src/game/data/mine';
 import { landEffect, shelled, TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { dropFlights } from '../src/game/flights';
@@ -41,7 +43,10 @@ const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
 // each monster has one weak element, all different, and an effect of that element hurts it WEAK_DAMAGE times as much;
 // the hit says so, and its tier follows the bigger amount
 {
-  assert.equal(new Set(MONSTERS.map(r => r.weak)).size, MONSTERS.length, 'no two share a weakness');
+  // no two that meet in one place share a weakness: the monsters of the map's areas, and each depth band of the mine
+  const above = MONSTERS.filter(r => Object.values(AREAS).some(a => a.spawns.some(s => s.monster === r.id)));
+  assert.equal(new Set(above.map(r => r.weak)).size, above.length, 'no two above ground share a weakness');
+  for (const b of BANDS) assert.equal(new Set(b.monsters.map(id => monsterRow(id).weak)).size, b.monsters.length, `no two in the mine's ${b.id} band share a weakness`);
   for (const row of MONSTERS) {
     for (const tag of TAGS) {
       if (tag === 'heal') continue;
@@ -75,7 +80,9 @@ const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
   assert.ok(crabs.length > 0 && crabs.every(a => a.row === 'shell-crab'), 'only Shell Crabs live on the beach');
   const monsters = [...stateIn(w, 'forest').actors.filter(a => a.kind === 'monster'), ...crabs];
   assert.ok(!stateIn(w, 'forest').actors.some(a => a.row === 'shell-crab'));
-  assert.deepEqual([...new Set(monsters.map(a => a.row))].sort(), MONSTERS.map(m => m.id).sort());
+  // every monster lives somewhere above ground, but those of the mine's depth bands, which only the mine spawns
+  const aboveGround = MONSTERS.filter(m => !BANDS.some(b => b.monsters.includes(m.id)) || Object.values(AREAS).some(a => a.spawns.some(s => s.monster === m.id)));
+  assert.deepEqual([...new Set(monsters.map(a => a.row))].sort(), aboveGround.map(m => m.id).sort());
   for (const a of monsters) {
     assert.equal(a.state, 'idle');
     assert.deepEqual(must(w.monsters.brains[a.id], 'w.monsters.brains[a.id]').home, { x: a.x, y: a.y });

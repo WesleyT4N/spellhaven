@@ -73,6 +73,11 @@ export class HitFeelView {
         parts.burst('hit-spark-wind', e.x - e.away * 4, e.y, TRUNK);
         if (e.type === 'tree-cut') this.pops.push({ text: `${e.cuts}/${e.of}`, x: e.x, y: e.y - 44, t: 0, tier, mine: false, weak: false, side: e.away });
         if (e.pause > 0 || tier >= 2) { this.dir = { x: e.away, y: 0 }; this.kick = Math.max(this.kickT < KICK_STEPS ? this.kick : 0, KICK[tier]); this.kickT = 0; }
+      } else if (e.type === 'rock-chipped' || e.type === 'rock-broken') {
+        // earth biting into a rock lands like a cut: the chips so far pop up like a damage number, and the screen kicks
+        const tier: Tier = e.type === 'rock-broken' ? 2 : 1;
+        if (e.type === 'rock-chipped') this.pops.push({ text: `${e.chips}/${e.of}`, x: e.x, y: e.y - 30, t: 0, tier, mine: false, weak: false, side: this.pops.length % 2 ? 1 : -1 });
+        if (e.pause > 0 || tier >= 2) { this.dir = { x: 0, y: 1 }; this.kick = Math.max(this.kickT < KICK_STEPS ? this.kick : 0, KICK[tier]); this.kickT = 0; }
       } else if (e.type === 'monster-noticed') spawnFx(fx, 'notice-mark', e.x, e.y - 44);
       else if (e.type === 'spit-landed' && !e.hit) parts.burst('hit-light', e.x, e.y, 2);
       else if (e.type === 'area-changed') this.clear();

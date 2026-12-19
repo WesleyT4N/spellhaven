@@ -16,7 +16,8 @@
 //   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
 //   calm                 monsters stand still and ignore everyone from here on; `calm off` wakes them (an edit)
 //   monster <row> <tx> <ty>   stand a monster at a tile position, as `dev:1`, `dev:2` ... (an edit; no monster lives in town by day)
-//   area <id>            put the mage where an area starts him (an edit, not a walk through an exit)
+//   area <id>            put the mage where an area starts him (an edit, not a walk through an exit); `area mine` is floor 1
+//   floor <n>            put the mage at the ladder of a fresh floor n of the mine (an edit, as the mouth or lift would)
 //   day <n>              move the calendar on n days (an edit: nothing else a night does happens)
 //   mana <n>             set the mage's mana (an edit)
 //   xp <n>               add XP (an edit; a rune unlocked by XP opens on the next step)
@@ -48,6 +49,8 @@
 //   pickup               every piece lying in the mage's area goes into the bag at once, as if he had walked to each (an edit)
 //
 // Commands are separated by ; or new lines. 60 steps are one second.
+import { MINE } from '../game/areas/mine';
+import { enterFloor } from '../game/mine';
 import { DIRS, vecOf, type Dir } from '../game/actors';
 import { TILE } from '../game/area';
 import { AREAS } from '../game/areas';
@@ -131,7 +134,12 @@ export function parseScript(text: string): Op[] {
     } else if (cmd === 'area') {
       const area = AREAS[a ?? ''];
       if (!area) throw new Error(`"${line}": "${a}" is not an area (${Object.keys(AREAS).join(', ')})`);
-      ops.push({ kind: 'edit', run: w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; dropFlights(w); } });
+      // the mine is a fresh floor each time: `area mine` goes down to its first floor, as the mouth does
+      if (area.id === MINE) ops.push({ kind: 'edit', run: w => intoMine(w, 1) });
+      else ops.push({ kind: 'edit', run: w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; dropFlights(w); } });
+    } else if (cmd === 'floor') {
+      const n = Math.max(1, Math.round(num(a, line)));
+      ops.push({ kind: 'edit', run: w => intoMine(w, n) });
     } else if (cmd === 'day') {
       const n = num(a, line);
       ops.push({ kind: 'edit', run: w => { w.time.day += n; } });
@@ -201,6 +209,14 @@ export function runOps(ops: Op[], world: () => World, step: (intent: Intent) => 
 export const play = (world: World, text: string): GameEvent[] => runOps(parseScript(text), () => world, intent => stepWorld(world, intent));
 
 /** The `pickup` edit: every piece in the mage's area is his, without the walk (the rules' own pickup is stepDrops). */
+/** Down into the mine at floor `n`, as the mouth or the lift take him: a fresh floor, at its ladder. */
+function intoMine(w: World, n: number): void {
+  w.mage.area = MINE;
+  const at = enterFloor(w, n, []);
+  w.mage.x = at.x; w.mage.y = at.y;
+  dropFlights(w);
+}
+
 function pickUpAll(w: World): void {
   const here = dropsIn(w, w.mage.area);
   for (const d of here) {

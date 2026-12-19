@@ -32,6 +32,7 @@ blob(town, 'water', 39.6, 21.2, 3, 2.4);
 patch(town, 'forest', 42, 0, 48, 8);    // the edge of the wilds, ragged
 patch(town, 'forest', 31, 0, 48, 2);
 patch(town, 'forest', 0, 0, 6, 4);      // the woods below the hill
+stroke(town, 'dirt', [[9.6, 11.4], [9.1, 8.4], [9.6, 5], [9.2, 0]], 1.7); // a footpath north off the lane, up to the mountain and the mine
 
 const prop = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footX: number, footY: number,
   solid?: Prop['solid'], use?: string): Prop =>
@@ -91,6 +92,7 @@ town.props = [
   prop('sign-forest', 'sign', 44.2, 10.6, 32, 52, 14, 50, { halfW: 4, up: 4, down: 1 }),
   prop('sign-hill', 'sign', 2.5, 7.6, 32, 52, 14, 50, { halfW: 4, up: 4, down: 1 }),
   prop('sign-beach', 'sign', 26.2, 26.4, 32, 52, 14, 50, { halfW: 4, up: 4, down: 1 }),
+  prop('sign-mountain', 'sign', 10.7, 6.2, 32, 52, 14, 50, { halfW: 4, up: 4, down: 1 }),
   // the square
   lamp(1, 18.6, 17.4), lamp(2, 29.6, 17.4), 
   flowers(1, 19, 11), flowers(2, 28.8, 18.4), flowers(3, 20, 18.6),
@@ -134,6 +136,7 @@ town.props = [
 town.exits = [
   { id: 'to-forest', x0: COLS * TILE - 14, y0: 11 * TILE, x1: COLS * TILE, y1: 13 * TILE, to: 'forest', at: { x: 1.5 * TILE, y: 11.5 * TILE }, dir: 'east' },
   { id: 'to-hill', x0: 0, y0: 8 * TILE, x1: 14, y1: 10 * TILE, to: 'hill', at: { x: 30.5 * TILE, y: 16 * TILE }, dir: 'west' },
+  { id: 'to-mountain', x0: 8 * TILE, y0: 0, x1: 10.5 * TILE, y1: 38, to: 'mountain', at: { x: 15 * TILE, y: 18.5 * TILE }, dir: 'north' },
   { id: 'to-beach', x0: 22.5 * TILE, y0: ROWS * TILE - 14, x1: 25.5 * TILE, y1: ROWS * TILE, to: 'beach', at: { x: 22 * TILE, y: 2 * TILE }, dir: 'south' },
 ];
 
