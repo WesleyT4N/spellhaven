@@ -2,7 +2,7 @@
 // the only file that knows which key does what, so no rule and no overlay knows whether a keyboard or a touch
 // screen is in use. Where the touch buttons sit is in touch.ts. Which key does what is the player's choice: the
 // keys come from settings.ts, which the options menu changes.
-import { fingersDown, lifts, moveAxis, pointerDropped, pointerHeld, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
+import { anyPressed, fingersDown, keyPressed, lifts, moveAxis, pointerDropped, pointerHeld, pressedKeys, taps, touchActive, wasPressed, wheelTurn } from '../engine/input';
 import type { Intent } from '../game/intent';
 import { SHAPE_IDS, type ShapeId } from '../game/data/spells';
 import { devSeam } from './devSeam';
@@ -57,14 +57,39 @@ export interface Controls {
   craft?: boolean;
 }
 
-const pressed = (id: ActionId): boolean => wasPressed(...keysFor(id));
-const firstPressed = (ids: readonly ActionId[]): number | null => { const i = ids.findIndex(pressed); return i < 0 ? null : i; };
-const firstSlotKey = (): number | null => { const i = SLOT_KEYS.findIndex((k, n) => slotKeyFree(n) && wasPressed(k)); return i < 0 ? null : i; };
+// These run every step, so they are loops that make no arrays or closures (readControls was a large share of
+// what a frame allocated).
+const pressed = (id: ActionId): boolean => anyPressed(keysFor(id));
+function firstPressed(ids: readonly ActionId[]): number | null {
+  for (let i = 0; i < ids.length; i++) { const id = ids[i]; if (id !== undefined && pressed(id)) return i; }
+  return null;
+}
+function firstSlotKey(): number | null {
+  for (let n = 0; n < SLOT_KEYS.length; n++) { const k = SLOT_KEYS[n]; if (k !== undefined && keyPressed(k) && slotKeyFree(n)) return n; }
+  return null;
+}
 const RUNE_ACTIONS = ['rune0', 'rune1', 'rune2', 'rune3'] as const;
 const QUICK_ACTIONS = ['quick0', 'quick1'] as const;
-/** Keys that always work in a menu, unless the player has given one of them to something outside `mine`. */
-const menuKeys = (fixed: string[], mine: readonly ActionId[]): string[] =>
-  [...fixed.filter(k => { const a = actionOf(k); return a === null || mine.includes(a); }), ...mine.flatMap(id => keysFor(id))];
+/**
+ * Was a menu key pressed: one of `fixed`, which always work in a menu unless the player has given that key to an
+ * action outside `mine`, or a key of one of the actions in `mine`.
+ */
+function menuPressed(fixed: readonly string[], mine: readonly ActionId[]): boolean {
+  for (let i = 0; i < fixed.length; i++) {
+    const k = fixed[i];
+    if (k === undefined || !keyPressed(k)) continue;
+    const a = actionOf(k);
+    if (a === null || mine.includes(a)) return true;
+  }
+  for (let i = 0; i < mine.length; i++) { const id = mine[i]; if (id !== undefined && pressed(id)) return true; }
+  return false;
+}
+const MENU = {
+  up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], confirm: ['Enter', 'Space'],
+} as const satisfies Record<string, readonly string[]>;
+const MENU_ACTIONS = {
+  up: ['up'], down: ['down'], left: ['left'], right: ['right'], confirm: ['cast', 'interact'],
+} as const satisfies Record<string, readonly ActionId[]>;
 
 /** What the play scene tells the controls about the game, so a touch means the right thing. */
 export interface TouchState {
@@ -101,7 +126,7 @@ export function readControls(state: TouchState = { use: false, clear: false, fan
   // the number row takes a hotbar slot in hand: 1 is the first. A number the player has given to an action does that instead
   hold ??= firstSlotKey();
   const turn = wheelTurn();
-  const rune = (['rune0', 'rune1', 'rune2', 'rune3'] as const).findIndex(id => on.has(id));
+  const rune = RUNE_ACTIONS.findIndex(id => on.has(id));
   // that finger let go casts the runes: slid one way, in that way's shape if he has learned it (a shape he has not
   // is pressed, and refused, so he is told); slid a way with no shape, not at all; hardly slid, as they are
   let flicked: ShapeId | null = null, released = false;
@@ -131,9 +156,9 @@ export function readControls(state: TouchState = { use: false, clear: false, fan
     },
     ui: {
       // a menu is worked with the walk keys (and the arrows), and the cast and use keys confirm (and Enter and Space)
-      up: wasPressed(...menuKeys(['ArrowUp'], ['up'])), down: wasPressed(...menuKeys(['ArrowDown'], ['down'])),
-      left: wasPressed(...menuKeys(['ArrowLeft'], ['left'])), right: wasPressed(...menuKeys(['ArrowRight'], ['right'])),
-      confirm: wasPressed(...menuKeys(['Enter', 'Space'], ['cast', 'interact'])), cancel: wasPressed('Escape'),
+      up: menuPressed(MENU.up, MENU_ACTIONS.up), down: menuPressed(MENU.down, MENU_ACTIONS.down),
+      left: menuPressed(MENU.left, MENU_ACTIONS.left), right: menuPressed(MENU.right, MENU_ACTIONS.right),
+      confirm: menuPressed(MENU.confirm, MENU_ACTIONS.confirm), cancel: wasPressed('Escape'),
       tap: all[0] ?? null,
       point: pointerHeld(), drop: pointerDropped(), wheel: turn,
       slot: firstSlotKey(),

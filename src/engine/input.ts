@@ -95,8 +95,21 @@ export function initInput(canvas: HTMLCanvasElement): void {
   for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) canvas.addEventListener(type, mine, { passive: false });
 }
 
-export const isHeld = (...codes: string[]): boolean => codes.some(k => held.has(k));
-export const wasPressed = (...codes: string[]): boolean => codes.some(k => pressed.has(k));
+/** Is any of these keys held? The list form, which readers that run every step use: it makes no array (an index
+ *  loop, since a for-of loop makes an iterator each call until the function is optimized). */
+export function anyHeld(codes: readonly string[]): boolean {
+  for (let i = 0; i < codes.length; i++) { const k = codes[i]; if (k !== undefined && held.has(k)) return true; }
+  return false;
+}
+/** Was any of these keys pressed since the last step? The list form of wasPressed. */
+export function anyPressed(codes: readonly string[]): boolean {
+  for (let i = 0; i < codes.length; i++) { const k = codes[i]; if (k !== undefined && pressed.has(k)) return true; }
+  return false;
+}
+/** Was this one key pressed since the last step? */
+export const keyPressed = (code: string): boolean => pressed.has(code);
+export const isHeld = (...codes: string[]): boolean => anyHeld(codes);
+export const wasPressed = (...codes: string[]): boolean => anyPressed(codes);
 /** Every key pressed since the last step, as key codes: for a menu that asks the player to press the key they want. */
 export const pressedKeys = (): string[] => [...pressed];
 /** Which way the mouse wheel turned since the last step: 1 down, -1 up, 0 not at all. */
@@ -125,8 +138,8 @@ const WALK_KEYS: WalkKeys = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown
 
 /** The walk direction this step: each axis is -1, 0 or 1. The caller may say which keys walk. */
 export function moveAxis(keys: WalkKeys = WALK_KEYS): { x: number; y: number } {
-  let x = (isHeld(...keys.right) ? 1 : 0) - (isHeld(...keys.left) ? 1 : 0);
-  let y = (isHeld(...keys.down) ? 1 : 0) - (isHeld(...keys.up) ? 1 : 0);
+  let x = (anyHeld(keys.right) ? 1 : 0) - (anyHeld(keys.left) ? 1 : 0);
+  let y = (anyHeld(keys.down) ? 1 : 0) - (anyHeld(keys.up) ? 1 : 0);
   if (stick.id >= 0) {
     const dx = stick.x - stick.x0, dy = stick.y - stick.y0;
     if (Math.hypot(dx, dy) > STICK_DEAD) {
