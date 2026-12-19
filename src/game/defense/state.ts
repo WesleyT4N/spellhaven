@@ -6,7 +6,7 @@ import { DOORS } from '../areas/town';
 import { STEP_HZ } from '../clock';
 import type { WardRow } from '../data/wards';
 import type { Reward } from '../progress';
-import { isDefenseDay, nightNumber } from '../time';
+import { isDefenseDay, nightNumber } from '../calendar';
 import type { World } from '../world';
 import { stateIn } from '../here';
 

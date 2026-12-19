@@ -20,7 +20,7 @@ import { VILLAGERS } from '../game/data/villagers';
 import { hearts } from '../game/villagers';
 import { storeOpen } from '../game/store';
 import { felled } from '../game/timber';
-import { EVENING_START } from '../game/time';
+import { EVENING_START } from '../game/calendar';
 import { UPGRADES } from '../game/data/upgrades';
 import { hasUpgrade, orderBlock, ordersOpen } from '../game/upgrades';
 import { TWIN_RUNES } from '../game/data/skills';

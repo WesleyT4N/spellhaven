@@ -1,7 +1,7 @@
 // How the time of day looks: the colour the world is tinted and the clock in the corner of the HUD. Both read
 // world.time and hold no state. The colours are Claude's pick, not final art direction.
 import { view, type Ctx } from '../engine/gfx';
-import { clockText, DAY_END, phaseOf } from '../game/time';
+import { clockText, DAY_END, phaseOf } from '../game/calendar';
 import { touchActive } from '../engine/input';
 import type { World } from '../game/world';
 import { icon, label, panel } from './ui';

@@ -3,7 +3,7 @@
 // the page the player reads before stepping out into it.
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { GameEvent } from '../../game/events';
-import { daysToDefense } from '../../game/time';
+import { daysToDefense } from '../../game/calendar';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { nameOfVillager } from '../requestText';

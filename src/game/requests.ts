@@ -8,7 +8,7 @@
 // any spell, potion or ward that lands the right thing solves it, and 'any' gives a request several solutions.
 //
 // stepRequests runs after everything it watches. Talking is the one thing that runs the other way: stepTalk
-// (villagers.ts) asks requestTalk for the villager's line before it picks one of its own.
+// (talk.ts) asks requestTalk for the villager's line before it picks one of its own.
 import { alive, newActor } from './actors';
 import { roomNear } from './area';
 import { areaOf } from './areas';

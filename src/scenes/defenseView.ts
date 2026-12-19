@@ -15,7 +15,7 @@ import { DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, mudOf, p
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import type { ParticleFx } from './particleFx';
-import { clockText } from '../game/time';
+import { clockText } from '../game/calendar';
 import type { World } from '../game/world';
 import { stateHere, stateIn } from '../game/here';
 import type { HdView } from './hdView';

@@ -4,7 +4,7 @@
 // the current rules produce, whatever has changed since. tests/jumps.ts checks every one of them.
 // Pure: it runs in Node. The dev build runs it in the page when the Jump menu is first opened (devMenus.ts).
 import { loadSave, saveText } from '../game/save';
-import { EVENING_START, isDefenseDay } from '../game/time';
+import { EVENING_START, isDefenseDay } from '../game/calendar';
 import { newGame, type World } from '../game/world';
 import { Bot } from './bot';
 import { playWeek } from './week';

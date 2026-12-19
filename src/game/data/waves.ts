@@ -2,7 +2,7 @@
 // it. Decided: a night comes every third day (time.ts) and it is lost when the inn falls. The gates, the groups and every time are
 // placeholders. ../defense.ts runs it.
 import { TILE } from '../area';
-import { nightNumber } from '../time';
+import { nightNumber } from '../calendar';
 
 /** Where monsters walk into the town, in map pixels: the east road from the forest, and the road south. */
 export const GATES: Record<string, { name: string; x: number; y: number }> = {

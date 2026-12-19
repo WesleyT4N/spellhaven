@@ -6,7 +6,7 @@ import { liftablePiece } from './furniture';
 import { areaIn } from './here';
 import { ripe } from './gather';
 import { villagerRow } from './data/villagers';
-import { liftable } from './defense';
+import { liftable } from './defense/placing';
 import { PLOT_USE, plotAt, plotUse } from './garden';
 import { BED_USE } from './time';
 import type { World } from './world';

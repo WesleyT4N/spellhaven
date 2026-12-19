@@ -10,7 +10,8 @@ import { dropsIn, LAND_FAR, MAX_PIECES, PIECE_FEET, PULL, SETTLE, spill } from '
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { loadSave, saveText } from '../src/game/save';
 import { IDLE } from '../src/game/intent';
-import { STEPS_PER_MINUTE, DAY_END } from '../src/game/time';
+import { DAY_END } from '../src/game/calendar';
+import { STEPS_PER_MINUTE } from '../src/game/time';
 import { newWorld, stepWorld, WORLD_VERSION } from '../src/game/world';
 import { dropLift, HOVER, HOVER_MID } from '../src/scenes/dropView';
 import { notesFromEvents, NOTE_MERGE, type Note } from '../src/scenes/notes';
