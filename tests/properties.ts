@@ -1447,12 +1447,19 @@ check('buying and selling back never turns a profit', fc.tuple(fc.integer({ min:
 check('any mix of terrains at a tile draws', fc.array(fc.constantFrom(...TERRAINS), { minLength: 4, maxLength: 4 }), c => {
   const a = newArea('mix', 1, 1);
   c.forEach((t, i) => { a.corners[i] = TERRAINS.indexOf(t); });
-  const layers = groundLayers(a, 0, 0), kinds = new Set<string>(c.filter(t => t !== 'grass'));
+  const layers = groundLayers(a, 0, 0);
+  // the mine's walls: a tile of only stone and cave rock, with some rock, is one cell of cave.png. Cave rock meets
+  // nothing else in a real area, and where it does it is left out like grass
+  if (c.includes('rock') && c.every(t => t === 'rock' || t === 'stone')) {
+    assert.deepEqual(layers.map(l => l.sheet), ['tiles/cave.png']);
+    return;
+  }
+  const kinds = new Set<string>(c.filter(t => t !== 'grass' && t !== 'rock'));
   assert.ok(layers.length >= 1 && layers.length <= Math.max(1, kinds.size));
   assert.doesNotMatch(must(layers[0], 'layers[0]').sheet, /-over/);
   for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(sand|dirt|cobble|water)-over\.png$/);
   // sand and water alone are the shore, which has one sheet of its own; anything else ends with its top terrain
-  const shore = kinds.size === 2 && kinds.has('sand') && kinds.has('water') && !c.includes('grass');
+  const shore = kinds.size === 2 && kinds.has('sand') && kinds.has('water') && c.every(t => t === 'sand' || t === 'water');
   assert.equal(layers.some(l => l.sheet === 'tiles/shore.png'), shore);
   if (shore) assert.equal(layers.length, 1);
   const top = [...LAYER_ORDER].reverse().find(t => kinds.has(t)) ?? 'grass';

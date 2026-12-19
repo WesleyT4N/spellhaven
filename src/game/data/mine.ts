@@ -21,9 +21,9 @@ export interface RockRow {
 }
 
 export const ROCKS: readonly RockRow[] = [
-  { id: 'stone', sprite: 'props/mine-stone.png', cracked: 'props/mine-stone-cracked.png', w: 24, h: 17, toughness: 3, item: 'stone', min: 1, max: 2 },
-  { id: 'ore', sprite: 'props/mine-ore.png', cracked: 'props/mine-ore-cracked.png', w: 28, h: 26, toughness: 5, item: 'ore', min: 1, max: 2 },
-  { id: 'crystal', sprite: 'props/mine-crystal.png', cracked: 'props/mine-crystal-cracked.png', w: 30, h: 30, toughness: 6, item: 'crystal', min: 1, max: 1 },
+  { id: 'stone', sprite: 'props/mine-stone.png', cracked: 'props/mine-stone-cracked.png', w: 24, h: 17, toughness: 2, item: 'stone', min: 1, max: 2 },
+  { id: 'ore', sprite: 'props/mine-ore.png', cracked: 'props/mine-ore-cracked.png', w: 28, h: 26, toughness: 3, item: 'ore', min: 1, max: 2 },
+  { id: 'crystal', sprite: 'props/mine-crystal.png', cracked: 'props/mine-crystal-cracked.png', w: 30, h: 30, toughness: 4, item: 'crystal', min: 1, max: 1 },
 ];
 
 export function rockRow(id: string): RockRow {
@@ -43,6 +43,10 @@ export interface Band {
   count: readonly [number, number];
   /** How likely a rock spot is to hold a rock, and the share of each kind of rock (they need not add up to 1). */
   rocks: number;
+  /** How likely any other open corner of a room (out of the passages and the entry room) is to hold a loose rock. */
+  scatter: number;
+  /** How many tries each room (but the entry room) gets at an outcrop of cave rock, one or two corners each way. */
+  outcrops: number;
   mix: Readonly<Record<string, number>>;
 }
 
@@ -52,8 +56,8 @@ export interface Band {
  * richer rock.
  */
 export const BANDS: readonly Band[] = [
-  { id: 'upper', from: 1, monsters: ['rubble-mite', 'drip-slime'], count: [3, 5], rocks: 0.45, mix: { stone: 0.72, ore: 0.22, crystal: 0.06 } },
-  { id: 'deep', from: 6, monsters: ['rubble-mite', 'drip-slime', 'lantern-shade'], count: [4, 7], rocks: 0.55, mix: { stone: 0.55, ore: 0.33, crystal: 0.12 } },
+  { id: 'upper', from: 1, monsters: ['rubble-mite', 'drip-slime'], count: [3, 5], rocks: 0.8, scatter: 0.35, outcrops: 10, mix: { stone: 0.72, ore: 0.22, crystal: 0.06 } },
+  { id: 'deep', from: 6, monsters: ['rubble-mite', 'drip-slime', 'lantern-shade'], count: [4, 7], rocks: 0.85, scatter: 0.4, outcrops: 12, mix: { stone: 0.55, ore: 0.33, crystal: 0.12 } },
 ];
 
 /** The band a floor is in. */

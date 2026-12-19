@@ -151,17 +151,50 @@ export function mineFloor(floor: number, seed: number): MineFloor {
       carved.add(at(x, y));
     }
   }
+  // outcrops of cave rock standing up out of a room's floor, so a room is broken up rather than one wide hall. An
+  // outcrop keeps a clear ring of floor all round it, so it never narrows a way to less than two corners and never
+  // closes off a pocket; it stays off a room's middle row and column and away from the monsters' spots
+  const ROCK = TERRAINS.indexOf('rock');
+  const nearMonster = (cx: number, cy: number): boolean => monsterSpots.some(m => Math.abs(m.cx - cx) <= 1 && Math.abs(m.cy - cy) <= 1);
+  for (let room = 0; room < GRID * GRID; room++) {
+    if (room === entry) continue;
+    const ox = (room % GRID) * CELL + 1, oy = Math.floor(room / GRID) * CELL + 1;
+    for (let n = 0; n < band.outcrops; n++) {
+      const w = 1 + randInt(rng, 2), h = 1 + randInt(rng, 2), x0 = ox + 1 + randInt(rng, ROOM_SIZE - 1 - w), y0 = oy + 1 + randInt(rng, ROOM_SIZE - 1 - h);
+      let fits = true;
+      for (let y = y0 - 1; fits && y <= y0 + h; y++) for (let x = x0 - 1; fits && x <= x0 + w; x++) {
+        const inside = x >= x0 && x < x0 + w && y >= y0 && y < y0 + h;
+        if (area.corners[at(x, y)] !== STONE || (inside && (nearMonster(x, y) || x % CELL === 5 || y % CELL === 5))) fits = false;
+      }
+      if (!fits) continue;
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) area.corners[at(x, y)] = ROCK;
+    }
+  }
   // the rocks, kept out of the passages so no way between rooms is ever blocked
   const rocks: MineRock[] = [];
   for (const s of rockSpots) {
-    if (carved.has(at(s.cx, s.cy)) || rand(rng) >= band.rocks) continue;
+    if (carved.has(at(s.cx, s.cy)) || area.corners[at(s.cx, s.cy)] !== STONE || rand(rng) >= band.rocks) continue;
     rocks.push({ id: `rock-${rocks.length + 1}`, rock: weighted(rng, band.mix), x: px(s.cx), y: px(s.cy) });
+  }
+  // and loose rocks scattered over the rest of the open floor, so a cave is cluttered, not a bare hall. Never on a
+  // room's middle row or column, which every passage runs along (a rock beside that line leaves room to pass, so
+  // every room still joins), in the entry room, or on or beside a monster's spot
+  const kept = new Set<number>(rocks.map(r => at(Math.round(r.x / TILE), Math.round(r.y / TILE))));
+  for (let room = 0; room < GRID * GRID; room++) {
+    if (room === entry) continue;
+    const ox = (room % GRID) * CELL + 1, oy = Math.floor(room / GRID) * CELL + 1;
+    for (let cy = oy; cy < oy + ROOM_SIZE; cy++) for (let cx = ox; cx < ox + ROOM_SIZE; cx++) {
+      const i = at(cx, cy);
+      if (area.corners[i] !== STONE || cx % CELL === 5 || cy % CELL === 5 || kept.has(i) || nearMonster(cx, cy) || rand(rng) >= band.scatter) continue;
+      kept.add(i);
+      rocks.push({ id: `rock-${rocks.length + 1}`, rock: weighted(rng, band.mix), x: px(cx), y: px(cy) });
+    }
   }
   // the hidden hole goes under a rock out of the entry room; a floor with none there gets a stone for it
   const roomOf = (r: MineRock): number => Math.floor(r.y / TILE / CELL) * GRID + Math.floor(r.x / TILE / CELL);
   let away = rocks.filter(r => roomOf(r) !== entry);
   if (!away.length) {
-    const spare = rockSpots.filter(s => s.room !== entry && !carved.has(at(s.cx, s.cy)));
+    const spare = rockSpots.filter(s => s.room !== entry && !carved.has(at(s.cx, s.cy)) && area.corners[at(s.cx, s.cy)] === STONE);
     const s = spare.length ? pick(rng, spare) : { cx: (far % GRID) * CELL + 3, cy: Math.floor(far / GRID) * CELL + 3 };
     area.corners[at(s.cx, s.cy)] = STONE;
     const r = { id: `rock-${rocks.length + 1}`, rock: 'stone', x: px(s.cx), y: px(s.cy) };

@@ -42,7 +42,8 @@ assert.equal(bandOf(500).id, 'deep');
 // decided: small earth spells chip, the big one breaks a plain stone at once; only spells with earth in them chip
 const chipOf = (id: string): number => must(SPELLS.find(s => s.id === id), id).effects.reduce((n, e) => n + (e.chip ?? 0), 0);
 assert.equal(chipOf('sprout'), 1);
-assert.equal(chipOf('overgrowth'), rockRow('stone').toughness);
+assert.ok(chipOf('sprout') < rockRow('stone').toughness, 'a small earth spell only chips a stone');
+assert.ok(chipOf('overgrowth') >= rockRow('stone').toughness, 'the big one breaks a stone at once');
 for (const s of SPELLS) assert.equal(s.effects.some(e => (e.chip ?? 0) > 0), s.runes.includes('earth') && s.id !== 'heal', `${s.id}: earth chips rock`);
 
 // ---- the room pieces
@@ -173,14 +174,13 @@ const sprout = `rune ${EARTH}; cast; wait 70; mana 99`, overgrowth = `rune ${EAR
   // fire, water and wind leave it whole
   play(w, `${at}; rune 1; cast; wait 60; rune 2; cast; wait 60; rune 4; cast; wait 60; mana 99`);
   assert.ok(areaHere(w).props.some(p => p.id === rock.id));
-  // two small earth spells chip it twice, each a hit that holds the world a moment; the second leaves it cracked
+  // a small earth spell chips it, a hit that holds the world a moment, and leaves it cracked at half its hits
   let events = play(w, `${at}; ${sprout}`);
   const chip = eventsOf(events, 'rock-chipped').filter(e => e.prop === rock.id);
-  assert.deepEqual(chip.map(e => [e.chips, e.of, e.rock]), [[1, 3, 'stone']]);
+  assert.deepEqual(chip.map(e => [e.chips, e.of, e.rock]), [[1, 2, 'stone']]);
   assert.equal(must(chip[0], 'the chip').pause, HIT_FEEL.stop[CHIP_TIER]);
-  play(w, `${at}; ${sprout}`);
   assert.equal(must(areaHere(w).props.find(p => p.id === rock.id), 'the stone').sprite, rockRow('stone').cracked, 'cracked at half its hits');
-  // the third breaks it: the stone spills out and comes to him, and the rock is gone from the floor
+  // the second breaks it: the stone spills out and comes to him, and the rock is gone from the floor
   events = play(w, `${at}; ${sprout}`);
   const broke = eventsOf(events, 'rock-broken').filter(e => e.prop === rock.id);
   assert.equal(broke.length, 1);
@@ -200,7 +200,7 @@ const sprout = `rune ${EARTH}; cast; wait 70; mana 99`, overgrowth = `rune ${EAR
   assert.ok(!areaHere(back).props.some(p => p.id === rock.id));
 }
 {
-  // the big earth spell breaks a stone at once; ore takes more than one
+  // the big earth spell breaks a stone at once; ore takes more small ones than a stone
   let w = down(70), stone = loneRock(w, 'stone');
   for (let s = 71; !stone && s < 120; s++) { w = down(s); stone = loneRock(w, 'stone'); }
   const rock = must(stone, 'a lone stone');
@@ -210,9 +210,9 @@ const sprout = `rune ${EARTH}; cast; wait 70; mana 99`, overgrowth = `rune ${EAR
   for (let s = 131; !ore && s < 260; s++) { w2 = down(s); ore = loneRock(w2, 'ore'); }
   const o = must(ore, 'a lone ore rock');
   const at = `tp ${(o.x - 28) / TILE} ${o.y / TILE}; face e`;
-  let e2 = play(w2, `${at}; ${overgrowth}`);
-  assert.deepEqual(eventsOf(e2, 'rock-broken').filter(e => e.prop === o.id), [], 'ore holds after one');
-  e2 = play(w2, `${at}; ${overgrowth}`);
+  let e2 = play(w2, `${at}; ${sprout}; ${at}; ${sprout}`);
+  assert.deepEqual(eventsOf(e2, 'rock-broken').filter(e => e.prop === o.id), [], 'ore holds after two small spells');
+  e2 = play(w2, `${at}; ${sprout}`);
   const ob = eventsOf(e2, 'rock-broken').filter(e => e.prop === o.id);
   assert.equal(ob.length, 1);
   assert.equal(must(ob[0], 'ore broke').item, 'ore');
