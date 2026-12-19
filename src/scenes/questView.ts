@@ -22,7 +22,7 @@ const MARKER = 'ui/story/marker.png';
 /** How long a quest just done stays, in steps, and the last part of that it spends fading. */
 const DONE_STEPS = 2 * STEP_HZ, FADE_STEPS = 0.6 * STEP_HZ;
 const H = 26, PAD_X = 8, ICON_W = 17, COUNT_GAP = 10, MIN_W = 96;
-const FONT = uiFont(16);
+const font = (): string => uiFont(16);
 
 function requestQuest(world: World, row: RequestRow): Quest {
   const p = requestProgress(world, row.id), q: Quest = { key: `request:${row.id}`, kind: 'request', title: row.title };
@@ -77,7 +77,7 @@ function onShow(world: World, tracker?: QuestTracker): { quest: Quest; alpha: nu
 
 /** The panel's place: right edge under the clock, as wide as its line. */
 function box(c: Ctx, q: Quest): { x: number; y: number; w: number; h: number } {
-  c.font = FONT;
+  c.font = font();
   const w = Math.ceil(Math.max(MIN_W, PAD_X * 2 + ICON_W + c.measureText(q.title).width + (q.count ? COUNT_GAP + c.measureText(q.count).width : 0)));
   return { x: view.w - 8 - w, y: clockBottom() + 4, w, h: H };
 }

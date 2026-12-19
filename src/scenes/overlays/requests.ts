@@ -15,13 +15,15 @@ import { currentQuest } from '../questView';
 import { objectiveText } from '../storyView';
 import type { UiInput } from '../controls';
 import { closeHint, dim, keysOnly, listMove, tappedOutside } from '../menu';
-import { icon, inRect, label, panel, type Rect, uiFont } from '../ui';
+import { fitSize, fitWrap, icon, inRect, label, panel, type Rect, uiFont, lineH } from '../ui';
 import type { Overlay } from './overlay';
 import { wrapText } from './talk';
 import { hintFor } from '../settings';
 import { must } from '../../must';
 
-const FONT = uiFont(16), LINE_H = 13;
+const font = (): string => uiFont(16);
+/** The gap between lines of a note's text. */
+const lineGap = (): number => lineH(13);
 const nameOf = (id: string): string => villagerRow(id)?.name ?? id;
 
 /** A reward in words: "20 gold, 3 Turnip". */
@@ -109,9 +111,9 @@ export class BoardOverlay implements Overlay {
     }
     notes.forEach((row, i) => {
       const r = this.note(i);
-      label(c, row.title, r.x + 8, r.y + 24, { size: 20 });
-      c.font = FONT;
-      wrapText(s => c.measureText(s).width, row.text, r.w - 16).slice(0, 5).forEach((line, k) => label(c, line, r.x + 8, r.y + 39 + k * LINE_H));
+      label(c, row.title, r.x + 8, r.y + 24, { size: fitSize(c, row.title, r.w - 14, 20) });
+      const text = fitWrap(c, row.text, r.w - 16, 16, 5, 13);
+      text.lines.forEach((line, k) => label(c, line, r.x + 8, r.y + 39 + k * text.gap, { size: text.size }));
       label(c, rewardText(row.reward), r.x + 20, r.y + r.h - 24, { color: 'text_muted' });
       label(c, this.isTaken(row) ? `Taken  ·  ${daysLeftText(this.world, row)}` : daysLeftText(this.world, row), r.x + (this.isTaken(row) ? 21 : 8), r.y + r.h - 10, { color: 'text_muted' });
     });
@@ -213,27 +215,27 @@ export class QuestLogOverlay implements Overlay {
     const follow = chosen && this.open(chosen) && !on ? keysOnly(`${hintFor('interact')}: follow     `) : '';
     label(c, 'Quests', b.x + PAD + 2, b.y + 23, { size: 24, color: 'cream', outline: true });
     label(c, follow + closeHint('requests'), b.x + b.w - PAD - 2, b.y + 21, { align: 'right', color: 'cream', outline: true });
-    c.font = FONT;
+    c.font = font();
     const measure = (s: string): number => c.measureText(s).width;
     entries.forEach((e, i) => {
       const r = this.rowBox(i);
       const text = e.kind === 'story' ? e.goal : e.row.title;
       label(c, fit(c, text, r.w - 20), r.x + 17, r.y + 13, { color: this.open(e) ? 'text' : 'text_muted' });
     });
-    c.font = FONT;
+    c.font = font();
     if (!chosen) {
       wrapText(measure, 'Nothing yet. Talk to people in town, and read the board by the well.', side.w - 20)
-        .forEach((line, i) => label(c, line, side.x + 10, side.y + 24 + i * LINE_H, { color: 'text_muted' }));
+        .forEach((line, i) => label(c, line, side.x + 10, side.y + 24 + i * lineGap(), { color: 'text_muted' }));
       return;
     }
     if (chosen.kind === 'story') {
       let y = side.y + 24;
       c.font = uiFont(20);
-      for (const line of wrapText(s => c.measureText(s).width, chosen.goal, side.w - 20)) { label(c, line, side.x + 10, y, { size: 20 }); y += 17; }
+      for (const line of wrapText(s => c.measureText(s).width, chosen.goal, side.w - 20)) { label(c, line, side.x + 10, y, { size: 20 }); y += lineH(17); }
       if (chosen.hint) {
         y += 6;
-        c.font = FONT;
-        for (const line of wrapText(measure, chosen.hint, side.w - 20)) { label(c, line, side.x + 10, y, { color: 'text_muted' }); y += LINE_H; }
+        c.font = font();
+        for (const line of wrapText(measure, chosen.hint, side.w - 20)) { label(c, line, side.x + 10, y, { color: 'text_muted' }); y += lineGap(); }
       }
       return;
     }
@@ -241,12 +243,12 @@ export class QuestLogOverlay implements Overlay {
     label(c, row.title, side.x + 10, side.y + 26, { size: 24 });
     label(c, `For ${nameOf(row.from)}  ·  ${open ? daysLeftText(world, row) : ENDED[st.status]}`, side.x + 10, side.y + 42, { color: 'text_muted' });
     let y = side.y + 62;
-    c.font = FONT;
-    for (const line of wrapText(measure, row.text, side.w - 20)) { label(c, line, side.x + 10, y); y += LINE_H; }
+    c.font = font();
+    for (const line of wrapText(measure, row.text, side.w - 20)) { label(c, line, side.x + 10, y); y += lineGap(); }
     if (open && row.hint) {
       y += 6;
-      c.font = FONT;
-      for (const line of wrapText(measure, row.hint, side.w - 20)) { label(c, line, side.x + 10, y, { color: 'text_muted' }); y += LINE_H; }
+      c.font = font();
+      for (const line of wrapText(measure, row.hint, side.w - 20)) { label(c, line, side.x + 10, y, { color: 'text_muted' }); y += lineGap(); }
     }
     const p = requestProgress(world, row.id);
     if (open) label(c, `Progress ${p.done} of ${p.of}`, side.x + 10, side.y + side.h - 26);
@@ -256,7 +258,7 @@ export class QuestLogOverlay implements Overlay {
 
 /** A line cut short with an ellipsis to fit a width, in the font set on `c`. */
 function fit(c: Ctx, text: string, w: number): string {
-  c.font = FONT;
+  c.font = font();
   if (c.measureText(text).width <= w) return text;
   let t = text;
   while (t.length > 1 && c.measureText(`${t}…`).width > w) t = t.slice(0, -1);

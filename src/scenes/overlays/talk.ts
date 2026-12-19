@@ -8,7 +8,7 @@ import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { nextHint } from '../menu';
 import { Babbler, voiceFor } from '../sound';
-import { icon, label, panel, type Rect, uiFont } from '../ui';
+import { fitWrap, icon, label, panel, type Rect, uiFont, lineH } from '../ui';
 import type { Overlay } from './overlay';
 
 /** Letters shown per step while the line types out: 45 a second, slow enough to hear it said. */
@@ -74,11 +74,15 @@ export class TalkOverlay implements Overlay {
     const nameW = c.measureText(this.row?.name ?? this.villager).width;
     if (this.row && !this.tag) label(c, this.row.role, x + nameW + 8, b.y + 24, { color: 'text_muted' });
     if (this.tag) label(c, this.tag, b.x + b.w - 14, b.y + 24, { align: 'right', color: 'text_muted' });
-    c.font = uiFont(TEXT_SIZE);
-    const lines = wrapText(s => c.measureText(s).width, this.line, b.w - 74 - 16);
+    // two lines take the box's width; a third runs along the bottom beside the "next" hint, so a long line is wrapped
+    // short of it (and, with the bigger touch text, a little smaller if it needs to be to stay on three lines)
+    c.font = uiFont(16);
+    const hintW = c.measureText(nextHint()).width + 10;
+    const two = fitWrap(c, this.line, b.w - 74 - 16, TEXT_SIZE, 2);
+    const { lines, size } = two.lines.join(' ') === this.line ? two : fitWrap(c, this.line, b.w - 74 - 16 - hintW, TEXT_SIZE, 3);
     let left = Math.floor(this.shown);
     lines.forEach((text, i) => {
-      if (left > 0) label(c, text.slice(0, left), x, b.y + 42 + i * LINE_H, { size: TEXT_SIZE });
+      if (left > 0) label(c, text.slice(0, left), x, b.y + 42 + i * lineH(LINE_H), { size });
       left -= text.length + 1;
     });
     if (this.shown >= this.line.length) label(c, nextHint(), b.x + b.w - 16, b.y + b.h - 12, { align: 'right', color: 'text_muted' });

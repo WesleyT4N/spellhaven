@@ -12,10 +12,9 @@ import { levelOf, skillPoints } from '../../game/progress';
 import { hasSkill, learnBlock, manaCost, skillRow } from '../../game/skills';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { iconCentred, icon, inRect, kitColor, label, panel, type Rect, uiFont } from '../ui';
+import { fitWrap, iconCentred, icon, inRect, kitColor, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 import { closeHint, dim, tappedOutside } from '../menu';
-import { wrap } from './wrap';
 import { must } from '../../must';
 
 const ROW_H = 20, TOP = 36, PAD = 10, SIDE_W = 150, NODE = 34;
@@ -188,9 +187,8 @@ export class GrimoireOverlay implements Overlay {
       // a hint he has been given, after the shapes, on two lines when it is long
       if (s.hinted.includes(spell.id) && !s.known.includes(spell.id)) {
         const x = b.x + SHAPE_X + SHAPES.length * SHAPE_W;
-        c.font = uiFont(12);
-        const lines = wrap(`"${spell.hint}"`, b.x + b.w - 18 - x, t => c.measureText(t).width).slice(0, 2);
-        lines.forEach((l, j) => label(c, l, x, y + (lines.length > 1 ? j * 9 - 5 : 0), { size: 12, color: 'text_muted' }));
+        const { lines, size } = fitWrap(c, `"${spell.hint}"`, b.x + b.w - 18 - x, 12, 2);
+        lines.forEach((l, j) => label(c, l, x, y + (lines.length > 1 ? j * 9 - 5 : 0), { size, color: 'text_muted' }));
       }
     });
     label(c, `${s.known.length} of ${everySpell().length} spells found.`, b.x + 18, b.y + b.h - 17, { size: 12, color: 'text_muted' });
@@ -207,8 +205,8 @@ export class GrimoireOverlay implements Overlay {
     const row = skillRow(this.chosen);
     if (!row) return;
     label(c, row.name, side.x + 10, side.y + 22, { size: 20 });
-    c.font = uiFont(16);
-    wrap(row.about, side.w - 20, s => c.measureText(s).width).slice(0, 5).forEach((l, i) => label(c, l, side.x + 10, side.y + 44 + i * 14));
+    const about = fitWrap(c, row.about, side.w - 20, 16, 5);
+    about.lines.forEach((l, i) => label(c, l, side.x + 10, side.y + 44 + i * 14, { size: about.size }));
     const block = learnBlock(w, row.id), lb = this.learnButton();
     if (block) label(c, BLOCKED[block], lb.x + lb.w / 2, lb.y + 16, { align: 'center', color: block === 'done' ? 'good' : 'text_muted' });
     else label(c, 'Learn', lb.x + lb.w / 2, lb.y + 16, { align: 'center', color: 'cream' });
