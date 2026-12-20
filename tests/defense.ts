@@ -106,7 +106,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.deepEqual([must(placed[0], 'placed[0]').x, must(placed[0], 'placed[0]').y], [Math.round(w.mage.x / 32) * 32, (Math.floor(w.mage.y / 32) + 2) * 32]);
   assert.deepEqual([must(placed[0], 'placed[0]').x % 32, must(placed[0], 'placed[0]').y % 32], [0, 0]);
   assert.equal(feetOf(must(wardRow('trap'), "wardRow('trap')")).halfW, 30);
-  assert.equal(feetOf(must(wardRow('barrier'), "wardRow('barrier')")).halfW, 30, 'and so is a barrier');
+  assert.equal(feetOf(must(wardRow('barrier'), "wardRow('barrier')")).halfW, 30, 'and so is a barrier, along its wall');
   assert.equal(countItem(w.bag, 'trap'), 5, 'the one set down left the pack');
   assert.equal(countItem(w.bag, 'thorn'), 12, 'setting one down costs no materials: making it did');
   // the same spot twice, water, a wall, too far from town, an empty bag, something that is not a defense
@@ -317,16 +317,37 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
 }
 
 // ---- a barrier: it rises at dusk, the way round it is longer, and monsters that meet it break it
+// A barrier is a wall the player turns before he sets it down: the aim lock key with one in hand
+{
+  const w = fresh(`${STOCKED}; ${ON_SQUARE}`);
+  const row = must(wardRow('barrier'), "wardRow('barrier')");
+  assert.deepEqual(feetOf(row), { halfW: 30, halfD: 9 }, 'not turned, it runs east to west');
+  assert.deepEqual(feetOf(row, 1), { halfW: 9, halfD: 30 }, 'turned, north to south');
+  assert.deepEqual(feetOf(must(wardRow('trap'), "wardRow('trap')"), 1), { halfW: 30, halfD: 30 }, 'only a barrier turns');
+  assert.equal(eventsOf(play(w, 'lock'), 'defense-turned').length, 0, 'the staff in hand: the key takes aim as ever');
+  const turned = eventsOf(play(w, 'hold barrier; lock'), 'defense-turned');
+  assert.deepEqual(turned.map(e => e.turn), [1]);
+  assert.equal(w.mage.lock, null, 'and the press did not take aim');
+  play(w, 'place barrier');
+  assert.equal(must(w.defense.placed[0], 'placed[0]').turn, 1, 'the one set down keeps the turn');
+  assert.deepEqual(eventsOf(play(w, 'lock'), 'defense-turned').map(e => e.turn), [0], 'a second press turns it back');
+  play(w, 'tp 30 17.5; face s; place barrier');
+  assert.equal(must(w.defense.placed[1], 'placed[1]').turn, undefined);
+  const back = must(loadSave(saveText(w)), 'the save');
+  assert.equal(must(back.defense.placed[0], 'placed[0]').turn, 1, 'a save keeps it');
+}
+
 {
   const w = fresh(`${STOCKED}; calm off`);
   // across the east road where it runs between the smithy's corner and the trees
   const east = must(GATES.east, 'GATES.east');
   const before = distToInn(w, east.x, east.y);
   // two side by side close the east road
-  play(w, 'tp 44 11; face e; place barrier; tp 44 13; face e; place barrier; tp 4 26; day 2; clock 20:59; wait 70');
+  // (the road runs east to west, so each is turned to run north to south: the aim lock key with one in hand)
+  play(w, 'hold barrier; lock; tp 44 11; face e; place barrier; tp 44 13; face e; place barrier; tp 4 26; day 2; clock 20:59; wait 70');
   const walls = stateIn(w, 'town').actors.filter(a => a.row === 'barrier');
   assert.equal(walls.length, 2, 'both barriers rose');
-  assert.deepEqual(must(walls[0], 'walls[0]').feet, { halfW: 30, halfD: 30 });
+  assert.deepEqual(must(walls[0], 'walls[0]').feet, { halfW: 9, halfD: 30 }, 'a wall: a strip across its square, the way it was turned');
   const after = distToInn(w, east.x, east.y);
   assert.ok(after > before + 30, `the way from the east gate got longer (${before} to ${after})`);
   assert.ok(Number.isFinite(after), 'and there still is one');

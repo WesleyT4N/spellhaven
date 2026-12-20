@@ -179,7 +179,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       // no sound of their own: another event of the same moment makes it, or nothing is seen happening (following a
       // quest is chosen in the quest log, which makes the menu's own sound; a story goal done is the play scene's, see questView.ts)
       case 'actor-healed': case 'actor-pushed': case 'cast-cancelled': case 'cast-end': case 'effect-landed':
-      case 'furniture-turned': case 'hit': case 'mana-restored': case 'plot-made': case 'plot-watered': case 'quick-set':
+      case 'furniture-turned': case 'defense-turned': case 'hit': case 'mana-restored': case 'plot-made': case 'plot-watered': case 'quick-set':
       case 'quest-tracked': case 'request-cleared': case 'story-beat': case 'talk': case 'use-cancelled': case 'use-start':
       // spilling is heard as whatever spilled it (a monster falling, a tree, a plant pulled); a piece setting off for the mage as its catch
       case 'dropped': case 'drop-pulled':

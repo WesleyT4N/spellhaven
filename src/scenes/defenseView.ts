@@ -11,7 +11,7 @@ import { wardRow } from '../game/data/wards';
 import { waveCount } from '../game/data/waves';
 import { heldItem } from '../game/bag';
 import { TILE } from '../game/area';
-import { DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, isDefenseActor, minutesToNight, mudOf, placeSpot, TOWN, type Placed } from '../game/defense';
+import { DEFENSE, DEFENSES_UNLOCK, feetOf, INN_DOOR, innHealth, isDefenseActor, minutesToNight, mudOf, placeSpot, TOWN, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import type { ParticleFx } from './particleFx';
@@ -60,6 +60,12 @@ export function drawPlaceGhost(c: Ctx, world: World): void {
   c.fillRect(x, y, w, h);
   c.globalAlpha = 0.8;
   c.fillRect(x, y, w, 2); c.fillRect(x, y + h - 2, w, 2); c.fillRect(x, y, 2, h); c.fillRect(x + w - 2, y, 2, h);
+  if (row.kind === 'barrier') {
+    // a barrier is a wall across its square: the strip it will block, the way it is turned now
+    const f = feetOf(row, world.defense.turn);
+    c.globalAlpha = 0.55;
+    c.fillRect(at.x - f.halfW, at.y - f.halfD, f.halfW * 2, f.halfD * 2);
+  }
   c.globalAlpha = 1;
 }
 
@@ -86,6 +92,15 @@ const RISE = 22, SINK = 26;
 const TRUNK_FRONT = 4;
 
 /** How far a barrier has been broken down: 0 whole, 1 torn, 2 nearly through. Each has its own model. */
+/** The angle a raised barrier's model is turned by: a quarter turn when its wall runs north to south. */
+const angleOf = (world: World, id: string): number => (world.defense.placed.find(p => p.id === id)?.turn ? Math.PI / 2 : 0);
+type P3 = readonly [number, number, number];
+/** A model's corners turned about its upright axis by `angle`, or nothing to do when it is not turned. */
+function turned(angle: number): ((q: P3) => P3) | null {
+  if (!angle) return null;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return q => [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]];
+}
 const wornOf = (a: Actor): 0 | 1 | 2 => (a.hp > a.maxHp * 0.66 ? 0 : a.hp > a.maxHp * 0.33 ? 1 : 2);
 
 /**
@@ -98,9 +113,9 @@ export class BarrierView {
   /** Frames since each barrier rose, by its id; one that was standing when the mage came in is not here. */
   private rising = new Map<string, number>();
   /** The barriers that stood last frame: where, and how worn. */
-  private stood = new Map<string, { x: number; y: number; worn: 0 | 1 | 2 }>();
+  private stood = new Map<string, { x: number; y: number; worn: 0 | 1 | 2; angle: number }>();
   /** The ones going down. */
-  private sinking: Array<{ x: number; y: number; worn: 0 | 1 | 2; t: number }> = [];
+  private sinking: Array<{ x: number; y: number; worn: 0 | 1 | 2; angle: number; t: number }> = [];
   private seen = false;
 
   onEvents(events: readonly GameEvent[]): void {
@@ -113,8 +128,9 @@ export class BarrierView {
     this.sinking = this.sinking.filter(s => ++s.t < SINK);
     const here = world.mage.area === TOWN, now = here ? stateIn(world, TOWN).actors.filter(a => isDefenseActor(a) && a.id !== INN_DOOR.id) : [];
     if (here && this.seen) for (const [id, s] of this.stood) if (!now.some(a => a.id === id)) this.sinking.push({ ...s, t: 0 });
+    const was = new Map(this.stood);
     this.stood.clear();
-    for (const a of now) this.stood.set(a.id, { x: a.x, y: a.y, worn: wornOf(a) });
+    for (const a of now) this.stood.set(a.id, { x: a.x, y: a.y, worn: wornOf(a), angle: was.get(a.id)?.angle ?? angleOf(world, a.id) });
     if (!here) this.sinking.length = 0;
     this.seen = here;
   }
@@ -127,7 +143,8 @@ export class BarrierView {
     const hit = feel.recoil(a.id), x = Math.round(a.x) + hit.x, y = Math.round(a.y) + TRUNK_FRONT + hit.y, t = this.rising.get(a.id);
     // coming up: thin and low at first, then to its full height with a little spring
     const k = t === undefined ? 1 : t / RISE, up = k >= 1 ? 1 : 1 - (1 - k) * (1 - k) * (1 - 0.35 * Math.sin(k * Math.PI)), wide = 0.55 + 0.45 * up;
-    v.model(BARRIER, x, y, m, { tex: { path: BARRIER, dx: 0, dy: worn * s.h }, turn: up < 1 ? q => [q[0] * wide, q[1] * wide, q[2] * up] : undefined, glow: hit.flash ? 0.9 : 0 });
+    const spin = turned(this.stood.get(a.id)?.angle ?? 0);
+    v.model(BARRIER, x, y, m, { tex: { path: BARRIER, dx: 0, dy: worn * s.h }, turn: up < 1 || spin ? q => { const r = spin ? spin(q) : q; return [r[0] * wide, r[1] * wide, r[2] * up]; } : undefined, glow: hit.flash ? 0.9 : 0 });
     v.blob(x, y - 2, 20 * wide);
     const bar = y - (worn === 2 ? 58 : 94); // over its crown, or over the break once it has snapped
     if (a.hp < a.maxHp && up >= 1) v.drawn({ x: x - 14, y: y - 100, w: 28, h: 104 }, y + 2, g => {
@@ -144,7 +161,7 @@ export class BarrierView {
     if (!s) return;
     for (const b of this.sinking) {
       const m = assetModel(BARRIER)?.shapes[b.worn], k = b.t / SINK, up = 1 - k * k;
-      if (m) v.model(BARRIER, Math.round(b.x), Math.round(b.y) + TRUNK_FRONT, m, { tex: { path: BARRIER, dx: 0, dy: b.worn * s.h }, turn: q => [q[0] * (0.7 + 0.3 * up), q[1] * (0.7 + 0.3 * up), q[2] * up], still: true, fade: Math.max(0, k * 1.6 - 0.6) });
+      if (m) v.model(BARRIER, Math.round(b.x), Math.round(b.y) + TRUNK_FRONT, m, { tex: { path: BARRIER, dx: 0, dy: b.worn * s.h }, turn: q => { const spin = turned(b.angle), r = spin ? spin(q) : q; return [r[0] * (0.7 + 0.3 * up), r[1] * (0.7 + 0.3 * up), r[2] * up]; }, still: true, fade: Math.max(0, k * 1.6 - 0.6) });
     }
   }
 }

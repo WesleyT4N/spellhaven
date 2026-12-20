@@ -52,7 +52,19 @@ export const DEFENSE = {
 } as const;
 
 /** The ground a defense takes up: a square `size` tiles a side (2 by 2 for all three), a little short of the tile lines. */
-export const feetOf = (row: WardRow): Feet => ({ halfW: row.size * 16 - 2, halfD: row.size * 16 - 2 });
+/** How a barrier is turned: 0 its wall runs east to west, 1 north to south. */
+export type Turn = 0 | 1;
+/** Half the thickness of a barrier's wall, in pixels: the strip of ground it blocks is this deep each side of its line. */
+export const WALL_HALF = 9;
+/**
+ * The ground a defense takes. A trap or a ward takes its whole square. A barrier is a wall: it blocks a strip across
+ * the middle of its square, as long as the square and `WALL_HALF` each side of the line, the way it is turned.
+ */
+export const feetOf = (row: WardRow, turn: Turn = 0): Feet => {
+  const half = row.size * 16 - 2;
+  if (row.kind !== 'barrier') return { halfW: half, halfD: half };
+  return turn ? { halfW: WALL_HALF, halfD: half } : { halfW: half, halfD: WALL_HALF };
+};
 export const MONSTER_FEET: Feet = { halfW: 9, halfD: 4 };
 /** Where the inn's door is hit: just inside the wall above the doorstep, so nobody can stand on it. */
 export const INN_DOOR = { id: 'inn-door', x: DOORS.inn.x, y: DOORS.inn.y - 12 };
@@ -67,6 +79,8 @@ export interface Placed {
   charges: number;
   /** Steps until it can fire again. */
   cd: number;
+  /** A barrier turned to run north to south (1). Absent, it runs east to west. */
+  turn?: Turn;
   /** A frost ward's ground churned to mud by an earth spell: steps until it dries (defense/moat.ts). Absent when it is not. */
   mud?: number;
 }
@@ -91,6 +105,8 @@ export interface Night {
 
 export interface DefenseState {
   placed: Placed[];
+  /** How the barrier in his hand is turned: the next one set down stands this way. Absent, east to west. */
+  turn?: Turn;
   /** How many defenses have ever been placed (makes their ids). */
   made: number;
   /** The night in progress, from dusk until the morning after. Null on every other step. */

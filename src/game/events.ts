@@ -157,6 +157,7 @@ export type GameEvent =
   | { type: 'defense-made'; ward: string }
   | { type: 'defenses-unlocked' }
   | { type: 'defense-placed'; id: string; ward: string; x: number; y: number }
+  | { type: 'defense-turned'; turn: 0 | 1 }
   | { type: 'defense-lifted'; id: string; ward: string; x: number; y: number; refund: boolean }
   | { type: 'defense-fired'; id: string; ward: string; x: number; y: number; left: number }
   | { type: 'defense-spent'; id: string; ward: string; x: number; y: number }
