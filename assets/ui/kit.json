@@ -530,10 +530,10 @@
    "h": 28,
    "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
   },
-  "bar_fill_xp_6": {
+  "bar_fill_xp_2": {
    "w": 4,
-   "h": 6,
-   "note": "stretch horizontally inside bar_frame_10; the XP bar"
+   "h": 2,
+   "note": "stretch horizontally inside bar_frame_6; the thin XP bar"
   },
   "icon_stone": {
    "w": 11,
