@@ -15,7 +15,7 @@ import { DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, mudOf, p
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import type { ParticleFx } from './particleFx';
-import { clockText } from '../game/calendar';
+import { clockText, ROUGH_MINUTES } from '../game/calendar';
 import type { World } from '../game/world';
 import { stateHere, stateIn } from '../game/here';
 import type { HdView } from './hdView';
@@ -162,6 +162,6 @@ export function drawNightText(c: Ctx, world: World): void {
       label(c, n.phase === 'won' ? 'The monsters slink back into the woods.' : 'The night is lost.', view.w / 2, H / 2, { align: 'center', outline: true });
     }
   } else if (left !== null) {
-    label(c, world.time.minutes >= DEFENSE.bell ? `Night falls in ${timeText(left)}` : `Monsters come at ${clockText(DEFENSE.start)}`, mid, b.y + 15, { align: 'center' });
+    label(c, world.time.minutes >= DEFENSE.bell ? `Night falls in ${timeText(left, ROUGH_MINUTES)}` : `Monsters come at ${clockText(DEFENSE.start)}`, mid, b.y + 15, { align: 'center' });
   }
 }

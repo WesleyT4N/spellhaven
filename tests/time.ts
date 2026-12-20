@@ -11,7 +11,7 @@ import { eventsOf } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { grant } from '../src/game/progress';
 import { loadSave, saveText } from '../src/game/save';
-import { clockText, closesWeek, DAY_END, DAY_START, dayOfWeek, daysToDefense, isDefenseDay, LATE_WAKE, phaseOf, nightNumber, weekOf } from '../src/game/calendar';
+import { clockText, roughMinutes, closesWeek, DAY_END, DAY_START, dayOfWeek, daysToDefense, isDefenseDay, LATE_WAKE, phaseOf, nightNumber, weekOf } from '../src/game/calendar';
 import { DAY_SECONDS, nearBed, STEPS_PER_MINUTE } from '../src/game/time';
 import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { stateIn } from '../src/game/here';
@@ -102,6 +102,9 @@ assert.deepEqual([4, 7, 10, 14].map(closesWeek), [false, true, false, false], 'o
 // how the time reads and looks
 assert.deepEqual([360, 719, 720, 1439, 1440, 1499].map(m => clockText(m)), ['6:00 AM', '11:59 AM', '12:00 PM', '11:59 PM', '12:00 AM', '12:59 AM']);
 assert.equal(clockText(1439, 10), '11:50 PM');
+// time left is shown in ten-minute steps, rounded up: it reads 0 only once it is over
+assert.deepEqual([133, 130, 121, 10, 0.2, 0, -3].map(m => roughMinutes(m)), [140, 130, 130, 10, 10, 0, 0]);
+assert.equal(roughMinutes(7, 1), 7);
 assert.deepEqual([360, 1079, 1080, 1260, 1499].map(phaseOf), ['day', 'day', 'evening', 'night', 'night']);
 assert.deepEqual(skyColour(12 * 60), [255, 255, 255], 'midday is untinted');
 const night = skyColour(DAY_END - 1);

@@ -33,6 +33,11 @@ export const nightNumber = (day: number): number => Math.floor((day - FIRST_DEFE
 /** The defense night that closes a week: the week's page follows it. */
 export const closesWeek = (day: number): boolean => isDefenseDay(day) && dayOfWeek(day) === WEEK_DAYS;
 
+/** Decided: the HUD's clock and every countdown move in ten-minute steps. */
+export const ROUGH_MINUTES = 10;
+/** Time left, rounded up to `every` minutes: 121 is 130 and 0.2 is 10, so a countdown reads 0 only once it is over. */
+export const roughMinutes = (minutes: number, every = ROUGH_MINUTES): number => Math.ceil(Math.max(0, minutes) / every) * every;
+
 /** "6:00 AM". `every` rounds down to that many minutes (the HUD shows ten-minute steps). */
 export function clockText(minutes: number, every = 1): string {
   const m = Math.floor(minutes / every) * every;

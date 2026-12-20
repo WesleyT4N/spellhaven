@@ -11,15 +11,17 @@ import type { GameEvent } from '../../game/events';
 import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
+import { ROUGH_MINUTES, roughMinutes } from '../../game/calendar';
 import { bar, fitWrap, icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
 import { closeHint, dim, keysOnly, listMove, tappedOutside } from '../menu';
 import { must } from '../../must';
 
-/** "3 h", "2 h 10 min", "40 min": a stretch of game time in words. */
-export function timeText(minutes: number): string {
-  const m = Math.max(0, Math.ceil(minutes)), h = Math.floor(m / 60);
+/** "3 h", "2 h 10 min", "40 min": a stretch of game time in words. `every` rounds it up to that many minutes
+ *  (a countdown passes `ROUGH_MINUTES`: game minutes go by too fast to read one by one). */
+export function timeText(minutes: number, every = 1): string {
+  const m = roughMinutes(minutes, every), h = Math.floor(m / 60);
   return h && m % 60 ? `${h} h ${m % 60} min` : h ? `${h} h` : `${m} min`;
 }
 
@@ -130,7 +132,7 @@ export class BenchOverlay implements Overlay {
     } else {
       const brew = must(w.tower.brew, 'the brew'), r = recipeRow(brew.recipe), left = brewLeft(w) ?? 0;
       label(c, `Brewing: ${itemRow(r?.makes ?? '')?.name ?? brew.recipe}`, n.x + n.w / 2, n.y + 24, { size: 20, align: 'center' });
-      label(c, brew.ready ? 'It is ready.' : `Ready in ${timeText(left)}.`, n.x + n.w / 2, n.y + 122, { align: 'center', color: 'text_muted' });
+      label(c, brew.ready ? 'It is ready.' : `Ready in ${timeText(left, ROUGH_MINUTES)}.`, n.x + n.w / 2, n.y + 122, { align: 'center', color: 'text_muted' });
     }
     const hint = s === 'broken' ? keysOnly('Enter: mend it') : s === 'empty' ? keysOnly(`${hintFor('up')} ${hintFor('down')}: choose     Enter: start the brew`) : 'Come back when it is done.';
     label(c, this.message || hint, b.x + 14, b.y + b.h - 10, { color: 'cream', outline: true });
