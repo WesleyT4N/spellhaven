@@ -72,7 +72,7 @@ export interface MonsterRow {
    * if none stood, and passes over them. Soaked (Wet) it cannot fly: it walks, and walls stop it like anyone.
    */
   flies?: boolean;
-  /** Its hits on a barrier, a pillar or the inn's door do this many times their damage (the Bark Ram, the Slag Golem). */
+  /** Its hits on a barrier, a pillar or the inn's door do this many times their damage (the Bark Ram). */
   siege?: number;
   /** A mender's croak gives this much HP back to every other living monster within `radius` of it. */
   mends?: number;
@@ -131,7 +131,7 @@ export const MONSTERS: MonsterRow[] = [
     notice: 160, range: 120, radius: 18, windup: 40, strike: 12, recover: 66, poise: 1, shove: 0.9, drops: [{ item: 'salt', chance: 0.5 }, { item: 'ore', chance: 0.15 }] },
   // the raiders: three monsters that only ever come on a defense night, each with a job that matters there. The Dusk
   // Moth flies over barriers (soak it and it has to walk); the Bark Ram is slow and tough and breaks barriers and
-  // the inn's door three times as fast; the Balm Toad hurts nobody but keeps mending the monsters round it
+  // the inn's door twice as fast; the Balm Toad hurts nobody but keeps mending the monsters round it
   { id: 'dusk-moth', name: 'Dusk Moth', sprite: 'monsters/dusk-moth.png', hp: 16, speed: 92, behavior: 'chaser', damage: 5, tag: 'force', weak: 'water', resists: ['wind'], flies: true, burns: true,
     notice: 150, range: 40, radius: 20, windup: 24, strike: 10, recover: 44, poise: 0, shove: 1.4, drops: [{ item: 'herb', chance: 0.4 }] },
   { id: 'bark-ram', name: 'Bark Ram', sprite: 'monsters/bark-ram.png', hp: 56, speed: 48, behavior: 'chaser', damage: 12, tag: 'force', weak: 'fire', resists: ['wind', 'earth'], burns: true, siege: 2,

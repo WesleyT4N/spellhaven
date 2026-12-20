@@ -24,16 +24,16 @@
     "It stays long enough to count the doors. Then it runs back into the trees."
   ],
   "card.scout-deep": [
-    "Rock mites sit on the east road, the kind from down in the mine. They've never come this far up.",
-    "One taps the ground and listens. Then they scuttle off toward the mountain."
+    "Rock mites sit on the east road, the kind from down in the mine. A shell crab from the beach waits with them.",
+    "One mite taps the ground and listens. Then they all scuttle off, back the way they came."
   ],
   "card.scout-briar": [
     "Imps stand on the east road again, and grey moths circle over them in broad daylight.",
     "The brambles behind them are moving, and there's no wind."
   ],
   "card.scout-dusk": [
-    "Moths hang over the east road, more than you can count.",
-    "They scatter to the west and the north. Tonight won't come from one side."
+    "Moths hang over the east road, more than you can count. A shell crab sits under them, waiting.",
+    "When they go, they don't all go the same way. Tonight won't come from one side."
   ],
   "card.dusk-first": [
     "The inn bell rings. Out past the east gate, a few shapes wait at the edge of the trees.",
@@ -42,17 +42,20 @@
   ],
   "card.dusk-deep": [
     "The inn bell rings. The ground past the gate shakes under slow, heavy steps.",
-    "A giant of dark rock walks behind the mites, with fire in its seams. Fire won't hurt that. Water might.",
+    "Behind the mites walks a giant of dark rock, with fire in its seams.",
+    "Fire won't trouble it, and neither will stone. Water might.",
     "They'll come once it's dark. Be ready."
   ],
   "card.dusk-briar": [
     "The inn bell rings. The tree line has crept closer, and it has antlers.",
-    "A great thing of thorns leads them. It shrugs off water and wind, but dry bramble burns.",
+    "It's the thorny thing from the first night, whole again. Water, wind and earth won't do much to it.",
+    "But it's still dry bramble, and dry bramble burns.",
     "They'll come once it's dark. Be ready."
   ],
   "card.dusk-dusk": [
-    "The inn bell rings. Shapes gather on every road into town.",
-    "The rock giant is back, and bigger. Soak it. Soak the moths too, or your walls mean nothing to them.",
+    "The inn bell rings. Shapes gather on every road into town, not just this one.",
+    "The rock giant is back, and bigger. Water is still what it fears.",
+    "And moths, a cloud of them. Walls mean nothing to them unless their wings are wet.",
     "They'll come once it's dark. Be ready."
   ],
   "story.welcome": [
