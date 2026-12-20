@@ -26,28 +26,32 @@ const smoke = (rate: number, size: number, spread = 2, sooty = false): Emitter[]
   { at: 'hit', rate, dur: HELD, kind: 'puff', shape: { disc: spread }, dir: [1, 0, 0], speed: [3, 6], up: [10, 16], spread: 3, drag: 0.3, size: [size * 0.4, size], life: [1.3, 1.9], ramp: 'cloud', rampFrom: sooty ? 1 : 0, a: 0.85 },
 ];
 
-/** Where a ring wall's rings float: three stacks along the wall (written running east), each of three rings one over the other, smaller the higher. */
-const RING_STACKS = [-21, 0, 21], RING_LEVELS: ReadonlyArray<readonly [number, number]> = [[6, 10], [15, 6.5], [24, 3.5]];
+/** How high the middle of a ring wall's gate floats, and its rings from the rim in: radius, band, and whether it is dashed. */
+const GATE_H = 30, GATE_RINGS: ReadonlyArray<readonly [number, number, boolean]> = [[27, 3, false], [21, 2.4, true], [13, 2, false]];
 /**
- * A raised barrier: a wall of arcane rings floating in three stacks, each ring turning slowly, every other one
- * dashed and turning the other way, with a few glints drifting up between them and their light on the ground.
- * `worn` is how far it has been broken down: each stage loses the top ring of every stack.
+ * A raised barrier: an arcane gate standing on edge along the wall (written running east), three rings one inside
+ * the other, the dashed one turning, with runes circling in its plane, glints drifting up through it, a dashed ring
+ * turning on the ground under it and its light on the ground. `worn` is how far it has been broken down: each stage
+ * loses the innermost ring left, and the runes thin out.
  */
 const ringWall = (worn: 0 | 1 | 2): Emitter[] => [
-  ...RING_STACKS.flatMap((x, i) => RING_LEVELS.slice(0, 3 - worn).map(([h, r], j): Emitter => (
-    { at: 'hit', n: 1, follow: true, kind: 'ring', off: [x, 0, h], r: [1, r], grow: 0.35 + j * 0.12, thick: [3 - j * 0.6, 3 - j * 0.6], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2 - j, rampTo: 2 - j, glow: 1.6, dashed: j === 1, spin: (i + j) % 2 ? [-0.7, -0.7] : [0.5, 0.5], fade: 'none' }))),
-  { at: 'hit', n: 1, follow: true, kind: 'light', r: [38, 38], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 2, a: 0.4, glow: 0.5, fade: 'none' },
-  { at: 'hit', rate: 7 - worn * 2, dur: HELD, kind: 'star', shape: { box: [27, 3, 0] }, hJ: [3, 26 - worn * 8], up: [6, 12], size: [2.6, 0.6], life: [0.6, 1], ramp: 'magic', glow: 1.7 },
+  ...GATE_RINGS.slice(0, 3 - worn).map(([r, thick, dashed], j): Emitter => (
+    { at: 'hit', n: 1, follow: true, upright: true, kind: 'ring', off: [0, 0, GATE_H], r: [1, r], grow: 0.3 + j * 0.15, thick: [thick, thick], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2 - j, rampTo: 2 - j, glow: 1.6, dashed, spin: [j % 2 ? -0.6 : 0.4, j % 2 ? -0.6 : 0.4], fade: 'none' })),
+  { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [4, 24], grow: 0.4, thick: [1.6, 1.6], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 2, glow: 1.3, dashed: true, spin: [0.5, 0.5], fade: 'none' },
+  { at: 'hit', n: 1, follow: true, kind: 'light', r: [40, 40], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 2, a: 0.5, glow: 0.6, fade: 'none' },
+  // runes drifting up the face of the gate, and glints through it
+  { at: 'hit', rate: 2.4 - worn * 0.7, dur: HELD, kind: 'rune', shape: { box: [20, 1, 0] }, hJ: [10, 44], up: [5, 9], size: [6, 4], sj: 0, life: [1.2, 1.6], ramp: 'magic', rampFrom: 0, rampTo: 2, glow: 1.7, fade: 'inout' },
+  { at: 'hit', rate: 14 - worn * 4, dur: HELD, kind: 'star', shape: { box: [24, 1.5, 0] }, hJ: [4, 54], up: [8, 16], size: [3, 0.6], life: [0.6, 1], ramp: 'magic', glow: 1.8 },
 ];
 /** A ring wall going out, broken or at dawn: each ring that stood closes to nothing and glints scatter. */
 const ringWallFall = (worn: 0 | 1 | 2): Emitter[] => [
-  ...RING_STACKS.flatMap(x => RING_LEVELS.slice(0, 3 - worn).map(([h, r]): Emitter => (
-    { at: 'hit', n: 1, kind: 'ring', off: [x, 0, h], r: [r, 0.5], thick: [3, 0.8], life: [0.4, 0.4], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.5, fade: 'none' }))),
-  { at: 'hit', n: 14, kind: 'star', shape: { box: [27, 3, 0] }, hJ: [3, 26], spread: 26, up: [10, 26], size: [3, 0.6], life: [0.4, 0.7], ramp: 'magic', glow: 1.7 },
+  ...GATE_RINGS.slice(0, 3 - worn).map(([r, thick]): Emitter => (
+    { at: 'hit', n: 1, upright: true, kind: 'ring', off: [0, 0, GATE_H], r: [r, 0.5], thick: [thick, 0.8], life: [0.4, 0.4], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.5, fade: 'none' })),
+  { at: 'hit', n: 18, kind: 'star', shape: { box: [24, 2, 0] }, hJ: [4, 54], spread: 30, up: [10, 26], size: [3.2, 0.6], life: [0.4, 0.7], ramp: 'magic', glow: 1.8 },
 ];
 
 const BURST_ROWS = {
-  /** A barrier's wall of rings going out, by how worn it was (`ringWallFall`). */
+  /** A barrier's gate of rings going out, by how worn it was (`ringWallFall`). */
   'ring-wall-fall-0': ringWallFall(0), 'ring-wall-fall-1': ringWallFall(1), 'ring-wall-fall-2': ringWallFall(2),
   /** A grey puff at the staff when a cast fizzles. */
   'fizzle-puff': [
@@ -274,7 +278,7 @@ const BURST_ROWS = {
 } as const satisfies Record<string, readonly Emitter[]>;
 
 const STEADY_ROWS = {
-  /** A raised barrier's wall of rings, whole and at its two stages of wear (`ringWall`). */
+  /** A raised barrier's gate of rings, whole and at its two stages of wear (`ringWall`). */
   'ring-wall-0': ringWall(0), 'ring-wall-1': ringWall(1), 'ring-wall-2': ringWall(2),
   /** The fire in the tower room's fireplace. */
   'hearth-fire': fire(1.2),

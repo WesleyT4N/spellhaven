@@ -66,6 +66,8 @@ export interface Emitter {
   ramp?: RampName; rampFrom?: number; rampTo?: number; glow?: number; a?: number; fade?: 'out' | 'inout' | 'none';
   spin?: Range; stretch?: number; trail?: number; width?: Range;
   follow?: boolean; carry?: boolean;
+  /** A ring that stands on edge, along the way its play faces: in the plane of a wall written running east. */
+  upright?: boolean;
   /** Starts on the ground under the anchor, not at its height (a ring where a shot lands). */
   ground?: boolean;
   r?: readonly [Range, Range]; thick?: readonly [number, number]; grow?: number; dashed?: boolean;
@@ -115,7 +117,7 @@ export interface Particle {
   glyph: number;
   splash?: RampName; splashSize: number;
   // rings, light pools and puddles
-  r0: number; r1: number; t0: number; t1: number; dashed: boolean;
+  r0: number; r1: number; t0: number; t1: number; dashed: boolean; upright: boolean;
   // the ways of moving other than flying free
   orb?: { cx: number; cy: number; ang: number; r: number; w: number; dr: number };
   coil?: { x: number; y: number; r: number; ang: number; w: number };
@@ -331,7 +333,7 @@ export class Particles {
       s0: size[0] * j, s1: size[1] * j, rot: this.rnd() * TAU, spin: this.pick(e.spin) * (this.rnd() < 0.5 ? -1 : 1), stretch: e.stretch ?? 0,
       grow: e.grow ?? 0, ax: ax / al, ay: ay / al, az: az / al, glyph: Math.floor(this.rnd() * 4),
       splash: e.splash, splashSize: e.splashSize ?? 1,
-      r0: this.pick(r[0]), r1: this.pick(r[1]), t0: th[0], t1: th[1], dashed: e.dashed ?? false,
+      r0: this.pick(r[0]), r1: this.pick(r[1]), t0: th[0], t1: th[1], dashed: e.dashed ?? false, upright: e.upright ?? false,
       ox: wx, oy: wy, oh, trN: 0, w0: 0,
     };
     if (e.swirl !== undefined) {

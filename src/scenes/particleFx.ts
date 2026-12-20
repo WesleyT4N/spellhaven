@@ -138,7 +138,7 @@ function drawOne(stage: FxStage, p: Particle): void {
     const puddle = p.kind === 'disc';
     // a puddle dries up by shrinking: toon shapes do not fade
     toon.onGround(puddle ? PUDDLE : p.dashed ? DASHED : RING, p.x, p.y, Math.max(0, p.h) + 0.6, lk.radius * (puddle ? Math.min(1, lk.a * 1.5) : 1), lk.thick, p.rot,
-      lk.r, lk.g, lk.b, puddle ? 1 : lk.a, p.glow);
+      lk.r, lk.g, lk.b, puddle ? 1 : lk.a, p.glow, p.upright ? p.play.cos : 0, p.upright ? p.play.sin : 0);
     return;
   }
   if (p.tr) drawTrail(toon, p, lk.r, lk.g, lk.b, lk.a);

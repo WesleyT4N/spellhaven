@@ -112,12 +112,14 @@ void main(){
 
 // what lies on the ground: rings, dashed rings and puddles, each a square around its middle
 const GROUND_VERT = `
-in vec3 iPos; in vec4 iG; in vec4 iCol; in float iGlow;
+in vec3 iPos; in vec4 iG; in vec4 iCol; in float iGlow; in vec2 iUp;
 out vec2 vM; out vec4 vG; out vec4 vCol; out float vGlow;
 void main(){
   float R = iG.x + iG.y * 0.5 + 2.0;
   vM = position.xy * R;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(vM, 0.0), 1.0);
+  // lying flat, or (iUp, a direction along the ground) standing on edge along that direction, its middle at iPos
+  vec3 off = dot(iUp, iUp) > 0.0 ? vec3(vM.x * iUp.x, vM.x * iUp.y, vM.y) : vec3(vM, 0.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + off, 1.0);
   vG = iG; vCol = iCol; vGlow = iGlow;
 }`;
 const GROUND_FRAG = HEAD + `
@@ -242,7 +244,7 @@ function runeTexture(): DataTexture {
 
 const MESH_SPEC = [['iPos', 3], ['iQ', 4], ['iS', 3], ['iCol', 4], ['iGlow', 1]] as const;
 const FLAT_SPEC = [['iPos', 3], ['iVel', 3], ['iCol', 4], ['iP', 4], ['iGlow', 1]] as const;
-const GROUND_SPEC = [['iPos', 3], ['iG', 4], ['iCol', 4], ['iGlow', 1]] as const;
+const GROUND_SPEC = [['iPos', 3], ['iG', 4], ['iCol', 4], ['iGlow', 1], ['iUp', 2]] as const;
 const TRAIL_SPEC = [['iA', 3], ['iB', 3], ['iW', 2], ['iCA', 4], ['iCB', 4], ['iGlow', 1]] as const;
 
 export class ToonFx {
@@ -310,12 +312,15 @@ export class ToonFx {
     put(c[0], i, x, y, h); put(c[1], i, vx, vy, vh); put(c[2], i, r, g, b, a); put(c[3], i, size, rot, shape, stretch); put(c[4], i, glow);
   }
 
-  /** Something lying on the ground at (x, y), `h` above it: a ring of radius `radius` and band `thick` (`RING`, `DASHED`, turned by `rot`) or a puddle (`PUDDLE`). */
-  onGround(shape: number, x: number, y: number, h: number, radius: number, thick: number, rot: number, r: number, g: number, b: number, a: number, glow: number): void {
+  /**
+   * Something lying on the ground at (x, y), `h` above it: a ring of radius `radius` and band `thick` (`RING`, `DASHED`, turned by `rot`) or a puddle (`PUDDLE`).
+   * With (`ux`, `uy`), a direction along the ground, it stands on edge along that direction instead, its middle `h` up.
+   */
+  onGround(shape: number, x: number, y: number, h: number, radius: number, thick: number, rot: number, r: number, g: number, b: number, a: number, glow: number, ux = 0, uy = 0): void {
     const it = this.ground, i = it.next();
     if (i < 0) return;
     const c = it.cols;
-    put(c[0], i, x, y, h); put(c[1], i, radius, thick, shape, rot); put(c[2], i, r, g, b, a); put(c[3], i, glow);
+    put(c[0], i, x, y, h); put(c[1], i, radius, thick, shape, rot); put(c[2], i, r, g, b, a); put(c[3], i, glow); put(c[4], i, ux, uy);
   }
 
   /** One segment of a trail, from a to b, `wa` and `wb` pixels wide at its ends, fading in from `aa` to `ab`: in ink, then in colour. */
