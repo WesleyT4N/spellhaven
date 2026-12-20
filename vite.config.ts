@@ -3,6 +3,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 import { labSave } from './scripts/labSave.ts';
 import { squeezePng } from './scripts/squeezePng.ts';
 import { makeJumps } from './src/dev/jumps.ts';
+import { makeSnapshots } from './src/dev/snapshots.ts';
 
 // The game reads its art and sound from assets/ (see src/engine/assets.ts); every build ships them as files beside
 // the page, loaded by relative path (`base: './'`), so a browser fetches them in parallel, keeps them between visits
@@ -24,6 +25,17 @@ import { makeJumps } from './src/dev/jumps.ts';
 /** Pictures smaller than this many bytes go into the code (see above). */
 const SMALL_PNG = 4096;
 
+/**
+ * What a build packs in for the playtest menus: the jump points, the snapshots made from them, and the snapshot
+ * the page opens in, named by PREVIEW_SNAPSHOT (a PR's preview build). The player build gets none of them.
+ */
+function packed(prod: boolean): Record<string, string> {
+  if (prod) return { __JUMPS__: 'null', __SNAPSHOTS__: 'null', __OPEN_IN__: 'null' };
+  const jumps = makeJumps(), snapshots = makeSnapshots(jumps), open = process.env.PREVIEW_SNAPSHOT || null;
+  if (open !== null && !snapshots.some(s => s.id === open)) throw new Error(`PREVIEW_SNAPSHOT=${open} is not a snapshot (${snapshots.map(s => s.id).join(', ')})`);
+  return { __JUMPS__: JSON.stringify(jumps), __SNAPSHOTS__: JSON.stringify(snapshots), __OPEN_IN__: JSON.stringify(open) };
+}
+
 export default defineConfig(({ mode, command }) => {
   const native = mode === 'native' || mode === 'native-dev';
   const onefile = mode === 'onefile';
@@ -32,7 +44,7 @@ export default defineConfig(({ mode, command }) => {
   return {
     base: './',
     plugins: [...(onefile ? [viteSingleFile()] : []), squeezePng(), labSave()],
-    define: { __DEV_TOOLS__: JSON.stringify(!prod), ...(command === 'build' ? { __JUMPS__: JSON.stringify(prod ? null : makeJumps()) } : {}) },
+    define: { __DEV_TOOLS__: JSON.stringify(!prod), ...(command === 'build' ? packed(prod) : {}) },
     build: onefile
       ? { outDir, assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 100_000 }
       : { outDir, assetsInlineLimit: (path: string, content: Buffer) => path.endsWith('.glb') || (path.endsWith('.png') && content.length < SMALL_PNG), chunkSizeWarningLimit: 4096 },

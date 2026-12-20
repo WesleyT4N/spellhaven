@@ -499,11 +499,12 @@ try {
     await game.run('ui down; ui down; ui confirm; shot jump-menu');
     assert.equal(await game.hook(r => r.scene()), 'title', 'the Jump menu is open over the title');
     await game.run('ui down; ui down; ui confirm');
-    assert.deepEqual(await game.hook(r => [r.scene(), r.world.time.day, r.world.mage.area]), ['play', 3, 'tower'], 'the third point is the morning of day 3');
+    assert.deepEqual(await game.hook(r => [r.scene(), r.world.time.day, r.world.mage.area]), ['play', 3, 'beach'], 'the third button is the beach snapshot, a morning of day 3');
     const goldBefore = await game.hook(r => r.world.progress.gold);
     await game.run('pause; ui up; ui confirm');
     assert.equal(await game.hook(r => r.overlays()), 2, 'the Cheats menu is open over the pause menu');
-    await game.run('shot cheats; ui confirm; ui cancel; ui cancel');
+    // Gold +100 is the sixth cheat, after Jump to... and the four for moments
+    await game.run('shot cheats; ui down; ui down; ui down; ui down; ui down; ui confirm; ui cancel; ui cancel');
     assert.deepEqual(await game.hook(r => [r.overlays(), r.world.progress.gold]), [0, goldBefore + 100]);
     await game.hook(r => { r.clearSave(); r.newGame(1); });
     await game.run(PAST_CARD);

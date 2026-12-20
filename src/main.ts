@@ -5,13 +5,14 @@ import { initAudio } from './engine/audio';
 import { H, setView, view } from './engine/gfx';
 import { endStep, initInput, releaseAll } from './engine/input';
 import { dev, installDevHook } from './dev/hook';
-import { installDevMenus } from './dev/devMenus';
+import { installDevMenus, openingWorld } from './dev/devMenus';
 import { installLab } from './dev/lab';
 import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { getScene, setScene } from './scenes/scene';
 import { applyVolumes } from './scenes/sound';
 import { feelFrame, feelStill } from './scenes/menuFeel';
+import { PlayScene } from './scenes/play';
 import { TitleScene } from './scenes/title';
 import { loadUiFonts, uiFont } from './scenes/ui';
 import { hd, installHd } from './scenes/hdView';
@@ -205,8 +206,13 @@ async function boot(): Promise<void> {
   fit();
   await Promise.all([loadImages(), loadModels(), loadUiFonts()]);
   inkImages(assetData<InkRule>('ink.json'));
-  setScene(new TitleScene());
+  const title = new TitleScene();
+  setScene(title);
   if (DEV_TOOLS) { installDevHook(); installLab(); installDevMenus(); }
+  // a preview page opens in the snapshot its link or its build names (dev/snapshots.ts): a look that does not
+  // save. A link that opens the asset lab has already put the lab on screen, and keeps it
+  const opening = DEV_TOOLS && getScene() === title ? openingWorld(location.hash) : null;
+  if (opening) setScene(new PlayScene(opening, { keep: false }));
   canvas.focus();
   last = performance.now();
   requestAnimationFrame(frame);

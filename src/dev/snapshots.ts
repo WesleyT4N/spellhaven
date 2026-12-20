@@ -1,0 +1,69 @@
+// Snapshots: prepared moments of the game a preview page can open in, so that looking at a change does not
+// begin with a new game. A snapshot is not a stored file. It is a recipe: a jump point of the first week
+// (jumps.ts, the week as the test player plays it) and a few lines of the dev script (script.ts) run on it.
+// Every build plays the recipes through the rules being built, so a snapshot is always a state those rules
+// accept, whatever has changed since it was written. tests/snapshots.ts checks every one of them.
+// A change that wants its own moment adds a recipe here and names it when its preview is built.
+// Pure: it runs in Node.
+import { loadSave, saveText } from '../game/save';
+import type { World } from '../game/world';
+import { must } from '../must';
+import { jumpWorld, type Jump } from './jumps';
+import { play } from './script';
+
+export interface Recipe {
+  /** Its name in a link and a build: lower case words joined by dashes. */
+  id: string;
+  /** What the menu calls it. */
+  label: string;
+  /** The jump point it starts from (jumps.ts): `arrived`, `day-3`, `day-7-evening` ... */
+  from: string;
+  /** Dev script run on that point's World (script.ts): edits, and presses and waits played through the rules. */
+  script: string;
+}
+
+/** The recipes, in the menu's order. */
+export const RECIPES: Recipe[] = [
+  { id: 'town-morning', label: 'Town: a free morning', from: 'day-2', script: 'area town' },
+  { id: 'forest', label: 'Forest: gathering', from: 'day-3', script: 'area forest' },
+  { id: 'beach', label: 'Beach: low tide', from: 'day-3', script: 'area beach' },
+  { id: 'mine', label: 'Mine: floor 1', from: 'day-5', script: 'area mine' },
+  { id: 'mine-deep', label: 'Mine: floor 6', from: 'day-5', script: 'floor 6' },
+  { id: 'raid-eve', label: 'Raid: the evening before', from: 'day-7-evening', script: 'area town' },
+  { id: 'raid-night', label: 'Raid: the bell rings', from: 'day-7-evening', script: 'area town; clock 20:58' },
+  { id: 'tower-rich', label: 'Tower: stocked up', from: 'day-8', script: 'gold 500; give wood 20; give stone 20' },
+];
+
+export interface Snapshot {
+  id: string;
+  label: string;
+  /** The World at that moment, as save text (game/save.ts). */
+  save: string;
+}
+
+/** Play one recipe on its jump point. Throws, naming the recipe, if its point is missing or its script fails. */
+export function makeSnapshot(recipe: Recipe, jumps: Jump[]): Snapshot {
+  const from = jumps.find(j => j.id === recipe.from);
+  if (!from) throw new Error(`the snapshot ${recipe.id} starts from "${recipe.from}", which is not a jump point`);
+  const world = jumpWorld(from);
+  try { play(world, recipe.script); } catch (e) { throw new Error(`the snapshot ${recipe.id}: ${e instanceof Error ? e.message : String(e)}`); }
+  return { id: recipe.id, label: recipe.label, save: saveText(world) };
+}
+
+/** Every recipe played, in order. */
+export const makeSnapshots = (jumps: Jump[], recipes: Recipe[] = RECIPES): Snapshot[] => recipes.map(r => makeSnapshot(r, jumps));
+
+/** A snapshot's World, ready to play. Each call gives a World of its own. */
+export function snapshotWorld(snapshot: Snapshot): World {
+  return must(loadSave(snapshot.save), `the snapshot ${snapshot.id}, loaded`);
+}
+
+/**
+ * The snapshot a page's link asks for: `#snapshot-raid-eve`. Null if the link names none. A claude.ai page is
+ * handed only a plain name after the #, of letters, digits and dashes, so that is the form; `#snapshot=raid-eve`
+ * reads the same for a page opened anywhere else.
+ */
+export function snapshotInLink(hash: string): string | null {
+  const m = /(?:^#|&)snapshot[-=]([a-z0-9-]+)/.exec(hash);
+  return m?.[1] ?? null;
+}
