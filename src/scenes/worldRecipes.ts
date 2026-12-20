@@ -251,7 +251,21 @@ const BURST_ROWS = {
   ],
 } as const satisfies Record<string, readonly Emitter[]>;
 
+/** MOCK: the magic playing on a raised barricade, along its wall (written running east): a rune ring turning on the ground, runes and glints rising off it, ribbons winding up. `curtain` fills the gap between two posts with a sheet of rising light. */
+const wardMagic = (ramp: 'magic' | 'green' | 'gold', curtain: boolean): Emitter[] => [
+  { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [36, 36], thick: [2, 2], life: [1e6, 1e6], ramp, rampFrom: 1, rampTo: 1, glow: 1.4, dashed: true, spin: [0.5, 0.5], fade: 'none' },
+  { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [29, 29], thick: [1, 1], life: [1e6, 1e6], ramp, rampFrom: 1, rampTo: 1, glow: 1.2, fade: 'none' },
+  { at: 'hit', n: 1, follow: true, kind: 'light', r: [44, 44], life: [1e6, 1e6], ramp, rampFrom: 1, rampTo: 1, a: 0.5, glow: 0.6, fade: 'none' },
+  { at: 'hit', rate: curtain ? 9 : 6, dur: HELD, kind: 'rune', shape: { box: [curtain ? 17 : 26, 2, 0] }, off: [0, curtain ? 0 : 10, 0], hJ: [6, 40], up: [9, 16], size: [8, 5], sj: 0, life: [1.1, 1.5], ramp, rampFrom: 0, rampTo: 1, glow: 1.8, fade: 'inout' },
+  { at: 'hit', rate: curtain ? 80 : 45, dur: HELD, kind: 'star', shape: { box: [curtain ? 18 : 28, curtain ? 2 : 3, 0] }, off: [0, curtain ? 0 : 9, 0], hJ: [0, 46], up: [16, 30], size: [4.5, 1], life: [0.6, 1], ramp, glow: 1.8 },
+  { at: 'hit', rate: curtain ? 50 : 22, dur: HELD, kind: 'ember', shape: { box: [curtain ? 18 : 28, curtain ? 1.5 : 3, 0] }, off: [0, curtain ? 0 : 9, 0], hJ: [0, 30], up: [22, 40], size: [3.2, 0.8], life: [0.7, 1.1], ramp, rampFrom: 0, rampTo: 2, glow: 1.6 },
+  { at: 'hit', rate: curtain ? 22 : 6, dur: HELD, kind: 'streak', shape: { box: [curtain ? 18 : 26, 1.5, 0] }, off: [0, curtain ? 0 : 9, 0], dir: [0, 0, 1], speed: [55, 80], coil: { r: curtain ? [1, 2.5] : [5, 9], w: [6, 9] }, size: [0, 0], life: [0.8, 1.05], ramp, rampFrom: 0, rampTo: 2, trail: 18, width: [2, 3], glow: 1.6, a: 0.95 },
+];
+
 const STEADY_ROWS = {
+  'ward-blue': wardMagic('magic', true),
+  'ward-green': wardMagic('green', false),
+  'ward-gold': wardMagic('gold', false),
   /** The fire in the tower room's fireplace. */
   'hearth-fire': fire(1.2),
   /** Maren's hearth in town, lit. */

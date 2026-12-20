@@ -42,8 +42,8 @@ export class ParticleFx {
   }
 
   /** Keep a steady world effect going at (x, y), `h` up, while this is called each step; `key` names which one it is. */
-  hold(key: string, name: SteadyName, x: number, y: number, h = 0): void {
-    this.parts.hold(key, STEADY[name], { x, y, h });
+  hold(key: string, name: SteadyName, x: number, y: number, h = 0, turn = 0): void {
+    this.parts.hold(key, STEADY[name], { x, y, h }, Math.cos(turn), -Math.sin(turn));
   }
 
   /** Start the effects a step's events call for. */

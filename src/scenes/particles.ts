@@ -163,7 +163,7 @@ export class Particles {
    * seconds: a fire, a chimney's smoke, frost on a slowed monster. `key` tells one held effect from another; calling
    * it again moves the effect to where it is now, and particles that stay on the anchor go with it.
    */
-  hold(key: string, emitters: readonly Emitter[], o: Where): Play {
+  hold(key: string, emitters: readonly Emitter[], o: Where, cos = 1, sin = 0): Play {
     const old = this.held.get(key);
     if (old && !old.dead) {
       const a = old.anchors.hit;
@@ -171,7 +171,7 @@ export class Particles {
       old.lease = HOLD_LEASE;
       return old;
     }
-    const play = this.start(emitters, { hit: { kind: 'fixed', x: o.x, y: o.y, h: o.h } }, 1, 0, 0);
+    const play = this.start(emitters, { hit: { kind: 'fixed', x: o.x, y: o.y, h: o.h } }, cos, sin, 0);
     play.lease = HOLD_LEASE;
     this.held.set(key, play);
     return play;

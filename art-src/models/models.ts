@@ -581,6 +581,11 @@ function brick(k: Kit, cx: number, cy: number, z: number, w: number, h: number, 
   put(k, BRICK, [[b, g, z + h], [a, g, z + h], [b, g, z], [a, g, z]], [[8, 5], [41, 5], [8, 22], [41, 22]], 0.9);
   put(k, BRICK, [[a, f, z], [b, f, z], [a, g, z], [b, g, z]], dark, 0.5);
 }
+function posts(): Model {
+  const k = new Kit(24, 90);
+  monolith(k, -25, 0, 50, 12, 10, 0); monolith(k, 25, 0, 50, 12, 10, 0);
+  return k.m;
+}
 function blockWall(): Model {
   const k = new Kit(24, 90);
   for (let row = 0; row < 4; row++) for (const x of row % 2 ? [-10.5, 10.5] : [-21, 0, 21]) brick(k, x, row % 2 ? 3 : 0, 6 + row * 15, 18, 11, 12);
@@ -635,7 +640,7 @@ export const SOURCES: Readonly<Record<string, Model[]>> = {
   'props/bush.png': [bush()],
   'props/rock.png': [rock()],
   'props/tower-room.png': [room()],
-  'defenses/barrier.png': [barrier(0), barrier(1), barrier(2), crystalWall(), runeStones(), blockWall()],
+  'defenses/barrier.png': [barrier(0), barrier(1), barrier(2), crystalWall(), runeStones(), blockWall(), posts()],
 };
 
 /** How high up its trunk a tree's model hinges when it is felled, by its sprite: the height of the stump it leaves. */
