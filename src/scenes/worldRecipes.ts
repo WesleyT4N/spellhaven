@@ -26,7 +26,29 @@ const smoke = (rate: number, size: number, spread = 2, sooty = false): Emitter[]
   { at: 'hit', rate, dur: HELD, kind: 'puff', shape: { disc: spread }, dir: [1, 0, 0], speed: [3, 6], up: [10, 16], spread: 3, drag: 0.3, size: [size * 0.4, size], life: [1.3, 1.9], ramp: 'cloud', rampFrom: sooty ? 1 : 0, a: 0.85 },
 ];
 
+/** Where a ring wall's rings float: three stacks along the wall (written running east), each of three rings one over the other, smaller the higher. */
+const RING_STACKS = [-21, 0, 21], RING_LEVELS: ReadonlyArray<readonly [number, number]> = [[6, 10], [15, 6.5], [24, 3.5]];
+/**
+ * A raised barrier: a wall of arcane rings floating in three stacks, each ring turning slowly, every other one
+ * dashed and turning the other way, with a few glints drifting up between them and their light on the ground.
+ * `worn` is how far it has been broken down: each stage loses the top ring of every stack.
+ */
+const ringWall = (worn: 0 | 1 | 2): Emitter[] => [
+  ...RING_STACKS.flatMap((x, i) => RING_LEVELS.slice(0, 3 - worn).map(([h, r], j): Emitter => (
+    { at: 'hit', n: 1, follow: true, kind: 'ring', off: [x, 0, h], r: [1, r], grow: 0.35 + j * 0.12, thick: [3 - j * 0.6, 3 - j * 0.6], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2 - j, rampTo: 2 - j, glow: 1.6, dashed: j === 1, spin: (i + j) % 2 ? [-0.7, -0.7] : [0.5, 0.5], fade: 'none' }))),
+  { at: 'hit', n: 1, follow: true, kind: 'light', r: [38, 38], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 2, a: 0.4, glow: 0.5, fade: 'none' },
+  { at: 'hit', rate: 7 - worn * 2, dur: HELD, kind: 'star', shape: { box: [27, 3, 0] }, hJ: [3, 26 - worn * 8], up: [6, 12], size: [2.6, 0.6], life: [0.6, 1], ramp: 'magic', glow: 1.7 },
+];
+/** A ring wall going out, broken or at dawn: each ring that stood closes to nothing and glints scatter. */
+const ringWallFall = (worn: 0 | 1 | 2): Emitter[] => [
+  ...RING_STACKS.flatMap(x => RING_LEVELS.slice(0, 3 - worn).map(([h, r]): Emitter => (
+    { at: 'hit', n: 1, kind: 'ring', off: [x, 0, h], r: [r, 0.5], thick: [3, 0.8], life: [0.4, 0.4], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.5, fade: 'none' }))),
+  { at: 'hit', n: 14, kind: 'star', shape: { box: [27, 3, 0] }, hJ: [3, 26], spread: 26, up: [10, 26], size: [3, 0.6], life: [0.4, 0.7], ramp: 'magic', glow: 1.7 },
+];
+
 const BURST_ROWS = {
+  /** A barrier's wall of rings going out, by how worn it was (`ringWallFall`). */
+  'ring-wall-fall-0': ringWallFall(0), 'ring-wall-fall-1': ringWallFall(1), 'ring-wall-fall-2': ringWallFall(2),
   /** A grey puff at the staff when a cast fizzles. */
   'fizzle-puff': [
     { at: 'hit', n: 7, kind: 'puff', shape: { sphere: 2 }, spread: 12, up: [6, 14], drag: 2, size: [3, 7], life: [0.45, 0.7], ramp: 'cloud', rampFrom: 1, a: 0.9 },
@@ -251,21 +273,9 @@ const BURST_ROWS = {
   ],
 } as const satisfies Record<string, readonly Emitter[]>;
 
-/** MOCK: the magic playing on a raised barricade, along its wall (written running east): a rune ring turning on the ground, runes and glints rising off it, ribbons winding up. `curtain` fills the gap between two posts with a sheet of rising light. */
-const wardMagic = (ramp: 'magic' | 'green' | 'gold', curtain: boolean): Emitter[] => [
-  { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [36, 36], thick: [2, 2], life: [1e6, 1e6], ramp, rampFrom: 1, rampTo: 1, glow: 1.4, dashed: true, spin: [0.5, 0.5], fade: 'none' },
-  { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [29, 29], thick: [1, 1], life: [1e6, 1e6], ramp, rampFrom: 1, rampTo: 1, glow: 1.2, fade: 'none' },
-  { at: 'hit', n: 1, follow: true, kind: 'light', r: [44, 44], life: [1e6, 1e6], ramp, rampFrom: 1, rampTo: 1, a: 0.5, glow: 0.6, fade: 'none' },
-  { at: 'hit', rate: curtain ? 9 : 6, dur: HELD, kind: 'rune', shape: { box: [curtain ? 17 : 26, 2, 0] }, off: [0, curtain ? 0 : 10, 0], hJ: [6, 40], up: [9, 16], size: [8, 5], sj: 0, life: [1.1, 1.5], ramp, rampFrom: 0, rampTo: 1, glow: 1.8, fade: 'inout' },
-  { at: 'hit', rate: curtain ? 80 : 45, dur: HELD, kind: 'star', shape: { box: [curtain ? 18 : 28, curtain ? 2 : 3, 0] }, off: [0, curtain ? 0 : 9, 0], hJ: [0, 46], up: [16, 30], size: [4.5, 1], life: [0.6, 1], ramp, glow: 1.8 },
-  { at: 'hit', rate: curtain ? 50 : 22, dur: HELD, kind: 'ember', shape: { box: [curtain ? 18 : 28, curtain ? 1.5 : 3, 0] }, off: [0, curtain ? 0 : 9, 0], hJ: [0, 30], up: [22, 40], size: [3.2, 0.8], life: [0.7, 1.1], ramp, rampFrom: 0, rampTo: 2, glow: 1.6 },
-  { at: 'hit', rate: curtain ? 22 : 6, dur: HELD, kind: 'streak', shape: { box: [curtain ? 18 : 26, 1.5, 0] }, off: [0, curtain ? 0 : 9, 0], dir: [0, 0, 1], speed: [55, 80], coil: { r: curtain ? [1, 2.5] : [5, 9], w: [6, 9] }, size: [0, 0], life: [0.8, 1.05], ramp, rampFrom: 0, rampTo: 2, trail: 18, width: [2, 3], glow: 1.6, a: 0.95 },
-];
-
 const STEADY_ROWS = {
-  'ward-blue': wardMagic('magic', true),
-  'ward-green': wardMagic('green', false),
-  'ward-gold': wardMagic('gold', false),
+  /** A raised barrier's wall of rings, whole and at its two stages of wear (`ringWall`). */
+  'ring-wall-0': ringWall(0), 'ring-wall-1': ringWall(1), 'ring-wall-2': ringWall(2),
   /** The fire in the tower room's fireplace. */
   'hearth-fire': fire(1.2),
   /** Maren's hearth in town, lit. */

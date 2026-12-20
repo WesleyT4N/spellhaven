@@ -37,8 +37,8 @@ export class ParticleFx {
   clear(): void { this.parts.clear(); }
 
   /** Play a world effect once at (x, y), `h` above the ground. `flip` turns one that has a direction to face west. */
-  burst(name: BurstName, x: number, y: number, h = 0, flip = false): void {
-    this.parts.start(BURSTS[name], { hit: { kind: 'fixed', x, y, h } }, flip ? -1 : 1, 0, 0);
+  burst(name: BurstName, x: number, y: number, h = 0, flip = false, turn = 0): void {
+    this.parts.start(BURSTS[name], { hit: { kind: 'fixed', x, y, h } }, (flip ? -1 : 1) * Math.cos(turn), -Math.sin(turn), 0);
   }
 
   /** Keep a steady world effect going at (x, y), `h` up, while this is called each step; `key` names which one it is. */

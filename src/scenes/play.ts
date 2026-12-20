@@ -236,7 +236,7 @@ export class PlayScene implements Scene {
     if (!frozen) {
       // a tree coming down: its crown lands with a thud that kicks the screen
       this.timber.step(this.world, this.particles);
-      this.barriers.step(this.world);
+      this.barriers.step(this.world, this.particles);
       for (const crash of this.timber.takeCrashes()) { this.feel.thud(crash.side, 0, 2); this.sound.play('tree-crash'); }
     }
     if (this.fade > 0) this.fade--;
@@ -513,7 +513,6 @@ export class PlayScene implements Scene {
       else if (t.kind === 'obstacle') v.drawn(box(t, 192), t.y, g => this.feel.actor(g, t, q => drawObstacle(q, t)), { shadow: g => drawObstacleBody(g, t) });
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }
-    this.barriers.drawSinking(v);
     drawDropsHd(v, world);
     if (cave) {
       const k = 1 + 0.04 * Math.sin(world.step * 0.21);

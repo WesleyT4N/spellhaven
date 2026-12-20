@@ -2,7 +2,7 @@
 // frost ward's mud moat, the effects for what the defenses do, and the HUD's panel for the night (the inn's health
 // bar, the wave, and on the day itself how long until dusk). Reads the World and draws; only BarrierView remembers anything, and only looks. The
 // sprites are laid out by assets/defenses/defenses.json.
-import { assetData, assetImage, assetModel } from '../engine/assets';
+import { assetData, assetImage } from '../engine/assets';
 import { cell, H, view, type Ctx } from '../engine/gfx';
 import { touchActive } from '../engine/input';
 import type { Actor } from '../game/actors';
@@ -84,23 +84,14 @@ export function wardHd(v: HdView, world: World, p: Placed): void {
   v.frame(s.file, frame * s.w, Math.min(dim, (s.rows ?? 1) - 1) * s.h, s.w, s.h, Math.round(p.x) - s.foot[0], Math.round(p.y) - s.foot[1], p.y, { shadow: true, glow: 0.6 });
 }
 
-/** The picture a root barrier's models wear: a row for each of its three states (whole, gashed, gashed deep). */
-const BARRIER = 'defenses/barrier.png';
-/** How many frames a barrier takes to come up out of the ground, and to go back down into it. */
-const RISE = 22, SINK = 26;
-/** How far in front of the middle of its ground a barrier's trunk stands, in pixels. */
-const TRUNK_FRONT = 4;
+/** A raised barrier's rings, held as a steady effect, and their going out, by how worn it is (worldRecipes.ts). */
+const WALL = ['ring-wall-0', 'ring-wall-1', 'ring-wall-2'] as const, FALL = ['ring-wall-fall-0', 'ring-wall-fall-1', 'ring-wall-fall-2'] as const;
+/** How many frames a barrier's rings take to open out as it rises: its health bar waits for them. */
+const RISE = 22;
 
-/** How far a barrier has been broken down: 0 whole, 1 torn, 2 nearly through. Each has its own model. */
-/** The angle a raised barrier's model is turned by: a quarter turn when its wall runs north to south. */
+/** The angle a raised barrier's wall is turned by: a quarter turn when its wall runs north to south. */
 const angleOf = (world: World, id: string): number => (world.defense.placed.find(p => p.id === id)?.turn ? Math.PI / 2 : 0);
-type P3 = readonly [number, number, number];
-/** A model's corners turned about its upright axis by `angle`, or nothing to do when it is not turned. */
-function turned(angle: number): ((q: P3) => P3) | null {
-  if (!angle) return null;
-  const c = Math.cos(angle), s = Math.sin(angle);
-  return q => [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]];
-}
+/** How far a barrier has been broken down: 0 whole, 1 worn, 2 nearly through. Each stage has one ring fewer in every stack. */
 const wornOf = (a: Actor): 0 | 1 | 2 => (a.hp > a.maxHp * 0.66 ? 0 : a.hp > a.maxHp * 0.33 ? 1 : 2);
 
 /**
@@ -114,8 +105,6 @@ export class BarrierView {
   private rising = new Map<string, number>();
   /** The barriers that stood last frame: where, and how worn. */
   private stood = new Map<string, { x: number; y: number; worn: 0 | 1 | 2; angle: number }>();
-  /** The ones going down. */
-  private sinking: Array<{ x: number; y: number; worn: 0 | 1 | 2; angle: number; t: number }> = [];
   private seen = false;
 
   onEvents(events: readonly GameEvent[]): void {
@@ -123,46 +112,28 @@ export class BarrierView {
   }
 
   /** Once a step: the ones coming up come up further, and one that stood last step and is gone starts to go down. */
-  step(world: World): void {
+  step(world: World, parts: ParticleFx): void {
     for (const [id, t] of this.rising) { if (t >= RISE) this.rising.delete(id); else this.rising.set(id, t + 1); }
-    this.sinking = this.sinking.filter(s => ++s.t < SINK);
     const here = world.mage.area === TOWN, now = here ? stateIn(world, TOWN).actors.filter(a => isDefenseActor(a) && a.id !== INN_DOOR.id) : [];
-    if (here && this.seen) for (const [id, s] of this.stood) if (!now.some(a => a.id === id)) this.sinking.push({ ...s, t: 0 });
+    if (here && this.seen) for (const [id, s] of this.stood) if (!now.some(a => a.id === id)) parts.burst(FALL[s.worn], s.x, s.y, 0, false, s.angle);
     const was = new Map(this.stood);
     this.stood.clear();
     for (const a of now) this.stood.set(a.id, { x: a.x, y: a.y, worn: wornOf(a), angle: was.get(a.id)?.angle ?? angleOf(world, a.id) });
-    if (!here) this.sinking.length = 0;
+    // its rings float for as long as it stands; a stage of wear is another recipe, so the top rings go out
+    for (const a of now) { const st = this.stood.get(a.id); if (st) parts.hold(`barrier:${a.id}:${st.worn}`, WALL[st.worn], a.x, a.y, 0, st.angle); }
     this.seen = here;
   }
 
-  /** One raised barrier: its model for how worn it is, knocked and lit by a blow, with its health bar once it is hurt. The inn's door draws nothing. */
+  /** One raised barrier's health bar, once it is hurt, over its rings (the rings themselves are particles, held from `step`). The inn's door draws nothing. */
   draw(v: HdView, a: Actor, feel: HitFeelView): void {
-    if (a.id === INN_DOOR.id) return;
-    const worn = wornOf(a), m = assetModel(BARRIER)?.shapes[worn], s = look('barrier');
-    if (!m || !s) return;
-    const hit = feel.recoil(a.id), x = Math.round(a.x) + hit.x, y = Math.round(a.y) + TRUNK_FRONT + hit.y, t = this.rising.get(a.id);
-    // coming up: thin and low at first, then to its full height with a little spring
-    const k = t === undefined ? 1 : t / RISE, up = k >= 1 ? 1 : 1 - (1 - k) * (1 - k) * (1 - 0.35 * Math.sin(k * Math.PI)), wide = 0.55 + 0.45 * up;
-    const spin = turned(this.stood.get(a.id)?.angle ?? 0);
-    v.model(BARRIER, x, y, m, { tex: { path: BARRIER, dx: 0, dy: worn * s.h }, turn: up < 1 || spin ? q => { const r = spin ? spin(q) : q; return [r[0] * wide, r[1] * wide, r[2] * up]; } : undefined, glow: hit.flash ? 0.9 : 0 });
-    v.blob(x, y - 2, 20 * wide);
-    const bar = y - (worn === 2 ? 58 : 94); // over its crown, or over the break once it has snapped
-    if (a.hp < a.maxHp && up >= 1) v.drawn({ x: x - 14, y: y - 100, w: 28, h: 104 }, y + 2, g => {
+    if (a.id === INN_DOOR.id || a.hp >= a.maxHp || this.rising.has(a.id)) return;
+    const hit = feel.recoil(a.id), x = Math.round(a.x) + hit.x, y = Math.round(a.y) + hit.y, bar = y - 52;
+    v.drawn({ x: x - 14, y: bar - 2, w: 28, h: 9 }, y + 2, g => {
       g.fillStyle = kitColor('ink');
       g.fillRect(x - 13, bar, 26, 5);
       g.fillStyle = kitColor('good', '#2f8a4a');
       g.fillRect(x - 12, bar + 1, Math.ceil(24 * a.hp / a.maxHp), 3);
     }, { glow: 1 });
-  }
-
-  /** The barriers going back into the ground: each sinks, thins and fades where it stood. */
-  drawSinking(v: HdView): void {
-    const s = look('barrier');
-    if (!s) return;
-    for (const b of this.sinking) {
-      const m = assetModel(BARRIER)?.shapes[b.worn], k = b.t / SINK, up = 1 - k * k;
-      if (m) v.model(BARRIER, Math.round(b.x), Math.round(b.y) + TRUNK_FRONT, m, { tex: { path: BARRIER, dx: 0, dy: b.worn * s.h }, turn: q => { const spin = turned(b.angle), r = spin ? spin(q) : q; return [r[0] * (0.7 + 0.3 * up), r[1] * (0.7 + 0.3 * up), r[2] * up]; }, still: true, fade: Math.max(0, k * 1.6 - 0.6) });
-    }
   }
 }
 
