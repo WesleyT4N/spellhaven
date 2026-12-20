@@ -31,6 +31,9 @@ const NUMBER_STEPS = 42;
 interface Struck { flash: number; t: number; rx: number; ry: number }
 interface Pop { text: string; x: number; y: number; t: number; tier: Tier; mine: boolean; side: number; weak: boolean }
 
+/** Nothing struck it. */
+const CALM = { x: 0, y: 0, flash: false } as const;
+
 export class HitFeelView {
   /** Flash and recoil by actor id. */
   private struck = new Map<string, Struck>();
@@ -124,8 +127,12 @@ export class HitFeelView {
     return !!s && s.flash > 0 && (s.t < 5 || Math.floor(s.t / 3) % 2 === 0);
   }
 
-  /** Whether `actor` would draw it just as it is: not recoiling from a blow, not white from one. */
-  still(id: string): boolean { const s = this.struck.get(id); return !this.white(id) && !(s && (Math.round(s.rx) || Math.round(s.ry))); }
+  /** For what is not drawn through `actor` (a model on the stage): how far a blow has knocked it, in whole pixels, and whether it flashes from one now. */
+  recoil(id: string): { x: number; y: number; flash: boolean } {
+    const s = this.struck.get(id);
+    return s ? { x: Math.round(s.rx), y: Math.round(s.ry), flash: this.white(id) } : CALM;
+  }
+
 
   /**
    * Draw an actor through `draw`, shifted by its recoil, and white if it was just struck. `glow` (0 to 1) lays a

@@ -217,6 +217,12 @@ class Kit {
     }
     return this;
   }
+  /** The top of a round post or a stump: an oval lying level at height `h`, `rx` wide and `ry` deep about depth `cy`, wearing the patch `t`. */
+  cap(rx: number, ry: number, cy: number, h: number, t: Tex, shade = 1, n = 8, cx = 0): this {
+    const at = (i: number): V => { const a = Math.PI * 2 * i / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a), h]; };
+    for (let i = 0; i < n; i++) this.triOf([cx, cy, h], at(i), at(i + 1), t, shade);
+    return this;
+  }
   /** Makes every face added since `from` move in the wind, the higher the more (`k` at height `top`). */
   windy(from: number, k: number, top: number): this {
     for (const f of this.m.faces.slice(from)) f.sway = four(f.p, q => k * Math.max(0, q[2]) / top);
@@ -476,6 +482,51 @@ function pineStump(): Model { const k = new Kit(8, 10); k.drum(6, 2, 0, 0, 7, 6)
 function bush(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 8, 4, 0.6); return k.m; }
 function rock(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 6, 4); return k.m; }
 
+/** The ball of leaves every clump of a root barrier's crown wears: the bush's, its sunlit leaves amber (scripts/defenseart.py). */
+const THICKET = { path: 'defenses/barrier-leaves.png', x: 16, y: 15, r: 13.5 };
+
+/**
+ * A root barrier, the defense that rises at dusk: a stout trunk in the round with its roots spread down a slope to
+ * the ground, under a crown of clumps of leaves set all round its top, as the oaks have. `worn` is how far it has
+ * been broken down: 0 whole; 1 with half its crown torn away, so the top of the trunk shows; 2 snapped off half
+ * way up, a ring of splinters round the break and one clump of leaves fallen at its foot. The play scene has the
+ * worn ones wear the picture's gashed rows (defenseView.ts). Its foot point is the middle of the trunk on the ground.
+ */
+function barrier(worn: 0 | 1 | 2): Model {
+  const k = new Kit(32, 78), RX = 13.5, RY = 7, wood = T(34, 46, 5, 8), top = worn === 2 ? 27 : 46;
+  // the roots as drawn, sloping from the trunk's front down and out to the ground
+  k.slope(2, 66, 62, 94, -RY + 1, -16);
+  // the trunk: the half toward the viewer as drawn, the far half covered with bark from its shaded side
+  k.drum(RX, RY, 0, 0, top, 10);
+  const far = (i: number, h: number): V => { const a = Math.PI * i / 6; return [RX * Math.cos(a), RY * Math.sin(a), h]; };
+  for (let i = 0; i < 6; i++) k.quad(far(i, top), far(i + 1, top), far(i, 0), far(i + 1, 0), T(20, 40, 5, 30), 0.6);
+  if (worn) k.cap(RX - 1, RY - 0.5, 0, top - 0.5, wood);
+  if (worn === 2) {
+    // snapped: splinters standing round the break, tallest at the back
+    const d = dice(7), n = 9;
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * 2 * i / n, b = Math.PI * 2 * (i + 1) / n, m = (a + b) / 2, up = top + d(4, 9) + (Math.sin(m) > 0 ? 3 : 0);
+      const at = (t: number, h: number): V => [RX * Math.cos(t), RY * Math.sin(t), h];
+      if (Math.sin(m) > 0) k.triOf(at(m, up), at(b, top), at(a, top), T(34, 46, 5, 8), 0.7);
+      else k.same(at(m, up), at(m, up), at(a, top), at(b, top));
+    }
+  }
+  const from = k.m.faces.length;
+  const crown: Array<[number, number, number, number, number]> = [ // x, how far back, height, size, how bright
+    [2, 7, 61, 16, 0.66],                                              // behind the trunk
+    [-16, 1, 56, 13, 0.94], [16, 1, 54, 13, 0.8], [0, 1, 69, 13, 1],   // left, right and top
+    [-8, -6, 60, 13, 1], [9, -6, 57, 12, 0.92], [0, -9, 50, 11, 0.86], // toward the viewer
+  ];
+  const d = dice(23), keep = worn === 0 ? [0, 1, 2, 3, 4, 5, 6] : worn === 1 ? [0, 1, 3, 4] : [];
+  crown.forEach(([x, y, h, r, lit], i) => {
+    const at: V = [x + d(-2, 2), y + d(-1, 1), h + d(-2, 2)], size = r * d(0.94, 1.1), shape = { wide: d(1, 1.2), tall: d(0.85, 1), tilt: d(-0.3, 0.3), lumps: d(0.03, 0.06), turn: d(0, 6) };
+    if (keep.includes(i)) k.ball(at, size, THICKET, lit, shape);
+  });
+  k.windy(from, 1.1, 78);
+  if (worn === 2) k.ball([-21, -9, 7], 9, THICKET, 0.82, { wide: 1.25, tall: 0.8, tilt: 0.2, lumps: 0.05, turn: 2 });
+  return k.m;
+}
+
 /** The tower's room: its plank floor lying flat and its back wall standing up behind it, 64 pixels high, as the picture draws them, and a wall down each side. The foot line is the top of the picture. */
 function room(): Model {
   const k = new Kit(144, 0);
@@ -524,6 +575,7 @@ export const SOURCES: Readonly<Record<string, Model[]>> = {
   'props/bush.png': [bush()],
   'props/rock.png': [rock()],
   'props/tower-room.png': [room()],
+  'defenses/barrier.png': [barrier(0), barrier(1), barrier(2)],
 };
 
 /** How high up its trunk a tree's model hinges when it is felled, by its sprite: the height of the stump it leaves. */

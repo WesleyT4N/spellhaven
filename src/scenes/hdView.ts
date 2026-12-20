@@ -77,7 +77,7 @@ function sheet(w: number, h: number): { cv: HTMLCanvasElement; g: Ctx } {
 }
 
 /** How a model is drawn this frame when it is not simply standing: wearing another picture of the same layout (`tex`, with where its foot is relative to the model's), moved (`turn`, on each corner), held still in the wind, dissolving (`fade`, 0 to 1), or held up off the ground (`lift`, pixels). */
-export interface ModelOpts { tex?: { path: string; dx: number; dy: number }; turn?: (q: V) => V; still?: boolean; fade?: number; lift?: number }
+export interface ModelOpts { tex?: { path: string; dx: number; dy: number }; turn?: (q: V) => V; still?: boolean; fade?: number; lift?: number; /** Lit up by this much over its own shade (a flash). */ glow?: number }
 export interface CardOpts {
   /** Throws a shadow: true for its own picture, or a drawing of what throws it (a body without its health bar). */
   shadow?: boolean | ((g: Ctx) => void);
@@ -359,7 +359,7 @@ export class HdView {
     if (!cell) return 0;
     const id = this.models++ % 255 + 1; // which model this is, for the ink
     const st = this.stage, u0 = cell.u + 1 + (o.tex?.dx ?? 0), v0 = cell.v + 1 + (o.tex?.dy ?? 0), fade = o.fade ?? 0, lift = o.lift ?? 0;
-    const casts = this.shadowK > 0 && fade < 0.4, turn = o.turn;
+    const casts = this.shadowK > 0 && fade < 0.4, turn = o.turn, glow = o.glow ?? 0;
     for (const f of m.faces) {
       const p = turn ? eachCorner(f.p, turn) : f.p;
       let u = u0, w = v0;
@@ -368,7 +368,7 @@ export class HdView {
         if (!c2) continue;
         u = c2.u + 1; w = c2.v + 1;
       }
-      st.face(p, f.uv, ox, oy, lift, u, w, f.shade >= 1 ? 0 : f.shade - 1, o.still ? undefined : f.sway, fade, id, casts && !f.flat);
+      st.face(p, f.uv, ox, oy, lift, u, w, (f.shade >= 1 ? 0 : f.shade - 1) + glow, o.still ? undefined : f.sway, fade, id, casts && !f.flat);
     }
     return id;
   }

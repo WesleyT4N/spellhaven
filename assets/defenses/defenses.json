@@ -38,7 +38,7 @@
     88
    ],
    "rows": 3,
-   "note": "A raised root barrier: a thicket 2 by 2 tiles. Rows: whole, torn, nearly through. Picture from PixelLab, the tears cut by scripts/defenseart.py."
+   "note": "A raised root barrier, 2 by 2 tiles: the picture its models wear (art-src/models/models.ts, assets/models/defenses/barrier.glb). Rows: whole, gashed, gashed deep. Picture from PixelLab, the gashes painted by scripts/defenseart.py."
   },
   "barrier-seed": {
    "file": "defenses/barrier-seed.png",

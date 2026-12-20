@@ -30,7 +30,7 @@ import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
 import { drawClock, drawClockText } from './day';
-import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, barrierHd, wardHd, wardsStanding } from './defenseView';
+import { defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
 import { HitFeelView } from './hitFeelView';
@@ -135,6 +135,8 @@ export class PlayScene implements Scene {
   feel = new HitFeelView();
   /** Trees being cut: which are shaking or falling (looks only). */
   timber = new TimberView();
+  /** The raised root barriers' models: coming up, standing and going down. */
+  barriers = new BarrierView();
   /** Monsters that have died, playing their death where they fell (looks only). */
   remains: Remains[] = [];
   /** Plays the sounds and music for what happens. Not part of the World. */
@@ -234,6 +236,7 @@ export class PlayScene implements Scene {
     if (!frozen) {
       // a tree coming down: its crown lands with a thud that kicks the screen
       this.timber.step(this.world, this.particles);
+      this.barriers.step(this.world);
       for (const crash of this.timber.takeCrashes()) { this.feel.thud(crash.side, 0, 2); this.sound.play('tree-crash'); }
     }
     if (this.fade > 0) this.fade--;
@@ -284,6 +287,7 @@ export class PlayScene implements Scene {
     fxFromEvents(this.particles, events);
     this.particles.onEvents(events, this.world);
     defenseFx(this.particles, events); // I
+    this.barriers.onEvents(events);
     this.feel.onEvents(events, this.fx, this.particles, this.world.mage.id);
     this.timber.onEvents(events, this.particles); // wood cutting: a tree shakes at a cut, and falls
     remainsFromEvents(this.remains, events);
@@ -504,11 +508,12 @@ export class PlayScene implements Scene {
         // its lantern's light, out while a soaking has it doused
         if (t.row === 'lantern-shade' && !(dousable(t.row) && stateOf(world, t.id) === 'wet')) v.light(t.x, t.y, 22, 90, 0.75, 0.5, 1.1);
       }
-      else if (isDefenseActor(t)) { if (!barrierHd(v, t, this.feel.still(t.id))) v.drawn(box(t, 160), t.y, g => this.feel.actor(g, t, q => drawDefenseActor(q, t)), { shadow: true }); }
+      else if (isDefenseActor(t)) this.barriers.draw(v, t, this.feel);
       else if (isPillar(t)) continue; // a wall spell's pillar is all toon particles (particleFx.ts, `pillars`)
       else if (t.kind === 'obstacle') v.drawn(box(t, 192), t.y, g => this.feel.actor(g, t, q => drawObstacle(q, t)), { shadow: g => drawObstacleBody(g, t) });
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }
+    this.barriers.drawSinking(v);
     drawDropsHd(v, world);
     if (cave) {
       const k = 1 + 0.04 * Math.sin(world.step * 0.21);
