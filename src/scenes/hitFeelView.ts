@@ -1,5 +1,6 @@
 // Hit feel, the part that is only looks: the screen kick, the white flash and recoil of whoever was struck, impact
-// sparks and damage numbers. Brought over from Spell VS Steel (its hitFeel.ts and docs/FX.md). The rules report
+// sparks and damage numbers. A hit of the element a monster is weak to is a big gold number under a gold mark with
+// a gold burst; one of an element it resists is a small grey number under a shield with a dull puff. Brought over from Spell VS Steel (its hitFeel.ts and docs/FX.md). The rules report
 // 'hit' events with a tier and a direction (src/game/hitFeel.ts); everything here is drawn from those and is
 // never saved. The hit pause itself is a rule: this file only knows whether the last step was frozen.
 import type { Ctx } from '../engine/gfx';
@@ -10,7 +11,8 @@ import type { ParticleFx } from './particleFx';
 import { isBurstName } from './worldRecipes';
 import type { Tier } from '../game/hitFeel';
 import { CUT_TIER, FELL_TIER } from '../game/timber';
-import { kitColor, label } from './ui';
+import { iconCentred, kitColor, label } from './ui';
+import { isBoss } from '../game/data/monsters';
 import { must } from '../must';
 
 /** Screen kick in pixels by hit tier (light, solid, big, finishing), and how many steps it takes to settle. */
@@ -29,7 +31,11 @@ const TRUNK = 12;
 const NUMBER_STEPS = 42;
 
 interface Struck { flash: number; t: number; rx: number; ry: number }
-interface Pop { text: string; x: number; y: number; t: number; tier: Tier; mine: boolean; side: number; weak: boolean }
+interface Pop { text: string; x: number; y: number; t: number; tier: Tier; mine: boolean; side: number; weak: boolean; resisted?: boolean }
+/** How much smaller a resisted hit's number is, and how much bigger a weak one's. */
+const RESIST_SMALLER = 2, WEAK_BIGGER = 10;
+/** How much higher a weak or a resisted hit's number starts, so that it and its mark stand clear of the health bar. */
+const MARKED_HIGHER = 14;
 
 export class HitFeelView {
   /** Flash and recoil by actor id. */
@@ -56,11 +62,13 @@ export class HitFeelView {
         this.struck.set(e.actor, { flash: FLASH[tier], t: 0, rx: e.dx * RECOIL[tier], ry: e.dy * RECOIL[tier] });
         // the spark: a tick for a light hit, the element's burst for the rest, and a ground ring under a big one
         const spark = `hit-spark-${e.tag}`;
-        parts.burst((tier === 0 && !e.weak) || !isBurstName(spark) ? 'hit-light' : spark, e.x + e.dx * 3, e.y + e.dy * 3, BODY);
+        if (e.resisted) parts.burst('resist-clink', e.x + e.dx * 3, e.y + e.dy * 3, BODY);
+        else parts.burst((tier === 0 && !e.weak) || !isBurstName(spark) ? 'hit-light' : spark, e.x + e.dx * 3, e.y + e.dy * 3, BODY);
+        if (e.weak && !e.dot) parts.burst('weak-burst', e.x, e.y, BODY);
         if (tier >= 2) parts.burst('hit-ring', e.x, e.y);
         // a second number on the same actor in quick succession starts higher, so the two can both be read
         const crowd = this.pops.filter(p => p.t < 20 && Math.abs(p.x - e.x) < 16).length;
-        this.pops.push({ text: String(Math.round(e.amount)), x: e.x, y: e.y - 40 - crowd * 14, t: 0, tier, mine: e.actor === mage, weak: !!e.weak, side: e.dx || (this.pops.length % 2 ? 1 : -1) });
+        this.pops.push({ text: String(Math.round(e.amount)), x: e.x, y: e.y - 40 - crowd * 14 - ((e.weak || e.resisted) && !e.dot ? MARKED_HIGHER : 0), t: 0, tier, mine: e.actor === mage, weak: !!e.weak && !e.dot, resisted: !!e.resisted && !e.dot, side: e.dx || (this.pops.length % 2 ? 1 : -1) });
         if (e.actor !== mage && e.source !== mage) continue;
         // a light hit does not kick, but it still sets which way the pause shudders
         if (e.dx || e.dy) { if (tier > 0 || this.kickT >= KICK_STEPS) this.dir = { x: e.dx, y: e.dy }; }
@@ -79,7 +87,14 @@ export class HitFeelView {
         if (e.type === 'rock-chipped') this.pops.push({ text: `${e.chips}/${e.of}`, x: e.x, y: e.y - 30, t: 0, tier, mine: false, weak: false, side: this.pops.length % 2 ? 1 : -1 });
         if (e.pause > 0 || tier >= 2) { this.dir = { x: 0, y: 1 }; this.kick = Math.max(this.kickT < KICK_STEPS ? this.kick : 0, KICK[tier]); this.kickT = 0; }
       } else if (e.type === 'monster-noticed') spawnFx(fx, 'notice-mark', e.x, e.y - 44);
-      else if (e.type === 'spit-landed' && !e.hit) parts.burst('hit-light', e.x, e.y, 2);
+      else if (e.type === 'spit-landed') { if (e.radius > 22) { parts.burst('boulder-break', e.x, e.y, 2); this.thud(0, 1, 1); } else if (!e.hit) parts.burst('hit-light', e.x, e.y, 2); }
+      // a Balm Toad's croak, and each monster it mended; a boss's howl; a boss's slam landing
+      else if (e.type === 'monster-mended') parts.burst('mend-pulse', e.x, e.y);
+      else if (e.type === 'actor-healed' && e.actor !== mage && e.source !== e.actor) parts.burst('mend-motes', e.x, e.y, BODY);
+      else if (e.type === 'monster-called') parts.burst('boss-call', e.x, e.y);
+      else if (e.type === 'monster-strike' && isBoss(e.row) && e.ax !== undefined && e.ay !== undefined) { parts.burst('boss-slam', e.ax, e.ay); this.thud(0, 1, 2); }
+      else if (e.type === 'boss-arrived') { parts.burst('boss-arrive', e.x, e.y); this.thud(0, 1, 2); }
+      else if (e.type === 'actor-died' && e.kind === 'monster' && isBoss(e.row)) parts.burst('boss-fall', e.x, e.y);
       else if (e.type === 'area-changed') this.clear();
     }
   }
@@ -166,10 +181,12 @@ export class HitFeelView {
       const k = p.t / NUMBER_STEPS;
       // pop up fast, hang, and drift to the side the hit went
       const rise = 18 * (1 - (1 - Math.min(1, k * 2.2)) ** 3);
-      const size = NUMBER_SIZE[p.tier] + (p.weak ? 8 : 0) + (p.t < 4 ? 8 : 0);
+      const size = NUMBER_SIZE[p.tier] + (p.weak ? WEAK_BIGGER : p.resisted ? -RESIST_SMALLER : 0) + (p.t < 4 ? 8 : 0);
       if (k > 0.8 && p.t % 2) continue;
       const q = at ? at(p.x + p.side * 10 * k, p.y - rise) : { x: p.x - cam.x + p.side * 10 * k, y: p.y - cam.y - rise };
-      label(c, p.text, Math.round(q.x), Math.round(q.y), { size, align: 'center', outline: true, color: p.mine ? 'hp' : p.tier >= 2 || p.weak ? 'highlight' : 'cream' });
+      label(c, p.text, Math.round(q.x), Math.round(q.y), { size, align: 'center', outline: true, color: p.mine ? 'hp' : p.resisted ? 'resisted' : p.tier >= 2 || p.weak ? 'highlight' : 'cream' });
+      // the mark over the number says why it is big or small: gold chevrons for the weak element, a shield for a resisted one
+      if (p.weak || p.resisted) iconCentred(c, p.weak ? 'mark_weak' : 'mark_resist', Math.round(q.x), Math.round(q.y) - size + (p.weak ? 2 : -4), 2);
     }
   }
 }

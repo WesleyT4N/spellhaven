@@ -7,12 +7,12 @@ import { canStand, TILE } from '../src/game/area';
 import { DOORS, town } from '../src/game/areas/town';
 import { countItem, heldItem } from '../src/game/bag';
 import { itemRow } from '../src/game/data/items';
-import { MONSTERS } from '../src/game/data/monsters';
-import { AREAS } from '../src/game/areas';
+import { isBoss, MONSTERS } from '../src/game/data/monsters';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS, wardRow } from '../src/game/data/wards';
-import { FIRST_NIGHT, GATES, waveCount, WAVES, wavesOf } from '../src/game/data/waves';
-import { crosses, DEFENSE, MOAT, mudOf, muddies, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, marchOn, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
+import { bossOf, castOf, FIRST_RAID, GATES, raidOf, RAIDS, ROUND_BOSS_HP, waveCount, wavesOf, type WaveRow } from '../src/game/data/waves';
+import { bossActor, clockHeld, crosses, DEFENSE, MOAT, mudOf, muddies, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, marchOn, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
+import { MONSTER_FEET } from '../src/game/defense/state';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { isDown } from '../src/game/hitFeel';
 import { IDLE } from '../src/game/intent';
@@ -64,11 +64,15 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
     assert.ok(canStand(town, g.x, g.y, { halfW: 9, halfD: 4 }), `a monster can stand at the ${id} gate`);
     assert.ok(Number.isFinite(distToInn(w, g.x, g.y)), `there is a way from the ${id} gate to the inn`);
   }
-  // both tables: the small first night (day 4) and every night after it
-  assert.equal(wavesOf(4), FIRST_NIGHT);
-  assert.equal(wavesOf(7), WAVES);
-  assert.equal(wavesOf(10), WAVES);
-  for (const [day, rows] of [[4, FIRST_NIGHT], [7, WAVES]] as const) {
+  // the raids: the small first one (day 4), then the others in turn (days 7, 10, 13), then round again harder
+  assert.equal(raidOf(4), FIRST_RAID);
+  assert.deepEqual([7, 10, 13].map(day => raidOf(day)), RAIDS);
+  assert.equal(raidOf(7), raidOf(7), 'the same day always gives the same raid');
+  assert.deepEqual([4, 7, 10, 13, 16].map(day => raidOf(day).id), ['first', 'deep', 'briar', 'dusk', 'deep']);
+  assert.ok(new Set(RAIDS.map(r => r.id)).size === RAIDS.length && RAIDS.length >= 3, 'three raids or more, each with its own name');
+  const count = (rows: WaveRow[]): number => rows.reduce((n, r) => n + r.count, 0);
+  for (const day of [4, 7, 10, 13, 16]) {
+    const rows = wavesOf(day), waves = waveCount(day);
     let last = 0;
     for (const row of rows) {
       assert.ok(MONSTERS.some(m => m.id === row.monster) && GATES[row.gate] && row.count > 0);
@@ -76,13 +80,39 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
       last = row.at;
       assert.ok(DEFENSE.start + row.at < DEFENSE.end - 30, 'every group arrives with time left to fight it');
     }
-    assert.deepEqual([...new Set(rows.map(r => r.wave))], Array.from({ length: waveCount(day) }, (_, i) => i + 1));
-    // every monster of the forest comes on each night; the beach's Shell Crab keeps to the beach, and the mine's to the mine
-    const mineOnly = (id: string): boolean => !Object.values(AREAS).some(a => a.spawns.some(s => s.monster === id));
-    for (const m of MONSTERS) assert.equal(rows.some(r => r.monster === m.id), !m.shell && !mineOnly(m.id), `${m.name} on the night of day ${day}`);
+    assert.deepEqual([...new Set(rows.map(r => r.wave))], Array.from({ length: waves }, (_, i) => i + 1));
+    // decided (Wes, 2026-12-19): every wave comes in at several gates, not all from one side
+    for (let wave = 1; wave <= waves; wave++) {
+      const gates = new Set(rows.filter(r => r.wave === wave).map(r => r.gate));
+      assert.ok(gates.size >= 2, `wave ${wave} of day ${day} comes in at ${gates.size} gate(s)`);
+    }
+    // decided (Wes, 2026-12-19): a boss leads every raid, the first included. One, alone, with the last wave
+    const bosses = rows.filter(r => isBoss(r.monster));
+    assert.equal(bosses.length, 1, `one boss on day ${day}`);
+    assert.ok(must(bosses[0], 'the boss').count === 1 && must(bosses[0], 'the boss').wave === waves);
+    assert.equal(bossOf(day), must(bosses[0], 'the boss').monster);
+    assert.ok(castOf(day).includes(bossOf(day)) && castOf(day).length === new Set(rows.map(r => r.monster)).size);
+    assert.ok(castOf(day).length >= 3, `the raid of day ${day} is of three kinds of monster or more`);
   }
-  const count = (rows: typeof WAVES): number => rows.reduce((n, r) => n + r.count, 0);
-  assert.ok(count(FIRST_NIGHT) < count(WAVES) / 2, 'the first night is much the smaller');
+  // decided (Wes, 2026-12-19): the beach's and the mine's monsters raid too, and the monsters made for the raids
+  const raiders = new Set(RAIDS.flatMap(r => r.rows.map(w => w.monster)));
+  for (const m of MONSTERS) assert.ok(raiders.has(m.id), `${m.name} comes on some night`);
+  // no two raids running bring the same monsters, and no raid can be met with one spell: its monsters are weak to three elements or more
+  for (const [i, raid] of RAIDS.entries()) {
+    const next = must(RAIDS[(i + 1) % RAIDS.length], 'the next raid');
+    assert.notDeepEqual(new Set(raid.rows.map(r => r.monster)), new Set(next.rows.map(r => r.monster)));
+    const weak = new Set(raid.rows.map(r => must(MONSTERS.find(m => m.id === r.monster), r.monster).weak));
+    assert.ok(weak.size >= 3, `the ${raid.id} raid is weak to ${[...weak].join(', ')}`);
+    for (const tag of weak) {
+      const share = count(raid.rows.filter(r => must(MONSTERS.find(m => m.id === r.monster), r.monster).weak === tag)) / count(raid.rows);
+      assert.ok(share < 0.6, `${tag} is not the answer to most of the ${raid.id} raid (${share.toFixed(2)})`);
+    }
+  }
+  assert.ok(count(FIRST_RAID.rows) < count(must(RAIDS[0], 'a raid').rows) / 2, 'the first night is much the smaller');
+  assert.ok((must(FIRST_RAID.rows.find(r => isBoss(r.monster)), 'the first boss').hp ?? 1) <= 0.5, 'and its boss is at half her health');
+  // the second time round a raid is bigger: groups of two or more grow by one, and the boss's health by ROUND_BOSS_HP
+  assert.ok(count(wavesOf(16)) > count(wavesOf(7)));
+  assert.equal(must(wavesOf(16).find(r => isBoss(r.monster)), 'the boss').hp, 1 + ROUND_BOSS_HP);
 }
 
 // ---- unlocking: day 3 (the day before the first night) opens the defenses
@@ -174,13 +204,18 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
 {
   const w = fresh(`${STOCKED}; ${ON_SQUARE}; place trap`);
   const p = must(w.defense.placed[0], 'w.defense.placed[0]');
-  const a = spawnMonster(w, 'town', 'lantern-shade', 'test:1', p.x + 4, p.y), near = spawnMonster(w, 'town', 'capling', 'test:2', p.x - 24, p.y);
+  // (Caplings neither resist fire nor are weak to it; a Lantern Shade, which resists it, takes half: see below)
+  const a = spawnMonster(w, 'town', 'capling', 'test:1', p.x + 4, p.y), near = spawnMonster(w, 'town', 'capling', 'test:2', p.x - 24, p.y);
+  const shade = spawnMonster(w, 'town', 'lantern-shade', 'test:4', p.x + 4, p.y + 20), imp = spawnMonster(w, 'town', 'bramble-imp', 'test:5', p.x + 4, p.y - 20);
   const far = spawnMonster(w, 'town', 'capling', 'test:3', p.x + 80, p.y);
   let events = steps(w, 1);
   const dmg = must(must(must(wardRow('trap'), "wardRow('trap')").effects[0], "wardRow('trap').effects[0]").damage, "wardRow('trap').effects[0].damage");
   assert.equal(a.hp, a.maxHp - dmg);
   assert.equal(near.hp, near.maxHp - dmg, 'the burst reaches the monster beside it');
   assert.equal(far.hp, far.maxHp);
+  // a trap's fire is fire: half to a monster that resists it, double to one that is weak to it
+  assert.equal(shade.hp, shade.maxHp - dmg / 2);
+  assert.equal(imp.hp, Math.max(0, imp.maxHp - dmg * 2));
   assert.equal(eventsOf(events, 'defense-fired').length, 1);
   assert.ok(eventsOf(events, 'hit').some(h => h.actor === 'test:1' && h.pause === 0), 'a trap\'s hit is read as a hit, and never pauses the game');
   assert.equal(w.mage.hp, w.mage.maxHp, 'it never hurts the mage standing next to it');
@@ -253,13 +288,31 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.equal(w.mage.area, 'town', 'the roads out are shut');
 }
 
-// ---- nobody defends: the monsters walk in from both gates, break the door, and the night ends early
+// ---- every monster that raids finds its way from every gate to the inn's door: the big ones too (a boss walks on
+// the same ground as the rest; only the body it is hit on is bigger)
+for (const row of MONSTERS) {
+  assert.ok(row.boss === undefined || (row.boss.feet.halfW <= MONSTER_FEET.halfW && row.boss.feet.halfD <= MONSTER_FEET.halfD), `${row.name} fits the roads`);
+  for (const [gate, g] of Object.entries(GATES)) {
+    const w = fresh('calm; day 6; tp 4 26; calm off');
+    w.mage.x = 2 * TILE; w.mage.y = 26 * TILE; // (out of everyone's sight)
+    const here = stateIn(w, 'town').actors;
+    for (let i = here.length - 1; i >= 0; i--) if (here[i]?.kind === 'villager') here.splice(i, 1); // (nobody about to turn aside for)
+    const a = spawnMonster(w, 'town', row.id, 'night:1', g.x, g.y);
+    const b = must(w.monsters.brains['night:1'], 'its brain');
+    b.march = true; b.home = { x: INN_DOOR.x, y: INN_DOOR.y };
+    let near = false;
+    steps(w, Math.ceil(1500 / row.speed * 60 * 2.5), () => { near ||= Math.hypot(a.x - INN_DOOR.x, a.y - INN_DOOR.y) < 40; });
+    assert.ok(near, `a ${row.name} from the ${gate} gate got to the door (it stands at ${Math.round(a.x)},${Math.round(a.y)}, ${a.state})`);
+  }
+}
+
+// ---- nobody defends: the monsters walk in at several gates, break the door, and the night ends early
 {
   const w = fresh('day 6; tp 4 26; clock 20:59; gold 100');
   must(stateIn(w, 'town').actors.find(a => a.id === 'wick'), "stateIn(w, 'town').actors.find(a => a.id === 'wick')").hp = 15;
   const events = steps(w, 12000, () => { if (w.defense.night) for (const a of nightMonsters(w)) assert.ok(canStand(town, a.x, a.y, a.feet), `${a.id} is on the ground`); });
   const gates = new Set(eventsOf(events, 'monster-arrived').map(e => e.gate));
-  assert.deepEqual([...gates].sort(), ['east', 'south']);
+  assert.ok(gates.size >= 3 && [...gates].every(g => GATES[g]), `they came in at ${[...gates].sort().join(', ')}`);
   const ended = eventsOf(events, 'night-ended');
   assert.equal(ended.length, 1);
   assert.equal(must(ended[0], 'ended[0]').result, 'lost');
@@ -292,7 +345,11 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.deepEqual(waves, [1, 2, 3, 4, 5]);
   const ended = must(eventsOf(events, 'night-ended')[0], "eventsOf(events, 'night-ended')[0]");
   assert.equal(ended.result, 'won');
-  assert.equal(ended.killed, WAVES.reduce((n, r) => n + r.count, 0));
+  // everything the raid sent, and the imps its boss called if she got to call any
+  const called = eventsOf(events, 'monster-called').reduce((n, e) => n + e.called.length, 0);
+  assert.equal(ended.killed, wavesOf(7).reduce((n, r) => n + r.count, 0) + called);
+  assert.equal(eventsOf(events, 'boss-arrived').length, 1);
+  assert.equal(eventsOf(events, 'boss-fell').length, 1);
   assert.equal(killed, ended.killed);
   assert.equal(w.progress.gold, DEFENSE.reward.gold);
   assert.equal(w.progress.xp, DEFENSE.reward.xp);
@@ -304,11 +361,25 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   assert.equal(stateIn(w, 'town').actors.filter(a => a.kind === 'villager').length, VILLAGERS.length);
 }
 
-// ---- nobody beaten but the inn still standing at the end: the monsters give up and run
+// ---- nobody beaten but the inn still standing at the end: the clock waits for the boss, and once it has fallen the rest give up and run
 {
   const w = fresh('day 6; tp 4 26; clock 20:59; wait 70');
   const door = must(stateIn(w, 'town').actors.find(a => a.id === INN_DOOR.id), "stateIn(w, 'town').actors.find(a => a.id === INN_DOOR.id)");
-  const events = steps(w, 16000, () => { if (alive(door)) door.hp = door.maxHp; });
+  const hold = (): void => { if (alive(door)) door.hp = door.maxHp; };
+  // the whole night and a good while more: its boss still stands, so the night is not over and the clock sits at its last minute
+  const early = steps(w, 16000, hold);
+  assert.equal(eventsOf(early, 'boss-arrived').length, 1);
+  assert.deepEqual([eventsOf(early, 'night-ended').length, eventsOf(early, 'monster-fled').length], [0, 0], 'a boss cannot be waited out');
+  assert.ok(fighting(w) && clockHeld(w));
+  assert.equal(w.time.minutes, DEFENSE.end - 1);
+  const boss = must(bossActor(w), 'the boss');
+  assert.ok(isBoss(boss.row) && boss.id === nightOf(w).boss);
+  assert.equal(must(w.monsters.brains[boss.id], 'its brain').march, true);
+  // the boss falls: the clock runs on, and at the night's end whoever is left runs
+  boss.hp = 0;
+  const events = steps(w, 400, hold);
+  assert.equal(eventsOf(events, 'boss-fell').length, 1);
+  assert.ok(bossActor(w) === null && !clockHeld(w));
   const ended = must(eventsOf(events, 'night-ended')[0], "eventsOf(events, 'night-ended')[0]");
   assert.equal(ended.result, 'won');
   assert.ok(eventsOf(events, 'monster-fled').length > 0);

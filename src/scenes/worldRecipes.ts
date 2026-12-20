@@ -148,6 +148,65 @@ const BURST_ROWS = {
     { at: 'hit', n: 1, kind: 'star', size: [9, 2], sj: 0, life: [0.22, 0.22], ramp: 'steam', glow: 2 },
     { at: 'hit', n: 4, kind: 'star', spread: 40, up: [10, 20], size: [3, 1], life: [0.2, 0.3], ramp: 'cloud', glow: 1.4 },
   ],
+  /** A hit of the element a monster is weak to: a gold flash, a ring of gold stars thrown wide and a ring running out under it. */
+  'weak-burst': [
+    { at: 'hit', n: 1, kind: 'star', size: [20, 3], sj: 0, life: [0.2, 0.2], ramp: 'gold', glow: 2.6 },
+    { at: 'hit', n: 10, kind: 'star', spread: 120, spreadH: 0.9, drag: 3.5, size: [4.5, 1], life: [0.3, 0.5], ramp: 'gold', rampTo: 1, glow: 2.2 },
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [4, 26], thick: [2.5, 0.5], life: [0.28, 0.28], ramp: 'gold', rampFrom: 1, rampTo: 2, glow: 1.2 },
+  ],
+  /** A hit of an element a monster resists: it turns the blow aside in a small grey puff, a few dull chips dropping off. */
+  'resist-clink': [
+    { at: 'hit', n: 1, kind: 'ember', size: [7, 1], sj: 0, life: [0.12, 0.12], ramp: 'smoke', glow: 0.2 },
+    { at: 'hit', n: 4, kind: 'puff', spread: 14, up: [4, 10], drag: 2.5, size: [2.5, 5], life: [0.3, 0.45], ramp: 'smoke', a: 0.8 },
+    { at: 'hit', n: 4, kind: 'grain', shape: { sphere: 2 }, spread: 40, up: [10, 25], grav: 240, size: [1.5, 1], life: [0.25, 0.4], ramp: 'crust', floor: 'bounce' },
+  ],
+  /** A Balm Toad's croak mending the monsters round it: a green ring running out to its reach (radius 90), motes rising where it passes. */
+  'mend-pulse': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [6, 90], thick: [3, 1], life: [0.55, 0.55], ramp: 'heal', rampFrom: 1, rampTo: 2, glow: 1.3 },
+    { at: 'hit', n: 24, kind: 'star', shape: { ring: [10, 84] }, off: [0, 0, 2], up: [10, 22], size: [3, 1], life: [0.45, 0.8], ramp: 'heal', glow: 1.6 },
+  ],
+  /** A monster a croak has mended: green motes rising off it. */
+  'mend-motes': [
+    { at: 'hit', n: 6, kind: 'star', shape: { box: [8, 2, 3] }, up: [14, 24], drag: 0.6, size: [3.5, 1.5], life: [0.5, 0.8], ramp: 'heal', glow: 1.6 },
+  ],
+  /** The Briar Mother's call: her howl running out as two rings, leaves torn loose and whirling up. */
+  'boss-call': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [10, 120], thick: [4, 1], life: [0.7, 0.7], ramp: 'leaf', glow: 0.8 },
+    { at: 'hit', t: 0.15, n: 1, kind: 'ring', ground: true, r: [8, 90], thick: [2, 0.5], life: [0.6, 0.6], ramp: 'green', rampFrom: 1, rampTo: 3, glow: 1, dashed: true },
+    { at: 'hit', n: 22, kind: 'leaf', shape: { sphere: 16 }, off: [0, 0, 40], spread: 60, up: [20, 50], grav: 50, drag: 1.4, swirl: [2, 4], size: [3.5, 2.5], life: [0.9, 1.5], ramp: 'leaf', spin: [4, 9] },
+  ],
+  /** Where a called Bramble Imp bursts out of the ground: earth and leaves thrown up. */
+  'call-rise': [
+    { at: 'hit', n: 10, kind: 'grain', shape: { disc: 6 }, spread: 50, up: [30, 60], grav: 240, size: [2, 1.5], life: [0.4, 0.6], ramp: 'earth', rampFrom: 1, floor: 'bounce' },
+    { at: 'hit', n: 8, kind: 'leaf', shape: { disc: 6 }, spread: 30, up: [20, 40], grav: 60, drag: 1.5, swirl: [1.5, 3], size: [3, 2.5], life: [0.7, 1.1], ramp: 'leaf', spin: [4, 9] },
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [3, 18], thick: [2, 0.5], life: [0.3, 0.3], ramp: 'sand', a: 0.9 },
+  ],
+  /** A boss's slam or stomp landing: a wide ring of dust running out (radius 50), stones thrown up and the ground cracked bright for a moment. */
+  'boss-slam': [
+    { at: 'hit', n: 1, kind: 'ember', off: [0, 0, 4], size: [26, 3], sj: 0, life: [0.14, 0.14], ramp: 'steam', glow: 1.6 },
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [8, 52], thick: [4, 1], life: [0.38, 0.38], ramp: 'cloud', glow: 0.5 },
+    { at: 'hit', n: 18, kind: 'puff', shape: { ring: [14, 40] }, ground: true, off: [0, 0, 1], radial: [30, 60], drag: 3, size: [4, 9], life: [0.45, 0.7], ramp: 'sand', a: 0.85 },
+    { at: 'hit', n: 14, kind: 'grain', shape: { disc: 30 }, spread: 50, up: [50, 110], grav: 280, size: [2.5, 1.5], life: [0.5, 0.8], ramp: 'crust', spin: [6, 12], floor: 'bounce' },
+  ],
+  /** A boss's boulder breaking where it lands: chunks of rock and a puff of dust, embers from its seams. */
+  'boulder-break': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [4, 32], thick: [3, 0.5], life: [0.3, 0.3], ramp: 'cloud', glow: 0.4 },
+    { at: 'hit', n: 12, kind: 'grain', shape: { sphere: 5 }, spread: 80, up: [40, 90], grav: 280, size: [3.5, 2], life: [0.45, 0.75], ramp: 'crust', spin: [6, 12], floor: 'bounce' },
+    { at: 'hit', n: 8, kind: 'puff', shape: { disc: 10 }, radial: [15, 30], up: [6, 14], drag: 2.5, size: [4, 8], life: [0.4, 0.65], ramp: 'sand', a: 0.85 },
+    { at: 'hit', n: 8, kind: 'spark', spread: 110, up: [30, 60], grav: 240, size: [1.5, 1], life: [0.25, 0.45], ramp: 'magma', glow: 2.2, stretch: 2, floor: 'die' },
+  ],
+  /** A boss walking in at a gate: a dark ring rolling out along the ground and dust thrown up behind it. */
+  'boss-arrive': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [10, 110], thick: [5, 1], life: [0.8, 0.8], ramp: 'smoke', a: 0.85 },
+    { at: 'hit', n: 20, kind: 'puff', shape: { ring: [12, 40] }, ground: true, off: [0, 0, 2], radial: [20, 45], up: [6, 16], drag: 2, size: [5, 11], life: [0.7, 1.1], ramp: 'cloud', rampFrom: 1, a: 0.85 },
+  ],
+  /** A boss falling: a great burst of gold stars over where it stood, rings running out. */
+  'boss-fall': [
+    { at: 'hit', n: 1, kind: 'star', off: [0, 0, 30], size: [40, 4], sj: 0, life: [0.3, 0.3], ramp: 'gold', glow: 2.6 },
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [10, 130], thick: [5, 1], life: [0.8, 0.8], ramp: 'gold', rampFrom: 1, rampTo: 2, glow: 1.2 },
+    { at: 'hit', t: 0.2, n: 1, kind: 'ring', ground: true, r: [8, 90], thick: [3, 0.5], life: [0.7, 0.7], ramp: 'gold', rampTo: 1, glow: 1.4, dashed: true },
+    { at: 'hit', rate: 60, dur: 0.6, kind: 'star', shape: { disc: 26 }, off: [0, 0, 20], spread: 60, up: [40, 90], drag: 1, size: [5, 1.5], life: [0.6, 1], ramp: 'gold', glow: 2 },
+  ],
   /** A frost ward's ground churned to mud by earth (defense/moat.ts): a brown ring welling out to the moat's edge, mud flung up and splashing down. */
   'moat-churn': [
     { at: 'hit', n: 1, kind: 'ring', ground: true, r: [30, 56], thick: [10, 3], life: [0.45, 0.45], ramp: 'earth', rampFrom: 2, rampTo: 0 },
@@ -343,6 +402,13 @@ const STEADY_ROWS = {
   spore: [
     { at: 'hit', n: 1, follow: true, kind: 'ember', size: [5.5, 5.5], sj: 0, life: [1e6, 1e6], ramp: 'green', rampFrom: 2, rampTo: 1, glow: 0.3, fade: 'none' },
     { at: 'hit', rate: 18, dur: HELD, kind: 'ember', shape: { sphere: 2 }, spread: 6, grav: 120, size: [2, 0.5], life: [0.25, 0.4], ramp: 'green', rampFrom: 2, glow: 0.3 },
+  ],
+  /** A boss's boulder in flight: a big dark rock with fire in its seams, shedding grit and embers. */
+  boulder: [
+    { at: 'hit', n: 1, follow: true, kind: 'ember', size: [15, 15], sj: 0, life: [1e6, 1e6], ramp: 'crust', rampFrom: 0, rampTo: 1, fade: 'none' },
+    { at: 'hit', n: 1, follow: true, kind: 'ember', off: [-2, 0, 2], size: [6, 6], sj: 0, life: [1e6, 1e6], ramp: 'magma', rampFrom: 1, rampTo: 2, glow: 1.2, fade: 'none' },
+    { at: 'hit', rate: 22, dur: HELD, kind: 'grain', shape: { sphere: 5 }, spread: 8, grav: 160, size: [2, 1], life: [0.3, 0.5], ramp: 'crust' },
+    { at: 'hit', rate: 12, dur: HELD, kind: 'spark', shape: { sphere: 5 }, spread: 10, grav: 60, size: [1.5, 1], life: [0.25, 0.4], ramp: 'magma', glow: 2 },
   ],
 } as const satisfies Record<string, readonly Emitter[]>;
 

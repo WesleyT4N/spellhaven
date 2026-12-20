@@ -55,6 +55,8 @@ export interface Actor {
   /** Steps left during which damage does not land on it (0 when it can be hurt). Whoever sets it counts it down. */
   invuln: number;
   feet: Feet;
+  /** The box spells land on, when it is not the usual one for its kind: a boss's big body. Absent on everything else. */
+  body?: Feet;
 }
 
 /**
@@ -63,8 +65,8 @@ export interface Actor {
  */
 export const MONSTER_BODY: Feet = { halfW: 14, halfD: 12 };
 
-/** The box a spell must reach to land on an actor: a monster's body, anyone else's feet. Walking and blocking still use `feet`. */
-export const hurtBox = (a: Actor): Feet => (a.kind === 'monster' ? MONSTER_BODY : a.feet);
+/** The box a spell must reach to land on an actor: a monster's body (a boss's own, bigger one), anyone else's feet. Walking and blocking still use `feet`. */
+export const hurtBox = (a: Actor): Feet => a.body ?? (a.kind === 'monster' ? MONSTER_BODY : a.feet);
 
 /** How far a point is from an actor's hurt box, in pixels (0 inside it). */
 export function gapTo(a: Actor, x: number, y: number): number {

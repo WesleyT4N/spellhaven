@@ -9,9 +9,10 @@ import { actorAt, canStand, feetMeet, shotPropAt, spaceBetween, type Area, type 
 import { AREAS, areaOf } from '../game/areas';
 import { countItem, heldItem } from '../game/bag';
 import { itemRow, STAFF } from '../game/data/items';
-import { monsterRow } from '../game/data/monsters';
+import { attackOf, isBoss, monsterRow, RESIST_DAMAGE, WEAK_DAMAGE } from '../game/data/monsters';
 import { RUNES } from '../game/data/runes';
-import { spellFor, spellRow } from '../game/data/spells';
+import { spellFor, spellRow, type ShapeId, type SpellRow } from '../game/data/spells';
+import { baseDamage, isWeakTo, resists, shelled } from '../game/effects';
 import { SHOT_PAD } from '../game/spells';
 import type { GameEvent } from '../game/events';
 import { liveSteps } from '../game/hitFeel';
@@ -337,10 +338,14 @@ export class Bot {
     return heldItem(this.world) === item;
   }
 
-  /** Can he cast this combination now (runes known, slots enough, mana enough)? */
-  canCast(runes: string[]): boolean {
-    const row = spellFor(runes);
-    return !!row && runes.length <= runeSlots(this.world) && this.mage.mana >= manaCost(this.world, row.mana) && runes.every(r => { const rune = RUNES.find(x => x.id === r); return !!rune && runeKnown(this.world, rune); });
+  /** Can he cast this combination now, in this shape if one is given (runes known, slots enough, mana enough)? */
+  canCast(runes: string[], shape?: ShapeId): boolean {
+    const row = spellFor(runes, shape);
+    return !!row && this.knows(runes) && this.mage.mana >= manaCost(this.world, row.mana);
+  }
+  /** Does he have the runes and the slots for this combination (mana aside)? */
+  private knows(runes: string[]): boolean {
+    return runes.length <= runeSlots(this.world) && runes.every(r => { const rune = RUNES.find(x => x.id === r); return !!rune && runeKnown(this.world, rune); });
   }
 
   /** Press the runes of a spell unless they are already loaded. */
@@ -457,10 +462,11 @@ export class Bot {
   }
 
   /**
-   * One step of a fight against `foe`: keep a distance, lock on, throw the strongest shot the mana allows, step
-   * out of a wind-up, and eat when health or mana runs low. `spells` are the shots to choose from, best first.
+   * One step of a fight against `foe`: keep a distance, lock on, throw the shot that takes the most off this foe
+   * (its weak element, as a player who reads the mark over its head would), step out of a wind-up, and eat when
+   * health or mana runs low. `spells` are the shots to choose from, the one to use when they do the same first.
    */
-  fightStep(foe: Actor, spells: string[][]): void {
+  fightStep(foe: Actor, spells: Shot[]): void {
     const m = this.mage, w = this.world, d = dist(m, foe);
     const busy = m.state === 'cast' || m.state === 'use' || m.state === 'dodge';
     if (m.hp <= 0) { this.step(); return; }
@@ -474,7 +480,8 @@ export class Bot {
     const away = { x: Math.sign(Math.round((m.x - foe.x) / Math.max(1, d) * 1.4)), y: Math.sign(Math.round((m.y - foe.y) / Math.max(1, d) * 1.4)) };
     const side = { x: -away.y || (away.x ? 0 : 1), y: away.x };
     for (const o of this.foes()) {
-      const r = monsterRow(o.row);
+      // (a boss's blow is the move it is making)
+      const r = attackOf(monsterRow(o.row), w.monsters.brains[o.id]?.move);
       if ((o.state === 'windup' || o.state === 'strike') && dist(m, o) < r.range + r.radius + 14 && r.behavior !== 'spitter' && m.dodgeCd <= 0 && m.state !== 'dodge') {
         const off = { x: Math.sign(Math.round((m.x - o.x) / Math.max(1, dist(m, o)) * 1.4)), y: Math.sign(Math.round((m.y - o.y) / Math.max(1, dist(m, o)) * 1.4)) };
         this.step({ ...off, dodge: true });
@@ -489,6 +496,8 @@ export class Bot {
     // a lock that fell on another foe is kept for a few seconds (a press takes the nearest one in front of him,
     // so letting go at once would only take it again), then let go if that one is far off
     if (locked && locked.id !== foe.id && w.step - this.lockedAt > 240 && dist(m, locked) > 140) { this.step({ lock: true }); return; }
+    // (a boss he has turned from to save the door is let go sooner: it takes a long while to fall. So is a shell that is shut)
+    if (locked && locked.id !== foe.id && (isBoss(locked.row) || shelled(locked)) && w.step - this.lockedAt > 60) { this.step({ lock: true }); this.lockedAt = w.step; return; }
     if (!locked) {
       if (d > 185 || !this.sees(m, foe)) { this.step(this.vantage(foe)); return; }
       this.face(foe);
@@ -499,13 +508,22 @@ export class Bot {
     const target = locked, td = dist(m, target);
     // something stands between them (a root barrier of his own, a wall): find a spot with a clear throw
     if (!this.sees(m, target)) { this.step(this.vantage(target)); return; }
+    // a shell that is shut turns every spell away: he holds his ground and his mana until it opens to attack
+    if (shelled(target)) { this.step(td < 50 ? away : {}); return; }
     // a shot already on its way will finish this one: no second spell after it (a player sees the first one flying)
-    const coming = w.spells.shots.filter(o => o.source.id === m.id).reduce((n, o) => n + spellRow(o.spell).effects.reduce((k, fx) => k + (fx.damage ?? 0), 0), 0);
+    const coming = w.spells.shots.filter(o => o.source.id === m.id).reduce((n, o) => n + worth(spellRow(o.spell), target), 0);
     if (coming >= target.hp) { this.step(td < 70 ? away : {}); return; }
-    // the first spell on the list that reaches; a foe one small hit from done gets the last on the list (the cheap one)
-    const reaches = spells.filter(r => { const shape = this.canCast(r) ? must(spellFor(r), `the spell of ${r.join('+')}`).shape : null; return !!shape && (shape.kind !== 'bolt' || shape.range - 16 >= td); });
-    const pick = target.hp <= 10 ? reaches[reaches.length - 1] : reaches[0];
-    if (pick) { this.load(pick); this.step({ cast: true }); return; }
+    // of the spells that reach: the cheapest one that finishes it, or else the one that takes the most off it.
+    // Low on mana, he waits for a spell that suits this foe rather than spend what comes back on one that barely marks it
+    const known = spells.map(shotOf).flatMap(shot => {
+      const row = this.knows(shot.runes) ? spellFor(shot.runes, shot.shape) : undefined;
+      return row && row.shape.kind === 'bolt' ? [{ shot, row, range: row.shape.range, worth: worth(row, target) }] : [];
+    });
+    const best = Math.max(0, ...known.map(c => c.worth / c.row.mana));
+    const reaches = known.filter(c => c.worth > 0 && c.worth / c.row.mana >= best / 2 && this.canCast(c.shot.runes, c.shot.shape) && c.range - 16 >= td);
+    const ends = reaches.filter(c => c.worth >= target.hp).sort((a, b) => a.row.mana - b.row.mana)[0];
+    const pick = ends ?? [...reaches].sort((a, b) => b.worth - a.worth)[0];
+    if (pick) { this.load(pick.shot.runes); this.step(pick.shot.shape ? { cast: true, shape: pick.shot.shape } : { cast: true }); return; }
     // nothing to throw: close in if he is too far, back off if too near, and let the mana come back
     if (td > 150) { this.step(this.vantage(target)); return; }
     this.step(td < 90 ? this.awayFrom(target) : {});
@@ -547,22 +565,39 @@ export class Bot {
   /** The step he last pressed lock on. */
   private lockedAt = 0;
   private spot: { foe: string; at: number; path: Point[] | null } | null = null;
+  /** Places that looked like a clear throw at a foe standing somewhere and were not once he stood there (a corner in the way): remembered a while. */
+  private noGood: Array<{ spot: Point; foe: Point; until: number }> = [];
   /** The push toward the nearest place a shot would reach `foe` from: planned afresh every third of a second. */
   private vantage(foe: Actor): { x: number; y: number } {
-    const now = this.world.step;
+    const now = this.world.step, here = { x: this.mage.x, y: this.mage.y };
+    // (called only while he has no clear throw: a spot he has reached and still has none from is not tried again
+    // for a foe standing about there, whichever foe it is)
+    const end = this.spot?.foe === foe.id ? this.spot.path?.[this.spot.path.length - 1] : undefined;
+    if (end && dist(here, end) < 6) { this.noGood.push({ spot: end, foe: { x: foe.x, y: foe.y }, until: now + 900 }); this.spot = null; }
+    this.noGood = this.noGood.filter(b => b.until > now);
     if (!this.spot || this.spot.foe !== foe.id || now - this.spot.at > 20) {
-      const here = { x: this.mage.x, y: this.mage.y };
-      this.spot = { foe: foe.id, at: now, path: this.path(q => { const far = dist(q, foe); return far <= 140 && far >= 60 && dist(q, here) > 4 && this.sees(q, foe, true); }) };
+      const fresh = (q: Point): boolean => dist(q, here) > 4 && !this.noGood.some(b => dist(b.spot, q) < 12 && dist(b.foe, foe) < 48);
+      // (where no such spot is found, a foe tucked in behind something, he walks round to it: close up there is a clear throw)
+      this.spot = { foe: foe.id, at: now, path: this.path(q => { const far = dist(q, foe); return far <= 140 && far >= 60 && fresh(q) && this.sees(q, foe, true); })
+        ?? this.path(q => dist(q, foe) <= 56 && fresh(q) && this.sees(q, foe)) };
     }
     const p = this.spot.path;
     if (!p || !p.length) return this.toward(foe);
     let i = 0;
     for (let at = p[i]; i < p.length - 1 && at && dist(this.mage, at) < 6; at = p[i]) i++;
-    return this.toward(p[i] ?? foe);
+    // caught on the edge of something a pixel off his line: square up to the path, one way at a time
+    this.held = this.stoodAt !== null && dist(this.mage, this.stoodAt) < 0.05 ? this.held + 1 : 0;
+    this.stoodAt = here;
+    const push = this.toward(p[i] ?? foe, this.held ? 0.1 : undefined);
+    if (this.held > 2 && push.x && push.y) return Math.floor(this.held / 6) % 2 ? { x: push.x, y: 0 } : { x: 0, y: push.y };
+    return push;
   }
+  /** Where he stood the last time he made for a vantage, and for how many steps he has not moved from it (to notice being caught on something). */
+  private stoodAt: Point | null = null;
+  private held = 0;
 
   /** Fight every monster within `reach` of the mage until none is left, he is down, or `until` says stop. */
-  fight(spells: string[][], opts: { reach?: number; until?: () => boolean; maxSteps?: number } = {}): boolean {
+  fight(spells: Shot[], opts: { reach?: number; until?: () => boolean; maxSteps?: number } = {}): boolean {
     const reach = opts.reach ?? 260;
     for (let n = 0; n < (opts.maxSteps ?? 7200); n++) {
       if (opts.until?.()) return true;
@@ -573,6 +608,18 @@ export class Bot {
     }
     return false;
   }
+}
+
+/** A spell to throw in a fight: its runes, as the named spell or flicked into a shape. */
+export type Shot = string[] | { runes: string[]; shape: ShapeId };
+const shotOf = (shot: Shot): { runes: string[]; shape?: ShapeId } => (Array.isArray(shot) ? { runes: shot } : shot);
+
+/** What a spell takes off this foe: each of its effects as the rules count it (double on its weak element, half on one it resists). */
+function worth(row: SpellRow, foe: Actor): number {
+  return row.effects.reduce((n, fx) => {
+    const weak = isWeakTo(foe, fx.tag);
+    return n + baseDamage(fx, weak) * (weak ? WEAK_DAMAGE : resists(foe, fx.tag) ? RESIST_DAMAGE : 1);
+  }, 0);
 }
 
 /** "9:05" on a 24-hour clock; past midnight reads 24:10. */

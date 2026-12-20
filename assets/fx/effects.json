@@ -90,6 +90,36 @@
    ],
    "layer": "front",
    "note": "Stars circling over a monster whose shell is open after its attack. Anchor = the middle of the circle, above its head. Three rows of 12 frames: one, two and three stars; the scene picks the row by how much of its rest is left. Drawn by scripts/beachart.py."
+  },
+  "warn-ring-mid": {
+   "file": "fx/warn-ring-mid.png",
+   "frameWidth": 68,
+   "frameHeight": 38,
+   "frames": 6,
+   "columns": 6,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    34,
+    19
+   ],
+   "layer": "behind",
+   "note": "Warning on the ground where a boss's boulder will land (radius 30). Anchor = its centre. Drawn by scripts/hitfx.py."
+  },
+  "warn-ring-boss": {
+   "file": "fx/warn-ring-boss.png",
+   "frameWidth": 108,
+   "frameHeight": 58,
+   "frames": 6,
+   "columns": 6,
+   "fps": 12,
+   "loop": true,
+   "anchor": [
+    54,
+    29
+   ],
+   "layer": "behind",
+   "note": "Warning on the ground where a boss's slam or stomp will land (radius 50). Anchor = its centre. Drawn by scripts/hitfx.py."
   }
  }
 }

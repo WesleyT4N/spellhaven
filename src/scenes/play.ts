@@ -14,14 +14,15 @@ import { dousable } from '../game/data/monsters';
 import { stateOf } from '../game/states';
 import { eventsOf, type GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
-import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
+import { bossActor, DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
 import { liveSteps } from '../game/hitFeel';
 import { skillPoints, unlocked } from '../game/progress';
 import { CARDS, omenCard } from '../game/data/story';
 import { line } from '../game/script';
 import { closesWeek, weekOf } from '../game/calendar';
 import { BED_USE, canRest } from '../game/time';
-import { GATES } from '../game/data/waves';
+import { bossOf, castOf, GATES } from '../game/data/waves';
+import { nightNumber } from '../game/calendar';
 import { CutsceneOverlay, type Cut, type CutActor } from './overlays/cutscene';
 import { newGame, stepWorld, type World } from '../game/world';
 import { areaHere, stateHere } from '../game/here';
@@ -30,7 +31,7 @@ import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
 import { drawClock, drawClockText } from './day';
-import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, barrierHd, wardHd, wardsStanding } from './defenseView';
+import { BOSS_BAR_H, defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, barrierHd, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
 import { HitFeelView } from './hitFeelView';
@@ -327,25 +328,28 @@ export class PlayScene implements Scene {
       }
       if (e.type === 'day-started') this.save();
       if (e.type === 'rested') { this.fade = FADE_STEPS; this.fx.length = 0; this.particles.clear(); this.notes.length = 0; }
-      if (e.type === 'night-omen') this.omen(e.omen, e.night);
+      if (e.type === 'night-omen') this.omen(e.omen, e.day);
     }
   }
 
   /**
    * A sign of the coming night. The morning's is a page of lines, read after the day's summary. The other two are
-   * looks at the east gate: one scout by day, and at dusk the shapes of everything that is about to come in.
+   * looks at the east gate: scouts by day, the first kinds of monster that night's raid opens with, and at dusk
+   * one of every kind that is about to come in, its boss standing behind them.
    */
-  private omen(omen: 'morning' | 'scout' | 'dusk', night: number): void {
-    const lines = CARDS[omenCard(omen, night)] ?? [];
+  private omen(omen: 'morning' | 'scout' | 'dusk', day: number): void {
+    const lines = CARDS[omenCard(omen, day)] ?? [];
     if (!lines.length) return;
     if (omen === 'morning') { this.overlays.pushUnder(new StoryCardOverlay(lines, 0.72)); return; }
-    const gate = must(GATES.east, 'the east gate'), first = night <= 1;
+    const gate = must(GATES.east, 'the east gate'), first = nightNumber(day) <= 1;
     const stand = (i: number, row: string, x: number, y: number): Actor =>
       newActor({ id: `cut:${i}`, kind: 'monster', team: 'wild', row, x: gate.x + x, y: gate.y + y, maxHp: 1 });
+    const boss = bossOf(day), kinds = castOf(day).filter(row => row !== boss);
+    const kind = (i: number): string => kinds[i % kinds.length] ?? 'bramble-imp';
     const cast: CutActor[] = omen === 'scout'
-      ? (first ? [[-84, 2] as const] : [[-84, 2], [-52, -14], [-40, 16]] as const).map(([x, y], i) => ({ actor: stand(i, 'bramble-imp', x, y), flees: { x: 2.2, y: 0 } }))
-      : ([['bramble-imp', -70, 4], ['bramble-imp', -38, -16], ['capling', -22, 14], ...(first ? [] : [['lantern-shade', -100, -10], ['bramble-imp', -128, 14], ['capling', -8, -12]] as const)] as const)
-        .map(([row, x, y], i) => ({ actor: stand(i, row, x, y) }));
+      ? (first ? [[-84, 2] as const] : [[-84, 2], [-52, -14], [-40, 16]] as const).map(([x, y], i) => ({ actor: stand(i, kind(first ? 0 : Math.min(i, 1)), x, y), flees: { x: 2.2, y: 0 } }))
+      : [...([[-74, 6], [-44, -18], [-24, 16], ...(first ? [] : [[-104, 22], [-8, -12], [-132, -20]] as const)] as const).map(([x, y], i) => ({ actor: stand(i, kind(i), x, y) })),
+        { actor: stand(9, boss, -168, 0) }];
     const cam = this.camera();
     this.overlays.push(new CutsceneOverlay(this, { x: cam.x + view.w / 2, y: cam.y + H / 2 }, { x: gate.x - 70, y: gate.y }, lines, cast));
   }
@@ -636,7 +640,7 @@ export class PlayScene implements Scene {
       // the transition's circle covers the HUD, so its words show only inside the circle too
       const iris = this.irisNow();
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
-      drawNotesText(c, this.notes, this.camera(), at); drawRemarks(c, this.remarks, stateHere(this.world).actors, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
+      drawNotesText(c, this.notes, this.camera(), at); drawRemarks(c, this.remarks, stateHere(this.world).actors, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
       if (iris) c.restore();
     }
     if (this.showDebug) this.drawDebugText(c);

@@ -40,7 +40,7 @@ export type GameEvent =
   /** The tide in an area reached high water and began to go out (tide.ts). Once a day. */
   // the effect pipeline
   | { type: 'effect-landed'; effect: Effect; source: string; target: Target; x: number; y: number }
-  | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number; /** It struck the monster's weak element. */ weak?: boolean; /** Burning's damage over time (states.ts): no hit pause, shove or stagger. */ dot?: boolean }
+  | { type: 'actor-hurt'; actor: string; amount: number; hp: number; tag: Tag; source: string; x: number; y: number; /** It struck the monster's weak element. */ weak?: boolean; /** It was of an element the monster resists. */ resisted?: boolean; /** Burning's damage over time (states.ts): no hit pause, shove or stagger. */ dot?: boolean }
   /** An actor's lasting state changed (states.ts): `why` is the reaction that did it, or 'wore-off'. */
   | { type: 'state-changed'; actor: string; row: string; from: StateId | null; to: StateId | null; why: Reaction | 'wore-off'; x: number; y: number }
   /** An element landed on an actor's state, or a prop's, and reacted (states.ts): Steam, Doused, Fanned and so on. One of `actor` and `prop` names what held it. */
@@ -110,9 +110,14 @@ export type GameEvent =
   | { type: 'plot-refused'; reason: 'seeds' | 'dry' | 'growing' | 'full' }
   // monsters and hit feel (stream E)
   | { type: 'monster-noticed'; actor: string; row: string; x: number; y: number }
-  | { type: 'monster-windup'; actor: string; row: string; x: number; y: number; steps: number }
-  | { type: 'monster-strike'; actor: string; row: string; x: number; y: number }
-  | { type: 'spit-landed'; row: string; x: number; y: number; hit: boolean }
+  // `move`: the boss's move being made (data/monsters.ts, `Move.move`); absent for a monster with one attack
+  | { type: 'monster-windup'; actor: string; row: string; x: number; y: number; steps: number; move?: string }
+  | { type: 'monster-strike'; actor: string; row: string; x: number; y: number; move?: string; /** Where a slam lands (a brute's strike). */ ax?: number; ay?: number }
+  | { type: 'spit-landed'; row: string; x: number; y: number; hit: boolean; radius: number }
+  // a mender's croak went out: `mended` monsters within `radius` got HP back (each also reports 'actor-healed')
+  | { type: 'monster-mended'; actor: string; row: string; x: number; y: number; radius: number; mended: number }
+  // a boss's howl brought monsters to its side (each also reports 'monster-arrived', with the gate 'called')
+  | { type: 'monster-called'; actor: string; row: string; called: string[]; x: number; y: number }
   /** A hit bounced off a monster tucked in its shell (effects.ts, `shelled`): no damage, no shove. */
   | { type: 'hit-blocked'; actor: string; tag: Tag; source: string; x: number; y: number }
   | ({ type: 'hit'; pause: number } & Hit)
@@ -171,6 +176,9 @@ export type GameEvent =
   | { type: 'wave-started'; wave: number; of: number }
   | { type: 'monster-arrived'; actor: string; row: string; gate: string; x: number; y: number }
   | { type: 'monster-fled'; actor: string; row: string; x: number; y: number }
+  // the raid's boss walked in at a gate (it also reports 'monster-arrived'), and it was beaten
+  | { type: 'boss-arrived'; actor: string; row: string; gate: string; hp: number; x: number; y: number }
+  | { type: 'boss-fell'; actor: string; day: number }
   | { type: 'barrier-raised'; id: string; x: number; y: number }
   | { type: 'barrier-broken'; id: string; x: number; y: number }
   /** An earth spell churned a frost ward's ground to mud (`longer` when there was mud already), and the mud dried (defense/moat.ts). */

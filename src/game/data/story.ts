@@ -4,6 +4,8 @@
 // day 4 the first, small defense night; day 5 the bench; day 6 prepare; day 7 the second night). Every line of text is in the script (script/script.json, see ../script.ts), not here; who says what, the paths
 // villagers walk and the hour the mage arrives are placeholders for Wes to edit. How a beat starts and ends is in ../story.ts.
 import { TILE } from '../area';
+import { nightNumber } from '../calendar';
+import { raidOf } from './waves';
 import { line, lines, maybe } from '../script';
 
 export interface Point { x: number; y: number }
@@ -55,9 +57,13 @@ export const CARDS: Record<string, string[]> = {
   'omen-first': lines('card.omen-first'),
   omen: lines('card.omen'),
   'scout-first': lines('card.scout-first'),
-  scout: lines('card.scout'),
+  'scout-deep': lines('card.scout-deep'),
+  'scout-briar': lines('card.scout-briar'),
+  'scout-dusk': lines('card.scout-dusk'),
   'dusk-first': lines('card.dusk-first'),
-  dusk: lines('card.dusk'),
+  'dusk-deep': lines('card.dusk-deep'),
+  'dusk-briar': lines('card.dusk-briar'),
+  'dusk-dusk': lines('card.dusk-dusk'),
 };
 
 /** Where a beat points: a villager, a prop of an area, or just an area (the way there is worked out). */
@@ -115,8 +121,12 @@ export const DAYS: Record<number, BeatRow[]> = {
 /** Beats that come round again with each defense night: done once, they are asked for again the next time their day lists them. */
 export const AGAIN = ['place', 'ready'];
 
-/** The pages of a defense day (see Omen in ../defense/state.ts): what he reads on waking, and the words under the two looks at the east gate. */
-export const omenCard = (omen: 'morning' | 'scout' | 'dusk', night: number): string =>
-  `${omen === 'morning' ? 'omen' : omen}${night <= 1 ? '-first' : ''}`;
+/**
+ * The pages of a defense day (see Omen in ../defense/state.ts): what he reads on waking, and the words under the
+ * two looks at the east gate. The looks show that night's raid, so each raid has its own two pages
+ * (`scout-<raid id>`, `dusk-<raid id>`); the dusk page says what leads it and what that fears.
+ */
+export const omenCard = (omen: 'morning' | 'scout' | 'dusk', day: number): string =>
+  omen === 'morning' ? (nightNumber(day) <= 1 ? 'omen-first' : 'omen') : `${omen}-${raidOf(day).id}`;
 
 export const beatRow = (id: string): BeatRow | undefined => INTRO.find(b => b.id === id) ?? Object.values(DAYS).flat().find(b => b.id === id);

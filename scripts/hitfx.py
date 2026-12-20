@@ -126,6 +126,10 @@ def main() -> None:
                                     'Warning on the ground where a slam will land (radius 34). Anchor = its centre. Drawn by scripts/hitfx.py.')
     made['warn-ring-small'] = entry('warn-ring-small.png', warn(18, 9, 42, 24), 6, 12, True, [21, 12], 'behind',
                                     'Warning on the ground where a glob will land (radius 18). Anchor = its centre. Drawn by scripts/hitfx.py.')
+    made['warn-ring-mid'] = entry('warn-ring-mid.png', warn(30, 15, 68, 38), 6, 12, True, [34, 19], 'behind',
+                                  "Warning on the ground where a boss's boulder will land (radius 30). Anchor = its centre. Drawn by scripts/hitfx.py.")
+    made['warn-ring-boss'] = entry('warn-ring-boss.png', warn(50, 25, 108, 58), 6, 12, True, [54, 29], 'behind',
+                                   "Warning on the ground where a boss's slam or stomp will land (radius 50). Anchor = its centre. Drawn by scripts/hitfx.py.")
     made['spore-shadow'] = entry('spore-shadow.png', shadow(), 1, 1, True, [6, 3], 'behind', "The glob's shadow on the ground. Drawn by scripts/hitfx.py.")
 
     path = OUT / 'effects.json'

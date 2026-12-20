@@ -104,9 +104,12 @@ assert.deepEqual(soundsForEvents([{ type: 'actor-hurt', actor: 'mage', amount: 5
 assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'c', row: 'shell-crab', x: 0, y: 0 }]), ['crab-snap']);
 // every monster has an attack sound of its own, heard as it strikes
 {
-  const heard = MONSTERS.map(m => soundsForEvents([{ type: 'monster-strike', actor: 'm', row: m.id, x: 0, y: 0 }]));
+  // (a boss has one for each of its moves instead)
+  const heard = MONSTERS.flatMap(m => m.boss
+    ? m.boss.moves.map(v => soundsForEvents([{ type: 'monster-strike', actor: 'm', row: m.id, x: 0, y: 0, move: v.move }]))
+    : [soundsForEvents([{ type: 'monster-strike', actor: 'm', row: m.id, x: 0, y: 0 }])]);
   assert.ok(heard.every(h => h.length === 1), 'one each');
-  assert.equal(new Set(heard.map(h => h[0])).size, MONSTERS.length, 'no two share one');
+  assert.equal(new Set(heard.map(h => h[0])).size, heard.length, 'no two share one');
 }
 assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'i', row: 'bramble-imp', x: 0, y: 0 }]), ['imp-lunge']);
 assert.deepEqual(soundsForEvents([{ type: 'hit-blocked', actor: 'c', tag: 'fire', source: 'mage', x: 0, y: 0 }]), ['shell-block']);
@@ -123,7 +126,24 @@ const at = { x: 0, y: 0 };
 assert.deepEqual(soundsForEvents([{ type: 'monster-noticed', actor: 'i', row: 'bramble-imp', ...at }]), ['monster-notice']);
 assert.deepEqual(soundsForEvents([{ type: 'monster-noticed', actor: 'c', row: 'shell-crab', ...at }]), ['crab-tuck']);
 assert.deepEqual(soundsForEvents([{ type: 'monster-windup', actor: 'i', row: 'bramble-imp', ...at, steps: 30 }]), ['monster-windup']);
-assert.deepEqual(soundsForEvents([{ type: 'spit-landed', row: 'capling', ...at, hit: false }]), ['spit-splat']);
+assert.deepEqual(soundsForEvents([{ type: 'spit-landed', row: 'capling', ...at, hit: false, radius: 18 }]), ['spit-splat']);
+// the raiders and the bosses: each attack has its own sound, a boss's by its move; its boulder smashes where a glob splats
+assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'm', row: 'dusk-moth', ...at }]), ['moth-dive']);
+assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'm', row: 'bark-ram', ...at }]), ['ram-charge']);
+assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'm', row: 'balm-toad', ...at }]), ['toad-croak']);
+assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'b', row: 'briar-mother', ...at, move: 'slam', ax: 0, ay: 0 }]), ['briar-slam']);
+assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'b', row: 'briar-mother', ...at, move: 'call' }]), ['briar-call']);
+assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'b', row: 'slag-golem', ...at, move: 'stomp', ax: 0, ay: 0 }]), ['golem-stomp']);
+assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'b', row: 'slag-golem', ...at, move: 'hurl' }]), ['golem-hurl']);
+assert.deepEqual(soundsForEvents([{ type: 'spit-landed', row: 'slag-golem', ...at, hit: true, radius: 30 }]), ['boulder-land']);
+assert.deepEqual(soundsForEvents([{ type: 'monster-arrived', actor: 'b:c1', row: 'bramble-imp', gate: 'called', ...at }]), ['call-rise']);
+assert.deepEqual(soundsForEvents([{ type: 'boss-arrived', actor: 'b', row: 'slag-golem', gate: 'north', hp: 440, ...at }]), ['boss-arrive']);
+assert.deepEqual(soundsForEvents([{ type: 'boss-fell', actor: 'b', day: 7 }]), ['boss-fall']);
+// a hit says by its sound whether the element was the one the monster is weak to, or one it resists
+const hurt = { type: 'actor-hurt', actor: 'm', amount: 5, hp: 5, tag: 'fire', source: 'mage', ...at } as const;
+assert.deepEqual(soundsForEvents([hurt]), ['hit']);
+assert.deepEqual(soundsForEvents([{ ...hurt, weak: true }]), ['hit-weak']);
+assert.deepEqual(soundsForEvents([{ ...hurt, resisted: true }]), ['hit-resist']);
 assert.deepEqual(soundsForEvents([{ type: 'monster-arrived', actor: 'i', row: 'bramble-imp', gate: 'east', ...at }, { type: 'monster-fled', actor: 'i', row: 'bramble-imp', ...at }]), ['gate-puff']);
 // the mage: knocked out and waking, locking on and letting go, taking something in hand
 assert.deepEqual(soundsForEvents([{ type: 'mage-down', ...at }, { type: 'mage-woke', ...at, from: at }]), ['mage-down', 'mage-woke']);

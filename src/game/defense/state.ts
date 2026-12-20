@@ -76,7 +76,7 @@ export interface Night {
   phase: 'fight' | 'won' | 'lost';
   /** How many rows of WAVES have arrived, the wave now on, and the monsters still to walk in. */
   arrived: number; wave: number;
-  queue: Array<{ monster: string; gate: string }>;
+  queue: Array<{ monster: string; gate: string; hp?: number }>;
   /** Steps until the next monster in the queue walks in. */
   gap: number;
   /** Monsters sent so far, the ids of the ones still alive, and how many have been beaten. */
@@ -87,6 +87,8 @@ export interface Night {
   after: number;
   /** Villagers hurt and killed when the inn fell. */
   hurt: string[]; died: string[];
+  /** The raid's boss while it stands in the town: its actor id. Absent before it walks in and once it has fallen. */
+  boss?: string;
 }
 
 export interface DefenseState {
@@ -130,6 +132,17 @@ export const sheltering = (world: World, id: string): boolean =>
 /** Game minutes until the night begins, on its day; null on other days and once it has begun. */
 export const minutesToNight = (world: World): number | null =>
   nightAhead(world) && !world.defense.night && world.time.minutes < DEFENSE.start ? DEFENSE.start - world.time.minutes : null;
+/** The raid's boss, while it stands in the town. */
+export function bossActor(world: World): Actor | null {
+  const id = world.defense.night?.boss;
+  return id === undefined ? null : townActors(world).find(a => a.id === id && a.hp > 0) ?? null;
+}
+/**
+ * The night's time is up and its boss still stands: the clock waits at the last minute until the boss falls or the
+ * inn does (time.ts), so a boss cannot be waited out.
+ */
+export const clockHeld = (world: World): boolean =>
+  world.defense.night?.phase === 'fight' && world.defense.night.boss !== undefined && world.time.minutes >= DEFENSE.end - 1;
 /** The inn's health now and at its best, while a night is on. */
 export function innHealth(world: World): { hp: number; max: number } | null {
   const n = world.defense.night;

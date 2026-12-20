@@ -8,6 +8,7 @@
 // Every name and number here is a placeholder; each named spell's hint is in the script (script/script.json, see
 // ../script.ts). A combination with no row fizzles (see runes.ts); today every combination has one.
 import type { Effect } from '../effects';
+import { GREAT_BITE, WEAK_BITE } from './monsters';
 import { must } from '../../must';
 import { line } from '../script';
 
@@ -116,19 +117,19 @@ const ROWS: NamedRow[] = [
     id: 'sprinkle', name: 'Sprinkle', word: 'Water', runes: ['water'], mana: 4, castSteps: 36,
     about: 'A spray of water just in front of you.',
     shape: { kind: 'spray', dist: 30, radius: 26 },
-    effects: [{ tag: 'water' }],
+    effects: [{ tag: 'water', bite: WEAK_BITE }],
   },
   {
     id: 'sprout', name: 'Sprout', word: 'Earth', runes: ['earth'], mana: 4, castSteps: 36,
     about: 'Wakes the ground just in front of you, and chips at rock.',
     shape: { kind: 'spray', dist: 30, radius: 26 },
-    effects: [{ tag: 'earth', chip: 1 }],
+    effects: [{ tag: 'earth', chip: 1, bite: WEAK_BITE }],
   },
   {
     id: 'gust', name: 'Gust', word: 'Wind', runes: ['wind'], mana: 6, castSteps: 24,
     about: 'A quick puff of wind that shoves things back and bites into a tree.',
     shape: { kind: 'spray', dist: 34, radius: 30 },
-    effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1 }],
+    effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1, bite: WEAK_BITE }],
   },
   // the same rune twice: an empowered version of that rune's spell (decided), bigger and dearer
   {
@@ -141,38 +142,38 @@ const ROWS: NamedRow[] = [
     id: 'downpour', name: 'Downpour', word: 'Great Water', runes: ['water', 'water'], mana: 9, castSteps: 42,
     about: 'A heavy shower over a wide patch in front of you.',
     shape: { kind: 'spray', dist: 40, radius: 44 },
-    effects: [{ tag: 'water' }],
+    effects: [{ tag: 'water', bite: GREAT_BITE }],
   },
   {
     id: 'overgrowth', name: 'Overgrowth', word: 'Great Earth', runes: ['earth', 'earth'], mana: 9, castSteps: 42,
     about: 'Wakes a wide patch of ground in front of you and breaks rock.',
     shape: { kind: 'spray', dist: 40, radius: 44 },
-    effects: [{ tag: 'earth', chip: 3 }],
+    effects: [{ tag: 'earth', chip: 3, bite: GREAT_BITE }],
   },
   {
     id: 'gale', name: 'Gale', word: 'Great Wind', runes: ['wind', 'wind'], mana: 13, castSteps: 30,
     about: 'A blast of wind that throws things a long way back and fells a tree at a stroke.',
     shape: { kind: 'spray', dist: 40, radius: 40 },
-    effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3 }],
+    effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3, bite: GREAT_BITE }],
   },
   // two different runes
   {
     id: 'steam', name: 'Steam', word: 'Steam', runes: ['fire', 'water'], mana: 12, castSteps: 42,
     about: 'A scalding cloud all around you.',
     shape: { kind: 'ring', radius: 44 },
-    effects: [{ tag: 'fire', damage: 8, react: false }, { tag: 'water', react: false }],
+    effects: [{ tag: 'fire', damage: 8, react: false }, { tag: 'water', react: false, bite: WEAK_BITE }],
   },
   {
     id: 'magma', name: 'Magma', word: 'Magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48,
     about: 'A slow, heavy lump of molten rock.',
     shape: { kind: 'bolt', speed: 150, range: 128 },
-    effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8, chip: 1, react: false }],
+    effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8, chip: 1, react: false, bite: WEAK_BITE }],
   },
   {
     id: 'flame-gust', name: 'Flame Gust', word: 'Flame', runes: ['fire', 'wind'], mana: 12, castSteps: 36,
     about: 'A wide breath of fire that drives things back.',
     shape: { kind: 'spray', dist: 38, radius: 34 },
-    effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16, cut: 1 }],
+    effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16, cut: 1, bite: WEAK_BITE }],
   },
   {
     id: 'heal', name: 'Heal', word: 'Healing', runes: ['water', 'earth'], mana: 15, castSteps: 36,
@@ -184,13 +185,13 @@ const ROWS: NamedRow[] = [
     id: 'mist', name: 'Mist', word: 'Mist', runes: ['water', 'wind'], mana: 8, castSteps: 36,
     about: 'A fine rain over everything around you.',
     shape: { kind: 'ring', radius: 56 },
-    effects: [{ tag: 'water' }, { tag: 'wind', cut: 1, react: false }],
+    effects: [{ tag: 'water', bite: WEAK_BITE }, { tag: 'wind', cut: 1, react: false, bite: WEAK_BITE }],
   },
   {
     id: 'sandstorm', name: 'Sandstorm', word: 'Sand', runes: ['earth', 'wind'], mana: 12, castSteps: 42,
     about: 'Grit whirls out from you and throws things clear.',
     shape: { kind: 'ring', radius: 48 },
-    effects: [{ tag: 'earth', damage: 5, chip: 1 }, { tag: 'wind', push: 32, cut: 1, react: false }],
+    effects: [{ tag: 'earth', damage: 5, chip: 1, bite: WEAK_BITE }, { tag: 'wind', push: 32, cut: 1, react: false, bite: WEAK_BITE }],
   },
 ];
 
@@ -227,6 +228,7 @@ function reshape(named: SpellRow, to: ShapeId): SpellRow {
     effects: named.effects.map(e => ({
       ...e,
       ...(e.damage !== undefined ? { damage: scale(e.damage) } : {}),
+      ...(e.bite !== undefined ? { bite: scale(e.bite) } : {}),
       ...(e.heal !== undefined ? { heal: scale(e.heal) } : {}),
     })),
   };

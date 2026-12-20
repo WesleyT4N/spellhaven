@@ -19,6 +19,7 @@
     "android:sync": "npm run build:native && cap sync android",
     "test": "tsx tests/run.ts",
     "mineart": "python3 scripts/mineart.py",
+    "raidart": "python3 scripts/raidart.py",
     "models": "tsx scripts/models.ts",
     "tiles": "python3 scripts/tiles.py",
     "title": "python3 scripts/title.py",

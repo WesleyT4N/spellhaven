@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Bot } from '../src/dev/bot';
 import { playWeek } from '../src/dev/week';
 import { REQUESTS } from '../src/game/data/requests';
-import { FIRST_NIGHT, WAVES } from '../src/game/data/waves';
+import { wavesOf } from '../src/game/data/waves';
 import { DEFENSE } from '../src/game/defense';
 import { newGame } from '../src/game/world';
 import { must } from '../src/must';
@@ -33,16 +33,16 @@ assert.ok(night, 'the defense night came');
 assert.equal(night.result, 'won', `inn ${night.innHp} of ${night.innMax}, killed ${night.killed}`);
 assert.ok(night.placed >= 3, `${night.placed} defenses set`);
 // (one straggler may still be walking in when the night ends: which one depends on how the bot's fights fall)
-assert.ok(night.killed >= WAVES.reduce((n, r) => n + r.count, 0) - 1, `at most one got away (killed ${night.killed})`);
+assert.ok(night.killed >= wavesOf(7).reduce((n, r) => n + r.count, 0) - 1, `at most one got away (killed ${night.killed})`);
 assert.equal(night.innMax, DEFENSE.innHp);
 assert.ok(night.innHp >= DEFENSE.innHp * 0.5, `the inn kept most of its door (${night.innHp} of ${night.innMax})`);
 assert.equal(must(report.days[6], 'report.days[6]').reason, 'defended');
 
-// the first night, on day 4: a small one, won with the door barely touched and something set down for it
+// the first night, on day 4: a small one behind a boss at half her health, won with most of the door and something set down for it
 assert.deepEqual(report.nights.map(n => n.day), [4, 7]);
 const first = must(report.nights[0], 'report.nights[0]');
 assert.equal(first.result, 'won');
-assert.equal(first.killed, FIRST_NIGHT.reduce((n, r) => n + r.count, 0), 'nothing got away on the first night either');
+assert.ok(first.killed >= wavesOf(4).reduce((n, r) => n + r.count, 0), 'nothing got away on the first night either (its boss may have called imps on top)');
 assert.ok(first.placed >= 1, `${first.placed} defenses set for the first night`);
-assert.ok(first.innHp >= DEFENSE.innHp * 0.8, `the first night barely scratched the door (${first.innHp})`);
+assert.ok(first.innHp >= DEFENSE.innHp * 0.6, `the first night's boss got to the door and no more (${first.innHp})`);
 console.log('week ok');

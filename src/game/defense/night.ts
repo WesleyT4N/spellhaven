@@ -5,6 +5,7 @@ import { moveActor, roomNear } from '../area';
 import { DOORS } from '../areas/town';
 import { STEP_HZ } from '../clock';
 import { wardRow } from '../data/wards';
+import { isBoss } from '../data/monsters';
 import { GATES, waveCount, wavesOf } from '../data/waves';
 import type { GameEvent } from '../events';
 import { dropFlights } from '../flights';
@@ -97,6 +98,8 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
   const before = n.out.length;
   n.out = n.out.filter(id => list.some(a => a.id === id && alive(a)));
   n.killed += before - n.out.length;
+  // the boss has fallen
+  if (n.boss !== undefined && !n.out.includes(n.boss)) { events.push({ type: 'boss-fell', actor: n.boss, day: n.day }); delete n.boss; }
 
   const door = list.find(a => a.id === INN_DOOR.id);
   n.innHp = door ? door.hp : 0;
@@ -108,7 +111,7 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
   for (let w = waves[n.arrived]; w && w.at <= since; w = waves[n.arrived]) {
     n.arrived++;
     if (w.wave > n.wave) { n.wave = w.wave; events.push({ type: 'wave-started', wave: w.wave, of: waveCount(n.day) }); }
-    for (let i = 0; i < w.count; i++) n.queue.push({ monster: w.monster, gate: w.gate });
+    for (let i = 0; i < w.count; i++) n.queue.push({ monster: w.monster, gate: w.gate, ...(w.hp === undefined ? {} : { hp: w.hp }) });
   }
   if (n.gap > 0) n.gap--;
   if (n.queue.length && n.gap === 0) {
@@ -119,18 +122,20 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
       gates.add(q.gate);
       const g = must(GATES[q.gate], `the gate ${q.gate}`), id = `night:${++n.sent}`;
       const at = roomNear(town(), g.x, g.y, MONSTER_FEET, [m, ...list]);
-      spawnMonster(world, TOWN, q.monster, id, at.x, at.y);
+      const a = spawnMonster(world, TOWN, q.monster, id, at.x, at.y, q.hp ?? 1);
       const b = must(world.monsters.brains[id], `the brain of ${id}`);
       b.march = true; b.home = { x: DOORS.inn.x, y: DOORS.inn.y };
       n.out.push(id);
       events.push({ type: 'monster-arrived', actor: id, row: q.monster, gate: q.gate, x: at.x, y: at.y });
+      if (isBoss(q.monster)) { n.boss = id; events.push({ type: 'boss-arrived', actor: id, row: q.monster, gate: q.gate, hp: a.maxHp, x: at.x, y: at.y }); }
       return false;
     });
     n.gap = DEFENSE.spawnGap;
   }
 
   const allIn = n.arrived >= waves.length && n.queue.length === 0;
-  if ((allIn && n.out.length === 0) || world.time.minutes >= DEFENSE.end) win(world, events, n);
+  // the monsters give up when the night's time is out, but never while their boss still stands
+  if ((allIn && n.out.length === 0) || (world.time.minutes >= DEFENSE.end && n.boss === undefined)) win(world, events, n);
 }
 
 /** The inn held: the monsters still in town run, and the town pays its mage. */

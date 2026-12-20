@@ -7,7 +7,7 @@ import { areaOf, AREAS } from '../src/game/areas';
 import type { Prop } from '../src/game/area';
 import { must } from '../src/must';
 import { ITEMS } from '../src/game/data/items';
-import { MONSTERS } from '../src/game/data/monsters';
+import { MONSTERS, type MonsterRow } from '../src/game/data/monsters';
 import { PLANTS } from '../src/game/data/plants';
 import { RECIPES } from '../src/game/data/recipes';
 import { ALL_REQUESTS, REQUESTS, type Goal } from '../src/game/data/requests';
@@ -15,7 +15,7 @@ import { RUNES } from '../src/game/data/runes';
 import { MAX_RUNES, spellFor, SPELLS } from '../src/game/data/spells';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS } from '../src/game/data/wards';
-import { TAGS, type Effect } from '../src/game/effects';
+import { ELEMENTS, TAGS, type Effect } from '../src/game/effects';
 import type { Reward } from '../src/game/progress';
 import { list, num, parseObj, str } from './helpers/json';
 
@@ -61,8 +61,26 @@ for (const p of PLANTS) { item(p.item); asset(p.sprite); asset(p.picked); assert
 for (const m of MONSTERS) {
   asset(m.sprite); assert.ok(m.hp > 0 && m.speed > 0 && m.damage >= 0);
   assert.ok(TAGS.includes(m.tag) && m.notice > m.range && m.range > 0 && m.radius > 0 && m.windup > 0 && m.strike > 0 && m.recover > 0 && m.shove >= 0, `${m.id}: its numbers make sense`);
-  for (const d of m.drops) { item(d.item); assert.ok(d.chance >= 0 && d.chance <= 1); }
+  for (const d of m.drops) { item(d.item); assert.ok(d.chance >= 0 && d.chance <= 1 && (d.count ?? 1) >= 1); }
+  // what it is weak to and what it resists are elements, and never the same one
+  assert.ok(ELEMENTS.includes(m.weak) && m.resists.length > 0 && m.resists.every(t => ELEMENTS.includes(t) && t !== m.weak), `${m.id}: weak to one element, resists others`);
+  assert.equal(new Set(m.resists).size, m.resists.length);
+  if (m.behavior === 'mender') assert.ok((m.mends ?? 0) > 0 && m.damage === 0, `${m.id} mends and hurts nobody`);
+  if (m.siege !== undefined) assert.ok(m.siege > 1);
+  const boss = m.boss;
+  if (boss) {
+    assert.ok(boss.moves.length >= 2 && boss.order.length > 0 && boss.order.every(i => boss.moves[i] !== undefined), `${m.id}: its order names its moves`);
+    assert.deepEqual([...new Set(boss.order)].sort(), boss.moves.map((_, i) => i), `${m.id} uses every move`);
+    assert.ok(boss.body.halfW > 20 && boss.body.halfW > boss.feet.halfW, `${m.id} is bigger than a monster`);
+    for (const v of boss.moves) {
+      assert.ok(TAGS.includes(v.tag) && m.notice > v.range && v.range > 0 && v.windup > 0 && v.strike > 0 && v.recover > 0 && v.damage >= 0, `${m.id}'s ${v.move}`);
+      assert.equal(v.behavior === 'caller', v.calls !== undefined);
+      if (v.calls) assert.ok(MONSTERS.some(o => o.id === v.calls?.monster && !o.boss) && v.calls.count > 0 && v.calls.most >= v.calls.count && v.calls.total >= v.calls.count);
+      else assert.ok(v.radius > 0);
+    }
+  }
 }
+assert.deepEqual(MONSTERS.filter(m => m.boss).map(m => m.id), ['briar-mother', 'slag-golem'], 'two bosses');
 // every action has its own strip of frames: each monster's six, and the mage's, are there and as long as their sheet says
 const ACTIONS = ['idle', 'walk', 'windup', 'attack', 'hurt', 'death'];
 function strips(json: string, clips: string[], rows: number): void {
@@ -77,8 +95,12 @@ function strips(json: string, clips: string[], rows: number): void {
   }
   assert.equal(list(sheet, 'rows').length, rows);
 }
-for (const m of MONSTERS) strips(`monsters/${m.id}/${m.id}.json`, ACTIONS, 1);
-assert.equal(new Set(MONSTERS.flatMap(m => ACTIONS.map(a => `monsters/${m.id}/${a}.png`))).size, MONSTERS.length * ACTIONS.length);
+// a boss has a wind-up and an attack for each of its moves in place of the one pair
+const clipsOf = (m: MonsterRow): string[] => m.boss ? ['idle', 'walk', 'hurt', 'death', ...m.boss.moves.flatMap(v => [`${v.move}-windup`, `${v.move}-attack`])] : ACTIONS;
+for (const m of MONSTERS) strips(`monsters/${m.id}/${m.id}.json`, clipsOf(m), 1);
+assert.equal(new Set(MONSTERS.flatMap(m => clipsOf(m).map(a => `monsters/${m.id}/${a}.png`))).size, MONSTERS.reduce((n, m) => n + clipsOf(m).length, 0));
+// a flier has a clip for walking with wet wings
+for (const m of MONSTERS) if (m.flies) strips(`monsters/${m.id}/${m.id}.json`, ['soaked'], 1);
 strips('characters/mage/mage.json', ['walk', 'carryWalk', 'levitateWalk', 'cast', 'channel', 'wallCast', 'castWalk', 'castStrafe', 'guardStep', 'dodge', 'knockout'], 8);
 // a PNG's width and height are in its header
 const pngSize = (path: string): number[] => { const b = readFileSync(new URL(`../assets/${path}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
