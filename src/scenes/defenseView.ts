@@ -85,7 +85,7 @@ export function wardHd(v: HdView, world: World, p: Placed): void {
 }
 
 /** A raised barrier's rings, held as a steady effect, and their going out, by how worn it is (worldRecipes.ts). */
-const WALL = ['flame-wall-0', 'flame-wall-1', 'flame-wall-2'] as const, FALL = ['flame-wall-fall-0', 'flame-wall-fall-1', 'flame-wall-fall-2'] as const;
+const WALL = ['dome-wall-0', 'dome-wall-1', 'dome-wall-2'] as const, FALL = ['dome-wall-fall-0', 'dome-wall-fall-1', 'dome-wall-fall-2'] as const;
 /** How many frames a barrier's rings take to open out as it rises: its health bar waits for them. */
 const RISE = 22;
 
@@ -93,7 +93,7 @@ const RISE = 22;
  * The angle a raised barrier's gate is drawn turned by. One that runs north to south would be seen exactly edge on, a
  * line, so it is drawn a little short of the quarter turn and shows as a narrow oval.
  */
-const angleOf = (world: World, id: string): number => (world.defense.placed.find(p => p.id === id)?.turn ? Math.PI / 2 : 0);
+const angleOf = (world: World, id: string): number => (world.defense.placed.find(p => p.id === id)?.turn ? 0 : 0);
 /** How far a barrier has been broken down: 0 whole, 1 worn, 2 nearly through. Each stage has one ring fewer in every stack. */
 const wornOf = (a: Actor): 0 | 1 | 2 => (a.hp > a.maxHp * 0.66 ? 0 : a.hp > a.maxHp * 0.33 ? 1 : 2);
 
@@ -130,7 +130,7 @@ export class BarrierView {
   /** One raised barrier's health bar, once it is hurt, over its rings (the rings themselves are particles, held from `step`). The inn's door draws nothing. */
   draw(v: HdView, a: Actor, feel: HitFeelView): void {
     if (a.id === INN_DOOR.id || a.hp >= a.maxHp || this.rising.has(a.id)) return;
-    const hit = feel.recoil(a.id), x = Math.round(a.x) + hit.x, y = Math.round(a.y) + hit.y, bar = y - 50;
+    const hit = feel.recoil(a.id), x = Math.round(a.x) + hit.x, y = Math.round(a.y) + hit.y, bar = y - 44;
     v.drawn({ x: x - 14, y: bar - 2, w: 28, h: 9 }, y + 2, g => {
       g.fillStyle = kitColor('ink');
       g.fillRect(x - 13, bar, 26, 5);

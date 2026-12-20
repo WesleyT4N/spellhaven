@@ -134,6 +134,10 @@ function drawOne(stage: FxStage, p: Particle): void {
     if (k > 0.02) stage.light(p.x, p.y, p.h + 8, lk.radius * LIGHT_REACH, lk.r * k, lk.g * k, lk.b * k);
     return;
   }
+  if (p.kind === 'dome') {
+    if (lk.a > 0.02) toon.dome(p.x, p.y, Math.max(0, p.h), lk.radius, lk.r, lk.g, lk.b, lk.a, p.glow, p.age);
+    return;
+  }
   if (p.kind === 'ring' || p.kind === 'disc') {
     const puddle = p.kind === 'disc';
     // a puddle dries up by shrinking: toon shapes do not fade

@@ -11,7 +11,7 @@
 // the cards and before the sheet of effects. It knows nothing of spells or fires: src/scenes/particleFx.ts says what to draw.
 import {
   BackSide, BoxGeometry, BufferGeometry, DataTexture, DodecahedronGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, GLSL3,
-  Group, IcosahedronGeometry, InstancedBufferAttribute, LatheGeometry, InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, OctahedronGeometry, Scene,
+  Group, IcosahedronGeometry, InstancedBufferAttribute, LatheGeometry, InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, OctahedronGeometry, Scene, SphereGeometry,
   ShaderMaterial, Vector2, Vector3, type Camera, type IUniform, type Side, type WebGLRenderer,
 } from 'three';
 import { must } from '../must';
@@ -139,6 +139,32 @@ void main(){
   o = vec4(s < 0.9 && (sh == ${PUDDLE} || th > 2.2) ? uInk : col * mix(uAmb, vec3(1.0), g) * (1.0 + vGlow * 0.15), 0.0);
 }`;
 
+// a dome: half a ball standing on the ground, see-through, brighter where its skin turns away from the eye and at its foot
+const DOME_VERT = `
+in vec3 iPos; in vec4 iD; in vec4 iCol; in float iGlow;
+out vec3 vP; out vec3 vN; out vec3 vE; out vec4 vCol; out float vGlow; out float vT;
+void main(){
+  vec4 mv = modelViewMatrix * vec4(iPos + position * iD.x, 1.0);
+  vP = position; vN = normalize(mat3(modelViewMatrix) * position); vE = normalize(-mv.xyz);
+  vCol = iCol; vGlow = iGlow; vT = iD.y;
+  gl_Position = projectionMatrix * mv;
+}`;
+const DOME_FRAG = HEAD + `
+in vec3 vP; in vec3 vN; in vec3 vE; in vec4 vCol; in float vGlow; in float vT;
+out vec4 o;
+void main(){
+  float rim = 1.0 - abs(dot(normalize(vN), normalize(vE)));
+  // flat steps, like the rest of the toon shapes: a faint skin, a brighter rim and foot, and a sheen sliding up it
+  float a = vCol.a * (rim > 0.72 ? 2.2 : rim > 0.5 ? 1.3 : 0.8);
+  if (vP.z < 0.07) a = max(a, vCol.a * 2.0);
+  float sheen = fract(vP.z * 1.5 - vT * 0.22);
+  if (sheen > 0.9) a += vCol.a * 0.7;
+  a = min(a, 0.9);
+  float g = clamp(vGlow, 0.0, 1.0);
+  vec3 col = mix(vCol.rgb, vec3(1.0), rim > 0.72 ? 0.35 : 0.0) * mix(uAmb, vec3(1.0), g) * (1.0 + vGlow * 0.15);
+  o = vec4(col * a, a);
+}`;
+
 // trails: a ribbon of segments, each its own quad; drawn once wide in ink, then in colour over it
 const TRAIL_VERT = HEAD + `
 uniform float uWiden;
@@ -245,6 +271,7 @@ function runeTexture(): DataTexture {
 const MESH_SPEC = [['iPos', 3], ['iQ', 4], ['iS', 3], ['iCol', 4], ['iGlow', 1]] as const;
 const FLAT_SPEC = [['iPos', 3], ['iVel', 3], ['iCol', 4], ['iP', 4], ['iGlow', 1]] as const;
 const GROUND_SPEC = [['iPos', 3], ['iG', 4], ['iCol', 4], ['iGlow', 1], ['iUp', 2]] as const;
+const DOME_SPEC = [['iPos', 3], ['iD', 4], ['iCol', 4], ['iGlow', 1]] as const;
 const TRAIL_SPEC = [['iA', 3], ['iB', 3], ['iW', 2], ['iCA', 4], ['iCB', 4], ['iGlow', 1]] as const;
 
 export class ToonFx {
@@ -252,7 +279,7 @@ export class ToonFx {
   readonly scene = new Scene();
   private readonly view = { uRes: { value: new Vector2(1, 1) }, uK: { value: 1 }, uD: { value: 100 }, uInk: { value: new Vector3(...INK) }, uAmb: { value: new Vector3(1, 1, 1) } };
   private readonly meshes: Record<ToonKind, { fill: Inst; ink: Inst }>;
-  private readonly ground: Inst; private readonly flats: Inst; private readonly haze: Inst; private readonly trailInk: Inst; private readonly trails: Inst;
+  private readonly ground: Inst; private readonly flats: Inst; private readonly haze: Inst; private readonly domes: Inst; private readonly trailInk: Inst; private readonly trails: Inst;
   private readonly all: Inst[];
 
   constructor(stretch: Matrix4) {
@@ -284,7 +311,9 @@ export class ToonFx {
     this.haze = new Inst(quad(-1), FLAT_SPEC, mat(FLAT_VERT, FLAT_FRAG, { uRunes: runes, uSee: { value: 1 } }, { see: true }), 512);
     this.trailInk = new Inst(quad(0), TRAIL_SPEC, mat(TRAIL_VERT, TRAIL_FRAG, { uWiden: { value: 2 }, uInked: { value: 1 } }, { depthWrite: false }), 2048);
     this.trails = new Inst(quad(0), TRAIL_SPEC, mat(TRAIL_VERT, TRAIL_FRAG, { uWiden: { value: 0 }, uInked: { value: 0 } }, { depthWrite: false }), 2048);
-    order.push(this.flats, this.trailInk, this.trails, this.haze);
+    // half a ball, its flat side down: the sphere is made with its pole up y, and height here is z
+    this.domes = new Inst(new SphereGeometry(1, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), DOME_SPEC, mat(DOME_VERT, DOME_FRAG, {}, { see: true }), 32);
+    order.push(this.flats, this.trailInk, this.trails, this.haze, this.domes);
     this.all = order;
     for (const it of order) root.add(it.mesh);
   }
@@ -321,6 +350,14 @@ export class ToonFx {
     if (i < 0) return;
     const c = it.cols;
     put(c[0], i, x, y, h); put(c[1], i, radius, thick, shape, rot); put(c[2], i, r, g, b, a); put(c[3], i, glow); put(c[4], i, ux, uy);
+  }
+
+  /** A see-through dome standing on the ground at (x, y), `h` above it, `radius` across its foot from the middle; `time` moves the sheen up its skin. */
+  dome(x: number, y: number, h: number, radius: number, r: number, g: number, b: number, a: number, glow: number, time: number): void {
+    const it = this.domes, i = it.next();
+    if (i < 0) return;
+    const c = it.cols;
+    put(c[0], i, x, y, h); put(c[1], i, radius, time, 0, 0); put(c[2], i, r, g, b, a); put(c[3], i, glow);
   }
 
   /** One segment of a trail, from a to b, `wa` and `wb` pixels wide at its ends, fading in from `aa` to `ab`: in ink, then in colour. */

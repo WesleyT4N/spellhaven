@@ -10,7 +10,7 @@
 // facing. A particle may stay on its anchor (`follow`), ride along as the anchor moves (`carry`), or fly free.
 
 /** What a particle is drawn as: a solid toon shape, a flat star, rune or heart, a trail with no head, or something on the ground. */
-export type Kind = 'spark' | 'ember' | 'core' | 'puff' | 'drop' | 'grain' | 'rock' | 'leaf' | 'plus' | 'flame' | 'star' | 'rune' | 'heart' | 'streak' | 'ring' | 'light' | 'disc';
+export type Kind = 'spark' | 'ember' | 'core' | 'puff' | 'drop' | 'grain' | 'rock' | 'leaf' | 'plus' | 'flame' | 'star' | 'rune' | 'heart' | 'streak' | 'ring' | 'light' | 'disc' | 'dome';
 /** Where an emitter puts out its particles. */
 export type At = 'feet' | 'staff' | 'target' | 'shot' | 'hit';
 /** A number, or a range to pick one from. */
@@ -320,7 +320,7 @@ export class Particles {
     const wx = ox * c - oy * s, wy = ox * s + oy * c;
     const baseH = e.ground ? 0 : o.h;
     const life = e.life === 'charge' ? play.charge + (e.lifeAdd ?? 0) : this.pick(e.life ?? [0.5, 0.8]);
-    const flat = e.kind === 'ring' || e.kind === 'light' || e.kind === 'disc';
+    const flat = e.kind === 'ring' || e.kind === 'light' || e.kind === 'disc' || e.kind === 'dome';
     const j = 1 + this.between(-1, 1) * (e.sj ?? 0.25), size = e.size ?? [3, 0];
     const ax = this.between(-1, 1), ay = this.between(-1, 1), az = this.between(-1, 1), al = Math.hypot(ax, ay, az) || 1;
     const r = e.r ?? [2, 10], th = e.thick ?? [1, 1];
