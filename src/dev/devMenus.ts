@@ -20,6 +20,8 @@ import { devSeam } from '../scenes/devSeam';
 import { closeHint, dim, drawButtons, drawButtonText, menuInput, tappedOutside } from '../scenes/menu';
 import type { Overlay } from '../scenes/overlays/overlay';
 import { PlayScene } from '../scenes/play';
+import { readText, removeText, writeText } from '../engine/storage';
+import { loadSave } from '../game/save';
 import { loadGame } from '../scenes/saving';
 import { iconCentred, label, panel, type Rect } from '../scenes/ui';
 import { dev } from './hook';
@@ -27,6 +29,8 @@ import { jumpWorld, makeJumps, type Jump } from './jumps';
 import { makeSnapshots, snapshotInLink, snapshotWorld, type Snapshot } from './snapshots';
 import { setScene } from '../scenes/scene';
 import { must } from '../must';
+import { momentBox } from './momentBox';
+import { momentCode, momentFromCode, momentOf, momentsFrom, momentsText, withMoment, type Moment } from './moments';
 
 // The build packs the jump points in (vite.config.ts plays the week while building); the dev server does not,
 // and the page plays the week itself the first time the menu opens.
@@ -38,20 +42,30 @@ declare const __SNAPSHOTS__: Snapshot[] | null | undefined;
 declare const __OPEN_IN__: string | null | undefined;
 let snapshots: Snapshot[] | null = typeof __SNAPSHOTS__ === 'undefined' ? null : __SNAPSHOTS__;
 
-/** One button of the Jump to menu: a snapshot or a point of the week. */
-interface Entry { label: string; night: boolean; world: () => World }
-let entries: Entry[] | null = null;
-/** The menu's buttons, snapshots first. Null until the points are made (the dev server makes them on first use). */
+/** Where a page keeps its moments (moments.ts), beside the save slot. */
+const MOMENTS = 'spellhaven.moments';
+const kept = (): Moment[] => momentsFrom(readText(MOMENTS));
+function keep(moment: Moment): void { writeText(MOMENTS, momentsText(withMoment(kept(), moment))); }
+
+/** One button of the Jump to menu: a kept moment, a snapshot or a point of the week. */
+interface Entry { label: string; night: boolean; world: () => World | null }
+let points: Entry[] | null = null;
+/** The snapshots and the week's points. Null until they are made (the dev server makes them on first use). */
 function made(make: boolean): Entry[] | null {
-  if (entries) return entries;
+  if (points) return points;
   if (!jumps || !snapshots) {
     if (!make) return null;
     jumps = jumps ?? makeJumps();
     snapshots = snapshots ?? makeSnapshots(jumps);
   }
   const js = jumps, ss = snapshots;
-  entries = [...ss.map(s => ({ label: s.label, night: false, world: () => snapshotWorld(s) })), ...js.map(j => ({ label: j.label, night: j.night === true, world: () => jumpWorld(j) }))];
-  return entries;
+  points = [...ss.map(s => ({ label: s.label, night: false, world: () => snapshotWorld(s) })), ...js.map(j => ({ label: j.label, night: j.night === true, world: () => jumpWorld(j) }))];
+  return points;
+}
+/** The menu's buttons: the page's kept moments, newest first, then the snapshots, then the week. */
+function entries(): Entry[] | null {
+  const list = made(false);
+  return list && [...kept().map(m => ({ label: m.name, night: false, world: () => loadSave(m.save) })), ...list];
 }
 
 /**
@@ -66,7 +80,9 @@ export function openingWorld(hash: string): World | null {
   return shot ? snapshotWorld(shot) : null;
 }
 
-const COL_W = 196, ROW_H = 30, PAD = 16, HEAD = 46, FOOT = 22;
+const COL_W = 196, PAD = 16, HEAD = 46, FOOT = 22;
+/** A row's height: 30, less when the menu has more rows than the screen has room for at that. */
+const rowH = (rows: number): number => Math.min(30, Math.floor((H - HEAD - FOOT - 8) / rows));
 
 /** A menu of buttons in two columns, filled down the first column and then the second. */
 class Grid {
@@ -74,12 +90,12 @@ class Grid {
   constructor(private count: () => number) {}
   private rows(): number { return Math.max(1, Math.ceil(this.count() / 2)); }
   box(): Rect {
-    const w = COL_W * 2 + PAD * 3, h = HEAD + this.rows() * ROW_H + FOOT;
+    const w = COL_W * 2 + PAD * 3, h = HEAD + this.rows() * rowH(this.rows()) + FOOT;
     return { x: Math.round((view.w - w) / 2), y: Math.round((H - h) / 2), w, h };
   }
   rects(): Rect[] {
     const b = this.box(), rows = this.rows();
-    return Array.from({ length: this.count() }, (_, i) => ({ x: b.x + PAD + Math.floor(i / rows) * (COL_W + PAD), y: b.y + HEAD + (i % rows) * ROW_H, w: COL_W, h: ROW_H - 4 }));
+    return Array.from({ length: this.count() }, (_, i) => ({ x: b.x + PAD + Math.floor(i / rows) * (COL_W + PAD), y: b.y + HEAD + (i % rows) * rowH(rows), w: COL_W, h: rowH(rows) - 4 }));
   }
   /** One step of input. Returns the button chosen, or null. */
   input(ui: UiInput): number | null {
@@ -103,9 +119,14 @@ class Grid {
   }
 }
 
-/** The title screen's menu of jump points. */
+/** Buttons on one page of the Jump to menu: past them, its last button turns the page. */
+const PAGE = 19;
+
+/** The menu of places to start from: on the title screen, and in a game from the Cheats menu. */
 export class JumpOverlay implements Overlay {
-  private grid = new Grid(() => made(false)?.length ?? 0);
+  private page = 0;
+  private list: Entry[] | null = entries();
+  private grid = new Grid(() => this.shown().length);
   /** Steps this menu has been open: the week is played on the third, once "playing the week" is on screen. */
   private waited = 0;
   /** A saved game exists: jumping in will take its place the first time the game saves. */
@@ -113,21 +134,30 @@ export class JumpOverlay implements Overlay {
   /** `replaces`: the game jumped into saves, so it takes a saved game's place (the title screen's way in). */
   constructor(private go: (world: World) => void, private replaces = true) {}
 
+  private pages(): number { return Math.max(1, Math.ceil((this.list?.length ?? 0) / PAGE)); }
+  /** This page's buttons, and after them "More" when there is another page. */
+  private shown(): Array<Entry | 'more'> {
+    const list = this.list ?? [];
+    return [...list.slice(this.page * PAGE, (this.page + 1) * PAGE), ...(this.pages() > 1 ? ['more' as const] : [])];
+  }
   update(ui: UiInput): 'close' | void {
     if (ui.cancel || tappedOutside(ui, this.grid.box())) return 'close';
-    const list = made(false);
-    if (!list) { if (++this.waited >= 3) made(true); return; }
+    if (!this.list) { if (++this.waited >= 3) { made(true); this.list = entries(); } return; }
     const chosen = this.grid.input(ui);
     if (chosen === null) return;
-    this.go(must(list[chosen], 'the chosen jump').world());
+    const entry = must(this.shown()[chosen], 'the chosen jump');
+    if (entry === 'more') { this.page = (this.page + 1) % this.pages(); this.grid.index = 0; return; }
+    // a kept moment this build can no longer read stays where it is: nothing happens
+    const world = entry.world();
+    if (!world) return;
+    this.go(world);
     return 'close';
   }
-  private marked(): boolean[] { return (made(false) ?? []).map(j => j.night); }
+  private marked(): boolean[] { return this.shown().map(j => j !== 'more' && j.night); }
   draw(c: Ctx): void { this.grid.draw(c, this.marked()); }
   drawText(c: Ctx): void {
-    const list = made(false);
-    const foot = !list ? 'The test player is playing the week...' : this.saved && this.replaces ? `Takes the place of the saved game. ${closeHint()}` : closeHint();
-    this.grid.drawText(c, 'Jump to', (list ?? []).map(j => j.label), foot, this.marked());
+    const foot = !this.list ? 'The test player is playing the week...' : this.saved && this.replaces ? `Takes the place of the saved game. ${closeHint()}` : closeHint();
+    this.grid.drawText(c, 'Jump to', this.shown().map(j => j === 'more' ? `More (${this.page + 1} of ${this.pages()})` : j.label), foot, this.marked());
   }
 }
 
@@ -143,6 +173,9 @@ const unlock = (w: World, flag: string): void => { if (!w.progress.unlocks.inclu
 type CheatScene = Pick<PlayScene, 'sleepSoon'>;
 interface Cheat { label: (w: World) => string; run: (w: World, scene: CheatScene) => void | 'play' | 'jump' }
 
+/** Start a game that is a look and not the player's own: it does not save (a jump from inside a game, a pasted moment). */
+const look = (world: World): void => setScene(new PlayScene(world, { keep: false }));
+
 function goTo(w: World, area: string): void {
   const a = areaOf(area);
   w.mage.area = a.id; w.mage.x = a.start.x; w.mage.y = a.start.y;
@@ -153,6 +186,23 @@ function goTo(w: World, area: string): void {
 export const CHEATS: Cheat[] = [
   // the Jump to menu, from inside a game: a snapshot or a point of the week takes this game's place on screen
   { label: () => 'Jump to...', run: () => 'jump' },
+  // moments (moments.ts): this game frozen and kept on the page, where the Jump to menu lists it
+  { label: () => `Keep this moment (${kept().length} kept)`, run: w => { keep(momentOf(w)); } },
+  // its code, to paste into another page's dev build or to send to whoever is fixing a bug
+  { label: () => 'Copy this moment', run: w => { const m = momentOf(w); void momentCode(m).then(code => { momentBox({ title: m.name, code }); }); } },
+  {
+    label: () => 'Paste a moment',
+    run: () => {
+      momentBox({ title: 'Paste a moment', onLoad: async text => {
+        const m = await momentFromCode(text), world = m && loadSave(m.save);
+        if (!m || !world) return false;
+        keep(m);
+        look(world);
+        return true;
+      } });
+    },
+  },
+  { label: () => 'Forget kept moments', run: () => { removeText(MOMENTS); } },
   { label: () => 'Gold +100', run: w => { w.progress.gold += 100; } },
   { label: () => '5 of every item', run: w => { for (const row of ITEMS) if (row.id !== STAFF) addItem(w.bag, row.id, 5); } },
   { label: () => 'Unlock runes, bench, defenses', run: w => { for (const r of RUNES) if (r.unlock) unlock(w, r.unlock); unlock(w, BREWING); unlock(w, DEFENSES_UNLOCK); } },
@@ -193,7 +243,7 @@ export class CheatsOverlay implements Overlay {
     const did = must(CHEATS[chosen], 'the chosen cheat').run(this.scene.world, this.scene);
     if (did === 'play') this.scene.overlays.clear();
     // a game jumped into from here is a look, not the player's game: it does not save
-    if (did === 'jump') this.scene.overlays.push(new JumpOverlay(world => setScene(new PlayScene(world, { keep: false })), false));
+    if (did === 'jump') this.scene.overlays.push(new JumpOverlay(look, false));
   }
   draw(c: Ctx): void { this.grid.draw(c); }
   drawText(c: Ctx): void { this.grid.drawText(c, 'Cheats', CHEATS.map(x => x.label(this.scene.world)), closeHint()); }

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { makeJumps } from '../src/dev/jumps';
 import { makeSnapshot, makeSnapshots, RECIPES, snapshotInLink, snapshotWorld } from '../src/dev/snapshots';
+import { momentCode, momentFromCode, momentOf, momentsFrom, momentsText, MOMENTS_KEPT, withMoment, type Moment } from '../src/dev/moments';
 import { nightOn } from '../src/game/defense';
 import { IDLE } from '../src/game/intent';
 import { loadSave, saveText } from '../src/game/save';
@@ -45,4 +46,31 @@ assert.equal(snapshotInLink('#snapshot=raid-eve'), 'raid-eve');
 assert.equal(snapshotInLink('#lab&snapshot=mine'), 'mine');
 assert.equal(snapshotInLink('#lab'), null);
 assert.equal(snapshotInLink(''), null);
-console.log('snapshots ok');
+
+// moments (src/dev/moments.ts): a World frozen under a name, the list a page keeps, and the code it travels as
+async function moments(): Promise<void> {
+  const world = at('forest');
+  const m = momentOf(world);
+  assert.match(m.name, /^Day 3 .* forest$/);
+  assert.ok(m.name.length <= 30, `"${m.name}" fits its button`);
+  const code = await momentCode(m);
+  assert.match(code, /^SPELLHAVEN-MOMENT-1:[A-Za-z0-9+/=]+$/);
+  assert.ok(code.length < m.save.length, 'the code is smaller than the save');
+  // it comes back the same, also with the line breaks and spaces a chat or a mail adds
+  assert.deepEqual(await momentFromCode(code), m);
+  assert.deepEqual(await momentFromCode(` ${code.slice(0, 40)}\n${code.slice(40)} \n`), m);
+  assert.equal(await momentFromCode('hello'), null);
+  assert.equal(await momentFromCode(code.slice(0, -20)), null, 'a cut code is refused');
+  assert.equal(await momentFromCode(await momentCode({ name: 'x', save: 'not a save' })), null, 'a code with no save in it is refused');
+  // the kept list: newest first, no more than MOMENTS_KEPT, and safe to read from any text
+  let list: Moment[] = [];
+  for (let i = 0; i < MOMENTS_KEPT + 2; i++) list = withMoment(list, { ...m, name: `m${i}` });
+  assert.equal(list.length, MOMENTS_KEPT);
+  assert.equal(must(list[0], 'the newest').name, `m${MOMENTS_KEPT + 1}`);
+  assert.deepEqual(momentsFrom(momentsText(list)), list);
+  assert.deepEqual(momentsFrom(null), []);
+  assert.deepEqual(momentsFrom('{"a":1}'), []);
+  assert.deepEqual(momentsFrom('[{"name":1},{"name":"ok","save":"s"}]'), [{ name: 'ok', save: 's' }]);
+  console.log('snapshots ok');
+}
+void moments();
