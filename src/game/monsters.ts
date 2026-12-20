@@ -8,13 +8,20 @@
 // the chaser lunges, the spitter lobs a glob at a spot, the brute slams the ground in front of it. Every hit goes
 // through landEffect, the same as a spell. A monster with a shell (the beach's crab) is a chaser that cannot be hurt
 // until its wind-up starts: effects.ts (`shelled`) turns hits away while it is tucked in. What a monster is thinking (its Brain) is kept beside the actor, by id.
-import { alive, dirToward, newActor, setState, type Actor, type Team } from './actors';
-import { moveActor } from './area';
+//
+// Two more behaviors come with the raids on the town. The mender (the Balm Toad) keeps back like a spitter, and its
+// strike hurts nobody: it gives HP back to the monsters round it. A boss (the Briar Mother, the Slag Golem) has
+// several attacks, its `moves`, and makes them in turn: each time it is free to attack it picks the next one, and
+// until that attack is over the move's numbers stand in for its row's (`attackOf`). A boss's caller move brings
+// other monsters to its side. A flier (the Dusk Moth) passes over raised barriers unless it is Wet, and a monster
+// with `siege` breaks walls and the inn's door faster.
+import { alive, dirToward, isPillar, mend, newActor, setState, type Actor, type Team } from './actors';
+import { moveActor, roomNear } from './area';
 import { AREAS } from './areas';
 import { STEP_HZ } from './clock';
-import { monsterRow, MONSTERS, type MonsterRow } from './data/monsters';
+import { attackOf, monsterRow, MONSTERS, type MonsterRow } from './data/monsters';
 import { marchOn } from './defense/field';
-import { feetDist } from './defense/state';
+import { feetDist, isDefenseActor } from './defense/state';
 import { landEffect } from './effects';
 import type { GameEvent } from './events';
 import { newHitFeel, noteHits, type HitFeelState } from './hitFeel';
@@ -53,6 +60,12 @@ export interface Brain {
   slow?: number;
   /** Steps in a row a marching monster has failed to get nearer its target, and steps left of ignoring people after giving up. */
   stuck?: number; blind?: number;
+  /** A boss: the move it will make next or is making (an index into its row's `boss.moves`); absent between attacks. */
+  move?: number;
+  /** A boss: how many attacks it has made (picks its next move), and how many monsters it has called (makes their ids). */
+  made?: number; called?: number;
+  /** A boss: steps it has spent walking after somebody without getting its attack off. */
+  chase?: number;
 }
 
 /** A spitter's glob in the air. It flies from (x0, y0) to (tx, ty) in `steps` steps and hurts what stands there. */
@@ -61,6 +74,8 @@ export interface Spit {
   source: string; team: Team; row: string;
   x0: number; y0: number; tx: number; ty: number;
   t: number; steps: number;
+  /** A boss's move that threw it (an index into its row's `boss.moves`): the glob lands with that move's numbers. */
+  move?: number;
 }
 
 export interface MonstersState {
@@ -92,16 +107,21 @@ export const MONSTER = {
   slowed: 0.45,
   /** A marching monster that cannot reach somebody for this many steps gives up on them for a while. */
   giveUp: 50, blind: 150,
+  /** A boss that has walked after somebody this many steps without getting a close attack off stops trying (see `think`). */
+  chase: 170,
+  /** How far from itself a caller sets down the monsters it calls. */
+  callOut: 30,
 } as const;
 
 /** The ground a monster stands on and blocks. What spells land on is the bigger `MONSTER_BODY` in actors.ts. */
 export const MONSTER_FEET = { halfW: 9, halfD: 4 };
 const FEET = MONSTER_FEET;
 
-/** Put a monster into an area. Returns its actor. */
-export function spawnMonster(world: World, area: string, row: string, id: string, x: number, y: number): Actor {
+/** Put a monster into an area. Returns its actor. `hpTimes` scales its health (a raid's boss on a small or a late night). */
+export function spawnMonster(world: World, area: string, row: string, id: string, x: number, y: number, hpTimes = 1): Actor {
   const r = monsterRow(row);
-  const a = newActor({ id, kind: 'monster', team: 'wild', row: r.id, x, y, maxHp: r.hp, feet: { ...FEET } });
+  const a = newActor({ id, kind: 'monster', team: 'wild', row: r.id, x, y, maxHp: Math.max(1, Math.round(r.hp * hpTimes)), feet: { ...(r.boss?.feet ?? FEET) } });
+  if (r.boss) a.body = { ...r.boss.body };
   stateIn(world, area).actors.push(a);
   world.monsters.brains[id] = { area, home: { x, y }, target: null, aim: { x: 0, y: 0 }, struck: false, kx: 0, ky: 0 };
   return a;
@@ -144,13 +164,32 @@ function face(a: Actor, dx: number, dy: number): void {
   a.dir = dirToward(dx, dy);
 }
 
+/** Is this a wall a flier passes over: a raised barrier or a wall spell's pillar (never the inn's door)? */
+const isWall = (o: Actor): boolean => o.id !== 'inn-door' && (isDefenseActor(o) || isPillar(o));
+
+/**
+ * Is this monster in the air right now? A flier is, unless it is Wet: soaked wings cannot lift it. One that was
+ * soaked while over a wall stays up until it is clear of it, so it is never set down inside one.
+ */
+export function flying(world: World, a: Actor): boolean {
+  if (a.kind !== 'monster' || !monsterRow(a.row).flies) return false;
+  if (stateOf(world, a.id) !== 'wet') return true;
+  return actorsHere(world).some(o => isWall(o) && alive(o) && Math.abs(o.x - a.x) < o.feet.halfW + a.feet.halfW && Math.abs(o.y - a.y) < o.feet.halfD + a.feet.halfD);
+}
+
+/** Everything that can stand in a monster's way where it is: every actor here, less the walls a flier passes over. */
+function inWay(world: World, a: Actor): readonly Actor[] {
+  const all = actorsHere(world);
+  return flying(world, a) ? all.filter(o => !isWall(o)) : all;
+}
+
 /** Walk an actor toward a point at a speed in pixels per second, sliding along whatever is in the way. */
 function walkTo(world: World, a: Actor, x: number, y: number, speed: number): boolean {
   const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
   if (d < 1e-6) return false;
   const s = Math.min(d, speed / STEP_HZ);
   face(a, dx, dy);
-  return moveActor(areaHere(world), actorsHere(world), a, (dx / d) * s, (dy / d) * s);
+  return moveActor(areaHere(world), inWay(world, a), a, (dx / d) * s, (dy / d) * s);
 }
 
 /** The point of a target to go for: an actor's own spot, or the nearest point of something wide (a barrier, the inn's door). */
@@ -164,7 +203,7 @@ function sidestep(world: World, a: Actor, dx: number, dy: number, speed: number)
   const d = Math.hypot(dx, dy);
   if (d < 1e-6) return false;
   const side = a.id.charCodeAt(a.id.length - 1) % 2 ? 1 : -1, s = speed / STEP_HZ;
-  return moveActor(areaHere(world), actorsHere(world), a, (-dy / d) * s * side, (dx / d) * s * side);
+  return moveActor(areaHere(world), inWay(world, a), a, (-dy / d) * s * side, (dx / d) * s * side);
 }
 
 /** The nearest living actor on the other side within `reach` pixels of a point. */
@@ -183,7 +222,8 @@ function strikeAt(world: World, events: GameEvent[], source: { id: string; team:
   for (const o of actorsHere(world)) {
     // something wide (a barrier) is hit anywhere along it, not only at its middle
     if (o.team === source.team || !alive(o) || (o.kind === 'obstacle' ? feetDist({ x, y }, o) : dist(o, { x, y })) > radius) continue;
-    landEffect(world, events, { tag: row.tag, damage: row.damage }, source, { kind: 'actor', id: o.id }, o.x, o.y);
+    // a monster made for breaking things (`siege`) does more to a wall or the inn's door
+    landEffect(world, events, { tag: row.tag, damage: row.damage * (o.kind === 'obstacle' ? row.siege ?? 1 : 1) }, source, { kind: 'actor', id: o.id }, o.x, o.y);
     n++;
   }
   return n;
@@ -208,7 +248,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
     if (b.slow) b.slow--;
     if (b.blind) b.blind--;
     if (b.kx || b.ky) {
-      moveActor(areaHere(world), actorsHere(world), a, b.kx, b.ky);
+      moveActor(areaHere(world), inWay(world, a), a, b.kx, b.ky);
       b.kx *= MONSTER.shoveKeep; b.ky *= MONSTER.shoveKeep;
       if (Math.hypot(b.kx, b.ky) < 0.05) { b.kx = 0; b.ky = 0; }
     }
@@ -222,7 +262,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
     if (!a) continue;
     const row = monsterRow(a.row), b = must(s.brains[a.id], `the brain of ${a.id}`);
     if (h.died) {
-      for (const d of row.drops) if (rand(world.rng) < d.chance) spill(world, events, d.item, 1, a.x, a.y);
+      for (const d of row.drops) if (rand(world.rng) < d.chance) spill(world, events, d.item, d.count ?? 1, a.x, a.y);
       continue;
     }
     b.kx = h.dx * MONSTER.shove[h.tier] * row.shove; b.ky = h.dy * MONSTER.shove[h.tier] * row.shove;
@@ -232,7 +272,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
       if (a.state === 'idle') setState(a, 'notice');
       events.push({ type: 'monster-noticed', actor: a.id, row: a.row, x: a.x, y: a.y });
     }
-    if (h.tier >= row.poise && !h.dot) setState(a, 'stagger');
+    if (h.tier >= row.poise && !h.dot) { setState(a, 'stagger'); delete b.move; }
   }
   // a hit that bounced off a shell hurt nothing, but it still tells the monster who threw it
   for (const e of events) {
@@ -245,18 +285,48 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
   }
 }
 
+/** How many of the monsters a caller has called are still alive (their ids begin with its own). */
+const calledAlive = (world: World, a: Actor): number => actorsHere(world).filter(o => o.kind === 'monster' && alive(o) && o.id.startsWith(`${a.id}:c`)).length;
+
+/**
+ * A boss picks its next move: the next in its row's `order`, passing over a call while enough of the called are
+ * still alive. Called whenever it is free to attack and has none picked.
+ */
+function pickMove(world: World, a: Actor, b: Brain, row: MonsterRow): void {
+  const boss = row.boss;
+  if (!boss) return;
+  const made = b.made ?? 0;
+  for (let k = 0; k < boss.order.length; k++) {
+    const i = boss.order[(made + k) % boss.order.length], m = i === undefined ? undefined : boss.moves[i];
+    if (i === undefined || !m) continue;
+    if (m.calls && calledAlive(world, a) + m.calls.count > m.calls.most) continue;
+    b.move = i;
+    return;
+  }
+  b.move = boss.order[0] ?? 0;
+}
+
+/** A hurt monster (other than itself) within a mender's reach: the reason it croaks without anybody to face. */
+const hurtNear = (world: World, a: Actor, radius: number): boolean =>
+  actorsHere(world).some(o => o !== a && o.kind === 'monster' && o.team === a.team && alive(o) && o.hp < o.maxHp && dist(o, a) <= radius);
+
 /** One monster's turn: follow its state machine. */
-function think(world: World, events: GameEvent[], a: Actor, b: Brain, row: MonsterRow): void {
+function think(world: World, events: GameEvent[], a: Actor, b: Brain, base: MonsterRow): void {
+  // a boss between attacks picks its next one, and attacks by that move's numbers until it is over
+  if (base.boss && b.move === undefined && (a.state === 'idle' || a.state === 'notice' || a.state === 'approach')) pickMove(world, a, b, base);
+  const row = attackOf(base, b.move);
   let target = b.target ? actorsHere(world).find(o => o.id === b.target && alive(o)) ?? null : null;
   // a marching monster has no home to be led away from: it drops someone who gets away, and never a door or a barrier
   if (target && !b.march && (dist(target, b.home) > MONSTER.leash || dist(target, a) > row.notice * MONSTER.loseAt)) target = null;
   if (target && b.march && target.kind !== 'obstacle' && dist(target, a) > row.notice) target = null;
-  if (!target && b.target) { b.target = null; delete b.reach; b.stuck = 0; if (a.state === 'approach' || a.state === 'notice') setState(a, 'idle'); }
+  if (!target && b.target) { b.target = null; delete b.reach; b.stuck = 0; b.chase = 0; if (a.state === 'approach' || a.state === 'notice') setState(a, 'idle'); }
   const state = isMonsterState(a.state) ? a.state : null;
   const speed = row.speed * (b.slow ? MONSTER.slowed : 1) * speedShare(world, a.id); // Muddy: half speed
 
+  // a mender with nobody to face croaks anyway once a monster near it is hurt
+  if (state === 'idle' && row.behavior === 'mender' && hurtNear(world, a, row.radius)) { windUp(events, a, b, row, { x: a.x, y: a.y + 1 }); return; }
   if (state === 'idle' && b.march) {
-    const next = marchOn(world, a, row, (b.blind ?? 0) > 0);
+    const next = marchOn(world, a, row, (b.blind ?? 0) > 0, flying(world, a));
     if (!next) return;
     if ('to' in next) {
       // somebody in the way (another monster, mostly): step round them
@@ -284,8 +354,18 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, row: Monst
   } else if (state === 'approach') {
     if (!target) return;
     const at = spotOn(a, target), d = dist(a, at);
-    // a spitter with its target too close backs off first, and only spits from there if it is cornered
-    if (row.behavior === 'spitter' && d < MONSTER.keepAway && walkTo(world, a, a.x - (at.x - a.x), a.y - (at.y - a.y), speed)) return;
+    // a spitter with its target too close backs off first, and only spits from there if it is cornered (a boss
+    // stands its ground, and nobody backs away from a door or a wall)
+    if ((row.behavior === 'spitter' || row.behavior === 'mender') && !base.boss && target.kind !== 'obstacle' && d < MONSTER.keepAway && walkTo(world, a, a.x - (at.x - a.x), a.y - (at.y - a.y), speed)) return;
+    // a boss that cannot catch somebody with a close attack stops trying: it takes its next move if that reaches
+    // from afar, and otherwise turns back to its road for a while (so the mage cannot lead it round the town all night)
+    if (base.boss && target.kind !== 'obstacle' && d > row.range && (b.chase = (b.chase ?? 0) + 1) > MONSTER.chase) {
+      b.chase = 0; b.made = (b.made ?? 0) + 1; delete b.move;
+      const far = base.boss.moves.findIndex(m => m.range >= d && !(m.calls && calledAlive(world, a) + m.calls.count > m.calls.most));
+      if (far >= 0) b.move = far;
+      else { b.target = null; delete b.reach; if (b.march) b.blind = MONSTER.blind; setState(a, 'idle'); }
+      return;
+    }
     // a monster that cannot attack while Muddy (the Capling: mud clogs its spit) keeps its distance and waits
     if (d <= (b.reach ?? row.range)) { if (!(row.muddyStill && stateOf(world, a.id) === 'muddy')) windUp(events, a, b, row, at); }
     else if (!walkTo(world, a, at.x, at.y, speed) && b.march) {
@@ -297,7 +377,7 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, row: Monst
     if (a.t >= row.windup) {
       setState(a, 'strike');
       b.struck = false;
-      events.push({ type: 'monster-strike', actor: a.id, row: a.row, x: a.x, y: a.y });
+      events.push({ type: 'monster-strike', actor: a.id, row: a.row, x: a.x, y: a.y, ...(row.move === undefined ? {} : { move: row.move }) });
     }
   } else if (state === 'strike') {
     strike(world, events, a, b, row);
@@ -310,33 +390,75 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, row: Monst
       setState(a, 'recover');
     }
   } else if (state === 'recover') {
-    if (a.t >= row.recover) setState(a, target ? 'approach' : 'idle');
+    if (a.t >= row.recover) {
+      setState(a, target ? 'approach' : 'idle');
+      // a boss's attack is over: the next one will be its next move
+      if (base.boss) { b.made = (b.made ?? 0) + 1; b.chase = 0; delete b.move; }
+    }
   } else if (a.t >= MONSTER.stagger) setState(a, target ? 'approach' : 'idle');
 }
 
 /** Stop and fix where the hit will land. From here the monster is committed until the strike is over. */
-function windUp(events: GameEvent[], a: Actor, b: Brain, row: MonsterRow, target: { x: number; y: number }): void {
+function windUp(events: GameEvent[], a: Actor, b: Brain, row: ReturnType<typeof attackOf>, target: { x: number; y: number }): void {
   const dx = target.x - a.x, dy = target.y - a.y, d = Math.hypot(dx, dy) || 1;
   face(a, dx, dy);
   if (row.behavior === 'chaser') b.aim = { x: dx / d, y: dy / d };
   else if (row.behavior === 'spitter') b.aim = { x: target.x, y: target.y };
+  // a mender's croak and a caller's howl go out round itself
+  else if (row.behavior === 'mender' || row.behavior === 'caller') b.aim = { x: a.x, y: a.y };
   else b.aim = { x: a.x + (dx / d) * MONSTER.slamAhead, y: a.y + (dy / d) * MONSTER.slamAhead };
   setState(a, 'windup');
-  events.push({ type: 'monster-windup', actor: a.id, row: a.row, x: a.x, y: a.y, steps: row.windup });
+  b.chase = 0;
+  events.push({ type: 'monster-windup', actor: a.id, row: a.row, x: a.x, y: a.y, steps: row.windup, ...(row.move === undefined ? {} : { move: row.move }) });
 }
 
 /** One step of a strike. The chaser dashes and hits the first one it reaches; the others act on the first step. */
-function strike(world: World, events: GameEvent[], a: Actor, b: Brain, row: MonsterRow): void {
+function strike(world: World, events: GameEvent[], a: Actor, b: Brain, row: ReturnType<typeof attackOf>): void {
   const source = { id: a.id, team: a.team };
   if (row.behavior === 'chaser') {
-    moveActor(areaHere(world), actorsHere(world), a, b.aim.x * MONSTER.lunge / STEP_HZ, b.aim.y * MONSTER.lunge / STEP_HZ);
+    moveActor(areaHere(world), inWay(world, a), a, b.aim.x * MONSTER.lunge / STEP_HZ, b.aim.y * MONSTER.lunge / STEP_HZ);
     if (!b.struck && strikeAt(world, events, source, row, a.x, a.y, row.radius) > 0) b.struck = true;
   } else if (a.t === 1 && row.behavior === 'brute') strikeAt(world, events, source, row, b.aim.x, b.aim.y, row.radius);
+  else if (a.t === 1 && row.behavior === 'mender') mendRound(world, events, a, row);
+  else if (a.t === 1 && row.behavior === 'caller') call(world, events, a, b, row);
   else if (a.t === 1) {
     const flight = Math.round(dist(a, b.aim) / (MONSTER.spitSpeed / STEP_HZ));
     world.monsters.spits.push({ area: world.mage.area, source: a.id, team: a.team, row: row.id, x0: a.x, y0: a.y, tx: b.aim.x, ty: b.aim.y,
-      t: 0, steps: Math.max(MONSTER.spitMinSteps, Math.min(MONSTER.spitMaxSteps, flight)) });
+      t: 0, steps: Math.max(MONSTER.spitMinSteps, Math.min(MONSTER.spitMaxSteps, flight)), ...(b.move === undefined ? {} : { move: b.move }) });
   }
+}
+
+/** A mender's croak: every other living monster of its side within reach gets HP back. */
+function mendRound(world: World, events: GameEvent[], a: Actor, row: MonsterRow): void {
+  let mended = 0;
+  for (const o of actorsHere(world)) {
+    if (o === a || o.kind !== 'monster' || o.team !== a.team || !alive(o) || dist(o, a) > row.radius) continue;
+    const amount = mend(o, row.mends ?? 0);
+    if (amount <= 0) continue;
+    mended++;
+    events.push({ type: 'actor-healed', actor: o.id, amount, hp: o.hp, source: a.id, x: o.x, y: o.y });
+  }
+  events.push({ type: 'monster-mended', actor: a.id, row: a.row, x: a.x, y: a.y, radius: row.radius, mended });
+}
+
+/**
+ * A caller's howl: the monsters it calls stand up round it, already after whoever it is after. They are its own
+ * (their ids begin with its id), and on a defense night they march like it does.
+ */
+function call(world: World, events: GameEvent[], a: Actor, b: Brain, row: ReturnType<typeof attackOf>): void {
+  const calls = row.calls;
+  if (!calls) return;
+  const area = areaHere(world), ids: string[] = [];
+  for (let i = 0; i < calls.count; i++) {
+    const n = b.called = (b.called ?? 0) + 1, id = `${a.id}:c${n}`, side = i % 2 ? 1 : -1;
+    const at = roomNear(area, a.x + side * MONSTER.callOut, a.y + 10, FEET, actorsHere(world));
+    spawnMonster(world, world.mage.area, calls.monster, id, at.x, at.y);
+    const brain = must(world.monsters.brains[id], `the brain of ${id}`);
+    if (b.march) { brain.march = true; brain.home = { ...b.home }; }
+    ids.push(id);
+    events.push({ type: 'monster-arrived', actor: id, row: calls.monster, gate: 'called', x: at.x, y: at.y });
+  }
+  events.push({ type: 'monster-called', actor: a.id, row: a.row, called: ids, x: a.x, y: a.y });
 }
 
 /** Globs in the air fly on, and the ones that land hurt whoever stands there. */
@@ -346,9 +468,9 @@ function stepSpits(world: World, events: GameEvent[]): void {
     const p = spits[i];
     if (!p || ++p.t < p.steps) continue;
     spits.splice(i, 1);
-    const row = monsterRow(p.row);
+    const row = attackOf(monsterRow(p.row), p.move);
     const hit = strikeAt(world, events, { id: p.source, team: p.team }, row, p.tx, p.ty, row.radius);
-    events.push({ type: 'spit-landed', row: p.row, x: p.tx, y: p.ty, hit: hit > 0 });
+    events.push({ type: 'spit-landed', row: p.row, x: p.tx, y: p.ty, hit: hit > 0, radius: row.radius });
   }
 }
 

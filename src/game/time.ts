@@ -15,7 +15,7 @@ import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
 import { dropFlights } from './flights';
 import type { Intent } from './intent';
-import { nightAhead, nightOn } from './defense/state';
+import { clockHeld, nightAhead, nightOn } from './defense/state';
 import type { World } from './world';
 import { stateIn } from './here';
 import { REACH, REACH_RADIUS } from './reach';
@@ -82,6 +82,8 @@ export function stepTime(world: World, intent: Intent, events: GameEvent[]): voi
     events.push({ type: 'rested', from, minutes: t.minutes });
     return;
   }
+  // a boss still standing as the night's time runs out holds the clock: the night lasts until it falls or the inn does
+  if (clockHeld(world)) return;
   if (++t.tick < stepsPerMinute(world)) return;
   t.tick = 0;
   t.minutes++;

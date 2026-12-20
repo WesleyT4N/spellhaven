@@ -1,0 +1,53 @@
+{
+  "note": "The Dusk Moth, a grey moth with pale eye spots on its wings, hovering off the ground, facing south only. PixelLab picture and animations (art-src/raid/moth*.png), cut into strips by scripts/raidart.py. The feet sit at (28, 47) in a 56px cell. One strip per action, frames left to right.",
+  "cell": 56,
+  "foot": {
+    "x": 28,
+    "y": 47
+  },
+  "rows": [
+    "south"
+  ],
+  "idle": {
+    "sheet": "monsters/dusk-moth/idle.png",
+    "frames": 4,
+    "fps": 6,
+    "note": "loops while it stands: idle, noticing, and catching its breath after an attack"
+  },
+  "walk": {
+    "sheet": "monsters/dusk-moth/walk.png",
+    "frames": 6,
+    "fps": 10,
+    "note": "loops while it moves"
+  },
+  "windup": {
+    "sheet": "monsters/dusk-moth/windup.png",
+    "frames": 8,
+    "fps": 8,
+    "note": "played once across the whole wind-up, however long that is (fps is only for previews)"
+  },
+  "attack": {
+    "sheet": "monsters/dusk-moth/attack.png",
+    "frames": 6,
+    "fps": 16,
+    "note": "played once from the strike on, running into the recovery"
+  },
+  "hurt": {
+    "sheet": "monsters/dusk-moth/hurt.png",
+    "frames": 4,
+    "fps": 15,
+    "note": "played once across a stagger"
+  },
+  "death": {
+    "sheet": "monsters/dusk-moth/death.png",
+    "frames": 8,
+    "fps": 12,
+    "note": "played once by the scene where it died, after the rules have removed it"
+  },
+  "soaked": {
+    "sheet": "monsters/dusk-moth/soaked.png",
+    "frames": 4,
+    "fps": 8,
+    "note": "loops while it is Wet: its wings hang heavy and it walks, standing or moving (it cannot fly until it dries)"
+  }
+}
