@@ -58,8 +58,12 @@ export function snapshotWorld(snapshot: Snapshot): World {
   return must(loadSave(snapshot.save), `the snapshot ${snapshot.id}, loaded`);
 }
 
-/** The snapshot a page's link asks for: `#snapshot=raid-eve`. Null if the link names none. */
+/**
+ * The snapshot a page's link asks for: `#snapshot-raid-eve`. Null if the link names none. A claude.ai page is
+ * handed only a plain name after the #, of letters, digits and dashes, so that is the form; `#snapshot=raid-eve`
+ * reads the same for a page opened anywhere else.
+ */
 export function snapshotInLink(hash: string): string | null {
-  const m = /(?:^#|&)snapshot=([a-z0-9-]+)/.exec(hash);
+  const m = /(?:^#|&)snapshot[-=]([a-z0-9-]+)/.exec(hash);
   return m?.[1] ?? null;
 }

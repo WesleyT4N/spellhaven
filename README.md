@@ -19,7 +19,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | --- | --- |
 | `npm run dev` | The game with live reload, and an asset lab (F2) that can save tweaks to `assets/` |
 | `npm run build` | Type-check, then build `dist/`: `index.html` with every picture, sound and font as a file beside it, dev tools on (it plays the first week with the bot to make the Jump to menu's starting points and the snapshots) |
-| `PREVIEW_SNAPSHOT=<id> npm run build` | The same dev build, opening in the snapshot `<id>` (such as `mine-deep` or `raid-night`) instead of the title screen: a PR's preview page. The snapshots are in `src/dev/snapshots.ts`; a dev build page also opens in one when its link ends in `#snapshot=<id>` |
+| `PREVIEW_SNAPSHOT=<id> npm run build` | The same dev build, opening in the snapshot `<id>` (such as `mine-deep` or `raid-night`) instead of the title screen: a PR's preview page. The snapshots are in `src/dev/snapshots.ts`; a dev build page also opens in one when its link ends in `#snapshot-<id>` |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run build:onefile` | The player build as one self-contained `dist-onefile/index.html`, for playing from a downloaded file (the release's web page) |
 | `npm run build:native` | Type-check, then build `dist-native/`: the player build for the Windows and Android apps, with its asset files beside the page |

@@ -22,7 +22,9 @@ export function momentBox(o: { title: string; code?: string; onLoad?: (text: str
   area.value = o.code ?? '';
   area.readOnly = o.code !== undefined;
   area.spellcheck = false;
-  css(area, { height: '30vh', font: '12px monospace', wordBreak: 'break-all', resize: 'none' });
+  // the game's page turns text selection and touch gestures off everywhere: this box turns them back on
+  css(wash, { touchAction: 'auto' });
+  css(area, { height: '30vh', font: '12px monospace', wordBreak: 'break-all', resize: 'none', userSelect: 'text', webkitUserSelect: 'text', touchAction: 'auto' });
   const row = document.createElement('div');
   css(row, { display: 'flex', gap: '10px', justifyContent: 'flex-end' });
   const button = (text: string, press: () => void): HTMLButtonElement => {

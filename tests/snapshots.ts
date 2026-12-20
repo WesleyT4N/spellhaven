@@ -42,6 +42,7 @@ assert.ok(nightOn(night), 'the bell rings within half a minute');
 assert.throws(() => makeSnapshot({ id: 'lost', label: 'Lost', from: 'day-99', script: '' }, jumps), /snapshot lost .*day-99/);
 assert.throws(() => makeSnapshot({ id: 'typo', label: 'Typo', from: 'day-2', script: 'aera town' }, jumps), /snapshot typo/);
 
+assert.equal(snapshotInLink('#snapshot-raid-eve'), 'raid-eve');
 assert.equal(snapshotInLink('#snapshot=raid-eve'), 'raid-eve');
 assert.equal(snapshotInLink('#x&snapshot=mine'), 'mine');
 assert.equal(snapshotInLink('#lab'), null);
