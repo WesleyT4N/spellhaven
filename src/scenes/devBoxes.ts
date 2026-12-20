@@ -3,7 +3,7 @@
 // and the asset lab's test ground draw it over the world; nothing in a prod build calls it.
 import { hurtBox, vecOf, type Actor } from '../game/actors';
 import { hitBox } from '../game/area';
-import { monsterRow } from '../game/data/monsters';
+import { attackOf, monsterRow } from '../game/data/monsters';
 import { spellRow } from '../game/data/spells';
 import { lockTarget } from '../game/mage';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../game/spells';
@@ -78,11 +78,11 @@ export function drawDevBoxes(c: Ctx, world: World): void {
   c.strokeStyle = 'rgba(255, 48, 48, 0.95)';
   for (const a of here.actors) {
     if (a.kind !== 'monster' || (a.state !== 'windup' && a.state !== 'strike')) continue;
-    const row = monsterRow(a.row), aim = world.monsters.brains[a.id]?.aim;
+    const brain = world.monsters.brains[a.id], row = attackOf(monsterRow(a.row), brain?.move), aim = brain?.aim;
     if (row.behavior === 'chaser' || !aim) ring(c, a.x, a.y, row.radius);
     else ring(c, aim.x, aim.y, row.radius);
   }
-  for (const p of world.monsters.spits) ring(c, p.tx, p.ty, monsterRow(p.row).radius);
+  for (const p of world.monsters.spits) ring(c, p.tx, p.ty, attackOf(monsterRow(p.row), p.move).radius);
   // the aim lock
   const o = lockTarget(world);
   if (o) { c.strokeStyle = 'rgba(255, 255, 255, 0.9)'; seg(c, m.x, m.y, o.x, o.y); }

@@ -19,7 +19,8 @@
   "hp": "#c8352f",
   "mana": "#2f6fc0",
   "good": "#2f8a4a",
-  "highlight": "#ffe37a"
+  "highlight": "#ffe37a",
+  "resisted": "#a9afb8"
  },
  "sprites": {
   "panel_parchment": {
@@ -569,6 +570,22 @@
   "gate_w": {
    "w": 11,
    "h": 11
+  },
+  "pip_fire": {
+   "w": 9,
+   "h": 9
+  },
+  "pip_water": {
+   "w": 9,
+   "h": 9
+  },
+  "pip_wind": {
+   "w": 9,
+   "h": 9
+  },
+  "pip_earth": {
+   "w": 9,
+   "h": 9
   }
  }
 }

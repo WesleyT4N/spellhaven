@@ -112,7 +112,7 @@ export type GameEvent =
   | { type: 'monster-noticed'; actor: string; row: string; x: number; y: number }
   // `move`: the boss's move being made (data/monsters.ts, `Move.move`); absent for a monster with one attack
   | { type: 'monster-windup'; actor: string; row: string; x: number; y: number; steps: number; move?: string }
-  | { type: 'monster-strike'; actor: string; row: string; x: number; y: number; move?: string }
+  | { type: 'monster-strike'; actor: string; row: string; x: number; y: number; move?: string; /** Where a slam lands (a brute's strike). */ ax?: number; ay?: number }
   | { type: 'spit-landed'; row: string; x: number; y: number; hit: boolean; radius: number }
   // a mender's croak went out: `mended` monsters within `radius` got HP back (each also reports 'actor-healed')
   | { type: 'monster-mended'; actor: string; row: string; x: number; y: number; radius: number; mended: number }

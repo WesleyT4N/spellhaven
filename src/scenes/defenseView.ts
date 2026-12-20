@@ -1,6 +1,7 @@
 // How the defense night looks: the defenses standing in the town, a raised barrier, the frost on a slowed monster, a
 // frost ward's mud moat, the effects for what the defenses do, and the HUD's panel for the night (the inn's health
-// bar, the wave, and on the day itself how long until dusk). Reads the World and draws; it holds no state. The
+// bar, the wave and the gates it comes by, the boss's bar with what it is weak to and resists, and on the day
+// itself how long until dusk). Reads the World and draws; it holds no state. The
 // sprites are laid out by assets/defenses/defenses.json.
 import { assetData, assetImage } from '../engine/assets';
 import { cell, H, view, type Ctx } from '../engine/gfx';
@@ -8,10 +9,12 @@ import { touchActive } from '../engine/input';
 import type { Actor } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import { wardRow } from '../game/data/wards';
-import { waveCount } from '../game/data/waves';
+import { waveCount, wavesOf } from '../game/data/waves';
+import { monsterRow } from '../game/data/monsters';
+import { elementPip } from './monsterView';
 import { heldItem } from '../game/bag';
 import { TILE } from '../game/area';
-import { DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, mudOf, placeSpot, TOWN, type Placed } from '../game/defense';
+import { bossActor, DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, mudOf, placeSpot, TOWN, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import type { ParticleFx } from './particleFx';
@@ -20,7 +23,7 @@ import type { World } from '../game/world';
 import { stateHere, stateIn } from '../game/here';
 import type { HdView } from './hdView';
 import { timeText } from './overlays/bench';
-import { kitColor, kitSprite, label, panel } from './ui';
+import { icon, iconCentred, kitColor, kitSprite, label, panel } from './ui';
 
 /** assets/defenses/defenses.json: one strip of frames per look; a sheet with `rows` has one row per state. */
 interface Look { file: string; w: number; h: number; frames: number; fps: number; foot: [number, number]; rows?: number }
@@ -129,7 +132,7 @@ export function defenseFx(parts: ParticleFx, events: readonly GameEvent[]): void
     else if (e.type === 'barrier-broken') parts.burst('barrier-break', e.x, e.y);
     else if (e.type === 'moat-made') parts.burst('moat-churn', e.x, e.y);
     else if (e.type === 'moat-dried') parts.burst('moat-dry', e.x, e.y);
-    else if (e.type === 'monster-arrived') parts.burst('gate-smoke', e.x, e.y);
+    else if (e.type === 'monster-arrived') parts.burst(e.gate === 'called' ? 'call-rise' : 'gate-smoke', e.x, e.y);
     else if (e.type === 'monster-fled') parts.burst('gate-smoke', e.x, e.y);
   }
 }
@@ -149,7 +152,44 @@ export function drawNightHud(c: Ctx, world: World): void {
     const share = Math.max(0, Math.min(1, inn.hp / inn.max));
     const img = assetImage(kitSprite(`bar_fill_${share > 0.5 ? 'good' : 'hp'}_6`)), w = Math.round((b.w - 24) * share);
     if (img && w > 0) c.drawImage(img, 0, 0, 4, 6, b.x + 12, b.y + 26, w, 6);
+    drawGates(c, world, b);
+    drawBossBar(c, world);
   } else if (minutesToNight(world) !== null) panel(c, 'panel_parchment_flat', { x: b.x, y: b.y, w: b.w, h: 22 });
+}
+
+/** The gates the wave now on comes by (the first wave's, before it), as arrows on a tab at the panel's left: north points up. */
+function drawGates(c: Ctx, world: World, b: { x: number; y: number }): void {
+  const n = world.defense.night;
+  if (!n || n.phase !== 'fight') return;
+  const wave = Math.max(1, n.wave), gates = GATE_ORDER.filter(g => wavesOf(n.day).some(r => r.wave === wave && r.gate === g));
+  const w = gates.length * 14 + 8, x = b.x - w - 3;
+  panel(c, 'panel_parchment_flat', { x, y: b.y, w, h: 22 });
+  gates.forEach((g, i) => iconCentred(c, `gate_${g.charAt(0)}`, x + 11 + i * 14, b.y + 11));
+}
+const GATE_ORDER = ['west', 'north', 'south', 'east'];
+
+/** A boss's bar sits under the night's panel, a little wider. */
+const bossBox = (): { x: number; y: number; w: number; h: number } => { const b = hudBox(); return { x: b.x - 36, y: b.y + b.h + 3, w: b.w + 36, h: 40 }; };
+
+/**
+ * The raid's boss, while it stands: its skull, its health, and at the right the element it is weak to under the
+ * gold chevrons and the ones it resists under the shield. Its name is drawn by drawNightText.
+ */
+function drawBossBar(c: Ctx, world: World): void {
+  const boss = bossActor(world);
+  if (!boss) return;
+  const b = bossBox(), row = monsterRow(boss.row);
+  panel(c, 'panel_parchment', b);
+  icon(c, 'icon_boss', b.x + 9, b.y + 7);
+  // from the right: the shield and what it resists, then the chevrons and what it is weak to
+  let x = b.x + b.w - 10;
+  for (const tag of [...row.resists].reverse()) { const pip = elementPip(tag); if (pip) { x -= 10; icon(c, pip, x, b.y + 8); } }
+  if (row.resists.length) { x -= 12; icon(c, 'mark_resist', x, b.y + 7); x -= 7; }
+  const weak = elementPip(row.weak);
+  if (weak) { x -= 10; icon(c, weak, x, b.y + 8); x -= 12; icon(c, 'mark_weak', x, b.y + 7); }
+  panel(c, 'bar_frame_10', { x: b.x + 10, y: b.y + 23, w: b.w - 20, h: 10 });
+  const img = assetImage(kitSprite('bar_fill_hp_6')), w = Math.round((b.w - 24) * Math.max(0, Math.min(1, boss.hp / boss.maxHp)));
+  if (img && w > 0) c.drawImage(img, 0, 0, 4, 6, b.x + 12, b.y + 25, w, 6);
 }
 
 export function drawNightText(c: Ctx, world: World): void {
@@ -157,6 +197,8 @@ export function drawNightText(c: Ctx, world: World): void {
   if (n) {
     label(c, 'The inn', b.x + 10, b.y + 18);
     label(c, n.wave ? `Wave ${n.wave} of ${waveCount(n.day)}` : 'Night falls', b.x + b.w - 10, b.y + 18, { align: 'right', color: 'text_muted' });
+    const boss = bossActor(world);
+    if (boss) { const bb = bossBox(); label(c, monsterRow(boss.row).name, bb.x + 27, bb.y + 18); }
     if (n.phase !== 'fight') {
       label(c, n.phase === 'won' ? 'The inn held!' : 'The inn has fallen', view.w / 2, H / 2 - 24, { size: 48, align: 'center', outline: true, color: n.phase === 'won' ? 'highlight' : 'hp' });
       label(c, n.phase === 'won' ? 'The monsters slink back into the woods.' : 'The night is lost.', view.w / 2, H / 2, { align: 'center', outline: true });

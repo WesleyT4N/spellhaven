@@ -16,6 +16,8 @@ script cuts them into what the game reads:
                                     monster is weak to, and one it resists
   assets/ui/kit/gate_n.png, gate_e.png, gate_s.png, gate_w.png   the arrows that show which gates a wave comes by
   assets/ui/kit/icon_boss.png       the horned skull at the head of a boss's health bar
+  assets/ui/kit/pip_fire.png, pip_water.png, pip_wind.png, pip_earth.png   the four elements as small pips: the one
+                                    a monster is weak to shows over its head, and a boss's bar shows what it resists
 
 Needs Pillow. Running it again gives the same files.
 """
@@ -242,6 +244,51 @@ icons = {
         '....aaaaa....',
     ]),
 }
+# the four elements as pips: a flame, a drop, a gust and a leaf
+icons['pip_fire'] = text_art({'a': INK, 'b': 'ff7a2a', 'c': 'ffd23c', 'd': 'd8432e'}, [
+    '....a....',
+    '...aba...',
+    '..abba.a.',
+    '.abbcbaba',
+    'abbccbbba',
+    'adbcccbda',
+    'adbcccbda',
+    '.addbdda.',
+    '..aaaaa..',
+])
+icons['pip_water'] = text_art({'a': INK, 'b': '3f8fe0', 'c': 'bfe6ff', 'd': '2a5fb0'}, [
+    '....a....',
+    '...aba...',
+    '...aba...',
+    '..abbba..',
+    '.abcbbba.',
+    'abcbbbbda',
+    'abbbbbbda',
+    '.abbbdda.',
+    '..aaaaa..',
+])
+icons['pip_wind'] = text_art({'a': INK, 'b': 'e8fff6', 'c': '9fe0cf'}, [
+    '..aaaa...',
+    '.abbbba..',
+    'abaaaaba.',
+    '.a.aaaba.',
+    'aaabbbba.',
+    'abbbaaa..',
+    'aaaa.aaaa',
+    '..abbbbca',
+    '...aaaaa.',
+])
+icons['pip_earth'] = text_art({'a': INK, 'b': '5fbf4a', 'c': 'b6ec7a', 'd': '2f8a4a'}, [
+    '.....aaa.',
+    '...aabba.',
+    '..abbcba.',
+    '.abbcbba.',
+    'abbcbbda.',
+    'abcbbda..',
+    'aabbdda..',
+    'abaaaa...',
+    'aa.......',
+])
 # the gate arrows: one drawn pointing north (the way the monsters come from), turned for the other three
 arrow = text_art({'a': INK, 'b': RED, 'c': 'ff8a5c'}, [
     '....aaa....',
@@ -266,6 +313,7 @@ kit = json.loads(kit_path.read_text())
 for name, im in icons.items():
     save(im, f'ui/kit/{name}.png')
     kit['sprites'][name] = {'w': im.width, 'h': im.height}
+kit['colors']['resisted'] = '#a9afb8'  # the grey of a resisted hit's number
 kit_path.write_text(json.dumps(kit, indent=1))
 
 for path, size in made:

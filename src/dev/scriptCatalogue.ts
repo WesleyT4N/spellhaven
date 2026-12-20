@@ -47,9 +47,13 @@ const CARD_NOTES: Record<string, { label: string; note: string }> = {
   'omen-first': { label: 'Morning of the first night', note: 'Day 4, as the mage wakes: the first sign that monsters come tonight.' },
   omen: { label: 'Morning of a later night', note: 'Day 7 and every third day after, as the mage wakes.' },
   'scout-first': { label: 'The scout at the east gate, first night', note: 'Day 4, the first time the mage walks into town: the view slides to the east gate, where one Bramble Imp is watching. These lines show under it, one at a time.' },
-  scout: { label: 'The scout at the east gate, later nights', note: 'The same look at the gate on day 7 and after. This time there are more of them.' },
-  'dusk-first': { label: 'Dusk at the east gate, first night', note: 'Day 4 as the inn bell rings at 6 PM: the view slides to the east gate, where shapes wait in the trees. These lines show under it.' },
-  dusk: { label: 'Dusk at the east gate, later nights', note: 'The same at 6 PM on day 7 and after.' },
+  'scout-deep': { label: 'Scouts at the east gate, the raid from the mine', note: 'The same look at the gate on the day of the raid the Slag Golem leads (day 7 first): Rubble Mites and a Shell Crab stand there.' },
+  'scout-briar': { label: 'Scouts at the east gate, the forest raid', note: 'The same on the day of the raid the Briar Mother leads in full (day 10 first): Bramble Imps and Dusk Moths stand there.' },
+  'scout-dusk': { label: 'Scouts at the east gate, the mixed raid', note: 'The same on the day of the raid that comes from every side (day 13 first): Dusk Moths and a Shell Crab stand there.' },
+  'dusk-first': { label: 'Dusk at the east gate, first night', note: 'Day 4 as the inn bell rings at 6 PM: the view slides to the east gate, where the night\'s monsters wait with their boss, the Briar Mother, behind them. These lines show under it. They say what the boss is weak to (fire).' },
+  'dusk-deep': { label: 'Dusk at the east gate, the raid from the mine', note: 'The same at 6 PM before the raid of mine and beach monsters. Its boss is the Slag Golem: fire and earth do half to it, water does double.' },
+  'dusk-briar': { label: 'Dusk at the east gate, the forest raid', note: 'The same before the forest\'s raid. Its boss is the Briar Mother: water, wind and earth do half to her, fire does double.' },
+  'dusk-dusk': { label: 'Dusk at the east gate, the mixed raid', note: 'The same before the raid that comes by all four gates with many Dusk Moths, which fly over walls until they are soaked. Its boss is a bigger Slag Golem.' },
 };
 
 const TALK = 150, SPEECH = 190, TOWN = '{town}';

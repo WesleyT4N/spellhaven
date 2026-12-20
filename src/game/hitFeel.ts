@@ -146,6 +146,8 @@ export interface Hit {
   amount: number; tag: Tag; tier: Tier;
   /** It struck the monster's weak element. */
   weak?: boolean;
+  /** It was of an element the monster resists. */
+  resisted?: boolean;
   /** Burning's damage over time (states.ts): it pauses, shoves and staggers nothing. */
   dot?: boolean;
   died: boolean;
@@ -169,7 +171,7 @@ export function noteHits(world: World, events: GameEvent[], lastFoe: (id: string
     const tier = e.dot ? 0 : tierOf(e.amount, dead, e.actor === m.id || lastFoe(e.actor));
     const away = src && len && !e.dot;
     const hit: Hit = { actor: e.actor, source: e.source, amount: e.amount, tag: e.tag, tier, died: dead, x: e.x, y: e.y,
-      dx: away ? (e.x - src.x) / len : 0, dy: away ? (e.y - src.y) / len : 0, ...(e.weak ? { weak: true } : {}), ...(e.dot ? { dot: true } : {}) };
+      dx: away ? (e.x - src.x) / len : 0, dy: away ? (e.y - src.y) / len : 0, ...(e.weak ? { weak: true } : {}), ...(e.resisted ? { resisted: true } : {}), ...(e.dot ? { dot: true } : {}) };
     hits.push(hit);
     const pauses = !e.dot && (e.source === m.id || e.actor === m.id);
     let pause = 0;

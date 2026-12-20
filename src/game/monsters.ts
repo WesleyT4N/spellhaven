@@ -377,7 +377,7 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, base: Mons
     if (a.t >= row.windup) {
       setState(a, 'strike');
       b.struck = false;
-      events.push({ type: 'monster-strike', actor: a.id, row: a.row, x: a.x, y: a.y, ...(row.move === undefined ? {} : { move: row.move }) });
+      events.push({ type: 'monster-strike', actor: a.id, row: a.row, x: a.x, y: a.y, ...(row.move === undefined ? {} : { move: row.move }), ...(row.behavior === 'brute' ? { ax: b.aim.x, ay: b.aim.y } : {}) });
     }
   } else if (state === 'strike') {
     strike(world, events, a, b, row);

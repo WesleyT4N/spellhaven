@@ -23,17 +23,37 @@
     "A small thorny thing stands on the east road, looking at the town.",
     "It stays long enough to count the doors. Then it runs back into the trees."
   ],
-  "card.scout": [
-    "Three imps stand on the east road this time. They don't bother to hide.",
-    "They watch the inn for a long while before they go back into the trees."
+  "card.scout-deep": [
+    "Rock mites sit on the east road, the kind from down in the mine. They've never come this far up.",
+    "One taps the ground and listens. Then they scuttle off toward the mountain."
+  ],
+  "card.scout-briar": [
+    "Imps stand on the east road again, and grey moths circle over them in broad daylight.",
+    "The brambles behind them are moving, and there's no wind."
+  ],
+  "card.scout-dusk": [
+    "Moths hang over the east road, more than you can count.",
+    "They scatter to the west and the north. Tonight won't come from one side."
   ],
   "card.dusk-first": [
     "The inn bell rings. Out past the east gate, a few shapes wait at the edge of the trees.",
+    "Behind them something large shifts in the brambles. It's all thorn and dry wood. Fire should hurt it.",
     "They'll come once it's dark. Get to the inn and be ready."
   ],
-  "card.dusk": [
-    "The inn bell rings. More of them wait at the tree line tonight, and something big behind them.",
-    "It carries a light and moves slowly. They'll come once it's dark. Be ready."
+  "card.dusk-deep": [
+    "The inn bell rings. The ground past the gate shakes under slow, heavy steps.",
+    "A giant of dark rock walks behind the mites, with fire in its seams. Fire won't hurt that. Water might.",
+    "They'll come once it's dark. Be ready."
+  ],
+  "card.dusk-briar": [
+    "The inn bell rings. The tree line has crept closer, and it has antlers.",
+    "A great thing of thorns leads them. It shrugs off water and wind, but dry bramble burns.",
+    "They'll come once it's dark. Be ready."
+  ],
+  "card.dusk-dusk": [
+    "The inn bell rings. Shapes gather on every road into town.",
+    "The rock giant is back, and bigger. Soak it. Soak the moths too, or your walls mean nothing to them.",
+    "They'll come once it's dark. Be ready."
   ],
   "story.welcome": [
     "Oh, you came! I'm Maren, I run the inn. I'm the one who wrote to you. We'd half given up on anyone answering, to be honest.",
