@@ -206,10 +206,13 @@ async function boot(): Promise<void> {
   fit();
   await Promise.all([loadImages(), loadModels(), loadUiFonts()]);
   inkImages(assetData<InkRule>('ink.json'));
+  const title = new TitleScene();
+  setScene(title);
   if (DEV_TOOLS) { installDevHook(); installLab(); installDevMenus(); }
-  // a preview page opens in the snapshot its link or its build names (dev/snapshots.ts): a look that does not save
-  const opening = DEV_TOOLS ? openingWorld(location.hash) : null;
-  setScene(opening ? new PlayScene(opening, { keep: false }) : new TitleScene());
+  // a preview page opens in the snapshot its link or its build names (dev/snapshots.ts): a look that does not
+  // save. A link that opens the asset lab has already put the lab on screen, and keeps it
+  const opening = DEV_TOOLS && getScene() === title ? openingWorld(location.hash) : null;
+  if (opening) setScene(new PlayScene(opening, { keep: false }));
   canvas.focus();
   last = performance.now();
   requestAnimationFrame(frame);
