@@ -50,8 +50,29 @@ const ringWallFall = (worn: 0 | 1 | 2): Emitter[] => [
   { at: 'hit', n: 18, kind: 'star', shape: { box: [24, 2, 0] }, hJ: [4, 54], spread: 30, up: [10, 26], size: [3.2, 0.6], life: [0.4, 0.7], ramp: 'magic', glow: 1.8 },
 ];
 
+/**
+ * A raised barrier as a wall of magic fire (written running east): tall blue tongues of flame side by side along its
+ * line, paler ones inside them, glints rising off the top and blue light on the ground. `worn` is how far it has been
+ * broken down: the flames burn lower and thinner at each stage.
+ */
+const flameWall = (worn: 0 | 1 | 2): Emitter[] => {
+  const k = [1, 0.72, 0.46][worn] ?? 1;
+  return [
+    { at: 'hit', n: 1, follow: true, kind: 'light', r: [40, 40], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 2, a: 0.55, glow: 0.7, fade: 'none' },
+    { at: 'hit', rate: 70 * k, dur: HELD, kind: 'flame', shape: { box: [27, 2, 0] }, up: [16 * k, 30 * k], spread: 2, size: [15 * k, 3], sj: 0.25, life: [0.5, 0.8], ramp: 'magic', rampFrom: 2, rampTo: 1, glow: 1.6 },
+    { at: 'hit', rate: 46 * k, dur: HELD, kind: 'flame', shape: { box: [26, 1.2, 0] }, off: [0, 1, 1], up: [12 * k, 24 * k], size: [10 * k, 1.5], sj: 0.2, life: [0.35, 0.55], ramp: 'magic', rampFrom: 0, rampTo: 1, glow: 2.2 },
+    { at: 'hit', rate: 9 * k, dur: HELD, kind: 'star', shape: { box: [26, 2, 0] }, off: [0, 0, 16 * k], up: [26, 44], spread: 8, size: [2.6, 0.6], life: [0.5, 0.8], ramp: 'magic', glow: 2 },
+  ];
+};
+/** A wall of magic fire going out: a last flare along its line, and glints scattering. */
+const flameWallFall = (worn: 0 | 1 | 2): Emitter[] => [
+  { at: 'hit', n: 22 - worn * 6, kind: 'flame', shape: { box: [27, 2, 0] }, up: [20, 40], spread: 6, size: [12, 1], life: [0.3, 0.5], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.8 },
+  { at: 'hit', n: 16, kind: 'star', shape: { box: [26, 2, 0] }, hJ: [4, 30], spread: 30, up: [10, 26], size: [3, 0.6], life: [0.4, 0.7], ramp: 'magic', glow: 1.8 },
+];
+
 const BURST_ROWS = {
   /** A barrier's gate of rings going out, by how worn it was (`ringWallFall`). */
+  'flame-wall-fall-0': flameWallFall(0), 'flame-wall-fall-1': flameWallFall(1), 'flame-wall-fall-2': flameWallFall(2),
   'ring-wall-fall-0': ringWallFall(0), 'ring-wall-fall-1': ringWallFall(1), 'ring-wall-fall-2': ringWallFall(2),
   /** A grey puff at the staff when a cast fizzles. */
   'fizzle-puff': [
@@ -279,6 +300,7 @@ const BURST_ROWS = {
 
 const STEADY_ROWS = {
   /** A raised barrier's gate of rings, whole and at its two stages of wear (`ringWall`). */
+  'flame-wall-0': flameWall(0), 'flame-wall-1': flameWall(1), 'flame-wall-2': flameWall(2),
   'ring-wall-0': ringWall(0), 'ring-wall-1': ringWall(1), 'ring-wall-2': ringWall(2),
   /** The fire in the tower room's fireplace. */
   'hearth-fire': fire(1.2),
