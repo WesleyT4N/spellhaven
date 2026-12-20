@@ -33,7 +33,9 @@ const NUMBER_STEPS = 42;
 interface Struck { flash: number; t: number; rx: number; ry: number }
 interface Pop { text: string; x: number; y: number; t: number; tier: Tier; mine: boolean; side: number; weak: boolean; resisted?: boolean }
 /** How much smaller a resisted hit's number is, and how much bigger a weak one's. */
-const RESIST_SMALLER = 4, WEAK_BIGGER = 10;
+const RESIST_SMALLER = 2, WEAK_BIGGER = 10;
+/** How much higher a weak or a resisted hit's number starts, so that it and its mark stand clear of the health bar. */
+const MARKED_HIGHER = 14;
 
 export class HitFeelView {
   /** Flash and recoil by actor id. */
@@ -66,7 +68,7 @@ export class HitFeelView {
         if (tier >= 2) parts.burst('hit-ring', e.x, e.y);
         // a second number on the same actor in quick succession starts higher, so the two can both be read
         const crowd = this.pops.filter(p => p.t < 20 && Math.abs(p.x - e.x) < 16).length;
-        this.pops.push({ text: String(Math.round(e.amount)), x: e.x, y: e.y - 40 - crowd * 14, t: 0, tier, mine: e.actor === mage, weak: !!e.weak && !e.dot, resisted: !!e.resisted && !e.dot, side: e.dx || (this.pops.length % 2 ? 1 : -1) });
+        this.pops.push({ text: String(Math.round(e.amount)), x: e.x, y: e.y - 40 - crowd * 14 - ((e.weak || e.resisted) && !e.dot ? MARKED_HIGHER : 0), t: 0, tier, mine: e.actor === mage, weak: !!e.weak && !e.dot, resisted: !!e.resisted && !e.dot, side: e.dx || (this.pops.length % 2 ? 1 : -1) });
         if (e.actor !== mage && e.source !== mage) continue;
         // a light hit does not kick, but it still sets which way the pause shudders
         if (e.dx || e.dy) { if (tier > 0 || this.kickT >= KICK_STEPS) this.dir = { x: e.dx, y: e.dy }; }
@@ -184,7 +186,7 @@ export class HitFeelView {
       const q = at ? at(p.x + p.side * 10 * k, p.y - rise) : { x: p.x - cam.x + p.side * 10 * k, y: p.y - cam.y - rise };
       label(c, p.text, Math.round(q.x), Math.round(q.y), { size, align: 'center', outline: true, color: p.mine ? 'hp' : p.resisted ? 'resisted' : p.tier >= 2 || p.weak ? 'highlight' : 'cream' });
       // the mark over the number says why it is big or small: gold chevrons for the weak element, a shield for a resisted one
-      if (p.weak || p.resisted) iconCentred(c, p.weak ? 'mark_weak' : 'mark_resist', Math.round(q.x), Math.round(q.y) - size + 2, p.weak ? 2 : 1);
+      if (p.weak || p.resisted) iconCentred(c, p.weak ? 'mark_weak' : 'mark_resist', Math.round(q.x), Math.round(q.y) - size + (p.weak ? 2 : -4), 2);
     }
   }
 }

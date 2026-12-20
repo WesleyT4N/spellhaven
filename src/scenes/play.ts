@@ -14,7 +14,7 @@ import { dousable } from '../game/data/monsters';
 import { stateOf } from '../game/states';
 import { eventsOf, type GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
-import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
+import { bossActor, DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
 import { liveSteps } from '../game/hitFeel';
 import { skillPoints, unlocked } from '../game/progress';
 import { CARDS, omenCard } from '../game/data/story';
@@ -31,7 +31,7 @@ import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
 import { drawClock, drawClockText } from './day';
-import { defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, barrierHd, wardHd, wardsStanding } from './defenseView';
+import { BOSS_BAR_H, defenseFx, drawDefenseActor, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, barrierHd, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
 import { HitFeelView } from './hitFeelView';
@@ -640,7 +640,7 @@ export class PlayScene implements Scene {
       // the transition's circle covers the HUD, so its words show only inside the circle too
       const iris = this.irisNow();
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
-      drawNotesText(c, this.notes, this.camera(), at); drawRemarks(c, this.remarks, stateHere(this.world).actors, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
+      drawNotesText(c, this.notes, this.camera(), at); drawRemarks(c, this.remarks, stateHere(this.world).actors, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
       if (iris) c.restore();
     }
     if (this.showDebug) this.drawDebugText(c);

@@ -79,6 +79,7 @@ export function stepToasts(list: Toast[]): void {
   for (let i = list.length - 1; i >= 0; i--) { const t = list[i]; if (t && ++t.t >= TOAST_STEPS) list.splice(i, 1); }
 }
 
-export function drawToasts(c: Ctx, list: readonly Toast[]): void {
-  list.forEach((n, i) => label(c, n.text, view.w / 2, 70 + i * 16, { align: 'center', outline: true }));
+/** `lower`: start that many pixels further down (a boss's bar stands where the first lines would go). */
+export function drawToasts(c: Ctx, list: readonly Toast[], lower = 0): void {
+  list.forEach((n, i) => label(c, n.text, view.w / 2, 70 + lower + i * 16, { align: 'center', outline: true }));
 }

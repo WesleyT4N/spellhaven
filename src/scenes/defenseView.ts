@@ -168,6 +168,8 @@ function drawGates(c: Ctx, world: World, b: { x: number; y: number }): void {
 }
 const GATE_ORDER = ['west', 'north', 'south', 'east'];
 
+/** How far a boss's bar pushes down what is written under the night's panel (the toasts). */
+export const BOSS_BAR_H = 44;
 /** A boss's bar sits under the night's panel, a little wider. */
 const bossBox = (): { x: number; y: number; w: number; h: number } => { const b = hudBox(); return { x: b.x - 36, y: b.y + b.h + 3, w: b.w + 36, h: 40 }; };
 
