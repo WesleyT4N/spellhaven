@@ -73,38 +73,88 @@ const STAGE = 'stage';
 /** The stage a prop is in: 0 until a request changes it. The scene picks the prop's sprite by it. */
 export const propStage = (world: World, area: string, prop: string): number => world.areas[area]?.props[prop]?.[STAGE] ?? 0;
 
+type Leaf = Exclude<Goal, { kind: 'any' | 'all' }>;
+// Goals are rows of the tables and never change, and stepRequests asks for every open request's leaves on every
+// step, so each goal's list is made once and kept.
+const leavesOf = new WeakMap<Goal, readonly Leaf[]>();
+const tidesOf = new WeakMap<Goal, ReadonlyArray<{ g: Extract<Leaf, { kind: 'tide' }>; i: number }>>();
+
 /** The parts of a goal that count something, depth first. `counts` in a record lines up with this list. */
-export function leaves(goal: Goal): Array<Exclude<Goal, { kind: 'any' | 'all' }>> {
-  return goal.kind === 'any' || goal.kind === 'all' ? goal.of.flatMap(leaves) : [goal];
+export function leaves(goal: Goal): readonly Leaf[] {
+  let list = leavesOf.get(goal);
+  if (!list) { list = goal.kind === 'any' || goal.kind === 'all' ? goal.of.flatMap(leaves) : [goal]; leavesOf.set(goal, list); }
+  return list;
+}
+
+/** A goal's 'tide' leaves, each with its place in leaves(). */
+function tideLeaves(goal: Goal): ReadonlyArray<{ g: Extract<Leaf, { kind: 'tide' }>; i: number }> {
+  let list = tidesOf.get(goal);
+  if (!list) {
+    list = leaves(goal).flatMap((g, i) => g.kind === 'tide' ? [{ g, i }] : []);
+    tidesOf.set(goal, list);
+  }
+  return list;
 }
 
 /** How much of a leaf is wanted. */
 const need = (g: Goal): number => g.kind === 'tag' ? g.count ?? 1 : g.kind === 'items' || g.kind === 'defeat' ? g.count : g.kind === 'push' ? g.dist : 1;
 
 /** How many of these props of an area are Burning now. */
-const burning = (world: World, area: string, props: readonly string[]): number => props.filter(p => propStateOf(world, area, p) === 'burning').length;
-
-/** Walk a goal with its counts, giving each part { done, of }: 'all' adds its parts up, 'any' takes the part furthest along. */
-function measure(world: World, area: string, goal: Goal, counts: number[], at = { i: 0 }): { done: number; of: number } {
-  if (goal.kind === 'all' || goal.kind === 'any') {
-    const parts = goal.of.map(g => measure(world, area, g, counts, at));
-    if (goal.kind === 'all') return { done: parts.reduce((n, p) => n + p.done, 0), of: parts.reduce((n, p) => n + p.of, 0) };
-    return parts.reduce((best, p) => p.done / p.of > best.done / best.of ? p : best);
-  }
-  const i = at.i++;
-  if (goal.kind === 'quench') { const out = counts[i] ?? 0; return { done: out, of: Math.max(1, out + burning(world, area, goal.props)) }; }
-  if (goal.kind === 'stage') return { done: Number(propStage(world, area, goal.prop) === goal.stage), of: 1 };
-  if (goal.kind === 'tide') return { done: Math.min(1, counts[i] ?? 0), of: 1 };
-  const of = need(goal);
-  const have = goal.kind === 'items' ? countItem(world.bag, goal.item) : goal.kind === 'deed' ? Number(world.requests.deeds.includes(goal.deed)) : counts[i] ?? 0;
-  return { done: Math.min(of, Math.floor(have)), of };
+function burning(world: World, area: string, props: readonly string[]): number {
+  let n = 0;
+  for (let k = 0; k < props.length; k++) { const p = props[k]; if (p !== undefined && propStateOf(world, area, p) === 'burning') n++; }
+  return n;
 }
 
-/** Is a goal met without handing anything over? Items never count here: they are given by talking (see requestTalk). */
-function met(world: World, area: string, goal: Goal, counts: number[], at = { i: 0 }): boolean {
-  if (goal.kind === 'all') return goal.of.map(g => met(world, area, g, counts, at)).every(Boolean);
-  if (goal.kind === 'any') return goal.of.map(g => met(world, area, g, counts, at)).some(Boolean);
-  const i = at.i++;
+/** Where a walk over a goal has got to: the progress of the part just walked, and `i`, the next leaf's place in the counts. */
+interface Tally { done: number; of: number; i: number }
+
+/**
+ * Walk a goal with its counts, leaving its progress in `t`: 'all' adds its parts up, 'any' takes the part furthest
+ * along (the first of equals). It writes into `t` and makes nothing, because stepRequests asks this of every open
+ * request in his area twice a step.
+ */
+function tally(world: World, area: string, goal: Goal, counts: number[], t: Tally): void {
+  if (goal.kind === 'all' || goal.kind === 'any') {
+    if (goal.kind === 'any' && !goal.of.length) throw new Error("a request goal of kind 'any' has no parts");
+    let done = 0, of = 0;
+    for (let k = 0; k < goal.of.length; k++) {
+      const g = goal.of[k];
+      if (!g) continue;
+      tally(world, area, g, counts, t);
+      if (goal.kind === 'all') { done += t.done; of += t.of; }
+      else if (k === 0 || t.done / t.of > done / of) { done = t.done; of = t.of; }
+    }
+    t.done = done; t.of = of;
+    return;
+  }
+  const i = t.i++;
+  if (goal.kind === 'quench') { const out = counts[i] ?? 0; t.done = out; t.of = Math.max(1, out + burning(world, area, goal.props)); return; }
+  if (goal.kind === 'stage') { t.done = Number(propStage(world, area, goal.prop) === goal.stage); t.of = 1; return; }
+  if (goal.kind === 'tide') { t.done = Math.min(1, counts[i] ?? 0); t.of = 1; return; }
+  const of = need(goal);
+  const have = goal.kind === 'items' ? countItem(world.bag, goal.item) : goal.kind === 'deed' ? Number(world.requests.deeds.includes(goal.deed)) : counts[i] ?? 0;
+  t.done = Math.min(of, Math.floor(have)); t.of = of;
+}
+
+/** A goal's progress as { done, of }. */
+function measure(world: World, area: string, goal: Goal, counts: number[]): { done: number; of: number } {
+  const t: Tally = { done: 0, of: 0, i: 0 };
+  tally(world, area, goal, counts, t);
+  return { done: t.done, of: t.of };
+}
+
+/**
+ * Is a goal met without handing anything over? Items never count here: they are given by talking (see requestTalk).
+ * Every part is walked even once the answer is known, so `t.i` stays in step with the counts.
+ */
+function metAt(world: World, area: string, goal: Goal, counts: number[], t: Tally): boolean {
+  if (goal.kind === 'all' || goal.kind === 'any') {
+    let yes = 0;
+    for (let k = 0; k < goal.of.length; k++) { const g = goal.of[k]; if (g && metAt(world, area, g, counts, t)) yes++; }
+    return goal.kind === 'all' ? yes === goal.of.length : yes > 0;
+  }
+  const i = t.i++;
   if (goal.kind === 'items') return false;
   if (goal.kind === 'quench') return (counts[i] ?? 0) > 0 && burning(world, area, goal.props) === 0;
   if (goal.kind === 'stage') return propStage(world, area, goal.prop) === goal.stage;
@@ -112,6 +162,7 @@ function met(world: World, area: string, goal: Goal, counts: number[], at = { i:
   if (goal.kind === 'tide') return (counts[i] ?? 0) > 0;
   return (counts[i] ?? 0) >= need(goal);
 }
+const met = (world: World, area: string, goal: Goal, counts: number[]): boolean => metAt(world, area, goal, counts, { done: 0, of: 0, i: 0 });
 
 /** The items a request can be settled with, if it has such a way: an items goal at the top or under 'any'. */
 export function handIn(goal: Goal): { item: string; count: number } | null {
@@ -306,7 +357,8 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
   const rs = world.requests, today = world.time.day, mage = world.mage.id;
   if (rs.day !== today) newDay(world, events);
   // read only what was reported before this line: paying out adds to the same list
-  const seen = events.slice();
+  const seen = events.length;
+  const t: Tally = { done: 0, of: 0, i: 0 };
   if (intent.take) {
     const row = requestRow(intent.take), st = rs.byId[intent.take];
     if (row && st?.status === 'open') take(world, events, row, st);
@@ -324,12 +376,18 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
     // the sea keeps its own hours: a prop it covers spoils the job, and the tide turning with it dry does it, wherever he is
     if (stepTideGoals(world, events, row, st)) continue;
     if (world.mage.area !== row.area) continue;
-    const before = measure(world, row.area, row.goal, st.counts).done;
+    t.i = 0; tally(world, row.area, row.goal, st.counts, t);
+    const before = t.done;
     let spoiled = false;
-    leaves(row.goal).forEach((g, i) => {
+    const parts = leaves(row.goal);
+    for (let i = 0; i < parts.length; i++) {
+      const g = parts[i];
+      if (!g) continue;
       const had = st.counts[i] ?? 0;
       let count = had;
-      for (const e of seen) {
+      for (let k = 0; k < seen; k++) {
+        const e = events[k];
+        if (!e) continue;
         if (e.type === 'effect-landed' && e.source === mage) {
           if (row.spoil?.tag && row.spoil.target && e.effect.tag === row.spoil.tag && sameTarget(row.spoil.target, e.target)) spoiled = true;
           if (g.kind === 'tag' && e.effect.tag === g.tag && sameTarget(g.target, e.target)) count++;
@@ -339,13 +397,14 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
       }
       st.counts[i] = count;
       if (g.kind === 'tag' && g.stage !== undefined && g.target.kind === 'prop' && had < need(g) && count >= need(g)) setStages(world, row, [{ prop: g.target.id, stage: g.stage }]);
-    });
+    }
     if (spoiled) { fail(world, events, row, st, 'spoiled'); continue; }
-    if (met(world, row.area, row.goal, st.counts)) { finish(world, events, row, st); continue; }
-    const now = measure(world, row.area, row.goal, st.counts);
-    if (now.done > before) {
+    t.i = 0;
+    if (metAt(world, row.area, row.goal, st.counts, t)) { finish(world, events, row, st); continue; }
+    t.i = 0; tally(world, row.area, row.goal, st.counts, t);
+    if (t.done > before) {
       take(world, events, row, st);
-      events.push({ type: 'request-progress', request: row.id, done: now.done, of: now.of, x: world.mage.x, y: world.mage.y });
+      events.push({ type: 'request-progress', request: row.id, done: t.done, of: t.of, x: world.mage.x, y: world.mage.y });
     }
   }
 }
@@ -356,11 +415,10 @@ export function stepRequests(world: World, intent: Intent, events: GameEvent[]):
  * true when the request has ended.
  */
 function stepTideGoals(world: World, events: GameEvent[], row: RequestRow, st: RequestState): boolean {
-  const tides = leaves(row.goal).map((g, i) => ({ g, i })).filter(l => l.g.kind === 'tide');
+  const tides = tideLeaves(row.goal);
   if (!tides.length) return false;
   const turned = tideTurns(world);
   for (const { g, i } of tides) {
-    if (g.kind !== 'tide') continue;
     const p = areaOf(row.area).props.find(o => o.id === g.prop);
     if (p && underTide(world, row.area, p.x, p.y)) { fail(world, events, row, st, 'spoiled'); return true; }
     if (turned) st.counts[i] = 1;

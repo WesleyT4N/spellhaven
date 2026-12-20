@@ -22,12 +22,12 @@ import { ITEMS, itemRow } from '../src/game/data/items';
 import { recipeRow, RECIPES } from '../src/game/data/recipes';
 import { repairRow } from '../src/game/data/repairs';
 import { BENCH_USE, BREWING, canBrew } from '../src/game/alchemy';
-import { QUICK_SLOTS, USE_WALK } from '../src/game/consume';
+import { QUICK_SLOTS } from '../src/game/consume';
 import { STORE_USE, storeOpen } from '../src/game/store';
 import { gameMinutes } from '../src/game/clock';
 import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
-import { ALL_REQUESTS, requestRow } from '../src/game/data/requests';
+import { ALL_REQUESTS, requestRow, type Goal } from '../src/game/data/requests';
 import { RUNES } from '../src/game/data/runes';
 import { SKILLS, TWIN_RUNES } from '../src/game/data/skills';
 import { skillRow } from '../src/game/skills';
@@ -42,7 +42,7 @@ import { canPlot, MAX_PLOTS, plotKey } from '../src/game/garden';
 import { treeRow } from '../src/game/data/trees';
 import { cutsIn, felled, standsOn } from '../src/game/timber';
 import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
-import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
+import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, USE_WALK, WALK_SPEED } from '../src/game/mage';
 import { MAGE_HP, MAGE_MANA } from '../src/game/mage';
 import { isBoss, monsterRow, MONSTERS, RESIST_DAMAGE, WEAK_DAMAGE } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
@@ -72,7 +72,7 @@ import { keysOf } from '../src/guards';
 import { HIGH_LEVEL, holdsWater, lowestAt, tideFalling, tideLevel } from '../src/game/tide';
 import { BANKED } from '../src/game/actors';
 import { beach, CREEK_NECK } from '../src/game/areas/beach';
-import { LONGEST, pushShare, STATE_IDS, STATE_STEPS, stateOf, stepStates, type StateId } from '../src/game/states';
+import { LONGEST, propStateOf, pushShare, STATE_IDS, STATE_STEPS, stateOf, stepStates, type StateId } from '../src/game/states';
 
 /** `PROPS_PART=2/4` checks only every fourth property, from the third on: tests/run.ts splits this file over the cores that way. */
 const partMatch = /^(\d+)\/(\d+)$/.exec(process.env.PROPS_PART ?? '');
@@ -1198,6 +1198,24 @@ const requestOp = fc.oneof(
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('kill' as const), who: fc.nat(VILLAGERS.length - 1) }) },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('play' as const), part: stretch }) },
 );
+/**
+ * A goal's progress read the plain way, each part making its own answer: 'all' adds its parts up and 'any' takes the
+ * part furthest along. The rules keep one tally and make nothing (they ask every step), and must agree with this.
+ */
+function plainProgress(w: World, area: string, goal: Goal, counts: readonly number[], at = { i: 0 }): { done: number; of: number } {
+  if (goal.kind === 'all' || goal.kind === 'any') {
+    const parts = goal.of.map(g => plainProgress(w, area, g, counts, at));
+    if (goal.kind === 'all') return { done: parts.reduce((n, p) => n + p.done, 0), of: parts.reduce((n, p) => n + p.of, 0) };
+    return parts.reduce((best, p) => p.done / p.of > best.done / best.of ? p : best);
+  }
+  const n = counts[at.i++] ?? 0;
+  if (goal.kind === 'quench') return { done: n, of: Math.max(1, n + goal.props.filter(p => propStateOf(w, area, p) === 'burning').length) };
+  if (goal.kind === 'stage') return { done: Number(propStage(w, area, goal.prop) === goal.stage), of: 1 };
+  if (goal.kind === 'tide') return { done: Math.min(1, n), of: 1 };
+  const of = goal.kind === 'tag' ? goal.count ?? 1 : goal.kind === 'items' || goal.kind === 'defeat' ? goal.count : goal.kind === 'push' ? goal.dist : 1;
+  const have = goal.kind === 'items' ? countItem(w.bag, goal.item) : goal.kind === 'deed' ? Number(w.requests.deeds.includes(goal.deed)) : n;
+  return { done: Math.min(of, Math.floor(have)), of };
+}
 function runeIndexOf(): fc.Arbitrary<number> { return fc.integer({ min: 0, max: RUNES.length - 1 }); }
 
 check('requests keep their books: each ends once and stays ended, pays exactly its reward once, and the map follows',
@@ -1237,6 +1255,7 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
         assert.ok(st.counts.every(n => Number.isFinite(n) && n >= 0));
         const p = requestProgress(w, row.id);
         assert.ok(p.of > 0 && p.done >= 0 && p.done <= p.of);
+        assert.deepEqual(p, plainProgress(w, row.area, row.goal, st.counts), `${row.id}: its progress is the plain reading of its goal`);
         if (st.status === 'done') assert.ok(st.taken && st.ended >= st.opened);
         if (st.status === 'open') assert.ok(w.time.day >= st.opened && w.time.day <= st.opened + row.openDays - 1 || w.requests.day !== w.time.day, `${row.id} is open only on its days`);
         // what a request puts on the map is there exactly while the request is open
