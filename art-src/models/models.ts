@@ -560,7 +560,7 @@ function monolith(k: Kit, cx: number, cy: number, h: number, w: number, d: numbe
   put(k, MONO, [tl, tr, bl, br], [[15, 10], [29, 10], [15, 10 + rows], [30, 10 + rows]]);
   put(k, MONO, [tr, Tr, br, Br], [[29, 12], [34, 12], [30, 12 + rows], [35, 12 + rows]], 0.95);
   put(k, MONO, [Tl, tl, Bl, bl], [[34, 12], [29, 12], [35, 12 + rows], [30, 12 + rows]], 0.8);
-  put(k, MONO, [Tr, Tl, Br, Bl], [[34, 12], [29, 12], [35, 12 + rows], [30, 12 + rows]], 0.6);
+  put(k, MONO, [Tr, Tl, Br, Bl], [[15, 10], [29, 10], [15, 10 + rows], [30, 10 + rows]], 0.85);
   put(k, MONO, [tip, tip, tl, tr], [[23.5, 5], [23.5, 5], [15, 10], [29, 10]]);
   put(k, MONO, [tip, tip, tr, Tr], [[23.5, 5], [23.5, 5], [29, 12], [34, 12]], 0.9);
   put(k, MONO, [tip, tip, Tl, tl], [[23.5, 5], [23.5, 5], [34, 12], [29, 12]], 0.8);
@@ -578,7 +578,7 @@ function brick(k: Kit, cx: number, cy: number, z: number, w: number, h: number, 
   put(k, BRICK, [[a, g, z + h], [b, g, z + h], [a, f, z + h], [b, f, z + h]], plain, 1.08);
   put(k, BRICK, [[b, f, z + h], [b, g, z + h], [b, f, z], [b, g, z]], plain, 0.8);
   put(k, BRICK, [[a, g, z + h], [a, f, z + h], [a, g, z], [a, f, z]], plain, 0.7);
-  put(k, BRICK, [[b, g, z + h], [a, g, z + h], [b, g, z], [a, g, z]], dark, 0.6);
+  put(k, BRICK, [[b, g, z + h], [a, g, z + h], [b, g, z], [a, g, z]], [[8, 5], [41, 5], [8, 22], [41, 22]], 0.9);
   put(k, BRICK, [[a, f, z], [b, f, z], [a, g, z], [b, g, z]], dark, 0.5);
 }
 function blockWall(): Model {
