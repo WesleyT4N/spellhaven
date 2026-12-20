@@ -16,7 +16,8 @@ import { hintFor, walkHint, RUNE_ACTIONS, slotKeyFree } from './settings';
 import { BAR, BAR_Y, hotbarSlot, QUICK, QUICK_Y, quickSlot, RUNE_Y, runeSlot } from './layout';
 import { liftablePiece } from '../game/furniture';
 import { castHeld, clearShown, FLICKS, flickCast, isPushed, mainButtonUse, touchButtonAt, touchButtons, USE_NAME, type TouchButton } from './touch';
-import { bar, icon, iconCentred, kit, kitColor, label, panel, uiFont } from './ui';
+import { bar, icon, iconCentred, kit, kitColor, label, panel, uiFont, xpBar } from './ui';
+import { roughMinutes } from '../game/calendar';
 import { must } from '../must';
 
 /** What the action button says for the item in hand. */
@@ -24,8 +25,11 @@ const ACTION_NAME = { cast: 'Cast', place: 'Place', eat: 'Eat', drink: 'Drink' }
 
 // Where the bars sit is layout.ts's to say; these are short names for drawing at those places.
 const barX = (i: number): number => hotbarSlot(i).x, slotX = (i: number): number => runeSlot(i).x, quickBox = quickSlot, SLOT_Y = RUNE_Y;
-/** "2:10" for 130 game minutes. */
-const hoursText = (minutes: number): string => `${Math.floor(minutes / 60)}:${String(Math.ceil(minutes) % 60).padStart(2, '0')}`;
+/** "2:10" for 130 game minutes, and for 121: time left is shown in ten-minute steps, rounded up, as the clock is. */
+function hoursText(minutes: number): string {
+  const m = roughMinutes(minutes);
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
 
 /** The top of the gold box, under the health, mana and XP box (the quick slots line up with it, layout.ts). */
 const PURSE_Y = QUICK_Y;
@@ -116,7 +120,7 @@ export function drawHud(c: Ctx, world: World): void {
   panel(c, 'panel_parchment', { x: 8, y: 8, w: 126, h: 55 });
   bar(c, 'icon_heart', 'hp', 17, 16, m.hp / m.maxHp);
   bar(c, 'icon_mana_drop', 'mana', 17, 29, m.mana / m.maxMana);
-  bar(c, null, 'xp', 17, XP_Y, levelFill(world.progress.xp));
+  xpBar(c, 17, XP_Y + 2, levelFill(world.progress.xp));
   drawPurse(c, world); // H: gold, quick slots, brew timer
 
   // the rune bar, bottom middle: one slot per rune key, ringed while it is in the combination; a rune not yet
