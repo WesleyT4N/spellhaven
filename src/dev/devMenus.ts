@@ -19,17 +19,52 @@ import type { UiInput } from '../scenes/controls';
 import { devSeam } from '../scenes/devSeam';
 import { closeHint, dim, drawButtons, drawButtonText, menuInput, tappedOutside } from '../scenes/menu';
 import type { Overlay } from '../scenes/overlays/overlay';
-import type { PlayScene } from '../scenes/play';
+import { PlayScene } from '../scenes/play';
 import { loadGame } from '../scenes/saving';
 import { iconCentred, label, panel, type Rect } from '../scenes/ui';
 import { dev } from './hook';
 import { jumpWorld, makeJumps, type Jump } from './jumps';
+import { makeSnapshots, snapshotInLink, snapshotWorld, type Snapshot } from './snapshots';
+import { setScene } from '../scenes/scene';
 import { must } from '../must';
 
 // The build packs the jump points in (vite.config.ts plays the week while building); the dev server does not,
 // and the page plays the week itself the first time the menu opens.
 declare const __JUMPS__: Jump[] | null | undefined;
 let jumps: Jump[] | null = typeof __JUMPS__ === 'undefined' ? null : __JUMPS__;
+// The snapshots (snapshots.ts) are packed in the same way, and so is the one a preview build opens in
+// (`PREVIEW_SNAPSHOT=raid-eve npm run build`); the dev server makes them with the jump points.
+declare const __SNAPSHOTS__: Snapshot[] | null | undefined;
+declare const __OPEN_IN__: string | null | undefined;
+let snapshots: Snapshot[] | null = typeof __SNAPSHOTS__ === 'undefined' ? null : __SNAPSHOTS__;
+
+/** One button of the Jump to menu: a snapshot or a point of the week. */
+interface Entry { label: string; night: boolean; world: () => World }
+let entries: Entry[] | null = null;
+/** The menu's buttons, snapshots first. Null until the points are made (the dev server makes them on first use). */
+function made(make: boolean): Entry[] | null {
+  if (entries) return entries;
+  if (!jumps || !snapshots) {
+    if (!make) return null;
+    jumps = jumps ?? makeJumps();
+    snapshots = snapshots ?? makeSnapshots(jumps);
+  }
+  const js = jumps, ss = snapshots;
+  entries = [...ss.map(s => ({ label: s.label, night: false, world: () => snapshotWorld(s) })), ...js.map(j => ({ label: j.label, night: j.night === true, world: () => jumpWorld(j) }))];
+  return entries;
+}
+
+/**
+ * The World the page opens in instead of the title screen: the snapshot its link names (`#snapshot=raid-eve`),
+ * or else the one its build was made for. Null for neither, or for a name that is not a snapshot.
+ */
+export function openingWorld(hash: string): World | null {
+  const id = snapshotInLink(hash) ?? (typeof __OPEN_IN__ === 'undefined' ? null : __OPEN_IN__);
+  if (id === null) return null;
+  made(true);
+  const shot = snapshots?.find(s => s.id === id);
+  return shot ? snapshotWorld(shot) : null;
+}
 
 const COL_W = 196, ROW_H = 30, PAD = 16, HEAD = 46, FOOT = 22;
 
@@ -70,26 +105,29 @@ class Grid {
 
 /** The title screen's menu of jump points. */
 export class JumpOverlay implements Overlay {
-  private grid = new Grid(() => jumps?.length ?? 0);
+  private grid = new Grid(() => made(false)?.length ?? 0);
   /** Steps this menu has been open: the week is played on the third, once "playing the week" is on screen. */
   private waited = 0;
   /** A saved game exists: jumping in will take its place the first time the game saves. */
   private saved = loadGame() !== null;
-  constructor(private go: (world: World) => void) {}
+  /** `replaces`: the game jumped into saves, so it takes a saved game's place (the title screen's way in). */
+  constructor(private go: (world: World) => void, private replaces = true) {}
 
   update(ui: UiInput): 'close' | void {
     if (ui.cancel || tappedOutside(ui, this.grid.box())) return 'close';
-    if (!jumps) { if (++this.waited >= 3) jumps = makeJumps(); return; }
+    const list = made(false);
+    if (!list) { if (++this.waited >= 3) made(true); return; }
     const chosen = this.grid.input(ui);
     if (chosen === null) return;
-    this.go(jumpWorld(must(jumps[chosen], 'the chosen jump')));
+    this.go(must(list[chosen], 'the chosen jump').world());
     return 'close';
   }
-  private marked(): boolean[] { return (jumps ?? []).map(j => j.night === true); }
+  private marked(): boolean[] { return (made(false) ?? []).map(j => j.night); }
   draw(c: Ctx): void { this.grid.draw(c, this.marked()); }
   drawText(c: Ctx): void {
-    const foot = !jumps ? 'The test player is playing the week...' : this.saved ? `Takes the place of the saved game. ${closeHint()}` : closeHint();
-    this.grid.drawText(c, 'Jump to', (jumps ?? []).map(j => j.label), foot, this.marked());
+    const list = made(false);
+    const foot = !list ? 'The test player is playing the week...' : this.saved && this.replaces ? `Takes the place of the saved game. ${closeHint()}` : closeHint();
+    this.grid.drawText(c, 'Jump to', (list ?? []).map(j => j.label), foot, this.marked());
   }
 }
 
@@ -103,7 +141,7 @@ const unlock = (w: World, flag: string): void => { if (!w.progress.unlocks.inclu
 
 /** What a cheat may ask of the play scene. */
 type CheatScene = Pick<PlayScene, 'sleepSoon'>;
-interface Cheat { label: (w: World) => string; run: (w: World, scene: CheatScene) => void | 'play' }
+interface Cheat { label: (w: World) => string; run: (w: World, scene: CheatScene) => void | 'play' | 'jump' }
 
 function goTo(w: World, area: string): void {
   const a = areaOf(area);
@@ -113,6 +151,8 @@ function goTo(w: World, area: string): void {
 
 /** The cheats, in the menu's order. One that returns 'play' shuts the menus so the game goes on at once. */
 export const CHEATS: Cheat[] = [
+  // the Jump to menu, from inside a game: a snapshot or a point of the week takes this game's place on screen
+  { label: () => 'Jump to...', run: () => 'jump' },
   { label: () => 'Gold +100', run: w => { w.progress.gold += 100; } },
   { label: () => '5 of every item', run: w => { for (const row of ITEMS) if (row.id !== STAFF) addItem(w.bag, row.id, 5); } },
   { label: () => 'Unlock runes, bench, defenses', run: w => { for (const r of RUNES) if (r.unlock) unlock(w, r.unlock); unlock(w, BREWING); unlock(w, DEFENSES_UNLOCK); } },
@@ -150,7 +190,10 @@ export class CheatsOverlay implements Overlay {
     const chosen = this.grid.input(ui);
     if (chosen === null) return;
     // shutting every menu takes this one with it, so there is nothing left to close
-    if (must(CHEATS[chosen], 'the chosen cheat').run(this.scene.world, this.scene) === 'play') this.scene.overlays.clear();
+    const did = must(CHEATS[chosen], 'the chosen cheat').run(this.scene.world, this.scene);
+    if (did === 'play') this.scene.overlays.clear();
+    // a game jumped into from here is a look, not the player's game: it does not save
+    if (did === 'jump') this.scene.overlays.push(new JumpOverlay(world => setScene(new PlayScene(world, { keep: false })), false));
   }
   draw(c: Ctx): void { this.grid.draw(c); }
   drawText(c: Ctx): void { this.grid.drawText(c, 'Cheats', CHEATS.map(x => x.label(this.scene.world)), closeHint()); }
