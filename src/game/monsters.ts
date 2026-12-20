@@ -19,7 +19,7 @@ import { alive, dirToward, isPillar, mend, newActor, setState, type Actor, type 
 import { moveActor, roomNear } from './area';
 import { AREAS } from './areas';
 import { STEP_HZ } from './clock';
-import { attackOf, monsterRow, MONSTERS, type MonsterRow } from './data/monsters';
+import { attackOf, monsterRow, MONSTERS, type MonsterRow, type Move } from './data/monsters';
 import { marchOn } from './defense/field';
 import { feetDist, isDefenseActor } from './defense/state';
 import { landEffect } from './effects';
@@ -288,9 +288,13 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
 /** How many of the monsters a caller has called are still alive (their ids begin with its own). */
 const calledAlive = (world: World, a: Actor): number => actorsHere(world).filter(o => o.kind === 'monster' && alive(o) && o.id.startsWith(`${a.id}:c`)).length;
 
+/** May a caller call again: not while enough of the called are still alive, and not once it has called all it has in it. */
+const mayCall = (world: World, a: Actor, b: Brain, calls: NonNullable<Move['calls']>): boolean =>
+  calledAlive(world, a) + calls.count <= calls.most && (b.called ?? 0) + calls.count <= calls.total;
+
 /**
  * A boss picks its next move: the next in its row's `order`, passing over a call while enough of the called are
- * still alive. Called whenever it is free to attack and has none picked.
+ * still alive or once it has called its fill. Called whenever it is free to attack and has none picked.
  */
 function pickMove(world: World, a: Actor, b: Brain, row: MonsterRow): void {
   const boss = row.boss;
@@ -299,7 +303,7 @@ function pickMove(world: World, a: Actor, b: Brain, row: MonsterRow): void {
   for (let k = 0; k < boss.order.length; k++) {
     const i = boss.order[(made + k) % boss.order.length], m = i === undefined ? undefined : boss.moves[i];
     if (i === undefined || !m) continue;
-    if (m.calls && calledAlive(world, a) + m.calls.count > m.calls.most) continue;
+    if (m.calls && !mayCall(world, a, b, m.calls)) continue;
     b.move = i;
     return;
   }
@@ -361,7 +365,7 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, base: Mons
     // from afar, and otherwise turns back to its road for a while (so the mage cannot lead it round the town all night)
     if (base.boss && target.kind !== 'obstacle' && d > row.range && (b.chase = (b.chase ?? 0) + 1) > MONSTER.chase) {
       b.chase = 0; b.made = (b.made ?? 0) + 1; delete b.move;
-      const far = base.boss.moves.findIndex(m => m.range >= d && !(m.calls && calledAlive(world, a) + m.calls.count > m.calls.most));
+      const far = base.boss.moves.findIndex(m => m.range >= d && !(m.calls && !mayCall(world, a, b, m.calls)));
       if (far >= 0) b.move = far;
       else { b.target = null; delete b.reach; if (b.march) b.blind = MONSTER.blind; setState(a, 'idle'); }
       return;

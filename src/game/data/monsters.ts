@@ -21,8 +21,8 @@ export interface Move {
   tag: Tag;
   range: number; radius: number;
   windup: number; strike: number; recover: number;
-  /** A caller's move: which monster it calls to its side, how many at a time, and the most of them alive at once. */
-  calls?: { monster: string; count: number; most: number };
+  /** A caller's move: which monster it calls to its side, how many at a time, the most of them alive at once, and how many in all. */
+  calls?: { monster: string; count: number; most: number; total: number };
 }
 
 export interface MonsterRow {
@@ -84,7 +84,7 @@ export interface MonsterRow {
   boss?: { moves: Move[]; order: number[]; feet: Feet; body: Feet };
   /**
    * The element it is weak to: effects with this tag deal WEAK_DAMAGE times their damage (decided by Wes, 2026-12-15),
-   * and one that does no damage of its own (a water or an earth spell) still bites it for WEAK_BITE before that.
+   * and a spell that does less than its `bite` of its own (the water, earth and wind spells) still bites it for that much before that.
    */
   weak: Tag;
   /**
@@ -104,10 +104,13 @@ export interface MonsterRow {
 /** How much more an effect of a monster's weak element hurts it, and how much less one of an element it resists. */
 export const WEAK_DAMAGE = 2, RESIST_DAMAGE = 0.5;
 /**
- * The damage an effect of a monster's weak element counts as when it carries none of its own, before WEAK_DAMAGE:
- * a splash of water does nothing to an imp, but it hurts a Dusk Moth. A placeholder.
+ * The least damage one of the mage's water, earth or wind spells counts as on a monster weak to its element, before
+ * WEAK_DAMAGE (the spells carry it as their `bite`): a splash of water does nothing to an imp, but it hurts a Dusk
+ * Moth, and a puff of wind that barely scratches an imp bowls a Capling over. A placeholder.
  */
 export const WEAK_BITE = 8;
+/** The same for the doubled water, earth and wind spells (Downpour, Overgrowth, Gale), which cost twice the mana and more. A placeholder. */
+export const GREAT_BITE = 20;
 
 export const MONSTERS: MonsterRow[] = [
   { id: 'bramble-imp', name: 'Bramble Imp', sprite: 'monsters/bramble-imp.png', hp: 24, speed: 110, behavior: 'chaser', damage: 6, tag: 'force', weak: 'fire', resists: ['earth'], burns: true, spreads: true,
@@ -131,22 +134,22 @@ export const MONSTERS: MonsterRow[] = [
   // the inn's door three times as fast; the Balm Toad hurts nobody but keeps mending the monsters round it
   { id: 'dusk-moth', name: 'Dusk Moth', sprite: 'monsters/dusk-moth.png', hp: 16, speed: 92, behavior: 'chaser', damage: 5, tag: 'force', weak: 'water', resists: ['wind'], flies: true, burns: true,
     notice: 150, range: 40, radius: 20, windup: 24, strike: 10, recover: 44, poise: 0, shove: 1.4, drops: [{ item: 'herb', chance: 0.4 }] },
-  { id: 'bark-ram', name: 'Bark Ram', sprite: 'monsters/bark-ram.png', hp: 56, speed: 48, behavior: 'chaser', damage: 12, tag: 'force', weak: 'fire', resists: ['wind', 'earth'], burns: true, siege: 3,
+  { id: 'bark-ram', name: 'Bark Ram', sprite: 'monsters/bark-ram.png', hp: 56, speed: 48, behavior: 'chaser', damage: 12, tag: 'force', weak: 'fire', resists: ['wind', 'earth'], burns: true, siege: 2,
     notice: 130, range: 46, radius: 24, windup: 40, strike: 12, recover: 70, poise: 2, shove: 0.5, drops: [{ item: 'wood', chance: 0.8 }, { item: 'thorn', chance: 0.3 }] },
   { id: 'balm-toad', name: 'Balm Toad', sprite: 'monsters/balm-toad.png', hp: 30, speed: 44, behavior: 'mender', damage: 0, tag: 'heal', weak: 'earth', resists: ['water'], mends: 10,
     notice: 150, range: 110, radius: 90, windup: 44, strike: 14, recover: 90, poise: 1, shove: 0.9, drops: [{ item: 'herb', chance: 0.8 }, { item: 'shroom', chance: 0.3 }] },
   // the bosses. The Briar Mother slams the ground with both arms and howls two Bramble Imps to her side; the Slag
-  // Golem hurls boulders from far off and stomps whatever is near, and breaks walls and the door twice as fast
-  { id: 'briar-mother', name: 'Briar Mother', sprite: 'monsters/briar-mother.png', hp: 420, speed: 34, behavior: 'brute', damage: 18, tag: 'force', weak: 'fire', resists: ['earth', 'water', 'wind'], burns: true,
+  // Golem hurls boulders from far off (at the door too, once it is in range) and stomps whatever is near
+  { id: 'briar-mother', name: 'Briar Mother', sprite: 'monsters/briar-mother.png', hp: 340, speed: 34, behavior: 'brute', damage: 18, tag: 'force', weak: 'fire', resists: ['earth', 'water', 'wind'], burns: true,
     notice: 190, range: 40, radius: 46, windup: 54, strike: 16, recover: 64, poise: 2, shove: 0.15, drops: [{ item: 'thorn', chance: 1, count: 4 }, { item: 'herb', chance: 1, count: 3 }, { item: 'wood', chance: 1, count: 2 }],
-    boss: { feet: { halfW: 12, halfD: 5 }, body: { halfW: 30, halfD: 20 }, order: [0, 1, 0, 0],
+    boss: { feet: { halfW: 9, halfD: 4 }, body: { halfW: 30, halfD: 20 }, order: [0, 1, 0, 0],
       moves: [
         { move: 'slam', behavior: 'brute', damage: 18, tag: 'force', range: 40, radius: 46, windup: 54, strike: 16, recover: 64 },
-        { move: 'call', behavior: 'caller', damage: 0, tag: 'force', range: 170, radius: 0, windup: 60, strike: 20, recover: 70, calls: { monster: 'bramble-imp', count: 2, most: 4 } },
+        { move: 'call', behavior: 'caller', damage: 0, tag: 'force', range: 170, radius: 0, windup: 60, strike: 20, recover: 70, calls: { monster: 'bramble-imp', count: 2, most: 4, total: 4 } },
       ] } },
-  { id: 'slag-golem', name: 'Slag Golem', sprite: 'monsters/slag-golem.png', hp: 520, speed: 30, behavior: 'brute', damage: 22, tag: 'earth', weak: 'water', resists: ['fire', 'earth'], siege: 2,
+  { id: 'slag-golem', name: 'Slag Golem', sprite: 'monsters/slag-golem.png', hp: 440, speed: 30, behavior: 'brute', damage: 22, tag: 'earth', weak: 'water', resists: ['fire', 'earth'],
     notice: 200, range: 40, radius: 50, windup: 58, strike: 16, recover: 70, poise: 2, shove: 0.1, drops: [{ item: 'ore', chance: 1, count: 3 }, { item: 'stone', chance: 1, count: 4 }, { item: 'crystal', chance: 1, count: 1 }],
-    boss: { feet: { halfW: 12, halfD: 5 }, body: { halfW: 28, halfD: 20 }, order: [1, 0, 1, 1, 0],
+    boss: { feet: { halfW: 9, halfD: 4 }, body: { halfW: 28, halfD: 20 }, order: [1, 0, 1, 1, 0],
       moves: [
         { move: 'stomp', behavior: 'brute', damage: 22, tag: 'earth', range: 40, radius: 50, windup: 58, strike: 16, recover: 70 },
         { move: 'hurl', behavior: 'spitter', damage: 16, tag: 'earth', range: 190, radius: 30, windup: 52, strike: 14, recover: 60 },

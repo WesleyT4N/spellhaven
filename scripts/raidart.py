@@ -7,7 +7,7 @@ script cuts them into what the game reads:
 
   assets/monsters/dusk-moth/, bark-ram/, balm-toad/   the three raiders: one strip per action and a layout like
                                     the other monsters' (56px cells). The moth also has `soaked`, walking with wet
-                                    wings; its wind-up is lifted here so it rises before it dives; the toad's death
+                                    wings; its wind-up is moved here so it sinks back before it dives; the toad's death
                                     is flattened here
   assets/monsters/briar-mother/, slag-golem/          the two bosses (112px cells): idle, walk, hurt, death and a
                                     wind-up and an attack for each of their moves (`<move>-windup`, `<move>-attack`)
@@ -133,9 +133,9 @@ def raider(row: str, what: str, src: str, change=None, extra=()) -> None:
 
 
 def moth(name: str, frames: list[Image.Image]) -> list[Image.Image]:
-    # PixelLab's wind-up barely moved: it rises as it gathers itself, so the dive that follows comes down from above
+    # PixelLab's wind-up barely moved: it sinks back as it gathers itself and comes up again, so the dive that follows has a start
     if name == 'windup':
-        return [lifted(f, round(7 * i / (len(frames) - 1))) for i, f in enumerate(frames)]
+        return [lifted(f, -down) for f, down in zip(frames, (0, 1, 3, 5, 6, 5, 3, 1))]
     return frames
 
 
