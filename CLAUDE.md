@@ -9,6 +9,7 @@ The docs are maintained, not written once. Every PR that changes what they descr
 | If the PR | Update |
 | --- | --- |
 | Adds, moves, renames or deletes a file or folder under `src/`, `scripts/` or `tests/` | Its row in `docs/architecture/folders.md`, and the diagrams in the Overview of `docs/ARCHITECTURE.md` if a folder or a system comes or goes |
+| Adds a feature folder under `src/features/`, or changes what the lists there take | `docs/architecture/features.md` |
 | Adds a system (requests, runes, saves, sound, a new scene and so on) | A new page in `docs/architecture/` with a diagram, a link to it under Pages in `docs/ARCHITECTURE.md`, and remove it from `not-here-yet.md` |
 | Changes how a system works (data flow, state machine, draw order, the loop, input, collision) | That system's page and its diagram |
 | Adds, replaces or removes anything under `assets/` or `art-src/`, or changes a placeholder's status | The table in `docs/ASSETS.md` (and the PixelLab ids list for new PixelLab art) |
@@ -49,6 +50,7 @@ These are standing rules from Wes, the repo owner, for the claude.ai artifact pa
 
 - The compiler and the lint are the code's reviewers, so their rules are never worked around. `npm run lint` bans `any` (and anything done with an `any` value), type assertions (`as`, but `as const` is fine), non-null assertions (`!`), a switch over a union that leaves out a case, and every comment that turns a check off (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`). `tsconfig.json` adds `noUncheckedIndexedAccess`, so a value read by index may be missing and the code must say what then. Both cover every TypeScript file in the repo, and new code meets them as it is written. Instead of `!`, use `must(value, 'what it is')` from `src/must.ts`, which checks the claim and throws naming it. Instead of `as`, check the value with a type guard where it comes in (the shared ones are in `src/guards.ts`). In an index loop, read the item once and skip it if it is missing. See "Strict types and the lint" in `docs/architecture/testing.md`.
 - `src/game/` is pure rules: no drawing, no DOM, no imports from `src/engine/`, `src/scenes/` or `src/dev/`. It must run in Node, and new rules get a test in `tests/`. A core rule (movement, collision, HP, anything every system leans on) also gets a property in `tests/properties.ts`.
+- A new part of the game that brings its own monsters, areas, events, effects or sounds goes in a folder of its own, `src/features/<name>/`, and joins the game through the lists in `src/features/`, as the mine does. Do not spread it over the shared files. See `docs/architecture/features.md`.
 - Everything that changes during play lives in the `World` as plain JSON-safe data and changes only inside `stepWorld`. Rules use `rand(world.rng)`, never `Math.random` or the clock.
 - Check behaviour yourself before calling it done: `npm run sim` for the rules, `npm run drive` for the real build with screenshots (see `docs/architecture/verification-tools.md`). For a change that should leave the game alone, `npm run same` proves that it does.
 - `src/engine/` never imports from `src/game/` or `src/scenes/`.

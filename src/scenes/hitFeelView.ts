@@ -3,6 +3,8 @@
 // a gold burst; one of an element it resists is a small grey number under a shield with a dull puff. Brought over from Spell VS Steel (its hitFeel.ts and docs/FX.md). The rules report
 // 'hit' events with a tier and a direction (src/game/hitFeel.ts); everything here is drawn from those and is
 // never saved. The hit pause itself is a rule: this file only knows whether the last step was frozen.
+import { isFeatureEvent } from '../features/events';
+import { featureBlow } from '../features/looks';
 import type { Ctx } from '../engine/gfx';
 import type { Actor } from '../game/actors';
 import type { GameEvent } from '../game/events';
@@ -83,12 +85,12 @@ export class HitFeelView {
         this.struck.set(e.prop, { flash: FLASH[tier], t: 0, rx: e.away * RECOIL[tier], ry: 0 });
         parts.burst('hit-spark-wind', e.x - e.away * 4, e.y, TRUNK);
         if (e.type === 'tree-cut') this.pops.push({ text: `${e.cuts}/${e.of}`, x: e.x, y: e.y - 44, t: 0, tier, mine: false, weak: false, side: e.away });
-        if (e.pause > 0 || tier >= 2) { this.dir = { x: e.away, y: 0 }; this.kick = Math.max(this.kickT < KICK_STEPS ? this.kick : 0, KICK[tier]); this.kickT = 0; }
-      } else if (e.type === 'rock-chipped' || e.type === 'rock-broken') {
-        // earth biting into a rock lands like a cut: the chips so far pop up like a damage number, and the screen kicks
-        const tier: Tier = e.type === 'rock-broken' ? 2 : 1;
-        if (e.type === 'rock-chipped') this.pops.push({ text: `${e.chips}/${e.of}`, x: e.x, y: e.y - 30, t: 0, tier, mine: false, weak: false, side: this.pops.length % 2 ? 1 : -1 });
-        if (e.pause > 0 || tier >= 2) { this.dir = { x: 0, y: 1 }; this.kick = Math.max(this.kickT < KICK_STEPS ? this.kick : 0, KICK[tier]); this.kickT = 0; }
+        if (e.pause > 0 || tier >= 2) this.jolt(e.away, 0, tier);
+      } else if (isFeatureEvent(e)) {
+        // a feature's own blow (a rock breaking in the mine) lands like a cut: what it says pops up like a damage number, and the screen kicks
+        const b = featureBlow(e);
+        if (b?.pop !== undefined) this.pops.push({ text: b.pop, x: b.x, y: b.y, t: 0, tier: b.tier, mine: false, weak: false, side: this.pops.length % 2 ? 1 : -1 });
+        if (b?.kicks) this.jolt(b.dx, b.dy, b.tier);
       } else if (e.type === 'monster-noticed') spawnFx(fx, 'notice-mark', e.x, e.y - 44);
       else if (e.type === 'spit-landed') { if (e.radius > 22) { parts.burst('boulder-break', e.x, e.y, 2); this.thud(0, 1, 1); } else if (!e.hit) parts.burst('hit-light', e.x, e.y, 2); }
       // a Balm Toad's croak, and each monster it mended; a boss's howl; a boss's slam landing
@@ -100,6 +102,12 @@ export class HitFeelView {
       else if (e.type === 'actor-died' && e.kind === 'monster' && isBoss(e.row)) parts.burst('boss-fall', e.x, e.y);
       else if (e.type === 'area-changed') this.clear();
     }
+  }
+
+  /** Kick the screen that way for something struck that is not an actor: a kick still settling from a harder blow keeps its strength. */
+  private jolt(dx: number, dy: number, tier: Tier): void {
+    this.dir = { x: dx, y: dy };
+    this.kick = Math.max(this.kickT < KICK_STEPS ? this.kick : 0, KICK[tier]); this.kickT = 0;
   }
 
   /** A thud that is nobody's blow (a felled tree's crown hitting the ground): kick the screen that way. */

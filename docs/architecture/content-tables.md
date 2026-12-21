@@ -1,6 +1,6 @@
 # Content tables
 
-Content is data in `src/game/data/`, one table per file, each exporting its row type and its rows. They match the tables in the design doc, so filling a row there becomes a row here without new code. The lines the player reads in `villagers.ts`, `requests.ts`, `story.ts` and the hints in `spells.ts` are not written in the tables: each table reads them from the script when it is loaded (see [The script](script.md)). `tests/data.ts` checks that ids are unique, that every reference (an item, a rune, an effect sheet, a sprite file) exists, that no two spells share a combination and that every rune is a spell on its own.
+Content is data in `src/game/data/`, one table per file, each exporting its row type and its rows. They match the tables in the design doc, so filling a row there becomes a row here without new code. A feature's own rows are in its folder and join these tables through `src/features/content.ts` (see [Features](features.md)): the Rubble Mite, the Drip Slime, stone and the cave crystal are the mine's. The lines the player reads in `villagers.ts`, `requests.ts`, `story.ts` and the hints in `spells.ts` are not written in the tables: each table reads them from the script when it is loaded (see [The script](script.md)). `tests/data.ts` checks that ids are unique, that every reference (an item, a rune, an effect sheet, a sprite file) exists, that no two spells share a combination and that every rune is a spell on its own.
 
 | Table | Rows today |
 | --- | --- |
