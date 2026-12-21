@@ -4,7 +4,9 @@
 // and sheets of effects, lit and finished with shadows, depth of field and bloom. Looks only: nothing here is saved.
 //
 // Every area is shown here, the tower's room too, and the numbers are Claude's picks.
-import { assetImage, drawable } from '../engine/assets';
+import { assetImage, drawable, wearing } from '../engine/assets';
+import type { Figure } from '../engine/figureFile';
+import type { FigureOpts } from '../engine/figures';
 import { stripOutline } from '../engine/ink';
 import { Diorama, eachCorner, type DioramaLook } from '../engine/diorama';
 import type { ToonFx } from '../engine/toonFx';
@@ -130,6 +132,22 @@ export class HdView {
 
   private get stage(): Diorama { return must(hd.stage, 'the HD stage'); }
 
+  /** The packs worn when the atlas was filled (engine/assets.ts). */
+  private atlasOf = wearing();
+  /** Other packs are worn: the atlas, the ground and the still scenery are all made again from what they hold. */
+  private redress(): void {
+    this.atlasOf = wearing();
+    this.fixedCells.clear(); this.fixedShelves.reset(); this.fixed.g.clearRect(0, 0, 2048, 2048); this.fixedSent = false;
+    this.fixedBox[0] = 1; this.fixedBox[2] = 0;
+    this.area = null; this.kept.length = 0; this.keptFor = { area: null, casts: false };
+  }
+
+  /** A character as a live 3D figure (engine/figures.ts) with its feet at (x, y). `bones` is its pose; `blob` is half the width of its feet, for the dark under them. */
+  figure(f: Figure, x: number, y: number, bones: Float32Array, blob: number, o: FigureOpts = {}): void {
+    this.stage.figure(f, x, y, bones, this.models++ % 255 + 1, { ...o, casts: (o.casts ?? true) && this.shadowK > 0 });
+    if (blob) this.stage.blob(x, y, blob);
+  }
+
   /** Start a frame. `cam` is the camera's top-left corner on the map; with `zoom` the stage shows 1/zoom of the screen's view from there, drawn that much bigger; `ground` is the picture of the area's whole ground. */
   begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }, indoors = false, zoom = 1): void {
     const st = this.stage;
@@ -137,6 +155,7 @@ export class HdView {
     this.zoom = zoom;
     st.begin({ x: cam.x, y: cam.y, viewW: vw, viewH: vh });
     this.time = step / 60; this.focus = focus;
+    if (this.atlasOf !== wearing()) this.redress();
     if (area !== this.area || ground !== this.groundPic) {
       this.area = area; this.groundPic = ground;
       st.picture('ground', ground, areaW(area), areaH(area));

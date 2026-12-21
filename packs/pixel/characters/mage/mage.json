@@ -1,0 +1,126 @@
+{
+  "note": "Made by scripts/forge.ts from art-src/forge/cast.ts, laid out as assets/characters/mage/mage.json is.",
+  "cell": 64,
+  "foot": {
+    "x": 32,
+    "y": 52
+  },
+  "scale": 1,
+  "idle": {
+    "sheet": "characters/mage/idle.png",
+    "cell": 48,
+    "columns": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ]
+  },
+  "rows": [
+    "south",
+    "east",
+    "north",
+    "west",
+    "south-east",
+    "north-east",
+    "north-west",
+    "south-west"
+  ],
+  "walk": {
+    "sheet": "characters/mage/walk.png",
+    "frames": 8,
+    "fps": 13.333333333333334
+  },
+  "dodge": {
+    "sheet": "characters/mage/dodge.png",
+    "frames": 5,
+    "fps": 21.25
+  },
+  "knockout": {
+    "sheet": "characters/mage/knockout.png",
+    "frames": 9,
+    "fps": 12.857142857142858
+  },
+  "cast": {
+    "sheet": "characters/mage/cast.png",
+    "frames": 8,
+    "fps": 13.333333333333334
+  },
+  "channel": {
+    "sheet": "characters/mage/channel.png",
+    "frames": 8,
+    "fps": 13.333333333333334,
+    "hold": true
+  },
+  "wallCast": {
+    "sheet": "characters/mage/wall-cast.png",
+    "frames": 8,
+    "fps": 13.333333333333334,
+    "hold": true
+  },
+  "castWalk": {
+    "sheet": "characters/mage/cast-walk.png",
+    "frames": 8,
+    "fps": 13.333333333333334
+  },
+  "castStrafe": {
+    "sheet": "characters/mage/cast-strafe.png",
+    "frames": 8,
+    "fps": 13.333333333333334
+  },
+  "carryIdle": {
+    "sheet": "characters/mage/carry-idle.png",
+    "cell": 48,
+    "columns": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ]
+  },
+  "carryWalk": {
+    "sheet": "characters/mage/carry-walk.png",
+    "frames": 8,
+    "fps": 13.333333333333334
+  },
+  "carryAt": {
+    "y": 47
+  },
+  "levitateIdle": {
+    "sheet": "characters/mage/levitate-idle.png",
+    "cell": 48,
+    "columns": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ]
+  },
+  "levitateWalk": {
+    "sheet": "characters/mage/levitate-walk.png",
+    "frames": 8,
+    "fps": 13.333333333333334
+  },
+  "guardStep": {
+    "sheet": "characters/mage/guard-step.png",
+    "frames": 8,
+    "fps": 13.333333333333334
+  },
+  "consume": {
+    "sheet": "characters/mage/consume.png",
+    "frames": 8,
+    "fps": 13.333333333333334
+  }
+}

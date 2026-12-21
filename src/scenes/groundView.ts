@@ -3,6 +3,7 @@
 // that copies the part the camera sees: one picture drawn a frame in place of several hundred tiles, and nothing
 // worked out again. Looks only; nothing here is saved.
 import { cell, spriteCentred, TILE, type Ctx } from '../engine/gfx';
+import { wearing } from '../engine/assets';
 import { areaH, areaW, type Area } from '../game/area';
 import { decalAt, groundLayers, shoreCell, stonesAt, waveLayer } from '../game/ground';
 
@@ -38,12 +39,14 @@ export function windowOn(fullW: number, fullH: number, x: number, y: number, w: 
 export class GroundCache {
   private canvas: HTMLCanvasElement | null = null;
   private area: Area | null = null;
+  /** The packs worn when it was drawn (engine/assets.ts). */
+  private worn = wearing();
   /** The shore tiles of the area whose waves were last drawn: the only part of the ground that moves. */
   private shore: { area: Area; tiles: { tx: number; ty: number }[] } | null = null;
 
   /** The whole ground of an area as a picture (drawn now if it is not the one held), or null where there are no canvases. */
   of(area: Area): HTMLCanvasElement | null {
-    if (this.area === area && this.canvas) return this.canvas;
+    if (this.area === area && this.canvas && this.worn === wearing()) return this.canvas;
     if (typeof document === 'undefined') return null;
     const canvas = this.canvas ??= document.createElement('canvas');
     // setting the size also wipes it
@@ -52,7 +55,7 @@ export class GroundCache {
     if (!g) return null;
     g.imageSmoothingEnabled = false;
     drawGroundTiles(g, area, 0, 0, area.cols - 1, area.rows - 1);
-    this.area = area;
+    this.area = area; this.worn = wearing();
     return canvas;
   }
 

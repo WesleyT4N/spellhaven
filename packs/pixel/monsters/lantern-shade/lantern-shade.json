@@ -1,0 +1,47 @@
+{
+  "note": "Made by scripts/forge.ts from art-src/forge/cast.ts, facing south, laid out as the file of the same name under assets/ is.",
+  "cell": 56,
+  "foot": {
+    "x": 28,
+    "y": 47
+  },
+  "rows": [
+    "south"
+  ],
+  "idle": {
+    "sheet": "monsters/lantern-shade/idle.png",
+    "frames": 5,
+    "fps": 7.5
+  },
+  "walk": {
+    "sheet": "monsters/lantern-shade/walk.png",
+    "frames": 8,
+    "fps": 13.333333333333334
+  },
+  "windup": {
+    "sheet": "monsters/lantern-shade/windup.png",
+    "frames": 11,
+    "fps": 11
+  },
+  "attack": {
+    "sheet": "monsters/lantern-shade/attack.png",
+    "frames": 11,
+    "fps": 22
+  },
+  "hurt": {
+    "sheet": "monsters/lantern-shade/hurt.png",
+    "frames": 5,
+    "fps": 18.75
+  },
+  "death": {
+    "sheet": "monsters/lantern-shade/death.png",
+    "frames": 11,
+    "fps": 16.5
+  },
+  "doused": {
+    "sheet": "monsters/lantern-shade/doused.png",
+    "frames": 8,
+    "fps": 6.666666666666667,
+    "from": 0
+  }
+}

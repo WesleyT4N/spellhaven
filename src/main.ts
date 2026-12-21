@@ -1,4 +1,5 @@
 import './assetUrls';
+import './packUrls';
 import { assetData, inkImages, loadImages, loadModels } from './engine/assets';
 import type { InkRule } from './engine/ink';
 import { initAudio } from './engine/audio';
@@ -7,6 +8,7 @@ import { endStep, initInput, releaseAll } from './engine/input';
 import { dev, installDevHook } from './dev/hook';
 import { installDevMenus, openingWorld } from './dev/devMenus';
 import { installLab } from './dev/lab';
+import { installLooks } from './dev/looks';
 import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { getScene, setScene } from './scenes/scene';
@@ -206,6 +208,7 @@ async function boot(): Promise<void> {
   fit();
   await Promise.all([loadImages(), loadModels(), loadUiFonts()]);
   inkImages(assetData<InkRule>('ink.json'));
+  if (DEV_TOOLS) await installLooks();
   const title = new TitleScene();
   setScene(title);
   if (DEV_TOOLS) { installDevHook(); installLab(); installDevMenus(); }

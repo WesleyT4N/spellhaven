@@ -1,0 +1,38 @@
+{
+  "note": "Made by scripts/forge.ts, laid out as assets/villagers/villagers.json is.",
+  "cell": 64,
+  "foot": {
+    "x": 32,
+    "y": 51
+  },
+  "idle": {
+    "file": "idle.png",
+    "cell": 48,
+    "note": "one 48px frame per direction, in a row; drawn centred in the 64px cell",
+    "columns": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ]
+  },
+  "rows": [
+    "south",
+    "east",
+    "north",
+    "west",
+    "south-east",
+    "north-east",
+    "north-west",
+    "south-west"
+  ],
+  "walk": {
+    "file": "walk.png",
+    "frames": 8,
+    "fps": 10.666666666666666
+  }
+}

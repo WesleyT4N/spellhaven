@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { labSave } from './scripts/labSave.ts';
@@ -27,13 +28,14 @@ const SMALL_PNG = 4096;
 
 /**
  * What a build packs in for the playtest menus: the jump points, the snapshots made from them, and the snapshot
- * the page opens in, named by PREVIEW_SNAPSHOT (a PR's preview build). The player build gets none of them.
+ * the page opens in, named by PREVIEW_SNAPSHOT (a PR's preview build), with the looks it opens in, named by
+ * PREVIEW_LOOKS (`smooth world sound`, see src/dev/looks.ts). The player build gets none of them.
  */
 function packed(prod: boolean): Record<string, string> {
-  if (prod) return { __JUMPS__: 'null', __SNAPSHOTS__: 'null', __OPEN_IN__: 'null' };
+  if (prod) return { __JUMPS__: 'null', __SNAPSHOTS__: 'null', __OPEN_IN__: 'null', __LOOKS__: 'null' };
   const jumps = makeJumps(), snapshots = makeSnapshots(jumps), open = process.env.PREVIEW_SNAPSHOT || null;
   if (open !== null && !snapshots.some(s => s.id === open)) throw new Error(`PREVIEW_SNAPSHOT=${open} is not a snapshot (${snapshots.map(s => s.id).join(', ')})`);
-  return { __JUMPS__: JSON.stringify(jumps), __SNAPSHOTS__: JSON.stringify(snapshots), __OPEN_IN__: JSON.stringify(open) };
+  return { __JUMPS__: JSON.stringify(jumps), __SNAPSHOTS__: JSON.stringify(snapshots), __OPEN_IN__: JSON.stringify(open), __LOOKS__: JSON.stringify(process.env.PREVIEW_LOOKS || null) };
 }
 
 export default defineConfig(({ mode, command }) => {
@@ -43,6 +45,8 @@ export default defineConfig(({ mode, command }) => {
   const outDir = native ? 'dist-native' : onefile ? 'dist-onefile' : prod ? 'dist-prod' : 'dist';
   return {
     base: './',
+    // the packs (packs/, src/packUrls.ts) are for trying other looks: only the dev build has them
+    resolve: { alias: prod ? [{ find: './packUrls', replacement: fileURLToPath(new URL('./src/noPacks.ts', import.meta.url)) }] : [] },
     plugins: [...(onefile ? [viteSingleFile()] : []), squeezePng(), labSave()],
     define: { __DEV_TOOLS__: JSON.stringify(!prod), ...(command === 'build' ? packed(prod) : {}) },
     build: onefile

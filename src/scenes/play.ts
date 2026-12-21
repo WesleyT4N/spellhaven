@@ -38,6 +38,8 @@ import { HitFeelView } from './hitFeelView';
 import { floating } from '../game/furniture';
 import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
+import { assetFigure } from '../engine/assets';
+import { FigureView } from './figureView';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
 import { drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { drawRemarks, remarksFromEvents, stepRemarks, type Remark } from './remarks';
@@ -140,6 +142,8 @@ export class PlayScene implements Scene {
   barriers = new BarrierView();
   /** Monsters that have died, playing their death where they fell (looks only). */
   remains: Remains[] = [];
+  /** Characters as live 3D figures, while a pack that has them is worn. */
+  private figures = new FigureView();
   /** Plays the sounds and music for what happens. Not part of the World. */
   sound = new SoundDirector();
   /** The last few events, newest last, for the dev overlay and the dev hook. */
@@ -481,7 +485,7 @@ export class PlayScene implements Scene {
       this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, world.step);
       drawPlots(g, world, world.mage.area, this.groundHere());
       drawDefensesGround(g, world);
-      drawRemains(g, this.remains);
+      drawRemains(g, this.remains.filter(r => !assetFigure(r.row)));
       drawFloatFloor(g, world); // the room's grid and the square a floating piece of furniture would take
     });
     v.shining(g => { drawPlaceGhost(g, world); drawWarnings(g, world); drawLock(g, world); drawFx(g, this.fx, 'behind'); });
@@ -500,22 +504,25 @@ export class PlayScene implements Scene {
     if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(this.propShape(p)); });
     stills.forEach((p, i) => this.propLights(p, night, this.stillIds[i] ?? 0));
     const things: Array<Prop | Actor | Placed> = [...moving, ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
+    this.figures.begin();
+    this.figures.remains(v, this.remains);
     for (const t of things) {
       // only what the sheets cover can be seen. On the first frame in an area everything is drawn, so every sprite is on the
       // atlas before he walks: a sprite first met mid-dash would be prepared and sent then, and the frame would be late
       if (warm && (t.x < r.x - 160 || t.x > r.x + r.w + 160 || t.y < r.y - 40 || t.y > r.y + r.h + 380)) continue;
       if ('ward' in t) wardHd(v, world, t);
+      else if (t === world.mage && this.figures.actor(v, world, world.mage, this, this.feel)) continue;
       else if (t === world.mage) v.drawn(box(t), t.y, g => this.feel.actor(g, world.mage, q => drawMage(q, world, this)), { shadow: g => drawMage(g, world, this), blob: world.mage.feet.halfW });
       else if ('sprite' in t) this.propHd(t, night, t.id === held ? lift : 0);
       else if (t.kind === 'monster') {
-        v.drawn(box(t), t.y, g => drawMonster(g, world, t, this.feel), { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
+        if (!this.figures.actor(v, world, t, this, this.feel)) v.drawn(box(t), t.y, g => drawMonster(g, world, t, this.feel), { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
         // its lantern's light, out while a soaking has it doused
         if (t.row === 'lantern-shade' && !(dousable(t.row) && stateOf(world, t.id) === 'wet')) v.light(t.x, t.y, 22, 90, 0.75, 0.5, 1.1);
       }
       else if (isDefenseActor(t)) this.barriers.draw(v, t, this.feel);
       else if (isPillar(t)) continue; // a wall spell's pillar is all toon particles (particleFx.ts, `pillars`)
       else if (t.kind === 'obstacle') v.drawn(box(t, 192), t.y, g => this.feel.actor(g, t, q => drawObstacle(q, t)), { shadow: g => drawObstacleBody(g, t) });
-      else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
+      else if (!this.figures.actor(v, world, t, this, this.feel)) v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }
     drawDropsHd(v, world);
     if (cave) {
