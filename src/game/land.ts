@@ -61,6 +61,7 @@ export function cellBeside(a: Area, i: number, dx: number, dy: number): number {
 }
 export const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
+const ROUND = [...SIDES, ...CORNERS] as const;
 
 /** Does the ground a prop blocks (or the tile a flat one covers) come within `pad` pixels of a point? */
 function propNear(p: Prop, x: number, y: number, pad: number): boolean {
@@ -113,7 +114,7 @@ export function tallAt(world: World, id: string, i: number): boolean {
 export function dampAt(world: World, id: string, i: number): boolean {
   const land = landIn(world, id), a = areaOf(id);
   if ((land?.damp[i] ?? 0) > world.step) return true;
-  return [...SIDES, ...CORNERS].some(([dx, dy]) => { const o = cellBeside(a, i, dx, dy); return o >= 0 && (layOf(id).water[o] === 1 || (land?.ditch[o] ?? 0) > 0); });
+  return ROUND.some(([dx, dy]) => { const o = cellBeside(a, i, dx, dy); return o >= 0 && (layOf(id).water[o] === 1 || (land?.ditch[o] ?? 0) > 0); });
 }
 const fuel = (world: World, id: string, i: number): boolean => i >= 0 && tallAt(world, id, i) && landIn(world, id)?.fire[i] === undefined && !dampAt(world, id, i);
 
@@ -158,7 +159,7 @@ export function wet(world: World, events: GameEvent[], id: string, i: number, qu
     land.bloom[i] = world.step;
     events.push({ type: 'land-bloomed', ...at });
     // the wet creeps into the ash round it, and flowers follow a moment later
-    for (const [dx, dy] of [...SIDES, ...CORNERS]) {
+    for (const [dx, dy] of ROUND) {
       const o = cellBeside(areaOf(id), i, dx, dy);
       if (o >= 0 && land.ash[o] !== undefined && land.bloom[o] === undefined) land.bloom[o] = world.step + LAND.creep;
     }

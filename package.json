@@ -29,6 +29,7 @@
     "irissfx": "python3 scripts/irissfx.py",
     "clink": "python3 scripts/clink.py",
     "attacksfx": "python3 scripts/attacksfx.py",
+    "landsfx": "python3 scripts/landsfx.py",
     "lockart": "python3 scripts/lockart.py",
     "touchart": "python3 scripts/touchart.py",
     "signs": "python3 scripts/signs.py",

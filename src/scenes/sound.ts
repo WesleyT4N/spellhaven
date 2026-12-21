@@ -101,13 +101,13 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       // a prop's fire burning out by itself (brambles that burn away are heard as that instead)
       case 'prop-state-changed': if (e.why === 'wore-off' && e.from === 'burning' && !e.gone) out.add('burn-out'); break;
       case 'plot-fed': out.add('crop-grow'); break;
-      // the living ground (land.ts), in sounds borrowed from spells and wards that do the same thing: stand-ins until it has its own
-      case 'land-lit': if (!e.quiet) out.add('react-catch'); break;
-      case 'land-doused': if (!e.quiet) out.add('react-douse'); break;
-      case 'land-bloomed': if (!e.quiet) out.add('crop-grow'); break;
-      case 'land-dug': if (!e.quiet) out.add('moat-churn'); break;
-      case 'land-filled': out.add('moat-dry'); break;
-      case 'land-flowed': if (!e.quiet) out.add('react-wash'); break;
+      // the living ground (land.ts); the fire itself, as it burns on, is an ambience (`ambienceFor`)
+      case 'land-lit': if (!e.quiet) out.add('grass-catch'); break;
+      case 'land-doused': if (!e.quiet) out.add('grass-douse'); break;
+      case 'land-bloomed': if (!e.quiet) out.add('ash-bloom'); break;
+      case 'land-dug': if (!e.quiet) out.add('earth-dig'); break;
+      case 'land-filled': if (!e.quiet) out.add('earth-fill'); break;
+      case 'land-flowed': if (!e.quiet) out.add('water-run'); break;
       case 'hit-blocked': out.add('shell-block'); break;
       case 'monster-strike': { const snd = (e.move === undefined ? undefined : MOVE_SOUND[e.move]) ?? STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
@@ -231,7 +231,7 @@ export const footstepAt = (world: World): boolean => world.mage.state === 'walk'
  * Things that move with no event of their own make their sound off the World, as footsteps do: a shut Shell Crab
  * shuffling along, a crab slumping dazed after its pinch, the cauldron while a brew is on, the sea on the beach.
  */
-export const CRACKLE_EVERY = 40, SCUTTLE_EVERY = 14, DAZED_AT = 12, BUBBLE_EVERY = 96, WAVE_EVERY = 288;
+export const SCUTTLE_EVERY = 14, DAZED_AT = 12, BUBBLE_EVERY = 96, WAVE_EVERY = 288;
 /** How far off (map pixels) a monster's own noises are still heard. */
 export const HEAR = 320;
 /** Areas with a sound of their own that comes round every so many steps. */
@@ -246,12 +246,6 @@ export function ambientSounds(world: World): SoundName[] {
     const moving = a.state === 'approach' || (a.state === 'idle' && !!home && Math.hypot(a.x - home.x, a.y - home.y) > 2);
     if (moving && a.t % SCUTTLE_EVERY === 0) out.add('crab-scuttle');
     if (a.state === 'recover' && a.t === DAZED_AT) out.add('dazed');
-  }
-  // tall grass on fire within earshot crackles (a stand-in: Burning's own tick)
-  const fires = landIn(world, m.area)?.fire;
-  if (fires && world.step % CRACKLE_EVERY === 0) {
-    const area = areaHere(world);
-    for (const key of Object.keys(fires)) { const at = cellMiddle(area, Number(key)); if (Math.hypot(at.x - m.x, at.y - m.y) <= HEAR) { out.add('burn-tick'); break; } }
   }
   const brew = world.tower.brew;
   if (brew && !brew.ready && world.step % BUBBLE_EVERY === 0 && areaHere(world).props.some(p => p.use === BENCH_USE)) out.add('bubble');
@@ -278,10 +272,22 @@ export function musicFor(world: World): MusicName {
 export interface AmbienceRow { file: string; volume: number }
 export type AmbienceName = keyof typeof ambienceTable;
 export const AMBIENCE: Record<AmbienceName, AmbienceRow> = ambienceTable;
-/** Areas with a noise of their own: the fire crackling in the tower's room. */
+/** Areas with a noise of their own: the fire crackling in the tower's room. A noise that comes and goes is chosen in `ambienceFor`. */
 const AREA_AMBIENCE: Record<string, AmbienceName> = { tower: 'hearth' };
-/** The noise of where the mage is, or null where there is none. */
-export const ambienceFor = (world: World): AmbienceName | null => AREA_AMBIENCE[world.mage.area] ?? null;
+/** The noise of where the mage is, or null where there is none: the area's own, or tall grass burning within earshot. */
+export const ambienceFor = (world: World, fire = grassFire(world)): AmbienceName | null => AREA_AMBIENCE[world.mage.area] ?? (fire > 0 ? 'grass-fire' : null);
+
+/** The burning cells that make a grass fire as loud as it gets, were he standing in them. */
+const FIRE_FULL = 14;
+/** How loud the tall grass burning round the mage is, 0 (none within `HEAR`) to 1: more of it and nearer is louder. */
+export function grassFire(world: World): number {
+  const m = world.mage, fires = landIn(world, m.area)?.fire;
+  if (!fires) return 0;
+  const area = areaHere(world);
+  let near = 0;
+  for (const key in fires) { const at = cellMiddle(area, Number(key)); near += Math.max(0, 1 - Math.hypot(at.x - m.x, at.y - m.y) / HEAR); }
+  return near > 0 ? Math.min(1, 0.25 + 0.75 * near / FIRE_FULL) : 0;
+}
 
 /**
  * A babble voice, a row of assets/audio/voices.json: five short syllables (one per vowel, made by
@@ -418,7 +424,7 @@ export class SoundDirector {
     const row = MUSIC[musicFor(world)];
     playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
     setMusicDuck(menu ? MENU_DUCK : 1);
-    const noise = ambienceFor(world);
-    playAmbience(noise && AMBIENCE[noise].file, noise ? AMBIENCE[noise].volume : 0);
+    const fire = grassFire(world), noise = ambienceFor(world, fire);
+    playAmbience(noise && AMBIENCE[noise].file, noise ? AMBIENCE[noise].volume * (noise === 'grass-fire' ? fire : 1) : 0);
   }
 }

@@ -2,12 +2,9 @@
 // draws (the ink behind the blades, then the blades). It is drawn with the toon particles (toonFx.ts), by the same
 // depth as everything else, so whoever wades into it is hidden to the knee.
 //
-// The tufts are written only when the meadow changes (`plant`), and the graphics card keeps them. What moves is worked
+// The tufts are written only when the meadow changes (`clear`, `plant`, `done`), and the graphics card keeps them. What moves is worked
 // out there from a few numbers a frame: the wind, a breeze that lays it over, and one pair of feet that part it.
 import { DoubleSide, Float32BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2, type Group, type IUniform } from 'three';
-
-/** One tuft: where it stands, how tall it is in pixels, how far it has burned (0 fresh, 1 black, 2 cold char with no glow left, -1 new green growth), and a number of its own from 0 to 1. */
-export interface Tuft { x: number; y: number; tall: number; burnt: number; own: number }
 
 const MOST = 4096, BLADES = 6;
 
@@ -54,9 +51,10 @@ void main(){
   o = vec4(lit, 0.0);
 }`;
 
-export class Meadow {
+export class TallGrass {
   /** Is the meadow of this frame's area on the stage? Off again at the start of every frame. */
   shown = false;
+  private n = 0;
   private readonly g = new InstancedBufferGeometry();
   private readonly tufts = new Float32Array(MOST * 4); private readonly owns = new Float32Array(MOST);
   private readonly tuftAttr = new InstancedBufferAttribute(this.tufts, 4); private readonly ownAttr = new InstancedBufferAttribute(this.owns, 1);
@@ -88,17 +86,21 @@ export class Meadow {
     });
   }
 
-  /** Stand these tufts in place of the ones there were. */
-  plant(tufts: readonly Tuft[]): void {
-    const n = Math.min(MOST, tufts.length);
-    for (let i = 0; i < n; i++) {
-      const t = tufts[i];
-      if (!t) continue;
-      this.tufts[i * 4] = t.x; this.tufts[i * 4 + 1] = t.y; this.tufts[i * 4 + 2] = t.tall; this.tufts[i * 4 + 3] = t.burnt;
-      this.owns[i] = t.own;
-    }
-    this.g.instanceCount = n;
-    for (const a of [this.tuftAttr, this.ownAttr]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+  /** Take every tuft away, to plant them afresh; `done` sends them to the graphics card. */
+  clear(): void { this.n = 0; }
+  /**
+   * Stand one tuft at (x, y), `tall` pixels high. `burnt` is how far it has burned: 0 fresh, up to 1 black, 2 cold char
+   * with no glow left, -1 new green growth. `own` is a number of its own from 0 to 1. Past `MOST` they are left out.
+   */
+  plant(x: number, y: number, tall: number, burnt: number, own: number): void {
+    if (this.n >= MOST) return;
+    const i = this.n++ * 4;
+    this.tufts[i] = x; this.tufts[i + 1] = y; this.tufts[i + 2] = tall; this.tufts[i + 3] = burnt;
+    this.owns[i / 4] = own;
+  }
+  done(): void {
+    this.g.instanceCount = this.n;
+    for (const a of [this.tuftAttr, this.ownAttr]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; }
   }
 
   /** Show it this frame: the time in seconds, the feet that part it, and the breeze (a unit vector and how strong, 0 to 1). */

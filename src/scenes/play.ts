@@ -33,7 +33,7 @@ import { drawClock, drawClockText } from './day';
 import { BOSS_BAR_H, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
-import { drawLand, LandView } from './landView';
+import { LandGround, LandView } from './landView';
 import { HitFeelView } from './hitFeelView';
 import { floating } from '../game/furniture';
 import { drawHud, drawHudText } from './hud';
@@ -146,6 +146,8 @@ export class PlayScene implements Scene {
   private ground = new GroundCache();
   /** The tall grass and the fires in it (looks only). */
   private land = new LandView();
+  /** What has been burned, dug and watered of that ground, drawn over it (looks only). */
+  private landGround = new LandGround();
   /** The area whose sprites have all been put on the HD stage's atlas (looks only). */
   private warmFor: Area | null = null;
   /** This frame's props that stand still, and the ink id each one's model got when the still scenery was recorded (in the same order). */
@@ -503,7 +505,7 @@ export class PlayScene implements Scene {
     const r = v.covered;
     v.lit(g => {
       this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, world.step);
-      drawLand(g, world, r);
+      this.landGround.draw(g, world, r);
       drawPlots(g, world, world.mage.area, this.groundHere());
       drawDefensesGround(g, world);
       drawRemains(g, this.remains);
