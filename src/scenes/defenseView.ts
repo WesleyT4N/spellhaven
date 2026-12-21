@@ -1,6 +1,7 @@
-// How the defense night looks: the defenses standing in the town, a raised barrier (a model), the frost on a slowed monster, a
+// How the defense night looks: the defenses standing in the town, a raised barrier (a dome of particles), the frost on a slowed monster, a
 // frost ward's mud moat, the effects for what the defenses do, and the HUD's panel for the night (the inn's health
-// bar, the wave, and on the day itself how long until dusk). Reads the World and draws; only BarrierView remembers anything, and only looks. The
+// bar, the wave and the gates it comes by, the boss's bar with what it is weak to and resists, and on the day
+// itself how long until dusk). Reads the World and draws; only BarrierView remembers anything, and only looks. The
 // sprites are laid out by assets/defenses/defenses.json.
 import { assetData, assetImage } from '../engine/assets';
 import { cell, H, view, type Ctx } from '../engine/gfx';
@@ -8,20 +9,22 @@ import { touchActive } from '../engine/input';
 import type { Actor } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import { wardRow } from '../game/data/wards';
-import { waveCount } from '../game/data/waves';
+import { waveCount, wavesOf } from '../game/data/waves';
+import { monsterRow } from '../game/data/monsters';
+import { elementPip } from './monsterView';
 import { heldItem } from '../game/bag';
 import { TILE } from '../game/area';
-import { DEFENSE, DEFENSES_UNLOCK, feetOf, INN_DOOR, innHealth, isDefenseActor, minutesToNight, mudOf, placeSpot, TOWN, type Placed } from '../game/defense';
+import { bossActor, DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, isDefenseActor, minutesToNight, mudOf, placeSpot, TOWN, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import type { ParticleFx } from './particleFx';
-import { clockText } from '../game/calendar';
+import { clockText, ROUGH_MINUTES } from '../game/calendar';
 import type { World } from '../game/world';
 import { stateHere, stateIn } from '../game/here';
 import type { HdView } from './hdView';
 import type { HitFeelView } from './hitFeelView';
 import { timeText } from './overlays/bench';
-import { kitColor, kitSprite, label, panel } from './ui';
+import { icon, iconCentred, kitColor, kitSprite, label, panel } from './ui';
 
 /** assets/defenses/defenses.json: one strip of frames per look; a sheet with `rows` has one row per state. */
 interface Look { file: string; w: number; h: number; frames: number; fps: number; foot: [number, number]; rows?: number }
@@ -37,13 +40,12 @@ function drawLook(c: Ctx, name: string, x: number, y: number, t: number, row = 0
 
 const raised = (world: World, p: Placed): boolean => stateIn(world, TOWN).actors.some(a => a.id === p.id);
 
-/** Under the characters: trap runes glowing on the ground (fewer embers as its bursts are used), and barriers still asleep. */
+/** Under the characters: trap runes glowing on the ground (fewer embers as its bursts are used). A sleeping barrier's ring is particles (BarrierView). */
 export function drawDefensesGround(c: Ctx, world: World): void {
   if (world.mage.area !== TOWN) return;
   for (const p of world.defense.placed) {
     const row = wardRow(p.ward);
     if (row?.kind === 'trap') drawLook(c, 'trap', p.x, p.y, world.step, row.charges - p.charges);
-    else if (row?.kind === 'barrier' && !raised(world, p)) drawLook(c, 'barrier-seed', p.x, p.y, world.step);
   }
 }
 
@@ -60,12 +62,6 @@ export function drawPlaceGhost(c: Ctx, world: World): void {
   c.fillRect(x, y, w, h);
   c.globalAlpha = 0.8;
   c.fillRect(x, y, w, 2); c.fillRect(x, y + h - 2, w, 2); c.fillRect(x, y, 2, h); c.fillRect(x + w - 2, y, 2, h);
-  if (row.kind === 'barrier') {
-    // a barrier is a wall across its square: the strip it will block, the way it is turned now
-    const f = feetOf(row, world.defense.turn);
-    c.globalAlpha = 0.55;
-    c.fillRect(at.x - f.halfW, at.y - f.halfD, f.halfW * 2, f.halfD * 2);
-  }
   c.globalAlpha = 1;
 }
 
@@ -84,50 +80,47 @@ export function wardHd(v: HdView, world: World, p: Placed): void {
   v.frame(s.file, frame * s.w, Math.min(dim, (s.rows ?? 1) - 1) * s.h, s.w, s.h, Math.round(p.x) - s.foot[0], Math.round(p.y) - s.foot[1], p.y, { shadow: true, glow: 0.6 });
 }
 
-/** A raised barrier's rings, held as a steady effect, and their going out, by how worn it is (worldRecipes.ts). */
-const WALL = ['dome-wall-0', 'dome-wall-1', 'dome-wall-2'] as const, FALL = ['dome-wall-fall-0', 'dome-wall-fall-1', 'dome-wall-fall-2'] as const;
-/** How many frames a barrier's rings take to open out as it rises: its health bar waits for them. */
+/** A raised barrier's dome, held as a steady effect, and its going out, by how worn it is (worldRecipes.ts). */
+const DOME = ['dome-wall-0', 'dome-wall-1', 'dome-wall-2'] as const, FALL = ['dome-wall-fall-0', 'dome-wall-fall-1', 'dome-wall-fall-2'] as const;
+/** How many frames a barrier's dome takes to open out as it rises: its health bar waits for it. */
 const RISE = 22;
-
-/**
- * The angle a raised barrier's gate is drawn turned by. One that runs north to south would be seen exactly edge on, a
- * line, so it is drawn a little short of the quarter turn and shows as a narrow oval.
- */
-const angleOf = (world: World, id: string): number => (world.defense.placed.find(p => p.id === id)?.turn ? 0 : 0);
-/** How far a barrier has been broken down: 0 whole, 1 worn, 2 nearly through. Each stage has one ring fewer in every stack. */
+/** How far a barrier has been broken down: 0 whole, 1 worn, 2 nearly through. Each stage has one hoop fewer and a dimmer bubble. */
 const wornOf = (a: Actor): 0 | 1 | 2 => (a.hp > a.maxHp * 0.66 ? 0 : a.hp > a.maxHp * 0.33 ? 1 : 2);
 
 /**
- * The raised root barriers on the stage: each is a model in the round (assets/models/defenses/barrier.glb, made
- * by art-src/models/models.ts), one shape for each of its three states. This remembers only looks: how long ago
- * each one came up, so it grows out of the ground, and the ones that have just gone (broken through, or sunk back
- * at dawn), so they go down into it. Nothing here is saved.
+ * The barriers on the stage. One is a dome of magic, drawn as toon particles held from `step`: asleep, a faint rune
+ * ring on the ground; raised, the dome, by how worn it is. This remembers only looks: which ones have just come up
+ * (their health bar waits for the dome to open), and the ones that stood last step, so that one that is gone
+ * (broken through, or let down at dawn) goes out with a burst. Nothing here is saved.
  */
 export class BarrierView {
   /** Frames since each barrier rose, by its id; one that was standing when the mage came in is not here. */
   private rising = new Map<string, number>();
-  /** The barriers that stood last frame: where, and how worn. */
-  private stood = new Map<string, { x: number; y: number; worn: 0 | 1 | 2; angle: number }>();
+  /** The barriers that stood last step: where, and how worn. */
+  private stood = new Map<string, { x: number; y: number; worn: 0 | 1 | 2 }>();
   private seen = false;
 
   onEvents(events: readonly GameEvent[]): void {
     for (const e of events) if (e.type === 'barrier-raised') this.rising.set(e.id, 0);
   }
 
-  /** Once a step: the ones coming up come up further, and one that stood last step and is gone starts to go down. */
+  /** Once a step: hold each sleeping barrier's ring and each raised one's dome, and let one that stood last step and is gone go out. */
   step(world: World, parts: ParticleFx): void {
     for (const [id, t] of this.rising) { if (t >= RISE) this.rising.delete(id); else this.rising.set(id, t + 1); }
     const here = world.mage.area === TOWN, now = here ? stateIn(world, TOWN).actors.filter(a => isDefenseActor(a) && a.id !== INN_DOOR.id) : [];
-    if (here && this.seen) for (const [id, s] of this.stood) if (!now.some(a => a.id === id)) parts.burst(FALL[s.worn], s.x, s.y, 0, false, s.angle);
-    const was = new Map(this.stood);
+    if (here && this.seen) for (const [id, s] of this.stood) if (!now.some(a => a.id === id)) parts.burst(FALL[s.worn], s.x, s.y);
     this.stood.clear();
-    for (const a of now) this.stood.set(a.id, { x: a.x, y: a.y, worn: wornOf(a), angle: was.get(a.id)?.angle ?? angleOf(world, a.id) });
-    // its rings float for as long as it stands; a stage of wear is another recipe, so the top rings go out
-    for (const a of now) { const st = this.stood.get(a.id); if (st) parts.hold(`barrier:${a.id}:${st.worn}`, WALL[st.worn], a.x, a.y, 0, st.angle); }
+    for (const a of now) {
+      const worn = wornOf(a);
+      this.stood.set(a.id, { x: a.x, y: a.y, worn });
+      // a stage of wear is another recipe, so the top hoop goes out
+      parts.hold(`barrier:${a.id}:${worn}`, DOME[worn], a.x, a.y);
+    }
+    if (here) for (const p of world.defense.placed) if (wardRow(p.ward)?.kind === 'barrier' && !raised(world, p)) parts.hold(`barrier:${p.id}:asleep`, 'dome-asleep', p.x, p.y);
     this.seen = here;
   }
 
-  /** One raised barrier's health bar, once it is hurt, over its rings (the rings themselves are particles, held from `step`). The inn's door draws nothing. */
+  /** One raised barrier's health bar, once it is hurt, over its dome. The inn's door draws nothing. */
   draw(v: HdView, a: Actor, feel: HitFeelView): void {
     if (a.id === INN_DOOR.id || a.hp >= a.maxHp || this.rising.has(a.id)) return;
     const hit = feel.recoil(a.id), x = Math.round(a.x) + hit.x, y = Math.round(a.y) + hit.y, bar = y - 44;
@@ -164,7 +157,7 @@ export function defenseFx(parts: ParticleFx, events: readonly GameEvent[]): void
     else if (e.type === 'barrier-broken') parts.burst('barrier-break', e.x, e.y);
     else if (e.type === 'moat-made') parts.burst('moat-churn', e.x, e.y);
     else if (e.type === 'moat-dried') parts.burst('moat-dry', e.x, e.y);
-    else if (e.type === 'monster-arrived') parts.burst('gate-smoke', e.x, e.y);
+    else if (e.type === 'monster-arrived') parts.burst(e.gate === 'called' ? 'call-rise' : 'gate-smoke', e.x, e.y);
     else if (e.type === 'monster-fled') parts.burst('gate-smoke', e.x, e.y);
   }
 }
@@ -184,7 +177,46 @@ export function drawNightHud(c: Ctx, world: World): void {
     const share = Math.max(0, Math.min(1, inn.hp / inn.max));
     const img = assetImage(kitSprite(`bar_fill_${share > 0.5 ? 'good' : 'hp'}_6`)), w = Math.round((b.w - 24) * share);
     if (img && w > 0) c.drawImage(img, 0, 0, 4, 6, b.x + 12, b.y + 26, w, 6);
+    drawGates(c, world, b);
+    drawBossBar(c, world);
   } else if (minutesToNight(world) !== null) panel(c, 'panel_parchment_flat', { x: b.x, y: b.y, w: b.w, h: 22 });
+}
+
+/** The gates the wave now on comes by (the first wave's, before it), as arrows on a tab at the panel's left: north points up. */
+function drawGates(c: Ctx, world: World, b: { x: number; y: number }): void {
+  const n = world.defense.night;
+  if (!n || n.phase !== 'fight') return;
+  const wave = Math.max(1, n.wave), gates = GATE_ORDER.filter(g => wavesOf(n.day).some(r => r.wave === wave && r.gate === g));
+  const w = gates.length * 14 + 8, x = b.x - w - 3;
+  panel(c, 'panel_parchment_flat', { x, y: b.y, w, h: 22 });
+  gates.forEach((g, i) => iconCentred(c, `gate_${g.charAt(0)}`, x + 11 + i * 14, b.y + 11));
+}
+const GATE_ORDER = ['west', 'north', 'south', 'east'];
+
+/** How far a boss's bar pushes down what is written under the night's panel (the toasts). */
+export const BOSS_BAR_H = 44;
+/** A boss's bar sits under the night's panel, a little wider. */
+const bossBox = (): { x: number; y: number; w: number; h: number } => { const b = hudBox(); return { x: b.x - 36, y: b.y + b.h + 3, w: b.w + 36, h: 40 }; };
+
+/**
+ * The raid's boss, while it stands: its skull, its health, and at the right the element it is weak to under the
+ * gold chevrons and the ones it resists under the shield. Its name is drawn by drawNightText.
+ */
+function drawBossBar(c: Ctx, world: World): void {
+  const boss = bossActor(world);
+  if (!boss) return;
+  const b = bossBox(), row = monsterRow(boss.row);
+  panel(c, 'panel_parchment', b);
+  icon(c, 'icon_boss', b.x + 9, b.y + 7);
+  // from the right: the shield and what it resists, then the chevrons and what it is weak to
+  let x = b.x + b.w - 10;
+  for (const tag of [...row.resists].reverse()) { const pip = elementPip(tag); if (pip) { x -= 10; icon(c, pip, x, b.y + 8); } }
+  if (row.resists.length) { x -= 12; icon(c, 'mark_resist', x, b.y + 7); x -= 7; }
+  const weak = elementPip(row.weak);
+  if (weak) { x -= 10; icon(c, weak, x, b.y + 8); x -= 12; icon(c, 'mark_weak', x, b.y + 7); }
+  panel(c, 'bar_frame_10', { x: b.x + 10, y: b.y + 23, w: b.w - 20, h: 10 });
+  const img = assetImage(kitSprite('bar_fill_hp_6')), w = Math.round((b.w - 24) * Math.max(0, Math.min(1, boss.hp / boss.maxHp)));
+  if (img && w > 0) c.drawImage(img, 0, 0, 4, 6, b.x + 12, b.y + 25, w, 6);
 }
 
 export function drawNightText(c: Ctx, world: World): void {
@@ -192,11 +224,13 @@ export function drawNightText(c: Ctx, world: World): void {
   if (n) {
     label(c, 'The inn', b.x + 10, b.y + 18);
     label(c, n.wave ? `Wave ${n.wave} of ${waveCount(n.day)}` : 'Night falls', b.x + b.w - 10, b.y + 18, { align: 'right', color: 'text_muted' });
+    const boss = bossActor(world);
+    if (boss) { const bb = bossBox(); label(c, monsterRow(boss.row).name, bb.x + 27, bb.y + 18); }
     if (n.phase !== 'fight') {
       label(c, n.phase === 'won' ? 'The inn held!' : 'The inn has fallen', view.w / 2, H / 2 - 24, { size: 48, align: 'center', outline: true, color: n.phase === 'won' ? 'highlight' : 'hp' });
       label(c, n.phase === 'won' ? 'The monsters slink back into the woods.' : 'The night is lost.', view.w / 2, H / 2, { align: 'center', outline: true });
     }
   } else if (left !== null) {
-    label(c, world.time.minutes >= DEFENSE.bell ? `Night falls in ${timeText(left)}` : `Monsters come at ${clockText(DEFENSE.start)}`, mid, b.y + 15, { align: 'center' });
+    label(c, world.time.minutes >= DEFENSE.bell ? `Night falls in ${timeText(left, ROUGH_MINUTES)}` : `Monsters come at ${clockText(DEFENSE.start)}`, mid, b.y + 15, { align: 'center' });
   }
 }

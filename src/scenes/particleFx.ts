@@ -37,13 +37,13 @@ export class ParticleFx {
   clear(): void { this.parts.clear(); }
 
   /** Play a world effect once at (x, y), `h` above the ground. `flip` turns one that has a direction to face west. */
-  burst(name: BurstName, x: number, y: number, h = 0, flip = false, turn = 0): void {
-    this.parts.start(BURSTS[name], { hit: { kind: 'fixed', x, y, h } }, (flip ? -1 : 1) * Math.cos(turn), -Math.sin(turn), 0);
+  burst(name: BurstName, x: number, y: number, h = 0, flip = false): void {
+    this.parts.start(BURSTS[name], { hit: { kind: 'fixed', x, y, h } }, flip ? -1 : 1, 0, 0);
   }
 
   /** Keep a steady world effect going at (x, y), `h` up, while this is called each step; `key` names which one it is. */
-  hold(key: string, name: SteadyName, x: number, y: number, h = 0, turn = 0): void {
-    this.parts.hold(key, STEADY[name], { x, y, h }, Math.cos(turn), -Math.sin(turn));
+  hold(key: string, name: SteadyName, x: number, y: number, h = 0): void {
+    this.parts.hold(key, STEADY[name], { x, y, h });
   }
 
   /** Start the effects a step's events call for. */
@@ -142,7 +142,7 @@ function drawOne(stage: FxStage, p: Particle): void {
     const puddle = p.kind === 'disc';
     // a puddle dries up by shrinking: toon shapes do not fade
     toon.onGround(puddle ? PUDDLE : p.dashed ? DASHED : RING, p.x, p.y, Math.max(0, p.h) + 0.6, lk.radius * (puddle ? Math.min(1, lk.a * 1.5) : 1), lk.thick, p.rot,
-      lk.r, lk.g, lk.b, puddle ? 1 : lk.a, p.glow, p.upright ? p.play.cos : 0, p.upright ? p.play.sin : 0);
+      lk.r, lk.g, lk.b, puddle ? 1 : lk.a, p.glow);
     return;
   }
   if (p.tr) drawTrail(toon, p, lk.r, lk.g, lk.b, lk.a);

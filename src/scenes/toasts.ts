@@ -56,7 +56,7 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'no-staff') return 'Take your staff in hand to cast.';
   if (e.type === 'act-refused' && e.act === 'make') return MAKE_REFUSED[e.reason] ?? null;
   if (e.type === 'act-refused' && e.act === 'bar') return e.reason === 'full' ? 'The hotbar is full.' : null;
-  if (e.type === 'barrier-broken') return 'A root barrier has been broken through!';
+  if (e.type === 'barrier-broken') return 'A barrier dome has been broken through!';
   if (e.type === 'act-refused' && e.act === 'place') return PLACE_REFUSED[e.reason] ?? null;
   if (e.type === 'act-refused' && e.act === 'lift') return e.reason === 'busy' ? 'The roots will not go back down tonight.' : 'There is no defense beside you.';
   // the garden: why the interact key did nothing at a plot, or an earth spell made no more of them
@@ -79,6 +79,7 @@ export function stepToasts(list: Toast[]): void {
   for (let i = list.length - 1; i >= 0; i--) { const t = list[i]; if (t && ++t.t >= TOAST_STEPS) list.splice(i, 1); }
 }
 
-export function drawToasts(c: Ctx, list: readonly Toast[]): void {
-  list.forEach((n, i) => label(c, n.text, view.w / 2, 70 + i * 16, { align: 'center', outline: true }));
+/** `lower`: start that many pixels further down (a boss's bar stands where the first lines would go). */
+export function drawToasts(c: Ctx, list: readonly Toast[], lower = 0): void {
+  list.forEach((n, i) => label(c, n.text, view.w / 2, 70 + lower + i * 16, { align: 'center', outline: true }));
 }

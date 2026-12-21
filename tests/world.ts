@@ -2,7 +2,7 @@
 // rules, the overlay stack and the dev script.
 import assert from 'node:assert/strict';
 import { asciiMap, describe } from '../src/dev/ascii';
-import { parseScript, play } from '../src/dev/script';
+import { COMMANDS, parseScript, play } from '../src/dev/script';
 import { newArea } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
 import { addItem, countItem, newBag, removeItem } from '../src/game/bag';
@@ -122,6 +122,12 @@ assert.ok(!stack.open);
 const ops = parseScript('walk ne 10; wait 5\ncast; rune 2; interact; face w; tp 3 4; mana 50; xp 10; hint heal');
 assert.equal(ops.reduce((n, op) => n + (op.kind === 'steps' ? op.n : 0), 0), 18);
 assert.throws(() => parseScript('jump 3'), /unknown command/);
+// the commands are one table: each says what it does, the error for an unknown one lists them all, and a word
+// every object answers to (toString) is not a command
+for (const [name, c] of Object.entries(COMMANDS)) assert.ok(/^[a-z]+$/.test(name) && c.does.length > 0, `the script command ${name} says what it does`);
+assert.throws(() => parseScript('jump 3'), (e: unknown) => e instanceof Error && Object.keys(COMMANDS).every(name => e.message.includes(name)));
+assert.throws(() => parseScript('toString'), /unknown command/);
+assert.deepEqual(parseScript('cast ring; track').map(op => op.kind === 'steps' && [op.intent.cast, op.intent.shape, op.intent.track]), [[true, 'ring', undefined], [false, undefined, '']]);
 assert.throws(() => parseScript('walk sideways 3'), /not a direction/);
 assert.throws(() => parseScript('wait soon'), /expected a number/);
 assert.throws(() => parseScript('hint nonsense'), /no spell/);

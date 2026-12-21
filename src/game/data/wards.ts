@@ -36,8 +36,8 @@ export const WARDS: WardRow[] = [
     about: 'Crystals that slow nearby monsters until their light runs out. Earth on their ground makes a mud moat.',
     effects: [{ tag: 'water', slow: 80 }], size: 2, charges: 30, radius: 88, every: 60,
     cost: [{ item: 'ore', count: 1 }, { item: 'salt', count: 1 }] },
-  { id: 'barrier', name: 'Root barrier', kind: 'barrier', icon: 'icon_ward_barrier',
-    about: 'Roots that rise into a thicket on the defense night. Two side by side close a road.',
+  { id: 'barrier', name: 'Barrier dome', kind: 'barrier', icon: 'icon_ward_barrier',
+    about: 'A rune ring that rises into a dome of magic on the defense night. Two side by side close a road.',
     effects: [], size: 2, charges: 0, radius: 0, every: 0, hp: 90,
     cost: [{ item: 'herb', count: 3 }, { item: 'wood', count: 2 }] },
 ];

@@ -26,32 +26,6 @@
    ],
    "rows": 3,
    "note": "The ember trap, flat on the ground, 2 by 2 tiles. Rows: three, two and one burst left. Drawn by scripts/defenseart.py (a stand-in)."
-  },
-  "barrier": {
-   "file": "defenses/barrier.png",
-   "w": 64,
-   "h": 96,
-   "frames": 1,
-   "fps": 1,
-   "foot": [
-    32,
-    88
-   ],
-   "rows": 3,
-   "note": "A raised root barrier, 2 by 2 tiles: the picture its models wear (art-src/models/models.ts, assets/models/defenses/barrier.glb). Rows: whole, gashed, gashed deep. Picture from PixelLab, the gashes painted by scripts/defenseart.py."
-  },
-  "barrier-seed": {
-   "file": "defenses/barrier-seed.png",
-   "w": 64,
-   "h": 64,
-   "frames": 4,
-   "fps": 4,
-   "foot": [
-    32,
-    32
-   ],
-   "rows": 1,
-   "note": "A barrier asleep until the defense night: a 2 by 2 tile patch of sprouts. Drawn by scripts/defenseart.py (a stand-in)."
   }
  }
 }

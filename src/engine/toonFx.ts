@@ -1,12 +1,12 @@
 // Toon particles: the effects of spells, hits, fires and smoke, drawn on the stage as small solid shapes instead of sheets of sprites. Every bit
 // is a low-poly mesh (an ember is a twenty-sided ball, a rock a twelve-sided one, a leaf a flattened diamond, a flame a pointed teardrop) shaded
 // in three flat steps of light and ringed by a dark ink hull a pixel or so wide, like the game's models. Rings and
-// puddles lie on the ground, trails are ribbons with their own ink, and see-through puffs (mist, a light haze) are
-// flat uninked shapes. They are drawn after the stage's soft copies, so they are never bloomed: what glows lights the
+// puddles lie on the ground, trails are ribbons with their own ink, see-through puffs (mist, a light haze) are
+// flat uninked shapes, and a dome is a see-through half ball with a brighter rim. They are drawn after the stage's soft copies, so they are never bloomed: what glows lights the
 // ground through the stage's lights instead. Every solid bit writes 0 to the scene's alpha (all else leaves it at 1),
 // which tells the final pass to keep it sharp where the picture is out of focus.
 //
-// The stage owns one of these (`Diorama.toon`). A scene fills it each frame with `mesh`, `ground`, `flat` and
+// The stage owns one of these (`Diorama.toon`). A scene fills it each frame with `mesh`, `ground`, `flat`, `dome` and
 // `trail`, in map pixels like everything else on the stage, and the stage draws it with the depth of the scene, after
 // the cards and before the sheet of effects. It knows nothing of spells or fires: src/scenes/particleFx.ts says what to draw.
 import {
@@ -112,14 +112,12 @@ void main(){
 
 // what lies on the ground: rings, dashed rings and puddles, each a square around its middle
 const GROUND_VERT = `
-in vec3 iPos; in vec4 iG; in vec4 iCol; in float iGlow; in vec2 iUp;
+in vec3 iPos; in vec4 iG; in vec4 iCol; in float iGlow;
 out vec2 vM; out vec4 vG; out vec4 vCol; out float vGlow;
 void main(){
   float R = iG.x + iG.y * 0.5 + 2.0;
   vM = position.xy * R;
-  // lying flat, or (iUp, a direction along the ground) standing on edge along that direction, its middle at iPos
-  vec3 off = dot(iUp, iUp) > 0.0 ? vec3(vM.x * iUp.x, vM.x * iUp.y, vM.y) : vec3(vM, 0.0);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + off, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(vM, 0.0), 1.0);
   vG = iG; vCol = iCol; vGlow = iGlow;
 }`;
 const GROUND_FRAG = HEAD + `
@@ -270,7 +268,7 @@ function runeTexture(): DataTexture {
 
 const MESH_SPEC = [['iPos', 3], ['iQ', 4], ['iS', 3], ['iCol', 4], ['iGlow', 1]] as const;
 const FLAT_SPEC = [['iPos', 3], ['iVel', 3], ['iCol', 4], ['iP', 4], ['iGlow', 1]] as const;
-const GROUND_SPEC = [['iPos', 3], ['iG', 4], ['iCol', 4], ['iGlow', 1], ['iUp', 2]] as const;
+const GROUND_SPEC = [['iPos', 3], ['iG', 4], ['iCol', 4], ['iGlow', 1]] as const;
 const DOME_SPEC = [['iPos', 3], ['iD', 4], ['iCol', 4], ['iGlow', 1]] as const;
 const TRAIL_SPEC = [['iA', 3], ['iB', 3], ['iW', 2], ['iCA', 4], ['iCB', 4], ['iGlow', 1]] as const;
 
@@ -341,18 +339,15 @@ export class ToonFx {
     put(c[0], i, x, y, h); put(c[1], i, vx, vy, vh); put(c[2], i, r, g, b, a); put(c[3], i, size, rot, shape, stretch); put(c[4], i, glow);
   }
 
-  /**
-   * Something lying on the ground at (x, y), `h` above it: a ring of radius `radius` and band `thick` (`RING`, `DASHED`, turned by `rot`) or a puddle (`PUDDLE`).
-   * With (`ux`, `uy`), a direction along the ground, it stands on edge along that direction instead, its middle `h` up.
-   */
-  onGround(shape: number, x: number, y: number, h: number, radius: number, thick: number, rot: number, r: number, g: number, b: number, a: number, glow: number, ux = 0, uy = 0): void {
+  /** Something lying on the ground at (x, y), `h` above it: a ring of radius `radius` and band `thick` (`RING`, `DASHED`, turned by `rot`) or a puddle (`PUDDLE`). */
+  onGround(shape: number, x: number, y: number, h: number, radius: number, thick: number, rot: number, r: number, g: number, b: number, a: number, glow: number): void {
     const it = this.ground, i = it.next();
     if (i < 0) return;
     const c = it.cols;
-    put(c[0], i, x, y, h); put(c[1], i, radius, thick, shape, rot); put(c[2], i, r, g, b, a); put(c[3], i, glow); put(c[4], i, ux, uy);
+    put(c[0], i, x, y, h); put(c[1], i, radius, thick, shape, rot); put(c[2], i, r, g, b, a); put(c[3], i, glow);
   }
 
-  /** A see-through dome standing on the ground at (x, y), `h` above it, `radius` across its foot from the middle; `time` moves the sheen up its skin. */
+  /** A see-through dome standing on the ground at (x, y), `h` above it, `radius` across its foot from the middle; `time` (seconds) moves the sheen up its skin. */
   dome(x: number, y: number, h: number, radius: number, r: number, g: number, b: number, a: number, glow: number, time: number): void {
     const it = this.domes, i = it.next();
     if (i < 0) return;

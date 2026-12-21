@@ -22,17 +22,17 @@ import { ITEMS, itemRow } from '../src/game/data/items';
 import { recipeRow, RECIPES } from '../src/game/data/recipes';
 import { repairRow } from '../src/game/data/repairs';
 import { BENCH_USE, BREWING, canBrew } from '../src/game/alchemy';
-import { QUICK_SLOTS, USE_WALK } from '../src/game/consume';
+import { QUICK_SLOTS } from '../src/game/consume';
 import { STORE_USE, storeOpen } from '../src/game/store';
 import { gameMinutes } from '../src/game/clock';
 import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
-import { ALL_REQUESTS, requestRow } from '../src/game/data/requests';
+import { ALL_REQUESTS, requestRow, type Goal } from '../src/game/data/requests';
 import { RUNES } from '../src/game/data/runes';
 import { SKILLS, TWIN_RUNES } from '../src/game/data/skills';
 import { skillRow } from '../src/game/skills';
 import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
-import { landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
+import { baseDamage, landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { isSoaked, VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame } from '../src/game/fx';
@@ -42,9 +42,9 @@ import { canPlot, MAX_PLOTS, plotKey } from '../src/game/garden';
 import { treeRow } from '../src/game/data/trees';
 import { cutsIn, felled, standsOn } from '../src/game/timber';
 import { HIT_FEEL, liveSteps, stepHitPause, tierOf } from '../src/game/hitFeel';
-import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
+import { ACCEL_STEPS, CAST_WALK, MAX_STEP_DIST, DODGE_INVULN, DODGE_STEPS, dodgeSpeed, LOCK_RANGE, MANA_REGEN_STEPS, USE_WALK, WALK_SPEED } from '../src/game/mage';
 import { MAGE_HP, MAGE_MANA } from '../src/game/mage';
-import { monsterRow, MONSTERS, WEAK_DAMAGE } from '../src/game/data/monsters';
+import { isBoss, monsterRow, MONSTERS, RESIST_DAMAGE, WEAK_DAMAGE } from '../src/game/data/monsters';
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD, WALL_STEPS } from '../src/game/spells';
 import { grant, levelOf, skillPoints, unlocked } from '../src/game/progress';
@@ -72,7 +72,7 @@ import { keysOf } from '../src/guards';
 import { HIGH_LEVEL, holdsWater, lowestAt, tideFalling, tideLevel } from '../src/game/tide';
 import { BANKED } from '../src/game/actors';
 import { beach, CREEK_NECK } from '../src/game/areas/beach';
-import { LONGEST, pushShare, STATE_IDS, STATE_STEPS, stateOf, stepStates, type StateId } from '../src/game/states';
+import { LONGEST, propStateOf, pushShare, STATE_IDS, STATE_STEPS, stateOf, stepStates, type StateId } from '../src/game/states';
 
 /** `PROPS_PART=2/4` checks only every fourth property, from the third on: tests/run.ts splits this file over the cores that way. */
 const partMatch = /^(\d+)\/(\d+)$/.exec(process.env.PROPS_PART ?? '');
@@ -732,6 +732,33 @@ check('a shot that crosses any part of a monster\'s body lands on it, and one th
     if (burst.target) assert.ok(east ? burst.x <= x0 : burst.x >= x0);
   });
 
+/** How many times its damage a hit of this element does to this monster: double on its weak element, half on one it resists. */
+const elementTimes = (row: string, tag: Tag): number => (tag === monsterRow(row).weak ? WEAK_DAMAGE : monsterRow(row).resists.includes(tag) ? RESIST_DAMAGE : 1);
+
+check('a monster takes double from its weak element, half from one it resists and the plain damage from the rest, and the hit says which',
+  fc.tuple(anyMonster, fc.constantFrom<Tag>('fire', 'water', 'earth', 'wind', 'force'), fc.option(fc.integer({ min: 1, max: 40 }), { nil: undefined }), fc.option(fc.integer({ min: 1, max: 40 }), { nil: undefined })), ([row, tag, damage, bite]) => {
+    const { w, foe } = lone(row, 60, 0);
+    foe.state = 'recover'; // (a shell is open)
+    foe.hp = foe.maxHp = 1000;
+    const r = monsterRow(row), weak = tag === r.weak, resisted = r.resists.includes(tag);
+    assert.equal(weak && resisted, false, 'never both');
+    const out: GameEvent[] = [];
+    landEffect(w, out, { tag, ...(damage === undefined ? {} : { damage }), ...(bite === undefined ? {} : { bite }) }, { id: 'mage', team: 'town' }, { kind: 'actor', id: foe.id }, foe.x, foe.y);
+    // a spell with little or no damage of its own still bites a monster that is weak to its element, and nothing else
+    const base = Math.max(damage ?? 0, weak ? bite ?? 0 : 0);
+    const want = base * (weak ? WEAK_DAMAGE : resisted ? RESIST_DAMAGE : 1);
+    assert.equal(1000 - foe.hp, want);
+    const hurt = eventsOf(out, 'actor-hurt');
+    assert.equal(hurt.length, want > 0 ? 1 : 0);
+    for (const h of hurt) assert.deepEqual([h.amount, h.weak === true, h.resisted === true], [want, weak, resisted]);
+    // a boss is never shoved
+    if (isBoss(row)) {
+      const at = [foe.x, foe.y];
+      landEffect(w, [], { tag: 'force', push: 40 }, { id: 'mage', team: 'town' }, { kind: 'actor', id: foe.id }, foe.x, foe.y);
+      assert.deepEqual([foe.x, foe.y], at);
+    }
+  });
+
 check('a shell turns away every hit and shove while its owner is tucked in, and none once it has opened to attack',
   fc.tuple(anyMonster, fc.constantFrom('idle', 'notice', 'approach', 'windup', 'strike', 'recover', 'stagger'), fc.constantFrom<Tag>('fire', 'water', 'earth', 'wind', 'force'),
     fc.integer({ min: 0, max: 60 }), fc.integer({ min: 0, max: 60 }), fc.boolean()), ([row, state, tag, damage, push, foeSide]) => {
@@ -743,7 +770,7 @@ check('a shell turns away every hit and shove while its owner is tucked in, and 
     landEffect(w, out, { tag, damage, push }, { id: 'mage', team: foeSide ? 'town' : foe.team }, { kind: 'actor', id: foe.id }, foe.x, foe.y);
     const blocked = eventsOf(out, 'hit-blocked').length;
     if (shut || !foeSide) assert.deepEqual([foe.hp, foe.x, foe.y], [foe.maxHp, at.x, at.y], 'untouched');
-    else assert.equal(foe.hp, Math.max(0, foe.maxHp - damage * (tag === monsterRow(row).weak ? WEAK_DAMAGE : 1)));
+    else assert.equal(foe.hp, Math.max(0, foe.maxHp - baseDamage({ tag, damage }, tag === monsterRow(row).weak) * elementTimes(row, tag)));
     // it says so exactly when there was something to turn away, and never together with being hurt
     assert.equal(blocked, shut && foeSide && (damage > 0 || push > 0) ? 1 : 0);
     if (blocked) assert.equal(eventsOf(out, 'actor-hurt').length, 0);
@@ -785,7 +812,7 @@ check('a shot flies over what its caster\'s side has built, and lands on what th
     const side = east ? 1 : -1;
     const { w, foe } = lone(row, side * 150, 0);
     fc.pre(propAt(town, foe.x, foe.y) === null);
-    // a thicket of roots (or a fallen tree, when it is not his) across the line between them
+    // a barrier's dome (or a fallen tree, when it is not his) across the line between them
     const wall = newActor({ id: 'wall', kind: 'obstacle', team: own ? 'town' : 'wild', row: 'barrier', x: w.mage.x + side * at, y: w.mage.y + dy, maxHp: 90, feet: { halfW: 30, halfD: 30 } });
     stateIn(w, 'town').actors.push(wall);
     w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: w.mage.x, y: w.mage.y, vx: side * 4, vy: 0, left: 176, t: 0 });
@@ -1171,6 +1198,24 @@ const requestOp = fc.oneof(
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('kill' as const), who: fc.nat(VILLAGERS.length - 1) }) },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('play' as const), part: stretch }) },
 );
+/**
+ * A goal's progress read the plain way, each part making its own answer: 'all' adds its parts up and 'any' takes the
+ * part furthest along. The rules keep one tally and make nothing (they ask every step), and must agree with this.
+ */
+function plainProgress(w: World, area: string, goal: Goal, counts: readonly number[], at = { i: 0 }): { done: number; of: number } {
+  if (goal.kind === 'all' || goal.kind === 'any') {
+    const parts = goal.of.map(g => plainProgress(w, area, g, counts, at));
+    if (goal.kind === 'all') return { done: parts.reduce((n, p) => n + p.done, 0), of: parts.reduce((n, p) => n + p.of, 0) };
+    return parts.reduce((best, p) => p.done / p.of > best.done / best.of ? p : best);
+  }
+  const n = counts[at.i++] ?? 0;
+  if (goal.kind === 'quench') return { done: n, of: Math.max(1, n + goal.props.filter(p => propStateOf(w, area, p) === 'burning').length) };
+  if (goal.kind === 'stage') return { done: Number(propStage(w, area, goal.prop) === goal.stage), of: 1 };
+  if (goal.kind === 'tide') return { done: Math.min(1, n), of: 1 };
+  const of = goal.kind === 'tag' ? goal.count ?? 1 : goal.kind === 'items' || goal.kind === 'defeat' ? goal.count : goal.kind === 'push' ? goal.dist : 1;
+  const have = goal.kind === 'items' ? countItem(w.bag, goal.item) : goal.kind === 'deed' ? Number(w.requests.deeds.includes(goal.deed)) : n;
+  return { done: Math.min(of, Math.floor(have)), of };
+}
 function runeIndexOf(): fc.Arbitrary<number> { return fc.integer({ min: 0, max: RUNES.length - 1 }); }
 
 check('requests keep their books: each ends once and stays ended, pays exactly its reward once, and the map follows',
@@ -1210,6 +1255,7 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
         assert.ok(st.counts.every(n => Number.isFinite(n) && n >= 0));
         const p = requestProgress(w, row.id);
         assert.ok(p.of > 0 && p.done >= 0 && p.done <= p.of);
+        assert.deepEqual(p, plainProgress(w, row.area, row.goal, st.counts), `${row.id}: its progress is the plain reading of its goal`);
         if (st.status === 'done') assert.ok(st.taken && st.ended >= st.opened);
         if (st.status === 'open') assert.ok(w.time.day >= st.opened && w.time.day <= st.opened + row.openDays - 1 || w.requests.day !== w.time.day, `${row.id} is open only on its days`);
         // what a request puts on the map is there exactly while the request is open

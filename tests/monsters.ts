@@ -7,7 +7,8 @@ import { LOCK_BREAK, LOCK_RANGE } from '../src/game/mage';
 import { canStand } from '../src/game/area';
 import { forest } from '../src/game/areas/forest';
 import { town } from '../src/game/areas/town';
-import { MONSTERS, monsterRow, WEAK_DAMAGE } from '../src/game/data/monsters';
+import { MONSTERS, monsterRow, RESIST_DAMAGE, WEAK_BITE, WEAK_DAMAGE } from '../src/game/data/monsters';
+import { SPELLS } from '../src/game/data/spells';
 import { AREAS } from '../src/game/areas';
 import { BANDS } from '../src/game/data/mine';
 import { landEffect, shelled, TAGS } from '../src/game/effects';
@@ -40,8 +41,9 @@ function duel(row: string, dx: number, seed = 1): { w: World; foe: Actor } {
 }
 const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
 
-// each monster has one weak element, all different, and an effect of that element hurts it WEAK_DAMAGE times as much;
-// the hit says so, and its tier follows the bigger amount
+// each monster has one weak element, and an effect of that element hurts it WEAK_DAMAGE times as much; an effect of
+// an element it resists hurts it RESIST_DAMAGE times as much (decided by Wes: weak is double, resisted is half).
+// The hit says which, and its tier follows the amount
 {
   // no two that meet in one place share a weakness: the monsters of the map's areas, and each depth band of the mine
   const above = MONSTERS.filter(r => Object.values(AREAS).some(a => a.spawns.some(s => s.monster === r.id)));
@@ -53,14 +55,34 @@ const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
       const { w, foe } = duel(row.id, 200);
       if (row.shell) foe.state = 'recover'; // a shell is only open while it attacks
       const events: GameEvent[] = [];
-      landEffect(w, events, { tag, damage: 5 }, { id: w.mage.id, team: w.mage.team }, { kind: 'actor', id: foe.id }, foe.x, foe.y);
+      landEffect(w, events, { tag, damage: 12 }, { id: w.mage.id, team: w.mage.team }, { kind: 'actor', id: foe.id }, foe.x, foe.y);
       const hurt = eventsOf(events, 'actor-hurt');
       assert.equal(hurt.length, 1);
-      const weak = tag === row.weak;
-      assert.equal(must(hurt[0], 'hurt[0]').amount, weak ? 5 * WEAK_DAMAGE : 5, `${tag} on ${row.id}`);
+      const weak = tag === row.weak, resisted = row.resists.includes(tag);
+      assert.equal(must(hurt[0], 'hurt[0]').amount, Math.min(row.hp, weak ? 12 * WEAK_DAMAGE : resisted ? 12 * RESIST_DAMAGE : 12), `${tag} on ${row.id}`);
       assert.equal(!!must(hurt[0], 'hurt[0]').weak, weak);
+      assert.equal(!!must(hurt[0], 'hurt[0]').resisted, resisted);
     }
   }
+  assert.deepEqual([WEAK_DAMAGE, RESIST_DAMAGE], [2, 0.5]);
+  // a spell of the weak element that carries little or no damage of its own (a splash of water, a puff of wind) still
+  // bites: its `bite`, doubled. Its own damage counts where that is more, and it bites nothing that is not weak to it.
+  // An effect without a bite (a ward's water) hurts nobody
+  for (const row of MONSTERS) {
+    for (const tag of ['fire', 'water', 'earth', 'wind'] as const) {
+      for (const [effect, want] of [[{ tag }, 0], [{ tag, bite: WEAK_BITE }, WEAK_BITE], [{ tag, damage: 2, bite: WEAK_BITE }, WEAK_BITE], [{ tag, damage: 30, bite: 20 }, 30]] as const) {
+        const { w, foe } = duel(row.id, 200);
+        foe.hp = foe.maxHp = 1000;
+        if (row.shell) foe.state = 'recover';
+        const events: GameEvent[] = [];
+        landEffect(w, events, effect, { id: w.mage.id, team: w.mage.team }, { kind: 'actor', id: foe.id }, foe.x, foe.y);
+        const amount = eventsOf(events, 'actor-hurt')[0]?.amount ?? 0, own = 'damage' in effect ? effect.damage : 0;
+        assert.equal(amount, tag === row.weak ? want * WEAK_DAMAGE : own * (row.resists.includes(tag) ? RESIST_DAMAGE : 1), `${JSON.stringify(effect)} on ${row.id}`);
+      }
+    }
+  }
+  // every water, earth and wind effect of the mage's spells carries a bite, so each monster has a spell that suits it
+  for (const s of SPELLS) for (const fx of s.effects) if (fx.tag === 'water' || fx.tag === 'earth' || fx.tag === 'wind') assert.ok((fx.bite ?? 0) >= WEAK_BITE, `${s.id}'s ${fx.tag} bites`);
   // the mage has no weakness
   const w = newWorld();
   const events: GameEvent[] = [];
@@ -80,8 +102,12 @@ const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
   assert.ok(crabs.length > 0 && crabs.every(a => a.row === 'shell-crab'), 'only Shell Crabs live on the beach');
   const monsters = [...stateIn(w, 'forest').actors.filter(a => a.kind === 'monster'), ...crabs];
   assert.ok(!stateIn(w, 'forest').actors.some(a => a.row === 'shell-crab'));
-  // every monster lives somewhere above ground, but those of the mine's depth bands, which only the mine spawns
-  const aboveGround = MONSTERS.filter(m => !BANDS.some(b => b.monsters.includes(m.id)) || Object.values(AREAS).some(a => a.spawns.some(s => s.monster === m.id)));
+  // every monster lives somewhere above ground, but those of the mine's depth bands, which only the mine spawns, and
+  // the raiders and bosses, which only a defense night sends (tests/defense.ts checks that every one of them comes)
+  const lives = (id: string): boolean => Object.values(AREAS).some(a => a.spawns.some(s => s.monster === id));
+  const raidOnly = (id: string): boolean => !lives(id) && !BANDS.some(b => b.monsters.includes(id));
+  assert.deepEqual(MONSTERS.filter(m => raidOnly(m.id)).map(m => m.id), ['dusk-moth', 'bark-ram', 'balm-toad', 'briar-mother', 'slag-golem']);
+  const aboveGround = MONSTERS.filter(m => !raidOnly(m.id) && (!BANDS.some(b => b.monsters.includes(m.id)) || lives(m.id)));
   assert.deepEqual([...new Set(monsters.map(a => a.row))].sort(), aboveGround.map(m => m.id).sort());
   for (const a of monsters) {
     assert.equal(a.state, 'idle');
@@ -615,7 +641,7 @@ function fireballLands(w: World): GameEvent[] {
     assert.ok(!shelled(d.foe), state);
     const out: GameEvent[] = [];
     landEffect(d.w, out, { tag: 'fire', damage: 5, push: 20 }, { id: 'mage', team: 'town' }, { kind: 'actor', id: 'foe' }, d.foe.x, d.foe.y);
-    assert.equal(d.foe.hp, d.foe.maxHp - 5, state);
+    assert.equal(d.foe.hp, d.foe.maxHp - 5 * RESIST_DAMAGE, state); // (the crab resists fire)
     assert.deepEqual(eventsOf(out, 'hit-blocked'), []);
   }
   for (const state of ['idle', 'notice', 'approach']) {

@@ -52,19 +52,7 @@ export const DEFENSE = {
 } as const;
 
 /** The ground a defense takes up: a square `size` tiles a side (2 by 2 for all three), a little short of the tile lines. */
-/** How a barrier is turned: 0 its wall runs east to west, 1 north to south. */
-export type Turn = 0 | 1;
-/** Half the thickness of a barrier's wall, in pixels: the strip of ground it blocks is this deep each side of its line. */
-export const WALL_HALF = 9;
-/**
- * The ground a defense takes. A trap or a ward takes its whole square. A barrier is a wall: it blocks a strip across
- * the middle of its square, as long as the square and `WALL_HALF` each side of the line, the way it is turned.
- */
-export const feetOf = (row: WardRow, turn: Turn = 0): Feet => {
-  const half = row.size * 16 - 2;
-  if (row.kind !== 'barrier') return { halfW: half, halfD: half };
-  return turn ? { halfW: WALL_HALF, halfD: half } : { halfW: half, halfD: WALL_HALF };
-};
+export const feetOf = (row: WardRow): Feet => ({ halfW: row.size * 16 - 2, halfD: row.size * 16 - 2 });
 export const MONSTER_FEET: Feet = { halfW: 9, halfD: 4 };
 /** Where the inn's door is hit: just inside the wall above the doorstep, so nobody can stand on it. */
 export const INN_DOOR = { id: 'inn-door', x: DOORS.inn.x, y: DOORS.inn.y - 12 };
@@ -79,8 +67,6 @@ export interface Placed {
   charges: number;
   /** Steps until it can fire again. */
   cd: number;
-  /** A barrier turned to run north to south (1). Absent, it runs east to west. */
-  turn?: Turn;
   /** A frost ward's ground churned to mud by an earth spell: steps until it dries (defense/moat.ts). Absent when it is not. */
   mud?: number;
 }
@@ -90,7 +76,7 @@ export interface Night {
   phase: 'fight' | 'won' | 'lost';
   /** How many rows of WAVES have arrived, the wave now on, and the monsters still to walk in. */
   arrived: number; wave: number;
-  queue: Array<{ monster: string; gate: string }>;
+  queue: Array<{ monster: string; gate: string; hp?: number }>;
   /** Steps until the next monster in the queue walks in. */
   gap: number;
   /** Monsters sent so far, the ids of the ones still alive, and how many have been beaten. */
@@ -101,12 +87,12 @@ export interface Night {
   after: number;
   /** Villagers hurt and killed when the inn fell. */
   hurt: string[]; died: string[];
+  /** The raid's boss while it stands in the town: its actor id. Absent before it walks in and once it has fallen. */
+  boss?: string;
 }
 
 export interface DefenseState {
   placed: Placed[];
-  /** How the barrier in his hand is turned: the next one set down stands this way. Absent, east to west. */
-  turn?: Turn;
   /** How many defenses have ever been placed (makes their ids). */
   made: number;
   /** The night in progress, from dusk until the morning after. Null on every other step. */
@@ -146,6 +132,17 @@ export const sheltering = (world: World, id: string): boolean =>
 /** Game minutes until the night begins, on its day; null on other days and once it has begun. */
 export const minutesToNight = (world: World): number | null =>
   nightAhead(world) && !world.defense.night && world.time.minutes < DEFENSE.start ? DEFENSE.start - world.time.minutes : null;
+/** The raid's boss, while it stands in the town. */
+export function bossActor(world: World): Actor | null {
+  const id = world.defense.night?.boss;
+  return id === undefined ? null : townActors(world).find(a => a.id === id && a.hp > 0) ?? null;
+}
+/**
+ * The night's time is up and its boss still stands: the clock waits at the last minute until the boss falls or the
+ * inn does (time.ts), so a boss cannot be waited out.
+ */
+export const clockHeld = (world: World): boolean =>
+  world.defense.night?.phase === 'fight' && world.defense.night.boss !== undefined && world.time.minutes >= DEFENSE.end - 1;
 /** The inn's health now and at its best, while a night is on. */
 export function innHealth(world: World): { hp: number; max: number } | null {
   const n = world.defense.night;

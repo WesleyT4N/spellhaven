@@ -2,60 +2,17 @@
 // (play), `npm run sim` (scripts/sim.ts), and the browser hook that `npm run drive` talks to (dev/hook.ts).
 // Pure: it imports only the rules, so it runs in Node.
 //
-//   walk <dir> <steps>   hold a direction (n, ne, e, se, s, sw, w, nw, or north, up, left ...)
-//   wait <steps>         let time pass
-//   cast [shape]         press cast; with a shape, press it and cast in the same step, as a flick of the touch cast button does
-//   dodge                press dodge (the dodge step)
-//   lock                 press aim lock (locks onto a foe, or lets go)
-//   rune <n>             press rune key n (1 to 4)
-//   interact             press interact
-//   clear                press clear: the runes pressed so far are dropped
-//   sleep                go to bed (only works next to the bed; no question asked)
-//   clock <h:mm>         set the clock, 24-hour; 0:00 to 0:59 is after midnight (an edit, not a key)
-//   face <dir>           turn the mage without moving (an edit, not a key)
-//   tp <tx> <ty>         put the mage at a tile position, fractions allowed (an edit, not a key)
-//   calm                 monsters stand still and ignore everyone from here on; `calm off` wakes them (an edit)
-//   monster <row> <tx> <ty>   stand a monster at a tile position, as `dev:1`, `dev:2` ... (an edit; no monster lives in town by day)
-//   area <id>            put the mage where an area starts him (an edit, not a walk through an exit); `area mine` is floor 1
-//   floor <n>            put the mage at the ladder of a fresh floor n of the mine (an edit, as the mouth or lift would)
-//   day <n>              move the calendar on n days (an edit: nothing else a night does happens)
-//   mana <n>             set the mage's mana (an edit)
-//   xp <n>               add XP (an edit; a rune unlocked by XP opens on the next step)
-//   hint <spell>         give the mage the hint for a spell, as a villager would (an edit)
-//   take <request>       take a request, as choosing its note on the board does (a press, like a key)
-//   track [request]      follow a taken request in the quest tracker, as choosing it in the quest log does; no request is the story's goal
-//   hold <slot|item>     take a hotbar slot in hand (1 to 6), or the slot holding an item (staff, trap ...)
-//   next / last          step along the hotbar, as the X and Z keys do
-//   bar <item> [slot]    put food or a potion on the hotbar, or take it off; with a slot (1 to 6), put any item that can be held in that slot
-//   make <ward>          make a defense from its materials (trap, ward or barrier), as the bag's Craft tab does
-//   place <ward>         set a defense from the pack down in front of the mage, as holding it and pressing cast does
-//   lift                 take back the nearest placed defense
-//   deed <name>          report a deed a request waits for, as another system would (an edit)
-//   job <request>        open a request as its morning would, even a daily job the morning did not pick (an edit)
-//   stage <area> <prop> <n>   put a prop in stage n, the look a request would leave it in (an edit; 0 is its own sprite)
-//   give <item> <n>      put items in the bag (an edit)
-//   set <path> <value>   write a number into the World, such as `set time.minutes 1080` (an edit, not a key)
-//   gold <n>             add gold (an edit)
-//   order <upgrade>      order a tower upgrade at the smith's book; upgrade <id> has it built on the next step (an edit)
-//   give <item> [n]      put items in the bag (an edit)
-//   pass <minutes>       move the clock on that many game minutes (an edit: a brew finishes on the next step)
-//   buy <item>, sell <item>     ask the store for one trade, as its screen does (only works at the stall)
-//   repair [id]          ask for a tower repair, as the bench's screen does (only works at the bench; default `bench`)
-//   brew <recipe>        ask the bench to start a brew; `collect` takes the finished potion
-//   use <item>           eat or drink an item from the bag, as the bag screen does
-//   name <text>          name the town, as the naming screen does (only works while the story asks for a name)
-//   move <prop> <x> <y> [face]   stand a piece of the tower room's furniture at a spot in map pixels (brought onto the room's grid), without floating it there; `tidy` puts every piece back. The floating spell itself is the keys: interact or lock lifts, interact sets down, cast or lock turns, dodge sends it back
-//   quick <n>            press quick-item key n (1 or 2); `quickset <n> <item>` puts an item in that slot
-//   pickup               every piece lying in the mage's area goes into the bag at once, as if he had walked to each (an edit)
-//
-// Commands are separated by ; or new lines. 60 steps are one second.
+// Every command is one row of COMMANDS below: its name, the words it takes, what it does, and the code that
+// turns it into steps or an edit. A press is one step with a key down, as the keyboard would send it; an edit
+// writes to the World between steps, which no key can do. Commands are separated by ; or new lines. 60 steps
+// are one second.
 import { MINE } from '../game/areas/mine';
 import { enterFloor } from '../game/mine';
 import { DIRS, vecOf, type Dir } from '../game/actors';
 import { TILE } from '../game/area';
 import { AREAS } from '../game/areas';
 import { monsterRow } from '../game/data/monsters';
-import { isShapeId, SHAPE_IDS, spellRow } from '../game/data/spells';
+import { isShapeId, SHAPE_IDS, spellRow, type ShapeId } from '../game/data/spells';
 import type { GameEvent } from '../game/events';
 import { dropFlights } from '../game/flights';
 import { IDLE, type Intent } from '../game/intent';
@@ -90,107 +47,168 @@ function num(word: string | undefined, line: string): number {
   return n;
 }
 
+/** A request's id, or an error naming the command. */
+function request(word: string | undefined, line: string): string {
+  const id = word ?? '';
+  if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`);
+  return id;
+}
+
+/** A shape's id, or an error naming the command. */
+function shape(word: string | undefined, line: string): ShapeId {
+  const id = word ?? '';
+  if (!isShapeId(id)) throw new Error(`"${line}": expected a shape (${SHAPE_IDS.join(', ')})`);
+  return id;
+}
+
+/** A command as written: the first three words after its name, every word of it (the name is `words[0]`), and the whole of it for error messages. */
+interface Said { a: string | undefined; b: string | undefined; c: string | undefined; words: readonly string[]; line: string }
+/** What a command adds to the script. */
+interface Out {
+  /** Hold an intent for n steps. */
+  steps(n: number, intent: Intent): void;
+  /** One step with these keys down. */
+  press(intent: Partial<Intent>): void;
+  /** Write to the World between steps. */
+  edit(run: (world: World) => void): void;
+}
+interface Command {
+  /** The words it takes after its name. */
+  takes: string;
+  does: string;
+  run(said: Said, out: Out): void;
+}
+
+/** The script language: every command by name. */
+export const COMMANDS: Readonly<Record<string, Command>> = {
+  walk: { takes: '<dir> <steps>', does: 'hold a direction (n, ne, e, se, s, sw, w, nw, or north, up, left ...)', run: ({ a, b, line }, out) => {
+    const v = vecOf(dir(a, line));
+    out.steps(num(b, line), { ...IDLE, x: Math.sign(v.x), y: Math.sign(v.y) });
+  } },
+  wait: { takes: '<steps>', does: 'let time pass', run: ({ a, line }, out) => { out.steps(num(a, line), { ...IDLE }); } },
+  cast: { takes: '[shape]', does: 'press cast; with a shape, press it and cast in the same step, as a flick of the touch cast button does', run: ({ a, line }, out) => {
+    out.press(a !== undefined ? { cast: true, shape: shape(a, line) } : { cast: true });
+  } },
+  dodge: { takes: '', does: 'press dodge (the dodge step)', run: (_, out) => { out.press({ dodge: true }); } },
+  lock: { takes: '', does: 'press aim lock (locks onto a foe, or lets go)', run: (_, out) => { out.press({ lock: true }); } },
+  rune: { takes: '<n>', does: 'press rune key n (1 to 4)', run: ({ a, line }, out) => { out.press({ rune: num(a, line) - 1 }); } },
+  shape: { takes: '<shape>', does: 'press a shape key (bolt, spray, ring or wall)', run: ({ a, line }, out) => { out.press({ shape: shape(a, line) }); } },
+  interact: { takes: '', does: 'press interact', run: (_, out) => { out.press({ interact: true }); } },
+  clear: { takes: '', does: 'press clear: the runes pressed so far are dropped', run: (_, out) => { out.press({ clear: true }); } },
+  sleep: { takes: '', does: 'go to bed (only works next to the bed; no question asked)', run: (_, out) => { out.press({ sleep: true }); } },
+  clock: { takes: '<h:mm>', does: 'set the clock, 24-hour; 0:00 to 0:59 is after midnight (an edit)', run: ({ a, line }, out) => {
+    const [h, m] = (a ?? '').split(':').map(Number);
+    if (h === undefined || !Number.isInteger(h) || !Number.isInteger(m ?? 0) || h < 0 || h > 23 || (m ?? 0) < 0 || (m ?? 0) > 59) throw new Error(`"${line}": expected a time like 23:30`);
+    const minutes = h * 60 + (m ?? 0) + (h * 60 < DAY_START ? 24 * 60 : 0);
+    if (minutes >= DAY_END) throw new Error(`"${line}": the day ends at 1:00`);
+    out.edit(w => { w.time.minutes = minutes; w.time.tick = 0; });
+  } },
+  face: { takes: '<dir>', does: 'turn the mage without moving (an edit)', run: ({ a, line }, out) => { const d = dir(a, line); out.edit(w => { w.mage.dir = d; }); } },
+  tp: { takes: '<tx> <ty>', does: 'put the mage at a tile position, fractions allowed (an edit)', run: ({ a, b, line }, out) => {
+    const x = num(a, line) * TILE, y = num(b, line) * TILE;
+    out.edit(w => { w.mage.x = x; w.mage.y = y; });
+  } },
+  set: { takes: '<path> <value>', does: 'write a number into the World, such as `set time.minutes 1080` (an edit)', run: ({ a, b, line }, out) => {
+    const keys = (a ?? '').split('.'), value = num(b, line);
+    out.edit(w => {
+      // any object or list on the way: a list's items are read by their number, as a field
+      const box = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+      let at: unknown = w;
+      for (const k of keys.slice(0, -1)) at = box(at) ? at[k] : undefined;
+      const last = keys[keys.length - 1] ?? '';
+      if (!box(at) || typeof at[last] !== 'number') throw new Error(`"${line}": "${a}" is not a number in the World`);
+      at[last] = value;
+    });
+  } },
+  area: { takes: '<id>', does: 'put the mage where an area starts him (an edit, not a walk through an exit); `area mine` is floor 1', run: ({ a, line }, out) => {
+    const area = AREAS[a ?? ''];
+    if (!area) throw new Error(`"${line}": "${a}" is not an area (${Object.keys(AREAS).join(', ')})`);
+    // the mine is a fresh floor each time: `area mine` goes down to its first floor, as the mouth does
+    if (area.id === MINE) out.edit(w => intoMine(w, 1));
+    else out.edit(w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; dropFlights(w); });
+  } },
+  floor: { takes: '<n>', does: 'put the mage at the ladder of a fresh floor n of the mine (an edit, as the mouth or lift would)', run: ({ a, line }, out) => {
+    const n = Math.max(1, Math.round(num(a, line)));
+    out.edit(w => intoMine(w, n));
+  } },
+  day: { takes: '<n>', does: 'move the calendar on n days (an edit: nothing else a night does happens)', run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.time.day += n; }); } },
+  monster: { takes: '<row> <tx> <ty>', does: 'stand a monster at a tile position, as `dev:1`, `dev:2` ... (an edit; no monster lives in town by day)', run: ({ a, b, c, line }, out) => {
+    const row = monsterRow(a ?? '').id, x = num(b, line) * TILE, y = num(c, line) * TILE;
+    out.edit(w => {
+      let n = 1;
+      while (w.monsters.brains[`dev:${n}`]) n++;
+      spawnMonster(w, w.mage.area, row, `dev:${n}`, x, y);
+    });
+  } },
+  calm: { takes: '[off]', does: 'monsters stand still and ignore everyone from here on; `calm off` wakes them (an edit)', run: ({ a }, out) => { const on = a !== 'off'; out.edit(w => { w.monsters.calm = on; }); } },
+  mana: { takes: '<n>', does: "set the mage's mana (an edit)", run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); }); } },
+  pickup: { takes: '', does: "every piece lying in the mage's area goes into the bag at once, as if he had walked to each (an edit)", run: (_, out) => { out.edit(pickUpAll); } },
+  xp: { takes: '<n>', does: 'add XP (an edit; a rune unlocked by XP opens on the next step)', run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.progress.xp += n; }); } },
+  hint: { takes: '<spell>', does: 'give the mage the hint for a spell, as a villager would (an edit)', run: ({ a }, out) => { const id = a ?? ''; spellRow(id); out.edit(w => { giveHint(w, [], id); }); } },
+  gold: { takes: '<n>', does: 'add gold (an edit)', run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.progress.gold = Math.max(0, w.progress.gold + n); }); } },
+  give: { takes: '<item> [n]', does: 'put items in the bag (an edit)', run: ({ a, b, line }, out) => {
+    const id = a ?? '', n = b === undefined ? 1 : num(b, line);
+    if (!itemRow(id)) throw new Error(`"${line}": "${id}" is not an item`);
+    out.edit(w => { addItem(w.bag, id, n); });
+  } },
+  pass: { takes: '<minutes>', does: 'move the clock on that many game minutes (an edit: a brew finishes on the next step)', run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.time.minutes += n; }); } },
+  buy: { takes: '<item>', does: 'ask the store for one trade, as its screen does (only works at the stall)', run: ({ a }, out) => { out.press({ act: { kind: 'buy', item: a ?? '' } }); } },
+  sell: { takes: '<item>', does: 'the other way: sell one to the store', run: ({ a }, out) => { out.press({ act: { kind: 'sell', item: a ?? '' } }); } },
+  repair: { takes: '[id]', does: "ask for a tower repair, as the bench's screen does (only works at the bench; default `bench`)", run: ({ a }, out) => { out.press({ act: { kind: 'repair', repair: a ?? 'bench' } }); } },
+  order: { takes: '<upgrade>', does: "order a tower upgrade at the smith's book", run: ({ a }, out) => { out.press({ act: { kind: 'order', upgrade: a ?? '' } }); } },
+  learn: { takes: '<skill>', does: "ask to learn a skill, as the grimoire's Skills page does", run: ({ a }, out) => { out.press({ act: { kind: 'learn', skill: a ?? '' } }); } },
+  upgrade: { takes: '<id>', does: 'have a tower upgrade built on the next step (an edit)', run: ({ a }, out) => { const id = a ?? ''; out.edit(w => { w.tower.upgrades.order = { id, day: w.time.day - 1 }; }); } },
+  brew: { takes: '<recipe>', does: 'ask the bench to start a brew', run: ({ a }, out) => { out.press({ act: { kind: 'brew', recipe: a ?? '' } }); } },
+  collect: { takes: '', does: 'take the finished potion from the bench', run: (_, out) => { out.press({ act: { kind: 'collect' } }); } },
+  move: { takes: '<prop> <x> <y> [face]', does: "stand a piece of the tower room's furniture at a spot in map pixels (brought onto the room's grid), without floating it there", run: ({ a, b, c, words }, out) => {
+    const face = words[4];
+    out.press({ act: { kind: 'move', prop: a ?? '', x: Number(b), y: Number(c), ...(face ? { face } : {}) } });
+  } },
+  tidy: { takes: '', does: "put every piece of the tower room's furniture back", run: (_, out) => { out.press({ act: { kind: 'tidy' } }); } },
+  use: { takes: '<item>', does: 'eat or drink an item from the bag, as the bag screen does', run: ({ a }, out) => { out.press({ act: { kind: 'use', item: a ?? '' } }); } },
+  quick: { takes: '<n>', does: 'press quick-item key n (1 or 2)', run: ({ a, line }, out) => { out.press({ quick: num(a, line) - 1 }); } },
+  quickset: { takes: '<n> <item>', does: 'put an item in quick slot n', run: ({ a, b, line }, out) => { out.press({ act: { kind: 'quick', slot: num(a, line) - 1, item: b ?? '' } }); } },
+  hold: { takes: '<slot|item>', does: 'take a hotbar slot in hand (1 to 6), or the slot holding an item (staff, trap ...)', run: ({ a, line }, out) => {
+    if (/^\d+$/.test(a ?? '')) out.press({ hold: num(a, line) - 1 });
+    else out.edit(w => { const i = w.bag.bar.indexOf(a ?? ''); if (i < 0) throw new Error(`"${line}": ${a} is not on the hotbar`); w.bag.held = i; });
+  } },
+  next: { takes: '', does: 'step along the hotbar, as the X key does', run: (_, out) => { out.press({ cycle: 1 }); } },
+  last: { takes: '', does: 'step back along the hotbar, as the Z key does', run: (_, out) => { out.press({ cycle: -1 }); } },
+  bar: { takes: '<item> [slot]', does: 'put food or a potion on the hotbar, or take it off; with a slot (1 to 6), put any item that can be held in that slot', run: ({ a, b, line }, out) => {
+    out.press({ act: { kind: 'bar', item: a ?? '', ...(b !== undefined ? { slot: num(b, line) - 1 } : {}) } });
+  } },
+  make: { takes: '<ward>', does: "make a defense from its materials (trap, ward or barrier), as the bag's Craft tab does", run: ({ a }, out) => { out.press({ act: { kind: 'make', ward: a ?? '' } }); } },
+  place: { takes: '<ward>', does: 'set a defense from the pack down in front of the mage, as holding it and pressing cast does', run: ({ a }, out) => { out.press({ act: { kind: 'place', ward: a ?? '' } }); } },
+  lift: { takes: '', does: 'take back the nearest placed defense', run: (_, out) => { out.press({ act: { kind: 'lift' } }); } },
+  name: { takes: '<text>', does: 'name the town, as the naming screen does (only works while the story asks for a name)', run: ({ line }, out) => { out.press({ act: { kind: 'name', name: line.slice(4).trim() } }); } },
+  take: { takes: '<request>', does: 'take a request, as choosing its note on the board does', run: ({ a, line }, out) => { out.press({ take: request(a, line) }); } },
+  track: { takes: '[request]', does: "follow a taken request in the quest tracker, as choosing it in the quest log does; no request is the story's goal", run: ({ a, line }, out) => {
+    out.press({ track: a ? request(a, line) : '' });
+  } },
+  job: { takes: '<request>', does: 'open a request as its morning would, even a daily job the morning did not pick (an edit)', run: ({ a, line }, out) => {
+    const id = request(a, line);
+    out.edit(w => { openRequest(w, [], id); });
+  } },
+  stage: { takes: '<area> <prop> <n>', does: 'put a prop in stage n, the look a request would leave it in (an edit; 0 is its own sprite)', run: ({ a, b, c, line }, out) => {
+    const area = a ?? '', prop = b ?? '', n = num(c, line);
+    out.edit(w => { setPropStage(w, area, prop, n); });
+  } },
+  deed: { takes: '<name>', does: 'report a deed a request waits for, as another system would (an edit)', run: ({ a }, out) => { const id = a ?? ''; out.edit(w => { noteDeed(w, id); }); } },
+};
+
 /** Turn script text into steps and edits. Throws on anything it does not understand. */
 export function parseScript(text: string): Op[] {
   const ops: Op[] = [];
-  const press = (intent: Partial<Intent>): void => { ops.push({ kind: 'steps', n: 1, intent: { ...IDLE, ...intent } }); };
+  const out: Out = {
+    steps: (n, intent) => { ops.push({ kind: 'steps', n, intent }); },
+    press: intent => { ops.push({ kind: 'steps', n: 1, intent: { ...IDLE, ...intent } }); },
+    edit: run => { ops.push({ kind: 'edit', run }); },
+  };
   for (const line of text.split(/[;\n]/).map(s => s.trim()).filter(Boolean)) {
-    const [cmd, a, b, c] = line.split(/\s+/);
-    if (cmd === 'walk') {
-      const v = vecOf(dir(a, line));
-      ops.push({ kind: 'steps', n: num(b, line), intent: { ...IDLE, x: Math.sign(v.x), y: Math.sign(v.y) } });
-    } else if (cmd === 'wait') ops.push({ kind: 'steps', n: num(a, line), intent: { ...IDLE } });
-    else if (cmd === 'cast' && a !== undefined) { if (!isShapeId(a)) throw new Error(`"${line}": expected a shape (${SHAPE_IDS.join(', ')})`); press({ cast: true, shape: a }); }
-    else if (cmd === 'cast') press({ cast: true });
-    else if (cmd === 'dodge') press({ dodge: true });
-    else if (cmd === 'lock') press({ lock: true });
-    else if (cmd === 'rune') press({ rune: num(a, line) - 1 });
-    else if (cmd === 'shape') { const id = a ?? ''; if (!isShapeId(id)) throw new Error(`"${line}": expected a shape (${SHAPE_IDS.join(', ')})`); press({ shape: id }); }
-    else if (cmd === 'interact') press({ interact: true });
-    else if (cmd === 'clear') press({ clear: true });
-    else if (cmd === 'sleep') press({ sleep: true });
-    else if (cmd === 'clock') {
-      const [h, m] = (a ?? '').split(':').map(Number);
-      if (h === undefined || !Number.isInteger(h) || !Number.isInteger(m ?? 0) || h < 0 || h > 23 || (m ?? 0) < 0 || (m ?? 0) > 59) throw new Error(`"${line}": expected a time like 23:30`);
-      const minutes = h * 60 + (m ?? 0) + (h * 60 < DAY_START ? 24 * 60 : 0);
-      if (minutes >= DAY_END) throw new Error(`"${line}": the day ends at 1:00`);
-      ops.push({ kind: 'edit', run: w => { w.time.minutes = minutes; w.time.tick = 0; } });
-    }
-    else if (cmd === 'face') { const d = dir(a, line); ops.push({ kind: 'edit', run: w => { w.mage.dir = d; } }); }
-    else if (cmd === 'tp') {
-      const x = num(a, line) * TILE, y = num(b, line) * TILE;
-      ops.push({ kind: 'edit', run: w => { w.mage.x = x; w.mage.y = y; } });
-    } else if (cmd === 'set') {
-      const keys = (a ?? '').split('.'), value = num(b, line);
-      ops.push({ kind: 'edit', run: w => {
-        // any object or list on the way: a list's items are read by their number, as a field
-        const box = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
-        let at: unknown = w;
-        for (const k of keys.slice(0, -1)) at = box(at) ? at[k] : undefined;
-        const last = keys[keys.length - 1] ?? '';
-        if (!box(at) || typeof at[last] !== 'number') throw new Error(`"${line}": "${a}" is not a number in the World`);
-        at[last] = value;
-      } });
-    } else if (cmd === 'area') {
-      const area = AREAS[a ?? ''];
-      if (!area) throw new Error(`"${line}": "${a}" is not an area (${Object.keys(AREAS).join(', ')})`);
-      // the mine is a fresh floor each time: `area mine` goes down to its first floor, as the mouth does
-      if (area.id === MINE) ops.push({ kind: 'edit', run: w => intoMine(w, 1) });
-      else ops.push({ kind: 'edit', run: w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; dropFlights(w); } });
-    } else if (cmd === 'floor') {
-      const n = Math.max(1, Math.round(num(a, line)));
-      ops.push({ kind: 'edit', run: w => intoMine(w, n) });
-    } else if (cmd === 'day') {
-      const n = num(a, line);
-      ops.push({ kind: 'edit', run: w => { w.time.day += n; } });
-    } else if (cmd === 'monster') {
-      const row = monsterRow(a ?? '').id, x = num(b, line) * TILE, y = num(line.split(/\s+/)[3], line) * TILE;
-      ops.push({ kind: 'edit', run: w => {
-        let n = 1;
-        while (w.monsters.brains[`dev:${n}`]) n++;
-        spawnMonster(w, w.mage.area, row, `dev:${n}`, x, y);
-      } });
-    } else if (cmd === 'calm') { const on = a !== 'off'; ops.push({ kind: 'edit', run: w => { w.monsters.calm = on; } }); }
-    else if (cmd === 'mana') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); } }); }
-    else if (cmd === 'pickup') ops.push({ kind: 'edit', run: pickUpAll });
-    else if (cmd === 'xp') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.xp += n; } }); }
-    else if (cmd === 'hint') { const id = a ?? ''; spellRow(id); ops.push({ kind: 'edit', run: w => { giveHint(w, [], id); } }); }
-    else if (cmd === 'gold') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.progress.gold = Math.max(0, w.progress.gold + n); } }); }
-    else if (cmd === 'give') {
-      const id = a ?? '', n = b === undefined ? 1 : num(b, line);
-      if (!itemRow(id)) throw new Error(`"${line}": "${id}" is not an item`);
-      ops.push({ kind: 'edit', run: w => { addItem(w.bag, id, n); } });
-    } else if (cmd === 'pass') { const n = num(a, line); ops.push({ kind: 'edit', run: w => { w.time.minutes += n; } }); }
-    else if (cmd === 'buy') press({ act: { kind: 'buy', item: a ?? '' } });
-    else if (cmd === 'sell') press({ act: { kind: 'sell', item: a ?? '' } });
-    else if (cmd === 'repair') press({ act: { kind: 'repair', repair: a ?? 'bench' } });
-    else if (cmd === 'order') press({ act: { kind: 'order', upgrade: a ?? '' } });
-    else if (cmd === 'learn') press({ act: { kind: 'learn', skill: a ?? '' } });
-    else if (cmd === 'upgrade') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { w.tower.upgrades.order = { id, day: w.time.day - 1 }; } }); }
-    else if (cmd === 'brew') press({ act: { kind: 'brew', recipe: a ?? '' } });
-    else if (cmd === 'collect') press({ act: { kind: 'collect' } });
-    else if (cmd === 'move') {
-      const [, , , y, face] = line.split(/\s+/);
-      press({ act: { kind: 'move', prop: a ?? '', x: Number(b), y: Number(y), ...(face ? { face } : {}) } });
-    }
-    else if (cmd === 'tidy') press({ act: { kind: 'tidy' } });
-    else if (cmd === 'use') press({ act: { kind: 'use', item: a ?? '' } });
-    else if (cmd === 'quick') press({ quick: num(a, line) - 1 });
-    else if (cmd === 'quickset') press({ act: { kind: 'quick', slot: num(a, line) - 1, item: b ?? '' } });
-    else if (cmd === 'hold') { if (/^\d+$/.test(a ?? '')) press({ hold: num(a, line) - 1 }); else ops.push({ kind: 'edit', run: w => { const i = w.bag.bar.indexOf(a ?? ''); if (i < 0) throw new Error(`"${line}": ${a} is not on the hotbar`); w.bag.held = i; } }); }
-    else if (cmd === 'next') press({ cycle: 1 });
-    else if (cmd === 'last') press({ cycle: -1 });
-    else if (cmd === 'bar') press({ act: { kind: 'bar', item: a ?? '', ...(b !== undefined ? { slot: num(b, line) - 1 } : {}) } });
-    else if (cmd === 'make') press({ act: { kind: 'make', ward: a ?? '' } });
-    else if (cmd === 'place') press({ act: { kind: 'place', ward: a ?? '' } });
-    else if (cmd === 'lift') press({ act: { kind: 'lift' } });
-    else if (cmd === 'name') press({ act: { kind: 'name', name: line.slice(4).trim() } });
-    else if (cmd === 'take') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ take: id }); }
-    else if (cmd === 'track') { const id = a ?? ''; if (id && !requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); press({ track: id }); }
-    else if (cmd === 'job') { const id = a ?? ''; if (!requestRow(id)) throw new Error(`"${line}": "${id}" is not a request`); ops.push({ kind: 'edit', run: w => { openRequest(w, [], id); } }); }
-    else if (cmd === 'stage') { const area = a ?? '', prop = b ?? '', n = num(c, line); ops.push({ kind: 'edit', run: w => { setPropStage(w, area, prop, n); } }); }
-    else if (cmd === 'deed') { const id = a ?? ''; ops.push({ kind: 'edit', run: w => { noteDeed(w, id); } }); }
-    else throw new Error(`"${line}": unknown command (walk, wait, cast, dodge, lock, rune, interact, clear, sleep, clock, face, tp, monster, calm, area, day, mana, xp, hint, take, track, deed, set, gold, give, pass, hold, next, last, bar, make, place, lift, name, buy, sell, repair, order, upgrade, brew, collect, use, quick, quickset)`);
+    const words = line.split(/\s+/), name = words[0] ?? '';
+    const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+    if (!command) throw new Error(`"${line}": unknown command (${Object.keys(COMMANDS).join(', ')})`);
+    command.run({ a: words[1], b: words[2], c: words[3], words, line }, out);
   }
   return ops;
 }
@@ -208,7 +226,6 @@ export function runOps(ops: Op[], world: () => World, step: (intent: Intent) => 
 /** Run a script straight on a World with stepWorld (no scene). Returns every event it caused. */
 export const play = (world: World, text: string): GameEvent[] => runOps(parseScript(text), () => world, intent => stepWorld(world, intent));
 
-/** The `pickup` edit: every piece in the mage's area is his, without the walk (the rules' own pickup is stepDrops). */
 /** Down into the mine at floor `n`, as the mouth or the lift take him: a fresh floor, at its ladder. */
 function intoMine(w: World, n: number): void {
   w.mage.area = MINE;
@@ -217,6 +234,7 @@ function intoMine(w: World, n: number): void {
   dropFlights(w);
 }
 
+/** The `pickup` edit: every piece in the mage's area is his, without the walk (the rules' own pickup is stepDrops). */
 function pickUpAll(w: World): void {
   const here = dropsIn(w, w.mage.area);
   for (const d of here) {

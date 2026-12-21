@@ -8,6 +8,8 @@ import { areaOf } from '../game/areas';
 import { countItem } from '../game/bag';
 import { recipeRow } from '../game/data/recipes';
 import { GATES } from '../game/data/waves';
+import { isBoss } from '../game/data/monsters';
+import { shelled } from '../game/effects';
 import { wardRow } from '../game/data/wards';
 import { canBrew } from '../game/alchemy';
 import { DEFENSE, INN_DOOR, innHealth, nightOn, placeSpot } from '../game/defense';
@@ -25,7 +27,7 @@ import { UPGRADES } from '../game/data/upgrades';
 import { hasUpgrade, orderBlock, ordersOpen } from '../game/upgrades';
 import { TWIN_RUNES } from '../game/data/skills';
 import { hasSkill } from '../game/skills';
-import { Bot, type Tally } from './bot';
+import { Bot, type Shot, type Tally } from './bot';
 import { must } from '../must';
 
 export interface DayReport {
@@ -49,7 +51,8 @@ export interface WeekOptions {
 }
 
 const FIRE = ['fire'], BIG_FIRE = ['fire', 'fire'], WATER = ['water'], EARTH = ['earth'], HEAL = ['water', 'earth'];
-const SHOTS = [BIG_FIRE, FIRE];
+/** What he throws in a fight: every element as a bolt, single and doubled, so that each monster gets the one it is weak to. */
+const SHOTS: Shot[] = [BIG_FIRE, FIRE, ...['water', 'earth', 'wind'].flatMap(r => [{ runes: [r, r], shape: 'bolt' as const }, { runes: [r], shape: 'bolt' as const }])];
 const WIND = ['wind'];
 type Point = { x: number; y: number };
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -154,7 +157,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     }
   }
 
-  /** Cut trees by the forest path with the wind until he carries `want` wood (the root barrier is built of it). Nothing happens before the wind rune wakes. */
+  /** Cut trees by the forest path with the wind until he carries `want` wood (the barrier dome is built of it). Nothing happens before the wind rune wakes. */
   function chop(want: number, until: number): void {
     if (have('wood') >= want || !bot.canCast(WIND) || !bot.travel('forest')) return;
     const area = areaOf('forest');
@@ -231,8 +234,10 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       // badly hurt, he eats before anything else: a knockout loses the night
       if (m.hp <= 40 && (m.state === 'idle' || m.state === 'walk')) { const food = ['potion-red', 'stew', 'pie', 'bread', 'turnip'].find(i => have(i) > 0); if (food && bot.act({ kind: 'use', item: food })) continue; }
       // one that is on him comes first (running from it while the others chew the door loses the night), then the one nearest the door
-      const onHim = foes.filter(f => w.monsters.brains[f.id]?.target === m.id && dist(m, f) < 130).sort((a, b) => dist(m, a) - dist(m, b));
-      bot.fightStep(must(onHim[0] ?? foes[0], 'a foe'), SHOTS);
+      // (a boss is slow: he keeps out of its reach and deals with whatever is at the door first)
+      const onHim = foes.filter(f => w.monsters.brains[f.id]?.target === m.id && dist(m, f) < (isBoss(f.row) ? 80 : 130)).sort((a, b) => dist(m, a) - dist(m, b));
+      // (and a shell that is shut is left for last: nothing can be done to it until it opens at the door or on him)
+      bot.fightStep(must(onHim.find(f => !shelled(f)) ?? foes.find(f => !shelled(f)) ?? onHim[0] ?? foes[0], 'a foe'), SHOTS);
     }
     bot.wait(600);
   }

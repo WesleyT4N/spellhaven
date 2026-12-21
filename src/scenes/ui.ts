@@ -101,13 +101,22 @@ export function highlight(c: Ctx, name: string, r: Rect): void {
   c.restore();
 }
 
-/** A framed bar 92 wide with its icon to the left (null: none, the caller writes something there). `fill` is 'hp', 'mana', 'good' or 'xp'; `amount` is 0 to 1. */
-export function bar(c: Ctx, iconName: string | null, fill: 'hp' | 'mana' | 'good' | 'xp', x: number, y: number, amount: number): void {
+/** A framed bar 92 wide with its icon to the left (null: none, the caller writes something there). `fill` is 'hp', 'mana' or 'good'; `amount` is 0 to 1. */
+export function bar(c: Ctx, iconName: string | null, fill: 'hp' | 'mana' | 'good', x: number, y: number, amount: number): void {
   if (iconName) icon(c, iconName, x, y + 1);
   panel(c, 'bar_frame_10', { x: x + 13, y, w: 92, h: 10 });
   const img = assetImage(kitSprite(`bar_fill_${fill}_6`));
   const w = Math.round(88 * Math.max(0, Math.min(1, amount)));
   if (img && w > 0) c.drawImage(img, 0, 0, 4, 6, x + 15, y + 2, w, 6);
+}
+
+/** The XP bar: a thin gold line, so it does not read as a third thing to keep topped up like health and mana.
+ *  It is as wide as those bars and sits where theirs do; the caller writes the level to its left. */
+export function xpBar(c: Ctx, x: number, y: number, amount: number): void {
+  panel(c, 'bar_frame_6', { x: x + 13, y, w: 92, h: 6 });
+  const img = assetImage(kitSprite('bar_fill_xp_2'));
+  const w = Math.round(88 * Math.max(0, Math.min(1, amount)));
+  if (img && w > 0) c.drawImage(img, 0, 0, 4, 2, x + 15, y + 2, w, 2);
 }
 
 /** Text in the UI font. Outlined cream text reads over the world; plain ink text goes on parchment. */

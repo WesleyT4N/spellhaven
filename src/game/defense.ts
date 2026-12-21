@@ -38,9 +38,9 @@ import { mudOf, stepMoats } from './defense/moat';
 
 export { crosses, distToInn, marchOn, wayToInn } from './defense/field';
 export { MOAT, mudOf, muddies } from './defense/moat';
-export { holdsBarrier, liftable, makeRefusal, pickUpDefense, placeRefusal, placeSpot, turnHeld } from './defense/placing';
+export { liftable, makeRefusal, pickUpDefense, placeRefusal, placeSpot } from './defense/placing';
 export {
-  DEFENSE, DEFENSES_UNLOCK, INN_DOOR, TOWN, feetDist, feetOf, fighting, innHealth, isDefenseActor, minutesToNight, newDefense, nightAhead, nightOn, sheltering,
+  DEFENSE, DEFENSES_UNLOCK, INN_DOOR, TOWN, bossActor, clockHeld, feetDist, feetOf, fighting, innHealth, isDefenseActor, minutesToNight, newDefense, nightAhead, nightOn, sheltering,
   type DefenseState, type Night, type Placed,
 } from './defense/state';
 

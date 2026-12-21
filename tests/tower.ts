@@ -2,7 +2,7 @@
 // eating and drinking from the bag and the quick slots, the tower room and its door, and the two screens.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
-import { MANA_REGEN_STEPS, WALK_SPEED } from '../src/game/mage';
+import { MANA_REGEN_STEPS, USE_STEPS, USE_WALK, WALK_SPEED } from '../src/game/mage';
 import { BREWING, brewLeft, brewProgress, canBrew } from '../src/game/alchemy';
 import { TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
@@ -12,7 +12,6 @@ import { readFileSync } from 'node:fs';
 import { hill } from '../src/game/areas/hill';
 import { countItem } from '../src/game/bag';
 import { STEP_HZ } from '../src/game/clock';
-import { USE_STEPS, USE_WALK } from '../src/game/consume';
 import { ITEMS, itemRow } from '../src/game/data/items';
 import { RECIPES } from '../src/game/data/recipes';
 import { REPAIRS } from '../src/game/data/repairs';

@@ -120,5 +120,18 @@
   "mite-lunge": { "file": "audio/sfx/mite-lunge.mp3", "volume": 0.8 },
   "slime-spit": { "file": "audio/sfx/slime-spit.mp3", "volume": 0.6 },
   "mine-ladder": { "file": "audio/sfx/mine-ladder.mp3", "volume": 0.7 },
-  "mine-lift": { "file": "audio/sfx/mine-lift.mp3", "volume": 0.5 }
+  "mine-lift": { "file": "audio/sfx/mine-lift.mp3", "volume": 0.5 },
+  "moth-dive": { "file": "audio/sfx/moth-dive.mp3", "volume": 0.5 },
+  "ram-charge": { "file": "audio/sfx/ram-charge.mp3", "volume": 0.7 },
+  "toad-croak": { "file": "audio/sfx/toad-croak.mp3", "volume": 0.5 },
+  "briar-slam": { "file": "audio/sfx/briar-slam.mp3", "volume": 0.8 },
+  "briar-call": { "file": "audio/sfx/briar-call.mp3", "volume": 0.75 },
+  "golem-stomp": { "file": "audio/sfx/golem-stomp.mp3", "volume": 0.85 },
+  "golem-hurl": { "file": "audio/sfx/golem-hurl.mp3", "volume": 0.7 },
+  "boulder-land": { "file": "audio/sfx/boulder-land.mp3", "volume": 0.75 },
+  "boss-arrive": { "file": "audio/sfx/boss-arrive.mp3", "volume": 0.8 },
+  "boss-fall": { "file": "audio/sfx/boss-fall.mp3", "volume": 0.85 },
+  "hit-weak": { "file": "audio/sfx/hit-weak.mp3", "volume": 0.75 },
+  "hit-resist": { "file": "audio/sfx/hit-resist.mp3", "volume": 0.6 },
+  "call-rise": { "file": "audio/sfx/call-rise.mp3", "volume": 0.5 }
 }

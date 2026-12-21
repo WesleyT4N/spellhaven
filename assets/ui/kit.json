@@ -19,7 +19,8 @@
   "hp": "#c8352f",
   "mana": "#2f6fc0",
   "good": "#2f8a4a",
-  "highlight": "#ffe37a"
+  "highlight": "#ffe37a",
+  "resisted": "#a9afb8"
  },
  "sprites": {
   "panel_parchment": {
@@ -529,10 +530,10 @@
    "h": 28,
    "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
   },
-  "bar_fill_xp_6": {
+  "bar_fill_xp_2": {
    "w": 4,
-   "h": 6,
-   "note": "stretch horizontally inside bar_frame_10; the XP bar"
+   "h": 2,
+   "note": "stretch horizontally inside bar_frame_6; the thin XP bar"
   },
   "icon_stone": {
    "w": 11,
@@ -541,6 +542,50 @@
   "icon_crystal": {
    "w": 11,
    "h": 8
+  },
+  "mark_weak": {
+   "w": 10,
+   "h": 10
+  },
+  "mark_resist": {
+   "w": 10,
+   "h": 10
+  },
+  "icon_boss": {
+   "w": 13,
+   "h": 11
+  },
+  "gate_n": {
+   "w": 11,
+   "h": 11
+  },
+  "gate_e": {
+   "w": 11,
+   "h": 11
+  },
+  "gate_s": {
+   "w": 11,
+   "h": 11
+  },
+  "gate_w": {
+   "w": 11,
+   "h": 11
+  },
+  "pip_fire": {
+   "w": 9,
+   "h": 9
+  },
+  "pip_water": {
+   "w": 9,
+   "h": 9
+  },
+  "pip_wind": {
+   "w": 9,
+   "h": 9
+  },
+  "pip_earth": {
+   "w": 9,
+   "h": 9
   }
  }
 }

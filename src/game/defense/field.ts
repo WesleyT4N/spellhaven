@@ -29,8 +29,9 @@ let ground: Uint8Array | null = null;
 export const raisedBarriers = (world: World): Actor[] =>
   townActors(world).filter(a => alive(a) && a.id !== INN_DOOR.id && (isDefenseActor(a) || (isPillar(a) && a.team === 'town')));
 
-function fieldFor(world: World): Field {
-  const walls = raisedBarriers(world);
+/** `over`: the field for a flier, which takes the road as if no barrier stood on it. */
+function fieldFor(world: World, over = false): Field {
+  const walls = over ? [] : raisedBarriers(world);
   const key = walls.map(a => `${a.x},${a.y},${a.feet.halfW}`).sort().join(' ');
   let f = fields.get(key);
   if (!f) {
@@ -98,9 +99,12 @@ function buildField(walls: readonly Actor[]): Field {
 }
 const NEAR: ReadonlyArray<readonly [number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-/** The next half-tile on the way to the inn's door from a point, and whether a barrier stands on it. Null at the door, or where there is no way. */
-export function wayToInn(world: World, x: number, y: number): { x: number; y: number; barrier: boolean } | null {
-  const f = fieldFor(world), cx = Math.max(0, Math.min(f.cols - 1, Math.floor(x / CELL))), cy = Math.max(0, Math.min(f.rows - 1, Math.floor(y / CELL)));
+/**
+ * The next half-tile on the way to the inn's door from a point, and whether a barrier stands on it. Null at the door, or where there is no way.
+ * `over`: the way for a flier, straight down the road over any barrier.
+ */
+export function wayToInn(world: World, x: number, y: number, over = false): { x: number; y: number; barrier: boolean } | null {
+  const f = fieldFor(world, over), cx = Math.max(0, Math.min(f.cols - 1, Math.floor(x / CELL))), cy = Math.max(0, Math.min(f.rows - 1, Math.floor(y / CELL)));
   let best = -1, bestD = f.dist[cy * f.cols + cx] ?? Infinity;
   if (bestD === Infinity) {
     // standing where the field has no cell (tight against a wall, between two cells): make for the nearest cell that has a way
@@ -160,11 +164,12 @@ const siegeReach = (row: MonsterRow): number => row.behavior === 'chaser' ? 52 :
  * What a monster of the night does when it has nobody to fight: who to go for (and from how far it can start its
  * attack), or the next spot to walk to. Somebody close by comes first, then the inn's door once it is in reach,
  * then the way there, and a barrier standing on that way gets broken. monsters.ts calls this for a Brain with `march`.
+ * `over`: it is flying (the Dusk Moth, dry), so barriers are neither in its way nor between it and anybody.
  */
-export function marchOn(world: World, a: Actor, row: MonsterRow, blind: boolean): { foe: Actor; reach?: number } | { to: { x: number; y: number } } | null {
+export function marchOn(world: World, a: Actor, row: MonsterRow, blind: boolean, over = false): { foe: Actor; reach?: number } | { to: { x: number; y: number } } | null {
   const others = [world.mage, ...townActors(world)];
   if (!blind) {
-    const walls = raisedBarriers(world);
+    const walls = over ? [] : raisedBarriers(world);
     let best: Actor | null = null, bestD = row.notice * DEFENSE.notice;
     for (const o of others) {
       const d = Math.hypot(o.x - a.x, o.y - a.y);
@@ -175,9 +180,9 @@ export function marchOn(world: World, a: Actor, row: MonsterRow, blind: boolean)
   }
   const door = others.find(o => o.id === INN_DOOR.id && alive(o));
   if (door && feetDist(a, door) <= siegeReach(row)) return { foe: door, reach: siegeReach(row) };
-  const next = wayToInn(world, a.x, a.y);
+  const next = wayToInn(world, a.x, a.y, over);
   if (!next) return null;
-  if (next.barrier) {
+  if (next.barrier && !over) {
     const wall = raisedBarriers(world).find(w => Math.abs(next.x - w.x) < w.feet.halfW + MONSTER_FEET.halfW && Math.abs(next.y - w.y) < w.feet.halfD + MONSTER_FEET.halfD);
     if (wall) return { foe: wall, reach: siegeReach(row) };
   }

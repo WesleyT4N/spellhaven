@@ -217,12 +217,6 @@ class Kit {
     }
     return this;
   }
-  /** The top of a round post or a stump: an oval lying level at height `h`, `rx` wide and `ry` deep about depth `cy`, wearing the patch `t`. */
-  cap(rx: number, ry: number, cy: number, h: number, t: Tex, shade = 1, n = 8, cx = 0): this {
-    const at = (i: number): V => { const a = Math.PI * 2 * i / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a), h]; };
-    for (let i = 0; i < n; i++) this.triOf([cx, cy, h], at(i), at(i + 1), t, shade);
-    return this;
-  }
   /** Makes every face added since `from` move in the wind, the higher the more (`k` at height `top`). */
   windy(from: number, k: number, top: number): this {
     for (const f of this.m.faces.slice(from)) f.sway = four(f.p, q => k * Math.max(0, q[2]) / top);
@@ -482,116 +476,6 @@ function pineStump(): Model { const k = new Kit(8, 10); k.drum(6, 2, 0, 0, 7, 6)
 function bush(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 8, 4, 0.6); return k.m; }
 function rock(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 6, 4); return k.m; }
 
-/** The ball of leaves every clump of a root barrier's crown wears: the bush's, its sunlit leaves amber (scripts/defenseart.py). */
-const THICKET = { path: 'defenses/barrier-leaves.png', x: 16, y: 15, r: 13.5 };
-
-/**
- * A root barrier, the defense that rises at dusk: a stout trunk in the round with its roots spread down a slope to
- * the ground, under a crown of clumps of leaves set all round its top, as the oaks have. `worn` is how far it has
- * been broken down: 0 whole; 1 with half its crown torn away, so the top of the trunk shows; 2 snapped off half
- * way up, a ring of splinters round the break and one clump of leaves fallen at its foot. The play scene has the
- * worn ones wear the picture's gashed rows (defenseView.ts). Its foot point is the middle of the trunk on the ground.
- */
-function barrier(worn: 0 | 1 | 2): Model {
-  const k = new Kit(32, 78), RX = 13.5, RY = 7, wood = T(34, 46, 5, 8), top = worn === 2 ? 27 : 46;
-  // the roots as drawn, sloping from the trunk's front down and out to the ground
-  k.slope(2, 66, 62, 94, -RY + 1, -16);
-  // the trunk: the half toward the viewer as drawn, the far half covered with bark from its shaded side
-  k.drum(RX, RY, 0, 0, top, 10);
-  const far = (i: number, h: number): V => { const a = Math.PI * i / 6; return [RX * Math.cos(a), RY * Math.sin(a), h]; };
-  for (let i = 0; i < 6; i++) k.quad(far(i, top), far(i + 1, top), far(i, 0), far(i + 1, 0), T(20, 40, 5, 30), 0.6);
-  if (worn) k.cap(RX - 1, RY - 0.5, 0, top - 0.5, wood);
-  if (worn === 2) {
-    // snapped: splinters standing round the break, tallest at the back
-    const d = dice(7), n = 9;
-    for (let i = 0; i < n; i++) {
-      const a = Math.PI * 2 * i / n, b = Math.PI * 2 * (i + 1) / n, m = (a + b) / 2, up = top + d(4, 9) + (Math.sin(m) > 0 ? 3 : 0);
-      const at = (t: number, h: number): V => [RX * Math.cos(t), RY * Math.sin(t), h];
-      if (Math.sin(m) > 0) k.triOf(at(m, up), at(b, top), at(a, top), T(34, 46, 5, 8), 0.7);
-      else k.same(at(m, up), at(m, up), at(a, top), at(b, top));
-    }
-  }
-  const from = k.m.faces.length;
-  const crown: Array<[number, number, number, number, number]> = [ // x, how far back, height, size, how bright
-    [2, 7, 61, 16, 0.66],                                              // behind the trunk
-    [-16, 1, 56, 13, 0.94], [16, 1, 54, 13, 0.8], [0, 1, 69, 13, 1],   // left, right and top
-    [-8, -6, 60, 13, 1], [9, -6, 57, 12, 0.92], [0, -9, 50, 11, 0.86], // toward the viewer
-  ];
-  const d = dice(23), keep = worn === 0 ? [0, 1, 2, 3, 4, 5, 6] : worn === 1 ? [0, 1, 3, 4] : [];
-  crown.forEach(([x, y, h, r, lit], i) => {
-    const at: V = [x + d(-2, 2), y + d(-1, 1), h + d(-2, 2)], size = r * d(0.94, 1.1), shape = { wide: d(1, 1.2), tall: d(0.85, 1), tilt: d(-0.3, 0.3), lumps: d(0.03, 0.06), turn: d(0, 6) };
-    if (keep.includes(i)) k.ball(at, size, THICKET, lit, shape);
-  });
-  k.windy(from, 1.1, 78);
-  if (worn === 2) k.ball([-21, -9, 7], 9, THICKET, 0.82, { wide: 1.25, tall: 0.8, tilt: 0.2, lumps: 0.05, turn: 2 });
-  return k.m;
-}
-
-// MOCK looks for the barricade, for Wes to pick from (not final).
-const CRY = 'defenses/arcane-crystal.png', MONO = 'defenses/arcane-stone.png', CIRC = 'defenses/arcane-circle.png', BRICK = 'defenses/arcane-block.png';
-function put(k: Kit, tex: string, p: [V, V, V, V], uv: [UV, UV, UV, UV], shade = 1, flat = false): void { k.m.faces.push({ p, uv, shade, tex, flat }); }
-/** One crystal: a six-sided shaft `r` across its half and `h` high with a pointed tip, leaning `lean` pixels at its top. */
-function shard(k: Kit, cx: number, cy: number, h: number, r: number, lean: number): void {
-  const hs = h - r * 1.7, rows = Math.min(46, hs);
-  const at = (i: number, z: number): V => { const a = Math.PI * i / 3; return [cx + r * Math.cos(a) + lean * z / h, cy + r * 0.62 * Math.sin(a), z]; };
-  const tip: V = [cx + lean, cy, h];
-  // the three facets toward the viewer wear the picture's three; the far ones its dark side
-  const cols: Array<[number, number, number, number]> = [[3, 12.5, 20, 1], [4, 20, 30, 1], [5, 30, 35, 0.92], [0, 31, 35, 0.6], [1, 35, 31, 0.5], [2, 31, 35, 0.55]];
-  for (const [i, u0, u1, shade] of cols) {
-    put(k, CRY, [at(i, hs), at(i + 1, hs), at(i, 0), at(i + 1, 0)], [[u0, 23], [u1, 23], [u0, 23 + rows], [u1, 23 + rows]], shade);
-    put(k, CRY, [tip, tip, at(i, hs), at(i + 1, hs)], [[23.5, 5], [23.5, 5], [u0, 22], [u1, 22]], shade);
-  }
-}
-function circle(k: Kit, rx: number, ry: number): void {
-  put(k, CIRC, [[-rx, ry, 0.4], [rx, ry, 0.4], [-rx, -ry, 0.4], [rx, -ry, 0.4]], [[17, 11], [63, 11], [17, 55], [63, 55]], 1, true);
-}
-function crystalWall(): Model {
-  const k = new Kit(24, 90);
-  circle(k, 31, 21);
-  const all: Array<[number, number, number, number, number]> = [[0, 3, 68, 8.5, 1], [-15, 1, 54, 7.5, -5], [15, 2, 50, 7, 6], [-27, -1, 36, 6, -9], [27, 0, 38, 6, 9], [-8, -8, 28, 5, -3], [9, -9, 23, 4.5, 4], [-20, -10, 15, 3.5, -4], [21, -11, 13, 3.2, 3]];
-  for (const [x, y, h, r, lean] of all) shard(k, x, y, h, r, lean);
-  return k.m;
-}
-/** One standing stone: a slab `w` wide and `d` deep, a little wider at its foot, with a pointed top. */
-function monolith(k: Kit, cx: number, cy: number, h: number, w: number, d: number, lean: number): void {
-  const hs = h - 5, rows = Math.min(65, hs), a = w / 2, b = a + 1.5, f = cy - d / 2, g = cy + d / 2;
-  const tl: V = [cx - a + lean, f, hs], tr: V = [cx + a + lean, f, hs], bl: V = [cx - b, f - 1, 0], br: V = [cx + b, f - 1, 0];
-  const Tl: V = [cx - a + lean, g, hs], Tr: V = [cx + a + lean, g, hs], Bl: V = [cx - b, g + 1, 0], Br: V = [cx + b, g + 1, 0], tip: V = [cx + lean, cy, h];
-  put(k, MONO, [tl, tr, bl, br], [[15, 10], [29, 10], [15, 10 + rows], [30, 10 + rows]]);
-  put(k, MONO, [tr, Tr, br, Br], [[29, 12], [34, 12], [30, 12 + rows], [35, 12 + rows]], 0.95);
-  put(k, MONO, [Tl, tl, Bl, bl], [[34, 12], [29, 12], [35, 12 + rows], [30, 12 + rows]], 0.8);
-  put(k, MONO, [Tr, Tl, Br, Bl], [[15, 10], [29, 10], [15, 10 + rows], [30, 10 + rows]], 0.85);
-  put(k, MONO, [tip, tip, tl, tr], [[23.5, 5], [23.5, 5], [15, 10], [29, 10]]);
-  put(k, MONO, [tip, tip, tr, Tr], [[23.5, 5], [23.5, 5], [29, 12], [34, 12]], 0.9);
-  put(k, MONO, [tip, tip, Tl, tl], [[23.5, 5], [23.5, 5], [34, 12], [29, 12]], 0.8);
-  put(k, MONO, [tip, tip, Tr, Tl], [[23.5, 5], [23.5, 5], [34, 12], [29, 12]], 0.6);
-}
-function runeStones(): Model {
-  const k = new Kit(24, 90);
-  monolith(k, -21, 0, 54, 15, 9, 0); monolith(k, 0, 4, 68, 17, 10, 0); monolith(k, 21, 0, 50, 15, 9, 0);
-  return k.m;
-}
-/** One floating block, its rune face toward the viewer. */
-function brick(k: Kit, cx: number, cy: number, z: number, w: number, h: number, d: number): void {
-  const a = cx - w / 2, b = cx + w / 2, f = cy - d / 2, g = cy + d / 2, plain: [UV, UV, UV, UV] = [[10, 13], [16, 13], [10, 19], [16, 19]], dark: [UV, UV, UV, UV] = [[10, 23], [18, 23], [10, 28], [18, 28]];
-  put(k, BRICK, [[a, f, z + h], [b, f, z + h], [a, f, z], [b, f, z]], [[8, 5], [41, 5], [8, 22], [41, 22]]);
-  put(k, BRICK, [[a, g, z + h], [b, g, z + h], [a, f, z + h], [b, f, z + h]], plain, 1.08);
-  put(k, BRICK, [[b, f, z + h], [b, g, z + h], [b, f, z], [b, g, z]], plain, 0.8);
-  put(k, BRICK, [[a, g, z + h], [a, f, z + h], [a, g, z], [a, f, z]], plain, 0.7);
-  put(k, BRICK, [[b, g, z + h], [a, g, z + h], [b, g, z], [a, g, z]], [[8, 5], [41, 5], [8, 22], [41, 22]], 0.9);
-  put(k, BRICK, [[a, f, z], [b, f, z], [a, g, z], [b, g, z]], dark, 0.5);
-}
-function posts(): Model {
-  const k = new Kit(24, 90);
-  monolith(k, -25, 0, 50, 12, 10, 0); monolith(k, 25, 0, 50, 12, 10, 0);
-  return k.m;
-}
-function blockWall(): Model {
-  const k = new Kit(24, 90);
-  for (let row = 0; row < 4; row++) for (const x of row % 2 ? [-10.5, 10.5] : [-21, 0, 21]) brick(k, x, row % 2 ? 3 : 0, 6 + row * 15, 18, 11, 12);
-  return k.m;
-}
-
 /** The tower's room: its plank floor lying flat and its back wall standing up behind it, 64 pixels high, as the picture draws them, and a wall down each side. The foot line is the top of the picture. */
 function room(): Model {
   const k = new Kit(144, 0);
@@ -640,7 +524,6 @@ export const SOURCES: Readonly<Record<string, Model[]>> = {
   'props/bush.png': [bush()],
   'props/rock.png': [rock()],
   'props/tower-room.png': [room()],
-  'defenses/barrier.png': [barrier(0), barrier(1), barrier(2), crystalWall(), runeStones(), blockWall(), posts()],
 };
 
 /** How high up its trunk a tree's model hinges when it is felled, by its sprite: the height of the stump it leaves. */

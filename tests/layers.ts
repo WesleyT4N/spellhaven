@@ -6,6 +6,9 @@
 // other systems import the part of defense/ they read. And the bottom of the rules, the bag (bag.ts), the area
 // readers (here.ts), the clock (clock.ts) and the calendar (calendar.ts), import only the maps and tables, so every
 // system can use them without a loop.
+//
+// Last, no file under src/ imports itself back through other files (type-only imports aside), so the order modules
+// load in never matters. The one loop left is the play scene and the title screen, which open each other.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -56,5 +59,40 @@ const tables = (to: string): boolean => inside(to, 'game/data') || inside(to, 'g
 for (const i of fromGame.filter(i => BASE.includes(i.from) && !i.typeOnly)) {
   assert.ok(tables(i.to), `src/${i.from}.ts imports src/${i.to}.ts: the bag, here.ts, the clock and the calendar import only the maps and tables`);
 }
+
+/**
+ * The import loops under src/: each group of files that reach one another through imports that are not type-only
+ * (Tarjan's strongly connected components), biggest first. A folder imported by its name stands for its index file.
+ */
+function loops(): string[][] {
+  const files = new Set(filesIn(src).map(f => relative(src, f).replace(/\\/g, '/').replace(/\.ts$/, '')));
+  const out = new Map<string, string[]>();
+  for (const i of all) {
+    if (i.typeOnly) continue;
+    const to = files.has(i.to) ? i.to : `${i.to}/index`;
+    if (files.has(to)) out.set(i.from, [...(out.get(i.from) ?? []), to]);
+  }
+  const index = new Map<string, number>(), low = new Map<string, number>(), stack: string[] = [], on = new Set<string>(), found: string[][] = [];
+  const visit = (v: string): void => {
+    const n = index.size;
+    index.set(v, n); low.set(v, n); stack.push(v); on.add(v);
+    for (const w of out.get(v) ?? []) {
+      if (!index.has(w)) { visit(w); low.set(v, Math.min(low.get(v) ?? n, low.get(w) ?? n)); }
+      else if (on.has(w)) low.set(v, Math.min(low.get(v) ?? n, index.get(w) ?? n));
+    }
+    if (low.get(v) !== n) return;
+    const group: string[] = [];
+    for (;;) {
+      const w = stack.pop();
+      if (w === undefined) break;
+      on.delete(w); group.push(w);
+      if (w === v) break;
+    }
+    if (group.length > 1 || (out.get(v) ?? []).includes(v)) found.push(group.sort());
+  };
+  for (const f of [...files].sort()) if (!index.has(f)) visit(f);
+  return found.sort((a, b) => b.length - a.length);
+}
+assert.deepEqual(loops(), [['scenes/play', 'scenes/title']], 'no file under src/ imports itself back through others, but for the play scene and the title screen');
 
 console.log('layers ok');

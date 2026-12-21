@@ -45,7 +45,10 @@ const CAST_SOUND: Record<Tag, SoundName> = {
 const STRIKE_SOUND: Record<string, SoundName> = {
   'bramble-imp': 'imp-lunge', 'capling': 'capling-spit', 'lantern-shade': 'shade-slam', 'shell-crab': 'crab-snap',
   'rubble-mite': 'mite-lunge', 'drip-slime': 'slime-spit',
+  'dusk-moth': 'moth-dive', 'bark-ram': 'ram-charge', 'balm-toad': 'toad-croak',
 };
+/** What each of a boss's moves sounds like as it strikes, by the move's name in its row. */
+const MOVE_SOUND: Record<string, SoundName> = { slam: 'briar-slam', call: 'briar-call', stomp: 'golem-stomp', hurl: 'golem-hurl' };
 /** What each reaction between a spell and a lasting state sounds like. Longer (the same element again) has none of its own. */
 const REACTION_SOUND: Record<Reaction, SoundName | null> = {
   wet: 'state-soak', caught: 'react-catch', muddied: 'react-mud', baked: 'react-bake', steam: 'react-steam',
@@ -83,7 +86,8 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'wall-fell': out.add('wall-fall'); break;
       // an Earth wall setting as a bank against the tide (tide.ts); the tide turning is not heard, only seen
       case 'wall-banked': out.add('wall-bank'); break;
-      case 'actor-hurt': out.add(e.dot ? 'burn-tick' : e.actor === 'mage' ? 'mage-hurt' : 'hit'); break;
+      // a hit of the element a monster is weak to cracks; one of an element it resists only thuds
+      case 'actor-hurt': out.add(e.dot ? 'burn-tick' : e.actor === 'mage' ? 'mage-hurt' : e.weak ? 'hit-weak' : e.resisted ? 'hit-resist' : 'hit'); break;
       // lasting states (states.ts): each reaction has its own sound; a spell only making its state longer is heard as the spell
       case 'reaction': { const snd = REACTION_SOUND[e.reaction]; if (snd) out.add(snd); break; }
       case 'state-changed':
@@ -97,11 +101,11 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'prop-state-changed': if (e.why === 'wore-off' && e.from === 'burning' && !e.gone) out.add('burn-out'); break;
       case 'plot-fed': out.add('crop-grow'); break;
       case 'hit-blocked': out.add('shell-block'); break;
-      case 'monster-strike': { const snd = STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }
+      case 'monster-strike': { const snd = (e.move === undefined ? undefined : MOVE_SOUND[e.move]) ?? STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
       case 'monster-noticed': out.add(monsterRow(e.row)?.shell ? 'crab-tuck' : 'monster-notice'); break; // a shelled monster shuts itself in as it notices
       case 'monster-windup': out.add('monster-windup'); break;
-      case 'spit-landed': out.add('spit-splat'); break;
+      case 'spit-landed': out.add(e.radius > 22 ? 'boulder-land' : 'spit-splat'); break; // a boss's boulder smashes
       case 'mage-down': out.add('mage-down'); break;
       case 'mage-woke': out.add('mage-woke'); break;
       case 'lock-on': out.add('lock-on'); break;
@@ -144,7 +148,11 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'defense-spent': out.add('ward-spent'); break;
       case 'actor-slowed': out.add('frost-slow'); break;
       case 'villager-sheltered': out.add('door-shut'); break;
-      case 'monster-arrived': case 'monster-fled': out.add('gate-puff'); break;
+      // a monster a boss called bursts out of the ground beside it; the rest walk in at a gate
+      case 'monster-arrived': out.add(e.gate === 'called' ? 'call-rise' : 'gate-puff'); break;
+      case 'monster-fled': out.add('gate-puff'); break;
+      case 'boss-arrived': out.add('boss-arrive'); break;
+      case 'boss-fell': out.add('boss-fall'); break;
       case 'defense-fired': out.add(e.ward === 'trap' ? 'impact-fire' : 'ward-pulse'); break;
       // the scouts at the east gate on a defense day (dusk has the bell); lying down until the bell sounds like going to bed
       case 'night-omen': if (e.omen === 'scout') out.add('omen'); break;
@@ -178,8 +186,10 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
         break;
       // no sound of their own: another event of the same moment makes it, or nothing is seen happening (following a
       // quest is chosen in the quest log, which makes the menu's own sound; a story goal done is the play scene's, see questView.ts)
+      // (a Balm Toad's croak and a boss's call are heard as their strike, above)
+      case 'monster-mended': case 'monster-called':
       case 'actor-healed': case 'actor-pushed': case 'cast-cancelled': case 'cast-end': case 'effect-landed':
-      case 'furniture-turned': case 'defense-turned': case 'hit': case 'mana-restored': case 'plot-made': case 'plot-watered': case 'quick-set':
+      case 'furniture-turned': case 'hit': case 'mana-restored': case 'plot-made': case 'plot-watered': case 'quick-set':
       case 'quest-tracked': case 'request-cleared': case 'story-beat': case 'talk': case 'use-cancelled': case 'use-start':
       // spilling is heard as whatever spilled it (a monster falling, a tree, a plant pulled); a piece setting off for the mage as its catch
       case 'dropped': case 'drop-pulled':

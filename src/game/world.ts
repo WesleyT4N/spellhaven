@@ -10,7 +10,7 @@ import { AREAS } from './areas';
 import { newBag, stepBag, type BagState } from './bag';
 import { stepGather } from './gather';
 import { stepHotbar, tidyBar } from './hotbar';
-import { newDefense, nightOn, stepDefense, type DefenseState, pickUpDefense, turnHeld } from './defense';
+import { newDefense, nightOn, stepDefense, type DefenseState, pickUpDefense } from './defense';
 import type { GameEvent } from './events';
 import { carryIntent } from './furniture';
 import { actorsHere, areaHere, stateHere } from './here';
@@ -127,8 +127,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepTime(world, intent, events);      // B: the clock, sleeping and the change of day
   stepStory(world, intent, events);     // K: the day's beat, the town's name, a villager leading the way
   readRunes(world, intent, events);     // A: rune presses
-  // I: with a barrier in hand the aim lock key turns it, and does not take aim
-  stepMage(world, turnHeld(world, intent, events) ? { ...intent, lock: false } : intent, events); // walking and casting
+  stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
   stepStates(world, events);            //    lasting states counting down, Burning hurting (before the monsters, so its hurts are read this step)
   stepTide(world, events);              //    the beach's tide: Earth walls setting as banks, the water moving anyone it reaches, the turn at high water

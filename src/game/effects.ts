@@ -3,7 +3,7 @@
 // a sound watches for the 'effect-landed' event. Monster hits, potions, wards and traps land effects the same way.
 import { hurt, mend, vecOf, type Actor, type Team } from './actors';
 import { moveActor } from './area';
-import { MONSTERS, WEAK_DAMAGE } from './data/monsters';
+import { isBoss, MONSTERS, RESIST_DAMAGE, WEAK_DAMAGE } from './data/monsters';
 import type { GameEvent } from './events';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor } from './here';
@@ -18,6 +18,12 @@ export interface Effect {
   tag: Tag;
   /** HP taken from an actor on the other side. */
   damage?: number;
+  /**
+   * The least damage it counts as on a monster weak to its element, before that is doubled. The mage's water, earth
+   * and wind spells carry one (WEAK_BITE, or GREAT_BITE for the doubled ones): water and earth do no damage of their
+   * own and wind very little, but each bites the monsters weak to it. An effect without one (a ward's water) does not.
+   */
+  bite?: number;
   /** HP given back to an actor on the same side. */
   heal?: number;
   /** How far, in pixels, an actor on the other side is shoved away from whoever landed it. */
@@ -40,7 +46,8 @@ export interface Effect {
 }
 
 /** The four elements: the tags that leave lasting states and react with them (states.ts). */
-const ELEMENTS: readonly Tag[] = ['fire', 'water', 'earth', 'wind'];
+/** The four elements a rune casts: the tags a monster can be weak to or resist. */
+export const ELEMENTS: readonly Tag[] = ['fire', 'water', 'earth', 'wind'];
 
 /** The states a shelled monster is tucked in for: everything but attacking (wind-up, strike, the rest after) and being staggered. */
 const TUCKED: readonly string[] = ['idle', 'notice', 'approach'];
@@ -78,14 +85,17 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   const steamedIn = effect.seeps === true || (effect.tag === 'fire' && stateOf(world, a.id) === 'wet');
   const shut = a.team !== source.team && shelled(a) && !steamedIn;
   if (shut && (effect.damage || effect.push)) events.push({ type: 'hit-blocked', actor: a.id, tag: effect.tag, source: source.id, x: a.x, y: a.y });
-  if (effect.damage && a.team !== source.team && a.invuln <= 0 && !shut) {
-    const weak = isWeakTo(a, effect.tag);
+  // a monster's weak element hurts it double and one it resists half; a spell of an element that carries little or
+  // no damage of its own (water, earth, wind) still bites a monster that is weak to it (its `bite`)
+  const weak = isWeakTo(a, effect.tag), resisted = resists(a, effect.tag);
+  const damage = baseDamage(effect, weak);
+  if (damage && a.team !== source.team && a.invuln <= 0 && !shut) {
     // the mage's own spells hit harder with the Power skill
-    const base = source.id === world.mage.id ? effect.damage * skillTimes(world, 'damage') : effect.damage;
+    const base = source.id === world.mage.id ? damage * skillTimes(world, 'damage') : damage;
     // a Lantern Shade made Wet has its light out, and takes more from everything until it dries
     const doused = stateOf(world, a.id) === 'wet' ? douseTimes(a) : 1;
-    const amount = hurt(a, (weak ? base * WEAK_DAMAGE : base) * doused);
-    if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y, ...(weak ? { weak } : {}) });
+    const amount = hurt(a, base * (weak ? WEAK_DAMAGE : resisted ? RESIST_DAMAGE : 1) * doused);
+    if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y, ...(weak ? { weak } : {}), ...(resisted ? { resisted } : {}) });
     if (a.hp <= 0) events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: source.id, x: a.x, y: a.y });
   }
   if (effect.slow && a.hp > 0 && a.team !== source.team) {
@@ -95,7 +105,8 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
       events.push({ type: 'actor-slowed', actor: a.id, source: source.id, steps: effect.slow, x: a.x, y: a.y });
     }
   }
-  if (effect.push && a.hp > 0 && a.team !== source.team && !shut) shove(world, events, a, source, effect.push);
+  // a push moves anything but a boss
+  if (effect.push && a.hp > 0 && a.team !== source.team && !shut && !(a.kind === 'monster' && isBoss(a.row))) shove(world, events, a, source, effect.push);
   if (effect.heal && a.team === source.team) {
     const amount = mend(a, effect.heal);
     if (amount > 0) events.push({ type: 'actor-healed', actor: a.id, amount, hp: a.hp, source: source.id, x: a.x, y: a.y });
@@ -118,12 +129,20 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   }
 }
 
+/** The damage an effect counts as before weak and resisted elements change it: its own, or its bite on a monster weak to its element if that is more. */
+export const baseDamage = (effect: Effect, weak: boolean): number => Math.max(effect.damage ?? 0, weak ? effect.bite ?? 0 : 0);
+
 /** How many times its damage a hit does to a monster while it is Wet: its row's `dousedTimes`, or 1. */
 export const douseTimes = (a: Actor): number => (a.kind === 'monster' ? MONSTERS.find(r => r.id === a.row)?.dousedTimes ?? 1 : 1);
 
 /** A monster takes more from its weak element. */
 export function isWeakTo(a: Actor, tag: Tag): boolean {
   return a.kind === 'monster' && MONSTERS.some(r => r.id === a.row && r.weak === tag);
+}
+
+/** A monster takes less from the elements it resists. */
+export function resists(a: Actor, tag: Tag): boolean {
+  return a.kind === 'monster' && MONSTERS.some(r => r.id === a.row && r.resists.includes(tag));
 }
 
 /** The longest single move of a shove, in pixels: short enough that nothing is pushed through a wall or an actor. */

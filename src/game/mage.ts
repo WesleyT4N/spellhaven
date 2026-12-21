@@ -6,8 +6,9 @@ import { areaOf } from './areas';
 import { STEP_HZ } from './clock';
 import type { GameEvent } from './events';
 import type { Intent } from './intent';
-import { finishUse, USE_STEPS, USE_WALK } from './consume';
-import { holdingStaff } from './bag';
+import { holdingStaff, removeItem } from './bag';
+import { itemRow } from './data/items';
+import { landEffect } from './effects';
 import { beginCast } from './runes';
 import { castTime, skillTimes } from './skills';
 import { speedShare } from './states';
@@ -43,6 +44,8 @@ export interface Mage extends Actor {
 export const WALK_SPEED = 96;
 /** How fast he walks while casting, as a share of his walking speed (decided: slowly; placeholder: how slowly). */
 export const CAST_WALK = 0.4;
+/** How long eating or drinking takes, and how fast he can walk meanwhile, as a share of his walking speed. Placeholders. */
+export const USE_STEPS = Math.round(0.6 * STEP_HZ), USE_WALK = 0.4;
 /** Steps to reach top speed from a standstill, and to slide to a stop once the direction is released. */
 export const ACCEL_STEPS = 6, STOP_STEPS = 7;
 /**
@@ -205,6 +208,15 @@ function regenMana(m: Mage, every: number): void {
   if (++m.regen < every) return;
   m.regen = 0;
   m.mana = Math.min(m.maxMana, m.mana + 1);
+}
+
+/** He has finished eating or drinking: the item leaves the bag and what it restores lands on him. consume.ts starts it (beginUse); the end is here because stepMage runs it. */
+function finishUse(world: World, events: GameEvent[]): void {
+  const m = world.mage, id = m.using, row = id ? itemRow(id) : undefined;
+  m.using = null;
+  if (!id || !row?.use || !removeItem(world.bag, id, 1)) return;
+  events.push({ type: 'item-used', actor: m.id, item: id, x: m.x, y: m.y });
+  for (const fx of row.use) landEffect(world, events, fx, { id: m.id, team: m.team }, { kind: 'actor', id: m.id }, m.x, m.y);
 }
 
 /**
