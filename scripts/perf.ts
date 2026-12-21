@@ -13,6 +13,7 @@
 //                                         `filter` called from it. Most use on a build that is not minified:
 //                                         npx vite build --minify false --outDir /tmp/plain
 //                                         npm run perf -- --file /tmp/plain/index.html --sites --top 30
+//   npm run perf -- --load                only how the page opens over a phone's network, three times on each
 //
 // Each scene is set up through the dev hook with seed 1, then the game runs on its own clock for a few seconds
 // while the numbers are taken. The phone profile is a phone-shaped screen at three device pixels a pixel with the
@@ -29,7 +30,7 @@
 // same machine, not for what a player's device will show.
 import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { chromium, type CDPSession, type Page } from 'playwright';
+import { chromium, type Browser, type CDPSession, type Page } from 'playwright';
 import { serveBuild } from './serve';
 
 interface Profile { name: string; width: number; height: number; dpr: number; slow: number }
@@ -168,11 +169,44 @@ async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Sc
   };
 }
 
+/** The networks `--load` opens the page over: the wait for each answer (ms) and the megabits a second. */
+const NETWORKS = [{ name: 'good phone signal', wait: 100, mbps: 10 }, { name: 'weak phone signal', wait: 150, mbps: 4 }];
+/**
+ * How long the page takes to open for someone new to it: the first picture on the screen, the game's first frame,
+ * and what was fetched by the time the short sounds could play. Each time is the middle one of three goes, on a
+ * small window so that drawing without a graphics card takes little of it.
+ */
+async function measureLoad(browser: Browser, build: string): Promise<void> {
+  const web = await serveBuild(build, true);
+  try {
+    for (const net of NETWORKS) {
+      const goes: Array<{ first: number; game: number; files: number; mb: number }> = [];
+      for (let i = 0; i < 3; i++) {
+        const context = await browser.newContext({ viewport: { width: 640, height: 384 } }), page = await context.newPage();
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Network.enable');
+        await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: net.wait, downloadThroughput: net.mbps * 125000, uploadThroughput: net.mbps * 50000 });
+        let files = 0, got = 0;
+        cdp.on('Network.loadingFinished', e => { files++; got += e.encodedDataLength; });
+        await page.goto(web.url, { waitUntil: 'commit' });
+        // the picture index.html opens on goes as the game draws its first frame (src/main.ts)
+        await page.waitForFunction(() => 'spellhaven' in window && !document.getElementById('opening'), undefined, { timeout: 60000, polling: 20 });
+        const [first, game] = await page.evaluate(() => [performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0, performance.now()] as const);
+        await page.waitForFunction(() => window.spellhaven.audio().decoded >= 100, undefined, { timeout: 60000 });
+        goes.push({ first, game, files, mb: got / 1024 / 1024 });
+        await context.close();
+      }
+      const mid = (of: (g: typeof goes[number]) => number): number => pct(goes.map(of), 0.5);
+      console.log(`${net.name} (${net.wait} ms, ${net.mbps} Mbit/s): first picture ${mid(g => g.first).toFixed(0)} ms, game on screen ${mid(g => g.game).toFixed(0)} ms, ${mid(g => g.files)} files and ${mid(g => g.mb).toFixed(2)} MB with the sounds`);
+    }
+  } finally { await web.close(); }
+}
+
 const args = process.argv.slice(2);
 const flag = (name: string): boolean => { const i = args.indexOf(name); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const opt = (name: string): string | undefined => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const only = opt('--only'), onlyProfile = opt('--profile'), top = Number(opt('--top') ?? 6), json = opt('--json');
-const ms = Number(opt('--ms') ?? 3000), file = resolve(opt('--file') ?? 'dist/index.html'), sites = flag('--sites');
+const ms = Number(opt('--ms') ?? 3000), file = resolve(opt('--file') ?? 'dist/index.html'), sites = flag('--sites'), load = flag('--load');
 if (!existsSync(file)) throw new Error(`${file} is missing: run "npm run build" first`);
 
 const f1 = (x: number): string => x.toFixed(x < 10 ? 2 : 1);
@@ -184,7 +218,8 @@ const bytes = basename(file) === 'index.html' ? sizes(dirname(file)) : statSync(
 const served = await serveBuild(file);
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 try {
-  for (const profile of PROFILES.filter(p => !onlyProfile || p.name === onlyProfile)) {
+  if (load) await measureLoad(browser, file);
+  else for (const profile of PROFILES.filter(p => !onlyProfile || p.name === onlyProfile)) {
     const context = await browser.newContext({ viewport: { width: profile.width, height: profile.height }, deviceScaleFactor: profile.dpr });
     const page = await context.newPage();
     const errors: string[] = [];

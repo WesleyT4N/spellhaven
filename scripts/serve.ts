@@ -3,6 +3,7 @@
 // refuses for a page opened straight from disk (file://), so the page is opened from here instead.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { gzipSync } from 'node:zlib';
 import { basename, dirname, extname, resolve, sep } from 'node:path';
 
 const TYPES: Partial<Record<string, string>> = {
@@ -16,15 +17,18 @@ export interface Served {
   close(): Promise<void>;
 }
 
-/** Serve the folder that holds `file` (a built index.html) and give the page's address. */
-export async function serveBuild(file: string): Promise<Served> {
+/** Serve the folder that holds `file` (a built index.html) and give the page's address. `zip` packs the page and its code for the trip, as a web host does. */
+export async function serveBuild(file: string, zip = false): Promise<Served> {
   const root = dirname(resolve(file));
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
     const full = resolve(root, `.${path}`);
     if (!full.startsWith(root + sep)) { res.writeHead(404).end(); return; }
     readFile(full).then(
-      body => { res.writeHead(200, { 'Content-Type': TYPES[extname(full)] ?? 'application/octet-stream' }).end(body); },
+      body => {
+        const type = TYPES[extname(full)] ?? 'application/octet-stream', packed = zip && type.startsWith('text/');
+        res.writeHead(200, { 'Content-Type': type, ...(packed ? { 'Content-Encoding': 'gzip' } : {}) }).end(packed ? gzipSync(body) : body);
+      },
       () => { res.writeHead(404).end(); },
     );
   });
