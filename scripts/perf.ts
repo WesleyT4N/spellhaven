@@ -7,6 +7,12 @@
 //   npm run perf -- --profile phone       one profile (desktop, phone)
 //   npm run perf -- --top 12              more lines of "where the time goes"
 //   npm run perf -- --json perf.json      the numbers as a file, to compare two builds
+//   npm run perf -- --sites               name allocations by place, not just by function: "end:52753" is the
+//                                         function `end` that starts at that line of the built script (three
+//                                         functions are called `end`), and "filter < end:52753" is the built-in
+//                                         `filter` called from it. Most use on a build that is not minified:
+//                                         npx vite build --minify false --outDir /tmp/plain
+//                                         npm run perf -- --file /tmp/plain/index.html --sites --top 30
 //
 // Each scene is set up through the dev hook with seed 1, then the game runs on its own clock for a few seconds
 // while the numbers are taken. The phone profile is a phone-shaped screen at three device pixels a pixel with the
@@ -100,7 +106,7 @@ async function measure(page: Page, ms: number, flush: boolean): Promise<{ frames
   return page.evaluate(() => { const p = window.__perf; if (!p) throw new Error('the page is not instrumented'); p.on = false; return { frames: p.frames, gaps: p.gaps, calls: p.calls }; });
 }
 
-async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Scene, ms: number, top: number): Promise<Result> {
+async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Scene, ms: number, top: number, sites: boolean): Promise<Result> {
   if (scene.title) await page.evaluate(() => { const r = window.spellhaven; r.title(); r.manual(false); });
   else {
     await page.evaluate(s => { const r = window.spellhaven; r.reset(1); r.run(s); }, scene.setup);
@@ -141,12 +147,14 @@ async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Sc
   // allocations by function
   const al = new Map<string, number>();
   let total = 0;
-  const walk = (x: typeof heap): void => {
-    const f = x.callFrame.functionName || '(anonymous)';
+  // (with --sites a function of the page is named with its line, and a built-in, which has no place of its own, with its caller)
+  const walk = (x: typeof heap, from: string): void => {
+    const fn = x.callFrame.functionName || '(anonymous)';
+    const f = !sites ? fn : x.callFrame.url ? `${fn}:${x.callFrame.lineNumber + 1}` : from ? `${fn} < ${from}` : fn;
     al.set(f, (al.get(f) ?? 0) + (x.selfSize ?? 0)); total += x.selfSize ?? 0;
-    x.children?.forEach(walk);
+    for (const child of x.children ?? []) walk(child, x.callFrame.url ? f : from);
   };
-  walk(heap);
+  walk(heap, '');
   const gcs = (cpu.samples ?? []).reduce((count: number, id: number, i: number, arr: number[]) => {
     const isGc = (k: number): boolean => cpu.nodes.find(q => q.id === k)?.callFrame.functionName === '(garbage collector)';
     return count + (isGc(id) && (i === 0 || !isGc(arr[i - 1] ?? -1)) ? 1 : 0);
@@ -161,9 +169,10 @@ async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Sc
 }
 
 const args = process.argv.slice(2);
+const flag = (name: string): boolean => { const i = args.indexOf(name); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const opt = (name: string): string | undefined => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const only = opt('--only'), onlyProfile = opt('--profile'), top = Number(opt('--top') ?? 6), json = opt('--json');
-const ms = Number(opt('--ms') ?? 3000), file = resolve(opt('--file') ?? 'dist/index.html');
+const ms = Number(opt('--ms') ?? 3000), file = resolve(opt('--file') ?? 'dist/index.html'), sites = flag('--sites');
 if (!existsSync(file)) throw new Error(`${file} is missing: run "npm run build" first`);
 
 const f1 = (x: number): string => x.toFixed(x < 10 ? 2 : 1);
@@ -204,7 +213,7 @@ try {
     console.log(`page open to first frame: ${loadMs.toFixed(0)} ms. Where the time went: ${[...bootBy].sort((x, y) => y[1] - x[1]).slice(0, top).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')}`);
     console.log('scene              frame ms mean/p95   +paint mean/p95   calls img/rect/text   alloc KB/frame  GC/s   late');
     for (const scene of SCENES.filter(s => !only || s.name.startsWith(only))) {
-      const r = await runScene(page, cdp, profile, scene, ms, top);
+      const r = await runScene(page, cdp, profile, scene, ms, top, sites);
       results.push(r);
       console.log(`${r.scene.padEnd(18)} ${`${f1(r.jsMean)} / ${f1(r.jsP95)}`.padEnd(19)} ${`${f1(r.paintMean)} / ${f1(r.paintP95)}`.padEnd(17)} ${`${r.image.toFixed(0)} / ${r.rect.toFixed(0)} / ${r.text.toFixed(0)}`.padEnd(21)} ${r.allocKb.toFixed(1).padEnd(15)} ${r.gcPerSec.toFixed(1).padEnd(6)} ${(r.late * 100).toFixed(0)}%`);
       console.log(`    time, ms a frame: ${r.top.map(t => `${t.name} ${t.ms.toFixed(2)}`).join(', ')}`);
