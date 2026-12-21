@@ -1,30 +1,28 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { assetPacks } from './scripts/assetPacks.ts';
 import { labSave } from './scripts/labSave.ts';
-import { squeezePng } from './scripts/squeezePng.ts';
 import { makeJumps } from './src/dev/jumps.ts';
 import { makeSnapshots } from './src/dev/snapshots.ts';
 
-// The game reads its art and sound from assets/ (see src/engine/assets.ts); every build ships them as files beside
-// the page, loaded by relative path (`base: './'`), so a browser fetches them in parallel, keeps them between visits
-// and fetches a music track only when it first plays. Each file's name carries a hash of what it holds, so a new
-// build changes the names of only the files that changed. Two kinds go into the code as data URLs instead: the model
-// files (.glb, about 0.3 MB in all), because a claude.ai page cannot serve a .glb file beside it, and pictures under
-// 4 KB (about 240 of them, 0.3 MB), because a claude.ai page holds at most 512 files.
+// The game reads its art and sound from assets/ (see src/engine/assets.ts). Every build packs the pictures onto four
+// big ones and the short sounds into one file (scripts/assetPacks.ts), and ships those, the music and the fonts as
+// files beside the page, loaded by relative path (`base: './'`): about 20 files, asked for in parallel and kept
+// between visits, with a music track fetched only when it first plays. Each file's name carries a hash of what it
+// holds, so a new build changes the names of only the files that changed. The model files (.glb, about 0.3 MB in all)
+// go into the code as data URLs instead, because a claude.ai page cannot serve a .glb file beside it,
+// and so do the logo and runes of index.html's opening picture, so it shows with the page's first bytes.
 // - default (dist/): the dev build, dev tools on (src/flags.ts). Published as the dev build page.
 // - `--mode prod` (dist-prod/): the player build, dev tools off. Published as the main build page.
 // - `--mode native` (dist-native/): the player build for the Windows app (Electron) and the Android app (Capacitor).
 // - `--mode native-dev` (dist-native/): the same files with the dev tools on, for trying the dev build as an app on a phone.
 // - `--mode onefile` (dist-onefile/): the player build as one self-contained index.html, every asset a data URL in
 //   it, for playing straight from a downloaded file (the release's web page).
-// Every build squeezes the PNGs it ships (scripts/squeezePng.ts). The dev server also lets the asset lab save
-// tweaked JSON back into assets/ (scripts/labSave.ts).
+// The dev server also lets the asset lab save tweaked JSON back into assets/ (scripts/labSave.ts).
 // The dev build also packs in the Jump menu's starting points: the test player plays the week here, while
 // building, so they come from the rules being built (src/dev/jumps.ts). The dev server leaves them out and the
 // page makes them itself, so they follow the code as it is edited.
-/** Pictures smaller than this many bytes go into the code (see above). */
-const SMALL_PNG = 4096;
-
 /**
  * What a build packs in for the playtest menus: the jump points, the snapshots made from them, and the snapshot
  * the page opens in, named by PREVIEW_SNAPSHOT (a PR's preview build). The player build gets none of them.
@@ -36,6 +34,11 @@ function packed(prod: boolean): Record<string, string> {
   return { __JUMPS__: JSON.stringify(jumps), __SNAPSHOTS__: JSON.stringify(snapshots), __OPEN_IN__: JSON.stringify(open) };
 }
 
+/** The commit being built, for a recording to say which rules it was made on (src/dev/build.ts). */
+function commit(): string {
+  try { return execFileSync('git', ['describe', '--always', '--dirty', '--abbrev=7', '--exclude', '*'], { cwd: import.meta.dirname, encoding: 'utf8' }).trim(); } catch { return 'unknown'; }
+}
+
 export default defineConfig(({ mode, command }) => {
   const native = mode === 'native' || mode === 'native-dev';
   const onefile = mode === 'onefile';
@@ -43,10 +46,10 @@ export default defineConfig(({ mode, command }) => {
   const outDir = native ? 'dist-native' : onefile ? 'dist-onefile' : prod ? 'dist-prod' : 'dist';
   return {
     base: './',
-    plugins: [...(onefile ? [viteSingleFile()] : []), squeezePng(), labSave()],
-    define: { __DEV_TOOLS__: JSON.stringify(!prod), ...(command === 'build' ? packed(prod) : {}) },
+    plugins: [...(onefile ? [viteSingleFile()] : []), assetPacks(), labSave()],
+    define: { __DEV_TOOLS__: JSON.stringify(!prod), __BUILD__: JSON.stringify(prod ? '' : commit()), ...(command === 'build' ? packed(prod) : {}) },
     build: onefile
       ? { outDir, assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 100_000 }
-      : { outDir, assetsInlineLimit: (path: string, content: Buffer) => path.endsWith('.glb') || (path.endsWith('.png') && content.length < SMALL_PNG), chunkSizeWarningLimit: 4096 },
+      : { outDir, assetsInlineLimit: (path: string) => /\.(glb|png)$/.test(path), chunkSizeWarningLimit: 4096 },
   };
 });

@@ -2,7 +2,7 @@
 // games and checks that the things that must always be true stay true. When one fails it prints the smallest
 // input that breaks it and a seed to replay it.
 //
-// A new core rule should come with the property it must keep (see docs/ARCHITECTURE.md, "Testing and CI").
+// A new core rule should come with the property it must keep (see docs/architecture/testing.md).
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { UPGRADE, UPGRADES } from '../src/game/data/upgrades';

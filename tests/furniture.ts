@@ -36,6 +36,8 @@ export function assertOnGrid(w: World, id: string): void {
 const heldProp = (w: World): string | undefined => w.tower.held?.prop;
 const at = (w: World, id: string): { x: number; y: number } => { const p = must(areaHere(w).props.find(q => q.id === id), 'areaHere(w).props.find(q => q.id === id)'); return { x: p.x, y: p.y }; };
 
+/** The four pixels beside one. */
+const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 /** Everything the room must still be, however the furniture stands: every piece on the floor and on no other, the mage on free ground, and the door, the bed and the bench within his reach. */
 export function assertRoom(w: World): void {
   const area = areaIn(w, 'tower'), m = w.mage;
@@ -56,16 +58,18 @@ export function assertRoom(w: World): void {
   // pixel by pixel, as the rule does: a gap just as wide as he is counts
   const W = 320, seen = new Uint8Array(W * W), start = Math.round(m.y) * W + Math.round(m.x), queue = [start];
   seen[start] = 1;
-  while (queue.length) {
-    const k = must(queue.pop(), 'queue.pop()'), p = { x: k % W, y: Math.floor(k / W) };
-    if (area.exits.some(e => p.x >= e.x0 - 8 && p.x <= e.x1 + 8 && p.y >= e.y0 - 8)) out = true;
+  for (let k = queue.pop(); k !== undefined; k = queue.pop()) {
+    const p = { x: k % W, y: Math.floor(k / W) };
+    if (!out && area.exits.some(e => p.x >= e.x0 - 8 && p.x <= e.x1 + 8 && p.y >= e.y0 - 8)) out = true;
     for (const q of need) {
-      const s = must(q.solid, 'q.solid');
-      if (Math.hypot(Math.max(q.x - s.halfW - p.x, 0, p.x - q.x - s.halfW), Math.max(q.y - s.up - p.y, 0, p.y - q.y - s.down)) <= 36) found.add(q.id);
+      const s = q.solid;
+      if (s && !found.has(q.id) && Math.hypot(Math.max(q.x - s.halfW - p.x, 0, p.x - q.x - s.halfW), Math.max(q.y - s.up - p.y, 0, p.y - q.y - s.down)) <= 36) found.add(q.id);
     }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    for (const [dx, dy] of AROUND) {
       const x = p.x + dx, y = p.y + dy, n = y * W + x;
-      if (x >= 0 && y >= 0 && x < W && y < W && !seen[n] && canStand(area, x, y, m.feet)) { seen[n] = 1; queue.push(n); }
+      if (x < 0 || y < 0 || x >= W || y >= W || seen[n]) continue;
+      seen[n] = 1; // looked at once, free or not
+      if (canStand(area, x, y, m.feet)) queue.push(n);
     }
   }
   assert.ok(out, 'he can walk to the door');
@@ -152,13 +156,15 @@ export function assertRoom(w: World): void {
   let n = 12345;
   const rnd = (max: number): number => { n = (n * 1103515245 + 12345) & 0x7fffffff; return n % max; };
   const ids = furniture(w).map(p => p.id);
-  let moved = 0, shut = 0;
+  let moved = 0, shut = 0, was = JSON.stringify(w.tower.layout);
   const moves = tries(600);
   for (let i = 0; i < moves; i++) {
     const ev = play(w, `move ${ids[rnd(ids.length)]} ${ROOM.x0 + rnd(ROOM.x1 - ROOM.x0)} ${ROOM.y0 + rnd(ROOM.y1 - ROOM.y0)}`);
     moved += eventsOf(ev, 'furniture-moved').length;
     shut += refusals(ev).filter(r => r === 'move:way').length;
-    assertRoom(w);
+    // a refused move leaves the room just as it was, and that room has been looked over
+    if (eventsOf(ev, 'furniture-moved').length) assertRoom(w); else assert.equal(JSON.stringify(w.tower.layout), was, 'a refused move changes nothing');
+    was = JSON.stringify(w.tower.layout);
   }
   assert.ok(moved > moves / 6 && shut > 0, `${moved} moves landed and ${shut} were refused for shutting something off`);
 }

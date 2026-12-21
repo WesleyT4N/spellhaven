@@ -1,8 +1,9 @@
 // Game assets are real files under the repo's assets/ folder (PNG sheets, JSON metadata, fonts); none are written
-// into the code. The browser entry (src/assetUrls.ts) hands this module the URL of every file: a file beside the
-// page, or a data URL in the one-file build. Images decode once
-// at boot (loadImages) so drawing code can read them synchronously. Paths are relative to assets/, e.g.
-// "characters/mage/walk.png".
+// into the code. The browser entry (src/assetUrls.ts) hands this module the URL of every file that is served on its
+// own, and the packs a build puts the pictures and the short sounds in (scripts/assetPacks.ts). Pictures decode once
+// at boot (loadImages) so drawing code can read them synchronously; a sprite on a packed picture is cut out of it the
+// first time it is asked for, so what the player never meets takes no memory. Paths are relative to assets/, e.g.
+// "characters/mage/walk.png", and nothing outside this file knows which way a file came.
 //
 // Sprites named by assets/ink.json also get an inked copy with a dark outline around them (inkImages); the drawing
 // helpers in gfx.ts ask for a `drawable`, which is that copy. A copy is made the first time its sprite is drawn,
@@ -12,15 +13,32 @@
 import { inkOutline, inkStyle, inks, type InkRule } from './ink';
 import { readModel, type ModelFile } from './modelFile';
 
+/** A sprite's place on a packed picture: x, y, width and height. */
+export type Cell = readonly [number, number, number, number];
+/** A picture holding many sprites, and where each is, by asset path. */
+export interface PicturePack { url: string; cells: Record<string, Cell> }
+/** Where a file starts in a pack of files laid end to end, and how many bytes it is. */
+export type Span = readonly [number, number];
+export interface SoundPack { url: string; spans: Record<string, Span> }
+/** A picture asset, ready to draw: a loaded file, or a sprite cut out of a packed picture. */
+export type Picture = HTMLImageElement | HTMLCanvasElement;
+
 const urls = new Map<string, string>();
 const data = new Map<string, unknown>();
-const images = new Map<string, HTMLImageElement>();
+const images = new Map<string, Picture>();
+let pictures: readonly PicturePack[] = [];
+/** The sprites on packed pictures that are loaded: each one's picture and place on it. */
+const packed = new Map<string, { page: HTMLImageElement; cell: Cell }>();
+let sounds: SoundPack | null = null, soundBytes: Promise<ArrayBuffer> | null = null;
 let loading: Promise<void> | null = null;
 
 /** Register asset URLs by file path (anything up to and including "assets/" is dropped from the keys). */
 export function registerAssets(map: Record<string, string>): void {
   for (const [path, url] of Object.entries(map)) urls.set(path.replace(/^.*?assets\//, ''), url);
 }
+
+/** Register the packs a build made: the pictures, and the short sounds. */
+export function registerPacks(p: readonly PicturePack[], s: SoundPack | null): void { pictures = p; sounds = s; }
 
 /** Register parsed JSON asset files (sprite metadata and the like) by file path. */
 export function registerAssetData(map: Record<string, unknown>): void {
@@ -43,32 +61,58 @@ function shipped<T>(v: unknown): v is T { return typeof v === 'object' && v !== 
 /** Every registered JSON asset path under a folder, sorted. */
 export const assetDataPaths = (prefix: string): string[] => [...data.keys()].filter(k => k.startsWith(prefix)).sort();
 
-/** The URL of an asset file, or undefined when there is none. */
-export const assetUrl = (path: string): string | undefined => urls.get(path);
+/** Every registered asset path under a folder ("ui/kit/"), sorted, whether it is a file of its own or in a pack. */
+export const assetPaths = (prefix: string): string[] =>
+  [...urls.keys(), ...pictures.flatMap(p => Object.keys(p.cells)), ...Object.keys(sounds?.spans ?? {})].filter(k => k.startsWith(prefix)).sort();
 
-/** Every registered asset path under a folder ("ui/kit/"), sorted. */
-export const assetPaths = (prefix: string): string[] => [...urls.keys()].filter(k => k.startsWith(prefix)).sort();
+/** Load and decode one picture file. Null (with a warning) if it does not decode. */
+async function loadImage(url: string, name: string): Promise<HTMLImageElement | null> {
+  const img = new Image();
+  // asked for as a cross-origin read: a page whose files are served from another origin than the page itself
+  // still gets pictures it may read back (the ink pass and the 3D stage do), and a same-origin file is unchanged
+  img.crossOrigin = 'anonymous';
+  img.src = url;
+  try { await img.decode(); return img; } catch { console.warn(`asset ${name} did not decode`); return null; }
+}
 
-/** Decode every PNG asset. Resolves once all are ready (a file that fails to decode is left out). */
+/** Decode every picture: the packed ones and each PNG served on its own. Resolves once all are ready (one that fails to decode is left out). */
 export function loadImages(): Promise<void> {
   if (loading) return loading;
   if (typeof Image === 'undefined') return (loading = Promise.resolve());
-  const jobs: Array<Promise<void>> = [];
-  for (const [path, url] of urls) {
-    if (!path.endsWith('.png')) continue;
-    const img = new Image();
-    // asked for as a cross-origin read: a page whose files are served from another origin than the page itself
-    // still gets pictures it may read back (the ink pass and the 3D stage do), and a same-origin file is unchanged
-    img.crossOrigin = 'anonymous';
-    img.src = url;
-    jobs.push(img.decode().then(() => { images.set(path, img); }, () => console.warn(`asset ${path} did not decode`)));
-  }
+  const jobs = pictures.map(async p => {
+    const page = await loadImage(p.url, p.url);
+    if (page) for (const [path, cell] of Object.entries(p.cells)) packed.set(path, { page, cell });
+  });
+  for (const [path, url] of urls) if (path.endsWith('.png')) jobs.push(loadImage(url, path).then(img => { if (img) images.set(path, img); }));
   return (loading = Promise.all(jobs).then(() => undefined));
 }
 
-/** The bytes of an asset file. A data URL (the one-file build, and the model files in every build) is decoded here
- *  rather than fetched: a claude.ai page may not fetch data URLs. */
-export async function assetBytes(url: string): Promise<ArrayBuffer> {
+/** Cut a sprite out of its packed picture, once: from then on it is a picture of its own. */
+function cut(path: string): Picture | null {
+  const at = packed.get(path);
+  if (!at) return null;
+  const [x, y, w, h] = at.cell, cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  cv.getContext('2d')?.drawImage(at.page, x, y, w, h, 0, 0, w, h);
+  images.set(path, cv);
+  still.add(cv);
+  return cv;
+}
+
+/** The bytes of an asset file, from the pack that holds it or from its own URL. Null when there is no such file. */
+export async function assetBytes(path: string): Promise<ArrayBuffer | null> {
+  const span = sounds?.spans[path];
+  if (sounds && span) {
+    // the pack is fetched once, by the first sound asked for
+    const all = await (soundBytes ??= bytesAt(sounds.url).catch((e: unknown) => { soundBytes = null; throw e; }));
+    return all.slice(span[0], span[0] + span[1]);
+  }
+  const url = urls.get(path);
+  return url === undefined ? null : bytesAt(url);
+}
+
+/** What a URL holds. A data URL (the one-file build, and the model files in every build) is decoded here rather than
+ *  fetched: a claude.ai page may not fetch data URLs. */
+async function bytesAt(url: string): Promise<ArrayBuffer> {
   if (!url.startsWith('data:')) {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`${url} answered ${r.status}`);
@@ -89,7 +133,7 @@ export function loadModels(): Promise<void> {
   const jobs: Array<Promise<void>> = [];
   for (const [path, url] of urls) {
     if (!path.endsWith('.glb')) continue;
-    jobs.push(assetBytes(url).then(b => addModel(new Uint8Array(b)), () => console.warn(`model ${path} did not load`)));
+    jobs.push(bytesAt(url).then(b => addModel(new Uint8Array(b)), () => console.warn(`model ${path} did not load`)));
   }
   return Promise.all(jobs).then(() => undefined);
 }
@@ -97,7 +141,7 @@ export function loadModels(): Promise<void> {
 export const assetModel = (sprite: string): ModelFile | undefined => models.get(sprite);
 
 /** A decoded image asset (after loadImages), or null. This is the file as it is, never the inked copy. */
-export const assetImage = (path: string): HTMLImageElement | null => images.get(path) ?? null;
+export const assetImage = (path: string): Picture | null => images.get(path) ?? cut(path);
 
 /** Something to draw for an asset: `img` holds the art with `pad` extra pixels on every side (0 for the plain file). */
 export interface Drawable { img: CanvasImageSource; pad: number; width: number; height: number }
@@ -105,8 +149,8 @@ export interface Drawable { img: CanvasImageSource; pad: number; width: number; 
 /** How much room the ink pass adds around an image for its outline. */
 const INK_PAD = 1;
 const inked = new Map<string, Drawable>();
-/** The inked copies' canvases: made once and never drawn on again (see unchanging). */
-const inkedPictures = new WeakSet<object>();
+/** The canvases made here, inked copies and sprites cut out of packed pictures: drawn once and never again (see unchanging). */
+const still = new WeakSet<object>();
 let inkOn = true;
 /** The rule in force, and the images it names that have no inked copy yet. */
 let inkRule: InkRule | undefined;
@@ -118,9 +162,10 @@ const INK_SLICE_MS = 4, INK_REST_MS = 16;
 
 /** Make the inked copy of one loaded image: the art on a canvas one pixel bigger on every side, with the outline around it. */
 function inkOne(path: string, rule: InkRule): Drawable | undefined {
-  const img = images.get(path);
+  // straight from the packed picture where there is one: the plain sprite is not wanted by itself, only its inked copy
+  const own = images.get(path), at = own ? undefined : packed.get(path), img = own ?? at?.page;
   if (!img) return undefined;
-  const w = img.width + INK_PAD * 2, h = img.height + INK_PAD * 2;
+  const [sx, sy, iw, ih] = at?.cell ?? [0, 0, img.width, img.height], w = iw + INK_PAD * 2, h = ih + INK_PAD * 2;
   if (!scratch) {
     const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
     if (!g) return undefined;
@@ -128,16 +173,16 @@ function inkOne(path: string, rule: InkRule): Drawable | undefined {
   }
   // setting the size also wipes it
   scratch.cv.width = w; scratch.cv.height = h;
-  scratch.g.drawImage(img, INK_PAD, INK_PAD);
+  scratch.g.drawImage(img, sx, sy, iw, ih, INK_PAD, INK_PAD, iw, ih);
   const px = scratch.g.getImageData(0, 0, w, h);
   inkOutline(px.data, w, h, inkStyle(rule, path));
   const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
   const g = cv.getContext('2d');
   if (!g) return undefined;
   g.putImageData(px, 0, 0);
-  const d = { img: cv, pad: INK_PAD, width: img.width, height: img.height };
+  const d = { img: cv, pad: INK_PAD, width: iw, height: ih };
   inked.set(path, d);
-  inkedPictures.add(cv);
+  still.add(cv);
   return d;
 }
 
@@ -162,12 +207,12 @@ export function inkImages(rule: InkRule | undefined): void {
   inkQueue = [];
   inkRule = typeof document === 'undefined' ? undefined : rule;
   if (!inkRule) return;
-  for (const path of images.keys()) if (inks(inkRule, path)) inkQueue.push(path);
+  for (const path of new Set([...images.keys(), ...packed.keys()])) if (inks(inkRule, path)) inkQueue.push(path);
   setTimeout(inkSome, INK_REST_MS);
 }
 
-/** Whether a picture's pixels never change: a loaded image, or an inked copy. A canvas drawn on during play is not. */
-export const unchanging = (pic: object): boolean => inkedPictures.has(pic) || (typeof HTMLImageElement !== 'undefined' && pic instanceof HTMLImageElement);
+/** Whether a picture's pixels never change: a loaded image, a sprite cut out of a packed one, or an inked copy. A canvas drawn on during play is not. */
+export const unchanging = (pic: object): boolean => still.has(pic) || (typeof HTMLImageElement !== 'undefined' && pic instanceof HTMLImageElement);
 
 /** Turn the inked copies on or off (the asset lab's before and after). */
 export function setInk(on: boolean): void { inkOn = on; }
@@ -179,7 +224,7 @@ export function drawable(path: string): Drawable | null {
     const ink = inked.get(path) ?? (inks(inkRule, path) ? inkOne(path, inkRule) : undefined);
     if (ink) return ink;
   }
-  const img = images.get(path);
+  const img = assetImage(path);
   return img ? { img, pad: 0, width: img.width, height: img.height } : null;
 }
 

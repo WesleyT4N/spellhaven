@@ -7,6 +7,13 @@
 //   npm run perf -- --profile phone       one profile (desktop, phone)
 //   npm run perf -- --top 12              more lines of "where the time goes"
 //   npm run perf -- --json perf.json      the numbers as a file, to compare two builds
+//   npm run perf -- --sites               name allocations by place, not just by function: "end:52753" is the
+//                                         function `end` that starts at that line of the built script (three
+//                                         functions are called `end`), and "filter < end:52753" is the built-in
+//                                         `filter` called from it. Most use on a build that is not minified:
+//                                         npx vite build --minify false --outDir /tmp/plain
+//                                         npm run perf -- --file /tmp/plain/index.html --sites --top 30
+//   npm run perf -- --load                only how the page opens over a phone's network, three times on each
 //
 // Each scene is set up through the dev hook with seed 1, then the game runs on its own clock for a few seconds
 // while the numbers are taken. The phone profile is a phone-shaped screen at three device pixels a pixel with the
@@ -23,7 +30,7 @@
 // same machine, not for what a player's device will show.
 import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { chromium, type CDPSession, type Page } from 'playwright';
+import { chromium, type Browser, type CDPSession, type Page } from 'playwright';
 import { serveBuild } from './serve';
 
 interface Profile { name: string; width: number; height: number; dpr: number; slow: number }
@@ -49,6 +56,7 @@ const SCENES: Scene[] = [
   { name: 'town-night', setup: 'area town; clock 23:30; stage town lantern 1; tp 20.5 15; wait 2' },
   { name: 'town-night-fight', setup: 'area town; day 6; wait 1', then: 'clock 20:59; wait 1; wait 2400' },
   { name: 'hill', setup: 'area hill; wait 2' },
+  { name: 'hill-garden', setup: `area hill; give herb-seed 7; mana 100; tp 20.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 21.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 22.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 23.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 24.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 25.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 26.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60` },
   { name: 'forest-walk', setup: 'area forest; wait 2', keys: ['KeyD'] },
   { name: 'tower', setup: 'area tower; wait 2' },
   { name: 'beach-walk', setup: 'area beach; wait 2', keys: ['KeyD'] },
@@ -100,7 +108,7 @@ async function measure(page: Page, ms: number, flush: boolean): Promise<{ frames
   return page.evaluate(() => { const p = window.__perf; if (!p) throw new Error('the page is not instrumented'); p.on = false; return { frames: p.frames, gaps: p.gaps, calls: p.calls }; });
 }
 
-async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Scene, ms: number, top: number): Promise<Result> {
+async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Scene, ms: number, top: number, sites: boolean): Promise<Result> {
   if (scene.title) await page.evaluate(() => { const r = window.spellhaven; r.title(); r.manual(false); });
   else {
     await page.evaluate(s => { const r = window.spellhaven; r.reset(1); r.run(s); }, scene.setup);
@@ -141,12 +149,14 @@ async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Sc
   // allocations by function
   const al = new Map<string, number>();
   let total = 0;
-  const walk = (x: typeof heap): void => {
-    const f = x.callFrame.functionName || '(anonymous)';
+  // (with --sites a function of the page is named with its line, and a built-in, which has no place of its own, with its caller)
+  const walk = (x: typeof heap, from: string): void => {
+    const fn = x.callFrame.functionName || '(anonymous)';
+    const f = !sites ? fn : x.callFrame.url ? `${fn}:${x.callFrame.lineNumber + 1}` : from ? `${fn} < ${from}` : fn;
     al.set(f, (al.get(f) ?? 0) + (x.selfSize ?? 0)); total += x.selfSize ?? 0;
-    x.children?.forEach(walk);
+    for (const child of x.children ?? []) walk(child, x.callFrame.url ? f : from);
   };
-  walk(heap);
+  walk(heap, '');
   const gcs = (cpu.samples ?? []).reduce((count: number, id: number, i: number, arr: number[]) => {
     const isGc = (k: number): boolean => cpu.nodes.find(q => q.id === k)?.callFrame.functionName === '(garbage collector)';
     return count + (isGc(id) && (i === 0 || !isGc(arr[i - 1] ?? -1)) ? 1 : 0);
@@ -160,10 +170,44 @@ async function runScene(page: Page, cdp: CDPSession, profile: Profile, scene: Sc
   };
 }
 
+/** The networks `--load` opens the page over: the wait for each answer (ms) and the megabits a second. */
+const NETWORKS = [{ name: 'good phone signal', wait: 100, mbps: 10 }, { name: 'weak phone signal', wait: 150, mbps: 4 }];
+/**
+ * How long the page takes to open for someone new to it: the first picture on the screen, the game's first frame,
+ * and what was fetched by the time the short sounds could play. Each time is the middle one of three goes, on a
+ * small window so that drawing without a graphics card takes little of it.
+ */
+async function measureLoad(browser: Browser, build: string): Promise<void> {
+  const web = await serveBuild(build, true);
+  try {
+    for (const net of NETWORKS) {
+      const goes: Array<{ first: number; game: number; files: number; mb: number }> = [];
+      for (let i = 0; i < 3; i++) {
+        const context = await browser.newContext({ viewport: { width: 640, height: 384 } }), page = await context.newPage();
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Network.enable');
+        await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: net.wait, downloadThroughput: net.mbps * 125000, uploadThroughput: net.mbps * 50000 });
+        let files = 0, got = 0;
+        cdp.on('Network.loadingFinished', e => { files++; got += e.encodedDataLength; });
+        await page.goto(web.url, { waitUntil: 'commit' });
+        // the picture index.html opens on goes as the game draws its first frame (src/main.ts)
+        await page.waitForFunction(() => 'spellhaven' in window && !document.getElementById('opening'), undefined, { timeout: 60000, polling: 20 });
+        const [first, game] = await page.evaluate(() => [performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0, performance.now()] as const);
+        await page.waitForFunction(() => window.spellhaven.audio().decoded >= 100, undefined, { timeout: 60000 });
+        goes.push({ first, game, files, mb: got / 1024 / 1024 });
+        await context.close();
+      }
+      const mid = (of: (g: typeof goes[number]) => number): number => pct(goes.map(of), 0.5);
+      console.log(`${net.name} (${net.wait} ms, ${net.mbps} Mbit/s): first picture ${mid(g => g.first).toFixed(0)} ms, game on screen ${mid(g => g.game).toFixed(0)} ms, ${mid(g => g.files)} files and ${mid(g => g.mb).toFixed(2)} MB with the sounds`);
+    }
+  } finally { await web.close(); }
+}
+
 const args = process.argv.slice(2);
+const flag = (name: string): boolean => { const i = args.indexOf(name); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const opt = (name: string): string | undefined => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const only = opt('--only'), onlyProfile = opt('--profile'), top = Number(opt('--top') ?? 6), json = opt('--json');
-const ms = Number(opt('--ms') ?? 3000), file = resolve(opt('--file') ?? 'dist/index.html');
+const ms = Number(opt('--ms') ?? 3000), file = resolve(opt('--file') ?? 'dist/index.html'), sites = flag('--sites'), load = flag('--load');
 if (!existsSync(file)) throw new Error(`${file} is missing: run "npm run build" first`);
 
 const f1 = (x: number): string => x.toFixed(x < 10 ? 2 : 1);
@@ -175,7 +219,8 @@ const bytes = basename(file) === 'index.html' ? sizes(dirname(file)) : statSync(
 const served = await serveBuild(file);
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 try {
-  for (const profile of PROFILES.filter(p => !onlyProfile || p.name === onlyProfile)) {
+  if (load) await measureLoad(browser, file);
+  else for (const profile of PROFILES.filter(p => !onlyProfile || p.name === onlyProfile)) {
     const context = await browser.newContext({ viewport: { width: profile.width, height: profile.height }, deviceScaleFactor: profile.dpr });
     const page = await context.newPage();
     const errors: string[] = [];
@@ -204,7 +249,7 @@ try {
     console.log(`page open to first frame: ${loadMs.toFixed(0)} ms. Where the time went: ${[...bootBy].sort((x, y) => y[1] - x[1]).slice(0, top).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')}`);
     console.log('scene              frame ms mean/p95   +paint mean/p95   calls img/rect/text   alloc KB/frame  GC/s   late');
     for (const scene of SCENES.filter(s => !only || s.name.startsWith(only))) {
-      const r = await runScene(page, cdp, profile, scene, ms, top);
+      const r = await runScene(page, cdp, profile, scene, ms, top, sites);
       results.push(r);
       console.log(`${r.scene.padEnd(18)} ${`${f1(r.jsMean)} / ${f1(r.jsP95)}`.padEnd(19)} ${`${f1(r.paintMean)} / ${f1(r.paintP95)}`.padEnd(17)} ${`${r.image.toFixed(0)} / ${r.rect.toFixed(0)} / ${r.text.toFixed(0)}`.padEnd(21)} ${r.allocKb.toFixed(1).padEnd(15)} ${r.gcPerSec.toFixed(1).padEnd(6)} ${(r.late * 100).toFixed(0)}%`);
       console.log(`    time, ms a frame: ${r.top.map(t => `${t.name} ${t.ms.toFixed(2)}`).join(', ')}`);

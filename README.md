@@ -18,7 +18,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | The game with live reload, and an asset lab (F2) that can save tweaks to `assets/` |
-| `npm run build` | Type-check, then build `dist/`: `index.html` with every picture, sound and font as a file beside it, dev tools on (it plays the first week with the bot to make the Jump to menu's starting points and the snapshots) |
+| `npm run build` | Type-check, then build `dist/`: `index.html` with its packed pictures and sounds, music and fonts as files beside it, dev tools on (it plays the first week with the bot to make the Jump to menu's starting points and the snapshots) |
 | `PREVIEW_SNAPSHOT=<id> npm run build` | The same dev build, opening in the snapshot `<id>` (such as `mine-deep` or `raid-night`) instead of the title screen: a PR's preview page. The snapshots are in `src/dev/snapshots.ts`; a dev build page also opens in one when its link ends in `#snapshot-<id>` |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run build:onefile` | The player build as one self-contained `dist-onefile/index.html`, for playing from a downloaded file (the release's web page) |
@@ -30,12 +30,14 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run models` | Write the 3D models (glTF files in `assets/models/`) from their source in `art-src/models/`; run it after changing a model |
 | `npm run build:editor` | Type-check, then build `dist-editor/index.html`: the script editor page with its pictures of the game, in one file to publish |
 | `npm run typecheck` | Type-check the game, the tests, the scripts and the model sources, with the index check (`noUncheckedIndexedAccess`) on |
-| `npm run lint` | ESLint: no `any`, `as` or `!`, every switch case named, on the folders `eslint.config.js` lists (see "Strict types and the lint" in `docs/ARCHITECTURE.md`) |
+| `npm run lint` | ESLint: no `any`, `as` or `!`, every switch case named, on the folders `eslint.config.js` lists (see "Strict types and the lint" in `docs/architecture/testing.md`) |
 | `npm test` | The rules in Node: areas, mage, spells, runes, monsters and hit feel, the world, the day loop and saves, the forest, the beach and gathering, villagers, requests, the quest tracker and the quest log, the store and the alchemy bench, the garden, wood cutting, the defense night, the story, the script, the player's settings and the options menu, the content tables, the sound choices, the menu highlight's motion, the asset lab's catalogue, the ink outline, the model files, property tests, the whole first week played by a bot, and the dev build's Jump to points, cheats, snapshots and moments. `npm test -- <names>` runs only the named tests; `TEST_DEPTH=quick npm test` plays a fifth as many random games, as CI does on a pull request |
 | `npm run test:e2e` | The dev build, its asset lab and the script editor page in a headless browser (run `npm run build` and `npm run build:editor` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
-| `npm run perf` | Measure frame time, canvas calls, allocations and load time of the build in a headless browser, on a desktop and a phone profile (`--only <scene>`, `--profile`, `--json <file>`; run `npm run build` first). For comparing builds on one machine |
+| `npm run same` | Play the same games on this checkout and on the commit the branch left `main` at (`--base <ref>` for another), step for step, and stop at the first difference: the check for a change that should leave the game alone |
+| `npm run replay -- <file or code>` | Play a recording copied from the dev build's Cheats menu and print what happened (`--from <seconds>`, `--map`, `--json`) |
+| `npm run perf` | Measure frame time, canvas calls, allocations and load time of the build in a headless browser, on a desktop and a phone profile (`--only <scene>`, `--profile`, `--json <file>`, `--sites` to name allocations by place, `--load` for how the page opens over a phone's network; run `npm run build` first). For comparing builds on one machine |
 | `npm run week` | A bot plays the first week from New game through the week's two defense nights and prints what each day earned, the requests done and how each night went (`--seed n`, `--hands n` for another player, `--lazy` for one who does not prepare, `--log` for every note it made) |
 | `npm run tiles` | Rebuild the ground art in `assets/tiles/` (the waves on the shore among it) and `assets/decals/` from `art-src/` (needs Python with Pillow) |
 | `npm run title` | Rebuild the title screen logo, its shine and the sparkles in `assets/ui/title/` (needs Python with Pillow) |
@@ -68,12 +70,12 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 
 ## Releases
 
-Run Actions > Release > Run workflow with a version such as `0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). The workflow makes a GitHub Release of that version with three files: the Windows portable `.exe`, the Android APK and the one-file web page of the player build, and notes listing the pull requests merged since the last release. Nothing is signed for a store: on Windows, SmartScreen needs "More info > Run anyway", and Android asks to allow installs from the browser or file manager. The APK is signed with the play-test key kept in the repository's secrets, so a newer APK installs over an older one and keeps its saves. The `.exe` has not yet been run on Windows, nor the APK on a phone. Details in [Releases and the apps](docs/ARCHITECTURE.md#releases-and-the-apps).
+Run Actions > Release > Run workflow with a version such as `0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). The workflow makes a GitHub Release of that version with three files: the Windows portable `.exe`, the Android APK and the one-file web page of the player build, and notes listing the pull requests merged since the last release. Nothing is signed for a store: on Windows, SmartScreen needs "More info > Run anyway", and Android asks to allow installs from the browser or file manager. The APK is signed with the play-test key kept in the repository's secrets, so a newer APK installs over an older one and keeps its saves. The `.exe` has not yet been run on Windows, nor the APK on a phone. Details in [Releases and the apps](docs/architecture/releases.md).
 
 ## Stack
 
 The same as [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel): TypeScript and plain Canvas 2D with no engine, and [Three.js](https://threejs.org) for the 3D stage the world is shown on, built by Vite into one self-contained HTML file for the browser, wrapped by Electron for Windows and by Capacitor for Android.
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the systems fit together and where the code lives, with diagrams. Kept current: a change to the structure updates it in the same PR.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the systems fit together, with diagrams, and a page for each system and for what every file is. Kept current: a change to the structure updates them in the same PR.
 - [docs/SCRIPT.md](docs/SCRIPT.md): the game's words, for whoever writes them: where each line shows, how much room it has, how the script editor page shows a line in the game, and how an edit there reaches the game.
 - [docs/ASSETS.md](docs/ASSETS.md): what art and audio is in the repo, where it came from and what is still a placeholder.
