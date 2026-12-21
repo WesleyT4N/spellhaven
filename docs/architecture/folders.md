@@ -5,7 +5,8 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | Path | What lives there |
 | --- | --- |
 | `src/main.ts` | Boot, window fitting, the fixed-step loop |
-| `src/assetUrls.ts` | Hands every file under `assets/` to the asset registry (browser only) |
+| `src/assetUrls.ts` | Hands every file under `assets/`, loose or in a pack, to the asset registry (browser only) |
+| `src/virtual.d.ts` | The type of `virtual:asset-files`, the module `scripts/assetPacks.ts` makes for `assetUrls.ts` |
 | `src/flags.ts` | Build flags (`DEV_TOOLS`) |
 | `src/must.ts` | `must(value, what)`: says a value the type checker cannot see is there, and throws naming `what` if it is not. The lint bans `!`, so this is how the code makes that claim. See [Strict types and the lint](testing.md#strict-types-and-the-lint) |
 | `src/guards.ts` | Type guards for values that come in from outside the code (JSON, storage, the page): `isRecord`, `isList`, `isStrings`, `oneOf` (one of a `const` list), `keysOf` (an object's keys, typed as its keys) and `elementById` (a page element of a given kind). The lint bans `as`, so this is how the code proves a value's type |
@@ -106,7 +107,8 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/overlays/nameTown.ts` | The naming screen |
 | `src/scenes/overlays/weekSummary.ts` | The page at the end of a week |
 | `src/scenes/overlays/cutscene.ts` | A look away from the mage at another spot of the area, with lines under it: the signs of a defense night |
-| `src/engine/assets.ts` | The registry, the inked copies of sprites, the model files, read at boot: `loadModels`, `assetModel`, and `assetBytes`, a file's bytes, a data URL decoded without a fetch |
+| `src/engine/assets.ts` | The registry, the inked copies of sprites, the model files, read at boot: `loadModels`, `assetModel`, and `assetBytes`, a file's bytes, out of its pack or a data URL decoded without a fetch |
+| `src/engine/heldDraw.ts` | `HeldCanvas`, a canvas painted only when its picture changes, see [Loop and screen](loop.md) |
 | `src/engine/modelFile.ts` | The layout of a model file, a glTF binary: `writeModel` and `readModel`, pure |
 | `src/engine/ink.ts` | The outline itself, on plain pixels, pure, and `stripOutline`, which takes a drawn outline off |
 | `src/engine/gfx.ts` | Screen size, sprite, sheet-cell and 9-slice drawing |
@@ -146,7 +148,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `assets/` | Art, UI kit, fonts, sounds and music as real files, and the HD stage's models as glTF files in `assets/models/`. Nothing is written into the code. Detail in [ASSETS.md](../ASSETS.md) |
 | `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews, and `requests/`, the PixelLab images the cabbages, cat, fallen tree and Isolde's nets are built from, and `tower/`, the tower room's tiles, the PixelLab fireplace, fire and rug, the four views of the furniture in `tower/facing/` (the armchair, plant, tea table, bed, bookshelf and bench facing south, east, north and west, PixelLab objects drawn from a high three-quarter camera), and the eating clip's rows, and `defenses/`, the frost crystal, and `beach/`, the PixelLab images of the beach's props and gathering spots and of the Shell Crab and its animations, and `garden/`, the young redcaps and Tobin's turnips, and `trees/`, the PixelLab shake and fall animations of the oak and the pine, and `buildings/`, the PixelLab map objects the buildings, the stall, the request board, the well, the barrel, the hay bale, the lamp post, the signpost, Wick's lantern, the hearth and the forge are cut from, and `signs/`, the PixelLab map object of the building signs' post and blank board, and `upgrades/`, the PixelLab images of the tower upgrades and the order book, and `marks/`, the PixelLab stills of the two "!" marks (a monster noticing, a villager's request), and `fonts/`, the Pixelify Sans variable font and its licence, which `scripts/uiart.py` cuts into the UI's two fonts, and `models/`, the source of the HD stage's models: `models.ts`, the code that shapes each model and fits it to its sprite, which `scripts/models.ts` runs to write `assets/models/`) |
 | `scripts/artifact.mjs` | Packs a build as an artifact page |
-| `scripts/squeezePng.ts` | The build's lossless PNG squeeze, a Vite plugin |
+| `scripts/assetPacks.ts` | Puts a build's pictures onto four big ones and its short sounds into one file, a Vite plugin, see [Assets](assets.md) |
 | `scripts/serve.ts` | Serves a built page's folder over http on this machine, for `drive`, `perf` and the browser tests |
 | `scripts/tiles.py` | Builds the terrain atlases, their cut-out copies, the plain-tile strips, the shore sheet and its waves, the mine's rock-wall sheet, the paving stones and the ground details |
 | `scripts/title.py` | Trims the title logo from `art-src/title/`, closes its outline, and builds its shine and the sparkle sheets |

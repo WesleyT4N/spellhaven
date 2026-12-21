@@ -23,6 +23,7 @@ flowchart LR
   corners --> canStand["canStand(area, x, y, feet, others)<br/>map edge, water, solid props, living actors"]
   props["area.props<br/>sprite, base point, solid box, use, plant, tree"] --> strips["solidColumns<br/>solid props sorted once into 64 px strips"]
   strips --> canStand
+  strips --> standable["standable(area, feet)<br/>the same answer for every pixel at once"]
   canStand --> move["moveActor<br/>one axis at a time, so walkers slide along walls"]
   props --> propAt["propAt, shotPropAt, blocksShot<br/>a prop's hit box and the edge stop a shot, water does not"]
   exits["area.exits<br/>a strip of ground, a target area and spot"] --> exitAt["exitAt"]

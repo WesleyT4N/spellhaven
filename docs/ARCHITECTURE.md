@@ -26,7 +26,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 
 ## Overview
 
-TypeScript and plain Canvas 2D, no engine, with the 3D stage the world is shown on drawn by [Three.js](https://threejs.org), built by Vite into one self-contained HTML file for the browser, and into a page with its asset files beside it for the Windows and Android apps. The game opens on a title screen, which starts the play scene with a new or a saved game. Everything that changes during play is one plain object, the `World`. One function, `stepWorld(world, intent)`, advances it a step and returns a list of events. The play scene turns input into that `Intent`, steps the World, turns the events into effects and sounds, and draws what it finds. Nothing in `src/game/` draws or touches the browser, so the tests and tools run it in Node.
+TypeScript and plain Canvas 2D, no engine, with the 3D stage the world is shown on drawn by [Three.js](https://threejs.org), built by Vite into a page with a handful of asset files beside it for the browser and the Windows and Android apps, and into one self-contained HTML file to download. The game opens on a title screen, which starts the play scene with a new or a saved game. Everything that changes during play is one plain object, the `World`. One function, `stepWorld(world, intent)`, advances it a step and returns a list of events. The play scene turns input into that `Intent`, steps the World, turns the events into effects and sounds, and draws what it finds. Nothing in `src/game/` draws or touches the browser, so the tests and tools run it in Node.
 
 ```mermaid
 flowchart LR

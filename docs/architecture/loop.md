@@ -12,6 +12,11 @@ flowchart LR
   feel --> layer["scene.draw(layer)<br/>offscreen, game pixels"]
   layer --> blit["scale to the window<br/>no smoothing"]
   blit --> text["scene.drawText(screen)<br/>sharp at any zoom"]
+  text --> held{"HeldCanvas: the very calls<br/>of the frame before?"}
+  held -- "yes" --> keep["leave the canvas as it is"]
+  held -- "no" --> paint["paint it afresh"]
 ```
 
 The game draws in game pixels. The screen is always 384 tall (`H`) and 640 wide at 5:3, which is 20 by 12 tiles of 32px and the size the art and UI kit were made for. `setView` in `engine/gfx.ts` widens or narrows it with the window, between 4:3 and 21:9, so other shapes show more or less of the area sideways and there are no black bars. Sprites go to an offscreen layer that is scaled up without smoothing. Text is drawn afterwards straight onto the real canvas, in the same game-pixel coordinates, so it stays sharp.
+
+Over the 3D stage those two canvases carry only the HUD, and most frames it looks just as it did. So `main.ts` holds each in a `HeldCanvas` (`engine/heldDraw.ts`): the scene draws on a stand-in context, which writes every call down, and `finish` paints the real canvas only when the calls differ from the frame before's. The screen's is also painted when the layer under its text was, and both when `stale` (the window changed shape, the page came back into view, or the browser had let a canvas go). A picture that can change (a canvas `unchanging` does not vouch for) has the canvas painted every frame it is on. `tests/heldDraw.ts` checks that what stands on the canvas is always what drawing straight onto it would have left.
