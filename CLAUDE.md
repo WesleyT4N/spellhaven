@@ -16,7 +16,7 @@ The docs are maintained, not written once. Every PR that changes what they descr
 | Changes a model or a box (`art-src/models/`, a box entry in `shapes.json`, a box sprite's size or foot point) | `npm run models`, and commit the changed files in `assets/models/` |
 | Changes an npm script, the build, or CI | "Build and publish" or "Testing and CI" in `docs/ARCHITECTURE.md`, and the command table in `README.md` |
 | Adds or changes a test file | The test table in "Testing and CI" |
-| Adds or changes a snapshot recipe (`RECIPES` in `src/dev/snapshots.ts`) | The recipe table in "Playtest menus, snapshots and moments" in `docs/ARCHITECTURE.md` |
+| Adds or changes a snapshot recipe (`RECIPES` in `src/dev/snapshots.ts`) | The recipe table in "Playtest menus, snapshots, moments and replays" in `docs/ARCHITECTURE.md` |
 | Changes controls | "Input" in `docs/ARCHITECTURE.md` and the "Run it" paragraph in `README.md` |
 | Adds or changes a line of the script (dialogue, story text, goals, hints) | `script/script.json`, the entry's row in `src/dev/scriptCatalogue.ts`, and `docs/SCRIPT.md` if it is a new family of entries |
 | Changes the script editor page (`script/editor/`) or its previews (`src/dev/scriptPreview.ts`, or a screen they draw) | `docs/SCRIPT.md` (and "The script" in `docs/ARCHITECTURE.md` if how the previews work changed); then rebuild with `npm run build:editor` and republish `dist-editor/index.html` to the editor's page |
