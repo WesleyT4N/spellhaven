@@ -161,6 +161,8 @@ function paced(dt: number): number {
 }
 /** The screen is out of date: nothing has been drawn yet, or the window changed shape. */
 let stale = true;
+/** The game has drawn its first frame, and the opening picture of index.html is gone. */
+let opened = false;
 function frame(now: number): void {
   // after a pause (tab in the background) don't try to catch up on the time missed
   owed += paced(Math.min(100, now - last));
@@ -188,6 +190,7 @@ function frame(now: number): void {
     feelStill(held);
     feelFrame(now);
     draw();
+    if (!opened) { opened = true; document.getElementById('opening')?.remove(); }
     stale = false;
     if (DEV_TOOLS && dev.timing) { timed(now, performance.now() - began, steps); handed.port2.postMessage(performance.now()); }
   }
@@ -195,8 +198,9 @@ function frame(now: number): void {
 }
 
 async function boot(): Promise<void> {
+  const pictures = loadImages();
   initInput(canvas);
-  initAudio();
+  initAudio(pictures);
   applyVolumes();
   window.addEventListener('resize', fit);
   // a hidden or closing page is the player leaving: let go of the keys and let the scene save
@@ -204,7 +208,7 @@ async function boot(): Promise<void> {
   window.addEventListener('pagehide', () => getScene()?.leave?.());
   installHd(hdCanvas, layer);
   fit();
-  await Promise.all([loadImages(), loadModels(), loadUiFonts()]);
+  await Promise.all([pictures, loadModels(), loadUiFonts()]);
   inkImages(assetData<InkRule>('ink.json'));
   const title = new TitleScene();
   setScene(title);
