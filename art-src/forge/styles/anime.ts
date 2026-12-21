@@ -4,32 +4,11 @@
 import type { P3 } from '../../../src/engine/figureFile';
 import { both, box, cap, cut, drum, ell, melt, ring, rope, rough, type Shape } from '../sdf';
 import { Sculpt } from '../sculpt';
+import { drawn, lock, oval, type Pen, stroke, within } from './pen';
 import { arms, bend, type Build, GEM, GOLD, LEATHER, legs, pleats, skeleton, STEEL, WHITE, WOOD } from './kit';
 
 const HERO: Build = { hip: 10, leg: 2.5, chest: 11, neck: 20.4, arm: [3.7, 18.6], fore: [6.8, 14.4], hand: [8.4, 9.8] };
 const PALE = ['#ffe4c6', '#f8c8a2', '#cc8a80'] as const, TAN = ['#ffd9b0', '#f0b283', '#b56f62'] as const;
-
-// ---- drawing on a surface
-type Pen = (x: number, y: number) => number;
-const oval = (cx: number, cy: number, rx: number, ry: number, turn = 0): Pen => {
-  const c = Math.cos(turn * Math.PI / 180), s = Math.sin(turn * Math.PI / 180);
-  return (x, y) => { const X = (x - cx) * c + (y - cy) * s, Y = (y - cy) * c - (x - cx) * s, a = Math.hypot(X / rx, Y / ry), b = Math.hypot(X / rx ** 2, Y / ry ** 2); return b < 1e-6 ? -Math.min(rx, ry) : a * (a - 1) / b; };
-};
-/** A stroke through points, each with its own half width. */
-const stroke = (...p: ReadonlyArray<readonly [number, number, number]>): Pen => (x, y) => {
-  let v = 1e9;
-  for (const [i, b] of p.slice(1).entries()) {
-    const a = p[i] ?? b, vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1)));
-    v = Math.min(v, Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t) - a[2] - (b[2] - a[2]) * t);
-  }
-  return v;
-};
-const within = (a: Pen, b: Pen): Pen => (x, y) => Math.max(a(x, y), b(x, y));
-const off = (a: Pen, b: Pen): Pen => (x, y) => Math.max(a(x, y), -b(x, y));
-const mirror = (a: Pen): Pen => (x, y) => a(-x, y);
-/** What a pen draws on the front of `s`, standing `up` pixels off it. */
-const drawn = (s: Shape, up: number, pen: Pen, lo: readonly [number, number], hi: readonly [number, number], back = 0): Shape =>
-  ({ d: (x, y, z) => { const d = s.d(x, y, z); return Math.max(d - up, -d - 0.6, pen(x, y), back - z); }, lo: [lo[0], lo[1], back], hi: [hi[0], hi[1], s.hi[2] + up] });
 
 // ---- the face
 interface Look { eyes: 'round' | 'sharp' | 'shut' | 'calm'; mouth: 'smile' | 'smirk' | 'grin' | 'open' | 'line' | 'none'; one?: boolean; wide?: number; brow?: string; /** How far out the nose stands, and how fat it is. */ nose?: readonly [number, number] }
@@ -75,11 +54,6 @@ function head(f: Sculpt, y: number, o: Look): void {
 }
 
 // ---- the hair
-/** A fat lock of hair, drawn to a point and bent through `by`. */
-const lock = (a: P3, by: P3, b: P3, r: number): Shape[] => rope(([[0, 0.8], [0.3, 1], [0.6, 0.78], [0.85, 0.4], [1, 0.1]] as const).map(([t, w]) => {
-  const q = (i: 0 | 1 | 2): number => a[i] * (1 - t) ** 2 + by[i] * 2 * t * (1 - t) + b[i] * t * t;
-  return [q(0), q(1), q(2), r * w] as const;
-}));
 /** Hair close to the skull, `up` pixels off it, open over the face below `brow`. */
 const mop = (y: number, w: number, brow: number, up = 0.9): Shape[] => [ell([0, y + 1, -0.8], [8 * w + up, 7.2 + up, 7.1 + up]), cut(ell([0, brow - 7, 8], [7.4 * w, 8, 7.4]), 0.5), cut(box([0, y - 12, 0], [14, 7, 14], 0.3), 0.6)];
 /** The turned-up end of a short sleeve, `r` round, at the elbow. */

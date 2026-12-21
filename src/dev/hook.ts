@@ -76,7 +76,7 @@ function makeHook() {
     looks: (names: string): Promise<void> => setLooks(names),
     /** Draw the game in full 3D (true) or as it is today (false). */
     roam: (on: boolean): Promise<boolean> => roam(on),
-    /** Dress the full 3D characters in a style (`story`, `lean`, `pegs`, `beasts`, `anime`), or with null in the first set. */
+    /** Dress the full 3D characters in a style (`story`, `lean`, `pegs`, `beasts`, `anime`, `simple`, `dots`, `tiny`), or with null in the first set. */
     style: (name: string | null): Promise<void> => setStyle(name),
     /** Stand the full 3D camera: how far it is turned and tipped (degrees), its distance (map pixels) and how wide it sees. */
     camera(yaw: number, pitch: number, dist: number, fov = 14): void { placeCamera(yaw * Math.PI / 180, pitch * Math.PI / 180, dist, fov); },
