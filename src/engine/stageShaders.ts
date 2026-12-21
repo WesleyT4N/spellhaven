@@ -1,13 +1,14 @@
 // The shaders of the stage (diorama.ts): how the ground, the cards and models on it, their ink and shadows, and the finished picture
 // are worked out for each pixel. They work in map pixels (x, y on the ground, h above it), as diorama.ts explains.
-// Three rules keep them safe on phones, whose graphics drivers forgive less than a computer's: a picture is read with
+// Four rules keep them safe on phones, whose graphics drivers forgive less than a computer's: a picture is read with
 // textureLod (its level given; none has smaller copies) wherever the reading may be skipped for some pixels, since a plain
-// texture() there is undefined in GLSL ES; nothing is passed between functions in global variables; and no VERT_ shader
-// reads a picture (a phone's chip places the corners of one frame while it still colours the one before).
+// texture() there is undefined in GLSL ES; nothing is passed between functions in global variables; no VERT_ shader
+// reads a picture (a phone's chip places the corners of one frame while it still colours the one before); and nothing
+// reads a shadow map (the PowerVR driver of the Pixel 10 crashes on them): shadows are laid on the ground as shapes (VERT_CAST).
 /** How many point lights the stage has. */
 export const LAMPS = 16;
-/** How much nearer its lamp a point is looked up in the lamp's shadow map (scene units), so nothing shadows itself. */
-const LAMP_BIAS = 4;
+/** How far from its foot, toward the light, a card asks whether it stands in a shadow (map pixels), so its own is not found. */
+const FOOT_STEP = 8;
 /** How many pairs of feet the grass leans away from at once. */
 export const FEET = 10;
 /** Cards count as shadow id CARD (models are 1 to 255): a card is lit as a flat picture, a model's face by which way it faces. */
@@ -44,31 +45,21 @@ vec3 air(vec3 c, vec3 p, float a){
 
 /**
  * The light, from Three.js: its own uniforms for the sky (ambientLightColor), the sun or moon (directionalLights[0])
- * and the lamps (pointLights), and its own shadow maps and their lookups (getShadow, getPointShadow). How they add up
+ * and the lamps (pointLights). How they add up
  * is the stage's: a card turns its face to no light (the sprites are painted with their shading), so the sky lights it,
- * the sun lights it where it can see it, and a lamp lights it when it is near on the map; a model's faces do turn. Lamps reach as far in
+ * the sun lights it, and a lamp lights it when it is near on the map; a model's faces do turn. Lamps reach as far in
  * every direction across the map, so their pools stay round on the screen as in the flat game; Three.js holds their
  * reach in the stretched scene (1 / SIN of it). Each lamp's place on the map and its reach there are worked out once a
  * frame (uLampAt, in the same order as Three.js's pointLights), not again for every pixel.
- * A model's face turned away from a light is not tested against its shadow map: the map cannot tell the face's own
- * model from another, and every wall facing the camera would be dark under its own roof (the sun stands behind).
+ * What stands in the way of the sun and of the first lamp is read off uShadow (the picture of the ground's shadows, see
+ * VERT_CAST): the ground where it is, a card at its foot, a model's floor (the tower's room) where it is. A model's other faces are shaded only by which way they turn.
  */
 const LIT = COMMON + `
 #include <common>
-#include <packing>
 #include <lights_pars_begin>
-#include <shadowmap_pars_fragment>
 uniform mat4 uViewToMap;
 // each lamp's place on the map (x, y and height in map pixels) and 1 over its reach there; 0 for a lamp that is out
 uniform vec4 uLampAt[${LAMPS}];
-// how much of the sun reaches a point (0 to 1); with test false the light is taken as it is
-float sunLit(bool test){
-#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  if (test) return getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity,
-    directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
-#endif
-  return 1.0;
-}
 // which way the sun is, in map pixels
 vec3 toSun(){
 #if NUM_DIR_LIGHTS > 0
@@ -85,9 +76,9 @@ vec3 sunColour(){
 #endif
 }
 // the lamps' light at a point of the map p whose seen side faces n. leans is how the surface leans, for the light that
-// rakes over it (0 when flat). With always the lamp's shadow is tested whichever way it faces; without, it is a model's
-// face, which turns from a light. from is given the way most of the light comes from
-vec3 lamps(vec3 p, vec3 n, vec2 leans, bool always, out vec3 from){
+// rakes over it (0 when flat). A model's face turns from a light, anything else does not. dark is how much of the first
+// lamp's light something stands in the way of. from is given the way most of the light comes from
+vec3 lamps(vec3 p, vec3 n, vec2 leans, bool model, float dark, out vec3 from){
   vec3 sum = vec3(0.0), ways = vec3(0.0);
 #if NUM_POINT_LIGHTS > 0
   for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
@@ -99,15 +90,9 @@ vec3 lamps(vec3 p, vec3 n, vec2 leans, bool always, out vec3 from){
     vec3 c = pointLights[i].color * a * a;
     vec3 way = normalize(at - p);
     c *= clamp(1.0 + dot(leans, way.xy) * 1.9, 0.3, 2.1);
-    if (!always) c *= mix(smoothstep(-0.35, 0.55, dot(n, way)), 1.0, max(n.z, 0.0));
+    if (model) c *= mix(smoothstep(-0.35, 0.55, dot(n, way)), 1.0, max(n.z, 0.0));
     ways += way * (c.r + c.g + c.b);
-#if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
-    // looked up a little nearer the lamp, so a card is not darkened by itself
-    vec3 back = vPointShadowCoord[0].xyz / vPointShadowCoord[0].w;
-    back -= normalize(back) * ${LAMP_BIAS.toFixed(1)};
-    if (i == 0 && (always || dot(n, at - p) > 0.0)) c *= getPointShadow(pointShadowMap[0], pointLightShadows[0].shadowMapSize, pointLightShadows[0].shadowIntensity,
-      pointLightShadows[0].shadowBias, pointLightShadows[0].shadowRadius, vec4(back, 1.0), pointLightShadows[0].shadowCameraNear, pointLightShadows[0].shadowCameraFar);
-#endif
+    if (i == 0) c *= 1.0 - dark;
     sum += c;
   }
 #endif
@@ -123,7 +108,7 @@ vec3 lamps(vec3 p, vec3 n, vec2 leans, bool always, out vec3 from){
  * shows the ground under it: a post stands straight wherever it is, and a sprite is a plain rectangle. Its depth is
  * kept, so what hides what is unchanged. `s` (the corner's depth over its foot's) goes out with every value passed
  * on, and the fragment shaders divide it back out (`vMapS`, `vUVS`), so a picture is spread across the moved shape
- * evenly, without a kink along the diagonal of a quad. The lights' shadow maps (LIGHT_VIEW) see things as they are.
+ * evenly, without a kink along the diagonal of a quad.
  */
 /** The values a fragment shader is handed, taken back out of the weighting `straight` gave them. */
 const UNPACK = 'vec3 vMap = vMapS.xyz / vMapS.w; vec2 vUV = vUVS.xy / vUVS.z;';
@@ -148,39 +133,33 @@ ${STRAIGHT}
 void main(){
   vec3 p = position;
   p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
-  float s = 1.0;
-#ifdef LIGHT_VIEW
-  vec4 v = modelViewMatrix * vec4(p, 1.0);
-#else
+  float s;
   vec4 v = straight(modelViewMatrix, p, s);
-#endif
   vMapS = vec4(p * s, s); vUVS = vec3(aUV * s, s); vMisc = aMisc;
   gl_Position = projectionMatrix * v;
 }`;
 
-/** The same, for what is lit: Three.js declares the matrices and the corner's place, and it is set on the shadow maps too. */
-export const VERT_LIT = `#include <common>
-#include <shadowmap_pars_vertex>
-uniform float uTime;
+/**
+ * The same, for what is lit (Three.js declares the matrices and the corner's place). vSunFoot and vLampFoot say where
+ * on the screen the ground is a step from the corner's foot toward the sun (which stands behind) and toward the first
+ * lamp: there a card asks whether it stands in a shadow.
+ */
+export const VERT_LIT = `uniform float uTime; uniform vec4 uLampAt[${LAMPS}];
 in vec2 aUV; in vec4 aMisc;
-out vec4 vMapS; out vec3 vUVS; out vec4 vMisc;
+out vec4 vMapS; out vec3 vUVS; out vec4 vMisc; out vec3 vSunFoot; out vec3 vLampFoot;
 ${STRAIGHT}
+vec3 onScreen(vec2 m){ vec4 c = projectionMatrix * modelViewMatrix * vec4(m, 0.0, 1.0); return vec3(c.xy * 0.5 + c.w * 0.5, c.w); }
 void main(){
   vec3 p = position;
   p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
   float s;
-  vec4 v = straight(viewMatrix * modelMatrix, p, s);
+  vec4 v = straight(modelViewMatrix, p, s);
   vMapS = vec4(p * s, s); vUVS = vec3(aUV * s, s); vMisc = aMisc;
-  // the shadow maps are looked up where the corner really is (getShadow divides by w, and so does lamps())
-  vec4 worldPosition = modelMatrix * vec4(p, 1.0);
-#ifdef USE_SHADOWMAP
-#if NUM_DIR_LIGHT_SHADOWS > 0
-  vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * worldPosition * s;
-#endif
-#if NUM_POINT_LIGHT_SHADOWS > 0
-  vPointShadowCoord[0] = pointShadowMatrix[0] * worldPosition * s;
-#endif
-#endif
+  vec2 way = uLampAt[0].xy - p.xy;
+  // a model's face asks right under itself (only a floor does ask)
+  float off = floor(floor(aMisc.x + 0.5) / 4.0) >= ${CARD.toFixed(1)} ? ${FOOT_STEP.toFixed(1)} : 0.0;
+  vSunFoot = onScreen(p.xy - vec2(0.0, off));
+  vLampFoot = onScreen(p.xy + way * min(1.0, off / max(length(way), 0.001)));
   gl_Position = projectionMatrix * v;
 }`;
 
@@ -224,14 +203,14 @@ void main(){ ${UNPACK}
   }
   // the sky, the sun where neither its shadow nor the soft dark under things' feet takes it (both from the camera's
   // own softened picture of them), and the lamps
-  float sh = texture(uShadow, gl_FragCoord.xy / uRes).r;
-  float sunHere = 1.0 - sh;
+  vec3 shade = textureLod(uShadow, gl_FragCoord.xy / uRes, 0.0).rgb;
+  float sunHere = 1.0 - max(shade.r, shade.b);
   sunHere *= clouds(m);
   vec2 leans = (rel.rg * 2.0 - 1.0) * (1.0 - isWater);
   vec3 sunWay = normalize(toSun());
   sunHere *= clamp(1.0 + dot(leans, sunWay.xy) * 1.3, 0.45, 1.35);
   vec3 from;
-  vec3 light = ambientLightColor + sunColour() * sunHere + lamps(vec3(m, 0.0), vec3(0.0, 0.0, 1.0), leans, true, from);
+  vec3 light = ambientLightColor + sunColour() * sunHere + lamps(vec3(m, 0.0), vec3(0.0, 0.0, 1.0), leans, false, shade.g, from);
   col *= light;
   if (isWater > 0.5) {
     // on the game's own pixel grid, so the ripples are pixel art too
@@ -280,7 +259,8 @@ void main(){ ${UNPACK}
 }`;
 
 export const FRAG_CARD = LIT + `
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
+in vec4 vMapS; in vec3 vUVS; in vec4 vMisc; in vec3 vSunFoot; in vec3 vLampFoot;
+uniform sampler2D uShadow;
 uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
 out vec4 o;
 void main(){ ${UNPACK}
@@ -290,8 +270,9 @@ void main(){ ${UNPACK}
   if (t.a < 0.04) discard;
   // vMisc.w: how far a card has faded away, as a pattern of holes two pixels wide (no see-through pixels, so depth still works)
   if (vMisc.w > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < vMisc.w) discard;
-  // a card always meets the shadows that fall on it; a model's face only those of lights it faces (vMisc.x is the
-  // atlas plus 4 times the shadow id, and the side seen faces n)
+  // a card stands in the shadows that lie at its foot, and a model's floor has those that lie on it; its other
+  // faces are shaded by which way they turn (vMisc.x is the
+  // atlas plus 4 times the model's id, and the side seen faces n)
   bool card = floor(floor(vMisc.x + 0.5) / 4.0) >= ${CARD.toFixed(1)};
   vec3 n = -cross(dFdx(vMap), dFdy(vMap));
   vec3 un = normalize(n), sunWay = normalize(toSun());
@@ -300,12 +281,13 @@ void main(){ ${UNPACK}
   float turned = card ? 0.86 : smoothstep(-0.12, 0.75, dot(un, sunWay)) * 1.2;
   // leaves let the light through, so a tree is never as dark on its near side as a wall
   if (!card && abs(vMisc.y) > 0.01) turned = 0.42 + 0.6 * turned;
-  float sunHere = turned * clouds(vMap.xy);
-  if (sunHere > 0.01) sunHere *= sunLit(true);
+  bool asks = card || (vMap.z < 1.5 && un.z > 0.9);
+  vec2 inShade = asks ? vec2(textureLod(uShadow, vSunFoot.xy / vSunFoot.z, 0.0).r, textureLod(uShadow, vLampFoot.xy / vLampFoot.z, 0.0).g) : vec2(0.0);
+  float sunHere = turned * clouds(vMap.xy) * (1.0 - inShade.x);
   vec3 sky = ambientLightColor * (card ? 1.04 : 0.86 + 0.3 * max(un.z, 0.0));
   if (!card) sky += sunColour() * vec3(0.62, 0.5, 0.36) * (1.0 - max(un.z, 0.0)) * (0.6 + 0.4 * exp(-max(vMap.z, 0.0) / 40.0));
   vec3 from;
-  vec3 light = sky + sunColour() * sunHere + lamps(vMap, un, vec2(0.0), card, from);
+  vec3 light = sky + sunColour() * sunHere + lamps(vMap, un, vec2(0.0), !card, inShade.y, from);
   // things darken where they meet the ground
   light *= mix(card ? 0.8 : 0.7, 1.0, max(smoothstep(-1.0, card ? 11.0 : 16.0, vMap.z), card ? 0.0 : smoothstep(0.3, 0.7, un.z)));
   if (card) {
@@ -376,34 +358,54 @@ void main(){ ${UNPACK}
   float s;
   if (vMisc.x > 2.5) { vec2 d = abs(vUV); s = (1.0 - smoothstep(0.7, 1.0, d.x)) * (1.0 - smoothstep(0.55, 1.0, d.y)) * 0.8; } // the dark under something's whole footprint
   else { float d = length(vUV); s = smoothstep(1.0, 0.3, d) * 0.9; }
-  o = vec4(s);
+  o = vec4(0.0, 0.0, s, 0.0);
 }`;
 
-/** The sun's shadow on the ground plane, into the picture of the ground's shadows (which is then softened). */
-export const FRAG_SUN_GROUND = LIT + `
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
-out vec4 o;
-void main(){ ${UNPACK} o = vec4(1.0 - sunLit(true)); }`;
-
 /**
- * What throws a shadow, as the shadow maps see it (Three.js draws it from each light): cut out by the picture's own
- * alpha, and swaying as the thing does. Only its depth counts.
+ * What throws a shadow, laid flat on the ground the way the light throws it, into the picture of the ground's shadows
+ * (which is then softened): red is the sun's shadow, green the first lamp's, blue the soft dark of FRAG_SHADOW. The sun's
+ * light moves uFall across the map for each pixel it falls. A lamp's goes from the lamp through the corner to the ground:
+ * its place is divided by w, how far the corner is below the lamp, and what is above the lamp has w below 0 and is cut off.
  */
-export const FRAG_DEPTH = `precision highp float;
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
+export const VERT_CAST = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uTime;
+#ifdef LAMP
+uniform vec4 uLampAt[${LAMPS}];
+#else
+uniform vec2 uFall;
+#endif
+in vec3 position; in vec2 aUV; in vec4 aMisc;
+out vec2 vMap; out vec2 vUV; out vec4 vMisc;
+void main(){
+  vec3 p = position;
+  p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
+  vMap = p.xy; vUV = aUV; vMisc = aMisc;
+#ifdef LAMP
+  vec3 lamp = uLampAt[0].xyz;
+  vec4 at = vec4(p.xy * lamp.z - lamp.xy * p.z, 0.0, lamp.z - p.z);
+#else
+  vec4 at = vec4(p.xy + p.z * uFall, 0.0, 1.0);
+#endif
+  gl_Position = projectionMatrix * modelViewMatrix * at;
+}`;
+/** Cut out by the picture's own alpha. The thing that holds the lamp (uOwn: its place and how wide) throws no shadow in its own light. */
+export const FRAG_CAST = `precision highp float;
+in vec2 vMap; in vec2 vUV; in vec4 vMisc;
 uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
-#ifdef OWN
+#ifdef LAMP
 uniform vec3 uOwn;
 #endif
 out vec4 o;
-void main(){ ${UNPACK}
-#ifdef OWN
-  if (length(vMap.xy - uOwn.xy) < uOwn.z) discard;
+void main(){
+#ifdef LAMP
+  if (length(vMap - uOwn.xy) < uOwn.z) discard;
 #endif
-  float tex = floor(vMisc.x + 0.5);
-  vec4 t = mod(tex, 4.0) < 0.5 ? textureLod(uAtlas0, (floor(vUV) + 0.5) / uSize0, 0.0) : textureLod(uAtlas1, (floor(vUV) + 0.5) / uSize1, 0.0);
+  vec4 t = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? textureLod(uAtlas0, (floor(vUV) + 0.5) / uSize0, 0.0) : textureLod(uAtlas1, (floor(vUV) + 0.5) / uSize1, 0.0);
   if (t.a < 0.5) discard;
-  o = vec4(1.0);
+#ifdef LAMP
+  o = vec4(0.0, 1.0, 0.0, 0.0);
+#else
+  o = vec4(1.0, 0.0, 0.0, 0.0);
+#endif
 }`;
 
 // a glow faces the camera: its corners are spread in the camera's own space (from where it stands up straight, as a lamp's post does)
@@ -699,7 +701,8 @@ void main(){
   if (row < 0.0) discard;
   vec4 t = textureLod(uTufts, (floor(vec2(vT.x, row)) + 0.5) / uTuftSize, 0.0);
   if (t.a < 0.5) discard;
-  float sun = (1.0 - textureLod(uShadow, vFoot, 0.0).r) * clouds(vRoot.xy);
+  vec3 shade = textureLod(uShadow, vFoot, 0.0).rgb;
+  float sun = (1.0 - max(shade.r, shade.b)) * clouds(vRoot.xy);
   vec3 col = textureLod(uGround, (vRoot.zw + 0.5) / uArea, 0.0).rgb * (vLit + uSunLight * sun * vSun) * mix(vec3(0.5, 0.62, 0.74), vec3(1.5, 1.42, 0.98), t.r);
   col = air(col, vP, 1.0);
   col = mix(col, uFog, smoothstep(64.0, 520.0, outside(vP.xy)));

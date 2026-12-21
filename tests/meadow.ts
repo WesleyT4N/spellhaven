@@ -64,4 +64,8 @@ assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [TUFT_W * TUFT_KI
 const placing = Object.entries(shaders).filter(([name]) => name.startsWith('VERT_'));
 assert.ok(placing.length > 5);
 for (const [name, glsl] of placing) assert.doesNotMatch(String(glsl), /sampler|texture|texelFetch/, `${name} reads a picture`);
+
+// and nothing on the stage reads or makes a shadow map: that chip's driver loses the graphics, or the whole app, over them
+for (const [name, glsl] of Object.entries(shaders)) assert.doesNotMatch(String(glsl), /shadowmap|ShadowCoord|getShadow|getPointShadow/i, `${name} reads a shadow map`);
+assert.doesNotMatch(readFileSync(new URL('../src/engine/diorama.ts', import.meta.url), 'utf8'), /shadowMap|castShadow/, 'the stage makes a shadow map');
 console.log('meadow ok');
