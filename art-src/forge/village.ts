@@ -2,7 +2,7 @@
 // that turns). Places are in game pixels, y up, z toward the viewer; a thing stands on its foot, which for a building is
 // the middle of its front wall. The names are those of the sprites they stand in for, under assets/props/.
 import type { P3 } from '../../src/engine/figureFile';
-import { both, box, cap, cut, drum, ell, ring, rope, rough, type Shape } from './sdf';
+import { both, box, cap, drum, ell, ring, rope, rough, type Shape } from './sdf';
 import { Sculpt } from './sculpt';
 import { block, lathe, move, prism, type Solid } from './solid';
 
@@ -296,7 +296,7 @@ function farmhouse(): Sculpt {
 
 function tower(): Sculpt {
   const f = thing('tower', 300, { wall: ['#fff3d6', '#ecd9ae', '#b3928a'], stone: ['#fff8e2', '#f3e2ba', '#bd9c90'], stone2: ['#f9ebc6', '#e2cb9c', '#a78580'], beam: OAK, roof: ['#5f8fe0', '#3459a8', '#222f6e'], roof2: ['#5383d4', '#2c4d98', '#1d2962'], roof3: ['#74a3ee', '#4069ba', '#29397c'], glass: ['#e9f7ff', '#8fd6ff', '#6a93c9', 0.9], door: ['#a5663a', '#77432a', '#4a2828'], iron: IRON, gold: GOLD, leaf: LEAF, bloom: ['#fff2ff', '#c9a0ee', '#7d5bb4'] });
-  const R = 62, Z = -R + 2, r = dice(71), H = 200, at = (t: number, rad: number, y: number): Wall => ({ at: [Math.sin(t) * rad, y, Z + Math.cos(t) * rad], turn: t / RAD });
+  const R = 62, Z = -R + 2, r = dice(71), at = (t: number, rad: number, y: number): Wall => ({ at: [Math.sin(t) * rad, y, Z + Math.cos(t) * rad], turn: t / RAD });
   const wide = (y: number): number => R + 5 - 12 * Math.min(1, y / 120);
   f.put('root', 'wall', [lathe([0, 12, 30, 60, 90, 120, 150, 178].map(y => [wide(y), y] as const), { at: [0, 0, Z], sides: 40 }), lathe([[55, 178], [66, 190], [66, 214], [58, 214]], { at: [0, 0, Z], sides: 40 })], 'wall');
   // courses of stone, most of them only hinted at

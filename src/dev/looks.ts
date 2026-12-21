@@ -32,7 +32,7 @@ export async function setLooks(names: string): Promise<void> {
 const CSS = `
 #looks { position: fixed; top: max(6px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 5; font: 600 14px/1 system-ui, sans-serif; color: #4a3524; display: flex; flex-direction: column; align-items: center; gap: 6px; touch-action: manipulation; }
 #looks button { font: inherit; color: inherit; border: 0; background: none; padding: 0 12px; min-height: 38px; border-radius: 8px; cursor: pointer; }
-#looks .brush { background: #f4e6c4; border: 3px solid #a8713a; min-width: 48px; display: grid; place-items: center; box-shadow: 0 2px 0 #5d3a1c; }
+#looks .brush { background: #f4e6c4; border: 3px solid #a8713a; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 0 #5d3a1c; }
 #looks .rows { background: #f4e6c4; border: 3px solid #a8713a; border-radius: 12px; padding: 8px 10px; display: grid; grid-template-columns: auto auto; gap: 6px 10px; align-items: center; box-shadow: 0 3px 0 #5d3a1c; }
 #looks .rows[hidden] { display: none; }
 #looks .of { display: flex; background: #e2cb9b; border-radius: 10px; padding: 2px; }
@@ -47,9 +47,11 @@ export async function installLooks(): Promise<void> {
   if (!shown) return;
   await setLooks(readText(KEY) ?? built ?? '');
   const box = Object.assign(document.createElement('div'), { id: 'looks' }), style = Object.assign(document.createElement('style'), { textContent: CSS });
-  const brush = Object.assign(document.createElement('button'), { className: 'brush', innerHTML: BRUSH, title: 'Looks' }), rows = Object.assign(document.createElement('div'), { className: 'rows' });
+  const brush = Object.assign(document.createElement('button'), { className: 'brush', innerHTML: `${BRUSH}<span>Looks</span>`, title: 'Looks' }), rows = Object.assign(document.createElement('div'), { className: 'rows' });
   brush.setAttribute('aria-label', 'Change how the game looks and sounds');
-  brush.setAttribute('aria-expanded', 'true');
+  // on a phone it starts shut: open, it would cover the mage
+  rows.hidden = innerHeight < 560 || innerWidth < 560;
+  brush.setAttribute('aria-expanded', String(!rows.hidden));
   const buttons: Array<() => void> = [], show = (): void => { for (const b of buttons) b(); };
   brush.onclick = () => { rows.hidden = !rows.hidden; brush.setAttribute('aria-expanded', String(!rows.hidden)); };
   for (const r of ROWS) {

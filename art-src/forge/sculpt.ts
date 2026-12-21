@@ -4,6 +4,7 @@ import type { Bone, Figure, P3, Paint } from '../../src/engine/figureFile';
 import { must } from '../../src/must';
 import { cubeMesh, melt, smoothMesh, type Mesh, type Shape } from './sdf';
 import type { Solid } from './solid';
+import { bared, thin } from './thin';
 
 type Joint = readonly [name: string, parent: string, x: number, y: number, z: number];
 /** A colour as "#rrggbb", or three of them (light, base, dark); with a number after it, how much it shines. */
@@ -93,8 +94,16 @@ export class Sculpt {
     if (!flat) this.shade(f, this.grounded);
     return f;
   }
-  /** The figure with a smooth skin, its cells `coarse` times as wide as the lumps ask for (a coarser skin has fewer faces to draw). */
-  smooth(coarse = 1): Figure { return this.gather(false, this.lumps.map(l => ({ m: l.mesh ?? smoothMesh(l.shape, l.cell * coarse), of: l }))); }
+  /** The figure with a smooth skin, its cells `coarse` times as wide as the lumps ask for. With `off`, it is then redrawn with as few faces as keep it that many pixels from true (thin.ts), and without those hidden inside another lump of the same bone. */
+  smooth(coarse = 1, off = 0): Figure {
+    return this.gather(false, this.lumps.map(l => {
+      const skin = l.mesh ?? smoothMesh(l.shape, l.cell * coarse);
+      if (!off) return { m: skin, of: l };
+      const over = this.lumps.filter(o => o !== l && o.bone === l.bone && [0, 1, 2].every(i => (o.shape.lo[i] ?? 0) < (l.shape.hi[i] ?? 0) && (o.shape.hi[i] ?? 0) > (l.shape.lo[i] ?? 0)));
+      const m = bared(l.mesh ?? thin(skin, l.shape, off, 13), (x, y, z) => { let d = this.grounded ? y + 0.5 : 1; for (const o of over) d = Math.min(d, o.shape.d(x, y, z)); return d; }, 0.8);
+      return { m, of: l };
+    }));
+  }
   /** The figure built of cubes, `size` pixels wide. Later lumps lie over earlier ones, and thin ones are thickened so they still show. */
   cubes(size: number): Figure {
     const out: Array<{ m: Mesh; of: Lump }> = [];
