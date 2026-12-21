@@ -1,9 +1,8 @@
-// The looks panel (dev build): change what the characters, the world and the sound are made of while the game runs, to
+// The looks panel (dev build): change what the characters and the world are made of while the game runs, to
 // compare the assets under assets/ with the packs under packs/ (engine/assets.ts, `wear`). A brush button at the top of
 // the page opens it. It is a page element over the game, not a menu in it, so it can stay open while playing.
 // Shown when the build names the looks it opens in (PREVIEW_LOOKS), or the link says `#looks`.
 import { hasPack, wear } from '../engine/assets';
-import { renewAudio } from '../engine/audio';
 import { readText, writeText } from '../engine/storage';
 
 declare const __LOOKS__: string | null | undefined;
@@ -11,22 +10,18 @@ declare const __LOOKS__: string | null | undefined;
 const ROWS = [
   { id: 'cast', name: 'Characters', of: [['Today', null], ['Pixel', 'pixel'], ['3D', 'smooth'], ['Blocks', 'blocks']] },
   { id: 'world', name: 'World', of: [['Today', null], ['New', 'world']] },
-  { id: 'sound', name: 'Sound', of: [['Today', null], ['New', 'sound']] },
 ] as const;
 const KEY = 'spellhaven.looks';
 const picks = new Map<string, string | null>(ROWS.map(r => [r.id, null]));
-let sound: string | null = null;
 
 /** The packs picked now, in the panel's order. */
 export const looks = (): string[] => [...picks.values()].filter((p): p is string => p !== null);
 
-/** Wear these packs (`smooth world sound`, in any order; anything not named is today's). */
+/** Wear these packs (`smooth world`, in any order; anything not named is today's). */
 export async function setLooks(names: string): Promise<void> {
   const want = names.split(/[\s,]+/);
   for (const r of ROWS) picks.set(r.id, r.of.find(([, pack]) => pack !== null && want.includes(pack) && hasPack(pack))?.[1] ?? null);
   await wear(looks());
-  const now = picks.get('sound') ?? null;
-  if (now !== sound) { sound = now; renewAudio(); }
 }
 
 const CSS = `
@@ -48,7 +43,7 @@ export async function installLooks(): Promise<void> {
   await setLooks(readText(KEY) ?? built ?? '');
   const box = Object.assign(document.createElement('div'), { id: 'looks' }), style = Object.assign(document.createElement('style'), { textContent: CSS });
   const brush = Object.assign(document.createElement('button'), { className: 'brush', innerHTML: `${BRUSH}<span>Looks</span>`, title: 'Looks' }), rows = Object.assign(document.createElement('div'), { className: 'rows' });
-  brush.setAttribute('aria-label', 'Change how the game looks and sounds');
+  brush.setAttribute('aria-label', 'Change how the game looks');
   // on a phone it starts shut: open, it would cover the mage
   rows.hidden = innerHeight < 560 || innerWidth < 560;
   brush.setAttribute('aria-expanded', String(!rows.hidden));

@@ -20,7 +20,7 @@ let loading: Promise<void> | null = null;
 
 /**
  * A pack: files that stand in for those of the same path under assets/ while it is worn (`wear`), and 3D figures to
- * stand in for a character's sprites. Another look for the game, or another sound, that can be changed while it runs.
+ * stand in for a character's sprites. Another look for the game that can be changed while it runs.
  */
 interface Pack {
   urls: Map<string, string>; data: Map<string, unknown>; images: Map<string, HTMLImageElement>; models: Map<string, ModelFile>; figures: Map<string, Figure>;

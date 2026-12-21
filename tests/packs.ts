@@ -1,6 +1,6 @@
 // The packs (packs/): what stands in for the files of assets/ while it is worn. The 3D figures read back as they were
 // written and hold together, every clip a character's sprites have is a pose of its figure too, the pixel sheets fit
-// their layouts, everything stands in for something, and no sound or track is missing from the sound pack.
+// their layouts, and everything stands in for something.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -73,11 +73,6 @@ const tests: Record<string, () => Promise<void> | void> = {
   'every picture and figure of the world stands in for one the game has'() {
     for (const f of under('packs/world', '.png')) assert.ok(existsSync(join(root, 'assets', f)), `packs/world/${f}`);
     for (const { path, name } of figures) if (path.startsWith('packs/world')) assert.ok(existsSync(join(root, 'assets', `${name}.png`)), path);
-  },
-  'the sound pack has every sound, track and ambience, and nothing else'() {
-    const audio = 'assets/audio';
-    const own = under(audio, '.mp3').filter(f => !f.startsWith('sfx/voice/'));
-    assert.deepEqual(under('packs/sound/audio', '.mp3'), own);
   },
 };
 

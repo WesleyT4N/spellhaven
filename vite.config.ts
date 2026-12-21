@@ -29,7 +29,7 @@ const SMALL_PNG = 4096;
 /**
  * What a build packs in for the playtest menus: the jump points, the snapshots made from them, and the snapshot
  * the page opens in, named by PREVIEW_SNAPSHOT (a PR's preview build), with the looks it opens in, named by
- * PREVIEW_LOOKS (`smooth world sound`, see src/dev/looks.ts). The player build gets none of them.
+ * PREVIEW_LOOKS (`smooth world`, see src/dev/looks.ts). The player build gets none of them.
  */
 function packed(prod: boolean): Record<string, string> {
   if (prod) return { __JUMPS__: 'null', __SNAPSHOTS__: 'null', __OPEN_IN__: 'null', __LOOKS__: 'null' };
