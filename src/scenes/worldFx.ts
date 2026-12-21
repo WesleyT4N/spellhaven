@@ -11,7 +11,7 @@ import { anchorOf, EFFECTS, fxFrame, type EffectName, type Fx } from '../game/fx
 import type { ParticleFx } from './particleFx';
 import { STAFF_H } from '../game/spells';
 import { mageScale } from './characterView';
-import { propStateOf, stateOf, type Reaction, type StateId } from '../game/states';
+import { anyHeld, propStateOf, stateOf, type Reaction, type StateId } from '../game/states';
 import { actorsHere, areaHere } from '../game/here';
 import type { World } from '../game/world';
 import type { BurstName, SteadyName } from './worldRecipes';
@@ -35,11 +35,13 @@ const PROP_LOOK_UP = 0.7, PROP_LOOK_FORE = 8;
 const STATE_LOOK: Record<StateId, SteadyName> = { wet: 'state-wet', burning: 'state-burning', muddy: 'state-muddy', baked: 'state-baked' };
 
 /** Hold the look of every lasting state on whoever, or whatever prop, has one here, for as long as it lasts. */
-export function statesFx(parts: ParticleFx, world: World): void {
-  for (const a of actorsHere(world)) {
+export function statesFx(parts: Pick<ParticleFx, 'hold'>, world: World): void {
+  // (this runs every frame, and on nearly every one nothing holds a state: then nobody is listed and no prop's key is made)
+  if (anyHeld(world.states.actors)) for (const a of actorsHere(world)) {
     const id = stateOf(world, a.id);
     if (id) parts.hold(`state:${a.id}:${id}`, STATE_LOOK[id], a.x, a.y);
   }
+  if (!anyHeld(world.states.props)) return;
   // a prop's look is held part way up it, so it shows over the prop (a blaze of its own for a fire)
   const area = world.mage.area;
   for (const p of areaHere(world).props) {
