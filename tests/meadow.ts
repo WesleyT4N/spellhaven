@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { between, grassAt, plant, TUFT_BYTES, TUFT_FLOATS, TUFT_H, TUFT_KINDS, TUFT_W } from '../src/engine/meadow';
+import * as shaders from '../src/engine/stageShaders';
 import { must } from '../src/must';
 
 type Rgb = readonly [number, number, number];
@@ -57,4 +58,10 @@ fc.assert(fc.property(fc.integer({ min: -400, max: 700 }), fc.integer({ min: 1, 
 // the picture of the tufts is the size the planting counts on (a PNG's size is in its header)
 const png = readFileSync(new URL('../assets/stage/tufts.png', import.meta.url));
 assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [TUFT_W * TUFT_KINDS, TUFT_H]);
+
+// no shader that places corners reads a picture: the grass's once did, and a phone's graphics stopped soon after play
+// began (see "Shaders a phone can take" in docs/architecture/hd-stage.md)
+const placing = Object.entries(shaders).filter(([name]) => name.startsWith('VERT_'));
+assert.ok(placing.length > 5);
+for (const [name, glsl] of placing) assert.doesNotMatch(String(glsl), /sampler|texture|texelFetch/, `${name} reads a picture`);
 console.log('meadow ok');

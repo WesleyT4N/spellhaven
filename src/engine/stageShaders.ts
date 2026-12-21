@@ -1,8 +1,9 @@
 // The shaders of the stage (diorama.ts): how the ground, the cards and models on it, their ink and shadows, and the finished picture
 // are worked out for each pixel. They work in map pixels (x, y on the ground, h above it), as diorama.ts explains.
-// Two rules keep them safe on phones, whose graphics drivers forgive less than a computer's: a picture is read with
+// Three rules keep them safe on phones, whose graphics drivers forgive less than a computer's: a picture is read with
 // textureLod (its level given; none has smaller copies) wherever the reading may be skipped for some pixels, since a plain
-// texture() there is undefined in GLSL ES; and nothing is passed between functions in global variables.
+// texture() there is undefined in GLSL ES; nothing is passed between functions in global variables; and no VERT_ shader
+// reads a picture (a phone's chip places the corners of one frame while it still colours the one before).
 /** How many point lights the stage has. */
 export const LAMPS = 16;
 /** How much nearer its lamp a point is looked up in the lamp's shadow map (scene units), so nothing shadows itself. */
@@ -639,24 +640,25 @@ void main(){
  */
 export const VERT_MEADOW = `precision highp float;
 uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix;
-uniform float uTime; uniform vec2 uArea; uniform sampler2D uGround; uniform sampler2D uOver; uniform vec4 uOverRect; uniform sampler2D uShadow;
-uniform vec4 uLampAt[${LAMPS}]; uniform vec3 uLampC[${LAMPS}]; uniform vec3 uFeet[${FEET}];
-uniform vec3 uSkyLight; uniform vec3 uSunLight; uniform sampler2D uNoise; uniform float uCloud;
+uniform float uTime;
+uniform vec4 uLampAt[${LAMPS}]; uniform vec3 uLampC[${LAMPS}]; uniform vec3 uFeet[${FEET}]; uniform vec3 uSkyLight;
 in vec2 position; in vec4 aTuft; in vec2 aFrom;
-out vec2 vT; out vec3 vCol; out vec3 vP;
+out vec2 vT; out vec3 vP; out vec4 vRoot; out vec2 vFoot; out vec3 vLit; out float vSun; out float vLie;
 ${STRAIGHT}
+// the broad soft noise of the stage's noise picture, worked out here
+float broad(vec2 p, float n){
+  vec2 q = p * n, i = floor(q), f = q - i; f = f * f * (3.0 - 2.0 * f);
+  vec4 x = mod(vec4(i.x, i.x + 1.0, i.x, i.x + 1.0), n), y = mod(vec4(i.y, i.y, i.y + 1.0, i.y + 1.0), n);
+  vec4 h = fract(sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
 void main(){
   // aTuft: which side (0 or 1), top (1) or foot (0), which picture, and how tall (all 0 to 255)
   float side = aTuft.x, top = aTuft.y, tall = aTuft.w / 16.0;
   vec2 root = position;
   float lie = 0.0;
-  vec2 ov = (root - uOverRect.xy) / uOverRect.zw;
-  if (all(greaterThan(ov, vec2(0.0))) && all(lessThan(ov, vec2(1.0)))) {
-    float drawn = textureLod(uOver, vec2(ov.x, ov.y / 3.0), 0.0).a + textureLod(uOver, vec2(ov.x, (ov.y + 1.0) / 3.0), 0.0).a;
-    lie = clamp(drawn * 2.0, 0.0, 1.0);
-  }
-  vec2 gust = textureLod(uNoise, root / vec2(520.0, 380.0) - uTime * vec2(0.055, 0.012), 0.0).rg;
-  float blow = smoothstep(0.42, 0.8, gust.r);
+  vec2 g = root / vec2(520.0, 380.0) - uTime * vec2(0.055, 0.012);
+  float blow = smoothstep(0.42, 0.8, broad(g, 5.0) * 0.55 + broad(g, 11.0) * 0.3 + broad(g, 23.0) * 0.15);
   float lean = (0.6 + 3.4 * blow) * (0.7 + 0.3 * sin(uTime * 3.1 + root.x * 0.13 + root.y * 0.07)) + sin(uTime * 1.7 + root.x * 0.21) * 0.5;
   float push = 0.0;
   for (int i = 0; i < ${FEET}; i++) {
@@ -672,25 +674,33 @@ void main(){
   gl_Position = projectionMatrix * v;
   vP = p;
   vT = vec2((floor(aTuft.z + 0.5) + side) * 16.0, (1.0 - top) * 14.0);
-  // what it is lit by, worked out at its foot
+  // what it is lit by, worked out at its foot. The pixels add what has to be read from a picture
   vec4 foot = projectionMatrix * modelViewMatrix * vec4(root, 0.0, 1.0);
-  float sun = 1.0 - textureLod(uShadow, foot.xy / foot.w * 0.5 + 0.5, 0.0).r;
-  sun *= 1.0 - uCloud * smoothstep(0.5, 0.72, textureLod(uNoise, root / vec2(1150.0, 900.0) + uTime * vec2(0.0065, 0.0022), 0.0).r);
-  vec3 light = uSkyLight * mix(0.8, 1.0, top) + uSunLight * sun * mix(0.72, 1.16 + blow * 0.22, top);
+  vFoot = foot.xy / foot.w * 0.5 + 0.5; vRoot = vec4(root, aFrom); vLie = lie;
+  vSun = mix(0.72, 1.16 + blow * 0.22, top);
+  vLit = uSkyLight * mix(0.8, 1.0, top);
   for (int i = 0; i < ${LAMPS}; i++) {
     float a = max(0.0, 1.0 - length(vec3(root, 0.0) - uLampAt[i].xyz) * uLampAt[i].w) * step(0.000001, uLampAt[i].w);
-    light += uLampC[i] * a * a * mix(0.7, 1.15, top);
+    vLit += uLampC[i] * a * a * mix(0.7, 1.15, top);
   }
-  vCol = textureLod(uGround, (aFrom + 0.5) / uArea, 0.0).rgb * light;
 }`;
 export const FRAG_MEADOW = COMMON + `
-in vec2 vT; in vec3 vCol; in vec3 vP;
-uniform sampler2D uTufts; uniform vec2 uTuftSize;
+in vec2 vT; in vec3 vP; in vec4 vRoot; in vec2 vFoot; in vec3 vLit; in float vSun; in float vLie;
+uniform sampler2D uTufts; uniform vec2 uTuftSize; uniform sampler2D uGround; uniform sampler2D uOver; uniform vec4 uOverRect; uniform sampler2D uShadow;
+uniform vec3 uSunLight;
 out vec4 o;
 void main(){
-  vec4 t = texture(uTufts, (floor(vT) + 0.5) / uTuftSize);
+  // where something is drawn on the ground at its foot the tuft lies down: its picture sinks, as in VERT_MEADOW
+  vec2 ov = (vRoot.xy - uOverRect.xy) / uOverRect.zw;
+  float drawn = 0.0;
+  if (all(greaterThan(ov, vec2(0.0))) && all(lessThan(ov, vec2(1.0))))
+    drawn = textureLod(uOver, vec2(ov.x, ov.y / 3.0), 0.0).a + textureLod(uOver, vec2(ov.x, (ov.y + 1.0) / 3.0), 0.0).a;
+  float row = vT.y - max(0.0, clamp(drawn * 2.0, 0.0, 1.0) - vLie) * 11.0;
+  if (row < 0.0) discard;
+  vec4 t = textureLod(uTufts, (floor(vec2(vT.x, row)) + 0.5) / uTuftSize, 0.0);
   if (t.a < 0.5) discard;
-  vec3 col = vCol * mix(vec3(0.5, 0.62, 0.74), vec3(1.5, 1.42, 0.98), t.r);
+  float sun = (1.0 - textureLod(uShadow, vFoot, 0.0).r) * clouds(vRoot.xy);
+  vec3 col = textureLod(uGround, (vRoot.zw + 0.5) / uArea, 0.0).rgb * (vLit + uSunLight * sun * vSun) * mix(vec3(0.5, 0.62, 0.74), vec3(1.5, 1.42, 0.98), t.r);
   col = air(col, vP, 1.0);
   col = mix(col, uFog, smoothstep(64.0, 520.0, outside(vP.xy)));
   o = vec4(col, 1.0);
