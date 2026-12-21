@@ -4,8 +4,8 @@
 // elements in the glass, and what the glass holds as the day ends is the next day's sky.
 //
 // What the skies do. Rain waters every plot, soaks whoever is out in it, puts fires out and takes the bite from fire
-// spells. Fog shortens how far everyone sees (sky.ts, `sightShare`), waters the redcaps, and lets a spell hit a
-// monster that has not seen the mage harder. A thunderstorm rains, blows (land.ts takes its wind), drops lightning
+// spells. Fog shortens how far everyone sees (sky.ts, `sightShare`), slows raiders on their way in, waters the
+// redcaps, and lets a spell hit a monster that has not seen the mage harder. A thunderstorm rains, blows (land.ts takes its wind), drops lightning
 // where the ground was marked a moment before, on monsters and mage alike, and lifts the tide (areas/sea.ts); by
 // morning the sea has left things on the beach.
 //

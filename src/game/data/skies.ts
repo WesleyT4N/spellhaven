@@ -45,6 +45,8 @@ export const WEATHER = {
   dampFire: 0.6,
   /** How far everyone sees in fog, as a share of the usual: monsters noticing, the mage's aim and lock. */
   fogSight: 0.5,
+  /** How fast a raider feels its way to the town in fog, as a share of its usual walk. */
+  fogMarch: 0.7,
   /** What the mage's spell does in fog to a monster that has not seen him. */
   ambush: 1.5,
   /** The chance in one step that the rain puts out a burning cell of grass (less in a storm, whose wind keeps it going), or brings flowers up on one of ash. */

@@ -21,6 +21,7 @@ import { lockTarget } from '../game/mage';
 import { runeKnown, runeSlots } from '../game/runes';
 import { manaCost } from '../game/skills';
 import { stepWorld, type World } from '../game/world';
+import { sightShare } from '../game/sky';
 import { stateIn } from '../game/here';
 import { must } from '../must';
 
@@ -499,7 +500,7 @@ export class Bot {
     // (a boss he has turned from to save the door is let go sooner: it takes a long while to fall. So is a shell that is shut)
     if (locked && locked.id !== foe.id && (isBoss(locked.row) || shelled(locked)) && w.step - this.lockedAt > 60) { this.step({ lock: true }); this.lockedAt = w.step; return; }
     if (!locked) {
-      if (d > 185 || !this.sees(m, foe)) { this.step(this.vantage(foe)); return; }
+      if (d > 185 * sightShare(w) || !this.sees(m, foe)) { this.step(this.vantage(foe)); return; }
       this.face(foe);
       this.step({ lock: true });
       this.lockedAt = w.step;
@@ -576,9 +577,10 @@ export class Bot {
     if (end && dist(here, end) < 6) { this.noGood.push({ spot: end, foe: { x: foe.x, y: foe.y }, until: now + 900 }); this.spot = null; }
     this.noGood = this.noGood.filter(b => b.until > now);
     if (!this.spot || this.spot.foe !== foe.id || now - this.spot.at > 20) {
+      const near = sightShare(this.world); // in fog he has to come closer
       const fresh = (q: Point): boolean => dist(q, here) > 4 && !this.noGood.some(b => dist(b.spot, q) < 12 && dist(b.foe, foe) < 48);
       // (where no such spot is found, a foe tucked in behind something, he walks round to it: close up there is a clear throw)
-      this.spot = { foe: foe.id, at: now, path: this.path(q => { const far = dist(q, foe); return far <= 140 && far >= 60 && fresh(q) && this.sees(q, foe, true); })
+      this.spot = { foe: foe.id, at: now, path: this.path(q => { const far = dist(q, foe); return far <= 140 * near && far >= 60 * near && fresh(q) && this.sees(q, foe, true); })
         ?? this.path(q => dist(q, foe) <= 56 && fresh(q) && this.sees(q, foe)) };
     }
     const p = this.spot.path;

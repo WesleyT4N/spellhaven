@@ -25,6 +25,8 @@ export const windNow = (world: World): { x: number; y: number } => {
 
 /** How far anyone in the mage's area sees, as a share of the usual. */
 export const sightShare = (world: World): number => (skyHere(world) === 'fog' ? WEATHER.fogSight : 1);
+/** How fast raiders make for the town, as a share of their usual pace: they feel their way in fog. */
+export const marchShare = (world: World): number => (skyHere(world) === 'fog' ? WEATHER.fogMarch : 1);
 
 /** What fire does in the mage's area, as a share of its usual damage: less in the rain. */
 export const fireShare = (world: World): number => (raining(world) ? WEATHER.dampFire : 1);

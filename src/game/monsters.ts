@@ -30,7 +30,7 @@ import { spill } from './drops';
 import { rand } from './rng';
 import type { World } from './world';
 import { actorsHere, areaHere, stateHere, stateIn } from './here';
-import { sightShare } from './sky';
+import { marchShare, sightShare } from './sky';
 import { speedShare, stateOf } from './states';
 import { must } from '../must';
 
@@ -340,8 +340,9 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, base: Mons
     const next = marchOn(world, a, row, (b.blind ?? 0) > 0, flying(world, a));
     if (!next) return;
     if ('to' in next) {
+      const pace = speed * marchShare(world); // slower in fog
       // somebody in the way (another monster, mostly): step round them
-      if (!walkTo(world, a, next.to.x, next.to.y, speed)) sidestep(world, a, next.to.x - a.x, next.to.y - a.y, speed);
+      if (!walkTo(world, a, next.to.x, next.to.y, pace)) sidestep(world, a, next.to.x - a.x, next.to.y - a.y, pace);
       return;
     }
     b.target = next.foe.id; b.stuck = 0;

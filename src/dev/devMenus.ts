@@ -21,6 +21,8 @@ import { closeHint, dim, drawButtons, drawButtonText, menuInput, tappedOutside }
 import type { Overlay } from '../scenes/overlays/overlay';
 import { PlayScene } from '../scenes/play';
 import { readText, removeText, writeText } from '../engine/storage';
+import { SKIES, SKY_IDS } from '../game/data/skies';
+import { STORMGLASS } from '../game/weather';
 import { loadSave } from '../game/save';
 import { loadGame } from '../scenes/saving';
 import { iconCentred, label, panel, type Rect } from '../scenes/ui';
@@ -165,7 +167,7 @@ export class JumpOverlay implements Overlay {
 const STAGE_ROWS = [1600, 768, 384];
 const SPEEDS = [1, 2, 4, 8];
 /** The entry after `v` in `list`, back to the first after the last (or when `v` is not in it). */
-const nextOf = (list: number[], v: number): number => must(list[(list.indexOf(v) + 1) % list.length], 'an entry of a non-empty list');
+const nextOf = <T>(list: readonly T[], v: T): T => must(list[(list.indexOf(v) + 1) % list.length], 'an entry of a non-empty list');
 const name = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);
 const unlock = (w: World, flag: string): void => { if (!w.progress.unlocks.includes(flag)) w.progress.unlocks.push(flag); };
 
@@ -215,6 +217,9 @@ export const CHEATS: Cheat[] = [
   { label: () => `Stage size: ${dev.stageRows === 1600 ? 'full' : `${dev.stageRows / 384}x`}`, run: () => { dev.stageRows = nextOf(STAGE_ROWS, dev.stageRows); } },
   { label: w => `Clock +1 hour (${clockText(w.time.minutes, 10)})`, run: w => { w.time.minutes = Math.min(DAY_END - 1, w.time.minutes + 60); } },
   { label: () => 'Skip to 6 PM', run: w => { if (w.time.minutes < EVENING_START) { w.time.minutes = EVENING_START; w.time.tick = 0; } } },
+  // today's weather, and the stormglass that makes tomorrow's
+  { label: w => `Weather: ${SKIES.find(s => s.id === w.weather.today)?.name ?? ''}`, run: w => { w.weather.today = nextOf(SKY_IDS, w.weather.today); w.weather.day = w.time.day; } },
+  { label: () => 'Build the stormglass', run: w => { const built = w.tower.upgrades.built; if (!built.includes(STORMGLASS)) built.push(STORMGLASS); } },
   {
     // he is stood at his bed and the play scene presses sleep for him, so the night's rules all run
     label: () => 'Sleep until morning',
