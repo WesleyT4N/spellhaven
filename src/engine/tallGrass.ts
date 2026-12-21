@@ -2,12 +2,9 @@
 // draws (the ink behind the blades, then the blades). It is drawn with the toon particles (toonFx.ts), by the same
 // depth as everything else, so whoever wades into it is hidden to the knee.
 //
-// The tufts are written only when the meadow changes (`plant`), and the graphics card keeps them. What moves is worked
+// The tufts are written only when the meadow changes (`clear`, `plant`, `done`), and the graphics card keeps them. What moves is worked
 // out there from a few numbers a frame: the wind, a breeze that lays it over, and one pair of feet that part it.
 import { DoubleSide, Float32BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2, type Group, type IUniform } from 'three';
-
-/** One tuft: where it stands, how tall it is in pixels, how far it has burned (0 fresh, 1 black), and a number of its own from 0 to 1. */
-export interface Tuft { x: number; y: number; tall: number; burnt: number; own: number }
 
 const MOST = 4096, BLADES = 6;
 
@@ -27,6 +24,8 @@ void main(){
   vec2 away = root - uFeet; float d = length(away * vec2(1.0, 1.4));
   float press = 1.0 - smoothstep(4.0, 17.0, d);
   bend += (d > 0.01 ? away / d : vec2(1.0, 0.0)) * press * 11.0;
+  // short growth is stiff
+  bend *= min(1.0, tall / 12.0);
   float h = up * (tall * (1.0 - press * 0.45) + uInkPass);
   vec3 p = vec3(root + vec2(position.x * half_, 0.0) + bend * up * up, h);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -43,6 +42,7 @@ void main(){
   vec3 lo = vec3(0.55, 0.39, 0.15), mid = vec3(0.80, 0.60, 0.24), hi = vec3(0.96, 0.82, 0.45);
   if (vShade > 0.5) { lo = vec3(0.48, 0.42, 0.17); mid = vec3(0.71, 0.61, 0.26); hi = vec3(0.90, 0.78, 0.40); }
   vec3 c = vUp < 0.3 ? lo : vUp < 0.72 ? mid : hi;
+  if (vBurnt < -0.5) c = vUp < 0.3 ? vec3(0.17, 0.42, 0.24) : vUp < 0.72 ? vec3(0.28, 0.62, 0.32) : vec3(0.55, 0.84, 0.42);
   c *= 0.94 + 0.12 * vOwn;
   vec3 lit = c * uAmb;
   // fire eats it from the tip down: black, with a glowing edge
@@ -51,9 +51,10 @@ void main(){
   o = vec4(lit, 0.0);
 }`;
 
-export class Meadow {
+export class TallGrass {
   /** Is the meadow of this frame's area on the stage? Off again at the start of every frame. */
   shown = false;
+  private n = 0;
   private readonly g = new InstancedBufferGeometry();
   private readonly tufts = new Float32Array(MOST * 4); private readonly owns = new Float32Array(MOST);
   private readonly tuftAttr = new InstancedBufferAttribute(this.tufts, 4); private readonly ownAttr = new InstancedBufferAttribute(this.owns, 1);
@@ -85,17 +86,21 @@ export class Meadow {
     });
   }
 
-  /** Stand these tufts in place of the ones there were. */
-  plant(tufts: readonly Tuft[]): void {
-    const n = Math.min(MOST, tufts.length);
-    for (let i = 0; i < n; i++) {
-      const t = tufts[i];
-      if (!t) continue;
-      this.tufts[i * 4] = t.x; this.tufts[i * 4 + 1] = t.y; this.tufts[i * 4 + 2] = t.tall; this.tufts[i * 4 + 3] = t.burnt;
-      this.owns[i] = t.own;
-    }
-    this.g.instanceCount = n;
-    for (const a of [this.tuftAttr, this.ownAttr]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+  /** Take every tuft away, to plant them afresh; `done` sends them to the graphics card. */
+  clear(): void { this.n = 0; }
+  /**
+   * Stand one tuft at (x, y), `tall` pixels high. `burnt` is how far it has burned: 0 fresh, up to 1 black, 2 cold char
+   * with no glow left, -1 new green growth. `own` is a number of its own from 0 to 1. Past `MOST` they are left out.
+   */
+  plant(x: number, y: number, tall: number, burnt: number, own: number): void {
+    if (this.n >= MOST) return;
+    const i = this.n++ * 4;
+    this.tufts[i] = x; this.tufts[i + 1] = y; this.tufts[i + 2] = tall; this.tufts[i + 3] = burnt;
+    this.owns[i / 4] = own;
+  }
+  done(): void {
+    this.g.instanceCount = this.n;
+    for (const a of [this.tuftAttr, this.ownAttr]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; }
   }
 
   /** Show it this frame: the time in seconds, the feet that part it, and the breeze (a unit vector and how strong, 0 to 1). */

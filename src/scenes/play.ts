@@ -2,7 +2,6 @@
 // overlays. It owns the World and is the only thing that steps it. Each step it reads the controls, steps the
 // World (unless an overlay is open), and turns the events that come back into effects and sounds.
 import { sprite, view, H, type Ctx } from '../engine/gfx';
-import { describe, formatEvent } from '../dev/ascii';
 import { DEV_TOOLS } from '../flags';
 import { isPillar, newActor, vecOf, type Actor } from '../game/actors';
 import { areaH, areaW, type Area, type Prop } from '../game/area';
@@ -34,11 +33,11 @@ import { clockBox, drawClock, drawClockText, skyColour } from './day';
 import { BOSS_BAR_H, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
-import { drawLand, LandView } from './landView';
+import { LandGround, LandView } from './landView';
 import { HitFeelView } from './hitFeelView';
 import { floating } from '../game/furniture';
 import { drawHud, drawHudText } from './hud';
-import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
+import { drawDevBoxes } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
 import { drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { drawRemarks, remarksFromEvents, stepRemarks, type Remark } from './remarks';
@@ -66,15 +65,13 @@ import { drawQuest, drawQuestText, QuestTracker } from './questView';
 import { devSeam } from './devSeam';
 import { must } from '../must';
 import { saveGame } from './saving';
-import { setScene, type Scene } from './scene';
-import { TitleScene } from './title';
+import { toTitle, type Scene } from './scene';
 import { BoardOverlay, QuestLogOverlay } from './overlays/requests';
 import { TalkOverlay } from './overlays/talk';
 import { drawObstacle, drawObstacleBody, MARK_FRONT, requestMarks, requestTitle, stagedSprite } from './requestView';
 import { talkTag } from './requestText';
 import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
-import { label } from './ui';
 import { TimberView } from './timberView';
 import { drawForecast, WeatherView } from './weatherFx';
 import { drawFx, fxFromEvents, statesFx } from './worldFx';
@@ -150,6 +147,8 @@ export class PlayScene implements Scene {
   private ground = new GroundCache();
   /** The tall grass and the fires in it (looks only). */
   private land = new LandView();
+  /** What has been burned, dug and watered of that ground, drawn over it (looks only). */
+  private landGround = new LandGround();
   private weather = new WeatherView();
   /** The area whose sprites have all been put on the HD stage's atlas (looks only). */
   private warmFor: Area | null = null;
@@ -193,7 +192,20 @@ export class PlayScene implements Scene {
    * is not the player's game (the asset lab's test ground): it never saves.
    */
   constructor(world: World = newGame((Date.now() & 0x7fffffff) || 1), private opts: { keep?: boolean } = {}) { this.world = world; }
-  private save(): void { if (this.opts.keep !== false) saveGame(this.world); }
+  /** This is the player's own game: it saves as it goes. */
+  get keeps(): boolean { return this.opts.keep !== false; }
+  private save(): void { if (this.keeps) saveGame(this.world); }
+
+  /** Show another World in place of this one, with nothing playing in it yet (the dev build's replays go back and forth with it). */
+  show(world: World): void {
+    this.world = world;
+    this.overlays.clear();
+    this.cut = null; this.pendingAct = null; this.lastNight = null; this.warmFor = null;
+    this.fx.length = 0; this.notes.length = 0; this.remarks.length = 0; this.remains.length = 0; this.toasts.length = 0; this.recent.length = 0;
+    this.fade = 0; this.iris = 0;
+    this.particles.clear(); this.feel.clear(); this.timber.clear();
+    this.barriers = new BarrierView(); this.quests = new QuestTracker();
+  }
 
   update(): void {
     const w = this.world, touch = touchActive();
@@ -215,7 +227,7 @@ export class PlayScene implements Scene {
       // a menu that stays open and asked for something (a trade at the store, a brew): the World takes one step
       // to carry it out, and the menu hears what came of it
       if (this.pendingAct && this.overlays.open) {
-        const top = this.overlays.top, events = stepWorld(this.world, this.takeAct({ ...IDLE }));
+        const top = this.overlays.top, events = this.stepRules(this.takeAct({ ...IDLE }));
         this.onEvents(events);
         top?.onEvents?.(events);
         return events;
@@ -225,12 +237,23 @@ export class PlayScene implements Scene {
     // a menu key opens its menu (menus.ts); the craft key only once there is something to make
     // (not on his way through an exit: the world would drop what the menu asked for)
     if (this.world.crossing <= 0 && this.menus.keys(controls, canDefend)) return [];
-    const mx = this.world.mage.x, my = this.world.mage.y;
-    const live = liveSteps(this.world);
     const take = this.takes.shift(), track = this.tracks.shift();
     const intent = this.takeAct({ ...controls.intent, ...(take ? { take } : {}), ...(track !== undefined ? { track } : {}), ...(this.wantSleep ? { sleep: true } : {}), ...(this.wantRest ? { rest: true } : {}) });
     this.wantSleep = this.wantRest = false;
-    const events = stepWorld(this.world, intent);
+    return this.advance(intent);
+  }
+
+  /** The World takes one step. Every step of it goes through here. */
+  private stepRules(intent: Intent): GameEvent[] {
+    devSeam.beforeStep?.(this, intent);
+    return stepWorld(this.world, intent);
+  }
+
+  /** One step of the World with this intent, whatever menus are open, and everything that is seen and heard of it. */
+  advance(intent: Intent): GameEvent[] {
+    const mx = this.world.mage.x, my = this.world.mage.y;
+    const live = liveSteps(this.world);
+    const events = this.stepRules(intent);
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
@@ -373,7 +396,7 @@ export class PlayScene implements Scene {
   /** Save and go back to the title screen (the pause menu's button). */
   private quit(): void {
     this.save();
-    setScene(new TitleScene());
+    toTitle();
   }
 
   /** Stream H: using the stall opens the store (by day), using the bench opens its screen unless a potion was just picked up. */
@@ -487,7 +510,7 @@ export class PlayScene implements Scene {
     const r = v.covered;
     v.lit(g => {
       this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, world.step);
-      drawLand(g, world, r);
+      this.landGround.draw(g, world, r);
       drawPlots(g, world, world.mage.area, this.groundHere());
       drawDefensesGround(g, world);
       drawRemains(g, this.remains);
@@ -660,7 +683,7 @@ export class PlayScene implements Scene {
       drawNotesText(c, this.notes, this.camera(), at); drawRemarks(c, this.remarks, stateHere(this.world).actors, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
       if (iris) c.restore();
     }
-    if (this.showDebug) this.drawDebugText(c);
+    if (this.showDebug) devSeam.debugText?.(c, this);
   }
 
   /** Dev tools: the whole of the area the mage is in, ground and props, onto a canvas the size of the area. */
@@ -699,18 +722,5 @@ export class PlayScene implements Scene {
     if (!p.plant) return stagedSprite(this.world, this.world.mage.area, p);
     const row = plantRow(p.plant);
     return ripe(this.world, this.world.mage.area, p) ? row.sprite : row.picked;
-  }
-
-  /** Dev overlay (` key): where the game is and the last few events. */
-  private drawDebugText(c: Ctx): void {
-    const lines = [...describe(this.world).split(' | '), ...this.recent.map(r => `${r.step}: ${formatEvent(r.event)}`.slice(0, 90))];
-    lines.forEach((line, i) => label(c, line, 142, 18 + i * 12, { size: 12, outline: true }));
-    // what the boxes drawn over the world mean, each line after a square of its colour, down the left side above the key hints
-    DEV_BOX_LEGEND.forEach((l, i) => {
-      const y = H - 82 - (DEV_BOX_LEGEND.length - i) * 11;
-      c.fillStyle = '#000'; c.fillRect(8, y - 7, 8, 8);
-      c.fillStyle = l.color; c.fillRect(9, y - 6, 6, 6);
-      label(c, l.text, 20, y, { size: 12, outline: true });
-    });
   }
 }

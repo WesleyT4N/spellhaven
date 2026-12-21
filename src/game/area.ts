@@ -211,28 +211,34 @@ export const feetMeet = (x: number, y: number, feet: Feet, o: Actor, space = 0):
   Math.abs(x - o.x) < feet.halfW + o.feet.halfW + space * PERSONAL_SPACE.halfW &&
   Math.abs(y - o.y) < feet.halfD + o.feet.halfD + space * PERSONAL_SPACE.halfD;
 
-/** The width of a column in solidColumns. */
+/** The width of a column in columnsOf. */
 const COLUMN = 64;
 const NONE: readonly Prop[] = [];
-/** Each prop list's solid props, sorted into COLUMN-wide strips of the map, and the list's length when they were. */
-const columnsOf = new WeakMap<readonly Prop[], { length: number; columns: Prop[][] }>();
+/** A prop list sorted into COLUMN-wide strips of the map, and the list's length when it was. */
+type Columns = WeakMap<readonly Prop[], { length: number; columns: Prop[][] }>;
+const solidOf: Columns = new WeakMap(), hitOf: Columns = new WeakMap();
 /**
- * The solid props of a prop list, by the COLUMN-wide strips of the map their blocked ground reaches into, so
- * canStand looks only at the props near a point and not at every prop of the area (the forest has over a hundred).
- * Kept per list: areas are fixed data, and a list that grows (a test adding a prop) is sorted again.
+ * The props of a list by the COLUMN-wide strips of the map that the box `boxOf` gives each reaches into (a prop with
+ * none is left out), in the list's own order, so a question about a point looks only at the props near it and not at
+ * every prop of the area (the forest has over a hundred). Kept per list, in `kept`: areas are fixed data, and a list
+ * that grows (a test adding a prop) is sorted again.
  */
-function solidColumns(props: readonly Prop[]): ReadonlyArray<readonly Prop[] | undefined> {
-  const kept = columnsOf.get(props);
-  if (kept && kept.length === props.length) return kept.columns;
+function columnsOf(kept: Columns, props: readonly Prop[], boxOf: (p: Prop) => Prop['solid']): ReadonlyArray<readonly Prop[] | undefined> {
+  const had = kept.get(props);
+  if (had && had.length === props.length) return had.columns;
   const columns: Prop[][] = [];
   for (const p of props) {
-    if (!p.solid) continue;
-    const last = Math.floor((p.x + p.solid.halfW) / COLUMN);
-    for (let c = Math.max(0, Math.floor((p.x - p.solid.halfW) / COLUMN)); c <= last; c++) (columns[c] ??= []).push(p);
+    const box = boxOf(p);
+    if (!box) continue;
+    const last = Math.floor((p.x + box.halfW) / COLUMN);
+    for (let c = Math.max(0, Math.floor((p.x - box.halfW) / COLUMN)); c <= last; c++) (columns[c] ??= []).push(p);
   }
-  columnsOf.set(props, { length: props.length, columns });
+  kept.set(props, { length: props.length, columns });
   return columns;
 }
+const solidBox = (p: Prop): Prop['solid'] => p.solid;
+/** The ground a spell must reach to land on a prop: its `hit` box when it has one, else its `solid` box, else nothing. */
+export const hitBox = (p: Prop): Prop['solid'] => p.hit ?? p.solid;
 
 /**
  * Can feet be centred at (x, y)? Blocked by the map edge, water, the mine's rock, solid props, and the living actors in
@@ -242,7 +248,7 @@ export function canStand(a: Area, x: number, y: number, feet: Feet, others: read
   if (x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) return false;
   const ground = terrainAtPx(a, x, y);
   if (ground === 'water' || ground === 'rock') return false;
-  const columns = solidColumns(a.props), last = Math.floor((x + feet.halfW) / COLUMN);
+  const columns = columnsOf(solidOf, a.props, solidBox), last = Math.floor((x + feet.halfW) / COLUMN);
   for (let c = Math.floor((x - feet.halfW) / COLUMN); c <= last; c++) {
     for (const p of columns[c] ?? NONE) {
       const s = p.solid;
@@ -259,6 +265,29 @@ export function canStand(a: Area, x: number, y: number, feet: Feet, others: read
     return false;
   }
   return true;
+}
+
+/**
+ * Where feet can be centred on the whole map, a byte a pixel (1 where they can), row by row and `areaW(a) + 1` wide:
+ * canStand's answer at every whole pixel, with no actors, for a rule that looks at all of them. Each prop's box is
+ * marked once, where asking pixel by pixel would look at every prop again for each.
+ */
+export function standable(a: Area, feet: Feet): Uint8Array {
+  const w = areaW(a) + 1, h = areaH(a) + 1, free = new Uint8Array(w * h);
+  const x0 = Math.ceil(feet.halfW), x1 = Math.floor(areaW(a) - feet.halfW), y1 = Math.floor(areaH(a) - feet.halfD);
+  for (let y = HEAD_ROOM; y <= y1; y++) for (let cx = 0; cx <= a.cols; cx++) {
+    const ground = cornerAt(a, cx, Math.round(y / TILE));
+    // the pixels nearest this corner point, as terrainAtPx rounds
+    if (ground !== 'water' && ground !== 'rock') free.fill(1, y * w + Math.max(x0, (cx - 0.5) * TILE), y * w + Math.max(x0, Math.min(x1 + 1, (cx + 0.5) * TILE)));
+  }
+  for (const p of a.props) {
+    const s = p.solid;
+    if (!s) continue;
+    const r = s.halfW + feet.halfW, from = Math.max(0, Math.floor(p.x - r) + 1), to = Math.min(w, Math.ceil(p.x + r));
+    const bottom = Math.min(h, Math.ceil(p.y + s.down + feet.halfD));
+    for (let y = Math.max(0, Math.floor(p.y - s.up - feet.halfD) + 1); y < bottom; y++) if (to > from) free.fill(0, y * w + from, y * w + to);
+  }
+  return free;
 }
 
 /**
@@ -281,12 +310,9 @@ export function propAt(a: Area, x: number, y: number): Prop | null {
   return null;
 }
 
-/** The ground a spell must reach to land on a prop: its `hit` box when it has one, else its `solid` box, else nothing. */
-export const hitBox = (p: Prop): Prop['solid'] => p.hit ?? p.solid;
-
 /** The prop a shot at (x, y) lands on, if any: the first whose hit box (see `hitBox`) covers the point. */
 export function shotPropAt(a: Area, x: number, y: number): Prop | null {
-  for (const p of a.props) {
+  for (const p of columnsOf(hitOf, a.props, hitBox)[Math.max(0, Math.floor(x / COLUMN))] ?? NONE) {
     const s = hitBox(p);
     if (s && Math.abs(x - p.x) < s.halfW && y > p.y - s.up && y < p.y + s.down) return p;
   }

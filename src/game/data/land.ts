@@ -43,8 +43,12 @@ export const LAND = {
   full: 60, pour: 12,
   /** How often water moves on one cell, in steps. */
   flow: 5,
+  /** How often water with no pond behind it sinks by one, in steps (a multiple of `flow`): a poured moat lasts twelve of these. */
+  sink: 150,
   /** How long ground a water spell wetted stays too damp to burn, in steps. */
   damp: 25 * STEP_HZ,
+  /** How much later than a watered cell of ash the ones round it flower, in steps. */
+  creep: 40,
   /** How far round a bolt's landing it wets, lights or blows, in pixels. */
   splash: 20,
   /** The most ditch cells one area holds. */

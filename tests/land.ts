@@ -77,6 +77,19 @@ assert.ok(!tallAt(fresh(), 'town', at(24, 14)), 'none on the square');
   assert.equal(count(landIn(w, 'town')?.ditch), 0);
 }
 
+// ---- a ditch with no pond to it holds what a spell pours in for a while, and then it is dry
+{
+  const w = fresh();
+  play(w, 'tp 10.6 22.6; face e');
+  cast(w, '3', 'spray'); cast(w, '2', 'spray');
+  const ditch = must(landIn(w, 'town'), 'the land').ditch, full = (): number => Object.values(ditch).filter(l => l > 0).length;
+  assert.ok(full() >= 3, 'it is filled');
+  play(w, 'wait 600');
+  assert.ok(full() >= 3, 'and still is ten seconds on');
+  play(w, `wait ${LAND.pour * LAND.sink}`);
+  assert.equal(full(), 0);
+}
+
 // ---- the point of it: a ditch from the duck pond past Tobin's plots waters all six, with no rule that says so
 {
   const w = fresh();
@@ -94,7 +107,7 @@ assert.ok(!tallAt(fresh(), 'town', at(24, 14)), 'none on the square');
   assert.equal(w.requests.byId['tobin-plots']?.status, 'done', 'and his request is done');
   // dammed at the pond's end it drains
   for (const k of Object.keys(ditch)) if (cellMiddle(town, Number(k)).x < 4 * TILE) delete ditch[k];
-  play(w, `wait ${LAND.full * LAND.flow * 2}`);
+  play(w, `wait ${LAND.full * LAND.flow + LAND.pour * LAND.sink + LAND.sink}`);
   assert.ok(Object.values(ditch).every(l => l === 0), 'cut off from the pond, it runs dry');
   // and all of it is in the save
   assert.deepEqual(must(loadSave(saveText(w)), 'the save').land, w.land);

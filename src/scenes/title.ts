@@ -16,7 +16,7 @@ import { readControls, type UiInput } from './controls';
 import { drawButtons, drawButtonText, menuInput } from './menu';
 import { PlayScene } from './play';
 import { loadGame, saveGame, savesKept } from './saving';
-import { setScene, type Scene } from './scene';
+import { setScene, titleIs, type Scene } from './scene';
 import { titleSounds } from './sound';
 import { label, type Rect } from './ui';
 import { must } from '../must';
@@ -162,3 +162,5 @@ export class TitleScene implements Scene {
     if (!savesKept()) label(c, 'This page cannot keep a save: it lasts until the page closes', mid, H - 12, { align: 'center', outline: true, size: 14 });
   }
 }
+
+titleIs(() => new TitleScene());

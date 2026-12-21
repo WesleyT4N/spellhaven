@@ -12,8 +12,9 @@ import type { GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { newWorld, stepWorld } from '../src/game/world';
 import { stateIn } from '../src/game/here';
+import { landCell } from '../src/game/land';
 import { NO_UI } from '../src/scenes/controls';
-import { BUBBLE_EVERY, CATCH_TOP, catchRate, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, ambienceFor, AMBIENCE, soundsForEvents, spellSounds, titleSounds, type SoundName } from '../src/scenes/sound';
+import { BUBBLE_EVERY, CATCH_TOP, catchRate, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, ambienceFor, grassFire, AMBIENCE, soundsForEvents, spellSounds, titleSounds, type SoundName } from '../src/scenes/sound';
 import { must } from '../src/must';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
@@ -96,7 +97,7 @@ assert.deepEqual(heard.map(h => h.sounds), [['dodge'], ['cast-charge'], ['dodge'
 // the fourth discovery's XP fills the first level, which chimes as well
 heard.length = 0;
 run('rune 2; cast; wait 40; rune 3; cast; wait 40; rune 2; rune 3; cast; wait 60');
-assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water', 'shape-spray', 'discover'], ['rune-select'], ['cast-charge'], ['spell-earth', 'shape-spray', 'discover', 'moat-churn'],
+assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water', 'shape-spray', 'discover'], ['rune-select'], ['cast-charge'], ['spell-earth', 'shape-spray', 'discover', 'earth-dig'],
   ['rune-select'], ['rune-select'], ['cast-charge'], ['spell-heal', 'shape-ring', 'discover', 'level-up']]);
 assert.deepEqual(soundsForEvents([{ type: 'skill-learned', skill: 'sturdy', points: 0 }]), ['skill-learn']);
 assert.deepEqual(soundsForEvents([{ type: 'actor-hurt', actor: 'mage', amount: 5, hp: 95, tag: 'force', source: 'imp', x: 0, y: 0 }]), ['mage-hurt']);
@@ -241,7 +242,27 @@ asset(AMBIENCE.hearth.file);
   w.mage.area = 'town';
   d.afterStep(w, []);
   assert.equal(audioState().ambience, null, 'and it stops at the door');
+  // tall grass burning within earshot is heard, louder the more of it there is and the nearer, and stops with it
+  const burn = (cells: number, off: number): number => {
+    const town = areaOf('town');
+    w.land.areas['town'] = { fire: Object.fromEntries(Array.from({ length: cells }, (_, i) => [landCell(town, w.mage.x + off, w.mage.y) + i, 60])), ash: {}, ditch: {}, damp: {}, bloom: {} };
+    return grassFire(w);
+  };
+  assert.ok(burn(2, 40) > 0 && burn(8, 40) > burn(2, 40) && burn(8, 40) > burn(8, 200));
+  assert.equal(ambienceFor(w), 'grass-fire');
+  asset(AMBIENCE['grass-fire'].file);
+  d.afterStep(w, []);
+  assert.equal(audioState().ambience, AMBIENCE['grass-fire'].file);
+  assert.equal(burn(3, HEAR + 20), 0, 'too far off to hear');
+  burn(0, 0);
+  d.afterStep(w, []);
+  assert.equal(audioState().ambience, null, 'and it is quiet once it is out');
   w.mage.area = 'tower';
+}
+// the ground: each thing that happens to it has its own sound, and what follows by itself has none
+for (const [type, name] of [['land-lit', 'grass-catch'], ['land-doused', 'grass-douse'], ['land-bloomed', 'ash-bloom'], ['land-dug', 'earth-dig'], ['land-filled', 'earth-fill'], ['land-flowed', 'water-run']] as const) {
+  assert.deepEqual(soundsForEvents([{ type, x: 0, y: 0 }]), [name]);
+  assert.deepEqual(soundsForEvents([{ type, x: 0, y: 0, quiet: true }]), []);
 }
 
 // a defense day: the scouts at the gate have their own sound, the morning page and dusk do not need one, and a rest sounds like bed

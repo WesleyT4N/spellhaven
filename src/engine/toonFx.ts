@@ -15,7 +15,7 @@ import {
   ShaderMaterial, Vector2, Vector3, type Camera, type IUniform, type Side, type WebGLRenderer,
 } from 'three';
 import { must } from '../must';
-import { Meadow } from './meadow';
+import { TallGrass } from './tallGrass';
 
 /** The solid shapes a particle can be. */
 export const TOON_KINDS = ['spark', 'ember', 'core', 'puff', 'drop', 'grain', 'rock', 'leaf', 'plus', 'flame'] as const;
@@ -281,7 +281,7 @@ export class ToonFx {
   private readonly ground: Inst; private readonly flats: Inst; private readonly haze: Inst; private readonly domes: Inst; private readonly trailInk: Inst; private readonly trails: Inst;
   private readonly all: Inst[];
   /** The tall grass of the area, which stands until it is planted again. */
-  readonly meadow: Meadow;
+  readonly tallGrass: TallGrass;
 
   constructor(stretch: Matrix4) {
     const root = new Group();
@@ -317,13 +317,13 @@ export class ToonFx {
     order.push(this.flats, this.trailInk, this.trails, this.haze, this.domes);
     this.all = order;
     for (const it of order) root.add(it.mesh);
-    this.meadow = new Meadow(root, this.view);
+    this.tallGrass = new TallGrass(root, this.view);
   }
 
   /** Start a frame: nothing to draw yet. */
-  begin(): void { for (const it of this.all) it.n = 0; this.meadow.shown = false; }
+  begin(): void { for (const it of this.all) it.n = 0; this.tallGrass.shown = false; }
   /** Anything to draw this frame? */
-  get busy(): boolean { return this.meadow.shown || this.all.some(it => it.n > 0); }
+  get busy(): boolean { return this.tallGrass.shown || this.all.some(it => it.n > 0); }
 
   /** A solid shape at (x, y, h), turned by the quaternion q, sized (sx, sy, sz), with a colour that glows by `glow` (0 none, 1 and up shines). */
   mesh(kind: ToonKind, x: number, y: number, h: number, qx: number, qy: number, qz: number, qw: number, sx: number, sy: number, sz: number, r: number, g: number, b: number, glow: number): void {
@@ -375,7 +375,7 @@ export class ToonFx {
    */
   draw(r: WebGLRenderer, camera: Camera, w: number, h: number, k: number, D: number, ambient: readonly [number, number, number]): void {
     for (const it of this.all) it.end();
-    this.meadow.ready();
+    this.tallGrass.ready();
     if (!this.busy) return;
     const v = this.view;
     v.uRes.value.set(w, h); v.uK.value = k; v.uD.value = D;

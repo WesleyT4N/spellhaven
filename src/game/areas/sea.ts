@@ -180,22 +180,45 @@ function withSea(base: Area, wet: readonly number[]): Area {
   return area;
 }
 
-/** The last tide worked out for each World: by the minute and the Earth pillars standing. */
-const lastTide = new WeakMap<World, { key: string; base: Area; area: Area }>();
+/** Each tide area's sand heights, every one once and lowest first: the levels at which what the sea covers changes. */
+const marksOf = new WeakMap<Area, Float32Array>();
+
+/**
+ * How many of an area's sand heights lie under a level. `covered` reads the level only by which sand is lower than
+ * it, so two levels with the same count cover the same sand: the sea's reach moves a few dozen times a day, not
+ * with every minute.
+ */
+export function tideMark(a: Area, level: number): number {
+  let marks = marksOf.get(a);
+  if (!marks) {
+    const h = a.sea ?? new Float32Array(0), seen = new Set<number>();
+    for (let i = 0; i < h.length; i++) { const v = h[i]; if (v !== undefined && a.corners[i] === SAND) seen.add(v); }
+    marks = Float32Array.from(seen).sort();
+    marksOf.set(a, marks);
+  }
+  let lo = 0, hi = marks.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if ((marks[mid] ?? Infinity) < level) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+
+/** The last tide worked out for each World: by how far up the sand the sea has come and the Earth pillars standing. */
+const lastTide = new WeakMap<World, { mark: number; dams: string; base: Area; area: Area }>();
 
 /**
  * An area as the tide leaves it in this World: the sand the sea covers now is water. An area with no tide is
  * given back as it is. here.ts's `areaIn` calls this (which is why it is here, among the maps), so walking, spells and drawing all see the sea where it is.
+ * It is asked many times a step, on every step wherever the mage is (stepTide), so while the sea's reach and the
+ * pillars are as they were it hands back the last area and makes nothing.
  */
 export function tideArea(world: World, base: Area): Area {
   if (!base.sea) return base;
-  const actors = world.areas[base.id]?.actors ?? [];
-  const holding = actors.filter(holdsWater);
-  const surge = surgeOf(world), key = `${world.time.minutes}|${surge}|${holding.map(a => `${a.id}@${a.x},${a.y}`).join(';')}`;
+  const actors = world.areas[base.id]?.actors, level = tideLevel(world.time.minutes, surgeOf(world)), mark = tideMark(base, level);
+  let dams = '';
+  if (actors) for (let i = 0; i < actors.length; i++) { const a = actors[i]; if (a && holdsWater(a)) dams += `${a.id}@${a.x},${a.y};`; }
   const last = lastTide.get(world);
-  if (last && last.key === key && last.base === base) return last.area;
-  const area = withSea(base, covered(base, tideLevel(world.time.minutes, surge), damsOf(base, holding)));
-  lastTide.set(world, { key, base, area });
+  if (last && last.mark === mark && last.dams === dams && last.base === base) return last.area;
+  const area = withSea(base, covered(base, level, damsOf(base, actors?.filter(holdsWater) ?? [])));
+  lastTide.set(world, { mark, dams, base, area });
   return area;
 }
 

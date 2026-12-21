@@ -8,7 +8,7 @@
 // sounds' volume. A track's decoded sound is let go once it has faded out (`release`).
 //
 // In Node (tests) there is no AudioContext: every call still records what was asked for, and nothing plays.
-import { assetBytes, assetPaths, assetUrl } from './assets';
+import { assetBytes, assetPaths } from './assets';
 
 export interface SoundOptions {
   /** 0 to 1. Default 1. */
@@ -60,11 +60,9 @@ function record(kind: AudioLogEntry['kind'], path: string, heard: boolean): void
 function decode(path: string): Promise<AudioBuffer | null> {
   const known = decoding.get(path);
   if (known) return known;
-  const url = assetUrl(path);
   const audio = ctx;
-  const job = !audio || !url ? Promise.resolve(null) : assetBytes(url)
-    .then(data => audio.decodeAudioData(data))
-    .then(buffer => { buffers.set(path, buffer); return buffer; })
+  const job = !audio ? Promise.resolve(null) : after.then(() => assetBytes(path))
+    .then(async data => { if (!data) return null; const buffer = await audio.decodeAudioData(data); buffers.set(path, buffer); return buffer; })
     .catch(() => { console.warn(`audio ${path} did not decode`); return null; });
   decoding.set(path, job);
   return job;
@@ -107,10 +105,14 @@ function unlock(): void {
   if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
 }
 
+/** Nothing is fetched before this: the pictures the first screen waits for have the network to themselves. */
+let after: Promise<unknown> = Promise.resolve();
+
 /** Call once at boot: audio starts at once where the browser allows it, otherwise at the player's first key press or
- *  touch with everything already decoded, and rests while the tab is hidden. */
-export function initAudio(): void {
+ *  touch with everything already decoded, and rests while the tab is hidden. No sound is fetched until `ready` is. */
+export function initAudio(ready: Promise<unknown>): void {
   if (typeof window === 'undefined') return;
+  after = ready;
   for (const type of ['keydown', 'pointerdown', 'touchend']) window.addEventListener(type, unlock);
   unlock();
   document.addEventListener('visibilitychange', () => {
@@ -139,6 +141,28 @@ export function playSound(path: string, o: SoundOptions = {}): void {
   source.connect(gain);
   source.start();
   record('sfx', path, ctx.state === 'running');
+}
+
+/**
+ * Play any audio file once by itself, at a volume and speed of its own and past the player's settings (the asset lab's
+ * sound list). It is decoded for this and not kept. Gives what stops it.
+ */
+export function audition(path: string, o: SoundOptions = {}): () => void {
+  unlock();
+  const audio = ctx;
+  let source: AudioBufferSourceNode | null = null, stopped = false;
+  if (audio) void assetBytes(path).then(async data => {
+    const buffer = data && await audio.decodeAudioData(data);
+    if (!buffer || stopped) return;
+    source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = o.rate ?? 1;
+    const gain = audio.createGain();
+    gain.gain.value = o.volume ?? 1;
+    source.connect(gain).connect(audio.destination);
+    source.start();
+  }).catch(() => console.warn(`audio ${path} did not play`));
+  return () => { stopped = true; source?.stop(); };
 }
 
 /** Loop a music track, fading over from whatever was playing. Null fades to silence. Asking again for the track

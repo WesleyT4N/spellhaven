@@ -66,9 +66,16 @@ export function stepTide(world: World, events: GameEvent[]): void {
   }
   // the sea has gone back down past a bank (the lowest ground any pillar of its wall holds): the whole wall comes down
   // (and goes at the end of the step, or the next where he is not)
-  const banks = new Map<string, Actor[]>();
-  for (const a of st.actors) if (isPillar(a) && alive(a) && a.state === BANKED) { const k = wallOf(a); banks.set(k, [...banks.get(k) ?? [], a]); }
-  for (const wall of banks.values()) {
+  // (no list is made on a step with no bank standing, which is nearly every step)
+  let banks: Map<string, Actor[]> | null = null;
+  for (let i = 0; i < st.actors.length; i++) {
+    const a = st.actors[i];
+    if (!a || !isPillar(a) || !alive(a) || a.state !== BANKED) continue;
+    banks ??= new Map<string, Actor[]>();
+    const k = wallOf(a);
+    banks.set(k, [...banks.get(k) ?? [], a]);
+  }
+  for (const wall of banks?.values() ?? []) {
     if (!(falling && level < Math.min(...wall.map(a => lowestAt(base, a.x, a.y))))) continue;
     for (const a of wall) {
       a.hp = 0;

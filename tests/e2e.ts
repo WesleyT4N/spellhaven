@@ -503,9 +503,27 @@ try {
     const goldBefore = await game.hook(r => r.world.progress.gold);
     await game.run('pause; ui up; ui confirm');
     assert.equal(await game.hook(r => r.overlays()), 2, 'the Cheats menu is open over the pause menu');
-    // Gold +100 is the sixth cheat, after Jump to... and the four for moments
-    await game.run('shot cheats; ui down; ui down; ui down; ui down; ui down; ui confirm; ui cancel; ui cancel');
+    // Gold +100 is the eighth cheat, after Jump to..., the ones for moments and the last minutes, and the box a code is pasted in
+    await game.run('shot cheats; ui down; ui down; ui down; ui down; ui down; ui down; ui down; ui confirm; ui cancel; ui cancel');
     assert.deepEqual(await game.hook(r => [r.overlays(), r.world.progress.gold]), [0, goldBefore + 100]);
+
+    // the last minutes: what was played since that cheat is shown again, ends in the very same World, goes back a
+    // jump, and the game goes on from there; closing it goes back to the game it was opened from
+    await game.run('walk n 200; walk e 200');
+    const [playedTo, playedWorld] = await game.hook(r => [r.world.step, JSON.stringify(r.world)] as const);
+    await game.run('pause; ui up; ui confirm; ui down; ui down; ui down; ui confirm');
+    assert.deepEqual(await game.hook(r => [r.scene(), r.film(0).at, r.film(0).of]), ['replay', 0, 400], 'the film holds what was played since the cheat');
+    assert.equal(await game.hook(r => JSON.stringify(r.film(400).world)), playedWorld, 'it ends where the game stands');
+    await game.run('shot replay; ui cancel');
+    assert.deepEqual(await game.hook(r => [r.scene(), r.world.step]), ['play', playedTo]);
+    await game.hook(r => { for (let i = r.overlays(); i > 0; i--) r.ui({ cancel: true }); });
+    await game.run('pause; ui up; ui confirm; ui down; ui down; ui down; ui confirm');
+    await game.hook(r => { r.film(400); });
+    await game.run('ui left; ui down; ui down');
+    const back = await game.hook(r => r.film(0).at);
+    assert.equal(back, 103, 'five seconds back, and playing on for the three steps since');
+    await game.run('ui confirm');
+    assert.deepEqual(await game.hook(r => [r.scene(), r.world.step]), ['play', playedTo - 400 + back], 'the game goes on from there');
     await game.hook(r => { r.clearSave(); r.newGame(1); });
     await game.run(PAST_CARD);
 
