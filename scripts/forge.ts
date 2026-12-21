@@ -5,9 +5,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { CAST } from '../art-src/forge/cast';
+import { groundSheets } from '../art-src/forge/ground';
 import { png } from '../art-src/forge/png';
 import { VILLAGE } from '../art-src/forge/village';
 import { drawFigure } from '../art-src/forge/sprites';
+import { WILDS } from '../art-src/forge/wilds';
 import { writeFigure, type Figure } from '../src/engine/figureFile';
 import { DIRS } from '../src/game/actors';
 import { isRecord } from '../src/guards';
@@ -98,11 +100,16 @@ for (const make of CAST) {
   console.log(`${s.name}: ${smooth.index.length / 3} faces smooth, ${blocks.index.length / 3} in blocks, ${smooth.bones.length} bones`);
 }
 // the world: only as smooth 3D figures, in packs/world/
-for (const make of VILLAGE) {
+for (const make of [...VILLAGE, ...WILDS]) {
   const s = make();
   if (only.length && !only.includes('world') && !only.includes(s.name)) continue;
   const f = s.smooth(SKIN), b = writeFigure(f); bytes += b.length;
   save(`packs/world/figures/${s.name}.glb`, b);
   console.log(`${s.name}: ${f.index.length / 3} faces, ${Math.round(b.length / 1024)} KB`);
+}
+if (!only.length || only.includes('world') || only.includes('ground')) {
+  // the paving keeps today's layout of stones, so that the game can go on picking which of them are pale
+  const read = json('assets/tiles/cobble-stones.json').stones, stones = (Array.isArray(read) ? read : []).map(v => ({ sx: numOf(v, 'sx'), w: numOf(v, 'w'), h: numOf(v, 'h'), dx: numOf(v, 'dx'), dy: numOf(v, 'dy') }));
+  for (const [path, p] of Object.entries(groundSheets(stones, Math.max(...stones.map(s => s.sx + s.w)), Math.max(...stones.map(s => s.h))))) save(`packs/world/${path}`, png(p.px, p.w, p.h));
 }
 console.log(`figures: ${Math.round(bytes / 1024)} KB`);

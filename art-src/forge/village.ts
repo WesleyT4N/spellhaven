@@ -9,19 +9,20 @@ import { block, lathe, move, prism, type Solid } from './solid';
 type P2 = readonly [number, number];
 const RAD = Math.PI / 180;
 /** The same dice every time, one set to each thing. */
-function dice(seed: number): (lo?: number, hi?: number) => number {
+export function dice(seed: number): (lo?: number, hi?: number) => number {
   let a = seed * 2654435761 >>> 0;
   return (lo = 0, hi = 1) => { a = a + 0x6d2b79f5 >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return lo + ((t ^ t >>> 14) >>> 0) / 4294967296 * (hi - lo); };
 }
 /** Lumps on a surface: smooth waves laid over each other, about 1 high, `s` pixels across. */
-const lumps = (s: number, seed = 0) => (x: number, y: number, z: number): number => (Math.sin(x / s + seed) * Math.cos(z / s * 1.1 - seed) + Math.sin(y / s * 1.2 + z / s * 0.7 + seed * 2) * 0.7 + Math.sin((x - y) / s * 1.7 + seed) * 0.4) * 0.5;
+export const lumps = (s: number, seed = 0) => (x: number, y: number, z: number): number => (Math.sin(x / s + seed) * Math.cos(z / s * 1.1 - seed) + Math.sin(y / s * 1.2 + z / s * 0.7 + seed * 2) * 0.7 + Math.sin((x - y) / s * 1.7 + seed) * 0.4) * 0.5;
 
-const OAK = ['#a8703f', '#7b4a2d', '#4e2d2a'] as const, PALE = ['#e0ac68', '#b87a42', '#7a4a34'] as const, IRON = ['#7d86a0', '#4a5068', '#2c2e46'] as const;
+export const OAK = ['#a8703f', '#7b4a2d', '#4e2d2a'] as const, PALE = ['#e0ac68', '#b87a42', '#7a4a34'] as const, IRON = ['#7d86a0', '#4a5068', '#2c2e46'] as const;
 const STONE = ['#c9cbd6', '#9a9db2', '#666987'] as const, STONE2 = ['#b9b6c4', '#878599', '#585872'] as const, CREAM = ['#fff6de', '#f2ddb2', '#bf9a86'] as const;
 const BRICK = ['#d9785a', '#ad4c40', '#6f2d3a'] as const, GLASS = ['#fff0b0', '#ffc862', '#7fa3cf', 0.9] as const, GOLD = ['#ffe58a', '#e9b23f', '#a86c2c'] as const;
-const LEAF = ['#a5dc5c', '#5fae48', '#2f7349'] as const, LEAF2 = ['#8ccf54', '#4b9a45', '#286546'] as const, PINE = ['#5cb374', '#2f7f5e', '#1c4f51'] as const, PINE2 = ['#4a9f6c', '#276f58', '#18444b'] as const;
-const ROCK = ['#c3c4d2', '#8f91a8', '#5b5d7c'] as const, MOSS = ['#a9cf62', '#6f9c48', '#3f6a48'] as const;
-const thing = (name: string, tall: number, paints: ConstructorParameters<typeof Sculpt>[3], bones: ConstructorParameters<typeof Sculpt>[2] = []): Sculpt => new Sculpt(`props/${name}`, tall, [['root', '', 0, 0, 0], ...bones], paints, 1, true);
+export const LEAF = ['#a5dc5c', '#5fae48', '#2f7349'] as const, LEAF2 = ['#8ccf54', '#4b9a45', '#286546'] as const, PINE = ['#5cb374', '#2f7f5e', '#1c4f51'] as const, PINE2 = ['#4a9f6c', '#276f58', '#18444b'] as const;
+export const ROCK = ['#c3c4d2', '#8f91a8', '#5b5d7c'] as const, MOSS = ['#a9cf62', '#6f9c48', '#3f6a48'] as const;
+/** A thing of the world, on one bone unless it is given more. `kind:name` puts it with another kind than the props. */
+export const thing = (name: string, tall: number, paints: ConstructorParameters<typeof Sculpt>[3], bones: ConstructorParameters<typeof Sculpt>[2] = []): Sculpt => new Sculpt(name.includes(':') ? name.replace(':', '/') : `props/${name}`, tall, [['root', '', 0, 0, 0], ...bones], paints, 1, true);
 
 // ---- what buildings are made of -----------------------------------------------------------------------------------
 
@@ -215,7 +216,7 @@ function thatch(f: Sculpt, w: number, d: number, h: number, peak: number, at: P3
   f.on('root', 'rope', [rough(cap([at[0] - w / 2 - 1, at[1] + peak + 5, at[2]], [at[0] + w / 2 + 1, at[1] + peak + 5, at[2]], 6.4), 1, (x) => Math.abs(((x + 400) / 11) % 1 - 0.5) * 2.4 - 0.6)], { cell: 2.2, ink: `${ink}r` });
 }
 function cottage(): Sculpt {
-  const f = thing('cottage', 140, { wall: ['#fff7e4', '#f5e2bd', '#c9a18f'], beam: OAK, straw: ['#ffe58c', '#e9bb4c', '#a8713a'], straw2: ['#ffdb75', '#dba940', '#986236'], rope: ['#e6b257', '#bf8439', '#7c4d32'], stone: STONE, stone2: STONE2, pot: ['#e88a5e', '#c05f45', '#7d3a3d'], glass: GLASS, door: ['#7fb089', '#4a8069', '#2c5355'], iron: IRON, gold: GOLD, leaf: LEAF, bloom: ['#fff2ff', '#c9a0ee', '#7d5bb4'] });
+  const f = thing('cottage', 140, { wall: ['#fff7e4', '#f5e2bd', '#c9a18f'], beam: OAK, straw: ['#f5c95e', '#dca03e', '#985f35'], straw2: ['#eebc50', '#cf9238', '#8b5532'], rope: ['#d69c46', '#bf8439', '#7c4d32'], stone: STONE, stone2: STONE2, pot: ['#e88a5e', '#c05f45', '#7d3a3d'], glass: GLASS, door: ['#7fb089', '#4a8069', '#2c5355'], iron: IRON, gold: GOLD, leaf: LEAF, bloom: ['#fff2ff', '#c9a0ee', '#7d5bb4'] });
   const W = 146, D = 82, H = 66, P = 112, r = dice(31), front: Wall = { at: [0, 0, 0], turn: 0 }, back: Wall = { at: [0, 0, -D], turn: 180 }, right: Wall = { at: [W / 2, 0, -D / 2], turn: 90 }, left: Wall = { at: [-W / 2, 0, -D / 2], turn: 270 };
   f.put('root', 'wall', [move(prism([[-D / 2, 0], [D / 2, 0], [D / 2, H], [0, P], [-D / 2, H]], -W / 2, W / 2, { skip: 'd' }), [0, 0, -D / 2], [0, 90, 0])], 'wall');
   for (const [w, L] of [[front, W], [back, W], [right, D], [left, D]] as const) {
@@ -267,7 +268,7 @@ function smithy(): Sculpt {
 }
 
 function farmhouse(): Sculpt {
-  const f = thing('farmhouse', 160, { wall: ['#c08350', '#95592f', '#5e3530'], plank: ['#cf9159', '#a06436', '#673a32'], beam: ['#8e5a38', '#643a28', '#3f2428'], pale: ['#f3dcb4', '#d3ab79', '#91685a'], roof: ['#ffb95e', '#e38a35', '#9a4c33'], roof2: ['#f6a94d', '#d1782d', '#8a402f'], roof3: ['#ffc977', '#ee9c47', '#ab5a38'], stone: STONE, stone2: STONE2, glass: GLASS, door: ['#b9774a', '#85492d', '#532d2b'], iron: IRON, pot: IRON, gold: GOLD, leaf: LEAF, bloom: ['#fff3a8', '#ffcf47', '#d0822e'] });
+  const f = thing('farmhouse', 160, { wall: ['#c08350', '#95592f', '#5e3530'], plank: ['#cf9159', '#a06436', '#673a32'], beam: ['#8e5a38', '#643a28', '#3f2428'], pale: ['#f3dcb4', '#d3ab79', '#91685a'], roof: ['#f0964a', '#cf722f', '#8a4032'], roof2: ['#e4863f', '#bd6229', '#7a362e'], roof3: ['#f8a85c', '#db833c', '#9a4c35'], stone: STONE, stone2: STONE2, glass: GLASS, door: ['#b9774a', '#85492d', '#532d2b'], iron: IRON, pot: IRON, gold: GOLD, leaf: LEAF, bloom: ['#fff3a8', '#ffcf47', '#d0822e'] });
   const W = 164, D = 100, H = 66, P = 134, r = dice(61), front: Wall = { at: [0, 0, 0], turn: 0 }, back: Wall = { at: [0, 0, -D], turn: 180 }, right: Wall = { at: [W / 2, 0, -D / 2], turn: 90 }, left: Wall = { at: [-W / 2, 0, -D / 2], turn: 270 };
   const g: Gable = { w: W, h: H, peak: P, z0: 0, z1: -D, eave: 9 };
   f.put('root', 'wall', [gableWalls(g)], 'wall');
@@ -385,7 +386,7 @@ function board(): Sculpt {
 }
 function lamp(name = 'lamp', lit = true, tall = 80): Sculpt {
   const f = thing(name, tall, { iron: IRON, glass: lit ? ['#fff6c8', '#ffce5e', '#b9a27e', 1] : ['#cfe0ee', '#93a9c9', '#5f7299'], gold: GOLD }), y = tall - 15;
-  f.put('root', 'iron', [lathe([[5.4, 0], [5.4, 2.4], [3.6, 3.6], [3, 8], [1.7, 10], [1.5, y - 8], [2.6, y - 7], [2.6, y - 5.4], [1.5, y - 4.4], [1.5, y - 1], [4.4, y], [4.4, y + 1.2], [0.1, y + 1.2]], { sides: 12 }), lathe([[6.2, y + 10.4], [5.8, y + 11.8], [1.6, y + 15], [1.4, y + 16], [2, y + 17], [0.1, y + 18.6]], { sides: 6 }), ...[0, 60, 120, 180, 240, 300].map(t => block([Math.sin(t * RAD) * 4.4, y + 6, Math.cos(t * RAD) * 4.4], [0.45, 5, 0.45], { turn: [6 * Math.cos(t * RAD), 0, -6 * Math.sin(t * RAD)] })), block([0, y - 9.4, 0], [6, 0.7, 0.7], { bevel: 0.3 })], 'iron');
+  f.put('root', 'iron', [lathe([[5.4, 0], [5.4, 2.4], [3.6, 3.6], [3, 8], [1.7, 10], [1.5, y - 8], [2.6, y - 7], [2.6, y - 5.4], [1.5, y - 4.4], [1.5, y - 1], [4.4, y], [4.4, y + 1.2], [0.1, y + 1.2]], { sides: 12 }), lathe([[6.2, y + 10.4], [5.8, y + 11.8], [1.6, y + 15], [1.4, y + 16], [2, y + 17], [0.1, y + 18.6]], { sides: 6 }), ...[0, 60, 120, 180, 240, 300].map(t => block([Math.sin(t * RAD) * 4.4, y + 6, Math.cos(t * RAD) * 4.4], [0.45, 5, 0.45], { turn: [6 * Math.cos(t * RAD), 0, -6 * Math.sin(t * RAD)] }))], 'iron');
   f.put('root', 'glass', [lathe([[3.4, y + 1.4], [4.2, y + 10.4]], { sides: 6 })], 'glass');
   return f;
 }
@@ -435,11 +436,11 @@ function fence(): Sculpt {
   return f;
 }
 function flowers(): Sculpt {
-  const f = thing('flowers', 22, { leaf: LEAF2, bloom: ['#ff9d8a', '#e24b52', '#94284f'], bloom2: ['#fff6c2', '#ffd25a', '#d98a35'], heart: ['#fff2b0', '#ffcf47', '#c9812f'] }), d = dice(131);
-  const at = Array.from({ length: 8 }, (_, i): readonly [number, number, number] => { const t = i * 2.4, q = 2 + i * 0.95; return [Math.sin(t) * q, d(8, 15.5) + (i < 3 ? 3 : 0), -4 + Math.cos(t) * q * 0.7]; });
-  f.on('root', 'leaf', at.map(([x, y, z]) => cap([x * 0.45, 0, z * 0.5 - 2], [x, y - 1, z], 0.75, 0.55)), { k: 0.4, cell: 0.8, ink: 'stems' });
-  f.on('root', 'leaf', Array.from({ length: 11 }, (_, i) => { const t = i * 0.57 + d(-0.2, 0.2), R = d(6, 9.5); return cap([Math.sin(t) * 1.5, 0.6, -4 + Math.cos(t) * 1.2], [Math.sin(t) * R, d(3.4, 7), -4 + Math.cos(t) * R * 0.7], 1.7, 0.35); }), { k: 0.6, cell: 0.9, ink: 'leaves' });
-  at.forEach(([x, y, z], i) => { f.on('root', i % 3 === 2 ? 'bloom2' : 'bloom', Array.from({ length: 5 }, (_, k) => { const t = k * 72 * RAD + i; return ell([x + Math.cos(t) * 1.7, y + Math.sin(t) * 0.8 + 0.4, z + Math.sin(t) * 1.7], [1.5, 0.85, 1.5]); }), { k: 0.5, cell: 0.75, ink: `f${i}` }).on('root', 'heart', [ell([x, y + 1, z], [1, 0.9, 1])], { cell: 0.55, ink: `f${i}` }); });
+  const f = thing('flowers', 22, { leaf: LEAF, bloom: ['#ffb09a', '#f0625e', '#b33a5a'], bloom2: ['#fff6c2', '#ffd25a', '#d98a35'], heart: ['#fff2b0', '#ffcf47', '#c9812f'] }), d = dice(131);
+  const at = Array.from({ length: 6 }, (_, i): readonly [number, number, number] => { const t = i * 2.4, q = 2 + i * 1.5; return [Math.sin(t) * q, d(8, 15.5) + (i < 3 ? 3 : 0), -4 + Math.cos(t) * q * 0.7]; });
+  f.on('root', 'leaf', at.map(([x, y, z]) => cap([x * 0.45, 0, z * 0.5 - 2], [x, y - 1, z], 0.75, 0.55)), { k: 0.4, cell: 0.8, ink: 'all' });
+  f.on('root', 'leaf', Array.from({ length: 11 }, (_, i) => { const t = i * 0.57 + d(-0.2, 0.2), R = d(6, 9.5); return cap([Math.sin(t) * 1.5, 0.6, -4 + Math.cos(t) * 1.2], [Math.sin(t) * R, d(3.4, 7), -4 + Math.cos(t) * R * 0.7], 1.7, 0.35); }), { k: 0.6, cell: 0.9, ink: 'all' });
+  at.forEach(([x, y, z], i) => { f.on('root', i % 3 === 2 ? 'bloom2' : 'bloom', Array.from({ length: 5 }, (_, k) => { const t = k * 72 * RAD + i; return ell([x + Math.cos(t) * 2.5, y + Math.sin(t) * 1.1 + 0.4, z + Math.sin(t) * 2.5], [2.2, 1.2, 2.2]); }), { k: 0.5, cell: 1, ink: 'all' }).on('root', 'heart', [ell([x, y + 1.3, z], [1.5, 1.2, 1.5])], { cell: 0.8, ink: 'all' }); });
   return f;
 }
 function sign(kind = ''): Sculpt {
@@ -495,9 +496,14 @@ function bush(): Sculpt {
   clumps(f, [[0, 13, -8, 12], [-9, 9, -5, 9], [9, 9, -6, 9.4], [0, 8.6, -0.5, 9]], ['leaf', 'leaf2'], 2, 9, 0.9);
   return f;
 }
+/** A stone with flat faces, broken off here and there: a ball with slices taken from it. */
+export function facet(at: P3, r: P3, seed: number, turn = 0): Shape {
+  const d = dice(seed), planes = Array.from({ length: 13 }, (): readonly [number, number, number, number] => { const a = d(0, Math.PI * 2), b = d(-0.3, 1), c = Math.sqrt(1 - Math.min(1, b * b)); return [Math.cos(a) * c, b, Math.sin(a) * c, d(0.68, 0.86)]; });
+  const base = ell(at, r, [0, turn, 0]);
+  return { ...base, d: (x, y, z) => { const X = (x - at[0]) / r[0], Y = (y - at[1]) / r[1], Z = (z - at[2]) / r[2]; let v = Math.hypot(X, Y, Z) - 1; for (const [a, b, c, k] of planes) v = Math.max(v, X * a + Y * b + Z * c - k); return v * Math.min(...r); } };
+}
 function rock(): Sculpt {
   const f = thing('rock', 24, { rock: ROCK, rock2: ['#aeb0c4', '#7c7e98', '#4f506e'], moss: MOSS }), w = lumps(6, 3);
-  const facet = (at: P3, r: P3, seed: number, turn: number): Shape => { const d = dice(seed), planes = Array.from({ length: 13 }, (): readonly [number, number, number, number] => { const a = d(0, Math.PI * 2), b = d(-0.3, 1), c = Math.sqrt(1 - Math.min(1, b * b)); return [Math.cos(a) * c, b, Math.sin(a) * c, d(0.68, 0.86)]; }); return { ...ell(at, r, [0, turn, 0]), d: (x, y, z) => { const X = (x - at[0]) / r[0], Y = (y - at[1]) / r[1], Z = (z - at[2]) / r[2]; let v = Math.hypot(X, Y, Z) - 1; for (const [a, b, c, k] of planes) v = Math.max(v, X * a + Y * b + Z * c - k); return v * Math.min(...r); } }; };
   f.on('root', 'rock', [facet([-2, 6, -9], [15, 17, 12], 5, 0)], { cell: 1.7 }).on('root', 'rock2', [facet([10, 3.6, -4], [9.4, 10, 8], 8, 0)], { cell: 1.6 }).on('root', 'rock', [facet([-12, 2, -2], [6, 6, 5.4], 12, 0)], { cell: 1.4 });
   f.on('root', 'moss', [rough(ell([-5, 15.4, -10], [8, 3.4, 7], [0, 0, 12]), 0.7, (x, y, z) => w(x * 2, y, z * 2) * 0.8)], { cell: 1.4 });
   return f;
