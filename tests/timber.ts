@@ -34,7 +34,7 @@ for (const a of Object.values(AREAS)) for (const p of a.props) if (p.tree) {
 }
 assert.deepEqual(TIMBER_AREAS, ['forest']);
 assert.ok(forest.props.filter(p => p.tree).length > 100, 'the forest is full of trees to cut');
-assert.equal(must(wardRow('barrier'), "wardRow('barrier')").cost.find(c => c.item === 'wood')?.count, 2, 'the root barrier is built of wood');
+assert.equal(must(wardRow('barrier'), "wardRow('barrier')").cost.find(c => c.item === 'wood')?.count, 2, 'the barrier dome is built of wood');
 
 // decided: the plain wind spell takes three casts, the same rune twice takes one; every spell with wind in it cuts
 const cutOf = (runes: string[]): number => must(spellFor(runes), 'spellFor(runes)').effects.reduce((n, e) => n + (e.cut ?? 0), 0);

@@ -812,7 +812,7 @@ check('a shot flies over what its caster\'s side has built, and lands on what th
     const side = east ? 1 : -1;
     const { w, foe } = lone(row, side * 150, 0);
     fc.pre(propAt(town, foe.x, foe.y) === null);
-    // a thicket of roots (or a fallen tree, when it is not his) across the line between them
+    // a barrier's dome (or a fallen tree, when it is not his) across the line between them
     const wall = newActor({ id: 'wall', kind: 'obstacle', team: own ? 'town' : 'wild', row: 'barrier', x: w.mage.x + side * at, y: w.mage.y + dy, maxHp: 90, feet: { halfW: 30, halfD: 30 } });
     stateIn(w, 'town').actors.push(wall);
     w.spells.shots.push({ spell: 'fireball', source: { id: 'mage', team: 'town' }, x: w.mage.x, y: w.mage.y, vx: side * 4, vy: 0, left: 176, t: 0 });

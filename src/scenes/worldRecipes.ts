@@ -26,7 +26,41 @@ const smoke = (rate: number, size: number, spread = 2, sooty = false): Emitter[]
   { at: 'hit', rate, dur: HELD, kind: 'puff', shape: { disc: spread }, dir: [1, 0, 0], speed: [3, 6], up: [10, 16], spread: 3, drag: 0.3, size: [size * 0.4, size], life: [1.3, 1.9], ramp: 'cloud', rampFrom: sooty ? 1 : 0, a: 0.85 },
 ];
 
+/** A barrier dome's radius, and the heights of the hoops round it from the foot up. */
+const DOME_R = 28, DOME_HOOPS = [11, 21] as const;
+/**
+ * A raised barrier: a dome of magic over its ground. A see-through blue bubble with a brighter rim, a dashed ring of
+ * runes turning at its foot, hoops of light round it, runes drifting up its skin, glints inside and blue light on
+ * the ground. `worn` is how far it has been broken down: each stage loses the highest hoop left, and the bubble
+ * dims.
+ */
+const domeWall = (worn: 0 | 1 | 2): Emitter[] => [
+  { at: 'hit', n: 1, follow: true, kind: 'light', r: [42, 42], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 2, a: 0.55, glow: 0.7, fade: 'none' },
+  { at: 'hit', n: 1, follow: true, kind: 'dome', ground: true, r: [4, DOME_R], grow: 0.4, life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 2, a: 0.26 - worn * 0.07, glow: 1.2, fade: 'none' },
+  { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [4, DOME_R], grow: 0.4, thick: [2.4, 2.4], life: [1e6, 1e6], ramp: 'magic', rampFrom: 1, rampTo: 1, glow: 1.6, dashed: true, spin: [0.5, 0.5], fade: 'none' },
+  ...DOME_HOOPS.slice(0, 2 - worn).map((h, j): Emitter => (
+    { at: 'hit', n: 1, follow: true, kind: 'ring', off: [0, 0, h], r: [1, Math.sqrt(DOME_R * DOME_R - h * h)], grow: 0.3 + j * 0.12, thick: [1.2, 1.2], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 2, glow: 1.3, dashed: j === 0, spin: [-0.4, -0.4], fade: 'none' })),
+  { at: 'hit', rate: 3 - worn * 0.8, dur: HELD, kind: 'rune', shape: { ring: DOME_R - 2 }, hJ: [2, 8], up: [6, 10], radial: [-9, -6], size: [5.5, 3], sj: 0, life: [1.2, 1.6], ramp: 'magic', rampFrom: 0, rampTo: 2, glow: 1.7, fade: 'inout' },
+  { at: 'hit', rate: 10 - worn * 3, dur: HELD, kind: 'star', shape: { disc: DOME_R - 8 }, hJ: [2, 14], up: [6, 12], size: [2.6, 0.6], life: [0.6, 1], ramp: 'magic', glow: 1.8 },
+];
+/** A dome going out, broken or at dawn: its hoops and bubble close to nothing, a ring runs out along the ground and glints scatter. */
+const domeWallFall = (worn: 0 | 1 | 2): Emitter[] => [
+  ...DOME_HOOPS.slice(0, 2 - worn).map((h): Emitter => (
+    { at: 'hit', n: 1, kind: 'ring', off: [0, 0, h], r: [Math.sqrt(DOME_R * DOME_R - h * h), 0.5], thick: [1.4, 0.6], life: [0.4, 0.4], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.5, fade: 'none' })),
+  { at: 'hit', n: 1, kind: 'dome', ground: true, r: [DOME_R, 2], life: [0.4, 0.4], ramp: 'magic', rampFrom: 1, rampTo: 3, a: 0.3, glow: 1.5, fade: 'none' },
+  { at: 'hit', n: 1, kind: 'ring', ground: true, r: [DOME_R, DOME_R + 10], thick: [2.4, 0.4], life: [0.35, 0.35], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.4 },
+  { at: 'hit', n: 18, kind: 'star', shape: { disc: DOME_R - 6 }, hJ: [4, 26], radial: [14, 30], up: [10, 26], size: [3, 0.6], life: [0.4, 0.7], ramp: 'magic', glow: 1.8 },
+];
+/** A barrier set down and asleep until the defense night: its rune ring faint on the ground, turning slowly, a rune lifting off it now and then. */
+const domeAsleep: Emitter[] = [
+  { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [4, DOME_R], grow: 0.4, thick: [2.4, 2.4], life: [1e6, 1e6], ramp: 'magic', rampFrom: 3, rampTo: 1, glow: 0.8, dashed: true, spin: [0.15, 0.15], fade: 'none' },
+  { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [2, DOME_R - 9], grow: 0.4, thick: [1.2, 1.2], life: [1e6, 1e6], ramp: 'magic', rampFrom: 3, rampTo: 1, glow: 0.8, fade: 'none' },
+  { at: 'hit', rate: 0.7, dur: HELD, kind: 'rune', shape: { ring: DOME_R - 4 }, hJ: [1, 3], up: [4, 7], size: [4.5, 2.5], sj: 0, life: [1.2, 1.6], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.2, fade: 'inout' },
+];
+
 const BURST_ROWS = {
+  /** A barrier's dome going out, by how worn it was (`domeWallFall`). */
+  'dome-wall-fall-0': domeWallFall(0), 'dome-wall-fall-1': domeWallFall(1), 'dome-wall-fall-2': domeWallFall(2),
   /** A grey puff at the staff when a cast fizzles. */
   'fizzle-puff': [
     { at: 'hit', n: 7, kind: 'puff', shape: { sphere: 2 }, spread: 12, up: [6, 14], drag: 2, size: [3, 7], life: [0.45, 0.7], ramp: 'cloud', rampFrom: 1, a: 0.9 },
@@ -93,17 +127,17 @@ const BURST_ROWS = {
     { at: 'hit', n: 1, kind: 'ring', ground: true, r: [22, 8], thick: [1.5, 2.5], life: [0.4, 0.4], ramp: 'gold', rampFrom: 1, rampTo: 1, glow: 1.4, dashed: true },
     { at: 'hit', t: 0.2, n: 8, kind: 'star', shape: { ring: 9 }, up: [16, 30], size: [3, 1], life: [0.4, 0.6], ramp: 'gold', glow: 1.8 },
   ],
-  /** Earth and turf thrown up as a barrier rises. */
+  /** A barrier's dome coming up at dusk: a ring runs in along the ground to its rune ring, runes and glints fly up. */
   'barrier-rise': [
-    { at: 'hit', n: 22, kind: 'rock', shape: { box: [22, 14, 1] }, up: [50, 90], spread: 20, grav: 320, size: [3, 2], life: [0.7, 1], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [4, 9] },
-    { at: 'hit', n: 12, kind: 'leaf', shape: { box: [22, 14, 1] }, up: [40, 70], spread: 20, grav: 120, drag: 1, size: [2.5, 2], life: [0.6, 0.9], ramp: 'leaf', spin: [6, 10] },
-    { at: 'hit', n: 10, kind: 'puff', shape: { box: [24, 14, 1] }, up: [8, 18], drag: 1.5, size: [4, 8], life: [0.5, 0.8], ramp: 'sand', a: 0.85 },
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [DOME_R + 16, DOME_R], thick: [0.6, 2.6], life: [0.3, 0.3], ramp: 'magic', rampFrom: 2, rampTo: 0, glow: 1.6 },
+    { at: 'hit', n: 8, kind: 'rune', shape: { ring: DOME_R - 2 }, hJ: [1, 4], up: [30, 52], drag: 1.5, size: [6, 3], sj: 0, life: [0.6, 0.9], ramp: 'magic', rampFrom: 0, rampTo: 2, glow: 1.8, fade: 'inout' },
+    { at: 'hit', n: 16, kind: 'star', shape: { ring: DOME_R - 2 }, up: [26, 60], drag: 1.2, size: [3, 0.6], life: [0.45, 0.8], ramp: 'magic', glow: 1.9 },
   ],
-  /** Splinters and clods as a barrier is broken. */
+  /** A barrier's dome broken through: shards of its skin thrown out and falling, and a flash at its middle. */
   'barrier-break': [
-    { at: 'hit', n: 16, kind: 'leaf', shape: { box: [16, 10, 8] }, off: [0, 0, 10], spread: 90, up: [30, 70], grav: 260, size: [3.5, 2.5], life: [0.6, 0.9], ramp: 'sand', spin: [8, 14], floor: 'bounce' },
-    { at: 'hit', n: 10, kind: 'rock', shape: { box: [16, 10, 8] }, off: [0, 0, 8], spread: 70, up: [30, 60], grav: 300, size: [2.5, 2], life: [0.6, 0.9], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [4, 9] },
-    { at: 'hit', n: 8, kind: 'puff', shape: { box: [18, 10, 2] }, up: [8, 16], drag: 1.5, size: [4, 8], life: [0.5, 0.8], ramp: 'sand', a: 0.85 },
+    { at: 'hit', n: 1, kind: 'star', off: [0, 0, 14], size: [26, 4], sj: 0, life: [0.16, 0.16], ramp: 'magic', glow: 2.2 },
+    { at: 'hit', n: 18, kind: 'spark', shape: { sphere: DOME_R * 0.7 }, off: [0, 0, 10], radial: [40, 80], up: [20, 60], grav: 240, size: [4, 1.5], life: [0.5, 0.8], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.6, spin: [6, 12], floor: 'die' },
+    { at: 'hit', n: 8, kind: 'rune', shape: { ring: DOME_R - 4 }, hJ: [2, 16], radial: [16, 30], up: [10, 24], size: [5.5, 2], sj: 0, life: [0.5, 0.8], ramp: 'magic', rampFrom: 0, rampTo: 3, glow: 1.6, fade: 'out' },
   ],
   /** Dark smoke where a monster walks in at a gate, or slips away at the end of the night. */
   'gate-smoke': [
@@ -311,6 +345,8 @@ const BURST_ROWS = {
 } as const satisfies Record<string, readonly Emitter[]>;
 
 const STEADY_ROWS = {
+  /** A raised barrier's dome, by how worn it is (`domeWall`), and one asleep in the ground. */
+  'dome-wall-0': domeWall(0), 'dome-wall-1': domeWall(1), 'dome-wall-2': domeWall(2), 'dome-asleep': domeAsleep,
   /** The fire in the tower room's fireplace. */
   'hearth-fire': fire(1.2),
   /** Maren's hearth in town, lit. */

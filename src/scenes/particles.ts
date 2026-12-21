@@ -10,7 +10,7 @@
 // facing. A particle may stay on its anchor (`follow`), ride along as the anchor moves (`carry`), or fly free.
 
 /** What a particle is drawn as: a solid toon shape, a flat star, rune or heart, a trail with no head, or something on the ground. */
-export type Kind = 'spark' | 'ember' | 'core' | 'puff' | 'drop' | 'grain' | 'rock' | 'leaf' | 'plus' | 'flame' | 'star' | 'rune' | 'heart' | 'streak' | 'ring' | 'light' | 'disc';
+export type Kind = 'spark' | 'ember' | 'core' | 'puff' | 'drop' | 'grain' | 'rock' | 'leaf' | 'plus' | 'flame' | 'star' | 'rune' | 'heart' | 'streak' | 'ring' | 'light' | 'disc' | 'dome';
 /** Where an emitter puts out its particles. */
 export type At = 'feet' | 'staff' | 'target' | 'shot' | 'hit';
 /** A number, or a range to pick one from. */
@@ -53,7 +53,7 @@ const RGB: Record<RampName, Rgb[]> = {
  * out from the middle, `up`; or circling it with `swirl`, winding up a `coil`, or a `helix` along their way; then
  * `grav`, `drag`, and what the `floor` does to them), how long they live, and how they look (`size` from birth to
  * death, a colour `ramp`, `glow`, alpha `a`, how they `fade`, `spin`, `stretch` along their way, a `trail`). Rings,
- * light pools and puddles grow from radius `r[0]` to `r[1]` (over `grow` seconds, else their life).
+ * light pools, puddles and domes grow from radius `r[0]` to `r[1]` (over `grow` seconds, else their life).
  */
 export interface Emitter {
   at: At; t?: number; n?: number; rate?: number; dur?: number | 'charge';
@@ -318,7 +318,7 @@ export class Particles {
     const wx = ox * c - oy * s, wy = ox * s + oy * c;
     const baseH = e.ground ? 0 : o.h;
     const life = e.life === 'charge' ? play.charge + (e.lifeAdd ?? 0) : this.pick(e.life ?? [0.5, 0.8]);
-    const flat = e.kind === 'ring' || e.kind === 'light' || e.kind === 'disc';
+    const flat = e.kind === 'ring' || e.kind === 'light' || e.kind === 'disc' || e.kind === 'dome';
     const j = 1 + this.between(-1, 1) * (e.sj ?? 0.25), size = e.size ?? [3, 0];
     const ax = this.between(-1, 1), ay = this.between(-1, 1), az = this.between(-1, 1), al = Math.hypot(ax, ay, az) || 1;
     const r = e.r ?? [2, 10], th = e.thick ?? [1, 1];

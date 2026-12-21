@@ -506,7 +506,7 @@ export class Bot {
       return;
     }
     const target = locked, td = dist(m, target);
-    // something stands between them (a root barrier of his own, a wall): find a spot with a clear throw
+    // something stands between them (a barrier dome of his own, a wall): find a spot with a clear throw
     if (!this.sees(m, target)) { this.step(this.vantage(target)); return; }
     // a shell that is shut turns every spell away: he holds his ground and his mana until it opens to attack
     if (shelled(target)) { this.step(td < 50 ? away : {}); return; }

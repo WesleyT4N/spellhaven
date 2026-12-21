@@ -1,7 +1,7 @@
-// How the defense night looks: the defenses standing in the town, a raised barrier, the frost on a slowed monster, a
+// How the defense night looks: the defenses standing in the town, a raised barrier (a dome of particles), the frost on a slowed monster, a
 // frost ward's mud moat, the effects for what the defenses do, and the HUD's panel for the night (the inn's health
 // bar, the wave and the gates it comes by, the boss's bar with what it is weak to and resists, and on the day
-// itself how long until dusk). Reads the World and draws; it holds no state. The
+// itself how long until dusk). Reads the World and draws; only BarrierView remembers anything, and only looks. The
 // sprites are laid out by assets/defenses/defenses.json.
 import { assetData, assetImage } from '../engine/assets';
 import { cell, H, view, type Ctx } from '../engine/gfx';
@@ -14,7 +14,7 @@ import { monsterRow } from '../game/data/monsters';
 import { elementPip } from './monsterView';
 import { heldItem } from '../game/bag';
 import { TILE } from '../game/area';
-import { bossActor, DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, minutesToNight, mudOf, placeSpot, TOWN, type Placed } from '../game/defense';
+import { bossActor, DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, isDefenseActor, minutesToNight, mudOf, placeSpot, TOWN, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import type { ParticleFx } from './particleFx';
@@ -22,6 +22,7 @@ import { clockText, ROUGH_MINUTES } from '../game/calendar';
 import type { World } from '../game/world';
 import { stateHere, stateIn } from '../game/here';
 import type { HdView } from './hdView';
+import type { HitFeelView } from './hitFeelView';
 import { timeText } from './overlays/bench';
 import { icon, iconCentred, kitColor, kitSprite, label, panel } from './ui';
 
@@ -39,13 +40,12 @@ function drawLook(c: Ctx, name: string, x: number, y: number, t: number, row = 0
 
 const raised = (world: World, p: Placed): boolean => stateIn(world, TOWN).actors.some(a => a.id === p.id);
 
-/** Under the characters: trap runes glowing on the ground (fewer embers as its bursts are used), and barriers still asleep. */
+/** Under the characters: trap runes glowing on the ground (fewer embers as its bursts are used). A sleeping barrier's ring is particles (BarrierView). */
 export function drawDefensesGround(c: Ctx, world: World): void {
   if (world.mage.area !== TOWN) return;
   for (const p of world.defense.placed) {
     const row = wardRow(p.ward);
     if (row?.kind === 'trap') drawLook(c, 'trap', p.x, p.y, world.step, row.charges - p.charges);
-    else if (row?.kind === 'barrier' && !raised(world, p)) drawLook(c, 'barrier-seed', p.x, p.y, world.step);
   }
 }
 
@@ -80,32 +80,57 @@ export function wardHd(v: HdView, world: World, p: Placed): void {
   v.frame(s.file, frame * s.w, Math.min(dim, (s.rows ?? 1) - 1) * s.h, s.w, s.h, Math.round(p.x) - s.foot[0], Math.round(p.y) - s.foot[1], p.y, { shadow: true, glow: 0.6 });
 }
 
-/** A raised barrier, with a health bar once it is hurt. The inn's door is part of the inn's picture: nothing is drawn for it. */
-export function drawDefenseActor(c: Ctx, a: Actor): void {
-  if (a.id === INN_DOOR.id) return;
-  const name = 'barrier', s = look(name);
-  // the roots thin out as it is broken down: whole, cracked, nearly through
-  const worn = a.hp > a.maxHp * 0.66 ? 0 : a.hp > a.maxHp * 0.33 ? 1 : 2;
-  drawLook(c, name, a.x, a.y + a.feet.halfD, 0, worn);
-  if (a.hp >= a.maxHp || !s) return;
-  const x = Math.round(a.x) - 12, y = Math.round(a.y + a.feet.halfD) - s.foot[1] - 5;
-  c.fillStyle = kitColor('ink');
-  c.fillRect(x - 1, y - 1, 26, 5);
-  c.fillStyle = kitColor('good', '#2f8a4a');
-  c.fillRect(x, y, Math.ceil(24 * a.hp / a.maxHp), 3);
-}
+/** A raised barrier's dome, held as a steady effect, and its going out, by how worn it is (worldRecipes.ts). */
+const DOME = ['dome-wall-0', 'dome-wall-1', 'dome-wall-2'] as const, FALL = ['dome-wall-fall-0', 'dome-wall-fall-1', 'dome-wall-fall-2'] as const;
+/** How many frames a barrier's dome takes to open out as it rises: its health bar waits for it. */
+const RISE = 22;
+/** How far a barrier has been broken down: 0 whole, 1 worn, 2 nearly through. Each stage has one hoop fewer and a dimmer bubble. */
+const wornOf = (a: Actor): 0 | 1 | 2 => (a.hp > a.maxHp * 0.66 ? 0 : a.hp > a.maxHp * 0.33 ? 1 : 2);
 
 /**
- * A raised barrier on the stage from the fixed atlas, like a ward (wardHd), while it is whole and not struck: then
- * it looks just as drawDefenseActor would paint it. False if it is hurt or reeling, for the play scene to draw it
- * with its health bar and its hit feel. The inn's door draws nothing.
+ * The barriers on the stage. One is a dome of magic, drawn as toon particles held from `step`: asleep, a faint rune
+ * ring on the ground; raised, the dome, by how worn it is. This remembers only looks: which ones have just come up
+ * (their health bar waits for the dome to open), and the ones that stood last step, so that one that is gone
+ * (broken through, or let down at dawn) goes out with a burst. Nothing here is saved.
  */
-export function barrierHd(v: HdView, a: Actor, still: boolean): boolean {
-  if (a.id === INN_DOOR.id) return true;
-  const s = look('barrier');
-  if (!s || !still || a.hp < a.maxHp) return false;
-  v.frame(s.file, 0, 0, s.w, s.h, Math.round(a.x) - s.foot[0], Math.round(a.y + a.feet.halfD) - s.foot[1], a.y, { shadow: true });
-  return true;
+export class BarrierView {
+  /** Frames since each barrier rose, by its id; one that was standing when the mage came in is not here. */
+  private rising = new Map<string, number>();
+  /** The barriers that stood last step: where, and how worn. */
+  private stood = new Map<string, { x: number; y: number; worn: 0 | 1 | 2 }>();
+  private seen = false;
+
+  onEvents(events: readonly GameEvent[]): void {
+    for (const e of events) if (e.type === 'barrier-raised') this.rising.set(e.id, 0);
+  }
+
+  /** Once a step: hold each sleeping barrier's ring and each raised one's dome, and let one that stood last step and is gone go out. */
+  step(world: World, parts: ParticleFx): void {
+    for (const [id, t] of this.rising) { if (t >= RISE) this.rising.delete(id); else this.rising.set(id, t + 1); }
+    const here = world.mage.area === TOWN, now = here ? stateIn(world, TOWN).actors.filter(a => isDefenseActor(a) && a.id !== INN_DOOR.id) : [];
+    if (here && this.seen) for (const [id, s] of this.stood) if (!now.some(a => a.id === id)) parts.burst(FALL[s.worn], s.x, s.y);
+    this.stood.clear();
+    for (const a of now) {
+      const worn = wornOf(a);
+      this.stood.set(a.id, { x: a.x, y: a.y, worn });
+      // a stage of wear is another recipe, so the top hoop goes out
+      parts.hold(`barrier:${a.id}:${worn}`, DOME[worn], a.x, a.y);
+    }
+    if (here) for (const p of world.defense.placed) if (wardRow(p.ward)?.kind === 'barrier' && !raised(world, p)) parts.hold(`barrier:${p.id}:asleep`, 'dome-asleep', p.x, p.y);
+    this.seen = here;
+  }
+
+  /** One raised barrier's health bar, once it is hurt, over its dome. The inn's door draws nothing. */
+  draw(v: HdView, a: Actor, feel: HitFeelView): void {
+    if (a.id === INN_DOOR.id || a.hp >= a.maxHp || this.rising.has(a.id)) return;
+    const hit = feel.recoil(a.id), x = Math.round(a.x) + hit.x, y = Math.round(a.y) + hit.y, bar = y - 44;
+    v.drawn({ x: x - 14, y: bar - 2, w: 28, h: 9 }, y + 2, g => {
+      g.fillStyle = kitColor('ink');
+      g.fillRect(x - 13, bar, 26, 5);
+      g.fillStyle = kitColor('good', '#2f8a4a');
+      g.fillRect(x - 12, bar + 1, Math.ceil(24 * a.hp / a.maxHp), 3);
+    }, { glow: 1 });
+  }
 }
 
 /** Frost clinging to every monster a ward has slowed: toon particles, held for as long as it is slowed. */
