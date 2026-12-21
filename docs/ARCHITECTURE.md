@@ -10,7 +10,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 
 **How it runs.** [Assets](architecture/assets.md) · [Loop and screen](architecture/loop.md) · [The World and the step](architecture/world.md) · [Events](architecture/events.md) · [The day loop](architecture/day-loop.md) · [Saves](architecture/saves.md) · [Content tables](architecture/content-tables.md) · [The script](architecture/script.md) · [Where each system plugs in](architecture/plugging-in.md)
 
-**Places.** [Areas](architecture/areas.md) · [The tide](architecture/tide.md) · [The forest, the bag and gathering](architecture/forest.md) · [The garden](architecture/garden.md) · [Wood cutting](architecture/wood-cutting.md) · [The mine](architecture/mine.md) · [Drops](architecture/drops.md)
+**Places.** [Areas](architecture/areas.md) · [The tide](architecture/tide.md) · [The living ground](architecture/land.md) · [The forest, the bag and gathering](architecture/forest.md) · [The garden](architecture/garden.md) · [Wood cutting](architecture/wood-cutting.md) · [The mine](architecture/mine.md) · [Drops](architecture/drops.md)
 
 **The mage and magic.** [Actors and the mage](architecture/mage.md) · [Runes and the grimoire](architecture/runes.md) · [Levels and the skill tree](architecture/skills.md) · [Spells and the effect pipeline](architecture/spells.md) · [Lasting states and reactions](architecture/states.md)
 
@@ -38,7 +38,7 @@ flowchart LR
   subgraph rules ["Rules (game/), no drawing, no DOM"]
     world["World and stepWorld<br/>world.ts"]
     readers["Shared readers<br/>here.ts, reach.ts"]
-    systems["mage, runes, spells, effects, bag, drops, store,<br/>alchemy, furniture, upgrades, garden, timber, mine, monsters, hit feel, villagers, requests,<br/>one file per system"]
+    systems["mage, runes, spells, effects, bag, drops, store,<br/>alchemy, furniture, upgrades, garden, land, timber, mine, monsters, hit feel, villagers, requests,<br/>one file per system"]
     areas["Areas<br/>area.ts, areas/"]
     data["Content tables<br/>data/"]
     words["The script's reader<br/>script.ts"]
@@ -51,8 +51,8 @@ flowchart LR
   end
   scriptfile["script/script.json<br/>every line the player reads"] --> words
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]
-  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, groundView.ts, characterView.ts, hud.ts, day.ts, worldFx.ts, monsterView.ts,<br/>hitFeelView.ts, requestView.ts, towerView.ts, furnitureView.ts, gardenView.ts, timberView.ts, dropView.ts, iris.ts,<br/>particleFx.ts (spells and world effects as toon particles: particles.ts,<br/>spellRecipes.ts, spellBuilder.ts, worldRecipes.ts, propFx.ts), engine/gfx.ts"]
-  draw -- "the world, every frame" --> stage["The HD stage<br/>scenes/hdView.ts, hdSheets.ts, hdModels.ts, shapes.ts,<br/>engine/diorama.ts, stageShaders.ts,<br/>meadow.ts, toonFx.ts (Three.js)"]
+  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, groundView.ts, characterView.ts, hud.ts, day.ts, worldFx.ts, monsterView.ts,<br/>hitFeelView.ts, requestView.ts, towerView.ts, furnitureView.ts, gardenView.ts, landView.ts, timberView.ts, dropView.ts, iris.ts,<br/>particleFx.ts (spells and world effects as toon particles: particles.ts,<br/>spellRecipes.ts, spellBuilder.ts, worldRecipes.ts, propFx.ts), engine/gfx.ts"]
+  draw -- "the world, every frame" --> stage["The HD stage<br/>scenes/hdView.ts, hdSheets.ts, hdModels.ts, shapes.ts,<br/>engine/diorama.ts, stageShaders.ts,<br/>meadow.ts, toonFx.ts, tallGrass.ts (Three.js)"]
   models["assets/models/*.glb<br/>the models, glTF files"] -- "read at boot<br/>(engine/modelFile.ts)" --> stage
   title["TitleScene<br/>scenes/title.ts"] -- "new game, Continue,<br/>or Jump to (dev build)" --> scene
   snapshot["a snapshot the page's link or build names<br/>dev/snapshots.ts, dev build"] -- "in place of the title,<br/>a game that never saves" --> scene
@@ -80,8 +80,8 @@ flowchart LR
   src --> engine["engine/<br/>assets, drawing, the HD stage's renderer, input, audio"]
   src --> dev["dev/<br/>script language, text map, browser hook,<br/>script catalogue and sync, the editor's previews,<br/>the week bot, the playtest menus"]
   artsrc -. "scripts/tiles.py, scripts/tower.py, scripts/title.py,<br/>scripts/gardenart.py, scripts/treeart.py" .-> assets
-  scr["scripts/hitfx.py, markart.py, lockart.py, tower.py, icons.py, gardenart.py, treeart.py, tuftart.py, uiart.py"] -. "draw effect sheets, icons and the UI kit's frames" .-> assets
-  syn["scripts/babble.py, whoosh.py, irissfx.py, clink.py, attacksfx.py"] -. "build the babble syllables, the dodge and Spray whooshes,<br/>the closing circle's whoop, the shell clink<br/>and the monsters' attack sounds" .-> assets
+  scr["scripts/hitfx.py, markart.py, lockart.py, tower.py, icons.py, gardenart.py, treeart.py, tuftart.py, uiart.py, landart.py"] -. "draw effect sheets, icons and the UI kit's frames" .-> assets
+  syn["scripts/babble.py, whoosh.py, irissfx.py, clink.py, attacksfx.py, landsfx.py"] -. "build the babble syllables, the dodge and Spray whooshes,<br/>the closing circle's whoop, the shell clink<br/>the monsters' attack sounds and the living ground's" .-> assets
   artsrc -. "scripts/requestart.py, scripts/beachart.py,<br/>scripts/buildings.py, scripts/upgradeart.py, scripts/mineart.py,<br/>scripts/raidart.py" .-> assets
   artsrc -. "scripts/models.ts (npm run models):<br/>art-src/models/ to assets/models/*.glb" .-> assets
   assets -. "read by" .-> engine

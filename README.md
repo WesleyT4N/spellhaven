@@ -58,6 +58,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run beachart` | Rebuild the beach's props, gathering spots, the seashell's icon and the Shell Crab's strips from `art-src/beach/`, and draw the glint of a hit on its shell (needs Python with Pillow) |
 | `npm run defenseart` | Rebuild the defenses' sprites and icons from `art-src/defenses/` (needs Python with Pillow) |
 | `npm run gardenart` | Redraw the garden's soil sheets and the two seed icons, and copy the sown mounds, the young redcaps and the turnips from `art-src/garden/` (needs Python with Pillow) |
+| `npm run landart`, `npm run landsfx` | Redraw the sheet of ditches, water, ash and flowers the living ground is drawn from (needs Python with Pillow), and rebuild its sounds and the loop of a grass fire (needs Python with numpy, and ffmpeg) |
 | `npm run treeart` | Rebuild the trees' cut, shake and fall sheets and stumps in `assets/props/trees/` from `art-src/trees/`, and draw the Wood icon (needs Python with Pillow) |
 | `npm run tuftart` | Draw the grass tufts that stand on the lawns, `assets/stage/tufts.png` (needs Python with Pillow) |
 | `npm run mineart` | Rebuild the mine's rocks and their cracked looks, the hole, ladder, lift and mouth, the Rubble Mite's and Drip Slime's strips, and the Stone and Crystal icons from `art-src/mine/` (needs Python with Pillow) |
