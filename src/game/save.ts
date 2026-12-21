@@ -94,6 +94,9 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 19 to 20: the mine (mine.ts) and the mountain above it. A game saved before them has been to neither; the mine's
   // state and the two areas' slots are filled in as a new world's.
   19: () => {},
+  // 20 to 21: the town's memory (memory.ts). A game saved before it has nothing to remember yet; one that was started
+  // as a new game (the story runs in it) has villagers who gossip from now on.
+  20: world => { world.memory = { gossips: isObject(world.story) && world.story.guided === true }; },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

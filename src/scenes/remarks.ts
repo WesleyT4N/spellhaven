@@ -1,5 +1,5 @@
 // Villager remarks: the short line a villager says over their head when a spell leaves them Wet or Muddy
-// ('villager-remark', villagers.ts). It types out with their babble voice, follows them as they walk, and fades.
+// ('villager-remark', talk.ts), and what they say to each other as they pass news on ('gossip', gossip.ts). It types out with their babble voice, follows them as they walk, and fades.
 // Looks only: the play scene owns the list, and it is not part of the World or saved.
 import type { Ctx } from '../engine/gfx';
 import type { GameEvent } from '../game/events';
@@ -24,7 +24,7 @@ const OVER_HEAD = 50, WIDTH = 170, SIZE = 14, LINE = 15;
 /** Start the remarks a step's events call for; a villager's new remark replaces the one they were saying. */
 export function remarksFromEvents(list: Remark[], events: readonly GameEvent[]): void {
   for (const e of events) {
-    if (e.type !== 'villager-remark') continue;
+    if (e.type !== 'villager-remark' && e.type !== 'gossip' && e.type !== 'gossip-reply') continue;
     const at = list.findIndex(r => r.villager === e.villager);
     if (at >= 0) list.splice(at, 1);
     list.push({ villager: e.villager, line: e.line, t: 0, voice: new Babbler(voiceFor(e.villager)) });

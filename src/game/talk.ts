@@ -7,7 +7,8 @@ import { alive } from './actors';
 import { isSoaked, villagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
 import { requestTalk } from './requests';
-import { withTown } from './script';
+import { happening, newest, newsLine } from './memory';
+import { lines, withTown } from './script';
 import { storyTalk, townName } from './story';
 import { addFriendship, CHAT_POINTS, facingToward, injured, isEvening, villagerActor } from './villagers';
 import type { World } from './world';
@@ -34,6 +35,24 @@ export function stepRemarks(world: World, events: GameEvent[]): void {
   }
 }
 
+// --- news -----------------------------------------------------------------------------------------------------
+
+/**
+ * What a villager has to say to the mage about something he did: the newest thing they know and have not yet brought
+ * up. The script's entry `news.<deed>.<villager>` has a line for one who saw it, one for one who was told, and for
+ * a deed done to somebody, one for that somebody.
+ */
+export function newsTalk(world: World, villager: string): string | null {
+  if (!world.memory.gossips) return null;
+  const k = newest(world.memory.knows[villager] ?? [], o => !o.said), h = k && happening(world, k.id);
+  if (!k || !h) return null;
+  // the newest is what they talk about, and older news is old hat after it
+  for (const o of world.memory.knows[villager] ?? []) o.said = true;
+  const said = lines(`news.${h.deed}.${villager}`);
+  const text = (h.about === villager ? said[2] : world.villagers.byId[k.from] ? said[1] : undefined) ?? said[0];
+  return text === undefined ? null : newsLine(text, h, k);
+}
+
 // --- talking -------------------------------------------------------------------------------------------------
 
 /**
@@ -47,7 +66,7 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     const a = row && villagerActor(world, row);
     if (!row || !rec || rec.dead || !a || !alive(a)) continue;
     a.dir = facingToward(world.mage.x - a.x, world.mage.y - a.y) ?? a.dir;
-    let line: string;
+    let line: string, news: string | null = null;
     // K: the story comes first, when it has something for them to say (story.ts)
     const told = storyTalk(world, events, row.id);
     // once they have met, a request comes before small talk: handing in, thanks, asking, a reminder (requests.ts)
@@ -56,6 +75,8 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     else if (injured(a)) line = row.talk.hurt;
     else if (!rec.met) line = row.talk.hello;
     else if (asked) line = asked.line;
+    // what they have seen the mage do, or been told he did, before the time of day and small talk
+    else if ((news = newsTalk(world, row.id)) !== null) line = news;
     else if (isEvening(world)) line = row.talk.evening;
     else line = must(row.talk.day[rec.talks++ % row.talk.day.length], `a day line of ${row.id}`);
     rec.met = true;

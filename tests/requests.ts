@@ -6,7 +6,7 @@ import { AREAS, areaOf } from '../src/game/areas';
 import { countItem } from '../src/game/bag';
 import { ITEMS } from '../src/game/data/items';
 import { MONSTERS } from '../src/game/data/monsters';
-import { ALL_REQUESTS, DAILIES, DAILY, REQUESTS, requestRow, type Goal } from '../src/game/data/requests';
+import { ALL_REQUESTS, ASKED, DAILIES, DAILY, REQUESTS, requestRow, type Goal } from '../src/game/data/requests';
 import { SPELLS } from '../src/game/data/spells';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { TAGS } from '../src/game/effects';
@@ -377,7 +377,7 @@ for (const [name, runes] of [['earth', 'rune 3'], ['wind', 'rune 4']] as const) 
 // --- the small daily jobs ------------------------------------------------------------------------------------------
 {
   // the table: three kinds, from the board and from villagers, each paying a little gold, a little XP and part of a heart
-  assert.equal(new Set(ALL_REQUESTS.map(r => r.id)).size, REQUESTS.length + DAILIES.length, 'ids are unique across both tables');
+  assert.equal(new Set(ALL_REQUESTS.map(r => r.id)).size, REQUESTS.length + DAILIES.length + ASKED.length, 'ids are unique across the tables');
   const kinds = new Set(DAILIES.flatMap(r => leaves(r.goal).map(g => g.kind)));
   assert.ok(kinds.has('items') && kinds.has('defeat') && kinds.has('tag'), 'fetching, hunting and spell chores');
   for (const source of ['board', 'talk'] as const) assert.ok(DAILIES.some(r => r.source === source), `some come from ${source}`);

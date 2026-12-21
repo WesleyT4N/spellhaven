@@ -33,6 +33,9 @@ import { stepTimber } from './timber';
 import { enterFloor, newMine, nextFloor, stepMine, wayIn, type MineState } from './mine';
 import { MINE } from './areas/mine';
 import { stepLessons } from './lessons';
+import { newMemory, stepMemory, type MemoryState } from './memory';
+import { stepGossip } from './gossip';
+import { stepMischief } from './mischief';
 import { newStates, stepStates, type StatesState } from './states';
 import { newTime, stepTime, type TimeState } from './time';
 import { stepTide } from './tide';
@@ -41,7 +44,7 @@ import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from
 import { stepRemarks, stepTalk } from './talk';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 20;
+export const WORLD_VERSION = 21;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -77,6 +80,8 @@ export interface World {
   states: StatesState;
   /** The mine: the floor he is on and its seed, the deepest floor and lift stop reached (mine.ts). */
   mine: MineState;
+  /** What the town remembers: what happened, and which villager knows of it (memory.ts). */
+  memory: MemoryState;
   /**
    * Steps left of the mage's walk through an exit, 0 when he is not on his way out. He stepped onto an exit and
    * the world stands still for this long (the screen closes on him) before he is in the other area.
@@ -93,7 +98,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), mine: newMine(), crossing: 0,
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), mine: newMine(), memory: newMemory(), crossing: 0,
   };
   // a plain world has no story to lead the mage to the skill tree, so it starts with its first skill, the second rune slot
   world.progress.skills.push(TWIN_RUNES);
@@ -110,6 +115,7 @@ export function newWorld(seed = 1): World {
 export function newGame(seed = 1): World {
   const world = newWorld(seed);
   world.requests.dailyJobs = true;
+  world.memory.gossips = true;
   world.spells.shapes = [...START_SHAPES];
   beginStory(world);
   return world;
@@ -134,6 +140,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepHotbar(world, intent, events);    //    the hotbar: which item is in hand, eating what is held
   stepDefense(world, intent, events);   // I: placing defenses, traps and wards firing, the night's waves (before the monsters, so their hits are read this step)
   stepRemarks(world, events);           // C: a villager a spell soaked says so
+  stepGossip(world, events);            //    villagers walking over to each other with news, and telling it
   stepVillagers(world, events);         //    their walks through the day
   stepMonsters(world, events);          // E
   stepInteract(world, intent, events);  //    what the interact key reached
@@ -146,7 +153,9 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepLessons(world, events);           //    the forest's rune stone: fire burning off its brambles, and using it to learn Wall
   stepMine(world, events);              //    the mine: earth spells chipping and breaking rock, a floor's monsters all beaten
   stepDrops(world, events);             //    what all of those spilled: falling, settling, flying to the mage and into the bag
+  stepMischief(world, events);          //    magic on the town's own things that nobody asked for: a hearth doused, washing scorched
   stepRequests(world, intent, events);  // G: reads this step's events
+  stepMemory(world, events);            //    what of this step the town will remember, and who saw it
   stepTower(world, intent, events, asked); // H: brewing, repairs, the store, the furniture
   storyAfter(world, events);            // K: reads this step's events to end the current beat
   stepExits(world, events);             //    walking into another area
