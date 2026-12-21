@@ -56,6 +56,7 @@ const SCENES: Scene[] = [
   { name: 'town-night', setup: 'area town; clock 23:30; stage town lantern 1; tp 20.5 15; wait 2' },
   { name: 'town-night-fight', setup: 'area town; day 6; wait 1', then: 'clock 20:59; wait 1; wait 2400' },
   { name: 'hill', setup: 'area hill; wait 2' },
+  { name: 'hill-garden', setup: `area hill; give herb-seed 7; mana 100; tp 20.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 21.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 22.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 23.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 24.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 25.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60; mana 100; tp 26.5 12.2; face n; rune 3; cast; wait 60; interact; rune 2; cast; wait 60` },
   { name: 'forest-walk', setup: 'area forest; wait 2', keys: ['KeyD'] },
   { name: 'tower', setup: 'area tower; wait 2' },
   { name: 'beach-walk', setup: 'area beach; wait 2', keys: ['KeyD'] },
