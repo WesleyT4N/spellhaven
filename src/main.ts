@@ -2,7 +2,8 @@ import './assetUrls';
 import { assetData, inkImages, loadImages, loadModels } from './engine/assets';
 import type { InkRule } from './engine/ink';
 import { initAudio } from './engine/audio';
-import { H, setView, view } from './engine/gfx';
+import { H, setView, view, type Ctx } from './engine/gfx';
+import { HeldCanvas } from './engine/heldDraw';
 import { endStep, initInput, releaseAll } from './engine/input';
 import { dev, installDevHook } from './dev/hook';
 import { installDevMenus, openingWorld } from './dev/devMenus';
@@ -23,9 +24,11 @@ import { must } from './must';
 // up to the window with no smoothing so the pixel art stays crisp. Text is drawn afterwards straight onto the
 // screen, so it is sharp at any zoom.
 const canvas = elementById('game', HTMLCanvasElement);
-const c = must(canvas.getContext('2d'), 'the screen\'s 2D canvas');
+const context = (cv: HTMLCanvasElement): Ctx => must(cv.getContext('2d'), 'a 2D canvas');
 const layerCanvas = document.createElement('canvas');
-const layer = must(layerCanvas.getContext('2d'), 'the game layer\'s 2D canvas');
+// both are painted only when what is on them changes (engine/heldDraw.ts)
+const layerHeld = new HeldCanvas(context(layerCanvas), context(document.createElement('canvas'))), layer = layerHeld.c;
+const screenHeld = new HeldCanvas(context(canvas), context(document.createElement('canvas')), layerCanvas), c = screenHeld.c;
 /** The HD stage's canvas lies under the game's: where a scene shows its world on the stage, the game's canvas is left clear. */
 const hdCanvas = elementById('hd', HTMLCanvasElement);
 
@@ -60,13 +63,16 @@ function fit(): void {
 function draw(): void {
   const scene = getScene();
   if (!scene) return;
+  layerHeld.begin();
   layer.imageSmoothingEnabled = false;
   layer.fillStyle = '#000';
   layer.fillRect(0, 0, view.w, H);
   hd.drew = false;
   scene.draw(layer);
+  const newLayer = layerHeld.finish(stale);
   hdCanvas.style.visibility = hd.drew ? 'visible' : 'hidden';
-  c.imageSmoothingEnabled = false; // resizing a canvas resets its context
+  screenHeld.begin();
+  c.imageSmoothingEnabled = false;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.drawImage(layerCanvas, 0, 0, canvas.width, canvas.height);
@@ -80,6 +86,7 @@ function draw(): void {
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   }
   if (DEV_TOOLS && dev.timing) drawTiming(scale);
+  screenHeld.finish(stale || newLayer);
 }
 
 // The Cheats menu's frame timer (dev build): frames drawn a second and the script time of one, averaged over the
@@ -159,7 +166,7 @@ function paced(dt: number): number {
   const half = STEP_MS / 2, n = Math.round(dt / half);
   return n >= 1 && Math.abs(dt - n * half) < 1.5 ? n * half : dt;
 }
-/** The screen is out of date: nothing has been drawn yet, or the window changed shape. */
+/** The screen is out of date: nothing has been drawn yet, or the window changed shape, or the browser may have let the canvases go. */
 let stale = true;
 /** The game has drawn its first frame, and the opening picture of index.html is gone. */
 let opened = false;
@@ -204,7 +211,8 @@ async function boot(): Promise<void> {
   applyVolumes();
   window.addEventListener('resize', fit);
   // a hidden or closing page is the player leaving: let go of the keys and let the scene save
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); getScene()?.leave?.(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); getScene()?.leave?.(); } else stale = true; });
+  for (const cv of [canvas, layerCanvas]) cv.addEventListener('contextrestored', () => { stale = true; });
   window.addEventListener('pagehide', () => getScene()?.leave?.());
   installHd(hdCanvas, layer);
   fit();
