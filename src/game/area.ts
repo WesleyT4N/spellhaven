@@ -266,6 +266,29 @@ export function canStand(a: Area, x: number, y: number, feet: Feet, others: read
 }
 
 /**
+ * Where feet can be centred on the whole map, a byte a pixel (1 where they can), row by row and `areaW(a) + 1` wide:
+ * canStand's answer at every whole pixel, with no actors, for a rule that looks at all of them. Each prop's box is
+ * marked once, where asking pixel by pixel would look at every prop again for each.
+ */
+export function standable(a: Area, feet: Feet): Uint8Array {
+  const w = areaW(a) + 1, h = areaH(a) + 1, free = new Uint8Array(w * h);
+  const x0 = Math.ceil(feet.halfW), x1 = Math.floor(areaW(a) - feet.halfW), y1 = Math.floor(areaH(a) - feet.halfD);
+  for (let y = HEAD_ROOM; y <= y1; y++) for (let cx = 0; cx <= a.cols; cx++) {
+    const ground = cornerAt(a, cx, Math.round(y / TILE));
+    // the pixels nearest this corner point, as terrainAtPx rounds
+    if (ground !== 'water' && ground !== 'rock') free.fill(1, y * w + Math.max(x0, (cx - 0.5) * TILE), y * w + Math.max(x0, Math.min(x1 + 1, (cx + 0.5) * TILE)));
+  }
+  for (const p of a.props) {
+    const s = p.solid;
+    if (!s) continue;
+    const r = s.halfW + feet.halfW, from = Math.max(0, Math.floor(p.x - r) + 1), to = Math.min(w, Math.ceil(p.x + r));
+    const bottom = Math.min(h, Math.ceil(p.y + s.down + feet.halfD));
+    for (let y = Math.max(0, Math.floor(p.y - s.up - feet.halfD) + 1); y < bottom; y++) if (to > from) free.fill(0, y * w + from, y * w + to);
+  }
+  return free;
+}
+
+/**
  * Move an actor by (dx, dy), one axis at a time, so it slides along walls instead of sticking to them.
  * Returns true if it moved at all.
  */

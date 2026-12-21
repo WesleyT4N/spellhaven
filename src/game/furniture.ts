@@ -11,7 +11,7 @@
 // (decided by Wes: a fine grid that matches the room). The reasons a spot is refused are Claude's picks.
 import { vecOf, type Feet } from './actors';
 import { BENCH_USE } from './alchemy';
-import { areaH, areaW, canStand, exitAt, FACES, faces, type Area, type Face, type Prop } from './area';
+import { areaH, areaW, canStand, exitAt, FACES, faces, standable, type Area, type Face, type Prop } from './area';
 import { areaOf } from './areas';
 import { ARRANGE_USE, ROOM } from './areas/tower';
 import type { GameEvent, RefuseReason } from './events';
@@ -100,9 +100,9 @@ const overlap = (a: Prop, ga: Box, b: Prop, gb: Box): boolean =>
 function wayOpen(area: Area, from: { x: number; y: number }, feet: Feet): boolean {
   const W = areaW(area) + 1, H = areaH(area) + 1;
   // 1 where feet can be centred, 2 once he is known to get there
-  const free = new Uint8Array(W * H);
+  const free = standable(area, feet);
   let open = 0;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (canStand(area, x, y, feet)) { free[y * W + x] = 1; open++; }
+  for (const f of free) open += f;
   // he stands between pixels: start from a corner of his pixel that is free
   const fx = Math.floor(from.x), fy = Math.floor(from.y);
   const start = ([[fx, fy], [fx + 1, fy], [fx, fy + 1], [fx + 1, fy + 1]] as const).find(([x, y]) => x >= 0 && y >= 0 && x < W && y < H && free[y * W + x]);
