@@ -2,7 +2,7 @@
 // person at the console can drive the real game step by step and read its state. The player build has none of
 // this. Driving the game through the hook goes through the play scene, so effects and overlays behave as in play.
 import { setLooks } from './looks';
-import { roam } from './roamPanel';
+import { roam, setStyle } from './roamPanel';
 import { placeCamera } from '../scenes/roam';
 import { audioState, clearAudioLog } from '../engine/audio';
 import { view } from '../engine/gfx';
@@ -76,6 +76,8 @@ function makeHook() {
     looks: (names: string): Promise<void> => setLooks(names),
     /** Draw the game in full 3D (true) or as it is today (false). */
     roam: (on: boolean): Promise<boolean> => roam(on),
+    /** Dress the full 3D characters in a style (`story`, `lean`, `pegs`, `beasts`), or with null in the first set. */
+    style: (name: string | null): Promise<void> => setStyle(name),
     /** Stand the full 3D camera: how far it is turned and tipped (degrees), its distance (map pixels) and how wide it sees. */
     camera(yaw: number, pitch: number, dist: number, fov = 14): void { placeCamera(yaw * Math.PI / 180, pitch * Math.PI / 180, dist, fov); },
     /** Start a fresh game with a seed, with the clock stopped. */

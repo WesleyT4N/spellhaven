@@ -22,11 +22,11 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 function hold(p: Pose, rx: number, rz: number, fore: number, tilt = 0, side = 0): void {
   p.armB = { rx, rz }; p.foreB = { rx: fore }; p.tool = { rx: tilt - rx - fore, rz: side - rz };
 }
-/** Legs and body of a walk; `far` is how long the stride is (1 is his usual). */
+/** Legs and body of a walk (a `peg` has no legs, so it hops and rocks); `far` is how long the stride is (1 is his usual). */
 function stride(k: number, far = 1): Pose {
   const s = sin(k);
   return {
-    hips: { y: Math.abs(cos(k)) * 1.3 * far, rz: s * 2 }, legA: { rx: s * 34 * far, y: Math.max(0, cos(k)) * 1.8 * far }, legB: { rx: -s * 34 * far, y: Math.max(0, -cos(k)) * 1.8 * far },
+    peg: { y: Math.abs(s) * 3.4 * far, rz: s * 9 * far }, hips: { y: Math.abs(cos(k)) * 1.3 * far, rz: s * 2 }, legA: { rx: s * 34 * far, y: Math.max(0, cos(k)) * 1.8 * far }, legB: { rx: -s * 34 * far, y: Math.max(0, -cos(k)) * 1.8 * far },
     skirt: { rx: 0, rz: s * 4 * far, ry: s * 6 * far }, torso: { rx: 4 * far, ry: -s * 6 * far }, head: { rx: -2, ry: s * 4 * far, rz: -s * 2 }, armA: { rx: -s * 30 * far, rz: -6 }, foreA: { rx: -14 * far },
     tip: { rx: -8 - Math.abs(cos(k - 0.1)) * 10, rz: sin(k - 0.15) * 8 }, tail: { rx: 14 + Math.abs(cos(k - 0.12)) * 12, rz: sin(k - 0.15) * 14 },
   };

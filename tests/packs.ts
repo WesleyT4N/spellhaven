@@ -13,7 +13,7 @@ import { must } from '../src/must';
 const root = join(import.meta.dirname, '..');
 const under = (dir: string, end: string): string[] => readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith(end)).map(f => f.replace(/\\/g, '/')).sort();
 const json = (path: string): Record<string, unknown> => { const v: unknown = JSON.parse(readFileSync(join(root, path), 'utf8')); assert.ok(isRecord(v), `${path} is an object`); return v; };
-const FOLDERS = ['packs/smooth/figures', 'packs/blocks/figures', 'packs/world/figures'];
+const FOLDERS = ['packs/smooth/figures', 'packs/blocks/figures', 'packs/world/figures', 'packs/story/figures', 'packs/lean/figures', 'packs/pegs/figures', 'packs/beasts/figures'];
 const files = FOLDERS.flatMap(dir => under(dir, '.glb').map(f => ({ path: `${dir}/${f}`, name: f.slice(0, -4), bytes: new Uint8Array(readFileSync(join(root, dir, f))) })));
 const figures: Array<{ path: string; name: string; bytes: Uint8Array; f: Figure }> = files.map(x => ({ ...x, f: readFigure(x.bytes) }));
 const people = ['maren', 'tobin', 'isolde', 'wick', 'fen'], monsters = readdirSync(join(root, 'assets/monsters'), { withFileTypes: true }).filter(d => d.isDirectory() && existsSync(join(root, 'assets/monsters', d.name, `${d.name}.json`))).map(d => d.name);
