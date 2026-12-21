@@ -1,0 +1,196 @@
+# Folders
+
+What every file is for, one row a file. A PR that adds, moves or deletes one changes its row.
+
+| Path | What lives there |
+| --- | --- |
+| `src/main.ts` | Boot, window fitting, the fixed-step loop |
+| `src/assetUrls.ts` | Hands every file under `assets/` to the asset registry (browser only) |
+| `src/flags.ts` | Build flags (`DEV_TOOLS`) |
+| `src/must.ts` | `must(value, what)`: says a value the type checker cannot see is there, and throws naming `what` if it is not. The lint bans `!`, so this is how the code makes that claim. See [Strict types and the lint](testing.md#strict-types-and-the-lint) |
+| `src/guards.ts` | Type guards for values that come in from outside the code (JSON, storage, the page): `isRecord`, `isList`, `isStrings`, `oneOf` (one of a `const` list), `keysOf` (an object's keys, typed as its keys) and `elementById` (a page element of a given kind). The lint bans `as`, so this is how the code proves a value's type |
+| `src/game/world.ts` | The `World` type, `newWorld()` (a plain world) and `newGame()` (the one New game starts, with the story on), `stepWorld()` with the step order, interacting, and exits and the crossing that takes the mage through one (`stepExits`, `stepCrossing`, `CROSS_STEPS`) |
+| `src/game/here.ts` | The readers every system uses to look at the World: the area the mage is in as it stands now (`areaHere`, and `areaIn` for any area, with the tower room's moved furniture laid over it and the beach's tide on its sand; `spellArea`, the same as spells see it, without the props that have burned away), an area's state (`stateIn`, `stateHere`), the actors in his area (`actorsHere`, `findActor`) |
+| `src/game/reach.ts` | What the interact key reaches: `reachTarget` and `reachOf`, `REACH`, `REACH_RADIUS` and `REACH_AROUND` (see [Villagers and talk](villagers.md)); and `nearUse`, whether the mage stands by a prop with a given `use`, which the store, the bench and the order book check |
+| `src/game/events.ts`, `intent.ts`, `clock.ts`, `rng.ts` | The event list, the `Intent`, the step rate and `gameMinutes` (game minutes since the first midnight), seeded random numbers |
+| `src/game/calendar.ts` | The calendar, plain arithmetic with no imports: the hours of a day (`DAY_START`, `EVENING_START` and so on), the week (`dayOfWeek`, `weekOf`), which days bring a defense night (`isDefenseDay`, `daysToDefense`, `nightNumber`, `closesWeek`), the time of day (`phaseOf`) and how a time is written (`clockText`) |
+| `src/game/time.ts`, `save.ts` | The clock, going to bed and the change of day; a World to save text and back |
+| `src/game/actors.ts`, `mage.ts` | The shared actor shape with HP; the mage |
+| `src/game/ground.ts` | Which tile pictures each tile of an area is drawn with (layers, plain-tile variety), the small details scattered on the ground, and which frame of the waves a shore tile shows |
+| `src/game/area.ts`, `areas/` | The `Area` type, ground, the tools that lay roads and patches, collision and exits, and a prop's facings (`faces`, `faced`); `areas/town.ts`, `areas/hill.ts`, `areas/forest.ts`, `areas/beach.ts`, `areas/mountain.ts` (the mountainside north of town, with the mine's mouth and its lift) and `areas/tower.ts` (the square room inside the mage's tower, with its fireplace, windows and furniture, each piece of furniture with its four facings, all sized from `assets/props/facings.json`) are the maps as data and `areas/index.ts` lists every area; `areas/mine.ts` lays out a floor of the mine from a seed (`mineFloor`) and gives the floor as it stands (`mineHere`), from the room pieces in `areas/mineRooms.ts` |
+| `src/game/runes.ts`, `spells.ts`, `effects.ts`, `fx.ts` | Rune presses, the combination, fizzles, the grimoire and unlocks; what a cast does; the one effect pipeline; effect-sheet frame maths |
+| `src/game/useHint.ts` | What the interact key would do from where the mage stands (talk, pick, read, sleep, shop, brew, take, sow, harvest, lift a piece of furniture, or set down the one in the air), for the touch screen's big button to name |
+| `src/game/progress.ts`, `bag.ts`, `gather.ts`, `hotbar.ts` | Gold, XP, unlocks and `grant()`, the level XP makes (`levelOf`, `levelFill`) and the skill points it gives (`skillPoints`); item stacks, what was gathered this trip, and the hotbar's slots; picking gathering spots (`ripe`, `ripeOn`, `stepGather`); the hotbar's rules (which item is in hand and what the action key does with it) |
+| `src/game/skills.ts` | The skill tree: learning a skill with a point (`learn`, `learnBlock`), and what learned skills change, read by each system through `skillTimes`, `skillMore`, `skillSlots`, `manaCost` and `castTime`; see [Levels and the skill tree](skills.md) |
+| `src/game/drops.ts` | Drops: what is taken from the world is spilled as pieces that arc out, bounce and settle on the ground, then fly to the mage once he is near and go into the bag (`spill`, `stepDrops`, `dropsIn`, `canPull`, `restSpot`); see [Drops](drops.md) |
+| `src/game/flights.ts` | `dropFlights`: the shots and globs in the air are dropped whenever the mage is taken somewhere else (an exit, the morning, the night's call to the square, the script's `area`) |
+| `src/game/monsters.ts`, `hitFeel.ts` | Monster behaviour: the state machine, globs and boulders, fliers (`flying`), menders, a boss's moves and calls; hit tiers, the hit pause, slow motion and the mage's knockout |
+| `src/game/villagers.ts` | Villagers: their routes through the day, friendship, injury and death, and whether the story is leading one (`leading`) |
+| `src/game/talk.ts` | What villagers say: the line a villager says when the interact key reaches them (`stepTalk`), and their remark when a spell leaves them Wet or Muddy (`stepRemarks`). Apart from `villagers.ts` because a line can come from the story or a request, and both read the villagers |
+| `src/game/requests.ts` | Requests: which are open, taking one, counting what was asked for, paying out, and what a villager says about theirs |
+| `src/game/tower.ts`, `store.ts`, `alchemy.ts`, `consume.ts`, `upgrades.ts` | `tower.ts` holds `world.tower` and `stepTower`, which carries out what a menu asked for; the store's trades; the bench's repair and brewing; asking to eat or drink, and the quick slots; ordering tower upgrades from Isolde and building them overnight |
+| `src/game/furniture.ts` | Moving the tower room's furniture with the floating spell: the layout laid over the room (read through `areaIn` in `here.ts`), the piece in the air (`floating`, `stepFurniture`, `carryIntent`, `letGo`), the room's grid and where a piece may stand (`settle`, `placeRefusal`), the `move` and `tidy` acts, and `roomFault` for a loaded save. See [Moving the furniture](furniture.md) |
+| `src/game/garden.ts` | The herb garden: where a plot can be made (`canPlot`), earth and water spells on the ground, sowing, the morning's growth and harvesting (`stepGarden`) |
+| `src/game/tide.ts`, `areas/sea.ts` | The beach's tide. `areas/sea.ts` holds the ground side, among the maps so `here.ts` may use it: each sand corner's height above the sea (`seaHeights`, shaped by `carve` and `hollow`), the sea's level by the clock (`tideLevel`), the corners it covers (`covered`, kept dry by Earth pillars, `damsOf`), how many sand heights lie under a level (`tideMark`) and the area with them turned to water (`tideArea`). `tide.ts` steps it (`stepTide`): Earth walls set as sandbanks, banks that come down, walkers and drops moved up out of the sea; and `underTide` and `tideTurns` for Isolde's nets job. See [The tide](tide.md) |
+| `src/game/states.ts` | Lasting states a spell leaves on the mage, a monster, a villager or a prop that catches fire (Wet, Burning, Muddy, Baked), the reactions when another element lands on one (`landElement`, `landPropElement`), mud underfoot making a monster Muddy (`mire`, for a frost ward's moat), and their wearing off and Burning's ticks (`stepStates`). See [Lasting states and reactions](states.md) |
+| `src/game/lessons.ts` | Learning shapes in the world: the forest's rune stone, its brambles burned off by fire and then read for the Wall shape (`stepLessons`, `stoneReady`, `STONE`). Old Fen's Ring lesson is in `story.ts` (`storyTalk`) |
+| `src/game/mine.ts` | The mine: `world.mine` (the floor he is on and its seed, the deepest floor and lift stop reached, whether the floor is cleared), coming onto a floor (`enterFloor`, `nextFloor`, `wayIn`), earth spells chipping and breaking rocks, and a floor being cleared (`stepMine`). See [The mine](mine.md) |
+| `src/game/timber.ts` | Wood cutting: which areas' trees can be cut (`TIMBER_AREAS`), the cuts a wind spell makes in a tree, felling it for wood, and the stump growing back (`stepTimber`, `felled`, `cutsIn`, `standsOn`, `cuttable`) |
+| `src/game/defense.ts` | The defense night: making, placing and taking back defenses, the way monsters walk to the inn, the evening the villagers shelter, the raid's waves and its boss, and how the night is won and lost. This file is the step, which the scenes and dev tools import from (inside the rules only `world.ts` does; other systems import the part they read); the parts are in `src/game/defense/` |
+| `src/game/defense/` | `state.ts` (the night's numbers, what is saved, and readers such as `nightAhead`, `bossActor` and `clockHeld`), `placing.ts` (making, placing and taking back a defense, a barrier rising), `field.ts` (the flow field to the inn and `marchOn`), `moat.ts` (earth on a frost ward's ground making a mud moat, `stepMoats`), `night.ts` (the bell, the waves, winning, losing and the morning after) |
+| `src/game/script.ts` | Reads the script (`script/script.json`): `lines`, `line` and `maybe` hand out an entry's lines, `scriptIds` lists the entries, `fill` and `withTown` put words into a line's braces |
+| `src/game/story.ts` | The story: the guided arrival on day 1, the beat each later day of the first week points at, the town's name, villagers leading the way, and what the screen marks |
+| `src/game/data/` | Content tables: `runes`, `skills`, `spells`, `items`, `plants`, `crops`, `trees`, `mine` (the rocks and the depth bands), `monsters`, `villagers`, `requests`, `recipes`, `repairs`, `upgrades`, `wards`, `waves`, `story` |
+| `src/scenes/scene.ts` | The `Scene` interface, and `toTitle`, the way back to the title screen, which `title.ts` hands it at load so the play scene need not import the screen that opens it |
+| `src/scenes/title.ts` | The title screen |
+| `src/scenes/play.ts` | The play scene and camera |
+| `src/scenes/groundView.ts` | The picture kept of the area's ground, and which part of it the camera sees |
+| `src/scenes/characterView.ts` | The mage's clips, drawn around his feet at the `scale` in `mage.json`, the villagers, and the one frame and health bar of anything without a sheet |
+| `src/scenes/hud.ts` | The HUD over the world: bars, hotbar, runes and buttons |
+| `src/scenes/day.ts` | The sky's colour for the hour, which lights the HD stage, and the clock |
+| `src/scenes/controls.ts` | Keys and touch to `Intent` |
+| `src/scenes/settings.ts` | The player's keys and volumes, kept in storage |
+| `src/scenes/touch.ts` | Where the touch buttons sit and which one a finger is on |
+| `src/scenes/layout.ts` | Where the HUD's bars sit and what a tap or click landed on |
+| `src/scenes/shadows.ts` | The sun the HD stage throws its shadows by: its lean, reach and strength for the hour, and which areas are indoors |
+| `src/scenes/worldFx.ts` | Events to effects: the fizzle's puff, a mend, eating and drinking, the rune stone's brambles burning, a mine rock chipped or broken and a hole opening, as toon bursts; `drawFx` draws the effect sheets that are left |
+| `src/scenes/particleFx.ts` | `ParticleFx`, every toon effect: starts each spell's particles from the events and the shots in flight, plays a world effect once (`burst`) or keeps a steady one going while the scene asks for it (`hold`), and draws them all on the HD stage |
+| `src/scenes/particles.ts` | `Particles`, the particle sim every toon effect shares: emitters, anchors that ride the mage or a shot, colour ramps, how each particle looks at its age, held plays |
+| `src/scenes/spellRecipes.ts` | Every named spell's effect as emitters, and `CAST`, the rune circle and staff glow of any cast |
+| `src/scenes/spellBuilder.ts` | `recipeFor`, the effect of any spell: a named spell's own recipe, or one built from its parts for a spell cast in another shape |
+| `src/scenes/worldRecipes.ts` | The world's toon effects as emitters: `BURSTS`, played once, and `STEADY`, held |
+| `src/scenes/propFx.ts` | Which props burn, smoke or drip, by the sprite they show, and where on each |
+| `src/scenes/defenseView.ts` | The defenses, their effects, `BarrierView`, the barriers' domes, and the night's panel with the gates the wave comes by and the boss's bar |
+| `src/scenes/notes.ts` | Pickup notes over the mage as what he caught goes into the bag |
+| `src/scenes/remarks.ts` | A villager's remark over their head when a spell soaks or muddies them, typed out in their babble voice |
+| `src/scenes/monsterView.ts` | Monsters, a boss's clip for each move, warning rings, globs and boulders, the pip of the element a monster is weak to, the aim lock's ring |
+| `src/scenes/devBoxes.ts` | The dev view of hitboxes, spell areas and reaches |
+| `src/scenes/hitFeelView.ts` | Screen kick, flashes, recoil, sparks, damage numbers with the weak and resisted marks, the chips so far on a mine rock, and the bursts of the raiders' and bosses' moves |
+| `src/scenes/towerView.ts` | The bench's sprite, turned or not, `brewFx`, which holds the bubbles or glint over its cauldron, and the tower room's windows' sky for the hour |
+| `src/scenes/furnitureView.ts` | The floating spell: the room's grid on the floor and the square a floating piece would take, how high the piece hangs, and its key hints |
+| `src/scenes/gardenView.ts` | The garden's soil, with Tobin's plots, and its crops |
+| `src/scenes/timberView.ts` | A tree being cut: its cut stills, its shake, its fall and its stump, and `pose`, the same for a tree's model on the HD stage |
+| `src/scenes/dropView.ts` | The pieces of a drop on the HD stage: each one its item's icon at twice its size as a small card, hovering while it rests |
+| `src/scenes/iris.ts` | The circle that closes on the mage as he walks out of an area and opens on him in the next: `irisRadius`, `irisFull`, `drawIris`, `IRIS_OPEN_STEPS` |
+| `src/scenes/hdView.ts` | `HdView`, the go-between that puts the world on the HD stage: the atlases, the three effect sheets, models, lights and the look for the hour; `hdFor`, `nightOf` |
+| `src/scenes/hdSheets.ts` | What keeps the effect sheets from being sent more than they must: `Patches`, the few rectangles of a sheet drawn on, and `Print`, a fingerprint of how it was drawn |
+| `src/scenes/hdModels.ts` | The HD stage's models as the game reads them from their files: `modelFor`, which picks a prop's shape by its id, `modelOf` and `hingeOf` |
+| `src/scenes/shapes.ts` | The shape each prop sprite takes on the HD stage, read from `assets/props/shapes.json` |
+| `src/scenes/sound.ts` | Events to sounds and music |
+| `src/scenes/toasts.ts` | Events to lines of text at the top of the screen, moved down under a boss's bar |
+| `src/scenes/requestView.ts` | Props a request has changed, the fallen tree, the marks over villagers and the board |
+| `src/scenes/questView.ts` | The quest tracker under the clock: `currentQuest`, the one quest it follows, and `QuestTracker`, the moment a quest just done stays on show |
+| `src/scenes/requestText.ts` | A request's reward in words, and `talkTag`, the line over the talk box while a villager talks about a request |
+| `src/scenes/saving.ts` | The save slot |
+| `src/scenes/devSeam.ts` | Where the dev build's Jump to and Cheats menus plug into the title screen and the pause menu, the Cheats menu's auto dash switch, which `controls.ts` reads, the dev overlay's text, and `beforeStep`, told each step's intent for the recorder; empty in the player build |
+| `src/scenes/menus.ts` | Which key opens and shuts which menu |
+| `src/scenes/menu.ts` | What menus share: the wash, a column of buttons, list moves, closing on a tap outside, the close hint |
+| `src/scenes/menuFeel.ts` | How a menu's highlight pops and dips |
+| `src/scenes/ui.ts` | Parchment drawing helpers, `uiFont`, the UI's font for a size, and the bigger touch text: `textScale`, `lineH`, `fitWrap`, `fitSize` |
+| `src/scenes/storyView.ts` | The story's markers and the arrow at the screen's edge, and `objectiveText`, a goal and its how-to line in their keyboard or touch form |
+| `src/scenes/overlays/overlay.ts` | The stack |
+| `src/scenes/overlays/pause.ts` | The pause menu |
+| `src/scenes/overlays/options.ts` | The options menu: volumes, the HD-2D switch and keys |
+| `src/scenes/overlays/bag.ts` | The bag screen |
+| `src/scenes/overlays/grimoire.ts` | A book of two pages: the spells found so far, and the skill tree |
+| `src/scenes/overlays/talk.ts` | The talk box |
+| `src/scenes/overlays/requests.ts` | The request board and the quest log |
+| `src/scenes/overlays/store.ts` | The store's buy and sell screen |
+| `src/scenes/overlays/bench.ts` | The alchemy bench's screen |
+| `src/scenes/overlays/orders.ts` | Isolde's order book, for the tower upgrades |
+| `src/scenes/overlays/sleep.ts` | The question at the bed: sleep, or rest until 6 PM on a defense day |
+| `src/scenes/overlays/daySummary.ts` | The page between two days |
+| `src/scenes/overlays/craft.ts` | The Craft tab of the bag screen |
+| `src/scenes/overlays/wrap.ts` | Word wrap for the menus |
+| `src/scenes/overlays/card.ts` | A page of story over black |
+| `src/scenes/overlays/nameTown.ts` | The naming screen |
+| `src/scenes/overlays/weekSummary.ts` | The page at the end of a week |
+| `src/scenes/overlays/cutscene.ts` | A look away from the mage at another spot of the area, with lines under it: the signs of a defense night |
+| `src/engine/assets.ts` | The registry, the inked copies of sprites, the model files, read at boot: `loadModels`, `assetModel`, and `assetBytes`, a file's bytes, a data URL decoded without a fetch |
+| `src/engine/modelFile.ts` | The layout of a model file, a glTF binary: `writeModel` and `readModel`, pure |
+| `src/engine/ink.ts` | The outline itself, on plain pixels, pure, and `stripOutline`, which takes a drawn outline off |
+| `src/engine/gfx.ts` | Screen size, sprite, sheet-cell and 9-slice drawing |
+| `src/engine/diorama.ts` | `Diorama`, the HD stage's renderer, built on Three.js, see [The HD stage](hd-stage.md) |
+| `src/engine/toonFx.ts` | `ToonFx`, the toon effects' particles as small inked 3D shapes on the stage, see [Spell effects](spells.md#spell-effects) |
+| `src/engine/input.ts` | Keys, the touch stick, taps |
+| `src/engine/audio.ts` | Sound, music and ambience playback |
+| `src/engine/storage.ts` | Text kept between visits |
+| `src/dev/` | Tools for checking the game |
+| `src/dev/script.ts` | The script language |
+| `src/dev/ascii.ts` | The world as text |
+| `src/dev/hook.ts` | `window.spellhaven` in the dev build |
+| `src/dev/scriptCatalogue.ts` | What every entry of the game's script is, `checkScript`, and `storySpeaker`, who says each story speech |
+| `src/dev/scriptSync.ts` | Carrying the script to the script editor page and back, pure |
+| `src/dev/scriptPreview.ts` | The script editor page's pictures of the game, built into the page only |
+| `src/dev/bot.ts` | The week bot: a player made only of intents |
+| `src/dev/week.ts` | `playWeek`, the first week as the bot plays it, with the tower upgrades it orders, and its report |
+| `src/dev/jumps.ts` | The Jump to menu's starting points, made by playing the week with the bot |
+| `src/dev/snapshots.ts` | The snapshots a preview page can open in: `RECIPES`, each a jump point and a dev script run on it |
+| `src/dev/moments.ts` | Moments: the game being played kept under a name, the list a page keeps, and the code a moment travels as, pure |
+| `src/dev/momentBox.ts` | The page's text box a code is copied from and pasted into |
+| `src/dev/codes.ts` | A text packed as one line to copy, gzip in base64 |
+| `src/dev/recording.ts` | Recordings of play: `Recorder`, `Flight`, `Film`, `replay`, pure |
+| `src/dev/replays.ts` | Keeps each game's last minutes, and opens and copies them |
+| `src/dev/replayScene.ts` | The scene a recording is watched in |
+| `src/dev/build.ts` | The commit the build was made from |
+| `src/dev/debugText.ts` | The dev overlay's text |
+| `src/dev/devMenus.ts` | The dev build's Jump to and Cheats menus, and `openingWorld`, the snapshot a page opens in |
+| `src/dev/lab/` | The asset lab, dev build only |
+| `src/dev/lab/catalogue.ts` | What it lists and how tweaks are written back, pure |
+| `src/dev/lab/lab.ts` | The lab scene's settings, its two side panels and the test ground |
+| `src/dev/lab/stage.ts` | What it draws between the panels: a sprite or a folder, a clip, an effect, a model file |
+| `src/dev/lab/playground.ts` | The test ground's setup, pure |
+| `src/dev/lab/dom.ts` | Panel elements |
+| `src/dev/lab/index.ts` | Opening, closing, `window.spellhavenLab` |
+| `script/` | `script.json`, every line of text the player reads, one entry per id; `editor/index.html`, the script editor page; `editor/backdrop-town.png` and `backdrop-tower.png`, the still pictures its previews stand on (editor resources, not game assets). See [The script](script.md) |
+| `assets/` | Art, UI kit, fonts, sounds and music as real files, and the HD stage's models as glTF files in `assets/models/`. Nothing is written into the code. Detail in [ASSETS.md](../ASSETS.md) |
+| `art-src/` | Source art that is processed into `assets/` and not shipped (the tileset previews, and `requests/`, the PixelLab images the cabbages, cat, fallen tree and Isolde's nets are built from, and `tower/`, the tower room's tiles, the PixelLab fireplace, fire and rug, the four views of the furniture in `tower/facing/` (the armchair, plant, tea table, bed, bookshelf and bench facing south, east, north and west, PixelLab objects drawn from a high three-quarter camera), and the eating clip's rows, and `defenses/`, the frost crystal, and `beach/`, the PixelLab images of the beach's props and gathering spots and of the Shell Crab and its animations, and `garden/`, the young redcaps and Tobin's turnips, and `trees/`, the PixelLab shake and fall animations of the oak and the pine, and `buildings/`, the PixelLab map objects the buildings, the stall, the request board, the well, the barrel, the hay bale, the lamp post, the signpost, Wick's lantern, the hearth and the forge are cut from, and `signs/`, the PixelLab map object of the building signs' post and blank board, and `upgrades/`, the PixelLab images of the tower upgrades and the order book, and `marks/`, the PixelLab stills of the two "!" marks (a monster noticing, a villager's request), and `fonts/`, the Pixelify Sans variable font and its licence, which `scripts/uiart.py` cuts into the UI's two fonts, and `models/`, the source of the HD stage's models: `models.ts`, the code that shapes each model and fits it to its sprite, which `scripts/models.ts` runs to write `assets/models/`) |
+| `scripts/artifact.mjs` | Packs a build as an artifact page |
+| `scripts/squeezePng.ts` | The build's lossless PNG squeeze, a Vite plugin |
+| `scripts/serve.ts` | Serves a built page's folder over http on this machine, for `drive`, `perf` and the browser tests |
+| `scripts/tiles.py` | Builds the terrain atlases, their cut-out copies, the plain-tile strips, the shore sheet and its waves, the mine's rock-wall sheet, the paving stones and the ground details |
+| `scripts/title.py` | Trims the title logo from `art-src/title/`, closes its outline, and builds its shine and the sparkle sheets |
+| `scripts/hitfx.py` | Draws the warning rings, the boss's among them, and the glob's shadow |
+| `scripts/babble.py` | Builds the villagers' babble syllables from sine waves |
+| `scripts/whoosh.py` | Builds the dodge's and a Spray's whooshes from shaped noise |
+| `scripts/irissfx.py` | Builds `iris-close`, the falling whoop of the circle closing on the mage as he walks out of an area, from a sliding sine, its octave and a breath of noise |
+| `scripts/clink.py` | Builds the knock of a hit on the Shell Crab's shell from a click of noise and four ringing partials |
+| `scripts/attacksfx.py` | Builds the forest monsters' attack sounds |
+| `scripts/mineart.py` | `npm run mineart`: cuts the mine's rocks and their cracked looks, the hole, the ladder, the lift and the mine's mouth, the Rubble Mite's and the Drip Slime's strips, and the Stone and Crystal icons, from the PixelLab images in `art-src/mine/` |
+| `scripts/raidart.py` | `npm run raidart`: cuts the Dusk Moth's, the Bark Ram's, the Balm Toad's, the Briar Mother's and the Slag Golem's strips and stills from the PixelLab pictures in `art-src/raid/`, and draws the weak and resisted marks, the gate arrows, the boss's skull and the element pips into the UI kit |
+| `scripts/lockart.py` | Draws the aim lock's ring, touch button and key hint |
+| `scripts/touchart.py` | Draws the green use face of the big touch button, the clear-runes touch button and its key hint |
+| `scripts/signs.py` | Draws the building signs from `art-src/signs/blank.png` |
+| `scripts/buildings.py` | Cuts the buildings, the stall, the request board, the well, the barrel, the hay bale, the lamp post, the signpost, Wick's lantern, the hearth and the forge from the PixelLab map objects in `art-src/buildings/`: clears the paving slab each building stands on, trims, mends the smithy, fills the stall's inside, paints the flame out of the lit hearth and makes its cold look, empties the forge's firebox for its hot look and makes its banked look by recolouring the coals (the fires themselves are toon effects), makes the lantern's dark and lit looks by recolouring its candle and glass, and prints each sprite's size and wall centre and half width for the area files |
+| `scripts/requestart.py` | Builds the looks of the cabbages and copies the cat, the fallen tree and Isolde's nets (dry and tangled) from `art-src/requests/`, and draws five item icons and the requests menu button |
+| `scripts/tower.py` | Builds the square tower room's picture, its window at four times of day, the fireplace and the rug from `art-src/tower/`, each piece of furniture facing south, east, north and west, cut from `art-src/tower/facing/`, the rug and doormat turned, and `assets/props/facings.json` with their sizes, the unmended bench from the mended one in each of its four views, the mage's eating clip |
+| `scripts/icons.py` | Draws the store's item icons into the UI kit |
+| `scripts/audio.py` | Builds `assets/audio/` from generated source audio: sound effects, music loops and ambience loops |
+| `scripts/appicon.py` | Cuts the app icons and the Android splash pictures from the title logo |
+| `scripts/sim.ts` | Play the rules from a terminal |
+| `scripts/same.ts` | `npm run same`: plays the same games on this checkout and on another version, step for step |
+| `scripts/replay.ts` | `npm run replay`: plays a recording's code from a terminal |
+| `scripts/drive.ts` | Drive the built game in a headless browser |
+| `scripts/perf.ts` | Measure frame time, canvas calls, allocations and load time of the built game in a headless browser |
+| `scripts/models.ts` | Writes the HD stage's models from `art-src/models/` into glTF files in `assets/models/`, and reads them back in Node for tests |
+| `scripts/gltf-validator.d.ts` | Types for the glTF validator the model test runs |
+| `scripts/labSave.ts` | The dev server's endpoint that writes a tweaked JSON asset to disk |
+| `scripts/menubuttons.py` | Builds the small menu buttons of the keyboard HUD |
+| `scripts/carry.py` | Cuts the mage's carry and levitate sprites from the PixelLab sources |
+| `scripts/defenseart.py` | Builds the defenses' sprites and their icons from `art-src/defenses/` |
+| `scripts/upgradeart.py` | Builds the tower upgrades' sprites and the order book from `art-src/upgrades/`, leaving out the stew pot's fire and the smoke over its chimney, which are toon effects |
+| `scripts/storyart.py` | Draws the story's marker and edge arrow |
+| `scripts/markart.py` | Builds the two "!" marks, the monster's notice sheet and the request note, from the PixelLab stills in `art-src/marks/` |
+| `scripts/uiart.py` | Draws the UI kit's frames, the wooden windows, insets, buttons and item slots, writes their entries in `kit.json`, and cuts the two Pixelify Sans fonts from `art-src/fonts/` |
+| `scripts/beachart.py` | Trims the beach's props and gathering spots from `art-src/beach/`, makes their picked looks, draws the seashell's icon, cuts the Shell Crab's strips and draws the stars that circle it while it is open |
+| `scripts/gardenart.py` | Draws the soil sheets of the garden plots and of Tobin's (a cell for each way a plot's neighbours join it) and the seed icons, and copies each seed's sown mound, the young redcaps and Tobin's turnips from `art-src/garden/` |
+| `scripts/treeart.py` | Builds each tree's cut, shake and fall sheets and its stump in `assets/props/trees/` from `art-src/trees/`, and draws the Wood icon |
+| `scripts/scriptsync.ts` | Checks and lists the script, and carries it to the script editor page and back |
+| `scripts/editorshots.ts` | Takes the script editor's backdrops from the dev build |
+| `scripts/week.ts` | Plays the first week with the bot and prints its report |
+| `electron/` | `main.cjs`, the Windows app's shell: one Electron window around the native build (`dist-native/`). See [Releases and the apps](releases.md) |
+| `android/`, `capacitor.config.json` | The Android app: a Capacitor project that wraps the native build, with its launcher icons and splash pictures. See [Releases and the apps](releases.md) |
+| `build/` | `icon.png`, the Windows app's icon, made by `scripts/appicon.py` (electron-builder's resources folder; not the output of any build) |
+| `tests/` | Node tests for `src/game/` (the story and the script among them) and for the sound choices in `src/scenes/sound.ts`, the menu highlight's motion, the asset lab's catalogue, the touch buttons' layout, the ground shadows' light, the part of the ground picture a camera copies, the ink outline, the shape every prop sprite takes on the HD stage, the model files, the circle that closes on the mage between areas, the tower upgrades and their order screen, the quest tracker and the quest log, property tests, the import rules between folders, the whole first week played by the bot, the Jump to menu's points and the cheats, the snapshots and moments, and three browser tests (the dev build, the asset lab and the script editor page), run with tsx; `run.ts` is the runner `npm test` starts; `helpers/` holds code the tests share (`json.ts`, the typed JSON readers, `depth.ts`, how many random games the tests play, and `window.d.ts`, the dev hooks' types on `window`), which `run.ts` does not run |
+
+Import rules: `src/game/` imports only from `src/game/`, `src/must.ts`, JSON under `assets/` and the JSON under `script/`. `src/must.ts` and `src/guards.ts` import nothing. `src/engine/` never imports from `game/` or `scenes/`; `engine/ink.ts` imports nothing and runs in Node; `engine/diorama.ts` imports only `three` and `engine/toonFx.ts`, which imports only `three`, and `engine/modelFile.ts` only `src/must.ts` and `src/guards.ts`. `scenes/shapes.ts` and `scenes/hdModels.ts` load in Node too: there `scripts/models.ts` reads the model files from disk (`loadBakedModels`), so `tests/shapes.ts` can check every model. `art-src/models/models.ts` is not part of the game: only `scripts/models.ts` and the tests import it. Scenes may import from both. Inside `src/game/`, only `save.ts` imports `world.ts` for more than its types: the readers every system needs are in `here.ts` and `reach.ts`, so the systems `stepWorld` calls never import it back. The defense night's step, `defense.ts`, is imported in the rules by `world.ts` alone: a system that reads the night imports the part of `defense/` it needs (mostly `state.ts`), since `defense.ts` reaches the villagers, the monsters and the clock through `night.ts`. The bottom of the rules, `bag.ts` (the item stacks), `here.ts`, `clock.ts` and `calendar.ts`, import only the maps and tables, so any system can use them without closing a loop. No files under `src/` import each other in a loop, apart from `scenes/play.ts` and `scenes/title.ts`, which open each other. `tests/layers.ts` checks these rules from the import lines, and finds any loop by itself. `scenes/sound.ts` and `engine/audio.ts` load in Node, where nothing plays. `src/dev/script.ts`, `ascii.ts`, `scriptCatalogue.ts`, `scriptSync.ts`, `bot.ts`, `week.ts` and `jumps.ts` import only from `game/` (and each other), so they run in Node; `snapshots.ts` (which also uses `jumps.ts` and `script.ts`) and `moments.ts` import only from `game/`, `src/guards.ts`, `src/must.ts` and those dev files, and run in Node too. `momentBox.ts` imports nothing and touches only the page. `hook.ts` and `devMenus.ts` also import the engine and scenes. The title screen and the pause menu do not import the dev menus: they reach them only through `scenes/devSeam.ts`, which the dev build fills in at boot. `scriptPreview.ts` imports the engine, scenes and rules and runs only in the browser; nothing in the game imports it. `src/dev/lab/catalogue.ts` imports nothing and `playground.ts` only the rules, so they run in Node too; the rest of `src/dev/lab/` imports the engine and scenes.

@@ -30,7 +30,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run models` | Write the 3D models (glTF files in `assets/models/`) from their source in `art-src/models/`; run it after changing a model |
 | `npm run build:editor` | Type-check, then build `dist-editor/index.html`: the script editor page with its pictures of the game, in one file to publish |
 | `npm run typecheck` | Type-check the game, the tests, the scripts and the model sources, with the index check (`noUncheckedIndexedAccess`) on |
-| `npm run lint` | ESLint: no `any`, `as` or `!`, every switch case named, on the folders `eslint.config.js` lists (see "Strict types and the lint" in `docs/ARCHITECTURE.md`) |
+| `npm run lint` | ESLint: no `any`, `as` or `!`, every switch case named, on the folders `eslint.config.js` lists (see "Strict types and the lint" in `docs/architecture/testing.md`) |
 | `npm test` | The rules in Node: areas, mage, spells, runes, monsters and hit feel, the world, the day loop and saves, the forest, the beach and gathering, villagers, requests, the quest tracker and the quest log, the store and the alchemy bench, the garden, wood cutting, the defense night, the story, the script, the player's settings and the options menu, the content tables, the sound choices, the menu highlight's motion, the asset lab's catalogue, the ink outline, the model files, property tests, the whole first week played by a bot, and the dev build's Jump to points, cheats, snapshots and moments. `npm test -- <names>` runs only the named tests; `TEST_DEPTH=quick npm test` plays a fifth as many random games, as CI does on a pull request |
 | `npm run test:e2e` | The dev build, its asset lab and the script editor page in a headless browser (run `npm run build` and `npm run build:editor` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
@@ -70,12 +70,12 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 
 ## Releases
 
-Run Actions > Release > Run workflow with a version such as `0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). The workflow makes a GitHub Release of that version with three files: the Windows portable `.exe`, the Android APK and the one-file web page of the player build, and notes listing the pull requests merged since the last release. Nothing is signed for a store: on Windows, SmartScreen needs "More info > Run anyway", and Android asks to allow installs from the browser or file manager. The APK is signed with the play-test key kept in the repository's secrets, so a newer APK installs over an older one and keeps its saves. The `.exe` has not yet been run on Windows, nor the APK on a phone. Details in [Releases and the apps](docs/ARCHITECTURE.md#releases-and-the-apps).
+Run Actions > Release > Run workflow with a version such as `0.2.0`, or push a tag (`git tag v0.2.0 && git push origin v0.2.0`). The workflow makes a GitHub Release of that version with three files: the Windows portable `.exe`, the Android APK and the one-file web page of the player build, and notes listing the pull requests merged since the last release. Nothing is signed for a store: on Windows, SmartScreen needs "More info > Run anyway", and Android asks to allow installs from the browser or file manager. The APK is signed with the play-test key kept in the repository's secrets, so a newer APK installs over an older one and keeps its saves. The `.exe` has not yet been run on Windows, nor the APK on a phone. Details in [Releases and the apps](docs/architecture/releases.md).
 
 ## Stack
 
 The same as [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel): TypeScript and plain Canvas 2D with no engine, and [Three.js](https://threejs.org) for the 3D stage the world is shown on, built by Vite into one self-contained HTML file for the browser, wrapped by Electron for Windows and by Capacitor for Android.
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the systems fit together and where the code lives, with diagrams. Kept current: a change to the structure updates it in the same PR.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the systems fit together, with diagrams, and a page for each system and for what every file is. Kept current: a change to the structure updates them in the same PR.
 - [docs/SCRIPT.md](docs/SCRIPT.md): the game's words, for whoever writes them: where each line shows, how much room it has, how the script editor page shows a line in the game, and how an edit there reaches the game.
 - [docs/ASSETS.md](docs/ASSETS.md): what art and audio is in the repo, where it came from and what is still a placeholder.

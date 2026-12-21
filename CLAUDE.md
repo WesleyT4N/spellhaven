@@ -1,6 +1,6 @@
 # Spellhaven
 
-A cozy wizard life sim on the same stack as Spell VS Steel: TypeScript, plain Canvas 2D, Three.js for the 3D stage, Vite (a page with its asset files beside it, or one file for the release's web page). Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing code; it is the map of the systems and folders.
+A cozy wizard life sim on the same stack as Spell VS Steel: TypeScript, plain Canvas 2D, Three.js for the 3D stage, Vite (a page with its asset files beside it, or one file for the release's web page). Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing code: it is the map, and links a page for each system under `docs/architecture/`. Read the pages of the systems you touch.
 
 ## Keep the docs current
 
@@ -8,26 +8,26 @@ The docs are maintained, not written once. Every PR that changes what they descr
 
 | If the PR | Update |
 | --- | --- |
-| Adds, moves, renames or deletes a file or folder under `src/`, `scripts/` or `tests/` | The folder table and diagrams in the Overview of `docs/ARCHITECTURE.md` |
-| Adds a system (requests, runes, saves, sound, a new scene and so on) | A new section in `docs/ARCHITECTURE.md` with a diagram, a line in its contents list, and remove it from "Not here yet" |
-| Changes how a system works (data flow, state machine, draw order, the loop, input, collision) | That system's section and its diagram |
+| Adds, moves, renames or deletes a file or folder under `src/`, `scripts/` or `tests/` | Its row in `docs/architecture/folders.md`, and the diagrams in the Overview of `docs/ARCHITECTURE.md` if a folder or a system comes or goes |
+| Adds a system (requests, runes, saves, sound, a new scene and so on) | A new page in `docs/architecture/` with a diagram, a link to it under Pages in `docs/ARCHITECTURE.md`, and remove it from `not-here-yet.md` |
+| Changes how a system works (data flow, state machine, draw order, the loop, input, collision) | That system's page and its diagram |
 | Adds, replaces or removes anything under `assets/` or `art-src/`, or changes a placeholder's status | The table in `docs/ASSETS.md` (and the PixelLab ids list for new PixelLab art) |
 | Adds a prop, furniture or building sprite | Its entry in `assets/props/shapes.json` (and a hand-made model in `art-src/models/models.ts` if its shape is `model`), then `npm run models` to write its model file to `assets/models/` if it is a `model` or `box`; see "The asset pipeline" in `docs/ASSETS.md` |
 | Changes a model or a box (`art-src/models/`, a box entry in `shapes.json`, a box sprite's size or foot point) | `npm run models`, and commit the changed files in `assets/models/` |
-| Changes an npm script, the build, or CI | "Build and publish" or "Testing and CI" in `docs/ARCHITECTURE.md`, and the command table in `README.md` |
-| Adds or changes a test file | The test table in "Testing and CI" |
-| Adds or changes a snapshot recipe (`RECIPES` in `src/dev/snapshots.ts`) | The recipe table in "Playtest menus, snapshots, moments and replays" in `docs/ARCHITECTURE.md` |
-| Changes controls | "Input" in `docs/ARCHITECTURE.md` and the "Run it" paragraph in `README.md` |
+| Changes an npm script, the build, or CI | `docs/architecture/build.md` or `testing.md`, and the command table in `README.md` |
+| Adds or changes a test file | The test table in `docs/architecture/testing.md` |
+| Adds or changes a snapshot recipe (`RECIPES` in `src/dev/snapshots.ts`) | The recipe table in `docs/architecture/playtest-tools.md` |
+| Changes controls | `docs/architecture/input.md` and the "Run it" paragraph in `README.md` |
 | Adds or changes a line of the script (dialogue, story text, goals, hints) | `script/script.json`, the entry's row in `src/dev/scriptCatalogue.ts`, and `docs/SCRIPT.md` if it is a new family of entries |
-| Changes the script editor page (`script/editor/`) or its previews (`src/dev/scriptPreview.ts`, or a screen they draw) | `docs/SCRIPT.md` (and "The script" in `docs/ARCHITECTURE.md` if how the previews work changed); then rebuild with `npm run build:editor` and republish `dist-editor/index.html` to the editor's page |
+| Changes the script editor page (`script/editor/`) or its previews (`src/dev/scriptPreview.ts`, or a screen they draw) | `docs/SCRIPT.md` (and `docs/architecture/script.md` if how the previews work changed); then rebuild with `npm run build:editor` and republish `dist-editor/index.html` to the editor's page |
 
 Also:
 
-- Move the "Describes `main` at <commit> (<date>)" line at the top of `docs/ARCHITECTURE.md` whenever you edit that file. Use the commit your branch is based on.
+- `tests/docs.ts` checks what a machine can: every link and anchor in the docs leads somewhere, every page is on the map, and every file under `src/`, `scripts/` and `tests/` has its place in the tables.
 - Describe what the code does now. Plans and history belong in the design doc and PR descriptions.
 - Say plainly when something is a stand-in or placeholder, as the docs already do.
 - Diagrams are Mermaid in fenced blocks, so GitHub draws them. Quote node labels.
-- **The shareable architecture doc.** [Spellhaven: Architecture](https://claude.ai/artifact/Rx8xwUH1ZccPYYdoNU7kRB) is a Claude Doc that retells `docs/ARCHITECTURE.md` for reading, mostly as diagrams. Any PR that changes `docs/ARCHITECTURE.md` also updates the matching part of that doc in the same PR, and moves the commit and date in its "About this doc" section. The repo file stays the source of truth. If you cannot reach the doc, say so in the PR description so someone else updates it.
+- **The shareable architecture doc.** [Spellhaven: Architecture](https://claude.ai/artifact/Rx8xwUH1ZccPYYdoNU7kRB) is a Claude Doc that retells `docs/ARCHITECTURE.md` and its pages for reading, mostly as diagrams. Any PR that changes them also updates the matching part of that doc in the same PR, and moves the commit and date in its "About this doc" section. The repo files stay the source of truth. If you cannot reach the doc, say so in the PR description so someone else updates it.
 - A PR that changes none of the above needs no doc edit. Say "Docs: no change needed" in the PR description so the check is visible.
 
 ## Published pages
@@ -47,10 +47,10 @@ These are standing rules from Wes, the repo owner, for the claude.ai artifact pa
 
 ## Code rules the docs rely on
 
-- The compiler and the lint are the code's reviewers, so their rules are never worked around. `npm run lint` bans `any` (and anything done with an `any` value), type assertions (`as`, but `as const` is fine), non-null assertions (`!`), a switch over a union that leaves out a case, and every comment that turns a check off (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`). `tsconfig.json` adds `noUncheckedIndexedAccess`, so a value read by index may be missing and the code must say what then. Both cover every TypeScript file in the repo, and new code meets them as it is written. Instead of `!`, use `must(value, 'what it is')` from `src/must.ts`, which checks the claim and throws naming it. Instead of `as`, check the value with a type guard where it comes in (the shared ones are in `src/guards.ts`). In an index loop, read the item once and skip it if it is missing. See "Strict types and the lint" in `docs/ARCHITECTURE.md`.
+- The compiler and the lint are the code's reviewers, so their rules are never worked around. `npm run lint` bans `any` (and anything done with an `any` value), type assertions (`as`, but `as const` is fine), non-null assertions (`!`), a switch over a union that leaves out a case, and every comment that turns a check off (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`). `tsconfig.json` adds `noUncheckedIndexedAccess`, so a value read by index may be missing and the code must say what then. Both cover every TypeScript file in the repo, and new code meets them as it is written. Instead of `!`, use `must(value, 'what it is')` from `src/must.ts`, which checks the claim and throws naming it. Instead of `as`, check the value with a type guard where it comes in (the shared ones are in `src/guards.ts`). In an index loop, read the item once and skip it if it is missing. See "Strict types and the lint" in `docs/architecture/testing.md`.
 - `src/game/` is pure rules: no drawing, no DOM, no imports from `src/engine/`, `src/scenes/` or `src/dev/`. It must run in Node, and new rules get a test in `tests/`. A core rule (movement, collision, HP, anything every system leans on) also gets a property in `tests/properties.ts`.
 - Everything that changes during play lives in the `World` as plain JSON-safe data and changes only inside `stepWorld`. Rules use `rand(world.rng)`, never `Math.random` or the clock.
-- Check behaviour yourself before calling it done: `npm run sim` for the rules, `npm run drive` for the real build with screenshots (see "Verification tools" in the architecture doc).
+- Check behaviour yourself before calling it done: `npm run sim` for the rules, `npm run drive` for the real build with screenshots (see `docs/architecture/verification-tools.md`). For a change that should leave the game alone, `npm run same` proves that it does.
 - `src/engine/` never imports from `src/game/` or `src/scenes/`.
 - Art is files under `assets/`, read through `src/engine/assets.ts`. Never write art into the code.
 - The script (what villagers say, story cards, goals, request text, hints, and the labels of the story's screens) lives in `script/script.json` and is read through `src/game/script.ts`. Never write such a line as a string in code. Names of things and the menus' labels are still in the code; new dialogue or story text never is.
