@@ -62,6 +62,32 @@ export interface MageMove {
   guarding: boolean;
 }
 
+type MageClip = 'knockout' | 'levitateIdle' | 'carryIdle' | 'idle' | 'levitateWalk' | 'carryWalk' | 'guardStep' | 'walk' | 'dodge' | 'consume' | 'castWalk' | 'castStrafe' | 'cast' | 'wallCast' | 'channel';
+/** Steps a figure takes over one breath, standing still. */
+const BREATH = 170;
+/** The icon of the item he holds up in place of the staff, if he does. */
+function carriedBy(world: World): string | undefined {
+  const held = heldItem(world);
+  return !world.tower.held && held && held !== STAFF ? itemRow(held)?.icon : undefined;
+}
+/** Which clip the mage is in and how far through it (0 to 1), for a live figure: the same choices as `drawMage`, unbroken into frames. */
+export function mageNow(world: World, move: MageMove): { clip: MageClip; k: number; carried?: string } {
+  const s = mageSheet(), m = world.mage, floats = !!world.tower.held, carried = carriedBy(world);
+  if (!s) return { clip: 'idle', k: 0 };
+  if (isDown(world)) return { clip: 'knockout', k: Math.min(1, ((world.monsters.feel.downFor ?? HIT_FEEL.down) - world.monsters.feel.down) * s.knockout.fps / STEP_HZ / s.knockout.frames) };
+  if (m.state === 'idle') return { clip: floats ? 'levitateIdle' : carried ? 'carryIdle' : 'idle', k: world.step / BREATH % 1, carried };
+  const shape = m.casting ? spellRow(m.casting).shape.kind : undefined;
+  const clip: Exclude<MageClip, 'knockout' | 'levitateIdle' | 'carryIdle' | 'idle'> = m.state === 'walk' ? (floats ? 'levitateWalk' : carried ? 'carryWalk' : move.guarding ? 'guardStep' : 'walk') : m.state === 'dodge' ? 'dodge' : m.state === 'use' ? 'consume'
+    : move.shuffling === 'forward' ? 'castWalk' : move.shuffling === 'strafe' ? 'castStrafe' : shape === 'bolt' ? 'cast' : shape === 'wall' ? 'wallCast' : 'channel';
+  const c = s[clip], through = m.t * c.fps / STEP_HZ / c.frames;
+  return { clip, k: clip === 'dodge' || clip === 'consume' || c.hold ? Math.min(1, through) : through % 1, carried: m.state === 'walk' ? carried : undefined };
+}
+/** The item he holds up, alone, its foot `up` pixels over his feet: for over a live figure. */
+export function drawHeldUp(c: Ctx, world: World, icon: string, up: number): void {
+  const img = assetImage(kitSprite(icon)), m = world.mage;
+  if (img) c.drawImage(img, Math.round(m.x - img.width), Math.round(m.y - up - img.height * 2), img.width * 2, img.height * 2);
+}
+
 /** The mage: the clip for what he is doing, in the row for the way he faces. */
 export function drawMage(c: Ctx, world: World, move: MageMove): void {
   const s = mageSheet(), m = world.mage;
@@ -133,6 +159,15 @@ export function drawBody(c: Ctx, a: Actor): void {
 /** A villager or monster, with a small health bar over it once it is hurt. Monsters are one frame each. */
 export function drawStandee(c: Ctx, a: Actor): void {
   drawBody(c, a);
+  drawHealth(c, a);
+}
+/** How far through its walk (0 to 1) a villager is, or through a breath if it stands, for a live figure. */
+export function villagerNow(world: World, a: Actor): { clip: 'walk' | 'idle'; k: number } {
+  const w = villagerSheet()?.walk;
+  return a.state === 'walk' && w ? { clip: 'walk', k: a.t * w.fps / STEP_HZ / w.frames % 1 } : { clip: 'idle', k: (world.step / BREATH + a.x * 0.013) % 1 };
+}
+/** The small health bar over a hurt villager. */
+export function drawHealth(c: Ctx, a: Actor): void {
   if (a.hp >= a.maxHp) return;
   const x = Math.round(a.x) - 12, y = Math.round(a.y) - STANDEE_FOOT.y - 4;
   c.fillStyle = kitColor('ink');

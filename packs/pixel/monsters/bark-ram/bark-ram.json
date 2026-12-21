@@ -1,0 +1,41 @@
+{
+  "note": "Made by scripts/forge.ts from art-src/forge/cast.ts, facing south, laid out as the file of the same name under assets/ is.",
+  "cell": 56,
+  "foot": {
+    "x": 28,
+    "y": 47
+  },
+  "rows": [
+    "south"
+  ],
+  "idle": {
+    "sheet": "monsters/bark-ram/idle.png",
+    "frames": 5,
+    "fps": 7.5
+  },
+  "walk": {
+    "sheet": "monsters/bark-ram/walk.png",
+    "frames": 8,
+    "fps": 13.333333333333334
+  },
+  "windup": {
+    "sheet": "monsters/bark-ram/windup.png",
+    "frames": 11,
+    "fps": 11
+  },
+  "attack": {
+    "sheet": "monsters/bark-ram/attack.png",
+    "frames": 8,
+    "fps": 21.333333333333332
+  },
+  "hurt": {
+    "sheet": "monsters/bark-ram/hurt.png",
+    "frames": 5,
+    "fps": 18.75
+  },
+  "death": {
+    "sheet": "monsters/bark-ram/death.png",
+    "frames": 11,
+    "fps": 16.5
+  }
+}

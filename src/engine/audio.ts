@@ -248,6 +248,13 @@ export function setVolumes(v: { master: number; music: number; sfx: number }): v
 export const volumes = (): Readonly<{ master: number; music: number; sfx: number }> => volume;
 export const isMuted = (): boolean => muted;
 
+/** Forget every decoded sound and let the music and the place's noise end: the files behind them have changed (assets.ts, `wear`). Whoever asks for them next hears the new ones. */
+export function renewAudio(): void {
+  playMusic(null, { fade: 0.4 }); playAmbience(null);
+  buffers.clear(); decoding.clear();
+  if (ctx) for (const path of assetPaths(SFX_PREFIX)) void decode(path);
+}
+
 /** How loud the output is right now: the peak of the last few milliseconds, 0 to 1. 0 when audio is not running. */
 export function audioLevel(): number {
   if (!analyser) return 0;

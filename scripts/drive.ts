@@ -33,6 +33,7 @@
 //   title            go to the title screen (ui and tap then work its menu; shot works; the rest need a game)
 //   newgame          start a new game as the title screen's New game does (the story's arrival on day 1)
 //   keys <code>...   one step of menu input with these key codes pressed (KeyA, Backspace, Enter): types on the naming screen
+//   looks <pack>...  wear these packs (src/dev/looks.ts): `looks smooth world`, or `looks today` for the game's own assets
 //   audio            print the music and the sounds asked for since the last reset
 //   lab <tab> [key]  open the asset lab on a tab (sprites, anims, fx, models, sounds, play) and an entry; `lab close` leaves it
 //   labstep <n>      advance the lab n steps
@@ -56,7 +57,7 @@ const STICK: Partial<Record<string, readonly [number, number]>> = { n: [0, -1], 
 /** A direction for a finger: one of STICK's, or an angle in degrees (90 up, 180 left). */
 const way = (d: string | undefined): readonly [number, number] | undefined =>
   d !== undefined && d !== '' && Number.isFinite(Number(d)) ? [Math.cos(Number(d) * Math.PI / 180), -Math.sin(Number(d) * Math.PI / 180)] : STICK[d ?? ''];
-const DRIVER_ONLY = ['shot', 'mapshot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'craft', 'ui', 'tap', 'drag', 'touch', 'press', 'flick', 'fingerdown', 'fingerup', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title', 'newgame', 'keys'];
+const DRIVER_ONLY = ['shot', 'mapshot', 'state', 'map', 'pause', 'bag', 'grimoire', 'requests', 'craft', 'ui', 'tap', 'drag', 'touch', 'press', 'flick', 'fingerdown', 'fingerup', 'stick', 'live', 'debug', 'audio', 'lab', 'labstep', 'labcast', 'labview', 'labset', 'title', 'newgame', 'keys', 'looks'];
 /** "20" is a number, "true" a switch, anything else text. */
 const value = (v: string): number | boolean | string => (v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
 
@@ -137,6 +138,7 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
       else if (cmd === 'requests') await hook(r => r.requests());
       else if (cmd === 'craft') await hook(r => r.craft());
       else if (cmd === 'debug') await hook(r => r.debug());
+      else if (cmd === 'looks') { await page.evaluate(n => window.spellhaven.looks(n), [a, b, ...more].join(' ')); await page.evaluate(() => { document.getElementById('looks')?.remove(); }); }
       else if (cmd === 'title') await hook(r => r.title());
       else if (cmd === 'newgame') await hook(r => r.newGame());
       else if (cmd === 'keys') await page.evaluate(k => window.spellhaven.ui({ keys: k }), [a, b, ...more].filter((k): k is string => !!k));

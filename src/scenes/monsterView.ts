@@ -94,6 +94,9 @@ const sheetOf = (row: string): MonsterSheet | undefined => assetData<MonsterShee
 /** The frame of a clip `t` steps in: looping, or played once and held on its last frame. */
 const looped = (clip: Clip, t: number): number => Math.floor(t * clip.fps / STEP_HZ) % clip.frames;
 const once = (clip: Clip, t: number): number => Math.min(clip.frames - 1, Math.floor(t * clip.fps / STEP_HZ));
+/** How far through a clip `t` steps is, 0 to 1, for a live figure: looping, or played once and held at its end. */
+const throughLoop = (clip: Clip, t: number): number => t * clip.fps / STEP_HZ / clip.frames % 1;
+const throughOnce = (clip: Clip, t: number): number => Math.min(1, t * clip.fps / STEP_HZ / clip.frames);
 const lengthOf = (clip: Clip): number => Math.ceil(clip.frames * STEP_HZ / clip.fps);
 
 /**
@@ -102,33 +105,47 @@ const lengthOf = (clip: Clip): number => Math.ceil(clip.frames * STEP_HZ / clip.
  * just standing there. A monster with a shell (the Shell Crab) has two more: `tuck`, folding into its shell, and
  * `scuttle`, moving while shut.
  */
-function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: number } {
+function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: number; k: number } {
   const row = attackNow(world, a), t = a.t;
   // a boss's move has its own two clips; any other monster has the one pair
   const windup = (row.move === undefined ? undefined : s[`${row.move}-windup`]) ?? s.windup ?? s.idle;
   const attack = (row.move === undefined ? undefined : s[`${row.move}-attack`]) ?? s.attack ?? s.idle;
-  if (a.state === 'windup') return { clip: windup, frame: Math.min(windup.frames - 1, Math.floor(t / row.windup * windup.frames)) };
-  if (a.state === 'strike') return { clip: attack, frame: once(attack, t) };
+  if (a.state === 'windup') return { clip: windup, frame: Math.min(windup.frames - 1, Math.floor(t / row.windup * windup.frames)), k: Math.min(1, t / row.windup) };
+  if (a.state === 'strike') return { clip: attack, frame: once(attack, t), k: throughOnce(attack, t) };
   // the attack clip runs on into the recovery, then it stands and breathes
-  if (a.state === 'recover' && row.strike + t < lengthOf(attack)) return { clip: attack, frame: once(attack, row.strike + t) };
+  if (a.state === 'recover' && row.strike + t < lengthOf(attack)) return { clip: attack, frame: once(attack, row.strike + t), k: throughOnce(attack, row.strike + t) };
   // a shelled monster spends the rest of its recovery slumped and dazed: the opening to hit it
-  if (a.state === 'recover' && row.shell && s.dazed) return { clip: s.dazed, frame: looped(s.dazed, t) };
-  if (a.state === 'stagger') return { clip: s.hurt, frame: Math.min(s.hurt.frames - 1, Math.floor(t / MONSTER.stagger * s.hurt.frames)) };
+  if (a.state === 'recover' && row.shell && s.dazed) return { clip: s.dazed, frame: looped(s.dazed, t), k: throughLoop(s.dazed, t) };
+  if (a.state === 'stagger') return { clip: s.hurt, frame: Math.min(s.hurt.frames - 1, Math.floor(t / MONSTER.stagger * s.hurt.frames)), k: Math.min(1, t / MONSTER.stagger) };
   const brain = world.monsters.brains[a.id];
   const moving = a.state === 'approach' || (a.state === 'idle' && brain && Math.hypot(a.x - brain.home.x, a.y - brain.home.y) > 2);
   // a shelled monster is shut whenever it is not attacking or catching its breath after: it folds in once and holds, and shuffles along shut
   if (row.shell && s.tuck && s.scuttle && a.state !== 'recover') {
-    if (moving) return { clip: s.scuttle, frame: looped(s.scuttle, t) };
-    return { clip: s.tuck, frame: a.state === 'notice' ? s.tuck.frames - 1 : once(s.tuck, t) };
+    if (moving) return { clip: s.scuttle, frame: looped(s.scuttle, t), k: throughLoop(s.scuttle, t) };
+    return { clip: s.tuck, frame: a.state === 'notice' ? s.tuck.frames - 1 : once(s.tuck, t), k: a.state === 'notice' ? 1 : throughOnce(s.tuck, t) };
   }
   // a monster whose light a soaking puts out (the Lantern Shade) droops, lantern dark, while it is Wet
   if (s.doused && row.dousedTimes && stateOf(world, a.id) === 'wet') {
     const from = s.doused.from ?? 0;
-    return { clip: s.doused, frame: from + (Math.floor(world.step * s.doused.fps / STEP_HZ) % (s.doused.frames - from)) };
+    return { clip: s.doused, frame: from + (Math.floor(world.step * s.doused.fps / STEP_HZ) % (s.doused.frames - from)), k: throughLoop(s.doused, world.step) };
   }
   // a flier that a soaking has grounded (the Dusk Moth) drags its wet wings along the ground until it dries
-  if (s.soaked && row.flies && stateOf(world, a.id) === 'wet') return { clip: s.soaked, frame: looped(s.soaked, world.step) };
-  return moving ? { clip: s.walk, frame: looped(s.walk, t) } : { clip: s.idle, frame: looped(s.idle, t) };
+  if (s.soaked && row.flies && stateOf(world, a.id) === 'wet') return { clip: s.soaked, frame: looped(s.soaked, world.step), k: throughLoop(s.soaked, world.step) };
+  return moving ? { clip: s.walk, frame: looped(s.walk, t), k: throughLoop(s.walk, t) } : { clip: s.idle, frame: looped(s.idle, t), k: throughLoop(s.idle, t) };
+}
+
+/** Which clip a monster is in, by its name in its layout, how far through it, how high its start of surprise lifts it and how red its wind-up has turned it: for a live figure. */
+export function monsterNow(world: World, a: Actor): { clip: string; k: number; hop: number; warn: number } {
+  const s = sheetOf(a.row), warn = a.state === 'windup' ? WARN_GLOW.from + (WARN_GLOW.to - WARN_GLOW.from) * Math.min(1, a.t / attackNow(world, a).windup) : 0;
+  const hop = a.state === 'notice' ? Math.sin(Math.PI * Math.min(1, a.t / MONSTER.notice)) * 5 : 0;
+  if (!s) return { clip: 'idle', k: 0, hop, warn };
+  const p = pose(world, a, s);
+  return { clip: Object.entries(s).find(([, v]) => v === p.clip)?.[0] ?? 'idle', k: p.k, hop, warn };
+}
+/** How far through its death a fallen monster is, and how far it has faded after (each 0 to 1). */
+export function remainsNow(r: Remains): { k: number; fade: number } {
+  const s = sheetOf(r.row), len = s ? lengthOf(s.death) : 1;
+  return { k: Math.min(1, r.t / len), fade: r.t <= len ? 0 : Math.min(1, (r.t - len) / FADE) };
 }
 
 const PIP: Partial<Record<MonsterRow['weak'], string>> = { fire: 'pip_fire', water: 'pip_water', wind: 'pip_wind', earth: 'pip_earth' };
@@ -143,14 +160,14 @@ export function drawMonsterBody(c: Ctx, world: World, a: Actor, x: number, y: nu
   cell(c, p.clip.sheet, p.frame * s.cell, 0, s.cell, s.cell, x - s.foot.x, y - s.foot.y);
 }
 
-/** One monster, in the clip for what it is doing, with a small health bar once it is hurt. */
-export function drawMonster(c: Ctx, world: World, a: Actor, feel: HitFeelView): void {
+/** One monster, in the clip for what it is doing, with a small health bar once it is hurt. Without `body`, only what goes over it: a live figure is its body. */
+export function drawMonster(c: Ctx, world: World, a: Actor, feel: HitFeelView, body = true): void {
   const row = monsterRow(a.row);
   let dy = 0, glow = 0;
   if (a.state === 'notice') dy = -Math.sin(Math.PI * Math.min(1, a.t / MONSTER.notice)) * 5;
   // the warning on top of the clip: it turns steadily redder until it strikes. Nothing blinks or shakes
   else if (a.state === 'windup') glow = WARN_GLOW.from + (WARN_GLOW.to - WARN_GLOW.from) * Math.min(1, a.t / attackNow(world, a).windup);
-  feel.actor(c, a, g => drawMonsterBody(g, world, a, Math.round(a.x), Math.round(a.y + dy)), glow);
+  if (body) feel.actor(c, a, g => drawMonsterBody(g, world, a, Math.round(a.x), Math.round(a.y + dy)), glow);
   // a shelled monster resting open after its attack: stars circle its head, three, then two, then one as its time runs out
   if (row.shell && (a.state === 'recover' || a.state === 'stagger')) {
     const d = EFFECTS['open-stars'], img = assetImage(d.file), per = d.columns;

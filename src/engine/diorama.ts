@@ -22,6 +22,8 @@ import {
 } from 'three';
 import { must } from '../must';
 import { isRecord } from '../guards';
+import type { Figure } from './figureFile';
+import { Figures, type FigureOpts } from './figures';
 import { ToonFx } from './toonFx';
 
 /**
@@ -545,9 +547,9 @@ function shader(vertexShader: string, fragmentShader: string, uniforms: Uniforms
   return new RawShaderMaterial({ vertexShader, fragmentShader, uniforms, glslVersion: GLSL3, side: DoubleSide, depthTest: false, depthWrite: false, blending: NoBlending, ...o });
 }
 /** A material lit by the scene's Three.js lights: Three.js hands it their uniforms and shadow maps. */
-function lit(fragmentShader: string, uniforms: Uniforms, o: Record<string, unknown> = {}): ShaderMaterial {
+function lit(fragmentShader: string, uniforms: Uniforms, o: Record<string, unknown> = {}, vertexShader = VERT_LIT): ShaderMaterial {
   return new ShaderMaterial({
-    vertexShader: VERT_LIT, fragmentShader, uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...uniforms }, lights: true, toneMapped: false,
+    vertexShader, fragmentShader, uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...uniforms }, lights: true, toneMapped: false,
     glslVersion: GLSL3, side: DoubleSide, depthTest: false, depthWrite: false, blending: NoBlending, ...o,
   });
 }
@@ -604,6 +606,8 @@ export class Diorama {
   private lights: DioramaLight[] = [];
   /** The spell effects as toon particles (toonFx.ts): a scene fills it each frame, and it is drawn after the cards. */
   readonly toon = new ToonFx(STRETCH);
+  /** The live 3D figures on the stage (figures.ts): made when a scene first shows one. */
+  private figures: Figures | null = null;
   /** How far the camera stands from the middle of the view, in scene units: the particles size themselves by it. */
   private camD = 100;
   private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
@@ -781,7 +785,7 @@ export class Diorama {
   begin(cam: Cam): void {
     this.cam = cam;
     this.cards.length = this.panels.length = this.shadows.length = this.casters.length = this.glows.length = this.lights.length = 0;
-    this.toon.begin();
+    this.toon.begin(); this.figures?.begin();
     this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
     const f = 1 / Math.tan(FOV * Math.PI / 360), D = cam.viewH / 2 * f, c = this.camera;
     this.camD = D;
@@ -894,6 +898,15 @@ export class Diorama {
     const u0 = du + t[0], v0 = dv + t[1], u1 = du + u[0], v1 = dv + u[1], u2 = du + v[0], v2 = dv + v[1], u3 = du + w[0], v3 = dv + w[1];
     this.q(this.toPanels, ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 4 * id, s[0], s[1], s[2], s[3], glow, fade);
     if (shadow) this.q(this.toCasters, ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 4 * id, s[0], s[1], s[2], s[3], 0, 0);
+  }
+
+  /** A character as a 3D figure standing at (x, y): `bones` is its pose, twelve numbers a bone. `id` (1 to 255) is its number for the ink, as for `panel`. */
+  figure(f: Figure, x: number, y: number, bones: Float32Array, id: number, o: FigureOpts = {}): void {
+    this.figures ??= new Figures({
+      world: this.world, stretch: STRETCH, cos: COS, sin: SIN, lit: LIT, straight: STRAIGHT, shared: this.u,
+      litMaterial: (vertex, fragment, uniforms, more) => lit(fragment, uniforms, more, vertex),
+    });
+    this.figures.add(f, x, y, bones, id, o);
   }
 
   /** The dark where something big meets the ground: a soft-edged patch over its footprint, from (x0, y0) to (x1, y1) on the map. */
@@ -1031,7 +1044,7 @@ export class Diorama {
 
     // 2. the shadow maps, drawn by Three.js at the first lit draw: everything that throws a shadow, seen from the sun
     // and from the shadow lamp. With nothing to throw one, the maps are left as they are and not used
-    const casting = this.casters.length > 0 || this.stillCasters.length > 0, shadows = this.shadows.length > 0 || this.stillShadows.length > 0;
+    const figures = this.figures, casting = this.casters.length > 0 || this.stillCasters.length > 0 || (figures?.casting ?? 0) > 0, shadows = this.shadows.length > 0 || this.stillShadows.length > 0;
     this.casters.sync();
     if (this.stillCasters.dirty) { this.stillCasters.sync(); this.stillCasters.dirty = false; }
     this.sun.shadow.intensity = casting ? 1 : 0;
@@ -1039,6 +1052,7 @@ export class Diorama {
     shadowLamp.shadow.needsUpdate = casting && first >= 0;
     r.shadowMap.needsUpdate = casting;
     if (casting) this.aimSun(overRect, look.lean, look.reach);
+    figures?.aim(look.lean, look.reach);
     // the ground's shadows, seen from the camera, into a picture of their own, then softened: the sun's shadow on the
     // ground plane, and the soft dark where things meet the ground
     const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2, ground = this.groundB;
@@ -1063,8 +1077,10 @@ export class Diorama {
     // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
     // edge at the end. Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
     this.drawLit([this.stillPanels, this.panels]);
+    figures?.drawLit(r, this.camera);
     r.setRenderTarget(T.ink); r.setClearColor(this.col.setRGB(0.5, 0.5, 1), 0); r.clear(true, true, false);
     this.draw(this.stillPanels, 1); this.draw(this.panels, 1);
+    figures?.drawInk(r, this.camera);
     this.draw(ground, 1);
     r.setRenderTarget(T.scene);
     this.drawLit([this.stillCards, this.cards]);

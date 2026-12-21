@@ -1,0 +1,51 @@
+{
+  "note": "Made by scripts/forge.ts from art-src/forge/cast.ts, facing south, laid out as the file of the same name under assets/ is.",
+  "cell": 112,
+  "foot": {
+    "x": 56,
+    "y": 100
+  },
+  "rows": [
+    "south"
+  ],
+  "idle": {
+    "sheet": "monsters/briar-mother/idle.png",
+    "frames": 5,
+    "fps": 6.25
+  },
+  "walk": {
+    "sheet": "monsters/briar-mother/walk.png",
+    "frames": 8,
+    "fps": 10.666666666666666
+  },
+  "slam-windup": {
+    "sheet": "monsters/briar-mother/slam-windup.png",
+    "frames": 11,
+    "fps": 11
+  },
+  "slam-attack": {
+    "sheet": "monsters/briar-mother/slam-attack.png",
+    "frames": 8,
+    "fps": 18.666666666666668
+  },
+  "call-windup": {
+    "sheet": "monsters/briar-mother/call-windup.png",
+    "frames": 11,
+    "fps": 11
+  },
+  "call-attack": {
+    "sheet": "monsters/briar-mother/call-attack.png",
+    "frames": 8,
+    "fps": 18.666666666666668
+  },
+  "hurt": {
+    "sheet": "monsters/briar-mother/hurt.png",
+    "frames": 5,
+    "fps": 15
+  },
+  "death": {
+    "sheet": "monsters/briar-mother/death.png",
+    "frames": 11,
+    "fps": 12.375
+  }
+}

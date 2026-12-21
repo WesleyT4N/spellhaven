@@ -21,6 +21,7 @@
     "mineart": "python3 scripts/mineart.py",
     "raidart": "python3 scripts/raidart.py",
     "models": "tsx scripts/models.ts",
+    "forge": "tsx scripts/forge.ts",
     "tiles": "python3 scripts/tiles.py",
     "title": "python3 scripts/title.py",
     "hitfx": "python3 scripts/hitfx.py",
