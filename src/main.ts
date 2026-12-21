@@ -7,6 +7,7 @@ import { endStep, initInput, releaseAll } from './engine/input';
 import { dev, installDevHook } from './dev/hook';
 import { installDevMenus, openingWorld } from './dev/devMenus';
 import { installLab } from './dev/lab';
+import { installLookPanel } from './dev/lookPanel';
 import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { getScene, setScene } from './scenes/scene';
@@ -208,7 +209,7 @@ async function boot(): Promise<void> {
   inkImages(assetData<InkRule>('ink.json'));
   const title = new TitleScene();
   setScene(title);
-  if (DEV_TOOLS) { installDevHook(); installLab(); installDevMenus(); }
+  if (DEV_TOOLS) { installDevHook(); installLab(); installDevMenus(); installLookPanel(); }
   // a preview page opens in the snapshot its link or its build names (dev/snapshots.ts): a look that does not
   // save. A link that opens the asset lab has already put the lab on screen, and keeps it
   const opening = DEV_TOOLS && getScene() === title ? openingWorld(location.hash) : null;

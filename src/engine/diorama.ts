@@ -15,26 +15,28 @@
 import {
   AddEquation, AmbientLight, Box2, Box3, BufferGeometry, Camera, Color, ColorManagement, CustomBlending, DataTexture, DepthTexture,
   DirectionalLight, DoubleSide, DynamicDrawUsage, GLSL3, StaticDrawUsage, HalfFloatType, InterleavedBuffer, InterleavedBufferAttribute,
-  LessEqualDepth, LinearFilter, LinearSRGBColorSpace, Matrix4, MaxEquation, Mesh, NearestFilter, NoBlending, OneFactor,
-  OneMinusSrcAlphaFactor, BasicShadowMap, Plane, PerspectiveCamera, PlaneGeometry, PointLight, Ray, RawShaderMaterial, RedFormat,
+  BufferAttribute, LessEqualDepth, LinearFilter, LinearSRGBColorSpace, Matrix4, MaxEquation, Mesh, NearestFilter, NoBlending, OneFactor,
+  OneMinusSrcAlphaFactor, BasicShadowMap, Plane, PerspectiveCamera, PlaneGeometry, PointLight, Ray, RawShaderMaterial, RedFormat, RepeatWrapping, RGFormat,
   Scene, ShaderMaterial, Texture, UniformsLib, UniformsUtils, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderer,
   WebGLRenderTarget, type IUniform, type TextureDataType,
 } from 'three';
 import { must } from '../must';
 import { isRecord } from '../guards';
 import { ToonFx } from './toonFx';
+import { between, plant, TUFT_BYTES, TUFT_FLOATS, TUFT_H, TUFT_KINDS, TUFT_W, type Planted } from './meadow';
+import { definesOf, isPlain, LIVING, type Effects } from './stageLook';
+import {
+  CARD, FEET, FRAG_BLUR, FRAG_BRIGHT, FRAG_CARD, FRAG_COPY, FRAG_DEPTH, FRAG_FINAL, FRAG_FRONT, FRAG_GLOW, FRAG_GROUND, FRAG_ID, FRAG_INK, FRAG_MEADOW,
+  FRAG_MIRROR, FRAG_RELIEF, FRAG_SHADOW, FRAG_SUN_GROUND, LAMPS, VERT_FULL, VERT_GLOW, VERT_GLOW_MIRROR, VERT_LIT, VERT_MEADOW, VERT_MIRROR, VERT_WORLD,
+} from './stageShaders';
 
 /**
  * The sun's shadow map is SUN by SUN texels over the part of the map the screen sees. SUN_REACH is the tallest a thing
  * is reckoned to be, for the room the map needs round the screen (a tall thing's top shows above the screen's bottom
- * edge, and its shadow lands that far off its foot). LAMPS is how many point lights the stage has; LAMP is the size of
+ * edge, and its shadow lands that far off its foot). LAMP is the size of
  * each face of the one lamp's shadow map (a cube: six faces).
  */
-const SUN = 1024, SUN_REACH = 256, LAMPS = 16, LAMP = 256;
-/** How much nearer its lamp a point is looked up in the lamp's shadow map (scene units), so nothing shadows itself. */
-const LAMP_BIAS = 4;
-/** Cards count as shadow id CARD (models are 1 to 255): a card is lit as a flat picture, a model's face by which way it faces. */
-const CARD = 256;
+const SUN = 1024, SUN_REACH = 256, LAMP = 256;
 /** The layer of the scene that only the shadow maps see: what throws a shadow. */
 const CASTS = 1;
 
@@ -42,388 +44,6 @@ const CASTS = 1;
 export const PITCH = 36, FOV = 14;
 
 const TH = PITCH * Math.PI / 180, SIN = Math.sin(TH), COS = Math.cos(TH);
-
-const VERT_FULL = `in vec3 position; out vec2 vUV;
-void main(){ vUV = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-
-const COMMON = `precision highp float;
-uniform vec3 uFog;
-uniform vec2 uArea;
-uniform float uTime;
-// pixel art drawn bigger than it is: each texel keeps a hard edge, softened over one screen pixel only
-vec4 texAA(sampler2D t, vec2 px, vec2 w, vec2 size){
-  vec2 f = fract(px);
-  vec2 o = clamp((f - 1.0 + w * 0.5) / w, 0.0, 0.5) + clamp((f - w * 0.5) / w, -0.5, 0.0);
-  return texture(t, (floor(px) + 0.5 + o) / size);
-}
-float outside(vec2 m){ return max(max(-m.x, m.x - uArea.x), max(-m.y, m.y - uArea.y)); }
-float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-`;
-
-/**
- * The light, from Three.js: its own uniforms for the sky (ambientLightColor), the sun or moon (directionalLights[0])
- * and the lamps (pointLights), and its own shadow maps and their lookups (getShadow, getPointShadow). How they add up
- * is the stage's: no surface turns its face to a light (the sprites are painted with their shading), so the sky lights
- * everything, the sun lights what it can see, and a lamp lights what is near it on the map. Lamps reach as far in
- * every direction across the map, so their pools stay round on the screen as in the flat game; Three.js holds their
- * reach in the stretched scene (1 / SIN of it). Each lamp's place on the map and its reach there are worked out once a
- * frame (uLampAt, in the same order as Three.js's pointLights), not again for every pixel.
- * A model's face turned away from a light is not tested against its shadow map: the map cannot tell the face's own
- * model from another, and every wall facing the camera would be dark under its own roof (the sun stands behind).
- */
-const LIT = COMMON + `
-#include <common>
-#include <packing>
-#include <lights_pars_begin>
-#include <shadowmap_pars_fragment>
-uniform mat4 uViewToMap;
-// each lamp's place on the map (x, y and height in map pixels) and 1 over its reach there; 0 for a lamp that is out
-uniform vec4 uLampAt[${LAMPS}];
-// how much of the sun reaches a point (0 to 1); with test false the light is taken as it is
-float sunLit(bool test){
-#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  if (test) return getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity,
-    directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
-#endif
-  return 1.0;
-}
-// which way the sun is, in map pixels
-vec3 toSun(){
-#if NUM_DIR_LIGHTS > 0
-  return (uViewToMap * vec4(directionalLights[0].direction, 0.0)).xyz;
-#else
-  return vec3(0.0, 0.0, 1.0);
-#endif
-}
-vec3 sunColour(){
-#if NUM_DIR_LIGHTS > 0
-  return directionalLights[0].color;
-#else
-  return vec3(0.0);
-#endif
-}
-// the lamps' light at a point of the map p whose seen side faces n; with always the lamp's shadow is tested whichever way it faces
-vec3 lamps(vec3 p, vec3 n, bool always){
-  vec3 sum = vec3(0.0);
-#if NUM_POINT_LIGHTS > 0
-  for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
-    vec4 lamp = uLampAt[i];
-    if (lamp.w <= 0.0) continue;
-    vec3 at = lamp.xyz;
-    float a = 1.0 - length(p - at) * lamp.w;
-    if (a <= 0.0) continue;
-    vec3 c = pointLights[i].color * a * a;
-#if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
-    // looked up a little nearer the lamp, so a card is not darkened by itself
-    vec3 back = vPointShadowCoord[0].xyz / vPointShadowCoord[0].w;
-    back -= normalize(back) * ${LAMP_BIAS.toFixed(1)};
-    if (i == 0 && (always || dot(n, at - p) > 0.0)) c *= getPointShadow(pointShadowMap[0], pointLightShadows[0].shadowMapSize, pointLightShadows[0].shadowIntensity,
-      pointLightShadows[0].shadowBias, pointLightShadows[0].shadowRadius, vec4(back, 1.0), pointLightShadows[0].shadowCameraNear, pointLightShadows[0].shadowCameraFar);
-#endif
-    sum += c;
-  }
-#endif
-  return sum;
-}
-`;
-
-/**
- * Upright things stand upright on the screen. A camera that looks down leans everything that stands outward toward
- * the screen's sides (more the wider the screen, so most on a phone held sideways), and pixel art sheared like that
- * looks wrong. So each corner above the ground is moved across, in the camera's own space, to where the screen
- * shows the ground under it: a post stands straight wherever it is, and a sprite is a plain rectangle. Its depth is
- * kept, so what hides what is unchanged. `s` (the corner's depth over its foot's) goes out with every value passed
- * on, and the fragment shaders divide it back out (`vMapS`, `vUVS`), so a picture is spread across the moved shape
- * evenly, without a kink along the diagonal of a quad. The lights' shadow maps (LIGHT_VIEW) see things as they are.
- */
-/** The values a fragment shader is handed, taken back out of the weighting `straight` gave them. */
-const UNPACK = 'vec3 vMap = vMapS.xyz / vMapS.w; vec2 vUV = vUVS.xy / vUVS.z;';
-const STRAIGHT = `
-vec4 straight(mat4 toView, vec3 p, out float s){
-  vec4 v = toView * vec4(p, 1.0);
-  vec4 f = toView * vec4(p.xy, 0.0, 1.0);
-  s = 1.0;
-  // the ground's own corners lie far out, some behind the camera: what lies on the ground needs no moving
-  if (p.z == 0.0 || f.z > -1.0) return v;
-  v.x = f.x * v.z / f.z;
-  s = v.z / f.z;
-  return v;
-}`;
-
-// Everything on the stage is given in map pixels (x, y, h); the mesh's own matrix (`STRETCH`) turns that into the
-// scene's space, so the shaders keep working in map pixels.
-const VERT_WORLD = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uTime;
-in vec3 position; in vec2 aUV; in vec4 aMisc;
-out vec4 vMapS; out vec3 vUVS; out vec4 vMisc;
-${STRAIGHT}
-void main(){
-  vec3 p = position;
-  p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
-  float s = 1.0;
-#ifdef LIGHT_VIEW
-  vec4 v = modelViewMatrix * vec4(p, 1.0);
-#else
-  vec4 v = straight(modelViewMatrix, p, s);
-#endif
-  vMapS = vec4(p * s, s); vUVS = vec3(aUV * s, s); vMisc = aMisc;
-  gl_Position = projectionMatrix * v;
-}`;
-
-/** The same, for what is lit: Three.js declares the matrices and the corner's place, and it is set on the shadow maps too. */
-const VERT_LIT = `#include <common>
-#include <shadowmap_pars_vertex>
-uniform float uTime;
-in vec2 aUV; in vec4 aMisc;
-out vec4 vMapS; out vec3 vUVS; out vec4 vMisc;
-${STRAIGHT}
-void main(){
-  vec3 p = position;
-  p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
-  float s;
-  vec4 v = straight(viewMatrix * modelMatrix, p, s);
-  vMapS = vec4(p * s, s); vUVS = vec3(aUV * s, s); vMisc = aMisc;
-  // the shadow maps are looked up where the corner really is (getShadow divides by w, and so does lamps())
-  vec4 worldPosition = modelMatrix * vec4(p, 1.0);
-#ifdef USE_SHADOWMAP
-#if NUM_DIR_LIGHT_SHADOWS > 0
-  vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * worldPosition * s;
-#endif
-#if NUM_POINT_LIGHT_SHADOWS > 0
-  vPointShadowCoord[0] = pointShadowMatrix[0] * worldPosition * s;
-#endif
-#endif
-  gl_Position = projectionMatrix * v;
-}`;
-
-const FRAG_GROUND = LIT + `
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
-uniform sampler2D uGround; uniform sampler2D uOver; uniform sampler2D uShadow; uniform sampler2D uWater;
-uniform vec4 uOverRect; uniform vec2 uRes; uniform float uVoid;
-out vec4 o;
-void main(){ ${UNPACK}
-  vec2 m = vMap.xy;
-  vec2 w0 = fwidth(m);
-  vec2 t = m / 32.0, cells = uArea / 32.0;
-  float water = smoothstep(0.6, 0.85, texture(uWater, (clamp(t, vec2(0.0), cells) + 0.5) / (cells + 1.0)).r);
-  // off the map the tile at the edge repeats, so grass stays grass and a road runs on
-  vec2 px = (clamp(floor(t), vec2(0.0), cells - 1.0) + fract(t)) * 32.0;
-  px += water * 1.3 * vec2(sin(m.y * 0.23 + uTime * 1.3), cos(m.x * 0.19 + uTime * 1.1));
-  vec3 col = texAA(uGround, px, w0, uArea).rgb;
-  // the sun on the water: a slow sheen and pin-point glints
-  float glint = step(0.988, hash(floor(m / 2.0) + floor(uTime * 5.0) * 7.0));
-  col += water * (0.07 * sin(m.x * 0.05 + m.y * 0.11 + uTime * 0.8) + 0.05 + glint * 0.9) * (0.35 + ambientLightColor + sunColour());
-  vec2 ov = (m - uOverRect.xy) / uOverRect.zw;
-  vec4 glow = vec4(0.0);
-  vec2 w = fwidth(m);
-  if (ov.x > 0.0 && ov.x < 1.0 && ov.y > 0.0 && ov.y < 1.0) {
-    vec2 size = vec2(uOverRect.z, uOverRect.w * 3.0);
-    vec4 lit = texAA(uOver, m - uOverRect.xy, w, size);
-    col = col * (1.0 - lit.a) + lit.rgb;
-    glow = texAA(uOver, m - uOverRect.xy + vec2(0.0, uOverRect.w), w, size);
-  }
-  // the sky, the sun where neither its shadow nor the soft dark under things' feet takes it (both from the camera's
-  // own softened picture of them), and the lamps
-  float sh = texture(uShadow, gl_FragCoord.xy / uRes).r;
-  vec3 light = ambientLightColor + sunColour() * (1.0 - sh) + lamps(vec3(m, 0.0), vec3(0.0, 0.0, 1.0), true);
-  col *= light;
-  col = col * (1.0 - glow.a) + glow.rgb * 1.25;
-  float far = outside(m);
-  col = mix(col, uFog, max(smoothstep(64.0, 520.0, far), step(0.5, uVoid) * step(-2.0, far)));
-  o = vec4(col, 1.0);
-}`;
-
-const FRAG_CARD = LIT + `
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
-uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
-out vec4 o;
-void main(){ ${UNPACK}
-  vec2 w = fwidth(vUV);
-  vec4 a = texAA(uAtlas0, vUV, w, uSize0), b = texAA(uAtlas1, vUV, w, uSize1);
-  vec4 t = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? a : b;
-  if (t.a < 0.04) discard;
-  // vMisc.w: how far a card has faded away, as a pattern of holes two pixels wide (no see-through pixels, so depth still works)
-  if (vMisc.w > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < vMisc.w) discard;
-  // a card always meets the shadows that fall on it; a model's face only those of lights it faces (vMisc.x is the
-  // atlas plus 4 times the shadow id, and the side seen faces n)
-  bool card = floor(floor(vMisc.x + 0.5) / 4.0) >= ${CARD.toFixed(1)};
-  vec3 n = -cross(dFdx(vMap), dFdy(vMap));
-  vec3 light = ambientLightColor + sunColour() * sunLit(card || dot(n, toSun()) > 0.0) + lamps(vMap, n, card);
-  // vMisc.z: 0 to 1 shines by itself; below 0 is a wall turned from the light; above 1 is a window lit from inside
-  light = mix(light, max(light, vec3(1.0)) * 1.15, clamp(vMisc.z, 0.0, 1.0)) * (1.0 + min(vMisc.z, 0.0));
-  vec3 col = t.rgb * light;
-  float lit = max(vMisc.z - 1.0, 0.0);
-  col += vec3(1.7, 1.05, 0.42) * lit * t.a * (0.3 + 0.7 * dot(t.rgb, vec3(0.3, 0.59, 0.11)));
-  col = mix(col, uFog * t.a, smoothstep(64.0, 520.0, outside(vMap.xy)));
-  o = vec4(col, t.a);
-}`;
-
-/**
- * What the ink is worked out from: for each pixel of a model, which model it is (alpha, 0 for the ground) and which
- * way its face is turned (rgb). The same holes as the card shader, so the line follows what is seen.
- */
-const FRAG_ID = COMMON + `
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
-uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1; uniform float uPlain;
-out vec4 o;
-void main(){ ${UNPACK}
-  if (uPlain > 0.5) { o = vec4(0.5, 0.5, 1.0, 0.0); return; }
-  vec2 w = fwidth(vUV);
-  vec4 a = texAA(uAtlas0, vUV, w, uSize0), b = texAA(uAtlas1, vUV, w, uSize1);
-  vec4 t = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? a : b;
-  if (t.a < 0.04) discard;
-  if (vMisc.w > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < vMisc.w) discard;
-  vec3 n = normalize(cross(dFdx(vMap), dFdy(vMap)));
-  o = vec4(n * 0.5 + 0.5, floor(floor(vMisc.x + 0.5) / 4.0) / 255.0);
-}`;
-
-/** The front sheet: what plays over the stage (spell effects, marks), unlit, so it shines at night. */
-const FRAG_FRONT = COMMON + `
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
-uniform sampler2D uOver; uniform vec4 uOverRect;
-out vec4 o;
-void main(){ ${UNPACK}
-  vec4 t = texAA(uOver, vUV, fwidth(vUV), vec2(uOverRect.z, uOverRect.w * 3.0));
-  if (t.a < 0.02) discard;
-  o = vec4(t.rgb * 1.2, t.a);
-}`;
-
-/** The soft dark where things meet the ground: a patch over a footprint, or an oval under feet. */
-const FRAG_SHADOW = `precision highp float;
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
-out vec4 o;
-void main(){ ${UNPACK}
-  float s;
-  if (vMisc.x > 2.5) { vec2 d = abs(vUV); s = (1.0 - smoothstep(0.7, 1.0, d.x)) * (1.0 - smoothstep(0.55, 1.0, d.y)) * 0.8; } // the dark under something's whole footprint
-  else { float d = length(vUV); s = smoothstep(1.0, 0.3, d) * 0.9; }
-  o = vec4(s);
-}`;
-
-/** The sun's shadow on the ground plane, into the picture of the ground's shadows (which is then softened). */
-const FRAG_SUN_GROUND = LIT + `
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
-out vec4 o;
-void main(){ ${UNPACK} o = vec4(1.0 - sunLit(true)); }`;
-
-/**
- * What throws a shadow, as the shadow maps see it (Three.js draws it from each light): cut out by the picture's own
- * alpha, and swaying as the thing does. Only its depth counts.
- */
-const FRAG_DEPTH = `precision highp float;
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
-uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
-#ifdef OWN
-uniform vec3 uOwn;
-#endif
-out vec4 o;
-void main(){ ${UNPACK}
-#ifdef OWN
-  if (length(vMap.xy - uOwn.xy) < uOwn.z) discard;
-#endif
-  float tex = floor(vMisc.x + 0.5);
-  vec4 t = mod(tex, 4.0) < 0.5 ? texture(uAtlas0, (floor(vUV) + 0.5) / uSize0) : texture(uAtlas1, (floor(vUV) + 0.5) / uSize1);
-  if (t.a < 0.5) discard;
-  o = vec4(1.0);
-}`;
-
-// a glow faces the camera: its corners are spread in the camera's own space (from where it stands up straight, as a lamp's post does)
-const VERT_GLOW = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix;
-in vec3 position; in vec3 aCorner; in vec3 aCol;
-out vec2 vC; out vec3 vCol;
-${STRAIGHT}
-void main(){
-  vC = aCorner.xy; vCol = aCol;
-  float s;
-  vec4 v = straight(modelViewMatrix, position, s);
-  v.xy += aCorner.xy * aCorner.z;
-  gl_Position = projectionMatrix * v;
-}`;
-const FRAG_GLOW = `precision highp float;
-in vec2 vC; in vec3 vCol; out vec4 o;
-void main(){ float a = max(0.0, 1.0 - length(vC)); o = vec4(vCol * a * a, 0.0); }`;
-
-const FRAG_COPY = `precision highp float;
-in vec2 vUV; uniform sampler2D uTex; out vec4 o;
-void main(){ o = texture(uTex, vUV); }`;
-
-const FRAG_BLUR = `precision highp float;
-in vec2 vUV; uniform sampler2D uTex; uniform vec2 uDir; out vec4 o;
-void main(){
-  vec4 c = texture(uTex, vUV) * 0.227;
-  c += (texture(uTex, vUV + uDir * 1.385) + texture(uTex, vUV - uDir * 1.385)) * 0.316;
-  c += (texture(uTex, vUV + uDir * 3.231) + texture(uTex, vUV - uDir * 3.231)) * 0.0703;
-  o = c;
-}`;
-
-const FRAG_BRIGHT = `precision highp float;
-in vec2 vUV; uniform sampler2D uTex; uniform float uCut; out vec4 o;
-void main(){
-  vec3 c = texture(uTex, vUV).rgb;
-  float l = max(c.r, max(c.g, c.b));
-  o = vec4(c * smoothstep(uCut, uCut + 0.35, l), 1.0);
-}`;
-
-const FRAG_FINAL = `precision highp float;
-in vec2 vUV;
-uniform sampler2D uScene; uniform sampler2D uBlur; uniform sampler2D uBloom; uniform sampler2D uDepth; uniform sampler2D uInkDepth; uniform sampler2D uInkId;
-uniform vec2 uNearFar; uniform vec2 uPx; uniform vec4 uInk; uniform vec3 uFocus; uniform float uBloomK; uniform float uTime; uniform vec4 uShaft; uniform float uVignette;
-out vec4 o;
-float depthAt(vec2 uv){
-  float z = texture(uDepth, uv).r * 2.0 - 1.0;
-  return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
-}
-float inkAt(vec2 uv){
-  float z = texture(uInkDepth, uv).r * 2.0 - 1.0;
-  return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
-}
-void main(){
-  float d = depthAt(vUV);
-  // ink: the outline of every model, drawn from its shape, on the game's own pixel grid. Three pictures of the
-  // ground and the models tell it where: how far each pixel is, which model it belongs to, which way its face is turned.
-  //   an outline - the pixel beside this one belongs to another model (or the ground) and this one is the farther
-  //   a fold     - the same model, but the pixel beside is much nearer (an eave over a wall, one clump over the next)
-  //   a crease   - the same model and the same distance, but the face turns sharply (a ridge, a corner)
-  // Sprites carry their own drawn outline, and hide the line where they stand in front.
-  vec2 g = (floor(vUV / uPx) + 0.5) * uPx;
-  float di = inkAt(g); vec4 mi = texture(uInkId, g);
-  float slack = 2.6 + di * 0.004, outline = 0.0, fold = 0.0, crease = 0.0;
-  vec3 beside = vec3(1.0);
-  for (int k = 0; k < 8; k++) {
-    // the four pixels beside this one, then the four one further out: an outline is two pixels wide, the rest one
-    vec2 at = g + (k % 4 == 0 ? vec2(uPx.x, 0.0) : k % 4 == 1 ? vec2(0.0, uPx.y) : k % 4 == 2 ? vec2(-uPx.x, 0.0) : vec2(0.0, -uPx.y)) * (k < 4 ? 1.0 : 2.0);
-    float dk = inkAt(at); vec4 mk = texture(uInkId, at);
-    bool other = abs(mk.a - mi.a) > 0.002;
-    if (other && dk < di) { outline = 1.0; beside = min(beside, texture(uScene, at).rgb); }
-    else if (k > 3) continue;
-    else if (!other && di - dk > slack) { fold = max(fold, mix(0.25, 0.8, smoothstep(5.0, 22.0, di - dk))); beside = min(beside, texture(uScene, at).rgb); }
-    else if (!other && k < 2 && abs(di - dk) < slack && dot(mk.rgb * 2.0 - 1.0, mi.rgb * 2.0 - 1.0) < 0.7) crease = 1.0;
-  }
-  float seen = step(abs(d - inkAt(vUV)), 0.75);
-  vec3 shown = texture(uScene, vUV).rgb;
-  // the line is a dark shade of the darker side of it, so a dark roof is outlined as clearly as a pale wall
-  float line = max(outline, fold);
-  vec3 inkLine = mix(shown * 0.45, min(beside, shown) * uInk.rgb, step(0.01, line));
-  shown = mix(shown, inkLine, max(line * uInk.a, crease * 0.55) * seen);
-  float off = d - uFocus.x;
-  // sharp around what the camera looks at, soft far behind it and close in front of it
-  float coc = clamp((abs(off) - uFocus.y) / (off > 0.0 ? uFocus.z : uFocus.z * 0.7), 0.0, 1.0);
-  // the toon effects are drawn after the soft copy, so it has none of them: where one is (it leaves the scene's alpha
-  // at 0, everything else at 1) the picture stays sharp, or an effect out of focus would vanish into the copy
-  coc *= texture(uScene, vUV).a;
-  vec3 c = mix(shown, texture(uBlur, vUV).rgb, coc);
-  c += texture(uBloom, vUV).rgb * uBloomK;
-  // shafts of light slanting in from the top left
-  vec2 p = vec2(vUV.x + (1.0 - vUV.y) * 0.45, vUV.y);
-  float beams = sin(p.x * 9.0 + uTime * 0.07) * 0.5 + sin(p.x * 23.0 - uTime * 0.11) * 0.3 + sin(p.x * 41.0 + uTime * 0.05) * 0.2;
-  c += uShaft.rgb * uShaft.a * smoothstep(0.15, 1.0, beams) * smoothstep(0.0, 0.9, vUV.y) * (1.0 - vUV.x * 0.6);
-  // bright light rolls off instead of clipping
-  vec3 x = max(c - 0.82, 0.0);
-  c = c - x + 0.18 * (1.0 - exp(-x * 3.5));
-  float l = dot(c, vec3(0.3, 0.59, 0.11));
-  c = mix(vec3(l), c, 1.08);
-  vec2 q = vUV - 0.5;
-  c *= 1.0 - uVignette * smoothstep(0.25, 0.9, dot(q, q) * 2.0);
-  o = vec4(c, 1.0);
-}`;
 
 /**
  * A light at a point of the map, reaching `radius` pixels. With `shadow` it may throw shadows (the nearest such light
@@ -447,6 +67,8 @@ export interface DioramaLook {
   /** Depth of field: how far from the focus stays sharp, and over how much more it goes fully soft (map pixels of depth). */
   dofRange: number; dofFall: number;
   vignette: number;
+  /** For the stage's effects (stageLook.ts): how much of the sun the clouds take, the haze's colour and strength, the sky as water shows it, how hard it rains, and the grade (cool shadows, warm lights, contrast). */
+  cloud: number; mist: [number, number, number, number]; sky: [number, number, number]; rain: number; grade: [number, number, number];
   /** Off the map there is nothing (a room), not more ground. */
   void: boolean;
 }
@@ -481,6 +103,8 @@ class Batch {
   readonly meshes: Mesh[];
   /** Filled and sent only now and then (still scenery), not anew each frame. */
   dirty = false;
+  /** Filled this frame and not sent yet. */
+  filled = false;
   constructor(private stride: number, private attrs: Array<[string, number, number]>, size: number, mats: ShaderMaterial[], readonly kept = false) {
     this.a = new Float32Array(size);
     this.build();
@@ -504,6 +128,12 @@ class Batch {
     this.geo.dispose(); this.build();
     for (const m of this.meshes) m.geometry = this.geo;
   }
+  /** Send what was filled since it was last sent, if anything was. */
+  send(): void {
+    if (this.kept ? !this.dirty : !this.filled) return;
+    this.sync();
+    this.dirty = this.filled = false;
+  }
   /** Send what was filled this frame, and draw only that. */
   sync(): void {
     this.buf.clearUpdateRanges(); this.buf.addUpdateRange(0, this.length); this.buf.needsUpdate = true;
@@ -523,6 +153,10 @@ const shared = () => ({
   uTime: num(), uFog: vec3(), uArea: vec2(), uOverRect: vec4(), uSize0: vec2(), uSize1: vec2(), uViewToMap: { value: new Matrix4() },
   uLampAt: { value: Array.from({ length: LAMPS }, () => new Vector4()) },
   uAtlas0: tex(), uAtlas1: tex(), uGround: tex(), uOver: tex(), uShadow: tex(), uWater: tex(),
+  // what the effects need (stageLook.ts)
+  uNoise: tex(), uRelief: tex(), uMirror: tex(), uTufts: tex(), uTuftSize: { value: new Vector2(TUFT_W * TUFT_KINDS, TUFT_H) },
+  uMist: vec4(), uView: vec4(), uCloud: num(), uWet: num(), uSkyC: vec3(), uPlainLight: vec3(), uSkyLight: vec3(), uSunLight: vec3(),
+  uLampC: { value: Array.from({ length: LAMPS }, () => new Vector3()) }, uFeet: { value: Array.from({ length: FEET }, () => new Vector3()) },
 });
 /** The uniforms of the materials with some of their own, as the frame sets them. */
 const own = () => ({
@@ -531,9 +165,10 @@ const own = () => ({
   copy: { uTex: tex() },
   blur: { uTex: tex(), uDir: vec2() },
   bright: { uTex: tex(), uCut: num(0.78) },
+  ink: { uTex: tex(), uScene: tex(), uInkDepth: tex(), uInkId: tex(), uNearFar: vec2(), uPx: vec2() },
   final: {
-    uTex: tex(), uScene: tex(), uBlur: tex(), uBloom: tex(), uDepth: tex(), uInkDepth: tex(), uInkId: tex(),
-    uNearFar: vec2(), uPx: vec2(), uInk: vec4([0.17, 0.14, 0.24, 1]), uFocus: vec3(), uBloomK: num(), uTime: num(), uShaft: vec4(), uVignette: num(),
+    uTex: tex(), uScene: tex(), uBlur: tex(), uBloom: tex(), uDepth: tex(), uInkDepth: tex(), uInkLines: tex(),
+    uNearFar: vec2(), uPx: vec2(), uInk: { value: new Vector3(0.17, 0.14, 0.24) }, uFocus: vec3(), uBloomK: num(), uTime: num(), uShaft: vec4(), uVignette: num(), uRain: num(), uGrade: vec3(),
   },
 });
 const PREMULT = { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor };
@@ -559,10 +194,30 @@ function pixels<T extends Texture>(t: T, premultiply = true): T {
   return t;
 }
 
+/** Soft noise that repeats, broad in red and finer in green: the clouds, the gusts, the ripples and the mist are all read off it. */
+function noisePicture(): DataTexture {
+  const N = 128, data = new Uint8Array(N * N * 2);
+  const at = (x: number, y: number, n: number, seed: number): number => { const s = Math.sin(((x % n) + n) % n * 127.1 + ((y % n) + n) % n * 311.7 + seed * 74.7) * 43758.5453; return s - Math.floor(s); };
+  const value = (x: number, y: number, n: number, seed: number): number => {
+    const u = x / N * n, v = y / N * n, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b);
+    return (at(i, j, n, seed) * (1 - p) + at(i + 1, j, n, seed) * p) * (1 - q) + (at(i, j + 1, n, seed) * (1 - p) + at(i + 1, j + 1, n, seed) * p) * q;
+  };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = (y * N + x) * 2;
+    data[k] = 255 * (value(x, y, 5, 1) * 0.55 + value(x, y, 11, 2) * 0.3 + value(x, y, 23, 3) * 0.15);
+    data[k + 1] = 255 * (value(x, y, 13, 4) * 0.6 + value(x, y, 29, 5) * 0.4);
+  }
+  const t = pixels(new DataTexture(data, N, N, RGFormat, UnsignedByteType), false);
+  t.wrapS = t.wrapT = RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
+  return t;
+}
+
 interface Targets {
   scene: WebGLRenderTarget; ink: WebGLRenderTarget;
   half: [WebGLRenderTarget, WebGLRenderTarget]; quarter: [WebGLRenderTarget, WebGLRenderTarget]; shadow: [WebGLRenderTarget, WebGLRenderTarget];
+  mirror: WebGLRenderTarget;
 }
+
 
 
 export class Diorama {
@@ -574,7 +229,7 @@ export class Diorama {
   private readonly u = shared();
   /** Uniforms of single materials. */
   private readonly mu = own();
-  private readonly m: Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'depth' | 'lampDepth' | 'sunGround' | 'glow' | 'copy' | 'blur' | 'bright' | 'final', ShaderMaterial>;
+  private readonly m: Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'depth' | 'lampDepth' | 'sunGround' | 'glow' | 'copy' | 'blur' | 'bright' | 'final' | 'ink' | 'relief' | 'mirror' | 'glowMirror' | 'meadow', ShaderMaterial>;
   /**
    * The lit scene: the lights, what throws shadows (on the CASTS layer, which only the shadow maps see), and the lit
    * meshes, each hidden but while it is drawn (`draw`), so a draw of the scene draws that one mesh in Three.js's light.
@@ -589,6 +244,8 @@ export class Diorama {
   private src: Record<string, Texture> = {};
   private texSize: Record<string, [number, number]> = {};
   private targets: Targets | null = null;
+  /** The ink's lines, one pixel for each game pixel of the view (FRAG_INK). */
+  private lines: WebGLRenderTarget | null = null;
   private hdr: boolean;
   private w = 0; private h = 0;
   // this frame
@@ -644,18 +301,25 @@ export class Diorama {
       blur: shader(VERT_FULL, FRAG_BLUR, mu.blur),
       bright: shader(VERT_FULL, FRAG_BRIGHT, mu.bright),
       final: shader(VERT_FULL, FRAG_FINAL, mu.final),
+      ink: shader(VERT_FULL, FRAG_INK, mu.ink),
+      relief: shader(VERT_FULL, FRAG_RELIEF, u),
+      mirror: shader(VERT_MIRROR, FRAG_MIRROR, u, DEPTH),
+      glowMirror: shader(VERT_GLOW_MIRROR, FRAG_GLOW, {}, { depthTest: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor }),
+      meadow: shader(VERT_MEADOW, FRAG_MEADOW, u, DEPTH),
     };
+    this.define();
+    u.uNoise.value = noisePicture();
     const m = this.m;
-    this.cards = new Batch(FLOATS, WORLD, 1 << 15, [m.card]);
+    this.cards = new Batch(FLOATS, WORLD, 1 << 15, [m.card, m.mirror]);
     // a model's faces are drawn twice: in colour, and into the ink's own picture
-    this.panels = new Batch(FLOATS, WORLD, 1 << 17, [m.card, m.id]);
+    this.panels = new Batch(FLOATS, WORLD, 1 << 17, [m.card, m.id, m.mirror]);
     this.shadows = new Batch(FLOATS, WORLD, 1 << 12, [m.shadow]);
     this.casters = new Batch(FLOATS, WORLD, 1 << 16, [m.depth]);
     this.groundB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.ground, m.idGround, m.sunGround]);
     this.frontB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.front]);
-    this.glows = new Batch(9, [['position', 3, 0], ['aCorner', 3, 3], ['aCol', 3, 6]], 1 << 12, [m.glow]);
-    this.stillCards = new Batch(FLOATS, WORLD, 1 << 14, [m.card], true);
-    this.stillPanels = new Batch(FLOATS, WORLD, 1 << 18, [m.card, m.id], true);
+    this.glows = new Batch(9, [['position', 3, 0], ['aCorner', 3, 3], ['aCol', 3, 6]], 1 << 12, [m.glow, m.glowMirror]);
+    this.stillCards = new Batch(FLOATS, WORLD, 1 << 14, [m.card, m.mirror], true);
+    this.stillPanels = new Batch(FLOATS, WORLD, 1 << 18, [m.card, m.id, m.mirror], true);
     this.stillShadows = new Batch(FLOATS, WORLD, 1 << 12, [m.shadow], true);
     this.stillCasters = new Batch(FLOATS, WORLD, 1 << 18, [m.depth], true);
     this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
@@ -700,6 +364,73 @@ export class Diorama {
     this.post.material = m.copy;
   }
 
+  // the effects that are on (stageLook.ts), and what each area needs made for them
+  private on: Effects = LIVING;
+  private groundPic: HTMLCanvasElement | null = null;
+  private relief: WebGLRenderTarget | null = null; private reliefFor = -1; private plantedFor = -1; private grounds = 0;
+  private planted: Planted | null = null; private lawn: Mesh | null = null;
+  private wetGrid: { w: number; h: number; data: Uint8Array } | null = null;
+  private feetN = 0;
+
+  /** Which effects the stage draws with. Setting them builds the shaders again on the next frame. */
+  get effects(): Effects { return this.on; }
+  set effects(e: Effects) { this.on = e; this.define(); }
+  private define(): void {
+    const d = definesOf(this.on);
+    for (const mat of Object.values(this.m)) {
+      const { LIGHT_VIEW, OWN } = mat.defines;
+      mat.defines = { ...d, ...(LIGHT_VIEW ? { LIGHT_VIEW } : {}), ...(OWN ? { OWN } : {}) };
+      mat.needsUpdate = true;
+    }
+  }
+
+  /** Someone stands here: the grass within `r` pixels leans away. */
+  feet(x: number, y: number, r: number): void {
+    const f = this.u.uFeet.value[this.feetN];
+    if (f) { f.set(x, y, r); this.feetN++; }
+  }
+
+  /** Is any water in the part of the map the view can see? */
+  private waterIn(x0: number, y0: number, x1: number, y1: number): boolean {
+    const g = this.wetGrid;
+    if (!g) return false;
+    const c = (v: number, max: number): number => Math.max(0, Math.min(max - 1, v));
+    for (let y = c(Math.floor(y0 / 32), g.h); y <= c(Math.ceil(y1 / 32), g.h); y++) for (let x = c(Math.floor(x0 / 32), g.w); x <= c(Math.ceil(x1 / 32), g.w); x++) if (g.data[y * g.w + x]) return true;
+    return false;
+  }
+
+  /** Make what the effects need of the ground now shown, if it is not the one they were made of: its relief and its grass. */
+  private groundwork(): void {
+    const pic = this.groundPic, u = this.u;
+    if (!pic || isPlain(this.on)) return;
+    if (this.reliefFor !== this.grounds) {
+      this.reliefFor = this.grounds;
+      if (this.relief?.width !== pic.width || this.relief.height !== pic.height) {
+        this.relief?.dispose();
+        this.relief = new WebGLRenderTarget(pic.width, pic.height, { depthBuffer: false, generateMipmaps: false, minFilter: NearestFilter, magFilter: NearestFilter });
+      }
+      this.post.material = this.m.relief;
+      this.r.setRenderTarget(this.relief); this.r.render(this.post, this.flat);
+      u.uRelief.value = this.relief.texture;
+    }
+    if (this.on.meadow && this.plantedFor !== this.grounds) {
+      this.plantedFor = this.grounds;
+      const px = pic.getContext('2d')?.getImageData(0, 0, pic.width, pic.height).data;
+      const p = this.planted = px ? plant(px, pic.width, pic.height) : null;
+      this.lawn?.geometry.dispose(); this.lawn = null;
+      if (p?.count) {
+        const geo = new BufferGeometry(), places = new InterleavedBuffer(p.places, TUFT_FLOATS), index = new Uint32Array(p.count * 6);
+        for (let i = 0; i < p.count; i++) CORNERS.forEach((c, k) => { index[i * 6 + k] = i * 4 + c; });
+        geo.setAttribute('position', new InterleavedBufferAttribute(places, 2, 0));
+        geo.setAttribute('aFrom', new InterleavedBufferAttribute(places, 2, 2));
+        geo.setAttribute('aTuft', new BufferAttribute(p.tufts, TUFT_BYTES));
+        geo.setIndex(new BufferAttribute(index, 1));
+        const lawn = this.lawn = new Mesh(geo, this.m.meadow);
+        lawn.frustumCulled = false; lawn.matrixAutoUpdate = false; lawn.matrix.copy(STRETCH); lawn.matrixWorldNeedsUpdate = true;
+      }
+    }
+  }
+
   /** Hand over a picture (a canvas or image) under a name: 'ground', 'over', 'atlas0', 'atlas1'. Pixel art, so no mipmaps. With `rows`, only that many rows (starting at row `from`) are sent when the picture's size has not changed, and with `cols` only that many columns of them (starting at `left`). */
   picture(name: string, src: TexImageSource, w: number, h: number, rows = h, from = 0, cols = w, left = 0): void {
     let t = this.tex[name];
@@ -726,6 +457,7 @@ export class Diorama {
       if (name === 'atlas1') this.u.uSize1.value.set(w, h);
       if (name === 'ground') this.u.uArea.value.set(w, h);
     }
+    if (name === 'ground') { this.grounds++; this.groundPic = src instanceof HTMLCanvasElement ? src : null; }
     t.image = src;
     t.needsUpdate = true;
     this.sentBytes += w * h * 4;
@@ -738,6 +470,7 @@ export class Diorama {
     t.unpackAlignment = 1;
     t.needsUpdate = true;
     this.slot(name).value = t;
+    if (name === 'water') { this.grounds++; this.wetGrid = { w, h, data }; }
   }
 
   /** The shader texture a named picture is. */
@@ -749,6 +482,7 @@ export class Diorama {
       case 'ground': return u.uGround;
       case 'over': return u.uOver;
       case 'water': return u.uWater;
+      case 'tufts': return u.uTufts;
       default: throw new Error(`the stage has no picture called ${name}`);
     }
   }
@@ -759,7 +493,7 @@ export class Diorama {
     this.w = w; this.h = h;
     this.r.setSize(w, h, false);
     const old = this.targets;
-    if (old) for (const t of [old.scene, old.ink, ...old.half, ...old.quarter, ...old.shadow]) t.dispose();
+    if (old) for (const t of [old.scene, old.ink, ...old.half, ...old.quarter, ...old.shadow, old.mirror]) t.dispose();
     const colour: TextureDataType = this.hdr ? HalfFloatType : UnsignedByteType;
     const target = (tw: number, th: number, type: TextureDataType, depth = false, sharp = false): WebGLRenderTarget => new WebGLRenderTarget(Math.max(1, tw), Math.max(1, th), {
       type, depthBuffer: depth, stencilBuffer: false, generateMipmaps: false,
@@ -774,6 +508,7 @@ export class Diorama {
       half: [target(hw, hh, colour), target(hw, hh, colour)],
       quarter: [target(qw, qh, colour), target(qw, qh, colour)],
       shadow: [target(hw, hh, UnsignedByteType), target(hw, hh, UnsignedByteType)],
+      mirror: target(hw, hh, colour, true),
     };
   }
 
@@ -781,6 +516,9 @@ export class Diorama {
   begin(cam: Cam): void {
     this.cam = cam;
     this.cards.length = this.panels.length = this.shadows.length = this.casters.length = this.glows.length = this.lights.length = 0;
+    this.cards.filled = this.panels.filled = this.shadows.filled = this.casters.filled = this.glows.filled = true;
+    for (let i = 0; i < this.feetN; i++) this.u.uFeet.value[i]?.set(0, 0, 0);
+    this.feetN = 0;
     this.toon.begin();
     this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
     const f = 1 / Math.tan(FOV * Math.PI / 360), D = cam.viewH / 2 * f, c = this.camera;
@@ -919,7 +657,7 @@ export class Diorama {
   }
 
   /** Fill the screen from `src` with a pass's material, into `t` (the canvas when null). */
-  private pass(t: WebGLRenderTarget | null, which: 'copy' | 'blur' | 'bright' | 'final', src: Texture): void {
+  private pass(t: WebGLRenderTarget | null, which: 'copy' | 'blur' | 'bright' | 'ink' | 'final', src: Texture): void {
     this.mu[which].uTex.value = src;
     this.post.material = this.m[which];
     this.r.setRenderTarget(t);
@@ -933,7 +671,7 @@ export class Diorama {
   /** Draw a list, if anything is on it, into the target already set. */
   private draw(b: Batch, mesh = 0): void {
     if (!b.length) return;
-    if (mesh === 0 && b !== this.groundB && (!b.kept || b.dirty)) { b.sync(); b.dirty = false; }
+    b.send();
     this.r.render(must(b.meshes[mesh], 'the list\'s mesh'), this.camera);
   }
   /**
@@ -944,7 +682,7 @@ export class Diorama {
     let any = false;
     for (const b of lists) {
       if (!b.length) continue;
-      if (mesh === 0 && b !== this.groundB && (!b.kept || b.dirty)) { b.sync(); b.dirty = false; }
+      b.send();
       must(b.meshes[mesh], 'the list\'s mesh').visible = any = true;
     }
     if (any) this.r.render(this.world, this.camera);
@@ -991,6 +729,7 @@ export class Diorama {
   private lamp(i: number, d: DioramaLight | undefined): void {
     const l = must(this.lamps[i], 'a lamp'), at = must(this.u.uLampAt.value[i], 'a lamp\'s place');
     if (!d) { l.intensity = 0; l.distance = 0; at.set(0, 0, 0, 0); return; }
+    this.u.uLampC.value[i]?.set(d.r, d.g, d.b);
     l.position.set(d.x, d.h / COS, d.y / SIN); l.color.setRGB(d.r, d.g, d.b); l.intensity = 1;
     // its reach on the map, as far as it may be in the stretched scene (see LIT)
     l.distance = d.radius / SIN;
@@ -1029,11 +768,19 @@ export class Diorama {
     const own = lights[first]?.shadow, ownAt = this.mu.lampDepth.uOwn.value;
     if (own) ownAt.set(own.x, own.y, own.r);
 
+    // what the effects are told of the hour and the weather
+    const on = this.on, rain = on.rain ? look.rain : 0;
+    u.uMist.value = look.mist; u.uCloud.value = look.cloud; u.uWet.value = rain; u.uSkyC.value.fromArray(look.sky);
+    const uv = u.uView.value; uv[0] = cam.x; uv[1] = cam.y; uv[2] = cam.viewW; uv[3] = cam.viewH;
+    const sc = this.sky.color, su = this.sun.color;
+    u.uSkyLight.value.set(sc.r, sc.g, sc.b); u.uSunLight.value.set(su.r, su.g, su.b);
+    u.uPlainLight.value.set(sc.r + su.r * 0.7, sc.g + su.g * 0.7, sc.b + su.b * 0.7);
+    this.groundwork();
+
     // 2. the shadow maps, drawn by Three.js at the first lit draw: everything that throws a shadow, seen from the sun
     // and from the shadow lamp. With nothing to throw one, the maps are left as they are and not used
     const casting = this.casters.length > 0 || this.stillCasters.length > 0, shadows = this.shadows.length > 0 || this.stillShadows.length > 0;
-    this.casters.sync();
-    if (this.stillCasters.dirty) { this.stillCasters.sync(); this.stillCasters.dirty = false; }
+    this.casters.send(); this.stillCasters.send();
     this.sun.shadow.intensity = casting ? 1 : 0;
     shadowLamp.shadow.intensity = casting && first >= 0 ? 1 : 0;
     shadowLamp.shadow.needsUpdate = casting && first >= 0;
@@ -1052,6 +799,13 @@ export class Diorama {
     if (casting || shadows) this.blur(s0, s1, 1.0);
     u.uShadow.value = s0.texture;
 
+    // what the water and the wet ground show: everything standing on the stage, upside down under it
+    if ((on.water && !look.void && this.waterIn(x0, y0, x1, y1)) || rain > 0) {
+      r.setRenderTarget(T.mirror); r.setClearColor(0x000000, 0); r.clear(true, true, false);
+      this.draw(this.stillPanels, 2); this.draw(this.panels, 2); this.draw(this.stillCards, 1); this.draw(this.cards, 1); this.draw(this.glows, 1);
+      u.uMirror.value = T.mirror.texture;
+    }
+
     // 3. the stage
     r.setRenderTarget(T.scene);
     r.setClearColor(this.col.fromArray(look.fog), 1);
@@ -1060,6 +814,11 @@ export class Diorama {
     g.uRes.value.set(T.scene.width, T.scene.height);
     g.uVoid.value = look.void ? 1 : 0;
     this.drawLit([ground]);
+    if (on.meadow && this.lawn && this.planted && u.uTufts.value) {
+      const m = between(this.planted, overRect.y, overRect.y + overRect.h);
+      this.lawn.geometry.setDrawRange(m.from * 6, m.count * 6);
+      if (m.count) r.render(this.lawn, this.camera);
+    }
     // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
     // edge at the end. Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
     this.drawLit([this.stillPanels, this.panels]);
@@ -1075,6 +834,15 @@ export class Diorama {
     this.draw(front);
     this.draw(this.glows);
 
+    // the picture the ink's lines go in
+    const li = this.mu.ink, lw = Math.ceil(cam.viewW), lh = Math.ceil(cam.viewH);
+    if (this.lines?.width !== lw || this.lines.height !== lh) {
+      this.lines?.dispose();
+      this.lines = new WebGLRenderTarget(lw, lh, { type: this.hdr ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: NearestFilter, magFilter: NearestFilter });
+    }
+    li.uScene.value = T.scene.texture; li.uInkDepth.value = T.ink.depthTexture; li.uInkId.value = T.ink.texture;
+    li.uNearFar.value.set(this.camera.near, this.camera.far); li.uPx.value.set(1 / cam.viewW, 1 / cam.viewH);
+
     // 4. soft copies: one for what is out of focus, one of only the bright parts for the bloom
     const [h0, h1] = T.half, [q0, q1] = T.quarter;
     this.pass(h0, 'copy', T.scene.texture);
@@ -1087,15 +855,18 @@ export class Diorama {
     this.toon.draw(r, this.camera, T.scene.width, T.scene.height, T.scene.height / cam.viewH, this.camD, look.ambient);
 
     // 5. put it together on the screen
+    this.pass(this.lines, 'ink', T.scene.texture);
     const f = this.mu.final;
+    f.uInkLines.value = this.lines.texture;
     f.uScene.value = T.scene.texture; f.uBlur.value = h0.texture; f.uBloom.value = q0.texture;
-    f.uDepth.value = T.scene.depthTexture; f.uInkDepth.value = T.ink.depthTexture; f.uInkId.value = T.ink.texture;
+    f.uDepth.value = T.scene.depthTexture; f.uInkDepth.value = T.ink.depthTexture; 
     f.uNearFar.value.set(this.camera.near, this.camera.far);
     f.uPx.value.set(1 / cam.viewW, 1 / cam.viewH);
     // how far the focus is from the camera, along its view
     const depth = -this.v.set(focus.x, 0, focus.y / SIN).applyMatrix4(this.camera.matrixWorldInverse).z;
     f.uFocus.value.set(depth, look.dofRange, look.dofFall);
     f.uBloomK.value = look.bloom; f.uTime.value = time; f.uShaft.value = look.shaft; f.uVignette.value = look.vignette;
+    f.uRain.value = look.void ? 0 : rain; f.uGrade.value.fromArray(look.grade);
     this.pass(null, 'final', T.scene.texture);
   }
 }

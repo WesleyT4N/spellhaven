@@ -126,6 +126,7 @@ export class HdView {
   private area: Area | null = null; private groundPic: HTMLCanvasElement | null = null;
   private backdrop: Array<{ path: string; x: number; y: number; footX: number; footY: number }> = [];
   private lean = 0; private reach = 0.3; private shadowK = 1;
+  private tufted = false;
   private time = 0; private focus = { x: 0, y: 0 }; private indoors = false; private zoom = 1;
 
   private get stage(): Diorama { return must(hd.stage, 'the HD stage'); }
@@ -172,8 +173,10 @@ export class HdView {
     for (const p of this.prints) p.reset();
     // the sun: the light of the hour (shadows.ts), thrown further, because the ground has room for it
     this.indoors = indoors;
-    const l = lightAt(minutes, indoors);
-    this.lean = l.lean * 1.25; this.reach = l.reach * 1.5; this.shadowK = l.alpha;
+    const l = lightAt(minutes, indoors), low = !indoors && st.effects.sun;
+    this.lean = l.lean * (low ? 2 : 1.25); this.reach = l.reach * (low ? 3.1 : 1.5); this.shadowK = l.alpha;
+    // with a low sun nothing stands square under it at noon: it always leans a little
+    if (low) this.lean += 0.28;
     this.seen = 0; this.changed = false;
   }
 
@@ -426,7 +429,7 @@ export class HdView {
     const st = this.stage;
     st.card(atlas, c.u, c.v, c.w, c.h, x, y, footY, { sway: o.sway, glow: o.glow, lift: o.lift });
     if (o.shadow && this.shadowK > 0) st.shade(atlas, shade.u, shade.v, shade.w, shade.h, sx, sy, footY, { sway: o.sway, lift: o.lift });
-    if (o.blob) st.blob(mid, footY, o.blob);
+    if (o.blob) { st.blob(mid, footY, o.blob); st.feet(mid, footY, o.blob * 1.4 + 8); }
   }
 
   /** The dark under a standing prop's footprint, so it sits on the ground and joins the shadow it throws. */
@@ -454,8 +457,28 @@ export class HdView {
   /** How much bigger than the flat game this frame is drawn (more than 1 inside a room). */
   get scale(): number { return this.zoom; }
 
+  /** What the stage's effects (engine/stageLook.ts) make of the hour: a warm sun over cool shade, haze, and the rain's grey. */
+  private weather(look: DioramaLook, night: number, dusk: number, minutes: number): void {
+    const e = this.stage.effects, a = look.ambient, rain = e.rain ? 1 : 0;
+    // morning is the hour or two after dawn: mist lies on the ground then, and again after dark
+    const morning = Math.max(0, 1 - Math.max(0, minutes - 6 * 60) / 150);
+    if (e.sun) {
+      const k = 0.99 - night * 0.24 - rain * 0.14;
+      look.ambient = [a[0] * k * 1.05, a[1] * k * (1 + night * 0.12), a[2] * k * 0.92];
+      look.shadowTint = [0.42 + night * 0.12, 0.5 + night * 0.05, 0.82];
+      look.shadowAlpha = Math.min(1, this.shadowK * 1.12) * (1 - rain * 0.6);
+      look.shaft[3] *= 1 - rain;
+    }
+    if (rain) look.ambient = [look.ambient[0] * 0.8, look.ambient[1] * 0.88, look.ambient[2] * 1.02];
+    const s = look.ambient, m = 0.12 + morning * 0.3 + dusk * 0.12 + night * 0.16 + rain * 0.22;
+    look.mist = [s[0] * 0.78 + 0.05 + dusk * 0.1, s[1] * 0.84 + 0.05, s[2] * 0.92 + 0.08, m];
+    look.sky = [s[0] * 0.5 + dusk * 0.42, s[1] * 0.78 + dusk * 0.08, s[2] * 1.06 + 0.03];
+    look.cloud = (1 - night) * (rain ? 0.16 : 0.32); look.rain = rain;
+  }
+
   /** Finish the frame: the air's dust or fireflies, the look for the hour, and the stage draws. */
   end(minutes: number, cam: { x: number; y: number }): void {
+    if (!this.tufted) { const t = assetImage('stage/tufts.png'); if (t) this.stage.picture('tufts', t, t.width, t.height); this.tufted = true; }
     const st = this.stage, night = this.indoors ? 0 : nightOf(minutes), day = this.indoors ? 0.5 : 1 - night, t = this.time;
     const mx = cam.x + view.w / this.zoom / 2, my = cam.y + H / this.zoom / 2;
     // motes of dust by day, fireflies by night: each keeps its own place in the world and drifts round it
@@ -508,6 +531,7 @@ export class HdView {
       ambient: [0.7 - dark * 0.22, 0.64 - dark * 0.24, 0.62 - dark * 0.18], fog: [0.03, 0.02, 0.05],
       shadowTint: [0.5, 0.48, 0.74], shadowAlpha: this.shadowK, lean: this.lean, reach: this.reach,
       shaft: [1, 0.85, 0.6, 0], bloom: 0.6, dofRange: 150, dofFall: 320, vignette: 0.55, void: true,
+      cloud: 0, mist: [0, 0, 0, 0], sky: [0, 0, 0], rain: 0, grade: [0.06, 0.05, 0.1],
     } : {
       ambient: rgb(sky, 1.03),
       fog: [sky[0] / 255 * 0.66, sky[1] / 255 * 0.8, sky[2] / 255 * 0.84],
@@ -519,7 +543,9 @@ export class HdView {
       dofRange: 120, dofFall: 300,
       vignette: 0.28 + night * 0.12,
       void: false,
+      cloud: 0.55 * day, mist: [0, 0, 0, 0], sky: [0, 0, 0], rain: 0, grade: [0.1, 0.06, 0.18],
     };
+    if (!this.indoors) this.weather(look, night, dusk, minutes);
     st.end(look, this.rect, t, FRONT_LIFT, this.focus);
     hd.drew = true;
   }
