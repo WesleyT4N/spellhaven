@@ -10,7 +10,7 @@ import { douseTimes, landEffect, shelled, type Effect, type Tag } from '../src/g
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { stateHere } from '../src/game/here';
 import { loadSave, saveText } from '../src/game/save';
-import { BURN_DAMAGE, BURN_EVERY, FAN_REACH, LONGEST, propStateOf, SPREAD_REACH, STATE_STEPS, STEAM_DAMAGE, stateOf, stepStates, type StateId } from '../src/game/states';
+import { anyHeld, BURN_DAMAGE, BURN_EVERY, FAN_REACH, LONGEST, propStateOf, SPREAD_REACH, STATE_STEPS, STEAM_DAMAGE, stateOf, stepStates, type StateId } from '../src/game/states';
 import { areaOf } from '../src/game/areas';
 import { spellFor } from '../src/game/data/spells';
 import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
@@ -18,6 +18,7 @@ import { IDLE } from '../src/game/intent';
 import { stepRemarks } from '../src/game/talk';
 import { CHAT_POINTS } from '../src/game/villagers';
 import { villagerRow } from '../src/game/data/villagers';
+import { statesFx } from '../src/scenes/worldFx';
 import { must } from '../src/must';
 import { obj, parseObj } from './helpers/json';
 
@@ -87,6 +88,9 @@ for (const tag of ['fire', 'water', 'earth', 'wind'] as const) {
 w = town('monster bramble-imp 23 17');
 for (let i = 0; i < 5; i++) land(w, 'dev:1', 'water');
 assert.equal(must(w.states.actors['dev:1'], 'held').left, STATE_STEPS.wet * LONGEST);
+// (anyHeld is what a reader for every frame asks first: someone holds a state here, and no prop does)
+assert.ok(anyHeld(w.states.actors) && !anyHeld(w.states.props));
+assert.ok(!anyHeld(newWorld().states.actors) && !anyHeld(newWorld().states.props), 'a new world holds no state');
 
 // ---- Steam: fire on a Wet monster scalds it and the monsters close by, and leaves nothing
 w = town('monster bramble-imp 23 17; monster capling 23.5 17; monster capling 27 17');
@@ -329,6 +333,25 @@ assert.deepEqual(back.states.props, {});
   const p = must(areaOf('town').props.find(o => o.id === 'hay-3'), 'hay-3'), events: GameEvent[] = [];
   landEffect(t, events, { tag: 'fire', react: false }, MAGE, { kind: 'prop', id: 'hay-3' }, p.x, p.y);
   assert.equal(propStateOf(t, 'town', 'hay-3'), null);
+}
+
+// ---- the look of each state is held on whoever, and whatever prop, has one (scenes/worldFx.ts), and on nothing else
+{
+  const looks = (t: World): string[] => {
+    const held: string[] = [];
+    statesFx({ hold: (key, name, x, y, h = 0) => { held.push(`${key} ${name} ${x},${y},${h}`); } }, t);
+    return held;
+  };
+  const t = town('monster bramble-imp 23 17; monster capling 27 17');
+  assert.deepEqual(looks(t), [], 'nothing holds a state: nothing is shown');
+  land(t, 'dev:2', 'water');
+  const imp = monster(t, 'dev:2');
+  assert.deepEqual(looks(t), [`state:dev:2:wet state-wet ${imp.x},${imp.y},0`]);
+  const hay = must(areaOf('town').props.find(o => o.id === 'hay-1'), 'hay-1'), events: GameEvent[] = [];
+  landEffect(t, events, { tag: 'fire' }, MAGE, { kind: 'prop', id: 'hay-1' }, hay.x, hay.y);
+  assert.deepEqual(looks(t), [`state:dev:2:wet state-wet ${imp.x},${imp.y},0`, `state:prop:hay-1:burning prop-burning ${hay.x},${hay.y + 8},${hay.foot.y * 0.7}`], 'a burning bale has a blaze of its own, held part way up it');
+  delete t.states.actors['dev:2'];
+  assert.equal(looks(t).length, 1, 'a prop alone still shows');
 }
 
 console.log('states ok');
