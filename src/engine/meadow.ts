@@ -11,6 +11,8 @@ export const TUFT_BYTES = 4;
 export const TUFT_KINDS = 8, TUFT_W = 16, TUFT_H = 14;
 /** How far beyond the edge of the map the grass goes on (the ground repeats its last tile there). */
 const BEYOND = 224;
+/** One tuft at most grows in each patch of the map this big, somewhere in it. */
+const STEP_X = 7, STEP_Y = 6;
 /** Rows of the map planted together: what is drawn is the rows the view can see. */
 const ROW = 32;
 
@@ -45,7 +47,7 @@ export function plant(px: Uint8ClampedArray, w: number, h: number): Planted {
   // a pixel of the ground, on the map or beyond it (diorama.ts's ground shader repeats the edge tile the same way)
   const wrap = (v: number, max: number): number => (v < 0 ? ((v % 32) + 32) % 32 : v >= max ? max - 32 + (v % 32) : v);
   const kind = (x: number, y: number): 0 | 1 | 2 => grassAt(px, (wrap(y, h) * w + wrap(x, w)) * 4);
-  const STEP_X = 7, STEP_Y = 6, x0 = -BEYOND, x1 = w + BEYOND, y0 = -BEYOND, y1 = h + BEYOND;
+  const x0 = -BEYOND, x1 = w + BEYOND, y0 = -BEYOND, y1 = h + BEYOND;
   const found: number[] = [], rows: number[] = [];
   for (let ry = y0; ry < y1; ry += ROW) {
     rows.push(found.length / 6);
@@ -61,7 +63,7 @@ export function plant(px: Uint8ClampedArray, w: number, h: number): Planted {
       const chance = (edge ? 0.85 : t < 0.42 ? 0.08 : 0.3 + 1.7 * (t - 0.42)) * (k === 1 ? 0.45 : 1);
       if (hash(gx, gy, 3) > chance) continue;
       // along the lawn's far edge it stands up over the painted border, and hides that it is painted
-      const tall = (north ? 11 : edge ? 7 : 4 + 8.5 * t) * (0.7 + 0.5 * hash(gx, gy, 4));
+      const tall = Math.min(TUFT_H, (north ? 11 : edge ? 7 : 4 + 8.5 * t) * (0.7 + 0.5 * hash(gx, gy, 4)));
       found.push(x, y, wrap(x, w), wrap(y, h), Math.floor(hash(gx, gy, 5) * TUFT_KINDS), tall);
     }
   }
@@ -78,6 +80,7 @@ export function plant(px: Uint8ClampedArray, w: number, h: number): Planted {
 /** The tufts standing between two lines across the map: the first, and how many. */
 export function between(m: Planted, y0: number, y1: number): { from: number; count: number } {
   const last = m.rows.length - 1, row = (y: number): number => Math.max(0, Math.min(last, Math.floor((y - m.top) / ROW)));
-  const from = m.rows[row(y0)] ?? 0, to = m.rows[Math.min(last, row(y1) + 1)] ?? m.count;
+  // a patch that starts in one row may hold its tuft a little way into the next
+  const from = m.rows[row(y0 - STEP_Y)] ?? 0, to = m.rows[Math.min(last, row(y1) + 1)] ?? m.count;
   return { from, count: Math.max(0, to - from) };
 }

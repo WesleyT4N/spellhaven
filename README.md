@@ -57,6 +57,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run defenseart` | Rebuild the defenses' sprites and icons from `art-src/defenses/` (needs Python with Pillow) |
 | `npm run gardenart` | Redraw the garden's soil sheets and the two seed icons, and copy the sown mounds, the young redcaps and the turnips from `art-src/garden/` (needs Python with Pillow) |
 | `npm run treeart` | Rebuild the trees' cut, shake and fall sheets and stumps in `assets/props/trees/` from `art-src/trees/`, and draw the Wood icon (needs Python with Pillow) |
+| `npm run tuftart` | Draw the grass tufts that stand on the lawns, `assets/stage/tufts.png` (needs Python with Pillow) |
 | `npm run mineart` | Rebuild the mine's rocks and their cracked looks, the hole, ladder, lift and mouth, the Rubble Mite's and Drip Slime's strips, and the Stone and Crystal icons from `art-src/mine/` (needs Python with Pillow) |
 | `npm run raidart` | Cut the Dusk Moth's, Bark Ram's, Balm Toad's, Briar Mother's and Slag Golem's strips from `art-src/raid/`, and draw the raid's marks into the UI kit: the weak and resisted marks, the gate arrows, the boss's skull and the element pips (needs Python with Pillow) |
 | `npm run upgradeart` | Rebuild the tower upgrades' sprites and the smith's order book from `art-src/upgrades/` (needs Python with Pillow) |

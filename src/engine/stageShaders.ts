@@ -24,7 +24,6 @@ vec4 texAA(sampler2D t, vec2 px, vec2 w, vec2 size){
 }
 float outside(vec2 m){ return max(max(-m.x, m.x - uArea.x), max(-m.y, m.y - uArea.y)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-#ifdef RICH
 uniform sampler2D uNoise; uniform vec4 uMist; uniform vec4 uView; uniform float uCloud; uniform float uWet;
 // soft noise that repeats, 0 to 1: broad in r, finer in g
 vec2 noise(vec2 p){ return texture(uNoise, p).rg; }
@@ -32,21 +31,18 @@ vec2 noise(vec2 p){ return texture(uNoise, p).rg; }
 float clouds(vec2 m){ return 1.0 - uCloud * smoothstep(0.5, 0.72, noise(m / vec2(1150.0, 900.0) + uTime * vec2(0.0065, 0.0022)).r); }
 // the air between: haze toward the far side of the view, and low mist that drifts over the ground
 vec3 air(vec3 c, vec3 p, float a){
-#ifdef AIR
   float far = clamp((uView.y + uView.w * 0.62 - p.y) / uView.w, 0.0, 1.0);
   float low = exp(-max(p.z, 0.0) / 20.0) * smoothstep(0.42, 0.78, noise(p.xy / vec2(620.0, 300.0) + uTime * vec2(0.009, 0.003)).r);
   c = mix(c, uMist.rgb * a, clamp(uMist.a * (far * far * 1.1 + low * 0.8), 0.0, 0.8));
-#endif
   return c;
 }
-#endif
 `;
 
 /**
  * The light, from Three.js: its own uniforms for the sky (ambientLightColor), the sun or moon (directionalLights[0])
  * and the lamps (pointLights), and its own shadow maps and their lookups (getShadow, getPointShadow). How they add up
- * is the stage's: no surface turns its face to a light (the sprites are painted with their shading), so the sky lights
- * everything, the sun lights what it can see, and a lamp lights what is near it on the map. Lamps reach as far in
+ * is the stage's: a card turns its face to no light (the sprites are painted with their shading), so the sky lights it,
+ * the sun lights it where it can see it, and a lamp lights it when it is near on the map; a model's faces do turn. Lamps reach as far in
  * every direction across the map, so their pools stay round on the screen as in the flat game; Three.js holds their
  * reach in the stretched scene (1 / SIN of it). Each lamp's place on the map and its reach there are worked out once a
  * frame (uLampAt, in the same order as Three.js's pointLights), not again for every pixel.
@@ -84,11 +80,9 @@ vec3 sunColour(){
   return vec3(0.0);
 #endif
 }
-#ifdef RICH
 // how the surface leans, for the light that rakes over it (0 when flat); whether it is a model's face, which turns from
 // a light; and the way most of the lamps' light comes from, gathered as they are added up
 vec3 leans = vec3(0.0); bool faced = false; vec3 from = vec3(0.0);
-#endif
 // the lamps' light at a point of the map p whose seen side faces n; with always the lamp's shadow is tested whichever way it faces
 vec3 lamps(vec3 p, vec3 n, bool always){
   vec3 sum = vec3(0.0);
@@ -100,12 +94,10 @@ vec3 lamps(vec3 p, vec3 n, bool always){
     float a = 1.0 - length(p - at) * lamp.w;
     if (a <= 0.0) continue;
     vec3 c = pointLights[i].color * a * a;
-#ifdef RICH
     vec3 way = normalize(at - p);
     c *= clamp(1.0 + dot(leans.xy, way.xy) * 1.9, 0.3, 2.1);
     if (faced) c *= mix(smoothstep(-0.35, 0.55, dot(n, way)), 1.0, max(n.z, 0.0));
     from += way * (c.r + c.g + c.b);
-#endif
 #if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
     // looked up a little nearer the lamp, so a card is not darkened by itself
     vec3 back = vPointShadowCoord[0].xyz / vPointShadowCoord[0].w;
@@ -190,9 +182,8 @@ void main(){
 
 export const FRAG_GROUND = LIT + `
 in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
-uniform sampler2D uGround; uniform sampler2D uOver; uniform sampler2D uShadow; uniform sampler2D uWater;
+uniform sampler2D uGround; uniform sampler2D uOver; uniform sampler2D uShadow;
 uniform vec4 uOverRect; uniform vec2 uRes; uniform float uVoid;
-#ifdef RICH
 uniform sampler2D uRelief; uniform sampler2D uMirror; uniform vec3 uSkyC;
 // rings where raindrops land: one drop to a cell, each at its own beat
 float drops(vec2 m, float size){
@@ -202,33 +193,21 @@ float drops(vec2 m, float size){
   f.y *= 1.3;
   return (1.0 - t) * step(abs(length(f) - t * size * 0.36), 0.8);
 }
-#endif
 out vec4 o;
 void main(){ ${UNPACK}
   vec2 m = vMap.xy;
   vec2 w0 = fwidth(m);
   vec2 t = m / 32.0, cells = uArea / 32.0;
-  float water = smoothstep(0.6, 0.85, texture(uWater, (clamp(t, vec2(0.0), cells) + 0.5) / (cells + 1.0)).r);
   // off the map the tile at the edge repeats, so grass stays grass and a road runs on
   vec2 px = (clamp(floor(t), vec2(0.0), cells - 1.0) + fract(t)) * 32.0;
-#ifdef RICH
   // the ground's relief, worked out from its picture (FRAG_RELIEF): which way each pixel leans, and what it is made of
   vec4 rel = texelFetch(uRelief, ivec2(px), 0);
   float isWater = step(0.8, rel.a), isGrass = step(0.1, rel.a) * step(rel.a, 0.4), isStone = step(0.45, rel.a) * step(rel.a, 0.7);
-#endif
-#if !defined( WATER )
-  px += water * 1.3 * vec2(sin(m.y * 0.23 + uTime * 1.3), cos(m.x * 0.19 + uTime * 1.1));
-#endif
   vec3 col = texAA(uGround, px, w0, uArea).rgb;
 #ifdef WET
   // wet ground is darker, and rain gathers in the hollows of the paving and the roads
   float pool = uWet * (1.0 - isWater) * (1.0 - isGrass * 0.85) * (0.34 + 0.66 * smoothstep(0.4, 0.54, noise(m / 210.0).r));
   col *= 1.0 - 0.42 * pool - 0.1 * uWet;
-#endif
-#ifndef WATER
-  // the sun on the water: a slow sheen and pin-point glints
-  float glint = step(0.988, hash(floor(m / 2.0) + floor(uTime * 5.0) * 7.0));
-  col += water * (0.07 * sin(m.x * 0.05 + m.y * 0.11 + uTime * 0.8) + 0.05 + glint * 0.9) * (0.35 + ambientLightColor + sunColour());
 #endif
   vec2 ov = (m - uOverRect.xy) / uOverRect.zw;
   vec4 glow = vec4(0.0);
@@ -243,17 +222,12 @@ void main(){ ${UNPACK}
   // own softened picture of them), and the lamps
   float sh = texture(uShadow, gl_FragCoord.xy / uRes).r;
   float sunHere = 1.0 - sh;
-#ifdef SUNNY
   sunHere *= clouds(m);
-#endif
-#ifdef RELIEF
   leans = vec3((rel.rg * 2.0 - 1.0) * (1.0 - isWater), 0.0);
   vec3 sunWay = normalize(toSun());
   sunHere *= clamp(1.0 + dot(leans.xy, sunWay.xy) * 1.3, 0.45, 1.35);
-#endif
   vec3 light = ambientLightColor + sunColour() * sunHere + lamps(vec3(m, 0.0), vec3(0.0, 0.0, 1.0), true);
   col *= light;
-#ifdef WATER
   if (isWater > 0.5) {
     // on the game's own pixel grid, so the ripples are pixel art too
     vec2 q = floor(m) + 0.5;
@@ -281,7 +255,6 @@ void main(){ ${UNPACK}
     col += uWet * drops(q, 26.0) * 0.22 * (light + 0.2);
 #endif
   }
-#endif
 #ifdef WET
   if (isWater < 0.5 && pool > 0.02) {
     // what stands over the wet ground shows in it, smeared toward the viewer; a lamp makes a long streak of light
@@ -295,9 +268,7 @@ void main(){ ${UNPACK}
   }
 #endif
   col = col * (1.0 - glow.a) + glow.rgb * 1.25;
-#ifdef RICH
   col = air(col, vec3(m, 0.0), 1.0);
-#endif
   float far = outside(m);
   col = mix(col, uFog, max(smoothstep(64.0, 520.0, far), step(0.5, uVoid) * step(-2.0, far)));
   o = vec4(col, 1.0);
@@ -318,7 +289,6 @@ void main(){ ${UNPACK}
   // atlas plus 4 times the shadow id, and the side seen faces n)
   bool card = floor(floor(vMisc.x + 0.5) / 4.0) >= ${CARD.toFixed(1)};
   vec3 n = -cross(dFdx(vMap), dFdy(vMap));
-#ifdef SUNNY
   vec3 un = normalize(n), sunWay = normalize(toSun());
   faced = !card;
   // a model's face takes the sun by how far it turns to it, and the sky by how far it looks up; under it all is the
@@ -349,21 +319,16 @@ void main(){ ${UNPACK}
       light += lampEdge * inked * min(strength, 2.0) * vec3(0.5, 0.36, 0.2);
     }
   }
-#else
-  vec3 light = ambientLightColor + sunColour() * sunLit(card || dot(n, toSun()) > 0.0) + lamps(vMap, n, card);
-#endif
   // vMisc.z: 0 to 1 shines by itself; below 0 is a wall turned from the light; above 1 is a window lit from inside
   light = mix(light, max(light, vec3(1.0)) * 1.15, clamp(vMisc.z, 0.0, 1.0)) * (1.0 + min(vMisc.z, 0.0));
   vec3 col = t.rgb * light;
   float lit = max(vMisc.z - 1.0, 0.0);
   col += vec3(1.7, 1.05, 0.42) * lit * t.a * (0.3 + 0.7 * dot(t.rgb, vec3(0.3, 0.59, 0.11)));
-#ifdef RICH
 #ifdef WET
   // rain on whatever faces the sky: a cold sheen
   col += uWet * t.a * max(normalize(n).z, 0.0) * (card ? 0.0 : 0.07) * (light + 0.1);
 #endif
   col = air(col, vMap, t.a);
-#endif
   col = mix(col, uFog * t.a, smoothstep(64.0, 520.0, outside(vMap.xy)));
   o = vec4(col, t.a);
 }`;
@@ -514,7 +479,6 @@ export const FRAG_FINAL = `precision highp float;
 in vec2 vUV;
 uniform sampler2D uScene; uniform sampler2D uBlur; uniform sampler2D uBloom; uniform sampler2D uDepth; uniform sampler2D uInkDepth; uniform sampler2D uInkLines;
 uniform vec2 uNearFar; uniform vec2 uPx; uniform vec3 uInk; uniform vec3 uFocus; uniform float uBloomK; uniform float uTime; uniform vec4 uShaft; uniform float uVignette;
-#ifdef RICH
 uniform float uRain; uniform vec4 uGrade;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // one sheet of falling rain: thin slanting streaks on the game's pixel grid
@@ -526,7 +490,6 @@ float rain(vec2 g, float size, float speed, float seed){
   float at = fract(y / 120.0), streak = 0.05 + 0.1 * k;
   return step(0.6, k) * step(abs(p.x - (col + 0.2 + 0.6 * hash(vec2(row, col))) * size), 0.55) * smoothstep(streak, 0.0, abs(at - 0.5));
 }
-#endif
 out vec4 o;
 float depthAt(vec2 uv){
   float z = texture(uDepth, uv).r * 2.0 - 1.0;
@@ -560,12 +523,10 @@ void main(){
 #ifdef WET
   { vec2 g = floor(vUV / uPx); c += uRain * (rain(g, 17.0, 760.0, 1.0) * 0.2 + rain(g, 9.0, 560.0, 2.0) * 0.1) * vec3(0.72, 0.85, 1.0); }
 #endif
-#ifdef SUNNY
   // the grade: cool in the dark parts, warm in the light ones, and a little more reach between them
   { float g = dot(c, vec3(0.3, 0.59, 0.11));
     c *= mix(vec3(1.0 - uGrade.x * 0.5, 1.0, 1.0 + uGrade.x), vec3(1.0 + uGrade.y, 1.0 + uGrade.y * 0.25, 1.0 - uGrade.y), smoothstep(0.12, 0.72, g));
     c = mix(c, c * c * (3.0 - 2.0 * min(c, vec3(1.0))), uGrade.z * step(c, vec3(1.0))); }
-#endif
   // bright light rolls off instead of clipping
   vec3 x = max(c - 0.82, 0.0);
   c = c - x + 0.18 * (1.0 - exp(-x * 3.5));

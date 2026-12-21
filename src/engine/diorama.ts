@@ -24,7 +24,6 @@ import { must } from '../must';
 import { isRecord } from '../guards';
 import { ToonFx } from './toonFx';
 import { between, plant, TUFT_BYTES, TUFT_FLOATS, TUFT_H, TUFT_KINDS, TUFT_W, type Planted } from './meadow';
-import { definesOf, isPlain, LIVING, type Effects } from './stageLook';
 import {
   CARD, FEET, FRAG_BLUR, FRAG_BRIGHT, FRAG_CARD, FRAG_COPY, FRAG_DEPTH, FRAG_FINAL, FRAG_FRONT, FRAG_GLOW, FRAG_GROUND, FRAG_ID, FRAG_INK, FRAG_MEADOW,
   FRAG_MIRROR, FRAG_RELIEF, FRAG_SHADOW, FRAG_SUN_GROUND, LAMPS, VERT_FULL, VERT_GLOW, VERT_GLOW_MIRROR, VERT_LIT, VERT_MEADOW, VERT_MIRROR, VERT_WORLD,
@@ -67,7 +66,7 @@ export interface DioramaLook {
   /** Depth of field: how far from the focus stays sharp, and over how much more it goes fully soft (map pixels of depth). */
   dofRange: number; dofFall: number;
   vignette: number;
-  /** For the stage's effects (stageLook.ts): how much of the sun the clouds take, the haze's colour and strength, the sky as water shows it, how hard it rains, and the grade (cool shadows, warm lights, contrast). */
+  /** How much of the sun the drifting clouds take, the haze's colour and strength, the sky as water shows it, how hard it rains (0 to 1), and the grade (cool shadows, warm lights, contrast). */
   cloud: number; mist: [number, number, number, number]; sky: [number, number, number]; rain: number; grade: [number, number, number];
   /** Off the map there is nothing (a room), not more ground. */
   void: boolean;
@@ -153,7 +152,7 @@ const shared = () => ({
   uTime: num(), uFog: vec3(), uArea: vec2(), uOverRect: vec4(), uSize0: vec2(), uSize1: vec2(), uViewToMap: { value: new Matrix4() },
   uLampAt: { value: Array.from({ length: LAMPS }, () => new Vector4()) },
   uAtlas0: tex(), uAtlas1: tex(), uGround: tex(), uOver: tex(), uShadow: tex(), uWater: tex(),
-  // what the effects need (stageLook.ts)
+  // the clouds, the haze, the wet, and the light as the grass and the reflections take it
   uNoise: tex(), uRelief: tex(), uMirror: tex(), uTufts: tex(), uTuftSize: { value: new Vector2(TUFT_W * TUFT_KINDS, TUFT_H) },
   uMist: vec4(), uView: vec4(), uCloud: num(), uWet: num(), uSkyC: vec3(), uPlainLight: vec3(), uSkyLight: vec3(), uSunLight: vec3(),
   uLampC: { value: Array.from({ length: LAMPS }, () => new Vector3()) }, uFeet: { value: Array.from({ length: FEET }, () => new Vector3()) },
@@ -307,7 +306,6 @@ export class Diorama {
       glowMirror: shader(VERT_GLOW_MIRROR, FRAG_GLOW, {}, { depthTest: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor }),
       meadow: shader(VERT_MEADOW, FRAG_MEADOW, u, DEPTH),
     };
-    this.define();
     u.uNoise.value = noisePicture();
     const m = this.m;
     this.cards = new Batch(FLOATS, WORLD, 1 << 15, [m.card, m.mirror]);
@@ -364,25 +362,23 @@ export class Diorama {
     this.post.material = m.copy;
   }
 
-  // the effects that are on (stageLook.ts), and what each area needs made for them
-  private on: Effects = LIVING;
+  // what is made of an area's ground when it comes on: its relief and its grass
   private groundPic: HTMLCanvasElement | null = null;
-  private relief: WebGLRenderTarget | null = null; private reliefFor = -1; private plantedFor = -1; private grounds = 0;
+  private relief: WebGLRenderTarget | null = null; private reliefFor = -1; private grounds = 0; private grown = false;
   private planted: Planted | null = null; private lawn: Mesh | null = null;
   private wetGrid: { w: number; h: number; data: Uint8Array } | null = null;
   private feetN = 0;
 
-  /** Which effects the stage draws with. Setting them builds the shaders again on the next frame. */
-  get effects(): Effects { return this.on; }
-  set effects(e: Effects) { this.on = e; this.define(); }
-  private define(): void {
-    const d = definesOf(this.on);
-    for (const mat of Object.values(this.m)) {
-      const { LIGHT_VIEW, OWN } = mat.defines;
-      mat.defines = { ...d, ...(LIGHT_VIEW ? { LIGHT_VIEW } : {}), ...(OWN ? { OWN } : {}) };
-      mat.needsUpdate = true;
-    }
+  // rain is a line in the shaders (`WET`), so a dry day does not pay for it: Three.js builds them again at the first rain, and keeps both
+  private wet = false;
+  private rains(on: boolean): void {
+    if (on === this.wet) return;
+    this.wet = on;
+    for (const mat of [this.m.ground, this.m.card, this.m.final]) { mat.defines = on ? { WET: 1 } : {}; mat.needsUpdate = true; }
   }
+
+  /** Another area's ground came on: its grass is planted before the next picture is drawn. */
+  replant(): void { this.grown = false; }
 
   /** Someone stands here: the grass within `r` pixels leans away. */
   feet(x: number, y: number, r: number): void {
@@ -399,10 +395,10 @@ export class Diorama {
     return false;
   }
 
-  /** Make what the effects need of the ground now shown, if it is not the one they were made of: its relief and its grass. */
-  private groundwork(): void {
+  /** Work out the relief and the grass of the ground now shown, if they are another's. No grass grows in a room. */
+  private groundwork(room: boolean): void {
     const pic = this.groundPic, u = this.u;
-    if (!pic || isPlain(this.on)) return;
+    if (!pic) return;
     if (this.reliefFor !== this.grounds) {
       this.reliefFor = this.grounds;
       if (this.relief?.width !== pic.width || this.relief.height !== pic.height) {
@@ -413,9 +409,9 @@ export class Diorama {
       this.r.setRenderTarget(this.relief); this.r.render(this.post, this.flat);
       u.uRelief.value = this.relief.texture;
     }
-    if (this.on.meadow && this.plantedFor !== this.grounds) {
-      this.plantedFor = this.grounds;
-      const px = pic.getContext('2d')?.getImageData(0, 0, pic.width, pic.height).data;
+    if (!this.grown) {
+      this.grown = true;
+      const px = room ? undefined : pic.getContext('2d')?.getImageData(0, 0, pic.width, pic.height).data;
       const p = this.planted = px ? plant(px, pic.width, pic.height) : null;
       this.lawn?.geometry.dispose(); this.lawn = null;
       if (p?.count) {
@@ -768,14 +764,15 @@ export class Diorama {
     const own = lights[first]?.shadow, ownAt = this.mu.lampDepth.uOwn.value;
     if (own) ownAt.set(own.x, own.y, own.r);
 
-    // what the effects are told of the hour and the weather
-    const on = this.on, rain = on.rain ? look.rain : 0;
+    // the hour and the weather
+    const rain = look.void ? 0 : look.rain;
+    this.rains(rain > 0);
     u.uMist.value = look.mist; u.uCloud.value = look.cloud; u.uWet.value = rain; u.uSkyC.value.fromArray(look.sky);
     const uv = u.uView.value; uv[0] = cam.x; uv[1] = cam.y; uv[2] = cam.viewW; uv[3] = cam.viewH;
     const sc = this.sky.color, su = this.sun.color;
     u.uSkyLight.value.set(sc.r, sc.g, sc.b); u.uSunLight.value.set(su.r, su.g, su.b);
     u.uPlainLight.value.set(sc.r + su.r * 0.7, sc.g + su.g * 0.7, sc.b + su.b * 0.7);
-    this.groundwork();
+    this.groundwork(look.void);
 
     // 2. the shadow maps, drawn by Three.js at the first lit draw: everything that throws a shadow, seen from the sun
     // and from the shadow lamp. With nothing to throw one, the maps are left as they are and not used
@@ -800,7 +797,7 @@ export class Diorama {
     u.uShadow.value = s0.texture;
 
     // what the water and the wet ground show: everything standing on the stage, upside down under it
-    if ((on.water && !look.void && this.waterIn(x0, y0, x1, y1)) || rain > 0) {
+    if ((!look.void && this.waterIn(x0, y0, x1, y1)) || rain > 0) {
       r.setRenderTarget(T.mirror); r.setClearColor(0x000000, 0); r.clear(true, true, false);
       this.draw(this.stillPanels, 2); this.draw(this.panels, 2); this.draw(this.stillCards, 1); this.draw(this.cards, 1); this.draw(this.glows, 1);
       u.uMirror.value = T.mirror.texture;
@@ -814,7 +811,7 @@ export class Diorama {
     g.uRes.value.set(T.scene.width, T.scene.height);
     g.uVoid.value = look.void ? 1 : 0;
     this.drawLit([ground]);
-    if (on.meadow && this.lawn && this.planted && u.uTufts.value) {
+    if (this.lawn && this.planted && u.uTufts.value) {
       const m = between(this.planted, overRect.y, overRect.y + overRect.h);
       this.lawn.geometry.setDrawRange(m.from * 6, m.count * 6);
       if (m.count) r.render(this.lawn, this.camera);
@@ -859,14 +856,14 @@ export class Diorama {
     const f = this.mu.final;
     f.uInkLines.value = this.lines.texture;
     f.uScene.value = T.scene.texture; f.uBlur.value = h0.texture; f.uBloom.value = q0.texture;
-    f.uDepth.value = T.scene.depthTexture; f.uInkDepth.value = T.ink.depthTexture; 
+    f.uDepth.value = T.scene.depthTexture; f.uInkDepth.value = T.ink.depthTexture;
     f.uNearFar.value.set(this.camera.near, this.camera.far);
     f.uPx.value.set(1 / cam.viewW, 1 / cam.viewH);
     // how far the focus is from the camera, along its view
     const depth = -this.v.set(focus.x, 0, focus.y / SIN).applyMatrix4(this.camera.matrixWorldInverse).z;
     f.uFocus.value.set(depth, look.dofRange, look.dofFall);
     f.uBloomK.value = look.bloom; f.uTime.value = time; f.uShaft.value = look.shaft; f.uVignette.value = look.vignette;
-    f.uRain.value = look.void ? 0 : rain; f.uGrade.value.fromArray(look.grade);
+    f.uRain.value = rain; f.uGrade.value.fromArray(look.grade);
     this.pass(null, 'final', T.scene.texture);
   }
 }
