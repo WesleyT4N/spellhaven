@@ -34,6 +34,7 @@ import { NameTownOverlay } from '../scenes/overlays/nameTown';
 import type { Overlay } from '../scenes/overlays/overlay';
 import { BoardOverlay, QuestLogOverlay } from '../scenes/overlays/requests';
 import { TalkOverlay } from '../scenes/overlays/talk';
+import { TravellersOverlay } from '../scenes/overlays/travellers';
 import { WeekSummaryOverlay } from '../scenes/overlays/weekSummary';
 import { talkTag } from '../scenes/requestText';
 import { loadUiFonts } from '../scenes/ui';
@@ -42,7 +43,7 @@ import { drawToasts } from '../scenes/toasts';
 import { storySpeaker } from './scriptCatalogue';
 import { must } from '../must';
 
-registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png'], { query: '?url', import: 'default', eager: true }));
+registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png', '../../assets/props/{sela,orrin,bathhouse,waygate}.png'], { query: '?url', import: 'default', eager: true }));
 registerAssetData(import.meta.glob(['../../assets/ui/kit.json', '../../assets/ink.json'], { import: 'default', eager: true }));
 
 /** The preview's copy of the script: the same object the game's `line()` reads, so writing here changes what the screens say. */
@@ -242,6 +243,9 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
       () => toast(withTown(SCRIPT['toast.named']?.[0] ?? '', picked)),
     ] };
   }
+  // the travellers' own words are on their cards; everything else about the growing town (and a remark over a head) is a line on the picture
+  if (family === 'growth' && (key === 'choose' || part === 'offer')) return { backdrop: 'town', parts: [() => ({ overlay: new TravellersOverlay(key, () => undefined) })] };
+  if (family === 'growth') return { backdrop: 'town', parts: [() => toast(lines[0] ?? '')] };
   if (id.startsWith('garden.')) return { backdrop: 'town', parts: [() => toast(lines[0] ?? '')] };
   if (id === 'toast.named') return { backdrop: 'town', parts: [() => toast(withTown(lines[0] ?? '', townNow()))] };
 
