@@ -6,6 +6,6 @@ import { registerPacks } from './engine/assets';
 
 registerPacks({
   urls: import.meta.glob<string>(['../packs/**/*.{png,mp3}', '../packs/*/models/*.glb'], { query: '?url', import: 'default', eager: true }),
-  late: import.meta.glob<string>('../packs/*/figures/*.glb', { query: '?url', import: 'default' }),
+  late: import.meta.glob<string>('../packs/*/figures/**/*.glb', { query: '?url', import: 'default' }),
   data: import.meta.glob('../packs/**/*.json', { import: 'default', eager: true }),
 });

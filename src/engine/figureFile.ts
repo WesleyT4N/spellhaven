@@ -1,7 +1,7 @@
 // A figure: a character modelled in 3D as a set of rigid parts hung on a small skeleton, and the file it is kept in.
 //
-// The file is a glTF binary (.glb), so any 3D viewer opens it: one mesh, with three extra numbers a corner that the
-// game needs (`_PART`: which bone it rides, which material it wears, which inked part it belongs to), and the skeleton
+// The file is a glTF binary (.glb), so any 3D viewer opens it: one mesh, with four extra numbers a corner that the
+// game needs (`_PART`: which bone it rides, which material it wears, which inked part it belongs to, how open it lies), and the skeleton
 // and the materials in the mesh's `extras`. art-src/forge/ makes them (`npm run forge`), engine/figures.ts draws them.
 //
 // Places are in game pixels, y up, x to the viewer's right and z toward the viewer when the figure faces south.
@@ -24,6 +24,8 @@ export interface Figure {
   pos: Float32Array; nrm: Float32Array;
   /** Three numbers a corner: bone, paint, inked part. */
   part: Uint8Array;
+  /** One number a corner, if worked out: how open it lies, 255 in the open and less in a nook where little light comes. */
+  shade?: Uint8Array;
   index: Uint32Array;
 }
 
@@ -37,7 +39,7 @@ export function writeFigure(f: Figure): Uint8Array {
   // three numbers a corner, in rows padded to a multiple of four bytes as a glTF file wants
   const n = f.pos.length / 3, pos = new Int16Array(n * 4), nrm = new Int8Array(n * 4), part = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
-    pos[i * 4 + k] = Math.round((f.pos[i * 3 + k] ?? 0) * FINE); nrm[i * 4 + k] = Math.round((f.nrm[i * 3 + k] ?? 0) * 127); part[i * 4 + k] = f.part[i * 3 + k] ?? 0;
+    pos[i * 4 + k] = Math.round((f.pos[i * 3 + k] ?? 0) * FINE); nrm[i * 4 + k] = Math.round((f.nrm[i * 3 + k] ?? 0) * 127); part[i * 4 + k] = f.part[i * 3 + k] ?? 0; part[i * 4 + 3] = f.shade?.[i] ?? 255;
   }
   const small = n < 65536, index = small ? new Uint16Array(f.index) : f.index;
   const views: Uint8Array[] = [pos, nrm, part, index].map(a => new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
@@ -53,7 +55,7 @@ export function writeFigure(f: Figure): Uint8Array {
     accessors: [
       { bufferView: 0, componentType: SHORT, count: n, type: 'VEC3', min: lo, max: hi },
       { bufferView: 1, componentType: BYTE, normalized: true, count: n, type: 'VEC3' },
-      { bufferView: 2, componentType: UBYTE, count: n, type: 'VEC3' },
+      { bufferView: 2, componentType: UBYTE, count: n, type: 'VEC4' },
       { bufferView: 3, componentType: small ? USHORT : UINT, count: f.index.length, type: 'SCALAR' },
     ],
     bufferViews, buffers: [{ byteLength: at }],
@@ -91,11 +93,12 @@ export function readFigure(bytes: Uint8Array): Figure {
     return bytes.slice(bin + v.byteOffset, bin + v.byteOffset + v.byteLength).buffer;
   };
   const wp = new Int16Array(cut(0)), wn = new Int8Array(cut(1)), wide = new Uint8Array(cut(2)), n = wide.length / 4;
-  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), part = new Uint8Array(n * 3);
+  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), part = new Uint8Array(n * 3), shade = new Uint8Array(n);
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { pos[i * 3 + k] = (wp[i * 4 + k] ?? 0) / FINE; nrm[i * 3 + k] = (wn[i * 4 + k] ?? 0) / 127; part[i * 3 + k] = wide[i * 4 + k] ?? 0; }
+  for (let i = 0; i < n; i++) shade[i] = wide[i * 4 + 3] ?? 255;
   const index = n < 65536 ? new Uint32Array(new Uint16Array(cut(3))) : new Uint32Array(cut(3));
   return {
     name: typeof mesh.name === 'string' ? mesh.name : '', tall: isNum(extras.tall) ? extras.tall : 40, flat: extras.flat === true, bones, paints,
-    pos, nrm, part, index,
+    pos, nrm, part, shade, index,
   };
 }

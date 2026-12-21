@@ -9,7 +9,7 @@
 //
 // The stage makes one of these the first time a scene puts a figure on it (`Diorama.figure`).
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, FrontSide, GLSL3, Group, LessEqualDepth, Mesh, NoBlending, RawShaderMaterial, Vector3, Vector4,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, FrontSide, GLSL3, Group, LessEqualDepth, Mesh, NoBlending, RawShaderMaterial, Vector2, Vector3, Vector4,
   type Camera, type IUniform, type Matrix4, type Scene, type ShaderMaterial, type WebGLRenderer,
 } from 'three';
 import { must } from '../must';
@@ -35,15 +35,17 @@ export interface FigureOpts {
   glow?: number;
   /** Throws a shadow. */
   casts?: boolean;
+  /** Stands straight up, as a house does, and does not lean back so that its face shows. */
+  upright?: boolean;
 }
 
 /** From a corner of the figure to the map: carried by its bone, leant back, and set down at its feet. */
 const PLACE = (cos: number, sin: number): string => `
-uniform vec4 uBones[${BONES * 3}]; uniform vec4 uAt;
+uniform vec4 uBones[${BONES * 3}]; uniform vec4 uAt; uniform vec2 uLean;
 vec3 byBone(vec4 q, int b){ return vec3(dot(uBones[b * 3], q), dot(uBones[b * 3 + 1], q), dot(uBones[b * 3 + 2], q)); }
 vec3 onMap(vec3 p, int b){
   vec3 f = byBone(vec4(p, 1.0), b) * uAt.w;
-  float up = f.y * ${Math.cos(LEAN).toFixed(5)} + f.z * ${Math.sin(LEAN).toFixed(5)}, out_ = f.z * ${Math.cos(LEAN).toFixed(5)} - f.y * ${Math.sin(LEAN).toFixed(5)};
+  float up = f.y * uLean.x + f.z * uLean.y, out_ = f.z * uLean.x - f.y * uLean.y;
   return vec3(uAt.x + f.x, uAt.y + out_ * ${sin.toFixed(6)}, uAt.z + up * ${cos.toFixed(6)});
 }`;
 const HOLES = 'if (uFade > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < uFade) discard;';
@@ -52,13 +54,13 @@ const VERT_LIT = (straight: string, cos: number, sin: number): string => `#inclu
 #include <shadowmap_pars_vertex>
 in vec4 aPart; in vec3 aLight; in vec3 aBase; in vec3 aDark;
 uniform vec3 uClear;
-out vec4 vMapS; out float vL; out vec3 vLight; out vec3 vBase; out vec3 vDark; out float vGlow;
+out vec4 vMapS; out float vL; out vec3 vLight; out vec3 vBase; out vec3 vDark; out float vGlow; out float vOpen;
 ${straight}${PLACE(cos, sin)}
 void main(){
   int b = int(aPart.x + 0.5);
   vec3 p = onMap(position, b), n = normalize(byBone(vec4(normal, 0.0), b));
   vL = dot(vec3(n.x, n.y * ${Math.cos(LOOK).toFixed(5)} - n.z * ${Math.sin(LOOK).toFixed(5)}, n.y * ${Math.sin(LOOK).toFixed(5)} + n.z * ${Math.cos(LOOK).toFixed(5)}), vec3(${KEY.join(', ')}));
-  vLight = aLight; vBase = aBase; vDark = aDark; vGlow = aPart.z / 255.0;
+  vLight = aLight; vBase = aBase; vDark = aDark; vGlow = aPart.z / 255.0; vOpen = aPart.w / 255.0;
   float s;
   vec4 v = straight(viewMatrix * modelMatrix, p, s);
   vMapS = vec4(p * s, s);
@@ -75,7 +77,7 @@ void main(){
   gl_Position = projectionMatrix * v;
 }`;
 const FRAG_LIT = (lit: string): string => `${lit}
-in vec4 vMapS; in float vL; in vec3 vLight; in vec3 vBase; in vec3 vDark; in float vGlow;
+in vec4 vMapS; in float vL; in vec3 vLight; in vec3 vBase; in vec3 vDark; in float vGlow; in float vOpen;
 uniform vec4 uTint; uniform float uFade; uniform float uGlow;
 out vec4 o;
 void main(){
@@ -85,6 +87,8 @@ void main(){
   float w = max(fwidth(vL), 0.001), shine = vGlow * uGlow;
   vec3 col = mix(vDark, vBase, clamp((vL - 0.06) / w + 0.5, 0.0, 1.0));
   col = mix(col, vLight, clamp((vL - 0.66) / w + 0.5, 0.0, 1.0));
+  // the nooks, where little light comes, go toward a cool violet
+  col *= mix(vec3(0.50, 0.44, 0.62), vec3(1.0), smoothstep(0.1, 0.8, vOpen));
   if (vGlow > 0.5) col = mix(vDark * 0.7, mix(vBase, vLight, step(0.35, vL)), uGlow);
   vec3 light = ambientLightColor + sunColour() * sunLit(true) + lamps(m, vec3(0.0, 0.0, -1.0), false);
   light = mix(light, max(light, vec3(1.0)) * 1.15, shine);
@@ -113,7 +117,7 @@ const FRAG_DEPTH = `precision highp float;
 flat in int vInk; out vec4 o; void main(){ o = vec4(1.0); }`;
 
 /** What each figure on the stage this frame needs told to the shaders. */
-interface Show { bones: Float32Array<ArrayBuffer>; at: Vector4; tint: Vector4; clear: Vector3; id: number; fade: number; glow: number }
+interface Show { bones: Float32Array<ArrayBuffer>; at: Vector4; tint: Vector4; clear: Vector3; id: number; fade: number; glow: number; upright: boolean }
 interface Slot { show: Show; lit: Mesh; ink: Mesh; cast: Mesh }
 /** What the stage lends: its light in GLSL, how it stands things up straight, its stretch, and a material lit by its scene. */
 export interface FigureStage {
@@ -136,7 +140,7 @@ export function figureGeometry(f: Figure): BufferGeometry {
       tone[0][i * 4 + k] = f.flat ? ((p.light[k] ?? 0) + (p.base[k] ?? 0)) / 2 : p.light[k] ?? 0; // cubes show many small tops: a softer light keeps them from looking striped
       tone[1][i * 4 + k] = p.base[k] ?? 0; tone[2][i * 4 + k] = p.dark[k] ?? 0;
     }
-    part[i * 4] = f.part[i * 3] ?? 0; part[i * 4 + 1] = f.part[i * 3 + 2] ?? 0; part[i * 4 + 2] = Math.round(p.glow * 255);
+    part[i * 4] = f.part[i * 3] ?? 0; part[i * 4 + 1] = f.part[i * 3 + 2] ?? 0; part[i * 4 + 2] = Math.round(p.glow * 255); part[i * 4 + 3] = f.shade?.[i] ?? 255;
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(f.pos, 3));
@@ -155,7 +159,7 @@ export class Figures {
   private readonly litOnes = new Group(); private readonly inkOnes = new Group();
   private readonly u = {
     uBones: { value: new Float32Array(BONES * 12) }, uAt: { value: new Vector4() }, uTint: { value: new Vector4() }, uClear: { value: new Vector3() },
-    uId: { value: 0 }, uFade: { value: 0 }, uGlow: { value: 1 },
+    uId: { value: 0 }, uFade: { value: 0 }, uGlow: { value: 1 }, uLean: { value: new Vector2() },
   };
   private readonly lit: ShaderMaterial; private readonly ink: ShaderMaterial; private readonly depth: ShaderMaterial;
   /** Toward the sun, in map pixels for each pixel up. */
@@ -186,7 +190,7 @@ export class Figures {
     if (t) show.tint.set(t[0], t[1], t[2], t[3]); else show.tint.set(0, 0, 0, 0);
     // how far toward the sun its shadow is looked up: past its own height
     show.clear.set(0, 0, f.tall * 0.6 * (o.scale ?? 1));
-    show.id = id; show.fade = o.fade ?? 0; show.glow = o.glow ?? 1;
+    show.id = id; show.fade = o.fade ?? 0; show.glow = o.glow ?? 1; show.upright = !!o.upright;
     s.lit.geometry = s.ink.geometry = s.cast.geometry = g;
     // a figure that is thinning away gets no ink: every hole in it would be outlined
     s.lit.visible = true; s.ink.visible = show.fade <= 0;
@@ -195,14 +199,14 @@ export class Figures {
   }
 
   private slot(): Slot {
-    const show: Show = { bones: new Float32Array(BONES * 12), at: new Vector4(), tint: new Vector4(), clear: new Vector3(), id: 0, fade: 0, glow: 1 };
+    const show: Show = { bones: new Float32Array(BONES * 12), at: new Vector4(), tint: new Vector4(), clear: new Vector3(), id: 0, fade: 0, glow: 1, upright: false };
     const make = (material: ShaderMaterial): Mesh => {
       const m = new Mesh(new BufferGeometry(), material);
       m.frustumCulled = false; m.matrixAutoUpdate = false; m.matrix.copy(this.stage.stretch); m.matrixWorldNeedsUpdate = true;
       // every figure shares one set of materials: what is its own is handed over just before it is drawn
       const tell = (): void => {
         const u = this.u;
-        u.uBones.value = show.bones; u.uAt.value = show.at; u.uTint.value = show.tint; u.uId.value = show.id; u.uFade.value = show.fade; u.uGlow.value = show.glow;
+        u.uBones.value = show.bones; u.uAt.value = show.at; u.uTint.value = show.tint; u.uId.value = show.id; u.uFade.value = show.fade; u.uGlow.value = show.glow; u.uLean.value.set(show.upright ? 1 : Math.cos(LEAN), show.upright ? 0 : Math.sin(LEAN));
         u.uClear.value.copy(this.sun).multiplyScalar(show.clear.z);
         material.uniformsNeedUpdate = true;
       };

@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { CAST } from '../art-src/forge/cast';
 import { png } from '../art-src/forge/png';
+import { VILLAGE } from '../art-src/forge/village';
 import { drawFigure } from '../art-src/forge/sprites';
 import { writeFigure, type Figure } from '../src/engine/figureFile';
 import { DIRS } from '../src/game/actors';
@@ -95,5 +96,13 @@ for (const make of CAST) {
   for (const [look, f] of [['smooth', smooth], ['blocks', blocks]] as const) { const b = writeFigure(f); bytes += b.length; save(`packs/${look}/figures/${s.name}.glb`, b); }
   if (s.name === 'mage') mage(fine); else if (VILLAGERS.includes(s.name)) villager(fine); else monster(fine);
   console.log(`${s.name}: ${smooth.index.length / 3} faces smooth, ${blocks.index.length / 3} in blocks, ${smooth.bones.length} bones`);
+}
+// the world: only as smooth 3D figures, in packs/world/
+for (const make of VILLAGE) {
+  const s = make();
+  if (only.length && !only.includes('world') && !only.includes(s.name)) continue;
+  const f = s.smooth(SKIN), b = writeFigure(f); bytes += b.length;
+  save(`packs/world/figures/${s.name}.glb`, b);
+  console.log(`${s.name}: ${f.index.length / 3} faces, ${Math.round(b.length / 1024)} KB`);
 }
 console.log(`figures: ${Math.round(bytes / 1024)} KB`);

@@ -38,6 +38,7 @@ import { HitFeelView } from './hitFeelView';
 import { floating } from '../game/furniture';
 import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
+import { drawPropFigure, propFigure } from './figureProps';
 import { assetFigure } from '../engine/assets';
 import { FigureView } from './figureView';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
@@ -492,6 +493,7 @@ export class PlayScene implements Scene {
     const box = (t: { x: number; y: number }, w = 128, h = 136): { x: number; y: number; w: number; h: number } => ({ x: Math.round(t.x) - w / 2, y: Math.round(t.y) - h + 24, w, h });
     const held = world.tower.held?.prop, lift = floatLift(world);
     const warm = this.warmFor === area; this.warmFor = area;
+    const inView = (t: { x: number; y: number }): boolean => t.x >= r.x - 160 && t.x <= r.x + r.w + 160 && t.y >= r.y - 40 && t.y <= r.y + r.h + 380;
     // the props that stand still are the still scenery: sent to the graphics card once, and again only when one changes
     const stills = this.stills, moving: Prop[] = [];
     stills.length = 0;
@@ -503,13 +505,15 @@ export class PlayScene implements Scene {
     }
     if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(this.propShape(p)); });
     stills.forEach((p, i) => this.propLights(p, night, this.stillIds[i] ?? 0));
+    // those that are 3D figures are drawn live, so that they sway
+    for (const p of stills) { const f = propFigure(this.propSprite(p)); if (f && inView(p)) drawPropFigure(v, f, p, night, world.step / 60, Math.max(0, p.foot.y - p.h)); }
     const things: Array<Prop | Actor | Placed> = [...moving, ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
     this.figures.begin();
     this.figures.remains(v, this.remains);
     for (const t of things) {
       // only what the sheets cover can be seen. On the first frame in an area everything is drawn, so every sprite is on the
       // atlas before he walks: a sprite first met mid-dash would be prepared and sent then, and the frame would be late
-      if (warm && (t.x < r.x - 160 || t.x > r.x + r.w + 160 || t.y < r.y - 40 || t.y > r.y + r.h + 380)) continue;
+      if (warm && !inView(t)) continue;
       if ('ward' in t) wardHd(v, world, t);
       else if (t === world.mage && this.figures.actor(v, world, world.mage, this, this.feel)) continue;
       else if (t === world.mage) v.drawn(box(t), t.y, g => this.feel.actor(g, world.mage, q => drawMage(q, world, this)), { shadow: g => drawMage(g, world, this), blob: world.mage.feet.halfW });
@@ -548,7 +552,9 @@ export class PlayScene implements Scene {
    */
   private propHd(p: Prop, night: number, up = 0): void {
     const world = this.world, pose = this.timber.pose(world, world.mage.area, p);
-    if (pose) this.timberHd(p, pose);
+    const f = propFigure(this.propSprite(p));
+    if (f) drawPropFigure(this.hdView, f, p, night, world.step / 60, up, pose ?? undefined);
+    if (pose) { if (!f) this.timberHd(p, pose); }
     else this.propLights(p, night, this.propShape(p, up));
   }
 
@@ -576,7 +582,8 @@ export class PlayScene implements Scene {
     if (!path) return 0;
     const kind = shapeOf(path).shape, flatProp = kind === 'flat', model = modelFor(path, p.id);
     let id = 0;
-    if (model) id = v.model(path, p.x, p.y, model, { lift: up });
+    if (propFigure(path)) id = 0; // drawn live: only the dark at its foot stays with the ground
+    else if (model) id = v.model(path, p.x, p.y, model, { lift: up });
     else {
       const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
       const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
@@ -601,7 +608,7 @@ export class PlayScene implements Scene {
   private propLights(p: Prop, night: number, id: number): void {
     const v = this.hdView, world = this.world, path = this.propSprite(p);
     if (!path) return;
-    const model = shapeOf(path).shape === 'model' ? modelFor(path, p.id) : undefined;
+    const figure = propFigure(path), model = !figure && shapeOf(path).shape === 'model' ? modelFor(path, p.id) : undefined;
     if (model && model.windows.length) {
       v.windows(path, p.x, p.y, model, night, id);
       // the light of its windows spills out in front
@@ -625,7 +632,7 @@ export class PlayScene implements Scene {
     if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
     const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
     if (/lamp\.png|lantern-lit/.test(path) && night > 0.05) {
-      const k = night * flick, top = p.foot.y - 8;
+      const k = night * flick, top = figure ? (figure.tall - 9) * 0.81 : p.foot.y - 8;
       v.light(p.x, p.y + 6, top, 190, 1.55 * k, 1.04 * k, 0.46 * k, { x: p.x, y: p.y, r: 12 });
       v.halo(p.x, p.y + 1, top, 22, 0.6 * k, 0.4 * k, 0.17 * k);
       v.halo(p.x, p.y + 1, top, 6, 1.2 * k, 1.0 * k, 0.6 * k);

@@ -3,11 +3,12 @@
 import type { Bone, Figure, P3, Paint } from '../../src/engine/figureFile';
 import { must } from '../../src/must';
 import { cubeMesh, melt, smoothMesh, type Mesh, type Shape } from './sdf';
+import type { Solid } from './solid';
 
 type Joint = readonly [name: string, parent: string, x: number, y: number, z: number];
 /** A colour as "#rrggbb", or three of them (light, base, dark); with a number after it, how much it shines. */
 type Colour = string | readonly [string, number] | readonly [string, string, string] | readonly [string, string, string, number];
-interface Lump { bone: number; paint: number; ink: number; shape: Shape; cell: number; small: boolean }
+interface Lump { bone: number; paint: number; ink: number; shape: Shape; cell: number; small: boolean; /** Its faces, if it is built of solids and not of clay. */ mesh?: Mesh }
 
 const hex = (c: string): P3 => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const mix = (a: P3, b: P3, k: number): P3 => [Math.round(a[0] + (b[0] - a[0]) * k), Math.round(a[1] + (b[1] - a[1]) * k), Math.round(a[2] + (b[2] - a[2]) * k)];
@@ -26,7 +27,7 @@ export class Sculpt {
   readonly paints: Paint[] = [];
   readonly lumps: Lump[] = [];
   private inks: string[] = [];
-  constructor(readonly name: string, readonly tall: number, joints: readonly Joint[], paints: Record<string, Colour>, readonly fine = 1) {
+  constructor(readonly name: string, readonly tall: number, joints: readonly Joint[], paints: Record<string, Colour>, readonly fine = 1, /** It stands where it is put for good, so the ground shades its foot. */ readonly grounded = false) {
     for (const [n, p, x, y, z] of joints) this.bones.push({ name: n, parent: this.bones.findIndex(b => b.name === p), at: [x, y, z] });
     for (const [n, c] of Object.entries(paints)) this.paints.push(tones(n, c));
   }
@@ -37,8 +38,46 @@ export class Sculpt {
     const shape = melt(shapes, o.k ?? 1.5), size = Math.min(...[0, 1, 2].map(i => (shape.hi[i] ?? 0) - (shape.lo[i] ?? 0)));
     const ink = o.ink ?? `${bone}/${paint}/${this.lumps.length}`;
     let n = this.inks.indexOf(ink); if (n < 0) n = this.inks.push(ink) - 1;
+    n %= 252; // six of them look different to the ink, so they may start over
+    this.shades.push(...(shapes.length ? [shape] : []));
     this.lumps.push({ bone: b, paint: p, ink: n, shape, cell: o.cell ?? Math.max(0.3, Math.min(1.05, size / 5)) * this.fine, small: size < 3 });
     return this;
+  }
+  /** Add things built of solids (solid.ts). They keep their own faces, however coarse the rest is. */
+  put(bone: string, paint: string, solids: readonly Solid[], ink?: string): this {
+    if (!solids.length) return this;
+    const pieces = solids.map(s => s.shape);
+    this.on(bone, paint, [], { ink, cell: 1 });
+    const l = must(this.lumps.pop(), 'the lump just added'), mesh: Mesh = { pos: [], nrm: [], index: [] };
+    for (const s of solids) { const at = mesh.pos.length / 3; for (const v of s.mesh.pos) mesh.pos.push(v); for (const v of s.mesh.nrm) mesh.nrm.push(v); for (const v of s.mesh.index) mesh.index.push(v + at); }
+    const side = (i: 0 | 1 | 2, hi: boolean): number => hi ? Math.max(...pieces.map(s => s.hi[i])) : Math.min(...pieces.map(s => s.lo[i]));
+    this.lumps.push({ ...l, small: false, mesh, shape: { d: (x, y, z) => Math.min(...pieces.map(s => s.d(x, y, z))), lo: [side(0, false), side(1, false), side(2, false)], hi: [side(0, true), side(1, true), side(2, true)] } });
+    this.shades.push(...pieces);
+    return this;
+  }
+  /** Every shape there is, for working out the shade. */
+  private readonly shades: Shape[] = [];
+  /** How open each corner is, 255 in the open and less the deeper it lies in a nook: other shapes close in front of it take the light away. `ground` counts the ground as one. */
+  private shade(f: Figure, ground: boolean): void {
+    const all = this.shades, REACH = 11, out = new Uint8Array(f.pos.length / 3);
+    // the shapes near each cell of the space, so that a corner asks only its neighbours
+    const near = new Map<string, Shape[]>(), W = 16;
+    for (const s of all) {
+      const r = (i: 0 | 1 | 2): [number, number] => [Math.floor((s.lo[i] - REACH) / W), Math.floor((s.hi[i] + REACH) / W)], X = r(0), Y = r(1), Z = r(2);
+      for (let x = X[0]; x <= X[1]; x++) for (let y = Y[0]; y <= Y[1]; y++) for (let z = Z[0]; z <= Z[1]; z++) { const k = `${x},${y},${z}`; const l = near.get(k); if (l) l.push(s); else near.set(k, [s]); }
+    }
+    for (let i = 0; i < out.length; i++) {
+      const [x = 0, y = 0, z = 0, a = 0, b = 0, c = 0] = [...f.pos.subarray(i * 3, i * 3 + 3), ...f.nrm.subarray(i * 3, i * 3 + 3)];
+      const mine = near.get(`${Math.floor(x / W)},${Math.floor(y / W)},${Math.floor(z / W)}`) ?? [];
+      let shut = 0;
+      for (const [h, w] of [[1.6, 0.4], [4.5, 0.35], [10, 0.25]] as const) {
+        const X = x + a * h, Y = y + b * h, Z = z + c * h; let d = ground ? Math.max(0, Y) : h;
+        for (const s of mine) { const e = s.d(X, Y, Z); if (e < d) d = e; if (d <= 0) { d = 0; break; } }
+        shut += w * (1 - Math.min(1, d / h));
+      }
+      out[i] = Math.round(255 * (1 - shut * (ground ? 1 : 0.42))); // a body moves, so what is hidden as it stands is only lightly shaded
+    }
+    f.shade = out;
   }
   private gather(flat: boolean, meshes: ReadonlyArray<{ m: Mesh; of: Lump }>): Figure {
     let n = 0, t = 0;
@@ -51,10 +90,11 @@ export class Sculpt {
       f.index.set(m.index.map(q => q + v / 3), i);
       v += m.pos.length; i += m.index.length;
     }
+    if (!flat) this.shade(f, this.grounded);
     return f;
   }
   /** The figure with a smooth skin, its cells `coarse` times as wide as the lumps ask for (a coarser skin has fewer faces to draw). */
-  smooth(coarse = 1): Figure { return this.gather(false, this.lumps.map(l => ({ m: smoothMesh(l.shape, l.cell * coarse), of: l }))); }
+  smooth(coarse = 1): Figure { return this.gather(false, this.lumps.map(l => ({ m: l.mesh ?? smoothMesh(l.shape, l.cell * coarse), of: l }))); }
   /** The figure built of cubes, `size` pixels wide. Later lumps lie over earlier ones, and thin ones are thickened so they still show. */
   cubes(size: number): Figure {
     const out: Array<{ m: Mesh; of: Lump }> = [];
