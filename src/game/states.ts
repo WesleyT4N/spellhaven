@@ -36,6 +36,15 @@ export interface StatesState {
 
 export const newStates = (): StatesState => ({ actors: {}, props: {} });
 
+/**
+ * Is any state held in one of the two books at all? Nearly always none is, so what reads them on every frame asks
+ * this first and lists and names nothing when the answer is no.
+ */
+export function anyHeld(held: Readonly<Record<string, Held>>): boolean {
+  for (const key in held) if (Object.hasOwn(held, key)) return true;
+  return false;
+}
+
 /** The key a prop's state is kept under. */
 export const propKey = (area: string, prop: string): string => `${area}/${prop}`;
 

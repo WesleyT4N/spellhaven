@@ -12,6 +12,7 @@ import { reachTarget } from '../src/game/reach';
 import { propStage } from '../src/game/requests';
 import { WALL_STEPS } from '../src/game/spells';
 import { covered, damsOf, HIGH_LEVEL, HIGH_TIDE, LOW_LEVEL, LOW_TIDE, tideArea, tideLevel, underTide } from '../src/game/tide';
+import { tideMark } from '../src/game/areas/sea';
 import { newActor } from '../src/game/actors';
 import { newGame, newWorld, type World } from '../src/game/world';
 import { must } from '../src/must';
@@ -52,7 +53,33 @@ assert.ok([...held].every(i => high.has(i)) && held.size < high.size, 'a dam onl
 const fire = { ...pillar, row: 'spell-wall:fireball:wall' };
 assert.equal(damsOf(beach, [fire]).size, 0, 'a wall with no Earth in it holds no water');
 
-// ---- in a World: the area as it is has the sea where the tide is, and walking sees it
+// ---- the area a World is handed is kept while the sea's reach and the pillars stay as they were, and is always the
+// one the level and the dams of that minute give: every minute of a day up and back down, with a dam coming and going
+{
+  const WATER = beach.corners[corner(10, beach.rows)], tw = newWorld(), st = stateIn(tw, 'beach');
+  const wetOf = (): number[] => { const a = tideArea(tw, beach); return [...a.corners.keys()].filter(i => a.corners[i] === WATER && beach.corners[i] !== WATER); };
+  const minutes = [...Array.from({ length: 19 * 60 + 1 }, (_, k) => LOW_TIDE + k), ...Array.from({ length: 19 * 60 + 1 }, (_, k) => 25 * 60 - k)];
+  let areas = 0, was: unknown = null;
+  minutes.forEach((m, n) => {
+    tw.time.minutes = m;
+    // the dam stands for a stretch of every 200 minutes, and moves a tile now and then while it stands
+    st.actors = n % 200 < 60 ? [{ ...pillar, x: pillar.x + (n % 400 < 30 ? TILE : 0) }] : [];
+    assert.deepEqual(wetOf(), covered(beach, tideLevel(m), damsOf(beach, st.actors)), `minute ${m}, ${st.actors.length} dams: the sea is where its level puts it`);
+    const now = tideArea(tw, beach);
+    if (now !== was) { areas++; was = now; }
+  });
+  assert.ok(areas > 20 && areas < 400, `the sea's reach moved ${areas} times in ${minutes.length} minutes`);
+  // the mark counts the sand heights under a level: none at low water, and never fewer as the level rises
+  assert.equal(tideMark(beach, LOW_LEVEL), 0);
+  for (let l = LOW_LEVEL; l < HIGH_LEVEL; l += 0.05) assert.ok(tideMark(beach, l + 0.05) >= tideMark(beach, l));
+  // sand as high as the level is not under it (covered leaves it dry), so its own height is counted only above it
+  for (const f of flats) {
+    const hgt = must(beach.sea?.[corner(f.x / TILE, f.y / TILE)], `the height of ${f.id}`);
+    assert.ok(tideMark(beach, hgt) < tideMark(beach, hgt + 1e-4), `${f.id}: a level at its height does not count it`);
+    assert.ok(!covered(beach, hgt).includes(corner(f.x / TILE, f.y / TILE)) && covered(beach, hgt + 1e-4).includes(corner(f.x / TILE, f.y / TILE)));
+  }
+}
+
 const at = (w: World, h: string): World => { play(w, `clock ${h}; wait 1`); return w; };
 let w = newWorld();
 play(w, 'calm; area beach; wait 1');
