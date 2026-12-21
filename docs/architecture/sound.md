@@ -10,7 +10,7 @@ flowchart LR
   talk["The talk box,<br/>letters as they appear"] --> babble["Babbler, babbleAt<br/>the speaker's voice"]
   babble -- "playSound(path, rate)" --> audio
   world --> music["musicFor<br/>area, then hour"]
-  world --> amb["ambienceFor<br/>area"]
+  world --> amb["ambienceFor<br/>area, tall grass burning near"]
   ui["Menu input"] --> menu["inMenu, menuOpened"]
   pick --> dir["SoundDirector"]
   feet --> dir
@@ -31,6 +31,7 @@ flowchart LR
 | `impact-fire`, or `hit` for any other spell | `shot-burst` |
 | `hit`, or `mage-hurt` when it is the mage; `hit-weak` or `hit-resist` | `actor-hurt`; a hit marked `weak` plays a bright crack (`hit-weak`), one marked `resisted` a dull thunk (`hit-resist`). Burning's ticks play `burn-tick` |
 | `wall-bank` | `wall-banked`: an Earth wall sets as a sandbank against the tide |
+| `grass-catch`, `grass-douse`, `ash-bloom`, `earth-dig`, `earth-fill`, `water-run` | `land-lit`, `land-doused`, `land-bloomed`, `land-dug`, `land-filled` and `land-flowed`, unless the event is `quiet`. Built by `scripts/landsfx.py` |
 | `shell-block` | `hit-blocked`: a hit bounced off the Shell Crab's shell. A stand-in, built by `scripts/clink.py` |
 | `imp-lunge`, `capling-spit`, `shade-slam`, `crab-snap`, `mite-lunge`, `slime-spit`, `moth-dive`, `ram-charge`, `toad-croak` | `monster-strike`: each monster's attack has a sound of its own, picked by its row through `STRIKE_SOUND` in `sound.ts` (a swish, a wet pop, a low slam, pincers snapping shut, the moth's swoop, the ram's charge, the toad's mending croak). The first four are stand-ins, built by `scripts/attacksfx.py` and `scripts/clink.py` |
 | `briar-slam`, `briar-call`, `golem-stomp`, `golem-hurl` | `monster-strike` of a boss: each of its moves has its own, picked by the strike's `move` through `MOVE_SOUND` before `STRIKE_SOUND`. `monster-mended` and `monster-called` are silent, heard as their strike |
@@ -88,7 +89,7 @@ Talk is babbled. The talk box types a line out at 45 letters a second and owns a
 
 Music: `musicFor` picks the area's own track if `AREA_MUSIC` lists one (the forest has `forest`, the mine `mine`, a gentle, curious piece of kalimba and marimba over a low string drone, the tower's room the calm `home` theme), otherwise the town's day track (so the beach plays the town's music: it has no track of its own, only the `wave-wash` above), or its night track from 8 PM to 6 AM (placeholder hours, read from the clock in `world.time`). Asking for the track that is already playing does nothing, so the director asks every step. A change of track fades over about a second. While a menu is open the music drops to 45%. The title screen is not in play and has no World to ask, so `TitleScene` calls `titleSounds` each step instead: it asks for the `title` track (a calm night piece) at full level, and plays the menu's move and confirm sounds. Starting or continuing a game hands the music back to the director, which fades to the town's track.
 
-Ambience: some places have a steady noise of their own that loops under the music. `ambienceFor` gives it from `AREA_AMBIENCE`: the tower's room has `hearth`, the fire crackling, and everywhere else has none. Its rows are in `assets/audio/ambience.json` (a file and a volume; the whole file loops). The director asks for it every step with `playAmbience`, like the music, and the title screen asks for none, so leaving a game for the title stops it.
+Ambience: some places have a steady noise of their own that loops under the music. `ambienceFor` gives it from `AREA_AMBIENCE`: the tower's room has `hearth`, the fire crackling, and everywhere else has none, except that tall grass burning within `HEAR` of the mage is heard as `grass-fire`, as loud as `grassFire` says (more of it and nearer is louder). Its rows are in `assets/audio/ambience.json` (a file and a volume; the whole file loops). The director asks for it every step with `playAmbience`, like the music, and the title screen asks for none, so leaving a game for the title stops it.
 
 `engine/audio.ts`:
 
