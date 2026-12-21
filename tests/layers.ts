@@ -7,6 +7,10 @@
 // readers (here.ts), the clock (clock.ts) and the calendar (calendar.ts), import only the maps and tables, so every
 // system can use them without a loop.
 //
+// A feature's folder (src/features/<name>/) keeps the same layers inside itself: its rules/ and content.ts are rules, its
+// look is the scenes', its dev.ts is the dev tools'. The rest of the game reaches a feature only through the lists in
+// src/features/ (content.ts, rules.ts, events.ts, looks.ts, tools.ts), and no feature reaches into another's folder.
+//
 // Last, no file under src/ imports itself back through other files (type-only imports aside), so the order modules
 // load in never matters. The play scene goes back to the title screen, which opens it, through scenes/scene.ts (`toTitle`).
 // And nothing the player build runs imports the dev tools but main.ts, behind its flag: the rest reach them through
@@ -43,9 +47,30 @@ const all = filesIn(src).flatMap(importsOf);
 const inside = (path: string, folder: string): boolean => path.startsWith(`${folder}/`);
 assert.ok(all.length > 200, `the import lines were read (${all.length})`);
 
-const fromGame = all.filter(i => inside(i.from, 'game'));
+/** Which layer a file of src/features/ is in: the rules, the looks (the scenes' layer), the dev tools, or kinds.ts, which is only types. */
+type Layer = 'rules' | 'looks' | 'tools' | 'kinds';
+const LISTS = new Map<string, Layer>([['content', 'rules'], ['rules', 'rules'], ['events', 'rules'], ['looks', 'looks'], ['tools', 'tools'], ['kinds', 'kinds']]);
+const OWN = new Map<string, Layer>([['rules', 'rules'], ['content', 'rules'], ['look', 'looks'], ['dev', 'tools']]);
+function featureLayer(path: string): Layer {
+  const [, first = '', second] = path.split('/');
+  const layer = second === undefined ? LISTS.get(first) : OWN.get(second);
+  assert.ok(layer, `src/${path}.ts is in no layer: a feature has rules/, content.ts, look.ts (or look/) and dev.ts (or dev/)`);
+  return layer;
+}
+const isRules = (path: string): boolean => inside(path, 'game') || (inside(path, 'features') && featureLayer(path) === 'rules');
+const fromGame = all.filter(i => isRules(i.from));
 for (const i of fromGame) {
-  assert.ok(!['engine', 'scenes', 'dev'].some(f => inside(i.to, f)), `src/${i.from}.ts imports src/${i.to}.ts: the rules import nothing from the engine, scenes or dev tools`);
+  assert.ok(!['engine', 'scenes', 'dev'].some(f => inside(i.to, f)) && (!inside(i.to, 'features') || isRules(i.to) || (i.to === 'features/kinds' && i.typeOnly)), `src/${i.from}.ts imports src/${i.to}.ts: the rules import nothing from the engine, scenes or dev tools`);
+}
+for (const i of all.filter(i => inside(i.from, 'features'))) {
+  const layer = featureLayer(i.from), feature = i.from.split('/').length > 2 ? i.from.split('/')[1] : null;
+  if (layer === 'kinds') assert.ok(i.typeOnly, `src/${i.from}.ts imports src/${i.to}.ts: it is only types`);
+  if (layer === 'looks') assert.ok(!inside(i.to, 'dev') && !(inside(i.to, 'features') && featureLayer(i.to) === 'tools'), `src/${i.from}.ts imports src/${i.to}.ts: a look imports nothing from the dev tools`);
+  if (feature) assert.ok(!inside(i.to, 'features') || i.to === 'features/kinds' || inside(i.to, `features/${feature}`), `src/${i.from}.ts imports src/${i.to}.ts: a feature reaches into no other's folder, nor the lists`);
+}
+for (const i of all.filter(i => inside(i.to, 'features') && !inside(i.from, 'features'))) {
+  assert.equal(i.to.split('/').length, 2, `src/${i.from}.ts imports src/${i.to}.ts: the game reaches a feature only through the lists in src/features/`);
+  if (featureLayer(i.to) === 'tools') assert.ok(inside(i.from, 'dev'), `src/${i.from}.ts imports src/${i.to}.ts: only the dev tools import the features' dev tools`);
 }
 for (const i of all.filter(i => inside(i.from, 'engine'))) {
   assert.ok(!['game', 'scenes'].some(f => inside(i.to, f)), `src/${i.from}.ts imports src/${i.to}.ts: the engine imports nothing from the rules or the scenes`);
@@ -57,7 +82,7 @@ const intoDefense = fromGame.filter(i => i.to === 'game/defense' && !i.typeOnly)
 assert.deepEqual(intoDefense.map(i => i.from), ['game/world'], 'in the rules only world.ts imports defense.ts for more than its types (systems import the part of defense/ they read)');
 
 const BASE = ['game/bag', 'game/here', 'game/clock', 'game/calendar'];
-const tables = (to: string): boolean => inside(to, 'game/data') || inside(to, 'game/areas') || ['game/areas', 'game/area', 'game/actors', 'must'].includes(to);
+const tables = (to: string): boolean => inside(to, 'game/data') || inside(to, 'game/areas') || ['game/areas', 'game/area', 'game/actors', 'features/content', 'must'].includes(to);
 for (const i of fromGame.filter(i => BASE.includes(i.from) && !i.typeOnly)) {
   assert.ok(tables(i.to), `src/${i.from}.ts imports src/${i.to}.ts: the bag, here.ts, the clock and the calendar import only the maps and tables`);
 }
@@ -97,7 +122,8 @@ function loops(): string[][] {
 }
 assert.deepEqual(loops(), [], 'no file under src/ imports itself back through others');
 
-for (const i of all.filter(i => inside(i.to, 'dev') && !inside(i.from, 'dev'))) {
+const isDev = (path: string): boolean => inside(path, 'dev') || (inside(path, 'features') && featureLayer(path) === 'tools');
+for (const i of all.filter(i => inside(i.to, 'dev') && !isDev(i.from) && i.from !== 'features/kinds')) {
   assert.equal(i.from, 'main', `src/${i.from}.ts imports src/${i.to}.ts: only main.ts imports the dev tools (a screen reaches them through scenes/devSeam.ts)`);
 }
 

@@ -91,7 +91,7 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   17: () => {},
   // 18 to 19: props hold states too (hay and brambles, states.ts). The empty table is filled in as a new world's.
   18: () => {},
-  // 19 to 20: the mine (mine.ts) and the mountain above it. A game saved before them has been to neither; the mine's
+  // 19 to 20: the mine (src/features/mine/) and the mountain above it. A game saved before them has been to neither; the mine's
   // state and the two areas' slots are filled in as a new world's.
   19: () => {},
 };

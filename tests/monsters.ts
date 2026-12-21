@@ -10,7 +10,7 @@ import { town } from '../src/game/areas/town';
 import { MONSTERS, monsterRow, RESIST_DAMAGE, WEAK_BITE, WEAK_DAMAGE } from '../src/game/data/monsters';
 import { SPELLS } from '../src/game/data/spells';
 import { AREAS } from '../src/game/areas';
-import { BANDS } from '../src/game/data/mine';
+import { BANDS } from '../src/features/mine/rules/tables';
 import { landEffect, shelled, TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { dropFlights } from '../src/game/flights';
