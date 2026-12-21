@@ -43,8 +43,8 @@ const fan = (step: number): EchoPart[] => [1, 2, 3].flatMap(n => Array.from({ le
 export const LESSON_XP = 40;
 
 export const ECHOES: readonly EchoRow[] = [
-  // by the tower's path: a ball of fire hanging in the air, as if it had only just left her staff
-  { id: 'old-fire', area: 'hill', tx: 24.5, ty: 11.6, runes: ['fire'], shape: 'bolt', parts: [{ dx: 0, dy: 0 }], box: { halfW: 9, up: 7, down: 5 } },
+  // in front of the tower, by its pond: a ball of fire hanging in the air, as if it had only just left her staff
+  { id: 'old-fire', area: 'hill', tx: 14, ty: 14.8, runes: ['fire'], shape: 'bolt', parts: [{ dx: 0, dy: 0 }], box: { halfW: 9, up: 7, down: 5 } },
   // at the end of the forest's footpath, by the pond: a gust that never blew itself out
   { id: 'old-wind', area: 'forest', tx: 18.6, ty: 2.7, runes: ['wind'], shape: 'spray', parts: fan(18), box: { halfW: 24, up: 18, down: 18 } },
   // out on the beach's flats: a wall on dry sand in the morning, standing in the sea by evening

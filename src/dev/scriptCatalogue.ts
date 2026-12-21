@@ -58,7 +58,7 @@ const CARD_NOTES: Record<string, { label: string; note: string }> = {
 
 /** The last mage's scenes (game/data/trail.ts), by old spell: what each is called, and what stands there. */
 const MEMORY: Record<string, { label: string; note: string }> = {
-  'old-fire': { label: 'The ball of fire by the tower', note: 'At the ball of fire hanging by the tower\'s path. The first most players find, so she says who she is here.' },
+  'old-fire': { label: 'The ball of fire by the tower', note: 'At the ball of fire hanging in front of the tower. The first most players find, so she says who she is here.' },
   'old-wind': { label: 'The wind by the pond', note: 'At the whirlwinds by the pond in the forest.' },
   'old-wall': { label: 'The wall on the beach', note: 'At the stone wall out on the beach\'s flats, which stands in the sea by evening.' },
   'old-seal': { label: 'The seal in the mine', note: 'At her fading seal over the crack on the mine\'s fifth floor. The last one: it says where the monsters come from.' },
