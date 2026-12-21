@@ -157,7 +157,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     }
   }
 
-  /** Cut trees by the forest path with the wind until he carries `want` wood (the root barrier is built of it). Nothing happens before the wind rune wakes. */
+  /** Cut trees by the forest path with the wind until he carries `want` wood (the barrier dome is built of it). Nothing happens before the wind rune wakes. */
   function chop(want: number, until: number): void {
     if (have('wood') >= want || !bot.canCast(WIND) || !bot.travel('forest')) return;
     const area = areaOf('forest');

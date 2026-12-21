@@ -3,16 +3,15 @@
 
 usage: npm run defenseart        (python3 scripts/defenseart.py, needs Pillow)
 
-Sources are the PixelLab pictures in art-src/defenses/ (a cluster of frost crystals, a thicket of roots). Every
+Sources are the PixelLab pictures in art-src/defenses/ (a cluster of frost crystals). Every
 defense takes up 2 by 2 tiles of ground. From the pictures this makes the
 sheets the game draws:
 
   ward.png            the frost ward: the crystals on their stone base, a glint sliding down. Row 2 is dim (nearly spent)
-  barrier.png         a raised root barrier: the thicket whole, torn, nearly through
-  barrier-seed.png    a barrier asleep in the ground until the night: a square patch of sprouts
   trap.png            the ember trap: a rune ring on the ground. Rows: three, two and one burst left
 
-The night's effects (the trap's burst, the ward's pulse, frost on a slowed monster, a barrier rising and breaking,
+The barrier has no sprite: its dome, asleep and raised, is particles. The night's effects (the trap's burst, the
+ward's pulse, frost on a slowed monster, a barrier's dome, its rising and breaking,
 smoke where a monster walks in, the glint of a defense being set) are toon particles: src/scenes/worldRecipes.ts.
 Seeded, so running it again gives the same files.
 """
@@ -99,47 +98,6 @@ def ward() -> list:
     return rows
 
 
-def barrier() -> list:
-    """64x96, 1 frame, 3 rows: the thicket of roots (2 by 2 tiles of ground) whole, torn and nearly through."""
-    src = Image.open(SRC / 'root-thicket.png').convert('RGBA')
-    rng = random.Random(21)
-    holes = [(rng.randint(14, 50), rng.randint(26, 76), rng.randint(5, 8)) for _ in range(8)]
-    rows = []
-    for worn in range(3):
-        im = src.copy()
-        for hx, hy, r in holes[: worn * 4]:
-            for y in range(im.height - 6):
-                for x in range(im.width):
-                    if (x - hx) ** 2 + ((y - hy) * 0.8) ** 2 <= r * r:
-                        im.putpixel((x, y), (0, 0, 0, 0))
-        rows.append([outline(im) if worn else im])
-    return rows
-
-
-def seed() -> list:
-    """64x64, 4 frames: a barrier asleep, a square patch of sprouts in turned earth, swaying a little."""
-    rng = random.Random(5)
-    spots = [(9 + i * 11 + rng.randint(-2, 2), 10 + j * 11 + rng.randint(-2, 2)) for j in range(5) for i in range(5) if rng.random() < 0.85]
-    frames = []
-    for t in range(4):
-        im = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
-        # the edge of the patch: a dashed line of turned earth, so its size can be read
-        for k in range(3, 60, 6):
-            for dx in range(3):
-                for (x, y) in ((k + dx, 2), (k + dx, 61), (2, k + dx), (61, k + dx)):
-                    px(im, x, y, '#a8642f')
-        for i, (x, y) in enumerate(spots):
-            for dx in (-2, -1, 0, 1, 2):
-                px(im, x + dx, y + 1, '#6a3d1f' if abs(dx) == 2 else '#a8642f')
-            lean = 1 if (t + i) % 4 == 1 else -1 if (t + i) % 4 == 3 else 0
-            px(im, x, y, '#2f8a4a')
-            px(im, x + lean, y - 1, '#6fc45a')
-            px(im, x + lean - 1, y - 2, '#6fc45a')
-            px(im, x + lean + 1, y - 2, '#c6ea7a')
-        frames.append(outline(im))
-    return [frames]
-
-
 def trap() -> list:
     """64x64, 8 frames, 3 rows: a rune ring on the ground (2 by 2 tiles) with an ember for each burst left, pulsing."""
     rows = []
@@ -210,19 +168,20 @@ ICONS = {
         'aeffffffa.',
         '.aaaaaaa..',
     ]),
-    'icon_ward_barrier': ({'a': INKH, 'b': '6a3d1f', 'c': 'a8642f', 'd': '2f8a4a', 'e': '6fc45a', 'f': 'dd9a55'}, [
-        '..aa..aaa.aa..',
-        '.adeaadeeadea.',
-        'adeeddeeedeeda',
-        'aadddaddddadaa',
-        '.acfcacfcbcfa.',
-        '.acfcbcfcbcca.',
-        '.acccbcfcbcfa.',
-        '.acfcbcccbcfa.',
-        '.acfcbcfcbcca.',
-        'aaccbbcfcbcfaa',
-        'abbcbabccbabba',
-        '.aaaa.aaaa.aa.',
+    # the barrier: a dome of magic over its rune ring
+    'icon_ward_barrier': ({'a': INKH, 'b': '2f6fc0', 'c': '5ab6e8', 'd': 'bfe8ff', 'e': CREAM, 'f': '1e3a6a'}, [
+        '....aaaaaa....',
+        '..aaddddccaa..',
+        '.addeecccccba.',
+        '.adeeccccccba.',
+        'adeccccccccbba',
+        'adcccccccccbba',
+        'adcccccccccbba',
+        'accccccccccbba',
+        'accccccccbbbba',
+        'afdbdbdbdbdbfa',
+        '.affffffffffa.',
+        '..aaaaaaaaaa..',
     ]),
 }
 
@@ -256,9 +215,8 @@ def main() -> None:
 
     look('ward', ward(), 8, [32, 80], 'The frost ward: a cluster of crystals on a stone base, 2 by 2 tiles of ground. Row 2 is dim: most of its pulses are spent. Picture from PixelLab; the glint, the motes and the dim row are made by scripts/defenseart.py.')
     look('trap', trap(), 8, [32, 32], 'The ember trap, flat on the ground, 2 by 2 tiles. Rows: three, two and one burst left. Drawn by scripts/defenseart.py (a stand-in).')
-    look('barrier', barrier(), 1, [32, 88], 'A raised root barrier: a thicket 2 by 2 tiles. Rows: whole, torn, nearly through. Picture from PixelLab, the tears cut by scripts/defenseart.py.')
-    look('barrier-seed', seed(), 4, [32, 32], 'A barrier asleep until the defense night: a 2 by 2 tile patch of sprouts. Drawn by scripts/defenseart.py (a stand-in).')
-    for old in ('barrier-along.png', 'barrier-seed-along.png'):
+    # the barrier has no sprite: asleep and raised it is drawn as particles (src/scenes/worldRecipes.ts)
+    for old in ('barrier-along.png', 'barrier-seed-along.png', 'barrier.png', 'barrier-seed.png'):
         (OUT / old).unlink(missing_ok=True)
     (OUT / 'defenses.json').write_text(json.dumps({
         'note': 'The defense night\'s sprites: one strip of frames per look, one row per state. Read by src/scenes/defenseView.ts. Built by scripts/defenseart.py.',

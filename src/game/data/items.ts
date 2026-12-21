@@ -60,7 +60,7 @@ export const ITEMS: ItemRow[] = [
   // the three defenses (data/wards.ts, same ids): made on the bag's Craft tab, held on the hotbar and set down in the town
   { id: 'trap', about: 'A rune that bursts into flame under the first monster to step on it. Hold it and set it down in the town.', name: 'Ember trap', icon: 'icon_ward_trap', buy: null, sell: 6, hold: 'place' },
   { id: 'ward', about: 'A crystal that slows every monster near it. Hold it and set it down in the town.', name: 'Frost ward', icon: 'icon_ward_frost', buy: null, sell: 6, hold: 'place' },
-  { id: 'barrier', about: 'Sleeping roots that rise into a wall on the defense night. Hold them and set them down in the town.', name: 'Root barrier', icon: 'icon_ward_barrier', buy: null, sell: 6, hold: 'place' },
+  { id: 'barrier', about: 'A rune ring that rises into a dome of magic on the defense night. Hold it and set it down in the town.', name: 'Barrier dome', icon: 'icon_ward_barrier', buy: null, sell: 6, hold: 'place' },
 ];
 
 export const itemRow = (id: string): ItemRow | undefined => ITEMS.find(i => i.id === id);
