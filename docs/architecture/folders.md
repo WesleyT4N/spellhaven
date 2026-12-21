@@ -33,6 +33,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/game/furniture.ts` | Moving the tower room's furniture with the floating spell: the layout laid over the room (read through `areaIn` in `here.ts`), the piece in the air (`floating`, `stepFurniture`, `carryIntent`, `letGo`), the room's grid and where a piece may stand (`settle`, `placeRefusal`), the `move` and `tidy` acts, and `roomFault` for a loaded save. See [Moving the furniture](furniture.md) |
 | `src/game/garden.ts` | The herb garden: where a plot can be made (`canPlot`), earth and water spells on the ground, sowing, the morning's growth and harvesting (`stepGarden`) |
 | `src/game/tide.ts`, `areas/sea.ts` | The beach's tide. `areas/sea.ts` holds the ground side, among the maps so `here.ts` may use it: each sand corner's height above the sea (`seaHeights`, shaped by `carve` and `hollow`), the sea's level by the clock (`tideLevel`), the corners it covers (`covered`, kept dry by Earth pillars, `damsOf`), how many sand heights lie under a level (`tideMark`) and the area with them turned to water (`tideArea`). `tide.ts` steps it (`stepTide`): Earth walls set as sandbanks, banks that come down, walkers and drops moved up out of the sea; and `underTide` and `tideTurns` for Isolde's nets job. See [The tide](tide.md) |
+| `src/game/land.ts` | The living ground: fire running through tall grass, ditches and the water in them, what each spell does to the ground (`stepLand`, `light`, `wet`, `landCell`), and what it does to a monster (`balksAt`, `footing`). See [The living ground](land.md) |
 | `src/game/states.ts` | Lasting states a spell leaves on the mage, a monster, a villager or a prop that catches fire (Wet, Burning, Muddy, Baked), the reactions when another element lands on one (`landElement`, `landPropElement`), mud underfoot making a monster Muddy (`mire`, for a frost ward's moat), and their wearing off and Burning's ticks (`stepStates`). See [Lasting states and reactions](states.md) |
 | `src/game/lessons.ts` | Learning shapes in the world: the forest's rune stone, its brambles burned off by fire and then read for the Wall shape (`stepLessons`, `stoneReady`, `STONE`). Old Fen's Ring lesson is in `story.ts` (`storyTalk`) |
 | `src/game/timber.ts` | Wood cutting: which areas' trees can be cut (`TIMBER_AREAS`), the cuts a wind spell makes in a tree, felling it for wood, and the stump growing back (`stepTimber`, `felled`, `cutsIn`, `standsOn`, `cuttable`) |
@@ -40,7 +41,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/game/defense/` | `state.ts` (the night's numbers, what is saved, and readers such as `nightAhead`, `bossActor` and `clockHeld`), `placing.ts` (making, placing and taking back a defense, a barrier rising), `field.ts` (the flow field to the inn and `marchOn`), `moat.ts` (earth on a frost ward's ground making a mud moat, `stepMoats`), `night.ts` (the bell, the waves, winning, losing and the morning after) |
 | `src/game/script.ts` | Reads the script (`script/script.json`): `lines`, `line` and `maybe` hand out an entry's lines, `scriptIds` lists the entries, `fill` and `withTown` put words into a line's braces |
 | `src/game/story.ts` | The story: the guided arrival on day 1, the beat each later day of the first week points at, the town's name, villagers leading the way, and what the screen marks |
-| `src/game/data/` | Content tables: `runes`, `skills`, `spells`, `items`, `plants`, `crops`, `trees`, `monsters`, `villagers`, `requests`, `recipes`, `repairs`, `upgrades`, `wards`, `waves`, `story` |
+| `src/game/data/` | Content tables: `land` (where tall grass grows, and the living ground's numbers), `runes`, `skills`, `spells`, `items`, `plants`, `crops`, `trees`, `monsters`, `villagers`, `requests`, `recipes`, `repairs`, `upgrades`, `wards`, `waves`, `story` |
 | `src/scenes/scene.ts` | The `Scene` interface, and `toTitle`, the way back to the title screen, which `title.ts` hands it at load so the play scene need not import the screen that opens it |
 | `src/scenes/title.ts` | The title screen |
 | `src/scenes/play.ts` | The play scene and camera |
@@ -69,11 +70,12 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/towerView.ts` | The bench's sprite, turned or not, `brewFx`, which holds the bubbles or glint over its cauldron, and the tower room's windows' sky for the hour |
 | `src/scenes/furnitureView.ts` | The floating spell: the room's grid on the floor and the square a floating piece would take, how high the piece hangs, and its key hints |
 | `src/scenes/gardenView.ts` | The garden's soil, with Tobin's plots, and its crops |
+| `src/scenes/landView.ts` | How the living ground looks: `LandGround`, the ash, flowers, ditches and water on the ground, and `LandView`, the tall grass and the flames on the HD stage |
 | `src/scenes/timberView.ts` | A tree being cut: its cut stills, its shake, its fall and its stump, and `pose`, the same for a tree's model on the HD stage |
 | `src/scenes/dropView.ts` | The pieces of a drop on the HD stage: each one its item's icon at twice its size as a small card, hovering while it rests |
 | `src/scenes/iris.ts` | The circle that closes on the mage as he walks out of an area and opens on him in the next: `irisRadius`, `irisFull`, `drawIris`, `IRIS_OPEN_STEPS` |
 | `src/scenes/hdView.ts` | `HdView`, the go-between that puts the world on the HD stage: the atlases, the three effect sheets, models, lights and the look for the hour; `hdFor`, `nightOf` |
-| `src/scenes/hdSheets.ts` | What keeps the effect sheets from being sent more than they must: `Patches`, the few rectangles of a sheet drawn on, and `Print`, a fingerprint of how it was drawn |
+| `src/scenes/hdSheets.ts` | What keeps the effect sheets from being sent more than they must: `Patches`, the few rectangles of a sheet drawn on, and `Print`, a fingerprint of how it was drawn, which takes a kept canvas too if it says when it is painted on (`repainted`) |
 | `src/scenes/hdModels.ts` | The HD stage's models as the game reads them from their files: `modelFor`, which picks a prop's shape by its id, `modelOf` and `hingeOf` |
 | `src/scenes/shapes.ts` | The shape each prop sprite takes on the HD stage, read from `assets/props/shapes.json` |
 | `src/scenes/sound.ts` | Events to sounds and music |
@@ -113,6 +115,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/gfx.ts` | Screen size, sprite, sheet-cell and 9-slice drawing |
 | `src/engine/diorama.ts` | `Diorama`, the HD stage's renderer, built on Three.js, see [The HD stage](hd-stage.md) |
 | `src/engine/toonFx.ts` | `ToonFx`, the toon effects' particles as small inked 3D shapes on the stage, see [Spell effects](spells.md#spell-effects) |
+| `src/engine/tallGrass.ts` | `TallGrass`, tall grass on the stage as instanced blades: swaying, parted by feet, laid over by a breeze, burned from the tip down |
 | `src/engine/input.ts` | Keys, the touch stick, taps |
 | `src/engine/audio.ts` | Sound, music and ambience playback |
 | `src/engine/storage.ts` | Text kept between visits |
@@ -162,6 +165,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/irissfx.py` | Builds `iris-close`, the falling whoop of the circle closing on the mage as he walks out of an area, from a sliding sine, its octave and a breath of noise |
 | `scripts/clink.py` | Builds the knock of a hit on the Shell Crab's shell from a click of noise and four ringing partials |
 | `scripts/attacksfx.py` | Builds the forest monsters' attack sounds |
+| `scripts/landsfx.py` | Builds the living ground's six sounds and the loop of a grass fire from noise and grains |
 | `scripts/mineart.py` | `npm run mineart`: cuts the mine's rocks and their cracked looks, the hole, the ladder, the lift and the mine's mouth, the Rubble Mite's and the Drip Slime's strips, and the Stone and Crystal icons, from the PixelLab images in `art-src/mine/` |
 | `scripts/raidart.py` | `npm run raidart`: cuts the Dusk Moth's, the Bark Ram's, the Balm Toad's, the Briar Mother's and the Slag Golem's strips and stills from the PixelLab pictures in `art-src/raid/`, and draws the weak and resisted marks, the gate arrows, the boss's skull and the element pips into the UI kit |
 | `scripts/lockart.py` | Draws the aim lock's ring, touch button and key hint |
@@ -191,6 +195,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/uiart.py` | Draws the UI kit's frames, the wooden windows, insets, buttons and item slots, writes their entries in `kit.json`, and cuts the two Pixelify Sans fonts from `art-src/fonts/` |
 | `scripts/beachart.py` | Trims the beach's props and gathering spots from `art-src/beach/`, makes their picked looks, draws the seashell's icon, cuts the Shell Crab's strips and draws the stars that circle it while it is open |
 | `scripts/gardenart.py` | Draws the soil sheets of the garden plots and of Tobin's (a cell for each way a plot's neighbours join it) and the seed icons, and copies each seed's sown mound, the young redcaps and Tobin's turnips from `art-src/garden/` |
+| `scripts/landart.py` | Draws the living ground's sheet: ditches, running water, ash, embers, straw, flowers and the shoots along a wet ditch |
 | `scripts/treeart.py` | Builds each tree's cut, shake and fall sheets and its stump in `assets/props/trees/` from `art-src/trees/`, and draws the Wood icon |
 | `scripts/scriptsync.ts` | Checks and lists the script, and carries it to the script editor page and back |
 | `scripts/editorshots.ts` | Takes the script editor's backdrops from the dev build |

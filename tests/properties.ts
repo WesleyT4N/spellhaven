@@ -31,9 +31,11 @@ import { ALL_REQUESTS, requestRow, type Goal } from '../src/game/data/requests';
 import { RUNES } from '../src/game/data/runes';
 import { SKILLS, TWIN_RUNES } from '../src/game/data/skills';
 import { skillRow } from '../src/game/skills';
-import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
+import { MAX_RUNES, SHAPE_IDS, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
 import { baseDamage, landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
+import { LAND } from '../src/game/data/land';
+import { openWater, tallMask } from '../src/game/land';
 import { isSoaked, VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
@@ -662,6 +664,8 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
   fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out, he would cast from the next area
   const w = newWorld();
   stateIn(w, 'town').actors = []; // an empty town, so only props and the edge can stop it
+  // with its tall grass burned off: a fire the shot lit in it could go on to land effects of its own
+  w.land.areas['town'] = { fire: {}, ash: Object.fromEntries([...must(tallMask('town'), 'the meadow')].flatMap((t, i) => (t ? [[i, w.time.day]] : []))), ditch: {}, damp: {}, bloom: {} };
   fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out of town would carry him to the forest first
   w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
   const row = must(SPELLS[0], 'SPELLS[0]');
@@ -1933,6 +1937,42 @@ check('the tide never leaves anyone in the sea: whatever the hour, however the c
         assert.ok(!(tideFalling(w.time.minutes) && level < low), 'a bank the sea has gone back past comes down');
       }
     });
+  });
+
+check('the ground keeps its books: whatever is cast at it, a cell is never burning and burned or dug at once, fire only stands where tall grass grew, a ditch holds no more than a pond gives and only on ground that can be dug, the mage is never hurt by it, every fire ends, and the save keeps it',
+  fc.tuple(seed, fc.constantFrom<[string, number, number]>(['town', 15, 17], ['town', 9.6, 22.6], ['town', 38.4, 14.6], ['forest', 27.6, 12.4], ['forest', 33, 14]),
+    fc.array(fc.record({ runes: fc.array(fc.nat(3), { minLength: 1, maxLength: MAX_RUNES }), shape: fc.constantFrom(...SHAPE_IDS), dir: fc.constantFrom<Dir>('north', 'east', 'south', 'west'), wait: fc.integer({ min: 1, max: 120 }) }), { minLength: 1, maxLength: 8 })),
+  ([s, [area, tx, ty], casts]) => {
+    const w = newWorld(s), a = areaOf(area), tall = must(tallMask(area), area);
+    w.mage.area = area;
+    stateIn(w, area).actors = [];
+    const p = roomNear(a, tx * TILE, ty * TILE, w.mage.feet, []);
+    w.mage.x = p.x; w.mage.y = p.y;
+    const good = (): void => {
+      const land = w.land.areas[area];
+      if (!land) return;
+      for (const [key, left] of Object.entries(land.fire)) {
+        assert.ok(tall[Number(key)] === 1 && left > 0 && left <= LAND.burn, 'fire stands in tall grass and burns down');
+        assert.ok(land.ash[key] === undefined && land.ditch[key] === undefined, 'a burning cell is neither ash nor ditch');
+      }
+      const ditches = Object.entries(land.ditch);
+      assert.ok(ditches.length <= LAND.ditches);
+      for (const [key, level] of ditches) {
+        assert.ok(level >= 0 && level <= LAND.full && !openWater(area, Number(key)));
+        assert.equal(land.ash[key], undefined, 'a ditch is not ash');
+      }
+    };
+    for (const c of casts) {
+      w.mage.dir = c.dir; w.mage.mana = w.mage.maxMana;
+      for (const rune of c.runes) stepWorld(w, { ...IDLE, rune });
+      stepWorld(w, { ...IDLE, shape: c.shape, cast: true });
+      for (let i = 0; i < c.wait; i++) { stepWorld(w, IDLE); good(); }
+    }
+    assert.deepEqual(loadSave(saveText(w)), w);
+    for (let i = 0; i < 60 * 60 && Object.keys(w.land.areas[area]?.fire ?? {}).length; i++) stepWorld(w, IDLE);
+    good();
+    assert.equal(Object.keys(w.land.areas[area]?.fire ?? {}).length, 0, 'every fire ends');
+    assert.equal(w.mage.hp, w.mage.maxHp);
   });
 
 console.log(`properties ok (${RUNS} runs each${PARTS > 1 ? `, part ${PART + 1} of ${PARTS}` : ''})`);

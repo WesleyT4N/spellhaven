@@ -74,5 +74,6 @@
 | `boss-arrived`, `boss-fell` | The raid's boss walked in at a gate, with its health (it also reports `monster-arrived`); it was beaten, with the day |
 | `barrier-raised`, `barrier-broken` | A barrier dome came up (at dusk, or when placed mid-fight); monsters broke one down |
 | `wall-banked` | An Earth wall's pillar raised on ground the beach's tide reaches set as a sandbank (see [The tide](tide.md)) |
+| `land-lit`, `land-doused`, `land-bloomed`, `land-dug`, `land-filled`, `land-flowed` | The living ground, each at the middle of a cell: tall grass caught fire, a fire was put out, flowers came up on watered ash, a ditch was dug, filled in, or took its first water. `quiet` marks what follows by itself and makes no sound of its own (see [The living ground](land.md)) |
 | `moat-made`, `moat-dried` | An earth spell churned a frost ward's ground into a mud moat (`longer` when it was mud already); the mud dried |
 | `night-ended` | The night was decided: `won` or `lost`, with the monsters beaten, the inn's health, the reward, the gold lost and the villagers hurt and killed. `day-ended` follows four seconds later with the reason `defended` or `overrun` |
