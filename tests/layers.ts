@@ -8,7 +8,9 @@
 // system can use them without a loop.
 //
 // Last, no file under src/ imports itself back through other files (type-only imports aside), so the order modules
-// load in never matters. The one loop left is the play scene and the title screen, which open each other.
+// load in never matters. The play scene goes back to the title screen, which opens it, through scenes/scene.ts (`toTitle`).
+// And nothing the player build runs imports the dev tools but main.ts, behind its flag: the rest reach them through
+// scenes/devSeam.ts.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -93,6 +95,10 @@ function loops(): string[][] {
   for (const f of [...files].sort()) if (!index.has(f)) visit(f);
   return found.sort((a, b) => b.length - a.length);
 }
-assert.deepEqual(loops(), [['scenes/play', 'scenes/title']], 'no file under src/ imports itself back through others, but for the play scene and the title screen');
+assert.deepEqual(loops(), [], 'no file under src/ imports itself back through others');
+
+for (const i of all.filter(i => inside(i.to, 'dev') && !inside(i.from, 'dev'))) {
+  assert.equal(i.from, 'main', `src/${i.from}.ts imports src/${i.to}.ts: only main.ts imports the dev tools (a screen reaches them through scenes/devSeam.ts)`);
+}
 
 console.log('layers ok');
