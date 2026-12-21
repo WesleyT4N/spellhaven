@@ -87,6 +87,8 @@ export type GameEvent =
   | { type: 'remembered'; happening: number; deed: DeedId; about: string; x: number; y: number }
   | { type: 'learned'; villager: string; happening: number; deed: DeedId; from: string }
   | { type: 'gossip'; villager: string; to: string; happening: number; line: string; x: number; y: number }
+  /** Somebody watching says what they think of what the mage just did. */
+  | { type: 'witnessed'; villager: string; happening: number; line: string; x: number; y: number }
   | { type: 'gossip-reply'; villager: string; happening: number; line: string; x: number; y: number }
   | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
   // forest and gathering (stream D)

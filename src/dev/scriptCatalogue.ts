@@ -112,6 +112,7 @@ export function scriptCatalogue(): ScriptEntry[] {
     add({ ...base, id: `villager.${v.id}.wet`, label: 'Made wet by a spell', note: `Said over their head as a water spell soaks them.${feel('wet')}`, max: REMARK });
     add({ ...base, id: `villager.${v.id}.muddy`, label: 'Made muddy by a spell', note: `Said over their head as earth on a soaked villager turns it to mud.${feel('muddy')}`, max: REMARK });
     const takes = { good: 'something good', bad: 'a mistake of the mage\'s (they only ever laugh about those)', wonder: 'something strange' };
+    for (const t of keysOf(takes)) add({ ...base, id: `villager.${v.id}.saw.${t}`, label: `On seeing ${takes[t]}`, note: 'Said over their head as they watch it happen.', max: REMARK });
     for (const t of keysOf(takes)) add({ ...base, id: `villager.${v.id}.takes.${t}`, label: `On hearing of ${takes[t]}`, note: 'Said over their head when another villager tells them.', max: REMARK });
   }
 
@@ -119,7 +120,7 @@ export function scriptCatalogue(): ScriptEntry[] {
   const TOLD = ['{who}', '{count}', '{teller}'];
   for (const d of DEEDS) {
     const section = 'Gossip', group = DEED_NAMES[d.id], tokens = TOLD.filter(t => t !== '{teller}' && (t !== '{who}' || d.about !== undefined) && (t !== '{count}' || 'noun' in d || d.about === 'monster'));
-    add({ id: `gossip.${d.id}`, section, group, label: 'Told to another villager', note: 'Said over a villager\'s head as they pass the news on, whoever is telling it. A number in it grows with each telling.', max: 64, tokens });
+    add({ id: `gossip.${d.id}`, section, group, label: 'Told to another villager', note: 'Said over a villager\'s head as they pass the news on, whoever is telling it. A number in it grows with each telling. The second line, where there is one, is for the villager it was done to.', max: 64, most: 2, tokens });
     for (const v of VILLAGERS) {
       add({ id: `news.${d.id}.${v.id}`, section, group, label: `${v.name} to the mage`, who: v.name,
         note: `Once, the next time the mage talks to them. The first line is for one who saw it or worked it out, the second for one who was told ({teller} is who told them)${d.about === 'villager' ? ', and the third for when it was done to them' : ''}. With one line, it serves for all.${d.tone === 'bad' ? ' A mistake is only ever teased about.' : ''}`,

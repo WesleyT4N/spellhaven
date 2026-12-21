@@ -16,7 +16,7 @@ import { walkLength, wayTo } from './defense/field';
 import { eventsOf, type GameEvent } from './events';
 import { happening, knowing, learn, newest, newsLine, type Happening, type Knowing, type Visit } from './memory';
 import { askFits, openAsk, openRequests } from './requests';
-import { line } from './script';
+import { line, lines } from './script';
 import { speedShare } from './states';
 import { inIntro } from './story';
 import { facingToward, injured, leading, VILLAGER_SPEED, villagerActor } from './villagers';
@@ -30,6 +30,8 @@ export const GOSSIP = {
   fresh: 2,
   /** How long a telling takes, and when in it the other answers and tells something back. */
   tell: 7 * STEP_HZ, reply: 2.5 * STEP_HZ, back: 4 * STEP_HZ,
+  /** How near counts as beside them, when the mage stands in the last of the way. */
+  near: 56,
   /** A walk that has taken this many times as long as it should is given up. */
   late: 3,
   /** The most asks open at once, because of anything. */
@@ -52,12 +54,15 @@ function free(world: World, row: VillagerRow): Actor | null {
   return a && alive(a) && !injured(a) && !busy(world, row.id) && !sheltering(world, row.id) && !leading(world, row.id) ? a : null;
 }
 
+/** Was it done to this villager, or to something of theirs? */
+const theirs = (h: Happening, villager: string): boolean => h.about === villager || deedRow(h.deed).whose === villager;
+
 /** The newest thing one villager knows that another does not, or null. The one it was done to has no need to be told. */
 export function newsFor(world: World, from: string, to: string): { h: Happening; k: Knowing } | null {
   const list = world.memory.knows[from] ?? [];
   for (let i = list.length - 1; i >= 0; i--) {
     const k = list[i], h = k && happening(world, k.id);
-    if (!k || !h || h.about === to || h.day <= world.time.day - GOSSIP.fresh || knowing(world, to, h.id)) continue;
+    if (!k || !h || theirs(h, to) || h.day <= world.time.day - GOSSIP.fresh || knowing(world, to, h.id)) continue;
     return { h, k };
   }
   return null;
@@ -77,6 +82,27 @@ export function stepGossip(world: World, events: GameEvent[]): void {
   askBecause(world, events);
 }
 
+/** Called once per step by stepWorld, after stepMemory: of those who just saw the mage do something, the nearest says so over their head. */
+export function exclaim(world: World, events: GameEvent[]): void {
+  if (!world.memory.gossips) return;
+  for (const e of eventsOf(events, 'remembered')) {
+    const h = happening(world, e.happening);
+    // a good turn is thanked for in words, and a night is talked over the next day
+    if (!h || h.area !== TOWN || h.deed === 'helped' || deedRow(h.deed).all) continue;
+    let best: { row: VillagerRow; a: Actor; d: number } | null = null;
+    for (const row of VILLAGERS) {
+      // the one it was done to has their own word for it (talk.ts)
+      if (row.id === h.about || knowing(world, row.id, h.id)?.from !== 'saw') continue;
+      // even halfway through telling somebody else something
+      const v = villagerActor(world, row), a = v && alive(v) && !injured(v) && !sheltering(world, row.id) && !leading(world, row.id) ? v : null, d = a ? Math.hypot(a.x - h.x, a.y - h.y) : Infinity;
+      if (a && d < (best?.d ?? Infinity)) best = { row, a, d };
+    }
+    if (!best) continue;
+    best.a.dir = facingToward(h.x - best.a.x, h.y - best.a.y) ?? best.a.dir;
+    events.push({ type: 'witnessed', villager: best.row.id, happening: h.id, line: line(`villager.${best.row.id}.saw.${deedRow(h.deed).tone}`), x: best.a.x, y: best.a.y });
+  }
+}
+
 // --- setting off --------------------------------------------------------------------------------------------------
 
 function setOff(world: World): void {
@@ -91,7 +117,7 @@ function setOff(world: World): void {
     let best: Visit | null = null;
     for (const other of VILLAGERS) {
       if (other.id === who || !newsFor(world, who, other.id)) continue;
-      const b = free(world, other), at = b && beside(b, a);
+      const b = free(world, other), at = b && beside(world, b, a);
       if (!at) continue;
       const len = walkLength(at, a.x, a.y);
       if (len === Infinity) continue;
@@ -105,10 +131,11 @@ function setOff(world: World): void {
   }
 }
 
-/** Where to stand to talk to somebody: at their side, the nearer one first, wherever there is room. */
-function beside(b: Actor, a: Actor): { x: number; y: number } | null {
+/** Where to stand to talk to somebody: at their side, the nearer one first, wherever there is room and the mage is not standing. */
+function beside(world: World, b: Actor, a: Actor): { x: number; y: number } | null {
   const near = a.x <= b.x ? -1 : 1;
   for (const [dx, dy] of [[near * 30, 2], [-near * 30, 2], [near * 24, 16], [-near * 24, 16], [0, 24]] as const) {
+    if (world.mage.area === TOWN && Math.hypot(b.x + dx - world.mage.x, b.y + dy - world.mage.y) < 24) continue;
     if (canStand(town(), b.x + dx, b.y + dy, a.feet)) return { x: b.x + dx, y: b.y + dy };
   }
   return null;
@@ -127,7 +154,11 @@ function stepVisit(world: World, events: GameEvent[], v: Visit): void {
   if (v.phase !== 'back' && (!b || !alive(b) || sheltering(world, v.to) || leading(world, v.to))) turnBack(v, a, home);
   if (v.phase === 'tell') {
     if (b) talkTogether(world, events, v, a, b);
-    if (v.t >= GOSSIP.tell) turnBack(v, a, home);
+    if (v.t < GOSSIP.tell) return;
+    // the rest is told as they part, so that nobody walks over twice in a morning with old news
+    tellAll(world, events, v.who, v.to);
+    tellAll(world, events, v.to, v.who);
+    turnBack(v, a, home);
     return;
   }
   // nobody in town to see it: the walk only takes its time, and they stand where they would
@@ -152,17 +183,23 @@ function turnBack(v: Visit, a: Actor, home: { x: number; y: number }): void {
   v.walk = Math.ceil(Math.min(4000, walkLength(home, a.x, a.y)) / (VILLAGER_SPEED / STEP_HZ));
 }
 
-/** One step of the walk to (v.x, v.y). True once there. */
+/** One step of the walk to (v.x, v.y). True once there, or as near as the mage standing there leaves room for. */
 function walkOn(world: World, a: Actor, v: Visit): boolean {
   const left = Math.hypot(v.x - a.x, v.y - a.y), s = (VILLAGER_SPEED / STEP_HZ) * speedShare(world, a.id);
   if (left <= Math.max(s, 1)) { a.x = v.x; a.y = v.y; return true; }
   const next = (left > 20 ? wayTo(v, a.x, a.y) : null) ?? v;
   const dx = next.x - a.x, dy = next.y - a.y, len = Math.hypot(dx, dy) || 1, go = Math.min(len, s);
-  // villagers pass each other, as on their own routes, and wait for the mage
+  // villagers pass each other, as on their own routes, and step round the mage
   const others = [world.mage, ...townActors(world).filter(o => o.kind !== 'villager')];
-  if (moveActor(town(), others, a, (dx / len) * go, (dy / len) * go)) { a.dir = facingToward(dx, dy) ?? a.dir; setState(a, 'walk'); }
-  else setState(a, 'idle');
-  return false;
+  const ux = dx / len, uy = dy / len;
+  for (const [mx, my] of [[ux, uy], [-uy, ux], [uy, -ux]] as const) {
+    if (!moveActor(town(), others, a, mx * go, my * go)) continue;
+    a.dir = facingToward(mx, my) ?? a.dir;
+    setState(a, 'walk');
+    return false;
+  }
+  setState(a, 'idle');
+  return v.phase === 'go' && left <= GOSSIP.near;
 }
 
 /** The telling: the news, what the other makes of it, and one thing back. */
@@ -182,7 +219,13 @@ function tell(world: World, events: GameEvent[], from: string, to: string, a: Ac
   if (!news) return;
   const { h, k } = news;
   learn(world, events, to, h, from, k.hops + 1);
-  events.push({ type: 'gossip', villager: from, to, happening: h.id, line: newsLine(line(`gossip.${h.deed}`), h, k), x: a.x, y: a.y });
+  const words = lines(`gossip.${h.deed}`), said = (theirs(h, from) ? words[1] : undefined) ?? words[0] ?? '';
+  events.push({ type: 'gossip', villager: from, to, happening: h.id, line: newsLine(said, h, k), x: a.x, y: a.y });
+}
+
+/** Everything else one knows that the other has not heard, passed on without a word of it shown. */
+function tellAll(world: World, events: GameEvent[], from: string, to: string): void {
+  for (let news = newsFor(world, from, to); news; news = newsFor(world, from, to)) learn(world, events, to, news.h, from, news.k.hops + 1);
 }
 
 /** The last thing `villager` was told by `by`. */
@@ -202,9 +245,8 @@ function supper(world: World, events: GameEvent[]): void {
   world.memory.visits = [];
   for (const [one, two] of HOUSEHOLDS) {
     if (!one || !two || world.villagers.byId[one]?.dead || world.villagers.byId[two]?.dead) continue;
-    for (const [from, to] of [[one, two], [two, one]] as const) {
-      for (let news = newsFor(world, from, to); news; news = newsFor(world, from, to)) learn(world, events, to, news.h, from, news.k.hops + 1);
-    }
+    tellAll(world, events, one, two);
+    tellAll(world, events, two, one);
   }
 }
 const stateOfVillager = (world: World, id: string): Actor | undefined => { const row = villagerRow(id); return row && villagerActor(world, row); };

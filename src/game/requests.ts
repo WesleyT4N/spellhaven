@@ -13,6 +13,7 @@ import { alive, newActor } from './actors';
 import { roomNear } from './area';
 import { areaOf } from './areas';
 import { countItem, removeItem } from './bag';
+import { ASK } from './data/asks';
 import { ALL_REQUESTS, DAILIES, DAILY, requestRow, type Goal, type PropStage, type RequestRow } from './data/requests';
 import { pick } from './rng';
 import type { Target } from './effects';
@@ -374,8 +375,8 @@ export function propsOf(row: RequestRow): ReadonlySet<string> {
 
 /** Can this ask be made now? Its villager is alive, no open request has its props, what it asks is still wrong, and the mage knows how. */
 export function askFits(world: World, row: RequestRow): boolean {
-  const rs = world.requests, why = row.because;
-  if (!why || rs.byId[row.id]?.status === 'open' || !villagerAlive(world, row.from) || !castable(world, row.goal)) return false;
+  const rs = world.requests, why = row.because, last = rs.byId[row.id];
+  if (!why || last?.status === 'open' || (last && !why.often && world.time.day - last.opened < ASK.again) || !villagerAlive(world, row.from) || !castable(world, row.goal)) return false;
   if (row.waitsFor) { const first = rs.byId[row.waitsFor]; if (!first || first.status === 'open') return false; }
   if (why.while && propStage(world, row.area, why.while.prop) !== why.while.stage) return false;
   if (leaves(row.goal).some(g => g.kind === 'quench' && !burning(world, row.area, g.props))) return false;

@@ -74,6 +74,18 @@ for (const r of ASKED) {
   assert.equal(must(knowing(w, 'tobin', h.id), 'he knows').from, 'saw');
 }
 
+// magic in plain sight: a fireball at the washing scorches it, and somebody watching says so once
+{
+  const w = gossipTown();
+  play(w, 'tp 17.2 11; face n');
+  const events: GameEvent[] = [];
+  for (let i = 0; i < 2; i++) events.push(...play(w, 'rune 1; cast; wait 90'));
+  assert.equal(timesDone(w, 'burnt-washing'), 1, 'it burns once');
+  const said = eventsOf(events, 'witnessed');
+  assert.equal(said.length, 1);
+  assert.equal(said[0]?.line, lines(`villager.${said[0]?.villager ?? ''}.saw.bad`)[0]);
+}
+
 // what happened outside is noticed as the mage comes home, by the one who would
 {
   const w = gossipTown();
@@ -110,6 +122,19 @@ for (const r of ASKED) {
 }
 assert.deepEqual([0, 1, 2, 3].map(n => toldCount(2, n)), [2, 6, 10, 14], 'two become more than a dozen');
 
+// the one it was done to tells it as their own, and is not told of it by others
+{
+  const w = gossipTown();
+  const h = remember(w, [], 'helped', { ...FAR, about: 'maren' });
+  w.memory.knows = { maren: [{ id: h.id, from: 'saw', hops: 0 }], wick: [{ id: h.id, from: 'saw', hops: 0 }] };
+  assert.equal(newsFor(w, 'wick', 'maren'), null);
+  const all = eventsOf(wait(w, 60 * 60), 'gossip');
+  for (const v of ['maren', 'wick']) {
+    const e = must(all.find(g => g.villager === v), `${v} tells it`);
+    assert.equal(e.line.includes('Maren'), v !== 'maren', e.line);
+  }
+}
+
 // it happens the same with the mage out of town, where nobody is drawn walking
 {
   const w = gossipTown();
@@ -142,6 +167,23 @@ assert.deepEqual([0, 1, 2, 3].map(n => toldCount(2, n)), [2, 6, 10, 14], 'two be
 
 // --- talk and asks -----------------------------------------------------------------------------------------------
 
+// each piece of news is talked over once: with the name of who told it, and before a reminder of a job
+{
+  const w = gossipTown();
+  wait(w, 2);
+  const h = remember(w, [], 'burnt-crop', { ...FAR });
+  w.memory.knows.tobin = [{ id: h.id, from: 'wick', hops: 1 }];
+  const tobin = must(stateIn(w, 'town').actors.find(a => a.id === 'tobin'), 'Tobin');
+  const talkTo = (): string => {
+    play(w, `tp ${tobin.x / 32} ${(tobin.y + 26) / 32}; face n; wait 1`);
+    return must(eventsOf(stepWorld(w, { ...IDLE, interact: true }), 'talk')[0], 'he answers').line;
+  };
+  const said: string[] = [];
+  for (let i = 0; i < 4; i++) { said.push(talkTo()); wait(w, 5); }
+  const news = must(lines('news.burnt-crop.tobin')[1] ?? lines('news.burnt-crop.tobin')[0], 'his line').replace('{teller}', 'Wick');
+  assert.equal(said.filter(l => l === news).length, 1, said.join(' / '));
+}
+
 // Isolde hears of felled trees and asks for handles, naming who told her
 {
   const w = gossipTown();
@@ -157,6 +199,13 @@ assert.deepEqual([0, 1, 2, 3].map(n => toldCount(2, n)), [2, 6, 10, 14], 'two be
   // the same news asks once
   wait(w, 600);
   assert.equal(Object.values(w.requests.byId).filter(r => r.because).length, 1);
+  // and more of the same waits some days
+  st.status = 'expired';
+  w.time.day++;
+  const more = remember(w, [], 'felled', FAR);
+  w.memory.knows.isolde?.push({ id: more.id, from: 'wick', hops: 1 });
+  wait(w, 600);
+  assert.equal(st.status, 'expired', 'not the same ask again so soon');
 }
 
 // --- magic on the town's things ---------------------------------------------------------------------------------

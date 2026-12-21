@@ -16,13 +16,15 @@ export interface Because {
   not?: string;
   /** Only while a prop of the ask's area is still in this stage: nobody asks for what has been put right. */
   while?: { prop: string; stage: number };
+  /** Asked again as soon as it happens again. Left out, the same ask waits ASK.again days. */
+  often?: boolean;
   /** The entries its words are under in the script, when several rows share them. */
   words?: string;
 }
 export type AskRow = Omit<Bare, 'spoil' | 'because'> & { because: Because };
 
-/** What an ask pays beside its gold: placeholders, between a daily job's and a week's request's. */
-export const ASK = { xp: 6, hearts: 0.5, openDays: 2 };
+/** What an ask pays beside its gold (placeholders, between a daily job's and a week's request's), and how many days pass before the same one comes again. */
+export const ASK = { xp: 6, hearts: 0.5, openDays: 2, again: 5 };
 
 const ask = (id: string, from: string, because: Because, gold: number, goal: Goal, more: Partial<Omit<Bare, 'spoil' | 'because'>> = {}): AskRow =>
   ({ id: `asked-${id}`, from, source: 'talk', day: 0, openDays: ASK.openDays, area: 'town', goal, reward: { gold, xp: ASK.xp }, hearts: ASK.hearts, because: { words: id, ...because }, ...more });
@@ -41,5 +43,5 @@ export const ASKS: AskRow[] = [
   ask('knees', 'fen', { deed: 'healed', not: 'fen' }, 14, { kind: 'any', of: [{ kind: 'tag', tag: 'heal', target: actor('fen') }, { kind: 'items', item: 'potion-red', count: 1 }] }, { waitsFor: 'fen-wound' }),
   ask('trophy', 'wick', { deed: 'beat-boss' }, 5, { kind: 'items', item: 'thorn', count: 1 }),
   // --- after a night that was lost: whoever was hurt, asked for by somebody else
-  ...VILLAGERS.map(v => ask(`mend-${v.id}`, v.id === 'maren' ? 'wick' : 'maren', { deed: 'hurt-night', about: v.id, words: 'mend' }, 10, { kind: 'tag', tag: 'heal', target: actor(v.id) })),
+  ...VILLAGERS.map(v => ask(`mend-${v.id}`, v.id === 'maren' ? 'wick' : 'maren', { deed: 'hurt-night', about: v.id, words: 'mend', often: true }, 10, { kind: 'tag', tag: 'heal', target: actor(v.id) })),
 ];

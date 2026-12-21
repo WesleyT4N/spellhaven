@@ -1,5 +1,6 @@
 // Villager remarks: the short line a villager says over their head when a spell leaves them Wet or Muddy
-// ('villager-remark', talk.ts), and what they say to each other as they pass news on ('gossip', gossip.ts). It types out with their babble voice, follows them as they walk, and fades.
+// ('villager-remark', talk.ts), and what they say to each other as they pass news on ('gossip', gossip.ts), and what one
+// who saw the mage do something makes of it ('witnessed'). It types out with their babble voice, follows them as they walk, and fades.
 // Looks only: the play scene owns the list, and it is not part of the World or saved.
 import type { Ctx } from '../engine/gfx';
 import type { GameEvent } from '../game/events';
@@ -16,15 +17,17 @@ export interface Remark {
   voice: Babbler;
 }
 
-/** How long a remark shows, how many steps it takes a letter to type out, and how long it fades at the end. */
-export const REMARK_STEPS = 180, REMARK_TYPE = 2, REMARK_FADE = 20;
+/** How long a remark shows at least, and after its last letter; how many steps it takes a letter to type out, and how long it fades at the end. */
+const REMARK_STEPS = 180, REMARK_READ = 110, REMARK_TYPE = 2, REMARK_FADE = 20;
+/** How long this one shows: a longer line stays longer. */
+const lasts = (r: Remark): number => Math.max(REMARK_STEPS, r.line.length * REMARK_TYPE + REMARK_READ);
 /** How far over a villager's feet it sits, the widest a line of it may be and its letter size, in screen pixels. */
 const OVER_HEAD = 50, WIDTH = 170, SIZE = 14, LINE = 15;
 
 /** Start the remarks a step's events call for; a villager's new remark replaces the one they were saying. */
 export function remarksFromEvents(list: Remark[], events: readonly GameEvent[]): void {
   for (const e of events) {
-    if (e.type !== 'villager-remark' && e.type !== 'gossip' && e.type !== 'gossip-reply') continue;
+    if (e.type !== 'villager-remark' && e.type !== 'gossip' && e.type !== 'gossip-reply' && e.type !== 'witnessed') continue;
     const at = list.findIndex(r => r.villager === e.villager);
     if (at >= 0) list.splice(at, 1);
     list.push({ villager: e.villager, line: e.line, t: 0, voice: new Babbler(voiceFor(e.villager)) });
@@ -40,7 +43,7 @@ export function stepRemarks(list: Remark[]): void {
     r.voice.step(r.line, shown(r, r.t), shown(r, r.t + 1));
     r.t++;
   }
-  for (let i = list.length - 1; i >= 0; i--) if ((list[i]?.t ?? REMARK_STEPS) >= REMARK_STEPS) list.splice(i, 1);
+  for (let i = list.length - 1; i >= 0; i--) { const r = list[i]; if (r && r.t >= lasts(r)) list.splice(i, 1); }
 }
 
 /**
@@ -56,7 +59,7 @@ export function drawRemarks(c: Ctx, list: readonly Remark[], actors: readonly Ac
     const lines = wrap(r.line, WIDTH, s => c.measureText(s).width);
     const w = Math.ceil(Math.max(...lines.map(l => c.measureText(l).width))) + 10, h = lines.length * lineH(LINE) + 6;
     const p = at ? at(a.x, a.y - OVER_HEAD) : { x: a.x - cam.x, y: a.y - OVER_HEAD - cam.y }, left = Math.round(p.x - w / 2), top = Math.round(p.y - h);
-    c.globalAlpha = Math.min(1, (REMARK_STEPS - r.t) / REMARK_FADE);
+    c.globalAlpha = Math.min(1, (lasts(r) - r.t) / REMARK_FADE);
     c.fillStyle = kitColor('ink');
     c.beginPath(); c.roundRect(left, top, w, h, 4); c.fill();
     // the tail, pointing down at the speaker

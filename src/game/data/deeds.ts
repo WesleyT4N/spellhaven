@@ -11,6 +11,8 @@ interface DeedShape {
   tone: Tone;
   /** What its `about` names. Left out, it names nothing. */
   about?: 'villager' | 'monster';
+  /** Whose thing it was done to. They tell it as their own, and nobody needs to tell them. */
+  whose?: string;
   /** The one who finds out by themselves: as the mage comes back into town if it happened outside, else the next morning. */
   finder?: string;
   /** The whole town learns of it at once (everyone was in the inn). */
@@ -23,11 +25,11 @@ const DEED_TABLE = {
   // magic on the town's own things
   'lit-lantern': { tone: 'good' },
   'lantern-out': { tone: 'bad', finder: 'wick' },
-  'hearth-out': { tone: 'bad', finder: 'maren' },
-  'forge-out': { tone: 'bad', finder: 'isolde' },
+  'hearth-out': { tone: 'bad', whose: 'maren', finder: 'maren' },
+  'forge-out': { tone: 'bad', whose: 'isolde', finder: 'isolde' },
   'burnt-washing': { tone: 'bad', finder: 'maren' },
-  'burnt-crop': { tone: 'bad', finder: 'tobin' },
-  'lit-hay': { tone: 'bad', finder: 'tobin' },
+  'burnt-crop': { tone: 'bad', whose: 'tobin', finder: 'tobin' },
+  'lit-hay': { tone: 'bad', whose: 'tobin', finder: 'tobin' },
   'watered-field': { tone: 'good', finder: 'tobin' },
   // magic on the villagers
   soaked: { tone: 'wonder', about: 'villager' },

@@ -34,7 +34,7 @@ import { enterFloor, newMine, nextFloor, stepMine, wayIn, type MineState } from 
 import { MINE } from './areas/mine';
 import { stepLessons } from './lessons';
 import { newMemory, stepMemory, type MemoryState } from './memory';
-import { stepGossip } from './gossip';
+import { exclaim, stepGossip } from './gossip';
 import { stepMischief } from './mischief';
 import { newStates, stepStates, type StatesState } from './states';
 import { newTime, stepTime, type TimeState } from './time';
@@ -156,6 +156,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepMischief(world, events);          //    magic on the town's own things that nobody asked for: a hearth doused, washing scorched
   stepRequests(world, intent, events);  // G: reads this step's events
   stepMemory(world, events);            //    what of this step the town will remember, and who saw it
+  exclaim(world, events);               //    and what the nearest of them says about it
   stepTower(world, intent, events, asked); // H: brewing, repairs, the store, the furniture
   storyAfter(world, events);            // K: reads this step's events to end the current beat
   stepExits(world, events);             //    walking into another area

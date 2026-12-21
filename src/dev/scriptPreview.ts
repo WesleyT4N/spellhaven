@@ -17,11 +17,13 @@ import { assetData, inkImages, loadImages, registerAssetData, registerAssets } f
 import { H, setView, view, type Ctx } from '../engine/gfx';
 import type { InkRule } from '../engine/ink';
 import { STEP_HZ } from '../game/clock';
-import { REQUESTS, requestRow } from '../game/data/requests';
+import { ASKED, REQUESTS, requestRow } from '../game/data/requests';
+import { deedRow, isDeedId, type DeedId } from '../game/data/deeds';
 import { SPELLS } from '../game/data/spells';
 import { beatRow, LANTERN_GOALS, TOWN_NAMES } from '../game/data/story';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
+import { newsLine, type Happening } from '../game/memory';
 import { leaves } from '../game/requests';
 import { withTown } from '../game/script';
 import { HEART_POINTS } from '../game/villagers';
@@ -78,6 +80,8 @@ function setEntry(id: string, lines: readonly string[]): void {
     else if (part === 'note') row.text = first;
     else if (part === 'ask' || part === 'remind' || part === 'thanks') row[part] = first;
     else if (part === 'spoiled' && row.spoil) row.spoil.line = first;
+  } else if (family === 'asked') {
+    for (const row of ASKED) if (row.because?.words === key) { if (part === 'title') row.title = first; else if (part === 'note') row.text = first; }
   } else if (family === 'spell') {
     const row = SPELLS.find(s => s.id === key);
     if (row && part === 'hint') row.hint = first;
@@ -152,9 +156,9 @@ const toast = (text: string): Part => ({ text: c => drawToasts(c, [{ text, t: 0 
 /** A world where one request is open, and taken if `taken`; on the board it sits among the day's other notes. */
 function requestWorld(id: string, taken: boolean): World {
   const world = sample(), row = must(requestRow(id), `the request ${id}`);
-  world.time.day = row.day;
+  world.time.day = Math.max(1, row.day);
   world.requests.byId = {};
-  for (const r of REQUESTS) {
+  for (const r of new Set([...REQUESTS, row])) {
     if (r.id !== id && !(r.source === 'board' && r.day === row.day && !taken)) continue;
     world.requests.byId[r.id] = { status: 'open', taken: r.id === id && taken, counts: leaves(r.goal).map(() => 0), opened: row.day, ended: 0, thanked: false };
   }
@@ -170,6 +174,13 @@ function weekWorld(lost: boolean): World {
   if (lost) must(world.villagers.byId[must(VILLAGERS[VILLAGERS.length - 1], 'a villager').id], 'the last villager\'s record').dead = true;
   return world;
 }
+
+/** Something to remember of a kind, three times over, for its lines to be about; and how one who was told of it knows it. */
+function sampleDeed(deed: DeedId, about?: string): Happening {
+  const kind = deedRow(deed).about;
+  return { id: 1, deed, about: about ?? (kind === 'monster' ? 'bramble-imp' : kind === 'villager' ? 'tobin' : ''), day: 1, minutes: 0, area: 'town', x: 0, y: 0, count: 3 };
+}
+const HEARD = { from: 'fen', hops: 1 };
 
 /** The scene for an entry of the script, or null when there is nothing to show for it. */
 function sceneFor(id: string, o: ShowOptions): Scene | null {
@@ -188,6 +199,20 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
   if (family === 'villager') {
     // by day a villager says one line a talk and goes round them; the rest are a single line
     return { ...TALK, parts: (lines.length ? lines : ['']).map(l => (quick: boolean) => talk(key, [l], undefined, quick)), start: at };
+  }
+
+  // what villagers remember, told with somebody's name and a number in it
+  if (family === 'gossip' || family === 'news') {
+    const h = isDeedId(key) ? sampleDeed(key) : null, who = family === 'news' ? part ?? '' : 'wick';
+    if (!h) return null;
+    return { ...TALK, parts: (lines.length ? lines : ['']).map(l => (quick: boolean) => talk(who, [newsLine(l, h, HEARD)], undefined, quick)), start: at };
+  }
+  if (family === 'asked') {
+    const row = ASKED.find(r => (r.because?.words ?? r.id) === key);
+    if (!row?.because) return null;
+    if (part === 'title' || part === 'note') return { backdrop: 'town', parts: [() => ({ overlay: new QuestLogOverlay(requestWorld(row.id, true)) })] };
+    const h = sampleDeed(row.because.deed, row.because.about);
+    return { ...TALK, parts: [quick => talk(row.from, [newsLine(lines[0] ?? '', h, HEARD)], talkTag(part === 'heard' ? 'ask' : part === 'ask' || part === 'remind' ? part : 'thanks', row.title), quick)] };
   }
 
   if (family === 'request') {

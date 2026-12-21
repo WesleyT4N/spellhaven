@@ -1262,34 +1262,42 @@
     "The mage watered the lantern. The lantern!"
   ],
   "gossip.hearth-out": [
-    "The mage put out Maren's hearth!"
+    "The mage put out Maren's hearth!",
+    "The mage put out my hearth!"
   ],
   "gossip.forge-out": [
-    "The mage drowned Isolde's forge!"
+    "The mage drowned Isolde's forge!",
+    "The mage drowned my forge!"
   ],
   "gossip.burnt-washing": [
     "The mage set fire to the washing!"
   ],
   "gossip.burnt-crop": [
-    "The mage roasted Tobin's cabbages!"
+    "The mage roasted Tobin's cabbages!",
+    "The mage roasted my cabbages!"
   ],
   "gossip.lit-hay": [
-    "Tobin's hay went up. It was the mage!"
+    "Tobin's hay went up. It was the mage!",
+    "My hay went up. It was the mage!"
   ],
   "gossip.watered-field": [
     "The mage made it rain on the turnips!"
   ],
   "gossip.soaked": [
-    "The mage got {who}. Soaked through!"
+    "The mage got {who}. Soaked through!",
+    "The mage got me. Soaked through!"
   ],
   "gossip.muddied": [
-    "{who}! Mud, head to toe! The mage did it!"
+    "{who}! Mud, head to toe! The mage did it!",
+    "Look at me! Mud! The mage did it!"
   ],
   "gossip.healed": [
-    "The mage patched {who} right up."
+    "The mage patched {who} right up.",
+    "The mage patched me right up."
   ],
   "gossip.helped": [
-    "The mage did {who} a good turn."
+    "The mage did {who} a good turn.",
+    "The mage did me a good turn."
   ],
   "gossip.beat": [
     "The mage beat {count} out there!"
@@ -1313,13 +1321,25 @@
     "We'll have the door up by noon."
   ],
   "gossip.hurt-night": [
-    "{who} took a knock last night."
+    "{who} took a knock last night.",
+    "I took a knock last night."
   ],
   "gossip.raised-building": [
-    "Have you seen {who}'s new walls?"
+    "Have you seen {who}'s new walls?",
+    "Have you seen my new walls?"
   ],
   "gossip.newcomer-settled": [
-    "{who} is staying! For good!"
+    "{who} is staying! For good!",
+    "I'm staying! For good!"
+  ],
+  "villager.maren.saw.good": [
+    "Oh, well done, love!"
+  ],
+  "villager.maren.saw.bad": [
+    "Oh, love. No."
+  ],
+  "villager.maren.saw.wonder": [
+    "Well, would you look at that!"
   ],
   "villager.maren.takes.good": [
     "Oh, bless them."
@@ -1330,6 +1350,15 @@
   "villager.maren.takes.wonder": [
     "Well, I never did."
   ],
+  "villager.fen.saw.good": [
+    "Nice and clean."
+  ],
+  "villager.fen.saw.bad": [
+    "Seen worse. Not often."
+  ],
+  "villager.fen.saw.wonder": [
+    "Hm. That's new."
+  ],
   "villager.fen.takes.good": [
     "Hm. Good."
   ],
@@ -1338,6 +1367,15 @@
   ],
   "villager.fen.takes.wonder": [
     "Is that so."
+  ],
+  "villager.isolde.saw.good": [
+    "Good. Do that again."
+  ],
+  "villager.isolde.saw.bad": [
+    "And that's magic, is it?"
+  ],
+  "villager.isolde.saw.wonder": [
+    "How did you do that?"
   ],
   "villager.isolde.takes.good": [
     "Good work, that."
@@ -1348,6 +1386,15 @@
   "villager.isolde.takes.wonder": [
     "From how far off?"
   ],
+  "villager.wick.saw.good": [
+    "YES! Do it again!"
+  ],
+  "villager.wick.saw.bad": [
+    "Ooooh, you're in trouble!"
+  ],
+  "villager.wick.saw.wonder": [
+    "WHOA!"
+  ],
   "villager.wick.takes.good": [
     "I KNEW it! I knew it!"
   ],
@@ -1356,6 +1403,15 @@
   ],
   "villager.wick.takes.wonder": [
     "WHAT? And I missed it?"
+  ],
+  "villager.tobin.saw.good": [
+    "Huh. That'll do."
+  ],
+  "villager.tobin.saw.bad": [
+    "That's one way to do it."
+  ],
+  "villager.tobin.saw.wonder": [
+    "Not natural, that."
   ],
   "villager.tobin.takes.good": [
     "Hm. Not bad."
