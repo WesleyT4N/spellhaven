@@ -395,6 +395,21 @@ function barrel(): Model {
   return k.m;
 }
 
+/** The stormglass: its drum and plate as drawn, two brass hoops crossing over where the glass goes (the stage draws the glass itself), and the finial where they meet. */
+function stormglass(): Model {
+  const k = new Kit(24, 70), RX = 19, RY = 15, TALL = 18, R = 15.5, n = 12, half = 1.4, brass = T(20, 48, 8, 2);
+  k.drum(RX, RY, RY, 0, TALL, 14).quad([-RX, 2 * RY, TALL], [RX, 2 * RY, TALL], [-RX, 0, TALL], [RX, 0, TALL], T(5, 22, 38, 30));
+  for (let i = 0; i < n; i++) {
+    const at = (j: number): [number, number] => { const a = Math.PI * j / n; return [-R * Math.cos(a), TALL + R * Math.sin(a)]; };
+    const [u0, h0] = at(i), [u1, h1] = at(i + 1), side = 1.05 - 0.4 * i / n;
+    k.quad([u0, RY + half, h0], [u1, RY + half, h1], [u0, RY - half, h0], [u1, RY - half, h1], brass, side);
+    // the other hoop runs from the back of the plate over to its front
+    k.quad([-half, RY - u0, h0], [half, RY - u0, h0], [-half, RY - u1, h1], [half, RY - u1, h1], brass, 1.05);
+  }
+  k.wall(20, 15, 27, 21, RY);
+  return k.m;
+}
+
 function hay(): Model {
   const k = new Kit(17, 31), R = 16.5, n = 9, straw = T(11, 5, 12, 4);
   // a round bale lying end on: its face as drawn, and its body running back behind it
@@ -515,6 +530,7 @@ export const SOURCES: Readonly<Record<string, Model[]>> = {
   'props/hearth-cold.png': [hearth()],
   'props/board.png': [board()],
   'props/barrel.png': [barrel()],
+  'props/stormglass.png': [stormglass()],
   'props/hay.png': [hay()],
   'props/fence.png': [fence()],
   'props/tree.png': [oak(0), oak(1), oak(2), oak(3), oak(4)],

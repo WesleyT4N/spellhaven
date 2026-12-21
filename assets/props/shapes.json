@@ -13,6 +13,7 @@
  "props/hearth-cold": { "shape": "model" },
  "props/board": { "shape": "model" },
  "props/barrel": { "shape": "model" },
+ "props/stormglass": { "shape": "model" },
  "props/hay": { "shape": "model" },
  "props/fence": { "shape": "model" },
  "props/tree": { "shape": "model" },

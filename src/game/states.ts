@@ -128,6 +128,18 @@ export function landElement(world: World, events: GameEvent[], tag: Tag, by: { i
 }
 
 /**
+ * Rain on an actor (weather.ts): it is Wet for as long as it stays out in it. Flames on it go out, mud and a baked
+ * crust are left to wear off, and nothing is said of it but the change itself. Rain is on nobody's side.
+ */
+export function soak(world: World, events: GameEvent[], a: Actor): void {
+  if (!holdsStates(a) || !alive(a)) return;
+  const held = world.states.actors[a.id], by = { id: '', team: a.team };
+  if (held?.id === 'wet') held.left = Math.max(held.left, STATE_STEPS.wet);
+  else if (held?.id === 'burning') put(world, events, a, 'wet', by, 'doused');
+  else if (!held) put(world, events, a, 'wet', by, 'wet');
+}
+
+/**
  * Ground that is mud (a frost ward's moat, defense/moat.ts) makes a monster standing in it Muddy, or keeps it Muddy
  * longer: the same as earth landing on it while Wet, without needing the Wet. Fire on it afterwards Bakes it as usual.
  */

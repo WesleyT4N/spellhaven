@@ -18,6 +18,7 @@ import { landEffect, type Tag } from './effects';
 import type { GameEvent } from './events';
 import { areaHere, stateHere } from './here';
 import { rand } from './rng';
+import { fireRuns, raining } from './sky';
 import { propStateOf, stateOf } from './states';
 import type { World } from './world';
 
@@ -304,7 +305,8 @@ function airOver(world: World, wind: Wind): Wind {
 function stepFire(world: World, events: GameEvent[], id: string, land: AreaLand, wind: Wind): void {
   if (world.step % LAND.tick !== 0) return;
   const a = areaOf(id), b = airOver(world, wind);
-  const chance = (base: number, dx: number, dy: number): number => base * Math.max(0, 1 + LAND.breeze * (dx * b.x + dy * b.y) / Math.hypot(dx, dy));
+  const runs = fireRuns(world); // it hardly spreads in the rain
+  const chance = (base: number, dx: number, dy: number): number => base * runs * Math.max(0, 1 + LAND.breeze * (dx * b.x + dy * b.y) / Math.hypot(dx, dy));
   // what stands burning on or beside tall grass lights it: a bale of hay, a Bramble Imp running through
   for (const p of layOf(id).answers) {
     if (!p.catches || propStateOf(world, id, p.id) !== 'burning') continue;
@@ -331,7 +333,7 @@ function stepWater(world: World, events: GameEvent[], id: string, land: AreaLand
     const next: Array<[string, number]> = [];
     for (const key of keys) {
       const i = Number(key), had = land.ditch[key] ?? 0;
-      let best = 0;
+      let best = raining(world) ? LAND.pour : 0; // rain stands in every ditch
       if (!dammed.has(i)) for (const [dx, dy] of SIDES) {
         const o = cellBeside(a, i, dx, dy);
         if (o < 0) continue;

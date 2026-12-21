@@ -7,7 +7,9 @@ import { isBoss, MONSTERS, RESIST_DAMAGE, WEAK_DAMAGE } from './data/monsters';
 import type { GameEvent } from './events';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor } from './here';
+import { WEATHER } from './data/skies';
 import { skillTimes } from './skills';
+import { fireShare, skyHere } from './sky';
 import { landElement, landPropElement, pushShare, stateOf, STEAM_DAMAGE, STEAM_REACH } from './states';
 
 /** What an effect is made of. The four runes plus heal and plain force. Add a tag here before using it. */
@@ -91,7 +93,8 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   const damage = baseDamage(effect, weak);
   if (damage && a.team !== source.team && a.invuln <= 0 && !shut) {
     // the mage's own spells hit harder with the Power skill
-    const base = source.id === world.mage.id ? damage * skillTimes(world, 'damage') : damage;
+    const base = (source.id === world.mage.id ? damage * skillTimes(world, 'damage') * ambush(world, a) : damage)
+      * (effect.tag === 'fire' && effect.react !== false ? fireShare(world) : 1); // rain takes the bite from fire
     // a Lantern Shade made Wet has its light out, and takes more from everything until it dries
     const doused = stateOf(world, a.id) === 'wet' ? douseTimes(a) : 1;
     const amount = hurt(a, base * (weak ? WEAK_DAMAGE : resisted ? RESIST_DAMAGE : 1) * doused);
@@ -127,6 +130,12 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
       }
     }
   }
+}
+
+/** How many times its damage the mage's spell does to a monster that has not seen him in the fog. */
+function ambush(world: World, a: Actor): number {
+  if (a.kind !== 'monster' || skyHere(world) !== 'fog') return 1;
+  return world.monsters.brains[a.id]?.target === world.mage.id ? 1 : WEATHER.ambush;
 }
 
 /** The damage an effect counts as before weak and resisted elements change it: its own, or its bite on a monster weak to its element if that is more. */

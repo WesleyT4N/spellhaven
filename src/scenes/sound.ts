@@ -19,8 +19,10 @@ import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
 import { cellMiddle, landIn } from '../game/land';
+import type { SkyId } from '../game/data/skies';
 import { liveSteps } from '../game/hitFeel';
 import type { Reaction } from '../game/states';
+import { skyHere, weatherNow } from '../game/sky';
 import type { World } from '../game/world';
 import { areaHere, stateHere } from '../game/here';
 import type { UiInput } from './controls';
@@ -188,6 +190,12 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'rock-broken': out.add('rock-break'); if (e.hole) out.add('hole-open'); break;
       case 'floor-cleared': out.add('hole-open'); break;
       case 'floor-entered': if (e.by === 'mouth') out.add('mine-ladder'); else if (e.by === 'lift') out.add('mine-lift'); break;
+      // the weather: lightning gathering over its mark and landing; a spell going into the stormglass, the glass
+      // settling on another sky, and earth emptying it
+      case 'bolt-marked': out.add('bolt-gather'); break;
+      case 'bolt-struck': out.add('bolt-strike'); break;
+      case 'glass-charged': out.add('glass-charge'); if (e.sky !== e.was) out.add('glass-turn'); break;
+      case 'glass-emptied': out.add('glass-empty'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');
@@ -280,8 +288,15 @@ export type AmbienceName = keyof typeof ambienceTable;
 export const AMBIENCE: Record<AmbienceName, AmbienceRow> = ambienceTable;
 /** Areas with a noise of their own: the fire crackling in the tower's room. */
 const AREA_AMBIENCE: Record<string, AmbienceName> = { tower: 'hearth' };
-/** The noise of where the mage is, or null where there is none. */
-export const ambienceFor = (world: World): AmbienceName | null => AREA_AMBIENCE[world.mage.area] ?? null;
+/** The noise each weather makes over open ground. */
+const SKY_AMBIENCE: Record<SkyId, AmbienceName | null> = { clear: null, rain: 'rain', fog: 'fog', storm: 'storm' };
+/** The noise of where the mage is and the weather over him, or null where there is none. In the tower the rain is heard on the roof, behind the fire. */
+export function ambienceFor(world: World): AmbienceName | null {
+  const here = AREA_AMBIENCE[world.mage.area];
+  if (!here) return SKY_AMBIENCE[skyHere(world)];
+  const wet = weatherNow(world) === 'rain' || weatherNow(world) === 'storm';
+  return here === 'hearth' && wet ? 'hearth-rain' : here;
+}
 
 /**
  * A babble voice, a row of assets/audio/voices.json: five short syllables (one per vowel, made by

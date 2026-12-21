@@ -16,6 +16,7 @@
 // and here.ts imports only maps and tables (tests/layers.ts).
 import { alive, isPillar, pillarSpell, type Actor } from '../actors';
 import { TERRAINS, terrainAtPx, TILE, type Area } from '../area';
+import { WEATHER } from '../data/skies';
 import { findSpell } from '../data/spells';
 import type { World } from '../world';
 import { must } from '../../must';
@@ -104,12 +105,15 @@ export const DAM_REACH = 20;
 
 /**
  * The sea's level at a minute of the day, in tiles above low water: it rises from LOW_LEVEL at LOW_TIDE to
- * HIGH_LEVEL at HIGH_TIDE along half a wave, slow at each end, and goes back down the same way after.
+ * HIGH_LEVEL at HIGH_TIDE along half a wave, slow at each end, and goes back down the same way after. `surge` lifts
+ * high water that much more (a thunderstorm, `surgeOf`).
  */
-export function tideLevel(minutes: number): number {
+export function tideLevel(minutes: number, surge = 0): number {
   const f = Math.max(0, Math.min(2, (minutes - LOW_TIDE) / (HIGH_TIDE - LOW_TIDE)));
-  return LOW_LEVEL + (HIGH_LEVEL - LOW_LEVEL) * (1 - Math.cos(Math.PI * f)) / 2;
+  return LOW_LEVEL + (HIGH_LEVEL + surge - LOW_LEVEL) * (1 - Math.cos(Math.PI * f)) / 2;
 }
+/** How much higher the sea comes up today, in tiles: a thunderstorm drives it up the beach. */
+export const surgeOf = (world: World): number => (world.weather.today === 'storm' ? WEATHER.surge : 0);
 /** Is the tide going out? After high water it is. */
 export const tideFalling = (minutes: number): boolean => minutes > HIGH_TIDE;
 
@@ -187,10 +191,10 @@ export function tideArea(world: World, base: Area): Area {
   if (!base.sea) return base;
   const actors = world.areas[base.id]?.actors ?? [];
   const holding = actors.filter(holdsWater);
-  const key = `${world.time.minutes}|${holding.map(a => `${a.id}@${a.x},${a.y}`).join(';')}`;
+  const surge = surgeOf(world), key = `${world.time.minutes}|${surge}|${holding.map(a => `${a.id}@${a.x},${a.y}`).join(';')}`;
   const last = lastTide.get(world);
   if (last && last.key === key && last.base === base) return last.area;
-  const area = withSea(base, covered(base, tideLevel(world.time.minutes), damsOf(base, holding)));
+  const area = withSea(base, covered(base, tideLevel(world.time.minutes, surge), damsOf(base, holding)));
   lastTide.set(world, { key, base, area });
   return area;
 }

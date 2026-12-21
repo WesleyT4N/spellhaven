@@ -9,7 +9,7 @@ import { alive, BANKED, isPillar, pillarSpell, type Actor } from './actors';
 import { canStand, exitAt, roomNear, terrainAtPx, type Area } from './area';
 import type { Feet } from './actors';
 import { areaOf } from './areas';
-import { HIGH_LEVEL, HIGH_TIDE, holdsWater, lowestAt, tideArea, tideFalling, tideLevel, TIDE_AREA } from './areas/sea';
+import { HIGH_LEVEL, HIGH_TIDE, holdsWater, lowestAt, surgeOf, tideArea, tideFalling, tideLevel, TIDE_AREA } from './areas/sea';
 import { eventsOf, type GameEvent } from './events';
 import type { World } from './world';
 
@@ -50,14 +50,14 @@ function dryNear(a: Area, x: number, y: number, feet: Feet, others: readonly Act
 export function stepTide(world: World, events: GameEvent[]): void {
   const base = areaOf(TIDE_AREA), st = world.areas[TIDE_AREA];
   if (!base.sea || !st) return;
-  const minutes = world.time.minutes, level = tideLevel(minutes), falling = tideFalling(minutes);
+  const minutes = world.time.minutes, surge = surgeOf(world), level = tideLevel(minutes, surge), falling = tideFalling(minutes);
   // a wall raised here this step with Earth in it, any of whose pillars holds tide ground the sea has not yet gone back
   // past, sets as a bank: all of its pillars
   if (world.mage.area === TIDE_AREA) {
     for (const e of eventsOf(events, 'wall-raised')) {
       const raised = e.pillars.map(p => st.actors.find(o => o.id === p.id)).filter((a): a is Actor => !!a && holdsWater(a));
       const low = Math.min(...raised.map(a => lowestAt(base, a.x, a.y)));
-      if (!raised.length || low >= HIGH_LEVEL || (falling && level < low)) continue;
+      if (!raised.length || low >= HIGH_LEVEL + surge || (falling && level < low)) continue;
       for (const a of raised) {
         a.state = BANKED;
         events.push({ type: 'wall-banked', id: a.id, spell: e.spell, x: a.x, y: a.y });

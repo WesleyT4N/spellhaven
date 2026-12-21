@@ -37,12 +37,14 @@ import { stepLessons } from './lessons';
 import { newStates, stepStates, type StatesState } from './states';
 import { newTime, stepTime, type TimeState } from './time';
 import { stepTide } from './tide';
+import { newWeather, stepWeather, type WeatherState } from './weather';
+import { windNow } from './sky';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
 import { stepRemarks, stepTalk } from './talk';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 21;
+export const WORLD_VERSION = 22;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -80,6 +82,8 @@ export interface World {
   mine: MineState;
   /** What has happened to the ground: fires in tall grass, ash, ditches and the water in them (land.ts). */
   land: LandState;
+  /** Today's sky, tomorrow's, what the stormglass holds, and the lightning on its way (weather.ts). */
+  weather: WeatherState;
   /**
    * Steps left of the mage's walk through an exit, 0 when he is not on his way out. He stepped onto an exit and
    * the world stands still for this long (the screen closes on him) before he is in the other area.
@@ -96,7 +100,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), mine: newMine(), land: newLand(), crossing: 0,
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), mine: newMine(), land: newLand(), weather: newWeather(seed), crossing: 0,
   };
   // a plain world has no story to lead the mage to the skill tree, so it starts with its first skill, the second rune slot
   world.progress.skills.push(TWIN_RUNES);
@@ -113,6 +117,7 @@ export function newWorld(seed = 1): World {
 export function newGame(seed = 1): World {
   const world = newWorld(seed);
   world.requests.dailyJobs = true;
+  world.weather.natural = true;
   world.spells.shapes = [...START_SHAPES];
   beginStory(world);
   return world;
@@ -133,7 +138,8 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
   stepStates(world, events);            //    lasting states counting down, Burning hurting (before the monsters, so its hurts are read this step)
-  stepLand(world, events);              //    the ground: tall grass burning, ditches dug and water running along them
+  stepWeather(world, events);           //    the weather: a new day's sky, spells into the stormglass, rain on whoever is out in it, lightning
+  stepLand(world, events, windNow(world)); //  the ground: tall grass burning, ditches dug and water running along them
   stepTide(world, events);              //    the beach's tide: Earth walls setting as banks, the water moving anyone it reaches, the turn at high water
   stepHotbar(world, intent, events);    //    the hotbar: which item is in hand, eating what is held
   stepDefense(world, intent, events);   // I: placing defenses, traps and wards firing, the night's waves (before the monsters, so their hits are read this step)

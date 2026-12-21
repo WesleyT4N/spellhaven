@@ -22,12 +22,27 @@ export const withSpot = (p: Prop, s: Spot): Prop => faced({ ...p, x: s.x, y: s.y
 
 const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null && 'x' in v && 'y' in v && Number.isFinite(v.x) && Number.isFinite(v.y);
 
+/** A prop an upgrade adds that blocks the ground (the stormglass): it is not on its area at all until it is built. */
+const standsLater = (p: Prop): boolean => p.upgrade !== undefined && p.solid !== undefined;
+const builtOn = new WeakMap<Area, Map<string, Area>>();
+/** An area without the solid pieces of upgrades that are still to be built. Kept by which of them stand. */
+function withBuilt(base: Area, built: readonly string[]): Area {
+  const gone = base.props.filter(p => standsLater(p) && p.upgrade !== undefined && !built.includes(p.upgrade));
+  if (!gone.length) return base;
+  const key = gone.map(p => p.id).join(',');
+  let byKey = builtOn.get(base);
+  if (!byKey) { byKey = new Map(); builtOn.set(base, byKey); }
+  let area = byKey.get(key);
+  if (!area) { area = { ...base, props: base.props.filter(p => !gone.includes(p)) }; byKey.set(key, area); }
+  return area;
+}
+
 const laid = new WeakMap<Layout, Area>();
 
 /**
  * An area as it is in this World: the fixed area, with the furniture where the player has put it, the sand the
  * tide covers now turned to water (tide.ts), the mine's floor the mage is on as it stands (areas/mine.ts), and the
- * mountain's lift open once he has reached a lift stop. Kept per layout, which is why a move replaces `world.tower.layout`
+ * mountain's lift open once he has reached a lift stop, and the hill without the stormglass until it is built. Kept per layout, which is why a move replaces `world.tower.layout`
  * rather than writing into it.
  */
 export function areaIn(world: World, id: string): Area {
@@ -35,6 +50,7 @@ export function areaIn(world: World, id: string): Area {
   if (base.sea) return tideArea(world, base);
   if (id === MINE) return mineHere(world);
   if (id === MOUNTAIN) return world.mine.lift > 0 ? mountainWithLift : base;
+  if (base.props.some(standsLater)) return withBuilt(base, world.tower.upgrades.built);
   if (id !== FURNISHED || !layout) return base;
   let area = laid.get(layout);
   if (!area) {

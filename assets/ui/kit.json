@@ -586,6 +586,22 @@
   "pip_earth": {
    "w": 9,
    "h": 9
+  },
+  "icon_sky_clear": {
+   "w": 13,
+   "h": 13
+  },
+  "icon_sky_rain": {
+   "w": 13,
+   "h": 13
+  },
+  "icon_sky_fog": {
+   "w": 13,
+   "h": 11
+  },
+  "icon_sky_storm": {
+   "w": 13,
+   "h": 14
   }
  }
 }

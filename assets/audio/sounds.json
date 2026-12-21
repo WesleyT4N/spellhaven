@@ -133,5 +133,10 @@
   "boss-fall": { "file": "audio/sfx/boss-fall.mp3", "volume": 0.85 },
   "hit-weak": { "file": "audio/sfx/hit-weak.mp3", "volume": 0.75 },
   "hit-resist": { "file": "audio/sfx/hit-resist.mp3", "volume": 0.6 },
-  "call-rise": { "file": "audio/sfx/call-rise.mp3", "volume": 0.5 }
+  "call-rise": { "file": "audio/sfx/call-rise.mp3", "volume": 0.5 },
+  "bolt-gather": { "file": "audio/sfx/bolt-gather.mp3", "volume": 0.45 },
+  "bolt-strike": { "file": "audio/sfx/bolt-strike.mp3", "volume": 0.85 },
+  "glass-charge": { "file": "audio/sfx/glass-charge.mp3", "volume": 0.6 },
+  "glass-turn": { "file": "audio/sfx/glass-turn.mp3", "volume": 0.6 },
+  "glass-empty": { "file": "audio/sfx/glass-empty.mp3", "volume": 0.6 }
 }

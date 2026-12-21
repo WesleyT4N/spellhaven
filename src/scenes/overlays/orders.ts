@@ -4,7 +4,7 @@
 import { H, view, type Ctx } from '../../engine/gfx';
 import { countItem } from '../../game/bag';
 import { itemRow } from '../../game/data/items';
-import { UPGRADES } from '../../game/data/upgrades';
+import { UPGRADES, upgradeRow } from '../../game/data/upgrades';
 import type { GameEvent } from '../../game/events';
 import type { Act } from '../../game/intent';
 import { hasUpgrade, orderBlock } from '../../game/upgrades';
@@ -53,8 +53,14 @@ export class OrdersOverlay implements Overlay {
   onEvents(events: readonly GameEvent[]): void {
     for (const e of events) {
       if (e.type === 'upgrade-ordered') this.message = 'Ordered. It will be ready by morning.';
-      else if (e.type === 'act-refused' && e.act === 'order') this.message = REFUSED[e.reason] ?? 'That cannot be done.';
+      else if (e.type === 'act-refused' && e.act === 'order') this.message = this.first(e.reason) ?? REFUSED[e.reason] ?? 'That cannot be done.';
     }
+  }
+
+  /** For an upgrade that builds on another one not built yet: which. */
+  private first(reason: string): string | null {
+    const after = UPGRADES[this.selected]?.after;
+    return reason === 'locked' && after && !hasUpgrade(this.world, after) ? `Order the ${upgradeRow(after)?.name ?? after} first.` : null;
   }
 
   /** What stands beside an upgrade's name in the list. */

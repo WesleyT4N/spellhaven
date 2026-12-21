@@ -97,6 +97,9 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 20 to 21: the living ground (land.ts). A game saved before it has nothing burned or dug; the empty tables are filled
   // in as a new world's.
   20: () => {},
+  // 21 to 22: the weather (weather.ts). A game saved before it wakes to clear skies, and a game that was started as a
+  // new game (the story runs in it) has weather of its own from its next morning; the rest is filled in as a new world's.
+  21: world => { world.weather = { natural: isObject(world.story) && world.story.guided === true, day: isObject(world.time) ? world.time.day : 1 }; },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

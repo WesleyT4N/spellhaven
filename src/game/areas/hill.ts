@@ -67,8 +67,11 @@ hill.props = [
   // the spire, a smoking chimney on the roof, runes on the door's arch, a drying rack and a copper barrel at its foot
   onTower('crystal', 'crystal-top', 80, -3, 10, 17), onTower('pot', 'chimney', 96, 42, 25, 45), onTower('door', 'door-runes', 65, 270, 42, 46),
   onTower('rack', 'rack', 4, 290, 42, 42), onTower('still', 'barrel', 130, 292, 22, 40),
+  // the stormglass (data/upgrades.ts, weather.ts): spells cast into it make tomorrow's weather. It blocks the ground, so
+  // unlike the pieces above it is not here at all until it is built (here.ts)
+  { ...prop('stormglass', 'stormglass', 21.8, 11, 48, 76, 24, 70, { halfW: 15, up: 12, down: 3 }), hit: { halfW: 18, up: 22, down: 8 }, upgrade: 'stormglass' },
   lamp(1, 13.4, 12.8), lamp(2, 20.5, 14.6),
-  flowers(1, 13.6, 11.2), flowers(2, 18.5, 11), flowers(3, 12.4, 13.6), flowers(4, 21.4, 12.4), flowers(5, 6.4, 13.6), flowers(6, 11, 16.4),
+  flowers(1, 13.6, 11.2), flowers(2, 18.5, 11), flowers(3, 12.4, 13.6), flowers(4, 23.6, 12.6), flowers(5, 6.4, 13.6), flowers(6, 11, 16.4),
   bush(1, 12.4, 10.2), bush(2, 19.8, 10), rock(1, 6.2, 17.6), rock(2, 23.5, 5.5), stump(1, 24.5, 19.6), stump(2, 6.5, 8),
   oak(1, 8.5, 6.5), oak(2, 23, 8.4), oak(3, 11.5, 18.6), oak(4, 28.5, 12.5), oak(5, 21, 20.6), oak(6, 5.6, 11),
   fence(1, 22.4, 14.6), fence(2, 24.3, 14.6), fence(3, 26.2, 14.6),

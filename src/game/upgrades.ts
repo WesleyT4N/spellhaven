@@ -43,7 +43,7 @@ export function orderBlock(world: World, row: UpgradeRow): 'done' | 'busy' | 'lo
   const up = world.tower.upgrades;
   if (up.built.includes(row.id)) return 'done';
   if (up.order) return 'busy';
-  if (row.needs && !unlocked(world, row.needs)) return 'locked';
+  if ((row.needs && !unlocked(world, row.needs)) || (row.after && !up.built.includes(row.after))) return 'locked';
   if (!ordersOpen(world)) return 'closed';
   if (world.progress.gold < row.gold) return 'gold';
   if (!row.items.every(i => countItem(world.bag, i.item) >= i.count)) return 'items';

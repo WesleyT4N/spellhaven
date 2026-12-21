@@ -71,6 +71,8 @@ export interface Prop {
   upgrade?: string;
   /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */
   plant?: string;
+  /** Rain waters or fills it, as a water spell does (weather.ts): Tobin's plots and his trough. */
+  drinks?: true;
   /**
    * It catches fire, and so holds lasting states (states.ts, `landPropElement`): fire sets it Burning, water leaves
    * it Wet or puts it out, earth smothers it, and wind dries it or fans its flames onto the next one. `fed`: the
