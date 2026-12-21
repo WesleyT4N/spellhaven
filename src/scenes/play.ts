@@ -30,7 +30,7 @@ import { touchActive } from '../engine/input';
 import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
-import { drawClock, drawClockText } from './day';
+import { clockBox, drawClock, drawClockText, skyColour } from './day';
 import { BOSS_BAR_H, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
@@ -76,6 +76,7 @@ import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
 import { label } from './ui';
 import { TimberView } from './timberView';
+import { drawForecast, WeatherView } from './weatherFx';
 import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
@@ -149,6 +150,7 @@ export class PlayScene implements Scene {
   private ground = new GroundCache();
   /** The tall grass and the fires in it (looks only). */
   private land = new LandView();
+  private weather = new WeatherView();
   /** The area whose sprites have all been put on the HD stage's atlas (looks only). */
   private warmFor: Area | null = null;
   /** This frame's props that stand still, and the ink id each one's model got when the still scenery was recorded (in the same order). */
@@ -290,6 +292,7 @@ export class PlayScene implements Scene {
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.particles, events);
     this.particles.onEvents(events, this.world);
+    this.weather.onEvents(events);
     defenseFx(this.particles, events); // I
     this.barriers.onEvents(events);
     this.feel.onEvents(events, this.fx, this.particles, this.world.mage.id);
@@ -409,6 +412,7 @@ export class PlayScene implements Scene {
     if (!this.cut) {
       drawHud(c, world);
       drawClock(c, world);
+      drawForecast(c, world, clockBox());
       drawQuest(c, world, this.quests);
       drawNightHud(c, world); // I
     }
@@ -448,6 +452,7 @@ export class PlayScene implements Scene {
     statesFx(this.particles, world);
     spitFx(this.particles, world);
     this.particles.pillars(world);
+    this.weather.step(world);
   }
 
   /** The props of the area he is in, with the piece of furniture he is floating over the square of floor it would be set down on. */
@@ -535,8 +540,11 @@ export class PlayScene implements Scene {
     // the toon particles, among everything else, with the light they give
     this.particles.draw(v);
     this.land.draw(v, world);
+    this.weather.draw(v, world);
+    v.air = this.weather.air;
     v.end(minutes, cam);
     c.clearRect(0, 0, view.w, H);
+    this.weather.veil(c, { x: (focus.x - cam.x) * zoom, y: (focus.y - 14 - cam.y) * zoom }, skyColour(minutes));
     return true;
   }
 

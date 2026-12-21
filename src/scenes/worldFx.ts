@@ -13,6 +13,7 @@ import { STAFF_H } from '../game/spells';
 import { mageScale } from './characterView';
 import { propStateOf, stateOf, type Reaction, type StateId } from '../game/states';
 import { actorsHere, areaHere } from '../game/here';
+import { raining } from '../game/sky';
 import type { World } from '../game/world';
 import type { BurstName, SteadyName } from './worldRecipes';
 
@@ -38,14 +39,15 @@ const STATE_LOOK: Record<StateId, SteadyName> = { wet: 'state-wet', burning: 'st
 export function statesFx(parts: ParticleFx, world: World): void {
   for (const a of actorsHere(world)) {
     const id = stateOf(world, a.id);
-    if (id) parts.hold(`state:${a.id}:${id}`, STATE_LOOK[id], a.x, a.y);
+    // out in the rain everyone is wet: the rain says it
+    if (id && !(id === 'wet' && raining(world))) parts.hold(`state:${a.id}:${id}`, STATE_LOOK[id], a.x, a.y);
   }
   // a prop's look is held part way up it, so it shows over the prop (a blaze of its own for a fire)
   const area = world.mage.area;
   for (const p of areaHere(world).props) {
     if (!p.catches) continue;
     const id = propStateOf(world, area, p.id), h = p.foot.y * PROP_LOOK_UP;
-    if (id) parts.hold(`state:prop:${p.id}:${id}`, id === 'burning' ? 'prop-burning' : STATE_LOOK[id], p.x, p.y + PROP_LOOK_FORE, h);
+    if (id && !(id === 'wet' && raining(world))) parts.hold(`state:prop:${p.id}:${id}`, id === 'burning' ? 'prop-burning' : STATE_LOOK[id], p.x, p.y + PROP_LOOK_FORE, h);
   }
 }
 

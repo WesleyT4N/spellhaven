@@ -32,6 +32,10 @@ export const RECIPES: Recipe[] = [
   { id: 'raid-eve', label: 'Raid: the evening before', from: 'day-7-evening', script: 'area town' },
   { id: 'raid-night', label: 'Raid: the bell rings', from: 'day-7-evening', script: 'area town; clock 20:58' },
   { id: 'raid-domes', label: 'Raid: barrier domes', from: 'day-7-evening', script: 'area town; give barrier 2; tp 33 16; clock 20:50' },
+  { id: 'stormglass', label: 'Weather: the stormglass', from: 'day-6', script: 'upgrade crystal; wait 2; upgrade stormglass; wait 2; area hill; tp 20.6 12.4; face ne; mana 999; give potion-blue 6; weather clear; forecast clear' },
+  { id: 'weather-rain', label: 'Weather: a rainy morning', from: 'day-6', script: 'upgrade stormglass; wait 2; area forest; weather rain; forecast fog; clock 9:00' },
+  { id: 'raid-storm', label: 'Weather: a raid in a storm', from: 'day-7-evening', script: 'area town; weather storm; clock 20:50' },
+  { id: 'raid-fog', label: 'Weather: a raid in fog', from: 'day-7-evening', script: 'area town; weather fog; clock 20:50' },
   { id: 'tower-rich', label: 'Tower: stocked up', from: 'day-8', script: 'gold 500; give wood 20; give stone 20' },
 ];
 

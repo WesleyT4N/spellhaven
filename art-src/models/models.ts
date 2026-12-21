@@ -397,8 +397,8 @@ function barrel(): Model {
 
 /** The stormglass: its drum and plate as drawn, two brass hoops crossing over where the glass goes (the stage draws the glass itself), and the finial where they meet. */
 function stormglass(): Model {
-  const k = new Kit(24, 70), RX = 19, RY = 15, TALL = 18, R = 15.5, n = 12, half = 1.4, brass = T(20, 48, 8, 2);
-  k.drum(RX, RY, RY, 0, TALL, 14).quad([-RX, 2 * RY, TALL], [RX, 2 * RY, TALL], [-RX, 0, TALL], [RX, 0, TALL], T(5, 22, 38, 30));
+  const k = new Kit(32, 94), RX = 26, RY = 20, TALL = 22, R = 21.5, n = 14, half = 1.7, brass = T(27, 69, 8, 2);
+  k.drum(RX, RY, RY, 0, TALL, 14).quad([-RX, 2 * RY, TALL], [RX, 2 * RY, TALL], [-RX, 0, TALL], [RX, 0, TALL], T(6, 32, 52, 40));
   for (let i = 0; i < n; i++) {
     const at = (j: number): [number, number] => { const a = Math.PI * j / n; return [-R * Math.cos(a), TALL + R * Math.sin(a)]; };
     const [u0, h0] = at(i), [u1, h1] = at(i + 1), side = 1.05 - 0.4 * i / n;
@@ -406,7 +406,7 @@ function stormglass(): Model {
     // the other hoop runs from the back of the plate over to its front
     k.quad([-half, RY - u0, h0], [half, RY - u0, h0], [-half, RY - u1, h1], [half, RY - u1, h1], brass, 1.05);
   }
-  k.wall(20, 15, 27, 21, RY);
+  k.wall(28, 24, 35, 30, RY);
   return k.m;
 }
 

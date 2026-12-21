@@ -99,6 +99,15 @@ export function nightOf(minutes: number): number {
   return Math.max(0, Math.min(1, (1 - (r * 0.3 + g * 0.59 + b * 0.11) / 255) / 0.6));
 }
 
+/** The air of a clear day. */
+const STILL_AIR = { rain: 0, fog: 0, flash: 0 } as const;
+/** The light of the open air under a sky: greyer and lower in rain, flat and pale in fog, and lifted for a moment by a bolt. */
+function overcast(light: [number, number, number], air: { rain: number; fog: number; flash: number }): [number, number, number] {
+  const mean = (light[0] + light[1] + light[2]) / 3, k = Math.min(1, air.rain * 0.8 + air.fog * 0.6), dim = 1 - 0.36 * air.rain - 0.1 * air.fog + 0.45 * air.flash;
+  const mixed = (v: number, to: number): number => (v + (to - v) * k) * dim;
+  return [mixed(light[0], mean * 0.86), mixed(light[1], mean * 0.95), mixed(light[2], mean * 1.12)];
+}
+
 /** One frame of a world on the stage. The play scene owns one and calls it in the order it used to paint. */
 export class HdView {
   private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedSent = false;
@@ -207,6 +216,9 @@ export class HdView {
     });
     this.stillModels = this.models;
   }
+
+  /** What the weather does to the light of the open air this frame: rain and fog in it, 0 to 1, and the light of a bolt just landed (weatherFx.ts). Set by the scene; none in a room. */
+  air: Readonly<{ rain: number; fog: number; flash: number }> = STILL_AIR;
 
   /** The rectangle of the map the sheets cover. */
   get covered(): { x: number; y: number; w: number; h: number } { return this.rect; }
@@ -460,7 +472,8 @@ export class HdView {
     const mx = cam.x + view.w / this.zoom / 2, my = cam.y + H / this.zoom / 2;
     // motes of dust by day, fireflies by night: each keeps its own place in the world and drifts round it
     const BW = 760, BH = 560;
-    for (let i = 0; i < 46; i++) {
+    const air = this.indoors ? STILL_AIR : this.air, grey = Math.max(air.rain, air.fog * 0.8);
+    for (let i = 0; i < 46 * (1 - Math.min(1, grey * 2)); i++) {
       const a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin(i * 78.233) * 12543.123, hx = a - Math.floor(a), hy = b - Math.floor(b);
       const wx = hx * BW + Math.sin(t * 0.21 + i) * 26 + t * 3, wy = hy * BH + Math.cos(t * 0.17 + i * 1.7) * 18;
       const x = mx - BW / 2 + ((wx - mx) % BW + BW) % BW, y = my - BH * 0.62 + ((wy - my) % BH + BH) % BH;
@@ -509,14 +522,14 @@ export class HdView {
       shadowTint: [0.5, 0.48, 0.74], shadowAlpha: this.shadowK, lean: this.lean, reach: this.reach,
       shaft: [1, 0.85, 0.6, 0], bloom: 0.6, dofRange: 150, dofFall: 320, vignette: 0.55, void: true,
     } : {
-      ambient: rgb(sky, 1.03),
+      ambient: overcast(rgb(sky, 1.03), air),
       fog: [sky[0] / 255 * 0.66, sky[1] / 255 * 0.8, sky[2] / 255 * 0.84],
-      shadowTint: [0.6, 0.6, 0.84], shadowAlpha: this.shadowK,
+      shadowTint: [0.6, 0.6, 0.84], shadowAlpha: this.shadowK * (1 - 0.75 * Math.min(1, grey)),
       lean: this.lean, reach: this.reach,
-      shaft: night > 0.6 ? [0.45, 0.55, 1, 0.05] : [1, 0.86 - dusk * 0.2, 0.6 - dusk * 0.25, 0.1 * day + 0.08 * dusk],
+      shaft: night > 0.6 ? [0.45, 0.55, 1, 0.05] : [1, 0.86 - dusk * 0.2, 0.6 - dusk * 0.25, (0.1 * day + 0.08 * dusk) * (1 - Math.min(1, grey * 1.5))],
       // softer after dark: the lamps' pools are the brightest things then, and a strong bloom washes them out to white
       bloom: 0.55 - night * 0.25,
-      dofRange: 120, dofFall: 300,
+      dofRange: 120 - 50 * air.fog, dofFall: 300 - 140 * air.fog,
       vignette: 0.28 + night * 0.12,
       void: false,
     };

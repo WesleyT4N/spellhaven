@@ -6,7 +6,7 @@
     python3 scripts/weatherart.py   # or: npm run weatherart
 
 The picture is made for its model (`stormglass()` in art-src/models/models.ts), which wraps it round a drum, so it is
-drawn as a plain cylinder seen from above: the plate is an oval 38 wide and 30 deep, the drum 18 high. The glass and
+drawn as a plain cylinder seen from above: the plate is an oval 52 wide and 40 deep, the drum 22 high. The glass and
 the little sky in it are not here: the stage draws those as see-through toon shapes (src/scenes/weatherFx.ts).
 Drawn by code, not generated. Needs Pillow.
 """
@@ -16,8 +16,8 @@ from pathlib import Path
 from PIL import Image
 
 OUT = Path(__file__).resolve().parent.parent / "assets" / "props" / "stormglass.png"
-W, H, CX, FOOT = 48, 76, 24, 70
-RX, RY, TALL = 19, 15, 18           # the drum: half its width, half its depth, its height
+W, H, CX, FOOT = 64, 100, 32, 94
+RX, RY, TALL = 26, 20, 22           # the drum: half its width, half its depth, its height
 LOW, TOP = FOOT - RY, FOOT - RY - TALL  # the rows of the middle of its foot and of its plate
 
 BRASS = ["4a2a1c", "7a4a24", "a8692c", "d1913a", "eebb58", "ffe39a"]
@@ -64,9 +64,9 @@ for x in range(W):
         else:
             px[x, y] = shade(ENAMEL, light(u) * 0.85 + (0.12 if h > TALL - 5 else 0), x, y)
 # rivets and little stars round the enamel
-for i, a in enumerate(range(20, 170, 20)):
+for i, a in enumerate(range(18, 170, 16)):
     u = -math.cos(math.radians(a))
-    x, y = int(CX + RX * u), int(LOW + RY * math.sqrt(1 - u * u) - 9.5)
+    x, y = int(CX + RX * u), int(LOW + RY * math.sqrt(1 - u * u) - 11.5)
     if i % 2 == 0:
         px[x, y] = rgb(STAR)
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -87,12 +87,12 @@ for y in range(H):
             px[x, y] = shade(PLATE, 0.2 + 0.6 * d * (0.5 + 0.5 * (y - TOP) / RY), x, y)
 
 # the hoop over the glass, standing upright across the middle of the plate, and the finial it carries
-R = 16.5
+R = 22.5
 for y in range(0, TOP + 1):
     for x in range(W):
         d = math.hypot(x + 0.5 - CX, y + 0.5 - (TOP + 0.5))
         if R - 1.6 <= d <= R + 0.6:
-            px[x, y] = shade(BRASS, 0.75 - 0.02 * (x - 8), x, y)
+            px[x, y] = shade(BRASS, 0.75 - 0.014 * (x - 8), x, y)
 TIP = ["..4..", ".454.", "45543", ".343.", "..3..", ".232."]
 for j, row in enumerate(TIP):
     for i, ch in enumerate(row):
