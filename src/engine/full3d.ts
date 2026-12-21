@@ -36,6 +36,10 @@ const BONES = 20;
 const SHADE = 2048, SHADE_REACH = 520;
 /** How far round the mage the scene's own sheets of ground pictures reach, and how far off grass still grows. */
 const SHEET_REACH = 460, GRASS_REACH = 760;
+/** The camera distance those reaches are for: one further back (with a longer lens) sees as far past the mage. */
+const NEAR_BY = 330;
+/** How far a character leans back, so that a camera looking down on him sees his face and not only his hat. */
+const LEAN = 20 * Math.PI / 180, LEAN_COS = Math.cos(LEAN), LEAN_SIN = Math.sin(LEAN);
 /** From (x, y, height) on the map to a place on the stage. */
 const TO_STAGE = new Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 const CORNERS = [0, 1, 2, 2, 1, 3] as const, STILL = [0, 0, 0, 0] as const;
@@ -48,7 +52,7 @@ const v2 = (x = 1, y = 1): { value: Vector2 } => ({ value: new Vector2(x, y) });
 const tex = (): { value: Texture | null } => ({ value: null });
 /** What every shader is told, once a frame. */
 const shared = () => ({
-  uTime: num(), uEye: v3(), uViewProj: { value: new Matrix4() }, uSun: v3(0, 1, 0), uLit: v3(1, 1, 1), uShade: v3(1, 1, 1), uHorizon: v3(), uZenith: v3(), uCloud: v3(1, 1, 1), uHaze: v2(900, 2000),
+  uTime: num(), uEye: v3(), uViewProj: { value: new Matrix4() }, uSun: v3(0, 1, 0), uLit: v3(1, 1, 1), uShade: v3(1, 1, 1), uHorizon: v3(), uZenith: v3(), uCloud: v3(1, 1, 1), uHaze: v2(900, 2000), uBack: num(),
   uShadowMap: tex(), uShadowMat: { value: new Matrix4() }, uShadowOn: num(), uShadowAt: v4(),
   uLampAt: { value: Array.from({ length: LAMPS }, () => new Vector4()) }, uLampCol: { value: Array.from({ length: LAMPS }, () => new Vector3()) }, uLampN: num(),
   uWindow: v4(), uRoom: v4(), uNoise: tex(), uSea: num(-999), uNight: num(), uRight: v3(1, 0, 0), uUp: v3(0, 1, 0),
@@ -275,7 +279,7 @@ export class Full3d implements Stage {
       card: shader(CARD_VERT, CARD_FRAG, { ...u }, SOLID), cardDepth: shader(CARD_DEPTH, ART_DEPTH_FRAG, { ...u }, SOLID),
       glow: shader(GLOW_VERT, GLOW_FRAG, { ...u }, { ...OVER, blendSrc: OneFactor, blendDst: OneFactor }),
       sky: shader(FULL_VERT, SKY_FRAG, { ...u }, { depthTest: true, depthFunc: LessEqualDepth }),
-      ink: shader(FULL_VERT, INK_FRAG, { ...mu, uHorizon: u.uHorizon, uHaze: u.uHaze }), bright: shader(FULL_VERT, BRIGHT_FRAG, { ...mu }), blur: shader(FULL_VERT, BLUR_FRAG, { ...mu }), final: shader(FULL_VERT, FINAL_FRAG, { ...mu }),
+      ink: shader(FULL_VERT, INK_FRAG, { ...mu, uHorizon: u.uHorizon, uHaze: u.uHaze, uBack: u.uBack }), bright: shader(FULL_VERT, BRIGHT_FRAG, { ...mu }), blur: shader(FULL_VERT, BLUR_FRAG, { ...mu }), final: shader(FULL_VERT, FINAL_FRAG, { ...mu }),
     };
     const m = this.m, FACE = [['position', 3], ['aUv', 2], ['aHow', 4]] as const, CARD = [['position', 3], ['aOff', 2], ['aUv', 2], ['aHow', 4]] as const;
     this.faces = new Rows(9, FACE, [m.face, m.faceDepth]); this.stillFaces = new Rows(9, FACE, [m.face, m.faceDepth], true);
@@ -374,7 +378,7 @@ export class Full3d implements Stage {
     for (const l of [this.faces, this.cards, this.shades, this.glows]) l.length = 0;
     this.lamps.length = 0; this.actorN = 0; this.toon.begin();
     const v = this.view, c = this.camera, up = this.up(v.x, v.y), cp = Math.cos(v.pitch), sp = Math.sin(v.pitch);
-    c.fov = v.fov; c.aspect = cam.viewW / cam.viewH; c.updateProjectionMatrix();
+    c.near = Math.max(6, v.dist * 0.3); c.fov = v.fov; c.aspect = cam.viewW / cam.viewH; c.updateProjectionMatrix();
     const x = v.x + Math.sin(v.yaw) * cp * v.dist, z = v.y + Math.cos(v.yaw) * cp * v.dist;
     // never under a hill
     c.position.set(x, Math.max(up + v.h + sp * v.dist, this.up(x, z) + 14), z);
@@ -443,6 +447,10 @@ export class Full3d implements Stage {
     this.actorN++;
     // a prop with one bone may have parts on others: they all ride the first
     const n = Math.min(bones.length, BONES * 12); show.bones.set(bones.subarray(0, n)); if (n === 12) for (let b = 1; b < BONES; b++) show.bones.set(bones, b * 12);
+    if (!o.upright) for (let i = 0; i < BONES * 12; i += 12) for (let k = 4; k < 8; k++) {
+      const up = show.bones[i + k] ?? 0, south = show.bones[i + k + 4] ?? 0;
+      show.bones[i + k] = up * LEAN_COS + south * LEAN_SIN; show.bones[i + k + 4] = south * LEAN_COS - up * LEAN_SIN;
+    }
     show.at.set(x, this.up(x, y) + (o.lift ?? 0), y, o.scale ?? 1);
     if (t) show.tint.set(t[0], t[1], t[2], t[3]); else show.tint.set(0, 0, 0, 0);
     show.id = 2 + id % 29; show.fade = o.fade ?? 0; show.glow = o.glow ?? 1;
@@ -537,6 +545,7 @@ export class Full3d implements Stage {
     r.info.reset();
     u.uTime.value = time; u.uEye.value.copy(c.position); u.uViewProj.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); u.uUnproject.value.copy(u.uViewProj.value).invert();
     u.uSun.value.fromArray(a.sun).normalize(); u.uLit.value.fromArray(a.lit); u.uShade.value.fromArray(a.shade); u.uZenith.value.fromArray(a.zenith); u.uHorizon.value.fromArray(a.horizon); u.uCloud.value.fromArray(a.cloud);
+    const back = Math.max(0, v.dist - NEAR_BY); u.uBack.value = back;
     u.uHaze.value.set(a.haze[0] + v.dist, a.haze[1] + v.dist); u.uNight.value = a.night; u.uSea.value = a.sea; u.uOpen.value = a.open ? 1 : 0; u.uPlain.value = 0;
     const rm = this.room; u.uRoom.value.set(rm?.[0] ?? 0, rm?.[1] ?? 0, rm?.[2] ?? 0, rm?.[3] ?? 0);
     u.uOverRect.value.set(overRect.x, overRect.y, overRect.w, overRect.h);
@@ -563,7 +572,7 @@ export class Full3d implements Stage {
     // 2. the picture: solid things, the sky behind them, then what is seen through
     u.uRight.value.set(e[0] ?? 1, e[1] ?? 0, e[2] ?? 0);
     r.setRenderTarget(T.scene); r.setClearColor(this.col.setRGB(...a.horizon), 0); r.clear(true, true, false);
-    for (const m of this.landMeshes) if (m.material === this.m.grass) { const b = m.geometry.boundingSphere; m.visible = !!b && b.center.distanceTo(c.position) < GRASS_REACH + b.radius; }
+    for (const m of this.landMeshes) if (m.material === this.m.grass) { const b = m.geometry.boundingSphere; m.visible = !!b && b.center.distanceTo(c.position) < GRASS_REACH + back + b.radius; }
     // the ground after what stands on it: what is hidden costs nothing
     r.render(this.solid, c); r.render(this.floor, c);
     this.post.material = this.m.sky; r.render(this.post, c);

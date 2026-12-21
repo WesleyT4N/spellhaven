@@ -82,7 +82,7 @@ import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
 import { hd, hdFor, HdView, nightOf } from './hdView';
-import { aimStage, onScreen, plantWoods, roaming, steer, stepCamera } from './roam';
+import { aimStage, onScreen, plantWoods, roaming } from './roam';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
@@ -201,8 +201,6 @@ export class PlayScene implements Scene {
   update(): void {
     const w = this.world, touch = touchActive();
     const controls = readControls({ use: touch && mainButtonUse(w) !== null, clear: clearShown(w), fan: touch && fanShown(w) ? w.spells.shapes : null });
-    // in full 3D he walks the way the camera has it
-    if (roaming()) { Object.assign(controls.intent, steer(controls.intent.x, controls.intent.y, w.mage.vx, w.mage.vy)); stepCamera(this.overlays.open, w.mage.vx, w.mage.vy); }
     this.step(controls);
   }
 

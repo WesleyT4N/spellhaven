@@ -77,7 +77,7 @@ function makeHook() {
     /** Draw the game in full 3D (true) or as it is today (false). */
     roam: (on: boolean): Promise<boolean> => roam(on),
     /** Stand the full 3D camera: how far it is turned and tipped (degrees), its distance (map pixels) and how wide it sees. */
-    camera(yaw: number, pitch: number, dist: number, fov = 44): void { placeCamera(yaw * Math.PI / 180, pitch * Math.PI / 180, dist, fov); },
+    camera(yaw: number, pitch: number, dist: number, fov = 14): void { placeCamera(yaw * Math.PI / 180, pitch * Math.PI / 180, dist, fov); },
     /** Start a fresh game with a seed, with the clock stopped. */
     reset(seed = 1): string {
       dev.manual = true;

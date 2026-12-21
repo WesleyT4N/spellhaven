@@ -11,7 +11,7 @@ export const LAMPS = 16;
 
 /** What every shader knows. */
 const HEAD = `precision highp float; precision highp int; precision highp sampler2DShadow;
-uniform float uTime; uniform vec3 uEye; uniform mat4 uViewProj; uniform float uNight;
+uniform float uTime; uniform vec3 uEye; uniform mat4 uViewProj; uniform float uNight; uniform float uBack;
 `;
 
 /** The light and the air. */
@@ -107,7 +107,7 @@ void main(){
   k[8] = max(0.0, 1.0 - a.r - a.g - a.b - a.a - b.r - b.g - b.b - b.a);
   int top = 0; float best = -1.0, next = -1.0;
   for (int i = 0; i < 9; i++) { if (k[i] > best) { next = best; best = k[i]; top = i; } else if (k[i] > next) next = k[i]; }
-  float gap = best - next, fw = max(fwidth(q.x) + fwidth(q.y), 0.02), away = distance(vP, uEye), near = 1.0 - smoothstep(520.0, 900.0, away);
+  float gap = best - next, fw = max(fwidth(q.x) + fwidth(q.y), 0.02), away = distance(vP, uEye), near = 1.0 - smoothstep(520.0, 900.0, away - uBack);
   vec3 n = normalize(vN), li, ba, da;
   vec3 gl, gb, gd; lawn(p, gl, gb, gd);
   if (top == 0) { li = gl; ba = gb; da = gd; }
@@ -182,7 +182,7 @@ in vec3 position; in vec4 iAt; in float iOwn;
 uniform vec3 uWalker; uniform sampler2D uOver; uniform vec4 uOverRect; uniform float uReach;
 out vec3 vC;
 void main(){
-  float away = distance(iAt.xyz, uEye), s = iAt.w * (1.0 - smoothstep(uReach * 0.7, uReach, away));
+  float away = distance(iAt.xyz, uEye), s = iAt.w * (1.0 - smoothstep(uReach * 0.7, uReach, away - uBack));
   // nothing grows through what is painted on the ground (a garden's soil)
   vec2 ov = (iAt.xz - uOverRect.xy) / uOverRect.zw;
   if (s > 0.0 && ov.x > 0.0 && ov.y > 0.0 && ov.x < 1.0 && ov.y < 1.0 && textureLod(uOver, vec2(ov.x, ov.y / 3.0), 0.0).a > 0.5) s = 0.0;
@@ -224,7 +224,7 @@ void main(){
   // a slow net of light on the surface
   vec2 q = p / 210.0 + (texture(uNoise, p / 330.0 + t * 0.01).rg - 0.5) * 0.16;
   float net = min(texture(uNoise, q + t * vec2(0.010, 0.006)).b, texture(uNoise, q * 1.27 + 0.4 - t * vec2(0.008, 0.004)).b) * 16.0;
-  float fade = 1.0 - smoothstep(300.0, 900.0, distance(vP, uEye));
+  float fade = 1.0 - smoothstep(300.0, 900.0, distance(vP, uEye) - uBack);
   c = mix(c, c * 1.10 + 0.06, (1.0 - smoothstep(0.35, 0.6, net)) * fade * smoothstep(3.0, 8.0, d));
   // the sky on it, more the flatter it is looked at
   vec3 e = normalize(uEye - vP); float f = pow(1.0 - max(0.0, e.y), 4.0);
@@ -403,7 +403,7 @@ void main(){
 // ---------------------------------------------------------------- the ink, and putting the picture together
 /** A line wherever two things (or two inked parts of one) meet, half on each side, as wide as the nearer one is close. */
 export const INK_FRAG = `precision highp float;
-in vec2 vUV; uniform sampler2D uTex; uniform sampler2D uDepth; uniform vec2 uNearFar; uniform vec2 uPx; uniform vec3 uWide; uniform vec3 uInk; uniform vec3 uHorizon; uniform vec2 uHaze;
+in vec2 vUV; uniform sampler2D uTex; uniform sampler2D uDepth; uniform vec2 uNearFar; uniform vec2 uPx; uniform vec3 uWide; uniform vec3 uInk; uniform vec3 uHorizon; uniform vec2 uHaze; uniform float uBack;
 out vec4 o;
 float away(vec2 at){ float z = textureLod(uDepth, at, 0.0).r * 2.0 - 1.0; return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x)); }
 const vec2 D[12] = vec2[12](vec2(1.0, 0.0), vec2(0.866, 0.5), vec2(0.5, 0.866), vec2(0.0, 1.0), vec2(-0.5, 0.866), vec2(-0.866, 0.5), vec2(-1.0, 0.0), vec2(-0.866, -0.5), vec2(-0.5, -0.866), vec2(0.0, -1.0), vec2(0.5, -0.866), vec2(0.866, -0.5));
@@ -427,7 +427,7 @@ void main(){
     // a neighbour at full reach counts only where the line is that wide: closer looks stand for finer lines
     if (wide < 0.98) { float o2 = floor(textureLod(uTex, vUV + D[i] * s * wide, 0.0).a * 255.0 + 0.5); if (o2 == id) continue; }
     // and fades with distance, or small things (flowers) would be all line
-    sum += (1.0 - smoothstep(uHaze.x * 0.6, uHaze.y, near)) * (inner ? 1.0 - 0.75 * smoothstep(170.0, 520.0, near) : 1.0);
+    sum += (1.0 - smoothstep(uHaze.x * 0.6, uHaze.y, near)) * (inner ? 1.0 - 0.75 * smoothstep(170.0, 520.0, near - uBack) : 1.0);
   }
   float ink = smoothstep(0.06, 0.34, sum / 12.0);
   o = vec4(mix(c.rgb, mix(c.rgb * 0.22, uInk, 0.55), ink * 0.94), 1.0);

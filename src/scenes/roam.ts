@@ -1,33 +1,21 @@
 // The full 3D look (an experiment): which stage is on, its camera, and the light of the hour. The world is the same
-// one the HD stage shows, handed over by the same view (hdView.ts); this file says where the camera is and lets the
-// player turn it, builds the land of the area he is in, and works out the sky and the sun.
+// one the HD stage shows, handed over by the same view (hdView.ts); this file stands the camera, builds the land of the
+// area he is in, and works out the sky and the sun.
 //
-// Looks only: the rules still know a flat map and eight ways to walk. With the camera turned, `steer` turns what the
-// player pushes into the map's own ways. The numbers are Claude's picks.
+// Looks only: the rules still know a flat map. The camera looks down from the south and never turns, as in the pixel
+// look (Wes, 2026-12-21: "Can we keep it top down"), so up on the stick is up the map. The numbers are Claude's picks.
 import { propFigure, plantProp } from './figureProps';
 import { Full3d, type Stage } from '../engine/full3d';
 import type { Air, Land } from '../engine/land';
 import { H, view } from '../engine/gfx';
-import { touchActive } from '../engine/input';
 import { areaW, type Area, type Prop } from '../game/area';
 import { MINE } from '../game/areas/mine';
 import { tideLevel } from '../game/areas/sea';
 import { hd, nightOf } from './hdView';
 import { buildLand, seaPx, WATER_LEVEL, woodsRound } from './landBuild';
-import { tapTarget } from './layout';
 import { isIndoors } from './shadows';
 
 type Rgb = readonly [number, number, number];
-
-/** The views the camera button goes round: how steeply it looks down, how far off it stands, how wide it sees, and whether it swings round behind him as he walks. */
-export const VIEWS = [
-  { id: 'open', name: 'Open', pitch: 0.42, dist: 330, fov: 48, follow: false },
-  { id: 'behind', name: 'Behind', pitch: 0.27, dist: 205, fov: 54, follow: true },
-  { id: 'high', name: 'High', pitch: 0.92, dist: 430, fov: 40, follow: false },
-] as const;
-export type ViewId = typeof VIEWS[number]['id'];
-
-const LIMITS = { pitch: [0.10, 1.35], dist: [110, 640] } as const;
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const smooth = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -48,7 +36,6 @@ export function setRoaming(want: boolean): boolean {
     full = Full3d.make(canvas);
     if (!full) return false;
     flat.canvas?.after(canvas);
-    listen();
   }
   on = want;
   hd.canvas = on && full ? full.canvas : flat.canvas; hd.stage = on ? full : flat.stage;
@@ -61,71 +48,13 @@ export function setRoaming(want: boolean): boolean {
 }
 
 // ---------------------------------------------------------------- the camera
-interface Lens { yaw: number; pitch: number; dist: number; fov: number }
-const cam: Lens = { yaw: 0, pitch: VIEWS[0].pitch, dist: VIEWS[0].dist, fov: VIEWS[0].fov }, to: Lens = { ...cam };
-let which: ViewId = 'open', handled = 0, busy = false, x = 0, y = 0, placed: string | null = null, hole = 0, arm = 0;
-
-export const viewNow = (): ViewId => which;
-export function setView3d(id: ViewId): void {
-  const v = VIEWS.find(q => q.id === id) ?? VIEWS[0];
-  which = v.id; to.pitch = v.pitch; to.dist = v.dist; to.fov = v.fov;
-}
-/** Turn and tilt the camera by so many radians, and move it nearer or further by a factor. */
-export function turnCamera(yaw: number, pitch = 0, zoom = 1): void {
-  to.yaw += yaw; to.pitch = clamp(to.pitch + pitch, ...LIMITS.pitch); to.dist = clamp(to.dist * zoom, ...LIMITS.dist); handled = 100;
-}
-/** Put the camera somewhere at once: for the dev script and pictures. */
-export function placeCamera(yaw: number, pitch: number, dist: number, fov = 44): void { Object.assign(to, { yaw, pitch, dist, fov }); Object.assign(cam, to); handled = 1e9; arm = 0; }
-
-/** Drags that turn the camera: any mouse button, or a finger on the right half that is not on a button. Two fingers pinch. */
-const drags = new Map<number, { x: number; y: number }>();
-function listen(): void {
-  const el = document.getElementById('game');
-  if (!el) return;
-  const spread = (): number => { const [a, b] = [...drags.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
-  el.addEventListener('pointerdown', e => {
-    if (!on || busy) return;
-    const r = el.getBoundingClientRect(), at = { x: (e.clientX - r.left) * view.w / r.width, y: (e.clientY - r.top) * H / r.height };
-    if (e.pointerType === 'touch' && at.x < view.w / 2) return; // the walk stick's half
-    if (tapTarget(at, { touch: touchActive() || e.pointerType === 'touch', clear: true })) return;
-    drags.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  });
-  el.addEventListener('pointermove', e => {
-    const d = drags.get(e.pointerId);
-    if (!d || !on) return;
-    const before = spread(), dx = e.clientX - d.x, dy = e.clientY - d.y, k = 3.4 / Math.max(320, el.getBoundingClientRect().height);
-    d.x = e.clientX; d.y = e.clientY;
-    if (before) { const now = spread(); if (now > 10) turnCamera(0, 0, before / now); } else turnCamera(-dx * k, dy * k * 0.7);
-  });
-  for (const type of ['pointerup', 'pointercancel']) el.addEventListener(type, e => { if (e instanceof PointerEvent) drags.delete(e.pointerId); });
-  window.addEventListener('keydown', e => {
-    if (!on || busy || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === 'KeyV' && !e.repeat) setView3d(VIEWS[(VIEWS.findIndex(v => v.id === which) + 1) % VIEWS.length]?.id ?? 'open');
-    if (e.code === 'Comma') turnCamera(-0.13); else if (e.code === 'Period') turnCamera(0.13);
-    if (e.code === 'Equal') turnCamera(0, 0, 0.9); else if (e.code === 'Minus') turnCamera(0, 0, 1.1);
-  });
-}
-
-/**
- * What he pushes (each of x and y -1, 0 or 1, as the screen has it), turned to the map by the camera. The map knows eight
- * ways, so between two of them it goes back and forth, step by step. `vx`, `vy` is how he really moves: what that still
- * owes to the way he pushes picks the next step, so that he comes out right on the whole.
- */
-const owed = { x: 0, y: 0 };
-export function steer(px: number, py: number, vx: number, vy: number): { x: number; y: number } {
-  if (!on || (!px && !py)) { owed.x = owed.y = 0; return { x: px, y: py }; }
-  const a = Math.atan2(py, px) - cam.yaw, ux = Math.cos(a), uy = Math.sin(a), speed = Math.hypot(vx, vy);
-  if (speed > 0.3) { owed.x += ux - vx / speed; owed.y += uy - vy / speed; }
-  const l = Math.hypot(owed.x, owed.y);
-  if (l > 1.5) { owed.x *= 1.5 / l; owed.y *= 1.5 / l; }
-  let best = { x: 0, y: 0 }, most = -Infinity;
-  for (let i = 0; i < 8; i++) {
-    const cx = Math.cos(i * Math.PI / 4), cy = Math.sin(i * Math.PI / 4), along = cx * (ux + owed.x) + cy * (uy + owed.y);
-    // only the ways next to the one he pushes, and of those the one that makes up most of what is owed
-    if (cx * ux + cy * uy > 0.7072 && along > most) { most = along; best = { x: Math.round(cx), y: Math.round(cy) }; }
-  }
-  return best;
-}
+/** How steeply the camera looks down, how far off it stands and how wide it sees: at the mage's feet a map pixel is about one of the game's, as in the pixel look. */
+const TOP = { yaw: 0, pitch: 0.79, dist: 1430, fov: 14 };
+/** The room's walls stand close round him, so there it comes in. */
+const ROOM_DIST = 0.72;
+let cam = { ...TOP }, x = 0, y = 0, placed: string | null = null, hole = 0;
+/** Stand the camera somewhere else: for the dev script and pictures. */
+export function placeCamera(yaw: number, pitch: number, dist: number, fov = TOP.fov): void { cam = { yaw, pitch, dist, fov }; }
 
 /** Where a point of the map is on the screen, or, for one that is behind the camera or off to a side, somewhere past the screen's edge on that side. */
 export function onScreen(px: number, py: number, up: number): { x: number; y: number } {
@@ -133,20 +62,6 @@ export function onScreen(px: number, py: number, up: number): { x: number; y: nu
   if (at.x >= 0 && at.x <= view.w && at.y >= 0 && at.y <= H) return at;
   const dx = px - x, dy = py - y, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), l = Math.hypot(dx, dy) || 1;
   return { x: view.w / 2 + (dx * c - dy * s) / l * view.w, y: H / 2 + (dx * s + dy * c) / l * view.w };
-}
-
-/** One step of the camera: `menu` is open (drags are the menu's), and how he moves. */
-export function stepCamera(menu: boolean, vx: number, vy: number): void {
-  busy = menu; if (menu) drags.clear();
-  if (handled > 0) handled--;
-  const v = VIEWS.find(q => q.id === which), speed = Math.hypot(vx, vy);
-  if (v?.follow && !handled && speed > 0.4 && !menu) {
-    // swing round behind him, less the more he comes toward the camera
-    const want = Math.atan2(-vx, -vy), off = ((want - to.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
-    to.yaw += Math.sin(off) * 0.022;
-  }
-  const k = 0.16;
-  cam.yaw += (to.yaw - cam.yaw) * k * 1.6; cam.pitch += (to.pitch - cam.pitch) * k; cam.dist += (to.dist - cam.dist) * k; cam.fov += (to.fov - cam.fov) * k;
 }
 
 // ---------------------------------------------------------------- the light of the hour
@@ -220,42 +135,19 @@ function hidden(s: Full3d, props: readonly Prop[]): boolean {
   return false;
 }
 
-/** With a low camera, how far back it can stand before a building's wall comes between it and him; it comes in fast and goes back out slowly. */
-function armFor(dist: number, props: readonly Prop[]): number {
-  let room = dist;
-  if (cam.pitch < 0.38) {
-    const dx = Math.sin(cam.yaw), dy = Math.cos(cam.yaw), cp = Math.cos(cam.pitch), rise = Math.tan(cam.pitch);
-    for (const p of props) {
-      if (!p.solid || p.h < 80 || p.solid.halfW < 24) continue;
-      // where the line from him to the camera comes under its eaves; if he stands under them himself, where it meets the wall
-      const left = p.x - p.solid.halfW - x, right = p.x + p.solid.halfW - x, top = p.y - p.solid.up - y, foot = p.y + p.solid.down - y;
-      const pad = left < 34 && right > -34 && top < 34 && foot > -34 ? 6 : 34;
-      const across = (lo: number, hi: number, d: number): [number, number] => (Math.abs(d) > 1e-6 ? [Math.min(lo / d, hi / d), Math.max(lo / d, hi / d)] : lo <= 0 && hi >= 0 ? [-Infinity, Infinity] : [Infinity, Infinity]);
-      const a = across(left - pad, right + pad, dx), b = across(top - pad, foot + pad, dy), into = Math.max(a[0], b[0]);
-      if (into > Math.min(a[1], b[1]) || into < 0 || into * rise + 24 > p.h) continue;
-      room = Math.min(room, into / cp);
-    }
-  }
-  const want = Math.max(80, room) / dist;
-  arm = arm ? arm + (want - arm) * (want < arm ? 0.5 : 0.05) : want;
-  return dist * Math.min(1, arm);
-}
-
 /**
  * Set the stage for a frame, before the view begins it: the land under it, the light of the hour, and the camera on
  * `at` (whoever it follows). Gives the flat camera the view should reckon with: the screen centred on him.
  */
 export function aimStage(s: Full3d, area: Area, at: { x: number; y: number }, kick: { x: number; y: number }, minutes: number, props: readonly Prop[]): { x: number; y: number } {
   const jump = placed !== area.id || Math.hypot(at.x - x, at.y - y) > 200;
-  if (jump) { x = at.x; y = at.y; placed = area.id; hole = 0; if (!isFinite(cam.yaw)) cam.yaw = to.yaw = 0; }
+  if (jump) { x = at.x; y = at.y; placed = area.id; hole = 0; }
   x += (at.x - x) * 0.35; y += (at.y - y) * 0.35;
   s.land(landOf(area), area.id === MINE);
   s.air = airOf(area.id, minutes);
   const room = isIndoors(area.id);
   s.room = room ? [32, 64, areaW(area) - 32, 264] : null;
-  // a room is a doll's house: seen from the front, never from behind its back wall
-  const yaw = room ? Math.max(-0.7, Math.min(0.7, Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)))) : cam.yaw;
-  s.view = { x: x + kick.x, y: y + kick.y, h: 24, yaw, pitch: room ? Math.max(0.42, cam.pitch) : cam.pitch, dist: room ? Math.min(cam.dist, 330) : armFor(cam.dist, props), fov: cam.fov };
+  s.view = { x: x + kick.x, y: y + kick.y, h: 24, yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist * (room ? ROOM_DIST : 1), fov: cam.fov };
   hole += ((hidden(s, props) ? 1 : 0) - hole) * 0.18; s.window = hole < 0.03 ? 0 : hole;
   return { x: Math.round(x - view.w / 2), y: Math.round(y - H / 2) };
 }
