@@ -32,11 +32,11 @@ export const RECIPES: Recipe[] = [
   { id: 'raid-eve', label: 'Raid: the evening before', from: 'day-7-evening', script: 'area town' },
   { id: 'raid-night', label: 'Raid: the bell rings', from: 'day-7-evening', script: 'area town; clock 20:58' },
   { id: 'raid-domes', label: 'Raid: barrier domes', from: 'day-7-evening', script: 'area town; give barrier 2; tp 33 16; clock 20:50' },
-  // the growing town: a site to raise at once, a hut about to earn its own, and gold for the tower's first repairs; then
-  // the same town a good deal later, with one newcomer or the other
-  { id: 'growing-town', label: 'Growing town: the first stones', from: 'day-2', script: 'grow; helped maren 2; build farmhouse stone; build inn 0; helped tobin 2; helped isolde 2; gold 400; give firewood 12; give ore 12; give thorn 8; give shroom 6; area town; tp 22 13; face n' },
-  { id: 'growing-bath', label: 'Growing town: with a bathhouse', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; helped fen 2; build bathhouse stone; upgrade pot; unwild fallen; unwild door-weeds; unwild briars; gold 300; give ore 12; area town; tp 36.2 19.4; face e' },
-  { id: 'growing-gate', label: 'Growing town: with a way gate', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; build cottage stone; build waygate stone; unwild; gold 300; give ore 12; area town; tp 34.2 20; face n' },
+  // the growing town: a load of stone to give to a home at once, and gold for the tower's first repairs; then the same
+  // town a good deal later, with the first newcomer's building up, and with both
+  { id: 'growing-town', label: 'Growing town: the first stones', from: 'day-2', script: 'grow; build farmhouse stone; jobs 2; gold 400; give firewood 12; give ore 12; give thorn 8; give shroom 6; area town; tp 26.6 18.3; face n' },
+  { id: 'growing-bath', label: 'Growing town: with a bathhouse', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; jobs 2; build bathhouse stone; build waygate 0; upgrade pot; unwild fallen; unwild door-weeds; unwild briars; gold 300; give ore 12; area town; tp 36.2 19.4; face e' },
+  { id: 'growing-gate', label: 'Growing town: bath and gate', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; build cottage stone; build bathhouse stone; build waygate stone; unwild; gold 300; give ore 12; area town; tp 43 18.6; face n' },
   { id: 'tower-rich', label: 'Tower: stocked up', from: 'day-8', script: 'gold 500; give wood 20; give stone 20' },
 ];
 

@@ -146,8 +146,13 @@ export function scriptCatalogue(): ScriptEntry[] {
   add({ ...garden, id: 'garden.full', label: 'No room for another plot', note: 'Pops up at the top of the screen when an earth spell would make a plot and the garden already has as many as it can hold.' });
   const growing = { section: 'Town', group: 'The growing town' }, top = 'Pops up at the top of the screen';
   for (const id of [...HOMES.map(h => h.id), ...NEWCOMERS.map(n => n.building)]) {
-    add({ ...growing, id: `growth.laid.${id}`, label: `Stones laid: ${id}`, note: `${top} while the mage is out of town: the stones for this building have been laid, and wait for his spells.`, max: 60 });
+    add({ ...growing, id: `growth.laid.${id}`, label: `Stones laid: ${id}`, note: `${top}: the stones for this building have been laid, and wait for the mage's spells.`, max: 60 });
   }
+  add({ ...growing, id: 'growth.stones', label: 'A load of stone arrives', note: `${top} once enough requests are finished. The mage uses it to choose whose home is built in stone.`, max: 60 });
+  add({ ...growing, id: 'growth.lay.title', label: 'The choice of whose home is next', note: 'The heading over the list of homes.', max: 24 });
+  add({ ...growing, id: 'growth.lay.button', label: 'Its button', note: 'Gives the load of stone to the chosen home.', max: 16 });
+  add({ ...growing, id: 'growth.lay.cat', label: 'The inn has to wait', who: 'Maren', note: "In place of what Maren says of her new inn, while Wick's cat is stuck on its roof.", max: 64 });
+  for (const h of HOMES) add({ ...growing, id: `growth.${h.id}.offer`, label: `What the new ${h.id} will do`, who: nameOf(h.owner), note: 'Beside the picture of the house, in the choice of whose home is next. Its owner is speaking.', max: 76 });
   add({ ...growing, id: 'growth.travellers', label: 'The travellers arrive', note: `${top} once two homes are stone.`, max: 60 });
   for (const b of [...HOMES.map(h => h.boon), ...NEWCOMERS.map(n => n.boon)]) {
     if (b.id !== 'way') add({ ...growing, id: `growth.woke.${b.id}`, label: `A building wakes: ${b.id}`, note: `${top} when a spell wakes this building's magic for the day: what it does.`, max: 60 });
@@ -156,9 +161,10 @@ export function scriptCatalogue(): ScriptEntry[] {
   add({ ...growing, id: 'growth.bathed', label: 'Out of the bath', note: `${top} after a dip in the hot pool: what it did.`, max: 60 });
   add({ ...growing, id: 'growth.hill', label: 'The hill is clear', note: `${top} when the last overgrown patch by the tower is cleared.`, max: 60 });
   add({ ...growing, id: 'growth.choose.title', label: 'The choice between the travellers', note: 'The heading over the two of them.', max: 24 });
-  add({ ...growing, id: 'growth.choose.stay', label: 'Its button', note: 'On the traveller picked: asks them to stay. The other one leaves for good.', max: 14 });
+  add({ ...growing, id: 'growth.choose.stay', label: 'Its button', note: 'On the traveller picked: they start to build. The other one builds after them.', max: 14 });
   for (const n of NEWCOMERS) {
     add({ ...growing, id: `growth.${n.id}.offer`, label: `${n.name} says what they would build`, who: n.name, note: 'On their card in the choice between the travellers.', max: 84 });
+    add({ ...growing, id: `growth.${n.id}.next`, label: `${n.name}, waiting for a turn`, who: n.name, note: 'Over their head when the mage talks to them while the other traveller builds first.', max: REMARK });
     add({ ...growing, id: `growth.${n.id}.site`, label: `${n.name}, while it is being built`, who: n.name, note: 'Over their head when the mage talks to them.', max: REMARK });
     add({ ...growing, id: `growth.${n.id}.home`, label: `${n.name}, once it stands`, who: n.name, note: 'Over their head when the mage talks to them. It should hint at the spells it answers to.', max: REMARK });
   }

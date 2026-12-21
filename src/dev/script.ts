@@ -196,20 +196,21 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
     out.edit(w => { setPropStage(w, area, prop, n); });
   } },
   grow: { takes: '', does: "start the growing town over: four huts, the tower's hill gone wild (an edit)", run: (_, out) => { out.edit(beginTown); } },
-  helped: { takes: '<villager> <n>', does: 'the mage has finished n requests for a villager, for the growing town (an edit: their stones are laid on the next step he is out of town)', run: ({ a, b, line }, out) => {
-    const id = a ?? '', n = num(b, line);
-    out.edit(w => { w.town.helps[id] = n; });
+  jobs: { takes: '<n>', does: 'the mage has n finished requests to spend on the growing town: two are a load of stone on the square (an edit)', run: ({ a, line }, out) => {
+    const n = num(a, line);
+    out.edit(w => { w.town.jobs = n; });
   } },
-  build: { takes: '<building> <hut|0-3|stone>', does: 'put a home of the growing town at a stage: a hut, its stones laid with so many courses up, or finished; `bathhouse` and `waygate` stand on the plot (an edit)', run: ({ a, b, line }, out) => {
+  lay: { takes: '<home>', does: "give the load of stone beside the mage to a home, as the list does", run: ({ a }, out) => { out.press({ act: { kind: 'lay', home: a ?? '' } }); } },
+  build: { takes: '<building> <hut|0-3|stone>', does: 'put a home of the growing town at a stage: a hut, its stones laid with so many courses up, or finished; `bathhouse` and `waygate` belong to the newcomers (an edit)', run: ({ a, b, line }, out) => {
     const id = a ?? '', own = NEWCOMERS.find(n => n.building === id);
     if (!own && !HOMES.some(h => h.id === id)) throw new Error(`"${line}": "${id}" is not a building of the growing town`);
     const raised = b === 'hut' || b === 'stone' ? 0 : num(b, line);
     out.edit(w => {
-      if (own) w.town.plot = { look: b === 'stone' ? 'stone' : 'laid', raised, who: own.id };
+      if (own) w.town.newcomers[own.id] = { look: b === 'stone' ? 'stone' : 'laid', raised };
       else w.town.homes[id] = { look: b === 'hut' ? 'hut' : b === 'stone' ? 'stone' : 'laid', raised };
     });
   } },
-  welcome: { takes: '<sela|orrin>', does: 'ask a traveller to stay, as the choice between them does', run: ({ a }, out) => { out.press({ act: { kind: 'welcome', who: a ?? '' } }); } },
+  welcome: { takes: '<sela|orrin>', does: 'say which traveller builds first, as the choice between them does', run: ({ a }, out) => { out.press({ act: { kind: 'welcome', who: a ?? '' } }); } },
   unwild: { takes: '[patch]', does: "clear a wild patch of the tower's hill, or all of them (an edit)", run: ({ a, line }, out) => {
     if (a !== undefined && !WILDS.some(p => p.id === a)) throw new Error(`"${line}": "${a}" is not a wild patch (${WILDS.map(p => p.id).join(', ')})`);
     out.edit(w => { w.town.cleared = WILDS.map(p => p.id).filter(id => a === undefined || id === a || w.town.cleared.includes(id)); });

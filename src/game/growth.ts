@@ -1,11 +1,11 @@
 // The growing town. A new game starts with four huts where the homes are, a ruin for a tower and a hill gone wild,
 // and the mage's own spells and deeds bring them back:
 //
-// - A home. Each finished request for the people who live there counts (`helped`). When the count is reached the
-//   stones for a new house are laid the next time he is out of town; earth spells on them raise the walls and a wind
-//   spell sets the roof. One site at a time, in the order the homes earned it.
-// - The newcomer. Once two homes are stone, two travellers wait on the square. He asks one to stay ('welcome'), the
-//   other goes for good, and the one who stayed has stones laid on the empty plot, raised the same way.
+// - A home. Every finished request counts, whoever asked (`jobs`). Enough of them bring a load of stone to the square,
+//   and there he picks whose home it goes to ('lay'). The stones are laid at once in the hut's place; earth spells on
+//   them raise the walls and a wind spell sets the roof.
+// - The newcomers. Once two homes are stone, two travellers wait on the square. He says who builds first ('welcome');
+//   the other waits, and has stones laid too once the first building stands. Both are raised the same way.
 // - What a finished building is for. The right spell on it wakes it until the next morning (`boons`): see data/growth.ts.
 // - The hill. Each wild patch is cleared for good by one spell of its element (`cleared`). The tower's look follows the
 //   upgrades it has (areas/grown.ts, `towerLook`).
@@ -14,29 +14,28 @@
 // save from before. What each state looks like, and what blocks the way, is areas/grown.ts, read through areaIn.
 import { mend } from './actors';
 import { roomNear } from './area';
-import { patchOf, BATHE_USE } from './areas/grown';
+import { LOAD, patchOf, stonesWait, BATHE_USE, STONES_USE } from './areas/grown';
 import { nightOn } from './defense/state';
-import { BOON, COURSES, HELP_NEEDED, HOMES, HOMES_FOR_TRAVELLERS, newcomerRow, NEWCOMERS, WILDS, type BoonId, type BoonRow, type Element } from './data/growth';
+import { BOON, COURSES, HOMES, JOBS_PER_LOAD, HOMES_FOR_TRAVELLERS, newcomerRow, NEWCOMERS, WILDS, type BoonId, type BoonRow, type Element, type NewcomerRow } from './data/growth';
 import { eventsOf, type GameEvent } from './events';
 import { actorsHere, areaIn, stateIn } from './here';
 import type { Intent } from './intent';
+import { nearUse } from './reach';
 import { propStage } from './requests';
 import { addFriendship, villagerAlive } from './villagers';
 import { VILLAGERS } from './data/villagers';
 import type { World } from './world';
 
-/** One building: a hut, its stones laid and so many courses of wall raised, or finished. */
-export interface Site { look: 'hut' | 'laid' | 'stone'; raised: number }
+/** One building: a hut, its stones laid and so many courses of wall raised, or finished. A newcomer has none before their stones: they are not here yet, or wait on the square. */
+export interface Site { look: 'hut' | 'away' | 'waiting' | 'laid' | 'stone'; raised: number }
 export interface TownState {
   /** Does the town grow in this game? False in a plain World, where everything stands finished. */
   growing: boolean;
   homes: Record<string, Site>;
-  /** Requests finished for each villager, ever. */
-  helps: Record<string, number>;
-  /** The homes that have earned their stones and wait for a site, first come first. */
-  due: string[];
-  /** The empty plot: nobody yet, the travellers waiting on the square, or the newcomer's own building. */
-  plot: { look: 'empty' | 'waiting' | 'laid' | 'stone'; raised: number; who: string | null };
+  /** Requests finished and not yet spent on a home: JOBS_PER_LOAD of them are a load of stone on the square. */
+  jobs: number;
+  /** The two travellers and what they build, by their id. */
+  newcomers: Record<string, Site>;
   /** The buildings whose magic is awake, and the day it was woken: it lasts that day. `tag` is the element that did it. */
   boons: Partial<Record<BoonId, { day: number; tag: Element }>>;
   /** The bathhouse's pool today, and where the way gate leads now. */
@@ -47,8 +46,8 @@ export interface TownState {
 }
 
 export const newTown = (): TownState => ({
-  growing: false, homes: Object.fromEntries(HOMES.map(h => [h.id, { look: 'stone', raised: 0 }])), helps: {}, due: [],
-  plot: { look: 'empty', raised: 0, who: null }, boons: {}, pool: 'dry', way: null, cleared: [],
+  growing: false, homes: Object.fromEntries(HOMES.map(h => [h.id, { look: 'stone', raised: 0 }])), jobs: 0,
+  newcomers: Object.fromEntries(NEWCOMERS.map(n => [n.id, { look: 'away', raised: 0 }])), boons: {}, pool: 'dry', way: null, cleared: [],
 });
 /** Switch the growing town on: every home a hut, the tower a ruin, the hill wild. For a new game (world.ts). */
 export function beginTown(world: World): void {
@@ -57,13 +56,16 @@ export function beginTown(world: World): void {
 
 // --- reading -------------------------------------------------------------------------------------------------
 
-/** How much the mage has helped a villager: the one place that counts it. */
-export const helped = (world: World, villager: string): number => world.town.helps[villager] ?? 0;
-/** The same for everybody who lives in a home, up to what its stones take. */
-export function helpFor(world: World, home: string): number {
-  const row = HOMES.find(h => h.id === home);
-  return row ? Math.min(HELP_NEEDED, row.people.reduce((n, v) => n + helped(world, v), 0)) : 0;
+/** Why the stones cannot go to this home now, or null if they can: no load waiting, it is no hut any more, the night's fight is on, or the inn's cat is up on the roof (which is what Wick is asking about). */
+export function layBlock(world: World, home: string): 'items' | 'done' | 'closed' | 'busy' | null {
+  const t = world.town;
+  if (t.homes[home]?.look !== 'hut') return 'done';
+  if (!stonesWait(t)) return 'items';
+  if (nightOn(world)) return 'closed';
+  return home === 'inn' && propStage(world, 'town', 'cat-roof') !== 0 ? 'busy' : null;
 }
+/** Is it still open which of the travellers builds first? */
+export const travellersAsk = (world: World): boolean => NEWCOMERS.every(n => world.town.newcomers[n.id]?.look === 'waiting');
 
 /** Is a building's magic awake today? */
 export const boonOn = (world: World, id: BoonId): boolean => world.town.boons[id]?.day === world.time.day;
@@ -84,19 +86,19 @@ export function wants(world: World, prop: string): { element: Element; done: num
   return row ? { element: row.clears, done: 0, of: 1 } : null;
 }
 
-/** The state of the building a prop is: a home, or the newcomer's. */
-function siteOf(world: World, prop: string): { look: string; raised: number } | null {
-  const t = world.town, home = t.homes[prop];
-  if (home) return home;
-  return newcomerRow(t.plot.who)?.building === prop ? t.plot : null;
+/** The state of the building a prop is: a home, or a newcomer's. */
+function siteOf(world: World, prop: string): Site | null {
+  const who = NEWCOMERS.find(n => n.building === prop);
+  return world.town.homes[prop] ?? (who && world.town.newcomers[who.id]) ?? null;
 }
+/** Whose building a prop is, in the events. */
+const ownerOf = (prop: string): string => HOMES.find(h => h.id === prop)?.owner ?? NEWCOMERS.find(n => n.building === prop)?.id ?? '';
 /** The boon of a finished building, by its prop (the bath's is woken in its pool). */
 export function boonOf(world: World, prop: string): BoonRow | null {
   const t = world.town, home = HOMES.find(h => h.id === prop);
   if (home) return t.homes[prop]?.look === 'stone' ? home.boon : null;
-  const who = newcomerRow(t.plot.who);
-  if (!who || t.plot.look !== 'stone') return null;
-  return prop === (who.building === 'bathhouse' ? 'pool' : who.building) ? who.boon : null;
+  const who = NEWCOMERS.find(n => prop === (n.building === 'bathhouse' ? 'pool' : n.building));
+  return who && t.newcomers[who.id]?.look === 'stone' ? who.boon : null;
 }
 
 // --- the step ------------------------------------------------------------------------------------------------
@@ -105,10 +107,12 @@ export function boonOf(world: World, prop: string): BoonRow | null {
 export function stepGrowth(world: World, intent: Intent, events: GameEvent[]): void {
   const t = world.town;
   if (!t.growing) return;
-  for (const e of eventsOf(events, 'request-done')) t.helps[e.villager] = helped(world, e.villager) + 1;
-  for (const h of HOMES) if (t.homes[h.id]?.look === 'hut' && !t.due.includes(h.id) && helpFor(world, h.id) >= HELP_NEEDED) t.due.push(h.id);
+  const waited = stonesWait(t);
+  t.jobs += eventsOf(events, 'request-done').length;
+  if (!waited && stonesWait(t)) { events.push({ type: 'stones-came', x: LOAD.x, y: LOAD.y }); clearGround(world); }
   if (events.some(e => e.type === 'day-started')) { t.pool = 'dry'; t.way = null; }
   openNext(world, events);
+  if (intent.act?.kind === 'lay') lay(world, events, intent.act.home);
   if (intent.act?.kind === 'welcome') welcome(world, events, intent.act.who);
 
   // a spell that covers several things lands on each, and a wide one may land twice: each building takes one a step
@@ -124,22 +128,14 @@ export function stepGrowth(world: World, intent: Intent, events: GameEvent[]): v
 
 const element = (tag: string): Element | null => tag === 'fire' || tag === 'water' || tag === 'earth' || tag === 'wind' ? tag : null;
 
-/** Lay the next stones owed, or bring the travellers, while he is out of town and nothing else is being built: a town changes while he is away. */
+/** While he is out of town and no fight is on: bring the travellers, or lay the second one's stones once the first one's building stands. */
 function openNext(world: World, events: GameEvent[]): void {
   const t = world.town;
   if (world.mage.area === 'town' || nightOn(world)) return;
-  const building = t.plot.look === 'laid' || HOMES.some(h => t.homes[h.id]?.look === 'laid');
-  // (not the inn's while its cat is up on the roof: it is what Wick is asking about)
-  const next = building ? undefined : t.due.find(id => id !== 'inn' || propStage(world, 'town', 'cat-roof') === 0);
-  const site = next === undefined ? undefined : t.homes[next];
-  if (next !== undefined && site) {
-    t.due = t.due.filter(id => id !== next);
-    site.look = 'laid'; site.raised = 0;
-    events.push({ type: 'site-opened', building: next, villager: HOMES.find(h => h.id === next)?.people[0] ?? '' });
-    clearGround(world);
-  }
-  if (t.plot.look === 'empty' && HOMES.filter(h => t.homes[h.id]?.look === 'stone').length >= HOMES_FOR_TRAVELLERS) {
-    t.plot.look = 'waiting';
+  const built = NEWCOMERS.some(n => t.newcomers[n.id]?.look === 'stone'), next = NEWCOMERS.find(n => t.newcomers[n.id]?.look === 'waiting');
+  if (built && next) settle(world, events, next);
+  if (NEWCOMERS.every(n => t.newcomers[n.id]?.look === 'away') && HOMES.filter(h => t.homes[h.id]?.look === 'stone').length >= HOMES_FOR_TRAVELLERS) {
+    for (const n of NEWCOMERS) t.newcomers[n.id] = { look: 'waiting', raised: 0 };
     events.push({ type: 'travellers-came' });
     clearGround(world);
   }
@@ -151,12 +147,25 @@ function clearGround(world: World): void {
   for (const a of actors) { const p = roomNear(area, a.x, a.y, a.feet, actors, a); a.x = p.x; a.y = p.y; }
 }
 
-/** He asks one of the travellers to stay: the other leaves, and stones are laid on the plot. */
+/** He gives the load of stone on the square to a home: it is laid in the hut's place, there and then. */
+function lay(world: World, events: GameEvent[], home: string): void {
+  const t = world.town, no = !t.homes[home] ? 'unknown' : !nearUse(world, STONES_USE) ? 'far' : layBlock(world, home);
+  if (no) { events.push({ type: 'act-refused', act: 'lay', reason: no }); return; }
+  t.jobs -= JOBS_PER_LOAD;
+  t.homes[home] = { look: 'laid', raised: 0 };
+  events.push({ type: 'site-opened', building: home, villager: ownerOf(home) });
+  clearGround(world);
+}
+
+/** He says which of the travellers builds first. The other stays on the square until that building stands. */
 function welcome(world: World, events: GameEvent[], who: string): void {
-  const t = world.town, row = newcomerRow(who);
-  if (!row || t.plot.look !== 'waiting' || world.mage.area !== 'town') { events.push({ type: 'act-refused', act: 'welcome', reason: 'unknown' }); return; }
-  t.plot = { look: 'laid', raised: 0, who };
-  events.push({ type: 'newcomer-settled', who, left: NEWCOMERS.find(n => n.id !== who)?.id ?? '' }, { type: 'site-opened', building: row.building, villager: who });
+  const row = newcomerRow(who);
+  if (!row || !travellersAsk(world) || world.mage.area !== 'town') { events.push({ type: 'act-refused', act: 'welcome', reason: 'unknown' }); return; }
+  settle(world, events, row);
+}
+function settle(world: World, events: GameEvent[], row: NewcomerRow): void {
+  world.town.newcomers[row.id] = { look: 'laid', raised: 0 };
+  events.push({ type: 'newcomer-settled', who: row.id }, { type: 'site-opened', building: row.building, villager: row.id });
   clearGround(world);
 }
 
@@ -179,11 +188,12 @@ function landed(world: World, events: GameEvent[], prop: string, el: Element): b
       m.x = at.x; m.y = at.y;
       return true;
     }
-    const site = t.homes[prop] ?? t.plot;
+    const site = siteOf(world, prop);
+    if (!site) return false;
     if (el === 'earth') { site.raised++; events.push({ type: 'course-raised', building: prop, course: site.raised, x: p.x, y: p.y }); }
     else {
       site.look = 'stone';
-      events.push({ type: 'building-raised', building: prop, villager: HOMES.find(h => h.id === prop)?.people[0] ?? t.plot.who ?? '', x: p.x, y: p.y });
+      events.push({ type: 'building-raised', building: prop, villager: ownerOf(prop), x: p.x, y: p.y });
     }
     return true;
   }

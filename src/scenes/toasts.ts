@@ -59,7 +59,8 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'barrier-broken') return 'A barrier dome has been broken through!';
   if (e.type === 'act-refused' && e.act === 'place') return PLACE_REFUSED[e.reason] ?? null;
   if (e.type === 'act-refused' && e.act === 'lift') return e.reason === 'busy' ? 'The dome will not come down tonight.' : 'There is no defense beside you.';
-  // the growing town: stones laid while he was away, the travellers, and what a woken building does for him
+  // the growing town: a load of stone, stones laid, the travellers, and what a woken building does for him
+  if (e.type === 'stones-came') return line('growth.stones');
   if (e.type === 'site-opened') return line(`growth.laid.${e.building}`);
   if (e.type === 'travellers-came') return line('growth.travellers');
   if (e.type === 'building-woke') return e.boon === 'way' ? line(`growth.way.${e.element}`) : e.boon === 'bath' && e.element === 'water' ? null : line(`growth.woke.${e.boon}`);

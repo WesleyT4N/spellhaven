@@ -3,9 +3,9 @@
 // game points at (the story's beat, the open requests) and keeps books on the way. `npm run week` prints them.
 // Two players: a prepared one who brews, crafts and sets defenses, and a lazy one who only shows up for the night.
 import { builtArea } from '../game/here';
-import { BATHE_USE, patchOf } from '../game/areas/grown';
-import { HOMES, newcomerRow, WILDS, type Element } from '../game/data/growth';
-import { boonOn, wants } from '../game/growth';
+import { BATHE_USE, patchOf, stonesWait } from '../game/areas/grown';
+import { HOMES, NEWCOMERS, WILDS, type Element } from '../game/data/growth';
+import { boonOn, layBlock, travellersAsk, wants } from '../game/growth';
 import { propStateOf } from '../game/states';
 import { alive, vecOf, type Dir } from '../game/actors';
 import { areaOf } from '../game/areas';
@@ -284,19 +284,24 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     }
     return done();
   }
-  /** The growing town (game/growth.ts): raise whatever has its stones laid, ask Sela to stay, and wake what is finished. */
+  /** The growing town (game/growth.ts): spend a load of stone on the first home that can have it, let Sela build first, raise whatever has its stones laid, and wake what is finished. */
   function townWork(): void {
     if (!w.town.growing) return;
-    if (w.town.plot.look === 'waiting' && bot.use('town', 'sela') && bot.act({ kind: 'welcome', who: 'sela' })) bot.note('asked Sela to stay');
+    if (travellersAsk(w) && bot.use('town', 'sela') && bot.act({ kind: 'welcome', who: 'sela' })) bot.note('let Sela build first');
     if (!bot.travel('town')) return;
-    const own = newcomerRow(w.town.plot.who)?.building;
-    for (const id of [...HOMES.map(h => h.id), ...(own ? [own] : [])]) {
+    // (a load at a time: one more may have come with the requests done since)
+    for (let home = HOMES.find(h => layBlock(w, h.id) === null); home && stonesWait(w.town); home = HOMES.find(h => layBlock(w, h.id) === null)) {
+      const id = home.id;
+      if (!attempt(`lay the ${id}`, () => bot.use('town', 'stone-load') !== null && bot.act({ kind: 'lay', home: id }))) break;
+      bot.note(`gave the ${id} its stones`);
+    }
+    for (const id of [...HOMES.map(h => h.id), ...NEWCOMERS.map(n => n.building)]) {
       for (let want = wants(w, id); want; want = wants(w, id)) {
         const { element, done } = want;
         if (!attempt(`raise the ${id}`, () => castOn('town', id, element, () => { const now = wants(w, id); return now?.element !== element || now.done !== done; }))) return;
       }
     }
-    if (w.town.plot.look === 'stone' && own === 'bathhouse' && !boonOn(w, 'bath')) {
+    if (w.town.newcomers['sela']?.look === 'stone' && !boonOn(w, 'bath')) {
       attempt('fill the pool', () => castOn('town', 'pool', 'water', () => w.town.pool !== 'dry'));
       attempt('heat the pool', () => castOn('town', 'pool', 'fire', () => w.town.pool === 'hot'));
       if (builtArea(w, 'town').props.some(p => p.use === BATHE_USE)) bot.use('town', 'pool');

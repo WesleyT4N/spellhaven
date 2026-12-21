@@ -5,10 +5,10 @@
 import type { Model } from '../engine/modelFile';
 import { sprite } from '../engine/gfx';
 import type { Prop } from '../game/area';
-import { patchOf, PLOT } from '../game/areas/grown';
-import { COURSES, HELP_NEEDED, HOMES, newcomerRow, type Element } from '../game/data/growth';
+import { patchOf, SITES } from '../game/areas/grown';
+import { COURSES, HOMES, JOBS_PER_LOAD, type Element } from '../game/data/growth';
 import type { GameEvent } from '../game/events';
-import { boonOf, boonOn, helpFor, wants } from '../game/growth';
+import { boonOf, boonOn, travellersAsk, wants } from '../game/growth';
 import { areaHere } from '../game/here';
 import { line } from '../game/script';
 import type { World } from '../game/world';
@@ -52,7 +52,8 @@ export class GrowthView {
   private moves = new Map<string, Move>();
   private thuds = 0;
 
-  onEvents(events: readonly GameEvent[], parts: ParticleFx): void {
+  onEvents(events: readonly GameEvent[], world: World, parts: ParticleFx): void {
+    const seen = world.mage.area === 'town' ? areaHere(world) : null;
     for (const e of events) {
       if (e.type === 'course-raised') {
         this.moves.set(e.building, { what: 'course', t: 0 });
@@ -67,6 +68,11 @@ export class GrowthView {
           else if (e.element === 'wind') parts.burst('leaf-burst', p.x, p.y, 10);
           else parts.burst('spring-burst', p.x, p.y);
         }
+      } else if (e.type === 'stones-came') parts.burst('stone-rise', e.x, e.y + 3);
+      else if (e.type === 'site-opened') {
+        // (only when he is there to see it: a home's stones go down in front of him)
+        const p = seen?.props.find(q => q.id === e.building);
+        if (p) for (const dx of [-64, 0, 64]) parts.burst('stone-rise', p.x + dx, p.y + 5);
       } else if (e.type === 'building-woke') parts.burst(WAKE[e.element], e.x, e.y + 6);
       else if (e.type === 'bathed') { parts.burst('drink-heal', e.x, e.y, 34); parts.burst('drink-mana', e.x, e.y, 34); }
       else if (e.type === 'area-changed') this.moves.clear();
@@ -105,11 +111,11 @@ export class GrowthView {
 
   /** The lit gate's light. */
   lights(v: HdView, world: World): void {
-    const way = world.town.way;
-    if (!way || world.mage.area !== 'town' || newcomerRow(world.town.plot.who)?.building !== 'waygate') return;
+    const way = world.town.way, at = SITES['waygate'];
+    if (!way || !at || world.mage.area !== 'town') return;
     const k = 0.9 + 0.1 * Math.sin(world.step * 0.07), [r, g, b] = GLOW[way];
-    v.light(PLOT.x, PLOT.y + 10, 50, 170, r * k, g * k, b * k);
-    v.halo(PLOT.x, PLOT.y, 62, 30, 0.45 * r * k, 0.45 * g * k, 0.45 * b * k);
+    v.light(at.x, at.y + 10, 50, 170, r * k, g * k, b * k);
+    v.halo(at.x, at.y, 62, 30, 0.45 * r * k, 0.45 * g * k, 0.45 * b * k);
   }
 
   /** Is this building changing now, so that `draw` draws it? */
@@ -147,8 +153,9 @@ function runes(out: Mark[], els: readonly Element[], x: number, y: number, h: nu
 
 /**
  * The marks of the growing town: over a building site the rune of the spell it waits for, with a stone for each
- * course up; over a wild patch near the mage the rune that clears it; over a hut near him how much help it has had,
- * in stones; over a finished building near him the runes that wake it; and a note over the travellers.
+ * course up; over a wild patch near the mage the rune that clears it; over a hut near him how far the next load of
+ * stone is, in stones; over a finished building near him the runes that wake it; and a note over the load on the square, and over the
+ * travellers while they wait to hear who builds first.
  */
 export function growthMarks(world: World): Mark[] {
   const t = world.town, out: Mark[] = [], here = world.mage.area, m = world.mage;
@@ -166,7 +173,7 @@ export function growthMarks(world: World): Mark[] {
     return out;
   }
   for (const p of areaHere(world).props) {
-    if (t.plot.look === 'waiting' && p.use === 'traveller') { out.push({ x: p.x, y: p.y, draw: c => icon(c, 'marker_request', p.x - 9, p.y - 74 + bob) }); continue; }
+    if (p.use === 'stones' || (p.use === 'traveller' && travellersAsk(world))) { const h = p.use === 'stones' ? 56 : 74; out.push({ x: p.x, y: p.y, draw: c => icon(c, 'marker_request', p.x - 9, p.y - h + bob) }); continue; }
     const want = wants(world, p.id);
     if (want) {
       runes(out, [want.element], p.x, p.y + 24, 106 - bob);
@@ -176,7 +183,7 @@ export function growthMarks(world: World): Mark[] {
     }
     if (!near(p, NEAR_HOME)) continue;
     const home = HOMES.find(h => h.id === p.id);
-    if (home && t.homes[p.id]?.look === 'hut') { out.push({ x: p.x, y: p.y, draw: c => pips(c, 'icon_stone', p.x, p.y - 86, helpFor(world, p.id), HELP_NEEDED) }); continue; }
+    if (home && t.homes[p.id]?.look === 'hut') { out.push({ x: p.x, y: p.y, draw: c => pips(c, 'icon_stone', p.x, p.y - 86, Math.min(t.jobs, JOBS_PER_LOAD), JOBS_PER_LOAD) }); continue; }
     const boon = boonOf(world, p.id);
     if (!boon || boonOn(world, boon.id)) continue;
     const next = boon.id === 'bath' ? (t.pool === 'dry' ? ['water' as const] : t.pool === 'full' ? ['fire' as const] : []) : boon.id === 'way' ? boon.wakes.filter(e => e !== t.way) : boon.wakes;
@@ -196,7 +203,10 @@ function pips(c: Parameters<typeof sprite>[0], name: string, x: number, y: numbe
   c.globalAlpha = 1;
 }
 
-/** The travellers and the newcomer standing in the town, as speakers for remarks.ts: they are props, not actors. */
+/** The travellers, waiting or by their buildings, standing in the town, as speakers for remarks.ts: they are props, not actors. */
 export const travellersHere = (world: World): Prop[] => (world.town.growing && world.mage.area === 'town' ? areaHere(world).props.filter(p => p.use === 'traveller') : []);
-/** What the newcomer says when spoken to: while their building goes up, and once it stands. */
-export const newcomerLine = (world: World, who: string): string => line(`growth.${who}.${world.town.plot.look === 'stone' ? 'home' : 'site'}`);
+/** What a newcomer says when spoken to: while the other builds first, while their own building goes up, and once it stands. */
+export function newcomerLine(world: World, who: string): string {
+  const look = world.town.newcomers[who]?.look;
+  return line(`growth.${who}.${look === 'stone' ? 'home' : look === 'laid' ? 'site' : 'next'}`);
+}

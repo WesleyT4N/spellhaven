@@ -70,7 +70,8 @@ export type Act =
   | { kind: 'tidy' }
   // the story (stream K): the name chosen for the town on the naming screen
   | { kind: 'name'; name: string }
-  // the growing town (growth.ts): ask one of the travellers on the square to stay
+  // the growing town (growth.ts): give the load of stone on the square to a home, or say which traveller builds first
+  | { kind: 'lay'; home: string }
   | { kind: 'welcome'; who: string };
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */

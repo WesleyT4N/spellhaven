@@ -1,17 +1,18 @@
-// The growing town: helping a home lays its stones while the mage is away, earth raises the walls and wind sets the
-// roof, two stone homes bring the travellers and one of them stays, what a finished building does when a spell lands
+// The growing town: finished requests bring a load of stone, he picks whose home it goes to, earth raises the walls and
+// wind sets the roof, two stone homes bring the travellers and both build, one after the other, what a finished building does when a spell lands
 // on it, the hill's wild patches, the tower's looks, and that a plain World has none of it.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { roomNear, TILE, type Area } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
-import { hillHere, patchOf, PLOT, towerLook, townHere } from '../src/game/areas/grown';
+import { hillHere, LOAD, patchOf, SITES, stonesWait, towerLook, townHere } from '../src/game/areas/grown';
 import { hill } from '../src/game/areas/hill';
 import { town } from '../src/game/areas/town';
-import { BOON, COURSES, HELP_NEEDED, HOMES, NEWCOMERS, WAYS, WILDS, type Element } from '../src/game/data/growth';
+import { BOON, COURSES, HOMES, JOBS_PER_LOAD, NEWCOMERS, WAYS, WILDS, type Element } from '../src/game/data/growth';
 import { REQUESTS } from '../src/game/data/requests';
+import { villagerRow } from '../src/game/data/villagers';
 import { eventsOf, type GameEvent } from '../src/game/events';
-import { boonOf, boonOn, stepGrowth, temperTimes, wants, wardShare } from '../src/game/growth';
+import { boonOf, boonOn, layBlock, stepGrowth, temperTimes, wants, wardShare } from '../src/game/growth';
 import { areaIn } from '../src/game/here';
 import { IDLE } from '../src/game/intent';
 import { loadSave, saveText } from '../src/game/save';
@@ -33,9 +34,9 @@ const types = (es: readonly GameEvent[]): string[] => es.map(e => e.type);
 // ---- the tables hang together
 for (const h of HOMES) {
   prop(town, h.id);
-  for (const v of h.people) assert.ok(REQUESTS.filter(r => r.from === v).length > 0, `${v} asks for something`);
-  assert.ok(REQUESTS.filter(r => h.people.includes(r.from)).length >= HELP_NEEDED, `${h.id} can be earned`);
+  assert.ok(villagerRow(h.owner), `${h.id} is somebody's`);
 }
+assert.ok(REQUESTS.length >= HOMES.length * JOBS_PER_LOAD, 'the first week asks for enough to earn every home');
 assert.equal(new Set(WILDS.map(w => w.id)).size, WILDS.length);
 for (const w of Object.values(WAYS)) {
   const a = must(AREAS[w.to], w.to), at = { x: w.x * TILE, y: w.y * TILE }, room = roomNear(a, at.x, at.y, newWorld(1).mage.feet, []);
@@ -64,19 +65,31 @@ for (const w of Object.values(WAYS)) {
   assert.deepEqual(back.town, w.town);
 }
 
-// ---- helping lays the stones, but only once he is out of town, and one site at a time in the order they were earned
+// ---- finished requests, whoever asked, bring a load of stone to the square; he gives it to the home he picks
 {
   const w = growing();
   const done = (villager: string): GameEvent[] => { const e: GameEvent[] = [{ type: 'request-done', request: 'x', villager, reward: {}, hearts: 0 }]; stepGrowth(w, IDLE, e); return e; };
-  for (let i = 0; i < HELP_NEEDED; i++) done('fen');
-  for (let i = 0; i < HELP_NEEDED; i++) done('isolde');
-  assert.deepEqual(w.town.due, ['cottage', 'smithy']);
-  assert.equal(w.town.homes['cottage']?.look, 'hut', 'not under his eyes');
-  assert.deepEqual(eventsOf(play(w, 'area hill; wait 1'), 'site-opened').map(e => e.building), ['cottage']);
+  const load = (): boolean => townHere(w).props.some(p => p.id === 'stone-load');
+  const lay = (home: string): GameEvent[] => play(w, `tp ${LOAD.x / TILE} ${LOAD.y / TILE + 0.8}; face n; lay ${home}`);
+  assert.equal(eventsOf(lay('cottage'), 'act-refused')[0]?.reason, 'far', 'nothing to give');
+  for (let i = 1; i < JOBS_PER_LOAD; i++) assert.deepEqual(types(done('fen')), ['request-done']);
+  assert.ok(!load());
+  assert.ok(types(done('isolde')).includes('stones-came'), 'jobs for different people count together');
+  assert.ok(load());
+  play(w, 'tp 5 9; lay cottage');
+  assert.equal(w.town.homes['cottage']?.look, 'hut', 'only beside the stones');
+  // a second load while the first one waits says nothing new, and is there once the first is spent
+  for (let i = 0; i < JOBS_PER_LOAD; i++) assert.ok(!types(done('fen')).includes('stones-came'));
+  assert.deepEqual(eventsOf(lay('cottage'), 'site-opened').map(e => [e.building, e.villager]), [['cottage', 'fen']]);
   assert.equal(w.town.homes['cottage']?.look, 'laid');
-  assert.equal(w.town.homes['smithy']?.look, 'hut', 'one at a time');
-  assert.deepEqual(w.town.due, ['smithy']);
-  play(w, 'area town');
+  assert.ok(load(), 'the second load');
+  assert.equal(eventsOf(lay('cottage'), 'act-refused')[0]?.reason, 'done');
+  play(w, 'stage town cat-roof 1');
+  assert.equal(layBlock(w, 'inn'), 'busy', 'not under the cat');
+  lay('smithy');
+  assert.equal(w.town.homes['smithy']?.look, 'laid');
+  assert.ok(!load());
+  assert.equal(w.town.jobs, 0);
   assert.deepEqual(wants(w, 'cottage'), { element: 'earth', done: 0, of: COURSES });
   assert.deepEqual(land(w, 'cottage', 'wind'), [], 'no roof on bare stones');
   for (let i = 1; i <= COURSES; i++) {
@@ -87,15 +100,9 @@ for (const w of Object.values(WAYS)) {
   assert.deepEqual(land(w, 'cottage', 'earth'), [], 'the walls are up');
   assert.deepEqual(types(land(w, 'cottage', 'wind')), ['building-raised']);
   assert.equal(prop(townHere(w), 'cottage').sprite, 'props/stone-cottage.png');
-  play(w, 'area hill; wait 1');
-  assert.equal(w.town.homes['smithy']?.look, 'laid', 'the next one owed');
-}
-
-// ---- Maren and Wick live in the same inn, so either's requests count
-{
-  const w = growing('hill');
-  play(w, 'helped maren 1; helped wick 1; wait 1');
-  assert.ok(w.town.due.includes('inn') || w.town.homes['inn']?.look === 'laid');
+  // with no hut left there is nothing to bring stones for
+  play(w, HOMES.map(h => `build ${h.id} stone`).join('; ') + '; jobs 9');
+  assert.ok(!stonesWait(w.town) && !load());
 }
 
 // ---- real spells, cast by the mage, raise a wall
@@ -105,30 +112,50 @@ for (const w of Object.values(WAYS)) {
   assert.equal(w.town.homes['inn']?.raised, 1, 'an earth spell raised a course');
 }
 
-// ---- two stone homes bring the travellers; one stays, and the plot is theirs
+// ---- two stone homes bring the travellers; the one he picks builds first, and the other once that building stands
 for (const n of NEWCOMERS) {
-  const w = growing('hill');
+  const w = growing('hill'), other = must(NEWCOMERS.find(m => m !== n), 'the other'), look = (id: string) => w.town.newcomers[id]?.look;
   play(w, 'build inn stone; wait 1');
-  assert.equal(w.town.plot.look, 'empty');
-  play(w, 'build smithy stone; wait 1');
-  assert.equal(w.town.plot.look, 'waiting');
-  for (const m of NEWCOMERS) prop(townHere(w), m.id);
+  assert.equal(look(n.id), 'away');
+  assert.deepEqual(types(play(w, 'build smithy stone; wait 1')).filter(e => e === 'travellers-came'), ['travellers-came']);
+  for (const m of NEWCOMERS) { assert.equal(look(m.id), 'waiting'); prop(townHere(w), m.id); }
   assert.deepEqual(eventsOf(play(w, `welcome ${n.id}`), 'newcomer-settled'), [], 'only in town');
   assert.equal(eventsOf(play(w, `area town; welcome ${n.id}`), 'newcomer-settled').length, 1);
-  assert.deepEqual(w.town.plot, { look: 'laid', raised: 0, who: n.id });
-  const here = townHere(w);
-  for (const m of NEWCOMERS) assert.equal(here.props.some(p => p.id === m.id), m.id === n.id, 'the other has gone');
+  assert.deepEqual([look(n.id), look(other.id)], ['laid', 'waiting']);
+  assert.deepEqual(eventsOf(play(w, `welcome ${other.id}`), 'newcomer-settled'), [], 'asked once');
+  for (const m of NEWCOMERS) prop(townHere(w), m.id);
+  play(w, 'area hill; wait 2; area town');
+  assert.equal(look(other.id), 'waiting', 'not before the first one is done');
   for (let i = 0; i < COURSES; i++) land(w, n.building, 'earth');
   land(w, n.building, 'wind');
-  assert.equal(w.town.plot.look, 'stone');
+  assert.equal(look(n.id), 'stone');
   assert.equal(prop(townHere(w), n.building).sprite, `props/${n.building}.png`);
+  play(w, 'wait 2');
+  assert.equal(look(other.id), 'waiting', 'not under his eyes');
+  assert.deepEqual(eventsOf(play(w, 'area hill; wait 2'), 'site-opened').map(e => e.building), [other.building]);
+  play(w, 'area town');
+  for (let i = 0; i < COURSES; i++) land(w, other.building, 'earth');
+  land(w, other.building, 'wind');
+  for (const m of NEWCOMERS) { assert.equal(look(m.id), 'stone'); prop(townHere(w), m.building); prop(townHere(w), m.id); }
+}
+
+// ---- both buildings, the load and the travellers stand clear of everything else in the town
+for (const text of ['jobs 2; build inn stone; build smithy stone; area hill; wait 2; area town', 'build bathhouse stone; build waygate stone']) {
+  const w = growing();
+  play(w, text);
+  const here = townHere(w), box = (p: (typeof here.props)[number]) => p.solid && { id: p.id, x0: p.x - p.solid.halfW, x1: p.x + p.solid.halfW, y0: p.y - p.solid.up, y1: p.y + p.solid.down };
+  const own = here.props.filter(p => !town.props.some(q => q.id === p.id)).flatMap(p => box(p) ?? []);
+  assert.ok(own.length >= 3);
+  for (const a of own) for (const b of here.props.flatMap(p => box(p) ?? [])) {
+    if (a.id !== b.id) assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0, `${a.id} stands in ${b.id}`);
+  }
 }
 
 // ---- nobody is left standing in a wall when stones are laid under them
 {
   const w = growing('hill');
   play(w, 'build inn stone; build smithy stone; wait 1; area town');
-  w.mage.x = PLOT.x; w.mage.y = PLOT.y - 6;
+  const at0 = must(SITES['bathhouse'], 'the baths'); w.mage.x = at0.x; w.mage.y = at0.y - 6;
   play(w, 'welcome sela');
   const at = roomNear(areaIn(w, 'town'), w.mage.x, w.mage.y, w.mage.feet, []);
   assert.deepEqual({ x: at.x, y: at.y }, { x: w.mage.x, y: w.mage.y });
@@ -183,7 +210,8 @@ for (const el of ['fire', 'water', 'earth', 'wind'] as const) {
   play(w, 'build waygate stone');
   assert.ok(!townHere(w).exits.some(e => e.id === 'way'), 'shut until it is lit');
   assert.deepEqual(types(land(w, 'waygate', el)), ['building-woke']);
-  play(w, `tp ${PLOT.x / TILE} ${PLOT.y / TILE + 1.5}; walk n 60; wait 60`);
+  const gate = must(SITES['waygate'], 'the gate');
+  play(w, `tp ${gate.x / TILE} ${gate.y / TILE + 1.5}; walk n 60; wait 60`);
   assert.equal(w.mage.area, WAYS[el].to, `${el} leads to ${WAYS[el].to}`);
 }
 

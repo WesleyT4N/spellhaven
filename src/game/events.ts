@@ -190,15 +190,16 @@ export type GameEvent =
   | { type: 'story-beat'; beat: string }
   | { type: 'town-named'; name: string }
   | { type: 'story-card'; card: string }
-  // the growing town (growth.ts): stones laid for a building (`villager` is whose it is), a course of its walls up,
-  // its roof on, the two travellers on the square, one asked to stay and the other gone, a wild patch of the hill
+  // the growing town (growth.ts): a load of stone on the square, stones laid for a building (`villager` is whose it
+  // is), a course of its walls up, its roof on, the two travellers on the square, one of them starting to build, a wild patch of the hill
   // cleared (`pieces` is where its things stood, `left` how many patches there still are), a finished building's
   // magic woken for the day, and the mage out of the hot bath
+  | { type: 'stones-came'; x: number; y: number }
   | { type: 'site-opened'; building: string; villager: string }
   | { type: 'course-raised'; building: string; course: number; x: number; y: number }
   | { type: 'building-raised'; building: string; villager: string; x: number; y: number }
   | { type: 'travellers-came' }
-  | { type: 'newcomer-settled'; who: string; left: string }
+  | { type: 'newcomer-settled'; who: string }
   | { type: 'patch-cleared'; patch: string; element: Element; x: number; y: number; pieces: Array<{ x: number; y: number }>; left: number }
   | { type: 'building-woke'; boon: BoonId; element: Element; x: number; y: number }
   | { type: 'bathed'; x: number; y: number }

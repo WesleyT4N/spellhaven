@@ -824,6 +824,30 @@
   "garden.full": [
     "The garden can't hold any more plots."
   ],
+  "growth.stones": [
+    "A load of stone has come to the square."
+  ],
+  "growth.lay.title": [
+    "Whose home is next?"
+  ],
+  "growth.lay.button": [
+    "Lay the stones"
+  ],
+  "growth.lay.cat": [
+    "Not while the cat is up on my roof!"
+  ],
+  "growth.inn.offer": [
+    "Light my new hearth and I'll lay on a feast for the whole town."
+  ],
+  "growth.smithy.offer": [
+    "Send a rune at my new forge and I'll temper your staff to match."
+  ],
+  "growth.farmhouse.offer": [
+    "Water the new house and it'll run out to every plot you have."
+  ],
+  "growth.cottage.offer": [
+    "There's a ward stone for the wall. Wake it with earth and blows hurt less."
+  ],
   "growth.laid.inn": [
     "Stones are laid for Maren's new inn."
   ],
@@ -879,22 +903,28 @@
     "The hill is clear at last."
   ],
   "growth.choose.title": [
-    "Who should stay?"
+    "Who starts building?"
   ],
   "growth.choose.stay": [
-    "Stay with us"
+    "Start building"
   ],
   "growth.sela.offer": [
     "I keep baths. Fill my pool and heat it, and you'll climb out good as new."
+  ],
+  "growth.sela.next": [
+    "No rush. I'll build once Orrin is done."
   ],
   "growth.sela.site": [
     "I can almost smell the soap already."
   ],
   "growth.sela.home": [
-    "Water first, then fire. Mind your robe!"
+    "Cold water in, then heat it. Mind your robe!"
   ],
   "growth.orrin.offer": [
     "I build gates. Light mine with a rune and step out somewhere far from here."
+  ],
+  "growth.orrin.next": [
+    "Sela goes before me. I can wait."
   ],
   "growth.orrin.site": [
     "Every stone has to hum the same note."

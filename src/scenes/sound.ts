@@ -184,12 +184,13 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'floor-cleared': out.add('hole-open'); break;
       case 'floor-entered': if (e.by === 'mouth') out.add('mine-ladder'); else if (e.by === 'lift') out.add('mine-lift'); break;
       // the growing town: a course of stone rising, the wind lifting a roof (its landing is the play scene's), a wild
-      // patch going the way its element takes it, a building waking, the bath, and the choice of who stays
+      // patch going the way its element takes it, a building waking, the bath, a load of stone set down, and the choices of what is built
       case 'course-raised': out.add('stone-rise'); break;
       case 'building-raised': out.add('roof-lift'); break;
       case 'patch-cleared': out.add(PATCH_SOUND[e.element]); break;
       case 'building-woke': out.add(e.boon === 'way' ? 'way-open' : 'building-wake'); break;
       case 'bathed': out.add('bath'); break;
+      case 'stones-came': out.add('stone-rise'); break;
       case 'site-opened': out.add('note-pin'); break;
       case 'travellers-came': out.add('discover'); break;
       case 'newcomer-settled': out.add('heart'); break;

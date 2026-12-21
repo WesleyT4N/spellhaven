@@ -22,7 +22,8 @@ import { SPELLS } from '../game/data/spells';
 import { beatRow, LANTERN_GOALS, TOWN_NAMES } from '../game/data/story';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
-import { leaves } from '../game/requests';
+import { leaves, setPropStage } from '../game/requests';
+import { HOMES, JOBS_PER_LOAD } from '../game/data/growth';
 import { withTown } from '../game/script';
 import { HEART_POINTS } from '../game/villagers';
 import { newGame, type World } from '../game/world';
@@ -34,6 +35,7 @@ import { NameTownOverlay } from '../scenes/overlays/nameTown';
 import type { Overlay } from '../scenes/overlays/overlay';
 import { BoardOverlay, QuestLogOverlay } from '../scenes/overlays/requests';
 import { TalkOverlay } from '../scenes/overlays/talk';
+import { HomesOverlay } from '../scenes/overlays/homes';
 import { TravellersOverlay } from '../scenes/overlays/travellers';
 import { WeekSummaryOverlay } from '../scenes/overlays/weekSummary';
 import { talkTag } from '../scenes/requestText';
@@ -43,7 +45,7 @@ import { drawToasts } from '../scenes/toasts';
 import { storySpeaker } from './scriptCatalogue';
 import { must } from '../must';
 
-registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png', '../../assets/props/{sela,orrin,bathhouse,waygate}.png'], { query: '?url', import: 'default', eager: true }));
+registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png', '../../assets/props/{sela,orrin,bathhouse,waygate,stone-inn,stone-smithy,stone-farmhouse,stone-cottage}.png'], { query: '?url', import: 'default', eager: true }));
 registerAssetData(import.meta.glob(['../../assets/ui/kit.json', '../../assets/ink.json'], { import: 'default', eager: true }));
 
 /** The preview's copy of the script: the same object the game's `line()` reads, so writing here changes what the screens say. */
@@ -243,6 +245,13 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
       () => toast(withTown(SCRIPT['toast.named']?.[0] ?? '', picked)),
     ] };
   }
+  // the choice of whose home is next, open on the home whose owner is speaking
+  if (family === 'growth' && (key === 'lay' || (part === 'offer' && HOMES.some(h => h.id === key)))) return { backdrop: 'town', parts: [() => {
+    const world = newGame(1);
+    world.town.jobs = JOBS_PER_LOAD;
+    if (part === 'cat') setPropStage(world, 'town', 'cat-roof', 1);
+    return { overlay: new HomesOverlay(world, () => undefined, key === 'lay' ? 'inn' : key) };
+  }] };
   // the travellers' own words are on their cards; everything else about the growing town (and a remark over a head) is a line on the picture
   if (family === 'growth' && (key === 'choose' || part === 'offer')) return { backdrop: 'town', parts: [() => ({ overlay: new TravellersOverlay(key, () => undefined) })] };
   if (family === 'growth') return { backdrop: 'town', parts: [() => toast(lines[0] ?? '')] };

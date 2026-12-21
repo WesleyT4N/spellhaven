@@ -128,7 +128,7 @@ export function mainButtonUse(world: World): UseHint | null {
   return useHint(world);
 }
 /** What the big button says for each thing it can use. */
-export const USE_NAME: Record<UseHint, string> = { talk: 'Talk', gather: 'Pick', board: 'Read', bed: 'Sleep', store: 'Shop', bench: 'Brew', orders: 'Order', lift: 'Take', sow: 'Sow', harvest: 'Pick', arrange: 'Lift', setdown: 'Set', stone: 'Read', traveller: 'Talk', bathe: 'Bathe' };
+export const USE_NAME: Record<UseHint, string> = { talk: 'Talk', gather: 'Pick', board: 'Read', bed: 'Sleep', store: 'Shop', bench: 'Brew', orders: 'Order', lift: 'Take', sow: 'Sow', harvest: 'Pick', arrange: 'Lift', setdown: 'Set', stone: 'Read', traveller: 'Talk', stones: 'Build', bathe: 'Bathe' };
 /**
  * Whether a finger on the big button opens the flick fan: the staff is in hand, runes are pressed (cast already
  * or not: a flick casts them again in another shape) and the button is the cast button, not the use button.

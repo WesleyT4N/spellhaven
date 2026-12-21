@@ -77,7 +77,10 @@ import { label } from './ui';
 import { TimberView } from './timberView';
 import { GrowthView, growthMarks, newcomerLine, travellersHere } from './growthView';
 import { TravellersOverlay } from './overlays/travellers';
-import { TRAVELLER_USE } from '../game/areas/grown';
+import { HomesOverlay } from './overlays/homes';
+import { STONES_USE, TRAVELLER_USE } from '../game/areas/grown';
+import { travellersAsk } from '../game/growth';
+import { nightOn } from '../game/defense/state';
 import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
@@ -298,7 +301,7 @@ export class PlayScene implements Scene {
     this.barriers.onEvents(events);
     this.feel.onEvents(events, this.fx, this.particles, this.world.mage.id);
     this.timber.onEvents(events, this.particles); // wood cutting: a tree shakes at a cut, and falls
-    this.growth.onEvents(events, this.particles); // the growing town: walls rising, weeds going, buildings waking
+    this.growth.onEvents(events, this.world, this.particles); // the growing town: walls rising, weeds going, buildings waking
     remainsFromEvents(this.remains, events);
     this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
@@ -389,10 +392,13 @@ export class PlayScene implements Scene {
         if (ordersOpen(this.world)) this.menus.open('orders');
         else this.toasts.push({ text: smithGone(this.world) ? 'Nobody takes orders now.' : 'Isolde takes orders by day.', t: 0 });
       } else if (e.use === TRAVELLER_USE) {
-        // the growing town: the travellers' choice while they wait, and a word from the one who stayed after it
+        // the growing town: which of the travellers builds first, and a word from either once that is settled
         const who = e.target.kind === 'prop' ? e.target.id : '';
-        if (this.world.town.plot.look === 'waiting') this.overlays.push(new TravellersOverlay(who, this.ask));
+        if (travellersAsk(this.world)) this.overlays.push(new TravellersOverlay(who, this.ask));
         else say(this.remarks, who, newcomerLine(this.world, who));
+      } else if (e.use === STONES_USE) {
+        // ... and whose home the load of stone goes to
+        if (!nightOn(this.world)) this.overlays.push(new HomesOverlay(this.world, this.ask));
       } else if (e.use === 'bench' && !events.some(x => x.type === 'brew-collected')) {
         this.menus.open('bench');
       }

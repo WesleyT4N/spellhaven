@@ -1,14 +1,15 @@
 // The growing town as tables: the homes that start as huts and become stone houses, the two travellers and what each
 // would build, what each finished building does when a spell lands on it, and what grows wild on the tower's hill.
-// Decided (Wes, 2026-12-21): a stone house is raised with spells. Everything else here is a placeholder of Claude's:
+// Decided (Wes, 2026-12-21): a stone house is raised with spells, the mage picks whose home is next from a list, and
+// both travellers stay, one after the other. Everything else here is a placeholder of Claude's:
 // who the travellers are, every number, and which spell wakes what. The rules are ../growth.ts.
 import type { Tag } from '../effects';
 
 /** The four elements a building can be asked for. */
 export type Element = Extract<Tag, 'fire' | 'water' | 'earth' | 'wind'>;
 
-/** How much a villager must have been helped before their stones are laid: finished requests, for the people of that home together. */
-export const HELP_NEEDED = 2;
+/** Finished requests, whoever asked, that bring a load of stone: enough for one home. */
+export const JOBS_PER_LOAD = 2;
 /** Earth spells that raise a building's walls; one wind spell then sets its roof. */
 export const COURSES = 3;
 /** Stone homes before the travellers come. */
@@ -17,8 +18,8 @@ export const HOMES_FOR_TRAVELLERS = 2;
 export interface HomeRow {
   /** The prop it is in areas/town.ts, which keeps its id and its door whatever it looks like. */
   id: string;
-  /** Whose requests count toward it: its owner first. */
-  people: string[];
+  /** Whose it is. */
+  owner: string;
   /** What the finished building does, and the spells that wake it. */
   boon: BoonRow;
 }
@@ -26,10 +27,10 @@ export interface BoonRow { id: BoonId; wakes: readonly Element[] }
 export type BoonId = 'feast' | 'temper' | 'channels' | 'wardstone' | 'bath' | 'way';
 
 export const HOMES: readonly HomeRow[] = [
-  { id: 'inn', people: ['maren', 'wick'], boon: { id: 'feast', wakes: ['fire'] } },
-  { id: 'smithy', people: ['isolde'], boon: { id: 'temper', wakes: ['fire', 'water', 'earth', 'wind'] } },
-  { id: 'farmhouse', people: ['tobin'], boon: { id: 'channels', wakes: ['water'] } },
-  { id: 'cottage', people: ['fen'], boon: { id: 'wardstone', wakes: ['earth'] } },
+  { id: 'inn', owner: 'maren', boon: { id: 'feast', wakes: ['fire'] } },
+  { id: 'smithy', owner: 'isolde', boon: { id: 'temper', wakes: ['fire', 'water', 'earth', 'wind'] } },
+  { id: 'farmhouse', owner: 'tobin', boon: { id: 'channels', wakes: ['water'] } },
+  { id: 'cottage', owner: 'fen', boon: { id: 'wardstone', wakes: ['earth'] } },
 ];
 
 /** What each building's magic gives, until the next morning. */
@@ -47,7 +48,7 @@ export const BOON = {
 export interface NewcomerRow {
   id: string;
   name: string;
-  /** What they build on the empty plot: its prop's id and sprite. */
+  /** What they build: its prop's id and sprite. Where it stands is ../areas/grown.ts, SITES. */
   building: string;
   boon: BoonRow;
 }
