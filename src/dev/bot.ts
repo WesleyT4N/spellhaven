@@ -5,7 +5,7 @@
 // to play (`npm run week`), which is how the week's numbers are checked. Pure: it runs in Node.
 import { dropsIn, PULL, SETTLE } from '../game/drops';
 import { alive, dirToward, vecOf, type Actor, type Dir } from '../game/actors';
-import { actorAt, canStand, feetMeet, shotPropAt, spaceBetween, type Area, type Prop } from '../game/area';
+import { actorAt, canStand, exitAt, feetMeet, shotPropAt, spaceBetween, type Area, type Prop } from '../game/area';
 import { AREAS, areaOf } from '../game/areas';
 import { countItem, heldItem } from '../game/bag';
 import { itemRow, STAFF } from '../game/data/items';
@@ -21,7 +21,7 @@ import { lockTarget } from '../game/mage';
 import { runeKnown, runeSlots } from '../game/runes';
 import { manaCost } from '../game/skills';
 import { stepWorld, type World } from '../game/world';
-import { stateIn } from '../game/here';
+import { builtArea, stateIn } from '../game/here';
 import { must } from '../must';
 
 const CELL = 8;
@@ -51,7 +51,7 @@ export class Bot {
   onEvents: (events: GameEvent[]) => void = () => undefined;
   /** While set, primitives stop (by throwing DayOver) once the calendar leaves this day. */
   private day = 0;
-  private grids = new Map<string, Uint8Array>();
+  private grids = new WeakMap<Area, Uint8Array>();
 
   /**
    * `hands` makes this player a little different from the next one: now and then in a fight they pause for a blink,
@@ -110,12 +110,15 @@ export class Bot {
 
   /** Where the mage's feet can stand in an area, props only, one byte for each 8 pixel cell. */
   private grid(area: Area): Uint8Array {
-    let g = this.grids.get(area.id);
+    let g = this.grids.get(area);
     if (!g) {
       const cols = area.cols * 4 + 1, rows = area.rows * 4 + 1;
       g = new Uint8Array(cols * rows);
-      for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) g[cy * cols + cx] = canStand(area, cx * CELL, cy * CELL, this.mage.feet) ? 1 : 0;
-      this.grids.set(area.id, g);
+      for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+        // (a strip that leads to another area is no way through this one)
+        g[cy * cols + cx] = canStand(area, cx * CELL, cy * CELL, this.mage.feet) && !exitAt(area, cx * CELL, cy * CELL) ? 1 : 0;
+      }
+      this.grids.set(area, g);
     }
     return g;
   }
@@ -125,7 +128,7 @@ export class Bot {
    * `around` are actors to walk round (everyone standing in the area by default).
    */
   path(goal: (p: Point) => boolean, around?: Actor[]): Point[] | null {
-    const area = areaOf(this.mage.area), base = this.grid(area), m = this.mage;
+    const area = builtArea(this.world, this.mage.area), base = this.grid(area), m = this.mage;
     const cols = area.cols * 4 + 1, rows = area.rows * 4 + 1;
     const others = around ?? stateIn(this.world, m.area).actors.filter(a => alive(a));
     const wider = { halfW: m.feet.halfW + 1, halfD: m.feet.halfD + 1 };
@@ -288,7 +291,7 @@ export class Bot {
   /** Walk up to a prop and press interact on it. Returns that step's events, or null if it could not be reached. */
   use(area: string, propId: string): GameEvent[] | null {
     if (!this.travel(area)) return null;
-    const p = areaOf(area).props.find(q => q.id === propId);
+    const p = builtArea(this.world, area).props.find(q => q.id === propId);
     if (!p) return null;
     const aim = { x: p.x, y: p.solid ? p.y - (p.solid.up - p.solid.down) / 2 : p.y };
     for (let n = 0; n < 4; n++) {
@@ -394,7 +397,7 @@ export class Bot {
    */
   shootProp(area: string, propId: string, runes: string[]): boolean {
     if (!this.travel(area)) return false;
-    const a = areaOf(area), p = a.props.find(q => q.id === propId), row = spellFor(runes);
+    const a = builtArea(this.world, area), p = a.props.find(q => q.id === propId), row = spellFor(runes);
     if (!p || !row || row.shape.kind !== 'bolt') return false;
     const s = p.solid ?? { halfW: 6, up: 6, down: 0 }, mid = { x: p.x, y: p.y - (s.up - s.down) / 2 };
     const clear = (from: Point): boolean => {
@@ -531,7 +534,7 @@ export class Bot {
 
   /** The way to walk that gets him furthest from a foe without walking into a wall or a corner. */
   private awayFrom(foe: Point): { x?: number; y?: number } {
-    const m = this.mage, area = areaOf(m.area);
+    const m = this.mage, area = builtArea(this.world, m.area);
     let best: { x: number; y: number } | null = null, bestD = -Infinity;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       if (!dx && !dy) continue;
@@ -549,7 +552,7 @@ export class Bot {
    * straight line between them? (His shots fly over his own barriers and the inn's door, so those do not count.)
    */
   sees(from: Point, target: Actor, roomy = false): boolean {
-    const area = areaOf(this.mage.area), d = dist(from, target);
+    const area = builtArea(this.world, this.mage.area), d = dist(from, target);
     const inTheWay = stateIn(this.world, this.mage.area).actors.filter(a => a.id !== target.id && a.kind !== 'monster' && !(a.kind === 'obstacle' && a.team === this.mage.team) && alive(a));
     // `roomy` (asked when choosing where to stand) wants a little clear to each side of the line too, short of the
     // target, which may stand hard against a wall: both of them move while the spell is being cast, and a post is thin

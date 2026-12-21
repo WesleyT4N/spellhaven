@@ -1,14 +1,13 @@
 // The defense night's state and the questions the rest of the game asks about it: its numbers (DEFENSE), what is
 // saved (DefenseState), and readers such as nightAhead and innHealth. Nothing here changes the World.
 import { isPillar, type Actor, type Feet } from '../actors';
-import { areaOf } from '../areas';
 import { DOORS } from '../areas/town';
 import { STEP_HZ } from '../clock';
 import type { WardRow } from '../data/wards';
 import type { Reward } from '../progress';
 import { isDefenseDay, nightNumber } from '../calendar';
 import type { World } from '../world';
-import { stateIn } from '../here';
+import { builtArea, stateIn } from '../here';
 
 /** The night happens in the town, whatever else the game grows. */
 export const TOWN = 'town';
@@ -152,7 +151,8 @@ export function innHealth(world: World): { hp: number; max: number } | null {
 export const isDefenseActor = (a: Actor): boolean => a.kind === 'obstacle' && a.team === 'town' && !isPillar(a);
 export const isNightMonster = (a: Actor): boolean => a.kind === 'monster' && a.id.startsWith('night:');
 
-export const town = () => areaOf(TOWN);
+/** The town as its buildings stand (areas/grown.ts). */
+export const town = (world: World) => builtArea(world, TOWN);
 export const townActors = (world: World): Actor[] => stateIn(world, TOWN).actors;
 /** How far a point is from the ground an actor's feet cover (0 inside it). */
 export const feetDist = (p: { x: number; y: number }, a: Actor): number =>

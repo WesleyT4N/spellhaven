@@ -11,6 +11,7 @@ import type { Layout, Spot } from './furniture';
 import { tideArea } from './areas/sea';
 import { MINE, mineHere } from './areas/mine';
 import { MOUNTAIN, mountainWithLift } from './areas/mountain';
+import { hillHere, townHere } from './areas/grown';
 import type { AreaState, World } from './world';
 import { must } from '../must';
 
@@ -24,14 +25,17 @@ const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null &&
 
 const laid = new WeakMap<Layout, Area>();
 
+/** An area as its buildings and its wild ground stand in this World (areas/grown.ts): the fixed area, but for a growing town and the tower's hill. */
+export const builtArea = (world: World, id: string): Area => id === 'town' ? townHere(world) : id === 'hill' ? hillHere(world) : areaOf(id);
+
 /**
  * An area as it is in this World: the fixed area, with the furniture where the player has put it, the sand the
- * tide covers now turned to water (tide.ts), the mine's floor the mage is on as it stands (areas/mine.ts), and the
- * mountain's lift open once he has reached a lift stop. Kept per layout, which is why a move replaces `world.tower.layout`
+ * tide covers now turned to water (tide.ts), the mine's floor the mage is on as it stands (areas/mine.ts), the
+ * mountain's lift open once he has reached a lift stop, and the town and the hill as far as they have grown (areas/grown.ts). Kept per layout, which is why a move replaces `world.tower.layout`
  * rather than writing into it.
  */
 export function areaIn(world: World, id: string): Area {
-  const base = areaOf(id), layout = world.tower.layout;
+  const base = builtArea(world, id), layout = world.tower.layout;
   if (base.sea) return tideArea(world, base);
   if (id === MINE) return mineHere(world);
   if (id === MOUNTAIN) return world.mine.lift > 0 ? mountainWithLift : base;

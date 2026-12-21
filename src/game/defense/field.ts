@@ -2,7 +2,7 @@
 // the inn's door, counting a raised barrier or a wall spell's pillar as a long detour), and marchOn, which monsters.ts asks where to go.
 // Fields are worked out from the World and never saved.
 import { alive, isPillar, type Actor } from '../actors';
-import { areaH, areaW, canStand } from '../area';
+import { areaH, areaW, canStand, type Area } from '../area';
 import { DOORS } from '../areas/town';
 import type { MonsterRow } from '../data/monsters';
 import type { World } from '../world';
@@ -20,7 +20,9 @@ interface Field {
 }
 /** Fields by the barriers standing. They are worked out from the World and never saved. */
 const fields = new Map<string, Field>();
-let ground: Uint8Array | null = null;
+/** Which cells of each state of the town (areas/grown.ts) nobody can stand on, and a number for it in a field's key. */
+const grounds = new WeakMap<Area, { id: number; blocked: Uint8Array }>();
+let towns = 0;
 
 /**
  * What stands in the march's way: the raised barriers, and the pillars of a wall spell the mage has raised in the
@@ -32,25 +34,32 @@ export const raisedBarriers = (world: World): Actor[] =>
 /** `over`: the field for a flier, which takes the road as if no barrier stood on it. */
 function fieldFor(world: World, over = false): Field {
   const walls = over ? [] : raisedBarriers(world);
-  const key = walls.map(a => `${a.x},${a.y},${a.feet.halfW}`).sort().join(' ');
+  const key = `${groundOf(town(world)).id} ` + walls.map(a => `${a.x},${a.y},${a.feet.halfW}`).sort().join(' ');
   let f = fields.get(key);
   if (!f) {
     if (fields.size > 32) fields.clear();
-    f = buildField(walls);
+    f = buildField(town(world), walls);
     fields.set(key, f);
   }
   return f;
 }
 
-function buildField(walls: readonly Actor[]): Field {
-  const area = town(), cols = Math.ceil(areaW(area) / CELL), rows = Math.ceil(areaH(area) / CELL);
-  if (!ground) {
-    ground = new Uint8Array(cols * rows);
+function groundOf(area: Area): { id: number; blocked: Uint8Array } {
+  let g = grounds.get(area);
+  if (!g) {
+    const cols = Math.ceil(areaW(area) / CELL), rows = Math.ceil(areaH(area) / CELL), blocked = new Uint8Array(cols * rows);
     for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-      if (!canStand(area, (cx + 0.5) * CELL, (cy + 0.5) * CELL, MONSTER_FEET)) ground[cy * cols + cx] = 1;
+      if (!canStand(area, (cx + 0.5) * CELL, (cy + 0.5) * CELL, MONSTER_FEET)) blocked[cy * cols + cx] = 1;
     }
+    g = { id: towns++, blocked };
+    grounds.set(area, g);
   }
-  const kind = ground.slice();
+  return g;
+}
+
+function buildField(area: Area, walls: readonly Actor[]): Field {
+  const cols = Math.ceil(areaW(area) / CELL), rows = Math.ceil(areaH(area) / CELL);
+  const kind = groundOf(area).blocked.slice();
   for (const w of walls) for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
     const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, i = cy * cols + cx;
     if (!kind[i] && Math.abs(x - w.x) < w.feet.halfW + MONSTER_FEET.halfW && Math.abs(y - w.y) < w.feet.halfD + MONSTER_FEET.halfD) kind[i] = 2;

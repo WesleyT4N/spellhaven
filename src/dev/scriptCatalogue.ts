@@ -6,6 +6,7 @@ import { INTRO, DAYS, LINES, CARDS, NAME_MAX, NAME_MIN } from '../game/data/stor
 import { ALL_REQUESTS } from '../game/data/requests';
 import { SPELLS } from '../game/data/spells';
 import { VILLAGERS, villagerRow } from '../game/data/villagers';
+import { HOMES, NEWCOMERS, WAYS } from '../game/data/growth';
 import { keysOf } from '../guards';
 
 export interface ScriptEntry {
@@ -143,6 +144,24 @@ export function scriptCatalogue(): ScriptEntry[] {
   add({ ...garden, id: 'garden.dry', label: 'A crop that has not been watered today', note: `${gardenNote} It should point at a water spell.` });
   add({ ...garden, id: 'garden.growing', label: 'A watered crop that is not ripe yet', note: gardenNote });
   add({ ...garden, id: 'garden.full', label: 'No room for another plot', note: 'Pops up at the top of the screen when an earth spell would make a plot and the garden already has as many as it can hold.' });
+  const growing = { section: 'Town', group: 'The growing town' }, top = 'Pops up at the top of the screen';
+  for (const id of [...HOMES.map(h => h.id), ...NEWCOMERS.map(n => n.building)]) {
+    add({ ...growing, id: `growth.laid.${id}`, label: `Stones laid: ${id}`, note: `${top} while the mage is out of town: the stones for this building have been laid, and wait for his spells.`, max: 60 });
+  }
+  add({ ...growing, id: 'growth.travellers', label: 'The travellers arrive', note: `${top} once two homes are stone.`, max: 60 });
+  for (const b of [...HOMES.map(h => h.boon), ...NEWCOMERS.map(n => n.boon)]) {
+    if (b.id !== 'way') add({ ...growing, id: `growth.woke.${b.id}`, label: `A building wakes: ${b.id}`, note: `${top} when a spell wakes this building's magic for the day: what it does.`, max: 60 });
+  }
+  for (const el of keysOf(WAYS)) add({ ...growing, id: `growth.way.${el}`, label: `The way gate, lit with ${el}`, note: `${top}: where the gate leads now.`, max: 60 });
+  add({ ...growing, id: 'growth.bathed', label: 'Out of the bath', note: `${top} after a dip in the hot pool: what it did.`, max: 60 });
+  add({ ...growing, id: 'growth.hill', label: 'The hill is clear', note: `${top} when the last overgrown patch by the tower is cleared.`, max: 60 });
+  add({ ...growing, id: 'growth.choose.title', label: 'The choice between the travellers', note: 'The heading over the two of them.', max: 24 });
+  add({ ...growing, id: 'growth.choose.stay', label: 'Its button', note: 'On the traveller picked: asks them to stay. The other one leaves for good.', max: 14 });
+  for (const n of NEWCOMERS) {
+    add({ ...growing, id: `growth.${n.id}.offer`, label: `${n.name} says what they would build`, who: n.name, note: 'On their card in the choice between the travellers.', max: 84 });
+    add({ ...growing, id: `growth.${n.id}.site`, label: `${n.name}, while it is being built`, who: n.name, note: 'Over their head when the mage talks to them.', max: REMARK });
+    add({ ...growing, id: `growth.${n.id}.home`, label: `${n.name}, once it stands`, who: n.name, note: 'Over their head when the mage talks to them. It should hint at the spells it answers to.', max: REMARK });
+  }
   return out;
 }
 

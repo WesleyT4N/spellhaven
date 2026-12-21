@@ -25,6 +25,8 @@ import { noteDeed, openRequest, setPropStage } from '../game/requests';
 import { spawnMonster } from '../game/monsters';
 import { giveHint } from '../game/runes';
 import { stepWorld, type World } from '../game/world';
+import { HOMES, NEWCOMERS, WILDS } from '../game/data/growth';
+import { beginTown } from '../game/growth';
 
 export type Op =
   | { kind: 'steps'; n: number; intent: Intent }
@@ -192,6 +194,25 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   stage: { takes: '<area> <prop> <n>', does: 'put a prop in stage n, the look a request would leave it in (an edit; 0 is its own sprite)', run: ({ a, b, c, line }, out) => {
     const area = a ?? '', prop = b ?? '', n = num(c, line);
     out.edit(w => { setPropStage(w, area, prop, n); });
+  } },
+  grow: { takes: '', does: "start the growing town over: four huts, the tower's hill gone wild (an edit)", run: (_, out) => { out.edit(beginTown); } },
+  helped: { takes: '<villager> <n>', does: 'the mage has finished n requests for a villager, for the growing town (an edit: their stones are laid on the next step he is out of town)', run: ({ a, b, line }, out) => {
+    const id = a ?? '', n = num(b, line);
+    out.edit(w => { w.town.helps[id] = n; });
+  } },
+  build: { takes: '<building> <hut|0-3|stone>', does: 'put a home of the growing town at a stage: a hut, its stones laid with so many courses up, or finished; `bathhouse` and `waygate` stand on the plot (an edit)', run: ({ a, b, line }, out) => {
+    const id = a ?? '', own = NEWCOMERS.find(n => n.building === id);
+    if (!own && !HOMES.some(h => h.id === id)) throw new Error(`"${line}": "${id}" is not a building of the growing town`);
+    const raised = b === 'hut' || b === 'stone' ? 0 : num(b, line);
+    out.edit(w => {
+      if (own) w.town.plot = { look: b === 'stone' ? 'stone' : 'laid', raised, who: own.id };
+      else w.town.homes[id] = { look: b === 'hut' ? 'hut' : b === 'stone' ? 'stone' : 'laid', raised };
+    });
+  } },
+  welcome: { takes: '<sela|orrin>', does: 'ask a traveller to stay, as the choice between them does', run: ({ a }, out) => { out.press({ act: { kind: 'welcome', who: a ?? '' } }); } },
+  unwild: { takes: '[patch]', does: "clear a wild patch of the tower's hill, or all of them (an edit)", run: ({ a, line }, out) => {
+    if (a !== undefined && !WILDS.some(p => p.id === a)) throw new Error(`"${line}": "${a}" is not a wild patch (${WILDS.map(p => p.id).join(', ')})`);
+    out.edit(w => { w.town.cleared = WILDS.map(p => p.id).filter(id => a === undefined || id === a || w.town.cleared.includes(id)); });
   } },
   deed: { takes: '<name>', does: 'report a deed a request waits for, as another system would (an edit)', run: ({ a }, out) => { const id = a ?? ''; out.edit(w => { noteDeed(w, id); }); } },
 };

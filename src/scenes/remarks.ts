@@ -21,14 +21,16 @@ export const REMARK_STEPS = 180, REMARK_TYPE = 2, REMARK_FADE = 20;
 /** How far over a villager's feet it sits, the widest a line of it may be and its letter size, in screen pixels. */
 const OVER_HEAD = 50, WIDTH = 170, SIZE = 14, LINE = 15;
 
-/** Start the remarks a step's events call for; a villager's new remark replaces the one they were saying. */
+/** Somebody says a line over their head, in place of the one they were saying. */
+export function say(list: Remark[], who: string, line: string): void {
+  const at = list.findIndex(r => r.villager === who);
+  if (at >= 0) list.splice(at, 1);
+  list.push({ villager: who, line, t: 0, voice: new Babbler(voiceFor(who)) });
+}
+
+/** Start the remarks a step's events call for. */
 export function remarksFromEvents(list: Remark[], events: readonly GameEvent[]): void {
-  for (const e of events) {
-    if (e.type !== 'villager-remark') continue;
-    const at = list.findIndex(r => r.villager === e.villager);
-    if (at >= 0) list.splice(at, 1);
-    list.push({ villager: e.villager, line: e.line, t: 0, voice: new Babbler(voiceFor(e.villager)) });
-  }
+  for (const e of events) if (e.type === 'villager-remark') say(list, e.villager, e.line);
 }
 
 /** Letters of a remark shown `t` steps in. */
@@ -48,7 +50,7 @@ export function stepRemarks(list: Remark[]): void {
  * cream on a dark tab like the flick fan's names. `at` puts a map point on the screen; a villager not on the map
  * (another area) shows none. `cam` is the top-left of the screen in map pixels, for when the HD stage is not drawing.
  */
-export function drawRemarks(c: Ctx, list: readonly Remark[], actors: readonly Actor[], cam: { x: number; y: number }, at?: (x: number, y: number) => { x: number; y: number }): void {
+export function drawRemarks(c: Ctx, list: readonly Remark[], actors: ReadonlyArray<Pick<Actor, 'id' | 'x' | 'y'>>, cam: { x: number; y: number }, at?: (x: number, y: number) => { x: number; y: number }): void {
   c.font = uiFont(SIZE);
   for (const r of list) {
     const a = actors.find(x => x.id === r.villager);

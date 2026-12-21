@@ -12,10 +12,11 @@ import { BED_USE } from './time';
 import type { World } from './world';
 import { reachTarget } from './reach';
 import { STONE_USE, stoneReady } from './lessons';
+import { BATHE_USE, TRAVELLER_USE } from './areas/grown';
 
-export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'orders' | 'lift' | 'sow' | 'harvest' | 'arrange' | 'setdown' | 'stone';
+export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'orders' | 'lift' | 'sow' | 'harvest' | 'arrange' | 'setdown' | 'stone' | 'traveller' | 'bathe';
 /** The props that do something when used. A prop marked usable that nothing answers yet (the well) gives no hint. */
-const ANSWERED: readonly UseHint[] = [BED_USE, 'board', 'store', 'bench', 'orders', 'arrange'];
+const ANSWERED: readonly UseHint[] = [BED_USE, 'board', 'store', 'bench', 'orders', 'arrange', TRAVELLER_USE, BATHE_USE];
 const answered = (use: string): use is UseHint => ANSWERED.some(u => u === use);
 
 export function useHint(world: World): UseHint | null {

@@ -13,6 +13,7 @@ import { beginCast } from './runes';
 import { castTime, skillTimes } from './skills';
 import { speedShare } from './states';
 import { regenSteps } from './upgrades';
+import { bathedRegen } from './growth';
 import type { World } from './world';
 import { actorsHere, areaHere, stateHere } from './here';
 import { must } from '../must';
@@ -234,7 +235,7 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (m.dodgeCd > 0) m.dodgeCd--;
   // a mage with no HP left does nothing and goes nowhere
   if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; m.using = null; m.lock = null; return; }
-  regenMana(m, regenSteps(world, MANA_REGEN_STEPS));
+  regenMana(m, bathedRegen(world, regenSteps(world, MANA_REGEN_STEPS)));
   stepLock(world, intent, events);
   // locked on, he faces his target whatever else he does, except through a dodge, which keeps its own direction
   if (m.state !== 'dodge' || m.t >= DODGE_STEPS) faceLock(world);

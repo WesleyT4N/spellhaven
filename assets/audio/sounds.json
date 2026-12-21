@@ -133,5 +133,13 @@
   "boss-fall": { "file": "audio/sfx/boss-fall.mp3", "volume": 0.85 },
   "hit-weak": { "file": "audio/sfx/hit-weak.mp3", "volume": 0.75 },
   "hit-resist": { "file": "audio/sfx/hit-resist.mp3", "volume": 0.6 },
-  "call-rise": { "file": "audio/sfx/call-rise.mp3", "volume": 0.5 }
+  "call-rise": { "file": "audio/sfx/call-rise.mp3", "volume": 0.5 },
+  "stone-rise": { "file": "audio/sfx/wall-rise.mp3", "volume": 0.8, "rate": 0.72 },
+  "roof-lift": { "file": "audio/sfx/react-fan.mp3", "volume": 0.7, "rate": 0.7 },
+  "roof-land": { "file": "audio/sfx/upgrade-built.mp3", "volume": 0.7, "rate": 0.9 },
+  "weeds-go": { "file": "audio/sfx/gather.mp3", "volume": 0.8, "rate": 0.75 },
+  "spring-wake": { "file": "audio/sfx/wave-wash.mp3", "volume": 0.8, "rate": 1.25 },
+  "building-wake": { "file": "audio/sfx/skill-learn.mp3", "volume": 0.4, "rate": 0.8 },
+  "way-open": { "file": "audio/sfx/ward-pulse.mp3", "volume": 0.7, "rate": 0.6 },
+  "bath": { "file": "audio/sfx/state-soak.mp3", "volume": 0.8, "rate": 0.8 }
 }

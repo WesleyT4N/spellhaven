@@ -69,7 +69,9 @@ export type Act =
   | { kind: 'move'; prop: string; x: number; y: number; face?: string }
   | { kind: 'tidy' }
   // the story (stream K): the name chosen for the town on the naming screen
-  | { kind: 'name'; name: string };
+  | { kind: 'name'; name: string }
+  // the growing town (growth.ts): ask one of the travellers on the square to stay
+  | { kind: 'welcome'; who: string };
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */
 export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, lock: false, rune: null, interact: false, quick: null, saved: false });

@@ -18,6 +18,7 @@ import { BENCH_USE } from '../game/alchemy';
 import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
+import type { Element } from '../game/data/growth';
 import { liveSteps } from '../game/hitFeel';
 import type { Reaction } from '../game/states';
 import type { World } from '../game/world';
@@ -49,6 +50,8 @@ const STRIKE_SOUND: Record<string, SoundName> = {
 };
 /** What each of a boss's moves sounds like as it strikes, by the move's name in its row. */
 const MOVE_SOUND: Record<string, SoundName> = { slam: 'briar-slam', call: 'briar-call', stomp: 'golem-stomp', hurl: 'golem-hurl' };
+/** How a wild patch of the hill goes, by the element that clears it. */
+const PATCH_SOUND: Record<Element, SoundName> = { fire: 'brambles-burn', earth: 'rock-break', wind: 'weeds-go', water: 'spring-wake' };
 /** What each reaction between a spell and a lasting state sounds like. Longer (the same element again) has none of its own. */
 const REACTION_SOUND: Record<Reaction, SoundName | null> = {
   wet: 'state-soak', caught: 'react-catch', muddied: 'react-mud', baked: 'react-bake', steam: 'react-steam',
@@ -180,6 +183,16 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'rock-broken': out.add('rock-break'); if (e.hole) out.add('hole-open'); break;
       case 'floor-cleared': out.add('hole-open'); break;
       case 'floor-entered': if (e.by === 'mouth') out.add('mine-ladder'); else if (e.by === 'lift') out.add('mine-lift'); break;
+      // the growing town: a course of stone rising, the wind lifting a roof (its landing is the play scene's), a wild
+      // patch going the way its element takes it, a building waking, the bath, and the choice of who stays
+      case 'course-raised': out.add('stone-rise'); break;
+      case 'building-raised': out.add('roof-lift'); break;
+      case 'patch-cleared': out.add(PATCH_SOUND[e.element]); break;
+      case 'building-woke': out.add(e.boon === 'way' ? 'way-open' : 'building-wake'); break;
+      case 'bathed': out.add('bath'); break;
+      case 'site-opened': out.add('note-pin'); break;
+      case 'travellers-came': out.add('discover'); break;
+      case 'newcomer-settled': out.add('heart'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');

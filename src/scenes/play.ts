@@ -40,7 +40,7 @@ import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
 import { drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
-import { drawRemarks, remarksFromEvents, stepRemarks, type Remark } from './remarks';
+import { drawRemarks, remarksFromEvents, say, stepRemarks, type Remark } from './remarks';
 import { drawDropsHd } from './dropView';
 import { drawFloatFloor, drawFloatHints, floatLift, ROOM_PROP } from './furnitureView';
 import { BagOverlay } from './overlays/bag';
@@ -75,6 +75,9 @@ import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
 import { label } from './ui';
 import { TimberView } from './timberView';
+import { GrowthView, growthMarks, newcomerLine, travellersHere } from './growthView';
+import { TravellersOverlay } from './overlays/travellers';
+import { TRAVELLER_USE } from '../game/areas/grown';
 import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
@@ -136,6 +139,8 @@ export class PlayScene implements Scene {
   feel = new HitFeelView();
   /** Trees being cut: which are shaking or falling (looks only). */
   timber = new TimberView();
+  /** Buildings going up: a course rising, a roof coming down (looks only). */
+  growth = new GrowthView();
   /** The barriers' domes: asleep, raised and going out. */
   barriers = new BarrierView();
   /** Monsters that have died, playing their death where they fell (looks only). */
@@ -239,6 +244,8 @@ export class PlayScene implements Scene {
       this.timber.step(this.world, this.particles);
       this.barriers.step(this.world, this.particles);
       for (const crash of this.timber.takeCrashes()) { this.feel.thud(crash.side, 0, 2); this.sound.play('tree-crash'); }
+      this.growth.step(this.world, this.particles);
+      if (this.growth.takeThuds() > 0) { this.feel.thud(0, 1, 2); this.sound.play('roof-land'); }
     }
     if (this.fade > 0) this.fade--;
     stepToasts(this.toasts);
@@ -291,6 +298,7 @@ export class PlayScene implements Scene {
     this.barriers.onEvents(events);
     this.feel.onEvents(events, this.fx, this.particles, this.world.mage.id);
     this.timber.onEvents(events, this.particles); // wood cutting: a tree shakes at a cut, and falls
+    this.growth.onEvents(events, this.particles); // the growing town: walls rising, weeds going, buildings waking
     remainsFromEvents(this.remains, events);
     this.sound.afterStep(this.world, events);
     notesFromEvents(this.notes, events);
@@ -380,6 +388,11 @@ export class PlayScene implements Scene {
       } else if (e.use === ORDERS_USE) {
         if (ordersOpen(this.world)) this.menus.open('orders');
         else this.toasts.push({ text: smithGone(this.world) ? 'Nobody takes orders now.' : 'Isolde takes orders by day.', t: 0 });
+      } else if (e.use === TRAVELLER_USE) {
+        // the growing town: the travellers' choice while they wait, and a word from the one who stayed after it
+        const who = e.target.kind === 'prop' ? e.target.id : '';
+        if (this.world.town.plot.look === 'waiting') this.overlays.push(new TravellersOverlay(who, this.ask));
+        else say(this.remarks, who, newcomerLine(this.world, who));
       } else if (e.use === 'bench' && !events.some(x => x.type === 'brew-collected')) {
         this.menus.open('bench');
       }
@@ -493,8 +506,8 @@ export class PlayScene implements Scene {
     stills.length = 0;
     for (const p of [...this.propsHere(), ...cropProps(world, world.mage.area)]) {
       if (inGround(this.propSprite(p))) continue; // painted with the ground, above
-      if (p.id === held || this.timber.pose(world, world.mage.area, p)) { moving.push(p); continue; }
-      v.still(p.id, this.propSprite(p), p.x, p.y);
+      if (p.id === held || this.growth.busy(p) || this.timber.pose(world, world.mage.area, p)) { moving.push(p); continue; }
+      v.still(p.id, this.propSprite(p), p.x, p.y, p.course);
       stills.push(p);
     }
     if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(this.propShape(p)); });
@@ -518,12 +531,13 @@ export class PlayScene implements Scene {
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }
     drawDropsHd(v, world);
+    this.growth.lights(v, world);
     if (cave) {
       const k = 1 + 0.04 * Math.sin(world.step * 0.21);
       v.light(world.mage.x, world.mage.y + 6, STAFF_GLOW_H, 190, 1.25 * k, 1.0 * k, 0.7 * k);
     }
     // the marks over heads and over the board stand up as cards just in front of what they mark, shining by themselves
-    for (const m of [...requestMarks(world), ...storyMarks(world)]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 });
+    for (const m of [...requestMarks(world), ...growthMarks(world), ...storyMarks(world)]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 });
     v.front(g => {
       drawFx(g, this.fx, 'front');
       if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);
@@ -542,6 +556,7 @@ export class PlayScene implements Scene {
   private propHd(p: Prop, night: number, up = 0): void {
     const world = this.world, pose = this.timber.pose(world, world.mage.area, p);
     if (pose) this.timberHd(p, pose);
+    else if (this.growth.busy(p) && this.growth.draw(this.hdView, p, this.propSprite(p))) return;
     else this.propLights(p, night, this.propShape(p, up));
   }
 
@@ -567,12 +582,12 @@ export class PlayScene implements Scene {
   private propShape(p: Prop, up = 0): number {
     const v = this.hdView, path = this.propSprite(p);
     if (!path) return 0;
-    const kind = shapeOf(path).shape, flatProp = kind === 'flat', model = modelFor(path, p.id);
+    const kind = shapeOf(path).shape, flatProp = kind === 'flat', model = modelFor(path, p.id, p.course);
     let id = 0;
     if (model) id = v.model(path, p.x, p.y, model, { lift: up });
     else {
       const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
-      const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
+      const sway = /tree|pine|bush|flowers|dune-grass|hay|weeds/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
       // a picture that hangs above its ground line (a piece on the tower's spire) is held up by the gap under it, or
       // the card would stand it on the ground
       const above = flatProp ? 0 : Math.max(0, p.foot.y - p.h);
@@ -644,7 +659,7 @@ export class PlayScene implements Scene {
       // the transition's circle covers the HUD, so its words show only inside the circle too
       const iris = this.irisNow();
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
-      drawNotesText(c, this.notes, this.camera(), at); drawRemarks(c, this.remarks, stateHere(this.world).actors, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
+      drawNotesText(c, this.notes, this.camera(), at); drawRemarks(c, this.remarks, [...stateHere(this.world).actors, ...travellersHere(this.world)], this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
       if (iris) c.restore();
     }
     if (this.showDebug) this.drawDebugText(c);

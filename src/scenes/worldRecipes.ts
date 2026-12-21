@@ -58,6 +58,24 @@ const domeAsleep: Emitter[] = [
   { at: 'hit', rate: 0.7, dur: HELD, kind: 'rune', shape: { ring: DOME_R - 4 }, hJ: [1, 3], up: [4, 7], size: [4.5, 2.5], sj: 0, life: [1.2, 1.6], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.2, fade: 'inout' },
 ];
 
+/** A building's magic waking (growth.ts): a ring of its element running out from the door and stars thrown up its front. */
+const wake = (ramp: Emitter['ramp']): Emitter[] => [
+  { at: 'hit', n: 1, kind: 'ring', ground: true, r: [8, 90], thick: [4, 1], life: [0.7, 0.7], ramp, rampFrom: 1, rampTo: 1, glow: 1.6 },
+  { at: 'hit', n: 26, kind: 'star', shape: { box: [60, 3, 4] }, hJ: [4, 50], up: [24, 50], drag: 0.8, size: [4, 1.2], life: [0.7, 1.2], ramp, glow: 2 },
+  { at: 'hit', n: 6, kind: 'rune', shape: { box: [50, 2, 4] }, hJ: [10, 30], up: [20, 34], drag: 0.6, size: [7, 3], sj: 0, life: [0.9, 1.3], ramp, rampTo: 1, glow: 1.8, fade: 'inout' },
+];
+/** A building awake: motes and now and then a rune of its element drifting up its front. */
+const awake = (ramp: Emitter['ramp']): Emitter[] => [
+  { at: 'hit', rate: 7, dur: HELD, kind: 'star', shape: { box: [70, 2, 2] }, hJ: [4, 40], up: [10, 20], size: [3, 1], life: [0.8, 1.4], ramp, glow: 1.7 },
+  { at: 'hit', rate: 1.1, dur: HELD, kind: 'rune', shape: { box: [56, 2, 2] }, hJ: [16, 44], up: [7, 12], size: [6, 3], sj: 0, life: [1.4, 1.9], ramp, rampTo: 1, glow: 1.6, fade: 'inout' },
+];
+/** The way gate lit: light swimming inside its ring (radius 33), and glints coming off it toward whoever stands before it. */
+const portal = (ramp: Emitter['ramp']): Emitter[] => [
+  { at: 'hit', rate: 46, dur: HELD, kind: 'puff', shape: { box: [21, 1, 2] }, off: [0, -2, 0], hJ: [-22, 22], spread: 3, up: [-4, 8], size: [13, 6], life: [0.7, 1.1], ramp, rampFrom: 1, rampTo: 1, a: 0.6, glow: 1.4, fade: 'inout' },
+  { at: 'hit', rate: 16, dur: HELD, kind: 'star', shape: { box: [22, 1, 2] }, hJ: [-24, 24], up: [6, 16], size: [3.4, 1], life: [0.6, 1], ramp, glow: 2 },
+  { at: 'hit', rate: 1.4, dur: HELD, kind: 'rune', shape: { box: [16, 1, 2] }, off: [0, 2, 0], hJ: [-18, 14], up: [6, 10], size: [8, 4], sj: 0, life: [1.2, 1.6], ramp, rampTo: 1, glow: 1.9, fade: 'inout' },
+];
+
 const BURST_ROWS = {
   /** A barrier's dome going out, by how worn it was (`domeWallFall`). */
   'dome-wall-fall-0': domeWallFall(0), 'dome-wall-fall-1': domeWallFall(1), 'dome-wall-fall-2': domeWallFall(2),
@@ -173,6 +191,26 @@ const BURST_ROWS = {
     { at: 'hit', n: 14, kind: 'puff', shape: { ring: [10, 18] }, ground: true, off: [0, 0, 2], radial: [-14, -6], up: [2, 6], drag: 1.2, size: [3, 7], life: [0.5, 0.8], ramp: 'sand', a: 0.8 },
     { at: 'hit', n: 8, kind: 'grain', shape: { disc: 10 }, off: [0, 0, 6], up: [10, 20], grav: 260, size: [1.5, 1.5], life: [0.3, 0.5], ramp: 'crust', floor: 'bounce' },
   ],
+  /** Cut stone grinding up out of the ground as a course of wall rises (growth.ts). */
+  'stone-rise': [
+    { at: 'hit', n: 10, kind: 'puff', shape: { box: [26, 4, 2] }, radial: [6, 16], up: [6, 16], drag: 1.6, size: [5, 10], life: [0.6, 1], ramp: 'sand', a: 0.85 },
+    { at: 'hit', n: 9, kind: 'rock', shape: { box: [26, 4, 4] }, off: [0, 2, 4], spread: 50, up: [30, 70], grav: 300, size: [3, 2], life: [0.6, 0.9], ramp: 'cloud', rampFrom: 1, floor: 'bounce', spin: [4, 10] },
+    { at: 'hit', n: 5, kind: 'star', shape: { box: [24, 3, 4] }, hJ: [4, 30], up: [16, 30], size: [3.5, 1], life: [0.5, 0.8], ramp: 'green', glow: 1.6 },
+  ],
+  /** The wind that carries a roof onto its walls. */
+  'roof-lift': [
+    { at: 'hit', n: 14, kind: 'puff', shape: { box: [30, 8, 6] }, spread: 30, up: [20, 46], drag: 1.2, size: [4, 8], life: [0.5, 0.8], ramp: 'wind', a: 0.8 },
+    { at: 'hit', n: 10, kind: 'leaf', shape: { box: [34, 8, 10] }, spread: 50, up: [10, 40], grav: 40, drag: 1.2, swirl: [2, 4], size: [3, 2], life: [0.8, 1.2], ramp: 'sand', spin: [5, 10] },
+  ],
+  /** The hill's spring breaking out of the ground: a spout of water and rings running out over the pond. */
+  'spring-burst': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [6, 74], thick: [4, 1], life: [0.9, 0.9], ramp: 'water', rampFrom: 1, rampTo: 1, glow: 0.8 },
+    { at: 'hit', t: 0.18, n: 1, kind: 'ring', ground: true, r: [4, 56], thick: [3, 1], life: [0.8, 0.8], ramp: 'water', rampFrom: 1, rampTo: 1, glow: 0.8 },
+    { at: 'hit', rate: 80, dur: 0.5, kind: 'drop', shape: { disc: 5 }, spread: 46, up: [70, 130], grav: 240, size: [4.5, 3], life: [1, 1.4], ramp: 'water', rampTo: 1, glow: 0.8, stretch: 1.4, floor: 'splash' },
+    { at: 'hit', n: 12, kind: 'puff', shape: { disc: 10 }, radial: [10, 26], up: [6, 18], drag: 1.4, size: [5, 10], life: [0.6, 1], ramp: 'steam', a: 0.7 },
+  ],
+  /** A building of the town waking, by the element that woke it. */
+  'wake-fire': wake('fire'), 'wake-water': wake('water'), 'wake-earth': wake('green'), 'wake-wind': wake('wind'),
   /** Leaves shaken out of a tree, or thrown up where its crown lands. */
   'leaf-burst': [
     { at: 'hit', n: 16, kind: 'leaf', shape: { sphere: 12 }, spread: 30, up: [5, 20], grav: 40, drag: 1.6, swirl: [1.5, 3], size: [3, 2.5], life: [0.9, 1.4], ramp: 'leaf', spin: [4, 9] },
@@ -345,6 +383,13 @@ const BURST_ROWS = {
 } as const satisfies Record<string, readonly Emitter[]>;
 
 const STEADY_ROWS = {
+  /** A building of the town while its magic is awake, and the way gate while it is lit, by element. */
+  'awake-fire': awake('fire'), 'awake-water': awake('water'), 'awake-earth': awake('green'), 'awake-wind': awake('wind'),
+  'way-fire': portal('fire'), 'way-water': portal('water'), 'way-earth': portal('green'), 'way-wind': portal('wind'),
+  /** Steam off the bathhouse's hot pool. */
+  'bath-steam': [
+    { at: 'hit', rate: 7, dur: HELD, kind: 'puff', shape: { box: [36, 14, 1] }, up: [9, 16], spread: 3, drag: 0.3, size: [4, 11], life: [1.1, 1.7], ramp: 'steam', a: 0.6 },
+  ],
   /** A raised barrier's dome, by how worn it is (`domeWall`), and one asleep in the ground. */
   'dome-wall-0': domeWall(0), 'dome-wall-1': domeWall(1), 'dome-wall-2': domeWall(2), 'dome-asleep': domeAsleep,
   /** The fire in the tower room's fireplace. */

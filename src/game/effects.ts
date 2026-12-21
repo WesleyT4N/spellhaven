@@ -8,6 +8,7 @@ import type { GameEvent } from './events';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor } from './here';
 import { skillTimes } from './skills';
+import { temperTimes, wardShare } from './growth';
 import { landElement, landPropElement, pushShare, stateOf, STEAM_DAMAGE, STEAM_REACH } from './states';
 
 /** What an effect is made of. The four runes plus heal and plain force. Add a tag here before using it. */
@@ -90,8 +91,9 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   const weak = isWeakTo(a, effect.tag), resisted = resists(a, effect.tag);
   const damage = baseDamage(effect, weak);
   if (damage && a.team !== source.team && a.invuln <= 0 && !shut) {
-    // the mage's own spells hit harder with the Power skill
-    const base = source.id === world.mage.id ? damage * skillTimes(world, 'damage') : damage;
+    // the mage's own spells hit harder with the Power skill, and those of the element the smithy tempered his staff in
+    // today harder still; Fen's ward stone takes its share of a blow at him
+    const base = source.id === world.mage.id ? damage * skillTimes(world, 'damage') * temperTimes(world, effect.tag) : a === world.mage ? Math.round(damage * wardShare(world)) : damage;
     // a Lantern Shade made Wet has its light out, and takes more from everything until it dries
     const doused = stateOf(world, a.id) === 'wet' ? douseTimes(a) : 1;
     const amount = hurt(a, base * (weak ? WEAK_DAMAGE : resisted ? RESIST_DAMAGE : 1) * doused);

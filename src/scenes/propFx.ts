@@ -22,6 +22,8 @@ const BY_SPRITE: Record<string, Array<{ name: SteadyName; at: (p: Prop) => Spot 
   'props/forge.png': [{ name: 'forge-embers', at: () => [1, 3, 15] }],
   'props/upgrade-pot.png': [{ name: 'pot-fire', at: p => onCard(p, 11.5, 37) }],
   'props/upgrade-chimney.png': [{ name: 'chimney-smoke', at: p => onCard(p, 12.5, 19) }],
+  // steam off the bathhouse's hot pool
+  'props/pool-hot.png': [{ name: 'bath-steam', at: () => [0, 2, 9] }],
   'props/washing-wet.png': [{ name: 'drips', at: p => onCard(p, 32, 28) }],
   'props/cabbages-burnt.png': [{ name: 'smoulder', at: () => [-2, -12, 4] }],
 };
