@@ -9,7 +9,7 @@
 //
 // The stage makes one of these the first time a scene puts a figure on it (`Diorama.figure`).
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, FrontSide, GLSL3, Group, LessEqualDepth, Mesh, NoBlending, RawShaderMaterial, Vector2, Vector3, Vector4,
+  Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, FrontSide, GLSL3, Group, LessEqualDepth, Mesh, NoBlending, RawShaderMaterial, Sphere, Vector2, Vector3, Vector4,
   type Camera, type IUniform, type Matrix4, type Scene, type ShaderMaterial, type WebGLRenderer,
 } from 'three';
 import { must } from '../must';
@@ -117,13 +117,27 @@ const FRAG_DEPTH = `precision highp float;
 flat in int vInk; out vec4 o; void main(){ o = vec4(1.0); }`;
 
 /** What each figure on the stage this frame needs told to the shaders. */
-interface Show { bones: Float32Array<ArrayBuffer>; at: Vector4; tint: Vector4; clear: Vector3; id: number; fade: number; glow: number; upright: boolean }
-interface Slot { show: Show; lit: Mesh; ink: Mesh; cast: Mesh }
+interface Show { bones: Float32Array<ArrayBuffer>; at: Vector4; tint: Vector4; clear: Vector3; id: number; fade: number; glow: number; upright: boolean; round: Sphere }
+interface Slot { show: Show; lit: Stood; ink: Stood; cast: Stood }
 /** What the stage lends: its light in GLSL, how it stands things up straight, its stretch, and a material lit by its scene. */
 export interface FigureStage {
   world: Scene; stretch: Matrix4; cos: number; sin: number; lit: string; straight: string;
   shared: Record<string, IUniform>;
   litMaterial: (vertexShader: string, fragmentShader: string, uniforms: Record<string, IUniform>, o: Record<string, unknown>) => ShaderMaterial;
+}
+
+/** One figure's mesh in one of its pictures. It is set down by its shader, so where it stands on the map is told here (`boundingSphere`), and Three.js leaves it out of a picture, the sun's and the lamp's too, that it does not reach. */
+class Stood extends Mesh { boundingSphere = new Sphere(); }
+/** How big round each figure is, about the middle of its box, in its own pixels. */
+const rounds = new WeakMap<Figure, Sphere>();
+function roundOf(f: Figure): Sphere {
+  let s = rounds.get(f);
+  if (!s) {
+    const box = new Box3().setFromArray(f.pos), c = box.getCenter(new Vector3());
+    // a pose may swing a limb out past where it stands
+    rounds.set(f, s = new Sphere(c, box.min.distanceTo(c) + (f.bones.length > 4 ? f.tall * 0.35 : 4)));
+  }
+  return s;
 }
 
 const kept = new WeakMap<Figure, BufferGeometry>();
@@ -190,6 +204,11 @@ export class Figures {
     if (t) show.tint.set(t[0], t[1], t[2], t[3]); else show.tint.set(0, 0, 0, 0);
     // how far toward the sun its shadow is looked up: past its own height
     show.clear.set(0, 0, f.tall * 0.6 * (o.scale ?? 1));
+    // its middle goes round with its root bone; what it leans and how the camera squeezes it only bring it closer in
+    const { center: c, radius } = roundOf(f), k = show.at.w, mx = (show.bones[0] ?? 1) * c.x + (show.bones[2] ?? 0) * c.z + (show.bones[3] ?? 0);
+    const mz = (show.bones[8] ?? 0) * c.x + (show.bones[10] ?? 1) * c.z + (show.bones[11] ?? 0), up = (show.bones[7] ?? 0) + c.y;
+    show.round.center.set(x + mx * k, y + mz * k * this.stage.sin, show.at.z + up * k * this.stage.cos);
+    show.round.radius = radius * k + (o.upright ? 0 : f.tall * 0.25);
     show.id = id; show.fade = o.fade ?? 0; show.glow = o.glow ?? 1; show.upright = !!o.upright;
     s.lit.geometry = s.ink.geometry = s.cast.geometry = g;
     // a figure that is thinning away gets no ink: every hole in it would be outlined
@@ -199,10 +218,10 @@ export class Figures {
   }
 
   private slot(): Slot {
-    const show: Show = { bones: new Float32Array(BONES * 12), at: new Vector4(), tint: new Vector4(), clear: new Vector3(), id: 0, fade: 0, glow: 1, upright: false };
-    const make = (material: ShaderMaterial): Mesh => {
-      const m = new Mesh(new BufferGeometry(), material);
-      m.frustumCulled = false; m.matrixAutoUpdate = false; m.matrix.copy(this.stage.stretch); m.matrixWorldNeedsUpdate = true;
+    const show: Show = { bones: new Float32Array(BONES * 12), at: new Vector4(), tint: new Vector4(), clear: new Vector3(), id: 0, fade: 0, glow: 1, upright: false, round: new Sphere() };
+    const make = (material: ShaderMaterial): Stood => {
+      const m = new Stood(new BufferGeometry(), material);
+      m.boundingSphere = show.round; m.matrixAutoUpdate = false; m.matrix.copy(this.stage.stretch); m.matrixWorldNeedsUpdate = true;
       // every figure shares one set of materials: what is its own is handed over just before it is drawn
       const tell = (): void => {
         const u = this.u;

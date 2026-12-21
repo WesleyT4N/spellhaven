@@ -15,8 +15,8 @@ import { DIRS } from '../src/game/actors';
 import { isRecord } from '../src/guards';
 import { YAW } from '../src/scenes/figurePose';
 
-/** How coarse the smooth skin is, how wide a cube is (a boss is seen whole, so its cubes are bigger), and how many more frames a clip gets than the sheet it stands in for: drawing one costs nothing. */
-const SKIN = 1.5, CUBE = 1.5, BOSS_CUBE = 2.5, MORE = 4 / 3;
+/** How coarse the smooth skin is, how far from true it may be with fewer faces (a character is seen closer than a house), how wide a cube is (a boss is seen whole, so its cubes are bigger), and how many more frames a clip gets than the sheet it stands in for: drawing one costs nothing. */
+const SKIN = 1.5, OFF = 0.14, OFF_WORLD = 0.3, CUBE = 1.5, BOSS_CUBE = 2.5, MORE = 4 / 3;
 const VILLAGERS = ['maren', 'tobin', 'isolde', 'wick', 'fen'];
 /** Monsters that stand bigger than they were sculpted, to match the bodies the rules give them. */
 const SIZE: Partial<Record<string, number>> = { 'bark-ram': 1.3, 'balm-toad': 1.25, 'drip-slime': 1.22, 'shell-crab': 1.08, 'rubble-mite': 1.18, 'dusk-moth': 1.08, 'bramble-imp': 1.08 };
@@ -94,7 +94,7 @@ let bytes = 0;
 for (const make of CAST) {
   const s = make();
   if (only.length && !only.includes(s.name)) continue;
-  const boss = s.tall > 60, k = SIZE[s.name] ?? 1, smooth = sized(s.smooth(SKIN), k), blocks = sized(s.cubes((boss ? BOSS_CUBE : CUBE) / k), k), fine = sized(s.smooth(), k);
+  const boss = s.tall > 60, k = SIZE[s.name] ?? 1, smooth = sized(s.smooth(SKIN, boss ? OFF * 1.5 : OFF), k), blocks = sized(s.cubes((boss ? BOSS_CUBE : CUBE) / k), k), fine = sized(s.smooth(), k);
   for (const [look, f] of [['smooth', smooth], ['blocks', blocks]] as const) { const b = writeFigure(f); bytes += b.length; save(`packs/${look}/figures/${s.name}.glb`, b); }
   if (s.name === 'mage') mage(fine); else if (VILLAGERS.includes(s.name)) villager(fine); else monster(fine);
   console.log(`${s.name}: ${smooth.index.length / 3} faces smooth, ${blocks.index.length / 3} in blocks, ${smooth.bones.length} bones`);
@@ -103,7 +103,7 @@ for (const make of CAST) {
 for (const make of [...VILLAGE, ...WILDS]) {
   const s = make();
   if (only.length && !only.includes('world') && !only.includes(s.name)) continue;
-  const f = s.smooth(SKIN), b = writeFigure(f); bytes += b.length;
+  const f = s.smooth(SKIN, OFF_WORLD), b = writeFigure(f); bytes += b.length;
   save(`packs/world/figures/${s.name}.glb`, b);
   console.log(`${s.name}: ${f.index.length / 3} faces, ${Math.round(b.length / 1024)} KB`);
 }
