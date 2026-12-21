@@ -19,7 +19,7 @@ flowchart TD
   things --> hdend
   lights --> hdend
   hdend --> l0["1. the lights (Three.js): the sky,<br/>the sun or moon aimed at the screen,<br/>the 16 nearest lamps that reach the view,<br/>the shadow lamp"]
-  hdend -. "another ground" .-> gw["groundwork, once for each ground:<br/>its relief picture (FRAG_RELIEF),<br/>and its grass planted (meadow.ts)"] -.-> l0
+  hdend -. "another ground" .-> gw["groundwork, once for each ground:<br/>its relief picture (FRAG_BANKS, FRAG_RELIEF),<br/>and its grass planted (meadow.ts)"] -.-> l0
   l0 --> p0["2. the shadow maps, drawn by Three.js at the first lit draw:<br/>every model face and card that throws a shadow,<br/>still then this frame's, from the sun<br/>and from the shadow lamp if one is lit"]
   p0 --> p1["the ground's shadow picture, half size, blurred<br/>the sun's shadow on the ground plane,<br/>contact patches, ovals"]
   p1 --> pm["the mirror, half size, when water is in view or it rains:<br/>models, cards and glows upside down under the ground"]
@@ -47,7 +47,7 @@ flowchart LR
   dio --> tex["Textures: the two atlases, the sheets,<br/>the ground; a changed rectangle sent<br/>with renderer.copyTextureToTexture"]
   dio --> rt["WebGLRenderTargets: the ground's shadow picture,<br/>scene, ink (colour + DepthTexture), the mirror,<br/>the ground's relief, the ink's lines,<br/>half and quarter for blur and bloom"]
   dio --> world["the lit scene (world): AmbientLight (sky),<br/>DirectionalLight (sun or moon, its shadow map),<br/>16 PointLights (the first with a cube shadow map),<br/>the casters on layer CASTS, the lit meshes"]
-  batch --> mats["ShaderMaterials with lights: ground, card, sunGround<br/>RawShaderMaterials: depth, lampDepth, id, front,<br/>shadow, glow, copy, blur, bright, final,<br/>relief, mirror, glowMirror, meadow, ink"]
+  batch --> mats["ShaderMaterials with lights: ground, card, sunGround<br/>RawShaderMaterials: depth, lampDepth, id, front,<br/>shadow, glow, copy, blur, bright, final,<br/>banks, relief, mirror, glowMirror, meadow, ink"]
   world --> mats
   tex --> mats
   rt --> mats
@@ -144,7 +144,8 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  pic["the area's ground picture"] -- "FRAG_RELIEF, once" --> relief["the relief picture:<br/>which way each pixel leans,<br/>what it is made of,<br/>how near the bank is"]
+  pic["the area's ground picture"] -- "FRAG_BANKS, once" --> banks["where the water is, and how far<br/>along its row the bank is"] --> relief
+  pic -- "FRAG_RELIEF, once" --> relief["the relief picture:<br/>which way each pixel leans,<br/>what it is made of,<br/>how near the bank is"]
   pic -- "plant (engine/meadow.ts), once" --> tufts["tufts on the graphics card,<br/>in rows down the map"]
   relief --> ground["the ground's shader"]
   mirror["the mirror: what stands on the stage,<br/>upside down, half size"] --> ground
@@ -153,7 +154,7 @@ flowchart LR
   tuftpng["assets/stage/tufts.png"] --> grass
 ```
 
-- **Relief.** The paving, the stones and the tufts in the ground's tiles are painted flat. When an area's ground comes on, `FRAG_RELIEF` reads its picture once and works out for each pixel which way it leans (light paint stands up, dark joints lie low) and what it is made of (earth, grass, stone or water, by its colour). The ground's shader lights the lean, so the low sun and the lamps rake over the cobbles.
+- **Relief.** The paving, the stones and the tufts in the ground's tiles are painted flat. When an area's ground comes on, `FRAG_RELIEF` reads its picture once and works out for each pixel which way it leans (light paint stands up, dark joints lie low) and what it is made of (earth, grass, stone or water, by its colour). How near the bank a pixel of water is takes two short passes: `FRAG_BANKS` looks along the pixel's row into a picture that is thrown away afterwards, and `FRAG_RELIEF` looks up and down that. The ground's shader lights the lean, so the low sun and the lamps rake over the cobbles.
 - **Grass.** `plant` puts a tuft at most in each 7 by 6 pixel patch of the map whose foot is painted as grass, thick in patches and along a lawn's edge, thin between, few on the forest's dark floor, and none in a room. No map says where grass is: a new lawn grows it by being painted green. The same ground always gives the same meadow. The tufts are cards from `assets/stage/tufts.png`, tinted with the ground's own colour under them, sent once and drawn in one call for the rows the view can see (`between`). Their shader blows them in gusts, parts them round characters' feet (up to `FEET`, 10, given each frame by `HdView`) and lays them down where something is drawn on the ground's sheets, such as a trap rune, a plot, or a ditch or ash ([The living ground](land.md)), so nothing has to be planted again when the ground is dug or burned. They are looks only: nothing hides in them, and the rules do not know of them. The beach's ground is drawn again as the tide moves, over sand alone, so its grass is kept (`replant` is asked for when the area changes).
 - **Water.** When water is in view, the models, cards and glows are drawn once more, upside down under the ground, into a half-size picture (`mirror`), and the water shows it broken up by ripples on the game's pixel grid, over the sky's colour for the hour. The bottom shows through near the bank, foam laps along it, and the sun breaks up on the crests.
 - **Air.** A light haze lies toward the far side of the view and low mist drifts over the ground, more of it in the hour or two after dawn and at night (the look's `mist`). The final pass grades the picture: cooler in the dark, warmer in the light (`grade`).
@@ -162,6 +163,10 @@ flowchart LR
 ## Ink
 
 Sprites (characters, monsters, card props) keep their own outline from [Ink outlines](ink-outlines.md) and get no more. Models are inked by the stage from their shape instead. Their faces wear the bare sprite with its drawn outer outline taken off (`HdView.bareCell`, `stripOutline` in `engine/ink.ts`), so it does not show as a dark band on a face. A second pass draws the ground and the model panels into the ink's own render target: a depth texture and an RGBA8 picture holding each pixel's face normal and which model it belongs to (shader `FRAG_ID`; the ground is model 0). Then `FRAG_INK` works out the lines once for each of the game's own pixels, into a picture the size of the view (`lines`), and the final shader only reads it, so the lines cost the same on a sharp phone screen as on a small one (working them out for each screen pixel took 14 to 21% of a frame in headless software GL at 1688 by 780). It draws a two-pixel outline where a neighbouring pixel belongs to another model (or the ground) and is nearer, a one-pixel lighter line at a fold (the same model with a jump in depth, an eave over a wall) and at a crease (the same model where the face turns sharply, a ridge or a corner). The line is a dark shade of the darker side of it, and it is drawn only where the model is what is seen, so a sprite standing in front hides it.
+
+## Shaders a phone can take
+
+A phone's graphics driver forgives less than a computer's. The first build of the ground's present shader ended the whole app at its first draw on a phone with a PowerVR chip (2026-12-21), with no error to read, while headless Chromium drew it without a warning. Which line did it is not known. The shaders in `engine/stageShaders.ts` keep to two rules since: a picture is read with `textureLod` wherever the reading may be skipped for some pixels (inside an `if`, after a `discard`), because a plain `texture()` there is undefined in GLSL ES; and functions hand values to each other as arguments, not in global variables. The checks in this repo cannot catch a break of either: only a real phone shows it.
 
 ## With no stage
 
