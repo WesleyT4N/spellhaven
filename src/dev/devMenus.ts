@@ -1,7 +1,8 @@
 // The dev build's two playtest menus, so that trying a change does not begin with a new game:
 //  - "Jump to" on the title screen: start from a point of the first week (jumps.ts makes them by playing the
 //    week with the test player, so they always match the current rules).
-//  - "Cheats" in the pause menu: gold, items, unlocks, the clock, a way to any area, and the game's speed.
+//  - "Cheats" in the pause menu: gold, items, unlocks, the clock, a way to any area, the game's speed, and the
+//    last minutes of the game to watch again or copy out (replays.ts).
 // A cheat edits the World directly, as the dev script's edits do (script.ts); it is a tool, not a rule.
 // Dev build only: main.ts calls installDevMenus() behind the DEV_TOOLS flag (see scenes/devSeam.ts).
 import { H, view, type Ctx } from '../engine/gfx';
@@ -31,6 +32,9 @@ import { makeSnapshots, snapshotInLink, snapshotWorld, type Snapshot } from './s
 import { setScene } from '../scenes/scene';
 import { must } from '../must';
 import { momentBox } from './momentBox';
+import { drawDebugText } from './debugText';
+import { markOf } from './recording';
+import { changedByHand, copyLast, installReplays, secondsKept, watchCode, watchLast } from './replays';
 import { momentCode, momentFromCode, momentOf, momentsFrom, momentsText, withMoment, type Moment } from './moments';
 
 // The build packs the jump points in (vite.config.ts plays the week while building); the dev server does not,
@@ -172,7 +176,9 @@ const unlock = (w: World, flag: string): void => { if (!w.progress.unlocks.inclu
 
 /** What a cheat may ask of the play scene. */
 type CheatScene = Pick<PlayScene, 'sleepSoon'>;
-interface Cheat { label: (w: World) => string; run: (w: World, scene: CheatScene) => void | 'play' | 'jump' }
+/** What a cheat leaves to the menu: shut every menu and play on, open the Jump to menu, or do something with the last minutes (replays.ts). */
+type CheatDid = 'play' | 'jump' | 'watch' | 'copy' | 'paste';
+interface Cheat { label: (w: World) => string; run: (w: World, scene: CheatScene) => void | CheatDid }
 
 /** Start a game that is a look and not the player's own: it does not save (a jump from inside a game, a pasted moment). */
 const look = (world: World): void => setScene(new PlayScene(world, { keep: false }));
@@ -183,6 +189,26 @@ function goTo(w: World, area: string): void {
   dropFlights(w);
 }
 
+/** The text box a code is pasted into: a moment is kept and played from, a recording is watched. */
+function pasteBox(scene: PlayScene): void {
+  momentBox({ title: 'Paste a moment or a recording', onLoad: async text => {
+    if (await watchCode(text, scene)) return true;
+    const m = await momentFromCode(text), world = m && loadSave(m.save);
+    if (!m || !world) return false;
+    keep(m);
+    look(world);
+    return true;
+  } });
+}
+
+/** The last minutes of the game as a code in the text box. */
+async function copyBox(scene: PlayScene): Promise<void> {
+  const seconds = secondsKept(scene), copied = await copyLast(scene);
+  if (!copied) return;
+  // changed outside the rules (the browser's console, say), it still plays, but not as what was seen
+  momentBox({ title: `The last ${seconds} seconds${copied.exact ? '' : ' (will not replay exactly)'}`, code: copied.code });
+}
+
 /** The cheats, in the menu's order. One that returns 'play' shuts the menus so the game goes on at once. */
 export const CHEATS: Cheat[] = [
   // the Jump to menu, from inside a game: a snapshot or a point of the week takes this game's place on screen
@@ -191,18 +217,10 @@ export const CHEATS: Cheat[] = [
   { label: () => `Keep this moment (${kept().length} kept)`, run: w => { keep(momentOf(w)); } },
   // its code, to paste into another page's dev build or to send to whoever is fixing a bug
   { label: () => 'Copy this moment', run: w => { const m = momentOf(w); void momentCode(m).then(code => { momentBox({ title: m.name, code }); }); } },
-  {
-    label: () => 'Paste a moment',
-    run: () => {
-      momentBox({ title: 'Paste a moment', onLoad: async text => {
-        const m = await momentFromCode(text), world = m && loadSave(m.save);
-        if (!m || !world) return false;
-        keep(m);
-        look(world);
-        return true;
-      } });
-    },
-  },
+  // the last minutes as they were played (replays.ts): watched again, or as a code like a moment's
+  { label: () => 'Watch the last minutes', run: () => 'watch' },
+  { label: () => 'Copy the last minutes', run: () => 'copy' },
+  { label: () => 'Paste a code', run: () => 'paste' },
   { label: () => 'Forget kept moments', run: () => { removeText(MOMENTS); } },
   { label: () => 'Gold +100', run: w => { w.progress.gold += 100; } },
   { label: () => '5 of every item', run: w => { for (const row of ITEMS) if (row.id !== STAFF) addItem(w.bag, row.id, 5); } },
@@ -242,7 +260,12 @@ export class CheatsOverlay implements Overlay {
     const chosen = this.grid.input(ui);
     if (chosen === null) return;
     // shutting every menu takes this one with it, so there is nothing left to close
-    const did = must(CHEATS[chosen], 'the chosen cheat').run(this.scene.world, this.scene);
+    const world = this.scene.world, before = markOf(world);
+    const did = must(CHEATS[chosen], 'the chosen cheat').run(world, this.scene);
+    if (markOf(world) !== before) changedByHand(this.scene);
+    if (did === 'watch') { watchLast(this.scene); return; }
+    if (did === 'copy') { void copyBox(this.scene); return; }
+    if (did === 'paste') { pasteBox(this.scene); return; }
     if (did === 'play') this.scene.overlays.clear();
     // a game jumped into from here is a look, not the player's game: it does not save
     if (did === 'jump') this.scene.overlays.push(new JumpOverlay(look, false));
@@ -254,4 +277,6 @@ export class CheatsOverlay implements Overlay {
 export function installDevMenus(): void {
   devSeam.jump = go => new JumpOverlay(go);
   devSeam.cheats = scene => new CheatsOverlay(scene);
+  devSeam.debugText = drawDebugText;
+  installReplays();
 }

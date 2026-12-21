@@ -49,6 +49,8 @@ export class Bot {
   last: GameEvent[] = [];
   /** Called with each step's events, for whoever is keeping the books. */
   onEvents: (events: GameEvent[]) => void = () => undefined;
+  /** Called with every intent just before the World takes it, for whoever is recording the game (recording.ts). */
+  onIntent: (intent: Intent) => void = () => undefined;
   /** While set, primitives stop (by throwing DayOver) once the calendar leaves this day. */
   private day = 0;
   private grids = new Map<string, Uint8Array>();
@@ -76,12 +78,14 @@ export class Bot {
 
   // --- one step -------------------------------------------------------------------------------------------
 
+  private advance(intent: Intent): GameEvent[] { this.onIntent(intent); return stepWorld(this.world, intent); }
+
   step(intent: Partial<Intent> = {}): GameEvent[] {
     const m = this.mage, mana = m.mana, live = liveSteps(this.world);
-    const events = stepWorld(this.world, { ...IDLE, ...intent });
+    const events = this.advance({ ...IDLE, ...intent });
     // a hit pause holds the world for a few steps and keeps what was pressed meanwhile: one step of the bot's is
     // one step the world really took, so what it pressed has been answered by the time this returns
-    for (let n = 0; n < 40 && liveSteps(this.world) === live; n++) events.push(...stepWorld(this.world, { ...IDLE, x: intent.x ?? 0, y: intent.y ?? 0 }));
+    for (let n = 0; n < 40 && liveSteps(this.world) === live; n++) events.push(...this.advance({ ...IDLE, x: intent.x ?? 0, y: intent.y ?? 0 }));
     const t = this.tally;
     t.steps++;
     for (const e of events) {

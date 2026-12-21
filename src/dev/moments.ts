@@ -7,6 +7,7 @@ import { clockText } from '../game/calendar';
 import { loadSave, saveText } from '../game/save';
 import type { World } from '../game/world';
 import { isList, isRecord } from '../guards';
+import { packed, unpacked } from './codes';
 
 export interface Moment {
   /** What the menu calls it: `Day 3 2:10 PM forest`. */
@@ -39,29 +40,18 @@ export function momentsFrom(text: string | null): Moment[] {
 /** What a moment's code starts with: the game, and the code's own version. */
 const MARK = 'SPELLHAVEN-MOMENT-1:';
 
-async function squeeze(text: string, way: 'pack' | 'unpack'): Promise<Uint8Array> {
-  const bytes = way === 'pack' ? new TextEncoder().encode(text) : Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
-  const stream = new Blob([bytes]).stream().pipeThrough(way === 'pack' ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
 /** A moment as one line of text that can be copied, pasted and sent: its name and save, packed small. */
-export async function momentCode(moment: Moment): Promise<string> {
-  const packed = await squeeze(JSON.stringify(moment), 'pack');
-  let binary = '';
-  for (const b of packed) binary += String.fromCharCode(b);
-  return MARK + btoa(binary);
-}
+export const momentCode = (moment: Moment): Promise<string> => packed(MARK, JSON.stringify(moment));
 
 /**
  * The moment a code holds, or null: for text that is not a code, a damaged one, or a save this build cannot
  * read (loadSave refuses a newer build's, and an older one with no way up). Space around and inside it is ignored.
  */
 export async function momentFromCode(code: string): Promise<Moment | null> {
-  const text = code.replace(/\s+/g, '');
-  if (!text.startsWith(MARK)) return null;
+  const text = await unpacked(MARK, code);
+  if (text === null) return null;
   try {
-    const data: unknown = JSON.parse(new TextDecoder().decode(await squeeze(text.slice(MARK.length), 'unpack')));
+    const data: unknown = JSON.parse(text);
     if (!isRecord(data) || typeof data.name !== 'string' || typeof data.save !== 'string') return null;
     return loadSave(data.save) ? { name: data.name, save: data.save } : null;
   } catch { return null; }

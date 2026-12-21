@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { assetPacks } from './scripts/assetPacks.ts';
@@ -33,6 +34,11 @@ function packed(prod: boolean): Record<string, string> {
   return { __JUMPS__: JSON.stringify(jumps), __SNAPSHOTS__: JSON.stringify(snapshots), __OPEN_IN__: JSON.stringify(open) };
 }
 
+/** The commit being built, for a recording to say which rules it was made on (src/dev/build.ts). */
+function commit(): string {
+  try { return execFileSync('git', ['describe', '--always', '--dirty', '--abbrev=7', '--exclude', '*'], { cwd: import.meta.dirname, encoding: 'utf8' }).trim(); } catch { return 'unknown'; }
+}
+
 export default defineConfig(({ mode, command }) => {
   const native = mode === 'native' || mode === 'native-dev';
   const onefile = mode === 'onefile';
@@ -41,7 +47,7 @@ export default defineConfig(({ mode, command }) => {
   return {
     base: './',
     plugins: [...(onefile ? [viteSingleFile()] : []), assetPacks(), labSave()],
-    define: { __DEV_TOOLS__: JSON.stringify(!prod), ...(command === 'build' ? packed(prod) : {}) },
+    define: { __DEV_TOOLS__: JSON.stringify(!prod), __BUILD__: JSON.stringify(prod ? '' : commit()), ...(command === 'build' ? packed(prod) : {}) },
     build: onefile
       ? { outDir, assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 100_000 }
       : { outDir, assetsInlineLimit: (path: string) => /\.(glb|png)$/.test(path), chunkSizeWarningLimit: 4096 },
