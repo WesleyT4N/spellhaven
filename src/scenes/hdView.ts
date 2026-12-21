@@ -4,6 +4,7 @@
 // and sheets of effects, lit and finished with shadows, depth of field and bloom. Looks only: nothing here is saved.
 //
 // Every area is shown here, the tower's room too, and the numbers are Claude's picks.
+import { drawPropFigure, propFigure } from './figureProps';
 import { assetImage, drawable, wearing } from '../engine/assets';
 import type { Figure } from '../engine/figureFile';
 import type { FigureOpts } from '../engine/figures';
@@ -221,10 +222,19 @@ export class HdView {
     const f = this.keptFor = { area: this.area, casts: this.shadowK > 0 };
     this.models = 0;
     this.stage.record(f, () => {
-      for (const b of this.backdrop) this.sprite(b.path, b.x - b.footX, b.y - b.footY, b.y, { shadow: true, sway: 1.2 });
+      for (const b of this.backdrop) if (!propFigure(b.path)) this.sprite(b.path, b.x - b.footX, b.y - b.footY, b.y, { shadow: true, sway: 1.2 });
       draw();
     });
     this.stillModels = this.models;
+  }
+
+  /** The trees beyond the map's edge that are 3D figures, drawn live as those on the map are. */
+  private backdropFigures(): void {
+    const r = this.rect;
+    this.backdrop.forEach((b, i) => {
+      const f = propFigure(b.path);
+      if (f && b.x > r.x - 60 && b.x < r.x + r.w + 60 && b.y > r.y && b.y < r.y + r.h + 110) drawPropFigure(this, f, { id: `edge-${i}`, x: b.x, y: b.y }, 0, this.time);
+    });
   }
 
   /** The rectangle of the map the sheets cover. */
@@ -476,6 +486,7 @@ export class HdView {
   /** Finish the frame: the air's dust or fireflies, the look for the hour, and the stage draws. */
   end(minutes: number, cam: { x: number; y: number }): void {
     const st = this.stage, night = this.indoors ? 0 : nightOf(minutes), day = this.indoors ? 0.5 : 1 - night, t = this.time;
+    this.backdropFigures();
     const mx = cam.x + view.w / this.zoom / 2, my = cam.y + H / this.zoom / 2;
     // motes of dust by day, fireflies by night: each keeps its own place in the world and drifts round it
     const BW = 760, BH = 560;

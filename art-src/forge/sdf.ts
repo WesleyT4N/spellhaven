@@ -11,7 +11,7 @@ export type Turn = readonly [number, number, number];
 const RAD = Math.PI / 180;
 
 /** `d`, a shape round its own middle, set down at `at` and turned; `r` is how far it reaches from there. */
-function put(at: P3, turn: Turn | undefined, r: P3, d: Dist): Shape {
+export function put(at: P3, turn: Turn | undefined, r: P3, d: Dist): Shape {
   const [px, py, pz] = at;
   if (!turn) return { d: (x, y, z) => d(x - px, y - py, z - pz), lo: [px - r[0], py - r[1], pz - r[2]], hi: [px + r[0], py + r[1], pz + r[2]] };
   const R = Math.hypot(...r), [ax, ay, az] = turn, cx = Math.cos(ax * RAD), sx = Math.sin(ax * RAD), cy = Math.cos(ay * RAD), sy = Math.sin(ay * RAD), cz = Math.cos(az * RAD), sz = Math.sin(az * RAD);
