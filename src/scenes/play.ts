@@ -82,7 +82,7 @@ import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
 import { hd, hdFor, HdView, nightOf } from './hdView';
-import { aimStage, plantWoods, roaming, steer, stepCamera } from './roam';
+import { aimStage, onScreen, plantWoods, roaming, steer, stepCamera } from './roam';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
@@ -202,7 +202,7 @@ export class PlayScene implements Scene {
     const w = this.world, touch = touchActive();
     const controls = readControls({ use: touch && mainButtonUse(w) !== null, clear: clearShown(w), fan: touch && fanShown(w) ? w.spells.shapes : null });
     // in full 3D he walks the way the camera has it
-    if (roaming()) { Object.assign(controls.intent, steer(controls.intent.x, controls.intent.y)); stepCamera(this.overlays.open, w.mage.vx, w.mage.vy); }
+    if (roaming()) { Object.assign(controls.intent, steer(controls.intent.x, controls.intent.y, w.mage.vx, w.mage.vy)); stepCamera(this.overlays.open, w.mage.vx, w.mage.vy); }
     this.step(controls);
   }
 
@@ -412,7 +412,7 @@ export class PlayScene implements Scene {
       c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
       c.fillRect(0, 0, view.w, H);
     }
-    if (!this.overlays.open) drawStoryEdge(c, world, this.camera()); // K: the way to what the story points at
+    if (!this.overlays.open) drawStoryEdge(c, world, this.camera(), roaming() ? onScreen : undefined); // K: the way to what the story points at
     // a cutscene has the screen to itself
     if (!this.cut) {
       drawHud(c, world);
@@ -643,8 +643,8 @@ export class PlayScene implements Scene {
     if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
     const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
     if (/lamp\.png|lantern-lit/.test(path) && night > 0.05) {
-      const k = night * flick, top = figure ? (figure.tall - 9) * 0.81 : p.foot.y - 8;
-      v.light(p.x, p.y + 6, top, 190, 1.55 * k, 1.04 * k, 0.46 * k, { x: p.x, y: p.y, r: 12 });
+      const k = night * flick, top = !figure ? p.foot.y - 8 : v.full ? figure.tall - 14 : (figure.tall - 9) * 0.81;
+      v.light(p.x, p.y + (v.full ? 0 : 6), top, 190, 1.55 * k, 1.04 * k, 0.46 * k, { x: p.x, y: p.y, r: 12 });
       v.halo(p.x, p.y + 1, top, 22, 0.6 * k, 0.4 * k, 0.17 * k);
       v.halo(p.x, p.y + 1, top, 6, 1.2 * k, 1.0 * k, 0.6 * k);
     } else if (/forge-hot|hearth\.png/.test(path)) {

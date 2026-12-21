@@ -41,6 +41,12 @@ export class FigureView {
     return s.yaw;
   }
 
+  /** The mage in full 3D, where he walks any way at all: he faces the way he really goes, and keeps it when he stops, as long as it is near one of the eight ways the rules know. */
+  private stride(m: World['mage']): number {
+    const dir = YAW[m.dir] ?? 0, was = this.seen.get(m.id)?.to, off = was === undefined ? 180 : Math.abs(((dir - was) % 360 + 540) % 360 - 180);
+    return this.turn(m, 0.3, Math.hypot(m.vx, m.vy) > 0.35 ? Math.atan2(m.vx, m.vy) * 180 / Math.PI : off < 32 ? was : dir);
+  }
+
   /** Draw an actor as its figure, with the bars and marks that go over it. False if it has none, and is its sprites. */
   actor(v: HdView, world: World, a: Actor, move: MageMove, feel: HitFeelView): boolean {
     const name = a === world.mage ? 'mage' : a.row, f = assetFigure(name);
@@ -48,7 +54,7 @@ export class FigureView {
     const r = feel.recoil(a.id), x = a.x + r.x, y = a.y + r.y, flash = r.flash ? FLASH : undefined, rows = this.rows;
     const over = { x: Math.round(a.x) - 64, y: Math.round(a.y) - 112, w: 128, h: 136 };
     if (a === world.mage) {
-      const now = mageNow(world, move), yaw = this.turn(a, TURN.mage, YAW[a.dir] ?? 0), m = world.mage;
+      const now = mageNow(world, move), m = world.mage, yaw = v.full ? this.stride(m) : this.turn(a, TURN.mage, YAW[a.dir] ?? 0);
       boneRows(f.bones, figurePose(name, now.clip, now.k), yaw, rows);
       v.figure(f, x, y, rows, a.feet.halfW, { tint: flash });
       // the dodge leaves two of him behind, thinning away

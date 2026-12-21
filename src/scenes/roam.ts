@@ -103,23 +103,33 @@ function listen(): void {
   });
 }
 
-/** What he pushes (each of x and y -1, 0 or 1, as the screen has it), turned to the map by the camera. The map knows eight ways, so between two of them it goes back and forth, step by step, and comes out right on the whole. */
+/**
+ * What he pushes (each of x and y -1, 0 or 1, as the screen has it), turned to the map by the camera. The map knows eight
+ * ways, so between two of them it goes back and forth, step by step. `vx`, `vy` is how he really moves: what that still
+ * owes to the way he pushes picks the next step, so that he comes out right on the whole.
+ */
 const owed = { x: 0, y: 0 };
-export function steer(px: number, py: number): { x: number; y: number } {
+export function steer(px: number, py: number, vx: number, vy: number): { x: number; y: number } {
   if (!on || (!px && !py)) { owed.x = owed.y = 0; return { x: px, y: py }; }
-  const a = Math.atan2(py, px) - cam.yaw, ux = Math.cos(a), uy = Math.sin(a);
-  owed.x += ux; owed.y += uy;
+  const a = Math.atan2(py, px) - cam.yaw, ux = Math.cos(a), uy = Math.sin(a), speed = Math.hypot(vx, vy);
+  if (speed > 0.3) { owed.x += ux - vx / speed; owed.y += uy - vy / speed; }
+  const l = Math.hypot(owed.x, owed.y);
+  if (l > 1.5) { owed.x *= 1.5 / l; owed.y *= 1.5 / l; }
   let best = { x: 0, y: 0 }, most = -Infinity;
   for (let i = 0; i < 8; i++) {
-    const cx = Math.cos(i * Math.PI / 4), cy = Math.sin(i * Math.PI / 4);
-    // only a way close to the one he pushes, and of those the one that makes up most of what is owed
-    if (cx * ux + cy * uy < 0.7072) continue;
-    const s = cx * owed.x + cy * owed.y - Math.hypot(owed.x - cx, owed.y - cy) * 2;
-    if (s > most) { most = s; best = { x: cx, y: cy }; }
+    const cx = Math.cos(i * Math.PI / 4), cy = Math.sin(i * Math.PI / 4), along = cx * (ux + owed.x) + cy * (uy + owed.y);
+    // only the ways next to the one he pushes, and of those the one that makes up most of what is owed
+    if (cx * ux + cy * uy > 0.7072 && along > most) { most = along; best = { x: Math.round(cx), y: Math.round(cy) }; }
   }
-  owed.x -= best.x; owed.y -= best.y;
-  const l = Math.hypot(owed.x, owed.y); if (l > 1.5) { owed.x *= 1.5 / l; owed.y *= 1.5 / l; }
-  return { x: Math.round(best.x), y: Math.round(best.y) };
+  return best;
+}
+
+/** Where a point of the map is on the screen, or, for one that is behind the camera or off to a side, somewhere past the screen's edge on that side. */
+export function onScreen(px: number, py: number, up: number): { x: number; y: number } {
+  const at = full?.project(px, py, up) ?? { x: 0, y: 0 };
+  if (at.x >= 0 && at.x <= view.w && at.y >= 0 && at.y <= H) return at;
+  const dx = px - x, dy = py - y, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), l = Math.hypot(dx, dy) || 1;
+  return { x: view.w / 2 + (dx * c - dy * s) / l * view.w, y: H / 2 + (dx * s + dy * c) / l * view.w };
 }
 
 /** One step of the camera: `menu` is open (drags are the menu's), and how he moves. */
@@ -168,7 +178,7 @@ function sunAt(minutes: number): Rgb {
 function airOf(area: string, minutes: number): Air {
   if (isIndoors(area)) {
     const n = nightOf(minutes);
-    return { sun: [-0.45, 0.9, 0.55], lit: [0.92 - 0.34 * n, 0.84 - 0.36 * n, 0.78 - 0.24 * n], shade: [0.62 - 0.26 * n, 0.55 - 0.24 * n, 0.68 - 0.18 * n], zenith: [0, 0, 0], horizon: [0.055, 0.04, 0.08], cloud: [0, 0, 0], haze: [2000, 4000], night: 0.55 + 0.3 * n, open: false, shadows: true, sea: -999 };
+    return { sun: [-0.45, 0.9, 0.55], lit: [0.92 - 0.34 * n, 0.84 - 0.36 * n, 0.78 - 0.24 * n], shade: [0.62 - 0.26 * n, 0.55 - 0.24 * n, 0.68 - 0.18 * n], zenith: [0, 0, 0], horizon: [0, 0, 0], cloud: [0, 0, 0], haze: [2000, 4000], night: 0.55 + 0.3 * n, open: false, shadows: true, sea: -999 };
   }
   if (area === MINE) return { sun: [-0.4, 0.9, 0.5], lit: [0.44, 0.42, 0.58], shade: [0.26, 0.25, 0.42], zenith: [0, 0, 0], horizon: [0.05, 0.04, 0.09], cloud: [0, 0, 0], haze: [160, 620], night: 0.9, open: false, shadows: false, sea: WATER_LEVEL };
   const h = hourAt(minutes);

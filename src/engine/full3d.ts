@@ -521,7 +521,7 @@ export class Full3d implements Stage {
     const mu = this.mu, [q0, q1] = T.quarter;
     mu.uDepth.value = T.scene.depthTexture; mu.uNearFar.value.set(c.near, c.far); mu.uPx.value.set(1 / T.scene.width, 1 / T.scene.height);
     // a line reaches this many real pixels to each side: up close at most, at a map pixel's size further off, and never under this share of it
-    const most = 1.05 * k; mu.uWide.value.set(most, 0.95 * D, 0.38);
+    const most = 1.0 * k; mu.uWide.value.set(most, 0.72 * D, 0.34);
     this.pass(T.inked, 'ink', T.scene.texture);
     mu.uBloomK.value = 0.18 + a.night * 0.5; mu.uVignette.value = 0.16 + a.night * 0.16;
     this.pass(q0, 'bright', T.inked.texture);

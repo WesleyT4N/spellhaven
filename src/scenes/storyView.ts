@@ -42,7 +42,7 @@ export function storyMarks(world: World): Mark[] {
 }
 
 /** The arrow at the edge of the screen toward the nearest marked thing that is out of sight. `cam` is the screen's top-left corner in map pixels. */
-export function drawStoryEdge(c: Ctx, world: World, cam: { x: number; y: number }): void {
+export function drawStoryEdge(c: Ctx, world: World, cam: { x: number; y: number }, on = (x: number, y: number, up: number): { x: number; y: number } => ({ x: x - cam.x, y: y - up - cam.y })): void {
   const o = objective(world);
   if (!o) return;
   const m = world.mage;
@@ -50,14 +50,14 @@ export function drawStoryEdge(c: Ctx, world: World, cam: { x: number; y: number 
   for (const spot of o.spots) {
     const at = wayTo(world, spot);
     if (!at) continue;
-    const sx = at.x - cam.x, sy = at.y - at.up - cam.y;
+    const { x: sx, y: sy } = on(at.x, at.y, at.up);
     // something marked is on screen: no arrow at all
     if (sx >= 0 && sx <= view.w && sy > 24 && sy < H - 40) return;
     const d = Math.hypot(at.x - m.x, at.y - m.y);
     if (d < bestD) { bestD = d; best = { x: sx, y: sy }; }
   }
   if (!best) return;
-  const mx = m.x - cam.x, my = m.y - cam.y - 20;
+  const { x: mx, y: my } = on(m.x, m.y, 20);
   const frame = (Math.round(Math.atan2(best.y - my, best.x - mx) / (Math.PI / 4)) + 8) % 8;
   const x = Math.max(EDGE.side, Math.min(view.w - EDGE.side, best.x)), y = Math.max(EDGE.top, Math.min(H - EDGE.bottom, best.y));
   const pulse = Math.round(Math.sin(world.step / 9) * 2), a = frame * Math.PI / 4;

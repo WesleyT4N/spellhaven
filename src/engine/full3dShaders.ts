@@ -11,7 +11,7 @@ export const LAMPS = 16;
 
 /** What every shader knows. */
 const HEAD = `precision highp float; precision highp int; precision highp sampler2DShadow;
-uniform float uTime; uniform vec3 uEye; uniform mat4 uViewProj;
+uniform float uTime; uniform vec3 uEye; uniform mat4 uViewProj; uniform float uNight;
 `;
 
 /** The light and the air. */
@@ -42,7 +42,7 @@ vec3 lampsAt(vec3 p, vec3 n){
     sum += uLampCol[i] * k * mix(0.35, 1.0, smoothstep(-0.05, 0.05, t));
   }
   // several lamps, or one very near, never burn a colour out
-  return sum * 0.85 / (1.0 + 0.55 * max(sum.r, max(sum.g, sum.b)));
+  return sum * 1.05 / (1.0 + 0.55 * max(sum.r, max(sum.g, sum.b)));
 }
 vec3 hazed(vec3 c, vec3 p){ return mix(c, uHorizon, smoothstep(uHaze.x, uHaze.y, distance(p, uEye))); }
 `;
@@ -55,7 +55,8 @@ vec3 cel(vec3 li, vec3 ba, vec3 da, vec3 p, vec3 n, float shine){
   float hi = clamp((l - 0.78) / w + 0.5, 0.0, 1.0) * on;
   vec3 c = mix(da * uShade, mix(ba, li, hi) * uLit, on);
   c += mix(ba, li, 0.4) * lampsAt(p, n) * mix(1.0, 0.16, on * min(1.0, dot(uLit, vec3(0.34))));
-  return mix(c, max(ba, li), shine);
+  // what shines by itself (a window, a flame) is warmer after dark
+  return mix(c, max(ba, li) * mix(vec3(1.0), vec3(1.18, 0.92, 0.58), uNight), shine);
 }
 `;
 /** The number a thing leaves for the ink. */
@@ -211,7 +212,7 @@ export const WATER_VERT = `${HEAD}
 in vec3 position; uniform float uSea; out vec3 vP; out float vDeep;
 void main(){ vDeep = uSea - position.y; vP = vec3(position.x, uSea, position.z); gl_Position = uViewProj * vec4(vP, 1.0); }`;
 export const WATER_FRAG = `${HEAD}${LIGHT}${CEL}${NOISE}
-in vec3 vP; in float vDeep; uniform float uNight; uniform vec3 uZenith;
+in vec3 vP; in float vDeep; uniform vec3 uZenith;
 out vec4 o;
 void main(){
   if (vDeep < -0.4) discard;
@@ -268,7 +269,6 @@ void stand(out vec3 p, out vec3 n){
 }
 float thing(){ return mod(iTurn.w, 64.0); }
 // a building's windows are dark by day and lit after dusk; a fire always burns (64 and up)
-uniform float uNight;
 float alight(){ return max(step(63.5, iTurn.w), mix(0.12, 1.0, uNight)); }
 `;
 const figureVert = (how: string): string => `${HEAD}${FIGURE_IN}${how}
@@ -369,7 +369,7 @@ void main(){ float d = length(vQ), w = fwidth(d) + 0.02; float a = 0.30 * (1.0 -
 
 export const FULL_VERT = `in vec3 position; out vec2 vUV; void main(){ vUV = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 1.0, 1.0); }`;
 export const SKY_FRAG = `${HEAD}${NOISE}
-in vec2 vUV; uniform mat4 uUnproject; uniform vec3 uSun; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform float uNight; uniform float uOpen;
+in vec2 vUV; uniform mat4 uUnproject; uniform vec3 uSun; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform float uOpen;
 out vec4 o;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main(){
@@ -427,7 +427,7 @@ void main(){
     // a neighbour at full reach counts only where the line is that wide: closer looks stand for finer lines
     if (wide < 0.98) { float o2 = floor(textureLod(uTex, vUV + D[i] * s * wide, 0.0).a * 255.0 + 0.5); if (o2 == id) continue; }
     // and fades with distance, or small things (flowers) would be all line
-    sum += (1.0 - smoothstep(uHaze.x * 0.6, uHaze.y, near)) * (inner ? 1.0 - 0.72 * smoothstep(230.0, 620.0, near) : 1.0);
+    sum += (1.0 - smoothstep(uHaze.x * 0.6, uHaze.y, near)) * (inner ? 1.0 - 0.75 * smoothstep(170.0, 520.0, near) : 1.0);
   }
   float ink = smoothstep(0.06, 0.34, sum / 12.0);
   o = vec4(mix(c.rgb, mix(c.rgb * 0.22, uInk, 0.55), ink * 0.94), 1.0);
