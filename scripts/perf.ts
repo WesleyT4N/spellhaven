@@ -52,6 +52,8 @@ const SCENES: Scene[] = [
   { name: 'town-dodge', setup: 'area town; tp 6 16; wait 2', keys: ['KeyD', 'ShiftLeft'] },
   { name: 'town-defenses', setup: `area town; day 4; clock 12:00; wait 2; give ward 4; give trap 3; give barrier 3; tp 12 13; face s; place ward; tp 15 13; face s; place trap; tp 21 13; face s; place barrier; tp 27 13; face s; place ward; tp 30 13; face s; place trap; tp 33 13; face s; place barrier; tp 36 13; face s; place ward; tp 12 15.5; face s; place trap; tp 15 15.5; face s; place barrier; tp 21 15.5; face s; place ward; tp 24 16; wait 2` },
   { name: 'town-night-defended', setup: `area town; day 4; clock 12:00; wait 2; give ward 4; give trap 3; give barrier 3; tp 12 13; face s; place ward; tp 15 13; face s; place trap; tp 21 13; face s; place barrier; tp 27 13; face s; place ward; tp 30 13; face s; place trap; tp 33 13; face s; place barrier; tp 36 13; face s; place ward; tp 12 15.5; face s; place trap; tp 15 15.5; face s; place barrier; tp 21 15.5; face s; place ward; tp 24 16; day 2; wait 1`, then: 'clock 20:59; wait 1; wait 2400' },
+  { name: 'town-meadow', setup: 'area town; clock 10:00; tp 13 17; face w; wait 2' },
+  { name: 'town-fire', setup: 'area town; clock 10:00; tp 13 17; face w; mana 100; rune 1; cast; wait 90' },
   { name: 'town-dusk', setup: 'area town; clock 19:30; wait 2' },
   { name: 'town-night', setup: 'area town; clock 23:30; stage town lantern 1; tp 20.5 15; wait 2' },
   { name: 'town-night-fight', setup: 'area town; day 6; wait 1', then: 'clock 20:59; wait 1; wait 2400' },

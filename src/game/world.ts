@@ -19,6 +19,7 @@ import { dropFlights } from './flights';
 import { newDrops, stepDrops, type DropsState } from './drops';
 import { stepHitPause } from './hitFeel';
 import type { Intent } from './intent';
+import { newLand, stepLand, type LandState } from './land';
 import { newMage, stepMage, type Mage } from './mage';
 import { newMonsters, placeMonsters, stepMonsters, type MonstersState } from './monsters';
 import { newProgress, type Progress } from './progress';
@@ -41,7 +42,7 @@ import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from
 import { stepRemarks, stepTalk } from './talk';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 20;
+export const WORLD_VERSION = 21;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -77,6 +78,8 @@ export interface World {
   states: StatesState;
   /** The mine: the floor he is on and its seed, the deepest floor and lift stop reached (mine.ts). */
   mine: MineState;
+  /** What has happened to the ground: fires in tall grass, ash, ditches and the water in them (land.ts). */
+  land: LandState;
   /**
    * Steps left of the mage's walk through an exit, 0 when he is not on his way out. He stepped onto an exit and
    * the world stands still for this long (the screen closes on him) before he is in the other area.
@@ -93,7 +96,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), mine: newMine(), crossing: 0,
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), mine: newMine(), land: newLand(), crossing: 0,
   };
   // a plain world has no story to lead the mage to the skill tree, so it starts with its first skill, the second rune slot
   world.progress.skills.push(TWIN_RUNES);
@@ -130,6 +133,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
   stepStates(world, events);            //    lasting states counting down, Burning hurting (before the monsters, so its hurts are read this step)
+  stepLand(world, events);              //    the ground: tall grass burning, ditches dug and water running along them
   stepTide(world, events);              //    the beach's tide: Earth walls setting as banks, the water moving anyone it reaches, the turn at high water
   stepHotbar(world, intent, events);    //    the hotbar: which item is in hand, eating what is held
   stepDefense(world, intent, events);   // I: placing defenses, traps and wards firing, the night's waves (before the monsters, so their hits are read this step)

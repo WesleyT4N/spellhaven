@@ -4,6 +4,7 @@
 // worked out again. Looks only; nothing here is saved.
 import { cell, spriteCentred, TILE, type Ctx } from '../engine/gfx';
 import { areaH, areaW, type Area } from '../game/area';
+import { drawStraw } from './landView';
 import { decalAt, groundLayers, shoreCell, stonesAt, waveLayer } from '../game/ground';
 
 /** The ground of tiles (tx0, ty0) to (tx1, ty1) of an area, in map pixels: each tile's layers, then the details. */
@@ -52,6 +53,7 @@ export class GroundCache {
     if (!g) return null;
     g.imageSmoothingEnabled = false;
     drawGroundTiles(g, area, 0, 0, area.cols - 1, area.rows - 1);
+    drawStraw(g, area);
     this.area = area;
     return canvas;
   }
