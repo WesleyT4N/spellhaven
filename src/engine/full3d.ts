@@ -145,6 +145,47 @@ function tuft(): BufferGeometry {
   return g;
 }
 
+/**
+ * A lighter copy of a figure: corners closer together than `cell` pixels become one, and the faces that leaves flat
+ * are dropped. For what is far off, and for throwing shadows, where nobody can tell.
+ */
+const lightened = new Map<string, BufferGeometry>();
+function lighter(f: Figure, cell: number): BufferGeometry {
+  const key = `${f.name} ${cell}`, had = lightened.get(key);
+  if (had) return had;
+  const from = figureGeometry(f), at = from.getAttribute('position'), nrm = from.getAttribute('normal'), part = from.getAttribute('aPart'), index = must(from.getIndex(), 'a figure\'s index');
+  const cells = new Map<string, number>(), to: number[] = [], pos: number[] = [], sum: number[] = [], first: number[] = [];
+  for (let i = 0; i < at.count; i++) {
+    // corners of another bone or paint stay apart, so that parts keep their edges
+    const k = `${Math.round(at.getX(i) / cell)} ${Math.round(at.getY(i) / cell)} ${Math.round(at.getZ(i) / cell)} ${part.getX(i)} ${part.getY(i)}`;
+    let n = cells.get(k);
+    if (n === undefined) { cells.set(k, n = first.length); first.push(i); pos.push(0, 0, 0, 0); sum.push(0, 0, 0); }
+    to.push(n);
+    for (const [j, v] of [at.getX(i), at.getY(i), at.getZ(i), 1].entries()) pos[n * 4 + j] = (pos[n * 4 + j] ?? 0) + v;
+    for (const [j, v] of [nrm.getX(i), nrm.getY(i), nrm.getZ(i)].entries()) sum[n * 3 + j] = (sum[n * 3 + j] ?? 0) + v;
+  }
+  const faces: number[] = [], seen = new Set<string>();
+  for (let i = 0; i < index.count; i += 3) {
+    const a = to[index.getX(i)] ?? 0, b = to[index.getX(i + 1)] ?? 0, c = to[index.getX(i + 2)] ?? 0, k = [a, b, c].sort((p, q) => p - q).join(' ');
+    if (a === b || b === c || a === c || seen.has(k)) continue;
+    seen.add(k); faces.push(a, b, c);
+  }
+  const g = new BufferGeometry(), n = first.length, p3 = new Float32Array(n * 3), n3 = new Int8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const l = Math.hypot(sum[i * 3] ?? 0, sum[i * 3 + 1] ?? 0, sum[i * 3 + 2] ?? 0) || 1, count = pos[i * 4 + 3] ?? 1;
+    for (let j = 0; j < 3; j++) { p3[i * 3 + j] = (pos[i * 4 + j] ?? 0) / count; n3[i * 4 + j] = Math.round((sum[i * 3 + j] ?? 0) / l * 127); }
+  }
+  g.setAttribute('position', new BufferAttribute(p3, 3)); g.setAttribute('normal', new BufferAttribute(n3, 4, true));
+  for (const name of ['aPart', 'aLight', 'aBase', 'aDark']) {
+    const was = from.getAttribute(name), now = new Uint8Array(n * 4);
+    first.forEach((i, j) => { for (let c = 0; c < 4; c++) now[j * 4 + c] = was.array[i * 4 + c] ?? 0; });
+    g.setAttribute(name, new BufferAttribute(now, 4, was.normalized));
+  }
+  g.setIndex(faces);
+  lightened.set(key, g);
+  return g;
+}
+
 /** Noise that tiles, 256 by 256: smooth in r and g, and a field of cobbles in b (how far the nearest joint is) and a (which cobble). */
 function noisePicture(): DataTexture {
   const N = 256, d = new Uint8Array(N * N * 4), fract = (v: number): number => v - Math.floor(v), hash = (x: number, y: number, k: number): number => fract(Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453);
@@ -173,6 +214,10 @@ function noisePicture(): DataTexture {
 /** One moving figure this frame. */
 interface Show { bones: Float32Array<ArrayBuffer>; at: Vector4; tint: Vector4; id: number; fade: number; glow: number }
 /** Standing figures of one kind, all in one draw. */
+/** How coarse the trees beyond the map's edge are, and what throws the shadows (`lighter`), in map pixels. */
+const FAR_CELL = 9, SHADE_CELL = 4.5;
+/** How big the squares are that the far trees are drawn by. */
+const WOOD = 420;
 /** `far` ones stand beyond the map's edge, where their shadows are not worth drawing. */
 interface Plants { figure: Figure; far: boolean; rows: number[]; meshes: Mesh[] }
 
@@ -191,7 +236,7 @@ export class Full3d implements Stage {
   private readonly camera = new PerspectiveCamera(40, 1, 6, 5200);
   private readonly sunCam = new OrthographicCamera(-1, 1, 1, -1, 1, 4000);
   private readonly u = shared(); private readonly one = single(); private readonly mu = finishing();
-  private readonly solid = new Scene(); private readonly casts = new Scene(); private readonly late = new Scene(); private readonly glowing = new Scene();
+  private readonly solid = new Scene(); private readonly casts = new Scene(); private readonly late = new Scene(); private readonly floor = new Scene(); private readonly glowing = new Scene();
   private readonly m: Record<'ground' | 'grass' | 'water' | 'actor' | 'actorDepth' | 'plant' | 'plantDepth' | 'face' | 'faceDepth' | 'card' | 'cardDepth' | 'glow' | 'sky' | 'ink' | 'bright' | 'blur' | 'final', RawShaderMaterial>;
   private readonly post: Mesh;
   private readonly tuft = tuft();
@@ -204,7 +249,7 @@ export class Full3d implements Stage {
   // this frame's lists and the still scenery's
   private faces: Rows; private cards: Rows; private shades: Rows; private glows: Rows; private stillFaces: Rows; private stillCards: Rows; private stillShades: Rows;
   private toFaces: Rows; private toCards: Rows; private toShades: Rows; private recording = false;
-  private plants = new Map<Figure, Plants>(); private woods = new Map<Figure, Plants>();
+  private plants = new Map<Figure, Plants>(); private woods = new Map<string, Plants>();
   private actors: Array<{ show: Show; lit: Mesh; cast: Mesh }> = []; private actorN = 0;
   private lamps: DioramaLight[] = [];
   private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
@@ -248,6 +293,8 @@ export class Full3d implements Stage {
     u.uShadowMap.value = d; u.uNoise.value = noisePicture();
     const blank = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
     for (const s of [u.uAtlas0, u.uAtlas1, u.uOver, u.uKindsA, u.uKindsB]) s.value = blank;
+    // the shadow map has to be there before anything that reads it is built
+    r.setRenderTarget(this.shadow); r.clear(true, true, false);
     let bad = '';
     r.debug.onShaderError = (gl, program, vs, fs) => { bad = `${gl.getShaderInfoLog(vs) ?? ''} ${gl.getShaderInfoLog(fs) ?? ''} ${gl.getProgramInfoLog(program) ?? ''}`.trim() || 'link failed'; };
     // a shader that does not build means no stage: a one-pixel draw with each makes Three.js build them all now
@@ -277,7 +324,7 @@ export class Full3d implements Stage {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('aN', new BufferAttribute(l.nrm, 3)); g.setIndex(new BufferAttribute(index, 1));
     const add = (to: Scene, geo: BufferGeometry, mat: Material): Mesh => { const it = new Mesh(geo, mat); it.frustumCulled = false; it.matrixAutoUpdate = false; to.add(it); this.landMeshes.push(it); return it; };
-    add(this.solid, g, this.m.ground);
+    add(this.floor, g, this.m.ground);
     if (l.wet) {
       // only where the bed is low enough ever to be under water
       const wet: number[] = [];
@@ -291,7 +338,7 @@ export class Full3d implements Stage {
       for (let i = 0; i < p.count; i++) { const o = (p.from + i) * 5; for (let k = 0; k < 4; k++) at[i * 4 + k] = l.tufts[o + k] ?? 0; own[i] = l.tufts[o + 4] ?? 0; }
       t.setAttribute('iAt', new InstancedBufferAttribute(at, 4)); t.setAttribute('iOwn', new InstancedBufferAttribute(own, 1)); t.instanceCount = p.count;
       t.boundingSphere = new Sphere(new Vector3(p.x, this.up(p.x, p.y), p.y), p.r + 20);
-      add(this.solid, t, this.m.grass).frustumCulled = true;
+      add(this.floor, t, this.m.grass).frustumCulled = true;
     }
     const pic = (data: Uint8Array<ArrayBuffer>): DataTexture => { const t = new DataTexture(data, l.gw, l.gh); t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t; };
     this.u.uKindsA.value = pic(l.kindsA); this.u.uKindsB.value = pic(l.kindsB); this.u.uGrid.value.set(l.gw, l.gh, l.margin); this.u.uRock.value = rocky ? 1 : 0;
@@ -360,23 +407,28 @@ export class Full3d implements Stage {
   private raise(p: Plants): void {
     const n = p.rows.length / 8;
     if (!n) return;
-    const from = figureGeometry(p.figure), g = new InstancedBufferGeometry(), at = new Float32Array(n * 4), turn = new Float32Array(n * 4);
-    for (const [name, a] of Object.entries(from.attributes)) g.setAttribute(name, a);
-    g.setIndex(from.getIndex());
+    const at = new Float32Array(n * 4), turn = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { at[i * 4 + k] = p.rows[i * 8 + k] ?? 0; turn[i * 4 + k] = p.rows[i * 8 + 4 + k] ?? 0; }
-    g.setAttribute('iAt', new InstancedBufferAttribute(at, 4)); g.setAttribute('iTurn', new InstancedBufferAttribute(turn, 4)); g.instanceCount = n;
-    for (const [scene, mat] of [[this.solid, this.m.plant], [this.casts, this.m.plantDepth]] as const) {
-      if (p.far && scene === this.casts) continue;
-      const it = new Mesh(g, mat); it.frustumCulled = false; it.matrixAutoUpdate = false; scene.add(it); p.meshes.push(it); }
+    const iAt = new InstancedBufferAttribute(at, 4), iTurn = new InstancedBufferAttribute(turn, 4);
+    const put = (scene: Scene, mat: RawShaderMaterial, from: BufferGeometry): void => {
+      const g = new InstancedBufferGeometry();
+      for (const [name, a] of Object.entries(from.attributes)) g.setAttribute(name, a);
+      g.setIndex(from.getIndex()); g.setAttribute('iAt', iAt); g.setAttribute('iTurn', iTurn); g.instanceCount = n;
+      const it = new Mesh(g, mat); it.frustumCulled = p.far; it.matrixAutoUpdate = false; scene.add(it); p.meshes.push(it);
+      if (p.far) { g.boundingSphere = new Sphere().setFromPoints(Array.from({ length: n }, (_, i) => new Vector3(at[i * 4], (at[i * 4 + 1] ?? 0) + 45, at[i * 4 + 2]))); g.boundingSphere.radius += 90; }
+    };
+    put(this.solid, this.m.plant, p.far ? lighter(p.figure, FAR_CELL) : figureGeometry(p.figure));
+    if (!p.far) put(this.casts, this.m.plantDepth, lighter(p.figure, SHADE_CELL));
   }
 
   /** A figure with one still pose standing at (x, y), turned by `yaw` radians, with `sway` in the wind (0 to 1). In the still scenery many of a kind go in one draw. */
   plant(f: Figure, x: number, y: number, id: number, o: { yaw?: number; size?: number; sway?: number; lift?: number; alight?: boolean; far?: boolean } = {}): void {
     const yaw = o.yaw ?? 0, size = o.size ?? 1;
     if (this.recording) {
-      const list = o.far ? this.woods : this.plants;
-      let p = list.get(f);
-      if (!p) list.set(f, p = { figure: f, far: !!o.far, rows: [], meshes: [] });
+      // the far ones by the square they stand in, so that those out of view can be left out
+      const at = `${f.name} ${Math.floor(x / WOOD)} ${Math.floor(y / WOOD)}`;
+      let p = o.far ? this.woods.get(at) : this.plants.get(f);
+      if (!p) { p = { figure: f, far: !!o.far, rows: [], meshes: [] }; if (o.far) this.woods.set(at, p); else this.plants.set(f, p); }
       p.rows.push(x, this.up(x, y) + (o.lift ?? 0), y, size, Math.cos(yaw), Math.sin(yaw), o.sway ?? 0, 2 + id % 29 + (o.alight ? 64 : 0));
       return;
     }
@@ -512,7 +564,8 @@ export class Full3d implements Stage {
     u.uRight.value.set(e[0] ?? 1, e[1] ?? 0, e[2] ?? 0);
     r.setRenderTarget(T.scene); r.setClearColor(this.col.setRGB(...a.horizon), 0); r.clear(true, true, false);
     for (const m of this.landMeshes) if (m.material === this.m.grass) { const b = m.geometry.boundingSphere; m.visible = !!b && b.center.distanceTo(c.position) < GRASS_REACH + b.radius; }
-    r.render(this.solid, c);
+    // the ground after what stands on it: what is hidden costs nothing
+    r.render(this.solid, c); r.render(this.floor, c);
     this.post.material = this.m.sky; r.render(this.post, c);
     r.render(this.late, c);
     this.toon.draw(r, c, T.scene.width, T.scene.height, k, D, a.lit);

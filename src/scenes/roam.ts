@@ -60,7 +60,7 @@ export function setRoaming(want: boolean): boolean {
 // ---------------------------------------------------------------- the camera
 interface Lens { yaw: number; pitch: number; dist: number; fov: number }
 const cam: Lens = { yaw: 0, pitch: VIEWS[0].pitch, dist: VIEWS[0].dist, fov: VIEWS[0].fov }, to: Lens = { ...cam };
-let which: ViewId = 'open', handled = 0, busy = false, x = 0, y = 0, placed: string | null = null, hole = 0;
+let which: ViewId = 'open', handled = 0, busy = false, x = 0, y = 0, placed: string | null = null, hole = 0, arm = 0;
 
 export const viewNow = (): ViewId => which;
 export function setView3d(id: ViewId): void {
@@ -72,7 +72,7 @@ export function turnCamera(yaw: number, pitch = 0, zoom = 1): void {
   to.yaw += yaw; to.pitch = clamp(to.pitch + pitch, ...LIMITS.pitch); to.dist = clamp(to.dist * zoom, ...LIMITS.dist); handled = 100;
 }
 /** Put the camera somewhere at once: for the dev script and pictures. */
-export function placeCamera(yaw: number, pitch: number, dist: number, fov = 44): void { Object.assign(to, { yaw, pitch, dist, fov }); Object.assign(cam, to); handled = 1e9; }
+export function placeCamera(yaw: number, pitch: number, dist: number, fov = 44): void { Object.assign(to, { yaw, pitch, dist, fov }); Object.assign(cam, to); handled = 1e9; arm = 0; }
 
 /** Drags that turn the camera: any mouse button, or a finger on the right half that is not on a button. Two fingers pinch. */
 const drags = new Map<number, { x: number; y: number }>();
@@ -218,23 +218,23 @@ function hidden(s: Full3d, props: readonly Prop[]): boolean {
 }
 
 /** With a low camera, how far back it can stand before a building's wall comes between it and him; it comes in fast and goes back out slowly. */
-let arm = 1;
 function armFor(dist: number, props: readonly Prop[]): number {
   let room = dist;
   if (cam.pitch < 0.38) {
     const dx = Math.sin(cam.yaw), dy = Math.cos(cam.yaw), cp = Math.cos(cam.pitch), rise = Math.tan(cam.pitch);
     for (const p of props) {
       if (!p.solid || p.h < 80 || p.solid.halfW < 24) continue;
-      // where the line from him to the camera enters the building's footprint
-      const pad = 10, x0 = p.x - p.solid.halfW - pad - x, x1 = p.x + p.solid.halfW + pad - x, y0 = p.y - p.solid.up - pad - y, y1 = p.y + p.solid.down + pad - y;
-      const a = dx ? [x0 / dx, x1 / dx] : [x0 <= 0 && x1 >= 0 ? -1e9 : 1e9, 1e9], b = dy ? [y0 / dy, y1 / dy] : [y0 <= 0 && y1 >= 0 ? -1e9 : 1e9, 1e9];
-      const into = Math.max(Math.min(...a), Math.min(...b)), out = Math.min(Math.max(...a), Math.max(...b));
-      if (into > out || into < 0 || into * rise + 24 > p.h) continue;
+      // where the line from him to the camera comes under its eaves; if he stands under them himself, where it meets the wall
+      const left = p.x - p.solid.halfW - x, right = p.x + p.solid.halfW - x, top = p.y - p.solid.up - y, foot = p.y + p.solid.down - y;
+      const pad = left < 34 && right > -34 && top < 34 && foot > -34 ? 6 : 34;
+      const across = (lo: number, hi: number, d: number): [number, number] => (Math.abs(d) > 1e-6 ? [Math.min(lo / d, hi / d), Math.max(lo / d, hi / d)] : lo <= 0 && hi >= 0 ? [-Infinity, Infinity] : [Infinity, Infinity]);
+      const a = across(left - pad, right + pad, dx), b = across(top - pad, foot + pad, dy), into = Math.max(a[0], b[0]);
+      if (into > Math.min(a[1], b[1]) || into < 0 || into * rise + 24 > p.h) continue;
       room = Math.min(room, into / cp);
     }
   }
   const want = Math.max(80, room) / dist;
-  arm += (want - arm) * (want < arm ? 0.3 : 0.05);
+  arm = arm ? arm + (want - arm) * (want < arm ? 0.5 : 0.05) : want;
   return dist * Math.min(1, arm);
 }
 
