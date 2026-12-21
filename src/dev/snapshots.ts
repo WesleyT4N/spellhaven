@@ -32,6 +32,8 @@ export const RECIPES: Recipe[] = [
   { id: 'raid-eve', label: 'Raid: the evening before', from: 'day-7-evening', script: 'area town' },
   { id: 'raid-night', label: 'Raid: the bell rings', from: 'day-7-evening', script: 'area town; clock 20:58' },
   { id: 'raid-domes', label: 'Raid: barrier domes', from: 'day-7-evening', script: 'area town; give barrier 2; tp 33 16; clock 20:50' },
+  { id: 'trail', label: 'Trail: the first old spell', from: 'day-5', script: 'teach ring; teach wall; floor 5; area hill; clock 7:00; tp 23.2 13.6; face ne; mana 99' },
+  { id: 'trail-seal', label: 'Trail: the seal in the mine', from: 'day-5', script: 'teach ring; teach wall; floor 5; mana 99' },
   { id: 'tower-rich', label: 'Tower: stocked up', from: 'day-8', script: 'gold 500; give wood 20; give stone 20' },
 ];
 

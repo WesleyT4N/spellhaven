@@ -1,0 +1,15 @@
+{
+  "cell": 48,
+  "foot": {
+    "x": 24,
+    "y": 45
+  },
+  "rows": [
+    "south"
+  ],
+  "talk": {
+    "sheet": "characters/last-mage/talk.png",
+    "frames": 4,
+    "fps": 7
+  }
+}

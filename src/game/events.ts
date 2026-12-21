@@ -108,6 +108,10 @@ export type GameEvent =
   | { type: 'sown'; tx: number; ty: number; crop: string; x: number; y: number }
   | { type: 'harvested'; tx: number; ty: number; crop: string; item: string; count: number; x: number; y: number }
   | { type: 'plot-refused'; reason: 'seeds' | 'dry' | 'growing' | 'full' }
+  // the last mage's trail (trail.ts): a spell of the mage's (`cast`) landed on one of her old ones without being the
+  // same one, and the same spell cast back at it: a lesson undone, or her seal mended
+  | { type: 'echo-struck'; echo: string; cast: string; x: number; y: number }
+  | { type: 'echo-answered'; echo: string; seal: boolean; x: number; y: number }
   // monsters and hit feel (stream E)
   | { type: 'monster-noticed'; actor: string; row: string; x: number; y: number }
   // `move`: the boss's move being made (data/monsters.ts, `Move.move`); absent for a monster with one attack

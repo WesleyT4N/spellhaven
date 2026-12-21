@@ -180,6 +180,9 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'rock-broken': out.add('rock-break'); if (e.hole) out.add('hole-open'); break;
       case 'floor-cleared': out.add('hole-open'); break;
       case 'floor-entered': if (e.by === 'mouth') out.add('mine-ladder'); else if (e.by === 'lift') out.add('mine-lift'); break;
+      // the last mage's trail: the wrong spell at one of her old ones, a lesson undone, her seal taking hold again
+      case 'echo-struck': out.add('echo-struck'); break;
+      case 'echo-answered': out.add(e.seal ? 'seal-mend' : 'echo-free'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');

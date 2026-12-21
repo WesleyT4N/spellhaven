@@ -8,6 +8,7 @@ import { faced, type Area, type Prop } from './area';
 import { areaOf } from './areas';
 import { tower } from './areas/tower';
 import type { Layout, Spot } from './furniture';
+import { echoArea } from './areas/echoes';
 import { tideArea } from './areas/sea';
 import { MINE, mineHere } from './areas/mine';
 import { MOUNTAIN, mountainWithLift } from './areas/mountain';
@@ -28,9 +29,11 @@ const laid = new WeakMap<Layout, Area>();
  * An area as it is in this World: the fixed area, with the furniture where the player has put it, the sand the
  * tide covers now turned to water (tide.ts), the mine's floor the mage is on as it stands (areas/mine.ts), and the
  * mountain's lift open once he has reached a lift stop. Kept per layout, which is why a move replaces `world.tower.layout`
- * rather than writing into it.
+ * rather than writing into it. On top of all that stand the last mage's old spells (areas/echoes.ts).
  */
-export function areaIn(world: World, id: string): Area {
+export const areaIn = (world: World, id: string): Area => echoArea(world, groundIn(world, id));
+
+function groundIn(world: World, id: string): Area {
   const base = areaOf(id), layout = world.tower.layout;
   if (base.sea) return tideArea(world, base);
   if (id === MINE) return mineHere(world);

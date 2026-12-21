@@ -36,6 +36,7 @@ import { stepLessons } from './lessons';
 import { newStates, stepStates, type StatesState } from './states';
 import { newTime, stepTime, type TimeState } from './time';
 import { stepTide } from './tide';
+import { stepTrail } from './trail';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
 import { stepRemarks, stepTalk } from './talk';
@@ -129,6 +130,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   readRunes(world, intent, events);     // A: rune presses
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
+  stepTrail(world, events);             //    the last mage's old spells: undone by the same spell cast back at them
   stepStates(world, events);            //    lasting states counting down, Burning hurting (before the monsters, so its hurts are read this step)
   stepTide(world, events);              //    the beach's tide: Earth walls setting as banks, the water moving anyone it reaches, the turn at high water
   stepHotbar(world, intent, events);    //    the hotbar: which item is in hand, eating what is held

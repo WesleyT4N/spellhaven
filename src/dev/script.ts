@@ -93,6 +93,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   lock: { takes: '', does: 'press aim lock (locks onto a foe, or lets go)', run: (_, out) => { out.press({ lock: true }); } },
   rune: { takes: '<n>', does: 'press rune key n (1 to 4)', run: ({ a, line }, out) => { out.press({ rune: num(a, line) - 1 }); } },
   shape: { takes: '<shape>', does: 'press a shape key (bolt, spray, ring or wall)', run: ({ a, line }, out) => { out.press({ shape: shape(a, line) }); } },
+  teach: { takes: '<shape>', does: 'the mage knows a shape from here on (an edit)', run: ({ a, line }, out) => { const id = shape(a, line); out.edit(w => { if (!w.spells.shapes.includes(id)) w.spells.shapes.push(id); }); } },
   interact: { takes: '', does: 'press interact', run: (_, out) => { out.press({ interact: true }); } },
   clear: { takes: '', does: 'press clear: the runes pressed so far are dropped', run: (_, out) => { out.press({ clear: true }); } },
   sleep: { takes: '', does: 'go to bed (only works next to the bed; no question asked)', run: (_, out) => { out.press({ sleep: true }); } },

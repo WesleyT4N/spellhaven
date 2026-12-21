@@ -56,6 +56,14 @@ const CARD_NOTES: Record<string, { label: string; note: string }> = {
   'dusk-dusk': { label: 'Dusk at the east gate, the mixed raid', note: 'The same before the raid that comes by all four gates with many Dusk Moths, which fly over walls until they are soaked. Its boss is a bigger Slag Golem.' },
 };
 
+/** The last mage's scenes (game/data/trail.ts), by old spell: what each is called, and what stands there. */
+const MEMORY: Record<string, { label: string; note: string }> = {
+  'old-fire': { label: 'The ball of fire by the tower', note: 'At the ball of fire hanging by the tower\'s path. The first most players find, so she says who she is here.' },
+  'old-wind': { label: 'The wind by the pond', note: 'At the whirlwinds by the pond in the forest.' },
+  'old-wall': { label: 'The wall on the beach', note: 'At the stone wall out on the beach\'s flats, which stands in the sea by evening.' },
+  'old-seal': { label: 'The seal in the mine', note: 'At her fading seal over the crack on the mine\'s fifth floor. The last one: it says where the monsters come from.' },
+};
+
 const TALK = 150, SPEECH = 190, TOWN = '{town}';
 /** A remark over a villager's head: short, so it fits on two lines there. */
 const REMARK = 48;
@@ -73,6 +81,9 @@ export function scriptCatalogue(): ScriptEntry[] {
   for (const key of keysOf(LINES)) {
     const s = STORY[key];
     add({ id: `story.${key}`, section: 'Story', group: s.group, label: s.label, who: nameOf(s.who), note: `${s.note} Each line is one page of the talk box.`, max: SPEECH, most: 4, tokens: [TOWN] });
+  }
+  for (const [id, m] of Object.entries(MEMORY)) {
+    add({ id: `memory.${id}`, section: 'Story', group: 'The last mage\'s trail', label: m.label, who: 'The last mage', note: `${m.note} Once the mage casts the same spell back at it she stands there, pale and see-through, and says these one at a time. She died old and at peace; she is brilliant, impatient and never finishes things.`, max: 130, most: 5 });
   }
   const beats = [...INTRO.map(b => ({ b, group: 'Goals: the arrival' })), ...Object.entries(DAYS).flatMap(([day, rows]) => rows.map(b => ({ b, group: `Goals: day ${day}` })))];
   const seen = new Set<string>();
