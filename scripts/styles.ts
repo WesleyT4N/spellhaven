@@ -2,6 +2,7 @@
 // the names of some styles or people for only those. Each style is a pack of its own, packs/<style>/figures/<name>.glb,
 // worn over packs/smooth, which has everyone the style leaves out.
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { ANIME } from '../art-src/forge/styles/anime';
 import { BEASTS } from '../art-src/forge/styles/beasts';
 import { LEAN } from '../art-src/forge/styles/lean';
 import { PEGS } from '../art-src/forge/styles/pegs';
@@ -10,7 +11,7 @@ import { writeFigure } from '../src/engine/figureFile';
 
 /** As coarse a skin, and as thinned out, as scripts/forge.ts makes the people of packs/smooth. */
 const SKIN = 1.5, OFF = 0.14;
-const STYLES = { story: STORY, lean: LEAN, pegs: PEGS, beasts: BEASTS }, only = process.argv.slice(2);
+const STYLES = { story: STORY, lean: LEAN, pegs: PEGS, beasts: BEASTS, anime: ANIME }, only = process.argv.slice(2);
 /** Is `name` asked for? Yes as well when none of its kind, `all`, is. */
 const wanted = (name: string, all: readonly string[]): boolean => only.includes(name) || !all.some(n => only.includes(n));
 

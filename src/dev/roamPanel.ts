@@ -10,8 +10,8 @@ const KEY = 'spellhaven.roam';
 /** The packs full 3D is made of: the characters and the world's things as models. */
 const MODELS = ['smooth', 'world'];
 /** The character styles being tried (art-src/forge/styles/): a pack worn over the first set, which has whoever it leaves out. */
-const STYLES = [['First set', null], ['Storybook', 'story'], ['Tall', 'lean'], ['Peg dolls', 'pegs'], ['Animals', 'beasts']] as const;
-const STYLE_KEY = 'spellhaven.style';
+const STYLES = [['First set', null], ['Anime', 'anime'], ['Storybook', 'story'], ['Tall', 'lean'], ['Peg dolls', 'pegs'], ['Animals', 'beasts']] as const;
+const STYLE_KEY = 'spellhaven.cast';
 let style: string | null = null;
 
 /** Turn full 3D on or off, with the models it needs. False if this device cannot show it. */
@@ -40,7 +40,7 @@ export async function installRoam(): Promise<void> {
   const built = typeof __ROAM__ !== 'undefined' && __ROAM__;
   if (!built && location.hash !== '#full3d') return;
   const last = readText(STYLE_KEY);
-  style = last === null ? 'story' : STYLES.find(([, pack]) => pack === last)?.[1] ?? null;
+  style = last === null ? 'anime' : STYLES.find(([, pack]) => pack === last)?.[1] ?? null;
   let on = await roam(readText(KEY) !== 'flat');
   const box = Object.assign(document.createElement('div'), { id: 'roam' }), css = Object.assign(document.createElement('style'), { textContent: CSS });
   const of = Object.assign(document.createElement('div'), { className: 'of' });
