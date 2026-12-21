@@ -52,6 +52,9 @@ export function setRoaming(want: boolean): boolean {
   }
   on = want;
   hd.canvas = on && full ? full.canvas : flat.canvas; hd.stage = on ? full : flat.stage;
+  // main.ts shows and hides the canvas in use, so the one left behind is hidden here
+  const idle = on ? flat.canvas : full?.canvas;
+  if (idle) idle.style.visibility = 'hidden';
   // the window's shape is worked out again for the canvas now shown (main.ts)
   window.dispatchEvent(new Event('resize'));
   return true;
