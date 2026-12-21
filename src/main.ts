@@ -9,6 +9,7 @@ import { dev, installDevHook } from './dev/hook';
 import { installDevMenus, openingWorld } from './dev/devMenus';
 import { installLab } from './dev/lab';
 import { installLooks } from './dev/looks';
+import { installRoam } from './dev/roamPanel';
 import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { getScene, setScene } from './scenes/scene';
@@ -56,6 +57,9 @@ function fit(): void {
   const k = Math.min(1, stageRows / backH);
   const hw = Math.max(1, Math.round(backW * k)), hh = Math.max(1, Math.round(backH * k));
   if (hdCanvas.width !== hw || hdCanvas.height !== hh) { hdCanvas.width = hw; hdCanvas.height = hh; }
+  // the full 3D look has a canvas of its own (scenes/roam.ts), a little smaller: its edges are smoothed as it is
+  const free = hd.canvas;
+  if (free && free !== hdCanvas) { const q = Math.min(1, Math.min(stageRows, 1080) / backH); free.width = Math.max(1, Math.round(backW * q)); free.height = Math.max(1, Math.round(backH * q)); }
   stale = true; // resizing a canvas wipes it
 }
 
@@ -67,7 +71,8 @@ function draw(): void {
   layer.fillRect(0, 0, view.w, H);
   hd.drew = false;
   scene.draw(layer);
-  hdCanvas.style.visibility = hd.drew ? 'visible' : 'hidden';
+  hdCanvas.style.visibility = hd.drew && hd.canvas === hdCanvas ? 'visible' : 'hidden';
+  if (hd.canvas && hd.canvas !== hdCanvas) hd.canvas.style.visibility = hd.drew ? 'visible' : 'hidden';
   c.imageSmoothingEnabled = false; // resizing a canvas resets its context
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, canvas.width, canvas.height);
@@ -208,7 +213,7 @@ async function boot(): Promise<void> {
   fit();
   await Promise.all([loadImages(), loadModels(), loadUiFonts()]);
   inkImages(assetData<InkRule>('ink.json'));
-  if (DEV_TOOLS) await installLooks();
+  if (DEV_TOOLS) { await installLooks(); await installRoam(); }
   const title = new TitleScene();
   setScene(title);
   if (DEV_TOOLS) { installDevHook(); installLab(); installDevMenus(); }

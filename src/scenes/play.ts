@@ -38,7 +38,7 @@ import { HitFeelView } from './hitFeelView';
 import { floating } from '../game/furniture';
 import { drawHud, drawHudText } from './hud';
 import { DEV_BOX_LEGEND, drawDevBoxes } from './devBoxes';
-import { drawPropFigure, propFigure } from './figureProps';
+import { drawPropFigure, plantProp, propFigure } from './figureProps';
 import { assetFigure } from '../engine/assets';
 import { FigureView } from './figureView';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
@@ -81,7 +81,8 @@ import { TimberView } from './timberView';
 import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
-import { hdFor, HdView, nightOf } from './hdView';
+import { hd, hdFor, HdView, nightOf } from './hdView';
+import { aimStage, roaming, steer, stepCamera } from './roam';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
@@ -157,6 +158,8 @@ export class PlayScene implements Scene {
   private stills: Prop[] = []; private stillIds: number[] = [];
   /** The HD stage's sheets and atlases for this scene's world (hdView.ts). */
   private hdView = new HdView();
+  /** The stage that view was made for: another one needs everything sent again. */
+  private viewFor = hd.stage;
   /** This frame's world went onto the HD stage, not onto the flat layer. */
   private onStage = false;
   private showDebug = false;
@@ -197,7 +200,10 @@ export class PlayScene implements Scene {
 
   update(): void {
     const w = this.world, touch = touchActive();
-    this.step(readControls({ use: touch && mainButtonUse(w) !== null, clear: clearShown(w), fan: touch && fanShown(w) ? w.spells.shapes : null }));
+    const controls = readControls({ use: touch && mainButtonUse(w) !== null, clear: clearShown(w), fan: touch && fanShown(w) ? w.spells.shapes : null });
+    // in full 3D he walks the way the camera has it
+    if (roaming()) { Object.assign(controls.intent, steer(controls.intent.x, controls.intent.y)); stepCamera(this.overlays.open, w.mage.vx, w.mage.vy); }
+    this.step(controls);
   }
 
   /** One step with the given controls. Returns the World's events (none while an overlay is open). */
@@ -469,21 +475,23 @@ export class PlayScene implements Scene {
    * flat layer is left clear where the stage shows through. Returns false if there is no picture of the ground.
    */
   private drawWorldHd(c: Ctx, flat: { x: number; y: number }, look?: { x: number; y: number }): boolean {
-    const world = this.world, area = areaHere(world), kick = this.feel.offset(), v = this.hdView;
+    const world = this.world, area = areaHere(world), kick = this.feel.offset(), full = roaming();
+    if (this.viewFor !== hd.stage) { this.viewFor = hd.stage; this.hdView = new HdView(); this.warmFor = null; }
+    const v = this.hdView;
     const ground = this.ground.of(area);
     if (!ground) return false;
-    const indoors = isIndoors(world.mage.area), zoom = indoors && !look ? Math.max(1, Math.min(ROOM_ZOOM, view.w / (areaW(area) + 40))) : 1;
+    const indoors = isIndoors(world.mage.area), zoom = indoors && !look && !full ? Math.max(1, Math.min(ROOM_ZOOM, view.w / (areaW(area) + 40))) : 1;
     // a room is small: the camera comes in so it fills the screen, and follows him up and down it
     const vw = view.w / zoom, vh = H / zoom, who = this.cut ?? world.mage;
     const near = zoom === 1 ? flat : { x: Math.round((areaW(area) - vw) / 2), y: Math.round(Math.max(-8, Math.min(areaH(area) - vh + BOTTOM_BARS / zoom, who.y - vh * 0.5))) };
     // the mine is lit as the dead of night whatever the hour, by the glow of his staff and the crystals in its walls
     const cave = world.mage.area === MINE;
-    const cam = { x: near.x - kick.x, y: near.y - kick.y }, minutes = cave ? CAVE_CLOCK : world.time.minutes, night = isIndoors(world.mage.area) ? 0.6 : nightOf(minutes);
+    const cam = full ? aimStage(full, area, look ?? who, kick, world.time.minutes, area.props) : { x: near.x - kick.x, y: near.y - kick.y }, minutes = cave ? CAVE_CLOCK : world.time.minutes, night = isIndoors(world.mage.area) ? 0.6 : nightOf(minutes);
     const focus = look ?? this.cut ?? world.mage;
     v.begin(area, cam, ground, minutes, world.step, { x: focus.x, y: focus.y }, indoors, zoom);
     const r = v.covered;
     v.lit(g => {
-      this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, world.step);
+      if (!full) this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, world.step);
       drawPlots(g, world, world.mage.area, this.groundHere());
       drawDefensesGround(g, world);
       drawRemains(g, this.remains.filter(r => !assetFigure(r.row)));
@@ -506,7 +514,7 @@ export class PlayScene implements Scene {
     if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(this.propShape(p)); });
     stills.forEach((p, i) => this.propLights(p, night, this.stillIds[i] ?? 0));
     // those that are 3D figures are drawn live, so that they sway
-    for (const p of stills) { const f = propFigure(this.propSprite(p)); if (f && inView(p)) drawPropFigure(v, f, p, night, world.step / 60, Math.max(0, p.foot.y - p.h)); }
+    if (!full) for (const p of stills) { const f = propFigure(this.propSprite(p)); if (f && inView(p)) drawPropFigure(v, f, p, night, world.step / 60, Math.max(0, p.foot.y - p.h)); }
     const things: Array<Prop | Actor | Placed> = [...moving, ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
     this.figures.begin();
     this.figures.remains(v, this.remains);
@@ -582,7 +590,9 @@ export class PlayScene implements Scene {
     if (!path) return 0;
     const kind = shapeOf(path).shape, flatProp = kind === 'flat', model = modelFor(path, p.id);
     let id = 0;
-    if (propFigure(path)) id = 0; // drawn live: only the dark at its foot stays with the ground
+    const figure = propFigure(path), full = v.full;
+    if (figure && full) plantProp(full, figure, p, Math.max(0, p.foot.y - p.h));
+    else if (figure) id = 0; // drawn live: only the dark at its foot stays with the ground
     else if (model) id = v.model(path, p.x, p.y, model, { lift: up });
     else {
       const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);

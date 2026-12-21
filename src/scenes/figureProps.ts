@@ -5,6 +5,7 @@ import { assetFigure } from '../engine/assets';
 import type { Figure } from '../engine/figureFile';
 import type { Prop } from '../game/area';
 import { boneRows, type Pose } from './figurePose';
+import type { Full3d } from '../engine/full3d';
 import type { HdView } from './hdView';
 import type { TreePose } from './timberView';
 
@@ -35,4 +36,13 @@ export function drawPropFigure(v: HdView, f: Figure, p: Pick<Prop, 'id' | 'x' | 
   }
   boneRows(f.bones, pose, yaw, rows);
   v.figure(f, p.x, p.y, rows, 0, { upright: true, scale, lift: up, fade: cut?.fade ?? 0, glow: ALWAYS.test(f.name) ? 1 : night > 0.05 ? Math.min(1, night * 1.6) : 0 });
+}
+
+/** Stand one in the full 3D stage's still scenery (engine/full3d.ts), where all of a kind are drawn at once and the wind is the stage's. */
+export function plantProp(s: Full3d, f: Figure, p: Pick<Prop, 'id' | 'x' | 'y'>, lift = 0): void {
+  const kind = VARIES.find(k => k[0].test(f.name)), dice = own(p.id);
+  s.plant(f, p.x, p.y, Math.floor(own(`${p.id}#`) * 1000), {
+    yaw: kind ? (dice * 2 - 1) * kind[1] * Math.PI / 180 : 0, size: 1 + (kind ? (dice * 7 % 1 * 2 - 1) * kind[2] : 0), lift,
+    alight: ALWAYS.test(f.name), sway: /\/(tree|pine)$/.test(f.name) ? 1 : /\/(bush|flowers|hay|washing)/.test(f.name) ? 2 : 0,
+  });
 }

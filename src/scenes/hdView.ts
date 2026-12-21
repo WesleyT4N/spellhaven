@@ -10,6 +10,7 @@ import type { Figure } from '../engine/figureFile';
 import type { FigureOpts } from '../engine/figures';
 import { stripOutline } from '../engine/ink';
 import { Diorama, eachCorner, type DioramaLook } from '../engine/diorama';
+import { Full3d, type Stage } from '../engine/full3d';
 import type { ToonFx } from '../engine/toonFx';
 import { H, view, type Ctx } from '../engine/gfx';
 import { areaH, areaW, TILE, type Area } from '../game/area';
@@ -21,7 +22,7 @@ import { must } from '../must';
 import { Patches, Print } from './hdSheets';
 
 /** The stage. Without WebGL2 there is none, and the world cannot be shown (main.ts says so). */
-interface Hd { stage: Diorama | null; canvas: HTMLCanvasElement | null; layer: Ctx | null; drew: boolean }
+interface Hd { stage: Stage | null; canvas: HTMLCanvasElement | null; layer: Ctx | null; drew: boolean }
 export const hd: Hd = { stage: null, canvas: null, layer: null, drew: false };
 
 /** Set up the stage on its own canvas, under the game's. `layer` is the context the scenes draw to: only it is ever shown in HD. */
@@ -131,7 +132,7 @@ export class HdView {
   private lean = 0; private reach = 0.3; private shadowK = 1;
   private time = 0; private focus = { x: 0, y: 0 }; private indoors = false; private zoom = 1;
 
-  private get stage(): Diorama { return must(hd.stage, 'the HD stage'); }
+  private get stage(): Stage { return must(hd.stage, 'the HD stage'); }
 
   /** The packs worn when the atlas was filled (engine/assets.ts). */
   private atlasOf = wearing();
@@ -222,7 +223,7 @@ export class HdView {
     const f = this.keptFor = { area: this.area, casts: this.shadowK > 0 };
     this.models = 0;
     this.stage.record(f, () => {
-      for (const b of this.backdrop) if (!propFigure(b.path)) this.sprite(b.path, b.x - b.footX, b.y - b.footY, b.y, { shadow: true, sway: 1.2 });
+      if (!this.full) for (const b of this.backdrop) if (!propFigure(b.path)) this.sprite(b.path, b.x - b.footX, b.y - b.footY, b.y, { shadow: true, sway: 1.2 });
       draw();
     });
     this.stillModels = this.models;
@@ -230,12 +231,16 @@ export class HdView {
 
   /** The trees beyond the map's edge that are 3D figures, drawn live as those on the map are. */
   private backdropFigures(): void {
+    if (this.full) return;
     const r = this.rect;
     this.backdrop.forEach((b, i) => {
       const f = propFigure(b.path);
       if (f && b.x > r.x - 60 && b.x < r.x + r.w + 60 && b.y > r.y && b.y < r.y + r.h + 110) drawPropFigure(this, f, { id: `edge-${i}`, x: b.x, y: b.y }, 0, this.time);
     });
   }
+
+  /** The full 3D stage, if that is what this view draws on. */
+  get full(): Full3d | null { return hd.stage instanceof Full3d ? hd.stage : null; }
 
   /** The rectangle of the map the sheets cover. */
   get covered(): { x: number; y: number; w: number; h: number } { return this.rect; }

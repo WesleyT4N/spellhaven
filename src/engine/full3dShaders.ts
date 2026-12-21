@@ -42,14 +42,16 @@ vec3 lampsAt(vec3 p, vec3 n){
   return sum;
 }
 vec3 hazed(vec3 c, vec3 p){ return mix(c, uHorizon, smoothstep(uHaze.x, uHaze.y, distance(p, uEye))); }
-// a colour in its three tones, lit
+`;
+/** A colour in its three tones, lit (a pixel shader's: the edge between two tones is a pixel wide). */
+const CEL = `
 vec3 cel(vec3 li, vec3 ba, vec3 da, vec3 p, vec3 n, float shine){
   float l = dot(n, uSun), w = max(fwidth(l), 0.002);
   float on = clamp((l - 0.05) / w + 0.5, 0.0, 1.0);
   if (on > 0.0) on *= sunAt(p, n);
   float hi = clamp((l - 0.78) / w + 0.5, 0.0, 1.0) * on;
   vec3 c = mix(da * uShade, mix(ba, li, hi) * uLit, on);
-  c += mix(ba, li, 0.4) * lampsAt(p, n) * mix(1.0, 0.45, on * min(1.0, dot(uLit, vec3(0.34))));
+  c += mix(ba, li, 0.4) * lampsAt(p, n) * mix(1.0, 0.16, on * min(1.0, dot(uLit, vec3(0.34))));
   return mix(c, max(ba, li), shine);
 }
 `;
@@ -82,7 +84,7 @@ export const GROUND_VERT = `${HEAD}
 in vec3 position; in vec3 aN;
 out vec3 vP; out vec3 vN;
 void main(){ vP = position; vN = aN; gl_Position = uViewProj * vec4(position, 1.0); }`;
-export const GROUND_FRAG = `${HEAD}${LIGHT}${NUMBER}${WINDOW}${NOISE}${LAWN}
+export const GROUND_FRAG = `${HEAD}${LIGHT}${CEL}${NUMBER}${WINDOW}${NOISE}${LAWN}
 in vec3 vP; in vec3 vN;
 uniform sampler2D uKindsA; uniform sampler2D uKindsB; uniform vec3 uGrid; uniform float uSea; uniform float uRock;
 uniform sampler2D uOver; uniform vec4 uOverRect; uniform float uPlain;
@@ -111,7 +113,7 @@ void main(){
     if (top == 3) ba = vec3(0.62, 0.55, 0.40);
     li = ba * 1.08; da = ba * vec3(0.60, 0.58, 0.72);
   } else if (top == 2) { // cobbles: rounded stones in darker joints
-    vec4 c = texture(uNoise, p / 256.0); float e = c.b * 16.0, w = fw * 0.7 + 0.12;
+    vec4 c = texture(uNoise, p / 176.0); float e = c.b * 11.0, w = fw * 0.7 + 0.12;
     vec3 stone = mix(vec3(0.70, 0.68, 0.70), vec3(0.80, 0.76, 0.72), step(0.4, c.a)); stone = mix(stone, vec3(0.62, 0.62, 0.68), step(0.78, c.a));
     float body = smoothstep(1.0 - w, 1.0 + w, e);
     vec3 far_ = vec3(0.70, 0.67, 0.67);
@@ -191,7 +193,7 @@ void main(){
   // the wind shows as a paler wave running over the lawn
   vec3 bright = mix(ba, li * 1.08 + vec3(0.05, 0.05, 0.0), tip * 0.75 + smoothstep(0.55, 0.62, gust) * tip * 0.5);
   if (iOwn > 0.985 && position.y > 6.0) bright = iOwn > 0.9925 ? vec3(1.0, 0.96, 0.88) : vec3(1.0, 0.80, 0.32); // a flower here and there
-  vC = mix(mix(da, ba, tip * 0.4) * uShade, bright * uLit, on) + bright * lampsAt(iAt.xyz + vec3(0.0, 4.0, 0.0), vec3(0.0, 1.0, 0.0)) * mix(1.0, 0.45, on);
+  vC = mix(mix(da, ba, tip * 0.4) * uShade, bright * uLit, on) + bright * lampsAt(iAt.xyz + vec3(0.0, 4.0, 0.0), vec3(0.0, 1.0, 0.0)) * mix(1.0, 0.16, on);
   vC = hazed(vC, at);
   gl_Position = uViewProj * vec4(at, 1.0);
 }`;
@@ -203,7 +205,7 @@ void main(){ o = vec4(vC, 0.0); }`;
 export const WATER_VERT = `${HEAD}
 in vec3 position; uniform float uSea; out vec3 vP; out float vDeep;
 void main(){ vDeep = uSea - position.y; vP = vec3(position.x, uSea, position.z); gl_Position = uViewProj * vec4(vP, 1.0); }`;
-export const WATER_FRAG = `${HEAD}${LIGHT}${NOISE}
+export const WATER_FRAG = `${HEAD}${LIGHT}${CEL}${NOISE}
 in vec3 vP; in float vDeep; uniform float uNight; uniform vec3 uZenith;
 out vec4 o;
 void main(){
@@ -244,6 +246,7 @@ const BONED = (bones: number): string => `uniform vec4 uBones[${bones * 3}]; uni
 vec3 byBone(vec4 q, int b){ return vec3(dot(uBones[b * 3], q), dot(uBones[b * 3 + 1], q), dot(uBones[b * 3 + 2], q)); }
 void stand(out vec3 p, out vec3 n){ int b = int(aPart.x + 0.5); p = byBone(vec4(position, 1.0), b) * uAt.w + uAt.xyz; n = normalize(byBone(vec4(normal, 0.0), b)); }
 float thing(){ return uId; }
+float alight(){ return 1.0; }
 `;
 /** Many standing figures in one draw. `iAt`: x, y up, z, size; `iTurn`: cosine and sine of its turn, how much it sways, its number. */
 const PLANTED = `in vec4 iAt; in vec4 iTurn;
@@ -256,12 +259,15 @@ void stand(out vec3 p, out vec3 n){
   p.z += up * 0.5 * sin(uTime * 1.4 + iAt.z * 0.021 + q.x * 0.05);
   p += iAt.xyz;
 }
-float thing(){ return iTurn.w; }
+float thing(){ return mod(iTurn.w, 64.0); }
+// a building's windows are dark by day and lit after dusk; a fire always burns (64 and up)
+uniform float uNight;
+float alight(){ return max(step(63.5, iTurn.w), mix(0.12, 1.0, uNight)); }
 `;
 const figureVert = (how: string): string => `${HEAD}${FIGURE_IN}${how}
-out vec3 vP; out vec3 vN; out vec3 vLi; out vec3 vBa; out vec3 vDa; flat out vec3 vI;
+out vec3 vP; out vec3 vN; out vec3 vLi; out vec3 vBa; out vec3 vDa; flat out vec3 vI; out float vOpen;
 void main(){
-  stand(vP, vN); vLi = aLight; vBa = aBase; vDa = aDark; vI = vec3(thing(), aPart.y, aPart.z / 255.0);
+  stand(vP, vN); vOpen = aPart.w / 255.0; vLi = aLight; vBa = aBase; vDa = aDark; vI = vec3(thing(), aPart.y, aPart.z / 255.0 * alight());
   gl_Position = uViewProj * vec4(vP, 1.0);
 }`;
 const figureDepth = (how: string): string => `${HEAD}uniform mat4 uShadowMat;
@@ -271,18 +277,20 @@ export const ACTOR_VERT = (bones: number): string => figureVert(BONED(bones));
 export const ACTOR_DEPTH = (bones: number): string => figureDepth(BONED(bones));
 export const PLANT_VERT = figureVert(PLANTED);
 export const PLANT_DEPTH = figureDepth(PLANTED);
-export const DEPTH_FRAG = `precision mediump float; void main(){}`;
-export const FIGURE_FRAG = (cut: boolean): string => `${HEAD}${LIGHT}${NUMBER}${WINDOW}
-in vec3 vP; in vec3 vN; in vec3 vLi; in vec3 vBa; in vec3 vDa; flat in vec3 vI;
-uniform vec4 uTint; uniform float uFade; uniform float uGlow; uniform float uNight;
+/** Only the depth is wanted, but WebGL draws nothing at all for a shader that gives no colour to a picture that has one. */
+export const DEPTH_FRAG = `precision mediump float; out vec4 o; void main(){ o = vec4(1.0); }`;
+export const FIGURE_FRAG = (cut: boolean): string => `${HEAD}${LIGHT}${CEL}${NUMBER}${WINDOW}
+in vec3 vP; in vec3 vN; in vec3 vLi; in vec3 vBa; in vec3 vDa; flat in vec3 vI; in float vOpen;
+uniform vec4 uTint; uniform float uFade; uniform float uGlow;
 out vec4 o;
 void main(){
   ${cut ? 'cut();' : ''}
   if (uFade > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < uFade) discard;
   vec3 n = normalize(gl_FrontFacing ? vN : -vN);
   float g = vI.z * uGlow;
-  ${cut ? '// a building\'s windows are dark by day and lit after dusk\n  g *= mix(0.12, 1.0, uNight);' : ''}
-  vec3 c = cel(mix(vLi, uTint.rgb, uTint.a), mix(vBa, uTint.rgb, uTint.a), mix(vDa, uTint.rgb * 0.8, uTint.a), vP, n, g);
+  // nooks go toward a cool violet, in two steps
+  float w = max(fwidth(vOpen), 0.004); vec3 nook = mix(vec3(0.60, 0.55, 0.72), vec3(1.0), 0.5 * clamp((vOpen - 0.34) / w + 0.5, 0.0, 1.0) + 0.5 * clamp((vOpen - 0.60) / w + 0.5, 0.0, 1.0));
+  vec3 c = cel(mix(vLi * nook, uTint.rgb, uTint.a), mix(vBa * nook, uTint.rgb, uTint.a), mix(vDa * nook, uTint.rgb * 0.8, uTint.a), vP, n, g);
   ${cut ? '' : `// a rim of light on who moves, so they stand out from what is behind them
   float rim = 1.0 - max(0.0, dot(n, normalize(uEye - vP))); c += uLit * mix(vBa, vec3(1.0), 0.3) * 0.22 * smoothstep(0.66, 0.70, rim) * step(0.0, dot(n, uSun) + 0.25);`}
   o = vec4(hazed(c, vP), uFade > 0.0 ? 0.0 : numbered(vI.x, vI.y));
@@ -305,7 +313,7 @@ vec4 pixel(sampler2D t, vec2 px, vec2 size){
 }
 vec4 art(float which, vec2 px){ return which < 0.5 ? pixel(uAtlas0, px, uSize0) : pixel(uAtlas1, px, uSize1); }
 `;
-export const FACE_FRAG = `${HEAD}${LIGHT}${NUMBER}${WINDOW}${PIXELS}
+export const FACE_FRAG = `${HEAD}${LIGHT}${CEL}${NUMBER}${WINDOW}${PIXELS}
 in vec3 vP; in vec2 vUv; flat in float vTex; flat in float vThing; in float vGlow; in float vFade;
 out vec4 o;
 void main(){
@@ -322,7 +330,7 @@ export const FACE_DEPTH = `${HEAD}uniform mat4 uShadowMat;
 in vec3 position; in vec2 aUv; in vec4 aHow; out vec2 vUv; flat out float vTex;
 void main(){ vUv = aUv; vTex = mod(aHow.x, 2.0); gl_Position = uShadowMat * vec4(position, 1.0); }`;
 export const ART_DEPTH_FRAG = `${HEAD}${PIXELS}
-in vec2 vUv; flat in float vTex; void main(){ if (art(vTex, vUv).a < 0.5) discard; }`;
+in vec2 vUv; flat in float vTex; out vec4 o; void main(){ if (art(vTex, vUv).a < 0.5) discard; o = vec4(1.0); }`;
 /** A picture standing at a point, turned about the upright to face `uRight` (the camera, or the sun while shadows are drawn). `aOff`: across, up. */
 const cardVert = (matrix: string): string => `${HEAD}uniform mat4 uShadowMat; uniform vec3 uRight;
 in vec3 position; in vec2 aOff; in vec2 aUv; in vec4 aHow; out vec3 vP; out vec2 vUv; flat out float vTex; out float vGlow;
@@ -333,7 +341,7 @@ void main(){
 }`;
 export const CARD_VERT = cardVert('uViewProj');
 export const CARD_DEPTH = cardVert('uShadowMat');
-export const CARD_FRAG = `${HEAD}${LIGHT}${PIXELS}
+export const CARD_FRAG = `${HEAD}${LIGHT}${CEL}${PIXELS}
 in vec3 vP; in vec2 vUv; flat in float vTex; in float vGlow; out vec4 o;
 void main(){
   vec4 t = art(vTex, vUv);
@@ -403,6 +411,7 @@ void main(){
     if (other == id) continue;
     float d = away(at), near = min(d, mine), top = d < mine ? other : id;
     if (top < 7.5) continue; // the nearer one is not inked
+    if (top < 15.5 && min(other, id) < 7.5 && abs(d - mine) < 40.0) continue; // where a blade of grass goes into the ground
     // how wide a line is here, against how far this look reached
     float wide = clamp(uWide.y / near, uWide.z, 1.0);
     if (floor(other / 8.0) == floor(id / 8.0)) wide *= 0.62; // a line inside a thing is finer

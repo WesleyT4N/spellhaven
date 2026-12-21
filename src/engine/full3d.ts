@@ -178,7 +178,7 @@ interface Plants { figure: Figure; rows: number[]; meshes: Mesh[] }
 export class Full3d implements Stage {
   /** The land of the area shown, the air of the hour, and where the camera is. A scene sets them before `begin`. */
   view: View3d = { x: 0, y: 0, h: 24, yaw: 0, pitch: 0.7, dist: 420, fov: 40 };
-  air: Air = { sun: [0, 1, 0], lit: [1, 1, 1], shade: [0.6, 0.6, 0.8], zenith: [0.3, 0.6, 0.9], horizon: [0.8, 0.9, 1], cloud: [1, 1, 1], haze: [900, 2200], night: 0, open: true, sea: -999 };
+  air: Air = { sun: [0, 1, 0], lit: [1, 1, 1], shade: [0.6, 0.6, 0.8], zenith: [0.3, 0.6, 0.9], horizon: [0.8, 0.9, 1], cloud: [1, 1, 1], haze: [900, 2200], night: 0, open: true, shadows: true, sea: -999 };
   /** The round window cut in what hides the mage, 0 (shut) to 1. */
   window = 0;
   scenery: unknown = null;
@@ -222,7 +222,7 @@ export class Full3d implements Stage {
       ground: shader(GROUND_VERT, GROUND_FRAG, { ...u }, front), grass: shader(GRASS_VERT, GRASS_FRAG, { ...u }, SOLID),
       water: shader(WATER_VERT, WATER_FRAG, { ...u }, { ...OVER, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, side: DoubleSide }),
       actor: shader(ACTOR_VERT(BONES), FIGURE_FRAG(false), { ...u, ...one }, front), actorDepth: shader(ACTOR_DEPTH(BONES), DEPTH_FRAG, { ...u, ...one }, SOLID),
-      plant: shader(PLANT_VERT, FIGURE_FRAG(true), { ...u, uTint: v4(), uFade: num(), uGlow: num(1) }, front), plantDepth: shader(PLANT_DEPTH, DEPTH_FRAG, { ...u }, SOLID),
+      plant: shader(PLANT_VERT, FIGURE_FRAG(true), { ...u, uTint: { value: new Vector4(0, 0, 0, 0) }, uFade: num(), uGlow: num(1) }, front), plantDepth: shader(PLANT_DEPTH, DEPTH_FRAG, { ...u }, SOLID),
       face: shader(FACE_VERT, FACE_FRAG, { ...u }, SOLID), faceDepth: shader(FACE_DEPTH, ART_DEPTH_FRAG, { ...u }, SOLID),
       card: shader(CARD_VERT, CARD_FRAG, { ...u }, SOLID), cardDepth: shader(CARD_DEPTH, ART_DEPTH_FRAG, { ...u }, SOLID),
       glow: shader(GLOW_VERT, GLOW_FRAG, { ...u }, { ...OVER, blendSrc: OneFactor, blendDst: OneFactor }),
@@ -366,12 +366,12 @@ export class Full3d implements Stage {
   }
 
   /** A figure with one still pose standing at (x, y), turned by `yaw` radians, with `sway` in the wind (0 to 1). In the still scenery many of a kind go in one draw. */
-  plant(f: Figure, x: number, y: number, id: number, o: { yaw?: number; size?: number; sway?: number; lift?: number } = {}): void {
+  plant(f: Figure, x: number, y: number, id: number, o: { yaw?: number; size?: number; sway?: number; lift?: number; alight?: boolean } = {}): void {
     const yaw = o.yaw ?? 0, size = o.size ?? 1;
     if (this.recording) {
       let p = this.plants.get(f);
       if (!p) this.plants.set(f, p = { figure: f, rows: [], meshes: [] });
-      p.rows.push(x, this.up(x, y) + (o.lift ?? 0), y, size, Math.cos(yaw), Math.sin(yaw), o.sway ?? 0, 2 + id % 29);
+      p.rows.push(x, this.up(x, y) + (o.lift ?? 0), y, size, Math.cos(yaw), Math.sin(yaw), o.sway ?? 0, 2 + id % 29 + (o.alight ? 64 : 0));
       return;
     }
     const c = Math.cos(yaw), s = Math.sin(yaw), b = this.oneBone;
@@ -436,6 +436,7 @@ export class Full3d implements Stage {
     for (const i of CORNERS) this.glows.put(x, at, y, i % 2 ? 1 : -1, i > 1 ? 1 : -1, size, r, g, b);
   }
 
+  get canvas(): HTMLCanvasElement { return this.r.domElement; }
   get info(): { calls: number; triangles: number; textures: number; geometries: number; sent: number } {
     const i = this.r.info;
     return { calls: i.render.calls, triangles: i.render.triangles, textures: i.memory.textures, geometries: i.memory.geometries, sent: this.sentBytes };
@@ -494,8 +495,8 @@ export class Full3d implements Stage {
     for (const l of [this.faces, this.stillFaces, this.cards, this.stillCards, this.shades, this.stillShades, this.glows]) this.sentBytes += l.sync();
 
     // 1. the shadows
-    u.uShadowOn.value = a.open ? 1 : 0;
-    if (a.open) {
+    u.uShadowOn.value = a.shadows ? 1 : 0;
+    if (a.shadows) {
       this.aimSun();
       u.uRight.value.set(a.sun[2], 0, -a.sun[0]).normalize();
       r.setRenderTarget(this.shadow); r.clear(true, true, false); r.render(this.casts, this.sunCam);

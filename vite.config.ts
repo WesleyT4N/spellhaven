@@ -29,13 +29,14 @@ const SMALL_PNG = 4096;
 /**
  * What a build packs in for the playtest menus: the jump points, the snapshots made from them, and the snapshot
  * the page opens in, named by PREVIEW_SNAPSHOT (a PR's preview build), with the looks it opens in, named by
- * PREVIEW_LOOKS (`smooth world sound`, see src/dev/looks.ts). The player build gets none of them.
+ * PREVIEW_LOOKS (`smooth world sound`, see src/dev/looks.ts), or in the full 3D look with PREVIEW_ROAM=1
+ * (src/dev/roamPanel.ts). The player build gets none of them.
  */
 function packed(prod: boolean): Record<string, string> {
-  if (prod) return { __JUMPS__: 'null', __SNAPSHOTS__: 'null', __OPEN_IN__: 'null', __LOOKS__: 'null' };
+  if (prod) return { __JUMPS__: 'null', __SNAPSHOTS__: 'null', __OPEN_IN__: 'null', __LOOKS__: 'null', __ROAM__: 'false' };
   const jumps = makeJumps(), snapshots = makeSnapshots(jumps), open = process.env.PREVIEW_SNAPSHOT || null;
   if (open !== null && !snapshots.some(s => s.id === open)) throw new Error(`PREVIEW_SNAPSHOT=${open} is not a snapshot (${snapshots.map(s => s.id).join(', ')})`);
-  return { __JUMPS__: JSON.stringify(jumps), __SNAPSHOTS__: JSON.stringify(snapshots), __OPEN_IN__: JSON.stringify(open), __LOOKS__: JSON.stringify(process.env.PREVIEW_LOOKS || null) };
+  return { __JUMPS__: JSON.stringify(jumps), __SNAPSHOTS__: JSON.stringify(snapshots), __OPEN_IN__: JSON.stringify(open), __LOOKS__: JSON.stringify(process.env.PREVIEW_LOOKS || null), __ROAM__: JSON.stringify(!!process.env.PREVIEW_ROAM) };
 }
 
 export default defineConfig(({ mode, command }) => {

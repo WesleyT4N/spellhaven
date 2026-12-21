@@ -52,6 +52,8 @@ export interface Air {
   night: number;
   /** There is a sky over this place; without one, what lies beyond is `horizon`. */
   open: boolean;
+  /** The light throws shadows here. */
+  shadows: boolean;
   /** How high the water stands, in map pixels. */
   sea: number;
 }
