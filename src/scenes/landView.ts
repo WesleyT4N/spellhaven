@@ -23,13 +23,15 @@ function joins(area: Area, i: number, same: (o: number) => boolean): number {
   SIDES.forEach(([dx, dy], n) => { const o = cellBeside(area, i, dx, dy); if (o >= 0 && same(o)) mask |= 1 << n; });
   return mask;
 }
+/** Which of the three drawings of each cell this one gets, as a number of columns further along. */
+const way = (i: number): number => Math.floor(spotHash(i, 2, 77) * 3) * 16;
 const put = (g: Ctx, row: number, col: number, at: { x: number; y: number }): void => { cell(g, SHEET, col * C, row * C, C, C, at.x - C / 2, at.y - C / 2); };
 
 /** The dry floor under the tall grass, painted into the picture kept of an area's ground (groundView.ts): the ash of what burns covers it. */
 export function drawStraw(g: Ctx, area: Area): void {
   const tall = tallMask(area.id);
   if (!tall) return;
-  tall.forEach((t, i) => { if (t) put(g, ROW.straw, joins(area, i, o => tall[o] === 1), cellMiddle(area, i)); });
+  tall.forEach((t, i) => { if (t) put(g, ROW.straw, way(i) + joins(area, i, o => tall[o] === 1), cellMiddle(area, i)); });
 }
 
 /** What has happened to the ground, over it: ash and embers, flowers, ditches, the water in them and the green along its banks. */
@@ -41,7 +43,7 @@ export function drawLand(g: Ctx, world: World, r: Rect): void {
   for (const [table, row] of [[land.ash, ROW.ash], [land.fire, ROW.embers]] as const) for (const key of Object.keys(table)) {
     const i = Number(key), at = cellMiddle(area, i);
     if (!seen(at)) continue;
-    put(g, row, joins(area, i, black), at);
+    put(g, row, way(i) + joins(area, i, black), at);
     const up = land.bloom[i];
     // flowers come up one cell after another, not all at once
     if (up !== undefined && world.step - up > 20 + spotHash(i, 5, 3) * 90) put(g, ROW.flowers, Math.floor(spotHash(i, 7, 9) * 16), at);
@@ -53,7 +55,7 @@ export function drawLand(g: Ctx, world: World, r: Rect): void {
     if (!seen(at)) continue;
     // it runs on into open water as into more ditch
     const mask = joins(area, i, o => dug(o) || isWater(area, o));
-    put(g, level > 0 ? ROW.water + frame : ROW.ditch, mask, at);
+    put(g, level > 0 ? ROW.water + frame : ROW.ditch, way(i) + mask, at);
     if (level > 0) for (const [dx, dy] of SIDES) {
       const o = cellBeside(area, i, dx, dy);
       if (o >= 0 && !dug(o) && !black(o) && !isWater(area, o)) put(g, ROW.shoots, Math.floor(spotHash(o, 3, 5) * 16), cellMiddle(area, o));
@@ -75,7 +77,7 @@ export class LandView {
     const id = world.mage.area, tall = tallMask(id);
     if (!tall) { this.planted = ''; return; }
     const area = areaOf(id), land = landIn(world, id), fires = land ? Object.keys(land.fire).length : 0;
-    const key = land ? `${id} ${Object.keys(land.ash).length} ${Object.keys(land.ditch).length} ${fires} ${fires ? Math.floor(world.step / REPLANT) : 0} ${world.time.day}` : id;
+    const key = land ? `${id} ${Object.keys(land.ash).length} ${Object.keys(land.bloom).length} ${Object.keys(land.ditch).length} ${fires} ${fires ? Math.floor(world.step / REPLANT) : 0} ${world.time.day}` : id;
     const meadow = v.toon.meadow;
     if (key !== this.planted) { this.planted = key; meadow.plant(tuftsOf(world, id, area, tall, land)); }
     const b = world.land.breeze, left = b.until - world.step;
@@ -87,8 +89,20 @@ export class LandView {
 function tuftsOf(world: World, id: string, area: Area, tall: Uint8Array, land: AreaLand | undefined): Tuft[] {
   const out: Tuft[] = [];
   tall.forEach((t, i) => {
-    if (!t || !tallAt(world, id, i)) return;
-    const at = cellMiddle(area, i), left = land?.fire[i], burnt = left === undefined ? 0 : Math.min(1, 1.1 - left / LAND.burn);
+    if (!t) return;
+    const at = cellMiddle(area, i), since = land?.ash[i];
+    if (since !== undefined && land?.ditch[i] === undefined) {
+      // burned ground: black stubble the day it burned, more and more green among it after
+      const days = Math.max(world.time.day - since, land?.bloom[i] === undefined ? 0 : 1);
+      for (let k = 0; k <= days; k++) {
+        const own = spotHash(i, k, 31);
+        if (own > 0.62) continue;
+        out.push({ x: at.x + (spotHash(i, k, 32) - 0.5) * 14, y: at.y + (spotHash(i, k, 33) - 0.5) * 14, tall: k === 0 ? 3 + own * 6 : 4 + days * 2.5 + own * 4, burnt: k === 0 ? 2 : -1, own });
+      }
+      return;
+    }
+    if (!tallAt(world, id, i)) return;
+    const left = land?.fire[i], burnt = left === undefined ? 0 : Math.min(1, 1.1 - left / LAND.burn);
     for (let k = 0; k < 3; k++) {
       const own = spotHash(i, k, 21);
       out.push({ x: at.x + (k - 1) * 5.2 + (own - 0.5) * 4, y: at.y + (spotHash(i, k, 22) - 0.5) * C, tall: 13 + spotHash(i, k, 23) * 8, burnt, own });

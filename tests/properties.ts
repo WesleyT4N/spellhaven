@@ -34,6 +34,7 @@ import { skillRow } from '../src/game/skills';
 import { MAX_RUNES, spellFor, spellRow, SPELLS } from '../src/game/data/spells';
 import { baseDamage, landEffect, shelled, TAGS, type Tag } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
+import { tallMask } from '../src/game/land';
 import { isSoaked, VILLAGERS } from '../src/game/data/villagers';
 import { EFFECTS, fxFrame } from '../src/game/fx';
 import { IDLE, type Act, type Intent } from '../src/game/intent';
@@ -662,6 +663,8 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
   fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out, he would cast from the next area
   const w = newWorld();
   stateIn(w, 'town').actors = []; // an empty town, so only props and the edge can stop it
+  // with its tall grass burned off: a fire the shot lit in it could go on to land effects of its own
+  w.land.areas['town'] = { fire: {}, ash: Object.fromEntries([...must(tallMask('town'), 'the meadow')].flatMap((t, i) => (t ? [[i, w.time.day]] : []))), ditch: {}, damp: {}, bloom: {} };
   fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out of town would carry him to the forest first
   w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
   const row = must(SPELLS[0], 'SPELLS[0]');

@@ -23,7 +23,10 @@ import { itemRow } from '../game/data/items';
 import { requestRow } from '../game/data/requests';
 import { noteDeed, openRequest, setPropStage } from '../game/requests';
 import { spawnMonster } from '../game/monsters';
-import { giveHint } from '../game/runes';
+import { newLand } from '../game/land';
+import { giveHint, learnShape } from '../game/runes';
+import { giveSkill, skillRow } from '../game/skills';
+import { TWIN_RUNES } from '../game/data/skills';
 import { stepWorld, type World } from '../game/world';
 
 export type Op =
@@ -156,6 +159,12 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   sell: { takes: '<item>', does: 'the other way: sell one to the store', run: ({ a }, out) => { out.press({ act: { kind: 'sell', item: a ?? '' } }); } },
   repair: { takes: '[id]', does: "ask for a tower repair, as the bench's screen does (only works at the bench; default `bench`)", run: ({ a }, out) => { out.press({ act: { kind: 'repair', repair: a ?? 'bench' } }); } },
   order: { takes: '<upgrade>', does: "order a tower upgrade at the smith's book", run: ({ a }, out) => { out.press({ act: { kind: 'order', upgrade: a ?? '' } }); } },
+  teach: { takes: '', does: 'every shape and both rune slots at once, with no lesson and no skill point (an edit)', run: (_, out) => { out.edit(w => {
+    for (const s of SHAPE_IDS) learnShape(w, [], s, 'stone');
+    const twin = skillRow(TWIN_RUNES);
+    if (twin) giveSkill(w, twin);
+  }); } },
+  regrow: { takes: '', does: 'the ground of every area as new: tall grass grown back, ditches gone (an edit)', run: (_, out) => { out.edit(w => { w.land = { ...newLand(), day: w.time.day }; }); } },
   learn: { takes: '<skill>', does: "ask to learn a skill, as the grimoire's Skills page does", run: ({ a }, out) => { out.press({ act: { kind: 'learn', skill: a ?? '' } }); } },
   upgrade: { takes: '<id>', does: 'have a tower upgrade built on the next step (an edit)', run: ({ a }, out) => { const id = a ?? ''; out.edit(w => { w.tower.upgrades.order = { id, day: w.time.day - 1 }; }); } },
   brew: { takes: '<recipe>', does: 'ask the bench to start a brew', run: ({ a }, out) => { out.press({ act: { kind: 'brew', recipe: a ?? '' } }); } },

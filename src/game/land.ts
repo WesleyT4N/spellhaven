@@ -147,9 +147,9 @@ export function light(world: World, events: GameEvent[], id: string, i: number, 
 }
 
 /** Wet a cell: its fire goes out, a ditch takes the water, ash comes up in flowers, and it will not burn for a while. */
-export function wet(world: World, events: GameEvent[], id: string, i: number): void {
+export function wet(world: World, events: GameEvent[], id: string, i: number, quiet = false): void {
   if (i < 0 || layOf(id).water[i] === 1) return;
-  const land = makeLand(world, id), at = cellMiddle(areaOf(id), i);
+  const land = makeLand(world, id), at = { ...cellMiddle(areaOf(id), i), ...(quiet ? { quiet } : {}) };
   if (land.fire[i] !== undefined) {
     delete land.fire[i];
     land.ash[i] = world.time.day;
@@ -157,6 +157,11 @@ export function wet(world: World, events: GameEvent[], id: string, i: number): v
   } else if (land.ash[i] !== undefined && land.bloom[i] === undefined) {
     land.bloom[i] = world.step;
     events.push({ type: 'land-bloomed', ...at });
+    // the wet creeps into the ash round it, and flowers follow a moment later
+    for (const [dx, dy] of [...SIDES, ...CORNERS]) {
+      const o = cellBeside(areaOf(id), i, dx, dy);
+      if (o >= 0 && land.ash[o] !== undefined && land.bloom[o] === undefined) land.bloom[o] = world.step + LAND.creep;
+    }
   }
   const had = land.ditch[i];
   if (had !== undefined) {
@@ -165,8 +170,8 @@ export function wet(world: World, events: GameEvent[], id: string, i: number): v
   } else land.damp[i] = world.step + LAND.damp;
 }
 
-/** The step of an earth bolt's flight its furrow starts at, so it opens a stride ahead of him and not under his feet. */
-const FURROW_FROM = 4;
+/** The step of a bolt's flight it starts marking the ground at, so a furrow opens a stride ahead of him and not under his feet. */
+const BOLT_FROM = 4;
 
 /** Dig a run of cells into a ditch. If every one of them that can be dug already is, the earth fills them in again instead (a bolt's `furrow`, dug bit by bit as it flies, never does). */
 function dig(world: World, events: GameEvent[], id: string, cells: readonly number[], furrow?: { t: number }): void {
@@ -175,7 +180,7 @@ function dig(world: World, events: GameEvent[], id: string, cells: readonly numb
   const land = makeLand(world, id), a = areaOf(id);
   if (!furrow && can.every(i => land.ditch[i] !== undefined)) { fill(world, events, id, can); return; }
   let room = LAND.ditches - Object.keys(land.ditch).length;
-  let quiet = furrow ? furrow.t > FURROW_FROM + 4 : false;
+  let quiet = furrow ? furrow.t > BOLT_FROM + 4 : false;
   for (const i of can) {
     if (land.ditch[i] !== undefined || room-- <= 0) continue;
     land.ditch[i] = 0;
@@ -231,19 +236,24 @@ function blow(world: World, events: GameEvent[], id: string, cells: readonly num
 /** The mage's spells that reached the ground this step. */
 function readSpells(world: World, events: GameEvent[], id: string): void {
   const a = areaOf(id), mage = world.mage.id;
-  const act = (s: SpellRow, cells: readonly number[], way: (x: number, y: number) => { x: number; y: number }): void => {
+  const act = (s: SpellRow, cells: readonly number[], way: (x: number, y: number) => { x: number; y: number }, quiet = false): void => {
     // water first, so a spell of water and another element does not light what it wets
-    if (carries(s, 'water')) for (const i of cells) wet(world, events, id, i);
-    else if (carries(s, 'fire')) for (const i of cells) light(world, events, id, i);
+    if (carries(s, 'water')) for (const i of cells) wet(world, events, id, i, quiet);
+    else if (carries(s, 'fire')) for (const i of cells) light(world, events, id, i, quiet);
     if (carries(s, 'wind')) {
       blow(world, events, id, cells, way);
       const v = way(world.mage.x, world.mage.y);
       if (v.x || v.y) world.land.breeze = { ...v, until: world.step + LAND.breezeSteps };
     }
   };
-  // an earth bolt ploughs a furrow under itself as it flies
+  // a bolt marks the ground it flies over: earth ploughs a furrow, fire draws a burning line, water a damp one, and wind carries flames along
   for (const s of world.spells.shots) {
-    if (s.source.id === mage && carries(spellRow(s.spell), 'earth') && s.t >= FURROW_FROM) dig(world, events, id, cellsAlong(a, s.x - s.vx, s.y - s.vy, s.x, s.y), s);
+    if (s.source.id !== mage || s.t < BOLT_FROM) continue;
+    const row = spellRow(s.spell), under = cellsAlong(a, s.x - s.vx, s.y - s.vy, s.x, s.y), d = Math.hypot(s.vx, s.vy) || 1;
+    // heard once as its line of fire begins, and now and then as water goes over
+    const quiet = carries(row, 'fire') ? burningAt(world, s.x - s.vx * 4, s.y - s.vy * 4) : world.step % 12 !== 0;
+    act(row, under, () => ({ x: s.vx / d, y: s.vy / d }), quiet);
+    if (carries(row, 'earth')) dig(world, events, id, under, s);
   }
   // only what was reported before this line: what the ground does below adds to the same list
   for (const e of events.slice()) {
@@ -322,13 +332,13 @@ function stepFire(world: World, events: GameEvent[], id: string, land: AreaLand,
   }
 }
 
-/** The water's own step: each ditch cell takes one less than the fullest beside it, so it runs out from a pond, and drains when it is cut off. */
+/** The water's own step: each ditch cell takes one less than the fullest beside it, so it runs out from a pond, and sinks away when it is cut off. */
 function stepWater(world: World, events: GameEvent[], id: string, land: AreaLand): void {
   const a = areaOf(id), lay = layOf(id), keys = Object.keys(land.ditch);
   if (!keys.length) return;
   if (world.step % LAND.flow === 0) {
     const dammed = new Set(stateHere(world).actors.filter(o => isPillar(o) && alive(o)).map(o => landCell(a, o.x, o.y)));
-    const next: Array<[string, number]> = [];
+    const next: Array<[string, number]> = [], sinks = world.step % LAND.sink === 0;
     for (const key of keys) {
       const i = Number(key), had = land.ditch[key] ?? 0;
       let best = 0;
@@ -337,6 +347,8 @@ function stepWater(world: World, events: GameEvent[], id: string, land: AreaLand
         if (o < 0) continue;
         best = Math.max(best, lay.water[o] === 1 ? LAND.full : (dammed.has(o) ? 0 : land.ditch[o] ?? 0) - 1);
       }
+      // what stands in a ditch cut off from open water sinks away slowly, so a moat filled by a spell lasts a while
+      if (!dammed.has(i) && best < had && had <= LAND.pour) best = sinks ? had - 1 : had;
       if (best !== had) next.push([key, best]);
     }
     for (const [key, level] of next) {

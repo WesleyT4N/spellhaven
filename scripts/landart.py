@@ -1,8 +1,9 @@
-"""Draws the living ground's art: assets/tiles/land.png, a sheet of cells 16 pixels square (half a tile), 16 to a row.
+"""Draws the living ground's art: assets/tiles/land.png, a sheet of cells 16 pixels square (half a tile), 48 to a row.
 Run: npm run landart (Python with Pillow).
 
 In most rows a cell is picked by its neighbours, N*1 + E*2 + S*4 + W*8, where a letter is 1 when the cell on that side
-is the same kind of ground, so cells side by side make one shape with an uneven rim. The rows:
+is the same kind of ground, so cells side by side make one shape with an uneven rim. Each comes three times over, 16
+columns apart, with a rim and specks of its own, and all of them meet at the cells' edges. The rows:
   0      a dry ditch
   1-4    a ditch with water in it, four frames of it moving
   5      ash
@@ -16,13 +17,15 @@ from PIL import Image
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'tiles', 'land.png')
 rgb = lambda h: (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
 N, E, S, W = 1, 2, 4, 8
-T, ROWS = 16, 10
-sheet = Image.new('RGBA', (T * 16, T * ROWS), (0, 0, 0, 0))
+T, ROWS, WAYS = 16, 10, 3
+sheet = Image.new('RGBA', (T * 16 * WAYS, T * ROWS), (0, 0, 0, 0))
 
 def inset(side, t, seed, deep):
     """How far an open side's rim sits in from the cell's edge at position t along it."""
-    r = random.Random(seed * 977 + side * 131 + (t // 3) * 17)
-    return deep + r.choice((0, 0, 1, 1, 2))
+    # a low swell or a nick somewhere along it, and always the same at both ends, where the next cell's rim takes over
+    r = random.Random(seed * 977 + side * 131)
+    a, b, w, v = r.randrange(3, 7), r.randrange(8, 13), r.randrange(1, 3), r.randrange(1, 3)
+    return deep + (1 if abs(t - a) <= w else 0) + (1 if abs(t - b) <= v else 0)
 
 def shape(mask, seed, deep):
     """Which pixels of a cell belong to it, for one set of neighbours, with open corners rounded off."""
@@ -50,8 +53,9 @@ def rim(ins, mask, x, y):
 def ditch(row, frame):
     lip, deep, dark, mid, light = map(rgb, ('5a3423', '3c2430', '54332f', '6d4433', '8a5a3c'))
     w0, w1, w2, foam = map(rgb, ('1f4f9c', '2f72c4', '4d9fe4', 'd4f1ff'))
-    for mask in range(16):
-        ins, rnd = shape(mask, 5, 1), random.Random(mask + 3)
+    for way in range(WAYS * 16):
+        mask = way % 16
+        ins, rnd = shape(mask, 5 + way // 16, 1), random.Random(way + 3)
         for y in range(T):
             for x in range(T):
                 if not ins[y][x]: continue
@@ -67,39 +71,41 @@ def ditch(row, frame):
                     elif d == 2 or above == 3: c = w0
                     else:
                         # long low ripples that slide by, one frame after the other, and join from cell to cell
-                        k = math.sin((x + frame * 4) * math.tau / 16 + math.sin(y * math.tau / 8) * 1.4)
+                        k = math.sin((x + frame * 4) * math.tau / 16 + math.sin(y * math.tau / 16) * 0.9)
                         c = w2 if k > 0.72 else w1
-                        if k > 0.94 and (x * 3 + y * 5 + frame) % 7 < 2: c = foam
-                sheet.putpixel((mask * T + x, row * T + y), c)
+                        if k > 0.94 and (x * 3 + y * 5 + frame + way // 16 * 3) % 11 < 2: c = foam
+                sheet.putpixel((way * T + x, row * T + y), c)
 
 def ash(row, embers):
     dark, mid, light, pale = map(rgb, ('2b2530', '3b343f', '4e4650', '6f6670'))
     hot, warm = rgb('ff8a2a'), rgb('c23a1e')
-    for mask in range(16):
-        ins, rnd = shape(mask, 9, 0), random.Random(mask * 7 + row)
+    for way in range(WAYS * 16):
+        mask = way % 16
+        ins, rnd = shape(mask, 9 + way // 16, 0), random.Random(way * 7 + row)
         for y in range(T):
             for x in range(T):
                 if not ins[y][x]: continue
                 d = rim(ins, mask, x, y)
-                r = random.Random((x // 2) * 53 + (y // 2) * 97 + mask * 11).random()
+                r = random.Random((x // 2) * 53 + (y // 2) * 97 + way * 11).random()
                 c = dark if d == 1 else mid if r < 0.62 else light if r < 0.93 else dark
                 if not embers and rnd.random() < 0.03: c = pale
                 if embers and d > 1 and r > 0.7: c = hot if r > 0.88 else warm
                 # the rim breaks up into the grass
                 if d == 1 and rnd.random() < 0.35: continue
-                sheet.putpixel((mask * T + x, row * T + y), c)
+                sheet.putpixel((way * T + x, row * T + y), c)
 
 def straw(row):
     a, b, c0 = map(rgb, ('b98a36', '9a6f2c', 'd6aa4c'))
-    for mask in range(16):
-        ins, rnd = shape(mask, 13, 0), random.Random(mask * 5)
+    for way in range(WAYS * 16):
+        mask = way % 16
+        ins, rnd = shape(mask, 13 + way // 16, 0), random.Random(way * 5)
         for y in range(T):
             for x in range(T):
                 if not ins[y][x]: continue
                 d = rim(ins, mask, x, y)
                 if d <= 2 and rnd.random() < (0.6 if d == 1 else 0.3): continue
-                r = random.Random(x * 71 + (y // 3) * 29 + mask).random()
-                sheet.putpixel((mask * T + x, row * T + y), b if r < 0.4 else c0 if r > 0.86 else a)
+                r = random.Random(x * 71 + (y // 3) * 29 + way).random()
+                sheet.putpixel((way * T + x, row * T + y), b if r < 0.4 else c0 if r > 0.86 else a)
 
 def flowers(row):
     petals = [('f7c1e0', 'e56bb0'), ('fff3f0', 'f2b8c6'), ('b7a4ff', '7b5ce0'), ('ffe27a', 'f2a93b')]
@@ -109,12 +115,16 @@ def flowers(row):
         for _ in range(9):
             x, y = r.randrange(1, 15), r.randrange(2, 15)
             sheet.putpixel((i * T + x, row * T + y), leaf if r.random() < 0.5 else stem)
-        spots = [(r.randrange(3, 13), r.randrange(3, 7)), (r.randrange(3, 13), r.randrange(9, 13))][: 1 + (i % 3 > 0)]
+        spots = [(r.randrange(3, 13), r.randrange(4, 7)), (r.randrange(3, 13), r.randrange(10, 13))][: 1 + (i % 3 > 0)]
         for k, (x, y) in enumerate(spots):
             p, q = map(rgb, petals[(i + k) % 4])
-            for dx, dy, c in ((0, -1, p), (-1, 0, p), (1, 0, q), (0, 1, q), (0, 0, rgb('ffd75e'))): sheet.putpixel((i * T + x + dx, row * T + y + dy), c)
-            for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)): sheet.putpixel((i * T + x + dx, row * T + y + dy), ink if dy > 0 else stem)
-            if y + 2 < T: sheet.putpixel((i * T + x, row * T + y + 2), stem)
+            # a head five across: petals two deep, the lower ones in shade, an inked rim under it and a gold eye
+            for dy in range(-3, 4):
+                for dx in range(-3, 4):
+                    d = abs(dx) + abs(dy)
+                    if d > 3 or max(abs(dx), abs(dy)) == 3: continue
+                    c = rgb('ffd75e') if d == 0 else p if d <= 2 and dx + dy <= 0 else q if d <= 2 else ink if dy > 0 else stem
+                    sheet.putpixel((i * T + x + dx, row * T + y + dy), c)
 
 def shoots(row):
     a, b, c0 = map(rgb, ('58c862', '3aa856', '8fe57a'))

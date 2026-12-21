@@ -103,8 +103,8 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'plot-fed': out.add('crop-grow'); break;
       // the living ground (land.ts), in sounds borrowed from spells and wards that do the same thing: stand-ins until it has its own
       case 'land-lit': if (!e.quiet) out.add('react-catch'); break;
-      case 'land-doused': out.add('react-douse'); break;
-      case 'land-bloomed': out.add('crop-grow'); break;
+      case 'land-doused': if (!e.quiet) out.add('react-douse'); break;
+      case 'land-bloomed': if (!e.quiet) out.add('crop-grow'); break;
       case 'land-dug': if (!e.quiet) out.add('moat-churn'); break;
       case 'land-filled': out.add('moat-dry'); break;
       case 'land-flowed': if (!e.quiet) out.add('react-wash'); break;
