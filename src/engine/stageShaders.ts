@@ -1,5 +1,8 @@
 // The shaders of the stage (diorama.ts): how the ground, the cards and models on it, their ink and shadows, and the finished picture
 // are worked out for each pixel. They work in map pixels (x, y on the ground, h above it), as diorama.ts explains.
+// Two rules keep them safe on phones, whose graphics drivers forgive less than a computer's: a picture is read with
+// textureLod (its level given; none has smaller copies) wherever the reading may be skipped for some pixels, since a plain
+// texture() there is undefined in GLSL ES; and nothing is passed between functions in global variables.
 /** How many point lights the stage has. */
 export const LAMPS = 16;
 /** How much nearer its lamp a point is looked up in the lamp's shadow map (scene units), so nothing shadows itself. */
@@ -20,13 +23,13 @@ uniform float uTime;
 vec4 texAA(sampler2D t, vec2 px, vec2 w, vec2 size){
   vec2 f = fract(px);
   vec2 o = clamp((f - 1.0 + w * 0.5) / w, 0.0, 0.5) + clamp((f - w * 0.5) / w, -0.5, 0.0);
-  return texture(t, (floor(px) + 0.5 + o) / size);
+  return textureLod(t, (floor(px) + 0.5 + o) / size, 0.0);
 }
 float outside(vec2 m){ return max(max(-m.x, m.x - uArea.x), max(-m.y, m.y - uArea.y)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 uniform sampler2D uNoise; uniform vec4 uMist; uniform vec4 uView; uniform float uCloud; uniform float uWet;
 // soft noise that repeats, 0 to 1: broad in r, finer in g
-vec2 noise(vec2 p){ return texture(uNoise, p).rg; }
+vec2 noise(vec2 p){ return textureLod(uNoise, p, 0.0).rg; }
 // how much of the sun the drifting clouds let through to a point of the map
 float clouds(vec2 m){ return 1.0 - uCloud * smoothstep(0.5, 0.72, noise(m / vec2(1150.0, 900.0) + uTime * vec2(0.0065, 0.0022)).r); }
 // the air between: haze toward the far side of the view, and low mist that drifts over the ground
@@ -80,12 +83,11 @@ vec3 sunColour(){
   return vec3(0.0);
 #endif
 }
-// how the surface leans, for the light that rakes over it (0 when flat); whether it is a model's face, which turns from
-// a light; and the way most of the lamps' light comes from, gathered as they are added up
-vec3 leans = vec3(0.0); bool faced = false; vec3 from = vec3(0.0);
-// the lamps' light at a point of the map p whose seen side faces n; with always the lamp's shadow is tested whichever way it faces
-vec3 lamps(vec3 p, vec3 n, bool always){
-  vec3 sum = vec3(0.0);
+// the lamps' light at a point of the map p whose seen side faces n. leans is how the surface leans, for the light that
+// rakes over it (0 when flat). With always the lamp's shadow is tested whichever way it faces; without, it is a model's
+// face, which turns from a light. from is given the way most of the light comes from
+vec3 lamps(vec3 p, vec3 n, vec2 leans, bool always, out vec3 from){
+  vec3 sum = vec3(0.0), ways = vec3(0.0);
 #if NUM_POINT_LIGHTS > 0
   for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
     vec4 lamp = uLampAt[i];
@@ -95,9 +97,9 @@ vec3 lamps(vec3 p, vec3 n, bool always){
     if (a <= 0.0) continue;
     vec3 c = pointLights[i].color * a * a;
     vec3 way = normalize(at - p);
-    c *= clamp(1.0 + dot(leans.xy, way.xy) * 1.9, 0.3, 2.1);
-    if (faced) c *= mix(smoothstep(-0.35, 0.55, dot(n, way)), 1.0, max(n.z, 0.0));
-    from += way * (c.r + c.g + c.b);
+    c *= clamp(1.0 + dot(leans, way.xy) * 1.9, 0.3, 2.1);
+    if (!always) c *= mix(smoothstep(-0.35, 0.55, dot(n, way)), 1.0, max(n.z, 0.0));
+    ways += way * (c.r + c.g + c.b);
 #if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
     // looked up a little nearer the lamp, so a card is not darkened by itself
     vec3 back = vPointShadowCoord[0].xyz / vPointShadowCoord[0].w;
@@ -108,6 +110,7 @@ vec3 lamps(vec3 p, vec3 n, bool always){
     sum += c;
   }
 #endif
+  from = ways;
   return sum;
 }
 `;
@@ -201,7 +204,7 @@ void main(){ ${UNPACK}
   // off the map the tile at the edge repeats, so grass stays grass and a road runs on
   vec2 px = (clamp(floor(t), vec2(0.0), cells - 1.0) + fract(t)) * 32.0;
   // the ground's relief, worked out from its picture (FRAG_RELIEF): which way each pixel leans, and what it is made of
-  vec4 rel = texelFetch(uRelief, ivec2(px), 0);
+  vec4 rel = textureLod(uRelief, (floor(px) + 0.5) / uArea, 0.0);
   float isWater = step(0.8, rel.a), isGrass = step(0.1, rel.a) * step(rel.a, 0.4), isStone = step(0.45, rel.a) * step(rel.a, 0.7);
   vec3 col = texAA(uGround, px, w0, uArea).rgb;
 #ifdef WET
@@ -223,10 +226,11 @@ void main(){ ${UNPACK}
   float sh = texture(uShadow, gl_FragCoord.xy / uRes).r;
   float sunHere = 1.0 - sh;
   sunHere *= clouds(m);
-  leans = vec3((rel.rg * 2.0 - 1.0) * (1.0 - isWater), 0.0);
+  vec2 leans = (rel.rg * 2.0 - 1.0) * (1.0 - isWater);
   vec3 sunWay = normalize(toSun());
-  sunHere *= clamp(1.0 + dot(leans.xy, sunWay.xy) * 1.3, 0.45, 1.35);
-  vec3 light = ambientLightColor + sunColour() * sunHere + lamps(vec3(m, 0.0), vec3(0.0, 0.0, 1.0), true);
+  sunHere *= clamp(1.0 + dot(leans, sunWay.xy) * 1.3, 0.45, 1.35);
+  vec3 from;
+  vec3 light = ambientLightColor + sunColour() * sunHere + lamps(vec3(m, 0.0), vec3(0.0, 0.0, 1.0), leans, true, from);
   col *= light;
   if (isWater > 0.5) {
     // on the game's own pixel grid, so the ripples are pixel art too
@@ -234,7 +238,7 @@ void main(){ ${UNPACK}
     vec2 a = noise(q / vec2(150.0, 88.0) + uTime * vec2(0.021, 0.012)), b = noise(q / vec2(118.0, 70.0) - uTime * vec2(0.016, -0.019) + 0.37);
     vec2 rip = vec2(a.g + b.r, a.r + b.g) - 1.0;
     vec2 at = gl_FragCoord.xy / uRes + rip * vec2(0.022, 0.05);
-    vec4 seen = texture(uMirror, at);
+    vec4 seen = textureLod(uMirror, at, 0.0);
     // the sky where nothing stands over the water, with its clouds
     vec3 sky = uSkyC * (0.94 + 0.24 * smoothstep(0.4, 0.8, noise((q + rip * 20.0) / vec2(900.0, 330.0) + uTime * 0.006).r));
     vec3 image = mix(sky, seen.rgb, seen.a);
@@ -258,8 +262,8 @@ void main(){ ${UNPACK}
 #ifdef WET
   if (isWater < 0.5 && pool > 0.02) {
     // what stands over the wet ground shows in it, smeared toward the viewer; a lamp makes a long streak of light
-    vec2 at = gl_FragCoord.xy / uRes + leans.xy * vec2(0.008, 0.02);
-    vec4 seen = texture(uMirror, at) * 0.4 + texture(uMirror, at + vec2(0.0, 0.014)) * 0.3 + texture(uMirror, at + vec2(0.0, 0.034)) * 0.3;
+    vec2 at = gl_FragCoord.xy / uRes + leans * vec2(0.008, 0.02);
+    vec4 seen = textureLod(uMirror, at, 0.0) * 0.4 + textureLod(uMirror, at + vec2(0.0, 0.014), 0.0) * 0.3 + textureLod(uMirror, at + vec2(0.0, 0.034), 0.0) * 0.3;
     vec3 image = mix(uSkyC * 0.75, seen.rgb / max(seen.a, 0.001), step(0.001, seen.a) * clamp(seen.a, 0.0, 1.0));
     col = mix(col, image, pool * (0.34 + 0.2 * isStone));
     // bright things show even in a thin film of water
@@ -290,7 +294,6 @@ void main(){ ${UNPACK}
   bool card = floor(floor(vMisc.x + 0.5) / 4.0) >= ${CARD.toFixed(1)};
   vec3 n = -cross(dFdx(vMap), dFdy(vMap));
   vec3 un = normalize(n), sunWay = normalize(toSun());
-  faced = !card;
   // a model's face takes the sun by how far it turns to it, and the sky by how far it looks up; under it all is the
   // light the ground throws back, strongest low down
   float turned = card ? 0.86 : smoothstep(-0.12, 0.75, dot(un, sunWay)) * 1.2;
@@ -300,7 +303,8 @@ void main(){ ${UNPACK}
   if (sunHere > 0.01) sunHere *= sunLit(true);
   vec3 sky = ambientLightColor * (card ? 1.04 : 0.86 + 0.3 * max(un.z, 0.0));
   if (!card) sky += sunColour() * vec3(0.62, 0.5, 0.36) * (1.0 - max(un.z, 0.0)) * (0.6 + 0.4 * exp(-max(vMap.z, 0.0) / 40.0));
-  vec3 light = sky + sunColour() * sunHere + lamps(vMap, un, card);
+  vec3 from;
+  vec3 light = sky + sunColour() * sunHere + lamps(vMap, un, vec2(0.0), card, from);
   // things darken where they meet the ground
   light *= mix(card ? 0.8 : 0.7, 1.0, max(smoothstep(-1.0, card ? 11.0 : 16.0, vMap.z), card ? 0.0 : smoothstep(0.3, 0.7, un.z)));
   if (card) {
@@ -308,14 +312,14 @@ void main(){ ${UNPACK}
     vec2 size = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? uSize0 : uSize1;
     vec2 to = vec2(sunWay.x * 1.7, -2.0);
     vec2 at = (floor(vUV) + 0.5 + to) / size;
-    float open = 1.0 - (mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? texture(uAtlas0, at).a : texture(uAtlas1, at).a);
+    float open = 1.0 - (mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? textureLod(uAtlas0, at, 0.0).a : textureLod(uAtlas1, at, 0.0).a);
     float inked = smoothstep(0.1, 0.3, dot(t.rgb, vec3(0.3, 0.59, 0.11)));
     light += open * inked * sunColour() * sunHere * vec3(1.1, 0.95, 0.7);
     // and at night the side toward the nearest lamps does
     float strength = length(from);
     if (strength > 0.05) {
       vec2 by = (floor(vUV) + 0.5 + vec2(from.x, -from.z) / strength * 2.0) / size;
-      float lampEdge = 1.0 - (mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? texture(uAtlas0, by).a : texture(uAtlas1, by).a);
+      float lampEdge = 1.0 - (mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? textureLod(uAtlas0, by, 0.0).a : textureLod(uAtlas1, by, 0.0).a);
       light += lampEdge * inked * min(strength, 2.0) * vec3(0.5, 0.36, 0.2);
     }
   }
@@ -396,7 +400,7 @@ void main(){ ${UNPACK}
   if (length(vMap.xy - uOwn.xy) < uOwn.z) discard;
 #endif
   float tex = floor(vMisc.x + 0.5);
-  vec4 t = mod(tex, 4.0) < 0.5 ? texture(uAtlas0, (floor(vUV) + 0.5) / uSize0) : texture(uAtlas1, (floor(vUV) + 0.5) / uSize1);
+  vec4 t = mod(tex, 4.0) < 0.5 ? textureLod(uAtlas0, (floor(vUV) + 0.5) / uSize0, 0.0) : textureLod(uAtlas1, (floor(vUV) + 0.5) / uSize1, 0.0);
   if (t.a < 0.5) discard;
   o = vec4(1.0);
 }`;
@@ -447,7 +451,7 @@ export const FRAG_INK = `precision highp float;
 uniform sampler2D uScene; uniform sampler2D uInkDepth; uniform sampler2D uInkId; uniform vec2 uNearFar; uniform vec2 uPx;
 out vec4 o;
 float inkAt(vec2 uv){
-  float z = texture(uInkDepth, uv).r * 2.0 - 1.0;
+  float z = textureLod(uInkDepth, uv, 0.0).r * 2.0 - 1.0;
   return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
 }
 void main(){
@@ -458,17 +462,17 @@ void main(){
   //   a crease   - the same model and the same distance, but the face turns sharply (a ridge, a corner)
   // Sprites carry their own drawn outline, and hide the line where they stand in front.
   vec2 g = (floor(gl_FragCoord.xy) + 0.5) * uPx;
-  float di = inkAt(g); vec4 mi = texture(uInkId, g);
+  float di = inkAt(g); vec4 mi = textureLod(uInkId, g, 0.0);
   float slack = 2.6 + di * 0.004, outline = 0.0, fold = 0.0, crease = 0.0;
   vec3 beside = vec3(1.0);
   for (int k = 0; k < 8; k++) {
     // the four pixels beside this one, then the four one further out: an outline is two pixels wide, the rest one
     vec2 at = g + (k % 4 == 0 ? vec2(uPx.x, 0.0) : k % 4 == 1 ? vec2(0.0, uPx.y) : k % 4 == 2 ? vec2(-uPx.x, 0.0) : vec2(0.0, -uPx.y)) * (k < 4 ? 1.0 : 2.0);
-    float dk = inkAt(at); vec4 mk = texture(uInkId, at);
+    float dk = inkAt(at); vec4 mk = textureLod(uInkId, at, 0.0);
     bool other = abs(mk.a - mi.a) > 0.002;
-    if (other && dk < di) { outline = 1.0; beside = min(beside, texture(uScene, at).rgb); }
+    if (other && dk < di) { outline = 1.0; beside = min(beside, textureLod(uScene, at, 0.0).rgb); }
     else if (k > 3) continue;
-    else if (!other && di - dk > slack) { fold = max(fold, mix(0.25, 0.8, smoothstep(5.0, 22.0, di - dk))); beside = min(beside, texture(uScene, at).rgb); }
+    else if (!other && di - dk > slack) { fold = max(fold, mix(0.25, 0.8, smoothstep(5.0, 22.0, di - dk))); beside = min(beside, textureLod(uScene, at, 0.0).rgb); }
     else if (!other && k < 2 && abs(di - dk) < slack && dot(mk.rgb * 2.0 - 1.0, mi.rgb * 2.0 - 1.0) < 0.7) crease = 1.0;
   }
   float line = max(outline, fold);
@@ -496,13 +500,13 @@ float depthAt(vec2 uv){
   return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
 }
 float inkAt(vec2 uv){
-  float z = texture(uInkDepth, uv).r * 2.0 - 1.0;
+  float z = textureLod(uInkDepth, uv, 0.0).r * 2.0 - 1.0;
   return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
 }
 void main(){
   float d = depthAt(vUV);
   // the ink's lines, worked out a game pixel at a time (FRAG_INK)
-  vec4 ink = texelFetch(uInkLines, ivec2(floor(vUV / uPx)), 0);
+  vec4 ink = textureLod(uInkLines, (floor(vUV / uPx) + 0.5) / vec2(textureSize(uInkLines, 0)), 0.0);
   float seen = step(abs(d - inkAt(vUV)), 0.75);
   vec3 shown = texture(uScene, vUV).rgb;
   // the line is a dark shade of the darker side of it, so a dark roof is outlined as clearly as a pale wall
@@ -537,19 +541,40 @@ void main(){
   o = vec4(c, 1.0);
 }`;
 
+const RELIEF = `precision highp float;
+in vec2 vUV; uniform sampler2D uGround; uniform vec2 uArea; out vec4 o;
+vec3 px(vec2 p){ return textureLod(uGround, (clamp(p, vec2(0.0), uArea - 1.0) + 0.5) / uArea, 0.0).rgb; }
+`;
+/** How far the picture of the ground is searched for the bank, to each side of a pixel, in steps of BANK_STEP pixels. */
+const BANK_STEPS = 7, BANK_STEP = 2;
+/**
+ * Where the water is, for the relief: r is 1 on a pixel of water, and g is how far along its own row the nearest dry pixel
+ * is (0 to 1 for none to BANK_STEPS steps, 1 also when there is none so near). FRAG_RELIEF looks up and down these for the
+ * nearest of all, which takes far fewer looks than searching all round each pixel.
+ */
+export const FRAG_BANKS = RELIEF + `uniform sampler2D uWater;
+float wet(vec2 p){
+  vec3 c = px(p);
+  float tile = textureLod(uWater, (clamp(p / 32.0, vec2(0.0), uArea / 32.0) + 0.5) / (uArea / 32.0 + 1.0), 0.0).r;
+  return step(0.12, tile) * step(c.r * 1.35, c.b) * step(c.g * 1.12, c.b);
+}
+void main(){
+  vec2 p = floor(vUV * uArea);
+  float here = wet(p), far = here * ${(BANK_STEPS + 1).toFixed(1)};
+  for (int k = 1; k <= ${BANK_STEPS}; k++) {
+    float d = float(k), dry = 1.0 - min(wet(p - vec2(d * ${BANK_STEP.toFixed(1)}, 0.0)), wet(p + vec2(d * ${BANK_STEP.toFixed(1)}, 0.0)));
+    far = min(far, mix(${(BANK_STEPS + 1).toFixed(1)}, d, dry));
+  }
+  o = vec4(here, far / ${(BANK_STEPS + 1).toFixed(1)}, 0.0, 1.0);
+}`;
 /**
  * The ground's relief, made once for each area from its picture: the paving, the stones and the tufts are painted
  * lighter where they stand up, so the way the paint gets lighter is the way the ground leans (rg). a is what the pixel is
- * made of (0 earth, 0.25 grass, 0.6 stone, 1 water), and b, for water, how near the bank is.
+ * made of (0 earth, 0.25 grass, 0.6 stone, 1 water), and b, for water, how near the bank is (from FRAG_BANKS).
  */
-export const FRAG_RELIEF = `precision highp float;
-in vec2 vUV; uniform sampler2D uGround; uniform sampler2D uWater; uniform vec2 uArea; out vec4 o;
-vec3 px(vec2 p){ return texelFetch(uGround, ivec2(clamp(p, vec2(0.0), uArea - 1.0)), 0).rgb; }
+export const FRAG_RELIEF = RELIEF + `uniform sampler2D uBanks;
 float up(vec2 p){ return dot(px(p), vec3(0.3, 0.59, 0.11)); }
-bool wet(vec2 p){
-  vec3 c = px(p);
-  return texture(uWater, (clamp(p / 32.0, vec2(0.0), uArea / 32.0) + 0.5) / (uArea / 32.0 + 1.0)).r > 0.12 && c.b > c.r * 1.35 && c.b > c.g * 1.12;
-}
+vec2 banks(vec2 p){ return textureLod(uBanks, (clamp(p, vec2(0.0), uArea - 1.0) + 0.5) / uArea, 0.0).rg; }
 void main(){
   vec2 p = floor(vUV * uArea);
   vec3 c = px(p);
@@ -559,15 +584,15 @@ void main(){
   vec2 g = vec2(up(p - vec2(1.0, 0.0)) - up(p + vec2(1.0, 0.0)), up(p - vec2(0.0, 1.0)) - up(p + vec2(0.0, 1.0)));
   g += 0.6 * vec2(up(p - vec2(3.0, 0.0)) - up(p + vec2(3.0, 0.0)), up(p - vec2(0.0, 3.0)) - up(p + vec2(0.0, 3.0)));
   g *= made > 0.5 ? -1.0 : -0.7;
-  float bank = 0.0;
-  if (wet(p)) {
-    made = 1.0;
-    for (int k = 0; k < 16; k++) for (int r = 1; r <= 7; r++) {
-      float a = float(k) * 0.3927, d = float(r) * 2.0;
-      if (d * 1.0 < 16.0 - bank * 14.0 && !wet(p + round(vec2(cos(a), sin(a)) * d))) bank = max(bank, 1.0 - (d - 1.0) / 14.0);
-    }
+  // the nearest dry pixel of all is so far along its row, and so many rows away
+  float near = ${(BANK_STEPS + 1).toFixed(1)};
+  for (int k = -${BANK_STEPS}; k <= ${BANK_STEPS}; k++) {
+    float d = float(k);
+    near = min(near, length(vec2(banks(p + vec2(0.0, d * ${BANK_STEP.toFixed(1)})).g * ${(BANK_STEPS + 1).toFixed(1)}, d)));
   }
-  o = vec4(clamp(g, -1.0, 1.0) * 0.5 + 0.5, bank, made);
+  float isWater = step(0.5, banks(p).r);
+  float bank = isWater * clamp(1.0 - (near * ${BANK_STEP.toFixed(1)} - 1.0) / ${(BANK_STEPS * BANK_STEP).toFixed(1)}, 0.0, 1.0) * step(near, ${BANK_STEPS.toFixed(1)});
+  o = vec4(clamp(g, -1.0, 1.0) * 0.5 + 0.5, bank, max(made, isWater));
 }`;
 
 /** Everything on the stage turned upside down under the ground, as still water and wet stone show it: drawn small, lit simply. */
@@ -589,7 +614,7 @@ uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; unifo
 out vec4 o;
 void main(){ ${UNPACK}
   if (vMap.z < 1.0) discard;
-  vec4 t = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? texture(uAtlas0, (floor(vUV) + 0.5) / uSize0) : texture(uAtlas1, (floor(vUV) + 0.5) / uSize1);
+  vec4 t = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? textureLod(uAtlas0, (floor(vUV) + 0.5) / uSize0, 0.0) : textureLod(uAtlas1, (floor(vUV) + 0.5) / uSize1, 0.0);
   if (t.a < 0.4) discard;
   vec3 light = mix(uPlainLight, vec3(1.0), clamp(vMisc.z, 0.0, 1.0)) * (1.0 + min(vMisc.z, 0.0));
   o = vec4(t.rgb * light + vec3(1.7, 1.05, 0.42) * max(vMisc.z - 1.0, 0.0) * dot(t.rgb, vec3(0.3, 0.59, 0.11)), 1.0);
@@ -635,10 +660,8 @@ void main(){
   float lean = (0.6 + 3.4 * blow) * (0.7 + 0.3 * sin(uTime * 3.1 + root.x * 0.13 + root.y * 0.07)) + sin(uTime * 1.7 + root.x * 0.21) * 0.5;
   float push = 0.0;
   for (int i = 0; i < ${FEET}; i++) {
-    if (uFeet[i].z <= 0.0) continue;
     vec2 d = (root - uFeet[i].xy) * vec2(1.0, 1.5);
-    float k = 1.0 - length(d) / uFeet[i].z;
-    if (k <= 0.0) continue;
+    float k = max(0.0, 1.0 - length(d) / max(uFeet[i].z, 0.001)) * step(0.001, uFeet[i].z);
     push += sign(d.x + 0.01) * k * 7.0; lie = max(lie, k * 0.62);
   }
   // a shorter tuft, or one lying down, is the same picture sunk into the ground, so its pixels stay the size they are
@@ -655,9 +678,8 @@ void main(){
   sun *= 1.0 - uCloud * smoothstep(0.5, 0.72, textureLod(uNoise, root / vec2(1150.0, 900.0) + uTime * vec2(0.0065, 0.0022), 0.0).r);
   vec3 light = uSkyLight * mix(0.8, 1.0, top) + uSunLight * sun * mix(0.72, 1.16 + blow * 0.22, top);
   for (int i = 0; i < ${LAMPS}; i++) {
-    if (uLampAt[i].w <= 0.0) continue;
-    float a = 1.0 - length(vec3(root, 0.0) - uLampAt[i].xyz) * uLampAt[i].w;
-    if (a > 0.0) light += uLampC[i] * a * a * mix(0.7, 1.15, top);
+    float a = max(0.0, 1.0 - length(vec3(root, 0.0) - uLampAt[i].xyz) * uLampAt[i].w) * step(0.000001, uLampAt[i].w);
+    light += uLampC[i] * a * a * mix(0.7, 1.15, top);
   }
   vCol = textureLod(uGround, (aFrom + 0.5) / uArea, 0.0).rgb * light;
 }`;

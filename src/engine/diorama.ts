@@ -16,7 +16,7 @@ import {
   AddEquation, AmbientLight, Box2, Box3, BufferGeometry, Camera, Color, ColorManagement, CustomBlending, DataTexture, DepthTexture,
   DirectionalLight, DoubleSide, DynamicDrawUsage, GLSL3, StaticDrawUsage, HalfFloatType, InterleavedBuffer, InterleavedBufferAttribute,
   BufferAttribute, LessEqualDepth, LinearFilter, LinearSRGBColorSpace, Matrix4, MaxEquation, Mesh, NearestFilter, NoBlending, OneFactor,
-  OneMinusSrcAlphaFactor, BasicShadowMap, Plane, PerspectiveCamera, PlaneGeometry, PointLight, Ray, RawShaderMaterial, RedFormat, RepeatWrapping, RGFormat,
+  OneMinusSrcAlphaFactor, BasicShadowMap, Plane, PerspectiveCamera, PlaneGeometry, PointLight, Ray, RawShaderMaterial, RedFormat, RepeatWrapping,
   Scene, ShaderMaterial, Texture, UniformsLib, UniformsUtils, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderer,
   WebGLRenderTarget, type IUniform, type TextureDataType,
 } from 'three';
@@ -25,7 +25,7 @@ import { isRecord } from '../guards';
 import { ToonFx } from './toonFx';
 import { between, plant, TUFT_BYTES, TUFT_FLOATS, TUFT_H, TUFT_KINDS, TUFT_W, type Planted } from './meadow';
 import {
-  CARD, FEET, FRAG_BLUR, FRAG_BRIGHT, FRAG_CARD, FRAG_COPY, FRAG_DEPTH, FRAG_FINAL, FRAG_FRONT, FRAG_GLOW, FRAG_GROUND, FRAG_ID, FRAG_INK, FRAG_MEADOW,
+  CARD, FEET, FRAG_BANKS, FRAG_BLUR, FRAG_BRIGHT, FRAG_CARD, FRAG_COPY, FRAG_DEPTH, FRAG_FINAL, FRAG_FRONT, FRAG_GLOW, FRAG_GROUND, FRAG_ID, FRAG_INK, FRAG_MEADOW,
   FRAG_MIRROR, FRAG_RELIEF, FRAG_SHADOW, FRAG_SUN_GROUND, LAMPS, VERT_FULL, VERT_GLOW, VERT_GLOW_MIRROR, VERT_LIT, VERT_MEADOW, VERT_MIRROR, VERT_WORLD,
 } from './stageShaders';
 
@@ -153,7 +153,7 @@ const shared = () => ({
   uLampAt: { value: Array.from({ length: LAMPS }, () => new Vector4()) },
   uAtlas0: tex(), uAtlas1: tex(), uGround: tex(), uOver: tex(), uShadow: tex(), uWater: tex(),
   // the clouds, the haze, the wet, and the light as the grass and the reflections take it
-  uNoise: tex(), uRelief: tex(), uMirror: tex(), uTufts: tex(), uTuftSize: { value: new Vector2(TUFT_W * TUFT_KINDS, TUFT_H) },
+  uNoise: tex(), uBanks: tex(), uRelief: tex(), uMirror: tex(), uTufts: tex(), uTuftSize: { value: new Vector2(TUFT_W * TUFT_KINDS, TUFT_H) },
   uMist: vec4(), uView: vec4(), uCloud: num(), uWet: num(), uSkyC: vec3(), uPlainLight: vec3(), uSkyLight: vec3(), uSunLight: vec3(),
   uLampC: { value: Array.from({ length: LAMPS }, () => new Vector3()) }, uFeet: { value: Array.from({ length: FEET }, () => new Vector3()) },
 });
@@ -195,19 +195,20 @@ function pixels<T extends Texture>(t: T, premultiply = true): T {
 
 /** Soft noise that repeats, broad in red and finer in green: the clouds, the gusts, the ripples and the mist are all read off it. */
 function noisePicture(): DataTexture {
-  const N = 128, data = new Uint8Array(N * N * 2);
+  const N = 128, data = new Uint8Array(N * N * 4);
   const at = (x: number, y: number, n: number, seed: number): number => { const s = Math.sin(((x % n) + n) % n * 127.1 + ((y % n) + n) % n * 311.7 + seed * 74.7) * 43758.5453; return s - Math.floor(s); };
   const value = (x: number, y: number, n: number, seed: number): number => {
     const u = x / N * n, v = y / N * n, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b);
     return (at(i, j, n, seed) * (1 - p) + at(i + 1, j, n, seed) * p) * (1 - q) + (at(i, j + 1, n, seed) * (1 - p) + at(i + 1, j + 1, n, seed) * p) * q;
   };
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const k = (y * N + x) * 2;
+    const k = (y * N + x) * 4;
     data[k] = 255 * (value(x, y, 5, 1) * 0.55 + value(x, y, 11, 2) * 0.3 + value(x, y, 23, 3) * 0.15);
     data[k + 1] = 255 * (value(x, y, 13, 4) * 0.6 + value(x, y, 29, 5) * 0.4);
+    data[k + 3] = 255;
   }
-  const t = pixels(new DataTexture(data, N, N, RGFormat, UnsignedByteType), false);
-  t.wrapS = t.wrapT = RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
+  const t = pixels(new DataTexture(data, N, N), false);
+  t.wrapS = t.wrapT = RepeatWrapping; t.needsUpdate = true;
   return t;
 }
 
@@ -228,7 +229,7 @@ export class Diorama {
   private readonly u = shared();
   /** Uniforms of single materials. */
   private readonly mu = own();
-  private readonly m: Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'depth' | 'lampDepth' | 'sunGround' | 'glow' | 'copy' | 'blur' | 'bright' | 'final' | 'ink' | 'relief' | 'mirror' | 'glowMirror' | 'meadow', ShaderMaterial>;
+  private readonly m: Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'depth' | 'lampDepth' | 'sunGround' | 'glow' | 'copy' | 'blur' | 'bright' | 'final' | 'ink' | 'banks' | 'relief' | 'mirror' | 'glowMirror' | 'meadow', ShaderMaterial>;
   /**
    * The lit scene: the lights, what throws shadows (on the CASTS layer, which only the shadow maps see), and the lit
    * meshes, each hidden but while it is drawn (`draw`), so a draw of the scene draws that one mesh in Three.js's light.
@@ -301,6 +302,7 @@ export class Diorama {
       bright: shader(VERT_FULL, FRAG_BRIGHT, mu.bright),
       final: shader(VERT_FULL, FRAG_FINAL, mu.final),
       ink: shader(VERT_FULL, FRAG_INK, mu.ink),
+      banks: shader(VERT_FULL, FRAG_BANKS, u),
       relief: shader(VERT_FULL, FRAG_RELIEF, u),
       mirror: shader(VERT_MIRROR, FRAG_MIRROR, u, DEPTH),
       glowMirror: shader(VERT_GLOW_MIRROR, FRAG_GLOW, {}, { depthTest: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor }),
@@ -401,12 +403,16 @@ export class Diorama {
     if (!pic) return;
     if (this.reliefFor !== this.grounds) {
       this.reliefFor = this.grounds;
-      if (this.relief?.width !== pic.width || this.relief.height !== pic.height) {
-        this.relief?.dispose();
-        this.relief = new WebGLRenderTarget(pic.width, pic.height, { depthBuffer: false, generateMipmaps: false, minFilter: NearestFilter, magFilter: NearestFilter });
-      }
+      const sheet = (): WebGLRenderTarget => new WebGLRenderTarget(pic.width, pic.height, { depthBuffer: false, generateMipmaps: false, minFilter: NearestFilter, magFilter: NearestFilter });
+      if (this.relief?.width !== pic.width || this.relief.height !== pic.height) { this.relief?.dispose(); this.relief = sheet(); }
+      // where the water is comes first, and is only needed for the relief
+      const banks = sheet();
+      this.post.material = this.m.banks;
+      this.r.setRenderTarget(banks); this.r.render(this.post, this.flat);
+      u.uBanks.value = banks.texture;
       this.post.material = this.m.relief;
       this.r.setRenderTarget(this.relief); this.r.render(this.post, this.flat);
+      u.uBanks.value = null; banks.dispose();
       u.uRelief.value = this.relief.texture;
     }
     if (!this.grown) {
