@@ -18,7 +18,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | The game with live reload, and an asset lab (F2) that can save tweaks to `assets/` |
-| `npm run build` | Type-check, then build `dist/`: `index.html` with every picture, sound and font as a file beside it, dev tools on (it plays the first week with the bot to make the Jump to menu's starting points and the snapshots) |
+| `npm run build` | Type-check, then build `dist/`: `index.html` with its packed pictures and sounds, music and fonts as files beside it, dev tools on (it plays the first week with the bot to make the Jump to menu's starting points and the snapshots) |
 | `PREVIEW_SNAPSHOT=<id> npm run build` | The same dev build, opening in the snapshot `<id>` (such as `mine-deep` or `raid-night`) instead of the title screen: a PR's preview page. The snapshots are in `src/dev/snapshots.ts`; a dev build page also opens in one when its link ends in `#snapshot-<id>` |
 | `npm run build:prod` | The same into `dist-prod/`, dev tools off |
 | `npm run build:onefile` | The player build as one self-contained `dist-onefile/index.html`, for playing from a downloaded file (the release's web page) |
@@ -35,7 +35,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run test:e2e` | The dev build, its asset lab and the script editor page in a headless browser (run `npm run build` and `npm run build:editor` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
-| `npm run perf` | Measure frame time, canvas calls, allocations and load time of the build in a headless browser, on a desktop and a phone profile (`--only <scene>`, `--profile`, `--json <file>`, `--sites` to name allocations by place; run `npm run build` first). For comparing builds on one machine |
+| `npm run perf` | Measure frame time, canvas calls, allocations and load time of the build in a headless browser, on a desktop and a phone profile (`--only <scene>`, `--profile`, `--json <file>`, `--sites` to name allocations by place, `--load` for how the page opens over a phone's network; run `npm run build` first). For comparing builds on one machine |
 | `npm run week` | A bot plays the first week from New game through the week's two defense nights and prints what each day earned, the requests done and how each night went (`--seed n`, `--hands n` for another player, `--lazy` for one who does not prepare, `--log` for every note it made) |
 | `npm run tiles` | Rebuild the ground art in `assets/tiles/` (the waves on the shore among it) and `assets/decals/` from `art-src/` (needs Python with Pillow) |
 | `npm run title` | Rebuild the title screen logo, its shine and the sparkles in `assets/ui/title/` (needs Python with Pillow) |
