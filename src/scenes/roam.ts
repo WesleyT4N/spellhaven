@@ -4,15 +4,16 @@
 //
 // Looks only: the rules still know a flat map and eight ways to walk. With the camera turned, `steer` turns what the
 // player pushes into the map's own ways. The numbers are Claude's picks.
+import { propFigure, plantProp } from './figureProps';
 import { Full3d, type Stage } from '../engine/full3d';
 import type { Air, Land } from '../engine/land';
 import { H, view } from '../engine/gfx';
 import { touchActive } from '../engine/input';
-import type { Area, Prop } from '../game/area';
+import { areaW, type Area, type Prop } from '../game/area';
 import { MINE } from '../game/areas/mine';
 import { tideLevel } from '../game/areas/sea';
 import { hd, nightOf } from './hdView';
-import { buildLand, seaPx, WATER_LEVEL } from './landBuild';
+import { buildLand, seaPx, WATER_LEVEL, woodsRound } from './landBuild';
 import { tapTarget } from './layout';
 import { isIndoors } from './shadows';
 
@@ -178,6 +179,10 @@ function airOf(area: string, minutes: number): Air {
 const lands = new Map<string, Land>();
 /** What each area's land was built from: the mine lays its floors out anew. */
 const from = new Map<string, Uint8Array>();
+/** The woods beyond an area's edge, for the still scenery. */
+export function plantWoods(s: Full3d, a: Area): void {
+  woodsRound(a, landOf(a)).forEach((t, i) => { const f = propFigure(t.sprite); if (f) plantProp(s, f, { id: `far-${i}`, x: t.x, y: t.y }, 0, t.size); });
+}
 function landOf(a: Area): Land {
   const had = lands.get(a.id);
   if (had && (a.sea || from.get(a.id) === a.corners)) return had;
@@ -202,6 +207,27 @@ function hidden(s: Full3d, props: readonly Prop[]): boolean {
   return false;
 }
 
+/** With a low camera, how far back it can stand before a building's wall comes between it and him; it comes in fast and goes back out slowly. */
+let arm = 1;
+function armFor(dist: number, props: readonly Prop[]): number {
+  let room = dist;
+  if (cam.pitch < 0.38) {
+    const dx = Math.sin(cam.yaw), dy = Math.cos(cam.yaw), cp = Math.cos(cam.pitch), rise = Math.tan(cam.pitch);
+    for (const p of props) {
+      if (!p.solid || p.h < 80 || p.solid.halfW < 24) continue;
+      // where the line from him to the camera enters the building's footprint
+      const pad = 10, x0 = p.x - p.solid.halfW - pad - x, x1 = p.x + p.solid.halfW + pad - x, y0 = p.y - p.solid.up - pad - y, y1 = p.y + p.solid.down + pad - y;
+      const a = dx ? [x0 / dx, x1 / dx] : [x0 <= 0 && x1 >= 0 ? -1e9 : 1e9, 1e9], b = dy ? [y0 / dy, y1 / dy] : [y0 <= 0 && y1 >= 0 ? -1e9 : 1e9, 1e9];
+      const into = Math.max(Math.min(...a), Math.min(...b)), out = Math.min(Math.max(...a), Math.max(...b));
+      if (into > out || into < 0 || into * rise + 24 > p.h) continue;
+      room = Math.min(room, into / cp);
+    }
+  }
+  const want = Math.max(80, room) / dist;
+  arm += (want - arm) * (want < arm ? 0.3 : 0.05);
+  return dist * Math.min(1, arm);
+}
+
 /**
  * Set the stage for a frame, before the view begins it: the land under it, the light of the hour, and the camera on
  * `at` (whoever it follows). Gives the flat camera the view should reckon with: the screen centred on him.
@@ -213,9 +239,10 @@ export function aimStage(s: Full3d, area: Area, at: { x: number; y: number }, ki
   s.land(landOf(area), area.id === MINE);
   s.air = airOf(area.id, minutes);
   const room = isIndoors(area.id);
+  s.room = room ? [32, 64, areaW(area) - 32, 264] : null;
   // a room is a doll's house: seen from the front, never from behind its back wall
   const yaw = room ? Math.max(-0.7, Math.min(0.7, Math.atan2(Math.sin(cam.yaw), Math.cos(cam.yaw)))) : cam.yaw;
-  s.view = { x: x + kick.x, y: y + kick.y, h: 24, yaw, pitch: room ? Math.max(0.42, cam.pitch) : cam.pitch, dist: room ? Math.min(cam.dist, 330) : cam.dist, fov: cam.fov };
+  s.view = { x: x + kick.x, y: y + kick.y, h: 24, yaw, pitch: room ? Math.max(0.42, cam.pitch) : cam.pitch, dist: room ? Math.min(cam.dist, 330) : armFor(cam.dist, props), fov: cam.fov };
   hole += ((hidden(s, props) ? 1 : 0) - hole) * 0.18; s.window = hole < 0.03 ? 0 : hole;
   return { x: Math.round(x - view.w / 2), y: Math.round(y - H / 2) };
 }

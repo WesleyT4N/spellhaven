@@ -19,10 +19,12 @@ const LIGHT = `
 uniform vec3 uSun; uniform vec3 uLit; uniform vec3 uShade; uniform vec3 uHorizon; uniform vec2 uHaze;
 uniform sampler2DShadow uShadowMap; uniform mat4 uShadowMat; uniform float uShadowOn; uniform vec4 uShadowAt;
 uniform vec4 uLampAt[${LAMPS}]; uniform vec3 uLampCol[${LAMPS}]; uniform int uLampN;
+// how far toward the sun a point's shadow is looked up from: a figure clears its own height, so a hat leaves its wearer's face in the light
+float gClear = 0.0;
 // how much of the sun reaches a point: 0 or 1, with an edge a pixel wide
 float sunAt(vec3 p, vec3 n){
   if (uShadowOn < 0.5) return 1.0;
-  vec4 q = uShadowMat * vec4(p + n * 1.6, 1.0);
+  vec4 q = uShadowMat * vec4(p + n * 1.6 + uSun * gClear, 1.0);
   vec3 s = q.xyz * 0.5 + 0.5;
   float e = uShadowAt.x * 0.75;
   float v = texture(uShadowMap, s + vec3(-e, -e * 0.4, 0.0)) + texture(uShadowMap, s + vec3(e * 0.4, -e, 0.0)) + texture(uShadowMap, s + vec3(e, e * 0.4, 0.0)) + texture(uShadowMap, s + vec3(-e * 0.4, e, 0.0));
@@ -39,7 +41,8 @@ vec3 lampsAt(vec3 p, vec3 n){
     float t = dot(n, normalize(d));
     sum += uLampCol[i] * k * mix(0.35, 1.0, smoothstep(-0.05, 0.05, t));
   }
-  return sum;
+  // several lamps, or one very near, never burn a colour out
+  return sum * 0.85 / (1.0 + 0.55 * max(sum.r, max(sum.g, sum.b)));
 }
 vec3 hazed(vec3 c, vec3 p){ return mix(c, uHorizon, smoothstep(uHaze.x, uHaze.y, distance(p, uEye))); }
 `;
@@ -87,9 +90,11 @@ void main(){ vP = position; vN = aN; gl_Position = uViewProj * vec4(position, 1.
 export const GROUND_FRAG = `${HEAD}${LIGHT}${CEL}${NUMBER}${WINDOW}${NOISE}${LAWN}
 in vec3 vP; in vec3 vN;
 uniform sampler2D uKindsA; uniform sampler2D uKindsB; uniform vec3 uGrid; uniform float uSea; uniform float uRock;
-uniform sampler2D uOver; uniform vec4 uOverRect; uniform float uPlain;
+uniform sampler2D uOver; uniform vec4 uOverRect; uniform float uPlain; uniform vec4 uRoom;
 out vec4 o;
 void main(){
+  // a room's floor ends at its walls, with nothing beyond
+  if (uRoom.z > uRoom.x && (vP.x < uRoom.x || vP.z < uRoom.y || vP.x > uRoom.z || vP.z > uRoom.w)) { o = vec4(uHorizon, 0.0); return; }
   if (uRock > 0.5 && vP.y > 9.0) cut();
   vec2 p = vP.xz;
   vec4 nz = texture(uNoise, p / 170.0), nf = texture(uNoise, p / 61.0);
@@ -121,7 +126,7 @@ void main(){
     ba = mix(far_, ba, near); li = ba * 1.07; da = ba * vec3(0.60, 0.61, 0.76);
   } else if (top == 4) { // the forest's floor: moss and fallen leaves
     float t = nz.r * 0.55 + nf.g * 0.45;
-    ba = mix(vec3(0.33, 0.47, 0.25), vec3(0.42, 0.54, 0.27), smoothstep(0.49, 0.51, t)); ba = mix(ba, vec3(0.50, 0.45, 0.27), smoothstep(0.60, 0.615, nz.g));
+    ba = mix(vec3(0.33, 0.47, 0.25), vec3(0.42, 0.54, 0.27), smoothstep(0.49, 0.51, t)); ba = mix(ba, vec3(0.50, 0.45, 0.27), smoothstep(0.60, 0.615, nz.g) * (1.0 - smoothstep(260.0, 560.0, away)));
     vec4 c = texture(uNoise, p / 150.0 + 0.21); ba = mix(ba, vec3(0.66, 0.50, 0.26), near * smoothstep(4.6, 5.4, c.b * 16.0) * step(0.8, c.a));
     li = ba * 1.1; da = ba * vec3(0.52, 0.60, 0.72);
   } else if (top == 5) { // boards
@@ -251,7 +256,9 @@ float alight(){ return 1.0; }
 /** Many standing figures in one draw. `iAt`: x, y up, z, size; `iTurn`: cosine and sine of its turn, how much it sways, its number. */
 const PLANTED = `in vec4 iAt; in vec4 iTurn;
 void stand(out vec3 p, out vec3 n){
-  vec3 q = position * iAt.w;
+  // a tree or a bush the camera comes right up to makes room for it
+  float room = iTurn.z > 0.5 ? smoothstep(50.0, 130.0, distance(uEye.xz, iAt.xz)) : 1.0;
+  vec3 q = position * iAt.w * room;
   p = vec3(q.x * iTurn.x + q.z * iTurn.y, q.y, q.z * iTurn.x - q.x * iTurn.y);
   n = normalize(vec3(normal.x * iTurn.x + normal.z * iTurn.y, normal.y, normal.z * iTurn.x - normal.x * iTurn.y));
   float up = q.y * 0.012; up *= up * iTurn.z;
@@ -287,6 +294,7 @@ void main(){
   ${cut ? 'cut();' : ''}
   if (uFade > 0.0 && fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.7548777, 0.5698403))) < uFade) discard;
   vec3 n = normalize(gl_FrontFacing ? vN : -vN);
+  ${cut ? '' : 'gClear = 34.0;'}
   float g = vI.z * uGlow;
   // nooks go toward a cool violet, in two steps
   float w = max(fwidth(vOpen), 0.004); vec3 nook = mix(vec3(0.60, 0.55, 0.72), vec3(1.0), 0.5 * clamp((vOpen - 0.34) / w + 0.5, 0.0, 1.0) + 0.5 * clamp((vOpen - 0.60) / w + 0.5, 0.0, 1.0));
@@ -414,10 +422,12 @@ void main(){
     if (top < 15.5 && min(other, id) < 7.5 && abs(d - mine) < 40.0) continue; // where a blade of grass goes into the ground
     // how wide a line is here, against how far this look reached
     float wide = clamp(uWide.y / near, uWide.z, 1.0);
-    if (floor(other / 8.0) == floor(id / 8.0)) wide *= 0.62; // a line inside a thing is finer
+    bool inner = floor(other / 8.0) == floor(id / 8.0);
+    if (inner) wide *= 0.62; // a line inside a thing is finer
     // a neighbour at full reach counts only where the line is that wide: closer looks stand for finer lines
     if (wide < 0.98) { float o2 = floor(textureLod(uTex, vUV + D[i] * s * wide, 0.0).a * 255.0 + 0.5); if (o2 == id) continue; }
-    sum += 1.0 - smoothstep(uHaze.x * 0.6, uHaze.y, near);
+    // and fades with distance, or small things (flowers) would be all line
+    sum += (1.0 - smoothstep(uHaze.x * 0.6, uHaze.y, near)) * (inner ? 1.0 - 0.72 * smoothstep(230.0, 620.0, near) : 1.0);
   }
   float ink = smoothstep(0.06, 0.34, sum / 12.0);
   o = vec4(mix(c.rgb, mix(c.rgb * 0.22, uInk, 0.55), ink * 0.94), 1.0);

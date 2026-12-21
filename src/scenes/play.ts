@@ -82,7 +82,7 @@ import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
 import { hd, hdFor, HdView, nightOf } from './hdView';
-import { aimStage, roaming, steer, stepCamera } from './roam';
+import { aimStage, plantWoods, roaming, steer, stepCamera } from './roam';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
@@ -511,7 +511,7 @@ export class PlayScene implements Scene {
       v.still(p.id, this.propSprite(p), p.x, p.y);
       stills.push(p);
     }
-    if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(this.propShape(p)); });
+    if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(this.propShape(p)); if (full) plantWoods(full, area); });
     stills.forEach((p, i) => this.propLights(p, night, this.stillIds[i] ?? 0));
     // those that are 3D figures are drawn live, so that they sway
     if (!full) for (const p of stills) { const f = propFigure(this.propSprite(p)); if (f && inView(p)) drawPropFigure(v, f, p, night, world.step / 60, Math.max(0, p.foot.y - p.h)); }
@@ -542,7 +542,7 @@ export class PlayScene implements Scene {
       v.light(world.mage.x, world.mage.y + 6, STAFF_GLOW_H, 190, 1.25 * k, 1.0 * k, 0.7 * k);
     }
     // the marks over heads and over the board stand up as cards just in front of what they mark, shining by themselves
-    for (const m of [...requestMarks(world), ...storyMarks(world)]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 });
+    for (const m of [...requestMarks(world), ...storyMarks(world)]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, full ? g => { g.save(); g.translate(m.x, m.y - 50); g.scale(0.62, 0.62); g.translate(-m.x, 50 - m.y); m.draw(g); g.restore(); } : m.draw, { glow: 1 });
     v.front(g => {
       drawFx(g, this.fx, 'front');
       if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);
@@ -593,7 +593,8 @@ export class PlayScene implements Scene {
     const figure = propFigure(path), full = v.full;
     if (figure && full) plantProp(full, figure, p, Math.max(0, p.foot.y - p.h));
     else if (figure) id = 0; // drawn live: only the dark at its foot stays with the ground
-    else if (model) id = v.model(path, p.x, p.y, model, { lift: up });
+    // in full 3D a room has a floor of its own: only its walls come from the model
+    else if (model) id = v.model(path, p.x, p.y, full && path === 'props/tower-room.png' ? { ...model, faces: model.faces.filter(f => f.p.some(q => q[2] > 0)) } : model, { lift: up });
     else {
       const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
       const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;

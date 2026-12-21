@@ -51,7 +51,7 @@ const shared = () => ({
   uTime: num(), uEye: v3(), uViewProj: { value: new Matrix4() }, uSun: v3(0, 1, 0), uLit: v3(1, 1, 1), uShade: v3(1, 1, 1), uHorizon: v3(), uZenith: v3(), uCloud: v3(1, 1, 1), uHaze: v2(900, 2000),
   uShadowMap: tex(), uShadowMat: { value: new Matrix4() }, uShadowOn: num(), uShadowAt: v4(),
   uLampAt: { value: Array.from({ length: LAMPS }, () => new Vector4()) }, uLampCol: { value: Array.from({ length: LAMPS }, () => new Vector3()) }, uLampN: num(),
-  uWindow: v4(), uNoise: tex(), uSea: num(-999), uNight: num(), uRight: v3(1, 0, 0), uUp: v3(0, 1, 0),
+  uWindow: v4(), uRoom: v4(), uNoise: tex(), uSea: num(-999), uNight: num(), uRight: v3(1, 0, 0), uUp: v3(0, 1, 0),
   uAtlas0: tex(), uAtlas1: tex(), uSize0: v2(), uSize1: v2(), uOver: tex(), uOverRect: v4(),
   uKindsA: tex(), uKindsB: tex(), uGrid: v3(1, 1, 0), uRock: num(), uPlain: num(), uWalker: v3(), uReach: num(GRASS_REACH), uOpen: num(1), uUnproject: { value: new Matrix4() },
 });
@@ -173,12 +173,15 @@ function noisePicture(): DataTexture {
 /** One moving figure this frame. */
 interface Show { bones: Float32Array<ArrayBuffer>; at: Vector4; tint: Vector4; id: number; fade: number; glow: number }
 /** Standing figures of one kind, all in one draw. */
-interface Plants { figure: Figure; rows: number[]; meshes: Mesh[] }
+/** `far` ones stand beyond the map's edge, where their shadows are not worth drawing. */
+interface Plants { figure: Figure; far: boolean; rows: number[]; meshes: Mesh[] }
 
 export class Full3d implements Stage {
   /** The land of the area shown, the air of the hour, and where the camera is. A scene sets them before `begin`. */
   view: View3d = { x: 0, y: 0, h: 24, yaw: 0, pitch: 0.7, dist: 420, fov: 40 };
   air: Air = { sun: [0, 1, 0], lit: [1, 1, 1], shade: [0.6, 0.6, 0.8], zenith: [0.3, 0.6, 0.9], horizon: [0.8, 0.9, 1], cloud: [1, 1, 1], haze: [900, 2200], night: 0, open: true, shadows: true, sea: -999 };
+  /** The floor of a room (left, top, right, bottom on the map), beyond which there is nothing; null out of doors. */
+  room: readonly [number, number, number, number] | null = null;
   /** The round window cut in what hides the mage, 0 (shut) to 1. */
   window = 0;
   scenery: unknown = null;
@@ -201,7 +204,7 @@ export class Full3d implements Stage {
   // this frame's lists and the still scenery's
   private faces: Rows; private cards: Rows; private shades: Rows; private glows: Rows; private stillFaces: Rows; private stillCards: Rows; private stillShades: Rows;
   private toFaces: Rows; private toCards: Rows; private toShades: Rows; private recording = false;
-  private plants = new Map<Figure, Plants>();
+  private plants = new Map<Figure, Plants>(); private woods = new Map<Figure, Plants>();
   private actors: Array<{ show: Show; lit: Mesh; cast: Mesh }> = []; private actorN = 0;
   private lamps: DioramaLight[] = [];
   private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
@@ -346,10 +349,10 @@ export class Full3d implements Stage {
   record(owner: unknown, draw: () => void): void {
     const lists = [this.stillFaces, this.stillCards, this.stillShades];
     for (const l of lists) { l.length = 0; l.dirty = true; }
-    for (const p of this.plants.values()) { p.rows.length = 0; for (const m of p.meshes) { m.removeFromParent(); m.geometry.dispose(); } p.meshes.length = 0; }
+    for (const p of [...this.plants.values(), ...this.woods.values()]) { p.rows.length = 0; for (const m of p.meshes) { m.removeFromParent(); m.geometry.dispose(); } p.meshes.length = 0; }
     this.toFaces = this.stillFaces; this.toCards = this.stillCards; this.toShades = this.stillShades; this.recording = true;
     try { draw(); } finally { this.toFaces = this.faces; this.toCards = this.cards; this.toShades = this.shades; this.recording = false; }
-    for (const p of this.plants.values()) this.raise(p);
+    for (const p of [...this.plants.values(), ...this.woods.values()]) this.raise(p);
     this.scenery = owner;
   }
 
@@ -362,15 +365,18 @@ export class Full3d implements Stage {
     g.setIndex(from.getIndex());
     for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { at[i * 4 + k] = p.rows[i * 8 + k] ?? 0; turn[i * 4 + k] = p.rows[i * 8 + 4 + k] ?? 0; }
     g.setAttribute('iAt', new InstancedBufferAttribute(at, 4)); g.setAttribute('iTurn', new InstancedBufferAttribute(turn, 4)); g.instanceCount = n;
-    for (const [scene, mat] of [[this.solid, this.m.plant], [this.casts, this.m.plantDepth]] as const) { const it = new Mesh(g, mat); it.frustumCulled = false; it.matrixAutoUpdate = false; scene.add(it); p.meshes.push(it); }
+    for (const [scene, mat] of [[this.solid, this.m.plant], [this.casts, this.m.plantDepth]] as const) {
+      if (p.far && scene === this.casts) continue;
+      const it = new Mesh(g, mat); it.frustumCulled = false; it.matrixAutoUpdate = false; scene.add(it); p.meshes.push(it); }
   }
 
   /** A figure with one still pose standing at (x, y), turned by `yaw` radians, with `sway` in the wind (0 to 1). In the still scenery many of a kind go in one draw. */
-  plant(f: Figure, x: number, y: number, id: number, o: { yaw?: number; size?: number; sway?: number; lift?: number; alight?: boolean } = {}): void {
+  plant(f: Figure, x: number, y: number, id: number, o: { yaw?: number; size?: number; sway?: number; lift?: number; alight?: boolean; far?: boolean } = {}): void {
     const yaw = o.yaw ?? 0, size = o.size ?? 1;
     if (this.recording) {
-      let p = this.plants.get(f);
-      if (!p) this.plants.set(f, p = { figure: f, rows: [], meshes: [] });
+      const list = o.far ? this.woods : this.plants;
+      let p = list.get(f);
+      if (!p) list.set(f, p = { figure: f, far: !!o.far, rows: [], meshes: [] });
       p.rows.push(x, this.up(x, y) + (o.lift ?? 0), y, size, Math.cos(yaw), Math.sin(yaw), o.sway ?? 0, 2 + id % 29 + (o.alight ? 64 : 0));
       return;
     }
@@ -433,7 +439,7 @@ export class Full3d implements Stage {
   light(l: DioramaLight): void { this.lamps.push(l); }
   glow(x: number, y: number, h: number, size: number, r: number, g: number, b: number): void {
     const at = this.up(x, y) + h;
-    for (const i of CORNERS) this.glows.put(x, at, y, i % 2 ? 1 : -1, i > 1 ? 1 : -1, size, r, g, b);
+    for (const i of CORNERS) this.glows.put(x, at, y, i % 2 ? 1 : -1, i > 1 ? 1 : -1, size, r * 0.55, g * 0.55, b * 0.55);
   }
 
   get canvas(): HTMLCanvasElement { return this.r.domElement; }
@@ -480,6 +486,7 @@ export class Full3d implements Stage {
     u.uTime.value = time; u.uEye.value.copy(c.position); u.uViewProj.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); u.uUnproject.value.copy(u.uViewProj.value).invert();
     u.uSun.value.fromArray(a.sun).normalize(); u.uLit.value.fromArray(a.lit); u.uShade.value.fromArray(a.shade); u.uZenith.value.fromArray(a.zenith); u.uHorizon.value.fromArray(a.horizon); u.uCloud.value.fromArray(a.cloud);
     u.uHaze.value.set(a.haze[0] + v.dist, a.haze[1] + v.dist); u.uNight.value = a.night; u.uSea.value = a.sea; u.uOpen.value = a.open ? 1 : 0; u.uPlain.value = 0;
+    const rm = this.room; u.uRoom.value.set(rm?.[0] ?? 0, rm?.[1] ?? 0, rm?.[2] ?? 0, rm?.[3] ?? 0);
     u.uOverRect.value.set(overRect.x, overRect.y, overRect.w, overRect.h);
     const e = c.matrixWorld.elements; u.uUp.value.set(e[4] ?? 0, e[5] ?? 1, e[6] ?? 0); u.uWalker.value.set(focus.x, 0, focus.y);
     // the lamps that count most here, nearest first

@@ -121,9 +121,29 @@ export function buildLand(a: Area): Land {
   return { ...land, ...grass(a, share, (x, y) => landAt(land, x, y)) };
 }
 
+/** A tree of the woods beyond the map's edge. */
+export interface Far { sprite: string; x: number; y: number; size: number }
+/** The woods on the hills round an area: trees in clumps, thick round the forest, none on a road, in water or on a shore. */
+export function woodsRound(a: Area, l: Land): Far[] {
+  const out: Far[] = [], W = l.w, H = l.h;
+  if (a.id === 'tower' || a.id === 'mine') return out;
+  const at = (x: number, y: number): Terrain => cornerAt(a, Math.max(0, Math.min(a.cols, Math.round(x / TILE))), Math.max(0, Math.min(a.rows, Math.round(y / TILE))));
+  for (let y = -760; y < H + 760; y += 52) for (let x = -760; x < W + 760; x += 52) {
+    const px = x + hash(x, y, 21) * 44, py = y + hash(x, y, 22) * 44, off = Math.max(-px, px - W, -py, py - H);
+    if (off < 30 || off > 740) continue;
+    const near = [at(px, py), at(px - 60, py), at(px + 60, py), at(px, py - 60), at(px, py + 60)];
+    if (near.some(t => t !== 'grass' && t !== 'forest')) continue;
+    const deep = near[0] === 'forest', clump = noise(px, py, 190, 23);
+    if (hash(x, y, 24) > (deep ? 0.72 : 0.85 * smooth(0.46, 0.66, clump)) * (1 - 0.55 * smooth(200, 740, off))) continue;
+    if (landAt(l, px, py) < WATER_LEVEL + 4) continue;
+    out.push({ sprite: noise(px, py, 120, 25) + hash(x, y, 26) * 0.4 > 0.62 ? 'props/pine.png' : 'props/tree.png', x: px, y: py, size: 0.95 + 0.45 * hash(x, y, 27) });
+  }
+  return out;
+}
+
 /** Tufts of grass over the lawns, in square runs, thicker in some places than others. */
 function grass(a: Area, share: (x: number, y: number, t: Terrain) => number, at: (x: number, y: number) => number): { tufts: Float32Array; patches: Patch[] } {
-  const GAP = 11, RUN = 160, EDGE = 88, W = areaW(a), H = areaH(a), out: number[] = [], patches: Patch[] = [];
+  const GAP = 9.5, RUN = 160, EDGE = 88, W = areaW(a), H = areaH(a), out: number[] = [], patches: Patch[] = [];
   if (a.id === 'tower' || a.id === 'mine') return { tufts: new Float32Array(0), patches };
   const blocks = a.props.filter(p => p.solid);
   for (let by = -EDGE; by < H + EDGE; by += RUN) for (let bx = -EDGE; bx < W + EDGE; bx += RUN) {
