@@ -233,26 +233,28 @@ export function figurePose(name: string, clip: string, k: number): Pose {
   }
 }
 
-const RAD = Math.PI / 180;
+const RAD = Math.PI / 180, STILL: Move = {};
 /** Twelve numbers a bone (three rows of four: a turn and a move) that carry a figure's corners to where the pose puts them, written into `out` from bone 0 on. `yaw` turns the whole figure, in degrees. */
 export function boneRows(bones: ReadonlyArray<{ name: string; parent: number; at: P3 }>, pose: Pose, yaw: number, out: Float32Array): void {
-  bones.forEach((b, i) => {
-    const m = pose[b.name] ?? {}, [px, py, pz] = b.at, turn = b.parent < 0 ? yaw : 0;
-    const cx = Math.cos((m.rx ?? 0) * RAD), sx = Math.sin((m.rx ?? 0) * RAD), cy = Math.cos(((m.ry ?? 0)) * RAD), sy = Math.sin(((m.ry ?? 0)) * RAD), cz = Math.cos((m.rz ?? 0) * RAD), sz = Math.sin((m.rz ?? 0) * RAD);
-    const X = m.sx ?? 1, Y = m.sy ?? 1, Z = m.sz ?? 1;
+  // written out number by number: it runs for every bone of every figure, every frame, and must leave nothing to clear up
+  for (let i = 0; i < bones.length; i++) {
+    const b = bones[i];
+    if (!b) continue;
+    const m = pose[b.name] ?? STILL, px = b.at[0], py = b.at[1], pz = b.at[2], rx = (m.rx ?? 0) * RAD, ry = (m.ry ?? 0) * RAD, rz = (m.rz ?? 0) * RAD;
+    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz), X = m.sx ?? 1, Y = m.sy ?? 1, Z = m.sz ?? 1;
     // rolled, then tipped, then turned
-    let a = [cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx, cx * sz, cx * cz, -sx, -sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx] as const;
-    a = [a[0] * X, a[1] * Y, a[2] * Z, a[3] * X, a[4] * Y, a[5] * Z, a[6] * X, a[7] * Y, a[8] * Z];
-    const tx = px + (m.x ?? 0) - (a[0] * px + a[1] * py + a[2] * pz), ty = py + (m.y ?? 0) - (a[3] * px + a[4] * py + a[5] * pz), tz = pz + (m.z ?? 0) - (a[6] * px + a[7] * py + a[8] * pz);
-    const o = i * 12;
-    let P: ArrayLike<number> = out.subarray(Math.max(0, b.parent) * 12, Math.max(0, b.parent) * 12 + 12);
-    if (b.parent < 0) { const c = Math.cos(turn * RAD), s = Math.sin(turn * RAD); P = [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0]; }
+    const a0 = (cy * cz + sy * sx * sz) * X, a1 = (-cy * sz + sy * sx * cz) * Y, a2 = sy * cx * Z;
+    const a3 = cx * sz * X, a4 = cx * cz * Y, a5 = -sx * Z;
+    const a6 = (-sy * cz + cy * sx * sz) * X, a7 = (sy * sz + cy * sx * cz) * Y, a8 = cy * cx * Z;
+    const tx = px + (m.x ?? 0) - (a0 * px + a1 * py + a2 * pz), ty = py + (m.y ?? 0) - (a3 * px + a4 * py + a5 * pz), tz = pz + (m.z ?? 0) - (a6 * px + a7 * py + a8 * pz);
+    const o = i * 12, from = b.parent * 12, top = b.parent < 0, c = top ? Math.cos(yaw * RAD) : 0, s = top ? Math.sin(yaw * RAD) : 0;
     for (let r = 0; r < 3; r++) {
-      const p0 = P[r * 4] ?? 0, p1 = P[r * 4 + 1] ?? 0, p2 = P[r * 4 + 2] ?? 0, p3 = P[r * 4 + 3] ?? 0;
-      out[o + r * 4] = p0 * a[0] + p1 * a[3] + p2 * a[6]; out[o + r * 4 + 1] = p0 * a[1] + p1 * a[4] + p2 * a[7]; out[o + r * 4 + 2] = p0 * a[2] + p1 * a[5] + p2 * a[8];
+      // the bone it hangs from, or the figure's own turn
+      const p0 = top ? (r === 0 ? c : r === 1 ? 0 : -s) : out[from + r * 4] ?? 0, p1 = top ? (r === 1 ? 1 : 0) : out[from + r * 4 + 1] ?? 0, p2 = top ? (r === 0 ? s : r === 1 ? 0 : c) : out[from + r * 4 + 2] ?? 0, p3 = top ? 0 : out[from + r * 4 + 3] ?? 0;
+      out[o + r * 4] = p0 * a0 + p1 * a3 + p2 * a6; out[o + r * 4 + 1] = p0 * a1 + p1 * a4 + p2 * a7; out[o + r * 4 + 2] = p0 * a2 + p1 * a5 + p2 * a8;
       out[o + r * 4 + 3] = p0 * tx + p1 * ty + p2 * tz + p3;
     }
-  });
+  }
 }
 
 /** How far a figure is turned to face each way, in degrees: 0 is south, toward the viewer. */

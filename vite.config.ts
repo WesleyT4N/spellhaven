@@ -38,6 +38,9 @@ function packed(prod: boolean): Record<string, string> {
   return { __JUMPS__: JSON.stringify(jumps), __SNAPSHOTS__: JSON.stringify(snapshots), __OPEN_IN__: JSON.stringify(open), __LOOKS__: JSON.stringify(process.env.PREVIEW_LOOKS || null) };
 }
 
+/** What a pack holds that is fetched only once it is worn goes in one file of its own. */
+const packChunk = (id: string): string | null => { const m = /\/packs\/(\w+)\/.*\.(?:glb|png)\?url/.exec(id); return m && (id.includes('/figures/') || m[1] === 'pixel') ? `pack-${m[1]}` : null; };
+
 export default defineConfig(({ mode, command }) => {
   const native = mode === 'native' || mode === 'native-dev';
   const onefile = mode === 'onefile';
@@ -51,6 +54,6 @@ export default defineConfig(({ mode, command }) => {
     define: { __DEV_TOOLS__: JSON.stringify(!prod), ...(command === 'build' ? packed(prod) : {}) },
     build: onefile
       ? { outDir, assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 100_000 }
-      : { outDir, assetsInlineLimit: (path: string, content: Buffer) => path.endsWith('.glb') || (path.endsWith('.png') && content.length < SMALL_PNG), chunkSizeWarningLimit: 4096 },
+      : { outDir, assetsInlineLimit: (path: string, content: Buffer) => path.endsWith('.glb') || path.includes('/packs/pixel/') || (path.endsWith('.png') && content.length < SMALL_PNG), chunkSizeWarningLimit: 4096, rolldownOptions: { output: { codeSplitting: { groups: [{ name: packChunk }] } } } },
   };
 });

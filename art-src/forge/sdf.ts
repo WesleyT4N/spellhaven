@@ -102,13 +102,13 @@ export function smoothMesh(s: Shape, cell: number): Mesh {
   const v = new Float32Array(nx * ny * nz), id = (i: number, j: number, k: number): number => i + nx * (j + ny * k);
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[id(i, j, k)] = s.d(ox + i * cell, oy + j * cell, oz + k * cell);
   const at = (i: number): number => v[i] ?? 1, m: Mesh = { pos: [], nrm: [], index: [] }, corner = new Int32Array(nx * ny * nz).fill(-1);
-  const step = [1, nx, nx * ny] as const;
+  const step: readonly number[] = [1, nx, nx * ny];
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     let sx = 0, sy = 0, sz = 0, c = 0;
     // the middle of where the surface crosses the cell's twelve edges
     for (let e = 0; e < 12; e++) {
       const ax = e >> 2, b0 = e & 1, b1 = (e >> 1) & 1, p = [0, 0, 0]; p[(ax + 1) % 3] = b0; p[(ax + 2) % 3] = b1;
-      const [pi = 0, pj = 0, pk = 0] = p, a0 = id(i + pi, j + pj, k + pk), va = at(a0), vb = at(a0 + (step[ax as 0 | 1 | 2] ?? 1));
+      const [pi = 0, pj = 0, pk = 0] = p, a0 = id(i + pi, j + pj, k + pk), va = at(a0), vb = at(a0 + (step[ax] ?? 1));
       if (va < 0 === vb < 0) continue;
       const t = va / (va - vb); p[ax] = t;
       sx += p[0] ?? 0; sy += p[1] ?? 0; sz += p[2] ?? 0; c++;
@@ -123,9 +123,9 @@ export function smoothMesh(s: Shape, cell: number): Mesh {
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
     const a = id(i, j, k);
     for (const ax of [0, 1, 2] as const) {
-      const va = at(a), vb = at(a + step[ax]);
+      const va = at(a), vb = at(a + (step[ax] ?? 1));
       if (va < 0 === vb < 0) continue;
-      const u = step[ax === 2 ? 0 : ax === 0 ? 1 : 2], w = step[ax === 2 ? 1 : ax === 0 ? 2 : 0];
+      const u = step[ax === 2 ? 0 : ax === 0 ? 1 : 2] ?? 1, w = step[ax === 2 ? 1 : ax === 0 ? 2 : 0] ?? 1;
       const q = [a - u - w, a - w, a, a - u].map(c => corner[c] ?? -1);
       if (q.some(c => c < 0)) continue;
       const [q0 = 0, q1 = 0, q2 = 0, q3 = 0] = q;

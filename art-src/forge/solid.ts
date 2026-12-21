@@ -48,9 +48,9 @@ export function block(at: P3, h: P3, o: BlockOpts = {}): Solid {
   const add = (c: readonly P3[]): void => { face(m, c.map(p => { const q = turned(p, o.turn); return [q[0] + at[0], q[1] + at[1], q[2] + at[2]] as const; }), grid); };
   const letter = [['l', 'r'], ['d', 'u'], ['b', 'f']] as const;
   // the corner on sides (sx, sy, sz), pulled in along every axis but `keep`
-  const corner = (s: P3, keep: number): V => [0, 1, 2].map(i => (s[i] ?? 0) * ((h[i] ?? 0) - (i === keep ? 0 : b))).reduce<V>((v, q, i) => { v[i as 0 | 1 | 2] = q; return v; }, [0, 0, 0]);
+  const corner = (s: P3, keep: number): V => { const on = (i: 0 | 1 | 2): number => s[i] * (h[i] - (i === keep ? 0 : b)); return [on(0), on(1), on(2)]; };
   const on = (axis: number, s: number): boolean => !skip.includes(letter[axis]?.[s > 0 ? 1 : 0] ?? '?');
-  const sides = (axis: number, s: number, x: number, y: number): V => { const v: V = [0, 0, 0]; v[axis as 0 | 1 | 2] = s; v[((axis + 1) % 3) as 0 | 1 | 2] = x; v[((axis + 2) % 3) as 0 | 1 | 2] = y; return v; };
+  const sides = (axis: number, s: number, x: number, y: number): V => { const of = (i: number): number => i === axis ? s : i === (axis + 1) % 3 ? x : y; return [of(0), of(1), of(2)]; };
   for (const axis of [0, 1, 2]) for (const s of [-1, 1]) {
     if (!on(axis, s)) continue;
     const q = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => corner(sides(axis, s, x, y), axis));
