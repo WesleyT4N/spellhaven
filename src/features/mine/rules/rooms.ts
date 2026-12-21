@@ -1,4 +1,4 @@
-// The mine's room pieces: handcrafted rooms that a floor is put together from (areas/mine.ts), as the design doc
+// The mine's room pieces: handcrafted rooms that a floor is put together from (floor.ts), as the design doc
 // says. Each is 9 by 9 corner points, one letter a point:
 //   #  cave rock          .  stone floor          r  floor where a rock may stand
 //   m  floor where a monster may stand          o  floor where the way down opens once every monster is beaten

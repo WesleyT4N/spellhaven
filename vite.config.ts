@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { assetPacks } from './scripts/assetPacks.ts';
+import { devOnly } from './scripts/devOnly.ts';
 import { labSave } from './scripts/labSave.ts';
 import { makeJumps } from './src/dev/jumps.ts';
 import { makeSnapshots } from './src/dev/snapshots.ts';
@@ -46,7 +47,7 @@ export default defineConfig(({ mode, command }) => {
   const outDir = native ? 'dist-native' : onefile ? 'dist-onefile' : prod ? 'dist-prod' : 'dist';
   return {
     base: './',
-    plugins: [...(onefile ? [viteSingleFile()] : []), assetPacks(), labSave()],
+    plugins: [...(onefile ? [viteSingleFile()] : []), assetPacks(), labSave(), devOnly(prod)],
     define: { __DEV_TOOLS__: JSON.stringify(!prod), __BUILD__: JSON.stringify(prod ? '' : commit()), ...(command === 'build' ? packed(prod) : {}) },
     build: onefile
       ? { outDir, assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 100_000 }

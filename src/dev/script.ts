@@ -2,12 +2,11 @@
 // (play), `npm run sim` (scripts/sim.ts), and the browser hook that `npm run drive` talks to (dev/hook.ts).
 // Pure: it imports only the rules, so it runs in Node.
 //
-// Every command is one row of COMMANDS below: its name, the words it takes, what it does, and the code that
+// Every command is one row of COMMANDS below (or of a feature's, src/features/): its name, the words it takes, what it does, and the code that
 // turns it into steps or an edit. A press is one step with a key down, as the keyboard would send it; an edit
 // writes to the World between steps, which no key can do. Commands are separated by ; or new lines. 60 steps
 // are one second.
-import { MINE } from '../game/areas/mine';
-import { enterFloor } from '../game/mine';
+import { FEATURE_COMMANDS, FEATURE_ENTER } from '../features/tools';
 import { DIRS, vecOf, type Dir } from '../game/actors';
 import { TILE } from '../game/area';
 import { AREAS } from '../game/areas';
@@ -28,6 +27,7 @@ import { giveHint, learnShape } from '../game/runes';
 import { giveSkill, skillRow } from '../game/skills';
 import { TWIN_RUNES } from '../game/data/skills';
 import { stepWorld, type World } from '../game/world';
+import { num, type Command, type Out } from './commands';
 
 export type Op =
   | { kind: 'steps'; n: number; intent: Intent }
@@ -44,12 +44,6 @@ function dir(word: string | undefined, line: string): Dir {
   return d;
 }
 
-function num(word: string | undefined, line: string): number {
-  const n = Number(word);
-  if (word === undefined || !Number.isFinite(n)) throw new Error(`"${line}": expected a number, got "${word}"`);
-  return n;
-}
-
 /** A request's id, or an error naming the command. */
 function request(word: string | undefined, line: string): string {
   const id = word ?? '';
@@ -62,24 +56,6 @@ function shape(word: string | undefined, line: string): ShapeId {
   const id = word ?? '';
   if (!isShapeId(id)) throw new Error(`"${line}": expected a shape (${SHAPE_IDS.join(', ')})`);
   return id;
-}
-
-/** A command as written: the first three words after its name, every word of it (the name is `words[0]`), and the whole of it for error messages. */
-interface Said { a: string | undefined; b: string | undefined; c: string | undefined; words: readonly string[]; line: string }
-/** What a command adds to the script. */
-interface Out {
-  /** Hold an intent for n steps. */
-  steps(n: number, intent: Intent): void;
-  /** One step with these keys down. */
-  press(intent: Partial<Intent>): void;
-  /** Write to the World between steps. */
-  edit(run: (world: World) => void): void;
-}
-interface Command {
-  /** The words it takes after its name. */
-  takes: string;
-  does: string;
-  run(said: Said, out: Out): void;
 }
 
 /** The script language: every command by name. */
@@ -126,14 +102,11 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   area: { takes: '<id>', does: 'put the mage where an area starts him (an edit, not a walk through an exit); `area mine` is floor 1', run: ({ a, line }, out) => {
     const area = AREAS[a ?? ''];
     if (!area) throw new Error(`"${line}": "${a}" is not an area (${Object.keys(AREAS).join(', ')})`);
-    // the mine is a fresh floor each time: `area mine` goes down to its first floor, as the mouth does
-    if (area.id === MINE) out.edit(w => intoMine(w, 1));
+    const enter = FEATURE_ENTER[area.id];
+    if (enter) out.edit(enter);
     else out.edit(w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; dropFlights(w); });
   } },
-  floor: { takes: '<n>', does: 'put the mage at the ladder of a fresh floor n of the mine (an edit, as the mouth or lift would)', run: ({ a, line }, out) => {
-    const n = Math.max(1, Math.round(num(a, line)));
-    out.edit(w => intoMine(w, n));
-  } },
+  ...FEATURE_COMMANDS, // the features' own (src/features/): `floor`, for the mine
   day: { takes: '<n>', does: 'move the calendar on n days (an edit: nothing else a night does happens)', run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.time.day += n; }); } },
   monster: { takes: '<row> <tx> <ty>', does: 'stand a monster at a tile position, as `dev:1`, `dev:2` ... (an edit; no monster lives in town by day)', run: ({ a, b, c, line }, out) => {
     const row = monsterRow(a ?? '').id, x = num(b, line) * TILE, y = num(c, line) * TILE;
@@ -234,14 +207,6 @@ export function runOps(ops: Op[], world: () => World, step: (intent: Intent) => 
 
 /** Run a script straight on a World with stepWorld (no scene). Returns every event it caused. */
 export const play = (world: World, text: string): GameEvent[] => runOps(parseScript(text), () => world, intent => stepWorld(world, intent));
-
-/** Down into the mine at floor `n`, as the mouth or the lift take him: a fresh floor, at its ladder. */
-function intoMine(w: World, n: number): void {
-  w.mage.area = MINE;
-  const at = enterFloor(w, n, []);
-  w.mage.x = at.x; w.mage.y = at.y;
-  dropFlights(w);
-}
 
 /** The `pickup` edit: every piece in the mage's area is his, without the walk (the rules' own pickup is stepDrops). */
 function pickUpAll(w: World): void {

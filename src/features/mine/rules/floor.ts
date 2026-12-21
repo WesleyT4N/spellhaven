@@ -1,7 +1,7 @@
 // The mine: one floor at a time, made from a seed. A floor is three by three rooms, each a handcrafted room piece
-// (mineRooms.ts) set in solid cave rock and joined by passages: a random tree of passages that reaches every room, and
+// (rooms.ts) set in solid cave rock and joined by passages: a random tree of passages that reaches every room, and
 // a loop or two more. The mage comes down the ladder in the entry room. Rocks stand on some of the rooms' rock spots
-// and monsters wait on some of their monster spots, picked by the floor's depth band (data/mine.ts).
+// and monsters wait on some of their monster spots, picked by the floor's depth band (tables.ts).
 //
 // There are two ways down (Wes's pick): a hole lies hidden under one rock, found by breaking it, and a hole opens in
 // the room farthest from the ladder once every monster on the floor is beaten. Both lead to the next floor.
@@ -9,12 +9,12 @@
 // A floor is fixed data worked out from (floor, seed), like any Area, and never saved: the World keeps only the
 // floor, its seed (mine.ts) and which rocks are chipped or broken. `mineHere` is the floor as it stands in a World:
 // without its broken rocks, cracked ones shown cracked, and with the holes that are open.
-import { newArea, paint, TERRAINS, TILE, type Area, type Exit, type Prop } from '../area';
-import { bandOf, LIFT_EVERY, rockRow, type RockRow } from '../data/mine';
-import { newRng, pick, rand, randInt, type Rng } from '../rng';
-import type { World } from '../world';
-import { must } from '../../must';
-import { ENTRY_ROOM, LADDER, ROOM_SIZE, ROOMS } from './mineRooms';
+import { newArea, paint, TERRAINS, TILE, type Area, type Exit, type Prop } from '../../../game/area';
+import { bandOf, LIFT_EVERY, rockRow, type RockRow } from './tables';
+import { newRng, pick, rand, randInt, type Rng } from '../../../game/rng';
+import type { World } from '../../../game/world';
+import { must } from '../../../must';
+import { ENTRY_ROOM, LADDER, ROOM_SIZE, ROOMS } from './rooms';
 
 export const MINE = 'mine';
 /** Rooms on a side, and the corner points from one room's edge to the next one's. */
@@ -22,7 +22,7 @@ export const GRID = 3, CELL = 10;
 /** A floor's size in tiles. */
 export const SIZE = GRID * CELL;
 
-/** Where the ladder up comes out on the mountain: in front of the mine's mouth (areas/mountain.ts). */
+/** Where the ladder up comes out on the mountain: in front of the mine's mouth (mountain.ts). */
 export const MOUTH_FRONT = { x: 15 * TILE, y: 6 * TILE };
 
 /** The exits' ids, which say where they lead (mine.ts, `nextFloor`). */
@@ -30,7 +30,7 @@ export const UP = 'mine-up', DOWN = 'mine-down';
 
 /** A rock standing on a floor. */
 export interface MineRock { id: string; rock: string; x: number; y: number }
-/** A monster waiting on a floor: its row of data/monsters.ts, and where it starts. */
+/** A monster waiting on a floor: its row of the monster table, and where it starts. */
 export interface MineMonster { row: string; x: number; y: number }
 
 export interface MineFloor {
