@@ -24,6 +24,7 @@ import { marchOn } from './defense/field';
 import { feetDist, isDefenseActor } from './defense/state';
 import { landEffect } from './effects';
 import type { GameEvent } from './events';
+import { balksAt, footing } from './land';
 import { newHitFeel, noteHits, type HitFeelState } from './hitFeel';
 import { spill } from './drops';
 import { rand } from './rng';
@@ -183,12 +184,16 @@ function inWay(world: World, a: Actor): readonly Actor[] {
   return flying(world, a) ? all.filter(o => !isWall(o)) : all;
 }
 
+/** How far ahead of its feet a monster looks for flames, in pixels. */
+const BALK = 10;
+
 /** Walk an actor toward a point at a speed in pixels per second, sliding along whatever is in the way. */
 function walkTo(world: World, a: Actor, x: number, y: number, speed: number): boolean {
   const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy);
   if (d < 1e-6) return false;
-  const s = Math.min(d, speed / STEP_HZ);
+  const s = Math.min(d, speed * footing(world, a) / STEP_HZ);
   face(a, dx, dy);
+  if (balksAt(world, a, a.x + (dx / d) * BALK, a.y + (dy / d) * BALK)) return false; // it will not walk into flames
   return moveActor(areaHere(world), inWay(world, a), a, (dx / d) * s, (dy / d) * s);
 }
 
@@ -203,6 +208,7 @@ function sidestep(world: World, a: Actor, dx: number, dy: number, speed: number)
   const d = Math.hypot(dx, dy);
   if (d < 1e-6) return false;
   const side = a.id.charCodeAt(a.id.length - 1) % 2 ? 1 : -1, s = speed / STEP_HZ;
+  if (balksAt(world, a, a.x + (-dy / d) * BALK * side, a.y + (dx / d) * BALK * side)) return false;
   return moveActor(areaHere(world), inWay(world, a), a, (-dy / d) * s * side, (dx / d) * s * side);
 }
 

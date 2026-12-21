@@ -18,6 +18,7 @@ import { BENCH_USE } from '../game/alchemy';
 import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
+import { cellMiddle, landIn } from '../game/land';
 import { liveSteps } from '../game/hitFeel';
 import type { Reaction } from '../game/states';
 import type { World } from '../game/world';
@@ -100,6 +101,13 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       // a prop's fire burning out by itself (brambles that burn away are heard as that instead)
       case 'prop-state-changed': if (e.why === 'wore-off' && e.from === 'burning' && !e.gone) out.add('burn-out'); break;
       case 'plot-fed': out.add('crop-grow'); break;
+      // the living ground (land.ts), in sounds borrowed from spells and wards that do the same thing: stand-ins until it has its own
+      case 'land-lit': if (!e.quiet) out.add('react-catch'); break;
+      case 'land-doused': out.add('react-douse'); break;
+      case 'land-bloomed': out.add('crop-grow'); break;
+      case 'land-dug': if (!e.quiet) out.add('moat-churn'); break;
+      case 'land-filled': out.add('moat-dry'); break;
+      case 'land-flowed': if (!e.quiet) out.add('react-wash'); break;
       case 'hit-blocked': out.add('shell-block'); break;
       case 'monster-strike': { const snd = (e.move === undefined ? undefined : MOVE_SOUND[e.move]) ?? STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
@@ -223,7 +231,7 @@ export const footstepAt = (world: World): boolean => world.mage.state === 'walk'
  * Things that move with no event of their own make their sound off the World, as footsteps do: a shut Shell Crab
  * shuffling along, a crab slumping dazed after its pinch, the cauldron while a brew is on, the sea on the beach.
  */
-export const SCUTTLE_EVERY = 14, DAZED_AT = 12, BUBBLE_EVERY = 96, WAVE_EVERY = 288;
+export const CRACKLE_EVERY = 40, SCUTTLE_EVERY = 14, DAZED_AT = 12, BUBBLE_EVERY = 96, WAVE_EVERY = 288;
 /** How far off (map pixels) a monster's own noises are still heard. */
 export const HEAR = 320;
 /** Areas with a sound of their own that comes round every so many steps. */
@@ -238,6 +246,12 @@ export function ambientSounds(world: World): SoundName[] {
     const moving = a.state === 'approach' || (a.state === 'idle' && !!home && Math.hypot(a.x - home.x, a.y - home.y) > 2);
     if (moving && a.t % SCUTTLE_EVERY === 0) out.add('crab-scuttle');
     if (a.state === 'recover' && a.t === DAZED_AT) out.add('dazed');
+  }
+  // tall grass on fire within earshot crackles (a stand-in: Burning's own tick)
+  const fires = landIn(world, m.area)?.fire;
+  if (fires && world.step % CRACKLE_EVERY === 0) {
+    const area = areaHere(world);
+    for (const key of Object.keys(fires)) { const at = cellMiddle(area, Number(key)); if (Math.hypot(at.x - m.x, at.y - m.y) <= HEAR) { out.add('burn-tick'); break; } }
   }
   const brew = world.tower.brew;
   if (brew && !brew.ready && world.step % BUBBLE_EVERY === 0 && areaHere(world).props.some(p => p.use === BENCH_USE)) out.add('bubble');

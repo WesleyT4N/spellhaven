@@ -96,7 +96,7 @@ assert.deepEqual(heard.map(h => h.sounds), [['dodge'], ['cast-charge'], ['dodge'
 // the fourth discovery's XP fills the first level, which chimes as well
 heard.length = 0;
 run('rune 2; cast; wait 40; rune 3; cast; wait 40; rune 2; rune 3; cast; wait 60');
-assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water', 'shape-spray', 'discover'], ['rune-select'], ['cast-charge'], ['spell-earth', 'shape-spray', 'discover'],
+assert.deepEqual(heard.map(h => h.sounds), [['rune-select'], ['cast-charge'], ['spell-water', 'shape-spray', 'discover'], ['rune-select'], ['cast-charge'], ['spell-earth', 'shape-spray', 'discover', 'moat-churn'],
   ['rune-select'], ['rune-select'], ['cast-charge'], ['spell-heal', 'shape-ring', 'discover', 'level-up']]);
 assert.deepEqual(soundsForEvents([{ type: 'skill-learned', skill: 'sturdy', points: 0 }]), ['skill-learn']);
 assert.deepEqual(soundsForEvents([{ type: 'actor-hurt', actor: 'mage', amount: 5, hp: 95, tag: 'force', source: 'imp', x: 0, y: 0 }]), ['mage-hurt']);

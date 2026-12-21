@@ -108,6 +108,15 @@ export type GameEvent =
   | { type: 'sown'; tx: number; ty: number; crop: string; x: number; y: number }
   | { type: 'harvested'; tx: number; ty: number; crop: string; item: string; count: number; x: number; y: number }
   | { type: 'plot-refused'; reason: 'seeds' | 'dry' | 'growing' | 'full' }
+  // the living ground (land.ts), each at the middle of a cell: tall grass caught fire, a fire was put out, flowers came
+  // up on watered ash, a ditch was dug, filled in, or took its first water. `quiet`: it makes no sound of its own (fire
+  // running on by itself, water already on its way, the rest of a furrow)
+  | { type: 'land-lit'; x: number; y: number; quiet?: boolean }
+  | { type: 'land-doused'; x: number; y: number; quiet?: boolean }
+  | { type: 'land-bloomed'; x: number; y: number; quiet?: boolean }
+  | { type: 'land-dug'; x: number; y: number; quiet?: boolean }
+  | { type: 'land-filled'; x: number; y: number; quiet?: boolean }
+  | { type: 'land-flowed'; x: number; y: number; quiet?: boolean }
   // monsters and hit feel (stream E)
   | { type: 'monster-noticed'; actor: string; row: string; x: number; y: number }
   // `move`: the boss's move being made (data/monsters.ts, `Move.move`); absent for a monster with one attack
