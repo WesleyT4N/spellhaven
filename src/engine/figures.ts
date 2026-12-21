@@ -124,7 +124,7 @@ export interface FigureStage {
 
 const kept = new WeakMap<Figure, BufferGeometry>();
 /** A figure's corners for the graphics card: made the first time it is shown. */
-function geometry(f: Figure): BufferGeometry {
+export function figureGeometry(f: Figure): BufferGeometry {
   const had = kept.get(f);
   if (had) return had;
   if (f.bones.length > BONES) throw new Error(`${f.name} has ${f.bones.length} bones, and a figure may have ${BONES}`);
@@ -179,7 +179,7 @@ export class Figures {
 
   /** Put a figure on the stage at (x, y) of the map. `bones` is its pose, twelve numbers a bone (copied). `id` is its number for the ink. */
   add(f: Figure, x: number, y: number, bones: Float32Array, id: number, o: FigureOpts): void {
-    const s = this.slots[this.n] ??= this.slot(), g = geometry(f), show = s.show, t = o.tint;
+    const s = this.slots[this.n] ??= this.slot(), g = figureGeometry(f), show = s.show, t = o.tint;
     this.n++;
     show.bones.set(bones.subarray(0, Math.min(bones.length, f.bones.length * 12)));
     show.at.set(x, y, o.lift ?? 0, o.scale ?? 1);
