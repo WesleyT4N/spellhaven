@@ -3,8 +3,11 @@
 // and a music track. src/engine/audio.ts does the playing.
 //
 // The sounds and tracks are rows of assets/audio/sounds.json and music.json: a file under assets/, a volume,
-// and for a sound an optional playback rate. To give a new event a sound, add a case to soundsForEvents.
+// and for a sound an optional playback rate. To give a new event a sound, add a case to soundsForEvents
+// (a feature's event: to the feature's look.ts).
 // The functions that choose are pure, so tests/sound.ts checks them in Node.
+import { isFeatureEvent } from '../features/events';
+import { FEATURE_MUSIC, FEATURE_STRIKES, featureSounds } from '../features/looks';
 import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
 import { dousable, monsterRow } from '../game/data/monsters';
@@ -47,8 +50,7 @@ const CAST_SOUND: Record<Tag, SoundName> = {
 /** What each monster's attack sounds like as it strikes, by its row in data/monsters.ts. */
 const STRIKE_SOUND: Record<string, SoundName> = {
   'bramble-imp': 'imp-lunge', 'capling': 'capling-spit', 'lantern-shade': 'shade-slam', 'shell-crab': 'crab-snap',
-  'rubble-mite': 'mite-lunge', 'drip-slime': 'slime-spit',
-  'dusk-moth': 'moth-dive', 'bark-ram': 'ram-charge', 'balm-toad': 'toad-croak',
+  'dusk-moth': 'moth-dive', 'bark-ram': 'ram-charge', 'balm-toad': 'toad-croak', ...FEATURE_STRIKES,
 };
 /** What each of a boss's moves sounds like as it strikes, by the move's name in its row. */
 const MOVE_SOUND: Record<string, SoundName> = { slam: 'briar-slam', call: 'briar-call', stomp: 'golem-stomp', hurl: 'golem-hurl' };
@@ -77,6 +79,7 @@ export function spellSounds(spell: string): SoundName[] {
 export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
   const out = new Set<SoundName>();
   for (const e of events) {
+    if (isFeatureEvent(e)) { for (const s of featureSounds(e)) out.add(s); continue; } // each feature chooses its own (src/features/)
     switch (e.type) {
       case 'rune-pressed': case 'shape-pressed': out.add('rune-select'); break;
       case 'combo-cleared': out.add('ui-move'); break;
@@ -184,12 +187,6 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'level-up': out.add('level-up'); break;
       case 'skill-learned': case 'shape-learned': out.add('skill-learn'); break;
       case 'brambles-burned': out.add('brambles-burn'); break;
-      // the mine: an earth spell chipping rock and breaking it, the ground giving way over a hidden hole or opening
-      // once a floor is cleared, and coming down the ladder at the mouth or riding the lift (a hole is the iris's own)
-      case 'rock-chipped': out.add('rock-chip'); break;
-      case 'rock-broken': out.add('rock-break'); if (e.hole) out.add('hole-open'); break;
-      case 'floor-cleared': out.add('hole-open'); break;
-      case 'floor-entered': if (e.by === 'mouth') out.add('mine-ladder'); else if (e.by === 'lift') out.add('mine-lift'); break;
       // the weather: lightning gathering over its mark and landing; a spell going into the stormglass, the glass
       // settling on another sky, and earth emptying it
       case 'bolt-marked': out.add('bolt-gather'); break;
@@ -265,7 +262,7 @@ export function ambientSounds(world: World): SoundName[] {
 /** Night in town runs from 8 PM to 6 AM. Placeholder hours until the day loop sets them. */
 const NIGHT_FROM = 20 * 60, NIGHT_UNTIL = 6 * 60;
 /** Areas with a track of their own. Anywhere else plays the town's. */
-const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', mine: 'mine' };
+const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', ...FEATURE_MUSIC };
 
 /** The track for where and when the mage is. */
 export function musicFor(world: World): MusicName {

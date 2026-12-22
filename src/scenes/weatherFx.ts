@@ -1,11 +1,10 @@
-// How the weather looks (src/game/weather.ts): rain and its splashes, banks of fog, the mark of a bolt on its way and
+// How the weather looks (src/game/weather.ts): banks of fog, the mark of a bolt on its way and
 // the bolt itself, the stormglass with its little sky, and today's and tomorrow's skies beside the clock. It reads the
-// World and changes nothing in it. The places of the rain and the fog come from the step alone, so they need no list.
+// World and changes nothing in it. The places of the fog come from the step alone, so they need no list.
 //
 // `air` is how much of each there is right now, eased so that a sky comes and goes instead of switching. HdView takes
-// it too, for the light of the open air (hdView.ts, `air`).
-//
-// The rain here is a stand-in: the stage is getting rain and wet ground of its own, which `air.rain` will drive.
+// it too, for the light of the open air and for the rain, the wet ground and the wind in the grass, which are the stage's
+// own (hdView.ts, `air`).
 import { sprite, H, view, type Ctx } from '../engine/gfx';
 import { DASHED, RING } from '../engine/toonFx';
 import { spotHash, type Prop } from '../game/area';
@@ -19,19 +18,19 @@ import type { World } from '../game/world';
 import type { HdView } from './hdView';
 import { iconCentred, kitSprite, panel, type Rect } from './ui';
 
-/** How much rain, fog and wind is in the air, each 0 to 1, and the light of a bolt just landed (1, fading to 0). */
+/** How much rain and fog is in the air, each 0 to 1, a storm's wind (1 blowing east, -1 west), and the light of a bolt just landed (1, fading to 0). */
 export interface Air { rain: number; fog: number; wind: number; flash: number }
 
 /** What each sky puts in the air. */
 const AIR: Record<SkyId, { rain: number; fog: number; wind: number }> = {
-  clear: { rain: 0, fog: 0, wind: 0 }, rain: { rain: 0.6, fog: 0, wind: 0 }, fog: { rain: 0, fog: 1, wind: 0 }, storm: { rain: 1, fog: 0, wind: 1 },
+  clear: { rain: 0, fog: 0, wind: 0 }, rain: { rain: 0.6, fog: 0, wind: 0 }, fog: { rain: 0, fog: 1, wind: 0 }, storm: { rain: 1, fog: 0, wind: -1 },
 };
 /** Steps the air takes to turn from one sky to another, a bolt stands, and its light and sparks last. */
 const TURN = 150, BOLT = 16, AFTER = 40;
 /** Steps the sky the glass has settled on is shown over it. */
 const SHOWN = 130;
-/** Streaks of rain at their most, and how high they start, in map pixels. */
-const STREAKS = 330, RAIN_TOP = 230, SPLASHES = 26, BANKS = 26;
+/** Banks of fog drifting through the view. */
+const BANKS = 26;
 /** The stormglass in map pixels: the middle of its plate behind its foot, how high the plate is, and the radius of its glass. */
 const GLASS = { back: 20, h: 22, r: 20 } as const;
 const BEAD: Record<GlassElement, readonly [number, number, number]> = { fire: [1, 0.52, 0.18], water: [0.3, 0.68, 1], wind: [0.68, 0.95, 0.85] };
@@ -71,27 +70,8 @@ export class WeatherView {
   draw(v: HdView, world: World): void {
     const glass = areaHere(world).props.find(p => p.id === STORMGLASS);
     if (glass) this.glass(v, world, glass);
-    if (this.air.rain > 0) this.rain(v, world);
     if (this.air.fog > 0) this.fog(v, world);
     this.lightning(v, world);
-  }
-
-  private rain(v: HdView, world: World): void {
-    const t = world.step / STEP_HZ, r = v.covered, a = this.air, slant = -170 * a.wind, fall = 560 + 120 * a.wind;
-    // the streaks fill the part of the map in view and a little behind it, each falling on its own beat
-    const w = r.w + 80, h = r.h + 120, n = Math.round(STREAKS * a.rain), life = RAIN_TOP / fall;
-    for (let i = 0; i < n; i++) {
-      const own = spotHash(i, 1, 71), k = t / life + own * 9, turn = Math.floor(k), f = k - turn, up = RAIN_TOP * (1 - f);
-      const x = wrapped(spotHash(i, turn % 97, 72) * w, r.x - 40, w) + slant * (f - 1) * life, y = wrapped(spotHash(i, turn % 97, 73) * h, r.y - 40, h);
-      v.toon.flat(0, x, y, up, slant, 0, -fall, 1.5, 0, 2.6 + own * 1.4, 0.78, 0.88, 1, 0.34 + 0.2 * own, 0.25);
-    }
-    // and rings where some of it lands
-    const m = Math.round(SPLASHES * a.rain);
-    for (let i = 0; i < m; i++) {
-      const k = t * 2.4 + spotHash(i, 2, 74) * 9, turn = Math.floor(k), f = k - turn;
-      if (f > 0.75) continue;
-      v.toon.onGround(RING, r.x + spotHash(i, turn % 89, 75) * r.w, r.y + spotHash(i, turn % 89, 76) * r.h, 0.6, 1 + f * 6, 1.1 * (1 - f), 0, 0.72, 0.84, 0.95, 1, 0.1);
-    }
   }
 
   private fog(v: HdView, world: World): void {

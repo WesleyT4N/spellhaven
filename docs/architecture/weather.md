@@ -21,7 +21,7 @@ flowchart TD
   today --> look["WeatherView (scenes/weatherFx.ts),<br/>HdView.air, ambienceFor"]
 ```
 
-**Looks.** `WeatherView` eases how much rain, fog and wind is in the air (`air`) and draws the streaks and splashes, the banks of fog, the marks and bolts, and the stormglass's little sky. `HdView` takes the same `air` to grey the light, soften the shadows and thicken the distance. `drawForecast` shows today's and tomorrow's skies beside the clock. The rain is a stand-in until the stage has rain of its own.
+**Looks.** `WeatherView` eases how much rain, fog and wind is in the air (`air`) and draws the banks of fog, the marks and bolts, and the stormglass's little sky. `HdView` takes the same `air` for the look of the open air (`outdoors`): it greys the light, softens the shadows, thickens the haze and lights up with a bolt, and hands the rain and the wind to the stage, which draws the streaks, the splashes, the wet ground and the grass leaning over (see [Ground, grass, water and air](hd-stage.md#ground-grass-water-and-air)). `drawForecast` shows today's and tomorrow's skies beside the clock.
 
 **Sound.** `rain`, `storm` and `fog` are ambiences, with `hearth-rain` in the tower's room on a wet day; each event has its own sound (see [Sound](sound.md)).
 

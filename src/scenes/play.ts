@@ -82,7 +82,7 @@ import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
 import { WINDOWS } from '../game/areas/tower';
-import { MINE } from '../game/areas/mine';
+import { isDark } from '../features/looks';
 
 /** How many steps the screen takes to come up from black after a rest. */
 const FADE_STEPS = 24;
@@ -503,7 +503,7 @@ export class PlayScene implements Scene {
     const vw = view.w / zoom, vh = H / zoom, who = this.cut ?? world.mage;
     const near = zoom === 1 ? flat : { x: Math.round((areaW(area) - vw) / 2), y: Math.round(Math.max(-8, Math.min(areaH(area) - vh + BOTTOM_BARS / zoom, who.y - vh * 0.5))) };
     // the mine is lit as the dead of night whatever the hour, by the glow of his staff and the crystals in its walls
-    const cave = world.mage.area === MINE;
+    const cave = isDark(world.mage.area);
     const cam = { x: near.x - kick.x, y: near.y - kick.y }, minutes = cave ? CAVE_CLOCK : world.time.minutes, night = isIndoors(world.mage.area) ? 0.6 : nightOf(minutes);
     const focus = look ?? this.cut ?? world.mage;
     v.begin(area, cam, ground, minutes, world.step, { x: focus.x, y: focus.y }, indoors, zoom);
