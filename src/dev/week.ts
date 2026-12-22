@@ -5,7 +5,8 @@
 import { builtArea } from '../game/here';
 import { BATHE_USE, patchOf, stonesWait } from '../game/areas/grown';
 import { HOMES, NEWCOMERS, WILDS, type Element } from '../game/data/growth';
-import { boonOn, layBlock, travellersAsk, wants } from '../game/growth';
+import { boonOn } from '../game/boons';
+import { layBlock, travellersAsk, wants } from '../game/growth';
 import { propStateOf } from '../game/states';
 import { alive, vecOf, type Dir } from '../game/actors';
 import { areaOf } from '../game/areas';
@@ -21,7 +22,7 @@ import type { GameEvent } from '../game/events';
 import { ripe } from '../game/gather';
 import { skillPoints, unlocked } from '../game/progress';
 import { boardRequests, handIn, leaves, openRequests } from '../game/requests';
-import { REQUESTS } from '../game/data/requests';
+import { REQUESTS, type RequestRow } from '../game/data/requests';
 import { VILLAGERS } from '../game/data/villagers';
 import { hearts } from '../game/villagers';
 import { storeOpen } from '../game/store';
@@ -246,9 +247,11 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     bot.wait(600);
   }
 
+  /** A small job: one of the day's, or one asked because of something that happened. */
+  const small = (r: RequestRow): boolean => r.daily === true || r.because !== undefined;
   /** The morning's small jobs: hear out whoever has one, and do the ones a spell in the town settles. */
   function chores(): void {
-    for (const r of openRequests(w).filter(q => q.daily)) {
+    for (const r of openRequests(w).filter(small)) {
       if (r.source === 'talk' && !must(w.requests.byId[r.id], `request ${r.id}`).taken) attempt(`hear ${r.from} out`, () => !!bot.talk(r.from));
       for (const g of leaves(r.goal)) {
         // a fire in the town (Tobin's hay): water on every bale still burning
@@ -268,7 +271,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   }
   /** Hand over whatever the open small jobs want that is already in the bag. */
   function handIns(): void {
-    for (const r of openRequests(w).filter(q => q.daily && must(w.requests.byId[q.id], `request ${q.id}`).taken)) {
+    for (const r of openRequests(w).filter(q => small(q) && must(w.requests.byId[q.id], `request ${q.id}`).taken)) {
       const want = handIn(r.goal);
       if (want && have(want.item) >= want.count) attempt(`hand in ${r.id}`, () => !!bot.talk(r.from));
     }
@@ -330,7 +333,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     }
   }
   /** Is a small job open that wants something beaten in the forest? Then the trip goes on to the far clearing. */
-  const hunting = (): boolean => openRequests(w).some(r => r.daily && leaves(r.goal).some(g => g.kind === 'defeat'));
+  const hunting = (): boolean => openRequests(w).some(r => small(r) && leaves(r.goal).some(g => g.kind === 'defeat'));
 
   // --- the days ---------------------------------------------------------------------------------------------
 

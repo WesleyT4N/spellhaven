@@ -12,9 +12,12 @@ import { BOON, COURSES, HOMES, JOBS_PER_LOAD, NEWCOMERS, WAYS, WILDS, type Eleme
 import { REQUESTS } from '../src/game/data/requests';
 import { villagerRow } from '../src/game/data/villagers';
 import { eventsOf, type GameEvent } from '../src/game/events';
-import { boonOf, boonOn, layBlock, stepGrowth, temperTimes, wants, wardShare } from '../src/game/growth';
-import { areaIn } from '../src/game/here';
+import { boonOn, temperTimes, wardShare } from '../src/game/boons';
+import { boonOf, layBlock, stepGrowth, wants } from '../src/game/growth';
+import { areaIn, builtArea } from '../src/game/here';
 import { IDLE } from '../src/game/intent';
+import { cellMiddle, landCell, tallAt } from '../src/game/land';
+import { knownBy, recent, stepMemory } from '../src/game/memory';
 import { loadSave, saveText } from '../src/game/save';
 import { newGame, newWorld, type World } from '../src/game/world';
 import { must } from '../src/must';
@@ -159,6 +162,36 @@ for (const text of ['jobs 2; build inn stone; build smithy stone; area hill; wai
   play(w, 'welcome sela');
   const at = roomNear(areaIn(w, 'town'), w.mage.x, w.mage.y, w.mage.feet, []);
   assert.deepEqual({ x: at.x, y: at.y }, { x: w.mage.x, y: w.mage.y });
+}
+
+// ---- a building takes the ground it stands on: tall grass and ditches under it go, dry furrows by its door are raked over, and water stays
+{
+  const w = growing('hill');
+  play(w, 'build inn stone; build smithy stone; wait 1; area town');
+  const at = must(SITES['waygate'], 'the gate'), a = builtArea(w, 'town'), under = landCell(a, at.x, at.y - 10), door = landCell(a, at.x, at.y + 40), wet = landCell(a, at.x + 16, at.y + 40), far = landCell(a, at.x - 400, at.y);
+  const grass = Array.from({ length: 6 }, (_, i) => landCell(a, at.x - 40 + i * 16, at.y - 20)).filter(i => tallAt(w, 'town', i));
+  assert.ok(grass.length > 0, 'the meadow by the road reaches the site');
+  w.land.areas['town'] = { fire: {}, ash: {}, ditch: { [under]: 0, [door]: 0, [wet]: 20, [far]: 0 }, damp: {}, bloom: {} };
+  const ditches = (): number[] => Object.keys(w.land.areas['town']?.ditch ?? {}).map(Number).sort((x, y) => x - y);
+  play(w, 'welcome orrin');
+  for (const i of grass) assert.ok(!tallAt(w, 'town', i), `grass still stands at ${JSON.stringify(cellMiddle(a, i))}`);
+  assert.ok(!ditches().includes(under) && ditches().includes(door));
+  for (let i = 0; i < COURSES; i++) land(w, 'waygate', 'earth');
+  land(w, 'waygate', 'wind');
+  assert.deepEqual(ditches(), [wet, far].sort((x, y) => x - y));
+}
+
+// ---- the town talks of it: a building finished, and somebody new
+{
+  const w = growing('hill');
+  play(w, 'build inn stone; build smithy stone; build cottage 3; wait 1; area town');
+  const es = play(w, 'welcome sela');
+  assert.deepEqual(eventsOf(es, 'remembered').map(e => [e.deed, e.about]), [['newcomer-settled', 'sela']]);
+  const roof = land(w, 'cottage', 'wind');
+  stepMemory(w, roof);
+  const news = must(recent(w, 'raised-building')[0], 'the news');
+  assert.equal(news.about, 'fen');
+  assert.ok(knownBy(w, news.id).includes('fen'), 'whose it is knows');
 }
 
 // ---- what the finished homes do, each until the next morning

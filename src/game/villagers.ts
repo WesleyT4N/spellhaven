@@ -124,7 +124,8 @@ export function stepVillagers(world: World, events: GameEvent[]): void {
     const rec = must(vs.byId[row.id], `the state of ${row.id}`);
     // I: from the bell on a defense day until the morning after, the defense night moves the villagers (defense.ts)
     // K: and the story walks whoever is showing the mage the way (story.ts)
-    if (rec.dead || sheltering(world, row.id) || leading(world, row.id)) continue;
+    // and a villager out telling news is walked by gossip.ts
+    if (rec.dead || sheltering(world, row.id) || leading(world, row.id) || world.memory.visits.some(v => v.who === row.id)) continue;
     const a = villagerActor(world, row);
     if (!a || !alive(a)) { rec.dead = true; continue; }
     a.t++;

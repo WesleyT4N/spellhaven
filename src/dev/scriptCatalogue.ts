@@ -3,7 +3,8 @@
 // it. The tests check script/script.json against this list (tests/script.ts), scripts/scriptsync.ts sends it to
 // the script editor page with the words, and checkScript() is what both use to say what is wrong with a script.
 import { INTRO, DAYS, LINES, CARDS, NAME_MAX, NAME_MIN } from '../game/data/story';
-import { ALL_REQUESTS } from '../game/data/requests';
+import { ALL_REQUESTS, ASKED } from '../game/data/requests';
+import { DEEDS, type DeedId } from '../game/data/deeds';
 import { SPELLS } from '../game/data/spells';
 import { VILLAGERS, villagerRow } from '../game/data/villagers';
 import { HOMES, NEWCOMERS, WAYS } from '../game/data/growth';
@@ -57,6 +58,16 @@ const CARD_NOTES: Record<string, { label: string; note: string }> = {
   'dusk-dusk': { label: 'Dusk at the east gate, the mixed raid', note: 'The same before the raid that comes by all four gates with many Dusk Moths, which fly over walls until they are soaked. Its boss is a bigger Slag Golem.' },
 };
 
+/** What each thing villagers remember is called in the editor. */
+const DEED_NAMES: Record<DeedId, string> = {
+  'lit-lantern': 'The lantern lit', 'lantern-out': 'The lantern put out', 'hearth-out': 'The hearth put out', 'forge-out': 'The forge put out',
+  'burnt-washing': 'The washing scorched', 'burnt-crop': 'The cabbages burnt', 'lit-hay': 'The hay set alight', 'watered-field': 'Tobin\'s field watered',
+  soaked: 'A villager soaked', muddied: 'A villager covered in mud', healed: 'A villager healed', helped: 'A villager helped (a request done)',
+  beat: 'Monsters beaten', felled: 'Trees felled', 'dug-deep': 'Deeper into the mine', fainted: 'The mage collapsed',
+  'beat-boss': 'A raid\'s boss beaten', 'held-night': 'A defense night held', 'lost-night': 'A defense night lost', 'hurt-night': 'A villager hurt in the night',
+  'raised-building': 'A building finished', 'newcomer-settled': 'A newcomer moved in',
+};
+
 const TALK = 150, SPEECH = 190, TOWN = '{town}';
 /** A remark over a villager's head: short, so it fits on two lines there. */
 const REMARK = 48;
@@ -101,10 +112,40 @@ export function scriptCatalogue(): ScriptEntry[] {
     const feel = (s: 'wet' | 'muddy'): string => (v.feels[s] === 'likes' ? ' They like it, so it adds a little friendship once a day.' : v.feels[s] === 'dislikes' ? ' They dislike it.' : '');
     add({ ...base, id: `villager.${v.id}.wet`, label: 'Made wet by a spell', note: `Said over their head as a water spell soaks them.${feel('wet')}`, max: REMARK });
     add({ ...base, id: `villager.${v.id}.muddy`, label: 'Made muddy by a spell', note: `Said over their head as earth on a soaked villager turns it to mud.${feel('muddy')}`, max: REMARK });
+    const takes = { good: 'something good', bad: 'a mistake of the mage\'s (they only ever laugh about those)', wonder: 'something strange' };
+    for (const t of keysOf(takes)) add({ ...base, id: `villager.${v.id}.saw.${t}`, label: `On seeing ${takes[t]}`, note: 'Said over their head as they watch it happen.', max: REMARK });
+    for (const t of keysOf(takes)) add({ ...base, id: `villager.${v.id}.takes.${t}`, label: `On hearing of ${takes[t]}`, note: 'Said over their head when another villager tells them.', max: REMARK });
+  }
+
+  // --- what they remember of the mage, and tell each other
+  const TOLD = ['{who}', '{count}', '{teller}'];
+  for (const d of DEEDS) {
+    const section = 'Gossip', group = DEED_NAMES[d.id], tokens = TOLD.filter(t => t !== '{teller}' && (t !== '{who}' || d.about !== undefined) && (t !== '{count}' || 'noun' in d || d.about === 'monster'));
+    add({ id: `gossip.${d.id}`, section, group, label: 'Told to another villager', note: 'Said over a villager\'s head as they pass the news on, whoever is telling it. A number in it grows with each telling. The second line, where there is one, is for the villager it was done to.', max: 64, most: 2, tokens });
+    for (const v of VILLAGERS) {
+      add({ id: `news.${d.id}.${v.id}`, section, group, label: `${v.name} to the mage`, who: v.name,
+        note: `Once, the next time the mage talks to them. The first line is for one who saw it or worked it out, the second for one who was told ({teller} is who told them)${d.about === 'villager' ? ', and the third for when it was done to them' : ''}. With one line, it serves for all.${d.tone === 'bad' ? ' A mistake is only ever teased about.' : ''}`,
+        max: TALK, most: d.about === 'villager' ? 3 : 2, tokens: [...tokens, '{teller}'] });
+    }
   }
 
   // --- requests
+  const askWords = new Set<string>();
+  for (const r of ASKED) {
+    const key = r.because?.words ?? r.id, who = nameOf(r.from);
+    // rows that share their words are one entry
+    if (askWords.has(key)) continue;
+    askWords.add(key);
+    const shared = { section: 'Asked because', group: `${who}: ${r.title}`, who }, id = `asked.${key}`, why = r.because ? DEED_NAMES[r.because.deed] : '';
+    add({ ...shared, id: `${id}.title`, label: 'Title', note: `A request made because of something that happened (${why}). A few words for the quest log and the quest tracker.`, max: 24 });
+    add({ ...shared, id: `${id}.note`, label: 'Entry in the log', note: 'Written about the villager: why they ask, and what to do.', max: 110 });
+    add({ ...shared, id: `${id}.ask`, label: 'Asking, having seen it', note: 'What they say when they saw it themselves.', max: TALK, tokens: TOLD });
+    add({ ...shared, id: `${id}.heard`, label: 'Asking, having been told', note: 'What they say when somebody told them ({teller}).', max: TALK, tokens: TOLD });
+    add({ ...shared, id: `${id}.remind`, label: 'Reminder', note: 'What they say while it is open and not yet done.', max: TALK, tokens: TOLD });
+    add({ ...shared, id: `${id}.thanks`, label: 'Thanks', note: 'What they say once it is done.', max: TALK });
+  }
   for (const r of ALL_REQUESTS) {
+    if (r.because) continue;
     const who = nameOf(r.from), how = r.source === 'board' ? 'pinned on the request board' : `asked by talking to ${who}`;
     // a daily job is one of the small ones the villagers post fresh each morning: it has no day of its own
     const section = r.daily ? 'Daily jobs' : 'Requests', group = r.daily ? `${who}: ${r.title}` : `Day ${r.day}: ${r.title}`;

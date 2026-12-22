@@ -40,7 +40,9 @@ What each kind of entry shows:
 | --- | --- |
 | `card.*` | The story card: over black for the opening, over the tower room for the rest. The scout and dusk cards are shown this way too, as a stand-in: in the game their lines show one at a time under a look at the east gate, between black bars |
 | `story.*` | The talk box alone, with the villager who says the speech, starting on the page you are on |
-| `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn. A `wet` or `muddy` line is said in the game over their head instead, on a small dark tab |
+| `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn. A `wet`, `muddy`, `saw` or `takes` line is said in the game over their head instead, on a small paper box |
+| `news.*`, `gossip.*` | The talk box alone, with the villager who says it. A `gossip` line is said in the game over their head instead |
+| `asked.<id>.*` | As for a request asked in talk: the quest log for the title and note, the talk box for the rest |
 | `beat.<id>.goal`, `beat.lantern.ask`, `.told` | The quest tracker under the clock, over the town |
 | `beat.<id>.hint` | The quest log with the goal picked and its how-to under it. "As on a phone" shows the touch line in place of the hint |
 | `beat.<id>.touch` | The same, always as on a phone |
@@ -115,6 +117,11 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `villager.<id>.day` | By day: one line per talk, in order, then round again | 1 to 8 | 150 | `{town}` |
 | `villager.<id>.evening`, `.hurt` | At home after 6 PM; while they are injured | 1 | 150 | `{town}` |
 | `villager.<id>.wet`, `.muddy` | Over their head, as a spell soaks them or turns them muddy | 1 | 48 | `{town}` |
+| `villager.<id>.saw.good`, `.bad`, `.wonder` | Over their head, as they see the mage do something good, a mistake, or something strange | 1 | 48 | `{town}` |
+| `villager.<id>.takes.good`, `.bad`, `.wonder` | Over their head, when another villager tells them of one | 1 | 48 | `{town}` |
+| `gossip.<deed>` | Over a villager's head as they pass the news on. A second line is for the one it was done to | 1 or 2 | 64 | `{who}`, `{count}` where the deed has them |
+| `news.<deed>.<villager>` | Once, the next time the mage talks to them. The first line is for one who saw it, the second for one who was told, a third for the one it was done to | 1 to 3 | 150 | the same, and `{teller}` |
+| `asked.<id>.title`, `.note`, `.ask`, `.heard`, `.remind`, `.thanks` | A request made because of something that happened. `.ask` is for one who saw it, `.heard` for one who was told | 1 | as a request's | `{who}`, `{count}`, `{teller}` in the last four but `.thanks` |
 | `request.<id>.title` | The board, the quest log and the quest tracker on screen | 1 | 24 | none |
 | `request.<id>.note` | The note on the board, or the entry in the log for a request asked in talk | 1 | 110 | none |
 | `request.<id>.ask`, `.remind`, `.thanks` | What the villager says to offer it, while it is open, and once it is done | 1 | 150 | `{town}` |
@@ -139,6 +146,7 @@ The game puts a value in place of these as it shows the line. Anywhere else the 
 
 - `{town}`: the town's name. In the story's speeches, everything a villager says, `toast.named`, `screen.week.title` and `week.won` and `week.lost`.
 - `{n}` and `{of}`: a count and the total, as in "Meet the villagers {n}/{of}". `{n}` alone is a number on the end-of-week page; in `screen.week.next` it is the day that starts next.
+- `{who}`, `{count}` and `{teller}`: who it was done to, how many (as that villager tells it), and who told them. In `gossip`, `news` and `asked` entries.
 - `{week}`: first, second and so on.
 - `{lost}`: how many villagers died.
 - Keys, in square brackets, only in a beat's hint: `[interact]`, `[cast]`, `[dodge]`, `[lock]`, `[bag]`, `[craft]`, `[requests]`, `[grimoire]`, and `[rune0]` to `[rune3]` for the fire, water, earth and wind runes. Each becomes the key the player has set for it. On a touch screen there are no keys, which is what the touch line is for.

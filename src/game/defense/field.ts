@@ -1,6 +1,6 @@
 // How the monsters of the night find the inn: a flow field over the town (every walkable half-tile's distance to
 // the inn's door, counting a raised barrier or a wall spell's pillar as a long detour), and marchOn, which monsters.ts asks where to go.
-// Fields are worked out from the World and never saved.
+// Fields are worked out from the World and never saved. wayTo is the same for a villager walking to anybody in town.
 import { alive, isPillar, type Actor } from '../actors';
 import { areaH, areaW, canStand, type Area } from '../area';
 import { DOORS } from '../areas/town';
@@ -57,7 +57,7 @@ function groundOf(area: Area): { id: number; blocked: Uint8Array } {
   return g;
 }
 
-function buildField(area: Area, walls: readonly Actor[]): Field {
+function buildField(area: Area, walls: readonly Actor[], to: { x: number; y: number } = DOORS.inn): Field {
   const cols = Math.ceil(areaW(area) / CELL), rows = Math.ceil(areaH(area) / CELL);
   const kind = groundOf(area).blocked.slice();
   for (const w of walls) for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
@@ -65,8 +65,8 @@ function buildField(area: Area, walls: readonly Actor[]): Field {
     if (!kind[i] && Math.abs(x - w.x) < w.feet.halfW + MONSTER_FEET.halfW && Math.abs(y - w.y) < w.feet.halfD + MONSTER_FEET.halfD) kind[i] = 2;
   }
   const dist = new Float64Array(cols * rows).fill(Infinity);
-  // Dijkstra outward from the doorstep, over eight neighbours, never cutting a corner
-  const start = Math.floor(DOORS.inn.y / CELL) * cols + Math.floor(DOORS.inn.x / CELL);
+  // Dijkstra outward from the goal (the inn's doorstep), over eight neighbours, never cutting a corner
+  const start = Math.floor(to.y / CELL) * cols + Math.floor(to.x / CELL);
   const heap: Array<[number, number]> = [[0, start]];
   dist[start] = 0;
   const key = (k: number): number => heap[k]?.[0] ?? Infinity;
@@ -113,7 +113,34 @@ const NEAR: ReadonlyArray<readonly [number, number]> = [[1, 0], [-1, 0], [0, 1],
  * `over`: the way for a flier, straight down the road over any barrier.
  */
 export function wayToInn(world: World, x: number, y: number, over = false): { x: number; y: number; barrier: boolean } | null {
-  const f = fieldFor(world, over), cx = Math.max(0, Math.min(f.cols - 1, Math.floor(x / CELL))), cy = Math.max(0, Math.min(f.rows - 1, Math.floor(y / CELL)));
+  return nextOn(fieldFor(world, over), x, y);
+}
+
+/**
+ * The next half-tile on the way from a point in town to another, round everything that stands still. Null once in the
+ * goal's own half-tile (walk straight there), or where there is no way. Barriers are not looked at: by day none is up.
+ */
+export function wayTo(world: World, to: { x: number; y: number }, x: number, y: number): { x: number; y: number } | null { return nextOn(fieldTo(world, to), x, y); }
+
+/** Walking distance from a point in town to another, in pixels; Infinity where there is no way. */
+export function walkLength(world: World, to: { x: number; y: number }, x: number, y: number): number {
+  const f = fieldTo(world, to), near = cellNear(f, x, y);
+  return near < 0 ? Infinity : (f.dist[near] ?? Infinity) * CELL;
+}
+
+function fieldTo(world: World, to: { x: number; y: number }): Field {
+  const area = town(world), key = `${groundOf(area).id} to ${Math.floor(to.x / CELL)},${Math.floor(to.y / CELL)}`;
+  let f = fields.get(key);
+  if (!f) {
+    if (fields.size > 32) fields.clear();
+    f = buildField(area, [], to);
+    fields.set(key, f);
+  }
+  return f;
+}
+
+function nextOn(f: Field, x: number, y: number): { x: number; y: number; barrier: boolean } | null {
+  const cx = Math.max(0, Math.min(f.cols - 1, Math.floor(x / CELL))), cy = Math.max(0, Math.min(f.rows - 1, Math.floor(y / CELL)));
   let best = -1, bestD = f.dist[cy * f.cols + cx] ?? Infinity;
   if (bestD === Infinity) {
     // standing where the field has no cell (tight against a wall, between two cells): make for the nearest cell that has a way

@@ -1,7 +1,7 @@
 // Areas: the town's tiles all have art, and standing, blocking, moving and exits work on any area.
 import assert from 'node:assert/strict';
 import { newActor, WALKER_FEET } from '../src/game/actors';
-import { actorAt, areaH, blocksShot, canStand, cornerAt, exitAt, moveActor, newArea, paint, patch, propAt, stroke, TERRAINS, TILE, type Area } from '../src/game/area';
+import { actorAt, areaH, areaW, blocksShot, canStand, cornerAt, exitAt, moveActor, newArea, paint, patch, propAt, standable, stroke, TERRAINS, TILE, type Area } from '../src/game/area';
 import { AREAS, areaOf } from '../src/game/areas';
 import { decalAt, FILLS, groundLayers, stonesAt, tileCorners } from '../src/game/ground';
 import { hill, TOWER_DOOR } from '../src/game/areas/hill';
@@ -34,6 +34,15 @@ for (const area of Object.values(AREAS)) {
   for (const p of area.props) if (p.solid) {
     assert.ok(!canStand(area, p.x, p.y - 1, WALKER_FEET), `${p.id} blocks its own base`);
     assert.equal(propAt(area, p.x, p.y - 1), p);
+  }
+  // the whole map's free ground at once says what canStand says at each pixel
+  for (const feet of area.id === 'tower' ? [WALKER_FEET, { halfW: 6.5, halfD: 3 }] : [WALKER_FEET]) {
+    const free = standable(area, feet), w = areaW(area) + 1;
+    let wrong = 0;
+    // every pixel of the room, where furniture.ts asks; every seventh of the big areas, which still meets each prop's edges
+    for (let i = 0; i < free.length; i += area.id === 'tower' ? 1 : 7) if (free[i] !== (canStand(area, i % w, Math.floor(i / w), feet) ? 1 : 0)) wrong++;
+    assert.equal(wrong, 0, `${area.id}: standable and canStand agree`);
+    assert.equal(free.length, w * (areaH(area) + 1));
   }
   for (const s of area.spawns) assert.ok(canStand(area, s.x, s.y, WALKER_FEET), `spawn ${s.id} is standable`);
   for (const e of area.exits) {

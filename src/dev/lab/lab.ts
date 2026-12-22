@@ -6,7 +6,8 @@
 // shows whatever fields an entry has, so new art, new effects and new fields appear without touching this file.
 // Tweaks change the very objects the game reads, so they also show in play until the page reloads.
 // This file is the lab's settings, its two panels and its test ground; what it draws between the panels is stage.ts.
-import { assetData, assetDataPaths, assetImage, assetModel, assetPaths, assetUrl, inkImages, inkIsOn, setInk } from '../../engine/assets';
+import { assetData, assetDataPaths, assetImage, assetModel, assetPaths, inkImages, inkIsOn, setInk } from '../../engine/assets';
+import { audition } from '../../engine/audio';
 import type { InkRule } from '../../engine/ink';
 import { H, TILE, type Ctx } from '../../engine/gfx';
 import { tapped } from '../../engine/input';
@@ -80,7 +81,8 @@ export class LabScene implements Scene {
   private docs = new Map<string, Doc>();
   private left = h('div', { class: 'lab left' });
   private right = h('div', { class: 'lab right' });
-  private audio: HTMLAudioElement | null = null;
+  /** Stops the sound being played from the list. */
+  private hush: () => void = () => undefined;
 
   // ---- the test ground: the real game, set up for trying spells ----
   /** Its own play scene and World, apart from the game the lab was opened over. Made when the tab first opens. */
@@ -117,7 +119,7 @@ export class LabScene implements Scene {
   show(): void { document.body.append(this.left, this.right); this.refresh(); }
   /** Rebuild both panels from the lab's state. */
   refresh(): void { this.buildLeft(); this.buildRight(); }
-  hide(): void { this.left.remove(); this.right.remove(); this.audio?.pause(); }
+  hide(): void { this.left.remove(); this.right.remove(); this.hush(); }
 
   /** Everything a tab lists, in order. Group rows open a view of the whole folder. */
   items(tab: Tab): Item[] {
@@ -449,18 +451,13 @@ export class LabScene implements Scene {
     ];
   }
 
-  /** Play a file with a plain Audio element, at the volume and rate its table entry gives it (times the sliders). */
+  /** Play a file by itself (engine/audio.ts), at the volume and rate its table entry gives it (times the sliders). */
   private play(file: string, e: { json?: string; table?: string; key?: string }): void {
-    const url = assetUrl(file);
-    if (!url) return;
     const got = e.json && e.key ? getAt(this.doc(e.json)?.data ?? null, e.table ? [e.table, e.key] : [e.key]) : undefined;
     const def = isRecord(got) ? got : undefined;
     const num = (v: unknown): number => (typeof v === 'number' ? v : 1);
-    this.audio?.pause();
-    this.audio = new Audio(url);
-    this.audio.volume = Math.max(0, Math.min(1, this.volume * num(def?.volume)));
-    this.audio.playbackRate = Math.max(0.1, this.rate * num(def?.rate));
-    void this.audio.play().catch(() => {});
+    this.hush();
+    this.hush = audition(file, { volume: Math.max(0, Math.min(1, this.volume * num(def?.volume))), rate: Math.max(0.1, this.rate * num(def?.rate)) });
   }
 
   // ---- time ----

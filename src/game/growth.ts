@@ -14,17 +14,20 @@
 // save from before. What each state looks like, and what blocks the way, is areas/grown.ts, read through areaIn.
 import { mend } from './actors';
 import { roomNear } from './area';
-import { LOAD, patchOf, stonesWait, BATHE_USE, STONES_USE } from './areas/grown';
+import { LOAD, patchOf, SITES, stonesWait, BATHE_USE, STONES_USE } from './areas/grown';
 import { nightOn } from './defense/state';
+import { boonOn } from './boons';
 import { BOON, COURSES, HOMES, JOBS_PER_LOAD, HOMES_FOR_TRAVELLERS, newcomerRow, NEWCOMERS, WILDS, type BoonId, type BoonRow, type Element, type NewcomerRow } from './data/growth';
 import { eventsOf, type GameEvent } from './events';
 import { actorsHere, areaIn, stateIn } from './here';
 import type { Intent } from './intent';
+import { clearLand } from './land';
 import { nearUse } from './reach';
 import { propStage } from './requests';
 import { addFriendship, villagerAlive } from './villagers';
 import { VILLAGERS } from './data/villagers';
 import type { World } from './world';
+import { must } from '../must';
 
 /** One building: a hut, its stones laid and so many courses of wall raised, or finished. A newcomer has none before their stones: they are not here yet, or wait on the square. */
 export interface Site { look: 'hut' | 'away' | 'waiting' | 'laid' | 'stone'; raised: number }
@@ -44,6 +47,9 @@ export interface TownState {
   /** The wild patches of the hill he has cleared. */
   cleared: string[];
 }
+
+/** How far from a new building's door the dry furrows of his earth spells are raked over, in pixels. Placeholder. */
+const YARD = 150;
 
 export const newTown = (): TownState => ({
   growing: false, homes: Object.fromEntries(HOMES.map(h => [h.id, { look: 'stone', raised: 0 }])), jobs: 0,
@@ -66,15 +72,6 @@ export function layBlock(world: World, home: string): 'items' | 'done' | 'closed
 }
 /** Is it still open which of the travellers builds first? */
 export const travellersAsk = (world: World): boolean => NEWCOMERS.every(n => world.town.newcomers[n.id]?.look === 'waiting');
-
-/** Is a building's magic awake today? */
-export const boonOn = (world: World, id: BoonId): boolean => world.town.boons[id]?.day === world.time.day;
-/** How many times its damage a spell of the mage's does for the smithy's tempering. */
-export const temperTimes = (world: World, tag: string): number => boonOn(world, 'temper') && world.town.boons.temper?.tag === tag ? BOON.temper : 1;
-/** The share of a blow the mage takes. */
-export const wardShare = (world: World): number => boonOn(world, 'wardstone') ? BOON.wardstone : 1;
-/** Steps between points of his mana coming back. */
-export const bathedRegen = (world: World, steps: number): number => boonOn(world, 'bath') ? Math.ceil(steps * BOON.bath) : steps;
 
 /** What spell a building or a wild patch of the mage's area is waiting for, and how far along it is; null for a prop that waits for none. */
 export function wants(world: World, prop: string): { element: Element; done: number; of: number } | null {
@@ -155,6 +152,7 @@ function lay(world: World, events: GameEvent[], home: string): void {
   t.homes[home] = { look: 'laid', raised: 0 };
   events.push({ type: 'site-opened', building: home, villager: ownerOf(home) });
   clearGround(world);
+  clearLand(world, 'town', LOAD);
 }
 
 /** He says which of the travellers builds first. The other stays on the square until that building stands. */
@@ -165,8 +163,9 @@ function welcome(world: World, events: GameEvent[], who: string): void {
 }
 function settle(world: World, events: GameEvent[], row: NewcomerRow): void {
   world.town.newcomers[row.id] = { look: 'laid', raised: 0 };
-  events.push({ type: 'newcomer-settled', who: row.id }, { type: 'site-opened', building: row.building, villager: row.id });
+  events.push({ type: 'newcomer-settled', who: row.id, ...must(SITES[row.building], row.building) }, { type: 'site-opened', building: row.building, villager: row.id });
   clearGround(world);
+  clearLand(world, 'town', LOAD);
 }
 
 /** An element came down on a prop. True if it did something. */
@@ -193,6 +192,7 @@ function landed(world: World, events: GameEvent[], prop: string, el: Element): b
     if (el === 'earth') { site.raised++; events.push({ type: 'course-raised', building: prop, course: site.raised, x: p.x, y: p.y }); }
     else {
       site.look = 'stone';
+      clearLand(world, 'town', p, YARD);
       events.push({ type: 'building-raised', building: prop, villager: ownerOf(prop), x: p.x, y: p.y });
     }
     return true;

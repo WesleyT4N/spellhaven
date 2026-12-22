@@ -3,14 +3,13 @@
 //
 // They live apart from world.ts so that a system can read the World without importing the module that steps every
 // system: world.ts imports each system's step, and a system that imported world.ts back for these would close a loop.
+import { FEATURE_AREA_IN } from '../features/content';
 import type { Actor } from './actors';
 import { faced, type Area, type Prop } from './area';
 import { areaOf } from './areas';
 import { tower } from './areas/tower';
 import type { Layout, Spot } from './furniture';
 import { tideArea } from './areas/sea';
-import { MINE, mineHere } from './areas/mine';
-import { MOUNTAIN, mountainWithLift } from './areas/mountain';
 import { hillHere, townHere } from './areas/grown';
 import type { AreaState, World } from './world';
 import { must } from '../must';
@@ -30,15 +29,16 @@ export const builtArea = (world: World, id: string): Area => id === 'town' ? tow
 
 /**
  * An area as it is in this World: the fixed area, with the furniture where the player has put it, the sand the
- * tide covers now turned to water (tide.ts), the mine's floor the mage is on as it stands (areas/mine.ts), the
- * mountain's lift open once he has reached a lift stop, and the town and the hill as far as they have grown (areas/grown.ts). Kept per layout, which is why a move replaces `world.tower.layout`
+ * tide covers now turned to water (tide.ts), a feature's area as the feature says it stands (the mine's floor the
+ * mage is on, the mountain's lift open once he has reached a lift stop), and the town and the hill as far as they have
+ * grown (areas/grown.ts). Kept per layout, which is why a move replaces `world.tower.layout`
  * rather than writing into it.
  */
 export function areaIn(world: World, id: string): Area {
   const base = builtArea(world, id), layout = world.tower.layout;
   if (base.sea) return tideArea(world, base);
-  if (id === MINE) return mineHere(world);
-  if (id === MOUNTAIN) return world.mine.lift > 0 ? mountainWithLift : base;
+  const own = FEATURE_AREA_IN[id];
+  if (own) return own(world);
   if (id !== FURNISHED || !layout) return base;
   let area = laid.get(layout);
   if (!area) {

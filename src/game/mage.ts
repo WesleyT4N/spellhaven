@@ -13,7 +13,7 @@ import { beginCast } from './runes';
 import { castTime, skillTimes } from './skills';
 import { speedShare } from './states';
 import { regenSteps } from './upgrades';
-import { bathedRegen } from './growth';
+import { bathedRegen } from './boons';
 import type { World } from './world';
 import { actorsHere, areaHere, stateHere } from './here';
 import { must } from '../must';

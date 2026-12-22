@@ -29,6 +29,7 @@ stroke(town, 'cobble', [[30, 14.2], [32.4, 14.2]], 2.2);
 stroke(town, 'cobble', [[24, 17.5], [24.3, 19.6]], 2.2);
 blob(town, 'water', 38, 22.6, 5.2, 2.9);                                                                  // the pond
 blob(town, 'water', 39.6, 21.2, 3, 2.4);
+blob(town, 'water', 1.3, 21.6, 1.7, 2);                                                                   // Tobin's duck pond, just west of his field: a ditch from it waters his plots
 patch(town, 'forest', 42, 0, 48, 8);    // the edge of the wilds, ragged
 patch(town, 'forest', 31, 0, 48, 2);
 patch(town, 'forest', 0, 0, 6, 4);      // the woods below the hill

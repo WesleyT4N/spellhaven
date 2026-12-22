@@ -12,6 +12,7 @@
 import { alive, newActor } from './actors';
 import { roomNear } from './area';
 import { countItem, removeItem } from './bag';
+import { ASK } from './data/asks';
 import { ALL_REQUESTS, DAILIES, DAILY, requestRow, type Goal, type PropStage, type RequestRow } from './data/requests';
 import { pick } from './rng';
 import type { Target } from './effects';
@@ -24,6 +25,7 @@ import { RUNES } from './data/runes';
 import { addFriendship, HEART_POINTS, villagerAlive } from './villagers';
 import type { World } from './world';
 import { builtArea, stateIn } from './here';
+import { happening, knowing, newsLine } from './memory';
 import { clearAllProps, clearProps, lightProp, propStateOf } from './states';
 import { tideTurns, underTide } from './tide';
 import { must } from '../must';
@@ -42,6 +44,8 @@ export interface RequestState {
   ended: number;
   /** The villager has said their piece about how it ended. */
   thanked: boolean;
+  /** For an ask made because of something that happened: the happening's id (memory.ts). */
+  because?: number;
 }
 
 export interface RequestsState {
@@ -299,7 +303,7 @@ function newDay(world: World, events: GameEvent[]): void {
       else fail(world, events, row, st, 'expired');
     }
     // a request whose days have all gone by before it was ever seen (the calendar jumped) never opens
-    if (!row.daily && !st && row.day <= today && today < row.day + row.openDays && villagerAlive(world, row.from)) open(world, events, row);
+    if (!row.daily && !row.because && !st && row.day <= today && today < row.day + row.openDays && villagerAlive(world, row.from)) open(world, events, row);
   }
   if (rs.dailyJobs && today >= DAILY.from) openDailies(world, events);
 }
@@ -322,15 +326,23 @@ function dailyFits(world: World, row: RequestRow): boolean {
   const rs = world.requests, st = rs.byId[row.id];
   if (!villagerAlive(world, row.from) || st?.status === 'open' || st?.opened === world.time.day - 1) return false;
   if (row.waitsFor) { const first = rs.byId[row.waitsFor]; if (!first || first.status === 'open') return false; }
+  // what somebody is already asking about is not asked for again under another name
+  if ([...propsOf(row)].some(p => propBusy(world, row.area, p))) return false;
   return castable(world, row.goal);
 }
+
+/** How many small jobs a morning brings: what villagers ask because of something that happened counts first, and the written list fills the rest. */
+const JOBS = 2;
 
 /** The morning's daily jobs: one pinned to the board and one a villager asks for, from two different villagers where that can be. */
 function openDailies(world: World, events: GameEvent[]): void {
   const fits = DAILIES.filter(r => dailyFits(world, r));
+  const room = JOBS - openRequests(world).filter(r => r.because).length;
+  if (room <= 0) return;
   const board = fits.filter(r => r.source === 'board');
   const first = board.length ? pick(world.rng, board) : null;
   if (first) open(world, events, first);
+  if (room < JOBS && first) return;
   const talk = fits.filter(r => r.source === 'talk'), others = talk.filter(r => r.from !== first?.from);
   const second = others.length ? pick(world.rng, others) : talk.length ? pick(world.rng, talk) : null;
   if (second) open(world, events, second);
@@ -344,6 +356,38 @@ export function openRequest(world: World, events: GameEvent[], id: string): void
 
 /** Open the first day's requests. Called by newWorld, after the villagers are placed; nothing is reported. */
 export function placeRequests(world: World): void { newDay(world, []); }
+
+/** Has an open request a hand on this prop: does it change its stage, or count what lands on it? */
+export const propBusy = (world: World, area: string, prop: string): boolean => openRequests(world).some(r => r.area === area && propsOf(r).has(prop));
+
+const propsUsed = new WeakMap<RequestRow, ReadonlySet<string>>();
+/** The props a request changes or watches. */
+export function propsOf(row: RequestRow): ReadonlySet<string> {
+  let set = propsUsed.get(row);
+  if (!set) {
+    set = new Set([...(row.opens ?? []), ...(row.after ?? [])].map(s => s.prop).concat(row.lights ?? [], leaves(row.goal).flatMap(g =>
+      g.kind === 'tag' && g.target.kind === 'prop' ? [g.target.id] : g.kind === 'stage' || g.kind === 'tide' ? [g.prop] : g.kind === 'quench' ? g.props : [])));
+    propsUsed.set(row, set);
+  }
+  return set;
+}
+
+/** Can this ask be made now? Its villager is alive, no open request has its props, what it asks is still wrong, and the mage knows how. */
+export function askFits(world: World, row: RequestRow): boolean {
+  const rs = world.requests, why = row.because, last = rs.byId[row.id];
+  if (!why || last?.status === 'open' || (last && !why.often && world.time.day - last.opened < ASK.again) || !villagerAlive(world, row.from) || !castable(world, row.goal)) return false;
+  if (row.waitsFor) { const first = rs.byId[row.waitsFor]; if (!first || first.status === 'open') return false; }
+  if (why.while && propStage(world, row.area, why.while.prop) !== why.while.stage) return false;
+  if (leaves(row.goal).some(g => g.kind === 'quench' && !burning(world, row.area, g.props))) return false;
+  if (leaves(row.goal).some(g => g.kind === 'tag' && g.target.kind === 'actor' && !villagerAlive(world, g.target.id))) return false;
+  return ![...propsOf(row)].some(p => propBusy(world, row.area, p));
+}
+
+/** Make an ask, because of a happening. */
+export function openAsk(world: World, events: GameEvent[], row: RequestRow, because: number): void {
+  open(world, events, row);
+  must(world.requests.byId[row.id], `the state of ${row.id}`).because = because;
+}
 
 const sameTarget = (a: Target, b: Target): boolean =>
   a.kind === 'tile' ? b.kind === 'tile' && a.tx === b.tx && a.ty === b.ty : b.kind === a.kind && a.id === b.id;
@@ -426,6 +470,19 @@ function stepTideGoals(world: World, events: GameEvent[], row: RequestRow, st: R
   return false;
 }
 
+/** How they ask: an ask made because of something says so, in one way if they saw it and another if they were told. */
+function askLine(world: World, row: RequestRow, st: RequestState): string {
+  const h = st.because === undefined ? undefined : happening(world, st.because), k = h && knowing(world, row.from, h.id);
+  if (!h || !k) return row.ask;
+  k.said = true;
+  return newsLine(world.villagers.byId[k.from] && row.heard ? row.heard : row.ask, h, k);
+}
+
+function remindLine(world: World, row: RequestRow, st: RequestState): string {
+  const h = happening(world, st.because ?? 0), k = h && knowing(world, row.from, h.id);
+  return h && k ? newsLine(row.remind, h, k) : row.remind;
+}
+
 /**
  * What a villager says about requests when the mage talks to them, or null to let them chat. In order: taking
  * the items a request can be settled with (which finishes it), a word about one that just ended, asking a talk
@@ -452,11 +509,11 @@ export function requestTalk(world: World, events: GameEvent[], villager: string)
     const st = stateOf(row);
     if (st.status !== 'open' || st.taken || row.source !== 'talk') continue;
     take(world, events, row, st);
-    return { line: row.ask, request: row.id, about: 'ask' };
+    return { line: askLine(world, row, st), request: row.id, about: 'ask' };
   }
   for (const row of mine) {
     const st = stateOf(row);
-    if (st.status === 'open' && st.taken) return { line: row.remind, request: row.id, about: 'remind' };
+    if (st.status === 'open' && st.taken) return { line: st.because === undefined ? row.remind : remindLine(world, row, st), request: row.id, about: 'remind' };
   }
   return null;
 }

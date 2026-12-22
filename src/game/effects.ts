@@ -8,7 +8,7 @@ import type { GameEvent } from './events';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor } from './here';
 import { skillTimes } from './skills';
-import { temperTimes, wardShare } from './growth';
+import { temperTimes, wardShare } from './boons';
 import { landElement, landPropElement, pushShare, stateOf, STEAM_DAMAGE, STEAM_REACH } from './states';
 
 /** What an effect is made of. The four runes plus heal and plain force. Add a tag here before using it. */

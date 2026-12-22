@@ -5,6 +5,7 @@ import { audioState, clearAudioLog } from '../engine/audio';
 import { view } from '../engine/gfx';
 import { endStep } from '../engine/input';
 import { areaH, areaW } from '../game/area';
+import { STEP_HZ } from '../game/clock';
 import { IDLE, type Intent } from '../game/intent';
 import { newGame, newWorld, type World } from '../game/world';
 import { areaHere } from '../game/here';
@@ -17,6 +18,8 @@ import { getScene, setScene } from '../scenes/scene';
 import { TitleScene } from '../scenes/title';
 import { touchButtons, type TouchButton } from '../scenes/touch';
 import { asciiMap, describe, formatEvent } from './ascii';
+import { ReplayScene } from './replayScene';
+import { changedByHand, copyLast, watchCode } from './replays';
 import { parseScript, runOps } from './script';
 import { elementById } from '../guards';
 import { must } from '../must';
@@ -67,6 +70,8 @@ function makeHook() {
     timing(on = true): void { dev.timing = on; },
     /** Draw the HD stage at no more than this many rows of pixels (1600 is the usual limit). */
     stage(rows = 1600): void { dev.stageRows = rows; },
+    /** Make it rain on the stage, 0 (dry) to 1. Looks only: the rules have no weather. */
+    rain(k = 1): void { hd.rain = Math.max(0, Math.min(1, k)); dev.redraw = true; },
     /** What the HD stage asked of the graphics card (Three.js's counts) and the bytes of pictures it has sent so far. */
     stageInfo(): { calls: number; triangles: number; textures: number; geometries: number; sent: number } | null { return hd.stage?.info ?? null; },
     /** Start a fresh game with a seed, with the clock stopped. */
@@ -93,7 +98,7 @@ function makeHook() {
     /** Run a script (see dev/script.ts). Returns the events as lines of text. */
     run(script: string): string[] {
       dev.manual = true;
-      return runOps(parseScript(script), () => play().world, stepOnce).map(formatEvent);
+      return runOps(parseScript(script), () => { changedByHand(play()); return play().world; }, stepOnce).map(formatEvent);
     },
     /** One step with the pause key pressed (opens the pause menu, or closes the top overlay). */
     pause(): void { dev.manual = true; play().step(controls({ ui: { ...NO_UI, cancel: true }, pause: true })); },
@@ -106,11 +111,28 @@ function makeHook() {
     ui(input: Partial<UiInput>): void {
       dev.manual = true;
       const s = getScene(), ui = { ...NO_UI, ...input };
-      if (s instanceof TitleScene) s.step(ui);
+      if (s instanceof TitleScene || s instanceof ReplayScene) s.step(ui);
       else play().step(controls({ ui }));
     },
     /** Which scene is showing. */
-    scene: (): 'title' | 'play' => getScene() instanceof TitleScene ? 'title' : 'play',
+    scene: (): 'title' | 'play' | 'replay' => { const s = getScene(); return s instanceof TitleScene ? 'title' : s instanceof ReplayScene ? 'replay' : 'play'; },
+    /** The last minutes of the game as a code (dev/replays.ts), and whether it replays to the World the game is in now. */
+    lastMinutes: () => copyLast(play()),
+    /** Open a recording's code to be watched, held `seconds` in, with the clock stopped: `ui` works its bar and `film` plays it on. False if this build cannot read it. */
+    async watch(code: string, seconds = 0): Promise<boolean> {
+      dev.manual = true;
+      if (!await watchCode(code, getScene() instanceof PlayScene ? play() : new PlayScene(newWorld(1), { keep: false }))) return false;
+      const s = getScene();
+      if (s instanceof ReplayScene) s.seek(Math.round(seconds * STEP_HZ));
+      return true;
+    },
+    /** Play the film being watched on by n steps. Says where it stands: steps shown, of how many, and the World then. */
+    film(n = 0): { at: number; of: number; playing: boolean; world: World } {
+      const s = getScene();
+      if (!(s instanceof ReplayScene)) throw new Error('no recording is being watched');
+      for (let i = 0; i < n; i++) s.step(NO_UI);
+      return { at: s.at, of: s.length, playing: s.playing, world: s.play.world };
+    },
     /** Go to the title screen without saving, with the clock stopped. */
     title(): void { dev.manual = true; setScene(new TitleScene()); },
     /** What the page being hidden or closed does (the play scene saves). */

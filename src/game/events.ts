@@ -3,12 +3,14 @@
 // happened earlier in the step (a request watching for an effect, for instance).
 //
 // Adding an event: add one line to the union under your stream's heading. Positions are map pixels.
+import type { FeatureEvent } from '../features/events';
 import type { ActorKind, Dir } from './actors';
 import type { Face } from './area';
 import type { Effect, Tag, Target } from './effects';
 import type { Hit } from './hitFeel';
 import type { Act } from './intent';
 import type { Reward } from './progress';
+import type { DeedId } from './data/deeds';
 import type { ShapeId } from './data/spells';
 import type { BoonId, Element } from './data/growth';
 import type { Reaction, StateId } from './states';
@@ -81,6 +83,15 @@ export type GameEvent =
   /** A spell left a villager Wet or Muddy and they say so over their head; `feels` is how they take it. */
   | { type: 'villager-remark'; villager: string; line: string; state: 'wet' | 'muddy'; feels: 'likes' | 'dislikes' | 'remarks'; x: number; y: number }
   | { type: 'talk'; villager: string; line: string; /** Pages after the first, when they have more to say. */ more?: string[]; request?: string; about?: 'thanks' | 'sorry' | 'ask' | 'remind' }
+  // the town's memory (memory.ts, gossip.ts): something worth remembering happened; a villager came to know of it
+  // (`from`: 'saw', 'found', or who told them); one told another, in these words over their head; and what the other
+  // said to it, or one who saw it happen (`reply` to whom, when it was told)
+  | { type: 'remembered'; happening: number; deed: DeedId; about: string; x: number; y: number }
+  | { type: 'learned'; villager: string; happening: number; deed: DeedId; from: string }
+  | { type: 'gossip'; villager: string; to: string; happening: number; line: string; x: number; y: number }
+  /** Somebody watching says what they think of what the mage just did. */
+  | { type: 'witnessed'; villager: string; happening: number; line: string; x: number; y: number }
+  | { type: 'gossip-reply'; villager: string; happening: number; line: string; x: number; y: number }
   | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
   // forest and gathering (stream D)
   | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number }
@@ -93,13 +104,6 @@ export type GameEvent =
   // wood cutting: a wind spell bit into a tree (`away` is the side it leans and will fall to: 1 east, -1 west), and a tree came down
   | { type: 'tree-cut'; prop: string; tree: string; cuts: number; of: number; away: 1 | -1; x: number; y: number; /** Steps of hit pause it started. */ pause: number }
   | { type: 'tree-felled'; prop: string; tree: string; item: string; count: number; away: 1 | -1; x: number; y: number; pause: number }
-  // the mine (mine.ts): an earth spell chipped a rock, a rock broke (`hole`: the floor's hidden hole was under it),
-  // the mage came onto a floor (`reached`: deeper than ever before; `lift`: a new lift stop), and every monster on
-  // the floor is beaten, which opens the hole at (x, y)
-  | { type: 'rock-chipped'; prop: string; rock: string; chips: number; of: number; x: number; y: number; /** Steps of hit pause it started. */ pause: number }
-  | { type: 'rock-broken'; prop: string; rock: string; item: string; count: number; hole: boolean; x: number; y: number; pause: number }
-  | { type: 'floor-entered'; floor: number; reached: boolean; lift: boolean; /** How he came: in at the mouth, down the lift, or through a hole. */ by: 'mouth' | 'lift' | 'hole' }
-  | { type: 'floor-cleared'; floor: number; x: number; y: number }
   // the garden: a tile made into a plot by an earth spell, a plot watered, a seed sown, a crop harvested, and why nothing
   // happened (the interact key at a plot with nothing to do, or an earth spell with the garden already full)
   | { type: 'plot-made'; tx: number; ty: number; x: number; y: number }
@@ -109,6 +113,15 @@ export type GameEvent =
   | { type: 'sown'; tx: number; ty: number; crop: string; x: number; y: number }
   | { type: 'harvested'; tx: number; ty: number; crop: string; item: string; count: number; x: number; y: number }
   | { type: 'plot-refused'; reason: 'seeds' | 'dry' | 'growing' | 'full' }
+  // the living ground (land.ts), each at the middle of a cell: tall grass caught fire, a fire was put out, flowers came
+  // up on watered ash, a ditch was dug, filled in, or took its first water. `quiet`: it makes no sound of its own (fire
+  // running on by itself, water already on its way, the rest of a furrow)
+  | { type: 'land-lit'; x: number; y: number; quiet?: boolean }
+  | { type: 'land-doused'; x: number; y: number; quiet?: boolean }
+  | { type: 'land-bloomed'; x: number; y: number; quiet?: boolean }
+  | { type: 'land-dug'; x: number; y: number; quiet?: boolean }
+  | { type: 'land-filled'; x: number; y: number; quiet?: boolean }
+  | { type: 'land-flowed'; x: number; y: number; quiet?: boolean }
   // monsters and hit feel (stream E)
   | { type: 'monster-noticed'; actor: string; row: string; x: number; y: number }
   // `move`: the boss's move being made (data/monsters.ts, `Move.move`); absent for a monster with one attack
@@ -199,10 +212,12 @@ export type GameEvent =
   | { type: 'course-raised'; building: string; course: number; x: number; y: number }
   | { type: 'building-raised'; building: string; villager: string; x: number; y: number }
   | { type: 'travellers-came' }
-  | { type: 'newcomer-settled'; who: string }
+  | { type: 'newcomer-settled'; who: string; x: number; y: number }
   | { type: 'patch-cleared'; patch: string; element: Element; x: number; y: number; pieces: Array<{ x: number; y: number }>; left: number }
   | { type: 'building-woke'; boon: BoonId; element: Element; x: number; y: number }
   | { type: 'bathed'; x: number; y: number }
+  // what the features report (src/features/): the mine's rocks and floors
+  | FeatureEvent
   ;
 
 export type EventType = GameEvent['type'];
