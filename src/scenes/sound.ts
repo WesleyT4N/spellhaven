@@ -12,6 +12,7 @@ import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
 import { dousable, monsterRow } from '../game/data/monsters';
 import soundTable from '../../assets/audio/sounds.json';
+import { TOWER_TOP } from '../game/areas/towerTop';
 import ambienceTable from '../../assets/audio/ambience.json';
 import voiceTable from '../../assets/audio/voices.json';
 import { terrainAtPx, type Terrain } from '../game/area';
@@ -262,7 +263,7 @@ export function ambientSounds(world: World): SoundName[] {
 /** Night in town runs from 8 PM to 6 AM. Placeholder hours until the day loop sets them. */
 const NIGHT_FROM = 20 * 60, NIGHT_UNTIL = 6 * 60;
 /** Areas with a track of their own. Anywhere else plays the town's. */
-const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', ...FEATURE_MUSIC };
+const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', [TOWER_TOP]: 'home', ...FEATURE_MUSIC };
 
 /** The track for where and when the mage is. */
 export function musicFor(world: World): MusicName {
@@ -283,13 +284,13 @@ const AREA_AMBIENCE: Record<string, AmbienceName> = { tower: 'hearth' };
 const SKY_AMBIENCE: Record<SkyId, AmbienceName | null> = { clear: null, rain: 'rain', fog: 'fog', storm: 'storm' };
 /**
  * The noise of where the mage is, or null where there is none. In the tower it is the fire, with the rain on the roof
- * behind it on a wet day. Outside, falling rain drowns out everything; else it is tall grass burning within earshot,
+ * behind it on a wet day; on its top floor, whatever the weather is doing past the tall windows. Outside, falling rain drowns out everything; else it is tall grass burning within earshot,
  * then the weather.
  */
 export function ambienceFor(world: World, fire = grassFire(world)): AmbienceName | null {
   const here = AREA_AMBIENCE[world.mage.area], sky = weatherNow(world), wet = sky === 'rain' || sky === 'storm';
   if (here) return here === 'hearth' && wet ? 'hearth-rain' : here;
-  const over = skyHere(world);
+  const over = world.mage.area === TOWER_TOP ? sky : skyHere(world);
   return fire > 0 && over !== 'rain' && over !== 'storm' ? 'grass-fire' : SKY_AMBIENCE[over];
 }
 

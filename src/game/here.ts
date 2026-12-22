@@ -21,44 +21,50 @@ export const withSpot = (p: Prop, s: Spot): Prop => faced({ ...p, x: s.x, y: s.y
 
 const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null && 'x' in v && 'y' in v && Number.isFinite(v.x) && Number.isFinite(v.y);
 
-/** A prop an upgrade adds that blocks the ground (the stormglass): it is not on its area at all until it is built. */
+/** What an upgrade adds that changes where he can walk, a prop that blocks the ground or a way out (the stairs to the tower's top floor): it is not on its area at all until it is built. */
 const standsLater = (p: Prop): boolean => p.upgrade !== undefined && p.solid !== undefined;
 const builtOn = new WeakMap<Area, Map<string, Area>>();
-/** An area without the solid pieces of upgrades that are still to be built. Kept by which of them stand. */
+/** An area without the solid pieces and the ways out of upgrades that are still to be built. Kept by which of them are missing. */
 function withBuilt(base: Area, built: readonly string[]): Area {
-  const gone = base.props.filter(p => standsLater(p) && p.upgrade !== undefined && !built.includes(p.upgrade));
-  if (!gone.length) return base;
-  const key = gone.map(p => p.id).join(',');
+  const later = (upgrade: string | undefined): boolean => upgrade !== undefined && !built.includes(upgrade);
+  const gone = base.props.filter(p => standsLater(p) && later(p.upgrade)), shut = base.exits.filter(e => later(e.upgrade));
+  if (!gone.length && !shut.length) return base;
+  const key = [...gone, ...shut].map(p => p.id).join(',');
   let byKey = builtOn.get(base);
   if (!byKey) { byKey = new Map(); builtOn.set(base, byKey); }
   let area = byKey.get(key);
-  if (!area) { area = { ...base, props: base.props.filter(p => !gone.includes(p)) }; byKey.set(key, area); }
+  if (!area) { area = { ...base, props: base.props.filter(p => !gone.includes(p)), exits: base.exits.filter(e => !shut.includes(e)) }; byKey.set(key, area); }
   return area;
 }
 
-const laid = new WeakMap<Layout, Area>();
+/** The furnished room by layout, with the room it was laid out in: that changes when an upgrade opens the stairs. */
+const laid = new WeakMap<Layout, { base: Area; area: Area }>();
+
+/** The furnished room of this World with every piece where the room first has it. */
+export const roomAsBuilt = (world: World): Area => withBuilt(tower, world.tower.upgrades.built);
 
 /**
  * An area as it is in this World: the fixed area, with the furniture where the player has put it, the sand the
- * tide covers now turned to water (tide.ts), the hill without the stormglass until it is built, and a feature's area as
+ * tide covers now turned to water (tide.ts), the tower without its stairs until they are built, and a feature's area as
  * the feature says it stands (the mine's floor the mage is on, the mountain's lift open once he has reached a lift stop).
  * Kept per layout, which is why a move replaces `world.tower.layout`
  * rather than writing into it.
  */
 export function areaIn(world: World, id: string): Area {
-  const base = areaOf(id), layout = world.tower.layout;
-  if (base.sea) return tideArea(world, base);
+  const fixed = areaOf(id), layout = world.tower.layout;
+  if (fixed.sea) return tideArea(world, fixed);
   const own = FEATURE_AREA_IN[id];
   if (own) return own(world);
-  if (base.props.some(standsLater)) return withBuilt(base, world.tower.upgrades.built);
+  const base = withBuilt(fixed, world.tower.upgrades.built);
   if (id !== FURNISHED || !layout) return base;
-  let area = laid.get(layout);
+  const kept = laid.get(layout);
+  let area = kept?.base === base ? kept.area : undefined;
   if (!area) {
     // the piece in the air is not in the room: a change of what is held replaces the layout too, so this is worked out again
     const up = world.tower.held?.prop;
     const moved = base.props.some(p => p.movable && (p.id === up || isSpot(layout[p.id])));
     area = moved ? { ...base, props: base.props.filter(p => p.id !== up).map(p => { const s = layout[p.id]; return p.movable && isSpot(s) ? withSpot(p, s) : p; }) } : base;
-    laid.set(layout, area);
+    laid.set(layout, { base, area });
   }
   return area;
 }

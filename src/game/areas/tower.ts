@@ -9,6 +9,7 @@
 import { newArea, paint, TILE, type Area, type Face, type Prop } from '../area';
 import FACINGS from '../../../assets/props/facings.json';
 import { TOWER_DOOR } from './hill';
+import { TOP_LANDING, TOWER_TOP } from './towerTop';
 import { must } from '../../must';
 
 export const COLS = 9;
@@ -24,6 +25,8 @@ export const FIREPLACE = { x: 144, y: 74 };
 export const BENCH = { x: 62, y: 150 };
 /** The top-left corner of each window's picture (32 by 48) on the back wall, either side of the fireplace. */
 export const WINDOWS = [{ x: 68, y: 8 }, { x: 188, y: 8 }];
+/** The foot of the stairs up to the top floor, in the back corner on the left. They stand only once the stormglass is built (data/upgrades.ts). */
+export const STAIRS = { x: 48, y: 74 };
 /** The use of a piece of furniture that does nothing else: using it lifts it (furniture.ts). */
 export const ARRANGE_USE = 'arrange';
 
@@ -94,8 +97,8 @@ tower.props = [
   // the rug in front of the fire, the armchair beside it and a tea table by the armchair
   movable(turns(flat('rug', 'rug', W / 2, 88, 60, 60))),
   movable(piece('armchair', 'armchair', 198, 126, { halfW: 17, up: 10, down: 0 }, { halfW: 13, up: 14, down: 0 })),
-  // a plant in the back corner on the left, the bookshelf in the one on the right
-  movable(piece('plant', 'plant', 48, 78, { halfW: 8, up: 6, down: 0 }, { halfW: 8, up: 6, down: 0 })),
+  // a plant beside the door, the bookshelf in the back corner on the right. The one on the left is kept for the stairs
+  movable(piece('plant', 'plant', 104, 246, { halfW: 8, up: 6, down: 0 }, { halfW: 8, up: 6, down: 0 })),
   movable(piece('shelf', 'bookshelf', 237, 74, { halfW: 17, up: 8, down: 2 }, { halfW: 11, up: 22, down: 0 })),
   // the alchemy bench, by the wall on the left. Its sprite follows whether it has been repaired (scenes/towerView.ts)
   movable(piece('bench', 'bench', BENCH.x, BENCH.y, { halfW: 27, up: 16, down: 2 }, { halfW: 12, up: 32, down: 0 }, 'bench')),
@@ -112,12 +115,16 @@ tower.props = [
   built('still', 'still', 46, 180, 24, 40),
   built('crystal', 'crystal', 244, 98, 20, 39),
   built('rack', 'rack', 64, 250, 42, 42),
+  // the stairs to the top floor, which the stormglass comes with. They block the ground, so they are not here at all until then (here.ts)
+  { ...prop('up-stormglass', 'tower-stairs', STAIRS.x, STAIRS.y, 34, 70, 69, { halfW: 16, up: 10, down: 0 }), upgrade: 'stormglass' },
   { id: 'up-door', sprite: 'props/upgrade-rug.png', x: W / 2, y: 172, w: 47, h: 27, foot: { x: 23.5, y: 0 }, upgrade: 'door' },
 ];
 
 // Walking down through the doorway, at the bottom of the room, leads out to the tower's door on the hill (the other half is in hill.ts).
+// The stairs lead to whatever floor this exit names: a floor put between the two later only changes the exits here and in towerTop.ts.
 tower.exits = [
   { id: 'to-hill', x0: W / 2 - 16, y0: H - 7, x1: W / 2 + 16, y1: H, to: 'hill', at: { x: TOWER_DOOR.x, y: TOWER_DOOR.y + 12 }, dir: 'south' },
+  { id: 'to-top', x0: STAIRS.x - 12, y0: STAIRS.y, x1: STAIRS.x + 12, y1: STAIRS.y + 8, to: TOWER_TOP, at: TOP_LANDING, dir: 'south', upgrade: 'stormglass' },
 ];
 
 /** In the middle of the floor. */

@@ -38,12 +38,15 @@ export const brewTime = (world: World, minutes: number): number => hasUpgrade(wo
 /** How many more a gathering spot gives, given what the tower has. */
 export const gatherBonus = (world: World): number => hasUpgrade(world, 'rack') ? UPGRADE.gather : 0;
 
+/** The first upgrade that must still be built before this one can be ordered, or undefined. */
+export const waitsFor = (world: World, row: UpgradeRow): string | undefined => row.after?.find(id => !hasUpgrade(world, id));
+
 /** Why an upgrade cannot be ordered right now, or null. Being at the book is checked by `order`, not here. */
 export function orderBlock(world: World, row: UpgradeRow): 'done' | 'busy' | 'locked' | 'closed' | 'gold' | 'items' | null {
   const up = world.tower.upgrades;
   if (up.built.includes(row.id)) return 'done';
   if (up.order) return 'busy';
-  if ((row.needs && !unlocked(world, row.needs)) || (row.after && !up.built.includes(row.after))) return 'locked';
+  if ((row.needs && !unlocked(world, row.needs)) || waitsFor(world, row) !== undefined) return 'locked';
   if (!ordersOpen(world)) return 'closed';
   if (world.progress.gold < row.gold) return 'gold';
   if (!row.items.every(i => countItem(world.bag, i.item) >= i.count)) return 'items';

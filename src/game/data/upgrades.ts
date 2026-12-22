@@ -12,8 +12,8 @@ export interface UpgradeRow {
   items: Array<{ item: string; count: number }>;
   /** An unlock flag that must be set before it can be ordered (the still is no use without the bench). */
   needs?: string;
-  /** Another upgrade that must be built before this one can be ordered. */
-  after?: string;
+  /** The other upgrades that must all be built before this one can be ordered. */
+  after?: readonly string[];
 }
 
 /** What each upgrade changes. Read through the helpers in ../upgrades.ts. */
@@ -41,8 +41,9 @@ export const UPGRADES: UpgradeRow[] = [
     about: 'A still beside the bench. Potions brew in half the time.' },
   { id: 'door', name: 'Rune door', kind: 'mage', gold: 120, items: [{ item: 'ore', count: 3 }, { item: 'thorn', count: 2 }],
     about: 'Runes carved round the tower door. Your mana comes back faster.' },
-  { id: 'stormglass', name: 'Stormglass', kind: 'tools', gold: 200, items: [{ item: 'ore', count: 5 }, { item: 'crystal', count: 3 }], after: 'crystal',
-    about: 'Glass and brass that hold magic. Spells you cast in it make the weather.' },
+  // the last of them, and the one that opens the tower's top floor: whatever has `upgrade: 'stormglass'` waits for it (areas/tower.ts, areas/hill.ts)
+  { id: 'stormglass', name: 'Stormglass', kind: 'tools', gold: 400, items: [{ item: 'ore', count: 8 }, { item: 'crystal', count: 6 }], after: ['pot', 'crystal', 'rack', 'still', 'door'],
+    about: 'Opens the top floor. Spells you cast in the glass there make the weather.' },
 ];
 
 export const upgradeRow = (id: string): UpgradeRow | undefined => UPGRADES.find(u => u.id === id);

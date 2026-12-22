@@ -65,7 +65,7 @@ The menu lists the page's kept moments first, newest first, then the snapshots, 
 | `raid-eve` | `day-7-evening` | `area town`: 6 PM before the night |
 | `raid-night` | `day-7-evening` | `area town; clock 20:58`: the bell rings within half a minute |
 | `raid-domes` | `day-7-evening` | `area town; give barrier 2; tp 33 16; clock 20:50`: the mage beside a sleeping barrier ten minutes before the bell, with two more barriers in the bag |
-| `stormglass` | `day-6` | `upgrade crystal; wait 2; upgrade stormglass; wait 2; area hill; tp 20.6 12.4; face ne; mana 999; give potion-blue 6; weather clear; forecast clear`: beside the finished stormglass, the day before a raid |
+| `stormglass` | `day-6` | `upgrade pot; wait 2; upgrade crystal; wait 2; upgrade rack; wait 2; upgrade still; wait 2; upgrade door; wait 2; upgrade stormglass; wait 2; area tower-top; tp 4.7 5.6; face n; mana 999; give potion-blue 6; weather clear; forecast clear`: at the stormglass on the tower's top floor, with every upgrade built, the day before a raid |
 | `weather-rain` | `day-6` | `upgrade stormglass; wait 2; area forest; weather rain; forecast fog; clock 9:00`: a rainy morning in the forest |
 | `raid-storm` | `day-7-evening` | `area town; weather storm; clock 20:50`: ten minutes before the bell, in a thunderstorm |
 | `raid-fog` | `day-7-evening` | `area town; weather fog; clock 20:50`: the same in fog |

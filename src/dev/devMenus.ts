@@ -237,7 +237,7 @@ export const CHEATS: Cheat[] = [
   { label: () => 'Skip to 6 PM', run: w => { if (w.time.minutes < EVENING_START) { w.time.minutes = EVENING_START; w.time.tick = 0; } } },
   // today's weather, and the stormglass that makes tomorrow's
   { label: w => `Weather: ${SKIES.find(s => s.id === w.weather.today)?.name ?? ''}`, run: w => { w.weather.today = nextOf(SKY_IDS, w.weather.today); w.weather.day = w.time.day; } },
-  { label: () => 'Build the stormglass', run: w => { const built = w.tower.upgrades.built; if (!built.includes(STORMGLASS)) built.push(STORMGLASS); } },
+  { label: () => 'Build the stormglass', run: w => { const up = w.tower.upgrades; if (!up.built.includes(STORMGLASS)) up.order = { id: STORMGLASS, day: w.time.day - 1 }; } },
   {
     // he is stood at his bed and the play scene presses sleep for him, so the night's rules all run
     label: () => 'Sleep until morning',

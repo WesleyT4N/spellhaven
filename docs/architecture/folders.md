@@ -18,7 +18,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/game/time.ts`, `save.ts` | The clock, going to bed and the change of day; a World to save text and back |
 | `src/game/actors.ts`, `mage.ts` | The shared actor shape with HP; the mage |
 | `src/game/ground.ts` | Which tile pictures each tile of an area is drawn with (layers, plain-tile variety), the small details scattered on the ground, and which frame of the waves a shore tile shows |
-| `src/game/area.ts`, `areas/` | The `Area` type, ground, the tools that lay roads and patches, collision and exits, and a prop's facings (`faces`, `faced`); `areas/town.ts`, `areas/hill.ts`, `areas/forest.ts`, `areas/beach.ts` and `areas/tower.ts` (the square room inside the mage's tower, with its fireplace, windows and furniture, each piece of furniture with its four facings, all sized from `assets/props/facings.json`) are the maps as data and `areas/index.ts` lists every area |
+| `src/game/area.ts`, `areas/` | The `Area` type, ground, the tools that lay roads and patches, collision and exits, and a prop's facings (`faces`, `faced`); `areas/town.ts`, `areas/hill.ts`, `areas/forest.ts`, `areas/beach.ts` and `areas/tower.ts` (the square room inside the mage's tower, with its fireplace, windows and furniture, each piece of furniture with its four facings, all sized from `assets/props/facings.json`) are the maps as data, with `areas/towerTop.ts` (the tower's top floor, where the stormglass stands) and `areas/index.ts` lists every area |
 | `src/game/runes.ts`, `spells.ts`, `effects.ts`, `fx.ts` | Rune presses, the combination, fizzles, the grimoire and unlocks; what a cast does; the one effect pipeline; effect-sheet frame maths |
 | `src/game/useHint.ts` | What the interact key would do from where the mage stands (talk, pick, read, sleep, shop, brew, take, sow, harvest, lift a piece of furniture, or set down the one in the air), for the touch screen's big button to name |
 | `src/game/progress.ts`, `bag.ts`, `gather.ts`, `hotbar.ts` | Gold, XP, unlocks and `grant()`, the level XP makes (`levelOf`, `levelFill`) and the skill points it gives (`skillPoints`); item stacks, what was gathered this trip, and the hotbar's slots; picking gathering spots (`ripe`, `ripeOn`, `stepGather`); the hotbar's rules (which item is in hand and what the action key does with it) |
@@ -70,7 +70,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/monsterView.ts` | Monsters, a boss's clip for each move, warning rings, globs and boulders, the pip of the element a monster is weak to, the aim lock's ring |
 | `src/scenes/devBoxes.ts` | The dev view of hitboxes, spell areas and reaches |
 | `src/scenes/hitFeelView.ts` | Screen kick, flashes, recoil, sparks, damage numbers with the weak and resisted marks, a feature's own blows (the chips so far on a mine rock), and the bursts of the raiders' and bosses' moves |
-| `src/scenes/towerView.ts` | The bench's sprite, turned or not, `brewFx`, which holds the bubbles or glint over its cauldron, and the tower room's windows' sky for the hour |
+| `src/scenes/towerView.ts` | The bench's sprite, turned or not, `brewFx`, which holds the bubbles or glint over its cauldron, the tower room's windows' sky for the hour, and the top floor's windows, with the hills under today's sky |
 | `src/scenes/furnitureView.ts` | The floating spell: the room's grid on the floor and the square a floating piece would take, how high the piece hangs, and its key hints |
 | `src/scenes/gardenView.ts` | The garden's soil, with Tobin's plots, and its crops |
 | `src/scenes/landView.ts` | How the living ground looks: `LandGround`, the ash, flowers, ditches and water on the ground, and `LandView`, the tall grass and the flames on the HD stage |
@@ -204,6 +204,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/gardenart.py` | Draws the soil sheets of the garden plots and of Tobin's (a cell for each way a plot's neighbours join it) and the seed icons, and copies each seed's sown mound, the young redcaps and Tobin's turnips from `art-src/garden/` |
 | `scripts/landart.py` | Draws the living ground's sheet: ditches, running water, ash, embers, straw, flowers and the shoots along a wet ditch |
 | `scripts/weatherart.py` | Draws the stormglass |
+| `scripts/towertop.py` | Draws the tower's top floor as one picture, what its windows show at each hour and under each sky, and the rain on their panes, and trims its furniture, the stairs and the weather vane from `art-src/tower-top/` |
 | `scripts/treeart.py` | Builds each tree's cut, shake and fall sheets and its stump in `assets/props/trees/` from `art-src/trees/`, and draws the Wood icon |
 | `scripts/tuftart.py` | Draws the grass tufts of the HD stage's lawns |
 | `scripts/scriptsync.ts` | Checks and lists the script, and carries it to the script editor page and back |

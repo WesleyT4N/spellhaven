@@ -4,11 +4,13 @@
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { areaOf } from '../src/game/areas';
+import { TOWER_TOP } from '../src/game/areas/towerTop';
 import { FIRST_DEFENSE_DAY } from '../src/game/calendar';
+import { UPGRADES } from '../src/game/data/upgrades';
 import { GLASS_ELEMENTS, SKIES, SKY_IDS, skyOf, WEATHER } from '../src/game/data/skies';
 import { landEffect } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
-import { areaHere } from '../src/game/here';
+import { areaHere, areaIn } from '../src/game/here';
 import { landIn, light, tallMask } from '../src/game/land';
 import { loadSave, saveText } from '../src/game/save';
 import { fireShare, forecast, outdoors, sightShare, skyHere, windNow } from '../src/game/sky';
@@ -52,14 +54,15 @@ for (const a of GLASS_ELEMENTS) for (const b of GLASS_ELEMENTS) assert.equal(sky
   assert.ok((seen.clear ?? 0) > (seen.rain ?? 0) && (seen.rain ?? 0) > (seen.storm ?? 0), 'mostly clear, sometimes rain, seldom a storm');
 }
 
-// ---- the stormglass: there only once built, charged by spells, emptied by earth, and what it holds is tomorrow
-const AT_GLASS = 'area hill; tp 20.4 12.8; face ne';
+// ---- the stormglass: the stairs to it are there only once it is built. It is charged by spells, emptied by earth, and what it holds is tomorrow
+const AT_GLASS = 'area tower-top; tp 4.7 5.6; face n';
 {
   const w = world(`${AT_GLASS}; wait 1`);
-  const there = (): boolean => areaHere(w).props.some(p => p.id === STORMGLASS);
-  assert.ok(!there(), 'not there until it is built');
+  const stairs = (): boolean[] => { const room = areaIn(w, 'tower'); return [room.exits.some(e => e.to === TOWER_TOP), room.props.some(p => p.id === 'up-stormglass')]; };
+  assert.deepEqual(stairs(), [false, false], 'no way up until it is built');
   play(w, 'upgrade stormglass; wait 2');
-  assert.ok(there());
+  assert.deepEqual(stairs(), [true, true]);
+  assert.ok(areaHere(w).props.some(p => p.id === STORMGLASS));
   const cast = (rune: number): GameEvent[] => play(w, `mana 100; rune ${rune}; shape bolt; cast; wait 90; clear; wait 1`);
   const water = cast(2);
   assert.deepEqual(eventsOf(water, 'glass-charged').map(e => [[...e.with], e.was, e.sky]), [[['water'], null, 'rain']]);
@@ -76,11 +79,21 @@ const AT_GLASS = 'area hill; tp 20.4 12.8; face ne';
   dawn(w);
   assert.equal(w.weather.today, 'fog'); assert.deepEqual(w.weather.glass, []); assert.equal(forecast(w), 'clear');
 }
-// an order for it waits on the mana crystal
+// up the stairs and down again on foot
+{
+  const w = world('upgrade stormglass; wait 2; area tower; tp 1.5 3.2; walk n 40; wait 90');
+  assert.equal(w.mage.area, TOWER_TOP);
+  play(w, 'walk n 40; wait 90');
+  assert.equal(w.mage.area, 'tower');
+}
+// an order for it waits on every other upgrade
 {
   const w = world('calm; tp 33.7 10.9; face n; gold 900; give ore 20; give crystal 9');
   assert.deepEqual(eventsOf(play(w, 'order stormglass'), 'act-refused').map(e => e.reason), ['locked']);
-  play(w, 'upgrade crystal; wait 2');
+  for (const u of UPGRADES.filter(u => u.id !== STORMGLASS)) {
+    assert.deepEqual(eventsOf(play(w, 'order stormglass'), 'act-refused').map(e => e.reason), ['locked']);
+    play(w, `upgrade ${u.id}; wait 2`);
+  }
   assert.equal(eventsOf(play(w, 'order stormglass'), 'upgrade-ordered').length, 1);
 }
 

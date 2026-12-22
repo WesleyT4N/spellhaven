@@ -90,6 +90,8 @@ export interface Exit {
   at: { x: number; y: number };
   /** Which way he faces on arriving (unchanged when left out). */
   dir?: Dir;
+  /** The tower upgrade that opens it (data/upgrades.ts): until that is built it is not on its area at all (here.ts). */
+  upgrade?: string;
 }
 
 /** A named spot where something appears. `monster` is a row id in data/monsters.ts; with `returns`, one beaten here is back the next morning. */

@@ -1,6 +1,6 @@
 // The weather. Each day has one sky (data/skies.ts), from the morning until the mage is asleep. Tomorrow's is known a
 // day ahead: it comes by itself, drawn when the day begins, unless the mage has charged his stormglass. The
-// stormglass is a tower upgrade (data/upgrades.ts) that stands beside the tower: spells cast into it leave their
+// stormglass is a tower upgrade (data/upgrades.ts) that stands on the tower's top floor: spells cast into it leave their
 // elements in the glass, and what the glass holds as the day ends is the next day's sky.
 //
 // What the skies do. Rain waters every plot, soaks whoever is out in it, puts fires out and takes the bite from fire
@@ -59,7 +59,7 @@ export const newWeather = (seed = 1): WeatherState => ({
   nextBolt: WEATHER.boltMin, bolts: [], area: '', washing: false,
 });
 
-/** The upgrade that is the stormglass, and its prop on the hill. */
+/** The upgrade that is the stormglass, and its prop on the tower's top floor. */
 export const STORMGLASS = 'stormglass';
 /** Who the lightning comes from: nobody. It strikes a monster as the town's and the mage as the wild's. */
 export const SKY_SOURCE = 'sky';

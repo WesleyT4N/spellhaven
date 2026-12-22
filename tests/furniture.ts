@@ -7,7 +7,7 @@ import { areaOf } from '../src/game/areas';
 import { ARRANGE_USE, ROOM, tower } from '../src/game/areas/tower';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { GRID, floating, furniture, groundOf, liftablePiece, placeRefusal, roomFault, settle, turnsOf } from '../src/game/furniture';
-import { areaIn } from '../src/game/here';
+import { areaIn, roomAsBuilt } from '../src/game/here';
 import { loadSave, saveText } from '../src/game/save';
 import { endDay, nearBed } from '../src/game/time';
 import { nearUse } from '../src/game/reach';
@@ -83,8 +83,8 @@ export function assertRoom(w: World): void {
   for (const id of ['room', 'fireplace', 'mat', 'edge-top']) assert.ok(!must(tower.props.find(p => p.id === id), 'tower.props.find(p => p.id === id)').movable, `${id} stays where it is`);
   // every piece can stand where the room first has it, so it can always be put back
   for (const p of furniture(w)) assert.equal(placeRefusal(w, p.id, { x: p.x, y: p.y }), null, `${p.id} fits its own spot`);
-  // an untouched room is the fixed area itself
-  assert.equal(areaIn(w, 'tower'), areaOf('tower'));
+  // an untouched room is the one its upgrades have made
+  assert.equal(areaIn(w, 'tower'), roomAsBuilt(w));
   assert.equal(areaIn(w, 'town'), areaOf('town'));
 }
 
@@ -343,13 +343,25 @@ export function assertRoom(w: World): void {
   w.progress.unlocks.push('brewing');
   assert.equal(benchSprite(w, areaHere(w).props.find(p => p.id === 'bench')), 'props/bench-e.png');
   // in the air the turn goes one way round, without a sound
-  play(w, 'tidy; tp 1.5 3.2; face n');
+  play(w, 'tidy; tp 3.25 6.9; face s');
   assert.equal(liftablePiece(w)?.id, 'plant');
   play(w, 'interact');
   const turned: string[] = [], played: string[] = [];
   for (let i = 0; i < 4; i++) { played.push(...soundsForEvents(play(w, 'cast'))); turned.push(must(w.tower.held, 'w.tower.held').face); }
   assert.deepEqual(turned, ['e', 'n', 'w', 's']);
   assert.deepEqual(played, []);
+}
+
+// ---- the stairs to the top floor make room for themselves: what stands where they come goes back, the rest stays
+{
+  const w = fresh();
+  play(w, 'move plant 48 72; move armchair 112 192; wait 1');
+  assert.deepEqual(Object.keys(w.tower.layout).sort(), ['armchair', 'plant']);
+  play(w, 'upgrade stormglass; wait 2');
+  assert.deepEqual(Object.keys(w.tower.layout), ['armchair']);
+  assert.equal(roomFault(w), null);
+  // and nothing can be put back in their way
+  assert.ok(refusals(play(w, 'move plant 48 72')).length > 0);
 }
 
 console.log('furniture ok');

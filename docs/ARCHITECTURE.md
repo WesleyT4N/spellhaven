@@ -88,7 +88,7 @@ flowchart LR
   artsrc -. "scripts/tiles.py, scripts/tower.py, scripts/title.py,<br/>scripts/gardenart.py, scripts/treeart.py" .-> assets
   scr["scripts/hitfx.py, markart.py, lockart.py, tower.py, icons.py, gardenart.py, treeart.py, tuftart.py, uiart.py, landart.py, weatherart.py"] -. "draw effect sheets, icons and the UI kit's frames" .-> assets
   syn["scripts/babble.py, whoosh.py, irissfx.py, clink.py, attacksfx.py, landsfx.py, weathersfx.py"] -. "build the babble syllables, the dodge and Spray whooshes,<br/>the closing circle's whoop, the shell clink<br/>the monsters' attack sounds, the living ground's and the weather's" .-> assets
-  artsrc -. "scripts/requestart.py, scripts/beachart.py,<br/>scripts/buildings.py, scripts/upgradeart.py, scripts/mineart.py,<br/>scripts/raidart.py" .-> assets
+  artsrc -. "scripts/requestart.py, scripts/beachart.py,<br/>scripts/buildings.py, scripts/upgradeart.py, scripts/towertop.py, scripts/mineart.py,<br/>scripts/raidart.py" .-> assets
   artsrc -. "scripts/models.ts (npm run models):<br/>art-src/models/ to assets/models/*.glb" .-> assets
   assets -. "read by" .-> engine
   scenes --> game

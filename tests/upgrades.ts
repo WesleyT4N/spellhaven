@@ -34,11 +34,11 @@ for (const u of UPGRADES) {
   assert.ok(u.gold > 0 && u.items.length > 0, `${u.id} costs gold and materials`);
   for (const i of u.items) assert.ok(ITEMS.some(x => x.id === i.item) && i.count > 0, `${u.id}: ${i.item} is an item`);
   assert.ok(u.name.length <= 16 && u.about.length <= 80, `${u.id}: its words fit the order book`);
-  // the stormglass is a machine of its own that stands on the hill; the others change the tower inside and out
-  for (const area of u.id === STORMGLASS ? ['hill'] : ['tower', 'hill']) {
+  // every one changes the tower inside and out. The stormglass's stairs are the only look that blocks the ground
+  for (const area of ['tower', 'hill']) {
     const looks = areaOf(area).props.filter(p => p.upgrade === u.id);
     assert.equal(looks.length, 1, `${u.id} changes the look of the ${area}`);
-    if (u.id !== STORMGLASS) assert.ok(!must(looks[0], 'looks[0]').solid && !must(looks[0], 'looks[0]').use, `${u.id}: its look blocks nothing`);
+    if (u.id !== STORMGLASS || area === 'hill') assert.ok(!must(looks[0], 'looks[0]').solid && !must(looks[0], 'looks[0]').use, `${u.id}: its look blocks nothing`);
   }
 }
 for (const area of Object.values(AREAS)) for (const p of area.props) if (p.upgrade) assert.ok(upgradeRow(p.upgrade), `${p.id} belongs to a real upgrade`);

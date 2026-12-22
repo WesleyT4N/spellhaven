@@ -6,6 +6,9 @@ import { cell, type Ctx } from '../engine/gfx';
 import { BENCH_USE, canBrew } from '../game/alchemy';
 import type { Face, Prop } from '../game/area';
 import { WINDOWS } from '../game/areas/tower';
+import { TOP_WINDOWS, TOWER_TOP } from '../game/areas/towerTop';
+import type { SkyId } from '../game/data/skies';
+import { weatherNow } from '../game/sky';
 import type { World } from '../game/world';
 import { areaHere } from '../game/here';
 import type { ParticleFx } from './particleFx';
@@ -68,7 +71,36 @@ function drawWindows(c: Ctx, world: World): void {
   }
 }
 
+const TOP_WINDOW = 'props/tower-top-window.png', TOP_RAIN = 'props/tower-top-rain.png', TOP_W = 200, TOP_H = 56;
+/** The row of the top floor's window sheet each sky is on. */
+export const SKY_ROWS = ['clear', 'rain', 'fog', 'storm'] as const satisfies readonly SkyId[];
+/** Frames of the rain on the panes, and steps each is shown: a storm's runs faster. */
+export const RAIN_FRAMES = 4;
+const RAIN_STEPS = { rain: 6, storm: 4 } as const;
+
+/** The top floor's tall windows: the hills and the sea at this hour, under today's sky. */
+function drawTopWindows(c: Ctx, world: World): void {
+  const { from, to, k } = windowMix(world.time.minutes), sky = weatherNow(world), row = SKY_ROWS.indexOf(sky) * TOP_H, { x, y } = TOP_WINDOWS;
+  cell(c, TOP_WINDOW, from * TOP_W, row, TOP_W, TOP_H, x, y);
+  if (k > 0) {
+    c.save();
+    c.globalAlpha = k;
+    cell(c, TOP_WINDOW, to * TOP_W, row, TOP_W, TOP_H, x, y);
+    c.restore();
+  }
+  if (sky === 'rain' || sky === 'storm') cell(c, TOP_RAIN, Math.floor(world.step / RAIN_STEPS[sky]) % RAIN_FRAMES * TOP_W, 0, TOP_W, TOP_H, x, y);
+}
+
+/** Where daylight comes into a room, in map pixels across: under each of its windows, and how much of it today's sky lets through. */
+export function daylight(world: World): { at: readonly number[]; wide: number; k: number } {
+  if (world.mage.area !== TOWER_TOP) return { at: WINDOWS.map(w => w.x + 16), wide: 96, k: 1 };
+  const sky = weatherNow(world);
+  return { at: [32, 100, 168].map(x => TOP_WINDOWS.x + x), wide: 120, k: sky === 'clear' ? 1.15 : sky === 'fog' ? 0.95 : sky === 'rain' ? 0.75 : 0.55 };
+}
+
 /** What the room draws right over one of its props, so it keeps that prop's place in the draw order: the windows on the room's wall. */
 export function drawOnProp(c: Ctx, world: World, p: Prop, area = world.mage.area): void {
-  if (area === 'tower' && p.id === 'room') drawWindows(c, world);
+  if (p.id !== 'room') return;
+  if (area === 'tower') drawWindows(c, world);
+  else if (area === TOWER_TOP) drawTopWindows(c, world);
 }

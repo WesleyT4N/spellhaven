@@ -540,6 +540,7 @@ export const SOURCES: Readonly<Record<string, Model[]>> = {
   'props/bush.png': [bush()],
   'props/rock.png': [rock()],
   'props/tower-room.png': [room()],
+  'props/tower-top-room.png': [room()],
 };
 
 /** How high up its trunk a tree's model hinges when it is felled, by its sprite: the height of the stump it leaves. */

@@ -87,7 +87,7 @@ Each prop sprite has an entry in `assets/props/shapes.json`, read by `src/scenes
 | `card` | Stands up as a picture and throws its shadow (lamp posts, signs, the cat) |
 | `box` | A box fitted to the sprite by `boxOf` in `hdModels.ts`: its top `depth` rows are laid level as the top, the rest stands as the front at the foot line, and rows under the foot line lie on the ground. `side` is the depth for the east and west views when they borrow the south view's entry. It can also take `back`, `sides` and `legs`, from an entry of the sprite's own only (see [Rooms on the stage](#rooms-on-the-stage)) |
 | `model` | A model made by hand in `art-src/models/models.ts` and kept as a file in `assets/models/`: the buildings, the well, the stall, the board, the forge and hearth, the barrel, the hay bale, the fence, the trees and their stumps, the bush, the rock, the potted plant (`plant()`, one model per facing: the pot in the round, the leaves standing as drawn, and the same leaves mirrored behind them, darker) and the tower's room |
-| `decal` | A picture laid over another prop (the room's window, the upgrades' runes, crystal and chimney): upright, no shadow |
+| `decal` | A picture laid over another prop (the room's window, the upgrades' runes, crystal, chimney and vane): upright, no shadow |
 
 A card or a decal whose picture hangs above its ground line (its `foot.y` is more than its height, as for the pieces `onTower` hangs on the tower's spire and round its door) is held up by that gap: `propShape` lifts it by `foot.y - h`, so it stands at its ground line where it hangs, not down on the ground.
 

@@ -48,7 +48,7 @@ import { BenchOverlay } from './overlays/bench';
 import { StoreOverlay } from './overlays/store';
 import { OrdersOverlay } from './overlays/orders';
 import { hasUpgrade, ORDERS_USE, ordersOpen, smithGone } from '../game/upgrades';
-import { benchSprite, brewFx, drawOnProp } from './towerView';
+import { benchSprite, brewFx, daylight, drawOnProp } from './towerView';
 import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
 import { Menus } from './menus';
@@ -81,7 +81,6 @@ import { hdFor, HdView, nightOf } from './hdView';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
-import { WINDOWS } from '../game/areas/tower';
 import { isDark } from '../features/looks';
 
 /** How many steps the screen takes to come up from black after a rest. */
@@ -640,7 +639,8 @@ export class PlayScene implements Scene {
     if (p.id === ROOM_PROP) {
       // a room is lit by what is in it: daylight (or the moon) falls in a pool under each window
       const dusk = nightOf(world.time.minutes), day = 1 - dusk;
-      for (const w of WINDOWS) v.light(w.x + 16, 104, 26, 96, 0.75 * day + 0.16 * dusk, 0.7 * day + 0.2 * dusk, 0.56 * day + 0.36 * dusk);
+      const { at, wide, k } = daylight(world);
+      for (const x of at) v.light(x, 104, 26, wide, k * (0.75 * day + 0.16 * dusk), k * (0.7 * day + 0.2 * dusk), k * (0.56 * day + 0.36 * dusk));
     } else if (p.id === 'fireplace') {
       // and by the fire, which carries the room after dark
       const k = (0.75 + 0.5 * nightOf(world.time.minutes)) * (1 + 0.08 * Math.sin(world.step * 0.31) + 0.05 * Math.sin(world.step * 0.83));
@@ -650,6 +650,10 @@ export class PlayScene implements Scene {
       // the mana crystal on its stand gives off a soft violet light, slowly breathing
       const k = 0.9 + 0.1 * Math.sin(world.step * 0.05);
       v.light(p.x, p.y + 6, 30, 70, 0.75 * k, 0.35 * k, 1.1 * k);
+    } else if (p.id === 'stormglass') {
+      // the stormglass lights the top floor after dark, slowly breathing too
+      const k = (0.25 + 0.75 * nightOf(world.time.minutes)) * (0.92 + 0.08 * Math.sin(world.step * 0.04));
+      v.light(p.x, p.y + 12, 34, 130, 0.75 * k, 0.8 * k, 1.05 * k, { x: p.x, y: p.y, r: 30 });
     }
     if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
     const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
