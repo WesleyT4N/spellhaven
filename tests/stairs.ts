@@ -35,12 +35,16 @@ for (const [script, walk, to, up] of [['area tower; tp 1.5 3.8', -1, TOWER_TOP, 
   const first = must(path[0], 'the first step'), last = must(path[path.length - 1], 'the last step');
   assert.deepEqual([first.x, first.y, Math.abs(first.h)], [from.x, from.y, 0], 'he starts from where he stood');
   assert.ok(path.every(p => p.dir === (up ? 'north' : 'south')));
-  assert.ok(up ? last.h > 60 : last.h < -30, `he ends at the end of them (${last.h})`);
+  assert.ok(Math.abs(last.end) > 30 && Math.abs(last.h - last.end) < 3, `he ends at the end of them (${last.h} of ${last.end})`);
   for (let i = 1; i < path.length; i++) {
     const a = must(path[i - 1], 'a step'), b = must(path[i], 'a step');
     assert.ok(up ? b.h >= a.h && b.y <= a.y : b.h <= a.h && b.y >= a.y, 'he never turns back');
-    assert.ok(Math.hypot(b.x - a.x, b.y - a.y) < 2.5 && Math.abs(b.h - a.h) < 6, `no jump at step ${i}`);
+    assert.ok(Math.hypot(b.x - a.x, b.y - a.y) < 2.5 && Math.abs(b.h - a.h) < 2, `no jump at step ${i}`);
   }
+  // he goes at one even pace once he is on them, not in a hop for each stair
+  const pace = path.slice(14, -4).map((b, i) => b.h - must(path[i + 13], 'the step before').h);
+  assert.ok(Math.max(...pace) - Math.min(...pace) < 1e-9, 'an even slope');
+  assert.deepEqual([first.way, last.way, Math.sign(last.end)], [0, 1, up ? 1 : -1]);
   assert.ok(feet >= 3 && feet <= 6, `${feet} footfalls`);
   // he stands on the last stair, without a sound, while the screen closes
   const back = must(loadSave(saveText(w)), 'the save');

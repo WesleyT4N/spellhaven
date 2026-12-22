@@ -205,6 +205,8 @@ function makeHook() {
     notes: (): number => play().notes.length,
     /** How many effects are playing: sheets, and toon particles. */
     fx: (): number => play().fx.length + play().particles.parts.list.length,
+    /** How far the picture is shifted right now by a blow's kick or shudder, in map pixels. */
+    kick: (): { x: number; y: number } => play().feel.offset(),
     /** Where sound stands: whether audio is running, the music, and the last sounds asked for (engine/audio.ts). */
     audio: audioState,
     /** One step with the mute key pressed. */
@@ -215,6 +217,6 @@ export type DevHook = ReturnType<typeof makeHook>;
 
 export function installDevHook(): void {
   // a redraw is asked for by every member but these, which only read
-  const reads = ['world', 'touchButtons', 'toasts', 'describe', 'map', 'areaShot', 'overlays', 'notes', 'fx', 'audio'] as const;
+  const reads = ['world', 'touchButtons', 'toasts', 'describe', 'map', 'areaShot', 'overlays', 'notes', 'fx', 'kick', 'audio'] as const;
   Object.assign(window, { spellhaven: watched(makeHook(), reads) });
 }

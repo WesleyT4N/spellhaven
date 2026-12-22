@@ -19,14 +19,14 @@ export const crossSteps = (exit: Exit): number => CROSS_STEPS + (exit.stairs ? c
 export interface OnStairs {
   /** The point of the map he is over, and how far above the floor his feet are (below 0 on the way down). */
   x: number; y: number; h: number;
+  /** How much of the way he has behind him, 0 to 1, and how high above the floor its end is (below 0 on the way down). */
+  way: number; end: number;
   dir: Dir;
   /** Steps since he began, and whether he is still walking (he stands on the last stair while the screen closes). */
   t: number; walking: boolean;
   /** He puts a foot down on a stair on this step. */
   footfall: boolean;
 }
-
-const part = (k: number): number => { const c = Math.max(0, Math.min(1, k)); return c * c * (3 - 2 * c); };
 
 /** Where the mage is on the stairs of the exit he is leaving by, or null when he is on none. */
 export function onStairs(world: World): OnStairs | null {
@@ -35,12 +35,13 @@ export function onStairs(world: World): OnStairs | null {
   if (!exit || !s) return null;
   const last = climbSteps(s), t = Math.max(0, Math.min(last, crossSteps(exit) - world.crossing));
   const dir = s.run < 0 ? 'north' : 'south', walking = world.crossing > CROSS_STEPS;
-  // the edge between two stairs is halfway from one to the next: a foot is up before it on the way up, and comes down after it on the way down
-  const over = (k: number): number => s.rise * part(s.rise > 0 ? k * 2 : k * 2 - 1);
+  // he goes up and down on one even slope, not in a hop for each stair, which at this pace would only look like shaking. The slope
+  // is the line along the stairs' front edges, halfway from one stair to the next, so no edge ever covers his feet
+  const end = s.rise * s.steps, slope = (p: number): number => (s.rise > 0 ? Math.min(end, s.rise * (p + 1.5)) : s.rise * (p + 0.5));
   if (t < WALK_ON) {
     const k = t / WALK_ON;
-    return { x: m.x + (s.x - m.x) * k, y: m.y + (s.y - m.y) * k, h: s.rise * part(k * 2 - 1), dir, t, walking, footfall: false };
+    return { x: m.x + (s.x - m.x) * k, y: m.y + (s.y - m.y) * k, h: slope(0) * Math.max(0, k * 2 - 1), way: t / last, end, dir, t, walking, footfall: false };
   }
-  const p = (t - WALK_ON) / PER_STAIR, i = Math.floor(p);
-  return { x: s.x, y: s.y + p * s.run, h: s.rise * (i + 1) + over(p - i), dir, t, walking, footfall: walking && i % 2 === 0 && p === i };
+  const p = (t - WALK_ON) / PER_STAIR;
+  return { x: s.x, y: s.y + p * s.run, h: slope(p), way: t / last, end, dir, t, walking, footfall: walking && p % 2 === 0 };
 }

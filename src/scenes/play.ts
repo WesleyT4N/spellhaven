@@ -41,7 +41,7 @@ import { drawHud, drawHudText } from './hud';
 import { drawDevBoxes } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
 import { drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
-import { drawRemarks, remarksFromEvents, say, stepRemarks, type Remark } from './remarks';
+import { drawRemarks, overHead, remarksFromEvents, say, stepRemarks, type Remark } from './remarks';
 import { drawDropsHd } from './dropView';
 import { drawFloatFloor, drawFloatHints, floatLift, ROOM_PROP } from './furnitureView';
 import { BagOverlay } from './overlays/bag';
@@ -100,7 +100,15 @@ const BOTTOM_BARS = 80;
 /** How much closer the HD stage's camera comes inside a room, at most: less on a narrow screen, so the walls stay in view. */
 const ROOM_ZOOM = 1.5;
 /** How far the camera rises with him as he climbs a room's stairs, as a share of how high he is. */
-const CLIMB_CAM = 0.8;
+const CLIMB_CAM = 0.7;
+/**
+ * How far it has risen, as a share of that, by how much of the way up he has behind him: evenly but for a gentle start
+ * and stop, so it never outruns him, which would look like him slipping back.
+ */
+const climbed = (way: number): number => {
+  const soft = 0.15, ends = (w: number): number => w * w / (2 * soft * (1 - soft));
+  return way < soft ? ends(way) : way > 1 - soft ? 1 - ends(1 - way) : (way - soft / 2) / (1 - soft);
+};
 /** The hour the mine is lit as (past midnight: the dark of night), and how high above his feet the staff's glow hangs there. */
 const CAVE_CLOCK = 1440 + 90, STAFF_GLOW_H = 30;
 
@@ -264,16 +272,16 @@ export class PlayScene implements Scene {
   /** One step of the World with this intent, whatever menus are open, and everything that is seen and heard of it. */
   advance(intent: Intent): GameEvent[] {
     const mx = this.world.mage.x, my = this.world.mage.y;
-    const live = liveSteps(this.world);
+    const live = liveSteps(this.world), crossing = this.world.crossing > 0;
     const events = this.stepRules(intent);
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
     // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
     const frozen = liveSteps(this.world) === live;
-    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); stepRemarks(this.remarks); this.holdSteady(); this.particles.step(this.world); }
+    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); stepRemarks(this.remarks, who => this.inView(who)); this.holdSteady(); this.particles.step(this.world); }
     else if (onStairs(this.world)) { this.holdSteady(); this.particles.step(this.world); } // the fire burns on while he walks the stairs
-    this.feel.step(frozen);
+    this.feel.step(frozen && !crossing); // on his way through an exit the world stands still too, but nobody was struck: the picture must not shudder
     if (!frozen) stepRemains(this.remains, this.particles);
     if (!frozen) {
       // a tree coming down: its crown lands with a thud that kicks the screen
@@ -523,7 +531,7 @@ export class PlayScene implements Scene {
     if (!ground) return false;
     const indoors = isIndoors(world.mage.area), zoom = indoors && !look ? Math.max(1, Math.min(ROOM_ZOOM, view.w / (areaW(area) + 40))) : 1;
     // a room is small: the camera comes in so it fills the screen, and follows him up and down it, and up its stairs until his hat clears the top of the screen
-    const up = CLIMB_CAM * Math.max(0, onStairs(world)?.h ?? 0);
+    const climb = onStairs(world), up = climb ? Math.round(CLIMB_CAM * Math.max(0, climb.end) * climbed(climb.way)) : 0;
     const vw = view.w / zoom, vh = H / zoom, who = this.cut ?? world.mage;
     const near = zoom === 1 ? flat : { x: Math.round((areaW(area) - vw) / 2), y: Math.round(Math.max(-8, Math.min(areaH(area) - vh + BOTTOM_BARS / zoom, who.y - vh * 0.5)) - up) };
     // the mine is lit as the dead of night whatever the hour, by the glow of his staff and the crystals in its walls
@@ -563,8 +571,9 @@ export class PlayScene implements Scene {
       if ('ward' in t) wardHd(v, world, t);
       else if (t === world.mage) {
         // on an exit's stairs he is drawn where they have taken him, walking, though his place in the World is still their foot
-        const stairs = onStairs(world), m = stairs ? { ...world.mage, x: stairs.x, y: stairs.y, dir: stairs.dir, t: stairs.t, state: stairs.walking ? 'walk' as const : 'idle' as const } : world.mage, seen = stairs ? { ...world, mage: m } : world;
-        v.drawn(box(m), m.y, g => this.feel.actor(g, m, q => drawMage(q, seen, this)), { shadow: g => drawMage(g, seen, this), ...(stairs ? { lift: stairs.h } : { blob: m.feet.halfW }) });
+        // (his feet always land on a whole pixel, as the camera does, or he would tremble against the moving room)
+        const stairs = climb, row = Math.round(stairs?.y ?? 0), m = stairs ? { ...world.mage, x: stairs.x, y: row, dir: stairs.dir, t: stairs.t, state: stairs.walking ? 'walk' as const : 'idle' as const } : world.mage, seen = stairs ? { ...world, mage: m } : world;
+        v.drawn(box(m), m.y, g => this.feel.actor(g, m, q => drawMage(q, seen, this)), { shadow: g => drawMage(g, seen, this), ...(stairs ? { lift: row - Math.round(stairs.y - stairs.h) } : { blob: m.feet.halfW }) });
       }
       else if ('sprite' in t) this.propHd(t, night, t.id === held ? lift : 0);
       else if (t.kind === 'monster') {
@@ -713,6 +722,17 @@ export class PlayScene implements Scene {
     }
   }
 
+  /** Everybody here who may say something over their head (remarks.ts). */
+  private speakers(): Array<Pick<Actor, 'id' | 'x' | 'y'>> {
+    return [...stateHere(this.world).actors, ...this.views.flatMap(f => f.speakers?.(this.world) ?? [])];
+  }
+
+  /** Is this one of them, and their words over their head, on the screen? */
+  private inView(who: string): boolean {
+    const a = this.speakers().find(s => s.id === who);
+    return !!a && overHead(a, this.camera(), this.onStage ? this.hdView.at : undefined).seen;
+  }
+
   drawText(c: Ctx): void {
     const at = this.onStage ? this.hdView.at : undefined;
     this.feel.drawText(c, this.camera(), at);
@@ -723,7 +743,7 @@ export class PlayScene implements Scene {
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
       drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
       // last, so that a message box near the side of the screen covers the HUD's words with the HUD
-      drawRemarks(c, this.remarks, [...stateHere(this.world).actors, ...this.views.flatMap(f => f.speakers?.(this.world) ?? [])], this.camera(), at);
+      drawRemarks(c, this.remarks, this.speakers(), this.camera(), at);
       if (iris) c.restore();
     }
     if (this.showDebug) devSeam.debugText?.(c, this);

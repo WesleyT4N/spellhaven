@@ -2,7 +2,7 @@
 // ('villager-remark', talk.ts), and what they say to each other as they pass news on ('gossip', gossip.ts), and what one
 // who saw the mage do something makes of it ('witnessed'). It types out with their babble voice, follows them as they walk, and fades.
 // Looks only: the play scene owns the list, and it is not part of the World or saved.
-import { view, type Ctx } from '../engine/gfx';
+import { H, view, type Ctx } from '../engine/gfx';
 import type { GameEvent } from '../game/events';
 import type { Actor } from '../game/actors';
 import { wrap } from './overlays/wrap';
@@ -43,13 +43,20 @@ export function remarksFromEvents(list: Remark[], events: readonly GameEvent[]):
 /** Letters of a remark shown `t` steps in. */
 const shown = (r: Remark, t: number): number => Math.min(r.line.length, Math.floor(t / REMARK_TYPE));
 
-/** Age every remark one step, babbling the letters that appear, and drop the finished ones. */
-export function stepRemarks(list: Remark[]): void {
+/** Age every remark one step, babbling the letters that appear if its speaker is on the screen (`inView`), and drop the finished ones. */
+export function stepRemarks(list: Remark[], inView: (villager: string) => boolean): void {
   for (const r of list) {
-    r.voice.step(r.line, shown(r, r.t), shown(r, r.t + 1));
+    if (inView(r.villager)) r.voice.step(r.line, shown(r, r.t), shown(r, r.t + 1));
     r.t++;
   }
   for (let i = list.length - 1; i >= 0; i--) { const r = list[i]; if (r && r.t >= lasts(r)) list.splice(i, 1); }
+}
+
+type OnScreen = (x: number, y: number) => { x: number; y: number };
+/** Where the foot of a speaker's message box is on the screen, and whether that is in the picture at all. */
+export function overHead(a: { x: number; y: number }, cam: { x: number; y: number }, at?: OnScreen): { x: number; y: number; seen: boolean } {
+  const p = at ? at(a.x, a.y - OVER_HEAD) : { x: a.x - cam.x, y: a.y - OVER_HEAD - cam.y };
+  return { x: p.x, y: p.y, seen: p.x >= 0 && p.x <= view.w && p.y >= 0 && p.y <= H };
 }
 
 /**
@@ -58,14 +65,14 @@ export function stepRemarks(list: Remark[]): void {
  * villager not on the map (another area) shows none. The box of one who stands near the side of the screen is moved in
  * to stay whole. `cam` is the top-left of the screen in map pixels, for when the HD stage is not drawing.
  */
-export function drawRemarks(c: Ctx, list: readonly Remark[], actors: ReadonlyArray<Pick<Actor, 'id' | 'x' | 'y'>>, cam: { x: number; y: number }, at?: (x: number, y: number) => { x: number; y: number }): void {
+export function drawRemarks(c: Ctx, list: readonly Remark[], actors: ReadonlyArray<Pick<Actor, 'id' | 'x' | 'y'>>, cam: { x: number; y: number }, at?: OnScreen): void {
   c.font = uiFont(SIZE);
   for (const r of list) {
     const a = actors.find(x => x.id === r.villager);
     if (!a) continue;
     const lines = wrap(r.line, WIDTH, s => c.measureText(s).width);
     const w = Math.ceil(Math.max(...lines.map(l => c.measureText(l).width))) + PAD_X * 2, h = lines.length * lineH(LINE) + PAD_Y * 2 - 3;
-    const p = at ? at(a.x, a.y - OVER_HEAD) : { x: a.x - cam.x, y: a.y - OVER_HEAD - cam.y };
+    const p = overHead(a, cam, at);
     const middle = Math.round(p.x - w / 2), top = Math.round(p.y - h);
     const left = p.x < 0 || p.x > view.w ? middle : Math.max(MARGIN, Math.min(view.w - MARGIN - w, middle));
     c.globalAlpha = Math.min(1, (lasts(r) - r.t) / REMARK_FADE);
