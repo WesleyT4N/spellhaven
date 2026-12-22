@@ -56,6 +56,11 @@
 | `rock-chipped`, `rock-broken` | An earth spell chipped a rock in the mine and it still stands, with the chips so far and how many it takes; a rock broke, with the item and count it gave (its `dropped` comes in the same step) and `hole`, whether the floor's hidden hole was under it. Both carry `pause`, the steps of hit pause it started (0 when the mage did not chip it) |
 | `floor-entered`, `floor-cleared` | The mage came onto a fresh floor of the mine, with its number, whether it is the deepest yet (`reached`), whether it is a new lift stop (`lift`) and how he came (`by`: the mouth, the lift or a hole); every monster on the floor is beaten, with where the far hole opened |
 | `echo-struck`, `echo-answered` | A spell of the mage's landed on one of the last mage's old ones without being the same, with the spell he cast; the same spell undid it, or mended it (`seal`) |
+| `stones-came`, `site-opened` | A load of stone was set down on the square; stones were laid for a building of the growing town, with whose it is |
+| `course-raised`, `building-raised` | An earth spell raised a course of its walls; the wind set its roof, and it is finished |
+| `travellers-came`, `newcomer-settled` | The two travellers are on the square; one of them started to build |
+| `patch-cleared` | A wild patch of the tower's hill was cleared, with where its things stood and how many patches are left |
+| `building-woke`, `bathed` | A finished building's magic woke for the day, with the element that did it; the mage bathed in the hot pool |
 | `tree-cut`, `tree-felled` | A wind spell bit into a forest tree and it is still standing, with the cuts so far and how many it takes; a tree came down, with the item and count it gave (its `dropped` comes in the same step; the pieces pop out when the crown lands). Both carry `away`, the side it leans and falls to (1 east, -1 west, away from whoever cut it), and `pause`, the steps of hit pause it started (0 when the mage did not cut it) |
 | `day-ended`, `day-started` | The mage went to bed or passed out, or a defense night was over, and the next morning began (both in the same step, in that order) |
 | `bought`, `sold` | One item changed hands at the store, with the gold it cost or paid |

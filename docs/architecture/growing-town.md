@@ -1,0 +1,48 @@
+# The growing town
+
+A new game starts with four huts where the homes are, a ruin for a tower and a hill gone wild, and the mage's own deeds and spells bring them back. Wes decided how on three cards (2026-12-21): a hut becomes a stone house by casting on it, the mage picks whose home is next from a list, and two travellers both come to stay, one after the other. It has a folder of its own, `src/features/growing/` (see [Features](features.md)): in `rules/` the tables are `tables.ts`, the step `town.ts`, what the town and the hill look like in each state `grown.ts`, and what the finished buildings do for the mage `boons.ts`; how it shows and sounds is `look/`, its dev tools `dev/`. Every number, who the travellers are and what each building does are Claude's placeholders.
+
+Only a game started from New game grows (`beginTown`, through `newGame`). A bare World, and a save from before version 23, has `world.town.growing` false and keeps the finished town, tower and hill.
+
+```mermaid
+flowchart TD
+  jobs["request-done, whoever asked"] --> count["town.jobs"]
+  count -- "2 of them (JOBS_PER_LOAD)" --> load["a load of stone on the square<br/>stones-came"]
+  load -- "interact: HomesOverlay" --> lay["Act lay: the hut comes down,<br/>its stones are laid (site-opened)"]
+  lay -- "3 earth spells (COURSES)" --> walls["the walls rise a course at a time<br/>course-raised"]
+  walls -- "1 wind spell" --> stone["the roof comes down<br/>building-raised"]
+  stone -- "2 stone homes" --> two["Sela and Orrin wait on the square<br/>travellers-came"]
+  two -- "interact: TravellersOverlay" --> wel["Act welcome: who builds first<br/>newcomer-settled, site-opened"]
+  wel --> nwalls["raised the same way"]
+  nwalls -- "the first one's building stands" --> other["the other's stones are laid"] --> nwalls
+  stone -- "the right spell" --> boon["awake until the next morning<br/>building-woke, town.boons"]
+```
+
+**One building.** Each home, and each newcomer's building, is a `Site` in `world.town`: how it looks (`hut`, `laid`, `stone`; `away` or `waiting` for a newcomer without stones yet) and how many courses are up. `stepTown` runs right after the requests (`after`, from `featuresAfter`), so it sees which were finished in this step. It reads `effect-landed` for the mage's spells, and each building takes one spell a step. The travellers come, and the second one's stones are laid, only while the mage is out of town and no fight is on.
+
+**What a finished building does.** The right spell on it wakes it for the rest of the day.
+
+| Building | Whose | Woken by | What it gives |
+| --- | --- | --- | --- |
+| Inn | Maren | Fire | A feast: full health, and 20 friendship with everyone alive |
+| Smithy | Isolde | Any element | Spells of that element do half again their damage |
+| Farmhouse | Tobin | Water | Every garden plot is watered |
+| Cottage | Old Fen | Earth | The mage takes 70 percent of a blow |
+| Bathhouse, by the duck pond | Sela | Water, then fire, on its pool | A hot bath: full health and mana, and mana back twice as fast |
+| Way gate, below the forest road | Orrin | Any element | A way out of town: fire to the hill, water to the beach, earth to the mountain, wind to the forest. Another element turns it |
+
+The smithy, the cottage and the bath change the mage's numbers through `content.ts` (`dealt`, `taken`, `manaSteps`), so `effects.ts` and `mage.ts` do not name them.
+
+**The hill.** Eight patches (`WILDS`) of rubble, weeds, brambles and a dry spring stand round the tower. One spell of a patch's element clears the whole patch for good: earth the rubble, wind the weeds, fire the brambles, water the spring, which fills the pond. Until then the lamps beside them are dark, the fence is broken and the flowers are missing.
+
+**The tower's outside.** It follows how many upgrades are built (`TOWER_LOOKS`): a ruin at none, mended from 1, its upper floor open to the sky from 3, and the finished tower at 5. The upgrades and what they cost are as in [Tower upgrades](tower-upgrades.md); the room inside is the same throughout.
+
+**On the maps.** The town and the hill are the game's own areas, and the feature says how they stand (`areaIn` in its `content.ts`: `townHere`, `hillHere`). `builtArea(world, id)` in `here.ts` gives that, and `areaIn` lays the furniture, the tide and the trail over it. Every state gives one `Area` object, kept, because the scene and the walkers compare areas by identity. A home keeps its prop id and its door in every state, so routes, signs and the raids' walk to the inn go on working. `areaOf` still gives the finished town: code that asks for a building's size, look or exit has to ask `builtArea` or `areaIn`. When a building goes up, whoever would stand in its wall is set down beside it (`clearGround`) and the ground it takes is cleared of ditches and ash (`clearLand`, see [The living ground](land.md)).
+
+**How it shows.** `GrowingView` (`look/view.ts`) plays the change between two states: a course stretched up out of the last one, the roof hanging on the wind and dropping, with its thud as it lands. It draws the marks: over a building site the rune it waits for and a stone for each course, over a wild patch or a sleeping building near the mage the runes that work on it, over a hut how far the next load is. The lists are `look/homes.ts` and `look/travellers.ts`; both only ask (`lay`, `welcome`), and the rules decide. The travellers are props, not villagers: they have no routes, friendship or requests, stand where they are, and say one line over their heads.
+
+**What the town says about it.** A raised building and a newcomer are remembered as deeds (`raised-building`, `newcomer-settled`), so villagers pass the news on (see [The town's memory and gossip](memory.md)). The lines are `growth.*` in the [script](script.md).
+
+**To try it.** The snapshots `growing-town` (a load of stone waiting), `growing-bath` (the bathhouse up, the gate's stones laid) and `growing-gate` (everything built), and the script commands `grow`, `jobs`, `lay`, `build`, `welcome` and `unwild` (see [Playtest menus](playtest-tools.md) and [Verification tools](verification-tools.md)). The week's bot raises homes as it goes (`dev/errands.ts`).
+
+**Stand-ins.** The sounds are existing files played at other speeds. The travellers have one still picture each, with no idle, walk or talk clip. The huts, stone houses and the tower's lower looks are repainted from the finished buildings by `scripts/growthart.py`. The town's roads, lamps and stall do not change as it grows.

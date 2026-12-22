@@ -75,7 +75,7 @@ const isPlot = (p: Prop): boolean => p.sprite.startsWith('props/plot-soil');
 
 /** What an area's ground can do, worked out once from its map: which cells grow tall grass, which can be dug, which are open water. */
 interface Lay { tall: Uint8Array; dig: Uint8Array; water: Uint8Array; answers: readonly Prop[] }
-/** Kept per state of the area: a building that goes up in a growing town (areas/grown.ts) takes the ground it stands on. */
+/** Kept per state of the area: a building that goes up in a growing town (features/growing/) takes the ground it stands on. */
 const lays = new WeakMap<Area, Lay>();
 function layOf(a: Area): Lay {
   const had = lays.get(a);
@@ -202,7 +202,7 @@ function fill(world: World, events: GameEvent[], id: string, cells: readonly num
 }
 
 /**
- * A building of the growing town went up (growth.ts): what was dug, burning or burned on the ground it takes is gone, and
+ * A building of the growing town went up (features/growing/): what was dug, burning or burned on the ground it takes is gone, and
  * the dry furrows his earth spells left in front of it, up to `round` pixels from its door, are raked over. A ditch with water in it stays.
  */
 export function clearLand(world: World, id: string, at: { x: number; y: number }, round = 0): void {

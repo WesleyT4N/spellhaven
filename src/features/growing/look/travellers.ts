@@ -1,5 +1,5 @@
 // The choice between the two travellers on the square (../rules/town.ts): each with their face, what they would build
-// and the spells it answers to, side by side. Asking one to stay sends the other on their way for good, so a tap or
+// and the spells it answers to, side by side. The one asked builds first and the other after them, so a tap or
 // the key first picks a card, and the button on the picked card settles it. Works by key and by tap; it only asks
 // ('welcome'), and the rules decide.
 import { assetImage } from '../../../engine/assets';

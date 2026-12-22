@@ -20,7 +20,7 @@ interface Field {
 }
 /** Fields by the barriers standing. They are worked out from the World and never saved. */
 const fields = new Map<string, Field>();
-/** Which cells of each state of the town (areas/grown.ts) nobody can stand on, and a number for it in a field's key. */
+/** Which cells of each state of the town (features/growing/) nobody can stand on, and a number for it in a field's key. */
 const grounds = new WeakMap<Area, { id: number; blocked: Uint8Array }>();
 let towns = 0;
 
