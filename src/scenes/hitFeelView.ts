@@ -14,7 +14,7 @@ import { isBurstName } from './worldRecipes';
 import type { Tier } from '../game/hitFeel';
 import { CUT_TIER, FELL_TIER } from '../game/timber';
 import { iconCentred, kitColor, label } from './ui';
-import { isBoss } from '../game/data/monsters';
+import { isBoss, monsterRow } from '../game/data/monsters';
 import { must } from '../must';
 
 /** Screen kick in pixels by hit tier (light, solid, big, finishing), and how many steps it takes to settle. */
@@ -99,7 +99,7 @@ export class HitFeelView {
       else if (e.type === 'monster-called') parts.burst('boss-call', e.x, e.y);
       else if (e.type === 'monster-strike' && isBoss(e.row) && e.ax !== undefined && e.ay !== undefined) { parts.burst('boss-slam', e.ax, e.ay); this.thud(0, 1, 2); }
       else if (e.type === 'boss-arrived') { parts.burst('boss-arrive', e.x, e.y); this.thud(0, 1, 2); }
-      else if (e.type === 'actor-died' && e.kind === 'monster' && isBoss(e.row)) parts.burst('boss-fall', e.x, e.y);
+      else if (e.type === 'actor-died' && e.kind === 'monster' && isBoss(e.row) && !monsterRow(e.row).own) parts.burst('boss-fall', e.x, e.y);
       else if (e.type === 'area-changed') this.clear();
     }
   }

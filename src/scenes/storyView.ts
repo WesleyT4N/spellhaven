@@ -6,6 +6,7 @@ import { cell, sprite, H, view, type Ctx } from '../engine/gfx';
 import { touchActive } from '../engine/input';
 import { villagerMark } from '../game/requests';
 import { beatRow } from '../game/data/story';
+import { holdsClock } from '../features/content';
 import { objective, wayTo, type Objective } from '../game/story';
 import type { World } from '../game/world';
 import { hudPart } from './hudParts';
@@ -50,7 +51,8 @@ export function storyMarks(world: World): Mark[] {
  */
 export function drawStoryEdge(c: Ctx, world: World, cam: { x: number; y: number }, covered: (r: Rect) => boolean): void {
   const o = objective(world);
-  if (!o) return;
+  // (while a feature holds the day's clock, as the duel does, there is nowhere else to go)
+  if (!o || holdsClock(world)) return;
   const m = world.mage;
   let best: { x: number; y: number } | null = null, bestD = Infinity;
   for (const spot of o.spots) {

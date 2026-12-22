@@ -84,10 +84,16 @@ export interface MonsterRow {
    */
   boss?: { moves: Move[]; order: number[]; feet: Feet; body: Feet };
   /**
+   * Its feature steps it (`FeatureRules.foes`, the queen in the hall): it does not notice, chase, stagger or get
+   * knocked back like the rest, no spell leaves a state on it, and no raid brings it. Its state is the name of the clip it shows.
+   */
+  own?: true;
+  /**
    * The element it is weak to: effects with this tag deal WEAK_DAMAGE times their damage (decided by Wes, 2026-12-15),
    * and a spell that does less than its `bite` of its own (the water, earth and wind spells) still bites it for that much before that.
+   * Null for one with no weak element: nothing does double, and a spell of every element bites it.
    */
-  weak: Tag;
+  weak: Tag | null;
   /**
    * The elements it resists: effects with these tags deal RESIST_DAMAGE times their damage (decided by Wes,
    * 2026-12-19: resisted is half, weak is double). Which monster resists what is a placeholder, chosen so that no

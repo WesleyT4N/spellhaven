@@ -41,6 +41,9 @@ function duel(row: string, dx: number, seed = 1): { w: World; foe: Actor } {
 }
 const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
 
+/** The monsters that live by the shared rules: all but a foe its feature steps itself (the queen, tests/queen.ts). */
+const SHARED = MONSTERS.filter(m => !m.own);
+
 // each monster has one weak element, and an effect of that element hurts it WEAK_DAMAGE times as much; an effect of
 // an element it resists hurts it RESIST_DAMAGE times as much (decided by Wes: weak is double, resisted is half).
 // The hit says which, and its tier follows the amount
@@ -49,7 +52,7 @@ const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
   const above = MONSTERS.filter(r => Object.values(AREAS).some(a => a.spawns.some(s => s.monster === r.id)));
   assert.equal(new Set(above.map(r => r.weak)).size, above.length, 'no two above ground share a weakness');
   for (const b of BANDS) assert.equal(new Set(b.monsters.map(id => monsterRow(id).weak)).size, b.monsters.length, `no two in the mine's ${b.id} band share a weakness`);
-  for (const row of MONSTERS) {
+  for (const row of SHARED) {
     for (const tag of TAGS) {
       if (tag === 'heal') continue;
       const { w, foe } = duel(row.id, 200);
@@ -68,7 +71,7 @@ const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
   // a spell of the weak element that carries little or no damage of its own (a splash of water, a puff of wind) still
   // bites: its `bite`, doubled. Its own damage counts where that is more, and it bites nothing that is not weak to it.
   // An effect without a bite (a ward's water) hurts nobody
-  for (const row of MONSTERS) {
+  for (const row of SHARED) {
     for (const tag of ['fire', 'water', 'earth', 'wind'] as const) {
       for (const [effect, want] of [[{ tag }, 0], [{ tag, bite: WEAK_BITE }, WEAK_BITE], [{ tag, damage: 2, bite: WEAK_BITE }, WEAK_BITE], [{ tag, damage: 30, bite: 20 }, 30]] as const) {
         const { w, foe } = duel(row.id, 200);
@@ -106,8 +109,8 @@ const wait = (w: World, n: number): GameEvent[] => play(w, `wait ${n}`);
   // the raiders and bosses, which only a defense night sends (tests/defense.ts checks that every one of them comes)
   const lives = (id: string): boolean => Object.values(AREAS).some(a => a.spawns.some(s => s.monster === id));
   const raidOnly = (id: string): boolean => !lives(id) && !BANDS.some(b => b.monsters.includes(id));
-  assert.deepEqual(MONSTERS.filter(m => raidOnly(m.id)).map(m => m.id), ['dusk-moth', 'bark-ram', 'balm-toad', 'briar-mother', 'slag-golem']);
-  const aboveGround = MONSTERS.filter(m => !raidOnly(m.id) && (!BANDS.some(b => b.monsters.includes(m.id)) || lives(m.id)));
+  assert.deepEqual(SHARED.filter(m => raidOnly(m.id)).map(m => m.id), ['dusk-moth', 'bark-ram', 'balm-toad', 'briar-mother', 'slag-golem']);
+  const aboveGround = SHARED.filter(m => !raidOnly(m.id) && (!BANDS.some(b => b.monsters.includes(m.id)) || lives(m.id)));
   assert.deepEqual([...new Set(monsters.map(a => a.row))].sort(), aboveGround.map(m => m.id).sort());
   for (const a of monsters) {
     assert.equal(a.state, 'idle');

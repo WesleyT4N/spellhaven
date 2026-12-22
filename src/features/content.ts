@@ -1,6 +1,7 @@
 // The monsters, items and areas every feature brings, and what it changes about the mage's numbers (see kinds.ts). The game's
 // own tables take them in: data/monsters.ts, data/items.ts, areas/index.ts and here.ts. A new feature with any of these
 // adds itself to CONTENT, and props the interact key answers at to FEATURE_USES.
+import type { Actor } from '../game/actors';
 import type { Area } from '../game/area';
 import type { ItemRow } from '../game/data/items';
 import type { MonsterRow } from '../game/data/monsters';
@@ -10,11 +11,12 @@ import { growingContent } from './growing/content';
 import { GROWING_USES } from './growing/rules/tables';
 import type { FeatureContent } from './kinds';
 import { mineContent } from './mine/content';
+import { queenContent } from './queen/content';
 import { raisingContent } from './raising/content';
 import { RAISING_USES } from './raising/rules/tables';
 import { trailContent } from './trail/content';
 
-const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent];
+const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent, queenContent];
 
 export const FEATURE_MONSTERS: readonly MonsterRow[] = CONTENT.flatMap(c => c.monsters ?? []);
 export const FEATURE_ITEMS: readonly ItemRow[] = CONTENT.flatMap(c => c.items ?? []);
@@ -38,5 +40,9 @@ export type FeatureUse = keyof typeof FEATURE_USES;
 export const dealtTimes = (world: World, tag: Tag): number => CONTENT.reduce((n, c) => n * (c.dealt?.(world, tag) ?? 1), 1);
 /** The share of a blow the mage takes (effects.ts). */
 export const takenShare = (world: World): number => CONTENT.reduce((n, c) => n * (c.taken?.(world) ?? 1), 1);
+/** The share of a hit an actor takes (effects.ts): under 1 it is shown as a resisted one. */
+export const hitShare = (world: World, a: Actor): number => CONTENT.reduce((n, c) => n * (c.takes?.(world, a) ?? 1), 1);
+/** Does a feature hold the clock still now (time.ts)? */
+export const holdsClock = (world: World): boolean => CONTENT.some(c => c.holdsClock?.(world) ?? false);
 /** Steps between points of the mage's mana coming back, from what they were before the features (mage.ts). */
 export const manaSteps = (world: World, steps: number): number => CONTENT.reduce((n, c) => c.manaSteps?.(world, n) ?? n, steps);

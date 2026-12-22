@@ -8,6 +8,7 @@ import type { World } from '../game/world';
 import { growingRules, newTown, type TownState } from './growing/rules/town';
 import type { FeatureRules } from './kinds';
 import { mineRules, newMine, type MineState } from './mine/rules/mine';
+import { newDuel, queenRules, type DuelState } from './queen/rules/duel';
 import { newFloors, raisingRules } from './raising/rules/raise';
 import type { FloorsState } from './raising/rules/reading';
 import { trailRules } from './trail/rules/trail';
@@ -20,18 +21,24 @@ export interface FeatureSlots {
   town: TownState;
   /** Raising the tower: the floors that stand, the layers done of the next, and the rune stones burning. */
   floors: FloorsState;
+  /** The duel with the mage queen: how far it is, what she is doing, and her spells on their way. */
+  duel: DuelState;
 }
 
 /** Each slot as a new World starts with it. */
-export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown(), floors: newFloors() });
+export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown(), floors: newFloors(), duel: newDuel() });
 
-const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules, raisingRules];
+const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules, raisingRules, queenRules];
 
 /** A new game starts (not a bare World). */
 export function beginFeatures(world: World): void {
   for (const f of RULES) f.begin?.(world);
 }
 
+/** One step of the foes the features step themselves (world.ts, before the other monsters). */
+export function stepFoes(world: World, events: GameEvent[]): void {
+  for (const f of RULES) f.foes?.(world, events);
+}
 /** One step of every feature. */
 export function stepFeatures(world: World, events: GameEvent[]): void {
   for (const f of RULES) f.step?.(world, events);

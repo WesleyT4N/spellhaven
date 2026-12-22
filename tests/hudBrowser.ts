@@ -24,6 +24,7 @@ const MOMENTS: readonly Moment[] = [
   { name: 'a raid under the shield', from: 'raid-shield', run: 'wait 900; rune 1; wait 2' },
   { name: 'the boss of a raid under the shield', from: 'raid-shield', run: 'wait 900; monster briar-mother 30 12; rune 1; wait 2', edit: r => { const n = r.world.defense.night; if (n) n.boss = 'dev:1'; } },
   { name: 'the finished tower at dusk', from: 'spire', run: 'wait 5' },
+  { name: 'the duel with the mage queen, a stone lit', from: 'queen', run: 'teach; rune 1; wait 2', edit: r => { const d = r.world.duel; d.phase = 'fight'; d.act = 'warn'; d.element = 'fire'; d.actT = 20; } },
   { name: 'the way to the story out of sight', from: 'forest', run: 'wait 5' },
 ];
 

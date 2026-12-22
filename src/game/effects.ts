@@ -1,7 +1,7 @@
 // The one effect pipeline. A spell does not know what it is for: it lands effects on targets, and each effect
 // carries a tag. Everything else reacts to that: an actor loses or gains HP here, and a request, a prop, a ward or
 // a sound watches for the 'effect-landed' event. Monster hits, potions, wards and traps land effects the same way.
-import { dealtTimes, takenShare } from '../features/content';
+import { dealtTimes, hitShare, takenShare } from '../features/content';
 import { hurt, mend, vecOf, type Actor, type Team } from './actors';
 import { moveActor } from './area';
 import { isBoss, MONSTERS, RESIST_DAMAGE, WEAK_DAMAGE } from './data/monsters';
@@ -92,8 +92,9 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   if (shut && (effect.damage || effect.push)) events.push({ type: 'hit-blocked', actor: a.id, tag: effect.tag, source: source.id, x: a.x, y: a.y });
   // a monster's weak element hurts it double and one it resists half; a spell of an element that carries little or
   // no damage of its own (water, earth, wind) still bites a monster that is weak to it (its `bite`)
-  const weak = isWeakTo(a, effect.tag), resisted = resists(a, effect.tag);
-  const damage = baseDamage(effect, weak);
+  const share = hitShare(world, a);
+  const weak = isWeakTo(a, effect.tag), resisted = resists(a, effect.tag) || share < 1;
+  const damage = baseDamage(effect, weak || allBite(a));
   if (damage && a.team !== source.team && a.invuln <= 0 && !shut) {
     // the mage's own spells hit harder with the Power skill, and what a feature adds to them or takes off a blow at him (a
     // growing town's smithy and ward stone); rain takes the bite from fire
@@ -101,7 +102,7 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
       * (effect.tag === 'fire' && effect.react !== false ? fireShare(world) : 1);
     // a Lantern Shade made Wet has its light out, and takes more from everything until it dries
     const doused = stateOf(world, a.id) === 'wet' ? douseTimes(a) : 1;
-    const amount = hurt(a, base * (weak ? WEAK_DAMAGE : resisted ? RESIST_DAMAGE : 1) * doused);
+    const amount = hurt(a, base * (weak ? WEAK_DAMAGE : resists(a, effect.tag) ? RESIST_DAMAGE : 1) * share * doused);
     if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: at.x, y: at.y, ...(weak ? { weak } : {}), ...(resisted ? { resisted } : {}) });
     if (a.hp <= 0) events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: source.id, x: a.x, y: a.y });
   }
@@ -142,8 +143,8 @@ function ambush(world: World, a: Actor): number {
   return world.monsters.brains[a.id]?.target === world.mage.id ? 1 : WEATHER.ambush;
 }
 
-/** The damage an effect counts as before weak and resisted elements change it: its own, or its bite on a monster weak to its element if that is more. */
-export const baseDamage = (effect: Effect, weak: boolean): number => Math.max(effect.damage ?? 0, weak ? effect.bite ?? 0 : 0);
+/** The damage an effect counts as before weak and resisted elements change it: its own, or its bite on a monster it `bites` (one weak to its element, or with no weak element at all) if that is more. */
+export const baseDamage = (effect: Effect, bites: boolean): number => Math.max(effect.damage ?? 0, bites ? effect.bite ?? 0 : 0);
 
 /** How many times its damage a hit does to a monster while it is Wet: its row's `dousedTimes`, or 1. */
 export const douseTimes = (a: Actor): number => (a.kind === 'monster' ? MONSTERS.find(r => r.id === a.row)?.dousedTimes ?? 1 : 1);
@@ -152,6 +153,9 @@ export const douseTimes = (a: Actor): number => (a.kind === 'monster' ? MONSTERS
 export function isWeakTo(a: Actor, tag: Tag): boolean {
   return a.kind === 'monster' && MONSTERS.some(r => r.id === a.row && r.weak === tag);
 }
+
+/** A monster with no weak element is bitten by the spells of every one. */
+export const allBite = (a: Actor): boolean => a.kind === 'monster' && MONSTERS.some(r => r.id === a.row && r.weak === null);
 
 /** A monster takes less from the elements it resists. */
 export function resists(a: Actor, tag: Tag): boolean {

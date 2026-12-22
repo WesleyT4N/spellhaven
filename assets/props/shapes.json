@@ -160,5 +160,8 @@
  "props/tower-stone-wind": { "shape": "card" },
  "props/tower-stone-wind-lit": { "shape": "card" },
  "props/mine-deepstone": { "shape": "card" },
- "props/mine-deepstone-cracked": { "shape": "card" }
+ "props/mine-deepstone-cracked": { "shape": "card" },
+ "props/hall-pillar": { "shape": "model" },
+ "props/hall-brazier": { "shape": "model" },
+ "props/hall-throne": { "shape": "model" }
 }

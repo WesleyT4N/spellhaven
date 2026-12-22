@@ -63,7 +63,8 @@ for (const m of MONSTERS) {
   assert.ok(TAGS.includes(m.tag) && m.notice > m.range && m.range > 0 && m.radius > 0 && m.windup > 0 && m.strike > 0 && m.recover > 0 && m.shove >= 0, `${m.id}: its numbers make sense`);
   for (const d of m.drops) { item(d.item); assert.ok(d.chance >= 0 && d.chance <= 1 && (d.count ?? 1) >= 1); }
   // what it is weak to and what it resists are elements, and never the same one
-  assert.ok(ELEMENTS.includes(m.weak) && m.resists.length > 0 && m.resists.every(t => ELEMENTS.includes(t) && t !== m.weak), `${m.id}: weak to one element, resists others`);
+  if (m.weak === null) assert.ok(m.own && !m.resists.length, `${m.id}: only a foe of its feature's own has no weak element`);
+  else assert.ok(ELEMENTS.includes(m.weak) && m.resists.length > 0 && m.resists.every(t => ELEMENTS.includes(t) && t !== m.weak), `${m.id}: weak to one element, resists others`);
   assert.equal(new Set(m.resists).size, m.resists.length);
   if (m.behavior === 'mender') assert.ok((m.mends ?? 0) > 0 && m.damage === 0, `${m.id} mends and hurts nobody`);
   if (m.siege !== undefined) assert.ok(m.siege > 1);
@@ -80,7 +81,7 @@ for (const m of MONSTERS) {
     }
   }
 }
-assert.deepEqual(MONSTERS.filter(m => m.boss).map(m => m.id), ['briar-mother', 'slag-golem'], 'two bosses');
+assert.deepEqual(MONSTERS.filter(m => m.boss).map(m => m.id), ['mage-queen', 'briar-mother', 'slag-golem'], 'the two bosses of the raids, and the queen');
 // every action has its own strip of frames: each monster's six, and the mage's, are there and as long as their sheet says
 const ACTIONS = ['idle', 'walk', 'windup', 'attack', 'hurt', 'death'];
 function strips(json: string, clips: string[], rows: number): void {

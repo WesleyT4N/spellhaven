@@ -1,0 +1,131 @@
+{
+  "note": "The mage queen, the last boss, facing south only. PixelLab picture and animations (art-src/queen/), cut into strips by scripts/queenart.py. The feet sit at (56, 100) in a 112px cell. One strip per action, frames left to right. `from` is the frame a clip goes round again from once it has played through.",
+  "cell": 112,
+  "foot": {
+    "x": 56,
+    "y": 100
+  },
+  "rows": [
+    "south"
+  ],
+  "idle": {
+    "sheet": "monsters/mage-queen/idle.png",
+    "frames": 4,
+    "fps": 5,
+    "note": "standing between spells: loops"
+  },
+  "walk": {
+    "sheet": "monsters/mage-queen/walk.png",
+    "frames": 6,
+    "fps": 7,
+    "note": "gliding to another spot: loops"
+  },
+  "talk": {
+    "sheet": "monsters/mage-queen/talk.png",
+    "frames": 8,
+    "fps": 6,
+    "from": 2,
+    "note": "speaking, a hand at her chest"
+  },
+  "fire-windup": {
+    "sheet": "monsters/mage-queen/fire-windup.png",
+    "frames": 7,
+    "fps": 8,
+    "from": 3,
+    "note": "her fire spell, one hand raised, and brought down to point: its first frames once, then the rest again and again for as long as the warning lasts"
+  },
+  "fire-attack": {
+    "sheet": "monsters/mage-queen/fire-attack.png",
+    "frames": 6,
+    "fps": 14,
+    "from": 5,
+    "note": "her fire spell let go: played once, and held on its last frame"
+  },
+  "water-windup": {
+    "sheet": "monsters/mage-queen/water-windup.png",
+    "frames": 7,
+    "fps": 8,
+    "from": 3,
+    "note": "her water spell, both arms spread, and swept forward: its first frames once, then the rest again and again for as long as the warning lasts"
+  },
+  "water-attack": {
+    "sheet": "monsters/mage-queen/water-attack.png",
+    "frames": 6,
+    "fps": 14,
+    "from": 5,
+    "note": "her water spell let go: played once, and held on its last frame"
+  },
+  "wind-windup": {
+    "sheet": "monsters/mage-queen/wind-windup.png",
+    "frames": 7,
+    "fps": 8,
+    "from": 3,
+    "note": "her wind spell, arms crossed tight, and let go with her hair blown out: its first frames once, then the rest again and again for as long as the warning lasts"
+  },
+  "wind-attack": {
+    "sheet": "monsters/mage-queen/wind-attack.png",
+    "frames": 6,
+    "fps": 14,
+    "from": 5,
+    "note": "her wind spell let go: played once, and held on its last frame"
+  },
+  "earth-windup": {
+    "sheet": "monsters/mage-queen/earth-windup.png",
+    "frames": 8,
+    "fps": 8,
+    "from": 4,
+    "note": "her earth spell, both fists raised over her hat, and slammed down: its first frames once, then the rest again and again for as long as the warning lasts"
+  },
+  "earth-attack": {
+    "sheet": "monsters/mage-queen/earth-attack.png",
+    "frames": 6,
+    "fps": 14,
+    "from": 5,
+    "note": "her earth spell let go: played once, and held on its last frame"
+  },
+  "hurt": {
+    "sheet": "monsters/mage-queen/hurt.png",
+    "frames": 4,
+    "fps": 14,
+    "from": 3,
+    "note": "a spell of hers broken, or a hit while she stands: played once, and held on its last frame"
+  },
+  "sink": {
+    "sheet": "monsters/mage-queen/sink.png",
+    "frames": 8,
+    "fps": 14,
+    "from": 7,
+    "note": "her knees giving way: played once, and held on its last frame"
+  },
+  "open": {
+    "sheet": "monsters/mage-queen/open.png",
+    "frames": 4,
+    "fps": 5,
+    "note": "on the floor, out of breath, open to every hit: loops"
+  },
+  "open-hurt": {
+    "sheet": "monsters/mage-queen/open-hurt.png",
+    "frames": 4,
+    "fps": 14,
+    "from": 3,
+    "note": "hit while she is down: played once, and held on its last frame"
+  },
+  "rise": {
+    "sheet": "monsters/mage-queen/rise.png",
+    "frames": 8,
+    "fps": 14,
+    "from": 7,
+    "note": "getting up again (the fall, backwards): played once, and held on its last frame"
+  },
+  "death": {
+    "sheet": "monsters/mage-queen/death.png",
+    "frames": 12,
+    "fps": 9,
+    "from": 11,
+    "note": "coming apart into dust, played once by the scene where she fell, after `open` has gone on for `after.steps`",
+    "after": {
+      "clip": "open",
+      "steps": 200
+    }
+  }
+}

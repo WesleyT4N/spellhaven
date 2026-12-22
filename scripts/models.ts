@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GROWTH_SOURCES } from '../art-src/models/growth';
+import { HALL_SOURCES } from '../art-src/models/hall';
 import { HINGE, SOURCES as MADE, boxOf } from '../art-src/models/models';
 import { AREAS } from '../src/game/areas';
 import { writeModel, type ModelFile } from '../src/engine/modelFile';
@@ -53,7 +54,7 @@ export function boxSizes(): Map<string, { w: number; h: number; fx: number; fy: 
 }
 
 /** Every hand-made model, by sprite. */
-export const SOURCES = { ...MADE, ...GROWTH_SOURCES };
+export const SOURCES = { ...MADE, ...GROWTH_SOURCES, ...HALL_SOURCES };
 
 /** Every model file as it should be: its path under assets/models/ and its bytes. */
 export function bake(): Map<string, Uint8Array> {

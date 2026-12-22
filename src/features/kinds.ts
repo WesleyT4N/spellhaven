@@ -13,6 +13,7 @@
 // They are six lists and not one because the game's tables are read by the very modules a feature's rules are built
 // on, and the sounds and effects by the very modules a feature's view is: one list would close an import loop. This
 // file is types only.
+import type { Ctx } from '../engine/gfx';
 import type { Actor } from '../game/actors';
 import type { Exit, Area, Prop } from '../game/area';
 import type { ItemRow } from '../game/data/items';
@@ -33,7 +34,8 @@ import type { Overlay } from '../scenes/overlays/overlay';
 import type { ParticleFx } from '../scenes/particleFx';
 import type { PropEffect } from '../scenes/propFx';
 import type { Mark } from '../scenes/requestView';
-import type { MusicName, SoundName } from '../scenes/sound';
+import type { AmbienceName, MusicName, SoundName } from '../scenes/sound';
+import type { Rect } from '../scenes/ui';
 import type { FeatureEvent } from './events';
 
 export interface FeatureContent {
@@ -52,11 +54,17 @@ export interface FeatureContent {
   dealt?(world: World, tag: Tag): number;
   /** The share of a blow the mage takes now. */
   taken?(world: World): number;
+  /** The share of a hit an actor of its own takes now, whatever the element: 1 for all of it. */
+  takes?(world: World, a: Actor): number;
+  /** The clock stands still now: nobody passes out in the middle of its fight. */
+  holdsClock?(world: World): boolean;
   /** Steps between points of the mage's mana coming back, from what they would be. */
   manaSteps?(world: World, steps: number): number;
 }
 
 export interface FeatureRules {
+  /** One step of the foes it steps itself (`MonsterRow.own`), after the mage and his spells and right before the other monsters, so what they do to him is read this step. */
+  foes?(world: World, events: GameEvent[]): void;
   /** One step of its own, once the day, the mage, his spells and the monsters have had theirs and before drops fall. It reads what the step has reported so far. */
   step?(world: World, events: GameEvent[]): void;
   /** Another, right after the requests have had theirs: for a feature that reads which were finished, or what a menu asked for (`intent.act`). */
@@ -87,6 +95,10 @@ export interface FeatureLook<E extends FeatureEvent> {
   strikes?: Readonly<Record<string, SoundName>>;
   /** The track of each of its areas that has one. */
   music?: Readonly<Record<string, MusicName>>;
+  /** The steady noise of each of its areas that has one, whatever the weather. */
+  ambience?: Readonly<Record<string, AmbienceName>>;
+  /** What plays now, where that changes with what is going on: a track, or 'quiet' for no music at all. Null when it has nothing to say. */
+  track?(world: World): MusicName | 'quiet' | null;
   /** Areas lit as the dead of night whatever the hour, by the glow of the mage's staff. */
   dark?: readonly string[];
 }
@@ -124,6 +136,12 @@ export interface FeatureView {
   draw?(v: HdView, p: Prop, sprite: string): boolean;
   /** The light its things give. */
   lights?(v: HdView, world: World): void;
+  /** Whatever else it stands on the stage that is neither a prop nor an actor. */
+  stage?(v: HdView, world: World): void;
+  /** Its own part of the HUD (named with `hudPart`): the room it takes now, its pictures, and its words, which are drawn after everybody's pictures. */
+  hudRoom?(world: World): Rect | null;
+  hud?(c: Ctx, world: World): void;
+  hudText?(c: Ctx, world: World): void;
   /** Something worth looking up at: the camera goes toward this point (map pixels) by `k`, 0 (it stays on the mage) to 1. */
   gaze?(): { x: number; y: number; k: number; past?: number } | null;
   /** People of its own in the mage's area who can say a line over their heads and are not actors. */

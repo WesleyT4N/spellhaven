@@ -695,7 +695,8 @@ function lone(row: string, dx: number, dy: number): { w: World; foe: Actor } {
   w.mage.x = 16 * 32; w.mage.y = 4 * 32;
   return { w, foe: spawnMonster(w, 'town', row, 'foe', w.mage.x + dx, w.mage.y + dy) };
 }
-const anyMonster = fc.constantFrom(...MONSTERS.map(m => m.id));
+/** (A foe its feature steps itself, the queen, plays by its own rules: tests/queen.ts.) */
+const anyMonster = fc.constantFrom(...MONSTERS.filter(m => !m.own).map(m => m.id));
 
 const ELEMENT_TAGS = ['fire', 'water', 'earth', 'wind'] as const;
 /** The longest any state can be held: every state's cap. */

@@ -7,7 +7,7 @@
 // (a feature's event: to the feature's look.ts).
 // The functions that choose are pure, so tests/sound.ts checks them in Node.
 import { isFeatureEvent } from '../features/events';
-import { FEATURE_MUSIC, FEATURE_STRIKES, featureSounds } from '../features/looks';
+import { FEATURE_AMBIENCE, FEATURE_MUSIC, FEATURE_STRIKES, featureSounds, featureTrack } from '../features/looks';
 import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
 import { dousable, monsterRow } from '../game/data/monsters';
@@ -119,7 +119,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'land-flowed': if (!e.quiet) out.add('water-run'); break;
       case 'hit-blocked': out.add('shell-block'); break;
       case 'monster-strike': { const snd = (e.move === undefined ? undefined : MOVE_SOUND[e.move]) ?? STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }
-      case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
+      case 'actor-died': if (e.kind === 'monster' && !monsterRow(e.row).own) out.add('monster-die'); break;
       case 'monster-noticed': out.add(monsterRow(e.row)?.shell ? 'crab-tuck' : 'monster-notice'); break; // a shelled monster shuts itself in as it notices
       case 'monster-windup': out.add('monster-windup'); break;
       case 'spit-landed': out.add(e.radius > 22 ? 'boulder-land' : 'spit-splat'); break; // a boss's boulder smashes
@@ -270,9 +270,11 @@ const NIGHT_FROM = 20 * 60, NIGHT_UNTIL = 6 * 60;
 /** Areas with a track of their own. Anywhere else plays the town's. */
 const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', [WORKSHOP]: 'home', [TOWER_TOP]: 'home', ...FEATURE_MUSIC };
 
-/** The track for where and when the mage is. */
-export function musicFor(world: World): MusicName {
+/** The track for where and when the mage is, or null where it is quiet. */
+export function musicFor(world: World): MusicName | null {
   if (nightOn(world)) return 'defense-night';
+  const now = featureTrack(world);
+  if (now) return now === 'quiet' ? null : now;
   const here = AREA_MUSIC[world.mage.area];
   if (here) return here;
   const m = world.time.minutes;
@@ -293,6 +295,8 @@ const SKY_AMBIENCE: Record<SkyId, AmbienceName | null> = { clear: null, rain: 'r
  * then the weather.
  */
 export function ambienceFor(world: World, fire = grassFire(world)): AmbienceName | null {
+  const own = FEATURE_AMBIENCE[world.mage.area];
+  if (own) return own;
   const ruin = !floorOpen(world, world.mage.area), here = ruin ? undefined : AREA_AMBIENCE[world.mage.area], sky = weatherNow(world), wet = sky === 'rain' || sky === 'storm';
   if (here) return here === 'hearth' && wet ? 'hearth-rain' : here;
   const over = world.mage.area === TOWER_TOP || ruin ? sky : skyHere(world);
@@ -443,8 +447,9 @@ export class SoundDirector {
   toggleMute(): void { setMuted(!isMuted()); }
 
   private music(world: World, menu: boolean): void {
-    const row = MUSIC[musicFor(world)];
-    playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
+    const track = musicFor(world), row = track && MUSIC[track];
+    if (row) playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
+    else playMusic(null);
     setMusicDuck(menu ? MENU_DUCK : 1);
     const fire = grassFire(world), noise = ambienceFor(world, fire);
     playAmbience(noise && AMBIENCE[noise].file, noise ? AMBIENCE[noise].volume * (noise === 'grass-fire' ? fire : 1) : 0);
