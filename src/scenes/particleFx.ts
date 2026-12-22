@@ -15,7 +15,7 @@ import { alive, BANKED, isPillar, pillarSpell, vecOf } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
-import { look, Particles, type Anchor, type At, type Emitter, type Kind, type Particle } from './particles';
+import { look, noLook, Particles, type Anchor, type At, type Emitter, type Kind, type Particle } from './particles';
 import { pillarLook, recipeFor } from './spellBuilder';
 import { stateHere } from '../game/here';
 import { CAST, SHOT_H, STAFF } from './spellRecipes';
@@ -108,8 +108,9 @@ export class ParticleFx {
 /** Which anchor kinds an effect uses: for tests. */
 export const anchorsOf = (fx: readonly Emitter[]): At[] => [...new Set(fx.map(f => f.at))];
 
-// scratch for a turn, so drawing makes nothing new
+// scratch for a turn and for what a particle shows, so drawing makes nothing new
 const q = [0, 0, 0, 1];
+const lk = noLook();
 /** The turn that takes straight up (0, 0, 1) to the way (x, y, h) points. */
 function turnTo(x: number, y: number, h: number): void {
   const l = Math.hypot(x, y, h);
@@ -127,7 +128,8 @@ function turnAbout(x: number, y: number, z: number, angle: number): void {
 }
 
 function drawOne(stage: FxStage, p: Particle): void {
-  const lk = look(p), toon = stage.toon;
+  const toon = stage.toon;
+  look(p, lk);
   if (p.kind === 'light') {
     // a pool of light is a real light: it lights what is round it
     const k = lk.a * 0.8;
@@ -145,7 +147,7 @@ function drawOne(stage: FxStage, p: Particle): void {
       lk.r, lk.g, lk.b, puddle ? 1 : lk.a, p.glow);
     return;
   }
-  if (p.tr) drawTrail(toon, p, lk.r, lk.g, lk.b, lk.a);
+  if (p.tr) toon.trail(p.tr.at, p.tr.n, p.tr.width, lk.r, lk.g, lk.b, lk.a, p.glow);
   if (p.kind === 'streak') return;
   // see-through puffs (mist, a light haze) are flat and uninked
   if (p.kind === 'puff' && p.a < 0.75) {
@@ -169,17 +171,4 @@ function drawOne(stage: FxStage, p: Particle): void {
   else if (p.kind === 'flame') { turnTo(p.vx * 0.25, p.vy * 0.25, 30); sx = sy = s * 0.8; sz = s * (1 + 0.15 * Math.sin(p.age * 30 + p.rot * 5)); }
   else turnAbout(p.ax, p.ay, p.az, p.rot + (p.kind === 'puff' ? 0 : p.age * 2));
   toon.mesh(p.kind, p.x, p.y, p.h, q[0] ?? 0, q[1] ?? 0, q[2] ?? 0, q[3] ?? 1, sx, sy, sz, lk.r, lk.g, lk.b, p.glow);
-}
-
-/** A trail as segments, thin and faint at its tail, full at its head. */
-function drawTrail(toon: ToonFx, p: Particle, r: number, g: number, b: number, a: number): void {
-  const tr = p.tr;
-  if (!tr || tr.length < 2) return;
-  const n = tr.length;
-  for (let i = 1; i < n; i++) {
-    const from = tr[i - 1], to = tr[i];
-    if (!from || !to) continue;
-    const fa = (i - 1) / (n - 1), fb = i / (n - 1), dim = 0.75 + 0.25 * fa;
-    toon.trail(from[0], from[1], from[2], to[0], to[1], to[2], p.w0 * (0.25 + 0.75 * fa), p.w0 * (0.25 + 0.75 * fb), r * dim, g * dim, b * dim, a * fa, r, g, b, a * fb, p.glow);
-  }
 }

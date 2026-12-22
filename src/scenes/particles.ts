@@ -122,14 +122,28 @@ export interface Particle {
   hx?: { x: number; y: number; h: number; d: number; ang: number; r: number; w: number; c: number; s: number };
   /** Staying on its anchor, at this offset, or riding along as it moves (`carry`). */
   fol?: At; ox: number; oy: number; oh: number; carry?: { at: At; x: number; y: number; h: number };
-  /** A trail: the points it has passed, newest last, and how wide it is. */
-  tr?: Array<[number, number, number]>; trN: number; w0: number;
+  tr?: Trail;
+}
+
+/** The way a particle has come, as points on it: `n` of them, oldest first, three numbers each (x, y, h) in `at`, which has room for as many as it may keep. */
+export interface Trail { readonly at: Float64Array; n: number; /** How wide it is at its head. */ readonly width: number }
+
+/** The particle's head is at (x, y, h) now. A trail only grows as its head moves, so a vine that stops growing keeps its length. */
+function lengthen(t: Trail, x: number, y: number, h: number): void {
+  const at = t.at;
+  let i = t.n * 3;
+  if (i && Math.hypot(x - (at[i - 3] ?? 0), y - (at[i - 2] ?? 0), h - (at[i - 1] ?? 0)) <= 0.9) i -= 3;
+  else if (i < at.length) t.n++;
+  // full: the oldest point goes
+  else { at.copyWithin(0, 3); i -= 3; }
+  at[i] = x; at[i + 1] = y; at[i + 2] = h;
 }
 
 /** What a particle shows at its age: how far through its life it is, its size, colour, alpha, and a ring's radius and band. */
 export interface Look { f: number; size: number; r: number; g: number; b: number; a: number; radius: number; thick: number }
 
 const TAU = Math.PI * 2;
+const WHITE: Rgb = [1, 1, 1];
 const ease = (f: number): number => 1 - (1 - f) * (1 - f);
 
 /** The particles playing, and the plays that put them out. */
@@ -180,11 +194,11 @@ export class Particles {
   /** Drop everything. */
   clear(): void { this.list.length = 0; this.plays.length = 0; this.held.clear(); }
 
-  /** Where an anchor of a play is now, or null if it has gone (a shot that landed, a cast that stopped). */
-  anchor(play: Play, at: At, w: Scene3): Where | null {
+  /** Where an anchor of a play is now, or null if it has gone (a shot that landed, a cast that stopped). To be read at once: a fixed one is the anchor itself. */
+  private anchor(play: Play, at: At, w: Scene3): Where | null {
     const a = play.anchors[at];
     if (!a) return null;
-    if (a.kind === 'fixed') return { x: a.x, y: a.y, h: a.h };
+    if (a.kind === 'fixed') return a;
     if (a.kind === 'mage') {
       if (play.cast && !w.mage.casting) return null;
       return { x: w.mage.x + play.cos * a.ahead - play.sin * a.side, y: w.mage.y + play.sin * a.ahead + play.cos * a.side, h: a.h };
@@ -237,15 +251,11 @@ export class Particles {
         if (p.orb) { p.orb.cx += dx; p.orb.cy += dy; }
         if (p.coil) { p.coil.x += dx; p.coil.y += dy; }
         if (p.hx) { p.hx.x += dx; p.hx.y += dy; p.hx.h += dh; }
-        if (p.tr) for (const q of p.tr) { q[0] += dx; q[1] += dy; q[2] += dh; }
+        const tr = p.tr;
+        if (tr) for (let k = 0; k < tr.n * 3; k += 3) { tr.at[k] = (tr.at[k] ?? 0) + dx; tr.at[k + 1] = (tr.at[k + 1] ?? 0) + dy; tr.at[k + 2] = (tr.at[k + 2] ?? 0) + dh; }
       }
       this.move(p, dt, o);
-      if (p.tr) {
-        const l = p.tr[p.tr.length - 1];
-        // a trail only grows as its head moves, so a vine that stops growing keeps its length
-        if (!l || Math.hypot(p.x - l[0], p.y - l[1], p.h - l[2]) > 0.9) { p.tr.push([p.x, p.y, p.h]); if (p.tr.length > p.trN) p.tr.shift(); }
-        else { l[0] = p.x; l[1] = p.y; l[2] = p.h; }
-      }
+      if (p.tr) lengthen(p.tr, p.x, p.y, p.h);
       p.rot += p.spin * dt;
     }
   }
@@ -332,7 +342,7 @@ export class Particles {
       grow: e.grow ?? 0, ax: ax / al, ay: ay / al, az: az / al, glyph: Math.floor(this.rnd() * 4),
       splash: e.splash, splashSize: e.splashSize ?? 1,
       r0: this.pick(r[0]), r1: this.pick(r[1]), t0: th[0], t1: th[1], dashed: e.dashed ?? false,
-      ox: wx, oy: wy, oh, trN: 0, w0: 0,
+      ox: wx, oy: wy, oh,
     };
     if (e.swirl !== undefined) {
       const cx = o.x + off[0] * c - off[1] * s, cy = o.y + off[0] * s + off[1] * c;
@@ -345,7 +355,7 @@ export class Particles {
     }
     if (e.follow) p.fol = e.at;
     else if (e.carry) p.carry = { at: e.at, x: o.x, y: o.y, h: o.h };
-    if (e.trail) { p.trN = e.trail; p.tr = []; p.w0 = this.pick(e.width ?? 2); }
+    if (e.trail) p.tr = { at: new Float64Array(e.trail * 3), n: 0, width: this.pick(e.width ?? 2) };
     this.list.push(p);
   }
 
@@ -367,19 +377,21 @@ export function ramp(name: RampName, from = 0, to = 0): Rgb[] {
   return out.length ? out : all.slice(-1);
 }
 
-/** What a particle shows now. */
-export function look(p: Particle): Look {
+/** A look nothing has been written in yet. */
+export const noLook = (): Look => ({ f: 0, size: 0, r: 0, g: 0, b: 0, a: 0, radius: 0, thick: 0 });
+
+/** What a particle shows now, written into `out`: drawing hands in the same one for every particle. */
+export function look(p: Particle, out: Look = noLook()): Look {
   const f = Math.min(1, p.age / p.life);
   const g = p.grow ? Math.min(1, p.age / p.grow) : f;
   const size = p.s0 + (p.s1 - p.s0) * (p.grow ? ease(g) : f);
   const n = p.ramp.length, x = f * (n - 1), i = Math.max(0, Math.min(n - 2, Math.floor(x))), t = n > 1 ? x - i : 0;
-  const c0 = p.ramp[i] ?? [1, 1, 1], c1 = p.ramp[Math.min(n - 1, i + 1)] ?? c0;
+  const c0 = p.ramp[i] ?? WHITE, c1 = p.ramp[Math.min(n - 1, i + 1)] ?? c0;
   let a = p.a;
   if (p.fade === 'out') a *= 1 - Math.max(0, (f - 0.65) / 0.35);
   else if (p.fade === 'inout') a *= Math.min(1, f * 6, (1 - f) * 3);
-  return {
-    f, size: Math.max(0, size),
-    r: c0[0] + (c1[0] - c0[0]) * t, g: c0[1] + (c1[1] - c0[1]) * t, b: c0[2] + (c1[2] - c0[2]) * t, a: Math.max(0, a),
-    radius: p.r0 + (p.r1 - p.r0) * ease(g), thick: p.t0 + (p.t1 - p.t0) * f,
-  };
+  out.f = f; out.size = Math.max(0, size);
+  out.r = c0[0] + (c1[0] - c0[0]) * t; out.g = c0[1] + (c1[1] - c0[1]) * t; out.b = c0[2] + (c1[2] - c0[2]) * t; out.a = Math.max(0, a);
+  out.radius = p.r0 + (p.r1 - p.r0) * ease(g); out.thick = p.t0 + (p.t1 - p.t0) * f;
+  return out;
 }

@@ -19,23 +19,28 @@ export function echoAt(e: EchoRow, area: Area): { x: number; y: number } {
   return { x: Math.round(from.x + e.tx * TILE), y: Math.round(from.y + e.ty * TILE) };
 }
 
-/** The old spells standing in an area: the ones still running, and a mended seal. */
-export const echoesIn = (world: World, area: string): EchoRow[] =>
-  ECHOES.filter(e => e.area === area && (e.floor === undefined || e.floor === world.mine.floor) && (e.seal || !echoDone(world, e.id)));
+/** It stands in this area: still running, or a mended seal. */
+const stands = (world: World, e: EchoRow, area: string): boolean =>
+  e.area === area && (e.floor === undefined || e.floor === world.mine.floor) && (!!e.seal || !echoDone(world, e.id));
+/** The old spells standing in an area. */
+export const echoesIn = (world: World, area: string): EchoRow[] => ECHOES.filter(e => stands(world, e, area));
 
-const withEchoes = new WeakMap<Area, Map<string, Area>>();
-/** The area with its old spells standing on it. Kept per set of them, so the same ones give the same Area. */
+const withEchoes = new WeakMap<Area, Map<number, Area>>();
+/**
+ * The area with its old spells standing on it. Kept per set of them, so the same ones give the same Area. The rules ask
+ * for the area many times a step, so which ones stand is a number, a bit for each, and a list is made only for a new set.
+ */
 export function echoArea(world: World, base: Area): Area {
-  const here = echoesIn(world, base.id);
-  if (!here.length) return base;
-  const key = here.map(e => e.id).join(',');
-  let byKey = withEchoes.get(base);
-  if (!byKey) { byKey = new Map(); withEchoes.set(base, byKey); }
-  let area = byKey.get(key);
+  let set = 0;
+  for (let i = 0; i < ECHOES.length; i++) { const e = ECHOES[i]; if (e && stands(world, e, base.id)) set |= 1 << i; }
+  if (!set) return base;
+  let bySet = withEchoes.get(base);
+  if (!bySet) { bySet = new Map(); withEchoes.set(base, bySet); }
+  let area = bySet.get(set);
   if (!area) {
-    const props = here.map((e): Prop => ({ id: echoKey(e.id), sprite: '', ...echoAt(e, base), w: 0, h: 0, foot: { x: 0, y: 0 }, solid: e.box, hit: e.box }));
+    const props = echoesIn(world, base.id).map((e): Prop => ({ id: echoKey(e.id), sprite: '', ...echoAt(e, base), w: 0, h: 0, foot: { x: 0, y: 0 }, solid: e.box, hit: e.box }));
     area = { ...base, props: [...base.props, ...props] };
-    byKey.set(key, area);
+    bySet.set(set, area);
   }
   return area;
 }

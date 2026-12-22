@@ -7,7 +7,7 @@
 import { assetData } from '../../../engine/assets';
 import { cell, type Ctx } from '../../../engine/gfx';
 import { echoAt, echoDone, echoesIn } from '../rules/echoes';
-import { ECHOES, echoRow } from '../rules/tables';
+import { ECHOES, echoRow, type EchoRow } from '../rules/tables';
 import { matchOf } from '../rules/trail';
 import { RUNES } from '../../../game/data/runes';
 import { spellFor, spellRow } from '../../../game/data/spells';
@@ -61,14 +61,15 @@ export class TrailView implements FeatureView {
     if (this.told && ++this.told.t >= TOLD) this.told = null;
     if (this.memory) this.memory.t++;
     for (const e of echoesIn(world, world.mage.area)) {
-      const at = echoAt(e, areaHere(world)), done = echoDone(world, e.id), look = lookOf(e.id);
+      const at = echoAt(e, areaHere(world)), done = echoDone(world, e.id), { look, keys } = heldAs(e);
       if (e.seal) parts.hold(`echo:${e.id}:${done ? 'held' : 'crack'}`, done ? 'seal-held' : 'seal-crack', at.x, at.y);
       e.parts.forEach((p, i) => {
-        const key = `echo:${e.id}:${i}`, x = at.x + p.dx, y = at.y + p.dy;
-        if (e.shape === 'bolt') parts.hold(key, 'old-fire', x, y, FIRE_H);
+        const key = keys[i], x = at.x + p.dx, y = at.y + p.dy;
+        if (!key) return;
+        if (e.shape === 'bolt') parts.hold(key.part, 'old-fire', x, y, FIRE_H);
         // a fading seal has only half its ring left
-        else if (look && (!e.seal || done || i % 2 === 0)) parts.parts.hold(key, look.stand, { x, y, h: 0 });
-        if (!e.seal && i % 4 === 0) parts.hold(`${key}:old`, 'old-magic', x, y);
+        else if (look && (!e.seal || done || i % 2 === 0)) parts.parts.hold(key.part, look.stand, { x, y, h: 0 });
+        if (!e.seal && i % 4 === 0) parts.hold(key.old, 'old-magic', x, y);
       });
     }
   }
@@ -115,6 +116,15 @@ function drawLastMage(c: Ctx, g: Ghost): void {
 function lookOf(id: string): ReturnType<typeof pillarLook> {
   const runes = echoRow(id).runes, wall = spellFor(runes.length === 1 ? [...runes, ...runes] : runes, 'wall');
   return wall ? pillarLook(wall.id) : undefined;
+}
+
+/** What every step needs to hold an old spell: its pillar, and the names its parts and the magic drifting off them are held by. Worked out once. */
+interface Held { look: ReturnType<typeof pillarLook>; keys: ReadonlyArray<{ part: string; old: string }> }
+const held = new Map<string, Held>();
+function heldAs(e: EchoRow): Held {
+  let h = held.get(e.id);
+  if (!h) held.set(e.id, h = { look: lookOf(e.id), keys: e.parts.map((_, i) => ({ part: `echo:${e.id}:${i}`, old: `echo:${e.id}:${i}:old` })) });
+  return h;
 }
 
 /** One part of the answer: lit on a gold disc when it is right, dim and struck through when it is not. */
