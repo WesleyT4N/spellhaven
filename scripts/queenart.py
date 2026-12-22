@@ -10,6 +10,8 @@ This script cuts them into what the game reads:
   assets/monsters/mage-queen.png     her still
   assets/monsters/mage-queen/stone-<element>.png, -lit.png, -split.png   her stones: asleep, with the sign lit in the
                                      element's colours, and broken
+  assets/props/hall-<name>.png       what stands in her hall: `pillar.png`, `brazier.png` and `throne.png`, their flat
+                                     background taken away and set on the canvas the hall places them by
 
 Her death is made here: PixelLab blew her hat off, so she comes apart into pale dust from the hat down instead. Stray
 sparks PixelLab drew round her go, since the game draws its own effects.
@@ -161,6 +163,18 @@ for i, (el, (bright, edge)) in enumerate((e, SIGN[e]) for e in ('fire', 'water',
     save(stone, f'mage-queen/stone-{el}.png')
     save(lit, f'mage-queen/stone-{el}-lit.png')
     save(split.crop(at), f'mage-queen/stone-{el}-split.png')
+
+# --- her hall ------------------------------------------------------------------------------------------------------
+for name, box in (('pillar', (7, 1, 47, 113)), ('brazier', (0, 0, 40, 52)), ('throne', (0, 0, 80, 112))):
+    piece = Image.open(SRC / f'{name}.png').convert('RGBA')
+    # the background is what joins up with the picture's edge: the same colour inside the drawing stays
+    px, todo = piece.load(), [(x, y) for x in range(piece.width) for y in range(piece.height) if x in (0, piece.width - 1) or y in (0, piece.height - 1)]
+    while todo:
+        x, y = todo.pop()
+        if 0 <= x < piece.width and 0 <= y < piece.height and px[x, y][3] and px[x, y][:3] == BG:
+            px[x, y] = (0, 0, 0, 0)
+            todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    save(piece.crop(box), f'../props/hall-{name}.png')
 
 for path, size in made:
     print(path, *size)

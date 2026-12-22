@@ -8,6 +8,7 @@ import { cell, sprite, type Ctx } from '../engine/gfx';
 import type { Actor } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import { attackOf, isBoss, monsterRow, type MonsterRow } from '../game/data/monsters';
+import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
 import { anchorOf, EFFECTS, type EffectName } from '../game/fx';
 import type { ParticleFx } from './particleFx';
@@ -81,10 +82,13 @@ export function spitFx(parts: ParticleFx, world: World): void {
 /** assets/monsters/<id>/<id>.json: one strip of 56px frames per action. */
 /** `from`: a clip that loops only its frames from there on (the ones before are its way in). */
 interface Clip { sheet: string; frames: number; fps: number; from?: number }
+const isClip = (v: unknown): v is Clip => typeof v === 'object' && v !== null && 'sheet' in v && 'frames' in v && 'fps' in v;
 type MoveClip = `${string}-windup` | `${string}-attack`;
 interface MonsterSheet {
   cell: number; foot: { x: number; y: number };
-  idle: Clip; walk: Clip; hurt: Clip; death: Clip;
+  idle: Clip; walk: Clip; hurt: Clip;
+  /** `after`: where it fell it first shows another clip for so many steps. */
+  death: Clip & { after?: { clip: string; steps: number } };
   /** Its one attack. A boss has none of these two: each of its moves has its own pair, `<move>-windup` and `<move>-attack`. */
   windup?: Clip; attack?: Clip;
   tuck?: Clip; scuttle?: Clip; dazed?: Clip; doused?: Clip; soaked?: Clip;
@@ -93,6 +97,18 @@ interface MonsterSheet {
 const sheetOf = (row: string): MonsterSheet | undefined => assetData<MonsterSheet>(`monsters/${row}/${row}.json`);
 /** The frame of a clip `t` steps in: looping, or played once and held on its last frame. */
 const looped = (clip: Clip, t: number): number => Math.floor(t * clip.fps / STEP_HZ) % clip.frames;
+/** Played through, and then round again from its frame `from` (its last, to hold it). */
+const ran = (clip: Clip, t: number): number => {
+  const f = Math.floor(t * clip.fps / STEP_HZ), from = clip.from ?? 0;
+  return f < clip.frames ? f : from + (f - clip.frames) % (clip.frames - from);
+};
+/** A clip of a sheet by its name, for a monster whose state is one (`MonsterRow.own`). */
+const clipNamed = (s: MonsterSheet, name: string): Clip | undefined => { const c: unknown = Reflect.get(s, name); return isClip(c) ? c : undefined; };
+/** One frame of a clip of a monster's, `t` steps into it, with its feet at (x, y). */
+export function drawMonsterClip(c: Ctx, row: string, name: string, t: number, x: number, y: number): void {
+  const s = sheetOf(row), clip = s && clipNamed(s, name);
+  if (s && clip) cell(c, clip.sheet, ran(clip, t) * s.cell, 0, s.cell, s.cell, Math.round(x) - s.foot.x, Math.round(y) - s.foot.y);
+}
 const once = (clip: Clip, t: number): number => Math.min(clip.frames - 1, Math.floor(t * clip.fps / STEP_HZ));
 const lengthOf = (clip: Clip): number => Math.ceil(clip.frames * STEP_HZ / clip.fps);
 
@@ -103,6 +119,8 @@ const lengthOf = (clip: Clip): number => Math.ceil(clip.frames * STEP_HZ / clip.
  * `scuttle`, moving while shut.
  */
 function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: number } {
+  // one its feature steps says which clip it shows
+  if (monsterRow(a.row).own) { const clip = clipNamed(s, a.state) ?? s.idle; return { clip, frame: ran(clip, a.t) }; }
   const row = attackNow(world, a), t = a.t;
   // a boss's move has its own two clips; any other monster has the one pair
   const windup = (row.move === undefined ? undefined : s[`${row.move}-windup`]) ?? s.windup ?? s.idle;
@@ -131,9 +149,9 @@ function pose(world: World, a: Actor, s: MonsterSheet): { clip: Clip; frame: num
   return moving ? { clip: s.walk, frame: looped(s.walk, t) } : { clip: s.idle, frame: looped(s.idle, t) };
 }
 
-const PIP: Partial<Record<MonsterRow['weak'], string>> = { fire: 'pip_fire', water: 'pip_water', wind: 'pip_wind', earth: 'pip_earth' };
+const PIP: Partial<Record<Tag, string>> = { fire: 'pip_fire', water: 'pip_water', wind: 'pip_wind', earth: 'pip_earth' };
 /** The pip of an element, for the marks that say what a monster is weak to and what it resists. */
-export const elementPip = (tag: MonsterRow['weak']): string | undefined => PIP[tag];
+export const elementPip = (tag: MonsterRow['weak']): string | undefined => (tag === null ? undefined : PIP[tag]);
 
 /** A monster's sprite alone, with its feet at (x, y): the frame of the clip for what it is doing. Its shadow is thrown from this too. */
 export function drawMonsterBody(c: Ctx, world: World, a: Actor, x: number, y: number): void {
@@ -189,8 +207,8 @@ export function stepRemains(list: Remains[], parts: ParticleFx): void {
   for (let i = list.length - 1; i >= 0; i--) {
     const r = list[i];
     if (!r) continue;
-    const s = sheetOf(r.row), len = s ? lengthOf(s.death) : 0;
-    if (r.t === len) parts.burst('death-puff', r.x, r.y);
+    const s = sheetOf(r.row), len = s ? (s.death.after?.steps ?? 0) + lengthOf(s.death) : 0;
+    if (r.t === len && !s?.death.after) parts.burst('death-puff', r.x, r.y);
     if (++r.t > len + FADE) list.splice(i, 1);
   }
 }
@@ -200,9 +218,10 @@ export function drawRemains(c: Ctx, list: readonly Remains[]): void {
   for (const r of list) {
     const s = sheetOf(r.row);
     if (!s) continue;
-    const len = lengthOf(s.death);
+    const wait = s.death.after?.steps ?? 0, len = wait + lengthOf(s.death);
+    if (s.death.after && r.t < wait) { drawMonsterClip(c, r.row, s.death.after.clip, r.t, r.x, r.y); continue; }
     c.globalAlpha = r.t <= len ? 1 : Math.max(0, 1 - (r.t - len) / FADE);
-    cell(c, s.death.sheet, once(s.death, r.t) * s.cell, 0, s.cell, s.cell, Math.round(r.x) - s.foot.x, Math.round(r.y) - s.foot.y);
+    cell(c, s.death.sheet, once(s.death, r.t - wait) * s.cell, 0, s.cell, s.cell, Math.round(r.x) - s.foot.x, Math.round(r.y) - s.foot.y);
   }
   c.globalAlpha = 1;
 }

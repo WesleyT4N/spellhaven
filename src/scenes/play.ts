@@ -526,22 +526,24 @@ export class PlayScene implements Scene {
   /** The HUD's pictures. Each part says its name as it is drawn (hudParts.ts), and its words come in drawHudWords under the same name. */
   drawHudPictures(c: Ctx): void {
     const world = this.world, quest = questBox(c, world, this.quests);
-    if (!this.overlays.open) drawStoryEdge(c, world, this.camera(), r => hudCovers(world, quest, r)); // K: the way to what the story points at
+    if (!this.overlays.open) drawStoryEdge(c, world, this.camera(), r => hudCovers(world, quest, r, this.views.map(f => f.hudRoom?.(world) ?? null))); // K: the way to what the story points at
     drawHud(c, world);
     drawClock(c, world);
     drawForecast(c, world, clockBox());
     drawQuest(c, world, this.quests);
     drawNightHud(c, world); // I
+    for (const f of this.views) f.hud?.(c, world);
   }
 
   /** The HUD's words, drawn over its pictures at the screen's own size. */
   drawHudWords(c: Ctx): void {
     const world = this.world;
     drawHudText(c, world);
-    drawToasts(c, this.toasts, Math.max(clockBottom(), leftBottom(world), ...[questBox(c, world, this.quests), nightPanels(world)].map(b => (b ? b.y + b.h : 0))));
+    drawToasts(c, this.toasts, Math.max(clockBottom(), leftBottom(world), ...[questBox(c, world, this.quests), nightPanels(world), ...this.views.map(f => f.hudRoom?.(world) ?? null)].map(b => (b ? b.y + b.h : 0))));
     drawClockText(c, world);
     drawNightText(c, world);
     drawQuestText(c, world, this.quests);
+    for (const f of this.views) f.hudText?.(c, world);
     drawFloatHints(c, world);
   }
 
@@ -636,7 +638,8 @@ export class PlayScene implements Scene {
     }
     if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(this.propShape(p)); });
     stills.forEach((p, i) => this.propLights(p, night, this.stillIds[i] ?? 0));
-    const things: Array<Prop | Actor | Placed> = [...moving, ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(cut?.extras ?? [])];
+    const ghost = cut?.ghost, actors = ghost?.actor ? stateHere(world).actors.filter(a => a.id !== ghost.actor) : stateHere(world).actors;
+    const things: Array<Prop | Actor | Placed> = [...moving, ...actors, world.mage, ...wardsStanding(world), ...(cut?.extras ?? [])];
     for (const t of things) {
       // only what the sheets cover can be seen. On the first frame in an area everything is drawn, so every sprite is on the
       // atlas before he walks: a sprite first met mid-dash would be prepared and sent then, and the frame would be late
@@ -661,13 +664,14 @@ export class PlayScene implements Scene {
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }
     // someone who is only a memory, in a scene of their own (the last mage at one of her old spells): so she throws no shadow and lights the ground a little
-    const ghost = cut?.ghost;
-    if (ghost && ghost.shown > 0) {
+    // (one who is really there is drawn as anybody is, only talking)
+    if (ghost?.actor) v.drawn(box(ghost), ghost.y, g => ghost.draw(g, ghost), { shadow: true });
+    else if (ghost && ghost.shown > 0) {
       v.drawn(box(ghost), ghost.y + 2, g => ghost.draw(g, ghost), { glow: 0.85 });
       v.light(ghost.x, ghost.y + 10, 22, 80, 0.35 * ghost.shown, 0.6 * ghost.shown, 0.95 * ghost.shown);
     }
     drawDropsHd(v, world);
-    for (const f of this.views) f.lights?.(v, world);
+    for (const f of this.views) { f.lights?.(v, world); f.stage?.(v, world); }
     if (cave) {
       const k = 1 + 0.04 * Math.sin(world.step * 0.21);
       v.light(world.mage.x, world.mage.y + 6, STAFF_GLOW_H, 190, 1.25 * k, 1.0 * k, 0.7 * k);

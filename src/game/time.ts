@@ -7,6 +7,7 @@
 //
 // Other systems hang off this in two ways: they read `world.time` (is it evening, which day of the week), and
 // they read the 'day-started' event, which stepTime reports before any other system runs in that step.
+import { holdsClock } from '../features/content';
 import { canStand } from './area';
 import { DAY_END, DAY_START, EVENING_START, LATE_WAKE } from './calendar';
 import { letGo } from './furniture';
@@ -83,7 +84,8 @@ export function stepTime(world: World, intent: Intent, events: GameEvent[]): voi
     return;
   }
   // a boss still standing as the night's time runs out holds the clock: the night lasts until it falls or the inn does
-  if (clockHeld(world)) return;
+  // (and so does a feature whose fight is on: the duel with the queen)
+  if (clockHeld(world) || holdsClock(world)) return;
   if (++t.tick < stepsPerMinute(world)) return;
   t.tick = 0;
   t.minutes++;

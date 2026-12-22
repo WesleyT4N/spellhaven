@@ -96,7 +96,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
   }
   // decided (Wes, 2026-12-19): the beach's and the mine's monsters raid too, and the monsters made for the raids
   const raiders = new Set(RAIDS.flatMap(r => r.rows.map(w => w.monster)));
-  for (const m of MONSTERS) assert.ok(raiders.has(m.id), `${m.name} comes on some night`);
+  for (const m of MONSTERS.filter(o => !o.own)) assert.ok(raiders.has(m.id), `${m.name} comes on some night`);
   // no two raids running bring the same monsters, and no raid can be met with one spell: its monsters are weak to three elements or more
   for (const [i, raid] of RAIDS.entries()) {
     const next = must(RAIDS[(i + 1) % RAIDS.length], 'the next raid');
@@ -290,7 +290,7 @@ assert.ok(DEFENSE.end < DAY_END && DEFENSE.end > DEFENSE.start, 'the night is ov
 
 // ---- every monster that raids finds its way from every gate to the inn's door: the big ones too (a boss walks on
 // the same ground as the rest; only the body it is hit on is bigger)
-for (const row of MONSTERS) {
+for (const row of MONSTERS.filter(m => !m.own)) {
   assert.ok(row.boss === undefined || (row.boss.feet.halfW <= MONSTER_FEET.halfW && row.boss.feet.halfD <= MONSTER_FEET.halfD), `${row.name} fits the roads`);
   for (const [gate, g] of Object.entries(GATES)) {
     const w = fresh('calm; day 6; tp 4 26; calm off');

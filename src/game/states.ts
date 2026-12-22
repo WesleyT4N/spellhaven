@@ -67,8 +67,8 @@ export const SPREAD_REACH = 32;
 /** A Wet actor is shoved this many times as far. A Muddy one walks at this share of its speed; a Baked one not at all. */
 export const WET_PUSH = 1.5, MUDDY_SPEED = 0.5;
 
-/** Can this actor hold a state? The mage and monsters, for now. */
-export const holdsStates = (a: Actor): boolean => a.kind === 'mage' || a.kind === 'monster' || a.kind === 'villager';
+/** Can this actor hold a state? The mage, villagers and monsters, but not a foe its feature steps itself (`own`: the queen). */
+export const holdsStates = (a: Actor): boolean => a.kind === 'mage' || a.kind === 'villager' || (a.kind === 'monster' && !MONSTERS.some(m => m.id === a.row && m.own));
 /** Does fire set this actor Burning? Monsters whose row says `burns`. Anything else only takes fire's damage. */
 export const flammable = (a: Actor): boolean => a.kind === 'monster' && MONSTERS.some(m => m.id === a.row && m.burns === true);
 

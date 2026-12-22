@@ -240,11 +240,20 @@ function drawBossBar(c: Ctx, world: World): void {
   if (!boss) return;
   const b = bossBox(world), row = monsterRow(boss.row);
   hudPart('boss');
+  drawBossPanel(c, b, boss.hp / boss.maxHp);
+  bossPips(row, b, (name, x, y) => icon(c, name, x, y));
+}
+/** A boss's panel: its skull, room for its name, and its health along the foot. */
+export function drawBossPanel(c: Ctx, b: Rect, share: number): void {
   panel(c, 'panel_parchment', b);
   icon(c, 'icon_boss', b.x + 9, b.y + 7);
-  bossPips(row, b, (name, x, y) => icon(c, name, x, y));
   panel(c, 'bar_frame_10', { x: b.x + 10, y: b.y + 23, w: b.w - 20, h: 10 });
-  drawBarFill(c, 'bar_fill_hp_6', b.x + 12, b.y + 25, b.w - 24, boss.hp / boss.maxHp);
+  drawBarFill(c, 'bar_fill_hp_6', b.x + 12, b.y + 25, b.w - 24, share);
+}
+/** Where the panel of a boss that comes with no raid goes: top middle, under the note about tonight's raid if there is one. */
+export function bossRoom(world: World): Rect {
+  const b = hudBox(), x = Math.max(LEFT, b.x - 36), note = nightPanels(world);
+  return { x, y: note ? note.y + note.h + 3 : b.y, w: b.x + b.w - x, h: 40 };
 }
 
 /** The boss bar's pips, from the right: the shield and what it resists, then the chevrons and what it is weak to. Returns how far left they come. */

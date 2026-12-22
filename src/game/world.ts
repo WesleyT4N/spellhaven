@@ -4,7 +4,7 @@
 //
 // stepWorld(world, intent) advances every system one step, in a fixed order, and returns what happened. It is
 // the only thing that changes a World during play, so a test and the game always agree.
-import { arriveBy, beginFeatures, featuresAfter, type FeatureSlots, newSlots, stepFeatures } from '../features/rules';
+import { arriveBy, beginFeatures, featuresAfter, type FeatureSlots, newSlots, stepFeatures, stepFoes } from '../features/rules';
 import { alive, dirToward, type Actor } from './actors';
 import { exitAt, roomNear } from './area';
 import { AREAS } from './areas';
@@ -47,7 +47,7 @@ import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from
 import { stepRemarks, stepTalk } from './talk';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 26;
+export const WORLD_VERSION = 27;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -151,6 +151,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepRemarks(world, events);           // C: a villager a spell soaked says so
   stepGossip(world, events);            //    villagers walking over to each other with news, and telling it
   stepVillagers(world, events);         //    their walks through the day
+  stepFoes(world, events);              //    the foes a feature steps itself: the queen in her hall
   stepMonsters(world, events);          // E
   stepInteract(world, intent, events);  //    what the interact key reached
   pickUpDefense(world, intent, events); // I: or, with nothing else in reach, a defense beside him is picked up

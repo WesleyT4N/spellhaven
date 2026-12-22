@@ -89,5 +89,18 @@
     "spread": 0.16,
     "volume": 0.6,
     "every": 3
+  },
+  "mage-queen": {
+    "files": [
+      "audio/sfx/voice/soft-a.mp3",
+      "audio/sfx/voice/soft-e.mp3",
+      "audio/sfx/voice/soft-i.mp3",
+      "audio/sfx/voice/soft-o.mp3",
+      "audio/sfx/voice/soft-u.mp3"
+    ],
+    "rate": 0.76,
+    "spread": 0.06,
+    "volume": 0.64,
+    "every": 5
   }
 }

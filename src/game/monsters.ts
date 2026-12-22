@@ -264,7 +264,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
   if (s.spits.some(p => p.area !== area)) s.spits = s.spits.filter(p => p.area === area);
 
   for (const a of monsters) {
-    if (!alive(a)) continue;
+    if (!alive(a) || monsterRow(a.row).own) continue; // (a feature steps its own foes: FeatureRules.foes)
     const b = s.brains[a.id] ??= { area, home: { x: a.x, y: a.y }, target: null, aim: { x: 0, y: 0 }, struck: false, kx: 0, ky: 0 };
     // Baked: stuck fast, its pose held, until the crust cracks off (states.ts)
     const baked = stateOf(world, a.id) === 'baked';
@@ -284,11 +284,13 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
   for (const h of hits) {
     const a = monsters.find(o => o.id === h.actor);
     if (!a) continue;
-    const row = monsterRow(a.row), b = must(s.brains[a.id], `the brain of ${a.id}`);
+    const row = monsterRow(a.row);
     if (h.died) {
       for (const d of row.drops) if (rand(world.rng) < d.chance) spill(world, events, d.item, d.count ?? 1, a.x, a.y);
       continue;
     }
+    if (row.own) continue;
+    const b = must(s.brains[a.id], `the brain of ${a.id}`);
     b.kx = h.dx * MONSTER.shove[h.tier] * row.shove; b.ky = h.dy * MONSTER.shove[h.tier] * row.shove;
     // being hit from out of sight still tells it who did it (but nobody can be got at under the shield over the inn)
     if (!b.target && actorsHere(world).some(o => o.id === h.source && alive(o) && o.team !== a.team && !underShield(world, a, o))) {
@@ -302,7 +304,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
   for (const e of events) {
     if (e.type !== 'hit-blocked') continue;
     const a = monsters.find(o => o.id === e.actor), b = a && s.brains[a.id];
-    if (!a || !b || b.target || s.calm || !actorsHere(world).some(o => o.id === e.source && alive(o) && o.team !== a.team && !underShield(world, a, o))) continue;
+    if (!a || !b || b.target || monsterRow(a.row).own || s.calm || !actorsHere(world).some(o => o.id === e.source && alive(o) && o.team !== a.team && !underShield(world, a, o))) continue;
     b.target = e.source;
     if (a.state === 'idle') setState(a, 'notice');
     events.push({ type: 'monster-noticed', actor: a.id, row: a.row, x: a.x, y: a.y });
