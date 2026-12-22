@@ -72,14 +72,17 @@ export interface Emitter {
   splash?: RampName; splashSize?: number;
 }
 
-/** Where an anchor is: fixed, on the mage (moved `side` pixels the way he faces, `h` up), or on a shot in flight. */
+/** Where an anchor is: fixed, at the mage's feet, on the tip of his staff wherever this frame of him holds it, or on a shot in flight. */
 export type Anchor =
   | { kind: 'fixed'; x: number; y: number; h: number }
-  | { kind: 'mage'; side: number; ahead: number; h: number }
+  | { kind: 'mage' }
+  | { kind: 'tip' }
   | { kind: 'shot'; shot: object; h: number };
 export interface Where { x: number; y: number; h: number }
-/** What the plays need to know of the World each step: where the mage is (and if he is still casting), and which shots are in flight. */
-export interface Scene3 { mage: { x: number; y: number; casting: boolean }; shotAt(shot: object): { x: number; y: number } | null }
+/** Where the tip of the mage's staff is from his feet: to the screen's right, and up. */
+export interface Tip { x: number; h: number }
+/** What the plays need to know of the World each step: where the mage is (and if he is still casting, and his staff's tip), and which shots are in flight. */
+export interface Scene3 { mage: { x: number; y: number; casting: boolean; tip: Tip }; shotAt(shot: object): { x: number; y: number } | null }
 
 interface Running { e: Emitter; start: number; acc: number; done: boolean }
 /** One effect playing: its emitters, its anchors, the way it faces. */
@@ -199,9 +202,11 @@ export class Particles {
     const a = play.anchors[at];
     if (!a) return null;
     if (a.kind === 'fixed') return a;
-    if (a.kind === 'mage') {
+    if (a.kind === 'mage' || a.kind === 'tip') {
       if (play.cast && !w.mage.casting) return null;
-      return { x: w.mage.x + play.cos * a.ahead - play.sin * a.side, y: w.mage.y + play.sin * a.ahead + play.cos * a.side, h: a.h };
+      if (a.kind === 'mage') return { x: w.mage.x, y: w.mage.y, h: 0 };
+      // a pixel nearer than he stands, so what plays there is in front of the staff
+      return { x: w.mage.x + w.mage.tip.x, y: w.mage.y + 1, h: w.mage.tip.h };
     }
     const p = w.shotAt(a.shot);
     return p ? { x: p.x, y: p.y, h: a.h } : null;

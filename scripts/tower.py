@@ -9,8 +9,6 @@ usage: python3 scripts/tower.py        (needs Pillow)
 - assets/props/tower-window.png: the window four times over, 32x48 each: at dawn, by day, at dusk and at night.
 - assets/props/fireplace.png, armchair.png, rug.png, plant.png, tea-table.png: the room's cosy things, tidied from
   the PixelLab pictures in art-src/tower/.
-- assets/characters/mage/consume.png: the eating and drinking clip, from PixelLab's rows (one direction per row,
-  56px frames with the still reference frame first) cut into the mage's 64px cells.
 (The fire in the fireplace, the brew's bubbles, the dust of a repair and the marks over the mage when he eats or
 drinks are toon particles: src/scenes/worldRecipes.ts. art-src/tower/hearth-fire.png, the PixelLab fire they replaced,
 is no longer read.)
@@ -279,23 +277,6 @@ def broken_bench_turned(face: str) -> None:
     im.save(ROOT / 'assets' / 'props' / f'bench-broken-{face}.png')
 
 
-def consume() -> None:
-    rows = Image.open(SRC / 'consume-rows.png').convert('RGBA')
-    rows = rows.crop((0, rows.height - 448, 392, rows.height))
-    bg = rows.getpixel((0, 0))
-    px = rows.load()
-    for y in range(rows.height):
-        for x in range(rows.width):
-            if px[x, y][:3] == bg[:3]:
-                px[x, y] = (0, 0, 0, 0)
-    out = Image.new('RGBA', (6 * 64, 8 * 64))
-    for r in range(8):
-        for f in range(6):
-            cell = rows.crop(((f + 1) * 56, r * 56, (f + 2) * 56, (r + 1) * 56))
-            out.paste(cell, (f * 64 + 4, r * 64 + 4))
-    out.save(ROOT / 'assets' / 'characters' / 'mage' / 'consume.png')
-
-
 if __name__ == '__main__':
     planks()
     room()
@@ -303,6 +284,5 @@ if __name__ == '__main__':
     furnishings()
     facings()
     broken_bench()
-    consume()
     fireplace()
-    print('wrote the plank atlas, the tower room, its window and furnishings, the fireplace and the consume clip')
+    print('wrote the plank atlas, the tower room, its window and furnishings and the fireplace')

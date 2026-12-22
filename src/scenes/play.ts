@@ -27,7 +27,7 @@ import { CutsceneOverlay, MemoryOverlay, type Cut, type CutActor } from './overl
 import { newGame, stepWorld, type World } from '../game/world';
 import { areaHere, stateHere } from '../game/here';
 import { touchActive } from '../engine/input';
-import { drawBody, drawMage, drawStandee } from './characterView';
+import { drawBody, drawMage, drawStandee, staffTip } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
 import { clockBox, drawClock, drawClockText, skyColour } from './day';
@@ -243,7 +243,7 @@ export class PlayScene implements Scene {
       if (!this.menus.keys(controls, canDefend)) this.overlays.update(controls.ui);
       this.sound.inMenu(this.world, controls.ui, this.overlays.count < before, this.overlays.count > before);
       // in a scene with a memory (MemoryOverlay) the World stands still, but the magic about them does not
-      if (this.cut?.ghost) { this.holdSteady(); this.particles.step(this.world); }
+      if (this.cut?.ghost) { this.holdSteady(); this.particles.step(this.world, staffTip(this.world, this)); }
       // a menu that stays open and asked for something (a trade at the store, a brew): the World takes one step
       // to carry it out, and the menu hears what came of it
       if (this.pendingAct && this.overlays.open) {
@@ -274,13 +274,15 @@ export class PlayScene implements Scene {
     const mx = this.world.mage.x, my = this.world.mage.y;
     const live = liveSteps(this.world), crossing = this.world.crossing > 0;
     const events = this.stepRules(intent);
-    this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
-    this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
-    this.onEvents(events);
-    // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
+    // a hit pause holds how he moves and the effects too, so an impact's first frame stays up for as long as the world stands still
     const frozen = liveSteps(this.world) === live;
-    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); stepRemarks(this.remarks, who => this.inView(who)); this.holdSteady(); this.particles.step(this.world); }
-    else if (onStairs(this.world)) { this.holdSteady(); this.particles.step(this.world); } // the fire burns on while he walks the stairs
+    if (!frozen) {
+      this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
+      this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
+    }
+    this.onEvents(events);
+    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); stepRemarks(this.remarks, who => this.inView(who)); this.holdSteady(); this.particles.step(this.world, staffTip(this.world, this)); }
+    else if (onStairs(this.world)) { this.holdSteady(); this.particles.step(this.world, staffTip(this.world, this)); } // the fire burns on while he walks the stairs
     this.feel.step(frozen && !crossing); // on his way through an exit the world stands still too, but nobody was struck: the picture must not shudder
     if (!frozen) stepRemains(this.remains, this.particles);
     if (!frozen) {
