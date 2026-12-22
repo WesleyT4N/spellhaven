@@ -1,7 +1,7 @@
 // The mine's rules: going down floor by floor, breaking rock with earth spells, and the ways down opening.
 //
-// The floors are laid out in areas/mine.ts from a seed; what the World keeps is which floor the mage is on, its
-// seed, the deepest floor reached, the deepest lift stop reached (every fifth floor, data/mine.ts), whether this
+// The floors are laid out in floor.ts from a seed; what the World keeps is which floor the mage is on, its
+// seed, the deepest floor reached, the deepest lift stop reached (every fifth floor, tables.ts), whether this
 // floor's monsters are all beaten, and per rock the chips it has taken (world.areas.mine.props). Each time he comes
 // onto a floor (down the mouth, the lift or a hole) it is a fresh floor: a new seed from the World's dice, its rocks
 // whole and its monsters standing.
@@ -11,22 +11,23 @@
 // breaks a plain stone at once; ore and crystal take more. A broken rock pays out what it holds on the ground
 // (drops.ts), and the one the floor's hidden hole lies under shows the hole. A chip lands like a hit in a fight: the
 // world holds still a moment (hitFeel.ts).
-import { DOWN, MINE, floorOf, liftStop, mineFloor, CHIPS, chipsOf } from './areas/mine';
-import { LIFT_EXIT } from './areas/mountain';
-import { rockRow } from './data/mine';
-import type { GameEvent } from './events';
-import { pauseFor, type Tier } from './hitFeel';
-import { spill } from './drops';
-import { alive } from './actors';
-import { removeMonsters, spawnMonster } from './monsters';
-import { rand } from './rng';
-import { areaHere, stateIn } from './here';
-import type { World } from './world';
+import { DOWN, MINE, floorOf, liftStop, mineFloor, CHIPS, chipsOf } from './floor';
+import { LIFT_EXIT } from './mountain';
+import { rockRow } from './tables';
+import type { GameEvent } from '../../../game/events';
+import { pauseFor, type Tier } from '../../../game/hitFeel';
+import { spill } from '../../../game/drops';
+import { alive } from '../../../game/actors';
+import { removeMonsters, spawnMonster } from '../../../game/monsters';
+import { rand } from '../../../game/rng';
+import { areaHere, stateIn } from '../../../game/here';
+import type { World } from '../../../game/world';
+import type { FeatureRules } from '../../kinds';
 
 export interface MineState {
   /** The floor the mage is on, or was last on: 0 before he has been down. */
   floor: number;
-  /** The seed that floor was laid out from (areas/mine.ts). */
+  /** The seed that floor was laid out from (floor.ts). */
   seed: number;
   /** The deepest floor he has reached. */
   deepest: number;
@@ -73,7 +74,7 @@ export function enterFloor(world: World, floor: number, events: GameEvent[], by:
   return start;
 }
 
-/** Called once per step by stepWorld, after stepTimber: the chips this step's earth spells made, rocks breaking, and the floor being cleared. */
+/** Once per step: the chips this step's earth spells made, rocks breaking, and the floor being cleared. */
 export function stepMine(world: World, events: GameEvent[]): void {
   if (world.mage.area !== MINE) return;
   const plan = floorOf(world), area = areaHere(world), props = stateIn(world, MINE).props;
@@ -97,3 +98,9 @@ export function stepMine(world: World, events: GameEvent[]): void {
     events.push({ type: 'floor-cleared', floor: world.mine.floor, x: plan.open.x, y: plan.open.y });
   }
 }
+
+export const mineRules: FeatureRules = {
+  step: stepMine,
+  // the mine is a fresh floor each time he comes onto one: he arrives at its ladder
+  arrive: (world, exit, events) => (exit.to === MINE ? enterFloor(world, nextFloor(world, exit.id), events, wayIn(exit.id)) : null),
+};

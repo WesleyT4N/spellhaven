@@ -16,7 +16,7 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // Play-test builds are signed with a key that CI writes from repo secrets (see docs/ARCHITECTURE.md, "Build and publish"), so a
+    // Play-test builds are signed with a key that CI writes from repo secrets (see docs/architecture/build.md), so a
     // newer APK installs over an older one instead of asking friends to uninstall first. Without the key
     // (local builds) the debug build falls back to the default debug key.
     def playtestKey = file('playtest.keystore')

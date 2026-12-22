@@ -5,7 +5,7 @@
 // to play (`npm run week`), which is how the week's numbers are checked. Pure: it runs in Node.
 import { dropsIn, PULL, SETTLE } from '../game/drops';
 import { alive, dirToward, vecOf, type Actor, type Dir } from '../game/actors';
-import { actorAt, canStand, feetMeet, shotPropAt, spaceBetween, type Area, type Prop } from '../game/area';
+import { actorAt, canStand, feetMeet, PERSONAL_SPACE, shotPropAt, spaceBetween, type Area, type Prop } from '../game/area';
 import { AREAS, areaOf } from '../game/areas';
 import { countItem, heldItem } from '../game/bag';
 import { itemRow, STAFF } from '../game/data/items';
@@ -49,6 +49,8 @@ export class Bot {
   last: GameEvent[] = [];
   /** Called with each step's events, for whoever is keeping the books. */
   onEvents: (events: GameEvent[]) => void = () => undefined;
+  /** Called with every intent just before the World takes it, for whoever is recording the game (recording.ts). */
+  onIntent: (intent: Intent) => void = () => undefined;
   /** While set, primitives stop (by throwing DayOver) once the calendar leaves this day. */
   private day = 0;
   private grids = new Map<string, Uint8Array>();
@@ -76,12 +78,14 @@ export class Bot {
 
   // --- one step -------------------------------------------------------------------------------------------
 
+  private advance(intent: Intent): GameEvent[] { this.onIntent(intent); return stepWorld(this.world, intent); }
+
   step(intent: Partial<Intent> = {}): GameEvent[] {
     const m = this.mage, mana = m.mana, live = liveSteps(this.world);
-    const events = stepWorld(this.world, { ...IDLE, ...intent });
+    const events = this.advance({ ...IDLE, ...intent });
     // a hit pause holds the world for a few steps and keeps what was pressed meanwhile: one step of the bot's is
     // one step the world really took, so what it pressed has been answered by the time this returns
-    for (let n = 0; n < 40 && liveSteps(this.world) === live; n++) events.push(...stepWorld(this.world, { ...IDLE, x: intent.x ?? 0, y: intent.y ?? 0 }));
+    for (let n = 0; n < 40 && liveSteps(this.world) === live; n++) events.push(...this.advance({ ...IDLE, x: intent.x ?? 0, y: intent.y ?? 0 }));
     const t = this.tally;
     t.steps++;
     for (const e of events) {
@@ -129,12 +133,16 @@ export class Bot {
     const cols = area.cols * 4 + 1, rows = area.rows * 4 + 1;
     const others = around ?? stateIn(this.world, m.area).actors.filter(a => alive(a));
     const wider = { halfW: m.feet.halfW + 1, halfD: m.feet.halfD + 1 };
-    const free = (cx: number, cy: number): boolean => {
-      if (cx < 0 || cy < 0 || cx >= cols || cy >= rows || !base[cy * cols + cx]) return false;
-      const x = cx * CELL, y = cy * CELL;
-      for (const o of others) if (feetMeet(x, y, wider, o, spaceBetween(m, o))) return false;
-      return true;
-    };
+    // the cells with room for him and nobody standing in them: the props' grid, with the cells round each actor taken out
+    const open = Uint8Array.from(base);
+    for (const o of others) {
+      const space = spaceBetween(m, o), rx = wider.halfW + o.feet.halfW + PERSONAL_SPACE.halfW, ry = wider.halfD + o.feet.halfD + PERSONAL_SPACE.halfD;
+      const x1 = Math.min(cols - 1, Math.ceil((o.x + rx) / CELL)), y1 = Math.min(rows - 1, Math.ceil((o.y + ry) / CELL));
+      for (let cy = Math.max(0, Math.floor((o.y - ry) / CELL)); cy <= y1; cy++) for (let cx = Math.max(0, Math.floor((o.x - rx) / CELL)); cx <= x1; cx++) {
+        if (feetMeet(cx * CELL, cy * CELL, wider, o, space)) open[cy * cols + cx] = 0;
+      }
+    }
+    const free = (cx: number, cy: number): boolean => cx >= 0 && cy >= 0 && cx < cols && cy < rows && open[cy * cols + cx] === 1;
     // start from the free cell nearest his feet (he is rarely dead on one)
     let sx = Math.round(m.x / CELL), sy = Math.round(m.y / CELL);
     if (!free(sx, sy)) {
@@ -163,7 +171,7 @@ export class Bot {
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
           if (!dx && !dy) continue;
           const nx = cx + dx, ny = cy + dy, n = ny * cols + nx;
-          if (!free(nx, ny) || (from[n] ?? -1) >= 0) continue;
+          if ((from[n] ?? 0) >= 0 || !free(nx, ny)) continue;
           if (dx && dy && (!free(cx + dx, cy) || !free(cx, cy + dy))) continue; // no cutting corners
           from[n] = i;
           if (goal({ x: nx * CELL, y: ny * CELL })) return done(n);

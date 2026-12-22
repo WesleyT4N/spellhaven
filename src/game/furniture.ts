@@ -11,7 +11,7 @@
 // (decided by Wes: a fine grid that matches the room). The reasons a spot is refused are Claude's picks.
 import { vecOf, type Feet } from './actors';
 import { BENCH_USE } from './alchemy';
-import { areaH, areaW, canStand, exitAt, FACES, faces, type Area, type Face, type Prop } from './area';
+import { areaH, areaW, canStand, FACES, faces, standable, type Area, type Face, type Prop } from './area';
 import { areaOf } from './areas';
 import { ARRANGE_USE, ROOM } from './areas/tower';
 import type { GameEvent, RefuseReason } from './events';
@@ -100,33 +100,37 @@ const overlap = (a: Prop, ga: Box, b: Prop, gb: Box): boolean =>
 function wayOpen(area: Area, from: { x: number; y: number }, feet: Feet): boolean {
   const W = areaW(area) + 1, H = areaH(area) + 1;
   // 1 where feet can be centred, 2 once he is known to get there
-  const free = new Uint8Array(W * H);
+  const free = standable(area, feet);
   let open = 0;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (canStand(area, x, y, feet)) { free[y * W + x] = 1; open++; }
+  for (const f of free) open += f;
   // he stands between pixels: start from a corner of his pixel that is free
   const fx = Math.floor(from.x), fy = Math.floor(from.y);
   const start = ([[fx, fy], [fx + 1, fy], [fx, fy + 1], [fx + 1, fy + 1]] as const).find(([x, y]) => x >= 0 && y >= 0 && x < W && y < H && free[y * W + x]);
   if (!start) return false;
-  const need = area.props.filter(p => p.use === 'bed' || p.use === BENCH_USE), found = new Set<Prop>();
-  const first = start[1] * W + start[0], queue = [first];
-  free[first] = 2;
-  let out = area.exits.length === 0, reached = 1;
-  for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
-    const x = at % W, y = (at - x) / W;
-    if (!out && exitAt(area, x, y)) out = true;
-    for (const p of need) {
-      if (found.has(p)) continue;
-      const s = groundOf(p), dx = Math.max(p.x - s.halfW - x, 0, x - (p.x + s.halfW)), dy = Math.max(p.y - s.up - y, 0, y - (p.y + s.down));
-      if (Math.hypot(dx, dy) <= NEAR) found.add(p);
-    }
-    for (const next of [at + 1, at - 1, at + W, at - W]) {
-      if (next < 0 || next >= free.length || free[next] !== 1 || (next === at + 1 && x === W - 1) || (next === at - 1 && x === 0)) continue;
-      free[next] = 2; reached++;
-      queue.push(next);
-    }
+  // walk over every pixel he can get to, a step up, down, left or right at a time
+  const first = start[1] * W + start[0], queue = new Int32Array(open);
+  let queued = 0, reached = 0;
+  const reach = (at: number): void => { free[at] = 2; queue[queued++] = at; };
+  reach(first);
+  while (reached < queued) {
+    const at = queue[reached++] ?? 0, x = at % W;
+    if (x < W - 1 && free[at + 1] === 1) reach(at + 1);
+    if (x > 0 && free[at - 1] === 1) reach(at - 1);
+    if (free[at + W] === 1) reach(at + W);
+    if (free[at - W] === 1) reach(at - W);
   }
-  // no corner of the floor is walled off either: he wakes on the free ground nearest the middle of the room, wherever that is
-  return out && found.size === need.length && reached === open;
+  // no corner of the floor may be walled off: he wakes on the free ground nearest the middle of the room, wherever that is
+  if (reached !== open) return false;
+  /** Is there a pixel he gets to in this box (map pixels, edges included) that `ok` takes? */
+  const some = (x0: number, y0: number, x1: number, y1: number, ok: (x: number, y: number) => boolean = () => true): boolean => {
+    for (let y = Math.max(0, Math.ceil(y0)); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, Math.ceil(x0)); x <= Math.min(W - 1, x1); x++) if (free[y * W + x] === 2 && ok(x, y)) return true;
+    return false;
+  };
+  if (area.exits.length && !area.exits.some(e => some(e.x0, e.y0, e.x1, e.y1))) return false;
+  return area.props.filter(p => p.use === 'bed' || p.use === BENCH_USE).every(p => {
+    const s = groundOf(p), x0 = p.x - s.halfW, x1 = p.x + s.halfW, y0 = p.y - s.up, y1 = p.y + s.down;
+    return some(x0 - NEAR, y0 - NEAR, x1 + NEAR, y1 + NEAR, (x, y) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)) <= NEAR);
+  });
 }
 
 /**

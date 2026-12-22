@@ -236,7 +236,7 @@ assert.deepEqual([0, 1, 2, 3].map(n => toldCount(2, n)), [2, 6, 10, 14], 'two be
   // a game from before villagers remembered starts with nothing to tell, and gossips if it is a story game
   const older = newWorld();
   older.story.guided = true;
-  const text = saveText(older).replaceAll(`"version":${WORLD_VERSION}`, '"version":20').replace(/"memory":\{.*?"asked":\{\}\},/, '');
+  const text = saveText(older).replaceAll(`"version":${WORLD_VERSION}`, '"version":21').replace(/"memory":\{.*?"asked":\{\}\},/, '');
   assert.ok(!text.includes('"memory"'));
   const old = must(loadSave(text), 'the old save');
   assert.deepEqual([old.memory.gossips, old.memory.happened, old.memory.next], [true, [], 1]);

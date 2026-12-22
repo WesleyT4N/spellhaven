@@ -1,4 +1,4 @@
-// The text box a moment's code is copied from and pasted into (moments.ts). It is a plain page element over the
+// The text box a moment's or a recording's code is copied from and pasted into (moments.ts, recording.ts). It is a plain page element over the
 // game, not a drawn menu: a phone's own copy and paste work in it wherever the page is shown, which the
 // clipboard does not always do for a page inside another app. The game hears no key or tap while it is open.
 // Dev build only, and only in a browser.
@@ -7,7 +7,7 @@ const css = (el: HTMLElement, style: Partial<CSSStyleDeclaration>): void => { Ob
 
 /**
  * Show the box. With `code`, it holds that text ready to copy; without, it is empty and `onLoad` is handed what
- * was typed or pasted when Load is pressed, and answers whether it was a moment (if not, the box stays and says so).
+ * was typed or pasted when Load is pressed, and answers whether it could be read (if not, the box stays and says so).
  */
 export function momentBox(o: { title: string; code?: string; onLoad?: (text: string) => Promise<boolean>; onClose?: () => void }): void {
   if (typeof document === 'undefined') return;
@@ -45,7 +45,7 @@ export function momentBox(o: { title: string; code?: string; onLoad?: (text: str
   }
   const onLoad = o.onLoad;
   if (onLoad) {
-    button('Load', () => { void onLoad(area.value).then(ok => { if (ok) close(); else head.textContent = 'That is not a moment this build can read'; }); });
+    button('Load', () => { void onLoad(area.value).then(ok => { if (ok) close(); else head.textContent = 'That is not a code this build can read'; }); });
   }
   button('Close', close);
   // the game listens for keys on the window: none of this box's reach it

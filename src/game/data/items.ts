@@ -1,5 +1,6 @@
 // Everything that can be in the bag. Every row carries a buy and a sell price because the store sells basics and
 // buys what was gathered (decided). Rows, prices, amounts and descriptions are placeholders.
+import { FEATURE_ITEMS } from '../../features/content';
 import type { Effect } from '../effects';
 
 export interface ItemRow {
@@ -35,8 +36,7 @@ export const ITEMS: ItemRow[] = [
   { id: 'herb', about: 'A leafy green herb from the forest clearings. Grows back in a couple of days.', name: 'Herb', icon: 'icon_herb', buy: null, sell: 4 },
   { id: 'shroom', about: 'A red-capped forest mushroom. They like the shade under the trees.', name: 'Redcap', icon: 'icon_shroom', buy: null, sell: 5 },
   { id: 'ore', about: 'A lump of rock with metal in it, from an ore vein in the mine or a beaten Lantern Shade. Frost wards are grown from it.', name: 'Ore', icon: 'icon_ore', buy: null, sell: 8 },
-  { id: 'stone', about: 'A chunk of grey rock broken off a boulder in the mine with an earth spell.', name: 'Stone', icon: 'icon_stone', buy: null, sell: 2 },
-  { id: 'crystal', about: 'A pale blue crystal from deep in the mine. It hums faintly when held.', name: 'Cave crystal', icon: 'icon_crystal', buy: null, sell: 15 },
+  ...FEATURE_ITEMS, // the features' own (src/features/): stone and crystal, from the mine
   { id: 'honey', about: 'A jar of meadow honey. Healing potions are brewed with it.', name: 'Honey', icon: 'icon_honey', buy: 6, sell: 3 },
   { id: 'salt', about: 'Pale salt that glitters a little in the dark. Mana potions are brewed with it.', name: 'Moon salt', icon: 'icon_salt', buy: 6, sell: 3 },
   { id: 'bread', about: 'A fresh loaf. Eating it restores a little health and mana.', name: 'Bread', icon: 'icon_bread', buy: 8, sell: 4,

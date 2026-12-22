@@ -3,8 +3,11 @@
 // and a music track. src/engine/audio.ts does the playing.
 //
 // The sounds and tracks are rows of assets/audio/sounds.json and music.json: a file under assets/, a volume,
-// and for a sound an optional playback rate. To give a new event a sound, add a case to soundsForEvents.
+// and for a sound an optional playback rate. To give a new event a sound, add a case to soundsForEvents
+// (a feature's event: to the feature's look.ts).
 // The functions that choose are pure, so tests/sound.ts checks them in Node.
+import { isFeatureEvent } from '../features/events';
+import { FEATURE_MUSIC, FEATURE_STRIKES, featureSounds } from '../features/looks';
 import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
 import { dousable, monsterRow } from '../game/data/monsters';
@@ -18,6 +21,7 @@ import { BENCH_USE } from '../game/alchemy';
 import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
+import { cellMiddle, landIn } from '../game/land';
 import { liveSteps } from '../game/hitFeel';
 import type { Reaction } from '../game/states';
 import type { World } from '../game/world';
@@ -44,8 +48,7 @@ const CAST_SOUND: Record<Tag, SoundName> = {
 /** What each monster's attack sounds like as it strikes, by its row in data/monsters.ts. */
 const STRIKE_SOUND: Record<string, SoundName> = {
   'bramble-imp': 'imp-lunge', 'capling': 'capling-spit', 'lantern-shade': 'shade-slam', 'shell-crab': 'crab-snap',
-  'rubble-mite': 'mite-lunge', 'drip-slime': 'slime-spit',
-  'dusk-moth': 'moth-dive', 'bark-ram': 'ram-charge', 'balm-toad': 'toad-croak',
+  'dusk-moth': 'moth-dive', 'bark-ram': 'ram-charge', 'balm-toad': 'toad-croak', ...FEATURE_STRIKES,
 };
 /** What each of a boss's moves sounds like as it strikes, by the move's name in its row. */
 const MOVE_SOUND: Record<string, SoundName> = { slam: 'briar-slam', call: 'briar-call', stomp: 'golem-stomp', hurl: 'golem-hurl' };
@@ -74,6 +77,7 @@ export function spellSounds(spell: string): SoundName[] {
 export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
   const out = new Set<SoundName>();
   for (const e of events) {
+    if (isFeatureEvent(e)) { for (const s of featureSounds(e)) out.add(s); continue; } // each feature chooses its own (src/features/)
     switch (e.type) {
       case 'rune-pressed': case 'shape-pressed': out.add('rune-select'); break;
       case 'combo-cleared': out.add('ui-move'); break;
@@ -100,6 +104,13 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       // a prop's fire burning out by itself (brambles that burn away are heard as that instead)
       case 'prop-state-changed': if (e.why === 'wore-off' && e.from === 'burning' && !e.gone) out.add('burn-out'); break;
       case 'plot-fed': out.add('crop-grow'); break;
+      // the living ground (land.ts); the fire itself, as it burns on, is an ambience (`ambienceFor`)
+      case 'land-lit': if (!e.quiet) out.add('grass-catch'); break;
+      case 'land-doused': if (!e.quiet) out.add('grass-douse'); break;
+      case 'land-bloomed': if (!e.quiet) out.add('ash-bloom'); break;
+      case 'land-dug': if (!e.quiet) out.add('earth-dig'); break;
+      case 'land-filled': if (!e.quiet) out.add('earth-fill'); break;
+      case 'land-flowed': if (!e.quiet) out.add('water-run'); break;
       case 'hit-blocked': out.add('shell-block'); break;
       case 'monster-strike': { const snd = (e.move === undefined ? undefined : MOVE_SOUND[e.move]) ?? STRIKE_SOUND[e.row]; if (snd) out.add(snd); break; }
       case 'actor-died': if (e.kind === 'monster') out.add('monster-die'); break;
@@ -174,12 +185,6 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'level-up': out.add('level-up'); break;
       case 'skill-learned': case 'shape-learned': out.add('skill-learn'); break;
       case 'brambles-burned': out.add('brambles-burn'); break;
-      // the mine: an earth spell chipping rock and breaking it, the ground giving way over a hidden hole or opening
-      // once a floor is cleared, and coming down the ladder at the mouth or riding the lift (a hole is the iris's own)
-      case 'rock-chipped': out.add('rock-chip'); break;
-      case 'rock-broken': out.add('rock-break'); if (e.hole) out.add('hole-open'); break;
-      case 'floor-cleared': out.add('hole-open'); break;
-      case 'floor-entered': if (e.by === 'mouth') out.add('mine-ladder'); else if (e.by === 'lift') out.add('mine-lift'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');
@@ -249,7 +254,7 @@ export function ambientSounds(world: World): SoundName[] {
 /** Night in town runs from 8 PM to 6 AM. Placeholder hours until the day loop sets them. */
 const NIGHT_FROM = 20 * 60, NIGHT_UNTIL = 6 * 60;
 /** Areas with a track of their own. Anywhere else plays the town's. */
-const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', mine: 'mine' };
+const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', ...FEATURE_MUSIC };
 
 /** The track for where and when the mage is. */
 export function musicFor(world: World): MusicName {
@@ -264,10 +269,22 @@ export function musicFor(world: World): MusicName {
 export interface AmbienceRow { file: string; volume: number }
 export type AmbienceName = keyof typeof ambienceTable;
 export const AMBIENCE: Record<AmbienceName, AmbienceRow> = ambienceTable;
-/** Areas with a noise of their own: the fire crackling in the tower's room. */
+/** Areas with a noise of their own: the fire crackling in the tower's room. A noise that comes and goes is chosen in `ambienceFor`. */
 const AREA_AMBIENCE: Record<string, AmbienceName> = { tower: 'hearth' };
-/** The noise of where the mage is, or null where there is none. */
-export const ambienceFor = (world: World): AmbienceName | null => AREA_AMBIENCE[world.mage.area] ?? null;
+/** The noise of where the mage is, or null where there is none: the area's own, or tall grass burning within earshot. */
+export const ambienceFor = (world: World, fire = grassFire(world)): AmbienceName | null => AREA_AMBIENCE[world.mage.area] ?? (fire > 0 ? 'grass-fire' : null);
+
+/** The burning cells that make a grass fire as loud as it gets, were he standing in them. */
+const FIRE_FULL = 14;
+/** How loud the tall grass burning round the mage is, 0 (none within `HEAR`) to 1: more of it and nearer is louder. */
+export function grassFire(world: World): number {
+  const m = world.mage, fires = landIn(world, m.area)?.fire;
+  if (!fires) return 0;
+  const area = areaHere(world);
+  let near = 0;
+  for (const key in fires) { const at = cellMiddle(area, Number(key)); near += Math.max(0, 1 - Math.hypot(at.x - m.x, at.y - m.y) / HEAR); }
+  return near > 0 ? Math.min(1, 0.25 + 0.75 * near / FIRE_FULL) : 0;
+}
 
 /**
  * A babble voice, a row of assets/audio/voices.json: five short syllables (one per vowel, made by
@@ -404,7 +421,7 @@ export class SoundDirector {
     const row = MUSIC[musicFor(world)];
     playMusic(row.file, { volume: row.volume, loopStart: row.loopStart, loopEnd: row.loopEnd });
     setMusicDuck(menu ? MENU_DUCK : 1);
-    const noise = ambienceFor(world);
-    playAmbience(noise && AMBIENCE[noise].file, noise ? AMBIENCE[noise].volume : 0);
+    const fire = grassFire(world), noise = ambienceFor(world, fire);
+    playAmbience(noise && AMBIENCE[noise].file, noise ? AMBIENCE[noise].volume * (noise === 'grass-fire' ? fire : 1) : 0);
   }
 }

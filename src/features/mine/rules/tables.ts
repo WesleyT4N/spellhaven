@@ -1,7 +1,11 @@
-// The mine's tables: the rocks earth spells break, and the depth bands, each with its own monsters and rocks.
+// The mine's tables: the rocks earth spells break, the depth bands, each with its own monsters and rocks, and the
+// monsters and items the mine brings to the game.
 // Decided by Wes (2026-12-19): endless floors with a lift at every fifth, the way down by beating every monster
 // on a floor or by finding the hole under a rock, earth spells breaking rock (ore takes more hits), and a new group
 // of monsters every few floors. Every number here, the bands' floors and what each band holds are placeholders.
+
+import type { ItemRow } from '../../../game/data/items';
+import type { MonsterRow } from '../../../game/data/monsters';
 
 /** A lift stop every this many floors: the lift on the mountain goes down to the deepest one reached. */
 export const LIFT_EVERY = 5;
@@ -16,7 +20,7 @@ export interface RockRow {
   w: number; h: number;
   /** Chips it takes to break: each earth effect that lands on it chips it by its `chip` (effects.ts). */
   toughness: number;
-  /** What it gives when it breaks: an item id of data/items.ts, between min and max of it. */
+  /** What it gives when it breaks: an item id, between min and max of it. */
   item: string; min: number; max: number;
 }
 
@@ -37,7 +41,7 @@ export interface Band {
   id: string;
   /** The first floor of the band. It runs until the next band starts (the last one runs on for ever). */
   from: number;
-  /** Rows of data/monsters.ts that live here, picked at random for each monster. */
+  /** Rows of the monster table that live here, picked at random for each monster. */
   monsters: readonly string[];
   /** How many monsters a floor holds, at least and at most. */
   count: readonly [number, number];
@@ -67,3 +71,17 @@ export function bandOf(floor: number): Band {
   if (!band) throw new Error('no depth bands');
   return band;
 }
+
+/** The upper mine's two: a quick biter that comes in a pack, and a slime that spits water from range. Names and every number are placeholders. */
+export const MINE_MONSTERS: readonly MonsterRow[] = [
+  { id: 'rubble-mite', name: 'Rubble Mite', sprite: 'monsters/rubble-mite.png', hp: 18, speed: 95, behavior: 'chaser', damage: 6, tag: 'earth', weak: 'wind', resists: ['fire', 'earth'],
+    notice: 140, range: 30, radius: 20, windup: 22, strike: 10, recover: 40, poise: 1, shove: 1, drops: [{ item: 'stone', chance: 0.7 }, { item: 'crystal', chance: 0.08 }] },
+  { id: 'drip-slime', name: 'Drip Slime', sprite: 'monsters/drip-slime.png', hp: 26, speed: 45, behavior: 'spitter', damage: 7, tag: 'water', weak: 'fire', resists: ['water'],
+    notice: 160, range: 120, radius: 18, windup: 40, strike: 12, recover: 66, poise: 1, shove: 0.9, drops: [{ item: 'salt', chance: 0.5 }, { item: 'ore', chance: 0.15 }] },
+];
+
+/** What only the mine gives. Ore is the game's own: a Lantern Shade drops it too. */
+export const MINE_ITEMS: readonly ItemRow[] = [
+  { id: 'stone', about: 'A chunk of grey rock broken off a boulder in the mine with an earth spell.', name: 'Stone', icon: 'icon_stone', buy: null, sell: 2 },
+  { id: 'crystal', about: 'A pale blue crystal from deep in the mine. It hums faintly when held.', name: 'Cave crystal', icon: 'icon_crystal', buy: null, sell: 15 },
+];

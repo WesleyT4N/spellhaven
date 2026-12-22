@@ -44,11 +44,16 @@ const strings = new Map<string, number>(), pictures = new WeakMap<object, number
 let lastId = 0;
 const stringId = (s: string): number => { let n = strings.get(s); if (n === undefined) strings.set(s, n = ++lastId); return n; };
 
+/** Canvases that say when they are painted on, and how often each has been: a fingerprint can vouch for these too. */
+const repaints = new WeakMap<object, number>();
+/** Call this after painting on a canvas that is kept from frame to frame and drawn on a sheet, and once when it is made. */
+export const repainted = (pic: object): void => { repaints.set(pic, (repaints.get(pic) ?? 0) + 1); };
+
 /**
  * A fingerprint of the drawing calls made on a sheet in a frame: two running 32-bit hashes of each call, what it
  * draws from, where (through the transform), and the state that changes how it lands (alpha, blending, colour,
  * filter). Spoiled by anything it cannot vouch for: a path, text, a clip, or a picture that can change (a canvas
- * drawn on during play). Two equal unspoiled prints mean the same pixels.
+ * drawn on during play that does not say so with `repainted`). Two equal unspoiled prints mean the same pixels.
  */
 export class Print {
   private a = 0; private b = 0; private spoiled = false;
@@ -70,10 +75,11 @@ export class Print {
     if (this.spoiled) return;
     if (call === 'drawImage') {
       const pic = a[0];
-      if (typeof pic !== 'object' || pic === null || !unchanging(pic)) { this.spoiled = true; return; }
+      const paints = typeof pic === 'object' && pic !== null ? repaints.get(pic) : undefined;
+      if (typeof pic !== 'object' || pic === null || (paints === undefined && !unchanging(pic))) { this.spoiled = true; return; }
       let id = pictures.get(pic);
       if (id === undefined) pictures.set(pic, id = ++lastId);
-      this.mix(1); this.mix(id);
+      this.mix(1); this.mix(id); this.mix(paints ?? 0);
     } else if (call === 'fillRect') { this.mix(2); this.style(g.fillStyle); }
     else { this.spoiled = true; return; }
     for (let i = call === 'drawImage' ? 1 : 0; i < a.length; i++) { const v = a[i]; if (typeof v === 'number') this.num(v); else { this.spoiled = true; return; } }

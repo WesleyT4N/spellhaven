@@ -2,6 +2,8 @@
 // (the mage's own: a fizzled cast, mending, eating and drinking) and draws the effect sheets that are left (the notice
 // mark, warning rings, the lock-on mark, a shelled monster's stars), from the list the scene keeps (not saved). Every
 // other effect is toon particles: see particleFx.ts.
+import { isFeatureEvent } from '../features/events';
+import { featureEffects } from '../features/looks';
 import { assetImage } from '../engine/assets';
 import type { Ctx } from '../engine/gfx';
 import { itemRow } from '../game/data/items';
@@ -11,15 +13,13 @@ import { anchorOf, EFFECTS, fxFrame, type EffectName, type Fx } from '../game/fx
 import type { ParticleFx } from './particleFx';
 import { STAFF_H } from '../game/spells';
 import { mageScale } from './characterView';
-import { propStateOf, stateOf, type Reaction, type StateId } from '../game/states';
+import { anyHeld, propStateOf, stateOf, type Reaction, type StateId } from '../game/states';
 import { actorsHere, areaHere } from '../game/here';
 import type { World } from '../game/world';
 import type { BurstName, SteadyName } from './worldRecipes';
 
 /** How far above his feet the mage's mouth and the top of his hat are. */
 const MOUTH_H = 24, HEAD_H = 40;
-/** How far above a mine rock's foot a chip lands. */
-const ROCK_H = 8;
 
 /** The burst for each reaction between a spell and a lasting state. Longer (the same element again) shows only the spell's own hit. */
 const REACTION_BURST: Record<Reaction, BurstName | null> = {
@@ -35,11 +35,13 @@ const PROP_LOOK_UP = 0.7, PROP_LOOK_FORE = 8;
 const STATE_LOOK: Record<StateId, SteadyName> = { wet: 'state-wet', burning: 'state-burning', muddy: 'state-muddy', baked: 'state-baked' };
 
 /** Hold the look of every lasting state on whoever, or whatever prop, has one here, for as long as it lasts. */
-export function statesFx(parts: ParticleFx, world: World): void {
-  for (const a of actorsHere(world)) {
+export function statesFx(parts: Pick<ParticleFx, 'hold'>, world: World): void {
+  // (this runs every frame, and on nearly every one nothing holds a state: then nobody is listed and no prop's key is made)
+  if (anyHeld(world.states.actors)) for (const a of actorsHere(world)) {
     const id = stateOf(world, a.id);
     if (id) parts.hold(`state:${a.id}:${id}`, STATE_LOOK[id], a.x, a.y);
   }
+  if (!anyHeld(world.states.props)) return;
   // a prop's look is held part way up it, so it shows over the prop (a blaze of its own for a fire)
   const area = world.mage.area;
   for (const p of areaHere(world).props) {
@@ -57,13 +59,8 @@ export function fxFromEvents(parts: ParticleFx, events: readonly GameEvent[]): v
       if (e.reason !== 'empty') parts.burst('fizzle-puff', e.x, e.y, STAFF_H);
     } else if (e.type === 'brambles-burned') {
       parts.burst('brambles-burn', e.x, e.y);
-    } else if (e.type === 'rock-chipped') {
-      parts.burst('rock-chip', e.x, e.y, ROCK_H);
-    } else if (e.type === 'rock-broken') {
-      parts.burst('rock-break', e.x, e.y);
-      if (e.hole) parts.burst('hole-open', e.x, e.y);
-    } else if (e.type === 'floor-cleared') {
-      parts.burst('hole-open', e.x, e.y);
+    } else if (isFeatureEvent(e)) {
+      featureEffects(e, parts);
     } else if (e.type === 'reaction') {
       const name = REACTION_BURST[e.reaction];
       if (name) parts.burst(name, e.x, e.y);

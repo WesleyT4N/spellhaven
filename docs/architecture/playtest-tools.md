@@ -1,0 +1,125 @@
+# Playtest menus, snapshots, moments and replays
+
+Dev build only. Tools so that trying a change does not start with a new game: snapshots, prepared moments a preview page opens in; moments, the playtester's own game kept under a name; replays, the last minutes of a game played again; and two menus. Jump to, on the title screen and in the Cheats menu, starts play from a kept moment, a snapshot or a point of the first week, and Cheats in the pause menu changes the game being played. The menus live in `src/dev/devMenus.ts` (`JumpOverlay`, `CheatsOverlay`, and `Grid`, a menu of buttons in two columns). They work by key and by tap, so they work on a phone too.
+
+```mermaid
+flowchart LR
+  subgraph making ["Making the points and snapshots (dev/jumps.ts, dev/snapshots.ts, pure)"]
+    newgame["newGame(1)"] --> week["playWeek with the Bot<br/>the real rules, step by step"]
+    week -- "watch: each step's events" --> keep["keep saveText(world) at each point:<br/>arrived, day-2 to day-8,<br/>day-N-evening"]
+    keep -- "a recipe's from" --> recipe["RECIPES: play(world, script)<br/>makeSnapshots(jumps)"]
+  end
+  build["vite build, dev build<br/>vite.config.ts packed()"] -- "makeJumps(), makeSnapshots()" --> making
+  making -- "packed in as __JUMPS__, __SNAPSHOTS__" --> jumpmenu
+  env["PREVIEW_SNAPSHOT=id<br/>a PR's preview build"] -- "checked against the recipes,<br/>packed in as __OPEN_IN__" --> opening
+  server["npm run dev<br/>nothing packed"] -. "the page makes them<br/>when first needed" .-> making
+  link["the page's link<br/>#snapshot-id"] --> opening["openingWorld(location.hash)<br/>main.ts boot, dev build"]
+  opening -- "a snapshot named" --> look["new PlayScene(world, keep: false)<br/>never saves"]
+  opening -- "none, or not a snapshot" --> titlebtn
+  boot["main.ts boot, DEV_TOOLS<br/>installDevMenus()"] --> seam["scenes/devSeam.ts<br/>jump, cheats, beforeStep"]
+  seam --> titlebtn["TitleScene: Jump to"] --> jumpmenu["JumpOverlay<br/>kept moments, snapshots, the week"]
+  jumpmenu -- "from the title" --> play["new PlayScene(world)<br/>saves into the one slot"]
+  seam --> pausebtn["PauseOverlay: Cheats"] --> cheats["CheatsOverlay<br/>the CHEATS table"]
+  cheats -- "Jump to..." --> jumpmenu
+  jumpmenu -- "from Cheats" --> look
+  cheats -- "Keep this moment" --> stored["local storage<br/>spellhaven.moments"]
+  stored --> jumpmenu
+  cheats -- "Copy this moment" --> box["momentBox<br/>a code"]
+  box -- "Paste a code, Load" --> stored
+  box -- "Paste a code, Load" --> look
+  cheats -- "edits the World directly" --> world["the play scene's World"]
+  cheats -- "Speed" --> speed["dev.speed<br/>main.ts steps 1, 2, 4 or 8 times"]
+  cheats -- "Frame timer" --> timing["dev.timing<br/>main.ts shows fps and frame time,<br/>and what went on in the longest wait"]
+  cheats -- "Rain" --> rain["hd.rain<br/>rain on the HD stage, looks only"]
+  cheats -- "Auto dash" --> dash["devSeam.autoDash<br/>controls.ts asks for a dodge every step"]
+  cheats -- "Stage size" --> rows["dev.stageRows<br/>main.ts sizes the #hd canvas again"]
+  cheats -- "Sleep until morning" --> sleep["PlayScene.sleepSoon()<br/>the night's rules run"]
+```
+
+**The seam.** `src/scenes/devSeam.ts` is an object with two optional builders, `jump` and `cheats`, the Cheats menu's `autoDash` switch, `beforeStep`, which the play scene tells each step's intent for the recorder, and `debugText`, the dev overlay's words. `installDevMenus()` fills it in at boot, behind the `DEV_TOOLS` flag in `main.ts`. The title screen shows Jump to, and the pause menu Cheats, only when it is filled, so the player build has neither button and packs none of the dev code.
+
+**Jump to.** `makeJumps()` in `src/dev/jumps.ts` has the week bot (`src/dev/bot.ts`, `playWeek` in `src/dev/week.ts`, see [Verification tools](verification-tools.md)) play the first week from New game through the real rules, and keeps the World as save text at each point it passes, through `playWeek`'s `watch` option:
+
+| Point | When |
+| --- | --- |
+| `arrived` | Day 1, once the arrival is done (the story's beat is `tower`) |
+| `day-2` to `day-8` | Each `day-started`: the morning, at home |
+| `day-N-evening` | 6 PM of a defense day (day 7 in the first week), with the day's preparing done and the night still to come |
+
+A point whose day has a defense night (`isDefenseDay`) carries `night: true`. The menu draws its button with red words, "(raid)" after its name and a moon at each end, so the days that matter most for a playtest stand out.
+None of the points is a stored file, so they cannot go stale: each is a state the current rules produce. `vite build` runs `makeJumps()` for the dev build and packs the result in as the define `__JUMPS__` (see [Build and publish](build.md)). The dev server leaves it undefined, and the page plays the week itself the first time the menu opens, which takes about 2 seconds while the menu says so. `jumpWorld(jump)` turns a point back into a World with `loadSave`, a fresh one each call.
+
+The menu lists the page's kept moments first, newest first, then the snapshots, then the week's points. It shows 19 buttons a page; past that its last button is "More", which turns the page and says which page it is on. When the menu holds more rows than fit at 30 pixels each, the `Grid`'s rows shrink to fit the screen. Opened from the title screen, a jumped game is played like any other and saves into the one save slot; when a save exists, the menu's foot says the jump takes its place. Opened from the Cheats menu ("Jump to..."), the game jumped into takes the place of the one on screen as a `PlayScene` made with `keep: false`, so it never saves. A kept moment this build can no longer read does nothing when chosen.
+
+**Snapshots.** A snapshot is a prepared moment a preview page can open in, so that looking at a change does not start with a new game. It is not a stored file but a recipe in `RECIPES` (`src/dev/snapshots.ts`): an `id` (lower case words joined by dashes, used in a link and a build), a `label` for the menu, `from`, the jump point it starts from, and `script`, lines of the dev script (`src/dev/script.ts`, see [Verification tools](verification-tools.md)) run on that point's World. `makeSnapshot(recipe, jumps)` plays one recipe and keeps the World as save text, and throws, naming the recipe, if its point is missing or a script line fails; `makeSnapshots(jumps)` plays them all in order. Every build plays the recipes through the rules being built, so a snapshot is always a state those rules accept. `snapshotWorld(snapshot)` turns one back into a World with `loadSave`, a fresh one each call.
+
+| Snapshot | Starts from | What its script does |
+| --- | --- | --- |
+| `town-morning` | `day-2` | `area town`: the square on a free morning |
+| `forest` | `day-3` | `area forest` |
+| `beach` | `day-3` | `area beach`, at the morning's low tide |
+| `mine` | `day-5` | `area mine`: a fresh floor 1 |
+| `mine-deep` | `day-5` | `floor 6`: a fresh floor 6, at its ladder |
+| `meadow` | `day-2` | `area town; teach; regrow; job tobin-plots; clock 10:00; tp 15 16.8; face w; mana 100`: beside the tall grass at Tobin's farm, with every shape, both rune slots and his plots to water |
+| `wildfire` | `day-3` | `area forest; teach; regrow; clock 13:00; tp 27.6 11.8; face e; mana 100`: before the forest's far clearing, its monsters standing in tall grass |
+| `raid-meadow` | `day-7-evening` | `area town; teach; regrow; clock 20:56; tp 38.4 14.6; face e; mana 100`: by the grass the raid comes in through, just before the bell |
+| `raid-eve` | `day-7-evening` | `area town`: 6 PM before the night |
+| `raid-night` | `day-7-evening` | `area town; clock 20:58`: the bell rings within half a minute |
+| `raid-domes` | `day-7-evening` | `area town; give barrier 2; tp 33 16; clock 20:50`: the mage beside a sleeping barrier ten minutes before the bell, with two more barriers in the bag |
+| `tower-rich` | `day-8` | `gold 500; give wood 20; give stone 20`: at home with gold and materials to spend |
+| `looks` | `day-2` | `area town; tp 25 19; clock 17:10`: south of the square in the late sun, with lawn, paving, a house and the pond in view, for a change to the stage's light or ground |
+
+A page opens in a snapshot in one of two ways. Its link names one, `#snapshot-<id>` (as `index.html#snapshot-mine-deep`; a claude.ai page is handed only a plain name of letters, digits and dashes after the `#`, so that is the form, and `#snapshot-<id>` reads the same elsewhere), which `snapshotInLink(hash)` reads. Or its build names one: `PREVIEW_SNAPSHOT=<id> npm run build` packs the id in as `__OPEN_IN__`, and a name that is not a recipe fails the build, listing the ones there are. The link wins over the build. At boot, `openingWorld(location.hash)` in `devMenus.ts` gives that snapshot's World, and `main.ts` starts a `PlayScene` with it and `keep: false` in place of the title screen, so a preview page never saves over a game. A link that opens the asset lab (`#lab`) keeps the lab on screen: the snapshot is opened only while the title screen is still the scene. A link that names no snapshot this build has gets the title screen. The player build packs no snapshots and opens on the title screen whatever its link says.
+
+A PR adds a recipe when its change shows best somewhere none of them reaches: a row in `RECIPES`, starting from the nearest jump point, with script lines that put the mage where the change shows. It builds its preview page with `PREVIEW_SNAPSHOT=<id> npm run build` and says in the PR description which snapshot the page opens in. `tests/snapshots.ts` plays every recipe.
+
+**Moments.** A moment is the game being played, frozen by the playtester under a name, so it can be tried again and again, moved to another page, or handed to whoever is fixing a bug. Unlike a snapshot it is stored: save text read back through `loadSave`, which brings an older one up to the current rules or refuses it. `src/dev/moments.ts` is the pure part. `momentOf(world)` names a moment by its day, hour and area (`Day 3 2:10 PM forest`). A page keeps its moments in local storage under `spellhaven.moments`, newest first and at most `MOMENTS_KEPT` (6): `withMoment` adds one at the head and drops the oldest, and `momentsFrom` reads the stored text, giving an empty list for anything that is not one. A moment travels as a code, one line of text: `momentCode` writes the mark `SPELLHAVEN-MOMENT-1:` and then the moment's name and save as gzipped JSON in base64, and `momentFromCode` reads it back, ignoring spaces and line breaks a chat or a mail adds, and gives null for text that is not a code, a damaged code, or a save `loadSave` cannot read.
+
+The code is copied from and pasted into `momentBox` (`src/dev/momentBox.ts`), a plain page text box over the game with Copy or Load and Close buttons, not a drawn menu: a phone's own copy and paste work in it wherever the page is shown, which the clipboard does not always do for a page inside another app. Copy uses the clipboard where the page may, and otherwise leaves the text selected for the phone's own Copy. The game hears no key or tap while the box is open.
+
+**Replays.** The rules use no clock and no dice but the World's own, so the same start and the same intents always give the same game. `src/dev/recording.ts`, which is pure, rests on that: a `Recording` is a World as save text and the intents asked of it, held ones written once with a count, and `replay` plays it to the very same World, event for event. The bot's whole first week, over 100,000 steps, packs to about 14 KB.
+
+```mermaid
+flowchart LR
+  play["PlayScene.stepRules"] -- "devSeam.beforeStep<br/>the World and its next intent" --> flight["replays.ts: a Flight a scene<br/>ten legs of 20 seconds,<br/>the oldest dropped"]
+  hand["a cheat or a dev script<br/>changed the World"] -- "changedByHand: starts afresh" --> flight
+  flight -- "Watch the last minutes" --> film["Film<br/>the World after any step"]
+  flight -- "Copy the last minutes" --> code["a code: the build's commit, the recording,<br/>and the mark of the World it ended in"]
+  code -- "Paste a code" --> film
+  code --> term["npm run replay, npm run drive"]
+  film --> scene["ReplayScene<br/>a PlayScene stepped by the film"]
+  scene -- "Play from here" --> game["new PlayScene(world)"]
+  scene -- "Close" --> back["the game it was opened from"]
+```
+
+- **What is kept.** `replays.ts` gives each play scene a `Flight`, which writes legs of `LEG_STEPS` (20 seconds) and keeps `LEGS` (10) of them: always the last three minutes, once that much is played. Each leg starts with the World as save text. A cheat or a dev script that changes the World is no step of the game, so the flight starts afresh after one; steps under a menu or a line of talk are none either, because the game stands still there.
+- **Watching.** `ReplayScene` steps a play scene of its own with the film's intents, so the world, its effects and its sounds are as they were. Menus, talk and cutscenes do not open in it. The bar at the bottom holds and goes on, jumps five seconds either way, and its track can be dragged. `Film` keeps the World every 10 seconds of the film, so a jump plays at most that much again. "Play from here" goes on with the game from what is showing. From a game's own last minutes that is the same game gone back in time, and it saves if that one did; from a pasted code it never saves. "Close" goes back to the game the replay was opened from, untouched.
+- **As a code.** The mark `SPELLHAVEN-REPLAY-1:`, then the recording, the commit of the build that made it (`build.ts`) and a short mark of the World it ended in (`markOf`), packed as a moment's code is (`codes.ts`). A code replays exactly only on rules that play as that build's did: another build may well open it, but the game can come out differently, and `npm run replay` says at the end whether it did. A code made from a game something else had changed says "will not replay exactly" over its box.
+
+**Cheats.** `CHEATS` is a table of buttons, in the menu's order, each a label and what it does:
+
+| Cheat | What it does |
+| --- | --- |
+| Jump to... | Opens the Jump to menu over the game; what is chosen there takes this game's place as a game that never saves |
+| Keep this moment (N kept) | Keeps this game as a moment on the page (`momentOf`), where the Jump to menu lists it |
+| Copy this moment | Shows this game's moment code in the moment box, to paste into another page's dev build or send to whoever is fixing a bug |
+| Watch the last minutes | Opens the recording of this game's last minutes in the replay scene, 15 seconds before its end |
+| Copy the last minutes | Shows that recording's code in the moment box, with how many seconds it holds |
+| Paste a code | Opens an empty moment box. Load keeps a pasted moment and starts it as a game that never saves, opens a pasted recording in the replay scene, or says the text is not a code this build can read |
+| Forget kept moments | Clears the page's kept moments |
+| Gold +100 | Adds 100 gold |
+| 5 of every item | Five of every item but the staff into the bag |
+| Unlock runes, bench, defenses | Every rune's unlock, brewing and the defenses |
+| Full health and mana | Fills both bars |
+| Monsters: calm / awake | Switches `world.monsters.calm` |
+| Speed: 1x / 2x / 4x / 8x | Steps `dev.speed` round those four (see [Loop and screen](loop.md)) |
+| Frame timer: off / on | Switches `dev.timing` (`src/dev/hook.ts`): `main.ts` then times each frame it draws and shows, top centre, the frames a second, the average and worst script time of a frame, the longest gap between two drawn frames with the script time of the frame that ended it, and the most steps one frame took, all over the last second (see [Verification tools](verification-tools.md)). A second line, `in gap: stall N  touches N late N  resize N  calls N  hands N  after N`, says what went on during that longest wait: `stall` is the longest a 4 ms timer came late (the page itself was held up), `touches` the pointer downs, ups and cancels and `late` the most a pointer event came late (now less its `timeStamp`), `resize` the window's resizes, and `calls` the frames the screen asked for in that wait, `hands` the milliseconds the game's own pointer and touch handlers took, and `after` the longest the browser kept the page once a frame's drawing was handed over (how late a message posted at the end of the frame arrived). The line ends with `stage N draws N tris N tex N KB sent`: the draw calls and triangles of the stage's last frame and the textures it holds, Three.js's own count, and the KB of pictures sent to the graphics card a frame over the last second (`Diorama.info`). A long wait with no stall is the screen not asking for frames; with one, the page was busy |
+| Rain: off / on | Switches `hd.rain` (`src/scenes/hdView.ts`) between 0 and 1: rain on the stage, looks only (see [Ground, grass, water and air](hd-stage.md#ground-grass-water-and-air)) |
+| Auto dash: off / on | Switches `devSeam.autoDash` (`src/scenes/devSeam.ts`): `readControls` in `controls.ts` then asks for a dodge on every step, with no key or tap, so the mage dodges whenever he can. For telling a slow dash from slow taps on a phone |
+| Stage size: full / 2x / 1x | Steps `dev.stageRows` (`src/dev/hook.ts`) round 1600, 768 and 384: the most rows of pixels the HD stage's canvas is drawn at (384 is one for each game pixel). `main.ts` sizes the canvas again when it changes (see [Speed](hd-stage.md#speed)). For trying a lighter stage on a phone |
+| Clock +1 hour | Moves the clock an hour on, no further than a minute before the day ends |
+| Skip to 6 PM | Moves the clock to the evening, if it is earlier |
+| Sleep until morning | Stands the mage at his bed in the tower and has the play scene press sleep (`PlayScene.sleepSoon()`), so the night's rules run as they would for a player |
+| Go to: each area | One button per area: the mage goes to where the area starts him, and the shots in flight are dropped |
+
+A cheat edits the World directly, as the dev script's edits do; it is a tool, not a rule. The ones that move the mage (sleep, Go to) shut every menu, so the game goes on at once; the rest leave the menu open and their labels show the new state. `tests/jumps.ts` runs every cheat and checks that the World still steps and saves; `tests/snapshots.ts` checks the snapshots and the pure part of moments.

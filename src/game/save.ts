@@ -91,12 +91,15 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   17: () => {},
   // 18 to 19: props hold states too (hay and brambles, states.ts). The empty table is filled in as a new world's.
   18: () => {},
-  // 19 to 20: the mine (mine.ts) and the mountain above it. A game saved before them has been to neither; the mine's
+  // 19 to 20: the mine (src/features/mine/) and the mountain above it. A game saved before them has been to neither; the mine's
   // state and the two areas' slots are filled in as a new world's.
   19: () => {},
-  // 20 to 21: the town's memory (memory.ts). A game saved before it has nothing to remember yet; one that was started
+  // 20 to 21: the living ground (land.ts). A game saved before it has nothing burned or dug; the empty tables are filled
+  // in as a new world's.
+  20: () => {},
+  // 21 to 22: the town's memory (memory.ts). A game saved before it has nothing to remember yet; one that was started
   // as a new game (the story runs in it) has villagers who gossip from now on.
-  20: world => { world.memory = { gossips: isObject(world.story) && world.story.guided === true }; },
+  21: world => { world.memory = { gossips: isObject(world.story) && world.story.guided === true }; },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
