@@ -1,115 +1,145 @@
-// A look away from the mage: black bars close in, the view slides to another spot of the area, a few lines show
-// under it one at a time, and the view slides back. The world waits meanwhile, as under any overlay. The play scene
-// opens one for the signs of a defense night (the scout at the east gate, and the gate again at dusk).
+// Cutscenes: the HUD goes, the camera leaves the view of play for a shot of its own (shots.ts), and a few lines show in
+// the talk box's frame one at a time, each with its own shot, before the camera comes back to the mage. The world waits
+// meanwhile, as under any overlay, but the wind, the water and what burns go on. The play scene opens one for every
+// page of the story (a new game, his first step into the tower, the morning of a defense day) and for the signs of a
+// defense night at the east gate (the scouts, and the raid gathering at dusk).
 //
 // Whoever is seen there is not in the World: they are stand-ins this overlay hands the play scene to draw with
 // the rest (PlayScene.cut), gone again when it closes. Nothing here changes the game.
 //
-// `MemoryOverlay` is the same look at someone who is only a memory (`MemoryScene`: the last mage at one of her old
-// spells, features/trail/): she comes into sight there as the view arrives, says her lines in her own babble voice as
-// they type out, and fades as the view goes back.
+// `MemoryOverlay` is the same with someone who is only a memory (`MemoryScene`: the last mage at one of her old
+// spells, features/trail/): she comes into sight as the camera arrives, says her lines in her own babble voice as
+// they type out with her face beside them, and fades as the view goes back.
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { Actor } from '../../game/actors';
 import type { UiInput } from '../controls';
 import { nextHint } from '../menu';
+import { Rig, type Shot } from '../shots';
 import { Babbler, voiceFor } from '../sound';
-import { label, uiFont, lineH } from '../ui';
-import { wrapText } from './talk';
+import { fitWrap, label, panel, uiFont, type Rect } from '../ui';
+import { drawPortrait, TALK_X, talkBox } from './talk';
 import type { Overlay } from './overlay';
 
 /** Someone who is only a memory, as the play scene draws them: where they stand, how long they have been there in steps, how far they have come into sight, 0 to 1, whether they are talking, and for how many steps they have been or not been. */
 export interface Ghost { x: number; y: number; t: number; shown: number; talking: boolean; been: number; draw: (c: Ctx, g: Ghost) => void }
-/** A scene with one: where they stand, what they say, whose voice it is (a row of assets/audio/voices.json) and how they are drawn. */
-export interface MemoryScene { x: number; y: number; lines: readonly string[]; speaker: string; draw: Ghost['draw'] }
+/** A scene with one: where they stand, what they say, whose voice it is (a row of assets/audio/voices.json), how they are drawn, and their face for the talk box's portrait (48 by 48, its top left at x, y). */
+export interface MemoryScene { x: number; y: number; lines: readonly string[]; speaker: string; draw: Ghost['draw']; face: (c: Ctx, x: number, y: number) => void }
 
-/** What the play scene draws for a cutscene: where the view is centred, in map pixels, and who stands there. */
-export interface Cut { x: number; y: number; extras: Actor[]; ghost?: Ghost }
+/** What the play scene draws for a cutscene: the camera's shot, how far the view has left the one of play for it (0 to 1), and who stands there. */
+export interface Cut { shot: Shot; away: number; extras: Actor[]; ghost?: Ghost }
 /** The scene's side of it: the slot the cutscene fills while it runs. */
 export interface CutHost { cut: Cut | null }
 
 /** Someone seen in a cutscene. With `flees`, they run off that way (pixels a step) once the last line is read. */
 export interface CutActor { actor: Actor; flees?: { x: number; y: number } }
 
-/** Steps: the bars closing, the slide out, the least a line stays, a line by itself, running off, the slide back. */
-const BARS = 20, OUT = 80, LINE_MIN = 20, LINE_AUTO = 240, FLEE = 50, BACK = 50;
-const BAR_H = 34, TEXT_SIZE = 18, LINE_H = 20;
+/** A cutscene: its lines, the shot each is read over (the last one's for any more), and who stands there. */
+export interface CutScene {
+  lines: readonly string[];
+  shots: readonly Shot[];
+  cast?: CutActor[];
+  /** How it opens: `away` waits for the camera to reach the first shot, somewhere else; `here` brings the first line in at once; `dark` comes up from black on the first shot. */
+  opens: 'away' | 'here' | 'dark';
+  /** The last line stays until it is read: a page of the story. Otherwise every line moves on by itself in the end. */
+  waits?: boolean;
+}
+
+/** Steps: the way out to a shot, before the first line when the camera has nowhere to go, coming up from black, the least a line stays, a line by itself, running off, the way back. */
+const OUT = 80, SOON = 16, DARK = 70, LINE_MIN = 14, LINE_AUTO = 260, FLEE = 56, BACK = 56;
+/** Steps the frame takes to rise into place and to leave, how far it rises, and how long a line takes to come in. */
+const FRAME_IN = 12, FRAME_UP = 14, LINE_IN = 14;
+const TEXT_SIZE = 18, LINE_H = 20, SPEECH_SIZE = 16, SPEECH_H = 17, MOST = 3;
 const ease = (k: number): number => k * k * (3 - 2 * k);
+const part = (t: number, of: number): number => Math.max(0, Math.min(1, t / of));
 
 export class CutsceneOverlay implements Overlay {
-  protected phase: 'bars' | 'out' | 'lines' | 'flee' | 'back' | 'open' = 'bars';
+  protected phase: 'out' | 'lines' | 'flee' | 'back' = 'out';
+  /** Steps into the phase, or since the line showing came up. */
   protected t = 0;
   protected page = 0;
+  private rig: Rig;
+  /** Steps since it opened, how far the camera is on its way out (0 to 1, not yet eased), and where it was on that way as it turned back. */
+  private age = 0; private gone = 0; private turned = 0;
+  /** How far the frame is in. */
+  private frame = 0;
 
-  /** `from` is where the view starts and ends (the mage), `to` where it looks. */
-  constructor(protected host: CutHost, private from: { x: number; y: number }, private to: { x: number; y: number }, protected lines: string[], private cast: CutActor[]) {
-    host.cut = { x: from.x, y: from.y, extras: cast.map(c => c.actor) };
-  }
+  constructor(protected host: CutHost, protected scene: CutScene) { this.rig = new Rig(this.shot()); }
 
-  private next(phase: CutsceneOverlay['phase']): void { this.phase = phase; this.t = 0; }
+  private shot(): Shot { const s = this.scene.shots; return s[Math.min(this.page, s.length - 1)] ?? { x: 0, y: 0, zoom: 1, pitch: 36, turn: 0 }; }
+  private next(phase: CutsceneOverlay['phase']): void { this.phase = phase; this.t = 0; if (phase === 'back') this.turned = this.gone; }
+  protected line(): string { return this.scene.lines[this.page] ?? ''; }
+  private wait(): number { return this.scene.opens === 'away' ? OUT : this.scene.opens === 'dark' ? DARK : SOON; }
 
   update(ui: UiInput): 'close' | void {
-    const cut = this.host.cut;
-    if (!cut) return 'close';
-    this.t++;
-    for (const c of this.cast) c.actor.t++;
+    // on its first step and not before: it may have lain under another page (the day's summary), with the view as it was
+    const cast = this.scene.cast ?? [], cut = this.host.cut ??= { shot: this.rig.now, away: 0, extras: cast.map(c => c.actor) };
+    this.t++; this.age++;
+    for (const c of cast) c.actor.t++;
     const press = ui.confirm || ui.tap !== null;
-    const at = (k: number): void => { cut.x = this.from.x + (this.to.x - this.from.x) * ease(k); cut.y = this.from.y + (this.to.y - this.from.y) * ease(k); };
-    // the cancel key cuts it short: straight to the slide back
-    if (ui.cancel && (this.phase === 'out' || this.phase === 'lines')) { at(1); this.next('back'); return; }
+    if (this.phase !== 'back') this.gone = this.scene.opens === 'dark' ? 1 : part(this.age, OUT);
+    // the cancel key cuts it short: straight to the way back
+    if (ui.cancel && (this.phase === 'out' || this.phase === 'lines')) this.next('back');
     switch (this.phase) {
-      case 'bars': if (this.t >= BARS) this.next('out'); break;
-      case 'out': at(Math.min(1, this.t / OUT)); if (this.t >= OUT) this.next('lines'); break;
+      case 'out': if (this.t >= this.wait()) this.next('lines'); break;
       case 'lines':
         if (this.lineOver(press)) {
-          if (++this.page < this.lines.length) this.t = 0;
-          else this.next(this.cast.some(c => c.flees) ? 'flee' : 'back');
+          if (this.page + 1 < this.scene.lines.length) { this.page++; this.t = 0; this.rig.aim(this.shot()); }
+          else this.next(cast.some(c => c.flees) ? 'flee' : 'back');
         }
         break;
       case 'flee':
-        for (const c of this.cast) if (c.flees) { c.actor.state = 'approach'; c.actor.x += c.flees.x; c.actor.y += c.flees.y; }
+        for (const c of cast) if (c.flees) { c.actor.state = 'approach'; c.actor.x += c.flees.x; c.actor.y += c.flees.y; }
         if (this.t >= FLEE) this.next('back');
         break;
-      case 'back': at(1 - Math.min(1, this.t / BACK)); if (this.t >= BACK) this.next('open'); break;
-      case 'open': if (this.t >= BARS) { this.host.cut = null; return 'close'; }
+      case 'back':
+        this.gone = this.turned * (1 - part(this.t, BACK));
+        if (this.t >= BACK) { this.host.cut = null; return 'close'; }
     }
+    this.frame = Math.max(0, Math.min(1, this.frame + (this.phase === 'lines' ? 1 : -1) / FRAME_IN));
+    this.rig.step();
+    cut.away = ease(this.gone);
   }
 
   /** Is the line showing done with: read and pressed past, or up long enough by itself? */
-  protected lineOver(press: boolean): boolean { return (press && this.t >= LINE_MIN) || this.t >= LINE_AUTO; }
-  /** How many letters of the line show. */
-  protected letters(): number { return Infinity; }
+  protected lineOver(press: boolean): boolean {
+    return (press && this.t >= LINE_MIN) || (this.t >= LINE_AUTO && !(this.scene.waits && this.page === this.scene.lines.length - 1));
+  }
 
-  /** How far the bars are in, 0 to 1. */
-  private bars(): number { return this.phase === 'bars' ? this.t / BARS : this.phase === 'open' ? 1 - this.t / BARS : 1; }
+  /** The talk box's own place, a little lower while it comes and goes. */
+  protected box(): Rect { const b = talkBox(); return { ...b, y: b.y + Math.round((1 - ease(this.frame)) * FRAME_UP) }; }
 
   draw(c: Ctx): void {
-    const h = Math.round(BAR_H * ease(Math.max(0, Math.min(1, this.bars()))));
-    c.fillStyle = 'rgb(12, 10, 24)';
-    c.fillRect(0, 0, view.w, h);
-    c.fillRect(0, H - h - (this.phase === 'lines' ? 22 : 0), view.w, h + 22);
-  }
-
-  drawText(c: Ctx): void {
-    if (this.phase !== 'lines') return;
-    const text = this.lines[this.page];
-    if (!text) return;
-    c.font = uiFont(TEXT_SIZE);
-    const rows = wrapText(s => c.measureText(s).width, text, Math.min(view.w - 60, 440));
-    c.globalAlpha = Math.min(1, this.t / 20);
-    // a line that is typing out is laid out whole, so no word jumps to the next row as it is written
-    let left = this.letters();
-    let y = H - BAR_H - 22 + Math.round((BAR_H + 22 - rows.length * lineH(LINE_H)) / 2) + 14;
-    for (const row of rows) {
-      if (left >= row.length) label(c, row, view.w / 2, y, { size: TEXT_SIZE, align: 'center', color: 'cream' });
-      else if (left > 0) label(c, row.slice(0, left), Math.round((view.w - c.measureText(row).width) / 2), y, { size: TEXT_SIZE, color: 'cream' });
-      left -= row.length + 1;
-      y += lineH(LINE_H);
+    if (this.scene.opens === 'dark' && this.age < DARK) {
+      c.fillStyle = `rgba(12, 10, 24, ${1 - ease(part(this.age, DARK))})`;
+      c.fillRect(0, 0, view.w, H);
     }
-    c.globalAlpha = 0.6;
-    label(c, nextHint(), view.w - 12, H - 8, { align: 'right', color: 'cream' });
+    if (this.frame <= 0) return;
+    c.globalAlpha = this.frame;
+    this.drawFrame(c, this.box());
     c.globalAlpha = 1;
   }
+  protected drawFrame(c: Ctx, b: Rect): void { panel(c, 'panel_parchment', b); }
+
+  drawText(c: Ctx): void {
+    if (this.frame <= 0) return;
+    const b = this.box();
+    c.globalAlpha = this.frame;
+    this.drawLine(c, b);
+    if (this.phase === 'lines') label(c, nextHint(), b.x + b.w - 16, b.y + b.h - 12, { align: 'right', color: 'text_muted' });
+    c.globalAlpha = 1;
+  }
+
+  /** The story telling itself: the whole line at once, in the middle of the frame. */
+  protected drawLine(c: Ctx, b: Rect): void {
+    if (this.phase === 'lines') c.globalAlpha = Math.min(this.frame, part(this.t, LINE_IN));
+    const { lines, size, gap } = fitWrap(c, this.line(), b.w - 72, TEXT_SIZE, MOST, LINE_H), top = rowsFrom(b, lines.length, gap);
+    lines.forEach((row, i) => label(c, row, b.x + b.w / 2, top + i * gap, { size, align: 'center' }));
+    c.globalAlpha = this.frame;
+  }
 }
+
+/** Where the first of `n` rows of text is written so that they sit in the middle of the frame. */
+const rowsFrom = (b: Rect, n: number, gap: number): number => Math.round(b.y + (b.h - (n - 1) * gap) / 2) + 5;
 
 /** How fast she talks, in letters a step, and how long a finished line stays by itself, in steps. */
 const MEMORY_SPEED = 0.7, MEMORY_REST = 200;
@@ -118,16 +148,13 @@ export class MemoryOverlay extends CutsceneOverlay {
   private said = 0;
   private voice: Babbler;
 
-  constructor(host: CutHost, from: { x: number; y: number }, private scene: MemoryScene) {
-    super(host, from, { x: scene.x, y: scene.y - 8 }, [...scene.lines], []);
-    this.voice = new Babbler(voiceFor(scene.speaker));
+  constructor(host: CutHost, private who: MemoryScene, shots: readonly Shot[]) {
+    super(host, { lines: who.lines, shots, opens: 'away' });
+    this.voice = new Babbler(voiceFor(who.speaker));
   }
 
   /** She has come into sight and is saying a line. */
   get saying(): boolean { return this.phase === 'lines'; }
-
-  private line(): string { return this.lines[this.page] ?? ''; }
-  protected override letters(): number { return Math.floor(this.said); }
 
   protected override lineOver(press: boolean): boolean {
     const line = this.line(), before = this.said;
@@ -136,17 +163,33 @@ export class MemoryOverlay extends CutsceneOverlay {
     if (this.said < line.length) { if (press) { this.said = line.length; this.t = 0; } return false; }
     if (before < line.length) this.t = 0;
     if (!press && this.t < MEMORY_REST) return false;
-    this.said = 0;
+    // the last line stays written while the frame leaves
+    if (this.page + 1 < this.scene.lines.length) this.said = 0;
     return true;
   }
 
   override update(ui: UiInput): 'close' | void {
     const over = super.update(ui), cut = this.host.cut;
     if (cut) {
-      const shown = this.phase === 'bars' || this.phase === 'open' ? 0 : this.phase === 'out' ? Math.max(0, this.t / OUT * 2 - 1) : this.phase === 'back' ? Math.max(0, 1 - this.t / 30) : 1;
+      const shown = this.phase === 'out' ? Math.max(0, this.t / OUT * 2 - 1) : this.phase === 'back' ? Math.max(0, 1 - this.t / 30) : 1;
       const talking = this.phase === 'lines' && this.said < this.line().length, was = cut.ghost;
-      cut.ghost = { x: this.scene.x, y: this.scene.y, draw: this.scene.draw, t: (was?.t ?? 0) + 1, shown, talking, been: was?.talking === talking ? was.been + 1 : 0 };
+      cut.ghost = { x: this.who.x, y: this.who.y, draw: this.who.draw, t: (was?.t ?? 0) + 1, shown, talking, been: was?.talking === talking ? was.been + 1 : 0 };
     }
     return over;
+  }
+
+  /** As a villager's talk: her face in the portrait's frame. */
+  protected override drawFrame(c: Ctx, b: Rect): void { super.drawFrame(c, b); drawPortrait(c, b, this.who.face); }
+
+  /** Typed out beside it. The line is laid out whole, so no word jumps to the next row as it is written. */
+  protected override drawLine(c: Ctx, b: Rect): void {
+    c.font = uiFont(SPEECH_SIZE);
+    const width = b.w - TALK_X - 16 - c.measureText(nextHint()).width - 10;
+    const { lines, size, gap } = fitWrap(c, this.line(), width, SPEECH_SIZE, MOST, SPEECH_H), top = rowsFrom(b, lines.length, gap);
+    let left = Math.floor(this.said);
+    lines.forEach((row, i) => {
+      if (left > 0) label(c, row.slice(0, left), b.x + TALK_X, top + i * gap, { size });
+      left -= row.length + 1;
+    });
   }
 }

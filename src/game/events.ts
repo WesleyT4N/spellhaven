@@ -206,7 +206,7 @@ export type GameEvent =
   | { type: 'moat-made'; id: string; x: number; y: number; longer: boolean }
   | { type: 'moat-dried'; id: string; x: number; y: number }
   | { type: 'night-ended'; day: number; result: 'won' | 'lost'; killed: number; innHp: number; reward: Reward; lostGold: number; hurt: string[]; died: string[] }
-  // the story (stream K): the current beat changed ('' for none), the town was named, a page of story to show over black
+  // the story (stream K): the current beat changed ('' for none), the town was named, a page of story to read out in a cutscene
   | { type: 'story-beat'; beat: string }
   | { type: 'town-named'; name: string }
   | { type: 'story-card'; card: string }
