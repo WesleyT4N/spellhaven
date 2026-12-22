@@ -64,7 +64,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/propFx.ts` | Which props burn, smoke or drip, by the sprite they show, and where on each |
 | `src/scenes/defenseView.ts` | The defenses, their effects, `BarrierView`, the barriers' domes, and the night's panel with the gates the wave comes by and the boss's bar |
 | `src/scenes/notes.ts` | Pickup notes over the mage as what he caught goes into the bag |
-| `src/scenes/remarks.ts` | What a villager says over their head, typed out in their babble voice on a small wood and paper box: when a spell soaks or muddies them, when they see the mage do something, and when they pass news on |
+| `src/scenes/remarks.ts` | What a villager says over their head, typed out in their babble voice on a small paper box: when a spell soaks or muddies them, when they see the mage do something, and when they pass news on |
 | `src/scenes/monsterView.ts` | Monsters, a boss's clip for each move, warning rings, globs and boulders, the pip of the element a monster is weak to, the aim lock's ring |
 | `src/scenes/devBoxes.ts` | The dev view of hitboxes, spell areas and reaches |
 | `src/scenes/hitFeelView.ts` | Screen kick, flashes, recoil, sparks, damage numbers with the weak and resisted marks, a feature's own blows (the chips so far on a mine rock), and the bursts of the raiders' and bosses' moves |

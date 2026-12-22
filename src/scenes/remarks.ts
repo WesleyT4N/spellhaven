@@ -24,7 +24,7 @@ const lasts = (r: Remark): number => Math.max(REMARK_STEPS, r.line.length * REMA
 /** How far over a villager's feet it sits, the widest a line of it may be and its letter size, in screen pixels. */
 const OVER_HEAD = 50, WIDTH = 170, SIZE = 14, LINE = 15;
 /** The room between the message box's edge and its letters, how far its tail reaches up over its bottom edge, and the gap kept to the screen's sides. */
-const PAD_X = 9, PAD_Y = 6, TAIL_UP = 4, MARGIN = 4;
+const PAD_X = 8, PAD_Y = 5, TAIL_UP = 2, MARGIN = 4;
 
 /** Start the remarks a step's events call for; a villager's new remark replaces the one they were saying. */
 export function remarksFromEvents(list: Remark[], events: readonly GameEvent[]): void {
