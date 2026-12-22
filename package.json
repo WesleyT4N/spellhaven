@@ -49,6 +49,7 @@
     "landart": "python3 scripts/landart.py",
     "gardenart": "python3 scripts/gardenart.py",
     "treeart": "python3 scripts/treeart.py",
+    "tuftart": "python3 scripts/tuftart.py",
     "audio": "python3 scripts/audio.py",
     "test:e2e": "tsx tests/e2e.ts && tsx tests/labBrowser.ts && tsx tests/editorBrowser.ts",
     "sim": "tsx scripts/sim.ts",

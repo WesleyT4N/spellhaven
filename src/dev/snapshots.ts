@@ -36,6 +36,7 @@ export const RECIPES: Recipe[] = [
   { id: 'raid-night', label: 'Raid: the bell rings', from: 'day-7-evening', script: 'area town; clock 20:58' },
   { id: 'raid-domes', label: 'Raid: barrier domes', from: 'day-7-evening', script: 'area town; give barrier 2; tp 33 16; clock 20:50' },
   { id: 'tower-rich', label: 'Tower: stocked up', from: 'day-8', script: 'gold 500; give wood 20; give stone 20' },
+  { id: 'looks', label: 'Town: late sun', from: 'day-2', script: 'area town; tp 25 19; clock 17:10' },
 ];
 
 export interface Snapshot {

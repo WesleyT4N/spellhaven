@@ -20,6 +20,7 @@ import type { UiInput } from '../scenes/controls';
 import { devSeam } from '../scenes/devSeam';
 import { closeHint, dim, drawButtons, drawButtonText, menuInput, tappedOutside } from '../scenes/menu';
 import type { Overlay } from '../scenes/overlays/overlay';
+import { hd } from '../scenes/hdView';
 import { PlayScene } from '../scenes/play';
 import { readText, removeText, writeText } from '../engine/storage';
 import { loadSave } from '../game/save';
@@ -228,6 +229,7 @@ export const CHEATS: Cheat[] = [
   { label: w => `Monsters: ${w.monsters.calm ? 'calm' : 'awake'}`, run: w => { w.monsters.calm = !w.monsters.calm; } },
   { label: () => `Speed: ${dev.speed}x`, run: () => { dev.speed = nextOf(SPEEDS, dev.speed); } },
   { label: () => `Frame timer: ${dev.timing ? 'on' : 'off'}`, run: () => { dev.timing = !dev.timing; } },
+  { label: () => `Rain: ${hd.rain > 0 ? 'on' : 'off'}`, run: () => { hd.rain = hd.rain > 0 ? 0 : 1; } },
   { label: () => `Auto dash: ${devSeam.autoDash ? 'on' : 'off'}`, run: () => { devSeam.autoDash = !devSeam.autoDash; } },
   // the stage is drawn at up to this many rows of pixels (384 is one for each game pixel); main.ts sizes it again when this changes
   { label: () => `Stage size: ${dev.stageRows === 1600 ? 'full' : `${dev.stageRows / 384}x`}`, run: () => { dev.stageRows = nextOf(STAGE_ROWS, dev.stageRows); } },

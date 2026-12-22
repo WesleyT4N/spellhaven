@@ -70,6 +70,8 @@ function makeHook() {
     timing(on = true): void { dev.timing = on; },
     /** Draw the HD stage at no more than this many rows of pixels (1600 is the usual limit). */
     stage(rows = 1600): void { dev.stageRows = rows; },
+    /** Make it rain on the stage, 0 (dry) to 1. Looks only: the rules have no weather. */
+    rain(k = 1): void { hd.rain = Math.max(0, Math.min(1, k)); dev.redraw = true; },
     /** What the HD stage asked of the graphics card (Three.js's counts) and the bytes of pictures it has sent so far. */
     stageInfo(): { calls: number; triangles: number; textures: number; geometries: number; sent: number } | null { return hd.stage?.info ?? null; },
     /** Start a fresh game with a seed, with the clock stopped. */
