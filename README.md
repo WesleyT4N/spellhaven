@@ -69,7 +69,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run raidart` | Cut the Dusk Moth's, Bark Ram's, Balm Toad's, Briar Mother's and Slag Golem's strips from `art-src/raid/`, and draw the raid's marks into the UI kit: the weak and resisted marks, the gate arrows, the boss's skull and the element pips (needs Python with Pillow) |
 | `npm run towertop` | Rebuild the tower's top floor and what stands on it from `art-src/tower-top/` (needs Python with Pillow) |
 | `npm run upgradeart` | Rebuild the tower upgrades' sprites and the smith's order book from `art-src/upgrades/` (needs Python with Pillow) |
-| `npm run appicon` | Remake the Windows app's icon and the Android launcher icons and splash from the title logo (needs Python with Pillow) |
+| `npm run appicon` | Remake the Windows app's icon and the Android launcher icons from `art-src/appicon/`, and the Android splash from the title logo (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |
 | `npm run script:check`, `npm run script:list` | Check `script/script.json`, the game's words, for problems; list every entry with who says it, when and how much room it has |
 | `npm run script:status -- <listing>`, `script:pull -- <listing>`, `script:push -- [listing]` | Carry the script between `script/script.json` and the script editor page: see what was edited on the page, take it into the file, and write what brings the page up to date into `.scriptsync/` |
