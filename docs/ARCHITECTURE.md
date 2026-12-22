@@ -14,7 +14,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 
 **The mage and magic.** [Actors and the mage](architecture/mage.md) · [Runes and the grimoire](architecture/runes.md) · [Levels and the skill tree](architecture/skills.md) · [Spells and the effect pipeline](architecture/spells.md) · [Lasting states and reactions](architecture/states.md)
 
-**Town life.** [Villagers and talk](architecture/villagers.md) · [The town's memory and gossip](architecture/memory.md) · [Requests](architecture/requests.md) · [The story and the first week](architecture/story.md) · [The last mage's trail](architecture/trail.md) · [The growing town](architecture/growing-town.md) · [The quest tracker and the quest log](architecture/quests.md) · [The store, the alchemy bench and eating](architecture/store.md) · [Moving the furniture](architecture/furniture.md) · [Tower upgrades](architecture/tower-upgrades.md)
+**Town life.** [Villagers and talk](architecture/villagers.md) · [The town's memory and gossip](architecture/memory.md) · [Requests](architecture/requests.md) · [The story and the first week](architecture/story.md) · [The last mage's trail](architecture/trail.md) · [The growing town](architecture/growing-town.md) · [Raising the tower](architecture/raising-the-tower.md) · [The quest tracker and the quest log](architecture/quests.md) · [The store, the alchemy bench and eating](architecture/store.md) · [Moving the furniture](architecture/furniture.md) · [Tower upgrades](architecture/tower-upgrades.md)
 
 **Danger.** [Monsters](architecture/monsters.md) · [The defense night](architecture/defense-night.md) · [Hit feel and the knockout](architecture/hit-feel.md)
 
@@ -49,7 +49,7 @@ flowchart LR
     systems --> data
     data --> words
   end
-  features["Features in folders of their own<br/>features/: the mine, the last mage's trail, the growing town"] -- "its rules: content.ts, rules.ts, events.ts" --> rules
+  features["Features in folders of their own<br/>features/: the mine, the last mage's trail, the growing town, raising the tower"] -- "its rules: content.ts, rules.ts, events.ts" --> rules
   features -- "its look: looks.ts, views.ts" --> draw
   scriptfile["script/script.json<br/>every line the player reads"] --> words
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]
@@ -77,7 +77,7 @@ flowchart LR
   src --> game["game/<br/>the rules"]
   game --> gdata["data/<br/>content tables"]
   game --> gareas["areas/<br/>maps as data"]
-  src --> features["features/<br/>parts of the game in folders of their own (mine/, trail/, growing/),<br/>and the lists they add themselves to"]
+  src --> features["features/<br/>parts of the game in folders of their own (mine/, trail/, growing/, raising/),<br/>and the lists they add themselves to"]
   features -. "content, rules, events" .-> game
   features -. "looks" .-> scenes
   features -. "tools" .-> dev
@@ -88,7 +88,7 @@ flowchart LR
   artsrc -. "scripts/tiles.py, scripts/tower.py, scripts/title.py,<br/>scripts/gardenart.py, scripts/treeart.py" .-> assets
   scr["scripts/hitfx.py, markart.py, lockart.py, tower.py, icons.py, gardenart.py, treeart.py, tuftart.py, uiart.py, landart.py, weatherart.py"] -. "draw effect sheets, icons and the UI kit's frames" .-> assets
   syn["scripts/babble.py, whoosh.py, irissfx.py, clink.py, attacksfx.py, landsfx.py, weathersfx.py, trailsfx.py"] -. "build the babble syllables, the dodge and Spray whooshes,<br/>the closing circle's whoop, the shell clink<br/>the monsters' attack sounds, the living ground's, the weather's<br/>and the old spells'" .-> assets
-  artsrc -. "scripts/requestart.py, scripts/beachart.py,<br/>scripts/buildings.py, scripts/upgradeart.py, scripts/towertop.py, scripts/mineart.py,<br/>scripts/raidart.py, scripts/trailart.py, scripts/growthart.py" .-> assets
+  artsrc -. "scripts/requestart.py, scripts/beachart.py,<br/>scripts/buildings.py, scripts/upgradeart.py, scripts/towertop.py, scripts/workshop.py, scripts/mineart.py,<br/>scripts/raidart.py, scripts/trailart.py, scripts/growthart.py, scripts/raisingart.py" .-> assets
   artsrc -. "scripts/models.ts (npm run models):<br/>art-src/models/ to assets/models/*.glb" .-> assets
   assets -. "read by" .-> engine
   scenes --> game

@@ -5,7 +5,9 @@
 import { cell, type Ctx } from '../engine/gfx';
 import { BENCH_USE, canBrew } from '../game/alchemy';
 import type { Face, Prop } from '../game/area';
+import { floorOpen, HOME_FLOOR } from '../game/areas/floors';
 import { WINDOWS } from '../game/areas/tower';
+import { WORK_WINDOWS, WORKSHOP } from '../game/areas/workshop';
 import { TOP_WINDOWS, TOWER_TOP } from '../game/areas/towerTop';
 import type { SkyId } from '../game/data/skies';
 import { weatherNow } from '../game/sky';
@@ -58,10 +60,18 @@ export function windowMix(minutes: number): { from: number; to: number; k: numbe
   return { from: last, to: last, k: 0 };
 }
 
-/** The windows on the back wall, in map pixels. */
-function drawWindows(c: Ctx, world: World): void {
-  const { from, to, k } = windowMix(world.time.minutes);
-  for (const at of WINDOWS) {
+/** The hole in the ruin's back wall, and the sky seen through it, in the windows' order (scripts/raisingart.py). */
+const RUIN_SKY = 'props/tower-ruin-sky.png', RUIN_HOLE = { x: 46, y: 5, w: 76, h: 52 };
+/** The home's windows, or the workshop's, on the back wall. */
+function drawWindows(c: Ctx, world: World, windows: ReadonlyArray<{ x: number; y: number }>): void {
+  const { from, to, k } = windowMix(world.time.minutes), ruin = !floorOpen(world, HOME_FLOOR);
+  if (ruin) {
+    // the ruin has a hole in its wall where the window on the left will be: the sky itself, by the same hours
+    const { x, y, w, h } = RUIN_HOLE;
+    cell(c, RUIN_SKY, from * w, 0, w, h, x, y);
+    if (k > 0) { c.save(); c.globalAlpha = k; cell(c, RUIN_SKY, to * w, 0, w, h, x, y); c.restore(); }
+  }
+  for (const at of ruin ? windows.slice(1) : windows) {
     cell(c, WINDOW, from * WINDOW_W, 0, WINDOW_W, WINDOW_H, at.x, at.y);
     if (k <= 0) continue;
     c.save();
@@ -93,7 +103,9 @@ function drawTopWindows(c: Ctx, world: World): void {
 
 /** Where daylight comes into a room, in map pixels across: under each of its windows, and how much of it today's sky lets through. */
 export function daylight(world: World): { at: readonly number[]; wide: number; k: number } {
-  if (world.mage.area !== TOWER_TOP) return { at: WINDOWS.map(w => w.x + 16), wide: 96, k: 1 };
+  // (more of it comes in where the wall is down, and there is no fire to help it)
+  if (world.mage.area !== TOWER_TOP && !floorOpen(world, HOME_FLOOR)) return { at: [RUIN_HOLE.x + RUIN_HOLE.w / 2, 204], wide: 170, k: 0.8 };
+  if (world.mage.area !== TOWER_TOP) return { at: (world.mage.area === WORKSHOP ? WORK_WINDOWS : WINDOWS).map(w => w.x + 16), wide: 96, k: 1 };
   const sky = weatherNow(world);
   return { at: [32, 100, 168].map(x => TOP_WINDOWS.x + x), wide: 120, k: sky === 'clear' ? 1.15 : sky === 'fog' ? 0.95 : sky === 'rain' ? 0.75 : 0.55 };
 }
@@ -101,6 +113,7 @@ export function daylight(world: World): { at: readonly number[]; wide: number; k
 /** What the room draws right over one of its props, so it keeps that prop's place in the draw order: the windows on the room's wall. */
 export function drawOnProp(c: Ctx, world: World, p: Prop, area = world.mage.area): void {
   if (p.id !== 'room') return;
-  if (area === 'tower') drawWindows(c, world);
+  if (area === HOME_FLOOR) drawWindows(c, world, WINDOWS);
+  else if (area === WORKSHOP) drawWindows(c, world, WORK_WINDOWS);
   else if (area === TOWER_TOP) drawTopWindows(c, world);
 }

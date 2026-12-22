@@ -4,6 +4,7 @@
 import { H, view, type Ctx } from '../../engine/gfx';
 import { brewLeft, brewProgress, canAfford, canBrew, hasAll } from '../../game/alchemy';
 import { countItem } from '../../game/bag';
+import { brewTime } from '../../game/upgrades';
 import { itemRow } from '../../game/data/items';
 import { RECIPES, recipeRow } from '../../game/data/recipes';
 import { repairRow } from '../../game/data/repairs';
@@ -123,7 +124,7 @@ export class BenchOverlay implements Overlay {
       RECIPES.forEach((r, i) => {
         const box = this.rowBox(i), can = hasAll(w, r.ingredients);
         label(c, itemRow(r.makes)?.name ?? r.makes, box.x + 46, box.y + 17, { size: 20, color: can ? 'text' : 'text_muted' });
-        label(c, timeText(r.brewMinutes), box.x + box.w - 8, box.y + 17, { align: 'right', color: 'text_muted' });
+        label(c, timeText(brewTime(w, r.brewMinutes)), box.x + box.w - 8, box.y + 17, { align: 'right', color: 'text_muted' });
         r.ingredients.forEach((it, k) => {
           const have = countItem(w.bag, it.item);
           label(c, `${itemRow(it.item)?.name ?? it.item} ${have}/${it.count}`, box.x + 64 + k * 92, box.y + 36, { color: have >= it.count ? 'text' : 'hp' });

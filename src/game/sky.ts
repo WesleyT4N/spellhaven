@@ -1,12 +1,12 @@
 // The weather as the rest of the rules read it: today's sky, whether a place is under it, and what it does to sight,
 // fire and the wind. Plain readers that change nothing, apart from weather.ts for the same reason here.ts is apart
 // from world.ts: the monsters, the mage's aim and the effect pipeline read them without importing the weather's step.
-import { TOWER_TOP } from './areas/towerTop';
+import { FLOORS } from './areas/floors';
 import { SKIES, skyOf, WEATHER, type SkyId } from './data/skies';
 import type { World } from './world';
 
 /** The areas with a roof (or a mountain) over them. */
-const INDOORS: readonly string[] = ['tower', TOWER_TOP, 'mine'];
+const INDOORS: readonly string[] = [...FLOORS, 'mine'];
 export const outdoors = (area: string): boolean => !INDOORS.includes(area);
 
 /** Today's weather. */

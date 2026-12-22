@@ -34,7 +34,7 @@ for (const u of UPGRADES) {
   assert.ok(u.gold > 0 && u.items.length > 0, `${u.id} costs gold and materials`);
   for (const i of u.items) assert.ok(ITEMS.some(x => x.id === i.item) && i.count > 0, `${u.id}: ${i.item} is an item`);
   assert.ok(u.name.length <= 16 && u.about.length <= 80, `${u.id}: its words fit the order book`);
-  // every one changes the tower inside and out. The stormglass stands on the top floor, and is the only one that blocks the ground
+  // every one changes the tower inside and out: in the room of the floor it waits for. The stormglass stands on the top floor, and is the only one that blocks the ground
   for (const area of [u.floor ?? 'tower', 'hill']) {
     const looks = areaOf(area).props.filter(p => p.upgrade === u.id);
     assert.equal(looks.length, 1, `${u.id} changes the look of the ${area}`);
@@ -130,7 +130,7 @@ for (const p of areaOf('hill').props) if (p.upgrade && ['crystal', 'pot', 'door'
   assert.equal(w.mage.mana, 10);
   // a brew really is quicker
   const recipe = must(RECIPES[0], 'RECIPES[0]');
-  play(w, `area tower; tp 3.125 3.3; face n; gold 100; ${recipe.ingredients.map(i => `give ${i.item} ${i.count}`).join('; ')}; give herb 3; give shroom 2; repair; brew ${recipe.id}`);
+  play(w, `area tower-workshop; tp 4.4 3.6; face n; gold 100; ${recipe.ingredients.map(i => `give ${i.item} ${i.count}`).join('; ')}; give herb 3; give shroom 2; repair; brew ${recipe.id}`);
   assert.equal(must(w.tower.brew, 'w.tower.brew').readyAt - must(w.tower.brew, 'w.tower.brew').startedAt, Math.ceil(recipe.brewMinutes * UPGRADE.brew));
   // and a gathering spot gives one more
   const plain = newWorld(9), racked = newWorld(9);

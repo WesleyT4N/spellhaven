@@ -13,6 +13,8 @@ import { itemRow } from '../game/data/items';
 import { dousable, monsterRow } from '../game/data/monsters';
 import soundTable from '../../assets/audio/sounds.json';
 import { TOWER_TOP } from '../game/areas/towerTop';
+import { WORKSHOP } from '../game/areas/workshop';
+import { floorOpen } from '../game/areas/floors';
 import ambienceTable from '../../assets/audio/ambience.json';
 import voiceTable from '../../assets/audio/voices.json';
 import { terrainAtPx, type Terrain } from '../game/area';
@@ -264,7 +266,7 @@ export function ambientSounds(world: World): SoundName[] {
 /** Night in town runs from 8 PM to 6 AM. Placeholder hours until the day loop sets them. */
 const NIGHT_FROM = 20 * 60, NIGHT_UNTIL = 6 * 60;
 /** Areas with a track of their own. Anywhere else plays the town's. */
-const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', [TOWER_TOP]: 'home', ...FEATURE_MUSIC };
+const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', [WORKSHOP]: 'home', [TOWER_TOP]: 'home', ...FEATURE_MUSIC };
 
 /** The track for where and when the mage is. */
 export function musicFor(world: World): MusicName {
@@ -279,19 +281,19 @@ export function musicFor(world: World): MusicName {
 export interface AmbienceRow { file: string; volume: number }
 export type AmbienceName = keyof typeof ambienceTable;
 export const AMBIENCE: Record<AmbienceName, AmbienceRow> = ambienceTable;
-/** Areas with a noise of their own: the fire crackling in the tower's room. A noise that comes and goes is chosen in `ambienceFor`. */
-const AREA_AMBIENCE: Record<string, AmbienceName> = { tower: 'hearth' };
+/** Areas with a noise of their own: the fire crackling in the tower's home and in the workshop's stove. A noise that comes and goes is chosen in `ambienceFor`. */
+const AREA_AMBIENCE: Record<string, AmbienceName> = { tower: 'hearth', [WORKSHOP]: 'hearth' };
 /** The noise each weather makes over open ground. */
 const SKY_AMBIENCE: Record<SkyId, AmbienceName | null> = { clear: null, rain: 'rain', fog: 'fog', storm: 'storm' };
 /**
- * The noise of where the mage is, or null where there is none. In the tower it is the fire, with the rain on the roof
- * behind it on a wet day; on its top floor, whatever the weather is doing past the tall windows. Outside, falling rain drowns out everything; else it is tall grass burning within earshot,
+ * The noise of where the mage is, or null where there is none. In the tower's home and its workshop it is the fire, with the rain on the roof
+ * behind it on a wet day; on its top floor, whatever the weather is doing past the tall windows, and so in the ruin, which has a hole in its wall and no fire. Outside, falling rain drowns out everything; else it is tall grass burning within earshot,
  * then the weather.
  */
 export function ambienceFor(world: World, fire = grassFire(world)): AmbienceName | null {
-  const here = AREA_AMBIENCE[world.mage.area], sky = weatherNow(world), wet = sky === 'rain' || sky === 'storm';
+  const ruin = !floorOpen(world, world.mage.area), here = ruin ? undefined : AREA_AMBIENCE[world.mage.area], sky = weatherNow(world), wet = sky === 'rain' || sky === 'storm';
   if (here) return here === 'hearth' && wet ? 'hearth-rain' : here;
-  const over = world.mage.area === TOWER_TOP ? sky : skyHere(world);
+  const over = world.mage.area === TOWER_TOP || ruin ? sky : skyHere(world);
   return fire > 0 && over !== 'rain' && over !== 'storm' ? 'grass-fire' : SKY_AMBIENCE[over];
 }
 

@@ -8,6 +8,7 @@ import type { FeatureEvent } from './events';
 import { GROWING_BURSTS, GROWING_STEADY, growingLook } from './growing/look/look';
 import type { Blow, Bursts, FeatureLook } from './kinds';
 import { MINE_BURSTS, mineLook } from './mine/look';
+import { RAISING_BURSTS, RAISING_STEADY, raisingLook } from './raising/look/look';
 import { TRAIL_BURSTS, TRAIL_STEADY, trailLook } from './trail/look/look';
 
 /** A look asked about any feature's event: it answers for its own and has nothing to say about the rest. */
@@ -19,11 +20,11 @@ const look = <E extends FeatureEvent>(l: FeatureLook<E>) => ({
   toast: (e: FeatureEvent): string | null => (l.owns(e) ? l.toast?.(e) ?? null : null),
 });
 
-const LOOKS = [look(mineLook), look(trailLook), look(growingLook)];
+const LOOKS = [look(mineLook), look(trailLook), look(growingLook), look(raisingLook)];
 
 /** The features' effects, by name: the ones that play once, and the ones that go on while they are held. */
-export const FEATURE_BURSTS = { ...MINE_BURSTS, ...TRAIL_BURSTS, ...GROWING_BURSTS } satisfies Bursts;
-export const FEATURE_STEADY = { ...TRAIL_STEADY, ...GROWING_STEADY } satisfies Bursts;
+export const FEATURE_BURSTS = { ...MINE_BURSTS, ...TRAIL_BURSTS, ...GROWING_BURSTS, ...RAISING_BURSTS } satisfies Bursts;
+export const FEATURE_STEADY = { ...TRAIL_STEADY, ...GROWING_STEADY, ...RAISING_STEADY } satisfies Bursts;
 export const FEATURE_STRIKES: Readonly<Record<string, SoundName>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.strikes)));
 export const FEATURE_MUSIC: Readonly<Record<string, MusicName>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.music)));
 export const FEATURE_PROPS: Readonly<Record<string, readonly PropEffect[]>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.props)));

@@ -618,6 +618,14 @@
    "w": 17,
    "h": 7,
    "note": "The point under bubble, laid 2 pixels up over its bottom edge"
+  },
+  "icon_boss_heart": {
+   "w": 11,
+   "h": 10
+  },
+  "icon_deepstone": {
+   "w": 11,
+   "h": 8
   }
  }
 }

@@ -4,7 +4,7 @@
 The pictures in art-src/mine/ are PixelLab images (ids in docs/ASSETS.md). This script cuts them into what the
 game reads:
 
-  assets/props/mine-stone.png, mine-ore.png, mine-crystal.png   the three rocks to break, trimmed (the stone's
+  assets/props/mine-stone.png, mine-ore.png, mine-crystal.png, mine-deepstone.png   the four rocks to break, trimmed (the stone's
                                                                 sandy footing taken off)
   assets/props/mine-stone-cracked.png, ...                      each rock split by a crack, its look once it has
                                                                 taken half the hits it can take (drawn here)
@@ -16,7 +16,7 @@ game reads:
                                     layout like the other monsters', cut from PixelLab animations (56px cells, one
                                     action per row, each row starting with the still frame, on a flat background)
   assets/monsters/rubble-mite.png, drip-slime.png   their stills (48px)
-  assets/ui/kit/icon_stone.png, icon_crystal.png    the two new items' icons, drawn here in the kit's style
+  assets/ui/kit/icon_stone.png, icon_crystal.png, icon_deepstone.png    the new items' icons, drawn here in the kit's style
 
 Needs Pillow. Running it again gives the same files.
 """
@@ -92,6 +92,20 @@ rocks = {
     'ore': trimmed(Image.open(SRC / 'ore.png').convert('RGBA')),
     'crystal': trimmed(Image.open(SRC / 'crystal.png').convert('RGBA')),
 }
+# deepstone is the ore's rock in near black, its veins a dull violet that glows
+def deep(p: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    r, g, b, a = p
+    if not a:
+        return p
+    if b > r + 40:
+        return (round(120 + r * 0.45), round(60 + g * 0.3), round(150 + b * 0.35), a)
+    k = (r + g + b) / 3 / 255
+    return (round(18 + 96 * k), round(14 + 78 * k), round(30 + 120 * k), a)
+
+
+dark = rocks['ore'].copy()
+dark.putdata([deep(p) for p in dark.get_flattened_data()])
+rocks['deepstone'] = dark
 for name, im in rocks.items():
     save(im, f'props/mine-{name}.png')
     save(cracked(im, INK, rgb('b3a9b2')), f'props/mine-{name}-cracked.png')
@@ -190,6 +204,16 @@ icons = {
         'abbccccddda',
         'abcccccddda',
         'acccccdddda',
+        '.addddddda.',
+        '..aaaaaaa..',
+    ]),
+    'icon_deepstone': text_art({'a': '000000', 'b': '6a5f86', 'c': '443a5c', 'd': '2a2240', 'e': 'c88af0'}, [
+        '..aaaaaaa..',
+        '.abbbbbbca.',
+        'abbbebbbcda',
+        'accccecccda',
+        'accecccccda',
+        'accccceccda',
         '.addddddda.',
         '..aaaaaaa..',
     ]),

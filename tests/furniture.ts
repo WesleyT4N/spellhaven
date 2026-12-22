@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { canStand } from '../src/game/area';
 import { areaOf } from '../src/game/areas';
-import { ARRANGE_USE, ROOM, tower } from '../src/game/areas/tower';
+import { ARRANGE_USE, ROOM } from '../src/game/areas/room';
+import { tower } from '../src/game/areas/tower';
+import { WORKBENCH, WORKSHOP } from '../src/game/areas/workshop';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { GRID, floating, furniture, groundOf, liftablePiece, placeRefusal, roomFault, settle, turnsOf } from '../src/game/furniture';
 import { areaIn, roomAsBuilt } from '../src/game/here';
@@ -25,7 +27,8 @@ import { obj, parseObj } from './helpers/json';
 const pngSize = (path: string): number[] => { const b = readFileSync(new URL(`../assets/${path}`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
-const fresh = (script = 'area tower'): World => { const w = newWorld(3); play(w, script); return w; };
+/** A game whose tower is one floor, the home, with the bench in it. */
+const fresh = (script = 'area tower'): World => { const w = newWorld(3); play(w, `floors 1; ${script}`); return w; };
 /** A piece's square of floor has its top-left corner on the room's grid, or the piece is flush against the right or the bottom wall. */
 export function assertOnGrid(w: World, id: string): void {
   const p = must(areaIn(w, 'tower').props.find(q => q.id === id), "areaIn(w, 'tower').props.find(q => q.id === id)"), g = groundOf(p);
@@ -352,21 +355,45 @@ export function assertRoom(w: World): void {
   assert.deepEqual(played, []);
 }
 
-// ---- the stairs to the top floor make room for themselves: what stands where they come goes back, the rest stays
+// ---- the stairs to the workshop make room for themselves: what stands where they come goes back, the rest stays
 {
   const w = fresh();
   play(w, 'move plant 48 72; move armchair 112 192; wait 1');
   assert.deepEqual(Object.keys(w.tower.layout).sort(), ['armchair', 'plant']);
   const old = saveText(w);
-  play(w, 'upgrade pot; wait 2; upgrade crystal; wait 2; upgrade rack; wait 2; upgrade still; wait 2; upgrade door; wait 2');
+  play(w, 'floors 2; upgrade pot; wait 2');
   assert.deepEqual(Object.keys(w.tower.layout), ['armchair']);
   assert.equal(roomFault(w), null);
   // the same for a game saved before the stairs were in it
-  const text = old.replace('"built":[]', '"built":["pot","crystal","rack","still","door"]');
+  const text = old.replace('"up":1,', '"up":2,');
   assert.notEqual(text, old);
   assert.deepEqual(Object.keys(must(loadSave(text), 'the save').tower.layout), ['armchair']);
   // and nothing can be put back in their way
   assert.ok(refusals(play(w, 'move plant 48 72')).length > 0);
+}
+
+// ---- the workshop's furniture moves too, each room keeps its own, and neither can move the other's
+{
+  const w = fresh('floors 3; area tower; move armchair 112 192; wait 1');
+  assert.ok(!furniture(w).some(p => p.id === 'bench'), 'the bench has gone up to the workshop');
+  assert.deepEqual(refusals(play(w, 'move bench 62 150')), ['move:unknown']);
+  assert.deepEqual(refusals(play(w, 'move worktable 104 220')), ['move:far']);
+  play(w, `area ${WORKSHOP}; wait 1`);
+  assert.deepEqual(furniture(w).map(p => p.id).sort(), ['crates', 'jars', WORKBENCH, 'worktable']);
+  assert.equal(roomFault(w), null);
+  for (const p of furniture(w)) assert.equal(placeRefusal(w, p.id, { x: p.x, y: p.y }), null, `${p.id} fits its own spot`);
+  assert.deepEqual(refusals(play(w, 'move armchair 112 192')), ['move:far']);
+  // nothing goes over the hole the stairs come up through, or on their foot
+  assert.deepEqual(refusals(play(w, 'move crates 222 160')), ['move:spot']);
+  assert.ok(refusals(play(w, 'move crates 48 100')).length > 0);
+  assert.deepEqual(refusals(play(w, 'move crates 160 240')), []);
+  assert.deepEqual(Object.keys(w.tower.layout).sort(), ['armchair', 'crates']);
+  // the bench is lifted, turned and set down as it was at home
+  play(w, 'tp 4.4 3.6; face n; lock; cast; dodge; wait 1');
+  assert.equal(heldProp(w), undefined);
+  assert.deepEqual(must(loadSave(saveText(w)), 'the save').tower.layout, w.tower.layout);
+  play(w, 'tidy');
+  assert.deepEqual(Object.keys(w.tower.layout), ['armchair'], 'only this room is put back');
 }
 
 console.log('furniture ok');

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { MONSTERS } from '../src/game/data/monsters';
 import { cornerAt, terrainAtPx, TILE } from '../src/game/area';
+import { WORKSHOP } from '../src/game/areas/workshop';
 import { areaOf } from '../src/game/areas';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { existsSync } from 'node:fs';
@@ -198,7 +199,7 @@ Object.assign(crab, { state: 'recover', t: DAZED_AT });
 assert.deepEqual(ambientSounds(w), ['dazed']);
 Object.assign(crab, { x: w.mage.x + HEAR + 10, state: 'approach', t: 0 });
 assert.deepEqual(ambientSounds(w), [], 'too far off to hear');
-run('area tower');
+run('floors 1; area tower');
 w.tower.brew = { recipe: 'r', startedAt: 0, readyAt: 9999, ready: false };
 w.step = BUBBLE_EVERY;
 assert.deepEqual(ambientSounds(w), ['bubble']);
@@ -228,11 +229,12 @@ assert.equal(musicFor(w), 'town-day');
 w.mage.area = 'forest';
 w.time.minutes = 23 * 60;
 assert.equal(musicFor(w), 'forest');
-// the tower's room has its own calm theme and the fire's crackle under it; nowhere else has the crackle
+// the tower's home has its own calm theme and the fire's crackle under it, as the workshop has its stove's; nowhere else has the crackle
 assert.equal(ambienceFor(w), null);
 w.mage.area = 'tower';
 assert.equal(musicFor(w), 'home');
 assert.equal(ambienceFor(w), 'hearth');
+assert.deepEqual([{ ...w, mage: { ...w.mage, area: WORKSHOP } }].map(x => [musicFor(x), ambienceFor(x)]), [['home', 'hearth']]);
 asset(AMBIENCE.hearth.file);
 {
   const d = new SoundDirector();

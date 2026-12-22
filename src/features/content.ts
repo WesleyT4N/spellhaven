@@ -10,9 +10,11 @@ import { growingContent } from './growing/content';
 import { GROWING_USES } from './growing/rules/tables';
 import type { FeatureContent } from './kinds';
 import { mineContent } from './mine/content';
+import { raisingContent } from './raising/content';
+import { RAISING_USES } from './raising/rules/tables';
 import { trailContent } from './trail/content';
 
-const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent];
+const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent];
 
 export const FEATURE_MONSTERS: readonly MonsterRow[] = CONTENT.flatMap(c => c.monsters ?? []);
 export const FEATURE_ITEMS: readonly ItemRow[] = CONTENT.flatMap(c => c.items ?? []);
@@ -29,7 +31,7 @@ const NAMES: Readonly<Record<string, string>> = Object.fromEntries(CONTENT.flatM
 export const featureName = (id: string): string | undefined => NAMES[id];
 
 /** What the interact key does at the features' props, by the prop's `use`: the word for it on the touch screen's button (useHint.ts, touch.ts). */
-export const FEATURE_USES = { ...GROWING_USES } as const;
+export const FEATURE_USES = { ...GROWING_USES, ...RAISING_USES } as const;
 export type FeatureUse = keyof typeof FEATURE_USES;
 
 /** How many times its damage a spell of the mage's does, by its element (effects.ts). */

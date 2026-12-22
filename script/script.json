@@ -927,6 +927,33 @@
   "growth.hill": [
     "The hill is clear at last."
   ],
+  "raise.woke": [
+    "Four old stones wake. Make them all burn at once."
+  ],
+  "raise.home": [
+    "The tower is a home again."
+  ],
+  "raise.workshop": [
+    "The workshop stands, with your alchemy bench up in it."
+  ],
+  "raise.top": [
+    "The top floor stands. Take the stairs up."
+  ],
+  "raise.workshop.title": [
+    "The workshop"
+  ],
+  "raise.top.title": [
+    "The top floor"
+  ],
+  "raise.button": [
+    "Build"
+  ],
+  "raise.first": [
+    "Raise that floor of the tower first."
+  ],
+  "raise.rest": [
+    "Build the rest of the tower first."
+  ],
   "growth.choose.title": [
     "Who starts building?"
   ],

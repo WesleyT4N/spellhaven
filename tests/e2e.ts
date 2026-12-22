@@ -115,7 +115,7 @@ try {
     assert.equal(await game.hook(r => r.overlays()), 1, 'the store opens');
     await game.run('ui confirm; shot store');
     assert.ok(await game.hook(r => r.world.progress.gold === 54 && r.world.bag.items.honey === 1), 'Enter buys the first thing on the list');
-    await game.run('ui cancel; area tower; tp 1.94 5; face n; interact; ui confirm; shot bench');
+    await game.run('ui cancel; area tower-workshop; tp 4.4 3.6; face n; interact; ui confirm; shot bench');
     assert.ok(await game.hook(r => r.world.progress.unlocks.includes('brewing')), 'the bench is mended from its screen');
     const brewed = await game.run('ui confirm; ui cancel; pass 180; wait 2; interact; wait 2; mana 10; quick 2; wait 40; shot tower');
     assert.ok(brewed.some(l => l.startsWith('brew-ready')) && brewed.some(l => l.startsWith('brew-collected')), 'the potion brews and is taken');
@@ -221,7 +221,7 @@ try {
       }
       return { area: r.world.mage.area, steps, kicks };
     });
-    assert.ok(climb.area === 'tower-top' && climb.steps > 60, `he climbed to the top floor (${climb.area}, ${climb.steps} steps)`);
+    assert.ok(climb.area === 'tower-workshop' && climb.steps > 60, `he climbed to the workshop (${climb.area}, ${climb.steps} steps)`);
     assert.deepEqual(climb.kicks, [], 'the picture holds still on the stairs');
   });
 

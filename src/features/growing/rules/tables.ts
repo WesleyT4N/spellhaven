@@ -84,10 +84,8 @@ export const WILDS: readonly WildRow[] = [
 /** The patch that is the pond: dry ground until its spring is woken. */
 export const POND = 'pond';
 
-/** The tower's looks from the outside, each from this many upgrades up. */
-export const TOWER_LOOKS = [
-  { from: 0, sprite: 'tower-ruin' }, { from: 1, sprite: 'tower-mended' }, { from: 3, sprite: 'tower-open' }, { from: 5, sprite: 'tower' },
-] as const;
+/** The tower's looks from the outside, by how many of its floors stand (game/areas/floors.ts). */
+export const TOWER_LOOKS = ['tower-ruin', 'tower-mended', 'tower-open', 'tower'] as const;
 
 /** What the interact key does at a traveller, the load of stone and the hot bath, as a prop's `use`, and the word for it on the touch screen's button. */
 export const TRAVELLER_USE = 'traveller', STONES_USE = 'stones', BATHE_USE = 'bathe';

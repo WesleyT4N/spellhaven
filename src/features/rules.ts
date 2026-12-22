@@ -8,6 +8,8 @@ import type { World } from '../game/world';
 import { growingRules, newTown, type TownState } from './growing/rules/town';
 import type { FeatureRules } from './kinds';
 import { mineRules, newMine, type MineState } from './mine/rules/mine';
+import { newFloors, raisingRules } from './raising/rules/raise';
+import type { FloorsState } from './raising/rules/reading';
 import { trailRules } from './trail/rules/trail';
 
 /** The features' own slots in the World. Each type lives in its feature's rules. */
@@ -16,12 +18,14 @@ export interface FeatureSlots {
   mine: MineState;
   /** The growing town: the homes from hut to stone, the newcomers' buildings, what is awake today, the hill's cleared patches. */
   town: TownState;
+  /** Raising the tower: the floors that stand, the layers done of the next, and the rune stones burning. */
+  floors: FloorsState;
 }
 
 /** Each slot as a new World starts with it. */
-export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown() });
+export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown(), floors: newFloors() });
 
-const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules];
+const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules, raisingRules];
 
 /** A new game starts (not a bare World). */
 export function beginFeatures(world: World): void {

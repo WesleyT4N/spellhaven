@@ -68,7 +68,7 @@ The menu lists the page's kept moments first, newest first, then the snapshots, 
 | `raid-eve` | `day-7-evening` | `area town`: 6 PM before the night |
 | `raid-night` | `day-7-evening` | `area town; clock 20:58`: the bell rings within half a minute |
 | `raid-domes` | `day-7-evening` | `area town; give barrier 2; tp 33 16; clock 20:50`: the mage beside a sleeping barrier ten minutes before the bell, with two more barriers in the bag |
-| `stormglass` | `day-6` | `upgrade pot; wait 2; upgrade crystal; wait 2; upgrade rack; wait 2; upgrade still; wait 2; upgrade door; wait 2; upgrade stormglass; wait 2; area tower-top; tp 4.7 5.6; face n; mana 999; give potion-blue 6; weather clear; forecast clear`: at the stormglass on the tower's top floor, with every upgrade built, the day before a raid |
+| `stormglass` | `day-6` | `floors 3; upgrade pot; wait 2; upgrade crystal; wait 2; upgrade rack; wait 2; upgrade still; wait 2; upgrade door; wait 2; upgrade stormglass; wait 2; area tower-top; tp 4.7 5.6; face n; mana 999; give potion-blue 6; weather clear; forecast clear`: at the stormglass on the tower's top floor, with every upgrade built, the day before a raid |
 | `weather-rain` | `day-6` | `area forest; weather rain; forecast fog; clock 9:00`: a rainy morning in the forest |
 | `raid-storm` | `day-7-evening` | `area town; weather storm; clock 20:50`: ten minutes before the bell, in a thunderstorm |
 | `raid-fog` | `day-7-evening` | `area town; weather fog; clock 20:50`: the same in fog |
@@ -79,6 +79,10 @@ The menu lists the page's kept moments first, newest first, then the snapshots, 
 | `growing-town` | `day-2` | `grow; build farmhouse stone; jobs 2; gold 400`, materials for the tower's first repairs, `area town; tp 26.6 18.3; face n`: at the load of stone on the square, with Tobin's home already stone |
 | `growing-bath` | `day-5` | `grow`, three homes, the bathhouse and one tower upgrade built, the gate's stones laid, another load waiting, three patches of the hill cleared, `area town; tp 36.2 19.4; face e`: before the bathhouse's pool |
 | `growing-gate` | `day-5` | `grow`, every building built and the hill cleared, `area town; tp 43 18.6; face n`: before the way gate |
+| `tower-ruin` | `arrived` | `floors 0; area hill`, by the ruined tower's door at 10 AM: the rubble to clear is on his left, and clearing it wakes the rune stones |
+| `tower-workshop` | `day-5` | `floors 1`, the rubble and the weeds by the door cleared, six requests finished and the workshop's materials in the bag: before the plans by the tower's door |
+| `workshop` | `day-6` | `floors 2; unwild`, the bench mended, the copper still built and the makings of a few potions in the bag, `area tower-workshop`: inside the workshop, before its bench |
+| `tower-top` | `day-6` | `floors 2`, the hill cleared, 14 requests finished, the top floor's materials in the bag and enough for the stormglass: before the plans |
 
 A page opens in a snapshot in one of two ways. Its link names one, `#snapshot-<id>` (as `index.html#snapshot-mine-deep`; a claude.ai page is handed only a plain name of letters, digits and dashes after the `#`, so that is the form, and `#snapshot-<id>` reads the same elsewhere), which `snapshotInLink(hash)` reads. Or its build names one: `PREVIEW_SNAPSHOT=<id> npm run build` packs the id in as `__OPEN_IN__`, and a name that is not a recipe fails the build, listing the ones there are. The link wins over the build. At boot, `openingWorld(location.hash)` in `devMenus.ts` gives that snapshot's World, and `main.ts` starts a `PlayScene` with it and `keep: false` in place of the title screen, so a preview page never saves over a game. A link that opens the asset lab (`#lab`) keeps the lab on screen: the snapshot is opened only while the title screen is still the scene. A link that names no snapshot this build has gets the title screen. The player build packs no snapshots and opens on the title screen whatever its link says.
 

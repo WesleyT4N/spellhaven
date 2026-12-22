@@ -470,9 +470,16 @@ export class PlayScene implements Scene {
     }
   }
 
+  /** Where the camera looks: at the mage, or some of the way to what a feature wants seen (the tower's top as a floor rises). */
+  private gazed(): { x: number; y: number } {
+    const m = this.world.mage;
+    for (const v of this.views) { const g = v.gaze?.(); if (g) return { x: m.x + (g.x - m.x) * g.k, y: m.y + (g.y - m.y) * g.k }; }
+    return m;
+  }
+
   /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. An area smaller than the screen (the tower's room) is centred, sideways on the screen and up and down in the space above the bars at the bottom, so they do not cover its door. */
   private camera(): { x: number; y: number } {
-    const area = areaHere(this.world), m = this.world.mage;
+    const area = areaHere(this.world), m = this.gazed();
     const clamp = (v: number, max: number, taken = 0): number => Math.round(max < 0 ? Math.min(0, (max + taken) / 2) : Math.max(0, Math.min(max, v)));
     return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H, BOTTOM_BARS) };
   }
@@ -734,6 +741,11 @@ export class PlayScene implements Scene {
       const k = (0.75 + 0.5 * nightOf(world.time.minutes)) * (1 + 0.08 * Math.sin(world.step * 0.31) + 0.05 * Math.sin(world.step * 0.83));
       v.light(p.x, p.y + 16, 16, 170, 1.5 * k, 0.78 * k, 0.3 * k, { x: p.x, y: p.y, r: 36 });
       v.halo(p.x, p.y + 2, 18, 24, 0.7 * k, 0.32 * k, 0.1 * k);
+    } else if (p.id === 'stove') {
+      // so by the workshop's stove, which is smaller
+      const k = (0.6 + 0.6 * nightOf(world.time.minutes)) * (1 + 0.08 * Math.sin(world.step * 0.29) + 0.05 * Math.sin(world.step * 0.79));
+      v.light(p.x - 14, p.y + 40, 34, 210, 1.15 * k, 0.68 * k, 0.32 * k, { x: p.x, y: p.y, r: 26 });
+      v.halo(p.x, p.y + 2, 14, 18, 0.6 * k, 0.28 * k, 0.1 * k);
     } else if (p.upgrade === 'crystal' && world.mage.area === 'tower') {
       // the mana crystal on its stand gives off a soft violet light, slowly breathing
       const k = 0.9 + 0.1 * Math.sin(world.step * 0.05);

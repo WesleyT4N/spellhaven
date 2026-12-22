@@ -137,14 +137,14 @@ export const MONSTERS: MonsterRow[] = [
   // the bosses. The Briar Mother slams the ground with both arms and howls two Bramble Imps to her side; the Slag
   // Golem hurls boulders from far off (at the door too, once it is in range) and stomps whatever is near
   { id: 'briar-mother', name: 'Briar Mother', sprite: 'monsters/briar-mother.png', hp: 340, speed: 34, behavior: 'brute', damage: 18, tag: 'force', weak: 'fire', resists: ['earth', 'water', 'wind'], burns: true,
-    notice: 190, range: 40, radius: 46, windup: 54, strike: 16, recover: 64, poise: 2, shove: 0.15, drops: [{ item: 'thorn', chance: 1, count: 4 }, { item: 'herb', chance: 1, count: 3 }, { item: 'wood', chance: 1, count: 2 }],
+    notice: 190, range: 40, radius: 46, windup: 54, strike: 16, recover: 64, poise: 2, shove: 0.15, drops: [{ item: 'boss-heart', chance: 1 }, { item: 'thorn', chance: 1, count: 4 }, { item: 'herb', chance: 1, count: 3 }, { item: 'wood', chance: 1, count: 2 }],
     boss: { feet: { halfW: 9, halfD: 4 }, body: { halfW: 30, halfD: 20 }, order: [0, 1, 0, 0],
       moves: [
         { move: 'slam', behavior: 'brute', damage: 18, tag: 'force', range: 40, radius: 46, windup: 54, strike: 16, recover: 64 },
         { move: 'call', behavior: 'caller', damage: 0, tag: 'force', range: 170, radius: 0, windup: 60, strike: 20, recover: 70, calls: { monster: 'bramble-imp', count: 2, most: 4, total: 4 } },
       ] } },
   { id: 'slag-golem', name: 'Slag Golem', sprite: 'monsters/slag-golem.png', hp: 440, speed: 30, behavior: 'brute', damage: 22, tag: 'earth', weak: 'water', resists: ['fire', 'earth'],
-    notice: 200, range: 40, radius: 50, windup: 58, strike: 16, recover: 70, poise: 2, shove: 0.1, drops: [{ item: 'ore', chance: 1, count: 3 }, { item: 'stone', chance: 1, count: 4 }, { item: 'crystal', chance: 1, count: 1 }],
+    notice: 200, range: 40, radius: 50, windup: 58, strike: 16, recover: 70, poise: 2, shove: 0.1, drops: [{ item: 'boss-heart', chance: 1 }, { item: 'ore', chance: 1, count: 3 }, { item: 'stone', chance: 1, count: 4 }, { item: 'crystal', chance: 1, count: 1 }],
     boss: { feet: { halfW: 9, halfD: 4 }, body: { halfW: 28, halfD: 20 }, order: [1, 0, 1, 1, 0],
       moves: [
         { move: 'stomp', behavior: 'brute', damage: 22, tag: 'earth', range: 40, radius: 50, windup: 58, strike: 16, recover: 70 },

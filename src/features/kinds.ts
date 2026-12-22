@@ -124,6 +124,8 @@ export interface FeatureView {
   draw?(v: HdView, p: Prop, sprite: string): boolean;
   /** The light its things give. */
   lights?(v: HdView, world: World): void;
+  /** Something worth looking up at: the camera goes toward this point (map pixels) by `k`, 0 (it stays on the mage) to 1. */
+  gaze?(): { x: number; y: number; k: number } | null;
   /** People of its own in the mage's area who can say a line over their heads and are not actors. */
   speakers?(world: World): ReadonlyArray<Pick<Actor, 'id' | 'x' | 'y'>>;
 }

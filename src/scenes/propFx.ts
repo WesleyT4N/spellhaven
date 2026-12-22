@@ -26,6 +26,8 @@ const BY_SPRITE: Readonly<Record<string, readonly PropEffect[]>> = {
   'props/forge.png': [{ name: 'forge-embers', at: () => [1, 3, 15] }],
   'props/upgrade-pot.png': [{ name: 'pot-fire', at: p => onCard(p, 11.5, 37) }],
   'props/upgrade-chimney.png': [{ name: 'chimney-smoke', at: p => onCard(p, 12.5, 19) }],
+  // behind the bars of its little door
+  'props/stove.png': [{ name: 'stove-fire', at: p => onCard(p, 19, 47) }],
   'props/washing-wet.png': [{ name: 'drips', at: p => onCard(p, 32, 28) }],
   'props/cabbages-burnt.png': [{ name: 'smoulder', at: () => [-2, -12, 4] }],
 };

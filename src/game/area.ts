@@ -51,7 +51,7 @@ export interface Prop {
    */
   hit?: { halfW: number; up: number; down: number };
   use?: string;
-  /** Furniture the player can move about its room (furniture.ts). Only the tower room's pieces are. */
+  /** Furniture the player can move about its room (furniture.ts). Only pieces in the tower's home and workshop are. */
   movable?: boolean;
   /** Which way it faces, for furniture that can be turned. Left out, it faces south, toward the camera. */
   face?: Face;
@@ -73,6 +73,8 @@ export interface Prop {
   upgrade?: string;
   /** The floor of the tower these stairs lead to, by area id: until that is open (floors.ts) they are not on their area at all (here.ts). */
   floor?: string;
+  /** The floor of the tower that takes this away, by area id: once that is open (floors.ts) the prop is no longer on its area (here.ts). The home's alchemy bench goes up to the workshop. */
+  until?: string;
   /** The floor is open under it (a stairwell): this far to each side of its base point and this far up the map from it, the stage draws no ground, and its model shows what is below. */
   opening?: { halfW: number; up: number };
   /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */

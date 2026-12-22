@@ -7,6 +7,7 @@ import { runErrands } from '../features/tools';
 import { propStateOf } from '../game/states';
 import { alive, vecOf, type Dir } from '../game/actors';
 import { areaOf } from '../game/areas';
+import { benchAt } from '../game/areas/floors';
 import { countItem } from '../game/bag';
 import { recipeRow } from '../game/data/recipes';
 import { GATES } from '../game/data/waves';
@@ -125,13 +126,13 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     if (bot.use('town', 'stall')) run(); else note('could not reach the store');
   }
   const buy = (item: string, n: number): void => { for (let i = 0; i < n; i++) if (!bot.act({ kind: 'buy', item })) return; };
-  function atBench(run: () => void): void { if (bot.use('tower', 'bench')) run(); else note('could not reach the bench'); }
+  function atBench(run: () => void): void { const at = benchAt(w); if (bot.use(at.area, at.prop)) run(); else note('could not reach the bench'); }
   function brew(recipe: string): void {
     const row = must(recipeRow(recipe), `the recipe ${recipe}`);
     if (!canBrew(w) || w.tower.brew || row.ingredients.some(i => have(i.item) < i.count)) return;
     atBench(() => { if (bot.act({ kind: 'brew', recipe })) bot.note(`brewing ${recipe}`); });
   }
-  const collect = (): void => { if (w.tower.brew?.ready) bot.use('tower', 'bench'); };
+  const collect = (): void => { const at = benchAt(w); if (w.tower.brew?.ready) bot.use(at.area, at.prop); };
 
   /** A trip round the forest: pick what is ripe, fight what comes near. `deep` goes on to the far clearing. */
   function forest(deep: boolean, until: number): void {
