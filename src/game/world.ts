@@ -4,6 +4,7 @@
 //
 // stepWorld(world, intent) advances every system one step, in a fixed order, and returns what happened. It is
 // the only thing that changes a World during play, so a test and the game always agree.
+import { arriveBy, newSlots, stepFeatures, type FeatureSlots } from '../features/rules';
 import { alive, dirToward, type Actor } from './actors';
 import { exitAt, roomNear } from './area';
 import { AREAS } from './areas';
@@ -19,6 +20,7 @@ import { dropFlights } from './flights';
 import { newDrops, stepDrops, type DropsState } from './drops';
 import { stepHitPause } from './hitFeel';
 import type { Intent } from './intent';
+import { newLand, stepLand, type LandState } from './land';
 import { newMage, stepMage, type Mage } from './mage';
 import { newMonsters, placeMonsters, stepMonsters, type MonstersState } from './monsters';
 import { newProgress, type Progress } from './progress';
@@ -30,8 +32,6 @@ import { beginStory, newStory, stepStory, storyAfter, storyIntent, type StorySta
 import { TWIN_RUNES } from './data/skills';
 import { START_SHAPES } from './data/spells';
 import { stepTimber } from './timber';
-import { enterFloor, newMine, nextFloor, stepMine, wayIn, type MineState } from './mine';
-import { MINE } from './areas/mine';
 import { stepLessons } from './lessons';
 import { newStates, stepStates, type StatesState } from './states';
 import { newTime, stepTime, type TimeState } from './time';
@@ -42,7 +42,7 @@ import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from
 import { stepRemarks, stepTalk } from './talk';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 20;
+export const WORLD_VERSION = 21;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -52,7 +52,8 @@ export interface AreaState {
   props: Record<string, Record<string, number>>;
 }
 
-export interface World {
+/** The game's own slots, and one for each feature of src/features/ that keeps something (features/rules.ts). */
+export interface World extends FeatureSlots {
   version: number;
   /** Steps played since the game began. */
   step: number;
@@ -76,8 +77,8 @@ export interface World {
   drops: DropsState;
   /** The lasting states spells left on actors (Wet, Burning, Muddy, Baked) and how long each has left. */
   states: StatesState;
-  /** The mine: the floor he is on and its seed, the deepest floor and lift stop reached (mine.ts). */
-  mine: MineState;
+  /** What has happened to the ground: fires in tall grass, ash, ditches and the water in them (land.ts). */
+  land: LandState;
   /**
    * Steps left of the mage's walk through an exit, 0 when he is not on his way out. He stepped onto an exit and
    * the world stands still for this long (the screen closes on him) before he is in the other area.
@@ -94,7 +95,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), mine: newMine(), crossing: 0,
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), ...newSlots(), land: newLand(), crossing: 0,
   };
   // a plain world has no story to lead the mage to the skill tree, so it starts with its first skill, the second rune slot
   world.progress.skills.push(TWIN_RUNES);
@@ -132,6 +133,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepSpells(world, events);            // A: spells going off, shots in flight
   stepTrail(world, events);             //    the last mage's old spells: undone by the same spell cast back at them
   stepStates(world, events);            //    lasting states counting down, Burning hurting (before the monsters, so its hurts are read this step)
+  stepLand(world, events);              //    the ground: tall grass burning, ditches dug and water running along them
   stepTide(world, events);              //    the beach's tide: Earth walls setting as banks, the water moving anyone it reaches, the turn at high water
   stepHotbar(world, intent, events);    //    the hotbar: which item is in hand, eating what is held
   stepDefense(world, intent, events);   // I: placing defenses, traps and wards firing, the night's waves (before the monsters, so their hits are read this step)
@@ -146,7 +148,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepGarden(world, intent, events);    //    the garden: the morning's growth, earth and water spells on the ground, sowing and harvesting
   stepTimber(world, events);            //    wood cutting: wind spells biting into the forest's trees, and trees coming down
   stepLessons(world, events);           //    the forest's rune stone: fire burning off its brambles, and using it to learn Wall
-  stepMine(world, events);              //    the mine: earth spells chipping and breaking rock, a floor's monsters all beaten
+  stepFeatures(world, events);          //    the features in src/features/: the mine's rocks breaking and its floors cleared
   stepDrops(world, events);             //    what all of those spilled: falling, settling, flying to the mage and into the bag
   stepRequests(world, intent, events);  // G: reads this step's events
   stepTower(world, intent, events, asked); // H: brewing, repairs, the store, the furniture
@@ -194,8 +196,7 @@ function stepCrossing(world: World, events: GameEvent[]): boolean {
   if (!exit || !AREAS[exit.to]) return true; // a save edited by hand: he stays where he is
   const from = m.area;
   m.area = exit.to;
-  // the mine is a fresh floor each time he comes onto one (mine.ts): he arrives at its ladder
-  const to = exit.to === MINE ? enterFloor(world, nextFloor(world, exit.id), events, wayIn(exit.id)) : exit.at;
+  const to = arriveBy(world, exit, events); // a feature's area may put him elsewhere: the mine, at a fresh floor's ladder
   // somebody may be standing where the road comes in: arrive beside them, not inside them
   const at = roomNear(areaHere(world), to.x, to.y, m.feet, actorsHere(world), m);
   m.x = at.x; m.y = at.y;

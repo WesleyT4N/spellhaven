@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { canStand, TILE, type Area } from '../src/game/area';
 import { areaOf } from '../src/game/areas';
-import { mineFloor } from '../src/game/areas/mine';
+import { mineFloor } from '../src/features/mine/rules/floor';
 import { echoAt, echoDone, echoesIn, echoKey } from '../src/game/areas/echoes';
 import { ECHOES, LESSON_XP, matchOf } from '../src/game/data/trail';
 import { RUNES } from '../src/game/data/runes';

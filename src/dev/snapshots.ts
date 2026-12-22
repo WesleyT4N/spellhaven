@@ -5,6 +5,7 @@
 // accept, whatever has changed since it was written. tests/snapshots.ts checks every one of them.
 // A change that wants its own moment adds a recipe here and names it when its preview is built.
 // Pure: it runs in Node.
+import { FEATURE_RECIPES } from '../features/tools';
 import { loadSave, saveText } from '../game/save';
 import type { World } from '../game/world';
 import { must } from '../must';
@@ -27,14 +28,17 @@ export const RECIPES: Recipe[] = [
   { id: 'town-morning', label: 'Town: a free morning', from: 'day-2', script: 'area town' },
   { id: 'forest', label: 'Forest: gathering', from: 'day-3', script: 'area forest' },
   { id: 'beach', label: 'Beach: low tide', from: 'day-3', script: 'area beach' },
-  { id: 'mine', label: 'Mine: floor 1', from: 'day-5', script: 'area mine' },
-  { id: 'mine-deep', label: 'Mine: floor 6', from: 'day-5', script: 'floor 6' },
+  ...FEATURE_RECIPES, // the features' own (src/features/): the mine's two
+  { id: 'meadow', label: 'Fire and water: the farm', from: 'day-2', script: 'area town; teach; regrow; job tobin-plots; clock 10:00; tp 15 16.8; face w; mana 100' },
+  { id: 'wildfire', label: 'Fire and water: the forest', from: 'day-3', script: 'area forest; teach; regrow; clock 13:00; tp 27.6 11.8; face e; mana 100' },
+  { id: 'raid-meadow', label: 'Fire and water: a raid', from: 'day-7-evening', script: 'area town; teach; regrow; clock 20:56; tp 38.4 14.6; face e; mana 100' },
   { id: 'raid-eve', label: 'Raid: the evening before', from: 'day-7-evening', script: 'area town' },
   { id: 'raid-night', label: 'Raid: the bell rings', from: 'day-7-evening', script: 'area town; clock 20:58' },
   { id: 'raid-domes', label: 'Raid: barrier domes', from: 'day-7-evening', script: 'area town; give barrier 2; tp 33 16; clock 20:50' },
-  { id: 'trail', label: 'Trail: the first old spell', from: 'day-5', script: 'teach ring; teach wall; floor 5; area hill; clock 7:00; tp 16.2 15.2; face w; mana 99' },
-  { id: 'trail-seal', label: 'Trail: the seal in the mine', from: 'day-5', script: 'teach ring; teach wall; floor 5; mana 99' },
+  { id: 'trail', label: 'Trail: the first old spell', from: 'day-5', script: 'teach; floor 5; area hill; clock 7:00; tp 16.2 15.2; face w; mana 99' },
+  { id: 'trail-seal', label: 'Trail: the seal in the mine', from: 'day-5', script: 'teach; floor 5; mana 99' },
   { id: 'tower-rich', label: 'Tower: stocked up', from: 'day-8', script: 'gold 500; give wood 20; give stone 20' },
+  { id: 'looks', label: 'Town: late sun', from: 'day-2', script: 'area town; tp 25 19; clock 17:10' },
 ];
 
 export interface Snapshot {

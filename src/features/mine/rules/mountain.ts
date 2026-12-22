@@ -1,9 +1,9 @@
 // The mountain: north of the town up a footpath, a stony shelf under a cliff, with the mine's mouth in the cliff
 // and the lift beside it. Walking into the mouth goes down to the mine's first floor; the lift goes down to the
 // deepest of every fifth floor the mage has reached (mine.ts), and has no way in until he has reached one. Its
-// ground and props as data (see ../area.ts). Nothing spawns here. The layout is a stand-in.
-import { blob, newArea, patch, stroke, TILE, type Area, type Exit, type Prop } from '../area';
-import { MINE, mineFloor, MOUTH_FRONT } from './mine';
+// ground and props as data (see src/game/area.ts). Nothing spawns here. The layout is a stand-in.
+import { blob, newArea, patch, stroke, TILE, type Area, type Exit, type Prop } from '../../../game/area';
+import { MINE, mineFloor, MOUTH_FRONT } from './floor';
 
 export const MOUNTAIN = 'mountain';
 export const COLS = 30;

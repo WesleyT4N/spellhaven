@@ -17,3 +17,9 @@ export interface Scene {
 let scene: Scene | null = null;
 export const setScene = (s: Scene): void => { scene = s; };
 export const getScene = (): Scene | null => scene;
+
+/** How the title screen is made. title.ts says, so that the play scene can go back to it without importing the screen that opens it. */
+let makeTitle: (() => Scene) | null = null;
+export const titleIs = (make: () => Scene): void => { makeTitle = make; };
+/** Leave the scene showing for the title screen. */
+export function toTitle(): void { if (makeTitle) setScene(makeTitle()); }

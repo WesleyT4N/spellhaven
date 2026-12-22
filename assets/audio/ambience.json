@@ -2,5 +2,9 @@
   "hearth": {
     "file": "audio/ambience/hearth.mp3",
     "volume": 0.3
+  },
+  "grass-fire": {
+    "file": "audio/ambience/grass-fire.mp3",
+    "volume": 0.3
   }
 }

@@ -1,7 +1,7 @@
 // The world as text, for looking at the game from a terminal or a test failure. Pure: runs in Node.
+import { featureMarks } from '../features/tools';
 import { alive } from '../game/actors';
 import { exitAt, propAt, terrainAtPx, TILE, type Terrain } from '../game/area';
-import { floorOf, isBroken, MINE } from '../game/areas/mine';
 import { spellPressed } from '../game/runes';
 import type { GameEvent } from '../game/events';
 import { clockText } from '../game/calendar';
@@ -35,7 +35,7 @@ export function asciiMap(world: World): string {
     if (rows[ty]?.[tx] !== undefined) rows[ty][tx] = ch;
   };
   for (const p of area.props) if (p.plant) put(p.x, p.y - 1, ripe(world, area.id, p) ? 'g' : ',');
-  if (area.id === MINE) for (const r of floorOf(world).rocks) if (!isBroken(world, r)) put(r.x, r.y - 1, 'r');
+  for (const mark of featureMarks(world)) put(mark.x, mark.y, mark.ch);
   if (area.id === 'town') for (const p of world.defense.placed) put(p.x, p.y, p.ward === 'trap' ? 't' : p.ward === 'ward' ? 'w' : 'b');
   for (const s of world.spells.shots) put(s.x, s.y, '*');
   for (const a of stateHere(world).actors) if (alive(a)) put(a.x, a.y, a.kind === 'villager' ? 'v' : a.id === 'inn-door' ? 'D' : a.kind === 'obstacle' && a.team === 'town' ? 'B' : a.kind === 'obstacle' ? 'o' : 'm');

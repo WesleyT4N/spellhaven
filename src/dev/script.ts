@@ -2,12 +2,11 @@
 // (play), `npm run sim` (scripts/sim.ts), and the browser hook that `npm run drive` talks to (dev/hook.ts).
 // Pure: it imports only the rules, so it runs in Node.
 //
-// Every command is one row of COMMANDS below: its name, the words it takes, what it does, and the code that
+// Every command is one row of COMMANDS below (or of a feature's, src/features/): its name, the words it takes, what it does, and the code that
 // turns it into steps or an edit. A press is one step with a key down, as the keyboard would send it; an edit
 // writes to the World between steps, which no key can do. Commands are separated by ; or new lines. 60 steps
 // are one second.
-import { MINE } from '../game/areas/mine';
-import { enterFloor } from '../game/mine';
+import { FEATURE_COMMANDS, FEATURE_ENTER } from '../features/tools';
 import { DIRS, vecOf, type Dir } from '../game/actors';
 import { TILE } from '../game/area';
 import { AREAS } from '../game/areas';
@@ -23,8 +22,12 @@ import { itemRow } from '../game/data/items';
 import { requestRow } from '../game/data/requests';
 import { noteDeed, openRequest, setPropStage } from '../game/requests';
 import { spawnMonster } from '../game/monsters';
-import { giveHint } from '../game/runes';
+import { newLand } from '../game/land';
+import { giveHint, learnShape } from '../game/runes';
+import { giveSkill, skillRow } from '../game/skills';
+import { TWIN_RUNES } from '../game/data/skills';
 import { stepWorld, type World } from '../game/world';
+import { num, type Command, type Out } from './commands';
 
 export type Op =
   | { kind: 'steps'; n: number; intent: Intent }
@@ -41,12 +44,6 @@ function dir(word: string | undefined, line: string): Dir {
   return d;
 }
 
-function num(word: string | undefined, line: string): number {
-  const n = Number(word);
-  if (word === undefined || !Number.isFinite(n)) throw new Error(`"${line}": expected a number, got "${word}"`);
-  return n;
-}
-
 /** A request's id, or an error naming the command. */
 function request(word: string | undefined, line: string): string {
   const id = word ?? '';
@@ -59,24 +56,6 @@ function shape(word: string | undefined, line: string): ShapeId {
   const id = word ?? '';
   if (!isShapeId(id)) throw new Error(`"${line}": expected a shape (${SHAPE_IDS.join(', ')})`);
   return id;
-}
-
-/** A command as written: the first three words after its name, every word of it (the name is `words[0]`), and the whole of it for error messages. */
-interface Said { a: string | undefined; b: string | undefined; c: string | undefined; words: readonly string[]; line: string }
-/** What a command adds to the script. */
-interface Out {
-  /** Hold an intent for n steps. */
-  steps(n: number, intent: Intent): void;
-  /** One step with these keys down. */
-  press(intent: Partial<Intent>): void;
-  /** Write to the World between steps. */
-  edit(run: (world: World) => void): void;
-}
-interface Command {
-  /** The words it takes after its name. */
-  takes: string;
-  does: string;
-  run(said: Said, out: Out): void;
 }
 
 /** The script language: every command by name. */
@@ -93,7 +72,6 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   lock: { takes: '', does: 'press aim lock (locks onto a foe, or lets go)', run: (_, out) => { out.press({ lock: true }); } },
   rune: { takes: '<n>', does: 'press rune key n (1 to 4)', run: ({ a, line }, out) => { out.press({ rune: num(a, line) - 1 }); } },
   shape: { takes: '<shape>', does: 'press a shape key (bolt, spray, ring or wall)', run: ({ a, line }, out) => { out.press({ shape: shape(a, line) }); } },
-  teach: { takes: '<shape>', does: 'the mage knows a shape from here on (an edit)', run: ({ a, line }, out) => { const id = shape(a, line); out.edit(w => { if (!w.spells.shapes.includes(id)) w.spells.shapes.push(id); }); } },
   interact: { takes: '', does: 'press interact', run: (_, out) => { out.press({ interact: true }); } },
   clear: { takes: '', does: 'press clear: the runes pressed so far are dropped', run: (_, out) => { out.press({ clear: true }); } },
   sleep: { takes: '', does: 'go to bed (only works next to the bed; no question asked)', run: (_, out) => { out.press({ sleep: true }); } },
@@ -124,14 +102,11 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   area: { takes: '<id>', does: 'put the mage where an area starts him (an edit, not a walk through an exit); `area mine` is floor 1', run: ({ a, line }, out) => {
     const area = AREAS[a ?? ''];
     if (!area) throw new Error(`"${line}": "${a}" is not an area (${Object.keys(AREAS).join(', ')})`);
-    // the mine is a fresh floor each time: `area mine` goes down to its first floor, as the mouth does
-    if (area.id === MINE) out.edit(w => intoMine(w, 1));
+    const enter = FEATURE_ENTER[area.id];
+    if (enter) out.edit(enter);
     else out.edit(w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; dropFlights(w); });
   } },
-  floor: { takes: '<n>', does: 'put the mage at the ladder of a fresh floor n of the mine (an edit, as the mouth or lift would)', run: ({ a, line }, out) => {
-    const n = Math.max(1, Math.round(num(a, line)));
-    out.edit(w => intoMine(w, n));
-  } },
+  ...FEATURE_COMMANDS, // the features' own (src/features/): `floor`, for the mine
   day: { takes: '<n>', does: 'move the calendar on n days (an edit: nothing else a night does happens)', run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.time.day += n; }); } },
   monster: { takes: '<row> <tx> <ty>', does: 'stand a monster at a tile position, as `dev:1`, `dev:2` ... (an edit; no monster lives in town by day)', run: ({ a, b, c, line }, out) => {
     const row = monsterRow(a ?? '').id, x = num(b, line) * TILE, y = num(c, line) * TILE;
@@ -157,6 +132,12 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   sell: { takes: '<item>', does: 'the other way: sell one to the store', run: ({ a }, out) => { out.press({ act: { kind: 'sell', item: a ?? '' } }); } },
   repair: { takes: '[id]', does: "ask for a tower repair, as the bench's screen does (only works at the bench; default `bench`)", run: ({ a }, out) => { out.press({ act: { kind: 'repair', repair: a ?? 'bench' } }); } },
   order: { takes: '<upgrade>', does: "order a tower upgrade at the smith's book", run: ({ a }, out) => { out.press({ act: { kind: 'order', upgrade: a ?? '' } }); } },
+  teach: { takes: '', does: 'every shape and both rune slots at once, with no lesson and no skill point (an edit)', run: (_, out) => { out.edit(w => {
+    for (const s of SHAPE_IDS) learnShape(w, [], s, 'stone');
+    const twin = skillRow(TWIN_RUNES);
+    if (twin) giveSkill(w, twin);
+  }); } },
+  regrow: { takes: '', does: 'the ground of every area as new: tall grass grown back, ditches gone (an edit)', run: (_, out) => { out.edit(w => { w.land = { ...newLand(), day: w.time.day }; }); } },
   learn: { takes: '<skill>', does: "ask to learn a skill, as the grimoire's Skills page does", run: ({ a }, out) => { out.press({ act: { kind: 'learn', skill: a ?? '' } }); } },
   upgrade: { takes: '<id>', does: 'have a tower upgrade built on the next step (an edit)', run: ({ a }, out) => { const id = a ?? ''; out.edit(w => { w.tower.upgrades.order = { id, day: w.time.day - 1 }; }); } },
   brew: { takes: '<recipe>', does: 'ask the bench to start a brew', run: ({ a }, out) => { out.press({ act: { kind: 'brew', recipe: a ?? '' } }); } },
@@ -226,14 +207,6 @@ export function runOps(ops: Op[], world: () => World, step: (intent: Intent) => 
 
 /** Run a script straight on a World with stepWorld (no scene). Returns every event it caused. */
 export const play = (world: World, text: string): GameEvent[] => runOps(parseScript(text), () => world, intent => stepWorld(world, intent));
-
-/** Down into the mine at floor `n`, as the mouth or the lift take him: a fresh floor, at its ladder. */
-function intoMine(w: World, n: number): void {
-  w.mage.area = MINE;
-  const at = enterFloor(w, n, []);
-  w.mage.x = at.x; w.mage.y = at.y;
-  dropFlights(w);
-}
 
 /** The `pickup` edit: every piece in the mage's area is his, without the walk (the rules' own pickup is stepDrops). */
 function pickUpAll(w: World): void {
