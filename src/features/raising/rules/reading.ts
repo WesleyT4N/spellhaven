@@ -37,4 +37,4 @@ export function asks(world: World, stone: number): Element {
 }
 export const isLit = (world: World, stone: number): boolean => (world.floors.lit[stone] ?? 0) > world.step;
 /** How much of its light a stone has left, 1 (just lit) to 0 (out). */
-export const lightLeft = (world: World, stone: number): number => Math.max(0, ((world.floors.lit[stone] ?? 0) - world.step) / LIT_STEPS);
+export const lightLeft = (world: World, stone: number): number => Math.min(1, Math.max(0, ((world.floors.lit[stone] ?? 0) - world.step) / LIT_STEPS));

@@ -52,7 +52,7 @@ export const ASKS: ReadonlyArray<readonly [Element, Element, Element, Element]> 
 ];
 
 /** The plans by the door: where they stand (tiles), what the interact key does at them, and the word for it on the touch screen's button. */
-export const PLANS = { tx: 13.1, ty: 11.9 }, PLANS_USE = 'plans';
+export const PLANS = { tx: 12.25, ty: 11.75 }, PLANS_USE = 'plans';
 export const RAISING_USES = { [PLANS_USE]: 'Plans' } as const;
 
 export const RAISING_ITEMS: readonly ItemRow[] = [

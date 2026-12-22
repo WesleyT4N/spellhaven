@@ -14,7 +14,7 @@ import { FLOOR_ROWS, STONES } from '../rules/tables';
 
 /** Everything the next floor takes, for a snapshot that opens with it in the bag. */
 const WORKSHOP_GOODS = 'give stone 60; give ore 15; give boss-heart 1', TOP_GOODS = 'give deepstone 12; give boss-heart 2';
-const BY_THE_DOOR = 'area hill; tp 13.4 13.2; face n; clock 10:00; mana 999; give potion-blue 6';
+const BY_THE_DOOR = 'area hill; tp 12.25 12.6; face n; clock 10:00; mana 999; give potion-blue 6';
 
 export const raisingTools: FeatureTools = {
   commands: {

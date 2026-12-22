@@ -103,7 +103,7 @@ function drawTopWindows(c: Ctx, world: World): void {
 /** Where daylight comes into a room, in map pixels across: under each of its windows, and how much of it today's sky lets through. */
 export function daylight(world: World): { at: readonly number[]; wide: number; k: number } {
   // (more of it comes in where the wall is down, and there is no fire to help it)
-  if (world.mage.area !== TOWER_TOP && !floorOpen(world, HOME_FLOOR)) return { at: [RUIN_HOLE.x + RUIN_HOLE.w / 2, 204], wide: 170, k: 1.35 };
+  if (world.mage.area !== TOWER_TOP && !floorOpen(world, HOME_FLOOR)) return { at: [RUIN_HOLE.x + RUIN_HOLE.w / 2, 204], wide: 170, k: 0.8 };
   if (world.mage.area !== TOWER_TOP) return { at: WINDOWS.map(w => w.x + 16), wide: 96, k: 1 };
   const sky = weatherNow(world);
   return { at: [32, 100, 168].map(x => TOP_WINDOWS.x + x), wide: 120, k: sky === 'clear' ? 1.15 : sky === 'fog' ? 0.95 : sky === 'rain' ? 0.75 : 0.55 };

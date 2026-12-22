@@ -1,0 +1,248 @@
+// Raising the tower: a new game's is a ruin inside and out, each floor takes its materials and its jobs, the four rune
+// stones wake and have to burn at once, a layer comes up and stays, each floor opens what stands on it, boss hearts and
+// deepstone, the plans, a save from before, and that a plain World has none of it.
+import assert from 'node:assert/strict';
+import { play } from '../src/dev/script';
+import { canStand } from '../src/game/area';
+import { areaOf } from '../src/game/areas';
+import { floorOpen, FLOORS, floorsUp, HOME_FLOOR, roofShift, SPIRE_DOWN, WORKSHOP } from '../src/game/areas/floors';
+import { hill } from '../src/game/areas/hill';
+import { TOWER_TOP } from '../src/game/areas/towerTop';
+import { countItem } from '../src/game/bag';
+import { spill } from '../src/game/drops';
+import { ITEMS } from '../src/game/data/items';
+import { MONSTERS } from '../src/game/data/monsters';
+import { eventsOf, type GameEvent } from '../src/game/events';
+import { areaIn } from '../src/game/here';
+import { IDLE } from '../src/game/intent';
+import { loadSave, saveText } from '../src/game/save';
+import { newGame, newWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { orderBlock } from '../src/game/upgrades';
+import { upgradeRow } from '../src/game/data/upgrades';
+import { featuresAfter } from '../src/features/rules';
+import { soundsForEvents } from '../src/scenes/sound';
+import { NO_UI } from '../src/scenes/controls';
+import { patchOf } from '../src/features/growing/rules/grown';
+import { PlansOverlay } from '../src/features/raising/look/plans';
+import { RaisingView } from '../src/features/raising/look/view';
+import { ParticleFx } from '../src/scenes/particleFx';
+import { canStock, needs } from '../src/features/raising/rules/needs';
+import { asks, awake, isLit, lightLeft, nextFloor } from '../src/features/raising/rules/reading';
+import { stoneAt, stoneId } from '../src/features/raising/rules/stands';
+import { ASKS, DEEPSTONE, FLOOR_ROWS, HEART, LIT_STEPS, PLANS_USE, RUBBLE, STONES, type Element } from '../src/features/raising/rules/tables';
+import { must } from '../src/must';
+import { obj, parseObj } from './helpers/json';
+
+const AT_PLANS = 'area hill; tp 12.25 12.6; face n';
+/** A tower at some stage, with the hill's fallen rubble cleared and the mage on the hill. */
+const raising = (script = ''): World => { const w = newWorld(3); play(w, `grow; ruin; calm; unwild fallen; area hill; ${script}`); return w; };
+/** What the rules say when a spell of an element lands on a stone. */
+function land(w: World, stone: number, tag: Element, times = 1): GameEvent[] {
+  const events: GameEvent[] = Array.from({ length: times }, () => ({ type: 'effect-landed', effect: { tag, damage: 1 }, source: 'mage', target: { kind: 'prop', id: stoneId(stone) }, x: 0, y: 0 }));
+  featuresAfter(w, IDLE, events);
+  return events.slice(times);
+}
+const types = (es: readonly GameEvent[]): string[] => es.map(e => e.type);
+/** Light every stone with what it asks for. */
+const lightAll = (w: World): GameEvent[] => STONES.flatMap((_, i) => land(w, i, asks(w, i)));
+const goods = (floor: number): string => must(FLOOR_ROWS[floor], 'a floor').items.map(i => `give ${i.item} ${i.count}`).join('; ');
+
+// ---- the tables hang together
+assert.deepEqual(FLOOR_ROWS.map(f => f.id), [...FLOORS]);
+for (const f of FLOOR_ROWS) for (const i of f.items) assert.ok(ITEMS.some(x => x.id === i.item), `${i.item} is an item`);
+assert.equal(ASKS.length, FLOOR_ROWS.reduce((n, f) => n + f.layers, 0), 'every layer has its own way round');
+ASKS.forEach((row, n) => {
+  assert.equal(new Set(row).size, 4, `layer ${n} asks for all four elements`);
+  const before = ASKS[n - 1];
+  if (before) row.forEach((el, i) => assert.notEqual(el, before[i], `stone ${i} asks for something new on layer ${n}`));
+});
+// a raid's leader drops its heart every time, and deep rock is only in the deep of the mine
+for (const id of [HEART, DEEPSTONE]) assert.ok(ITEMS.some(i => i.id === id));
+const leaders = MONSTERS.filter(m => m.drops.some(d => d.item === HEART));
+assert.ok(leaders.length >= 2 && leaders.every(m => m.drops.some(d => d.item === HEART && d.chance === 1)));
+
+// ---- a plain World's tower is whole, and nothing stands round it
+{
+  const w = newWorld(1);
+  assert.equal(nextFloor(w), null);
+  assert.equal(floorsUp(w), 2, 'all but the top floor, which its five upgrades still open there');
+  assert.equal(areaIn(w, 'hill').props.some(p => p.id === stoneId(0)), false);
+  assert.deepEqual(land(w, 0, 'earth'), []);
+}
+
+// ---- a new game's is a ruin inside too: the bed and the bench, and no stairs, fire or bookshelf
+{
+  const w = newGame(1), room = areaIn(w, 'tower'), whole = areaOf('tower');
+  assert.deepEqual([w.floors.ruined, w.floors.up, floorOpen(w, HOME_FLOOR)], [true, 0, false]);
+  const has = (id: string): boolean => room.props.some(p => p.id === id);
+  assert.ok(has('bed') && has('bench') && !has('fireplace') && !has('stairs-up'));
+  assert.equal(room, areaIn(w, 'tower'), 'the same ruin is the same Area');
+  // he can get from his bed to the door and the bench whatever has come down
+  for (const e of whole.exits.filter(x => !x.floor)) assert.ok(canStand(room, (e.x0 + e.x1) / 2, e.y0 - 6, w.mage.feet), 'the door is clear');
+  assert.ok(canStand(room, w.mage.x, w.mage.y, w.mage.feet) || w.mage.area !== 'tower');
+  // every order waits for a floor
+  for (const id of ['pot', 'crystal', 'still', 'stormglass']) { w.progress.gold = 999; assert.equal(orderBlock(w, must(upgradeRow(id), id)), 'locked'); }
+}
+
+// ---- the stones and the plans stand clear of everything on the hill, finished or wild
+for (const script of ['floors 1', 'floors 1; unwild']) {
+  const w = raising(script), a = areaIn(w, 'hill');
+  const mine = a.props.filter(p => p.id === 'plans' || p.id.startsWith('tower-stone-'));
+  assert.equal(mine.length, STONES.length + 1);
+  for (const p of mine) {
+    const s = must(p.solid, 'its solid');
+    for (const q of hill.props) if (q.solid && !q.upgrade) {
+      const apart = Math.abs(p.x - q.x) >= s.halfW + q.solid.halfW || p.y + s.down <= q.y - q.solid.up || q.y + q.solid.down <= p.y - s.up;
+      assert.ok(apart, `${p.id} stands clear of ${q.id}`);
+    }
+    for (const [dx, dy] of [[0, 16], [0, -26], [34, 0], [-34, 0]] as const) assert.ok(canStand(a, p.x + dx, p.y + dy, w.mage.feet), `there is room to walk round ${p.id}`);
+    assert.ok(!hill.exits.some(e => p.x > e.x0 - 20 && p.x < e.x1 + 20 && p.y > e.y0 - 20 && p.y < e.y1 + 20));
+  }
+}
+
+// ---- the home: its stones sleep until the rubble is cleared, then want all four elements at once
+{
+  const w = newWorld(3);
+  play(w, 'grow; ruin; calm; area hill');
+  assert.equal(awake(w), false);
+  assert.deepEqual(land(w, 0, asks(w, 0)), [], 'a sleeping stone does nothing');
+  assert.match(must(areaIn(w, 'hill').props.find(p => p.id === stoneId(0)), 'a stone').sprite, /tower-stone\.png$/);
+  // the real spell on the real rubble wakes them
+  w.town.cleared = [];
+  const cleared: GameEvent[] = [{ type: 'effect-landed', effect: { tag: 'earth', damage: 1 }, source: 'mage', target: { kind: 'prop', id: must(areaIn(w, 'hill').props.find(p => patchOf(p.id) === RUBBLE), 'the rubble').id }, x: 0, y: 0 }];
+  featuresAfter(w, IDLE, cleared);
+  assert.ok(types(cleared).includes('stones-woke'), types(cleared).join());
+  assert.ok(awake(w));
+  // the wrong element does nothing, the right one lights it, once however often it lands
+  const [first, second] = [asks(w, 0), asks(w, 1)];
+  assert.deepEqual(land(w, 0, second), []);
+  const lit = land(w, 0, first, 3);
+  assert.deepEqual(eventsOf(lit, 'stone-lit').map(e => [e.stone, e.element, e.lit]), [[0, first, 1]]);
+  assert.ok(soundsForEvents(lit).length > 0, 'it is heard');
+  assert.ok(isLit(w, 0) && lightLeft(w, 0) === 1);
+  assert.match(must(areaIn(w, 'hill').props.find(p => p.id === stoneId(0)), 'a stone').sprite, new RegExp(`${first}-lit\\.png$`));
+  // it goes out by itself, and is lit again
+  const out = play(w, `wait ${LIT_STEPS + 1}`);
+  assert.deepEqual(eventsOf(out, 'stone-out').map(e => e.stone), [0]);
+  assert.ok(!isLit(w, 0) && w.floors.up === 0);
+  // a spell on one that burns keeps it burning
+  land(w, 0, first); play(w, 'wait 300'); land(w, 0, first);
+  assert.equal(lightLeft(w, 0), 1);
+  const up = lightAll(w);
+  assert.deepEqual(eventsOf(up, 'floor-raised').map(e => e.floor), [HOME_FLOOR]);
+  assert.ok(floorOpen(w, HOME_FLOOR) && !floorOpen(w, WORKSHOP));
+  assert.ok(areaIn(w, 'tower').props.some(p => p.id === 'fireplace'), 'the room is a home again');
+  assert.equal(orderBlock(w, must(upgradeRow('pot'), 'pot')), 'gold', 'and the pot can be ordered');
+  assert.equal(orderBlock(w, must(upgradeRow('stormglass'), 'stormglass')), 'locked');
+  assert.equal(awake(w), false, 'the workshop has to be earned first');
+}
+
+// ---- the real spells do it too, one after the other round the tower, well inside a stone's burning
+{
+  const w = raising();
+  const at = (i: number): string => { const p = stoneAt(i); return `tp ${p.x / 32} ${(p.y + 32) / 32}; face n`; };
+  const rune = { fire: 1, water: 2, earth: 3, wind: 4 } as const;
+  const events = STONES.flatMap((_, i) => play(w, `${at(i)}; mana 99; clear; rune ${rune[asks(w, i)]}; shape bolt; cast; wait 70`));
+  assert.equal(eventsOf(events, 'stone-lit').length, 4);
+  assert.equal(eventsOf(events, 'floor-raised').length, 1);
+}
+
+// ---- the workshop: materials and jobs, given at the plans, and only there
+{
+  const w = raising('floors 1');
+  assert.deepEqual(needs(w).map(n => n.have), [0, 0, 0, 0]);
+  const refused = (script: string): string[] => eventsOf(play(w, script), 'act-refused').map(e => `${e.act}:${e.reason}`);
+  assert.deepEqual(refused(`${AT_PLANS}; ${goods(1)}; stock`), ['stock:items'], 'the jobs are missing');
+  play(w, `helped ${must(FLOOR_ROWS[1], 'the workshop').jobs}`);
+  assert.ok(canStock(w));
+  assert.deepEqual(refused('tp 20 15; stock'), ['stock:far']);
+  // a finished request is a job
+  const jobs = w.floors.jobs;
+  featuresAfter(w, IDLE, [{ type: 'request-done', request: 'wick-lantern', villager: 'wick', reward: {}, hearts: 0 }]);
+  assert.equal(w.floors.jobs, jobs + 1);
+  const given = play(w, `${AT_PLANS}; stock`);
+  assert.deepEqual(types(given).filter(t => t === 'floor-stocked' || t === 'stones-woke'), ['floor-stocked', 'stones-woke']);
+  assert.deepEqual(['stone', 'ore', HEART].map(i => countItem(w.bag, i)), [0, 0, 0], 'all of it is given');
+  assert.deepEqual(refused(`${goods(1)}; stock`), ['stock:far'], 'the plans are gone from there: it is a stack of stone now');
+  // a layer up stays up, through a save and a night, and the next asks for the elements in other places
+  const before = STONES.map((_, i) => asks(w, i));
+  assert.deepEqual(types(lightAll(w)).filter(t => t.endsWith('raised')), ['layer-raised']);
+  assert.equal(w.floors.layers, 1);
+  assert.ok(STONES.every((_, i) => !isLit(w, i) && asks(w, i) !== before[i]));
+  const back = must(loadSave(saveText(w)), 'the save');
+  assert.deepEqual(back.floors, w.floors);
+  play(w, 'day 1; wait 1; area hill');
+  assert.equal(w.floors.layers, 1);
+  assert.deepEqual(types(lightAll(w)).filter(t => t.endsWith('raised')), ['layer-raised', 'floor-raised']);
+  assert.ok(floorOpen(w, WORKSHOP) && !floorOpen(w, TOWER_TOP));
+  // and the top floor, whose stairs come with it
+  const stairs = (): boolean => areaIn(w, 'tower').exits.some(e => e.to === TOWER_TOP);
+  assert.ok(!stairs());
+  play(w, `${AT_PLANS}; helped 14; ${goods(2)}; stock`);
+  const layers = must(FLOOR_ROWS[2], 'the top floor').layers;
+  for (let n = 0; n < layers; n++) lightAll(w);
+  assert.ok(floorOpen(w, TOWER_TOP) && stairs());
+  assert.equal(nextFloor(w), null);
+  assert.deepEqual(land(w, 0, 'fire'), [], 'the stones sleep for good');
+  assert.ok(!areaIn(w, 'hill').props.some(p => p.id === 'plans'));
+}
+
+// ---- outside, the roof follows the layers
+assert.deepEqual([roofShift(0, 0), roofShift(1, 0), roofShift(2, 0), roofShift(3, 0)], [0, 0, 0, 0]);
+assert.ok(roofShift(1, 1) > 0 && roofShift(2, 1) < roofShift(2, 2) && roofShift(2, 2) < 0 && roofShift(2, 1) > -SPIRE_DOWN);
+
+// ---- the camera looks up while a layer rises and comes back to him, and it lands with a thud
+{
+  const w = raising(), v = new RaisingView(), fx = new ParticleFx();
+  const events = lightAll(w);
+  v.onEvents(events, fx, w);
+  let most = 0, thuds = 0, steps = 0;
+  for (let g = v.gaze(); g && steps < 600; g = v.gaze(), steps++) { most = Math.max(most, g.k); v.step(w, fx); if (v.takeThud()) thuds++; }
+  assert.equal(most, 1);
+  assert.equal(thuds, 1);
+  assert.ok(steps > 60 && steps < 240, `it takes a moment, not long (${steps} steps)`);
+}
+
+// ---- the plans' screen only asks, and only once he has everything
+{
+  const w = raising('floors 1'), asked: unknown[] = [];
+  const o = new PlansOverlay(w, a => asked.push(a));
+  o.update({ ...NO_UI, confirm: true });
+  assert.deepEqual(asked, []);
+  play(w, `helped 6; ${goods(1)}`);
+  assert.equal(o.update({ ...NO_UI, confirm: true }), 'close');
+  assert.deepEqual(asked, [{ kind: 'stock' }]);
+  assert.equal(o.update({ ...NO_UI, cancel: true }), 'close');
+  assert.ok(areaIn(w, 'hill').props.some(p => p.use === PLANS_USE));
+}
+
+// ---- a heart left on the ground is not lost with the day's other drops
+{
+  const w = raising('floors 1; area town');
+  for (const item of [HEART, 'shroom']) spill(w, [], item, 1, w.mage.x + 300, w.mage.y);
+  // (he stays out until he drops, and wakes to a new day)
+  assert.ok(eventsOf(play(w, 'clock 0:59; wait 400'), 'day-started').length === 1);
+  assert.deepEqual([countItem(w.bag, HEART), countItem(w.bag, 'shroom')], [1, 0]);
+}
+
+// ---- a game from version 24: a growing one gets the floors its upgrades had shown, any other keeps its whole tower
+{
+  const old = (built: string[], growing: boolean): World => {
+    const w = newWorld(5);
+    if (growing) play(w, 'grow');
+    const save = parseObj(saveText(w));
+    save['version'] = 24;
+    const world = obj(save, 'world');
+    world['version'] = 24;
+    delete world['floors'];
+    const tower = obj(save, 'world.tower');
+    obj(tower, 'upgrades')['built'] = built;
+    return must(loadSave(JSON.stringify(save)), 'the old save');
+  };
+  for (const [built, up] of [[[], 0], [['pot'], 1], [['pot', 'crystal', 'rack'], 2], [['pot', 'crystal', 'rack', 'still', 'door'], 3]] as const) {
+    const w = old([...built], true);
+    assert.deepEqual([w.version, w.floors.ruined, w.floors.up], [WORLD_VERSION, true, up], `${built.length} upgrades`);
+  }
+  assert.equal(old([], false).floors.ruined, false);
+}
+console.log('raising ok');

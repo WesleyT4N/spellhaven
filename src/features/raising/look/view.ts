@@ -5,6 +5,7 @@
 // is not saved.
 import type { Model } from '../../../engine/modelFile';
 import type { Prop } from '../../../game/area';
+import { TOWER_DOOR } from '../../../game/areas/hill';
 import { ROOF_RIDE, roofShift } from '../../../game/areas/floors';
 import type { GameEvent } from '../../../game/events';
 import type { Tier } from '../../../game/hitFeel';
@@ -24,7 +25,11 @@ import { PlansOverlay } from './plans';
 import { areaHere } from '../../../game/here';
 
 /** Steps a layer takes to come up. */
-const RISE = 80;
+const RISE = 96;
+/** While it does, the camera looks up at the tower: steps to get there, until when it stays, and when it is back on the mage. */
+const LOOK = { there: 26, stay: 112, back: 146 };
+/** What it looks at: the middle of the tower's upper half, whatever stands of it. */
+const TOP = { x: TOWER_DOOR.x, y: TOWER_DOOR.y - 160 };
 /** Heights on the tower's models (art-src/models/growth.ts): the top of the mended wall, and of the open tower's under its battlements. */
 const MENDED = 130, SHAFT = 182;
 /** How far over the mended wall its roof hangs before it comes down on it. */
@@ -59,23 +64,32 @@ export class RaisingView implements FeatureView {
   private move: { t: number; up: number; layers: number } | null = null;
   private now = { ruined: false, up: 3, layers: 0 };
   private thuds = 0;
+  /** Steps since the camera began to look up, or null. */
+  private look: number | null = null;
 
-  clear(): void { this.move = null; }
+  clear(): void { this.move = null; this.look = null; }
   takeMemory(): null { return null; }
 
   onEvents(events: readonly GameEvent[], _parts: ParticleFx, world: World): void {
     // (its events come after the World has changed: before the last layer of a floor there was one floor less)
-    for (const e of events) if (e.type === 'layer-raised') this.move = { t: 0, up: e.layer === e.of ? world.floors.up - 1 : world.floors.up, layers: e.layer - 1 };
+    for (const e of events) if (e.type === 'layer-raised') { this.move = { t: 0, up: e.layer === e.of ? world.floors.up - 1 : world.floors.up, layers: e.layer - 1 }; this.look = 0; }
     this.read(world);
   }
 
   step(world: World, fx: ParticleFx): void {
     this.read(world);
     if (this.move && ++this.move.t >= RISE) { this.move = null; this.thuds++; }
+    if (this.look !== null && ++this.look >= LOOK.back) this.look = null;
     if (world.mage.area !== 'hill') return;
     STONES.forEach((_, i) => { if (isLit(world, i)) { const p = stoneAt(i), el = asks(world, i); fx.hold(`stone:${i}:${el}`, BURN[el], p.x, p.y + 1); } });
   }
   private read(world: World): void { const { ruined, up: n, layers } = world.floors; this.now = { ruined, up: n, layers }; }
+
+  gaze(): { x: number; y: number; k: number } | null {
+    const t = this.look;
+    if (t === null) return null;
+    return { ...TOP, k: heave(t < LOOK.there ? t / LOOK.there : t < LOOK.stay ? 1 : 1 - (t - LOOK.stay) / (LOOK.back - LOOK.stay)) };
+  }
 
   takeThud(): { tier: Tier; sound: SoundName } | null {
     const n = this.thuds;

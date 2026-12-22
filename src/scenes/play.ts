@@ -445,9 +445,16 @@ export class PlayScene implements Scene {
     }
   }
 
+  /** Where the camera looks: at the mage, or some of the way to what a feature wants seen (the tower's top as a floor rises). */
+  private gazed(): { x: number; y: number } {
+    const m = this.world.mage;
+    for (const v of this.views) { const g = v.gaze?.(); if (g) return { x: m.x + (g.x - m.x) * g.k, y: m.y + (g.y - m.y) * g.k }; }
+    return m;
+  }
+
   /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. An area smaller than the screen (the tower's room) is centred, sideways on the screen and up and down in the space above the bars at the bottom, so they do not cover its door. */
   private camera(): { x: number; y: number } {
-    const area = areaHere(this.world), m = this.cut ?? this.world.mage;
+    const area = areaHere(this.world), m = this.cut ?? this.gazed();
     const clamp = (v: number, max: number, taken = 0): number => Math.round(max < 0 ? Math.min(0, (max + taken) / 2) : Math.max(0, Math.min(max, v)));
     return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H, BOTTOM_BARS) };
   }

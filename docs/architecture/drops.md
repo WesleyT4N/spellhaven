@@ -11,7 +11,7 @@ flowchart TD
   land --> rest["at rest"]
   rest -- "canPull: landed, SETTLE steps out,<br/>mage up and within PULL" --> fly["drop-pulled: flies straight at him,<br/>faster each step, up to his satchel"]
   fly -- "within CATCH" --> catch["grant(): into the bag, bag.trip outside the town,<br/>drop-collected"]
-  day["day-started"] -. "sweeps every piece left" .-> sd
+  day["day-started"] -. "sweeps every piece left,<br/>but for items marked keep" .-> sd
 ```
 
 ```mermaid
@@ -23,7 +23,7 @@ stateDiagram-v2
   air --> resting: too slow to bounce (drop-landed)
   resting --> flying: settled, mage within PULL (drop-pulled)
   flying --> [*]: reaches him (drop-collected)
-  resting --> [*]: a new day
+  resting --> [*]: a new day (into the bag, if its item is marked keep)
 ```
 
 - **The World.** `world.drops` is `{ list, next }`: every piece of every area, each a `Drop` with an id (from `next`), its area, item and count, where it is (`x`, `y`) and how high (`h`), its speed (`vx`, `vy`, `vh`), the steps since it popped out (`t`), its bounces and the steps it has been flying. All of it moves only in `stepDrops`, with the World's random numbers, so a save in mid-air plays on the same.
