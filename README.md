@@ -67,6 +67,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run trailart`, `npm run trailsfx` | Rebuild the last mage's clips from `art-src/trail/` (needs Python with Pillow), and the sounds of her old spells (needs Python with numpy, and ffmpeg) |
 | `npm run growthart` | Rebuild the growing town's huts, stone houses, walls, tower looks and wild patches from the finished buildings' pictures, and the travellers from `art-src/growth/` (needs Python with Pillow and numpy) |
 | `npm run raisingart` | Rebuild the ruined tower room, the rune stones, the plans and the boss heart's icon (needs Python with Pillow and numpy) |
+| `npm run queenart` | Cut the mage queen's strips, her stones and what stands in her hall from `art-src/queen/` (needs Python with Pillow) |
 | `npm run raidart` | Cut the Dusk Moth's, Bark Ram's, Balm Toad's, Briar Mother's and Slag Golem's strips from `art-src/raid/`, and draw the raid's marks into the UI kit: the weak and resisted marks, the gate arrows, the boss's skull and the element pips (needs Python with Pillow) |
 | `npm run towertop` | Rebuild the tower's top floor and what stands on it from `art-src/tower-top/` (needs Python with Pillow) |
 | `npm run workshop` | Rebuild the tower's workshop and its furniture from `art-src/workshop/` (needs Python with Pillow) |

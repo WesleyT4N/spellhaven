@@ -46,7 +46,7 @@ import { drawToasts } from '../scenes/toasts';
 import { storySpeaker } from './scriptCatalogue';
 import { must } from '../must';
 
-registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png', '../../assets/characters/last-mage/wait.png', '../../assets/props/{sela,orrin,bathhouse,waygate,stone-inn,stone-smithy,stone-farmhouse,stone-cottage}.png'], { query: '?url', import: 'default', eager: true }));
+registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png', '../../assets/characters/last-mage/wait.png', '../../assets/monsters/mage-queen/idle.png', '../../assets/props/{sela,orrin,bathhouse,waygate,stone-inn,stone-smithy,stone-farmhouse,stone-cottage}.png'], { query: '?url', import: 'default', eager: true }));
 registerAssetData(import.meta.glob(['../../assets/ui/kit.json', '../../assets/characters/last-mage/last-mage.json', '../../assets/ink.json'], { import: 'default', eager: true }));
 
 /** The preview's copy of the script: the same object the game's `line()` reads, so writing here changes what the screens say. */
@@ -190,11 +190,12 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
 
   if (family === 'card') return { backdrop: /^(opening|scout|dusk)/.test(key) ? 'town' : 'tower', parts: (lines.length ? lines : ['']).map(l => (quick: boolean) => card(l, quick)), start: at };
 
-  if (family === 'memory') {
+  const teller = family === 'memory' ? 'last-mage' : family === 'queen' ? 'mage-queen' : null;
+  if (teller) {
     // her lines beside her face, as they type out; she herself is the play scene's to draw
-    const line = lines[at] ?? '';
+    const line = lines[at] ?? '', face = must(FEATURE_FACES[teller], `the portrait of ${teller}`);
     return { backdrop: 'tower', parts: [quick => {
-      const overlay = new MemoryOverlay({ cut: null }, { x: 0, y: 0, lines: [line], speaker: 'last-mage', draw: () => {}, face: must(FEATURE_FACES['last-mage'], 'the last mage\'s portrait') }, NOWHERE);
+      const overlay = new MemoryOverlay({ cut: null }, { x: 0, y: 0, lines: [line], speaker: teller, draw: () => {}, face }, NOWHERE);
       while (!overlay.saying) overlay.update(NO_UI);
       if (quick) { overlay.update(press()); for (let i = 0; i < 25; i++) overlay.update(NO_UI); }
       return { overlay };
