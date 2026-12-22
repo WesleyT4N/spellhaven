@@ -31,6 +31,7 @@ import { HEART_POINTS } from '../game/villagers';
 import { newGame, type World } from '../game/world';
 import { NO_UI, type UiInput } from '../scenes/controls';
 import { StoryCardOverlay } from '../scenes/overlays/card';
+import { MemoryOverlay } from '../scenes/overlays/cutscene';
 import { DaySummaryOverlay } from '../scenes/overlays/daySummary';
 import { GrimoireOverlay } from '../scenes/overlays/grimoire';
 import { NameTownOverlay } from '../scenes/overlays/nameTown';
@@ -190,6 +191,17 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
   const lines = SCRIPT[id] ?? [], [family, key = '', part] = id.split('.'), at = Math.min(o.line ?? 0, Math.max(0, lines.length - 1));
 
   if (family === 'card') return { backdrop: key === 'opening' ? 'black' : 'tower', parts: [quick => card(lines.filter(Boolean), key === 'opening' ? 1 : 0.72, quick)] };
+
+  if (family === 'memory') {
+    // her lines under the black bars, as they type out; she herself is the play scene's to draw
+    const middle = { x: 0, y: 0 }, line = lines[at] ?? '';
+    return { backdrop: 'tower', parts: [quick => {
+      const overlay = new MemoryOverlay({ cut: null }, middle, { ...middle, lines: [line], speaker: 'last-mage', draw: () => {} });
+      while (!overlay.saying) overlay.update(NO_UI);
+      if (quick) { overlay.update(press()); for (let i = 0; i < 25; i++) overlay.update(NO_UI); }
+      return { overlay };
+    }] };
+  }
 
   if (family === 'story') {
     const who = storySpeaker(key);

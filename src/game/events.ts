@@ -216,7 +216,7 @@ export type GameEvent =
   | { type: 'patch-cleared'; patch: string; element: Element; x: number; y: number; pieces: Array<{ x: number; y: number }>; left: number }
   | { type: 'building-woke'; boon: BoonId; element: Element; x: number; y: number }
   | { type: 'bathed'; x: number; y: number }
-  // what the features report (src/features/): the mine's rocks and floors
+  // what the features report (src/features/): the mine's rocks and floors, the last mage's old spells
   | FeatureEvent
   ;
 

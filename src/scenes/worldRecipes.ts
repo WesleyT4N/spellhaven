@@ -4,7 +4,7 @@
 // Bursts play once: hits, puffs, a defense going off. Steady effects run for as long as a view holds them: the fires
 // in the hearths, the forge and under the stew pot, smoke off a chimney, drips off wet washing, bubbles in a brew.
 // The numbers and colours are Claude's picks, made to match the spells' toon look.
-import { FEATURE_BURSTS } from '../features/looks';
+import { FEATURE_BURSTS, FEATURE_STEADY } from '../features/looks';
 import { HELD, type Emitter } from './particles';
 
 /** An impact: a bright flash, a ring of sparks and bits flying off, in one element's colours. */
@@ -175,7 +175,7 @@ const BURST_ROWS = {
     { at: 'hit', n: 14, kind: 'leaf', shape: { box: [14, 4, 12] }, up: [20, 50], spread: 50, grav: 60, drag: 1.4, swirl: [1, 3], size: [2.5, 2], life: [0.9, 1.4], ramp: 'smoke', spin: [5, 10] },
     { at: 'hit', t: 0.2, rate: 14, dur: 0.9, kind: 'puff', shape: { box: [12, 4, 14] }, dir: [1, 0, 0], speed: [3, 6], up: [12, 20], spread: 4, drag: 0.3, size: [5, 14], life: [1.2, 1.8], ramp: 'cloud', rampFrom: 1, a: 0.85 },
   ],
-  ...FEATURE_BURSTS, // the features' own (src/features/): rock chipping and breaking, the mine's holes opening
+  ...FEATURE_BURSTS, // the features' own (src/features/): rock chipping and breaking, the mine's holes opening, the last mage's old spells answered
   /** Cut stone grinding up out of the ground as a course of wall rises (growth.ts). */
   'stone-rise': [
     { at: 'hit', n: 10, kind: 'puff', shape: { box: [26, 4, 2] }, radial: [6, 16], up: [6, 16], drag: 1.6, size: [5, 10], life: [0.6, 1], ramp: 'sand', a: 0.85 },
@@ -375,6 +375,7 @@ const STEADY_ROWS = {
   'bath-steam': [
     { at: 'hit', rate: 7, dur: HELD, kind: 'puff', shape: { box: [36, 14, 1] }, up: [9, 16], spread: 3, drag: 0.3, size: [4, 11], life: [1.1, 1.7], ramp: 'steam', a: 0.6 },
   ],
+  ...FEATURE_STEADY, // the features' own: the last mage's old spells
   /** A raised barrier's dome, by how worn it is (`domeWall`), and one asleep in the ground. */
   'dome-wall-0': domeWall(0), 'dome-wall-1': domeWall(1), 'dome-wall-2': domeWall(2), 'dome-asleep': domeAsleep,
   /** The fire in the tower room's fireplace. */

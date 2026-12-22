@@ -40,6 +40,7 @@ What each kind of entry shows:
 | --- | --- |
 | `card.*` | The story card: over black for the opening, over the tower room for the rest. The scout and dusk cards are shown this way too, as a stand-in: in the game their lines show one at a time under a look at the east gate, between black bars |
 | `story.*` | The talk box alone, with the villager who says the speech, starting on the page you are on |
+| `memory.*` | Her line between the black bars, over the tower room, as it types out. She is not in the picture |
 | `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn. A `wet`, `muddy`, `saw` or `takes` line is said in the game over their head instead, on a small paper box |
 | `news.*`, `gossip.*` | The talk box alone, with the villager who says it. A `gossip` line is said in the game over their head instead |
 | `asked.<id>.*` | As for a request asked in talk: the quest log for the title and note, the talk box for the rest |
@@ -108,6 +109,7 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `card.omen-first`, `card.omen` | A page over the darkened tower room as the mage wakes on the day of a defense night, read after the day's summary: the first night (day 4), and every later one (day 7, 10 and so on) | 1 to 4 | 110 | none |
 | `card.scout-<raid>`, `card.dusk-<raid>` | The lines under a short cutscene at the east gate on the day of a defense night, one at a time: the scouts, the first time the mage walks into town that day; dusk, as the inn's bell rings at 6 PM, with the night's monsters waiting and its boss behind them. One of each per raid in `src/game/data/waves.ts`: `first` (day 4), `deep`, `briar` and `dusk` (days 7, 10 and 13, then round again). `omenCard` in `src/game/data/story.ts` picks the one for that day's raid (`raidOf(day).id`). Each dusk card says, in the story's words, what leads the raid and what hurts it. A new raid needs both | 1 to 4 | 110 | none |
 | `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenWarning`, `.ringLesson` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}` |
+| `memory.<old spell>` | What the last mage says at one of her old spells, once the mage has cast the same spell back at it: she stands there, pale and see-through, and the lines type out one at a time between black bars. `old-fire` (by the tower), `old-wind` (the forest), `old-wall` (the beach) and `old-seal` (the mine's fifth floor) | 1 to 5 | 130 | none |
 | `beat.<id>.goal` | The quest tracker's line (and the quest log's) while it is the thing to do | 1 | 40 | `{n}`, `{of}` in `beat.meet.goal` only |
 | `beat.<id>.hint` | How to do it, under the goal in the quest log. May be empty | 0 or 1 | 44 | keys |
 | `beat.<id>.touch` | Shown in place of the hint on a phone or tablet. May be empty: the hint is then reused if it names no key | 0 or 1 | 44 | none |

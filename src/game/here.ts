@@ -3,7 +3,7 @@
 //
 // They live apart from world.ts so that a system can read the World without importing the module that steps every
 // system: world.ts imports each system's step, and a system that imported world.ts back for these would close a loop.
-import { FEATURE_AREA_IN } from '../features/content';
+import { FEATURE_AREA_IN, withStanding } from '../features/content';
 import type { Actor } from './actors';
 import { faced, type Area, type Prop } from './area';
 import { areaOf } from './areas';
@@ -32,9 +32,11 @@ export const builtArea = (world: World, id: string): Area => id === 'town' ? tow
  * tide covers now turned to water (tide.ts), a feature's area as the feature says it stands (the mine's floor the
  * mage is on, the mountain's lift open once he has reached a lift stop), and the town and the hill as far as they have
  * grown (areas/grown.ts). Kept per layout, which is why a move replaces `world.tower.layout`
- * rather than writing into it.
+ * rather than writing into it. On top of all that goes what a feature stands on it (the last mage's old spells).
  */
-export function areaIn(world: World, id: string): Area {
+export const areaIn = (world: World, id: string): Area => withStanding(world, groundIn(world, id));
+
+function groundIn(world: World, id: string): Area {
   const base = builtArea(world, id), layout = world.tower.layout;
   if (base.sea) return tideArea(world, base);
   const own = FEATURE_AREA_IN[id];

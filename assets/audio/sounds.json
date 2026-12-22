@@ -147,5 +147,8 @@
   "spring-wake": { "file": "audio/sfx/wave-wash.mp3", "volume": 0.8, "rate": 1.25 },
   "building-wake": { "file": "audio/sfx/skill-learn.mp3", "volume": 0.4, "rate": 0.8 },
   "way-open": { "file": "audio/sfx/ward-pulse.mp3", "volume": 0.7, "rate": 0.6 },
-  "bath": { "file": "audio/sfx/state-soak.mp3", "volume": 0.8, "rate": 0.8 }
+  "bath": { "file": "audio/sfx/state-soak.mp3", "volume": 0.8, "rate": 0.8 },
+  "echo-struck": { "file": "audio/sfx/echo-struck.mp3", "volume": 0.5 },
+  "echo-free": { "file": "audio/sfx/echo-free.mp3", "volume": 0.6 },
+  "seal-mend": { "file": "audio/sfx/seal-mend.mp3", "volume": 0.7 }
 }
