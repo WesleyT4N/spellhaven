@@ -210,7 +210,7 @@ export type GameEvent =
   | { type: 'story-beat'; beat: string }
   | { type: 'town-named'; name: string }
   | { type: 'story-card'; card: string }
-  // what the features report (src/features/): the mine's rocks and floors
+  // what the features report (src/features/): the mine's rocks and floors, the last mage's old spells
   | FeatureEvent
   ;
 

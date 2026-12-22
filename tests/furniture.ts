@@ -357,9 +357,14 @@ export function assertRoom(w: World): void {
   const w = fresh();
   play(w, 'move plant 48 72; move armchair 112 192; wait 1');
   assert.deepEqual(Object.keys(w.tower.layout).sort(), ['armchair', 'plant']);
-  play(w, 'upgrade stormglass; wait 2');
+  const old = saveText(w);
+  play(w, 'upgrade pot; wait 2; upgrade crystal; wait 2; upgrade rack; wait 2; upgrade still; wait 2; upgrade door; wait 2');
   assert.deepEqual(Object.keys(w.tower.layout), ['armchair']);
   assert.equal(roomFault(w), null);
+  // the same for a game saved before the stairs were in it
+  const text = old.replace('"built":[]', '"built":["pot","crystal","rack","still","door"]');
+  assert.notEqual(text, old);
+  assert.deepEqual(Object.keys(must(loadSave(text), 'the save').tower.layout), ['armchair']);
   // and nothing can be put back in their way
   assert.ok(refusals(play(w, 'move plant 48 72')).length > 0);
 }

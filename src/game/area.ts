@@ -67,8 +67,10 @@ export interface Prop {
   stages?: string[];
   /** Makes it a tree a wind spell can cut down where trees can be cut: a row id in data/trees.ts (see timber.ts). */
   tree?: string;
-  /** A tower upgrade's id (data/upgrades.ts): the prop is part of the tower's look and is drawn only once that upgrade is built. Never solid. */
+  /** A tower upgrade's id (data/upgrades.ts): the prop is part of the tower's look and is drawn only once that upgrade is built. A solid one is not on its area at all until then (here.ts). */
   upgrade?: string;
+  /** The floor of the tower these stairs lead to, by area id: until that is open (floors.ts) they are not on their area at all (here.ts). */
+  floor?: string;
   /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */
   plant?: string;
   /** Rain waters or fills it, as a water spell does (weather.ts): Tobin's plots and his trough. */
@@ -90,8 +92,8 @@ export interface Exit {
   at: { x: number; y: number };
   /** Which way he faces on arriving (unchanged when left out). */
   dir?: Dir;
-  /** The tower upgrade that opens it (data/upgrades.ts): until that is built it is not on its area at all (here.ts). */
-  upgrade?: string;
+  /** The floor of the tower it leads to, by area id: until that is open (floors.ts) it is not on its area at all (here.ts). */
+  floor?: string;
 }
 
 /** A named spot where something appears. `monster` is a row id in data/monsters.ts; with `returns`, one beaten here is back the next morning. */

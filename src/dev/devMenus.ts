@@ -22,6 +22,8 @@ import { closeHint, dim, drawButtons, drawButtonText, menuInput, tappedOutside }
 import type { Overlay } from '../scenes/overlays/overlay';
 import { PlayScene } from '../scenes/play';
 import { readText, removeText, writeText } from '../engine/storage';
+import { UPGRADES } from '../game/data/upgrades';
+import { build } from '../game/upgrades';
 import { SKIES, SKY_IDS } from '../game/data/skies';
 import { STORMGLASS } from '../game/weather';
 import { loadSave } from '../game/save';
@@ -237,7 +239,7 @@ export const CHEATS: Cheat[] = [
   { label: () => 'Skip to 6 PM', run: w => { if (w.time.minutes < EVENING_START) { w.time.minutes = EVENING_START; w.time.tick = 0; } } },
   // today's weather, and the stormglass that makes tomorrow's
   { label: w => `Weather: ${SKIES.find(s => s.id === w.weather.today)?.name ?? ''}`, run: w => { w.weather.today = nextOf(SKY_IDS, w.weather.today); w.weather.day = w.time.day; } },
-  { label: () => 'Build the stormglass', run: w => { const up = w.tower.upgrades; if (!up.built.includes(STORMGLASS)) up.order = { id: STORMGLASS, day: w.time.day - 1 }; } },
+  { label: () => 'Build the whole tower', run: w => { for (const u of UPGRADES) if (u.id !== STORMGLASS) build(w, u.id, []); w.tower.upgrades.order = { id: STORMGLASS, day: w.time.day - 1 }; } },
   {
     // he is stood at his bed and the play scene presses sleep for him, so the night's rules all run
     label: () => 'Sleep until morning',

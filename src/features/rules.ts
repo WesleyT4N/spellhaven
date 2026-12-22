@@ -5,6 +5,7 @@ import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
 import type { FeatureRules } from './kinds';
 import { mineRules, newMine, type MineState } from './mine/rules/mine';
+import { trailRules } from './trail/rules/trail';
 
 /** The features' own slots in the World. Each type lives in its feature's rules. */
 export interface FeatureSlots {
@@ -15,7 +16,7 @@ export interface FeatureSlots {
 /** Each slot as a new World starts with it. */
 export const newSlots = (): FeatureSlots => ({ mine: newMine() });
 
-const RULES: readonly FeatureRules[] = [mineRules];
+const RULES: readonly FeatureRules[] = [mineRules, trailRules];
 
 /** One step of every feature. */
 export function stepFeatures(world: World, events: GameEvent[]): void {

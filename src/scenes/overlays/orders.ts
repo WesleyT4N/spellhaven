@@ -4,10 +4,10 @@
 import { H, view, type Ctx } from '../../engine/gfx';
 import { countItem } from '../../game/bag';
 import { itemRow } from '../../game/data/items';
-import { UPGRADES, upgradeRow } from '../../game/data/upgrades';
+import { UPGRADES } from '../../game/data/upgrades';
 import type { GameEvent } from '../../game/events';
 import type { Act } from '../../game/intent';
-import { hasUpgrade, orderBlock, waitsFor } from '../../game/upgrades';
+import { floorShut, hasUpgrade, orderBlock } from '../../game/upgrades';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { icon, iconCentred, inRect, label, panel, type Rect, uiFont } from '../ui';
@@ -57,10 +57,10 @@ export class OrdersOverlay implements Overlay {
     }
   }
 
-  /** For an upgrade that builds on another one not built yet: which. */
+  /** For an upgrade whose floor is not open yet: what opens it, which for now is the rest of the tower (floors.ts). */
   private first(reason: string): string | null {
-    const row = UPGRADES[this.selected], after = row && waitsFor(this.world, row);
-    return reason === 'locked' && after ? `Order the ${upgradeRow(after)?.name ?? after} first.` : null;
+    const row = UPGRADES[this.selected];
+    return reason === 'locked' && row && floorShut(this.world, row) ? 'Build the rest of the tower first.' : null;
   }
 
   /** What stands beside an upgrade's name in the list. */

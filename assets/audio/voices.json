@@ -76,5 +76,18 @@
     "spread": 0.12,
     "volume": 0.52,
     "every": 5
+  },
+  "last-mage": {
+    "files": [
+      "audio/sfx/voice/clear-a.mp3",
+      "audio/sfx/voice/clear-e.mp3",
+      "audio/sfx/voice/clear-i.mp3",
+      "audio/sfx/voice/clear-o.mp3",
+      "audio/sfx/voice/clear-u.mp3"
+    ],
+    "rate": 0.86,
+    "spread": 0.16,
+    "volume": 0.6,
+    "every": 3
   }
 }

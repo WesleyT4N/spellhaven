@@ -1,6 +1,9 @@
 // The tower's upgrades: what the mage saves gold for. Decided: they are a mix of a stronger mage and better tools
 // at home, each costs gold and materials, is ordered from Isolde the smith and is built overnight, and each changes
 // how the tower looks. Placeholders: which upgrades there are, every name, number and cost.
+
+import { TOWER_TOP } from '../areas/towerTop';
+
 export interface UpgradeRow {
   id: string;
   name: string;
@@ -12,8 +15,8 @@ export interface UpgradeRow {
   items: Array<{ item: string; count: number }>;
   /** An unlock flag that must be set before it can be ordered (the still is no use without the bench). */
   needs?: string;
-  /** The other upgrades that must all be built before this one can be ordered. */
-  after?: readonly string[];
+  /** The floor of the tower it stands on, by area id: it cannot be ordered until that is open (floors.ts). */
+  floor?: string;
 }
 
 /** What each upgrade changes. Read through the helpers in ../upgrades.ts. */
@@ -41,9 +44,8 @@ export const UPGRADES: UpgradeRow[] = [
     about: 'A still beside the bench. Potions brew in half the time.' },
   { id: 'door', name: 'Rune door', kind: 'mage', gold: 120, items: [{ item: 'ore', count: 3 }, { item: 'thorn', count: 2 }],
     about: 'Runes carved round the tower door. Your mana comes back faster.' },
-  // the last of them, and the one that opens the tower's top floor: whatever has `upgrade: 'stormglass'` waits for it (areas/tower.ts, areas/hill.ts)
-  { id: 'stormglass', name: 'Stormglass', kind: 'tools', gold: 400, items: [{ item: 'ore', count: 8 }, { item: 'crystal', count: 6 }], after: ['pot', 'crystal', 'rack', 'still', 'door'],
-    about: 'Opens the top floor. Spells you cast in the glass there make the weather.' },
+  { id: 'stormglass', name: 'Stormglass', kind: 'tools', gold: 400, items: [{ item: 'ore', count: 8 }, { item: 'crystal', count: 6 }], floor: TOWER_TOP,
+    about: 'Stands on the top floor. Spells you cast into it make tomorrow\'s weather.' },
 ];
 
 export const upgradeRow = (id: string): UpgradeRow | undefined => UPGRADES.find(u => u.id === id);

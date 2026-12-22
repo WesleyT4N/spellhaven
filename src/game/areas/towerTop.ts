@@ -1,6 +1,6 @@
 // The top floor of the mage's tower: one room under the roof, with three tall windows over the hills to the sea and the
 // stormglass in the middle of it, where spells make tomorrow's weather (weather.ts). The stairs to it stand in the tower's
-// room only once the stormglass is built (data/upgrades.ts, tower.ts). None of its furniture can be moved.
+// room only once the floor is open (floors.ts), and the stormglass on it only once it is built (data/upgrades.ts). None of its furniture can be moved.
 //
 // Like the tower's room it is one picture (assets/props/tower-top-room.png, built by scripts/towertop.py) on a map a
 // little bigger than its floor, walled in by unseen solid props. What the windows show is drawn by scenes/towerView.ts.
@@ -39,7 +39,7 @@ towerTop.props = [
   // the hole the stairs come up through, railed on three sides: he goes down it from its open near side
   prop('hatch', 'stair-hatch', HATCH.x, HATCH.y, 46, 44, 43, { halfW: 22, up: 38, down: 0 }),
   // spells cast into it make tomorrow's weather
-  { ...prop('stormglass', 'stormglass', GLASS_AT.x, GLASS_AT.y, 64, 100, 94, { halfW: 21, up: 18, down: 3 }), hit: { halfW: 25, up: 30, down: 8 } },
+  { ...prop('stormglass', 'stormglass', GLASS_AT.x, GLASS_AT.y, 64, 100, 94, { halfW: 21, up: 18, down: 3 }), hit: { halfW: 25, up: 30, down: 8 }, upgrade: 'stormglass' },
   prop('telescope', 'telescope', 62, 104, 33, 51, 49, { halfW: 13, up: 10, down: 0 }),
   prop('star-globe', 'star-globe', 236, 92, 28, 44, 42, { halfW: 11, up: 8, down: 0 }),
   prop('star-desk', 'star-desk', 224, 214, 53, 50, 48, { halfW: 24, up: 18, down: 0 }),

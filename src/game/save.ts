@@ -6,7 +6,7 @@
 import { AREAS } from './areas';
 import { BAR_SLOTS } from './bag';
 import { STAFF } from './data/items';
-import { roomFault } from './furniture';
+import { clearStairs } from './furniture';
 import { newWorld, WORLD_VERSION, type World } from './world';
 
 const GAME = 'spellhaven';
@@ -102,7 +102,12 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   21: world => { world.memory = { gossips: isObject(world.story) && world.story.guided === true }; },
   // 22 to 23: the weather (weather.ts). A game saved before it wakes to clear skies, and a game that was started as a
   // new game (the story runs in it) has weather of its own from its next morning; the rest is filled in as a new world's.
-  22: world => { world.weather = { natural: isObject(world.story) && world.story.guided === true, day: isObject(world.time) ? world.time.day : 1 }; },
+  22: world => {
+    world.weather = { natural: isObject(world.story) && world.story.guided === true, day: isObject(world.time) ? world.time.day : 1 };
+    // the plant moved to beside the door, where he may have put something else: in a room he has changed it stays in its old corner
+    const layout = isObject(world.tower) ? world.tower.layout : undefined;
+    if (isObject(layout) && Object.keys(layout).length && !layout.plant) layout.plant = { x: 48, y: 78 };
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
@@ -123,8 +128,8 @@ export function loadSave(text: string): World | null {
   fill(world, newWorld(1));
   unbrained(world);
   if (!sound(world)) return null;
-  // furniture laid out for a room that has since changed (a piece now stands where something new is): back to the room as it first was
-  if (roomFault(world)) world.tower.layout = {};
+  // furniture laid out for a room that has since changed (a piece now stands where something new is) goes back where the room first had it
+  clearStairs(world);
   return world;
 }
 

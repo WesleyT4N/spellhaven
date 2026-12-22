@@ -174,11 +174,11 @@ export function roomFault(world: World): string | null {
   return !canStand(area, from.x, from.y, m.feet) || wayOpen(area, from, m.feet) ? null : 'something is shut off';
 }
 
-/** The stairs up have just been built, and something he moved may stand where they do: that piece goes back where the room first had it, or, if the way is still shut, every piece does. */
+/** The room may have changed under the furniture he moved, as when the stairs up come: what stands where they do goes back where the room first had it, or, if something is still wrong, every piece does. */
 export function clearStairs(world: World): void {
   if (!roomFault(world)) return;
   letGo(world);
-  const area = areaIn(world, FURNISHED), fixed = area.props.filter(q => q.upgrade !== undefined && q.solid);
+  const area = areaIn(world, FURNISHED), fixed = area.props.filter(q => q.floor !== undefined);
   const under = area.props.filter(p => p.movable && fixed.some(q => q.solid && overlap(p, groundOf(p), q, q.solid))).map(p => p.id);
   world.tower.layout = Object.fromEntries(Object.entries(world.tower.layout).filter(([id]) => !under.includes(id)));
   if (roomFault(world)) world.tower.layout = {};
@@ -248,7 +248,7 @@ export const carryIntent = (world: World, intent: Intent): Intent =>
  * The floating spell, once a step (from stepTower), reading the intent as the player asked it. With nothing in the
  * air: interact on a piece that does nothing else lifts it, and the aim-lock key lifts any piece in reach (the bed
  * and the bench answer interact themselves). With a piece in the air: interact sets it down, cast or aim lock turns
- * it, and dodge sends it back where it stood. On the morning an upgrade is built, the room is made to fit it first.
+ * it, and dodge sends it back where it stood. On the morning an upgrade is built, the stairs that may come with it get their room first.
  */
 export function stepFurniture(world: World, asked: Intent, events: GameEvent[]): void {
   if (events.some(e => e.type === 'upgrade-built')) clearStairs(world);

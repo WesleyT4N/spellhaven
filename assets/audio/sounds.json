@@ -144,5 +144,8 @@
   "bolt-strike": { "file": "audio/sfx/bolt-strike.mp3", "volume": 0.85 },
   "glass-charge": { "file": "audio/sfx/glass-charge.mp3", "volume": 0.6 },
   "glass-turn": { "file": "audio/sfx/glass-turn.mp3", "volume": 0.6 },
-  "glass-empty": { "file": "audio/sfx/glass-empty.mp3", "volume": 0.6 }
+  "glass-empty": { "file": "audio/sfx/glass-empty.mp3", "volume": 0.6 },
+  "echo-struck": { "file": "audio/sfx/echo-struck.mp3", "volume": 0.5 },
+  "echo-free": { "file": "audio/sfx/echo-free.mp3", "volume": 0.6 },
+  "seal-mend": { "file": "audio/sfx/seal-mend.mp3", "volume": 0.7 }
 }

@@ -3,11 +3,12 @@
 //
 // They live apart from world.ts so that a system can read the World without importing the module that steps every
 // system: world.ts imports each system's step, and a system that imported world.ts back for these would close a loop.
-import { FEATURE_AREA_IN } from '../features/content';
+import { FEATURE_AREA_IN, withStanding } from '../features/content';
 import type { Actor } from './actors';
 import { faced, type Area, type Prop } from './area';
 import { areaOf } from './areas';
 import { tower } from './areas/tower';
+import { floorOpen } from './areas/floors';
 import type { Layout, Spot } from './furniture';
 import { tideArea } from './areas/sea';
 import type { AreaState, World } from './world';
@@ -21,13 +22,16 @@ export const withSpot = (p: Prop, s: Spot): Prop => faced({ ...p, x: s.x, y: s.y
 
 const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null && 'x' in v && 'y' in v && Number.isFinite(v.x) && Number.isFinite(v.y);
 
-/** What an upgrade adds that changes where he can walk, a prop that blocks the ground or a way out (the stairs to the tower's top floor): it is not on its area at all until it is built. */
-const standsLater = (p: Prop): boolean => p.upgrade !== undefined && p.solid !== undefined;
 const builtOn = new WeakMap<Area, Map<string, Area>>();
-/** An area without the solid pieces and the ways out of upgrades that are still to be built. Kept by which of them are missing. */
-function withBuilt(base: Area, built: readonly string[]): Area {
-  const later = (upgrade: string | undefined): boolean => upgrade !== undefined && !built.includes(upgrade);
-  const gone = base.props.filter(p => standsLater(p) && later(p.upgrade)), shut = base.exits.filter(e => later(e.upgrade));
+/**
+ * An area without what is still to come and would change where he can walk: the solid pieces of upgrades not built yet
+ * (the stormglass), and the stairs and ways out to floors of the tower that are not open (floors.ts). Kept by which of
+ * them are missing.
+ */
+function withBuilt(world: World, base: Area): Area {
+  const shutOff = (floor: string | undefined): boolean => floor !== undefined && !floorOpen(world, floor);
+  const gone = base.props.filter(p => shutOff(p.floor) || (p.upgrade !== undefined && p.solid !== undefined && !world.tower.upgrades.built.includes(p.upgrade)));
+  const shut = base.exits.filter(e => shutOff(e.floor));
   if (!gone.length && !shut.length) return base;
   const key = [...gone, ...shut].map(p => p.id).join(',');
   let byKey = builtOn.get(base);
@@ -37,25 +41,27 @@ function withBuilt(base: Area, built: readonly string[]): Area {
   return area;
 }
 
-/** The furnished room by layout, with the room it was laid out in: that changes when an upgrade opens the stairs. */
+/** The furnished room by layout, with the room it was laid out in: that changes when the stairs come. */
 const laid = new WeakMap<Layout, { base: Area; area: Area }>();
 
 /** The furnished room of this World with every piece where the room first has it. */
-export const roomAsBuilt = (world: World): Area => withBuilt(tower, world.tower.upgrades.built);
+export const roomAsBuilt = (world: World): Area => withBuilt(world, tower);
 
 /**
  * An area as it is in this World: the fixed area, with the furniture where the player has put it, the sand the
- * tide covers now turned to water (tide.ts), the tower without its stairs until they are built, and a feature's area as
- * the feature says it stands (the mine's floor the mage is on, the mountain's lift open once he has reached a lift stop).
- * Kept per layout, which is why a move replaces `world.tower.layout`
- * rather than writing into it.
+ * tide covers now turned to water (tide.ts), the tower without its stairs until the floor they lead to is open
+ * (floors.ts), and a feature's area as the feature says it stands (the mine's floor the mage is on, the mountain's lift
+ * open once he has reached a lift stop). Kept per layout, which is why a move replaces `world.tower.layout` rather than
+ * writing into it. On top of all that goes what a feature stands on it (the last mage's old spells).
  */
-export function areaIn(world: World, id: string): Area {
+export const areaIn = (world: World, id: string): Area => withStanding(world, groundIn(world, id));
+
+function groundIn(world: World, id: string): Area {
   const fixed = areaOf(id), layout = world.tower.layout;
   if (fixed.sea) return tideArea(world, fixed);
   const own = FEATURE_AREA_IN[id];
   if (own) return own(world);
-  const base = withBuilt(fixed, world.tower.upgrades.built);
+  const base = withBuilt(world, fixed);
   if (id !== FURNISHED || !layout) return base;
   const kept = laid.get(layout);
   let area = kept?.base === base ? kept.area : undefined;
