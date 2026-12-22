@@ -40,6 +40,7 @@ for (const e of ECHOES) {
   let w = before(e.id);
   const prop = (x: World): boolean => areaHere(x).props.some(p => p.id === echoKey(e.id));
   assert.ok(prop(w), `${e.id} stands in ${e.area}`);
+  assert.equal(areaHere(w), areaHere(w), 'the same old spells give the same area, not a new one each time it is asked for');
   const at = echoAt(e, areaHere(w));
   assert.ok(solidAt(areaHere(w), at.x, at.y), `${e.id} blocks the way`);
   assert.ok(!solidAt(areaHere(w), w.mage.x, w.mage.y), `there is room to stand before ${e.id}`);
