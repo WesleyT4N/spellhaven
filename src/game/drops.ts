@@ -7,13 +7,14 @@
 // the world's own rng, so a test and the game always agree. The play scene only draws what it finds here.
 //
 // Pieces stay where they fell when the mage leaves the area (only the area he is in is stepped), and every piece
-// left on the ground is swept away when a new day starts.
+// left on the ground is swept away when a new day starts (a boss's heart goes into the bag instead).
 import { canStand, type Area } from './area';
 import { areaIn } from './here';
 import type { Feet } from './actors';
 import { HOME } from './bag';
 import type { GameEvent } from './events';
 import { grant } from './progress';
+import { itemRow } from './data/items';
 import { rand } from './rng';
 import type { World } from './world';
 
@@ -120,11 +121,17 @@ export function restSpot(a: Area, x: number, y: number): { x: number; y: number 
 /**
  * Called once per step by stepWorld, after everything that spills (monsters, gathering, the garden, wood cutting):
  * the pieces in the mage's area fall, bounce and settle; settled ones near him fly to him; the ones that reach him
- * go into the bag. A new day sweeps away what was left on the ground.
+ * go into the bag. A new day sweeps away what was left on the ground, but for what the store would not even take (`keep`): that goes into the bag.
  */
 export function stepDrops(world: World, events: GameEvent[]): void {
   const s = world.drops;
-  if (s.list.length && events.some(e => e.type === 'day-started')) { s.list = []; return; }
+  if (s.list.length && events.some(e => e.type === 'day-started')) {
+    // (what cannot be had again, such as a boss's heart, is his all the same)
+    const kept = s.list.filter(d => itemRow(d.item)?.keep);
+    s.list = [];
+    if (kept.length) grant(world, events, { items: kept.map(d => ({ item: d.item, count: d.count })) });
+    return;
+  }
   const m = world.mage, here = m.area, area = areaIn(world, here); // with the tide where it is, so nothing settles in the sea
   const caught: Drop[] = [];
   for (const d of s.list) {

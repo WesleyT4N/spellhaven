@@ -6,6 +6,7 @@ import { blob, TILE, type Area, type Exit, type Prop } from '../../../game/area'
 import type { World } from '../../../game/world';
 import { HOMES, BATHE_USE, JOBS_PER_LOAD, NEWCOMERS, POND, STONES_USE, TOWER_LOOKS, TRAVELLER_USE, WAYS, WILDS, type WildKind } from './tables';
 import type { Site, TownState } from './town';
+import { floorsUp, roofShift } from '../../../game/areas/floors';
 import { hill } from '../../../game/areas/hill';
 import { town } from '../../../game/areas/town';
 import { must } from '../../../must';
@@ -108,17 +109,21 @@ const HUNG: Partial<Record<string, Record<string, readonly [number, number]>>> =
   'tower-mended': { 'up-crystal': [80, 95], 'up-pot': [106, 131] },
   'tower-open': { 'up-crystal': [80, 92], 'up-pot': [112, 74] },
 };
+/** Where the crystal sits on the point of the finished spire, which is also where it rides up with one half raised. */
+const SPIRE_CRYSTAL = [80, -3] as const;
 
-/** How the tower looks from outside, by how many upgrades it has. */
-export const towerLook = (built: number): string => must(TOWER_LOOKS.filter(l => built >= l.from).at(-1), 'a look for the tower').sprite;
+/** How the tower looks from outside, by how many of its floors stand. */
+export const towerLook = (up: number): string => must(TOWER_LOOKS[up], 'a look for the tower');
 
-function hillNow(cleared: readonly string[], built: number): Area {
-  const sprite = towerLook(built), wild = (patch: string): boolean => !cleared.includes(patch), props: Prop[] = [];
+/** `shift` is how far its roof stands above (or below) its finished place while a floor is half raised. */
+function hillNow(cleared: readonly string[], up: number, shift: number): Area {
+  const sprite = towerLook(up), wild = (patch: string): boolean => !cleared.includes(patch), props: Prop[] = [];
   const own = must(hill.props.find(p => p.id === 'tower'), 'the tower');
   for (const p of hill.props) {
     if (p.id === 'tower') { props.push({ ...p, sprite: `props/${sprite}.png` }); continue; }
-    const hung = HUNG[sprite]?.[p.id];
-    if (hung) { props.push({ ...p, foot: { x: own.foot.x - hung[0], y: own.foot.y + 1 - hung[1] } }); continue; }
+    const spire = up === 2 && shift !== 0, onRoof = up === 1 || (spire && p.id === 'up-crystal');
+    const hung = spire && p.id === 'up-crystal' ? SPIRE_CRYSTAL : HUNG[sprite]?.[p.id];
+    if (hung) { props.push({ ...p, foot: { x: own.foot.x - hung[0], y: own.foot.y + 1 - hung[1] + (onRoof ? shift : 0) } }); continue; }
     const lost = LOST[p.id];
     if (lost && wild(lost.patch)) { if (lost.sprite) props.push({ ...p, sprite: `props/${lost.sprite}.png` }); continue; }
     props.push(p);
@@ -146,7 +151,8 @@ export function townHere(world: World): Area {
 }
 /** The tower's hill as it stands in this World. */
 export function hillHere(world: World): Area {
-  const t = world.town, built = world.tower.upgrades.built.length;
+  const t = world.town, f = world.floors;
   if (!t.growing) return hill;
-  return keep(`hill ${[...t.cleared].sort().join(' ')} ${towerLook(built)}`, () => hillNow(t.cleared, built));
+  const up = f.ruined ? floorsUp(world) : TOWER_LOOKS.length - 1, shift = f.ruined ? roofShift(up, f.layers) : 0;
+  return keep(`hill ${[...t.cleared].sort().join(' ')} ${up} ${shift}`, () => hillNow(t.cleared, up, shift));
 }

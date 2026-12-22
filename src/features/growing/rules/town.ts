@@ -8,7 +8,7 @@
 //   the other waits, and has stones laid too once the first building stands. Both are raised the same way.
 // - What a finished building is for. The right spell on it wakes it until the next morning (`boons`): see tables.ts.
 // - The hill. Each wild patch is cleared for good by one spell of its element (`cleared`). The tower's look follows the
-//   upgrades it has (grown.ts, `towerLook`).
+//   floors that stand (grown.ts, `towerLook`): raising them is features/raising/.
 //
 // A World made by newWorld has none of this (`growing` false): its town, tower and hill are finished, as they are in a
 // save from before. What each state looks like, and what blocks the way, is grown.ts, read through areaIn (game/here.ts).

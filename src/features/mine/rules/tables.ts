@@ -28,6 +28,7 @@ export const ROCKS: readonly RockRow[] = [
   { id: 'stone', sprite: 'props/mine-stone.png', cracked: 'props/mine-stone-cracked.png', w: 24, h: 17, toughness: 2, item: 'stone', min: 1, max: 2 },
   { id: 'ore', sprite: 'props/mine-ore.png', cracked: 'props/mine-ore-cracked.png', w: 28, h: 26, toughness: 3, item: 'ore', min: 1, max: 2 },
   { id: 'crystal', sprite: 'props/mine-crystal.png', cracked: 'props/mine-crystal-cracked.png', w: 30, h: 30, toughness: 4, item: 'crystal', min: 1, max: 1 },
+  { id: 'deepstone', sprite: 'props/mine-deepstone.png', cracked: 'props/mine-deepstone-cracked.png', w: 28, h: 26, toughness: 4, item: 'deepstone', min: 1, max: 1 },
 ];
 
 export function rockRow(id: string): RockRow {
@@ -57,11 +58,11 @@ export interface Band {
 /**
  * The bands, shallowest first. The upper mine is the first group Wes asked for: Rubble Mites and Drip Slimes. The
  * deep band is a stand-in until the next group is made: the same two with Lantern Shades among them, more of them, and
- * richer rock.
+ * richer rock, deepstone among it.
  */
 export const BANDS: readonly Band[] = [
   { id: 'upper', from: 1, monsters: ['rubble-mite', 'drip-slime'], count: [3, 5], rocks: 0.8, scatter: 0.35, outcrops: 10, mix: { stone: 0.72, ore: 0.22, crystal: 0.06 } },
-  { id: 'deep', from: 6, monsters: ['rubble-mite', 'drip-slime', 'lantern-shade'], count: [4, 7], rocks: 0.85, scatter: 0.4, outcrops: 12, mix: { stone: 0.55, ore: 0.33, crystal: 0.12 } },
+  { id: 'deep', from: 6, monsters: ['rubble-mite', 'drip-slime', 'lantern-shade'], count: [4, 7], rocks: 0.85, scatter: 0.4, outcrops: 12, mix: { stone: 0.49, ore: 0.3, crystal: 0.11, deepstone: 0.1 } },
 ];
 
 /** The band a floor is in. */
@@ -84,4 +85,5 @@ export const MINE_MONSTERS: readonly MonsterRow[] = [
 export const MINE_ITEMS: readonly ItemRow[] = [
   { id: 'stone', about: 'A chunk of grey rock broken off a boulder in the mine with an earth spell.', name: 'Stone', icon: 'icon_stone', buy: null, sell: 2 },
   { id: 'crystal', about: 'A pale blue crystal from deep in the mine. It hums faintly when held.', name: 'Cave crystal', icon: 'icon_crystal', buy: null, sell: 15 },
+  { id: 'deepstone', about: 'A dark, heavy block from the mine\'s deepest floors. The top of a tower could stand on it.', name: 'Deepstone', icon: 'icon_deepstone', buy: null, sell: 12 },
 ];

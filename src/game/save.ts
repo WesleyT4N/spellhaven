@@ -111,6 +111,16 @@ const UPGRADES: Record<number, (world: Json) => void> = {
     const layout = isObject(world.tower) ? world.tower.layout : undefined;
     if (isObject(layout) && Object.keys(layout).length && !layout.plant) layout.plant = { x: 48, y: 78 };
   },
+  // 24 to 25: raising the tower (features/raising/). A tower that started as a ruin showed how many upgrades it had: it
+  // keeps the floors that stood for, and the requests that built the town count toward the next. Any other game's
+  // tower stays whole: the missing slot is filled in as a plain new world's.
+  24: world => {
+    const town = world.town;
+    if (!isObject(town) || town.growing !== true) return;
+    const up = isObject(world.tower) && isObject(world.tower.upgrades) && isList(world.tower.upgrades.built) ? world.tower.upgrades.built.length : 0;
+    const homes = isObject(town.homes) ? Object.values(town.homes).filter(h => isObject(h) && h.look !== 'hut').length : 0;
+    world.floors = { ruined: true, up: up >= 5 ? 3 : up >= 3 ? 2 : up >= 1 ? 1 : 0, layers: 0, stocked: false, lit: [0, 0, 0, 0], jobs: (isNumber(town.jobs) ? town.jobs : 0) + 2 * homes };
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

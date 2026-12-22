@@ -55,6 +55,7 @@
     "gardenart": "python3 scripts/gardenart.py",
     "treeart": "python3 scripts/treeart.py",
     "growthart": "python3 scripts/growthart.py",
+    "raisingart": "python3 scripts/raisingart.py",
     "tuftart": "python3 scripts/tuftart.py",
     "audio": "python3 scripts/audio.py",
     "test:e2e": "tsx tests/e2e.ts && tsx tests/labBrowser.ts && tsx tests/editorBrowser.ts",

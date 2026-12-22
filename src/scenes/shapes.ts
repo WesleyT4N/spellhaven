@@ -65,7 +65,7 @@ export function depthOf(path: string): number {
 }
 
 /** Does it lie on the ground or on another prop, throwing no shadow? */
-export const liesFlat = (path: string): boolean => { const s = shapeOf(path).shape; return s === 'flat' || s === 'ground' || s === 'decal' || path === 'props/tower-room.png' || path === 'props/tower-top-room.png'; };
+export const liesFlat = (path: string): boolean => { const s = shapeOf(path).shape; return s === 'flat' || s === 'ground' || s === 'decal' || path === 'props/tower-room.png' || path === 'props/tower-room-ruin.png' || path === 'props/tower-top-room.png'; };
 
 /** Is it painted into the ground, drawn with the ground rather than as a prop on the stage? */
 export const inGround = (path: string): boolean => shapeOf(path).shape === 'ground';

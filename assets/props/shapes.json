@@ -141,5 +141,19 @@
  "props/fence-broken": { "shape": "card" },
  "props/lamp-dark": { "shape": "card" },
  "props/sela": { "shape": "card" },
- "props/orrin": { "shape": "card" }
+ "props/orrin": { "shape": "card" },
+ "props/tower-room-ruin": { "shape": "model" },
+ "props/tower-ruin-sky": { "shape": "decal" },
+ "props/tower-plans": { "shape": "model" },
+ "props/tower-stone": { "shape": "card" },
+ "props/tower-stone-fire": { "shape": "card" },
+ "props/tower-stone-fire-lit": { "shape": "card" },
+ "props/tower-stone-water": { "shape": "card" },
+ "props/tower-stone-water-lit": { "shape": "card" },
+ "props/tower-stone-earth": { "shape": "card" },
+ "props/tower-stone-earth-lit": { "shape": "card" },
+ "props/tower-stone-wind": { "shape": "card" },
+ "props/tower-stone-wind-lit": { "shape": "card" },
+ "props/mine-deepstone": { "shape": "card" },
+ "props/mine-deepstone-cracked": { "shape": "card" }
 }

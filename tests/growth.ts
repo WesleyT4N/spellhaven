@@ -262,15 +262,15 @@ for (const el of ['fire', 'water', 'earth', 'wind'] as const) {
   }
   assert.equal(w.town.cleared.length, WILDS.length);
   assert.deepEqual(hillHere(w).corners, hill.corners, 'the ground is the finished hill again');
-  // (all but the tower, which waits for its upgrades)
+  // (all but the tower, which waits for its floors)
   assert.deepEqual(hillHere(w).props.filter(p => !p.id.startsWith('up-') && p.id !== 'tower'), hill.props.filter(p => !p.id.startsWith('up-') && p.id !== 'tower'));
 }
 
-// ---- the tower rises with its upgrades, from a ruin to the tower every other game has, on the same ground
+// ---- the tower rises floor by floor (features/raising/), from a ruin to the tower every other game has, on the same ground
 {
   assert.equal(towerLook(0), 'tower-ruin');
-  assert.equal(towerLook(5), 'tower');
-  assert.equal(new Set([0, 1, 2, 3, 4, 5, 6].map(towerLook)).size, 4);
+  assert.equal(towerLook(3), 'tower');
+  assert.equal(new Set([0, 1, 2, 3].map(towerLook)).size, 4);
   const w = growing('hill'), t = prop(hillHere(w), 'tower'), own = prop(hill, 'tower');
   assert.deepEqual([t.x, t.y, t.solid, t.foot], [own.x, own.y, own.solid, own.foot]);
 }

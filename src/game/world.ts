@@ -47,7 +47,7 @@ import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from
 import { stepRemarks, stepTalk } from './talk';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 24;
+export const WORLD_VERSION = 25;
 
 /** What changes on one area during play. */
 export interface AreaState {

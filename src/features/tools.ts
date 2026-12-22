@@ -9,9 +9,10 @@ import type { Overlay } from '../scenes/overlays/overlay';
 import type { FeatureTools } from './kinds';
 import { growingTools } from './growing/dev/tools';
 import { mineTools } from './mine/dev';
+import { raisingTools } from './raising/dev/tools';
 import { trailTools } from './trail/dev';
 
-const TOOLS: readonly FeatureTools[] = [mineTools, trailTools, growingTools];
+const TOOLS: readonly FeatureTools[] = [mineTools, trailTools, growingTools, raisingTools];
 
 export const FEATURE_COMMANDS: Readonly<Record<string, Command>> = Object.fromEntries(TOOLS.flatMap(t => Object.entries(t.commands ?? {})));
 export const FEATURE_RECIPES: readonly Recipe[] = TOOLS.flatMap(t => t.recipes ?? []);

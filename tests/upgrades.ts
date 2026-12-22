@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { canStand } from '../src/game/area';
 import { AREAS, areaOf } from '../src/game/areas';
+import { WORKSHOP } from '../src/game/areas/floors';
 import { countItem } from '../src/game/bag';
 import { ITEMS } from '../src/game/data/items';
 import { RECIPES } from '../src/game/data/recipes';
@@ -34,8 +35,8 @@ for (const u of UPGRADES) {
   assert.ok(u.gold > 0 && u.items.length > 0, `${u.id} costs gold and materials`);
   for (const i of u.items) assert.ok(ITEMS.some(x => x.id === i.item) && i.count > 0, `${u.id}: ${i.item} is an item`);
   assert.ok(u.name.length <= 16 && u.about.length <= 80, `${u.id}: its words fit the order book`);
-  // every one changes the tower inside and out. The stormglass stands on the top floor, and is the only one that blocks the ground
-  for (const area of [u.floor ?? 'tower', 'hill']) {
+  // every one changes the tower inside and out (the workshop's stand in the home for now, since it has no room yet). The stormglass stands on the top floor, and is the only one that blocks the ground
+  for (const area of [!u.floor || u.floor === WORKSHOP ? 'tower' : u.floor, 'hill']) {
     const looks = areaOf(area).props.filter(p => p.upgrade === u.id);
     assert.equal(looks.length, 1, `${u.id} changes the look of the ${area}`);
     if (u.id !== STORMGLASS || area === 'hill') assert.ok(!must(looks[0], 'looks[0]').solid && !must(looks[0], 'looks[0]').use, `${u.id}: its look blocks nothing`);

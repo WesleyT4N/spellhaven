@@ -13,6 +13,7 @@ import { itemRow } from '../game/data/items';
 import { dousable, monsterRow } from '../game/data/monsters';
 import soundTable from '../../assets/audio/sounds.json';
 import { TOWER_TOP } from '../game/areas/towerTop';
+import { floorOpen } from '../game/areas/floors';
 import ambienceTable from '../../assets/audio/ambience.json';
 import voiceTable from '../../assets/audio/voices.json';
 import { terrainAtPx, type Terrain } from '../game/area';
@@ -285,13 +286,13 @@ const AREA_AMBIENCE: Record<string, AmbienceName> = { tower: 'hearth' };
 const SKY_AMBIENCE: Record<SkyId, AmbienceName | null> = { clear: null, rain: 'rain', fog: 'fog', storm: 'storm' };
 /**
  * The noise of where the mage is, or null where there is none. In the tower it is the fire, with the rain on the roof
- * behind it on a wet day; on its top floor, whatever the weather is doing past the tall windows. Outside, falling rain drowns out everything; else it is tall grass burning within earshot,
+ * behind it on a wet day; on its top floor, whatever the weather is doing past the tall windows, and so in the ruin, which has a hole in its wall and no fire. Outside, falling rain drowns out everything; else it is tall grass burning within earshot,
  * then the weather.
  */
 export function ambienceFor(world: World, fire = grassFire(world)): AmbienceName | null {
-  const here = AREA_AMBIENCE[world.mage.area], sky = weatherNow(world), wet = sky === 'rain' || sky === 'storm';
+  const ruin = !floorOpen(world, world.mage.area), here = ruin ? undefined : AREA_AMBIENCE[world.mage.area], sky = weatherNow(world), wet = sky === 'rain' || sky === 'storm';
   if (here) return here === 'hearth' && wet ? 'hearth-rain' : here;
-  const over = world.mage.area === TOWER_TOP ? sky : skyHere(world);
+  const over = world.mage.area === TOWER_TOP || ruin ? sky : skyHere(world);
   return fire > 0 && over !== 'rain' && over !== 'storm' ? 'grass-fire' : SKY_AMBIENCE[over];
 }
 

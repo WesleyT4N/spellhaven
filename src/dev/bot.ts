@@ -22,7 +22,7 @@ import { runeKnown, runeSlots } from '../game/runes';
 import { manaCost } from '../game/skills';
 import { stepWorld, type World } from '../game/world';
 import { sightShare } from '../game/sky';
-import { builtArea, stateIn } from '../game/here';
+import { areaIn, stateIn } from '../game/here';
 import { must } from '../must';
 
 const CELL = 8;
@@ -133,7 +133,7 @@ export class Bot {
    * `around` are actors to walk round (everyone standing in the area by default).
    */
   path(goal: (p: Point) => boolean, around?: Actor[]): Point[] | null {
-    const area = builtArea(this.world, this.mage.area), base = this.grid(area), m = this.mage;
+    const area = areaIn(this.world, this.mage.area), base = this.grid(area), m = this.mage;
     const cols = area.cols * 4 + 1, rows = area.rows * 4 + 1;
     const others = around ?? stateIn(this.world, m.area).actors.filter(a => alive(a));
     const wider = { halfW: m.feet.halfW + 1, halfD: m.feet.halfD + 1 };
@@ -300,7 +300,7 @@ export class Bot {
   /** Walk up to a prop and press interact on it. Returns that step's events, or null if it could not be reached. */
   use(area: string, propId: string): GameEvent[] | null {
     if (!this.travel(area)) return null;
-    const p = builtArea(this.world, area).props.find(q => q.id === propId);
+    const p = areaIn(this.world, area).props.find(q => q.id === propId);
     if (!p) return null;
     const aim = { x: p.x, y: p.solid ? p.y - (p.solid.up - p.solid.down) / 2 : p.y };
     for (let n = 0; n < 4; n++) {
@@ -406,7 +406,7 @@ export class Bot {
    */
   shootProp(area: string, propId: string, runes: string[]): boolean {
     if (!this.travel(area)) return false;
-    const a = builtArea(this.world, area), p = a.props.find(q => q.id === propId), row = spellFor(runes);
+    const a = areaIn(this.world, area), p = a.props.find(q => q.id === propId), row = spellFor(runes);
     if (!p || !row || row.shape.kind !== 'bolt') return false;
     const s = p.solid ?? { halfW: 6, up: 6, down: 0 }, mid = { x: p.x, y: p.y - (s.up - s.down) / 2 };
     const clear = (from: Point): boolean => {
@@ -543,7 +543,7 @@ export class Bot {
 
   /** The way to walk that gets him furthest from a foe without walking into a wall or a corner. */
   private awayFrom(foe: Point): { x?: number; y?: number } {
-    const m = this.mage, area = builtArea(this.world, m.area);
+    const m = this.mage, area = areaIn(this.world, m.area);
     let best: { x: number; y: number } | null = null, bestD = -Infinity;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       if (!dx && !dy) continue;
@@ -561,7 +561,7 @@ export class Bot {
    * straight line between them? (His shots fly over his own barriers and the inn's door, so those do not count.)
    */
   sees(from: Point, target: Actor, roomy = false): boolean {
-    const area = builtArea(this.world, this.mage.area), d = dist(from, target);
+    const area = areaIn(this.world, this.mage.area), d = dist(from, target);
     const inTheWay = stateIn(this.world, this.mage.area).actors.filter(a => a.id !== target.id && a.kind !== 'monster' && !(a.kind === 'obstacle' && a.team === this.mage.team) && alive(a));
     // `roomy` (asked when choosing where to stand) wants a little clear to each side of the line too, short of the
     // target, which may stand hard against a wall: both of them move while the spell is being cast, and a post is thin
