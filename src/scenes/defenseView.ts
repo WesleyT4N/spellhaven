@@ -3,7 +3,7 @@
 // bar, the wave and the gates it comes by, the boss's bar with what it is weak to and resists, and on the day
 // itself how long until dusk). Reads the World and draws; only BarrierView remembers anything, and only looks. The
 // sprites are laid out by assets/defenses/defenses.json.
-import { assetData, assetImage } from '../engine/assets';
+import { assetData } from '../engine/assets';
 import { cell, H, view, type Ctx } from '../engine/gfx';
 import { touchActive } from '../engine/input';
 import type { Actor } from '../game/actors';
@@ -14,7 +14,7 @@ import { monsterRow } from '../game/data/monsters';
 import { elementPip } from './monsterView';
 import { heldItem } from '../game/bag';
 import { TILE } from '../game/area';
-import { bossActor, DEFENSE, DEFENSES_UNLOCK, INN_DOOR, innHealth, isDefenseActor, minutesToNight, mudOf, placeSpot, TOWN, type Placed } from '../game/defense';
+import { bossActor, DEFENSE, DEFENSES_UNLOCK, innHealth, isBarrier, minutesToNight, mudOf, placeSpot, shieldHealth, TOWN, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import type { ParticleFx } from './particleFx';
@@ -24,7 +24,8 @@ import { stateHere, stateIn } from '../game/here';
 import type { HdView } from './hdView';
 import type { HitFeelView } from './hitFeelView';
 import { timeText } from './overlays/bench';
-import { icon, iconCentred, kitColor, kitSprite, label, panel } from './ui';
+import { drawBarFill, drawCharge } from './shieldView';
+import { icon, iconCentred, kitColor, label, panel } from './ui';
 
 /** assets/defenses/defenses.json: one strip of frames per look; a sheet with `rows` has one row per state. */
 interface Look { file: string; w: number; h: number; frames: number; fps: number; foot: [number, number]; rows?: number }
@@ -107,7 +108,7 @@ export class BarrierView {
   /** Once a step: hold each sleeping barrier's ring and each raised one's dome, and let one that stood last step and is gone go out. */
   step(world: World, parts: ParticleFx): void {
     for (const [id, t] of this.rising) { if (t >= RISE) this.rising.delete(id); else this.rising.set(id, t + 1); }
-    const here = world.mage.area === TOWN, now = here ? stateIn(world, TOWN).actors.filter(a => isDefenseActor(a) && a.id !== INN_DOOR.id) : [];
+    const here = world.mage.area === TOWN, now = here ? stateIn(world, TOWN).actors.filter(isBarrier) : [];
     if (here && this.seen) for (const [id, s] of this.stood) if (!now.some(a => a.id === id)) parts.burst(FALL[s.worn], s.x, s.y);
     this.stood.clear();
     for (const a of now) {
@@ -120,9 +121,9 @@ export class BarrierView {
     this.seen = here;
   }
 
-  /** One raised barrier's health bar, once it is hurt, over its dome. The inn's door draws nothing. */
+  /** One raised barrier's health bar, once it is hurt, over its dome. The inn's door and the shield over it draw nothing here (the shield is shieldView.ts's). */
   draw(v: HdView, a: Actor, feel: HitFeelView): void {
-    if (a.id === INN_DOOR.id || a.hp >= a.maxHp || this.rising.has(a.id)) return;
+    if (!isBarrier(a) || a.hp >= a.maxHp || this.rising.has(a.id)) return;
     const hit = feel.recoil(a.id), x = Math.round(a.x) + hit.x, y = Math.round(a.y) + hit.y, bar = y - 44;
     v.drawn({ x: x - 14, y: bar - 2, w: 28, h: 9 }, y + 2, g => {
       g.fillStyle = kitColor('ink');
@@ -165,18 +166,27 @@ export function defenseFx(parts: ParticleFx, events: readonly GameEvent[]): void
 // --- the HUD -------------------------------------------------------------------------------------------------
 
 /** Top middle; with touch buttons on screen it moves left on a narrow screen, clear of the menu buttons. */
-const hudBox = (): { x: number; y: number; w: number; h: number } =>
-  ({ x: Math.min(Math.round(view.w / 2) - 90, touchActive() ? view.w - 375 : Infinity), y: 8, w: 180, h: 42 });
+const hudBox = (world?: World): { x: number; y: number; w: number; h: number } =>
+  ({ x: Math.min(Math.round(view.w / 2) - 90, touchActive() ? view.w - 375 : Infinity), y: 8, w: 180, h: 42 + (world && shieldHealth(world) ? SHIELD_ROW : 0) });
+/** The room the shield's own bar takes in the panel, above the inn's, on a night that has one. */
+const SHIELD_ROW = 12;
 
 /** The night's panel, top middle: the inn's health bar while the night is on; on its day, a note of when dusk comes. */
 export function drawNightHud(c: Ctx, world: World): void {
-  const inn = innHealth(world), b = hudBox();
+  const inn = innHealth(world), shield = shieldHealth(world), b = hudBox(world);
+  drawCharge(c, world, b.x - 3, b.y);
   if (inn) {
     panel(c, 'panel_parchment', b);
-    panel(c, 'bar_frame_10', { x: b.x + 10, y: b.y + 24, w: b.w - 20, h: 10 });
-    const share = Math.max(0, Math.min(1, inn.hp / inn.max));
-    const img = assetImage(kitSprite(`bar_fill_${share > 0.5 ? 'good' : 'hp'}_6`)), w = Math.round((b.w - 24) * share);
-    if (img && w > 0) c.drawImage(img, 0, 0, 4, 6, b.x + 12, b.y + 26, w, 6);
+    if (shield) {
+      // the shield's bar is as long as its share of what it can be, so a half-charged one is a short bar
+      const w = Math.round((b.w - 36) * shield.max / (DEFENSE.shieldPerStone * world.floors.charge.length));
+      iconCentred(c, 'mark_resist', b.x + 16, b.y + 29);
+      panel(c, 'bar_frame_10', { x: b.x + 26, y: b.y + 24, w: w, h: 10 });
+      drawBarFill(c, 'bar_fill_mana_6', b.x + 28, b.y + 26, w - 4, shield.hp / shield.max);
+    }
+    const y = b.y + b.h - 18, share = inn.hp / inn.max;
+    panel(c, 'bar_frame_10', { x: b.x + 10, y, w: b.w - 20, h: 10 });
+    drawBarFill(c, `bar_fill_${share > 0.5 ? 'good' : 'hp'}_6`, b.x + 12, y + 2, b.w - 24, share);
     drawGates(c, world, b);
     drawBossBar(c, world);
   } else if (minutesToNight(world) !== null) panel(c, 'panel_parchment_flat', { x: b.x, y: b.y, w: b.w, h: 22 });
@@ -193,10 +203,10 @@ function drawGates(c: Ctx, world: World, b: { x: number; y: number }): void {
 }
 const GATE_ORDER = ['west', 'north', 'south', 'east'];
 
-/** How far a boss's bar pushes down what is written under the night's panel (the toasts). */
-export const BOSS_BAR_H = 44;
+/** How far the night's panel pushes down what is written under it (the toasts): by the boss's bar while there is one, and by the shield's. */
+export const nightLower = (world: World): number => (bossActor(world) ? 44 : 0) + (shieldHealth(world) ? SHIELD_ROW : 0);
 /** A boss's bar sits under the night's panel, a little wider. */
-const bossBox = (): { x: number; y: number; w: number; h: number } => { const b = hudBox(); return { x: b.x - 36, y: b.y + b.h + 3, w: b.w + 36, h: 40 }; };
+const bossBox = (world: World): { x: number; y: number; w: number; h: number } => { const b = hudBox(world); return { x: b.x - 36, y: b.y + b.h + 3, w: b.w + 36, h: 40 }; };
 
 /**
  * The raid's boss, while it stands: its skull, its health, and at the right the element it is weak to under the
@@ -205,7 +215,7 @@ const bossBox = (): { x: number; y: number; w: number; h: number } => { const b 
 function drawBossBar(c: Ctx, world: World): void {
   const boss = bossActor(world);
   if (!boss) return;
-  const b = bossBox(), row = monsterRow(boss.row);
+  const b = bossBox(world), row = monsterRow(boss.row);
   panel(c, 'panel_parchment', b);
   icon(c, 'icon_boss', b.x + 9, b.y + 7);
   // from the right: the shield and what it resists, then the chevrons and what it is weak to
@@ -215,8 +225,7 @@ function drawBossBar(c: Ctx, world: World): void {
   const weak = elementPip(row.weak);
   if (weak) { x -= 10; icon(c, weak, x, b.y + 8); x -= 12; icon(c, 'mark_weak', x, b.y + 7); }
   panel(c, 'bar_frame_10', { x: b.x + 10, y: b.y + 23, w: b.w - 20, h: 10 });
-  const img = assetImage(kitSprite('bar_fill_hp_6')), w = Math.round((b.w - 24) * Math.max(0, Math.min(1, boss.hp / boss.maxHp)));
-  if (img && w > 0) c.drawImage(img, 0, 0, 4, 6, b.x + 12, b.y + 25, w, 6);
+  drawBarFill(c, 'bar_fill_hp_6', b.x + 12, b.y + 25, b.w - 24, boss.hp / boss.maxHp);
 }
 
 export function drawNightText(c: Ctx, world: World): void {
@@ -225,7 +234,7 @@ export function drawNightText(c: Ctx, world: World): void {
     label(c, 'The inn', b.x + 10, b.y + 18);
     label(c, n.wave ? `Wave ${n.wave} of ${waveCount(n.day)}` : 'Night falls', b.x + b.w - 10, b.y + 18, { align: 'right', color: 'text_muted' });
     const boss = bossActor(world);
-    if (boss) { const bb = bossBox(); label(c, monsterRow(boss.row).name, bb.x + 27, bb.y + 18); }
+    if (boss) { const bb = bossBox(world); label(c, monsterRow(boss.row).name, bb.x + 27, bb.y + 18); }
     if (n.phase !== 'fight') {
       label(c, n.phase === 'won' ? 'The inn held!' : 'The inn has fallen', view.w / 2, H / 2 - 24, { size: 48, align: 'center', outline: true, color: n.phase === 'won' ? 'highlight' : 'hp' });
       label(c, n.phase === 'won' ? 'The monsters slink back into the woods.' : 'The night is lost.', view.w / 2, H / 2, { align: 'center', outline: true });

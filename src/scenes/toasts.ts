@@ -59,6 +59,7 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'no-staff') return 'Take your staff in hand to cast.';
   if (e.type === 'act-refused' && e.act === 'make') return MAKE_REFUSED[e.reason] ?? null;
   if (e.type === 'act-refused' && e.act === 'bar') return e.reason === 'full' ? 'The hotbar is full.' : null;
+  if (e.type === 'shield-broken') return line('raise.broken');
   if (e.type === 'barrier-broken') return 'A barrier dome has been broken through!';
   if (e.type === 'act-refused' && e.act === 'place') return PLACE_REFUSED[e.reason] ?? null;
   if (e.type === 'act-refused' && e.act === 'lift') return e.reason === 'busy' ? 'The dome will not come down tonight.' : 'There is no defense beside you.';

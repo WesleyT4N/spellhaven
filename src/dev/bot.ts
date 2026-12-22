@@ -135,7 +135,8 @@ export class Bot {
   path(goal: (p: Point) => boolean, around?: Actor[]): Point[] | null {
     const area = areaIn(this.world, this.mage.area), base = this.grid(area), m = this.mage;
     const cols = area.cols * 4 + 1, rows = area.rows * 4 + 1;
-    const others = around ?? stateIn(this.world, m.area).actors.filter(a => alive(a));
+    // (his own shield over the inn is no wall to him)
+    const others = (around ?? stateIn(this.world, m.area).actors).filter(a => alive(a) && !a.feet.round);
     const wider = { halfW: m.feet.halfW + 1, halfD: m.feet.halfD + 1 };
     // the cells with room for him and nobody standing in them: the props' grid, with the cells round each actor taken out
     const open = Uint8Array.from(base);

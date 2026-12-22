@@ -1,6 +1,6 @@
 // Raising the tower: a new game's is a ruin inside and out, each floor takes its materials and its jobs, the four rune
 // stones wake and have to burn at once, a layer comes up and stays, each floor opens what stands on it, boss hearts and
-// deepstone, the plans, a save from before, and that a plain World has none of it.
+// deepstone, the plans, the light on the spire and the stones charged for the shield over the inn, saves from before, and that a plain World has none of it.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { canStand } from '../src/game/area';
@@ -32,11 +32,14 @@ import { PlansOverlay } from '../src/features/raising/look/plans';
 import { RaisingView } from '../src/features/raising/look/view';
 import { ParticleFx } from '../src/scenes/particleFx';
 import { canStock, needs } from '../src/features/raising/rules/needs';
-import { asks, awake, isLit, lightLeft, nextFloor } from '../src/features/raising/rules/reading';
+import { asks, awake, isLit, lightLeft, lightReady, nextFloor } from '../src/features/raising/rules/reading';
 import { stoneAt, stoneId } from '../src/features/raising/rules/stands';
-import { ASKS, DEEPSTONE, FLOOR_ROWS, HEART, LIT_STEPS, PLANS_USE, RUBBLE, STONES, type Element } from '../src/features/raising/rules/tables';
+import { ASKS, DEEPSTONE, FLOOR_ROWS, HEART, LIT_STEPS, PLANS_USE, RUBBLE, SEAL_MENDED, STONES, type Element } from '../src/features/raising/rules/tables';
 import { must } from '../src/must';
 import { obj, parseObj } from './helpers/json';
+import { UPGRADES } from '../src/game/data/upgrades';
+import { DEFENSE, innShield, shieldAhead, shieldHealth } from '../src/game/defense';
+import { echoKey } from '../src/features/trail/rules/echoes';
 
 const AT_PLANS = 'area hill; tp 12.25 12.6; face n';
 /** A tower at some stage, with the hill's fallen rubble cleared and the mage on the hill. */
@@ -275,5 +278,83 @@ assert.ok(roofShift(1, 1) > 0 && roofShift(2, 1) < roofShift(2, 2) && roofShift(
     assert.deepEqual([w.version, w.floors.ruined, w.floors.up], [WORLD_VERSION, true, up], `${built.length} upgrades`);
   }
   assert.equal(old([], false).floors.ruined, false);
+}
+// ---- the light on the spire: it waits for the floors, every upgrade and the seal, and all four stones at once light it for good
+const BUILT = UPGRADES.map(u => `upgrade ${u.id}; wait 2`).join('; ');
+{
+  assert.equal(SEAL_MENDED, echoKey('old-seal'), 'the trail marks the mended seal so');
+  const w = raising(`floors 3; ${BUILT}`);
+  assert.deepEqual([lightReady(w), awake(w), nextFloor(w)], [false, false, null], 'the seal is still broken');
+  w.story.done.push(SEAL_MENDED);
+  assert.ok(lightReady(w) && awake(w));
+  const last = must(w.tower.upgrades.built.pop(), 'an upgrade');
+  assert.equal(lightReady(w), false, 'every upgrade counts');
+  w.tower.upgrades.built.push(last);
+  // three stones are not enough, and they burn out as they do for a floor
+  for (let i = 0; i < 3; i++) land(w, i, asks(w, i));
+  assert.equal(w.floors.light, false);
+  w.step += LIT_STEPS + 1;
+  assert.deepEqual(STONES.map((_, i) => isLit(w, i)), [false, false, false, false]);
+  const events = lightAll(w).filter(e => e.type !== 'stone-out');
+  assert.deepEqual(types(events), ['stone-lit', 'stone-lit', 'stone-lit', 'stone-lit', 'spire-lit']);
+  assert.deepEqual([w.floors.light, w.floors.charge, w.floors.up, w.floors.layers], [true, [true, true, true, true], 3, 0]);
+  // every sound and note it calls for is there, and a camera that looks up comes back
+  assert.ok(events.every(e => soundsForEvents([e]).length > 0));
+  const v = new RaisingView(), fx = new ParticleFx();
+  v.onEvents(events, fx, w);
+  let most = 0, steps = 0, sounds: string[] = [];
+  for (let g = v.gaze(); g && steps < 600; g = v.gaze(), steps++) { most = Math.max(most, g.k); v.step(w, fx); const t = v.takeThud(); if (t) sounds = [...sounds, t.sound]; }
+  assert.deepEqual([most, sounds], [1, ['spire-catch']]);
+  assert.ok(steps < 300, `not long (${steps} steps)`);
+}
+
+// ---- charging: one spell of the element a stone asks for, which it keeps until a raid takes it
+{
+  const w = raising(`floors 3; ${BUILT}; light 0`);
+  assert.equal(shieldAhead(w), 0);
+  const wrong = must((['fire', 'water', 'earth', 'wind'] as const).find(e => e !== asks(w, 1)), 'another element');
+  assert.deepEqual(land(w, 1, wrong), []);
+  assert.deepEqual(types(land(w, 1, asks(w, 1), 2)), ['stone-charged']);
+  assert.deepEqual(land(w, 1, asks(w, 1)), [], 'one that is charged takes no more');
+  assert.equal(shieldAhead(w), DEFENSE.shieldPerStone);
+  w.step += LIT_STEPS * 10;
+  assert.ok(isLit(w, 1) && !isLit(w, 0), 'it does not burn out');
+  const saved = must(loadSave(saveText(w)), 'the save');
+  assert.deepEqual(saved.floors.charge, [false, true, false, false]);
+  // the morning of a raid says so while a stone is dark, and says nothing once all burn or on another day
+  const morning = (day: number): string[] => { w.time.day = day; const es: GameEvent[] = [{ type: 'day-started', day, late: false }]; featuresAfter(w, IDLE, es); return types(es).slice(1); };
+  assert.deepEqual([morning(7), morning(8)], [['shield-low'], []]);
+  lightAll(w);
+  assert.deepEqual([shieldAhead(w), morning(7)], [4 * DEFENSE.shieldPerStone, []]);
+}
+
+// ---- the raid takes what the stones hold, and the stones ask for something else after it
+{
+  const w = raising(`floors 3; ${BUILT}; light 2; area town; calm off; day 6; clock 20:59`), before = STONES.map((_, i) => asks(w, i));
+  const events = play(w, 'wait 70');
+  assert.equal(eventsOf(events, 'night-started').length, 1);
+  assert.deepEqual(eventsOf(events, 'shield-raised').map(e => e.hp), [2 * DEFENSE.shieldPerStone]);
+  assert.deepEqual([shieldHealth(w), innShield(w)?.hp], [{ hp: 250, max: 250 }, 250]);
+  assert.deepEqual(w.floors.charge, [false, false, false, false]);
+  assert.ok(w.floors.light, 'the light stays');
+  w.defense.doneDay = 7;
+  STONES.forEach((_, i) => assert.notEqual(asks(w, i), before[i], `stone ${i} asks for something new after the raid`));
+}
+
+// ---- an older game, whose tower never was a ruin, gets the stones for the light alone
+{
+  const w = newWorld(2);
+  play(w, `area hill; ${BUILT}`);
+  assert.equal(areaIn(w, 'hill').props.some(p => p.id === stoneId(0)), false);
+  w.story.done.push(SEAL_MENDED);
+  assert.ok(lightReady(w) && areaIn(w, 'hill').props.some(p => p.id === stoneId(0)));
+  assert.equal(types(lightAll(w)).at(-1), 'spire-lit');
+  // and a save from version 25 has no light yet
+  const save = parseObj(saveText(w)), world = obj(save, 'world');
+  save['version'] = 25; world['version'] = 25;
+  const floors = obj(world, 'floors');
+  delete floors['light']; delete floors['charge'];
+  const old = must(loadSave(JSON.stringify(save)), 'the old save');
+  assert.deepEqual([old.version, old.floors.light, old.floors.charge], [WORLD_VERSION, false, [false, false, false, false]]);
 }
 console.log('raising ok');

@@ -202,6 +202,9 @@ export type GameEvent =
   | { type: 'boss-fell'; actor: string; day: number }
   | { type: 'barrier-raised'; id: string; x: number; y: number }
   | { type: 'barrier-broken'; id: string; x: number; y: number }
+  /** The shield opened over the inn as the night began, and how much it takes; and the monsters broke through it. */
+  | { type: 'shield-raised'; hp: number; x: number; y: number }
+  | { type: 'shield-broken'; x: number; y: number }
   /** An earth spell churned a frost ward's ground to mud (`longer` when there was mud already), and the mud dried (defense/moat.ts). */
   | { type: 'moat-made'; id: string; x: number; y: number; longer: boolean }
   | { type: 'moat-dried'; id: string; x: number; y: number }

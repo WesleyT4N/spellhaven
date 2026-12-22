@@ -39,9 +39,34 @@ export const RAISING_BURSTS = {
     { at: 'hit', n: 8, kind: 'rock', shape: { box: [22, 4, 6] }, off: [0, 2, 8], spread: 60, up: [50, 110], grav: 300, size: [3.4, 2], life: [0.8, 1.2], ramp: 'cloud', rampFrom: 1, floor: 'bounce', spin: [4, 10] },
     { at: 'hit', n: 7, kind: 'star', shape: { box: [22, 3, 4] }, hJ: [4, 90], up: [30, 60], size: [4, 1], life: [0.7, 1.2], ramp: 'magic', glow: 2 },
   ],
+  /** The light catching on the spire's tip: a flash, rays of stars thrown out all round, and rings opening in the air. */
+  'spire-catch': [
+    { at: 'hit', n: 1, kind: 'ember', size: [46, 6], sj: 0, life: [0.5, 0.5], ramp: 'gold', rampTo: 1, glow: 2.6 },
+    { at: 'hit', n: 2, kind: 'ring', r: [6, 110], thick: [6, 0.6], life: [0.9, 1.3], ramp: 'gold', rampTo: 1, glow: 1.9 },
+    { at: 'hit', n: 60, kind: 'star', shape: { sphere: 6 }, spread: 170, spreadH: 1, drag: 1.3, size: [6, 1], life: [0.8, 1.7], ramp: 'gold', rampTo: 2, glow: 2.1 },
+    { at: 'hit', n: 16, kind: 'rune', shape: { sphere: 10 }, spread: 70, up: [6, 30], drag: 1, size: [12, 4], sj: 0, life: [1, 1.7], ramp: 'gold', rampTo: 1, glow: 1.9, fade: 'inout' },
+  ],
+  /** A stone's light reaching the spire. */
+  'spire-feed': [
+    { at: 'hit', n: 1, kind: 'star', size: [44, 8], sj: 0, life: [0.3, 0.3], ramp: 'magic', rampTo: 1, glow: 2.4 },
+    { at: 'hit', n: 16, kind: 'star', shape: { sphere: 5 }, spread: 90, spreadH: 1, drag: 1.6, size: [5, 1], life: [0.5, 1], ramp: 'magic', glow: 2 },
+  ],
 } satisfies Bursts;
 
+/** A stone's light on its way up to the spire: a bright mote in its element's colours that sheds stars. */
+const climbing = (ramp: Emitter['ramp']): Emitter[] => [
+  { at: 'hit', n: 1, follow: true, kind: 'ember', size: [9, 9], sj: 0, life: [1e6, 1e6], ramp, rampTo: 0, glow: 2.2, fade: 'none' },
+  { at: 'hit', rate: 70, dur: HELD, kind: 'star', shape: { sphere: 3 }, spread: 8, size: [6, 1], life: [0.4, 0.8], ramp, glow: 2 },
+];
+
 export const RAISING_STEADY = {
+  'stone-climb-fire': climbing('fire'), 'stone-climb-water': climbing('water'), 'stone-climb-earth': climbing('green'), 'stone-climb-wind': climbing('wind'),
+  /** The light on the spire's tip: a steady white-gold ball with rays turning slowly round it and motes drifting off. */
+  'spire-light': [
+    { at: 'hit', n: 1, follow: true, kind: 'ember', size: [20, 20], sj: 0, life: [1e6, 1e6], ramp: 'gold', rampFrom: 0, rampTo: 0, glow: 2.4, fade: 'none' },
+    { at: 'hit', n: 1, follow: true, kind: 'star', size: [30, 30], sj: 0, life: [1e6, 1e6], ramp: 'gold', rampFrom: 1, rampTo: 1, glow: 2, spin: [0.25, 0.25], fade: 'none' },
+    { at: 'hit', rate: 8, dur: HELD, kind: 'star', shape: { sphere: 10 }, spread: 10, up: [2, 12], size: [5, 1], life: [1, 1.8], ramp: 'gold', rampTo: 2, glow: 1.9 },
+  ],
   'stone-burn-fire': burning('fire'), 'stone-burn-water': burning('water'), 'stone-burn-earth': burning('green'), 'stone-burn-wind': burning('wind'),
 } satisfies Bursts;
 
@@ -61,16 +86,22 @@ export const raisingLook: FeatureLook<RaisingEvent> = {
       case 'layer-raised': return ['tower-rise'];
       case 'floor-raised': return ['tower-done'];
       case 'floor-stocked': return ['tower-stock'];
+      case 'light-ready': return ['tower-woke'];
+      // (the stones' light climbs, and the view plays what it does at the top: view.ts, `takeThud`)
+      case 'spire-lit': return ['light-climb'];
+      case 'stone-charged': return [CHIMES[Math.max(1, e.lit) - 1] ?? 'tower-stone-4', 'light-climb'];
+      case 'shield-low': return ['refuse'];
     }
   },
   effects(e, parts) {
     switch (e.type) {
       case 'stones-woke': STONES.forEach((_, i) => { const p = stoneAt(i); parts.burst('stone-woke', p.x, p.y); }); break;
-      case 'stone-lit': parts.burst(LIT[e.element], e.x, e.y + 1); break;
+      case 'stone-lit': case 'stone-charged': parts.burst(LIT[e.element], e.x, e.y + 1); break;
       case 'stone-out': parts.burst('stone-out', e.x, e.y + 1); break;
       case 'layer-raised': for (const dx of [-68, -34, 0, 34, 68]) parts.burst('tower-rise', e.x + dx, e.y - 6 - Math.abs(dx) * 0.35); break;
       case 'floor-stocked': parts.burst('stone-rise', e.x, e.y + 3); break;
       case 'floor-raised': break; // (the last layer's own dust is enough)
+      case 'light-ready': case 'spire-lit': case 'shield-low': break; // (the spire's light is view.ts's)
     }
   },
   blow: () => null,
@@ -78,7 +109,10 @@ export const raisingLook: FeatureLook<RaisingEvent> = {
     switch (e.type) {
       case 'stones-woke': return line('raise.woke');
       case 'floor-raised': return lineOf(e.floor);
-      case 'stone-lit': case 'stone-out': case 'layer-raised': case 'floor-stocked': return null;
+      case 'light-ready': return line('raise.light');
+      case 'spire-lit': return line('raise.lit');
+      case 'shield-low': return line('raise.low');
+      case 'stone-lit': case 'stone-out': case 'layer-raised': case 'floor-stocked': case 'stone-charged': return null;
     }
   },
 };

@@ -1,7 +1,8 @@
 // How the tower rises (../rules/raise.ts). The World says how many floors stand and how many layers of the next are done;
 // this draws the tower between two of its looks, out of the models of both: the workshop's walls go up under the ruin's
 // mended roof, which rides on them, and the top floor's spire comes up out of the battlements. It also holds what burns
-// on a lit rune stone, and draws the marks over the stones and the plans. Looks only: the play scene owns one, and it
+// on a lit rune stone, sends its light up to the spire, holds the light that burns there and sweeps its beam over the
+// country at night, and draws the marks over the stones and the plans. Looks only: the play scene owns one, and it
 // is not saved.
 import type { Model } from '../../../engine/modelFile';
 import type { Prop } from '../../../game/area';
@@ -11,7 +12,7 @@ import type { GameEvent } from '../../../game/events';
 import type { Tier } from '../../../game/hitFeel';
 import type { World } from '../../../game/world';
 import { modelFor, type V } from '../../../scenes/hdModels';
-import type { HdView } from '../../../scenes/hdView';
+import { nightOf, type HdView } from '../../../scenes/hdView';
 import type { ParticleFx } from '../../../scenes/particleFx';
 import type { Mark } from '../../../scenes/requestView';
 import type { SoundName } from '../../../scenes/sound';
@@ -22,20 +23,27 @@ import { asks, awake, isLit, lightLeft } from '../rules/reading';
 import { stoneAt } from '../rules/stands';
 import { PLANS_USE, STONES, type Element } from '../rules/tables';
 import { PlansOverlay } from './plans';
+import { areaW } from '../../../game/area';
 import { areaHere } from '../../../game/here';
+import { outdoors } from '../../../game/sky';
 
 /** Steps a layer takes to come up. */
 const RISE = 96;
 /** While it does, the camera looks up at the tower: steps to get there, until when it stays, and when it is back on the mage. */
-const LOOK = { there: 26, stay: 112, back: 146 };
+const LOOK = { there: 26, stay: 112, back: 146 }, LOOK_UP = { there: 40, stay: 170, back: 214 };
+/** The tip of the finished tower's spire, and the steps a stone's light takes up to it. */
+const TIP = { x: TOWER_DOOR.x, y: TOWER_DOOR.y - 25, h: 319 }, CLIMB = 84;
+/** The spire's beam: how far away its light stands from the middle of any area but the tower's hill (map pixels, up the map), the steps of one sweep and back, and how far it turns to each side. */
+const BEAM = { away: 1500, turn: 60 * 34, wide: 0.5 };
 /** What it looks at: the middle of the tower's upper half, whatever stands of it. */
-const TOP = { x: TOWER_DOOR.x, y: TOWER_DOOR.y - 160 };
+const TOP = { x: TOWER_DOOR.x, y: TOWER_DOOR.y - 160 }, SPIRE = { x: TOWER_DOOR.x, y: TOWER_DOOR.y - 350, past: 150 };
 /** Heights on the tower's models (art-src/models/growth.ts): the top of the mended wall, and of the open tower's under its battlements. */
 const MENDED = 130, SHAFT = 182;
 /** How far over the mended wall its roof hangs before it comes down on it. */
 const DROP = 70;
 const RUNE: Record<Element, string> = { fire: 'rune_ember_20', water: 'rune_tide_20', earth: 'rune_root_20', wind: 'rune_gale_20' };
 const BURN = { fire: 'stone-burn-fire', water: 'stone-burn-water', earth: 'stone-burn-earth', wind: 'stone-burn-wind' } as const;
+const CLIMBS = { fire: 'stone-climb-fire', water: 'stone-climb-water', earth: 'stone-climb-earth', wind: 'stone-climb-wind' } as const;
 const GLOW: Record<Element, readonly [number, number, number]> = { fire: [1.3, 0.6, 0.25], water: [0.35, 0.8, 1.3], earth: [0.5, 1.1, 0.4], wind: [0.9, 1.1, 1.2] };
 const BAR: Record<Element, string> = { fire: '#f26b3a', water: '#5ab6e8', earth: '#6fc45a', wind: '#e4f4f6' };
 
@@ -64,37 +72,58 @@ export class RaisingView implements FeatureView {
   private move: { t: number; up: number; layers: number } | null = null;
   private now = { ruined: false, up: 3, layers: 0 };
   private thuds = 0;
-  /** Steps since the camera began to look up, or null. */
+  /** Steps since the camera began to look up, or null; and whether it is at the spire's tip, as its light catches. */
   private look: number | null = null;
+  private atSpire = false;
+  /** The stones' lights on their way up to the spire, and whether they are to light it. */
+  private climbs: Array<{ t: number; stone: number; el: Element; lights: boolean }> = [];
+  /** Lights that have reached it since this was last asked: the first of all, or one more for the shield. */
+  private caught: 'lit' | 'fed' | null = null;
 
-  clear(): void { this.move = null; this.look = null; }
+  clear(): void { this.move = null; this.look = null; this.climbs = []; }
   takeMemory(): null { return null; }
 
   onEvents(events: readonly GameEvent[], _parts: ParticleFx, world: World): void {
     // (its events come after the World has changed: before the last layer of a floor there was one floor less)
-    for (const e of events) if (e.type === 'layer-raised') { this.move = { t: 0, up: e.layer === e.of ? world.floors.up - 1 : world.floors.up, layers: e.layer - 1 }; this.look = 0; }
+    for (const e of events) if (e.type === 'layer-raised') { this.move = { t: 0, up: e.layer === e.of ? world.floors.up - 1 : world.floors.up, layers: e.layer - 1 }; this.look = 0; this.atSpire = false; }
+    for (const e of events) {
+      if (e.type === 'stone-charged') this.climbs.push({ t: 0, stone: e.stone, el: e.element, lights: false });
+      else if (e.type === 'spire-lit') { STONES.forEach((_, i) => this.climbs.push({ t: 0, stone: i, el: asks(world, i), lights: true })); this.look = 0; this.atSpire = true; }
+    }
     this.read(world);
   }
 
   step(world: World, fx: ParticleFx): void {
     this.read(world);
     if (this.move && ++this.move.t >= RISE) { this.move = null; this.thuds++; }
-    if (this.look !== null && ++this.look >= LOOK.back) this.look = null;
+    if (this.look !== null && ++this.look >= (this.atSpire ? LOOK_UP : LOOK).back) this.look = null;
     if (world.mage.area !== 'hill') return;
+    for (const c of this.climbs) {
+      const from = stoneAt(c.stone), k = heave(Math.min(1, ++c.t / CLIMB)), bow = Math.sin(Math.PI * k) * 26 * Math.sign(from.x - TIP.x);
+      if (c.t < CLIMB) { fx.hold(`climb:${c.stone}`, CLIMBS[c.el], from.x + (TIP.x - from.x) * k + bow, from.y + (TIP.y - from.y) * k, 52 + (TIP.h - 52) * k); continue; }
+      if (!c.lights) { fx.burst('spire-feed', TIP.x, TIP.y, TIP.h); this.caught ??= 'fed'; }
+      else if (this.caught !== 'lit') { fx.burst('spire-catch', TIP.x, TIP.y, TIP.h); this.caught = 'lit'; }
+    }
+    this.climbs = this.climbs.filter(c => c.t < CLIMB);
+    if (this.shining(world)) fx.hold('spire', 'spire-light', TIP.x, TIP.y, TIP.h);
     STONES.forEach((_, i) => { if (isLit(world, i)) { const p = stoneAt(i), el = asks(world, i); fx.hold(`stone:${i}:${el}`, BURN[el], p.x, p.y + 1); } });
   }
+  /** The light burns on the spire, and has got there. */
+  private shining(world: World): boolean { return world.floors.light && !this.climbs.some(c => c.lights); }
   private read(world: World): void { const { ruined, up: n, layers } = world.floors; this.now = { ruined, up: n, layers }; }
 
-  gaze(): { x: number; y: number; k: number } | null {
-    const t = this.look;
+  gaze(): { x: number; y: number; k: number; past?: number } | null {
+    const t = this.look, l = this.atSpire ? LOOK_UP : LOOK;
     if (t === null) return null;
-    return { ...TOP, k: heave(t < LOOK.there ? t / LOOK.there : t < LOOK.stay ? 1 : 1 - (t - LOOK.stay) / (LOOK.back - LOOK.stay)) };
+    return { ...(this.atSpire ? SPIRE : TOP), k: heave(t < l.there ? t / l.there : t < l.stay ? 1 : 1 - (t - l.stay) / (l.back - l.stay)) };
   }
 
   takeThud(): { tier: Tier; sound: SoundName } | null {
     const n = this.thuds;
     this.thuds = 0;
-    return n > 0 ? { tier: 3, sound: 'tower-land' } : null;
+    const caught = this.caught;
+    this.caught = null;
+    return n > 0 ? { tier: 3, sound: 'tower-land' } : caught === 'lit' ? { tier: 2, sound: 'spire-catch' } : caught ? { tier: 0, sound: 'spire-feed' } : null;
   }
 
   used(world: World, use: string, _prop: string, hands: Hands): void {
@@ -104,6 +133,7 @@ export class RaisingView implements FeatureView {
   marks(world: World): readonly Mark[] { return raisingMarks(world); }
 
   lights(v: HdView, world: World): void {
+    if (this.shining(world)) shine(v, world);
     if (world.mage.area !== 'hill') return;
     STONES.forEach((_, i) => {
       if (!isLit(world, i)) return;
@@ -152,13 +182,36 @@ export class RaisingView implements FeatureView {
 /** How far down the spire waits, out of sight under the battlements' floor, before its first layer. */
 const SPIRE_HIDDEN = 112;
 
+/**
+ * The light on the spire. On its hill it stands on the tower's tip and lights the ground round it; and after dark, in every
+ * area under the sky, its beam comes over the ground from far off, turning slowly from side to side: three pools of
+ * light in a line from where it stands, so wherever the mage is he sees it go by.
+ */
+function shine(v: HdView, world: World): void {
+  const m = world.mage, hill = m.area === 'hill', night = nightOf(world.time.minutes);
+  if (hill) {
+    const k = 0.35 + 0.65 * night;
+    v.halo(TIP.x, TIP.y, TIP.h, 120, 0.55 * k, 0.46 * k, 0.26 * k);
+    v.light(TIP.x, TIP.y + 110, 150, 330, 0.7 * k, 0.6 * k, 0.36 * k);
+  }
+  if (night < 0.25 || !outdoors(m.area)) return;
+  const area = areaHere(world), from = hill ? { x: TIP.x, y: TIP.y } : { x: areaW(area) / 2, y: -BEAM.away };
+  // on its own hill the beam goes all the way round; anywhere else it swings to and fro over the place
+  const turn = world.step / BEAM.turn * Math.PI * 2, a = hill ? turn : Math.sin(turn) * BEAM.wide;
+  const d = Math.max(150, Math.hypot(m.x - from.x, m.y - from.y)), k = 1.1 * night;
+  for (const off of [-120, 0, 120]) {
+    const r = d + off;
+    if (r > 60) v.light(from.x + Math.sin(a) * r, from.y + Math.cos(a) * r, 60, 170, 1 * k, 0.86 * k, 0.55 * k);
+  }
+}
+
 /** How near the mage must be to the tower for the marks round it to show. */
 const NEAR = 420;
 
 /** The marks: over each stone the rune it asks for, with what is left of its light while it burns; and a note over the plans once he has all they ask for. */
 function raisingMarks(world: World): Mark[] {
   const m = world.mage, out: Mark[] = [];
-  if (!world.floors.ruined || m.area !== 'hill') return out;
+  if (m.area !== 'hill') return out;
   const bob = Math.round(Math.sin(world.step / 14) * 1.5);
   if (canStock(world)) {
     const p = areaHere(world).props.find(q => q.use === PLANS_USE);
@@ -171,7 +224,8 @@ function raisingMarks(world: World): Mark[] {
     const el = asks(world, i), left = lightLeft(world, i);
     out.push({ x: p.x, y: p.y, draw: c => {
       if (left <= 0) { icon(c, RUNE[el], p.x - 10, p.y - 82 + bob); return; }
-      // a lit one asks for nothing more: only how long it will last
+      // a lit one asks for nothing more: only how long it will last, and a charged one lasts until the raid
+      if (world.floors.light) return;
       c.fillStyle = '#2a2230'; c.fillRect(p.x - 14, p.y - 78, 28, 6);
       c.fillStyle = BAR[el]; c.fillRect(p.x - 13, p.y - 77, Math.max(1, Math.round(26 * left)), 4);
     } });

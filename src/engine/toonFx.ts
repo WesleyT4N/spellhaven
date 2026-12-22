@@ -143,7 +143,7 @@ const DOME_VERT = `
 in vec3 iPos; in vec4 iD; in vec4 iCol; in float iGlow;
 out vec3 vP; out vec3 vN; out vec3 vE; out vec4 vCol; out float vGlow; out float vT;
 void main(){
-  vec4 mv = modelViewMatrix * vec4(iPos + position * iD.x, 1.0);
+  vec4 mv = modelViewMatrix * vec4(iPos + position * vec3(iD.x, iD.x, iD.x * (1.0 + iD.z)), 1.0);
   vP = position; vN = normalize(mat3(modelViewMatrix) * position); vE = normalize(-mv.xyz);
   vCol = iCol; vGlow = iGlow; vT = iD.y;
   gl_Position = projectionMatrix * mv;
@@ -350,12 +350,12 @@ export class ToonFx {
     put(c[0], i, x, y, h); put(c[1], i, radius, thick, shape, rot); put(c[2], i, r, g, b, a); put(c[3], i, glow);
   }
 
-  /** A see-through dome standing on the ground at (x, y), `h` above it, `radius` across its foot from the middle; `time` (seconds) moves the sheen up its skin. */
-  dome(x: number, y: number, h: number, radius: number, r: number, g: number, b: number, a: number, glow: number, time: number): void {
+  /** A see-through dome standing on the ground at (x, y), `h` above it, `radius` across its foot from the middle and that high, or higher by the share `tall`; `time` (seconds) moves the sheen up its skin. */
+  dome(x: number, y: number, h: number, radius: number, r: number, g: number, b: number, a: number, glow: number, time: number, tall = 0): void {
     const it = this.domes, i = it.next();
     if (i < 0) return;
     const c = it.cols;
-    put(c[0], i, x, y, h); put(c[1], i, radius, time, 0, 0); put(c[2], i, r, g, b, a); put(c[3], i, glow);
+    put(c[0], i, x, y, h); put(c[1], i, radius, time, tall, 0); put(c[2], i, r, g, b, a); put(c[3], i, glow);
   }
 
   /** One straight streak from a to b in one solid colour, `wa` and `wb` pixels wide at its ends: a piece of a lightning bolt. In ink, then in colour. */

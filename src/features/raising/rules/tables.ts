@@ -36,6 +36,9 @@ export const FLOOR_ROWS: readonly FloorRow[] = [
 /** The patch of the hill (features/growing/) that lies where the stones draw their strength: fallen rubble, cleared by an earth spell. */
 export const RUBBLE = 'fallen';
 
+/** The mended seal below the mine, as the story's list of things done has it (features/trail/): with the tower finished, it is the last thing the spire's light waits for. */
+export const SEAL_MENDED = 'echo:old-seal';
+
 /** Where the four stones stand round the tower (tiles). */
 export const STONES: ReadonlyArray<{ tx: number; ty: number }> = [
   { tx: 11.25, ty: 13.25 }, { tx: 11.5, ty: 9 }, { tx: 20.5, ty: 8.5 }, { tx: 21, ty: 12.5 },

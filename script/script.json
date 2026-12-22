@@ -939,6 +939,18 @@
   "raise.top": [
     "The top floor stands. Take the stairs up."
   ],
+  "raise.light": [
+    "The spire waits for its light."
+  ],
+  "raise.lit": [
+    "The spire is lit!"
+  ],
+  "raise.low": [
+    "The rune stones are not all lit."
+  ],
+  "raise.broken": [
+    "The inn's shield is broken!"
+  ],
   "raise.workshop.title": [
     "The workshop"
   ],

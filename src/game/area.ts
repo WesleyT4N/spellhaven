@@ -226,8 +226,9 @@ export const spaceBetween = (self: Actor | undefined, o: Actor): number =>
   (self?.kind === 'mage' && o.kind === 'villager') || (self?.kind === 'villager' && o.kind === 'mage') ? 1 : 0;
 
 /** Do two actors' feet overlap if the first stands at (x, y)? `space` 1 adds PERSONAL_SPACE. */
-export const feetMeet = (x: number, y: number, feet: Feet, o: Actor, space = 0): boolean =>
-  Math.abs(x - o.x) < feet.halfW + o.feet.halfW + space * PERSONAL_SPACE.halfW &&
+export const feetMeet = (x: number, y: number, feet: Feet, o: Actor, space = 0): boolean => o.feet.round
+  ? Math.hypot(Math.max(0, Math.abs(x - o.x) - feet.halfW), Math.max(0, Math.abs(y - o.y) - feet.halfD)) < o.feet.halfW
+  : Math.abs(x - o.x) < feet.halfW + o.feet.halfW + space * PERSONAL_SPACE.halfW &&
   Math.abs(y - o.y) < feet.halfD + o.feet.halfD + space * PERSONAL_SPACE.halfD;
 
 /** The width of a column in columnsOf. */
@@ -277,6 +278,8 @@ export function canStand(a: Area, x: number, y: number, feet: Feet, others: read
   }
   for (const o of others) {
     if (o === self || !alive(o)) continue;
+    // a shield (something round) keeps out only the other side: its own walk, build and call up walls through it
+    if (o.feet.round && (!self || self.team === o.team)) continue;
     const space = spaceBetween(self, o);
     if (!feetMeet(x, y, feet, o, space)) continue;
     // already too close (someone walked up, or a scene put them there): a step that does not come closer is let through
