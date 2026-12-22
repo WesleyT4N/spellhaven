@@ -149,6 +149,8 @@ export class HdView {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) wet[y * w + x] = cornerAt(area, x, y) === 'water' ? 255 : 0;
       st.grid('water', w, h, wet);
       this.backdrop = indoors ? [] : makeBackdrop(area);
+      const well = area.props.find(p => p.opening), open = well?.opening;
+      st.hole = well && open ? { x0: well.x - open.halfW, y0: well.y - open.up, x1: well.x + open.halfW, y1: well.y } : null;
     }
     // the part of the map the screen can see: worked out once for each shape of screen, then it moves with the camera
     const key = `${view.w} ${zoom}`;

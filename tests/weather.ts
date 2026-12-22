@@ -88,9 +88,10 @@ const AT_GLASS = 'area tower-top; tp 4.7 5.6; face n';
 }
 // up the stairs and down again on foot
 {
-  const w = world(`${OPEN}; area tower; tp 1.5 3.2; walk n 40; wait 90`);
+  const w = world(`${OPEN}; area tower; tp 1.5 3.8; walk n 40; wait 90`);
   assert.equal(w.mage.area, TOWER_TOP);
-  play(w, 'walk n 40; wait 90');
+  // the stairs come up northward, so the way down is back the way he came
+  play(w, 'walk s 40; wait 90');
   assert.equal(w.mage.area, 'tower');
 }
 // an order for it waits until the floor is open

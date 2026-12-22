@@ -18,9 +18,12 @@ export const TOP_WINDOWS = { x: 44, y: 3 };
 /** The stormglass's base point: over the star in the floor. */
 export const GLASS_AT = { x: 150, y: 150 };
 /** The near edge of the hole the stairs come up through. */
-const HATCH = { x: 66, y: 168 };
+export const HATCH = { x: 66, y: 172 };
+/** The size of that hole. The stairs climb away from the viewer, as they do in the room below, and end at its far edge. */
+export const STAIRWELL = { halfW: 14, deep: 38 };
+const FAR_EDGE = HATCH.y - STAIRWELL.deep;
 /** Where he stands when he has come up the stairs. */
-export const TOP_LANDING = { x: HATCH.x, y: HATCH.y + 22 };
+export const TOP_LANDING = { x: HATCH.x, y: FAR_EDGE - 20 };
 
 const towerTop: Area = newArea(TOWER_TOP, COLS, ROWS);
 paint(towerTop, 'planks', 0, 0, COLS, ROWS);
@@ -36,11 +39,11 @@ towerTop.props = [
   { id: 'room', sprite: 'props/tower-top-room.png', x: W / 2, y: 0, w: W, h: H, foot: { x: W / 2, y: 0 } },
   block('edge-top', 0, W, 0, TOP_ROOM.y0), block('edge-w', 0, TOP_ROOM.x0, TOP_ROOM.y0, H),
   block('edge-e', TOP_ROOM.x1, W, TOP_ROOM.y0, H), block('edge-s', TOP_ROOM.x0, TOP_ROOM.x1, TOP_ROOM.y1, H),
-  // the hole the stairs come up through, railed on three sides: he goes down it from its open near side
-  prop('hatch', 'stair-hatch', HATCH.x, HATCH.y, 46, 44, 43, { halfW: 22, up: 38, down: 0 }),
+  // the hole the stairs come up through, railed on three sides: he goes down it from its open far side
+  { ...prop('hatch', 'stair-hatch', HATCH.x, HATCH.y, 46, 44, 43, { halfW: STAIRWELL.halfW + 3, up: STAIRWELL.deep, down: 2 }), opening: { halfW: STAIRWELL.halfW, up: STAIRWELL.deep } },
   // spells cast into it make tomorrow's weather
   { ...prop('stormglass', 'stormglass', GLASS_AT.x, GLASS_AT.y, 64, 100, 94, { halfW: 21, up: 18, down: 3 }), hit: { halfW: 25, up: 30, down: 8 }, upgrade: 'stormglass' },
-  prop('telescope', 'telescope', 62, 104, 33, 51, 49, { halfW: 13, up: 10, down: 0 }),
+  prop('telescope', 'telescope', 106, 98, 33, 51, 49, { halfW: 13, up: 10, down: 0 }),
   prop('star-globe', 'star-globe', 236, 92, 28, 44, 42, { halfW: 11, up: 8, down: 0 }),
   prop('star-desk', 'star-desk', 224, 214, 53, 50, 48, { halfW: 24, up: 18, down: 0 }),
   prop('plant', 'plant', 50, 246, 32, 55, 53, { halfW: 10, up: 8, down: 1 }),
@@ -48,7 +51,7 @@ towerTop.props = [
 
 // Down the stairs, back into the tower's room (the other half is in tower.ts, whose STAIRS this spot is in front of).
 towerTop.exits = [
-  { id: 'to-tower', x0: HATCH.x - 14, y0: HATCH.y, x1: HATCH.x + 14, y1: HATCH.y + 8, to: 'tower', at: { x: 48, y: 98 }, dir: 'south' },
+  { id: 'to-tower', x0: HATCH.x - 14, y0: FAR_EDGE - 8, x1: HATCH.x + 14, y1: FAR_EDGE, to: 'tower', at: { x: 48, y: 122 }, dir: 'south' },
 ];
 towerTop.start = { ...TOP_LANDING };
 

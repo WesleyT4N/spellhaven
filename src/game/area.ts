@@ -73,6 +73,8 @@ export interface Prop {
   upgrade?: string;
   /** The floor of the tower these stairs lead to, by area id: until that is open (floors.ts) they are not on their area at all (here.ts). */
   floor?: string;
+  /** The floor is open under it (a stairwell): this far to each side of its base point and this far up the map from it, the stage draws no ground, and its model shows what is below. */
+  opening?: { halfW: number; up: number };
   /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */
   plant?: string;
   /** Rain waters or fills it, as a water spell does (weather.ts): Tobin's plots and his trough. */

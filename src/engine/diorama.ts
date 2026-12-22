@@ -297,7 +297,7 @@ export class Diorama {
     this.panels = new Batch(FLOATS, WORLD, 1 << 17, [m.card, m.id, m.mirror]);
     this.shadows = new Batch(FLOATS, WORLD, 1 << 12, [m.shadow]);
     this.casters = new Batch(FLOATS, WORLD, 1 << 16, [m.cast, m.lampCast]);
-    this.groundB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.ground, m.idGround]);
+    this.groundB = new Batch(FLOATS, WORLD, 24 * FLOATS, [m.ground, m.idGround]);
     this.frontB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.front]);
     this.glows = new Batch(9, [['position', 3, 0], ['aCorner', 3, 3], ['aCol', 3, 6]], 1 << 12, [m.glow, m.glowMirror]);
     this.stillCards = new Batch(FLOATS, WORLD, 1 << 14, [m.card, m.mirror], true);
@@ -336,6 +336,8 @@ export class Diorama {
 
   // what is made of an area's ground when it comes on: its relief and its grass
   private groundPic: HTMLCanvasElement | null = null;
+  /** A part of the map with no ground (a stairwell), in map pixels: what stands there may reach below it. */
+  hole: { x0: number; y0: number; x1: number; y1: number } | null = null;
   private relief: WebGLRenderTarget | null = null; private banks: WebGLRenderTarget | null = null; private reliefFor = -1; private grounds = 0; private grown = false;
   private planted: Planted | null = null; private lawn: Mesh | null = null;
   private wetGrid: { w: number; h: number; data: Uint8Array } | null = null;
@@ -735,7 +737,10 @@ export class Diorama {
     this.aimSun(look.lean, look.reach);
     const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2, ground = this.groundB;
     ground.length = 0;
-    this.q(ground, gx0, gy0, 0, gx1, gy0, 0, gx0, gy1, 0, gx1, gy1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const lay = (ax: number, ay: number, bx: number, by: number): void => this.q(ground, ax, ay, 0, bx, ay, 0, ax, by, 0, bx, by, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const hole = this.hole;
+    if (!hole) lay(gx0, gy0, gx1, gy1);
+    else { lay(gx0, gy0, gx1, hole.y0); lay(gx0, hole.y0, hole.x0, hole.y1); lay(hole.x1, hole.y0, gx1, hole.y1); lay(gx0, hole.y1, gx1, gy1); }
     ground.sync();
     const [s0, s1] = T.shadow;
     r.setRenderTarget(s0); r.setClearColor(0x000000, 0); r.clear(true, false, false);

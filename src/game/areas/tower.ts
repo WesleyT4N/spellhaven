@@ -26,7 +26,9 @@ export const BENCH = { x: 62, y: 150 };
 /** The top-left corner of each window's picture (32 by 48) on the back wall, either side of the fireplace. */
 export const WINDOWS = [{ x: 68, y: 8 }, { x: 188, y: 8 }];
 /** The foot of the stairs up to the top floor, in the back corner on the left. They stand only once that floor is open (floors.ts). */
-export const STAIRS = { x: 48, y: 74 };
+export const STAIRS = { x: 48, y: 100 };
+/** The size of those stairs, in map pixels: they climb from their foot back to the wall and up to its top. Their model (art-src/models/models.ts) is built from it. */
+export const FLIGHT = { halfW: 16, deep: STAIRS.y - ROOM.y0, tall: ROOM.wall, steps: 10 };
 /** The use of a piece of furniture that does nothing else: using it lifts it (furniture.ts). */
 export const ARRANGE_USE = 'arrange';
 
@@ -116,7 +118,7 @@ tower.props = [
   built('crystal', 'crystal', 244, 98, 20, 39),
   built('rack', 'rack', 64, 250, 42, 42),
   // the stairs to the top floor, which are not here at all until it is open (here.ts)
-  { ...prop('stairs-up', 'tower-stairs', STAIRS.x, STAIRS.y, 34, 70, 69, { halfW: 16, up: 10, down: 0 }), floor: TOWER_TOP },
+  { ...prop('stairs-up', 'tower-stairs', STAIRS.x, STAIRS.y, 34, 70, 69, { halfW: FLIGHT.halfW, up: FLIGHT.deep, down: 0 }), floor: TOWER_TOP },
   { id: 'up-door', sprite: 'props/upgrade-rug.png', x: W / 2, y: 172, w: 47, h: 27, foot: { x: 23.5, y: 0 }, upgrade: 'door' },
 ];
 
@@ -124,7 +126,7 @@ tower.props = [
 // The stairs lead to whatever floor this exit names: a floor put between the two later only changes the exits here and in towerTop.ts.
 tower.exits = [
   { id: 'to-hill', x0: W / 2 - 16, y0: H - 7, x1: W / 2 + 16, y1: H, to: 'hill', at: { x: TOWER_DOOR.x, y: TOWER_DOOR.y + 12 }, dir: 'south' },
-  { id: 'to-top', x0: STAIRS.x - 12, y0: STAIRS.y, x1: STAIRS.x + 12, y1: STAIRS.y + 8, to: TOWER_TOP, at: TOP_LANDING, dir: 'south', floor: TOWER_TOP },
+  { id: 'to-top', x0: STAIRS.x - 12, y0: STAIRS.y, x1: STAIRS.x + 12, y1: STAIRS.y + 8, to: TOWER_TOP, at: TOP_LANDING, dir: 'north', floor: TOWER_TOP },
 ];
 
 /** In the middle of the floor. */
