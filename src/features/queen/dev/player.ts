@@ -22,6 +22,8 @@ export class Duelist {
   private queue: Array<Partial<Intent>> = [];
   private loaded = '';
   private answeredRow = -1;
+  /** What was pressed last, so that a duel can be played again elsewhere. */
+  last: Intent = IDLE;
 
   constructor(readonly world: World, readonly style: Style) {}
 
@@ -76,6 +78,7 @@ export class Duelist {
       else if (this.style.answers && element && this.seen >= this.style.react && this.answeredRow !== d.made * 10 + d.row) { this.answeredRow = d.made * 10 + d.row; this.press([OPPOSITE[element]]); }
       else if (!this.style.answers && m.mana >= 8) this.press(['fire']);
     }
+    this.last = intent;
     return stepWorld(w, intent);
   }
 }

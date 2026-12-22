@@ -306,7 +306,7 @@ export class PlayScene implements Scene {
     }
     for (const v of this.views) {
       const memory = this.overlays.open ? null : v.takeMemory();
-      if (memory) this.overlays.push(new MemoryOverlay(this, memory, this.inside(memoryShots(memory.lines.length, memory, this.world.mage))));
+      if (memory) this.overlays.push(new MemoryOverlay(this, memory, this.inside(memoryShots(memory.lines.length, memory, this.world.mage, memory.tall))));
     }
     if (this.fade > 0) this.fade--;
     stepToasts(this.toasts);

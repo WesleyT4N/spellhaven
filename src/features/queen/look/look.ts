@@ -15,17 +15,17 @@ type Ramp = Emitter['ramp'];
 /** The element drawn out of the air into a lit stone, from all round it. */
 const gather = (ramp: Ramp): Emitter[] => [
   { at: 'hit', rate: 34, dur: HELD, carry: true, kind: 'star', shape: { sphere: 30 }, radial: [-52, -34], size: [2, 5], sj: 0.2, life: [0.45, 0.6], ramp, rampTo: 1, glow: 1.9 },
-  { at: 'hit', n: 1, follow: true, kind: 'light', r: [22, 22], life: [1e6, 1e6], ramp, rampFrom: 1, rampTo: 2, a: 0.7, fade: 'none' },
+  { at: 'hit', n: 1, follow: true, kind: 'light', r: [22, 22], life: [1e6, 1e6], ramp, rampTo: 1, a: 0.7, fade: 'none' },
 ];
 /** A spell leaving her: a flash of its element at her hands and a ring running out over the floor. */
 const loose = (ramp: Ramp): Emitter[] => [
-  { at: 'hit', n: 1, kind: 'star', off: [0, 1, 46], size: [44, 6], sj: 0, life: [0.28, 0.28], ramp, rampTo: 1, glow: 2.2 },
+  { at: 'hit', n: 1, kind: 'light', off: [0, 1, 46], r: [20, 54], life: [0.35, 0.35], ramp, rampTo: 1, a: 1 },
   { at: 'hit', n: 1, kind: 'ring', ground: true, r: [10, 62], thick: [4, 0.8], life: [0.45, 0.45], ramp, rampFrom: 1, rampTo: 1, glow: 1.4 },
   { at: 'hit', n: 18, kind: 'star', shape: { sphere: 8 }, off: [0, 1, 46], spread: 90, drag: 1.8, size: [5, 1], life: [0.4, 0.8], ramp, glow: 1.9 },
 ];
 /** One of her spells broken before it left her: what the stone had gathered bursts out of it and falls. */
 const broken = (ramp: Ramp): Emitter[] => [
-  { at: 'hit', n: 1, kind: 'star', size: [60, 6], sj: 0, life: [0.3, 0.3], ramp: 'steam', glow: 2.4 },
+  { at: 'hit', n: 1, kind: 'light', r: [26, 70], life: [0.4, 0.4], ramp, rampTo: 1, a: 1 },
   { at: 'hit', n: 2, kind: 'ring', r: [6, 58], thick: [5, 0.6], life: [0.4, 0.6], ramp, rampTo: 1, glow: 1.7 },
   { at: 'hit', n: 34, kind: 'star', shape: { sphere: 6 }, spread: 130, up: [10, 50], grav: 170, drag: 0.8, size: [6, 1.5], life: [0.6, 1.1], ramp, glow: 1.9, floor: 'bounce' },
   { at: 'hit', n: 12, kind: 'puff', shape: { sphere: 8 }, radial: [20, 46], up: [4, 16], drag: 2, size: [5, 11], life: [0.5, 0.9], ramp: 'cloud', a: 0.85 },
@@ -43,13 +43,13 @@ export const QUEEN_BURSTS = {
   /** The floor breaking where her spikes come up (the spikes are view.ts's). */
   'queen-spikes': [
     { at: 'hit', n: 1, kind: 'ring', ground: true, r: [8, 34], thick: [4, 0.6], life: [0.35, 0.35], ramp: 'earth', rampFrom: 1, rampTo: 1, glow: 0.4 },
-    { at: 'hit', n: 14, kind: 'rock', shape: { disc: 14 }, spread: 50, up: [60, 130], grav: 330, size: [4, 2.5], life: [0.7, 1.1], ramp: 'crust', floor: 'bounce', spin: [4, 10] },
-    { at: 'hit', n: 9, kind: 'puff', shape: { ring: [8, 18] }, ground: true, off: [0, 0, 2], radial: [18, 40], up: [6, 16], drag: 2, size: [5, 11], life: [0.5, 0.9], ramp: 'sand', a: 0.85 },
+    { at: 'hit', n: 10, kind: 'grain', shape: { disc: 14 }, spread: 50, up: [60, 130], grav: 330, size: [4, 2.5], life: [0.7, 1.1], ramp: 'sand', glow: 0.3, floor: 'bounce', spin: [4, 10] },
+    { at: 'hit', n: 7, kind: 'puff', shape: { ring: [8, 18] }, ground: true, off: [0, 0, 2], radial: [18, 40], up: [6, 16], drag: 2, size: [4, 9], life: [0.4, 0.7], ramp: 'sand', rampTo: 1, a: 0.85, glow: 0.6 },
   ],
   /** A whirlwind blowing itself out. */
   'queen-whirl-gone': [
-    { at: 'hit', n: 9, kind: 'puff', shape: { ring: 8 }, off: [0, 0, 10], radial: [40, 70], drag: 3, size: [4, 10], life: [0.4, 0.7], ramp: 'cloud', a: 0.8 },
-    { at: 'hit', n: 7, kind: 'streak', shape: { ring: 9 }, off: [0, 0, 16], swirl: [6, 8], radial: [24, 44], drag: 0.8, size: [0, 0], life: [0.4, 0.6], ramp: 'wind', trail: 12, width: [1.4, 2.2], a: 0.9 },
+    { at: 'hit', n: 9, kind: 'puff', shape: { ring: 8 }, off: [0, 0, 10], radial: [40, 70], drag: 3, size: [4, 10], life: [0.4, 0.7], ramp: 'cloud', a: 0.8, glow: 0.7 },
+    { at: 'hit', n: 7, kind: 'streak', shape: { ring: 9 }, off: [0, 0, 16], swirl: [6, 8], radial: [24, 44], drag: 0.8, size: [0, 0], life: [0.4, 0.6], ramp: 'wind', trail: 12, width: [1.4, 2.2], a: 0.9, glow: 1 },
   ],
   /** Her guard falling as she sinks down: its light runs out over the floor and is gone. */
   'queen-guard-down': [
@@ -63,7 +63,8 @@ export const QUEEN_BURSTS = {
   ],
   /** A new stage: every stone wakes at once, a ring of each element's colour after another. */
   'queen-stage': [
-    { at: 'hit', n: 1, kind: 'star', off: [0, 1, 50], size: [80, 8], sj: 0, life: [0.4, 0.4], ramp: 'magic', rampTo: 1, glow: 2.4 },
+    { at: 'hit', n: 1, kind: 'light', off: [0, 1, 50], r: [40, 110], life: [0.6, 0.6], ramp: 'magic', rampTo: 1, a: 1 },
+    { at: 'hit', n: 26, kind: 'star', shape: { sphere: 10 }, off: [0, 1, 50], spread: 170, drag: 1.4, size: [7, 1], life: [0.5, 1], ramp: 'magic', rampTo: 1, glow: 2 },
     { at: 'hit', n: 1, kind: 'ring', ground: true, r: [12, 150], thick: [6, 1], life: [0.8, 0.8], ramp: 'fire', rampFrom: 1, rampTo: 2, glow: 1.5 },
     { at: 'hit', t: 0.14, n: 1, kind: 'ring', ground: true, r: [12, 150], thick: [6, 1], life: [0.8, 0.8], ramp: 'water', rampFrom: 1, rampTo: 1, glow: 1.5 },
     { at: 'hit', t: 0.28, n: 1, kind: 'ring', ground: true, r: [12, 150], thick: [6, 1], life: [0.8, 0.8], ramp: 'green', rampFrom: 1, rampTo: 2, glow: 1.5 },
@@ -72,18 +73,20 @@ export const QUEEN_BURSTS = {
   ],
   /** Her health running out. */
   'queen-falls': [
-    { at: 'hit', n: 1, kind: 'star', off: [0, 1, 40], size: [90, 8], sj: 0, life: [0.5, 0.5], ramp: 'steam', glow: 2.6 },
+    { at: 'hit', n: 1, kind: 'light', off: [0, 1, 40], r: [50, 140], life: [0.8, 0.8], ramp: 'magic', rampTo: 1, a: 1 },
+    { at: 'hit', n: 34, kind: 'star', shape: { sphere: 12 }, off: [0, 1, 40], spread: 190, drag: 1.2, size: [7, 1], life: [0.6, 1.3], ramp: 'magic', rampTo: 1, glow: 2 },
     { at: 'hit', n: 2, kind: 'ring', ground: true, r: [10, 170], thick: [6, 1], life: [0.8, 1.2], ramp: 'magic', rampTo: 1, glow: 1.5 },
   ],
   /** A stone of hers cracking: its light goes out of it and grit falls. */
   'queen-crack': [
-    { at: 'hit', n: 1, kind: 'star', size: [40, 5], sj: 0, life: [0.25, 0.25], ramp: 'steam', glow: 2.2 },
+    { at: 'hit', n: 1, kind: 'light', r: [16, 44], life: [0.4, 0.4], ramp: 'magic', rampTo: 1, a: 1 },
     { at: 'hit', n: 14, kind: 'grain', shape: { sphere: 8 }, spread: 60, up: [10, 40], grav: 280, size: [3, 2], life: [0.6, 1], ramp: 'smoke', floor: 'bounce', spin: [4, 9] },
     { at: 'hit', n: 12, kind: 'star', shape: { sphere: 6 }, spread: 26, up: [14, 34], size: [4, 1], life: [0.7, 1.3], ramp: 'magic', glow: 1.8 },
   ],
   /** What is left of her: pale dust and a few last lights, going up. */
   'queen-dust': [
-    { at: 'hit', rate: 26, dur: 1.2, kind: 'puff', shape: { box: [18, 6, 12] }, off: [0, 0, 22], up: [10, 26], spread: 8, drag: 0.5, size: [4, 12], life: [0.9, 1.6], ramp: 'cloud', a: 0.8 },
+    { at: 'hit', n: 8, kind: 'puff', shape: { box: [16, 5, 10] }, off: [0, 0, 18], up: [6, 18], spread: 10, drag: 0.8, size: [5, 13], life: [0.8, 1.4], ramp: 'cloud', a: 0.8, glow: 0.8 },
+    { at: 'hit', rate: 26, dur: 1.2, kind: 'puff', shape: { box: [18, 6, 12] }, off: [0, 0, 22], up: [10, 26], spread: 8, drag: 0.5, size: [4, 12], life: [0.9, 1.6], ramp: 'cloud', a: 0.8, glow: 0.8 },
     { at: 'hit', rate: 34, dur: 1.5, kind: 'star', shape: { box: [22, 6, 20] }, off: [0, 1, 26], up: [26, 60], spread: 8, drag: 0.3, size: [5, 1], life: [1.1, 2.1], ramp: 'magic', rampTo: 1, glow: 2 },
   ],
 } satisfies Bursts;
@@ -99,20 +102,18 @@ export const QUEEN_STEADY = {
   /** Spray off a stretch of her wave (its body is view.ts's). */
   'queen-wave': [
     { at: 'hit', rate: 20, dur: HELD, kind: 'drop', shape: { box: [5, 18, 3] }, off: [0, 0, 20], up: [30, 60], spread: 16, grav: 260, size: [3, 3], life: [2, 2], ramp: 'water', rampFrom: 0, rampTo: 1, glow: 0.8, stretch: 1.4, floor: 'splash' },
-    { at: 'hit', rate: 7, dur: HELD, kind: 'puff', shape: { box: [8, 18, 0] }, off: [0, 0, 3], up: [2, 8], size: [5, 9], life: [0.35, 0.6], ramp: 'steam', a: 0.8 },
+    { at: 'hit', rate: 7, dur: HELD, kind: 'puff', shape: { box: [8, 18, 0] }, off: [0, 0, 3], up: [2, 8], size: [4, 7], life: [0.3, 0.5], ramp: 'steam', a: 0.8, glow: 0.9 },
   ],
   /** Where spikes are about to come up: a ring round the place, another closing the gap to it, and the floor shaking loose. */
   'queen-mark': [
-    { at: 'hit', n: 1, follow: true, kind: 'ring', r: [22, 22], thick: [2.5, 2.5], life: [1e6, 1e6], ramp: 'gold', rampFrom: 2, rampTo: 1, glow: 1.3, fade: 'none' },
+    { at: 'hit', n: 1, follow: true, kind: 'ring', r: [22, 22], thick: [2.5, 2.5], life: [1e6, 1e6], ramp: 'gold', rampFrom: 1, rampTo: 1, glow: 1.3, fade: 'none' },
     { at: 'hit', n: 1, follow: true, kind: 'ring', r: [2, 22], thick: [2, 4], life: [0.8, 0.8], ramp: 'gold', rampFrom: 1, rampTo: 1, glow: 1.6, fade: 'none' },
     { at: 'hit', rate: 26, dur: HELD, kind: 'grain', shape: { disc: 18 }, up: [30, 60], grav: 260, size: [2.5, 2], life: [0.3, 0.5], ramp: 'sand', spin: [4, 9] },
   ],
-  /** One of her whirlwinds: wind wound up in a funnel, wide at the top, dragging grit round its foot. */
+  /** What one of her whirlwinds drags round with it (the wind itself is view.ts's). */
   'queen-whirl': [
-    { at: 'hit', rate: 16, dur: HELD, carry: true, kind: 'streak', shape: { ring: [9, 12] }, hJ: [18, 34], swirl: [9, 12], up: [10, 18], size: [0, 0], life: [0.5, 0.7], ramp: 'wind', trail: 14, width: [2, 3], a: 0.95 },
-    { at: 'hit', rate: 14, dur: HELD, carry: true, kind: 'streak', shape: { ring: [4, 7] }, hJ: [2, 14], swirl: [11, 14], up: [14, 24], size: [0, 0], life: [0.45, 0.65], ramp: 'wind', trail: 12, width: [1.6, 2.4], a: 0.95 },
-    { at: 'hit', rate: 10, dur: HELD, carry: true, kind: 'puff', shape: { ring: [5, 11] }, swirl: [6, 9], up: [3, 9], size: [3, 6], life: [0.4, 0.6], ramp: 'cloud', a: 0.85 },
-    { at: 'hit', rate: 7, dur: HELD, carry: true, kind: 'grain', shape: { ring: [6, 12] }, hJ: [4, 26], swirl: [8, 11], up: [12, 24], size: [2.5, 2], life: [0.6, 0.8], ramp: 'crust', spin: [5, 11] },
+    { at: 'hit', rate: 10, dur: HELD, carry: true, kind: 'puff', shape: { ring: [5, 11] }, swirl: [6, 9], up: [3, 9], size: [3, 6], life: [0.4, 0.6], ramp: 'cloud', a: 0.85, glow: 0.7 },
+    { at: 'hit', rate: 7, dur: HELD, carry: true, kind: 'grain', shape: { ring: [6, 12] }, hJ: [4, 26], swirl: [8, 11], up: [12, 24], size: [2.5, 2], life: [0.6, 0.8], ramp: 'earth', spin: [5, 11] },
   ],
   /** While her guard is down: a gold ring round her and motes coming off her. */
   'queen-open': [

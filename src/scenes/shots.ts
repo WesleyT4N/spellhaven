@@ -62,9 +62,11 @@ export const scoutShots = (n: number, scout: Spot): Shot[] =>
 export const duskShots = (n: number, gate: Spot, boss: Spot): Shot[] =>
   perLine(n, on(between(gate, boss, 0.35), 1.2, 28, -9), [on(boss, 1.7, 25, 7), on(boss, 1.95, 29, -5)], on(between(gate, boss, 0.6), 1.05, 45, 3));
 
-/** Someone who is only a memory, talking to the mage: the two of them, then her from one side and the other, then both again from further off. */
-export const memoryShots = (n: number, her: Spot, mage: Spot): Shot[] =>
-  perLine(n, on(between(her, mage), 1.4, 30, -8), [on(her, 1.9, 27, 6), on(between(her, mage, 0.2), 1.7, 31, -6)], on(between(her, mage), 1.2, 40, 5));
+/** Someone who is only a memory, talking to the mage: the two of them, then her from one side and the other, then both again from further off. For someone `tall` pixels taller than a person each looks that much further up. */
+export const memoryShots = (n: number, her: Spot, mage: Spot, tall = 0): Shot[] => {
+  const up = { x: her.x, y: her.y - tall };
+  return perLine(n, on(between(up, mage), 1.4, 30, -8), [on(up, 1.9, 27, 6), on(between(up, mage, 0.2), 1.7, 31, -6)], on(between(up, mage), 1.2, 40, 5));
+};
 
 /** A new game: the mage on the road, close and low; along the road ahead of him; then the whole town from high up. */
 export const arrivalShots = (n: number, mage: Spot, town: Spot): Shot[] =>

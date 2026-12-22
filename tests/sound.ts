@@ -107,8 +107,8 @@ assert.deepEqual(soundsForEvents([{ type: 'actor-hurt', actor: 'mage', amount: 5
 assert.deepEqual(soundsForEvents([{ type: 'monster-strike', actor: 'c', row: 'shell-crab', x: 0, y: 0 }]), ['crab-snap']);
 // every monster has an attack sound of its own, heard as it strikes
 {
-  // (a boss has one for each of its moves instead)
-  const heard = MONSTERS.flatMap(m => m.boss
+  // (a boss has one for each of its moves instead, and the mage queen's spells sound for themselves: tests/queen.ts)
+  const heard = MONSTERS.filter(m => !m.own).flatMap(m => m.boss
     ? m.boss.moves.map(v => soundsForEvents([{ type: 'monster-strike', actor: 'm', row: m.id, x: 0, y: 0, move: v.move }]))
     : [soundsForEvents([{ type: 'monster-strike', actor: 'm', row: m.id, x: 0, y: 0 }])]);
   assert.ok(heard.every(h => h.length === 1), 'one each');
