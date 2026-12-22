@@ -100,5 +100,6 @@ flowchart LR
   sync["scripts/scriptsync.ts"] -. "checks, pulls, pushes" .-> scriptdir
   shots["scripts/editorshots.ts"] -. "takes the backdrops from the dev build" .-> scriptdir
   scriptdir -. "the backdrops, read by dev/scriptPreview.ts" .-> dev
-  assets -. "scripts/appicon.py, from the title logo" .-> apps
+  assets -. "scripts/appicon.py, the splash from the title logo" .-> apps
+  artsrc -. "scripts/appicon.py, the icon" .-> apps
 ```

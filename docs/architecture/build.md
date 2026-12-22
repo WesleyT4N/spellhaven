@@ -49,7 +49,7 @@
 | `npm run tuftart` | Draw the eight grass tufts of the HD stage's lawns, `assets/stage/tufts.png` (needs Python with Pillow) |
 | `npm run defenseart` | Rebuild the defenses' sprites in `assets/defenses/` and their icons in the UI kit, from `art-src/defenses/` and `scripts/defenseart.py` (Python with Pillow) |
 | `npm run upgradeart` | Rebuild the tower upgrades' sprites (`assets/props/upgrade-*.png`) and the order book (`assets/props/orders.png`) from `art-src/upgrades/`, with the spire's crystal, the rug's lit runes and the runes round the door made by `scripts/upgradeart.py` (Python with Pillow) |
-| `npm run appicon` | Remake `build/icon.png` (the Windows icon), the Android launcher icons and the Android splash pictures from `assets/ui/title/logo.png` (`scripts/appicon.py`, Python with Pillow) |
+| `npm run appicon` | Remake `build/icon.ico` (the Windows icon) and the Android launcher icons from `art-src/appicon/`, and the Android splash pictures from `assets/ui/title/logo.png` (`scripts/appicon.py`, Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio: trims and levels the sound effects, finds each track's loop and writes the loop points into `music.json`, and makes each ambience loop and gives it a row in `ambience.json` (Python with numpy, and ffmpeg) |
 | `npm run script:check` | Say what is wrong with `script/script.json`, if anything, and exit with an error if so |
 | `npm run script:list` | Every entry of the script: who says it, when, how much room it has, and its lines |
