@@ -31,6 +31,7 @@ export const RECIPES: Recipe[] = [
   ...FEATURE_RECIPES, // the features' own (src/features/): the mine's two, the trail's and the growing town's
   { id: 'meadow', label: 'Fire and water: the farm', from: 'day-2', script: 'area town; teach; regrow; job tobin-plots; clock 10:00; tp 15 16.8; face w; mana 100' },
   { id: 'wildfire', label: 'Fire and water: the forest', from: 'day-3', script: 'area forest; teach; regrow; clock 13:00; tp 27.6 11.8; face e; mana 100' },
+  { id: 'mage-moves', label: 'The mage: every move', from: 'day-3', script: 'area forest; teach; regrow; clock 10:00; tp 25.5 11.8; face s; mana 100; give bread 9; bar bread 2; hold staff; monster bramble-imp 30.5 11.8' },
   { id: 'raid-meadow', label: 'Fire and water: a raid', from: 'day-7-evening', script: 'area town; teach; regrow; clock 20:56; tp 38.4 14.6; face e; mana 100' },
   { id: 'raid-eve', label: 'Raid: the evening before', from: 'day-7-evening', script: 'area town' },
   { id: 'raid-night', label: 'Raid: the bell rings', from: 'day-7-evening', script: 'area town; clock 20:58' },

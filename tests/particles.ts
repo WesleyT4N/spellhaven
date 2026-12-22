@@ -39,8 +39,8 @@ for (const [id, list] of all) for (const e of list) assert.ok(rampFits(e.ramp ??
 function run(id: string, seed: number, secs: number, castFor = 0.6): Particles {
   const parts = new Particles(seed), r = recipeFor(id);
   if (!r) throw new Error(`no recipe ${id}`);
-  const shot = {}, scene = (t: number): Scene3 => ({ mage: { x: 100, y: 100, casting: t < castFor }, shotAt: s => (s === shot && t < 1 ? { x: 120 + t * 160, y: 100 } : null) });
-  parts.start(CAST, { feet: { kind: 'mage', side: 0, ahead: 0, h: 0 }, staff: { kind: 'mage', ...STAFF } }, 1, 0, castFor, true);
+  const shot = {}, scene = (t: number): Scene3 => ({ mage: { x: 100, y: 100, casting: t < castFor, tip: { x: 13, h: 36 } }, shotAt: s => (s === shot && t < 1 ? { x: 120 + t * 160, y: 100 } : null) });
+  parts.start(CAST, { feet: { kind: 'mage' }, staff: { kind: 'tip' } }, 1, 0, castFor, true);
   let t = 0;
   for (; t < castFor; t += 1 / 60) parts.step(1 / 60, scene(t));
   parts.start(r.fx.filter(e => e.at !== 'shot'), { feet: { kind: 'fixed', x: 100, y: 100, h: 0 }, staff: { kind: 'fixed', x: 114, y: 100, h: STAFF.h }, target: { kind: 'fixed', x: 140, y: 100, h: 0 } }, 1, 0, castFor);
@@ -72,9 +72,9 @@ for (const s of everySpell()) {
 // the rune circle rides the mage while he charges, and goes as soon as his cast stops (cut short by a dodge)
 {
   const parts = new Particles(1);
-  let casting = true, x = 100;
-  const scene = (): Scene3 => ({ mage: { x, y: 100, casting }, shotAt: () => null });
-  parts.start(CAST, { feet: { kind: 'mage', side: 0, ahead: 0, h: 0 }, staff: { kind: 'mage', ...STAFF } }, 1, 0, 2, true);
+  let casting = true, x = 100, tip = { x: 13, h: 22 };
+  const scene = (): Scene3 => ({ mage: { x, y: 100, casting, tip }, shotAt: () => null });
+  parts.start(CAST, { feet: { kind: 'mage' }, staff: { kind: 'tip' } }, 1, 0, 2, true);
   for (let i = 0; i < 30; i++) parts.step(1 / 60, scene());
   const ring = parts.list.find(p => p.kind === 'ring');
   assert.ok(ring, 'the circle is drawn');
@@ -82,6 +82,10 @@ for (const s of everySpell()) {
   x = 110;
   parts.step(1 / 60, scene());
   assert.ok(Math.abs((ring?.x ?? 0) - before - 10) < 1e-6, 'the circle moves with him');
+  tip = { x: -14, h: 36 };
+  parts.step(1 / 60, scene());
+  const glow = parts.list.find(p => p.fol === 'staff');
+  assert.deepEqual([glow?.x, glow?.h], [96, 36], 'the glow stays on the tip of his staff as he lifts it');
   casting = false;
   parts.step(1 / 60, scene());
   assert.equal(parts.list.filter(p => p.fol !== undefined || p.carry !== undefined).length, 0, 'the circle and the staff glow go when the cast stops');
@@ -97,7 +101,7 @@ function sane(parts: Particles, id: string): void {
     assert.ok([l.size, l.r, l.g, l.b, l.a, l.radius, l.thick].every(Number.isFinite) && l.a >= 0 && l.a <= 1.0001, `${id}: a ${p.kind} looks wrong`);
   }
 }
-const still: Scene3 = { mage: { x: 0, y: 0, casting: false }, shotAt: () => null };
+const still: Scene3 = { mage: { x: 0, y: 0, casting: false, tip: { x: 0, h: 0 } }, shotAt: () => null };
 
 // every world burst shows something, plays only at its own anchor, and is gone a few seconds later
 for (const [id, list] of Object.entries(BURSTS)) {

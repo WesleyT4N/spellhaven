@@ -15,7 +15,7 @@ import { alive, BANKED, isPillar, pillarSpell, vecOf } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
-import { look, noLook, Particles, type Anchor, type At, type Emitter, type Kind, type Particle } from './particles';
+import { look, noLook, Particles, type Anchor, type At, type Emitter, type Kind, type Particle, type Tip } from './particles';
 import { pillarLook, recipeFor } from './spellBuilder';
 import { stateHere } from '../game/here';
 import { CAST, SHOT_H, STAFF } from './spellRecipes';
@@ -52,7 +52,7 @@ export class ParticleFx {
       if (e.type === 'cast-start') {
         if (e.actor !== world.mage.id) continue;
         const v = vecOf(world.mage.dir);
-        this.parts.start(CAST, { feet: { kind: 'mage', ahead: 0, side: 0, h: 0 }, staff: { kind: 'mage', ...STAFF } }, v.x, v.y, e.steps / STEP_HZ, true);
+        this.parts.start(CAST, { feet: { kind: 'mage' }, staff: { kind: 'tip' } }, v.x, v.y, e.steps / STEP_HZ, true);
       } else if (e.type === 'spell-cast') {
         const recipe = recipeFor(e.spell);
         if (!recipe) continue;
@@ -82,8 +82,8 @@ export class ParticleFx {
     }
   }
 
-  /** One step of the world: new shots get their trails, and everything moves on. */
-  step(world: World): void {
+  /** One step of the world: new shots get their trails, and everything moves on. `tip` is where the mage's staff ends (staffTip in characterView.ts). */
+  step(world: World, tip: Tip): void {
     const shots = world.spells.shots;
     for (const s of shots) {
       if (this.seen.has(s)) continue;
@@ -94,7 +94,7 @@ export class ParticleFx {
     }
     const m = world.mage;
     this.parts.step(1 / STEP_HZ, {
-      mage: { x: m.x, y: m.y, casting: m.state === 'cast' },
+      mage: { x: m.x, y: m.y, casting: m.state === 'cast', tip },
       shotAt: shot => shots.find(s => s === shot) ?? null,
     });
   }
