@@ -139,5 +139,8 @@
   "boss-fall": { "file": "audio/sfx/boss-fall.mp3", "volume": 0.85 },
   "hit-weak": { "file": "audio/sfx/hit-weak.mp3", "volume": 0.75 },
   "hit-resist": { "file": "audio/sfx/hit-resist.mp3", "volume": 0.6 },
-  "call-rise": { "file": "audio/sfx/call-rise.mp3", "volume": 0.5 }
+  "call-rise": { "file": "audio/sfx/call-rise.mp3", "volume": 0.5 },
+  "echo-struck": { "file": "audio/sfx/echo-struck.mp3", "volume": 0.5 },
+  "echo-free": { "file": "audio/sfx/echo-free.mp3", "volume": 0.6 },
+  "seal-mend": { "file": "audio/sfx/seal-mend.mp3", "volume": 0.7 }
 }

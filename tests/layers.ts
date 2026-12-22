@@ -9,7 +9,7 @@
 //
 // A feature's folder (src/features/<name>/) keeps the same layers inside itself: its rules/ and content.ts are rules, its
 // look is the scenes', its dev.ts is the dev tools'. The rest of the game reaches a feature only through the lists in
-// src/features/ (content.ts, rules.ts, events.ts, looks.ts, tools.ts), and no feature reaches into another's folder.
+// src/features/ (content.ts, rules.ts, events.ts, looks.ts, views.ts, tools.ts), and no feature reaches into another's folder.
 //
 // Last, no file under src/ imports itself back through other files (type-only imports aside), so the order modules
 // load in never matters. The play scene goes back to the title screen, which opens it, through scenes/scene.ts (`toTitle`).
@@ -49,7 +49,7 @@ assert.ok(all.length > 200, `the import lines were read (${all.length})`);
 
 /** Which layer a file of src/features/ is in: the rules, the looks (the scenes' layer), the dev tools, or kinds.ts, which is only types. */
 type Layer = 'rules' | 'looks' | 'tools' | 'kinds';
-const LISTS = new Map<string, Layer>([['content', 'rules'], ['rules', 'rules'], ['events', 'rules'], ['looks', 'looks'], ['tools', 'tools'], ['kinds', 'kinds']]);
+const LISTS = new Map<string, Layer>([['content', 'rules'], ['rules', 'rules'], ['events', 'rules'], ['looks', 'looks'], ['views', 'looks'], ['tools', 'tools'], ['kinds', 'kinds']]);
 const OWN = new Map<string, Layer>([['rules', 'rules'], ['content', 'rules'], ['look', 'looks'], ['dev', 'tools']]);
 function featureLayer(path: string): Layer {
   const [, first = '', second] = path.split('/');

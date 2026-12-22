@@ -58,6 +58,31 @@
     "And moths, a cloud of them. Walls mean nothing to them unless their wings are wet.",
     "They'll come once it's dark. Be ready."
   ],
+  "memory.old-fire": [
+    "Is it on? Good. Hello. If you can see me, you're the new mage and I'm dead.",
+    "Don't make that face. I was old. I had a good chair and a good view.",
+    "I was going to write all this down for you, but writing is so slow. So I left some spells running instead.",
+    "You just did the first one. There's another by the pond in the forest. Off you go."
+  ],
+  "memory.old-wind": [
+    "Oh, this one. I only wanted to dry my washing.",
+    "I kept meaning to come back and turn it off. That was nine years ago.",
+    "Fen says I never finish anything. He's right, but don't tell him I said so.",
+    "Next one's on the beach. Go when the tide's out. I didn't, the first time."
+  ],
+  "memory.old-wall": [
+    "I did finish this one. I was very proud of it. Then the tide came in and went round the side.",
+    "So I made it longer. That's most of what magic is, really.",
+    "I used the same trick in the mine later on, and that one had better hold.",
+    "It's on the fifth floor. Don't put it off like I would."
+  ],
+  "memory.old-seal": [
+    "So this is where they come from. All the things that keep trying to eat the town.",
+    "There's something old down there. I never got a proper look at it, and I did try.",
+    "I couldn't get rid of it, so I shut it in. Some of them still get out, but you should have seen it before.",
+    "It wears thin without a mage to look after it. That was my job for forty years. Now it's yours.",
+    "You'll be fine. You got this far, and I didn't even leave a note. Oh, and the tower roof leaks over the bed. Sorry."
+  ],
   "story.welcome": [
     "Oh, you came! I'm Maren, I run the inn. I'm the one who wrote to you. We'd half given up on anyone answering, to be honest.",
     "Now, the old mage had some name for this place, and none of us can remember it. So you'd better pick a new one. What'll you call us?"

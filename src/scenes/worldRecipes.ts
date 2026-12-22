@@ -4,7 +4,7 @@
 // Bursts play once: hits, puffs, a defense going off. Steady effects run for as long as a view holds them: the fires
 // in the hearths, the forge and under the stew pot, smoke off a chimney, drips off wet washing, bubbles in a brew.
 // The numbers and colours are Claude's picks, made to match the spells' toon look.
-import { FEATURE_BURSTS } from '../features/looks';
+import { FEATURE_BURSTS, FEATURE_STEADY } from '../features/looks';
 import { HELD, type Emitter } from './particles';
 
 /** An impact: a bright flash, a ring of sparks and bits flying off, in one element's colours. */
@@ -157,7 +157,7 @@ const BURST_ROWS = {
     { at: 'hit', n: 14, kind: 'leaf', shape: { box: [14, 4, 12] }, up: [20, 50], spread: 50, grav: 60, drag: 1.4, swirl: [1, 3], size: [2.5, 2], life: [0.9, 1.4], ramp: 'smoke', spin: [5, 10] },
     { at: 'hit', t: 0.2, rate: 14, dur: 0.9, kind: 'puff', shape: { box: [12, 4, 14] }, dir: [1, 0, 0], speed: [3, 6], up: [12, 20], spread: 4, drag: 0.3, size: [5, 14], life: [1.2, 1.8], ramp: 'cloud', rampFrom: 1, a: 0.85 },
   ],
-  ...FEATURE_BURSTS, // the features' own (src/features/): rock chipping and breaking, the mine's holes opening
+  ...FEATURE_BURSTS, // the features' own (src/features/): rock chipping and breaking, the mine's holes opening, the last mage's old spells answered
   /** Leaves shaken out of a tree, or thrown up where its crown lands. */
   'leaf-burst': [
     { at: 'hit', n: 16, kind: 'leaf', shape: { sphere: 12 }, spread: 30, up: [5, 20], grav: 40, drag: 1.6, swirl: [1.5, 3], size: [3, 2.5], life: [0.9, 1.4], ramp: 'leaf', spin: [4, 9] },
@@ -330,6 +330,7 @@ const BURST_ROWS = {
 } as const satisfies Record<string, readonly Emitter[]>;
 
 const STEADY_ROWS = {
+  ...FEATURE_STEADY, // the features' own: the last mage's old spells
   /** A raised barrier's dome, by how worn it is (`domeWall`), and one asleep in the ground. */
   'dome-wall-0': domeWall(0), 'dome-wall-1': domeWall(1), 'dome-wall-2': domeWall(2), 'dome-asleep': domeAsleep,
   /** The fire in the tower room's fireplace. */
