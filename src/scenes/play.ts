@@ -4,7 +4,7 @@
 import { sprite, view, H, type Ctx } from '../engine/gfx';
 import { DEV_TOOLS } from '../flags';
 import { isPillar, newActor, vecOf, type Actor } from '../game/actors';
-import { areaH, areaW, type Area, type Prop } from '../game/area';
+import { areaH, areaW, TILE, type Area, type Prop } from '../game/area';
 import { ripe } from '../game/gather';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { storeOpen } from '../game/store';
@@ -58,7 +58,6 @@ import { DaySummaryOverlay } from './overlays/daySummary';
 import { OptionsOverlay } from './overlays/options';
 import { PauseOverlay } from './overlays/pause';
 import { SleepOverlay } from './overlays/sleep';
-import { StoryCardOverlay } from './overlays/card';
 import { NameTownOverlay } from './overlays/nameTown';
 import { WeekSummaryOverlay } from './overlays/weekSummary';
 import { drawStoryEdge, storyMarks } from './storyView';
@@ -68,7 +67,7 @@ import { must } from '../must';
 import { saveGame } from './saving';
 import { toTitle, type Scene } from './scene';
 import { BoardOverlay, QuestLogOverlay } from './overlays/requests';
-import { TalkOverlay } from './overlays/talk';
+import { talkBox, TalkOverlay } from './overlays/talk';
 import { drawObstacle, drawObstacleBody, MARK_FRONT, requestMarks, requestTitle, stagedSprite } from './requestView';
 import { talkTag } from './requestText';
 import { isIndoors } from './shadows';
@@ -79,6 +78,8 @@ import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
 import { hdFor, HdView, nightOf } from './hdView';
+import { arrivalShots, duskShots, memoryShots, roomShots, scoutShots, type Shot } from './shots';
+import { PITCH } from '../engine/diorama';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
@@ -96,6 +97,9 @@ const IRIS_LOW = 2;
 
 /** How much of the screen's height the rune row and the hotbar take at the bottom. */
 const BOTTOM_BARS = 80;
+
+/** What the opening shows of the town from above: its square. How far past an area's edge a cutscene's shot may look, in map pixels. */
+const TOWN_VIEW = { x: 24 * TILE, y: 11 * TILE }, PAST_EDGE = 70;
 
 /** How much closer the HD stage's camera comes inside a room, at most: less on a narrow screen, so the walls stay in view. */
 const ROOM_ZOOM = 1.5;
@@ -183,6 +187,8 @@ export class PlayScene implements Scene {
   private wantRest = false;
   /** A cutscene's view and the stand-ins it shows, while one runs (overlays/cutscene.ts). Looks only. */
   cut: Cut | null = null;
+  /** Steps spent in cutscenes so far: the World stands still in one, but the wind and the water go on, and never jump back. */
+  private cutSteps = 0;
   /** Requests chosen on the board, waiting to be pressed: one goes into each step's intent (looks to the rules like a key). */
   private takes: string[] = [];
   /** The same for a quest chosen in the quest log to follow ('' is the story's goal). */
@@ -220,7 +226,7 @@ export class PlayScene implements Scene {
     this.overlays.clear();
     this.cut = null; this.pendingAct = null; this.lastNight = null; this.warmFor = null;
     this.fx.length = 0; this.notes.length = 0; this.remarks.length = 0; this.remains.length = 0; this.toasts.length = 0; this.recent.length = 0;
-    this.fade = 0; this.iris = 0;
+    this.fade = 0; this.iris = 0; this.cutSteps = 0;
     this.particles.clear(); this.feel.clear(); this.timber.clear();
     this.barriers = new BarrierView(); this.quests = new QuestTracker();
   }
@@ -242,8 +248,8 @@ export class PlayScene implements Scene {
       // a menu's own key shuts it, and the requests key opens the log over the board (menus.ts); the rest is the menu's
       if (!this.menus.keys(controls, canDefend)) this.overlays.update(controls.ui);
       this.sound.inMenu(this.world, controls.ui, this.overlays.count < before, this.overlays.count > before);
-      // in a scene with a memory (MemoryOverlay) the World stands still, but the magic about them does not
-      if (this.cut?.ghost) { this.holdSteady(); this.particles.step(this.world, staffTip(this.world, this)); }
+      // in a cutscene the World stands still, but what burns and smokes and the wind do not
+      if (this.cut) { this.cutSteps++; this.holdSteady(); this.particles.step(this.world, staffTip(this.world, this)); }
       // a menu that stays open and asked for something (a trade at the store, a brew): the World takes one step
       // to carry it out, and the menu hears what came of it
       if (this.pendingAct && this.overlays.open) {
@@ -294,7 +300,7 @@ export class PlayScene implements Scene {
     }
     for (const v of this.views) {
       const memory = this.overlays.open ? null : v.takeMemory();
-      if (memory) { const cam = this.camera(); this.overlays.push(new MemoryOverlay(this, { x: cam.x + view.w / 2, y: cam.y + H / 2 }, memory)); }
+      if (memory) this.overlays.push(new MemoryOverlay(this, memory, this.inside(memoryShots(memory.lines.length, memory, this.world.mage))));
     }
     if (this.fade > 0) this.fade--;
     stepToasts(this.toasts);
@@ -302,14 +308,14 @@ export class PlayScene implements Scene {
   }
 
   /**
-   * Stream K: the pages the story puts up by itself. A new game opens on a card over black, and while the story
+   * Stream K: the pages the story puts up by itself. A new game opens on the road into town, and while the story
    * waits for the town's name (the 'name' beat, also after loading a save made just then) the naming screen is up.
    */
   private storyPages(): void {
     const s = this.world.story;
     if (!s.guided || this.overlays.open) return;
     const opening = CARDS.opening;
-    if (opening && !this.opened && s.beat === 'arrive' && this.world.step === 0) this.overlays.push(new StoryCardOverlay(opening));
+    if (opening && !this.opened && s.beat === 'arrive' && this.world.step === 0) this.overlays.push(new CutsceneOverlay(this, { lines: opening, shots: this.inside(arrivalShots(opening.length, this.world.mage, TOWN_VIEW)), opens: 'dark', waits: true }));
     else if (s.beat === 'name' && this.pendingAct?.kind !== 'name') this.overlays.push(new NameTownOverlay(name => this.ask({ kind: 'name', name })));
     this.opened = true;
   }
@@ -360,7 +366,7 @@ export class PlayScene implements Scene {
     // a new area: nothing playing follows him there, and the circle that closed on him opens again
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.particles.clear(); this.notes.length = 0; this.remarks.length = 0; for (const v of this.views) v.clear(); this.iris = IRIS_OPEN_STEPS; }
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
-    for (const e of eventsOf(events, 'story-card')) { const card = CARDS[e.card]; if (card) this.overlays.push(new StoryCardOverlay(card, 0.72)); } // K
+    for (const e of eventsOf(events, 'story-card')) { const card = CARDS[e.card]; if (card) this.overlays.push(this.roomPage(card, ['bench', 'bed'])); } // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
     if (events.some(e => e.type === 'interact' && e.use === 'board')) this.menus.open('board');
     for (const e of eventsOf(events, 'request-cleared')) this.particles.burst('death-puff', e.x, e.y);
@@ -395,6 +401,22 @@ export class PlayScene implements Scene {
   }
 
   /**
+   * A page of the story read in the room he stands in, the camera going from him to one of its things after another,
+   * line by line (props by id; '' is the mage himself).
+   */
+  private roomPage(lines: readonly string[], things: readonly string[]): CutsceneOverlay {
+    const m = this.world.mage, props = areaHere(this.world).props;
+    return new CutsceneOverlay(this, { lines, shots: this.inside(roomShots(lines.length, m, things.map(id => props.find(p => p.id === id) ?? m))), opens: 'here', waits: true });
+  }
+
+  /** The shots of a cutscene, moved so that none looks far past the edge of the area. */
+  private inside(shots: readonly Shot[]): Shot[] {
+    const area = areaHere(this.world), rest = this.roomZoom();
+    const fit = (v: number, size: number, seen: number, past: number): number => (seen - past * 2 >= size ? size / 2 : Math.max(seen / 2 - past, Math.min(size - seen / 2 + past, v)));
+    return shots.map(s => ({ ...s, x: fit(s.x, areaW(area), view.w / rest / s.zoom, PAST_EDGE), y: fit(s.y, areaH(area), H / rest / s.zoom, PAST_EDGE) }));
+  }
+
+  /**
    * A sign of the coming night. The morning's is a page of lines, read after the day's summary. The other two are
    * looks at the east gate: scouts by day, the first kinds of monster that night's raid opens with, and at dusk
    * one of every kind that is about to come in, its boss standing behind them.
@@ -402,7 +424,7 @@ export class PlayScene implements Scene {
   private omen(omen: 'morning' | 'scout' | 'dusk', day: number): void {
     const lines = CARDS[omenCard(omen, day)] ?? [];
     if (!lines.length) return;
-    if (omen === 'morning') { this.overlays.pushUnder(new StoryCardOverlay(lines, 0.72)); return; }
+    if (omen === 'morning') { this.overlays.pushUnder(this.roomPage(lines, ['mat', ''])); return; }
     const gate = must(GATES.east, 'the east gate'), first = nightNumber(day) <= 1;
     const stand = (i: number, row: string, x: number, y: number): Actor =>
       newActor({ id: `cut:${i}`, kind: 'monster', team: 'wild', row, x: gate.x + x, y: gate.y + y, maxHp: 1 });
@@ -412,8 +434,9 @@ export class PlayScene implements Scene {
       ? (first ? [[-84, 2] as const] : [[-84, 2], [-52, -14], [-40, 16]] as const).map(([x, y], i) => ({ actor: stand(i, kind(first ? 0 : Math.min(i, 1)), x, y), flees: { x: 2.2, y: 0 } }))
       : [...([[-74, 6], [-44, -18], [-24, 16], ...(first ? [] : [[-104, 22], [-8, -12], [-132, -20]] as const)] as const).map(([x, y], i) => ({ actor: stand(i, kind(i), x, y) })),
         { actor: stand(9, boss, -168, 0) }];
-    const cam = this.camera();
-    this.overlays.push(new CutsceneOverlay(this, { x: cam.x + view.w / 2, y: cam.y + H / 2 }, { x: gate.x - 70, y: gate.y }, lines, cast));
+    const n = lines.length, front = must(cast[0], 'a scout').actor;
+    const shots = omen === 'scout' ? scoutShots(n, front) : duskShots(n, { x: gate.x - 40, y: gate.y }, { x: gate.x - 168, y: gate.y });
+    this.overlays.push(new CutsceneOverlay(this, { lines, shots: this.inside(shots), cast, opens: 'away' }));
   }
 
   /** The page is being hidden or closed: save, so the day can be picked up where it was left. */
@@ -456,9 +479,23 @@ export class PlayScene implements Scene {
 
   /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. An area smaller than the screen (the tower's room) is centred, sideways on the screen and up and down in the space above the bars at the bottom, so they do not cover its door. */
   private camera(): { x: number; y: number } {
-    const area = areaHere(this.world), m = this.cut ?? this.gazed();
+    const area = areaHere(this.world), m = this.gazed();
     const clamp = (v: number, max: number, taken = 0): number => Math.round(max < 0 ? Math.min(0, (max + taken) / 2) : Math.max(0, Math.min(max, v)));
     return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H, BOTTOM_BARS) };
+  }
+
+  /** How much closer than outdoors the camera stands in the area he is in: more than 1 in a room. */
+  private roomZoom(): number {
+    return isIndoors(this.world.mage.area) ? Math.max(1, Math.min(ROOM_ZOOM, view.w / (areaW(areaHere(this.world)) + 40))) : 1;
+  }
+
+  /** What the stage's camera does for a cutscene's shot: the view of play (`rest`: its corner and zoom) blended into it as far as the scene has left play. */
+  private filmed(cut: Cut, rest: { x: number; y: number; zoom: number }): { x: number; y: number; zoom: number; lens: { pitch: number; turn: number; rest: number } } {
+    const { shot, away: k } = cut, mix = (a: number, b: number): number => a + (b - a) * k;
+    const zoom = rest.zoom * Math.pow(shot.zoom, k), w = view.w / zoom, h = H / zoom;
+    // the talk box covers the foot of the screen, so what a shot looks at is held in the middle of what is left above it
+    const x = mix(rest.x + view.w / rest.zoom / 2, shot.x), y = mix(rest.y + H / rest.zoom / 2, shot.y + (H - talkBox().y) / 2 / zoom);
+    return { x: x - w / 2, y: y - h / 2, zoom, lens: { pitch: mix(PITCH, shot.pitch), turn: shot.turn * k, rest: rest.zoom } };
   }
 
   draw(c: Ctx): void {
@@ -538,19 +575,20 @@ export class PlayScene implements Scene {
     const world = this.world, area = areaHere(world), kick = this.feel.offset(), v = this.hdView;
     const ground = this.ground.of(area);
     if (!ground) return false;
-    const indoors = isIndoors(world.mage.area), zoom = indoors && !look ? Math.max(1, Math.min(ROOM_ZOOM, view.w / (areaW(area) + 40))) : 1;
+    const indoors = isIndoors(world.mage.area), plain = look ? 1 : this.roomZoom();
     // a room is small: the camera comes in so it fills the screen, and follows him up and down it, and up its stairs until his hat clears the top of the screen
     const climb = onStairs(world), up = climb ? Math.round(CLIMB_CAM * Math.max(0, climb.end) * climbed(climb.way)) : 0;
-    const vw = view.w / zoom, vh = H / zoom, who = this.cut ?? world.mage;
-    const near = zoom === 1 ? flat : { x: Math.round((areaW(area) - vw) / 2), y: Math.round(Math.max(-8, Math.min(areaH(area) - vh + BOTTOM_BARS / zoom, who.y - vh * 0.5)) - up) };
+    const vw = view.w / plain, vh = H / plain, cut = look ? null : this.cut;
+    const rest = plain === 1 ? flat : { x: Math.round((areaW(area) - vw) / 2), y: Math.round(Math.max(-8, Math.min(areaH(area) - vh + BOTTOM_BARS / plain, world.mage.y - vh * 0.5)) - up) };
+    const film = cut ? this.filmed(cut, { ...rest, zoom: plain }) : null, near = film ?? rest, zoom = film?.zoom ?? plain;
     // the mine is lit as the dead of night whatever the hour, by the glow of his staff and the crystals in its walls
     const cave = isDark(world.mage.area);
     const cam = { x: near.x - kick.x, y: near.y - kick.y }, minutes = cave ? CAVE_CLOCK : world.time.minutes, night = isIndoors(world.mage.area) ? 0.6 : nightOf(minutes);
-    const focus = look ?? this.cut ?? world.mage;
-    v.begin(area, cam, ground, minutes, world.step, { x: focus.x, y: focus.y }, indoors, zoom);
+    const at = look ?? world.mage, k = cut?.away ?? 0, focus = cut ? { x: at.x + (cut.shot.x - at.x) * k, y: at.y + (cut.shot.y - at.y) * k } : at, air = world.step + this.cutSteps;
+    v.begin(area, cam, ground, minutes, air, { x: focus.x, y: focus.y }, indoors, zoom, film?.lens);
     const r = v.covered;
     v.lit(g => {
-      this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, world.step);
+      this.ground.waves(g, area, { x: r.x, y: r.y }, r.w, r.h, air);
       this.landGround.draw(g, world, r);
       drawPlots(g, world, world.mage.area, this.groundHere());
       drawDefensesGround(g, world);
@@ -572,7 +610,7 @@ export class PlayScene implements Scene {
     }
     if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(this.propShape(p)); });
     stills.forEach((p, i) => this.propLights(p, night, this.stillIds[i] ?? 0));
-    const things: Array<Prop | Actor | Placed> = [...moving, ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(this.cut?.extras ?? [])];
+    const things: Array<Prop | Actor | Placed> = [...moving, ...stateHere(world).actors, world.mage, ...wardsStanding(world), ...(cut?.extras ?? [])];
     for (const t of things) {
       // only what the sheets cover can be seen. On the first frame in an area everything is drawn, so every sprite is on the
       // atlas before he walks: a sprite first met mid-dash would be prepared and sent then, and the frame would be late
@@ -586,7 +624,8 @@ export class PlayScene implements Scene {
       }
       else if ('sprite' in t) this.propHd(t, night, t.id === held ? lift : 0);
       else if (t.kind === 'monster') {
-        v.drawn(box(t), t.y, g => drawMonster(g, world, t, this.feel), { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
+        // (one that is only in a cutscene has no signs over its head)
+        v.drawn(box(t), t.y, g => { if (cut?.extras.includes(t)) drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)); else drawMonster(g, world, t, this.feel); }, { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
         // its lantern's light, out while a soaking has it doused
         if (t.row === 'lantern-shade' && !(dousable(t.row) && stateOf(world, t.id) === 'wet')) v.light(t.x, t.y, 22, 90, 0.75, 0.5, 1.1);
       }
@@ -596,7 +635,7 @@ export class PlayScene implements Scene {
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }
     // someone who is only a memory, in a scene of their own (the last mage at one of her old spells): so she throws no shadow and lights the ground a little
-    const ghost = this.cut?.ghost;
+    const ghost = cut?.ghost;
     if (ghost && ghost.shown > 0) {
       v.drawn(box(ghost), ghost.y + 2, g => ghost.draw(g, ghost), { glow: 0.85 });
       v.light(ghost.x, ghost.y + 10, 22, 80, 0.35 * ghost.shown, 0.6 * ghost.shown, 0.95 * ghost.shown);
@@ -608,7 +647,8 @@ export class PlayScene implements Scene {
       v.light(world.mage.x, world.mage.y + 6, STAFF_GLOW_H, 190, 1.25 * k, 1.0 * k, 0.7 * k);
     }
     // the marks over heads and over the board stand up as cards just in front of what they mark, shining by themselves
-    for (const m of [...requestMarks(world), ...storyMarks(world), ...this.views.flatMap(f => f.marks(world))]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 });
+    // (a cutscene has none: they are the player's)
+    if (!cut) for (const m of [...requestMarks(world), ...storyMarks(world), ...this.views.flatMap(f => f.marks(world))]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 });
     v.front(g => {
       drawFx(g, this.fx, 'front');
       if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);

@@ -50,7 +50,7 @@ export const LINES = {
   ringLesson: lines('story.ringLesson'),
 } satisfies Record<string, string[]>;
 
-/** The pages shown over black: as a new game opens, and the first time he steps into the tower (entries `card.<id>`). */
+/** The pages the story reads out in a cutscene: as a new game opens, and the first time he steps into the tower (entries `card.<id>`). */
 export const CARDS: Record<string, string[]> = {
   opening: lines('card.opening'),
   home: lines('card.home'),

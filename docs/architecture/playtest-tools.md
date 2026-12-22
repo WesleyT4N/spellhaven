@@ -75,6 +75,7 @@ The menu lists the page's kept moments first, newest first, then the snapshots, 
 | `tower-rich` | `day-8` | `gold 500; give wood 20; give stone 20`: at home with gold and materials to spend |
 | `looks` | `day-2` | `area town; tp 25 19; clock 17:10`: south of the square in the late sun, with lawn, paving, a house and the pond in view, for a change to the stage's light or ground |
 | `gossip` | `day-2` | `area forest; wait 2; recall beat bramble-imp 2; recall felled; area town; tp 22.5 15.5; face n; clock 8:00; wait 2`: in the square as Wick and Fen set off with news, by the washing line and the hearth |
+| `cutscenes` | `day-3` | `day 1; area tower`: waking on the day of the first raid, with the morning's cutscene. The scouts come as he walks into town, and the dusk look at the gate at 6 PM (lying down at the bed skips to it) |
 | `growing-town` | `day-2` | `grow; build farmhouse stone; jobs 2; gold 400`, materials for the tower's first repairs, `area town; tp 26.6 18.3; face n`: at the load of stone on the square, with Tobin's home already stone |
 | `growing-bath` | `day-5` | `grow`, three homes, the bathhouse and one tower upgrade built, the gate's stones laid, another load waiting, three patches of the hill cleared, `area town; tp 36.2 19.4; face e`: before the bathhouse's pool |
 | `growing-gate` | `day-5` | `grow`, every building built and the hill cleared, `area town; tp 43 18.6; face n`: before the way gate |

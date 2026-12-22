@@ -15,6 +15,16 @@ import type { Overlay } from './overlay';
 const TYPE_SPEED = 0.75;
 const TEXT_SIZE = 16, LINE_H = 15;
 
+/** Where the talk box is on the screen: the cutscenes' lines stand in the same one. */
+export function talkBox(): Rect { const w = Math.min(view.w - 24, 520); return { x: Math.round((view.w - w) / 2), y: H - 100, w, h: 92 }; }
+/** How far into the box what is said begins, beside the portrait. */
+export const TALK_X = 74;
+/** The portrait at the left of the box: the kit's frame, and in it the picture `face` draws with its top left where it is told. */
+export function drawPortrait(c: Ctx, b: Rect, face: (c: Ctx, x: number, y: number) => void): void {
+  panel(c, 'portrait_frame_32', { x: b.x + 10, y: b.y + 10, w: 52, h: 52 });
+  face(c, b.x + 12, b.y + 11);
+}
+
 /** Break text into lines no wider than `width` game pixels, in the font the context has set. */
 export function wrapText(measure: (s: string) => number, text: string, width: number): string[] {
   const lines: string[] = [];
@@ -36,8 +46,6 @@ export class TalkOverlay implements Overlay {
   /** `more` is the pages after the first, when they have more to say: each is read like the first. */
   constructor(private world: World, private villager: string, private line: string, private tag?: string, private more: string[] = []) { this.row = villagerRow(villager); this.voice = new Babbler(voiceFor(villager)); }
 
-  private box(): Rect { const w = Math.min(view.w - 24, 520); return { x: Math.round((view.w - w) / 2), y: H - 100, w, h: 92 }; }
-
   update(ui: UiInput): 'close' | void {
     const done = this.shown >= this.line.length;
     if (ui.cancel) return 'close';
@@ -58,17 +66,16 @@ export class TalkOverlay implements Overlay {
   }
 
   draw(c: Ctx): void {
-    const b = this.box();
+    const b = talkBox(), row = this.row;
     panel(c, 'panel_parchment', b);
     // the portrait is the villager's south-facing standing frame inside the kit's frame, until there is portrait art
-    panel(c, 'portrait_frame_32', { x: b.x + 10, y: b.y + 10, w: 52, h: 52 });
-    if (this.row) cell(c, `${this.row.sprite}/idle.png`, 0, 0, 48, 48, b.x + 12, b.y + 11);
+    drawPortrait(c, b, (g, x, y) => { if (row) cell(g, `${row.sprite}/idle.png`, 0, 0, 48, 48, x, y); });
     const full = hearts(this.world, this.villager);
     for (let i = 0; i < MAX_HEARTS; i++) icon(c, i < full ? 'icon_heart' : 'icon_heart_empty', b.x + 9 + i * 11, b.y + 68);
   }
 
   drawText(c: Ctx): void {
-    const b = this.box(), x = b.x + 74;
+    const b = talkBox(), x = b.x + TALK_X;
     label(c, this.row?.name ?? this.villager, x, b.y + 24, { size: 20 });
     c.font = uiFont(20);
     const nameW = c.measureText(this.row?.name ?? this.villager).width;
@@ -78,8 +85,8 @@ export class TalkOverlay implements Overlay {
     // short of it (and, with the bigger touch text, a little smaller if it needs to be to stay on three lines)
     c.font = uiFont(16);
     const hintW = c.measureText(nextHint()).width + 10;
-    const two = fitWrap(c, this.line, b.w - 74 - 16, TEXT_SIZE, 2);
-    const { lines, size } = two.lines.join(' ') === this.line ? two : fitWrap(c, this.line, b.w - 74 - 16 - hintW, TEXT_SIZE, 3);
+    const two = fitWrap(c, this.line, b.w - TALK_X - 16, TEXT_SIZE, 2);
+    const { lines, size } = two.lines.join(' ') === this.line ? two : fitWrap(c, this.line, b.w - TALK_X - 16 - hintW, TEXT_SIZE, 3);
     let left = Math.floor(this.shown);
     lines.forEach((text, i) => {
       if (left > 0) label(c, text.slice(0, left), x, b.y + 42 + i * lineH(LINE_H), { size });

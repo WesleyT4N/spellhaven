@@ -25,8 +25,8 @@ const SPEAKERS: Partial<Record<string, { who: string }>> = STORY;
 /** The villager who says one of the story's speeches (a key of LINES), by id. */
 export const storySpeaker = (key: string): string | undefined => SPEAKERS[key]?.who;
 const CARD_NOTES: Record<string, { label: string; note: string }> = {
-  opening: { label: 'Opening card', note: 'Shown over black as a new game starts, one line fading in after another.' },
-  home: { label: 'First time in the tower', note: 'Shown over the tower room the first time the mage steps inside.' },
+  opening: { label: 'Opening card', note: 'As a new game starts, one line at a time under the picture: the mage on the road, the road ahead with Maren, then the town from above.' },
+  home: { label: 'First time in the tower', note: 'The first time the mage steps inside the tower, one line at a time: the room, the alchemy bench, then the bed.' },
   'omen-first': { label: 'Morning of the first night', note: 'Day 4, as the mage wakes: the first sign that monsters come tonight.' },
   omen: { label: 'Morning of a later night', note: 'Day 7 and every third day after, as the mage wakes.' },
   'scout-first': { label: 'The scout at the east gate, first night', note: 'Day 4, the first time the mage walks into town: the view slides to the east gate, where one Bramble Imp is watching. These lines show under it, one at a time.' },

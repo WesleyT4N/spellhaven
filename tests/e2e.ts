@@ -13,8 +13,8 @@ import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
 import { list, num, parseObj, str } from './helpers/json';
 
-/** Read a new game's opening card to the end: a press for each line, a moment, a press to close it, and the fade. */
-const PAST_CARD = 'ui confirm; ui confirm; live 12; ui confirm; live 40';
+/** Watch a new game's opening to the end: coming up from black, its three lines, each read for a moment and pressed past, and the camera's way back. */
+const PAST_CARD = 'live 90; ui confirm; live 20; ui confirm; live 20; ui confirm; live 60';
 
 // The test is in parts, each starting from a game of its own. `E2E_PART=keys` runs one part alone (CI runs each part
 // as its own job, side by side, so the wait is the longest part); with it unset, all of them run in order on one page.
@@ -147,7 +147,7 @@ try {
     assert.ok(morning.some(l => l.startsWith('night-omen') && l.includes('omen=morning')), 'the morning of the night has its page');
     assert.equal(await game.hook(r => r.overlays()), 1);
     // once the page is read the world moves again, and the first thing it shows is the scout
-    await game.run('ui confirm; ui confirm; ui confirm; live 12; ui confirm; live 40; live 110; shot scout');
+    await game.run('ui confirm; live 40; ui confirm; live 20; ui confirm; live 20; ui confirm; live 60; live 110; shot scout');
     assert.deepEqual(await game.hook(r => r.world.defense.omens.shown), ['morning', 'scout'], 'the scout is seen at the gate');
     assert.equal(await game.hook(r => r.overlays()), 1);
     await game.run('ui cancel; live 80');
@@ -454,8 +454,8 @@ try {
     await game.run('ui confirm');
     assert.equal(await game.hook(r => r.scene()), 'play');
     assert.deepEqual(await game.hook(r => [r.saved()?.time.day, r.saved()?.step]), [1, 0]);
-    // a new game opens on the story's card over black; reading it to the end lets the world start, and he walks into town
-    await game.run('live 30; shot story-card');
+    // a new game opens on the road into town, with the story's first lines; reading them to the end lets the world start, and he walks into town
+    await game.run('live 90; shot story-card');
     assert.deepEqual(await game.hook(r => [r.overlays(), r.world.step, r.world.story.beat]), [1, 0, 'arrive'], 'the opening card holds the world');
     await game.run(PAST_CARD);
     assert.equal(await game.hook(r => r.overlays()), 0, 'the card lifts once it has been read');
