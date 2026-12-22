@@ -13,6 +13,8 @@ and each ring gets its colour (outline, lit or shaded wood, inner line, paper). 
 - assets/ui/kit/button_secondary.png and button_primary.png: a button, and the chosen button in toasted brown.
 - assets/ui/kit/slot_30.png, slot_34.png and slot_42.png: item slots, thin wood round a dark hollow, drawn at each
   size so a slot is never stretched.
+- assets/ui/kit/bubble.png and bubble_tail.png: the box over a villager's head as they speak, the inset's thin wood
+  round paper, and its tail, laid over the box's bottom edge so the paper runs on into it.
 
 Each piece's size and 9-slice margins are written into assets/ui/kit.json.
 
@@ -119,6 +121,25 @@ def wood_box(w: int, h: int, r: int, width: int, fill, fill_sh, nails: bool = Fa
     return im
 
 
+# how wide the tail is on each row below the box, and how much of the box's bottom edge comes with it
+TAIL = [13, 11, 9, 7, 5, 3, 1]
+TAIL_UP = 4
+
+
+def bubble_tail() -> Image.Image:
+    """The tail of a speech box: a thin wood box with a point under its middle, cut out round the point."""
+    w, h, cut = 41, 24, TAIL[0] + 4
+    m = rounded(w, h, 2) + [[(w - n) // 2 <= x < (w + n) // 2 for x in range(w)] for n in TAIL]
+    d = rings(m)
+    im = Image.new('RGBA', (w, len(m)), (0, 0, 0, 0))
+    for y, row in enumerate(d):
+        for x, k in enumerate(row):
+            if k >= 0:
+                im.putpixel((x, y), BARK if k in (0, 3) else WOOD_MID if k == 1 else WOOD if k == 2 else PAPER)
+    x0 = (w - cut) // 2
+    return im.crop((x0, h - TAIL_UP, x0 + cut, im.height))
+
+
 def slice_of(n: int) -> dict[str, int]:
     return {'left': n, 'top': n, 'right': n, 'bottom': n}
 
@@ -134,6 +155,7 @@ def pieces() -> dict[str, tuple[Image.Image, int, str]]:
         'button_secondary': (wood_box(48, 26, 2, 2, PAPER, PAPER_SH), 6, '9-slice; a button'),
         'button_primary': (wood_box(48, 26, 2, 2, TOAST, TOAST_SH), 6, '9-slice; the chosen button, toasted brown'),
     }
+    out['bubble'] = (inset, 5, '9-slice; what a villager says over their head: the inset, with bubble_tail under it')
     for size in (30, 34, 42):
         out[f'slot_{size}'] = (wood_box(size, size, 2, 2, HOLLOW, HOLLOW_SH), 6, '9-slice; an item slot, thin wood round a dark hollow')
     return out
@@ -156,6 +178,10 @@ def main() -> None:
         im.save(KIT / f'{name}.png')
         kit['sprites'][name] = {'w': im.width, 'h': im.height, 'slice': slice_of(margin), 'note': note}
         print(f'assets/ui/kit/{name}.png {im.width}x{im.height}')
+    tail = bubble_tail()
+    tail.save(KIT / 'bubble_tail.png')
+    kit['sprites']['bubble_tail'] = {'w': tail.width, 'h': tail.height, 'note': f'The point under bubble, laid {TAIL_UP} pixels up over its bottom edge'}
+    print(f'assets/ui/kit/bubble_tail.png {tail.width}x{tail.height}')
     kit['style'] = 'Cozy wooden frames: honey wood round cream paper, drawn by scripts/uiart.py'
     kit['fonts'] = {'heading': 'Pixelify Sans SemiBold, 24px and up', 'body': 'Pixelify Sans Medium', 'keycap': 'Silkscreen at 8px',
                     'license': 'SIL Open Font License'}
