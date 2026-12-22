@@ -5,7 +5,12 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { canStand } from '../src/game/area';
 import { areaOf } from '../src/game/areas';
-import { floorOpen, FLOORS, floorsUp, HOME_FLOOR, roofShift, SPIRE_DOWN, WORKSHOP } from '../src/game/areas/floors';
+import { benchAt, floorOpen, FLOORS, floorsUp, HOME_FLOOR, roofShift, SPIRE_DOWN } from '../src/game/areas/floors';
+import { FOOT_OF_STAIRS } from '../src/game/areas/room';
+import { WORK_LANDING, WORKBENCH, WORKSHOP } from '../src/game/areas/workshop';
+import { BENCH_USE } from '../src/game/alchemy';
+import { RECIPES } from '../src/game/data/recipes';
+import { objective } from '../src/game/story';
 import { hill } from '../src/game/areas/hill';
 import { TOWER_TOP } from '../src/game/areas/towerTop';
 import { countItem } from '../src/game/bag';
@@ -175,8 +180,9 @@ for (const script of ['floors 1', 'floors 1; unwild']) {
   assert.equal(w.floors.layers, 1);
   assert.deepEqual(types(lightAll(w)).filter(t => t.endsWith('raised')), ['layer-raised', 'floor-raised']);
   assert.ok(floorOpen(w, WORKSHOP) && !floorOpen(w, TOWER_TOP));
+  assert.ok(areaIn(w, HOME_FLOOR).exits.some(e => e.to === WORKSHOP), 'the stairs up come with it');
   // and the top floor, whose stairs come with it
-  const stairs = (): boolean => areaIn(w, 'tower').exits.some(e => e.to === TOWER_TOP);
+  const stairs = (): boolean => areaIn(w, WORKSHOP).exits.some(e => e.to === TOWER_TOP);
   assert.ok(!stairs());
   play(w, `${AT_PLANS}; helped 14; ${goods(2)}; stock`);
   const layers = must(FLOOR_ROWS[2], 'the top floor').layers;
@@ -185,6 +191,31 @@ for (const script of ['floors 1', 'floors 1; unwild']) {
   assert.equal(nextFloor(w), null);
   assert.deepEqual(land(w, 0, 'fire'), [], 'the stones sleep for good');
   assert.ok(!areaIn(w, 'hill').props.some(p => p.id === 'plans'));
+}
+
+// ---- the workshop: the bench goes up to it with the brew that is on it, and the story and the bot look for it there
+{
+  const w = raising();
+  const benches = (): string[] => FLOORS.filter(f => floorOpen(w, f)).flatMap(f => areaIn(w, f).props.filter(p => p.use === BENCH_USE).map(p => `${f} ${p.id}`));
+  play(w, 'floors 1; gold 100; give herb 9; give shroom 9; give honey 1; area tower; tp 3.125 3.3; face n; repair');
+  const recipe = must(RECIPES.find(r => r.ingredients.every(i => countItem(w.bag, i.item) >= i.count)), 'a recipe he can brew');
+  play(w, `brew ${recipe.id}`);
+  assert.deepEqual([benches(), benchAt(w)], [['tower bench'], { area: HOME_FLOOR, prop: 'bench' }]);
+  assert.ok(w.tower.brew);
+  play(w, 'floors 2; wait 1');
+  assert.deepEqual([benches(), benchAt(w)], [[`${WORKSHOP} ${WORKBENCH}`], { area: WORKSHOP, prop: WORKBENCH }]);
+  // the marker of the story's fifth day points there
+  w.story.guided = true; w.story.beat = 'brew';
+  assert.deepEqual(must(objective(w), 'the goal').spots.map(s => s.area), [WORKSHOP]);
+  // up the stairs on foot, to the bench, and the potion is his
+  play(w, 'area tower; tp 1.5 3.8; walk n 40; wait 90');
+  assert.equal(w.mage.area, WORKSHOP);
+  assert.ok(w.mage.x === WORK_LANDING.x && Math.abs(w.mage.y - WORK_LANDING.y) < 8, 'he comes out at the far edge of the hole');
+  w.tower.brew = { recipe: recipe.id, startedAt: 0, readyAt: 0, ready: true };
+  assert.ok(types(play(w, 'tp 4.4 3.6; face n; wait 1; interact; wait 1')).includes('brew-collected'));
+  // everything in it can be reached, and he can stand where each stair lets him out
+  const room = areaIn(w, WORKSHOP);
+  for (const at of [WORK_LANDING, FOOT_OF_STAIRS]) assert.ok(canStand(room, at.x, at.y, w.mage.feet));
 }
 
 // ---- outside, the roof follows the layers

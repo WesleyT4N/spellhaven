@@ -349,6 +349,8 @@ const STEADY_ROWS = {
     { at: 'hit', rate: 5, dur: HELD, kind: 'spark', shape: { disc: 5 }, up: [25, 45], spread: 10, grav: 20, size: [2.5, 1], life: [0.5, 0.8], ramp: 'fire', glow: 2.2 },
     ...smoke(2, 12, 5),
   ],
+  /** The fire behind the door of the workshop's stove. */
+  'stove-fire': fire(0.7),
   /** The small fire under the stew pot. */
   'pot-fire': fire(0.55),
   /** Smoke off the pot's chimney on the tower. */

@@ -43,6 +43,7 @@
 | `npm run gardenart` | Redraw the garden plots' soil sheets (`assets/props/plot-soil.png`, `plot-soil-wet.png`) and the two seed icons in the UI kit, and copy the sown mounds (`assets/plants/herb-sown.png`, `shroom-sown.png`), the young redcaps and the turnips from `art-src/garden/` (`scripts/gardenart.py`, Python with Pillow) |
 | `npm run landart` | Redraw the living ground's sheet, `assets/tiles/land.png` (`scripts/landart.py`, Python with Pillow) |
 | `npm run towertop` | Rebuild the tower's top floor: `assets/props/tower-top-*.png`, the stairs and the hole they come up through, the telescope, the star globe, the chart desk and the weather vane, from `art-src/tower-top/` (`scripts/towertop.py`, Python with Pillow) |
+| `npm run workshop` | Rebuild the tower's workshop: `assets/props/tower-workshop-room.png`, and the jar shelf, worktable, stove and crates from `art-src/workshop/` (`scripts/workshop.py`, Python with Pillow) |
 | `npm run weatherart` | Redraw the stormglass, `assets/props/stormglass.png` (`scripts/weatherart.py`, Python with Pillow) |
 | `npm run treeart` | Rebuild each tree's cut stills, shake and fall sheets, stump and layout file in `assets/props/trees/` from the PixelLab animations in `art-src/trees/`, and draw the Wood icon in the UI kit (`scripts/treeart.py`, Python with Pillow) |
 | `npm run tuftart` | Draw the eight grass tufts of the HD stage's lawns, `assets/stage/tufts.png` (needs Python with Pillow) |

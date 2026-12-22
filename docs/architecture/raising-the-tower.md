@@ -7,8 +7,8 @@ Only a game started from New game has the ruin (`beginFloors`, through `newGame`
 | Floor | Takes | Layers | What it opens |
 | --- | --- | --- | --- |
 | Home (`tower`) | The fallen rubble by the door cleared, with an earth spell | 1 | The room is whole, and the stew pot, crystal, rack and rune door can be ordered |
-| Workshop (`tower-workshop`) | 60 stone, 15 ore, 1 boss heart, and 6 requests finished | 2 | The copper still can be ordered. It has no room of its own yet: the still stands in the home |
-| Top floor (`tower-top`) | 12 deepstone, 2 boss hearts, and 14 requests finished | 3 | The stairs up, and the stormglass can be ordered |
+| Workshop (`tower-workshop`) | 60 stone, 15 ore, 1 boss heart, and 6 requests finished | 2 | The stairs up to the workshop, where the alchemy bench now stands, and the copper still can be ordered |
+| Top floor (`tower-top`) | 12 deepstone, 2 boss hearts, and 14 requests finished | 3 | The stairs up from the workshop, and the stormglass can be ordered |
 
 ```mermaid
 flowchart TD
@@ -28,12 +28,14 @@ flowchart TD
 
 **Which floors stand.** `floorOpen(world, floor)` in `src/game/areas/floors.ts` is the one question the rest of the game asks: `areaIn` leaves out the stairs, the exit and whatever else names a `floor` that does not stand, and an upgrade with a `floor` cannot be ordered before it. When a floor is raised, `clearStairs` moves furniture out of the way of what comes with it.
 
+**The bench goes up.** The home's alchemy bench is there only until the workshop stands (`until` on the prop), and the workshop has one of its own (`workbench`). `benchAt(world)` in `floors.ts` says which of the two is his, for the story's marker and the bot. What is brewing is kept in the World and not on the bench, so a brew goes up with it. In a World whose tower is no ruin the workshop stands, so an older save finds its bench and its copper still upstairs. The room is described in [Areas](areas.md).
+
 **Boss hearts and deepstone.** Every leader of a raid drops a boss heart. An item marked `keep` in its row, as the heart is, is never swept away with the day's other [drops](drops.md): left on the ground, it is in the bag the next morning. Deepstone is a rock of the mine's deep band, from floor 6 on (see [The mine](mine.md)), and takes four chips.
 
 **The ruin inside.** The room keeps its bed, bench and doormat. The rest of its furniture, the fire and the stairs are gone, and rubble and weeds lie about. The sky shows through a hole in the back wall by the same hours as the windows (`towerView.ts`), daylight comes in through it, and what is heard is the weather outside rather than the hearth.
 
 **How it shows.** `RaisingView` (`look/view.ts`) draws the tower between two of its looks out of the models of both: the home's wall grows whole and a roof comes down on it, the workshop's wall rises under that roof, which rides up on it, and the top floor's spire comes up out of the battlements. The camera looks up at the tower while a layer rises and then goes back to the mage (`gaze`), and the layer lands with a thud. Over each stone that is awake hangs the rune it asks for, or what is left of its light. From outside, the tower's looks between layers are in [The growing town](growing-town.md).
 
-**To try it.** The snapshots `tower-ruin`, `tower-workshop` and `tower-top`, and the script commands `ruin`, `floors`, `helped` and `stock` (see [Playtest menus](playtest-tools.md) and [Verification tools](verification-tools.md)). The week's bot raises the home on its second morning.
+**To try it.** The snapshots `tower-ruin`, `tower-workshop`, `workshop` (inside the room) and `tower-top`, and the script commands `ruin`, `floors`, `helped` and `stock` (see [Playtest menus](playtest-tools.md) and [Verification tools](verification-tools.md)). The week's bot raises the home on its second morning.
 
-**Stand-ins.** The room, the hole's sky, the stones, the plans and the two item icons are drawn by `scripts/raisingart.py`, not in PixelLab. The sounds are existing files played at other speeds. The workshop has no room.
+**Stand-ins.** The room, the hole's sky, the stones, the plans and the two item icons are drawn by `scripts/raisingart.py`, not in PixelLab. The sounds are existing files played at other speeds. The workshop has no upgrade of its own but the copper still, and its worktable, jars, crates and stove cannot be used.

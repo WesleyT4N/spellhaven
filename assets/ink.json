@@ -4,5 +4,5 @@
   "corners": false,
   "tint": 1,
   "folders": ["characters/", "villagers/", "monsters/", "props/", "plants/"],
-  "skip": ["props/tower-room.png", "props/tower-window.png", "props/tower-room-ruin.png", "props/tower-ruin-sky.png", "props/tower-top-room.png", "props/tower-top-window.png", "props/tower-top-rain.png", "props/plot-soil.png", "props/plot-soil-wet.png"]
+  "skip": ["props/tower-room.png", "props/tower-window.png", "props/tower-room-ruin.png", "props/tower-ruin-sky.png", "props/tower-top-room.png", "props/tower-workshop-room.png", "props/tower-top-window.png", "props/tower-top-rain.png", "props/plot-soil.png", "props/plot-soil-wet.png"]
 }

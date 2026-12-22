@@ -3,7 +3,7 @@
 // state on the same area gives the same Area.
 import { TILE, type Area, type Prop } from '../../../game/area';
 import { HOME_FLOOR } from '../../../game/areas/floors';
-import { ROOM } from '../../../game/areas/tower';
+import { ROOM } from '../../../game/areas/room';
 import type { World } from '../../../game/world';
 import { must } from '../../../must';
 import { asks, awake, isLit, nextFloor } from './reading';

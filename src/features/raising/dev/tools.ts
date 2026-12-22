@@ -29,9 +29,11 @@ export const raisingTools: FeatureTools = {
     stock: { takes: '', does: 'give what the next floor of the tower takes, as the button on its plans does', run: (_, out) => { out.press({ act: { kind: 'stock' } }); } },
   },
   recipes: [
-    // the first morning at the ruin; then with all that the workshop takes in the bag, and all that the top floor takes
+    // the first morning at the ruin; then with all that the workshop takes in the bag, and all that the top floor takes; and
+    // inside the workshop, at its bench with something to brew
     { id: 'tower-ruin', label: 'Tower: the ruin', from: 'arrived', script: `floors 0; ${BY_THE_DOOR}; tp 14.4 13.6; face w` },
     { id: 'tower-workshop', label: 'Tower: raise the workshop', from: 'day-5', script: `floors 1; unwild fallen; unwild door-weeds; helped 6; ${WORKSHOP_GOODS}; ${BY_THE_DOOR}` },
+    { id: 'workshop', label: 'Tower: inside the workshop', from: 'day-6', script: 'floors 2; unwild; gold 200; give herb 6; give shroom 6; give honey 2; give salt 2; area tower-workshop; tp 4.6 4.6; face n; repair bench; upgrade still; wait 2; clock 10:00' },
     { id: 'tower-top', label: 'Tower: raise the top floor', from: 'day-6', script: `floors 2; unwild; helped 14; ${TOP_GOODS}; gold 400; give ore 8; give crystal 6; ${BY_THE_DOOR}` },
   ],
   script: raisingScript,

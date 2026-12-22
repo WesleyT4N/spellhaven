@@ -14,8 +14,9 @@
 // A point is [X, Y, H]: X pixels right of the prop's foot point, Y pixels BACK from it (away from the viewer) and
 // H pixels up. Texture places are in the sprite's own pixels. All the depths are Claude's, measured by eye.
 import type { Model, UV, V } from '../../src/engine/modelFile';
-import { FLIGHT } from '../../src/game/areas/tower';
-import { HATCH, STAIRWELL } from '../../src/game/areas/towerTop';
+import { FLIGHT, STAIRWELL } from '../../src/game/areas/room';
+import { HATCH } from '../../src/game/areas/towerTop';
+import { WORK_HATCH } from '../../src/game/areas/workshop';
 import { must } from '../../src/must';
 
 /** A corner as the sprite draws it: its pixel (sx, sy), and how far back it stands. */
@@ -579,6 +580,9 @@ function stairwell(): Model {
   return k.m;
 }
 
+/** The hole in a room's floor whose near edge is here. */
+const holeAt = (at: { x: number; y: number }): { x0: number; y0: number; x1: number; y1: number } => ({ x0: at.x - STAIRWELL.halfW, y0: at.y - STAIRWELL.deep, x1: at.x + STAIRWELL.halfW, y1: at.y });
+
 /** The tower's room: its plank floor lying flat and its back wall standing up behind it, 64 pixels high, as the picture draws them, and a wall down each side. The foot line is the top of the picture. With a `hole` (map pixels), the floor is laid round it. */
 function room(hole?: { x0: number; y0: number; x1: number; y1: number }): Model {
   const k = new Kit(144, 0);
@@ -630,7 +634,7 @@ export const SOURCES: Readonly<Record<string, Model[]>> = {
   'props/bush.png': [bush()],
   'props/rock.png': [rock()],
   'props/tower-room.png': [room()], 'props/tower-room-ruin.png': [room()],
-  'props/tower-top-room.png': [room({ x0: HATCH.x - STAIRWELL.halfW, y0: HATCH.y - STAIRWELL.deep, x1: HATCH.x + STAIRWELL.halfW, y1: HATCH.y })],
+  'props/tower-top-room.png': [room(holeAt(HATCH))], 'props/tower-workshop-room.png': [room(holeAt(WORK_HATCH))],
   'props/tower-stairs.png': [stairsUp()],
   'props/stair-hatch.png': [stairwell()],
 };

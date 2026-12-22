@@ -2,7 +2,8 @@
 // asks for. Decided by Wes (2026-12-21): three floors, each earned by some of everything (mining, a raid won, jobs for
 // the villagers) and raised with the mage's own spells. The stones, every number and which element goes where are
 // placeholders of Claude's.
-import { HOME_FLOOR, WORKSHOP } from '../../../game/areas/floors';
+import { HOME_FLOOR } from '../../../game/areas/floors';
+import { WORKSHOP } from '../../../game/areas/workshop';
 import { TOWER_TOP } from '../../../game/areas/towerTop';
 import type { ItemRow } from '../../../game/data/items';
 import type { Tag } from '../../../game/effects';

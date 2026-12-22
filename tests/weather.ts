@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { areaOf } from '../src/game/areas';
 import { TOWER_TOP } from '../src/game/areas/towerTop';
+import { WORKSHOP } from '../src/game/areas/workshop';
 import { FIRST_DEFENSE_DAY } from '../src/game/calendar';
 import { UPGRADES } from '../src/game/data/upgrades';
 import { GLASS_ELEMENTS, SKIES, SKY_IDS, skyOf, WEATHER } from '../src/game/data/skies';
@@ -62,7 +63,7 @@ const OPEN = REST.map(u => `upgrade ${u.id}; wait 2`).join('; ');
 const AT_GLASS = 'area tower-top; tp 4.7 5.6; face n';
 {
   const w = world(`${AT_GLASS}; wait 1`);
-  const stairs = (): boolean[] => { const room = areaIn(w, 'tower'); return [room.exits.some(e => e.to === TOWER_TOP), room.props.some(p => p.id === 'stairs-up')]; };
+  const stairs = (): boolean[] => { const room = areaIn(w, WORKSHOP); return [room.exits.some(e => e.to === TOWER_TOP), room.props.some(p => p.id === 'stairs-up')]; };
   const there = (): boolean => areaHere(w).props.some(p => p.id === STORMGLASS);
   assert.deepEqual(stairs(), [false, false], 'no way up until the floor is open');
   play(w, OPEN);
@@ -88,11 +89,11 @@ const AT_GLASS = 'area tower-top; tp 4.7 5.6; face n';
 }
 // up the stairs and down again on foot
 {
-  const w = world(`${OPEN}; area tower; tp 1.5 3.8; walk n 40; wait 90`);
+  const w = world(`${OPEN}; area ${WORKSHOP}; tp 1.5 3.8; walk n 40; wait 90`);
   assert.equal(w.mage.area, TOWER_TOP);
   // the stairs come up northward, so the way down is back the way he came
   play(w, 'walk s 40; wait 90');
-  assert.equal(w.mage.area, 'tower');
+  assert.equal(w.mage.area, WORKSHOP);
 }
 // an order for it waits until the floor is open
 {

@@ -6,7 +6,8 @@ import { MANA_REGEN_STEPS, USE_STEPS, USE_WALK, WALK_SPEED } from '../src/game/m
 import { BREWING, brewLeft, brewProgress, canBrew } from '../src/game/alchemy';
 import { TILE } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
-import { BENCH, FIREPLACE, ROOM, WINDOWS, tower } from '../src/game/areas/tower';
+import { ROOM } from '../src/game/areas/room';
+import { BENCH, FIREPLACE, WINDOWS, tower } from '../src/game/areas/tower';
 import { faced, faces } from '../src/game/area';
 import { readFileSync } from 'node:fs';
 import { hill } from '../src/game/areas/hill';
@@ -35,7 +36,8 @@ const AT_STALL = 'calm; tp 28.8 12.1; face n', AT_BENCH = 'area tower; tp 1.94 5
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 /** What is on the bench (read through a call, so an earlier check that it was empty does not narrow it). */
 const brewOf = (w: World): NonNullable<World['tower']['brew']> => must(w.tower.brew, 'a brew on the bench');
-const fresh = (script: string): World => { const w = newWorld(3); play(w, script); return w; };
+/** A game whose tower is one floor, the home, with the bench in it. */
+const fresh = (script: string): World => { const w = newWorld(3); play(w, `floors 1; ${script}`); return w; };
 
 // ---- the tables hang together
 for (const r of RECIPES) {

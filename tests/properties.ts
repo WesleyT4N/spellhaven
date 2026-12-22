@@ -11,7 +11,7 @@ import { alive, DIRS, isPillar, dirOf, dirToward, hurt, mend, MONSTER_BODY, newA
 import { type Face, areaH, areaW, canStand, exitAt, HEAD_ROOM, moveActor, newArea, PERSONAL_SPACE, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
 import { AREAS, areaOf } from '../src/game/areas';
-import { ROOM } from '../src/game/areas/tower';
+import { ROOM } from '../src/game/areas/room';
 import { GRID, furniture, groundOf, roomFault } from '../src/game/furniture';
 import { areaIn } from '../src/game/here';
 import { DOORS, town } from '../src/game/areas/town';

@@ -1,10 +1,10 @@
-// Drawing the floating spell that moves the tower room's furniture (game/furniture.ts): the room's grid on the
+// Drawing the floating spell that moves the furniture of the tower's rooms (game/furniture.ts): the room's grid on the
 // floor while a piece is in the air, the square of floor the piece would take (pale where it may stand, red where
 // it may not), how high it hangs, and the line that says which key does what. The play scene draws the piece itself,
 // with the other props, and the mage's own clip is characterView.ts's.
 import type { Ctx } from '../engine/gfx';
 import { touchActive } from '../engine/input';
-import { ROOM } from '../game/areas/tower';
+import { ROOM } from '../game/areas/room';
 import { GRID, floating, groundOf, liftablePiece, placeRefusal, turnsOf, type Layout } from '../game/furniture';
 import type { World } from '../game/world';
 import { hintFor } from './settings';
@@ -54,7 +54,7 @@ export function drawFloatFloor(c: Ctx, world: World): void {
   c.restore();
 }
 
-/** The prop that is the room's floor and walls (areas/tower.ts): the grid is drawn straight after it. */
+/** The prop that is the room's floor and walls (areas/room.ts): the grid is drawn straight after it. */
 export const ROOM_PROP = 'room';
 
 /** Down the left side, under the purse, a word a key (the touch buttons' own words): what the keys do with a piece in the air, or the key that lifts the piece in reach. Touch buttons name themselves (hud.ts). */

@@ -7,12 +7,14 @@ import { hill } from './hill';
 import { tower } from './tower';
 import { towerTop } from './towerTop';
 import { town } from './town';
+import { workshop } from './workshop';
 
 export const AREAS: Record<string, Area> = {
   town,
   forest,
   hill,
   tower,
+  [workshop.id]: workshop,
   [towerTop.id]: towerTop,
   beach,
   ...FEATURE_AREAS, // the features' own (src/features/): the mountain and the mine

@@ -9,13 +9,14 @@ import { faced, type Area, type Prop } from './area';
 import { areaOf } from './areas';
 import { tower } from './areas/tower';
 import { floorOpen } from './areas/floors';
+import { workshop } from './areas/workshop';
 import type { Layout, Spot } from './furniture';
 import { tideArea } from './areas/sea';
 import type { AreaState, World } from './world';
 import { must } from '../must';
 
-/** The area whose furniture can be moved (furniture.ts). */
-export const FURNISHED = tower.id;
+/** The areas whose furniture can be moved (furniture.ts): two floors of the mage's tower. A piece's id is in only one of them. */
+export const FURNISHED: readonly string[] = [tower.id, workshop.id];
 
 /** A prop moved to a spot: its base point there, turned the way the spot says. */
 export const withSpot = (p: Prop, s: Spot): Prop => faced({ ...p, x: s.x, y: s.y }, s.face ?? 's');
@@ -25,12 +26,12 @@ const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null &&
 const builtOn = new WeakMap<Area, Map<string, Area>>();
 /**
  * An area without what is still to come and would change where he can walk: the solid pieces of upgrades not built yet
- * (the stormglass), and the stairs and ways out to floors of the tower that are not open (floors.ts). Kept by which of
- * them are missing.
+ * (the stormglass), the stairs and ways out to floors of the tower that are not open, and what has left for a floor that
+ * is (floors.ts). Kept by which of them are missing.
  */
 function withBuilt(world: World, base: Area): Area {
   const shutOff = (floor: string | undefined): boolean => floor !== undefined && !floorOpen(world, floor);
-  const gone = base.props.filter(p => shutOff(p.floor) || (p.upgrade !== undefined && p.solid !== undefined && !world.tower.upgrades.built.includes(p.upgrade)));
+  const gone = base.props.filter(p => shutOff(p.floor) || (p.until !== undefined && floorOpen(world, p.until)) || (p.upgrade !== undefined && p.solid !== undefined && !world.tower.upgrades.built.includes(p.upgrade)));
   const shut = base.exits.filter(e => shutOff(e.floor));
   if (!gone.length && !shut.length) return base;
   const key = [...gone, ...shut].map(p => p.id).join(',');
@@ -41,16 +42,16 @@ function withBuilt(world: World, base: Area): Area {
   return area;
 }
 
-/** The furnished room by layout, with the room it was laid out in: that changes when the stairs come. */
-const laid = new WeakMap<Layout, { base: Area; area: Area }>();
+/** The furnished rooms by layout, each with the room it was laid out in: that changes when the stairs come. */
+const laid = new WeakMap<Layout, Map<string, { base: Area; area: Area }>>();
 
-/** The furnished room of this World with every piece where the room first has it. */
-export const roomAsBuilt = (world: World): Area => withBuilt(world, tower);
+/** A furnished room of this World with every piece where the room first has it. */
+export const roomAsBuilt = (world: World, id: string = tower.id): Area => withBuilt(world, areaOf(id));
 
 /**
  * An area as it is built in this World: the fixed area, or as a feature says it stands (the mine's floor the mage is on,
- * the mountain's lift open once he has reached a lift stop, the town and the tower's hill as far as they have grown), and the tower
- * without its stairs until the floor they lead to is open (`withBuilt`, for the areas no feature stands).
+ * the mountain's lift open once he has reached a lift stop, the town and the tower's hill as far as they have grown), and the tower's
+ * rooms without their stairs until the floor they lead to is open (`withBuilt`, for the areas no feature stands).
  */
 export const builtArea = (world: World, id: string): Area => FEATURE_AREA_IN[id]?.(world) ?? withBuilt(world, areaOf(id));
 
@@ -64,15 +65,17 @@ export const areaIn = (world: World, id: string): Area => withStanding(world, gr
 function groundIn(world: World, id: string): Area {
   const base = builtArea(world, id), layout = world.tower.layout;
   if (base.sea) return tideArea(world, base);
-  if (id !== FURNISHED || !layout) return base;
-  const kept = laid.get(layout);
+  if (!FURNISHED.includes(id) || !layout) return base;
+  let rooms = laid.get(layout);
+  if (!rooms) { rooms = new Map(); laid.set(layout, rooms); }
+  const kept = rooms.get(id);
   let area = kept?.base === base ? kept.area : undefined;
   if (!area) {
     // the piece in the air is not in the room: a change of what is held replaces the layout too, so this is worked out again
     const up = world.tower.held?.prop;
     const moved = base.props.some(p => p.movable && (p.id === up || isSpot(layout[p.id])));
     area = moved ? { ...base, props: base.props.filter(p => p.id !== up).map(p => { const s = layout[p.id]; return p.movable && isSpot(s) ? withSpot(p, s) : p; }) } : base;
-    laid.set(layout, { base, area });
+    rooms.set(id, { base, area });
   }
   return area;
 }

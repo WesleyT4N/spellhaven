@@ -12,6 +12,7 @@
 import { alive, dirOf, setState, type Actor, type Dir } from './actors';
 import { canStand } from './area';
 import { AREAS, areaOf } from './areas';
+import { benchAt } from './areas/floors';
 import { STEP_HZ } from './clock';
 import { AGAIN, ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, NAME_MIN, PATHS, type Aim } from './data/story';
 import { VILLAGERS, villagerRow } from './data/villagers';
@@ -341,6 +342,8 @@ function spotOf(world: World, aim: Aim): Spot | null {
     const row = villagerRow(aim.villager), a = row && villagerActor(world, row);
     return row && a && alive(a) ? { area: row.area, x: a.x, y: a.y, up: 52, villager: row.id } : null;
   }
+  // (the bench goes up to the workshop with that floor)
+  if (aim.prop === 'bench') aim = benchAt(world);
   const area = AREAS[aim.area], p = aim.prop ? area?.props.find(q => q.id === aim.prop) : undefined;
   if (!area) return null;
   return p ? { area: area.id, x: p.x, y: p.y, up: p.foot.y + 6 } : { area: area.id, x: area.start.x, y: area.start.y, up: 0 };

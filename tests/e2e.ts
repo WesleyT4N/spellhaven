@@ -221,7 +221,7 @@ try {
       }
       return { area: r.world.mage.area, steps, kicks };
     });
-    assert.ok(climb.area === 'tower-top' && climb.steps > 60, `he climbed to the top floor (${climb.area}, ${climb.steps} steps)`);
+    assert.ok(climb.area === 'tower-workshop' && climb.steps > 60, `he climbed to the workshop (${climb.area}, ${climb.steps} steps)`);
     assert.deepEqual(climb.kicks, [], 'the picture holds still on the stairs');
   });
 

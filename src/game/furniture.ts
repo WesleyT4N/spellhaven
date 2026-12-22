@@ -1,7 +1,8 @@
-// Moving the furniture of the mage's room. An Area is fixed data, so where a piece stands once the player has
+// Moving the furniture of the mage's home and his workshop. An Area is fixed data, so where a piece stands once the player has
 // moved it is kept in the World (`world.tower.layout`, by prop id) and laid over the room's props by `areaIn`:
 // everything that asks the World for an area (walking, reach, spells, drawing, shadows) then sees the piece where
-// it stands now. Only props marked `movable` in areas/tower.ts can be moved.
+// it stands now. Only props marked `movable` in areas/tower.ts and areas/workshop.ts can be moved,
+// each about its own room: their ids are never the same, so one layout holds both rooms.
 //
 // He moves a piece by floating it with a spell (decided by Wes): he lifts the one in front of him (`world.tower.held`),
 // it hangs in the air ahead of him as he walks, and he sets it down on the square of floor before him. While it is
@@ -13,10 +14,11 @@ import { vecOf, type Feet } from './actors';
 import { BENCH_USE } from './alchemy';
 import { areaH, areaW, canStand, FACES, faces, standable, type Area, type Face, type Prop } from './area';
 import { areaOf } from './areas';
-import { ARRANGE_USE, ROOM } from './areas/tower';
+import { HOME_FLOOR } from './areas/floors';
+import { ARRANGE_USE, ROOM } from './areas/room';
 import type { GameEvent, RefuseReason } from './events';
 import type { Intent } from './intent';
-import { areaIn, FURNISHED, roomAsBuilt, withSpot } from './here';
+import { areaHere, areaIn, builtArea, FURNISHED, roomAsBuilt, withSpot } from './here';
 import { reachTarget } from './reach';
 import type { World } from './world';
 import { must } from '../must';
@@ -44,8 +46,14 @@ export const turnsOf = (_world: World, p: Prop): Face[] => faces(p);
 /** The ground a piece takes: what it blocks, or for something lying flat (a rug) the whole of its picture. */
 export const groundOf = (p: Prop): Box => p.solid ?? { halfW: p.w / 2, up: p.foot.y, down: p.h - p.foot.y };
 
-/** The pieces of the room that can be moved, where they stand now. */
-export const furniture = (world: World): Prop[] => areaIn(world, FURNISHED).props.filter(p => p.movable);
+/** The furnished room the mage is in, or his home while he is in none. */
+const roomOf = (world: World): string => (FURNISHED.includes(world.mage.area) ? world.mage.area : HOME_FLOOR);
+/** The room a piece belongs to, whether or not it stands there in this World. */
+const homeOf = (id: string): string | undefined => FURNISHED.find(r => areaOf(r).props.some(p => p.id === id && p.movable));
+const baseOf = (id: string): Prop | undefined => { const r = homeOf(id); return r === undefined ? undefined : areaOf(r).props.find(p => p.id === id); };
+
+/** The pieces that can be moved in the room he is in (his home, from anywhere else), where they stand now. */
+export const furniture = (world: World): Prop[] => areaIn(world, roomOf(world)).props.filter(p => p.movable);
 
 /** The grid line nearest v, counted from the room's corner at `from`; with a lean, the next line that way. */
 const snap = (v: number, from: number, lean = 0): number => from + (lean > 0 ? Math.ceil((v - from) / GRID - 1e-6) : lean < 0 ? Math.floor((v - from) / GRID + 1e-6) : Math.round((v - from) / GRID)) * GRID;
@@ -57,7 +65,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.m
  * nearest one (a floating piece is kept clear of the mage that way).
  */
 export function settle(world: World, id: string, x: number, y: number, face?: Face, lean: { x: number; y: number } = { x: 0, y: 0 }): Spot {
-  const base = areaOf(FURNISHED).props.find(p => p.id === id);
+  const base = baseOf(id);
   const turned = face ?? world.tower.layout[id]?.face ?? 's';
   if (!base) return { x, y, face: turned };
   const g = groundOf(withSpot(base, { x, y, face: turned }));
@@ -65,8 +73,6 @@ export function settle(world: World, id: string, x: number, y: number, face?: Fa
   const top = clamp(snap(y - g.up, ROOM.y0, lean.y), ROOM.y0, ROOM.y1 - g.up - g.down);
   return { x: left + g.halfW, y: top + g.up, face: turned };
 }
-
-const baseOf = (id: string): Prop | undefined => areaOf(FURNISHED).props.find(p => p.id === id);
 
 /** The piece floating in front of the mage as a prop where it would be set down now, or null with nothing in the air. */
 export function floating(world: World): Prop | null {
@@ -83,7 +89,7 @@ export function floating(world: World): Prop | null {
 /** The piece of furniture the mage would lift now: the one the interact key reaches, or null. */
 export function liftablePiece(world: World): Prop | null {
   const m = world.mage;
-  if (m.area !== FURNISHED || world.tower.held || m.hp <= 0 || (m.state !== 'idle' && m.state !== 'walk')) return null;
+  if (!FURNISHED.includes(m.area) || world.tower.held || m.hp <= 0 || (m.state !== 'idle' && m.state !== 'walk')) return null;
   const reached = reachTarget(world);
   if (reached?.target.kind !== 'prop') return null;
   const id = reached.target.id;
@@ -140,9 +146,10 @@ function wayOpen(area: Area, from: { x: number; y: number }, feet: Feet): boolea
  * built into the room.
  */
 export function placeRefusal(world: World, id: string, spot: Spot): RefuseReason | null {
-  const base = baseOf(id);
-  if (!base?.movable) return 'unknown';
-  const now = areaIn(world, FURNISHED);
+  const base = baseOf(id), room = homeOf(id);
+  // (a bench that has gone up to the workshop is no longer the home's to move)
+  if (!base || room === undefined || !builtArea(world, room).props.some(p => p.id === id)) return 'unknown';
+  const now = areaIn(world, room);
   const piece = withSpot(base, spot), g = groundOf(piece);
   if (piece.x - g.halfW < ROOM.x0 || piece.x + g.halfW > ROOM.x1 || piece.y - g.up < ROOM.y0 || piece.y + g.down > ROOM.y1) return 'spot';
   for (const p of now.props) {
@@ -150,19 +157,19 @@ export function placeRefusal(world: World, id: string, spot: Spot): RefuseReason
     if (overlap(piece, g, p, p.solid)) return 'spot';
   }
   if (!piece.solid) return null;
-  const m = world.mage, here = m.area === FURNISHED;
+  const m = world.mage, here = m.area === room;
   if (here && Math.abs(m.x - piece.x) < g.halfW + m.feet.halfW && m.y + m.feet.halfD > piece.y - g.up && m.y - m.feet.halfD < piece.y + g.down) return 'spot';
   const after: Area = { ...now, props: [...now.props.filter(p => p.id !== id), piece] };
   return wayOpen(after, here ? m : now.start, m.feet) ? null : 'way';
 }
 
 /**
- * What is wrong with the room as it is laid out, or null if nothing is: a piece off the floor or on another, the
+ * What is wrong with a room as it is laid out, or null if nothing is: a piece off the floor or on another, the
  * mage inside one, or the door, the bed or the bench shut off. A move never leaves the room so; a save from a build
  * whose room was different can, and is then given the room as it first was (save.ts).
  */
-export function roomFault(world: World): string | null {
-  const area = areaIn(world, FURNISHED), m = world.mage, here = m.area === FURNISHED;
+export function roomFault(world: World, room: string = roomOf(world)): string | null {
+  const area = areaIn(world, room), m = world.mage, here = m.area === room;
   for (const p of area.props) {
     if (!p.movable) continue;
     const g = groundOf(p);
@@ -174,14 +181,18 @@ export function roomFault(world: World): string | null {
   return !canStand(area, from.x, from.y, m.feet) || wayOpen(area, from, m.feet) ? null : 'something is shut off';
 }
 
-/** The room may have changed under the furniture he moved, as when the stairs up come: what stands where they do goes back where the room first had it, or, if something is still wrong, every piece does. */
-export function clearStairs(world: World): void {
-  if (!roomFault(world)) return;
+/** The layout with every piece of one room back where that room first had it. */
+const without = (world: World, room: string): Layout => Object.fromEntries(Object.entries(world.tower.layout).filter(([id]) => homeOf(id) !== room));
+
+/** A room may have changed under the furniture he moved, as when the stairs up come: what stands where they do goes back where the room first had it, or, if something is still wrong, every piece does. */
+export function clearStairs(world: World): void { for (const room of FURNISHED) clearRoom(world, room); }
+function clearRoom(world: World, room: string): void {
+  if (!roomFault(world, room)) return;
   letGo(world);
-  const area = areaIn(world, FURNISHED), fixed = area.props.filter(q => q.floor !== undefined);
+  const area = areaIn(world, room), fixed = area.props.filter(q => q.floor !== undefined);
   const under = area.props.filter(p => p.movable && fixed.some(q => q.solid && overlap(p, groundOf(p), q, q.solid))).map(p => p.id);
   world.tower.layout = Object.fromEntries(Object.entries(world.tower.layout).filter(([id]) => !under.includes(id)));
-  if (roomFault(world)) world.tower.layout = {};
+  if (roomFault(world, room)) world.tower.layout = without(world, room);
 }
 
 const refusal = (events: GameEvent[], act: 'move' | 'tidy', reason: RefuseReason): false => { events.push({ type: 'act-refused', act, reason }); return false; };
@@ -228,7 +239,7 @@ function putBack(world: World, events: GameEvent[], h: Held): boolean {
   const m = world.mage;
   world.tower.held = null;
   world.tower.layout = { ...world.tower.layout };
-  if (!canStand(areaIn(world, FURNISHED), m.x, m.y, m.feet)) {
+  if (!canStand(areaHere(world), m.x, m.y, m.feet)) {
     world.tower.held = h;
     world.tower.layout = { ...world.tower.layout };
     return refusal(events, 'move', 'spot');
@@ -254,7 +265,7 @@ export function stepFurniture(world: World, asked: Intent, events: GameEvent[]):
   if (events.some(e => e.type === 'upgrade-built')) clearStairs(world);
   const held = world.tower.held;
   if (held) {
-    if (world.mage.area !== FURNISHED || world.mage.hp <= 0) { letGo(world); return; }
+    if (world.mage.area !== homeOf(held.prop) || world.mage.hp <= 0) { letGo(world); return; }
     if (asked.interact) setDown(world, events, held);
     else if (asked.cast || asked.lock) turn(world, events, held);
     else if (asked.dodge) putBack(world, events, held);
@@ -266,13 +277,14 @@ export function stepFurniture(world: World, asked: Intent, events: GameEvent[]):
   if (p && (asked.lock || (used?.type === 'interact' && used.target.kind === 'prop' && used.target.id === p.id))) lift(world, events, p);
 }
 
-/** Move a piece (the `move` act). Only from inside the room, and with nothing in the air; the spot is brought onto the grid first. */
+/** Move a piece (the `move` act). Only from inside its room, and with nothing in the air; the spot is brought onto the grid first. */
 export function moveFurniture(world: World, events: GameEvent[], id: string, x: number, y: number, asked?: string): boolean {
   const refuse = (reason: RefuseReason): false => refusal(events, 'move', reason);
-  if (world.mage.area !== FURNISHED) return refuse('far');
+  if (!FURNISHED.includes(world.mage.area)) return refuse('far');
   if (world.tower.held) return refuse('busy');
   const base = baseOf(id);
-  if (!base?.movable) return refuse('unknown');
+  if (!base) return refuse('unknown');
+  if (homeOf(id) !== world.mage.area) return refuse('far');
   const face = FACES.find(f => f === asked);
   if (asked && !face) return refuse('unknown');
   if (face && face !== 's' && !turnsOf(world, base).includes(face)) return refuse(faces(base).includes(face) ? 'locked' : 'unknown');
@@ -283,14 +295,14 @@ export function moveFurniture(world: World, events: GameEvent[], id: string, x: 
   return true;
 }
 
-/** Put every piece back where the room first had it (the `tidy` act). */
+/** Put every piece of the room he is in back where the room first had it (the `tidy` act). */
 export function tidyFurniture(world: World, events: GameEvent[]): boolean {
-  if (world.mage.area !== FURNISHED) return refusal(events, 'tidy', 'far');
   const m = world.mage;
+  if (!FURNISHED.includes(m.area)) return refusal(events, 'tidy', 'far');
   // he may be standing where a piece belongs: then nothing is put back
-  if (!canStand(roomAsBuilt(world), m.x, m.y, m.feet)) return refusal(events, 'tidy', 'spot');
+  if (!canStand(roomAsBuilt(world, m.area), m.x, m.y, m.feet)) return refusal(events, 'tidy', 'spot');
   world.tower.held = null;
-  world.tower.layout = {};
+  world.tower.layout = without(world, m.area);
   events.push({ type: 'furniture-tidied' });
   return true;
 }

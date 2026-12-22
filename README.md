@@ -69,6 +69,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run raisingart` | Rebuild the ruined tower room, the rune stones, the plans and the boss heart's icon (needs Python with Pillow and numpy) |
 | `npm run raidart` | Cut the Dusk Moth's, Bark Ram's, Balm Toad's, Briar Mother's and Slag Golem's strips from `art-src/raid/`, and draw the raid's marks into the UI kit: the weak and resisted marks, the gate arrows, the boss's skull and the element pips (needs Python with Pillow) |
 | `npm run towertop` | Rebuild the tower's top floor and what stands on it from `art-src/tower-top/` (needs Python with Pillow) |
+| `npm run workshop` | Rebuild the tower's workshop and its furniture from `art-src/workshop/` (needs Python with Pillow) |
 | `npm run upgradeart` | Rebuild the tower upgrades' sprites and the smith's order book from `art-src/upgrades/` (needs Python with Pillow) |
 | `npm run appicon` | Remake the Windows app's icon and the Android launcher icons and splash from the title logo (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |

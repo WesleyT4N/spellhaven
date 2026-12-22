@@ -3,10 +3,11 @@
 // (`floor` on a Prop and an Exit in area.ts) are not in the tower at all until that floor stands (here.ts), and an
 // upgrade cannot be ordered before its floor does (`floor` in data/upgrades.ts).
 import { TOWER_TOP } from './towerTop';
+import { WORKBENCH, WORKSHOP } from './workshop';
 import type { World } from '../world';
 
-/** The tower's floors, from the ground up. Home and top are areas of their own; the workshop has no room yet. */
-export const HOME_FLOOR = 'tower', WORKSHOP = 'tower-workshop';
+/** The tower's floors, from the ground up. Each is an area of its own. */
+export const HOME_FLOOR = 'tower';
 export const FLOORS: readonly string[] = [HOME_FLOOR, WORKSHOP, TOWER_TOP];
 
 /** A game whose tower never was a ruin (a save from before, a plain World) has its top floor once these upgrades are built. */
@@ -20,6 +21,10 @@ export function floorsUp(world: World): number {
 
 /** Whether a floor of the tower stands, by its id. Anything that is no floor always does. */
 export const floorOpen = (world: World, floor: string): boolean => FLOORS.indexOf(floor) < floorsUp(world);
+
+/** Where the alchemy bench stands: in the home until there is a workshop for it. */
+export const benchAt = (world: World): { area: string; prop: string } =>
+  floorOpen(world, WORKSHOP) ? { area: WORKSHOP, prop: WORKBENCH } : { area: HOME_FLOOR, prop: 'bench' };
 
 /**
  * What a floor half raised has done to the tower from outside, in pixels up. While the workshop's walls rise, the

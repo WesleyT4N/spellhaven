@@ -2,7 +2,8 @@
 // at home, each costs gold and materials, is ordered from Isolde the smith and is built overnight, and each changes
 // how the tower looks. Placeholders: which upgrades there are, every name, number and cost.
 
-import { HOME_FLOOR, WORKSHOP } from '../areas/floors';
+import { HOME_FLOOR } from '../areas/floors';
+import { WORKSHOP } from '../areas/workshop';
 import { TOWER_TOP } from '../areas/towerTop';
 
 export interface UpgradeRow {

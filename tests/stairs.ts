@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { TOWER_TOP } from '../src/game/areas/towerTop';
+import { WORKSHOP } from '../src/game/areas/workshop';
 import { CROSS_STEPS, onStairs, type OnStairs } from '../src/game/crossing';
 import { eventsOf } from '../src/game/events';
 import { UPGRADES } from '../src/game/data/upgrades';
@@ -21,7 +22,10 @@ function stepOn(script: string, y: number): World {
   return w;
 }
 
-for (const [script, walk, to, up] of [['area tower; tp 1.5 3.8', -1, TOWER_TOP, true], [`area ${TOWER_TOP}; tp 2.1 3.7`, 1, 'tower', false]] as const) {
+for (const [script, walk, to, up] of [
+  ['area tower; tp 1.5 3.8', -1, WORKSHOP, true], [`area ${WORKSHOP}; tp 6.95 3.7`, 1, 'tower', false],
+  [`area ${WORKSHOP}; tp 1.5 3.8`, -1, TOWER_TOP, true], [`area ${TOWER_TOP}; tp 2.1 3.7`, 1, WORKSHOP, false],
+] as const) {
   const w = stepOn(script, walk), from = { ...w.mage };
   const path: OnStairs[] = [must(onStairs(w), 'the stairs')];
   let feet = 0;
