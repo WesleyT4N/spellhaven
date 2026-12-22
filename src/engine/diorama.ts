@@ -56,8 +56,8 @@ export interface DioramaLook {
   /** Depth of field: how far from the focus stays sharp, and over how much more it goes fully soft (map pixels of depth). */
   dofRange: number; dofFall: number;
   vignette: number;
-  /** How much of the sun the drifting clouds take, the haze's colour and strength, the sky as water shows it, how hard it rains (0 to 1), and the grade (cool shadows, warm lights, contrast). */
-  cloud: number; mist: [number, number, number, number]; sky: [number, number, number]; rain: number; grade: [number, number, number];
+  /** How much of the sun the drifting clouds take, the haze's colour and strength, the sky as water shows it, how hard it rains (0 to 1), how hard the wind blows (0 on an ordinary day, 1 a storm from the west, -1 one from the east), and the grade (cool shadows, warm lights, contrast). */
+  cloud: number; mist: [number, number, number, number]; sky: [number, number, number]; rain: number; wind: number; grade: [number, number, number];
   /** Off the map there is nothing (a room), not more ground. */
   void: boolean;
 }
@@ -142,7 +142,7 @@ const shared = () => ({
   uAtlas0: tex(), uAtlas1: tex(), uGround: tex(), uOver: tex(), uShadow: tex(), uWater: tex(),
   // the clouds, the haze, the wet, and the light as the grass and the reflections take it
   uNoise: tex(), uBanks: tex(), uRelief: tex(), uMirror: tex(), uTufts: tex(), uTuftSize: { value: new Vector2(TUFT_W * TUFT_KINDS, TUFT_H) },
-  uMist: vec4(), uView: vec4(), uCloud: num(), uWet: num(), uSkyC: vec3(), uPlainLight: vec3(), uSkyLight: vec3(), uSunLight: vec3(), uFall: vec2(),
+  uMist: vec4(), uView: vec4(), uCloud: num(), uWet: num(), uWind: num(), uSkyC: vec3(), uPlainLight: vec3(), uSkyLight: vec3(), uSunLight: vec3(), uFall: vec2(),
   uLampC: { value: Array.from({ length: LAMPS }, () => new Vector3()) }, uFeet: { value: Array.from({ length: FEET }, () => new Vector3()) },
 });
 /** The uniforms of the materials with some of their own, as the frame sets them. */
@@ -155,7 +155,7 @@ const own = () => ({
   ink: { uTex: tex(), uScene: tex(), uInkDepth: tex(), uInkId: tex(), uNearFar: vec2(), uPx: vec2() },
   final: {
     uTex: tex(), uScene: tex(), uBlur: tex(), uBloom: tex(), uDepth: tex(), uInkDepth: tex(), uInkId: tex(), uInkLines: tex(),
-    uNearFar: vec2(), uPx: vec2(), uInk: { value: new Vector3(0.17, 0.14, 0.24) }, uFocus: vec3(), uBloomK: num(), uTime: num(), uShaft: vec4(), uVignette: num(), uRain: num(), uGrade: vec3(),
+    uNearFar: vec2(), uPx: vec2(), uInk: { value: new Vector3(0.17, 0.14, 0.24) }, uFocus: vec3(), uBloomK: num(), uTime: num(), uShaft: vec4(), uVignette: num(), uRain: num(), uWind: num(), uGrade: vec3(),
   },
 });
 const PREMULT = { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor };
@@ -297,7 +297,7 @@ export class Diorama {
     this.panels = new Batch(FLOATS, WORLD, 1 << 17, [m.card, m.id, m.mirror]);
     this.shadows = new Batch(FLOATS, WORLD, 1 << 12, [m.shadow]);
     this.casters = new Batch(FLOATS, WORLD, 1 << 16, [m.cast, m.lampCast]);
-    this.groundB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.ground, m.idGround]);
+    this.groundB = new Batch(FLOATS, WORLD, 24 * FLOATS, [m.ground, m.idGround]);
     this.frontB = new Batch(FLOATS, WORLD, 6 * FLOATS, [m.front]);
     this.glows = new Batch(9, [['position', 3, 0], ['aCorner', 3, 3], ['aCol', 3, 6]], 1 << 12, [m.glow, m.glowMirror]);
     this.stillCards = new Batch(FLOATS, WORLD, 1 << 14, [m.card, m.mirror], true);
@@ -336,6 +336,8 @@ export class Diorama {
 
   // what is made of an area's ground when it comes on: its relief and its grass
   private groundPic: HTMLCanvasElement | null = null;
+  /** A part of the map with no ground (a stairwell), in map pixels: what stands there may reach below it. */
+  hole: { x0: number; y0: number; x1: number; y1: number } | null = null;
   private relief: WebGLRenderTarget | null = null; private banks: WebGLRenderTarget | null = null; private reliefFor = -1; private grounds = 0; private grown = false;
   private planted: Planted | null = null; private lawn: Mesh | null = null;
   private wetGrid: { w: number; h: number; data: Uint8Array } | null = null;
@@ -722,7 +724,7 @@ export class Diorama {
     // the hour and the weather
     const rain = look.void ? 0 : look.rain;
     this.rains(rain > 0);
-    u.uMist.value = look.mist; u.uCloud.value = look.cloud; u.uWet.value = rain; u.uSkyC.value.fromArray(look.sky);
+    u.uMist.value = look.mist; u.uCloud.value = look.cloud; u.uWet.value = rain; u.uWind.value = look.wind; u.uSkyC.value.fromArray(look.sky);
     const uv = u.uView.value; uv[0] = cam.x; uv[1] = cam.y; uv[2] = cam.viewW; uv[3] = cam.viewH;
     const sc = this.sky.color, su = this.sun.color;
     u.uSkyLight.value.set(sc.r, sc.g, sc.b); u.uSunLight.value.set(su.r, su.g, su.b);
@@ -735,7 +737,10 @@ export class Diorama {
     this.aimSun(look.lean, look.reach);
     const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2, ground = this.groundB;
     ground.length = 0;
-    this.q(ground, gx0, gy0, 0, gx1, gy0, 0, gx0, gy1, 0, gx1, gy1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const lay = (ax: number, ay: number, bx: number, by: number): void => this.q(ground, ax, ay, 0, bx, ay, 0, ax, by, 0, bx, by, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const hole = this.hole;
+    if (!hole) lay(gx0, gy0, gx1, gy1);
+    else { lay(gx0, gy0, gx1, hole.y0); lay(gx0, hole.y0, hole.x0, hole.y1); lay(hole.x1, hole.y0, gx1, hole.y1); lay(gx0, hole.y1, gx1, gy1); }
     ground.sync();
     const [s0, s1] = T.shadow;
     r.setRenderTarget(s0); r.setClearColor(0x000000, 0); r.clear(true, false, false);
@@ -812,7 +817,7 @@ export class Diorama {
     const depth = -this.v.set(focus.x, 0, focus.y / SIN).applyMatrix4(this.camera.matrixWorldInverse).z;
     f.uFocus.value.set(depth, look.dofRange, look.dofFall);
     f.uBloomK.value = look.bloom; f.uTime.value = time; f.uShaft.value = look.shaft; f.uVignette.value = look.vignette;
-    f.uRain.value = rain; f.uGrade.value.fromArray(look.grade);
+    f.uRain.value = rain; f.uWind.value = look.wind; f.uGrade.value.fromArray(look.grade);
     this.pass(null, 'final', T.scene.texture);
   }
 }

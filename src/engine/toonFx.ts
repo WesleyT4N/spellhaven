@@ -358,6 +358,13 @@ export class ToonFx {
     put(c[0], i, x, y, h); put(c[1], i, radius, time, 0, 0); put(c[2], i, r, g, b, a); put(c[3], i, glow);
   }
 
+  /** One straight streak from a to b in one solid colour, `wa` and `wb` pixels wide at its ends: a piece of a lightning bolt. In ink, then in colour. */
+  streak(ax: number, ay: number, ah: number, bx: number, by: number, bh: number, wa: number, wb: number, r: number, g: number, b: number, glow: number): void {
+    const it = this.trails, c = it.cols, i = it.next();
+    if (i < 0) return;
+    put(c[0], i, ax, ay, ah); put(c[1], i, bx, by, bh); put(c[2], i, wa, wb); put(c[3], i, r, g, b, 1); put(c[4], i, r, g, b, 1); put(c[5], i, glow);
+  }
+
   /**
    * A trail through the first `n` points of `at` (x, y, h each, its tail first), `width` pixels wide at its head and in
    * the colour there. It is drawn as a segment between each two points, thin, dim and faint at the tail: in ink, then in colour.

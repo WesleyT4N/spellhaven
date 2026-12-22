@@ -16,7 +16,7 @@ import { areaOf } from './areas';
 import { ARRANGE_USE, ROOM } from './areas/tower';
 import type { GameEvent, RefuseReason } from './events';
 import type { Intent } from './intent';
-import { areaIn, FURNISHED, withSpot } from './here';
+import { areaIn, FURNISHED, roomAsBuilt, withSpot } from './here';
 import { reachTarget } from './reach';
 import type { World } from './world';
 import { must } from '../must';
@@ -126,7 +126,7 @@ function wayOpen(area: Area, from: { x: number; y: number }, feet: Feet): boolea
     for (let y = Math.max(0, Math.ceil(y0)); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, Math.ceil(x0)); x <= Math.min(W - 1, x1); x++) if (free[y * W + x] === 2 && ok(x, y)) return true;
     return false;
   };
-  if (area.exits.length && !area.exits.some(e => some(e.x0, e.y0, e.x1, e.y1))) return false;
+  if (!area.exits.every(e => some(e.x0, e.y0, e.x1, e.y1))) return false;
   return area.props.filter(p => p.use === 'bed' || p.use === BENCH_USE).every(p => {
     const s = groundOf(p), x0 = p.x - s.halfW, x1 = p.x + s.halfW, y0 = p.y - s.up, y1 = p.y + s.down;
     return some(x0 - NEAR, y0 - NEAR, x1 + NEAR, y1 + NEAR, (x, y) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)) <= NEAR);
@@ -172,6 +172,16 @@ export function roomFault(world: World): string | null {
   if (here && !canStand(area, m.x, m.y, m.feet)) return 'the mage is inside something';
   const from = here ? m : area.start;
   return !canStand(area, from.x, from.y, m.feet) || wayOpen(area, from, m.feet) ? null : 'something is shut off';
+}
+
+/** The room may have changed under the furniture he moved, as when the stairs up come: what stands where they do goes back where the room first had it, or, if something is still wrong, every piece does. */
+export function clearStairs(world: World): void {
+  if (!roomFault(world)) return;
+  letGo(world);
+  const area = areaIn(world, FURNISHED), fixed = area.props.filter(q => q.floor !== undefined);
+  const under = area.props.filter(p => p.movable && fixed.some(q => q.solid && overlap(p, groundOf(p), q, q.solid))).map(p => p.id);
+  world.tower.layout = Object.fromEntries(Object.entries(world.tower.layout).filter(([id]) => !under.includes(id)));
+  if (roomFault(world)) world.tower.layout = {};
 }
 
 const refusal = (events: GameEvent[], act: 'move' | 'tidy', reason: RefuseReason): false => { events.push({ type: 'act-refused', act, reason }); return false; };
@@ -238,9 +248,10 @@ export const carryIntent = (world: World, intent: Intent): Intent =>
  * The floating spell, once a step (from stepTower), reading the intent as the player asked it. With nothing in the
  * air: interact on a piece that does nothing else lifts it, and the aim-lock key lifts any piece in reach (the bed
  * and the bench answer interact themselves). With a piece in the air: interact sets it down, cast or aim lock turns
- * it, and dodge sends it back where it stood.
+ * it, and dodge sends it back where it stood. On the morning an upgrade is built, the stairs that may come with it get their room first.
  */
 export function stepFurniture(world: World, asked: Intent, events: GameEvent[]): void {
+  if (events.some(e => e.type === 'upgrade-built')) clearStairs(world);
   const held = world.tower.held;
   if (held) {
     if (world.mage.area !== FURNISHED || world.mage.hp <= 0) { letGo(world); return; }
@@ -277,7 +288,7 @@ export function tidyFurniture(world: World, events: GameEvent[]): boolean {
   if (world.mage.area !== FURNISHED) return refusal(events, 'tidy', 'far');
   const m = world.mage;
   // he may be standing where a piece belongs: then nothing is put back
-  if (!canStand(areaOf(FURNISHED), m.x, m.y, m.feet)) return refusal(events, 'tidy', 'spot');
+  if (!canStand(roomAsBuilt(world), m.x, m.y, m.feet)) return refusal(events, 'tidy', 'spot');
   world.tower.held = null;
   world.tower.layout = {};
   events.push({ type: 'furniture-tidied' });

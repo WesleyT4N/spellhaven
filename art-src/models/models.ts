@@ -14,6 +14,8 @@
 // A point is [X, Y, H]: X pixels right of the prop's foot point, Y pixels BACK from it (away from the viewer) and
 // H pixels up. Texture places are in the sprite's own pixels. All the depths are Claude's, measured by eye.
 import type { Model, UV, V } from '../../src/engine/modelFile';
+import { FLIGHT } from '../../src/game/areas/tower';
+import { HATCH, STAIRWELL } from '../../src/game/areas/towerTop';
 import { must } from '../../src/must';
 
 /** A corner as the sprite draws it: its pixel (sx, sy), and how far back it stands. */
@@ -401,6 +403,21 @@ function barrel(): Model {
   return k.m;
 }
 
+/** The stormglass: its drum and plate as drawn, two brass hoops crossing over where the glass goes (the stage draws the glass itself), and the finial where they meet. */
+function stormglass(): Model {
+  const k = new Kit(32, 94), RX = 26, RY = 20, TALL = 22, R = 21.5, n = 14, half = 1.7, brass = T(27, 69, 8, 2);
+  k.drum(RX, RY, RY, 0, TALL, 14).quad([-RX, 2 * RY, TALL], [RX, 2 * RY, TALL], [-RX, 0, TALL], [RX, 0, TALL], T(6, 32, 52, 40));
+  for (let i = 0; i < n; i++) {
+    const at = (j: number): [number, number] => { const a = Math.PI * j / n; return [-R * Math.cos(a), TALL + R * Math.sin(a)]; };
+    const [u0, h0] = at(i), [u1, h1] = at(i + 1), side = 1.05 - 0.4 * i / n;
+    k.quad([u0, RY + half, h0], [u1, RY + half, h1], [u0, RY - half, h0], [u1, RY - half, h1], brass, side);
+    // the other hoop runs from the back of the plate over to its front
+    k.quad([-half, RY - u0, h0], [half, RY - u0, h0], [-half, RY - u1, h1], [half, RY - u1, h1], brass, 1.05);
+  }
+  k.wall(28, 24, 35, 30, RY);
+  return k.m;
+}
+
 function hay(): Model {
   const k = new Kit(17, 31), R = 16.5, n = 9, straw = T(11, 5, 12, 4);
   // a round bale lying end on: its face as drawn, and its body running back behind it
@@ -482,10 +499,92 @@ function pineStump(): Model { const k = new Kit(8, 10); k.drum(6, 2, 0, 0, 7, 6)
 function bush(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 8, 4, 0.6); return k.m; }
 function rock(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 6, 4); return k.m; }
 
-/** The tower's room: its plank floor lying flat and its back wall standing up behind it, 64 pixels high, as the picture draws them, and a wall down each side. The foot line is the top of the picture. */
-function room(): Model {
+/** The pieces of the picture of the stairs up that the steps of both stairs wear: a tread, dark at the back and light along its worn front edge, and the riser under it. */
+const STEP = { path: 'props/tower-stairs.png', tread: T(8, 48, 20, 3), riser: T(9, 51.1, 16, 0.8) } as const;
+/**
+ * A flight of `n` steps climbing away from the viewer, from x0 to x1: the first riser stands at depth `y` on height
+ * `h`, and each step is `run` deep and `rise` high. `lit` is how bright each one is, and `out` how far each reaches
+ * past x1, for the wide steps at a stair's foot.
+ */
+function flight(k: Kit, x0: number, x1: number, y: number, h: number, n: number, run: number, rise: number, lit: (i: number) => number = () => 1, out: (i: number) => number = () => 0): void {
+  for (let i = 0; i < n; i++) {
+    const front = y + i * run, top = h + (i + 1) * rise, end = x1 + out(i);
+    k.quad([x0, front, top], [end, front, top], [x0, front, top - rise], [end, front, top - rise], STEP.riser, 0.9 * lit(i));
+    k.quad([x0, front + run, top], [end, front + run, top], [x0, front, top], [end, front, top], STEP.tread, lit(i));
+  }
+}
+/** A square post `w` across standing with its near face at depth `y`, from height h0 to h1: its front, its two sides and its top. */
+function post(k: Kit, x: number, y: number, w: number, h0: number, h1: number, t: Tex): void {
+  const l = x - w / 2, r = x + w / 2;
+  k.quad([l, y, h1], [r, y, h1], [l, y, h0], [r, y, h0], t).side(-1, l, y, y + w, h0, h1, t, 0.7).side(1, r, y, y + w, h0, h1, t, 0.78);
+  k.quad([l, y + w, h1], [r, y + w, h1], [l, y, h1], [r, y, h1], t);
+}
+/** A square rail `w` across running back from depth y0 at height h0 to y1 at h1 (its top), with its near end closed. */
+function railBack(k: Kit, x: number, w: number, y0: number, h0: number, y1: number, h1: number, light: Tex, dark: Tex): void {
+  const l = x - w / 2, r = x + w / 2;
+  k.quad([l, y1, h1], [r, y1, h1], [l, y0, h0], [r, y0, h0], light).quad([l, y0, h0], [r, y0, h0], [l, y0, h0 - w], [r, y0, h0 - w], dark);
+  k.quad([r, y0, h0], [r, y1, h1], [r, y0, h0 - w], [r, y1, h1 - w], dark, 0.8).quad([l, y1, h1], [l, y0, h0], [l, y1, h1 - w], [l, y0, h0 - w], dark, 0.7);
+}
+
+/** The stairs up from the tower's room: a flight of steps up to the top of the back wall, closed in with boards underneath, with a handrail on its open side. */
+function stairsUp(): Model {
+  const k = new Kit(17, 69), { steps: n, deep, tall, halfW } = FLIGHT, run = deep / n, rise = tall / n, l = -halfW, r = halfW - 2;
+  const boards = T(10, 4, 14, 8), light = T(5.1, 35, 0.8, 6), dark = T(4.1, 38, 0.8, 5);
+  // the two lowest steps are wider: they reach out past the handrail, each round the one above it
+  const out = (i: number): number => nth([9, 5, 0], Math.min(i, 2));
+  flight(k, l, r, 0, 0, n, run, rise, () => 1, out);
+  // the boards under each step, down to the floor, and what shows of a wide step beside the stairs behind it
+  for (let i = 0; i < n; i++) {
+    const back = out(i) ? (i + 4) * run : deep, end = r + out(i);
+    k.side(-1, l, i * run, deep, i * rise, (i + 1) * rise, boards, 0.8, true).side(1, end, i * run, back, i * rise, (i + 1) * rise, boards, 0.8, true);
+    if (out(i)) k.tiled([r, back, (i + 1) * rise], [end, back, (i + 1) * rise], [r, (i + 1) * run, (i + 1) * rise], [end, (i + 1) * run, (i + 1) * rise], T(10, 49.1, 14, 0.8));
+  }
+  // the handrail: a thick post on the second step with a cap on it, thinner ones up the flight, and the rail over them, as steep as the steps
+  const x = halfW - 2, H = 15, slope = rise / run, foot = 2 * run - 1, base = 2 * rise, on = (y: number): number => base + H + (y - foot) * slope;
+  for (let i = 4; i < n; i += 2) post(k, x, (i + 0.3) * run, 1.8, 0, on((i + 0.3) * run) - 2, dark);
+  railBack(k, x, 2.8, foot + 1, on(foot + 1), deep, on(deep), light, dark);
+  post(k, x, foot - 1.5, 4, rise, base + H + 1, dark);
+  post(k, x, foot - 2.5, 6, base + H + 1, base + H + 4, light);
+  return k.m;
+}
+
+/** The way down from the top floor: a hole in the floor (`STAIRWELL`, which the room's floor leaves open) with the stairs coming up it to its far edge, and a brass railing round the other three sides. */
+function stairwell(): Model {
+  const k = new Kit(23, 43), { halfW: w, deep, steps: n, rise } = STAIRWELL, run = deep / n, H = 12;
+  const boards = T(10, 4, 14, 8), wood = T(14, 40, 12, 3), light = T(10, 3.1, 20, 0.8), dark = T(27.1, 6, 0.8, 1.9), knob = { path: 'props/stair-hatch.png', x: 15, y: 3.5, r: 0.45 };
+  // the steps, darker the further down they are, and the boards the hole is lined with
+  flight(k, -w, w, 0, -n * rise, n, run, rise, i => nth([0.06, 0.06, 0.08, 0.13, 0.24, 0.44, 0.7, 0.96], i));
+  for (let j = 0; j < 3; j++) { // seen from inside the hole: the left wall faces right, and the other way about
+    const h1 = -j * 12, h0 = h1 - 12, shade = 0.5 - 0.2 * j;
+    k.side(1, -w, 0, deep, h0, h1, boards, shade, true).side(-1, w, 0, deep, h0, h1, boards, shade, true);
+  }
+  for (const f of k.m.faces) f.tex = STEP.path;
+  // a board along each edge of the hole
+  const e = 3, up = 0.8;
+  k.quad([-w - e, deep + e, up], [-w, deep + e, up], [-w - e, -e, up], [-w, -e, up], wood, 0.85).quad([w, deep + e, up], [w + e, deep + e, up], [w, -e, up], [w + e, -e, up], wood, 0.85);
+  k.quad([-w, 0, up], [w, 0, up], [-w, -e, up], [w, -e, up], wood).quad([-w, deep + e, up], [w, deep + e, up], [-w, deep, up], [w, deep, up], wood);
+  for (const f of k.m.faces) f.flat = true; // what is under the floor, or lies on it, throws no shadow on it
+  // the railing: a post with a brass ball at each corner, thin ones between them, and a rail along the top. The near side has the rail alone, so the steps going down show under it
+  const x = w + 1.5, near = -1.5;
+  for (const side of [-1, 1]) {
+    for (let i = 1; i < 4; i++) post(k, side * x, near + (deep - 1) * i / 4, 2, up, H - 1, dark);
+    railBack(k, side * x, 2.2, near, H, deep - 1, H, light, dark);
+  }
+  k.quad([-x, near + 2.2, H], [x, near + 2.2, H], [-x, near, H], [x, near, H], light).quad([-x, near, H], [x, near, H], [-x, near, H - 2.2], [x, near, H - 2.2], T(27.1, 6, 0.8, 1.9), 0.85);
+  for (const [px, py] of [[-x, near - 0.6], [x, near - 0.6], [-x, deep - 1], [x, deep - 1]] as const) {
+    post(k, px, py, 3, up, H + 1, dark);
+    k.ball([px, py + 1.5, H + 3.4], 3, knob, 1, {}, 8);
+  }
+  for (const f of k.m.faces) if (f.tex === knob.path) delete f.tex; // the balls wear this model's own picture
+  return k.m;
+}
+
+/** The tower's room: its plank floor lying flat and its back wall standing up behind it, 64 pixels high, as the picture draws them, and a wall down each side. The foot line is the top of the picture. With a `hole` (map pixels), the floor is laid round it. */
+function room(hole?: { x0: number; y0: number; x1: number; y1: number }): Model {
   const k = new Kit(144, 0);
-  k.face([0, 64, -64], [288, 64, -64], [0, 288, -288], [288, 288, -288]);
+  const floor = (x0: number, y0: number, x1: number, y1: number): Kit => k.face([x0, y0, -y0], [x1, y0, -y0], [x0, y1, -y1], [x1, y1, -y1]);
+  if (!hole) floor(0, 64, 288, 288);
+  else { floor(0, 64, 288, hole.y0); floor(0, hole.y0, hole.x0, hole.y1); floor(hole.x1, hole.y0, 288, hole.y1); floor(0, hole.y1, 288, 288); }
   k.wall(0, 0, 288, 64, -64);
   // the side walls stand too, wearing the back wall's stone: seen from inside, they close the room in
   const stone = T(36, 4, 56, 56), cap = T(40, 6, 24, 10), W = 112, T0 = 14;
@@ -521,6 +620,7 @@ export const SOURCES: Readonly<Record<string, Model[]>> = {
   'props/hearth-cold.png': [hearth()],
   'props/board.png': [board()],
   'props/barrel.png': [barrel()],
+  'props/stormglass.png': [stormglass()],
   'props/hay.png': [hay()],
   'props/fence.png': [fence()],
   'props/tree.png': [oak(0), oak(1), oak(2), oak(3), oak(4)],
@@ -530,6 +630,9 @@ export const SOURCES: Readonly<Record<string, Model[]>> = {
   'props/bush.png': [bush()],
   'props/rock.png': [rock()],
   'props/tower-room.png': [room()],
+  'props/tower-top-room.png': [room({ x0: HATCH.x - STAIRWELL.halfW, y0: HATCH.y - STAIRWELL.deep, x1: HATCH.x + STAIRWELL.halfW, y1: HATCH.y })],
+  'props/tower-stairs.png': [stairsUp()],
+  'props/stair-hatch.png': [stairwell()],
 };
 
 /** How high up its trunk a tree's model hinges when it is felled, by its sprite: the height of the stump it leaves. */

@@ -5,6 +5,7 @@ import { readdirSync } from 'node:fs';
 import { openGame } from '../scripts/drive';
 import { describe } from '../src/dev/ascii';
 import { play } from '../src/dev/script';
+import { UPGRADES } from '../src/game/data/upgrades';
 import { WALK_SPEED } from '../src/game/mage';
 import { line, withTown } from '../src/game/script';
 import { newWorld, type World } from '../src/game/world';
@@ -206,6 +207,22 @@ try {
     assert.equal(await game.hook(r => r.overlays()), 0, 'the bag key closes the bag screen');
     await game.run('bag; ui cancel');
     assert.equal(await game.hook(r => r.overlays()), 0);
+
+    // on his way up the tower's stairs the picture holds still: nothing kicks or shudders it, though the world stands still
+    await game.run(`${UPGRADES.map(u => `upgrade ${u.id}; wait 2`).join('; ')}; area tower; clock 10:00; tp 1.7 3.45`);
+    const climb = await game.hook(r => {
+      let steps = 0;
+      const kicks: string[] = [];
+      for (let i = 0; i < 150 && r.world.mage.area === 'tower'; i++) {
+        r.step(1, { y: -1 });
+        if (r.world.crossing > 0) steps++;
+        const k = r.kick();
+        if (k.x || k.y) kicks.push(`${i}: ${k.x},${k.y}`);
+      }
+      return { area: r.world.mage.area, steps, kicks };
+    });
+    assert.ok(climb.area === 'tower-top' && climb.steps > 60, `he climbed to the top floor (${climb.area}, ${climb.steps} steps)`);
+    assert.deepEqual(climb.kicks, [], 'the picture holds still on the stairs');
   });
 
   await part('keys', async () => {

@@ -18,10 +18,8 @@ import { must } from '../must';
 import { Patches, Print } from './hdSheets';
 
 /** The stage. Without WebGL2 there is none, and the world cannot be shown (main.ts says so). */
-interface Hd { stage: Diorama | null; canvas: HTMLCanvasElement | null; layer: Ctx | null; drew: boolean;
-  /** How hard it rains, 0 to 1. Looks only, and set by the dev tools alone: the rules make no weather. */
-  rain: number }
-export const hd: Hd = { stage: null, canvas: null, layer: null, drew: false, rain: 0 };
+interface Hd { stage: Diorama | null; canvas: HTMLCanvasElement | null; layer: Ctx | null; drew: boolean }
+export const hd: Hd = { stage: null, canvas: null, layer: null, drew: false };
 
 /** Set up the stage on its own canvas, under the game's. `layer` is the context the scenes draw to: only it is ever shown in HD. */
 export function installHd(canvas: HTMLCanvasElement, layer: Ctx): void {
@@ -101,6 +99,8 @@ export function nightOf(minutes: number): number {
   return Math.max(0, Math.min(1, (1 - (r * 0.3 + g * 0.59 + b * 0.11) / 255) / 0.6));
 }
 
+/** The air of a clear day. */
+const STILL_AIR = { rain: 0, fog: 0, wind: 0, flash: 0 } as const;
 /** One frame of a world on the stage. The play scene owns one and calls it in the order it used to paint. */
 export class HdView {
   private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedSent = false;
@@ -149,6 +149,8 @@ export class HdView {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) wet[y * w + x] = cornerAt(area, x, y) === 'water' ? 255 : 0;
       st.grid('water', w, h, wet);
       this.backdrop = indoors ? [] : makeBackdrop(area);
+      const well = area.props.find(p => p.opening), open = well?.opening;
+      st.hole = well && open ? { x0: well.x - open.halfW, y0: well.y - open.up, x1: well.x + open.halfW, y1: well.y } : null;
     }
     // the part of the map the screen can see: worked out once for each shape of screen, then it moves with the camera
     const key = `${view.w} ${zoom}`;
@@ -214,6 +216,9 @@ export class HdView {
     });
     this.stillModels = this.models;
   }
+
+  /** What the weather does to the light of the open air this frame: rain and fog in it, 0 to 1, a storm's wind, and the light of a bolt just landed (weatherFx.ts). Set by the scene; none in a room. */
+  air: Readonly<{ rain: number; fog: number; wind: number; flash: number }> = STILL_AIR;
 
   /** The rectangle of the map the sheets cover. */
   get covered(): { x: number; y: number; w: number; h: number } { return this.rect; }
@@ -461,28 +466,31 @@ export class HdView {
   /** How much bigger than the flat game this frame is drawn (more than 1 inside a room). */
   get scale(): number { return this.zoom; }
 
-  /** The look of the open air at an hour: a warm low sun over cool shade, haze, drifting clouds, and the grey of the rain. */
+  /** The look of the open air at an hour: a warm low sun over cool shade, haze, drifting clouds, and what the weather makes of it: the grey of the rain, the flat pale light of fog, and the flash of a bolt. */
   private outdoors(minutes: number, night: number): DioramaLook {
-    const sky = skyColour(minutes), day = 1 - night, dusk = Math.max(0, 1 - Math.abs(night - 0.35) / 0.35), rain = hd.rain;
+    const sky = skyColour(minutes), day = 1 - night, dusk = Math.max(0, 1 - Math.abs(night - 0.35) / 0.35), { rain, fog, wind, flash } = this.air;
     // morning is the hour or two after dawn: mist lies on the ground then, and again after dark
     const morning = Math.max(0, 1 - Math.max(0, minutes - 6 * 60) / 150);
-    const a = rgb(sky, 1.03), k = 0.99 - night * 0.24 - rain * 0.14;
+    const a = rgb(sky, 1.03), k = (0.99 - night * 0.24 - rain * 0.14) * (1 - fog * 0.1 + flash * 0.45);
     const s: [number, number, number] = [a[0] * k * 1.05 * (1 - rain * 0.2), a[1] * k * (1 + night * 0.12) * (1 - rain * 0.12), a[2] * k * 0.92 * (1 + rain * 0.02)];
+    // fog takes the warmth out of the light
+    const mean = (s[0] + s[1] + s[2]) / 3;
+    s[0] += (mean * 0.92 - s[0]) * fog * 0.6; s[1] += (mean * 0.98 - s[1]) * fog * 0.6; s[2] += (mean * 1.1 - s[2]) * fog * 0.6;
     return {
       ambient: s,
       fog: [sky[0] / 255 * 0.66, sky[1] / 255 * 0.8, sky[2] / 255 * 0.84],
-      shadowTint: [0.42 + night * 0.12, 0.5 + night * 0.05, 0.82], shadowAlpha: Math.min(1, this.shadowK * 1.12) * (1 - rain * 0.6),
+      shadowTint: [0.42 + night * 0.12, 0.5 + night * 0.05, 0.82], shadowAlpha: Math.min(1, this.shadowK * 1.12) * (1 - rain * 0.6) * (1 - fog * 0.6),
       lean: this.lean, reach: this.reach,
-      shaft: night > 0.6 ? [0.45, 0.55, 1, 0.05 * (1 - rain)] : [1, 0.86 - dusk * 0.2, 0.6 - dusk * 0.25, (0.1 * day + 0.08 * dusk) * (1 - rain)],
+      shaft: night > 0.6 ? [0.45, 0.55, 1, 0.05 * (1 - rain) * (1 - fog)] : [1, 0.86 - dusk * 0.2, 0.6 - dusk * 0.25, (0.1 * day + 0.08 * dusk) * (1 - rain) * (1 - fog)],
       // softer after dark: the lamps' pools are the brightest things then, and a strong bloom washes them out to white
       bloom: 0.55 - night * 0.25,
-      dofRange: 120, dofFall: 300,
+      dofRange: 120 - 50 * fog, dofFall: 300 - 140 * fog,
       vignette: 0.28 + night * 0.12,
       void: false,
-      cloud: day * (0.32 - rain * 0.16),
-      mist: [s[0] * 0.78 + 0.05 + dusk * 0.1, s[1] * 0.84 + 0.05, s[2] * 0.92 + 0.08, 0.12 + morning * 0.3 + dusk * 0.12 + night * 0.16 + rain * 0.22],
+      cloud: day * (0.32 - rain * 0.16) * (1 - fog),
+      mist: [s[0] * 0.78 + 0.05 + dusk * 0.1, s[1] * 0.84 + 0.05, s[2] * 0.92 + 0.08, 0.12 + morning * 0.3 + dusk * 0.12 + night * 0.16 + rain * 0.22 + fog * 0.5],
       sky: [s[0] * 0.5 + dusk * 0.42, s[1] * 0.78 + dusk * 0.08, s[2] * 1.06 + 0.03],
-      rain, grade: [0.1, 0.06, 0.18],
+      rain, wind, grade: [0.1, 0.06, 0.18],
     };
   }
 
@@ -493,7 +501,8 @@ export class HdView {
     const mx = cam.x + view.w / this.zoom / 2, my = cam.y + H / this.zoom / 2;
     // motes of dust by day, fireflies by night: each keeps its own place in the world and drifts round it
     const BW = 760, BH = 560;
-    for (let i = 0; i < 46; i++) {
+    const air = this.indoors ? STILL_AIR : this.air, grey = Math.max(air.rain, air.fog * 0.8);
+    for (let i = 0; i < 46 * (1 - Math.min(1, grey * 2)); i++) {
       const a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin(i * 78.233) * 12543.123, hx = a - Math.floor(a), hy = b - Math.floor(b);
       const wx = hx * BW + Math.sin(t * 0.21 + i) * 26 + t * 3, wy = hy * BH + Math.cos(t * 0.17 + i * 1.7) * 18;
       const x = mx - BW / 2 + ((wx - mx) % BW + BW) % BW, y = my - BH * 0.62 + ((wy - my) % BH + BH) % BH;
@@ -540,7 +549,7 @@ export class HdView {
       ambient: [0.7 - dark * 0.22, 0.64 - dark * 0.24, 0.62 - dark * 0.18], fog: [0.03, 0.02, 0.05],
       shadowTint: [0.5, 0.48, 0.74], shadowAlpha: this.shadowK, lean: this.lean, reach: this.reach,
       shaft: [1, 0.85, 0.6, 0], bloom: 0.6, dofRange: 150, dofFall: 320, vignette: 0.55, void: true,
-      cloud: 0, mist: [0, 0, 0, 0], sky: [0, 0, 0], rain: 0, grade: [0.06, 0.05, 0.1],
+      cloud: 0, mist: [0, 0, 0, 0], sky: [0, 0, 0], rain: 0, wind: 0, grade: [0.06, 0.05, 0.1],
     } : this.outdoors(minutes, night);
     st.end(look, this.rect, t, FRONT_LIFT, this.focus);
     hd.drew = true;

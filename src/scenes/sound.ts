@@ -12,6 +12,7 @@ import musicTable from '../../assets/audio/music.json';
 import { itemRow } from '../game/data/items';
 import { dousable, monsterRow } from '../game/data/monsters';
 import soundTable from '../../assets/audio/sounds.json';
+import { TOWER_TOP } from '../game/areas/towerTop';
 import ambienceTable from '../../assets/audio/ambience.json';
 import voiceTable from '../../assets/audio/voices.json';
 import { terrainAtPx, type Terrain } from '../game/area';
@@ -22,8 +23,11 @@ import { nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
 import { cellMiddle, landIn } from '../game/land';
+import type { SkyId } from '../game/data/skies';
+import { onStairs } from '../game/crossing';
 import { liveSteps } from '../game/hitFeel';
 import type { Reaction } from '../game/states';
+import { skyHere, weatherNow } from '../game/sky';
 import type { World } from '../game/world';
 import { areaHere, stateHere } from '../game/here';
 import type { UiInput } from './controls';
@@ -185,6 +189,12 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'level-up': out.add('level-up'); break;
       case 'skill-learned': case 'shape-learned': out.add('skill-learn'); break;
       case 'brambles-burned': out.add('brambles-burn'); break;
+      // the weather: lightning gathering over its mark and landing; a spell going into the stormglass, the glass
+      // settling on another sky, and earth emptying it
+      case 'bolt-marked': out.add('bolt-gather'); break;
+      case 'bolt-struck': out.add('bolt-strike'); break;
+      case 'glass-charged': out.add('glass-charge'); if (e.sky !== e.was) out.add('glass-turn'); break;
+      case 'glass-emptied': out.add('glass-empty'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');
@@ -222,7 +232,7 @@ const STEP_SOUND: Record<Terrain, SoundName> = {
 export const footstepSound = (world: World): SoundName => STEP_SOUND[terrainAtPx(areaHere(world), world.mage.x, world.mage.y)];
 
 /** The mage puts a foot down on this step. */
-export const footstepAt = (world: World): boolean => world.mage.state === 'walk' && world.mage.t % FOOTSTEP_EVERY === 0;
+export const footstepAt = (world: World): boolean => world.crossing > 0 ? onStairs(world)?.footfall ?? false : world.mage.state === 'walk' && world.mage.t % FOOTSTEP_EVERY === 0;
 
 /**
  * Things that move with no event of their own make their sound off the World, as footsteps do: a shut Shell Crab
@@ -254,7 +264,7 @@ export function ambientSounds(world: World): SoundName[] {
 /** Night in town runs from 8 PM to 6 AM. Placeholder hours until the day loop sets them. */
 const NIGHT_FROM = 20 * 60, NIGHT_UNTIL = 6 * 60;
 /** Areas with a track of their own. Anywhere else plays the town's. */
-const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', ...FEATURE_MUSIC };
+const AREA_MUSIC: Record<string, MusicName> = { forest: 'forest', tower: 'home', [TOWER_TOP]: 'home', ...FEATURE_MUSIC };
 
 /** The track for where and when the mage is. */
 export function musicFor(world: World): MusicName {
@@ -271,8 +281,19 @@ export type AmbienceName = keyof typeof ambienceTable;
 export const AMBIENCE: Record<AmbienceName, AmbienceRow> = ambienceTable;
 /** Areas with a noise of their own: the fire crackling in the tower's room. A noise that comes and goes is chosen in `ambienceFor`. */
 const AREA_AMBIENCE: Record<string, AmbienceName> = { tower: 'hearth' };
-/** The noise of where the mage is, or null where there is none: the area's own, or tall grass burning within earshot. */
-export const ambienceFor = (world: World, fire = grassFire(world)): AmbienceName | null => AREA_AMBIENCE[world.mage.area] ?? (fire > 0 ? 'grass-fire' : null);
+/** The noise each weather makes over open ground. */
+const SKY_AMBIENCE: Record<SkyId, AmbienceName | null> = { clear: null, rain: 'rain', fog: 'fog', storm: 'storm' };
+/**
+ * The noise of where the mage is, or null where there is none. In the tower it is the fire, with the rain on the roof
+ * behind it on a wet day; on its top floor, whatever the weather is doing past the tall windows. Outside, falling rain drowns out everything; else it is tall grass burning within earshot,
+ * then the weather.
+ */
+export function ambienceFor(world: World, fire = grassFire(world)): AmbienceName | null {
+  const here = AREA_AMBIENCE[world.mage.area], sky = weatherNow(world), wet = sky === 'rain' || sky === 'storm';
+  if (here) return here === 'hearth' && wet ? 'hearth-rain' : here;
+  const over = world.mage.area === TOWER_TOP ? sky : skyHere(world);
+  return fire > 0 && over !== 'rain' && over !== 'storm' ? 'grass-fire' : SKY_AMBIENCE[over];
+}
 
 /** The burning cells that make a grass fire as loud as it gets, were he standing in them. */
 const FIRE_FULL = 14;

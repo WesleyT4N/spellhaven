@@ -69,10 +69,16 @@ export interface Prop {
   course?: number;
   /** Makes it a tree a wind spell can cut down where trees can be cut: a row id in data/trees.ts (see timber.ts). */
   tree?: string;
-  /** A tower upgrade's id (data/upgrades.ts): the prop is part of the tower's look and is drawn only once that upgrade is built. Never solid. */
+  /** A tower upgrade's id (data/upgrades.ts): the prop is part of the tower's look and is drawn only once that upgrade is built. A solid one is not on its area at all until then (here.ts). */
   upgrade?: string;
+  /** The floor of the tower these stairs lead to, by area id: until that is open (floors.ts) they are not on their area at all (here.ts). */
+  floor?: string;
+  /** The floor is open under it (a stairwell): this far to each side of its base point and this far up the map from it, the stage draws no ground, and its model shows what is below. */
+  opening?: { halfW: number; up: number };
   /** Makes it a gathering spot: a row id in data/plants.ts. Its sprite then follows the plant (see bag.ts). */
   plant?: string;
+  /** Rain waters or fills it, as a water spell does (weather.ts): Tobin's plots and his trough. */
+  drinks?: true;
   /**
    * It catches fire, and so holds lasting states (states.ts, `landPropElement`): fire sets it Burning, water leaves
    * it Wet or puts it out, earth smothers it, and wind dries it or fans its flames onto the next one. `fed`: the
@@ -83,6 +89,14 @@ export interface Prop {
 }
 
 /** A strip of ground (map pixels, edges included) that moves the mage to a spot in another area. */
+/** The stairs an exit leads up or down: he walks them before the screen closes on him (crossing.ts). */
+export interface Stairs {
+  /** The middle of the first stair he sets foot on. */
+  x: number; y: number;
+  /** How many there are, and from each to the next how far it is across the map (below 0 is north) and how far up (below 0 is down). */
+  steps: number; run: number; rise: number;
+}
+
 export interface Exit {
   id: string;
   x0: number; y0: number; x1: number; y1: number;
@@ -90,6 +104,9 @@ export interface Exit {
   at: { x: number; y: number };
   /** Which way he faces on arriving (unchanged when left out). */
   dir?: Dir;
+  /** The floor of the tower it leads to, by area id: until that is open (floors.ts) it is not on its area at all (here.ts). */
+  floor?: string;
+  stairs?: Stairs;
 }
 
 /** A named spot where something appears. `monster` is a row id in data/monsters.ts; with `returns`, one beaten here is back the next morning. */

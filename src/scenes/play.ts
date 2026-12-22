@@ -14,6 +14,7 @@ import { stateOf } from '../game/states';
 import { eventsOf, type GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
 import { bossActor, DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
+import { onStairs } from '../game/crossing';
 import { liveSteps } from '../game/hitFeel';
 import { skillPoints, unlocked } from '../game/progress';
 import { CARDS, omenCard } from '../game/data/story';
@@ -29,7 +30,7 @@ import { touchActive } from '../engine/input';
 import { drawBody, drawMage, drawStandee } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
-import { drawClock, drawClockText } from './day';
+import { clockBox, drawClock, drawClockText, skyColour } from './day';
 import { BOSS_BAR_H, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
@@ -40,7 +41,7 @@ import { drawHud, drawHudText } from './hud';
 import { drawDevBoxes } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
 import { drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
-import { drawRemarks, remarksFromEvents, say, stepRemarks, type Remark } from './remarks';
+import { drawRemarks, overHead, remarksFromEvents, say, stepRemarks, type Remark } from './remarks';
 import { drawDropsHd } from './dropView';
 import { drawFloatFloor, drawFloatHints, floatLift, ROOM_PROP } from './furnitureView';
 import { BagOverlay } from './overlays/bag';
@@ -48,7 +49,7 @@ import { BenchOverlay } from './overlays/bench';
 import { StoreOverlay } from './overlays/store';
 import { OrdersOverlay } from './overlays/orders';
 import { hasUpgrade, ORDERS_USE, ordersOpen, smithGone } from '../game/upgrades';
-import { benchSprite, brewFx, drawOnProp } from './towerView';
+import { benchSprite, brewFx, daylight, drawOnProp } from './towerView';
 import { GrimoireOverlay } from './overlays/grimoire';
 import { drawToasts, stepToasts, toastsFromEvents, type Toast } from './toasts';
 import { Menus } from './menus';
@@ -73,6 +74,7 @@ import { talkTag } from './requestText';
 import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
 import { TimberView } from './timberView';
+import { drawForecast, WeatherView } from './weatherFx';
 import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
@@ -80,7 +82,6 @@ import { hdFor, HdView, nightOf } from './hdView';
 import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
-import { WINDOWS } from '../game/areas/tower';
 import { isDark } from '../features/looks';
 import type { Hands } from '../features/kinds';
 import { newViews } from '../features/views';
@@ -90,12 +91,24 @@ const FADE_STEPS = 24;
 
 /** How far above his feet the middle of the transition's circle is: about the middle of his body. */
 const IRIS_UP = 15;
+/** The lowest that middle goes, from the floor: gone down a stairwell, only his hat is left to close on. */
+const IRIS_LOW = 2;
 
 /** How much of the screen's height the rune row and the hotbar take at the bottom. */
 const BOTTOM_BARS = 80;
 
 /** How much closer the HD stage's camera comes inside a room, at most: less on a narrow screen, so the walls stay in view. */
 const ROOM_ZOOM = 1.5;
+/** How far the camera rises with him as he climbs a room's stairs, as a share of how high he is. */
+const CLIMB_CAM = 0.7;
+/**
+ * How far it has risen, as a share of that, by how much of the way up he has behind him: evenly but for a gentle start
+ * and stop, so it never outruns him, which would look like him slipping back.
+ */
+const climbed = (way: number): number => {
+  const soft = 0.15, ends = (w: number): number => w * w / (2 * soft * (1 - soft));
+  return way < soft ? ends(way) : way > 1 - soft ? 1 - ends(1 - way) : (way - soft / 2) / (1 - soft);
+};
 /** The hour the mine is lit as (past midnight: the dark of night), and how high above his feet the staff's glow hangs there. */
 const CAVE_CLOCK = 1440 + 90, STAFF_GLOW_H = 30;
 
@@ -152,6 +165,7 @@ export class PlayScene implements Scene {
   private land = new LandView();
   /** What has been burned, dug and watered of that ground, drawn over it (looks only). */
   private landGround = new LandGround();
+  private weather = new WeatherView();
   /** The area whose sprites have all been put on the HD stage's atlas (looks only). */
   private warmFor: Area | null = null;
   /** This frame's props that stand still, and the ink id each one's model got when the still scenery was recorded (in the same order). */
@@ -258,15 +272,16 @@ export class PlayScene implements Scene {
   /** One step of the World with this intent, whatever menus are open, and everything that is seen and heard of it. */
   advance(intent: Intent): GameEvent[] {
     const mx = this.world.mage.x, my = this.world.mage.y;
-    const live = liveSteps(this.world);
+    const live = liveSteps(this.world), crossing = this.world.crossing > 0;
     const events = this.stepRules(intent);
     this.shuffling = this.castMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
     this.onEvents(events);
     // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
     const frozen = liveSteps(this.world) === live;
-    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); stepRemarks(this.remarks); this.holdSteady(); this.particles.step(this.world); }
-    this.feel.step(frozen);
+    if (!frozen) { stepFx(this.fx); stepNotes(this.notes); stepRemarks(this.remarks, who => this.inView(who)); this.holdSteady(); this.particles.step(this.world); }
+    else if (onStairs(this.world)) { this.holdSteady(); this.particles.step(this.world); } // the fire burns on while he walks the stairs
+    this.feel.step(frozen && !crossing); // on his way through an exit the world stands still too, but nobody was struck: the picture must not shudder
     if (!frozen) stepRemains(this.remains, this.particles);
     if (!frozen) {
       // a tree coming down: its crown lands with a thud that kicks the screen
@@ -326,6 +341,7 @@ export class PlayScene implements Scene {
   private onEvents(events: GameEvent[]): void {
     fxFromEvents(this.particles, events);
     this.particles.onEvents(events, this.world);
+    this.weather.onEvents(events);
     defenseFx(this.particles, events); // I
     this.barriers.onEvents(events);
     for (const v of this.views) v.onEvents(events, this.particles, this.world);
@@ -449,6 +465,7 @@ export class PlayScene implements Scene {
     if (!this.cut) {
       drawHud(c, world);
       drawClock(c, world);
+      drawForecast(c, world, clockBox());
       drawQuest(c, world, this.quests);
       drawNightHud(c, world); // I
     }
@@ -466,8 +483,8 @@ export class PlayScene implements Scene {
   private irisNow(): { x: number; y: number; r: number } | null {
     const world = this.world;
     if (world.crossing <= 0 && this.iris <= 0) return null;
-    const m = world.mage, cam = this.camera();
-    const at = this.onStage ? this.hdView.spot(m.x, m.y, IRIS_UP) : { x: m.x - cam.x, y: m.y - cam.y - IRIS_UP };
+    const m = onStairs(world) ?? { ...world.mage, h: 0 }, cam = this.camera();
+    const at = this.onStage ? this.hdView.spot(m.x, m.y, Math.max(IRIS_LOW, m.h + IRIS_UP)) : { x: m.x - cam.x, y: m.y - cam.y - IRIS_UP };
     const r = irisRadius(world.crossing, this.iris, irisFull(at.x, at.y, view.w, H), this.onStage ? this.hdView.scale : 1);
     return r === null ? null : { x: Math.round(at.x), y: Math.round(at.y), r };
   }
@@ -488,6 +505,7 @@ export class PlayScene implements Scene {
     statesFx(this.particles, world);
     spitFx(this.particles, world);
     this.particles.pillars(world);
+    this.weather.step(world);
     for (const v of this.views) v.step(world, this.particles);
   }
 
@@ -512,9 +530,10 @@ export class PlayScene implements Scene {
     const ground = this.ground.of(area);
     if (!ground) return false;
     const indoors = isIndoors(world.mage.area), zoom = indoors && !look ? Math.max(1, Math.min(ROOM_ZOOM, view.w / (areaW(area) + 40))) : 1;
-    // a room is small: the camera comes in so it fills the screen, and follows him up and down it
+    // a room is small: the camera comes in so it fills the screen, and follows him up and down it, and up its stairs until his hat clears the top of the screen
+    const climb = onStairs(world), up = climb ? Math.round(CLIMB_CAM * Math.max(0, climb.end) * climbed(climb.way)) : 0;
     const vw = view.w / zoom, vh = H / zoom, who = this.cut ?? world.mage;
-    const near = zoom === 1 ? flat : { x: Math.round((areaW(area) - vw) / 2), y: Math.round(Math.max(-8, Math.min(areaH(area) - vh + BOTTOM_BARS / zoom, who.y - vh * 0.5))) };
+    const near = zoom === 1 ? flat : { x: Math.round((areaW(area) - vw) / 2), y: Math.round(Math.max(-8, Math.min(areaH(area) - vh + BOTTOM_BARS / zoom, who.y - vh * 0.5)) - up) };
     // the mine is lit as the dead of night whatever the hour, by the glow of his staff and the crystals in its walls
     const cave = isDark(world.mage.area);
     const cam = { x: near.x - kick.x, y: near.y - kick.y }, minutes = cave ? CAVE_CLOCK : world.time.minutes, night = isIndoors(world.mage.area) ? 0.6 : nightOf(minutes);
@@ -550,7 +569,12 @@ export class PlayScene implements Scene {
       // atlas before he walks: a sprite first met mid-dash would be prepared and sent then, and the frame would be late
       if (warm && (t.x < r.x - 160 || t.x > r.x + r.w + 160 || t.y < r.y - 40 || t.y > r.y + r.h + 380)) continue;
       if ('ward' in t) wardHd(v, world, t);
-      else if (t === world.mage) v.drawn(box(t), t.y, g => this.feel.actor(g, world.mage, q => drawMage(q, world, this)), { shadow: g => drawMage(g, world, this), blob: world.mage.feet.halfW });
+      else if (t === world.mage) {
+        // on an exit's stairs he is drawn where they have taken him, walking, though his place in the World is still their foot
+        // (his feet always land on a whole pixel, as the camera does, or he would tremble against the moving room)
+        const stairs = climb, row = Math.round(stairs?.y ?? 0), m = stairs ? { ...world.mage, x: stairs.x, y: row, dir: stairs.dir, t: stairs.t, state: stairs.walking ? 'walk' as const : 'idle' as const } : world.mage, seen = stairs ? { ...world, mage: m } : world;
+        v.drawn(box(m), m.y, g => this.feel.actor(g, m, q => drawMage(q, seen, this)), { shadow: g => drawMage(g, seen, this), ...(stairs ? { lift: row - Math.round(stairs.y - stairs.h) } : { blob: m.feet.halfW }) });
+      }
       else if ('sprite' in t) this.propHd(t, night, t.id === held ? lift : 0);
       else if (t.kind === 'monster') {
         v.drawn(box(t), t.y, g => drawMonster(g, world, t, this.feel), { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
@@ -583,8 +607,11 @@ export class PlayScene implements Scene {
     // the toon particles, among everything else, with the light they give
     this.particles.draw(v);
     this.land.draw(v, world);
+    this.weather.draw(v, world);
+    v.air = this.weather.air;
     v.end(minutes, cam);
     c.clearRect(0, 0, view.w, H);
+    this.weather.veil(c, { x: (focus.x - cam.x) * zoom, y: (focus.y - 14 - cam.y) * zoom }, skyColour(minutes));
     return true;
   }
 
@@ -658,7 +685,8 @@ export class PlayScene implements Scene {
     if (p.id === ROOM_PROP) {
       // a room is lit by what is in it: daylight (or the moon) falls in a pool under each window
       const dusk = nightOf(world.time.minutes), day = 1 - dusk;
-      for (const w of WINDOWS) v.light(w.x + 16, 104, 26, 96, 0.75 * day + 0.16 * dusk, 0.7 * day + 0.2 * dusk, 0.56 * day + 0.36 * dusk);
+      const { at, wide, k } = daylight(world);
+      for (const x of at) v.light(x, 104, 26, wide, k * (0.75 * day + 0.16 * dusk), k * (0.7 * day + 0.2 * dusk), k * (0.56 * day + 0.36 * dusk));
     } else if (p.id === 'fireplace') {
       // and by the fire, which carries the room after dark
       const k = (0.75 + 0.5 * nightOf(world.time.minutes)) * (1 + 0.08 * Math.sin(world.step * 0.31) + 0.05 * Math.sin(world.step * 0.83));
@@ -668,6 +696,10 @@ export class PlayScene implements Scene {
       // the mana crystal on its stand gives off a soft violet light, slowly breathing
       const k = 0.9 + 0.1 * Math.sin(world.step * 0.05);
       v.light(p.x, p.y + 6, 30, 70, 0.75 * k, 0.35 * k, 1.1 * k);
+    } else if (p.id === 'stormglass') {
+      // the stormglass lights the top floor after dark, slowly breathing too
+      const k = (0.25 + 0.75 * nightOf(world.time.minutes)) * (0.92 + 0.08 * Math.sin(world.step * 0.04));
+      v.light(p.x, p.y + 12, 34, 130, 0.75 * k, 0.8 * k, 1.05 * k, { x: p.x, y: p.y, r: 30 });
     }
     if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
     const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
@@ -690,6 +722,17 @@ export class PlayScene implements Scene {
     }
   }
 
+  /** Everybody here who may say something over their head (remarks.ts). */
+  private speakers(): Array<Pick<Actor, 'id' | 'x' | 'y'>> {
+    return [...stateHere(this.world).actors, ...this.views.flatMap(f => f.speakers?.(this.world) ?? [])];
+  }
+
+  /** Is this one of them, and their words over their head, on the screen? */
+  private inView(who: string): boolean {
+    const a = this.speakers().find(s => s.id === who);
+    return !!a && overHead(a, this.camera(), this.onStage ? this.hdView.at : undefined).seen;
+  }
+
   drawText(c: Ctx): void {
     const at = this.onStage ? this.hdView.at : undefined;
     this.feel.drawText(c, this.camera(), at);
@@ -700,7 +743,7 @@ export class PlayScene implements Scene {
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
       drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
       // last, so that a message box near the side of the screen covers the HUD's words with the HUD
-      drawRemarks(c, this.remarks, [...stateHere(this.world).actors, ...this.views.flatMap(f => f.speakers?.(this.world) ?? [])], this.camera(), at);
+      drawRemarks(c, this.remarks, this.speakers(), this.camera(), at);
       if (iris) c.restore();
     }
     if (this.showDebug) devSeam.debugText?.(c, this);

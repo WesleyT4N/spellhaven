@@ -30,7 +30,6 @@ flowchart LR
   cheats -- "edits the World directly" --> world["the play scene's World"]
   cheats -- "Speed" --> speed["dev.speed<br/>main.ts steps 1, 2, 4 or 8 times"]
   cheats -- "Frame timer" --> timing["dev.timing<br/>main.ts shows fps and frame time,<br/>and what went on in the longest wait"]
-  cheats -- "Rain" --> rain["hd.rain<br/>rain on the HD stage, looks only"]
   cheats -- "Auto dash" --> dash["devSeam.autoDash<br/>controls.ts asks for a dodge every step"]
   cheats -- "Stage size" --> rows["dev.stageRows<br/>main.ts sizes the #hd canvas again"]
   cheats -- "Sleep until morning" --> sleep["PlayScene.sleepSoon()<br/>the night's rules run"]
@@ -68,6 +67,10 @@ The menu lists the page's kept moments first, newest first, then the snapshots, 
 | `raid-eve` | `day-7-evening` | `area town`: 6 PM before the night |
 | `raid-night` | `day-7-evening` | `area town; clock 20:58`: the bell rings within half a minute |
 | `raid-domes` | `day-7-evening` | `area town; give barrier 2; tp 33 16; clock 20:50`: the mage beside a sleeping barrier ten minutes before the bell, with two more barriers in the bag |
+| `stormglass` | `day-6` | `upgrade pot; wait 2; upgrade crystal; wait 2; upgrade rack; wait 2; upgrade still; wait 2; upgrade door; wait 2; upgrade stormglass; wait 2; area tower-top; tp 4.7 5.6; face n; mana 999; give potion-blue 6; weather clear; forecast clear`: at the stormglass on the tower's top floor, with every upgrade built, the day before a raid |
+| `weather-rain` | `day-6` | `area forest; weather rain; forecast fog; clock 9:00`: a rainy morning in the forest |
+| `raid-storm` | `day-7-evening` | `area town; weather storm; clock 20:50`: ten minutes before the bell, in a thunderstorm |
+| `raid-fog` | `day-7-evening` | `area town; weather fog; clock 20:50`: the same in fog |
 | `tower-rich` | `day-8` | `gold 500; give wood 20; give stone 20`: at home with gold and materials to spend |
 | `looks` | `day-2` | `area town; tp 25 19; clock 17:10`: south of the square in the late sun, with lawn, paving, a house and the pond in view, for a change to the stage's light or ground |
 | `gossip` | `day-2` | `area forest; wait 2; recall beat bramble-imp 2; recall felled; area town; tp 22.5 15.5; face n; clock 8:00; wait 2`: in the square as Wick and Fen set off with news, by the washing line and the hearth |
@@ -120,7 +123,6 @@ flowchart LR
 | Monsters: calm / awake | Switches `world.monsters.calm` |
 | Speed: 1x / 2x / 4x / 8x | Steps `dev.speed` round those four (see [Loop and screen](loop.md)) |
 | Frame timer: off / on | Switches `dev.timing` (`src/dev/hook.ts`): `main.ts` then times each frame it draws and shows, top centre, the frames a second, the average and worst script time of a frame, the longest gap between two drawn frames with the script time of the frame that ended it, and the most steps one frame took, all over the last second (see [Verification tools](verification-tools.md)). A second line, `in gap: stall N  touches N late N  resize N  calls N  hands N  after N`, says what went on during that longest wait: `stall` is the longest a 4 ms timer came late (the page itself was held up), `touches` the pointer downs, ups and cancels and `late` the most a pointer event came late (now less its `timeStamp`), `resize` the window's resizes, and `calls` the frames the screen asked for in that wait, `hands` the milliseconds the game's own pointer and touch handlers took, and `after` the longest the browser kept the page once a frame's drawing was handed over (how late a message posted at the end of the frame arrived). The line ends with `stage N draws N tris N tex N KB sent`: the draw calls and triangles of the stage's last frame and the textures it holds, Three.js's own count, and the KB of pictures sent to the graphics card a frame over the last second (`Diorama.info`). A long wait with no stall is the screen not asking for frames; with one, the page was busy |
-| Rain: off / on | Switches `hd.rain` (`src/scenes/hdView.ts`) between 0 and 1: rain on the stage, looks only (see [Ground, grass, water and air](hd-stage.md#ground-grass-water-and-air)) |
 | Auto dash: off / on | Switches `devSeam.autoDash` (`src/scenes/devSeam.ts`): `readControls` in `controls.ts` then asks for a dodge on every step, with no key or tap, so the mage dodges whenever he can. For telling a slow dash from slow taps on a phone |
 | Stage size: full / 2x / 1x | Steps `dev.stageRows` (`src/dev/hook.ts`) round 1600, 768 and 384: the most rows of pixels the HD stage's canvas is drawn at (384 is one for each game pixel). `main.ts` sizes the canvas again when it changes (see [Speed](hd-stage.md#speed)). For trying a lighter stage on a phone |
 | Clock +1 hour | Moves the clock an hour on, no further than a minute before the day ends |

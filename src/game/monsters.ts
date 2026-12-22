@@ -30,6 +30,7 @@ import { spill } from './drops';
 import { rand } from './rng';
 import type { World } from './world';
 import { actorsHere, areaHere, stateHere, stateIn } from './here';
+import { marchShare, sightShare } from './sky';
 import { speedShare, stateOf } from './states';
 import { must } from '../must';
 
@@ -324,11 +325,11 @@ const hurtNear = (world: World, a: Actor, radius: number): boolean =>
 function think(world: World, events: GameEvent[], a: Actor, b: Brain, base: MonsterRow): void {
   // a boss between attacks picks its next one, and attacks by that move's numbers until it is over
   if (base.boss && b.move === undefined && (a.state === 'idle' || a.state === 'notice' || a.state === 'approach')) pickMove(world, a, b, base);
-  const row = attackOf(base, b.move);
+  const row = attackOf(base, b.move), sight = row.notice * sightShare(world); // fog shortens it
   let target = b.target ? actorsHere(world).find(o => o.id === b.target && alive(o)) ?? null : null;
   // a marching monster has no home to be led away from: it drops someone who gets away, and never a door or a barrier
-  if (target && !b.march && (dist(target, b.home) > MONSTER.leash || dist(target, a) > row.notice * MONSTER.loseAt)) target = null;
-  if (target && b.march && target.kind !== 'obstacle' && dist(target, a) > row.notice) target = null;
+  if (target && !b.march && (dist(target, b.home) > MONSTER.leash || dist(target, a) > sight * MONSTER.loseAt)) target = null;
+  if (target && b.march && target.kind !== 'obstacle' && dist(target, a) > sight) target = null;
   if (!target && b.target) { b.target = null; delete b.reach; b.stuck = 0; b.chase = 0; if (a.state === 'approach' || a.state === 'notice') setState(a, 'idle'); }
   const state = isMonsterState(a.state) ? a.state : null;
   const speed = row.speed * (b.slow ? MONSTER.slowed : 1) * speedShare(world, a.id); // Muddy: half speed
@@ -339,8 +340,9 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, base: Mons
     const next = marchOn(world, a, row, (b.blind ?? 0) > 0, flying(world, a));
     if (!next) return;
     if ('to' in next) {
+      const pace = speed * marchShare(world); // slower in fog
       // somebody in the way (another monster, mostly): step round them
-      if (!walkTo(world, a, next.to.x, next.to.y, speed)) sidestep(world, a, next.to.x - a.x, next.to.y - a.y, speed);
+      if (!walkTo(world, a, next.to.x, next.to.y, pace)) sidestep(world, a, next.to.x - a.x, next.to.y - a.y, pace);
       return;
     }
     b.target = next.foe.id; b.stuck = 0;
@@ -351,7 +353,7 @@ function think(world: World, events: GameEvent[], a: Actor, b: Brain, base: Mons
     if (next.foe.kind === 'obstacle') setState(a, 'approach');
     else { setState(a, 'notice'); events.push({ type: 'monster-noticed', actor: a.id, row: a.row, x: a.x, y: a.y }); }
   } else if (state === 'idle') {
-    const foe = nearestFoe(world, a.team, a, row.notice);
+    const foe = nearestFoe(world, a.team, a, sight);
     if (foe && dist(foe, b.home) <= MONSTER.leash) {
       b.target = foe.id;
       face(a, foe.x - a.x, foe.y - a.y);

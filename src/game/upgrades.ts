@@ -6,6 +6,7 @@
 import { countItem, removeItem } from './bag';
 import { UPGRADE, upgradeRow, type UpgradeRow } from './data/upgrades';
 import type { GameEvent } from './events';
+import { floorOpen } from './areas/floors';
 import { unlocked } from './progress';
 import { nearUse } from './reach';
 import { villagerAlive } from './villagers';
@@ -38,12 +39,15 @@ export const brewTime = (world: World, minutes: number): number => hasUpgrade(wo
 /** How many more a gathering spot gives, given what the tower has. */
 export const gatherBonus = (world: World): number => hasUpgrade(world, 'rack') ? UPGRADE.gather : 0;
 
+/** Whether an upgrade stands on a floor of the tower that is not open yet. */
+export const floorShut = (world: World, row: UpgradeRow): boolean => row.floor !== undefined && !floorOpen(world, row.floor);
+
 /** Why an upgrade cannot be ordered right now, or null. Being at the book is checked by `order`, not here. */
 export function orderBlock(world: World, row: UpgradeRow): 'done' | 'busy' | 'locked' | 'closed' | 'gold' | 'items' | null {
   const up = world.tower.upgrades;
   if (up.built.includes(row.id)) return 'done';
   if (up.order) return 'busy';
-  if (row.needs && !unlocked(world, row.needs)) return 'locked';
+  if ((row.needs && !unlocked(world, row.needs)) || floorShut(world, row)) return 'locked';
   if (!ordersOpen(world)) return 'closed';
   if (world.progress.gold < row.gold) return 'gold';
   if (!row.items.every(i => countItem(world.bag, i.item) >= i.count)) return 'items';
@@ -70,10 +74,16 @@ export function stepUpgrades(world: World, events: GameEvent[]): void {
   const up = world.tower.upgrades, o = up.order;
   if (!o || world.time.day <= o.day) return;
   up.order = null;
-  if (up.built.includes(o.id)) return;
-  up.built.push(o.id);
+  build(world, o.id, events);
+}
+
+/** An upgrade stands, and gives what it gives. Nothing happens if the tower has it already. */
+export function build(world: World, id: string, events: GameEvent[]): void {
+  const up = world.tower.upgrades;
+  if (up.built.includes(id)) return;
+  up.built.push(id);
   const m = world.mage;
-  if (o.id === 'crystal') { m.maxMana += UPGRADE.mana; m.mana = Math.min(m.maxMana, m.mana + UPGRADE.mana); }
-  if (o.id === 'pot') { m.maxHp += UPGRADE.hp; if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + UPGRADE.hp); }
-  events.push({ type: 'upgrade-built', upgrade: o.id });
+  if (id === 'crystal') { m.maxMana += UPGRADE.mana; m.mana = Math.min(m.maxMana, m.mana + UPGRADE.mana); }
+  if (id === 'pot') { m.maxHp += UPGRADE.hp; if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + UPGRADE.hp); }
+  events.push({ type: 'upgrade-built', upgrade: id });
 }

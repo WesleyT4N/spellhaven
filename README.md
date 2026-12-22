@@ -59,12 +59,14 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run defenseart` | Rebuild the defenses' sprites and icons from `art-src/defenses/` (needs Python with Pillow) |
 | `npm run gardenart` | Redraw the garden's soil sheets and the two seed icons, and copy the sown mounds, the young redcaps and the turnips from `art-src/garden/` (needs Python with Pillow) |
 | `npm run landart`, `npm run landsfx` | Redraw the sheet of ditches, water, ash and flowers the living ground is drawn from (needs Python with Pillow), and rebuild its sounds and the loop of a grass fire (needs Python with numpy, and ffmpeg) |
+| `npm run weatherart`, `npm run weathersfx` | Redraw the stormglass, and rebuild the sounds of rain, storms, fog and the stormglass (need Python with Pillow, or numpy and ffmpeg) |
 | `npm run treeart` | Rebuild the trees' cut, shake and fall sheets and stumps in `assets/props/trees/` from `art-src/trees/`, and draw the Wood icon (needs Python with Pillow) |
 | `npm run tuftart` | Draw the grass tufts that stand on the lawns, `assets/stage/tufts.png` (needs Python with Pillow) |
 | `npm run mineart` | Rebuild the mine's rocks and their cracked looks, the hole, ladder, lift and mouth, the Rubble Mite's and Drip Slime's strips, and the Stone and Crystal icons from `art-src/mine/` (needs Python with Pillow) |
 | `npm run trailart`, `npm run trailsfx` | Rebuild the last mage's clips from `art-src/trail/` (needs Python with Pillow), and the sounds of her old spells (needs Python with numpy, and ffmpeg) |
 | `npm run growthart` | Rebuild the growing town's huts, stone houses, walls, tower looks and wild patches from the finished buildings' pictures, and the travellers from `art-src/growth/` (needs Python with Pillow and numpy) |
 | `npm run raidart` | Cut the Dusk Moth's, Bark Ram's, Balm Toad's, Briar Mother's and Slag Golem's strips from `art-src/raid/`, and draw the raid's marks into the UI kit: the weak and resisted marks, the gate arrows, the boss's skull and the element pips (needs Python with Pillow) |
+| `npm run towertop` | Rebuild the tower's top floor and what stands on it from `art-src/tower-top/` (needs Python with Pillow) |
 | `npm run upgradeart` | Rebuild the tower upgrades' sprites and the smith's order book from `art-src/upgrades/` (needs Python with Pillow) |
 | `npm run appicon` | Remake the Windows app's icon and the Android launcher icons and splash from the title logo (needs Python with Pillow) |
 | `npm run audio -- <folder>` | Rebuild `assets/audio/` from a folder of generated source audio (needs Python with numpy, and ffmpeg) |

@@ -1,6 +1,6 @@
 // The transition's circle (src/scenes/iris.ts): its radius through a crossing and the opening after it.
 import assert from 'node:assert/strict';
-import { CROSS_STEPS } from '../src/game/world';
+import { CROSS_STEPS } from '../src/game/crossing';
 import { irisFull, irisRadius, IRIS_OPEN_STEPS } from '../src/scenes/iris';
 import { must } from '../src/must';
 
@@ -28,6 +28,9 @@ assert.ok(opening.filter((r, i) => i > 0 && r === opening[i - 1] && r > 10 && r 
 assert.ok(must(opening[opening.length - 1], 'opening[opening.length - 1]') > full * 0.85);
 // a crossing wins over an opening still going (he turned straight back): the circle closes from where the rule says
 assert.equal(irisRadius(CROSS_STEPS, 5, full), closing[0]);
+// on an exit's stairs, before it closes: no circle, or the one still opening
+assert.equal(irisRadius(CROSS_STEPS + 1, 0, full), null);
+assert.equal(irisRadius(CROSS_STEPS + 1, 5, full), irisRadius(0, 5, full));
 // inside a room he is drawn bigger, and the circle that holds around him is as much bigger
 assert.equal(irisRadius(Math.round(CROSS_STEPS * 0.3), 0, full, 1.5), must(irisRadius(Math.round(CROSS_STEPS * 0.3), 0, full), 'irisRadius(Math.round(CROSS_STEPS * 0.3), 0, full)') * 1.5);
 

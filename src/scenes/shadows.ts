@@ -5,6 +5,8 @@
 // west in the morning, short ones straight toward the viewer at midday, long ones leaning east in the evening, a
 // faint one by moonlight. Indoors it is a short fixed one.
 
+import { TOWER_TOP } from '../game/areas/towerTop';
+
 /** How a shadow lies on the ground, for everything on screen. */
 export interface Light {
   /** How far the shadow leans to the east (west when negative), in pixels for each pixel of the sprite's height. */
@@ -24,7 +26,7 @@ export const HIGH_SUN: Light = { lean: 0, reach: 0.13, alpha: 0.8 };
 export const MOONLIGHT: Light = { lean: 0, reach: 0.16, alpha: 0.45 };
 export const INDOORS: Light = { lean: 0, reach: 0.1, alpha: 0.6 };
 /** Areas with a roof over them. */
-const ROOFED = new Set(['tower']);
+const ROOFED = new Set(['tower', TOWER_TOP]);
 export const isIndoors = (area: string): boolean => ROOFED.has(area);
 
 const mix = (a: Light, b: Light, k: number): Light => ({

@@ -5,6 +5,7 @@ import { alive, isPillar, type Actor } from '../actors';
 import { areaH, areaW, canStand, type Area } from '../area';
 import { DOORS } from '../areas/town';
 import type { MonsterRow } from '../data/monsters';
+import { sightShare } from '../sky';
 import type { World } from '../world';
 import { DEFENSE, feetDist, INN_DOOR, isDefenseActor, MONSTER_FEET, town, townActors } from './state';
 import { must } from '../../must';
@@ -206,7 +207,7 @@ export function marchOn(world: World, a: Actor, row: MonsterRow, blind: boolean,
   const others = [world.mage, ...townActors(world)];
   if (!blind) {
     const walls = over ? [] : raisedBarriers(world);
-    let best: Actor | null = null, bestD = row.notice * DEFENSE.notice;
+    let best: Actor | null = null, bestD = row.notice * DEFENSE.notice * sightShare(world);
     for (const o of others) {
       const d = Math.hypot(o.x - a.x, o.y - a.y);
       // somebody on the far side of a barrier is out of reach: it keeps to its road, and breaks the barrier if that is the road

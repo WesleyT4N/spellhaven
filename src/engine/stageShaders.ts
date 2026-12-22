@@ -188,9 +188,10 @@ void main(){ ${UNPACK}
   float isWater = step(0.8, rel.a), isGrass = step(0.1, rel.a) * step(rel.a, 0.4), isStone = step(0.45, rel.a) * step(rel.a, 0.7);
   vec3 col = texAA(uGround, px, w0, uArea).rgb;
 #ifdef WET
-  // wet ground is darker, and rain gathers in the hollows of the paving and the roads
-  float pool = uWet * (1.0 - isWater) * (1.0 - isGrass * 0.85) * (0.34 + 0.66 * smoothstep(0.4, 0.54, noise(m / 210.0).r));
-  col *= 1.0 - 0.42 * pool - 0.1 * uWet;
+  // wet ground is darker, and rain gathers in the hollows of the paving and the roads; pale sand drinks most of it
+  float sand = smoothstep(0.68, 0.76, dot(col, vec3(0.3, 0.59, 0.11))) * smoothstep(1.2, 1.32, col.r / max(col.b, 0.01));
+  float pool = uWet * (1.0 - isWater) * (1.0 - isGrass * 0.85) * (1.0 - sand * 0.8) * (0.34 + 0.66 * smoothstep(0.4, 0.54, noise(m / 210.0).r));
+  col *= 1.0 - 0.42 * pool - (0.1 + 0.14 * sand) * uWet;
 #endif
   vec2 ov = (m - uOverRect.xy) / uOverRect.zw;
   vec4 glow = vec4(0.0);
@@ -501,16 +502,16 @@ export const FRAG_FINAL = `precision highp float;
 in vec2 vUV;
 uniform sampler2D uScene; uniform sampler2D uBlur; uniform sampler2D uBloom; uniform sampler2D uDepth; uniform sampler2D uInkDepth; uniform sampler2D uInkId; uniform sampler2D uInkLines;
 uniform vec2 uNearFar; uniform vec2 uPx; uniform vec3 uInk; uniform vec3 uFocus; uniform float uBloomK; uniform float uTime; uniform vec4 uShaft; uniform float uVignette;
-uniform float uRain; uniform vec4 uGrade;
+uniform float uRain; uniform float uWind; uniform vec4 uGrade;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-// one sheet of falling rain: thin slanting streaks on the game's pixel grid
+// one sheet of falling rain: thin streaks on the game's pixel grid, more of them the harder it rains, slanting the way the wind blows
 float rain(vec2 g, float size, float speed, float seed){
-  vec2 p = vec2(g.x + g.y * 0.16, g.y);
+  vec2 p = vec2(g.x + g.y * (0.16 + uWind * 0.56), g.y);
   float col = floor(p.x / size);
   float y = p.y + uTime * speed * (0.8 + 0.4 * hash(vec2(col, seed)));
   float row = floor(y / 120.0), k = hash(vec2(col, row + seed * 7.0));
   float at = fract(y / 120.0), streak = 0.05 + 0.1 * k;
-  return step(0.6, k) * step(abs(p.x - (col + 0.2 + 0.6 * hash(vec2(row, col))) * size), 0.55) * smoothstep(streak, 0.0, abs(at - 0.5));
+  return step(0.9 - 0.5 * uRain, k) * step(abs(p.x - (col + 0.2 + 0.6 * hash(vec2(row, col))) * size), 0.55) * smoothstep(streak, 0.0, abs(at - 0.5));
 }
 out vec4 o;
 float depthAt(vec2 uv){
@@ -560,7 +561,7 @@ void main(){
   float beams = sin(p.x * 9.0 + uTime * 0.07) * 0.5 + sin(p.x * 23.0 - uTime * 0.11) * 0.3 + sin(p.x * 41.0 + uTime * 0.05) * 0.2;
   c += uShaft.rgb * uShaft.a * smoothstep(0.15, 1.0, beams) * smoothstep(0.0, 0.9, vUV.y) * (1.0 - vUV.x * 0.6);
 #ifdef WET
-  { vec2 g = floor(vUV / uPx); c += uRain * (rain(g, 17.0, 760.0, 1.0) * 0.2 + rain(g, 9.0, 560.0, 2.0) * 0.1) * vec3(0.72, 0.85, 1.0); }
+  { vec2 g = floor(vUV / uPx); c += uRain * (rain(g, 17.0, 760.0, 1.0) * 0.34 + rain(g, 9.0, 560.0, 2.0) * 0.17) * vec3(0.72, 0.85, 1.0); }
 #endif
   // the grade: cool in the dark parts, warm in the light ones, and a little more reach between them
   { float g = dot(c, vec3(0.3, 0.59, 0.11));
@@ -674,7 +675,7 @@ void main(){
  */
 export const VERT_MEADOW = `precision highp float;
 uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix;
-uniform float uTime;
+uniform float uTime; uniform float uWind;
 uniform vec4 uLampAt[${LAMPS}]; uniform vec3 uLampC[${LAMPS}]; uniform vec3 uFeet[${FEET}]; uniform vec3 uSkyLight;
 in vec2 position; in vec4 aTuft; in vec2 aFrom;
 out vec2 vT; out vec3 vP; out vec4 vRoot; out vec2 vFoot; out vec3 vLit; out float vSun; out float vLie;
@@ -694,6 +695,8 @@ void main(){
   vec2 g = root / vec2(520.0, 380.0) - uTime * vec2(0.055, 0.012);
   float blow = smoothstep(0.42, 0.8, broad(g, 5.0) * 0.55 + broad(g, 11.0) * 0.3 + broad(g, 23.0) * 0.15);
   float lean = (0.6 + 3.4 * blow) * (0.7 + 0.3 * sin(uTime * 3.1 + root.x * 0.13 + root.y * 0.07)) + sin(uTime * 1.7 + root.x * 0.21) * 0.5;
+  // a storm presses it all down one way and shakes it
+  lean = mix(lean, sign(uWind) * (4.2 + 2.4 * blow + 1.1 * sin(uTime * 7.3 + root.x * 0.09 + root.y * 0.05)), abs(uWind));
   float push = 0.0;
   for (int i = 0; i < ${FEET}; i++) {
     vec2 d = (root - uFeet[i].xy) * vec2(1.0, 1.5);

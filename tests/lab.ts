@@ -154,6 +154,8 @@ fc.assert(fc.property(anyJson, fc.constantFrom('{\n  "a": 1\n}\n', '{\n "a": [\n
   assert.deepEqual(JSON.parse(out), v);
   assert.equal(formatLike(out, v), out);
 }), runs);
+// a string that reads like such a number is left alone
+for (const t of ['0.0 ', 'a "1.0, b', '\\']) { const out = formatLike('{\n  "a": 1\n}\n', [[t]]); assert.equal(formatLike(out, [[t]]), out); }
 // any run of tweaks can be undone, and `changes` lists exactly the fields that differ
 fc.assert(fc.property(anyJson, fc.array(fc.tuple(fc.nat(), fc.oneof(fc.integer(), fc.boolean(), fc.string()))), (v, edits) => {
   const was = structuredClone(v), all = fields(v);

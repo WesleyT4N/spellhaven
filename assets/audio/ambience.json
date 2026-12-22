@@ -6,5 +6,21 @@
   "grass-fire": {
     "file": "audio/ambience/grass-fire.mp3",
     "volume": 0.3
+  },
+  "rain": {
+    "file": "audio/ambience/rain.mp3",
+    "volume": 0.2
+  },
+  "storm": {
+    "file": "audio/ambience/storm.mp3",
+    "volume": 0.3
+  },
+  "fog": {
+    "file": "audio/ambience/fog.mp3",
+    "volume": 0.1
+  },
+  "hearth-rain": {
+    "file": "audio/ambience/hearth-rain.mp3",
+    "volume": 0.3
   }
 }

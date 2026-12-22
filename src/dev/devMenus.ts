@@ -20,9 +20,12 @@ import type { UiInput } from '../scenes/controls';
 import { devSeam } from '../scenes/devSeam';
 import { closeHint, dim, drawButtons, drawButtonText, menuInput, tappedOutside } from '../scenes/menu';
 import type { Overlay } from '../scenes/overlays/overlay';
-import { hd } from '../scenes/hdView';
 import { PlayScene } from '../scenes/play';
 import { readText, removeText, writeText } from '../engine/storage';
+import { UPGRADES } from '../game/data/upgrades';
+import { build } from '../game/upgrades';
+import { SKIES, SKY_IDS } from '../game/data/skies';
+import { STORMGLASS } from '../game/weather';
 import { loadSave } from '../game/save';
 import { loadGame } from '../scenes/saving';
 import { iconCentred, label, panel, type Rect } from '../scenes/ui';
@@ -170,7 +173,7 @@ export class JumpOverlay implements Overlay {
 const STAGE_ROWS = [1600, 768, 384];
 const SPEEDS = [1, 2, 4, 8];
 /** The entry after `v` in `list`, back to the first after the last (or when `v` is not in it). */
-const nextOf = (list: number[], v: number): number => must(list[(list.indexOf(v) + 1) % list.length], 'an entry of a non-empty list');
+const nextOf = <T>(list: readonly T[], v: T): T => must(list[(list.indexOf(v) + 1) % list.length], 'an entry of a non-empty list');
 const name = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);
 const unlock = (w: World, flag: string): void => { if (!w.progress.unlocks.includes(flag)) w.progress.unlocks.push(flag); };
 
@@ -229,12 +232,14 @@ export const CHEATS: Cheat[] = [
   { label: w => `Monsters: ${w.monsters.calm ? 'calm' : 'awake'}`, run: w => { w.monsters.calm = !w.monsters.calm; } },
   { label: () => `Speed: ${dev.speed}x`, run: () => { dev.speed = nextOf(SPEEDS, dev.speed); } },
   { label: () => `Frame timer: ${dev.timing ? 'on' : 'off'}`, run: () => { dev.timing = !dev.timing; } },
-  { label: () => `Rain: ${hd.rain > 0 ? 'on' : 'off'}`, run: () => { hd.rain = hd.rain > 0 ? 0 : 1; } },
   { label: () => `Auto dash: ${devSeam.autoDash ? 'on' : 'off'}`, run: () => { devSeam.autoDash = !devSeam.autoDash; } },
   // the stage is drawn at up to this many rows of pixels (384 is one for each game pixel); main.ts sizes it again when this changes
   { label: () => `Stage size: ${dev.stageRows === 1600 ? 'full' : `${dev.stageRows / 384}x`}`, run: () => { dev.stageRows = nextOf(STAGE_ROWS, dev.stageRows); } },
   { label: w => `Clock +1 hour (${clockText(w.time.minutes, 10)})`, run: w => { w.time.minutes = Math.min(DAY_END - 1, w.time.minutes + 60); } },
   { label: () => 'Skip to 6 PM', run: w => { if (w.time.minutes < EVENING_START) { w.time.minutes = EVENING_START; w.time.tick = 0; } } },
+  // today's weather, and the stormglass that makes tomorrow's
+  { label: w => `Weather: ${SKIES.find(s => s.id === w.weather.today)?.name ?? ''}`, run: w => { w.weather.today = nextOf(SKY_IDS, w.weather.today); w.weather.day = w.time.day; } },
+  { label: () => 'Build the whole tower', run: w => { for (const u of UPGRADES) if (u.id !== STORMGLASS) build(w, u.id, []); w.tower.upgrades.order = { id: STORMGLASS, day: w.time.day - 1 }; } },
   {
     // he is stood at his bed and the play scene presses sleep for him, so the night's rules all run
     label: () => 'Sleep until morning',

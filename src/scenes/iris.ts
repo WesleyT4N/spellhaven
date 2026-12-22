@@ -1,7 +1,7 @@
 // The circle that closes on the mage as he walks out of an area, and opens on him in the next one. Looks only:
 // how far it has closed is read from the World's `crossing` count, and how far it has opened is the play scene's.
 import type { Ctx } from '../engine/gfx';
-import { CROSS_STEPS } from '../game/world';
+import { CROSS_STEPS } from '../game/crossing';
 
 /** How many steps the circle takes to open again after he arrives. */
 export const IRIS_OPEN_STEPS = 38;
@@ -21,7 +21,7 @@ const ease = (k: number): number => k * k * (3 - 2 * k);
  */
 export function irisRadius(crossing: number, opening: number, full: number, zoom = 1): number | null {
   const peek = PEEK * zoom;
-  if (crossing > 0) {
+  if (crossing > 0 && crossing <= CROSS_STEPS) { // more than that, and he is still on the exit's stairs
     const k = 1 - crossing / CROSS_STEPS;
     if (k < CLOSE.shrunk) return full + (peek - full) * ease(k / CLOSE.shrunk);
     return k < CLOSE.shut ? peek : peek * (1 - ease((k - CLOSE.shut) / (1 - CLOSE.shut)));

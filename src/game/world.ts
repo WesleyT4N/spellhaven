@@ -8,6 +8,7 @@ import { arriveBy, beginFeatures, featuresAfter, type FeatureSlots, newSlots, st
 import { alive, dirToward, type Actor } from './actors';
 import { exitAt, roomNear } from './area';
 import { AREAS } from './areas';
+import { CROSS_STEPS, crossSteps } from './crossing';
 import { newBag, stepBag, type BagState } from './bag';
 import { stepGather } from './gather';
 import { stepHotbar, tidyBar } from './hotbar';
@@ -39,12 +40,14 @@ import { stepMischief } from './mischief';
 import { newStates, stepStates, type StatesState } from './states';
 import { newTime, stepTime, type TimeState } from './time';
 import { stepTide } from './tide';
+import { newWeather, stepWeather, type WeatherState } from './weather';
+import { windNow } from './sky';
 import { newTower, stepTower, type TowerState } from './tower';
 import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
 import { stepRemarks, stepTalk } from './talk';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 23;
+export const WORLD_VERSION = 24;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -81,17 +84,17 @@ export interface World extends FeatureSlots {
   states: StatesState;
   /** What has happened to the ground: fires in tall grass, ash, ditches and the water in them (land.ts). */
   land: LandState;
+  /** Today's sky, tomorrow's, what the stormglass holds, and the lightning on its way (weather.ts). */
+  weather: WeatherState;
   /** What the town remembers: what happened, and which villager knows of it (memory.ts). */
   memory: MemoryState;
   /**
    * Steps left of the mage's walk through an exit, 0 when he is not on his way out. He stepped onto an exit and
-   * the world stands still for this long (the screen closes on him) before he is in the other area.
+   * the world stands still for this long (he walks its stairs, if it has any, and the screen closes on him) before
+   * he is in the other area. See crossing.ts.
    */
   crossing: number;
 }
-
-/** How many steps the world stands still between the mage stepping onto an exit and his arriving in the other area. */
-export const CROSS_STEPS = 34;
 
 export function newWorld(seed = 1): World {
   const areas: Record<string, AreaState> = {};
@@ -99,7 +102,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), ...newSlots(), land: newLand(), memory: newMemory(), crossing: 0,
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), ...newSlots(), land: newLand(), weather: newWeather(seed), memory: newMemory(), crossing: 0,
   };
   // a plain world has no story to lead the mage to the skill tree, so it starts with its first skill, the second rune slot
   world.progress.skills.push(TWIN_RUNES);
@@ -117,6 +120,7 @@ export function newWorld(seed = 1): World {
 export function newGame(seed = 1): World {
   const world = newWorld(seed);
   world.requests.dailyJobs = true;
+  world.weather.natural = true;
   world.memory.gossips = true;
   world.spells.shapes = [...START_SHAPES];
   beginStory(world);
@@ -139,7 +143,8 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepMage(world, intent, events);      //    walking and casting
   stepSpells(world, events);            // A: spells going off, shots in flight
   stepStates(world, events);            //    lasting states counting down, Burning hurting (before the monsters, so its hurts are read this step)
-  stepLand(world, events);              //    the ground: tall grass burning, ditches dug and water running along them
+  stepWeather(world, events);           //    the weather: a new day's sky, spells into the stormglass, rain on whoever is out in it, lightning
+  stepLand(world, events, windNow(world)); //  the ground: tall grass burning, ditches dug and water running along them
   stepTide(world, events);              //    the beach's tide: Earth walls setting as banks, the water moving anyone it reaches, the turn at high water
   stepHotbar(world, intent, events);    //    the hotbar: which item is in hand, eating what is held
   stepDefense(world, intent, events);   // I: placing defenses, traps and wards firing, the night's waves (before the monsters, so their hits are read this step)
@@ -183,14 +188,20 @@ function stepInteract(world: World, intent: Intent, events: GameEvent[]): void {
 
 /**
  * The mage stepped onto an exit: he is on his way out. Nothing moves him yet: `stepCrossing` holds the world for
- * CROSS_STEPS steps first, then puts him in the other area.
+ * as long as the exit's stairs and the closing screen take (`crossSteps`), then puts him in the other area.
  */
 function stepExits(world: World, events: GameEvent[]): void {
   const m = world.mage;
   const exit = exitAt(areaHere(world), m.x, m.y);
   if (!exit || !AREAS[exit.to] || nightOn(world)) return; // I: nobody leaves the town on the defense night
-  world.crossing = CROSS_STEPS;
-  events.push({ type: 'area-leaving', from: m.area, to: exit.to, x: m.x, y: m.y });
+  world.crossing = crossSteps(exit);
+  leaving(world, events);
+}
+
+/** The screen begins to close on him: at once, or when he has walked the exit's stairs. */
+function leaving(world: World, events: GameEvent[]): void {
+  const m = world.mage, exit = exitAt(areaHere(world), m.x, m.y);
+  if (exit && world.crossing === CROSS_STEPS) events.push({ type: 'area-leaving', from: m.area, to: exit.to, x: m.x, y: m.y });
 }
 
 /**
@@ -201,7 +212,7 @@ function stepExits(world: World, events: GameEvent[]): void {
 function stepCrossing(world: World, events: GameEvent[]): boolean {
   if (world.crossing <= 0) return false;
   world.monsters.feel.frozen++;
-  if (--world.crossing > 0) return true;
+  if (--world.crossing > 0) { leaving(world, events); return true; }
   const m = world.mage;
   const exit = exitAt(areaHere(world), m.x, m.y);
   if (!exit || !AREAS[exit.to]) return true; // a save edited by hand: he stays where he is

@@ -9,6 +9,7 @@ import { landEffect, type Source, type Target } from './effects';
 import { eventsOf, type GameEvent } from './events';
 import { lockTarget } from './mage';
 import { noteCast } from './runes';
+import { sightShare } from './sky';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor, spellArea, stateHere } from './here';
 
@@ -83,7 +84,7 @@ export function aimShot(world: World, caster: Actor, range: number): { x: number
   const v = vecOf(caster.dir);
   const locked = lockAim(world, caster);
   if (locked) return locked;
-  let best = v, bestD = range;
+  let best = v, bestD = range * sightShare(world); // he cannot aim at what the fog hides
   for (const o of actorsHere(world)) {
     if (o === caster || o.team === caster.team || !alive(o)) continue;
     const dx = o.x - caster.x, dy = o.y - caster.y, d = Math.hypot(dx, dy);

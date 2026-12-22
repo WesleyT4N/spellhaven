@@ -42,7 +42,7 @@
 | `request-failed` | A request ended unfinished: `spoiled`, `expired`, or `closed` because its villager died |
 | `request-cleared` | Something a request had put in the world (the fallen tree) was taken away again |
 | `friendship` | A villager's friendship points changed |
-| `area-leaving` | The mage stepped onto an exit and his crossing began, with the area he is leaving, the one he is going to, and where he stood |
+| `area-leaving` | The mage stepped onto an exit, has walked its stairs if it has any, and the screen begins to close on him, with the area he is leaving, the one he is going to, and where he stood |
 | `area-changed` | The mage arrived in another area: on the last step of a crossing, when a new day woke him at home, or when the night brought him to the town. Only the first comes after an `area-leaving` |
 | `granted` | `grant()` paid out a reward |
 | `gathered` | A gathering spot was picked (same step as its `interact` and its `dropped`) |
@@ -85,5 +85,7 @@
 | `barrier-raised`, `barrier-broken` | A barrier dome came up (at dusk, or when placed mid-fight); monsters broke one down |
 | `wall-banked` | An Earth wall's pillar raised on ground the beach's tide reaches set as a sandbank (see [The tide](tide.md)) |
 | `land-lit`, `land-doused`, `land-bloomed`, `land-dug`, `land-filled`, `land-flowed` | The living ground, each at the middle of a cell: tall grass caught fire, a fire was put out, flowers came up on watered ash, a ditch was dug, filled in, or took its first water. `quiet` marks what follows by itself and makes no sound of its own (see [The living ground](land.md)) |
+| `glass-charged`, `glass-emptied` | A spell left its elements in the stormglass (`with`), with the sky it made before (`was`) and makes now (`sky`); earth emptied it (see [The weather](weather.md)) |
+| `bolt-marked`, `bolt-struck` | Lightning will land here in `steps` steps; it landed, on `hit` of the mage and the monsters |
 | `moat-made`, `moat-dried` | An earth spell churned a frost ward's ground into a mud moat (`longer` when it was mud already); the mud dried |
 | `night-ended` | The night was decided: `won` or `lost`, with the monsters beaten, the inn's health, the reward, the gold lost and the villagers hurt and killed. `day-ended` follows four seconds later with the reason `defended` or `overrun` |

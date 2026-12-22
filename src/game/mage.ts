@@ -12,6 +12,7 @@ import { itemRow } from './data/items';
 import { landEffect } from './effects';
 import { beginCast } from './runes';
 import { castTime, skillTimes } from './skills';
+import { sightShare } from './sky';
 import { speedShare } from './states';
 import { regenSteps } from './upgrades';
 import type { World } from './world';
@@ -100,7 +101,7 @@ export function pickLock(world: World): Actor | null {
   for (const o of stateHere(world).actors) {
     if (o.team === m.team || !alive(o)) continue;
     const dx = o.x - m.x, dy = o.y - m.y, d = Math.hypot(dx, dy);
-    if (d > LOCK_RANGE) continue;
+    if (d > LOCK_RANGE * sightShare(world)) continue;
     const score = d + (d > 0 && (dx * v.x + dy * v.y) / d < 0.5 ? LOCK_RANGE : 0);
     if (score < bestScore) { best = o; bestScore = score; }
   }
@@ -117,7 +118,7 @@ function stepLock(world: World, intent: Intent, events: GameEvent[]): void {
   };
   if (m.lock !== null) {
     const o = lockTarget(world);
-    if (!o || Math.hypot(o.x - m.x, o.y - m.y) > LOCK_BREAK) {
+    if (!o || Math.hypot(o.x - m.x, o.y - m.y) > LOCK_BREAK * sightShare(world)) {
       // a foe that died was removed at the end of the last step: move on to the next one
       const died = !stateHere(world).actors.some(a => a.id === m.lock);
       events.push({ type: 'lock-off', target: m.lock, reason: died ? 'died' : 'lost' });

@@ -177,8 +177,8 @@ export function formatLike(oldText: string, data: Json): string {
   const end = oldText.endsWith('\n') ? '\n' : '';
   const spread = JSON.stringify(data, null, indent) + end;
   let wasSpread = true;
-  try { // a whole number a script wrote as "1.0" comes back as "1" either way
-    wasSpread = JSON.stringify(JSON.parse(oldText), null, indent) + end === oldText.replace(/(\d)\.0(?=[,\s])/g, '$1'); } catch { /* a new or broken file */ }
+  try { // a whole number a script wrote as "1.0" comes back as "1" either way (inside a string it is text, and stays)
+    wasSpread = JSON.stringify(JSON.parse(oldText), null, indent) + end === oldText.replace(/"(?:[^"\\]|\\.)*"|(\d)\.0(?=[,\s])/g, (all: string, whole?: string) => whole ?? all); } catch { /* a new or broken file */ }
   if (wasSpread) return spread;
   const flat = (v: Json): v is null | boolean | number | string => v === null || typeof v !== 'object';
   const print = (v: Json, depth: number): string => {

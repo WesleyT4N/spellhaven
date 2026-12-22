@@ -11,6 +11,7 @@ import type { Hit } from './hitFeel';
 import type { Act } from './intent';
 import type { Reward } from './progress';
 import type { DeedId } from './data/deeds';
+import type { GlassElement, SkyId } from './data/skies';
 import type { ShapeId } from './data/spells';
 import type { Reaction, StateId } from './states';
 
@@ -121,6 +122,13 @@ export type GameEvent =
   | { type: 'land-dug'; x: number; y: number; quiet?: boolean }
   | { type: 'land-filled'; x: number; y: number; quiet?: boolean }
   | { type: 'land-flowed'; x: number; y: number; quiet?: boolean }
+  // the weather (weather.ts): the ground marked where lightning will land in `steps`, a bolt landing (`hit`: how many it
+  // struck), a spell going into the stormglass (`with` its elements; `sky` is what the glass now makes and `was` what it
+  // made before, null when it was empty), and an earth spell settling it empty
+  | { type: 'bolt-marked'; x: number; y: number; steps: number }
+  | { type: 'bolt-struck'; x: number; y: number; hit: number }
+  | { type: 'glass-charged'; x: number; y: number; with: GlassElement[]; was: SkyId | null; sky: SkyId }
+  | { type: 'glass-emptied'; x: number; y: number }
   // monsters and hit feel (stream E)
   | { type: 'monster-noticed'; actor: string; row: string; x: number; y: number }
   // `move`: the boss's move being made (data/monsters.ts, `Move.move`); absent for a monster with one attack

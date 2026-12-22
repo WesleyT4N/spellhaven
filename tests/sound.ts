@@ -15,6 +15,7 @@ import { stateIn } from '../src/game/here';
 import { landCell } from '../src/game/land';
 import { NO_UI } from '../src/scenes/controls';
 import { BUBBLE_EVERY, CATCH_TOP, catchRate, DAZED_AT, HEAR, SCUTTLE_EVERY, WAVE_EVERY, ambientSounds, Babbler, FOOTSTEP_EVERY, MUSIC, SOUNDS, SoundDirector, TITLE_MUSIC, VOICES, babbleAt, footstepAt, footstepSound, menuSound, voiceFor, musicFor, ambienceFor, grassFire, AMBIENCE, soundsForEvents, spellSounds, titleSounds, type SoundName } from '../src/scenes/sound';
+import { overHead, say, stepRemarks, type Remark } from '../src/scenes/remarks';
 import { must } from '../src/must';
 
 const asset = (path: string): void => assert.ok(existsSync(new URL(`../assets/${path}`, import.meta.url)), `assets/${path} exists`);
@@ -424,6 +425,18 @@ clearAudioLog();
 new Babbler(voice).step(said, 5, 5);
 new Babbler(voice).step(said, 2, 3);
 assert.equal(audioState().log.length, 0, 'no new letter, or only a space: nothing said');
+
+// a remark over a villager's head is heard only while they are on the screen, and goes on typing either way
+{
+  const list: Remark[] = [], cam = { x: 100, y: 100 };
+  say(list, 'maren', said);
+  for (let i = 0; i < 40; i++) stepRemarks(list, () => false);
+  assert.deepEqual([audioState().log.length, must(list[0], 'the remark').t], [0, 40], 'nobody off the screen is heard');
+  for (let i = 0; i < 40; i++) stepRemarks(list, who => who === 'maren');
+  assert.ok(audioState().log.length > 3, 'and she is once she comes into view');
+  clearAudioLog();
+  assert.deepEqual([[120, 200], [90, 200], [120, 90], [120 + 640, 200]].map(([x = 0, y = 0]) => overHead({ x, y }, cam).seen), [true, false, false, false]);
+}
 
 console.log('sound ok');
 
