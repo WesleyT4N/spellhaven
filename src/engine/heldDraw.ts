@@ -57,7 +57,7 @@ export class HeldCanvas {
   }
   private call(name: string, a: readonly unknown[]): void {
     this.write(name); this.write(a.length);
-    for (const v of a) this.write(v);
+    for (let i = 0; i < a.length; i++) this.write(a[i]);
     if (name !== 'drawImage') return;
     const pic = a[0];
     if (typeof pic !== 'object' || pic === null || (pic !== this.known && !unchanging(pic))) this.unsure = true;

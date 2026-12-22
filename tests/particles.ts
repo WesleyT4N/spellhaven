@@ -3,10 +3,11 @@
 // circle goes when the cast does, every play ends, and a held effect keeps going while it is held and stops after.
 import assert from 'node:assert/strict';
 import { SPELLS, everySpell } from '../src/game/data/spells';
-import { HELD, HOLD_LEASE, Particles, look, rampFits, type Emitter, type Scene3 } from '../src/scenes/particles';
+import { HELD, HOLD_LEASE, Particles, look, noLook, rampFits, type Emitter, type Scene3 } from '../src/scenes/particles';
 import { recipeFor } from '../src/scenes/spellBuilder';
 import { CAST, RECIPES, STAFF } from '../src/scenes/spellRecipes';
 import { BURSTS, STEADY } from '../src/scenes/worldRecipes';
+import { must } from '../src/must';
 
 // every spell, the 14 named ones and the ones built in another shape, has a recipe, and no two spells share one
 const seen = new Set<string>();
@@ -121,6 +122,38 @@ for (const [id, list] of Object.entries(STEADY)) {
   // held again after it stopped, it starts afresh
   parts.hold('k', list, { x: 0, y: 0, h: 0 });
   assert.equal(parts.plays.length, 1, `${id} starts again`);
+}
+
+// a trail keeps the points its particle passed, oldest first: no more than it may, the newest of them the particle itself
+{
+  const parts = new Particles(1), room = 5;
+  parts.start([{ at: 'hit', kind: 'streak', trail: room, width: 3, dir: [1, 0, 0], speed: 120, life: 2 }], { hit: { kind: 'fixed', x: 0, y: 0, h: 10 } }, 1, 0, 0);
+  const passed: number[] = [];
+  for (let i = 0; i < 12; i++) {
+    parts.step(1 / 60, still);
+    const p = must(parts.list[0], 'the streak'), tr = must(p.tr, 'its trail');
+    passed.push(p.x, p.y, p.h);
+    assert.equal(tr.width, 3);
+    assert.equal(tr.n, Math.min(room, i + 1));
+    assert.deepEqual([...tr.at.subarray(0, tr.n * 3)], passed.slice(-room * 3));
+  }
+  // one that stands still does not fill its trail with the same point
+  const p = must(parts.list[0], 'the streak');
+  p.vx = 0;
+  const before = [...must(p.tr, 'its trail').at];
+  for (let i = 0; i < 5; i++) parts.step(1 / 60, still);
+  assert.deepEqual([...must(p.tr, 'its trail').at], before);
+}
+
+// what a particle shows is the same written into a look that held another's
+{
+  const used = noLook();
+  for (const [id, list] of Object.entries(BURSTS)) {
+    const parts = new Particles(2);
+    parts.start(list, { hit: { kind: 'fixed', x: 0, y: 0, h: 10 } }, 1, 0, 0);
+    for (let i = 0; i < 8; i++) parts.step(1 / 60, still);
+    for (const p of parts.list) assert.deepEqual(look(p, used), look(p), `${id}: a ${p.kind}`);
+  }
 }
 
 console.log('particles ok');

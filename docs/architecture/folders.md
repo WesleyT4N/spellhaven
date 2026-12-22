@@ -151,9 +151,12 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/dev/devMenus.ts` | The dev build's Jump to and Cheats menus, and `openingWorld`, the snapshot a page opens in |
 | `src/dev/lab/` | The asset lab, dev build only |
 | `src/dev/lab/catalogue.ts` | What it lists and how tweaks are written back, pure |
-| `src/dev/lab/lab.ts` | The lab scene's settings, its two side panels and the test ground |
+| `src/dev/lab/lab.ts` | The lab scene's settings and its two side panels |
+| `src/dev/lab/testGround.ts` | `TestGround`, the game played on the Test ground tab: its play scene, the queued presses of a picked spell, slow motion, the list of events |
+| `src/dev/lab/tweaks.ts` | `Tweaks`, the JSON files being edited: a value set, what changed since the file was opened, undo, writing it back |
+| `src/dev/lab/settingsForm.ts` | The form of inputs for the picked entry's fields |
 | `src/dev/lab/stage.ts` | What it draws between the panels: a sprite or a folder, a clip, an effect, a model file |
-| `src/dev/lab/playground.ts` | The test ground's setup, pure |
+| `src/dev/lab/playground.ts` | The test ground's World and targets, a spell's presses, controls merged for slow motion, pure |
 | `src/dev/lab/dom.ts` | Panel elements |
 | `src/dev/lab/index.ts` | Opening, closing, `window.spellhavenLab` |
 | `script/` | `script.json`, every line of text the player reads, one entry per id; `editor/index.html`, the script editor page; `editor/backdrop-town.png` and `backdrop-tower.png`, the still pictures its previews stand on (editor resources, not game assets). See [The script](script.md) |
