@@ -42,7 +42,7 @@
 | `request-failed` | A request ended unfinished: `spoiled`, `expired`, or `closed` because its villager died |
 | `request-cleared` | Something a request had put in the world (the fallen tree) was taken away again |
 | `friendship` | A villager's friendship points changed |
-| `area-leaving` | The mage stepped onto an exit and his crossing began, with the area he is leaving, the one he is going to, and where he stood |
+| `area-leaving` | The mage stepped onto an exit, has walked its stairs if it has any, and the screen begins to close on him, with the area he is leaving, the one he is going to, and where he stood |
 | `area-changed` | The mage arrived in another area: on the last step of a crossing, when a new day woke him at home, or when the night brought him to the town. Only the first comes after an `area-leaving` |
 | `granted` | `grant()` paid out a reward |
 | `gathered` | A gathering spot was picked (same step as its `interact` and its `dropped`) |

@@ -14,6 +14,7 @@ import { stateOf } from '../game/states';
 import { eventsOf, type GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
 import { bossActor, DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
+import { onStairs } from '../game/crossing';
 import { liveSteps } from '../game/hitFeel';
 import { skillPoints, unlocked } from '../game/progress';
 import { CARDS, omenCard } from '../game/data/story';
@@ -90,12 +91,16 @@ const FADE_STEPS = 24;
 
 /** How far above his feet the middle of the transition's circle is: about the middle of his body. */
 const IRIS_UP = 15;
+/** The lowest that middle goes, from the floor: gone down a stairwell, only his hat is left to close on. */
+const IRIS_LOW = 2;
 
 /** How much of the screen's height the rune row and the hotbar take at the bottom. */
 const BOTTOM_BARS = 80;
 
 /** How much closer the HD stage's camera comes inside a room, at most: less on a narrow screen, so the walls stay in view. */
 const ROOM_ZOOM = 1.5;
+/** How far the camera rises with him as he climbs a room's stairs, as a share of how high he is. */
+const CLIMB_CAM = 0.8;
 /** The hour the mine is lit as (past midnight: the dark of night), and how high above his feet the staff's glow hangs there. */
 const CAVE_CLOCK = 1440 + 90, STAFF_GLOW_H = 30;
 
@@ -267,6 +272,7 @@ export class PlayScene implements Scene {
     // a hit pause holds the effects too, so an impact's first frame stays up for as long as the world stands still
     const frozen = liveSteps(this.world) === live;
     if (!frozen) { stepFx(this.fx); stepNotes(this.notes); stepRemarks(this.remarks); this.holdSteady(); this.particles.step(this.world); }
+    else if (onStairs(this.world)) { this.holdSteady(); this.particles.step(this.world); } // the fire burns on while he walks the stairs
     this.feel.step(frozen);
     if (!frozen) stepRemains(this.remains, this.particles);
     if (!frozen) {
@@ -469,8 +475,8 @@ export class PlayScene implements Scene {
   private irisNow(): { x: number; y: number; r: number } | null {
     const world = this.world;
     if (world.crossing <= 0 && this.iris <= 0) return null;
-    const m = world.mage, cam = this.camera();
-    const at = this.onStage ? this.hdView.spot(m.x, m.y, IRIS_UP) : { x: m.x - cam.x, y: m.y - cam.y - IRIS_UP };
+    const m = onStairs(world) ?? { ...world.mage, h: 0 }, cam = this.camera();
+    const at = this.onStage ? this.hdView.spot(m.x, m.y, Math.max(IRIS_LOW, m.h + IRIS_UP)) : { x: m.x - cam.x, y: m.y - cam.y - IRIS_UP };
     const r = irisRadius(world.crossing, this.iris, irisFull(at.x, at.y, view.w, H), this.onStage ? this.hdView.scale : 1);
     return r === null ? null : { x: Math.round(at.x), y: Math.round(at.y), r };
   }
@@ -516,9 +522,10 @@ export class PlayScene implements Scene {
     const ground = this.ground.of(area);
     if (!ground) return false;
     const indoors = isIndoors(world.mage.area), zoom = indoors && !look ? Math.max(1, Math.min(ROOM_ZOOM, view.w / (areaW(area) + 40))) : 1;
-    // a room is small: the camera comes in so it fills the screen, and follows him up and down it
+    // a room is small: the camera comes in so it fills the screen, and follows him up and down it, and up its stairs until his hat clears the top of the screen
+    const up = CLIMB_CAM * Math.max(0, onStairs(world)?.h ?? 0);
     const vw = view.w / zoom, vh = H / zoom, who = this.cut ?? world.mage;
-    const near = zoom === 1 ? flat : { x: Math.round((areaW(area) - vw) / 2), y: Math.round(Math.max(-8, Math.min(areaH(area) - vh + BOTTOM_BARS / zoom, who.y - vh * 0.5))) };
+    const near = zoom === 1 ? flat : { x: Math.round((areaW(area) - vw) / 2), y: Math.round(Math.max(-8, Math.min(areaH(area) - vh + BOTTOM_BARS / zoom, who.y - vh * 0.5)) - up) };
     // the mine is lit as the dead of night whatever the hour, by the glow of his staff and the crystals in its walls
     const cave = isDark(world.mage.area);
     const cam = { x: near.x - kick.x, y: near.y - kick.y }, minutes = cave ? CAVE_CLOCK : world.time.minutes, night = isIndoors(world.mage.area) ? 0.6 : nightOf(minutes);
@@ -554,7 +561,11 @@ export class PlayScene implements Scene {
       // atlas before he walks: a sprite first met mid-dash would be prepared and sent then, and the frame would be late
       if (warm && (t.x < r.x - 160 || t.x > r.x + r.w + 160 || t.y < r.y - 40 || t.y > r.y + r.h + 380)) continue;
       if ('ward' in t) wardHd(v, world, t);
-      else if (t === world.mage) v.drawn(box(t), t.y, g => this.feel.actor(g, world.mage, q => drawMage(q, world, this)), { shadow: g => drawMage(g, world, this), blob: world.mage.feet.halfW });
+      else if (t === world.mage) {
+        // on an exit's stairs he is drawn where they have taken him, walking, though his place in the World is still their foot
+        const stairs = onStairs(world), m = stairs ? { ...world.mage, x: stairs.x, y: stairs.y, dir: stairs.dir, t: stairs.t, state: stairs.walking ? 'walk' as const : 'idle' as const } : world.mage, seen = stairs ? { ...world, mage: m } : world;
+        v.drawn(box(m), m.y, g => this.feel.actor(g, m, q => drawMage(q, seen, this)), { shadow: g => drawMage(g, seen, this), ...(stairs ? { lift: stairs.h } : { blob: m.feet.halfW }) });
+      }
       else if ('sprite' in t) this.propHd(t, night, t.id === held ? lift : 0);
       else if (t.kind === 'monster') {
         v.drawn(box(t), t.y, g => drawMonster(g, world, t, this.feel), { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });

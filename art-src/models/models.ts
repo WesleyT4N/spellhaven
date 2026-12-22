@@ -550,7 +550,7 @@ function stairsUp(): Model {
 
 /** The way down from the top floor: a hole in the floor (`STAIRWELL`, which the room's floor leaves open) with the stairs coming up it to its far edge, and a brass railing round the other three sides. */
 function stairwell(): Model {
-  const k = new Kit(23, 43), { halfW: w, deep } = STAIRWELL, n = 8, run = deep / n, rise = 4.6, H = 12;
+  const k = new Kit(23, 43), { halfW: w, deep, steps: n, rise } = STAIRWELL, run = deep / n, H = 12;
   const boards = T(10, 4, 14, 8), wood = T(14, 40, 12, 3), light = T(10, 3.1, 20, 0.8), dark = T(27.1, 6, 0.8, 1.9), knob = { path: 'props/stair-hatch.png', x: 15, y: 3.5, r: 0.45 };
   // the steps, darker the further down they are, and the boards the hole is lined with
   flight(k, -w, w, 0, -n * rise, n, run, rise, i => nth([0.06, 0.06, 0.08, 0.13, 0.24, 0.44, 0.7, 0.96], i));

@@ -19,8 +19,8 @@ export const TOP_WINDOWS = { x: 44, y: 3 };
 export const GLASS_AT = { x: 150, y: 150 };
 /** The near edge of the hole the stairs come up through. */
 export const HATCH = { x: 66, y: 172 };
-/** The size of that hole. The stairs climb away from the viewer, as they do in the room below, and end at its far edge. */
-export const STAIRWELL = { halfW: 14, deep: 38 };
+/** The size of that hole, and the stairs in it: how many and how far down each is from the one above. They climb away from the viewer, as they do in the room below, and end at its far edge, the highest level with the floor. */
+export const STAIRWELL = { halfW: 14, deep: 38, steps: 8, rise: 4.6 };
 const FAR_EDGE = HATCH.y - STAIRWELL.deep;
 /** Where he stands when he has come up the stairs. */
 export const TOP_LANDING = { x: HATCH.x, y: FAR_EDGE - 20 };
@@ -51,7 +51,8 @@ towerTop.props = [
 
 // Down the stairs, back into the tower's room (the other half is in tower.ts, whose STAIRS this spot is in front of).
 towerTop.exits = [
-  { id: 'to-tower', x0: HATCH.x - 14, y0: FAR_EDGE - 8, x1: HATCH.x + 14, y1: FAR_EDGE, to: 'tower', at: { x: 48, y: 122 }, dir: 'south' },
+  { id: 'to-tower', x0: HATCH.x - 14, y0: FAR_EDGE - 8, x1: HATCH.x + 14, y1: FAR_EDGE, to: 'tower', at: { x: 48, y: 122 }, dir: 'south',
+    stairs: { x: HATCH.x, y: FAR_EDGE + 1.5 * STAIRWELL.deep / STAIRWELL.steps, steps: STAIRWELL.steps - 1, run: STAIRWELL.deep / STAIRWELL.steps, rise: -STAIRWELL.rise } },
 ];
 towerTop.start = { ...TOP_LANDING };
 

@@ -126,7 +126,8 @@ tower.props = [
 // The stairs lead to whatever floor this exit names: a floor put between the two later only changes the exits here and in towerTop.ts.
 tower.exits = [
   { id: 'to-hill', x0: W / 2 - 16, y0: H - 7, x1: W / 2 + 16, y1: H, to: 'hill', at: { x: TOWER_DOOR.x, y: TOWER_DOOR.y + 12 }, dir: 'south' },
-  { id: 'to-top', x0: STAIRS.x - 12, y0: STAIRS.y, x1: STAIRS.x + 12, y1: STAIRS.y + 8, to: TOWER_TOP, at: TOP_LANDING, dir: 'north', floor: TOWER_TOP },
+  { id: 'to-top', x0: STAIRS.x - 12, y0: STAIRS.y, x1: STAIRS.x + 12, y1: STAIRS.y + 8, to: TOWER_TOP, at: TOP_LANDING, dir: 'north', floor: TOWER_TOP,
+    stairs: { x: STAIRS.x - 1, y: STAIRS.y - FLIGHT.deep / FLIGHT.steps / 2, steps: FLIGHT.steps, run: -FLIGHT.deep / FLIGHT.steps, rise: FLIGHT.tall / FLIGHT.steps } },
 ];
 
 /** In the middle of the floor. */

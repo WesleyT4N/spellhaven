@@ -89,6 +89,14 @@ export interface Prop {
 }
 
 /** A strip of ground (map pixels, edges included) that moves the mage to a spot in another area. */
+/** The stairs an exit leads up or down: he walks them before the screen closes on him (crossing.ts). */
+export interface Stairs {
+  /** The middle of the first stair he sets foot on. */
+  x: number; y: number;
+  /** How many there are, and from each to the next how far it is across the map (below 0 is north) and how far up (below 0 is down). */
+  steps: number; run: number; rise: number;
+}
+
 export interface Exit {
   id: string;
   x0: number; y0: number; x1: number; y1: number;
@@ -98,6 +106,7 @@ export interface Exit {
   dir?: Dir;
   /** The floor of the tower it leads to, by area id: until that is open (floors.ts) it is not on its area at all (here.ts). */
   floor?: string;
+  stairs?: Stairs;
 }
 
 /** A named spot where something appears. `monster` is a row id in data/monsters.ts; with `returns`, one beaten here is back the next morning. */

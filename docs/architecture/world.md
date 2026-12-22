@@ -20,7 +20,7 @@
 | `story` | Whether the story runs at all (`guided`), the current beat, the town's name and whether the mage has given it, the walk into town still to go, the villager leading the way, the later beats that are over, and the week's tally (monsters beaten, gold earned) | `story.ts` |
 | `defense` | The defenses standing in the town, the night in progress (wave, monsters out, the inn's health), the villagers inside the inn, the last night's result, and the signs of the night already shown today (`omens`) | `defense.ts` |
 | `drops` | Every piece of a drop lying on the ground or flying to the mage, in whatever area it fell (`list`: its item and count, where it is and how high, its speed, steps since it popped out, bounces so far and steps it has been flying), and the next piece's id (`next`) (see [Drops](drops.md)) | `drops.ts` |
-| `crossing` | Steps left of the mage's walk through an exit, 0 when he is not on his way through one (see [The crossing and its circle](areas.md#the-crossing-and-its-circle)) | `world.ts` |
+| `crossing` | Steps left of the mage's walk through an exit (its stairs and the closing circle), 0 when he is not on his way through one (see [The crossing and its circle](areas.md#the-crossing-and-its-circle)) | `world.ts` |
 
 The camera, the effects that are playing, the notes on screen and which overlay is open are not in the World. They belong to the play scene and are not saved.
 
@@ -61,7 +61,7 @@ flowchart TD
   rq --> fa["featuresAfter<br/>the growing town: stones for finished requests,<br/>walls, roofs and buildings the spells woke"]
   fa --> me["stepMemory, exclaim<br/>what the town will remember of this step,<br/>and the nearest who saw it calls out"]
   me --> q["stepTower: an upgrade ordered on an earlier day is built,<br/>the floating spell (stepFurniture, with the keys as asked),<br/>a brew comes ready, the bench hands over a potion,<br/>what a menu asked for (intent.act), a quick slot pressed<br/>storyAfter: this step's events end the current beat"]
-  q --> e["stepExits<br/>on an exit: start a crossing (area-leaving)"]
+  q --> e["stepExits<br/>on an exit: start a crossing"]
   e --> tb["tidyBar<br/>the hotbar follows what the bag now holds"]
   tb --> d["remove actors at zero HP"]
   d --> out["events for this step"]

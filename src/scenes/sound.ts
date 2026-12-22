@@ -24,6 +24,7 @@ import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
 import { cellMiddle, landIn } from '../game/land';
 import type { SkyId } from '../game/data/skies';
+import { onStairs } from '../game/crossing';
 import { liveSteps } from '../game/hitFeel';
 import type { Reaction } from '../game/states';
 import { skyHere, weatherNow } from '../game/sky';
@@ -231,7 +232,7 @@ const STEP_SOUND: Record<Terrain, SoundName> = {
 export const footstepSound = (world: World): SoundName => STEP_SOUND[terrainAtPx(areaHere(world), world.mage.x, world.mage.y)];
 
 /** The mage puts a foot down on this step. */
-export const footstepAt = (world: World): boolean => world.mage.state === 'walk' && world.mage.t % FOOTSTEP_EVERY === 0;
+export const footstepAt = (world: World): boolean => world.crossing > 0 ? onStairs(world)?.footfall ?? false : world.mage.state === 'walk' && world.mage.t % FOOTSTEP_EVERY === 0;
 
 /**
  * Things that move with no event of their own make their sound off the World, as footsteps do: a shut Shell Crab

@@ -62,7 +62,8 @@ import { GATES } from '../src/game/data/waves';
 import { addFriendship, HEART_POINTS, hearts, injured, isEvening, leading as storyLeading, MAX_HEARTS, VILLAGER_SPEED } from '../src/game/villagers';
 import { beatRow, DEFAULT_TOWN } from '../src/game/data/story';
 import { cleanName, inIntro, objective, wayTo } from '../src/game/story';
-import { CROSS_STEPS, newGame, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
+import { CROSS_STEPS, crossSteps } from '../src/game/crossing';
+import { newGame, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
 import { actorsHere, areaHere, stateHere, stateIn } from '../src/game/here';
 import { REACH, REACH_RADIUS } from '../src/game/reach';
 import { useHint } from '../src/game/useHint';
@@ -141,7 +142,7 @@ function playSound(w: World, steps: Intent[]): void {
       assert.equal(liveSteps(w), before.live, 'a step of a crossing is a frozen one');
       assert.equal(w.crossing, crossing - 1);
       if (crossing > 1) {
-        assert.deepEqual(events, []);
+        assert.deepEqual(events.map(e => e.type), w.crossing === CROSS_STEPS ? ['area-leaving'] : [], 'the screen starts to close once any stairs are behind him');
         assert.equal(JSON.stringify({ ...w, step: 0, crossing, monsters: { ...w.monsters, feel: 0 } }), snap, 'a step of a crossing moved something');
       } else assert.equal(eventsOf(events, 'area-changed').length, 1, 'the crossing ends in the other area');
       continue;
@@ -1051,10 +1052,11 @@ check('walking between areas, he always arrives somewhere he can stand and nothi
       const from = w.mage.area, crossing = w.crossing;
       const events = stepWorld(w, i);
       const moved = eventsOf(events, 'area-changed');
-      // he only ever changes area on the last step of a crossing, CROSS_STEPS steps after stepping onto the exit
-      assert.ok(w.crossing >= 0 && w.crossing <= CROSS_STEPS);
+      // he only ever changes area on the last step of a crossing, CROSS_STEPS steps after stepping onto the exit or off the last of its stairs
+      const exit = exitAt(areaHere(w), w.mage.x, w.mage.y);
+      assert.ok(w.crossing >= 0 && w.crossing <= (exit ? crossSteps(exit) : 0));
       assert.equal(moved.length, crossing === 1 ? 1 : 0, 'he arrives as the crossing ends, and only then');
-      assert.equal(eventsOf(events, 'area-leaving').length, crossing === 0 && w.crossing === CROSS_STEPS ? 1 : 0, 'a crossing starts with its event');
+      assert.equal(eventsOf(events, 'area-leaving').length, crossing !== CROSS_STEPS && w.crossing === CROSS_STEPS ? 1 : 0, 'the closing of the screen starts with its event');
       assert.ok(AREAS[w.mage.area], 'he is in an area that exists');
       assert.ok(canStand(areaHere(w), w.mage.x, w.mage.y, w.mage.feet, actorsHere(w), w.mage), `standing in something: ${describe(w)}`);
       if (w.mage.area === from) assert.equal(moved.length, 0);
