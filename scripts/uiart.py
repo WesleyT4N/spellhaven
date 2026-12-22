@@ -20,7 +20,8 @@ Each piece's size and 9-slice margins are written into assets/ui/kit.json.
 
 The fonts: art-src/fonts/PixelifySans-Variable.ttf (SIL Open Font License, art-src/fonts/OFL-PixelifySans.txt) is cut
 into two fixed weights, assets/ui/fonts/PixelifySans-SemiBold.ttf for titles and PixelifySans-Medium.ttf for the
-rest, since a canvas cannot pick a variable font's weight from a font file loaded under its own name.
+rest, since a canvas cannot pick a variable font's weight from a font file loaded under its own name. The cut also takes
+out the font's joined letters ("fi", "ff", "fl"): it draws "fi" as one glyph that reads as an A.
 """
 import json
 import random
@@ -166,12 +167,23 @@ def pieces() -> dict[str, tuple[Image.Image, int, str]]:
     return out
 
 
+def drop_joined_letters(font) -> None:
+    """Takes out the font's `liga` feature, which draws "fi" as one glyph that reads as an A ("first" as "Arst")."""
+    joined = [record.Feature for record in font['GSUB'].table.FeatureList.FeatureRecord if record.FeatureTag == 'liga']
+    if not joined:
+        raise ValueError('the font has no liga feature to take out')
+    for feature in joined:
+        feature.LookupListIndex = []
+        feature.LookupCount = 0
+
+
 def fonts() -> None:
     from fontTools.ttLib import TTFont
     from fontTools.varLib import instancer
     for weight, name in ((600, 'PixelifySans-SemiBold.ttf'), (500, 'PixelifySans-Medium.ttf')):
         font = TTFont(str(ROOT / 'art-src' / 'fonts' / 'PixelifySans-Variable.ttf'))
         instancer.instantiateVariableFont(font, {'wght': weight}, inplace=True)
+        drop_joined_letters(font)
         font.save(str(FONTS / name))
         print(f'assets/ui/fonts/{name}')
 
