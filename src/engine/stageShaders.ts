@@ -274,6 +274,8 @@ void main(){ ${UNPACK}
   // faces are shaded by which way they turn (vMisc.x is the
   // atlas plus 4 times the model's id, and the side seen faces n)
   bool card = floor(floor(vMisc.x + 0.5) / 4.0) >= ${CARD.toFixed(1)};
+  // a model is solid to its very edge: a softened one would let the grass behind shine through between it and its outline
+  if (!card) t /= t.a;
   vec3 n = -cross(dFdx(vMap), dFdy(vMap));
   vec3 un = normalize(n), sunWay = normalize(toSun());
   // a model's face takes the sun by how far it turns to it, and the sky by how far it looks up; under it all is the
@@ -446,6 +448,19 @@ void main(){
 }`;
 
 /**
+ * How far the ground or model at a place of the ink's own picture is from the camera, and whether that place is a crack: two
+ * faces of a model that share an edge can leave a pixel of the screen open between them, with the model on both sides.
+ */
+const INK_AT = `float inkAt(vec2 uv){
+  float z = textureLod(uInkDepth, uv, 0.0).r * 2.0 - 1.0;
+  return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
+}
+bool crack(vec2 uv, float far, vec2 px){
+  float edge = far - 2.6 - far * 0.004;
+  return max(inkAt(uv - vec2(px.x, 0.0)), inkAt(uv + vec2(px.x, 0.0))) < edge || max(inkAt(uv - vec2(0.0, px.y)), inkAt(uv + vec2(0.0, px.y))) < edge;
+}`;
+
+/**
  * The ink's lines, on the game's own pixel grid: one pixel of this picture is one game pixel, so the many looks round
  * each one are taken once and not for every pixel of the screen. rgb is the darker colour beside the line; a is how
  * strong the line is: 0 for none, 0.25 for a crease, and from 0.5 up for an outline or a fold (half its strength over 0.5).
@@ -453,10 +468,7 @@ void main(){
 export const FRAG_INK = `precision highp float;
 uniform sampler2D uScene; uniform sampler2D uInkDepth; uniform sampler2D uInkId; uniform vec2 uNearFar; uniform vec2 uPx;
 out vec4 o;
-float inkAt(vec2 uv){
-  float z = textureLod(uInkDepth, uv, 0.0).r * 2.0 - 1.0;
-  return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
-}
+${INK_AT}
 void main(){
   // ink: the outline of every model, drawn from its shape, on the game's own pixel grid. Three pictures of the
   // ground and the models tell it where: how far each pixel is, which model it belongs to, which way its face is turned.
@@ -465,7 +477,10 @@ void main(){
   //   a crease   - the same model and the same distance, but the face turns sharply (a ridge, a corner)
   // Sprites carry their own drawn outline, and hide the line where they stand in front.
   vec2 g = (floor(gl_FragCoord.xy) + 0.5) * uPx;
-  float di = inkAt(g); vec4 mi = textureLod(uInkId, g, 0.0);
+  float di = inkAt(g);
+  vec2 one = 1.0 / vec2(textureSize(uInkDepth, 0));
+  if (crack(g, di, one)) { g += one; di = inkAt(g); }
+  vec4 mi = textureLod(uInkId, g, 0.0);
   float slack = 2.6 + di * 0.004, outline = 0.0, fold = 0.0, crease = 0.0;
   vec3 beside = vec3(1.0);
   for (int k = 0; k < 8; k++) {
@@ -484,7 +499,7 @@ void main(){
 
 export const FRAG_FINAL = `precision highp float;
 in vec2 vUV;
-uniform sampler2D uScene; uniform sampler2D uBlur; uniform sampler2D uBloom; uniform sampler2D uDepth; uniform sampler2D uInkDepth; uniform sampler2D uInkLines;
+uniform sampler2D uScene; uniform sampler2D uBlur; uniform sampler2D uBloom; uniform sampler2D uDepth; uniform sampler2D uInkDepth; uniform sampler2D uInkId; uniform sampler2D uInkLines;
 uniform vec2 uNearFar; uniform vec2 uPx; uniform vec3 uInk; uniform vec3 uFocus; uniform float uBloomK; uniform float uTime; uniform vec4 uShaft; uniform float uVignette;
 uniform float uRain; uniform vec4 uGrade;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -502,16 +517,33 @@ float depthAt(vec2 uv){
   float z = texture(uDepth, uv).r * 2.0 - 1.0;
   return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
 }
-float inkAt(vec2 uv){
-  float z = textureLod(uInkDepth, uv, 0.0).r * 2.0 - 1.0;
-  return 2.0 * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
-}
+${INK_AT}
 void main(){
   float d = depthAt(vUV);
+  vec3 shown = texture(uScene, vUV).rgb;
   // the ink's lines, worked out a game pixel at a time (FRAG_INK)
   vec4 ink = textureLod(uInkLines, (floor(vUV / uPx) + 0.5) / vec2(textureSize(uInkLines, 0)), 0.0);
-  float seen = step(abs(d - inkAt(vUV)), 0.75);
-  vec3 shown = texture(uScene, vUV).rgb;
+  vec2 mid = (floor(vUV / uPx) + 0.5) * uPx, one = 1.0 / vec2(textureSize(uInkDepth, 0)), on = mid;
+  float here = inkAt(vUV), seen = step(abs(d - here), 0.75), nearest = inkAt(mid), next = inkAt(mid + one);
+  if (next < nearest) { nearest = next; on = mid + one; } // the middle itself may be a crack
+  // a model's edge runs across the middle of a game pixel, and the line starts at the next one: what shows of the
+  // things behind in this one is part of the line too, or a sliver of grass would run between the two
+  float behind = here - nearest;
+  bool open = behind > 2.6 + here * 0.004;
+  if (open && d > nearest && crack(vUV, here, one)) shown = textureLod(uScene, on, 0.0).rgb;
+  else if (open) {
+    float other = step(0.002, abs(textureLod(uInkId, vUV, 0.0).a - textureLod(uInkId, on, 0.0).a));
+    ink = vec4(textureLod(uScene, on, 0.0).rgb, 0.5 + 0.5 * max(other, mix(0.25, 0.8, smoothstep(5.0, 22.0, behind))));
+  }
+  // the line belongs to the nearer of its two sides: what stands behind that one (the grass at the back of a house) is
+  // drawn over, and only what stands in front of it hides the line
+  if (ink.a > 0.45 && seen < 0.5) {
+    for (int k = 0; k < 8; k++) {
+      vec2 at = mid + (k % 4 == 0 ? vec2(uPx.x, 0.0) : k % 4 == 1 ? vec2(0.0, uPx.y) : k % 4 == 2 ? vec2(-uPx.x, 0.0) : vec2(0.0, -uPx.y)) * (k < 4 ? 1.0 : 2.0);
+      nearest = min(nearest, inkAt(at));
+    }
+    seen = step(nearest + 0.75, d);
+  }
   // the line is a dark shade of the darker side of it, so a dark roof is outlined as clearly as a pale wall
   vec3 inkLine = mix(shown * 0.45, min(ink.rgb, shown) * uInk, step(0.45, ink.a));
   shown = mix(shown, inkLine, (ink.a > 0.45 ? ink.a * 2.0 - 1.0 : ink.a * 2.2) * seen);

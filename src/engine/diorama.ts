@@ -154,7 +154,7 @@ const own = () => ({
   bright: { uTex: tex(), uCut: num(0.78) },
   ink: { uTex: tex(), uScene: tex(), uInkDepth: tex(), uInkId: tex(), uNearFar: vec2(), uPx: vec2() },
   final: {
-    uTex: tex(), uScene: tex(), uBlur: tex(), uBloom: tex(), uDepth: tex(), uInkDepth: tex(), uInkLines: tex(),
+    uTex: tex(), uScene: tex(), uBlur: tex(), uBloom: tex(), uDepth: tex(), uInkDepth: tex(), uInkId: tex(), uInkLines: tex(),
     uNearFar: vec2(), uPx: vec2(), uInk: { value: new Vector3(0.17, 0.14, 0.24) }, uFocus: vec3(), uBloomK: num(), uTime: num(), uShaft: vec4(), uVignette: num(), uRain: num(), uGrade: vec3(),
   },
 });
@@ -805,7 +805,7 @@ export class Diorama {
     const f = this.mu.final;
     f.uInkLines.value = this.lines.texture;
     f.uScene.value = T.scene.texture; f.uBlur.value = h0.texture; f.uBloom.value = q0.texture;
-    f.uDepth.value = T.scene.depthTexture; f.uInkDepth.value = T.ink.depthTexture;
+    f.uDepth.value = T.scene.depthTexture; f.uInkDepth.value = T.ink.depthTexture; f.uInkId.value = T.ink.texture;
     f.uNearFar.value.set(this.camera.near, this.camera.far);
     f.uPx.value.set(1 / cam.viewW, 1 / cam.viewH);
     // how far the focus is from the camera, along its view
