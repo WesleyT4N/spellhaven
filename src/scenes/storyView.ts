@@ -8,13 +8,15 @@ import { villagerMark } from '../game/requests';
 import { beatRow } from '../game/data/story';
 import { objective, wayTo, type Objective } from '../game/story';
 import type { World } from '../game/world';
+import { hudPart } from './hudParts';
+import type { Rect } from './ui';
 import { hintFor, isActionId } from './settings';
 import { NOTE_TALL, type Mark } from './requestView';
 
 const MARKER = 'ui/story/marker.png', ARROW = 'ui/story/arrow.png';
 /** The arrow sheet: eight 17px frames, east first and then clockwise. */
 const ARROW_CELL = 17;
-/** How far the edge arrow stays from the sides of the screen, and from the HUD at its top and bottom. */
+/** How far the edge arrow stays from the sides of the screen, and from its top and bottom. */
 const EDGE = { side: 22, top: 62, bottom: 100 };
 
 /** A beat's lines as the player reads them: `[action]` becomes the key that does it. */
@@ -41,8 +43,12 @@ export function storyMarks(world: World): Mark[] {
   return out;
 }
 
-/** The arrow at the edge of the screen toward the nearest marked thing that is out of sight. `cam` is the screen's top-left corner in map pixels. */
-export function drawStoryEdge(c: Ctx, world: World, cam: { x: number; y: number }): void {
+/**
+ * The arrow at the edge of the screen toward the nearest marked thing that is out of sight. `cam` is the screen's
+ * top-left corner in map pixels, and `covered` says whether the HUD is in a box of the screen: the arrow comes in
+ * from the edge toward the mage until it is clear of it.
+ */
+export function drawStoryEdge(c: Ctx, world: World, cam: { x: number; y: number }, covered: (r: Rect) => boolean): void {
   const o = objective(world);
   if (!o) return;
   const m = world.mage;
@@ -59,7 +65,9 @@ export function drawStoryEdge(c: Ctx, world: World, cam: { x: number; y: number 
   if (!best) return;
   const mx = m.x - cam.x, my = m.y - cam.y - 20;
   const frame = (Math.round(Math.atan2(best.y - my, best.x - mx) / (Math.PI / 4)) + 8) % 8;
-  const x = Math.max(EDGE.side, Math.min(view.w - EDGE.side, best.x)), y = Math.max(EDGE.top, Math.min(H - EDGE.bottom, best.y));
+  let x = Math.max(EDGE.side, Math.min(view.w - EDGE.side, best.x)), y = Math.max(EDGE.top, Math.min(H - EDGE.bottom, best.y));
+  for (let left = Math.hypot(mx - x, my - y); left > 60 && covered({ x: x - 12, y: y - 12, w: 24, h: 24 }); left -= 4) { x += (mx - x) * 4 / left; y += (my - y) * 4 / left; }
+  hudPart('story arrow');
   const pulse = Math.round(Math.sin(world.step / 9) * 2), a = frame * Math.PI / 4;
   cell(c, ARROW, frame * ARROW_CELL, 0, ARROW_CELL, ARROW_CELL, Math.round(x + Math.cos(a) * pulse) - 8, Math.round(y + Math.sin(a) * pulse) - 8);
 }

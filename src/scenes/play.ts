@@ -30,8 +30,9 @@ import { touchActive } from '../engine/input';
 import { drawBody, drawMage, drawStandee, staffTip } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
-import { clockBox, drawClock, drawClockText, skyColour } from './day';
-import { nightLower, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
+import { clockBottom, clockBox, drawClock, drawClockText, skyColour } from './day';
+import { leftBottom } from './layout';
+import { nightPanels, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
 import { LandGround, LandView } from './landView';
@@ -60,8 +61,9 @@ import { PauseOverlay } from './overlays/pause';
 import { SleepOverlay } from './overlays/sleep';
 import { NameTownOverlay } from './overlays/nameTown';
 import { WeekSummaryOverlay } from './overlays/weekSummary';
+import { hudCovers } from './hudRoom';
 import { drawStoryEdge, storyMarks } from './storyView';
-import { drawQuest, drawQuestText, QuestTracker } from './questView';
+import { drawQuest, drawQuestText, questBox, QuestTracker } from './questView';
 import { devSeam } from './devSeam';
 import { must } from '../must';
 import { saveGame } from './saving';
@@ -506,24 +508,41 @@ export class PlayScene implements Scene {
   }
 
   draw(c: Ctx): void {
-    const world = this.world;
+
     // the world goes onto the HD stage, lit there for the hour
     this.onStage = this.drawStage(c, this.camera(), false);
     if (this.fade > 0) {
       c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
       c.fillRect(0, 0, view.w, H);
     }
-    if (!this.overlays.open) drawStoryEdge(c, world, this.camera()); // K: the way to what the story points at
     // a cutscene has the screen to itself
     if (!this.cut) {
-      drawHud(c, world);
-      drawClock(c, world);
-      drawForecast(c, world, clockBox());
-      drawQuest(c, world, this.quests);
-      drawNightHud(c, world); // I
+      this.drawHudPictures(c);
     }
     this.drawIris(c);
     this.overlays.draw(c);
+  }
+
+  /** The HUD's pictures. Each part says its name as it is drawn (hudParts.ts), and its words come in drawHudWords under the same name. */
+  drawHudPictures(c: Ctx): void {
+    const world = this.world, quest = questBox(c, world, this.quests);
+    if (!this.overlays.open) drawStoryEdge(c, world, this.camera(), r => hudCovers(world, quest, r)); // K: the way to what the story points at
+    drawHud(c, world);
+    drawClock(c, world);
+    drawForecast(c, world, clockBox());
+    drawQuest(c, world, this.quests);
+    drawNightHud(c, world); // I
+  }
+
+  /** The HUD's words, drawn over its pictures at the screen's own size. */
+  drawHudWords(c: Ctx): void {
+    const world = this.world;
+    drawHudText(c, world);
+    drawToasts(c, this.toasts, Math.max(clockBottom(), leftBottom(world), ...[questBox(c, world, this.quests), nightPanels(world)].map(b => (b ? b.y + b.h : 0))));
+    drawClockText(c, world);
+    drawNightText(c, world);
+    drawQuestText(c, world, this.quests);
+    drawFloatHints(c, world);
   }
 
   /** The circle closing on him on his way through an exit, or opening on him after it: black over the world and the HUD around the middle of his body. */
@@ -802,7 +821,7 @@ export class PlayScene implements Scene {
       // the transition's circle covers the HUD, so its words show only inside the circle too
       const iris = this.irisNow();
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
-      drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, nightLower(this.world)); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
+      drawNotesText(c, this.notes, this.camera(), at); this.drawHudWords(c);
       // last, so that a message box near the side of the screen covers the HUD's words with the HUD
       drawRemarks(c, this.remarks, this.speakers(), this.camera(), at);
       if (iris) c.restore();

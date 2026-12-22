@@ -15,6 +15,7 @@ import { areaHere } from '../game/here';
 import { forecast, skyHere, weatherNow } from '../game/sky';
 import { STORMGLASS } from '../game/weather';
 import type { World } from '../game/world';
+import { hudPart } from './hudParts';
 import type { HdView } from './hdView';
 import { iconCentred, kitSprite, panel, type Rect } from './ui';
 
@@ -180,6 +181,7 @@ export const showsForecast = (world: World): boolean => world.weather.natural
 /** Today's sky and tomorrow's, beside the clock, whose panel is `clock`. */
 export function drawForecast(c: Ctx, world: World, clock: Rect): void {
   if (!showsForecast(world)) return;
+  hudPart('forecast');
   const b: Rect = { x: clock.x - 86, y: clock.y, w: 82, h: clock.h };
   panel(c, 'panel_parchment', b);
   const mid = b.y + b.h / 2;

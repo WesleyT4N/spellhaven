@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { must } from '../src/must';
 
 /** The tests that need a built page and a browser: `npm run test:e2e` runs those. */
-const BROWSER = ['e2e', 'labBrowser', 'editorBrowser'];
+const BROWSER = ['e2e', 'labBrowser', 'hudBrowser', 'editorBrowser'];
 
 const here = dirname(fileURLToPath(import.meta.url));
 const all = readdirSync(here).filter(f => f.endsWith('.ts')).map(f => f.slice(0, -3)).filter(n => n !== 'run' && !BROWSER.includes(n)).sort();

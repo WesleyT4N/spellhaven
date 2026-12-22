@@ -4,6 +4,7 @@ import { view, type Ctx } from '../engine/gfx';
 import { clockText, DAY_END, phaseOf } from '../game/calendar';
 import { touchActive } from '../engine/input';
 import type { World } from '../game/world';
+import { hudPart } from './hudParts';
 import { icon, label, panel } from './ui';
 import { must } from '../must';
 
@@ -41,12 +42,14 @@ export const clockBottom = (): number => { const b = clockBox(); return b.y + b.
 /** The clock panel, top right. */
 export function drawClock(c: Ctx, world: World): void {
   const b = clockBox();
+  hudPart('clock');
   panel(c, 'panel_parchment', b);
   if (phaseOf(world.time.minutes) === 'night') icon(c, 'icon_moon', b.x + 10, b.y + 22);
 }
 
 export function drawClockText(c: Ctx, world: World): void {
   const b = clockBox(), t = world.time;
+  hudPart('clock');
   label(c, `Day ${t.day}`, b.x + b.w / 2, b.y + 19, { align: 'center' });
   // the last hour before 1 AM is written in red: bed, or pass out
   label(c, clockText(t.minutes, 10), b.x + b.w / 2 + (phaseOf(t.minutes) === 'night' ? 6 : 0), b.y + 34,

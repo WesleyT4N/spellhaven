@@ -12,8 +12,10 @@ import type { RequestRow } from '../game/data/requests';
 import { objective } from '../game/story';
 import type { World } from '../game/world';
 import { clockBottom } from './day';
+import { nightPanels } from './defenseView';
+import { hudPart } from './hudParts';
 import { objectiveText } from './storyView';
-import { icon, label, panel, uiFont } from './ui';
+import { icon, label, panel, uiFont, type Rect } from './ui';
 
 /** The quest on show. `key` tells one quest from another ('story:<beat>' or 'request:<id>'); `count` is "2/6" for a request with several parts. */
 export interface Quest { key: string; kind: 'story' | 'request'; title: string; count?: string }
@@ -75,18 +77,26 @@ function onShow(world: World, tracker?: QuestTracker): { quest: Quest; alpha: nu
   return q ? { quest: q, alpha: 1, done: false } : null;
 }
 
-/** The panel's place: right edge under the clock, as wide as its line. */
-function box(c: Ctx, q: Quest): { x: number; y: number; w: number; h: number } {
+/** The panel's place: right edge under the clock, as wide as its line; under the night's panels where a long line would run into them. */
+function box(c: Ctx, world: World, q: Quest): { x: number; y: number; w: number; h: number } {
   c.font = font();
   const w = Math.ceil(Math.max(MIN_W, PAD_X * 2 + ICON_W + c.measureText(q.title).width + (q.count ? COUNT_GAP + c.measureText(q.count).width : 0)));
-  return { x: view.w - 8 - w, y: clockBottom() + 4, w, h: H };
+  const x = view.w - 8 - w, night = nightPanels(world);
+  return { x, y: night && x < night.x + night.w + 3 ? Math.max(clockBottom() + 4, night.y + night.h + 3) : clockBottom() + 4, w, h: H };
+}
+
+/** The panel's place while there is a quest in it. */
+export function questBox(c: Ctx, world: World, tracker?: QuestTracker): Rect | null {
+  const s = onShow(world, tracker);
+  return s && box(c, world, s.quest);
 }
 
 /** The panel and its icon. The words are drawn by drawQuestText. */
 export function drawQuest(c: Ctx, world: World, tracker?: QuestTracker): void {
   const s = onShow(world, tracker);
   if (!s) return;
-  const b = box(c, s.quest), x = b.x + PAD_X - 1, y = b.y + Math.round((H - 13) / 2);
+  hudPart('quest');
+  const b = box(c, world, s.quest), x = b.x + PAD_X - 1, y = b.y + Math.round((H - 13) / 2);
   c.globalAlpha = s.alpha;
   panel(c, 'panel_parchment', b);
   if (s.done) icon(c, 'icon_seal', x, y);
@@ -98,7 +108,8 @@ export function drawQuest(c: Ctx, world: World, tracker?: QuestTracker): void {
 export function drawQuestText(c: Ctx, world: World, tracker?: QuestTracker): void {
   const s = onShow(world, tracker);
   if (!s) return;
-  const b = box(c, s.quest), y = b.y + 17;
+  hudPart('quest');
+  const b = box(c, world, s.quest), y = b.y + 17;
   c.globalAlpha = s.alpha;
   label(c, s.quest.title, b.x + PAD_X + ICON_W, y, { color: s.done ? 'text_muted' : 'text' });
   if (s.quest.count && !s.done) label(c, s.quest.count, b.x + b.w - PAD_X, y, { align: 'right', color: 'text_muted' });

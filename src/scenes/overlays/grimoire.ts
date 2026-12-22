@@ -12,7 +12,7 @@ import { levelOf, skillPoints } from '../../game/progress';
 import { hasSkill, learnBlock, manaCost, skillRow } from '../../game/skills';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { fitWrap, iconCentred, icon, inRect, kitColor, label, panel, type Rect } from '../ui';
+import { fitSize, fitWrap, iconCentred, icon, inRect, kitColor, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 import { closeHint, dim, tappedOutside } from '../menu';
 import { must } from '../../must';
@@ -177,7 +177,7 @@ export class GrimoireOverlay implements Overlay {
       // the combination's name once he has cast it in any shape: the named spell's own, or the word it goes by in the others
       const found = SHAPES.map(sh => spellFor(spell.runes, sh.id)).filter(f => f && s.known.includes(f.id));
       const name = s.known.includes(spell.id) ? spell.name : found.length ? wordOf(spell.id) : '? ? ?';
-      label(c, name, b.x + 68, y, { color: found.length ? 'text' : 'text_muted' });
+      label(c, name, b.x + 68, y, { size: fitSize(c, name, SHAPE_X - 68 - 5, 16), color: found.length ? 'text' : 'text_muted' });
       // each shape: its mana once cast, a dash until then
       SHAPES.forEach((shape, k) => {
         const row = spellFor(spell.runes, shape.id), known = !!row && s.known.includes(row.id);

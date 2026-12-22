@@ -57,6 +57,8 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/controls.ts` | Keys and touch to `Intent` |
 | `src/scenes/settings.ts` | The player's keys and volumes, kept in storage |
 | `src/scenes/touch.ts` | Where the touch buttons sit and which one a finger is on |
+| `src/scenes/hudParts.ts` | The names the HUD's parts say as they are drawn, for the overlap check |
+| `src/scenes/hudRoom.ts` | What of the screen the HUD covers, for the story's arrow to keep clear of |
 | `src/scenes/layout.ts` | Where the HUD's bars sit and what a tap or click landed on |
 | `src/scenes/shadows.ts` | The sun the HD stage throws its shadows by: its lean, reach and strength for the hour, and which areas are indoors |
 | `src/scenes/worldFx.ts` | Events to effects: the fizzle's puff, a mend, eating and drinking, the rune stone's brambles burning, and each feature's own, as toon bursts; `drawFx` draws the effect sheets that are left |
@@ -87,7 +89,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/hdModels.ts` | The HD stage's models as the game reads them from their files: `modelFor`, which picks a prop's shape by its id, `modelOf` and `hingeOf` |
 | `src/scenes/shapes.ts` | The shape each prop sprite takes on the HD stage, read from `assets/props/shapes.json` |
 | `src/scenes/sound.ts` | Events to sounds and music |
-| `src/scenes/toasts.ts` | Events to lines of text at the top of the screen, moved down under a boss's bar |
+| `src/scenes/toasts.ts` | Events to lines of text at the top of the screen, wrapped, and kept under the panels up there |
 | `src/scenes/requestView.ts` | Props a request has changed, the fallen tree, the marks over villagers and the board |
 | `src/scenes/questView.ts` | The quest tracker under the clock: `currentQuest`, the one quest it follows, and `QuestTracker`, the moment a quest just done stays on show |
 | `src/scenes/requestText.ts` | A request's reward in words, and `talkTag`, the line over the talk box while a villager talks about a request |
@@ -150,6 +152,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/dev/scriptPreview.ts` | The script editor page's pictures of the game, built into the page only |
 | `src/dev/bot.ts` | The week bot: a player made only of intents |
 | `src/dev/week.ts` | `playWeek`, the first week as the bot plays it, with the tower upgrades it orders, and its report |
+| `src/dev/hudCheck.ts` | The overlap check: every two parts of the HUD that paint the same pixels, and what runs off the screen |
 | `src/dev/jumps.ts` | The Jump to menu's starting points, made by playing the week with the bot |
 | `src/dev/snapshots.ts` | The snapshots a preview page can open in: `RECIPES`, each a jump point and a dev script run on it |
 | `src/dev/moments.ts` | Moments: the game being played kept under a name, the list a page keeps, and the code a moment travels as, pure |

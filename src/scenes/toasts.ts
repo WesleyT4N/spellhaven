@@ -3,6 +3,7 @@
 // it is not part of the World and is not saved. Another system adds its own lines to toastFor. (notes.ts is the pickup
 // notes that float over the world.)
 import { view, type Ctx } from '../engine/gfx';
+import { touchActive } from '../engine/input';
 import { STEP_HZ } from '../game/clock';
 import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
@@ -15,10 +16,13 @@ import type { GameEvent } from '../game/events';
 import { line, withTown } from '../game/script';
 import { upgradeRow } from '../game/data/upgrades';
 import { wardRow } from '../game/data/wards';
+import { hudPart } from './hudParts';
 import { MAKE_REFUSED, PLACE_REFUSED } from './overlays/craft';
 import { nameOfVillager, rewardLine } from './requestText';
 import { requestTitle } from './requestView';
-import { label } from './ui';
+import { wrap } from './overlays/wrap';
+import { touchButtons } from './touch';
+import { label, lineH, uiFont } from './ui';
 
 export interface Toast { text: string; t: number }
 
@@ -83,7 +87,24 @@ export function stepToasts(list: Toast[]): void {
   for (let i = list.length - 1; i >= 0; i--) { const t = list[i]; if (t && ++t.t >= TOAST_STEPS) list.splice(i, 1); }
 }
 
-/** `lower`: start that many pixels further down (a boss's bar stands where the first lines would go). */
-export function drawToasts(c: Ctx, list: readonly Toast[], lower = 0): void {
-  list.forEach((n, i) => label(c, n.text, view.w / 2, 70 + lower + i * 16, { align: 'center', outline: true }));
+/** The widest a line runs before it wraps, and the lowest one may sit with the touch buttons on screen (the highest of them starts under it). */
+const TOAST_W = 420, TOUCH_FLOOR = 165;
+
+/** `top`: where the panels at the top of the screen end. The first line goes just under them. */
+export function drawToasts(c: Ctx, list: readonly Toast[], top: number): void {
+  hudPart('toasts');
+  c.font = uiFont(16);
+  const gap = lineH(14), first = top + 14;
+  // pushed down as far as the touch buttons, they keep to the left of the highest of them
+  const clear = touchActive() && first > TOUCH_FLOOR ? touchButtons().find(b => b.id === 'clear') : undefined;
+  const right = clear ? clear.x - clear.r - 8 : view.w, room = Math.min(TOAST_W, right - 40);
+  // over the touch buttons there is room for this many lines; the oldest messages give way, the newest is always whole
+  const most = touchActive() ? Math.max(1, Math.floor((TOUCH_FLOOR - first) / gap) + 1) : 6;
+  const lines: string[] = [];
+  for (const n of [...list].reverse()) {
+    const own = wrap(n.text, room, t => c.measureText(t).width);
+    if (lines.length && lines.length + own.length > most) break;
+    lines.unshift(...own);
+  }
+  lines.forEach((text, i) => label(c, text, right / 2, first + i * gap, { align: 'center', outline: true }));
 }

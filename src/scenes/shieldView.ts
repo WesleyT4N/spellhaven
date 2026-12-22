@@ -8,6 +8,7 @@ import { INN_SHIELD, innShield, nightAhead, nightOn, shieldHealth, TOWN } from '
 import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
 import type { ParticleFx } from './particleFx';
+import { hudPart } from './hudParts';
 import { iconCentred, kitColor, kitSprite, panel } from './ui';
 
 type Worn = 0 | 1 | 2;
@@ -49,10 +50,11 @@ export function drawBarFill(c: Ctx, fill: string, x: number, y: number, w: numbe
  * How many of the four stones are charged for the next raid: the shield's sign and a mark for each stone, on a tab whose
  * right edge is at `right`. Shown once the spire is lit, on the day of a raid and by the stones themselves.
  */
-export function drawCharge(c: Ctx, world: World, right: number, y: number): void {
+export function drawCharge(c: Ctx, world: World, place: (w: number) => { x: number; y: number }): void {
   const f = world.floors;
   if (!f.light || nightOn(world) || !(nightAhead(world) || world.mage.area === 'hill')) return;
-  const w = 26 + f.charge.length * 9, x = right - w;
+  const w = 26 + f.charge.length * 9, { x, y } = place(w);
+  hudPart('shield charge');
   panel(c, 'panel_parchment_flat', { x, y, w, h: 22 });
   iconCentred(c, 'mark_resist', x + 12, y + 11);
   f.charge.forEach((on, i) => {

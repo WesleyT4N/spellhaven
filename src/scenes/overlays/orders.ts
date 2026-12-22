@@ -11,8 +11,7 @@ import { floorShut, hasUpgrade, orderBlock } from '../../game/upgrades';
 import { line } from '../../game/script';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { icon, iconCentred, inRect, label, panel, type Rect, uiFont } from '../ui';
-import { wrap } from './bag';
+import { fitSize, fitWrap, icon, iconCentred, inRect, label, panel, type Rect, uiFont } from '../ui';
 import type { Overlay } from './overlay';
 import { closeHint, dim, listMove, tappedOutside } from '../menu';
 import { must } from '../../must';
@@ -84,25 +83,31 @@ export class OrdersOverlay implements Overlay {
 
   drawText(c: Ctx): void {
     const b = this.box(), d = this.detail(), w = this.world, row = must(UPGRADES[this.selected], 'the chosen upgrade');
-    label(c, "Isolde's order book", b.x + 14, b.y + 22, { size: 24, color: 'cream', outline: true });
-    label(c, closeHint(undefined, 'leave'), b.x + b.w - 14, b.y + 20, { align: 'right', color: 'cream', outline: true });
+    // the bigger touch text leaves the title and the hint no room for each other: both give way
+    const title = "Isolde's order book", hint = closeHint(undefined, 'leave'), size = fitSize(c, title, 190, 24);
+    label(c, title, b.x + 14, b.y + 22, { size, color: 'cream', outline: true });
+    c.font = uiFont(size);
+    const room = b.w - 28 - 10 - c.measureText(title).width;
+    label(c, hint, b.x + b.w - 14, b.y + 20, { size: fitSize(c, hint, room, 16), align: 'right', color: 'cream', outline: true });
     UPGRADES.forEach((u, i) => {
       const box = this.rowBox(i), st = this.status(u.id);
-      label(c, u.name, box.x + 6, box.y + 14, { color: st === 'built' ? 'text_muted' : 'text' });
+      label(c, u.name, box.x + 6, box.y + 14, { size: fitSize(c, u.name, box.w - (st ? 26 : 12), 16), color: st === 'built' ? 'text_muted' : 'text' });
       if (st) label(c, st === 'built' ? '✓' : '…', box.x + box.w - 6, box.y + 14, { align: 'right', color: 'text_muted' });
     });
     label(c, row.name, d.x + 10, d.y + 22, { size: 20 });
-    c.font = uiFont(16);
-    wrap(row.about, d.w - 20, t => c.measureText(t).width).forEach((line, i) => label(c, line, d.x + 10, d.y + 42 + i * 14));
+    const about = fitWrap(c, row.about, d.w - 20, 16, 3);
+    about.lines.forEach((line, i) => label(c, line, d.x + 10, d.y + 42 + i * 14, { size: about.size }));
     const st = this.status(row.id);
     if (st) label(c, st === 'built' ? 'Built' : 'Ready by morning', d.x + 10, d.y + 96, { color: 'text_muted' });
     else {
       label(c, `${row.gold} gold`, d.x + 28, d.y + 92, { color: w.progress.gold >= row.gold ? 'text' : 'hp' });
-      label(c, `(you have ${w.progress.gold})`, d.x + 96, d.y + 92, { color: 'text_muted' });
+      const own = (n: number): { size: number } => ({ size: fitSize(c, `(you have ${n})`, d.w - 96 - 8, 16) });
+      label(c, `(you have ${w.progress.gold})`, d.x + 96, d.y + 92, { ...own(w.progress.gold), color: 'text_muted' });
       row.items.forEach((it, i) => {
         const have = countItem(w.bag, it.item);
-        label(c, `${it.count} ${itemRow(it.item)?.name ?? it.item}`, d.x + 28, d.y + 112 + i * 16, { color: have >= it.count ? 'text' : 'hp' });
-        label(c, `(you have ${have})`, d.x + 96, d.y + 112 + i * 16, { color: 'text_muted' });
+        const need = `${it.count} ${itemRow(it.item)?.name ?? it.item}`;
+        label(c, need, d.x + 28, d.y + 112 + i * 16, { size: fitSize(c, need, 64, 16), color: have >= it.count ? 'text' : 'hp' });
+        label(c, `(you have ${have})`, d.x + 96, d.y + 112 + i * 16, { ...own(have), color: 'text_muted' });
       });
       const btn = this.button();
       label(c, 'Order', btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: orderBlock(w, row) ? 'text' : 'cream' });

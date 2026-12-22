@@ -7,6 +7,7 @@ import { touchActive } from '../engine/input';
 import { ROOM } from '../game/areas/room';
 import { GRID, floating, groundOf, liftablePiece, placeRefusal, turnsOf, type Layout } from '../game/furniture';
 import type { World } from '../game/world';
+import { hudPart } from './hudParts';
 import { hintFor } from './settings';
 import { kitColor, label } from './ui';
 
@@ -60,6 +61,7 @@ export const ROOM_PROP = 'room';
 /** Down the left side, under the purse, a word a key (the touch buttons' own words): what the keys do with a piece in the air, or the key that lifts the piece in reach. Touch buttons name themselves (hud.ts). */
 export function drawFloatHints(c: Ctx, world: World): void {
   if (touchActive()) return;
+  hudPart('lift hint');
   const lines: string[] = [];
   if (world.tower.held) {
     const p = floating(world);
