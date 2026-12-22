@@ -29,6 +29,10 @@
 | `interact` | The interact key reached an actor, a usable prop or a garden plot (a `tile` target with the use `plot`) |
 | `reaction`, `state-changed`, `prop-state-changed` | An element reacted with a lasting state (on an actor, or with `prop` on a prop that catches fire); an actor's or a prop's state changed, by a reaction or by wearing off (see [Lasting states and reactions](states.md)) |
 | `villager-remark` | A spell left a villager Wet or Muddy and they say their line for it over their head, with `feels`: `likes`, `dislikes` or `remarks` |
+| `remembered` | Something the town will remember happened: its deed, who it was done to and where |
+| `learned` | A villager came to know of a happening, and `from` where: `saw`, `found`, or who told them |
+| `witnessed` | A villager who saw the mage do something says what they make of it, over their head |
+| `gossip`, `gossip-reply` | One villager told another a piece of news in these words, over their head; what the other said to it |
 | `talk` | A villager says a line to the mage (same step as the `interact` that reached them). When the line is about a request it carries `request` and `about`: `ask`, `remind`, `thanks` or `sorry` |
 | `request-opened` | A request became available on a new day (the ones of day 1 open silently with the World) |
 | `request-taken` | The mage took a request: from the board, by being asked in talk, or by starting on it |

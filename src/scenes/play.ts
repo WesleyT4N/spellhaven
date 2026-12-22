@@ -680,7 +680,9 @@ export class PlayScene implements Scene {
       // the transition's circle covers the HUD, so its words show only inside the circle too
       const iris = this.irisNow();
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
-      drawNotesText(c, this.notes, this.camera(), at); drawRemarks(c, this.remarks, stateHere(this.world).actors, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
+      drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
+      // last, so that a message box near the side of the screen covers the HUD's words with the HUD
+      drawRemarks(c, this.remarks, stateHere(this.world).actors, this.camera(), at);
       if (iris) c.restore();
     }
     if (this.showDebug) devSeam.debugText?.(c, this);

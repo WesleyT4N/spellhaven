@@ -1,6 +1,6 @@
 # Requests
 
-`src/game/requests.ts` and the table `src/game/data/requests.ts`. A request is a row: who asks, the day it opens and how many days it stays, whether it is pinned to the board or asked in talk, its goal, and what it pays. Its words come from the script: `worded` gives each row in `ROWS` its title, note, ask, reminder, thanks and spoiled line from the entries `request.<id>.*` (see [The script](script.md)). The ten rows of `REQUESTS` are the design doc's ten drafts, the requests of the first week. Beside them are seventeen small daily jobs (`DAILIES`, see [Daily jobs](#daily-jobs) below), and `ALL_REQUESTS` is both tables, which is what the rules walk. What changes during play is in `world.requests`.
+`src/game/requests.ts` and the table `src/game/data/requests.ts`. A request is a row: who asks, the day it opens and how many days it stays, whether it is pinned to the board or asked in talk, its goal, and what it pays. Its words come from the script: `worded` gives each row in `ROWS` its title, note, ask, reminder, thanks and spoiled line from the entries `request.<id>.*` (see [The script](script.md)). The ten rows of `REQUESTS` are the design doc's ten drafts, the requests of the first week. Beside them are seventeen small daily jobs (`DAILIES`, see [Daily jobs](#daily-jobs) below), and `ALL_REQUESTS` is both tables and the asks villagers make because of something that happened (`ASKED`, from `data/asks.ts`, see [The town's memory and gossip](memory.md)), which is what the rules walk. What changes during play is in `world.requests`.
 
 A goal is built from these kinds, and `any` and `all` nest, so a request can have several solutions:
 
@@ -74,14 +74,14 @@ There are seventeen, in `DAILY_ROWS` in `data/requests.ts`:
 
 A chore that reuses a prop a week's request also changes names that request in `waitsFor` (`tobin-plots`, `maren-hearth`, `isolde-forge`, `wick-lantern`) and is not asked until that request has opened and ended. The washing line and the trough are props of their own (`washing` in the gap west of the inn, `trough` east of Tobin's farmhouse), so their jobs need no wait: while the job is open the washing is at stage 1, wet, and the trough at stage 1, empty, and the spell puts them back to stage 0. Fire on the wet washing spoils the job and leaves it at stage 2, scorched (`washing-scorched.png`).
 
-`world.requests.dailyJobs` says whether a world has daily jobs. `newGame` sets it; a plain `newWorld` has none, like the story, so tests and dev scripts get only the week's requests unless they ask. Each morning `newDay` first runs out yesterday's jobs: one the mage took and did not finish fails as `expired` like any request, and one nobody took comes off with no event at all. Then, from day 2 (`DAILY.from`), `openDailies` opens two:
+`world.requests.dailyJobs` says whether a world has daily jobs. `newGame` sets it; a plain `newWorld` has none, like the story, so tests and dev scripts get only the week's requests unless they ask. Each morning `newDay` first runs out yesterday's jobs: one the mage took and did not finish fails as `expired` like any request, and one nobody took comes off with no event at all. Then, from day 2 (`DAILY.from`), `openDailies` opens two, less one for each ask still open because of something that happened (Wes's pick: those come first):
 
 ```mermaid
 flowchart TD
   m["a new day (newDay)"] --> out["yesterday's daily jobs run out:<br/>taken and not done: request-failed expired<br/>never taken: expired, nothing reported"]
   out --> on{"world.requests.dailyJobs<br/>and day 2 or later?"}
   on -- no --> stop["no daily jobs today"]
-  on -- yes --> fits["dailyFits for each of DAILIES:<br/>its villager is alive, it was not yesterday's,<br/>the week request it waitsFor has ended,<br/>and the mage knows a rune for its spell (castable)"]
+  on -- yes --> fits["dailyFits for each of DAILIES:<br/>its villager is alive, it was not yesterday's,<br/>the week request it waitsFor has ended,<br/>no open request uses its props,<br/>and the mage knows a rune for its spell (castable)"]
   fits --> board["pick one board job<br/>with the world's rng"]
   board --> talk["pick one talk job from another villager,<br/>or from the same one if no other fits"]
   talk --> opened["both open: request-opened,<br/>props go to their opening stage"]

@@ -22,6 +22,8 @@ import { dropsIn } from '../game/drops';
 import { itemRow } from '../game/data/items';
 import { requestRow } from '../game/data/requests';
 import { noteDeed, openRequest, setPropStage } from '../game/requests';
+import { isDeedId } from '../game/data/deeds';
+import { remember } from '../game/memory';
 import { spawnMonster } from '../game/monsters';
 import { newLand } from '../game/land';
 import { giveHint, learnShape } from '../game/runes';
@@ -184,6 +186,11 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   stage: { takes: '<area> <prop> <n>', does: 'put a prop in stage n, the look a request would leave it in (an edit; 0 is its own sprite)', run: ({ a, b, c, line }, out) => {
     const area = a ?? '', prop = b ?? '', n = num(c, line);
     out.edit(w => { setPropStage(w, area, prop, n); });
+  } },
+  recall: { takes: '<deed> [about] [count]', does: 'put something in the town\'s memory as if it had just happened where the mage stands, such as `recall beat bramble-imp 2` (an edit)', run: ({ a, b, c, line }, out) => {
+    const id = a ?? '', count = c === undefined ? 1 : num(c, line);
+    if (!isDeedId(id)) throw new Error(`"${line}": "${id}" is not a deed villagers remember`);
+    out.edit(w => { remember(w, [], id, { area: w.mage.area, x: w.mage.x, y: w.mage.y, count, ...(b === undefined ? {} : { about: b }) }); });
   } },
   deed: { takes: '<name>', does: 'report a deed a request waits for, as another system would (an edit)', run: ({ a }, out) => { const id = a ?? ''; out.edit(w => { noteDeed(w, id); }); } },
 };

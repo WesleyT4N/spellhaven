@@ -14,7 +14,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 
 **The mage and magic.** [Actors and the mage](architecture/mage.md) · [Runes and the grimoire](architecture/runes.md) · [Levels and the skill tree](architecture/skills.md) · [Spells and the effect pipeline](architecture/spells.md) · [Lasting states and reactions](architecture/states.md)
 
-**Town life.** [Villagers and talk](architecture/villagers.md) · [Requests](architecture/requests.md) · [The story and the first week](architecture/story.md) · [The quest tracker and the quest log](architecture/quests.md) · [The store, the alchemy bench and eating](architecture/store.md) · [Moving the furniture](architecture/furniture.md) · [Tower upgrades](architecture/tower-upgrades.md)
+**Town life.** [Villagers and talk](architecture/villagers.md) · [The town's memory and gossip](architecture/memory.md) · [Requests](architecture/requests.md) · [The story and the first week](architecture/story.md) · [The quest tracker and the quest log](architecture/quests.md) · [The store, the alchemy bench and eating](architecture/store.md) · [Moving the furniture](architecture/furniture.md) · [Tower upgrades](architecture/tower-upgrades.md)
 
 **Danger.** [Monsters](architecture/monsters.md) · [The defense night](architecture/defense-night.md) · [Hit feel and the knockout](architecture/hit-feel.md)
 
@@ -38,7 +38,7 @@ flowchart LR
   subgraph rules ["Rules (game/), no drawing, no DOM"]
     world["World and stepWorld<br/>world.ts"]
     readers["Shared readers<br/>here.ts, reach.ts"]
-    systems["mage, runes, spells, effects, bag, drops, store,<br/>alchemy, furniture, upgrades, garden, land, weather, timber, monsters, hit feel, villagers, requests,<br/>one file per system"]
+    systems["mage, runes, spells, effects, bag, drops, store,<br/>alchemy, furniture, upgrades, garden, land, weather, timber, monsters, hit feel, villagers, memory, gossip, requests,<br/>one file per system"]
     areas["Areas<br/>area.ts, areas/"]
     data["Content tables<br/>data/"]
     words["The script's reader<br/>script.ts"]

@@ -10,6 +10,7 @@ import type { Effect, Tag, Target } from './effects';
 import type { Hit } from './hitFeel';
 import type { Act } from './intent';
 import type { Reward } from './progress';
+import type { DeedId } from './data/deeds';
 import type { GlassElement, SkyId } from './data/skies';
 import type { ShapeId } from './data/spells';
 import type { Reaction, StateId } from './states';
@@ -82,6 +83,15 @@ export type GameEvent =
   /** A spell left a villager Wet or Muddy and they say so over their head; `feels` is how they take it. */
   | { type: 'villager-remark'; villager: string; line: string; state: 'wet' | 'muddy'; feels: 'likes' | 'dislikes' | 'remarks'; x: number; y: number }
   | { type: 'talk'; villager: string; line: string; /** Pages after the first, when they have more to say. */ more?: string[]; request?: string; about?: 'thanks' | 'sorry' | 'ask' | 'remind' }
+  // the town's memory (memory.ts, gossip.ts): something worth remembering happened; a villager came to know of it
+  // (`from`: 'saw', 'found', or who told them); one told another, in these words over their head; and what the other
+  // said to it, or one who saw it happen (`reply` to whom, when it was told)
+  | { type: 'remembered'; happening: number; deed: DeedId; about: string; x: number; y: number }
+  | { type: 'learned'; villager: string; happening: number; deed: DeedId; from: string }
+  | { type: 'gossip'; villager: string; to: string; happening: number; line: string; x: number; y: number }
+  /** Somebody watching says what they think of what the mage just did. */
+  | { type: 'witnessed'; villager: string; happening: number; line: string; x: number; y: number }
+  | { type: 'gossip-reply'; villager: string; happening: number; line: string; x: number; y: number }
   | { type: 'friendship'; villager: string; gained: number; points: number; hearts: number }
   // forest and gathering (stream D)
   | { type: 'gathered'; prop: string; plant: string; item: string; count: number; x: number; y: number }

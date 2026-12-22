@@ -12,6 +12,7 @@
 | `time` | The day, the minute of the day and the steps into it, whether today began late, and the gold and XP held at dawn | `time.ts` |
 | `villagers` | The day the villagers last saw, and per villager: friendship points, what they have said, where they are on their route, and whether they have died | `villagers.ts` |
 | `monsters` | Each monster's brain (home, target, where its hit is aimed, knockback), the globs in the air, the hit-feel state (pause and slow-motion steps left, frozen steps so far, presses kept, knockout timer) and the `calm` switch | `monsters.ts`, `hitFeel.ts` |
+| `memory` | What the town remembers: the last happenings, all-time counts of each deed, what each villager knows and from whom, who is out telling news, and what has been asked because of what. `gossips`, true in a new game, says whether news is passed on (see [The town's memory and gossip](memory.md)) | `memory.ts`, `gossip.ts` |
 | `requests` | The day requests last saw, and per request that has opened: its status, whether the mage took it, a count for each thing it asks for, the day it opened and ended, and whether its villager has said their piece. Also the deeds done, and whether the villagers post daily jobs (`dailyJobs`, true in a new game) (see [Requests](requests.md)) | `requests.ts` |
 | `tower` | The brew on the bench (recipe, the game minute it began and the one it is ready, whether it is ready), the two quick slots, the furniture's layout: where each piece of the tower room the player has moved now stands, and which way it faces (`layout`), and the piece floating in front of the mage, if any, and which way it is turned (`held`); and the tower upgrades (`upgrades`: the ids built, in order, and the one on order with the day it was ordered) | `tower.ts`, `alchemy.ts`, `furniture.ts`, `upgrades.ts` |
 | `garden` | The plots made so far, by `area:tx,ty` (each with its crop, the days it has grown, whether it is watered today and the day earth last fed it), and the day the plots were last brought up to | `garden.ts` |
@@ -44,7 +45,8 @@ flowchart TD
   td --> hb["stepHotbar<br/>a hotbar slot taken in hand,<br/>food or a potion in hand eaten or drunk"]
   hb --> df["stepDefense<br/>day 3 unlocks defenses, the signs of the night,<br/>making, placing (the action key with a defense in hand) and taking back, traps and wards fire,<br/>the bell and the walk to the inn, dusk, the raid's waves and its boss, the night's end"]
   df --> rm["stepRemarks<br/>a villager a spell just soaked or muddied says so"]
-  rm --> v["stepVillagers<br/>deaths, the morning's rest, walking their routes"]
+  rm --> go["stepGossip<br/>a villager with news walks over and tells it;<br/>one with a use for it asks"]
+  go --> v["stepVillagers<br/>deaths, the morning's rest, walking their routes"]
   v --> n["stepMonsters: think, move, strike, read the hits"]
   n --> x["stepInteract<br/>what the interact key reached"]
   x --> k["stepTalk (talk.ts)<br/>a villager it reached says a line"]
@@ -53,7 +55,10 @@ flowchart TD
   gd --> tm["stepTimber<br/>wind spells that landed on forest trees cut them,<br/>a tree cut through falls and spills its wood"]
   tm --> ls["stepLessons<br/>fire that landed on the rune stone burns its brambles off;<br/>using the bare stone teaches Wall"]
   ls --> dr["stepDrops<br/>a new day sweeps the ground; pieces in this area fall,<br/>bounce and settle; settled ones near him fly to him,<br/>and the ones that reach him go into the bag"]
-  dr --> q["stepRequests<br/>new day: requests open and run out. Count this step's events,<br/>spoil, finish and pay<br/>stepTower: an upgrade ordered on an earlier day is built,<br/>the floating spell (stepFurniture, with the keys as asked),<br/>a brew comes ready, the bench hands over a potion,<br/>what a menu asked for (intent.act), a quick slot pressed<br/>storyAfter: this step's events end the current beat"]
+  dr --> mi["stepMischief<br/>magic on the town's own things"]
+  mi --> rq["stepRequests<br/>new day: requests open and run out. Count this step's events,<br/>spoil, finish and pay"]
+  rq --> me["stepMemory, exclaim<br/>what the town will remember of this step,<br/>and the nearest who saw it calls out"]
+  me --> q["stepTower: an upgrade ordered on an earlier day is built,<br/>the floating spell (stepFurniture, with the keys as asked),<br/>a brew comes ready, the bench hands over a potion,<br/>what a menu asked for (intent.act), a quick slot pressed<br/>storyAfter: this step's events end the current beat"]
   q --> e["stepExits<br/>on an exit: start a crossing (area-leaving)"]
   e --> tb["tidyBar<br/>the hotbar follows what the bag now holds"]
   tb --> d["remove actors at zero HP"]

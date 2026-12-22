@@ -602,6 +602,22 @@
   "icon_sky_storm": {
    "w": 13,
    "h": 14
+  },
+  "bubble": {
+   "w": 24,
+   "h": 24,
+   "slice": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   },
+   "note": "9-slice; what a villager says over their head: paper with a thin outline, bubble_tail under it"
+  },
+  "bubble_tail": {
+   "w": 17,
+   "h": 7,
+   "note": "The point under bubble, laid 2 pixels up over its bottom edge"
   }
  }
 }
