@@ -1,0 +1,152 @@
+// The town and the tower's hill as they stand in a World whose town is still growing (town.ts): huts, building
+// sites and stone houses in the places of the four homes, the load of stone, the travellers and what they build, the tower at the look its
+// upgrades have earned, and the hill's wild patches. Plain readers over the fixed areas (game/areas/town.ts, hill.ts): each
+// state gives one Area object, kept, because the scene and the walkers compare areas by identity.
+import { blob, TILE, type Area, type Exit, type Prop } from '../../../game/area';
+import type { World } from '../../../game/world';
+import { HOMES, BATHE_USE, JOBS_PER_LOAD, NEWCOMERS, POND, STONES_USE, TOWER_LOOKS, TRAVELLER_USE, WAYS, WILDS, type WildKind } from './tables';
+import type { Site, TownState } from './town';
+import { hill } from '../../../game/areas/hill';
+import { town } from '../../../game/areas/town';
+import { must } from '../../../must';
+
+const at = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, fx: number, fy: number, more: Partial<Prop> = {}): Prop =>
+  ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: fx, y: fy }, ...more });
+
+const spot = (tx: number, ty: number): { x: number; y: number } => ({ x: Math.round(tx * TILE), y: Math.round(ty * TILE) });
+/** Where each newcomer builds: the baths south-east of the square by the pond, the gate below the road to the forest. */
+export const SITES: Readonly<Record<string, { x: number; y: number }>> = { bathhouse: spot(34.2, 18.6), waygate: spot(43, 17) };
+/** Where a load of stone is set down: the south-east corner of the square. */
+export const LOAD = spot(26.6, 17.4);
+/** Where the two travellers wait on the square. */
+const WAIT: Record<string, { tx: number; ty: number }> = { sela: { tx: 28.4, ty: 16.1 }, orrin: { tx: 30.8, ty: 15.8 } };
+
+/** Is there a load of stone on the square: enough requests finished, and a hut left to spend it on? */
+export const stonesWait = (t: TownState): boolean => t.growing && t.jobs >= JOBS_PER_LOAD && HOMES.some(h => t.homes[h.id]?.look === 'hut');
+
+/** The newcomers' buildings: their pictures' size, foot and blocked ground. */
+const BUILT: Record<string, Pick<Prop, 'w' | 'h' | 'foot' | 'solid'>> = {
+  bathhouse: { w: 174, h: 179, foot: { x: 86, y: 177 }, solid: { halfW: 75, up: 62, down: 0 } },
+  waygate: { w: 112, h: 122, foot: { x: 55.5, y: 120 }, solid: { halfW: 52, up: 18, down: 2 } },
+};
+/** The bathhouse's pool, in front of its door and to the east. */
+const POOL = { dx: 128, dy: 22 };
+
+/** The town's own props that stand where the baths go. */
+const ON_PLOT = ['bush-3', 'flowers-10'];
+
+/** Stacks of cut stone at a site's two front corners. */
+const stacks = (id: string, x: number, y: number, halfW: number): Prop[] => [-1, 1].map(side =>
+  ({ id: `stack-${id}-${side}`, sprite: 'props/stone-stack.png', x: x + side * (halfW - 14), y: y + 20, w: 58, h: 40, foot: { x: 29, y: 38 } }));
+
+/** The part of a building that shows of it at this point: its walls so far, or the whole house. */
+const look = (kind: string, site: { look: string }, whole: string): string => `props/${site.look === 'stone' ? whole : `walls-${kind}`}.png`;
+
+const begun = (site: Site | undefined): boolean => site?.look === 'laid' || site?.look === 'stone';
+
+function townNow(t: TownState): Area {
+  const props: Prop[] = [];
+  const inn = t.homes['inn'];
+  for (const p of town.props) {
+    // (what grew there is dug up once the baths are begun)
+    if (begun(t.newcomers['sela']) && ON_PLOT.includes(p.id)) continue;
+    const site = t.homes[p.id];
+    if (site) {
+      if (site.look === 'hut') props.push({ ...p, sprite: `props/hut-${p.id}.png`, w: 120, h: 166, foot: { x: 60, y: 164 }, solid: { halfW: 57, up: 52, down: 0 } });
+      else {
+        props.push({ ...p, sprite: look(p.id, site, `stone-${p.id}`), course: site.look === 'stone' ? undefined : site.raised });
+        if (site.look === 'laid') props.push(...stacks(p.id, p.x, p.y, p.solid?.halfW ?? 60));
+      }
+    } else if (p.id === 'cat-roof' && inn && inn.look !== 'stone') {
+      // the inn cat gets stuck on the hut's roof, or on what walls there are
+      const up = inn.look === 'hut' ? 88 : must([9, 40, 65, 90][inn.raised], 'how high the walls stand');
+      props.push({ ...p, x: must(town.props.find(q => q.id === 'inn'), 'the inn').x + 22, foot: { x: p.foot.x, y: 29 + up } });
+    } else props.push(p);
+  }
+  if (stonesWait(t)) props.push({ id: 'stone-load', sprite: 'props/stone-stack.png', ...LOAD, w: 58, h: 40, foot: { x: 29, y: 38 }, solid: { halfW: 26, up: 14, down: 1 }, use: STONES_USE });
+  const exits: Exit[] = [...town.exits];
+  for (const n of NEWCOMERS) {
+    const site = must(t.newcomers[n.id], n.id), stands = { solid: { halfW: 8, up: 4, down: 2 }, use: TRAVELLER_USE };
+    if (site.look === 'waiting') { const w = must(WAIT[n.id], n.id); props.push(at(n.id, n.id, w.tx, w.ty, 48, 48, 24, 43, stands)); }
+    if (!begun(site)) continue;
+    const b = must(BUILT[n.building], n.building), { x, y } = must(SITES[n.building], n.building), up = site.look === 'stone', halfW = b.solid?.halfW ?? 60;
+    props.push({ id: n.building, x, y, ...b, sprite: look(n.building, site, n.building), course: up ? undefined : site.raised });
+    if (!up) props.push(...stacks(n.building, x, y, halfW));
+    props.push({ id: n.id, sprite: `props/${n.id}.png`, x: x - halfW - 26, y: y + 8, w: 48, h: 48, foot: { x: 24, y: 43 }, ...stands });
+    if (up && n.building === 'bathhouse') {
+      const fill = t.pool === 'hot' ? 'pool-hot' : t.pool === 'full' ? 'pool-full' : 'pool';
+      props.push({ id: 'pool', sprite: `props/${fill}.png`, x: x + POOL.dx, y: y + POOL.dy, w: 104, h: 66, foot: { x: 51.5, y: 38 }, solid: { halfW: 48, up: 22, down: 22 }, ...(t.pool === 'hot' ? { use: BATHE_USE } : {}) });
+    }
+    if (up && n.building === 'waygate' && t.way) {
+      const w = WAYS[t.way];
+      exits.push({ id: 'way', x0: x - 20, y0: y + 2, x1: x + 20, y1: y + 14, to: w.to, at: { x: w.x * TILE, y: w.y * TILE }, dir: 'south' });
+    }
+  }
+  return { ...town, props, exits };
+}
+
+/** How each wild thing stands: its picture, and the ground it blocks if it is something to walk round. Each has a box for spells bigger than itself. */
+const WILD: Record<WildKind, (id: string, tx: number, ty: number, n: number) => Prop> = {
+  brambles: (id, tx, ty) => at(id, 'brambles', tx, ty, 32, 34, 16, 31, { solid: { halfW: 13, up: 9, down: 1 }, hit: { halfW: 18, up: 16, down: 8 } }),
+  weeds: (id, tx, ty, n) => at(id, `weeds-${n % 2 + 1}`, tx, ty, 48, 40, 24, 38, { hit: { halfW: 18, up: 14, down: 8 } }),
+  rubble: (id, tx, ty) => at(id, 'rubble', tx, ty, 60, 44, 30, 41, { solid: { halfW: 26, up: 14, down: 1 }, hit: { halfW: 28, up: 18, down: 8 } }),
+  spring: (id, tx, ty) => at(id, 'rock', tx, ty, 32, 32, 16, 27, { solid: { halfW: 13, up: 10, down: 1 }, hit: { halfW: 26, up: 22, down: 14 } }),
+};
+/** A wild piece's prop id, and the patch it is part of (null for a prop that is none). */
+const wildId = (patch: string, i: number): string => `wild:${patch}:${i}`;
+export const patchOf = (prop: string): string | null => /^wild:(.+):\d+$/.exec(prop)?.[1] ?? null;
+
+/** What of the hill's own is not there, or is broken, until the patch beside it is cleared. */
+const LOST: Record<string, { patch: string; sprite?: string }> = {
+  'flowers-1': { patch: 'fallen' }, 'flowers-3': { patch: 'fallen' }, 'flowers-2': { patch: 'door-weeds' }, 'flowers-4': { patch: 'briars' },
+  'flowers-5': { patch: POND }, 'flowers-6': { patch: 'garden-briars' },
+  'lamp-1': { patch: 'fallen', sprite: 'lamp-dark' }, 'lamp-2': { patch: 'door-weeds', sprite: 'lamp-dark' },
+  'fence-1': { patch: 'briars', sprite: 'fence-broken' }, 'fence-2': { patch: 'briars', sprite: 'fence-broken' }, 'fence-3': { patch: 'briars', sprite: 'fence-broken' },
+};
+/** Where an upgrade's piece hangs on the tower's lower looks (the sprite's top left corner on the tower's own), when that is not where it hangs on the finished one. */
+const HUNG: Partial<Record<string, Record<string, readonly [number, number]>>> = {
+  'tower-mended': { 'up-crystal': [80, 95], 'up-pot': [106, 131] },
+  'tower-open': { 'up-crystal': [80, 92], 'up-pot': [112, 74] },
+};
+
+/** How the tower looks from outside, by how many upgrades it has. */
+export const towerLook = (built: number): string => must(TOWER_LOOKS.filter(l => built >= l.from).at(-1), 'a look for the tower').sprite;
+
+function hillNow(cleared: readonly string[], built: number): Area {
+  const sprite = towerLook(built), wild = (patch: string): boolean => !cleared.includes(patch), props: Prop[] = [];
+  const own = must(hill.props.find(p => p.id === 'tower'), 'the tower');
+  for (const p of hill.props) {
+    if (p.id === 'tower') { props.push({ ...p, sprite: `props/${sprite}.png` }); continue; }
+    const hung = HUNG[sprite]?.[p.id];
+    if (hung) { props.push({ ...p, foot: { x: own.foot.x - hung[0], y: own.foot.y + 1 - hung[1] } }); continue; }
+    const lost = LOST[p.id];
+    if (lost && wild(lost.patch)) { if (lost.sprite) props.push({ ...p, sprite: `props/${lost.sprite}.png` }); continue; }
+    props.push(p);
+  }
+  let n = 0;
+  for (const w of WILDS) if (wild(w.id)) w.pieces.forEach(([kind, tx, ty], i) => props.push(WILD[kind](wildId(w.id, i), tx, ty, n++)));
+  if (!wild(POND)) return { ...hill, props };
+  const dry: Area = { ...hill, corners: hill.corners.slice(), props };
+  blob(dry, 'dirt', 8.6, 15.5, 2.1, 2.1);
+  // (the blob's rim is uneven by its ground's kind, so whatever water it left goes too)
+  for (let i = 0; i < dry.corners.length; i++) if (dry.corners[i] === WATER) dry.corners[i] = DIRT;
+  return dry;
+}
+const DIRT = 1, WATER = 3; // places in area.ts's TERRAINS
+
+const kept = new Map<string, Area>();
+const keep = (key: string, make: () => Area): Area => { let a = kept.get(key); if (!a) { a = make(); kept.set(key, a); } return a; };
+
+/** The town as it stands in this World. */
+export function townHere(world: World): Area {
+  const t = world.town;
+  if (!t.growing) return town;
+  const s = (x: Site): string => `${x.look}${x.raised}`;
+  return keep(`town ${[...HOMES.map(h => s(must(t.homes[h.id], h.id))), ...NEWCOMERS.map(n => s(must(t.newcomers[n.id], n.id)))].join(' ')} ${stonesWait(t)} ${t.pool} ${t.way}`, () => townNow(t));
+}
+/** The tower's hill as it stands in this World. */
+export function hillHere(world: World): Area {
+  const t = world.town, built = world.tower.upgrades.built.length;
+  if (!t.growing) return hill;
+  return keep(`hill ${[...t.cleared].sort().join(' ')} ${towerLook(built)}`, () => hillNow(t.cleared, built));
+}

@@ -178,6 +178,8 @@ export function stepMemory(world: World, events: GameEvent[]): void {
       // the night's monsters are told as the night's: held, and the boss beaten
       if (e.kind === 'monster' && e.source === mage.id && !world.defense.night) remember(world, events, 'beat', { area: mage.area, x: e.x, y: e.y, about: e.row });
     } else if (e.type === 'tree-felled') remember(world, events, 'felled', { area: mage.area, x: e.x, y: e.y });
+    else if (e.type === 'building-raised') remember(world, events, 'raised-building', { area: TOWN, x: e.x, y: e.y, about: e.villager });
+    else if (e.type === 'newcomer-settled') remember(world, events, 'newcomer-settled', { area: TOWN, x: e.x, y: e.y, about: e.who });
     else if (e.type === 'floor-entered') { if (e.reached) remember(world, events, 'dug-deep', { ...here, mark: e.floor }); }
     else if (e.type === 'mage-down') { if (!world.defense.night) remember(world, events, 'fainted', here); }
     else if (e.type === 'boss-arrived') m.boss = e.row;

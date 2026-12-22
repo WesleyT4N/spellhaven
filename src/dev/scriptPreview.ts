@@ -25,6 +25,7 @@ import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
 import { newsLine, type Happening } from '../game/memory';
 import { leaves } from '../game/requests';
+import { featurePreview } from '../features/tools';
 import { withTown } from '../game/script';
 import { HEART_POINTS } from '../game/villagers';
 import { newGame, type World } from '../game/world';
@@ -45,7 +46,7 @@ import { drawToasts } from '../scenes/toasts';
 import { storySpeaker } from './scriptCatalogue';
 import { must } from '../must';
 
-registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png'], { query: '?url', import: 'default', eager: true }));
+registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png', '../../assets/props/{sela,orrin,bathhouse,waygate,stone-inn,stone-smithy,stone-farmhouse,stone-cottage}.png'], { query: '?url', import: 'default', eager: true }));
 registerAssetData(import.meta.glob(['../../assets/ui/kit.json', '../../assets/ink.json'], { import: 'default', eager: true }));
 
 /** The preview's copy of the script: the same object the game's `line()` reads, so writing here changes what the screens say. */
@@ -279,6 +280,9 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
       () => toast(withTown(SCRIPT['toast.named']?.[0] ?? '', picked)),
     ] };
   }
+  // a feature's own (src/features/): on a screen of its own, or a line on the picture
+  const own = featurePreview(id);
+  if (own) return { backdrop: 'town', parts: [() => own === 'toast' ? toast(lines[0] ?? '') : { overlay: own() }] };
   if (id.startsWith('garden.')) return { backdrop: 'town', parts: [() => toast(lines[0] ?? '')] };
   if (id === 'toast.named') return { backdrop: 'town', parts: [() => toast(withTown(lines[0] ?? '', townNow()))] };
 

@@ -191,9 +191,12 @@ void main(){
   o = vec4(uInked > 0.5 ? uInk : vCol.rgb * mix(uAmb, vec3(1.0), g) * (1.0 + vGlow * 0.12), 0.0);
 }`;
 
-/** An instanced draw: a base shape and a row of numbers for each instance, filled again every frame. */
+/**
+ * An instanced draw: a base shape and a row of numbers for each instance, filled again every frame. What is drawn twice,
+ * in ink and then in colour, has a mesh for each of its materials over the same numbers, so they are written and sent once.
+ */
 class Inst {
-  readonly mesh: Mesh;
+  readonly meshes: readonly Mesh[];
   readonly cap: number;
   n = 0;
   private readonly g: InstancedBufferGeometry;
@@ -201,7 +204,7 @@ class Inst {
   /** Each attribute's numbers, and how many each instance takes, in the order `spec` gives them. */
   readonly cols: Array<{ a: Float32Array; k: number }> = [];
 
-  constructor(base: BufferGeometry, spec: ReadonlyArray<readonly [string, number]>, material: ShaderMaterial, cap: number) {
+  constructor(base: BufferGeometry, spec: ReadonlyArray<readonly [string, number]>, materials: readonly ShaderMaterial[], cap: number) {
     const g = this.g = new InstancedBufferGeometry();
     g.index = base.index;
     g.setAttribute('position', must(base.getAttribute('position'), 'a shape\'s corners'));
@@ -212,15 +215,15 @@ class Inst {
     }
     g.instanceCount = 0;
     this.cap = cap;
-    this.mesh = new Mesh(g, material);
-    this.mesh.frustumCulled = false;
+    this.meshes = materials.map(m => { const mesh = new Mesh(g, m); mesh.frustumCulled = false; return mesh; });
   }
   /** Room for one more this frame: its index, or -1 when full. */
   next(): number { return this.n < this.cap ? this.n++ : -1; }
   /** Hand this frame's instances to the graphics card. */
   end(): void {
     this.g.instanceCount = this.n;
-    this.mesh.visible = this.n > 0;
+    for (const m of this.meshes) m.visible = this.n > 0;
+    if (!this.n) return; // not drawn, so nothing to send
     for (const a of this.attrs) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; }
   }
 }
@@ -277,8 +280,8 @@ export class ToonFx {
   /** What the stage draws: the particles under one group that stretches map pixels into the scene. */
   readonly scene = new Scene();
   private readonly view = { uRes: { value: new Vector2(1, 1) }, uK: { value: 1 }, uD: { value: 100 }, uInk: { value: new Vector3(...INK) }, uAmb: { value: new Vector3(1, 1, 1) } };
-  private readonly meshes: Record<ToonKind, { fill: Inst; ink: Inst }>;
-  private readonly ground: Inst; private readonly flats: Inst; private readonly haze: Inst; private readonly domes: Inst; private readonly trailInk: Inst; private readonly trails: Inst;
+  private readonly solids: Record<ToonKind, Inst>;
+  private readonly ground: Inst; private readonly flats: Inst; private readonly haze: Inst; private readonly domes: Inst; private readonly trails: Inst;
   private readonly all: Inst[];
   /** The tall grass of the area, which stands until it is planted again. */
   readonly tallGrass: TallGrass;
@@ -296,27 +299,25 @@ export class ToonFx {
       ...(o.see ? { premultipliedAlpha: true } : {}),
     });
     const sun = { value: SUN };
-    const m: Partial<Record<ToonKind, { fill: Inst; ink: Inst }>> = {};
+    const m: Partial<Record<ToonKind, Inst>> = {};
     const order: Inst[] = [];
-    this.ground = new Inst(quad(-1), GROUND_SPEC, mat(GROUND_VERT, GROUND_FRAG, {}), 64);
+    this.ground = new Inst(quad(-1), GROUND_SPEC, [mat(GROUND_VERT, GROUND_FRAG, {})], 64);
     order.push(this.ground);
     for (const k of TOON_KINDS) {
       const base = unindexed(SHAPES[k]());
       // the stretch mirrors the scene, so a mesh's outside faces are its back faces here: the ink hull draws the other side
-      const fill = new Inst(base, MESH_SPEC, mat(MESH_VERT, MESH_FRAG, { uHull: { value: 0 }, uSun: sun }), 2048);
-      const ink = new Inst(base, MESH_SPEC, mat(MESH_VERT, MESH_FRAG, { uHull: { value: HULL }, uSun: sun }, { side: BackSide }), 2048);
-      m[k] = { fill, ink }; order.push(fill, ink);
+      const fill = mat(MESH_VERT, MESH_FRAG, { uHull: { value: 0 }, uSun: sun }), ink = mat(MESH_VERT, MESH_FRAG, { uHull: { value: HULL }, uSun: sun }, { side: BackSide });
+      order.push(m[k] = new Inst(base, MESH_SPEC, [fill, ink], 2048));
     }
-    this.meshes = { spark: must(m.spark, 'sparks'), ember: must(m.ember, 'embers'), core: must(m.core, 'cores'), puff: must(m.puff, 'puffs'), drop: must(m.drop, 'drops'), grain: must(m.grain, 'grains'), rock: must(m.rock, 'rocks'), leaf: must(m.leaf, 'leaves'), plus: must(m.plus, 'pluses'), flame: must(m.flame, 'flames') };
-    this.flats = new Inst(quad(-1), FLAT_SPEC, mat(FLAT_VERT, FLAT_FRAG, { uRunes: runes, uSee: { value: 0 } }), 1024);
-    this.haze = new Inst(quad(-1), FLAT_SPEC, mat(FLAT_VERT, FLAT_FRAG, { uRunes: runes, uSee: { value: 1 } }, { see: true }), 512);
-    this.trailInk = new Inst(quad(0), TRAIL_SPEC, mat(TRAIL_VERT, TRAIL_FRAG, { uWiden: { value: 2 }, uInked: { value: 1 } }, { depthWrite: false }), 2048);
-    this.trails = new Inst(quad(0), TRAIL_SPEC, mat(TRAIL_VERT, TRAIL_FRAG, { uWiden: { value: 0 }, uInked: { value: 0 } }, { depthWrite: false }), 2048);
+    this.solids = { spark: must(m.spark, 'sparks'), ember: must(m.ember, 'embers'), core: must(m.core, 'cores'), puff: must(m.puff, 'puffs'), drop: must(m.drop, 'drops'), grain: must(m.grain, 'grains'), rock: must(m.rock, 'rocks'), leaf: must(m.leaf, 'leaves'), plus: must(m.plus, 'pluses'), flame: must(m.flame, 'flames') };
+    this.flats = new Inst(quad(-1), FLAT_SPEC, [mat(FLAT_VERT, FLAT_FRAG, { uRunes: runes, uSee: { value: 0 } })], 1024);
+    this.haze = new Inst(quad(-1), FLAT_SPEC, [mat(FLAT_VERT, FLAT_FRAG, { uRunes: runes, uSee: { value: 1 } }, { see: true })], 512);
+    this.trails = new Inst(quad(0), TRAIL_SPEC, [mat(TRAIL_VERT, TRAIL_FRAG, { uWiden: { value: 2 }, uInked: { value: 1 } }, { depthWrite: false }), mat(TRAIL_VERT, TRAIL_FRAG, { uWiden: { value: 0 }, uInked: { value: 0 } }, { depthWrite: false })], 2048);
     // half a ball, its flat side down: the sphere is made with its pole up y, and height here is z
-    this.domes = new Inst(new SphereGeometry(1, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), DOME_SPEC, mat(DOME_VERT, DOME_FRAG, {}, { see: true }), 32);
-    order.push(this.flats, this.trailInk, this.trails, this.haze, this.domes);
+    this.domes = new Inst(new SphereGeometry(1, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), DOME_SPEC, [mat(DOME_VERT, DOME_FRAG, {}, { see: true })], 32);
+    order.push(this.flats, this.trails, this.haze, this.domes);
     this.all = order;
-    for (const it of order) root.add(it.mesh);
+    for (const it of order) root.add(...it.meshes);
     this.tallGrass = new TallGrass(root, this.view);
   }
 
@@ -327,12 +328,10 @@ export class ToonFx {
 
   /** A solid shape at (x, y, h), turned by the quaternion q, sized (sx, sy, sz), with a colour that glows by `glow` (0 none, 1 and up shines). */
   mesh(kind: ToonKind, x: number, y: number, h: number, qx: number, qy: number, qz: number, qw: number, sx: number, sy: number, sz: number, r: number, g: number, b: number, glow: number): void {
-    const { fill, ink } = this.meshes[kind];
-    for (const it of [fill, ink]) {
-      const i = it.next(); if (i < 0) return;
-      const c = it.cols;
-      put(c[0], i, x, y, h); put(c[1], i, qx, qy, qz, qw); put(c[2], i, sx, sy, sz); put(c[3], i, r, g, b, 1); put(c[4], i, glow);
-    }
+    const it = this.solids[kind], i = it.next();
+    if (i < 0) return;
+    const c = it.cols;
+    put(c[0], i, x, y, h); put(c[1], i, qx, qy, qz, qw); put(c[2], i, sx, sy, sz); put(c[3], i, r, g, b, 1); put(c[4], i, glow);
   }
 
   /** A flat bit facing the camera (`STAR`, `RUNE` + glyph, or 0 a round blob), `size` game pixels across at the middle of the screen, turned by `rot`, stretched by `stretch` along the way it moves. See-through (`a` under 1) ones are haze: drawn last, uninked. */
@@ -359,12 +358,25 @@ export class ToonFx {
     put(c[0], i, x, y, h); put(c[1], i, radius, time, 0, 0); put(c[2], i, r, g, b, a); put(c[3], i, glow);
   }
 
-  /** One segment of a trail, from a to b, `wa` and `wb` pixels wide at its ends, fading in from `aa` to `ab`: in ink, then in colour. */
-  trail(ax: number, ay: number, ah: number, bx: number, by: number, bh: number, wa: number, wb: number, ra: number, ga: number, ba: number, aa: number, r: number, g: number, b: number, ab: number, glow: number): void {
-    for (const it of [this.trailInk, this.trails]) {
-      const i = it.next(); if (i < 0) return;
-      const c = it.cols;
-      put(c[0], i, ax, ay, ah); put(c[1], i, bx, by, bh); put(c[2], i, wa, wb); put(c[3], i, ra, ga, ba, aa); put(c[4], i, r, g, b, ab); put(c[5], i, glow);
+  /** One straight streak from a to b in one solid colour, `wa` and `wb` pixels wide at its ends: a piece of a lightning bolt. In ink, then in colour. */
+  streak(ax: number, ay: number, ah: number, bx: number, by: number, bh: number, wa: number, wb: number, r: number, g: number, b: number, glow: number): void {
+    const it = this.trails, c = it.cols, i = it.next();
+    if (i < 0) return;
+    put(c[0], i, ax, ay, ah); put(c[1], i, bx, by, bh); put(c[2], i, wa, wb); put(c[3], i, r, g, b, 1); put(c[4], i, r, g, b, 1); put(c[5], i, glow);
+  }
+
+  /**
+   * A trail through the first `n` points of `at` (x, y, h each, its tail first), `width` pixels wide at its head and in
+   * the colour there. It is drawn as a segment between each two points, thin, dim and faint at the tail: in ink, then in colour.
+   */
+  trail(at: Float64Array, n: number, width: number, r: number, g: number, b: number, a: number, glow: number): void {
+    const it = this.trails, c = it.cols;
+    for (let p = 1, k = 3; p < n; p++, k += 3) {
+      const i = it.next(), from = (p - 1) / (n - 1), to = p / (n - 1), dim = 0.75 + 0.25 * from; // how far along the trail the two ends are
+      if (i < 0) return;
+      put(c[0], i, at[k - 3] ?? 0, at[k - 2] ?? 0, at[k - 1] ?? 0); put(c[1], i, at[k] ?? 0, at[k + 1] ?? 0, at[k + 2] ?? 0);
+      put(c[2], i, width * (0.25 + 0.75 * from), width * (0.25 + 0.75 * to));
+      put(c[3], i, r * dim, g * dim, b * dim, a * from); put(c[4], i, r, g, b, a * to); put(c[5], i, glow);
     }
   }
 

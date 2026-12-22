@@ -27,13 +27,13 @@ interface Fit { shade?: number; dx?: number; dy?: number }
 /** A piece of the sprite: x, y, width, height. */
 interface Tex { x: number; y: number; w: number; h: number }
 
-const T = (x: number, y: number, w: number, h: number): Tex => ({ x, y, w, h });
+export const T = (x: number, y: number, w: number, h: number): Tex => ({ x, y, w, h });
 const mix = (a: V, b: V, k: number): V => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 /** How long an edge looks on the screen: sideways by its width, otherwise by how far back and up it goes together. */
 const span = (a: V, b: V): number => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1] + a[2] - b[2]), Math.hypot(a[1] - b[1], a[2] - b[2]) * 0.8);
 
 /** Builds one model. `fx`, `fy` is the sprite's foot point, so a piece of the sprite can be stood up exactly where it is drawn. */
-class Kit {
+export class Kit {
   readonly m: Model;
   constructor(readonly fx: number, readonly fy: number) { this.m = { faces: [], windows: [], foot: [fx, fy] }; }
 
@@ -256,7 +256,8 @@ function crossRoof(k: Kit, c: Cross): void {
   k.tiled([b, c.ridgeY, rh], [a, c.ridgeY, rh], [b, c.back, eh], [a, c.back, eh], c.patch, 0.68);
 }
 
-function inn(): Model {
+/** The inn. Without its `roof` it is the walls alone, as they stand while it is being raised (growth.ts); so with the next three. */
+export function inn(roof = true): Model {
   const k = new Kit(109, 196), D = 72, plaster = T(152, 118, 4, 10);
   // the walls as drawn, and the bay with the door standing out from them
   k.wall(8, 98, 72, 192, 4).wall(148, 98, 211, 192, 4);
@@ -266,6 +267,7 @@ function inn(): Model {
   // the end walls, with the front's beams and stone base carried round, and their gables
   k.wrap(-1, 8, 106, 192, 4, D, 9, 21).wrap(1, 211, 106, 192, 4, D, 210, 198);
   k.triOf([-101, 36, 117], [-101, D, 86], [-101, 4, 86], plaster, 0.76).triOf([102, 36, 117], [102, 4, 86], [102, D, 86], plaster, 0.8);
+  if (!roof) return k.m;
   crossRoof(k, { x0: 1, x1: 219, cap: 38, top: 43, eave: 105, ridgeY: 36, eaveY: 0, back: D, l: 71, r: 148, capL: 108, capR: 112, meet: 70, bayEave: 104,
     cl: 71, cr: 148, cRow: 150, bRow: 113, frontY: -2, patch: T(14, 48, 48, 44) });
   // the chimneys behind the ridge: brick, a stone cap with its top as drawn, and the pots standing on it
@@ -276,7 +278,7 @@ function inn(): Model {
   return k.m;
 }
 
-function cottage(): Model {
+export function cottage(roof = true): Model {
   const k = new Kit(86, 177), D = 61, plaster = T(152, 122, 6, 12);
   k.wall(8, 106, 50, 173, 5).wall(122, 106, 166, 173, 5);
   k.face([79, 86, -1], [92, 86, -1], [52, 133, -1], [119, 133, -1]).wall(49, 133, 123, 179, -1);
@@ -284,6 +286,7 @@ function cottage(): Model {
   k.triOf([-36, 5, 64], [-36, 5, 45], [-36, -1, 45], plaster, 0.76).triOf([36, 5, 64], [36, -1, 45], [36, 5, 45], plaster, 0.8);
   k.wrap(-1, 8, 115, 173, 5, D, 9, 23).wrap(1, 165, 115, 173, 5, D, 164, 150);
   k.triOf([-78, 33, 115], [-78, D, 57], [-78, 5, 57], plaster, 0.76).triOf([79, 33, 115], [79, 5, 57], [79, D, 57], plaster, 0.8);
+  if (!roof) return k.m;
   crossRoof(k, { x0: 1, x1: 173, cap: 20, top: 29, eave: 113, ridgeY: 33, eaveY: 1, back: D + 4, l: 47, r: 124, capL: 79, capR: 92, meet: 45, bayEave: 112,
     cl: 52, cr: 119, cRow: 133, bRow: 86, frontY: -1, patch: T(10, 50, 30, 50) });
   // the chimney at the east end, standing in the front slope
@@ -298,19 +301,21 @@ function cottage(): Model {
  * (0, foot)), each one flat. `backTop` is the row of the ridge's far end. Returns how far back a point of the east
  * slope stands, for what is built on it.
  */
-function gableFront(k: Kit, w: number, apex: number, foot: number, y: number, backTop: number): (sx: number, sy: number) => number {
+export function gableFront(k: Kit, w: number, apex: number, foot: number, y: number, backTop: number, roof = true): (sx: number, sy: number) => number {
   const mid = w / 2, a = (foot - apex) / mid, back = y + apex - backTop, depth = (sx: number, sy: number): number => back + backTop - sy + a * Math.abs(mid - sx);
   k.fit3([mid, apex, y], [0, foot, y], [w, foot, y]).wall(0, foot, w, k.fy + 4, y);
+  if (!roof) return depth;
   const far = foot - (apex - backTop) - 0.5; // the row of the eave's far end, on the same flat slope
   k.face([mid, backTop, back], [mid, apex, y], [0, far, depth(0, far)], [0, foot, y]);
   k.face([mid, apex, y], [mid, backTop, back], [w, foot, y], [w, far, depth(w, far)]);
   return depth;
 }
 
-function smithy(): Model {
-  const k = new Kit(111, 225), on = gableFront(k, 224, 68, 158.5, 3, 0);
+export function smithy(roof = true): Model {
+  const k = new Kit(111, 225), on = gableFront(k, 224, 68, 158.5, 3, 0, roof);
   // the side walls: the front's stonework carried round, up to the beam under the eave
   k.wrap(-1, 13, 148, 222, 3, 72, 20, 52).wrap(1, 211, 148, 222, 3, 72, 204, 172);
+  if (!roof) return k.m;
   // the round chimney stands in the east slope: clean slates where the sprite paints it on the roof, then the chimney itself
   k.face([150, 27, on(150, 27) - 0.4], [181, 49, on(181, 49) - 0.4], [150, 64, on(150, 64) - 0.4], [181, 64, on(181, 64) - 0.4], { dx: -31 });
   k.drum(14.5, 5, 55, 104, 167, 8, 54.5).level(40, 69, 50, 60, 167);
@@ -318,9 +323,10 @@ function smithy(): Model {
   return k.m;
 }
 
-function farmhouse(): Model {
-  const k = new Kit(99, 198), on = gableFront(k, 199, 62, 147, 2, 0);
+export function farmhouse(roof = true): Model {
+  const k = new Kit(99, 198), on = gableFront(k, 199, 62, 147, 2, 0, roof);
   k.wrap(-1, 12, 137, 198, 2, 63, 13, 29).wrap(1, 187, 137, 198, 2, 63, 186, 170);
+  if (!roof) return k.m;
   // the stove pipe in the east slope
   k.face([167, 58, on(167, 58) - 0.4], [183, 71, on(183, 71) - 0.4], [167, 104, on(167, 104) - 0.4], [183, 104, on(183, 104) - 0.4], { dx: -20 });
   k.drum(7.5, 3, 31, 64, 123, 6, 76).level(68, 84, 28, 34, 123);

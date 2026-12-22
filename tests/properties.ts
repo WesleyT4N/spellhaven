@@ -665,7 +665,7 @@ check('a shot fired from anywhere lands or bursts within its range and its time'
   const w = newWorld();
   stateIn(w, 'town').actors = []; // an empty town, so only props and the edge can stop it
   // with its tall grass burned off: a fire the shot lit in it could go on to land effects of its own
-  w.land.areas['town'] = { fire: {}, ash: Object.fromEntries([...must(tallMask('town'), 'the meadow')].flatMap((t, i) => (t ? [[i, w.time.day]] : []))), ditch: {}, damp: {}, bloom: {} };
+  w.land.areas['town'] = { fire: {}, ash: Object.fromEntries([...must(tallMask(areaOf('town')), 'the meadow')].flatMap((t, i) => (t ? [[i, w.time.day]] : []))), ditch: {}, damp: {}, bloom: {} };
   fc.pre(!exitAt(town, p.x, p.y)); // standing on the road out of town would carry him to the forest first
   w.mage.x = p.x; w.mage.y = p.y; w.mage.dir = d;
   const row = must(SPELLS[0], 'SPELLS[0]');
@@ -1943,7 +1943,7 @@ check('the ground keeps its books: whatever is cast at it, a cell is never burni
   fc.tuple(seed, fc.constantFrom<[string, number, number]>(['town', 15, 17], ['town', 9.6, 22.6], ['town', 38.4, 14.6], ['forest', 27.6, 12.4], ['forest', 33, 14]),
     fc.array(fc.record({ runes: fc.array(fc.nat(3), { minLength: 1, maxLength: MAX_RUNES }), shape: fc.constantFrom(...SHAPE_IDS), dir: fc.constantFrom<Dir>('north', 'east', 'south', 'west'), wait: fc.integer({ min: 1, max: 120 }) }), { minLength: 1, maxLength: 8 })),
   ([s, [area, tx, ty], casts]) => {
-    const w = newWorld(s), a = areaOf(area), tall = must(tallMask(area), area);
+    const w = newWorld(s), a = areaOf(area), tall = must(tallMask(a), area);
     w.mage.area = area;
     stateIn(w, area).actors = [];
     const p = roomNear(a, tx * TILE, ty * TILE, w.mage.feet, []);

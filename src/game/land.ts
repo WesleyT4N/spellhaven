@@ -16,7 +16,7 @@ import { spellRow, type SpellRow } from './data/spells';
 import { monsterRow } from './data/monsters';
 import { landEffect, type Tag } from './effects';
 import type { GameEvent } from './events';
-import { areaHere, stateHere } from './here';
+import { areaHere, builtArea, stateHere } from './here';
 import { rand } from './rng';
 import { fireRuns, raining } from './sky';
 import { propStateOf, stateOf } from './states';
@@ -76,11 +76,12 @@ const isPlot = (p: Prop): boolean => p.sprite.startsWith('props/plot-soil');
 
 /** What an area's ground can do, worked out once from its map: which cells grow tall grass, which can be dug, which are open water. */
 interface Lay { tall: Uint8Array; dig: Uint8Array; water: Uint8Array; answers: readonly Prop[] }
-const lays = new Map<string, Lay>();
-function layOf(id: string): Lay {
-  const had = lays.get(id);
+/** Kept per state of the area: a building that goes up in a growing town (features/growing/) takes the ground it stands on. */
+const lays = new WeakMap<Area, Lay>();
+function layOf(a: Area): Lay {
+  const had = lays.get(a);
   if (had) return had;
-  const a = areaOf(id), n = colsOf(a) * rowsOf(a), lay: Lay = { tall: new Uint8Array(n), dig: new Uint8Array(n), water: new Uint8Array(n), answers: a.props.filter(p => p.catches ?? p.stages) };
+  const id = a.id, n = colsOf(a) * rowsOf(a), lay: Lay = { tall: new Uint8Array(n), dig: new Uint8Array(n), water: new Uint8Array(n), answers: a.props.filter(p => p.catches ?? p.stages) };
   for (let i = 0; i < n; i++) {
     const { x, y } = cellMiddle(a, i), ground = terrainAtPx(a, x, y);
     if (ground === 'water') { lay.water[i] = 1; continue; }
@@ -93,14 +94,14 @@ function layOf(id: string): Lay {
     if (![[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx = 0, dy = 0]) => cornerAt(a, tx + dx, ty + dy) === 'grass')) continue;
     if ((TALL_GRASS[id] ?? []).some(p => ((x / TILE - p.x) / p.rx) ** 2 + ((y / TILE - p.y) / p.ry) ** 2 <= 1 + (spotHash(i, i >> 3, 71) - 0.5) * 0.35)) lay.tall[i] = 1;
   }
-  lays.set(id, lay);
+  lays.set(a, lay);
   return lay;
 }
-/** Which cells of an area grow tall grass when nothing has happened to them (1 or 0 by cell number); null for an area with none. */
-export const tallMask = (id: string): Uint8Array | null => (isLandArea(id) ? layOf(id).tall : null);
+/** Which cells of an area, as its buildings stand, grow tall grass when nothing has happened to them (1 or 0 by cell number); null for an area with none. */
+export const tallMask = (a: Area): Uint8Array | null => (isLandArea(a.id) ? layOf(a).tall : null);
 
 /** Is this cell open water (a pond)? */
-export const openWater = (id: string, i: number): boolean => isLandArea(id) && layOf(id).water[i] === 1;
+export const openWater = (id: string, i: number): boolean => isLandArea(id) && layOf(areaOf(id)).water[i] === 1;
 
 /** What has happened to an area's ground, if anything has. */
 export const landIn = (world: World, id: string): AreaLand | undefined => world.land.areas[id];
@@ -109,13 +110,13 @@ const makeLand = (world: World, id: string): AreaLand => world.land.areas[id] ??
 /** Is tall grass standing on this cell now (burning or not)? */
 export function tallAt(world: World, id: string, i: number): boolean {
   const land = landIn(world, id);
-  return isLandArea(id) && layOf(id).tall[i] === 1 && land?.ash[i] === undefined && land?.ditch[i] === undefined;
+  return isLandArea(id) && layOf(builtArea(world, id)).tall[i] === 1 && land?.ash[i] === undefined && land?.ditch[i] === undefined;
 }
 /** Is this cell too damp to burn: wetted by a spell, or beside open water or a ditch with water in it? */
 export function dampAt(world: World, id: string, i: number): boolean {
   const land = landIn(world, id), a = areaOf(id);
   if ((land?.damp[i] ?? 0) > world.step) return true;
-  return ROUND.some(([dx, dy]) => { const o = cellBeside(a, i, dx, dy); return o >= 0 && (layOf(id).water[o] === 1 || (land?.ditch[o] ?? 0) > 0); });
+  return ROUND.some(([dx, dy]) => { const o = cellBeside(a, i, dx, dy); return o >= 0 && (layOf(a).water[o] === 1 || (land?.ditch[o] ?? 0) > 0); });
 }
 const fuel = (world: World, id: string, i: number): boolean => i >= 0 && tallAt(world, id, i) && landIn(world, id)?.fire[i] === undefined && !dampAt(world, id, i);
 
@@ -150,7 +151,7 @@ export function light(world: World, events: GameEvent[], id: string, i: number, 
 
 /** Wet a cell: its fire goes out, a ditch takes the water, ash comes up in flowers, and it will not burn for a while. */
 export function wet(world: World, events: GameEvent[], id: string, i: number, quiet = false): void {
-  if (i < 0 || layOf(id).water[i] === 1) return;
+  if (i < 0 || openWater(id, i)) return;
   const land = makeLand(world, id), at = { ...cellMiddle(areaOf(id), i), ...(quiet ? { quiet } : {}) };
   if (land.fire[i] !== undefined) {
     delete land.fire[i];
@@ -177,7 +178,7 @@ const BOLT_FROM = 4;
 
 /** Dig a run of cells into a ditch. If every one of them that can be dug already is, the earth fills them in again instead (a bolt's `furrow`, dug bit by bit as it flies, never does). */
 function dig(world: World, events: GameEvent[], id: string, cells: readonly number[], furrow?: { t: number }): void {
-  const lay = layOf(id), can = [...new Set(cells)].filter(i => i >= 0 && lay.dig[i] === 1);
+  const lay = layOf(builtArea(world, id)), can = [...new Set(cells)].filter(i => i >= 0 && lay.dig[i] === 1);
   if (!can.length) return;
   const land = makeLand(world, id), a = areaOf(id);
   if (!furrow && can.every(i => land.ditch[i] !== undefined)) { fill(world, events, id, can); return; }
@@ -198,6 +199,21 @@ function fill(world: World, events: GameEvent[], id: string, cells: readonly num
     if (land.ditch[i] === undefined) continue;
     delete land.ditch[i];
     events.push({ type: 'land-filled', ...cellMiddle(areaOf(id), i) });
+  }
+}
+
+/**
+ * A building of the growing town went up (features/growing/): what was dug, burning or burned on the ground it takes is gone, and
+ * the dry furrows his earth spells left in front of it, up to `round` pixels from its door, are raked over. A ditch with water in it stays.
+ */
+export function clearLand(world: World, id: string, at: { x: number; y: number }, round = 0): void {
+  const land = landIn(world, id);
+  if (!land) return;
+  const a = builtArea(world, id), lay = layOf(a);
+  for (const table of [land.fire, land.ash, land.ditch, land.damp, land.bloom]) for (const key of Object.keys(table)) if (lay.dig[Number(key)] !== 1) delete table[key];
+  for (const [key, water] of Object.entries(land.ditch)) {
+    const c = cellMiddle(a, Number(key));
+    if (water <= 0 && Math.hypot(c.x - at.x, c.y - at.y) <= round) delete land.ditch[key];
   }
 }
 
@@ -294,7 +310,7 @@ function readSpells(world: World, events: GameEvent[], id: string): void {
 /** Fire landing on (or water reaching) whatever answers to it near a cell: the same effect a spell lands, in the mage's name. */
 function reachProps(world: World, events: GameEvent[], id: string, i: number, tag: 'fire' | 'water'): void {
   const at = cellMiddle(areaOf(id), i);
-  for (const p of layOf(id).answers) {
+  for (const p of layOf(builtArea(world, id)).answers) {
     if (!propNear(p, at.x, at.y, tag === 'fire' ? LAND.touch - LAND.cell / 2 : LAND.drink)) continue;
     // fire only lights what is not burning yet; a ditch only waters what is planted
     if (tag === 'fire' ? p.catches && propStateOf(world, id, p.id) !== null : !isPlot(p)) continue;
@@ -319,7 +335,7 @@ function stepFire(world: World, events: GameEvent[], id: string, land: AreaLand,
   const runs = fireRuns(world); // it hardly spreads in the rain
   const chance = (base: number, dx: number, dy: number): number => base * runs * Math.max(0, 1 + LAND.breeze * (dx * b.x + dy * b.y) / Math.hypot(dx, dy));
   // what stands burning on or beside tall grass lights it: a bale of hay, a Bramble Imp running through
-  for (const p of layOf(id).answers) {
+  for (const p of layOf(builtArea(world, id)).answers) {
     if (!p.catches || propStateOf(world, id, p.id) !== 'burning') continue;
     for (const i of cellsRound(a, p.x, p.y - 4, LAND.touch)) if (rand(world.rng) < LAND.spread) light(world, events, id, i, true);
   }
@@ -337,7 +353,7 @@ function stepFire(world: World, events: GameEvent[], id: string, land: AreaLand,
 
 /** The water's own step: each ditch cell takes one less than the fullest beside it, so it runs out from a pond, and sinks away when it is cut off. */
 function stepWater(world: World, events: GameEvent[], id: string, land: AreaLand): void {
-  const a = areaOf(id), lay = layOf(id), keys = Object.keys(land.ditch);
+  const a = areaOf(id), lay = layOf(a), keys = Object.keys(land.ditch);
   if (!keys.length) return;
   if (world.step % LAND.flow === 0) {
     const dammed = new Set(stateHere(world).actors.filter(o => isPillar(o) && alive(o)).map(o => landCell(a, o.x, o.y)));

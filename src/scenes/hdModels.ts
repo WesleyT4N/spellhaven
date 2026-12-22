@@ -17,13 +17,15 @@ export const hingeOf = (path: string): number | undefined => assetModel(path)?.h
 
 /**
  * The model for a prop's sprite, or undefined if it stands as a card or lies flat (shapes.ts says which). `id`
- * chooses among the shapes of a kind that has several (trees), so a prop keeps its shape.
+ * chooses among the shapes of a kind that has several (trees), so a prop keeps its shape. `course` names the shape
+ * instead, for the walls of a building going up (Prop.course).
  */
-export function modelFor(path: string, id: string): Model | undefined {
+export function modelFor(path: string, id: string, course?: number): Model | undefined {
   const kind = shapeOf(path).shape;
   if (kind !== 'box' && kind !== 'model') return undefined;
   const shapes = assetModel(path)?.shapes;
   if (!shapes?.length) return undefined;
+  if (course !== undefined) return shapes[Math.min(course, shapes.length - 1)];
   let n = 7;
   for (let i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) >>> 0;
   return shapes[n % shapes.length];

@@ -11,7 +11,6 @@
 // (talk.ts) asks requestTalk for the villager's line before it picks one of its own.
 import { alive, newActor } from './actors';
 import { roomNear } from './area';
-import { areaOf } from './areas';
 import { countItem, removeItem } from './bag';
 import { ASK } from './data/asks';
 import { ALL_REQUESTS, DAILIES, DAILY, requestRow, type Goal, type PropStage, type RequestRow } from './data/requests';
@@ -25,7 +24,7 @@ import { skillTimes } from './skills';
 import { RUNES } from './data/runes';
 import { addFriendship, HEART_POINTS, villagerAlive } from './villagers';
 import type { World } from './world';
-import { stateIn } from './here';
+import { builtArea, stateIn } from './here';
 import { happening, knowing, newsLine } from './memory';
 import { clearAllProps, clearProps, lightProp, propStateOf } from './states';
 import { tideTurns, underTide } from './tide';
@@ -249,7 +248,7 @@ function open(world: World, events: GameEvent[], row: RequestRow): void {
   if (row.spawn) {
     const s = row.spawn, here = stateIn(world, row.area).actors;
     const actors = world.mage.area === row.area ? [world.mage, ...here] : here;
-    const at = roomNear(areaOf(row.area), s.x, s.y, s.feet, actors);
+    const at = roomNear(builtArea(world, row.area), s.x, s.y, s.feet, actors);
     here.push(newActor({ id: s.id, kind: 'obstacle', team: 'wild', row: s.row, x: at.x, y: at.y, maxHp: s.hp, feet: { ...s.feet } }));
   }
   events.push({ type: 'request-opened', request: row.id, source: row.source });
@@ -463,7 +462,7 @@ function stepTideGoals(world: World, events: GameEvent[], row: RequestRow, st: R
   if (!tides.length) return false;
   const turned = tideTurns(world);
   for (const { g, i } of tides) {
-    const p = areaOf(row.area).props.find(o => o.id === g.prop);
+    const p = builtArea(world, row.area).props.find(o => o.id === g.prop);
     if (p && underTide(world, row.area, p.x, p.y)) { fail(world, events, row, st, 'spoiled'); return true; }
     if (turned) st.counts[i] = 1;
   }

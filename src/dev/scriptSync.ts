@@ -5,7 +5,8 @@
 //   order, section, group, label, who, note, max, min, most, tokens   the entry's row of the catalogue
 // An entry whose `lines` differ from its `game` has been edited on the page and is not in the game yet.
 // Everything here is pure: scripts/scriptsync.ts reads and writes the files, and docs/SCRIPT.md has the routine.
-import { checkScript, scriptCatalogue, type ScriptEntry } from './scriptCatalogue';
+import { checkScript, scriptCatalogue } from './scriptCatalogue';
+import type { ScriptEntry } from './scriptEntry';
 import { isRecord, isStrings, keysOf } from '../guards';
 
 export type Script = Record<string, string[]>;

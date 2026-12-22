@@ -6,6 +6,7 @@
 //                      plays a toon effect on the test ground)
 import { getScene, setScene, type Scene } from '../../scenes/scene';
 import { LabScene, TABS, type Tab } from './lab';
+import type { TestGround } from './testGround';
 import { watched } from '../hook';
 import type { World } from '../../game/world';
 
@@ -57,23 +58,24 @@ function makeLabHook() {
     /** Advance the lab n steps, for when the game's clock is stopped (window.spellhaven.manual()). */
     step(n = 1): void { for (let i = 0; i < n; i++) lab?.update(); },
     /** View settings: spellhavenLab.view({ zoom: 3, bg: 'dark', paused: true, speed: 0.5, dir: 'south', ink: false }). */
-    view(o: Partial<Pick<LabScene, 'zoom' | 'bg' | 'paused' | 'ink' | 'speed' | 'dir' | 'grid' | 'marks' | 'fitted' | 'stand' | 'flip' | 'angle' | 't' | 'mana' | 'respawn' | 'boxes'>> & { along?: string[] }): void {
+    view(o: Partial<Pick<LabScene, 'zoom' | 'bg' | 'paused' | 'ink' | 'speed' | 'dir' | 'grid' | 'marks' | 'fitted' | 'stand' | 'flip' | 'angle' | 't'>> & Partial<Pick<TestGround, 'mana' | 'respawn' | 'boxes'>> & { along?: string[] }): void {
       if (!lab) return;
-      const { along, ...rest } = o;
+      const { along, mana = lab.ground.mana, respawn = lab.ground.respawn, boxes = lab.ground.boxes, ...rest } = o;
       Object.assign(lab, rest);
+      Object.assign(lab.ground, { mana, respawn, boxes });
       if (along) lab.along = new Set(along);
       lab.refresh();
     },
     /** Test ground: cast a spell by its id in the spell table, as its runes and then cast. */
     cast(spell: string): void { openLab('play', spell); },
     /** Test ground: its World (plain data), or null before the tab has been opened. */
-    get world(): World | null { return lab?.ground?.scene.world ?? null; },
+    get world(): World | null { return lab?.ground.scene?.world ?? null; },
     /** Test ground: the last few events as text. */
-    log: (): string[] => [...(lab?.log ?? [])],
+    log: (): string[] => [...(lab?.ground.log ?? [])],
     /** Tweak one value: spellhavenLab.set('fx/effects.json', 'effects.fireball-shot.fps', 20). */
-    set(json: string, path: string, value: number | boolean | string): void { lab?.set(json, path, value); lab?.refresh(); },
+    set(json: string, path: string, value: number | boolean | string): void { lab?.tweaks.set(json, path, value); lab?.refresh(); },
     /** Unsaved tweaks, by file. */
-    dirty: (): Record<string, string[]> => lab?.dirty() ?? {},
+    dirty: (): Record<string, string[]> => lab?.tweaks.dirty() ?? {},
     /** Write a file back through the dev server (npm run dev). */
     save: (json: string): Promise<boolean> => lab?.save(json) ?? Promise.resolve(false),
     state: (): { open: boolean; tab?: Tab; pick?: string; t?: number; canSave?: boolean | null } => (lab ? { open: isOpen(), tab: lab.tab, pick: lab.pick[lab.tab], t: lab.t, canSave: lab.canSave } : { open: false }),

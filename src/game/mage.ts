@@ -1,5 +1,6 @@
 // The player's mage: an actor with a velocity, mana, a cast and a dodge step. Pure rules, stepped with one Intent per step; drawing lives
 // in src/scenes/play.ts.
+import { manaSteps } from '../features/content';
 import { alive, dirOf, dirToward, newActor, setState, vecOf, type Actor } from './actors';
 import { moveActor } from './area';
 import { areaOf } from './areas';
@@ -235,7 +236,7 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (m.dodgeCd > 0) m.dodgeCd--;
   // a mage with no HP left does nothing and goes nowhere
   if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; m.using = null; m.lock = null; return; }
-  regenMana(m, regenSteps(world, MANA_REGEN_STEPS));
+  regenMana(m, manaSteps(world, regenSteps(world, MANA_REGEN_STEPS)));
   stepLock(world, intent, events);
   // locked on, he faces his target whatever else he does, except through a dodge, which keeps its own direction
   if (m.state !== 'dodge' || m.t >= DODGE_STEPS) faceLock(world);

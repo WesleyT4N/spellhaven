@@ -18,11 +18,12 @@ The lab names no asset. `catalogue.ts` sorts what the asset registry holds into 
 flowchart LR
   reg["engine/assets.ts<br/>assetPaths, assetDataPaths, assetData"] --> cat["catalogue.ts<br/>buildCatalogue: sprites, clips, effects, sounds"]
   cat --> scene["LabScene (lab.ts, stage.ts)<br/>draws on the game canvas"]
-  cat --> panels["Side panels (DOM)<br/>lists, view controls, settings"]
-  panels -- "setAt: edits the object in place" --> json["the JSON objects the game reads<br/>effects.json, mage.json"]
+  cat --> panels["Side panels (DOM)<br/>lists, view controls (lab.ts),<br/>settings (settingsForm.ts)"]
+  panels --> tweaks["Tweaks (tweaks.ts)<br/>each file, and a copy of it as it was"]
+  tweaks -- "setAt: edits the object in place" --> json["the JSON objects the game reads<br/>effects.json, mage.json"]
   json --> scene
   json -. "same objects" .-> game["PlayScene, game/fx.ts"]
-  panels -- "POST /__lab/save" --> save["scripts/labSave.ts<br/>npm run dev only"]
+  tweaks -- "POST /__lab/save" --> save["scripts/labSave.ts<br/>npm run dev only"]
   save -- "formatLike: same layout, one-line diff" --> disk["assets/**/*.json"]
   panels -- "Copy JSON" --> clip["clipboard, on a built page"]
   hook["window.spellhavenLab<br/>npm run drive: lab, labstep, labview, labset"] --> scene
@@ -42,12 +43,12 @@ flowchart LR
 
 ![The lab's test ground after casting Steam](../media/lab-ground.png)
 
-The Test ground tab is the game itself, played with the game's keys, for trying rune combinations and watching the casting animations, effects and sounds together. It is a second `PlayScene` with its own World, so the game the lab was opened over is not touched. `playground.ts` sets that World up and tends it between steps, the way the dev script's edits do; the rules are unchanged. Its Hitboxes switch draws the dev hitbox view (`scenes/devBoxes.ts`, the same one the dev overlay draws in the game) over the test ground, with the legend of its colours in the panel: feet, hurt boxes, shots, spell areas, monster reaches and the aim lock. The State and events button toggles the dev overlay's text there. In the Animations tab, a monster's sheet is drawn with its feet box (yellow) and hurt box (orange) on the foot point when Marks is on.
+The Test ground tab is the game itself, played with the game's keys, for trying rune combinations and watching the casting animations, effects and sounds together. It is a second `PlayScene` with its own World, so the game the lab was opened over is not touched. `TestGround` (`testGround.ts`) owns it and steps it; `playground.ts` sets that World up and tends it between steps, the way the dev script's edits do. The rules are unchanged. Its Hitboxes switch draws the dev hitbox view (`scenes/devBoxes.ts`, the same one the dev overlay draws in the game) over the test ground, with the legend of its colours in the panel: feet, hurt boxes, shots, spell areas, monster reaches and the aim lock. The State and events button toggles the dev overlay's text there. In the Animations tab, a monster's sheet is drawn with its feet box (yellow) and hurt box (orange) on the foot point when Marks is on.
 
 ```mermaid
 flowchart LR
   new["newRange()<br/>town, every rune unlocked,<br/>both rune slots open,<br/>three dummies and a hurt villager"] --> scene["PlayScene<br/>its own World"]
-  keys["readControls()<br/>every 60 Hz step"] -- "mergeControls: presses kept<br/>until the next game step" --> step["LabScene.stepGround<br/>once per game step, slower in slow motion"]
+  keys["readControls()<br/>every 60 Hz step"] -- "mergeControls: presses kept<br/>until the next game step" --> step["TestGround.step<br/>once per game step, slower in slow motion"]
   list["Spell list (every spell under each shape)<br/>spellPresses: shape, runes, then cast"] --> step
   step -- "PlayScene.step(controls)" --> scene
   step --> tend["tendRange<br/>mana topped up, targets come back"]

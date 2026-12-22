@@ -2,6 +2,8 @@
 // villagers' requests each day, trips to the forest, the bench, the defenses and the night. It follows what the
 // game points at (the story's beat, the open requests) and keeps books on the way. `npm run week` prints them.
 // Two players: a prepared one who brews, crafts and sets defenses, and a lazy one who only shows up for the night.
+import { builtArea } from '../game/here';
+import { runErrands } from '../features/tools';
 import { propStateOf } from '../game/states';
 import { alive, vecOf, type Dir } from '../game/actors';
 import { areaOf } from '../game/areas';
@@ -251,11 +253,11 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       for (const g of leaves(r.goal)) {
         // a fire in the town (Tobin's hay): water on every bale still burning
         if (g.kind === 'quench' && r.area === 'town') {
-          for (const id of g.props) if (open(r.id) && propStateOf(w, 'town', id) === 'burning') { bot.rest(12); attempt(`do ${r.id}`, () => bot.castAt('town', must(areaOf('town').props.find(p => p.id === id), `the prop ${id}`), ['water'], 30)); }
+          for (const id of g.props) if (open(r.id) && propStateOf(w, 'town', id) === 'burning') { bot.rest(12); attempt(`do ${r.id}`, () => bot.castAt('town', must(builtArea(w, 'town').props.find(p => p.id === id), `the prop ${id}`), ['water'], 30)); }
           continue;
         }
         if (g.kind !== 'tag' || g.target.kind !== 'prop' || r.area !== 'town') continue;
-        const id = g.target.id, prop = must(areaOf('town').props.find(p => p.id === id), `the prop ${id}`);
+        const id = g.target.id, prop = must(builtArea(w, 'town').props.find(p => p.id === id), `the prop ${id}`);
         for (let i = 0; i < (g.count ?? 1) && open(r.id); i++) {
           bot.rest(12);
           attempt(`do ${r.id}`, () => id.startsWith('plot-') ? bot.castAt('town', prop, [g.tag], 30) : bot.shootProp('town', id, [g.tag]));
@@ -312,7 +314,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     2: () => {
       takeBoard();
       attempt('talk to Old Fen', () => !!bot.talk('fen'));
-      if (open('tobin-plots')) for (const p of areaOf('town').props.filter(q => q.id.startsWith('plot-'))) { bot.rest(10); attempt(`water ${p.id}`, () => bot.castAt('town', p, WATER, 30)); }
+      if (open('tobin-plots')) for (const p of builtArea(w, 'town').props.filter(q => q.id.startsWith('plot-'))) { bot.rest(10); attempt(`water ${p.id}`, () => bot.castAt('town', p, WATER, 30)); }
       if (open('maren-hearth')) attempt('light the hearth', () => bot.shootProp('town', 'hearth', FIRE));
       chores();
       if (!opts.lazy) { forest(hunting(), EVENING_START); handIns(); }
@@ -323,7 +325,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       takeBoard();
       attempt('hear Old Fen out', () => !!bot.talk('fen'));
       attempt('talk to Tobin', () => !!bot.talk('tobin'));
-      if (open('tobin-beetles')) { const c = must(areaOf('town').props.find(p => p.id === 'cabbages'), 'the cabbages'); attempt('wash the beetles off', () => bot.castAt('town', { x: c.x, y: c.y + 4 }, WATER, 34)); }
+      if (open('tobin-beetles')) { const c = must(builtArea(w, 'town').props.find(p => p.id === 'cabbages'), 'the cabbages'); attempt('wash the beetles off', () => bot.castAt('town', { x: c.x, y: c.y + 4 }, WATER, 34)); }
       chores();
       forest(true, EVENING_START);
       handIns();
@@ -350,7 +352,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     5: () => {
       if (!opts.lazy) atBench(() => { if (!bot.act({ kind: 'repair', repair: 'bench' })) note('could not afford the bench'); });
       attempt('talk to Wick', () => !!bot.talk('wick'));
-      if (open('wick-cat')) { const c = must(areaOf('town').props.find(p => p.id === 'cat-roof'), 'the cat on the roof'); attempt('coax the cat down', () => bot.castAt('town', { x: c.x, y: c.y }, EARTH, 34)); }
+      if (open('wick-cat')) { const c = must(builtArea(w, 'town').props.find(p => p.id === 'cat-roof'), 'the cat on the roof'); attempt('coax the cat down', () => bot.castAt('town', { x: c.x, y: c.y }, EARTH, 34)); }
       attempt('talk to Old Fen', () => !!bot.talk('fen'));
       if (open('fen-wound')) attempt('mend Old Fen', () => { const fen = bot.villager('fen'); bot.rest(20); return !!fen && bot.walk(p => dist(p, fen) <= 30 && dist(p, fen) >= 12, { moving: true }) && bot.cast(HEAL); });
       thorns(!opts.lazy);
@@ -394,7 +396,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   for (let day = 1; day <= (opts.lastDay ?? 7); day++) {
     if (w.time.day !== day) break;
     const plan = must(days[day], `the plan for day ${day}`);
-    bot.playDay(() => { learnSkills(); plan(); });
+    bot.playDay(() => { learnSkills(); if (day > 1 && !opts.lazy) runErrands(bot, attempt); plan(); });
     if (w.time.day === day) { note('the day never ended'); break; }
   }
   report.missed.push(...openRequests(w).map(r => r.id).filter(id => !report.missed.includes(id)));

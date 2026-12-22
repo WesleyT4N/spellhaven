@@ -190,11 +190,11 @@ export class HdView {
   private kept: Array<string | number> = []; private seen = 0; private changed = false;
   private keptFor: { area: Area | null; casts: boolean } = { area: null, casts: false };
 
-  /** One piece of still scenery this frame, by what decides how it looks: its id, its picture and where it stands. Nothing is made. */
-  still(id: string, path: string, x: number, y: number): void {
+  /** One piece of still scenery this frame, by what decides how it looks: its id, its picture, where it stands and how far it is built (Prop.course). Nothing is made. */
+  still(id: string, path: string, x: number, y: number, course = 0): void {
     const k = this.kept, i = this.seen;
-    if (k[i] !== id || k[i + 1] !== path || k[i + 2] !== x || k[i + 3] !== y) { k[i] = id; k[i + 1] = path; k[i + 2] = x; k[i + 3] = y; this.changed = true; }
-    this.seen = i + 4;
+    if (k[i] !== id || k[i + 1] !== path || k[i + 2] !== x || k[i + 3] !== y || k[i + 4] !== course) { k[i] = id; k[i + 1] = path; k[i + 2] = x; k[i + 3] = y; k[i + 4] = course; this.changed = true; }
+    this.seen = i + 5;
   }
 
   /** Does the still scenery need recording again: something in it changed, or another area or scene drew last, or the shadows came or went. */

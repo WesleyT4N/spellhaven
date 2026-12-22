@@ -116,11 +116,11 @@ export class WeatherView {
     let px = x + (spotHash(x, y, 94) - 0.5) * 60, ph = top;
     for (let i = 1; i <= n; i++) {
       const f = i / n, nx = i === n ? x : x + (spotHash(i, x + y, 95) - 0.5) * 62 * (1 - f * 0.6), nh = top * (1 - f);
-      v.toon.trail(px, y, ph, nx, y, nh, wide, wide * 0.92, 0.86, 0.9, 1, 1, 1, 1, 0.92, 1, 2.4);
+      v.toon.streak(px, y, ph, nx, y, nh, wide, wide * 0.92, 0.94, 0.95, 0.97, 2.4);
       if (i === 4 || i === 6) {
         const way = i === 4 ? -1 : 1, fx = nx + way * 26, fh = nh - 30;
-        v.toon.trail(nx, y, nh, fx, y, fh, wide * 0.55, wide * 0.4, 0.8, 0.86, 1, 1, 0.8, 0.86, 1, 1, 2);
-        v.toon.trail(fx, y, fh, fx + way * 9, y, fh - 26, wide * 0.4, 0.6, 0.8, 0.86, 1, 1, 0.8, 0.86, 1, 1, 2);
+        v.toon.streak(nx, y, nh, fx, y, fh, wide * 0.55, wide * 0.4, 0.8, 0.86, 1, 2);
+        v.toon.streak(fx, y, fh, fx + way * 9, y, fh - 26, wide * 0.4, 0.6, 0.8, 0.86, 1, 2);
       }
       px = nx; ph = nh;
     }
@@ -147,8 +147,8 @@ export class WeatherView {
       if (sky === 'storm') {
         // a small bolt that swings slowly under its cloud
         const s = Math.sin(t * 1.4) * 3.4;
-        toon.trail(x + s * 0.3, y + 6, h + 10, x + s + 2.4, y + 6, h + 6, 2.6, 2.2, 1, 0.9, 0.5, 1, 1, 0.95, 0.6, 1, 2);
-        toon.trail(x + s + 2.4, y + 6, h + 6, x + s - 0.8, y + 6, h + 0.8, 2.2, 1, 1, 0.95, 0.6, 1, 1, 0.95, 0.6, 1, 2);
+        toon.streak(x + s * 0.3, y + 6, h + 10, x + s + 2.4, y + 6, h + 6, 2.6, 2.2, 1, 0.93, 0.55, 2);
+        toon.streak(x + s + 2.4, y + 6, h + 6, x + s - 0.8, y + 6, h + 0.8, 2.2, 1, 1, 0.95, 0.6, 2);
       }
     }
     if (this.settled) {

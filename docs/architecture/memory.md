@@ -5,7 +5,7 @@ Picked by Wes (2026-12-21): villagers see what the mage's magic did, tell each o
 ```mermaid
 flowchart TD
   sp["The mage's spell lands on<br/>the washing, the hearth, the forge ..."] --> mi["stepMischief<br/>the prop changes"]
-  ev["The step's events: a villager soaked or healed,<br/>a request done, a monster beaten, a tree felled,<br/>a deeper floor, a night held or lost"] --> sm["stepMemory"]
+  ev["The step's events: a villager soaked or healed,<br/>a request done, a monster beaten, a tree felled,<br/>a deeper floor, a night held or lost,<br/>a building raised, a newcomer settled"] --> sm["stepMemory"]
   mi --> rem["remember(world, events, deed, at)"]
   sm --> rem
   rem --> mem[("world.memory<br/>happened, tally, knows")]
@@ -18,8 +18,8 @@ flowchart TD
 ```
 
 - **What is kept.** `happened` is the last `KEEP` (40) happenings, each with its deed, who it was done to, when, where and how many times over. The same deed to the same one on the same day adds to the last. `tally` counts every deed for all time, in all and per villager or kind of monster. `knows` is what each villager knows, from whom (`saw`, `found` or a villager's id), and after how many tellings.
-- **For another system.** Call `remember` with a deed's id to put something in the town's memory, and read it back with `timesDone(world, deed, about?)` or `recent(world, deed?)`. A new deed is a row in `DEED_TABLE` and its lines in the script. `raised-building` and `newcomer-settled` have rows and lines, and nothing reports them yet.
-- **Seeing it.** Whoever is within `SEES` (290 pixels, about nine tiles) knows at once, and the nearest of them turns and calls out. A defense night is known to all, since everyone was in the inn. What nobody saw is found out by the deed's `finder`: Fen the monsters, Wick the felled trees, Isolde the mine, and each owner their own things.
+- **For another system.** Call `remember` with a deed's id to put something in the town's memory, and read it back with `timesDone(world, deed, about?)` or `recent(world, deed?)`. A new deed is a row in `DEED_TABLE` and its lines in the script. The growing town's are `raised-building` and `newcomer-settled`, which `stepMemory` remembers from its events; the one they are about may be a newcomer, whose name comes from the feature (`featureName`).
+- **Seeing it.** Whoever is within `SEES` (290 pixels, about nine tiles) knows at once, and the nearest of them turns and calls out. A defense night is known to all, since everyone was in the inn. What nobody saw is found out by the deed's `finder`: Fen the monsters, Wick the felled trees and raised buildings, Isolde the mine, Maren the newcomers, and each owner their own things.
 - **Passing it on.** From 7 AM to 5:20 PM up to two villagers at a time leave their work to tell somebody who has not heard. The walk goes round what stands in the way (`wayTo` in `defense/field.ts`) and round the mage. The other answers, tells one thing back, and as they part each knows all the other did. Isolde never leaves her forge for it. Maren and Wick share theirs at supper. With the mage out of town the walk only takes its time.
 - **The numbers grow** (Wes's pick): `toldCount` gives a villager who saw it the true number, and three, then five times as many after one and two tellings. Who did what stays true.
 - **Mistakes are only teased about** (Wes's pick): no ask waits for one and no friendship is lost. Whatever the mage's magic spoiled is put right overnight (`mended`).

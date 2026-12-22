@@ -116,7 +116,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
     if (enter) out.edit(enter);
     else out.edit(w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; dropFlights(w); });
   } },
-  ...FEATURE_COMMANDS, // the features' own (src/features/): `floor`, for the mine
+  ...FEATURE_COMMANDS, // the features' own (src/features/): `floor`, for the mine, and the growing town's
   day: { takes: '<n>', does: 'move the calendar on n days (an edit: nothing else a night does happens)', run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.time.day += n; }); } },
   monster: { takes: '<row> <tx> <ty>', does: 'stand a monster at a tile position, as `dev:1`, `dev:2` ... (an edit; no monster lives in town by day)', run: ({ a, b, c, line }, out) => {
     const row = monsterRow(a ?? '').id, x = num(b, line) * TILE, y = num(c, line) * TILE;

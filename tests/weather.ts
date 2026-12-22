@@ -117,7 +117,7 @@ const AT_GLASS = 'area tower-top; tp 4.7 5.6; face n';
 }
 {
   const burning = (sky: string): number => {
-    const w = world(`calm; area forest; weather ${sky}; wait 1`), tall = must(tallMask('forest') ?? undefined, 'tall grass');
+    const w = world(`calm; area forest; weather ${sky}; wait 1`), tall = must(tallMask(areaOf('forest')), 'tall grass');
     const cells = [...tall.keys()].filter(i => tall[i]).slice(0, 60);
     for (const i of cells) light(w, [], 'forest', i, true);
     play(w, 'wait 100');

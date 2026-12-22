@@ -40,7 +40,7 @@ import { drawHud, drawHudText } from './hud';
 import { drawDevBoxes } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
 import { drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
-import { drawRemarks, remarksFromEvents, stepRemarks, type Remark } from './remarks';
+import { drawRemarks, remarksFromEvents, say, stepRemarks, type Remark } from './remarks';
 import { drawDropsHd } from './dropView';
 import { drawFloatFloor, drawFloatHints, floatLift, ROOM_PROP } from './furnitureView';
 import { BagOverlay } from './overlays/bag';
@@ -82,6 +82,7 @@ import { drawIris, irisFull, irisRadius, IRIS_OPEN_STEPS } from './iris';
 import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
 import { isDark } from '../features/looks';
+import type { Hands } from '../features/kinds';
 import { newViews } from '../features/views';
 
 /** How many steps the screen takes to come up from black after a rest. */
@@ -185,6 +186,8 @@ export class PlayScene implements Scene {
   private lastNight: Extract<GameEvent, { type: 'night-ended' }> | null = null;
   /** Menus call this to ask the rules for something. */
   readonly ask = (act: Act): void => { this.pendingAct = act; };
+  /** What a feature's view may do when the mage uses one of its props. */
+  private readonly hands: Hands = { open: o => this.overlays.push(o), ask: this.ask, say: (who, text) => say(this.remarks, who, text) };
 
   /** The opening card has been shown (it is shown once, before the first step of a new game). */
   private opened = false;
@@ -271,6 +274,7 @@ export class PlayScene implements Scene {
       this.timber.step(this.world, this.particles);
       this.barriers.step(this.world, this.particles);
       for (const crash of this.timber.takeCrashes()) { this.feel.thud(crash.side, 0, 2); this.sound.play('tree-crash'); }
+      for (const v of this.views) { const thud = v.takeThud?.(); if (thud) { this.feel.thud(0, 1, thud.tier); this.sound.play(thud.sound); } }
     }
     for (const v of this.views) {
       const memory = this.overlays.open ? null : v.takeMemory();
@@ -326,7 +330,7 @@ export class PlayScene implements Scene {
     this.weather.onEvents(events);
     defenseFx(this.particles, events); // I
     this.barriers.onEvents(events);
-    for (const v of this.views) v.onEvents(events, this.particles);
+    for (const v of this.views) v.onEvents(events, this.particles, this.world);
     this.feel.onEvents(events, this.fx, this.particles, this.world.mage.id);
     this.timber.onEvents(events, this.particles); // wood cutting: a tree shakes at a cut, and falls
     remainsFromEvents(this.remains, events);
@@ -420,6 +424,9 @@ export class PlayScene implements Scene {
         else this.toasts.push({ text: smithGone(this.world) ? 'Nobody takes orders now.' : 'Isolde takes orders by day.', t: 0 });
       } else if (e.use === 'bench' && !events.some(x => x.type === 'brew-collected')) {
         this.menus.open('bench');
+      } else if (e.target.kind === 'prop') {
+        // a feature's own: the growing town's load of stone and its travellers
+        for (const v of this.views) v.used?.(this.world, e.use, e.target.id, this.hands);
       }
     }
   }
@@ -535,8 +542,8 @@ export class PlayScene implements Scene {
     stills.length = 0;
     for (const p of [...this.propsHere(), ...cropProps(world, world.mage.area)]) {
       if (inGround(this.propSprite(p))) continue; // painted with the ground, above
-      if (p.id === held || this.timber.pose(world, world.mage.area, p)) { moving.push(p); continue; }
-      v.still(p.id, this.propSprite(p), p.x, p.y);
+      if (p.id === held || this.views.some(f => f.busy?.(p)) || this.timber.pose(world, world.mage.area, p)) { moving.push(p); continue; }
+      v.still(p.id, this.propSprite(p), p.x, p.y, p.course);
       stills.push(p);
     }
     if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(this.propShape(p)); });
@@ -566,6 +573,7 @@ export class PlayScene implements Scene {
       v.light(ghost.x, ghost.y + 10, 22, 80, 0.35 * ghost.shown, 0.6 * ghost.shown, 0.95 * ghost.shown);
     }
     drawDropsHd(v, world);
+    for (const f of this.views) f.lights?.(v, world);
     if (cave) {
       const k = 1 + 0.04 * Math.sin(world.step * 0.21);
       v.light(world.mage.x, world.mage.y + 6, STAFF_GLOW_H, 190, 1.25 * k, 1.0 * k, 0.7 * k);
@@ -594,6 +602,7 @@ export class PlayScene implements Scene {
   private propHd(p: Prop, night: number, up = 0): void {
     const world = this.world, pose = this.timber.pose(world, world.mage.area, p);
     if (pose) this.timberHd(p, pose);
+    else if (this.views.some(f => f.busy?.(p) && f.draw?.(this.hdView, p, this.propSprite(p)))) return;
     else this.propLights(p, night, this.propShape(p, up));
   }
 
@@ -619,12 +628,12 @@ export class PlayScene implements Scene {
   private propShape(p: Prop, up = 0): number {
     const v = this.hdView, path = this.propSprite(p);
     if (!path) return 0;
-    const kind = shapeOf(path).shape, flatProp = kind === 'flat', model = modelFor(path, p.id);
+    const kind = shapeOf(path).shape, flatProp = kind === 'flat', model = modelFor(path, p.id, p.course);
     let id = 0;
     if (model) id = v.model(path, p.x, p.y, model, { lift: up });
     else {
       const lit = /lantern-lit|forge-hot|hearth\.png/.test(path);
-      const sway = /tree|pine|bush|flowers|dune-grass|hay/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
+      const sway = /tree|pine|bush|flowers|dune-grass|hay|weeds/.test(path) ? (/tree|pine/.test(path) ? 1.3 : 0.6) : 0;
       // a picture that hangs above its ground line (a piece on the tower's spire) is held up by the gap under it, or
       // the card would stand it on the ground
       const above = flatProp ? 0 : Math.max(0, p.foot.y - p.h);
@@ -703,7 +712,7 @@ export class PlayScene implements Scene {
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
       drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
       // last, so that a message box near the side of the screen covers the HUD's words with the HUD
-      drawRemarks(c, this.remarks, stateHere(this.world).actors, this.camera(), at);
+      drawRemarks(c, this.remarks, [...stateHere(this.world).actors, ...this.views.flatMap(f => f.speakers?.(this.world) ?? [])], this.camera(), at);
       if (iris) c.restore();
     }
     if (this.showDebug) devSeam.debugText?.(c, this);

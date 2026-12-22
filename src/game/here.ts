@@ -48,20 +48,22 @@ const laid = new WeakMap<Layout, { base: Area; area: Area }>();
 export const roomAsBuilt = (world: World): Area => withBuilt(world, tower);
 
 /**
- * An area as it is in this World: the fixed area, with the furniture where the player has put it, the sand the
- * tide covers now turned to water (tide.ts), the tower without its stairs until the floor they lead to is open
- * (floors.ts), and a feature's area as the feature says it stands (the mine's floor the mage is on, the mountain's lift
- * open once he has reached a lift stop). Kept per layout, which is why a move replaces `world.tower.layout` rather than
- * writing into it. On top of all that goes what a feature stands on it (the last mage's old spells).
+ * An area as it is built in this World: the fixed area, or as a feature says it stands (the mine's floor the mage is on,
+ * the mountain's lift open once he has reached a lift stop, the town and the tower's hill as far as they have grown), and the tower
+ * without its stairs until the floor they lead to is open (`withBuilt`, for the areas no feature stands).
+ */
+export const builtArea = (world: World, id: string): Area => FEATURE_AREA_IN[id]?.(world) ?? withBuilt(world, areaOf(id));
+
+/**
+ * An area as it is in this World: as it is built (`builtArea`), with the furniture where the player has put it, and the
+ * sand the tide covers now turned to water (tide.ts). Kept per layout, which is why a move replaces `world.tower.layout`
+ * rather than writing into it. On top of all that goes what a feature stands on it (the last mage's old spells).
  */
 export const areaIn = (world: World, id: string): Area => withStanding(world, groundIn(world, id));
 
 function groundIn(world: World, id: string): Area {
-  const fixed = areaOf(id), layout = world.tower.layout;
-  if (fixed.sea) return tideArea(world, fixed);
-  const own = FEATURE_AREA_IN[id];
-  if (own) return own(world);
-  const base = withBuilt(world, fixed);
+  const base = builtArea(world, id), layout = world.tower.layout;
+  if (base.sea) return tideArea(world, base);
   if (id !== FURNISHED || !layout) return base;
   const kept = laid.get(layout);
   let area = kept?.base === base ? kept.area : undefined;

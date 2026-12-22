@@ -28,7 +28,7 @@ export const RECIPES: Recipe[] = [
   { id: 'town-morning', label: 'Town: a free morning', from: 'day-2', script: 'area town' },
   { id: 'forest', label: 'Forest: gathering', from: 'day-3', script: 'area forest' },
   { id: 'beach', label: 'Beach: low tide', from: 'day-3', script: 'area beach' },
-  ...FEATURE_RECIPES, // the features' own (src/features/): the mine's two and the trail's
+  ...FEATURE_RECIPES, // the features' own (src/features/): the mine's two, the trail's and the growing town's
   { id: 'meadow', label: 'Fire and water: the farm', from: 'day-2', script: 'area town; teach; regrow; job tobin-plots; clock 10:00; tp 15 16.8; face w; mana 100' },
   { id: 'wildfire', label: 'Fire and water: the forest', from: 'day-3', script: 'area forest; teach; regrow; clock 13:00; tp 27.6 11.8; face e; mana 100' },
   { id: 'raid-meadow', label: 'Fire and water: a raid', from: 'day-7-evening', script: 'area town; teach; regrow; clock 20:56; tp 38.4 14.6; face e; mana 100' },
@@ -36,7 +36,7 @@ export const RECIPES: Recipe[] = [
   { id: 'raid-night', label: 'Raid: the bell rings', from: 'day-7-evening', script: 'area town; clock 20:58' },
   { id: 'raid-domes', label: 'Raid: barrier domes', from: 'day-7-evening', script: 'area town; give barrier 2; tp 33 16; clock 20:50' },
   { id: 'stormglass', label: 'Weather: the stormglass', from: 'day-6', script: 'upgrade pot; wait 2; upgrade crystal; wait 2; upgrade rack; wait 2; upgrade still; wait 2; upgrade door; wait 2; upgrade stormglass; wait 2; area tower-top; tp 4.7 5.6; face n; mana 999; give potion-blue 6; weather clear; forecast clear' },
-  { id: 'weather-rain', label: 'Weather: a rainy morning', from: 'day-6', script: 'upgrade stormglass; wait 2; area forest; weather rain; forecast fog; clock 9:00' },
+  { id: 'weather-rain', label: 'Weather: a rainy morning', from: 'day-6', script: 'area forest; weather rain; forecast fog; clock 9:00' },
   { id: 'raid-storm', label: 'Weather: a raid in a storm', from: 'day-7-evening', script: 'area town; weather storm; clock 20:50' },
   { id: 'raid-fog', label: 'Weather: a raid in fog', from: 'day-7-evening', script: 'area town; weather fog; clock 20:50' },
   { id: 'tower-rich', label: 'Tower: stocked up', from: 'day-8', script: 'gold 500; give wood 20; give stone 20' },

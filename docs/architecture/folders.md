@@ -133,7 +133,11 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/features/mine/content.ts`, `src/features/mine/look.ts`, `src/features/mine/dev.ts` | What the mine adds to the game's tables; its effects, sounds, music and blows; its script command, snapshots and map marks |
 | `src/features/trail/rules/` | The rules of the last mage's trail: `src/features/trail/rules/tables.ts` (her old spells, `ECHOES`), `src/features/trail/rules/echoes.ts` (how they stand on the maps), `src/features/trail/rules/trail.ts` (the step, and `matchOf`, how close a cast came) and `src/features/trail/rules/events.ts`. See [The last mage's trail](trail.md) |
 | `src/features/trail/content.ts`, `src/features/trail/look/look.ts`, `src/features/trail/look/view.ts`, `src/features/trail/dev.ts` | What the trail stands on the maps; its effects and sounds; what it shows from frame to frame, the answer to a wrong spell and her scenes; its snapshots |
+| `src/features/growing/rules/` | The rules of the growing town: `src/features/growing/rules/tables.ts` (the homes, the travellers, what each building gives, the hill's wild patches, the tower's looks), `src/features/growing/rules/town.ts` (`world.town` and its step), `src/features/growing/rules/grown.ts` (the town and the hill in each state), `src/features/growing/rules/boons.ts` (what awake buildings do to the mage's numbers) and `src/features/growing/rules/events.ts`. See [The growing town](growing-town.md) |
+| `src/features/growing/content.ts`, `src/features/growing/look/look.ts`, `src/features/growing/look/view.ts`, `src/features/growing/look/homes.ts`, `src/features/growing/look/travellers.ts` | What it adds to the game's tables; its effects, sounds and toasts; walls rising, roofs landing, the marks and the awake buildings; the list of homes and the choice between the travellers |
+| `src/features/growing/dev/tools.ts`, `src/features/growing/dev/script.ts`, `src/features/growing/dev/errands.ts` | Its script commands and snapshots, its lines for the script editor, and what the week's bot does about it |
 | `src/dev/commands.ts` | What a command of the script language is, for `script.ts` and the features' own commands |
+| `src/dev/scriptEntry.ts` | What a row of the script's catalogue is, for `scriptCatalogue.ts` and the features' own entries |
 | `src/dev/script.ts` | The script language |
 | `src/dev/ascii.ts` | The world as text |
 | `src/dev/hook.ts` | `window.spellhaven` in the dev build |
@@ -155,9 +159,12 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/dev/devMenus.ts` | The dev build's Jump to and Cheats menus, and `openingWorld`, the snapshot a page opens in |
 | `src/dev/lab/` | The asset lab, dev build only |
 | `src/dev/lab/catalogue.ts` | What it lists and how tweaks are written back, pure |
-| `src/dev/lab/lab.ts` | The lab scene's settings, its two side panels and the test ground |
+| `src/dev/lab/lab.ts` | The lab scene's settings and its two side panels |
+| `src/dev/lab/testGround.ts` | `TestGround`, the game played on the Test ground tab: its play scene, the queued presses of a picked spell, slow motion, the list of events |
+| `src/dev/lab/tweaks.ts` | `Tweaks`, the JSON files being edited: a value set, what changed since the file was opened, undo, writing it back |
+| `src/dev/lab/settingsForm.ts` | The form of inputs for the picked entry's fields |
 | `src/dev/lab/stage.ts` | What it draws between the panels: a sprite or a folder, a clip, an effect, a model file |
-| `src/dev/lab/playground.ts` | The test ground's setup, pure |
+| `src/dev/lab/playground.ts` | The test ground's World and targets, a spell's presses, controls merged for slow motion, pure |
 | `src/dev/lab/dom.ts` | Panel elements |
 | `src/dev/lab/index.ts` | Opening, closing, `window.spellhavenLab` |
 | `script/` | `script.json`, every line of text the player reads, one entry per id; `editor/index.html`, the script editor page; `editor/backdrop-town.png` and `backdrop-tower.png`, the still pictures its previews stand on (editor resources, not game assets). See [The script](script.md) |
@@ -179,6 +186,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/trailsfx.py` | Builds the three sounds of the last mage's old spells from sine partials |
 | `scripts/mineart.py` | `npm run mineart`: cuts the mine's rocks and their cracked looks, the hole, the ladder, the lift and the mine's mouth, the Rubble Mite's and the Drip Slime's strips, and the Stone and Crystal icons, from the PixelLab images in `art-src/mine/` |
 | `scripts/trailart.py` | `npm run trailart`: cuts the last mage's two clips out of the PixelLab sheets in `art-src/trail/` and makes them pale |
+| `scripts/growthart.py` | `npm run growthart`: repaints the finished buildings into the huts, the stone houses, their walls and the tower's lower looks, draws the bathhouse, the gate, the pool and what grows wild on the hill, and copies the two travellers from `art-src/growth/` |
 | `scripts/raidart.py` | `npm run raidart`: cuts the Dusk Moth's, the Bark Ram's, the Balm Toad's, the Briar Mother's and the Slag Golem's strips and stills from the PixelLab pictures in `art-src/raid/`, and draws the weak and resisted marks, the gate arrows, the boss's skull and the element pips into the UI kit |
 | `scripts/lockart.py` | Draws the aim lock's ring, touch button and key hint |
 | `scripts/touchart.py` | Draws the green use face of the big touch button, the clear-runes touch button and its key hint |

@@ -1,6 +1,7 @@
 // The one effect pipeline. A spell does not know what it is for: it lands effects on targets, and each effect
 // carries a tag. Everything else reacts to that: an actor loses or gains HP here, and a request, a prop, a ward or
 // a sound watches for the 'effect-landed' event. Monster hits, potions, wards and traps land effects the same way.
+import { dealtTimes, takenShare } from '../features/content';
 import { hurt, mend, vecOf, type Actor, type Team } from './actors';
 import { moveActor } from './area';
 import { isBoss, MONSTERS, RESIST_DAMAGE, WEAK_DAMAGE } from './data/monsters';
@@ -92,9 +93,10 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   const weak = isWeakTo(a, effect.tag), resisted = resists(a, effect.tag);
   const damage = baseDamage(effect, weak);
   if (damage && a.team !== source.team && a.invuln <= 0 && !shut) {
-    // the mage's own spells hit harder with the Power skill
-    const base = (source.id === world.mage.id ? damage * skillTimes(world, 'damage') * ambush(world, a) : damage)
-      * (effect.tag === 'fire' && effect.react !== false ? fireShare(world) : 1); // rain takes the bite from fire
+    // the mage's own spells hit harder with the Power skill, and what a feature adds to them or takes off a blow at him (a
+    // growing town's smithy and ward stone); rain takes the bite from fire
+    const base = (source.id === world.mage.id ? damage * skillTimes(world, 'damage') * dealtTimes(world, effect.tag) * ambush(world, a) : a === world.mage ? Math.round(damage * takenShare(world)) : damage)
+      * (effect.tag === 'fire' && effect.react !== false ? fireShare(world) : 1);
     // a Lantern Shade made Wet has its light out, and takes more from everything until it dries
     const doused = stateOf(world, a.id) === 'wet' ? douseTimes(a) : 1;
     const amount = hurt(a, base * (weak ? WEAK_DAMAGE : resisted ? RESIST_DAMAGE : 1) * doused);

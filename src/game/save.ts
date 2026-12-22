@@ -100,9 +100,12 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 21 to 22: the town's memory (memory.ts). A game saved before it has nothing to remember yet; one that was started
   // as a new game (the story runs in it) has villagers who gossip from now on.
   21: world => { world.memory = { gossips: isObject(world.story) && world.story.guided === true }; },
-  // 22 to 23: the weather (weather.ts). A game saved before it wakes to clear skies, and a game that was started as a
+  // 22 to 23: the growing town (features/growing/). A game saved before it keeps the town, the tower and the hill it knows, all
+  // finished: the missing slot is filled in as a plain new world's.
+  22: () => {},
+  // 23 to 24: the weather (weather.ts). A game saved before it wakes to clear skies, and a game that was started as a
   // new game (the story runs in it) has weather of its own from its next morning; the rest is filled in as a new world's.
-  22: world => {
+  23: world => {
     world.weather = { natural: isObject(world.story) && world.story.guided === true, day: isObject(world.time) ? world.time.day : 1 };
     // the plant moved to beside the door, where he may have put something else: in a room he has changed it stays in its old corner
     const layout = isObject(world.tower) ? world.tower.layout : undefined;

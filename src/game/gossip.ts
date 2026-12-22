@@ -119,7 +119,7 @@ function setOff(world: World): void {
       if (other.id === who || !newsFor(world, who, other.id)) continue;
       const b = free(world, other), at = b && beside(world, b, a);
       if (!at) continue;
-      const len = walkLength(at, a.x, a.y);
+      const len = walkLength(world, at, a.x, a.y);
       if (len === Infinity) continue;
       const walk = Math.ceil(len / (VILLAGER_SPEED / STEP_HZ));
       if (!best || walk < best.walk) best = { who, to: other.id, phase: 'go', x: at.x, y: at.y, t: 0, walk };
@@ -136,7 +136,7 @@ function beside(world: World, b: Actor, a: Actor): { x: number; y: number } | nu
   const near = a.x <= b.x ? -1 : 1;
   for (const [dx, dy] of [[near * 30, 2], [-near * 30, 2], [near * 24, 16], [-near * 24, 16], [0, 24]] as const) {
     if (world.mage.area === TOWN && Math.hypot(b.x + dx - world.mage.x, b.y + dy - world.mage.y) < 24) continue;
-    if (canStand(town(), b.x + dx, b.y + dy, a.feet)) return { x: b.x + dx, y: b.y + dy };
+    if (canStand(town(world), b.x + dx, b.y + dy, a.feet)) return { x: b.x + dx, y: b.y + dy };
   }
   return null;
 }
@@ -151,14 +151,14 @@ function stepVisit(world: World, events: GameEvent[], v: Visit): void {
   if (!a || !alive(a) || injured(a) || sheltering(world, v.who) || leading(world, v.who)) { drop(); return; }
   a.t++; v.t++;
   const home = must(row.route[0], `the daytime spot of ${v.who}`), watched = world.mage.area === TOWN;
-  if (v.phase !== 'back' && (!b || !alive(b) || sheltering(world, v.to) || leading(world, v.to))) turnBack(v, a, home);
+  if (v.phase !== 'back' && (!b || !alive(b) || sheltering(world, v.to) || leading(world, v.to))) turnBack(world, v, a, home);
   if (v.phase === 'tell') {
     if (b) talkTogether(world, events, v, a, b);
     if (v.t < GOSSIP.tell) return;
     // the rest is told as they part, so that nobody walks over twice in a morning with old news
     tellAll(world, events, v.who, v.to);
     tellAll(world, events, v.to, v.who);
-    turnBack(v, a, home);
+    turnBack(world, v, a, home);
     return;
   }
   // nobody in town to see it: the walk only takes its time, and they stand where they would
@@ -172,28 +172,28 @@ function stepVisit(world: World, events: GameEvent[], v: Visit): void {
     drop();
     return;
   }
-  if (!there) { turnBack(v, a, home); return; }
+  if (!there) { turnBack(world, v, a, home); return; }
   if (!watched) { a.x = v.x; a.y = v.y; }
   v.phase = 'tell'; v.t = 0;
   setState(a, 'idle');
 }
 
-function turnBack(v: Visit, a: Actor, home: { x: number; y: number }): void {
+function turnBack(world: World, v: Visit, a: Actor, home: { x: number; y: number }): void {
   v.phase = 'back'; v.t = 0; v.x = home.x; v.y = home.y;
-  v.walk = Math.ceil(Math.min(4000, walkLength(home, a.x, a.y)) / (VILLAGER_SPEED / STEP_HZ));
+  v.walk = Math.ceil(Math.min(4000, walkLength(world, home, a.x, a.y)) / (VILLAGER_SPEED / STEP_HZ));
 }
 
 /** One step of the walk to (v.x, v.y). True once there, or as near as the mage standing there leaves room for. */
 function walkOn(world: World, a: Actor, v: Visit): boolean {
   const left = Math.hypot(v.x - a.x, v.y - a.y), s = (VILLAGER_SPEED / STEP_HZ) * speedShare(world, a.id);
   if (left <= Math.max(s, 1)) { a.x = v.x; a.y = v.y; return true; }
-  const next = (left > 20 ? wayTo(v, a.x, a.y) : null) ?? v;
+  const next = (left > 20 ? wayTo(world, v, a.x, a.y) : null) ?? v;
   const dx = next.x - a.x, dy = next.y - a.y, len = Math.hypot(dx, dy) || 1, go = Math.min(len, s);
   // villagers pass each other, as on their own routes, and step round the mage
   const others = [world.mage, ...townActors(world).filter(o => o.kind !== 'villager')];
   const ux = dx / len, uy = dy / len;
   for (const [mx, my] of [[ux, uy], [-uy, ux], [uy, -ux]] as const) {
-    if (!moveActor(town(), others, a, mx * go, my * go)) continue;
+    if (!moveActor(town(world), others, a, mx * go, my * go)) continue;
     a.dir = facingToward(mx, my) ?? a.dir;
     setState(a, 'walk');
     return false;

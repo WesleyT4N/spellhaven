@@ -2,6 +2,7 @@
 // spells dig ditches; water runs along them from a pond, waters Tobin's plots, drains when dammed, and all of it goes
 // through a save.
 import assert from 'node:assert/strict';
+import { areaOf } from '../src/game/areas';
 import { play } from '../src/dev/script';
 import { TILE } from '../src/game/area';
 import { town } from '../src/game/areas/town';
@@ -22,8 +23,8 @@ const cast = (w: World, runes: string, shape: string, wait = 90): GameEvent[] =>
   play(w, `mana 100; ${runes.split('').map(r => `rune ${r}`).join('; ')}; shape ${shape}; cast; wait ${wait}`);
 
 // ---- where the grass is: some in both areas, none under a prop, on the plots, or where there is no living ground
-for (const id of ['town', 'forest']) assert.ok(must(tallMask(id), id).reduce((n, t) => n + t, 0) > 150, `${id} has tall grass`);
-assert.equal(tallMask('hill'), null);
+for (const id of ['town', 'forest']) assert.ok(must(tallMask(areaOf(id)), id).reduce((n, t) => n + t, 0) > 150, `${id} has tall grass`);
+assert.equal(tallMask(areaOf('hill')), null);
 assert.ok(tallAt(fresh(), 'town', at(7.2, 17)));
 assert.ok(!tallAt(fresh(), 'town', at(24, 14)), 'none on the square');
 

@@ -42,7 +42,7 @@ export function stepShelter(world: World, events: GameEvent[]): void {
     // villagers pass each other, as on their own routes, and wait for anyone else
     const others = [world.mage, ...townActors(world).filter(o => o.kind !== 'villager')];
     a.t++;
-    if (moveActor(town(), others, a, (dx / len) * s, (dy / len) * s)) {
+    if (moveActor(town(world), others, a, (dx / len) * s, (dy / len) * s)) {
       a.dir = dirToward(dx, dy);
       setState(a, 'walk');
     } else setState(a, 'idle');
@@ -53,7 +53,7 @@ export function stepShelter(world: World, events: GameEvent[]): void {
 function bringMage(world: World, events: GameEvent[], x: number, y: number): void {
   const m = world.mage, from = m.area;
   m.area = TOWN;
-  const at = roomNear(town(), x, y, m.feet, townActors(world), m);
+  const at = roomNear(town(world), x, y, m.feet, townActors(world), m);
   m.x = at.x; m.y = at.y;
   m.state = 'idle'; m.t = 0; m.casting = null; m.castSteps = 0; m.castQueued = false; m.using = null; m.vx = 0; m.vy = 0;
   dropFlights(world);
@@ -63,7 +63,7 @@ function bringMage(world: World, events: GameEvent[], x: number, y: number): voi
 export function beginNight(world: World, events: GameEvent[]): void {
   const d = world.defense, list = townActors(world);
   // the mage is called to the square wherever he was, and everyone still outside is in
-  if (world.mage.area !== TOWN) bringMage(world, events, town().start.x, town().start.y);
+  if (world.mage.area !== TOWN) bringMage(world, events, town(world).start.x, town(world).start.y);
   for (const a of list.filter(a => a.kind === 'villager' && alive(a))) shelter(world, events, a);
   list.push(newActor({ id: INN_DOOR.id, kind: 'obstacle', team: 'town', row: 'inn-door', x: INN_DOOR.x, y: INN_DOOR.y, maxHp: DEFENSE.innHp, feet: { halfW: 12, halfD: 4 } }));
   d.night = { day: world.time.day, phase: 'fight', arrived: 0, wave: 0, queue: [], gap: 0, sent: 0, out: [], killed: 0, innHp: DEFENSE.innHp, after: 0, hurt: [], died: [] };
@@ -121,7 +121,7 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
       if (gates.has(q.gate)) return true;
       gates.add(q.gate);
       const g = must(GATES[q.gate], `the gate ${q.gate}`), id = `night:${++n.sent}`;
-      const at = roomNear(town(), g.x, g.y, MONSTER_FEET, [m, ...list]);
+      const at = roomNear(town(world), g.x, g.y, MONSTER_FEET, [m, ...list]);
       const a = spawnMonster(world, TOWN, q.monster, id, at.x, at.y, q.hp ?? 1);
       const b = must(world.monsters.brains[id], `the brain of ${id}`);
       b.march = true; b.home = { x: DOORS.inn.x, y: DOORS.inn.y };

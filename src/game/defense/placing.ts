@@ -16,7 +16,7 @@ import { must } from '../../must';
 
 /** Where a defense would go if the mage placed it now, and whether it can go there. */
 export function placeSpot(world: World, row: WardRow): { x: number; y: number; ok: boolean } {
-  const m = world.mage, v = vecOf(m.dir), area = town(), feet = feetOf(row);
+  const m = world.mage, v = vecOf(m.dir), area = town(world), feet = feetOf(row);
   // it snaps to the tile grid: a block of whole tiles that starts at the tile next to the one he stands on, the way
   // he faces, and lines up with the nearest tile edge across that
   const half = row.size * TILE_PX / 2;
@@ -126,7 +126,7 @@ export function raise(world: World, events: GameEvent[], p: Placed): void {
   for (const a of [world.mage, ...list]) {
     if (a === wall || !alive(a) || a.kind === 'obstacle') continue;
     if (Math.abs(a.x - wall.x) >= a.feet.halfW + wall.feet.halfW || Math.abs(a.y - wall.y) >= a.feet.halfD + wall.feet.halfD) continue;
-    const at = roomNear(town(), a.x, a.y, a.feet, [world.mage, ...list], a);
+    const at = roomNear(town(world), a.x, a.y, a.feet, [world.mage, ...list], a);
     a.x = at.x; a.y = at.y;
   }
   events.push({ type: 'barrier-raised', id: p.id, x: p.x, y: p.y });
