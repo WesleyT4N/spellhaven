@@ -1,22 +1,22 @@
-// The choice between the two travellers on the square (game/growth.ts): each with their face, what they would build
+// The choice between the two travellers on the square (../rules/town.ts): each with their face, what they would build
 // and the spells it answers to, side by side. Asking one to stay sends the other on their way for good, so a tap or
 // the key first picks a card, and the button on the picked card settles it. Works by key and by tap; it only asks
 // ('welcome'), and the rules decide.
-import { assetImage } from '../../engine/assets';
-import { sprite, H, view, type Ctx } from '../../engine/gfx';
-import { touchActive } from '../../engine/input';
-import { NEWCOMERS, type Element, type NewcomerRow } from '../../game/data/growth';
-import type { Act } from '../../game/intent';
-import { line } from '../../game/script';
-import type { UiInput } from '../controls';
-import { dim, tappedOutside } from '../menu';
-import { hintFor } from '../settings';
-import { fitWrap, icon, inRect, label, panel, type Rect } from '../ui';
-import type { Overlay } from './overlay';
+import { assetImage } from '../../../engine/assets';
+import { sprite, H, view, type Ctx } from '../../../engine/gfx';
+import { touchActive } from '../../../engine/input';
+import { NEWCOMERS, type Element, type NewcomerRow } from '../rules/tables';
+import type { Act } from '../../../game/intent';
+import { line } from '../../../game/script';
+import type { UiInput } from '../../../scenes/controls';
+import { dim, tappedOutside } from '../../../scenes/menu';
+import { hintFor } from '../../../scenes/settings';
+import { fitWrap, icon, inRect, label, panel, type Rect } from '../../../scenes/ui';
+import type { Overlay } from '../../../scenes/overlays/overlay';
 
 const W = 440, HIGH = 292, HEAD = 34, PAD = 12, GAP = 10;
 const RUNE: Record<Element, string> = { fire: 'rune_ember_20', water: 'rune_tide_20', earth: 'rune_root_20', wind: 'rune_gale_20' };
-/** What each building's magic is good for, as icons: the gate's are the ways its runes lead, in the runes' order (data/growth.ts, WAYS). */
+/** What each building's magic is good for, as icons: the gate's are the ways its runes lead, in the runes' order (tables.ts, WAYS). */
 const GIVES: Record<string, readonly string[]> = { bathhouse: ['icon_heart', 'icon_mana_drop'], waygate: ['gate_w', 'gate_s', 'gate_n', 'gate_e'] };
 
 export class TravellersOverlay implements Overlay {

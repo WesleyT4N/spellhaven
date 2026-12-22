@@ -18,6 +18,7 @@ import { H, view } from '../engine/gfx';
 import { holdingStaff } from '../game/bag';
 import type { ShapeId } from '../game/data/spells';
 import { useHint, type UseHint } from '../game/useHint';
+import { FEATURE_USES } from '../features/content';
 import type { World } from '../game/world';
 import { must } from '../must';
 
@@ -128,7 +129,7 @@ export function mainButtonUse(world: World): UseHint | null {
   return useHint(world);
 }
 /** What the big button says for each thing it can use. */
-export const USE_NAME: Record<UseHint, string> = { talk: 'Talk', gather: 'Pick', board: 'Read', bed: 'Sleep', store: 'Shop', bench: 'Brew', orders: 'Order', lift: 'Take', sow: 'Sow', harvest: 'Pick', arrange: 'Lift', setdown: 'Set', stone: 'Read', traveller: 'Talk', stones: 'Build', bathe: 'Bathe' };
+export const USE_NAME: Record<UseHint, string> = { talk: 'Talk', gather: 'Pick', board: 'Read', bed: 'Sleep', store: 'Shop', bench: 'Brew', orders: 'Order', lift: 'Take', sow: 'Sow', harvest: 'Pick', arrange: 'Lift', setdown: 'Set', stone: 'Read', ...FEATURE_USES };
 /**
  * Whether a finger on the big button opens the flick fan: the staff is in hand, runes are pressed (cast already
  * or not: a flick casts them again in another shape) and the button is the cast button, not the use button.

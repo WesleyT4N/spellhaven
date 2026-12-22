@@ -1,24 +1,31 @@
-// How the growing town shows (game/growth.ts): a course of wall rising under a spell, the roof coming down on the
+// How the growing town shows (../rules/town.ts): a course of wall rising under a spell, the roof coming down on the
 // finished walls, the marks that say which spell a building or a wild patch is waiting for, and what a building
-// looks like while its magic is awake. What each state of a building is made of is the area's props (areas/grown.ts);
-// this file only plays the change from one to the next. Looks only: the play scene owns one, and it is not saved.
-import type { Model } from '../engine/modelFile';
-import { sprite } from '../engine/gfx';
-import type { Prop } from '../game/area';
-import { patchOf, SITES } from '../game/areas/grown';
-import { COURSES, HOMES, JOBS_PER_LOAD, type Element } from '../game/data/growth';
-import type { GameEvent } from '../game/events';
-import { boonOn } from '../game/boons';
-import { boonOf, travellersAsk, wants } from '../game/growth';
-import { areaHere } from '../game/here';
-import { line } from '../game/script';
-import type { World } from '../game/world';
-import { modelFor, type V } from './hdModels';
-import type { HdView } from './hdView';
-import type { ParticleFx } from './particleFx';
-import type { Mark } from './requestView';
-import { icon, panel } from './ui';
-import type { BurstName, SteadyName } from './worldRecipes';
+// looks like while its magic is awake. What each state of a building is made of is the area's props (../rules/grown.ts); this
+// file only plays the change from one to the next. Using the load of stone or a traveller opens the choices (homes.ts,
+// travellers.ts). Looks only: the play scene owns one, and it is not saved.
+import type { Model } from '../../../engine/modelFile';
+import { sprite } from '../../../engine/gfx';
+import type { Prop } from '../../../game/area';
+import { patchOf, SITES } from '../rules/grown';
+import { COURSES, HOMES, JOBS_PER_LOAD, STONES_USE, TRAVELLER_USE, type Element } from '../rules/tables';
+import type { GameEvent } from '../../../game/events';
+import { boonOn } from '../rules/boons';
+import { boonOf, travellersAsk, wants } from '../rules/town';
+import { nightOn } from '../../../game/defense/state';
+import type { Tier } from '../../../game/hitFeel';
+import { areaHere } from '../../../game/here';
+import { line } from '../../../game/script';
+import type { World } from '../../../game/world';
+import { modelFor, type V } from '../../../scenes/hdModels';
+import type { HdView } from '../../../scenes/hdView';
+import type { ParticleFx } from '../../../scenes/particleFx';
+import type { Mark } from '../../../scenes/requestView';
+import type { SoundName } from '../../../scenes/sound';
+import { icon, panel } from '../../../scenes/ui';
+import type { SteadyName } from '../../../scenes/worldRecipes';
+import type { FeatureView, Hands } from '../../kinds';
+import { HomesOverlay } from './homes';
+import { TravellersOverlay } from './travellers';
 
 /** Steps a course takes to rise, a roof to come down, and how far up it starts. */
 const RISE = 26, FALL = 30, DROP = 54;
@@ -27,7 +34,6 @@ const NEAR_PATCH = 150, NEAR_HOME = 120;
 /** The runes' names in the UI kit, by element. */
 const RUNE: Record<Element, string> = { fire: 'rune_ember_20', water: 'rune_tide_20', earth: 'rune_root_20', wind: 'rune_gale_20' };
 const MOTES: Record<Element, SteadyName> = { fire: 'awake-fire', water: 'awake-water', earth: 'awake-earth', wind: 'awake-wind' };
-const WAKE: Record<Element, BurstName> = { fire: 'wake-fire', water: 'wake-water', earth: 'wake-earth', wind: 'wake-wind' };
 const PORTAL: Record<Element, SteadyName> = { fire: 'way-fire', water: 'way-water', earth: 'way-earth', wind: 'way-wind' };
 const GLOW: Record<Element, readonly [number, number, number]> = { fire: [1.3, 0.6, 0.25], water: [0.35, 0.8, 1.3], earth: [0.5, 1.1, 0.4], wind: [0.9, 1.1, 1.2] };
 
@@ -49,34 +55,22 @@ function roofOf(house: Model, walls: number): Model {
 }
 const easeOut = (k: number): number => 1 - (1 - k) * (1 - k);
 
-export class GrowthView {
+export class GrowingView implements FeatureView {
   private moves = new Map<string, Move>();
   private thuds = 0;
 
-  onEvents(events: readonly GameEvent[], world: World, parts: ParticleFx): void {
-    const seen = world.mage.area === 'town' ? areaHere(world) : null;
+  /** Nothing goes on changing once he has left. */
+  clear(): void { this.moves.clear(); }
+
+  onEvents(events: readonly GameEvent[], parts: ParticleFx, world: World): void {
     for (const e of events) {
-      if (e.type === 'course-raised') {
-        this.moves.set(e.building, { what: 'course', t: 0 });
-        for (const dx of [-56, 0, 56]) parts.burst('stone-rise', e.x + dx, e.y + 5);
-      } else if (e.type === 'building-raised') {
-        this.moves.set(e.building, { what: 'roof', t: 0 });
-        for (const dx of [-40, 40]) parts.burst('roof-lift', e.x + dx, e.y + 4, 40);
-      } else if (e.type === 'patch-cleared') {
-        for (const p of e.pieces) {
-          if (e.element === 'fire') parts.burst('brambles-burn', p.x, p.y);
-          else if (e.element === 'earth') parts.burst('rock-break', p.x, p.y);
-          else if (e.element === 'wind') parts.burst('leaf-burst', p.x, p.y, 10);
-          else parts.burst('spring-burst', p.x, p.y);
-        }
-      } else if (e.type === 'stones-came') parts.burst('stone-rise', e.x, e.y + 3);
-      else if (e.type === 'site-opened') {
+      if (e.type === 'course-raised') this.moves.set(e.building, { what: 'course', t: 0 });
+      else if (e.type === 'building-raised') this.moves.set(e.building, { what: 'roof', t: 0 });
+      else if (e.type === 'site-opened' && world.mage.area === 'town') {
         // (only when he is there to see it: a home's stones go down in front of him)
-        const p = seen?.props.find(q => q.id === e.building);
+        const p = areaHere(world).props.find(q => q.id === e.building);
         if (p) for (const dx of [-64, 0, 64]) parts.burst('stone-rise', p.x + dx, p.y + 5);
-      } else if (e.type === 'building-woke') parts.burst(WAKE[e.element], e.x, e.y + 6);
-      else if (e.type === 'bathed') { parts.burst('drink-heal', e.x, e.y, 34); parts.burst('drink-mana', e.x, e.y, 34); }
-      else if (e.type === 'area-changed') this.moves.clear();
+      }
     }
   }
 
@@ -94,8 +88,24 @@ export class GrowthView {
     }
     this.hold(world, parts);
   }
-  /** Roofs that came down since this was last asked, for the screen kick and the thud. */
-  takeThuds(): number { const n = this.thuds; this.thuds = 0; return n; }
+  /** Roofs that came down since this was last asked. */
+  takeThud(): { tier: Tier; sound: SoundName } | null {
+    const n = this.thuds;
+    this.thuds = 0;
+    return n > 0 ? { tier: 2, sound: 'roof-land' } : null;
+  }
+
+  used(world: World, use: string, prop: string, hands: Hands): void {
+    if (use === TRAVELLER_USE) {
+      // which of the travellers builds first, and a word from either once that is settled
+      if (travellersAsk(world)) hands.open(new TravellersOverlay(prop, hands.ask));
+      else hands.say(prop, newcomerLine(world, prop));
+    } else if (use === STONES_USE && !nightOn(world)) hands.open(new HomesOverlay(world, hands.ask));
+  }
+  takeMemory(): null { return null; }
+  marks(world: World): readonly Mark[] { return growthMarks(world); }
+  /** The travellers, waiting or by their buildings: they are props, not actors. */
+  speakers(world: World): Prop[] { return world.town.growing && world.mage.area === 'town' ? areaHere(world).props.filter(p => p.use === TRAVELLER_USE) : []; }
 
   /** What plays on a building for as long as its magic is awake. */
   private hold(world: World, parts: ParticleFx): void {
@@ -158,7 +168,7 @@ function runes(out: Mark[], els: readonly Element[], x: number, y: number, h: nu
  * stone is, in stones; over a finished building near him the runes that wake it; and a note over the load on the square, and over the
  * travellers while they wait to hear who builds first.
  */
-export function growthMarks(world: World): Mark[] {
+function growthMarks(world: World): Mark[] {
   const t = world.town, out: Mark[] = [], here = world.mage.area, m = world.mage;
   if (!t.growing || (here !== 'town' && here !== 'hill') || world.defense.night) return out;
   const bob = Math.round(Math.sin(world.step / 14) * 1.5), near = (p: { x: number; y: number }, d: number): boolean => Math.hypot(p.x - m.x, p.y - m.y) < d;
@@ -174,7 +184,7 @@ export function growthMarks(world: World): Mark[] {
     return out;
   }
   for (const p of areaHere(world).props) {
-    if (p.use === 'stones' || (p.use === 'traveller' && travellersAsk(world))) { const h = p.use === 'stones' ? 56 : 74; out.push({ x: p.x, y: p.y, draw: c => icon(c, 'marker_request', p.x - 9, p.y - h + bob) }); continue; }
+    if (p.use === STONES_USE || (p.use === TRAVELLER_USE && travellersAsk(world))) { const h = p.use === STONES_USE ? 56 : 74; out.push({ x: p.x, y: p.y, draw: c => icon(c, 'marker_request', p.x - 9, p.y - h + bob) }); continue; }
     const want = wants(world, p.id);
     if (want) {
       runes(out, [want.element], p.x, p.y + 24, 106 - bob);
@@ -204,10 +214,8 @@ function pips(c: Parameters<typeof sprite>[0], name: string, x: number, y: numbe
   c.globalAlpha = 1;
 }
 
-/** The travellers, waiting or by their buildings, standing in the town, as speakers for remarks.ts: they are props, not actors. */
-export const travellersHere = (world: World): Prop[] => (world.town.growing && world.mage.area === 'town' ? areaHere(world).props.filter(p => p.use === 'traveller') : []);
 /** What a newcomer says when spoken to: while the other builds first, while their own building goes up, and once it stands. */
-export function newcomerLine(world: World, who: string): string {
+function newcomerLine(world: World, who: string): string {
   const look = world.town.newcomers[who]?.look;
   return line(`growth.${who}.${look === 'stone' ? 'home' : look === 'laid' ? 'site' : 'next'}`);
 }

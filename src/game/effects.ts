@@ -1,6 +1,7 @@
 // The one effect pipeline. A spell does not know what it is for: it lands effects on targets, and each effect
 // carries a tag. Everything else reacts to that: an actor loses or gains HP here, and a request, a prop, a ward or
 // a sound watches for the 'effect-landed' event. Monster hits, potions, wards and traps land effects the same way.
+import { dealtTimes, takenShare } from '../features/content';
 import { hurt, mend, vecOf, type Actor, type Team } from './actors';
 import { moveActor } from './area';
 import { isBoss, MONSTERS, RESIST_DAMAGE, WEAK_DAMAGE } from './data/monsters';
@@ -8,7 +9,6 @@ import type { GameEvent } from './events';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor } from './here';
 import { skillTimes } from './skills';
-import { temperTimes, wardShare } from './boons';
 import { landElement, landPropElement, pushShare, stateOf, STEAM_DAMAGE, STEAM_REACH } from './states';
 
 /** What an effect is made of. The four runes plus heal and plain force. Add a tag here before using it. */
@@ -91,9 +91,9 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   const weak = isWeakTo(a, effect.tag), resisted = resists(a, effect.tag);
   const damage = baseDamage(effect, weak);
   if (damage && a.team !== source.team && a.invuln <= 0 && !shut) {
-    // the mage's own spells hit harder with the Power skill, and those of the element the smithy tempered his staff in
-    // today harder still; Fen's ward stone takes its share of a blow at him
-    const base = source.id === world.mage.id ? damage * skillTimes(world, 'damage') * temperTimes(world, effect.tag) : a === world.mage ? Math.round(damage * wardShare(world)) : damage;
+    // the mage's own spells hit harder with the Power skill, and what a feature adds to them or takes off a blow at him (a
+    // growing town's smithy and ward stone)
+    const base = source.id === world.mage.id ? damage * skillTimes(world, 'damage') * dealtTimes(world, effect.tag) : a === world.mage ? Math.round(damage * takenShare(world)) : damage;
     // a Lantern Shade made Wet has its light out, and takes more from everything until it dries
     const doused = stateOf(world, a.id) === 'wet' ? douseTimes(a) : 1;
     const amount = hurt(a, base * (weak ? WEAK_DAMAGE : resisted ? RESIST_DAMAGE : 1) * doused);

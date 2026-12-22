@@ -1,22 +1,22 @@
-// The load of stone on the square (game/growth.ts): whose home it goes to. The four homes in a list, each with its
+// The load of stone on the square (../rules/town.ts): whose home it goes to. The four homes in a list, each with its
 // owner's face, and beside it the chosen one as it would stand in stone: what its owner says it will do, the runes that
 // wake it and what they give. The button lays the stones. Works by key and by tap; it only asks ('lay'), and the
 // rules decide.
-import { assetImage } from '../../engine/assets';
-import { cell, H, view, type Ctx } from '../../engine/gfx';
-import { touchActive } from '../../engine/input';
-import { HOMES, type Element, type HomeRow } from '../../game/data/growth';
-import { villagerRow } from '../../game/data/villagers';
-import { layBlock } from '../../game/growth';
-import type { Act } from '../../game/intent';
-import { line } from '../../game/script';
-import type { World } from '../../game/world';
-import type { UiInput } from '../controls';
-import { dim, listMove, tappedOutside } from '../menu';
-import { hintFor } from '../settings';
-import { fitWrap, icon, inRect, label, panel, type Rect } from '../ui';
-import type { Overlay } from './overlay';
-import { must } from '../../must';
+import { assetImage } from '../../../engine/assets';
+import { cell, H, view, type Ctx } from '../../../engine/gfx';
+import { touchActive } from '../../../engine/input';
+import { HOMES, type Element, type HomeRow } from '../rules/tables';
+import { villagerRow } from '../../../game/data/villagers';
+import { layBlock } from '../rules/town';
+import type { Act } from '../../../game/intent';
+import { line } from '../../../game/script';
+import type { World } from '../../../game/world';
+import type { UiInput } from '../../../scenes/controls';
+import { dim, listMove, tappedOutside } from '../../../scenes/menu';
+import { hintFor } from '../../../scenes/settings';
+import { fitWrap, icon, inRect, label, panel, type Rect } from '../../../scenes/ui';
+import type { Overlay } from '../../../scenes/overlays/overlay';
+import { must } from '../../../must';
 
 const W = 440, HIGH = 284, HEAD = 34, PAD = 12, GAP = 8, LIST_W = 150, ROW_H = 56;
 const RUNE: Record<Element, string> = { fire: 'rune_ember_20', water: 'rune_tide_20', earth: 'rune_root_20', wind: 'rune_gale_20' };

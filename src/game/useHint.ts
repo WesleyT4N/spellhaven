@@ -2,6 +2,8 @@
 // what a press will do, and the touch screen's main button turns into it (scenes/touch.ts). It reads the same
 // reach the key itself uses (reachTarget, liftable), and only names things that would really happen: a monster
 // in reach, a dead villager, a patch that has been picked or a prop nothing answers give nothing.
+import { FEATURE_USES, type FeatureUse } from '../features/content';
+import { keysOf } from '../guards';
 import { liftablePiece } from './furniture';
 import { areaIn } from './here';
 import { ripe } from './gather';
@@ -12,11 +14,10 @@ import { BED_USE } from './time';
 import type { World } from './world';
 import { reachTarget } from './reach';
 import { STONE_USE, stoneReady } from './lessons';
-import { BATHE_USE, STONES_USE, TRAVELLER_USE } from './areas/grown';
 
-export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'orders' | 'lift' | 'sow' | 'harvest' | 'arrange' | 'setdown' | 'stone' | 'traveller' | 'stones' | 'bathe';
+export type UseHint = 'talk' | 'gather' | 'board' | 'bed' | 'store' | 'bench' | 'orders' | 'lift' | 'sow' | 'harvest' | 'arrange' | 'setdown' | 'stone' | FeatureUse;
 /** The props that do something when used. A prop marked usable that nothing answers yet (the well) gives no hint. */
-const ANSWERED: readonly UseHint[] = [BED_USE, 'board', 'store', 'bench', 'orders', 'arrange', TRAVELLER_USE, STONES_USE, BATHE_USE];
+const ANSWERED: readonly UseHint[] = [BED_USE, 'board', 'store', 'bench', 'orders', 'arrange', ...keysOf(FEATURE_USES)];
 const answered = (use: string): use is UseHint => ANSWERED.some(u => u === use);
 
 export function useHint(world: World): UseHint | null {

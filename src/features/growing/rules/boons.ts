@@ -1,7 +1,7 @@
-// What the finished buildings of a growing town do while their magic is awake (growth.ts wakes them), read by the rules it
-// changes: the damage of his spells, the blows he takes and how fast his mana comes back.
-import { BOON, type BoonId } from './data/growth';
-import type { World } from './world';
+// What the finished buildings of a growing town do while their magic is awake (town.ts wakes them), read by the rules it
+// changes through ../content.ts: the damage of his spells, the blows he takes and how fast his mana comes back.
+import { BOON, type BoonId } from './tables';
+import type { World } from '../../../game/world';
 
 /** Is a building's magic awake today? */
 export const boonOn = (world: World, id: BoonId): boolean => world.town.boons[id]?.day === world.time.day;

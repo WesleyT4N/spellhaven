@@ -9,6 +9,8 @@ import { recipeRow } from '../game/data/recipes';
 import { RUNES } from '../game/data/runes';
 import { TWIN_RUNES } from '../game/data/skills';
 import { shapeRow, spellRow } from '../game/data/spells';
+import { isFeatureEvent } from '../features/events';
+import { featureToast } from '../features/looks';
 import type { GameEvent } from '../game/events';
 import { line, withTown } from '../game/script';
 import { upgradeRow } from '../game/data/upgrades';
@@ -25,6 +27,7 @@ const TOAST_STEPS = 3 * STEP_HZ, MAX_TOASTS = 3;
 
 /** The line an event puts on screen, if any. */
 export function toastFor(e: GameEvent): string | null {
+  if (isFeatureEvent(e)) return featureToast(e);
   if (e.type === 'spell-fizzled') return e.reason === 'empty' ? 'Press a rune first, then cast.' : e.reason === 'mana' ? 'Not enough mana.' : e.reason === 'shape' ? 'You have not learned that shape yet.' : 'The runes fizzle.';
   if (e.type === 'shape-refused') return 'You have not learned that shape yet.';
   if (e.type === 'shape-learned') return `New shape: ${shapeRow(e.shape).name}.`;
@@ -59,13 +62,6 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'barrier-broken') return 'A barrier dome has been broken through!';
   if (e.type === 'act-refused' && e.act === 'place') return PLACE_REFUSED[e.reason] ?? null;
   if (e.type === 'act-refused' && e.act === 'lift') return e.reason === 'busy' ? 'The dome will not come down tonight.' : 'There is no defense beside you.';
-  // the growing town: a load of stone, stones laid, the travellers, and what a woken building does for him
-  if (e.type === 'stones-came') return line('growth.stones');
-  if (e.type === 'site-opened') return line(`growth.laid.${e.building}`);
-  if (e.type === 'travellers-came') return line('growth.travellers');
-  if (e.type === 'building-woke') return e.boon === 'way' ? line(`growth.way.${e.element}`) : e.boon === 'bath' && e.element === 'water' ? null : line(`growth.woke.${e.boon}`);
-  if (e.type === 'bathed') return line('growth.bathed');
-  if (e.type === 'patch-cleared') return e.left === 0 ? line('growth.hill') : null;
   // the garden: why the interact key did nothing at a plot, or an earth spell made no more of them
   if (e.type === 'plot-refused') return line(`garden.${e.reason}`);
   return null;

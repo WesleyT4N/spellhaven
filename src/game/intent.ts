@@ -1,5 +1,6 @@
 // What the player asks for in one step. src/scenes/controls.ts builds it from keys or touch; tests and the dev
 // script build it by hand. The rules never know which.
+import type { FeatureAct } from '../features/events';
 import type { ShapeId } from './data/spells';
 
 
@@ -70,9 +71,8 @@ export type Act =
   | { kind: 'tidy' }
   // the story (stream K): the name chosen for the town on the naming screen
   | { kind: 'name'; name: string }
-  // the growing town (growth.ts): give the load of stone on the square to a home, or say which traveller builds first
-  | { kind: 'lay'; home: string }
-  | { kind: 'welcome'; who: string };
+  // what the features in src/features/ let him ask of them
+  | FeatureAct;
 
 /** Nothing held, nothing pressed. Spread it to build an intent: `{ ...IDLE, x: 1 }`. */
 export const IDLE: Readonly<Intent> = Object.freeze({ x: 0, y: 0, cast: false, dodge: false, lock: false, rune: null, interact: false, quick: null, saved: false });

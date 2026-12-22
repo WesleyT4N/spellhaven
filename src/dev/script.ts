@@ -29,8 +29,6 @@ import { giveHint, learnShape } from '../game/runes';
 import { giveSkill, skillRow } from '../game/skills';
 import { TWIN_RUNES } from '../game/data/skills';
 import { stepWorld, type World } from '../game/world';
-import { HOMES, NEWCOMERS, WILDS } from '../game/data/growth';
-import { beginTown } from '../game/growth';
 import { num, type Command, type Out } from './commands';
 
 export type Op =
@@ -110,7 +108,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
     if (enter) out.edit(enter);
     else out.edit(w => { w.mage.area = area.id; w.mage.x = area.start.x; w.mage.y = area.start.y; dropFlights(w); });
   } },
-  ...FEATURE_COMMANDS, // the features' own (src/features/): `floor`, for the mine
+  ...FEATURE_COMMANDS, // the features' own (src/features/): `floor`, for the mine, and the growing town's
   day: { takes: '<n>', does: 'move the calendar on n days (an edit: nothing else a night does happens)', run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.time.day += n; }); } },
   monster: { takes: '<row> <tx> <ty>', does: 'stand a monster at a tile position, as `dev:1`, `dev:2` ... (an edit; no monster lives in town by day)', run: ({ a, b, c, line }, out) => {
     const row = monsterRow(a ?? '').id, x = num(b, line) * TILE, y = num(c, line) * TILE;
@@ -178,26 +176,6 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   stage: { takes: '<area> <prop> <n>', does: 'put a prop in stage n, the look a request would leave it in (an edit; 0 is its own sprite)', run: ({ a, b, c, line }, out) => {
     const area = a ?? '', prop = b ?? '', n = num(c, line);
     out.edit(w => { setPropStage(w, area, prop, n); });
-  } },
-  grow: { takes: '', does: "start the growing town over: four huts, the tower's hill gone wild (an edit)", run: (_, out) => { out.edit(beginTown); } },
-  jobs: { takes: '<n>', does: 'the mage has n finished requests to spend on the growing town: two are a load of stone on the square (an edit)', run: ({ a, line }, out) => {
-    const n = num(a, line);
-    out.edit(w => { w.town.jobs = n; });
-  } },
-  lay: { takes: '<home>', does: "give the load of stone beside the mage to a home, as the list does", run: ({ a }, out) => { out.press({ act: { kind: 'lay', home: a ?? '' } }); } },
-  build: { takes: '<building> <hut|0-3|stone>', does: 'put a home of the growing town at a stage: a hut, its stones laid with so many courses up, or finished; `bathhouse` and `waygate` belong to the newcomers (an edit)', run: ({ a, b, line }, out) => {
-    const id = a ?? '', own = NEWCOMERS.find(n => n.building === id);
-    if (!own && !HOMES.some(h => h.id === id)) throw new Error(`"${line}": "${id}" is not a building of the growing town`);
-    const raised = b === 'hut' || b === 'stone' ? 0 : num(b, line);
-    out.edit(w => {
-      if (own) w.town.newcomers[own.id] = { look: b === 'stone' ? 'stone' : 'laid', raised };
-      else w.town.homes[id] = { look: b === 'hut' ? 'hut' : b === 'stone' ? 'stone' : 'laid', raised };
-    });
-  } },
-  welcome: { takes: '<sela|orrin>', does: 'say which traveller builds first, as the choice between them does', run: ({ a }, out) => { out.press({ act: { kind: 'welcome', who: a ?? '' } }); } },
-  unwild: { takes: '[patch]', does: "clear a wild patch of the tower's hill, or all of them (an edit)", run: ({ a, line }, out) => {
-    if (a !== undefined && !WILDS.some(p => p.id === a)) throw new Error(`"${line}": "${a}" is not a wild patch (${WILDS.map(p => p.id).join(', ')})`);
-    out.edit(w => { w.town.cleared = WILDS.map(p => p.id).filter(id => a === undefined || id === a || w.town.cleared.includes(id)); });
   } },
   recall: { takes: '<deed> [about] [count]', does: 'put something in the town\'s memory as if it had just happened where the mage stands, such as `recall beat bramble-imp 2` (an edit)', run: ({ a, b, c, line }, out) => {
     const id = a ?? '', count = c === undefined ? 1 : num(c, line);

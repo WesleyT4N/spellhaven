@@ -1,14 +1,14 @@
-// The town and the tower's hill as they stand in a World whose town is still growing (growth.ts): huts, building
+// The town and the tower's hill as they stand in a World whose town is still growing (town.ts): huts, building
 // sites and stone houses in the places of the four homes, the load of stone, the travellers and what they build, the tower at the look its
-// upgrades have earned, and the hill's wild patches. Plain readers over the fixed areas (town.ts, hill.ts): each
+// upgrades have earned, and the hill's wild patches. Plain readers over the fixed areas (game/areas/town.ts, hill.ts): each
 // state gives one Area object, kept, because the scene and the walkers compare areas by identity.
-import { blob, TILE, type Area, type Exit, type Prop } from '../area';
-import type { World } from '../world';
-import { HOMES, JOBS_PER_LOAD, NEWCOMERS, POND, TOWER_LOOKS, WAYS, WILDS, type WildKind } from '../data/growth';
-import type { Site, TownState } from '../growth';
-import { hill } from './hill';
-import { town } from './town';
-import { must } from '../../must';
+import { blob, TILE, type Area, type Exit, type Prop } from '../../../game/area';
+import type { World } from '../../../game/world';
+import { HOMES, BATHE_USE, JOBS_PER_LOAD, NEWCOMERS, POND, STONES_USE, TOWER_LOOKS, TRAVELLER_USE, WAYS, WILDS, type WildKind } from './tables';
+import type { Site, TownState } from './town';
+import { hill } from '../../../game/areas/hill';
+import { town } from '../../../game/areas/town';
+import { must } from '../../../must';
 
 const at = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, fx: number, fy: number, more: Partial<Prop> = {}): Prop =>
   ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: fx, y: fy }, ...more });
@@ -20,8 +20,6 @@ export const SITES: Readonly<Record<string, { x: number; y: number }>> = { bathh
 export const LOAD = spot(26.6, 17.4);
 /** Where the two travellers wait on the square. */
 const WAIT: Record<string, { tx: number; ty: number }> = { sela: { tx: 28.4, ty: 16.1 }, orrin: { tx: 30.8, ty: 15.8 } };
-/** What using a traveller, the load of stone and the hot bath is called as a prop's `use`. */
-export const TRAVELLER_USE = 'traveller', STONES_USE = 'stones', BATHE_USE = 'bathe'; // (each is the name of a use hint, useHint.ts)
 
 /** Is there a load of stone on the square: enough requests finished, and a hut left to spend it on? */
 export const stonesWait = (t: TownState): boolean => t.growing && t.jobs >= JOBS_PER_LOAD && HOMES.some(h => t.homes[h.id]?.look === 'hut');

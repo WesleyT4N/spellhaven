@@ -6,28 +6,29 @@
 //   them raise the walls and a wind spell sets the roof.
 // - The newcomers. Once two homes are stone, two travellers wait on the square. He says who builds first ('welcome');
 //   the other waits, and has stones laid too once the first building stands. Both are raised the same way.
-// - What a finished building is for. The right spell on it wakes it until the next morning (`boons`): see data/growth.ts.
+// - What a finished building is for. The right spell on it wakes it until the next morning (`boons`): see tables.ts.
 // - The hill. Each wild patch is cleared for good by one spell of its element (`cleared`). The tower's look follows the
-//   upgrades it has (areas/grown.ts, `towerLook`).
+//   upgrades it has (grown.ts, `towerLook`).
 //
 // A World made by newWorld has none of this (`growing` false): its town, tower and hill are finished, as they are in a
-// save from before. What each state looks like, and what blocks the way, is areas/grown.ts, read through areaIn.
-import { mend } from './actors';
-import { roomNear } from './area';
-import { LOAD, patchOf, SITES, stonesWait, BATHE_USE, STONES_USE } from './areas/grown';
-import { nightOn } from './defense/state';
+// save from before. What each state looks like, and what blocks the way, is grown.ts, read through areaIn (game/here.ts).
+import { mend } from '../../../game/actors';
+import { roomNear } from '../../../game/area';
+import { LOAD, patchOf, SITES, stonesWait } from './grown';
+import { nightOn } from '../../../game/defense/state';
 import { boonOn } from './boons';
-import { BOON, COURSES, HOMES, JOBS_PER_LOAD, HOMES_FOR_TRAVELLERS, newcomerRow, NEWCOMERS, WILDS, type BoonId, type BoonRow, type Element, type NewcomerRow } from './data/growth';
-import { eventsOf, type GameEvent } from './events';
-import { actorsHere, areaIn, stateIn } from './here';
-import type { Intent } from './intent';
-import { clearLand } from './land';
-import { nearUse } from './reach';
-import { propStage } from './requests';
-import { addFriendship, villagerAlive } from './villagers';
-import { VILLAGERS } from './data/villagers';
-import type { World } from './world';
-import { must } from '../must';
+import { BATHE_USE, BOON, COURSES, HOMES, JOBS_PER_LOAD, HOMES_FOR_TRAVELLERS, newcomerRow, NEWCOMERS, STONES_USE, WILDS, type BoonId, type BoonRow, type Element, type NewcomerRow } from './tables';
+import { eventsOf, type GameEvent } from '../../../game/events';
+import { actorsHere, areaIn, stateIn } from '../../../game/here';
+import type { Intent } from '../../../game/intent';
+import { clearLand } from '../../../game/land';
+import { nearUse } from '../../../game/reach';
+import { propStage } from '../../../game/requests';
+import { addFriendship, villagerAlive } from '../../../game/villagers';
+import { VILLAGERS } from '../../../game/data/villagers';
+import type { World } from '../../../game/world';
+import type { FeatureRules } from '../../kinds';
+import { must } from '../../../must';
 
 /** One building: a hut, its stones laid and so many courses of wall raised, or finished. A newcomer has none before their stones: they are not here yet, or wait on the square. */
 export interface Site { look: 'hut' | 'away' | 'waiting' | 'laid' | 'stone'; raised: number }
@@ -55,7 +56,7 @@ export const newTown = (): TownState => ({
   growing: false, homes: Object.fromEntries(HOMES.map(h => [h.id, { look: 'stone', raised: 0 }])), jobs: 0,
   newcomers: Object.fromEntries(NEWCOMERS.map(n => [n.id, { look: 'away', raised: 0 }])), boons: {}, pool: 'dry', way: null, cleared: [],
 });
-/** Switch the growing town on: every home a hut, the tower a ruin, the hill wild. For a new game (world.ts). */
+/** Switch the growing town on: every home a hut, the tower a ruin, the hill wild. */
 export function beginTown(world: World): void {
   world.town = { ...newTown(), growing: true, homes: Object.fromEntries(HOMES.map(h => [h.id, { look: 'hut', raised: 0 }])) };
 }
@@ -100,8 +101,8 @@ export function boonOf(world: World, prop: string): BoonRow | null {
 
 // --- the step ------------------------------------------------------------------------------------------------
 
-/** Called once per step by stepWorld, after the requests: it reads what the step's spells landed on and which requests were finished. */
-export function stepGrowth(world: World, intent: Intent, events: GameEvent[]): void {
+/** One step, after the requests: it reads what the step's spells landed on and which requests were finished. */
+function stepTown(world: World, intent: Intent, events: GameEvent[]): void {
   const t = world.town;
   if (!t.growing) return;
   const waited = stonesWait(t);
@@ -233,3 +234,5 @@ function bathe(world: World, events: GameEvent[]): void {
   t.boons.bath = { day: world.time.day, tag: 'water' };
   events.push({ type: 'bathed', x: m.x, y: m.y });
 }
+
+export const growingRules: FeatureRules = { begin: beginTown, after: stepTown };

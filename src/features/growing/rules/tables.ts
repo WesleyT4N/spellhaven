@@ -2,8 +2,8 @@
 // would build, what each finished building does when a spell lands on it, and what grows wild on the tower's hill.
 // Decided (Wes, 2026-12-21): a stone house is raised with spells, the mage picks whose home is next from a list, and
 // both travellers stay, one after the other. Everything else here is a placeholder of Claude's:
-// who the travellers are, every number, and which spell wakes what. The rules are ../growth.ts.
-import type { Tag } from '../effects';
+// who the travellers are, every number, and which spell wakes what. The rules are town.ts.
+import type { Tag } from '../../../game/effects';
 
 /** The four elements a building can be asked for. */
 export type Element = Extract<Tag, 'fire' | 'water' | 'earth' | 'wind'>;
@@ -16,7 +16,7 @@ export const COURSES = 3;
 export const HOMES_FOR_TRAVELLERS = 2;
 
 export interface HomeRow {
-  /** The prop it is in areas/town.ts, which keeps its id and its door whatever it looks like. */
+  /** The prop it is in game/areas/town.ts, which keeps its id and its door whatever it looks like. */
   id: string;
   /** Whose it is. */
   owner: string;
@@ -48,7 +48,7 @@ export const BOON = {
 export interface NewcomerRow {
   id: string;
   name: string;
-  /** What they build: its prop's id and sprite. Where it stands is ../areas/grown.ts, SITES. */
+  /** What they build: its prop's id and sprite. Where it stands is grown.ts, SITES. */
   building: string;
   boon: BoonRow;
 }
@@ -88,3 +88,7 @@ export const POND = 'pond';
 export const TOWER_LOOKS = [
   { from: 0, sprite: 'tower-ruin' }, { from: 1, sprite: 'tower-mended' }, { from: 3, sprite: 'tower-open' }, { from: 5, sprite: 'tower' },
 ] as const;
+
+/** What the interact key does at a traveller, the load of stone and the hot bath, as a prop's `use`, and the word for it on the touch screen's button. */
+export const TRAVELLER_USE = 'traveller', STONES_USE = 'stones', BATHE_USE = 'bathe';
+export const GROWING_USES = { [TRAVELLER_USE]: 'Talk', [STONES_USE]: 'Build', [BATHE_USE]: 'Bathe' } as const;

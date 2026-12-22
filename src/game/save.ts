@@ -100,7 +100,7 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 21 to 22: the town's memory (memory.ts). A game saved before it has nothing to remember yet; one that was started
   // as a new game (the story runs in it) has villagers who gossip from now on.
   21: world => { world.memory = { gossips: isObject(world.story) && world.story.guided === true }; },
-  // 22 to 23: the growing town (growth.ts). A game saved before it keeps the town, the tower and the hill it knows, all
+  // 22 to 23: the growing town (features/growing/). A game saved before it keeps the town, the tower and the hill it knows, all
   // finished: the missing slot is filled in as a plain new world's.
   22: () => {},
 };

@@ -1,7 +1,7 @@
 // The things villagers can remember: every kind of deed, what the town makes of it, and who finds it out when nobody
 // saw it. What each villager says about it is the script's (entries `news.<deed>.<villager>` and `gossip.<deed>`).
 // How deeds are noticed, passed on and kept is in ../memory.ts and ../gossip.ts. The rows and numbers are placeholders.
-import { newcomerRow } from './growth';
+import { featureName } from '../../features/content';
 import { MONSTERS } from './monsters';
 import { villagerRow } from './villagers';
 
@@ -47,7 +47,7 @@ const DEED_TABLE = {
   'held-night': { tone: 'good', all: true },
   'lost-night': { tone: 'bad', all: true },
   'hurt-night': { tone: 'bad', about: 'villager', all: true },
-  // the town growing (growth.ts); the one it is about may be a newcomer
+  // the town growing (features/growing/); the one it is about may be a newcomer
   'raised-building': { tone: 'good', about: 'villager', finder: 'wick' },
   'newcomer-settled': { tone: 'good', about: 'villager', finder: 'maren' },
 } as const satisfies Record<string, DeedShape>;
@@ -70,7 +70,7 @@ export function sayNumber(n: number): string {
 /** Who a deed was about, by name: a villager's, or a monster's. */
 export function aboutName(row: DeedRow, about: string): string {
   if (row.about === 'monster') return MONSTERS.find(m => m.id === about)?.name ?? about;
-  return (villagerRow(about) ?? newcomerRow(about))?.name ?? about;
+  return villagerRow(about)?.name ?? featureName(about) ?? about;
 }
 
 /** "three Bramble Imps", "one tree": a deed's number with what was counted. Empty for a deed that is not counted. */

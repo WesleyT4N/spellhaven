@@ -4,7 +4,7 @@
 //
 // stepWorld(world, intent) advances every system one step, in a fixed order, and returns what happened. It is
 // the only thing that changes a World during play, so a test and the game always agree.
-import { arriveBy, newSlots, stepFeatures, type FeatureSlots } from '../features/rules';
+import { arriveBy, beginFeatures, featuresAfter, type FeatureSlots, newSlots, stepFeatures } from '../features/rules';
 import { alive, dirToward, type Actor } from './actors';
 import { exitAt, roomNear } from './area';
 import { AREAS } from './areas';
@@ -40,7 +40,6 @@ import { newStates, stepStates, type StatesState } from './states';
 import { newTime, stepTime, type TimeState } from './time';
 import { stepTide } from './tide';
 import { newTower, stepTower, type TowerState } from './tower';
-import { beginTown, newTown, stepGrowth, type TownState } from './growth';
 import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from './villagers';
 import { stepRemarks, stepTalk } from './talk';
 
@@ -80,8 +79,6 @@ export interface World extends FeatureSlots {
   drops: DropsState;
   /** The lasting states spells left on actors (Wet, Burning, Muddy, Baked) and how long each has left. */
   states: StatesState;
-  /** The growing town (growth.ts): the homes from hut to stone, the newcomers' buildings, what is awake today, the hill's cleared patches. */
-  town: TownState;
   /** What has happened to the ground: fires in tall grass, ash, ditches and the water in them (land.ts). */
   land: LandState;
   /** What the town remembers: what happened, and which villager knows of it (memory.ts). */
@@ -102,7 +99,7 @@ export function newWorld(seed = 1): World {
   const world: World = {
     version: WORLD_VERSION, step: 0, rng: newRng(seed), mage: newMage('town'), areas,
     time: newTime(), spells: newSpells(), villagers: newVillagers(), monsters: newMonsters(), requests: newRequests(),
-    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), ...newSlots(), town: newTown(), land: newLand(), memory: newMemory(), crossing: 0,
+    bag: newBag(), tower: newTower(), garden: newGarden(), defense: newDefense(), progress: newProgress(), story: newStory(), drops: newDrops(), states: newStates(), ...newSlots(), land: newLand(), memory: newMemory(), crossing: 0,
   };
   // a plain world has no story to lead the mage to the skill tree, so it starts with its first skill, the second rune slot
   world.progress.skills.push(TWIN_RUNES);
@@ -115,7 +112,7 @@ export function newWorld(seed = 1): World {
 /**
  * The World a new game starts with: a newWorld with the story switched on (story.ts). The mage walks in along the
  * south road at noon with one rune slot, and the first week's beats run from there. The town is four huts and the
- * tower a ruin on a wild hill (growth.ts).
+ * tower a ruin on a wild hill (features/growing/).
  */
 export function newGame(seed = 1): World {
   const world = newWorld(seed);
@@ -123,7 +120,7 @@ export function newGame(seed = 1): World {
   world.memory.gossips = true;
   world.spells.shapes = [...START_SHAPES];
   beginStory(world);
-  beginTown(world);
+  beginFeatures(world);
   return world;
 }
 
@@ -162,7 +159,7 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepDrops(world, events);             //    what all of those spilled: falling, settling, flying to the mage and into the bag
   stepMischief(world, events);          //    magic on the town's own things that nobody asked for: a hearth doused, washing scorched
   stepRequests(world, intent, events);  // G: reads this step's events
-  stepGrowth(world, intent, events);    //    the growing town: requests counted, stones laid while he is away, spells raising walls, waking buildings and clearing the hill
+  featuresAfter(world, intent, events); //    the features again, those that read the requests: the growing town's stones, walls and woken buildings
   stepMemory(world, events);            //    what of this step the town will remember, and who saw it
   exclaim(world, events);               //    and what the nearest of them says about it
   stepTower(world, intent, events, asked); // H: brewing, repairs, the store, the furniture

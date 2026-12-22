@@ -10,7 +10,6 @@ import { areaOf } from './areas';
 import { tower } from './areas/tower';
 import type { Layout, Spot } from './furniture';
 import { tideArea } from './areas/sea';
-import { hillHere, townHere } from './areas/grown';
 import type { AreaState, World } from './world';
 import { must } from '../must';
 
@@ -24,14 +23,15 @@ const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null &&
 
 const laid = new WeakMap<Layout, Area>();
 
-/** An area as its buildings and its wild ground stand in this World (areas/grown.ts): the fixed area, but for a growing town and the tower's hill. */
-export const builtArea = (world: World, id: string): Area => id === 'town' ? townHere(world) : id === 'hill' ? hillHere(world) : areaOf(id);
+/**
+ * An area as it is built in this World: the fixed area, or as a feature says it stands (the mine's floor the mage is on,
+ * the mountain's lift open once he has reached a lift stop, the town and the tower's hill as far as they have grown).
+ */
+export const builtArea = (world: World, id: string): Area => FEATURE_AREA_IN[id]?.(world) ?? areaOf(id);
 
 /**
- * An area as it is in this World: the fixed area, with the furniture where the player has put it, the sand the
- * tide covers now turned to water (tide.ts), a feature's area as the feature says it stands (the mine's floor the
- * mage is on, the mountain's lift open once he has reached a lift stop), and the town and the hill as far as they have
- * grown (areas/grown.ts). Kept per layout, which is why a move replaces `world.tower.layout`
+ * An area as it is in this World: as it is built (`builtArea`), with the furniture where the player has put it, and the
+ * sand the tide covers now turned to water (tide.ts). Kept per layout, which is why a move replaces `world.tower.layout`
  * rather than writing into it. On top of all that goes what a feature stands on it (the last mage's old spells).
  */
 export const areaIn = (world: World, id: string): Area => withStanding(world, groundIn(world, id));
@@ -39,8 +39,6 @@ export const areaIn = (world: World, id: string): Area => withStanding(world, gr
 function groundIn(world: World, id: string): Area {
   const base = builtArea(world, id), layout = world.tower.layout;
   if (base.sea) return tideArea(world, base);
-  const own = FEATURE_AREA_IN[id];
-  if (own) return own(world);
   if (id !== FURNISHED || !layout) return base;
   let area = laid.get(layout);
   if (!area) {

@@ -7,28 +7,9 @@ import { ALL_REQUESTS, ASKED } from '../game/data/requests';
 import { DEEDS, type DeedId } from '../game/data/deeds';
 import { SPELLS } from '../game/data/spells';
 import { VILLAGERS, villagerRow } from '../game/data/villagers';
-import { HOMES, NEWCOMERS, WAYS } from '../game/data/growth';
+import { featureScript } from '../features/tools';
 import { keysOf } from '../guards';
-
-export interface ScriptEntry {
-  /** The entry's key in script/script.json. */
-  id: string;
-  /** Where the editor files it: a section (Story, Villagers ...) and a group inside it (a villager, a request). */
-  section: string;
-  group: string;
-  /** What this entry is, in a few words. */
-  label: string;
-  /** Who says it, if somebody does. */
-  who?: string;
-  /** When the player reads it, and anything to know when writing it. */
-  note: string;
-  /** The most characters one line may have, so it fits where it is drawn. */
-  max: number;
-  /** The fewest and the most lines it may have: pages of a speech, or lines a villager goes round. */
-  min: number; most: number;
-  /** Words in braces or square brackets the game fills in, which this entry may use. */
-  tokens: string[];
-}
+import { entryOf, REMARK, type EntryRow, type ScriptEntry } from './scriptEntry';
 
 /** Which villager says each of the story's speeches, and when. */
 const STORY: Record<keyof typeof LINES, { who: string; group: string; label: string; note: string }> = {
@@ -77,16 +58,12 @@ const DEED_NAMES: Record<DeedId, string> = {
 };
 
 const TALK = 150, SPEECH = 190, TOWN = '{town}';
-/** A remark over a villager's head: short, so it fits on two lines there. */
-const REMARK = 48;
 const nameOf = (id: string): string => villagerRow(id)?.name ?? id;
 
 /** Every entry the game reads, in the order the editor shows them. */
 export function scriptCatalogue(): ScriptEntry[] {
   const out: ScriptEntry[] = [];
-  const add = (e: Omit<ScriptEntry, 'min' | 'most' | 'tokens'> & Partial<Pick<ScriptEntry, 'min' | 'most' | 'tokens'>>): void => {
-    out.push({ min: 1, most: 1, tokens: [], ...e });
-  };
+  const add = (e: EntryRow): void => { out.push(entryOf(e)); };
 
   // --- the story
   for (const id of Object.keys(CARDS)) add({ id: `card.${id}`, section: 'Story', group: 'Story cards', label: CARD_NOTES[id]?.label ?? id, note: CARD_NOTES[id]?.note ?? 'A page of lines over a dark screen.', max: 110, most: 4 });
@@ -196,30 +173,8 @@ export function scriptCatalogue(): ScriptEntry[] {
   add({ ...garden, id: 'garden.dry', label: 'A crop that has not been watered today', note: `${gardenNote} It should point at a water spell.` });
   add({ ...garden, id: 'garden.growing', label: 'A watered crop that is not ripe yet', note: gardenNote });
   add({ ...garden, id: 'garden.full', label: 'No room for another plot', note: 'Pops up at the top of the screen when an earth spell would make a plot and the garden already has as many as it can hold.' });
-  const growing = { section: 'Town', group: 'The growing town' }, top = 'Pops up at the top of the screen';
-  for (const id of [...HOMES.map(h => h.id), ...NEWCOMERS.map(n => n.building)]) {
-    add({ ...growing, id: `growth.laid.${id}`, label: `Stones laid: ${id}`, note: `${top}: the stones for this building have been laid, and wait for the mage's spells.`, max: 60 });
-  }
-  add({ ...growing, id: 'growth.stones', label: 'A load of stone arrives', note: `${top} once enough requests are finished. The mage uses it to choose whose home is built in stone.`, max: 60 });
-  add({ ...growing, id: 'growth.lay.title', label: 'The choice of whose home is next', note: 'The heading over the list of homes.', max: 24 });
-  add({ ...growing, id: 'growth.lay.button', label: 'Its button', note: 'Gives the load of stone to the chosen home.', max: 16 });
-  add({ ...growing, id: 'growth.lay.cat', label: 'The inn has to wait', who: 'Maren', note: "In place of what Maren says of her new inn, while Wick's cat is stuck on its roof.", max: 64 });
-  for (const h of HOMES) add({ ...growing, id: `growth.${h.id}.offer`, label: `What the new ${h.id} will do`, who: nameOf(h.owner), note: 'Beside the picture of the house, in the choice of whose home is next. Its owner is speaking.', max: 76 });
-  add({ ...growing, id: 'growth.travellers', label: 'The travellers arrive', note: `${top} once two homes are stone.`, max: 60 });
-  for (const b of [...HOMES.map(h => h.boon), ...NEWCOMERS.map(n => n.boon)]) {
-    if (b.id !== 'way') add({ ...growing, id: `growth.woke.${b.id}`, label: `A building wakes: ${b.id}`, note: `${top} when a spell wakes this building's magic for the day: what it does.`, max: 60 });
-  }
-  for (const el of keysOf(WAYS)) add({ ...growing, id: `growth.way.${el}`, label: `The way gate, lit with ${el}`, note: `${top}: where the gate leads now.`, max: 60 });
-  add({ ...growing, id: 'growth.bathed', label: 'Out of the bath', note: `${top} after a dip in the hot pool: what it did.`, max: 60 });
-  add({ ...growing, id: 'growth.hill', label: 'The hill is clear', note: `${top} when the last overgrown patch by the tower is cleared.`, max: 60 });
-  add({ ...growing, id: 'growth.choose.title', label: 'The choice between the travellers', note: 'The heading over the two of them.', max: 24 });
-  add({ ...growing, id: 'growth.choose.stay', label: 'Its button', note: 'On the traveller picked: they start to build. The other one builds after them.', max: 14 });
-  for (const n of NEWCOMERS) {
-    add({ ...growing, id: `growth.${n.id}.offer`, label: `${n.name} says what they would build`, who: n.name, note: 'On their card in the choice between the travellers.', max: 84 });
-    add({ ...growing, id: `growth.${n.id}.next`, label: `${n.name}, waiting for a turn`, who: n.name, note: 'Over their head when the mage talks to them while the other traveller builds first.', max: REMARK });
-    add({ ...growing, id: `growth.${n.id}.site`, label: `${n.name}, while it is being built`, who: n.name, note: 'Over their head when the mage talks to them.', max: REMARK });
-    add({ ...growing, id: `growth.${n.id}.home`, label: `${n.name}, once it stands`, who: n.name, note: 'Over their head when the mage talks to them. It should hint at the spells it answers to.', max: REMARK });
-  }
+  // --- the features' own (src/features/): the growing town's
+  out.push(...featureScript());
   return out;
 }
 

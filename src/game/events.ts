@@ -12,7 +12,6 @@ import type { Act } from './intent';
 import type { Reward } from './progress';
 import type { DeedId } from './data/deeds';
 import type { ShapeId } from './data/spells';
-import type { BoonId, Element } from './data/growth';
 import type { Reaction, StateId } from './states';
 
 /** Why a cast did not start: no runes pressed, a combination that means nothing, or too little mana. */
@@ -203,19 +202,6 @@ export type GameEvent =
   | { type: 'story-beat'; beat: string }
   | { type: 'town-named'; name: string }
   | { type: 'story-card'; card: string }
-  // the growing town (growth.ts): a load of stone on the square, stones laid for a building (`villager` is whose it
-  // is), a course of its walls up, its roof on, the two travellers on the square, one of them starting to build, a wild patch of the hill
-  // cleared (`pieces` is where its things stood, `left` how many patches there still are), a finished building's
-  // magic woken for the day, and the mage out of the hot bath
-  | { type: 'stones-came'; x: number; y: number }
-  | { type: 'site-opened'; building: string; villager: string }
-  | { type: 'course-raised'; building: string; course: number; x: number; y: number }
-  | { type: 'building-raised'; building: string; villager: string; x: number; y: number }
-  | { type: 'travellers-came' }
-  | { type: 'newcomer-settled'; who: string; x: number; y: number }
-  | { type: 'patch-cleared'; patch: string; element: Element; x: number; y: number; pieces: Array<{ x: number; y: number }>; left: number }
-  | { type: 'building-woke'; boon: BoonId; element: Element; x: number; y: number }
-  | { type: 'bathed'; x: number; y: number }
   // what the features report (src/features/): the mine's rocks and floors, the last mage's old spells
   | FeatureEvent
   ;

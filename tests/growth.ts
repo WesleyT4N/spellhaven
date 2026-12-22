@@ -5,15 +5,16 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { roomNear, TILE, type Area } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
-import { hillHere, LOAD, patchOf, SITES, stonesWait, towerLook, townHere } from '../src/game/areas/grown';
+import { hillHere, LOAD, patchOf, SITES, stonesWait, towerLook, townHere } from '../src/features/growing/rules/grown';
 import { hill } from '../src/game/areas/hill';
 import { town } from '../src/game/areas/town';
-import { BOON, COURSES, HOMES, JOBS_PER_LOAD, NEWCOMERS, WAYS, WILDS, type Element } from '../src/game/data/growth';
+import { BOON, COURSES, HOMES, JOBS_PER_LOAD, NEWCOMERS, WAYS, WILDS, type Element } from '../src/features/growing/rules/tables';
 import { REQUESTS } from '../src/game/data/requests';
 import { villagerRow } from '../src/game/data/villagers';
 import { eventsOf, type GameEvent } from '../src/game/events';
-import { boonOn, temperTimes, wardShare } from '../src/game/boons';
-import { boonOf, layBlock, stepGrowth, wants } from '../src/game/growth';
+import { boonOn, temperTimes, wardShare } from '../src/features/growing/rules/boons';
+import { featuresAfter } from '../src/features/rules';
+import { boonOf, layBlock, wants } from '../src/features/growing/rules/town';
 import { areaIn, builtArea } from '../src/game/here';
 import { IDLE } from '../src/game/intent';
 import { cellMiddle, landCell, tallAt } from '../src/game/land';
@@ -29,7 +30,7 @@ const growing = (area = 'town'): World => { const w = newWorld(1); play(w, `grow
 function land(w: World, id: string, tag: Element, times = 1): GameEvent[] {
   const events: GameEvent[] = Array.from({ length: times }, () => ({ type: 'effect-landed', effect: { tag, damage: 1 }, source: 'mage', target: { kind: 'prop', id }, x: 0, y: 0 }));
   const n = events.length;
-  stepGrowth(w, IDLE, events);
+  featuresAfter(w, IDLE, events);
   return events.slice(n);
 }
 const types = (es: readonly GameEvent[]): string[] => es.map(e => e.type);
@@ -71,7 +72,7 @@ for (const w of Object.values(WAYS)) {
 // ---- finished requests, whoever asked, bring a load of stone to the square; he gives it to the home he picks
 {
   const w = growing();
-  const done = (villager: string): GameEvent[] => { const e: GameEvent[] = [{ type: 'request-done', request: 'x', villager, reward: {}, hearts: 0 }]; stepGrowth(w, IDLE, e); return e; };
+  const done = (villager: string): GameEvent[] => { const e: GameEvent[] = [{ type: 'request-done', request: 'x', villager, reward: {}, hearts: 0 }]; featuresAfter(w, IDLE, e); return e; };
   const load = (): boolean => townHere(w).props.some(p => p.id === 'stone-load');
   const lay = (home: string): GameEvent[] => play(w, `tp ${LOAD.x / TILE} ${LOAD.y / TILE + 0.8}; face n; lay ${home}`);
   assert.equal(eventsOf(lay('cottage'), 'act-refused')[0]?.reason, 'far', 'nothing to give');

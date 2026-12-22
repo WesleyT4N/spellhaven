@@ -151,7 +151,7 @@ export function innHealth(world: World): { hp: number; max: number } | null {
 export const isDefenseActor = (a: Actor): boolean => a.kind === 'obstacle' && a.team === 'town' && !isPillar(a);
 export const isNightMonster = (a: Actor): boolean => a.kind === 'monster' && a.id.startsWith('night:');
 
-/** The town as its buildings stand (areas/grown.ts). */
+/** The town as its buildings stand (here.ts, `builtArea`). */
 export const town = (world: World) => builtArea(world, TOWN);
 export const townActors = (world: World): Actor[] => stateIn(world, TOWN).actors;
 /** How far a point is from the ground an actor's feet cover (0 inside it). */

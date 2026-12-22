@@ -24,8 +24,8 @@ import { beatRow, LANTERN_GOALS, TOWN_NAMES } from '../game/data/story';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
 import { newsLine, type Happening } from '../game/memory';
-import { leaves, setPropStage } from '../game/requests';
-import { HOMES, JOBS_PER_LOAD } from '../game/data/growth';
+import { leaves } from '../game/requests';
+import { featurePreview } from '../features/tools';
 import { withTown } from '../game/script';
 import { HEART_POINTS } from '../game/villagers';
 import { newGame, type World } from '../game/world';
@@ -38,8 +38,6 @@ import { NameTownOverlay } from '../scenes/overlays/nameTown';
 import type { Overlay } from '../scenes/overlays/overlay';
 import { BoardOverlay, QuestLogOverlay } from '../scenes/overlays/requests';
 import { TalkOverlay } from '../scenes/overlays/talk';
-import { HomesOverlay } from '../scenes/overlays/homes';
-import { TravellersOverlay } from '../scenes/overlays/travellers';
 import { WeekSummaryOverlay } from '../scenes/overlays/weekSummary';
 import { talkTag } from '../scenes/requestText';
 import { loadUiFonts } from '../scenes/ui';
@@ -282,16 +280,9 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
       () => toast(withTown(SCRIPT['toast.named']?.[0] ?? '', picked)),
     ] };
   }
-  // the choice of whose home is next, open on the home whose owner is speaking
-  if (family === 'growth' && (key === 'lay' || (part === 'offer' && HOMES.some(h => h.id === key)))) return { backdrop: 'town', parts: [() => {
-    const world = newGame(1);
-    world.town.jobs = JOBS_PER_LOAD;
-    if (part === 'cat') setPropStage(world, 'town', 'cat-roof', 1);
-    return { overlay: new HomesOverlay(world, () => undefined, key === 'lay' ? 'inn' : key) };
-  }] };
-  // the travellers' own words are on their cards; everything else about the growing town (and a remark over a head) is a line on the picture
-  if (family === 'growth' && (key === 'choose' || part === 'offer')) return { backdrop: 'town', parts: [() => ({ overlay: new TravellersOverlay(key, () => undefined) })] };
-  if (family === 'growth') return { backdrop: 'town', parts: [() => toast(lines[0] ?? '')] };
+  // a feature's own (src/features/): on a screen of its own, or a line on the picture
+  const own = featurePreview(id);
+  if (own) return { backdrop: 'town', parts: [() => own === 'toast' ? toast(lines[0] ?? '') : { overlay: own() }] };
   if (id.startsWith('garden.')) return { backdrop: 'town', parts: [() => toast(lines[0] ?? '')] };
   if (id === 'toast.named') return { backdrop: 'town', parts: [() => toast(withTown(lines[0] ?? '', townNow()))] };
 

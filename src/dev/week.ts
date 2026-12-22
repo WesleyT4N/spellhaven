@@ -3,10 +3,7 @@
 // game points at (the story's beat, the open requests) and keeps books on the way. `npm run week` prints them.
 // Two players: a prepared one who brews, crafts and sets defenses, and a lazy one who only shows up for the night.
 import { builtArea } from '../game/here';
-import { BATHE_USE, patchOf, stonesWait } from '../game/areas/grown';
-import { HOMES, NEWCOMERS, WILDS, type Element } from '../game/data/growth';
-import { boonOn } from '../game/boons';
-import { layBlock, travellersAsk, wants } from '../game/growth';
+import { runErrands } from '../features/tools';
 import { propStateOf } from '../game/states';
 import { alive, vecOf, type Dir } from '../game/actors';
 import { areaOf } from '../game/areas';
@@ -276,46 +273,6 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (want && have(want.item) >= want.count) attempt(`hand in ${r.id}`, () => !!bot.talk(r.from));
     }
   }
-  /** Cast an element at a building or a wild thing from right beside it, until `done`. False if a few casts have not done it. */
-  function castOn(area: string, prop: string, element: Element, done: () => boolean): boolean {
-    for (let n = 0; n < 3 && !done(); n++) {
-      const p = bot.travel(area) ? builtArea(w, area).props.find(q => q.id === prop) : undefined;
-      if (!p) return done();
-      bot.rest(16);
-      bot.castAt(area, p, [element], 34);
-      bot.wait(40, done);
-    }
-    return done();
-  }
-  /** The growing town (game/growth.ts): spend a load of stone on the first home that can have it, let Sela build first, raise whatever has its stones laid, and wake what is finished. */
-  function townWork(): void {
-    if (!w.town.growing) return;
-    if (travellersAsk(w) && bot.use('town', 'sela') && bot.act({ kind: 'welcome', who: 'sela' })) bot.note('let Sela build first');
-    if (!bot.travel('town')) return;
-    // (a load at a time: one more may have come with the requests done since)
-    for (let home = HOMES.find(h => layBlock(w, h.id) === null); home && stonesWait(w.town); home = HOMES.find(h => layBlock(w, h.id) === null)) {
-      const id = home.id;
-      if (!attempt(`lay the ${id}`, () => bot.use('town', 'stone-load') !== null && bot.act({ kind: 'lay', home: id }))) break;
-      bot.note(`gave the ${id} its stones`);
-    }
-    for (const id of [...HOMES.map(h => h.id), ...NEWCOMERS.map(n => n.building)]) {
-      for (let want = wants(w, id); want; want = wants(w, id)) {
-        const { element, done } = want;
-        if (!attempt(`raise the ${id}`, () => castOn('town', id, element, () => { const now = wants(w, id); return now?.element !== element || now.done !== done; }))) return;
-      }
-    }
-    if (w.town.newcomers['sela']?.look === 'stone' && !boonOn(w, 'bath')) {
-      attempt('fill the pool', () => castOn('town', 'pool', 'water', () => w.town.pool !== 'dry'));
-      attempt('heat the pool', () => castOn('town', 'pool', 'fire', () => w.town.pool === 'hot'));
-      if (builtArea(w, 'town').props.some(p => p.use === BATHE_USE)) bot.use('town', 'pool');
-    }
-  }
-  /** Clear the next wild patch of the hill on the way out. */
-  function clearHill(): void {
-    const next = w.town.growing ? WILDS.find(r => !w.town.cleared.includes(r.id)) : undefined;
-    const piece = next && builtArea(w, 'hill').props.find(p => patchOf(p.id) === next.id);
-    if (next && piece) attempt(`clear ${next.id}`, () => castOn('hill', piece.id, next.clears, () => w.town.cleared.includes(next.id)));
-  }
   /** Order the first tower upgrade he can pay for, keeping back the gold the bench's repair and the night's food need. */
   function orderUpgrade(): void {
     if (opts.lazy || w.tower.upgrades.order || !ordersOpen(w)) return;
@@ -439,7 +396,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   for (let day = 1; day <= (opts.lastDay ?? 7); day++) {
     if (w.time.day !== day) break;
     const plan = must(days[day], `the plan for day ${day}`);
-    bot.playDay(() => { learnSkills(); if (day > 1 && !opts.lazy) { clearHill(); townWork(); } plan(); });
+    bot.playDay(() => { learnSkills(); if (day > 1 && !opts.lazy) runErrands(bot, attempt); plan(); });
     if (w.time.day === day) { note('the day never ended'); break; }
   }
   report.missed.push(...openRequests(w).map(r => r.id).filter(id => !report.missed.includes(id)));
