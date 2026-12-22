@@ -197,7 +197,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/signs.py` | Draws the building signs from `art-src/signs/blank.png` |
 | `scripts/buildings.py` | Cuts the buildings, the stall, the request board, the well, the barrel, the hay bale, the lamp post, the signpost, Wick's lantern, the hearth and the forge from the PixelLab map objects in `art-src/buildings/`: clears the paving slab each building stands on, trims, mends the smithy, fills the stall's inside, paints the flame out of the lit hearth and makes its cold look, empties the forge's firebox for its hot look and makes its banked look by recolouring the coals (the fires themselves are toon effects), makes the lantern's dark and lit looks by recolouring its candle and glass, and prints each sprite's size and wall centre and half width for the area files |
 | `scripts/requestart.py` | Builds the looks of the cabbages and copies the cat, the fallen tree and Isolde's nets (dry and tangled) from `art-src/requests/`, and draws five item icons and the requests menu button |
-| `scripts/tower.py` | Builds the square tower room's picture, its window at four times of day, the fireplace and the rug from `art-src/tower/`, each piece of furniture facing south, east, north and west, cut from `art-src/tower/facing/`, the rug and doormat turned, and `assets/props/facings.json` with their sizes, the unmended bench from the mended one in each of its four views, the mage's eating clip |
+| `scripts/tower.py` | Builds the square tower room's picture, its window at four times of day, the fireplace and the rug from `art-src/tower/`, each piece of furniture facing south, east, north and west, cut from `art-src/tower/facing/`, the rug and doormat turned, and `assets/props/facings.json` with their sizes, the unmended bench from the mended one in each of its four views |
 | `scripts/icons.py` | Draws the store's item icons into the UI kit |
 | `scripts/audio.py` | Builds `assets/audio/` from generated source audio: sound effects, music loops and ambience loops |
 | `scripts/appicon.py` | Cuts the app icons and the Android splash pictures from the title logo |
@@ -211,6 +211,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/devOnly.ts` | A Vite plugin that keeps the dev tools out of the player build, and fails a player build that holds any |
 | `scripts/labSave.ts` | The dev server's endpoint that writes a tweaked JSON asset to disk |
 | `scripts/menubuttons.py` | Builds the small menu buttons of the keyboard HUD |
+| `scripts/mage.py` | Builds the mage's sheets with the staff in hand from the frames in `art-src/mage/clips/`, facing west mirrored from facing east |
 | `scripts/carry.py` | Cuts the mage's carry and levitate sprites from the PixelLab sources |
 | `scripts/defenseart.py` | Builds the defenses' sprites and their icons from `art-src/defenses/` |
 | `scripts/upgradeart.py` | Builds the tower upgrades' sprites and the order book from `art-src/upgrades/`, leaving out the stew pot's fire and the smoke over its chimney, which are toon effects |

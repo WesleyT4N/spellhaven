@@ -4,7 +4,7 @@
 // tuned on the comparison page Wes chose the toon look from.
 import type { Emitter } from './particles';
 
-/** Where the staff's tip is while he casts, from his feet facing east: ahead, to his side, and up. */
+/** Where a spell leaves him, from his feet facing east: ahead, to his side, and up. The glow while he charges is on the staff's own tip instead (`staffTip` in characterView.ts). */
 export const STAFF = { ahead: 14, side: 1, h: 33 } as const;
 /** How high a shot flies. */
 export const SHOT_H = 20;

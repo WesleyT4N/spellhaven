@@ -48,8 +48,9 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run lockart` | Redraw the aim lock's ring, touch buttons and key hint (needs Python with Pillow) |
 | `npm run signs` | Redraw the building signs in `assets/props/` (needs Python with Pillow) |
 | `npm run buildings` | Rebuild the buildings, the stall, the request board, the well, the barrel, the hay bale, the lamp post, the signpost, Wick's lantern, the hearth and the forge (with their other looks) in `assets/props/` from `art-src/buildings/` (needs Python with Pillow) |
-| `npm run tower` | Rebuild the square tower room's picture, its window at four times of day, its fireplace and rug, each piece of furniture's south, east, north and west views cut from their PixelLab sources, the mage's eating clip (needs Python with Pillow) |
+| `npm run tower` | Rebuild the square tower room's picture, its window at four times of day, its fireplace and rug, each piece of furniture's south, east, north and west views cut from their PixelLab sources (needs Python with Pillow) |
 | `npm run icons` | Redraw the store's item icons in the UI kit (needs Python with Pillow) |
+| `npm run mage` | Rebuild the mage's sheets with the staff in hand from `art-src/mage/clips/` (needs Python with Pillow) |
 | `npm run carry` | Rebuild the mage's carry and levitate sprites from `art-src/mage/` (needs Python with Pillow) |
 | `npm run menubuttons` | Rebuild the small menu buttons of the keyboard HUD from the touch buttons (needs Python with Pillow) |
 | `npm run storyart` | Redraw the story's marker and edge arrow (needs Python with Pillow) |

@@ -22,6 +22,7 @@
 | `npm run lockart` | Redraw the aim lock's ring (`assets/fx/lock-on.png` and its entry in `effects.json`), its touch buttons and its key hint (Python with Pillow) |
 | `npm run signs` | Redraw the building signs `assets/props/sign-<name>.png` from `art-src/signs/blank.png` and the icons in `scripts/signs.py` (Python with Pillow) |
 | `npm run buildings` | Rebuild the buildings, the stall, the request board, the well, the barrel, the hay bale, the lamp post, the signpost, Wick's lantern (dark and lit), the hearth (lit and cold) and the forge (banked and hot) in `assets/props/` from the PixelLab map objects in `art-src/buildings/`, and print each sprite's size and wall centre and half width for the area files (`scripts/buildings.py`, Python with Pillow) |
+| `npm run mage` | Rebuild the mage's sheets with the staff in hand (`idle.png`, `walk.png`, the casts, `dodge.png`, `consume.png`, `knockout.png`) from `art-src/mage/clips/`, facing west mirrored from facing east (`scripts/mage.py`, Python with Pillow) |
 | `npm run carry` | Rebuild the mage's carry sprites (`carry-idle.png`, `carry-walk.png`) and levitate sprites (`levitate-idle.png`, `levitate-walk.png`) from `art-src/mage/` (`scripts/carry.py`, Python with Pillow) |
 | `npm run menubuttons` | Rebuild the small round menu buttons of the keyboard HUD (`menu_*` in the UI kit) from the touch buttons of the same name (`scripts/menubuttons.py`, Python with Pillow) |
 | `npm run storyart` | Redraw the story's marker and edge arrow in `assets/ui/story/` (`scripts/storyart.py`, Python with Pillow) |

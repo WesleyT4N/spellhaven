@@ -12,6 +12,7 @@ import { spellRow } from '../game/data/spells';
 import { VILLAGERS } from '../game/data/villagers';
 import { HIT_FEEL, isDown } from '../game/hitFeel';
 import type { World } from '../game/world';
+import type { Tip } from './particles';
 import { kitColor, kitSprite } from './ui';
 
 /** assets/characters/mage/mage.json */
@@ -31,8 +32,16 @@ interface MageSheet {
   consume: Clip;
   /** One clip per casting action: the throw for a shot, the raised staff for a spray or a ring, and the shuffle. */
   cast: Clip; channel: Clip; wallCast: Clip; castWalk: Clip; castStrafe: Clip; guardStep: Clip;
+  /** The staff's tip in a cell: how far across for each way he faces, and how far down while he holds it at his side. */
+  staffTip: { across: Record<Dir, number>; held: number };
 }
-interface Clip { sheet: string; frames: number; fps: number; /** Play once and stay on the last frame. */ hold?: boolean }
+interface Clip {
+  sheet: string; frames: number; fps: number;
+  /** Play once and stay on the last frame. */
+  hold?: boolean;
+  /** Where the staff's tip is down each frame's cell, for a clip that lifts it; in the others it is at `staffTip.held`. */
+  tip?: number[];
+}
 
 /** assets/villagers/villagers.json: the layout every villager's folder shares. */
 interface VillagerSheet {
@@ -62,6 +71,25 @@ export interface MageMove {
   guarding: boolean;
 }
 
+/** The clip of what he is doing other than standing, and its frame now. */
+function mageClip(s: MageSheet, m: World['mage'], move: MageMove, floats: boolean, carried: boolean): { clip: Clip; frame: number } {
+  // each action has its own clip: walking, carrying, sidestepping round a locked target, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff, driving it into the ground for a wall
+  const clip = m.state === 'walk' ? (floats ? s.levitateWalk : carried ? s.carryWalk : move.guarding ? s.guardStep : s.walk) : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
+    : move.shuffling === 'forward' ? s.castWalk : move.shuffling === 'strafe' ? s.castStrafe
+    : m.casting && spellRow(m.casting).shape.kind === 'bolt' ? s.cast : m.casting && spellRow(m.casting).shape.kind === 'wall' ? s.wallCast : s.channel;
+  // walking and the casts loop; the dodge and the channel play once and hold their last frame
+  const at = Math.floor(m.t * clip.fps / STEP_HZ);
+  return { clip, frame: m.state === 'dodge' || m.state === 'use' || clip.hold ? Math.min(at, clip.frames - 1) : at % clip.frames };
+}
+
+/** Where the tip of his staff is from his feet while he casts, in map pixels, in the frame `drawMage` shows: what the glow of a charging spell sits on. */
+export function staffTip(world: World, move: MageMove): Tip {
+  const s = mageSheet(), m = world.mage;
+  if (!s) return { x: 0, h: 0 };
+  const { clip, frame } = mageClip(s, m, move, false, false), k = s.scale ?? 1;
+  return { x: (s.staffTip.across[m.dir] - s.foot.x) * k, h: (s.foot.y - (clip.tip?.[frame] ?? s.staffTip.held)) * k };
+}
+
 /** The mage: the clip for what he is doing, in the row for the way he faces. */
 export function drawMage(c: Ctx, world: World, move: MageMove): void {
   const s = mageSheet(), m = world.mage;
@@ -84,13 +112,7 @@ export function drawMage(c: Ctx, world: World, move: MageMove): void {
     if (carried) drawCarried(c, world, s, carried.icon, 0);
     return;
   }
-  // each action has its own clip: walking, carrying, sidestepping round a locked target, the dodge step, walking or sidestepping through a cast, throwing a shot, raising the staff, driving it into the ground for a wall
-  const clip = m.state === 'walk' ? (floats ? s.levitateWalk : carried ? s.carryWalk : move.guarding ? s.guardStep : s.walk) : m.state === 'dodge' ? s.dodge : m.state === 'use' ? s.consume
-    : move.shuffling === 'forward' ? s.castWalk : move.shuffling === 'strafe' ? s.castStrafe
-    : m.casting && spellRow(m.casting).shape.kind === 'bolt' ? s.cast : m.casting && spellRow(m.casting).shape.kind === 'wall' ? s.wallCast : s.channel;
-  // walking and the casts loop; the dodge and the channel play once and hold their last frame
-  const at = Math.floor(m.t * clip.fps / STEP_HZ);
-  const frame = m.state === 'dodge' || m.state === 'use' || clip.hold ? Math.min(at, clip.frames - 1) : at % clip.frames;
+  const { clip, frame } = mageClip(s, m, move, floats, carried !== undefined);
   const row = s.rows.indexOf(m.dir) * s.cell;
   if (m.state === 'dodge') {
     // a trail: two fading copies of him where he was a few steps ago
