@@ -98,15 +98,16 @@ export class TrailView implements FeatureView {
 }
 
 /** assets/characters/last-mage/last-mage.json */
-interface LastMageSheet { cell: number; foot: { x: number; y: number }; talk: { sheet: string; frames: number; fps: number } }
+interface Clip { sheet: string; frames: number; fps: number }
+interface LastMageSheet { cell: number; foot: { x: number; y: number }; talk: Clip; wait: Clip }
 
-/** Her as a memory: see-through, a little off the ground and swaying, her mouth and head going while she talks. */
+/** Her as a memory: see-through, a little off the ground and swaying, a hand going while she talks and a foot tapping while she waits for him to read. */
 function drawLastMage(c: Ctx, g: Ghost): void {
   const s = assetData<LastMageSheet>('characters/last-mage/last-mage.json');
   if (!s || g.shown <= 0) return;
-  const frame = g.talking ? Math.floor(g.t * s.talk.fps / STEP_HZ) % s.talk.frames : 1;
+  const clip = g.talking ? s.talk : s.wait, frame = Math.floor(g.been * clip.fps / STEP_HZ) % clip.frames;
   c.globalAlpha = 0.82 * g.shown;
-  cell(c, s.talk.sheet, frame * s.cell, 0, s.cell, s.cell, Math.round(g.x) - s.foot.x, Math.round(g.y) - s.foot.y - 3 + Math.round(Math.sin(g.t / 26) * 1.4));
+  cell(c, clip.sheet, frame * s.cell, 0, s.cell, s.cell, Math.round(g.x) - s.foot.x, Math.round(g.y) - s.foot.y - 3 + Math.round(Math.sin(g.t / 26) * 1.4));
   c.globalAlpha = 1;
 }
 

@@ -1,15 +1,20 @@
 {
-  "cell": 48,
+  "cell": 68,
   "foot": {
-    "x": 24,
-    "y": 45
+    "x": 34,
+    "y": 55
   },
   "rows": [
     "south"
   ],
   "talk": {
     "sheet": "characters/last-mage/talk.png",
-    "frames": 4,
-    "fps": 7
+    "frames": 8,
+    "fps": 9
+  },
+  "wait": {
+    "sheet": "characters/last-mage/wait.png",
+    "frames": 8,
+    "fps": 10
   }
 }
