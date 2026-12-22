@@ -7,6 +7,8 @@ import { TILE } from '../area';
 import type { Tag, Target } from '../effects';
 import type { Reward } from '../progress';
 import { line } from '../script';
+import { ASKS, type Because } from './asks';
+import { actor, BRAMBLES, BURNED, HAY, PLOTS, prop, SCORCHED } from './requestProps';
 
 /** A small condition. 'any' is what gives a request more than one solution. */
 export type Goal =
@@ -89,20 +91,14 @@ export interface RequestRow {
   waitsFor?: string;
   /** Props of its area set Burning as it opens (the hay at Tobin's farm). Their states, and a 'quench' goal's, are cleared when it ends. */
   lights?: string[];
+  /** Asked because of something that happened (asks.ts): it has no day of its own, and opens when the news reaches its villager. */
+  because?: Because;
+  /** What an ask says when somebody else told them, in place of `ask` ({teller}). */
+  heard?: string;
   /** Something put on the map while the request is open: an actor on the wild side that spells can hurt and shove. */
   spawn?: { id: string; row: string; x: number; y: number; hp: number; feet: Feet };
 }
 
-const prop = (id: string): Target => ({ kind: 'prop', id });
-const actor = (id: string): Target => ({ kind: 'actor', id });
-const PLOTS = [1, 2, 3, 4, 5, 6].map(n => `plot-${n}`);
-/** The hay bales at Tobin's farm (areas/town.ts) and the brambles on the forest path (areas/forest.ts), which catch fire. */
-const HAY = [1, 2, 3].map(n => `hay-${n}`);
-const BRAMBLES = [1, 2, 3, 4].map(n => `brambles-${n}`);
-/** A bramble patch's stage once it has burned away. */
-const BURNED = 1;
-/** The washing line's stage once fire has scorched Maren's washing (areas/town.ts). */
-const SCORCHED = 2;
 /** Isolde's nets on the beach's net flat (areas/beach.ts): set out, and tangled by the sea. */
 const NETS_SET = 1, NETS_TANGLED = 2;
 
@@ -110,7 +106,7 @@ const NETS_SET = 1, NETS_TANGLED = 2;
 const XP = 10;
 
 /** A request as this table writes it: everything but its words, which are the script's. */
-type Bare = Omit<RequestRow, 'title' | 'text' | 'ask' | 'remind' | 'thanks' | 'hint' | 'spoil'> & { spoil?: Omit<NonNullable<RequestRow['spoil']>, 'line'> };
+export type Bare = Omit<RequestRow, 'title' | 'text' | 'ask' | 'heard' | 'remind' | 'thanks' | 'hint' | 'spoil'> & { spoil?: Omit<NonNullable<RequestRow['spoil']>, 'line'> };
 
 const ROWS: Bare[] = [
   {
@@ -251,7 +247,13 @@ const DAILY_ROWS: Bare[] = [
 
 export const DAILIES: RequestRow[] = DAILY_ROWS.map(worded);
 
-/** Every request there is: the week's ten and the daily jobs. */
-export const ALL_REQUESTS: RequestRow[] = [...REQUESTS, ...DAILIES];
+/** What villagers ask because of something that happened (asks.ts): worded like the rest, under `asked.<id>`. */
+export const ASKED: RequestRow[] = ASKS.map(row => {
+  const say = (part: string): string => line(`asked.${row.because.words ?? row.id}.${part}`);
+  return { ...row, title: say('title'), text: say('note'), ask: say('ask'), heard: say('heard'), remind: say('remind'), thanks: say('thanks') };
+});
+
+/** Every request there is: the week's ten, the daily jobs and what is asked because of something that happened. */
+export const ALL_REQUESTS: RequestRow[] = [...REQUESTS, ...DAILIES, ...ASKED];
 
 export const requestRow = (id: string): RequestRow | undefined => ALL_REQUESTS.find(r => r.id === id);

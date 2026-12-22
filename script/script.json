@@ -848,5 +848,801 @@
   ],
   "garden.full": [
     "The garden can't hold any more plots."
+  ],
+  "news.lit-lantern.maren": [
+    "That old lantern, lit again! I'd stopped seeing it, you know. Funny how you do that.",
+    "{teller} says you lit the lantern from right across the square. I had to come out and look."
+  ],
+  "news.lit-lantern.fen": [
+    "Saw the lantern go up. Clean shot. The last one used to light it on her way home.",
+    "{teller} tells me the lantern's lit. About time somebody bothered."
+  ],
+  "news.lit-lantern.isolde": [
+    "You lit the lantern without a ladder. I've been climbing that thing for years.",
+    "{teller} says you lit the lantern. From how far off? No. Really?"
+  ],
+  "news.lit-lantern.wick": [
+    "The lantern went WHOOSH! I was looking right at it! I can still see it when I shut my eyes!",
+    "{teller} says you did the lantern and I MISSED it! Do it again! I won't blink this time!"
+  ],
+  "news.lit-lantern.tobin": [
+    "Lantern's lit, I see. Well. That's one thing in this town working.",
+    "{teller} came all the way out to tell me about a lantern. Must have been some lantern."
+  ],
+  "news.lantern-out.maren": [
+    "You put the lantern out, love? I expect it looked thirsty.",
+    "{teller} says you watered the lantern. It isn't a flower, love."
+  ],
+  "news.lantern-out.fen": [
+    "Put the lantern out with a bucket of magic. Bold. Lamps were winning.",
+    "{teller} says you drowned the lantern. Was it looking at you funny?"
+  ],
+  "news.lantern-out.isolde": [
+    "You light it, you drown it. Make up your mind.",
+    "{teller} says you put the lantern out. Bit of a grudge, was it?"
+  ],
+  "news.lantern-out.wick": [
+    "You put my lantern out! Did it do something? Is it in trouble?",
+    "{teller} says you SPLASHED the lantern! Was it an accident? It was, wasn't it?"
+  ],
+  "news.lantern-out.tobin": [
+    "You'll water a lantern but the field can go dry. I see how it is.",
+    "{teller} says you watered the lantern. Did it grow?"
+  ],
+  "news.hearth-out.maren": [
+    "Somebody rained on my hearth. Indoors weather, we're calling it. Supper was cold and very funny."
+  ],
+  "news.hearth-out.fen": [
+    "Had cold stew on your account. Hot stew's for towns without a mage, I suppose.",
+    "{teller} says you put the hearth out. I've known brave folk. None of them crossed Maren's supper."
+  ],
+  "news.hearth-out.isolde": [
+    "You put out Maren's hearth. And you're still walking about? Impressive.",
+    "{teller} says you put Maren's hearth out. Stay away from my forge."
+  ],
+  "news.hearth-out.wick": [
+    "Gran's hearth went PSSSH! She said a word I'm not allowed to say!",
+    "{teller} says you put Gran's hearth out! She said it was fine but with the face on!"
+  ],
+  "news.hearth-out.tobin": [
+    "Watched you water a cooking fire. Field's that way, if you're lost.",
+    "{teller} says you watered Maren's hearth. Everybody gets rain but me."
+  ],
+  "news.forge-out.maren": [
+    "Did you put Isolde's forge out? Oh, love. I'll light a candle for you.",
+    "{teller} says you put the forge out. Has Isolde found you yet?"
+  ],
+  "news.forge-out.fen": [
+    "Doused a smith's fire. I'd sleep with one eye open.",
+    "{teller} says you doused the forge. Seen wars start over less."
+  ],
+  "news.forge-out.isolde": [
+    "My forge. Wet. I've been trying to think of a thing to say about it since. I'll let you know."
+  ],
+  "news.forge-out.wick": [
+    "The forge went all steamy! Isolde just stood there! For AGES!",
+    "{teller} says you put the forge out! Isolde's going to turn you into a horseshoe!"
+  ],
+  "news.forge-out.tobin": [
+    "Never seen Isolde that quiet. I'd take the long way home.",
+    "{teller} says you rained on the forge. Wrong end of town for rain, mage."
+  ],
+  "news.burnt-washing.maren": [
+    "My good linen has a hole in it the shape of a fireball. I've told the guests it's lace."
+  ],
+  "news.burnt-washing.fen": [
+    "Saw the washing go up. In my day we used soap.",
+    "{teller} says you set fire to the washing. That's one way to dry it."
+  ],
+  "news.burnt-washing.isolde": [
+    "Clothes pegs don't stop fireballs. Good to know.",
+    "{teller} says you scorched Maren's washing. I'll stick to leather."
+  ],
+  "news.burnt-washing.wick": [
+    "You set Gran's sheets on FIRE! Those were my sheets! I hated those sheets!",
+    "{teller} says you burned the sheets! Can you do my itchy jumper next?"
+  ],
+  "news.burnt-washing.tobin": [
+    "The washing was on fire. I thought, no. Not my business. And went on hoeing.",
+    "{teller} says you cooked the bedsheets. Well done, were they?"
+  ],
+  "news.burnt-crop.maren": [
+    "Tobin's bringing me roast cabbages, love. Already roasted. I can't think how.",
+    "{teller} says you roasted Tobin's cabbages in the ground. Saves me the pan."
+  ],
+  "news.burnt-crop.fen": [
+    "Cabbages put up much of a fight, did they?",
+    "{teller} says you beat Tobin's cabbages. All of them? Unarmed?"
+  ],
+  "news.burnt-crop.isolde": [
+    "Smelled lunch. Turned out to be Tobin's field.",
+    "{teller} says you set the cabbages alight. Never did trust a cabbage."
+  ],
+  "news.burnt-crop.wick": [
+    "You blew up the cabbages! Now nobody can make me eat them! You're a HERO!",
+    "{teller} says the cabbages are all burnt! Can you do the turnips too?"
+  ],
+  "news.burnt-crop.tobin": [
+    "Beetles, blight, two floods. And then a wizard. Didn't have that one on my list."
+  ],
+  "news.lit-hay.maren": [
+    "That was Tobin's hay we could smell, wasn't it? I said to Wick, that's hay.",
+    "{teller} says you lit Tobin's hay. He likes it better in one piece, love."
+  ],
+  "news.lit-hay.fen": [
+    "Big fire at the farm. Thought it was a signal. It was just you.",
+    "{teller} says you lit the hay. If you want attention, there's a bell."
+  ],
+  "news.lit-hay.isolde": [
+    "You want to burn things, I've a forge. It's made for it.",
+    "{teller} says you set fire to Tobin's hay. Bring it up to me next time."
+  ],
+  "news.lit-hay.wick": [
+    "The hay was SO on fire! I wasn't allowed any closer! I asked twice!",
+    "{teller} says you burned the hay! Was it as big as the inn? {teller} said it was!"
+  ],
+  "news.lit-hay.tobin": [
+    "I stack hay. You light hay. Between us we've got a whole job going nowhere."
+  ],
+  "news.watered-field.maren": [
+    "I saw you out watering for Tobin. That man hasn't smiled in a month, and he very nearly did.",
+    "{teller} says you watered Tobin's field. You're soft, love. Don't let anyone tell you off for it."
+  ],
+  "news.watered-field.fen": [
+    "Watching a mage water turnips. Never thought I'd live to see it. Good.",
+    "{teller} says you did Tobin's watering. The last one never went near a turnip."
+  ],
+  "news.watered-field.isolde": [
+    "You did in a minute what takes Tobin a morning. He'll never say so. So I am.",
+    "{teller} says you watered the field. Handy trick, that."
+  ],
+  "news.watered-field.wick": [
+    "You made it rain on just the turnips! How do you make it stop at the edge?",
+    "{teller} says you made it rain! Only on the field! Can you do only on Tobin?"
+  ],
+  "news.watered-field.tobin": [
+    "Field's wet and my back doesn't hurt. I keep waiting for the catch."
+  ],
+  "news.soaked.maren": [
+    "I saw you soak {who}, love. Not a cloud in the sky, either.",
+    "{teller} says you soaked {who} to the skin. I've put a towel by the door, just in case.",
+    "I've wrung this apron out twice now. You owe me a dry day, love."
+  ],
+  "news.soaked.fen": [
+    "Saw {who} get a soaking. Funniest thing in this square since the goat.",
+    "{teller} says {who} got drenched. Good aim, was it? Or bad?",
+    "Still got water in my left boot. The right one's yours, if you want it."
+  ],
+  "news.soaked.isolde": [
+    "You soaked {who}. I'd have paid to be told beforehand.",
+    "{teller} says you got {who} with the water. Leave me and my irons out of it.",
+    "I squelch when I walk. Smiths shouldn't squelch."
+  ],
+  "news.soaked.wick": [
+    "You got {who}! SPLAT! Did you see the face? I nearly fell over!",
+    "{teller} says you soaked {who} and I wasn't even THERE! That's not fair!",
+    "I'm still dripping! I'm not going to dry off! I'm going to stay like this!"
+  ],
+  "news.soaked.tobin": [
+    "So {who} gets rained on, just standing there. My field's been asking all month.",
+    "{teller} says you rained on {who}. There's a field here, you know. With things in it.",
+    "Best rain I've had this year, that. Pity I'm not a turnip."
+  ],
+  "news.muddied.maren": [
+    "I saw what you did to {who}. Boots off at my door, both of you.",
+    "{teller} says {who} was mud from head to foot. Not in my inn, thank you.",
+    "I've had three baths, love. There's still some behind my ear."
+  ],
+  "news.muddied.fen": [
+    "You turned {who} into a puddle with legs. Nicely done.",
+    "{teller} says {who} got the mud treatment. Good for the skin, they say.",
+    "Mud's dry now. I crackle when I sit."
+  ],
+  "news.muddied.isolde": [
+    "{who} looks better in brown. Don't pass that on.",
+    "{teller} says you caked {who} in mud. I'd have fired it and made a pot.",
+    "Took a wire brush to get it off. A wire brush, mage."
+  ],
+  "news.muddied.wick": [
+    "You made {who} into a MUD MONSTER! That's the best spell! That's the best one!",
+    "{teller} says {who} was all mud! Like, ALL mud! Even the teeth!",
+    "I was a mud monster! Gran made me stand outside till I was a boy again!"
+  ],
+  "news.muddied.tobin": [
+    "Good soil, that, all over {who}. Shame to waste it.",
+    "{teller} says you put {who} in mud. You could have planted something.",
+    "I've had less mud on me after a day's ploughing. And I got turnips for that."
+  ],
+  "news.healed.maren": [
+    "I saw you see to {who}. You've a kind pair of hands, love.",
+    "{teller} says you patched {who} up. I'll sleep better for knowing it.",
+    "I'm right as rain again, love. Whatever you did, I'll have it on toast."
+  ],
+  "news.healed.fen": [
+    "Saw you mend {who}. Harder than fighting, that. Fewer songs about it.",
+    "{teller} says you healed {who}. That's proper magic. The rest is fireworks.",
+    "Stopped hurting. Forgot what that was like. Thanks."
+  ],
+  "news.healed.isolde": [
+    "You fixed {who} up in no time. I only do hinges.",
+    "{teller} says you mended {who}. Good work. I know good work.",
+    "Arm's fine. Swung a hammer all morning. Better than fine."
+  ],
+  "news.healed.wick": [
+    "You made {who} all better! There was sparkles! Real ones!",
+    "{teller} says you magicked {who} better! Does it tickle? I bet it tickles!",
+    "It doesn't hurt any more! Look! I can hop! Watch me hop!"
+  ],
+  "news.healed.tobin": [
+    "{who} was up and about before you'd put your staff down. Not bad.",
+    "{teller} says you healed {who}. Glad of it. Don't say I said so.",
+    "I can bend down again. Now I've no excuse not to weed."
+  ],
+  "news.helped.maren": [
+    "That was good of you, helping {who}. I do notice these things.",
+    "{teller} says you sorted {who} out. I said you were a good one. I said so the first day.",
+    "I told the whole inn what you did for me. Twice, some of them."
+  ],
+  "news.helped.fen": [
+    "Saw you give {who} a hand. Keep that up. This town remembers.",
+    "{teller} says you helped {who}. Word gets round, here. You'll see.",
+    "You did right by me. I don't forget that. I forget most other things."
+  ],
+  "news.helped.isolde": [
+    "You helped {who} out. And didn't make a song of it. I like that.",
+    "{teller} says you did a job for {who}. Finished it, too. You'd be amazed how few do.",
+    "That job you did for me held up. I checked it. Twice."
+  ],
+  "news.helped.wick": [
+    "You helped {who}! I told everyone! I told the CAT!",
+    "{teller} says you helped {who}! That's two of you I've told now! Three!",
+    "I told everyone what you did for me! Everyone! I had to start again at the beginning!"
+  ],
+  "news.helped.tobin": [
+    "Saw you do a turn for {who}. Folk will start expecting it, mind.",
+    "{teller} tells me you helped {who}. Hm. Good.",
+    "I slept through last night. First time since spring. That's your doing."
+  ],
+  "news.beat.maren": [
+    "{teller} says you beat {count} out there! Sit down. Eat something. Honestly."
+  ],
+  "news.beat.fen": [
+    "Thorns in your robe and mud to the knee. {count}, I'd say. Am I close?",
+    "{teller} says you beat {count}. I'd halve that. Still not bad."
+  ],
+  "news.beat.isolde": [
+    "{teller} says you put down {count}. You'll be wanting a better staff, at that rate."
+  ],
+  "news.beat.wick": [
+    "{teller} says you beat {count}! ALL AT ONCE! With your EYES SHUT! Is it true? Say it's true!"
+  ],
+  "news.beat.tobin": [
+    "{teller} says you dealt with {count}. That'll be fewer in my hedge, then. Good."
+  ],
+  "news.felled.maren": [
+    "{teller} says you've had {count} down in the forest! Leave us a bit of shade, love."
+  ],
+  "news.felled.fen": [
+    "{teller} says you felled {count}. With wind. I used an axe, like a fool."
+  ],
+  "news.felled.isolde": [
+    "{teller} says you brought down {count}. Timber like that doesn't walk to my door, you know."
+  ],
+  "news.felled.wick": [
+    "I heard it go THUMP from the inn! That was you! {count}, I counted the thumps!"
+  ],
+  "news.felled.tobin": [
+    "{teller} says you knocked down {count}. Wind's been after my fence for years. Now I know its name."
+  ],
+  "news.dug-deep.maren": [
+    "{teller} says you've been {count} down in that mine! Take a lamp. And a sandwich."
+  ],
+  "news.dug-deep.fen": [
+    "{teller} says you got {count} down. Went that far once myself. Came up quicker than I went in."
+  ],
+  "news.dug-deep.isolde": [
+    "Stone dust all over you. That's deep dust, too. {count} down, I'd say. See anything good?",
+    "{teller} says you got {count} down. There's good rock at that depth."
+  ],
+  "news.dug-deep.wick": [
+    "{teller} says you went {count} down! That's nearly the MIDDLE! Is it hot? Are there bones?"
+  ],
+  "news.dug-deep.tobin": [
+    "{teller} says you've been {count} underground. I dig for a living and I stop at the turnips."
+  ],
+  "news.fainted.maren": [
+    "I heard you up there, crawling in at that hour. Bed is the soft thing, love. It has a pillow on it."
+  ],
+  "news.fainted.fen": [
+    "{teller} says you keeled over. Happens to the best. Mostly it happens to the tired."
+  ],
+  "news.fainted.isolde": [
+    "{teller} says you passed out on your feet. Metal cracks if you never let it rest. Same thing."
+  ],
+  "news.fainted.wick": [
+    "{teller} says you fell asleep STANDING UP! I'm going to try it tonight!"
+  ],
+  "news.fainted.tobin": [
+    "{teller} says you went down like a sack of turnips. I'd know. I've dropped a few."
+  ],
+  "news.beat-boss.maren": [
+    "That {who} is really gone? I keep going to the window to check."
+  ],
+  "news.beat-boss.fen": [
+    "You took down the {who}. I've got a scar from one of those. Had to sit down when I saw it fall."
+  ],
+  "news.beat-boss.isolde": [
+    "You broke the {who}. I heard it hit the ground from inside the inn. Good sound."
+  ],
+  "news.beat-boss.wick": [
+    "You beat the {who}! I saw it through the keyhole! It was as big as the INN!"
+  ],
+  "news.beat-boss.tobin": [
+    "The {who}'s dead, then. It fell the right way, too. Missed my field. Thank you for that."
+  ],
+  "news.held-night.maren": [
+    "Not one of them got through my door. Whatever you want from the kitchen, love, it's yours."
+  ],
+  "news.held-night.fen": [
+    "Quiet, in the inn. Then the noise stopped and the door was still there. That's a good night."
+  ],
+  "news.held-night.isolde": [
+    "Door held. Hinges held. You held. Two of those were my work."
+  ],
+  "news.held-night.wick": [
+    "We won! I wasn't scared! I was under the table because I LIKE it there!"
+  ],
+  "news.held-night.tobin": [
+    "Still here, then. All of us. I'd not have put money on it."
+  ],
+  "news.lost-night.maren": [
+    "We've had worse, love. Doors mend. You came back up the road this morning, and that's what I looked for."
+  ],
+  "news.lost-night.fen": [
+    "Lost one. Everybody does. It's the next one that counts."
+  ],
+  "news.lost-night.isolde": [
+    "I've already started on a new door. Thicker. Don't look so glum."
+  ],
+  "news.lost-night.wick": [
+    "They broke the door! But you'll get them next time. I told Gran you would."
+  ],
+  "news.lost-night.tobin": [
+    "Bad night. Field's still there. So are we. That'll have to do."
+  ],
+  "news.hurt-night.maren": [
+    "{who} took a knock in the night. Sit with them a bit, if you can, love.",
+    "{who} took a knock in the night. Sit with them a bit, if you can, love.",
+    "I'm only bruised, love. You should see the soup pot."
+  ],
+  "news.hurt-night.fen": [
+    "{who} got hurt. Never complained. That's how you know it hurts.",
+    "{who} got hurt. Never complained. That's how you know it hurts.",
+    "Took a clout. Gave one back. Fair's fair."
+  ],
+  "news.hurt-night.isolde": [
+    "{who} got hit when the door went. I should have hung it better.",
+    "{who} got hit when the door went. I should have hung it better.",
+    "It's a bruise. I get worse off a horseshoe."
+  ],
+  "news.hurt-night.wick": [
+    "{who} got hurt and was really brave about it. I held the lamp.",
+    "{who} got hurt and was really brave about it. I held the lamp.",
+    "I got a bruise! It's going yellow! Do you want to see?"
+  ],
+  "news.hurt-night.tobin": [
+    "{who} caught one in the night. Could have been worse. It usually is.",
+    "{who} caught one in the night. Could have been worse. It usually is.",
+    "Got knocked flat. Been flat before. You get up."
+  ],
+  "news.raised-building.maren": [
+    "Have you seen {who}'s place? Stone! Real stone! I walked round it three times.",
+    "{teller} says {who}'s place is up. I'd better bake something.",
+    "I keep patting the walls, love. They're really mine."
+  ],
+  "news.raised-building.fen": [
+    "{who}'s got proper walls now. This town might last.",
+    "{teller} says {who}'s new place is standing. About time we built more than we lost.",
+    "Doesn't leak. Whole night, not one drip. Couldn't sleep for the quiet."
+  ],
+  "news.raised-building.isolde": [
+    "{who}'s building came out straight. I put a level on it.",
+    "{teller} says {who}'s place is finished. Those are my hinges on it.",
+    "New walls. Square corners. I could look at them all day."
+  ],
+  "news.raised-building.wick": [
+    "{who}'s house is MASSIVE now! It's got a proper upstairs!",
+    "{teller} says {who}'s house is done! Can we go in? Can we go in NOW?",
+    "My house is stone now! You can't even hear the wind! I miss the wind a bit!"
+  ],
+  "news.raised-building.tobin": [
+    "{who}'s gone up in the world. Good for some.",
+    "{teller} says {who}'s got a new building. Next thing we'll have a mayor.",
+    "Solid, that. Tried leaning on it. It didn't lean back."
+  ],
+  "news.newcomer-settled.maren": [
+    "We've somebody new! {who}. I've aired the good room.",
+    "{teller} says {who} is staying. Another chair at the table, love!"
+  ],
+  "news.newcomer-settled.fen": [
+    "New face. {who}. Folk are coming to this town, not leaving it. Think on that.",
+    "{teller} says {who} moved in. Haven't had a newcomer since you."
+  ],
+  "news.newcomer-settled.isolde": [
+    "{who} moved in. Good boots. You can tell a lot from boots.",
+    "{teller} says {who} is staying. They'll be wanting nails."
+  ],
+  "news.newcomer-settled.wick": [
+    "{who} lives here now! I've shown them everything! It took all day!",
+    "{teller} says {who} is staying! I'm going to show them the good puddle!"
+  ],
+  "news.newcomer-settled.tobin": [
+    "{who} moved in. Seems all right. Give it a winter.",
+    "{teller} says {who} is staying. More mouths. More turnips sold. Could be worse."
+  ],
+  "gossip.lit-lantern": [
+    "The mage lit the lantern! From miles off!"
+  ],
+  "gossip.lantern-out": [
+    "The mage watered the lantern. The lantern!"
+  ],
+  "gossip.hearth-out": [
+    "The mage put out Maren's hearth!",
+    "The mage put out my hearth!"
+  ],
+  "gossip.forge-out": [
+    "The mage drowned Isolde's forge!",
+    "The mage drowned my forge!"
+  ],
+  "gossip.burnt-washing": [
+    "The mage set fire to the washing!"
+  ],
+  "gossip.burnt-crop": [
+    "The mage roasted Tobin's cabbages!",
+    "The mage roasted my cabbages!"
+  ],
+  "gossip.lit-hay": [
+    "Tobin's hay went up. It was the mage!",
+    "My hay went up. It was the mage!"
+  ],
+  "gossip.watered-field": [
+    "The mage made it rain on the turnips!"
+  ],
+  "gossip.soaked": [
+    "The mage got {who}. Soaked through!",
+    "The mage got me. Soaked through!"
+  ],
+  "gossip.muddied": [
+    "{who}! Mud, head to toe! The mage did it!",
+    "Look at me! Mud! The mage did it!"
+  ],
+  "gossip.healed": [
+    "The mage patched {who} right up.",
+    "The mage patched me right up."
+  ],
+  "gossip.helped": [
+    "The mage did {who} a good turn.",
+    "The mage did me a good turn."
+  ],
+  "gossip.beat": [
+    "The mage beat {count} out there!"
+  ],
+  "gossip.felled": [
+    "The mage knocked down {count}!"
+  ],
+  "gossip.dug-deep": [
+    "The mage went {count} down!"
+  ],
+  "gossip.fainted": [
+    "The mage fell flat out. Snoring!"
+  ],
+  "gossip.beat-boss": [
+    "The {who}'s gone. Our mage did that."
+  ],
+  "gossip.held-night": [
+    "Not one got through the door!"
+  ],
+  "gossip.lost-night": [
+    "We'll have the door up by noon."
+  ],
+  "gossip.hurt-night": [
+    "{who} took a knock last night.",
+    "I took a knock last night."
+  ],
+  "gossip.raised-building": [
+    "Have you seen {who}'s new walls?",
+    "Have you seen my new walls?"
+  ],
+  "gossip.newcomer-settled": [
+    "{who} is staying! For good!",
+    "I'm staying! For good!"
+  ],
+  "villager.maren.saw.good": [
+    "Oh, well done, love!"
+  ],
+  "villager.maren.saw.bad": [
+    "Oh, love. No."
+  ],
+  "villager.maren.saw.wonder": [
+    "Well, would you look at that!"
+  ],
+  "villager.maren.takes.good": [
+    "Oh, bless them."
+  ],
+  "villager.maren.takes.bad": [
+    "No! They never!"
+  ],
+  "villager.maren.takes.wonder": [
+    "Well, I never did."
+  ],
+  "villager.fen.saw.good": [
+    "Nice and clean."
+  ],
+  "villager.fen.saw.bad": [
+    "Seen worse. Not often."
+  ],
+  "villager.fen.saw.wonder": [
+    "Hm. That's new."
+  ],
+  "villager.fen.takes.good": [
+    "Hm. Good."
+  ],
+  "villager.fen.takes.bad": [
+    "Ha! Serves us right."
+  ],
+  "villager.fen.takes.wonder": [
+    "Is that so."
+  ],
+  "villager.isolde.saw.good": [
+    "Good. Do that again."
+  ],
+  "villager.isolde.saw.bad": [
+    "And that's magic, is it?"
+  ],
+  "villager.isolde.saw.wonder": [
+    "How did you do that?"
+  ],
+  "villager.isolde.takes.good": [
+    "Good work, that."
+  ],
+  "villager.isolde.takes.bad": [
+    "Ha! Wait till I see them."
+  ],
+  "villager.isolde.takes.wonder": [
+    "From how far off?"
+  ],
+  "villager.wick.saw.good": [
+    "YES! Do it again!"
+  ],
+  "villager.wick.saw.bad": [
+    "Ooooh, you're in trouble!"
+  ],
+  "villager.wick.saw.wonder": [
+    "WHOA!"
+  ],
+  "villager.wick.takes.good": [
+    "I KNEW it! I knew it!"
+  ],
+  "villager.wick.takes.bad": [
+    "That's the best thing EVER!"
+  ],
+  "villager.wick.takes.wonder": [
+    "WHAT? And I missed it?"
+  ],
+  "villager.tobin.saw.good": [
+    "Huh. That'll do."
+  ],
+  "villager.tobin.saw.bad": [
+    "That's one way to do it."
+  ],
+  "villager.tobin.saw.wonder": [
+    "Not natural, that."
+  ],
+  "villager.tobin.takes.good": [
+    "Hm. Not bad."
+  ],
+  "villager.tobin.takes.bad": [
+    "'Course they did."
+  ],
+  "villager.tobin.takes.wonder": [
+    "You don't say."
+  ],
+  "asked.splash.title": [
+    "Splash Wick"
+  ],
+  "asked.splash.note": [
+    "Somebody got soaked, and now Wick wants a turn. Get him with a water spell."
+  ],
+  "asked.splash.ask": [
+    "You soaked {who}! Do me! Do me next! I'll stand really still. I won't even shut my eyes!"
+  ],
+  "asked.splash.heard": [
+    "{teller} says you soaked {who}! Do me next! Please? I'll stand really still!"
+  ],
+  "asked.splash.remind": [
+    "I'm ready! Any water spell! I'm standing still! Mostly!"
+  ],
+  "asked.splash.thanks": [
+    "THAT WAS SO COLD! Again! No, wait. Tomorrow. Here, it's my lucky coin. It's a bit wet."
+  ],
+  "asked.rain.title": [
+    "Rain for the field"
+  ],
+  "asked.rain.note": [
+    "Tobin has noticed you have water to spare. Water all six of his plots."
+  ],
+  "asked.rain.ask": [
+    "You had water enough for {who}. Would you have some for my field? All six plots. They won't even shriek."
+  ],
+  "asked.rain.heard": [
+    "{teller} says you rained on {who}. If you've that much to spare, my six plots would be glad of it."
+  ],
+  "asked.rain.remind": [
+    "All six plots, mage. Same as you did in the square, only on something that grows."
+  ],
+  "asked.rain.thanks": [
+    "Six plots, wet through. You've a better aim than the clouds. Here."
+  ],
+  "asked.brambles.title": [
+    "Burn the path clear"
+  ],
+  "asked.brambles.note": [
+    "Fen has heard about your fire. Burn the brambles off the forest path, past the pond turn."
+  ],
+  "asked.brambles.ask": [
+    "Saw you light that lantern. That's good fire. Brambles have shut the forest path, past the pond turn. Burn them off?"
+  ],
+  "asked.brambles.heard": [
+    "{teller} won't stop about you and that lantern. If your fire's that good, brambles have shut the forest path. Burn them off?"
+  ],
+  "asked.brambles.remind": [
+    "Forest path, past the pond turn. Light one patch and give it some wind."
+  ],
+  "asked.brambles.thanks": [
+    "Path's clear. So it wasn't just talk. Good."
+  ],
+  "asked.sheets.title": [
+    "A good turn for Maren"
+  ],
+  "asked.sheets.note": [
+    "Maren saw you help somebody else. Her washing is damp too. Blow it dry with wind."
+  ],
+  "asked.sheets.ask": [
+    "I saw you help {who}, love. I don't suppose you'd do the same for me? My washing won't dry."
+  ],
+  "asked.sheets.heard": [
+    "{teller} says you helped {who}. Since you're so handy, love, my washing won't dry. A bit of a breeze?"
+  ],
+  "asked.sheets.remind": [
+    "The line's round the side of the inn, love. Wind, not fire. I can't stress that enough."
+  ],
+  "asked.sheets.thanks": [
+    "Dry as a bone! Folk are right about you, love."
+  ],
+  "asked.handles.title": [
+    "Handles for hammers"
+  ],
+  "asked.handles.note": [
+    "Isolde heard about the trees you brought down. Bring her three lengths of wood."
+  ],
+  "asked.handles.ask": [
+    "You've been felling trees. I need handles. Three lengths of wood, if you've any left."
+  ],
+  "asked.handles.heard": [
+    "{teller} says you had {count} down. I only need three lengths of wood. For handles."
+  ],
+  "asked.handles.remind": [
+    "Three lengths of wood. Forest trees come down to a wind spell. But you know that."
+  ],
+  "asked.handles.thanks": [
+    "Straight grain. That'll make a handle that outlives me. Here's your pay."
+  ],
+  "asked.stone.title": [
+    "Deep stone"
+  ],
+  "asked.stone.note": [
+    "Isolde wants stone from the mine for her forge. Bring her four pieces."
+  ],
+  "asked.stone.ask": [
+    "That's deep dust on you. Good stone down there. Bring me four pieces for the forge floor?"
+  ],
+  "asked.stone.heard": [
+    "{teller} says you were {count} down. Bring me four pieces of stone next time? The forge floor's cracked."
+  ],
+  "asked.stone.remind": [
+    "Four pieces of stone. Earth spells break it. Mind your toes."
+  ],
+  "asked.stone.thanks": [
+    "Hard as anything. The forge floor will see me out. Here."
+  ],
+  "asked.caplings.title": [
+    "Caplings next"
+  ],
+  "asked.caplings.note": [
+    "You saw off the imps, and Fen says the Caplings have moved in. Beat two in the forest."
+  ],
+  "asked.caplings.ask": [
+    "You cleared the imps out. Trouble is, the Caplings like the quiet. Two of them have moved in. See to it?"
+  ],
+  "asked.caplings.heard": [
+    "{teller} says you beat {count}. Even half that leaves a gap. Caplings have moved into it. Two. See to them?"
+  ],
+  "asked.caplings.remind": [
+    "Two Caplings. Forest. They spit, so keep moving."
+  ],
+  "asked.caplings.thanks": [
+    "That's both of them. The woods will be quiet a while. Here."
+  ],
+  "asked.shade.title": [
+    "What scared the Caplings"
+  ],
+  "asked.shade.note": [
+    "Fen thinks the Caplings were running from something. Beat one Lantern Shade in the far forest."
+  ],
+  "asked.shade.ask": [
+    "Those Caplings you beat were running from something. A Lantern Shade, far forest. Put it down before it follows."
+  ],
+  "asked.shade.heard": [
+    "{teller} says you beat {count}. They only come this close when a Shade's behind them. Far forest. Go careful."
+  ],
+  "asked.shade.remind": [
+    "One Lantern Shade. Far forest. Slow, but don't be there when the arm comes down."
+  ],
+  "asked.shade.thanks": [
+    "So it was a Shade. Thought so. You did well. Here."
+  ],
+  "asked.knees.title": [
+    "Now do Fen's knees"
+  ],
+  "asked.knees.note": [
+    "Fen saw what your healing can do. Use it on his knees, or bring him a healing potion."
+  ],
+  "asked.knees.ask": [
+    "Saw what you did for {who}. Don't suppose it works on knees? Mine are older than the inn."
+  ],
+  "asked.knees.heard": [
+    "{teller} says you mended {who}. I've a pair of knees that could use the same. No hurry. They're not going anywhere."
+  ],
+  "asked.knees.remind": [
+    "Healing magic, or a red potion. On the knees. The left one's worse."
+  ],
+  "asked.knees.thanks": [
+    "Look at that. They bend. I might take up dancing. I won't. But I might."
+  ],
+  "asked.trophy.title": [
+    "A thorn for Wick"
+  ],
+  "asked.trophy.note": [
+    "Wick wants something from a real monster to keep. Bring him a Bramble Imp's thorn."
+  ],
+  "asked.trophy.ask": [
+    "You beat the {who}! Can I have a monster thing to keep? A thorn! A big one! I won't poke anyone!"
+  ],
+  "asked.trophy.heard": [
+    "{teller} says you beat the {who}! Can I have a monster thing to keep? A thorn! I won't poke anyone!"
+  ],
+  "asked.trophy.remind": [
+    "Just one thorn! Off an imp! I've got a box ready for it and everything!"
+  ],
+  "asked.trophy.thanks": [
+    "It's SO pointy! I'm going to tell everyone it was off the big one! Don't tell!"
+  ],
+  "asked.mend.title": [
+    "Mend a hurt neighbour"
+  ],
+  "asked.mend.note": [
+    "Somebody was hurt when the door went. Use healing magic on them."
+  ],
+  "asked.mend.ask": [
+    "{who} got hurt last night and won't say how badly. Would you use that healing magic of yours?"
+  ],
+  "asked.mend.heard": [
+    "{who} got hurt last night and won't say how badly. Would you use that healing magic of yours?"
+  ],
+  "asked.mend.remind": [
+    "It's {who} that needs seeing to. A healing spell would do it."
+  ],
+  "asked.mend.thanks": [
+    "Up and about already! Thank you. We'd all been worried."
   ]
 }
