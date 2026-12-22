@@ -3,13 +3,12 @@
 //
 // They live apart from world.ts so that a system can read the World without importing the module that steps every
 // system: world.ts imports each system's step, and a system that imported world.ts back for these would close a loop.
-import { FEATURE_AREA_IN } from '../features/content';
+import { FEATURE_AREA_IN, withStanding } from '../features/content';
 import type { Actor } from './actors';
 import { faced, type Area, type Prop } from './area';
 import { areaOf } from './areas';
 import { tower } from './areas/tower';
 import type { Layout, Spot } from './furniture';
-import { echoArea } from './areas/echoes';
 import { tideArea } from './areas/sea';
 import type { AreaState, World } from './world';
 import { must } from '../must';
@@ -28,9 +27,9 @@ const laid = new WeakMap<Layout, Area>();
  * An area as it is in this World: the fixed area, with the furniture where the player has put it, the sand the
  * tide covers now turned to water (tide.ts), and a feature's area as the feature says it stands (the mine's floor the
  * mage is on, the mountain's lift open once he has reached a lift stop). Kept per layout, which is why a move replaces `world.tower.layout`
- * rather than writing into it. On top of all that stand the last mage's old spells (areas/echoes.ts).
+ * rather than writing into it. On top of all that goes what a feature stands on it (the last mage's old spells).
  */
-export const areaIn = (world: World, id: string): Area => echoArea(world, groundIn(world, id));
+export const areaIn = (world: World, id: string): Area => withStanding(world, groundIn(world, id));
 
 function groundIn(world: World, id: string): Area {
   const base = areaOf(id), layout = world.tower.layout;

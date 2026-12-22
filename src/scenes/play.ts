@@ -74,7 +74,6 @@ import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
 import { TimberView } from './timberView';
 import { drawFx, fxFromEvents, statesFx } from './worldFx';
-import { drawLastMage, LAST_MAGE, MEMORIES, TrailView } from './trailView';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
 import { hdFor, HdView, nightOf } from './hdView';
@@ -83,6 +82,7 @@ import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
 import { WINDOWS } from '../game/areas/tower';
 import { isDark } from '../features/looks';
+import { newViews } from '../features/views';
 
 /** How many steps the screen takes to come up from black after a rest. */
 const FADE_STEPS = 24;
@@ -137,8 +137,8 @@ export class PlayScene implements Scene {
   timber = new TimberView();
   /** The barriers' domes: asleep, raised and going out. */
   barriers = new BarrierView();
-  /** The last mage's old spells, what a wrong cast at one got right, and the scene one leads to (looks only). */
-  trail = new TrailView();
+  /** What the features show from frame to frame (src/features/): the last mage's old spells and her scenes (looks only). */
+  views = newViews();
   /** Monsters that have died, playing their death where they fell (looks only). */
   remains: Remains[] = [];
   /** Plays the sounds and music for what happens. Not part of the World. */
@@ -269,10 +269,9 @@ export class PlayScene implements Scene {
       this.barriers.step(this.world, this.particles);
       for (const crash of this.timber.takeCrashes()) { this.feel.thud(crash.side, 0, 2); this.sound.play('tree-crash'); }
     }
-    const memory = this.trail.takeMemory();
-    if (memory && !this.overlays.open) {
-      const cam = this.camera();
-      this.overlays.push(new MemoryOverlay(this, { x: cam.x + view.w / 2, y: cam.y + H / 2 }, memory, [...(MEMORIES[memory.echo] ?? [])], LAST_MAGE));
+    for (const v of this.views) {
+      const memory = this.overlays.open ? null : v.takeMemory();
+      if (memory) { const cam = this.camera(); this.overlays.push(new MemoryOverlay(this, { x: cam.x + view.w / 2, y: cam.y + H / 2 }, memory)); }
     }
     if (this.fade > 0) this.fade--;
     stepToasts(this.toasts);
@@ -323,7 +322,7 @@ export class PlayScene implements Scene {
     this.particles.onEvents(events, this.world);
     defenseFx(this.particles, events); // I
     this.barriers.onEvents(events);
-    this.trail.onEvents(events, this.particles);
+    for (const v of this.views) v.onEvents(events, this.particles);
     this.feel.onEvents(events, this.fx, this.particles, this.world.mage.id);
     this.timber.onEvents(events, this.particles); // wood cutting: a tree shakes at a cut, and falls
     remainsFromEvents(this.remains, events);
@@ -335,7 +334,7 @@ export class PlayScene implements Scene {
     // the quest tracker's seal on a story goal just done rings like a request done (a request's own event already does)
     if (this.quests.update(this.world, events) === 'story') this.sound.play('request-done');
     // a new area: nothing playing follows him there, and the circle that closed on him opens again
-    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.particles.clear(); this.notes.length = 0; this.remarks.length = 0; this.trail.clear(); this.iris = IRIS_OPEN_STEPS; }
+    if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.particles.clear(); this.notes.length = 0; this.remarks.length = 0; for (const v of this.views) v.clear(); this.iris = IRIS_OPEN_STEPS; }
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
     for (const e of eventsOf(events, 'story-card')) { const card = CARDS[e.card]; if (card) this.overlays.push(new StoryCardOverlay(card, 0.72)); } // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
@@ -480,7 +479,7 @@ export class PlayScene implements Scene {
     statesFx(this.particles, world);
     spitFx(this.particles, world);
     this.particles.pillars(world);
-    this.trail.step(world, this.particles);
+    for (const v of this.views) v.step(world, this.particles);
   }
 
   /** The props of the area he is in, with the piece of furniture he is floating over the square of floor it would be set down on. */
@@ -554,10 +553,10 @@ export class PlayScene implements Scene {
       else if (t.kind === 'obstacle') v.drawn(box(t, 192), t.y, g => this.feel.actor(g, t, q => drawObstacle(q, t)), { shadow: g => drawObstacleBody(g, t) });
       else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
     }
-    // the last mage, in a scene at one of her old spells: a memory, so she throws no shadow and lights the ground a little
+    // someone who is only a memory, in a scene of their own (the last mage at one of her old spells): so she throws no shadow and lights the ground a little
     const ghost = this.cut?.ghost;
     if (ghost && ghost.shown > 0) {
-      v.drawn(box(ghost), ghost.y + 2, g => drawLastMage(g, ghost), { glow: 0.85 });
+      v.drawn(box(ghost), ghost.y + 2, g => ghost.draw(g, ghost), { glow: 0.85 });
       v.light(ghost.x, ghost.y + 10, 22, 80, 0.35 * ghost.shown, 0.6 * ghost.shown, 0.95 * ghost.shown);
     }
     drawDropsHd(v, world);
@@ -566,7 +565,7 @@ export class PlayScene implements Scene {
       v.light(world.mage.x, world.mage.y + 6, STAFF_GLOW_H, 190, 1.25 * k, 1.0 * k, 0.7 * k);
     }
     // the marks over heads and over the board stand up as cards just in front of what they mark, shining by themselves
-    for (const m of [...requestMarks(world), ...storyMarks(world), ...this.trail.marks(world)]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 });
+    for (const m of [...requestMarks(world), ...storyMarks(world), ...this.views.flatMap(f => f.marks(world))]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 });
     v.front(g => {
       drawFx(g, this.fx, 'front');
       if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);

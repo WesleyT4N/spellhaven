@@ -102,10 +102,6 @@ export type GameEvent =
   | { type: 'sown'; tx: number; ty: number; crop: string; x: number; y: number }
   | { type: 'harvested'; tx: number; ty: number; crop: string; item: string; count: number; x: number; y: number }
   | { type: 'plot-refused'; reason: 'seeds' | 'dry' | 'growing' | 'full' }
-  // the last mage's trail (trail.ts): a spell of the mage's (`cast`) landed on one of her old ones without being the
-  // same one, and the same spell cast back at it: a lesson undone, or her seal mended
-  | { type: 'echo-struck'; echo: string; cast: string; x: number; y: number }
-  | { type: 'echo-answered'; echo: string; seal: boolean; x: number; y: number }
   // the living ground (land.ts), each at the middle of a cell: tall grass caught fire, a fire was put out, flowers came
   // up on watered ash, a ditch was dug, filled in, or took its first water. `quiet`: it makes no sound of its own (fire
   // running on by itself, water already on its way, the rest of a furrow)
@@ -196,7 +192,7 @@ export type GameEvent =
   | { type: 'story-beat'; beat: string }
   | { type: 'town-named'; name: string }
   | { type: 'story-card'; card: string }
-  // what the features report (src/features/): the mine's rocks and floors
+  // what the features report (src/features/): the mine's rocks and floors, the last mage's old spells
   | FeatureEvent
   ;
 

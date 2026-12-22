@@ -5,8 +5,9 @@ import type { Recipe } from '../dev/snapshots';
 import type { World } from '../game/world';
 import type { FeatureTools } from './kinds';
 import { mineTools } from './mine/dev';
+import { trailTools } from './trail/dev';
 
-const TOOLS: readonly FeatureTools[] = [mineTools];
+const TOOLS: readonly FeatureTools[] = [mineTools, trailTools];
 
 export const FEATURE_COMMANDS: Readonly<Record<string, Command>> = Object.fromEntries(TOOLS.flatMap(t => Object.entries(t.commands ?? {})));
 export const FEATURE_RECIPES: readonly Recipe[] = TOOLS.flatMap(t => t.recipes ?? []);

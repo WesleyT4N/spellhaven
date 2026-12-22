@@ -1,12 +1,12 @@
-// The old spells the last mage left running, as lessons for whoever came to the tower after her (../trail.ts): what
+// The old spells the last mage left running, as lessons for whoever came to the tower after her (trail.ts): what
 // each is made of, where it stands and what it is drawn as. The mage undoes one by casting the same spell back at it:
 // the same elements, in the same shape. There is one for each element and one for each shape, and the first two need
 // only the shapes a new game knows. Decided (Wes, 2026-12-21): she died old and at peace, and the monsters come from
 // below the mine, where she kept something old shut in. So the last of them is no lesson but her seal over a crack in
 // the mine, fading since she died: casting it again mends it and it stays. The places, the
 // spells and what each is worth are Claude's placeholders.
-import { must } from '../../must';
-import { comboKey, spellRow, type ShapeId } from './spells';
+import { must } from '../../../must';
+import type { ShapeId } from '../../../game/data/spells';
 
 /** Something of an old spell that stands on the ground: a pillar of a wall, or a point of a ring. */
 export interface EchoPart { dx: number; dy: number }
@@ -54,12 +54,3 @@ export const ECHOES: readonly EchoRow[] = [
 ];
 
 export const echoRow = (id: string): EchoRow => must(ECHOES.find(e => e.id === id), `the old spell ${id}`);
-
-/** How a cast compares with an old spell: which of its runes it has, whether the shape is right, and whether it is the same spell. */
-export interface Match { runes: string[]; shape: boolean; whole: boolean }
-export function matchOf(e: EchoRow, spell: string): Match {
-  const cast = spellRow(spell), left = [...cast.runes], runes: string[] = [];
-  for (const r of e.runes) { const i = left.indexOf(r); if (i >= 0) { left.splice(i, 1); runes.push(r); } }
-  const shape = cast.shape.kind === e.shape;
-  return { runes, shape, whole: shape && comboKey(cast.runes) === comboKey(e.runes) };
-}

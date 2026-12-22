@@ -6,14 +6,14 @@ import { play } from '../src/dev/script';
 import { canStand, TILE, type Area } from '../src/game/area';
 import { areaOf } from '../src/game/areas';
 import { mineFloor } from '../src/features/mine/rules/floor';
-import { echoAt, echoDone, echoesIn, echoKey } from '../src/game/areas/echoes';
-import { ECHOES, LESSON_XP, matchOf } from '../src/game/data/trail';
+import { echoAt, echoDone, echoesIn, echoKey } from '../src/features/trail/rules/echoes';
+import { ECHOES, LESSON_XP } from '../src/features/trail/rules/tables';
 import { RUNES } from '../src/game/data/runes';
 import { shapeRow, SHAPE_IDS, spellFor, START_SHAPES } from '../src/game/data/spells';
 import { eventsOf } from '../src/game/events';
 import { areaHere } from '../src/game/here';
 import { loadSave, saveText } from '../src/game/save';
-import { trailDone } from '../src/game/trail';
+import { matchOf, trailDone } from '../src/features/trail/rules/trail';
 import { newWorld, type World } from '../src/game/world';
 import { must } from '../src/must';
 

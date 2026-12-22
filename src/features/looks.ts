@@ -1,10 +1,12 @@
 // How every feature looks and sounds (see kinds.ts), for the scenes: sound.ts, worldFx.ts, worldRecipes.ts, hitFeelView.ts
-// and play.ts. A new feature adds itself to LOOKS, and its effects to FEATURE_BURSTS.
+// and play.ts. A new feature adds itself to LOOKS, and its effects to FEATURE_BURSTS
+// or FEATURE_STEADY.
 import type { ParticleFx } from '../scenes/particleFx';
 import type { MusicName, SoundName } from '../scenes/sound';
 import type { FeatureEvent } from './events';
 import type { Blow, Bursts, FeatureLook } from './kinds';
 import { MINE_BURSTS, mineLook } from './mine/look';
+import { TRAIL_BURSTS, TRAIL_STEADY, trailLook } from './trail/look/look';
 
 /** A look asked about any feature's event: it answers for its own and has nothing to say about the rest. */
 const look = <E extends FeatureEvent>(l: FeatureLook<E>) => ({
@@ -14,10 +16,11 @@ const look = <E extends FeatureEvent>(l: FeatureLook<E>) => ({
   blow: (e: FeatureEvent): Blow | null => (l.owns(e) ? l.blow(e) : null),
 });
 
-const LOOKS = [look(mineLook)];
+const LOOKS = [look(mineLook), look(trailLook)];
 
-/** The features' effects, by name. */
-export const FEATURE_BURSTS = { ...MINE_BURSTS } satisfies Bursts;
+/** The features' effects, by name: the ones that play once, and the ones that go on while they are held. */
+export const FEATURE_BURSTS = { ...MINE_BURSTS, ...TRAIL_BURSTS } satisfies Bursts;
+export const FEATURE_STEADY = { ...TRAIL_STEADY } satisfies Bursts;
 export const FEATURE_STRIKES: Readonly<Record<string, SoundName>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.strikes)));
 export const FEATURE_MUSIC: Readonly<Record<string, MusicName>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.music)));
 

@@ -185,9 +185,6 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'level-up': out.add('level-up'); break;
       case 'skill-learned': case 'shape-learned': out.add('skill-learn'); break;
       case 'brambles-burned': out.add('brambles-burn'); break;
-      // the last mage's trail: the wrong spell at one of her old ones, a lesson undone, her seal taking hold again
-      case 'echo-struck': out.add('echo-struck'); break;
-      case 'echo-answered': out.add(e.seal ? 'seal-mend' : 'echo-free'); break;
       case 'granted':
         if (e.reward.gold) out.add('coin');
         if (e.reward.items?.length) out.add('pickup');

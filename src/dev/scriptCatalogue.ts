@@ -56,7 +56,7 @@ const CARD_NOTES: Record<string, { label: string; note: string }> = {
   'dusk-dusk': { label: 'Dusk at the east gate, the mixed raid', note: 'The same before the raid that comes by all four gates with many Dusk Moths, which fly over walls until they are soaked. Its boss is a bigger Slag Golem.' },
 };
 
-/** The last mage's scenes (game/data/trail.ts), by old spell: what each is called, and what stands there. */
+/** The last mage's scenes (features/trail/), by old spell: what each is called, and what stands there. */
 const MEMORY: Record<string, { label: string; note: string }> = {
   'old-fire': { label: 'The ball of fire by the tower', note: 'At the ball of fire hanging in front of the tower. The first most players find, so she says who she is here.' },
   'old-wind': { label: 'The wind by the pond', note: 'At the whirlwinds by the pond in the forest.' },

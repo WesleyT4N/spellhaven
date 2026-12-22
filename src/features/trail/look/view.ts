@@ -1,30 +1,32 @@
-// How the last mage's trail shows (game/trail.ts). An old spell is drawn out of the particles its own element makes a
+// How the last mage's trail shows (../rules/trail.ts). An old spell is drawn out of the particles its own element makes a
 // wall's pillar of (spellBuilder.ts), laid out in the shape she cast, with the same old magic drifting off every one;
-// her ball of fire and her seal have looks of their own (worldRecipes.ts). When a spell of the mage's lands on one
+// her ball of fire and her seal have looks of their own (look.ts). When a spell of the mage's lands on one
 // without being the same, the parts of what he cast hang over his head for a moment, the right ones lit and the wrong ones
 // dimmed and struck through, so he can work out the rest. Answering one starts a scene: she stands there and talks
-// (`takeMemory`, which the play scene opens as a cutscene). The World says which stand; this holds only what is showing.
-import { assetData } from '../engine/assets';
-import { cell, type Ctx } from '../engine/gfx';
-import { echoAt, echoDone, echoesIn } from '../game/areas/echoes';
-import { ECHOES, echoRow, matchOf } from '../game/data/trail';
-import { RUNES } from '../game/data/runes';
-import { spellFor, spellRow } from '../game/data/spells';
-import type { GameEvent } from '../game/events';
-import { areaHere } from '../game/here';
-import { lines } from '../game/script';
-import type { World } from '../game/world';
-import { STEP_HZ } from '../game/clock';
-import type { Cut } from './overlays/cutscene';
-import type { ParticleFx } from './particleFx';
-import type { Mark } from './requestView';
-import { pillarLook } from './spellBuilder';
-import { iconCentred, kitColor } from './ui';
+// (`takeMemory`, which the play scene opens as a cutscene, scenes/overlays/cutscene.ts). The World says which stand; this holds only what is showing.
+import { assetData } from '../../../engine/assets';
+import { cell, type Ctx } from '../../../engine/gfx';
+import { echoAt, echoDone, echoesIn } from '../rules/echoes';
+import { ECHOES, echoRow } from '../rules/tables';
+import { matchOf } from '../rules/trail';
+import { RUNES } from '../../../game/data/runes';
+import { spellFor, spellRow } from '../../../game/data/spells';
+import type { GameEvent } from '../../../game/events';
+import { areaHere } from '../../../game/here';
+import { lines } from '../../../game/script';
+import type { World } from '../../../game/world';
+import { STEP_HZ } from '../../../game/clock';
+import type { Ghost, MemoryScene } from '../../../scenes/overlays/cutscene';
+import type { ParticleFx } from '../../../scenes/particleFx';
+import type { Mark } from '../../../scenes/requestView';
+import { pillarLook } from '../../../scenes/spellBuilder';
+import { iconCentred, kitColor } from '../../../scenes/ui';
+import type { FeatureView } from '../../kinds';
 
 /** Her folder under assets/characters/, and her row of assets/audio/voices.json. */
-export const LAST_MAGE = 'last-mage';
+const LAST_MAGE = 'last-mage';
 /** What she says at each old spell, by its id: an entry of the script each. */
-export const MEMORIES: Record<string, string[]> = Object.fromEntries(ECHOES.map(e => [e.id, lines(`memory.${e.id}`)]));
+const MEMORIES: Record<string, string[]> = Object.fromEntries(ECHOES.map(e => [e.id, lines(`memory.${e.id}`)]));
 
 /** How long the answer to a wrong spell shows, and the wait before she appears, in steps. */
 const TOLD = 150, WAIT = 70;
@@ -33,7 +35,7 @@ const FIRE_H = 24, TOLD_H = 58;
 /** From one part of the answer to the next, in pixels. */
 const APART = 30;
 
-export class TrailView {
+export class TrailView implements FeatureView {
   private told: { echo: string; cast: string; t: number } | null = null;
   private memory: { echo: string; x: number; y: number; t: number } | null = null;
 
@@ -44,11 +46,9 @@ export class TrailView {
     for (const e of events) {
       if (e.type === 'echo-struck') {
         this.told = { echo: e.echo, cast: e.cast, t: 0 };
-        parts.burst('echo-struck', e.x, e.y);
       } else if (e.type === 'echo-answered') {
         const row = echoRow(e.echo), fall = lookOf(e.echo)?.fall;
         if (!e.seal && fall) for (const p of row.parts) parts.parts.start(fall, { hit: { kind: 'fixed', x: e.x + p.dx, y: e.y + p.dy, h: 0 } }, 1, 0, 0);
-        parts.burst(e.seal ? 'seal-mend' : 'echo-free', e.x, e.y);
         this.told = null;
         // she stands where a lesson stood, and beside the seal, which is still there
         this.memory = { echo: e.echo, x: e.x - (e.seal ? row.box.halfW + 20 : 0), y: e.y, t: 0 };
@@ -74,11 +74,11 @@ export class TrailView {
   }
 
   /** The scene waiting to play, once the burst has had its moment: which old spell, and where she stands. It is handed over once. */
-  takeMemory(): { echo: string; x: number; y: number } | null {
+  takeMemory(): MemoryScene | null {
     const m = this.memory;
     if (!m || m.t < WAIT) return null;
     this.memory = null;
-    return m;
+    return { x: m.x, y: m.y, lines: [...(MEMORIES[m.echo] ?? [])], speaker: LAST_MAGE, draw: drawLastMage };
   }
 
   /** The answer to a wrong spell, over the head of the mage who cast it. */
@@ -101,7 +101,7 @@ export class TrailView {
 interface LastMageSheet { cell: number; foot: { x: number; y: number }; talk: { sheet: string; frames: number; fps: number } }
 
 /** Her as a memory: see-through, a little off the ground and swaying, her mouth and head going while she talks. */
-export function drawLastMage(c: Ctx, g: NonNullable<Cut['ghost']>): void {
+function drawLastMage(c: Ctx, g: Ghost): void {
   const s = assetData<LastMageSheet>('characters/last-mage/last-mage.json');
   if (!s || g.shown <= 0) return;
   const frame = g.talking ? Math.floor(g.t * s.talk.fps / STEP_HZ) % s.talk.frames : 1;

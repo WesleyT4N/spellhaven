@@ -6,10 +6,12 @@
 //   rules.ts     its slot in the World, its step, its arrivals    read by world.ts
 //   events.ts    what its step reports                            read by events.ts and the scenes
 //   looks.ts     its effects, sounds, music and blows             read by the scenes
+//   views.ts     what it shows from frame to frame             read by the play scene
 //   tools.ts     its dev commands, snapshots and map marks        read by the dev tools
 //
-// They are five lists and not one because the game's tables are read by the very modules a feature's rules are built
-// on: one list would close an import loop. This file is types only.
+// They are six lists and not one because the game's tables are read by the very modules a feature's rules are built
+// on, and the sounds and effects by the very modules a feature's view is: one list would close an import loop. This
+// file is types only.
 import type { Exit, Area } from '../game/area';
 import type { ItemRow } from '../game/data/items';
 import type { MonsterRow } from '../game/data/monsters';
@@ -19,7 +21,9 @@ import type { World } from '../game/world';
 import type { Command } from '../dev/commands';
 import type { Recipe } from '../dev/snapshots';
 import type { Emitter } from '../scenes/particles';
+import type { MemoryScene } from '../scenes/overlays/cutscene';
 import type { ParticleFx } from '../scenes/particleFx';
+import type { Mark } from '../scenes/requestView';
 import type { MusicName, SoundName } from '../scenes/sound';
 import type { FeatureEvent } from './events';
 
@@ -31,6 +35,8 @@ export interface FeatureContent {
   areas?: Readonly<Record<string, Area>>;
   /** Areas that stand differently from one World to another, by id: the area as it is in this World. */
   areaIn?: Readonly<Record<string, (world: World) => Area>>;
+  /** What it stands on areas that are not its own: any area as it is in this World, given back with that on it, or as it came. The same things on the same area give the same Area. */
+  stands?(world: World, area: Area): Area;
 }
 
 export interface FeatureRules {
@@ -62,6 +68,19 @@ export interface FeatureLook<E extends FeatureEvent> {
 
 /** Effects by name, for the burst table (worldRecipes.ts). */
 export type Bursts = Readonly<Record<string, readonly Emitter[]>>;
+
+/** What a feature shows that lasts longer than an event: the play scene makes one with each game and asks it every frame. Looks only; nothing here changes the World. */
+export interface FeatureView {
+  onEvents(events: readonly GameEvent[], parts: ParticleFx): void;
+  /** One step of the scene: hold what stands in the mage's area, and age what is showing. */
+  step(world: World, parts: ParticleFx): void;
+  /** Marks over heads. */
+  marks(world: World): readonly Mark[];
+  /** A scene with someone who is only a memory, ready to open. Handed over once. */
+  takeMemory(): MemoryScene | null;
+  /** The mage is in a new area: nothing that was showing follows him. */
+  clear(): void;
+}
 
 export interface FeatureTools {
   /** Commands of the dev script (dev/script.ts), by name. */

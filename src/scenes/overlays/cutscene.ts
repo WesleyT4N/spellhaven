@@ -5,8 +5,9 @@
 // Whoever is seen there is not in the World: they are stand-ins this overlay hands the play scene to draw with
 // the rest (PlayScene.cut), gone again when it closes. Nothing here changes the game.
 //
-// `MemoryOverlay` is the same look at one of the last mage's old spells (trailView.ts): she comes into sight there as
-// the view arrives, says her lines in her own babble voice as they type out, and fades as the view goes back.
+// `MemoryOverlay` is the same look at someone who is only a memory (`MemoryScene`: the last mage at one of her old
+// spells, features/trail/): she comes into sight there as the view arrives, says her lines in her own babble voice as
+// they type out, and fades as the view goes back.
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { Actor } from '../../game/actors';
 import type { UiInput } from '../controls';
@@ -16,8 +17,13 @@ import { label, uiFont, lineH } from '../ui';
 import { wrapText } from './talk';
 import type { Overlay } from './overlay';
 
+/** Someone who is only a memory, as the play scene draws them: where they stand, how long they have been there in steps, how far they have come into sight, 0 to 1, and whether they are talking. */
+export interface Ghost { x: number; y: number; t: number; shown: number; talking: boolean; draw: (c: Ctx, g: Ghost) => void }
+/** A scene with one: where they stand, what they say, whose voice it is (a row of assets/audio/voices.json) and how they are drawn. */
+export interface MemoryScene { x: number; y: number; lines: readonly string[]; speaker: string; draw: Ghost['draw'] }
+
 /** What the play scene draws for a cutscene: where the view is centred, in map pixels, and who stands there. */
-export interface Cut { x: number; y: number; extras: Actor[]; /** Someone who is only a memory, and how far they have come into sight, 0 to 1 (trailView.ts). */ ghost?: { x: number; y: number; t: number; shown: number; talking: boolean } }
+export interface Cut { x: number; y: number; extras: Actor[]; ghost?: Ghost }
 /** The scene's side of it: the slot the cutscene fills while it runs. */
 export interface CutHost { cut: Cut | null }
 
@@ -112,10 +118,9 @@ export class MemoryOverlay extends CutsceneOverlay {
   private said = 0;
   private voice: Babbler;
 
-  /** `at` is where she stands; `speaker` is her row of assets/audio/voices.json. */
-  constructor(host: CutHost, from: { x: number; y: number }, private at: { x: number; y: number }, lines: string[], speaker: string) {
-    super(host, from, { x: at.x, y: at.y - 8 }, lines, []);
-    this.voice = new Babbler(voiceFor(speaker));
+  constructor(host: CutHost, from: { x: number; y: number }, private scene: MemoryScene) {
+    super(host, from, { x: scene.x, y: scene.y - 8 }, [...scene.lines], []);
+    this.voice = new Babbler(voiceFor(scene.speaker));
   }
 
   /** She has come into sight and is saying a line. */
@@ -139,7 +144,7 @@ export class MemoryOverlay extends CutsceneOverlay {
     const over = super.update(ui), cut = this.host.cut;
     if (cut) {
       const shown = this.phase === 'bars' || this.phase === 'open' ? 0 : this.phase === 'out' ? Math.max(0, this.t / OUT * 2 - 1) : this.phase === 'back' ? Math.max(0, 1 - this.t / 30) : 1;
-      cut.ghost = { ...this.at, t: (cut.ghost?.t ?? 0) + 1, shown, talking: this.phase === 'lines' && this.said < this.line().length };
+      cut.ghost = { x: this.scene.x, y: this.scene.y, draw: this.scene.draw, t: (cut.ghost?.t ?? 0) + 1, shown, talking: this.phase === 'lines' && this.said < this.line().length };
     }
     return over;
   }

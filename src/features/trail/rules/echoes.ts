@@ -1,10 +1,10 @@
-// The last mage's old spells as they stand on the maps (data/trail.ts, ../trail.ts): `echoArea` is an area with a prop
-// for each one standing there. The prop has no picture of its own (the scene draws it out of toon particles,
-// scenes/trailView.ts); it is what blocks the way and what a spell lands on. This sits among the maps because here.ts's
-// `areaIn` hands out the area with them on it, and here.ts imports only maps and tables (tests/layers.ts).
-import { TILE, type Area, type Prop } from '../area';
-import { ECHOES, type EchoRow } from '../data/trail';
-import type { World } from '../world';
+// The last mage's old spells as they stand on the maps (tables.ts, trail.ts): `echoArea` is an area with a prop for each
+// one standing there. The prop has no picture of its own (it is drawn out of toon particles, ../look/view.ts); it is
+// what blocks the way and what a spell lands on. here.ts's `areaIn` puts them on every area it hands out, through the
+// feature's content.ts, so this imports only maps and tables.
+import { TILE, type Area, type Prop } from '../../../game/area';
+import { ECHOES, type EchoRow } from './tables';
+import type { World } from '../../../game/world';
 
 /** What an old spell is called in the story's list of things over and done with (`world.story.done`), and as a prop. */
 export const echoKey = (id: string): string => `echo:${id}`;
