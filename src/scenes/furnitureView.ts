@@ -70,5 +70,7 @@ export function drawFloatHints(c: Ctx, world: World): void {
     const near = liftablePiece(world);
     if (near) lines.push(`${near.use === 'arrange' ? hintFor('interact') : hintFor('lock')}: lift`);
   }
-  lines.forEach((line, i) => label(c, line, 10, 104 + i * 14, { outline: true }));
+  // under the brew's little panel too, while there is one (hud.ts)
+  const top = world.tower.brew ? 128 : 104;
+  lines.forEach((line, i) => label(c, line, 10, top + i * 14, { outline: true }));
 }
