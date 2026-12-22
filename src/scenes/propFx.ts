@@ -3,6 +3,7 @@
 // forge's and the tower's chimneys, drips off wet washing and smoke off burnt cabbages. Their sprites have none of
 // it drawn in. Each spot is measured on its sprite (or its model) from the prop's base point, in map pixels: east,
 // south and up. The spots are Claude's, read off the sprites.
+import { FEATURE_PROPS } from '../features/looks';
 import type { Prop } from '../game/area';
 import type { ParticleFx } from './particleFx';
 import type { SteadyName } from './worldRecipes';
@@ -12,8 +13,11 @@ type Spot = readonly [dx: number, dy: number, h: number];
 /** A spot on an upright card, from the sprite pixel (sx, sy): just in front of the card, as high as the pixel is above its foot. */
 const onCard = (p: Prop, sx: number, sy: number): Spot => [sx - p.foot.x, 1, p.foot.y - sy];
 
+/** An effect that plays on a prop, and where. */
+export interface PropEffect { name: SteadyName; at: (p: Prop) => Spot }
 /** The effects of each sprite that has some, by the sprite's path. */
-const BY_SPRITE: Record<string, Array<{ name: SteadyName; at: (p: Prop) => Spot }>> = {
+const BY_SPRITE: Readonly<Record<string, readonly PropEffect[]>> = {
+  ...FEATURE_PROPS, // the features' own: the growing town's hot pool
   // the fire stands on the coals in the middle of the ring of stones: above the model's top (5 up), and far enough in
   // front of its upright fire card (14 behind its foot) that no tongue of it starts behind the card
   'props/hearth.png': [{ name: 'campfire', at: () => [0, -9, 7] }],

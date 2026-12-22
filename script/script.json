@@ -849,6 +849,114 @@
   "garden.full": [
     "The garden can't hold any more plots."
   ],
+  "growth.stones": [
+    "A load of stone has come to the square."
+  ],
+  "growth.lay.title": [
+    "Whose home is next?"
+  ],
+  "growth.lay.button": [
+    "Lay the stones"
+  ],
+  "growth.lay.cat": [
+    "Not while the cat is up on my roof!"
+  ],
+  "growth.inn.offer": [
+    "Light my new hearth and I'll lay on a feast for the whole town."
+  ],
+  "growth.smithy.offer": [
+    "Send a rune at my new forge and I'll temper your staff to match."
+  ],
+  "growth.farmhouse.offer": [
+    "Water the new house and it'll run out to every plot you have."
+  ],
+  "growth.cottage.offer": [
+    "There's a ward stone for the wall. Wake it with earth and blows hurt less."
+  ],
+  "growth.laid.inn": [
+    "Stones are laid for Maren's new inn."
+  ],
+  "growth.laid.smithy": [
+    "Stones are laid for Isolde's new smithy."
+  ],
+  "growth.laid.farmhouse": [
+    "Stones are laid for Tobin's new farmhouse."
+  ],
+  "growth.laid.cottage": [
+    "Stones are laid for Old Fen's new cottage."
+  ],
+  "growth.laid.bathhouse": [
+    "Stones are laid for Sela's bathhouse."
+  ],
+  "growth.laid.waygate": [
+    "Stones are laid for Orrin's way gate."
+  ],
+  "growth.travellers": [
+    "Two travellers are waiting on the square."
+  ],
+  "growth.woke.feast": [
+    "Maren lays on a feast. Everyone is fonder of you."
+  ],
+  "growth.woke.temper": [
+    "Isolde tempers your staff. That rune hits harder today."
+  ],
+  "growth.woke.channels": [
+    "Water runs to every plot. They stay wet all day."
+  ],
+  "growth.woke.wardstone": [
+    "Fen's ward stone hums. Blows hurt you less today."
+  ],
+  "growth.woke.bath": [
+    "The pool is steaming. Get in!"
+  ],
+  "growth.way.fire": [
+    "The gate opens on your tower's hill."
+  ],
+  "growth.way.water": [
+    "The gate opens on the beach."
+  ],
+  "growth.way.earth": [
+    "The gate opens on the mountain."
+  ],
+  "growth.way.wind": [
+    "The gate opens on the forest."
+  ],
+  "growth.bathed": [
+    "You feel new. Your mana comes back faster today."
+  ],
+  "growth.hill": [
+    "The hill is clear at last."
+  ],
+  "growth.choose.title": [
+    "Who starts building?"
+  ],
+  "growth.choose.stay": [
+    "Start building"
+  ],
+  "growth.sela.offer": [
+    "I keep baths. Fill my pool and heat it, and you'll climb out good as new."
+  ],
+  "growth.sela.next": [
+    "No rush. I'll build once Orrin is done."
+  ],
+  "growth.sela.site": [
+    "I can almost smell the soap already."
+  ],
+  "growth.sela.home": [
+    "Cold water in, then heat it. Mind your robe!"
+  ],
+  "growth.orrin.offer": [
+    "I build gates. Light mine with a rune and step out somewhere far from here."
+  ],
+  "growth.orrin.next": [
+    "Sela goes before me. I can wait."
+  ],
+  "growth.orrin.site": [
+    "Every stone has to hum the same note."
+  ],
+  "growth.orrin.home": [
+    "Pick a rune, pick a road. Off you go!"
+  ],
   "news.lit-lantern.maren": [
     "That old lantern, lit again! I'd stopped seeing it, you know. Funny how you do that.",
     "{teller} says you lit the lantern from right across the square. I had to come out and look."

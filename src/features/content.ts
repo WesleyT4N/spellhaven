@@ -1,21 +1,40 @@
-// The monsters, items and areas every feature brings (see kinds.ts). The game's own tables take them in: data/monsters.ts,
-// data/items.ts, areas/index.ts and here.ts. A new feature with any of these adds itself to CONTENT.
+// The monsters, items and areas every feature brings, and what it changes about the mage's numbers (see kinds.ts). The game's
+// own tables take them in: data/monsters.ts, data/items.ts, areas/index.ts and here.ts. A new feature with any of these
+// adds itself to CONTENT, and props the interact key answers at to FEATURE_USES.
 import type { Area } from '../game/area';
 import type { ItemRow } from '../game/data/items';
 import type { MonsterRow } from '../game/data/monsters';
+import type { Tag } from '../game/effects';
 import type { World } from '../game/world';
+import { growingContent } from './growing/content';
+import { GROWING_USES } from './growing/rules/tables';
 import type { FeatureContent } from './kinds';
 import { mineContent } from './mine/content';
 import { trailContent } from './trail/content';
 
-const CONTENT: readonly FeatureContent[] = [mineContent, trailContent];
+const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent];
 
 export const FEATURE_MONSTERS: readonly MonsterRow[] = CONTENT.flatMap(c => c.monsters ?? []);
 export const FEATURE_ITEMS: readonly ItemRow[] = CONTENT.flatMap(c => c.items ?? []);
 export const FEATURE_AREAS: Readonly<Record<string, Area>> = Object.fromEntries(CONTENT.flatMap(c => Object.entries(c.areas ?? {})));
-/** Areas of a feature that stand differently from one World to another (here.ts, `areaIn`). */
+/** Areas that stand differently from one World to another (here.ts, `builtArea`): a feature's own, or one of the game's that it changes. */
 export const FEATURE_AREA_IN: Readonly<Record<string, ((world: World) => Area) | undefined>> = Object.fromEntries(CONTENT.flatMap(c => Object.entries(c.areaIn ?? {})));
 
 const STANDS = CONTENT.flatMap(c => c.stands ?? []);
 /** An area with what the features stand on it in this World (here.ts, `areaIn`). The area itself if that is nothing. */
 export const withStanding = (world: World, area: Area): Area => STANDS.reduce((a, stand) => stand(world, a), area);
+
+const NAMES: Readonly<Record<string, string>> = Object.fromEntries(CONTENT.flatMap(c => Object.entries(c.names ?? {})));
+/** What somebody a feature brings is called, by their id. */
+export const featureName = (id: string): string | undefined => NAMES[id];
+
+/** What the interact key does at the features' props, by the prop's `use`: the word for it on the touch screen's button (useHint.ts, touch.ts). */
+export const FEATURE_USES = { ...GROWING_USES } as const;
+export type FeatureUse = keyof typeof FEATURE_USES;
+
+/** How many times its damage a spell of the mage's does, by its element (effects.ts). */
+export const dealtTimes = (world: World, tag: Tag): number => CONTENT.reduce((n, c) => n * (c.dealt?.(world, tag) ?? 1), 1);
+/** The share of a blow the mage takes (effects.ts). */
+export const takenShare = (world: World): number => CONTENT.reduce((n, c) => n * (c.taken?.(world) ?? 1), 1);
+/** Steps between points of the mage's mana coming back, from what they were before the features (mage.ts). */
+export const manaSteps = (world: World, steps: number): number => CONTENT.reduce((n, c) => c.manaSteps?.(world, n) ?? n, steps);

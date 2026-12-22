@@ -13,7 +13,6 @@
 // wide: this file only reads the step's events, so any spell that carries earth or water works, a wide one on
 // several tiles at once.
 import { cornerAt, exitAt, TILE, type Area } from './area';
-import { areaOf } from './areas';
 import { countItem, heldItem, removeItem } from './bag';
 import { CROPS, cropOfSeed, cropRow, type CropRow } from './data/crops';
 import { findSpell } from './data/spells';
@@ -24,6 +23,7 @@ import { spill } from './drops';
 import { rand } from './rng';
 import { skillMore } from './skills';
 import type { World } from './world';
+import { builtArea } from './here';
 import { must } from '../must';
 
 /** What the interact key reports when it reaches a plot (the `use` of its 'interact' event). */
@@ -146,7 +146,7 @@ export function stepGarden(world: World, _intent: Intent, events: GameEvent[]): 
       let full = false;
       for (const t of tilesUnder(e.at.x, e.at.y, e.at.radius)) {
         const key = plotKey(here, t.tx, t.ty), plot = plots[key], at = plotCentre(t);
-        if (earth && !plot && canPlot(areaOf(here), t.tx, t.ty)) {
+        if (earth && !plot && canPlot(builtArea(world, here), t.tx, t.ty)) {
           if (Object.keys(plots).length >= MAX_PLOTS) { full = true; continue; }
           plots[key] = { area: here, tx: t.tx, ty: t.ty, crop: null, growth: 0, watered: water };
           events.push({ type: 'plot-made', tx: t.tx, ty: t.ty, ...at });

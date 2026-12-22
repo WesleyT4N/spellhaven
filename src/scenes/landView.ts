@@ -7,6 +7,7 @@ import { spotHash, type Area } from '../game/area';
 import { areaOf } from '../game/areas';
 import { LAND } from '../game/data/land';
 import { cellBeside, cellMiddle, landIn, openWater, SIDES, tallAt, tallMask, type AreaLand } from '../game/land';
+import { builtArea } from '../game/here';
 import type { World } from '../game/world';
 import { repainted } from './hdSheets';
 import type { HdView } from './hdView';
@@ -30,7 +31,7 @@ const put = (g: Ctx, row: number, col: number, at: { x: number; y: number }): vo
 
 /** The dry floor under the tall grass, painted into the picture kept of an area's ground (groundView.ts): the ash of what burns covers it. */
 export function drawStraw(g: Ctx, area: Area): void {
-  const tall = tallMask(area.id);
+  const tall = tallMask(area);
   if (!tall) return;
   tall.forEach((t, i) => { if (t) put(g, ROW.straw, way(i) + joins(area, i, o => tall[o] === 1), cellMiddle(area, i)); });
 }
@@ -140,14 +141,15 @@ function stateKey(world: World, land: AreaLand): string {
 const FIRE_LIGHTS = 5;
 export class LandView {
   private planted = '';
+  private grown: Area | null = null;
 
   /** The tall grass and the fire in it, onto the stage. */
   draw(v: HdView, world: World): void {
-    const id = world.mage.area, tall = tallMask(id);
+    const id = world.mage.area, area = builtArea(world, id), tall = tallMask(area);
     if (!tall) { this.planted = ''; return; }
-    const area = areaOf(id), land = landIn(world, id), key = `${id} ${land ? stateKey(world, land) : ''}`;
+    const land = landIn(world, id), key = `${id} ${land ? stateKey(world, land) : ''}`;
     const grass = v.toon.tallGrass;
-    if (key !== this.planted) { this.planted = key; plantAll(grass, world, id, area, tall, land); }
+    if (key !== this.planted || area !== this.grown) { this.planted = key; this.grown = area; plantAll(grass, world, id, area, tall, land); }
     const b = world.land.breeze, left = b.until - world.step;
     grass.show(world.step / 60, world.mage, { x: b.x, y: b.y, k: Math.max(0, Math.min(1, left / 40)) });
     if (land) flames(v, world, area, land);

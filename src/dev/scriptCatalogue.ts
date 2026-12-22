@@ -7,27 +7,9 @@ import { ALL_REQUESTS, ASKED } from '../game/data/requests';
 import { DEEDS, type DeedId } from '../game/data/deeds';
 import { SPELLS } from '../game/data/spells';
 import { VILLAGERS, villagerRow } from '../game/data/villagers';
+import { featureScript } from '../features/tools';
 import { keysOf } from '../guards';
-
-export interface ScriptEntry {
-  /** The entry's key in script/script.json. */
-  id: string;
-  /** Where the editor files it: a section (Story, Villagers ...) and a group inside it (a villager, a request). */
-  section: string;
-  group: string;
-  /** What this entry is, in a few words. */
-  label: string;
-  /** Who says it, if somebody does. */
-  who?: string;
-  /** When the player reads it, and anything to know when writing it. */
-  note: string;
-  /** The most characters one line may have, so it fits where it is drawn. */
-  max: number;
-  /** The fewest and the most lines it may have: pages of a speech, or lines a villager goes round. */
-  min: number; most: number;
-  /** Words in braces or square brackets the game fills in, which this entry may use. */
-  tokens: string[];
-}
+import { entryOf, REMARK, type EntryRow, type ScriptEntry } from './scriptEntry';
 
 /** Which villager says each of the story's speeches, and when. */
 const STORY: Record<keyof typeof LINES, { who: string; group: string; label: string; note: string }> = {
@@ -76,16 +58,12 @@ const DEED_NAMES: Record<DeedId, string> = {
 };
 
 const TALK = 150, SPEECH = 190, TOWN = '{town}';
-/** A remark over a villager's head: short, so it fits on two lines there. */
-const REMARK = 48;
 const nameOf = (id: string): string => villagerRow(id)?.name ?? id;
 
 /** Every entry the game reads, in the order the editor shows them. */
 export function scriptCatalogue(): ScriptEntry[] {
   const out: ScriptEntry[] = [];
-  const add = (e: Omit<ScriptEntry, 'min' | 'most' | 'tokens'> & Partial<Pick<ScriptEntry, 'min' | 'most' | 'tokens'>>): void => {
-    out.push({ min: 1, most: 1, tokens: [], ...e });
-  };
+  const add = (e: EntryRow): void => { out.push(entryOf(e)); };
 
   // --- the story
   for (const id of Object.keys(CARDS)) add({ id: `card.${id}`, section: 'Story', group: 'Story cards', label: CARD_NOTES[id]?.label ?? id, note: CARD_NOTES[id]?.note ?? 'A page of lines over a dark screen.', max: 110, most: 4 });
@@ -195,6 +173,8 @@ export function scriptCatalogue(): ScriptEntry[] {
   add({ ...garden, id: 'garden.dry', label: 'A crop that has not been watered today', note: `${gardenNote} It should point at a water spell.` });
   add({ ...garden, id: 'garden.growing', label: 'A watered crop that is not ripe yet', note: gardenNote });
   add({ ...garden, id: 'garden.full', label: 'No room for another plot', note: 'Pops up at the top of the screen when an earth spell would make a plot and the garden already has as many as it can hold.' });
+  // --- the features' own (src/features/): the growing town's
+  out.push(...featureScript());
   return out;
 }
 

@@ -5,10 +5,10 @@ import { audioState, clearAudioLog } from '../engine/audio';
 import { view } from '../engine/gfx';
 import { endStep } from '../engine/input';
 import { areaH, areaW } from '../game/area';
-import { areaOf } from '../game/areas';
 import { STEP_HZ } from '../game/clock';
 import { IDLE, type Intent } from '../game/intent';
 import { newGame, newWorld, type World } from '../game/world';
+import { areaHere } from '../game/here';
 import type { GameEvent } from '../game/events';
 import { NO_UI, type Controls, type UiInput } from '../scenes/controls';
 import { hd } from '../scenes/hdView';
@@ -196,7 +196,7 @@ function makeHook() {
     map: (): string => asciiMap(play().world),
     /** A picture of the whole area the mage is in (ground and props), as a PNG data URL. */
     areaShot(): string {
-      const area = areaOf(play().world.mage.area), canvas = document.createElement('canvas');
+      const area = areaHere(play().world), canvas = document.createElement('canvas');
       canvas.width = areaW(area); canvas.height = areaH(area);
       play().drawAreaMap(must(canvas.getContext('2d'), 'a 2D canvas'));
       return canvas.toDataURL('image/png');

@@ -9,6 +9,8 @@ import { recipeRow } from '../game/data/recipes';
 import { RUNES } from '../game/data/runes';
 import { TWIN_RUNES } from '../game/data/skills';
 import { shapeRow, spellRow } from '../game/data/spells';
+import { isFeatureEvent } from '../features/events';
+import { featureToast } from '../features/looks';
 import type { GameEvent } from '../game/events';
 import { line, withTown } from '../game/script';
 import { upgradeRow } from '../game/data/upgrades';
@@ -25,6 +27,7 @@ const TOAST_STEPS = 3 * STEP_HZ, MAX_TOASTS = 3;
 
 /** The line an event puts on screen, if any. */
 export function toastFor(e: GameEvent): string | null {
+  if (isFeatureEvent(e)) return featureToast(e);
   if (e.type === 'spell-fizzled') return e.reason === 'empty' ? 'Press a rune first, then cast.' : e.reason === 'mana' ? 'Not enough mana.' : e.reason === 'shape' ? 'You have not learned that shape yet.' : 'The runes fizzle.';
   if (e.type === 'shape-refused') return 'You have not learned that shape yet.';
   if (e.type === 'shape-learned') return `New shape: ${shapeRow(e.shape).name}.`;

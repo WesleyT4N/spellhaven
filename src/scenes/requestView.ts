@@ -4,12 +4,12 @@
 import { sprite, type Ctx } from '../engine/gfx';
 import type { Actor } from '../game/actors';
 import type { Prop } from '../game/area';
-import { areaOf } from '../game/areas';
 import { requestRow } from '../game/data/requests';
 import { VILLAGERS } from '../game/data/villagers';
 import { boardRequests, propStage, villagerMark } from '../game/requests';
 import { villagerActor } from '../game/villagers';
 import type { World } from '../game/world';
+import { builtArea } from '../game/here';
 import { icon, kitColor } from './ui';
 import { must } from '../must';
 
@@ -69,7 +69,7 @@ export function requestMarks(world: World): Mark[] {
     else out.push({ x, y, draw: c => icon(c, 'marker_request', x - NOTE_HALF, y - 48 - NOTE_TALL + bob) });
   }
   if (boardRequests(world).some(r => !must(world.requests.byId[r.id], `request ${r.id}`).taken)) {
-    for (const p of areaOf(here).props) {
+    for (const p of builtArea(world, here).props) {
       if (p.use === 'board') out.push({ x: p.x, y: p.y, draw: c => icon(c, 'marker_request', p.x - NOTE_HALF, p.y - p.foot.y - NOTE_TALL + bob) });
     }
   }

@@ -22,6 +22,7 @@ import { fill, withTown } from './script';
 import { learnShape, shapeKnown } from './runes';
 import { hearts, villagerActor, villagerAlive } from './villagers';
 import type { World } from './world';
+import { builtArea } from './here';
 import { must } from '../must';
 
 /** A villager walking ahead of the mage along one of PATHS. */
@@ -232,7 +233,7 @@ function stepLead(world: World, events: GameEvent[]): void {
   const reach = LEAD.speed / STEP_HZ, arrive = d <= reach;
   const nx = arrive ? p.x : a.x + dx / d * reach, ny = arrive ? p.y : a.y + dy / d * reach;
   // never into the mage: he would be stuck inside them
-  if (!canStand(areaOf(row.area), nx, ny, a.feet, here ? [m] : [], a)) {
+  if (!canStand(builtArea(world, row.area), nx, ny, a.feet, here ? [m] : [], a)) {
     wait();
     // he is standing where the walk ends: this is near enough
     if (!lead.back && lead.next === last && d <= LEAD.near) arrived(world, events, lead, a);

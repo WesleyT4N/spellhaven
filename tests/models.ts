@@ -4,9 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import validator from 'gltf-validator';
-import { SOURCES } from '../art-src/models/models';
 import { readModel, type Face } from '../src/engine/modelFile';
-import { MODELS_DIR, bake, bakedFiles } from '../scripts/models';
+import { MODELS_DIR, bake, bakedFiles, SOURCES } from '../scripts/models';
 import { must } from '../src/must';
 
 const baked = bake(), onDisk = bakedFiles();

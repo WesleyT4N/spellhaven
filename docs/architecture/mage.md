@@ -6,7 +6,7 @@ Villagers are placed at their daytime spots by `villagers.ts`; what they do is i
 
 `src/game/mage.ts` adds the area he is in, a velocity (`vx`, `vy`, map pixels per step), the dodge's rest counter, mana, and the cast in progress.
 
-**Mana comes back by itself.** Each live step `stepMage` calls `regenMana`, which counts the step in `mage.regen` and gives back one point of mana every `MANA_REGEN_STEPS` (30 steps, two points a second), up to a full bar; once the tower has the rune door it is every 22 steps (`regenSteps` in `upgrades.ts`). Steps spent casting count for nothing, a knocked-out mage (zero HP) gets nothing back, and the counter goes back to zero while the bar is full and at the change of day (`endDay`). The rate is a placeholder. Food, potions and sleep fill the bar far quicker.
+**Mana comes back by itself.** Each live step `stepMage` calls `regenMana`, which counts the step in `mage.regen` and gives back one point of mana every `MANA_REGEN_STEPS` (30 steps, two points a second), up to a full bar; once the tower has the rune door it is every 22 steps (`regenSteps` in `upgrades.ts`), and after a bath in [the growing town](growing-town.md) in half the time for the rest of the day (`manaSteps` in `features/content.ts`). Steps spent casting count for nothing, a knocked-out mage (zero HP) gets nothing back, and the counter goes back to zero while the bar is full and at the change of day (`endDay`). The rate is a placeholder. Food, potions and sleep fill the bar far quicker.
 
 ```mermaid
 stateDiagram-v2

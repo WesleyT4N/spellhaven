@@ -1,12 +1,15 @@
-// What the features' steps report, for the game's list of events (game/events.ts takes FeatureEvent in). A new feature
-// adds its events to the union and its table to OWN.
+// What the features' steps report, for the game's list of events (game/events.ts takes FeatureEvent in), and what the mage
+// may ask of them, for its list of acts (game/intent.ts takes FeatureAct in). A new feature adds its events to the union
+// and its table to OWN, and its acts if it has any.
 import type { GameEvent } from '../game/events';
+import { GROWING_EVENTS, type GrowingAct, type GrowingEvent } from './growing/rules/events';
 import { MINE_EVENTS, type MineEvent } from './mine/rules/events';
 import { TRAIL_EVENTS, type TrailEvent } from './trail/rules/events';
 
-export type FeatureEvent = MineEvent | TrailEvent;
+export type FeatureEvent = MineEvent | TrailEvent | GrowingEvent;
+export type FeatureAct = GrowingAct;
 
-const OWN: Readonly<Record<FeatureEvent['type'], true>> = { ...MINE_EVENTS, ...TRAIL_EVENTS };
+const OWN: Readonly<Record<FeatureEvent['type'], true>> = { ...MINE_EVENTS, ...TRAIL_EVENTS, ...GROWING_EVENTS };
 
 /** Is this event a feature's, for the scenes to hand to looks.ts? */
 export const isFeatureEvent = (e: GameEvent): e is FeatureEvent => e.type in OWN;
