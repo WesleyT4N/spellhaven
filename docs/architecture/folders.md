@@ -107,7 +107,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/overlays/card.ts` | A page of story over black |
 | `src/scenes/overlays/nameTown.ts` | The naming screen |
 | `src/scenes/overlays/weekSummary.ts` | The page at the end of a week |
-| `src/scenes/overlays/cutscene.ts` | A look away from the mage at another spot of the area, with lines under it: the signs of a defense night |
+| `src/scenes/overlays/cutscene.ts` | A look away from the mage at another spot of the area, with lines under it: the signs of a defense night. `MemoryOverlay` is the same with someone who is only a memory, whose lines type out in their own voice |
 | `src/engine/assets.ts` | The registry, the inked copies of sprites, the model files, read at boot: `loadModels`, `assetModel`, and `assetBytes`, a file's bytes, out of its pack or a data URL decoded without a fetch |
 | `src/engine/heldDraw.ts` | `HeldCanvas`, a canvas painted only when its picture changes, see [Loop and screen](loop.md) |
 | `src/engine/modelFile.ts` | The layout of a model file, a glTF binary: `writeModel` and `readModel`, pure |
@@ -122,10 +122,12 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/audio.ts` | Sound, music and ambience playback |
 | `src/engine/storage.ts` | Text kept between visits |
 | `src/dev/` | Tools for checking the game |
-| `src/features/kinds.ts` | What a feature hands to the game, as types: `FeatureContent`, `FeatureRules`, `FeatureLook`, `FeatureTools`. See [Features](features.md) |
-| `src/features/content.ts`, `src/features/rules.ts`, `src/features/events.ts`, `src/features/looks.ts`, `src/features/tools.ts` | The lists every feature adds itself to, and what the shared files read from them |
+| `src/features/kinds.ts` | What a feature hands to the game, as types: `FeatureContent`, `FeatureRules`, `FeatureLook`, `FeatureView`, `FeatureTools`. See [Features](features.md) |
+| `src/features/content.ts`, `src/features/rules.ts`, `src/features/events.ts`, `src/features/looks.ts`, `src/features/views.ts`, `src/features/tools.ts` | The lists every feature adds itself to, and what the shared files read from them |
 | `src/features/mine/rules/` | The mine's rules: `src/features/mine/rules/mine.ts` (`world.mine`, coming onto a floor with `enterFloor`, `nextFloor` and `wayIn`, earth spells chipping and breaking rocks and a floor being cleared in `stepMine`), `src/features/mine/rules/floor.ts` (a floor laid out from a seed, `mineFloor`, and as it stands, `mineHere`), `src/features/mine/rules/rooms.ts` (the room pieces), `src/features/mine/rules/mountain.ts` (the mountainside north of town, with the mine's mouth and its lift), `src/features/mine/rules/tables.ts` (the rocks, the depth bands, its monsters and items) and `src/features/mine/rules/events.ts`. See [The mine](mine.md) |
 | `src/features/mine/content.ts`, `src/features/mine/look.ts`, `src/features/mine/dev.ts` | What the mine adds to the game's tables; its effects, sounds, music and blows; its script command, snapshots and map marks |
+| `src/features/trail/rules/` | The rules of the last mage's trail: `src/features/trail/rules/tables.ts` (her old spells, `ECHOES`), `src/features/trail/rules/echoes.ts` (how they stand on the maps), `src/features/trail/rules/trail.ts` (the step, and `matchOf`, how close a cast came) and `src/features/trail/rules/events.ts`. See [The last mage's trail](trail.md) |
+| `src/features/trail/content.ts`, `src/features/trail/look/look.ts`, `src/features/trail/look/view.ts`, `src/features/trail/dev.ts` | What the trail stands on the maps; its effects and sounds; what it shows from frame to frame, the answer to a wrong spell and her scenes; its snapshots |
 | `src/dev/commands.ts` | What a command of the script language is, for `script.ts` and the features' own commands |
 | `src/dev/script.ts` | The script language |
 | `src/dev/ascii.ts` | The world as text |
@@ -168,7 +170,9 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/clink.py` | Builds the knock of a hit on the Shell Crab's shell from a click of noise and four ringing partials |
 | `scripts/attacksfx.py` | Builds the forest monsters' attack sounds |
 | `scripts/landsfx.py` | Builds the living ground's six sounds and the loop of a grass fire from noise and grains |
+| `scripts/trailsfx.py` | Builds the three sounds of the last mage's old spells from sine partials |
 | `scripts/mineart.py` | `npm run mineart`: cuts the mine's rocks and their cracked looks, the hole, the ladder, the lift and the mine's mouth, the Rubble Mite's and the Drip Slime's strips, and the Stone and Crystal icons, from the PixelLab images in `art-src/mine/` |
+| `scripts/trailart.py` | `npm run trailart`: cuts the last mage's two clips out of the PixelLab sheets in `art-src/trail/` and makes them pale |
 | `scripts/raidart.py` | `npm run raidart`: cuts the Dusk Moth's, the Bark Ram's, the Balm Toad's, the Briar Mother's and the Slag Golem's strips and stills from the PixelLab pictures in `art-src/raid/`, and draws the weak and resisted marks, the gate arrows, the boss's skull and the element pips into the UI kit |
 | `scripts/lockart.py` | Draws the aim lock's ring, touch button and key hint |
 | `scripts/touchart.py` | Draws the green use face of the big touch button, the clear-runes touch button and its key hint |

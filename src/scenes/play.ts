@@ -225,6 +225,8 @@ export class PlayScene implements Scene {
       // a menu's own key shuts it, and the requests key opens the log over the board (menus.ts); the rest is the menu's
       if (!this.menus.keys(controls, canDefend)) this.overlays.update(controls.ui);
       this.sound.inMenu(this.world, controls.ui, this.overlays.count < before, this.overlays.count > before);
+      // in a scene with a memory (MemoryOverlay) the World stands still, but the magic about them does not
+      if (this.cut?.ghost) { this.holdSteady(); this.particles.step(this.world); }
       // a menu that stays open and asked for something (a trade at the store, a brew): the World takes one step
       // to carry it out, and the menu hears what came of it
       if (this.pendingAct && this.overlays.open) {

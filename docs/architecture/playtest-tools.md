@@ -60,6 +60,8 @@ The menu lists the page's kept moments first, newest first, then the snapshots, 
 | `beach` | `day-3` | `area beach`, at the morning's low tide |
 | `mine` | `day-5` | `area mine`: a fresh floor 1 |
 | `mine-deep` | `day-5` | `floor 6`: a fresh floor 6, at its ladder |
+| `trail` | `day-5` | `teach; floor 5; area hill; clock 7:00; tp 16.2 15.2; face w; mana 99`: before the ball of fire by the tower, with every shape and the lift already going to floor 5 |
+| `trail-seal` | `day-5` | `teach; floor 5; mana 99`: on the mine's fifth floor, by the fading seal |
 | `meadow` | `day-2` | `area town; teach; regrow; job tobin-plots; clock 10:00; tp 15 16.8; face w; mana 100`: beside the tall grass at Tobin's farm, with every shape, both rune slots and his plots to water |
 | `wildfire` | `day-3` | `area forest; teach; regrow; clock 13:00; tp 27.6 11.8; face e; mana 100`: before the forest's far clearing, its monsters standing in tall grass |
 | `raid-meadow` | `day-7-evening` | `area town; teach; regrow; clock 20:56; tp 38.4 14.6; face e; mana 100`: by the grass the raid comes in through, just before the bell |
