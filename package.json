@@ -60,7 +60,7 @@
     "raisingart": "python3 scripts/raisingart.py",
     "tuftart": "python3 scripts/tuftart.py",
     "audio": "python3 scripts/audio.py",
-    "test:e2e": "tsx tests/e2e.ts && tsx tests/labBrowser.ts && tsx tests/editorBrowser.ts",
+    "test:e2e": "tsx tests/e2e.ts && tsx tests/labBrowser.ts && tsx tests/hudBrowser.ts && tsx tests/editorBrowser.ts",
     "sim": "tsx scripts/sim.ts",
     "same": "tsx scripts/same.ts",
     "replay": "tsx scripts/replay.ts",

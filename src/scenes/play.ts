@@ -13,7 +13,7 @@ import { dousable } from '../game/data/monsters';
 import { stateOf } from '../game/states';
 import { eventsOf, type GameEvent } from '../game/events';
 import { stepFx, type Fx } from '../game/fx';
-import { bossActor, DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
+import { DEFENSES_UNLOCK, isDefenseActor, nightAhead, type Placed } from '../game/defense';
 import { onStairs } from '../game/crossing';
 import { liveSteps } from '../game/hitFeel';
 import { skillPoints, unlocked } from '../game/progress';
@@ -30,8 +30,9 @@ import { touchActive } from '../engine/input';
 import { drawBody, drawMage, drawStandee, staffTip } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
-import { clockBox, drawClock, drawClockText, skyColour } from './day';
-import { BOSS_BAR_H, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
+import { clockBottom, clockBox, drawClock, drawClockText, skyColour } from './day';
+import { leftBottom } from './layout';
+import { nightPanels, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
 import { LandGround, LandView } from './landView';
@@ -60,8 +61,9 @@ import { PauseOverlay } from './overlays/pause';
 import { SleepOverlay } from './overlays/sleep';
 import { NameTownOverlay } from './overlays/nameTown';
 import { WeekSummaryOverlay } from './overlays/weekSummary';
+import { hudCovers } from './hudRoom';
 import { drawStoryEdge, storyMarks } from './storyView';
-import { drawQuest, drawQuestText, QuestTracker } from './questView';
+import { drawQuest, drawQuestText, questBox, QuestTracker } from './questView';
 import { devSeam } from './devSeam';
 import { must } from '../must';
 import { saveGame } from './saving';
@@ -86,6 +88,7 @@ import { inGround, shapeOf } from './shapes';
 import { isDark } from '../features/looks';
 import type { Hands } from '../features/kinds';
 import { newViews } from '../features/views';
+import { ShieldView } from './shieldView';
 
 /** How many steps the screen takes to come up from black after a rest. */
 const FADE_STEPS = 24;
@@ -155,6 +158,8 @@ export class PlayScene implements Scene {
   timber = new TimberView();
   /** The barriers' domes: asleep, raised and going out. */
   barriers = new BarrierView();
+  /** The dome over the inn on a night with a shield. */
+  shield = new ShieldView();
   /** What the features show from frame to frame (src/features/): the last mage's old spells and her scenes (looks only). */
   views = newViews();
   /** Monsters that have died, playing their death where they fell (looks only). */
@@ -228,7 +233,7 @@ export class PlayScene implements Scene {
     this.fx.length = 0; this.notes.length = 0; this.remarks.length = 0; this.remains.length = 0; this.toasts.length = 0; this.recent.length = 0;
     this.fade = 0; this.iris = 0; this.cutSteps = 0;
     this.particles.clear(); this.feel.clear(); this.timber.clear();
-    this.barriers = new BarrierView(); this.quests = new QuestTracker();
+    this.barriers = new BarrierView(); this.shield = new ShieldView(); this.quests = new QuestTracker();
   }
 
   update(): void {
@@ -295,6 +300,7 @@ export class PlayScene implements Scene {
       // a tree coming down: its crown lands with a thud that kicks the screen
       this.timber.step(this.world, this.particles);
       this.barriers.step(this.world, this.particles);
+      this.shield.step(this.world, this.particles);
       for (const crash of this.timber.takeCrashes()) { this.feel.thud(crash.side, 0, 2); this.sound.play('tree-crash'); }
       for (const v of this.views) { const thud = v.takeThud?.(); if (thud) { this.feel.thud(0, 1, thud.tier); this.sound.play(thud.sound); } }
     }
@@ -352,6 +358,7 @@ export class PlayScene implements Scene {
     this.weather.onEvents(events);
     defenseFx(this.particles, events); // I
     this.barriers.onEvents(events);
+    this.shield.onEvents(events, this.particles);
     for (const v of this.views) v.onEvents(events, this.particles, this.world);
     this.feel.onEvents(events, this.fx, this.particles, this.world.mage.id);
     this.timber.onEvents(events, this.particles); // wood cutting: a tree shakes at a cut, and falls
@@ -471,9 +478,9 @@ export class PlayScene implements Scene {
   }
 
   /** Where the camera looks: at the mage, or some of the way to what a feature wants seen (the tower's top as a floor rises). */
-  private gazed(): { x: number; y: number } {
+  private gazed(): { x: number; y: number; past?: number } {
     const m = this.world.mage;
-    for (const v of this.views) { const g = v.gaze?.(); if (g) return { x: m.x + (g.x - m.x) * g.k, y: m.y + (g.y - m.y) * g.k }; }
+    for (const v of this.views) { const g = v.gaze?.(); if (g) return { x: m.x + (g.x - m.x) * g.k, y: m.y + (g.y - m.y) * g.k, past: (g.past ?? 0) * g.k }; }
     return m;
   }
 
@@ -481,7 +488,9 @@ export class PlayScene implements Scene {
   private camera(): { x: number; y: number } {
     const area = areaHere(this.world), m = this.gazed();
     const clamp = (v: number, max: number, taken = 0): number => Math.round(max < 0 ? Math.min(0, (max + taken) / 2) : Math.max(0, Math.min(max, v)));
-    return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H, BOTTOM_BARS) };
+    // (a feature may have it look a little past the top edge, at something that tall)
+    const over = 'past' in m ? Math.round(Math.max(0, Math.min(m.past ?? 0, H / 2 - m.y))) : 0;
+    return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H, BOTTOM_BARS) - over };
   }
 
   /** How much closer than outdoors the camera stands in the area he is in: more than 1 in a room. */
@@ -499,24 +508,41 @@ export class PlayScene implements Scene {
   }
 
   draw(c: Ctx): void {
-    const world = this.world;
+
     // the world goes onto the HD stage, lit there for the hour
     this.onStage = this.drawStage(c, this.camera(), false);
     if (this.fade > 0) {
       c.fillStyle = `rgba(0, 0, 0, ${this.fade / FADE_STEPS})`;
       c.fillRect(0, 0, view.w, H);
     }
-    if (!this.overlays.open) drawStoryEdge(c, world, this.camera()); // K: the way to what the story points at
     // a cutscene has the screen to itself
     if (!this.cut) {
-      drawHud(c, world);
-      drawClock(c, world);
-      drawForecast(c, world, clockBox());
-      drawQuest(c, world, this.quests);
-      drawNightHud(c, world); // I
+      this.drawHudPictures(c);
     }
     this.drawIris(c);
     this.overlays.draw(c);
+  }
+
+  /** The HUD's pictures. Each part says its name as it is drawn (hudParts.ts), and its words come in drawHudWords under the same name. */
+  drawHudPictures(c: Ctx): void {
+    const world = this.world, quest = questBox(c, world, this.quests);
+    if (!this.overlays.open) drawStoryEdge(c, world, this.camera(), r => hudCovers(world, quest, r)); // K: the way to what the story points at
+    drawHud(c, world);
+    drawClock(c, world);
+    drawForecast(c, world, clockBox());
+    drawQuest(c, world, this.quests);
+    drawNightHud(c, world); // I
+  }
+
+  /** The HUD's words, drawn over its pictures at the screen's own size. */
+  drawHudWords(c: Ctx): void {
+    const world = this.world;
+    drawHudText(c, world);
+    drawToasts(c, this.toasts, Math.max(clockBottom(), leftBottom(world), ...[questBox(c, world, this.quests), nightPanels(world)].map(b => (b ? b.y + b.h : 0))));
+    drawClockText(c, world);
+    drawNightText(c, world);
+    drawQuestText(c, world, this.quests);
+    drawFloatHints(c, world);
   }
 
   /** The circle closing on him on his way through an exit, or opening on him after it: black over the world and the HUD around the middle of his body. */
@@ -795,7 +821,7 @@ export class PlayScene implements Scene {
       // the transition's circle covers the HUD, so its words show only inside the circle too
       const iris = this.irisNow();
       if (iris) { c.save(); c.beginPath(); c.arc(iris.x, iris.y, iris.r, 0, Math.PI * 2); c.clip(); }
-      drawNotesText(c, this.notes, this.camera(), at); drawHudText(c, this.world); drawToasts(c, this.toasts, bossActor(this.world) ? BOSS_BAR_H : 0); drawClockText(c, this.world); drawNightText(c, this.world); drawQuestText(c, this.world, this.quests); drawFloatHints(c, this.world);
+      drawNotesText(c, this.notes, this.camera(), at); this.drawHudWords(c);
       // last, so that a message box near the side of the screen covers the HUD's words with the HUD
       drawRemarks(c, this.remarks, this.speakers(), this.camera(), at);
       if (iris) c.restore();

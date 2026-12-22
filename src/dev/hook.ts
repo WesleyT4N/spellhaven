@@ -17,6 +17,7 @@ import { clearSave, loadGame } from '../scenes/saving';
 import { getScene, setScene } from '../scenes/scene';
 import { TitleScene } from '../scenes/title';
 import { touchButtons, type TouchButton } from '../scenes/touch';
+import { hudClashes, type Clash } from './hudCheck';
 import { asciiMap, describe, formatEvent } from './ascii';
 import { ReplayScene } from './replayScene';
 import { changedByHand, copyLast, watchCode } from './replays';
@@ -186,6 +187,14 @@ function makeHook() {
     },
     /** The touch buttons and where they are on this screen. */
     touchButtons: (): TouchButton[] => touchButtons(),
+    /** The size of the screen in game pixels. */
+    screen: (): { w: number; h: number } => ({ ...view }),
+    /** Every two parts of the HUD drawn over each other as the game stands, with these messages showing too, and what runs off the screen (hudCheck.ts). */
+    hudClashes(messages: string[] = []): Clash[] {
+      const p = play(), was = [...p.toasts];
+      p.toasts.push(...messages.map(text => ({ text, t: 0 })));
+      try { return hudClashes(c => { p.drawHudPictures(c); p.drawHudWords(c); }); } finally { p.toasts.splice(0, p.toasts.length, ...was); }
+    },
     /** The lines of text at the top of the screen (a fizzle, a new spell). */
     toasts: (): string[] => play().toasts.map(n => n.text),
     /** Show or hide the dev overlay (the ` key). */
@@ -217,6 +226,6 @@ export type DevHook = ReturnType<typeof makeHook>;
 
 export function installDevHook(): void {
   // a redraw is asked for by every member but these, which only read
-  const reads = ['world', 'touchButtons', 'toasts', 'describe', 'map', 'areaShot', 'overlays', 'notes', 'fx', 'kick', 'audio'] as const;
+  const reads = ['world', 'touchButtons', 'screen', 'hudClashes', 'toasts', 'describe', 'map', 'areaShot', 'overlays', 'notes', 'fx', 'kick', 'audio'] as const;
   Object.assign(window, { spellhaven: watched(makeHook(), reads) });
 }

@@ -153,7 +153,7 @@ function card(line: string, quick: boolean): Part {
   return { overlay };
 }
 
-const toast = (text: string): Part => ({ text: c => drawToasts(c, [{ text, t: 0 }]), steps: 3 * STEP_HZ });
+const toast = (text: string): Part => ({ text: c => drawToasts(c, [{ text, t: 0 }], 56), steps: 3 * STEP_HZ });
 
 /** A world where one request is open, and taken if `taken`; on the board it sits among the day's other notes. */
 function requestWorld(id: string, taken: boolean): World {

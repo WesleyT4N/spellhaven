@@ -241,6 +241,12 @@ What was checked without ears: every file's length and level were measured, sile
 | `tower-rise` | A layer of the tower comes up | `wall-rise` at half speed |
 | `tower-land` | It settles into place | `boulder-land`, slower |
 | `tower-done` | A floor of the tower stands | `night-won`, quieter |
+| `light-climb` | A rune stone's light climbs to the spire | `bolt-gather`, slower. This and the five below are existing files at another speed too, picked by Claude and not listened to by a person when they went in |
+| `spire-catch` | The light on the spire catches | `seal-mend`, slower |
+| `spire-feed` | A charged stone's light reaches the spire | `ward-pulse`, faster |
+| `shield-rise` | The shield over the inn opens at dusk | `barrier-rise`, slower |
+| `shield-hit` | A monster strikes it | `shell-block`, slower |
+| `shield-break` | It is broken through | `barrier-break`, slower |
 | `brambles-burn` | Fire burns the brambles off the forest's rune stone, and a bramble patch on the forest path burns away | A dry crackling whoosh of brush catching, fading to embers |
 | `state-soak` | A spell makes something Wet | A soft soaking drip |
 | `react-steam` | Fire on something Wet bursts into steam | A short sharp steam hiss |

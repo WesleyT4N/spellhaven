@@ -13,10 +13,11 @@ import { manaCost } from '../game/skills';
 import { levelFill, levelOf, skillPoints } from '../game/progress';
 import type { World } from '../game/world';
 import { hintFor, walkHint, RUNE_ACTIONS, slotKeyFree } from './settings';
-import { BAR, BAR_Y, hotbarSlot, QUICK, QUICK_Y, quickSlot, RUNE_Y, runeSlot } from './layout';
+import { hudPart } from './hudParts';
+import { BAR, BAR_Y, STICK, hotbarSlot, QUICK, QUICK_Y, quickSlot, RUNE_Y, runeSlot } from './layout';
 import { liftablePiece } from '../game/furniture';
 import { castHeld, clearShown, FLICKS, flickCast, isPushed, mainButtonUse, touchButtonAt, touchButtons, USE_NAME, type TouchButton } from './touch';
-import { bar, icon, iconCentred, kit, kitColor, label, panel, uiFont, xpBar } from './ui';
+import { bar, fitSize, icon, iconCentred, kit, kitColor, label, panel, uiFont, xpBar } from './ui';
 import { roughMinutes } from '../game/calendar';
 import { must } from '../must';
 
@@ -36,8 +37,10 @@ const PURSE_Y = QUICK_Y;
 
 /** Gold, the quick slots and the brew timer: the part of the HUD that belongs to the store and the bench (stream H). */
 function drawPurse(c: Ctx, world: World): void {
+  hudPart('gold');
   panel(c, 'panel_parchment_flat', { x: 8, y: PURSE_Y, w: 58, h: 20 });
   icon(c, 'icon_coin', 15, PURSE_Y + 7);
+  hudPart('quick slots');
   world.tower.quick.forEach((id, i) => {
     const b = quickBox(i), row = id ? itemRow(id) : undefined;
     panel(c, 'slot_34', { x: b.x, y: b.y, w: QUICK, h: QUICK });
@@ -49,19 +52,25 @@ function drawPurse(c: Ctx, world: World): void {
   });
   const brew = world.tower.brew, makes = brew ? itemRow(recipeRow(brew.recipe)?.makes ?? '') : undefined;
   if (brew && makes) {
+    hudPart('brew');
     panel(c, 'panel_parchment_flat', { x: 8, y: PURSE_Y + 24, w: 58, h: 20 });
     icon(c, makes.icon, 13, PURSE_Y + 28);
   }
 }
+/** What is written in one of the two small panels at the left, right of its icon: smaller if it would run into it. */
+const smallLabel = (c: Ctx, text: string, y: number, color: string): void => label(c, text, 60, y, { align: 'right', color, size: fitSize(c, text, 32, 16) });
 function drawPurseText(c: Ctx, world: World): void {
-  label(c, String(world.progress.gold), 60, PURSE_Y + 15, { align: 'right' });
+  hudPart('gold');
+  smallLabel(c, String(world.progress.gold), PURSE_Y + 15, 'text');
+  hudPart('quick slots');
   world.tower.quick.forEach((id, i) => {
     const b = quickBox(i);
     if (!touchActive()) label(c, hintFor(i ? 'quick1' : 'quick0'), b.x + 3, b.y + 10, { size: 12, outline: true });
     if (id) label(c, String(countItem(world.bag, id)), b.x + QUICK - 3, b.y + QUICK - 3, { align: 'right', outline: true });
   });
   const left = brewLeft(world);
-  if (left !== null) label(c, left > 0 ? hoursText(left) : 'Ready', 60, PURSE_Y + 39, { align: 'right', color: left > 0 ? 'text' : 'good' });
+  hudPart('brew');
+  if (left !== null) smallLabel(c, left > 0 ? hoursText(left) : 'Ready', PURSE_Y + 39, left > 0 ? 'text' : 'good');
 }
 
 /** The menu buttons, with a keyboard: a column of small round buttons bottom right, each the symbol of a menu with
@@ -94,6 +103,9 @@ const bookTouch = (): { x: number; y: number } | null => { const b = touchButton
 
 const runeOf = (id: string | undefined): RuneRow | undefined => RUNES.find(r => r.id === id);
 
+/** What the aim lock button says while it is for the furniture (a word then stands on it in place of its picture), or nothing. */
+const lockName = (world: World): string => (world.tower.held ? 'Turn' : liftablePiece(world) ? 'Lift' : '');
+
 /** One touch button: pushed in for a moment after a press. A rune button is ringed while its rune is in the combination, and grey while locked. */
 function drawTouchButton(c: Ctx, world: World, b: TouchButton): void {
   const s = world.spells;
@@ -104,8 +116,9 @@ function drawTouchButton(c: Ctx, world: World, b: TouchButton): void {
   const loaded = rune !== undefined && s.combo.includes(rune.id);
   const down = isPushed(b.id) ? 2 : 0;
   if (b.id === 'clear' && !clearShown(world)) return;
+  hudPart(`button ${b.id}`);
   // the aim lock button is lit while he is locked onto something, and the big button is green while it is the use button
-  const sprite = b.id === 'lock' && world.mage.lock !== null ? 'touch_lock_on' : b.id === 'cast' && mainButtonUse(world) ? 'touch_act' : b.sprite;
+  const sprite = b.id === 'lock' && lockName(world) ? 'touch_rune' : b.id === 'lock' && world.mage.lock !== null ? 'touch_lock_on' : b.id === 'cast' && mainButtonUse(world) ? 'touch_act' : b.sprite;
   // without the staff in hand the runes are out of reach: their buttons go dark
   icon(c, !known || (rune && !staff) ? 'touch_rune_locked' : loaded ? 'touch_rune_on' : sprite, b.x - b.r, b.y - b.r + down);
   if (rune && known && staff) {
@@ -117,6 +130,7 @@ function drawTouchButton(c: Ctx, world: World, b: TouchButton): void {
 export function drawHud(c: Ctx, world: World): void {
   const m = world.mage, s = world.spells, touch = touchActive();
   // health, mana and XP, top left. The XP bar fills toward the next level; its level number is written where the icon goes
+  hudPart('health');
   panel(c, 'panel_parchment', { x: 8, y: 8, w: 126, h: 55 });
   bar(c, 'icon_heart', 'hp', 17, 16, m.hp / m.maxHp);
   bar(c, 'icon_mana_drop', 'mana', 17, 29, m.mana / m.maxMana);
@@ -126,6 +140,7 @@ export function drawHud(c: Ctx, world: World): void {
   // the rune bar, bottom middle: one slot per rune key, ringed while it is in the combination; a rune not yet
   // unlocked shows an empty stone. With touch buttons on screen the rune buttons take its place.
   const staff = holdingStaff(world);
+  hudPart('hotbar');
   // the hotbar, under it: the slot in hand is ringed. It is the same bar with a keyboard and on a touch screen
   world.bag.bar.forEach((id, i) => {
     const x = barX(i), row = id ? itemRow(id) : undefined;
@@ -134,6 +149,7 @@ export function drawHud(c: Ctx, world: World): void {
     if (row) iconCentred(c, row.icon, x + BAR / 2, BAR_Y + BAR / 2, 2);
   });
   if (!touch && staff) {
+    hudPart('rune bar');
     RUNES.forEach((rune, i) => {
       const x = slotX(i);
       if (s.combo.includes(rune.id)) panel(c, 'select_ring_30', { x: x - 2, y: SLOT_Y - 2, w: 38, h: 38 });
@@ -144,24 +160,28 @@ export function drawHud(c: Ctx, world: World): void {
   }
   // the combination so far, above the bar, in the order pressed: one stone per rune slot he has
   const slots = runeSlots(world);
+  hudPart('spell');
   for (let k = 0; staff && k < slots; k++) {
     const rune = runeOf(s.combo[k]);
     icon(c, rune ? `${rune.icon}_20` : 'rune_empty_20', comboX(touch) - slots * 11 + 1 + k * 22, comboY(touch));
   }
 
   if (!touch) {
+    hudPart('menu buttons');
     MENU_KEYS.forEach((m, i) => {
       const w = keycapW(m.key());
       icon(c, m.sprite, menuX(), menuY(i));
       panel(c, 'keycap', { x: menuX() - 3 - w, y: menuY(i) + 5, w, h: 12 });
     });
+    hudPart('play keys');
     c.globalAlpha = PLAY_ALPHA;
     playKeys(world).forEach((k, i, all) => icon(c, k.sprite, PLAY_X, playY(i, all.length)));
     c.globalAlpha = 1;
     return;
   }
   // touch controls: the walk stick bottom left (it sits under the thumb while held), and the buttons on the right
-  const bx = 24, by = H - 83 - 16;
+  const { x: bx, y: by } = STICK;
+  hudPart('stick');
   icon(c, 'touch_stick_base', bx, by);
   const axis = stick.id >= 0 ? moveAxis() : { x: 0, y: 0 };
   icon(c, 'touch_stick_knob', bx + 22 + axis.x * 14, by + 22 + axis.y * 14);
@@ -173,21 +193,36 @@ const comboY = (touch: boolean): number => (touch ? BAR_Y - 26 : SLOT_Y - 26);
 /** Its middle: the middle of the screen, or of the hotbar where that has slid aside. */
 const comboX = (touch: boolean): number => (touch ? Math.round((barX(0) + barX(BAR_SLOTS - 1) + BAR) / 2) : Math.round(view.w / 2));
 
+/** The line over the combination. On a touch screen it keeps between the stick and the dodge button: moved over, and written smaller if it must be. */
+function spellLine(c: Ctx, text: string, touch: boolean): void {
+  const y = comboY(touch) - 5;
+  if (!touch) { label(c, text, comboX(touch), y, { align: 'center', outline: true }); return; }
+  const dodge = must(touchButtons().find(b => b.id === 'dodge'), 'the dodge button');
+  const left = STICK.x + STICK.w + 5, right = dodge.x - dodge.r - 5, size = fitSize(c, text, right - left, 16);
+  c.font = uiFont(size);
+  const half = c.measureText(text).width / 2;
+  label(c, text, Math.max(left + half, Math.min(right - half, comboX(touch))), y, { align: 'center', outline: true, size });
+}
+
 export function drawHudText(c: Ctx, world: World): void {
   // what the runes and shape make, once he has cast it; a spell he has not tried shows only its runes and the shape pressed
   const s = world.spells, spell = spellPressed(world), touch = touchActive();
+  hudPart('health');
   label(c, String(levelOf(world.progress.xp)), 22, XP_Y + 9, { size: 12, align: 'center', color: 'highlight', outline: true });
   // skill points waiting to be spent: their count by the grimoire's button, which opens on the skill tree
   const points = skillPoints(world.progress);
   if (points > 0) {
+    hudPart(touch ? 'button grimoire' : 'menu buttons');
     const at = touch ? bookTouch() : { x: menuX() + MENU_W - 1, y: menuY(0) + 6 };
     if (at) label(c, `+${points}`, at.x, at.y, { size: 12, align: 'center', color: 'highlight', outline: true });
   }
   drawPurseText(c, world); // H
   const staff = holdingStaff(world), act = heldAction(world);
-  if (staff && spell && spellKnown(world, spell.id)) label(c, `${spell.name}  (${manaCost(world, spell.mana)} mana)`, comboX(touch), comboY(touch) - 5, { align: 'center', outline: true });
-  else if (staff && s.shape && !s.spent) label(c, shapeRow(s.shape).name, comboX(touch), comboY(touch) - 5, { align: 'center', outline: true });
+  hudPart('spell');
+  if (staff && spell && spellKnown(world, spell.id)) spellLine(c, `${spell.name}  (${manaCost(world, spell.mana)} mana)`, touch);
+  else if (staff && s.shape && !s.spent) spellLine(c, shapeRow(s.shape).name, touch);
   // the hotbar: how many of each
+  hudPart('hotbar');
   world.bag.bar.forEach((id, i) => {
     if (id && itemRow(id)?.hold !== 'staff') label(c, String(countItem(world.bag, id)), barX(i) + BAR - 3, BAR_Y + BAR - 3, { align: 'right', outline: true });
   });
@@ -197,10 +232,11 @@ export function drawHudText(c: Ctx, world: World): void {
     const use = mainButtonUse(world);
     for (const b of touchButtons()) {
       const down = isPushed(b.id) ? 2 : 0;
+      hudPart(`button ${b.id}`);
       if (b.id === 'cast') label(c, use ? USE_NAME[use] : act ? ACTION_NAME[act] : '', b.x, b.y + 5 + down, { align: 'center', outline: true });
       // with a piece of furniture in the air (furniture.ts) dodge sends it back and aim lock turns it; aim lock also lifts one in reach
       else if (b.id === 'dodge') label(c, world.tower.held ? 'Back' : 'Dodge', b.x, b.y + 5 + down, { align: 'center', outline: true });
-      else if (b.id === 'lock' && (world.tower.held || liftablePiece(world))) label(c, world.tower.held ? 'Turn' : 'Lift', b.x, b.y + 5 + down, { align: 'center', outline: true });
+      else if (b.id === 'lock' && lockName(world)) label(c, lockName(world), b.x, b.y + 5 + down, { align: 'center', outline: true });
     }
     // a finger held on the cast button with runes pressed: a fan of the shapes it can be flicked to, each a
     // picture the way it goes. Once the finger has slid far enough to pick one, that one is lit and the others
@@ -208,6 +244,7 @@ export function drawHudText(c: Ctx, world: World): void {
     for (const f of fingersDown()) {
       const b = touchButtonAt(f);
       if (!b || b.id !== 'cast' || !castHeld(f.id)) continue;
+      hudPart('flick fan');
       flickFan(c, world, b, flickCast(f.dx, f.dy), act ? ACTION_NAME[act] : '');
     }
     return;
@@ -219,10 +256,14 @@ export function drawHudText(c: Ctx, world: World): void {
   label(c, hintFor('barNext'), barX(BAR_SLOTS - 1) + BAR + 6, BAR_Y + 19, { size: 12, outline: true });
   c.globalAlpha = 1;
   const held = itemRow(world.bag.bar[world.bag.held] ?? '');
+  hudPart('spell');
   if (held && act && !staff) label(c, `${held.name}  (${hintFor('cast')}: ${ACTION_NAME[act].toLowerCase()})`, view.w / 2, BAR_Y - 8, { align: 'center', outline: true });
   // the rune keys, and the key on each menu button's keycap
+  hudPart('rune bar');
   if (staff) RUNES.forEach((_, i) => label(c, hintFor(must(RUNE_ACTIONS[i], 'a rune key')), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
+  hudPart('menu buttons');
   MENU_KEYS.forEach((m, i) => label(c, m.key(), menuX() - 3 - keycapW(m.key()) / 2 + 0.5, menuY(i) + 14, { size: 12, align: 'center' }));
+  hudPart('play keys');
   c.globalAlpha = PLAY_ALPHA;
   playKeys(world).forEach((k, i, all) => label(c, k.key(), PLAY_X + 15, playY(i, all.length) + 9, { size: 12, outline: true }));
   c.globalAlpha = 1;

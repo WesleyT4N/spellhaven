@@ -12,7 +12,7 @@ import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { listMove, tappedOutside } from '../menu';
-import { fitWrap, iconCentred, inRect, label, panel, type Rect } from '../ui';
+import { fitSize, fitWrap, iconCentred, inRect, label, panel, type Rect } from '../ui';
 import { must } from '../../must';
 
 /** Why a defense cannot be set down, in words, for toasts.ts. */
@@ -79,7 +79,8 @@ export class CraftPanel {
       about.lines.forEach((line, k) => label(c, line, box.x + 46, box.y + 27 + k * 10, { size: about.size, color: 'text_muted' }));
       row.cost.forEach((it, k) => {
         const have = countItem(w.bag, it.item);
-        label(c, `${itemRow(it.item)?.name ?? it.item} ${have}/${it.count}`, box.x + 64 + k * 100, box.y + 52, { color: have >= it.count ? 'text' : 'hp' });
+        const need = `${itemRow(it.item)?.name ?? it.item} ${have}/${it.count}`;
+        label(c, need, box.x + 64 + k * 100, box.y + 52, { size: fitSize(c, need, 78, 16), color: have >= it.count ? 'text' : 'hp' });
       });
     });
     if (this.message) label(c, this.message, b.x + 14, b.y + b.h - 10, { color: 'cream', outline: true });

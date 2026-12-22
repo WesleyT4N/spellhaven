@@ -16,7 +16,7 @@ import { endDay } from '../time';
 import { addFriendship, VILLAGER_SPEED } from '../villagers';
 import { wayToInn } from './field';
 import { raise } from './placing';
-import { DEFENSE, INN_DOOR, isDefenseActor, isNightMonster, MONSTER_FEET, nightReward, TOWN, town, townActors, type Night } from './state';
+import { DEFENSE, INN_DOOR, INN_SHIELD, isDefenseActor, isNightMonster, MONSTER_FEET, nightReward, shieldAhead, TOWN, town, townActors, type Night } from './state';
 import type { World } from '../world';
 import { stateIn } from '../here';
 import { must } from '../../must';
@@ -69,6 +69,12 @@ export function beginNight(world: World, events: GameEvent[]): void {
   d.night = { day: world.time.day, phase: 'fight', arrived: 0, wave: 0, queue: [], gap: 0, sent: 0, out: [], killed: 0, innHp: DEFENSE.innHp, after: 0, hurt: [], died: [] };
   events.push({ type: 'night-started', day: world.time.day });
   for (const p of d.placed) if (wardRow(p.ward)?.kind === 'barrier') raise(world, events, p);
+  // the shield the tower's rune stones were charged for opens over the inn (the raising's own step puts the stones out)
+  const hp = shieldAhead(world), r = DEFENSE.shieldRadius;
+  if (!hp) return;
+  list.push(newActor({ ...INN_SHIELD, kind: 'obstacle', team: 'town', row: 'inn-shield', maxHp: hp, feet: { halfW: r, halfD: r, round: true } }));
+  d.night.shield = { hp, max: hp };
+  events.push({ type: 'shield-raised', hp, x: INN_SHIELD.x, y: INN_SHIELD.y });
 }
 
 export function stepNight(world: World, events: GameEvent[], n: Night): void {
@@ -93,6 +99,11 @@ export function stepNight(world: World, events: GameEvent[], n: Night): void {
     if (!p || wardRow(p.ward)?.kind !== 'barrier' || list.some(a => a.id === p.id && alive(a))) continue;
     d.placed.splice(i, 1);
     events.push({ type: 'barrier-broken', id: p.id, x: p.x, y: p.y });
+  }
+  // the shield over the inn, as the last step left it
+  if (n.shield && n.shield.hp > 0) {
+    n.shield.hp = Math.max(0, list.find(a => a.id === INN_SHIELD.id)?.hp ?? 0);
+    if (!n.shield.hp) events.push({ type: 'shield-broken', x: INN_SHIELD.x, y: INN_SHIELD.y });
   }
   // who is left of the monsters sent
   const before = n.out.length;

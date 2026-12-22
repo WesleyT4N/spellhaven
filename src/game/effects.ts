@@ -83,6 +83,8 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   if (target.kind !== 'actor') return;
   const a = findActor(world, target.id);
   if (!a || a.hp <= 0) return;
+  // where a hit shows: on whoever it hurt, but on something as wide as the shield over the inn, where it landed
+  const at = a.feet.round ? { x, y } : a;
   // a hard shell turns away what would hurt or shove it, and says so, so the scene can show the hit bouncing off
   // (fire on a Wet shell steams inside it, and the scald that follows seeps in too)
   const steamedIn = effect.seeps === true || (effect.tag === 'fire' && stateOf(world, a.id) === 'wet');
@@ -100,7 +102,7 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
     // a Lantern Shade made Wet has its light out, and takes more from everything until it dries
     const doused = stateOf(world, a.id) === 'wet' ? douseTimes(a) : 1;
     const amount = hurt(a, base * (weak ? WEAK_DAMAGE : resisted ? RESIST_DAMAGE : 1) * doused);
-    if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: a.x, y: a.y, ...(weak ? { weak } : {}), ...(resisted ? { resisted } : {}) });
+    if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: at.x, y: at.y, ...(weak ? { weak } : {}), ...(resisted ? { resisted } : {}) });
     if (a.hp <= 0) events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: source.id, x: a.x, y: a.y });
   }
   if (effect.slow && a.hp > 0 && a.team !== source.team) {

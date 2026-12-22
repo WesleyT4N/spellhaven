@@ -21,7 +21,7 @@ import { terrainAtPx, type Terrain } from '../game/area';
 import { isMuted, playAmbience, playMusic, playSound, setMusicDuck, setMuted, setVolumes } from '../engine/audio';
 import { findSpell, type SpellRow } from '../game/data/spells';
 import { BENCH_USE } from '../game/alchemy';
-import { nightOn } from '../game/defense';
+import { INN_SHIELD, nightOn } from '../game/defense';
 import type { Tag } from '../game/effects';
 import type { GameEvent } from '../game/events';
 import { cellMiddle, landIn } from '../game/land';
@@ -97,7 +97,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       // an Earth wall setting as a bank against the tide (tide.ts); the tide turning is not heard, only seen
       case 'wall-banked': out.add('wall-bank'); break;
       // a hit of the element a monster is weak to cracks; one of an element it resists only thuds
-      case 'actor-hurt': out.add(e.dot ? 'burn-tick' : e.actor === 'mage' ? 'mage-hurt' : e.weak ? 'hit-weak' : e.resisted ? 'hit-resist' : 'hit'); break;
+      case 'actor-hurt': out.add(e.actor === INN_SHIELD.id ? 'shield-hit' : e.dot ? 'burn-tick' : e.actor === 'mage' ? 'mage-hurt' : e.weak ? 'hit-weak' : e.resisted ? 'hit-resist' : 'hit'); break;
       // lasting states (states.ts): each reaction has its own sound; a spell only making its state longer is heard as the spell
       case 'reaction': { const snd = REACTION_SOUND[e.reaction]; if (snd) out.add(snd); break; }
       case 'state-changed':
@@ -180,6 +180,8 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'night-started': out.add('bell'); break;
       case 'wave-started': out.add('wave-horn'); break;
       case 'barrier-raised': out.add('barrier-rise'); break;
+      case 'shield-raised': out.add('shield-rise'); break;
+      case 'shield-broken': out.add('shield-break'); break;
       case 'moat-made': out.add('moat-churn'); break;
       case 'moat-dried': out.add('moat-dry'); break;
       case 'barrier-broken': out.add('barrier-break'); break;

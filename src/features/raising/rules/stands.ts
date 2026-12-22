@@ -6,7 +6,7 @@ import { HOME_FLOOR } from '../../../game/areas/floors';
 import { ROOM } from '../../../game/areas/room';
 import type { World } from '../../../game/world';
 import { must } from '../../../must';
-import { asks, awake, isLit, nextFloor } from './reading';
+import { asks, awake, isLit, lightReady, nextFloor } from './reading';
 import { PLANS, PLANS_USE, STONES } from './tables';
 
 const PREFIX = 'tower-stone-';
@@ -73,7 +73,8 @@ function keep(area: Area, key: string, make: () => Area): Area {
 /** An area with what raising the tower stands on it in this World. */
 export function raisingStands(world: World, area: Area): Area {
   const f = world.floors;
-  if (!f.ruined) return area;
-  if (area.id === 'hill') return keep(area, `${f.up} ${f.layers} ${f.stocked} ${awake(world)} ${STONES.map((_, i) => (isLit(world, i) ? 1 : 0)).join('')}`, () => onHill(world, area));
-  return area.id === HOME_FLOOR && f.up === 0 ? keep(area, 'ruin', () => ruin(area)) : area;
+  // (a tower that never was a ruin gets its stones once the spire can be lit)
+  if (!f.ruined && !f.light && !lightReady(world)) return area;
+  if (area.id === 'hill') return keep(area, `${f.up} ${f.layers} ${f.stocked} ${awake(world)} ${f.light} ${STONES.map((_, i) => asks(world, i) + (isLit(world, i) ? 1 : 0)).join('')}`, () => onHill(world, area));
+  return area.id === HOME_FLOOR && f.ruined && f.up === 0 ? keep(area, 'ruin', () => ruin(area)) : area;
 }

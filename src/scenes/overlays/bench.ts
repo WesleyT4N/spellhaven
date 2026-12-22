@@ -13,7 +13,7 @@ import type { Act } from '../../game/intent';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { ROUGH_MINUTES, roughMinutes } from '../../game/calendar';
-import { bar, fitWrap, icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
+import { bar, fitSize, fitWrap, icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
 import { closeHint, dim, keysOnly, listMove, tappedOutside } from '../menu';
@@ -115,7 +115,8 @@ export class BenchOverlay implements Overlay {
       label(c, `(you have ${w.progress.gold})`, n.x + 100, n.y + 74, { color: 'text_muted' });
       row.items.forEach((it, i) => {
         const have = countItem(w.bag, it.item);
-        label(c, `${it.count} ${itemRow(it.item)?.name ?? it.item}`, n.x + 30, n.y + 90 + i * 16, { color: have >= it.count ? 'text' : 'hp' });
+        const need = `${it.count} ${itemRow(it.item)?.name ?? it.item}`;
+        label(c, need, n.x + 30, n.y + 90 + i * 16, { size: fitSize(c, need, 66, 16), color: have >= it.count ? 'text' : 'hp' });
         label(c, `(you have ${have})`, n.x + 100, n.y + 90 + i * 16, { color: 'text_muted' });
       });
       const btn = this.button();
@@ -127,7 +128,8 @@ export class BenchOverlay implements Overlay {
         label(c, timeText(brewTime(w, r.brewMinutes)), box.x + box.w - 8, box.y + 17, { align: 'right', color: 'text_muted' });
         r.ingredients.forEach((it, k) => {
           const have = countItem(w.bag, it.item);
-          label(c, `${itemRow(it.item)?.name ?? it.item} ${have}/${it.count}`, box.x + 64 + k * 92, box.y + 36, { color: have >= it.count ? 'text' : 'hp' });
+          const need = `${itemRow(it.item)?.name ?? it.item} ${have}/${it.count}`;
+          label(c, need, box.x + 64 + k * 92, box.y + 36, { size: fitSize(c, need, 70, 16), color: have >= it.count ? 'text' : 'hp' });
         });
       });
     } else {

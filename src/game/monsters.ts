@@ -20,8 +20,8 @@ import { moveActor, roomNear } from './area';
 import { AREAS } from './areas';
 import { STEP_HZ } from './clock';
 import { attackOf, monsterRow, MONSTERS, type MonsterRow, type Move } from './data/monsters';
-import { marchOn } from './defense/field';
-import { feetDist, isDefenseActor } from './defense/state';
+import { crosses, marchOn } from './defense/field';
+import { DEFENSE, feetDist, innShield, isBarrier } from './defense/state';
 import { landEffect } from './effects';
 import type { GameEvent } from './events';
 import { balksAt, footing } from './land';
@@ -29,7 +29,7 @@ import { newHitFeel, noteHits, type HitFeelState } from './hitFeel';
 import { spill } from './drops';
 import { rand } from './rng';
 import type { World } from './world';
-import { actorsHere, areaHere, stateHere, stateIn } from './here';
+import { actorsHere, areaHere, findActor, stateHere, stateIn } from './here';
 import { marchShare, sightShare } from './sky';
 import { speedShare, stateOf } from './states';
 import { must } from '../must';
@@ -166,8 +166,8 @@ function face(a: Actor, dx: number, dy: number): void {
   a.dir = dirToward(dx, dy);
 }
 
-/** Is this a wall a flier passes over: a raised barrier or a wall spell's pillar (never the inn's door)? */
-const isWall = (o: Actor): boolean => o.id !== 'inn-door' && (isDefenseActor(o) || isPillar(o));
+/** Is this a wall a flier passes over: a raised barrier or a wall spell's pillar (never the inn's door or the shield over it)? */
+const isWall = (o: Actor): boolean => isBarrier(o) || isPillar(o);
 
 /**
  * Is this monster in the air right now? A flier is, unless it is Wet: soaked wings cannot lift it. One that was
@@ -199,8 +199,12 @@ function walkTo(world: World, a: Actor, x: number, y: number, speed: number): bo
 }
 
 /** The point of a target to go for: an actor's own spot, or the nearest point of something wide (a barrier, the inn's door). */
-function spotOn(a: Actor, target: Actor): { x: number; y: number } {
+function spotOn(a: { x: number; y: number }, target: Actor): { x: number; y: number } {
   if (target.kind !== 'obstacle') return target;
+  if (target.feet.round) {
+    const d = dist(a, target), k = d > target.feet.halfW ? target.feet.halfW / d : 1;
+    return { x: target.x + (a.x - target.x) * k, y: target.y + (a.y - target.y) * k };
+  }
   return { x: Math.max(target.x - target.feet.halfW, Math.min(target.x + target.feet.halfW, a.x)), y: Math.max(target.y - target.feet.halfD, Math.min(target.y + target.feet.halfD, a.y)) };
 }
 
@@ -223,14 +227,27 @@ function nearestFoe(world: World, team: Team, p: { x: number; y: number }, reach
   return best;
 }
 
+/** Does the shield over the inn stand between a monster and somebody? */
+function underShield(world: World, a: Actor, o: Actor): boolean {
+  const shield = innShield(world);
+  return shield !== null && crosses(a, o, shield);
+}
+
 /** Land a monster's hit on every living actor of the other side within `radius` of a point. Returns how many it hit. */
 function strikeAt(world: World, events: GameEvent[], source: { id: string; team: Team }, row: MonsterRow, x: number, y: number, radius: number): number {
   let n = 0;
+  const shield = innShield(world);
   for (const o of actorsHere(world)) {
+    // whoever is under the shield over the inn, and its door, is out of reach: the shield takes the blow
+    if (shield && o !== shield && feetDist(o, shield) === 0) continue;
     // something wide (a barrier) is hit anywhere along it, not only at its middle
     if (o.team === source.team || !alive(o) || (o.kind === 'obstacle' ? feetDist({ x, y }, o) : dist(o, { x, y })) > radius) continue;
+    const at = o.feet.round ? spotOn({ x, y }, o) : o;
     // a monster made for breaking things (`siege`) does more to a wall or the inn's door
-    landEffect(world, events, { tag: row.tag, damage: row.damage * (o.kind === 'obstacle' ? row.siege ?? 1 : 1) }, source, { kind: 'actor', id: o.id }, o.x, o.y);
+    landEffect(world, events, { tag: row.tag, damage: row.damage * (o.kind === 'obstacle' ? row.siege ?? 1 : 1) }, source, { kind: 'actor', id: o.id }, at.x, at.y);
+    // the shield over the inn stings whoever strikes it
+    const by = o === shield ? findActor(world, source.id) : undefined;
+    if (by) landEffect(world, events, { tag: 'force', damage: DEFENSE.shieldSting }, { id: o.id, team: o.team }, { kind: 'actor', id: by.id }, by.x, by.y);
     n++;
   }
   return n;
@@ -273,8 +290,8 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
       continue;
     }
     b.kx = h.dx * MONSTER.shove[h.tier] * row.shove; b.ky = h.dy * MONSTER.shove[h.tier] * row.shove;
-    // being hit from out of sight still tells it who did it
-    if (!b.target && actorsHere(world).some(o => o.id === h.source && alive(o) && o.team !== a.team)) {
+    // being hit from out of sight still tells it who did it (but nobody can be got at under the shield over the inn)
+    if (!b.target && actorsHere(world).some(o => o.id === h.source && alive(o) && o.team !== a.team && !underShield(world, a, o))) {
       b.target = h.source;
       if (a.state === 'idle') setState(a, 'notice');
       events.push({ type: 'monster-noticed', actor: a.id, row: a.row, x: a.x, y: a.y });
@@ -285,7 +302,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
   for (const e of events) {
     if (e.type !== 'hit-blocked') continue;
     const a = monsters.find(o => o.id === e.actor), b = a && s.brains[a.id];
-    if (!a || !b || b.target || s.calm || !actorsHere(world).some(o => o.id === e.source && alive(o) && o.team !== a.team)) continue;
+    if (!a || !b || b.target || s.calm || !actorsHere(world).some(o => o.id === e.source && alive(o) && o.team !== a.team && !underShield(world, a, o))) continue;
     b.target = e.source;
     if (a.state === 'idle') setState(a, 'notice');
     events.push({ type: 'monster-noticed', actor: a.id, row: a.row, x: a.x, y: a.y });
@@ -463,7 +480,7 @@ function call(world: World, events: GameEvent[], a: Actor, b: Brain, row: Return
   const area = areaHere(world), ids: string[] = [];
   for (let i = 0; i < calls.count; i++) {
     const n = b.called = (b.called ?? 0) + 1, id = `${a.id}:c${n}`, side = i % 2 ? 1 : -1;
-    const at = roomNear(area, a.x + side * MONSTER.callOut, a.y + 10, FEET, actorsHere(world));
+    const at = roomNear(area, a.x + side * MONSTER.callOut, a.y + 10, FEET, actorsHere(world), { ...a }); // (a copy, so that he keeps clear of the caller too, and of the shield over the inn)
     spawnMonster(world, world.mage.area, calls.monster, id, at.x, at.y);
     const brain = must(world.monsters.brains[id], `the brain of ${id}`);
     if (b.march) { brain.march = true; brain.home = { ...b.home }; }

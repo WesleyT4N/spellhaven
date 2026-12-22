@@ -40,7 +40,7 @@ export { crosses, distToInn, marchOn, wayToInn } from './defense/field';
 export { MOAT, mudOf, muddies } from './defense/moat';
 export { liftable, makeRefusal, pickUpDefense, placeRefusal, placeSpot } from './defense/placing';
 export {
-  DEFENSE, DEFENSES_UNLOCK, INN_DOOR, TOWN, bossActor, clockHeld, feetDist, feetOf, fighting, innHealth, isDefenseActor, minutesToNight, newDefense, nightAhead, nightOn, sheltering,
+  DEFENSE, DEFENSES_UNLOCK, INN_DOOR, TOWN, bossActor, clockHeld, feetDist, feetOf, fighting, INN_SHIELD, innHealth, innShield, isBarrier, isDefenseActor, minutesToNight, shieldAhead, shieldHealth, newDefense, nightAhead, nightOn, sheltering,
   type DefenseState, type Night, type Placed,
 } from './defense/state';
 

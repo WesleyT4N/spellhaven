@@ -137,7 +137,7 @@ function drawOne(stage: FxStage, p: Particle): void {
     return;
   }
   if (p.kind === 'dome') {
-    if (lk.a > 0.02) toon.dome(p.x, p.y, Math.max(0, p.h), lk.radius, lk.r, lk.g, lk.b, lk.a, p.glow, p.age);
+    if (lk.a > 0.02) toon.dome(p.x, p.y, Math.max(0, p.h), lk.radius, lk.r, lk.g, lk.b, lk.a, p.glow, p.age, p.stretch);
     return;
   }
   if (p.kind === 'ring' || p.kind === 'disc') {

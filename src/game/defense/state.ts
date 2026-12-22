@@ -30,6 +30,8 @@ export const DEFENSE = {
   after: 4 * STEP_HZ,
   /** The health of the inn's door. Tuned with `npm run week`: a player who prepared keeps most of it, one who did not may lose it. */
   innHp: 1000,
+  /** The shield over the inn (features/raising/): the damage it takes for each rune stone that was charged, what a monster gets back for each blow on it, and how far from its middle it reaches. */
+  shieldPerStone: 125, shieldSting: 5, shieldRadius: 164,
   /** Steps between two monsters walking in at the same gate. */
   spawnGap: 45,
   /** The most defenses standing at once, and how far one must be from the inn's door. */
@@ -55,6 +57,9 @@ export const feetOf = (row: WardRow): Feet => ({ halfW: row.size * 16 - 2, halfD
 export const MONSTER_FEET: Feet = { halfW: 9, halfD: 4 };
 /** Where the inn's door is hit: just inside the wall above the doorstep, so nobody can stand on it. */
 export const INN_DOOR = { id: 'inn-door', x: DOORS.inn.x, y: DOORS.inn.y - 12 };
+
+/** The shield over the inn: a dome round a point under its roof, which takes the monsters' blows before the door does. */
+export const INN_SHIELD = { id: 'inn-shield', x: DOORS.inn.x, y: DOORS.inn.y - 36 };
 
 /** A defense standing in the town. */
 export interface Placed {
@@ -82,6 +87,8 @@ export interface Night {
   sent: number; out: string[]; killed: number;
   /** The inn's health, kept here too so the HUD can show it after the door is gone. */
   innHp: number;
+  /** The shield over the inn: what it still takes, and what it took on at dusk. Absent on a night without one. */
+  shield?: { hp: number; max: number };
   /** Steps since the night was decided. */
   after: number;
   /** Villagers hurt and killed when the inn fell. */
@@ -147,13 +154,22 @@ export function innHealth(world: World): { hp: number; max: number } | null {
   const n = world.defense.night;
   return n ? { hp: n.innHp, max: DEFENSE.innHp } : null;
 }
-/** A raised barrier or the inn's door: the things the night puts on the map as actors (not a wall spell's pillars). */
+/** The shield over the inn now and at its best, while a night with one is on (`hp` 0 once it is broken). */
+export const shieldHealth = (world: World): { hp: number; max: number } | null => world.defense.night?.shield ?? null;
+/** How strong the shield will be tonight: so much for each rune stone round the tower that has been charged for it (features/raising/). */
+export const shieldAhead = (world: World): number => (world.floors.light ? world.floors.charge.filter(Boolean).length * DEFENSE.shieldPerStone : 0);
+/** A raised barrier, the inn's door or the shield over it: the things the night puts on the map as actors (not a wall spell's pillars). */
 export const isDefenseActor = (a: Actor): boolean => a.kind === 'obstacle' && a.team === 'town' && !isPillar(a);
+/** A raised barrier alone: a flier passes over it, and a monster on the ground may go round it. */
+export const isBarrier = (a: Actor): boolean => isDefenseActor(a) && a.id !== INN_DOOR.id && a.id !== INN_SHIELD.id;
 export const isNightMonster = (a: Actor): boolean => a.kind === 'monster' && a.id.startsWith('night:');
 
 /** The town as its buildings stand (here.ts, `builtArea`). */
 export const town = (world: World) => builtArea(world, TOWN);
 export const townActors = (world: World): Actor[] => stateIn(world, TOWN).actors;
+/** The shield over the inn, while it stands. */
+export const innShield = (world: World): Actor | null => (world.defense.night?.shield ? townActors(world).find(a => a.id === INN_SHIELD.id && a.hp > 0) ?? null : null);
 /** How far a point is from the ground an actor's feet cover (0 inside it). */
-export const feetDist = (p: { x: number; y: number }, a: Actor): number =>
-  Math.hypot(Math.max(0, Math.abs(p.x - a.x) - a.feet.halfW), Math.max(0, Math.abs(p.y - a.y) - a.feet.halfD));
+export const feetDist = (p: { x: number; y: number }, a: Actor): number => a.feet.round
+  ? Math.max(0, Math.hypot(p.x - a.x, p.y - a.y) - a.feet.halfW)
+  : Math.hypot(Math.max(0, Math.abs(p.x - a.x) - a.feet.halfW), Math.max(0, Math.abs(p.y - a.y) - a.feet.halfD));

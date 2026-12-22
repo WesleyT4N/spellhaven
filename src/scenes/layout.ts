@@ -8,6 +8,7 @@ import { H, view } from '../engine/gfx';
 import { touchActive } from '../engine/input';
 import { BAR_SLOTS } from '../game/bag';
 import { RUNES } from '../game/data/runes';
+import type { World } from '../game/world';
 import { inRect, type Rect } from './ui';
 import { touchButtonAt, touchButtons, type TouchButtonId } from './touch';
 
@@ -39,11 +40,16 @@ const RUNE_GAP = 40;
 export const runeSlot = (i: number): Rect =>
   ({ x: Math.round(view.w / 2) - (RUNES.length * RUNE_GAP - 6) / 2 + i * RUNE_GAP, y: RUNE_Y, w: RUNE_SLOT, h: RUNE_SLOT });
 
+/** The walk stick, bottom left, on a touch screen. */
+export const STICK: Rect = { x: 24, y: H - 99, w: 83, h: 83 };
+
 /** The two quick-item slots, under the health and mana bars. */
 export const QUICK = 30;
-/** The box of quick slot i (0 or 1). */
 /** The top of the quick slots and the gold box, under the health, mana and XP box. */
 export const QUICK_Y = 67;
+/** Where the column at the top left ends: at the quick slots, or at the brew's little panel under them while there is one. */
+export const leftBottom = (world: World): number => QUICK_Y + (world.tower.brew ? 44 : QUICK);
+/** The box of quick slot i (0 or 1). */
 export const quickSlot = (i: number): Rect => ({ x: 70 + i * (QUICK + 4), y: QUICK_Y, w: QUICK, h: QUICK });
 
 const slotAt = (p: Point, n: number, box: (i: number) => Rect): number | null => {

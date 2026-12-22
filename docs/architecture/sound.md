@@ -70,6 +70,7 @@ flowchart LR
 | `fizzle` | `spell-fizzled` |
 | `ui-open`, `ui-move`, `ui-select`, `ui-confirm`, `ui-close` | A menu opened (over the game or over another menu), the cursor moved, something was chosen in a menu that stays open (confirm or a tap: a buy, a volume, a key to change), a menu closed by confirm or by cancel. `menuSound` picks which, and the title screen's menu uses it too |
 | `ward-set`, `ward-pulse`, `barrier-rise`, `barrier-break` | `defense-placed`, a ward's `defense-fired` (a trap's plays `impact-fire`), `barrier-raised`, `barrier-broken`. Taking a defense back plays `pickup` |
+| `shield-rise`, `shield-hit`, `shield-break` | `shield-raised`, a blow on the shield over the inn (`actor-hurt` on it), `shield-broken` |
 | `moat-churn`, `moat-dry` | `moat-made`, `moat-dried` (a frost ward's mud moat) |
 | `craft`, `ward-spent`, `frost-slow` | `defense-made`, `defense-spent`, `actor-slowed` |
 | `door-shut` | `villager-sheltered`: a villager goes indoors for the night |

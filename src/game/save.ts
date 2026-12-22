@@ -121,6 +121,9 @@ const UPGRADES: Record<number, (world: Json) => void> = {
     const homes = isObject(town.homes) ? Object.values(town.homes).filter(h => isObject(h) && h.look !== 'hut').length : 0;
     world.floors = { ruined: true, up: up >= 5 ? 3 : up >= 3 ? 2 : up >= 1 ? 1 : 0, layers: 0, stocked: false, lit: [0, 0, 0, 0], jobs: (isNumber(town.jobs) ? town.jobs : 0) + 2 * homes };
   },
+  // 25 to 26: the light on the spire and the shield over the inn (features/raising/). No tower was lit before it: what is
+  // missing is filled in as a new world's.
+  25: () => {},
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

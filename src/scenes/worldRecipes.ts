@@ -5,6 +5,7 @@
 // in the hearths, the forge and under the stew pot, smoke off a chimney, drips off wet washing, bubbles in a brew.
 // The numbers and colours are Claude's picks, made to match the spells' toon look.
 import { FEATURE_BURSTS, FEATURE_STEADY } from '../features/looks';
+import { DEFENSE } from '../game/defense';
 import { HELD, type Emitter } from './particles';
 
 /** An impact: a bright flash, a ring of sparks and bits flying off, in one element's colours. */
@@ -59,7 +60,46 @@ const domeAsleep: Emitter[] = [
   { at: 'hit', rate: 0.7, dur: HELD, kind: 'rune', shape: { ring: DOME_R - 4 }, hJ: [1, 3], up: [4, 7], size: [4.5, 2.5], sj: 0, life: [1.2, 1.6], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.2, fade: 'inout' },
 ];
 
+/** The great dome over the inn: its radius, which is the shield's in the rules, how much taller it is than half a ball (the inn's roof fits under it), and the heights of its hoops. */
+const INN_R = DEFENSE.shieldRadius, INN_TALL = 0.15, INN_HOOPS = [56, 108, 150] as const;
+/** How wide the dome is at a height. */
+const innAt = (h: number): number => INN_R * Math.sqrt(1 - (h / (INN_R * (1 + INN_TALL))) ** 2);
+/** The shield over the inn, held while it stands: the barriers' dome grown great, fainter so the fight under it shows, by how worn it is. */
+const innDome = (worn: 0 | 1 | 2): Emitter[] => [
+  { at: 'hit', n: 1, follow: true, kind: 'dome', ground: true, r: [INN_R, INN_R], stretch: INN_TALL, life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 2, a: 0.17 - worn * 0.045, glow: 1.2, fade: 'none' },
+  { at: 'hit', n: 1, follow: true, kind: 'ring', ground: true, r: [INN_R, INN_R], thick: [4, 4], life: [1e6, 1e6], ramp: 'magic', rampFrom: 1, rampTo: 1, glow: 1.6, dashed: true, spin: [0.12, 0.12], fade: 'none' },
+  ...INN_HOOPS.slice(0, 3 - worn).map((h, j): Emitter => (
+    { at: 'hit', n: 1, follow: true, kind: 'ring', off: [0, 0, h], r: [innAt(h), innAt(h)], thick: [1.6, 1.6], life: [1e6, 1e6], ramp: 'magic', rampFrom: 2, rampTo: 2, glow: 1.3, dashed: j !== 1, spin: [-0.1 - j * 0.05, -0.1 - j * 0.05], fade: 'none' })),
+  { at: 'hit', rate: 12 - worn * 3, dur: HELD, kind: 'rune', shape: { ring: INN_R - 3 }, hJ: [2, 14], up: [16, 26], radial: [-12, -8], size: [9, 4], sj: 0, life: [1.6, 2.4], ramp: 'magic', rampFrom: 0, rampTo: 2, glow: 1.7, fade: 'inout' },
+  { at: 'hit', rate: 16 - worn * 5, dur: HELD, kind: 'star', shape: { ring: INN_R - 2 }, hJ: [0, 30], up: [8, 20], radial: [-8, -3], size: [3.4, 0.8], life: [0.8, 1.4], ramp: 'magic', glow: 1.8 },
+];
+/** The great dome let down at dawn: hoops and skin close to nothing and glints drift off. */
+const innDomeFall = (worn: 0 | 1 | 2): Emitter[] => [
+  { at: 'hit', n: 1, kind: 'dome', ground: true, r: [INN_R, INN_R * 0.3], stretch: INN_TALL, life: [0.9, 0.9], ramp: 'magic', rampFrom: 1, rampTo: 3, a: 0.2 - worn * 0.045, glow: 1.4, fade: 'out' },
+  { at: 'hit', n: 1, kind: 'ring', ground: true, r: [INN_R, INN_R + 26], thick: [4, 0.6], life: [0.8, 0.8], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.4 },
+  { at: 'hit', n: 60, kind: 'star', shape: { ring: [INN_R * 0.5, INN_R] }, hJ: [4, 100], up: [14, 34], size: [3.6, 0.8], life: [0.8, 1.5], ramp: 'magic', glow: 1.8 },
+];
+
 const BURST_ROWS = {
+  /** The shield over the inn: opening at dusk, a blow landing on it, broken through, and let down by how worn it was. */
+  'inn-dome-rise': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [10, INN_R + 40], thick: [10, 1], life: [0.9, 0.9], ramp: 'magic', rampFrom: 0, rampTo: 2, glow: 1.8 },
+    { at: 'hit', n: 1, kind: 'dome', ground: true, r: [20, INN_R], stretch: INN_TALL, life: [0.7, 0.7], ramp: 'magic', rampFrom: 0, rampTo: 2, a: 0.3, glow: 1.8, fade: 'out' },
+    { at: 'hit', n: 26, kind: 'rune', shape: { ring: INN_R - 3 }, hJ: [2, 10], up: [50, 110], drag: 1.2, size: [11, 4], sj: 0, life: [0.9, 1.5], ramp: 'magic', rampFrom: 0, rampTo: 2, glow: 1.9, fade: 'inout' },
+    { at: 'hit', n: 60, kind: 'star', shape: { ring: INN_R - 3 }, up: [50, 150], drag: 1.2, size: [4, 1], life: [0.7, 1.3], ramp: 'magic', glow: 2 },
+  ],
+  'inn-dome-hit': [
+    { at: 'hit', n: 1, kind: 'ring', off: [0, 0, 14], r: [3, 30], thick: [4, 0.6], life: [0.4, 0.4], ramp: 'magic', rampFrom: 0, rampTo: 2, glow: 1.9 },
+    { at: 'hit', n: 3, kind: 'rune', shape: { disc: 12 }, hJ: [10, 30], up: [14, 26], size: [8, 3], sj: 0, life: [0.4, 0.7], ramp: 'magic', rampFrom: 0, rampTo: 2, glow: 1.9, fade: 'out' },
+    { at: 'hit', n: 8, kind: 'star', shape: { disc: 6 }, off: [0, 0, 14], spread: 60, up: [10, 40], drag: 2, size: [3.4, 0.8], life: [0.3, 0.55], ramp: 'magic', glow: 2 },
+  ],
+  'inn-dome-break': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [INN_R, INN_R + 70], thick: [8, 0.6], life: [0.6, 0.6], ramp: 'magic', rampFrom: 0, rampTo: 3, glow: 1.8 },
+    { at: 'hit', n: 1, kind: 'dome', ground: true, r: [INN_R, INN_R + 24], stretch: INN_TALL, life: [0.35, 0.35], ramp: 'magic', rampFrom: 0, rampTo: 2, a: 0.35, glow: 1.9, fade: 'out' },
+    { at: 'hit', n: 90, kind: 'spark', shape: { ring: [INN_R * 0.55, INN_R] }, hJ: [10, 120], radial: [30, 90], up: [10, 70], grav: 220, size: [6, 2], life: [0.8, 1.5], ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.6, spin: [6, 12], floor: 'die' },
+    { at: 'hit', n: 22, kind: 'rune', shape: { ring: INN_R - 10 }, hJ: [4, 90], radial: [20, 50], up: [10, 30], size: [11, 3], sj: 0, life: [0.7, 1.2], ramp: 'magic', rampFrom: 0, rampTo: 3, glow: 1.6, fade: 'out' },
+  ],
+  'inn-dome-fall-0': innDomeFall(0), 'inn-dome-fall-1': innDomeFall(1), 'inn-dome-fall-2': innDomeFall(2),
   /** A barrier's dome going out, by how worn it was (`domeWallFall`). */
   'dome-wall-fall-0': domeWallFall(0), 'dome-wall-fall-1': domeWallFall(1), 'dome-wall-fall-2': domeWallFall(2),
   /** A grey puff at the staff when a cast fizzles. */
@@ -333,6 +373,8 @@ const STEADY_ROWS = {
   ...FEATURE_STEADY, // the features' own: the last mage's old spells, the growing town's buildings awake
   /** A raised barrier's dome, by how worn it is (`domeWall`), and one asleep in the ground. */
   'dome-wall-0': domeWall(0), 'dome-wall-1': domeWall(1), 'dome-wall-2': domeWall(2), 'dome-asleep': domeAsleep,
+  /** The shield over the inn, by how worn it is (`innDome`). */
+  'inn-dome-0': innDome(0), 'inn-dome-1': innDome(1), 'inn-dome-2': innDome(2),
   /** The fire in the tower room's fireplace. */
   'hearth-fire': fire(1.2),
   /** Maren's hearth in town, lit. */

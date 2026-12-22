@@ -1,5 +1,5 @@
 // The defense night: the three defenses and placing them, the evening the villagers shelter, the night's waves and
-// the way monsters walk to the inn (round a barrier, or through it), and how the night is won and lost.
+// the way monsters walk to the inn (round a barrier, or through it), the shield over the inn, and how the night is won and lost.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { alive, type Actor } from '../src/game/actors';
@@ -12,7 +12,7 @@ import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { bossOf, castOf, FIRST_RAID, GATES, raidOf, RAIDS, ROUND_BOSS_HP, waveCount, wavesOf, type WaveRow } from '../src/game/data/waves';
 import { bossActor, clockHeld, crosses, DEFENSE, MOAT, mudOf, muddies, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, marchOn, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
-import { MONSTER_FEET } from '../src/game/defense/state';
+import { feetDist, innShield, isBarrier, MONSTER_FEET, shieldHealth } from '../src/game/defense/state';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { isDown } from '../src/game/hitFeel';
 import { IDLE } from '../src/game/intent';
@@ -471,6 +471,43 @@ for (const row of MONSTERS) {
   const events = play(w, 'hold staff; face east; rune 1; cast; wait 90');
   assert.deepEqual(eventsOf(events, 'actor-hurt').filter(e => e.source === w.mage.id).map(e => e.actor), [shade.id], 'the shot went over the wall to the shade');
   assert.equal(wall.hp, hp, 'and the wall took nothing');
+}
+
+// ---- the shield over the inn, as strong as the stones that were charged: the monsters strike it before the door, it stings
+// them back, and once it breaks the night goes on as it would have
+{
+  const w = fresh('calm off; light 4; day 6; area town; tp 4 26; clock 20:59; wait 70');
+  const shield = must(innShield(w), 'the shield');
+  assert.equal(shield.hp, 4 * DEFENSE.shieldPerStone);
+  assert.ok(!isBarrier(shield) && shield.feet.round === true);
+  assert.ok(feetDist(INN_DOOR, shield) === 0 && feetDist({ x: shield.x + DEFENSE.shieldRadius + 10, y: shield.y }, shield) === 10);
+  assert.ok(crosses({ x: 0, y: shield.y }, DOORS.inn, shield) && !crosses({ x: 0, y: 0 }, { x: 0, y: 900 }, shield));
+  // the town's side walks through it, a monster does not
+  const road = town, at = { x: shield.x, y: shield.y + DEFENSE.shieldRadius };
+  assert.ok(canStand(road, at.x, at.y, w.mage.feet, [shield], w.mage));
+  const events: GameEvent[] = [];
+  let inside = 0;
+  for (let i = 0; i < 16000 && innShield(w); i++) {
+    events.push(...steps(w, 1));
+    if (innShield(w)) inside += stateIn(w, 'town').actors.filter(a => a.kind === 'monster' && alive(a) && Math.hypot(a.x - shield.x, a.y - shield.y) < DEFENSE.shieldRadius - 8).length;
+  }
+  events.push(...steps(w, 1));
+  assert.equal(inside, 0, 'nothing gets in while it stands');
+  assert.equal(eventsOf(events, 'shield-broken').length, 1, 'with nobody fighting it breaks');
+  assert.equal(must(innHealth(w), 'the inn').hp, DEFENSE.innHp, 'and until then the door is not touched');
+  assert.deepEqual(shieldHealth(w), { hp: 0, max: 4 * DEFENSE.shieldPerStone });
+  const blows = eventsOf(events, 'actor-hurt');
+  assert.ok(blows.some(e => e.source === shield.id && e.actor.startsWith('night:')), 'it stings back');
+  for (const b of blows.filter(e => e.actor === shield.id)) assert.ok(Math.abs(Math.hypot(b.x - shield.x, b.y - shield.y) - DEFENSE.shieldRadius) < 12, 'a blow shows on its skin');
+  assert.ok(eventsOf(steps(w, 3000), 'actor-hurt').some(e => e.actor === INN_DOOR.id), 'then they go for the door');
+  // a save in the middle of it plays on the same
+  const again = must(loadSave(saveText(w)), 'the save');
+  assert.deepEqual(steps(again, 300), steps(w, 300));
+}
+{
+  // nothing charged, nothing raised
+  const w = fresh('calm off; light 0; day 3; area town; tp 4 26; clock 20:59; wait 70');
+  assert.deepEqual([innShield(w), shieldHealth(w)], [null, null]);
 }
 
 // ---- knocked out on the night: the night is lost, as if the door had fallen, and he wakes the morning after

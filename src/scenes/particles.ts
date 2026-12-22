@@ -53,7 +53,8 @@ const RGB: Record<RampName, Rgb[]> = {
  * out from the middle, `up`; or circling it with `swirl`, winding up a `coil`, or a `helix` along their way; then
  * `grav`, `drag`, and what the `floor` does to them), how long they live, and how they look (`size` from birth to
  * death, a colour `ramp`, `glow`, alpha `a`, how they `fade`, `spin`, `stretch` along their way, a `trail`). Rings,
- * light pools, puddles and domes grow from radius `r[0]` to `r[1]` (over `grow` seconds, else their life).
+ * light pools, puddles and domes grow from radius `r[0]` to `r[1]` (over `grow` seconds, else their life); a dome's `stretch` makes it that share
+ * taller than half a ball.
  */
 export interface Emitter {
   at: At; t?: number; n?: number; rate?: number; dur?: number | 'charge';

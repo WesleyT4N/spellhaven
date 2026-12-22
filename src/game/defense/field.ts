@@ -7,7 +7,7 @@ import { DOORS } from '../areas/town';
 import type { MonsterRow } from '../data/monsters';
 import { sightShare } from '../sky';
 import type { World } from '../world';
-import { DEFENSE, feetDist, INN_DOOR, isDefenseActor, MONSTER_FEET, town, townActors } from './state';
+import { DEFENSE, feetDist, INN_DOOR, innShield, isBarrier, MONSTER_FEET, town, townActors } from './state';
 import { must } from '../../must';
 
 /** The field's cells are half-tiles. */
@@ -30,7 +30,7 @@ let towns = 0;
  * town (the design's "walls block marching paths"). A monster goes round them if that is short, or breaks through.
  */
 export const raisedBarriers = (world: World): Actor[] =>
-  townActors(world).filter(a => alive(a) && a.id !== INN_DOOR.id && (isDefenseActor(a) || (isPillar(a) && a.team === 'town')));
+  townActors(world).filter(a => alive(a) && (isBarrier(a) || (isPillar(a) && a.team === 'town')));
 
 /** `over`: the field for a flier, which takes the road as if no barrier stood on it. */
 function fieldFor(world: World, over = false): Field {
@@ -183,6 +183,11 @@ function cellNear(f: Field, x: number, y: number): number {
 
 /** Whether the straight line between two points runs through a barrier's ground. */
 export function crosses(from: { x: number; y: number }, to: { x: number; y: number }, wall: Actor): boolean {
+  if (wall.feet.round) {
+    // the line's nearest point to the middle of the circle
+    const dx = to.x - from.x, dy = to.y - from.y, l = dx * dx + dy * dy, k = l ? Math.max(0, Math.min(1, ((wall.x - from.x) * dx + (wall.y - from.y) * dy) / l)) : 0;
+    return Math.hypot(from.x + dx * k - wall.x, from.y + dy * k - wall.y) < wall.feet.halfW;
+  }
   // the part of the line inside the wall's box on each axis (0 at `from`, 1 at `to`); the line crosses if the two parts overlap
   let t0 = 0, t1 = 1;
   for (const [p, d, half] of [[from.x - wall.x, to.x - from.x, wall.feet.halfW], [from.y - wall.y, to.y - from.y, wall.feet.halfD]] as const) {
@@ -200,13 +205,14 @@ const siegeReach = (row: MonsterRow): number => row.behavior === 'chaser' ? 52 :
 /**
  * What a monster of the night does when it has nobody to fight: who to go for (and from how far it can start its
  * attack), or the next spot to walk to. Somebody close by comes first, then the inn's door once it is in reach,
- * then the way there, and a barrier standing on that way gets broken. monsters.ts calls this for a Brain with `march`.
+ * then the way there, and a barrier standing on that way gets broken. While the shield stands over the inn, it is
+ * what gets struck in place of the door, and whoever is under it or behind it is left alone. monsters.ts calls this for a Brain with `march`.
  * `over`: it is flying (the Dusk Moth, dry), so barriers are neither in its way nor between it and anybody.
  */
 export function marchOn(world: World, a: Actor, row: MonsterRow, blind: boolean, over = false): { foe: Actor; reach?: number } | { to: { x: number; y: number } } | null {
-  const others = [world.mage, ...townActors(world)];
+  const others = [world.mage, ...townActors(world)], shield = innShield(world);
   if (!blind) {
-    const walls = over ? [] : raisedBarriers(world);
+    const walls = [...(over ? [] : raisedBarriers(world)), ...(shield ? [shield] : [])];
     let best: Actor | null = null, bestD = row.notice * DEFENSE.notice * sightShare(world);
     for (const o of others) {
       const d = Math.hypot(o.x - a.x, o.y - a.y);
@@ -215,7 +221,7 @@ export function marchOn(world: World, a: Actor, row: MonsterRow, blind: boolean,
     }
     if (best) return { foe: best };
   }
-  const door = others.find(o => o.id === INN_DOOR.id && alive(o));
+  const door = shield ?? others.find(o => o.id === INN_DOOR.id && alive(o));
   if (door && feetDist(a, door) <= siegeReach(row)) return { foe: door, reach: siegeReach(row) };
   const next = wayToInn(world, a.x, a.y, over);
   if (!next) return null;

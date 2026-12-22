@@ -87,6 +87,8 @@ jobs:
             build: build
           - test: labBrowser
             build: build
+          - test: hudBrowser
+            build: build
           - test: editorBrowser
             build: build:editor
     steps:

@@ -29,7 +29,11 @@ export function vecOf(dir: Dir): { x: number; y: number } {
 }
 
 /** Half the width and depth of the ground an actor stands on, centred on its (x, y). */
-export interface Feet { halfW: number; halfD: number }
+export interface Feet {
+  halfW: number; halfD: number;
+  /** A circle of `halfW` across the ground and not a box: only the shield over the inn (defense/state.ts). */
+  round?: true;
+}
 export const WALKER_FEET: Feet = { halfW: 7, halfD: 4 };
 
 /** An obstacle is a thing a request puts on the map (a fallen tree): it never acts, but spells hurt and shove it like any actor. */
