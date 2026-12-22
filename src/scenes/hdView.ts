@@ -133,12 +133,12 @@ export class HdView {
 
   private get stage(): Diorama { return must(hd.stage, 'the HD stage'); }
 
-  /** Start a frame. `cam` is the camera's top-left corner on the map; with `zoom` the stage shows 1/zoom of the screen's view from there, drawn that much bigger; `ground` is the picture of the area's whole ground. */
-  begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }, indoors = false, zoom = 1): void {
+  /** Start a frame. `cam` is the camera's top-left corner on the map; with `zoom` the stage shows 1/zoom of the screen's view from there, drawn that much bigger; `ground` is the picture of the area's whole ground. A cutscene's shot has a `lens`: how it looks at the stage, and the zoom it set out from (`rest`). */
+  begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }, indoors = false, zoom = 1, lens?: { pitch: number; turn: number; rest: number }): void {
     const st = this.stage;
     const vw = view.w / zoom, vh = H / zoom;
     this.zoom = zoom;
-    st.begin({ x: cam.x, y: cam.y, viewW: vw, viewH: vh });
+    st.begin({ x: cam.x, y: cam.y, viewW: vw, viewH: vh, ...(lens ? { lens: { pitch: lens.pitch, turn: lens.turn, gridW: view.w / lens.rest, gridH: H / lens.rest } } : {}) });
     this.time = step / 60; this.focus = focus;
     if (area !== this.area || ground !== this.groundPic) {
       // the tide draws the beach's ground again as it comes and goes, but only over sand: the grass stays as it is
@@ -152,15 +152,21 @@ export class HdView {
       const well = area.props.find(p => p.opening), open = well?.opening;
       st.hole = well && open ? { x0: well.x - open.halfW, y0: well.y - open.up, x1: well.x + open.halfW, y1: well.y } : null;
     }
-    // the part of the map the screen can see: worked out once for each shape of screen, then it moves with the camera
-    const key = `${view.w} ${zoom}`;
-    if (key !== this.rectFor) {
+    // the part of the map the screen can see: worked out once for each shape of screen, then it moves with the camera.
+    // A shot sees another part every frame, so it is worked out every frame, on sheets that only grow while the shot lasts
+    const key = lens ? `${view.w} shot` : `${view.w} ${zoom}`;
+    if (key !== this.rectFor || lens) {
       const pts = ([[0, 0], [vw, 0], [0, vh], [vw, vh]] as const).map(([x, y]) => st.ground(x, y) ?? { x: cam.x, y: cam.y });
       const x0 = Math.floor(Math.min(...pts.map(p => p.x))) - 24, x1 = Math.ceil(Math.max(...pts.map(p => p.x))) + 24;
       const y0 = Math.floor(Math.min(...pts.map(p => p.y))) - 40, y1 = Math.ceil(Math.max(...pts.map(p => p.y))) + 24;
       this.rectOff = { x: x0 - cam.x, y: y0 - cam.y };
-      this.rect.w = Math.min(2048, x1 - x0); this.rect.h = Math.min(1300, y1 - y0);
-      this.over = sheet(this.rect.w, this.rect.h * 3);
+      let w = Math.min(2048, x1 - x0), h = Math.min(1300, y1 - y0);
+      if (lens) {
+        w = Math.max(this.rect.w, Math.min(2048, Math.ceil(w / 128) * 128)); h = Math.max(this.rect.h, Math.min(1300, Math.ceil(h / 128) * 128));
+        // what it sees sits at the near side of a sheet that is bigger, or has room for no more: the far ground is lost in haze
+        this.rectOff.x = Math.round((x0 + x1 - w) / 2) - cam.x; this.rectOff.y = y1 - h - cam.y;
+      }
+      if (key !== this.rectFor || w !== this.rect.w || h !== this.rect.h) { this.rect.w = w; this.rect.h = h; this.over = sheet(w, h * 3); }
       this.rectFor = key;
     }
     this.rect.x = Math.round(cam.x + this.rectOff.x); this.rect.y = Math.round(cam.y + this.rectOff.y);

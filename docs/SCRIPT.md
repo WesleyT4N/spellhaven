@@ -38,9 +38,9 @@ What each kind of entry shows:
 
 | Entry | The picture |
 | --- | --- |
-| `card.*` | The story card: over black for the opening, over the tower room for the rest. The scout and dusk cards are shown this way too, as a stand-in: in the game their lines show one at a time under a look at the east gate, between black bars |
+| `card.*` | The line in the cutscenes' frame, over the town for the opening and the looks at the east gate and over the tower room for the rest. The picture behind stands still, as a stand-in: in the game the camera has a shot of its own for each line |
 | `story.*` | The talk box alone, with the villager who says the speech, starting on the page you are on |
-| `memory.*` | Her line between the black bars, over the tower room, as it types out. She is not in the picture |
+| `memory.*` | Her line in the talk box's frame with her portrait, over the tower room, as it types out. She is not in the picture |
 | `growth.*` | A line for the top of the screen is shown there, over the town; the words of the two menus on the menu itself, with the home or traveller they are about picked; what a traveller says as a line at the top, a stand-in for the box over their head |
 | `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn. A `wet`, `muddy`, `saw` or `takes` line is said in the game over their head instead, on a small paper box |
 | `news.*`, `gossip.*` | The talk box alone, with the villager who says it. A `gossip` line is said in the game over their head instead |
@@ -106,11 +106,11 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 
 | Entry | Where it shows | Lines | Characters a line | Fill-in words |
 | --- | --- | --- | --- | --- |
-| `card.opening`, `card.home` | A page over a dark screen: as a new game starts, and the first time the mage steps into the tower | 1 to 4 | 110 | none |
+| `card.opening`, `card.home` | The lines of a cutscene: as a new game starts (the mage on the road, the road ahead, the town from above), and the first time he steps into the tower (the room, then the bench, then the bed). The camera has a shot for each line, so keep them in that order | 1 to 4 | 110 | none |
 | `card.omen-first`, `card.omen` | A page over the darkened tower room as the mage wakes on the day of a defense night, read after the day's summary: the first night (day 4), and every later one (day 7, 10 and so on) | 1 to 4 | 110 | none |
 | `card.scout-<raid>`, `card.dusk-<raid>` | The lines under a short cutscene at the east gate on the day of a defense night, one at a time: the scouts, the first time the mage walks into town that day; dusk, as the inn's bell rings at 6 PM, with the night's monsters waiting and its boss behind them. One of each per raid in `src/game/data/waves.ts`: `first` (day 4), `deep`, `briar` and `dusk` (days 7, 10 and 13, then round again). `omenCard` in `src/game/data/story.ts` picks the one for that day's raid (`raidOf(day).id`). Each dusk card says, in the story's words, what leads the raid and what hurts it. A new raid needs both | 1 to 4 | 110 | none |
 | `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenWarning`, `.ringLesson` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}` |
-| `memory.<old spell>` | What the last mage says at one of her old spells, once the mage has cast the same spell back at it: she stands there, pale and see-through, and the lines type out one at a time between black bars. `old-fire` (by the tower), `old-wind` (the forest), `old-wall` (the beach) and `old-seal` (the mine's fifth floor) | 1 to 5 | 130 | none |
+| `memory.<old spell>` | What the last mage says at one of her old spells, once the mage has cast the same spell back at it: she stands there, pale and see-through, and the lines type out one at a time in the talk box's frame, beside her portrait. `old-fire` (by the tower), `old-wind` (the forest), `old-wall` (the beach) and `old-seal` (the mine's fifth floor) | 1 to 5 | 130 | none |
 | `growth.stones`, `.laid.<building>`, `.travellers`, `.woke.<what>`, `.way.<element>`, `.bathed`, `.hill` | The growing town, a line at the top of the screen: a load of stone has come, stones are laid for a building, the travellers arrive, a building wakes, where the way gate leads, out of the bath, the hill is clear | 1 | 60 | none |
 | `growth.lay.title`, `.lay.button`, `growth.choose.title`, `.choose.stay` | The heading and the button of the list of homes and of the choice between the travellers | 1 | 24 a heading, 16 and 14 a button | none |
 | `growth.<home>.offer`, `growth.lay.cat` | In the list of homes, its owner on what the stone house will do; Maren in its place while Wick's cat is stuck on her roof | 1 | 76, 64 | none |

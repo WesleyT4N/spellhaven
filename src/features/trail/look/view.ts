@@ -24,7 +24,7 @@ import { iconCentred, kitColor } from '../../../scenes/ui';
 import type { FeatureView } from '../../kinds';
 
 /** Her folder under assets/characters/, and her row of assets/audio/voices.json. */
-const LAST_MAGE = 'last-mage';
+export const LAST_MAGE = 'last-mage';
 /** What she says at each old spell, by its id: an entry of the script each. */
 const MEMORIES: Record<string, string[]> = Object.fromEntries(ECHOES.map(e => [e.id, lines(`memory.${e.id}`)]));
 
@@ -79,7 +79,7 @@ export class TrailView implements FeatureView {
     const m = this.memory;
     if (!m || m.t < WAIT) return null;
     this.memory = null;
-    return { x: m.x, y: m.y, lines: [...(MEMORIES[m.echo] ?? [])], speaker: LAST_MAGE, draw: drawLastMage };
+    return { x: m.x, y: m.y, lines: [...(MEMORIES[m.echo] ?? [])], speaker: LAST_MAGE, draw: drawLastMage, face: lastMageFace };
   }
 
   /** The answer to a wrong spell, over the head of the mage who cast it. */
@@ -110,6 +110,12 @@ function drawLastMage(c: Ctx, g: Ghost): void {
   c.globalAlpha = 0.82 * g.shown;
   cell(c, clip.sheet, frame * s.cell, 0, s.cell, s.cell, Math.round(g.x) - s.foot.x, Math.round(g.y) - s.foot.y - 3 + Math.round(Math.sin(g.t / 26) * 1.4));
   c.globalAlpha = 1;
+}
+
+/** Her face for the talk box, as solid as anyone's: the top of her standing picture. */
+export function lastMageFace(c: Ctx, x: number, y: number): void {
+  const s = assetData<LastMageSheet>('characters/last-mage/last-mage.json');
+  if (s) cell(c, s.wait.sheet, s.foot.x - 24, s.foot.y - 47, 48, 48, x, y);
 }
 
 /** The pillar an old spell's element makes, whatever shape she cast it in: the greater one, bigger than the mage's own. */

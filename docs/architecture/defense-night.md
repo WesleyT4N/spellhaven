@@ -103,7 +103,7 @@ A defense day shows three signs of its night, each once. The rules only say when
 
 ```mermaid
 flowchart TD
-  wake["Morning, first step: night-omen morning<br/>a page of lines over the darkened room (StoryCardOverlay),<br/>read after the day's summary"] --> town["The first time he stands in the town before 6 PM:<br/>night-omen scout<br/>a cutscene: the view slides to the east gate,<br/>scouts of the raid watch, then run off"]
+  wake["Morning, first step: night-omen morning<br/>a cutscene in the room he wakes in,<br/>read after the day's summary"] --> town["The first time he stands in the town before 6 PM:<br/>night-omen scout<br/>a cutscene: the camera goes to the east gate,<br/>scouts of the raid watch, then run off"]
   town --> rest["Optional: lie down at the bed,<br/>the clock jumps to 6 PM (rested)"]
   town --> bell["6 PM: bell-rang, the villagers go to the inn"]
   rest --> bell
@@ -111,8 +111,8 @@ flowchart TD
   dusk --> night["9 PM: night-started"]
 ```
 
-- **Morning.** Reported on the day's first step. The play scene puts a `StoryCardOverlay` with its lines under the day summary (`OverlayStack.pushUnder`), so it is read after the summary closes.
+- **Morning.** Reported on the day's first step. The play scene puts a cutscene with its lines under the day summary (`OverlayStack.pushUnder`), so it starts after the summary closes: the mage in his room, then the mat at the door, then him again.
 - **Scout.** Reported the first time the mage is in the town and on his feet before 6 PM.
 - **Dusk.** Reported once the bell has rung and the mage is in the town (he is brought there at 9 PM if he is elsewhere).
 
-The scout and dusk are shown with `overlays/cutscene.ts` (`CutsceneOverlay`). Black bars close in, the view slides from the mage to the east gate, the lines show under it one at a time (the interact key or a tap moves on, and each goes on by itself after a few seconds), any scouts run off east, and the view slides back. The cancel key cuts it short and slides back at once. Like any overlay it holds the World still meanwhile. While it runs `PlayScene.cut` takes over the camera and holds the monsters seen at the gate: stand-in actors made for the cutscene, drawn with the rest of the area and not in the World, gone when it closes. The HUD is hidden while a cutscene runs. Who stands at the gate comes from the day's raid (`castOf(day)` less its boss, `bossOf(day)`): on the first night one scout, the raid's first kind (a Bramble Imp), and three monsters at dusk; on later nights three scouts of the raid's first two kinds, and six at dusk, its kinds in turn. At dusk the boss stands behind them. Where they stand, the timings and the look of the bars are placeholders.
+All three are cutscenes (see [Cutscenes](scenes.md#cutscenes)). At the gate the camera has a shot for each line: the scouts close by and then from further back as they run off east; at dusk low along the line of monsters, then the boss, then the gate from high up. The monsters seen there are stand-in actors made for the cutscene, drawn with the rest of the area and not in the World, gone when it closes. Who stands at the gate comes from the day's raid (`castOf(day)` less its boss, `bossOf(day)`): on the first night one scout, the raid's first kind (a Bramble Imp), and three monsters at dusk; on later nights three scouts of the raid's first two kinds, and six at dusk, its kinds in turn. At dusk the boss stands behind them. Where they stand, the timings and the shots are Claude's picks.

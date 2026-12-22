@@ -62,7 +62,13 @@ export interface DioramaLook {
   void: boolean;
 }
 
-export interface Cam { x: number; y: number; viewW: number; viewH: number }
+/**
+ * How a shot of a cutscene looks at the stage, where it differs from play: how steeply it looks down and how far it has
+ * swung round the middle of the view (degrees; above 0 the camera stands to the east of it, looking west). gridW by gridH
+ * is the ink's pixel grid, which stays as it is while a shot closes in, so its picture is not made anew every frame.
+ */
+export interface Lens { pitch: number; turn: number; gridW: number; gridH: number }
+export interface Cam { x: number; y: number; viewW: number; viewH: number; lens?: Lens }
 
 /** From map pixels (x, y, h) to the scene's space: x stays, h goes up and y goes back, each stretched (see the top). */
 const STRETCH = new Matrix4().set(1, 0, 0, 0, 0, 0, 1 / COS, 0, 0, 1 / SIN, 0, 0, 0, 0, 0, 1);
@@ -503,9 +509,13 @@ export class Diorama {
     this.camD = D;
     c.near = D * 0.3; c.far = D * 4.5; c.aspect = cam.viewW / cam.viewH;
     c.updateProjectionMatrix();
-    // the camera stands D back from the middle of the view and looks down at it, PITCH degrees below level
-    const tx = cam.x + cam.viewW / 2, tz = (cam.y + cam.viewH / 2) / SIN;
-    c.position.set(tx, D * SIN, tz + D * COS);
+    // the camera stands D back from the middle of the view and looks down at it, PITCH degrees below level (or as a shot has it).
+    // The stretch stays PITCH's own, so a lower camera shows things a little taller and the ground flatter, as it should
+    const tx = cam.x + cam.viewW / 2, tz = (cam.y + cam.viewH / 2) / SIN, lens = cam.lens;
+    if (lens) {
+      const p = lens.pitch * Math.PI / 180, q = lens.turn * Math.PI / 180;
+      c.position.set(tx + D * Math.cos(p) * Math.sin(q), D * Math.sin(p), tz + D * Math.cos(p) * Math.cos(q));
+    } else c.position.set(tx, D * SIN, tz + D * COS);
     c.lookAt(tx, 0, tz);
     c.updateMatrixWorld();
   }
@@ -710,7 +720,9 @@ export class Diorama {
     // into it), the nearest winning when there are too many, and the nearest that may throw shadows does. Every pixel
     // works out every lamp that is lit, so one out of sight would cost as much as one in it
     const mx = cam.x + cam.viewW / 2, my = cam.y + cam.viewH / 2;
-    const x0 = cam.x - 24, x1 = cam.x + cam.viewW + 24, y0 = cam.y - 24, y1 = cam.y + cam.viewH + 160;
+    let x0 = cam.x - 24, x1 = cam.x + cam.viewW + 24, y0 = cam.y - 24, y1 = cam.y + cam.viewH + 160;
+    // a shot that looks from lower down or from the side sees other ground: all that the sheets cover
+    if (cam.lens) { x0 = Math.min(x0, overRect.x); x1 = Math.max(x1, overRect.x + overRect.w); y0 = Math.min(y0, overRect.y); y1 = Math.max(y1, overRect.y + overRect.h + 160); }
     const lights = this.lights.filter(l => Math.hypot(Math.max(0, x0 - l.x, l.x - x1), Math.max(0, y0 - l.y, l.y - y1)) < l.radius)
       .sort((p, q) => Math.hypot(p.x - mx, p.y - my) - p.radius - (Math.hypot(q.x - mx, q.y - my) - q.radius));
     const first = lights.findIndex(l => l.shadow !== undefined);
@@ -786,13 +798,13 @@ export class Diorama {
     this.draw(this.glows);
 
     // the picture the ink's lines go in
-    const li = this.mu.ink, lw = Math.ceil(cam.viewW), lh = Math.ceil(cam.viewH);
+    const li = this.mu.ink, gridW = cam.lens?.gridW ?? cam.viewW, gridH = cam.lens?.gridH ?? cam.viewH, lw = Math.ceil(gridW), lh = Math.ceil(gridH);
     if (this.lines?.width !== lw || this.lines.height !== lh) {
       this.lines?.dispose();
       this.lines = new WebGLRenderTarget(lw, lh, { type: this.hdr ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: NearestFilter, magFilter: NearestFilter });
     }
     li.uScene.value = T.scene.texture; li.uInkDepth.value = T.ink.depthTexture; li.uInkId.value = T.ink.texture;
-    li.uNearFar.value.set(this.camera.near, this.camera.far); li.uPx.value.set(1 / cam.viewW, 1 / cam.viewH);
+    li.uNearFar.value.set(this.camera.near, this.camera.far); li.uPx.value.set(1 / gridW, 1 / gridH);
 
     // 4. soft copies: one for what is out of focus, one of only the bright parts for the bloom
     const [h0, h1] = T.half, [q0, q1] = T.quarter;
@@ -812,7 +824,7 @@ export class Diorama {
     f.uScene.value = T.scene.texture; f.uBlur.value = h0.texture; f.uBloom.value = q0.texture;
     f.uDepth.value = T.scene.depthTexture; f.uInkDepth.value = T.ink.depthTexture; f.uInkId.value = T.ink.texture;
     f.uNearFar.value.set(this.camera.near, this.camera.far);
-    f.uPx.value.set(1 / cam.viewW, 1 / cam.viewH);
+    f.uPx.value.set(1 / gridW, 1 / gridH);
     // how far the focus is from the camera, along its view
     const depth = -this.v.set(focus.x, 0, focus.y / SIN).applyMatrix4(this.camera.matrixWorldInverse).z;
     f.uFocus.value.set(depth, look.dofRange, look.dofFall);

@@ -26,12 +26,12 @@ import type { GameEvent } from '../game/events';
 import { newsLine, type Happening } from '../game/memory';
 import { leaves } from '../game/requests';
 import { featurePreview } from '../features/tools';
+import { FEATURE_FACES } from '../features/views';
 import { withTown } from '../game/script';
 import { HEART_POINTS } from '../game/villagers';
 import { newGame, type World } from '../game/world';
 import { NO_UI, type UiInput } from '../scenes/controls';
-import { StoryCardOverlay } from '../scenes/overlays/card';
-import { MemoryOverlay } from '../scenes/overlays/cutscene';
+import { CutsceneOverlay, MemoryOverlay } from '../scenes/overlays/cutscene';
 import { DaySummaryOverlay } from '../scenes/overlays/daySummary';
 import { GrimoireOverlay } from '../scenes/overlays/grimoire';
 import { NameTownOverlay } from '../scenes/overlays/nameTown';
@@ -46,8 +46,8 @@ import { drawToasts } from '../scenes/toasts';
 import { storySpeaker } from './scriptCatalogue';
 import { must } from '../must';
 
-registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png', '../../assets/props/{sela,orrin,bathhouse,waygate,stone-inn,stone-smithy,stone-farmhouse,stone-cottage}.png'], { query: '?url', import: 'default', eager: true }));
-registerAssetData(import.meta.glob(['../../assets/ui/kit.json', '../../assets/ink.json'], { import: 'default', eager: true }));
+registerAssets(import.meta.glob<string>(['../../assets/ui/{kit,story}/*.png', '../../assets/ui/fonts/*.ttf', '../../assets/villagers/*/idle.png', '../../assets/characters/last-mage/wait.png', '../../assets/props/{sela,orrin,bathhouse,waygate,stone-inn,stone-smithy,stone-farmhouse,stone-cottage}.png'], { query: '?url', import: 'default', eager: true }));
+registerAssetData(import.meta.glob(['../../assets/ui/kit.json', '../../assets/characters/last-mage/last-mage.json', '../../assets/ink.json'], { import: 'default', eager: true }));
 
 /** The preview's copy of the script: the same object the game's `line()` reads, so writing here changes what the screens say. */
 const SCRIPT: Record<string, string[]> = raw;
@@ -143,13 +143,13 @@ function talk(villager: string, pages: string[], tag: string | undefined, quick:
   return { overlay };
 }
 
-function card(lines: string[], dark: number, quick: boolean): Part {
-  const overlay = new StoryCardOverlay(lines, dark);
-  if (quick) {
-    // a press brings in each line after the first; then the fades are let run out
-    for (let i = 1; i < lines.length; i++) overlay.update(press());
-    for (let i = 0; i < 45; i++) overlay.update(NO_UI);
-  }
+/** A cutscene's shots mean nothing here, on a still picture. */
+const NOWHERE = [{ x: 0, y: 0, zoom: 1, pitch: 36, turn: 0 }];
+
+/** One line of a cutscene in its frame. `quick` lets it finish coming in. */
+function card(line: string, quick: boolean): Part {
+  const overlay = new CutsceneOverlay({ cut: null }, { lines: [line], shots: NOWHERE, opens: 'here' });
+  if (quick) for (let i = 0; i < 45; i++) overlay.update(NO_UI);
   return { overlay };
 }
 
@@ -188,13 +188,13 @@ const HEARD = { from: 'fen', hops: 1 };
 function sceneFor(id: string, o: ShowOptions): Scene | null {
   const lines = SCRIPT[id] ?? [], [family, key = '', part] = id.split('.'), at = Math.min(o.line ?? 0, Math.max(0, lines.length - 1));
 
-  if (family === 'card') return { backdrop: key === 'opening' ? 'black' : 'tower', parts: [quick => card(lines.filter(Boolean), key === 'opening' ? 1 : 0.72, quick)] };
+  if (family === 'card') return { backdrop: /^(opening|scout|dusk)/.test(key) ? 'town' : 'tower', parts: (lines.length ? lines : ['']).map(l => (quick: boolean) => card(l, quick)), start: at };
 
   if (family === 'memory') {
-    // her lines under the black bars, as they type out; she herself is the play scene's to draw
-    const middle = { x: 0, y: 0 }, line = lines[at] ?? '';
+    // her lines beside her face, as they type out; she herself is the play scene's to draw
+    const line = lines[at] ?? '';
     return { backdrop: 'tower', parts: [quick => {
-      const overlay = new MemoryOverlay({ cut: null }, middle, { ...middle, lines: [line], speaker: 'last-mage', draw: () => {} });
+      const overlay = new MemoryOverlay({ cut: null }, { x: 0, y: 0, lines: [line], speaker: 'last-mage', draw: () => {}, face: must(FEATURE_FACES['last-mage'], 'the last mage\'s portrait') }, NOWHERE);
       while (!overlay.saying) overlay.update(NO_UI);
       if (quick) { overlay.update(press()); for (let i = 0; i < 25; i++) overlay.update(NO_UI); }
       return { overlay };

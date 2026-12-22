@@ -80,6 +80,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/timberView.ts` | A tree being cut: its cut stills, its shake, its fall and its stump, and `pose`, the same for a tree's model on the HD stage |
 | `src/scenes/dropView.ts` | The pieces of a drop on the HD stage: each one its item's icon at twice its size as a small card, hovering while it rests |
 | `src/scenes/iris.ts` | The circle that closes on the mage as he walks out of an area and opens on him in the next: `irisRadius`, `irisFull`, `drawIris`, `IRIS_OPEN_STEPS` |
+| `src/scenes/shots.ts` | The cutscenes' camera: `Rig`, which eases it from one shot to the next, and the shots of each cutscene, line by line |
 | `src/scenes/hdView.ts` | `HdView`, the go-between that puts the world on the HD stage: the atlases, the three effect sheets, models, lights and the look for the hour; `hdFor`, `nightOf` |
 | `src/scenes/hdSheets.ts` | What keeps the effect sheets from being sent more than they must: `Patches`, the few rectangles of a sheet drawn on, and `Print`, a fingerprint of how it was drawn, which takes a kept canvas too if it says when it is painted on (`repainted`) |
 | `src/scenes/hdModels.ts` | The HD stage's models as the game reads them from their files: `modelFor`, which picks a prop's shape by its id, `modelOf` and `hingeOf` |
@@ -110,10 +111,9 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/overlays/daySummary.ts` | The page between two days |
 | `src/scenes/overlays/craft.ts` | The Craft tab of the bag screen |
 | `src/scenes/overlays/wrap.ts` | Word wrap for the menus |
-| `src/scenes/overlays/card.ts` | A page of story over black |
 | `src/scenes/overlays/nameTown.ts` | The naming screen |
 | `src/scenes/overlays/weekSummary.ts` | The page at the end of a week |
-| `src/scenes/overlays/cutscene.ts` | A look away from the mage at another spot of the area, with lines under it: the signs of a defense night. `MemoryOverlay` is the same with someone who is only a memory, whose lines type out in their own voice |
+| `src/scenes/overlays/cutscene.ts` | The cutscenes: a shot of the camera for each line, the line in the talk box's frame, and who is seen there. The story's pages and the signs of a defense night. `MemoryOverlay` is the same with someone who is only a memory, whose lines type out in their own voice |
 | `src/engine/assets.ts` | The registry, the inked copies of sprites, the model files, read at boot: `loadModels`, `assetModel`, and `assetBytes`, a file's bytes, out of its pack or a data URL decoded without a fetch |
 | `src/engine/heldDraw.ts` | `HeldCanvas`, a canvas painted only when its picture changes, see [Loop and screen](loop.md) |
 | `src/engine/modelFile.ts` | The layout of a model file, a glTF binary: `writeModel` and `readModel`, pure |
