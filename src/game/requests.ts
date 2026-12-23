@@ -303,7 +303,7 @@ function newDay(world: World, events: GameEvent[]): void {
       else fail(world, events, row, st, 'expired');
     }
     // a request whose days have all gone by before it was ever seen (the calendar jumped) never opens
-    if (!row.daily && !row.because && !st && row.day <= today && today < row.day + row.openDays && villagerAlive(world, row.from)) open(world, events, row);
+    if (!row.daily && !row.because && !st && row.day <= today && today < row.day + row.openDays && villagerAlive(world, row.from) && !(row.raids && world.defense.over)) open(world, events, row);
   }
   if (rs.dailyJobs && today >= DAILY.from) openDailies(world, events);
 }

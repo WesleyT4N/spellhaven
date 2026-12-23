@@ -52,7 +52,7 @@ export function drawBarFill(c: Ctx, fill: string, x: number, y: number, w: numbe
  */
 export function drawCharge(c: Ctx, world: World, place: (w: number) => { x: number; y: number }): void {
   const f = world.floors;
-  if (!f.light || nightOn(world) || !(nightAhead(world) || world.mage.area === 'hill')) return;
+  if (!f.light || world.defense.over || nightOn(world) || !(nightAhead(world) || world.mage.area === 'hill')) return;
   const w = 26 + f.charge.length * 9, { x, y } = place(w);
   hudPart('shield charge');
   panel(c, 'panel_parchment_flat', { x, y, w, h: 22 });

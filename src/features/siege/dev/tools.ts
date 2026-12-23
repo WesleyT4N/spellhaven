@@ -20,6 +20,7 @@ export const siegeTools: FeatureTools = {
       if (!phase) throw new Error(`"${line}": siege is one of ${PHASES.join(', ')}`);
       out.edit(w => {
         const won = phase !== 'before' && phase !== 'on';
+        w.defense.over = phase === 'dawn' || phase === 'over';
         w.siege = { phase: phase === 'won' ? 'on' : phase, shown: phase !== 'before', wait: 0 };
         w.duel.phase = won ? 'over' : 'waits';
         if (won) { const hall = stateIn(w, HALL); hall.actors = hall.actors.filter(x => x.kind !== 'monster'); }

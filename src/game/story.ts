@@ -144,6 +144,7 @@ function moot(world: World, beat: string): boolean {
   if (beat === 'fen-warning') return !villagerAlive(world, 'fen');
   if (beat === 'bench') return unlocked(world, 'brewing');
   if (beat === 'brew') return world.tower.brew !== null;
+  if (beat === 'place' || beat === 'ready') return world.defense.over;
   return false;
 }
 

@@ -24,7 +24,7 @@ import { closesWeek, weekOf } from '../game/calendar';
 import { BED_USE, canRest } from '../game/time';
 import { bossOf, castOf, GATES } from '../game/data/waves';
 import { nightNumber } from '../game/calendar';
-import { CutsceneOverlay, MemoryOverlay, type Cut, type CutActor } from './overlays/cutscene';
+import { CutsceneOverlay, MemoryOverlay, SpokenOverlay, type Cut, type CutActor, type Film } from './overlays/cutscene';
 import { newGame, stepWorld, type World } from '../game/world';
 import { areaHere, stateHere } from '../game/here';
 import { touchActive } from '../engine/input';
@@ -314,6 +314,10 @@ export class PlayScene implements Scene {
       if (memory) this.overlays.push(new MemoryOverlay(this, memory, this.inside(memoryShots(memory.lines.length, memory, this.world.mage, memory.tall))));
     }
     for (const v of this.views) {
+      const film = this.overlays.open ? null : v.takeFilm?.();
+      if (film) this.film(film);
+    }
+    for (const v of this.views) {
       const vision = v.takeVision?.();
       if (vision) this.overlays.push(this.lookIn(vision));
     }
@@ -423,6 +427,13 @@ export class PlayScene implements Scene {
   private roomPage(lines: readonly string[], things: readonly string[]): CutsceneOverlay {
     const m = this.world.mage, props = areaHere(this.world).props;
     return new CutsceneOverlay(this, { lines, shots: this.inside(roomShots(lines.length, m, things.map(id => props.find(p => p.id === id) ?? m))), opens: 'here', waits: true });
+  }
+
+  /** A scene in which people talk (cutscene.ts), and the page after it. The World comes up out of the dark once all of it is over. */
+  private film(film: Film): void {
+    const over = (): void => { this.fade = FADE_STEPS; };
+    this.overlays.push(new SpokenOverlay(this, film.lines, { shots: this.inside(film.shots), opens: 'dark', darkens: true }, film.after ? undefined : over));
+    if (film.after) this.overlays.pushUnder(film.after(this, over));
   }
 
   /** A look in on a stand-in World, shown by a scene of its own (overlays/vision.ts). */
@@ -678,7 +689,11 @@ export class PlayScene implements Scene {
       else if (isDefenseActor(t)) this.barriers.draw(v, t, this.feel);
       else if (isPillar(t)) continue; // a wall spell's pillar is all toon particles (particleFx.ts, `pillars`)
       else if (t.kind === 'obstacle') v.drawn(box(t, 192), t.y, g => this.feel.actor(g, t, q => drawObstacle(q, t)), { shadow: g => drawObstacleBody(g, t) });
-      else v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, t)), { shadow: g => drawBody(g, t), blob: t.feet.halfW });
+      else {
+        // (nobody talks with their mouth full)
+        const who = cut?.speaking === t.id ? { ...t, state: 'idle' } : t, clock = this.cutSteps;
+        v.drawn(box(t), t.y, g => this.feel.actor(g, t, q => drawStandee(q, who, clock)), { shadow: g => drawBody(g, who, clock), blob: t.feet.halfW });
+      }
     }
     // someone who is only a memory, in a scene of their own (the last mage at one of her old spells): so she throws no shadow and lights the ground a little
     // (one who is really there is drawn as anybody is, only talking)

@@ -17,9 +17,11 @@ import { queenContent } from './queen/content';
 import { raisingContent } from './raising/content';
 import { RAISING_USES } from './raising/rules/tables';
 import { siegeContent } from './siege/content';
+import { supperContent } from './supper/content';
+import { SUPPER_USES } from './supper/rules/tables';
 import { trailContent } from './trail/content';
 
-const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent, queenContent, descentContent, siegeContent];
+const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent, queenContent, descentContent, siegeContent, supperContent];
 
 export const FEATURE_MONSTERS: readonly MonsterRow[] = CONTENT.flatMap(c => c.monsters ?? []);
 export const FEATURE_ITEMS: readonly ItemRow[] = CONTENT.flatMap(c => c.items ?? []);
@@ -37,7 +39,7 @@ const NAMES: Readonly<Record<string, string>> = Object.fromEntries(CONTENT.flatM
 export const featureName = (id: string): string | undefined => NAMES[id];
 
 /** What the interact key does at the features' props, by the prop's `use`: the word for it on the touch screen's button (useHint.ts, touch.ts). */
-export const FEATURE_USES = { ...GROWING_USES, ...RAISING_USES, ...DESCENT_USES } as const;
+export const FEATURE_USES = { ...GROWING_USES, ...RAISING_USES, ...DESCENT_USES, ...SUPPER_USES } as const;
 export type FeatureUse = keyof typeof FEATURE_USES;
 
 /** How many times its damage a spell of the mage's does, by its element (effects.ts). */
@@ -46,6 +48,8 @@ export const dealtTimes = (world: World, tag: Tag): number => CONTENT.reduce((n,
 export const takenShare = (world: World): number => CONTENT.reduce((n, c) => n * (c.taken?.(world) ?? 1), 1);
 /** The share of a hit an actor takes (effects.ts): under 1 it is shown as a resisted one. */
 export const hitShare = (world: World, a: Actor): number => CONTENT.reduce((n, c) => n * (c.takes?.(world, a) ?? 1), 1);
+/** Has a feature taken this villager over for now (villagers.ts, gossip.ts)? */
+export const takenUp = (world: World, villager: string): boolean => CONTENT.some(c => c.keeps?.(world, villager) ?? false);
 /** Does a feature hold the clock still now (time.ts)? */
 export const holdsClock = (world: World): boolean => CONTENT.some(c => c.holdsClock?.(world) ?? false);
 /** Steps between points of the mage's mana coming back, from what they were before the features (mage.ts). */

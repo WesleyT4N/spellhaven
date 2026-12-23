@@ -292,6 +292,10 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
   // a feature's own (src/features/): on a screen of its own, or a line on the picture
   const own = featurePreview(id);
   if (own === 'page') return { backdrop: 'town', parts: (lines.length ? lines : ['']).map(l => (quick: boolean) => card(l, quick)), start: at };
+  if (own !== null && typeof own === 'object') {
+    const box = lines.every((_, i) => own.by(i) !== null) ? TALK : { backdrop: 'town' as const };
+    return { ...box, parts: (lines.length ? lines : ['']).map((l, i) => (quick: boolean) => { const by = own.by(i); return by === null ? card(l, quick) : talk(by, [l], undefined, quick); }), start: at };
+  }
   if (own) return { backdrop: 'town', parts: [() => own === 'toast' ? toast(lines[0] ?? '') : { overlay: own() }] };
   if (id.startsWith('garden.')) return { backdrop: 'town', parts: [() => toast(lines[0] ?? '')] };
   if (id === 'toast.named') return { backdrop: 'town', parts: [() => toast(withTown(lines[0] ?? '', townNow()))] };

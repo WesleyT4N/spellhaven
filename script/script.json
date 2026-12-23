@@ -249,6 +249,11 @@
     "I saw your light up in the tower last night. Gave me quite a turn, after all these years.",
     "Wick's told everyone we've got a real mage now. Everyone. Twice. Don't let him follow you into the woods."
   ],
+  "villager.maren.peace": [
+    "I slept right through last night. Didn't get up to check the door even once.",
+    "I keep going to ring the bell of an evening. What for, I ask you? Supper, I suppose.",
+    "Three beds in the back room, and nobody hurt in any of them. That's down to you, love."
+  ],
   "villager.maren.evening": [
     "Supper's on, {name}. Eat something, then get yourself to bed. You look done in."
   ],
@@ -269,6 +274,11 @@
     "Woods are quiet in the day. It's the nights you want to watch.",
     "Put two runes together sometime. See what comes of it. The last one tried every pair she could think of."
   ],
+  "villager.fen.peace": [
+    "Walked the wood after dark. Heard an owl. Just an owl.",
+    "Years I've watched that tree line. Don't know where to look now.",
+    "She'd have liked you, the last one. She'd have said so, too. Loudly."
+  ],
   "villager.fen.evening": [
     "Getting dark. Sleep while it's quiet."
   ],
@@ -288,6 +298,11 @@
     "Gate hinges are next. They're older than me, and they sound it.",
     "Forge won't get as hot as I want. 'A fire wants air,' my mother used to say. Never said where to get it.",
     "Took me ten years to make a nail I wasn't ashamed of. How long did magic take you?"
+  ],
+  "villager.isolde.peace": [
+    "Nobody's asked me for a gate hinge in days. I might make something pretty for once.",
+    "I hung my shield over the forge. It holds the kettle now.",
+    "Quiet nights are bad for trade, {name}. I've never been so glad to be out of work."
   ],
   "villager.isolde.evening": [
     "Forge is banked for the night. Come back tomorrow."
@@ -310,6 +325,11 @@
     "When I'm big I'm going to live in a tower too. A bigger one. No offence.",
     "Is {name} your real name or your magic name? If I had a magic name it'd have lightning in it."
   ],
+  "villager.wick.peace": [
+    "Gran lets me stay out till it's PROPER dark now!",
+    "Did the queen have a crown? Was it pointy? Did you keep it?",
+    "I'm not scared of the dark any more. I wasn't before. But now I'm REALLY not."
+  ],
   "villager.wick.evening": [
     "Gran says it's bedtime. It's not even properly dark!"
   ],
@@ -329,6 +349,11 @@
     "Soil's good here, long as it gets its water. Which it mostly hasn't.",
     "Turnips and cabbages, mostly. Tried carrots one year. Don't ask about the carrots.",
     "Rain when I want it and none when I don't. You couldn't manage that, could you? No. Didn't think so."
+  ],
+  "villager.tobin.peace": [
+    "Cabbages all still there this morning. Every one. I counted twice.",
+    "I left the gate open last night. By mistake. Nothing came. Not even a rabbit.",
+    "No thorns in my rows, no holes in my fence. I hardly know what to grumble about."
   ],
   "villager.tobin.evening": [
     "Up with the sun tomorrow. Night, {name}."
@@ -976,6 +1001,131 @@
   ],
   "siege.over": [
     "The shield has done its work. Everyone is safe."
+  ],
+  "supper.asks": [
+    "{name}! There you are. We've been talking, all of us, and it's settled.",
+    "We're having supper out on the square tonight. Tables, candles, the lot.",
+    "Come when the bell rings. Only for supper, this time. We won't start without you."
+  ],
+  "supper.laid": [
+    "They are carrying the tables out to the square."
+  ],
+  "supper.ready": [
+    "Supper is ready in the square."
+  ],
+  "supper.first.opens": [
+    "Nobody can remember the last time all of {town} sat down together after dark."
+  ],
+  "supper.first.sit": [
+    "There. Sit, love. Everybody's here, and nobody's listening for a bell."
+  ],
+  "supper.first.wick": [
+    "Is she really gone? Really REALLY? So the monsters aren't coming ever?"
+  ],
+  "supper.first.isolde": [
+    "I carried those four stones down off your hill. They held a shield up. They can hold a light."
+  ],
+  "supper.first.tobin": [
+    "I left my gate open tonight. On purpose. Never done that before."
+  ],
+  "supper.first.lost": [
+    "We've laid a place for {who}, too. We always will."
+  ],
+  "supper.first.fen": [
+    "The last mage shut that door, and sat on it her whole life. You went and opened it. Here's to you both."
+  ],
+  "supper.first.every": [
+    "Every third night they came. So every third night we'll have supper out here. They've had their turn."
+  ],
+  "supper.first.closes": [
+    "The lamps burn late in {town} tonight, and nobody is keeping watch."
+  ],
+  "supper.opens": [
+    "The candles are lit, and somebody has saved you a seat.",
+    "The bread is still warm, and everybody is talking at once.",
+    "There is a pot in the middle of the table, and no two bowls match.",
+    "The square smells of soup and candle smoke."
+  ],
+  "supper.closes": [
+    "The bowls are empty long before the talk is.",
+    "One by one they carry their own chairs home.",
+    "Somebody hums all the way up the lane.",
+    "The candles burn down, and nobody minds the dark."
+  ],
+  "supper.chat.carrots": [
+    "Tried the carrots again. Don't ask.",
+    "How were the carrots?",
+    "...One of them was all right."
+  ],
+  "supper.chat.nails": [
+    "Made a nail today. Best one yet.",
+    "How do you tell?",
+    "You can't. That's how you tell."
+  ],
+  "supper.chat.soup": [
+    "Mushrooms in this are mine. Picked them this morning.",
+    "Fen. Which mushrooms?",
+    "The good ones. Mostly."
+  ],
+  "supper.chat.magic-name": [
+    "I've picked my magic name. It's Wick the Lightning.",
+    "That's lovely, dear. Finish your greens, Wick the Lightning.",
+    "See? It works already."
+  ],
+  "supper.chat.bell": [
+    "I dropped a pan lid today, and all of you ran for the inn.",
+    "I ran because I thought you'd dropped the pie.",
+    "The pie was fine. It was nice to see you all, though."
+  ],
+  "supper.chat.quiet": [
+    "Too quiet, these nights. Can't sleep for it.",
+    "You get used to it.",
+    "I don't want to get used to it. I want to enjoy it."
+  ],
+  "supper.chat.last-mage": [
+    "The last one never came down for supper. Said she was in the middle of something.",
+    "Was she?",
+    "Always. Never at the end of it, though."
+  ],
+  "supper.chat.owl": [
+    "There's an owl on your roof, Tobin! I named him Tobin.",
+    "Why would you call him that?",
+    "He looks cross and he goes to bed late."
+  ],
+  "supper.chat.chairs": [
+    "Whose chair is this with the short leg?",
+    "Mine. It's not short. The square's crooked.",
+    "Then swap with {name}. Mages don't mind a wobble."
+  ],
+  "supper.chat.star": [
+    "Which star is the furthest one?",
+    "The one you can't see.",
+    "Then how do you know it's THERE?"
+  ],
+  "supper.chat.hinges": [
+    "I went to mend your gate, and it was standing open.",
+    "It's open most nights now.",
+    "Then it doesn't want mending. It wants a doorstop."
+  ],
+  "supper.chat.recipe": [
+    "Now, who's had thirds and not said?",
+    "Not me! I had fourths.",
+    "The boy's honest."
+  ],
+  "supper.page.today": [
+    "Supper in the square tonight."
+  ],
+  "supper.page.tomorrow": [
+    "Supper in the square tomorrow."
+  ],
+  "supper.page.days": [
+    "Supper in the square in {n} days."
+  ],
+  "supper.end.line": [
+    "Thank you for looking after {town}, {name}."
+  ],
+  "supper.end.button": [
+    "Stay a while"
   ],
   "raise.woke": [
     "Four old stones wake. Make them all burn at once."

@@ -9,5 +9,6 @@
     "columns": ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"]
   },
   "rows": ["south", "east", "north", "west", "south-east", "north-east", "north-west", "south-west"],
-  "walk": { "file": "walk.png", "frames": 6, "fps": 8 }
+  "walk": { "file": "walk.png", "frames": 6, "fps": 8 },
+  "eat": { "file": "eat.png", "cell": 48, "frames": 9, "fps": 6, "rest": 150, "note": "at supper in the square, facing south only: frame 0 holds the food, frames 1 to 8 are one bite; drawn centred in the 64px cell like idle" }
 }

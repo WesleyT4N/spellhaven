@@ -81,7 +81,7 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     else if (asked) line = asked.line;
     else if (news !== null) line = news;
     else if (isEvening(world)) line = row.talk.evening;
-    else line = must(row.talk.day[rec.talks++ % row.talk.day.length], `a day line of ${row.id}`);
+    else { const day = world.defense.over ? row.talk.peace : row.talk.day; line = must(day[rec.talks++ % day.length], `a day line of ${row.id}`); }
     rec.met = true;
     // any line of the script may name the town and the mage
     line = told(world, line);

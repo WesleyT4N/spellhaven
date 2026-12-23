@@ -41,6 +41,8 @@ What each kind of entry shows:
 | `card.*` | The line in the cutscenes' frame, over the town for the opening and the looks at the east gate and over the tower room for the rest. The picture behind stands still, as a stand-in: in the game the camera has a shot of its own for each line |
 | `story.*` | The talk box alone, with the villager who says the speech, starting on the page you are on |
 | `siege.gathers`, `siege.breaks` | The line in the cutscenes' frame over the town, as for `card.*`, a stand-in. In the game it is said over a look in on the town |
+| `supper.first.*`, `supper.opens`, `supper.closes`, `supper.chat.*`, `supper.asks` | A villager's line in the talk box, with whoever says it, and the story's own lines in the cutscenes' frame over the town. In the game they are said at the table on the square |
+| `supper.end.*` | The last page itself, with a new game's numbers |
 | `memory.*`, `queen.asks` | Her line in the talk box with her portrait and what she is called, over the tower room, as it types out. She is not in the picture |
 | `growth.*` | A line for the top of the screen is shown there, over the town; the words of the two menus on the menu itself, with the home or traveller they are about picked; what a traveller says as a line at the top, a stand-in for the box over their head |
 | `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn. A `wet`, `muddy`, `saw` or `takes` line is said in the game over their head instead, on a small paper box |
@@ -118,6 +120,13 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `siege.gathers`, `siege.breaks` | The two looks in on the town on [the night the queen attacks](architecture/the-last-attack.md): her monsters gathering as the mage goes down, and going home once she is gone. One line for each shot | 3, 2 | 110 | `{town}`, `{name}` |
 | `siege.morning` | The day's page after that night. The first line is its title | 2 to 3 | 44 | none |
 | `siege.paused`, `siege.again`, `siege.over` | At the top of the screen: he came back up, he goes down again, and the shield goes down the morning after | 1 | 66 | none |
+| `supper.asks` | A villager (Maren, if she lives) asks the mage to the first [supper in the square](architecture/the-supper.md) | 2 to 5 | 120 | `{town}`, `{name}` |
+| `supper.laid`, `supper.ready` | At the top of the screen: the table comes out, and supper is ready | 1 | 66 | none |
+| `supper.first.<part>` | The last scene of the story, part by part in this order: `opens`, `sit`, `wick`, `isolde`, `tobin`, `lost` (only if somebody died), `fen`, `every`, `closes` | 1 to 3 | 120 | `{town}`, `{name}`, `{who}` in `lost` |
+| `supper.opens`, `supper.closes` | The story's line at the start and the end of every later supper, one of them a night | 2 to 8 | 120 | `{town}`, `{name}` |
+| `supper.chat.<talk>` | What they talk over at a later supper, one talk a night. Who says each line is in `CHATS` in `src/features/supper/rules/tables.ts` | 3 | 120 | `{town}`, `{name}` |
+| `supper.page.today`, `.tomorrow`, `.days` | The page between two days: when the next supper is | 1 | 44 | `{n}` in `.days` |
+| `supper.end.line`, `supper.end.button` | The last page of the story | 1 | 60, 18 | `{town}`, `{name}` |
 | `growth.stones`, `.laid.<building>`, `.travellers`, `.woke.<what>`, `.way.<element>`, `.bathed`, `.hill` | The growing town, a line at the top of the screen: a load of stone has come, stones are laid for a building, the travellers arrive, a building wakes, where the way gate leads, out of the bath, the hill is clear | 1 | 60 | none |
 | `growth.lay.title`, `.lay.button`, `growth.choose.title`, `.choose.stay` | The heading and the button of the list of homes and of the choice between the travellers | 1 | 24 a heading, 16 and 14 a button | none |
 | `growth.<home>.offer`, `growth.lay.cat` | In the list of homes, its owner on what the stone house will do; Maren in its place while Wick's cat is stuck on her roof | 1 | 76, 64 | none |
@@ -130,6 +139,7 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `names.mage` | The mage's name: written in on his naming screen as a new game begins, and his name unless the player types another (and in any game that is not a new one) | 1 | 14 (2 to 14 letters) | none |
 | `villager.<id>.hello` | The first time the mage talks to them | 1 | 150 | `{town}`, `{name}` |
 | `villager.<id>.day` | By day: one line per talk, in order, then round again | 1 to 8 | 150 | `{town}`, `{name}` |
+| `villager.<id>.peace` | By day in place of those, once no monster comes to the town any more (after [the mage queen's end](architecture/the-supper.md)) | 1 to 8 | 150 | `{town}`, `{name}` |
 | `villager.<id>.evening`, `.hurt` | At home after 6 PM; while they are injured | 1 | 150 | `{town}`, `{name}` |
 | `villager.<id>.wet`, `.muddy` | Over their head, as a spell soaks them or turns them muddy | 1 | 48 | `{town}`, `{name}` |
 | `villager.<id>.saw.good`, `.bad`, `.wonder` | Over their head, as they see the mage do something good, a mistake, or something strange | 1 | 48 | `{town}`, `{name}` |

@@ -6,6 +6,7 @@ import { spellPressed } from '../game/runes';
 import type { GameEvent } from '../game/events';
 import { clockText } from '../game/calendar';
 import { brewLeft } from '../game/alchemy';
+import { areaOfPlaced } from '../game/defense';
 import { ripe } from '../game/gather';
 import { REQUESTS } from '../game/data/requests';
 import { requestProgress } from '../game/requests';
@@ -36,7 +37,7 @@ export function asciiMap(world: World): string {
   };
   for (const p of area.props) if (p.plant) put(p.x, p.y - 1, ripe(world, area.id, p) ? 'g' : ',');
   for (const mark of featureMarks(world)) put(mark.x, mark.y, mark.ch);
-  if (area.id === 'town') for (const p of world.defense.placed) put(p.x, p.y, p.ward === 'trap' ? 't' : p.ward === 'ward' ? 'w' : 'b');
+  for (const p of world.defense.placed) if (areaOfPlaced(p) === area.id) put(p.x, p.y, p.ward === 'trap' ? 't' : p.ward === 'ward' ? 'w' : 'b');
   for (const s of world.spells.shots) put(s.x, s.y, '*');
   for (const a of stateHere(world).actors) if (alive(a)) put(a.x, a.y, a.kind === 'villager' ? 'v' : a.id === 'inn-door' ? 'D' : a.kind === 'obstacle' && a.team === 'town' ? 'B' : a.kind === 'obstacle' ? 'o' : 'm');
   put(world.mage.x, world.mage.y, '@');

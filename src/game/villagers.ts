@@ -11,7 +11,8 @@ import { VILLAGERS, type VillagerRow } from './data/villagers';
 import type { GameEvent } from './events';
 import { sheltering } from './defense/state';
 import type { World } from './world';
-import { builtArea, stateIn } from './here';
+import { areaIn, stateIn } from './here';
+import { takenUp } from '../features/content';
 import { speedShare } from './states';
 import { must } from '../must';
 
@@ -124,8 +125,8 @@ export function stepVillagers(world: World, events: GameEvent[]): void {
     const rec = must(vs.byId[row.id], `the state of ${row.id}`);
     // I: from the bell on a defense day until the morning after, the defense night moves the villagers (defense.ts)
     // K: and the story walks whoever is showing the mage the way (story.ts)
-    // and a villager out telling news is walked by gossip.ts
-    if (rec.dead || sheltering(world, row.id) || leading(world, row.id) || world.memory.visits.some(v => v.who === row.id)) continue;
+    // and a villager out telling news is walked by gossip.ts, and one at supper by features/supper/
+    if (rec.dead || takenUp(world, row.id) || sheltering(world, row.id) || leading(world, row.id) || world.memory.visits.some(v => v.who === row.id)) continue;
     const a = villagerActor(world, row);
     if (!a || !alive(a)) { rec.dead = true; continue; }
     a.t++;
@@ -141,7 +142,7 @@ export function stepVillagers(world: World, events: GameEvent[]): void {
 
 /** Put a villager straight on the route point nearest their goal that is free (the mage may be standing on it). */
 function settle(world: World, row: VillagerRow, rec: VillagerState, a: Actor, goal: number): void {
-  const area = builtArea(world, row.area), others = inTheWay(world, row);
+  const area = areaIn(world, row.area), others = inTheWay(world, row);
   const back = goal === 0 ? 1 : -1;
   for (let i = goal; i >= 0 && i < row.route.length; i += back) {
     const p = row.route[i];
@@ -168,7 +169,7 @@ function walk(world: World, row: VillagerRow, rec: VillagerState, a: Actor, goal
   const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy), reach = (VILLAGER_SPEED / STEP_HZ) * speedShare(world, a.id);
   const arrive = d <= reach;
   const nx = arrive ? p.x : a.x + (dx / d) * reach, ny = arrive ? p.y : a.y + (dy / d) * reach;
-  if (!canStand(builtArea(world, row.area), nx, ny, a.feet, inTheWay(world, row), a)) { setState(a, 'idle'); return; }
+  if (!canStand(areaIn(world, row.area), nx, ny, a.feet, inTheWay(world, row), a)) { setState(a, 'idle'); return; }
   a.dir = facingToward(dx, dy) ?? a.dir;
   a.x = nx; a.y = ny;
   setState(a, 'walk');

@@ -22,6 +22,7 @@
     "descentart": "python3 scripts/descentart.py",
     "raidart": "python3 scripts/raidart.py",
     "queenart": "python3 scripts/queenart.py",
+    "supperart": "python3 scripts/supperart.py",
     "models": "tsx scripts/models.ts",
     "tiles": "python3 scripts/tiles.py",
     "title": "python3 scripts/title.py",

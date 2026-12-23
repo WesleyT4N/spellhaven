@@ -4,6 +4,7 @@
 //   npm run build
 //   npm run drive -- "tp 31 9; face n; cast; wait 30; shot fireball; wait 60; state"
 //   npm run drive -- --seed 7 --size 960x576 "pause; shot paused; ui confirm; debug; shot debug"
+//   npm run drive -- --snapshot supper-first "interact; live 200; shot supper"   (begins in a snapshot, src/dev/snapshots.ts)
 //
 // On top of the script language in src/dev/script.ts (walk, wait, cast, dodge, rune, interact, sleep, clock, face, tp, area, day, mana, xp, hint, take, deed, give), the driver adds:
 //   shot <name>      save shots/<name>.png (the game canvas)
@@ -77,7 +78,7 @@ export interface Game {
   close(): Promise<void>;
 }
 
-export async function openGame(o: { seed?: number; width?: number; height?: number; file?: string; outDir?: string } = {}): Promise<Game> {
+export async function openGame(o: { seed?: number; width?: number; height?: number; file?: string; outDir?: string; snapshot?: string } = {}): Promise<Game> {
   const file = resolve(o.file ?? 'dist/index.html');
   if (!existsSync(file)) throw new Error(`${file} is missing: run "npm run build" first`);
   const outDir = o.outDir ?? 'shots';
@@ -88,9 +89,10 @@ export async function openGame(o: { seed?: number; width?: number; height?: numb
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(served.url);
+  await page.goto(o.snapshot ? `${served.url}#snapshot-${o.snapshot}` : served.url);
   await page.waitForFunction(() => 'spellhaven' in window, undefined, { timeout: 15000 });
-  await page.evaluate(seed => window.spellhaven.reset(seed), o.seed ?? 1);
+  if (o.snapshot) await page.evaluate(() => { window.spellhaven.manual(); });
+  else await page.evaluate(seed => window.spellhaven.reset(seed), o.seed ?? 1);
 
   // `fn` is sent to the page as its source and called there with the hook, so what comes back is what it returns
   // (by way of the page's copy of it): Playwright is told so, since a function given as text has no type of its own
@@ -215,8 +217,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const opt = (name: string): string | undefined => { const i = args.indexOf(name); if (i < 0) return undefined; return args.splice(i, 2)[1]; };
   const seed = Number(opt('--seed') ?? 1);
   const [width, height] = (opt('--size') ?? '1280x768').split('x').map(Number);
-  const file = opt('--file');
-  const game = await openGame({ seed, width, height, file });
+  const file = opt('--file'), snapshot = opt('--snapshot');
+  const game = await openGame({ seed, width, height, file, snapshot });
   try {
     for (const line of await game.run(args.join(' '))) console.log(line);
     // the last line says where the game is; a script that ends in the lab has no game running to describe

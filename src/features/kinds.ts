@@ -29,7 +29,7 @@ import type { ScriptEntry } from '../dev/scriptEntry';
 import type { Recipe } from '../dev/snapshots';
 import type { HdView } from '../scenes/hdView';
 import type { Emitter } from '../scenes/particles';
-import type { MemoryScene } from '../scenes/overlays/cutscene';
+import type { Film, MemoryScene } from '../scenes/overlays/cutscene';
 import type { Overlay } from '../scenes/overlays/overlay';
 import type { Vision } from '../scenes/overlays/vision';
 import type { ParticleFx } from '../scenes/particleFx';
@@ -59,6 +59,8 @@ export interface FeatureContent {
   taken?(world: World): number;
   /** The share of a hit an actor of its own takes now, whatever the element: 1 for all of it. */
   takes?(world: World, a: Actor): number;
+  /** Has it taken this villager over for now, so that their own day and their gossip leave them alone? */
+  keeps?(world: World, villager: string): boolean;
   /** The clock stands still now: nobody passes out in the middle of its fight. */
   holdsClock?(world: World): boolean;
   /** Steps between points of the mage's mana coming back, from what they would be. */
@@ -102,6 +104,8 @@ export interface FeatureLook<E extends FeatureEvent> {
   ambience?: Readonly<Record<string, AmbienceName>>;
   /** What plays now, where that changes with what is going on: a track, or 'quiet' for no music at all. Null when it has nothing to say. */
   track?(world: World): MusicName | 'quiet' | null;
+  /** What the page between two days says of what is coming (daySummary.ts), once no attack on the town is. */
+  morning?(world: World): string | null;
   /** Areas lit as the dead of night whatever the hour, by the glow of the mage's staff. */
   dark?: readonly string[];
 }
@@ -129,6 +133,8 @@ export interface FeatureView {
   takeMemory(): MemoryScene | null;
   /** A look in on somewhere else, ready to open. Handed over once. */
   takeVision?(): Vision | null;
+  /** A scene in which people talk among themselves, ready to open. Handed over once. */
+  takeFilm?(): Film | null;
   /** The mage is in a new area: nothing that was showing follows him. */
   clear(): void;
   /** The mage used a prop (`use` is its `Prop.use`). It answers for its own. */
@@ -153,6 +159,7 @@ export interface FeatureView {
   speakers?(world: World): ReadonlyArray<Pick<Actor, 'id' | 'x' | 'y'>>;
 }
 
+export type FeaturePreview = (() => Overlay) | 'toast' | 'page' | { by(line: number): string | null };
 export interface FeatureTools {
   /** Commands of the dev script (dev/script.ts), by name. */
   commands?: Readonly<Record<string, Command>>;
@@ -164,8 +171,8 @@ export interface FeatureTools {
   marks?(world: World): ReadonlyArray<{ x: number; y: number; ch: string }>;
   /** Its entries of the script (script/script.json), for the script editor and the checks. */
   script?(): ScriptEntry[];
-  /** How the script editor shows one of its entries: on a screen of its own, as a line at the top of the picture, or line by line in a cutscene's frame. Null for an entry that is not its. */
-  preview?(id: string): (() => Overlay) | 'toast' | 'page' | null;
+  /** How the script editor shows one of its entries: on a screen of its own, as a line at the top of the picture, or line by line in a cutscene's frame, or in the talk box of whoever says each line (`by`, null for the story's own). Null for an entry that is not its. */
+  preview?(id: string): FeaturePreview | null;
   /** What the bot does about it each morning of its week (dev/week.ts). `attempt` runs a job and notes it if it fails. */
   errands?(bot: Bot, attempt: (what: string, run: () => boolean) => boolean): void;
 }

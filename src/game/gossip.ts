@@ -11,6 +11,7 @@ import { STEP_HZ } from './clock';
 import { ASKED } from './data/requests';
 import { deedRow } from './data/deeds';
 import { VILLAGERS, villagerRow, type VillagerRow } from './data/villagers';
+import { takenUp } from '../features/content';
 import { TOWN, town, townActors, sheltering } from './defense/state';
 import { walkLength, wayTo } from './defense/field';
 import { eventsOf, type GameEvent } from './events';
@@ -51,7 +52,7 @@ const busy = (world: World, villager: string): boolean => world.memory.visits.so
 /** Can this villager stop to talk now? */
 function free(world: World, row: VillagerRow): Actor | null {
   const a = villagerActor(world, row);
-  return a && alive(a) && !injured(a) && !busy(world, row.id) && !sheltering(world, row.id) && !leading(world, row.id) ? a : null;
+  return a && alive(a) && !injured(a) && !busy(world, row.id) && !takenUp(world, row.id) && !sheltering(world, row.id) && !leading(world, row.id) ? a : null;
 }
 
 /** Was it done to this villager, or to something of theirs? */
@@ -149,10 +150,10 @@ function stepVisit(world: World, events: GameEvent[], v: Visit): void {
   const row = must(villagerRow(v.who), `the villager ${v.who}`), a = villagerActor(world, row);
   const other = villagerRow(v.to), b = other && villagerActor(world, other);
   // the bell, the story or a hurt calls them away: their own routine takes over from where it left them
-  if (!a || !alive(a) || injured(a) || sheltering(world, v.who) || leading(world, v.who)) { drop(); return; }
+  if (!a || !alive(a) || injured(a) || takenUp(world, v.who) || sheltering(world, v.who) || leading(world, v.who)) { drop(); return; }
   a.t++; v.t++;
   const home = must(row.route[0], `the daytime spot of ${v.who}`), watched = world.mage.area === TOWN;
-  if (v.phase !== 'back' && (!b || !alive(b) || sheltering(world, v.to) || leading(world, v.to))) turnBack(world, v, a, home);
+  if (v.phase !== 'back' && (!b || !alive(b) || takenUp(world, v.to) || sheltering(world, v.to) || leading(world, v.to))) turnBack(world, v, a, home);
   if (v.phase === 'tell') {
     if (b) talkTogether(world, events, v, a, b);
     if (v.t < GOSSIP.tell) return;
@@ -168,7 +169,10 @@ function stepVisit(world: World, events: GameEvent[], v: Visit): void {
   if (v.phase === 'back') {
     // home again, or so long on the way that they may as well be
     if (!there && watched) return;
-    if (!watched) { a.x = home.x; a.y = home.y; }
+    if (!watched) { a.x = v.x; a.y = v.y; }
+    // their own day goes on from the end of their route they were sent to
+    const rec = world.villagers.byId[v.who], at = row.route.findIndex(p => p.x === v.x && p.y === v.y);
+    if (rec && at >= 0) rec.from = rec.to = at;
     a.dir = 'south'; setState(a, 'idle');
     drop();
     return;
@@ -179,9 +183,9 @@ function stepVisit(world: World, events: GameEvent[], v: Visit): void {
   setState(a, 'idle');
 }
 
-/** Send a villager to their daytime spot from wherever they stand, round whatever is in the way, as they go home from a visit. */
-export function walkBack(world: World, a: Actor): void {
-  const home = villagerRow(a.id)?.route[0];
+/** Send a villager to their daytime spot (or to where they spend the evening) from wherever they stand, round whatever is in the way, as they go home from a visit. */
+export function walkBack(world: World, a: Actor, to: 'work' | 'home' = 'work'): void {
+  const route = villagerRow(a.id)?.route ?? [], home = to === 'work' ? route[0] : route[route.length - 1];
   if (!home) return;
   const v: Visit = { who: a.id, to: a.id, phase: 'back', x: home.x, y: home.y, t: 0, walk: 0 };
   turnBack(world, v, a, home);
@@ -193,8 +197,8 @@ function turnBack(world: World, v: Visit, a: Actor, home: { x: number; y: number
   v.walk = Math.ceil(Math.min(4000, walkLength(world, home, a.x, a.y)) / (VILLAGER_SPEED / STEP_HZ));
 }
 
-/** One step of the walk to (v.x, v.y). True once there, or as near as the mage standing there leaves room for. */
-function walkOn(world: World, a: Actor, v: Visit): boolean {
+/** One step of a villager's walk through the town to (v.x, v.y). True once there, or, on the way to tell somebody something, as near as the mage standing there leaves room for. */
+export function walkOn(world: World, a: Actor, v: Pick<Visit, 'x' | 'y'> & { phase?: Visit['phase'] }): boolean {
   const left = Math.hypot(v.x - a.x, v.y - a.y), s = (VILLAGER_SPEED / STEP_HZ) * speedShare(world, a.id);
   if (left <= Math.max(s, 1)) { a.x = v.x; a.y = v.y; return true; }
   const next = (left > 20 ? wayTo(world, v, a.x, a.y) : null) ?? v;

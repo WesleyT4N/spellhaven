@@ -18,7 +18,7 @@ export interface Topic {
 export const WEEK = 'week';
 
 const topics = {
-  queen: { label: 'The mage queen', icon: 'icon_boss', pages: ['the-way-down', 'the-duel', 'the-last-attack'] },
+  queen: { label: 'The mage queen', icon: 'icon_boss', pages: ['the-way-down', 'the-duel', 'the-last-attack', 'the-supper'] },
   tower: { label: 'The tower', icon: 'icon_deepstone', pages: ['raising-the-tower', 'tower-upgrades', 'furniture'] },
   weather: { label: 'Weather', icon: 'icon_sky_storm', pages: ['weather'] },
   growing: { label: 'The growing town', icon: 'icon_stone', pages: ['growing-town'] },

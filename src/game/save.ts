@@ -142,6 +142,11 @@ const UPGRADES: Record<number, (world: Json) => void> = {
     if (isObject(world.descent)) world.descent = { told: world.descent.told === true, open: world.descent.open === true };
     if (isObject(world.duel) && world.duel.phase === 'over') world.siege = { phase: 'over', shown: true, wait: 0 };
   },
+  // 29 to 30: the end of the attacks and supper in the square (features/supper/). Once she is gone no night comes any more. The
+  // suppers' state is filled in as a new world's, and a town that is at peace already begins them by itself.
+  29: world => {
+    if (isObject(world.siege) && isObject(world.defense) && (world.siege.phase === 'dawn' || world.siege.phase === 'opens' || world.siege.phase === 'over')) world.defense.over = true;
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
