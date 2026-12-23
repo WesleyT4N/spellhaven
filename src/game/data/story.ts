@@ -34,7 +34,7 @@ export const ARRIVE_AT = at(24.2, 27.2), ARRIVE_STEPS = 80;
 export const PATHS: Record<string, { villager: string; points: Point[] }> = {
   // Maren meets him on the south road and walks him up to the square
   welcome: { villager: 'maren', points: [at(24.2, 23.4), at(24.4, 20.5), at(24, 17.4), at(21.3, 16.6), at(21.3, 12.4)] },
-  // Wick runs ahead along the west lane as far as the sign for the tower's hill
+  // Maren sends Wick with him, who runs ahead along the west lane as far as the sign for the tower's hill
   lane: { villager: 'wick', points: [at(20.1, 16.5), at(20.5, 14.4), at(14.5, 14.3), at(11.6, 13.8), at(9.9, 13.3), at(8.9, 11.2), at(7.4, 9.6), at(3.6, 9.1)] },
 };
 
@@ -46,6 +46,8 @@ export const LINES = {
   welcome: lines('story.welcome'),
   named: lines('story.named'),
   square: lines('story.square'),
+  askGran: lines('story.askGran'),
+  sendOff: lines('story.sendOff'),
   wickLeads: lines('story.wickLeads'),
   lane: lines('story.lane'),
   fenWarning: lines('story.fenWarning'),
@@ -102,6 +104,7 @@ export const INTRO: BeatRow[] = [
   beat('follow-maren', { villager: 'maren' }),
   beat('meet'),
   beat('lantern', { area: 'town', prop: 'lantern' }),
+  beat('ask-maren', { villager: 'maren' }),
   beat('follow-wick', { villager: 'wick' }),
   beat('tower', { area: 'tower' }),
   beat('home', { area: 'tower', prop: 'bed' }),
