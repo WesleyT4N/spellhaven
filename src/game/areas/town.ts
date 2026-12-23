@@ -4,7 +4,11 @@
 // The layout is a stand-in: a cobbled square with the inn on its north side and the well in the middle, a dirt lane
 // that winds north-west to the tower's hill (areas/hill.ts), a road that winds north-east past the smithy to the forest
 // (areas/forest.ts), a road south to the beach (areas/beach.ts), Old Fen's cottage by the lane, Tobin's farm in the south-west and the pond in the south-east.
+//
+// It steps down from the north: a green shelf behind the houses, which the mountain's path climbs, then the square and both of its
+// roads, and lowest Tobin's farm and the pond, down the south road. Ledges part them, but east of the square it is all one green slope to the pond.
 import { blob, newArea, patch, stroke, TILE, type Area, type Prop } from '../area';
+import { ease, level, shape, sinkWater, terrace } from './shaping';
 
 export const COLS = 48;
 export const ROWS = 28;
@@ -34,6 +38,16 @@ patch(town, 'forest', 42, 0, 48, 8);    // the edge of the wilds, ragged
 patch(town, 'forest', 31, 0, 48, 2);
 patch(town, 'forest', 0, 0, 6, 4);      // the woods below the hill
 stroke(town, 'dirt', [[9.6, 11.4], [9.1, 8.4], [9.6, 5], [9.2, 0]], 1.7); // a footpath north off the lane, up to the mountain and the mine
+
+// the square and its roads stand over the farm: a ledge the south road comes down through, and a slope at the square's south-east corner
+terrace(town, (x, y) => Math.min(18.35 + 1.25 * ease((x - 18.6) / 1.6) + 0.16 * Math.sin(x * 1.3) + 0.08 * Math.sin(x * 2.9) - y, 30.4 - x), 26,
+  [{ x: 24.2, y: 19.6, r: 3, run: 3.4 }, { x: 31, y: 16.4, r: 3.6, run: 2.6 }]);
+shape(town, (_x, y, had) => Math.max(had, 26 * ease((15.3 - y) / 2.8 + 0.5)));        // from the road east it is a slope down to the pond
+// the shelf behind the houses: the path to the mountain climbs it, and so does the edge of the wilds in the east
+terrace(town, (x, y) => 7.05 + 0.5 * ease((x - 25) / 2) - 1.1 * ease((x - 30) / 2.5) + 0.14 * Math.sin(x * 1.2 + 1) + 0.07 * Math.sin(x * 2.7) - y, 30,
+  [{ x: 9.4, y: 6.8, r: 3, run: 3.6 }, { x: 45, y: 6.4, r: 6.5, run: 4 }]);
+sinkWater(town, 2.6);
+level(town, 43.2, 16.6, 1.9, 0.9, 14, 1.2); // a flat place on the slope for the way gate (features/growing)
 
 const prop = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footX: number, footY: number,
   solid?: Prop['solid'], use?: string): Prop =>
