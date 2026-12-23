@@ -3,8 +3,9 @@
 // a loop or two more. The mage comes down the ladder in the entry room. Rocks stand on some of the rooms' rock spots
 // and monsters wait on some of their monster spots, picked by the floor's depth band (tables.ts).
 //
-// There are two ways down (Wes's pick): a hole lies hidden under one rock, found by breaking it, and a hole opens in
-// the room farthest from the ladder once every monster on the floor is beaten. Both lead to the next floor.
+// There are two ways down (Wes's pick): holes lie hidden under some of the rocks, one at least in every room that has
+// rocks but the entry room, found by breaking the rock; and a hole opens in the room farthest from the ladder once
+// every monster on the floor is beaten. Both lead to the next floor.
 //
 // A floor is fixed data worked out from (floor, seed), like any Area, and never saved: the World keeps only the
 // floor, its seed (mine.ts) and which rocks are chipped or broken. `mineHere` is the floor as it stands in a World:
@@ -38,8 +39,8 @@ export interface MineFloor {
   /** The floor with every rock standing and both holes shut. */
   area: Area;
   rocks: MineRock[];
-  /** The rock the hidden hole lies under. */
-  hidden: string;
+  /** The rocks with a hidden hole under them, by id: at least one in every room but the entry room that has a rock. */
+  holes: ReadonlySet<string>;
   /** Where the hole opens once every monster is beaten: the `o` of the room farthest from the ladder. */
   open: { x: number; y: number };
   monsters: MineMonster[];
@@ -190,7 +191,7 @@ export function mineFloor(floor: number, seed: number): MineFloor {
       rocks.push({ id: `rock-${rocks.length + 1}`, rock: weighted(rng, band.mix), x: px(cx), y: px(cy) });
     }
   }
-  // the hidden hole goes under a rock out of the entry room; a floor with none there gets a stone for it
+  // the hidden holes go under rocks out of the entry room; a floor with none there gets a stone for one
   const roomOf = (r: MineRock): number => Math.floor(r.y / TILE / CELL) * GRID + Math.floor(r.x / TILE / CELL);
   let away = rocks.filter(r => roomOf(r) !== entry);
   if (!away.length) {
@@ -201,7 +202,16 @@ export function mineFloor(floor: number, seed: number): MineFloor {
     rocks.push(r);
     away = [r];
   }
-  const hidden = pick(rng, away).id;
+  const holes = new Set([pick(rng, away).id]);
+  // every other room hides its share too, so whichever room he digs in has a way down. These have dice of their own:
+  // how many holes a floor has changes nothing else about it
+  const dice = newRng((seed ^ Math.imul(floor, 0x85ebca6b)) >>> 0);
+  for (let room = 0; room < GRID * GRID; room++) {
+    const here = away.filter(r => roomOf(r) === room), left = here.filter(r => !holes.has(r.id));
+    for (let n = here.length - left.length; left.length && n < Math.max(1, Math.round(here.length * band.holes)); n++) {
+      holes.add(must(left.splice(randInt(dice, left.length), 1)[0], 'a rock for a hole').id);
+    }
+  }
   // the monsters, on monster spots out of the entry room, none on a rock
   const free = monsterSpots.filter(s => !rocks.some(r => r.x === px(s.cx) && r.y === px(s.cy)));
   const count = band.count[0] + randInt(rng, band.count[1] - band.count[0] + 1), monsters: MineMonster[] = [];
@@ -217,7 +227,7 @@ export function mineFloor(floor: number, seed: number): MineFloor {
   ];
   area.exits = [{ id: UP, x0: lx - 12, y0: ly - 2, x1: lx + 12, y1: ly + 8, to: 'mountain', at: MOUTH_FRONT, dir: 'south' }];
   area.start = { x: px((entry % GRID) * CELL + 5), y: px(Math.floor(entry / GRID) * CELL + 5) };
-  const floorPlan: MineFloor = { floor, seed, area, rocks, hidden, open, monsters };
+  const floorPlan: MineFloor = { floor, seed, area, rocks, holes, open, monsters };
   if (made.size > 8) made.clear();
   made.set(key, floorPlan);
   return floorPlan;
@@ -235,19 +245,20 @@ export const isBroken = (world: World, r: MineRock): boolean => chipsOf(world, r
 
 const views = new WeakMap<MineFloor, Map<string, Area>>();
 
-/** The floor as it stands in a World: broken rocks gone, the hidden hole open once its rock is, the far hole once the floor is cleared. */
+/** The floor as it stands in a World: broken rocks gone, a hidden hole open once its rock is, the far hole once the floor is cleared. */
 export function mineHere(world: World): Area {
   const f = floorOf(world);
   const looks = f.rocks.map(r => { const c = chipsOf(world, r.id), t = rockRow(r.rock).toughness; return c >= t ? 'x' : c * 2 >= t ? 'c' : '-'; });
-  const dug = looks[f.rocks.findIndex(r => r.id === f.hidden)] === 'x', cleared = world.mine.cleared;
-  const key = `${looks.join('')}:${dug ? 1 : 0}${cleared ? 1 : 0}`;
+  const cleared = world.mine.cleared, key = `${looks.join('')}:${cleared ? 1 : 0}`;
   let byKey = views.get(f);
   if (!byKey) { byKey = new Map(); views.set(f, byKey); }
   let area = byKey.get(key);
   if (!area) {
     const props: Prop[] = [], exits: Exit[] = [...f.area.exits];
-    const hidden = must(f.rocks.find(r => r.id === f.hidden), 'the hidden hole\'s rock');
-    if (dug) { props.push(holeProp('hole-dug', hidden.x, hidden.y)); exits.push(holeExit('dug', hidden.x, hidden.y)); }
+    f.rocks.forEach((r, i) => {
+      if (looks[i] !== 'x' || !f.holes.has(r.id)) return;
+      props.push(holeProp(`hole-${r.id}`, r.x, r.y)); exits.push(holeExit(r.id, r.x, r.y));
+    });
     if (cleared) { props.push(holeProp('hole-open', f.open.x, f.open.y)); exits.push(holeExit('open', f.open.x, f.open.y)); }
     for (const p of f.area.props) {
       const i = f.rocks.findIndex(r => r.id === p.id), look = looks[i], r = f.rocks[i];
