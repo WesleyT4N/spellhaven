@@ -462,6 +462,34 @@ try {
     await game.page.evaluate(() => { const w = window.spellhaven.world, v = w.areas.town?.actors.find(a => a.kind === 'villager'); if (!v) throw new Error('no villager in town'); w.mage.x = v.x; w.mage.y = v.y + 20; w.mage.dir = 'north'; w.mage.vx = w.mage.vy = 0; });
     await press('cast');
     await game.page.waitForFunction(() => window.spellhaven.overlays() === 1, undefined, { timeout: 5000 });
+
+    // typing the mage's name opens a phone's keyboard, which leaves the window a third of its height: the game keeps its
+    // size, with the name's box in the part still in sight, and is whole again once the keyboard has gone
+    await game.hook(r => { r.clearSave(); r.title(); });
+    await frames(4);
+    await game.hook(r => { r.ui({ confirm: true }); r.ui({}); });
+    const lay = (): Promise<{ w: number; h: number; top: number; name: number }> => game.page.evaluate(() => {
+      const cv = document.querySelector('#game'), field = document.querySelector('input');
+      if (!cv || !field) throw new Error('no canvas or no text box');
+      const c = cv.getBoundingClientRect();
+      return { w: Math.round(c.width), h: Math.round(c.height), top: Math.round(c.top), name: field.getBoundingClientRect().bottom };
+    });
+    await game.page.waitForFunction(() => document.activeElement instanceof HTMLInputElement, undefined, { timeout: 5000 });
+    await frames(4);
+    const size = must(game.page.viewportSize(), 'the window'), open = await lay();
+    await game.page.setViewportSize({ width: size.width, height: Math.round(size.height * 0.35) });
+    await game.page.waitForFunction(h => window.innerHeight < h / 2, size.height);
+    await frames(6);
+    await game.hook(r => { r.ui({}); });
+    await game.page.screenshot({ path: 'shots/e2e/keyboard.png' }).catch(() => {});
+    const typing = await lay();
+    assert.deepEqual([typing.w, typing.h, typing.top], [open.w, open.h, 0], 'the game keeps its size under the keyboard');
+    assert.ok(typing.name < size.height * 0.35, `the name is in sight (${typing.name})`);
+    await game.page.setViewportSize(size);
+    await game.page.waitForFunction(h => window.innerHeight === h, size.height);
+    await frames(6);
+    await game.hook(r => { r.ui({}); });
+    assert.deepEqual(await lay(), open, 'and it is back as it was');
   });
 
   await part('title', async () => {

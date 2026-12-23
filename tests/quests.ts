@@ -4,11 +4,16 @@ import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { newGame, newWorld, type World } from '../src/game/world';
 import { currentQuest, QuestTracker } from '../src/scenes/questView';
-import { logEntries, QuestLogOverlay, questWays } from '../src/scenes/overlays/requests';
+import { BoardOverlay } from '../src/scenes/overlays/board';
+import { questWays } from '../src/scenes/overlays/requestDetail';
+import { logEntries, QuestLogOverlay } from '../src/scenes/overlays/requests';
+import { boardRequests } from '../src/game/requests';
 import { ALL_REQUESTS, requestRow } from '../src/game/data/requests';
 import { must } from '../src/must';
 import { NO_UI, type UiInput } from '../src/scenes/controls';
 
+/** A step's menu input: nothing but this. */
+const ui = (o: Partial<UiInput>): UiInput => ({ ...NO_UI, ...o });
 const key = (w: World): string | undefined => currentQuest(w)?.key;
 /** The quest a tracker shows as just done (read through a call, so a check on it does not narrow it for later lines). */
 const doneKey = (t: QuestTracker): string | undefined => t.done?.quest.key;
@@ -73,7 +78,7 @@ const doneKey = (t: QuestTracker): string | undefined => t.done?.quest.key;
   play(w, `day 1; wait 1; ${jobs.map(j => `job daily-${j}; take daily-${j}`).join('; ')}; wait 1`);
   const n = logEntries(w).length;
   assert.ok(n >= 15, `a long log (${n})`);
-  const log = new QuestLogOverlay(w), ui = (o: Partial<UiInput>): UiInput => ({ ...NO_UI, ...o });
+  const log = new QuestLogOverlay(w);
   for (let i = 0; i < n + 3; i++) log.update(ui({ down: true }));
   assert.equal(log.selected, n - 1, 'the keys reach the last quest');
   assert.ok(log.top > 0, 'and the list scrolled to show it');
@@ -99,6 +104,30 @@ const doneKey = (t: QuestTracker): string | undefined => t.done?.quest.key;
   assert.equal(slide.selected, 0, 'a slide picks nothing');
   assert.equal(slide.top, 2, 'it scrolled two rows with the finger');
   assert.ok(bottom >= slide.top);
+}
+
+// the request board is a list: the keys or a tap pick a note, the button takes the picked one once, and the X closes it
+{
+  const w = newWorld(3), took: string[] = [];
+  for (let day = 2; day <= 4; day++) play(w, 'day 1; wait 1');
+  const notes = boardRequests(w).map(r => r.id), board = new BoardOverlay(w, id => took.push(id));
+  assert.ok(notes.length >= 3, `several notes on day 4 (${notes.join(', ')})`);
+  board.update(ui({ down: true }));
+  assert.equal(board.selected, 1);
+  board.update(ui({ confirm: true }));
+  board.update(ui({ confirm: true }));
+  assert.deepEqual(took, [notes[1]], 'taken once');
+  board.update(ui({ up: true }));
+  // every point of the screen tapped on a fresh board either picks a note, takes the first, closes the board or does nothing
+  const picked = new Set<number>(), taps: string[] = [];
+  let closes = 0;
+  for (let y = 2; y < 384; y += 4) for (let x = 2; x < 640; x += 6) {
+    const one = new BoardOverlay(w, id => taps.push(`${id} ${x > 320 ? 'button' : 'row'}`));
+    if (one.update(ui({ tap: { x, y } })) === 'close') { if (y > 60 && y < 90 && x > 500 && x < 560) closes++; } else picked.add(one.selected);
+  }
+  assert.equal(picked.size, notes.length, 'every note can be picked with a finger');
+  assert.deepEqual([...new Set(taps)].sort(), [`${notes[0]} button`, `${notes[0]} row`], 'the button and the picked row take it');
+  assert.ok(closes > 0, 'the X closes it');
 }
 
 // the quest log shows the ways to do a request as icons read from its goal: "/" between ways, "+" inside one

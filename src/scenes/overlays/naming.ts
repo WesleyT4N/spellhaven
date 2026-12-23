@@ -3,9 +3,11 @@
 // town should be called: it cannot be closed without a name, and the play scene opens it whenever the story is
 // waiting for one (the 'name' beat); its arrows (keys, or two buttons) step through a few ideas too. On either the
 // name is typed on a keyboard, or on a phone's own keyboard: a text field lies over the box the name is drawn in
-// (engine/input.ts), and tapping it opens the keyboard.
-import { H, view, type Ctx } from '../../engine/gfx';
+// (engine/input.ts), and tapping it opens the keyboard. While that covers the lower part of the screen, the box keeps to
+// what is left in sight above it (engine/keyboardRoom.ts).
+import { view, type Ctx } from '../../engine/gfx';
 import { textField, textFieldDone } from '../../engine/input';
+import { shownRows } from '../../engine/keyboardRoom';
 import { NAME_MAX, TOWN_NAMES } from '../../game/data/story';
 import { line } from '../../game/script';
 import { cleanName } from '../../game/story';
@@ -46,10 +48,23 @@ export class NameOverlay implements Overlay {
   }
 
   /** The mage's screen is only a heading over the name: Maren's has her question and a line under it too. */
-  private box(): Rect { const h = this.what === 'mage' ? 150 : 184; return { x: Math.round(view.w / 2) - 150, y: Math.round(H / 2 - h / 2), w: 300, h }; }
-  private field(): Rect { const b = this.box(); return this.what === 'mage' ? { x: b.x + 40, y: b.y + 52, w: 220, h: 34 } : { x: b.x + 54, y: b.y + 66, w: 192, h: 34 }; }
+  private tall(): number { return this.what === 'mage' ? 150 : 184; }
+  /** A phone's keyboard leaves no room for the whole of it: then the name and the button share one row, and the line under them goes. */
+  private low(): boolean { return shownRows() < this.tall() + 8; }
+  private box(): Rect {
+    const low = this.low(), w = !low ? 300 : this.what === 'mage' ? 410 : 460, h = !low ? this.tall() : this.what === 'mage' ? 92 : 110;
+    return { x: Math.round(view.w / 2) - w / 2, y: Math.max(2, Math.round(shownRows() / 2 - h / 2)), w, h };
+  }
+  private field(): Rect {
+    const b = this.box(), mage = this.what === 'mage';
+    if (this.low()) return { x: b.x + (mage ? 18 : 52), y: b.y + b.h - 50, w: mage ? 226 : 192, h: 34 };
+    return mage ? { x: b.x + 40, y: b.y + 52, w: 220, h: 34 } : { x: b.x + 54, y: b.y + 66, w: 192, h: 34 };
+  }
   private arrows(): [Rect, Rect] { const f = this.field(); return [{ x: f.x - 38, y: f.y + 2, w: 30, h: 30 }, { x: f.x + f.w + 8, y: f.y + 2, w: 30, h: 30 }]; }
-  private button(): Rect { const b = this.box(); return { x: b.x + 75, y: b.y + b.h - 46, w: 150, h: 28 }; }
+  private button(): Rect {
+    const b = this.box(), f = this.field();
+    return this.low() ? { x: b.x + b.w - 18 - 136, y: f.y + 1, w: 136, h: 32 } : { x: b.x + 75, y: b.y + b.h - 46, w: 150, h: 28 };
+  }
 
   /** The options menu's flag: every key is text here, so none of them is a shortcut. */
   capturing(): boolean { return true; }
@@ -100,12 +115,12 @@ export class NameOverlay implements Overlay {
   }
 
   drawText(c: Ctx): void {
-    const b = this.box(), f = this.field(), btn = this.button(), mid = b.x + b.w / 2, [prev, next] = this.arrows();
-    if (this.what === 'mage') label(c, line('screen.mage.title'), mid, b.y + 36, { size: 32, align: 'center' });
+    const b = this.box(), f = this.field(), btn = this.button(), mid = b.x + b.w / 2, [prev, next] = this.arrows(), low = this.low();
+    if (this.what === 'mage') label(c, line('screen.mage.title'), mid, b.y + (low ? 31 : 36), { size: low ? 28 : 32, align: 'center' });
     else {
-      label(c, line('screen.name.title'), mid, b.y + 36, { size: 32, align: 'center' });
-      label(c, line('screen.name.prompt'), mid, b.y + 54, { align: 'center', color: 'text_muted' });
-      label(c, line('screen.name.help'), mid, b.y + 122, { align: 'center', color: 'text_muted', size: 14 });
+      label(c, line('screen.name.title'), mid, b.y + (low ? 29 : 36), { size: low ? 28 : 32, align: 'center' });
+      label(c, line('screen.name.prompt'), mid, b.y + (low ? 48 : 54), { align: 'center', color: 'text_muted' });
+      if (!low) label(c, line('screen.name.help'), mid, b.y + 122, { align: 'center', color: 'text_muted', size: 14 });
     }
     // the name, with a caret that blinks after it
     const caret = Math.floor(this.t / 30) % 2 === 0 && this.name.length < NAME_MAX ? '_' : '';
@@ -114,6 +129,6 @@ export class NameOverlay implements Overlay {
       label(c, '<', prev.x + prev.w / 2, prev.y + 20, { align: 'center' });
       label(c, '>', next.x + next.w / 2, next.y + 20, { align: 'center' });
     }
-    label(c, line('screen.name.confirm'), btn.x + btn.w / 2, btn.y + 19, { align: 'center', color: cleanName(this.name) ? 'cream' : 'text' });
+    label(c, line('screen.name.confirm'), btn.x + btn.w / 2, btn.y + (low ? 21 : 19), { align: 'center', color: cleanName(this.name) ? 'cream' : 'text' });
   }
 }
