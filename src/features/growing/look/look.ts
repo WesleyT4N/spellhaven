@@ -1,12 +1,13 @@
 // How the growing town looks and sounds: courses of stone grinding up, a roof lifted by the wind, a wild patch going the way
 // its element takes it, buildings waking and staying awake, and what each puts at the top of the screen. The effects are
 // toon particles, written as the world's are (scenes/worldRecipes.ts). What plays from frame to frame is view.ts.
-import { line } from '../../../game/script';
+import { fill, line } from '../../../game/script';
 import { HELD, type Emitter } from '../../../scenes/particles';
 import type { SoundName } from '../../../scenes/sound';
 import type { Bursts, FeatureLook } from '../../kinds';
 import { isGrowingEvent, type GrowingEvent } from '../rules/events';
 import type { Element } from '../rules/tables';
+import { dayGrowth } from './level';
 
 /** A building's magic waking: a ring of its element running out from the door and stars thrown up its front. */
 const wake = (ramp: Emitter['ramp']): Emitter[] => [
@@ -69,6 +70,7 @@ export const growingLook: FeatureLook<GrowingEvent> = {
   owns: isGrowingEvent,
   sounds(e) {
     switch (e.type) {
+      case 'town-level': return ['level-up'];
       case 'stones-came': case 'course-raised': return ['stone-rise'];
       case 'site-opened': return ['note-pin'];
       // the wind lifting the roof: its landing is the view's (`takeThud`)
@@ -88,12 +90,13 @@ export const growingLook: FeatureLook<GrowingEvent> = {
       case 'patch-cleared': { const [name, up] = PATCH_BURST[e.element]; for (const p of e.pieces) parts.burst(name, p.x, p.y, up); break; }
       case 'building-woke': parts.burst(WAKE[e.element], e.x, e.y + 6); break;
       case 'bathed': parts.burst('drink-heal', e.x, e.y, 34); parts.burst('drink-mana', e.x, e.y, 34); break;
-      case 'site-opened': case 'travellers-came': case 'newcomer-settled': break; // (a site's stones are the view's: it shows them only to a mage who is there)
+      case 'town-level': case 'site-opened': case 'travellers-came': case 'newcomer-settled': break; // (a site's stones are the view's: it shows them only to a mage who is there)
     }
   },
   blow: () => null,
   toast(e) {
     switch (e.type) {
+      case 'town-level': return fill(line('growth.level'), { n: String(e.level) });
       case 'stones-came': return line('growth.stones');
       case 'site-opened': return line(`growth.laid.${e.building}`);
       case 'travellers-came': return line('growth.travellers');
@@ -104,5 +107,6 @@ export const growingLook: FeatureLook<GrowingEvent> = {
       case 'course-raised': case 'building-raised': case 'newcomer-settled': return null;
     }
   },
+  grew: dayGrowth,
   props: { 'props/pool-hot.png': [{ name: 'bath-steam', at: () => [0, 2, 9] }] },
 };

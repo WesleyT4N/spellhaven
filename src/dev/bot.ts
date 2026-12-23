@@ -493,9 +493,9 @@ export class Bot {
     const away = { x: Math.sign(Math.round((m.x - foe.x) / Math.max(1, d) * 1.4)), y: Math.sign(Math.round((m.y - foe.y) / Math.max(1, d) * 1.4)) };
     const side = { x: -away.y || (away.x ? 0 : 1), y: away.x };
     for (const o of this.foes()) {
-      // (a boss's blow is the move it is making)
+      // (a boss's blow is the move it is making; a toad's mending or a call for help hurts nobody)
       const r = attackOf(monsterRow(o.row), w.monsters.brains[o.id]?.move);
-      if ((o.state === 'windup' || o.state === 'strike') && dist(m, o) < r.range + r.radius + 14 && r.behavior !== 'spitter' && m.dodgeCd <= 0 && m.state !== 'dodge') {
+      if ((o.state === 'windup' || o.state === 'strike') && r.damage > 0 && dist(m, o) < r.range + r.radius + 14 && r.behavior !== 'spitter' && m.dodgeCd <= 0 && m.state !== 'dodge') {
         const off = { x: Math.sign(Math.round((m.x - o.x) / Math.max(1, dist(m, o)) * 1.4)), y: Math.sign(Math.round((m.y - o.y) / Math.max(1, dist(m, o)) * 1.4)) };
         this.step({ ...off, dodge: true });
         return;
@@ -597,7 +597,9 @@ export class Bot {
     }
     const p = this.spot.path;
     if (!p || !p.length) return this.toward(foe);
-    let i = 0;
+    // on from the point of the path he is nearest: heading for its first one again once he is past it had him pacing on the spot
+    let i = 0, nearest = Infinity;
+    p.forEach((q, n) => { const far = dist(this.mage, q); if (far < nearest) { nearest = far; i = n; } });
     for (let at = p[i]; i < p.length - 1 && at && dist(this.mage, at) < 6; at = p[i]) i++;
     // caught on the edge of something a pixel off his line: square up to the path, one way at a time
     this.held = this.stoodAt !== null && dist(this.mage, this.stoodAt) < 0.05 ? this.held + 1 : 0;

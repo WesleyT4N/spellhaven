@@ -524,6 +524,32 @@ def travellers():
         Image.open(ROOT / 'art-src' / 'growth' / f'{name}.png').convert('RGBA').save(PROPS / f'{name}.png')
 
 
+# --- the town's plans ----------------------------------------------------------------------------------------------
+# a house drawn in blue on the request board's paper, as the tower's plans are (scripts/raisingart.py)
+PLAN = [
+    '......b......',
+    '.....b.b.....',
+    '....b...b....',
+    '...b.....b...',
+    '..b.......b..',
+    '.bbbbbbbbbbb.',
+    '..b.......b..',
+    '..b.bb.bb.b..',
+    '..b.bb.bb.b..',
+    '..b....bb.b..',
+    '..b....bb.b..',
+    '.bbbbbbbbbbb.',
+]
+
+
+def town_plans():
+    im = Image.open(PROPS / 'board.png').convert('RGBA')
+    for y, row in enumerate(PLAN):
+        for x, ch in enumerate(row):
+            if ch == 'b': im.putpixel((15 + x, 18 + y), (0x3f, 0x6f, 0xb0, 255))
+    im.save(PROPS / 'town-plans.png')
+
+
 if __name__ == '__main__':
     travellers()
     stone_houses()
@@ -532,4 +558,5 @@ if __name__ == '__main__':
     bare_walls()
     tower_looks()
     wild()
+    town_plans()
     print('wrote the growing town, tower and hill to assets/props/')

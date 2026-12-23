@@ -740,6 +740,14 @@
    "w": 9,
    "h": 9,
    "note": "One skill point: the gold stone under a skill for each point it costs"
+  },
+  "icon_home": {
+   "w": 13,
+   "h": 12
+  },
+  "icon_note": {
+   "w": 10,
+   "h": 10
   }
  }
 }

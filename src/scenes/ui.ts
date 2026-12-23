@@ -130,6 +130,13 @@ export function bar(c: Ctx, iconName: string | null, fill: 'hp' | 'mana' | 'good
   if (img && w > 0) c.drawImage(img, 0, 0, 4, 6, x + 15, y + 2, w, 6);
 }
 
+/** A gold bar `w` wide and 10 high, `amount` (0 to 1) of it full: progress a screen shows at a size of its own. */
+export function gauge(c: Ctx, x: number, y: number, w: number, amount: number): void {
+  panel(c, 'bar_frame_10', { x, y, w, h: 10 });
+  const img = assetImage(kitSprite('bar_fill_good_6')), full = Math.round((w - 4) * Math.max(0, Math.min(1, amount)));
+  if (img && full > 0) c.drawImage(img, 0, 0, 4, 6, x + 2, y + 2, full, 6);
+}
+
 /** The XP bar: a thin gold line, so it does not read as a third thing to keep topped up like health and mana.
  *  It is as wide as those bars and sits where theirs do; the caller writes the level to its left. */
 export function xpBar(c: Ctx, x: number, y: number, amount: number): void {

@@ -622,7 +622,7 @@ export const SOURCES: Readonly<Record<string, Model[]>> = {
   'props/forge-hot.png': [forgeHot()],
   'props/hearth.png': [hearth()],
   'props/hearth-cold.png': [hearth()],
-  'props/board.png': [board()], 'props/tower-plans.png': [board()],
+  'props/board.png': [board()], 'props/tower-plans.png': [board()], 'props/town-plans.png': [board()],
   'props/barrel.png': [barrel()],
   'props/stormglass.png': [stormglass()],
   'props/hay.png': [hay()],

@@ -8,7 +8,7 @@ import type { AmbienceName, MusicName, SoundName } from '../scenes/sound';
 import type { FeatureEvent } from './events';
 import { DESCENT_BURSTS, DESCENT_STEADY, descentLook } from './descent/look/look';
 import { GROWING_BURSTS, GROWING_STEADY, growingLook } from './growing/look/look';
-import type { Blow, Bursts, FeatureLook } from './kinds';
+import type { Blow, Bursts, DayGrowth, FeatureLook } from './kinds';
 import { MINE_BURSTS, mineLook } from './mine/look';
 import { QUEEN_BURSTS, QUEEN_STEADY, queenLook } from './queen/look/look';
 import { RAISING_BURSTS, RAISING_STEADY, raisingLook } from './raising/look/look';
@@ -25,6 +25,7 @@ const look = <E extends FeatureEvent>(l: FeatureLook<E>) => ({
   toast: (e: FeatureEvent): string | null => (l.owns(e) ? l.toast?.(e) ?? null : null),
   track: (world: World): MusicName | 'quiet' | null => l.track?.(world) ?? null,
   morning: (world: World): string | null => l.morning?.(world) ?? null,
+  grew: (world: World): DayGrowth | null => l.grew?.(world) ?? null,
 });
 
 const LOOKS = [look(mineLook), look(trailLook), look(growingLook), look(raisingLook), look(queenLook), look(descentLook), look(siegeLook), look(supperLook)];
@@ -43,6 +44,11 @@ export function featureTrack(world: World): MusicName | 'quiet' | null {
 /** What the page between two days says of what is coming, where a feature has something: null for nothing. */
 export function featureMorning(world: World): string | null {
   for (const l of LOOKS) { const t = l.morning(world); if (t) return t; }
+  return null;
+}
+/** What of a feature's grew over the day that ended, for the same page: null for nothing. */
+export function featureGrowth(world: World): DayGrowth | null {
+  for (const l of LOOKS) { const g = l.grew(world); if (g) return g; }
   return null;
 }
 export const FEATURE_PROPS: Readonly<Record<string, readonly PropEffect[]>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.props)));

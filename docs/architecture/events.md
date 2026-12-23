@@ -57,6 +57,7 @@
 | `rock-chipped`, `rock-broken` | An earth spell chipped a rock in the mine and it still stands, with the chips so far and how many it takes; a rock broke, with the item and count it gave (its `dropped` comes in the same step) and `hole`, whether the floor's hidden hole was under it. Both carry `pause`, the steps of hit pause it started (0 when the mage did not chip it) |
 | `floor-entered`, `floor-cleared` | The mage came onto a fresh floor of the mine, with its number, whether it is the deepest yet (`reached`), whether it is a new lift stop (`lift`) and how he came (`by`: the mouth, the lift or a hole); every monster on the floor is beaten, with where the far hole opened |
 | `echo-struck`, `echo-answered` | A spell of the mage's landed on one of the last mage's old ones without being the same, with the spell he cast; the same spell undid it, or mended it (`seal`) |
+| `town-level` | The growing town reached a level, with which |
 | `stones-came`, `site-opened` | A load of stone was set down on the square; stones were laid for a building of the growing town, with whose it is |
 | `course-raised`, `building-raised` | An earth spell raised a course of its walls; the wind set its roof, and it is finished |
 | `travellers-came`, `newcomer-settled` | The two travellers are on the square; one of them started to build |

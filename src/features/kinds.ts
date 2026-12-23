@@ -83,6 +83,9 @@ export interface FeatureRules {
 /** Something struck in the world that is not a hit on an actor: how hard it lands, whether it kicks the screen, and what pops up over it. */
 export interface Blow { tier: Tier; kicks: boolean; dx: number; dy: number; x: number; y: number; pop?: string }
 
+/** What grew over a day, for the page after it: its icon, its level, how far it is to the next (0 to 1), and what the day added. */
+export interface DayGrowth { icon: string; level: number; amount: number; gained: number }
+
 export interface FeatureLook<E extends FeatureEvent> {
   /** Which events are this feature's. */
   owns(e: GameEvent): e is E;
@@ -106,6 +109,8 @@ export interface FeatureLook<E extends FeatureEvent> {
   track?(world: World): MusicName | 'quiet' | null;
   /** What the page between two days says of what is coming (daySummary.ts), once no attack on the town is. */
   morning?(world: World): string | null;
+  /** Something that grows from day to day, which that page shows as a bar with what the day added; null for nothing. */
+  grew?(world: World): DayGrowth | null;
   /** Areas lit as the dead of night whatever the hour, by the glow of the mage's staff. */
   dark?: readonly string[];
 }
