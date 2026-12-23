@@ -41,6 +41,7 @@
  "props/bench-broken-n": { "shape": "box", "depth": 5, "back": 10 },
  "props/jar-shelf": { "shape": "box", "depth": 8, "sides": true },
  "props/worktable": { "shape": "box", "depth": 22, "back": 7, "legs": true },
+ "props/supper-table": { "shape": "box", "depth": 31, "back": 5, "legs": true },
  "props/supply-crates": { "shape": "card" },
  "props/stove": { "shape": "card" },
  "props/star-desk": { "shape": "box", "depth": 14, "side": 16, "back": 16, "legs": true },

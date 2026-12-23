@@ -17,7 +17,7 @@ import { must } from '../../must';
 
 /** Why a defense cannot be set down, in words, for toasts.ts. */
 export const PLACE_REFUSED: Partial<Record<RefuseReason, string>> = {
-  locked: 'You cannot set defenses yet.', far: 'Defenses can only be set in the town.', busy: 'Not while your hands are full.',
+  locked: 'You cannot set defenses yet.', far: 'Defenses can only be set in the town or down in the mine.', safe: 'The town is safe now. They are more use down in the mine.', busy: 'Not while your hands are full.',
   full: `No more than ${DEFENSE.maxPlaced} defenses can stand at once.`, items: 'You have none of those. Make one first.',
   spot: 'It cannot stand there. Face some clear ground.', unknown: 'That is not a defense.',
 };

@@ -3,6 +3,7 @@
 // the page the player reads before stepping out into it.
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { GameEvent } from '../../game/events';
+import { featureMorning } from '../../features/looks';
 import { daysToDefense } from '../../game/calendar';
 import { lines } from '../../game/script';
 import type { World } from '../../game/world';
@@ -44,7 +45,8 @@ export class DaySummaryOverlay implements Overlay {
     if (ended.reason === 'dawn') { [this.title = '', ...this.lines] = lines('siege.morning'); this.t = FADE; return; }
     this.lines = [
       ...(ended.reason === 'slept' ? [] : ['You passed out at 1 AM. Half your mana is gone.']),
-      left === 0 ? 'The defense night is tonight.' : `The defense night is in ${left} day${left === 1 ? '' : 's'}.`,
+      // (with the attacks over there is something better to look forward to)
+      ...(world.defense.over ? [featureMorning(world) ?? ''] : [left === 0 ? 'The defense night is tonight.' : `The defense night is in ${left} day${left === 1 ? '' : 's'}.`]),
     ];
   }
 

@@ -13,6 +13,7 @@ import { MINE_BURSTS, mineLook } from './mine/look';
 import { QUEEN_BURSTS, QUEEN_STEADY, queenLook } from './queen/look/look';
 import { RAISING_BURSTS, RAISING_STEADY, raisingLook } from './raising/look/look';
 import { SIEGE_BURSTS, siegeLook } from './siege/look/look';
+import { SUPPER_BURSTS, supperLook } from './supper/look/look';
 import { TRAIL_BURSTS, TRAIL_STEADY, trailLook } from './trail/look/look';
 
 /** A look asked about any feature's event: it answers for its own and has nothing to say about the rest. */
@@ -23,12 +24,13 @@ const look = <E extends FeatureEvent>(l: FeatureLook<E>) => ({
   blow: (e: FeatureEvent): Blow | null => (l.owns(e) ? l.blow(e) : null),
   toast: (e: FeatureEvent): string | null => (l.owns(e) ? l.toast?.(e) ?? null : null),
   track: (world: World): MusicName | 'quiet' | null => l.track?.(world) ?? null,
+  morning: (world: World): string | null => l.morning?.(world) ?? null,
 });
 
-const LOOKS = [look(mineLook), look(trailLook), look(growingLook), look(raisingLook), look(queenLook), look(descentLook), look(siegeLook)];
+const LOOKS = [look(mineLook), look(trailLook), look(growingLook), look(raisingLook), look(queenLook), look(descentLook), look(siegeLook), look(supperLook)];
 
 /** The features' effects, by name: the ones that play once, and the ones that go on while they are held. */
-export const FEATURE_BURSTS = { ...MINE_BURSTS, ...TRAIL_BURSTS, ...GROWING_BURSTS, ...RAISING_BURSTS, ...QUEEN_BURSTS, ...DESCENT_BURSTS, ...SIEGE_BURSTS } satisfies Bursts;
+export const FEATURE_BURSTS = { ...MINE_BURSTS, ...TRAIL_BURSTS, ...GROWING_BURSTS, ...RAISING_BURSTS, ...QUEEN_BURSTS, ...DESCENT_BURSTS, ...SIEGE_BURSTS, ...SUPPER_BURSTS } satisfies Bursts;
 export const FEATURE_STEADY = { ...TRAIL_STEADY, ...GROWING_STEADY, ...RAISING_STEADY, ...QUEEN_STEADY, ...DESCENT_STEADY } satisfies Bursts;
 export const FEATURE_STRIKES: Readonly<Record<string, SoundName>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.strikes)));
 export const FEATURE_MUSIC: Readonly<Record<string, MusicName>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.music)));
@@ -36,6 +38,11 @@ export const FEATURE_AMBIENCE: Readonly<Record<string, AmbienceName>> = Object.f
 /** What a feature has to say about the music now: a track, 'quiet', or null for nothing. */
 export function featureTrack(world: World): MusicName | 'quiet' | null {
   for (const l of LOOKS) { const t = l.track(world); if (t) return t; }
+  return null;
+}
+/** What the page between two days says of what is coming, where a feature has something: null for nothing. */
+export function featureMorning(world: World): string | null {
+  for (const l of LOOKS) { const t = l.morning(world); if (t) return t; }
   return null;
 }
 export const FEATURE_PROPS: Readonly<Record<string, readonly PropEffect[]>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.props)));

@@ -7,7 +7,7 @@ import type { WardRow } from '../data/wards';
 import type { Reward } from '../progress';
 import { isDefenseDay, nightNumber } from '../calendar';
 import type { World } from '../world';
-import { builtArea, stateIn } from '../here';
+import { areaIn, stateIn } from '../here';
 
 /** The night happens in the town, whatever else the game grows. */
 export const TOWN = 'town';
@@ -61,9 +61,11 @@ export const INN_DOOR = { id: 'inn-door', x: DOORS.inn.x, y: DOORS.inn.y - 12 };
 /** The shield over the inn: a dome round a point under its roof, which takes the monsters' blows before the door does. */
 export const INN_SHIELD = { id: 'inn-shield', x: DOORS.inn.x, y: DOORS.inn.y - 36 };
 
-/** A defense standing in the town. */
+/** A defense standing in the town, or down in the mine. */
 export interface Placed {
   id: string;
+  /** The area it stands in. Absent for the town. */
+  area?: string;
   /** A row id in data/wards.ts. */
   ward: string;
   x: number; y: number;
@@ -114,6 +116,8 @@ export interface DefenseState {
   wasDown: boolean;
   /** The signs of the coming night already shown on a defense day (see OMENS), so each is shown once, also across a save. */
   omens: { day: number; shown: Omen[] };
+  /** No night comes any more: the mage queen, who sent the monsters, is gone (features/siege/). Every third day is a day like any other. */
+  over: boolean;
 }
 
 /**
@@ -122,13 +126,13 @@ export interface DefenseState {
  * the play scene shows them (scenes/overlays/cutscene.ts).
  */
 export type Omen = 'morning' | 'scout' | 'dusk';
-export const newDefense = (): DefenseState => ({ placed: [], made: 0, night: null, sheltered: [], doneDay: 0, last: null, bellDay: 0, wasDown: false, omens: { day: 0, shown: [] } });
+export const newDefense = (): DefenseState => ({ placed: [], made: 0, night: null, sheltered: [], doneDay: 0, last: null, bellDay: 0, wasDown: false, omens: { day: 0, shown: [] }, over: false });
 
 /** What holding the inn pays on a defense day's night. */
 export const nightReward = (day: number): Reward => nightNumber(day) <= 1 ? DEFENSE.firstReward : DEFENSE.reward;
 
 /** Today ends in a defense night that has not happened yet. The bed says no until it has. */
-export const nightAhead = (world: World): boolean => isDefenseDay(world.time.day) && world.defense.doneDay !== world.time.day;
+export const nightAhead = (world: World): boolean => !world.defense.over && isDefenseDay(world.time.day) && world.defense.doneDay !== world.time.day;
 /** The night is on (or just decided): nobody leaves the town. */
 export const nightOn = (world: World): boolean => world.defense.night !== null;
 export const fighting = (world: World): boolean => world.defense.night?.phase === 'fight';
@@ -164,8 +168,16 @@ export const isDefenseActor = (a: Actor): boolean => a.kind === 'obstacle' && a.
 export const isBarrier = (a: Actor): boolean => isDefenseActor(a) && a.id !== INN_DOOR.id && a.id !== INN_SHIELD.id;
 export const isNightMonster = (a: Actor): boolean => a.kind === 'monster' && a.id.startsWith('night:');
 
-/** The town as its buildings stand (here.ts, `builtArea`). */
-export const town = (world: World) => builtArea(world, TOWN);
+/** The area a defense stands in, and those standing where the mage is. */
+export const areaOfPlaced = (p: Placed): string => p.area ?? TOWN;
+export const placedHere = (world: World): Placed[] => world.defense.placed.filter(p => areaOfPlaced(p) === world.mage.area);
+/** Can the mage set a defense down where he is? Not in the town once it is safe for good: they are for the mine then. */
+export const wardsHere = (world: World): boolean => areaIn(world, world.mage.area).wards === true && !(world.mage.area === TOWN && world.defense.over);
+/** A barrier set down here and now is up at once: in the town only while the monsters are in it, in the mine always. */
+export const risesNow = (world: World): boolean => world.mage.area !== TOWN || fighting(world);
+
+/** The town as it stands now, with what the features have put up in it (here.ts, `areaIn`). */
+export const town = (world: World) => areaIn(world, TOWN);
 export const townActors = (world: World): Actor[] => stateIn(world, TOWN).actors;
 /** The shield over the inn, while it stands. */
 export const innShield = (world: World): Actor | null => (world.defense.night?.shield ? townActors(world).find(a => a.id === INN_SHIELD.id && a.hp > 0) ?? null : null);

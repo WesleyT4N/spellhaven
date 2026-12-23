@@ -198,5 +198,7 @@
   "siege-thud": { "file": "audio/sfx/siege-thud.mp3", "volume": 0.5 },
   "siege-goes": { "file": "audio/sfx/siege-goes.mp3", "volume": 0.7 },
   "siege-ends": { "file": "audio/sfx/siege-ends.mp3", "volume": 0.65 },
-  "inn-opens": { "file": "audio/sfx/inn-opens.mp3", "volume": 0.45 }
+  "inn-opens": { "file": "audio/sfx/inn-opens.mp3", "volume": 0.45 },
+  "supper-set": { "file": "audio/sfx/supper-set.mp3", "volume": 0.6 },
+  "supper-toast": { "file": "audio/sfx/supper-toast.mp3", "volume": 0.6 }
 }

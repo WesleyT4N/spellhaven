@@ -19,7 +19,7 @@ stateDiagram-v2
 
 **When it is on.** It is on while he is in her hall, [the way down](the-way-down.md) is open and she is not beaten. (With the seal still shut, as in the snapshot `queen`, there is the duel and no attack.) The first time, he looks in on the town. If he comes back up without beating her the monsters draw back, and they are there again the next time: a line at the top of the screen says each. While it is on the clock stands still (`holdsClock`), so however long he takes nothing is lost, and nothing in the town is touched. A knock-out wakes him in the hall, so the attack goes on.
 
-**The morning after.** As he leaves the hall after she is gone, the night is over: `endDay` closes the day with the reason `dawn` and puts him before the old stair on the mountain at 6 AM. If that day had a raid still to come, this was it. Everybody is in the inn (`shelterAll`), the shield stands over it, a marker hangs over the door, and no music plays. When he comes up to the shield in front of the inn (`NEAR`) it goes down, and they come out one after another and walk to where they are by day (`walkBack` in `gossip.ts`). If he stays away it happens by itself at 10 AM.
+**The morning after.** As he leaves the hall after she is gone, the night is over: `endDay` closes the day with the reason `dawn` and puts him before the old stair on the mountain at 6 AM. If that day had a raid still to come, this was it, and no other comes after it (`defense.over`, see [Supper in the square](the-supper.md)). Everybody is in the inn (`shelterAll`), the shield stands over it, a marker hangs over the door, and no music plays. When he comes up to the shield in front of the inn (`NEAR`) it goes down, and they come out one after another and walk to where they are by day (`walkBack` in `gossip.ts`). If he stays away it happens by itself at 10 AM.
 
 **The two looks in.** `gathers` and `breaks` (`look/visions.ts`) are visions (see [A look in on somewhere else](scenes.md#a-look-in-on-somewhere-else)): his own town, as he has built it, in a stand-in World that is thrown away afterwards. In the first the monsters of a great raid stand at the east gate, the shield opens over the inn, and they hit it to no effect. It shows the shield whole whether or not he charged the four stones that day. In the second they stop, look at each other and walk off through the gates. `SiegeView` hands them to the play scene (`takeVision`).
 
@@ -27,6 +27,6 @@ stateDiagram-v2
 
 **The state.** `world.siege` holds the phase, whether he has seen it begin, and the steps until the next villager comes out. It goes through a save at any point.
 
-**Not here yet.** The raids on the town still come round every third night afterwards. That they stop for good, which Wes also decided, comes with the ending (see [Not here yet](not-here-yet.md)). Nobody has listened to the five sounds.
+**After it.** Once everybody is out, the first [supper in the square](the-supper.md) is that same evening. Nobody has listened to the five sounds.
 
 **To try it.** The snapshots `siege-begins`, `siege-ends` and `siege-dawn` open before the old stair, in the hall with her gone, and on the mountain the morning after. In the script language `siege <before|on|won|dawn|over>` puts it at any stage (see [Verification tools](verification-tools.md)).

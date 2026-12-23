@@ -50,6 +50,8 @@ interface VillagerSheet {
   idle: { file: string; cell: number; columns: Dir[] };
   rows: Dir[];
   walk: { file: string; frames: number; fps: number };
+  /** At the table, seen from the front only: the first frame holds what they have, the rest are a bite of it. `rest` is the steps between two bites. */
+  eat: { file: string; cell: number; frames: number; fps: number; rest: number };
 }
 
 /** Monsters are one 48px frame each for now, with their feet at this point. */
@@ -134,27 +136,32 @@ function drawCarried(c: Ctx, world: World, s: MageSheet, icon: string, bob: numb
 }
 
 /** A villager: the frame for their facing while they stand, their walk clip while they walk. */
-function drawVillager(c: Ctx, a: Actor, s: VillagerSheet): void {
+function drawVillager(c: Ctx, a: Actor, s: VillagerSheet, clock: number): void {
   const folder = VILLAGER_ART[a.row], x = a.x - s.foot.x, y = a.y - s.foot.y;
   if (a.state === 'walk') {
     const frame = Math.floor(a.t * s.walk.fps / STEP_HZ) % s.walk.frames;
     cell(c, `${folder}/${s.walk.file}`, frame * s.cell, s.rows.indexOf(a.dir) * s.cell, s.cell, s.cell, x, y);
+  } else if (a.state === 'eat') {
+    // each at a time of their own, so the table never lifts its spoons together
+    const bite = (s.eat.frames - 1) * STEP_HZ / s.eat.fps, round = bite + s.eat.rest, own = VILLAGERS.findIndex(v => v.id === a.row) * round / VILLAGERS.length;
+    const t = (a.t + clock + own) % round, frame = t < bite ? 1 + Math.floor(t * s.eat.fps / STEP_HZ) : 0, pad = (s.cell - s.eat.cell) / 2;
+    cell(c, `${folder}/${s.eat.file}`, frame * s.eat.cell, 0, s.eat.cell, s.eat.cell, x + pad, y + pad);
   } else {
     const pad = (s.cell - s.idle.cell) / 2;
     cell(c, `${folder}/${s.idle.file}`, s.idle.columns.indexOf(a.dir) * s.idle.cell, 0, s.idle.cell, s.idle.cell, x + pad, y + pad);
   }
 }
 
-/** A villager's (or a sheetless monster's) sprite alone: what throws its shadow. */
-export function drawBody(c: Ctx, a: Actor): void {
+/** A villager's (or a sheetless monster's) sprite alone: what throws its shadow. `clock` is the steps a cutscene has run for while the World stood still: they go on eating. */
+export function drawBody(c: Ctx, a: Actor, clock = 0): void {
   const s = a.kind === 'villager' ? villagerSheet() : undefined;
-  if (s) drawVillager(c, a, s);
+  if (s) drawVillager(c, a, s, clock);
   else sprite(c, SPRITES[a.row] ?? '', a.x - STANDEE_FOOT.x, a.y - STANDEE_FOOT.y);
 }
 
 /** A villager or monster, with a small health bar over it once it is hurt. Monsters are one frame each. */
-export function drawStandee(c: Ctx, a: Actor): void {
-  drawBody(c, a);
+export function drawStandee(c: Ctx, a: Actor, clock = 0): void {
+  drawBody(c, a, clock);
   if (a.hp >= a.maxHp) return;
   const x = Math.round(a.x) - 12, y = Math.round(a.y) - STANDEE_FOOT.y - 4;
   c.fillStyle = kitColor('ink');

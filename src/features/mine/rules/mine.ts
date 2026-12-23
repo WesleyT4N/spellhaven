@@ -18,6 +18,7 @@ import type { GameEvent } from '../../../game/events';
 import { pauseFor, type Tier } from '../../../game/hitFeel';
 import { spill } from '../../../game/drops';
 import { alive } from '../../../game/actors';
+import { packUp } from '../../../game/defense/placing';
 import { removeMonsters, spawnMonster } from '../../../game/monsters';
 import { rand } from '../../../game/rng';
 import { areaHere, stateIn } from '../../../game/here';
@@ -56,7 +57,7 @@ export function nextFloor(world: World, exit: string): number {
 
 /**
  * Make `floor` the floor the mage is on: a new layout from the World's dice, every rock whole, its monsters standing
- * on their spots. Pieces still lying on the floor he left come down with him. Returns where he arrives.
+ * on their spots. The defenses he set down and did not use are back in his pack, and pieces still lying on the floor he left come down with him. Returns where he arrives.
  */
 export function enterFloor(world: World, floor: number, events: GameEvent[], by: 'mouth' | 'lift' | 'hole' = 'mouth'): { x: number; y: number } {
   const seed = Math.floor(rand(world.rng) * 0x7fffffff) + 1;
@@ -67,6 +68,7 @@ export function enterFloor(world: World, floor: number, events: GameEvent[], by:
     lift: stop ? floor : world.mine.lift,
   };
   for (const a of removeMonsters(world, MINE, () => true)) delete world.states.actors[a.id];
+  packUp(world, MINE);
   const state = stateIn(world, MINE);
   state.actors = [];
   state.props = {};

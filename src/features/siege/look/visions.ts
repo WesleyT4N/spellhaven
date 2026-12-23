@@ -35,7 +35,7 @@ function standIn(real: World): World {
   w.time.day = Math.max(w.time.day, GREAT);
   while (!isDefenseDay(w.time.day)) w.time.day++;
   // its bell has rung and its signs have been seen
-  Object.assign(w.defense, { placed: [], night: null, doneDay: 0, bellDay: w.time.day, omens: { day: w.time.day, shown: ['morning', 'scout', 'dusk'] } });
+  Object.assign(w.defense, { placed: [], night: null, doneDay: 0, over: false, bellDay: w.time.day, omens: { day: w.time.day, shown: ['morning', 'scout', 'dusk'] } });
   w.floors.light = true;
   w.floors.charge = w.floors.charge.map(() => true);
   removeMonsters(w, TOWN, () => true);

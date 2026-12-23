@@ -688,4 +688,42 @@ for (const row of MONSTERS.filter(m => !m.own)) {
   assert.ok(open && 'foe' in open && open.foe === w.mage, 'with the wall gone it goes for him');
 }
 
+// ---- down in the mine: a defense stands there too, a dome is up at once, and what is not used comes back with him
+{
+  const w = newWorld(1);
+  play(w, 'teach; day 3; wait 2; floor 2; wait 1; give trap 2; give barrier 1; give ward 1');
+  const state = stateIn(w, 'mine');
+  state.actors = [];
+  const spot = (['n', 'e', 's', 'w'] as const).find(f => { play(w, `face ${f}`); return placeRefusal(w, 'barrier') === null; });
+  assert.ok(spot, 'there is room by the ladder');
+  const home = { x: w.mage.x, y: w.mage.y };
+  const set = play(w, 'place barrier; wait 1');
+  assert.equal(eventsOf(set, 'barrier-raised').length, 1);
+  const dome = must(state.actors.find(a => isBarrier(a)), 'the dome');
+  // it can be taken back while it stands, whole
+  assert.deepEqual(eventsOf(play(w, `walk ${spot} 20; lift`), 'defense-lifted').map(e => e.refund), [true]);
+  assert.ok(!state.actors.includes(dome) && !stateIn(w, 'mine').actors.some(isBarrier));
+  assert.equal(countItem(w.bag, 'barrier'), 1);
+  // broken through, it is gone for good
+  play(w, `tp ${home.x / 32} ${home.y / 32}; face ${spot}; place barrier; wait 1`);
+  must(stateIn(w, 'mine').actors.find(isBarrier), 'the dome again').hp = 0;
+  assert.equal(eventsOf(play(w, 'wait 2'), 'barrier-broken').length, 1);
+  assert.equal(w.defense.placed.length, 0);
+  assert.ok(!stateIn(w, 'mine').actors.some(isBarrier));
+  // a trap goes off under a monster there
+  play(w, `face ${spot}; place trap; wait 1`);
+  const trap = must(w.defense.placed[0], 'the trap');
+  assert.equal(trap.area, 'mine');
+  const fired = play(w, `monster rubble-mite ${trap.x / 32} ${trap.y / 32}; wait 3`);
+  assert.equal(eventsOf(fired, 'defense-fired').length, 1);
+  // that one is used, so only the whole one comes back as he goes on; the town's stay where they are
+  stateIn(w, 'mine').actors = [];
+  w.defense.placed.push({ id: 'ward:town', ward: 'trap', x: 224, y: 576, charges: 3, cd: 0 }, { ...trap, id: 'ward:whole', charges: 3, x: trap.x + 200 });
+  const had = countItem(w.bag, 'trap');
+  play(w, 'area mountain; wait 2');
+  assert.deepEqual(w.defense.placed.map(p => p.id), ['ward:town']);
+  assert.equal(countItem(w.bag, 'trap'), had + 1);
+  // and nowhere else
+  assert.equal(placeRefusal(w, 'trap'), 'far');
+}
 console.log('defense ok');

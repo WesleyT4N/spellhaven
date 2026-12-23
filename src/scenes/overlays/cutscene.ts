@@ -9,7 +9,8 @@
 //
 // `MemoryOverlay` is the same with someone who is only a memory (`MemoryScene`: the last mage at one of her old
 // spells, features/trail/): she comes into sight as the camera arrives, says her lines in her own babble voice as
-// they type out with her face beside them, and fades as the view goes back.
+// they type out with her face beside them, and fades as the view goes back. `SpokenOverlay`, which it is made of, is a scene in
+// which several people talk, each in the talk box's frame as they would to the mage (`Film`: the supper in the square, features/supper/).
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { Actor } from '../../game/actors';
 import type { UiInput } from '../controls';
@@ -26,7 +27,7 @@ export interface Ghost { actor?: string; x: number; y: number; t: number; shown:
 export interface MemoryScene { actor?: string; tall?: number; x: number; y: number; lines: readonly string[]; name: string; speaker: string; draw: Ghost['draw']; face: (c: Ctx, x: number, y: number) => void }
 
 /** What the play scene draws for a cutscene: the camera's shot, how far the view has left the one of play for it (0 to 1), and who stands there. In a `vision` the mage is not there, and nobody has signs over their heads. */
-export interface Cut { shot: Shot; away: number; extras: Actor[]; ghost?: Ghost; vision?: boolean }
+export interface Cut { shot: Shot; away: number; extras: Actor[]; ghost?: Ghost; vision?: boolean; /** The actor who is talking now. */ speaking?: string }
 /** The scene's side of it: the slot the cutscene fills while it runs. */
 export interface CutHost { cut: Cut | null }
 
@@ -44,6 +45,8 @@ export interface CutScene {
   waits?: boolean;
   /** It is a look in on somewhere else (vision.ts): it goes back to black instead of to the view of play. */
   vision?: boolean;
+  /** It ends as such a look does, going black where it is, though the mage is in it. */
+  darkens?: boolean;
 }
 
 /** Steps: the way out to a shot, before the first line when the camera has nowhere to go, coming up from black, the least a line stays, a line by itself, running off, the way back. */
@@ -69,6 +72,7 @@ export class CutsceneOverlay implements Overlay {
   constructor(protected host: CutHost, protected scene: CutScene) { this.rig = new Rig(this.shot()); }
 
   private shot(): Shot { const s = this.scene.shots; return s[Math.min(this.page, s.length - 1)] ?? { x: 0, y: 0, zoom: 1, pitch: 36, turn: 0 }; }
+  private get darkens(): boolean { return this.scene.vision === true || this.scene.darkens === true; }
   private next(phase: CutsceneOverlay['phase']): void { this.phase = phase; this.t = 0; if (phase === 'back') this.turned = this.gone; }
   /** Which line is up, or was last, from 0. */
   get at(): number { return this.page; }
@@ -97,7 +101,7 @@ export class CutsceneOverlay implements Overlay {
         if (this.t >= FLEE) this.next('back');
         break;
       case 'back':
-        if (!this.scene.vision) this.gone = this.turned * (1 - part(this.t, BACK));
+        if (!this.darkens) this.gone = this.turned * (1 - part(this.t, BACK));
         if (this.t >= BACK) { this.host.cut = null; return 'close'; }
     }
     this.frame = Math.max(0, Math.min(1, this.frame + (this.phase === 'lines' ? 1 : -1) / FRAME_IN));
@@ -124,7 +128,7 @@ export class CutsceneOverlay implements Overlay {
   }
 
   draw(c: Ctx): void {
-    const coming = this.scene.opens === 'dark' ? 1 - ease(part(this.age, DARK)) : 0, going = this.scene.vision && this.phase === 'back' ? ease(part(this.t, BACK - 6)) : 0;
+    const coming = this.scene.opens === 'dark' ? 1 - ease(part(this.age, DARK)) : 0, going = this.darkens && this.phase === 'back' ? ease(part(this.t, BACK - 6)) : 0;
     if (coming > 0 || going > 0) {
       c.fillStyle = `rgba(12, 10, 24, ${Math.max(coming, going)})`;
       c.fillRect(0, 0, view.w, H);
@@ -154,28 +158,47 @@ export class CutsceneOverlay implements Overlay {
   }
 }
 
-/** How fast she talks, in letters a step, and how long a finished line stays by itself, in steps. */
-const MEMORY_SPEED = 0.7, MEMORY_REST = 200;
+/** Somebody who speaks in a cutscene: the name over their line, whose voice it is (a row of assets/audio/voices.json) and their face for the talk box's portrait. `actor` is who of the World it is, if anybody. */
+export interface Speaker extends Pick<MemoryScene, 'name' | 'speaker' | 'face'> { actor?: string }
+/** One line of a scene in which people talk: somebody's, or the story's own. */
+export interface Spoken { text: string; by: Speaker | null }
+/**
+ * A scene in which people talk among themselves (the supper in the square, features/supper/): its lines, the shot each is read over, and
+ * the page that follows it, if any. It comes up from black and goes back to black. `after` is handed the scene's side of a cutscene, for a page that has a view of its own.
+ */
+export interface Film { lines: readonly Spoken[]; shots: readonly Shot[]; after?: (host: CutHost, over: () => void) => Overlay }
 
-export class MemoryOverlay extends CutsceneOverlay {
+/** How fast somebody talks, in letters a step, and how long a finished line stays by itself, in steps. */
+const TALK_SPEED = 0.7, TALK_REST = 200;
+
+/** A cutscene in which people speak: a line of somebody's is a villager's talk in every way (the same box, their face and name, typed out in their own voice), and the story's own lines are as in any cutscene. */
+export class SpokenOverlay extends CutsceneOverlay {
   private said = 0;
-  private voice: Babbler;
+  private voices = new Map<string, Babbler>();
 
-  constructor(host: CutHost, private who: MemoryScene, shots: readonly Shot[]) {
-    super(host, { lines: who.lines, shots, opens: 'away' });
-    this.voice = new Babbler(voiceFor(who.speaker));
+  /** `ended` is called as it closes. */
+  constructor(host: CutHost, private spoken: readonly Spoken[], scene: Omit<CutScene, 'lines'>, private ended?: () => void) { super(host, { ...scene, lines: spoken.map(l => l.text) }); }
+
+  private get by(): Speaker | null { return this.spoken[this.page]?.by ?? null; }
+  /** The frame is up and a line is being said or read. */
+  get saying(): boolean { return this.phase === 'lines'; }
+  /** Somebody's line is being typed out now. */
+  protected get talking(): boolean { return this.saying && this.by !== null && this.said < this.line().length; }
+
+  private voice(who: string): Babbler {
+    let v = this.voices.get(who);
+    if (!v) { v = new Babbler(voiceFor(who)); this.voices.set(who, v); }
+    return v;
   }
 
-  /** She has come into sight and is saying a line. */
-  get saying(): boolean { return this.phase === 'lines'; }
-
   protected override lineOver(press: boolean): boolean {
-    const line = this.line(), before = this.said;
-    this.said = Math.min(line.length, this.said + MEMORY_SPEED);
-    this.voice.step(line, Math.floor(before), Math.floor(this.said));
+    const line = this.line(), before = this.said, by = this.by;
+    if (!by) return super.lineOver(press);
+    this.said = Math.min(line.length, this.said + TALK_SPEED);
+    this.voice(by.speaker).step(line, Math.floor(before), Math.floor(this.said));
     if (this.said < line.length) { if (press) { this.said = line.length; this.t = 0; } return false; }
     if (before < line.length) this.t = 0;
-    if (!press && this.t < MEMORY_REST) return false;
+    if (!press && this.t < TALK_REST) return false;
     // the last line stays written while the frame leaves
     if (this.page + 1 < this.scene.lines.length) this.said = 0;
     return true;
@@ -183,16 +206,31 @@ export class MemoryOverlay extends CutsceneOverlay {
 
   override update(ui: UiInput): 'close' | void {
     const over = super.update(ui), cut = this.host.cut;
+    if (cut) cut.speaking = this.talking ? this.by?.actor : undefined;
+    if (over) this.ended?.();
+    return over;
+  }
+
+  protected override place(c: Ctx): Rect { return this.by ? talkBox() : super.place(c); }
+  protected override drawFrame(c: Ctx, b: Rect): void { super.drawFrame(c, b); if (this.by) drawPortrait(c, b, this.by.face); }
+  protected override drawLine(c: Ctx, b: Rect): void {
+    if (this.by) drawSaid(c, b, { name: this.by.name, line: this.line(), shown: this.said });
+    else super.drawLine(c, b);
+  }
+}
+
+export class MemoryOverlay extends SpokenOverlay {
+  constructor(host: CutHost, private who: MemoryScene, shots: readonly Shot[]) {
+    super(host, who.lines.map(text => ({ text, by: who })), { shots, opens: 'away' });
+  }
+
+  override update(ui: UiInput): 'close' | void {
+    const over = super.update(ui), cut = this.host.cut;
     if (cut) {
       const shown = this.phase === 'out' ? Math.max(0, this.t / OUT * 2 - 1) : this.phase === 'back' ? Math.max(0, 1 - this.t / 30) : 1;
-      const talking = this.phase === 'lines' && this.said < this.line().length, was = cut.ghost;
+      const talking = this.talking, was = cut.ghost;
       cut.ghost = { actor: this.who.actor, x: this.who.x, y: this.who.y, draw: this.who.draw, t: (was?.t ?? 0) + 1, shown, talking, been: was?.talking === talking ? was.been + 1 : 0 };
     }
     return over;
   }
-
-  /** A villager's talk in every way: the same box, her face in the portrait's frame, her name, and the line typed out under it. */
-  protected override place(): Rect { return talkBox(); }
-  protected override drawFrame(c: Ctx, b: Rect): void { super.drawFrame(c, b); drawPortrait(c, b, this.who.face); }
-  protected override drawLine(c: Ctx, b: Rect): void { drawSaid(c, b, { name: this.who.name, line: this.line(), shown: this.said }); }
 }

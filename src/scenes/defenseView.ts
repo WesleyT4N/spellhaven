@@ -13,13 +13,13 @@ import { monsterRow, type MonsterRow } from '../game/data/monsters';
 import { elementPip } from './monsterView';
 import { heldItem } from '../game/bag';
 import { TILE } from '../game/area';
-import { bossActor, DEFENSE, DEFENSES_UNLOCK, innHealth, isBarrier, minutesToNight, mudOf, placeSpot, shieldHealth, TOWN, type Placed } from '../game/defense';
+import { bossActor, DEFENSE, DEFENSES_UNLOCK, innHealth, isBarrier, minutesToNight, mudOf, placeSpot, placedHere, shieldHealth, wardsHere, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import type { ParticleFx } from './particleFx';
 import { clockText, ROUGH_MINUTES } from '../game/calendar';
 import type { World } from '../game/world';
-import { stateHere, stateIn } from '../game/here';
+import { stateHere } from '../game/here';
 import type { HdView } from './hdView';
 import type { HitFeelView } from './hitFeelView';
 import { timeText } from './overlays/bench';
@@ -39,21 +39,20 @@ function drawLook(c: Ctx, name: string, x: number, y: number, t: number, row = 0
   cell(c, s.file, frame * s.w, Math.min(row, (s.rows ?? 1) - 1) * s.h, s.w, s.h, Math.round(x) - s.foot[0], Math.round(y) - s.foot[1]);
 }
 
-const raised = (world: World, p: Placed): boolean => stateIn(world, TOWN).actors.some(a => a.id === p.id);
+const raised = (world: World, p: Placed): boolean => stateHere(world).actors.some(a => a.id === p.id);
 
 /** Under the characters: trap runes glowing on the ground (fewer embers as its bursts are used). A sleeping barrier's ring is particles (BarrierView). */
 export function drawDefensesGround(c: Ctx, world: World): void {
-  if (world.mage.area !== TOWN) return;
-  for (const p of world.defense.placed) {
+  for (const p of placedHere(world)) {
     const row = wardRow(p.ward);
     if (row?.kind === 'trap') drawLook(c, 'trap', p.x, p.y, world.step, row.charges - p.charges);
   }
 }
 
-/** With a defense in hand in the town: the square of ground it would take, pale where it can go and red where it cannot. */
+/** With a defense in hand where one can stand: the square of ground it would take, pale where it can go and red where it cannot. */
 export function drawPlaceGhost(c: Ctx, world: World): void {
   const row = wardRow(heldItem(world) ?? '');
-  if (!row || world.mage.area !== TOWN || !unlocked(world, DEFENSES_UNLOCK)) return;
+  if (!row || !wardsHere(world) || !unlocked(world, DEFENSES_UNLOCK)) return;
   // the whole tiles it will take: placing snaps to the tile grid
   const at = placeSpot(world, row), half = row.size * TILE / 2;
   const x = at.x - half, y = at.y - half, w = half * 2, h = half * 2;
@@ -68,7 +67,7 @@ export function drawPlaceGhost(c: Ctx, world: World): void {
 
 /** The frost wards, which stand up and so are drawn in order with the characters. */
 export function wardsStanding(world: World): Placed[] {
-  return world.mage.area === TOWN ? world.defense.placed.filter(p => wardRow(p.ward)?.kind === 'ward') : [];
+  return placedHere(world).filter(p => wardRow(p.ward)?.kind === 'ward');
 }
 /**
  * One frost ward on the stage: bright, or dim once most of its pulses are spent. Its frames come from the fixed atlas,
@@ -99,7 +98,8 @@ export class BarrierView {
   private rising = new Map<string, number>();
   /** The barriers that stood last step: where, and how worn. */
   private stood = new Map<string, { x: number; y: number; worn: 0 | 1 | 2 }>();
-  private seen = false;
+  /** The area they stood in: another's are not gone, only out of sight. */
+  private seen = '';
 
   onEvents(events: readonly GameEvent[]): void {
     for (const e of events) if (e.type === 'barrier-raised') this.rising.set(e.id, 0);
@@ -108,8 +108,8 @@ export class BarrierView {
   /** Once a step: hold each sleeping barrier's ring and each raised one's dome, and let one that stood last step and is gone go out. */
   step(world: World, parts: ParticleFx): void {
     for (const [id, t] of this.rising) { if (t >= RISE) this.rising.delete(id); else this.rising.set(id, t + 1); }
-    const here = world.mage.area === TOWN, now = here ? stateIn(world, TOWN).actors.filter(isBarrier) : [];
-    if (here && this.seen) for (const [id, s] of this.stood) if (!now.some(a => a.id === id)) parts.burst(FALL[s.worn], s.x, s.y);
+    const here = world.mage.area, now = stateHere(world).actors.filter(isBarrier);
+    if (here === this.seen) for (const [id, s] of this.stood) if (!now.some(a => a.id === id)) parts.burst(FALL[s.worn], s.x, s.y);
     this.stood.clear();
     for (const a of now) {
       const worn = wornOf(a);
@@ -117,7 +117,7 @@ export class BarrierView {
       // a stage of wear is another recipe, so the top hoop goes out
       parts.hold(`barrier:${a.id}:${worn}`, DOME[worn], a.x, a.y);
     }
-    if (here) for (const p of world.defense.placed) if (wardRow(p.ward)?.kind === 'barrier' && !raised(world, p)) parts.hold(`barrier:${p.id}:asleep`, 'dome-asleep', p.x, p.y);
+    for (const p of placedHere(world)) if (wardRow(p.ward)?.kind === 'barrier' && !raised(world, p)) parts.hold(`barrier:${p.id}:asleep`, 'dome-asleep', p.x, p.y);
     this.seen = here;
   }
 
@@ -143,8 +143,7 @@ export function slowedFx(parts: ParticleFx, world: World): void {
 
 /** The mud moat round each frost ward whose ground an earth spell has churned, held for as long as it is wet. */
 export function moatFx(parts: ParticleFx, world: World): void {
-  if (world.mage.area !== TOWN) return;
-  for (const p of world.defense.placed) if (mudOf(p) > 0) parts.hold(`moat:${p.id}`, 'moat-mud', p.x, p.y);
+  for (const p of placedHere(world)) if (mudOf(p) > 0) parts.hold(`moat:${p.id}`, 'moat-mud', p.x, p.y);
 }
 
 /** Start the effects a step's events call for. */

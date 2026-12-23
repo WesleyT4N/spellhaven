@@ -7,10 +7,10 @@ import { STEP_HZ } from '../clock';
 import { spellRow } from '../data/spells';
 import { wardRow } from '../data/wards';
 import { eventsOf, type GameEvent } from '../events';
-import { findActor } from '../here';
+import { actorsHere, findActor } from '../here';
 import { mire } from '../states';
 import type { World } from '../world';
-import { TOWN, townActors, type Placed } from './state';
+import { areaOfPlaced, type Placed } from './state';
 
 export const MOAT = {
   /** How long the mud lasts once churned, in steps (20 s); more earth on it tops it up, to at most `longest` times that. */
@@ -35,13 +35,14 @@ const churns = (spell: string): boolean => spellRow(spell).effects.some(e => e.t
 export function stepMoats(world: World, events: GameEvent[]): void {
   const placed = world.defense.placed.filter(muddies);
   if (!placed.length) return;
-  if (world.mage.area === TOWN) churn(world, events, placed);
+  const here = (p: Placed): boolean => areaOfPlaced(p) === world.mage.area;
+  churn(world, events, placed.filter(here));
   for (const p of placed) {
     const mud = mudOf(p);
     if (mud <= 0) continue;
     p.mud = mud - 1;
-    if (world.mage.area === TOWN && mud % MOAT.every === 0) {
-      for (const a of townActors(world)) {
+    if (here(p) && mud % MOAT.every === 0) {
+      for (const a of actorsHere(world)) {
         if (a.kind === 'monster' && a.team === 'wild' && alive(a) && Math.hypot(a.x - p.x, a.y - p.y) <= MOAT.reach) mire(world, events, { id: p.id, team: 'town' }, a);
       }
     }

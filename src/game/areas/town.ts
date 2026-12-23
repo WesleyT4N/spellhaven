@@ -9,7 +9,7 @@ import { blob, newArea, patch, stroke, TILE, type Area, type Prop } from '../are
 export const COLS = 48;
 export const ROWS = 28;
 
-const town: Area = newArea('town', COLS, ROWS);
+const town: Area = { ...newArea('town', COLS, ROWS), wards: true };
 // The square is cobbled and its edge is uneven. The cobbles run a little way out along each road and then give
 // way to worn dirt lanes, which wind instead of turning square corners. Footpaths lead to the doors off the road.
 blob(town, 'dirt', 7.2, 22.6, 4.6, 3);                                                                    // Tobin's field

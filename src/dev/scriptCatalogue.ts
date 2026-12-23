@@ -97,6 +97,7 @@ export function scriptCatalogue(): ScriptEntry[] {
     const base = { section: 'Villagers', group: v.name, who: v.name, max: TALK, tokens: [TOWN, NAME] };
     add({ ...base, id: `villager.${v.id}.hello`, label: 'First meeting', note: 'The first time the mage talks to them.' });
     add({ ...base, id: `villager.${v.id}.day`, label: 'By day', note: 'One line per talk, in order, then round again.', most: 8 });
+    add({ ...base, id: `villager.${v.id}.peace`, label: 'By day, once the town is safe', note: 'After the mage queen is gone for good, instead of the lines above. One line per talk, in order, then round again.', most: 8 });
     add({ ...base, id: `villager.${v.id}.evening`, label: 'In the evening', note: 'At home after 6 PM.' });
     add({ ...base, id: `villager.${v.id}.hurt`, label: 'While hurt', note: 'Said instead of anything else while they are injured.' });
     const feel = (s: 'wet' | 'muddy'): string => (v.feels[s] === 'likes' ? ' They like it, so it adds a little friendship once a day.' : v.feels[s] === 'dislikes' ? ' They dislike it.' : '');

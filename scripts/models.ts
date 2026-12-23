@@ -15,6 +15,7 @@ import { GROWTH_SOURCES } from '../art-src/models/growth';
 import { HALL_SOURCES } from '../art-src/models/hall';
 import { HINGE, SOURCES as MADE, boxOf } from '../art-src/models/models';
 import { AREAS } from '../src/game/areas';
+import { TABLE_SIZE, TABLE_SPRITE } from '../src/features/supper/rules/tables';
 import { writeModel, type ModelFile } from '../src/engine/modelFile';
 import { addModel } from '../src/engine/assets';
 import { depthOf, ownShape, shapeOf, shapes } from '../src/scenes/shapes';
@@ -45,6 +46,8 @@ export function boxSizes(): Map<string, { w: number; h: number; fx: number; fy: 
     for (const sprite of [p.sprite, ...(p.stages ?? [])]) note(sprite, p.w, p.h, p.foot, area.id);
     for (const f of Object.values(p.faces ?? {})) if (f) note(f.sprite, f.w, f.h, f.foot, area.id);
   }
+  // what a feature stands in an area only now and then (supper in the square)
+  note(TABLE_SPRITE, TABLE_SIZE.w, TABLE_SIZE.h, TABLE_SIZE.foot, 'supper');
   // pictures a prop wears in place of its own while the game runs, at its size (the tower's bench before it is mended, towerView.ts)
   for (const [worn, own] of Object.entries(WORN_FOR)) for (const turn of ['', '-e', '-n', '-w']) {
     const s = out.get(`${own}${turn}.png`);

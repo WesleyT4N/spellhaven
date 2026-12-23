@@ -2,7 +2,8 @@
 // It is only for show: the shield holds however long he takes, nothing in the town is touched, and the day's clock stands still
 // (content.ts), so there is no hurry. If he comes back up without beating her they draw back, and are there again the next time.
 // Once she is gone and he leaves her hall, the night is over: he comes out on the mountain at first light, and walks home to a
-// quiet town with the shield still standing. It goes down as he reaches it, and everybody comes out.
+// quiet town with the shield still standing. It goes down as he reaches it, and everybody comes out. No night comes to the town
+// after it (`DefenseState.over`).
 import { DOORS } from '../../../game/areas/town';
 import { INN_SHIELD, TOWN } from '../../../game/defense/state';
 import { letOut, shelterAll } from '../../../game/defense/night';
@@ -19,8 +20,9 @@ function dayBreaks(world: World, events: GameEvent[]): void {
   world.siege.phase = 'dawn';
   events.push({ type: 'siege-broke' });
   shelterAll(world);
-  // whatever was to come tonight was this
+  // whatever was to come tonight was this, and nobody is left to send another
   world.defense.doneDay = world.time.day;
+  world.defense.over = true;
   const outside = areaIn(world, OUTSIDE), stair = outside.exits.find(e => e.id === STAIR);
   endDay(world, events, 'dawn', { area: OUTSIDE, ...(stair ? { x: (stair.x0 + stair.x1) / 2, y: stair.y1 + 24 } : outside.start) });
 }
