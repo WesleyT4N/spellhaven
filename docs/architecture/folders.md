@@ -58,7 +58,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/settings.ts` | The player's keys and volumes, kept in storage |
 | `src/scenes/touch.ts` | Where the touch buttons sit and which one a finger is on |
 | `src/scenes/hudParts.ts` | The names the HUD's parts say as they are drawn, for the overlap check |
-| `src/scenes/hudNews.ts` | `HudNews`: what on the HUD has just changed, for the spell's name and the skies beside the clock, which show for a moment |
+| `src/scenes/hudNews.ts` | `HudNews`: what on the HUD has just changed, for the spell's name, which shows for a moment |
 | `src/scenes/spellCard.ts` | The spell being made as one small card: its elements' colours, its shape and its gems |
 | `src/scenes/hudRoom.ts` | What of the screen the HUD covers, for the story's arrow to keep clear of |
 | `src/scenes/layout.ts` | Where the HUD's bars sit and what a tap or click landed on |
@@ -81,7 +81,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/furnitureView.ts` | The floating spell: the room's grid on the floor and the square a floating piece would take, how high the piece hangs, and its key hints |
 | `src/scenes/gardenView.ts` | The garden's soil, with Tobin's plots, and its crops |
 | `src/scenes/landView.ts` | How the living ground looks: `LandGround`, the ash, flowers, ditches and water on the ground, and `LandView`, the tall grass and the flames on the HD stage |
-| `src/scenes/weatherFx.ts` | How the weather looks: `WeatherView`, the rain, fog, lightning and the stormglass's little sky, and `drawForecast`, the two skies beside the clock |
+| `src/scenes/weatherFx.ts` | How the weather looks: `WeatherView`, the rain, fog, lightning and the stormglass's little sky |
 | `src/scenes/timberView.ts` | A tree being cut: its cut stills, its shake, its fall and its stump, and `pose`, the same for a tree's model on the HD stage |
 | `src/scenes/dropView.ts` | The pieces of a drop on the HD stage: each one its item's icon at twice its size as a small card, hovering while it rests |
 | `src/scenes/iris.ts` | The circle that closes on the mage as he walks out of an area and opens on him in the next: `irisRadius`, `irisFull`, `drawIris`, `IRIS_OPEN_STEPS` |

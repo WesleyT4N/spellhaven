@@ -162,9 +162,9 @@ export function defenseFx(parts: ParticleFx, events: readonly GameEvent[]): void
 
 // --- the HUD -------------------------------------------------------------------------------------------------
 
-/** Top middle; on a narrow screen it moves left, clear of the forecast beside the clock and of the touch menu buttons. */
+/** Top middle. */
 const hudBox = (world?: World): { x: number; y: number; w: number; h: number } =>
-  ({ x: Math.min(Math.round(view.w / 2) - 90, view.w - 375), y: 8, w: 180, h: 42 + (world && shieldHealth(world) ? SHIELD_ROW : 0) });
+  ({ x: Math.round(view.w / 2) - 90, y: 8, w: 180, h: 42 + (world && shieldHealth(world) ? SHIELD_ROW : 0) });
 /** The room the shield's own bar takes in the panel, above the inn's, on a night that has one. */
 const SHIELD_ROW = 12;
 /** Where the health box at the top left ends, with a little air: nothing of the night's comes further left. */

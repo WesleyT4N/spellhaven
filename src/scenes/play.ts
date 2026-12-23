@@ -31,7 +31,7 @@ import { touchActive } from '../engine/input';
 import { drawBody, drawMage, drawStandee, staffTip } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
-import { clockBottom, clockBox, drawClock, drawClockText, skyColour } from './day';
+import { clockBottom, drawClock, drawClockText, skyColour } from './day';
 import { leftBottom, rowShapes } from './layout';
 import { nightPanels, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
@@ -77,7 +77,7 @@ import { talkTag } from './requestText';
 import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
 import { TimberView } from './timberView';
-import { drawForecast, forecastBox, WeatherView } from './weatherFx';
+import { WeatherView } from './weatherFx';
 import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
@@ -300,7 +300,7 @@ export class PlayScene implements Scene {
       this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
     }
     this.onEvents(events);
-    this.news.step(this.world, events);
+    this.news.step(events);
     if (!frozen) { stepFx(this.fx); stepNotes(this.notes); stepRemarks(this.remarks, who => this.inView(who)); this.holdSteady(); this.particles.step(this.world, staffTip(this.world, this)); }
     else if (onStairs(this.world)) { this.holdSteady(); this.particles.step(this.world, staffTip(this.world, this)); } // the fire burns on while he walks the stairs
     this.feel.step(frozen && !crossing); // on his way through an exit the world stands still too, but nobody was struck: the picture must not shudder
@@ -556,11 +556,10 @@ export class PlayScene implements Scene {
 
   /** The HUD's pictures. Each part says its name as it is drawn (hudParts.ts), and its words come in drawHudWords under the same name. */
   drawHudPictures(c: Ctx): void {
-    const world = this.world, quest = questBox(c, world, this.quests), skies = forecastBox(world, clockBox(), this.news);
-    if (!this.overlays.open) drawStoryEdge(c, world, this.camera(), r => hudCovers(world, quest, r, [skies, ...this.views.map(f => f.hudRoom?.(world) ?? null)])); // K: the way to what the story points at
+    const world = this.world, quest = questBox(c, world, this.quests);
+    if (!this.overlays.open) drawStoryEdge(c, world, this.camera(), r => hudCovers(world, quest, r, this.views.map(f => f.hudRoom?.(world) ?? null))); // K: the way to what the story points at
     drawHud(c, world);
     drawClock(c, world);
-    drawForecast(c, world, skies);
     drawQuest(c, world, this.quests);
     drawNightHud(c, world); // I
     for (const f of this.views) f.hud?.(c, world);

@@ -59,7 +59,7 @@ ICONS = {
         '.addddddda.',
         '..aaaaaaa..',
     ]),
-    # the four skies (src/game/data/skies.ts), beside the clock and over the stormglass
+    # the four skies (src/game/data/skies.ts), over the stormglass and in the dev menus
     'icon_sky_clear': ({'a': INK, 'b': 'ffe37a', 'c': 'ffb04a', 'd': CREAM}, [
         '......a......',
         '.a...aba...a.',
