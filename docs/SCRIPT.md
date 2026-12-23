@@ -127,8 +127,9 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `supper.chat.<talk>` | What they talk over at a later supper, one talk a night. Who says each line is in `CHATS` in `src/features/supper/rules/tables.ts` | 3 | 120 | `{town}`, `{name}` |
 | `supper.page.today`, `.tomorrow`, `.days` | The page between two days: when the next supper is | 1 | 44 | `{n}` in `.days` |
 | `supper.end.line`, `supper.end.button` | The last page of the story | 1 | 60, 18 | `{town}`, `{name}` |
+| `growth.level` | The growing town, a line at the top of the screen: the town has reached a level | 1 | 60 | `{n}`, the level |
 | `growth.stones`, `.laid.<building>`, `.travellers`, `.woke.<what>`, `.way.<element>`, `.bathed`, `.hill` | The growing town, a line at the top of the screen: a load of stone has come, stones are laid for a building, the travellers arrive, a building wakes, where the way gate leads, out of the bath, the hill is clear | 1 | 60 | none |
-| `growth.lay.title`, `.lay.button`, `growth.choose.title`, `.choose.stay` | The heading and the button of the list of homes and of the choice between the travellers | 1 | 24 a heading, 16 and 14 a button | none |
+| `growth.lay.title`, `.plans.title`, `.lay.button`, `growth.choose.title`, `.choose.stay` | The heading and the button of the list of homes and of the choice between the travellers | 1 | 24 a heading, 16 and 14 a button | none |
 | `growth.<home>.offer`, `growth.lay.cat` | In the list of homes, its owner on what the stone house will do; Maren in its place while Wick's cat is stuck on her roof | 1 | 76, 64 | none |
 | `growth.sela.*`, `growth.orrin.*` | A traveller: `offer` on their card in the choice (84 characters), and over their head when the mage talks to them, `next` while the other builds first, `site` while their building goes up, `home` once it stands | 1 | 48 | none |
 | `beat.<id>.goal` | The quest tracker's line (and the quest log's) while it is the thing to do | 1 | 40 | `{n}`, `{of}` in `beat.meet.goal` only |

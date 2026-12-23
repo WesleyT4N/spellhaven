@@ -19,7 +19,7 @@ export function growingScript(): ScriptEntry[] {
   for (const id of [...HOMES.map(h => h.id), ...NEWCOMERS.map(n => n.building)]) {
     add({ ...growing, id: `growth.laid.${id}`, label: `Stones laid: ${id}`, note: `${top}: the stones for this building have been laid, and wait for the mage's spells.`, max: 60 });
   }
-  add({ ...growing, id: 'growth.level', label: 'The town reaches a level', note: `${top} once enough jobs are finished and nights are won. {n} is the level.`, max: 60 });
+  add({ ...growing, id: 'growth.level', label: 'The town reaches a level', note: `${top} once enough jobs are finished and nights are won. {n} is the level.`, max: 60, tokens: ['{n}'] });
   add({ ...growing, id: 'growth.stones', label: 'A load of stone arrives', note: `${top} right after the town reaches a level. The mage uses it to choose whose home is built in stone.`, max: 60 });
   add({ ...growing, id: 'growth.plans.title', label: "The town's plans", note: 'The heading over the same list while there is no stone to give yet.', max: 24 });
   add({ ...growing, id: 'growth.lay.title', label: 'The choice of whose home is next', note: 'The heading over the list of homes.', max: 24 });

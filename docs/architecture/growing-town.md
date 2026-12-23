@@ -1,22 +1,28 @@
 # The growing town
 
-A new game starts with four huts where the homes are, a ruin for a tower and a hill gone wild, and the mage's own deeds and spells bring them back. Wes decided how on three cards (2026-12-21): a hut becomes a stone house by casting on it, the mage picks whose home is next from a list, and two travellers both come to stay, one after the other. It has a folder of its own, `src/features/growing/` (see [Features](features.md)): in `rules/` the tables are `tables.ts`, the step `town.ts`, what the town and the hill look like in each state `grown.ts`, and what the finished buildings do for the mage `boons.ts`; how it shows and sounds is `look/`, its dev tools `dev/`. Every number, who the travellers are and what each building does are Claude's placeholders.
+A new game starts with four huts where the homes are, a ruin for a tower and a hill gone wild, and the mage's own deeds and spells bring them back. Wes decided how on three cards (2026-12-21): a hut becomes a stone house by casting on it, the mage picks whose home is next from a list, and two travellers both come to stay, one after the other. When they start is his too (2026-12-22): the town has XP of its own, from finished jobs and won attacks, and its first home comes about day 8, its fourth about day 17. It has a folder of its own, `src/features/growing/` (see [Features](features.md)): in `rules/` the tables are `tables.ts`, the town's levels `levels.ts`, the step `town.ts`, what the town and the hill look like in each state `grown.ts`, and what the finished buildings do for the mage `boons.ts`; how it shows and sounds is `look/`, its dev tools `dev/`. Every number, who the travellers are and what each building does are Claude's placeholders.
 
 Only a game started from New game grows (`beginTown`, through `newGame`). A bare World, and a save from before version 23, has `world.town.growing` false and keeps the finished town, tower and hill.
 
 ```mermaid
 flowchart TD
-  jobs["request-done, whoever asked"] --> count["town.jobs"]
-  count -- "2 of them (JOBS_PER_LOAD)" --> load["a load of stone on the square<br/>stones-came"]
+  jobs["request-done, whoever asked<br/>1 town XP"] --> xp["town.xp"]
+  nights["night-ended, won<br/>10 town XP"] --> xp
+  xp -- "30, then 15 more each time (LEVEL_XP)" --> level["the town's next level<br/>town-level"]
+  level -- "a home is still a hut" --> load["a load of stone on the square<br/>stones-came"]
   load -- "interact: HomesOverlay" --> lay["Act lay: the hut comes down,<br/>its stones are laid (site-opened)"]
   lay -- "3 earth spells (COURSES)" --> walls["the walls rise a course at a time<br/>course-raised"]
   walls -- "1 wind spell" --> stone["the roof comes down<br/>building-raised"]
-  stone -- "2 stone homes" --> two["Sela and Orrin wait on the square<br/>travellers-came"]
+  level -- "every home is stone" --> two["Sela and Orrin wait on the square<br/>travellers-came"]
   two -- "interact: TravellersOverlay" --> wel["Act welcome: who builds first<br/>newcomer-settled, site-opened"]
   wel --> nwalls["raised the same way"]
-  nwalls -- "the first one's building stands" --> other["the other's stones are laid"] --> nwalls
+  nwalls -- "it stands, and one more level" --> other["the other's stones are laid"] --> nwalls
   stone -- "the right spell" --> boon["awake until the next morning<br/>building-woke, town.boons"]
 ```
+
+**The town's levels.** Every finished request, whoever asked, is worth 1 town XP, and every won defense night 10 (`TOWN_XP`); mining and exploring give none. The XP is only counted, never spent (`town.xp`). The town starts at level 1, level 2 takes 30 XP and each one after it 15 more, up to level 7 (`TOP_LEVEL`), and each level after the first brings one building: the four homes, then the two travellers' (`buildingsDue`). The numbers are set by the week's bot, played on to day 24: finishing the jobs it is asked for and winning its nights, it raises its homes on days 8, 11, 14 and 17, the bathhouse on day 20 and the way gate on day 23. A lost night puts it back by a few days.
+
+While there is a building to come and no stones wait, the town's plans stand on the square where the load is set down (`town-plans`, in `townNow`).
 
 **One building.** Each home, and each newcomer's building, is a `Site` in `world.town`: how it looks (`hut`, `laid`, `stone`; `away` or `waiting` for a newcomer without stones yet) and how many courses are up. `stepTown` runs right after the requests (`after`, from `featuresAfter`), so it sees which were finished in this step. It reads `effect-landed` for the mage's spells, and each building takes one spell a step. The travellers come, and the second one's stones are laid, only while the mage is out of town and no fight is on.
 
@@ -39,10 +45,10 @@ The smithy, the cottage and the bath change the mage's numbers through `content.
 
 **On the maps.** The town and the hill are the game's own areas, and the feature says how they stand (`areaIn` in its `content.ts`: `townHere`, `hillHere`). `builtArea(world, id)` in `here.ts` gives that, and `areaIn` lays the furniture, the tide and the trail over it. Every state gives one `Area` object, kept, because the scene and the walkers compare areas by identity. A home keeps its prop id and its door in every state, so routes, signs and the raids' walk to the inn go on working. `areaOf` still gives the finished town: code that asks for a building's size, look or exit has to ask `builtArea` or `areaIn`. When a building goes up, whoever would stand in its wall is set down beside it (`clearGround`) and the ground it takes is cleared of ditches and ash (`clearLand`, see [The living ground](land.md)).
 
-**How it shows.** `GrowingView` (`look/view.ts`) plays the change between two states: a course stretched up out of the last one, the roof hanging on the wind and dropping, with its thud as it lands. It draws the marks: over a building site the rune it waits for and a stone for each course, over a wild patch or a sleeping building near the mage the runes that work on it, over a hut how far the next load is. The lists are `look/homes.ts` and `look/travellers.ts`; both only ask (`lay`, `welcome`), and the rules decide. The travellers are props, not villagers: they have no routes, friendship or requests, stand where they are, and say one line over their heads.
+**How it shows.** `GrowingView` (`look/view.ts`) plays the change between two states: a course stretched up out of the last one, the roof hanging on the wind and dropping, with its thud as it lands. It draws the marks: over a building site the rune it waits for and a stone for each course, over a wild patch or a sleeping building near the mage the runes that work on it, over a hut or the town's plans how far the town is to its next level. The level is on no part of the play screen: it is along the foot of the list of homes, with what a job and a won night add, which the load of stone and the plans both open, and on the page between two days with what the day added (`dayGrowth` in `look/level.ts`, through `grew`). The lists are `look/homes.ts` and `look/travellers.ts`; both only ask (`lay`, `welcome`), and the rules decide. The travellers are props, not villagers: they have no routes, friendship or requests, stand where they are, and say one line over their heads.
 
 **What the town says about it.** A raised building and a newcomer are remembered as deeds (`raised-building`, `newcomer-settled`), so villagers pass the news on (see [The town's memory and gossip](memory.md)). The lines are `growth.*` in the [script](script.md).
 
-**To try it.** The snapshots `growing-town` (a load of stone waiting), `growing-bath` (the bathhouse up, the gate's stones laid) and `growing-gate` (everything built), and the script commands `grow`, `jobs`, `lay`, `build`, `welcome` and `unwild` (see [Playtest menus](playtest-tools.md) and [Verification tools](verification-tools.md)). The week's bot raises homes as it goes (`dev/errands.ts`).
+**To try it.** The snapshots `town-level` (one job short of the town's first level, with Tobin's dry field before him), `growing-town` (a load of stone waiting), `growing-bath` (the bathhouse up, the gate's stones laid) and `growing-gate` (everything built), and the script commands `grow`, `townxp`, `townlevel`, `lay`, `build`, `welcome` and `unwild` (see [Playtest menus](playtest-tools.md) and [Verification tools](verification-tools.md)). The week's bot raises homes as it goes (`dev/errands.ts`).
 
-**Stand-ins.** The sounds are existing files played at other speeds. The travellers have one still picture each, with no idle, walk or talk clip. The huts, stone houses and the tower's lower looks are repainted from the finished buildings by `scripts/growthart.py`. The town's roads, lamps and stall do not change as it grows.
+**Stand-ins.** The sounds are existing files played at other speeds. The travellers have one still picture each, with no idle, walk or talk clip. The huts, stone houses and the tower's lower looks are repainted from the finished buildings by `scripts/growthart.py`, which also draws the town's plans. The town's roads, lamps and stall do not change as it grows.
