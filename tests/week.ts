@@ -38,12 +38,12 @@ assert.equal(night.innMax, DEFENSE.innHp);
 assert.ok(night.innHp >= DEFENSE.innHp * 0.5, `the inn kept most of its door (${night.innHp} of ${night.innMax})`);
 assert.equal(must(report.days[6], 'report.days[6]').reason, 'defended');
 
-// the first night, on day 4: a small one behind a boss at half her health, won with at least half of the door and something set down for it
-// (how the boss's few blows at it fall varies a lot by game: over 12 seeds it is left with 557 to 1000)
+// the first night, on day 4: a small one behind a boss at half her health, won with a good part of the door left and something set down for it
+// (how the boss's few blows at it fall varies a lot by game: over 16 seeds it is left with 442 to 989, with the 6 minute day before it too)
 assert.deepEqual(report.nights.map(n => n.day), [4, 7]);
 const first = must(report.nights[0], 'report.nights[0]');
 assert.equal(first.result, 'won');
 assert.ok(first.killed >= wavesOf(4).reduce((n, r) => n + r.count, 0), 'nothing got away on the first night either (its boss may have called imps on top)');
 assert.ok(first.placed >= 1, `${first.placed} defenses set for the first night`);
-assert.ok(first.innHp >= DEFENSE.innHp * 0.5, `the first night's boss got to the door and no more (${first.innHp})`);
+assert.ok(first.innHp >= DEFENSE.innHp * 0.4, `the first night's boss got to the door and no more (${first.innHp})`);
 console.log('week ok');

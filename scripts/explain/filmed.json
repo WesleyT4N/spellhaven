@@ -2,15 +2,15 @@
   "loop-world-step": {
     "loop.md": "05650c6733db",
     "world.md": "19f0a930615a",
-    "events.md": "436052984eed",
+    "events.md": "c8ef8e6a62b6",
     "saves.md": "1324e41a3b9a"
   },
   "world-time": {
-    "day-loop.md": "39abf7826a78",
-    "areas.md": "a999636cb21c",
+    "day-loop.md": "c5608e52c754",
+    "areas.md": "1f811ed08847",
     "tide.md": "baaf5acecdbe",
     "land.md": "4f4b9c537947",
-    "saves.md": "85ae9042f0f7"
+    "saves.md": "1324e41a3b9a"
   },
   "mage-spells": {
     "mage.md": "9e6c135be9f6",
@@ -37,11 +37,11 @@
   },
   "monsters-night": {
     "monsters.md": "183b3ed2488f",
-    "defense-night.md": "a5a378fb5234",
+    "defense-night.md": "ecfa0577c355",
     "hit-feel.md": "f935ec8cda56"
   },
   "the-mine": {
-    "mine.md": "52736da73404"
+    "mine.md": "3eb972627355"
   },
   "towns-memory": {
     "memory.md": "5189c30a115c"
@@ -88,9 +88,9 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "c995d47220a2",
+    "testing.md": "91f5b17e5fce",
     "releases.md": "de8cf10cd77c",
-    "verification-tools.md": "aa135985d4b9"
+    "verification-tools.md": "a8d5e4e0e7fb"
   },
   "stand-ins": {
     "not-here-yet.md": "85f5bca647f0"
