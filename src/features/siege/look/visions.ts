@@ -66,7 +66,7 @@ const ring = (n: number, from: number, more: number): Array<{ x: number; y: numb
 
 /** At the east gate as he goes down: the boss behind and everybody else before it, on both sides of the road. */
 const GATE = must(GATES.east, 'the east gate');
-const CROWD: ReadonlyArray<readonly [number, number]> = [[-40, 0], [-150, 8], [-118, -20], [-104, 30], [-84, -4], [-66, 44], [-62, -40], [-186, -10], [-176, 34], [-140, 52], [-20, 46], [-16, -44], [-214, 14]];
+const CROWD: ReadonlyArray<readonly [number, number]> = [[-112, -8], [-214, 8], [-184, -20], [-172, 26], [-150, 8], [-128, 30], [-140, -38], [-250, -10], [-240, 28], [-206, 40], [-78, 22], [-70, -34], [-278, 12]];
 
 /** As he goes down to her: they gather, the shield opens, and it holds. */
 export function gathers(real: World): Vision {
@@ -77,7 +77,7 @@ export function gathers(real: World): Vision {
   return {
     world, lines: lines('siege.gathers').map(l => told(real, l)),
     shots: [
-      { x: GATE.x - 104, y: GATE.y - 14, zoom: 1.3, pitch: 27, turn: -9 },
+      { x: GATE.x - 166, y: GATE.y - 6, zoom: 1.3, pitch: 36, turn: -5 },
       { x: inn.x, y: inn.y + 40, zoom: 1.1, pitch: 33, turn: 6 },
       { x: inn.x, y: inn.y + 62, zoom: 0.8, pitch: 46, turn: -4 },
     ],
