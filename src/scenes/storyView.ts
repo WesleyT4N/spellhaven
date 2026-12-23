@@ -7,6 +7,8 @@ import { touchActive } from '../engine/input';
 import { villagerMark } from '../game/requests';
 import { beatRow } from '../game/data/story';
 import { holdsClock } from '../features/content';
+import { areaHere } from '../game/here';
+import { heightAt } from '../game/height';
 import { objective, wayTo, type Objective } from '../game/story';
 import type { World } from '../game/world';
 import { hudPart } from './hudParts';
@@ -53,19 +55,19 @@ export function drawStoryEdge(c: Ctx, world: World, cam: { x: number; y: number 
   const o = objective(world);
   // (while a feature holds the day's clock, as the duel does, there is nowhere else to go)
   if (!o || holdsClock(world)) return;
-  const m = world.mage;
+  const m = world.mage, area = areaHere(world);
   let best: { x: number; y: number } | null = null, bestD = Infinity;
   for (const spot of o.spots) {
     const at = wayTo(world, spot);
     if (!at) continue;
-    const sx = at.x - cam.x, sy = at.y - at.up - cam.y;
+    const sx = at.x - cam.x, sy = at.y - at.up - heightAt(area, at.x, at.y) - cam.y;
     // something marked is on screen: no arrow at all
     if (sx >= 0 && sx <= view.w && sy > 24 && sy < H - 40) return;
     const d = Math.hypot(at.x - m.x, at.y - m.y);
     if (d < bestD) { bestD = d; best = { x: sx, y: sy }; }
   }
   if (!best) return;
-  const mx = m.x - cam.x, my = m.y - cam.y - 20;
+  const mx = m.x - cam.x, my = m.y - heightAt(area, m.x, m.y) - cam.y - 20;
   const frame = (Math.round(Math.atan2(best.y - my, best.x - mx) / (Math.PI / 4)) + 8) % 8;
   let x = Math.max(EDGE.side, Math.min(view.w - EDGE.side, best.x)), y = Math.max(EDGE.top, Math.min(H - EDGE.bottom, best.y));
   for (let left = Math.hypot(mx - x, my - y); left > 60 && covered({ x: x - 12, y: y - 12, w: 24, h: 24 }); left -= 4) { x += (mx - x) * 4 / left; y += (my - y) * 4 / left; }

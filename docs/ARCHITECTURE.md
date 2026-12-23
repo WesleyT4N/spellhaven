@@ -10,7 +10,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 
 **How it runs.** [Assets](architecture/assets.md) · [Loop and screen](architecture/loop.md) · [The World and the step](architecture/world.md) · [Events](architecture/events.md) · [The day loop](architecture/day-loop.md) · [Saves](architecture/saves.md) · [Content tables](architecture/content-tables.md) · [The script](architecture/script.md) · [Where each system plugs in](architecture/plugging-in.md) · [Features in folders of their own](architecture/features.md)
 
-**Places.** [Areas](architecture/areas.md) · [The tide](architecture/tide.md) · [The living ground](architecture/land.md) · [The weather](architecture/weather.md) · [The forest, the bag and gathering](architecture/forest.md) · [The garden](architecture/garden.md) · [Wood cutting](architecture/wood-cutting.md) · [The mine](architecture/mine.md) · [Drops](architecture/drops.md)
+**Places.** [Areas](architecture/areas.md) · [Hills and ledges](architecture/height.md) · [The tide](architecture/tide.md) · [The living ground](architecture/land.md) · [The weather](architecture/weather.md) · [The forest, the bag and gathering](architecture/forest.md) · [The garden](architecture/garden.md) · [Wood cutting](architecture/wood-cutting.md) · [The mine](architecture/mine.md) · [Drops](architecture/drops.md)
 
 **The mage and magic.** [Actors and the mage](architecture/mage.md) · [Runes and the grimoire](architecture/runes.md) · [Levels and the skill tree](architecture/skills.md) · [Spells and the effect pipeline](architecture/spells.md) · [Lasting states and reactions](architecture/states.md)
 
@@ -39,7 +39,7 @@ flowchart LR
     world["World and stepWorld<br/>world.ts"]
     readers["Shared readers<br/>here.ts, reach.ts"]
     systems["mage, runes, spells, effects, bag, drops, store,<br/>alchemy, furniture, upgrades, garden, land, weather, timber, monsters, hit feel, villagers, memory, gossip, requests,<br/>one file per system"]
-    areas["Areas<br/>area.ts, areas/"]
+    areas["Areas<br/>area.ts, height.ts, areas/"]
     data["Content tables<br/>data/"]
     words["The script's reader<br/>script.ts"]
     world -- "stepWorld calls each system" --> systems
@@ -54,7 +54,7 @@ flowchart LR
   scriptfile["script/script.json<br/>every line the player reads"] --> words
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]
   rules -. "read each frame" .-> draw["Drawing<br/>play.ts, groundView.ts, characterView.ts, hud.ts, day.ts, worldFx.ts, monsterView.ts,<br/>hitFeelView.ts, requestView.ts, towerView.ts, furnitureView.ts, gardenView.ts, landView.ts, weatherFx.ts, timberView.ts, dropView.ts, iris.ts,<br/>particleFx.ts (spells and world effects as toon particles: particles.ts,<br/>spellRecipes.ts, spellBuilder.ts, worldRecipes.ts, propFx.ts), engine/gfx.ts"]
-  draw -- "the world, every frame" --> stage["The HD stage<br/>scenes/hdView.ts, hdSheets.ts, hdModels.ts, shapes.ts,<br/>engine/diorama.ts, stageLists.ts,<br/>stageMaterials.ts, stageGround.ts, stageShaders.ts,<br/>meadow.ts, toonFx.ts, tallGrass.ts (Three.js)"]
+  draw -- "the world, every frame" --> stage["The HD stage<br/>scenes/hdView.ts, hdSheets.ts, hdModels.ts, shapes.ts,<br/>engine/diorama.ts, stageLists.ts,<br/>stageMaterials.ts, stageGround.ts, stageRise.ts, stageShaders.ts,<br/>meadow.ts, toonFx.ts, tallGrass.ts (Three.js)"]
   models["assets/models/*.glb<br/>the models, glTF files"] -- "read at boot<br/>(engine/modelFile.ts)" --> stage
   title["TitleScene<br/>scenes/title.ts"] -- "new game, Continue,<br/>or Jump to (dev build)" --> scene
   snapshot["a snapshot the page's link or build names<br/>dev/snapshots.ts, dev build"] -- "in place of the title,<br/>a game that never saves" --> scene

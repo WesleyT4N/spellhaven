@@ -11,6 +11,7 @@ import type { ToonFx } from '../engine/toonFx';
 import { H, view, type Ctx } from '../engine/gfx';
 import { areaH, areaW, TILE, type Area } from '../game/area';
 import { cornerAt } from '../game/area';
+import { heightAt, RISE } from '../game/height';
 import { skyColour } from './day';
 import { lightAt } from './shadows';
 import type { Model, V } from './hdModels';
@@ -163,7 +164,9 @@ export class HdView {
       st.grid('water', w, h, wet);
       this.backdrop = indoors ? [] : makeBackdrop(area);
       const well = area.props.find(p => p.opening), open = well?.opening;
-      st.hole = well && open ? { x0: well.x - open.halfW, y0: well.y - open.up, x1: well.x + open.halfW, y1: well.y } : null;
+      st.lie(area.heights ? { w: areaW(area), h: areaH(area), step: RISE, at: (x, y) => heightAt(area, x, y) } : null,
+        well && open ? { x0: well.x - open.halfW, y0: well.y - open.up, x1: well.x + open.halfW, y1: well.y } : null);
+      this.rectFor = '';
     }
     // the part of the map the screen can see: worked out once for each shape of screen, then it moves with the camera.
     // A shot sees another part every frame, so it is worked out every frame, on sheets that only grow while the shot lasts
@@ -171,7 +174,7 @@ export class HdView {
     if (key !== this.rectFor || lens) {
       const pts = ([[0, 0], [vw, 0], [0, vh], [vw, vh]] as const).map(([x, y]) => st.ground(x, y) ?? { x: cam.x, y: cam.y });
       const x0 = Math.floor(Math.min(...pts.map(p => p.x))) - 24, x1 = Math.ceil(Math.max(...pts.map(p => p.x))) + 24;
-      const y0 = Math.floor(Math.min(...pts.map(p => p.y))) - 40, y1 = Math.ceil(Math.max(...pts.map(p => p.y))) + 24;
+      const y0 = Math.floor(Math.min(...pts.map(p => p.y))) - 40, y1 = Math.ceil(Math.max(...pts.map(p => p.y)) + st.highest * 1.1) + 24;
       this.rectOff = { x: x0 - cam.x, y: y0 - cam.y };
       let w = Math.min(2048, x1 - x0), h = Math.min(1300, y1 - y0);
       // room for the strides the sheets move in, unless they are as big as they may be already
@@ -419,7 +422,7 @@ export class HdView {
     if (!cell) return;
     const st = this.stage, u0 = cell.u + 1, v0 = cell.v + 1;
     for (const f of m.windows) {
-      st.panel(0, eachCorner(f.p, q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2] as const), eachCorner(f.uv, t => [u0 + t[0], v0 + t[1]] as const), { glow: 1 + lit, id });
+      st.panel(0, eachCorner(f.p, q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2] as const), eachCorner(f.uv, t => [u0 + t[0], v0 + t[1]] as const), { glow: 1 + lit, id, foot: [ox, oy] });
       const a = f.p[0], b = f.p[3];
       st.glow(ox + (a[0] + b[0]) / 2, oy - a[1] + 3, (a[2] + b[2]) / 2, Math.abs(b[0] - a[0]) * 0.9, 0.5 * lit, 0.3 * lit, 0.1 * lit);
     }
@@ -471,7 +474,7 @@ export class HdView {
   /** A card from cell `c` with its top left at (x, y); its shadow from cell `shade` at (sx, sy); its blob centred on `mid`. */
   private place(atlas: 0 | 1, c: Cell, x: number, y: number, footY: number, shade: Cell, o: CardOpts, sx = x, sy = y, mid = x + c.w / 2): void {
     const st = this.stage;
-    st.card(atlas, c.u, c.v, c.w, c.h, x, y, footY, { sway: o.sway, glow: o.glow, lift: o.lift });
+    st.card(atlas, c.u, c.v, c.w, c.h, x, y, footY, { sway: o.sway, glow: o.glow, lift: o.lift, mid });
     if (o.shadow && this.shadowK > 0) st.shade(atlas, shade.u, shade.v, shade.w, shade.h, sx, sy, footY, { sway: o.sway, lift: o.lift });
     if (o.blob) { st.blob(mid, footY, o.blob); st.feet(mid, footY, o.blob * 1.4 + 8); }
   }
@@ -493,8 +496,8 @@ export class HdView {
   /** The stage's toon particles (the spell effects, spellFx.ts), to be filled this frame. */
   get toon(): ToonFx { return this.stage.toon; }
 
-  /** Where a point of the flat world lands on the screen, in game pixels: for text written over the world. */
-  at = (x: number, y: number): { x: number; y: number } => { const p = this.stage.project(x, y + FRONT_LIFT, FRONT_LIFT); return { x: p.x * this.zoom, y: p.y * this.zoom }; };
+  /** Where a point of the flat world lands on the screen, in game pixels: for text written over the world. `by` is where on the map's y the thing it belongs to stands, for a point over its head. */
+  at = (x: number, y: number, by = y): { x: number; y: number } => { const p = this.stage.project(x, y + FRONT_LIFT, FRONT_LIFT, by); return { x: p.x * this.zoom, y: p.y * this.zoom }; };
 
   /** Where a point `h` pixels above a spot of the map lands on the screen, in game pixels. */
   spot = (x: number, y: number, h: number): { x: number; y: number } => { const p = this.stage.project(x, y, h); return { x: p.x * this.zoom, y: p.y * this.zoom }; };
@@ -541,7 +544,7 @@ export class HdView {
 
   /** Finish the frame: the air's dust or fireflies, the look for the hour, and the stage draws. */
   end(minutes: number, cam: { x: number; y: number }): void {
-    if (!this.tufted) { const t = assetImage('stage/tufts.png'); if (t) this.stage.picture('tufts', t, t.width, t.height); this.tufted = true; }
+    if (!this.tufted) { const t = assetImage('stage/tufts.png'); if (t) this.stage.picture('tufts', t, t.width, t.height); const b = assetImage('stage/bank.png'); if (b) this.stage.picture('bank', b, b.width, b.height); this.tufted = true; }
     const st = this.stage, night = this.indoors ? 0 : nightOf(minutes), day = this.indoors ? 0.5 : 1 - night, t = this.time;
     const mx = cam.x + view.w / this.zoom / 2, my = cam.y + H / this.zoom / 2;
     // motes of dust by day, fireflies by night: each keeps its own place in the world and drifts round it

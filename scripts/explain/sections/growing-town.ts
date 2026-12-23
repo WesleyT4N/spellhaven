@@ -77,7 +77,7 @@ export const growingTown: Section = {
       cuts: [
         { setup: `${DONE}; area town; tp 36.5 11.4; face n; wait 2`, look: on(36.5, 9.6, 1.35), keys: press(spells([20, 'fire'])) },
         { on: 'light', setup: `${DONE}; area town; tp 22.5 12.4; face n; wait 2`, look: on(22.5, 11, 1.4), keys: press(spells([4, 'fire'])) },
-        { on: 'water', setup: `${DONE}; plot 13 14 herb 2; plot 14 14 shroom 2; plot 12 14 herb 3; plot 13 15 shroom 1; plot 14 15 herb 2; area town; tp 16 24.4; face n; wait 2`, look: on(16, 22.6, 1.4), keys: press(spells([4, 'water'])) },
+        { on: 'water', setup: `${DONE}; plot 13 15 herb 2; plot 14 15 shroom 2; plot 12 15 herb 3; plot 13 16 shroom 1; plot 14 16 herb 2; area town; tp 16 24.4; face n; wait 2`, look: on(16, 22.6, 1.4), keys: press(spells([4, 'water'])) },
         { on: 'plot', ready: s => { settle(s, false); s.hook.run('area hill; tp 13.5 16.9; face n; wait 2'); alone(s); }, look: on(13.6, 15.4, 1.6) },
       ],
       over: s => { note(s, { x: W / 2, y: H - 70 }, 'full health, and everyone likes you more', while_(s, ['feast'], ['water']), { size: 34 }); },

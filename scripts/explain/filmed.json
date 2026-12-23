@@ -3,7 +3,7 @@
     "loop.md": "05650c6733db",
     "world.md": "19f0a930615a",
     "events.md": "436052984eed",
-    "saves.md": "85ae9042f0f7"
+    "saves.md": "1324e41a3b9a"
   },
   "world-time": {
     "day-loop.md": "39abf7826a78",
@@ -31,7 +31,7 @@
   },
   "store-alchemy": {
     "store.md": "e8d7ae031d4d",
-    "garden.md": "554a8814a701",
+    "garden.md": "d6aa3a74e686",
     "drops.md": "580491817b21",
     "tower-upgrades.md": "90e6716e6513"
   },
@@ -81,14 +81,14 @@
     "asset-lab.md": "70457ca64db4"
   },
   "overview": {
-    "../ARCHITECTURE.md": "c88813625fca"
+    "../ARCHITECTURE.md": "a82ee15c8f0e"
   },
   "the-script": {
     "script.md": "11ead511cf08"
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "de8011648b54",
+    "testing.md": "8573e37c7f30",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "aa135985d4b9"
   },

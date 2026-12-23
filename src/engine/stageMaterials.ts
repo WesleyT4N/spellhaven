@@ -6,8 +6,8 @@ import {
 } from 'three';
 import { TUFT_H, TUFT_KINDS, TUFT_W } from './meadow';
 import {
-  FEET, FRAG_BANKS, FRAG_BLUR, FRAG_BRIGHT, FRAG_CARD, FRAG_CAST, FRAG_COPY, FRAG_FINAL, FRAG_FRONT, FRAG_GLOW, FRAG_GROUND, FRAG_ID, FRAG_INK, FRAG_MEADOW,
-  FRAG_MIRROR, FRAG_RELIEF, FRAG_SHADOW, LAMPS, VERT_CAST, VERT_FULL, VERT_GLOW, VERT_GLOW_MIRROR, VERT_LIT, VERT_MEADOW, VERT_MIRROR, VERT_WORLD,
+  FEET, FRAG_BANKS, FRAG_BLUR, FRAG_BRIGHT, FRAG_CARD, FRAG_CAST, FRAG_COPY, FRAG_FINAL, FRAG_FRONT, FRAG_GLOW, FRAG_GROUND, FRAG_HILL_SHADE, FRAG_ID, FRAG_INK, FRAG_MEADOW,
+  FRAG_MIRROR, FRAG_RELIEF, FRAG_SHADOW, LAMPS, VERT_CAST, VERT_FRONT, VERT_FULL, VERT_GLOW, VERT_GLOW_MIRROR, VERT_HILL_SHADE, VERT_LIT, VERT_MEADOW, VERT_MIRROR, VERT_WORLD,
 } from './stageShaders';
 
 type Uniforms = Record<string, IUniform>;
@@ -22,6 +22,8 @@ export const shared = () => ({
   uTime: num(), uFog: vec3(), uArea: vec2(), uOverRect: vec4(), uSize0: vec2(), uSize1: vec2(), uViewToMap: { value: new Matrix4() },
   uLampAt: { value: Array.from({ length: LAMPS }, () => new Vector4()) },
   uAtlas0: tex(), uAtlas1: tex(), uGround: tex(), uOver: tex(), uShadow: tex(), uWater: tex(),
+  // for raised ground: the picture its ledges wear, how much further down than the screen the picture of the shadows reaches, and how high over its own ground the shadow lamp hangs
+  uBank: tex(), uBankSize: vec2(), uBelow: num(), uLampH: num(),
   // the clouds, the haze, the wet, and the light as the grass and the reflections take it
   uNoise: tex(), uBanks: tex(), uRelief: tex(), uMirror: tex(), uTufts: tex(), uTuftSize: { value: new Vector2(TUFT_W * TUFT_KINDS, TUFT_H) },
   uMist: vec4(), uView: vec4(), uCloud: num(), uWet: num(), uWind: num(), uSkyC: vec3(), uPlainLight: vec3(), uSkyLight: vec3(), uSunLight: vec3(), uFall: vec2(),
@@ -30,6 +32,7 @@ export const shared = () => ({
 /** The uniforms of the materials with some of their own, as the frame sets them. */
 export const own = () => ({
   ground: { uRes: vec2(), uVoid: num() },
+  front: { uLift: num() },
   lampCast: { uOwn: vec3() },
   copy: { uTex: tex() },
   blur: { uTex: tex(), uDir: vec2() },
@@ -86,7 +89,7 @@ export function noisePicture(): DataTexture {
 
 export type SharedUniforms = ReturnType<typeof shared>;
 export type OwnUniforms = ReturnType<typeof own>;
-export type StageMaterials = Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'cast' | 'lampCast' | 'glow' | 'copy' | 'blur' | 'bright' | 'final' | 'ink' | 'banks' | 'relief' | 'mirror' | 'glowMirror' | 'meadow', ShaderMaterial>;
+export type StageMaterials = Record<'ground' | 'card' | 'id' | 'idGround' | 'front' | 'shadow' | 'cast' | 'lampCast' | 'hillShade' | 'glow' | 'copy' | 'blur' | 'bright' | 'final' | 'ink' | 'banks' | 'relief' | 'mirror' | 'glowMirror' | 'meadow', ShaderMaterial>;
 
 /** A material for every pass, over the uniforms the frame sets. */
 export function stageMaterials(u: SharedUniforms, mu: OwnUniforms): StageMaterials {
@@ -95,10 +98,11 @@ export function stageMaterials(u: SharedUniforms, mu: OwnUniforms): StageMateria
     card: lit(FRAG_CARD, u, { ...DEPTH, ...PREMULT }),
     id: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: num(0) }, DEPTH),
     idGround: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: num(1) }, { ...DEPTH, ...BEHIND }),
-    front: shader(VERT_WORLD, FRAG_FRONT, u, PREMULT),
+    front: shader(VERT_FRONT, FRAG_FRONT, { ...u, ...mu.front }, PREMULT),
     shadow: shader(VERT_WORLD, FRAG_SHADOW, u, DARKEST),
     cast: shader(VERT_CAST, FRAG_CAST, u, DARKEST),
     lampCast: shader(VERT_CAST, FRAG_CAST, { ...u, ...mu.lampCast }, { ...DARKEST, defines: { LAMP: 1 } }),
+    hillShade: shader(VERT_HILL_SHADE, FRAG_HILL_SHADE, {}, DARKEST),
     glow: shader(VERT_GLOW, FRAG_GLOW, {}, { depthTest: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor }),
     copy: shader(VERT_FULL, FRAG_COPY, mu.copy),
     blur: shader(VERT_FULL, FRAG_BLUR, mu.blur),
