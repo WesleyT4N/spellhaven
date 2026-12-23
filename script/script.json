@@ -954,6 +954,29 @@
   "way.open": [
     "The old stair is open, here and up on the mountain."
   ],
+  "siege.gathers": [
+    "As the stair takes you down, the sky over {town} goes dark, and monsters come to every gate.",
+    "The four stones on the hill light by themselves. The shield opens over the inn, with everyone inside.",
+    "It is the biggest attack yet, and not one blow gets through. The shield will hold for as long as you need."
+  ],
+  "siege.breaks": [
+    "In {town}, the monsters stop where they stand.",
+    "Nobody is telling them what to do any more. They look at each other, and go home."
+  ],
+  "siege.morning": [
+    "The night is over",
+    "The queen is gone, and the inn stands.",
+    "Everyone is waiting for you there."
+  ],
+  "siege.paused": [
+    "Her monsters draw back from the inn, for now."
+  ],
+  "siege.again": [
+    "Her monsters are back at the inn. The shield holds."
+  ],
+  "siege.over": [
+    "The shield has done its work. Everyone is safe."
+  ],
   "raise.woke": [
     "Four old stones wake. Make them all burn at once."
   ],

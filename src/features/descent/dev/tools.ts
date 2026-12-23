@@ -20,7 +20,7 @@ export const descentTools: FeatureTools = {
         w.story.done = w.story.done.filter(k => k !== CAMP_SPELL);
         if (!w.story.done.includes(SEAL_MENDED)) w.story.done.push(SEAL_MENDED);
         if (n >= 2) w.story.done.push(CAMP_SPELL);
-        w.descent = { told: true, open: n >= 1, solved: TRIALS.slice(0, Math.max(0, n - 2)), won: false, wave: 0, rest: 0 };
+        w.descent = { told: true, open: n >= 1, solved: TRIALS.slice(0, Math.max(0, n - 2)), won: false, below: false, wave: 0, rest: 0 };
       });
     } },
   },

@@ -24,10 +24,12 @@ flowchart TB
 
 **The gallery.** The fight starts as he walks up the room (`FIGHT_LINE`). Two rune stones by the door light with the element the wave is weak to (`wave-near`), with the note the queen's stone of that element has, and the wave comes a second and a half later (`wave-came`). The next begins when the last monster of one is beaten. Its monsters are the mine's and the raids', all weak to the element shown, and they always come for him: each step makes where he stands their home. If he leaves or is knocked out the wave is taken off and the fight starts over from the first, and he wakes at the way in. The day's clock stands still while it is on (`holdsClock`).
 
+**The attack meanwhile.** `world.descent.below` is true from the moment he comes down the old stair, from the mountain or the mine, until he is above ground again. While it is, her monsters are at the town, for show (see [The night the queen attacks](the-last-attack.md)).
+
 **The state.** `world.descent` holds whether he has been told, whether the seal is open, which trials have given way, whether the gallery is won, and the wave that is on. A room is made once for each state it can be in and kept, and `areaIn` picks which. What has given way stays that way, in the save too. For whatever reads the areas without a World, `ROOMS` has them with every way open.
 
 **How it shows.** The rooms are lit as the dead of night (`dark`). `DescentView` (`look/view.ts`) draws what moves as a whole when something gives way: a slab going up behind its lintel, the bridge's blocks dropping in one by one, the roots sinking into the floor, the stones that dam the stream. The camera leans to the gallery's stones as they light (`gaze`). The rest are toon particles (`look/look.ts`). The rooms play the mine's music, and the fight the defense night's.
 
-**Not here yet.** The town's raids go on as before whatever happens down here. The night whose attack is only for show, and the ending, are still to be built (see [Not here yet](not-here-yet.md)).
+**Not here yet.** The ending is still to be built, and the town's raids still come round every third night after it (see [Not here yet](not-here-yet.md)).
 
 **To try it.** The snapshots `way-seal`, `way-camp`, `way-stones` and `way-gallery` open before the seal and in each room. In the script language `way <0-6>` opens the way that far (see [Verification tools](verification-tools.md)).

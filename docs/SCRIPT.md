@@ -40,6 +40,7 @@ What each kind of entry shows:
 | --- | --- |
 | `card.*` | The line in the cutscenes' frame, over the town for the opening and the looks at the east gate and over the tower room for the rest. The picture behind stands still, as a stand-in: in the game the camera has a shot of its own for each line |
 | `story.*` | The talk box alone, with the villager who says the speech, starting on the page you are on |
+| `siege.gathers`, `siege.breaks` | The line in the cutscenes' frame over the town, as for `card.*`, a stand-in. In the game it is said over a look in on the town |
 | `memory.*`, `queen.asks` | Her line in the talk box's frame with her portrait, over the tower room, as it types out. She is not in the picture |
 | `growth.*` | A line for the top of the screen is shown there, over the town; the words of the two menus on the menu itself, with the home or traveller they are about picked; what a traveller says as a line at the top, a stand-in for the box over their head |
 | `villager.<id>.*` | The talk box alone, with that villager. For `day`, the line you are on, then the next ones in turn. A `wet`, `muddy`, `saw` or `takes` line is said in the game over their head instead, on a small paper box |
@@ -114,6 +115,9 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `memory.<old spell>` | What the last mage says at one of her old spells, once the mage has cast the same spell back at it: she stands there, pale and see-through, and the lines type out one at a time in the talk box's frame, beside her portrait. `old-fire` (by the tower), `old-wind` (the forest), `old-wall` (the beach), `old-seal` (the mine's fifth floor) and `old-camp` (her camp under it) | 1 to 5 | 130 | none |
 | `queen.asks` | What the mage queen says the first time the mage comes up to her in her hall under the mine, before [the duel](architecture/the-duel.md). The lines type out one at a time as the last mage's do, beside her portrait | 2 to 6 | 120 | none |
 | `way.shines`, `way.open` | At the top of the screen, on [the way down to the mage queen](architecture/the-way-down.md): the spire's light has reached the old seal, and the old stair is open | 1 | 66 | none |
+| `siege.gathers`, `siege.breaks` | The two looks in on the town on [the night the queen attacks](architecture/the-last-attack.md): her monsters gathering as the mage goes down, and going home once she is gone. One line for each shot | 3, 2 | 110 | `{town}`, `{name}` |
+| `siege.morning` | The day's page after that night. The first line is its title | 2 to 3 | 44 | none |
+| `siege.paused`, `siege.again`, `siege.over` | At the top of the screen: he came back up, he goes down again, and the shield goes down the morning after | 1 | 66 | none |
 | `growth.stones`, `.laid.<building>`, `.travellers`, `.woke.<what>`, `.way.<element>`, `.bathed`, `.hill` | The growing town, a line at the top of the screen: a load of stone has come, stones are laid for a building, the travellers arrive, a building wakes, where the way gate leads, out of the bath, the hill is clear | 1 | 60 | none |
 | `growth.lay.title`, `.lay.button`, `growth.choose.title`, `.choose.stay` | The heading and the button of the list of homes and of the choice between the travellers | 1 | 24 a heading, 16 and 14 a button | none |
 | `growth.<home>.offer`, `growth.lay.cat` | In the list of homes, its owner on what the stone house will do; Maren in its place while Wick's cat is stuck on her roof | 1 | 76, 64 | none |
@@ -156,7 +160,7 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 
 The game puts a value in place of these as it shows the line. Anywhere else the check flags them.
 
-- `{town}`: the town's name. In the story's speeches, everything a villager says, `toast.named`, `screen.week.title` and `week.won` and `week.lost`.
+- `{town}`: the town's name. In the story's speeches, everything a villager says, the looks in on the town (`siege.gathers`, `siege.breaks`), `toast.named`, `screen.week.title` and `week.won` and `week.lost`.
 - `{name}`: the mage's name, which the player gives him as a new game begins (`names.mage` unless they type another). In the story's cards and speeches, everything a villager says in the talk box or over their head, and the gossip they pass on. A card is read before the town has a name, which is why cards have `{name}` and not `{town}`.
 - `{n}` and `{of}`: a count and the total, as in "Meet the villagers {n}/{of}". `{n}` alone is a number on the end-of-week page; in `screen.week.next` it is the day that starts next.
 - `{who}`, `{count}` and `{teller}`: who it was done to, how many (as that villager tells it), and who told them. In `gossip`, `news` and `asked` entries.

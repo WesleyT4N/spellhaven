@@ -4,6 +4,7 @@
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { GameEvent } from '../../game/events';
 import { daysToDefense } from '../../game/calendar';
+import { lines } from '../../game/script';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { nameOfVillager } from '../requestText';
@@ -38,6 +39,9 @@ export class DaySummaryOverlay implements Overlay {
       ];
       return;
     }
+    // the morning after the queen (features/siege/)
+    // (a look in on the town has just gone dark before it)
+    if (ended.reason === 'dawn') { [this.title = '', ...this.lines] = lines('siege.morning'); this.t = FADE; return; }
     this.lines = [
       ...(ended.reason === 'slept' ? [] : ['You passed out at 1 AM. Half your mana is gone.']),
       left === 0 ? 'The defense night is tonight.' : `The defense night is in ${left} day${left === 1 ? '' : 's'}.`,

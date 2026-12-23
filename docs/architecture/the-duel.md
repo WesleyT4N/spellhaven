@@ -59,7 +59,7 @@ stateDiagram-v2
 
 **What it costs to lose.** What a knock-out costs anywhere: he wakes by the door of the hall with full health. She is back before her throne with all of hers (`settleHer`), and asks again without her speech. The day's clock stands still while the door is shut (`holdsClock`), so nobody passes out in the middle of it. A real player is meant to need two to three minutes: `Duelist` (`dev/player.ts`), a player made of code who answers a little over half a second after a stone lights, takes 2:04 to 2:42 on six seeds.
 
-**Her end.** When her health runs out the four stones crack one after another and drop, she comes apart into pale dust, and the hall is quiet with the way out open. `world.duel.phase` stays `over`, in the save too.
+**Her end.** When her health runs out the four stones crack one after another and drop, she comes apart into pale dust, and the hall is quiet with the way out open. `world.duel.phase` stays `over`, in the save too. When he leaves the hall it is morning (see [The night the queen attacks](the-last-attack.md)).
 
 **The state.** `world.duel` holds the phase, what she is doing and for how long (`act`, `actT`), the stage, the stone that is lit, the row so far, and her spells on their way. Her actor is a monster with the row `mage-queen`, marked `own`: `stepMonsters` leaves it alone, and `stepDuel` moves her, as the feature's `foes` step just before it. Her actor's state is the name of the clip she shows (see [Monsters](monsters.md)).
 

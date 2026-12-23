@@ -5,7 +5,7 @@
 // the gallery he fights three waves, each weak to the element the stones by the door show. What has given way stays that way; a
 // fight he leaves or loses begins again.
 import { SEAL_USE, SLATE_USE, GALLERY_XP, REST, TRIAL_XP, WANTS, WAVES, type Trial } from './tables';
-import { campDoor, CAMP, CROWD_MIDDLE, crowdDoor, FIGHT_LINE, GALLERY, galleryDoor, SMALL_STONES, STONES_ROOM, TRIAL_AT, trialOf, WAVE_SPOTS } from './rooms';
+import { campDoor, CAMP, CROWD_MIDDLE, crowdDoor, FIGHT_LINE, GALLERY, galleryDoor, HALL, ROOMS, SMALL_STONES, STONES_ROOM, TRIAL_AT, trialOf, WAVE_SPOTS } from './rooms';
 import { campOpen, isSolved, wayShines } from './reading';
 import { alive } from '../../../game/actors';
 import { spellRow } from '../../../game/data/spells';
@@ -107,6 +107,7 @@ function stepGallery(world: World, events: GameEvent[]): void {
 
 function stepDescent(world: World, events: GameEvent[]): void {
   const area = world.mage.area;
+  if (!(area in ROOMS) && area !== HALL) world.descent.below = false;
   if (!world.descent.told && area !== 'hill' && wayShines(world)) { world.descent.told = true; events.push({ type: 'way-shines' }); }
   if (area === 'mine' || area === CAMP) useThings(world, events);
   // the trail's step has just had its turn: her spell is finished
@@ -115,4 +116,8 @@ function stepDescent(world: World, events: GameEvent[]): void {
   stepGallery(world, events);
 }
 
-export const descentRules: FeatureRules = { step: stepDescent };
+export const descentRules: FeatureRules = {
+  step: stepDescent,
+  // the stair comes out in the camp, and so does the way back from the room after it
+  arrive: (world, exit) => { if (exit.to === CAMP) world.descent.below = true; return null; },
+};

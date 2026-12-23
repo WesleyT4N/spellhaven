@@ -94,9 +94,10 @@ export function stepTime(world: World, intent: Intent, events: GameEvent[]): voi
 
 /**
  * The night passes: close the day, then start the next one with the mage at home. The defense night ends its day
- * through here too ('defended' or 'overrun'), and he wakes as if he had slept.
+ * through here too ('defended' or 'overrun'), and he wakes as if he had slept. The night he beats the mage queen ends with
+ * him coming out of the mountain instead ('dawn', features/siege/): `at` is where he is in the morning.
  */
-export function endDay(world: World, events: GameEvent[], reason: 'slept' | 'passed-out' | 'defended' | 'overrun'): void {
+export function endDay(world: World, events: GameEvent[], reason: 'slept' | 'passed-out' | 'defended' | 'overrun' | 'dawn', at?: { area: string; x: number; y: number }): void {
   const t = world.time, m = world.mage, p = world.progress;
   events.push({ type: 'day-ended', day: t.day, reason, minutes: t.minutes, gold: p.gold - t.dawnGold, xp: p.xp - t.dawnXp });
 
@@ -110,22 +111,22 @@ export function endDay(world: World, events: GameEvent[], reason: 'slept' | 'pas
   // costs half the mana bar (decided)
   const from = m.area;
   letGo(world); // a piece of furniture he was floating goes back where it stood
-  const home = areaIn(world, HOME_AREA);
-  m.area = HOME_AREA;
-  const spot = freeSpot(world, home.start.x, home.start.y);
+  const to = at ?? { area: HOME_AREA, ...areaIn(world, HOME_AREA).start };
+  m.area = to.area;
+  const spot = freeSpot(world, to.area, to.x, to.y);
   m.x = spot.x; m.y = spot.y;
   m.dir = 'south'; m.state = 'idle'; m.t = 0; m.casting = null; m.castSteps = 0;
   m.vx = 0; m.vy = 0; m.dodgeCd = 0; m.castQueued = false; m.using = null; m.regen = 0;
   m.hp = m.maxHp;
   m.mana = t.late ? Math.floor(m.maxMana / 2) : m.maxMana;
   dropFlights(world);
-  if (from !== HOME_AREA) events.push({ type: 'area-changed', from, to: HOME_AREA });
+  if (from !== to.area) events.push({ type: 'area-changed', from, to: to.area });
   events.push({ type: 'day-started', day: t.day, late: t.late });
 }
 
-/** The nearest spot to (x, y) in the home area where the mage can stand, in case someone is on it. */
-function freeSpot(world: World, x: number, y: number): { x: number; y: number } {
-  const area = areaIn(world, HOME_AREA), others = stateIn(world, HOME_AREA).actors, m = world.mage;
+/** The nearest spot to (x, y) in an area where the mage can stand, in case someone is on it. */
+function freeSpot(world: World, id: string, x: number, y: number): { x: number; y: number } {
+  const area = areaIn(world, id), others = stateIn(world, id).actors, m = world.mage;
   for (let r = 0; r <= 320; r += 8) {
     for (let i = 0; i < (r ? 16 : 1); i++) {
       const a = i * Math.PI / 8, px = Math.round(x + Math.cos(a) * r), py = Math.round(y + Math.sin(a) * r);

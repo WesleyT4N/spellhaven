@@ -12,9 +12,10 @@ import { growingTools } from './growing/dev/tools';
 import { mineTools } from './mine/dev';
 import { queenTools } from './queen/dev/tools';
 import { raisingTools } from './raising/dev/tools';
+import { siegeTools } from './siege/dev/tools';
 import { trailTools } from './trail/dev';
 
-const TOOLS: readonly FeatureTools[] = [mineTools, trailTools, growingTools, raisingTools, queenTools, descentTools];
+const TOOLS: readonly FeatureTools[] = [mineTools, trailTools, growingTools, raisingTools, queenTools, descentTools, siegeTools];
 
 export const FEATURE_COMMANDS: Readonly<Record<string, Command>> = Object.fromEntries(TOOLS.flatMap(t => Object.entries(t.commands ?? {})));
 export const FEATURE_RECIPES: readonly Recipe[] = TOOLS.flatMap(t => t.recipes ?? []);
@@ -23,7 +24,7 @@ export const FEATURE_ENTER: Readonly<Record<string, ((world: World) => void) | u
 export const featureMarks = (world: World): Array<{ x: number; y: number; ch: string }> => TOOLS.flatMap(t => [...(t.marks?.(world) ?? [])]);
 export const featureScript = (): ScriptEntry[] => TOOLS.flatMap(t => t.script?.() ?? []);
 /** How the script editor shows a feature's entry, or null for one that is none's. */
-export function featurePreview(id: string): (() => Overlay) | 'toast' | null {
+export function featurePreview(id: string): (() => Overlay) | 'toast' | 'page' | null {
   for (const t of TOOLS) { const p = t.preview?.(id); if (p) return p; }
   return null;
 }

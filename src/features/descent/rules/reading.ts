@@ -10,13 +10,15 @@ export interface DescentState {
   open: boolean;
   /** The trials that have given way, for good, and whether the gallery's fight is won. */
   solved: Trial[]; won: boolean;
+  /** He came down the old stair and has not been back up since. */
+  below: boolean;
   /** The gallery's fight: 0 while there is none, else the wave that is on or about to come, from 1. */
   wave: number;
   /** Steps until that wave comes, 0 once it is here. */
   rest: number;
 }
 
-export const newDescent = (): DescentState => ({ told: false, open: false, solved: [], won: false, wave: 0, rest: 0 });
+export const newDescent = (): DescentState => ({ told: false, open: false, solved: [], won: false, below: false, wave: 0, rest: 0 });
 
 /** The light on the spire reaches her mended seal, which waits to be opened. */
 export const wayShines = (world: World): boolean => world.floors.light && !world.descent.open && world.story.done.includes(SEAL_MENDED);

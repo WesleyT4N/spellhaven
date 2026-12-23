@@ -96,3 +96,17 @@ flowchart LR
 - **The World** stands still, as under any overlay, but the wind, the water, fires and smoke go on (`cutSteps` keeps them from jumping back after). The marks over heads and over the board are hidden with the HUD.
 
 The shots and the timings are Claude's picks.
+
+### A look in on somewhere else
+
+`VisionOverlay` (`src/scenes/overlays/vision.ts`) shows a place the mage is far away from while something happens there. A feature makes a `Vision`: a stand-in World copied from the real one, its lines, a shot for each, and `play`, which stages what happens before each step.
+
+```mermaid
+flowchart LR
+  view["a feature's view<br/>takeVision"] --> push["PlayScene pushes a VisionOverlay<br/>on the step that asked for it"]
+  push --> inner["a PlayScene of its own, never saved,<br/>steps and draws the stand-in World"]
+  inner --> cut["a CutsceneOverlay in it:<br/>up from black, the shots and the lines,<br/>back to black"]
+  cut --> gone["closed: the stand-in is thrown away,<br/>the real World goes on"]
+```
+
+The stand-in really runs, so its monsters walk and its shield takes their blows, and it looks and sounds like the game. The overlay sets `covers`, so the real World waits underneath and is not drawn. The mage, signs, damage numbers and the warning marks on the ground are left out of the picture. [The night the queen attacks](the-last-attack.md) has the only two.

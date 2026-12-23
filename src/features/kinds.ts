@@ -31,6 +31,7 @@ import type { HdView } from '../scenes/hdView';
 import type { Emitter } from '../scenes/particles';
 import type { MemoryScene } from '../scenes/overlays/cutscene';
 import type { Overlay } from '../scenes/overlays/overlay';
+import type { Vision } from '../scenes/overlays/vision';
 import type { ParticleFx } from '../scenes/particleFx';
 import type { PropEffect } from '../scenes/propFx';
 import type { Mark } from '../scenes/requestView';
@@ -126,6 +127,8 @@ export interface FeatureView {
   marks(world: World): readonly Mark[];
   /** A scene with someone who is only a memory, ready to open. Handed over once. */
   takeMemory(): MemoryScene | null;
+  /** A look in on somewhere else, ready to open. Handed over once. */
+  takeVision?(): Vision | null;
   /** The mage is in a new area: nothing that was showing follows him. */
   clear(): void;
   /** The mage used a prop (`use` is its `Prop.use`). It answers for its own. */
@@ -161,8 +164,8 @@ export interface FeatureTools {
   marks?(world: World): ReadonlyArray<{ x: number; y: number; ch: string }>;
   /** Its entries of the script (script/script.json), for the script editor and the checks. */
   script?(): ScriptEntry[];
-  /** How the script editor shows one of its entries: on a screen of its own, or as a line at the top of the picture. Null for an entry that is not its. */
-  preview?(id: string): (() => Overlay) | 'toast' | null;
+  /** How the script editor shows one of its entries: on a screen of its own, as a line at the top of the picture, or line by line in a cutscene's frame. Null for an entry that is not its. */
+  preview?(id: string): (() => Overlay) | 'toast' | 'page' | null;
   /** What the bot does about it each morning of its week (dev/week.ts). `attempt` runs a job and notes it if it fails. */
   errands?(bot: Bot, attempt: (what: string, run: () => boolean) => boolean): void;
 }

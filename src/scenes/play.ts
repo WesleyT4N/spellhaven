@@ -88,6 +88,7 @@ import { hingeOf, modelFor, modelOf, type V } from './hdModels';
 import { inGround, shapeOf } from './shapes';
 import { isDark } from '../features/looks';
 import type { Hands } from '../features/kinds';
+import { VisionOverlay, type Vision } from './overlays/vision';
 import { newViews } from '../features/views';
 import { ShieldView } from './shieldView';
 
@@ -249,6 +250,12 @@ export class PlayScene implements Scene {
     const canDefend = unlocked(this.world, DEFENSES_UNLOCK);
     this.storyPages();
     if (this.iris > 0) this.iris--; // the circle goes on opening under a menu or a line of talk
+    if (this.overlays.top?.covers) {
+      // a look in on somewhere else: the real World comes up out of the dark after it
+      this.overlays.update(controls.ui);
+      this.fade = FADE_STEPS;
+      return [];
+    }
     if (this.overlays.open) {
       const before = this.overlays.count;
       // a menu's own key shuts it, and the requests key opens the log over the board (menus.ts); the rest is the menu's
@@ -308,6 +315,10 @@ export class PlayScene implements Scene {
     for (const v of this.views) {
       const memory = this.overlays.open ? null : v.takeMemory();
       if (memory) this.overlays.push(new MemoryOverlay(this, memory, this.inside(memoryShots(memory.lines.length, memory, this.world.mage, memory.tall))));
+    }
+    for (const v of this.views) {
+      const vision = v.takeVision?.();
+      if (vision) this.overlays.push(this.lookIn(vision));
     }
     if (this.fade > 0) this.fade--;
     stepToasts(this.toasts);
@@ -397,8 +408,8 @@ export class PlayScene implements Scene {
       if (e.type === 'day-ended') {
         this.fx.length = 0; this.particles.clear(); this.notes.length = 0; this.remains.length = 0; this.fade = 0; this.iris = 0;
         // K: the defense night closes a week: the week's page lies under the night's, so it is read after it
-        const week = closesWeek(e.day) && (e.reason === 'defended' || e.reason === 'overrun');
-        if (week) this.overlays.push(new WeekSummaryOverlay(this.world, weekOf(e.day), e.reason === 'defended'));
+        const week = closesWeek(e.day) && (e.reason === 'defended' || e.reason === 'overrun' || e.reason === 'dawn');
+        if (week) this.overlays.push(new WeekSummaryOverlay(this.world, weekOf(e.day), e.reason !== 'overrun'));
         this.overlays.push(new DaySummaryOverlay(e, this.world, this.lastNight?.day === e.day ? this.lastNight : null, week ? line('screen.week.open') : undefined));
         this.lastNight = null;
       }
@@ -415,6 +426,12 @@ export class PlayScene implements Scene {
   private roomPage(lines: readonly string[], things: readonly string[]): CutsceneOverlay {
     const m = this.world.mage, props = areaHere(this.world).props;
     return new CutsceneOverlay(this, { lines, shots: this.inside(roomShots(lines.length, m, things.map(id => props.find(p => p.id === id) ?? m))), opens: 'here', waits: true });
+  }
+
+  /** A look in on a stand-in World, shown by a scene of its own (overlays/vision.ts). */
+  private lookIn(vision: Vision): VisionOverlay {
+    const there = new PlayScene(vision.world, { keep: false });
+    return new VisionOverlay(there, { ...vision, shots: there.inside(vision.shots) });
   }
 
   /** The shots of a cutscene, moved so that none looks far past the edge of the area. */
@@ -509,7 +526,8 @@ export class PlayScene implements Scene {
   }
 
   draw(c: Ctx): void {
-
+    const over = this.overlays.top;
+    if (over?.covers) { over.draw(c); return; }
     // the world goes onto the HD stage, lit there for the hour
     this.onStage = this.drawStage(c, this.camera(), false);
     if (this.fade > 0) {
@@ -624,7 +642,7 @@ export class PlayScene implements Scene {
       drawRemains(g, this.remains);
       drawFloatFloor(g, world); // the room's grid and the square a floating piece of furniture would take
     });
-    v.shining(g => { drawPlaceGhost(g, world); drawWarnings(g, world); drawLock(g, world); drawFx(g, this.fx, 'behind'); });
+    v.shining(g => { drawPlaceGhost(g, world); if (!cut?.vision) drawWarnings(g, world); drawLock(g, world); drawFx(g, this.fx, 'behind'); });
     const box = (t: { x: number; y: number }, w = 128, h = 136): { x: number; y: number; w: number; h: number } => ({ x: Math.round(t.x) - w / 2, y: Math.round(t.y) - h + 24, w, h });
     const held = world.tower.held?.prop, lift = floatLift(world);
     const warm = this.warmFor === area; this.warmFor = area;
@@ -647,6 +665,7 @@ export class PlayScene implements Scene {
       if (warm && (t.x < r.x - 160 || t.x > r.x + r.w + 160 || t.y < r.y - 40 || t.y > r.y + r.h + 380)) continue;
       if ('ward' in t) wardHd(v, world, t);
       else if (t === world.mage) {
+        if (cut?.vision) continue;
         // on an exit's stairs he is drawn where they have taken him, walking, though his place in the World is still their foot
         // (his feet always land on a whole pixel, as the camera does, or he would tremble against the moving room)
         const stairs = climb, row = Math.round(stairs?.y ?? 0), m = stairs ? { ...world.mage, x: stairs.x, y: row, dir: stairs.dir, t: stairs.t, state: stairs.walking ? 'walk' as const : 'idle' as const } : world.mage, seen = stairs ? { ...world, mage: m } : world;
@@ -655,7 +674,7 @@ export class PlayScene implements Scene {
       else if ('sprite' in t) this.propHd(t, night, t.id === held ? lift : 0);
       else if (t.kind === 'monster') {
         // (one that is only in a cutscene has no signs over its head)
-        v.drawn(box(t), t.y, g => { if (cut?.extras.includes(t)) drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)); else drawMonster(g, world, t, this.feel); }, { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
+        v.drawn(box(t), t.y, g => { if (cut?.vision || cut?.extras.includes(t)) drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)); else drawMonster(g, world, t, this.feel); }, { shadow: g => drawMonsterBody(g, world, t, Math.round(t.x), Math.round(t.y)), blob: t.feet.halfW });
         // its lantern's light, out while a soaking has it doused
         if (t.row === 'lantern-shade' && !(dousable(t.row) && stateOf(world, t.id) === 'wet')) v.light(t.x, t.y, 22, 90, 0.75, 0.5, 1.1);
       }
@@ -819,8 +838,9 @@ export class PlayScene implements Scene {
   }
 
   drawText(c: Ctx): void {
+    if (this.overlays.top?.covers) { this.overlays.drawText(c); return; }
     const at = this.onStage ? this.hdView.at : undefined;
-    this.feel.drawText(c, this.camera(), at);
+    if (!this.cut?.vision) this.feel.drawText(c, this.camera(), at);
     if (this.overlays.open) this.overlays.drawText(c);
     else {
       // the transition's circle covers the HUD, so its words show only inside the circle too

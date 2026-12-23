@@ -9,6 +9,8 @@ import { campOpen, isSolved, waveShown, wayShines } from './reading';
 import { SEAL, SEAL_USE, SLATE_USE, TRIALS, type Trial } from './tables';
 
 export const CAMP = 'camp', STONES_ROOM = 'four-stones', GALLERY = 'gallery';
+/** The queen's hall, which the way leads to (features/queen/). */
+export const HALL = 'hall';
 const COLS = 22, MID = COLS / 2;
 type Box = NonNullable<Prop['solid']>;
 interface Spot { x: number; y: number }
@@ -157,7 +159,7 @@ function gallery(won: boolean, sign: string): Area {
     ...GALLERY_STONES.map((s, i) => prop(`wave-stone-${i}`, sign, s.x / TILE, s.y / TILE, 44, 58, 4, { halfW: 15, up: 10, down: 2 })),
     ...doorway('gallery-door', GALLERY_DOOR, won),
   ];
-  a.exits = [south('gallery-out', GALLERY_ROWS, STONES_ROOM, at(MID, 2)), north('gallery-on', 'hall', HALL_START)];
+  a.exits = [south('gallery-out', GALLERY_ROWS, STONES_ROOM, at(MID, 2)), north('gallery-on', HALL, HALL_START)];
   a.start = { ...GALLERY_START };
   return a;
 }

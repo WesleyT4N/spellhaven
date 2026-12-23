@@ -19,6 +19,8 @@ export interface Overlay {
   onEvents?(events: readonly GameEvent[]): void;
   /** True while the overlay is waiting for a key of the player's choosing (the options menu): no key means anything else then. */
   capturing?(): boolean;
+  /** It has the whole screen: the scene underneath is not drawn while this is on top, and it chooses its own music (a vision). */
+  readonly covers?: boolean;
 }
 
 export class OverlayStack {
