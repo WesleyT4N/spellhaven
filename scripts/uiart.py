@@ -47,6 +47,8 @@ NAIL = hexc('#5a3420')
 PAPER = hexc('#f6e3b8')
 PAPER_SH = hexc('#e6c890')
 PAPER_HI = hexc('#fff3d2')
+PORTRAIT = hexc('#e0c08a')
+PORTRAIT_SH = hexc('#c9a56c')
 TOAST = hexc('#9a5428')
 TOAST_SH = hexc('#7e4220')
 HOLLOW = hexc('#3a2a22')
@@ -139,6 +141,16 @@ def paper(m: list[list[bool]]) -> Image.Image:
     return im
 
 
+def portrait_frame() -> Image.Image:
+    """The frame round a face: a thick outline, then paper a shade darker than the box's own, so the face stands out and still belongs to it."""
+    im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+    for y, row in enumerate(rings(rounded(32, 32, 2))):
+        for x, k in enumerate(row):
+            if k >= 0:
+                im.putpixel((x, y), BARK if k < 2 else PORTRAIT_SH if k == 2 and lit(x, y, 32, 32) else PORTRAIT)
+    return im
+
+
 def bubble_tail() -> Image.Image:
     """The tail of the speech box: a box with a point under its middle, cut out round the point."""
     w, h, cut = 41, 24, 17
@@ -162,6 +174,7 @@ def pieces() -> dict[str, tuple[Image.Image, int, str]]:
         'button_primary': (wood_box(48, 26, 2, 2, TOAST, TOAST_SH), 6, '9-slice; the chosen button, toasted brown'),
     }
     out['bubble'] = (paper(rounded(24, 24, 3)), 5, '9-slice; what a villager says over their head: paper with a thin outline, bubble_tail under it')
+    out['portrait_frame_32'] = (portrait_frame(), 4, '9-slice; portrait art goes inside, inset 2px: paper a shade darker than the box')
     for size in (30, 34, 42):
         out[f'slot_{size}'] = (wood_box(size, size, 2, 2, HOLLOW, HOLLOW_SH), 6, '9-slice; an item slot, thin wood round a dark hollow')
     return out

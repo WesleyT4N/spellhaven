@@ -124,8 +124,8 @@ export interface ShowOptions {
 }
 
 interface Box { x: number; y: number; w: number; h: number }
-/** Where the talk box sits on the 640 by 384 screen (TalkOverlay's box, its shadow and the portrait standing on it, with two pixels to spare): a talk is shown as those alone. */
-const TALK_BOX: Box = { x: 58, y: 186, w: 526, h: 194 };
+/** Where the talk box sits on the 640 by 384 screen (TalkOverlay's box and its shadow, with two pixels to spare): a talk is shown as the box alone. */
+const TALK_BOX: Box = { x: 58, y: 282, w: 526, h: 98 };
 const TALK = { backdrop: 'none', crop: TALK_BOX } as const;
 
 const press = (): UiInput => ({ ...NO_UI, confirm: true });

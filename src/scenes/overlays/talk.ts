@@ -18,15 +18,13 @@ export const TEXT_SIZE = 16, LINE_H = 15;
 
 /** Where the talk box is on the screen: the cutscenes' lines stand in the same one. */
 export function talkBox(): Rect { const w = Math.min(view.w - 24, 520); return { x: Math.round((view.w - w) / 2), y: H - 100, w, h: 92 }; }
-/** How far in from the box's edge what is said begins. */
-const SIDE = 16;
-/** Somebody's portrait: the part of a sheet that shows them from the waist up, and how many times its size it is drawn. */
-export interface Bust { sheet: string; x: number; y: number; w: number; h: number; k: number }
-/** Whoever speaks stands behind the box at its left, big, with nothing round them: the box's top edge hides where their picture is cut. Draw it before the box. */
-export function drawBust(c: Ctx, b: Rect, { sheet, x, y, w, h, k }: Bust): void { cell(c, sheet, x, y, w, h, b.x + 8, b.y + 2 - h * k, k); }
-
-/** From one heart in the corner to the next. */
-const HEART_W = 11;
+/** How far into the box what is said begins, beside the portrait. */
+const TALK_X = 74;
+/** The portrait at the left of the box: the kit's frame, and in it the picture `face` draws with its top left where it is told. */
+export function drawPortrait(c: Ctx, b: Rect, face: (c: Ctx, x: number, y: number) => void): void {
+  panel(c, 'portrait_frame_32', { x: b.x + 10, y: b.y + 10, w: 52, h: 52 });
+  face(c, b.x + 12, b.y + 11);
+}
 
 /** Break text into lines no wider than `width` game pixels, in the font the context has set. */
 export function wrapText(measure: (s: string) => number, text: string, width: number): string[] {
@@ -40,27 +38,27 @@ export function wrapText(measure: (s: string) => number, text: string, width: nu
   return lines;
 }
 
-/** Somebody's words in the talk box: their name, what they do or (instead) a short line for the top right corner, how much room their hearts take in that corner, the line and how many of its letters are written. */
-export interface Said { name: string; role?: string; tag?: string; corner?: number; line: string; shown: number }
-/** The words in the box: the name over the line, and the "next" hint once the line is written out. Everyone who speaks in a talk box is written by this, in a cutscene too. */
-export function drawSaid(c: Ctx, b: Rect, { name, role, tag, corner = 0, line, shown }: Said): void {
-  const x = b.x + SIDE;
+/** Somebody's words in the talk box: their name, what they do or (instead) a short line for the top right corner, the line and how many of its letters are written. */
+export interface Said { name: string; role?: string; tag?: string; line: string; shown: number }
+/** The words beside the portrait: the name over the line, and the "next" hint once the line is written out. Everyone who speaks in a talk box is written by this, in a cutscene too. */
+export function drawSaid(c: Ctx, b: Rect, { name, role, tag, line, shown }: Said): void {
+  const x = b.x + TALK_X;
   label(c, name, x, b.y + 24, { size: 20 });
   const nameW = c.measureText(name).width;
   if (role && !tag) label(c, role, x + nameW + 8, b.y + 24, { color: 'text_muted' });
-  if (tag) label(c, tag, b.x + b.w - SIDE - corner, b.y + 24, { align: 'right', color: 'text_muted' });
+  if (tag) label(c, tag, b.x + b.w - 14, b.y + 24, { align: 'right', color: 'text_muted' });
   // two lines take the box's width; a third runs along the bottom beside the "next" hint, so a long line is wrapped
   // short of it (and, with the bigger touch text, a little smaller if it needs to be to stay on three lines)
   c.font = uiFont(TEXT_SIZE);
   const hintW = c.measureText(nextHint()).width + 10;
-  const two = fitWrap(c, line, b.w - SIDE * 2, TEXT_SIZE, 2);
-  const { lines, size } = two.lines.join(' ') === line ? two : fitWrap(c, line, b.w - SIDE * 2 - hintW, TEXT_SIZE, 3);
+  const two = fitWrap(c, line, b.w - TALK_X - 16, TEXT_SIZE, 2);
+  const { lines, size } = two.lines.join(' ') === line ? two : fitWrap(c, line, b.w - TALK_X - 16 - hintW, TEXT_SIZE, 3);
   let left = Math.floor(shown);
   lines.forEach((text, i) => {
     if (left > 0) label(c, text.slice(0, left), x, b.y + 42 + i * lineH(LINE_H), { size });
     left -= text.length + 1;
   });
-  if (shown >= line.length) label(c, nextHint(), b.x + b.w - SIDE, b.y + b.h - 12, { align: 'right', color: 'text_muted' });
+  if (shown >= line.length) label(c, nextHint(), b.x + b.w - 16, b.y + b.h - 12, { align: 'right', color: 'text_muted' });
 }
 
 export class TalkOverlay implements Overlay {
@@ -92,15 +90,15 @@ export class TalkOverlay implements Overlay {
   }
 
   draw(c: Ctx): void {
-    const b = talkBox();
-    // the portrait is the villager's south-facing standing frame, three times its size, until there is portrait art
-    if (this.row) drawBust(c, b, { sheet: `${this.row.sprite}/idle.png`, x: 0, y: 2, w: 48, h: 32, k: 3 });
+    const b = talkBox(), row = this.row;
     panel(c, 'panel_parchment', b);
+    // the portrait is the villager's south-facing standing frame inside the kit's frame, until there is portrait art
+    drawPortrait(c, b, (g, x, y) => { if (row) cell(g, `${row.sprite}/idle.png`, 0, 0, 48, 48, x, y); });
     const full = hearts(this.world, this.villager);
-    for (let i = 0; i < MAX_HEARTS; i++) icon(c, i < full ? 'icon_heart' : 'icon_heart_empty', b.x + b.w - SIDE - (MAX_HEARTS - i) * HEART_W, b.y + 14);
+    for (let i = 0; i < MAX_HEARTS; i++) icon(c, i < full ? 'icon_heart' : 'icon_heart_empty', b.x + 9 + i * 11, b.y + 68);
   }
 
   drawText(c: Ctx): void {
-    drawSaid(c, talkBox(), { name: this.row?.name ?? this.villager, role: this.row?.role, tag: this.tag, corner: MAX_HEARTS * HEART_W + 8, line: this.line, shown: this.shown });
+    drawSaid(c, talkBox(), { name: this.row?.name ?? this.villager, role: this.row?.role, tag: this.tag, line: this.line, shown: this.shown });
   }
 }

@@ -4,7 +4,7 @@
 // the first time they meet, the scene in which she asks for her tower. The camera leans from the mage toward her while they
 // fight. The World says what there is; this holds only what is showing, and is not saved.
 import { assetImage } from '../../../engine/assets';
-import { view, type Ctx } from '../../../engine/gfx';
+import { cell, view, type Ctx } from '../../../engine/gfx';
 import { monsterRow } from '../../../game/data/monsters';
 import type { GameEvent } from '../../../game/events';
 import { lines } from '../../../game/script';
@@ -14,7 +14,6 @@ import type { HdView } from '../../../scenes/hdView';
 import { hudPart } from '../../../scenes/hudParts';
 import { drawMonsterClip } from '../../../scenes/monsterView';
 import type { MemoryScene } from '../../../scenes/overlays/cutscene';
-import type { Bust } from '../../../scenes/overlays/talk';
 import type { ParticleFx } from '../../../scenes/particleFx';
 import type { Mark } from '../../../scenes/requestView';
 import { fitSize, icon, kitColor, label, type Rect } from '../../../scenes/ui';
@@ -131,7 +130,7 @@ export class QueenView implements FeatureView {
     if (!m || m.t < WAIT) return null;
     this.meets = null;
     return {
-      actor: m.actor, tall: 44, x: m.x, y: m.y, lines: lines('queen.asks'), name: QUEEN_ROW.name, speaker: QUEEN_VOICE, bust: queenBust,
+      actor: m.actor, tall: 44, x: m.x, y: m.y, lines: lines('queen.asks'), name: QUEEN_ROW.name, speaker: QUEEN_VOICE, face: queenFace,
       draw: (c, g) => { this.talk++; drawMonsterClip(c, QUEEN, g.talking ? 'talk' : 'idle', g.talking ? g.been : g.t, g.x, g.y); },
     };
   }
@@ -252,5 +251,7 @@ function wave(v: HdView, x: number, gap: number, dir: 1 | -1, step: number): voi
   }
 }
 
-/** Her portrait on the talk box: the top half of her standing picture. */
-export const queenBust = (): Bust | undefined => assetImage('monsters/mage-queen/idle.png') ? { sheet: 'monsters/mage-queen/idle.png', x: 26, y: 10, w: 60, h: 50, k: 2 } : undefined;
+/** Her face for the talk box: the top of her standing picture, 48 by 48. */
+export function queenFace(c: Ctx, x: number, y: number): void {
+  if (assetImage('monsters/mage-queen/idle.png')) cell(c, 'monsters/mage-queen/idle.png', 33, 9, 48, 48, x, y);
+}

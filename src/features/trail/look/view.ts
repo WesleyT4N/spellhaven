@@ -18,7 +18,6 @@ import type { World } from '../../../game/world';
 import { STEP_HZ } from '../../../game/clock';
 import { answerMark, TOLD } from '../../../scenes/answerMark';
 import type { Ghost, MemoryScene } from '../../../scenes/overlays/cutscene';
-import type { Bust } from '../../../scenes/overlays/talk';
 import type { ParticleFx } from '../../../scenes/particleFx';
 import type { Mark } from '../../../scenes/requestView';
 import { pillarLook } from '../../../scenes/spellBuilder';
@@ -80,7 +79,7 @@ export class TrailView implements FeatureView {
     const m = this.memory;
     if (!m || m.t < WAIT) return null;
     this.memory = null;
-    return { x: m.x, y: m.y, lines: [...(MEMORIES[m.echo] ?? [])], name: LAST_MAGE_NAME, speaker: LAST_MAGE, draw: drawLastMage, bust: lastMageBust };
+    return { x: m.x, y: m.y, lines: [...(MEMORIES[m.echo] ?? [])], name: LAST_MAGE_NAME, speaker: LAST_MAGE, draw: drawLastMage, face: lastMageFace };
   }
 
   /** The answer to a wrong spell, over the head of the mage who cast it. */
@@ -112,10 +111,10 @@ function drawLastMage(c: Ctx, g: Ghost): void {
   c.globalAlpha = 1;
 }
 
-/** Her portrait on the talk box, as solid as anyone's: the top of her standing picture. */
-export function lastMageBust(): Bust | undefined {
+/** Her face for the talk box, as solid as anyone's: the top of her standing picture. */
+export function lastMageFace(c: Ctx, x: number, y: number): void {
   const s = assetData<LastMageSheet>('characters/last-mage/last-mage.json');
-  return s && { sheet: s.wait.sheet, x: s.foot.x - 24, y: s.foot.y - 46, w: 48, h: 32, k: 3 };
+  if (s) cell(c, s.wait.sheet, s.foot.x - 24, s.foot.y - 47, 48, 48, x, y);
 }
 
 /** The pillar an old spell's element makes, whatever shape she cast it in: the greater one, bigger than the mage's own. */
