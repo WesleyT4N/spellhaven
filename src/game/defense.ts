@@ -37,7 +37,7 @@ import { areaOfPlaced, DEFENSE, DEFENSES_UNLOCK, nightAhead, placedHere, TOWN, t
 import { nightNumber } from './calendar';
 import { mudOf, stepMoats } from './defense/moat';
 
-export { crosses, distToInn, marchOn, wayToInn } from './defense/field';
+export { crosses, distToInn, marchOn, raidWays, WAY_STEP, wayToInn, type RaidWay } from './defense/field';
 export { MOAT, mudOf, muddies } from './defense/moat';
 export { liftable, makeRefusal, packUp, pickUpDefense, placeRefusal, placeSpot } from './defense/placing';
 export {

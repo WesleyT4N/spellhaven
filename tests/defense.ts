@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { alive, type Actor } from '../src/game/actors';
-import { canStand, TILE } from '../src/game/area';
+import { canStand, terrainAtPx, TILE } from '../src/game/area';
 import { DOORS, town } from '../src/game/areas/town';
 import { countItem, heldItem } from '../src/game/bag';
 import { itemRow } from '../src/game/data/items';
@@ -12,7 +12,7 @@ import { spellFor } from '../src/game/data/spells';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { bossOf, castOf, FIRST_RAID, GATES, raidOf, RAIDS, ROUND_BOSS_HP, waveCount, wavesOf, type WaveRow } from '../src/game/data/waves';
-import { bossActor, clockHeld, crosses, DEFENSE, MOAT, mudOf, muddies, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, marchOn, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, sheltering, wayToInn } from '../src/game/defense';
+import { bossActor, clockHeld, crosses, DEFENSE, MOAT, mudOf, muddies, DEFENSES_UNLOCK, distToInn, fighting, INN_DOOR, innHealth, marchOn, minutesToNight, nightAhead, nightOn, feetOf, placeRefusal, raidWays, sheltering, wayToInn } from '../src/game/defense';
 import { feetDist, innShield, isBarrier, MONSTER_FEET, shieldHealth } from '../src/game/defense/state';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { isDown } from '../src/game/hitFeel';
@@ -395,7 +395,7 @@ for (const row of MONSTERS.filter(m => !m.own)) {
   const east = must(GATES.east, 'GATES.east');
   const before = distToInn(w, east.x, east.y);
   // two side by side close the east road
-  play(w, 'tp 44 11; face e; place barrier; tp 44 13; face e; place barrier; tp 4 26; day 2; clock 20:59; wait 70');
+  play(w, 'tp 41 11; face e; place barrier; tp 41 13; face e; place barrier; tp 4 26; day 2; clock 20:59; wait 70');
   const walls = stateIn(w, 'town').actors.filter(a => a.row === 'barrier');
   assert.equal(walls.length, 2, 'both barriers rose');
   assert.deepEqual(must(walls[0], 'walls[0]').feet, { halfW: 30, halfD: 30 });
@@ -406,7 +406,38 @@ for (const row of MONSTERS.filter(m => !m.own)) {
   let at = { x: east.x, y: east.y }, n = 0, through = false;
   for (; n < 400; n++) { const next = wayToInn(w, at.x, at.y); if (!next) break; through ||= next.barrier; at = next; }
   assert.ok(Math.hypot(at.x - DOORS.inn.x, at.y - DOORS.inn.y) < 24, 'following the field ends at the inn\'s door');
-  void through;
+  assert.ok(through, 'with its road closed a monster goes through the barrier, not round it over the grass');
+}
+
+// ---- the roads: the raid keeps to them from every gate, and the arrows the player sees are the way it really walks
+{
+  /** Whether a point is on a road (dirt or cobbles), or within a few pixels of one at a bend. */
+  const onRoad = (x: number, y: number): boolean => [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]].some(([dx = 0, dy = 0]) => { const t = terrainAtPx(town, x + dx, y + dy); return t === 'dirt' || t === 'cobble'; });
+  const gates = Object.keys(GATES), ways = raidWays(fresh('calm; day 6'), gates);
+  assert.deepEqual(ways.map(w => w.gate), gates);
+  for (const { gate, points } of ways) {
+    const from = must(GATES[gate], gate), end = must(points.at(-1), 'its end');
+    assert.deepEqual(points[0], { x: from.x, y: from.y });
+    assert.ok(Math.hypot(end.x - DOORS.inn.x, end.y - DOORS.inn.y) < 24, `the way from the ${gate} gate ends at the inn's door`);
+    for (const p of points) assert.ok(onRoad(p.x, p.y), `the way from the ${gate} gate is off the road at ${Math.round(p.x)},${Math.round(p.y)}`);
+  }
+  const off = (p: { x: number; y: number }, way: typeof ways[number]): number => Math.min(...way.points.map(q => Math.hypot(p.x - q.x, p.y - q.y)));
+  for (const way of ways) {
+    const w = fresh('calm; day 6; tp 4 26; calm off');
+    const from = must(GATES[way.gate], way.gate), here = stateIn(w, 'town').actors;
+    for (let i = here.length - 1; i >= 0; i--) if (here[i]?.kind === 'villager') here.splice(i, 1);
+    const a = spawnMonster(w, 'town', 'bramble-imp', 'night:1', from.x, from.y);
+    must(w.monsters.brains['night:1'], 'its brain').march = true;
+    let far = 0;
+    steps(w, 1800, () => { far = Math.max(far, off(a, way)); });
+    assert.ok(far < 12, `a monster from the ${way.gate} gate walks the way shown (it strayed ${far.toFixed(1)} pixels)`);
+    assert.ok(Math.hypot(a.x - DOORS.inn.x, a.y - DOORS.inn.y) < 60, 'and gets to the inn');
+  }
+  // one barrier on the road leaves room beside it: the way bends round it, still on the road, before it has even risen
+  const w = fresh(`${STOCKED}; tp 31 14; face e; place barrier`), p = must(w.defense.placed[0], 'the barrier');
+  const bent = must(raidWays(w, ['east'])[0], 'the way from the east');
+  assert.ok(bent.points.every(q => onRoad(q.x, q.y) && !(Math.abs(q.x - p.x) < 30 && Math.abs(q.y - p.y) < 30)), 'round the barrier, by the road');
+  assert.ok(Math.abs(p.x - 33 * TILE) <= TILE && ways.some(o => o.gate === 'east' && off(p, o) < 30), '(it stands in the way there was)');
 }
 {
   // a monster walled in on every side breaks out: the wall is hit until it falls
@@ -468,6 +499,7 @@ for (const row of MONSTERS.filter(m => !m.own)) {
   // his fireball flies over his own barrier and lands on the shade behind it
   w.monsters.calm = true;
   w.mage.x = g.x - 38; w.mage.y = g.y;
+  shade.x = g.x + 40; shade.y = g.y; // (it has walked on since)
   const hp = wall.hp;
   const events = play(w, 'hold staff; face east; rune 1; cast; wait 90');
   assert.deepEqual(eventsOf(events, 'actor-hurt').filter(e => e.source === w.mage.id).map(e => e.actor), [shade.id], 'the shot went over the wall to the shade');

@@ -34,6 +34,7 @@ import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
 import { clockBottom, drawClock, drawClockText, skyColour } from './day';
 import { leftBottom, rowShapes } from './layout';
+import { drawRaidWays } from './raidWaysView';
 import { nightPanels, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
@@ -660,7 +661,7 @@ export class PlayScene implements Scene {
       drawRemains(g, this.remains);
       drawFloatFloor(g, world); // the room's grid and the square a floating piece of furniture would take
     });
-    v.shining(g => { drawPlaceGhost(g, world); if (!cut?.vision) drawWarnings(g, world); drawLock(g, world); drawFx(g, this.fx, 'behind'); });
+    v.shining(g => { if (!cut && !look) drawRaidWays(g, world, r); drawPlaceGhost(g, world); if (!cut?.vision) drawWarnings(g, world); drawLock(g, world); drawFx(g, this.fx, 'behind'); });
     const box = (t: { x: number; y: number }, w = 128, h = 136): { x: number; y: number; w: number; h: number } => ({ x: Math.round(t.x) - w / 2, y: Math.round(t.y) - h + 24, w, h });
     const held = world.tower.held?.prop, lift = floatLift(world);
     const warm = this.warmFor === area; this.warmFor = area;

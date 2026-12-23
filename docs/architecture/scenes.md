@@ -54,7 +54,7 @@ Draw order, back to front. The world is drawn by the [HD stage](hd-stage.md), on
 
 ```mermaid
 flowchart LR
-  stage["The HD stage, canvas #hd<br/>(PlayScene.drawStage)"] --> ground["The ground plane: the kept ground picture,<br/>the lit sheet (the shore's waves, the garden plots' soil,<br/>trap runes, monsters' remains,<br/>the floating spell's grid and square),<br/>the shining sheet (the square a defense in hand would take,<br/>warning rings and glob shadows, the aim lock's ring,<br/>effects marked behind), and the ground shadows"]
+  stage["The HD stage, canvas #hd<br/>(PlayScene.drawStage)"] --> ground["The ground plane: the kept ground picture,<br/>the lit sheet (the shore's waves, the garden plots' soil,<br/>trap runes, monsters' remains,<br/>the floating spell's grid and square),<br/>the shining sheet (the raid's ways, the square a defense in hand would take,<br/>warning rings and glob shadows, the aim lock's ring,<br/>effects marked behind), and the ground shadows"]
   ground --> t["Models, then cards, each standing at its ground line:<br/>props (a tree being cut or felled: timberView.ts;<br/>a floating piece of furniture held up by floatLift),<br/>the garden's crops, actors, frost wards,<br/>a hurt barrier's health bar and the mage<br/>(the tower room's windows and fire as cards just in front of their prop, drawOnProp),<br/>then the request marks and the story's markers,<br/>shining cards just in front of what they mark"]
   t --> f["The front sheet, over everything:<br/>the bench's bubbles or glint, frost on slowed monsters,<br/>effects marked front, globs in flight,<br/>dev overlay boxes (dev build only)"]
   f --> glow["Glow balls, the spells' particles,<br/>then the final pass (ink, depth of field, bloom)"]
