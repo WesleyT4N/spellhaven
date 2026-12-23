@@ -20,7 +20,11 @@
   "mana": "#2f6fc0",
   "good": "#2f8a4a",
   "highlight": "#ffe37a",
-  "resisted": "#a9afb8"
+  "resisted": "#a9afb8",
+  "fire": "#d9541e",
+  "water": "#2f6fd0",
+  "earth": "#2f8a4a",
+  "wind": "#6fa8a8"
  },
  "sprites": {
   "panel_parchment": {
@@ -626,6 +630,14 @@
   "icon_deepstone": {
    "w": 11,
    "h": 8
+  },
+  "gem_full": {
+   "w": 13,
+   "h": 13
+  },
+  "gem_empty": {
+   "w": 13,
+   "h": 13
   }
  }
 }

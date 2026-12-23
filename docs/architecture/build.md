@@ -18,8 +18,8 @@
 | `npm run tiles` | Rebuild `assets/tiles/` and `assets/decals/` from `art-src/` (Python with Pillow) |
 | `npm run title` | Rebuild `assets/ui/title/`: the logo, trimmed from the PixelLab image in `art-src/title/`, its shine, and the sparkle sheets (Python with Pillow) |
 | `npm run hitfx` | Redraw the warning rings (small, mid, large and the boss's) and the glob's shadow in `assets/fx/` and their entries in `effects.json` (Python with Pillow) |
-| `npm run touchart` | Redraw the big touch button's green use face, the clear-runes touch button and its key hint (`scripts/touchart.py`, Python with Pillow) |
-| `npm run lockart` | Redraw the aim lock's ring (`assets/fx/lock-on.png` and its entry in `effects.json`), its touch buttons and its key hint (Python with Pillow) |
+| `npm run touchart` | Redraw the round buttons of the touch screen's bottom right (`scripts/touchart.py`, Python with Pillow) |
+| `npm run lockart` | Redraw the aim lock's ring (`assets/fx/lock-on.png` and its entry in `effects.json`) and its touch buttons (Python with Pillow) |
 | `npm run signs` | Redraw the building signs `assets/props/sign-<name>.png` from `art-src/signs/blank.png` and the icons in `scripts/signs.py` (Python with Pillow) |
 | `npm run buildings` | Rebuild the buildings, the stall, the request board, the well, the barrel, the hay bale, the lamp post, the signpost, Wick's lantern (dark and lit), the hearth (lit and cold) and the forge (banked and hot) in `assets/props/` from the PixelLab map objects in `art-src/buildings/`, and print each sprite's size and wall centre and half width for the area files (`scripts/buildings.py`, Python with Pillow) |
 | `npm run mage` | Rebuild the mage's sheets with the staff in hand (`idle.png`, `walk.png`, the casts, `dodge.png`, `consume.png`, `knockout.png`) from `art-src/mage/clips/`, facing west mirrored from facing east (`scripts/mage.py`, Python with Pillow) |

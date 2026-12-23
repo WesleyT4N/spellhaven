@@ -58,6 +58,8 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/settings.ts` | The player's keys and volumes, kept in storage |
 | `src/scenes/touch.ts` | Where the touch buttons sit and which one a finger is on |
 | `src/scenes/hudParts.ts` | The names the HUD's parts say as they are drawn, for the overlap check |
+| `src/scenes/hudNews.ts` | `HudNews`: what on the HUD has just changed, for the spell's name and the skies beside the clock, which show for a moment |
+| `src/scenes/spellCard.ts` | The spell being made as one small card: its elements' colours, its shape and its gems |
 | `src/scenes/hudRoom.ts` | What of the screen the HUD covers, for the story's arrow to keep clear of |
 | `src/scenes/layout.ts` | Where the HUD's bars sit and what a tap or click landed on |
 | `src/scenes/shadows.ts` | The sun the HD stage throws its shadows by: its lean, reach and strength for the hour, and which areas are indoors |
@@ -207,13 +209,13 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/queenart.py` | `npm run queenart`: cuts the mage queen's strips, her still, her four stones and what stands in her hall from the PixelLab pictures in `art-src/queen/`, and makes her death out of her own picture |
 | `scripts/descentart.py` | `npm run descentart`: cuts the old stair down to the mage queen from the PixelLab picture in `art-src/descent/`, and draws the last mage's chalk marks in her hall |
 | `scripts/raidart.py` | `npm run raidart`: cuts the Dusk Moth's, the Bark Ram's, the Balm Toad's, the Briar Mother's and the Slag Golem's strips and stills from the PixelLab pictures in `art-src/raid/`, and draws the weak and resisted marks, the gate arrows, the boss's skull and the element pips into the UI kit |
-| `scripts/lockart.py` | Draws the aim lock's ring, touch button and key hint |
-| `scripts/touchart.py` | Draws the green use face of the big touch button, the clear-runes touch button and its key hint |
+| `scripts/lockart.py` | Draws the aim lock's ring and touch button |
+| `scripts/touchart.py` | Draws the round buttons of the touch screen's bottom right |
 | `scripts/signs.py` | Draws the building signs from `art-src/signs/blank.png` |
 | `scripts/buildings.py` | Cuts the buildings, the stall, the request board, the well, the barrel, the hay bale, the lamp post, the signpost, Wick's lantern, the hearth and the forge from the PixelLab map objects in `art-src/buildings/`: clears the paving slab each building stands on, trims, mends the smithy, fills the stall's inside, paints the flame out of the lit hearth and makes its cold look, empties the forge's firebox for its hot look and makes its banked look by recolouring the coals (the fires themselves are toon effects), makes the lantern's dark and lit looks by recolouring its candle and glass, and prints each sprite's size and wall centre and half width for the area files |
 | `scripts/requestart.py` | Builds the looks of the cabbages and copies the cat, the fallen tree and Isolde's nets (dry and tangled) from `art-src/requests/`, and draws five item icons and the requests menu button |
 | `scripts/tower.py` | Builds the square tower room's picture, its window at four times of day, the fireplace and the rug from `art-src/tower/`, each piece of furniture facing south, east, north and west, cut from `art-src/tower/facing/`, the rug and doormat turned, and `assets/props/facings.json` with their sizes, the unmended bench from the mended one in each of its four views |
-| `scripts/icons.py` | Draws the store's item icons into the UI kit |
+| `scripts/icons.py` | Draws the store's item icons and the spell card's gems into the UI kit |
 | `scripts/audio.py` | Builds `assets/audio/` from generated source audio: sound effects, music loops and ambience loops |
 | `scripts/appicon.py` | Builds the app icons, the mage in front of a moon it draws, from `art-src/appicon/`, and the Android splash pictures from the title logo |
 | `scripts/sim.ts` | Play the rules from a terminal |

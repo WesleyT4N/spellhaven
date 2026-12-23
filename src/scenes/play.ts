@@ -32,7 +32,7 @@ import { drawBody, drawMage, drawStandee, staffTip } from './characterView';
 import { readControls, type Controls } from './controls';
 import { clearShown, fanShown, mainButtonUse } from './touch';
 import { clockBottom, clockBox, drawClock, drawClockText, skyColour } from './day';
-import { leftBottom } from './layout';
+import { leftBottom, rowShapes } from './layout';
 import { nightPanels, defenseFx, BarrierView, drawPlaceGhost, drawDefensesGround, drawNightHud, drawNightText, slowedFx, moatFx, wardHd, wardsStanding } from './defenseView';
 import { cropProps, drawPlots } from './gardenView';
 import { GroundCache } from './groundView';
@@ -62,6 +62,7 @@ import { PauseOverlay } from './overlays/pause';
 import { SleepOverlay } from './overlays/sleep';
 import { NameOverlay } from './overlays/naming';
 import { WeekSummaryOverlay } from './overlays/weekSummary';
+import { HudNews } from './hudNews';
 import { hudCovers } from './hudRoom';
 import { drawStoryEdge, storyMarks } from './storyView';
 import { drawQuest, drawQuestText, questBox, QuestTracker } from './questView';
@@ -76,7 +77,7 @@ import { talkTag } from './requestText';
 import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
 import { TimberView } from './timberView';
-import { drawForecast, WeatherView } from './weatherFx';
+import { drawForecast, forecastBox, WeatherView } from './weatherFx';
 import { drawFx, fxFromEvents, statesFx } from './worldFx';
 import { ParticleFx } from './particleFx';
 import { propFx } from './propFx';
@@ -199,6 +200,8 @@ export class PlayScene implements Scene {
   private tracks: string[] = [];
   /** The quest tracker's memory of the quest just done (questView.ts). Looks only. */
   private quests = new QuestTracker();
+  /** What on the HUD has just changed, and so shows for a moment. Looks only. */
+  private news = new HudNews();
   /** How the mage moved during this step of a cast: the way he faces (cast-walk clip), any other way (the sidestep clip) or not at all. */
   shuffling: 'forward' | 'strafe' | null = null;
   /** He moved this step while locked onto a foe, and not toward it: the guard-step clip plays in place of the walk. */
@@ -232,12 +235,12 @@ export class PlayScene implements Scene {
     this.fx.length = 0; this.notes.length = 0; this.remarks.length = 0; this.remains.length = 0; this.toasts.length = 0; this.recent.length = 0;
     this.fade = 0; this.iris = 0; this.cutSteps = 0;
     this.particles.clear(); this.feel.clear(); this.timber.clear();
-    this.barriers = new BarrierView(); this.shield = new ShieldView(); this.quests = new QuestTracker();
+    this.barriers = new BarrierView(); this.shield = new ShieldView(); this.quests = new QuestTracker(); this.news = new HudNews();
   }
 
   update(): void {
     const w = this.world, touch = touchActive();
-    this.step(readControls({ use: touch && mainButtonUse(w) !== null, clear: clearShown(w), fan: touch && fanShown(w) ? w.spells.shapes : null }));
+    this.step(readControls({ use: touch && mainButtonUse(w) !== null, clear: clearShown(w), fan: touch && fanShown(w) ? w.spells.shapes : null, row: rowShapes(w) }));
   }
 
   /** One step with the given controls. Returns the World's events (none while an overlay is open). */
@@ -297,6 +300,7 @@ export class PlayScene implements Scene {
       this.guarding = this.guardMove(this.world.mage.x - mx, this.world.mage.y - my);
     }
     this.onEvents(events);
+    this.news.step(this.world, events);
     if (!frozen) { stepFx(this.fx); stepNotes(this.notes); stepRemarks(this.remarks, who => this.inView(who)); this.holdSteady(); this.particles.step(this.world, staffTip(this.world, this)); }
     else if (onStairs(this.world)) { this.holdSteady(); this.particles.step(this.world, staffTip(this.world, this)); } // the fire burns on while he walks the stairs
     this.feel.step(frozen && !crossing); // on his way through an exit the world stands still too, but nobody was struck: the picture must not shudder
@@ -541,11 +545,11 @@ export class PlayScene implements Scene {
 
   /** The HUD's pictures. Each part says its name as it is drawn (hudParts.ts), and its words come in drawHudWords under the same name. */
   drawHudPictures(c: Ctx): void {
-    const world = this.world, quest = questBox(c, world, this.quests);
-    if (!this.overlays.open) drawStoryEdge(c, world, this.camera(), r => hudCovers(world, quest, r, this.views.map(f => f.hudRoom?.(world) ?? null))); // K: the way to what the story points at
+    const world = this.world, quest = questBox(c, world, this.quests), skies = forecastBox(world, clockBox(), this.news);
+    if (!this.overlays.open) drawStoryEdge(c, world, this.camera(), r => hudCovers(world, quest, r, [skies, ...this.views.map(f => f.hudRoom?.(world) ?? null)])); // K: the way to what the story points at
     drawHud(c, world);
     drawClock(c, world);
-    drawForecast(c, world, clockBox());
+    drawForecast(c, world, skies);
     drawQuest(c, world, this.quests);
     drawNightHud(c, world); // I
     for (const f of this.views) f.hud?.(c, world);
@@ -554,7 +558,7 @@ export class PlayScene implements Scene {
   /** The HUD's words, drawn over its pictures at the screen's own size. */
   drawHudWords(c: Ctx): void {
     const world = this.world;
-    drawHudText(c, world);
+    drawHudText(c, world, this.news);
     drawToasts(c, this.toasts, Math.max(clockBottom(), leftBottom(world), ...[questBox(c, world, this.quests), nightPanels(world), ...this.views.map(f => f.hudRoom?.(world) ?? null)].map(b => (b ? b.y + b.h : 0))));
     drawClockText(c, world);
     drawNightText(c, world);

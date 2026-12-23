@@ -9,7 +9,7 @@ import { describe, formatEvent } from './ascii';
 export function drawDebugText(c: Ctx, scene: PlayScene): void {
   const lines = [...describe(scene.world).split(' | '), ...scene.recent.map(r => `${r.step}: ${formatEvent(r.event)}`.slice(0, 90))];
   lines.forEach((line, i) => label(c, line, 142, 18 + i * 12, { size: 12, outline: true }));
-  // what the boxes drawn over the world mean, each line after a square of its colour, down the left side above the key hints
+  // what the boxes drawn over the world mean, each line after a square of its colour, down the left side
   DEV_BOX_LEGEND.forEach((l, i) => {
     const y = H - 82 - (DEV_BOX_LEGEND.length - i) * 11;
     c.fillStyle = '#000'; c.fillRect(8, y - 7, 8, 8);

@@ -1,7 +1,7 @@
 // How the defense night looks: the defenses standing in the town, a raised barrier (a dome of particles), the frost on a slowed monster, a
 // frost ward's mud moat, the effects for what the defenses do, and the HUD's panel for the night (the inn's health
-// bar, the wave and the gates it comes by, the boss's bar with what it is weak to and resists, and on the day
-// itself how long until dusk). Reads the World and draws; only BarrierView remembers anything, and only looks. The
+// bar, the wave and the gates it comes by, the boss's bar with what it is weak to and resists, and before
+// it the stones charged for the shield). Reads the World and draws; only BarrierView remembers anything, and only looks. The
 // sprites are laid out by assets/defenses/defenses.json.
 import { assetData } from '../engine/assets';
 import { cell, H, view, type Ctx } from '../engine/gfx';
@@ -13,18 +13,16 @@ import { monsterRow, type MonsterRow } from '../game/data/monsters';
 import { elementPip } from './monsterView';
 import { heldItem } from '../game/bag';
 import { TILE } from '../game/area';
-import { bossActor, DEFENSE, DEFENSES_UNLOCK, innHealth, isBarrier, minutesToNight, mudOf, placeSpot, shieldHealth, TOWN, type Placed } from '../game/defense';
+import { bossActor, DEFENSE, DEFENSES_UNLOCK, innHealth, isBarrier, mudOf, placeSpot, shieldHealth, TOWN, type Placed } from '../game/defense';
 import { unlocked } from '../game/progress';
 import type { GameEvent } from '../game/events';
 import type { ParticleFx } from './particleFx';
-import { clockText, ROUGH_MINUTES } from '../game/calendar';
 import type { World } from '../game/world';
 import { stateHere, stateIn } from '../game/here';
 import type { HdView } from './hdView';
 import type { HitFeelView } from './hitFeelView';
-import { timeText } from './overlays/bench';
 import { hudPart } from './hudParts';
-import { drawBarFill, drawCharge } from './shieldView';
+import { chargeTab, drawBarFill, drawCharge } from './shieldView';
 import { fitSize, icon, iconCentred, kitColor, label, panel, type Rect } from './ui';
 
 /** assets/defenses/defenses.json: one strip of frames per look; a sheet with `rows` has one row per state. */
@@ -184,10 +182,10 @@ function tabPlace(bottom: number): (w: number) => { x: number; y: number } {
 /** Where the night's panel ends, with a boss's bar under it. */
 const panelsBottom = (world: World): number => { const b = bossActor(world) ? bossBox(world) : hudBox(world); return b.y + b.h; };
 
-/** The night's panel, top middle: the inn's health bar while the night is on; on its day, a note of when dusk comes. */
+/** The night's panel, top middle, while the night is on: the inn's health bar and what else there is to watch. By day only the tab of the stones charged is there (the clock says that monsters come tonight, day.ts). */
 export function drawNightHud(c: Ctx, world: World): void {
   const inn = innHealth(world), shield = shieldHealth(world), b = hudBox(world);
-  drawCharge(c, world, tabPlace(b.y + (minutesToNight(world) === null ? -3 : 22)));
+  drawCharge(c, world, stonesTab(world));
   hudPart('night');
   if (inn) {
     panel(c, 'panel_parchment', b);
@@ -203,7 +201,7 @@ export function drawNightHud(c: Ctx, world: World): void {
     drawBarFill(c, `bar_fill_${share > 0.5 ? 'good' : 'hp'}_6`, b.x + 12, y + 2, b.w - 24, share);
     drawBossBar(c, world);
     drawGates(c, world);
-  } else if (minutesToNight(world) !== null) panel(c, 'panel_parchment_flat', { x: b.x, y: b.y, w: b.w, h: 22 });
+  }
 }
 
 /** The gates the wave now on comes by (the first wave's, before it), as arrows on a tab beside the panel: north points up. */
@@ -218,11 +216,12 @@ function drawGates(c: Ctx, world: World): void {
 }
 const GATE_ORDER = ['west', 'north', 'south', 'east'];
 
-/** The room all of the night's panels take, or the note about it on its day, with the tab if that is under them; null when there is none of it. */
+/** The tab of the stones charged for the shield, before the night: where the night's panel will be. */
+const stonesTab = (world: World): Rect | null => { const b = hudBox(); return chargeTab(world, b.x + b.w / 2, b.y); };
+/** The room all of the night's panels take, with the tab if that is under them, or the tab of the stones before the night; null when there is none of it. */
 export function nightPanels(world: World): Rect | null {
-  const on = !!innHealth(world), b = hudBox();
-  if (!on && minutesToNight(world) === null) return null;
-  const x = bossActor(world) ? bossBox(world).x : b.x, end = on ? panelsBottom(world) : b.y + 22;
+  if (!innHealth(world)) return stonesTab(world);
+  const b = hudBox(), x = bossActor(world) ? bossBox(world).x : b.x, end = panelsBottom(world);
   return { x, y: b.y, w: b.x + b.w - x, h: end - b.y + (tabUnder() ? 25 : 0) };
 }
 /** A boss's bar sits under the night's panel, a little wider where there is room for it. */
@@ -250,10 +249,10 @@ export function drawBossPanel(c: Ctx, b: Rect, share: number): void {
   panel(c, 'bar_frame_10', { x: b.x + 10, y: b.y + 23, w: b.w - 20, h: 10 });
   drawBarFill(c, 'bar_fill_hp_6', b.x + 12, b.y + 25, b.w - 24, share);
 }
-/** Where the panel of a boss that comes with no raid goes: top middle, under the note about tonight's raid if there is one. */
+/** Where the panel of a boss that comes with no raid goes: top middle, under the tab of the stones charged if there is one. */
 export function bossRoom(world: World): Rect {
-  const b = hudBox(), x = Math.max(LEFT, b.x - 36), note = nightPanels(world);
-  return { x, y: note ? note.y + note.h + 3 : b.y, w: b.x + b.w - x, h: 40 };
+  const b = hudBox(), x = Math.max(LEFT, b.x - 36), over = nightPanels(world);
+  return { x, y: over ? over.y + over.h + 3 : b.y, w: b.x + b.w - x, h: 40 };
 }
 
 /** The boss bar's pips, from the right: the shield and what it resists, then the chevrons and what it is weak to. Returns how far left they come. */
@@ -267,7 +266,7 @@ function bossPips(row: MonsterRow, b: Rect, draw: (name: string, x: number, y: n
 }
 
 export function drawNightText(c: Ctx, world: World): void {
-  const n = world.defense.night, b = hudBox(), mid = b.x + b.w / 2, left = minutesToNight(world);
+  const n = world.defense.night, b = hudBox();
   hudPart('night');
   if (n) {
     label(c, 'The inn', b.x + 10, b.y + 18);
@@ -279,8 +278,5 @@ export function drawNightText(c: Ctx, world: World): void {
       label(c, n.phase === 'won' ? 'The inn held!' : 'The inn has fallen', view.w / 2, H / 2 - 24, { size: 48, align: 'center', outline: true, color: n.phase === 'won' ? 'highlight' : 'hp' });
       label(c, n.phase === 'won' ? 'The monsters slink back into the woods.' : 'The night is lost.', view.w / 2, H / 2, { align: 'center', outline: true });
     }
-  } else if (left !== null) {
-    const note = world.time.minutes >= DEFENSE.bell ? `Night falls in ${timeText(left, ROUGH_MINUTES)}` : `Monsters come at ${clockText(DEFENSE.start)}`;
-    label(c, note, mid, b.y + 15, { align: 'center', size: fitSize(c, note, b.w - 18, 16) });
   }
 }

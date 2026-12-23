@@ -9,7 +9,7 @@ import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
 import type { ParticleFx } from './particleFx';
 import { hudPart } from './hudParts';
-import { iconCentred, kitColor, kitSprite, panel } from './ui';
+import { iconCentred, kitColor, kitSprite, panel, type Rect } from './ui';
 
 type Worn = 0 | 1 | 2;
 const DOME = ['inn-dome-0', 'inn-dome-1', 'inn-dome-2'] as const, FALL = ['inn-dome-fall-0', 'inn-dome-fall-1', 'inn-dome-fall-2'] as const;
@@ -47,13 +47,17 @@ export function drawBarFill(c: Ctx, fill: string, x: number, y: number, w: numbe
 }
 
 /**
- * How many of the four stones are charged for the next raid: the shield's sign and a mark for each stone, on a tab whose
- * right edge is at `right`. Shown once the spire is lit, on the day of a raid and by the stones themselves.
+ * The tab that says how many of the four stones are charged for the next raid, with its middle at `mid` and its top at
+ * `y`; null while it is not shown. It shows once the spire is lit, on the day of a raid and by the stones themselves.
  */
-export function drawCharge(c: Ctx, world: World, place: (w: number) => { x: number; y: number }): void {
-  const f = world.floors;
-  if (!f.light || nightOn(world) || !(nightAhead(world) || world.mage.area === 'hill')) return;
-  const w = 26 + f.charge.length * 9, { x, y } = place(w);
+export function chargeTab(world: World, mid: number, y: number): Rect | null {
+  const f = world.floors, w = 26 + f.charge.length * 9;
+  return !f.light || nightOn(world) || !(nightAhead(world) || world.mage.area === 'hill') ? null : { x: Math.round(mid - w / 2), y, w, h: 22 };
+}
+/** That tab: the shield's sign and a mark for each stone. */
+export function drawCharge(c: Ctx, world: World, tab: Rect | null): void {
+  if (!tab) return;
+  const { x, y, w } = tab, f = world.floors;
   hudPart('shield charge');
   panel(c, 'panel_parchment_flat', { x, y, w, h: 22 });
   iconCentred(c, 'mark_resist', x + 12, y + 11);

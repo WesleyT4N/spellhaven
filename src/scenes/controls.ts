@@ -102,15 +102,17 @@ export interface TouchState {
    * Null while it has no fan, and a finger on it then presses it as it goes down.
    */
   fan: readonly ShapeId[] | null;
+  /** The shapes with a button in the spell row, or null while the row is not shown (layout.ts, rowShapes). */
+  row: readonly ShapeId[] | null;
 }
 
 /** Read this step's controls. Call once per step. */
-export function readControls(state: TouchState = { use: false, clear: false, fan: null }): Controls {
+export function readControls(state: TouchState = { use: false, clear: false, fan: null, row: null }): Controls {
   const axis = moveAxis({ up: keysFor('up'), down: keysFor('down'), left: keysFor('left'), right: keysFor('right') });
   touchStep();
   // once a touch has been seen the touch buttons are on screen, and a tap on one presses it. Without them, a
-  // click on a slot of the spell bar presses that rune or shape. A tap or click on a hotbar slot takes it in hand either way.
-  const all = taps(), screen = { touch: touchActive(), clear: state.clear };
+  // click on a button of the spell row presses that rune or shape. A tap or click on a hotbar slot takes it in hand either way.
+  const all = taps(), screen = { touch: touchActive(), clear: state.clear, row: state.row };
   const on = new Set<TouchButtonId>();
   let slot: number | null = null, shapeTap: number | null = null, hold: number | null = null, quickTap: number | null = null;
   // what each tap landed on is layout.ts's to say; the first tap on a bar wins it

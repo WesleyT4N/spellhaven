@@ -1,4 +1,4 @@
-"""Draws the item icons the UI kit did not come with, in the kit's style (black outline, flat Inkwell colours),
+"""Draws the item icons and the spell card's gems the UI kit did not come with, in the kit's style (black outline, flat Inkwell colours),
 and lists them in assets/ui/kit.json. Run: npm run icons (Python with Pillow).
 
 Each icon is a little picture in text: one letter per pixel, '.' for nothing."""
@@ -7,7 +7,25 @@ from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'ui')
 INK, CREAM, GREY = '000000', 'fff6e6', 'c9bcc4'
+# a round gem on the spell card, 13 pixels across: the setting an element's pip sits in
+GEM = [
+    '...aaaaaaa...',
+    '..abbbbbbba..',
+    '.abbbbbbbbba.',
+    'abbbbbbbbbbba',
+    'abbbbbbbbbbba',
+    'abbbbbbbbbbba',
+    'abbbbbbbbbbba',
+    'abbbbbbbbbbba',
+    'abbbbbbbbbbba',
+    'abbbbbbbbbbba',
+    '.abbbbbbbbba.',
+    '..abbbbbbba..',
+    '...aaaaaaa...',
+]
 ICONS = {
+    'gem_full': ({'a': INK, 'b': CREAM}, GEM),
+    'gem_empty': ({'a': INK, 'b': '6a3d1f'}, GEM),
     'icon_honey': ({'a': INK, 'b': CREAM, 'c': 'ffb04a', 'd': 'ffe37a', 'e': 'dd9a55'}, [
         '..aaaaa..',
         '.abbbbba.',
