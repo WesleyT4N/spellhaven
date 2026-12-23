@@ -14,7 +14,7 @@ import { removeMonsters, spawnMonster } from '../monsters';
 import { grant } from '../progress';
 import { endDay } from '../time';
 import { addFriendship, VILLAGER_SPEED } from '../villagers';
-import { wayToInn } from './field';
+import { wayTo } from './field';
 import { raise } from './placing';
 import { DEFENSE, INN_DOOR, INN_SHIELD, isDefenseActor, isNightMonster, MONSTER_FEET, nightReward, shieldAhead, TOWN, town, townActors, type Night } from './state';
 import type { World } from '../world';
@@ -53,7 +53,7 @@ export function stepShelter(world: World, events: GameEvent[]): void {
   if (d.bellDay !== world.time.day) { d.bellDay = world.time.day; events.push({ type: 'bell-rang', day: world.time.day }); }
   for (const a of out) {
     if (world.mage.area !== TOWN || Math.hypot(a.x - DOORS.inn.x, a.y - DOORS.inn.y) <= 14) { shelter(world, events, a); continue; }
-    const next = wayToInn(world, a.x, a.y) ?? DOORS.inn;
+    const next = wayTo(world, DOORS.inn, a.x, a.y) ?? DOORS.inn;
     const dx = next.x - a.x, dy = next.y - a.y, len = Math.hypot(dx, dy) || 1, s = Math.min(len, VILLAGER_SPEED / STEP_HZ);
     // villagers pass each other, as on their own routes, and wait for anyone else
     const others = [world.mage, ...townActors(world).filter(o => o.kind !== 'villager')];

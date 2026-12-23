@@ -618,10 +618,10 @@ export class Bot {
     let i = 0, nearest = Infinity;
     p.forEach((q, n) => { const far = dist(this.mage, q); if (far < nearest) { nearest = far; i = n; } });
     for (let at = p[i]; i < p.length - 1 && at && dist(this.mage, at) < 6; at = p[i]) i++;
-    // caught on the edge of something a pixel off his line: square up to the path, one way at a time
+    // caught on the edge of something, a pixel or a hair off his line: square up to the path, one way at a time
     this.held = this.stoodAt !== null && dist(this.mage, this.stoodAt) < 0.05 ? this.held + 1 : 0;
     this.stoodAt = here;
-    const push = this.toward(p[i] ?? foe, this.held ? 0.1 : undefined);
+    const push = this.toward(p[i] ?? foe, this.held ? 0 : undefined);
     if (this.held > 2 && push.x && push.y) return Math.floor(this.held / 6) % 2 ? { x: push.x, y: 0 } : { x: 0, y: push.y };
     return push;
   }
