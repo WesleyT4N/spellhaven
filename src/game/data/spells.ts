@@ -46,7 +46,7 @@ export const sizeOf = (runes: readonly string[]): Size => runes.length < 2 ? 'on
  * in the asset lab's Spell reach panel (src/dev/lab/reach.ts), which edits these very objects while the page is open.
  */
 const BOLT: Record<Size, Shape> = { one: { kind: 'bolt', speed: 240, range: 176 }, twice: { kind: 'bolt', speed: 260, range: 224 }, two: { kind: 'bolt', speed: 200, range: 160 } };
-const SPRAY: Record<Size, Shape> = { one: { kind: 'spray', dist: 48, radius: 40 }, twice: { kind: 'spray', dist: 64, radius: 64 }, two: { kind: 'spray', dist: 56, radius: 52 } };
+const SPRAY: Record<Size, Shape> = { one: { kind: 'spray', dist: 56, radius: 56 }, twice: { kind: 'spray', dist: 76, radius: 80 }, two: { kind: 'spray', dist: 64, radius: 68 } };
 const RING: Record<Size, Shape> = { one: { kind: 'ring', radius: 64 }, twice: { kind: 'ring', radius: 88 }, two: { kind: 'ring', radius: 76 } };
 // (a wall's length is a whole number of PILLAR_GAP, 10, so its pillars stand edge to edge with no crack to see through)
 const WALL: Record<Size, Shape> = { one: { kind: 'wall', dist: 36, len: 80 }, twice: { kind: 'wall', dist: 40, len: 120 }, two: { kind: 'wall', dist: 36, len: 100 } };
@@ -139,7 +139,7 @@ const ROWS: NamedRow[] = [
   {
     id: 'gust', name: 'Gust', word: 'Wind', runes: ['wind'], mana: 6, castSteps: 24,
     about: 'A quick puff of wind that shoves things back and bites into a tree.',
-    shape: { kind: 'spray', dist: 52, radius: 44 },
+    shape: { kind: 'spray', dist: 60, radius: 60 },
     effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1, bite: WEAK_BITE }],
   },
   // the same rune twice: an empowered version of that rune's spell (decided), bigger and dearer
@@ -164,7 +164,7 @@ const ROWS: NamedRow[] = [
   {
     id: 'gale', name: 'Gale', word: 'Great Wind', runes: ['wind', 'wind'], mana: 13, castSteps: 30,
     about: 'A blast of wind that throws things a long way back and fells a tree at a stroke.',
-    shape: { kind: 'spray', dist: 64, radius: 60 },
+    shape: { kind: 'spray', dist: 76, radius: 76 },
     effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3, bite: GREAT_BITE }],
   },
   // two different runes

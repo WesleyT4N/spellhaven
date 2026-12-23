@@ -3,8 +3,8 @@
 // every lawn and no map has to say where its grass is. They are planted once for an area and stay on the graphics card;
 // the wind, the feet that part them and the light on them are the shader's (VERT_MEADOW in stageShaders.ts).
 
-/** Numbers for each corner of a tuft: where its foot is (x, y), and the pixel of the ground it takes its colour from. */
-export const TUFT_FLOATS = 4;
+/** Numbers for each corner of a tuft: where its foot is (x, y, and how high the ground stands there), and the pixel of the ground it takes its colour from. */
+export const TUFT_FLOATS = 5;
 /** Bytes for each corner: side, top, which picture, how tall (sixteenths of a pixel). */
 export const TUFT_BYTES = 4;
 /** How many tufts there are to choose from in the picture (assets/stage/tufts.png), and how big each is. */
@@ -42,8 +42,11 @@ export function grassAt(px: Uint8ClampedArray, i: number): 0 | 1 | 2 {
   return g > 100 ? 2 : 1;
 }
 
-/** Plant an area whose ground is `px` (RGBA, w by h). */
-export function plant(px: Uint8ClampedArray, w: number, h: number): Planted {
+/** Where grass is planted on raised ground: how high it stands at a point, and whether it is too steep there for any to grow. */
+export interface Lie { at: (x: number, y: number) => number; steep: (x: number, y: number) => boolean }
+
+/** Plant an area whose ground is `px` (RGBA, w by h), flat unless it is given its `lie`. */
+export function plant(px: Uint8ClampedArray, w: number, h: number, lie?: Lie): Planted {
   // a pixel of the ground, on the map or beyond it (diorama.ts's ground shader repeats the edge tile the same way)
   const wrap = (v: number, max: number): number => (v < 0 ? ((v % 32) + 32) % 32 : v >= max ? max - 32 + (v % 32) : v);
   const kind = (x: number, y: number): 0 | 1 | 2 => grassAt(px, (wrap(y, h) * w + wrap(x, w)) * 4);
@@ -56,6 +59,7 @@ export function plant(px: Uint8ClampedArray, w: number, h: number): Planted {
       const k = kind(x, y);
       // the whole foot of the tuft on grass, and none on a flower's or a stone's own pixels
       if (!k || !kind(x - 3, y) || !kind(x + 3, y) || !kind(x, y - 3) || !kind(x, y + 1)) continue;
+      if (lie?.steep(x, y)) continue;
       // a dark speck painted on a lawn is not the forest's floor
       if (k === 1 && (kind(x - 5, y) === 2 || kind(x + 5, y) === 2 || kind(x, y - 5) === 2)) continue;
       const t = thick(x / 74, y / 58), north = !kind(x, y - 9), edge = north || !kind(x, y + 9) || !kind(x - 9, y) || !kind(x + 9, y);
@@ -71,7 +75,8 @@ export function plant(px: Uint8ClampedArray, w: number, h: number): Planted {
   rows.push(count);
   for (let i = 0; i < count; i++) for (let c = 0; c < 4; c++) {
     const n = i * 6, p = (i * 4 + c) * TUFT_FLOATS, b = (i * 4 + c) * TUFT_BYTES;
-    places[p] = found[n] ?? 0; places[p + 1] = found[n + 1] ?? 0; places[p + 2] = found[n + 2] ?? 0; places[p + 3] = found[n + 3] ?? 0;
+    const x = found[n] ?? 0, y = found[n + 1] ?? 0;
+    places[p] = x; places[p + 1] = y; places[p + 2] = lie ? lie.at(x, y) : 0; places[p + 3] = found[n + 2] ?? 0; places[p + 4] = found[n + 3] ?? 0;
     tufts[b] = c % 2; tufts[b + 1] = c < 2 ? 1 : 0; tufts[b + 2] = found[n + 4] ?? 0; tufts[b + 3] = Math.round((found[n + 5] ?? 0) * 16);
   }
   return { places, tufts, count, rows, top: y0 };

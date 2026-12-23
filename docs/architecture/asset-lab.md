@@ -74,7 +74,7 @@ flowchart LR
   table --> rules["spells.ts: the next cast"]
   table --> fx["recipeFor: the effect,<br/>fitted to the new reach"]
   table --> area["drawSpellArea (devBoxes.ts)<br/>the outline on the ground"]
-  sr -- "text()" --> copy["Copy changes<br/>Spray, one rune: Area 56 (was 40)"]
+  sr -- "text()" --> copy["Copy changes<br/>Spray, one rune: Area 72 (was 56)"]
 ```
 
 - A bolt has a range and a speed, a spray a distance and an area, a ring an area, a wall a distance and a length, all in map pixels (a tile is 32). Spells that share a reach change together, and the panel names them; "every Spray together" changes the whole shape, each spell by the same share.

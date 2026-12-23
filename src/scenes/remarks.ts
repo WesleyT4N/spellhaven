@@ -52,10 +52,11 @@ export function stepRemarks(list: Remark[], inView: (villager: string) => boolea
   for (let i = list.length - 1; i >= 0; i--) { const r = list[i]; if (r && r.t >= lasts(r)) list.splice(i, 1); }
 }
 
-type OnScreen = (x: number, y: number) => { x: number; y: number };
+/** Puts a map point on the screen: one over someone's head is given with `by`, the y where they stand. */
+type OnScreen = (x: number, y: number, by?: number) => { x: number; y: number };
 /** Where the foot of a speaker's message box is on the screen, and whether that is in the picture at all. */
 export function overHead(a: { x: number; y: number }, cam: { x: number; y: number }, at?: OnScreen): { x: number; y: number; seen: boolean } {
-  const p = at ? at(a.x, a.y - OVER_HEAD) : { x: a.x - cam.x, y: a.y - OVER_HEAD - cam.y };
+  const p = at ? at(a.x, a.y - OVER_HEAD, a.y) : { x: a.x - cam.x, y: a.y - OVER_HEAD - cam.y };
   return { x: p.x, y: p.y, seen: p.x >= 0 && p.x <= view.w && p.y >= 0 && p.y <= H };
 }
 

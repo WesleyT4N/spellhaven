@@ -78,7 +78,9 @@ assert.equal(eventsOf(events, 'actor-hurt').length, 0);
 
 // sprinkle: lands water on whoever stands in front, and on the tile there
 w = newWorld();
-w.mage.x = maren.x - 30; w.mage.y = maren.y;
+const sprinkle = spellRow('sprinkle').shape;
+if (sprinkle.kind !== 'spray') throw new Error('sprinkle is a spray');
+w.mage.x = maren.x - sprinkle.dist; w.mage.y = maren.y; // she stands in the middle of it
 events = play(w, 'rune 2; face east; cast; wait 36');
 assert.deepEqual(w.spells.combo, ['water']);
 const wet = eventsOf(events, 'effect-landed');

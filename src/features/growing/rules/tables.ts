@@ -104,8 +104,8 @@ export type WildKind = 'brambles' | 'weeds' | 'rubble' | 'spring';
 
 export const WILDS: readonly WildRow[] = [
   // by the door: what fell off the tower, and what has grown up round it. None of it is on the path
-  { id: 'fallen', clears: 'earth', pieces: [['rubble', 11.9, 11.6], ['rubble', 10.4, 12.9], ['rubble', 12.5, 13.8]] },
-  { id: 'door-weeds', clears: 'wind', pieces: [['weeds', 15.4, 14.3], ['weeds', 15.7, 15.4], ['weeds', 16.8, 14.6], ['weeds', 17.1, 15.8], ['weeds', 16.1, 16.3]] },
+  { id: 'fallen', clears: 'earth', pieces: [['rubble', 11.9, 11.6], ['rubble', 10.6, 11.4], ['rubble', 12.8, 12.6]] },
+  { id: 'door-weeds', clears: 'wind', pieces: [['weeds', 14.9, 15.2], ['weeds', 15.7, 15.4], ['weeds', 16.8, 14.6], ['weeds', 17.1, 15.8], ['weeds', 16.1, 16.3]] },
   { id: 'briars', clears: 'fire', pieces: [['brambles', 23, 13.4], ['brambles', 24.4, 13.3], ['brambles', 25.8, 13.5], ['brambles', 24.9, 12.5]] },
   { id: 'south-weeds', clears: 'wind', pieces: [['weeds', 18.4, 18], ['weeds', 19.6, 18.6], ['weeds', 20.8, 18.1], ['weeds', 19, 19.4], ['weeds', 21.9, 18.9]] },
   { id: 'garden-briars', clears: 'fire', pieces: [['brambles', 14.2, 17.3], ['brambles', 15.6, 17.8], ['brambles', 16.9, 17.2], ['brambles', 15, 18.7]] },

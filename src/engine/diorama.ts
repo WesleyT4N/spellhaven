@@ -4,6 +4,9 @@
 // It knows nothing of the game: a scene hands it pictures (canvases), cards, faces, lights and glows each frame
 // (src/scenes/hdView.ts does that).
 //
+// The ground may have hills (stageRise.ts): everything is still handed over by its place on the map and its height above the
+// ground there, and the stage lifts it by how high that ground stands. A hill shows straight above where flat ground would be.
+//
 // Places are given in MAP pixels: (x, y) on the ground as the flat game has them, and h pixels above the ground.
 // The stage is stretched so that at the middle of the screen one map pixel along the ground and one pixel of
 // height both cover one game pixel, exactly as in the flat game; away from the middle, perspective takes over.
@@ -13,15 +16,16 @@
 // of their own (`world`); Three.js hands the stage's shaders their colours and places.
 // Shadows are the stage's own (VERT_CAST), not Three.js's shadow maps, which crash some phones. The look itself is the stage's own shaders (below), run as Three.js shader materials.
 import {
-  AmbientLight, Box2, Camera, Color, ColorManagement, DataTexture, DepthTexture, DirectionalLight, HalfFloatType, LinearFilter, LinearSRGBColorSpace, Mesh, NearestFilter,
-  Plane, PerspectiveCamera, PlaneGeometry, PointLight, Ray, RedFormat, Scene, ShaderMaterial, Texture, UnsignedByteType, UnsignedIntType, Vector2, Vector3, WebGLRenderer,
+  AmbientLight, Box2, Camera, Color, ColorManagement, DataTexture, DepthTexture, DirectionalLight, HalfFloatType, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter,
+  Plane, PerspectiveCamera, PlaneGeometry, PointLight, Ray, RedFormat, RepeatWrapping, Scene, ShaderMaterial, Texture, UnsignedByteType, UnsignedIntType, Vector2, Vector3, WebGLRenderer,
   WebGLRenderTarget, type TextureDataType,
 } from 'three';
 import { must } from '../must';
 import { isRecord } from '../guards';
 import { StageGround } from './stageGround';
-import { COS, FOV, GlowList, QuadList, SIN, STRETCH, UNSTRETCH, type AtlasPoint, type Batch, type Corner, type Four } from './stageLists';
+import { COS, FOV, GlowList, QuadList, SIN, STRETCH, UNSTRETCH, type AtlasPoint, type Corner, type Drawn, type Four } from './stageLists';
 import { noisePicture, own, pixels, shared, stageMaterials, type StageMaterials } from './stageMaterials';
+import { StageRise, type Hole, type Rise } from './stageRise';
 import { CARD, LAMPS } from './stageShaders';
 import { ToonFx } from './toonFx';
 
@@ -76,6 +80,8 @@ export class Diorama {
   private readonly camera = new PerspectiveCamera(FOV, 1, 1, 2);
   /** The camera for passes that fill the screen: their shader ignores it. */
   private readonly flat = new Camera();
+  /** The camera the picture of the ground's shadows is made with: the same, but seeing further down (see `shadeAt` in stageShaders.ts). */
+  private readonly below = new Camera(); private readonly squeeze = new Matrix4();
   /** Uniforms every stage material shares, so they are set once a frame. */
   private readonly u = shared();
   /** Uniforms of single materials. */
@@ -90,6 +96,8 @@ export class Diorama {
   /** The lamps: always LAMPS of them, so the shaders never change; those not lit this frame are dark. The first may throw shadows. */
   private readonly lamps: PointLight[] = [];
   private readonly post: Mesh;
+  /** The hills of the area shown, if it has any. */
+  private readonly rise: StageRise;
   /** The ground's relief, its grass and its water. */
   private readonly land: StageGround;
   private tex: Record<string, Texture> = {};
@@ -114,7 +122,7 @@ export class Diorama {
   private sentBytes = 0;
   private lights: DioramaLight[] = [];
   /** The spell effects as toon particles (toonFx.ts): a scene fills it each frame, and it is drawn after the cards. */
-  readonly toon = new ToonFx(STRETCH);
+  readonly toon = new ToonFx(STRETCH, (x, y) => this.rise.at(x, y), (x, y) => this.aside(x, y));
   /** How far the camera stands from the middle of the view, in scene units: the particles size themselves by it. */
   private camD = 100;
   private cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };
@@ -142,6 +150,7 @@ export class Diorama {
     this.casters = new QuadList(1 << 16, [m.cast, m.lampCast]);
     this.groundB = new QuadList(1 << 8, [m.ground, m.idGround]);
     this.frontB = new QuadList(1 << 6, [m.front]);
+    this.rise = new StageRise([m.ground, m.idGround, m.front, m.hillShade]);
     this.glows = new GlowList(1 << 12, [m.glow, m.glowMirror]);
     this.stillCards = new QuadList(1 << 14, [m.card, m.mirror], true);
     this.stillPanels = new QuadList(1 << 18, [m.card, m.id, m.mirror], true);
@@ -154,14 +163,14 @@ export class Diorama {
 
     // Three.js works out where the camera and everything in a scene are again for each `render`, and a frame has two dozen. Here
     // the camera is placed once a frame (`begin`), and in the lit scene only the lights move, which `aimSun` and `lamp` place
-    this.camera.matrixWorldAutoUpdate = this.flat.matrixWorldAutoUpdate = false;
+    this.camera.matrixWorldAutoUpdate = this.flat.matrixWorldAutoUpdate = this.below.matrixWorldAutoUpdate = this.below.matrixAutoUpdate = false;
     const w = this.world;
     w.matrixAutoUpdate = w.matrixWorldAutoUpdate = false;
     w.add(this.sky, this.sun, this.sun.target);
     this.sun.matrixAutoUpdate = false;
     for (let i = 0; i < LAMPS; i++) { const l = new PointLight(0xffffff, 0, 0, 0); l.matrixAutoUpdate = false; this.lamps.push(l); w.add(l); }
     // in the order they are drawn: the still scenery before this frame's
-    for (const b of [this.groundB, this.stillPanels, this.panels, this.stillCards, this.cards]) for (const mesh of b.meshes) {
+    for (const b of [this.groundB, this.rise, this.stillPanels, this.panels, this.stillCards, this.cards]) for (const mesh of b.meshes) {
       if (mesh.material instanceof ShaderMaterial && mesh.material.lights) { mesh.visible = false; w.add(mesh); }
     }
     w.updateMatrixWorld();
@@ -184,8 +193,21 @@ export class Diorama {
     canvas.addEventListener('webglcontextrestored', () => { this.land.lost(); });
   }
 
-  /** A part of the map with no ground (a stairwell), in map pixels: what stands there may reach below it. */
-  hole: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  /** A part of the map with no ground (a stairwell): what stands there may reach below it. */
+  private hole: Hole | null = null;
+  /** Another area's ground: its hills (none when it is flat) and the hole in it, if it has one. */
+  lie(rise: Rise | null, hole: Hole | null): void { this.hole = hole; this.rise.lay(rise, hole); this.scenery = null; }
+  /** How high the ground stands at a point of the map. */
+  height(x: number, y: number): number { return this.rise.at(x, y); }
+  /** How high the hills of the area reach. */
+  get highest(): number { return this.rise.max; }
+  /** How much nearer the middle of the screen a thing on raised ground is drawn than its height alone would have it (`STRAIGHT`), as a share of how far to the side it stands: for the particles, which are not drawn that way themselves. */
+  private aside(x: number, y: number): number {
+    const up = this.rise.at(x, y), c = this.cam;
+    if (!up || c.lens?.turn) return x;
+    const mid = c.x + c.viewW / 2, far = this.camD - COS * (y - c.y - c.viewH / 2) / SIN;
+    return mid + (x - mid) * (1 - SIN * up / COS / far);
+  }
   /** How many feet are down on the grass this frame. */
   private feetN = 0;
 
@@ -231,6 +253,7 @@ export class Diorama {
       if (name === 'atlas0') this.u.uSize0.value.set(w, h);
       if (name === 'atlas1') this.u.uSize1.value.set(w, h);
       if (name === 'ground') this.u.uArea.value.set(w, h);
+      if (name === 'bank') { this.u.uBankSize.value.set(w, h); t.wrapS = t.wrapT = RepeatWrapping; }
     }
     if (name === 'ground') this.land.picture(src);
     t.image = src;
@@ -258,6 +281,7 @@ export class Diorama {
       case 'over': return u.uOver;
       case 'water': return u.uWater;
       case 'tufts': return u.uTufts;
+      case 'bank': return u.uBank;
       default: throw new Error(`the stage has no picture called ${name}`);
     }
   }
@@ -315,15 +339,16 @@ export class Diorama {
 
   /**
    * Where a point of the map lands on the screen, in game pixels (the middle of the screen is where the flat game puts
-   * it). As the shaders draw it (`STRAIGHT`): straight above the point of the ground under it.
+   * it). As the shaders draw it (`STRAIGHT`): straight above the point of the ground under it, `h` above that ground (or
+   * above the ground at `by` on the map's y, for what stands there but is given further on).
    */
-  project(x: number, y: number, h = 0): { x: number; y: number } {
+  project(x: number, y: number, h = 0, by = y): { x: number; y: number } {
     const sx = this.v.set(x, 0, y / SIN).project(this.camera).x;
-    const sy = this.v.set(x, h / COS, y / SIN).project(this.camera).y;
+    const sy = this.v.set(x, (h + this.rise.at(x, by)) / COS, y / SIN).project(this.camera).y;
     return { x: (sx * 0.5 + 0.5) * this.cam.viewW, y: (0.5 - sy * 0.5) * this.cam.viewH };
   }
 
-  /** The point of the ground under a point of the screen (game pixels), or null above the horizon. */
+  /** The point of flat ground under a point of the screen (game pixels), or null above the horizon. */
   ground(sx: number, sy: number): { x: number; y: number } | null {
     const c = this.camera, ray = this.ray;
     this.v.set(sx / this.cam.viewW * 2 - 1, 1 - sy / this.cam.viewH * 2, 0.5).unproject(c);
@@ -351,13 +376,16 @@ export class Diorama {
   /**
    * A card: the part of an atlas at (u, v), w by h pixels, standing where the flat game draws it with its top-left
    * corner at (x, y). `footY` is the line where it meets the ground: what is above it stands up, what is below
-   * it lies on the ground. `atlas` is 0 or 1.
+   * it lies on the ground. `atlas` is 0 or 1. It stands as high as the ground at `mid` on its line (its middle, unless given).
    */
-  card(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, o: { sway?: number; glow?: number; lift?: number } = {}): void {
+  card(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, o: { sway?: number; glow?: number; lift?: number; mid?: number } = {}): void {
+    const list = this.toCards;
+    // on a whole pixel, as the camera is (play.ts), or whoever walks up a slope would tremble
+    list.base = Math.round(this.rise.at(o.mid ?? x + w / 2, footY));
     const up = Math.max(0, Math.min(h, footY - y)), sway = o.sway ?? 0, glow = o.glow ?? 0, lift = o.lift ?? 0;
     const L = lift, x1 = x + w, tex = atlas + 4 * CARD;
-    if (up > 0) this.toCards.quad(x, footY, up + L, x1, footY, up + L, x, footY, L, x1, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, tex, sway, sway, 0, 0, glow, 0);
-    if (up < h) this.toCards.quad(x, y + up, 0.4 + L, x1, y + up, 0.4 + L, x, y + h, 0.4 + L, x1, y + h, 0.4 + L, u, v + up, u + w, v + up, u, v + h, u + w, v + h, tex, 0, 0, 0, 0, glow, 0);
+    if (up > 0) list.quad(x, footY, up + L, x1, footY, up + L, x, footY, L, x1, footY, L, u, v, u + w, v, u, v + up, u + w, v + up, tex, sway, sway, 0, 0, glow, 0);
+    if (up < h) list.quad(x, y + up, 0.4 + L, x1, y + up, 0.4 + L, x, y + h, 0.4 + L, x1, y + h, 0.4 + L, u, v + up, u + w, v + up, u, v + h, u + w, v + h, tex, 0, 0, 0, 0, glow, 0);
   }
 
   /**
@@ -376,10 +404,11 @@ export class Diorama {
    * right), each [x, y, h] with its [u, v]. Walls and roofs are made of these. `glow` is as for a card; below 0
    * darkens it (a wall turned from the light), above 1 lights it like a window. With `shadow` it throws one.
    * `sway` moves each corner in the wind, and `fade` (0 to 1) dissolves it. `id` (1 to 255) says which model it is part
-   * of: the ink outlines each model against its neighbours.
+   * of: the ink outlines each model against its neighbours. It is lifted by the ground at `foot`.
    */
-  panel(atlas: 0 | 1, p: Four<Corner>, uv: Four<AtlasPoint>, o: { glow?: number; shadow?: boolean; sway?: Four<number>; fade?: number; id?: number } = {}): void {
+  panel(atlas: 0 | 1, p: Four<Corner>, uv: Four<AtlasPoint>, o: { glow?: number; shadow?: boolean; sway?: Four<number>; fade?: number; id?: number; foot?: readonly [number, number] } = {}): void {
     const tex = atlas + 4 * (o.id ?? 1), sway = o.sway ?? STILL;
+    this.toPanels.base = o.foot ? this.rise.at(o.foot[0], o.foot[1]) : 0;
     this.toPanels.quadOf(p, uv, tex, sway, o.glow ?? 0, o.fade ?? 0);
     if (o.shadow) this.toCasters.quadOf(p, uv, tex, sway, 0, 0);
   }
@@ -393,6 +422,7 @@ export class Diorama {
     const a = p[0], b = p[1], c = p[2], d = p[3], t = uv[0], u = uv[1], v = uv[2], w = uv[3], s = sway ?? STILL;
     const ax = ox + a[0], ay = oy - a[1], ah = a[2] + lift, bx = ox + b[0], by = oy - b[1], bh = b[2] + lift, cx = ox + c[0], cy = oy - c[1], ch = c[2] + lift, dx = ox + d[0], dy = oy - d[1], dh = d[2] + lift;
     const u0 = du + t[0], v0 = dv + t[1], u1 = du + u[0], v1 = dv + u[1], u2 = du + v[0], v2 = dv + v[1], u3 = du + w[0], v3 = dv + w[1];
+    this.toPanels.base = this.rise.at(ox, oy);
     this.toPanels.quad(ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 4 * id, s[0], s[1], s[2], s[3], glow, fade);
     if (shadow) this.toCasters.quad(ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 4 * id, s[0], s[1], s[2], s[3], 0, 0);
   }
@@ -413,7 +443,7 @@ export class Diorama {
 
   /** A soft ball of light in the air (a lamp's halo, a firefly, a mote of dust): `size` is its radius in pixels. */
   glow(x: number, y: number, h: number, size: number, r: number, g: number, b: number): void {
-    this.glows.ball(x, y, h, size, r, g, b);
+    this.glows.ball(x, y, h + this.rise.at(x, y), size, r, g, b);
   }
 
   /** Fill the screen from `src` with a pass's material, into `t` (the canvas when null). */
@@ -429,16 +459,16 @@ export class Diorama {
     dir.set(0, step / a.height); this.pass(a, 'blur', b.texture);
   }
   /** Draw a list, if anything is on it, into the target already set. */
-  private draw(b: Batch, mesh = 0): void {
+  private draw(b: Drawn, mesh = 0, camera: Camera = this.camera): void {
     if (!b.length) return;
     b.send();
-    this.r.render(must(b.meshes[mesh], 'the list\'s mesh'), this.camera);
+    this.r.render(must(b.meshes[mesh], 'the list\'s mesh'), camera);
   }
   /**
    * Draw lit lists (the still scenery's, then this frame's) in the scene's lights and shadows: they are the only
    * things shown in the lit scene while it is drawn.
    */
-  private drawLit(lists: Batch[], mesh = 0): void {
+  private drawLit(lists: Drawn[], mesh = 0): void {
     let any = false;
     for (const b of lists) {
       if (!b.length) continue;
@@ -464,13 +494,16 @@ export class Diorama {
   /** Set lamp i from a light of the scene's, or put it out. */
   private lamp(i: number, d: DioramaLight | undefined): void {
     const l = must(this.lamps[i], 'a lamp'), at = must(this.u.uLampAt.value[i], 'a lamp\'s place');
+    if (i === 0) this.u.uLampH.value = d?.h ?? 0;
     if (!d) { l.intensity = 0; l.distance = 0; at.set(0, 0, 0, 0); return; }
     this.u.uLampC.value[i]?.set(d.r, d.g, d.b);
-    l.matrixWorld.setPosition(d.x, d.h / COS, d.y / SIN); l.color.setRGB(d.r, d.g, d.b); l.intensity = 1;
+    // it hangs over the ground its holder stands on
+    const up = d.h + (d.shadow ? this.rise.at(d.shadow.x, d.shadow.y) : this.rise.at(d.x, d.y));
+    l.matrixWorld.setPosition(d.x, up / COS, d.y / SIN); l.color.setRGB(d.r, d.g, d.b); l.intensity = 1;
     // its reach on the map, as far as it may be in the stretched scene (see LIT)
     l.distance = d.radius / SIN;
     // and for the shaders, its place on the map and 1 over its reach there
-    at.set(d.x, d.y, d.h, 1 / d.radius);
+    at.set(d.x, d.y, up, 1 / d.radius);
   }
 
   /**
@@ -521,31 +554,40 @@ export class Diorama {
 
     // the part of the map this frame can show, and below it, where what stands south of the view rises into it
     const mx = cam.x + cam.viewW / 2, my = cam.y + cam.viewH / 2;
-    let x0 = cam.x - 24, x1 = cam.x + cam.viewW + 24, y0 = cam.y - 24, y1 = cam.y + cam.viewH + 160;
+    let x0 = cam.x - 24, x1 = cam.x + cam.viewW + 24, y0 = cam.y - 24, y1 = cam.y + cam.viewH + 160 + this.rise.max;
     // a shot that looks from lower down or from the side sees other ground: all that the sheets cover
     if (cam.lens) { x0 = Math.min(x0, overRect.x); x1 = Math.max(x1, overRect.x + overRect.w); y0 = Math.min(y0, overRect.y); y1 = Math.max(y1, overRect.y + overRect.h + 160); }
 
     // 1. the lights and the weather
     const cast = this.setLights(look, x0, y0, x1, y1, mx, my), rain = look.void ? 0 : look.rain;
     this.setWeather(look, rain);
-    this.land.ready(r, look.void);
+    const hills = this.rise;
+    this.land.ready(r, look.void, hills.length ? { at: (x, y) => hills.at(x, y), steep: (x, y) => Math.hypot(...hills.slope(x, y)) > 0.8 } : undefined);
 
     // 2. the ground's shadows, seen from the camera, into a picture of their own, then softened: what throws a shadow is
     // laid on the ground the way the sun throws it, and again the way the shadow lamp does, and the soft dark where
     // things meet the ground is drawn beside them
     this.aimSun(look.lean, look.reach);
-    const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2, ground = this.groundB;
-    ground.length = 0;
-    const lay = (ax: number, ay: number, bx: number, by: number): void => ground.quad(ax, ay, 0, bx, ay, 0, ax, by, 0, bx, by, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2, level = this.groundB, ground: Drawn = hills.length ? hills : level;
+    level.length = 0;
+    const lay = (ax: number, ay: number, bx: number, by: number): void => level.quad(ax, ay, 0, bx, ay, 0, ax, by, 0, bx, by, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     const hole = this.hole;
-    if (!hole) lay(gx0, gy0, gx1, gy1);
+    if (hills.length) hills.sun(look.lean, look.reach);
+    else if (!hole) lay(gx0, gy0, gx1, gy1);
     else { lay(gx0, gy0, gx1, hole.y0); lay(gx0, hole.y0, hole.x0, hole.y1); lay(hole.x1, hole.y0, gx1, hole.y1); lay(gx0, hole.y1, gx1, gy1); }
-    ground.sync();
+    level.sync();
+    // high ground is drawn further up the screen than its place in this picture, so the picture shows what is below the screen too
+    const k = hills.max * 1.2 / cam.viewH, below = this.below;
+    u.uBelow.value = k;
+    this.squeeze.set(1, 0, 0, 0, 0, 1 / (1 + k), 0, k / (1 + k), 0, 0, 1, 0, 0, 0, 0, 1);
+    below.projectionMatrix.multiplyMatrices(this.squeeze, this.camera.projectionMatrix);
+    below.matrixWorld.copy(this.camera.matrixWorld); below.matrixWorldInverse.copy(this.camera.matrixWorldInverse);
     const [s0, s1] = T.shadow;
     r.setRenderTarget(s0); r.setClearColor(0x000000, 0); r.clear(true, false, false);
-    this.draw(this.stillCasters); this.draw(this.casters);
-    if (cast) { this.draw(this.stillCasters, 1); this.draw(this.casters, 1); }
-    this.draw(this.stillShadows); this.draw(this.shadows);
+    this.draw(hills, 3, below);
+    this.draw(this.stillCasters, 0, below); this.draw(this.casters, 0, below);
+    if (cast) { this.draw(this.stillCasters, 1, below); this.draw(this.casters, 1, below); }
+    this.draw(this.stillShadows, 0, below); this.draw(this.shadows, 0, below);
     this.blur(s0, s1, 1.0);
     u.uShadow.value = s0.texture;
 
@@ -574,11 +616,12 @@ export class Diorama {
     r.setRenderTarget(T.scene);
     this.drawLit([this.stillCards, this.cards]);
     // what plays over the stage lies on a sheet a little above the ground, in front of everything
-    const o = overRect, L = frontLift, front = this.frontB;
+    const o = overRect, front = this.frontB;
+    this.mu.front.uLift.value = frontLift;
     front.length = 0;
-    front.quad(o.x, o.y + L, L, o.x + o.w, o.y + L, L, o.x, o.y + o.h + L, L, o.x + o.w, o.y + o.h + L, L, 0, 2 * o.h, o.w, 2 * o.h, 0, 3 * o.h, o.w, 3 * o.h, 0, 0, 0, 0, 0, 0, 0);
+    front.quad(o.x, o.y, 0, o.x + o.w, o.y, 0, o.x, o.y + o.h, 0, o.x + o.w, o.y + o.h, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     front.sync();
-    this.draw(front);
+    if (hills.length) this.draw(hills, 2); else this.draw(front);
     this.draw(this.glows);
 
     // the picture the ink's lines go in
@@ -610,7 +653,7 @@ export class Diorama {
     f.uNearFar.value.set(this.camera.near, this.camera.far);
     f.uPx.value.set(1 / gridW, 1 / gridH);
     // how far the focus is from the camera, along its view
-    const depth = -this.v.set(focus.x, 0, focus.y / SIN).applyMatrix4(this.camera.matrixWorldInverse).z;
+    const depth = -this.v.set(focus.x, hills.at(focus.x, focus.y) / COS, focus.y / SIN).applyMatrix4(this.camera.matrixWorldInverse).z;
     f.uFocus.value.set(depth, look.dofRange, look.dofFall);
     f.uBloomK.value = look.bloom; f.uTime.value = time; f.uShaft.value = look.shaft; f.uVignette.value = look.vignette;
     f.uRain.value = rain; f.uWind.value = look.wind; f.uGrade.value.fromArray(look.grade);

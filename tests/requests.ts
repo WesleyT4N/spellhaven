@@ -169,7 +169,7 @@ assert.ok(areaOf('forest').props.filter(p => p.plant === 'deadwood').length >= 3
 {
   const w = worldOn(2);
   // Sprinkle wets the plot in front of him
-  const one = play(w, 'tp 4.6 21.5; face e; rune 2; cast; wait 60');
+  const one = play(w, 'tp 3.8 21.5; face e; rune 2; cast; wait 60');
   assert.deepEqual(eventsOf(one, 'request-progress').map(e => [e.request, e.done, e.of]), [['tobin-plots', 1, 6]]);
   assert.ok(has(one, 'request-taken', 'tobin-plots'), 'making a start takes a board request');
   assert.equal(propStage(w, 'town', 'plot-1'), 1);

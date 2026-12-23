@@ -1,0 +1,116 @@
+// The lie of the land (src/game/height.ts) and the hills shaped with it (src/game/areas/shaping.ts): what every raised map
+// must keep to, how the height between the grid's points is read, that the face of a ledge is a wall to feet, spades and
+// seeds, and that a game saved while the ground was flat is put right.
+import assert from 'node:assert/strict';
+import { WALKER_FEET } from '../src/game/actors';
+import { areaH, areaW, canStand, newArea, patch, standable, terrainAtPx, TILE } from '../src/game/area';
+import { AREAS, areaOf } from '../src/game/areas';
+import { hill } from '../src/game/areas/hill';
+import { level, sinkWater, swell, terrace } from '../src/game/areas/shaping';
+import { canPlot, plotKey } from '../src/game/garden';
+import { heightAt, pointsAcross, pointsDown, RISE, steepAt, steepIn } from '../src/game/height';
+import { LAND } from '../src/game/data/land';
+import { landCell, tallMask } from '../src/game/land';
+import { loadSave, saveText } from '../src/game/save';
+import { builtArea } from '../src/game/here';
+import { newGame, newWorld } from '../src/game/world';
+import { WILDS } from '../src/features/growing/rules/tables';
+import { play } from '../src/dev/script';
+import { must } from '../src/must';
+
+// ---- flat ground, and the space between the grid's points
+const plain = newArea('plain', 12, 10);
+assert.equal(plain.heights, undefined);
+assert.ok(heightAt(plain, 50, 50) === 0 && !steepAt(plain, 50, 50) && !steepIn(plain, 0, 0, 99, 99));
+const bump = newArea('bump', 12, 10);
+swell(bump, 6, 5, 4, 3, 24);
+const points = must(bump.heights, 'its heights');
+assert.equal(points.length, pointsAcross(bump) * pointsDown(bump));
+assert.equal(heightAt(bump, 6 * TILE, 5 * TILE), 24, 'its top');
+assert.equal(heightAt(bump, 1 * TILE, 5 * TILE), 0, 'and nothing past its foot');
+for (let k = 0; k < points.length; k++) assert.equal(heightAt(bump, (k % pointsAcross(bump)) * RISE, Math.floor(k / pointsAcross(bump)) * RISE), points[k]);
+for (let x = 0; x < areaW(bump); x += 3) assert.ok(Math.abs(heightAt(bump, x + 1, 150) - heightAt(bump, x, 150)) < 1, 'no jumps between the points');
+assert.equal(heightAt(hill, -500, 40), heightAt(hill, 0, 40), 'beyond the map it goes on as at its edge');
+assert.equal(heightAt(hill, 40, 9999), heightAt(hill, 40, areaH(hill)));
+
+// ---- a terrace: a ledge for its rim, but where a ramp makes it a slope
+const shelf = newArea('shelf', 20, 12);
+terrace(shelf, (_x, y) => 6 - y, 40, [{ x: 16, y: 6, r: 4, run: 4 }]);
+assert.ok(steepAt(shelf, 5 * TILE, 6 * TILE) && !steepAt(shelf, 16 * TILE, 6 * TILE));
+assert.ok(!canStand(shelf, 5 * TILE, 6 * TILE, WALKER_FEET) && canStand(shelf, 16 * TILE, 6 * TILE, WALKER_FEET));
+assert.ok(heightAt(shelf, 5 * TILE, 4 * TILE) === 40 && heightAt(shelf, 5 * TILE, 8 * TILE) === 0);
+level(shelf, 5, 6, 1, 1, 12);
+assert.equal(heightAt(shelf, 5.5 * TILE, 6.5 * TILE), 12, 'levelled');
+patch(shelf, 'water', 4, 1, 9, 5);
+sinkWater(shelf);
+assert.equal(heightAt(shelf, 6 * TILE, 3 * TILE), 0, 'water lies at 0');
+
+// ---- what every map keeps to
+let raised = 0;
+for (const area of Object.values(AREAS)) {
+  const h = area.heights;
+  if (!h) continue;
+  raised++;
+  const w = pointsAcross(area);
+  assert.equal(h.length, w * pointsDown(area), area.id);
+  assert.ok(h.every(v => v >= 0 && v <= 160), `${area.id}: heights from 0 up`);
+  for (let y = 4; y < areaH(area); y += 4) for (let x = 4; x < areaW(area); x += 4) {
+    if (terrainAtPx(area, x, y) === 'water') assert.ok(heightAt(area, x, y) < 0.01, `${area.id}: water at ${x},${y} stands at ${heightAt(area, x, y)}`);
+  }
+  // the camera looks from the south: ground that climbs toward it faster than this would hide who stands behind it
+  h.forEach((v, k) => { const south = h[k + w]; if (south !== undefined) assert.ok(south - v <= RISE * 0.7, `${area.id}: the ground at point ${k % w},${Math.floor(k / w)} hides what is behind it`); });
+  // buildings and whatever else stands on a wide foot stand level, and nothing at all stands on a ledge's face
+  for (const p of area.props) {
+    assert.ok(!steepAt(area, p.x, p.y), `${area.id}: ${p.id} stands on a ledge`);
+    const s = p.solid;
+    if (!s || s.halfW < 40) continue;
+    const corners = [[-s.halfW, -s.up], [s.halfW, -s.up], [-s.halfW, s.down], [s.halfW, s.down]].map(([dx = 0, dy = 0]) => heightAt(area, p.x + dx, p.y + dy));
+    assert.ok(Math.max(...corners) - Math.min(...corners) < 1, `${area.id}: ${p.id} stands level (${corners.join(', ')})`);
+  }
+  for (const s of area.spawns) assert.ok(!steepAt(area, s.x, s.y), `${area.id}: spawn ${s.id}`);
+  for (const e of area.exits) assert.ok(!steepAt(area, (e.x0 + e.x1) / 2, (e.y0 + e.y1) / 2), `${area.id}: exit ${e.id}`);
+  assert.ok(canStand(area, area.start.x, area.start.y, WALKER_FEET));
+  // the quick picture of where feet fit says the same as asking point by point
+  const free = standable(area, WALKER_FEET);
+  for (let y = 16; y < areaH(area); y += 5) for (let x = 3; x < areaW(area); x += 7) assert.equal(free[y * (areaW(area) + 1) + x] === 1, canStand(area, x, y, WALKER_FEET), `${area.id} at ${x},${y}`);
+}
+assert.ok(raised >= 1);
+
+// ---- the tower's hill: the tower stands high, the pond and the way to the town lie low, and the path is the way up
+const high = heightAt(hill, 16 * TILE, 12 * TILE);
+assert.ok(high >= 40 && heightAt(hill, 8.6 * TILE, 15.5 * TILE) === 0 && heightAt(hill, 31 * TILE, 16 * TILE) < 8);
+let w = newWorld(3);
+play(w, 'unwild; area hill; clock 9:00; tp 15 16; walk n 200');
+assert.ok(w.mage.y > 14 * TILE && heightAt(hill, w.mage.x, w.mage.y) < 8, 'walking north from the garden he stops at the ledge');
+play(w, 'tp 22.5 16.2; walk nw 130; walk w 60');
+assert.ok(heightAt(hill, w.mage.x, w.mage.y) > 40, `and by the path he comes up to the tower (${w.mage.x / TILE},${w.mage.y / TILE})`);
+
+// what a new game adds to the hill (the rubble and weeds, the rune stones round the tower, the plans) stands clear of the ledges too, and so do its patches
+for (const p of builtArea(newGame(3), 'hill').props) {
+  const r = p.solid?.halfW ?? 6;
+  assert.ok(!steepIn(hill, p.x - r, p.y - 4, p.x + r, p.y + 4), `${p.id} stands on a ledge (${p.x / TILE}, ${p.y / TILE})`);
+}
+for (const row of WILDS) for (const [kind, tx, ty] of row.pieces) assert.ok(!steepAt(hill, tx * TILE, ty * TILE), `${row.id}: ${kind} at ${tx}, ${ty}`);
+
+// nothing is planted or dug on the face of a ledge
+const tall = tallMask(hill);
+for (let ty = 0; ty < hill.rows; ty++) for (let tx = 0; tx < hill.cols; tx++) if (canPlot(hill, tx, ty)) assert.ok(!steepIn(hill, tx * TILE, ty * TILE, (tx + 1) * TILE, (ty + 1) * TILE));
+for (let y = LAND.cell / 2; y < areaH(hill); y += LAND.cell) for (let x = LAND.cell / 2; x < areaW(hill); x += LAND.cell) if (steepAt(hill, x, y)) assert.ok(!tall?.[landCell(hill, x, y)]);
+
+// ---- a game saved while the hill was flat: he steps off the ledge, and his plots move with what grows in them
+w = newWorld(3);
+play(w, 'area hill; clock 9:00');
+let face = 13 * TILE;
+while (!steepAt(hill, 14.5 * TILE, face)) face++;
+w.mage.x = 14.5 * TILE;
+w.mage.y = face;
+const plot = (tx: number, ty: number, growth: number) => ({ area: 'hill', tx, ty, crop: 'herb', growth, watered: true });
+for (const [i, tx] of [12, 13, 14].entries()) w.garden.plots[plotKey('hill', tx, 13)] = plot(tx, 13, i);
+w.garden.plots[plotKey('hill', 13, 15)] = plot(13, 15, 3);
+const back = must(loadSave(saveText(w)), 'the save');
+assert.ok(canStand(areaOf('hill'), back.mage.x, back.mage.y, back.mage.feet) && Math.hypot(back.mage.x - w.mage.x, back.mage.y - w.mage.y) < 48, 'he stands beside it');
+const plots = Object.entries(back.garden.plots);
+assert.deepEqual(plots.map(([, p]) => p.growth).sort(), [0, 1, 2, 3], 'no plot is lost');
+for (const [key, p] of plots) assert.ok(key === plotKey('hill', p.tx, p.ty) && canPlot(hill, p.tx, p.ty) && p.watered, key);
+assert.ok(back.garden.plots[plotKey('hill', 13, 15)]?.growth === 3, 'one on level ground stays');
+console.log('height ok');

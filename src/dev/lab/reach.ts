@@ -66,7 +66,7 @@ export class SpellReach {
   /** Put every number back as the table has it. */
   undo(): void { for (const r of this.all) Object.assign(r.shape, r.was); }
 
-  /** Every change, a line for each reach: "Spray, one rune: Distance 60 (was 48), Area 52 (was 40)". */
+  /** Every change, a line for each reach: "Spray, one rune: Distance 60 (was 56), Area 72 (was 56)". */
   text(): string {
     return this.all.flatMap(r => {
       const parts = KNOBS[r.shape.kind].filter(k => read(r.shape, k.field) !== read(r.was, k.field)).map(k => `${k.name} ${read(r.shape, k.field)} (was ${read(r.was, k.field)})`);
