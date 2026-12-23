@@ -15,6 +15,8 @@ import { areaHere } from '../src/game/here';
 import { loadSave, saveText } from '../src/game/save';
 import { matchOf, trailDone } from '../src/features/trail/rules/trail';
 import { newWorld, type World } from '../src/game/world';
+import { answerMark } from '../src/scenes/answerMark';
+import { MARK_HALF } from '../src/scenes/requestView';
 import { must } from '../src/must';
 
 /** Is the point blocked for something with next to no feet? */
@@ -97,4 +99,10 @@ for (const e of ECHOES.filter(x => x.floor === undefined)) {
     assert.ok(!solidAt(area, at.x + dx, at.y + dy), `${e.id}'s ground is clear at ${dx},${dy}`);
   }
 }
+// ---- the answer to a wrong spell is shown whole: a spell of two runes has three parts, more than a mark's card holds unless it says so
+for (const parts of [1, 2, 3]) {
+  const mark = answerMark(newWorld(), Array.from({ length: parts }, () => ({ icon: 'shape_ring', right: true })), 20);
+  assert.ok(Math.max(MARK_HALF, mark.half ?? 0) >= (parts - 1) * 15 + 14, `an answer of ${parts} parts is cut off`);
+}
+
 console.log('trail: ok');

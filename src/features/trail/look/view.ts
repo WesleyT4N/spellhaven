@@ -1,7 +1,7 @@
 // How the last mage's trail shows (../rules/trail.ts). An old spell is drawn out of the particles its own element makes a
 // wall's pillar of (spellBuilder.ts), laid out in the shape she cast, with the same old magic drifting off every one;
 // her ball of fire and her seal have looks of their own (look.ts). When a spell of the mage's lands on one
-// without being the same, the parts of what he cast hang over his head for a moment, the right ones lit and the wrong ones
+// without being the same, the parts of what he cast come up at his feet for a moment, the right ones lit and the wrong ones
 // dimmed and struck through, so he can work out the rest. Answering one starts a scene: she stands there and talks
 // (`takeMemory`, which the play scene opens as a cutscene, scenes/overlays/cutscene.ts). The World says which stand; this holds only what is showing.
 import { assetData } from '../../../engine/assets';
@@ -80,7 +80,7 @@ export class TrailView implements FeatureView {
     return { x: m.x, y: m.y, lines: [...(MEMORIES[m.echo] ?? [])], speaker: LAST_MAGE, draw: drawLastMage, face: lastMageFace };
   }
 
-  /** The answer to a wrong spell, over the head of the mage who cast it. */
+  /** The answer to a wrong spell, at the feet of the mage who cast it. */
   marks(world: World): Mark[] {
     const told = this.told;
     if (!told) return [];
@@ -88,7 +88,7 @@ export class TrailView implements FeatureView {
     const parts = cast.runes.map(r => {
       const i = left.indexOf(r);
       if (i >= 0) left.splice(i, 1);
-      return { icon: `${RUNES.find(x => x.id === r)?.icon ?? ''}_30`, right: i >= 0 };
+      return { icon: `${RUNES.find(x => x.id === r)?.icon ?? ''}_glyph2`, right: i >= 0 };
     });
     parts.push({ icon: `shape_${cast.shape.kind}`, right: right.shape });
     return [answerMark(world, parts, told.t)];

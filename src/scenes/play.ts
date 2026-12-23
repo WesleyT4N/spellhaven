@@ -71,7 +71,7 @@ import { saveGame } from './saving';
 import { toTitle, type Scene } from './scene';
 import { BoardOverlay, QuestLogOverlay } from './overlays/requests';
 import { talkBox, TalkOverlay } from './overlays/talk';
-import { drawObstacle, drawObstacleBody, MARK_FRONT, requestMarks, requestTitle, stagedSprite } from './requestView';
+import { drawObstacle, drawObstacleBody, MARK_FRONT, MARK_HALF, requestMarks, requestTitle, stagedSprite } from './requestView';
 import { talkTag } from './requestText';
 import { isIndoors } from './shadows';
 import { SoundDirector } from './sound';
@@ -679,7 +679,7 @@ export class PlayScene implements Scene {
     }
     // the marks over heads and over the board stand up as cards just in front of what they mark, shining by themselves
     // (a cutscene has none: they are the player's)
-    if (!cut) for (const m of [...requestMarks(world), ...storyMarks(world), ...this.views.flatMap(f => f.marks(world))]) v.drawn({ x: m.x - 32, y: m.y - 232, w: 64, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 });
+    if (!cut) for (const m of [...requestMarks(world), ...storyMarks(world), ...this.views.flatMap(f => f.marks(world))]) { const half = Math.max(MARK_HALF, m.half ?? 0); v.drawn({ x: m.x - half, y: m.y - 232, w: half * 2, h: 240 }, m.y + MARK_FRONT, m.draw, { glow: 1 }); }
     v.front(g => {
       drawFx(g, this.fx, 'front');
       if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);
