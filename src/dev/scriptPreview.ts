@@ -27,14 +27,14 @@ import { newsLine, type Happening } from '../game/memory';
 import { leaves } from '../game/requests';
 import { featurePreview } from '../features/tools';
 import { FEATURE_FACES } from '../features/views';
-import { withTown } from '../game/script';
+import { fill, withTown } from '../game/script';
 import { HEART_POINTS } from '../game/villagers';
 import { newGame, type World } from '../game/world';
 import { NO_UI, type UiInput } from '../scenes/controls';
 import { CutsceneOverlay, MemoryOverlay } from '../scenes/overlays/cutscene';
 import { DaySummaryOverlay } from '../scenes/overlays/daySummary';
 import { GrimoireOverlay } from '../scenes/overlays/grimoire';
-import { NameTownOverlay } from '../scenes/overlays/nameTown';
+import { NameOverlay } from '../scenes/overlays/naming';
 import type { Overlay } from '../scenes/overlays/overlay';
 import { BoardOverlay, QuestLogOverlay } from '../scenes/overlays/requests';
 import { TalkOverlay } from '../scenes/overlays/talk';
@@ -58,6 +58,10 @@ const SCRIPT: Record<string, string[]> = raw;
 let asked = '';
 /** The town's name wherever a previewed line says `{town}`. */
 const townNow = (): string => asked || TOWN_NAMES[0] || 'Spellhaven';
+/** The mage's name wherever a previewed line says `{name}`: the script's `names.mage` (as it stands now). */
+const mageNow = (): string => SCRIPT['names.mage']?.[0] || 'Rowan';
+/** A previewed line with the town's name and the mage's in it. */
+const named = (text: string): string => fill(text, { town: townNow(), name: mageNow() });
 
 /**
  * Take an entry's lines as the editor holds them now. The screens read some words from tables built when the game
@@ -130,13 +134,14 @@ const press = (): UiInput => ({ ...NO_UI, confirm: true });
 function sample(): World {
   const world = newGame(1);
   world.story.town = townNow();
+  world.story.mage = mageNow();
   world.story.named = true;
   VILLAGERS.forEach((v, i) => { const rec = must(world.villagers.byId[v.id], `the record of ${v.id}`); rec.met = true; rec.friendship = HEART_POINTS * ((i % 3) + 1); });
   return world;
 }
 
 function talk(villager: string, pages: string[], tag: string | undefined, quick: boolean): Part {
-  const said = pages.map(p => withTown(p, townNow()));
+  const said = pages.map(named);
   const overlay = new TalkOverlay(sample(), villager, said[0] ?? '', tag, said.slice(1));
   // one press finishes the typing; with nothing to type it would turn the page instead
   if (quick && said[0]) overlay.update(press());
@@ -148,7 +153,7 @@ const NOWHERE = [{ x: 0, y: 0, zoom: 1, pitch: 36, turn: 0 }];
 
 /** One line of a cutscene in its frame. `quick` lets it finish coming in. */
 function card(line: string, quick: boolean): Part {
-  const overlay = new CutsceneOverlay({ cut: null }, { lines: [line], shots: NOWHERE, opens: 'here' });
+  const overlay = new CutsceneOverlay({ cut: null }, { lines: [named(line)], shots: NOWHERE, opens: 'here' });
   if (quick) for (let i = 0; i < 45; i++) overlay.update(NO_UI);
   return { overlay };
 }
@@ -269,11 +274,14 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
     return { backdrop: 'town', parts: [() => ({ text: c => { c.imageSmoothingEnabled = false; drawQuest(c, world); drawQuestText(c, world); } })] };
   }
 
+  if (id === 'names.mage' || id.startsWith('screen.mage.')) {
+    return { backdrop: 'town', parts: [() => ({ overlay: new NameOverlay('mage', () => undefined) })] };
+  }
   if (id === 'names.town' || id.startsWith('screen.name.')) {
     let picked = townNow();
     return { backdrop: 'town', parts: [
       () => {
-        const overlay = new NameTownOverlay(name => { picked = name; });
+        const overlay = new NameOverlay('town', name => { picked = name; });
         // the name being written is the one on show
         if (id === 'names.town' && at > 0) overlay.update({ ...NO_UI, keys: Array.from({ length: Math.min(at, TOWN_NAMES.length - 1) }, () => 'ArrowRight') });
         return { overlay };

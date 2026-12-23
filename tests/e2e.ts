@@ -5,6 +5,7 @@ import { readdirSync } from 'node:fs';
 import { openGame } from '../scripts/drive';
 import { describe } from '../src/dev/ascii';
 import { play } from '../src/dev/script';
+import { DEFAULT_MAGE } from '../src/game/data/story';
 import { UPGRADES } from '../src/game/data/upgrades';
 import { WALK_SPEED } from '../src/game/mage';
 import { line, withTown } from '../src/game/script';
@@ -445,15 +446,17 @@ try {
   });
 
   await part('title', async () => {
-    // the title screen: with no save it offers only a new game, which starts day 1 and saves that first morning
+    // the title screen: with no save it offers only a new game, which asks the mage's name, starts day 1 and saves that first morning
     await game.hook(r => { r.clearSave(); r.title(); });
     assert.equal(await game.hook(r => r.scene()), 'title');
     await game.run('ui left; shot title');
     assert.equal(await game.hook(r => r.audio().wanted), 'audio/music/title.mp3', 'the title screen asks for its own music');
     await game.page.waitForFunction(() => window.spellhaven.audio().music === 'audio/music/title.mp3', undefined, { timeout: 5000 });
     await game.run('ui confirm');
+    assert.deepEqual(await game.hook(r => [r.scene(), r.saved()]), ['title', null], 'New game asks the mage\'s name first');
+    await game.run('keys KeyN KeyE KeyL KeyL; shot mage-name; keys Enter');
     assert.equal(await game.hook(r => r.scene()), 'play');
-    assert.deepEqual(await game.hook(r => [r.saved()?.time.day, r.saved()?.step]), [1, 0]);
+    assert.deepEqual(await game.hook(r => [r.saved()?.time.day, r.saved()?.step, r.world.story.mage]), [1, 0, 'Nell']);
     // a new game opens on the road into town, with the story's first lines; reading them to the end lets the world start, and he walks into town
     await game.run('live 90; shot story-card');
     assert.deepEqual(await game.hook(r => [r.overlays(), r.world.step, r.world.story.beat]), [1, 0, 'arrive'], 'the opening card holds the world');
@@ -461,7 +464,9 @@ try {
     assert.equal(await game.hook(r => r.overlays()), 0, 'the card lifts once it has been read');
     await game.run('wait 90; shot story-arrive');
     // Maren's welcome ends in the naming screen: a typed name is the town's from then on, and she leads the way
-    await game.run('tp 24.2 24.1; face n; interact; ui confirm; ui confirm; ui confirm; ui confirm; live 2');
+    const welcome = await game.run('tp 24.2 24.1; face n; interact');
+    assert.ok(welcome.some(l => l.startsWith('talk villager=maren') && l.includes('Nell')), `Maren greets the mage by the name the player gave\n${welcome.join('\n')}`);
+    await game.run('ui confirm; ui confirm; ui confirm; ui confirm; live 2');
     assert.deepEqual(await game.hook(r => [r.overlays(), r.world.story.beat]), [1, 'name'], 'the naming screen is up');
     await game.run('ui confirm; ui cancel; live 2');
     assert.equal(await game.hook(r => r.overlays()), 1, 'it cannot be closed without a name');
@@ -506,8 +511,17 @@ try {
     assert.equal(quitAt, num(parseObj(left), 'step') + 20, 'quitting saved');
     await game.run('ui down; ui confirm');
     assert.equal(await game.hook(r => r.scene()), 'title', 'the first press only asks');
+    // the name is typed into a real text box over the name (a phone opens its own keyboard for it): typing replaces the name written in
     await game.run('ui confirm');
-    assert.deepEqual(await game.hook(r => [r.scene(), r.world.step, r.saved()?.step, r.world.time.day]), ['play', 0, 0, 1]);
+    await game.hook(r => r.ui({}));
+    assert.equal(await game.hook(r => r.scene()), 'title', 'the naming screen is up');
+    assert.equal(await game.page.evaluate(() => document.activeElement instanceof HTMLInputElement ? document.activeElement.value : null), DEFAULT_MAGE, 'the text box has the keys, with the script\'s name in it');
+    await game.page.keyboard.type('sky lark');
+    await game.page.keyboard.press('Enter');
+    await game.hook(r => r.ui({}));
+    assert.deepEqual(await game.hook(r => [r.scene(), r.world.step, r.saved()?.step, r.world.time.day, r.world.story.mage]), ['play', 0, 0, 1, 'Sky Lark'], 'what was typed is his name, a capital on each word');
+    await game.hook(r => r.live(2));
+    assert.equal(await game.page.evaluate(() => [...document.querySelectorAll('input')].filter(i => i.style.display !== 'none').length), 0, 'the text box goes with the screen');
     await game.run(PAST_CARD);
 
     // the dev build's playtest menus: "Jump to" on the title starts play at a point of the week, and the pause

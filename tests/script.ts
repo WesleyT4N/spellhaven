@@ -50,7 +50,7 @@ for (const e of catalogue) for (const token of e.tokens.filter(t => t.startsWith
   assert.match(must(broken(s => { s['villager.maren.hello'] = ['One.', 'Two.']; })[0], "broken(s => { s['villager.maren.hello'] = ['One.', 'Two.'..."), /has 2 lines and room for 1/);
   assert.match(must(broken(s => { s['villager.maren.day'] = []; })[0], "broken(s => { s['villager.maren.day'] = []; })[0]"), /needs at least 1 line/);
   assert.match(must(broken(s => { s['villager.maren.hello'] = ['  ']; })[0], "broken(s => { s['villager.maren.hello'] = [' ']; })[0]"), /line 1 is empty/);
-  assert.match(must(broken(s => { s['villager.maren.hello'] = ['Hello {name}.']; })[0], "broken(s => { s['villager.maren.hello'] = ['Hello {name}...."), /uses \{name\}/);
+  assert.match(must(broken(s => { s['villager.maren.hello'] = ['Hello {nobody}.']; })[0], "broken(s => { s['villager.maren.hello'] = ['Hello {nobody}...."), /uses \{nobody\}/);
   assert.match(must(broken(s => { s['beat.arrive.goal'] = ['Press [interact]']; })[0], "broken(s => { s['beat.arrive.goal'] = ['Press [interact]'..."), /uses \[interact\]/, 'a goal names no key: its hint does');
   assert.match(must(broken(s => { s['names.town'] = [...must(s['names.town'], "s['names.town']"), must(must(s['names.town'], "s['names.town']")[0], "s['names.town'][0]")]; })[0], "broken(s => { s['names.town'] = [...s['names.town'], s['n..."), /offered twice/);
   // the town's name counts at its longest

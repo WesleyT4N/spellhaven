@@ -115,15 +115,16 @@ export function newWorld(seed = 1): World {
 /**
  * The World a new game starts with: a newWorld with the story switched on (story.ts). The mage walks in along the
  * south road at noon with one rune slot, and the first week's beats run from there. The town is four huts and the
- * tower a ruin on a wild hill (features/growing/).
+ * tower a ruin on a wild hill (features/growing/). `name` is what the player called the mage on the title's naming
+ * screen; left out, he has the script's name for him (DEFAULT_MAGE).
  */
-export function newGame(seed = 1): World {
+export function newGame(seed = 1, name?: string): World {
   const world = newWorld(seed);
   world.requests.dailyJobs = true;
   world.weather.natural = true;
   world.memory.gossips = true;
   world.spells.shapes = [...START_SHAPES];
-  beginStory(world);
+  beginStory(world, name);
   beginFeatures(world);
   return world;
 }

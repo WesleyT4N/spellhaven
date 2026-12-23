@@ -6,14 +6,14 @@ import { WALKER_FEET } from '../src/game/actors';
 import { canStand, TILE } from '../src/game/area';
 import { AREAS, areaOf } from '../src/game/areas';
 import { RUNES } from '../src/game/data/runes';
-import { ARRIVE_MINUTES, beatRow, CARDS, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, PATHS, TOWN_NAMES } from '../src/game/data/story';
+import { ARRIVE_MINUTES, beatRow, CARDS, DAYS, DEFAULT_MAGE, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, PATHS, TOWN_NAMES } from '../src/game/data/story';
 import { villagerRow } from '../src/game/data/villagers';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { runeKnown, runeSlots } from '../src/game/runes';
 import { loadSave, saveText } from '../src/game/save';
-import { fill, withTown } from '../src/game/script';
-import { cleanName, inIntro, LEAD, objective, townName, wayTo } from '../src/game/story';
+import { fill, line, withTown } from '../src/game/script';
+import { cleanName, inIntro, LEAD, mageName, objective, told, townName, wayTo } from '../src/game/story';
 import { leading } from '../src/game/villagers';
 import { HOME_AREA } from '../src/game/time';
 import { newGame, newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
@@ -86,8 +86,29 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   const events = play(w, `${talkTo('maren')}; ${talkTo('fen')}; name Nowhere; wait 5`);
   assert.deepEqual(beats(events), []);
   assert.ok(!events.some(e => e.type === 'town-named'));
-  assert.equal(must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, must(villagerRow('maren'), "villagerRow('maren')").talk.hello);
+  assert.equal(must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, told(w, must(villagerRow('maren'), "villagerRow('maren')").talk.hello));
   assert.equal(w.story.beat, '');
+}
+
+// --- the mage's name ----------------------------------------------------------------------------------------------
+
+{
+  // he has the script's name for him unless the player gave another, cleaned as the town's is
+  assert.equal(DEFAULT_MAGE, line('names.mage'));
+  assert.equal(mageName(newWorld(1)), DEFAULT_MAGE, 'a plain world\'s mage has the script\'s name');
+  assert.equal(mageName(newGame(1)), DEFAULT_MAGE, 'so does a new game nobody named him in');
+  assert.equal(mageName(newGame(1, '  nell  ')), 'Nell', 'a name given as the game begins is his');
+  assert.equal(mageName(newGame(1, '7!')), DEFAULT_MAGE, 'nothing usable left: the script\'s name');
+  // a line says {name} for his name and {town} for the town's
+  const w = newGame(2, 'Nell');
+  w.story.town = 'Elm Bay';
+  assert.equal(told(w, '{name} of {town}, {name}!'), 'Nell of Elm Bay, Nell!');
+  // Maren wrote the letter, so she greets him by name; and a game saved before he had one loads with the first name
+  const events = play(w, 'wait 90; tp 24.2 24.1; face n; interact');
+  assert.ok(eventsOf(events, 'talk').some(e => e.villager === 'maren' && e.line.includes('Nell')), 'Maren says his name');
+  const old = parseObj(saveText(w)), story = obj(obj(old, 'world'), 'story');
+  delete story.mage;
+  assert.equal(mageName(must(loadSave(JSON.stringify(old)), 'the old save')), DEFAULT_MAGE);
 }
 
 // --- a new game: the arrival --------------------------------------------------------------------------------------
@@ -119,7 +140,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   // Maren welcomes him and the story waits for a name
   events = play(w, 'tp 24.2 24.1; face n; interact; wait 1');
   assert.deepEqual(talks(events), ['maren']);
-  assert.deepEqual([must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").more], [LINES.welcome[0], [LINES.welcome[1]]]);
+  assert.deepEqual([must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").more], [told(w, must(LINES.welcome[0], 'LINES.welcome[0]')), LINES.welcome.slice(1).map(l => told(w, l))]);
   assert.deepEqual(beats(events), ['name']);
   assert.ok(must(w.villagers.byId.maren, 'w.villagers.byId.maren').met, 'that was the two of them meeting');
   assert.equal(must(objective(w), 'objective(w)').goal, 'Name the town');
@@ -176,7 +197,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   // his thanks runs on into showing the way, and he sets off down the lane
   events = play(w, talkTo('wick'));
   const thanks = must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]");
-  assert.deepEqual([thanks.about, thanks.more], ['thanks', LINES.wickLeads]);
+  assert.deepEqual([thanks.about, thanks.more], ['thanks', LINES.wickLeads.map(l => told(w, l))]);
   assert.deepEqual(beats(events), ['follow-wick']);
   assert.ok(leading(w, 'wick'));
   // the mage keeps up along the lane
@@ -235,7 +256,7 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.equal(w.story.beat, 'board');
   // Maren is met like anyone else now
   const events = play(w, `area town; ${talkTo('maren')}`);
-  assert.equal(must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, must(villagerRow('maren'), "villagerRow('maren')").talk.hello);
+  assert.equal(must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, told(w, must(villagerRow('maren'), "villagerRow('maren')").talk.hello));
 }
 
 // going on ahead of Wick: the tower is asked for at once, and he goes home
