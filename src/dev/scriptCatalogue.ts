@@ -45,7 +45,7 @@ const MEMORY: Record<string, { label: string; note: string }> = {
   'old-wind': { label: 'The wind by the pond', note: 'At the whirlwinds by the pond in the forest.' },
   'old-wall': { label: 'The wall on the beach', note: 'At the stone wall out on the beach\'s flats, which stands in the sea by evening.' },
   'old-seal': { label: 'The seal in the mine', note: 'At her fading seal over the crack on the mine\'s fifth floor. The last one: it says where the monsters come from.' },
-  'old-camp': { label: 'Her last camp', note: 'In her camp under the mine, on the way down to the mage queen, at the ring of earth she never finished. It tells what she kept putting off: whom she shut in down there, and why.' },
+  'old-way': { label: 'The stair under the seal', note: 'In the mine, beside the old stair, just after the mage has opened her seal over it. It tells what she kept putting off: whom she shut in down there, and why. It has to say that the stair leads straight to the queen, and that her marks on the floor show how to stop her spells.' },
 };
 
 /** What each thing villagers remember is called in the editor. */
@@ -73,7 +73,7 @@ export function scriptCatalogue(): ScriptEntry[] {
     add({ id: `story.${key}`, section: 'Story', group: s.group, label: s.label, who: nameOf(s.who), note: `${s.note} Each line is one page of the talk box.`, max: SPEECH, most: 4, tokens: [TOWN, NAME] });
   }
   for (const [id, m] of Object.entries(MEMORY)) {
-    add({ id: `memory.${id}`, section: 'Story', group: 'The last mage\'s trail', label: m.label, who: 'The last mage', note: `${m.note} Once the mage casts the same spell back at it she stands there, pale and see-through, and says these one at a time. She died old and at peace; she is brilliant, impatient and never finishes things.`, max: 130, most: 5 });
+    add({ id: `memory.${id}`, section: 'Story', group: 'The last mage\'s trail', label: m.label, who: 'The last mage', note: `${m.note} ${id === 'old-way' ? 'She' : 'Once the mage casts the same spell back at it she'} stands there, pale and see-through, and says these one at a time. She died old and at peace; she is brilliant, impatient and never finishes things.`, max: 130, most: 5 });
   }
   const beats = [...INTRO.map(b => ({ b, group: 'Goals: the arrival' })), ...Object.entries(DAYS).flatMap(([day, rows]) => rows.map(b => ({ b, group: `Goals: day ${day}` })))];
   const seen = new Set<string>();

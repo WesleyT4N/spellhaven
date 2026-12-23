@@ -23,7 +23,7 @@ import { must } from '../must';
 export interface GroundLayer { sheet: string; sx: number; sy: number }
 
 /** How many plain tiles each terrain's fill strip holds (scripts/tiles.py makes them). */
-export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0, sand: 6, stone: 1, rock: 0, gap: 0 };
+export const FILLS: Readonly<Record<Terrain, number>> = { grass: 8, dirt: 5, cobble: 1, water: 4, forest: 6, planks: 0, sand: 6, stone: 1, rock: 0 };
 
 /**
  * Which terrain lies on top where two meet in one tile: a later one is laid over an earlier one. Only the lowest
@@ -42,11 +42,9 @@ const fill = (t: Terrain, tx: number, ty: number): GroundLayer =>
     : { sheet: `tiles/${t}.png`, sx: 3 * TILE, sy: 3 * TILE };
 const cell = (sheet: string, index: number): GroundLayer => ({ sheet, sx: (index % 4) * TILE, sy: Math.floor(index / 4) * TILE });
 
-/** What a corner is drawn as: a gap has a picture of its own laid over it (features/descent/), on the stone it is a hole in. */
-const drawnAt = (a: Area, cx: number, cy: number): Terrain => { const t = cornerAt(a, cx, cy); return t === 'gap' ? 'stone' : t; };
-/** The four corner terrains of a tile as they are drawn: NW, NE, SW, SE. */
+/** The four corner terrains of a tile: NW, NE, SW, SE. */
 export const tileCorners = (a: Area, tx: number, ty: number): [Terrain, Terrain, Terrain, Terrain] =>
-  [drawnAt(a, tx, ty), drawnAt(a, tx + 1, ty), drawnAt(a, tx, ty + 1), drawnAt(a, tx + 1, ty + 1)];
+  [cornerAt(a, tx, ty), cornerAt(a, tx + 1, ty), cornerAt(a, tx, ty + 1), cornerAt(a, tx + 1, ty + 1)];
 
 /**
  * The shore: a tile whose corners are only sand and water, with both. Its cell in shore.png (and in each frame of

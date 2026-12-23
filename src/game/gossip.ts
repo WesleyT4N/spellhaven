@@ -72,9 +72,10 @@ export function newsFor(world: World, from: string, to: string): { h: Happening;
 export function stepGossip(world: World, events: GameEvent[]): void {
   const m = world.memory;
   // the arrival has the villagers' whole attention
-  if (!m.gossips || inIntro(world)) return;
-  if (eventsOf(events, 'day-ended').length) supper(world, events);
+  if (inIntro(world)) return;
+  if (m.gossips && eventsOf(events, 'day-ended').length) supper(world, events);
   for (const v of [...m.visits]) stepVisit(world, events, v);
+  if (!m.gossips) return;
   if (m.rest > 0) { m.rest--; return; }
   // looking for somebody with news is only worth doing now and then
   if (world.step % 15) return;
@@ -176,6 +177,15 @@ function stepVisit(world: World, events: GameEvent[], v: Visit): void {
   if (!watched) { a.x = v.x; a.y = v.y; }
   v.phase = 'tell'; v.t = 0;
   setState(a, 'idle');
+}
+
+/** Send a villager to their daytime spot from wherever they stand, round whatever is in the way, as they go home from a visit. */
+export function walkBack(world: World, a: Actor): void {
+  const home = villagerRow(a.id)?.route[0];
+  if (!home) return;
+  const v: Visit = { who: a.id, to: a.id, phase: 'back', x: home.x, y: home.y, t: 0, walk: 0 };
+  turnBack(world, v, a, home);
+  world.memory.visits.push(v);
 }
 
 function turnBack(world: World, v: Visit, a: Actor, home: { x: number; y: number }): void {

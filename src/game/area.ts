@@ -15,9 +15,9 @@ export const TILE = 32;
 
 /**
  * Every kind of ground. Stone is the bare rock floor of the mountain and the mine; rock is the solid cave rock of
- * the mine's walls, which nothing walks or flies through; a gap is a drop in a stone floor, which nothing walks over and shots fly across. New kinds go at the end: a map's corners are indices here.
+ * the mine's walls, which nothing walks or flies through. New kinds go at the end: a map's corners are indices here.
  */
-export const TERRAINS = ['grass', 'dirt', 'cobble', 'water', 'forest', 'planks', 'sand', 'stone', 'rock', 'gap'] as const;
+export const TERRAINS = ['grass', 'dirt', 'cobble', 'water', 'forest', 'planks', 'sand', 'stone', 'rock'] as const;
 export type Terrain = typeof TERRAINS[number];
 
 /**
@@ -261,10 +261,10 @@ const solidBox = (p: Prop): Prop['solid'] => p.solid;
 export const hitBox = (p: Prop): Prop['solid'] => p.hit ?? p.solid;
 
 /** Ground feet can stand on. */
-const walkable = (ground: Terrain): boolean => ground !== 'water' && ground !== 'rock' && ground !== 'gap';
+const walkable = (ground: Terrain): boolean => ground !== 'water' && ground !== 'rock';
 
 /**
- * Can feet be centred at (x, y)? Blocked by the map edge, water, a gap, the mine's rock, solid props, and the living actors in
+ * Can feet be centred at (x, y)? Blocked by the map edge, water, the mine's rock, solid props, and the living actors in
  * `others` (pass the actors of the area; `self` is skipped).
  */
 export function canStand(a: Area, x: number, y: number, feet: Feet, others: readonly Actor[] = [], self?: Actor): boolean {

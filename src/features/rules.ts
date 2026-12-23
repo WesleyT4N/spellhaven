@@ -13,6 +13,8 @@ import { mineRules, newMine, type MineState } from './mine/rules/mine';
 import { newDuel, queenRules, type DuelState } from './queen/rules/duel';
 import { newFloors, raisingRules } from './raising/rules/raise';
 import type { FloorsState } from './raising/rules/reading';
+import { newSiege, type SiegeState } from './siege/rules/reading';
+import { siegeRules } from './siege/rules/siege';
 import { trailRules } from './trail/rules/trail';
 
 /** The features' own slots in the World. Each type lives in its feature's rules. */
@@ -25,14 +27,16 @@ export interface FeatureSlots {
   floors: FloorsState;
   /** The duel with the mage queen: how far it is, what she is doing, and her spells on their way. */
   duel: DuelState;
-  /** The way down to her: whether the seal is open, what has given way in its rooms, and the gallery's fight. */
+  /** The way down to her: whether he has been told of the light on the seal, and whether it is open. */
   descent: DescentState;
+  /** The night she attacks: whether her monsters are at the inn, and the morning after. */
+  siege: SiegeState;
 }
 
 /** Each slot as a new World starts with it. */
-export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown(), floors: newFloors(), duel: newDuel(), descent: newDescent() });
+export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown(), floors: newFloors(), duel: newDuel(), descent: newDescent(), siege: newSiege() });
 
-const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules, raisingRules, queenRules, descentRules];
+const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules, raisingRules, queenRules, descentRules, siegeRules];
 
 /** A new game starts (not a bare World). */
 export function beginFeatures(world: World): void {

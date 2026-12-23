@@ -16,9 +16,10 @@ import { mineContent } from './mine/content';
 import { queenContent } from './queen/content';
 import { raisingContent } from './raising/content';
 import { RAISING_USES } from './raising/rules/tables';
+import { siegeContent } from './siege/content';
 import { trailContent } from './trail/content';
 
-const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent, queenContent, descentContent];
+const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent, queenContent, descentContent, siegeContent];
 
 export const FEATURE_MONSTERS: readonly MonsterRow[] = CONTENT.flatMap(c => c.monsters ?? []);
 export const FEATURE_ITEMS: readonly ItemRow[] = CONTENT.flatMap(c => c.items ?? []);

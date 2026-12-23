@@ -51,9 +51,12 @@ const NOTE_HALF = 9;
  * A mark over something, in map pixels: `draw` paints it where it hangs, and `y` is the foot of what it marks. On the
  * stage a mark stands up as a card from just in front of that foot, so it hangs at its height over a villager or a
  * model (the board) and hides the stage's ink behind it, rather than lying on the front sheet, which is flat and
- * near the ground and so would sink into a tall model and be crossed by its outline.
+ * near the ground and so would sink into a tall model and be crossed by its outline. `half` is how far it reaches to
+ * each side of `x`, if that is more than MARK_HALF: the card ends there, and whatever is drawn past it is cut off.
  */
-export interface Mark { x: number; y: number; draw: (c: Ctx) => void }
+export interface Mark { x: number; y: number; draw: (c: Ctx) => void; half?: number }
+/** How far a mark may reach to each side when it does not say. */
+export const MARK_HALF = 32;
 /** How far in front of the foot of what it marks a mark stands: clear of the board's roof, which reaches a little forward. */
 export const MARK_FRONT = 4;
 

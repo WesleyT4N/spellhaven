@@ -7,12 +7,13 @@ import { GROWING_EVENTS, type GrowingAct, type GrowingEvent } from './growing/ru
 import { MINE_EVENTS, type MineEvent } from './mine/rules/events';
 import { QUEEN_EVENTS, type QueenEvent } from './queen/rules/events';
 import { RAISING_EVENTS, type RaisingAct, type RaisingEvent } from './raising/rules/events';
+import { SIEGE_EVENTS, type SiegeEvent } from './siege/rules/events';
 import { TRAIL_EVENTS, type TrailEvent } from './trail/rules/events';
 
-export type FeatureEvent = MineEvent | TrailEvent | GrowingEvent | RaisingEvent | QueenEvent | DescentEvent;
+export type FeatureEvent = MineEvent | TrailEvent | GrowingEvent | RaisingEvent | QueenEvent | DescentEvent | SiegeEvent;
 export type FeatureAct = GrowingAct | RaisingAct;
 
-const OWN: Readonly<Record<FeatureEvent['type'], true>> = { ...MINE_EVENTS, ...TRAIL_EVENTS, ...GROWING_EVENTS, ...RAISING_EVENTS, ...QUEEN_EVENTS, ...DESCENT_EVENTS };
+const OWN: Readonly<Record<FeatureEvent['type'], true>> = { ...MINE_EVENTS, ...TRAIL_EVENTS, ...GROWING_EVENTS, ...RAISING_EVENTS, ...QUEEN_EVENTS, ...DESCENT_EVENTS, ...SIEGE_EVENTS };
 
 /** Is this event a feature's, for the scenes to hand to looks.ts? */
 export const isFeatureEvent = (e: GameEvent): e is FeatureEvent => e.type in OWN;

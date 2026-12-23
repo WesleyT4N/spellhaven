@@ -16,7 +16,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 
 **Town life.** [Villagers and talk](architecture/villagers.md) · [The town's memory and gossip](architecture/memory.md) · [Requests](architecture/requests.md) · [The story and the first week](architecture/story.md) · [The last mage's trail](architecture/trail.md) · [The growing town](architecture/growing-town.md) · [Raising the tower](architecture/raising-the-tower.md) · [The quest tracker and the quest log](architecture/quests.md) · [The store, the alchemy bench and eating](architecture/store.md) · [Moving the furniture](architecture/furniture.md) · [Tower upgrades](architecture/tower-upgrades.md)
 
-**Danger.** [Monsters](architecture/monsters.md) · [The defense night](architecture/defense-night.md) · [The way down to the mage queen](architecture/the-way-down.md) · [The duel with her](architecture/the-duel.md) · [Hit feel and the knockout](architecture/hit-feel.md)
+**Danger.** [Monsters](architecture/monsters.md) · [The defense night](architecture/defense-night.md) · [The way down to the mage queen](architecture/the-way-down.md) · [The duel with her](architecture/the-duel.md) · [The night she attacks](architecture/the-last-attack.md) · [Hit feel and the knockout](architecture/hit-feel.md)
 
 **Screen, sound and input.** [Scenes, overlays and HUD](architecture/scenes.md) · [The HD stage](architecture/hd-stage.md) · [Ground shadows](architecture/ground-shadows.md) · [Ink outlines](architecture/ink-outlines.md) · [Sound](architecture/sound.md) · [Input and controls](architecture/input.md) · [Settings and the options menu](architecture/settings.md)
 
@@ -49,7 +49,7 @@ flowchart LR
     systems --> data
     data --> words
   end
-  features["Features in folders of their own<br/>features/: the mine, the last mage's trail, the growing town, raising the tower, the mage queen's duel, the way down to her"] -- "its rules: content.ts, rules.ts, events.ts" --> rules
+  features["Features in folders of their own<br/>features/: the mine, the last mage's trail, the growing town, raising the tower, the mage queen's duel, the way down to her, the night she attacks"] -- "its rules: content.ts, rules.ts, events.ts" --> rules
   features -- "its look: looks.ts, views.ts" --> draw
   scriptfile["script/script.json<br/>every line the player reads"] --> words
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]

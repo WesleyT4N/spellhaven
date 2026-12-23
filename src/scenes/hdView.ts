@@ -137,6 +137,11 @@ export class HdView {
   begin(area: Area, cam: { x: number; y: number }, ground: HTMLCanvasElement, minutes: number, step: number, focus: { x: number; y: number }, indoors = false, zoom = 1, lens?: { pitch: number; turn: number; rest: number }): void {
     const st = this.stage;
     const vw = view.w / zoom, vh = H / zoom;
+    if (st.drawnBy !== this) {
+      // another scene had the stage (a look in on somewhere else): its ground and its sprites are on the graphics card, so ours are sent again
+      st.drawnBy = this;
+      this.area = null; this.groundPic = null; this.fixedSent = false; this.overSent = null;
+    }
     this.zoom = zoom;
     st.begin({ x: cam.x, y: cam.y, viewW: vw, viewH: vh, ...(lens ? { lens: { pitch: lens.pitch, turn: lens.turn, gridW: view.w / lens.rest, gridH: H / lens.rest } } : {}) });
     this.time = step / 60; this.focus = focus;

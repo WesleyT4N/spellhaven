@@ -1,7 +1,7 @@
 // How the last mage's trail shows (../rules/trail.ts). An old spell is drawn out of the particles its own element makes a
 // wall's pillar of (spellBuilder.ts), laid out in the shape she cast, with the same old magic drifting off every one;
 // her ball of fire and her seal have looks of their own (look.ts). When a spell of the mage's lands on one
-// without being the same, the parts of what he cast hang over his head for a moment, the right ones lit and the wrong ones
+// without being the same, the parts of what he cast come up at his feet for a moment, the right ones lit and the wrong ones
 // dimmed and struck through, so he can work out the rest. Answering one starts a scene: she stands there and talks
 // (`takeMemory`, which the play scene opens as a cutscene, scenes/overlays/cutscene.ts). The World says which stand; this holds only what is showing.
 import { assetData } from '../../../engine/assets';
@@ -27,11 +27,15 @@ import type { FeatureView } from '../../kinds';
 export const LAST_MAGE = 'last-mage';
 /** What her talk box calls her: she never says her own name. */
 export const LAST_MAGE_NAME = 'The Last Mage';
-/** What she says at each old spell, by its id: an entry of the script each. */
-const MEMORIES: Record<string, string[]> = Object.fromEntries(ECHOES.map(e => [e.id, lines(`memory.${e.id}`)]));
+/** What is under her seal has a scene of its own, once it is opened (features/descent/). */
+const OPENED = 'old-way';
+/** What she says at each old spell and over the open stair, by its id: an entry of the script each. */
+const MEMORIES: Record<string, string[]> = Object.fromEntries([...ECHOES.map(e => e.id), OPENED].map(id => [id, lines(`memory.${id}`)]));
 
 /** The wait before she appears, in steps. */
 const WAIT = 70;
+/** How far west of the stair she stands. */
+const BESIDE = 50;
 /** How high the ball of fire hangs. */
 const FIRE_H = 24;
 
@@ -52,7 +56,7 @@ export class TrailView implements FeatureView {
         this.told = null;
         // she stands where a lesson stood, and beside the seal, which is still there
         this.memory = { echo: e.echo, x: e.x - (e.seal ? row.box.halfW + 20 : 0), y: e.y, t: 0 };
-      }
+      } else if (e.type === 'way-opened') this.memory = { echo: OPENED, x: e.x - BESIDE, y: e.y, t: 0 };
     }
   }
 
@@ -67,8 +71,8 @@ export class TrailView implements FeatureView {
         const key = keys[i], x = at.x + p.dx, y = at.y + p.dy;
         if (!key) return;
         if (e.shape === 'bolt') parts.hold(key.part, 'old-fire', x, y, FIRE_H);
-        // a fading seal has only half its ring left, and a spell she never finished has only half of its own
-        else if (look && (i % 2 === 0 || (e.seal ? done : !e.half))) parts.parts.hold(key.part, look.stand, { x, y, h: 0 });
+        // a fading seal has only half its ring left
+        else if (look && (!e.seal || done || i % 2 === 0)) parts.parts.hold(key.part, look.stand, { x, y, h: 0 });
         if (!e.seal && i % 4 === 0) parts.hold(key.old, 'old-magic', x, y);
       });
     }
@@ -82,15 +86,15 @@ export class TrailView implements FeatureView {
     return { x: m.x, y: m.y, lines: [...(MEMORIES[m.echo] ?? [])], name: LAST_MAGE_NAME, speaker: LAST_MAGE, draw: drawLastMage, face: lastMageFace };
   }
 
-  /** The answer to a wrong spell, over the head of the mage who cast it. */
+  /** The answer to a wrong spell, at the feet of the mage who cast it: which of its parts are right. */
   marks(world: World): Mark[] {
     const told = this.told;
     if (!told) return [];
-    const left = [...matchOf(echoRow(told.echo), told.cast).runes], cast = spellRow(told.cast), right = matchOf(echoRow(told.echo), told.cast);
+    const right = matchOf(echoRow(told.echo), told.cast), left = [...right.runes], cast = spellRow(told.cast);
     const parts = cast.runes.map(r => {
       const i = left.indexOf(r);
       if (i >= 0) left.splice(i, 1);
-      return { icon: `${RUNES.find(x => x.id === r)?.icon ?? ''}_30`, right: i >= 0 };
+      return { icon: `${RUNES.find(x => x.id === r)?.icon ?? ''}_glyph2`, right: i >= 0 };
     });
     parts.push({ icon: `shape_${cast.shape.kind}`, right: right.shape });
     return [answerMark(world, parts, told.t)];

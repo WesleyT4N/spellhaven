@@ -83,12 +83,12 @@
     "It wears thin without a mage to look after it. That was my job for forty years. Now it's yours.",
     "You'll be fine. You got this far, and I didn't even leave a note. Oh, and the tower roof leaks over the bed. Sorry."
   ],
-  "memory.old-camp": [
-    "You came all the way down. All right. Then you get the rest of the story.",
+  "memory.old-way": [
+    "You opened it. All right. Then you get the rest of the story.",
     "She built the tower. She also thought the valley was hers, and everyone in it. So I took the tower and shut her in below.",
-    "I came down here to finish it. I camped for a month, I drew it all out on the floor, and I never went through that door.",
+    "I went down once to finish it. I got one step inside, drew on her floor how to stop her spells, and went home.",
     "I kept meaning to tell somebody that she was still down there. Forty years, I kept meaning to.",
-    "And you just finished my spell. Nobody's ever managed that, me included. Go on, then. Do the rest."
+    "The stair goes straight to her. Go on, then. Do the rest."
   ],
   "story.welcome": [
     "Oh, you came! You'll be {name}, then. I'm Maren, I run the inn. I'm the one who wrote to you. We'd half given up on anyone answering, to be honest.",
@@ -953,6 +953,29 @@
   ],
   "way.open": [
     "The old stair is open, here and up on the mountain."
+  ],
+  "siege.gathers": [
+    "As the stair takes you down, the sky over {town} goes dark, and monsters come to every gate.",
+    "The four stones on the hill light by themselves. The shield opens over the inn, with everyone inside.",
+    "It is the biggest attack yet, and not one blow gets through. The shield will hold for as long as you need."
+  ],
+  "siege.breaks": [
+    "In {town}, the monsters stop where they stand.",
+    "Nobody is telling them what to do any more. They look at each other, and go home."
+  ],
+  "siege.morning": [
+    "The night is over",
+    "The queen is gone, and the inn stands.",
+    "Everyone is waiting for you there."
+  ],
+  "siege.paused": [
+    "Her monsters draw back from the inn, for now."
+  ],
+  "siege.again": [
+    "Her monsters are back at the inn. The shield holds."
+  ],
+  "siege.over": [
+    "The shield has done its work. Everyone is safe."
   ],
   "raise.woke": [
     "Four old stones wake. Make them all burn at once."

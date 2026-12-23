@@ -1,7 +1,7 @@
 // The queen's hall, deep under the mountain: a wide paved room cut out of the rock, two rows of pillars, braziers along the walls,
 // and her throne at the head of it. The mage comes in at the south. While the duel is on the door is shut, and the way
-// out opens again once she is gone. Ground and props as data (see src/game/area.ts). The rooms on the
-// way down lead here (features/descent/).
+// out opens again once she is gone. Ground and props as data (see src/game/area.ts). The old stair leads
+// here (features/descent/).
 import { newArea, paint, TILE, type Area, type Exit, type Prop } from '../../../game/area';
 
 export const HALL = 'hall';
@@ -26,6 +26,8 @@ const pillar = (n: number, tx: number, ty: number): Prop => prop(`pillar-${n}`, 
 const brazier = (n: number, tx: number, ty: number): Prop => prop(`brazier-${n}`, 'hall-brazier', tx, ty, 40, 52, 20, 48, { halfW: 11, up: 10, down: 2 });
 
 base.props = [
+  // what the last mage drew on the floor inside the door, before she went home again: which element stops which
+  { id: 'chalk', sprite: 'props/hall-chalk.png', x: Math.round(14.2 * TILE), y: Math.round(10.9 * TILE), w: 92, h: 72, foot: { x: 46, y: 72 } },
   prop('throne', 'hall-throne', MID, 3.7, 80, 112, 40, 108, { halfW: 30, up: 18, down: 2 }),
   // the pillars stand well out from the walls: a fireball stops at one, so each is somewhere to stand behind
   pillar(1, 6, 6), pillar(2, 16, 6), pillar(3, 6, 10.6), pillar(4, 16, 10.6),
@@ -40,8 +42,8 @@ export const HER_SPOTS: ReadonlyArray<{ x: number; y: number }> = [
   HER_PLACE, ...[[8, 7], [14, 7], [11, 8.6], [4.6, 5], [17.4, 5], [8.4, 11], [13.6, 11], [4.4, 11.6], [17.6, 11.6]].map(([x = 0, y = 0]) => ({ x: x * TILE, y: y * TILE })),
 ];
 
-/** The way out goes back up to the gallery (features/descent/), just inside its door. */
-const OUTSIDE = { area: 'gallery', x: 11 * TILE, y: 4.4 * TILE } as const;
+/** The way out comes up on the mountain, in front of the old stair there (features/descent/rules/stair.ts). */
+const OUTSIDE = { area: 'mountain', x: Math.round(12.1 * TILE), y: 5 * TILE + 34 } as const;
 const OUT: Exit = { id: 'hall-out', x0: (MID - 1.5) * TILE, y0: ROWS * TILE - 14, x1: (MID + 1.5) * TILE, y1: ROWS * TILE, to: OUTSIDE.area, at: { x: OUTSIDE.x, y: OUTSIDE.y }, dir: 'south' };
 /** The way in, where her barrier stands while the duel is on. */
 export const DOOR = { x: MID * TILE, y: (FLOOR.y1 + 1) * TILE, halfW: 1.5 * TILE } as const;
