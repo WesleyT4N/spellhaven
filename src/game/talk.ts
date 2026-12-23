@@ -8,8 +8,8 @@ import { isSoaked, villagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
 import { requestTalk } from './requests';
 import { happening, newsLine } from './memory';
-import { lines, withTown } from './script';
-import { storyTalk, townName } from './story';
+import { lines } from './script';
+import { storyTalk, told } from './story';
 import { addFriendship, CHAT_POINTS, facingToward, injured, isEvening, villagerActor } from './villagers';
 import type { World } from './world';
 import { must } from '../must';
@@ -27,7 +27,7 @@ export function stepRemarks(world: World, events: GameEvent[]): void {
     const row = villagerRow(e.actor), rec = world.villagers.byId[e.actor];
     if (!row || !rec || rec.dead) continue;
     const feels = row.feels[e.to] ?? 'remarks';
-    events.push({ type: 'villager-remark', villager: row.id, line: withTown(e.to === 'wet' ? row.talk.wet : row.talk.muddy, townName(world)), state: e.to, feels, x: e.x, y: e.y });
+    events.push({ type: 'villager-remark', villager: row.id, line: told(world, e.to === 'wet' ? row.talk.wet : row.talk.muddy), state: e.to, feels, x: e.x, y: e.y });
     if (feels === 'likes' && rec.likedDay !== world.time.day) {
       rec.likedDay = world.time.day;
       addFriendship(world, events, row.id, CHAT_POINTS);
@@ -69,13 +69,13 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     a.dir = facingToward(world.mage.x - a.x, world.mage.y - a.y) ?? a.dir;
     let line: string;
     // K: the story comes first, when it has something for them to say (story.ts)
-    const told = storyTalk(world, events, row.id);
+    const story = storyTalk(world, events, row.id);
     // once they have met, a request comes before small talk: handing in, thanks, asking, a reminder (requests.ts)
-    const request = !told && !injured(a) && rec.met ? requestTalk(world, events, row.id) : null;
+    const request = !story && !injured(a) && rec.met ? requestTalk(world, events, row.id) : null;
     // what they have seen the mage do, or been told he did: before a reminder, the time of day and small talk
-    const news = !told && !injured(a) && rec.met && (!request || request.about === 'remind') ? newsTalk(world, row.id) : null;
+    const news = !story && !injured(a) && rec.met && (!request || request.about === 'remind') ? newsTalk(world, row.id) : null;
     const asked = news === null ? request : null;
-    if (told) line = must(told[0], 'a story line');
+    if (story) line = must(story[0], 'a story line');
     else if (injured(a)) line = row.talk.hurt;
     else if (!rec.met) line = row.talk.hello;
     else if (asked) line = asked.line;
@@ -83,10 +83,10 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     else if (isEvening(world)) line = row.talk.evening;
     else line = must(row.talk.day[rec.talks++ % row.talk.day.length], `a day line of ${row.id}`);
     rec.met = true;
-    // any line of the script may name the town
-    line = withTown(line, townName(world));
+    // any line of the script may name the town and the mage
+    line = told(world, line);
     events.push(asked ? { type: 'talk', villager: row.id, line, request: asked.request, about: asked.about }
-      : told && told.length > 1 ? { type: 'talk', villager: row.id, line, more: told.slice(1) } : { type: 'talk', villager: row.id, line });
+      : story && story.length > 1 ? { type: 'talk', villager: row.id, line, more: story.slice(1) } : { type: 'talk', villager: row.id, line });
     if (rec.talkedDay !== world.time.day) {
       rec.talkedDay = world.time.day;
       addFriendship(world, events, row.id, CHAT_POINTS);

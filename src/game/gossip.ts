@@ -18,7 +18,7 @@ import { happening, knowing, learn, newest, newsLine, type Happening, type Knowi
 import { askFits, openAsk, openRequests } from './requests';
 import { line, lines } from './script';
 import { speedShare } from './states';
-import { inIntro } from './story';
+import { inIntro, told } from './story';
 import { facingToward, injured, leading, VILLAGER_SPEED, villagerActor } from './villagers';
 import type { World } from './world';
 import { must } from '../must';
@@ -99,7 +99,7 @@ export function exclaim(world: World, events: GameEvent[]): void {
     }
     if (!best) continue;
     best.a.dir = facingToward(h.x - best.a.x, h.y - best.a.y) ?? best.a.dir;
-    events.push({ type: 'witnessed', villager: best.row.id, happening: h.id, line: line(`villager.${best.row.id}.saw.${deedRow(h.deed).tone}`), x: best.a.x, y: best.a.y });
+    events.push({ type: 'witnessed', villager: best.row.id, happening: h.id, line: told(world, line(`villager.${best.row.id}.saw.${deedRow(h.deed).tone}`)), x: best.a.x, y: best.a.y });
   }
 }
 
@@ -209,7 +209,7 @@ function talkTogether(world: World, events: GameEvent[], v: Visit, a: Actor, b: 
   if (v.t === 1) tell(world, events, v.who, v.to, a);
   else if (v.t === GOSSIP.reply) {
     const h = lastTold(world, v.to, v.who);
-    if (h) events.push({ type: 'gossip-reply', villager: v.to, happening: h.id, line: line(`villager.${v.to}.takes.${deedRow(h.deed).tone}`), x: b.x, y: b.y });
+    if (h) events.push({ type: 'gossip-reply', villager: v.to, happening: h.id, line: told(world, line(`villager.${v.to}.takes.${deedRow(h.deed).tone}`)), x: b.x, y: b.y });
   } else if (v.t === GOSSIP.back) tell(world, events, v.to, v.who, b);
 }
 
@@ -220,7 +220,7 @@ function tell(world: World, events: GameEvent[], from: string, to: string, a: Ac
   const { h, k } = news;
   learn(world, events, to, h, from, k.hops + 1);
   const words = lines(`gossip.${h.deed}`), said = (theirs(h, from) ? words[1] : undefined) ?? words[0] ?? '';
-  events.push({ type: 'gossip', villager: from, to, happening: h.id, line: newsLine(said, h, k), x: a.x, y: a.y });
+  events.push({ type: 'gossip', villager: from, to, happening: h.id, line: told(world, newsLine(said, h, k)), x: a.x, y: a.y });
 }
 
 /** Everything else one knows that the other has not heard, passed on without a word of it shown. */

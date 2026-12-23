@@ -32,7 +32,7 @@ On the editor page each group of entries has one picture of the game, with a cap
 - **"Show in the game"** on an entry plays it from the start as the game does: the words type out, a card's lines fade in one after another.
 - **Clicking the picture goes on** the way a player would: it finishes the typing, turns a page, closes a screen. With the picture focused, Enter does the same, and the arrow keys move as they do in the game's menus. After a screen closes the picture waits a moment, then goes on to the next line or plays the same one again.
 - **"Play again"** under the picture starts what it shows over.
-- **"Town name in the pictures"**, above the first group, sets what `{town}` becomes. Left empty, it is the first name in `names.town` as the page holds it now.
+- **"Town name in the pictures"**, above the first group, sets what `{town}` becomes. Left empty, it is the first name in `names.town` as the page holds it now. `{name}` in the pictures is always `names.mage` as the page holds it now.
 
 What each kind of entry shows:
 
@@ -48,7 +48,8 @@ What each kind of entry shows:
 | `beat.<id>.goal`, `beat.lantern.ask`, `.told` | The quest tracker under the clock, over the town |
 | `beat.<id>.hint` | The quest log with the goal picked and its how-to under it. "As on a phone" shows the touch line in place of the hint |
 | `beat.<id>.touch` | The same, always as on a phone |
-| `names.town`, `screen.name.*` | The naming screen, with the name you are on picked. You can type a name into it and press its button; `toast.named` then pops up with that name |
+| `names.mage`, `screen.mage.*` | The mage's naming screen, with the name written in |
+| `names.town`, `screen.name.*` | The town's naming screen, with the name you are on picked. You can type a name into it and press its button; `toast.named` then pops up with that name |
 | `toast.named` | The line at the top of the screen |
 | `garden.*` | The line at the top of the screen, over the town |
 | `request.<id>.title`, `.note` | The request board among that day's other notes, for a request on the board; the quest log, for one asked in talk |
@@ -102,14 +103,14 @@ flowchart LR
 
 The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` and `tobin`. Requests are `wick-lantern`, `wick-cat`, `maren-hearth`, `maren-tree`, `tobin-plots`, `tobin-beetles`, `isolde-forge`, `isolde-thorns`, `fen-wound` and `fen-wards`. The small daily jobs, filed in the editor under "Daily jobs" and grouped by who asks, are `daily-herbs`, `daily-firewood`, `daily-redcaps`, `daily-ore`, `daily-fish`, `daily-imps`, `daily-caplings`, `daily-shade`, `daily-plots`, `daily-hearth`, `daily-forge`, `daily-lantern`, `daily-washing` and `daily-trough`; they have the same five entries as a request (`request.daily-<id>.title`, `.note`, `.ask`, `.remind`, `.thanks`) and none can be spoiled. Beats are `arrive`, `name`, `follow-maren`, `meet`, `lantern`, `follow-wick`, `tower`, `home`, `board`, `fen-warning`, `forest`, `gather`, `craft`, `place`, `ready`, `bench` and `brew`. `place` and `ready` come round with each defense night, every third day; each has one entry, filed under its first day (day 4). `npm run script:list` prints every entry with its note and its lines.
 
-"Characters" counts a line as the game shows it, with `{town}` as a 14-letter name.
+"Characters" counts a line as the game shows it, with `{town}` and `{name}` each as a 14-letter name.
 
 | Entry | Where it shows | Lines | Characters a line | Fill-in words |
 | --- | --- | --- | --- | --- |
-| `card.opening`, `card.home` | The lines of a cutscene: as a new game starts (the mage on the road, the road ahead, the town from above), and the first time he steps into the tower (the room, then the bench, then the bed). The camera has a shot for each line, so keep them in that order | 1 to 4 | 110 | none |
-| `card.omen-first`, `card.omen` | A page over the darkened tower room as the mage wakes on the day of a defense night, read after the day's summary: the first night (day 4), and every later one (day 7, 10 and so on) | 1 to 4 | 110 | none |
-| `card.scout-<raid>`, `card.dusk-<raid>` | The lines under a short cutscene at the east gate on the day of a defense night, one at a time: the scouts, the first time the mage walks into town that day; dusk, as the inn's bell rings at 6 PM, with the night's monsters waiting and its boss behind them. One of each per raid in `src/game/data/waves.ts`: `first` (day 4), `deep`, `briar` and `dusk` (days 7, 10 and 13, then round again). `omenCard` in `src/game/data/story.ts` picks the one for that day's raid (`raidOf(day).id`). Each dusk card says, in the story's words, what leads the raid and what hurts it. A new raid needs both | 1 to 4 | 110 | none |
-| `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenWarning`, `.ringLesson` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}` |
+| `card.opening`, `card.home` | The lines of a cutscene: as a new game starts (the mage on the road, the road ahead, the town from above), and the first time he steps into the tower (the room, then the bench, then the bed). The camera has a shot for each line, so keep them in that order | 1 to 4 | 110 | `{name}` |
+| `card.omen-first`, `card.omen` | A page over the darkened tower room as the mage wakes on the day of a defense night, read after the day's summary: the first night (day 4), and every later one (day 7, 10 and so on) | 1 to 4 | 110 | `{name}` |
+| `card.scout-<raid>`, `card.dusk-<raid>` | The lines under a short cutscene at the east gate on the day of a defense night, one at a time: the scouts, the first time the mage walks into town that day; dusk, as the inn's bell rings at 6 PM, with the night's monsters waiting and its boss behind them. One of each per raid in `src/game/data/waves.ts`: `first` (day 4), `deep`, `briar` and `dusk` (days 7, 10 and 13, then round again). `omenCard` in `src/game/data/story.ts` picks the one for that day's raid (`raidOf(day).id`). Each dusk card says, in the story's words, what leads the raid and what hurts it. A new raid needs both | 1 to 4 | 110 | `{name}` |
+| `story.welcome`, `.named`, `.square`, `.wickLeads`, `.lane`, `.fenWarning`, `.ringLesson` | A villager's speech in the story. Each line is one page of the talk box | 1 to 4 | 190 | `{town}`, `{name}` |
 | `memory.<old spell>` | What the last mage says at one of her old spells, once the mage has cast the same spell back at it: she stands there, pale and see-through, and the lines type out one at a time in the talk box's frame, beside her portrait. `old-fire` (by the tower), `old-wind` (the forest), `old-wall` (the beach), `old-seal` (the mine's fifth floor) and `old-camp` (her camp under it) | 1 to 5 | 130 | none |
 | `queen.asks` | What the mage queen says the first time the mage comes up to her in her hall under the mine, before [the duel](architecture/the-duel.md). The lines type out one at a time as the last mage's do, beside her portrait | 2 to 6 | 120 | none |
 | `way.shines`, `way.open` | At the top of the screen, on [the way down to the mage queen](architecture/the-way-down.md): the spire's light has reached the old seal, and the old stair is open | 1 | 66 | none |
@@ -122,21 +123,23 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 | `beat.<id>.touch` | Shown in place of the hint on a phone or tablet. May be empty: the hint is then reused if it names no key | 0 or 1 | 44 | none |
 | `beat.lantern.ask`, `beat.lantern.told` | Stand in for the lantern goal before Wick has asked, and once the lantern is lit | 1 | 40 | none |
 | `names.town` | The names the naming screen offers. The first is the town's name if the player never names it | 1 to 10 | 14 (each 2 to 14 letters) | none |
-| `villager.<id>.hello` | The first time the mage talks to them | 1 | 150 | `{town}` |
-| `villager.<id>.day` | By day: one line per talk, in order, then round again | 1 to 8 | 150 | `{town}` |
-| `villager.<id>.evening`, `.hurt` | At home after 6 PM; while they are injured | 1 | 150 | `{town}` |
-| `villager.<id>.wet`, `.muddy` | Over their head, as a spell soaks them or turns them muddy | 1 | 48 | `{town}` |
-| `villager.<id>.saw.good`, `.bad`, `.wonder` | Over their head, as they see the mage do something good, a mistake, or something strange | 1 | 48 | `{town}` |
-| `villager.<id>.takes.good`, `.bad`, `.wonder` | Over their head, when another villager tells them of one | 1 | 48 | `{town}` |
-| `gossip.<deed>` | Over a villager's head as they pass the news on. A second line is for the one it was done to | 1 or 2 | 64 | `{who}`, `{count}` where the deed has them |
+| `names.mage` | The mage's name: written in on his naming screen as a new game begins, and his name unless the player types another (and in any game that is not a new one) | 1 | 14 (2 to 14 letters) | none |
+| `villager.<id>.hello` | The first time the mage talks to them | 1 | 150 | `{town}`, `{name}` |
+| `villager.<id>.day` | By day: one line per talk, in order, then round again | 1 to 8 | 150 | `{town}`, `{name}` |
+| `villager.<id>.evening`, `.hurt` | At home after 6 PM; while they are injured | 1 | 150 | `{town}`, `{name}` |
+| `villager.<id>.wet`, `.muddy` | Over their head, as a spell soaks them or turns them muddy | 1 | 48 | `{town}`, `{name}` |
+| `villager.<id>.saw.good`, `.bad`, `.wonder` | Over their head, as they see the mage do something good, a mistake, or something strange | 1 | 48 | `{town}`, `{name}` |
+| `villager.<id>.takes.good`, `.bad`, `.wonder` | Over their head, when another villager tells them of one | 1 | 48 | `{town}`, `{name}` |
+| `gossip.<deed>` | Over a villager's head as they pass the news on. A second line is for the one it was done to | 1 or 2 | 64 | `{who}`, `{count}` where the deed has them, and `{name}` |
 | `news.<deed>.<villager>` | Once, the next time the mage talks to them. The first line is for one who saw it, the second for one who was told, a third for the one it was done to | 1 to 3 | 150 | the same, and `{teller}` |
-| `asked.<id>.title`, `.note`, `.ask`, `.heard`, `.remind`, `.thanks` | A request made because of something that happened. `.ask` is for one who saw it, `.heard` for one who was told | 1 | as a request's | `{who}`, `{count}`, `{teller}` in the last four but `.thanks` |
+| `asked.<id>.title`, `.note`, `.ask`, `.heard`, `.remind`, `.thanks` | A request made because of something that happened. `.ask` is for one who saw it, `.heard` for one who was told | 1 | as a request's | `{who}`, `{count}`, `{teller}` and `{name}` in the last four but `.thanks`, which has `{name}` only |
 | `request.<id>.title` | The board, the quest log and the quest tracker on screen | 1 | 24 | none |
 | `request.<id>.note` | The note on the board, or the entry in the log for a request asked in talk | 1 | 110 | none |
-| `request.<id>.ask`, `.remind`, `.thanks` | What the villager says to offer it, while it is open, and once it is done | 1 | 150 | `{town}` |
-| `request.<id>.spoiled` | What they say when a spell ruins it. Only requests a spell can spoil have one (today `tobin-beetles`) | 1 | 150 | `{town}` |
+| `request.<id>.ask`, `.remind`, `.thanks` | What the villager says to offer it, while it is open, and once it is done | 1 | 150 | `{town}`, `{name}` |
+| `request.<id>.spoiled` | What they say when a spell ruins it. Only requests a spell can spoil have one (today `tobin-beetles`) | 1 | 150 | `{town}`, `{name}` |
 | `spell.<id>.hint` | Written in the grimoire, in quotes, when a villager or a request points at the spell, until the mage casts it | 1 | 90 | none |
-| `screen.name.title`, `.prompt`, `.help`, `.confirm` | The naming screen: heading, the line under it, the help line, the button | 1 | 20, 44, 46, 16 | none |
+| `screen.mage.title` | The heading of the screen that names the mage as a new game begins. It shares `screen.name.confirm` for its button | 1 | 20 | none |
+| `screen.name.title`, `.prompt`, `.help`, `.confirm` | The town's naming screen: heading, the line under it, the help line, the button (on the mage's naming screen too) | 1 | 20, 44, 46, 16 | none |
 | `toast.named` | Pops up at the top of the screen once the town is named | 1 | 32 | `{town}` |
 | `garden.seeds`, `.dry`, `.growing`, `.full` | Pops up at the top of the screen to say why nothing happened in the garden: the interact key at an empty plot with no seeds in the pack, at a crop not watered today, at a watered crop not ripe yet; and an earth spell when the garden already has all the plots it can hold | 1 | 60 | none |
 | `screen.week.open` | The button on the summary of the night that closes the week (day 7) that opens the end-of-week page | 1 | 14 | none |
@@ -154,6 +157,7 @@ The ids name what an entry is. Villagers are `maren`, `wick`, `fen`, `isolde` an
 The game puts a value in place of these as it shows the line. Anywhere else the check flags them.
 
 - `{town}`: the town's name. In the story's speeches, everything a villager says, `toast.named`, `screen.week.title` and `week.won` and `week.lost`.
+- `{name}`: the mage's name, which the player gives him as a new game begins (`names.mage` unless they type another). In the story's cards and speeches, everything a villager says in the talk box or over their head, and the gossip they pass on. A card is read before the town has a name, which is why cards have `{name}` and not `{town}`.
 - `{n}` and `{of}`: a count and the total, as in "Meet the villagers {n}/{of}". `{n}` alone is a number on the end-of-week page; in `screen.week.next` it is the day that starts next.
 - `{who}`, `{count}` and `{teller}`: who it was done to, how many (as that villager tells it), and who told them. In `gossip`, `news` and `asked` entries.
 - `{week}`: first, second and so on.

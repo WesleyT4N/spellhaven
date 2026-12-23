@@ -1,4 +1,5 @@
-// The title screen: the first scene. It offers Continue when there is a save, and a new game, over the town at
+// The title screen: the first scene. It offers Continue when there is a save, and a new game (which first asks the
+// mage's name, overlays/naming.ts), over the town at
 // night: the camera drifts along the road, the windows glow, chimneys smoke, fireflies wander, and the logo
 // twinkles. The town behind is a
 // World of its own that is never stepped, so nothing in it moves and it makes no sound. The title has its own
@@ -7,9 +8,10 @@ import { assetImage } from '../engine/assets';
 import { cell, sprite, H, view, type Ctx } from '../engine/gfx';
 import { areaH, areaW } from '../game/area';
 import { clockText } from '../game/calendar';
-import { newWorld, type World } from '../game/world';
+import { newGame, newWorld, type World } from '../game/world';
 import { areaHere } from '../game/here';
 import { devSeam } from './devSeam';
+import { NameOverlay } from './overlays/naming';
 import { OptionsOverlay } from './overlays/options';
 import type { Overlay } from './overlays/overlay';
 import { readControls, type UiInput } from './controls';
@@ -47,7 +49,7 @@ export class TitleScene implements Scene {
   private menu = { index: 0 };
   /** New game was chosen once while a save exists: it asks again before replacing it. */
   private sure = false;
-  /** The menu open over the title: the options, or the dev build's "Jump to" (devSeam.ts). */
+  /** The menu open over the title: the options, the mage's naming screen, or the dev build's "Jump to" (devSeam.ts). */
   private options: Overlay | null = null;
 
   /** The buttons, top to bottom. "Jump to" is the dev build's. */
@@ -81,17 +83,20 @@ export class TitleScene implements Scene {
     if (this.menu.index !== before || (chosen !== null && chosen !== 'new')) this.sure = false;
     // Options and Jump to open a menu on top; starting a game leaves this one; the "replace?" question stays, like no choice at all
     const asks = chosen === 'new' && this.saved !== null && !this.sure;
-    titleSounds(ui, chosen === null || asks ? 'open' : chosen === 'options' || chosen === 'jump' ? 'opened' : 'closed');
+    titleSounds(ui, chosen === null || asks ? 'open' : chosen === 'options' || chosen === 'jump' || chosen === 'new' ? 'opened' : 'closed');
     if (chosen === null) return;
     if (chosen === 'options') { this.options = new OptionsOverlay(); return; }
     // a jump point is played like any game: it saves as it goes, in the one slot
     if (chosen === 'jump') { this.options = must(devSeam.jump, 'the Jump to menu')(world => setScene(new PlayScene(world))); return; }
     if (chosen === 'continue') { setScene(new PlayScene(must(this.saved, 'the saved game'))); return; }
     if (this.saved && !this.sure) { this.sure = true; return; }
-    // a new game is saved as it begins: the first morning
-    const scene = new PlayScene();
-    saveGame(scene.world);
-    setScene(scene);
+    // a new game begins by naming the mage, and is saved as it begins: the first morning
+    this.sure = false;
+    this.options = new NameOverlay('mage', name => {
+      const scene = new PlayScene(newGame((Date.now() & 0x7fffffff) || 1, name));
+      saveGame(scene.world);
+      setScene(scene);
+    });
   }
 
   /** The camera over the town: it drifts slowly along the map and back, a pixel at a time. */

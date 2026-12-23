@@ -7,6 +7,11 @@
 // followed too: where it went down, how far it has slid, and when it lifts, how far it slid in all (a flick).
 // Taps and lifts carry the pointer's id, so a finger can be told apart from the moment it goes down to the
 // moment it lifts.
+//
+// A text field: a screen that asks for a name puts a real text box over the place it draws the name
+// (`textField`), so a phone opens its own keyboard when it is tapped. The box itself is invisible; the screen
+// reads what is typed in it and draws the text in the game's own font. Keys typed into it are the box's, not
+// presses for the game, except Enter, Escape and the left and right arrows.
 import { view } from './gfx';
 
 const held = new Set<string>();
@@ -36,9 +41,17 @@ export const touchActive = (): boolean => touchSeen;
 /** Say whether a touch has been seen, without one: for tests of the touch layout. */
 export const setTouchSeen = (on: boolean): void => { touchSeen = on; };
 
+/** The page's canvas, once initInput has run: the text field is laid over it. */
+let host: HTMLCanvasElement | null = null;
+/** The text field, once a screen has asked for one; whether a screen asked for it this step; what was typed into it since it was last read; whether its Enter was pressed. */
+const field: { el: HTMLInputElement | null; placed: boolean; edited: boolean; done: boolean } = { el: null, placed: false, edited: false, done: false };
+
 export function initInput(canvas: HTMLCanvasElement): void {
+  host = canvas;
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // typing in the text field is the field's: only Enter and Escape are the game's too
+    if (e.target instanceof HTMLInputElement && !['Enter', 'NumpadEnter', 'Escape', 'ArrowLeft', 'ArrowRight'].includes(e.code)) return;
     if (!held.has(e.code)) pressed.add(e.code);
     held.add(e.code);
     if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Tab' || e.code === 'Quote' || e.code === 'Slash') e.preventDefault();
@@ -151,8 +164,58 @@ export function moveAxis(keys: WalkKeys = WALK_KEYS): { x: number; y: number } {
   return { x, y };
 }
 
-/** Call at the end of every step: presses are seen by exactly one step. */
-export function endStep(): void {
+/** The text field, made the first time a screen asks for it: invisible, over the canvas, typing into it noted. */
+function fieldEl(canvas: HTMLCanvasElement): HTMLInputElement {
+  if (field.el) return field.el;
+  const el = document.createElement('input');
+  Object.assign(el, { type: 'text', autocomplete: 'off', spellcheck: false, enterKeyHint: 'done' });
+  el.setAttribute('autocapitalize', 'words');
+  // invisible but there to be tapped: the screen under it draws the text and the caret
+  Object.assign(el.style, { position: 'fixed', opacity: '0', border: '0', padding: '0', margin: '0', background: 'transparent', color: 'transparent', caretColor: 'transparent', fontSize: '16px', zIndex: '10', userSelect: 'text' });
+  el.addEventListener('input', () => { field.edited = true; });
+  // what it holds when it is tapped is all chosen, so typing replaces the name on offer, as a key on the screen does
+  el.addEventListener('focus', () => { el.select(); setTimeout(() => el.select(), 0); });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') field.done = true; });
+  (canvas.parentElement ?? document.body).appendChild(el);
+  field.el = el;
+  return el;
+}
+
+/**
+ * Ask for the text field this step, over `r` (in game pixels), holding `value` and at most `max` letters. Call it on
+ * every step the screen is open: a step that does not ask takes the field away. Returns what the player typed into
+ * it since the last step, or null if nothing. On a step with nothing typed the field is set to `value`, so the
+ * screen may tidy what was typed or put in a name of its own. Does nothing, and returns null, where there is no page (Node, the editor's previews).
+ */
+export function textField(r: { x: number; y: number; w: number; h: number }, value: string, max: number): string | null {
+  if (!host) return null;
+  const el = fieldEl(host), box = host.getBoundingClientRect(), kx = box.width / view.w, ky = box.height / view.h;
+  Object.assign(el.style, { left: `${box.left + r.x * kx}px`, top: `${box.top + r.y * ky}px`, width: `${r.w * kx}px`, height: `${r.h * ky}px`, display: 'block' });
+  el.maxLength = max;
+  const typed = field.edited ? el.value : null;
+  field.edited = false;
+  // a value the screen changed (an idea picked, the typing tidied) goes into the field; what was just typed stays as it is
+  if (typed === null && el.value !== value) el.value = value;
+  if (!field.placed && document.activeElement !== el) el.focus({ preventScroll: true });
+  field.placed = true;
+  return typed;
+}
+
+/** Was Enter (or a phone keyboard's Done) pressed in the text field since the last step? */
+export function textFieldDone(): boolean {
+  const done = field.done;
+  field.done = false;
+  return done;
+}
+
+/**
+ * Call at the end of every step: presses are seen by exactly one step. `stepped` is false where the scene did not
+ * step (the dev hook's stopped clock): then no screen had the chance to ask for the text field, which stays.
+ */
+export function endStep(stepped = true): void {
+  // the text field goes as soon as a step passes with no screen asking for it
+  if (stepped && field.el && !field.placed && field.el.style.display !== 'none') { field.el.blur(); field.el.style.display = 'none'; field.edited = false; field.done = false; }
+  if (stepped) field.placed = false;
   pressed.clear();
   tapList = [];
   dropList = [];

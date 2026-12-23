@@ -15,7 +15,9 @@ const at = (tx: number, ty: number): Point => ({ x: tx * TILE, y: ty * TILE });
 export const TOWN_NAMES = lines('names.town');
 /** What the town is called until the mage names it, and in a world that was not started as a new game: the first of them. */
 export const DEFAULT_TOWN = line('names.town');
-/** The shortest and longest a town's name can be. */
+/** What the mage is called unless the player types another name as a new game begins, and in a world that was not started as a new game (the script's `names.mage`). */
+export const DEFAULT_MAGE = line('names.mage');
+/** The shortest and longest a name can be: the town's or the mage's. */
 export const NAME_MIN = 2, NAME_MAX = 14;
 
 /** Placeholder: the mage walks into town at noon on day 1, so the first day is a short one. */
@@ -38,7 +40,7 @@ export const PATHS: Record<string, { villager: string; points: Point[] }> = {
 
 /**
  * What a villager says at a point of the story: one or more pages, from the script (entries `story.<key>`).
- * `{town}` becomes the town's name.
+ * `{town}` becomes the town's name and `{name}` the mage's.
  */
 export const LINES = {
   welcome: lines('story.welcome'),

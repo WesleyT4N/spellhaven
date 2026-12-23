@@ -11,6 +11,7 @@ import { IDLE } from '../src/game/intent';
 import {
   addFriendship, CHAT_POINTS, EVENING_STARTS, HEART_POINTS, hearts, MAX_HEARTS, MORNING_STARTS, REST_HP, villagerAlive, VILLAGER_SPEED,
 } from '../src/game/villagers';
+import { told } from '../src/game/story';
 import { newWorld, stepWorld, type World } from '../src/game/world';
 import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
@@ -136,20 +137,20 @@ assert.ok(canStand(areaOf('town'), maren.x, maren.y, maren.feet, [w.mage]), 'Mar
 w = newWorld();
 events = play(w, 'tp 20.5 12.4; face e; interact');
 const row = must(villagerRow('maren'), "villagerRow('maren')");
-assert.deepEqual(eventsOf(events, 'talk'), [{ type: 'talk', villager: 'maren', line: row.talk.hello }]);
+assert.deepEqual(eventsOf(events, 'talk'), [{ type: 'talk', villager: 'maren', line: told(w, row.talk.hello) }]);
 assert.deepEqual(eventsOf(events, 'friendship'), [{ type: 'friendship', villager: 'maren', gained: CHAT_POINTS, points: CHAT_POINTS, hearts: 0 }]);
 assert.equal(must(actor(w, 'maren'), "actor(w, 'maren')").dir, 'west');
 const said = [1, 2, 3, 4].map(() => must(eventsOf(play(w, 'interact'), 'talk')[0], "eventsOf(play(w, 'interact'), 'talk')[0]").line);
-assert.deepEqual(said, [...row.talk.day, row.talk.day[0]]);
+assert.deepEqual(said, [...row.talk.day, must(row.talk.day[0], 'the first day line')].map(l => told(w, l)));
 assert.equal(must(w.villagers.byId.maren, 'w.villagers.byId.maren').friendship, CHAT_POINTS, 'only the first talk of a day counts');
 w.time.day = 2;
 assert.equal(eventsOf(play(w, 'tp 20.5 12.4; face e; interact'), 'friendship').length, 1, 'and it counts again the next day');
 // an evening line at home, and a hurt line when hurt
 w.time.minutes = EVENING_STARTS;
 wait(w, LONG);
-assert.equal(must(eventsOf(play(w, 'tp 22.5 11.9; face n; interact'), 'talk')[0], "eventsOf(play(w, 'tp 22.5 11.9; face n; interact'), 'talk...").line, row.talk.evening);
+assert.equal(must(eventsOf(play(w, 'tp 22.5 11.9; face n; interact'), 'talk')[0], "eventsOf(play(w, 'tp 22.5 11.9; face n; interact'), 'talk...").line, told(w, row.talk.evening));
 landEffect(w, [], { tag: 'force', damage: 1 }, wild, { kind: 'actor', id: 'maren' }, 0, 0);
-assert.equal(must(eventsOf(play(w, 'interact'), 'talk')[0], "eventsOf(play(w, 'interact'), 'talk')[0]").line, row.talk.hurt);
+assert.equal(must(eventsOf(play(w, 'interact'), 'talk')[0], "eventsOf(play(w, 'interact'), 'talk')[0]").line, told(w, row.talk.hurt));
 // talking to nobody, or to a monster, says nothing
 assert.deepEqual(eventsOf(play(w, 'tp 5 5; interact'), 'talk'), []);
 
