@@ -10,7 +10,7 @@
 import { assetData, assetDataPaths, assetImage, assetModel, assetPaths, inkIsOn, setInk } from '../../engine/assets';
 import { audition } from '../../engine/audio';
 import type { InkRule } from '../../engine/ink';
-import { H, TILE, type Ctx } from '../../engine/gfx';
+import { H, TILE, within, type Ctx } from '../../engine/gfx';
 import { tapped } from '../../engine/input';
 import { STEP_HZ } from '../../game/clock';
 import { SHAPES, everySpell, findSpell } from '../../game/data/spells';
@@ -212,14 +212,14 @@ export class LabScene implements Scene, FormHost {
         h('h2', {}, 'Test ground'),
         row('Speed', ...choice<number>([[0.1, '0.1x'], [0.25, '1/4'], [0.5, '1/2'], [1, '1x']], this.speed > 1 ? 1 : this.speed, redo(v => { this.speed = v; }))),
         row('Play', button(this.paused ? 'Play' : 'Pause', () => { this.paused = !this.paused; this.buildRight(); }),
-          button('step >', () => { this.paused = true; ground.step(); this.buildRight(); })),
+          button('step >', () => { this.paused = true; this.inGap(() => ground.step()); this.buildRight(); })),
         row('Mana', check('never runs out', ground.mana, redo(v => { ground.mana = v; }))),
         row('Targets', check('come back after a moment', ground.respawn, redo(v => { ground.respawn = v; }))),
         row('Hitboxes', check('show boxes and reaches', ground.boxes, redo(v => { ground.boxes = v; }))),
         ground.boxes && h('div', { class: 'muted' }, ...DEV_BOX_LEGEND.map(l => h('div', { style: `color: ${l.color}` }, l.text))),
         h('div', { class: 'row' },
           button('Start again', () => { ground.reset(); this.buildRight(); }),
-          button('State and events', () => { ground.pressDebug(); if (this.paused) ground.step(); })),
+          button('State and events', () => { this.inGap(() => { ground.pressDebug(); if (this.paused) ground.step(); }); })),
         ...this.spellParts(),
         h('h2', {}, 'What happened'),
         ground.logEl,
@@ -306,9 +306,12 @@ export class LabScene implements Scene, FormHost {
     this.buildRight();
   }
 
+  /** Run the test ground on the screen it is drawn on, the space between the panels, so a click presses what is drawn under it. */
+  private inGap(run: () => void): void { within(stageRect(), run); }
+
   update(): void {
     if (this.tab === 'play') {
-      this.ground.update(this.speed, this.paused);
+      this.inGap(() => this.ground.update(this.speed, this.paused));
       return;
     }
     if (!this.paused) this.t += this.speed;

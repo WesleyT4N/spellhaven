@@ -5,7 +5,7 @@
 import { assetData, assetImage, assetModel, drawable } from '../../engine/assets';
 import { PITCH, eachCorner, type Four } from '../../engine/diorama';
 import type { Face, V } from '../../engine/modelFile';
-import { cell, view, H, TILE, type Ctx } from '../../engine/gfx';
+import { cell, view, within, H, TILE, type Ctx } from '../../engine/gfx';
 import { MONSTER_BODY } from '../../game/actors';
 import { MONSTER_FEET } from '../../game/monsters';
 import { STEP_HZ } from '../../game/clock';
@@ -123,14 +123,12 @@ function box(c: Ctx, x: number, y: number, w: number, hgt: number): void {
 
 /** Draw the play scene between the panels: for as long as it draws, the screen is as wide as the stage. */
 export function onStage(c: Ctx, s: { x: number; w: number }, draw: () => void): void {
-  const full = view.w;
   c.save();
   c.beginPath();
   c.rect(s.x, 0, s.w, H);
   c.clip();
   c.translate(s.x, 0);
-  view.w = s.w;
-  try { draw(); } finally { view.w = full; c.restore(); }
+  try { within(s, draw); } finally { c.restore(); }
 }
 
 /**
