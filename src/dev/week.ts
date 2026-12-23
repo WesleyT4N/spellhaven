@@ -18,7 +18,7 @@ import { canBrew } from '../game/alchemy';
 import { DEFENSE, INN_DOOR, innHealth, nightOn, placeSpot } from '../game/defense';
 import type { GameEvent } from '../game/events';
 import { ripe } from '../game/gather';
-import { skillPoints, unlocked } from '../game/progress';
+import { unlocked } from '../game/progress';
 import { boardRequests, handIn, leaves, openRequests } from '../game/requests';
 import { REQUESTS, type RequestRow } from '../game/data/requests';
 import { VILLAGERS } from '../game/data/villagers';
@@ -29,7 +29,7 @@ import { EVENING_START } from '../game/calendar';
 import { UPGRADES } from '../game/data/upgrades';
 import { hasUpgrade, orderBlock, ordersOpen } from '../game/upgrades';
 import { TWIN_RUNES } from '../game/data/skills';
-import { hasSkill } from '../game/skills';
+import { hasSkill, learnBlock } from '../game/skills';
 import { Bot, type Shot, type Tally } from './bot';
 import { must } from '../must';
 
@@ -61,7 +61,8 @@ type Point = { x: number; y: number };
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** The order the bot spends skill points in (data/skills.ts). */
-const LEARN_ORDER = [TWIN_RUNES, 'sturdy', 'quick-casting', 'green-thumb', 'nimble', 'thrift', 'woodcraft', 'power', 'deep-well', 'good-neighbour'];
+const LEARN_ORDER = [TWIN_RUNES, 'sturdy', 'quick-casting', 'green-thumb', 'thrift', 'nimble', 'power', 'woodcraft', 'good-neighbour', 'deep-well', 'thick-cloak', 'walking-words', 'keen-eye',
+  'free-magic', 'second-breath', 'dear-friend', 'fresh-spring', 'rock-reader', 'haggler'];
 
 export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   const w = bot.world, m = bot.mage;
@@ -286,8 +287,10 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   /** Spend every skill point he has, in a fixed order: the second rune slot first, then round the branches. */
   function learnSkills(): void {
     for (const id of LEARN_ORDER) {
-      if (skillPoints(w.progress) < 1) return;
-      if (!hasSkill(w, id) && bot.act({ kind: 'learn', skill: id })) bot.note(`learned ${id}`);
+      if (hasSkill(w, id)) continue;
+      // the next one costs more than he has: he saves for it
+      if (learnBlock(w, id) || !bot.act({ kind: 'learn', skill: id })) return;
+      bot.note(`learned ${id}`);
     }
   }
   /** Is a small job open that wants something beaten in the forest? Then the trip goes on to the far clearing. */

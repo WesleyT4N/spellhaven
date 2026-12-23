@@ -134,6 +134,12 @@ const BURST_ROWS = {
     { at: 'hit', t: 0.08, n: 10, kind: 'star', shape: { box: [14, 4, 4] }, off: [0, 0, 16], up: [18, 32], drag: 1, size: [4, 1.5], life: [0.6, 0.9], ramp: 'gold', glow: 1.8 },
     { at: 'hit', n: 8, kind: 'grain', shape: { box: [14, 4, 4] }, off: [0, 0, 10], spread: 40, up: [20, 40], grav: 200, size: [1.5, 1.5], life: [0.4, 0.6], ramp: 'earth', rampFrom: 1, floor: 'bounce' },
   ],
+  /** The Second breath skill getting him up from a knockout: a ring of fire running out from his feet, feathers of flame and hearts rising round him. */
+  'second-breath': [
+    { at: 'hit', n: 1, kind: 'ring', ground: true, r: [6, 46], thick: [4, 1], life: [0.5, 0.5], ramp: 'fire', glow: 1.4 },
+    { at: 'hit', n: 18, kind: 'ember', shape: { ring: 14 }, off: [0, 0, 2], up: [40, 70], drag: 0.8, swirl: [2, 4], size: [5, 1.5], life: [0.6, 1], ramp: 'fire', glow: 1.8 },
+    { at: 'hit', t: 0.15, n: 6, kind: 'heart', shape: { box: [10, 2, 3] }, off: [0, 0, 24], up: [16, 28], drag: 0.6, size: [5, 3.5], sj: 0.15, life: [0.7, 1], ramp: 'love', rampTo: 1, glow: 1.2, spin: [4, 7] },
+  ],
   /** Hearts rising over his head after a healing potion. */
   'drink-heal': [
     { at: 'hit', n: 5, kind: 'heart', shape: { box: [8, 2, 3] }, up: [16, 26], drag: 0.6, size: [5, 3.5], sj: 0.15, life: [0.6, 0.9], ramp: 'love', rampTo: 1, glow: 1.2, spin: [4, 7] },

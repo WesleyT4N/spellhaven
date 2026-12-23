@@ -60,6 +60,7 @@ flowchart LR
 | `refuse` | `plot-refused`, `act-refused`, `no-staff` and `rune-locked`: one soft knock for anything asked for that cannot be done |
 | `discover` | `spell-discovered`, `rune-unlocked`, `defenses-unlocked` and `town-named` |
 | `level-up`, `skill-learn` | `level-up`; `skill-learned` |
+| `second-breath` | `second-breath`: the Second breath skill gets the mage up from a knockout |
 | `page-turn` | `spell-hinted` and `story-card` |
 | `heart` | `friendship` when points were gained |
 | `equip` | `held`: something taken in hand. Setting a hotbar slot (`bar-set`) plays `ui-select` |

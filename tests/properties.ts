@@ -51,7 +51,7 @@ import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD, WALL_STEPS } from '../src/game/spells';
 import { grant, levelOf, skillPoints, unlocked } from '../src/game/progress';
 import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from '../src/game/requests';
-import { DISCOVERY_XP, FIZZLE_MANA, runeKnown, runeSlots } from '../src/game/runes';
+import { DISCOVERY_XP, SHAPE_XP, FIZZLE_MANA, runeKnown, runeSlots } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
 import { loadSave, saveText } from '../src/game/save';
 import { DAY_END, DAY_START, isDefenseDay, LATE_WAKE } from '../src/game/calendar';
@@ -938,7 +938,9 @@ check('what the mage learns is kept: each spell is discovered once, pays once, a
     }
   }
   assert.deepEqual(w.spells.known, found);
-  assert.equal(w.progress.xp, xp0 + found.length * DISCOVERY_XP + requestXp);
+  // the first cast of a set of runes pays more than its first cast in another shape
+  const mixes = new Set(found.map(id => spellRow(id).runes.join())).size;
+  assert.equal(w.progress.xp, xp0 + mixes * DISCOVERY_XP + (found.length - mixes) * SHAPE_XP + requestXp);
   // a rune with an XP total is unlocked exactly when the total has been reached (checked at the start of a step)
   playAll(w, [IDLE]);
   for (const r of RUNES) if (r.unlock && r.unlockXp !== undefined) assert.equal(unlocked(w, r.unlock), w.progress.xp >= r.unlockXp);
@@ -946,7 +948,7 @@ check('what the mage learns is kept: each spell is discovered once, pays once, a
   assert.equal(runeSlots(w), slots0);
 });
 
-check('the skill tree keeps its books: a point per level, each skill learned once, after the one above it, and a level-up only when the level rises',
+check('the skill tree keeps its books: a point per level, each skill learned once and paid in full, after one that opens it, and a level-up only when the level rises',
   fc.tuple(seed, fc.array(fc.oneof(fc.integer({ min: 0, max: 60 }), fc.constantFrom(...SKILLS.map(sk => sk.id), 'nothing')), { maxLength: 40 })), ([s, ops]) => {
     const w = newGame(s);
     playAll(w, Array.from({ length: 90 }, () => IDLE)); // he walks in first
@@ -961,10 +963,10 @@ check('the skill tree keeps its books: a point per level, each skill learned onc
       for (const e of eventsOf(events, 'skill-learned')) {
         assert.ok(!had.includes(e.skill), 'a skill is learned once');
         const row = must(skillRow(e.skill), 'a skill in the table');
-        assert.ok(!row.needs || had.includes(row.needs), 'after the skill above it');
+        assert.ok(!row.needs.length || row.needs.some(id => had.includes(id)), 'after a skill that opens it');
       }
       assert.equal(new Set(w.progress.skills).size, w.progress.skills.length);
-      assert.equal(w.progress.spent, w.progress.skills.length, 'a new game pays a point for every skill');
+      assert.equal(w.progress.spent, w.progress.skills.reduce((n, id) => n + (skillRow(id)?.cost ?? 0), 0), 'a new game pays every skill in full');
       assert.ok(w.progress.spent <= levelOf(w.progress.xp) - 1 && skillPoints(w.progress) >= 0);
       assert.equal(skillPoints(w.progress), levelOf(w.progress.xp) - 1 - w.progress.spent);
     }
@@ -1235,6 +1237,7 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
     w.progress.xp = 30; // every rune
     const ended: Record<string, RequestStatus> = {};
     let gold = 0, xp = w.progress.xp;
+    const mixes = new Set<string>(); // the sets of runes cast so far, in any shape
     const hearts0: Record<string, number> = {};
     const settle = (events: GameEvent[]): void => {
       for (const e of events) {
@@ -1249,7 +1252,7 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
           gold += row.reward.gold ?? 0; xp += row.reward.xp ?? 0;
           hearts0[row.from] = (hearts0[row.from] ?? 0) + row.hearts;
         }
-        if (e.type === 'spell-discovered') xp += DISCOVERY_XP;
+        if (e.type === 'spell-discovered') { const mix = spellRow(e.spell).runes.join(); xp += mixes.has(mix) ? SHAPE_XP : DISCOVERY_XP; mixes.add(mix); }
         if (e.type === 'request-taken') assert.equal(w.requests.byId[e.request]?.taken, true);
       }
       assert.equal(w.progress.gold, gold, 'gold is exactly what finished requests paid');

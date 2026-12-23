@@ -79,7 +79,12 @@ export const mageSpells: Section = {
       tail: 1.6,
       cuts: [
         { setup: 'day 2; area forest; teach; clock 11:00; calm; xp 700; tp 31 11.6; face e; mana 999; wait 2', ready: s => { near(s, ['dusk-moth', 2.6, 0]); }, keys: press({ ...spell(4, ['fire', 'fire']) }) },
-        { on: 'level', setup: 'day 4; area town; xp 700; clock 9:00; wait 2', ready: s => { s.hook.grimoire(); }, hud: 1 },
+        {
+          // the skill tree partly walked, and one more skill learned as he says so
+          on: 'level', setup: 'day 4; area town; xp 330; wait 2; learn sturdy; learn thick-cloak; learn quick-casting; learn deep-well; clock 9:00; wait 2', hud: 1,
+          ready: s => { s.hook.grimoire(); s.hook.ui({ down: true }); s.hook.ui({ down: true }); },
+          each: s => { if (said(s, 'spend')) s.hook.ui({ confirm: true }); },
+        },
       ],
     }),
   ],

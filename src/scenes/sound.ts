@@ -191,6 +191,7 @@ export function soundsForEvents(events: readonly GameEvent[]): SoundName[] {
       case 'tree-felled': out.add('tree-chop'); out.add('tree-crack'); break;
       // the skill tree: the bar filling to a new level, and a point spent on a skill
       case 'level-up': out.add('level-up'); break;
+      case 'second-breath': out.add('second-breath'); break;
       case 'skill-learned': case 'shape-learned': out.add('skill-learn'); break;
       case 'brambles-burned': out.add('brambles-burn'); break;
       // the weather: lightning gathering over its mark and landing; a spell going into the stormglass, the glass

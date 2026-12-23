@@ -9,7 +9,7 @@ import type { GameEvent } from './events';
 import type { World } from './world';
 import { actorsHere, areaHere, findActor } from './here';
 import { WEATHER } from './data/skies';
-import { skillTimes } from './skills';
+import { catchBreath, skillTimes } from './skills';
 import { fireShare, skyHere } from './sky';
 import { landElement, landPropElement, pushShare, stateOf, STEAM_DAMAGE, STEAM_REACH } from './states';
 
@@ -98,12 +98,13 @@ export function landEffect(world: World, events: GameEvent[], effect: Effect, so
   if (damage && a.team !== source.team && a.invuln <= 0 && !shut) {
     // the mage's own spells hit harder with the Power skill, and what a feature adds to them or takes off a blow at him (a
     // growing town's smithy and ward stone); rain takes the bite from fire
-    const base = (source.id === world.mage.id ? damage * skillTimes(world, 'damage') * dealtTimes(world, effect.tag) * ambush(world, a) : a === world.mage ? Math.round(damage * takenShare(world)) : damage)
+    const base = (source.id === world.mage.id ? damage * skillTimes(world, 'damage') * dealtTimes(world, effect.tag) * ambush(world, a) : a === world.mage ? Math.round(damage * takenShare(world) * skillTimes(world, 'hurtTaken')) : damage)
       * (effect.tag === 'fire' && effect.react !== false ? fireShare(world) : 1);
     // a Lantern Shade made Wet has its light out, and takes more from everything until it dries
     const doused = stateOf(world, a.id) === 'wet' ? douseTimes(a) : 1;
-    const amount = hurt(a, base * (weak ? WEAK_DAMAGE : resists(a, effect.tag) ? RESIST_DAMAGE : 1) * share * doused);
+    const amount = hurt(a, base * (weak ? WEAK_DAMAGE * (source.id === world.mage.id ? skillTimes(world, 'weakDamage') : 1) : resists(a, effect.tag) ? RESIST_DAMAGE : 1) * share * doused);
     if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: effect.tag, source: source.id, x: at.x, y: at.y, ...(weak ? { weak } : {}), ...(resisted ? { resisted } : {}) });
+    if (a === world.mage) catchBreath(world, events);
     if (a.hp <= 0) events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: source.id, x: a.x, y: a.y });
   }
   if (effect.slow && a.hp > 0 && a.team !== source.team) {
