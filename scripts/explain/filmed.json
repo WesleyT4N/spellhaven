@@ -1,6 +1,6 @@
 {
   "loop-world-step": {
-    "loop.md": "755e2883629e",
+    "loop.md": "05650c6733db",
     "world.md": "19f0a930615a",
     "events.md": "cab3d931fc40",
     "saves.md": "85ae9042f0f7"
@@ -26,8 +26,8 @@
   },
   "villagers-requests": {
     "villagers.md": "86741636713c",
-    "requests.md": "fc47b35fb893",
-    "quests.md": "234e8ec500bf"
+    "requests.md": "86ef48823407",
+    "quests.md": "f1afa97ca4a4"
   },
   "store-alchemy": {
     "store.md": "2011f4fdf38b",
@@ -51,11 +51,11 @@
   },
   "scenes-input": {
     "scenes.md": "0e00b3c6e741",
-    "input.md": "93f785e29c2a",
+    "input.md": "9233e1a35a5d",
     "settings.md": "ae61b9948f0a"
   },
   "story-week": {
-    "story.md": "4244b275146e"
+    "story.md": "77b317f8a9c3"
   },
   "last-mages-trail": {
     "trail.md": "ec24fe278170"
@@ -88,7 +88,7 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "cc6088421003",
+    "testing.md": "bd63ff1e67b3",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "aa2f98e7d01a"
   },
@@ -99,6 +99,6 @@
     "weather.md": "27d500c72f07"
   },
   "raising-tower": {
-    "raising-the-tower.md": "96cad95a1131"
+    "raising-the-tower.md": "6792b8a77234"
   }
 }

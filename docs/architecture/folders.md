@@ -110,7 +110,9 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/overlays/bag.ts` | The bag screen |
 | `src/scenes/overlays/grimoire.ts` | A book of two pages: the spells found so far, and the skill tree |
 | `src/scenes/overlays/talk.ts` | The talk box, and how anyone's words are written in it, in a cutscene too |
-| `src/scenes/overlays/requests.ts` | The request board and the quest log |
+| `src/scenes/overlays/board.ts` | The request board: the notes as a list, and the one picked beside it |
+| `src/scenes/overlays/requests.ts` | The quest log |
+| `src/scenes/overlays/requestDetail.ts` | One request as the board and the quest log both show it: who asks, the days left, the note, the ways to do it as icons (`questWays`), progress and reward |
 | `src/scenes/overlays/store.ts` | The store's buy and sell screen |
 | `src/scenes/overlays/bench.ts` | The alchemy bench's screen |
 | `src/scenes/overlays/orders.ts` | Isolde's order book, for the tower upgrades |
@@ -135,6 +137,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/meadow.ts` | Where the lawns' grass stands, read off the picture of the ground, pure |
 | `src/engine/toonFx.ts` | `ToonFx`, the toon effects' particles as small inked 3D shapes on the stage, see [Spell effects](spells.md#spell-effects) |
 | `src/engine/tallGrass.ts` | `TallGrass`, tall grass on the stage as instanced blades: swaying, parted by feet, laid over by a breeze, burned from the tip down |
+| `src/engine/keyboardRoom.ts` | The size the game keeps while a phone's own keyboard is open, and how much of the screen is in sight then, see [Loop and screen](loop.md) |
 | `src/engine/input.ts` | Keys, the touch stick, taps, and the text field a naming screen types into |
 | `src/engine/audio.ts` | Sound, music and ambience playback |
 | `src/engine/storage.ts` | Text kept between visits |

@@ -9,11 +9,16 @@ import { townName } from '../../game/story';
 import { hearts } from '../../game/villagers';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { icon, inRect, label, panel, type Rect } from '../ui';
+import { fitSize, icon, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 import { must } from '../../must';
 
 const WEEK_WORDS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+
+/** Wide enough for the longest town name in the heading on a computer; a phone's bigger letters shrink to fit. */
+const WIDE = 420;
+/** Where the rows' icons and words begin. */
+const ICON_X = 110, TEXT_X = 130;
 
 export class WeekSummaryOverlay implements Overlay {
   private title: string;
@@ -40,8 +45,8 @@ export class WeekSummaryOverlay implements Overlay {
     this.last = lines(won ? 'week.won' : 'week.lost').map(l => withTown(l, townName(world)));
   }
 
-  private box(): Rect { return { x: Math.round(view.w / 2) - 160, y: H / 2 - 128, w: 320, h: 256 }; }
-  private button(): Rect { const b = this.box(); return { x: b.x + 85, y: b.y + 212, w: 150, h: 28 }; }
+  private box(): Rect { return { x: Math.round(view.w / 2) - WIDE / 2, y: H / 2 - 128, w: WIDE, h: 256 }; }
+  private button(): Rect { const b = this.box(); return { x: b.x + b.w / 2 - 75, y: b.y + 212, w: 150, h: 28 }; }
 
   update(ui: UiInput): 'close' | void {
     if (ui.confirm || ui.cancel || (ui.tap && inRect(ui.tap, this.button()))) return 'close';
@@ -52,15 +57,15 @@ export class WeekSummaryOverlay implements Overlay {
     c.fillRect(0, 0, view.w, H);
     const b = this.box();
     panel(c, 'panel_parchment', b);
-    this.rows.forEach((r, i) => icon(c, r.icon, b.x + 78, b.y + 60 + i * 22));
+    this.rows.forEach((r, i) => icon(c, r.icon, b.x + ICON_X, b.y + 60 + i * 22));
     panel(c, 'button_primary', this.button());
   }
 
   drawText(c: Ctx): void {
     const b = this.box(), btn = this.button(), mid = b.x + b.w / 2;
-    label(c, this.title, mid, b.y + 38, { size: 26, align: 'center' });
-    this.rows.forEach((r, i) => label(c, r.text, b.x + 98, b.y + 70 + i * 22, {}));
-    this.last.forEach((line, i) => label(c, line, mid, b.y + 180 + i * 15, { align: 'center', color: 'text_muted' }));
+    label(c, this.title, mid, b.y + 38, { size: fitSize(c, this.title, b.w - 32, 26), align: 'center' });
+    this.rows.forEach((r, i) => label(c, r.text, b.x + TEXT_X, b.y + 70 + i * 22, { size: fitSize(c, r.text, b.w - TEXT_X - 14, 16) }));
+    this.last.forEach((line, i) => label(c, line, mid, b.y + 180 + i * 15, { size: fitSize(c, line, b.w - 32, 16), align: 'center', color: 'text_muted' }));
     label(c, this.next, btn.x + btn.w / 2, btn.y + 19, { align: 'center', color: 'cream' });
   }
 }

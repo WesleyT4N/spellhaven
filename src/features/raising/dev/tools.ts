@@ -3,6 +3,7 @@
 import type { Bot } from '../../../dev/bot';
 import { num } from '../../../dev/commands';
 import { entryOf, type EntryRow, type ScriptEntry } from '../../../dev/scriptEntry';
+import { itemRow } from '../../../game/data/items';
 import { UPGRADES } from '../../../game/data/upgrades';
 import { newGame } from '../../../game/world';
 import type { FeatureTools } from '../../kinds';
@@ -43,9 +44,10 @@ export const raisingTools: FeatureTools = {
     stock: { takes: '', does: 'give what the next floor of the tower takes, as the button on its plans does', run: (_, out) => { out.press({ act: { kind: 'stock' } }); } },
   },
   recipes: [
-    // the first morning at the ruin; then with all that the workshop takes in the bag, and all that the top floor takes; and
+    // the first morning at the ruin; then with only a part of what the workshop takes, with all that the workshop takes in the bag, and all that the top floor takes; and
     // inside the workshop, at its bench with something to brew
     { id: 'tower-ruin', topic: 'tower', label: 'The ruin', from: 'arrived', script: `floors 0; ${BY_THE_DOOR}; tp 14.4 13.6; face w` },
+    { id: 'tower-plans', topic: 'tower', label: 'What the workshop takes', from: 'day-5', script: `floors 1; unwild fallen; unwild door-weeds; helped 2; give stone 60; give ore 4; ${BY_THE_DOOR}` },
     { id: 'tower-workshop', topic: 'tower', label: 'Raise the workshop', from: 'day-5', script: `floors 1; unwild fallen; unwild door-weeds; helped 6; ${WORKSHOP_GOODS}; ${BY_THE_DOOR}` },
     { id: 'workshop', topic: 'brewing', label: 'Brew in the workshop', from: 'day-6', script: 'floors 2; unwild; gold 200; give herb 6; give shroom 6; give honey 2; give salt 2; area tower-workshop; tp 4.6 4.6; face n; repair bench; upgrade still; wait 2; clock 10:00' },
     { id: 'tower-top', topic: 'tower', label: 'Raise the top floor', from: 'day-6', script: `floors 2; unwild; helped 14; ${TOP_GOODS}; gold 400; give ore 8; give crystal 6; ${BY_THE_DOOR}` },
@@ -58,13 +60,17 @@ export const raisingTools: FeatureTools = {
   script: raisingScript,
   preview(id) {
     if (!id.startsWith('raise.')) return null;
-    const floor = id === 'raise.button' ? 1 : FLOOR_ROWS.findIndex(f => id === `raise.${f.key}.title`);
+    const how = id.startsWith('raise.how.') ? id.slice('raise.how.'.length) : null, jobs = id === 'raise.jobs' || how === 'jobs';
+    const floor = id === 'raise.button' || how === 'ready' || jobs ? 1
+      : FLOOR_ROWS.findIndex(f => id === `raise.${f.key}.title` || f.items.some(i => i.item === how));
     if (floor < 1) return 'toast';
     return () => {
-      const world = newGame(1);
-      Object.assign(world.floors, { up: floor, jobs: 99 });
-      for (const i of FLOOR_ROWS[floor]?.items ?? []) world.bag.items[i.item] = i.count;
-      return new PlansOverlay(world, () => undefined);
+      const world = newGame(1), all = how === null || how === 'ready';
+      Object.assign(world.floors, { up: floor, jobs: all && !jobs ? 99 : 0 });
+      if (all || jobs) for (const i of FLOOR_ROWS[floor]?.items ?? []) world.bag.items[i.item] = i.count;
+      const plans = new PlansOverlay(world, () => undefined);
+      if (how && !all && !jobs) plans.pick(how);
+      return plans;
     };
   },
   errands: raiseErrand,
@@ -80,6 +86,11 @@ function raisingScript(): ScriptEntry[] {
   add({ id: 'raise.low', label: 'The shield is not charged', note: `${top} on the morning of a raid when not all four stones are lit.`, max: 66 });
   add({ id: 'raise.broken', label: 'The shield breaks', note: `${top} in a raid when the monsters break through the shield over the inn.`, max: 60 });
   for (const f of FLOOR_ROWS.filter(r => r.items.length)) add({ id: `raise.${f.key}.title`, label: `The plans: ${f.key}`, note: 'The heading over what the next floor takes.', max: 22 });
+  add({ id: 'raise.jobs', label: 'The plans: requests', note: 'What the count of finished requests is called, in the list beside the names of the materials.', max: 16 });
+  const how = 'Under the list, for the thing picked in it: how to get it.';
+  for (const id of new Set(FLOOR_ROWS.flatMap(f => f.items.map(i => i.item)))) add({ id: `raise.how.${id}`, label: `How to get it: ${itemRow(id)?.name ?? id}`, note: how, max: 60 });
+  add({ id: 'raise.how.jobs', label: 'How to get it: requests', note: how, max: 60 });
+  add({ id: 'raise.how.ready', label: 'The mage has it all', note: 'In the same place once nothing is missing: what comes after the button.', max: 80 });
   add({ id: 'raise.button', label: 'Their button', note: 'Gives everything the floor takes. It wakes the rune stones.', max: 14 });
   add({ id: 'raise.first', label: 'An order for a floor that does not stand', note: "In the smith's order book, in place of the button, for an upgrade whose floor of the tower is not raised yet.", max: 44 });
   add({ id: 'raise.rest', label: 'The same, in an older game', note: 'The same place, in a game from before the tower was a ruin: its top floor comes with the other five upgrades.', max: 44 });

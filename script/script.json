@@ -1158,10 +1158,31 @@
     "The inn's shield is broken!"
   ],
   "raise.workshop.title": [
-    "The workshop"
+    "Build the workshop"
   ],
   "raise.top.title": [
-    "The top floor"
+    "Build the top floor"
+  ],
+  "raise.jobs": [
+    "Requests done"
+  ],
+  "raise.how.stone": [
+    "Cast earth spells at the rocks in the mine."
+  ],
+  "raise.how.ore": [
+    "Cast earth spells at the rocks with ore in the mine."
+  ],
+  "raise.how.boss-heart": [
+    "Beat the boss that leads the monsters to town."
+  ],
+  "raise.how.deepstone": [
+    "Break dark rocks in the mine, from floor 6 down."
+  ],
+  "raise.how.jobs": [
+    "Help the villagers. The board in the square has requests."
+  ],
+  "raise.how.ready": [
+    "You have it all. Next, light the four stones around the tower with spells."
   ],
   "raise.button": [
     "Build"
