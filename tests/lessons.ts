@@ -21,6 +21,9 @@ const game = (): ReturnType<typeof newGame> => { const g = newGame(); g.story.gu
 const types = (events: GameEvent[]): string[] => events.map(e => e.type);
 const learned = (events: GameEvent[]): string[] => eventsOf(events, 'shape-learned').map(e => `${e.shape}:${e.from}`);
 
+/** The way down Magic to the second rune slot. */
+const TO_TWIN = ['quick-casting', 'thrift', 'walking-words', 'free-magic', TWIN_RUNES].map(id => `learn ${id}`).join('; ');
+
 // ---- a new game starts with Bolt and Spray; a world made for tests knows every shape
 assert.deepEqual(START_SHAPES, ['bolt', 'spray']);
 let w = newGame();
@@ -39,7 +42,7 @@ assert.equal(eventsOf(events, 'shape-refused').length, 0);
 
 // ---- a rune whose own spell is a ring (water + earth: Heal) fizzles until he knows Ring, and costs no mana
 w = game();
-play(w, `calm; wait 1; area town; tp 20 17; xp 500; wait 2; learn ${TWIN_RUNES}; mana 99`);
+play(w, `calm; wait 1; area town; tp 20 17; xp 500; wait 2; ${TO_TWIN}; mana 99`);
 const mana = w.mage.mana;
 events = play(w, 'rune 2; rune 3; cast; wait 5');
 assert.deepEqual(eventsOf(events, 'spell-fizzled').map(e => e.reason), ['shape']);
@@ -53,7 +56,7 @@ assert.deepEqual(eventsOf(events, 'spell-cast').map(e => e.spell), ['heal:spray'
 assert.ok(RING_LESSON_HEARTS >= 1);
 const FEN = 'tp 25.4 13.8; face n; interact; wait 1';
 w = game();
-play(w, `calm; wait 1; area town; xp 500; wait 2; learn ${TWIN_RUNES}`);
+play(w, `calm; wait 1; area town; xp 500; wait 2; ${TO_TWIN}`);
 events = play(w, FEN);
 assert.ok(eventsOf(events, 'talk').some(e => e.villager === 'fen'), 'he talks');
 assert.deepEqual(learned(events), [], 'a stranger teaches nothing');
