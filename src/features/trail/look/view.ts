@@ -80,17 +80,16 @@ export class TrailView implements FeatureView {
     return { x: m.x, y: m.y, lines: [...(MEMORIES[m.echo] ?? [])], speaker: LAST_MAGE, draw: drawLastMage, face: lastMageFace };
   }
 
-  /** The answer to a wrong spell, at the feet of the mage who cast it. */
+  /** The answer to a wrong spell, at the feet of the mage who cast it: which of its elements are right. That the shape is wrong is not said; the old spell stands there in its own. */
   marks(world: World): Mark[] {
     const told = this.told;
     if (!told) return [];
-    const left = [...matchOf(echoRow(told.echo), told.cast).runes], cast = spellRow(told.cast), right = matchOf(echoRow(told.echo), told.cast);
-    const parts = cast.runes.map(r => {
+    const left = [...matchOf(echoRow(told.echo), told.cast).runes];
+    const parts = spellRow(told.cast).runes.map(r => {
       const i = left.indexOf(r);
       if (i >= 0) left.splice(i, 1);
       return { icon: `${RUNES.find(x => x.id === r)?.icon ?? ''}_glyph2`, right: i >= 0 };
     });
-    parts.push({ icon: `shape_${cast.shape.kind}`, right: right.shape });
     return [answerMark(world, parts, told.t)];
   }
 }
