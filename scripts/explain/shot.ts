@@ -35,6 +35,8 @@ export class Shot {
   sounds: SoundCue[] = [];
   /** The camera over the game's picture: how close, and the point of the picture in the middle. */
   cam = { zoom: 1, x: W / 2, y: H / 2 };
+  /** The pictures of other pages the scene asked for, by name. */
+  readonly screens = new Map<string, HTMLImageElement>();
   private owed = 0;
   private heard = new Set<unknown>();
   private readonly hd = elementById('hd', HTMLCanvasElement);
@@ -101,8 +103,18 @@ export class Shot {
     c.globalAlpha = 1;
   }
 
-  /** The whole of the game's picture, small. */
-  whole(x: number, y: number, w: number, h: number): void { this.c.drawImage(this.hd, x, y, w, h); }
+  /** The whole of the game's picture, small, with the HUD over it if asked. */
+  whole(x: number, y: number, w: number, h: number, hud = false): void {
+    this.c.drawImage(this.hd, x, y, w, h);
+    if (hud) this.c.drawImage(this.hudCanvas, x, y, w, h);
+  }
+
+  /** One of the scene's pictures of another page, in a box of the frame: all of it, or the part of it given (in its own pixels). */
+  screen(name: string, x = 0, y = 0, w = W, h = H, part?: { x: number; y: number; w: number; h: number }): void {
+    const img = must(this.screens.get(name), `the picture "${name}"`), p = part ?? { x: 0, y: 0, w: img.width, h: img.height };
+    this.c.imageSmoothingEnabled = true;
+    this.c.drawImage(img, p.x, p.y, p.w, p.h, x, y, w, h);
+  }
 
   // ---- what is drawn over the game ----
 

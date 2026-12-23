@@ -229,9 +229,13 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/replay.ts` | `npm run replay`: plays a recording's code from a terminal |
 | `scripts/drive.ts` | Drive the built game in a headless browser |
 | `scripts/explain.ts` | `npm run explain`: films the [explainer videos](explainers.md) from the built game, and says which may be out of date |
-| `scripts/explain/section.ts` | What a video is made of: a section, its scenes, the narration's lines and words |
+| `scripts/explain/section.ts` | What a video is made of: a section, its scenes, the pictures of other pages it shows, the narration's lines and words |
+| `scripts/explain/cuts.ts` | The usual scene, written short: cuts, each with its place, keys and camera, and the helpers scenes share |
+| `scripts/explain/duel.ts` | The mage queen's fight, played ahead of time for the scenes that show it |
+| `scripts/explain/screens.ts` | Takes a scene's pictures of the asset lab, the script editor and picture files |
+| `scripts/editorStore.ts` | A stand-in for the script editor's shared store, for opening the built page outside claude.ai (the editor's browser test and the videos) |
 | `scripts/explain/sections/index.ts` | The list of videos |
-| `scripts/explain/sections/loop-world-step.ts` | The six scenes of "The loop, the World and the step" |
+| In `scripts/explain/`: `sections/overview.ts`, `sections/loop-world-step.ts`, `sections/scenes-input.ts`, `sections/gameplay.ts`, `sections/world-time.ts`, `sections/mage-spells.ts`, `sections/villagers-requests.ts`, `sections/store-alchemy.ts`, `sections/monsters-night.ts`, `sections/story-week.ts`, `sections/the-mine.ts`, `sections/last-mages-trail.ts`, `sections/towns-memory.ts`, `sections/growing-town.ts`, `sections/weather.ts`, `sections/raising-tower.ts`, `sections/way-down.ts`, `sections/mage-queen.ts`, `sections/night-she-attacks.ts`, `sections/supper.ts`, `sections/assets.ts`, `sections/the-script.ts`, `sections/build-testing.ts`, `sections/stand-ins.ts` | The scenes, a file for each section of the shareable doc, named as `npm run explain` lists them |
 | `scripts/explain/shot.ts` | One scene being filmed: its clock, the camera over the game's picture, and the labels, rings, keys and arrows drawn on it |
 | `scripts/explain/page.ts` | The part of the film script that runs inside the game's page |
 | `scripts/explain/voice/` | The recorded narration's words and when each is said (the recordings are not in the repo) |
