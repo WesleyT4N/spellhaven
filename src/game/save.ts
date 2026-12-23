@@ -195,11 +195,14 @@ export function loadSave(text: string): World | null {
 function offLedges(world: World): void {
   const m = world.mage;
   for (const [id, state] of Object.entries(world.areas)) {
+    // (a damaged save may name an area there is none of, or have lost who was in one)
+    if (!AREAS[id]?.heights || !isObject(state) || !isList(state.actors)) continue;
     const area = areaIn(world, id), here = m.area === id ? [m, ...state.actors] : state.actors;
-    if (area.heights) for (const a of here) if (steepAt(area, a.x, a.y)) Object.assign(a, roomNear(area, a.x, a.y, a.feet, here, a));
+    for (const a of here) if (steepAt(area, a.x, a.y)) Object.assign(a, roomNear(area, a.x, a.y, a.feet, here, a));
   }
   const plots = world.garden.plots;
   for (const [key, p] of Object.entries(plots)) {
+    if (!AREAS[p.area]?.heights) continue;
     const area = areaIn(world, p.area);
     if (!steepIn(area, p.tx * TILE, p.ty * TILE, (p.tx + 1) * TILE, (p.ty + 1) * TILE)) continue;
     let best: { tx: number; ty: number; far: number } | null = null;
@@ -244,12 +247,13 @@ function unbrained(w: Json): void {
  */
 function sound(w: unknown): w is World {
   if (!isObject(w)) return false;
-  const m = w.mage, t = w.time, areas = w.areas;
+  const m = w.mage, t = w.time, areas = w.areas, upgrades = isObject(w.tower) ? w.tower.upgrades : null;
   if (!isObject(m) || !isObject(areas) || typeof m.area !== 'string') return false;
   const here = areas[m.area];
   return isNumber(w.step) && isObject(w.rng)
     && isNumber(m.x) && isNumber(m.y) && isNumber(m.hp) && isNumber(m.mana) && m.area in AREAS
     && isObject(here) && isList(here.actors)
     && isObject(t) && isNumber(t.day) && t.day >= 1 && isNumber(t.minutes) && isNumber(t.tick)
-    && isObject(w.spells) && isList(w.spells.shots) && isObject(w.progress) && isObject(w.bag);
+    && isObject(w.spells) && isList(w.spells.shots) && isObject(w.progress) && isObject(w.bag)
+    && isObject(upgrades) && isList(upgrades.built);
 }

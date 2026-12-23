@@ -144,4 +144,11 @@ const plots = Object.entries(back.garden.plots);
 assert.deepEqual(plots.map(([, p]) => p.growth).sort(), [0, 1, 2, 3], 'no plot is lost');
 for (const [key, p] of plots) assert.ok(key === plotKey('hill', p.tx, p.ty) && canPlot(hill, p.tx, p.ty) && p.watered, key);
 assert.ok(back.garden.plots[plotKey('hill', 13, 15)]?.growth === 3, 'one on level ground stays');
+
+// ---- a damaged save, with an area there is none of, a hill that has lost who was on it or a tower that has lost its upgrades, still opens without a throw
+const whole = saveText(newWorld(1));
+for (const hurt of [whole.replace('"forest":{', '"no-forest":{'), whole.replace('"hill":{"actors"', '"hill":{"actor-"'), whole.replace('"upgrades":{"built"', '"upgrades":{"quilt"')]) {
+  assert.notEqual(hurt, whole, 'the save is damaged');
+  assert.doesNotThrow(() => loadSave(hurt));
+}
 console.log('height ok');
