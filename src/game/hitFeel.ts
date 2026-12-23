@@ -15,7 +15,6 @@ import { actorsHere, areaHere, findActor } from './here';
 
 /** How hard a hit is: 0 light, 1 solid, 2 big, 3 a finishing blow. Everything else about a hit follows from it. */
 export type Tier = 0 | 1 | 2 | 3;
-export const TIERS: readonly Tier[] = [0, 1, 2, 3];
 
 const steps = (seconds: number): number => Math.round(seconds * STEP_HZ);
 
