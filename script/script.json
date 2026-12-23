@@ -101,8 +101,15 @@
     "Here we are, the square. That's my inn, and the board by the well is where folk pin up whatever they need doing.",
     "Go on and say hello to everyone. There's only five of us, so it won't take long. Wick's been asking about you since sunup."
   ],
+  "story.askGran": [
+    "Oh! And Gran said to send you over once it was lit. She's by the inn. Go on, go and see her! It's about your TOWER!"
+  ],
+  "story.sendOff": [
+    "Well, look at that lantern! It's been dark for years. You'll do nicely, {name}. Now then, you'll be wanting to see your tower. It's up on the hill, off the west lane.",
+    "Wick! Show {name} the way up, would you, love? As far as the sign and not one step further. You hear me?"
+  ],
   "story.wickLeads": [
-    "Come on, {name}! Gran says I can show you where your tower is. Follow me! Keep up!"
+    "Yes, Gran! Come on, {name}, it's this way! Keep up!"
   ],
   "story.lane": [
     "Here! It's up that path, past the sign. Gran says I can't go any further than this. Come back and tell me what it's like inside!"
@@ -156,6 +163,11 @@
   "beat.lantern.told": [
     "Tell Wick the lantern is lit"
   ],
+  "beat.ask-maren.goal": [
+    "Ask Maren about your tower"
+  ],
+  "beat.ask-maren.hint": [],
+  "beat.ask-maren.touch": [],
   "beat.follow-wick.goal": [
     "Follow Wick"
   ],

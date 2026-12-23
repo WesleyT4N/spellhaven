@@ -28,6 +28,16 @@ const talks = (events: GameEvent[]): string[] => eventsOf(events, 'talk').map(e 
 const SPOT: Record<string, string> = { wick: 'tp 20.1 17.1', tobin: 'tp 7.5 23.1', maren: 'tp 21.3 13', fen: 'tp 25.4 13.8', isolde: 'tp 34.66 10.66' };
 const talkTo = (id: string): string => `${SPOT[id]}; face n; interact; wait 1`;
 
+/** Walk just behind Wick (he heads west) until the story moves on from following him (or he takes far too long). */
+function followWick(w: World): GameEvent[] {
+  const events: GameEvent[] = [];
+  for (let n = 0; n < 2400 && w.story.beat === 'follow-wick'; n++) {
+    const wick = actor(w, 'wick'), dx = wick.x + 34 - w.mage.x, dy = wick.y - w.mage.y;
+    events.push(...stepWorld(w, { ...IDLE, x: Math.abs(dx) > 6 ? Math.sign(dx) : 0, y: Math.abs(dy) > 6 ? Math.sign(dy) : 0 }));
+  }
+  return events;
+}
+
 // --- the table -----------------------------------------------------------------------------------------------
 
 // every beat has its own id and a line short enough for the top of a narrow screen
@@ -67,6 +77,15 @@ for (const [id, path] of Object.entries(PATHS)) {
 }
 assert.deepEqual(must(PATHS.welcome, 'PATHS.welcome').points.at(-1), must(villagerRow('maren'), "villagerRow('maren')").route[0], 'Maren ends her walk on her day spot');
 assert.deepEqual(must(PATHS.lane, 'PATHS.lane').points[0], must(villagerRow('wick'), "villagerRow('wick')").route[0], 'Wick starts and ends his on his');
+// by evening he may be anywhere on his own route when Maren sends him: the way from there onto the lane is clear too
+{
+  const [day, door] = must(villagerRow('wick'), "villagerRow('wick')").route, onto = must(must(PATHS.lane, 'PATHS.lane').points[1], 'PATHS.lane.points[1]');
+  const from = must(day, 'his day spot'), to = must(door, 'his evening spot');
+  for (let i = 0; i <= 20; i++) for (let k = 0; k <= 40; k++) {
+    const sx = from.x + (to.x - from.x) * i / 20, sy = from.y + (to.y - from.y) * i / 20;
+    assert.ok(canStand(areaOf('town'), sx + (onto.x - sx) * k / 40, sy + (onto.y - sy) * k / 40, WALKER_FEET), `Wick can walk onto the lane from ${(sx / TILE).toFixed(1)}, ${(sy / TILE).toFixed(1)}`);
+  }
+}
 
 // names: letters and a few marks, a capital first, a sensible length
 assert.equal(cleanName('  willow  mere '), 'Willow mere');
@@ -194,27 +213,38 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.equal(must(objective(w), 'objective(w)').goal, LANTERN_GOALS.told);
   assert.equal(w.story.beat, 'lantern');
 
-  // his thanks runs on into showing the way, and he sets off down the lane
+  // his thanks runs on into sending him to Maren: Wick does not show the way until she says so
   events = play(w, talkTo('wick'));
   const thanks = must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]");
-  assert.deepEqual([thanks.about, thanks.more], ['thanks', LINES.wickLeads.map(l => told(w, l))]);
-  assert.deepEqual(beats(events), ['follow-wick']);
+  assert.deepEqual([thanks.about, thanks.more], ['thanks', LINES.askGran.map(l => told(w, l))]);
+  assert.deepEqual(beats(events), ['ask-maren']);
+  assert.ok(!leading(w, 'wick'));
+  assert.deepEqual([must(objective(w), 'objective(w)').goal, must(objective(w), 'objective(w)').spots.map(s => s.villager)], [must(beatRow('ask-maren'), "beatRow('ask-maren')").goal, ['maren']]);
+  events = play(w, `wait 300; ${talkTo('wick')}; area hill; area tower; wait 2; area town; wait 2`);
+  assert.deepEqual([beats(events), w.story.beat, leading(w, 'wick')], [[], 'ask-maren', false], 'nothing but Maren moves the story on, not even going up alone');
+
+  // Maren calls to Wick; once her words are read he answers, and sets off, first toward the mage and then down the lane
+  events = play(w, `${SPOT.maren}; face n; interact`);
+  const send = must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]");
+  assert.deepEqual([send.villager, [send.line, ...(send.more ?? [])]], ['maren', LINES.sendOff.map(l => told(w, l))]);
+  assert.deepEqual([beats(events), talks(events)], [['follow-wick'], ['maren']]);
   assert.ok(leading(w, 'wick'));
+  assert.deepEqual(loadSave(saveText(w)), w, 'a save between the two of them reads back the same');
+  events = play(w, 'wait 1');
+  assert.deepEqual(eventsOf(events, 'talk').map(e => [e.villager, e.line]), [['wick', told(w, must(LINES.wickLeads[0], 'LINES.wickLeads[0]'))]]);
+  const start = { x: actor(w, 'wick').x, y: actor(w, 'wick').y };
+  events = play(w, 'wait 120');
+  assert.deepEqual(talks(events), [], 'he says it once');
+  assert.ok(Math.hypot(actor(w, 'wick').x - start.x, actor(w, 'wick').y - start.y) > TILE, 'he does not wait for a mage he is walking toward');
   // the mage keeps up along the lane
-  events = [];
-  for (const p of must(PATHS.lane, 'PATHS.lane').points.slice(1)) {
-    for (let n = 0; n < 900 && Math.hypot(actor(w, 'wick').x - p.x, actor(w, 'wick').y - p.y) > 1; n++) {
-      const wick = actor(w, 'wick'), dx = wick.x - w.mage.x, dy = wick.y + 30 - w.mage.y;
-      events.push(...stepWorld(w, { ...IDLE, x: Math.abs(dx) > 6 ? Math.sign(dx) : 0, y: Math.abs(dy) > 6 ? Math.sign(dy) : 0 }));
-    }
-  }
-  events.push(...play(w, 'wait 30'));
+  events = followWick(w);
   assert.deepEqual(beats(events), ['tower'], `Wick reached the end of the lane with the mage: ${describe(w)}`);
   assert.ok(eventsOf(events, 'talk').some(e => e.villager === 'wick' && e.line === LINES.lane[0]));
   // the way to the tower is the lane's end here, and the tower's door on the hill
   const way = must(wayTo(w, must(must(objective(w), 'objective(w)').spots[0], 'objective(w).spots[0]')), 'wayTo(w, objective(w).spots[0])');
   assert.ok(way.exit && way.x < 20, 'the marker is on the way out to the hill');
   // Wick walks home by himself
+  w.time.minutes = ARRIVE_MINUTES + 120;
   play(w, 'wait 1500');
   assert.ok(!leading(w, 'wick'));
   assert.deepEqual([actor(w, 'wick').x, actor(w, 'wick').y], [must(must(villagerRow('wick'), "villagerRow('wick')").route[0], "villagerRow('wick').route[0]").x, must(must(villagerRow('wick'), "villagerRow('wick')").route[0], "villagerRow('wick').route[0]").y]);
@@ -259,12 +289,31 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   assert.equal(must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").line, told(w, must(villagerRow('maren'), "villagerRow('maren')").talk.hello));
 }
 
+// a mage who stands in Wick's way holds him up only a moment, wherever he stands, and is not stuck in him after; and it works in the evening too
+for (const [x, y, clock] of [[20.1, 15.5, 0], [20.5, 14.4, 0], [19.6, 14.4, 0], [21.3, 13, 19 * 60]] as const) {
+  const w = newGame(7);
+  play(w, 'wait 90');
+  Object.assign(w.story, { beat: 'ask-maren', lead: null, named: true });
+  if (clock) w.time.minutes = clock;
+  play(w, 'area hill; wait 1; area town'); // everyone is put where the hour has them
+  const maren = actor(w, 'maren');
+  play(w, `tp ${maren.x / TILE} ${maren.y / TILE + 0.75}; face n; interact; wait 1`);
+  assert.equal(w.story.beat, 'follow-wick', describe(w));
+  play(w, `tp ${x} ${y}; wait 200`);
+  const from = { x: w.mage.x, y: w.mage.y };
+  assert.ok(must(w.story.lead, 'the lead').next >= 2 && Math.hypot(actor(w, 'wick').x - from.x, actor(w, 'wick').y - from.y) > 30, `he got past a mage at ${x}, ${y}: ${describe(w)}`);
+  play(w, 'walk s 20');
+  assert.ok(Math.hypot(w.mage.x - from.x, w.mage.y - from.y) > 10, 'and the mage can walk on');
+  followWick(w);
+  assert.equal(w.story.beat, 'tower', `and led him to the end of the lane from ${x}, ${y}: ${describe(w)}`);
+}
+
 // going on ahead of Wick: the tower is asked for at once, and he goes home
 {
   const w = newGame(5);
   play(w, `wait 90; tp 24.2 24.1; face n; interact; wait 1; name Tidewell; wait 2; tp 21.3 13.2; wait 900`);
   assert.equal(w.story.beat, 'meet', `standing where she is headed, she stops beside him and the walk is over: ${describe(w)}`);
-  play(w, `${['fen', 'isolde', 'tobin', 'wick', 'wick'].map(talkTo).join('; ')}; tp 19 16.4; face n; rune 1; cast; wait 90; ${talkTo('wick')}`);
+  play(w, `${['fen', 'isolde', 'tobin', 'wick', 'wick'].map(talkTo).join('; ')}; tp 19 16.4; face n; rune 1; cast; wait 90; ${talkTo('wick')}; ${talkTo('maren')}`);
   assert.equal(w.story.beat, 'follow-wick');
   const events = play(w, 'wait 30; area hill; wait 2');
   assert.deepEqual(beats(events), ['tower']);
