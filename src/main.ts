@@ -12,6 +12,7 @@ import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { getScene, setScene } from './scenes/scene';
 import { applyVolumes } from './scenes/sound';
+import { settings } from './scenes/settings';
 import { feelFrame, feelStill } from './scenes/menuFeel';
 import { PlayScene } from './scenes/play';
 import { TitleScene } from './scenes/title';
@@ -59,10 +60,10 @@ function fit(): void {
 /**
  * Lay the HD stage's canvas over the part of the screen the scene shows its world in: all of it, or what
  * `worldPart` says. The stage fills its canvas, so a canvas wider than the view it draws would stretch the world.
- * It draws at the screen's own resolution, up to a limit.
+ * It draws at the screen's own resolution, up to a limit, or at the share of that the player picked in the options.
  */
 function placeStage(part: { x: number; w: number } | null): void {
-  const { x, w } = part ?? { x: 0, w: view.w }, k = Math.min(1, stageRows / canvas.height);
+  const { x, w } = part ?? { x: 0, w: view.w }, k = Math.min(1, stageRows / canvas.height) * settings().resolution;
   const hw = Math.max(1, Math.round(canvas.width * w / view.w * k)), hh = Math.max(1, Math.round(canvas.height * k));
   if (hdCanvas.width !== hw || hdCanvas.height !== hh) { hdCanvas.width = hw; hdCanvas.height = hh; }
   const left = `${x / view.w * 100}%`, width = `${w / view.w * 100}%`;

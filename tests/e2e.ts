@@ -585,7 +585,14 @@ try {
     // the options menu opens from the pause menu, and a key chosen there is kept in the browser's storage
     await game.run('pause; ui down; ui confirm');
     assert.equal(await game.hook(r => r.overlays()), 2, 'the options menu is open over the pause menu');
-    await game.run('ui left; ui down; ui down; ui down; ui down; ui down; ui down; ui down; shot options; ui confirm');
+    // the resolution is picked there too, and the stage behind the menu is drawn at it from the next frame
+    const rows = (): Promise<number> => game.page.evaluate(() => new Promise<number>(ok => requestAnimationFrame(() => requestAnimationFrame(() => { ok(document.querySelector<HTMLCanvasElement>('#hd')?.height ?? 0); }))));
+    const full = await rows();
+    await game.run('ui left; ui down; ui down; ui down; ui left; ui left');
+    assert.equal(await rows(), Math.round(full / 2));
+    await game.run('ui right; ui right');
+    assert.equal(await rows(), full);
+    await game.run('ui down; ui down; ui down; ui down; ui down; shot options; ui confirm');
     await game.hook(r => r.ui({ keys: ['KeyT'] }));
     const kept = parseObj(await game.page.evaluate(() => localStorage.getItem('spellhaven.settings') ?? ''));
     assert.deepEqual([list(kept, 'keys.rune0'), num(kept, 'volume.master')], [['KeyT'], 0.9]);

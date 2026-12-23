@@ -171,7 +171,7 @@ function plantAll(grass: TallGrass, world: World, id: string, area: Area, tall: 
       }
       return;
     }
-    if (!tallAt(world, id, i)) return;
+    if (!tallAt(world, id, i, tall)) return;
     const left = land?.fire[i], burnt = left === undefined ? 0 : Math.min(1, 1.1 - left / LAND.burn);
     for (let k = 0; k < 3; k++) {
       const own = spotHash(i, k, 21);

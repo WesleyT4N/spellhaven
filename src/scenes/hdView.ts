@@ -43,11 +43,9 @@ const DRAWS = new Set(['drawImage', 'fill', 'fillRect', 'stroke', 'strokeRect', 
 
 /** Shelves: cells side by side along a row, a new row when one is full. */
 class Shelves {
-  private x = 0; private y = 0; private rowH = 0; private far = 0;
+  private x = 0; private y = 0; private rowH = 0;
   constructor(readonly w: number, readonly h: number) {}
-  reset(): void { this.x = this.y = this.rowH = this.far = 0; }
-  /** How many columns from the left have been handed out, in any row. */
-  get wide(): number { return this.far; }
+  reset(): void { this.x = this.y = this.rowH = 0; }
   /** How many rows from the top have been handed out. */
   get used(): number { return Math.min(this.h, this.y + this.rowH); }
   take(w: number, h: number): Cell | null {
@@ -55,7 +53,7 @@ class Shelves {
     if (this.x + W > this.w) { this.x = 0; this.y += this.rowH; this.rowH = 0; }
     if (this.y + Hh > this.h || W > this.w) return null;
     const c = { u: this.x + 1, v: this.y + 1, w, h };
-    this.x += W; this.rowH = Math.max(this.rowH, Hh); this.far = Math.max(this.far, this.x);
+    this.x += W; this.rowH = Math.max(this.rowH, Hh);
     return c;
   }
 }
@@ -99,19 +97,29 @@ export function nightOf(minutes: number): number {
   return Math.max(0, Math.min(1, (1 - (r * 0.3 + g * 0.59 + b * 0.11) / 255) / 0.6));
 }
 
+/**
+ * The sheets follow the camera in strides of this many map pixels, not pixel by pixel: between two strides whatever lies
+ * still on the ground (ash, ditches, trap runes) is drawn where it was, so it is not sent to the graphics card again as he walks.
+ */
+const SHEET_STRIDE = 64;
+
+/** How many of the live atlas's 1024 rows may be in use before it is emptied at the start of a frame: what is left holds the cards of the busiest frame. */
+const LIVE_FULL = 512;
+
 /** The air of a clear day. */
 const STILL_AIR = { rain: 0, fog: 0, wind: 0, flash: 0 } as const;
 /** One frame of a world on the stage. The play scene owns one and calls it in the order it used to paint. */
 export class HdView {
   private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedSent = false;
-  // the part of the fixed atlas that new sprites were put on since it was last sent: [x0, y0, x1, y1], empty when x0 > x1
-  private fixedBox: Box = [1, 0, 0, 0];
+  // the parts of the fixed atlas that new sprites were put on since it was last sent
+  private fixedNew = new Patches();
   private live = sheet(2048, 1024); private liveShelves = new Shelves(2048, 1024);
   // what a drawn card is painted on first, so that only the part really drawn on goes to the live atlas
   private scratch = sheet(256, 256);
-  // the part of the live atlas used last frame, which is all that needs clearing
-  private liveUsed = { w: 2048, h: 1024 };
-  private over = sheet(4, 12); private rect = { x: 0, y: 0, w: 4, h: 4 }; private rectFor = ''; private rectOff = { x: 0, y: 0 };
+  // the drawn cards the live atlas holds, by the fingerprint of how each was drawn, and the parts of it drawn on this frame: a card
+  // drawn just as one it holds (a character between two frames of its walk, or back at the same frame) is neither put there nor sent again
+  private cards = new Map<number, Cell>(); private cardPrint = new Print(); private liveNew = new Patches();
+  private over = sheet(4, 12); private rect = { x: 0, y: 0, w: 4, h: 4 }; private rectFor = ''; private rectOff = { x: 0, y: 0 }; private strideX = 1; private strideY = 1;
   private models = 0; private stillModels = 0; private overSent: HTMLCanvasElement | null = null;
   // which of the three sheets were drawn on this frame, and which still hold last frame's drawing on the graphics card
   private touched: PerSheet<boolean> = [false, false, false]; private held: PerSheet<boolean> = [true, true, true]; private sheetN = 0;
@@ -140,7 +148,7 @@ export class HdView {
     if (st.drawnBy !== this) {
       // another scene had the stage (a look in on somewhere else): its ground and its sprites are on the graphics card, so ours are sent again
       st.drawnBy = this;
-      this.area = null; this.groundPic = null; this.fixedSent = false; this.overSent = null;
+      this.area = null; this.groundPic = null; this.fixedSent = false; this.overSent = null; this.emptyLive();
     }
     this.zoom = zoom;
     st.begin({ x: cam.x, y: cam.y, viewW: vw, viewH: vh, ...(lens ? { lens: { pitch: lens.pitch, turn: lens.turn, gridW: view.w / lens.rest, gridH: H / lens.rest } } : {}) });
@@ -166,6 +174,10 @@ export class HdView {
       const y0 = Math.floor(Math.min(...pts.map(p => p.y))) - 40, y1 = Math.ceil(Math.max(...pts.map(p => p.y))) + 24;
       this.rectOff = { x: x0 - cam.x, y: y0 - cam.y };
       let w = Math.min(2048, x1 - x0), h = Math.min(1300, y1 - y0);
+      // room for the strides the sheets move in, unless they are as big as they may be already
+      this.strideX = lens || w + SHEET_STRIDE > 2048 ? 1 : SHEET_STRIDE; this.strideY = lens || h + SHEET_STRIDE > 1300 ? 1 : SHEET_STRIDE;
+      if (this.strideX > 1) w += SHEET_STRIDE;
+      if (this.strideY > 1) h += SHEET_STRIDE;
       if (lens) {
         w = Math.max(this.rect.w, Math.min(2048, Math.ceil(w / 128) * 128)); h = Math.max(this.rect.h, Math.min(1300, Math.ceil(h / 128) * 128));
         // what it sees sits at the near side of a sheet that is bigger, or has room for no more: the far ground is lost in haze
@@ -174,7 +186,8 @@ export class HdView {
       if (key !== this.rectFor || w !== this.rect.w || h !== this.rect.h) { this.rect.w = w; this.rect.h = h; this.over = sheet(w, h * 3); }
       this.rectFor = key;
     }
-    this.rect.x = Math.round(cam.x + this.rectOff.x); this.rect.y = Math.round(cam.y + this.rectOff.y);
+    this.rect.x = Math.floor(Math.round(cam.x + this.rectOff.x) / this.strideX) * this.strideX;
+    this.rect.y = Math.floor(Math.round(cam.y + this.rectOff.y) / this.strideY) * this.strideY;
     // wipe only what was drawn last frame: on each sheet its box, on the live atlas the part its shelves used
     const g = this.over.g, rh = this.rect.h;
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -182,9 +195,7 @@ export class HdView {
       const a = this.drawnOn[n].at;
       for (let i = 0; i < a.length; i += 4) { const x0 = a[i] ?? 0, y0 = a[i + 1] ?? 0; g.clearRect(x0, n * rh + y0, (a[i + 2] ?? 0) - x0, (a[i + 3] ?? 0) - y0); }
     }
-    this.live.g.setTransform(1, 0, 0, 1, 0, 0);
-    this.live.g.clearRect(0, 0, this.liveUsed.w, this.liveUsed.h);
-    this.liveShelves.reset();
+    if (this.liveShelves.used > LIVE_FULL) this.emptyLive();
     this.models = this.stillModels; this.touched[0] = this.touched[1] = this.touched[2] = false;
     for (const p of this.drawnOn) p.clear();
     for (const p of this.prints) p.reset();
@@ -251,7 +262,7 @@ export class HdView {
         if (!f) {
           const bound: unknown = v.bind(t);
           made.set(k, f = typeof k === 'string' && DRAWS.has(k) ? (...a: unknown[]): unknown => { this.note(t, k, a); return Reflect.apply(v, t, a); }
-            : k === 'clip' ? (...a: unknown[]): unknown => { if (this.sheetN >= 0) this.prints[this.sheetN]?.spoil(); return Reflect.apply(v, t, a); } : bound);
+            : k === 'clip' ? (...a: unknown[]): unknown => { (this.prints[this.sheetN] ?? this.cardPrint).spoil(); return Reflect.apply(v, t, a); } : bound);
         }
         return f;
       },
@@ -261,10 +272,17 @@ export class HdView {
     return w;
   }
 
+  /** Take every drawn card off the live atlas: they are put there afresh as they are drawn. */
+  private emptyLive(): void {
+    this.live.g.clearRect(0, 0, 2048, this.liveShelves.used);
+    this.liveShelves.reset(); this.cards.clear(); this.liveNew.clear();
+  }
+
   /** Note where a drawing call lands: on the sheet being drawn, or on the scratch canvas (`sheetN` -1). */
   private note(g: Ctx, call: string, a: unknown[]): void {
     const n = this.sheetN, b = this.capBox, rw = this.noteW, rh = this.noteH, on = n >= 0 ? this.drawnOn[n] : undefined;
-    if (on) { this.touched[n] = true; this.prints[n]?.call(g, call, a); }
+    if (on) this.touched[n] = true;
+    (this.prints[n] ?? this.cardPrint).call(g, call, a);
     let x = 0, y = 0, w = -1, h = 0;
     if (call === 'drawImage') {
       if (a.length >= 9) { x = numAt(a, 5); y = numAt(a, 6); w = numAt(a, 7); h = numAt(a, 8); }
@@ -331,9 +349,7 @@ export class HdView {
 
   /** A cell of the fixed atlas has a new picture: only that part is sent to the graphics card, so a sprite seen for the first time does not send the whole atlas again. */
   private fresh(c: Cell): void {
-    const b = this.fixedBox, x0 = Math.max(0, c.u - 2), y0 = Math.max(0, c.v - 2), x1 = Math.min(2048, c.u + c.w + 2), y1 = Math.min(2048, c.v + c.h + 2);
-    if (b[0] > b[2]) { b[0] = x0; b[1] = y0; b[2] = x1; b[3] = y1; }
-    else { b[0] = Math.min(b[0], x0); b[1] = Math.min(b[1], y0); b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], y1); }
+    this.fixedNew.add(Math.max(0, c.u - 2), Math.max(0, c.v - 2), Math.min(2048, c.u + c.w + 2), Math.min(2048, c.v + c.h + 2));
   }
 
   private fixedCell(path: string): Cell | null {
@@ -419,28 +435,36 @@ export class HdView {
 
   /**
    * Paint `draw` (in map pixels, inside `box`) on the scratch canvas, then put only the part it really drew on (with
-   * where that part sits in the box) on the live atlas: a character fills a small corner of its box, and the live
-   * atlas goes to the graphics card every frame. The part always reaches down to `footY` (or the box's foot), because
+   * where that part sits in the box) on the live atlas, unless the atlas holds the very same drawing already: a character
+   * fills a small corner of its box, and what is new on the atlas goes to the graphics card. The part always reaches down to `footY` (or the box's foot), because
    * a card stands on the ground from the foot of its picture. Null if nothing was drawn or the atlas is full.
    */
   private capture(box: { x: number; y: number; w: number; h: number }, footY: number, draw: (g: Ctx) => void): { cell: Cell; x: number; y: number } | null {
     if (box.w > this.scratch.cv.width || box.h > this.scratch.cv.height) this.scratch = sheet(Math.max(box.w, this.scratch.cv.width), Math.max(box.h, this.scratch.cv.height));
     const raw = this.scratch.g, g = this.watch(raw), b = this.capBox;
     b[0] = 1; b[1] = 0; b[2] = 0; b[3] = 0;
-    this.sheetN = -1; this.noteW = box.w; this.noteH = box.h; this.noteTop = 0;
+    const print = this.cardPrint;
+    this.sheetN = -1; this.noteW = box.w; this.noteH = box.h; this.noteTop = 0; print.reset();
     raw.setTransform(1, 0, 0, 1, 0, 0);
     raw.clearRect(0, 0, box.w, box.h);
-    g.save();
-    g.beginPath(); g.rect(0, 0, box.w, box.h); g.clip();
-    g.translate(-box.x, -box.y);
+    // (its own clip is set on the canvas itself: only a clip the drawing makes spoils its print)
+    raw.save();
+    raw.beginPath(); raw.rect(0, 0, box.w, box.h); raw.clip();
+    raw.translate(-box.x, -box.y);
     draw(g);
-    g.restore();
+    raw.restore();
     raw.globalAlpha = 1;
     if (b[0] >= b[2] || b[1] >= b[3]) return null;
     b[3] = Math.max(b[3], Math.min(box.h, Math.ceil(footY - box.y)));
-    const w = b[2] - b[0], h = b[3] - b[1], cell = this.liveShelves.take(w, h);
+    const w = b[2] - b[0], h = b[3] - b[1];
+    print.num(box.w); print.num(box.h); print.num(h);
+    const key = print.key, had = this.cards.get(key);
+    if (had) return { cell: had, x: b[0], y: b[1] };
+    const cell = this.liveShelves.take(w, h);
     if (!cell) return null;
     this.live.g.drawImage(this.scratch.cv, b[0], b[1], w, h, cell.u, cell.v, w, h);
+    this.liveNew.add(cell.u - 1, cell.v - 1, cell.u + w + 1, cell.v + h + 1);
+    if (key >= 0) this.cards.set(key, cell);
     return { cell, x: b[0], y: b[1] };
   }
 
@@ -505,6 +529,16 @@ export class HdView {
     };
   }
 
+  /** Send the parts of an atlas that were drawn on since it was last sent. */
+  private sendNew(name: string, cv: HTMLCanvasElement, parts: Patches): void {
+    const a = parts.at;
+    for (let i = 0; i < a.length; i += 4) {
+      const x0 = a[i] ?? 0, y0 = a[i + 1] ?? 0;
+      this.stage.picture(name, cv, cv.width, cv.height, (a[i + 3] ?? 0) - y0, y0, (a[i + 2] ?? 0) - x0, x0);
+    }
+    parts.clear();
+  }
+
   /** Finish the frame: the air's dust or fireflies, the look for the hour, and the stage draws. */
   end(minutes: number, cam: { x: number; y: number }): void {
     if (!this.tufted) { const t = assetImage('stage/tufts.png'); if (t) this.stage.picture('tufts', t, t.width, t.height); this.tufted = true; }
@@ -527,11 +561,10 @@ export class HdView {
         st.glow(x, y, hgt, 1.6, 0.9 * k, 0.85 * k, 0.6 * k);
       }
     }
-    const fb = this.fixedBox;
-    if (!this.fixedSent) { st.picture('atlas0', this.fixed.cv, 2048, 2048); this.fixedSent = true; }
-    else if (fb[0] < fb[2]) st.picture('atlas0', this.fixed.cv, 2048, 2048, fb[3] - fb[1], fb[1], fb[2] - fb[0], fb[0]);
-    fb[0] = 1; fb[2] = 0;
-    { const rows = this.liveShelves.used, cols = this.liveShelves.wide; st.picture('atlas1', this.live.cv, 2048, 1024, Math.max(rows, 1), 0, Math.max(cols, 1)); this.liveUsed.w = cols; this.liveUsed.h = rows; }
+    // the fixed atlas goes to the graphics card whole once, and after that, as the live one does, only the parts that are new on it
+    if (!this.fixedSent) { st.picture('atlas0', this.fixed.cv, 2048, 2048); this.fixedSent = true; this.fixedNew.clear(); }
+    this.sendNew('atlas0', this.fixed.cv, this.fixedNew);
+    this.sendNew('atlas1', this.live.cv, this.liveNew);
     // each of the three sheets is sent only if something was drawn on it, or to wipe what it showed last frame
     const rw = this.rect.w, rh = this.rect.h;
     if (this.overSent !== this.over.cv) {

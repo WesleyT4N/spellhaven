@@ -65,7 +65,10 @@ export class Print {
     this.a = Math.imul(this.a ^ x, 0x01000193);
     this.b = Math.imul(this.b ^ x ^ (this.b >>> 15), 0x2c1b3c6d) + 0x297a2d39 | 0;
   }
-  private num(v: number): void { F64[0] = v; this.mix(I32[0] ?? 0); this.mix(I32[1] ?? 0); }
+  /** One number that stands for the whole fingerprint (53 bits of it), or -1 if it is spoiled. */
+  get key(): number { return this.spoiled ? -1 : (this.a >>> 0) * 0x200000 + (this.b & 0x1fffff); }
+  /** Take in a plain number that decides how the drawing looks. */
+  num(v: number): void { F64[0] = v; this.mix(I32[0] ?? 0); this.mix(I32[1] ?? 0); }
   private style(v: unknown): void {
     if (typeof v === 'string') this.mix(stringId(v));
     else this.spoiled = true; // a gradient or a pattern

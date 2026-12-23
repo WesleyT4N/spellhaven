@@ -83,12 +83,15 @@ vec3 lamps(vec3 p, vec3 n, vec2 leans, bool model, float dark, out vec3 from){
 #if NUM_POINT_LIGHTS > 0
   for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
     vec4 lamp = uLampAt[i];
-    if (lamp.w <= 0.0) continue;
-    vec3 at = lamp.xyz;
-    float a = 1.0 - length(p - at) * lamp.w;
-    if (a <= 0.0) continue;
+    // the lit ones come first (Diorama.end), but for the shadow lamp's own place, which may be dark
+    if (lamp.w <= 0.0) { if (i == 0) continue; break; }
+    // out of its reach, as most pixels are of most lamps, is told without a square root
+    vec3 to = lamp.xyz - p;
+    float far = dot(to, to) * lamp.w * lamp.w;
+    if (far >= 1.0) continue;
+    float a = 1.0 - sqrt(far);
     vec3 c = pointLights[i].color * a * a;
-    vec3 way = normalize(at - p);
+    vec3 way = normalize(to);
     c *= clamp(1.0 + dot(leans, way.xy) * 1.9, 0.3, 2.1);
     if (model) c *= mix(smoothstep(-0.35, 0.55, dot(n, way)), 1.0, max(n.z, 0.0));
     ways += way * (c.r + c.g + c.b);

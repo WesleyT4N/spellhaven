@@ -1,4 +1,4 @@
-// The player's settings: which key does what, and how loud the game is. They belong to the player and not to a
+// The player's settings: which key does what, how loud the game is, and how finely the world is drawn. They belong to the player and not to a
 // game, so they are kept apart from the save (their own name in storage) and are not part of the World.
 // controls.ts reads the keys from here, the HUD its key hints, and the options menu changes them. This file only
 // keeps the choices: whoever changes a volume hands it on to the audio engine (see applyVolumes in sound.ts).
@@ -52,11 +52,16 @@ export const VOLUMES = [
 ] as const;
 export type VolumeId = typeof VOLUMES[number]['id'];
 
+/** How finely the 3D stage may be drawn, as a share of the screen's own pixels each way: half has a quarter of the pixels to work out. The player picks one; the game never changes it by itself. */
+export const RESOLUTIONS = [0.5, 0.75, 1] as const;
+export type Resolution = typeof RESOLUTIONS[number];
+
 export interface Settings {
   /** The keys of each action, as KeyboardEvent codes. The first is the one the hints show. */
   keys: Partial<Record<ActionId, string[]>>;
   /** 0 to 1 each. */
   volume: Record<VolumeId, number>;
+  resolution: Resolution;
 }
 
 const SLOT = 'spellhaven.settings';
@@ -67,7 +72,7 @@ export function defaultKeys(): Settings['keys'] {
   for (const a of ACTIONS) keys[a.id] = [...a.keys];
   return keys;
 }
-export const defaultSettings = (): Settings => ({ keys: defaultKeys(), volume: { master: 1, music: 1, sfx: 1 } });
+export const defaultSettings = (): Settings => ({ keys: defaultKeys(), volume: { master: 1, music: 1, sfx: 1 }, resolution: 1 });
 
 const clamp01 = (n: unknown, fallback: number): number => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback);
 
@@ -80,6 +85,7 @@ export function parseSettings(text: string | null): Settings {
     if (!isRecord(raw)) return out;
     const volume = isRecord(raw.volume) ? raw.volume : {}, storedKeys = isRecord(raw.keys) ? raw.keys : {};
     for (const v of VOLUMES) out.volume[v.id] = clamp01(volume[v.id], 1);
+    out.resolution = RESOLUTIONS.find(r => r === raw.resolution) ?? 1;
     const taken = new Set<string>(FIXED_KEYS);
     const stored = new Map<ActionId, string[]>();
     for (const a of ACTIONS) {
@@ -144,6 +150,12 @@ export function resetKeys(): void { settings().keys = defaultKeys(); saveSetting
 /** Set a volume, rounded to a tenth. */
 export function setVolume(id: VolumeId, level: number): void {
   settings().volume[id] = Math.round(clamp01(level, 1) * 10) / 10;
+  saveSettings();
+}
+
+/** Set how finely the stage is drawn: the choice nearest to `share`. main.ts sizes the stage by it on the next frame. */
+export function setResolution(share: number): void {
+  settings().resolution = RESOLUTIONS.reduce((a, b) => (Math.abs(b - share) < Math.abs(a - share) ? b : a));
   saveSettings();
 }
 

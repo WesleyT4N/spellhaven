@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { setView, view, H } from '../src/engine/gfx';
 import { NO_UI } from '../src/scenes/controls';
 import { OptionsOverlay, optionsLayout, optionsMove } from '../src/scenes/overlays/options';
-import { ACTIONS, FIXED_KEYS, actionOf, defaultKeys, hintFor, keyLabel, keysFor, parseSettings, SLOT_KEYS, slotKeyFree, rebind, reloadSettings, resetKeys, setVolume, settings } from '../src/scenes/settings';
+import { ACTIONS, FIXED_KEYS, RESOLUTIONS, setResolution, actionOf, defaultKeys, hintFor, keyLabel, keysFor, parseSettings, SLOT_KEYS, slotKeyFree, rebind, reloadSettings, resetKeys, setVolume, settings } from '../src/scenes/settings';
 import { must } from '../src/must';
 
 const unique = (): void => {
@@ -45,6 +45,12 @@ setVolume('music', 0.34);
 assert.equal(settings().volume.music, 0.3, 'volumes move in tenths');
 setVolume('sfx', -2);
 assert.equal(settings().volume.sfx, 0);
+// how finely the stage is drawn: all of the screen's pixels until the player picks less, and always one of the choices
+assert.equal(settings().resolution, 1);
+setResolution(0.6);
+assert.equal(settings().resolution, 0.5);
+setResolution(0.7);
+assert.equal(settings().resolution, 0.75);
 const before = JSON.stringify(settings());
 assert.equal(JSON.stringify(reloadSettings()), before);
 resetKeys();
@@ -58,6 +64,8 @@ assert.deepEqual(odd.keys.cast, ['KeyU']);
 assert.deepEqual(odd.keys.bag, ['KeyB'], 'a key taken twice or fixed is dropped, and the default comes back');
 assert.deepEqual(odd.keys.rune0, [], 'its only default key was given away');
 assert.deepEqual(odd.volume, { master: 1, music: 1, sfx: 1 });
+assert.equal(odd.resolution, 1, 'settings kept by a build without it draw in full');
+assert.deepEqual([0.75, 0.6, 'low'].map(r => parseSettings(JSON.stringify({ resolution: r })).resolution), [0.75, 1, 1]);
 assert.deepEqual([keyLabel('KeyQ'), keyLabel('Digit4'), keyLabel('ShiftRight'), keyLabel('Semicolon'), keyLabel(undefined)], ['Q', '4', 'Shift', ';', '-']);
 
 // the menu fits every screen shape, and every item can be reached with the direction keys from the first
@@ -83,7 +91,19 @@ const ui = (o: object) => menu.update({ ...NO_UI, ...o });
 ui({ right: true }); // on a slider, left and right turn it
 ui({ left: true }); ui({ left: true });
 assert.equal(settings().volume.master, 0.8, 'it stops at full');
-for (let i = 0; i < 7; i++) ui({ down: true });
+for (let i = 0; i < 3; i++) ui({ down: true });
+ui({ right: true });
+assert.equal(settings().resolution, 1);
+ui({ right: true });
+assert.equal(settings().resolution, 1, 'it stops at full');
+for (let i = 0; i < 4; i++) ui({ left: true });
+assert.equal(settings().resolution, RESOLUTIONS[0], 'and at the lowest');
+{ // a tap on its slider picks the choice nearest to it
+  const r = must(optionsLayout(true).items.find(i => i.kind === 'resolution'), 'the resolution row').rect;
+  ui({ tap: { x: r.x + 150 + 180 * 0.95, y: r.y + 8 } });
+  assert.equal(settings().resolution, 1);
+}
+for (let i = 0; i < 5; i++) ui({ down: true });
 ui({ confirm: true });
 assert.ok(menu.capturing());
 assert.equal(ui({ cancel: true, keys: ['Escape'] }), undefined, 'Esc does not shut the menu while it waits');
