@@ -15,6 +15,7 @@ import { areaHere } from '../game/here';
 import { forecast, skyHere, weatherNow } from '../game/sky';
 import { STORMGLASS } from '../game/weather';
 import type { World } from '../game/world';
+import type { HudNews } from './hudNews';
 import { hudPart } from './hudParts';
 import type { HdView } from './hdView';
 import { iconCentred, kitSprite, panel, type Rect } from './ui';
@@ -178,11 +179,14 @@ export const showsForecast = (world: World): boolean => world.weather.natural
   ? world.time.day >= WEATHER.calmDays || weatherNow(world) !== 'clear' || forecast(world) !== 'clear'
   : weatherNow(world) !== 'clear' || forecast(world) !== 'clear';
 
-/** Today's sky and tomorrow's, beside the clock, whose panel is `clock`. */
-export function drawForecast(c: Ctx, world: World, clock: Rect): void {
-  if (!showsForecast(world)) return;
+/** Where the two skies go, beside the clock, whose panel is `clock`; null while they are not shown. They show each morning, and for a moment when either changes (hudNews.ts). */
+export const forecastBox = (world: World, clock: Rect, news: HudNews): Rect | null =>
+  (showsForecast(world) && news.skyShown(world) ? { x: clock.x - 86, y: clock.y, w: 82, h: clock.h } : null);
+
+/** Today's sky and tomorrow's, in their box. */
+export function drawForecast(c: Ctx, world: World, b: Rect | null): void {
+  if (!b) return;
   hudPart('forecast');
-  const b: Rect = { x: clock.x - 86, y: clock.y, w: 82, h: clock.h };
   panel(c, 'panel_parchment', b);
   const mid = b.y + b.h / 2;
   iconCentred(c, iconOf(weatherNow(world)), b.x + 23, mid, 2);

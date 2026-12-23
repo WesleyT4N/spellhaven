@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the aim lock's art: the mark under a locked target, the touch button and the key hint.
+"""Draws the aim lock's art: the mark under a locked target, and the touch button.
 
 usage: python3 scripts/lockart.py        (needs Pillow)
 
@@ -7,7 +7,6 @@ usage: python3 scripts/lockart.py        (needs Pillow)
   target, closing in and turning. Eight frames, looping.
 - assets/ui/kit/touch_lock.png and touch_lock_on.png: the cream and the lit yellow round touch buttons with a
   crosshair on them (the rune buttons' faces, so the sizes match).
-- assets/ui/kit/key_lock.png: the 11px crosshair for the keyboard hints, cream with an ink outline like the others.
 
 Stand-ins drawn by code in the Inkwell palette, like scripts/hitfx.py, whose frame tools this uses.
 """
@@ -22,7 +21,6 @@ ROOT = Path(__file__).resolve().parent.parent
 FX = ROOT / 'assets' / 'fx'
 KIT = ROOT / 'assets' / 'ui' / 'kit'
 INK = (0, 0, 0, 255)
-CREAM = (255, 246, 230, 255)
 
 
 def ring() -> list:
@@ -46,8 +44,8 @@ def ring() -> list:
     return out
 
 
-def crosshair(colour: tuple, ink: tuple | None, scale: int = 1) -> Image.Image:
-    """A ring with a dot in the middle and four ticks pointing out. With `ink`, it gets a 1px outline."""
+def crosshair(colour: tuple, scale: int) -> Image.Image:
+    """A ring with a dot in the middle and four ticks pointing out."""
     s = 11
     f = Frame(s, s)
     c = s // 2
@@ -61,19 +59,16 @@ def crosshair(colour: tuple, ink: tuple | None, scale: int = 1) -> Image.Image:
         for x in range(s):
             if src[x, y]:
                 dst[x, y] = colour
-            elif ink and any(0 <= x + dx < s and 0 <= y + dy < s and src[x + dx, y + dy] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                dst[x, y] = ink
-    return im.resize((s * scale, s * scale), Image.NEAREST) if scale > 1 else im
+    return im.resize((s * scale, s * scale), Image.NEAREST)
 
 
 def buttons() -> None:
-    mark = crosshair(INK, None, 2)
+    mark = crosshair(INK, 2)
     for face, name in (('touch_rune', 'touch_lock'), ('touch_rune_on', 'touch_lock_on')):
         im = Image.open(KIT / f'{face}.png').convert('RGBA')
         r = im.width // 2  # the face's radius: the 22px mark sits on its middle
         im.alpha_composite(mark, (r - 11 + 1, r - 11 + 1))
         im.save(KIT / f'{name}.png')
-    crosshair(CREAM, INK).save(KIT / 'key_lock.png')
 
 
 def main() -> None:

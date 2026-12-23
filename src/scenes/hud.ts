@@ -1,20 +1,22 @@
 // The HUD: what is always on screen over the world. It reads the World and draws; it holds no state.
 import { H, view, type Ctx } from '../engine/gfx';
 import { fingersDown, moveAxis, stick, touchActive } from '../engine/input';
-import { RUNES, type RuneRow } from '../game/data/runes';
+import { RUNES } from '../game/data/runes';
 import { SHAPE_IDS, shapeRow, type ShapeId } from '../game/data/spells';
 import { brewLeft } from '../game/alchemy';
 import { BAR_SLOTS, countItem, holdingStaff } from '../game/bag';
 import { heldAction } from '../game/hotbar';
 import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
-import { runeKnown, runeSlots, shapeKnown, shapeSet, spellKnown, spellPressed } from '../game/runes';
+import { runeKnown, shapeKnown, spellKnown, spellPressed } from '../game/runes';
 import { manaCost } from '../game/skills';
 import { levelFill, levelOf, skillPoints } from '../game/progress';
 import type { World } from '../game/world';
-import { hintFor, walkHint, RUNE_ACTIONS, SHAPE_ACTIONS, slotKeyFree } from './settings';
+import { hintFor, RUNE_ACTIONS, SHAPE_ACTIONS, slotKeyFree } from './settings';
 import { hudPart } from './hudParts';
-import { BAR, BAR_Y, STICK, hotbarSlot, QUICK, QUICK_Y, quickSlot, RUNE_Y, runeSlot, shapeSlot } from './layout';
+import type { HudNews } from './hudNews';
+import { BAR, BAR_Y, BUTTON, STICK, hotbarSlot, QUICK, QUICK_Y, quickSlot, runeSlot, shapeSlot, spellCardPlace } from './layout';
+import { drawSpellCard } from './spellCard';
 import { liftablePiece } from '../game/furniture';
 import { castHeld, clearShown, FLICKS, flickCast, isPushed, mainButtonUse, touchButtonAt, touchButtons, USE_NAME, type TouchButton } from './touch';
 import { bar, fitSize, icon, iconCentred, kit, kitColor, label, panel, uiFont, xpBar } from './ui';
@@ -25,7 +27,7 @@ import { must } from '../must';
 const ACTION_NAME = { cast: 'Cast', place: 'Place', eat: 'Eat', drink: 'Drink' } as const;
 
 // Where the bars sit is layout.ts's to say; these are short names for drawing at those places.
-const barX = (i: number): number => hotbarSlot(i).x, slotX = (i: number): number => runeSlot(i).x, quickBox = quickSlot, SLOT_Y = RUNE_Y;
+const barX = (i: number): number => hotbarSlot(i).x, quickBox = quickSlot;
 /** "2:10" for 130 game minutes, and for 121: time left is shown in ten-minute steps, rounded up, as the clock is. */
 function hoursText(minutes: number): string {
   const m = roughMinutes(minutes);
@@ -83,25 +85,13 @@ const MENU_GAP = 26, MENU_W = 21;
 const menuX = (): number => view.w - 8 - MENU_W;
 const menuY = (i: number): number => H - 6 - (MENU_KEYS.length - i) * MENU_GAP;
 const keycapW = (key: string): number => (key.length > 3 ? 30 : key.length > 1 ? 24 : 14);
-/** The play keys, bottom left with a keyboard: walk, cast, dodge, aim lock and use. They are hints and not menus, so
- *  they are quieter than the menu buttons: a column of small bare glyphs, each with its key written to the right with no keycap round it, faded. */
-const ALL_PLAY_KEYS: ReadonlyArray<{ sprite: string; key: () => string; when?: (world: World) => boolean }> = [
-  // the clear key is listed only while there are runes to clear
-  { sprite: 'key_clear', key: () => hintFor('clear'), when: clearShown },
-  { sprite: 'key_walk', key: walkHint }, { sprite: 'key_cast', key: () => hintFor('cast') }, { sprite: 'key_dodge', key: () => hintFor('dodge') },
-  { sprite: 'key_lock', key: () => hintFor('lock') }, { sprite: 'key_use', key: () => hintFor('interact') },
-];
-const playKeys = (world: World): typeof ALL_PLAY_KEYS => ALL_PLAY_KEYS.filter(k => !k.when || k.when(world));
-const PLAY_GAP = 13, PLAY_ALPHA = 0.7, PLAY_X = 8;
-/** The top of a play key's row: the last row sits at the bottom of the screen. */
-const playY = (i: number, n: number): number => H - 8 - (n - i) * PLAY_GAP;
+/** How solid the numbers on the hotbar's slots are drawn. */
+const NUMBER_ALPHA = 0.7;
 
 /** The XP bar's row in the top left box. */
 const XP_Y = 42;
 /** Where the count of skill points goes on the touch grimoire button: its top right. */
 const bookTouch = (): { x: number; y: number } | null => { const b = touchButtons().find(t => t.id === 'grimoire'); return b ? { x: b.x + b.r - 2, y: b.y - b.r + 6 } : null; };
-
-const runeOf = (id: string | undefined): RuneRow | undefined => RUNES.find(r => r.id === id);
 
 /** What the aim lock button says while it is for the furniture (a word then stands on it in place of its picture), or nothing. */
 const lockName = (world: World): string => (world.tower.held ? 'Turn' : liftablePiece(world) ? 'Lift' : '');
@@ -128,7 +118,7 @@ function drawTouchButton(c: Ctx, world: World, b: TouchButton): void {
 }
 
 export function drawHud(c: Ctx, world: World): void {
-  const m = world.mage, s = world.spells, touch = touchActive();
+  const m = world.mage, touch = touchActive();
   // health, mana and XP, top left. The XP bar fills toward the next level; its level number is written where the icon goes
   hudPart('health');
   panel(c, 'panel_parchment', { x: 8, y: 8, w: 126, h: 55 });
@@ -137,49 +127,29 @@ export function drawHud(c: Ctx, world: World): void {
   xpBar(c, 17, XP_Y + 2, levelFill(world.progress.xp));
   drawPurse(c, world); // H: gold, quick slots, brew timer
 
-  // the spell bar, bottom middle: one slot per rune key, ringed while it is in the combination, then one per shape
-  // key, ringed while it is the shape cast would use; a rune or shape not learned yet shows an empty stone. With touch
-  // buttons on screen the rune buttons and the flick fan take its place.
-  const staff = holdingStaff(world), shape = shapeSet(world);
+  const staff = holdingStaff(world);
   hudPart('hotbar');
-  // the hotbar, under it: the slot in hand is ringed. It is the same bar with a keyboard and on a touch screen
+  // the hotbar, bottom middle: the slot in hand is ringed. It is the same bar with a keyboard and on a touch screen
   world.bag.bar.forEach((id, i) => {
     const x = barX(i), row = id ? itemRow(id) : undefined;
     if (i === world.bag.held) panel(c, 'select_ring_30', { x: x - 2, y: BAR_Y - 2, w: BAR + 4, h: BAR + 4 });
     panel(c, 'slot_34', { x, y: BAR_Y, w: BAR, h: BAR });
     if (row) iconCentred(c, row.icon, x + BAR / 2, BAR_Y + BAR / 2, 2);
   });
-  if (!touch && staff) {
-    hudPart('spell bar');
-    RUNES.forEach((rune, i) => {
-      const x = slotX(i);
-      if (s.combo.includes(rune.id)) panel(c, 'select_ring_30', { x: x - 2, y: SLOT_Y - 2, w: 38, h: 38 });
-      panel(c, 'slot_34', { x, y: SLOT_Y, w: 34, h: 34 });
-      if (runeKnown(world, rune)) icon(c, `${rune.icon}_30`, x + 2, SLOT_Y + 2);
-      else icon(c, 'rune_empty_20', x + 7, SLOT_Y + 7);
-    });
+  // over it, with the staff in hand, the card of the spell being made, and with a keyboard the row of small buttons it
+  // is made with: a rune's at its left, a shape's at its right. A shape not learned yet has no button. With touch
+  // buttons on screen the rune buttons and the flick fan take the row's place.
+  if (staff && !touch) {
+    hudPart('spell row');
+    RUNES.forEach((rune, i) => { const b = runeSlot(i); if (runeKnown(world, rune)) icon(c, `${rune.icon}_20`, b.x, b.y); });
     SHAPE_IDS.forEach((id, i) => {
+      if (!shapeKnown(world, id)) return;
       const b = shapeSlot(i);
-      if (id === shape) panel(c, 'select_ring_30', { x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4 });
-      panel(c, 'slot_34', b);
-      iconCentred(c, shapeKnown(world, id) ? `shape_${id}` : 'rune_empty_20', b.x + b.w / 2, b.y + b.h / 2);
+      panel(c, 'slot_30', { x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 });
+      iconCentred(c, `shape_${id}`, b.x + b.w / 2, b.y + b.h / 2);
     });
   }
-  // the spell so far, above the bar, as a sum: one stone per rune slot he has, in the order pressed, and then the
-  // slot of its shape, faint while he has not learned it
-  const slots = runeSlots(world);
-  hudPart('spell');
-  for (let k = 0; staff && k < slots; k++) {
-    const rune = runeOf(s.combo[k]);
-    icon(c, rune ? `${rune.icon}_20` : 'rune_empty_20', comboAt(k, slots, touch), comboY(touch));
-  }
-  if (staff) {
-    const x = comboAt(slots, slots, touch), y = comboY(touch) - 3;
-    panel(c, 'slot_34', { x, y, w: COMBO_SHAPE, h: COMBO_SHAPE });
-    if (shape && !shapeKnown(world, shape)) c.globalAlpha = 0.35;
-    if (shape) iconCentred(c, `shape_${shape}`, x + COMBO_SHAPE / 2, y + COMBO_SHAPE / 2);
-    c.globalAlpha = 1;
-  }
+  if (staff) { hudPart('spell'); drawSpellCard(c, world, spellCardPlace()); }
 
   if (!touch) {
     hudPart('menu buttons');
@@ -188,10 +158,6 @@ export function drawHud(c: Ctx, world: World): void {
       icon(c, m.sprite, menuX(), menuY(i));
       panel(c, 'keycap', { x: menuX() - 3 - w, y: menuY(i) + 5, w, h: 12 });
     });
-    hudPart('play keys');
-    c.globalAlpha = PLAY_ALPHA;
-    playKeys(world).forEach((k, i, all) => icon(c, k.sprite, PLAY_X, playY(i, all.length)));
-    c.globalAlpha = 1;
     return;
   }
   // touch controls: the walk stick bottom left (it sits under the thumb while held), and the buttons on the right
@@ -203,29 +169,18 @@ export function drawHud(c: Ctx, world: World): void {
   for (const b of touchButtons()) drawTouchButton(c, world, b);
 }
 
-/** The strip of the spell so far: above the spell bar, or just above the hotbar when touch buttons replace the bar. */
-const comboY = (touch: boolean): number => (touch ? BAR_Y - 26 : SLOT_Y - 26);
-/** Its middle: the middle of the screen, or of the hotbar where that has slid aside. */
-const comboX = (touch: boolean): number => (touch ? Math.round((barX(0) + barX(BAR_SLOTS - 1) + BAR) / 2) : Math.round(view.w / 2));
-
-/** How wide the strip's stones and its shape slot are, and the room between two of them, where a plus goes. */
-const COMBO_STONE = 20, COMBO_SHAPE = 26, COMBO_GAP = 12;
-/** The left edge of the strip's stone k, or of its shape slot (the one after the last stone). */
-const comboAt = (k: number, slots: number, touch: boolean): number =>
-  comboX(touch) - (slots * (COMBO_STONE + COMBO_GAP) + COMBO_SHAPE) / 2 + k * (COMBO_STONE + COMBO_GAP);
-
-/** The line over the combination. On a touch screen it keeps between the stick and the dodge button: moved over, and written smaller if it must be. */
+/** The spell's name, over its card. On a touch screen it keeps between the stick and the dodge button: moved over, and written smaller if it must be. */
 function spellLine(c: Ctx, text: string, touch: boolean): void {
-  const y = comboY(touch) - 7;
-  if (!touch) { label(c, text, comboX(touch), y, { align: 'center', outline: true }); return; }
+  const card = spellCardPlace(), mid = card.x + card.w / 2, y = card.y - 6;
+  if (!touch) { label(c, text, mid, y, { align: 'center', outline: true }); return; }
   const dodge = must(touchButtons().find(b => b.id === 'dodge'), 'the dodge button');
   const left = STICK.x + STICK.w + 5, right = dodge.x - dodge.r - 5, size = fitSize(c, text, right - left, 16);
   c.font = uiFont(size);
   const half = c.measureText(text).width / 2;
-  label(c, text, Math.max(left + half, Math.min(right - half, comboX(touch))), y, { align: 'center', outline: true, size });
+  label(c, text, Math.max(left + half, Math.min(right - half, mid)), y, { align: 'center', outline: true, size });
 }
 
-export function drawHudText(c: Ctx, world: World): void {
+export function drawHudText(c: Ctx, world: World, news: HudNews): void {
   // what the runes and shape make, once he has cast it; a spell he has not tried shows only its runes and the shape pressed
   const s = world.spells, spell = spellPressed(world), touch = touchActive();
   hudPart('health');
@@ -240,10 +195,11 @@ export function drawHudText(c: Ctx, world: World): void {
   drawPurseText(c, world); // H
   const staff = holdingStaff(world), act = heldAction(world);
   hudPart('spell');
-  // a plus after each stone of the strip
-  if (staff) for (let k = 1, slots = runeSlots(world); k <= slots; k++) label(c, '+', comboAt(k, slots, touch) - COMBO_GAP / 2, comboY(touch) + 15, { align: 'center', outline: true });
-  if (staff && spell && spellKnown(world, spell.id)) spellLine(c, `${spell.name}  (${manaCost(world, spell.mana)} mana)`, touch);
-  else if (staff && s.shape && (!s.spent || s.reshaped)) spellLine(c, shapeRow(s.shape).name, touch);
+  // with a keyboard the name shows for a moment after a rune or a shape is pressed; on a touch screen it stays, with what the spell costs
+  if (staff && (touch || news.naming)) {
+    if (spell && spellKnown(world, spell.id)) spellLine(c, touch ? `${spell.name}  (${manaCost(world, spell.mana)} mana)` : spell.name, touch);
+    else if (s.shape && (!s.spent || s.reshaped)) spellLine(c, shapeRow(s.shape).name, touch);
+  }
   // the hotbar: how many of each
   hudPart('hotbar');
   world.bag.bar.forEach((id, i) => {
@@ -272,27 +228,22 @@ export function drawHudText(c: Ctx, world: World): void {
     }
     return;
   }
-  // each slot's number key, the keys that step along it, and what is in hand when it is not the staff
-  c.globalAlpha = PLAY_ALPHA;
+  // each slot's number key, and what is in hand when it is not the staff
+  c.globalAlpha = NUMBER_ALPHA;
   for (let i = 0; i < BAR_SLOTS; i++) if (slotKeyFree(i)) label(c, String(i + 1), barX(i) + 3, BAR_Y + 10, { size: 12, outline: true });
-  label(c, hintFor('barLast'), barX(0) - 6, BAR_Y + 19, { size: 12, align: 'right', outline: true });
-  label(c, hintFor('barNext'), barX(BAR_SLOTS - 1) + BAR + 6, BAR_Y + 19, { size: 12, outline: true });
   c.globalAlpha = 1;
   const held = itemRow(world.bag.bar[world.bag.held] ?? '');
   hudPart('spell');
   if (held && act && !staff) label(c, `${held.name}  (${hintFor('cast')}: ${ACTION_NAME[act].toLowerCase()})`, view.w / 2, BAR_Y - 8, { align: 'center', outline: true });
-  // the rune and shape keys, and the key on each menu button's keycap
-  hudPart('spell bar');
+  // the key under each button of the spell row, and the key on each menu button's keycap
   if (staff) {
-    RUNES.forEach((_, i) => label(c, hintFor(must(RUNE_ACTIONS[i], 'a rune key')), slotX(i) + 3, SLOT_Y + 11, { size: 12, outline: true }));
-    SHAPE_IDS.forEach((_, i) => { const b = shapeSlot(i); label(c, hintFor(must(SHAPE_ACTIONS[i], 'a shape key')), b.x + 3, b.y + 10, { size: 12, outline: true }); });
+    hudPart('spell row');
+    const key = (id: Parameters<typeof hintFor>[0] | undefined, b: { x: number; y: number }): void => label(c, hintFor(must(id, 'a key of the spell row')), b.x + BUTTON / 2, b.y + BUTTON + 10, { size: 12, align: 'center', outline: true });
+    RUNES.forEach((r, i) => { if (runeKnown(world, r)) key(RUNE_ACTIONS[i], runeSlot(i)); });
+    SHAPE_IDS.forEach((id, i) => { if (shapeKnown(world, id)) key(SHAPE_ACTIONS[i], shapeSlot(i)); });
   }
   hudPart('menu buttons');
   MENU_KEYS.forEach((m, i) => label(c, m.key(), menuX() - 3 - keycapW(m.key()) / 2 + 0.5, menuY(i) + 14, { size: 12, align: 'center' }));
-  hudPart('play keys');
-  c.globalAlpha = PLAY_ALPHA;
-  playKeys(world).forEach((k, i, all) => label(c, k.key(), PLAY_X + 15, playY(i, all.length) + 9, { size: 12, outline: true }));
-  c.globalAlpha = 1;
 }
 
 /** The fan's bubbles: their radius, and how far their middles sit past the rune button's edge (game pixels). Far

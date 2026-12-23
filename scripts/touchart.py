@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the round buttons of the touch screen's bottom right cluster, and the clear key's hint.
+"""Draws the round buttons of the touch screen's bottom right cluster.
 
 usage: python3 scripts/touchart.py        (needs Pillow; then run scripts/lockart.py, which draws the aim lock
                                            buttons on the rune button faces written here)
@@ -10,7 +10,6 @@ usage: python3 scripts/touchart.py        (needs Pillow; then run scripts/lockar
   yellow face while its rune is in the combination, and its grey face while the rune is out of reach.
 - assets/ui/kit/touch_dodge.png: the blue dodge button.
 - assets/ui/kit/touch_clear.png: a small parchment round button with a cross, which drops the runes pressed.
-- assets/ui/kit/key_clear.png: the 11px cross for the keyboard hints, cream with an ink outline like the others.
 
 Stand-ins drawn by code in the kit's palette.
 """
@@ -43,15 +42,11 @@ def round_button(r: int, fill: tuple) -> Image.Image:
     return im
 
 
-def cross(size: int, colour: tuple, width: int, ink: tuple | None = None) -> Image.Image:
-    """A diagonal cross. With `ink`, it gets a 1px outline."""
+def cross(size: int, colour: tuple, width: int) -> Image.Image:
+    """A diagonal cross."""
     im = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    pad = 2 if ink else 0
-    for a, b in (((pad, pad), (size - 1 - pad, size - 1 - pad)), ((size - 1 - pad, pad), (pad, size - 1 - pad))):
-        if ink:
-            d.line((a, b), fill=ink, width=width + 2)
-    for a, b in (((pad, pad), (size - 1 - pad, size - 1 - pad)), ((size - 1 - pad, pad), (pad, size - 1 - pad))):
+    for a, b in (((0, 0), (size - 1, size - 1)), ((size - 1, 0), (0, size - 1))):
         d.line((a, b), fill=colour, width=width)
     return im
 
@@ -67,8 +62,7 @@ def main() -> None:
     mark = cross(19, MAROON, 4)
     clear.alpha_composite(mark, (CLEAR_R - 9, CLEAR_R - 9))
     clear.save(KIT / 'touch_clear.png')
-    cross(11, CREAM, 1, INK).save(KIT / 'key_clear.png')
-    print('wrote touch_cast, touch_act, touch_rune, touch_rune_on, touch_rune_locked, touch_dodge, touch_clear, key_clear')
+    print('wrote touch_cast, touch_act, touch_rune, touch_rune_on, touch_rune_locked, touch_dodge, touch_clear')
 
 
 if __name__ == '__main__':

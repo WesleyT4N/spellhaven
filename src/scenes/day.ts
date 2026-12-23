@@ -6,6 +6,7 @@ import { touchActive } from '../engine/input';
 import type { World } from '../game/world';
 import { hudPart } from './hudParts';
 import { icon, label, panel } from './ui';
+import { DEFENSE, minutesToNight } from '../game/defense';
 import { must } from '../must';
 
 type Rgb = [number, number, number];
@@ -45,13 +46,15 @@ export function drawClock(c: Ctx, world: World): void {
   hudPart('clock');
   panel(c, 'panel_parchment', b);
   if (phaseOf(world.time.minutes) === 'night') icon(c, 'icon_moon', b.x + 10, b.y + 22);
+  // a skull by the day the monsters come, until they do
+  if (minutesToNight(world) !== null) icon(c, 'icon_boss', b.x + 12, b.y + 9);
 }
 
 export function drawClockText(c: Ctx, world: World): void {
-  const b = clockBox(), t = world.time;
+  const b = clockBox(), t = world.time, raid = minutesToNight(world) !== null;
   hudPart('clock');
-  label(c, `Day ${t.day}`, b.x + b.w / 2, b.y + 19, { align: 'center' });
-  // the last hour before 1 AM is written in red: bed, or pass out
+  label(c, `Day ${t.day}`, b.x + b.w / 2 + (raid ? 7 : 0), b.y + 19, { align: 'center' });
+  // written in red: the last hour before 1 AM (bed, or pass out), and on a raid's day from the inn's bell until the monsters come
   label(c, clockText(t.minutes, 10), b.x + b.w / 2 + (phaseOf(t.minutes) === 'night' ? 6 : 0), b.y + 34,
-    { align: 'center', color: t.minutes >= DAY_END - 60 ? 'hp' : 'text_muted' });
+    { align: 'center', color: t.minutes >= DAY_END - 60 || (raid && t.minutes >= DEFENSE.bell) ? 'hp' : 'text_muted' });
 }
