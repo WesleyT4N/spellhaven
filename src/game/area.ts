@@ -131,6 +131,10 @@ export interface Area {
   sea?: Float32Array;
   /** The mage's defenses can be set down here (defense/placing.ts): the town, and the mine. */
   wards?: true;
+  /** Its rock is a cliff that stands up as a model (the mountain), not the mine's walls painted into the ground: the ground under it is plain stone. */
+  rockStands?: true;
+  /** Something tall stands along its top edge (the mountain): near it, the camera looks this many pixels further up, past the edge of the map. */
+  skyline?: number;
 }
 
 /** An all-grass area with nothing on it. */

@@ -152,6 +152,16 @@ assert.ok(!mountain.exits.includes(LIFT_EXIT) && mountainWithLift.exits.includes
   assert.ok(Math.hypot(w.mage.x - 15 * TILE, w.mage.y - 6 * TILE) < 40, 'out at the mouth');
 }
 
+// ---- a game saved behind the mouth or the lift, where there was room before the mountain stood there: he wakes beside the rock, free to walk
+for (const [x, y] of [[500, 118], [660, 125]] as const) {
+  const w = newWorld(3);
+  play(w, `calm; area ${MOUNTAIN}; wait 1`);
+  w.mage.x = x; w.mage.y = y;
+  assert.ok(!canStand(mountain, x, y, w.mage.feet));
+  const back = must(loadSave(saveText(w)), 'the save');
+  assert.ok(canStand(mountain, back.mage.x, back.mage.y, back.mage.feet) && Math.hypot(back.mage.x - x, back.mage.y - y) < 80, `from (${x}, ${y}) to (${back.mage.x}, ${back.mage.y})`);
+}
+
 // ---- breaking rock
 /** A world on a fresh floor with no monsters about, and mana to spare. */
 function down(seed: number, floor = 1): World {

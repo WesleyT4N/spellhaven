@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import validator from 'gltf-validator';
 import { readModel, type Face } from '../src/engine/modelFile';
-import { MODELS_DIR, bake, bakedFiles, SOURCES } from '../scripts/models';
+import { mountain, MOUTH_AT, ROCK_AT } from '../src/features/mine/rules/mountain';
+import { areaW, standable, terrainAtPx, TILE } from '../src/game/area';
+import { MODELS_DIR, bake, bakedFiles, pngSize, SOURCES } from '../scripts/models';
 import { must } from '../src/must';
 
 const baked = bake(), onDisk = bakedFiles();
@@ -37,6 +39,32 @@ const tests: Record<string, () => Promise<void> | void> = {
       assert.equal(file.shapes.length, shapes.length, `${sprite}: shapes`);
       file.shapes.forEach((m, i) => { const made = must(shapes[i], `${sprite} shape ${i}`); same(m.faces, made.faces, `${sprite} shape ${i}`); same(m.windows, made.windows, `${sprite} shape ${i} windows`); });
     }
+  },
+  'the mountain stands where its rock is: nowhere over ground he can stand on, and never far behind its edge'() {
+    const [m] = SOURCES['props/mountain.png'] ?? [], free = standable(mountain, { halfW: 1, halfD: 1 }), w = areaW(mountain) + 1;
+    // how far south the stone reaches at each column of the map, from the lowest edges of its faces
+    const reach = new Array<number>(w).fill(-Infinity);
+    for (const f of must(m, 'the mountain').faces) {
+      if (f.tex) continue; // (what grows on its ledges)
+      for (const [a, b] of [[f.p[2], f.p[3]], [f.p[0], f.p[2]], [f.p[1], f.p[3]]] as const) {
+        const ax = a[0] + ROCK_AT.x, bx = b[0] + ROCK_AT.x, ay = ROCK_AT.y - a[1], by = ROCK_AT.y - b[1];
+        for (let x = Math.max(0, Math.ceil(Math.min(ax, bx))); x <= Math.min(w - 1, Math.max(ax, bx)); x++) reach[x] = Math.max(reach[x] ?? -Infinity, ax === bx ? Math.max(ay, by) : ay + (by - ay) * (x - ax) / (bx - ax));
+      }
+    }
+    for (let x = 1; x < w - 1; x++) {
+      let edge = 0;
+      while (!free[edge * w + x]) edge++;
+      const stone = must(reach[x], 'a column');
+      if (Math.abs(x - MOUTH_AT.x) < 42) continue; // (the mouth's own spur stands out round the way in, on what its posts block)
+      assert.ok(stone <= edge, `at x ${x} the rock reaches y ${stone.toFixed(1)}, over ground free from ${edge}`);
+      // (the lift and a boulder stand in front of it, so the edge is the rock's own)
+      const rock = (Math.max(...Array.from({ length: 12 }, (_, r) => (terrainAtPx(mountain, x, r * TILE) === 'rock' ? r : 0))) + 0.5) * TILE;
+      assert.ok(rock - stone <= 36, `at x ${x} the rock's foot is ${(rock - stone).toFixed(1)} px behind its edge`);
+    }
+  },
+  'every piece of the mountain wears its picture from inside the sheet'() {
+    const { w, h } = pngSize('props/mountain.png');
+    for (const m of SOURCES['props/mountain.png'] ?? []) for (const f of m.faces) if (!f.tex) for (const [u, v] of f.uv) assert.ok(u >= 0 && u <= w && v >= 0 && v <= h, `(${u}, ${v}) on a sheet ${w} by ${h}`);
   },
   async 'the glTF validator finds no error or warning in any file'() {
     for (const f of onDisk) {
