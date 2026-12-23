@@ -107,18 +107,21 @@ export const openWater = (id: string, i: number): boolean => isLandArea(id) && l
 export const landIn = (world: World, id: string): AreaLand | undefined => world.land.areas[id];
 const makeLand = (world: World, id: string): AreaLand => world.land.areas[id] ??= { fire: {}, ash: {}, ditch: {}, damp: {}, bloom: {} };
 
-/** Is tall grass standing on this cell now (burning or not)? */
-export function tallAt(world: World, id: string, i: number): boolean {
+/** Is tall grass standing on this cell now (burning or not)? `tall` is the area's `tallMask`, for whoever asks about many cells. */
+export function tallAt(world: World, id: string, i: number, tall = tallMask(builtArea(world, id))): boolean {
   const land = landIn(world, id);
-  return isLandArea(id) && layOf(builtArea(world, id)).tall[i] === 1 && land?.ash[i] === undefined && land?.ditch[i] === undefined;
+  return tall?.[i] === 1 && land?.ash[i] === undefined && land?.ditch[i] === undefined;
 }
 /** Is this cell too damp to burn: wetted by a spell, or beside open water or a ditch with water in it? */
 export function dampAt(world: World, id: string, i: number): boolean {
   const land = landIn(world, id), a = areaOf(id);
   if ((land?.damp[i] ?? 0) > world.step) return true;
-  return ROUND.some(([dx, dy]) => { const o = cellBeside(a, i, dx, dy); return o >= 0 && (layOf(a).water[o] === 1 || (land?.ditch[o] ?? 0) > 0); });
+  const water = layOf(a).water;
+  return ROUND.some(([dx, dy]) => { const o = cellBeside(a, i, dx, dy); return o >= 0 && (water[o] === 1 || (land?.ditch[o] ?? 0) > 0); });
 }
-const fuel = (world: World, id: string, i: number): boolean => i >= 0 && tallAt(world, id, i) && landIn(world, id)?.fire[i] === undefined && !dampAt(world, id, i);
+/** Can this cell catch fire now? What is quick to know is asked first: a running fire asks this of every cell round it, many times a second. */
+const fuel = (world: World, id: string, i: number, tall?: Uint8Array | null): boolean =>
+  i >= 0 && landIn(world, id)?.fire[i] === undefined && tallAt(world, id, i, tall) && !dampAt(world, id, i);
 
 /** Is the ground at a point of the mage's area on fire? */
 export function burningAt(world: World, x: number, y: number): boolean {
@@ -340,12 +343,13 @@ function stepFire(world: World, events: GameEvent[], id: string, land: AreaLand,
     for (const i of cellsRound(a, p.x, p.y - 4, LAND.touch)) if (rand(world.rng) < LAND.spread) light(world, events, id, i, true);
   }
   for (const o of stateHere(world).actors) if (alive(o) && stateOf(world, o.id) === 'burning') light(world, events, id, landCell(a, o.x, o.y), true);
+  let tall = tallMask(builtArea(world, id));
   for (const key of Object.keys(land.fire)) {
     const i = Number(key), left = (land.fire[key] ?? 0) - LAND.tick;
     // the first look after a cell caught: whatever answers to fire beside it is in the flames now
-    if (left === LAND.burn - LAND.tick) reachProps(world, events, id, i, 'fire');
-    for (const [dx, dy] of SIDES) { const o = cellBeside(a, i, dx, dy); if (fuel(world, id, o) && rand(world.rng) < chance(LAND.spread, dx, dy)) light(world, events, id, o, true); }
-    for (const [dx, dy] of CORNERS) { const o = cellBeside(a, i, dx, dy); if (fuel(world, id, o) && rand(world.rng) < chance(LAND.spreadCorner, dx, dy)) light(world, events, id, o, true); }
+    if (left === LAND.burn - LAND.tick) { reachProps(world, events, id, i, 'fire'); tall = tallMask(builtArea(world, id)); }
+    for (const [dx, dy] of SIDES) { const o = cellBeside(a, i, dx, dy); if (fuel(world, id, o, tall) && rand(world.rng) < chance(LAND.spread, dx, dy)) light(world, events, id, o, true); }
+    for (const [dx, dy] of CORNERS) { const o = cellBeside(a, i, dx, dy); if (fuel(world, id, o, tall) && rand(world.rng) < chance(LAND.spreadCorner, dx, dy)) light(world, events, id, o, true); }
     if (left > 0) land.fire[key] = left;
     else { delete land.fire[key]; land.ash[key] = world.time.day; }
   }

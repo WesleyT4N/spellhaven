@@ -55,7 +55,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/hud.ts` | The HUD over the world: bars, hotbar, runes and buttons |
 | `src/scenes/day.ts` | The sky's colour for the hour, which lights the HD stage, and the clock |
 | `src/scenes/controls.ts` | Keys and touch to `Intent` |
-| `src/scenes/settings.ts` | The player's keys and volumes, kept in storage |
+| `src/scenes/settings.ts` | The player's keys, volumes and resolution, kept in storage |
 | `src/scenes/touch.ts` | Where the touch buttons sit and which one a finger is on |
 | `src/scenes/hudParts.ts` | The names the HUD's parts say as they are drawn, for the overlap check |
 | `src/scenes/hudNews.ts` | `HudNews`: what on the HUD has just changed, for the spell's name, which shows for a moment |
@@ -106,7 +106,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/storyView.ts` | The story's markers and the arrow at the screen's edge, and `objectiveText`, a goal and its how-to line in their keyboard or touch form |
 | `src/scenes/overlays/overlay.ts` | The stack |
 | `src/scenes/overlays/pause.ts` | The pause menu |
-| `src/scenes/overlays/options.ts` | The options menu: volumes, the HD-2D switch and keys |
+| `src/scenes/overlays/options.ts` | The options menu: volumes, resolution and keys |
 | `src/scenes/overlays/bag.ts` | The bag screen |
 | `src/scenes/overlays/grimoire.ts` | A book of two pages: the spells found so far, and the skill tree |
 | `src/scenes/overlays/talk.ts` | The talk box, and how anyone's words are written in it, in a cutscene too |

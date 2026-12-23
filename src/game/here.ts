@@ -5,7 +5,7 @@
 // system: world.ts imports each system's step, and a system that imported world.ts back for these would close a loop.
 import { FEATURE_AREA_IN, withStanding } from '../features/content';
 import type { Actor } from './actors';
-import { faced, type Area, type Prop } from './area';
+import { faced, type Area, type Exit, type Prop } from './area';
 import { areaOf } from './areas';
 import { tower } from './areas/tower';
 import { floorOpen } from './areas/floors';
@@ -23,6 +23,8 @@ export const withSpot = (p: Prop, s: Spot): Prop => faced({ ...p, x: s.x, y: s.y
 
 const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null && 'x' in v && 'y' in v && Number.isFinite(v.x) && Number.isFinite(v.y);
 
+/** What of an area may be missing from it (`withBuilt`), picked out once: most areas have nothing, and this is asked many times a step. */
+const waiting = new WeakMap<Area, { props: Prop[]; exits: Exit[] }>();
 const builtOn = new WeakMap<Area, Map<string, Area>>();
 /**
  * An area without what is still to come and would change where he can walk: the solid pieces of upgrades not built yet
@@ -30,9 +32,15 @@ const builtOn = new WeakMap<Area, Map<string, Area>>();
  * is (floors.ts). Kept by which of them are missing.
  */
 function withBuilt(world: World, base: Area): Area {
+  let may = waiting.get(base);
+  if (!may) {
+    may = { props: base.props.filter(p => p.floor !== undefined || p.until !== undefined || (p.upgrade !== undefined && p.solid !== undefined)), exits: base.exits.filter(e => e.floor !== undefined) };
+    waiting.set(base, may);
+  }
+  if (!may.props.length && !may.exits.length) return base;
   const shutOff = (floor: string | undefined): boolean => floor !== undefined && !floorOpen(world, floor);
-  const gone = base.props.filter(p => shutOff(p.floor) || (p.until !== undefined && floorOpen(world, p.until)) || (p.upgrade !== undefined && p.solid !== undefined && !world.tower.upgrades.built.includes(p.upgrade)));
-  const shut = base.exits.filter(e => shutOff(e.floor));
+  const gone = may.props.filter(p => shutOff(p.floor) || (p.until !== undefined && floorOpen(world, p.until)) || (p.upgrade !== undefined && p.solid !== undefined && !world.tower.upgrades.built.includes(p.upgrade)));
+  const shut = may.exits.filter(e => shutOff(e.floor));
   if (!gone.length && !shut.length) return base;
   const key = [...gone, ...shut].map(p => p.id).join(',');
   let byKey = builtOn.get(base);

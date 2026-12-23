@@ -66,6 +66,7 @@ export const RECIPES: Recipe[] = [
   { id: 'looks', topic: 'looks', label: 'Town in the late sun', from: 'day-2', script: 'area town; tp 25 19; clock 17:10' },
   { id: 'gossip', topic: 'villagers', label: 'News going round', from: 'day-2', script: 'area forest; wait 2; recall beat bramble-imp 2; recall felled; area town; tp 22.5 15.5; face n; clock 8:00; wait 2' },
   { id: 'cutscenes', topic: 'looks', label: 'Cutscenes: day of a raid', from: 'day-3', script: 'day 1; area tower' },
+  { id: 'town-dark', topic: 'looks', label: 'Town after dark', from: 'day-2', script: 'area town; tp 8 16; face e; clock 21:00; wait 2' },
 ];
 
 export interface Snapshot {

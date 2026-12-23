@@ -9,7 +9,7 @@
     "day-loop.md": "39abf7826a78",
     "areas.md": "a999636cb21c",
     "tide.md": "baaf5acecdbe",
-    "land.md": "6bf3dedf87f8",
+    "land.md": "4f4b9c537947",
     "saves.md": "85ae9042f0f7"
   },
   "mage-spells": {
@@ -52,7 +52,7 @@
   "scenes-input": {
     "scenes.md": "0e00b3c6e741",
     "input.md": "9233e1a35a5d",
-    "settings.md": "ae61b9948f0a"
+    "settings.md": "89ed956b62e8"
   },
   "story-week": {
     "story.md": "77b317f8a9c3"
@@ -74,8 +74,8 @@
   },
   "assets": {
     "assets.md": "5b833c25f66d",
-    "hd-stage.md": "3b4d3116c8eb",
-    "ink-outlines.md": "2933cef319fe",
+    "hd-stage.md": "bfc3fc887b84",
+    "ink-outlines.md": "04662e02f6a3",
     "ground-shadows.md": "7732cf6f6d40",
     "sound.md": "cade97ea364d",
     "asset-lab.md": "70457ca64db4"
@@ -88,9 +88,9 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "a31e4606c8ea",
+    "testing.md": "bf1a88607774",
     "releases.md": "de8cf10cd77c",
-    "verification-tools.md": "aa2f98e7d01a"
+    "verification-tools.md": "3dfea1bd23b2"
   },
   "stand-ins": {
     "not-here-yet.md": "85f5bca647f0"
