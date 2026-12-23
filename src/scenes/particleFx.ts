@@ -22,7 +22,8 @@ import { CAST, SHOT_H, STAFF } from './spellRecipes';
 import { BURSTS, STEADY, type BurstName, type SteadyName } from './worldRecipes';
 
 /** Is a particle of this kind drawn as a solid shape? */
-const isToon = (k: Kind): k is ToonKind => TOON_KINDS.some(t => t === k);
+const TOONS: ReadonlySet<Kind> = new Set(TOON_KINDS);
+const isToon = (k: Kind): k is ToonKind => TOONS.has(k);
 /** A light pool's radius on the ground, against the reach of the real light it becomes. */
 const LIGHT_REACH = 3.5;
 

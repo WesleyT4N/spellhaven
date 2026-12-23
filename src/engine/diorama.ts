@@ -149,16 +149,22 @@ export class Diorama {
     this.stillCasters = new QuadList(1 << 18, [m.cast, m.lampCast], true);
     this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
     this.post = new Mesh(new PlaneGeometry(2, 2), m.copy);
-    this.post.frustumCulled = false;
+    this.post.frustumCulled = false; this.post.matrixAutoUpdate = false;
     this.land = new StageGround(this.u, m, this.post, this.flat);
 
+    // Three.js works out where the camera and everything in a scene are again for each `render`, and a frame has two dozen. Here
+    // the camera is placed once a frame (`begin`), and in the lit scene only the lights move, which `aimSun` and `lamp` place
+    this.camera.matrixWorldAutoUpdate = this.flat.matrixWorldAutoUpdate = false;
     const w = this.world;
+    w.matrixAutoUpdate = w.matrixWorldAutoUpdate = false;
     w.add(this.sky, this.sun, this.sun.target);
-    for (let i = 0; i < LAMPS; i++) { const l = new PointLight(0xffffff, 0, 0, 0); this.lamps.push(l); w.add(l); }
+    this.sun.matrixAutoUpdate = false;
+    for (let i = 0; i < LAMPS; i++) { const l = new PointLight(0xffffff, 0, 0, 0); l.matrixAutoUpdate = false; this.lamps.push(l); w.add(l); }
     // in the order they are drawn: the still scenery before this frame's
     for (const b of [this.groundB, this.stillPanels, this.panels, this.stillCards, this.cards]) for (const mesh of b.meshes) {
       if (mesh.material instanceof ShaderMaterial && mesh.material.lights) { mesh.visible = false; w.add(mesh); }
     }
+    w.updateMatrixWorld();
     // a shader that does not build means no stage (main.ts says so)
     let bad = '';
     r.debug.onShaderError = (gl, program, vs, fs) => { bad = `${gl.getShaderInfoLog(vs) ?? ''} ${gl.getShaderInfoLog(fs) ?? ''} ${gl.getProgramInfoLog(program) ?? ''}`.trim() || 'link failed'; };
@@ -294,6 +300,7 @@ export class Diorama {
     this.camD = D;
     c.near = D * 0.3; c.far = D * 4.5; c.aspect = cam.viewW / cam.viewH;
     c.updateProjectionMatrix();
+    c.matrixWorldAutoUpdate = true;
     // the camera stands D back from the middle of the view and looks down at it, PITCH degrees below level (or as a shot has it).
     // The stretch stays PITCH's own, so a lower camera shows things a little taller and the ground flatter, as it should
     const tx = cam.x + cam.viewW / 2, tz = (cam.y + cam.viewH / 2) / SIN, lens = cam.lens;
@@ -303,6 +310,7 @@ export class Diorama {
     } else c.position.set(tx, D * SIN, tz + D * COS);
     c.lookAt(tx, 0, tz);
     c.updateMatrixWorld();
+    c.matrixWorldAutoUpdate = false;
   }
 
   /**
@@ -449,7 +457,7 @@ export class Diorama {
 
   /** Point the sun: its light leans `lean` east and reaches `reach` toward the viewer for each pixel it falls. */
   private aimSun(lean: number, reach: number): void {
-    this.sun.position.set(-lean, 1 / COS, -reach / SIN);
+    this.sun.matrixWorld.setPosition(-lean, 1 / COS, -reach / SIN);
     this.u.uFall.value.set(lean, reach);
   }
 
@@ -458,7 +466,7 @@ export class Diorama {
     const l = must(this.lamps[i], 'a lamp'), at = must(this.u.uLampAt.value[i], 'a lamp\'s place');
     if (!d) { l.intensity = 0; l.distance = 0; at.set(0, 0, 0, 0); return; }
     this.u.uLampC.value[i]?.set(d.r, d.g, d.b);
-    l.position.set(d.x, d.h / COS, d.y / SIN); l.color.setRGB(d.r, d.g, d.b); l.intensity = 1;
+    l.matrixWorld.setPosition(d.x, d.h / COS, d.y / SIN); l.color.setRGB(d.r, d.g, d.b); l.intensity = 1;
     // its reach on the map, as far as it may be in the stretched scene (see LIT)
     l.distance = d.radius / SIN;
     // and for the shaders, its place on the map and 1 over its reach there
