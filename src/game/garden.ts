@@ -13,6 +13,7 @@
 // wide: this file only reads the step's events, so any spell that carries earth or water works, a wide one on
 // several tiles at once.
 import { cornerAt, exitAt, TILE, type Area } from './area';
+import { steepIn } from './height';
 import { countItem, heldItem, removeItem } from './bag';
 import { CROPS, cropOfSeed, cropRow, type CropRow } from './data/crops';
 import { findSpell } from './data/spells';
@@ -70,12 +71,13 @@ export const plotCentre = (p: { tx: number; ty: number }): { x: number; y: numbe
 
 /**
  * Can this tile be made into a plot? It must be open grass in a garden area: all four corners grass, nothing
- * standing on it or blocking any of it, and no way out of the area across it.
+ * standing on it or blocking any of it, no way out of the area across it, and no ledge's face in it.
  */
 export function canPlot(area: Area, tx: number, ty: number): boolean {
   if (!GARDEN_AREAS.includes(area.id) || tx < 0 || ty < 0 || tx >= area.cols || ty >= area.rows) return false;
   for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) if (cornerAt(area, tx + dx, ty + dy) !== 'grass') return false;
   const x0 = tx * TILE, y0 = ty * TILE, x1 = x0 + TILE, y1 = y0 + TILE;
+  if (steepIn(area, x0, y0, x1, y1)) return false;
   for (const p of area.props) {
     if (p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1) return false;
     const s = p.solid;

@@ -1,7 +1,9 @@
 // The tower's hill: the mage's home ground, west of the town along its lane. A clearing ringed by woods with the
 // tower in the middle, a path up to its door and a small pond. Its ground and props as data (see ../area.ts for
-// the shapes). Nothing spawns here. The layout is a stand-in.
+// the shapes). Nothing spawns here. The layout is a stand-in. The tower stands on high ground that falls to the garden and the
+// pond in a ledge, which the path climbs by a slope, and the woods rise behind it (see ./shaping.ts).
 import { blob, cornerAt, newArea, patch, stroke, TILE, type Area, type Prop } from '../area';
+import { ease, level, shape, sinkWater, swell, terrace } from './shaping';
 
 export const COLS = 32;
 export const ROWS = 22;
@@ -13,8 +15,21 @@ patch(hill, 'forest', 0, 19, 15, ROWS);   // ... and the south-west
 patch(hill, 'forest', 27, 0, COLS, 9);    // ... and the north-east corner
 // a worn dirt path winds in from the town and up to the tower, where it widens into a cobbled apron at the door
 stroke(hill, 'dirt', [[COLS, 16], [28, 16.3], [24.5, 15.6], [21.5, 16.2], [19.6, 15], [19, 13.2], [17, 12.4]], 2);
-blob(hill, 'cobble', 16.4, 12.3, 3.6, 1.5);
+blob(hill, 'cobble', 16.4, 12.1, 3.6, 1.3);
 blob(hill, 'water', 8.6, 15.5, 2.1, 2);   // the pond
+
+/** How high the tower's own ground stands, in map pixels. */
+const HIGH = 44;
+// the high ground: a ledge along its front, and long slopes down its west and east sides and where the path comes up
+terrace(hill, (x, y) => Math.min(14 + 0.28 * Math.sin(x * 1.25) + 0.12 * Math.sin(x * 2.9) - y, x - 8, 25 - x), HIGH,
+  [{ x: 22.6, y: 14.6, r: 5.8, run: 3.4 }, { x: 8, y: 7, r: 9, run: 4.5 }, { x: 25, y: 7, r: 9, run: 4.5 }]);
+// a second, lower ledge east of the tower, climbed from the west, and the woods behind it rise on
+terrace(hill, (x, y) => 6.6 + 0.3 * Math.sin(x * 1.1 + 2) + 0.14 * Math.sin(x * 2.7) - y, 32, [{ x: 6, y: 6.6, r: 18, run: 5 }, { x: 31, y: 6.6, r: 5, run: 5 }]);
+shape(hill, (_x, y, h) => h + 24 * ease((6 - y) / 7));
+swell(hill, 3, 22.5, 8, 6, 26);                         // a low rise in the south-west woods
+swell(hill, 27, 22.5, 7, 5, 20);                        // ... and one in the south-east corner
+level(hill, 16, 11, 3, 2, HIGH);                        // the tower and its apron stand level
+sinkWater(hill);
 
 const prop = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footX: number, footY: number,
   solid?: Prop['solid'], use?: string): Prop =>
@@ -70,7 +85,7 @@ hill.props = [
   // ... and the weather vane on the battlements, over the top floor where the stormglass stands (towerTop.ts)
   onTower('stormglass', 'vane', 16, 62, 24, 54),
   lamp(1, 13.4, 12.8), lamp(2, 20.5, 14.6),
-  flowers(1, 13.6, 11.2), flowers(2, 18.5, 11), flowers(3, 12.4, 13.6), flowers(4, 23.6, 12.6), flowers(5, 6.4, 13.6), flowers(6, 11, 16.4),
+  flowers(1, 13.6, 11.2), flowers(2, 18.5, 11), flowers(3, 12.2, 13), flowers(4, 23.6, 12.6), flowers(5, 6.4, 13.6), flowers(6, 11, 16.4),
   bush(1, 12.4, 10.2), bush(2, 19.8, 10), rock(1, 6.2, 17.6), rock(2, 23.5, 5.5), stump(1, 24.5, 19.6), stump(2, 6.5, 8),
   oak(1, 8.5, 6.5), oak(2, 23, 8.4), oak(3, 11.5, 18.6), oak(4, 28.5, 12.5), oak(5, 21, 20.6), oak(6, 5.6, 11),
   fence(1, 22.4, 14.6), fence(2, 24.3, 14.6), fence(3, 26.2, 14.6),

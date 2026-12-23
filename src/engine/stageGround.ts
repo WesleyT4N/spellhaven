@@ -2,7 +2,7 @@
 // out from the picture of the ground on the graphics card, the grass planted on its lawns (meadow.ts), and where its
 // water is. It is made once for each ground, not each frame.
 import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Mesh, NearestFilter, WebGLRenderTarget, type Camera, type WebGLRenderer } from 'three';
-import { between, plant, TUFT_BYTES, TUFT_FLOATS, type Planted } from './meadow';
+import { between, plant, TUFT_BYTES, TUFT_FLOATS, type Lie, type Planted } from './meadow';
 import { CORNERS, STRETCH } from './stageLists';
 import type { SharedUniforms, StageMaterials } from './stageMaterials';
 
@@ -37,7 +37,7 @@ export class StageGround {
   }
 
   /** Work out the relief and the grass of the ground now shown, if they are another's. No grass grows in a room. */
-  ready(r: WebGLRenderer, room: boolean): void {
+  ready(r: WebGLRenderer, room: boolean, lie?: Lie): void {
     const pic = this.pic, u = this.u;
     if (!pic) return;
     if (this.workedOut !== this.version) {
@@ -61,13 +61,13 @@ export class StageGround {
     if (!this.grown) {
       this.grown = true;
       const px = room ? undefined : pic.getContext('2d')?.getImageData(0, 0, pic.width, pic.height).data;
-      const p = this.planted = px ? plant(px, pic.width, pic.height) : null;
+      const p = this.planted = px ? plant(px, pic.width, pic.height, lie) : null;
       this.lawn?.geometry.dispose(); this.lawn = null;
       if (p?.count) {
         const geo = new BufferGeometry(), places = new InterleavedBuffer(p.places, TUFT_FLOATS), index = new Uint32Array(p.count * 6);
         for (let i = 0; i < p.count; i++) CORNERS.forEach((c, k) => { index[i * 6 + k] = i * 4 + c; });
-        geo.setAttribute('position', new InterleavedBufferAttribute(places, 2, 0));
-        geo.setAttribute('aFrom', new InterleavedBufferAttribute(places, 2, 2));
+        geo.setAttribute('position', new InterleavedBufferAttribute(places, 3, 0));
+        geo.setAttribute('aFrom', new InterleavedBufferAttribute(places, 2, 3));
         geo.setAttribute('aTuft', new BufferAttribute(p.tufts, TUFT_BYTES));
         geo.setIndex(new BufferAttribute(index, 1));
         const lawn = this.lawn = new Mesh(geo, this.m.meadow);

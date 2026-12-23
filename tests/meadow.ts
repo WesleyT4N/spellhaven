@@ -30,9 +30,9 @@ assert.ok(lawn.count > 1000, `${lawn.count} tufts on a lawn`);
 assert.deepEqual(plant(ground(256, 256, () => LAWN), 256, 256), lawn);
 
 /** Where each tuft stands, the pixel its colour comes from, which picture it is and how tall. */
-const tufts = (m: typeof lawn): Array<{ x: number; y: number; fx: number; fy: number; kind: number; tall: number }> => Array.from({ length: m.count }, (_, i) => {
+const tufts = (m: typeof lawn): Array<{ x: number; y: number; h: number; fx: number; fy: number; kind: number; tall: number }> => Array.from({ length: m.count }, (_, i) => {
   const p = i * 4 * TUFT_FLOATS, b = i * 4 * TUFT_BYTES, f = (n: number): number => must(m.places[p + n], 'a place');
-  return { x: f(0), y: f(1), fx: f(2), fy: f(3), kind: must(m.tufts[b + 2], 'a kind'), tall: must(m.tufts[b + 3], 'a height') / 16 };
+  return { x: f(0), y: f(1), h: f(2), fx: f(3), fy: f(4), kind: must(m.tufts[b + 2], 'a kind'), tall: must(m.tufts[b + 3], 'a height') / 16 };
 });
 
 // on any patch of grass in any ground, on the map and beyond its edge: each tuft's foot is on grass, its colour is
@@ -46,6 +46,11 @@ fc.assert(fc.property(fc.integer({ min: 0, max: 96 }), fc.integer({ min: 0, max:
     assert.ok(t.kind < TUFT_KINDS && t.tall > 0 && t.tall <= TUFT_H);
   }
 }), { numRuns: 40 });
+
+// on raised ground every tuft knows how high it stands, and none grows on the face of a ledge; flat ground is all at 0
+assert.ok(tufts(lawn).every(t => t.h === 0));
+const bank = tufts(plant(ground(256, 256, () => LAWN), 256, 256, { at: (x, y) => x + 2 * y, steep: (_x, y) => y >= 96 && y < 112 }));
+assert.ok(bank.length > 900 && bank.every(t => t.h === t.x + 2 * t.y && !(t.y >= 96 && t.y < 112)));
 
 // the rows picked for a view hold every tuft standing in it, wherever the view is
 const all = tufts(lawn);
