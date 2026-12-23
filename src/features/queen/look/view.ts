@@ -10,6 +10,7 @@ import type { GameEvent } from '../../../game/events';
 import { lines } from '../../../game/script';
 import type { World } from '../../../game/world';
 import { bossRoom, drawBossPanel } from '../../../scenes/defenseView';
+import { ELEMENT_COLOR, ELEMENT_GLOW, ELEMENT_RUNE } from '../../../scenes/elements';
 import type { HdView } from '../../../scenes/hdView';
 import { hudPart } from '../../../scenes/hudParts';
 import { drawMonsterClip } from '../../../scenes/monsterView';
@@ -28,9 +29,6 @@ import { BALL_H, STONE_H } from './look';
 export const QUEEN_VOICE = QUEEN;
 
 const GATHER = { fire: 'queen-gather-fire', water: 'queen-gather-water', earth: 'queen-gather-earth', wind: 'queen-gather-wind' } as const;
-const RUNE: Record<Element, string> = { fire: 'rune_ember_20', water: 'rune_tide_20', earth: 'rune_root_20', wind: 'rune_gale_20' };
-const COLOR: Record<Element, string> = { fire: '#f26b3a', water: '#5ab6e8', earth: '#6fc45a', wind: '#e4f4f6' };
-const GLOW: Record<Element, readonly [number, number, number]> = { fire: [1.3, 0.6, 0.25], water: [0.35, 0.8, 1.3], earth: [0.5, 1.1, 0.4], wind: [0.9, 1.1, 1.2] };
 
 /** The stones: half their size, how wide and how deep the round they go is, how high the woken and the sleeping ones hang, and how quickly one gets to where it should be. */
 const HALF = 16, ROUND = { x: 46, y: 16 }, HIGH = 44, LOW = 20, KEEN = 0.13;
@@ -140,7 +138,7 @@ export class QueenView implements FeatureView {
     const lit = litStone(world), s = lit && this.stones[STONES.indexOf(lit)], d = world.duel;
     if (!lit || !s) return [];
     const left = d.act === 'warn' ? 1 - d.actT / stageOf(world).warn : 0, x = Math.round(s.x), y = Math.round(s.y - s.h);
-    return [{ x, y: Math.round(s.y), draw: c => ring(c, x, y, 24, left, COLOR[lit], 3) }];
+    return [{ x, y: Math.round(s.y), draw: c => ring(c, x, y, 24, left, ELEMENT_COLOR[lit], 3) }];
   }
 
   stage(v: HdView, world: World): void {
@@ -151,7 +149,7 @@ export class QueenView implements FeatureView {
       if (!s) return;
       const on = lit === el, path = `monsters/mage-queen/stone-${el}${s.split ? '-split' : on ? '-lit' : ''}.png`, y = Math.round(s.y);
       v.sprite(path, s.x - HALF, y - HALF * 2, y, { lift: Math.round(s.h - HALF), glow: on ? 1 : awake.includes(el) && !isOpen(world) ? 0.45 : 0.12, shadow: true });
-      if (on) { const [r, g, b] = GLOW[el]; v.halo(s.x, s.y + 1, s.h, 70, r * 0.5, g * 0.5, b * 0.5); }
+      if (on) { const [r, g, b] = ELEMENT_GLOW[el]; v.halo(s.x, s.y + 1, s.h, 70, r * 0.5, g * 0.5, b * 0.5); }
     });
     for (const p of fight ? d.spells : []) {
       if (p.kind === 'wave') wave(v, p.x, p.gap, p.dir, world.step);
@@ -204,8 +202,8 @@ export class QueenView implements FeatureView {
       const x = Math.round(b.x + b.w / 2), y = b.y + b.h + BADGE - 3;
       c.fillStyle = kitColor('ink');
       c.beginPath(); c.arc(x, y, BADGE, 0, Math.PI * 2); c.fill();
-      ring(c, x, y, BADGE - 2, d.act === 'warn' ? 1 - d.actT / stageOf(world).warn : 0, COLOR[lit], 3);
-      icon(c, RUNE[lit], x - 10, y - 10);
+      ring(c, x, y, BADGE - 2, d.act === 'warn' ? 1 - d.actT / stageOf(world).warn : 0, ELEMENT_COLOR[lit], 3);
+      icon(c, ELEMENT_RUNE[lit], x - 10, y - 10);
     }
   }
   hudText(c: Ctx, world: World): void {

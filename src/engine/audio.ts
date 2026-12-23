@@ -269,7 +269,6 @@ export function setVolumes(v: { master: number; music: number; sfx: number }): v
   musicBus.gain.setTargetAtTime(duck * volume.music, ctx.currentTime, 0.02);
   sfxBus.gain.setTargetAtTime(volume.sfx, ctx.currentTime, 0.02);
 }
-export const volumes = (): Readonly<{ master: number; music: number; sfx: number }> => volume;
 export const isMuted = (): boolean => muted;
 
 /** How loud the output is right now: the peak of the last few milliseconds, 0 to 1. 0 when audio is not running. */

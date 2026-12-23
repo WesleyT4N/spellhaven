@@ -54,7 +54,7 @@ flowchart LR
   scriptfile["script/script.json<br/>every line the player reads"] --> words
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]
   rules -. "read each frame" .-> draw["Drawing<br/>play.ts, groundView.ts, characterView.ts, hud.ts, day.ts, worldFx.ts, monsterView.ts,<br/>hitFeelView.ts, requestView.ts, towerView.ts, furnitureView.ts, gardenView.ts, landView.ts, weatherFx.ts, timberView.ts, dropView.ts, iris.ts,<br/>particleFx.ts (spells and world effects as toon particles: particles.ts,<br/>spellRecipes.ts, spellBuilder.ts, worldRecipes.ts, propFx.ts), engine/gfx.ts"]
-  draw -- "the world, every frame" --> stage["The HD stage<br/>scenes/hdView.ts, hdSheets.ts, hdModels.ts, shapes.ts,<br/>engine/diorama.ts, stageShaders.ts,<br/>meadow.ts, toonFx.ts, tallGrass.ts (Three.js)"]
+  draw -- "the world, every frame" --> stage["The HD stage<br/>scenes/hdView.ts, hdSheets.ts, hdModels.ts, shapes.ts,<br/>engine/diorama.ts, stageLists.ts,<br/>stageMaterials.ts, stageGround.ts, stageShaders.ts,<br/>meadow.ts, toonFx.ts, tallGrass.ts (Three.js)"]
   models["assets/models/*.glb<br/>the models, glTF files"] -- "read at boot<br/>(engine/modelFile.ts)" --> stage
   title["TitleScene<br/>scenes/title.ts"] -- "new game, Continue,<br/>or Jump to (dev build)" --> scene
   snapshot["a snapshot the page's link or build names<br/>dev/snapshots.ts, dev build"] -- "in place of the title,<br/>a game that never saves" --> scene
