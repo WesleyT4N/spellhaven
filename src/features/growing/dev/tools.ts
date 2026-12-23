@@ -36,9 +36,9 @@ export const growingTools: FeatureTools = {
     } },
   },
   recipes: [
-    // the growing town: a job away from its first level, on the evening Tobin's field wants water; a load of stone to give to
+    // the growing town: a job away from its first level, at Maren's cold hearth with fire ready; a load of stone to give to
     // a home at once, and gold for the tower's first repairs; then the same town a good deal later, with the first newcomer's building up, and with both
-    { id: 'town-level', topic: 'growing', label: 'A job from the first level', from: 'day-2', script: 'grow; townxp 29; area town; teach; job tobin-plots; take tobin-plots; tp 7.5 22.6; face n; mana 999' },
+    { id: 'town-level', topic: 'growing', label: 'A job from the first level', from: 'day-2', script: 'grow; townxp 29; area town; job maren-hearth; take maren-hearth; tp 18.2 13.6; face n; mana 999' },
     { id: 'growing-town', topic: 'growing', label: 'The first stones', from: 'day-2', script: 'grow; build farmhouse stone; townlevel 3; gold 400; give firewood 12; give ore 12; give thorn 8; give shroom 6; area town; tp 26.6 18.3; face n' },
     { id: 'growing-bath', topic: 'growing', label: 'With a bathhouse', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; townlevel 7; build bathhouse stone; build waygate 0; upgrade pot; unwild fallen; unwild door-weeds; unwild briars; gold 300; give ore 12; area town; tp 36.2 19.4; face e' },
     { id: 'growing-gate', topic: 'growing', label: 'With bath and way gate', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; build cottage stone; townlevel 7; build bathhouse stone; build waygate stone; unwild; gold 300; give ore 12; area town; tp 43 18.6; face n' },
