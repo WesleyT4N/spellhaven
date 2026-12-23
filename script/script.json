@@ -83,12 +83,12 @@
     "It wears thin without a mage to look after it. That was my job for forty years. Now it's yours.",
     "You'll be fine. You got this far, and I didn't even leave a note. Oh, and the tower roof leaks over the bed. Sorry."
   ],
-  "memory.old-camp": [
-    "You came all the way down. All right. Then you get the rest of the story.",
+  "memory.old-way": [
+    "You opened it. All right. Then you get the rest of the story.",
     "She built the tower. She also thought the valley was hers, and everyone in it. So I took the tower and shut her in below.",
-    "I came down here to finish it. I camped for a month, I drew it all out on the floor, and I never went through that door.",
+    "I went down once to finish it. I got one step inside, drew on her floor how to stop her spells, and went home.",
     "I kept meaning to tell somebody that she was still down there. Forty years, I kept meaning to.",
-    "And you just finished my spell. Nobody's ever managed that, me included. Go on, then. Do the rest."
+    "The stair goes straight to her. Go on, then. Do the rest."
   ],
   "story.welcome": [
     "Oh, you came! You'll be {name}, then. I'm Maren, I run the inn. I'm the one who wrote to you. We'd half given up on anyone answering, to be honest.",

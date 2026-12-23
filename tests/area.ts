@@ -85,7 +85,7 @@ assert.equal(exitAt(yard, 32, 300)?.id, 'gate');
 assert.equal(exitAt(yard, 70, 300), null);
 
 // every exit has a way back: the area it leads to has an exit that returns
-for (const area of Object.values(AREAS)) for (const e of area.exits) if (e.id !== 'camp-out') { // (the old stair leads to the camp once it is open: tests/descent.ts)
+for (const area of Object.values(AREAS)) for (const e of area.exits) if (e.id !== 'hall-out') { // (the old stair leads to her hall once it is open: tests/descent.ts)
   assert.ok(areaOf(e.to).exits.some(back => back.to === area.id), `${area.id} can be reached again from ${e.to}`);
 }
 

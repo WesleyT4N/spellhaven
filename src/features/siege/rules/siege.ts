@@ -1,4 +1,4 @@
-// The night the mage queen attacks. While he is under the mountain on his way to her, all her monsters are at the shield over the inn.
+// The night the mage queen attacks. While he is in her hall under the mountain, all her monsters are at the shield over the inn.
 // It is only for show: the shield holds however long he takes, nothing in the town is touched, and the day's clock stands still
 // (content.ts), so there is no hurry. If he comes back up without beating her they draw back, and are there again the next time.
 // Once she is gone and he leaves her hall, the night is over: he comes out on the mountain at first light, and walks home to a
@@ -26,22 +26,22 @@ function dayBreaks(world: World, events: GameEvent[]): void {
 }
 
 function stepSiege(world: World, events: GameEvent[]): void {
-  const s = world.siege, m = world.mage, won = world.duel.phase === 'over';
+  const s = world.siege, m = world.mage, won = world.duel.phase === 'over', here = m.area === HALL && world.descent.open;
   switch (s.phase) {
     case 'before':
-      if (!world.descent.below || won) return;
+      if (!here || won) return;
       s.phase = 'on';
       events.push({ type: 'siege-began', first: !s.shown });
       s.shown = true;
       return;
     case 'on':
-      if (won) { if (m.area !== HALL) dayBreaks(world, events); }
-      else if (!world.descent.below) { s.phase = 'before'; events.push({ type: 'siege-paused' }); }
+      if (won) { if (!here) dayBreaks(world, events); }
+      else if (!here) { s.phase = 'before'; events.push({ type: 'siege-paused' }); }
       return;
     case 'dawn': {
       // in front of the inn, where he sees them come out
-      const here = m.area === TOWN && m.y >= DOORS.inn.y && Math.hypot(m.x - INN_SHIELD.x, m.y - INN_SHIELD.y) <= NEAR;
-      if (!here && world.time.minutes < WAITS_UNTIL) return;
+      const near = m.area === TOWN && m.y >= DOORS.inn.y && Math.hypot(m.x - INN_SHIELD.x, m.y - INN_SHIELD.y) <= NEAR;
+      if (!near && world.time.minutes < WAITS_UNTIL) return;
       s.phase = 'opens'; s.wait = FIRST_OUT;
       events.push({ type: 'siege-ended', x: INN_SHIELD.x, y: INN_SHIELD.y });
       return;

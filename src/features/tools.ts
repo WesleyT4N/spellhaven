@@ -18,7 +18,7 @@ import { trailTools } from './trail/dev';
 const TOOLS: readonly FeatureTools[] = [mineTools, trailTools, growingTools, raisingTools, queenTools, descentTools, siegeTools];
 
 export const FEATURE_COMMANDS: Readonly<Record<string, Command>> = Object.fromEntries(TOOLS.flatMap(t => Object.entries(t.commands ?? {})));
-export const FEATURE_RECIPES: readonly Recipe[] = TOOLS.flatMap(t => t.recipes ?? []);
+export const FEATURE_RECIPES: readonly Recipe[] = TOOLS.flatMap(t => [...t.recipes]);
 /** How `area <id>` puts the mage into a feature's area that needs more than standing him at its start. */
 export const FEATURE_ENTER: Readonly<Record<string, ((world: World) => void) | undefined>> = Object.fromEntries(TOOLS.flatMap(t => Object.entries(t.enter ?? {})));
 export const featureMarks = (world: World): Array<{ x: number; y: number; ch: string }> => TOOLS.flatMap(t => [...(t.marks?.(world) ?? [])]);

@@ -1,20 +1,10 @@
 #!/usr/bin/env python3
-"""Builds what stands in the rooms on the way down to the mage queen (npm run descentart).
+"""Builds the old stair down to the mage queen, and the last mage's chalk marks in her hall (npm run descentart).
 
-The pictures in art-src/descent/ are PixelLab images (ids in docs/ASSETS.md). This script cuts them to size and builds the rest
-out of them and out of the interface's rune icons:
+art-src/descent/hole.png is a PixelLab image (its id is in docs/ASSETS.md); the marks are made out of the interface's rune icons:
 
-  assets/props/way-down.png            the old stair under the seal: PixelLab's shaft in the violet of the doors, with steps drawn in
-  assets/props/stone-door.png, -open   the slab that shuts a way, and its frame once the slab is up
-  assets/props/camp-<name>.png         what the last mage left in her camp: `kettle`, `bed`, `books` and `slate`
-  assets/props/camp-chalk.png          her chalk marks on the floor: which element answers which
-  assets/props/orb-stone.png, -lit     the target beyond the gap
-  assets/props/small-stone.png, -lit   one of the crowd of stones
-  assets/props/stone-ring.png          the ring cut into the floor between them
-  assets/props/root-wall.png, -dead    the roots across the passage, and what is left of them
-  assets/props/chasm.png               the gap: the picture's cliff, laid side by side over the width of the room
-  assets/props/stone-bridge.png        the bridge that comes up over it, out of the picture's nearest slab
-  assets/props/stone-dam.png           the boulders that hold the stream back
+  assets/props/way-down.png     the old stair under the seal: PixelLab's shaft in the violet of the doors, with steps drawn in
+  assets/props/hall-chalk.png   her chalk marks on the hall's floor: which element answers which
 
 Needs Pillow. Running it again gives the same files.
 """
@@ -49,33 +39,6 @@ def grain(x: int, y: int) -> float:
     n = ((n ^ (n >> 13)) * 1274126177) & 0xffffffff
     return ((n ^ (n >> 16)) & 0xffff) / 65535
 
-
-# --- cut to size: the box of the picture that is kept (the same for two looks of one thing) -------------------------
-for out, name, box in (
-    ('stone-door', 'stone-door', (3, 6, 93, 90)), ('stone-door-open', 'stone-door-open', (3, 6, 93, 90)),
-    ('camp-kettle', 'kettle', (3, 1, 59, 61)), ('camp-bed', 'bedroll', (15, 5, 49, 57)), ('camp-books', 'books', (1, 5, 47, 45)), ('camp-slate', 'slate', (0, 0, 48, 56)),
-    ('orb-stone', 'orb-stone', (2, 2, 38, 62)), ('orb-stone-lit', 'orb-stone-lit', (2, 2, 38, 62)),
-    ('small-stone', 'small-stone', (2, 6, 32, 42)), ('small-stone-lit', 'small-stone-lit', (2, 6, 32, 42)),
-    ('root-wall', 'roots', (0, 0, 160, 72)), ('root-wall-dead', 'roots-withered', (0, 0, 160, 72)), ('stone-dam', 'dam', (6, 1, 74, 54)),
-):
-    im = load(name)
-    im = im.crop(box)
-    if out.startswith('root-wall'):
-        # PixelLab's roots fill their whole square: a rough top and sides where they go into the rock, and what is left
-        # of the dead ones slopes down to the way through
-        px = im.load()
-        for x in range(im.width):
-            side = min(x, im.width - 1 - x)
-            bump = 5 * math.sin(x / 7.3) + 4 * math.sin(x / 3.1 + 1) + 3 * grain(x // 2, 7)
-            top = 9 + bump
-            if side < 9:
-                top += (9 - side) * 2.2
-            if out.endswith('dead'):
-                top = 26 + bump + 30 * min(1, side / 46) ** 1.5
-            for y in range(im.height):
-                if y < top or (out.endswith('dead') and side > 44 + 5 * grain(y // 3, 9)) or side < 2 * grain(y // 3, 4):
-                    px[x, y] = (0, 0, 0, 0)
-    save(im, out)
 
 # --- the old stair ---------------------------------------------------------------------------------------------------
 VIOLET = [rgb('4b3c63'), rgb('6d5b8c'), rgb('8f7fb0'), rgb('b3a5cf')]
@@ -131,58 +94,4 @@ for row, (left, right) in enumerate((('ember', 'tide'), ('root', 'gale'))):
         for s in (-1, 1):
             draw(34 + i, y + 14 + s * i)
             draw(57 - i, y + 14 + s * i)
-save(chalk, 'camp-chalk')
-
-# --- the ring cut into the floor between the small stones -------------------------------------------------------------
-ring = Image.new('RGBA', (104, 80), CLEAR)
-rp = ring.load()
-for y in range(ring.height):
-    for x in range(ring.width):
-        d, turn = math.hypot((x - 51.5) / 48, (y - 39.5) / 36), math.degrees(math.atan2((y - 39.5) / 36, (x - 51.5) / 48)) % 60
-        near = math.hypot((x - 51.5) / 12, (y - 39.5) / 9)
-        for v, w in ((d, 48), (near, 12)):
-            if abs(v - 0.94) * w < 1.3 and not (w == 48 and 26 < turn < 34):
-                rp[x, y] = rgb('2f2738')
-            elif 0 < (v - 0.94) * w - 1.3 < 1 and y > 39 and not (w == 48 and 26 < turn < 34):
-                rp[x, y] = rgb('a79db3')
-save(ring, 'stone-ring')
-
-# --- the gap: the cliff of the picture, side by side and every other one turned over, over the dark ---------------------
-WIDE, DEEP = 352, 100
-cliff = load('chasm').crop((134, 25, 252, 78))
-for y in range(cliff.height):
-    for x in range(cliff.width):
-        if not cliff.getpixel((x, y))[3]:
-            cliff.putpixel((x, y), INK)
-gap = Image.new('RGBA', (WIDE, DEEP), CLEAR)
-gp = gap.load()
-rim = [round(3 + 3 * grain(x // 9, 5) + 2 * grain(x // 4, 9)) for x in range(WIDE)]
-near = [round(DEEP - 3 - 4 * grain(x // 11, 21) - 2 * grain(x // 5, 27)) for x in range(WIDE)]
-for x in range(WIDE):
-    turn, at = divmod(x, cliff.width)
-    cx = cliff.width - 1 - at if turn % 2 else at
-    for y in range(rim[x], near[x]):
-        c = cliff.getpixel((cx, y - rim[x])) if y - rim[x] < cliff.height else INK
-        # the lower it is, the less light reaches it
-        dark = max(0.0, (y - rim[x] - 24) / 34)
-        gp[x, y] = (round(c[0] * max(0, 1 - dark)), round(c[1] * max(0, 1 - dark)), round(c[2] * max(0, 1 - dark)), 255)
-    # a lit edge where the floor breaks off on the far side, a dark line all round
-    gp[x, rim[x]] = INK
-    if near[x] + 1 < DEEP:
-        gp[x, near[x]] = INK
-        gp[x, near[x] + 1] = rgb('b9aeb8')
-save(gap, 'chasm')
-
-# --- the bridge over it: the picture's nearest slab, again and again, in the floor's violet grey --------------------------
-slab = load('bridge').crop((8, 89, 71, 107))
-sp = slab.load()
-for y in range(slab.height):
-    for x in range(slab.width):
-        r, g, b, a = sp[x, y]
-        if a:
-            sp[x, y] = (round(r * 0.80), round(g * 0.76), round(b * 0.88), 255)
-bridge = Image.new('RGBA', (slab.width, 112), CLEAR)
-for i in range(7):
-    piece = slab.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if i % 2 else slab
-    bridge.alpha_composite(piece, (0, i * 15 + 1))
-save(bridge, 'stone-bridge')
+save(chalk, 'hall-chalk')

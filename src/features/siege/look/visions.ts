@@ -31,7 +31,6 @@ function standIn(real: World): World {
   const w = structuredClone(real), m = w.mage;
   m.area = TOWN; m.x = INN_SHIELD.x; m.y = INN_SHIELD.y; m.state = 'idle'; m.casting = null; m.lock = null; m.hp = m.maxHp;
   w.crossing = 0;
-  w.descent.below = false;
   w.siege = { phase: 'over', shown: true, wait: 0 };
   w.time.day = Math.max(w.time.day, GREAT);
   while (!isDefenseDay(w.time.day)) w.time.day++;

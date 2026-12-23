@@ -27,7 +27,7 @@ export interface FeatureSlots {
   floors: FloorsState;
   /** The duel with the mage queen: how far it is, what she is doing, and her spells on their way. */
   duel: DuelState;
-  /** The way down to her: whether the seal is open, what has given way in its rooms, and the gallery's fight. */
+  /** The way down to her: whether he has been told of the light on the seal, and whether it is open. */
   descent: DescentState;
   /** The night she attacks: whether her monsters are at the inn, and the morning after. */
   siege: SiegeState;

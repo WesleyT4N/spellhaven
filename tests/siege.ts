@@ -12,7 +12,7 @@ import { TILE } from '../src/game/area';
 import { DOORS } from '../src/game/areas/town';
 import { DAY_START } from '../src/game/calendar';
 import { VILLAGERS } from '../src/game/data/villagers';
-import { DEFENSE, INN_SHIELD, innShield, TOWN, townActors } from '../src/game/defense/state';
+import { DEFENSE, INN_SHIELD, innShield, townActors } from '../src/game/defense/state';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
 import { loadSave, saveText } from '../src/game/save';
@@ -29,9 +29,9 @@ function ready(script = 'wait 1'): World {
   play(w, `teach; mana 999; day 3; way 1; clock 17:00; area mountain; tp 12.1 7.4; face n; ${script}`);
   return w;
 }
-/** Down the stair, and a step in the camp. */
+/** Down the stair, and a step in her hall. */
 const DOWN = 'walk n 60; wait 90';
-/** Out of the camp again, by its south end. */
+/** Out of the hall again, by its door. */
 const UP = 'walk s 140; wait 90';
 
 // ---- it begins as he goes down, and only then
@@ -39,7 +39,7 @@ const UP = 'walk s 140; wait 90';
   const w = ready();
   assert.deepEqual(w.siege, newSiege());
   const began = play(w, DOWN);
-  assert.equal(w.mage.area, 'camp', 'the stair leads to the camp');
+  assert.equal(w.mage.area, 'hall', 'the stair leads to her hall');
   assert.deepEqual(eventsOf(began, 'siege-began').map(e => e.first), [true], 'it begins once, for the first time');
   assert.ok(siegeOn(w));
 
@@ -62,19 +62,20 @@ const UP = 'walk s 140; wait 90';
   // knocked out down there, he gets up in the room he fell in, and it goes on
   w.mage.hp = 0;
   const fell = play(w, 'wait 900');
-  assert.equal(w.mage.area, 'camp');
+  assert.equal(w.mage.area, 'hall');
   assert.ok(siegeOn(w) && count(fell, 'siege-paused') === 0);
 }
 
-// ---- a jump by the dev tools starts nothing by itself
+// ---- the duel alone, as the dev tools jump into it with the seal still shut, has no night round it
 {
-  const w = ready('area gallery; wait 60');
+  const w = newWorld(1);
+  play(w, 'teach; area hall; wait 60');
   assert.equal(w.siege.phase, 'before');
 }
 
 // ---- she is gone: the night ends as he leaves her hall
 const morning = (): { w: World; events: GameEvent[] } => {
-  const w = ready('way 6; area hall; siege won; wait 30');
+  const w = ready('area hall; siege won; wait 30');
   assert.ok(siegeOn(w), 'not before he leaves');
   const day = w.time.day, homes = villagersOut(w);
   const events: GameEvent[] = [];
@@ -93,7 +94,6 @@ const morning = (): { w: World; events: GameEvent[] } => {
   assert.ok(w.time.minutes < DAY_START + 5, 'at first light');
   assert.equal(w.siege.phase, 'dawn');
   assert.equal(villagersOut(w), 0);
-  assert.equal(w.descent.below, false);
 
   // the shield stands until he is near it, and then they come out one by one
   play(w, `area town; tp ${(INN_SHIELD.x + NEAR + 40) / TILE} ${INN_SHIELD.y / TILE}; wait 60`);
@@ -128,7 +128,7 @@ const morning = (): { w: World; events: GameEvent[] } => {
   assert.equal(w.defense.sheltered.length, 0, 'and they are all out');
   // and it does not come again
   play(w, `tp 12.1 7.4; face n; ${DOWN}`);
-  assert.equal(w.mage.area, 'camp');
+  assert.equal(w.mage.area, 'hall');
   assert.equal(w.siege.phase, 'over');
 }
 
@@ -136,16 +136,13 @@ const morning = (): { w: World; events: GameEvent[] } => {
 {
   const w = ready(DOWN), back = must(loadSave(saveText(w)), 'the save');
   assert.deepEqual(back.siege, w.siege);
-  assert.equal(back.descent.below, true);
   const old = (change: (o: World) => void): World => {
     const o: World = structuredClone(w);
     change(o);
-    const text = saveText(o).replace(/"version":\d+/g, '"version":28').replace(/"siege":\{[^}]*\},?/, '').replace(/"below":(true|false),?/, '');
+    const text = saveText(o).replace(/"version":\d+/g, '"version":28').replace(/"siege":\{[^}]*\},?/, '');
     return must(loadSave(text), 'the older save');
   };
   assert.deepEqual(old(() => {}).siege, newSiege(), 'before it was built');
-  assert.equal(old(() => {}).descent.below, true, 'somebody saved below came by the stair');
-  assert.equal(old(o => { o.mage.area = TOWN; }).descent.below, false);
   assert.equal(old(o => { o.duel.phase = 'over'; }).siege.phase, 'over', 'she was beaten before there was a night');
 }
 
@@ -198,6 +195,6 @@ for (const day of [0, 5, 20]) {
 
 // ---- its look
 for (const name of Object.keys(SIEGE_BURSTS)) assert.ok(name.startsWith('siege-'));
-assert.ok(isSiegeEvent({ type: 'siege-paused' }) && !isSiegeEvent({ type: 'mage-woke' }));
+assert.ok(isSiegeEvent({ type: 'siege-paused' }) && !isSiegeEvent({ type: 'way-shines' }));
 assert.equal(siegeLook.toast?.({ type: 'siege-began', first: true }), null, 'the first time is the cutscene\'s to tell');
 console.log('siege: ok');

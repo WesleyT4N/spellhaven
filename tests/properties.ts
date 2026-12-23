@@ -444,7 +444,7 @@ check('standing looks only at the props near a point, and says the same as check
     const s = must(p.solid, 'its box');
     const y = p.y + (fy < 0 ? fy * (s.up + feet.halfD + 2) : fy * (s.down + feet.halfD + 2)), reach = s.halfW + feet.halfW + 2;
     for (let x = p.x - reach + fx; x <= p.x + reach; x++) {
-      const plain = !(x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) && !['water', 'rock', 'gap'].includes(terrainAtPx(a, x, y)) &&
+      const plain = !(x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) && !['water', 'rock'].includes(terrainAtPx(a, x, y)) &&
         a.props.every(q => !q.solid || !(Math.abs(x - q.x) < q.solid.halfW + feet.halfW && y + feet.halfD > q.y - q.solid.up && y - feet.halfD < q.y + q.solid.down));
       assert.equal(canStand(a, x, y, feet), plain, `${a.id} at (${x}, ${y}) by ${p.id}`);
     }
@@ -1503,12 +1503,11 @@ check('any mix of terrains at a tile draws', fc.array(fc.constantFrom(...TERRAIN
   const layers = groundLayers(a, 0, 0);
   // the mine's walls: a tile of only stone and cave rock, with some rock, is one cell of cave.png. Cave rock meets
   // nothing else in a real area, and where it does it is left out like grass
-  if (c.includes('rock') && c.every(t => t === 'rock' || t === 'stone' || t === 'gap')) {
+  if (c.includes('rock') && c.every(t => t === 'rock' || t === 'stone')) {
     assert.deepEqual(layers.map(l => l.sheet), ['tiles/cave.png']);
     return;
   }
-  // a gap is drawn as the stone it is a hole in
-  const kinds = new Set<string>(c.map(t => (t === 'gap' ? 'stone' : t)).filter(t => t !== 'grass' && t !== 'rock'));
+  const kinds = new Set<string>(c.filter(t => t !== 'grass' && t !== 'rock'));
   assert.ok(layers.length >= 1 && layers.length <= Math.max(1, kinds.size));
   assert.doesNotMatch(must(layers[0], 'layers[0]').sheet, /-over/);
   for (const l of layers.slice(1)) assert.match(l.sheet, /^tiles\/(sand|dirt|cobble|water)-over\.png$/);

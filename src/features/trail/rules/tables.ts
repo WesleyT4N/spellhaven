@@ -1,8 +1,8 @@
 // The old spells the last mage left running, as lessons for whoever came to the tower after her (trail.ts): what
 // each is made of, where it stands and what it is drawn as. The mage undoes one by casting the same spell back at it:
-// the same elements, in the same shape. The first four are one for each element and one for each shape, and the first two need
-// only the shapes a new game knows; a fifth stands on the way down to the mage queen. Decided (Wes, 2026-12-21): she died old and at peace, and the monsters come from
-// below the mine, where she kept something old shut in. So the fourth of them is no lesson but her seal over a crack in
+// the same elements, in the same shape. There is one for each element and one for each shape, and the first two need
+// only the shapes a new game knows. Decided (Wes, 2026-12-21): she died old and at peace, and the monsters come from
+// below the mine, where she kept something old shut in. So the last of them is no lesson but her seal over a crack in
 // the mine, fading since she died: casting it again mends it and it stays. The places, the
 // spells and what each is worth are Claude's placeholders.
 import { must } from '../../../must';
@@ -25,8 +25,6 @@ export interface EchoRow {
   shape: ShapeId;
   /** It is a seal: the same spell mends it, and it goes on standing. Any other old spell is undone by it and gone. */
   seal?: boolean;
-  /** She never finished it: only every other part of it stands. */
-  half?: boolean;
   /** Where its parts stand, in pixels from its middle. */
   parts: readonly EchoPart[];
   /** The ground it blocks and a spell must reach, about its middle. */
@@ -53,9 +51,6 @@ export const ECHOES: readonly EchoRow[] = [
   { id: 'old-wall', area: 'beach', tx: 16.5, ty: 19.4, runes: ['earth'], shape: 'wall', parts: row(9, 80), box: { halfW: 44, up: 8, down: 6 } },
   // where the lift first stops in the mine: a ring of water still rising and falling round a crack in the ground
   { id: 'old-seal', area: 'mine', floor: 5, tx: 2, ty: -2, runes: ['water'], shape: 'ring', seal: true, parts: circle(8, 24), box: { halfW: 26, up: 18, down: 18 } },
-  // in her camp under the seal, before the slab that stopped her (features/descent/): a ring of earth she never finished. It blocks
-  // a little past its front stone, so the mage does not stand on it
-  { id: 'old-camp', area: 'camp', tx: 11, ty: 6.7, runes: ['earth'], shape: 'ring', half: true, parts: circle(8, 24), box: { halfW: 26, up: 18, down: 26 } },
 ];
 
 export const echoRow = (id: string): EchoRow => must(ECHOES.find(e => e.id === id), `the old spell ${id}`);

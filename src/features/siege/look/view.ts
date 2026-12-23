@@ -12,7 +12,6 @@ import type { Mark } from '../../../scenes/requestView';
 import { icon } from '../../../scenes/ui';
 import type { FeatureView } from '../../kinds';
 import { siegeOn } from '../rules/reading';
-import { HALL } from '../rules/tables';
 import { breaks, gathers } from './visions';
 
 /** Steps from one thud to the next: at least, and up to so many more. */
@@ -41,7 +40,7 @@ export class SiegeView implements FeatureView {
   step(world: World, parts: ParticleFx): void {
     const m = world.mage;
     // not over a fight of his own
-    if (siegeOn(world) && !world.descent.wave && (m.area !== HALL || world.duel.phase === 'waits') && --this.next <= 0) {
+    if (siegeOn(world) && world.duel.phase === 'waits' && --this.next <= 0) {
       this.next = THUD + world.step * 7 % MORE;
       this.thud = true;
       for (const [dx, dy] of DUST) parts.burst('siege-dust', m.x + dx, m.y + dy);

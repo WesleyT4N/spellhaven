@@ -95,7 +95,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/questView.ts` | The quest tracker under the clock: `currentQuest`, the one quest it follows, and `QuestTracker`, the moment a quest just done stays on show |
 | `src/scenes/requestText.ts` | A request's reward in words, and `talkTag`, the line over the talk box while a villager talks about a request |
 | `src/scenes/saving.ts` | The save slot |
-| `src/scenes/devSeam.ts` | Where the dev build's Jump to and Cheats menus plug into the title screen and the pause menu, the Cheats menu's auto dash switch, which `controls.ts` reads, the dev overlay's text, and `beforeStep`, told each step's intent for the recorder; empty in the player build |
+| `src/scenes/devSeam.ts` | Where the dev build's Jump to menu plugs into the title screen and its Start again, Jump to and Cheats buttons into the pause menu, the Cheats menu's auto dash switch, which `controls.ts` reads, the dev overlay's text, and `beforeStep`, told each step's intent for the recorder; empty in the player build |
 | `src/scenes/menus.ts` | Which key opens and shuts which menu |
 | `src/scenes/menu.ts` | What menus share: the wash, a column of buttons, list moves, closing on a tap outside, the close hint |
 | `src/scenes/menuFeel.ts` | How a menu's highlight pops and dips |
@@ -146,8 +146,8 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/features/raising/content.ts`, `src/features/raising/look/look.ts`, `src/features/raising/look/view.ts`, `src/features/raising/look/plans.ts`, `src/features/raising/dev/tools.ts` | What it adds to the game's tables; its effects, sounds and toasts; the tower rising, the camera's look up at it, the stones' light and marks, the light on the spire and its beam at night; the plans' screen; its script commands, snapshots, script entries and what the week's bot does about it |
 | `src/features/queen/rules/` | The rules of the duel with the mage queen: `src/features/queen/rules/tables.ts` (her row, the stages, her spells' numbers), `src/features/queen/rules/hall.ts` (her hall, with its door open and shut), `src/features/queen/rules/duel.ts` (`world.duel` and its step), `src/features/queen/rules/spells.ts` (her spells once they have left her), `src/features/queen/rules/reading.ts` (how the duel stands, for the game's tables) and `src/features/queen/rules/events.ts`. See [The duel with the mage queen](the-duel.md) |
 | `src/features/queen/content.ts`, `src/features/queen/look/look.ts`, `src/features/queen/look/view.ts`, `src/features/queen/dev/tools.ts`, `src/features/queen/dev/player.ts` | What it adds to the game's tables; its effects, sounds and music; her stones, the wave, the spikes and the whirlwinds, the camera's lean, her health and her speech; its script commands, snapshot and script entry; and `Duelist`, a player made of code for the tests |
-| `src/features/descent/rules/` | The rules of the way down to the mage queen: `src/features/descent/rules/tables.ts` (what each trial wants, the gallery's waves), `src/features/descent/rules/rooms.ts` (the camp, the four stones' room and the gallery as they stand, and the old stair on the mine's floor and the mountain), `src/features/descent/rules/descent.ts` (its step: the seal, the slate, the trials, the waves), `src/features/descent/rules/reading.ts` (`world.descent`, and how far the way is) and `src/features/descent/rules/events.ts`. See [The way down to the mage queen](the-way-down.md) |
-| `src/features/descent/content.ts`, `src/features/descent/look/look.ts`, `src/features/descent/look/view.ts`, `src/features/descent/dev/tools.ts` | What it adds to the game's tables; its effects, sounds and toasts; the slabs, the bridge, the roots and the dam moving, the rooms' lights, the answer to a wrong shape and the camera's look at the gallery's stones; its script command, snapshots and script entries |
+| `src/features/descent/rules/` | The rules of the way down to the mage queen: `src/features/descent/rules/tables.ts` (where the seal lies, how long the dust takes to settle), `src/features/descent/rules/stair.ts` (the seal and the old stair on the mine's floor and the mountain), `src/features/descent/rules/descent.ts` (its step: the light, and opening the seal), `src/features/descent/rules/reading.ts` (`world.descent`, and whether the light is on the seal) and `src/features/descent/rules/events.ts`. See [The way down to the mage queen](the-way-down.md) |
+| `src/features/descent/content.ts`, `src/features/descent/look/look.ts`, `src/features/descent/look/view.ts`, `src/features/descent/dev/tools.ts` | What it adds to the game's tables; its effects, sounds and toasts; the light on the seal and out of the stair, and the marker over the lift; its script command, snapshot and script entries |
 | `src/features/siege/rules/` | The rules of the night the queen attacks: `src/features/siege/rules/tables.ts` (its numbers), `src/features/siege/rules/siege.ts` (its step), `src/features/siege/rules/reading.ts` (`world.siege`, and whether it is on) and `src/features/siege/rules/events.ts`. See [The night the queen attacks](the-last-attack.md) |
 | `src/features/siege/content.ts`, `src/features/siege/look/look.ts`, `src/features/siege/look/view.ts`, `src/features/siege/look/visions.ts`, `src/features/siege/dev/tools.ts` | What it adds to the game's tables; its effects, sounds and toasts; the thuds below, the shield and the marker the morning after; the two looks in on the town; its script command, snapshots and script entries |
 | `src/dev/commands.ts` | What a command of the script language is, for `script.ts` and the features' own commands |
@@ -163,6 +163,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/dev/hudCheck.ts` | The overlap check: every two parts of the HUD that paint the same pixels, and what runs off the screen |
 | `src/dev/jumps.ts` | The Jump to menu's starting points, made by playing the week with the bot |
 | `src/dev/snapshots.ts` | The snapshots a preview page can open in: `RECIPES`, each a jump point and a dev script run on it |
+| `src/dev/topics.ts` | The parts of the game the Jump to menu is sorted by, the newest first, and the pages of `docs/architecture/` each stands for |
 | `src/dev/moments.ts` | Moments: the game being played kept under a name, the list a page keeps, and the code a moment travels as, pure |
 | `src/dev/momentBox.ts` | The page's text box a code is copied from and pasted into |
 | `src/dev/codes.ts` | A text packed as one line to copy, gzip in base64 |
@@ -171,7 +172,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/dev/replayScene.ts` | The scene a recording is watched in |
 | `src/dev/build.ts` | The commit the build was made from |
 | `src/dev/debugText.ts` | The dev overlay's text |
-| `src/dev/devMenus.ts` | The dev build's Jump to and Cheats menus, and `openingWorld`, the snapshot a page opens in |
+| `src/dev/devMenus.ts` | The dev build's Jump to and Cheats menus and Start again, and `openingWorld`, the snapshot a page opens in |
 | `src/dev/lab/` | The asset lab, dev build only |
 | `src/dev/lab/catalogue.ts` | What it lists and how tweaks are written back, pure |
 | `src/dev/lab/lab.ts` | The lab scene's settings and its two side panels |
@@ -204,7 +205,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/growthart.py` | `npm run growthart`: repaints the finished buildings into the huts, the stone houses, their walls and the tower's lower looks, draws the bathhouse, the gate, the pool and what grows wild on the hill, and copies the two travellers from `art-src/growth/` |
 | `scripts/raisingart.py` | `npm run raisingart`: paints the ruined tower room from the whole one, and draws the sky through its hole, the four rune stones asleep, awake and lit, the plans and the boss heart's icon |
 | `scripts/queenart.py` | `npm run queenart`: cuts the mage queen's strips, her still, her four stones and what stands in her hall from the PixelLab pictures in `art-src/queen/`, and makes her death out of her own picture |
-| `scripts/descentart.py` | `npm run descentart`: cuts what stands in the rooms on the way down to the mage queen from the PixelLab pictures in `art-src/descent/`, and draws the camp's chalk marks and the ring round the small stones |
+| `scripts/descentart.py` | `npm run descentart`: cuts the old stair down to the mage queen from the PixelLab picture in `art-src/descent/`, and draws the last mage's chalk marks in her hall |
 | `scripts/raidart.py` | `npm run raidart`: cuts the Dusk Moth's, the Bark Ram's, the Balm Toad's, the Briar Mother's and the Slag Golem's strips and stills from the PixelLab pictures in `art-src/raid/`, and draws the weak and resisted marks, the gate arrows, the boss's skull and the element pips into the UI kit |
 | `scripts/lockart.py` | Draws the aim lock's ring, touch button and key hint |
 | `scripts/touchart.py` | Draws the green use face of the big touch button, the clear-runes touch button and its key hint |

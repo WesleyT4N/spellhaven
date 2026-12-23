@@ -194,17 +194,9 @@
   "queen-dust": { "file": "audio/sfx/queen-dust.mp3", "volume": 0.7 },
   "way-call": { "file": "audio/sfx/way-call.mp3", "volume": 0.6 },
   "stair-open": { "file": "audio/sfx/stair-open.mp3", "volume": 0.75 },
-  "slab-rise": { "file": "audio/sfx/slab-rise.mp3", "volume": 0.7 },
-  "trial-no": { "file": "audio/sfx/trial-no.mp3", "volume": 0.7 },
-  "bridge-rise": { "file": "audio/sfx/bridge-rise.mp3", "volume": 0.95 },
-  "stones-ring": { "file": "audio/sfx/stones-ring.mp3", "volume": 0.5 },
-  "stones-dull": { "file": "audio/sfx/stones-ring.mp3", "volume": 0.32, "rate": 0.72 },
-  "roots-wither": { "file": "audio/sfx/roots-wither.mp3", "volume": 0.95 },
   "siege-gathers": { "file": "audio/sfx/siege-gathers.mp3", "volume": 0.7 },
   "siege-thud": { "file": "audio/sfx/siege-thud.mp3", "volume": 0.5 },
   "siege-goes": { "file": "audio/sfx/siege-goes.mp3", "volume": 0.7 },
   "siege-ends": { "file": "audio/sfx/siege-ends.mp3", "volume": 0.65 },
-  "inn-opens": { "file": "audio/sfx/inn-opens.mp3", "volume": 0.45 },
-  "stream-dam": { "file": "audio/sfx/stream-dam.mp3", "volume": 0.85 },
-  "foes-rise": { "file": "audio/sfx/foes-rise.mp3", "volume": 0.7 }
+  "inn-opens": { "file": "audio/sfx/inn-opens.mp3", "volume": 0.45 }
 }

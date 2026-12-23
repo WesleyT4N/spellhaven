@@ -15,13 +15,12 @@ const DONE: Extract<GameEvent, { type: 'day-ended' }> = { type: 'day-ended', day
 
 export const siegeTools: FeatureTools = {
   commands: {
-    siege: { takes: '<before|on|won|dawn|over>', does: 'the night the queen attacks: before it (he sees it begin as he goes down the old stair), on, on with her already beaten (it ends as he leaves her hall), the morning after with everybody still in the inn, or long over (an edit)', run: ({ a, line }, out) => {
+    siege: { takes: '<before|on|won|dawn|over>', does: 'the night the queen attacks: before it (he sees it begin as he comes into her hall), on (he has to be in her hall), on with her already beaten (it ends as he leaves her hall), the morning after with everybody still in the inn, or long over (an edit)', run: ({ a, line }, out) => {
       const phase = PHASES.find(p => p === a);
       if (!phase) throw new Error(`"${line}": siege is one of ${PHASES.join(', ')}`);
       out.edit(w => {
         const won = phase !== 'before' && phase !== 'on';
         w.siege = { phase: phase === 'won' ? 'on' : phase, shown: phase !== 'before', wait: 0 };
-        w.descent.below = phase === 'on' || phase === 'won';
         w.duel.phase = won ? 'over' : 'waits';
         if (won) { const hall = stateIn(w, HALL); hall.actors = hall.actors.filter(x => x.kind !== 'monster'); }
         if (phase === 'dawn') shelterAll(w); else while (letOut(w));
@@ -30,9 +29,9 @@ export const siegeTools: FeatureTools = {
   },
   recipes: [
     // on the mountain before the open stair; in the queen's hall with her gone; and in the town the morning after
-    { id: 'siege-begins', label: 'Last attack: it begins', from: 'day-6', script: `${READY}; way 1; siege before; area mountain; tp 12.1 7.4; face north; mana 999` },
-    { id: 'siege-ends', label: 'Last attack: she is gone', from: 'day-6', script: `${READY}; way 6; area hall; siege won; mana 999` },
-    { id: 'siege-dawn', label: 'Last attack: next morning', from: 'day-6', script: `${READY}; way 6; siege dawn; area mountain; tp 12.1 7.4; mana 999` },
+    { id: 'siege-begins', topic: 'queen', label: 'Last attack: it begins', from: 'day-6', script: `${READY}; way 1; siege before; area mountain; tp 12.1 7.4; face north; mana 999` },
+    { id: 'siege-ends', topic: 'queen', label: 'Last attack: she is gone', from: 'day-6', script: `${READY}; way 1; area hall; siege won; mana 999` },
+    { id: 'siege-dawn', topic: 'queen', label: 'Last attack: next morning', from: 'day-6', script: `${READY}; way 1; siege dawn; area mountain; tp 12.1 7.4; mana 999` },
   ],
   script: () => [
     entryOf({ id: 'siege.gathers', section: 'Story', group: 'The mage queen', label: 'Her monsters attack the town', note: 'A cutscene, the first time the mage goes down the old stair: the monsters at the east gate, the shield opening over the inn, and how it holds. One line for each. It has to say that nobody is in danger, however long he takes.', max: 110, min: 3, most: 3, tokens: ['{town}', '{name}'] }),

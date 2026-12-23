@@ -33,10 +33,9 @@ function before(id: string): World {
 const castAt = (w: World, runes: readonly string[], shape: string): ReturnType<typeof play> =>
   play(w, `mana 99; ${runes.map(r => `rune ${runeNo(r)}`).join('; ')}; shape ${shape}; cast; wait 90`);
 
-// ---- one for each element and each shape, and the first two need nothing a new game lacks; the one on the way down is over and above them
-const TRAIL = ECHOES.filter(e => !e.half);
-assert.deepEqual(TRAIL.map(e => e.runes.join()).sort(), RUNES.map(r => r.id).sort());
-assert.deepEqual(TRAIL.map(e => e.shape).sort(), [...SHAPE_IDS].sort());
+// ---- one for each element and each shape, and the first two need nothing a new game lacks
+assert.deepEqual(ECHOES.map(e => e.runes.join()).sort(), RUNES.map(r => r.id).sort());
+assert.deepEqual(ECHOES.map(e => e.shape).sort(), [...SHAPE_IDS].sort());
 assert.ok(ECHOES.slice(0, 2).every(e => START_SHAPES.includes(e.shape)));
 
 for (const e of ECHOES) {
@@ -99,7 +98,7 @@ for (const e of ECHOES.filter(x => x.floor === undefined)) {
     assert.ok(!solidAt(area, at.x + dx, at.y + dy), `${e.id}'s ground is clear at ${dx},${dy}`);
   }
 }
-// ---- the answer to a wrong spell is shown whole: several parts are wider than a mark's card unless it says so
+// ---- the answer to a wrong spell is shown whole: a spell of two runes has three parts, more than a mark's card holds unless it says so
 for (const parts of [1, 2, 3]) {
   const mark = answerMark(newWorld(), Array.from({ length: parts }, () => ({ icon: 'shape_ring', right: true })), 20);
   assert.ok(Math.max(MARK_HALF, mark.half ?? 0) >= (parts - 1) * 15 + 14, `an answer of ${parts} parts is cut off`);

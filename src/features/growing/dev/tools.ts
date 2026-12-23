@@ -33,9 +33,9 @@ export const growingTools: FeatureTools = {
   recipes: [
     // the growing town: a load of stone to give to a home at once, and gold for the tower's first repairs; then the same
     // town a good deal later, with the first newcomer's building up, and with both
-    { id: 'growing-town', label: 'Growing town: the first stones', from: 'day-2', script: 'grow; build farmhouse stone; jobs 2; gold 400; give firewood 12; give ore 12; give thorn 8; give shroom 6; area town; tp 26.6 18.3; face n' },
-    { id: 'growing-bath', label: 'Growing town: with a bathhouse', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; jobs 2; build bathhouse stone; build waygate 0; upgrade pot; unwild fallen; unwild door-weeds; unwild briars; gold 300; give ore 12; area town; tp 36.2 19.4; face e' },
-    { id: 'growing-gate', label: 'Growing town: bath and gate', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; build cottage stone; build bathhouse stone; build waygate stone; unwild; gold 300; give ore 12; area town; tp 43 18.6; face n' },
+    { id: 'growing-town', topic: 'growing', label: 'The first stones', from: 'day-2', script: 'grow; build farmhouse stone; jobs 2; gold 400; give firewood 12; give ore 12; give thorn 8; give shroom 6; area town; tp 26.6 18.3; face n' },
+    { id: 'growing-bath', topic: 'growing', label: 'With a bathhouse', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; jobs 2; build bathhouse stone; build waygate 0; upgrade pot; unwild fallen; unwild door-weeds; unwild briars; gold 300; give ore 12; area town; tp 36.2 19.4; face e' },
+    { id: 'growing-gate', topic: 'growing', label: 'With bath and way gate', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; build cottage stone; build bathhouse stone; build waygate stone; unwild; gold 300; give ore 12; area town; tp 43 18.6; face n' },
   ],
   script: growingScript,
   preview: growingPreview,

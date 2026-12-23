@@ -29,7 +29,7 @@ export const queenTools: FeatureTools = {
   },
   enter: { [HALL]: intoHall },
   recipes: [
-    { id: 'queen', label: 'The mage queen: the duel', from: 'day-5', script: 'teach; give potion-blue 6; give potion-red 6; area hall; mana 999' },
+    { id: 'queen', topic: 'queen', label: 'The duel', from: 'day-5', script: 'teach; give potion-blue 6; give potion-red 6; area hall; mana 999' },
   ],
   marks: w => (w.mage.area !== HALL ? [] : w.duel.spells.flatMap(p => ('y' in p ? [{ x: p.x, y: p.y, ch: p.kind === 'mark' ? 'x' : p.kind === 'ball' ? '*' : '@' }] : p.kind === 'wave' ? [{ x: p.x, y: p.gap - TILE, ch: '|' }, { x: p.x, y: p.gap + TILE, ch: '|' }] : []))),
   script: () => [

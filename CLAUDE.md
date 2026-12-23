@@ -17,7 +17,8 @@ The docs are maintained, not written once. Every PR that changes what they descr
 | Changes a model or a box (`art-src/models/`, a box entry in `shapes.json`, a box sprite's size or foot point) | `npm run models`, and commit the changed files in `assets/models/` |
 | Changes an npm script, the build, or CI | `docs/architecture/build.md` or `testing.md`, and the command table in `README.md` |
 | Adds or changes a test file | The test table in `docs/architecture/testing.md` |
-| Adds or changes a snapshot recipe (`RECIPES` in `src/dev/snapshots.ts`) | The recipe table in `docs/architecture/playtest-tools.md` |
+| Adds something new to play: a feature, a system, an area, a monster | A snapshot recipe that opens in it (see "Every new feature can be tried at once" below) |
+| Adds or changes a snapshot recipe (`RECIPES` in `src/dev/snapshots.ts`, or a feature's `recipes`) | The recipe table in `docs/architecture/playtest-tools.md` |
 | Changes controls | `docs/architecture/input.md` and the "Run it" paragraph in `README.md` |
 | Adds or changes a line of the script (dialogue, story text, goals, hints) | `script/script.json`, the entry's row in `src/dev/scriptCatalogue.ts`, and `docs/SCRIPT.md` if it is a new family of entries |
 | Changes the script editor page (`script/editor/`) or its previews (`src/dev/scriptPreview.ts`, or a screen they draw) | `docs/SCRIPT.md` (and `docs/architecture/script.md` if how the previews work changed); then rebuild with `npm run build:editor` and republish `dist-editor/index.html` to the editor's page |
@@ -45,6 +46,16 @@ These are standing rules from Wes, the repo owner, for the claude.ai artifact pa
 - Temporary pages (one-off proposal, option and comparison pages) are deleted once their decision is made and acted on.
 - Never delete the long-lived pages: the two builds above, the script editor page, the design doc, the MVP plan and the architecture doc. When unsure whether a page is temporary, ask before deleting.
 - Deleting a page cannot be undone, and its link stops working.
+
+## Every new feature can be tried at once
+
+Wes, 2026-12-22: "I want to be able to quickly play test and iterate on every new game feature we add." So every PR that adds or changes something to play ships, in the same PR, a quick way to play it in the dev build:
+
+- **A save state in the Jump to menu.** Add a recipe (`RECIPES` in `src/dev/snapshots.ts`, or `recipes` in the feature's dev tools) that stands the mage right where the new thing shows, with all he needs in his bag, runes and mana, so nothing has to be played first. A feature with stages (a first look, half way, finished, a fight) gets one for each stage worth trying alone. If the dev script cannot set the state up, add a command that does.
+- **Its place in the menu.** Give the recipe the `topic` it belongs to. A new part of the game gets a topic of its own at the head of `src/dev/topics.ts`, naming its docs page, so the newest thing is first in the menu.
+- **Its link.** Say in the PR description which entry of Jump to opens it. When the PR is merged and the dev build page is republished, give Wes the link that opens straight in it: the page's address with `#snapshot-<id>` at its end.
+
+`tests/snapshots.ts` fails when a docs page about something to play, a feature folder, an area or a kind of monster has no snapshot. It cannot see a new part of an old feature, so check that yourself.
 
 ## Code rules the docs rely on
 
