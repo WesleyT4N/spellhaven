@@ -324,6 +324,9 @@ export class LabScene implements Scene, FormHost {
   /** What the last drawing showed: its lines of text, and where each sprite of a folder landed, for a click. */
   private shown: Shown = { info: [], notes: [], tiles: [] };
 
+  /** The test ground's world is shown between the panels, and the HD stage's canvas with it. */
+  worldPart(): { x: number; w: number } | null { return this.tab === 'play' ? stageRect() : null; }
+
   draw(c: Ctx): void {
     this.shown = { info: [], notes: [], tiles: [] };
     if (this.tab === 'play') onStage(c, stageRect(), () => this.ground.draw(c));

@@ -794,6 +794,7 @@ export class Diorama {
     const o = overRect, L = frontLift, front = this.frontB;
     front.length = 0;
     this.q(front, o.x, o.y + L, L, o.x + o.w, o.y + L, L, o.x, o.y + o.h + L, L, o.x + o.w, o.y + o.h + L, L, 0, 2 * o.h, o.w, 2 * o.h, 0, 3 * o.h, o.w, 3 * o.h, 0, 0, 0, 0, 0, 0, 0);
+    front.sync();
     this.draw(front);
     this.draw(this.glows);
 
