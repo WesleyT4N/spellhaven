@@ -21,7 +21,7 @@
   },
   "gameplay": {
     "content-tables.md": "0afbe30a099f",
-    "features.md": "59afd9282347",
+    "features.md": "44358c4d3406",
     "plugging-in.md": "6204a3a93075"
   },
   "villagers-requests": {
@@ -30,7 +30,7 @@
     "quests.md": "234e8ec500bf"
   },
   "store-alchemy": {
-    "store.md": "2011f4fdf38b",
+    "store.md": "e8d7ae031d4d",
     "garden.md": "554a8814a701",
     "drops.md": "580491817b21",
     "tower-upgrades.md": "90e6716e6513"
@@ -47,7 +47,7 @@
     "memory.md": "5189c30a115c"
   },
   "growing-town": {
-    "growing-town.md": "678f83e78b26"
+    "growing-town.md": "7d185faf8c73"
   },
   "scenes-input": {
     "scenes.md": "0e00b3c6e741",
@@ -88,9 +88,9 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "1cbf5c35ff26",
+    "testing.md": "134228f5b4ab",
     "releases.md": "de8cf10cd77c",
-    "verification-tools.md": "aa2f98e7d01a"
+    "verification-tools.md": "aacdac8e9525"
   },
   "stand-ins": {
     "not-here-yet.md": "85f5bca647f0"
