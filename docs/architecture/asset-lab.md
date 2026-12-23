@@ -1,6 +1,6 @@
 # Asset lab
 
-`src/dev/lab/`, dev build only. One screen to look at every sprite, character animation, spell effect, model and sound the game ships, to tweak the numbers kept beside them, and to try spells in a playable test ground. Open it with F2 or by adding `#lab` to the address (`#lab/fx/lock-on` opens one entry, `#lab/play/fx:campfire` the test ground with a world effect); F2 goes back to the game where it was left.
+`src/dev/lab/`, dev build only. One screen to look at every sprite, character animation, spell effect, model and sound the game ships, to tweak the numbers kept beside them, and to try spells in a playable test ground. Open it with F2 or by adding `#lab` to the address (`#lab/fx/lock-on` opens one entry, `#lab/play/fx:campfire` the test ground with a world effect, `#spell-lab` the test ground with its [spell reach sliders](#spell-reach)); F2 goes back to the game where it was left.
 
 ![The asset lab on the Effects tab](../media/lab.png)
 
@@ -37,7 +37,7 @@ flowchart LR
 - The Models tab draws the file as it is, with the canvas rather than the stage: the model turning, seen from the stage's own angle, each face wearing its piece of the sprite and darkened or lightened by its shade, or (Show: on its sprite) the sprite with every face's edges drawn over it where the stage puts them from the front, which is where each corner lands on its own pixel, and the foot point marked. Turn stops and starts it; `labview fitted=true` shows it on its sprite from a drive script.
 - The Sounds tab lists the rows of `audio/sounds.json` and `audio/music.json` and plays a file with a plain `Audio` element at the `volume` and `rate` its row gives it, not through `engine/audio.ts`, so a track's loop points are not heard there.
 - What is not editable: anything kept in code and not in a JSON asset (the one-frame villagers' and monsters' feet point in `characterView.ts`, the content tables in `src/game/data/`), and colours or scale, which no asset has a field for.
-- `window.spellhavenLab` is the lab's hook: `open(tab, entry)`, `close()`, `isOpen()`, `list(tab)`, `step(n)`, `view({...})`, `set(file, path, value)`, `dirty()`, `save(file)`, `state()`, and for the test ground `cast(spell)`, `world` and `log()`.
+- `window.spellhavenLab` is the lab's hook: `open(tab, entry)`, `close()`, `isOpen()`, `list(tab)`, `step(n)`, `view({...})`, `set(file, path, value)`, `dirty()`, `save(file)`, `state()`, and for the test ground `cast(spell)`, `reach(spell, field, value)`, `world` and `log()`.
 
 ## The test ground
 
@@ -52,7 +52,7 @@ flowchart LR
   list["Spell list (every spell under each shape)<br/>spellPresses: shape, runes, then cast"] --> step
   step -- "PlayScene.step(controls)" --> scene
   step --> tend["tendRange<br/>mana topped up, targets come back"]
-  scene -- "events" --> log["What happened<br/>the last twelve events"]
+  scene -- "events" --> log["What happened<br/>the last forty events"]
   scene -- "drawn between the panels" --> canvas["game canvas"]
 ```
 
@@ -60,3 +60,24 @@ flowchart LR
 - The mage starts facing a dummy (monster rows from `data/monsters.ts`, standing still). A villager at half health stands by for heals. With the switches on, mana is topped up every step, a dummy that dies is back after 90 steps, and a healed villager is hurt again.
 - Slow motion (down to a tenth), pause and single steps slow the whole game, sounds included. In slow motion the keys are still read 60 times a second and merged, so a quick tap is not lost between two game steps.
 - While it steps and draws the test ground, the lab narrows the screen (`within` in `gfx.ts`, which sets `view.x` and `view.w` and puts them back) to the space between the panels, so the camera and HUD centre there and a click presses what is drawn under it. The lab's `worldPart()` gives `main.ts` the same space, and the HD stage's canvas is laid over that part of the screen alone (`placeStage`): the stage fills its canvas, so the two must be the same shape or the world is stretched.
+
+### Spell reach
+
+![The spell lab on a phone: Sprinkle's distance and area as sliders beside the game](../media/lab-reach.png)
+
+For trying how far spells reach and how wide they land, by playing. It opens from Cheats (Spell lab), from `#spell-lab` in the address, or by picking a spell in the test ground's list, and it follows the last spell cast.
+
+```mermaid
+flowchart LR
+  form["reachForm.ts<br/>a slider and - / + for each number"] --> sr["SpellReach (reach.ts)<br/>set: kept to the number's range and steps"]
+  sr -- "in place" --> table["the Shape objects of<br/>data/spells.ts"]
+  table --> rules["spells.ts: the next cast"]
+  table --> fx["recipeFor: the effect,<br/>fitted to the new reach"]
+  table --> area["drawSpellArea (devBoxes.ts)<br/>the outline on the ground"]
+  sr -- "text()" --> copy["Copy changes<br/>Spray, one rune: Area 72 (was 56)"]
+```
+
+- A bolt has a range and a speed, a spray a distance and an area, a ring an area, a wall a distance and a length, all in map pixels (a tile is 32). Spells that share a reach change together, and the panel names them; "every Spray together" changes the whole shape, each spell by the same share.
+- The outline shows where the picked spell would land from where the mage stands. It has a switch of its own.
+- A change is felt in the test ground and in the game under the lab, until the page is loaded again. Nothing is saved: Copy changes gives the numbers that differ as text, to be written into `data/spells.ts`. Put back undoes them all.
+- On a screen under 1000 pixels wide (a phone) the test ground has one panel with buttons for a thumb, on the right, or under the game when the phone is held upright. It picks the spell itself, by shape and runes, since the list is not shown; Hide folds it away and a Spells button brings it back. The other tabs are laid out for a computer.

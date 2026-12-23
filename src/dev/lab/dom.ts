@@ -28,6 +28,22 @@ const CSS = `
 .lab .list button:hover { border-color: #a8642f; }
 .lab .list button.on { background: #6a3d1f; border-color: #ffe37a; }
 .lab .list button.group { color: #ffe37a; margin-top: 8px; text-transform: uppercase; letter-spacing: .06em; }
+.lab b { font-weight: normal; }
+.lab b.mod { color: #ffe37a; }
+.lab [hidden], .lab[hidden], .lab-open[hidden] { display: none; }
+.lab .knob { margin: 8px 0; }
+.lab .knob .row { flex-wrap: nowrap; }
+.lab .knob button { width: 40px; height: 36px; font-size: 18px; flex: none; }
+.lab .knob input { flex: 1; min-width: 0; height: 36px; accent-color: #ffe37a; }
+.lab.small { font-size: 14px; touch-action: pan-y; }
+.lab.small h2 { font-size: 13px; }
+.lab.small button, .lab.small select, .lab.small label { min-height: 40px; }
+.lab.small button, .lab.small select { padding: 4px 10px; }
+.lab.small select { flex: 1; min-width: 0; }
+.lab.small .shapes button { flex: 1; padding: 4px 2px; }
+.lab.small input[type=checkbox] { width: 22px; height: 22px; }
+.lab.small .knob button { width: 44px; height: 44px; }
+.lab-open { position: fixed; z-index: 20; right: 0; top: 38%; padding: 12px 10px; font: 14px ui-monospace, Menlo, Consolas, monospace; color: #ffe37a; background: #2a2230f2; border: 2px solid #a8642f; border-right: 0; border-radius: 6px 0 0 6px; }
 `;
 
 let styled = false;

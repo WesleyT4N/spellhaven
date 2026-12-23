@@ -5,9 +5,9 @@
 // stand while it does), and two different elements add a
 // blend where they meet (steam, magma, a fiery wind, mending, mist, sand). The named spells keep their hand-made
 // recipes from spellRecipes.ts; every other spell is built here, once, and kept. Numbers are Claude's picks.
-import { findSpell, sizeOf, type Shape, type SpellRow } from '../game/data/spells';
-import { HELD, type Emitter } from './particles';
-import { RECIPES, fireHit, fireTrail, type Recipe } from './spellRecipes';
+import { findSpell, sizeOf, type Shape, type Size, type SpellRow } from '../game/data/spells';
+import { HELD, type Emitter, type Range } from './particles';
+import { RECIPES, fireHit, fireTrail, type Drawn, type Recipe } from './spellRecipes';
 
 const E = [1, 0, 0] as const;
 type Element = 'fire' | 'water' | 'earth' | 'wind';
@@ -204,14 +204,60 @@ const BLEND: Record<Pair, Omit<Emitter, 'at'>> = {
 };
 const isPair = (key: string): key is Pair => key in BLEND;
 
-/** How far a shape reaches: a bolt's range, a spray's or a ring's radius. */
-const reachOf = (shape: Shape): number => shape.kind === 'bolt' ? shape.range : shape.kind === 'wall' ? shape.len / 2 : shape.radius;
+/** The reach the parts above were written and tuned for. A built spray or ring is laid out at this size, then `fitted` to its spell's. */
+const DRAWN: Record<'spray' | 'ring', Record<Size, Drawn>> = {
+  spray: { one: { dist: 30, radius: 26 }, twice: { dist: 40, radius: 44 }, two: { dist: 38, radius: 34 } },
+  ring: { one: { dist: 0, radius: 40 }, twice: { dist: 0, radius: 52 }, two: { dist: 0, radius: 48 } },
+};
+/** The length of wall that takes the counts above. */
+const WALL_DRAWN = 40;
 
 /** A spell's elements, each with how it looks in it: the same element twice is one bigger, fuller part; two different ones share the space. */
 function partsOf(spell: SpellRow): Array<[Element, Part]> {
-  const els = spell.runes.filter(isElement), size = sizeOf(spell.runes), reach = reachOf(spell.shape);
+  const els = spell.runes.filter(isElement), size = sizeOf(spell.runes), shape = spell.shape;
+  const reach = shape.kind === 'bolt' ? shape.range : shape.kind === 'wall' ? shape.len / 2 : DRAWN[shape.kind][size].radius;
   return size === 'twice' && els[0] ? [[els[0], { k: 1.4, c: 1.5, reach }]]
     : els.map(el => [el, { k: size === 'two' ? 0.8 : 1, c: size === 'two' ? 0.6 : 1, reach }]);
+}
+
+const times = (r: Range, k: number): Range => typeof r === 'number' ? r * k : [r[0] * k, r[1] * k];
+/** The most a wider spell adds to the particles put out, so a very wide one does not weigh on a phone. */
+const MOST_MORE = 2;
+
+/**
+ * An emitter written for one reach, laid out for another. What comes down in the patch or spreads from his feet is
+ * `wide` times as wide; what is thrown ahead of him goes `far` times as far. A wider patch is filled by more particles
+ * and by bigger clouds and flames, so it is as full as the small one was.
+ */
+function fit(e: Emitter, wide: number, far: number): Emitter {
+  const thrown = e.dir !== undefined && e.dir[0] > 0.5, more = Math.max(0.5, Math.min(MOST_MORE, wide));
+  const flat = e.kind === 'ring' || e.kind === 'light' || e.kind === 'disc', soft = e.kind === 'puff' || e.kind === 'ember';
+  const out: Emitter = { ...e };
+  if (e.speed !== undefined && thrown) out.speed = times(e.speed, far);
+  if (e.spread !== undefined && thrown) out.spread = e.spread * wide;
+  if (e.off && thrown) out.off = [e.off[0] * far, e.off[1], e.off[2]];
+  if (!thrown && e.at !== 'staff') {
+    if (e.shape) out.shape = {
+      ...e.shape,
+      ...(e.shape.disc !== undefined ? { disc: e.shape.disc * wide } : {}),
+      ...(e.shape.ring !== undefined ? { ring: times(e.shape.ring, wide) } : {}),
+      ...(e.shape.box ? { box: [e.shape.box[0] * wide, e.shape.box[1] * wide, e.shape.box[2]] as const } : {}),
+    };
+    if (e.radial !== undefined) out.radial = times(e.radial, wide);
+    if (e.r) out.r = [e.r[0], times(e.r[1], wide)];
+  }
+  if (!flat && e.n !== undefined && e.n > 1) out.n = Math.round(e.n * more);
+  if (e.rate !== undefined) out.rate = e.rate * more;
+  if (soft && e.size) out.size = [e.size[0] * Math.sqrt(more), e.size[1] * Math.sqrt(more)];
+  return out;
+}
+
+/** A spray's or a ring's recipe laid out for the reach its spell has now. */
+export function fitted(recipe: Recipe, drawn: Drawn, shape: Shape): Recipe {
+  if (shape.kind !== 'spray' && shape.kind !== 'ring') return recipe;
+  const dist = shape.kind === 'spray' ? shape.dist : 0;
+  const wide = shape.radius / drawn.radius, far = (dist + shape.radius) / (drawn.dist + drawn.radius);
+  return { fx: recipe.fx.map(e => fit(e, wide, far)), hit: recipe.hit };
 }
 
 /** Build a spell's effect from its parts. */
@@ -220,7 +266,7 @@ export function buildRecipe(spell: SpellRow): Recipe {
   for (const [el, p] of partsOf(spell)) {
     if (shape.kind === 'bolt') { const r = BOLT[el](p); fx.push(...r.fx); hit.push(...r.hit); }
     else if (shape.kind === 'spray') fx.push(...SPRAY[el](p));
-    else if (shape.kind === 'wall') fx.push(WALL_STAMP[el], ...WALL[el].rise(p, shape.len));
+    else if (shape.kind === 'wall') fx.push(WALL_STAMP[el], ...WALL[el].rise({ ...p, c: p.c * Math.min(MOST_MORE, shape.len / WALL_DRAWN) }, shape.len));
     else fx.push(...RING[el](p));
   }
   const pair = [...new Set(spell.runes.filter(isElement))].sort().join('+');
@@ -230,7 +276,8 @@ export function buildRecipe(spell: SpellRow): Recipe {
     else if (shape.kind === 'spray' || shape.kind === 'wall') fx.push({ ...blend, at: 'target', t: 0.15 });
     else fx.push({ ...blend, at: 'feet', t: 0.1 });
   }
-  return { fx, hit };
+  const recipe: Recipe = { fx, hit };
+  return shape.kind === 'spray' || shape.kind === 'ring' ? fitted(recipe, DRAWN[shape.kind][sizeOf(spell.runes)], shape) : recipe;
 }
 
 /** How a standing pillar of a wall spell looks, and how it comes down, built from the spell's parts and kept. */
@@ -247,16 +294,17 @@ export function pillarLook(id: string): PillarLook | undefined {
   return look;
 }
 
-const built = new Map<string, Recipe>();
-/** The effect of the spell with this id: a named spell's own recipe, or one built from its parts and kept. */
+const built = new Map<string, { reach: string; recipe: Recipe }>();
+/** A reach as one word. The asset lab can change a spell's while the page is open, and its effect is then laid out again. */
+const reachKey = (s: Shape): string => s.kind === 'bolt' ? 'bolt' : s.kind === 'ring' ? `${s.radius}` : s.kind === 'wall' ? `${s.len}` : `${s.dist} ${s.radius}`;
+/** The effect of the spell with this id, laid out to the spell's reach and kept: a named spell's own recipe, or one built from its parts. */
 export function recipeFor(id: string): Recipe | undefined {
-  const own = RECIPES.get(id);
-  if (own) return own;
-  const have = built.get(id);
-  if (have) return have;
   const spell = findSpell(id);
   if (!spell) return undefined;
-  const recipe = buildRecipe(spell);
-  built.set(id, recipe);
+  const reach = reachKey(spell.shape), have = built.get(id);
+  if (have?.reach === reach) return have.recipe;
+  const own = RECIPES.get(id);
+  const recipe = !own ? buildRecipe(spell) : own.drawn ? fitted(own, own.drawn, spell.shape) : own;
+  built.set(id, { reach, recipe });
   return recipe;
 }

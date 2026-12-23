@@ -3,7 +3,7 @@
 // and shows it on the Test ground tab; the switches in the panel are this object's own fields.
 import type { Ctx } from '../../engine/gfx';
 import { STEP_HZ } from '../../game/clock';
-import { spellRow } from '../../game/data/spells';
+import { findSpell, spellRow } from '../../game/data/spells';
 import type { Intent } from '../../game/intent';
 import { readControls, type Controls } from '../../scenes/controls';
 import { rowShapes } from '../../scenes/layout';
@@ -16,6 +16,9 @@ import { mergeControls, newRange, spellPresses, tendRange, type Range } from './
 /** What the list calls a world effect (`fx:campfire`) and the heading over a shape's spells (`shape:ring`). Any other key is a spell's id. */
 export const FX = 'fx:', SHAPE = 'shape:';
 
+/** How many events the panel keeps: a wide spell reports one for everything it lands on, and its cast should still be there. */
+const LOG = 40;
+
 export class TestGround {
   /** Its own play scene and World, apart from the game the lab was opened over. Made when the tab first opens. */
   private made: { scene: PlayScene; range: Range } | null = null;
@@ -25,6 +28,12 @@ export class TestGround {
   respawn = true;
   /** Draw the hitboxes and reaches (scenes/devBoxes.ts) over the world. */
   boxes = false;
+  /** Draw where the picked spell would land if he cast it now. */
+  area = true;
+  /** The picked spell, for its area. */
+  spell = '';
+  /** Called when he casts a spell, by whatever keys or buttons, with its id: the panel shows the spell last cast. */
+  onCast: (spell: string) => void = () => undefined;
   /** The last few events, newest last. */
   log: string[] = [];
   /** The log in the panel. */
@@ -83,9 +92,10 @@ export class TestGround {
     const events = g.scene.step(controls);
     this.playEffect(g.scene);
     tendRange(g.scene.world, g.range, this);
+    for (const e of events) if (e.type === 'spell-cast' && e.actor === g.scene.world.mage.id) this.onCast(e.spell);
     if (!events.length) return;
     this.log.push(...events.map(e => `${g.scene.world.step}: ${formatEvent(e)}`.slice(0, 110)));
-    this.log.splice(0, Math.max(0, this.log.length - 12));
+    this.log.splice(0, Math.max(0, this.log.length - LOG));
     this.logEl.textContent = this.log.join('\n');
   }
 
@@ -102,6 +112,7 @@ export class TestGround {
   draw(c: Ctx): void {
     if (!this.made) return;
     this.made.scene.showBoxes = this.boxes;
+    this.made.scene.showArea = (this.area && findSpell(this.spell)?.shape) || null;
     this.made.scene.draw(c);
   }
   drawText(c: Ctx): void { this.made?.scene.drawText(c); }

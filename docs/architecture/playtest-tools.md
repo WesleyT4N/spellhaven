@@ -123,6 +123,7 @@ Opened from the title screen, a jumped game is played like any other and saves i
 | `request-board` | `day-2` | `area town; clock 9:00; tp 26.7 12.7; face n`: before the request board with several notes on it |
 | `jobs` | `day-5` | `area town; teach; gold 50; job wick-cat; job tobin-beetles; job maren-hearth; job daily-washing; job daily-trough; job isolde-forge; tp 26.5 12.8; face n; clock 9:00; mana 999`: at the board, with six jobs open: three marks over heads, notes on the board, the cat on the roof |
 | `reactions` | `day-3` | `area forest; teach; regrow; clock 11:00; calm; tp 31 11.6; face e; mana 999; give potion-blue 9; monster bramble-imp 33.4 11.6`: before a Bramble Imp and the others of the clearing, all standing still, with every shape, for trying shapes, states and reactions |
+| `spell-crowd` | `day-3` | `unwild; area hill; teach; xp 1000; wait 2; clock 11:00; calm; tp 25 13.4; face e; mana 999; give potion-blue 9; monster capling 26.6 13.4; monster bramble-imp 27.6 12.8; monster capling 27.8 14.1; monster bramble-imp 25.6 11.7; monster capling 23.2 12.6; monster bramble-imp 23.3 14.2; monster capling 25.2 15.2`: by the tower's fence with seven monsters standing still around him, some ahead and some behind, for seeing how many a spray, a ring or a wall catches |
 | `skills` | `day-5` | `area town; xp 150; wait 2; learn thick-cloak; learn deep-well; clock 9:00; wait 2`: on the square with five skills learned and three points to spend: the grimoire opens on the skill tree |
 | `twin-runes` | `day-8` | `area town; xp 130; wait 2; learn thrift; learn walking-words; learn free-magic; clock 9:00; mana 999; wait 2`: on the square with the Magic branch walked down to its last skill and the points for it: learn Twin runes and cast two runes together |
 | `skills-late` | `day-5` | `area town; xp 1000; wait 2; learn green-thumb; learn thrift; learn deep-well; learn walking-words; learn fresh-spring; learn free-magic; learn nimble; learn thick-cloak; learn power; learn woodcraft; learn good-neighbour; learn rock-reader; clock 9:00; wait 2`: the skill tree nearly full, with the points for the rest of it |
@@ -176,6 +177,7 @@ flowchart LR
 | Copy the last minutes | Shows that recording's code in the moment box, with how many seconds it holds |
 | Paste a code | Opens an empty moment box. Load keeps a pasted moment and starts it as a game that never saves, opens a pasted recording in the replay scene, or says the text is not a code this build can read |
 | Forget kept moments | Clears the page's kept moments |
+| Spell lab | Opens the asset lab's test ground on its [spell reach sliders](asset-lab.md#spell-reach) |
 | Gold +100 | Adds 100 gold |
 | 5 of every item | Five of every item but the staff into the bag |
 | Unlock runes, bench, defenses | Every rune's unlock, brewing and the defenses |

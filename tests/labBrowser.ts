@@ -191,6 +191,24 @@ try {
   await game.page.goto(`${game.url}#lab/anims/${encodeURIComponent('characters/mage/mage.json#cast')}`);
   await game.page.waitForFunction(() => window.spellhavenLab?.isOpen(), undefined, { timeout: 15000 });
   assert.deepEqual(await lab(l => { const s = l.state(); return [s.tab, s.pick]; }), ['anims', 'characters/mage/mage.json#cast']);
+  // on a small screen the spell lab is the game and one panel: it picks the spell, a tap makes it wider, and it folds away
+  await game.page.setViewportSize({ width: 863, height: 360 });
+  await game.page.goto(`${game.url}#spell-lab`);
+  await game.page.waitForFunction(() => window.spellhavenLab?.isOpen() && window.spellhavenLab.state().tab === 'play', undefined, { timeout: 15000 });
+  const panel = game.page.locator('.lab.right'), changes = panel.locator('textarea');
+  assert.equal(await game.page.locator('.lab.left').isVisible(), false, 'no room for the list');
+  const side = await panel.boundingBox();
+  assert.ok(side && side.width <= 300 && side.x + side.width <= 863, `the panel leaves room for the game: ${JSON.stringify(side)}`);
+  await panel.locator('.shapes button', { hasText: 'Ring' }).click();
+  assert.equal(await lab(l => l.state().pick), 'sprinkle:ring');
+  await panel.locator('button[title="More area"]').click();
+  assert.match(await changes.inputValue(), /^Ring, one rune: Area \d+ \(was \d+\)$/);
+  await panel.locator('button', { hasText: 'Put back' }).click();
+  assert.equal(await changes.isVisible(), false, 'nothing is changed any more');
+  await panel.locator('button', { hasText: 'Hide' }).click();
+  assert.equal(await panel.isVisible(), false);
+  await game.page.locator('.lab-open').click();
+  assert.equal(await panel.isVisible(), true);
   assert.deepEqual(game.errors, [], 'no page errors along the way');
 } finally {
   await game.close();
