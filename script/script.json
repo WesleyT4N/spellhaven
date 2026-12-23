@@ -888,8 +888,14 @@
   "garden.full": [
     "The garden can't hold any more plots."
   ],
+  "growth.level": [
+    "The town has reached level {n}!"
+  ],
   "growth.stones": [
     "A load of stone has come to the square."
+  ],
+  "growth.plans.title": [
+    "Rebuilding the town"
   ],
   "growth.lay.title": [
     "Whose home is next?"
@@ -1186,6 +1192,9 @@
   ],
   "raise.rest": [
     "Build the rest of the tower first."
+  ],
+  "growth.travellers.wait": [
+    "Homes first. We can wait for the next stones."
   ],
   "growth.choose.title": [
     "Who starts building?"

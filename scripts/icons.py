@@ -119,6 +119,33 @@ ICONS = {
         '.....aea.....',
         '......a......',
     ]),
+    # the town's level: a house, and what earns it: a finished job (a pinned note)
+    'icon_home': ({'a': INK, 'b': 'c8352f', 'c': '7a1f2b', 'd': CREAM, 'e': GREY, 'f': 'a8642f'}, [
+        '......a......',
+        '.....aba.....',
+        '....abbba....',
+        '...abbbbba...',
+        '..abbbbbbba..',
+        '.accccccccca.',
+        'aaaaaaaaaaaaa',
+        '.adddaaaddea.',
+        '.addafffadea.',
+        '.addafffadea.',
+        '.addafffadea.',
+        '.aaaaaaaaaaa.',
+    ]),
+    'icon_note': ({'a': INK, 'b': CREAM, 'c': GREY, 'd': 'c8352f'}, [
+        '...aada...',
+        'aaaadddaaa',
+        'abbbbdbbba',
+        'abaaaaabba',
+        'abbbbbbbba',
+        'abaaaaaaba',
+        'abbbbbbbba',
+        'abaaaabcca',
+        'abbbbbcaa.',
+        'aaaaaaaa..',
+    ]),
 }
 
 kit_path = os.path.join(ROOT, 'kit.json')

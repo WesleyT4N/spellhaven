@@ -1,0 +1,30 @@
+// The town's own levels: how much town XP each takes, how far the town has come, and what of its buildings that has
+// paid for. Each level after the first brings one building: the four homes, then the two the travellers build. How the XP
+// is earned is town.ts, and the numbers are tables.ts. Plain readers over `world.town`.
+import { HOMES, LEVEL_XP, NEWCOMERS, TOP_LEVEL } from './tables';
+import type { Site, TownState } from './town';
+
+/** The town XP, all told, that a level takes: none for the first. */
+export const xpFor = (level: number): number => (level <= 1 ? 0 : LEVEL_XP.first + LEVEL_XP.next * (level - 2));
+
+/** The level an amount of town XP makes: 1 at none, up to TOP_LEVEL. */
+export function townLevel(xp: number): number {
+  let level = 1;
+  while (level < TOP_LEVEL && xp >= xpFor(level + 1)) level++;
+  return level;
+}
+/** How far the town is into its level: the XP it has of what the next one takes. At the top it is full. */
+export function townProgress(xp: number): { done: number; of: number } {
+  const level = townLevel(xp), from = xpFor(level), of = xpFor(level + 1) - from;
+  return level >= TOP_LEVEL ? { done: LEVEL_XP.next, of: LEVEL_XP.next } : { done: xp - from, of };
+}
+
+/** Has this building had its stones: laid, or standing? */
+export const begun = (site: Site | undefined): boolean => site?.look === 'laid' || site?.look === 'stone';
+/** Buildings the town's levels have brought and that are not begun yet. */
+export function buildingsDue(t: TownState): number {
+  const have = HOMES.filter(h => begun(t.homes[h.id])).length + NEWCOMERS.filter(n => begun(t.newcomers[n.id])).length;
+  return Math.max(0, townLevel(t.xp) - 1 - have);
+}
+/** Is every building of the town begun? */
+export const allBegun = (t: TownState): boolean => HOMES.every(h => begun(t.homes[h.id])) && NEWCOMERS.every(n => begun(t.newcomers[n.id]));

@@ -83,7 +83,7 @@ export const overview: Section = {
       say: 'So when something new arrives, it lands in one of these places. The other tabs take them one at a time.',
       tail: 1.6,
       cuts: [
-        { setup: 'day 5; grow; build inn stone; build farmhouse stone; build smithy stone; jobs 2; build bathhouse stone; unwild; area town; clock 10:00; tp 31 17.4; face s; wait 2', keys: n => (n < 50 ? { x: -1 } : { y: 1 }) },
+        { setup: 'day 5; grow; build inn stone; build farmhouse stone; build smithy stone; townlevel 6; build bathhouse stone; unwild; area town; clock 10:00; tp 31 17.4; face s; wait 2', keys: n => (n < 50 ? { x: -1 } : { y: 1 }) },
         { on: 'other', setup: 'floors 3; area hill; teach; clock 19:40; tp 18.5 15; face n; wait 2', look: () => ({ x: 17 * 32, y: 11 * 32, h: 60, zoom: 1.05 }) },
       ],
       over: s => { const k = while_(s, 0.2, ['other']); layers(s, { engine: k, rules: k, scenes: k }, 'rules'); },

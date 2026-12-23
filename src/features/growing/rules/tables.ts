@@ -1,19 +1,21 @@
 // The growing town as tables: the homes that start as huts and become stone houses, the two travellers and what each
 // would build, what each finished building does when a spell lands on it, and what grows wild on the tower's hill.
 // Decided (Wes, 2026-12-21): a stone house is raised with spells, the mage picks whose home is next from a list, and
-// both travellers stay, one after the other. Everything else here is a placeholder of Claude's:
-// who the travellers are, every number, and which spell wakes what. The rules are town.ts.
+// both travellers stay, one after the other. Decided (Wes, 2026-12-22): the town has XP of its own, from finished jobs
+// and won defense nights, each level of it brings one building, and the first home comes about day 8 and the fourth
+// about day 17. Everything else here is a placeholder of Claude's: who the travellers are, every number, and which
+// spell wakes what. The rules are town.ts, and the levels are counted in levels.ts.
 import type { Tag } from '../../../game/effects';
 
 /** The four elements a building can be asked for. */
 export type Element = Extract<Tag, 'fire' | 'water' | 'earth' | 'wind'>;
 
-/** Finished requests, whoever asked, that bring a load of stone: enough for one home. */
-export const JOBS_PER_LOAD = 2;
+/** Town XP: what a finished request is worth, whoever asked, and what a won defense night is. */
+export const TOWN_XP = { job: 1, night: 10 } as const;
+/** Town XP for the town's second level, which brings the first building, and for each level after it. */
+export const LEVEL_XP = { first: 30, next: 15 } as const;
 /** Earth spells that raise a building's walls; one wind spell then sets its roof. */
 export const COURSES = 3;
-/** Stone homes before the travellers come. */
-export const HOMES_FOR_TRAVELLERS = 2;
 
 export interface HomeRow {
   /** The prop it is in game/areas/town.ts, which keeps its id and its door whatever it looks like. */
@@ -56,6 +58,8 @@ export const NEWCOMERS: readonly NewcomerRow[] = [
   { id: 'sela', name: 'Sela', building: 'bathhouse', boon: { id: 'bath', wakes: ['water', 'fire'] } },
   { id: 'orrin', name: 'Orrin', building: 'waygate', boon: { id: 'way', wakes: ['fire', 'water', 'earth', 'wind'] } },
 ];
+/** The town's top level: it starts at 1, and each level after brings one building. */
+export const TOP_LEVEL = 1 + HOMES.length + NEWCOMERS.length;
 export const newcomerRow = (id: string | null): NewcomerRow | undefined => NEWCOMERS.find(n => n.id === id);
 
 /** Where the way gate leads, by the element that lit it, and where he comes out (in tiles). */
@@ -87,6 +91,6 @@ export const POND = 'pond';
 /** The tower's looks from the outside, by how many of its floors stand (game/areas/floors.ts). */
 export const TOWER_LOOKS = ['tower-ruin', 'tower-mended', 'tower-open', 'tower'] as const;
 
-/** What the interact key does at a traveller, the load of stone and the hot bath, as a prop's `use`, and the word for it on the touch screen's button. */
-export const TRAVELLER_USE = 'traveller', STONES_USE = 'stones', BATHE_USE = 'bathe';
-export const GROWING_USES = { [TRAVELLER_USE]: 'Talk', [STONES_USE]: 'Build', [BATHE_USE]: 'Bathe' } as const;
+/** What the interact key does at a traveller, the load of stone, the town's plans and the hot bath, as a prop's `use`, and the word for it on the touch screen's button. */
+export const TRAVELLER_USE = 'traveller', STONES_USE = 'stones', TOWN_PLANS_USE = 'town-plans', BATHE_USE = 'bathe';
+export const GROWING_USES = { [TRAVELLER_USE]: 'Talk', [STONES_USE]: 'Build', [TOWN_PLANS_USE]: 'Plans', [BATHE_USE]: 'Bathe' } as const;

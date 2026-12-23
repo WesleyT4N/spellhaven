@@ -24,8 +24,8 @@ export const growingTown: Section = {
     scene({
       say: 'Finish requests, and a load of stone arrives. You choose whose home it goes to.',
       cuts: [
-        { setup: `${HUTS}; jobs 2; tp 26.6 19; face n; wait 2`, look: on(26.6, 17, 1.6) },
-        { on: 'choose', setup: `${HUTS}; jobs 2; tp 26.6 18.3; face n; wait 2`, hud: 1, keys: press({ 1: { interact: true } }), each: (s, t) => { if (t > 1.2 && t < 1.23 || t > 2 && t < 2.03) s.hook.ui({ down: true }); } },
+        { setup: `${HUTS}; townlevel 2; tp 26.6 19; face n; wait 2`, look: on(26.6, 17, 1.6) },
+        { on: 'choose', setup: `${HUTS}; townlevel 2; tp 26.6 18.3; face n; wait 2`, hud: 1, keys: press({ 1: { interact: true } }), each: (s, t) => { if (t > 1.2 && t < 1.23 || t > 2 && t < 2.03) s.hook.ui({ down: true }); } },
       ],
       tail: 2.2,
     }),
@@ -38,7 +38,7 @@ export const growingTown: Section = {
     scene({
       say: 'Travellers come to stay. One opens a bathhouse. One builds a gate that takes you to the hill, the beach, the mountain or the forest.',
       cuts: [
-        { setup: `${HUTS}; build inn stone; build farmhouse stone; area forest; wait 4; area town; tp 29.6 17.4; face n; wait 20`, look: on(29.6, 15.8, 1.6) },
+        { setup: `${HUTS}; build inn stone; build farmhouse stone; build smithy stone; build cottage stone; townlevel 6; area forest; wait 4; area town; tp 29.6 17.4; face n; wait 20`, look: on(29.6, 15.8, 1.6) },
         { on: 'bathhouse', setup: `${DONE}; area town; tp 36.2 19.6; face e; wait 2`, look: on(36, 18.4, 1.45), keys: press(spells([4, 'water'], [50, 'fire'])) },
         { on: 'gate', setup: `${DONE}; area town; tp 43 18.8; face n; wait 2`, look: on(43, 17.2, 1.5), keys: n => ({ ...press(spells([6, 'fire'], [66, 'water'], [126, 'earth'], [186, 'wind']))(n), ...(n > 262 ? { y: -1 } : {}) }) },
       ],
