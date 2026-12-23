@@ -6,11 +6,11 @@
     "saves.md": "b878326fbc49"
   },
   "world-time": {
-    "day-loop.md": "04648367d8ed",
-    "areas.md": "a80c963b0130",
+    "day-loop.md": "39abf7826a78",
+    "areas.md": "a999636cb21c",
     "tide.md": "baaf5acecdbe",
     "land.md": "6bf3dedf87f8",
-    "saves.md": "4d0f47060cc8"
+    "saves.md": "b878326fbc49"
   },
   "mage-spells": {
     "mage.md": "e00727ac9ee5",
@@ -25,8 +25,8 @@
     "plugging-in.md": "6204a3a93075"
   },
   "villagers-requests": {
-    "villagers.md": "19bc70aadbf8",
-    "requests.md": "d391f0051ff4",
+    "villagers.md": "86741636713c",
+    "requests.md": "fc47b35fb893",
     "quests.md": "234e8ec500bf"
   },
   "store-alchemy": {
@@ -37,22 +37,22 @@
   },
   "monsters-night": {
     "monsters.md": "183b3ed2488f",
-    "defense-night.md": "6af15c81e6f7",
+    "defense-night.md": "a5a378fb5234",
     "hit-feel.md": "f935ec8cda56"
   },
   "the-mine": {
-    "mine.md": "ff001a05266a"
+    "mine.md": "52736da73404"
   },
   "towns-memory": {
-    "memory.md": "e551820a2fb4"
+    "memory.md": "5189c30a115c"
   },
   "growing-town": {
     "growing-town.md": "678f83e78b26"
   },
   "scenes-input": {
-    "scenes.md": "af57575343fd",
-    "input.md": "46fdceeac9ad",
-    "settings.md": "3f3c85887ffc"
+    "scenes.md": "0e00b3c6e741",
+    "input.md": "93f785e29c2a",
+    "settings.md": "ae61b9948f0a"
   },
   "story-week": {
     "story.md": "4244b275146e"
@@ -91,5 +91,14 @@
     "testing.md": "fe5940f4b1f1",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "ef1d62feb748"
+  },
+  "stand-ins": {
+    "not-here-yet.md": "85f5bca647f0"
+  },
+  "weather": {
+    "weather.md": "27d500c72f07"
+  },
+  "raising-tower": {
+    "raising-the-tower.md": "96cad95a1131"
   }
 }
