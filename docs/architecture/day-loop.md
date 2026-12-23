@@ -1,11 +1,11 @@
 # The day loop
 
-`src/game/time.ts`, with the calendar it counts in in `src/game/calendar.ts`. The clock turns steps into game minutes: 19 steps are one minute (`STEPS_PER_MINUTE`), so a full day from 6 AM to 1 AM lasts 6 minutes 1 second of real time (`DAY_SECONDS`). While a defense night is on (`nightOn`), a minute takes 63 steps instead (`NIGHT_STEPS_PER_MINUTE`, read through `stepsPerMinute`): the night's waves are timed in game minutes, and this keeps the fight as long in real time as it was tuned (from 9 PM to 12:40 AM is at most 3 minutes 51 seconds, longer only while a raid's boss holds the clock at 12:39, see [The defense night](defense-night.md)). A defense day therefore lasts up to about 9 real minutes: under 5 until 9 PM, then the night. `world.time.minutes` counts from the midnight the day began on and runs past 1440 after midnight, so 1 AM is 1500. Nothing reads the real clock. The World is not stepped while an overlay is open, so the clock stops in every menu.
+`src/game/time.ts`, with the calendar it counts in in `src/game/calendar.ts`. The clock turns steps into game minutes: 25 steps are one minute (`STEPS_PER_MINUTE`), so a full day from 6 AM to 1 AM lasts 7 minutes 55 seconds of real time (`DAY_SECONDS`). While a defense night is on (`nightOn`), a minute takes 63 steps instead (`NIGHT_STEPS_PER_MINUTE`, read through `stepsPerMinute`): the night's waves are timed in game minutes, and this keeps the fight as long in real time as it was tuned (from 9 PM to 12:40 AM is at most 3 minutes 51 seconds, longer only while a raid's boss holds the clock at 12:39, see [The defense night](defense-night.md)). A defense day therefore lasts up to about 10 real minutes: a little over 6 until 9 PM, then the night. `world.time.minutes` counts from the midnight the day began on and runs past 1440 after midnight, so 1 AM is 1500. Nothing reads the real clock. The World is not stepped while an overlay is open, so the clock stops in every menu.
 
 ```mermaid
 stateDiagram-v2
   [*] --> awake: new game, day 1 at 6 AM
-  awake --> awake: each step, 19 steps to a game minute (63 on a defense night)
+  awake --> awake: each step, 25 steps to a game minute (63 on a defense night)
   awake --> night: sleep at the bed (day-ended, slept)
   awake --> night: the clock reaches 1 AM (day-ended, passed-out)
   night --> awake: slept, wake at 6 AM with full mana (day-started)

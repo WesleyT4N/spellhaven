@@ -4,7 +4,7 @@ import type { GameEvent } from '../../../game/events';
 export type MineEvent =
   /** An earth spell chipped a rock. */
   | { type: 'rock-chipped'; prop: string; rock: string; chips: number; of: number; x: number; y: number; /** Steps of hit pause it started. */ pause: number }
-  /** A rock broke. `hole`: the floor's hidden hole was under it. */
+  /** A rock broke. `hole`: one of the floor's hidden holes was under it. */
   | { type: 'rock-broken'; prop: string; rock: string; item: string; count: number; hole: boolean; x: number; y: number; pause: number }
   /** The mage came onto a floor. */
   | { type: 'floor-entered'; floor: number; /** Deeper than ever before. */ reached: boolean; /** A new lift stop. */ lift: boolean; /** How he came: in at the mouth, down the lift, or through a hole. */ by: 'mouth' | 'lift' | 'hole' }
