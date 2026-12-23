@@ -4,5 +4,101 @@
     "world.md": "e4387e007615",
     "events.md": "edb8cd601737",
     "saves.md": "b878326fbc49"
+  },
+  "world-time": {
+    "day-loop.md": "39abf7826a78",
+    "areas.md": "a999636cb21c",
+    "tide.md": "baaf5acecdbe",
+    "land.md": "6bf3dedf87f8",
+    "saves.md": "b878326fbc49"
+  },
+  "mage-spells": {
+    "mage.md": "e00727ac9ee5",
+    "runes.md": "22c9eb0a25a9",
+    "spells.md": "890373b2b949",
+    "states.md": "10290fb88d57",
+    "skills.md": "d21503298b01"
+  },
+  "gameplay": {
+    "content-tables.md": "0afbe30a099f",
+    "features.md": "360b4e8a4c31",
+    "plugging-in.md": "6204a3a93075"
+  },
+  "villagers-requests": {
+    "villagers.md": "86741636713c",
+    "requests.md": "fc47b35fb893",
+    "quests.md": "234e8ec500bf"
+  },
+  "store-alchemy": {
+    "store.md": "2011f4fdf38b",
+    "garden.md": "554a8814a701",
+    "drops.md": "580491817b21",
+    "tower-upgrades.md": "90e6716e6513"
+  },
+  "monsters-night": {
+    "monsters.md": "183b3ed2488f",
+    "defense-night.md": "a5a378fb5234",
+    "hit-feel.md": "f935ec8cda56"
+  },
+  "the-mine": {
+    "mine.md": "52736da73404"
+  },
+  "towns-memory": {
+    "memory.md": "5189c30a115c"
+  },
+  "growing-town": {
+    "growing-town.md": "678f83e78b26"
+  },
+  "scenes-input": {
+    "scenes.md": "0e00b3c6e741",
+    "input.md": "93f785e29c2a",
+    "settings.md": "ae61b9948f0a"
+  },
+  "story-week": {
+    "story.md": "4244b275146e"
+  },
+  "last-mages-trail": {
+    "trail.md": "ec24fe278170"
+  },
+  "way-down": {
+    "the-way-down.md": "c108f48da38b"
+  },
+  "mage-queen": {
+    "the-duel.md": "3b54898d5971"
+  },
+  "night-she-attacks": {
+    "the-last-attack.md": "ca2968dd14e3"
+  },
+  "supper": {
+    "the-supper.md": "92037b6da292"
+  },
+  "assets": {
+    "assets.md": "5b833c25f66d",
+    "hd-stage.md": "0e0d382f4dd1",
+    "ink-outlines.md": "2933cef319fe",
+    "ground-shadows.md": "7732cf6f6d40",
+    "sound.md": "78436a015d9e",
+    "asset-lab.md": "70457ca64db4"
+  },
+  "overview": {
+    "../ARCHITECTURE.md": "1459829817a5"
+  },
+  "the-script": {
+    "script.md": "11ead511cf08"
+  },
+  "build-testing": {
+    "build.md": "fab3ad05e61a",
+    "testing.md": "fe5940f4b1f1",
+    "releases.md": "de8cf10cd77c",
+    "verification-tools.md": "ef1d62feb748"
+  },
+  "stand-ins": {
+    "not-here-yet.md": "85f5bca647f0"
+  },
+  "weather": {
+    "weather.md": "27d500c72f07"
+  },
+  "raising-tower": {
+    "raising-the-tower.md": "96cad95a1131"
   }
 }

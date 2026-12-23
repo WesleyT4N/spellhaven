@@ -7,6 +7,15 @@ export interface Word { text: string; start: number; end: number }
 /** A recorded line of narration: what was said, how long the recording is, and when each word falls. */
 export interface VoiceLine { text: string; secs: number; words: Word[] }
 
+/** A picture of something that is not the game itself, taken by the film script (screens.ts) before the scene begins. */
+export type Screen =
+  /** The asset lab, open on an entry, so many steps in, or so many further on than the picture before it if that was of the same entry. */
+  | { page: 'lab'; tab: string; entry?: string; steps?: number; view?: Readonly<Record<string, string | number | boolean>> }
+  /** The script editor, at an entry of the script, with this typed into its first line. */
+  | { page: 'editor'; entry: string; typed?: string }
+  /** A picture file, a star standing for whatever the build put in its name. */
+  | { page: 'file'; path: string };
+
 export interface Scene {
   /** What the narrator says. The recording's text must be the same, or the film script refuses to film. */
   say: string;
@@ -14,6 +23,8 @@ export interface Scene {
   written?: ReadonlyArray<readonly [said: string, written: string]>;
   /** The game this scene opens on: dev script (src/dev/script.ts), run on a plain world with seed 1. */
   setup: string;
+  /** Pictures of other pages the scene shows, by name (Shot.screen). */
+  screens?: Readonly<Record<string, Screen>>;
   /** Seconds of picture held after the line is over. Default 0.45. */
   tail?: number;
   /** Done once after the setup, before the first frame. */

@@ -18,12 +18,13 @@ class Filming {
   private scene = 0;
 
   /** Open a scene. Returns how many frames it takes. */
-  async open(id: string, scene: number, line: VoiceLine, only: number[] | null): Promise<number> {
+  async open(id: string, scene: number, line: VoiceLine, only: number[] | null, screens: Readonly<Record<string, string>>): Promise<number> {
     document.fonts.add(await DIGITS.load());
     this.section = must(SECTIONS.find(s => s.id === id), `the section ${id}`);
     this.scene = scene;
     const sc = must(this.section.scenes[scene], `scene ${scene}`), secs = line.secs + (sc.tail ?? 0.45);
     const shot = this.shot = new Shot(must(this.canvas.getContext('2d'), 'a 2D canvas'), window.spellhaven, secs, line.words, only);
+    for (const [name, url] of Object.entries(screens)) { const img = new Image(); img.src = url; await img.decode(); shot.screens.set(name, img); }
     shot.stand(sc.setup);
     await this.drawn();
     await sc.prepare?.(shot);
