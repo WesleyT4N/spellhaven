@@ -1,7 +1,7 @@
 // The mine's tables: the rocks earth spells break, the depth bands, each with its own monsters and rocks, and the
 // monsters and items the mine brings to the game.
 // Decided by Wes (2026-12-19): endless floors with a lift at every fifth, the way down by beating every monster
-// on a floor or by finding the hole under a rock, earth spells breaking rock (ore takes more hits), and a new group
+// on a floor or by finding a hole under a rock (more than one rock hides one, 2026-12-23), earth spells breaking rock (ore takes more hits), and a new group
 // of monsters every few floors. Every number here, the bands' floors and what each band holds are placeholders.
 
 import type { ItemRow } from '../../../game/data/items';
@@ -52,6 +52,8 @@ export interface Band {
   scatter: number;
   /** How many tries each room (but the entry room) gets at an outcrop of cave rock, one or two corners each way. */
   outcrops: number;
+  /** The share of each room's rocks (but the entry room's) with a hole down under them. A room with rocks always has one at least. */
+  holes: number;
   mix: Readonly<Record<string, number>>;
 }
 
@@ -61,8 +63,8 @@ export interface Band {
  * richer rock, deepstone among it.
  */
 export const BANDS: readonly Band[] = [
-  { id: 'upper', from: 1, monsters: ['rubble-mite', 'drip-slime'], count: [3, 5], rocks: 0.8, scatter: 0.35, outcrops: 10, mix: { stone: 0.72, ore: 0.22, crystal: 0.06 } },
-  { id: 'deep', from: 6, monsters: ['rubble-mite', 'drip-slime', 'lantern-shade'], count: [4, 7], rocks: 0.85, scatter: 0.4, outcrops: 12, mix: { stone: 0.49, ore: 0.3, crystal: 0.11, deepstone: 0.1 } },
+  { id: 'upper', from: 1, monsters: ['rubble-mite', 'drip-slime'], count: [3, 5], rocks: 0.8, scatter: 0.35, outcrops: 10, holes: 1 / 8, mix: { stone: 0.72, ore: 0.22, crystal: 0.06 } },
+  { id: 'deep', from: 6, monsters: ['rubble-mite', 'drip-slime', 'lantern-shade'], count: [4, 7], rocks: 0.85, scatter: 0.4, outcrops: 12, holes: 1 / 8, mix: { stone: 0.49, ore: 0.3, crystal: 0.11, deepstone: 0.1 } },
 ];
 
 /** The band a floor is in. */

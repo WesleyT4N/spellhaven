@@ -14,6 +14,7 @@ import { WALL_STEPS } from '../src/game/spells';
 import { covered, damsOf, HIGH_LEVEL, HIGH_TIDE, LOW_LEVEL, LOW_TIDE, tideArea, tideLevel, underTide } from '../src/game/tide';
 import { tideMark } from '../src/game/areas/sea';
 import { newActor } from '../src/game/actors';
+import { STEPS_PER_MINUTE } from '../src/game/time';
 import { newGame, newWorld, type World } from '../src/game/world';
 import { must } from '../src/must';
 
@@ -116,7 +117,7 @@ const pillars = (): number => stateIn(w, 'beach').actors.filter(a => isPillar(a)
 assert.equal(pillars(), banked.length);
 play(w, `wait ${WALL_STEPS + 10}`);
 assert.equal(pillars(), banked.length, 'a bank outlasts a wall');
-play(w, 'clock 18:59; wait 21');
+play(w, `clock 18:59; wait ${STEPS_PER_MINUTE + 2}`);
 assert.equal(w.time.minutes, HIGH_TIDE, 'high water');
 assert.ok(!underTide(w, 'beach', nets.x, nets.y), 'the bank kept the net flat dry through high water');
 events = play(w, 'clock 0:30; wait 2');
@@ -145,7 +146,7 @@ play(w, 'job daily-nets; wait 1');
 assert.equal(propStage(w, 'beach', 'nets'), 1, 'the nets are set out');
 const gold = w.progress.gold;
 play(w, wallAtNeck);
-events = play(w, 'area town; clock 18:59; wait 21');
+events = play(w, `area town; clock 18:59; wait ${STEPS_PER_MINUTE + 2}`);
 assert.deepEqual(eventsOf(events, 'request-done').map(e => e.request), ['daily-nets'], 'done as the tide turns, wherever the mage is');
 assert.ok(w.progress.gold > gold);
 assert.equal(propStage(w, 'beach', 'nets'), 0);

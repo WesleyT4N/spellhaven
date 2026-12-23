@@ -342,7 +342,7 @@ What was checked without ears: every file's length and level were measured, sile
 | `tree-crash` | A felled tree's crown hits the ground (1.5 s) | A felled tree crashing onto the forest floor |
 | `rock-chip` | An earth spell chips a rock in the mine | A sharp knock of stone on stone, a few grains falling |
 | `rock-break` | A rock in the mine breaks | A rock cracking apart and its pieces tumbling |
-| `hole-open` | The way down opens: the hidden hole under a broken rock, or the far hole once a floor's monsters are beaten | Rubble and grit falling away into a hole, a hollow rumble |
+| `hole-open` | The way down opens: a hidden hole under a broken rock, or the far hole once a floor's monsters are beaten | Rubble and grit falling away into a hole, a hollow rumble |
 | `mite-lunge` | The Rubble Mite's attack | A quick skittering lunge of a small stony creature |
 | `slime-spit` | The Drip Slime's attack | A wet gloopy spit |
 | `mine-ladder` | Going down into the mine at its mouth | Footsteps on wooden ladder rungs |

@@ -52,7 +52,7 @@ export const theMine: Section = {
       tail: 2.4,
     }),
     scene({
-      say: 'There are two ways down. Beat everything on the floor, or find the hole hiding under one of the rocks.',
+      say: 'There are two ways down. Beat everything on the floor, or find one of the holes hiding under its rocks.',
       cuts: [
         { setup: DOWN(3, 'tp 22.6 24.6; face e'), ready: s => { near(s, ['rubble-mite', 2.6, 0]); s.world.monsters.calm = true; }, keys: press({ 2: { lock: true }, ...spell(50, ['wind', 'wind'], 'bolt'), ...spell(110, ['water', 'water'], 'bolt'), ...spell(170, ['wind', 'wind'], 'bolt') }), look: () => ({ x: 24 * TILE, y: 24.8 * TILE, zoom: 1.5 }) },
         { on: 'find', setup: DOWN(3, 'tp 16.7 5.7; face e'), ready: s => { near(s); }, keys: press({ ...spell(10, ['earth', 'earth']), ...spell(75, ['earth', 'earth']) }), look: () => ({ x: 17.4 * TILE, y: 5.6 * TILE, zoom: 1.6 }) },

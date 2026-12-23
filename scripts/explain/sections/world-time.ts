@@ -12,7 +12,7 @@ export const worldTime: Section = {
   pages: ['day-loop.md', 'areas.md', 'tide.md', 'land.md', 'saves.md'],
   scenes: [
     scene({
-      say: 'A day in Spellhaven runs from six in the morning until one at night, and takes about six minutes to play.',
+      say: 'A day in Spellhaven runs from six in the morning until one at night, and takes about eight minutes to play.',
       cuts: [{
         setup: 'day 1; area town; clock 6:00; tp 22.5 16.5; face s; wait 2',
         // a whole day in the time the line takes: the clock is moved on, and the town keeps living in it
