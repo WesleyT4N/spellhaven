@@ -34,11 +34,11 @@ export const monstersNight: Section = {
       ],
     }),
     scene({
-      say: 'Every third night, at nine, they come for the town. Claw prints on the roads show the way they will take, so you know where to set your defenses.',
+      say: 'Every third night, at nine, they come for the town. Red arrows on the roads show the way they will take, so you know where to set your defenses.',
       cuts: [
         { ready: s => { raidDay(s, 'clock 20:59; tp 28 15.4; face w; wait 200; wave 3; wait 300'); }, speed: 1.2, look: (_, t) => ({ x: 25 * TILE, y: (13.4 + Math.min(2, t * 0.3)) * TILE, zoom: 1 }) },
-        { on: 'Claw', ready: s => { raidDay(s, 'clock 12:00; give barrier 2; tp 32 13.6; face e; wait 2; hold barrier; wait 30'); }, look: (_, t) => ({ x: (28 + Math.min(4, t * 1.2)) * TILE, y: 14 * TILE, zoom: 1 }) },
-        // the prints bend round the dome's ring as it is set down
+        { on: 'Red', ready: s => { raidDay(s, 'clock 12:00; give barrier 2; tp 32 13.6; face e; wait 2; hold barrier; wait 30'); }, look: (_, t) => ({ x: (28 + Math.min(4, t * 1.2)) * TILE, y: 14 * TILE, zoom: 1 }) },
+        // the arrows bend round the dome's ring as it is set down
         { on: 'set', keys: press({ 1: { cast: true } }), look: () => ({ x: 32 * TILE, y: 14 * TILE, zoom: 1 }) },
       ],
       tail: 1.8,

@@ -1,7 +1,7 @@
 // How the monsters of the night find the inn: a flow field over the town (every walkable half-tile's way to the
 // inn's door, which keeps to the middle of the roads and counts a raised barrier or a wall spell's pillar as a long
 // detour), and marchOn, which monsters.ts asks where to go. raidWays is the same way worked out beforehand, gate by
-// gate, for the prints the player plans his defenses by (scenes/raidWaysView.ts).
+// gate, for the arrows the player plans his defenses by (scenes/raidWaysView.ts).
 // Fields are worked out from the World and never saved. wayTo is the same for a villager walking to anybody in town, by the shortest way.
 import { alive, isPillar, type Actor, type Feet } from '../actors';
 import { areaH, areaW, canStand, terrainAtPx, type Area } from '../area';

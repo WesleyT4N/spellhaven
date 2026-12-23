@@ -72,7 +72,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/propFx.ts` | Which props burn, smoke or drip, by the sprite they show, and where on each |
 | `src/scenes/shieldView.ts` | `ShieldView`, the shield over the inn as a dome of toon particles, and the HUD's tab with the stones charged for it |
 | `src/scenes/defenseView.ts` | The defenses, their effects, `BarrierView`, the barriers' domes, and the night's panel with the gates the wave comes by and the boss's bar |
-| `src/scenes/raidWaysView.ts` | The claw prints on the town's ground that show which way the raid will come, and which gates it comes by (`raidGates`) |
+| `src/scenes/raidWaysView.ts` | The red arrows on the town's ground that show which way the raid will come, and which gates it comes by (`raidGates`) |
 | `src/scenes/notes.ts` | Pickup notes over the mage as what he caught goes into the bag |
 | `src/scenes/remarks.ts` | What a villager says over their head, typed out in their babble voice on a small paper box: when a spell soaks or muddies them, when they see the mage do something, and when they pass news on |
 | `src/scenes/monsterView.ts` | Monsters, a boss's clip for each move, warning rings, globs and boulders, the pip of the element a monster is weak to, the aim lock's ring |

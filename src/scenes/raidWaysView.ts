@@ -1,6 +1,5 @@
-// The ways the raid will take, as claw prints on the ground: along each road from its gate to the inn, toes the way the
-// monsters will walk, with a brighter stretch running along them toward the inn, so the player can see where a trap, a
-// ward or a barrier does the most. They are bold while he has a defense in hand, faint for the rest of a defense day
+// The ways the raid will take, as red arrows on the ground: along each road from its gate to the inn, pointing and
+// sliding the way the monsters will walk, so the player can see where a trap, a ward or a barrier does the most. They are bold while he has a defense in hand, faint for the rest of a defense day
 // until the first wave walks in, and gone otherwise. The ways are the rules' own (raidWays in game/defense/field.ts),
 // with the barriers he has set down, so moving one bends them at once.
 // Drawn on the stage's `shining` sheet, so they lie on the ground and still show after dark. Looks only: nothing here is saved.
@@ -36,24 +35,23 @@ export function waysShown(world: World): number {
 }
 const BOLD = 1, FAINT = 0.55;
 
-/** The prints: how far apart along the way, how far to its left and right by turns, how far from a way's two ends they fade, and how near each other two roads' prints may lie before one is left out. */
-const GAP = 24, SIDE = 7, FADE = 28, CLOSE = 14;
-/** The brighter stretch: from one to the next along the way in pixels, how many pixels it runs at a time and how many steps lie between (each run sends the prints to the graphics card again, so not every frame), and how strong a print is outside it. */
-const RUN = 192, STRIDE = 16, EVERY = 12, DIM = 0.6;
-/** How many ways a print can point, and its picture's size. */
+/** The arrows: how far apart along the way, how far from a way's two ends they fade, and how near each other two roads' arrows may lie before one is left out. */
+const GAP = 24, FADE = 28, CLOSE = 14;
+/** How they slide: how many pixels at a time (from one of the way's points to the next), and how many steps lie between (each move sends the arrows to the graphics card again, so not every frame). */
+const STRIDE = WAY_STEP, EVERY = 12;
+/** How many ways an arrow can point, and its picture's size. */
 const TURNS = 32, SIZE = 19;
 const pictures: HTMLCanvasElement[] = [];
 
-/** A print turned one of TURNS ways: a pad and three toes, worked out pixel by pixel so it is as crisp as the rest of the art, with a rim of ink. */
-function claw(turn: number): HTMLCanvasElement {
+/** An arrow turned one of TURNS ways: a chevron worked out pixel by pixel, so it is as crisp as the rest of the art, with a rim of ink. */
+function arrow(turn: number): HTMLCanvasElement {
   const known = pictures[turn];
   if (known) return known;
   const cv = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }), g = must(cv.getContext('2d'), 'a 2D canvas');
   const a = turn / TURNS * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), mid = (SIZE - 1) / 2;
   const inside = (x: number, y: number): boolean => {
-    const along = (x - mid) * c + (y - mid) * s, across = Math.abs((y - mid) * c - (x - mid) * s);
-    const oval = (at: number, out: number, long: number, wide: number): boolean => ((along - at) / long) ** 2 + ((across - out) / wide) ** 2 <= 1;
-    return oval(-2.5, 0, 3.3, 3.6) || oval(4, 0, 2.8, 1.5) || oval(2.8, 4, 2.6, 1.4);
+    const along = (x - mid) * c + (y - mid) * s, across = Math.abs((y - mid) * c - (x - mid) * s), back = along + across * 0.9;
+    return across <= 6.3 && back >= -0.6 && back <= 4.8;
   };
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     const on = inside(x, y);
@@ -66,41 +64,42 @@ function claw(turn: number): HTMLCanvasElement {
   return cv;
 }
 
-/** One print: its picture and where it goes, how far along the way it lies from the inn, and how much of it the way's ends leave. */
-interface Claw { pic: HTMLCanvasElement; x: number; y: number; left: number; ends: number }
-/** The prints last laid out, and the ways they were laid along: raidWays hands back the same ways until one changes. */
-let laid: { along: Array<RaidWay['points']>; claws: Claw[] } = { along: [], claws: [] };
+/** One arrow: its picture and where it goes, and how much of it the way's ends leave. */
+interface Arrow { pic: HTMLCanvasElement; x: number; y: number; ends: number }
+/** The arrows last laid out, a set for each place in their slide, and the ways they were laid along: raidWays hands back the same ways until one changes. */
+let laid: { along: Array<RaidWay['points']>; sets: Arrow[][] } = { along: [], sets: [] };
 
-function clawsAlong(ways: readonly RaidWay[]): Claw[] {
-  if (laid.along.length === ways.length && ways.every((w, i) => laid.along[i] === w.points)) return laid.claws;
-  const claws: Claw[] = [], put: Array<{ x: number; y: number }> = [];
+function arrowsAlong(ways: readonly RaidWay[], slid: number): Arrow[] {
+  if (laid.along.length !== ways.length || !ways.every((w, i) => laid.along[i] === w.points)) laid = { along: ways.map(w => w.points), sets: [] };
+  const known = laid.sets[slid];
+  if (known) return known;
+  const arrows: Arrow[] = [], put: Array<{ x: number; y: number }> = [];
   for (const { points } of ways) {
     const long = (points.length - 1) * WAY_STEP;
-    // counted from the inn, so where two ways join their prints fall on the same spots
-    for (let n = 1; n * GAP < long; n++) {
-      const left = n * GAP, i = points.length - 1 - left / WAY_STEP, at = points[i], back = points[Math.max(0, i - 3)], on = points[i + 3];
-      if (!at || !back || !on || put.some(p => Math.hypot(p.x - at.x, p.y - at.y) < CLOSE)) continue;
+    // counted from the inn, so where two ways join their arrows fall on the same spots
+    for (let left = GAP - slid; left < long; left += GAP) {
+      const i = points.length - 1 - left / WAY_STEP, at = points[i];
+      if (!at || put.some(p => Math.hypot(p.x - at.x, p.y - at.y) < CLOSE)) continue;
       put.push(at);
-      const way = Math.atan2(on.y - back.y, on.x - back.x), side = n % 2 ? SIDE : -SIDE;
-      claws.push({
-        pic: claw(Math.round(way / (Math.PI * 2) * TURNS + TURNS) % TURNS), left, ends: Math.min(1, left / FADE, (long - left) / FADE),
-        x: Math.round(at.x - Math.sin(way) * side - SIZE / 2), y: Math.round(at.y + Math.cos(way) * side - SIZE / 2),
+      const back = points[i - 3] ?? at, on = points[i + 3] ?? at;
+      arrows.push({
+        pic: arrow(Math.round(Math.atan2(on.y - back.y, on.x - back.x) / (Math.PI * 2) * TURNS + TURNS) % TURNS),
+        x: Math.round(at.x - SIZE / 2), y: Math.round(at.y - SIZE / 2), ends: Math.min(1, left / FADE, (long - left) / FADE),
       });
     }
   }
-  laid = { along: ways.map(w => w.points), claws };
-  return claws;
+  laid.sets[slid] = arrows;
+  return arrows;
 }
 
 /** Draw the ways that show now on the ground, over the part of the map the screen covers. */
 export function drawRaidWays(g: Ctx, world: World, r: { x: number; y: number; w: number; h: number }): void {
   const shown = waysShown(world);
   if (!shown) return;
-  const run = Math.floor(world.step / EVERY) * STRIDE;
-  for (const c of clawsAlong(raidWays(world, raidGates(world)))) {
-    if (c.x < r.x - SIZE || c.y < r.y - SIZE || c.x > r.x + r.w || c.y > r.y + r.h) continue;
-    g.globalAlpha = shown * c.ends * (DIM + (1 - DIM) * (0.5 + 0.5 * Math.cos((c.left + run) / RUN * Math.PI * 2)));
-    g.drawImage(c.pic, c.x, c.y);
+  for (const a of arrowsAlong(raidWays(world, raidGates(world)), Math.floor(world.step / EVERY) * STRIDE % GAP)) {
+    if (a.x < r.x - SIZE || a.y < r.y - SIZE || a.x > r.x + r.w || a.y > r.y + r.h) continue;
+    g.globalAlpha = shown * a.ends;
+    g.drawImage(a.pic, a.x, a.y);
   }
   g.globalAlpha = 1;
 }

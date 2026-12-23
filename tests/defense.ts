@@ -408,7 +408,7 @@ for (const row of MONSTERS.filter(m => !m.own)) {
   assert.ok(through, 'with its road closed a monster goes through the barrier, not round it over the grass');
 }
 
-// ---- the roads: the raid keeps to them from every gate, and the prints the player sees are the way it really walks
+// ---- the roads: the raid keeps to them from every gate, and the arrows the player sees are the way it really walks
 {
   /** Whether a point is on a road (dirt or cobbles), or within a few pixels of one at a bend. */
   const onRoad = (x: number, y: number): boolean => [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]].some(([dx = 0, dy = 0]) => { const t = terrainAtPx(town, x + dx, y + dy); return t === 'dirt' || t === 'cobble'; });
