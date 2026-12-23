@@ -4,7 +4,7 @@
 import { hurtBox, vecOf, type Actor } from '../game/actors';
 import { hitBox } from '../game/area';
 import { attackOf, monsterRow } from '../game/data/monsters';
-import { spellRow } from '../game/data/spells';
+import { spellRow, type Shape } from '../game/data/spells';
 import { lockTarget } from '../game/mage';
 import { AIM_CONE, aimShot, SHOT_PAD } from '../game/spells';
 import type { World } from '../game/world';
@@ -27,6 +27,25 @@ export const DEV_BOX_LEGEND: ReadonlyArray<{ color: string; text: string }> = [
 const ring = (c: Ctx, x: number, y: number, r: number): void => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke(); };
 const seg = (c: Ctx, x0: number, y0: number, x1: number, y1: number): void => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
 const outline = (c: Ctx, x: number, y: number, halfW: number, halfD: number): void => c.strokeRect(x - halfW + 0.5, y - halfD + 0.5, halfW * 2 - 1, halfD * 2 - 1);
+
+/** Where a spell of this shape would land if the mage cast it now: a shot's way, the circle a spray or a ring covers, or the line a wall rises on. */
+export function drawSpellArea(c: Ctx, world: World, shape: Shape): void {
+  const m = world.mage;
+  c.save();
+  c.lineWidth = 1;
+  c.strokeStyle = 'rgba(90, 216, 255, 0.95)';
+  if (shape.kind === 'bolt') {
+    const v = aimShot(world, m, shape.range);
+    seg(c, m.x, m.y, m.x + v.x * shape.range, m.y + v.y * shape.range);
+  } else if (shape.kind === 'spray' || shape.kind === 'wall') {
+    const o = lockTarget(world), d = o ? Math.hypot(o.x - m.x, o.y - m.y) : 0;
+    const v = o && d > 1e-6 ? { x: (o.x - m.x) / d, y: (o.y - m.y) / d } : vecOf(m.dir);
+    const cx = m.x + v.x * shape.dist, cy = m.y + v.y * shape.dist;
+    if (shape.kind === 'spray') ring(c, cx, cy, shape.radius);
+    else seg(c, cx + v.y * shape.len / 2, cy - v.x * shape.len / 2, cx - v.y * shape.len / 2, cy + v.x * shape.len / 2);
+  } else ring(c, m.x, m.y, shape.radius);
+  c.restore();
+}
 
 /** Draw every box and reach for the mage's area, in map pixels (call inside the camera transform). */
 export function drawDevBoxes(c: Ctx, world: World): void {
@@ -53,25 +72,11 @@ export function drawDevBoxes(c: Ctx, world: World): void {
   // shots in flight: a shot lands when this box meets a hurt box
   c.strokeStyle = 'rgba(255, 90, 210, 1)';
   for (const s of world.spells.shots) outline(c, s.x, s.y, SHOT_PAD, SHOT_PAD);
-  // the spell being cast: where a shot will leave, the circle a spray or a ring covers, or the line a wall rises on
-  c.strokeStyle = 'rgba(90, 216, 255, 0.95)';
-  const facing = vecOf(m.dir);
-  if (m.state === 'cast' && m.casting) {
-    const shape = spellRow(m.casting).shape;
-    if (shape.kind === 'bolt') {
-      const v = aimShot(world, m, shape.range);
-      seg(c, m.x, m.y, m.x + v.x * shape.range, m.y + v.y * shape.range);
-    } else if (shape.kind === 'spray' || shape.kind === 'wall') {
-      const o = lockTarget(world), d = o ? Math.hypot(o.x - m.x, o.y - m.y) : 0;
-      const v = o && d > 1e-6 ? { x: (o.x - m.x) / d, y: (o.y - m.y) / d } : facing;
-      const cx = m.x + v.x * shape.dist, cy = m.y + v.y * shape.dist;
-      if (shape.kind === 'spray') ring(c, cx, cy, shape.radius);
-      else seg(c, cx + v.y * shape.len / 2, cy - v.x * shape.len / 2, cx - v.y * shape.len / 2, cy + v.x * shape.len / 2);
-    } else ring(c, m.x, m.y, shape.radius);
-  } else {
+  if (m.state === 'cast' && m.casting) drawSpellArea(c, world, spellRow(m.casting).shape);
+  else {
     // not casting: the cone a shot's aim assist looks in
     c.strokeStyle = 'rgba(90, 216, 255, 0.5)';
-    const a = Math.atan2(facing.y, facing.x);
+    const facing = vecOf(m.dir), a = Math.atan2(facing.y, facing.x);
     for (const side of [-1, 1]) seg(c, m.x, m.y, m.x + Math.cos(a + side * AIM_CONE) * 60, m.y + Math.sin(a + side * AIM_CONE) * 60);
   }
   // monster hits: a lunge's reach round the monster, a slam's ring ahead of it, a glob's splat where it will land

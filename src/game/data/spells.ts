@@ -40,6 +40,17 @@ export type Shape =
 export type Size = 'one' | 'twice' | 'two';
 export const sizeOf = (runes: readonly string[]): Size => runes.length < 2 ? 'one' : runes[0] === runes[1] ? 'twice' : 'two';
 
+/**
+ * How far each shape reaches for one rune, the same rune twice and two different runes. A named spell takes these
+ * too, unless its row below gives it a reach of its own. The numbers are Claude's picks, meant to be tried and changed
+ * in the asset lab's Spell reach panel (src/dev/lab/reach.ts), which edits these very objects while the page is open.
+ */
+const BOLT: Record<Size, Shape> = { one: { kind: 'bolt', speed: 240, range: 176 }, twice: { kind: 'bolt', speed: 260, range: 224 }, two: { kind: 'bolt', speed: 200, range: 160 } };
+const SPRAY: Record<Size, Shape> = { one: { kind: 'spray', dist: 48, radius: 40 }, twice: { kind: 'spray', dist: 64, radius: 64 }, two: { kind: 'spray', dist: 56, radius: 52 } };
+const RING: Record<Size, Shape> = { one: { kind: 'ring', radius: 64 }, twice: { kind: 'ring', radius: 88 }, two: { kind: 'ring', radius: 76 } };
+// (a wall's length is a whole number of PILLAR_GAP, 10, so its pillars stand edge to edge with no crack to see through)
+const WALL: Record<Size, Shape> = { one: { kind: 'wall', dist: 36, len: 80 }, twice: { kind: 'wall', dist: 40, len: 120 }, two: { kind: 'wall', dist: 36, len: 100 } };
+
 export interface ShapeRow {
   id: ShapeId;
   name: string;
@@ -49,7 +60,7 @@ export interface ShapeRow {
   mana: number;
   cast: number;
   power: number;
-  /** Its reach for one rune, the same rune twice and two different runes, when the spell is not a named one. */
+  /** Its reach for one rune, the same rune twice and two different runes. */
   reach: Record<Size, Shape>;
 }
 
@@ -58,22 +69,22 @@ export const SHAPES: readonly ShapeRow[] = [
   {
     id: 'bolt', name: 'Bolt', mana: 1, cast: 1, power: 1,
     about: 'Flies the way you face and lands on the first thing it meets.',
-    reach: { one: { kind: 'bolt', speed: 240, range: 176 }, twice: { kind: 'bolt', speed: 260, range: 224 }, two: { kind: 'bolt', speed: 200, range: 160 } },
+    reach: BOLT,
   },
   {
     id: 'spray', name: 'Spray', mana: 1, cast: 1, power: 0.8,
     about: 'Covers a patch just in front of you.',
-    reach: { one: { kind: 'spray', dist: 30, radius: 26 }, twice: { kind: 'spray', dist: 40, radius: 44 }, two: { kind: 'spray', dist: 38, radius: 34 } },
+    reach: SPRAY,
   },
   {
     id: 'ring', name: 'Ring', mana: 1.5, cast: 7 / 6, power: 0.6,
     about: 'Spreads out all around you.',
-    reach: { one: { kind: 'ring', radius: 40 }, twice: { kind: 'ring', radius: 52 }, two: { kind: 'ring', radius: 48 } },
+    reach: RING,
   },
   {
     id: 'wall', name: 'Wall', mana: 1.8, cast: 4 / 3, power: 0.6,
     about: 'Rises in a line in front of you and stands a few seconds, blocking whatever walks.',
-    reach: { one: { kind: 'wall', dist: 26, len: 40 }, twice: { kind: 'wall', dist: 28, len: 64 }, two: { kind: 'wall', dist: 26, len: 52 } },
+    reach: WALL,
   },
 ];
 
@@ -110,57 +121,57 @@ const ROWS: NamedRow[] = [
   {
     id: 'fireball', name: 'Fireball', word: 'Fire', runes: ['fire'], mana: 8, castSteps: 36,
     about: 'A ball of fire that flies the way you face.',
-    shape: { kind: 'bolt', speed: 240, range: 176 },
+    shape: BOLT.one,
     effects: [{ tag: 'fire', damage: 10 }],
   },
   {
     id: 'sprinkle', name: 'Sprinkle', word: 'Water', runes: ['water'], mana: 4, castSteps: 36,
     about: 'A spray of water just in front of you.',
-    shape: { kind: 'spray', dist: 30, radius: 26 },
+    shape: SPRAY.one,
     effects: [{ tag: 'water', bite: WEAK_BITE }],
   },
   {
     id: 'sprout', name: 'Sprout', word: 'Earth', runes: ['earth'], mana: 4, castSteps: 36,
     about: 'Wakes the ground just in front of you, and chips at rock.',
-    shape: { kind: 'spray', dist: 30, radius: 26 },
+    shape: SPRAY.one,
     effects: [{ tag: 'earth', chip: 1, bite: WEAK_BITE }],
   },
   {
     id: 'gust', name: 'Gust', word: 'Wind', runes: ['wind'], mana: 6, castSteps: 24,
     about: 'A quick puff of wind that shoves things back and bites into a tree.',
-    shape: { kind: 'spray', dist: 34, radius: 30 },
+    shape: { kind: 'spray', dist: 52, radius: 44 },
     effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1, bite: WEAK_BITE }],
   },
   // the same rune twice: an empowered version of that rune's spell (decided), bigger and dearer
   {
     id: 'great-fireball', name: 'Great Fireball', word: 'Great Fire', runes: ['fire', 'fire'], mana: 18, castSteps: 48,
     about: 'A bigger ball of fire that flies further and hits far harder.',
-    shape: { kind: 'bolt', speed: 260, range: 224 },
+    shape: BOLT.twice,
     effects: [{ tag: 'fire', damage: 24 }],
   },
   {
     id: 'downpour', name: 'Downpour', word: 'Great Water', runes: ['water', 'water'], mana: 9, castSteps: 42,
     about: 'A heavy shower over a wide patch in front of you.',
-    shape: { kind: 'spray', dist: 40, radius: 44 },
+    shape: SPRAY.twice,
     effects: [{ tag: 'water', bite: GREAT_BITE }],
   },
   {
     id: 'overgrowth', name: 'Overgrowth', word: 'Great Earth', runes: ['earth', 'earth'], mana: 9, castSteps: 42,
     about: 'Wakes a wide patch of ground in front of you and breaks rock.',
-    shape: { kind: 'spray', dist: 40, radius: 44 },
+    shape: SPRAY.twice,
     effects: [{ tag: 'earth', chip: 3, bite: GREAT_BITE }],
   },
   {
     id: 'gale', name: 'Gale', word: 'Great Wind', runes: ['wind', 'wind'], mana: 13, castSteps: 30,
     about: 'A blast of wind that throws things a long way back and fells a tree at a stroke.',
-    shape: { kind: 'spray', dist: 40, radius: 40 },
+    shape: { kind: 'spray', dist: 64, radius: 60 },
     effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3, bite: GREAT_BITE }],
   },
   // two different runes
   {
     id: 'steam', name: 'Steam', word: 'Steam', runes: ['fire', 'water'], mana: 12, castSteps: 42,
     about: 'A scalding cloud all around you.',
-    shape: { kind: 'ring', radius: 44 },
+    shape: { kind: 'ring', radius: 72 },
     effects: [{ tag: 'fire', damage: 8, react: false }, { tag: 'water', react: false, bite: WEAK_BITE }],
   },
   {
@@ -172,25 +183,25 @@ const ROWS: NamedRow[] = [
   {
     id: 'flame-gust', name: 'Flame Gust', word: 'Flame', runes: ['fire', 'wind'], mana: 12, castSteps: 36,
     about: 'A wide breath of fire that drives things back.',
-    shape: { kind: 'spray', dist: 38, radius: 34 },
+    shape: SPRAY.two,
     effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16, cut: 1, bite: WEAK_BITE }],
   },
   {
     id: 'heal', name: 'Heal', word: 'Healing', runes: ['water', 'earth'], mana: 15, castSteps: 36,
     about: 'Mends you and everyone standing close.',
-    shape: { kind: 'ring', radius: 40 },
+    shape: { kind: 'ring', radius: 64 },
     effects: [{ tag: 'heal', heal: 15 }],
   },
   {
     id: 'mist', name: 'Mist', word: 'Mist', runes: ['water', 'wind'], mana: 8, castSteps: 36,
     about: 'A fine rain over everything around you.',
-    shape: { kind: 'ring', radius: 56 },
+    shape: { kind: 'ring', radius: 88 },
     effects: [{ tag: 'water', bite: WEAK_BITE }, { tag: 'wind', cut: 1, react: false, bite: WEAK_BITE }],
   },
   {
     id: 'sandstorm', name: 'Sandstorm', word: 'Sand', runes: ['earth', 'wind'], mana: 12, castSteps: 42,
     about: 'Grit whirls out from you and throws things clear.',
-    shape: { kind: 'ring', radius: 48 },
+    shape: RING.two,
     effects: [{ tag: 'earth', damage: 5, chip: 1, bite: WEAK_BITE }, { tag: 'wind', push: 32, cut: 1, react: false, bite: WEAK_BITE }],
   },
 ];

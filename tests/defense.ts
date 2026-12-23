@@ -8,6 +8,7 @@ import { DOORS, town } from '../src/game/areas/town';
 import { countItem, heldItem } from '../src/game/bag';
 import { itemRow } from '../src/game/data/items';
 import { isBoss, MONSTERS } from '../src/game/data/monsters';
+import { spellFor } from '../src/game/data/spells';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { WARDS, wardRow } from '../src/game/data/wards';
 import { bossOf, castOf, FIRST_RAID, GATES, raidOf, RAIDS, ROUND_BOSS_HP, waveCount, wavesOf, type WaveRow } from '../src/game/data/waves';
@@ -666,7 +667,8 @@ for (const row of MONSTERS.filter(m => !m.own)) {
   assert.ok(fighting(w), 'the night is on');
   const g = { x: 24 * TILE, y: 18.5 * TILE };
   // the mage raises an earth wall north-south just east of him
-  w.mage.x = g.x - 26; w.mage.y = g.y; w.mage.dir = 'east'; w.mage.mana = w.mage.maxMana;
+  const reach = must(spellFor(['earth'], 'wall'), 'an earth wall').shape;
+  w.mage.x = g.x - (reach.kind === 'wall' ? reach.dist : 0); w.mage.y = g.y; w.mage.dir = 'east'; w.mage.mana = w.mage.maxMana;
   w.monsters.calm = true;
   const events = play(w, 'rune 3; shape wall; cast; wait 1');
   for (let i = 0; i < 60 && !eventsOf(events, 'wall-raised').length; i++) events.push(...stepWorld(w, { ...IDLE }));

@@ -40,7 +40,8 @@ import { LandGround, LandView } from './landView';
 import { HitFeelView } from './hitFeelView';
 import { floating } from '../game/furniture';
 import { drawHud, drawHudText } from './hud';
-import { drawDevBoxes } from './devBoxes';
+import type { Shape } from '../game/data/spells';
+import { drawDevBoxes, drawSpellArea } from './devBoxes';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings, remainsFromEvents, spitFx, stepRemains, type Remains } from './monsterView';
 import { drawNotesText, notesFromEvents, stepNotes, type Note } from './notes';
 import { drawRemarks, overHead, remarksFromEvents, say, stepRemarks, type Remark } from './remarks';
@@ -187,6 +188,8 @@ export class PlayScene implements Scene {
   private showDebug = false;
   /** Draw the dev boxes (devBoxes.ts) without the dev overlay's text: the asset lab's test ground sets it. */
   showBoxes = false;
+  /** Draw where a spell of this shape would land now, for the lab's test ground. */
+  showArea: Shape | null = null;
   /** The player said yes at the bed: the next step's intent asks to sleep. */
   private wantSleep = false;
   /** The same on a defense day, when the bed only offers a rest until dusk. */
@@ -718,6 +721,7 @@ export class PlayScene implements Scene {
     v.front(g => {
       drawFx(g, this.fx, 'front');
       if (DEV_TOOLS && (this.showDebug || this.showBoxes)) drawDevBoxes(g, world);
+      if (DEV_TOOLS && this.showArea) drawSpellArea(g, world, this.showArea);
     });
     // the toon particles, among everything else, with the light they give
     this.particles.draw(v);

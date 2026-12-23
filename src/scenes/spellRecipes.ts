@@ -41,13 +41,16 @@ export const fireHit = (k: number): Emitter[] => [
   { at: 'hit', t: 0.05, n: Math.round(10 * k), kind: 'puff', shape: { sphere: 4 }, radial: [14, 34], spread: 14, up: [16, 34], drag: 1.4, size: [4 * k, 10 * k], life: [0.6, 0.95], ramp: 'smoke', a: 0.85 },
 ];
 
-const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
+/** The patch or ring a recipe's numbers were written for: spellBuilder.ts lays it out to the spell's reach today (`fitted`). */
+export interface Drawn { dist: number; radius: number }
+
+const ROWS: Array<{ id: string; drawn?: Drawn; fx: Emitter[]; hit?: Emitter[] }> = [
   {
     id: 'fireball',
     fx: fireTrail(1), hit: fireHit(1),
   },
   {
-    id: 'sprinkle',
+    id: 'sprinkle', drawn: { dist: 30, radius: 26 },
     fx: [
       { at: 'staff', rate: 170, dur: 0.5, kind: 'drop', shape: { sphere: 2 }, dir: [1, 0, 0.25], speed: [60, 105], spread: 26, spreadY: 1.2, up: [15, 40], grav: 280, size: [2, 2], life: [2, 2], ramp: 'water', rampFrom: 1, rampTo: 2, glow: 0.8, stretch: 1.6, floor: 'splash' },
       { at: 'staff', rate: 40, dur: 0.5, kind: 'spark', dir: E, speed: [40, 80], spread: 30, up: [5, 25], grav: 120, size: [1.5, 1], life: [0.25, 0.45], ramp: 'water', glow: 1.8 },
@@ -56,7 +59,7 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
     ],
   },
   {
-    id: 'sprout',
+    id: 'sprout', drawn: { dist: 30, radius: 26 },
     fx: [
       { at: 'target', n: 1, kind: 'ring', r: [2, 22], thick: [2.5, 0.5], life: [0.45, 0.45], ramp: 'green', rampFrom: 1, rampTo: 2, glow: 1.2 },
       { at: 'target', n: 12, kind: 'rock', shape: { disc: 8 }, radial: [10, 30], up: [50, 90], grav: 320, size: [2.5, 2], life: [0.7, 1], ramp: 'earth', rampFrom: 1, rampTo: 1, floor: 'bounce', spin: [3, 8] },
@@ -66,7 +69,7 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
     ],
   },
   {
-    id: 'gust',
+    id: 'gust', drawn: { dist: 34, radius: 30 },
     fx: [
       { at: 'staff', n: 9, kind: 'streak', shape: { arc: [16, 70, 0.6] }, off: [0, 0, -14], dir: E, speed: [170, 185], drag: 0.9, size: [0, 0], life: [0.6, 0.66], ramp: 'wind', trail: 14, width: [1.8, 2.4], a: 0.9 },
       { at: 'staff', n: 4, kind: 'streak', shape: { box: [4, 12, 10] }, off: [0, 0, -12], dir: E, speed: [150, 200], drag: 0.9, helix: { r: [2, 5], w: [6, 10], both: true }, size: [0, 0], life: [0.55, 0.65], ramp: 'wind', rampFrom: 1, trail: 12, width: [1.2, 1.6], a: 0.9 },
@@ -80,7 +83,7 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
     hit: [...fireHit(1.6), { at: 'hit', t: 0.08, n: 1, kind: 'ring', r: [6, 44], thick: [2, 0.5], life: [0.45, 0.45], ramp: 'fire', rampFrom: 2, rampTo: 2, glow: 1.2, ground: true }],
   },
   {
-    id: 'downpour',
+    id: 'downpour', drawn: { dist: 40, radius: 44 },
     fx: [
       { at: 'target', n: 14, kind: 'puff', shape: { box: [22, 8, 3] }, off: [0, 0, 42], spread: 4, size: [7, 11], grow: 0.35, life: [1.8, 2.1], ramp: 'cloud', rampFrom: 1, a: 0.95, fade: 'inout' },
       { at: 'target', n: 8, kind: 'puff', shape: { box: [16, 6, 2] }, off: [0, 2, 47], spread: 3, size: [6, 9], grow: 0.35, life: [1.8, 2.1], ramp: 'steam', a: 0.95, fade: 'inout' },
@@ -89,7 +92,7 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
     ],
   },
   {
-    id: 'overgrowth',
+    id: 'overgrowth', drawn: { dist: 40, radius: 44 },
     fx: [
       { at: 'target', n: 1, kind: 'ring', r: [4, 40], thick: [3, 0.5], life: [0.55, 0.55], ramp: 'green', rampFrom: 1, rampTo: 2, glow: 1.3 },
       { at: 'target', n: 12, kind: 'leaf', shape: { ring: [8, 24] }, up: [75, 100], coil: { r: [2.5, 4.5], w: [6, 9] }, drag: 3, size: [3.5, 3.5], sj: 0.2, life: [1.5, 1.8], ramp: 'leaf', rampTo: 1, trail: 24, width: [2.6, 3.4], fade: 'out' },
@@ -99,7 +102,7 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
     ],
   },
   {
-    id: 'gale',
+    id: 'gale', drawn: { dist: 40, radius: 40 },
     fx: [
       { at: 'staff', n: 11, kind: 'streak', shape: { arc: [24, 72, 0.6] }, off: [0, 0, -14], dir: E, speed: [240, 260], drag: 1.2, size: [0, 0], life: [0.5, 0.58], ramp: 'wind', rampFrom: 1, trail: 14, width: [1.8, 2.4], a: 0.85 },
       { at: 'staff', t: 0.14, n: 9, kind: 'streak', shape: { arc: [18, 72, 0.6] }, off: [0, 0, -14], dir: E, speed: [230, 250], drag: 1.2, size: [0, 0], life: [0.45, 0.52], ramp: 'wind', rampFrom: 1, trail: 12, width: [1.6, 2.1], a: 0.85 },
@@ -110,7 +113,7 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
     ],
   },
   {
-    id: 'steam',
+    id: 'steam', drawn: { dist: 0, radius: 44 },
     fx: [
       { at: 'feet', n: 1, kind: 'ring', r: [6, 44], thick: [2.5, 0.5], life: [0.4, 0.4], ramp: 'steam', glow: 0.5 },
       { at: 'feet', n: 1, kind: 'light', r: [20, 44], life: [0.6, 0.6], ramp: 'fire', rampFrom: 2, rampTo: 3, a: 0.45, glow: 0.4 },
@@ -141,7 +144,7 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
     ],
   },
   {
-    id: 'flame-gust',
+    id: 'flame-gust', drawn: { dist: 38, radius: 34 },
     fx: [
       { at: 'staff', rate: 260, dur: 0.55, kind: 'ember', shape: { sphere: 2 }, off: [0, 0, -8], dir: E, speed: [140, 200], spread: 36, spreadH: 0.6, up: [0, 18], drag: 2.2, size: [3, 9], life: [0.35, 0.55], ramp: 'fire', rampFrom: 1, rampTo: 1, glow: 1.8 },
       { at: 'staff', rate: 26, dur: 0.55, kind: 'puff', shape: { sphere: 3 }, off: [34, 0, -4], dir: E, speed: [50, 90], spread: 20, up: [15, 30], drag: 2, size: [3, 9], life: [0.5, 0.8], ramp: 'smoke', a: 0.85 },
@@ -151,7 +154,7 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
     ],
   },
   {
-    id: 'heal',
+    id: 'heal', drawn: { dist: 0, radius: 40 },
     fx: [
       { at: 'feet', n: 1, kind: 'light', r: [16, 34], life: [1.2, 1.2], ramp: 'heal', rampFrom: 1, rampTo: 2, a: 0.55, glow: 0.6, fade: 'inout' },
       { at: 'feet', n: 1, kind: 'ring', r: [4, 38], thick: [3, 0.5], life: [0.6, 0.6], ramp: 'heal', rampFrom: 1, rampTo: 1, glow: 1.4 },
@@ -162,7 +165,7 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
     ],
   },
   {
-    id: 'mist',
+    id: 'mist', drawn: { dist: 0, radius: 56 },
     fx: [
       { at: 'feet', n: 26, kind: 'puff', shape: { disc: 52 }, off: [0, 0, 3], hJ: [0, 7], radial: [4, 12], spread: 6, spreadH: 0.2, size: [7, 13], life: [1.7, 2.3], ramp: 'steam', a: 0.5, fade: 'inout' },
       { at: 'feet', t: 0.1, rate: 160, dur: 1.4, kind: 'drop', shape: { disc: 56 }, off: [0, 0, 34], hJ: [0, 8], dir: [0.3, 0, -1], speed: [60, 80], spread: 8, size: [1, 1], sj: 0, life: [2, 2], ramp: 'water', rampTo: 2, glow: 0.8, stretch: 1, floor: 'die' },
@@ -171,7 +174,7 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
     ],
   },
   {
-    id: 'sandstorm',
+    id: 'sandstorm', drawn: { dist: 0, radius: 48 },
     fx: [
       { at: 'feet', rate: 260, dur: 0.8, kind: 'grain', shape: { ring: [6, 12] }, off: [0, 0, 2], hJ: [0, 10], swirl: [5, 7], radial: [35, 55], drag: 0.6, up: [15, 50], grav: 20, size: [1.5, 1.5], sj: 0.4, life: [0.7, 1.1], ramp: 'sand' },
       { at: 'feet', rate: 55, dur: 0.7, kind: 'puff', shape: { ring: [8, 14] }, off: [0, 0, 3], hJ: [0, 12], swirl: [3, 4], radial: [30, 45], drag: 0.8, up: [6, 16], size: [5, 12], grow: 0.4, life: [0.8, 1.1], ramp: 'sand', a: 0.8 },
@@ -183,5 +186,5 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
 ];
 
 /** A spell's effect: what plays as it is cast (at his feet, his staff, the middle of a spray, or on its shot), and where a shot lands. */
-export interface Recipe { fx: Emitter[]; hit: Emitter[] }
-export const RECIPES: ReadonlyMap<string, Recipe> = new Map(ROWS.map(r => [r.id, { fx: r.fx, hit: r.hit ?? [] }]));
+export interface Recipe { fx: Emitter[]; hit: Emitter[]; drawn?: Drawn }
+export const RECIPES: ReadonlyMap<string, Recipe> = new Map(ROWS.map(r => [r.id, { fx: r.fx, hit: r.hit ?? [], ...(r.drawn ? { drawn: r.drawn } : {}) }]));

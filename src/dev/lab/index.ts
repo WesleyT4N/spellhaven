@@ -4,8 +4,11 @@
 //   F2                 open the lab, or go back to the game
 //   #lab               open the page straight in the lab; #lab/fx/lock-on opens one entry (#lab/play/fx:campfire
 //                      plays a toon effect on the test ground)
+//   #spell-lab         open the page on the test ground with a spell picked, to change how far spells reach. A claude.ai
+//                      page is handed only letters, digits and dashes after the #, so this is its name there
 import { getScene, setScene, type Scene } from '../../scenes/scene';
 import { LabScene, TABS, type Tab } from './lab';
+import type { ReachField } from './reach';
 import type { TestGround } from './testGround';
 import { watched } from '../hook';
 import type { World } from '../../game/world';
@@ -38,6 +41,9 @@ export function openLab(tab?: string, key?: string): void {
   lab.select(isTab(tab) ? tab : lab.tab, key);
 }
 
+/** Open the lab on the test ground with a spell picked, ready to change its reach: the Cheats menu's way in, for a phone. */
+export function openSpellLab(): void { openLab('play'); if (lab && !lab.spell) lab.choose('sprinkle', false); }
+
 export function closeLab(): void {
   if (!lab || !isOpen()) return;
   lab.hide();
@@ -68,6 +74,8 @@ function makeLabHook() {
     },
     /** Test ground: cast a spell by its id in the spell table, as its runes and then cast. */
     cast(spell: string): void { openLab('play', spell); },
+    /** Test ground: change one number of a spell's reach ('range', 'speed', 'dist', 'radius' or 'len'), and what has changed as text. */
+    reach(spell: string, field: ReachField, value: number): string { lab?.reach.set(spell, field, value); lab?.refresh(); return lab?.reach.text() ?? ''; },
     /** Test ground: its World (plain data), or null before the tab has been opened. */
     get world(): World | null { return lab?.ground.scene?.world ?? null; },
     /** Test ground: the last few events as text. */
@@ -92,7 +100,8 @@ export function installLab(): void {
   Object.assign(window, { spellhavenLab: watched(makeLabHook(), ['isOpen', 'list', 'state'] as const) });
   const fromHash = (): void => {
     const m = /^#lab(?:\/(\w+))?(?:\/(.+))?$/.exec(location.hash);
-    if (m) openLab(m[1], m[2] && decodeURIComponent(m[2]));
+    if (location.hash === '#spell-lab') openSpellLab();
+    else if (m) openLab(m[1], m[2] && decodeURIComponent(m[2]));
   };
   window.addEventListener('hashchange', fromHash);
   fromHash();

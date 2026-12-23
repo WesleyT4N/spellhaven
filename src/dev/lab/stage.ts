@@ -18,6 +18,10 @@ import { isRecord } from '../../guards';
 export type Background = 'grass' | 'dark' | 'light' | 'checker';
 /** The widths of the lab's two panels, in screen pixels. */
 export const LEFT_W = 220, RIGHT_W = 320;
+/** The width of the one panel a small screen (a phone) has, on the right. */
+export const SMALL_W = 264;
+/** How wide the two panels are now: none on a small screen's left, and none at all while its panel is folded away. lab.ts sets it. */
+export const panels = { left: LEFT_W, right: RIGHT_W };
 /** How far to the side of the caster the staff tip is (worldFx.ts uses the same number). */
 const STAFF_X = 13;
 /** Steps of nothing between two plays of an effect that plays once. */
@@ -83,7 +87,7 @@ export function stageRect(): { x: number; y: number; w: number; h: number } {
   const cv = document.getElementById('game')?.getBoundingClientRect();
   if (!cv || !cv.width) return { x: 0, y: 0, w: view.w, h: H };
   const k = view.w / cv.width;
-  const x0 = Math.max(0, (LEFT_W - cv.left) * k), x1 = Math.min(view.w, (window.innerWidth - RIGHT_W - cv.left) * k);
+  const x0 = Math.max(0, (panels.left - cv.left) * k), x1 = Math.min(view.w, (window.innerWidth - panels.right - cv.left) * k);
   return x1 - x0 < 64 ? { x: 0, y: 0, w: view.w, h: H } : { x: Math.round(x0), y: 0, w: Math.round(x1 - x0), h: H };
 }
 

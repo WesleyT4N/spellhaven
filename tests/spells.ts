@@ -111,27 +111,28 @@ landEffect(w, ev, { tag: 'force', damage: 1 }, { id: 'mage', team: 'town' }, { k
 assert.equal(eventsOf(ev, 'actor-died').length, 1, 'the dead do not die twice');
 
 // the spell grammar: a spell is its runes and a shape. Today's 14 named spells are each combination in its own
-// shape, and they come out exactly as they were before the grammar (main 982cbcb), number for number
+// shape, and they come out exactly as they were before the grammar (main 982cbcb), number for number, but for how
+// far they reach, which is there to be tuned (the asset lab's Spell reach panel)
 const BEFORE = [
-  { id: 'fireball', runes: ['fire'], mana: 8, castSteps: 36, shape: { kind: 'bolt', speed: 240, range: 176 }, effects: [{ tag: 'fire', damage: 10 }] },
-  { id: 'sprinkle', runes: ['water'], mana: 4, castSteps: 36, shape: { kind: 'spray', dist: 30, radius: 26 }, effects: [{ tag: 'water' }] },
-  { id: 'sprout', runes: ['earth'], mana: 4, castSteps: 36, shape: { kind: 'spray', dist: 30, radius: 26 }, effects: [{ tag: 'earth', chip: 1 }] },
-  { id: 'gust', runes: ['wind'], mana: 6, castSteps: 24, shape: { kind: 'spray', dist: 34, radius: 30 }, effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1 }] },
-  { id: 'great-fireball', runes: ['fire', 'fire'], mana: 18, castSteps: 48, shape: { kind: 'bolt', speed: 260, range: 224 }, effects: [{ tag: 'fire', damage: 24 }] },
-  { id: 'downpour', runes: ['water', 'water'], mana: 9, castSteps: 42, shape: { kind: 'spray', dist: 40, radius: 44 }, effects: [{ tag: 'water' }] },
-  { id: 'overgrowth', runes: ['earth', 'earth'], mana: 9, castSteps: 42, shape: { kind: 'spray', dist: 40, radius: 44 }, effects: [{ tag: 'earth', chip: 3 }] },
-  { id: 'gale', runes: ['wind', 'wind'], mana: 13, castSteps: 30, shape: { kind: 'spray', dist: 40, radius: 40 }, effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3 }] },
-  { id: 'steam', runes: ['fire', 'water'], mana: 12, castSteps: 42, shape: { kind: 'ring', radius: 44 }, effects: [{ tag: 'fire', damage: 8 }, { tag: 'water' }] },
-  { id: 'magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48, shape: { kind: 'bolt', speed: 150, range: 128 }, effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8, chip: 1 }] },
-  { id: 'flame-gust', runes: ['fire', 'wind'], mana: 12, castSteps: 36, shape: { kind: 'spray', dist: 38, radius: 34 }, effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16, cut: 1 }] },
-  { id: 'heal', runes: ['water', 'earth'], mana: 15, castSteps: 36, shape: { kind: 'ring', radius: 40 }, effects: [{ tag: 'heal', heal: 15 }] },
-  { id: 'mist', runes: ['water', 'wind'], mana: 8, castSteps: 36, shape: { kind: 'ring', radius: 56 }, effects: [{ tag: 'water' }, { tag: 'wind', cut: 1 }] },
-  { id: 'sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42, shape: { kind: 'ring', radius: 48 }, effects: [{ tag: 'earth', damage: 5, chip: 1 }, { tag: 'wind', push: 32, cut: 1 }] },
+  { id: 'fireball', runes: ['fire'], mana: 8, castSteps: 36, shape: 'bolt', effects: [{ tag: 'fire', damage: 10 }] },
+  { id: 'sprinkle', runes: ['water'], mana: 4, castSteps: 36, shape: 'spray', effects: [{ tag: 'water' }] },
+  { id: 'sprout', runes: ['earth'], mana: 4, castSteps: 36, shape: 'spray', effects: [{ tag: 'earth', chip: 1 }] },
+  { id: 'gust', runes: ['wind'], mana: 6, castSteps: 24, shape: 'spray', effects: [{ tag: 'wind', damage: 2, push: 28, cut: 1 }] },
+  { id: 'great-fireball', runes: ['fire', 'fire'], mana: 18, castSteps: 48, shape: 'bolt', effects: [{ tag: 'fire', damage: 24 }] },
+  { id: 'downpour', runes: ['water', 'water'], mana: 9, castSteps: 42, shape: 'spray', effects: [{ tag: 'water' }] },
+  { id: 'overgrowth', runes: ['earth', 'earth'], mana: 9, castSteps: 42, shape: 'spray', effects: [{ tag: 'earth', chip: 3 }] },
+  { id: 'gale', runes: ['wind', 'wind'], mana: 13, castSteps: 30, shape: 'spray', effects: [{ tag: 'wind', damage: 5, push: 60, cut: 3 }] },
+  { id: 'steam', runes: ['fire', 'water'], mana: 12, castSteps: 42, shape: 'ring', effects: [{ tag: 'fire', damage: 8 }, { tag: 'water' }] },
+  { id: 'magma', runes: ['fire', 'earth'], mana: 14, castSteps: 48, shape: 'bolt', effects: [{ tag: 'fire', damage: 18 }, { tag: 'earth', push: 8, chip: 1 }] },
+  { id: 'flame-gust', runes: ['fire', 'wind'], mana: 12, castSteps: 36, shape: 'spray', effects: [{ tag: 'fire', damage: 9 }, { tag: 'wind', push: 16, cut: 1 }] },
+  { id: 'heal', runes: ['water', 'earth'], mana: 15, castSteps: 36, shape: 'ring', effects: [{ tag: 'heal', heal: 15 }] },
+  { id: 'mist', runes: ['water', 'wind'], mana: 8, castSteps: 36, shape: 'ring', effects: [{ tag: 'water' }, { tag: 'wind', cut: 1 }] },
+  { id: 'sandstorm', runes: ['earth', 'wind'], mana: 12, castSteps: 42, shape: 'ring', effects: [{ tag: 'earth', damage: 5, chip: 1 }, { tag: 'wind', push: 32, cut: 1 }] },
 ];
 // (leaving out which effects make no lasting state: that came later, with states.ts, and is checked in tests/states.ts;
 // and the bite on a monster weak to the element, which came with the raids and is checked in tests/monsters.ts)
 const noReact = (effects: SpellRow['effects']): SpellRow['effects'] => effects.map(({ react: _react, bite: _bite, ...e }) => e);
-assert.deepEqual(SPELLS.map(({ id, runes, mana, castSteps, shape, effects }) => ({ id, runes, mana, castSteps, shape, effects: noReact(effects) })), BEFORE);
+assert.deepEqual(SPELLS.map(({ id, runes, mana, castSteps, shape, effects }) => ({ id, runes, mana, castSteps, shape: shape.kind, effects: noReact(effects) })), BEFORE);
 for (const named of SPELLS) {
   assert.equal(spellFor(named.runes), named, `${named.id}: no shape is its own shape`);
   assert.equal(spellFor([...named.runes].reverse(), named.shape.kind), named, `${named.id} in its own shape is itself`);
@@ -176,18 +177,20 @@ assert.deepEqual(eventsOf(landed, 'effect-landed').filter(e => e.target.kind ===
 // a wall: earth as a wall rises across his aim, in front of him, lands on what is on its line, and blocks walkers
 w = newWorld();
 w.mage.x = 5 * 32; w.mage.y = 5.5 * 32; w.mage.dir = 'east';
-play(w, 'monster bramble-imp 5.95 5.5');
+play(w, 'monster bramble-imp 6.1 5.5');
 const wallImp = must(stateIn(w, 'town').actors.find(a => a.row === 'bramble-imp'), 'the imp');
 const wev: GameEvent[] = [];
 const earthWall = must(spellFor(['earth'], 'wall'), 'earth as a wall');
 assert.equal(earthWall.name, 'Earth Wall');
+if (earthWall.shape.kind !== 'wall') throw new Error('a wall is a wall');
+const wallDist = earthWall.shape.dist;
 castSpell(w, wev, w.mage, earthWall);
 assert.deepEqual(eventsOf(wev, 'effect-landed').filter(e => e.target.kind === 'actor').map(e => e.target.kind === 'actor' ? e.target.id : ''), [wallImp.id], 'it lands on the imp on its line');
 const raised = must(eventsOf(wev, 'wall-raised')[0], 'the wall rose');
 const pillars = stateIn(w, 'town').actors.filter(isPillar);
 assert.ok(pillars.length >= 3 && pillars.length === raised.pillars.length, 'a row of pillars stands');
 for (const p of pillars) {
-  assert.ok(Math.abs(p.x - (w.mage.x + 26)) < 1e-6, 'across his aim, in front of him');
+  assert.ok(Math.abs(p.x - (w.mage.x + wallDist)) < 1e-6, 'across his aim, in front of him');
   assert.ok(!isDefenseActor(p), 'a pillar is no defense of the night');
   assert.ok(!canStand(town, p.x, p.y, { halfW: 4, halfD: 3 }, [w.mage, ...stateIn(w, 'town').actors]), 'nobody can stand in a pillar');
 }

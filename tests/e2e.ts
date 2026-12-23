@@ -587,8 +587,8 @@ try {
     const goldBefore = await game.hook(r => r.world.progress.gold);
     await game.run('pause; ui up; ui confirm');
     assert.equal(await game.hook(r => r.overlays()), 2, 'the Cheats menu is open over the pause menu');
-    // Gold +100 is the seventh cheat, after the ones for moments and the last minutes, and the box a code is pasted in
-    await game.run('shot cheats; ui down; ui down; ui down; ui down; ui down; ui down; ui confirm; ui cancel; ui cancel');
+    // Gold +100 is the eighth cheat, after the ones for moments and the last minutes, the box a code is pasted in and the spell lab
+    await game.run('shot cheats; ui down; ui down; ui down; ui down; ui down; ui down; ui down; ui confirm; ui cancel; ui cancel');
     assert.deepEqual(await game.hook(r => [r.overlays(), r.world.progress.gold]), [0, goldBefore + 100]);
 
     // the last minutes: what was played since that cheat is shown again, ends in the very same World, goes back a

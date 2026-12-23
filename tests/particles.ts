@@ -2,7 +2,7 @@
 // spell, named or built from its parts, has a recipe of its own, every colour ramp in them is there, the sim stays finite and runs the same from the same seed, the cast
 // circle goes when the cast does, every play ends, and a held effect keeps going while it is held and stops after.
 import assert from 'node:assert/strict';
-import { SPELLS, everySpell } from '../src/game/data/spells';
+import { SPELLS, everySpell, spellRow } from '../src/game/data/spells';
 import { HELD, HOLD_LEASE, Particles, look, noLook, rampFits, type Emitter, type Scene3 } from '../src/scenes/particles';
 import { recipeFor } from '../src/scenes/spellBuilder';
 import { CAST, RECIPES, STAFF } from '../src/scenes/spellRecipes';
@@ -26,6 +26,16 @@ for (const s of everySpell()) {
 assert.equal(RECIPES.size, SPELLS.length, 'no recipe for a spell that is not in the table');
 assert.equal(recipeFor('fireball'), RECIPES.get('fireball'), 'a named spell keeps its own recipe');
 assert.equal(recipeFor('steam:bolt'), recipeFor('steam:bolt'), 'a built recipe is made once');
+// a spray's and a ring's effect is laid out to the reach its spell has, also when the asset lab changes it
+for (const [id, at] of [['sprout', 'target'], ['sprinkle:ring', 'feet']] as const) {
+  const shape = spellRow(id).shape, ringOf = (): number => { const r = recipeFor(id)?.fx.find(e => e.at === at && e.kind === 'ring')?.r?.[1]; return typeof r === 'number' ? r : 0; };
+  if (shape.kind !== 'spray' && shape.kind !== 'ring') throw new Error(`${id} covers a circle`);
+  const was = shape.radius, before = ringOf();
+  assert.ok(before > was * 0.8 && before <= was + 1e-6, `${id}: its ring on the ground (${before}) is as wide as what it covers (${was})`);
+  shape.radius = was * 2;
+  assert.ok(Math.abs(ringOf() - before * 2) < 1e-6, `${id}: and follows it`);
+  shape.radius = was;
+}
 assert.equal(recipeFor('nothing:bolt'), undefined, 'no recipe for a spell that is not there');
 
 // every emitter's slice of its colour ramp holds a colour
