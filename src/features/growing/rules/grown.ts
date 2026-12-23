@@ -1,11 +1,12 @@
 // The town and the tower's hill as they stand in a World whose town is still growing (town.ts): huts, building
-// sites and stone houses in the places of the four homes, the load of stone, the travellers and what they build, the tower at the look its
+// sites and stone houses in the places of the four homes, the load of stone, the travellers and what they build, the streets, lamps
+// and market stall at the town's level, the tower at the look its
 // upgrades have earned, and the hill's wild patches. Plain readers over the fixed areas (game/areas/town.ts, hill.ts): each
 // state gives one Area object, kept, because the scene and the walkers compare areas by identity.
 import { blob, TILE, type Area, type Exit, type Prop } from '../../../game/area';
 import type { World } from '../../../game/world';
-import { allBegun, begun, buildingsDue } from './levels';
-import { HOMES, BATHE_USE, NEWCOMERS, POND, STONES_USE, TOWER_LOOKS, TOWN_PLANS_USE, TRAVELLER_USE, WAYS, WILDS, type WildKind } from './tables';
+import { allBegun, begun, buildingsDue, streetLevel } from './levels';
+import { HOMES, BATHE_USE, NEWCOMERS, POND, STONES_USE, STREETS, TOWER_LOOKS, TOWN_PLANS_USE, TRAVELLER_USE, WAYS, WILDS, type WildKind } from './tables';
 import type { Site, TownState } from './town';
 import { floorsUp, roofShift } from '../../../game/areas/floors';
 import { hill } from '../../../game/areas/hill';
@@ -47,12 +48,50 @@ const stacks = (id: string, x: number, y: number, halfW: number): Prop[] => [-1,
 /** The part of a building that shows of it at this point: its walls so far, or the whole house. */
 const look = (kind: string, site: { look: string }, whole: string): string => `props/${site.look === 'stone' ? whole : `walls-${kind}`}.png`;
 
+const DIRT = 1, COBBLE = 2, WATER = 3; // places in area.ts's TERRAINS
+
+// --- the streets, by the town's level (tables.ts, STREETS) -----------------------------------------------------------
+
+/** The roads' own lamps, dark until the town has them lit. The square's two always burn. */
+const ROAD_LAMPS = ['lamp-4', 'lamp-5'];
+const streetLamp = (id: string, tx: number, ty: number): Prop => at(id, 'lamp', tx, ty, 16, 75, 8, 73, { solid: { halfW: 4, up: 4, down: 1 } });
+const flowerBed = (id: string, tx: number, ty: number): Prop => at(id, 'flowers', tx, ty, 24, 25, 12, 23);
+
+/** What the town's better streets stand on it. */
+const STREET_PROPS: ReadonlyArray<readonly [level: number, props: readonly Prop[]]> = [
+  [STREETS.west, [streetLamp('street-lamp-west', 16.6, 12.8)]],
+  [STREETS.east, [streetLamp('street-lamp-east', 39.6, 13.9)]],
+  [STREETS.south, [streetLamp('street-lamp-south-1', 22.6, 20.6), streetLamp('street-lamp-south-2', 26, 22.6)]],
+  [STREETS.flowers, [flowerBed('street-flowers-1', 17.9, 16.6), flowerBed('street-flowers-2', 31.3, 16.9), flowerBed('street-flowers-3', 26, 19.1), flowerBed('street-flowers-4', 22.4, 18.9), flowerBed('street-flowers-5', 17.4, 12.9)]],
+];
+
+/** The stretches of road that get cobbled, in tiles, each to the last house on it: the lane to Fen's, the road to the smithy, the road south, and the farm's path off it. */
+const PAVED: ReadonlyArray<{ level: number; x0: number; y0: number; x1: number; y1: number }> = [
+  { level: STREETS.west, x0: 11, y0: 10, x1: 19, y1: 17 },
+  { level: STREETS.east, x0: 29, y0: 10, x1: 38, y1: 17 },
+  { level: STREETS.south, x0: 21, y0: 17, x1: 27, y1: 25 }, { level: STREETS.south, x0: 16, y0: 22, x1: 24, y1: 26 },
+];
+/**
+ * The town's ground with its roads cobbled as far as they are at this level: what was dirt there is cobble, so a road keeps its shape. Beyond
+ * those stretches a road stays dirt, and there is still ground to dig a ditch across before every gate.
+ */
+function paved(level: number): Area['corners'] {
+  const done = PAVED.filter(p => level >= p.level);
+  if (!done.length) return town.corners;
+  const across = town.cols + 1;
+  return town.corners.map((ground, i) => (ground === DIRT && done.some(p => i % across >= p.x0 && i % across <= p.x1 && i >= p.y0 * across && i < (p.y1 + 1) * across) ? COBBLE : ground));
+}
+/** The store's stall, by the town's level. */
+const stallNow = (level: number): string => (level >= STREETS.fine ? 'stall-fine' : level >= STREETS.stall ? 'stall' : 'stall-poor');
+
 function townNow(t: TownState): Area {
-  const props: Prop[] = [];
+  const level = streetLevel(t), props: Prop[] = STREET_PROPS.flatMap(([from, more]) => (level >= from ? more : []));
   const inn = t.homes['inn'];
   for (const p of town.props) {
     // (what grew there is dug up once the baths are begun)
     if (begun(t.newcomers['sela']) && ON_PLOT.includes(p.id)) continue;
+    if (p.id === 'stall') { props.push({ ...p, sprite: `props/${stallNow(level)}.png` }); continue; }
+    if (ROAD_LAMPS.includes(p.id) && level < STREETS.lamps) { props.push({ ...p, sprite: 'props/lamp-dark.png' }); continue; }
     const site = t.homes[p.id];
     if (site) {
       if (site.look === 'hut') props.push({ ...p, sprite: `props/hut-${p.id}.png`, w: 120, h: 166, foot: { x: 60, y: 164 }, solid: { halfW: 57, up: 52, down: 0 } });
@@ -86,7 +125,7 @@ function townNow(t: TownState): Area {
       exits.push({ id: 'way', x0: x - 20, y0: y + 2, x1: x + 20, y1: y + 14, to: w.to, at: { x: w.x * TILE, y: w.y * TILE }, dir: 'south' });
     }
   }
-  return { ...town, props, exits };
+  return { ...town, corners: paved(level), props, exits };
 }
 
 /** How each wild thing stands: its picture, and the ground it blocks if it is something to walk round. Each has a box for spells bigger than itself. */
@@ -140,7 +179,6 @@ function hillNow(cleared: readonly string[], up: number, shift: number): Area {
   for (let i = 0; i < dry.corners.length; i++) if (dry.corners[i] === WATER) dry.corners[i] = DIRT;
   return dry;
 }
-const DIRT = 1, WATER = 3; // places in area.ts's TERRAINS
 
 const kept = new Map<string, Area>();
 const keep = (key: string, make: () => Area): Area => { let a = kept.get(key); if (!a) { a = make(); kept.set(key, a); } return a; };
@@ -150,7 +188,7 @@ export function townHere(world: World): Area {
   const t = world.town;
   if (!t.growing) return town;
   const s = (x: Site): string => `${x.look}${x.raised}`;
-  return keep(`town ${[...HOMES.map(h => s(must(t.homes[h.id], h.id))), ...NEWCOMERS.map(n => s(must(t.newcomers[n.id], n.id)))].join(' ')} ${stonesWait(t)} ${plansStand(t)} ${t.pool} ${t.way}`, () => townNow(t));
+  return keep(`town ${[...HOMES.map(h => s(must(t.homes[h.id], h.id))), ...NEWCOMERS.map(n => s(must(t.newcomers[n.id], n.id)))].join(' ')} ${stonesWait(t)} ${plansStand(t)} ${streetLevel(t)} ${t.pool} ${t.way}`, () => townNow(t));
 }
 /** The tower's hill as it stands in this World. */
 export function hillHere(world: World): Area {

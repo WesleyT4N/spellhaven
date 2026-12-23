@@ -99,6 +99,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/saving.ts` | The save slot |
 | `src/scenes/devSeam.ts` | Where the dev build's Jump to menu plugs into the title screen and its Start again, Jump to and Cheats buttons into the pause menu, the Cheats menu's auto dash switch, which `controls.ts` reads, the dev overlay's text, and `beforeStep`, told each step's intent for the recorder; empty in the player build |
 | `src/scenes/menus.ts` | Which key opens and shuts which menu |
+| `src/scenes/scrollList.ts` | A list longer than its box, for the store: which rows show, and how the keys, the wheel and a finger move them |
 | `src/scenes/menu.ts` | What menus share: the wash, a column of buttons, list moves, closing on a tap outside, the close hint |
 | `src/scenes/menuFeel.ts` | How a menu's highlight pops and dips |
 | `src/scenes/ui.ts` | Parchment drawing helpers, `uiFont`, the UI's font for a size, and the bigger touch text: `textScale`, `lineH`, `fitWrap`, `fitSize` |

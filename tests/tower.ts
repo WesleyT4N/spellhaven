@@ -24,7 +24,7 @@ import { HELD } from '../src/scenes/particles';
 import { STEADY } from '../src/scenes/worldRecipes';
 import { WINDOW_FRAMES, windowMix } from '../src/scenes/towerView';
 import { newWorld, type World } from '../src/game/world';
-import { NO_UI } from '../src/scenes/controls';
+import { NO_UI, type UiInput } from '../src/scenes/controls';
 import { BenchOverlay } from '../src/scenes/overlays/bench';
 import { BagOverlay, bagStacks } from '../src/scenes/overlays/bag';
 import { StoreOverlay } from '../src/scenes/overlays/store';
@@ -49,7 +49,12 @@ for (const r of RECIPES) {
 for (const i of ITEMS) if (i.buy !== null) assert.ok(i.sell < i.buy, `${i.id} cannot be sold back for a profit`);
 assert.equal(REPAIRS.length, 1);
 assert.equal(must(REPAIRS[0], 'REPAIRS[0]').unlock, BREWING);
-assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).length >= 2, 'the store sells food and a couple of ingredients');
+{
+  const shelf = stock(newWorld(1));
+  assert.ok(shelf.some(g => g.row.consume === 'eat') && shelf.filter(g => !g.row.use).length >= 2, 'the store sells food and a couple of ingredients');
+  // (half as much again covers any skill that has the store pay more)
+  for (const g of shelf) assert.ok(g.row.sell * 1.5 <= g.price || g.row.buy !== null, `${g.row.id} cannot be sold back for a profit`);
+}
 
 // ---- the store
 {
@@ -284,7 +289,20 @@ assert.ok(stock().some(i => i.consume === 'eat') && stock().filter(i => !i.use).
   let asked: unknown = null;
   const store = new StoreOverlay(w, a => { asked = a; });
   store.update({ ...NO_UI, confirm: true });
-  assert.deepEqual(asked, { kind: 'buy', item: must(stock()[0], 'stock()[0]').id });
+  assert.deepEqual(asked, { kind: 'buy', item: must(stock(w)[0], 'the first thing on the shelf').row.id });
+  // more on the shelf than the list holds: the keys, the wheel and a finger all bring the rest up, and a slide picks nothing
+  const n = stock(w).length, { list } = store, keys = (ui: Partial<UiInput>): void => { store.update({ ...NO_UI, ...ui }); };
+  assert.ok(n > list.rows);
+  for (let i = 0; i < n + 3; i++) keys({ down: true });
+  assert.deepEqual([list.selected, list.top], [n - 1, n - list.rows], 'the last thing is chosen, and in sight');
+  keys({ wheel: -1 });
+  assert.deepEqual([list.selected, list.top], [n - 1, n - list.rows - 1], 'the wheel moves the list and not the choice');
+  const at = list.row(list.top, n), from = { x: at.x + 40, y: at.y + 12 }, to = { x: from.x, y: from.y + 60 };
+  const top = list.top;
+  keys({ tap: from, point: from }); keys({ point: to }); keys({ drop: to });
+  assert.ok(list.top < top && list.selected === n - 1, 'a finger slid down brings back what is above');
+  keys({ tap: from, drop: from });
+  assert.equal(list.selected, list.top, 'a tap picks the thing under it');
   assert.equal(store.update({ ...NO_UI, cancel: true }), 'close');
 
   const t = fresh(`${AT_BENCH}; gold 40; give herb 3; give shroom 2`);

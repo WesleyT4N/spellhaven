@@ -29,7 +29,7 @@ for (const c of CROPS) {
   assert.ok(RECIPES.some(r => r.ingredients.some(i => i.item === c.item)), `${c.id} goes into a potion`);
   assert.equal(cropOfSeed(c.seed), c);
 }
-assert.ok(stock().some(i => i.id === 'herb-seed'));
+assert.ok(stock(newWorld(1)).some(g => g.row.id === 'herb-seed'));
 
 // ---- where a plot can go: open grass on the tower's hill, and nowhere else
 assert.deepEqual(GARDEN_AREAS, ['hill']);

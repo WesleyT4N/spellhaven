@@ -39,10 +39,15 @@ import type { AmbienceName, MusicName, SoundName } from '../scenes/sound';
 import type { Rect } from '../scenes/ui';
 import type { FeatureEvent } from './events';
 
+/** Something a feature puts in the store: an item, its price, and the level it waits for if it is not for sale yet, with the icon that says a level of what. */
+export interface ShelfRow { item: string; price: number; from?: { icon: string; level: number } }
+
 export interface FeatureContent {
   /** Rows of the monster table and the item table, in the order the bag and the lab show them. */
   monsters?: readonly MonsterRow[];
   items?: readonly ItemRow[];
+  /** What the store sells because of it, now or soon, beside the items with a price of their own (`buy`). */
+  shelf?(world: World): readonly ShelfRow[];
   /** Its areas by id. Each has a slot in every World. */
   areas?: Readonly<Record<string, Area>>;
   /** Which of its areas lie under a roof or a mountain: no weather comes into them. */

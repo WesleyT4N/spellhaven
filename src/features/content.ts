@@ -11,7 +11,7 @@ import { descentContent } from './descent/content';
 import { DESCENT_USES } from './descent/rules/tables';
 import { growingContent } from './growing/content';
 import { GROWING_USES } from './growing/rules/tables';
-import type { FeatureContent } from './kinds';
+import type { FeatureContent, ShelfRow } from './kinds';
 import { mineContent } from './mine/content';
 import { queenContent } from './queen/content';
 import { raisingContent } from './raising/content';
@@ -25,6 +25,8 @@ const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingCo
 
 export const FEATURE_MONSTERS: readonly MonsterRow[] = CONTENT.flatMap(c => c.monsters ?? []);
 export const FEATURE_ITEMS: readonly ItemRow[] = CONTENT.flatMap(c => c.items ?? []);
+/** What the store sells because of the features (store.ts). */
+export const featureShelf = (world: World): ShelfRow[] => CONTENT.flatMap(c => [...(c.shelf?.(world) ?? [])]);
 export const FEATURE_UNDER: readonly string[] = CONTENT.flatMap(c => c.under ?? []);
 export const FEATURE_AREAS: Readonly<Record<string, Area>> = Object.fromEntries(CONTENT.flatMap(c => Object.entries(c.areas ?? {})));
 /** Areas that stand differently from one World to another (here.ts, `builtArea`): a feature's own, or one of the game's that it changes. */

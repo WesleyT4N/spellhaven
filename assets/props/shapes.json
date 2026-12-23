@@ -9,6 +9,8 @@
  "props/tower-workshop-room": { "shape": "model" },
  "props/well": { "shape": "model" },
  "props/stall": { "shape": "model" },
+ "props/stall-poor": { "shape": "model" },
+ "props/stall-fine": { "shape": "model" },
  "props/forge": { "shape": "model" },
  "props/forge-hot": { "shape": "model" },
  "props/hearth": { "shape": "model" },

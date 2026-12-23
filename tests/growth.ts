@@ -4,14 +4,14 @@
 // on it, the hill's wild patches, the tower's looks, and that a plain World has none of it.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
-import { roomNear, TILE, type Area } from '../src/game/area';
+import { roomNear, terrainAtPx, TERRAINS, TILE, type Area } from '../src/game/area';
 import { AREAS } from '../src/game/areas';
 import { hillHere, LOAD, patchOf, SITES, stonesWait, towerLook, townHere } from '../src/features/growing/rules/grown';
 import { hill } from '../src/game/areas/hill';
 import { town } from '../src/game/areas/town';
 import { buildingsDue, townLevel, townProgress, xpFor } from '../src/features/growing/rules/levels';
-import { BOON, COURSES, HOMES, LEVEL_XP, NEWCOMERS, TOP_LEVEL, TOWN_XP, WAYS, WILDS, type Element } from '../src/features/growing/rules/tables';
-import { villagerRow } from '../src/game/data/villagers';
+import { BOON, COURSES, GOODS, HOMES, LEVEL_XP, NEWCOMERS, TOP_LEVEL, TOWN_XP, WAYS, WILDS, type Element } from '../src/features/growing/rules/tables';
+import { villagerRow, VILLAGERS } from '../src/game/data/villagers';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { boonOn, temperTimes, wardShare } from '../src/features/growing/rules/boons';
 import { featuresAfter } from '../src/features/rules';
@@ -19,6 +19,7 @@ import { boonOf, layBlock, wants } from '../src/features/growing/rules/town';
 import { areaIn, builtArea } from '../src/game/here';
 import { IDLE } from '../src/game/intent';
 import { cellMiddle, landCell, tallAt } from '../src/game/land';
+import { stock } from '../src/game/store';
 import { knownBy, recent, stepMemory } from '../src/game/memory';
 import { loadSave, saveText } from '../src/game/save';
 import { newGame, newWorld, type World } from '../src/game/world';
@@ -99,6 +100,72 @@ for (const w of Object.values(WAYS)) {
   const plain = newWorld(1);
   featuresAfter(plain, IDLE, [night('won')]);
   assert.equal(plain.town.xp, 0);
+}
+
+// ---- each level brings the store something, at once: what is next stands last with its level, and cannot be bought yet
+{
+  const levels = Array.from({ length: TOP_LEVEL }, (_, i) => i + 1);
+  for (const n of levels.slice(1)) assert.ok(GOODS.some(g => g.level === n), `the store has something new at level ${n}`);
+  const w = growing();
+  play(w, 'tp 28.8 12.6; face n; clock 10:00; gold 500');
+  for (const n of levels) {
+    play(w, `townlevel ${n}`);
+    const shelf = stock(w), want = GOODS.filter(g => g.level <= n).map(g => g.item).sort();
+    assert.deepEqual(shelf.filter(g => !g.from && g.row.buy === null).map(g => g.row.id).sort(), want);
+    assert.deepEqual(shelf.filter(g => g.from).map(g => [g.row.id, g.from?.level]), GOODS.filter(g => g.level === n + 1).map(g => [g.item, n + 1]));
+    assert.ok(shelf.slice(shelf.findIndex(g => g.from) + 1).every(g => g.from) || !shelf.some(g => g.from), 'what is to come is last');
+  }
+  play(w, 'townlevel 1');
+  assert.equal(eventsOf(play(w, 'buy honey-cake'), 'act-refused')[0]?.reason, 'unknown');
+  play(w, 'townlevel 2');
+  assert.deepEqual(eventsOf(play(w, 'buy honey-cake'), 'bought').map(e => [e.item, e.gold]), [['honey-cake', must(GOODS.find(g => g.item === 'honey-cake'), 'the cake').price]]);
+  // a plain World's town is finished, and so is its store
+  assert.equal(stock(newWorld(1)).filter(g => g.row.buy === null && !g.from).length, GOODS.length);
+}
+
+// ---- the streets follow the morning after a level: nothing changes under his eyes
+{
+  const w = growing(), sprite = (id: string): string => prop(townHere(w), id).sprite;
+  const cobbled = (): number => townHere(w).corners.filter(c => c === TERRAINS.indexOf('cobble')).length;
+  assert.deepEqual([sprite('stall'), sprite('lamp-1'), sprite('lamp-4')], ['props/stall-poor.png', 'props/lamp.png', 'props/lamp-dark.png']);
+  const bare = cobbled();
+  assert.equal(townHere(w).corners, town.corners);
+  w.town.xp = xpFor(2) - 1;
+  featuresAfter(w, IDLE, [{ type: 'request-done', request: 'x', villager: 'fen', reward: {}, hearts: 0 }]);
+  assert.equal(townLevel(w.town.xp), 2);
+  assert.equal(sprite('stall'), 'props/stall-poor.png', 'not yet');
+  featuresAfter(w, IDLE, [{ type: 'day-started', day: 5, late: false }]);
+  assert.equal(sprite('stall'), 'props/stall.png', 'mended overnight');
+  // each level is a better street than the one before: more cobbles, or something new or changed standing on it
+  let was = '';
+  for (let n = 1; n <= TOP_LEVEL; n++) {
+    play(w, `townlevel ${n}`);
+    const own = townHere(w), now = `${cobbled()} ${own.props.filter(p => /^props\/(stall|lamp|flowers)/.test(p.sprite)).map(p => p.sprite).join(' ')}`;
+    assert.notEqual(now, was, `level ${n}`);
+    was = now;
+    // every road still has dirt before its gate, to dig a ditch across
+    for (const [x, y] of [[43, 12], [24, 26.5], [5, 9]] as const) assert.equal(terrainAtPx(own, x * TILE, y * TILE), 'dirt', `the road's end at ${x}, ${y}`);
+    // nobody's day is walked into a lamp
+    for (const v of VILLAGERS) for (let i = 0; i < v.route.length; i++) {
+      const a = must(v.route[i], 'a point of the route'), b = v.route[(i + 1) % v.route.length] ?? a, steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4);
+      for (let k = 0; k <= steps; k++) {
+        const x = a.x + (b.x - a.x) * k / Math.max(1, steps), y = a.y + (b.y - a.y) * k / Math.max(1, steps);
+        const hit = own.props.find(p => p.id.startsWith('street-') && p.solid && Math.abs(x - p.x) < p.solid.halfW + 8 && y > p.y - p.solid.up - 4 && y < p.y + p.solid.down + 8);
+        assert.ok(!hit, `${v.id} walks into ${hit?.id}`);
+      }
+    }
+  }
+  assert.ok(cobbled() > bare);
+  assert.equal(sprite('stall'), 'props/stall-fine.png');
+  // a ditch where cobbles are laid is gone the next morning
+  play(w, 'townlevel 3');
+  const cell = landCell(town, 14.5 * TILE, 14.3 * TILE);
+  w.land.areas['town'] = { fire: {}, ash: {}, ditch: { [cell]: 100 }, damp: {}, bloom: {} };
+  w.town.xp = xpFor(4); w.town.gained = LEVEL_XP.next;
+  featuresAfter(w, IDLE, []);
+  assert.equal(w.land.areas['town'].ditch[cell], 100);
+  featuresAfter(w, IDLE, [{ type: 'day-started', day: 9, late: false }]);
+  assert.equal(w.land.areas['town'].ditch[cell], undefined);
 }
 
 // ---- a level brings a load of stone to the square, where the plans stood; he gives it to the home he picks
@@ -183,7 +250,7 @@ for (const n of NEWCOMERS) {
 
 // ---- both buildings, the load and the travellers stand clear of everything else in the town
 const HOMES_UP = HOMES.map(h => `build ${h.id} stone`).join('; ');
-for (const text of ['townlevel 2', `${HOMES_UP}; townlevel 6; area hill; wait 2; area town`, 'build bathhouse stone; build waygate stone']) {
+for (const text of ['townlevel 2', `${HOMES_UP}; townlevel 6; area hill; wait 2; area town`, 'build bathhouse stone; build waygate stone', `${HOMES_UP}; build bathhouse stone; build waygate stone; townlevel 7`]) {
   const w = growing();
   play(w, text);
   const here = townHere(w), box = (p: (typeof here.props)[number]) => p.solid && { id: p.id, x0: p.x - p.solid.halfW, x1: p.x + p.solid.halfW, y0: p.y - p.solid.up, y1: p.y + p.solid.down };

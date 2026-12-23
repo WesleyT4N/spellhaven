@@ -2,9 +2,10 @@
 // would build, what each finished building does when a spell lands on it, and what grows wild on the tower's hill.
 // Decided (Wes, 2026-12-21): a stone house is raised with spells, the mage picks whose home is next from a list, and
 // both travellers stay, one after the other. Decided (Wes, 2026-12-22): the town has XP of its own, from finished jobs
-// and won defense nights, each level of it brings one building, and the first home comes about day 8 and the fourth
+// and won defense nights, each level of it brings one building, something new in the store and nicer streets, and the first home comes about day 8 and the fourth
 // about day 17. Everything else here is a placeholder of Claude's: who the travellers are, every number, and which
 // spell wakes what. The rules are town.ts, and the levels are counted in levels.ts.
+import type { ItemRow } from '../../../game/data/items';
 import type { Tag } from '../../../game/effects';
 
 /** The four elements a building can be asked for. */
@@ -14,6 +15,33 @@ export type Element = Extract<Tag, 'fire' | 'water' | 'earth' | 'wind'>;
 export const TOWN_XP = { job: 1, night: 10 } as const;
 /** Town XP for the town's second level, which brings the first building, and for each level after it. */
 export const LEVEL_XP = { first: 30, next: 15 } as const;
+/**
+ * What the store sells once the town is at a level, beside what it always has: each level brings something. The food and the
+ * tonic are the town's own (TOWN_ITEMS); the rest the mage can also make. Placeholder prices, each well over what the store pays for one.
+ */
+export const GOODS: ReadonlyArray<{ level: number; item: string; price: number }> = [
+  { level: 2, item: 'honey-cake', price: 26 },
+  { level: 3, item: 'trap', price: 18 }, { level: 3, item: 'ward', price: 18 },
+  { level: 4, item: 'potion-red', price: 45 }, { level: 4, item: 'potion-blue', price: 45 },
+  { level: 5, item: 'barrier', price: 24 },
+  { level: 6, item: 'feast', price: 48 },
+  { level: 7, item: 'star-tonic', price: 90 },
+];
+export const TOWN_ITEMS: readonly ItemRow[] = [
+  { id: 'honey-cake', about: 'A soft cake soaked in meadow honey. Eating it restores some health and a good deal of mana.', name: 'Honey cake', icon: 'icon_cake', buy: null, sell: 12,
+    consume: 'eat', use: [{ tag: 'heal', heal: 15, mana: 45 }] },
+  { id: 'feast', about: 'A whole roast with greens, enough for a table. Eating it restores a lot of health and mana.', name: 'Harvest feast', icon: 'icon_feast', buy: null, sell: 22,
+    consume: 'eat', use: [{ tag: 'heal', heal: 60, mana: 50 }] },
+  { id: 'star-tonic', about: 'A bottle with a little starlight in it. It fills whoever drinks it with health and mana.', name: 'Star tonic', icon: 'icon_tonic', buy: null, sell: 40,
+    consume: 'drink', use: [{ tag: 'heal', heal: 100, mana: 100 }] },
+];
+
+/**
+ * The town's streets, by the level that brings each: the stall mended, the lamps along the roads lit, the lane, the road east and
+ * the road south cobbled as far as the last house on each, the stall made fine, and flowers round the square. What they are is grown.ts.
+ */
+export const STREETS = { stall: 2, lamps: 3, west: 4, east: 5, south: 6, fine: 6, flowers: 7 } as const;
+
 /** Earth spells that raise a building's walls; one wind spell then sets its roof. */
 export const COURSES = 3;
 
