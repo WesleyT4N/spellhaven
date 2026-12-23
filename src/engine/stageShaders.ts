@@ -9,6 +9,8 @@
 export const LAMPS = 16;
 /** How far from its foot, toward the light, a card asks whether it stands in a shadow (map pixels), so its own is not found. */
 const FOOT_STEP = 8;
+/** How much nearer than it stands a card on raised ground is drawn (scene units). */
+const CARD_NEARER = 7;
 /** How many pairs of feet the grass leans away from at once. */
 export const FEET = 10;
 /** Cards count as shadow id CARD (models are 1 to 255): a card is lit as a flat picture, a model's face by which way it faces. */
@@ -105,13 +107,23 @@ vec3 lamps(vec3 p, vec3 n, vec2 leans, bool model, float dark, out vec3 from){
 `;
 
 /**
+ * The picture of the ground's shadows (uShadow) is made as if all ground were flat, and read at the place of a point of the
+ * map: `flatAt` (in a VERT_ shader) says where on the screen flat ground would show it, and `shadeAt` where in the picture that
+ * is. High ground is drawn above its flat place, so the picture reaches uBelow of the screen's height further down.
+ */
+const FLAT_AT = 'vec3 flatAt(vec2 m){ vec4 c = projectionMatrix * modelViewMatrix * vec4(m, 0.0, 1.0); return vec3(c.xy * 0.5 + c.w * 0.5, c.w); }';
+const SHADE_AT = `uniform sampler2D uShadow; uniform float uBelow;
+vec3 shadeAt(vec3 at){ vec2 q = at.xy / at.z; return textureLod(uShadow, vec2(q.x, (q.y + uBelow) / (1.0 + uBelow)), 0.0).rgb; }`;
+
+/**
  * Upright things stand upright on the screen. A camera that looks down leans everything that stands outward toward
  * the screen's sides (more the wider the screen, so most on a phone held sideways), and pixel art sheared like that
  * looks wrong. So each corner above the ground is moved across, in the camera's own space, to where the screen
  * shows the ground under it: a post stands straight wherever it is, and a sprite is a plain rectangle. Its depth is
  * kept, so what hides what is unchanged. `s` (the corner's depth over its foot's) goes out with every value passed
  * on, and the fragment shaders divide it back out (`vMapS`, `vUVS`), so a picture is spread across the moved shape
- * evenly, without a kink along the diagonal of a quad.
+ * evenly, without a kink along the diagonal of a quad. Raised ground is moved the same way (its foot is the map's flat
+ * plane), so what stands on it stays on it, and a hill shows its ground straight above where it would be if it were flat.
  */
 /** The values a fragment shader is handed, taken back out of the weighting `straight` gave them. */
 const UNPACK = 'vec3 vMap = vMapS.xyz / vMapS.w; vec2 vUV = vUVS.xy / vUVS.z;';
@@ -128,16 +140,17 @@ vec4 straight(mat4 toView, vec3 p, out float s){
 }`;
 
 // Everything on the stage is given in map pixels (x, y, h); the mesh's own matrix (`STRETCH`) turns that into the
-// scene's space, so the shaders keep working in map pixels.
+// scene's space, so the shaders keep working in map pixels. aBase is how high the ground stands under the thing a corner
+// is part of: h (vMap.z) is above that.
 export const VERT_WORLD = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uTime;
-in vec3 position; in vec2 aUV; in vec4 aMisc;
+in vec3 position; in vec2 aUV; in vec4 aMisc; in float aBase;
 out vec4 vMapS; out vec3 vUVS; out vec4 vMisc;
 ${STRAIGHT}
 void main(){
   vec3 p = position;
   p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
   float s;
-  vec4 v = straight(modelViewMatrix, p, s);
+  vec4 v = straight(modelViewMatrix, vec3(p.xy, p.z + aBase), s);
   vMapS = vec4(p * s, s); vUVS = vec3(aUV * s, s); vMisc = aMisc;
   gl_Position = projectionMatrix * v;
 }`;
@@ -145,30 +158,33 @@ void main(){
 /**
  * The same, for what is lit (Three.js declares the matrices and the corner's place). vSunFoot and vLampFoot say where
  * on the screen the ground is a step from the corner's foot toward the sun (which stands behind) and toward the first
- * lamp: there a card asks whether it stands in a shadow.
+ * lamp: there a card asks whether it stands in a shadow. On raised ground a card is drawn as if it stood a few pixels
+ * nearer than it does, so a slope that rises to one side of its foot does not cover it.
  */
 export const VERT_LIT = `uniform float uTime; uniform vec4 uLampAt[${LAMPS}];
-in vec2 aUV; in vec4 aMisc;
-out vec4 vMapS; out vec3 vUVS; out vec4 vMisc; out vec3 vSunFoot; out vec3 vLampFoot;
+in vec2 aUV; in vec4 aMisc; in float aBase;
+out vec4 vMapS; out vec3 vUVS; out vec4 vMisc; out vec3 vSunFoot; out vec3 vLampFoot; out float vBase;
 ${STRAIGHT}
-vec3 onScreen(vec2 m){ vec4 c = projectionMatrix * modelViewMatrix * vec4(m, 0.0, 1.0); return vec3(c.xy * 0.5 + c.w * 0.5, c.w); }
+${FLAT_AT}
 void main(){
   vec3 p = position;
   p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
   float s;
-  vec4 v = straight(modelViewMatrix, p, s);
-  vMapS = vec4(p * s, s); vUVS = vec3(aUV * s, s); vMisc = aMisc;
+  vec4 v = straight(modelViewMatrix, vec3(p.xy, p.z + aBase), s);
+  vMapS = vec4(p * s, s); vUVS = vec3(aUV * s, s); vMisc = aMisc; vBase = aBase;
   vec2 way = uLampAt[0].xy - p.xy;
   // a model's face asks right under itself (only a floor does ask)
   float off = floor(floor(aMisc.x + 0.5) / 4.0) >= ${CARD.toFixed(1)} ? ${FOOT_STEP.toFixed(1)} : 0.0;
-  vSunFoot = onScreen(p.xy - vec2(0.0, off));
-  vLampFoot = onScreen(p.xy + way * min(1.0, off / max(length(way), 0.001)));
+  vSunFoot = flatAt(p.xy - vec2(0.0, off)) * s;
+  vLampFoot = flatAt(p.xy + way * min(1.0, off / max(length(way), 0.001))) * s;
   gl_Position = projectionMatrix * v;
+  if (off > 0.0 && aBase > 0.0) { vec4 near = projectionMatrix * vec4(v.xy, v.z + ${CARD_NEARER.toFixed(1)}, 1.0); gl_Position.z = near.z / near.w * gl_Position.w; }
 }`;
 
 export const FRAG_GROUND = LIT + `
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
-uniform sampler2D uGround; uniform sampler2D uOver; uniform sampler2D uShadow;
+in vec4 vMapS; in vec3 vUVS; in vec4 vMisc; in vec3 vSunFoot;
+uniform sampler2D uGround; uniform sampler2D uOver; uniform sampler2D uBank; uniform vec2 uBankSize;
+${SHADE_AT}
 uniform vec4 uOverRect; uniform vec2 uRes; uniform float uVoid;
 uniform sampler2D uRelief; uniform sampler2D uMirror; uniform vec3 uSkyC;
 // rings where raindrops land: one drop to a cell, each at its own beat
@@ -190,10 +206,27 @@ void main(){ ${UNPACK}
   vec4 rel = textureLod(uRelief, (floor(px) + 0.5) / uArea, 0.0);
   float isWater = step(0.8, rel.a), isGrass = step(0.1, rel.a) * step(rel.a, 0.4), isStone = step(0.45, rel.a) * step(rel.a, 0.7);
   vec3 col = texAA(uGround, px, w0, uArea).rgb;
+  // raised ground (stageRise.ts) hands on how fast it rises along x and y (vUV). Where it is as steep as a wall it is the face
+  // of a ledge, which wears a picture of its own by how high it is, with the turf hanging ragged over its lip (vMisc.z is
+  // how far up the face this is)
+  vec2 slope = vUV; float grade = length(slope), level = 1.0 - smoothstep(0.12, 0.6, grade), face = 0.0;
+  if (grade > 0.95) {
+    vec2 on = floor(vec2(abs(slope.y) > abs(slope.x) * 0.8 ? m.x : m.y, -vMap.z));
+    float lip = 0.86 - 0.16 * hash(vec2(floor(on.x / 3.0), 3.0)) - 0.1 * hash(vec2(floor(on.x / 7.0), 5.0));
+    float foot = 0.05 + 0.06 * hash(vec2(floor(on.x / 5.0), 9.0));
+    face = step(vMisc.z, lip) * step(foot, vMisc.z);
+    vec3 bank = textureLod(uBank, (on + 0.5) / uBankSize, 0.0).rgb;
+    // dark under the hanging turf, and at the foot
+    bank *= mix(0.62, 1.0, smoothstep(0.0, 0.14, lip - vMisc.z)) * mix(0.8, 1.0, smoothstep(0.0, 0.3, vMisc.z));
+    // ... and an inked edge along both
+    bank *= mix(0.4, 1.0, step(0.035, min(lip - vMisc.z, vMisc.z - foot)));
+    col = mix(col, bank, face);
+    isGrass *= 1.0 - face; isStone *= 1.0 - face; rel.rg = mix(rel.rg, vec2(0.5), face);
+  }
 #ifdef WET
   // wet ground is darker, and rain gathers in the hollows of the paving and the roads; pale sand drinks most of it
   float sand = smoothstep(0.68, 0.76, dot(col, vec3(0.3, 0.59, 0.11))) * smoothstep(1.2, 1.32, col.r / max(col.b, 0.01));
-  float pool = uWet * (1.0 - isWater) * (1.0 - isGrass * 0.85) * (1.0 - sand * 0.8) * (0.34 + 0.66 * smoothstep(0.4, 0.54, noise(m / 210.0).r));
+  float pool = level * uWet * (1.0 - isWater) * (1.0 - isGrass * 0.85) * (1.0 - sand * 0.8) * (0.34 + 0.66 * smoothstep(0.4, 0.54, noise(m / 210.0).r));
   col *= 1.0 - 0.42 * pool - (0.1 + 0.14 * sand) * uWet;
 #endif
   vec2 ov = (m - uOverRect.xy) / uOverRect.zw;
@@ -205,16 +238,17 @@ void main(){ ${UNPACK}
     col = col * (1.0 - lit.a) + lit.rgb;
     glow = texAA(uOver, m - uOverRect.xy + vec2(0.0, uOverRect.w), w, size);
   }
-  // the sky, the sun where neither its shadow nor the soft dark under things' feet takes it (both from the camera's
-  // own softened picture of them), and the lamps
-  vec3 shade = textureLod(uShadow, gl_FragCoord.xy / uRes, 0.0).rgb;
+  // the sky, the sun where neither its shadow nor the soft dark under things' feet takes it (both from the
+  // softened picture of them), and the lamps
+  vec3 shade = shadeAt(vSunFoot);
   float sunHere = 1.0 - max(shade.r, shade.b);
   sunHere *= clouds(m);
-  vec2 leans = (rel.rg * 2.0 - 1.0) * (1.0 - isWater);
+  // it leans as its picture does, and as the hill it is on does
+  vec2 leans = (rel.rg * 2.0 - 1.0) * (1.0 - isWater) - slope * 1.1 / (1.0 + 0.6 * grade);
   vec3 sunWay = normalize(toSun());
   sunHere *= clamp(1.0 + dot(leans, sunWay.xy) * 1.3, 0.45, 1.35);
   vec3 from;
-  vec3 light = ambientLightColor + sunColour() * sunHere + lamps(vec3(m, 0.0), vec3(0.0, 0.0, 1.0), leans, false, shade.g, from);
+  vec3 light = ambientLightColor + sunColour() * sunHere + lamps(vec3(m, vMap.z), vec3(0.0, 0.0, 1.0), leans, false, shade.g, from);
   col *= light;
   if (isWater > 0.5) {
     // on the game's own pixel grid, so the ripples are pixel art too
@@ -263,8 +297,8 @@ void main(){ ${UNPACK}
 }`;
 
 export const FRAG_CARD = LIT + `
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc; in vec3 vSunFoot; in vec3 vLampFoot;
-uniform sampler2D uShadow;
+in vec4 vMapS; in vec3 vUVS; in vec4 vMisc; in vec3 vSunFoot; in vec3 vLampFoot; in float vBase;
+${SHADE_AT}
 uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
 out vec4 o;
 void main(){ ${UNPACK}
@@ -288,12 +322,12 @@ void main(){ ${UNPACK}
   // leaves let the light through, so a tree is never as dark on its near side as a wall
   if (!card && abs(vMisc.y) > 0.01) turned = 0.42 + 0.6 * turned;
   bool asks = card || (vMap.z < 1.5 && un.z > 0.9);
-  vec2 inShade = asks ? vec2(textureLod(uShadow, vSunFoot.xy / vSunFoot.z, 0.0).r, textureLod(uShadow, vLampFoot.xy / vLampFoot.z, 0.0).g) : vec2(0.0);
+  vec2 inShade = asks ? vec2(shadeAt(vSunFoot).r, shadeAt(vLampFoot).g) : vec2(0.0);
   float sunHere = turned * clouds(vMap.xy) * (1.0 - inShade.x);
   vec3 sky = ambientLightColor * (card ? 1.04 : 0.86 + 0.3 * max(un.z, 0.0));
   if (!card) sky += sunColour() * vec3(0.62, 0.5, 0.36) * (1.0 - max(un.z, 0.0)) * (0.6 + 0.4 * exp(-max(vMap.z, 0.0) / 40.0));
   vec3 from;
-  vec3 light = sky + sunColour() * sunHere + lamps(vMap, un, vec2(0.0), !card, inShade.y, from);
+  vec3 light = sky + sunColour() * sunHere + lamps(vec3(vMap.xy, vMap.z + vBase), un, vec2(0.0), !card, inShade.y, from);
   // things darken where they meet the ground
   light *= mix(card ? 0.8 : 0.7, 1.0, max(smoothstep(-1.0, card ? 11.0 : 16.0, vMap.z), card ? 0.0 : smoothstep(0.3, 0.7, un.z)));
   if (card) {
@@ -345,13 +379,26 @@ void main(){ ${UNPACK}
   o = vec4(n * 0.5 + 0.5, floor(floor(vMisc.x + 0.5) / 4.0) / 255.0);
 }`;
 
+/** The front sheet lies uLift above the ground, and that much nearer, so each pixel of it shows where the flat game has it. */
+export const VERT_FRONT = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uLift;
+in vec3 position;
+out vec4 vMapS;
+${STRAIGHT}
+void main(){
+  float s;
+  vec4 v = straight(modelViewMatrix, vec3(position.x, position.y + uLift, position.z + uLift), s);
+  vMapS = vec4(position * s, s);
+  gl_Position = projectionMatrix * v;
+}`;
 /** The front sheet: what plays over the stage (spell effects, marks), unlit, so it shines at night. */
 export const FRAG_FRONT = COMMON + `
-in vec4 vMapS; in vec3 vUVS; in vec4 vMisc;
+in vec4 vMapS;
 uniform sampler2D uOver; uniform vec4 uOverRect;
 out vec4 o;
-void main(){ ${UNPACK}
-  vec4 t = texAA(uOver, vUV, fwidth(vUV), vec2(uOverRect.z, uOverRect.w * 3.0));
+void main(){
+  vec2 at = vMapS.xy / vMapS.w - uOverRect.xy, w = fwidth(at);
+  if (at.x < 0.0 || at.y < 0.0 || at.x > uOverRect.z || at.y > uOverRect.w) discard;
+  vec4 t = texAA(uOver, at + vec2(0.0, 2.0 * uOverRect.w), w, vec2(uOverRect.z, uOverRect.w * 3.0));
   if (t.a < 0.02) discard;
   o = vec4(t.rgb * 1.2, t.a);
 }`;
@@ -372,10 +419,11 @@ void main(){ ${UNPACK}
  * (which is then softened): red is the sun's shadow, green the first lamp's, blue the soft dark of FRAG_SHADOW. The sun's
  * light moves uFall across the map for each pixel it falls. A lamp's goes from the lamp through the corner to the ground:
  * its place is divided by w, how far the corner is below the lamp, and what is above the lamp has w below 0 and is cut off.
+ * All ground is flat here (see shadeAt), so heights are those above it: uLampH is the lamp's own.
  */
 export const VERT_CAST = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uTime;
 #ifdef LAMP
-uniform vec4 uLampAt[${LAMPS}];
+uniform vec4 uLampAt[${LAMPS}]; uniform float uLampH;
 #else
 uniform vec2 uFall;
 #endif
@@ -386,7 +434,7 @@ void main(){
   p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
   vMap = p.xy; vUV = aUV; vMisc = aMisc;
 #ifdef LAMP
-  vec3 lamp = uLampAt[0].xyz;
+  vec3 lamp = vec3(uLampAt[0].xy, uLampH);
   vec4 at = vec4(p.xy * lamp.z - lamp.xy * p.z, 0.0, lamp.z - p.z);
 #else
   vec4 at = vec4(p.xy + p.z * uFall, 0.0, 1.0);
@@ -413,6 +461,14 @@ void main(){
   o = vec4(1.0, 0.0, 0.0, 0.0);
 #endif
 }`;
+
+/** Where the hills keep the sun off the ground (stageRise.ts), laid flat into the same picture. */
+export const VERT_HILL_SHADE = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix;
+in vec3 position; in vec4 aShade; out float vShade;
+void main(){ vShade = aShade.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, 0.0, 1.0); }`;
+export const FRAG_HILL_SHADE = `precision highp float;
+in float vShade; out vec4 o;
+void main(){ o = vec4(vShade, 0.0, 0.0, 0.0); }`;
 
 // a glow faces the camera: its corners are spread in the camera's own space (from where it stands up straight, as a lamp's post does)
 export const VERT_GLOW = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix;
@@ -635,15 +691,16 @@ void main(){
 }`;
 
 /** Everything on the stage turned upside down under the ground, as still water and wet stone show it: drawn small, lit simply. */
-export const VERT_MIRROR = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uTime;
-in vec3 position; in vec2 aUV; in vec4 aMisc;
+export const VERT_MIRROR = `uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uTime; uniform float uWet;
+in vec3 position; in vec2 aUV; in vec4 aMisc; in float aBase;
 out vec4 vMapS; out vec3 vUVS; out vec4 vMisc;
 ${STRAIGHT}
 void main(){
   vec3 p = position;
   p.x += aMisc.y * sin(uTime * 1.4 + position.y * 0.05 + position.x * 0.031);
   float s;
-  vec4 v = straight(modelViewMatrix, vec3(p.xy, -p.z), s);
+  // still water lies at 0; in the rain the wet ground it stands on is the mirror
+  vec4 v = straight(modelViewMatrix, vec3(p.xy, (uWet > 0.0 ? aBase : -aBase) - p.z), s);
   vMapS = vec4(p * s, s); vUVS = vec3(aUV * s, s); vMisc = aMisc;
   gl_Position = projectionMatrix * v;
 }`;
@@ -680,9 +737,10 @@ export const VERT_MEADOW = `precision highp float;
 uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix;
 uniform float uTime; uniform float uWind;
 uniform vec4 uLampAt[${LAMPS}]; uniform vec3 uLampC[${LAMPS}]; uniform vec3 uFeet[${FEET}]; uniform vec3 uSkyLight;
-in vec2 position; in vec4 aTuft; in vec2 aFrom;
-out vec2 vT; out vec3 vP; out vec4 vRoot; out vec2 vFoot; out vec3 vLit; out float vSun; out float vLie;
+in vec3 position; in vec4 aTuft; in vec2 aFrom;
+out vec2 vT; out vec3 vP; out vec4 vRoot; out vec3 vFoot; out vec3 vLit; out float vSun; out float vLie;
 ${STRAIGHT}
+${FLAT_AT}
 // the broad soft noise of the stage's noise picture, worked out here
 float broad(vec2 p, float n){
   vec2 q = p * n, i = floor(q), f = q - i; f = f * f * (3.0 - 2.0 * f);
@@ -693,7 +751,8 @@ float broad(vec2 p, float n){
 void main(){
   // aTuft: which side (0 or 1), top (1) or foot (0), which picture, and how tall (all 0 to 255)
   float side = aTuft.x, top = aTuft.y, tall = aTuft.w / 16.0;
-  vec2 root = position;
+  // position.z is how high the ground stands under it
+  vec2 root = position.xy; float base = position.z;
   float lie = 0.0;
   vec2 g = root / vec2(520.0, 380.0) - uTime * vec2(0.055, 0.012);
   float blow = smoothstep(0.42, 0.8, broad(g, 5.0) * 0.55 + broad(g, 11.0) * 0.3 + broad(g, 23.0) * 0.15);
@@ -710,23 +769,23 @@ void main(){
   float h = tall - lie * 11.0;
   vec3 p = vec3(root.x + (side - 0.5) * 16.0 + top * (lean * tall / 8.0 + push), root.y, h - (1.0 - top) * 14.0);
   float s;
-  vec4 v = straight(modelViewMatrix, p, s);
+  vec4 v = straight(modelViewMatrix, vec3(p.xy, p.z + base), s);
   gl_Position = projectionMatrix * v;
   vP = p;
   vT = vec2((floor(aTuft.z + 0.5) + side) * 16.0, (1.0 - top) * 14.0);
   // what it is lit by, worked out at its foot. The pixels add what has to be read from a picture
-  vec4 foot = projectionMatrix * modelViewMatrix * vec4(root, 0.0, 1.0);
-  vFoot = foot.xy / foot.w * 0.5 + 0.5; vRoot = vec4(root, aFrom); vLie = lie;
+  vFoot = flatAt(root); vRoot = vec4(root, aFrom); vLie = lie;
   vSun = mix(0.72, 1.16 + blow * 0.22, top);
   vLit = uSkyLight * mix(0.8, 1.0, top);
   for (int i = 0; i < ${LAMPS}; i++) {
-    float a = max(0.0, 1.0 - length(vec3(root, 0.0) - uLampAt[i].xyz) * uLampAt[i].w) * step(0.000001, uLampAt[i].w);
+    float a = max(0.0, 1.0 - length(vec3(root, base) - uLampAt[i].xyz) * uLampAt[i].w) * step(0.000001, uLampAt[i].w);
     vLit += uLampC[i] * a * a * mix(0.7, 1.15, top);
   }
 }`;
 export const FRAG_MEADOW = COMMON + `
-in vec2 vT; in vec3 vP; in vec4 vRoot; in vec2 vFoot; in vec3 vLit; in float vSun; in float vLie;
-uniform sampler2D uTufts; uniform vec2 uTuftSize; uniform sampler2D uGround; uniform sampler2D uOver; uniform vec4 uOverRect; uniform sampler2D uShadow;
+in vec2 vT; in vec3 vP; in vec4 vRoot; in vec3 vFoot; in vec3 vLit; in float vSun; in float vLie;
+uniform sampler2D uTufts; uniform vec2 uTuftSize; uniform sampler2D uGround; uniform sampler2D uOver; uniform vec4 uOverRect;
+${SHADE_AT}
 uniform vec3 uSunLight;
 out vec4 o;
 void main(){
@@ -739,7 +798,7 @@ void main(){
   if (row < 0.0) discard;
   vec4 t = textureLod(uTufts, (floor(vec2(vT.x, row)) + 0.5) / uTuftSize, 0.0);
   if (t.a < 0.5) discard;
-  vec3 shade = textureLod(uShadow, vFoot, 0.0).rgb;
+  vec3 shade = shadeAt(vFoot);
   float sun = (1.0 - max(shade.r, shade.b)) * clouds(vRoot.xy);
   vec3 col = textureLod(uGround, (vRoot.zw + 0.5) / uArea, 0.0).rgb * (vLit + uSunLight * sun * vSun) * mix(vec3(0.5, 0.62, 0.74), vec3(1.5, 1.42, 0.98), t.r);
   col = air(col, vP, 1.0);

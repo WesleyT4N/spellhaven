@@ -10,6 +10,7 @@ import { describe } from '../src/dev/ascii';
 import { alive, DIRS, isPillar, dirOf, dirToward, hurt, mend, MONSTER_BODY, newActor, vecOf, WALKER_FEET, type Actor, type Dir } from '../src/game/actors';
 import { type Face, areaH, areaW, canStand, exitAt, HEAD_ROOM, moveActor, newArea, PERSONAL_SPACE, propAt, roomNear, shotPropAt, terrainAtPx, TERRAINS, TILE } from '../src/game/area';
 import { groundLayers, LAYER_ORDER } from '../src/game/ground';
+import { heightAt, STEEP, steepAt } from '../src/game/height';
 import { AREAS, areaOf } from '../src/game/areas';
 import { ROOM } from '../src/game/areas/room';
 import { GRID, furniture, groundOf, roomFault } from '../src/game/furniture';
@@ -467,6 +468,17 @@ check('a move never goes further than asked, and never ends somewhere unstandabl
     // compared field by field: fast-check sometimes hands over an object with no prototype, which deepEqual tells apart
     if (!moved) assert.deepEqual([a.x, a.y], [p.x, p.y]);
   });
+
+const hillPoint = fc.record({ x: fc.integer({ min: 0, max: areaW(areaOf('hill')) }), y: fc.integer({ min: 0, max: areaH(areaOf('hill')) }) }).filter(p => canStand(areaOf('hill'), p.x, p.y, WALKER_FEET));
+check('nobody gets over the face of a ledge, however fast he goes', fc.tuple(hillPoint, fc.array(fc.tuple(axis, axis, fc.integer({ min: 1, max: 40 }), fc.constantFrom(WALK_SPEED / STEP_HZ, MAX_STEP_DIST)), { maxLength: 30 })), ([p, legs]) => {
+  const hill = areaOf('hill'), a = newActor({ id: 'a', kind: 'villager', team: 'town', x: p.x, y: p.y, maxHp: 1 });
+  for (const [dx, dy, steps, speed] of legs) for (let i = 0; i < steps; i++) {
+    const was = { x: a.x, y: a.y }, high = heightAt(hill, a.x, a.y);
+    moveActor(hill, [a], a, dx * speed, dy * speed);
+    for (let t = 0; t <= 1; t += 0.25) assert.ok(!steepAt(hill, a.x, was.y + (a.y - was.y) * t) && !steepAt(hill, was.x + (a.x - was.x) * t, was.y), `over a ledge at ${a.x},${a.y}`);
+    assert.ok(Math.abs(heightAt(hill, a.x, a.y) - high) <= 2.2 * STEEP * (Math.abs(a.x - was.x) + Math.abs(a.y - was.y)), 'and his height goes on without a jump');
+  }
+});
 
 check('two actors never end up standing in each other', fc.tuple(standable, standable, fc.array(fc.tuple(axis, axis), { maxLength: 200 })), ([p, q, steps]) => {
   const a = newActor({ id: 'a', kind: 'villager', team: 'town', x: p.x, y: p.y, maxHp: 1 });
