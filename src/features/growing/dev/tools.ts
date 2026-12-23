@@ -11,13 +11,13 @@ import { growingPreview, growingScript } from './script';
 export const growingTools: FeatureTools = {
   commands: {
     grow: { takes: '', does: "start the growing town over: four huts, the tower's hill gone wild (an edit)", run: (_, out) => { out.edit(beginTown); } },
-    townxp: { takes: '<n>', does: 'the growing town has n town XP, all told (an edit)', run: ({ a, line }, out) => {
+    townxp: { takes: '<n>', does: 'the growing town has n town XP, all told, none of it from today (an edit)', run: ({ a, line }, out) => {
       const n = num(a, line);
-      out.edit(w => { w.town.xp = n; });
+      out.edit(w => { w.town.xp = n; w.town.gained = 0; });
     } },
-    townlevel: { takes: '<n>', does: 'the growing town has just reached level n: each level after the first is one building to begin (an edit)', run: ({ a, line }, out) => {
+    townlevel: { takes: '<n>', does: 'the growing town is at level n: each level after the first is one building to begin, more in the store and better streets (an edit)', run: ({ a, line }, out) => {
       const n = num(a, line);
-      out.edit(w => { w.town.xp = xpFor(n); });
+      out.edit(w => { w.town.xp = xpFor(n); w.town.gained = 0; });
     } },
     lay: { takes: '<home>', does: "give the load of stone beside the mage to a home, as the list does", run: ({ a }, out) => { out.press({ act: { kind: 'lay', home: a ?? '' } }); } },
     build: { takes: '<building> <hut|0-3|stone>', does: 'put a home of the growing town at a stage: a hut, its stones laid with so many courses up, or finished; `bathhouse` and `waygate` belong to the newcomers (an edit)', run: ({ a, b, line }, out) => {
@@ -39,6 +39,9 @@ export const growingTools: FeatureTools = {
     // the growing town: a job away from its first level, at Maren's cold hearth with fire ready; a load of stone to give to
     // a home at once, and gold for the tower's first repairs; then the same town a good deal later, with the first newcomer's building up, and with both
     { id: 'town-level', topic: 'growing', label: 'A job from the first level', from: 'day-2', script: 'grow; townxp 29; area town; job maren-hearth; take maren-hearth; tp 18.2 13.6; face n; mana 999' },
+    // the store and the streets a level at a time: at the stall with gold and the next level's goods still to come, and the square of the finished town at dusk
+    { id: 'town-store', topic: 'growing', label: 'The store at town level 4', from: 'day-5', script: 'grow; build farmhouse stone; build inn stone; build cottage stone; townlevel 4; gold 400; clock 10:00; area town; tp 28.8 12.6; face n' },
+    { id: 'town-streets', topic: 'growing', label: 'The streets at the top level', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; build cottage stone; build bathhouse stone; build waygate stone; townlevel 7; gold 400; clock 17:30; area town; tp 25 16.6; face s' },
     { id: 'growing-town', topic: 'growing', label: 'The first stones', from: 'day-2', script: 'grow; build farmhouse stone; townlevel 3; gold 400; give firewood 12; give ore 12; give thorn 8; give shroom 6; area town; tp 26.6 18.3; face n' },
     { id: 'growing-bath', topic: 'growing', label: 'With a bathhouse', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; townlevel 7; build bathhouse stone; build waygate 0; upgrade pot; unwild fallen; unwild door-weeds; unwild briars; gold 300; give ore 12; area town; tp 36.2 19.4; face e' },
     { id: 'growing-gate', topic: 'growing', label: 'With bath and way gate', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; build cottage stone; townlevel 7; build bathhouse stone; build waygate stone; unwild; gold 300; give ore 12; area town; tp 43 18.6; face n' },

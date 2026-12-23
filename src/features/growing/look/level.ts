@@ -5,9 +5,7 @@ import type { Ctx } from '../../../engine/gfx';
 import type { World } from '../../../game/world';
 import type { DayGrowth } from '../../kinds';
 import { gauge, icon, panel } from '../../../scenes/ui';
-import { townLevel, townProgress } from '../rules/levels';
-
-export const HOME_ICON = 'icon_home';
+import { HOME_ICON, townLevel, townProgress } from '../rules/levels';
 
 /** The mark over a hut or the plans: the house and the bar on a small sheet, centred on x with its top at y. */
 export function levelMark(c: Ctx, world: World, x: number, y: number): void {

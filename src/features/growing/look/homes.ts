@@ -1,6 +1,6 @@
 // The load of stone on the square (../rules/town.ts): whose home it goes to. Until one comes the town's plans stand in its
-// place and open the same page, with nothing to give yet. Along the foot is the town's level: how far it is to the next,
-// and what a finished job and a won night are worth. The four homes in a list, each with its
+// place and open the same page, with nothing to give yet. Along the foot is the town's level: how far it is to the next, what
+// that one brings, and what a finished job and a won night are worth. The four homes in a list, each with its
 // owner's face, and beside it the chosen one as it would stand in stone: what its owner says it will do, the runes that
 // wake it and what they give. The button lays the stones. Works by key and by tap; it only asks ('lay'), and the
 // rules decide.
@@ -8,10 +8,10 @@ import { assetImage } from '../../../engine/assets';
 import { cell, H, view, type Ctx } from '../../../engine/gfx';
 import { touchActive } from '../../../engine/input';
 import { HOMES, TOP_LEVEL, TOWN_XP, type Element, type HomeRow } from '../rules/tables';
+import { itemRow } from '../../../game/data/items';
 import { villagerRow } from '../../../game/data/villagers';
-import { townLevel, townProgress } from '../rules/levels';
+import { HOME_ICON, shelf, townLevel, townProgress } from '../rules/levels';
 import { layBlock } from '../rules/town';
-import { HOME_ICON } from './level';
 import { stonesWait } from '../rules/grown';
 import type { Act } from '../../../game/intent';
 import { line } from '../../../game/script';
@@ -19,7 +19,7 @@ import type { World } from '../../../game/world';
 import type { UiInput } from '../../../scenes/controls';
 import { dim, listMove, tappedOutside } from '../../../scenes/menu';
 import { hintFor } from '../../../scenes/settings';
-import { fitWrap, gauge, icon, inRect, label, panel, type Rect } from '../../../scenes/ui';
+import { fitWrap, gauge, icon, iconCentred, inRect, label, panel, type Rect } from '../../../scenes/ui';
 import type { Overlay } from '../../../scenes/overlays/overlay';
 import { must } from '../../../must';
 
@@ -100,23 +100,29 @@ export class HomesOverlay implements Overlay {
     panel(c, 'button_primary', b);
     if (!touchActive()) panel(c, 'keycap', this.keycap(b, hintFor('interact')));
   }
-  /** A house, the town's level and its bar, and what is worth how much town XP: a job, and a night won. */
+  /** What the town's next level brings, as icons: a building, what is new in the store, and better streets. */
+  private brings(): string[] {
+    return [HOME_ICON, ...shelf(this.world.town).flatMap(g => (g.from ? [itemRow(g.item)?.icon ?? 'icon_coin'] : [])), 'icon_lamp'];
+  }
+  /** A house, the town's level and its bar, what the next level brings, and what is worth how much town XP: a job, and a night won. */
   private drawFoot(c: Ctx): void {
     const f = this.foot(), { done, of } = townProgress(this.world.town.xp);
     panel(c, 'panel_parchment_flat', f);
     icon(c, HOME_ICON, f.x + 10, f.y + 9);
-    gauge(c, f.x + 46, f.y + 10, 168, done / of);
+    gauge(c, f.x + 46, f.y + 10, 96, done / of);
     if (townLevel(this.world.town.xp) >= TOP_LEVEL) return;
-    icon(c, 'icon_note', f.x + 290, f.y + 9);
-    icon(c, 'icon_boss', f.x + 348, f.y + 9);
+    this.brings().forEach((name, k) => iconCentred(c, name, f.x + 219 + k * 18, f.y + 15));
+    icon(c, 'icon_note', f.x + 306, f.y + 9);
+    icon(c, 'icon_boss', f.x + 356, f.y + 9);
   }
   private footText(c: Ctx): void {
     const f = this.foot(), level = townLevel(this.world.town.xp), { done, of } = townProgress(this.world.town.xp);
     label(c, String(level), f.x + 36, f.y + 20, { size: 20, align: 'center' });
     if (level >= TOP_LEVEL) return;
-    label(c, `${done}/${of}`, f.x + 222, f.y + 20);
-    label(c, `+${TOWN_XP.job}`, f.x + 306, f.y + 20);
-    label(c, `+${TOWN_XP.night}`, f.x + 366, f.y + 20);
+    label(c, `${done}/${of}`, f.x + 150, f.y + 20);
+    label(c, '=', f.x + 198, f.y + 21, { size: 20 });
+    label(c, `+${TOWN_XP.job}`, f.x + 320, f.y + 20);
+    label(c, `+${TOWN_XP.night}`, f.x + 372, f.y + 20);
   }
   /** How wide the runes are, and the whole line of runes, = and what they give. */
   private gives(home: HomeRow): { runes: number; all: number } {

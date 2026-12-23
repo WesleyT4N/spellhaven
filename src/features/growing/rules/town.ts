@@ -2,7 +2,7 @@
 // and the mage's own spells and deeds bring them back:
 //
 // - The town's levels. Every finished request, whoever asked, and every won defense night is town XP (`xp`), and each
-//   level it makes brings one building (levels.ts).
+//   level it makes brings one building, something new in the store at once, and better streets the next morning (levels.ts).
 // - A home. A level brings a load of stone to the square, and there he picks whose home it goes to ('lay'). The stones are laid at once in the hut's place; earth spells on
 //   them raise the walls and a wind spell sets the roof.
 // - The newcomers. Once every home is stone, the next level brings two travellers to the square. He says who builds first
@@ -16,7 +16,7 @@
 import { mend } from '../../../game/actors';
 import { roomNear } from '../../../game/area';
 import { LOAD, patchOf, SITES, stonesWait } from './grown';
-import { buildingsDue, townLevel } from './levels';
+import { buildingsDue, streetLevel, townLevel } from './levels';
 import { nightOn } from '../../../game/defense/state';
 import { boonOn } from './boons';
 import { BATHE_USE, BOON, COURSES, HOMES, newcomerRow, NEWCOMERS, STONES_USE, TOWN_XP, WILDS, type BoonId, type BoonRow, type Element, type NewcomerRow } from './tables';
@@ -117,7 +117,12 @@ function stepTown(world: World, intent: Intent, events: GameEvent[]): void {
   const level = townLevel(t.xp);
   if (level > was) events.push({ type: 'town-level', level });
   if (!waited && stonesWait(t)) { events.push({ type: 'stones-came', x: LOAD.x, y: LOAD.y }); clearGround(world); }
-  if (events.some(e => e.type === 'day-started')) { t.pool = 'dry'; t.way = null; t.yesterday = t.gained; t.gained = 0; }
+  if (events.some(e => e.type === 'day-started')) {
+    const streets = streetLevel(t);
+    t.pool = 'dry'; t.way = null; t.yesterday = t.gained; t.gained = 0;
+    // the streets are worked on overnight: new cobbles take the ground they lie on, and nobody stands in a new lamp
+    if (streetLevel(t) !== streets) { clearGround(world); clearLand(world, 'town', LOAD); }
+  }
   openNext(world, events);
   if (intent.act?.kind === 'lay') lay(world, events, intent.act.home);
   if (intent.act?.kind === 'welcome') welcome(world, events, intent.act.who);

@@ -1,7 +1,7 @@
 """Builds the art of the growing town (npm run growthart): the huts the homes start as, the stone houses they become,
 the newcomers' buildings, the run-down tower's looks, and what grows wild on the tower's hill.
 
-Only the two travellers are generated (PixelLab, art-src/growth/). Every other picture is cut, repainted or drawn by this script from the buildings' own pictures in
+Only the two travellers and the stall's two other looks are generated (PixelLab, art-src/growth/). Every other picture is cut, repainted or drawn by this script from the buildings' own pictures in
 assets/props/ (scripts/buildings.py makes those), so the new looks keep their lines, their scale and their colours.
 The stone houses keep today's outline to the pixel, which is why they can wear the same models (art-src/models/growth.ts).
 
@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+from buildings import fill_inside
 
 ROOT = Path(__file__).resolve().parent.parent
 PROPS = ROOT / 'assets' / 'props'
@@ -524,6 +526,14 @@ def travellers():
         Image.open(ROOT / 'art-src' / 'growth' / f'{name}.png').convert('RGBA').save(PROPS / f'{name}.png')
 
 
+def stalls():
+    # the store's stall as the town finds it, and as it is once the town has grown: PixelLab states of the stall itself, trimmed
+    # and filled in as that one is (scripts/buildings.py), so all three have one outline and one model
+    for name in ('stall-poor', 'stall-fine'):
+        im = Image.open(ROOT / 'art-src' / 'growth' / f'{name}.png').convert('RGBA')
+        fill_inside(im.crop(im.getbbox())).save(PROPS / f'{name}.png')
+
+
 # --- the town's plans ----------------------------------------------------------------------------------------------
 # a house drawn in blue on the request board's paper, as the tower's plans are (scripts/raisingart.py)
 PLAN = [
@@ -559,4 +569,5 @@ if __name__ == '__main__':
     tower_looks()
     wild()
     town_plans()
+    stalls()
     print('wrote the growing town, tower and hill to assets/props/')

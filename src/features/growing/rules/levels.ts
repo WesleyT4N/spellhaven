@@ -1,8 +1,13 @@
 // The town's own levels: how much town XP each takes, how far the town has come, and what of its buildings that has
-// paid for. Each level after the first brings one building: the four homes, then the two the travellers build. How the XP
+// paid for. Each level after the first brings one building (the four homes, then the two the travellers build), something new
+// in the store, and better streets. How the XP
 // is earned is town.ts, and the numbers are tables.ts. Plain readers over `world.town`.
-import { HOMES, LEVEL_XP, NEWCOMERS, TOP_LEVEL } from './tables';
+import type { ShelfRow } from '../../kinds';
+import { GOODS, HOMES, LEVEL_XP, NEWCOMERS, TOP_LEVEL } from './tables';
 import type { Site, TownState } from './town';
+
+/** The picture that stands for the town's level wherever one is shown. */
+export const HOME_ICON = 'icon_home';
 
 /** The town XP, all told, that a level takes: none for the first. */
 export const xpFor = (level: number): number => (level <= 1 ? 0 : LEVEL_XP.first + LEVEL_XP.next * (level - 2));
@@ -28,3 +33,18 @@ export function buildingsDue(t: TownState): number {
 }
 /** Is every building of the town begun? */
 export const allBegun = (t: TownState): boolean => HOMES.every(h => begun(t.homes[h.id])) && NEWCOMERS.every(n => begun(t.newcomers[n.id]));
+
+/** The level the town's streets are kept at: the one it woke up with, since they are worked on overnight. */
+export const streetLevel = (t: TownState): number => townLevel(t.xp - t.gained);
+
+/**
+ * What the store sells because of the town's level, the newest first, then what the next level brings, still to come. A town
+ * that does not grow is a finished one, and its store has it all.
+ */
+export function shelf(t: TownState): ShelfRow[] {
+  const level = t.growing ? townLevel(t.xp) : TOP_LEVEL;
+  return [
+    ...GOODS.filter(g => g.level <= level).sort((a, b) => b.level - a.level).map(({ item, price }) => ({ item, price })),
+    ...GOODS.filter(g => g.level === level + 1).map(g => ({ item: g.item, price: g.price, from: { icon: HOME_ICON, level: g.level } })),
+  ];
+}

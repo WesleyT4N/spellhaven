@@ -23,7 +23,7 @@ import { recipeRow, RECIPES } from '../src/game/data/recipes';
 import { repairRow } from '../src/game/data/repairs';
 import { BENCH_USE, BREWING, canBrew } from '../src/game/alchemy';
 import { QUICK_SLOTS } from '../src/game/consume';
-import { STORE_USE, storeOpen } from '../src/game/store';
+import { stock, STORE_USE, storeOpen } from '../src/game/store';
 import { gameMinutes } from '../src/game/clock';
 import { plantRow } from '../src/game/data/plants';
 import { STEP_HZ } from '../src/game/clock';
@@ -1438,7 +1438,7 @@ check('trading, mending, brewing and eating never make or lose anything: gold an
       const dBag: Record<string, number> = {};
       const bag = (item: string, n: number): void => { dBag[item] = (dBag[item] ?? 0) + n; };
       for (const e of events) {
-        if (e.type === 'bought') { dGold -= e.gold; bag(e.item, 1); assert.equal(e.gold, must(itemRow(e.item), 'itemRow(e.item)').buy); assert.ok(storeOpen(w)); }
+        if (e.type === 'bought') { dGold -= e.gold; bag(e.item, 1); assert.equal(e.gold, stock(w).find(g => g.row.id === e.item && !g.from)?.price); assert.ok(storeOpen(w)); }
         if (e.type === 'sold') { dGold += e.gold; bag(e.item, -1); assert.equal(e.gold, must(itemRow(e.item), 'itemRow(e.item)').sell); }
         if (e.type === 'repaired') { const r = must(repairRow(e.repair), 'repairRow(e.repair)'); dGold -= r.gold; for (const i of r.items) bag(i.item, -i.count); }
         if (e.type === 'brew-started') {
@@ -1487,14 +1487,14 @@ check('trading, mending, brewing and eating never make or lose anything: gold an
     assert.deepEqual(JSON.parse(JSON.stringify(w)), w);
   });
 
-check('buying and selling back never turns a profit', fc.tuple(fc.integer({ min: 0, max: 300 }), fc.array(fc.tuple(fc.boolean(), fc.constantFrom(...ITEMS.filter(i => i.buy !== null).map(i => i.id))), { maxLength: 80 })), ([gold, trades]) => {
+check('buying and selling back never turns a profit', fc.tuple(fc.integer({ min: 0, max: 300 }), fc.array(fc.tuple(fc.boolean(), fc.constantFrom(...stock(newWorld(1)).map(g => g.row.id))), { maxLength: 80 })), ([gold, trades]) => {
   const w = newWorld(1);
   w.monsters.calm = true;
   const stall = must(town.props.find(p => p.use === STORE_USE), 'town.props.find(p => p.use === STORE_USE)');
   w.mage.x = stall.x; w.mage.y = stall.y + 12; w.mage.dir = 'north';
   w.progress.gold = gold;
   for (const [buying, item] of trades) stepWorld(w, { ...IDLE, act: buying ? { kind: 'buy', item } : { kind: 'sell', item } });
-  const worth = w.progress.gold + ITEMS.reduce((n, i) => n + countItem(w.bag, i.id) * (i.buy ?? 0), 0);
+  const worth = w.progress.gold + stock(w).reduce((n, g) => n + countItem(w.bag, g.row.id) * g.price, 0);
   assert.ok(w.progress.gold <= gold && worth <= gold, `${gold} gold became ${w.progress.gold} and goods worth ${worth}`);
 });
 

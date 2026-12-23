@@ -116,8 +116,9 @@ try {
     await game.hook(r => r.reset(5));
     await game.run('calm; gold 60; give herb 5; give shroom 2; tp 28.8 12.2; face n; interact');
     assert.equal(await game.hook(r => r.overlays()), 1, 'the store opens');
-    await game.run('ui confirm; shot store');
-    assert.ok(await game.hook(r => r.world.progress.gold === 54 && r.world.bag.items.honey === 1), 'Enter buys the first thing on the list');
+    // the newest goods head the list and honey is the ninth, so the list scrolls on the way to it
+    await game.run(`${'ui down; '.repeat(8)}ui confirm; shot store`);
+    assert.ok(await game.hook(r => r.world.progress.gold === 54 && r.world.bag.items.honey === 1), 'Enter buys the good the list was moved to');
     await game.run('ui cancel; area tower-workshop; tp 4.4 3.6; face n; interact; ui confirm; shot bench');
     assert.ok(await game.hook(r => r.world.progress.unlocks.includes('brewing')), 'the bench is mended from its screen');
     const brewed = await game.run('ui confirm; ui cancel; pass 180; wait 2; interact; wait 2; mana 10; quick 2; wait 40; shot tower');

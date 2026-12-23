@@ -10,7 +10,7 @@ export interface ItemRow {
   icon: string;
   /** A line or two for the bag screen. */
   about: string;
-  /** What the store charges, or null if it does not sell it. */
+  /** What the store always charges for it, or null if it is not always there (a feature may still sell it: store.ts, `stock`). */
   buy: number | null;
   /** What the store pays for it. */
   sell: number;
@@ -36,7 +36,7 @@ export const ITEMS: ItemRow[] = [
   { id: 'herb', about: 'A leafy green herb from the forest clearings. Grows back in a couple of days.', name: 'Herb', icon: 'icon_herb', buy: null, sell: 4 },
   { id: 'shroom', about: 'A red-capped forest mushroom. They like the shade under the trees.', name: 'Redcap', icon: 'icon_shroom', buy: null, sell: 5 },
   { id: 'ore', about: 'A lump of rock with metal in it, from an ore vein in the mine or a beaten Lantern Shade. Frost wards are grown from it.', name: 'Ore', icon: 'icon_ore', buy: null, sell: 8 },
-  ...FEATURE_ITEMS, // the features' own (src/features/): stone and crystal, from the mine
+  ...FEATURE_ITEMS, // the features' own (src/features/): stone and crystal from the mine, and what the grown town's store sells
   { id: 'honey', about: 'A jar of meadow honey. Healing potions are brewed with it.', name: 'Honey', icon: 'icon_honey', buy: 6, sell: 3 },
   { id: 'salt', about: 'Pale salt that glitters a little in the dark. Mana potions are brewed with it.', name: 'Moon salt', icon: 'icon_salt', buy: 6, sell: 3 },
   { id: 'bread', about: 'A fresh loaf. Eating it restores a little health and mana.', name: 'Bread', icon: 'icon_bread', buy: 8, sell: 4,
