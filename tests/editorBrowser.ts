@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import raw from '../script/script.json';
+import { editorStore } from '../scripts/editorStore';
 import { editorDocs } from '../src/dev/scriptSync';
 import { must } from '../src/must';
 
@@ -21,20 +22,8 @@ try {
   page.on('pageerror', e => errors.push(String(e)));
   // a warning counts: a picture that fails says so with one. (The browser's own remark on this test reading the canvas back does not.)
   page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('willReadFrequently')) errors.push(m.text()); });
-  // the store the page asks its viewer for: it hands over every doc once, and takes writes. (Written as text: a
-  // function handed over by tsx would carry helpers the page does not have.)
-  await page.addInitScript(`(() => {
-    const held = ${JSON.stringify(docs)};
-    window.writes = [];
-    window.claude = { use: name => Promise.resolve(name !== 'db' ? null : {
-      collection: () => ({ limit: () => ({ onSnapshot: next => {
-        const changes = Object.keys(held).map(id => ({ type: 'added', doc: { id, exists: true, data: () => held[id], metadata: { fromCache: false } } }));
-        setTimeout(() => next({ docChanges: () => changes, metadata: { fromCache: false } }), 20);
-        return () => undefined;
-      } }) }),
-      doc: path => ({ update: data => { window.writes.push([path, data]); return Promise.resolve(); } }),
-    }) };
-  })()`);
+  // the store the page asks its viewer for
+  await page.addInitScript(editorStore(raw));
   await page.goto(pathToFileURL(file).href);
   await page.waitForFunction(n => 'spellhavenPreview' in window && document.querySelectorAll('.entry').length === n, Object.keys(docs).length, { timeout: 15000 });
 
