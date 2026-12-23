@@ -99,6 +99,7 @@ Opened from the title screen, a jumped game is played like any other and saves i
 | `growing-bath` | `day-5` | `grow`, three homes, the bathhouse and one tower upgrade built, the gate's stones laid, another load waiting, three patches of the hill cleared, `area town; tp 36.2 19.4; face e`: before the bathhouse's pool |
 | `growing-gate` | `day-5` | `grow`, every building built and the hill cleared, `area town; tp 43 18.6; face n`: before the way gate |
 | `tower-ruin` | `arrived` | `floors 0; area hill`, by the ruined tower's door at 10 AM: the rubble to clear is on his left, and clearing it wakes the rune stones |
+| `tower-plans` | `day-5` | `floors 1`, the rubble and the weeds by the door cleared, two requests finished, all the stone and a little of the ore the workshop takes in the bag: before the plans, with something still missing |
 | `tower-workshop` | `day-5` | `floors 1`, the rubble and the weeds by the door cleared, six requests finished and the workshop's materials in the bag: before the plans by the tower's door |
 | `workshop` | `day-6` | `floors 2; unwild`, the bench mended, the copper still built and the makings of a few potions in the bag, `area tower-workshop`: inside the workshop, before its bench |
 | `spire` | `day-6` | The tower finished with every upgrade built and the seal mended, `light wait; weather clear; clock 18:30`: by the tower's door at dusk, the four stones waiting to light the spire |
@@ -107,6 +108,7 @@ Opened from the title screen, a jumped game is played like any other and saves i
 | `tower-top` | `day-6` | `floors 2`, the hill cleared, 14 requests finished, the top floor's materials in the bag and enough for the stormglass: before the plans |
 | `mountain` | `day-5` | `floor 5; area mountain; clock 9:00`: before the mine's mouth, with the lift going to floor 5 |
 | `furniture` | `day-3` | `area tower; tp 6.2 5; face n`: at home by the armchair, ready to lift it |
+| `request-board` | `day-2` | `area town; clock 9:00; tp 26.7 12.7; face n`: before the request board with several notes on it |
 | `jobs` | `day-5` | `area town; teach; gold 50; job wick-cat; job tobin-beetles; job maren-hearth; job daily-washing; job daily-trough; job isolde-forge; tp 26.5 12.8; face n; clock 9:00; mana 999`: at the board, with six jobs open: three marks over heads, notes on the board, the cat on the roof |
 | `reactions` | `day-3` | `area forest; teach; regrow; clock 11:00; calm; tp 31 11.6; face e; mana 999; give potion-blue 9; monster bramble-imp 33.4 11.6`: before a Bramble Imp and the others of the clearing, all standing still, with every shape, for trying shapes, states and reactions |
 | `skills` | `day-5` | `area town; xp 150; wait 2; learn thick-cloak; learn deep-well; clock 9:00; wait 2`: on the square with five skills learned and three points to spend: the grimoire opens on the skill tree |
