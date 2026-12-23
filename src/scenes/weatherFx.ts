@@ -1,6 +1,5 @@
 // How the weather looks (src/game/weather.ts): banks of fog, the mark of a bolt on its way and
-// the bolt itself, the stormglass with its little sky, and today's and tomorrow's skies beside the clock. It reads the
-// World and changes nothing in it. The places of the fog come from the step alone, so they need no list.
+// the bolt itself, and the stormglass with its little sky. It reads the World and changes nothing in it. The places of the fog come from the step alone, so they need no list.
 //
 // `air` is how much of each there is right now, eased so that a sky comes and goes instead of switching. HdView takes
 // it too, for the light of the open air and for the rain, the wet ground and the wind in the grass, which are the stage's
@@ -12,12 +11,11 @@ import { STEP_HZ } from '../game/clock';
 import { SKIES, WEATHER, type GlassElement, type SkyId } from '../game/data/skies';
 import type { GameEvent } from '../game/events';
 import { areaHere } from '../game/here';
-import { forecast, skyHere, weatherNow } from '../game/sky';
+import { forecast, skyHere } from '../game/sky';
 import { STORMGLASS } from '../game/weather';
 import type { World } from '../game/world';
-import { hudPart } from './hudParts';
 import type { HdView } from './hdView';
-import { iconCentred, kitSprite, panel, type Rect } from './ui';
+import { kitSprite } from './ui';
 
 /** How much rain and fog is in the air, each 0 to 1, a storm's wind (1 blowing east, -1 west), and the light of a bolt just landed (1, fading to 0). */
 export interface Air { rain: number; fog: number; wind: number; flash: number }
@@ -172,21 +170,3 @@ export class WeatherView {
 }
 
 const iconOf = (id: SkyId): string => SKIES.find(s => s.id === id)?.icon ?? 'icon_sky_clear';
-
-/** Whether there is anything to tell about the weather yet: not in the clear days a new game opens on. */
-export const showsForecast = (world: World): boolean => world.weather.natural
-  ? world.time.day >= WEATHER.calmDays || weatherNow(world) !== 'clear' || forecast(world) !== 'clear'
-  : weatherNow(world) !== 'clear' || forecast(world) !== 'clear';
-
-/** Today's sky and tomorrow's, beside the clock, whose panel is `clock`. */
-export function drawForecast(c: Ctx, world: World, clock: Rect): void {
-  if (!showsForecast(world)) return;
-  hudPart('forecast');
-  const b: Rect = { x: clock.x - 86, y: clock.y, w: 82, h: clock.h };
-  panel(c, 'panel_parchment', b);
-  const mid = b.y + b.h / 2;
-  iconCentred(c, iconOf(weatherNow(world)), b.x + 23, mid, 2);
-  c.fillStyle = '#a8642f';
-  for (let i = 0; i < 4; i++) c.fillRect(b.x + 39 + i, Math.round(mid) - 3 + i, 1, 7 - i * 2);
-  iconCentred(c, iconOf(forecast(world)), b.x + 59, mid, 2);
-}

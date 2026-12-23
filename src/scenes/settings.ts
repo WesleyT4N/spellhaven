@@ -164,10 +164,3 @@ export function keyLabel(code: string | undefined): string {
 }
 /** The hint for an action: its main key. */
 export const hintFor = (id: ActionId): string => keyLabel(keysFor(id)[0]);
-/** The hint for walking: 'WASD' when the four keys are single letters, else the four names. */
-export function walkHint(): string {
-  const four = (['up', 'left', 'down', 'right'] as const).map(hintFor);
-  if (four.every(k => k.length === 1)) return four.join('');
-  if (four.join() === 'Up,Left,Down,Right') return 'Arrows';
-  return four.join(' ');
-}

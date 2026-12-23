@@ -6,6 +6,7 @@ import { STEP_HZ } from '../../game/clock';
 import { spellRow } from '../../game/data/spells';
 import type { Intent } from '../../game/intent';
 import { readControls, type Controls } from '../../scenes/controls';
+import { rowShapes } from '../../scenes/layout';
 import { PlayScene } from '../../scenes/play';
 import { isBurstName, isSteadyName } from '../../scenes/worldRecipes';
 import { formatEvent } from '../ascii';
@@ -58,9 +59,14 @@ export class TestGround {
     this.logEl.textContent = '';
   }
 
+  /** This step's keys and clicks. The spell row can be clicked, as in the game. */
+  private read(): Controls {
+    return readControls({ use: false, clear: false, fan: null, row: this.made && rowShapes(this.made.scene.world) });
+  }
+
   /** Read the keys, 60 times a second, and take the game steps that are due: fewer than one each time in slow motion, none while paused. */
   update(speed: number, paused: boolean): void {
-    const now = readControls();
+    const now = this.read();
     this.pending = this.pending ? mergeControls(this.pending, now) : now;
     if (paused) return;
     for (this.owed += Math.min(1, speed); this.owed >= 1; this.owed--) this.step();
@@ -70,7 +76,7 @@ export class TestGround {
   step(): void {
     const g = this.made;
     if (!g) return;
-    let controls = this.pending ?? readControls();
+    let controls = this.pending ?? this.read();
     this.pending = null;
     const queued = g.scene.overlays.open ? undefined : this.queue.shift();
     if (queued) controls = { ...controls, intent: { ...controls.intent, rune: queued.rune ?? controls.intent.rune, cast: queued.cast || controls.intent.cast, ...(queued.shape ? { shape: queued.shape } : {}) } };
@@ -84,7 +90,7 @@ export class TestGround {
   }
 
   /** Press the key that shows the state and the events over the game. */
-  pressDebug(): void { this.pending = { ...(this.pending ?? readControls()), debug: true }; }
+  pressDebug(): void { this.pending = { ...(this.pending ?? this.read()), debug: true }; }
 
   /** The picked world effect, a little east of the mage and as high as a hit: a burst every 1.5 s, a steady one held. */
   private playEffect(scene: PlayScene): void {

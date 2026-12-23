@@ -80,22 +80,30 @@ for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   // and the clear button takes a touch only while it is shown
   const mid = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
   const corners = (r: { x: number; y: number; w: number; h: number }) => [{ x: r.x, y: r.y }, { x: r.x + r.w - 1, y: r.y + r.h - 1 }, mid(r)];
-  const touch = { touch: true, clear: true };
+  const touch = { touch: true, clear: true, row: SHAPE_IDS };
   for (const b of all) assert.deepEqual(tapTarget(b, touch), { on: 'button', id: b.id }, where(b.id));
   for (let i = 0; i < BAR_SLOTS; i++) for (const p of corners(hotbarSlot(i))) assert.deepEqual(tapTarget(p, touch), { on: 'hotbar', slot: i }, `hotbar slot ${i} on a ${view.w} wide screen`);
   for (let i = 0; i < 2; i++) for (const p of corners(quickSlot(i))) assert.deepEqual(tapTarget(p, touch), { on: 'quick', slot: i }, `quick slot ${i} on a ${view.w} wide screen`);
   for (let i = 0; i < RUNES.length; i++) assert.notEqual(tapTarget(mid(runeSlot(i)), touch)?.on, 'rune');
   for (let i = 0; i < SHAPE_IDS.length; i++) assert.notEqual(tapTarget(mid(shapeSlot(i)), touch)?.on, 'shape');
   const clear = must(all.find(b => b.id === 'clear'), "all.find(b => b.id === 'clear')");
-  assert.notEqual(tapTarget(clear, { touch: true, clear: false })?.on, 'button', 'a clear button that is not shown takes no touch');
+  assert.notEqual(tapTarget(clear, { ...touch, clear: false })?.on, 'button', 'a clear button that is not shown takes no touch');
   assert.equal(tapTarget({ x: 40, y: H - 120 }, touch), null, 'bare ground');
   setTouchSeen(false);
   assert.equal(hotbarPlace().gap, 3);
-  // and with a mouse: no touch buttons, so the spell bar's slots are clicked, and each bar's slots are their own
-  const mouse = { touch: false, clear: false };
+  // and with a mouse: no touch buttons, so the spell row's buttons are clicked, with the key under each, and each bar's slots are their own
+  const mouse = { touch: false, clear: false, row: SHAPE_IDS };
   for (const b of all) assert.notEqual(tapTarget(b, mouse)?.on, 'button', 'no touch buttons without a touch');
   for (let i = 0; i < RUNES.length; i++) for (const p of corners(runeSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'rune', slot: i });
   for (let i = 0; i < SHAPE_IDS.length; i++) for (const p of corners(shapeSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'shape', slot: i });
+  for (const [on, at, n] of [['rune', runeSlot, RUNES.length], ['shape', shapeSlot, SHAPE_IDS.length]] as const) for (let i = 0; i < n; i++) {
+    const b = at(i);
+    assert.ok(b.x >= 0 && b.x + b.w <= view.w, `${on} button ${i} is on a ${view.w} wide screen`);
+    assert.deepEqual(tapTarget({ x: b.x + b.w / 2, y: b.y + b.h + 8 }, mouse), { on, slot: i }, 'its key presses it too');
+    // a shape he has not learned has no button, and without the staff in hand there is no row at all
+    assert.equal(tapTarget(mid(b), { ...mouse, row: null }), null);
+    if (on === 'shape') assert.equal(tapTarget(mid(b), { ...mouse, row: SHAPE_IDS.filter(id => id !== SHAPE_IDS[i]) }), null);
+  }
   for (let i = 0; i < BAR_SLOTS; i++) for (const p of corners(hotbarSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'hotbar', slot: i });
   for (let i = 0; i < 2; i++) for (const p of corners(quickSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'quick', slot: i });
   assert.equal(tapTarget({ x: view.w / 2, y: H / 2 }, mouse), null);

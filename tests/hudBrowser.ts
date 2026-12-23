@@ -19,6 +19,7 @@ const MESSAGES = [`Request done: ${longest.title}. 45 gold, 20 XP and a heart wi
 interface Moment { name: string; from: string; run: string; edit?: (r: DevHook) => void }
 const MOMENTS: readonly Moment[] = [
   { name: 'the longest spell name, skill points and the longest quest', from: 'town-morning', run: `teach; xp 900; mana 99; rune 1; rune 1; cast; wait 200; mana 99; rune 1; rune 1; job ${longest.id}; take ${longest.id}; track ${longest.id}; wait 2` },
+  { name: 'the morning of a raid day', from: 'raid-day', run: 'rune 1; wait 2' },
   { name: 'a brew on the bench', from: 'workshop', run: 'wait 5', edit: r => { const t = r.world.time, now = (t.day - 1) * 1440 + t.minutes; r.world.tower.brew = { recipe: 'healing', startedAt: now, readyAt: now + 720, ready: false }; } },
   { name: 'the day of a raid, charging the shield', from: 'shield-charge', run: 'rune 1; wait 2' },
   { name: 'a raid under the shield', from: 'raid-shield', run: 'wait 900; rune 1; wait 2' },
