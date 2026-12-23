@@ -20,9 +20,10 @@ export const TEXT_SIZE = 16, LINE_H = 15;
 export function talkBox(): Rect { const w = Math.min(view.w - 24, 520); return { x: Math.round((view.w - w) / 2), y: H - 100, w, h: 92 }; }
 /** How far into the box what is said begins, beside the portrait. */
 const TALK_X = 74;
-/** The portrait at the left of the box: the kit's frame, and in it the picture `face` draws with its top left where it is told. */
-export function drawPortrait(c: Ctx, b: Rect, face: (c: Ctx, x: number, y: number) => void): void {
+/** The portrait at the left of the box: the kit's frame, whose own fill is a day's blue sky, and in it the picture `face` draws with its top left where it is told. `back` is what is behind whoever speaks somewhere without a sky. */
+export function drawPortrait(c: Ctx, b: Rect, face: (c: Ctx, x: number, y: number) => void, back?: string): void {
   panel(c, 'portrait_frame_32', { x: b.x + 10, y: b.y + 10, w: 52, h: 52 });
+  if (back) { c.fillStyle = back; c.fillRect(b.x + 12, b.y + 12, 48, 48); }
   face(c, b.x + 12, b.y + 11);
 }
 
