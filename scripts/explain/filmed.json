@@ -51,11 +51,11 @@
   },
   "scenes-input": {
     "scenes.md": "0e00b3c6e741",
-    "input.md": "93f785e29c2a",
+    "input.md": "9233e1a35a5d",
     "settings.md": "ae61b9948f0a"
   },
   "story-week": {
-    "story.md": "4244b275146e"
+    "story.md": "77b317f8a9c3"
   },
   "last-mages-trail": {
     "trail.md": "ec24fe278170"
@@ -88,7 +88,7 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "fe5940f4b1f1",
+    "testing.md": "42d5d7b48a5d",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "ef1d62feb748"
   },
