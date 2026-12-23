@@ -8,8 +8,7 @@ import type { GameEvent } from '../../../game/events';
 import type { World } from '../../../game/world';
 import type { Vision } from '../../../scenes/overlays/vision';
 import type { ParticleFx } from '../../../scenes/particleFx';
-import type { Mark } from '../../../scenes/requestView';
-import { icon } from '../../../scenes/ui';
+import { markBob, noteMark, type Mark } from '../../../scenes/requestView';
 import type { FeatureView } from '../../kinds';
 import { siegeOn } from '../rules/reading';
 import { breaks, gathers } from './visions';
@@ -50,7 +49,7 @@ export class SiegeView implements FeatureView {
 
   marks(world: World): readonly Mark[] {
     if (world.siege.phase !== 'dawn' || world.mage.area !== TOWN) return [];
-    const { x, y } = DOORS.inn, bob = Math.round(Math.sin(world.step / 14) * 1.5);
-    return [{ x, y, draw: c => icon(c, 'marker_request', x - 9, y - 76 + bob) }];
+    const { x, y } = DOORS.inn;
+    return [noteMark(x, y, 76, markBob(world))];
   }
 }

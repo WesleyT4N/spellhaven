@@ -12,7 +12,7 @@
 // The weather keeps dice of its own, so a clear day rolls the World's own dice exactly as a world with no weather would.
 // Reading the weather is sky.ts; this file changes it. stepWeather runs after the spells and before the ground and the
 // monsters, so what it lands on anyone is read in the same step.
-import { alive, type Actor } from './actors';
+import { alive } from './actors';
 import { areaH, areaW, canStand, TILE } from './area';
 import { areaOf } from './areas';
 import { HIGH_LEVEL, TIDE_AREA } from './areas/sea';
@@ -198,6 +198,3 @@ export function stepWeather(world: World, events: GameEvent[]): void {
   }
   thunder(world, events);
 }
-
-/** Whether lightning is about to land on an actor: the dev bot steps out of the way. */
-export const underBolt = (world: World, a: Pick<Actor, 'x' | 'y'>): boolean => world.weather.bolts.some(b => Math.hypot(a.x - b.x, a.y - b.y) <= WEATHER.strike + 6);

@@ -290,7 +290,6 @@ export class ToonFx {
     const root = new Group();
     root.matrixAutoUpdate = false; root.matrix.copy(stretch); root.matrixWorldNeedsUpdate = true;
     this.scene.add(root);
-    this.scene.matrixWorldAutoUpdate = true;
     const runes = { value: runeTexture() };
     const mat = (vert: string, frag: string, extra: Record<string, IUniform>, o: { side?: Side; see?: boolean; depthWrite?: boolean } = {}): ShaderMaterial => new ShaderMaterial({
       glslVersion: GLSL3, vertexShader: vert, fragmentShader: frag, uniforms: { ...this.view, ...extra },
@@ -319,6 +318,9 @@ export class ToonFx {
     this.all = order;
     for (const it of order) root.add(...it.meshes);
     this.tallGrass = new TallGrass(root, this.view);
+    // every mesh stays where it is, in map pixels: only its instances move
+    this.scene.updateMatrixWorld();
+    this.scene.matrixWorldAutoUpdate = false;
   }
 
   /** Start a frame: nothing to draw yet. */

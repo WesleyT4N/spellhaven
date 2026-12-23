@@ -15,14 +15,15 @@ import { alive, BANKED, isPillar, pillarSpell, vecOf } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import type { GameEvent } from '../game/events';
 import type { World } from '../game/world';
-import { look, noLook, Particles, type Anchor, type At, type Emitter, type Kind, type Particle, type Tip } from './particles';
+import { look, noLook, Particles, type Anchor, type Emitter, type Kind, type Particle, type Tip } from './particles';
 import { pillarLook, recipeFor } from './spellBuilder';
 import { stateHere } from '../game/here';
 import { CAST, SHOT_H, STAFF } from './spellRecipes';
 import { BURSTS, STEADY, type BurstName, type SteadyName } from './worldRecipes';
 
 /** Is a particle of this kind drawn as a solid shape? */
-const isToon = (k: Kind): k is ToonKind => TOON_KINDS.some(t => t === k);
+const TOONS: ReadonlySet<Kind> = new Set(TOON_KINDS);
+const isToon = (k: Kind): k is ToonKind => TOONS.has(k);
 /** A light pool's radius on the ground, against the reach of the real light it becomes. */
 const LIGHT_REACH = 3.5;
 
@@ -104,9 +105,6 @@ export class ParticleFx {
     for (const p of this.parts.list) drawOne(stage, p);
   }
 }
-
-/** Which anchor kinds an effect uses: for tests. */
-export const anchorsOf = (fx: readonly Emitter[]): At[] => [...new Set(fx.map(f => f.at))];
 
 // scratch for a turn and for what a particle shows, so drawing makes nothing new
 const q = [0, 0, 0, 1];
