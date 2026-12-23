@@ -847,7 +847,7 @@ check('a shot flies over what its caster\'s side has built, and lands on what th
   });
 
 // --- runes ---------------------------------------------------------------------------------------------------
-/** A session that starts with one rune slot on some seeds, as a new game does, so about half the games earn the second by XP. */
+/** A session that starts with one rune slot on some seeds, as a new game does. */
 const headStart = (w: World, s: number): void => { if (s % 2) w.progress.skills = w.progress.skills.filter(u => u !== TWIN_RUNES); };
 
 check('clear drops the runes and the shape pressed and touches nothing else, and a cast after it has nothing to cast', fc.tuple(seed, session), ([s, steps]) => {

@@ -14,13 +14,13 @@
   },
   "mage-spells": {
     "mage.md": "9e6c135be9f6",
-    "runes.md": "84258916c662",
+    "runes.md": "9e32a30fdb63",
     "spells.md": "014248ffc537",
     "states.md": "10290fb88d57",
-    "skills.md": "57304b7b5420"
+    "skills.md": "3dd5b87c5943"
   },
   "gameplay": {
-    "content-tables.md": "d2d18c32c939",
+    "content-tables.md": "c754b2a89788",
     "features.md": "44358c4d3406",
     "plugging-in.md": "6204a3a93075"
   },
@@ -55,7 +55,7 @@
     "settings.md": "89ed956b62e8"
   },
   "story-week": {
-    "story.md": "77b317f8a9c3"
+    "story.md": "1e50f8124437"
   },
   "last-mages-trail": {
     "trail.md": "ec24fe278170"
@@ -88,7 +88,7 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "8573e37c7f30",
+    "testing.md": "8bfd450525ad",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "aa135985d4b9"
   },
