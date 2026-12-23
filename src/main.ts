@@ -52,17 +52,28 @@ function fit(): void {
   const backW = Math.max(1, Math.round(cw * dpr)), backH = Math.max(1, Math.round(ch * dpr));
   if (canvas.width !== backW || canvas.height !== backH) { canvas.width = backW; canvas.height = backH; }
   scale = canvas.width / view.w;
-  // the HD stage draws at the screen's own resolution, up to a limit
   stageRows = DEV_TOOLS ? dev.stageRows : 1600;
-  const k = Math.min(1, stageRows / backH);
-  const hw = Math.max(1, Math.round(backW * k)), hh = Math.max(1, Math.round(backH * k));
-  if (hdCanvas.width !== hw || hdCanvas.height !== hh) { hdCanvas.width = hw; hdCanvas.height = hh; }
   stale = true; // resizing a canvas wipes it
+}
+
+/**
+ * Lay the HD stage's canvas over the part of the screen the scene shows its world in: all of it, or what
+ * `worldPart` says. The stage fills its canvas, so a canvas wider than the view it draws would stretch the world.
+ * It draws at the screen's own resolution, up to a limit.
+ */
+function placeStage(part: { x: number; w: number } | null): void {
+  const { x, w } = part ?? { x: 0, w: view.w }, k = Math.min(1, stageRows / canvas.height);
+  const hw = Math.max(1, Math.round(canvas.width * w / view.w * k)), hh = Math.max(1, Math.round(canvas.height * k));
+  if (hdCanvas.width !== hw || hdCanvas.height !== hh) { hdCanvas.width = hw; hdCanvas.height = hh; }
+  const left = `${x / view.w * 100}%`, width = `${w / view.w * 100}%`;
+  if (hdCanvas.style.left !== left) hdCanvas.style.left = left;
+  if (hdCanvas.style.width !== width) hdCanvas.style.width = width;
 }
 
 function draw(): void {
   const scene = getScene();
   if (!scene) return;
+  placeStage(scene.worldPart?.() ?? null);
   layerHeld.begin();
   layer.imageSmoothingEnabled = false;
   layer.fillStyle = '#000';

@@ -851,7 +851,8 @@ check('clear drops the runes and the shape pressed and touches nothing else, and
   assert.deepEqual([w.spells.combo, w.spells.shape], [[], null]);
   assert.equal(eventsOf(events, 'combo-cleared').length, Number(plain.spells.combo.length > 0 || plain.spells.shape !== null));
   // but for the runes and the shape, it is the game that an idle step would have left
-  assert.deepEqual({ ...w, spells: { ...w.spells, combo: plain.spells.combo, shape: plain.spells.shape, spent: plain.spells.spent } }, plain);
+  const rest = (v: World): World => ({ ...v, spells: { ...v.spells, combo: [], shape: null, spent: false, reshaped: false } });
+  assert.deepEqual(rest(w), rest(plain));
   const next = stepWorld(w, { ...IDLE, cast: true });
   if (liveSteps(w) === live + 2 && w.mage.hp > 0 && w.bag.bar[w.bag.held] === 'staff' && eventsOf(next, 'cast-start').length + eventsOf(next, 'spell-fizzled').length)
     assert.deepEqual(eventsOf(next, 'spell-fizzled').map(e => e.reason), ['empty']);

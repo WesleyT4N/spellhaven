@@ -34,6 +34,8 @@ export interface SpellsState {
   shape: ShapeId | null;
   /** The combination has been cast. It stays loaded so cast repeats it; the next rune press starts a new one. */
   spent: boolean;
+  /** A shape was pressed after that cast: the next rune starts its spell in that shape. Missing is no. */
+  reshaped?: boolean;
   /** The grimoire: ids of the spells the mage has cast, in the order he found them. */
   known: string[];
   /** Spells he has been given a hint for and has not cast yet. */

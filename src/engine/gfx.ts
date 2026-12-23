@@ -8,9 +8,10 @@ export const TILE = 32;
 
 /**
  * The visible screen in game pixels. The height is always H; screens wider or narrower than 5:3 show more or
- * less of the world sideways (between 4:3 and 21:9) instead of black bars.
+ * less of the world sideways (between 4:3 and 21:9) instead of black bars. `x` is where its left edge is on the
+ * window's own screen: 0, but for as long as the asset lab gives the test ground a part of the screen (`within`).
  */
-export const view = { w: W, h: H };
+export const view = { x: 0, w: W, h: H };
 export const MIN_ASPECT = 4 / 3, MAX_ASPECT = 21 / 9;
 /** Size the view for a window shape. Returns true when it changed. */
 export function setView(aspect: number): boolean {
@@ -19,6 +20,13 @@ export function setView(aspect: number): boolean {
   if (w === view.w) return false;
   view.w = w;
   return true;
+}
+
+/** Run something with only a part of the screen as the whole of it: what it lays out, draws and reads of the pointer is measured from that part's left edge. */
+export function within(part: { x: number; w: number }, run: () => void): void {
+  const { x, w } = view;
+  view.x = part.x; view.w = part.w;
+  try { run(); } finally { view.x = x; view.w = w; }
 }
 
 export type Ctx = CanvasRenderingContext2D;
