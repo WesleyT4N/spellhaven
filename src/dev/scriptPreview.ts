@@ -59,7 +59,7 @@ let asked = '';
 /** The town's name wherever a previewed line says `{town}`. */
 const townNow = (): string => asked || TOWN_NAMES[0] || 'Spellhaven';
 /** The mage's name wherever a previewed line says `{name}`: the script's `names.mage` (as it stands now). */
-const mageNow = (): string => SCRIPT['names.mage']?.[0] || 'Rowan';
+const mageNow = (): string => SCRIPT['names.mage']?.[0] || 'Wyll';
 /** A previewed line with the town's name and the mage's in it. */
 const named = (text: string): string => fill(text, { town: townNow(), name: mageNow() });
 
