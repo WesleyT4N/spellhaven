@@ -19,11 +19,16 @@ import { IDLE, type Intent } from '../game/intent';
 import { DAY_END, DAY_START } from '../game/calendar';
 import { addItem, HOME } from '../game/bag';
 import { dropsIn } from '../game/drops';
+import { CROPS, cropRow } from '../game/data/crops';
+import { canPlot, GARDEN_AREAS, plotKey } from '../game/garden';
+import { builtArea } from '../game/here';
 import { itemRow } from '../game/data/items';
 import { requestRow } from '../game/data/requests';
 import { noteDeed, openRequest, setPropStage } from '../game/requests';
 import { isDeedId } from '../game/data/deeds';
 import { remember } from '../game/memory';
+import { wavesOf } from '../game/data/waves';
+import { DEFENSE } from '../game/defense';
 import { spawnMonster } from '../game/monsters';
 import { newLand } from '../game/land';
 import { giveHint, learnShape } from '../game/runes';
@@ -126,6 +131,15 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
       spawnMonster(w, w.mage.area, row, `dev:${n}`, x, y);
     });
   } },
+  wave: { takes: '<n>', does: 'on a defense night, skip to just before wave n: the waves before it never come (an edit)', run: ({ a, line }, out) => {
+    const n = num(a, line);
+    out.edit(w => {
+      const night = w.defense.night, rows = night ? wavesOf(night.day) : [], next = rows.find(r => r.wave === n);
+      if (!night || !next) throw new Error(`"${line}": no such wave is on its way now`);
+      night.arrived = rows.indexOf(next); night.wave = n - 1; night.queue = [];
+      w.time.minutes = DEFENSE.start + next.at - 1; w.time.tick = 0;
+    });
+  } },
   calm: { takes: '[off]', does: 'monsters stand still and ignore everyone from here on; `calm off` wakes them (an edit)', run: ({ a }, out) => { const on = a !== 'off'; out.edit(w => { w.monsters.calm = on; }); } },
   weather: { takes: '<sky>', does: "make it clear, rain, fog or storm for the rest of today (an edit)", run: ({ a, line }, out) => { const sky = skyWord(a, line); out.edit(w => { w.weather.today = sky; }); } },
   forecast: { takes: '<sky>', does: "make it clear, rain, fog or storm tomorrow, unless the stormglass says otherwise (an edit)", run: ({ a, line }, out) => { const sky = skyWord(a, line); out.edit(w => { w.weather.coming = sky; }); } },
@@ -149,6 +163,15 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
     const twin = skillRow(TWIN_RUNES);
     if (twin) giveSkill(w, twin);
   }); } },
+  plot: { takes: '<tx> <ty> [crop] [days]', does: 'make a garden plot of a tile of the tower\'s hill, empty or with a crop (herb, shroom) grown so many days (an edit)', run: ({ a, b, c, words, line }, out) => {
+    const tx = num(a, line), ty = num(b, line), days = words[4] === undefined ? 0 : num(words[4], line);
+    if (c !== undefined && !cropRow(c)) throw new Error(`"${line}": "${c}" is not a crop (${CROPS.map(r => r.id).join(', ')})`);
+    out.edit(w => {
+      const area = GARDEN_AREAS[0] ?? '';
+      if (!canPlot(builtArea(w, area), tx, ty)) throw new Error(`"${line}": no plot can be made there`);
+      w.garden.plots[plotKey(area, tx, ty)] = { area, tx, ty, crop: c ?? null, growth: days, watered: false };
+    });
+  } },
   regrow: { takes: '', does: 'the ground of every area as new: tall grass grown back, ditches gone (an edit)', run: (_, out) => { out.edit(w => { w.land = { ...newLand(), day: w.time.day }; }); } },
   learn: { takes: '<skill>', does: "ask to learn a skill, as the grimoire's Skills page does", run: ({ a }, out) => { out.press({ act: { kind: 'learn', skill: a ?? '' } }); } },
   upgrade: { takes: '<id>', does: 'have a tower upgrade built on the next step (an edit)', run: ({ a }, out) => { const id = a ?? ''; out.edit(w => { w.tower.upgrades.order = { id, day: w.time.day - 1 }; }); } },

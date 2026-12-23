@@ -1,6 +1,6 @@
 # Playtest menus, snapshots, moments and replays
 
-Dev build only. Tools so that trying a change does not start with a new game: snapshots, prepared moments a preview page opens in; moments, the playtester's own game kept under a name; replays, the last minutes of a game played again; and two menus. Jump to, on the title screen and in the Cheats menu, starts play from a kept moment, a snapshot or a point of the first week, and Cheats in the pause menu changes the game being played. The menus live in `src/dev/devMenus.ts` (`JumpOverlay`, `CheatsOverlay`, and `Grid`, a menu of buttons in two columns). They work by key and by tap, so they work on a phone too.
+Dev build only. Tools so that trying a change does not start with a new game: snapshots, prepared moments a preview page opens in; moments, the playtester's own game kept under a name; replays, the last minutes of a game played again; and two menus. Jump to, on the title screen and in the pause menu, lists the parts of the game and starts play from a kept moment, a snapshot or a point of the first week; Start again in the pause menu begins that moment afresh; and Cheats, beside it, changes the game being played. The menus live in `src/dev/devMenus.ts` (`JumpOverlay`, `CheatsOverlay`, and `Grid`, a menu of buttons in two columns). They work by key and by tap, so they work on a phone too.
 
 ```mermaid
 flowchart LR
@@ -16,12 +16,13 @@ flowchart LR
   link["the page's link<br/>#snapshot-id"] --> opening["openingWorld(location.hash)<br/>main.ts boot, dev build"]
   opening -- "a snapshot named" --> look["new PlayScene(world, keep: false)<br/>never saves"]
   opening -- "none, or not a snapshot" --> titlebtn
-  boot["main.ts boot, DEV_TOOLS<br/>installDevMenus()"] --> seam["scenes/devSeam.ts<br/>jump, cheats, beforeStep"]
-  seam --> titlebtn["TitleScene: Jump to"] --> jumpmenu["JumpOverlay<br/>kept moments, snapshots, the week"]
+  boot["main.ts boot, DEV_TOOLS<br/>installDevMenus()"] --> seam["scenes/devSeam.ts<br/>jump, pause, beforeStep"]
+  seam --> titlebtn["TitleScene: Jump to"] --> jumpmenu["JumpOverlay<br/>a part of the game (topics.ts),<br/>then one of its moments"]
   jumpmenu -- "from the title" --> play["new PlayScene(world)<br/>saves into the one slot"]
-  seam --> pausebtn["PauseOverlay: Cheats"] --> cheats["CheatsOverlay<br/>the CHEATS table"]
-  cheats -- "Jump to..." --> jumpmenu
-  jumpmenu -- "from Cheats" --> look
+  seam --> pausebtn["PauseOverlay"] -- "Cheats" --> cheats["CheatsOverlay<br/>the CHEATS table"]
+  pausebtn -- "Jump to" --> jumpmenu
+  pausebtn -- "Start again" --> starts["starts: how this game began"] -- "the same moment afresh" --> look
+  jumpmenu -- "from the pause menu" --> look
   cheats -- "Keep this moment" --> stored["local storage<br/>spellhaven.moments"]
   stored --> jumpmenu
   cheats -- "Copy this moment" --> box["momentBox<br/>a code"]
@@ -35,7 +36,7 @@ flowchart LR
   cheats -- "Sleep until morning" --> sleep["PlayScene.sleepSoon()<br/>the night's rules run"]
 ```
 
-**The seam.** `src/scenes/devSeam.ts` is an object with two optional builders, `jump` and `cheats`, the Cheats menu's `autoDash` switch, `beforeStep`, which the play scene tells each step's intent for the recorder, and `debugText`, the dev overlay's words. `installDevMenus()` fills it in at boot, behind the `DEV_TOOLS` flag in `main.ts`. The title screen shows Jump to, and the pause menu Cheats, only when it is filled, so the player build has neither button and packs none of the dev code.
+**The seam.** `src/scenes/devSeam.ts` is an object with two optional builders, `jump` (the title screen's menu) and `pause` (the buttons the dev build adds to the pause menu), the Cheats menu's `autoDash` switch, `beforeStep`, which the play scene tells each step's intent for the recorder, and `debugText`, the dev overlay's words. `installDevMenus()` fills it in at boot, behind the `DEV_TOOLS` flag in `main.ts`. The title screen shows Jump to, and the pause menu Start again, Jump to and Cheats, only when it is filled, so the player build has neither button and packs none of the dev code.
 
 **Jump to.** `makeJumps()` in `src/dev/jumps.ts` has the week bot (`src/dev/bot.ts`, `playWeek` in `src/dev/week.ts`, see [Verification tools](verification-tools.md)) play the first week from New game through the real rules, and keeps the World as save text at each point it passes, through `playWeek`'s `watch` option:
 
@@ -48,9 +49,15 @@ flowchart LR
 A point whose day has a defense night (`isDefenseDay`) carries `night: true`. The menu draws its button with red words, "(raid)" after its name and a moon at each end, so the days that matter most for a playtest stand out.
 None of the points is a stored file, so they cannot go stale: each is a state the current rules produce. `vite build` runs `makeJumps()` for the dev build and packs the result in as the define `__JUMPS__` (see [Build and publish](build.md)). The dev server leaves it undefined, and the page plays the week itself the first time the menu opens, which takes about 2 seconds while the menu says so. `jumpWorld(jump)` turns a point back into a World with `loadSave`, a fresh one each call.
 
-The menu lists the page's kept moments first, newest first, then the snapshots, then the week's points. It shows 19 buttons a page; past that its last button is "More", which turns the page and says which page it is on. When the menu holds more rows than fit at 30 pixels each, the `Grid`'s rows shrink to fit the screen. Opened from the title screen, a jumped game is played like any other and saves into the one save slot; when a save exists, the menu's foot says the jump takes its place. Opened from the Cheats menu ("Jump to..."), the game jumped into takes the place of the one on screen as a `PlayScene` made with `keep: false`, so it never saves. A kept moment this build can no longer read does nothing when chosen.
+**The menu's order.** The menu opens on the parts of the game, each with its icon: the topics of `src/dev/topics.ts`, the newest part first, so what was built last is at the top. Choosing one lists its snapshots, and the week's points stand under The first week. A page with kept moments has them as the first button, newest first. Closing a list of moments goes back to the parts. A topic also names the pages of `docs/architecture/` it stands for, which is what the check below reads.
 
-**Snapshots.** A snapshot is a prepared moment a preview page can open in, so that looking at a change does not start with a new game. It is not a stored file but a recipe in `RECIPES` (`src/dev/snapshots.ts`): an `id` (lower case words joined by dashes, used in a link and a build), a `label` for the menu, `from`, the jump point it starts from, and `script`, lines of the dev script (`src/dev/script.ts`, see [Verification tools](verification-tools.md)) run on that point's World. `makeSnapshot(recipe, jumps)` plays one recipe and keeps the World as save text, and throws, naming the recipe, if its point is missing or a script line fails; `makeSnapshots(jumps)` plays them all in order. Every build plays the recipes through the rules being built, so a snapshot is always a state those rules accept. `snapshotWorld(snapshot)` turns one back into a World with `loadSave`, a fresh one each call.
+Opened from the title screen, a jumped game is played like any other and saves into the one save slot; when a save exists, the menu's foot says the jump takes its place. Opened from the pause menu, the game jumped into takes the place of the one on screen as a `PlayScene` made with `keep: false`, so it never saves. A kept moment this build can no longer read does nothing when chosen.
+
+**Start again.** A game begun from the menu, or a page opened in a snapshot, remembers how it began (`starts` in `devMenus.ts`, by its World), and its pause menu has a Start again button: the same moment afresh, in two taps, for trying a thing over and over. A game that saves goes on saving after it. A game begun any other way has no such button.
+
+**Every part of the game has one.** `tests/snapshots.ts` fails, saying what to add, when something can be played but not jumped to: a page of `docs/architecture/` that no topic names (pages about how the game is built are listed in the test), a topic with no moment, a folder of `src/features/` that is not in `TOOLS`, an area no snapshot starts in, or a kind of monster no snapshot starts by. A feature's `recipes` may not be left out or empty, or it does not compile.
+
+**Snapshots.** A snapshot is a prepared moment a preview page can open in, so that looking at a change does not start with a new game. It is not a stored file but a recipe in `RECIPES` (`src/dev/snapshots.ts`): an `id` (lower case words joined by dashes, used in a link and a build), a `topic`, the part of the game it is listed under, a `label` for the menu, `from`, the jump point it starts from, and `script`, lines of the dev script (`src/dev/script.ts`, see [Verification tools](verification-tools.md)) run on that point's World. `makeSnapshot(recipe, jumps)` plays one recipe and keeps the World as save text, and throws, naming the recipe, if its point is missing or a script line fails; `makeSnapshots(jumps)` plays them all in order. Every build plays the recipes through the rules being built, so a snapshot is always a state those rules accept. `snapshotWorld(snapshot)` turns one back into a World with `loadSave`, a fresh one each call.
 
 | Snapshot | Starts from | What its script does |
 | --- | --- | --- |
@@ -75,7 +82,7 @@ The menu lists the page's kept moments first, newest first, then the snapshots, 
 | `weather-rain` | `day-6` | `area forest; weather rain; forecast fog; clock 9:00`: a rainy morning in the forest |
 | `raid-storm` | `day-7-evening` | `area town; weather storm; clock 20:50`: ten minutes before the bell, in a thunderstorm |
 | `raid-fog` | `day-7-evening` | `area town; weather fog; clock 20:50`: the same in fog |
-| `tower-rich` | `day-8` | `gold 500; give wood 20; give stone 20`: at home with gold and materials to spend |
+| `tower-rich` | `day-8` | `gold 900; give wood 20; give stone 20; give ore 20; give firewood 10; give thorn 10; give shroom 6; give crystal 6; area town; tp 33.7 11; face n; clock 9:00`: at Isolde's order book with the gold and materials for every upgrade |
 | `looks` | `day-2` | `area town; tp 25 19; clock 17:10`: south of the square in the late sun, with lawn, paving, a house and the pond in view, for a change to the stage's light or ground |
 | `gossip` | `day-2` | `area forest; wait 2; recall beat bramble-imp 2; recall felled; area town; tp 22.5 15.5; face n; clock 8:00; wait 2`: in the square as Wick and Fen set off with news, by the washing line and the hearth |
 | `cutscenes` | `day-3` | `day 1; area tower`: waking on the day of the first raid, with the morning's cutscene. The scouts come as he walks into town, and the dusk look at the gate at 6 PM (lying down at the bed skips to it) |
@@ -89,6 +96,22 @@ The menu lists the page's kept moments first, newest first, then the snapshots, 
 | `shield-charge` | `day-7-evening` | The same tower with its spire lit, `light 0; clock 17:00`: by the door on the day of a raid, with no stone charged yet |
 | `raid-shield` | `day-7-evening` | `light 4; area town; clock 20:50`: before the inn ten minutes ahead of the raid, with every stone charged |
 | `tower-top` | `day-6` | `floors 2`, the hill cleared, 14 requests finished, the top floor's materials in the bag and enough for the stormglass: before the plans |
+| `mountain` | `day-5` | `floor 5; area mountain; clock 9:00`: before the mine's mouth, with the lift going to floor 5 |
+| `furniture` | `day-3` | `area tower; tp 6.2 5; face n`: at home by the armchair, ready to lift it |
+| `jobs` | `day-5` | `area town; teach; gold 50; job wick-cat; job tobin-beetles; job maren-hearth; job daily-washing; job daily-trough; job isolde-forge; tp 26.5 12.8; face n; clock 9:00; mana 999`: at the board, with six jobs open: three marks over heads, notes on the board, the cat on the roof |
+| `reactions` | `day-3` | `area forest; teach; regrow; clock 11:00; calm; tp 31 11.6; face e; mana 999; give potion-blue 9; monster bramble-imp 33.4 11.6`: before a Bramble Imp and the others of the clearing, all standing still, with every shape, for trying shapes, states and reactions |
+| `skills` | `day-5` | `area town; xp 700; clock 9:00; wait 2`: on the square with a pile of skill points: the grimoire opens on the skill tree |
+| `monster-row` | `day-3` | `unwild; area hill; teach; clock 11:00; calm; tp 25 13.4; face n; mana 999; give potion-blue 9; give potion-red 9; monster bramble-imp 22.0 10; monster capling 23.4 10; monster lantern-shade 24.8 10; monster shell-crab 26.2 10; monster dusk-moth 27.6 10; monster bark-ram 22.4 11.6; monster balm-toad 24.0 11.6; monster rubble-mite 25.6 11.6; monster drip-slime 27.2 11.6`: by the tower's fence, before one of every kind of monster but the bosses, all standing still (Cheats wakes them) |
+| `briar-mother` | `day-5` | `unwild; area hill; teach; clock 11:00; mana 999; give potion-blue 9; give potion-red 9; tp 23 12.9; face ne; monster briar-mother 27.2 10.6`: the boss alone on the hill, in daylight |
+| `slag-golem` | `day-5` | `unwild; area hill; teach; clock 11:00; mana 999; give potion-blue 9; give potion-red 9; tp 23 12.9; face ne; monster slag-golem 27.2 10.6`: the same with the other boss |
+| `nets` | `day-5` | `area beach; teach; job daily-nets; clock 13:00; tp 36 15.6; face s; mana 999; give potion-blue 9`: at the neck of the creek with Isolde's nets behind him and the sea coming in |
+| `high-tide` | `day-3` | `area beach; clock 18:30; tp 22 15.4; face s`: at the water's edge with the sea nearly at its highest |
+| `garden` | `day-5` | `unwild; area hill; clock 8:00; plot 12 14; plot 13 14 herb; plot 14 14 shroom 1; plot 12 15 herb 1; plot 13 15 herb 2; plot 14 15 shroom 3; tp 13.5 16.6; face n; mana 999; give herb-seed 6; give shroom-spore 6; give potion-blue 6`: behind his beds on the hill: an empty plot, dry crops half grown and ripe ones, seeds in the bag |
+| `store` | `day-5` | `gold 200; give herb 8; give shroom 8; give shell 5; give potion-red 2; area town; tp 28.8 12.4; face n; clock 9:00`: at the stall with gold to spend and things to sell |
+| `bench` | `day-2` | `floors 1; gold 100; give herb 8; give shroom 6; give honey 3; give salt 3; area tower; tp 1.9 5.6; face n`: at the broken bench at home, with what mending it and a first brew take |
+| `wood` | `day-3` | `area forest; teach; clock 9:00; tp 8 10; face n; mana 999; give potion-blue 6`: under an oak in the forest, for wind spells |
+| `raid-first` | `day-4` | `area town; teach; mana 999; clock 20:55`: five minutes before the first raid's bell, the small one of day 4 |
+| `raid-boss` | `day-7-evening` | `area town; teach; give potion-blue 9; give potion-red 9; clock 20:59; wait 90; wave 5; mana 999`: the raid is on and its last wave, with the boss, walks in within a second |
 
 A page opens in a snapshot in one of two ways. Its link names one, `#snapshot-<id>` (as `index.html#snapshot-mine-deep`; a claude.ai page is handed only a plain name of letters, digits and dashes after the `#`, so that is the form, and `#snapshot-<id>` reads the same elsewhere), which `snapshotInLink(hash)` reads. Or its build names one: `PREVIEW_SNAPSHOT=<id> npm run build` packs the id in as `__OPEN_IN__`, and a name that is not a recipe fails the build, listing the ones there are. The link wins over the build. At boot, `openingWorld(location.hash)` in `devMenus.ts` gives that snapshot's World, and `main.ts` starts a `PlayScene` with it and `keep: false` in place of the title screen, so a preview page never saves over a game. A link that opens the asset lab (`#lab`) keeps the lab on screen: the snapshot is opened only while the title screen is still the scene. A link that names no snapshot this build has gets the title screen. The player build packs no snapshots and opens on the title screen whatever its link says.
 
@@ -121,7 +144,6 @@ flowchart LR
 
 | Cheat | What it does |
 | --- | --- |
-| Jump to... | Opens the Jump to menu over the game; what is chosen there takes this game's place as a game that never saves |
 | Keep this moment (N kept) | Keeps this game as a moment on the page (`momentOf`), where the Jump to menu lists it |
 | Copy this moment | Shows this game's moment code in the moment box, to paste into another page's dev build or send to whoever is fixing a bug |
 | Watch the last minutes | Opens the recording of this game's last minutes in the replay scene, 15 seconds before its end |

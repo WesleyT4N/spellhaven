@@ -92,7 +92,7 @@ try {
     // tapping the pause menu's button closes it too, and a tap elsewhere does not
     await game.run('pause; tap 10 10');
     assert.equal(await game.hook(r => r.overlays()), 1);
-    await game.run(`tap ${Math.round(w / 2)} 180`);
+    await game.run(`tap ${Math.round(w / 2)} 160`);
     assert.equal(await game.hook(r => r.overlays()), 0);
 
     // sound: audio is started as the page opens. This browser lets a page play at once, so with no key pressed
@@ -436,7 +436,7 @@ try {
     const step = await world(w => w.step);
     await frames(6);
     assert.equal(await world(w => w.step), step, 'the pause button stops the World');
-    await touch(Math.round(w / 2), 180);
+    await touch(Math.round(w / 2), 160);
     await game.page.waitForFunction(() => window.spellhaven.overlays() === 0, undefined, { timeout: 5000 });
     assert.equal(await overlays(), 0);
     // with a villager in front of him the big button is the use button: it talks, and does not cast
@@ -524,31 +524,36 @@ try {
     assert.equal(await game.page.evaluate(() => [...document.querySelectorAll('input')].filter(i => i.style.display !== 'none').length), 0, 'the text box goes with the screen');
     await game.run(PAST_CARD);
 
-    // the dev build's playtest menus: "Jump to" on the title starts play at a point of the week, and the pause
-    // menu's Cheats button opens the cheats, which change the game being played
+    // the dev build's playtest menus: "Jump to" on the title lists the parts of the game, and then one's moments to
+    // start from; the pause menu's Start again begins that moment afresh, and its Cheats change the game being played
     await game.hook(r => r.title());
     await game.run('ui down; ui down; ui confirm; shot jump-menu');
     assert.equal(await game.hook(r => r.scene()), 'title', 'the Jump menu is open over the title');
-    await game.run('ui down; ui down; ui confirm');
-    assert.deepEqual(await game.hook(r => [r.scene(), r.world.time.day, r.world.mage.area]), ['play', 3, 'beach'], 'the third button is the beach snapshot, a morning of day 3');
+    await game.run('ui right; ui down; ui down; ui confirm; shot jump-beach');
+    assert.equal(await game.hook(r => r.scene()), 'title', "the beach's moments are listed");
+    await game.run('ui cancel; shot jump-back; ui confirm; ui confirm');
+    const dawn = await game.hook(r => [r.scene(), r.world.time.day, r.world.mage.area, r.world.step]);
+    assert.deepEqual(dawn.slice(0, 3), ['play', 3, 'beach'], "the beach's first moment is a morning of day 3");
+    await game.run('walk s 60; gold 5; pause; shot pause-dev; ui down; ui down; ui down; ui confirm');
+    assert.deepEqual(await game.hook(r => [r.scene(), r.world.time.day, r.world.mage.area, r.world.step]), dawn, 'Start again is the same moment afresh');
     const goldBefore = await game.hook(r => r.world.progress.gold);
     await game.run('pause; ui up; ui confirm');
     assert.equal(await game.hook(r => r.overlays()), 2, 'the Cheats menu is open over the pause menu');
-    // Gold +100 is the eighth cheat, after Jump to..., the ones for moments and the last minutes, and the box a code is pasted in
-    await game.run('shot cheats; ui down; ui down; ui down; ui down; ui down; ui down; ui down; ui confirm; ui cancel; ui cancel');
+    // Gold +100 is the seventh cheat, after the ones for moments and the last minutes, and the box a code is pasted in
+    await game.run('shot cheats; ui down; ui down; ui down; ui down; ui down; ui down; ui confirm; ui cancel; ui cancel');
     assert.deepEqual(await game.hook(r => [r.overlays(), r.world.progress.gold]), [0, goldBefore + 100]);
 
     // the last minutes: what was played since that cheat is shown again, ends in the very same World, goes back a
     // jump, and the game goes on from there; closing it goes back to the game it was opened from
     await game.run('walk n 200; walk e 200');
     const [playedTo, playedWorld] = await game.hook(r => [r.world.step, JSON.stringify(r.world)] as const);
-    await game.run('pause; ui up; ui confirm; ui down; ui down; ui down; ui confirm');
+    await game.run('pause; ui up; ui confirm; ui down; ui down; ui confirm');
     assert.deepEqual(await game.hook(r => [r.scene(), r.film(0).at, r.film(0).of]), ['replay', 0, 400], 'the film holds what was played since the cheat');
     assert.equal(await game.hook(r => JSON.stringify(r.film(400).world)), playedWorld, 'it ends where the game stands');
     await game.run('shot replay; ui cancel');
     assert.deepEqual(await game.hook(r => [r.scene(), r.world.step]), ['play', playedTo]);
     await game.hook(r => { for (let i = r.overlays(); i > 0; i--) r.ui({ cancel: true }); });
-    await game.run('pause; ui up; ui confirm; ui down; ui down; ui down; ui confirm');
+    await game.run('pause; ui up; ui confirm; ui down; ui down; ui confirm');
     await game.hook(r => { r.film(400); });
     await game.run('ui left; ui down; ui down');
     const back = await game.hook(r => r.film(0).at);

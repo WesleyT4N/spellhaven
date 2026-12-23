@@ -26,10 +26,10 @@ export const descentTools: FeatureTools = {
   },
   recipes: [
     // before the seal with the light on it; then inside each room, with nothing in it done
-    { id: 'way-seal', label: 'Way down: the seal', from: 'day-6', script: `${READY}; way 0; ${LAID}; mana 999` },
-    { id: 'way-camp', label: 'Way down: the camp', from: 'day-6', script: `${READY}; way 1; area camp; mana 999` },
-    { id: 'way-stones', label: 'Way down: the four stones', from: 'day-6', script: `${READY}; way 2; area four-stones; mana 999` },
-    { id: 'way-gallery', label: 'Way down: the gallery', from: 'day-6', script: `${READY}; way 6; area gallery; mana 999` },
+    { id: 'way-seal', topic: 'queen', label: 'Way down: the seal', from: 'day-6', script: `${READY}; way 0; ${LAID}; mana 999` },
+    { id: 'way-camp', topic: 'queen', label: 'Way down: the camp', from: 'day-6', script: `${READY}; way 1; area camp; mana 999` },
+    { id: 'way-stones', topic: 'queen', label: 'Way down: the four stones', from: 'day-6', script: `${READY}; way 2; area four-stones; mana 999` },
+    { id: 'way-gallery', topic: 'queen', label: 'Way down: the gallery', from: 'day-6', script: `${READY}; way 6; area gallery; mana 999` },
   ],
   script: () => [
     entryOf({ id: 'way.shines', section: 'Story', group: 'The mage queen', label: 'The light reaches the seal', note: 'At the top of the screen, the first time the mage leaves the tower\'s hill once the light burns on the spire and her seal in the mine is mended. It has to say where to go.', max: 66 }),

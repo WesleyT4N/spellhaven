@@ -25,8 +25,9 @@ export const mineTools: FeatureTools = {
   // the mine is a fresh floor each time: `area mine` goes down to its first floor, as the mouth does
   enter: { [MINE]: w => intoMine(w, 1) },
   recipes: [
-    { id: 'mine', label: 'Mine: floor 1', from: 'day-5', script: 'area mine' },
-    { id: 'mine-deep', label: 'Mine: floor 6', from: 'day-5', script: 'floor 6' },
+    { id: 'mountain', topic: 'mine', label: 'Outside, by its mouth', from: 'day-5', script: 'floor 5; area mountain; clock 9:00' },
+    { id: 'mine', topic: 'mine', label: 'Floor 1', from: 'day-5', script: 'area mine' },
+    { id: 'mine-deep', topic: 'mine', label: 'Floor 6, a deep one', from: 'day-5', script: 'floor 6' },
   ],
   marks: w => (w.mage.area !== MINE ? [] : floorOf(w).rocks.filter(r => !isBroken(w, r)).map(r => ({ x: r.x, y: r.y - 1, ch: 'r' }))),
 };

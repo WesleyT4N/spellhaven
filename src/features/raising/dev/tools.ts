@@ -45,15 +45,15 @@ export const raisingTools: FeatureTools = {
   recipes: [
     // the first morning at the ruin; then with all that the workshop takes in the bag, and all that the top floor takes; and
     // inside the workshop, at its bench with something to brew
-    { id: 'tower-ruin', label: 'Tower: the ruin', from: 'arrived', script: `floors 0; ${BY_THE_DOOR}; tp 14.4 13.6; face w` },
-    { id: 'tower-workshop', label: 'Tower: raise the workshop', from: 'day-5', script: `floors 1; unwild fallen; unwild door-weeds; helped 6; ${WORKSHOP_GOODS}; ${BY_THE_DOOR}` },
-    { id: 'workshop', label: 'Tower: inside the workshop', from: 'day-6', script: 'floors 2; unwild; gold 200; give herb 6; give shroom 6; give honey 2; give salt 2; area tower-workshop; tp 4.6 4.6; face n; repair bench; upgrade still; wait 2; clock 10:00' },
-    { id: 'tower-top', label: 'Tower: raise the top floor', from: 'day-6', script: `floors 2; unwild; helped 14; ${TOP_GOODS}; gold 400; give ore 8; give crystal 6; ${BY_THE_DOOR}` },
+    { id: 'tower-ruin', topic: 'tower', label: 'The ruin', from: 'arrived', script: `floors 0; ${BY_THE_DOOR}; tp 14.4 13.6; face w` },
+    { id: 'tower-workshop', topic: 'tower', label: 'Raise the workshop', from: 'day-5', script: `floors 1; unwild fallen; unwild door-weeds; helped 6; ${WORKSHOP_GOODS}; ${BY_THE_DOOR}` },
+    { id: 'workshop', topic: 'brewing', label: 'Brew in the workshop', from: 'day-6', script: 'floors 2; unwild; gold 200; give herb 6; give shroom 6; give honey 2; give salt 2; area tower-workshop; tp 4.6 4.6; face n; repair bench; upgrade still; wait 2; clock 10:00' },
+    { id: 'tower-top', topic: 'tower', label: 'Raise the top floor', from: 'day-6', script: `floors 2; unwild; helped 14; ${TOP_GOODS}; gold 400; give ore 8; give crystal 6; ${BY_THE_DOOR}` },
     // the finished tower at dusk, its stones waiting to light the spire; lit, on the day of a raid, with nothing charged yet;
     // and the raid itself, with the shield full
-    { id: 'spire', label: 'Tower: light the spire', from: 'day-6', script: `${FINISHED}; weather clear; light wait; ${BY_THE_DOOR}; clock 18:30` },
-    { id: 'shield-charge', label: 'Tower: charge the shield', from: 'day-7-evening', script: `${FINISHED}; light 0; ${BY_THE_DOOR}; clock 17:00` },
-    { id: 'raid-shield', label: 'Raid: the shield over the inn', from: 'day-7-evening', script: `${FINISHED}; light 4; area town; tp 22.5 16.5; face s; mana 999; clock 20:50` },
+    { id: 'spire', topic: 'tower', label: 'Light the spire', from: 'day-6', script: `${FINISHED}; weather clear; light wait; ${BY_THE_DOOR}; clock 18:30` },
+    { id: 'shield-charge', topic: 'tower', label: 'Charge the shield', from: 'day-7-evening', script: `${FINISHED}; light 0; ${BY_THE_DOOR}; clock 17:00` },
+    { id: 'raid-shield', topic: 'raids', label: 'The shield over the inn', from: 'day-7-evening', script: `${FINISHED}; light 4; area town; tp 22.5 16.5; face s; mana 999; clock 20:50` },
   ],
   script: raisingScript,
   preview(id) {
