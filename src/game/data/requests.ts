@@ -91,6 +91,8 @@ export interface RequestRow {
   waitsFor?: string;
   /** Props of its area set Burning as it opens (the hay at Tobin's farm). Their states, and a 'quench' goal's, are cleared when it ends. */
   lights?: string[];
+  /** It is about the nights the town is attacked: never asked once those are over. */
+  raids?: true;
   /** Asked because of something that happened (asks.ts): it has no day of its own, and opens when the news reaches its villager. */
   because?: Because;
   /** What an ask says when somebody else told them, in place of `ask` ({teller}). */
@@ -176,7 +178,7 @@ const ROWS: Bare[] = [
   },
   {
     // Waits on the defense night stream: nothing reports these two deeds yet, so today it can only run out.
-    id: 'fen-wards', from: 'fen', source: 'board', day: 6, openDays: 1, area: 'town',
+    id: 'fen-wards', from: 'fen', source: 'board', day: 6, openDays: 1, area: 'town', raids: true,
     goal: { kind: 'all', of: [{ kind: 'deed', deed: 'ward-east-gate' }, { kind: 'deed', deed: 'ward-south-gate' }] },
     reward: { gold: 40, xp: XP }, hearts: 1,
   },

@@ -56,7 +56,7 @@ flowchart TD
 
 On screen: using the board in the square opens the request board (`overlays/requests.ts`), where confirm or a second tap takes the picked note. R opens the quest log, which lists the story's goal, what he has taken with the ways to do it and its progress, and what has ended; one quest at a time shows in the quest tracker under the clock (see [The quest tracker and the quest log](quests.md)). A mark floats over the board and over a villager with something to say.
 
-Old Fen's request to ward the gates is finished by placing a defense near each gate (see [The defense night](defense-night.md)). The fish and thorns some requests want can be bought at the store, and thorns also drop from Bramble Imps.
+Old Fen's request to ward the gates is finished by placing a defense near each gate (see [The defense night](defense-night.md)). It is marked `raids`, so it is never asked once the attacks are over. The fish and thorns some requests want can be bought at the store, and thorns also drop from Bramble Imps.
 
 ## Daily jobs
 

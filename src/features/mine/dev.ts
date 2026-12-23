@@ -28,6 +28,7 @@ export const mineTools: FeatureTools = {
     { id: 'mountain', topic: 'mine', label: 'Outside, by its mouth', from: 'day-5', script: 'floor 5; area mountain; clock 9:00' },
     { id: 'mine', topic: 'mine', label: 'Floor 1', from: 'day-5', script: 'area mine' },
     { id: 'mine-deep', topic: 'mine', label: 'Floor 6, a deep one', from: 'day-5', script: 'floor 6' },
+    { id: 'mine-traps', topic: 'mine', label: 'Traps and domes on floor 6', from: 'day-5', script: 'give trap 3; give ward 2; give barrier 2; bar trap 2; bar ward 3; bar barrier 4; floor 6; mana 999' },
   ],
   marks: w => (w.mage.area !== MINE ? [] : floorOf(w).rocks.filter(r => !isBroken(w, r)).map(r => ({ x: r.x, y: r.y - 1, ch: 'r' }))),
 };

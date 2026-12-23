@@ -26,21 +26,22 @@ import { itemRow } from './data/items';
 import { wardRow } from './data/wards';
 import { landEffect } from './effects';
 import type { GameEvent } from './events';
+import { actorsHere } from './here';
 import { isDown } from './hitFeel';
 import type { Intent } from './intent';
 import { grant, unlocked } from './progress';
 import type { World } from './world';
 import { beginNight, stepNight, stepShelter } from './defense/night';
-import { lift, make, place } from './defense/placing';
-import { DEFENSE, DEFENSES_UNLOCK, nightAhead, TOWN, townActors, type Omen } from './defense/state';
+import { lift, make, packUp, place, stepBroken } from './defense/placing';
+import { areaOfPlaced, DEFENSE, DEFENSES_UNLOCK, nightAhead, placedHere, TOWN, type Omen } from './defense/state';
 import { nightNumber } from './calendar';
 import { mudOf, stepMoats } from './defense/moat';
 
 export { crosses, distToInn, marchOn, wayToInn } from './defense/field';
 export { MOAT, mudOf, muddies } from './defense/moat';
-export { liftable, makeRefusal, pickUpDefense, placeRefusal, placeSpot } from './defense/placing';
+export { liftable, makeRefusal, packUp, pickUpDefense, placeRefusal, placeSpot } from './defense/placing';
 export {
-  DEFENSE, DEFENSES_UNLOCK, INN_DOOR, TOWN, bossActor, clockHeld, feetDist, feetOf, fighting, INN_SHIELD, innHealth, innShield, isBarrier, isDefenseActor, minutesToNight, shieldAhead, shieldHealth, newDefense, nightAhead, nightOn, sheltering,
+  areaOfPlaced, DEFENSE, DEFENSES_UNLOCK, INN_DOOR, placedHere, risesNow, TOWN, wardsHere, bossActor, clockHeld, feetDist, feetOf, fighting, INN_SHIELD, innHealth, innShield, isBarrier, isDefenseActor, minutesToNight, shieldAhead, shieldHealth, newDefense, nightAhead, nightOn, sheltering,
   type DefenseState, type Night, type Placed,
 } from './defense/state';
 
@@ -61,7 +62,10 @@ export function stepDefense(world: World, intent: Intent, events: GameEvent[]): 
     if (t.minutes >= DEFENSE.start) beginNight(world, events);
     else if (t.minutes >= DEFENSE.bell) stepShelter(world, events);
   }
-  if (world.mage.area === TOWN) stepPlaced(world, events);
+  // the mine keeps none for a floor he has left, and the town none once it is safe for good: they are back in his pack
+  for (const area of new Set(d.placed.map(areaOfPlaced))) if (area === TOWN ? d.over && !d.night : area !== world.mage.area) packUp(world, area);
+  stepBroken(world, events);
+  stepPlaced(world, events);
   stepMoats(world, events);
   if (d.night) stepNight(world, events, d.night);
   d.wasDown = isDown(world);
@@ -74,16 +78,16 @@ function unlock(world: World, events: GameEvent[]): void {
 }
 
 /**
- * Traps and wards do their work on any monster in the town, on any day. A ward only spends its light on monsters
+ * Traps and wards do their work on any monster where they stand, on any day, while the mage is there. A ward only spends its light on monsters
  * that are up to something: one dozing where it lives (the three by the forest road, by day) does not wake it.
  */
 function stepPlaced(world: World, events: GameEvent[]): void {
   const d = world.defense, brains = world.monsters.brains;
-  const all = townActors(world).filter(a => a.kind === 'monster' && a.team === 'wild' && alive(a));
+  const all = actorsHere(world).filter(a => a.kind === 'monster' && a.team === 'wild' && alive(a));
   const awake = all.filter(a => a.state !== 'idle' || brains[a.id]?.march);
-  for (let i = d.placed.length - 1; i >= 0; i--) {
-    const p = d.placed[i], row = p && wardRow(p.ward);
-    if (!p || !row || row.kind === 'barrier') continue;
+  for (const p of placedHere(world).reverse()) {
+    const row = wardRow(p.ward);
+    if (!row || row.kind === 'barrier') continue;
     if (p.cd > 0) { p.cd--; continue; }
     const monsters = row.kind === 'ward' ? awake : all;
     if (!monsters.some(a => alive(a) && Math.hypot(a.x - p.x, a.y - p.y) <= row.radius)) continue;
@@ -96,7 +100,7 @@ function stepPlaced(world: World, events: GameEvent[]): void {
     p.charges--; p.cd = row.every;
     events.push({ type: 'defense-fired', id: p.id, ward: row.id, x: p.x, y: p.y, left: p.charges });
     if (p.charges <= 0) {
-      d.placed.splice(i, 1);
+      d.placed.splice(d.placed.indexOf(p), 1);
       events.push({ type: 'defense-spent', id: p.id, ward: row.id, x: p.x, y: p.y });
     }
   }

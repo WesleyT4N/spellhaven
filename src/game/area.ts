@@ -129,6 +129,8 @@ export interface Area {
    * areas/sea.ts builds it. The tide (areas/sea.ts, tide.ts) covers the sand lower than its level that the sea can reach.
    */
   sea?: Float32Array;
+  /** The mage's defenses can be set down here (defense/placing.ts): the town, and the mine. */
+  wards?: true;
 }
 
 /** An all-grass area with nothing on it. */

@@ -75,6 +75,8 @@ export function raisingStands(world: World, area: Area): Area {
   const f = world.floors;
   // (a tower that never was a ruin gets its stones once the spire can be lit)
   if (!f.ruined && !f.light && !lightReady(world)) return area;
+  // (with the attacks over the stones have done their work, and are carried down to the square: features/supper/)
+  if (area.id === 'hill' && f.light && world.defense.over) return area;
   if (area.id === 'hill') return keep(area, `${f.up} ${f.layers} ${f.stocked} ${awake(world)} ${f.light} ${STONES.map((_, i) => asks(world, i) + (isLit(world, i) ? 1 : 0)).join('')}`, () => onHill(world, area));
   return area.id === HOME_FLOOR && f.ruined && f.up === 0 ? keep(area, 'ruin', () => ruin(area)) : area;
 }

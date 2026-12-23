@@ -106,6 +106,7 @@ export class RaisingView implements FeatureView {
     }
     this.climbs = this.climbs.filter(c => c.t < CLIMB);
     if (this.shining(world)) fx.hold('spire', 'spire-light', TIP.x, TIP.y, TIP.h);
+    if (world.defense.over && world.floors.light) return; // the stones are gone from the hill
     STONES.forEach((_, i) => { if (isLit(world, i)) { const p = stoneAt(i), el = asks(world, i); fx.hold(`stone:${i}:${el}`, BURN[el], p.x, p.y + 1); } });
   }
   /** The light burns on the spire, and has got there. */
@@ -134,7 +135,7 @@ export class RaisingView implements FeatureView {
 
   lights(v: HdView, world: World): void {
     if (this.shining(world)) shine(v, world);
-    if (world.mage.area !== 'hill') return;
+    if (world.mage.area !== 'hill' || (world.defense.over && world.floors.light)) return;
     STONES.forEach((_, i) => {
       if (!isLit(world, i)) return;
       const p = stoneAt(i), [r, g, b] = GLOW[asks(world, i)], k = (0.55 + 0.45 * lightLeft(world, i)) * (0.93 + 0.07 * Math.sin(world.step * 0.2 + i));

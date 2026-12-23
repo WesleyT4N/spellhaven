@@ -66,6 +66,7 @@ Opened from the title screen, a jumped game is played like any other and saves i
 | `beach` | `day-3` | `area beach`, at the morning's low tide |
 | `mine` | `day-5` | `area mine`: a fresh floor 1 |
 | `mine-deep` | `day-5` | `floor 6`: a fresh floor 6, at its ladder |
+| `mine-traps` | `day-5` | `give trap 3; give ward 2; give barrier 2; bar trap 2; bar ward 3; bar barrier 4; floor 6; mana 999`: on floor 6 with all three defenses on the hotbar |
 | `trail` | `day-5` | `teach; floor 5; area hill; clock 7:00; tp 16.2 15.2; face w; mana 99`: before the ball of fire by the tower, with every shape and the lift already going to floor 5 |
 | `trail-seal` | `day-5` | `teach; floor 5; mana 99`: on the mine's fifth floor, by the fading seal |
 | `queen` | `day-5` | `teach; give potion-blue 6; give potion-red 6; area hall; mana 999`: at the door of the mage queen's hall, with every shape, both rune slots and potions |
@@ -73,6 +74,10 @@ Opened from the title screen, a jumped game is played like any other and saves i
 | `siege-begins` | `day-6` | `teach; give potion-blue 6; give potion-red 6; way 1; siege before; area mountain; tp 12.1 7.4; face north; mana 999`: before the open old stair on the mountain. Walking down it starts the queen's attack |
 | `siege-ends` | `day-6` | `way 1; area hall; siege won` after the same start: in the queen's hall with her gone. Walking out of it ends the night |
 | `siege-dawn` | `day-6` | `way 1; siege dawn; area mountain; tp 12.1 7.4`: the morning after, with the walk home to the inn ahead |
+| `supper-asks` | `day-8` | `teach; give potion-blue 6; give potion-red 6; way 1; supper first; area town; clock 10:00; tp 25.6 17; face n; mana 999`: the queen is gone and the town is safe. Walking up to Maren gets him asked to the first supper |
+| `supper-lamps` | `day-8` | The same start, then `clock 16:55; tp 27 19.5`: on the square five minutes before the table and the lanterns come out |
+| `supper-first` | `day-8` | The same start, then over to the hill until the bell has rung, and `area town; tp 27.6 17.4; face n`: at the table with everybody waiting. Sitting down opens the last scene of the story |
+| `supper-later` | `day-8` | As `supper-first` with `supper later`: an evening after he has been to three |
 | `meadow` | `day-2` | `area town; teach; regrow; job tobin-plots; clock 10:00; tp 15 16.8; face w; mana 100`: beside the tall grass at Tobin's farm, with every shape, both rune slots and his plots to water |
 | `wildfire` | `day-3` | `area forest; teach; regrow; clock 13:00; tp 27.6 11.8; face e; mana 100`: before the forest's far clearing, its monsters standing in tall grass |
 | `mage-moves` | `day-3` | `area forest; teach; regrow; clock 10:00; tp 25.5 11.8; face s; mana 100; give bread 9; bar bread 2; hold staff; monster bramble-imp 30.5 11.8`: a forest path with every spell, bread in the second slot and one Bramble Imp to lock onto, for looking at the mage's own animations in every direction |

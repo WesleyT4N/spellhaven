@@ -120,7 +120,7 @@ export function mineFloor(floor: number, seed: number): MineFloor {
   const key = `${floor}:${seed}`, have = made.get(key);
   if (have) return have;
   const rng = newRng((seed ^ Math.imul(floor, 0x9e3779b1)) >>> 0), band = bandOf(floor);
-  const area = newArea(MINE, SIZE, SIZE);
+  const area: Area = { ...newArea(MINE, SIZE, SIZE), wards: true };
   paint(area, 'rock', 0, 0, SIZE, SIZE);
   const entry = randInt(rng, GRID * GRID), links = passages(rng, entry), depth = depths(links, entry);
   // the room farthest from the ladder (the first of them, counting from the entry room on round the grid)

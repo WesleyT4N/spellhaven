@@ -24,7 +24,7 @@ export type FizzleReason = 'empty' | 'unknown' | 'mana' | 'shape';
  * already on, nothing is ready, nothing to restore (or no room for more), the mage is busy, there is no such thing, or
  * (a defense) it cannot stand on that spot.
  */
-export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown' | 'spot' | 'way' | 'points';
+export type RefuseReason = 'far' | 'closed' | 'gold' | 'items' | 'locked' | 'done' | 'brewing' | 'not-ready' | 'full' | 'busy' | 'unknown' | 'spot' | 'way' | 'points' | 'safe';
 
 export type GameEvent =
   // casting and spells

@@ -52,7 +52,7 @@ export function drawBarFill(c: Ctx, fill: string, x: number, y: number, w: numbe
  */
 export function chargeTab(world: World, mid: number, y: number): Rect | null {
   const f = world.floors, w = 26 + f.charge.length * 9;
-  return !f.light || nightOn(world) || !(nightAhead(world) || world.mage.area === 'hill') ? null : { x: Math.round(mid - w / 2), y, w, h: 22 };
+  return !f.light || world.defense.over || nightOn(world) || !(nightAhead(world) || world.mage.area === 'hill') ? null : { x: Math.round(mid - w / 2), y, w, h: 22 };
 }
 /** That tab: the shield's sign and a mark for each stone. */
 export function drawCharge(c: Ctx, world: World, tab: Rect | null): void {

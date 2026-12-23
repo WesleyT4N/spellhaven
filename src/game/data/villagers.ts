@@ -28,6 +28,8 @@ export interface VillagerRow {
     hello: string;
     /** By day, one per talk, in order and round again. */
     day: string[];
+    /** By day instead of those, once the town is safe for good (`DefenseState.over`). */
+    peace: string[];
     /** At home in the evening. */
     evening: string;
     /** While they are hurt. */
@@ -46,10 +48,10 @@ export type Soaked = (typeof SOAKED)[number];
 export const isSoaked = (s: string | null): s is Soaked => SOAKED.some(k => k === s);
 
 const at = (tx: number, ty: number): Point => ({ x: tx * TILE, y: ty * TILE });
-/** A villager. What they say is the script's: entries `villager.<id>.hello`, `.day`, `.evening`, `.hurt`, `.wet` and `.muddy`. */
+/** A villager. What they say is the script's: entries `villager.<id>.hello`, `.day`, `.peace`, `.evening`, `.hurt`, `.wet` and `.muddy`. */
 const row = (id: string, name: string, role: string, route: Point[], feels: VillagerRow['feels'] = {}): VillagerRow =>
   ({ id, name, role, sprite: `villagers/${id}`, hp: 30, area: 'town', route, feels,
-    talk: { hello: line(`villager.${id}.hello`), day: lines(`villager.${id}.day`), evening: line(`villager.${id}.evening`), hurt: line(`villager.${id}.hurt`),
+    talk: { hello: line(`villager.${id}.hello`), day: lines(`villager.${id}.day`), peace: lines(`villager.${id}.peace`), evening: line(`villager.${id}.evening`), hurt: line(`villager.${id}.hurt`),
       wet: line(`villager.${id}.wet`), muddy: line(`villager.${id}.muddy`) } });
 
 export const VILLAGERS: VillagerRow[] = [
