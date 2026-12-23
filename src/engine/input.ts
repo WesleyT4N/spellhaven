@@ -203,6 +203,15 @@ export function textField(r: { x: number; y: number; w: number; h: number }, val
   return typed;
 }
 
+/** How long after typing ends a phone's keyboard may still be on its way out (ms). */
+const CLOSING = 700;
+let typedUntil = 0;
+/** Is a name being typed on a touch screen, or was one a moment ago: may a phone's keyboard be up? */
+export function touchTyping(now: number): boolean {
+  if (touchSeen && field.el && document.activeElement === field.el) typedUntil = now + CLOSING;
+  return now < typedUntil;
+}
+
 /** Was Enter (or a phone keyboard's Done) pressed in the text field since the last step? */
 export function textFieldDone(): boolean {
   const done = field.done;

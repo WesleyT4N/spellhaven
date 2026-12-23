@@ -54,7 +54,7 @@ flowchart TD
 
 ![The request board on day 2 with one note taken](../media/requests.png)
 
-On screen: using the board in the square opens the request board (`overlays/requests.ts`), where confirm or a second tap takes the picked note. R opens the quest log, which lists the story's goal, what he has taken with the ways to do it and its progress, and what has ended; one quest at a time shows in the quest tracker under the clock (see [The quest tracker and the quest log](quests.md)). A mark floats over the board and over a villager with something to say.
+On screen: using the board in the square opens the request board (`overlays/board.ts`). Wes decided (2026-12-22) that it is a list: down its left side a row for each note, with its title, the days left by a moon and the reward as icons, and beside it the picked note in full, as the quest log shows a request (`overlays/requestDetail.ts`). The Take button, confirm or a second tap on the row takes it; a note he has taken has a tick in place of its pin. R opens the quest log, which lists the story's goal, what he has taken with the ways to do it and its progress, and what has ended; one quest at a time shows in the quest tracker under the clock (see [The quest tracker and the quest log](quests.md)). A mark floats over the board and over a villager with something to say.
 
 Old Fen's request to ward the gates is finished by placing a defense near each gate (see [The defense night](defense-night.md)). It is marked `raids`, so it is never asked once the attacks are over. The fish and thorns some requests want can be bought at the store, and thorns also drop from Bramble Imps.
 

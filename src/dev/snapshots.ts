@@ -46,6 +46,7 @@ export const RECIPES: Recipe[] = [
   { id: 'raid-fog', topic: 'weather', label: 'A raid in fog', from: 'day-7-evening', script: 'area town; weather fog; clock 20:50' },
   { id: 'tower-rich', topic: 'tower', label: "Upgrades at the smith's book", from: 'day-8', script: 'gold 900; give wood 20; give stone 20; give ore 20; give firewood 10; give thorn 10; give shroom 6; give crystal 6; area town; tp 33.7 11; face n; clock 9:00' },
   { id: 'furniture', topic: 'tower', label: 'Moving the furniture', from: 'day-3', script: 'area tower; tp 6.2 5; face n' },
+  { id: 'request-board', topic: 'villagers', label: 'Notes on the request board', from: 'day-2', script: 'area town; clock 9:00; tp 26.7 12.7; face n' },
   { id: 'jobs', topic: 'villagers', label: 'Jobs from everyone', from: 'day-5', script: 'area town; teach; gold 50; job wick-cat; job tobin-beetles; job maren-hearth; job daily-washing; job daily-trough; job isolde-forge; tp 26.5 12.8; face n; clock 9:00; mana 999' },
   { id: 'reactions', topic: 'spells', label: 'Every shape, on calm monsters', from: 'day-3', script: 'area forest; teach; regrow; clock 11:00; calm; tp 31 11.6; face e; mana 999; give potion-blue 9; monster bramble-imp 33.4 11.6' },
   { id: 'skills', topic: 'mage', label: 'Skill points to spend', from: 'day-5', script: 'area town; xp 700; clock 9:00; wait 2' },
