@@ -3,7 +3,7 @@
 //
 // Reading a save never throws. Text that is not a save, or a save this build cannot bring up to date, comes back
 // as null and the game offers no Continue.
-import { roomNear, TILE } from './area';
+import { roomNear, terrainAtPx, TILE } from './area';
 import { AREAS } from './areas';
 import { BAR_SLOTS } from './bag';
 import { STAFF } from './data/items';
@@ -187,8 +187,15 @@ export function loadSave(text: string): World | null {
   if (!sound(world)) return null;
   // furniture laid out for a room that has since changed (a piece now stands where something new is) goes back where the room first had it
   clearStairs(world);
+  outOfRock(world);
   offLedges(world);
   return world;
+}
+
+/** A mage saved on ground the mountain has since come to stand on (it once left room behind the mine's mouth and the lift) is set down on the nearest free spot. */
+function outOfRock(world: World): void {
+  const m = world.mage, area = AREAS[m.area];
+  if (area?.rockStands && terrainAtPx(area, m.x, m.y) === 'rock') Object.assign(m, roomNear(area, m.x, m.y, m.feet));
 }
 
 /** Ground that was flat when a game was saved may be a ledge now: whoever stood there steps beside it, and a garden plot there moves, with what grows in it, to the nearest open tile. */

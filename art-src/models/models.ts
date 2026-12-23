@@ -480,7 +480,7 @@ function oak(kind = 0): Model {
   return k.windy(from, 1.3, 72).m;
 }
 /** A pine, in one of several shapes: taller or shorter, fuller or thinner, its skirts of boughs uneven and a little off centre. */
-function pine(kind = 0): Model {
+export function pine(kind = 0): Model {
   const k = new Kit(32, 90), bough = T(14, 56, 12, 23), tip = T(19, 2, 26, 30), d = dice(kind + 41);
   const tall = nth([1, 1.1, 0.9, 1.04], kind), wide = nth([1, 0.92, 1.08, 1], kind);
   k.wall(22, 84, 42, 95, -3.5).drum(6, 3, 0, 4, 22, 6);
@@ -497,7 +497,7 @@ function pine(kind = 0): Model {
 }
 function oakStump(): Model { const k = new Kit(14, 20); k.wall(0, 12, 26, 23, -3).drum(5, 2.5, 0, 3, 17, 6, -1).lid(7, 0, 19, 4, 17); return k.m; }
 function pineStump(): Model { const k = new Kit(8, 10); k.drum(6, 2, 0, 0, 7, 6).lid(1, 0, 15, 4, 7); return k.m; }
-function bush(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 8, 4, 0.6); return k.m; }
+export function bush(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 8, 4, 0.6); return k.m; }
 function rock(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 6, 4); return k.m; }
 
 /** The pieces of the picture of the stairs up that the steps of both stairs wear: a tread, dark at the back and light along its worn front edge, and the riser under it. */
