@@ -45,6 +45,7 @@ const MEMORY: Record<string, { label: string; note: string }> = {
   'old-wind': { label: 'The wind by the pond', note: 'At the whirlwinds by the pond in the forest.' },
   'old-wall': { label: 'The wall on the beach', note: 'At the stone wall out on the beach\'s flats, which stands in the sea by evening.' },
   'old-seal': { label: 'The seal in the mine', note: 'At her fading seal over the crack on the mine\'s fifth floor. The last one: it says where the monsters come from.' },
+  'old-camp': { label: 'Her last camp', note: 'In her camp under the mine, on the way down to the mage queen, at the ring of earth she never finished. It tells what she kept putting off: whom she shut in down there, and why.' },
 };
 
 /** What each thing villagers remember is called in the editor. */

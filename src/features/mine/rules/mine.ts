@@ -13,7 +13,7 @@
 // world holds still a moment (hitFeel.ts).
 import { DOWN, MINE, floorOf, liftStop, mineFloor, CHIPS, chipsOf } from './floor';
 import { LIFT_EXIT } from './mountain';
-import { rockRow } from './tables';
+import { LIFT_EVERY, rockRow } from './tables';
 import type { GameEvent } from '../../../game/events';
 import { pauseFor, type Tier } from '../../../game/hitFeel';
 import { spill } from '../../../game/drops';
@@ -45,10 +45,13 @@ export const CHIP_TIER: Tier = 1, BREAK_TIER: Tier = 2;
 /** How an exit into the mine takes the mage down: through a hole, by the lift, or in at the mouth. */
 export const wayIn = (exit: string): 'hole' | 'lift' | 'mouth' => (exit.startsWith(DOWN) ? 'hole' : exit === LIFT_EXIT.id ? 'lift' : 'mouth');
 
-/** The floor an exit into the mine leads to: one down through a hole, the lift's stop by the lift, else the first. */
+/** The way down is lit and not yet open: her seal lies on the first floor the lift stops at. */
+const wayShines = (world: World): boolean => world.floors.light && !world.descent.open;
+
+/** The floor an exit into the mine leads to: one down through a hole, the lift's stop by the lift, else the first. While the spire's light lies on the last mage's seal (features/descent/), the lift stops there. */
 export function nextFloor(world: World, exit: string): number {
   const by = wayIn(exit);
-  return by === 'hole' ? world.mine.floor + 1 : by === 'lift' ? Math.max(1, world.mine.lift) : 1;
+  return by === 'hole' ? world.mine.floor + 1 : by === 'lift' ? (wayShines(world) ? LIFT_EVERY : Math.max(1, world.mine.lift)) : 1;
 }
 
 /**

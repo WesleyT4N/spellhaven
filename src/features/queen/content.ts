@@ -6,6 +6,7 @@ import { QUEEN_ROW } from './rules/tables';
 
 export const queenContent: FeatureContent = {
   monsters: [QUEEN_ROW],
+  under: [HALL],
   areas: { [HALL]: hallOpen },
   areaIn: { [HALL]: world => (doorShut(world) ? hallShut : hallOpen) },
   takes: guardShare,

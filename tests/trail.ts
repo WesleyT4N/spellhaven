@@ -31,9 +31,10 @@ function before(id: string): World {
 const castAt = (w: World, runes: readonly string[], shape: string): ReturnType<typeof play> =>
   play(w, `mana 99; ${runes.map(r => `rune ${runeNo(r)}`).join('; ')}; shape ${shape}; cast; wait 90`);
 
-// ---- one for each element and each shape, and the first two need nothing a new game lacks
-assert.deepEqual(ECHOES.map(e => e.runes.join()).sort(), RUNES.map(r => r.id).sort());
-assert.deepEqual(ECHOES.map(e => e.shape).sort(), [...SHAPE_IDS].sort());
+// ---- one for each element and each shape, and the first two need nothing a new game lacks; the one on the way down is over and above them
+const TRAIL = ECHOES.filter(e => !e.half);
+assert.deepEqual(TRAIL.map(e => e.runes.join()).sort(), RUNES.map(r => r.id).sort());
+assert.deepEqual(TRAIL.map(e => e.shape).sort(), [...SHAPE_IDS].sort());
 assert.ok(ECHOES.slice(0, 2).every(e => START_SHAPES.includes(e.shape)));
 
 for (const e of ECHOES) {

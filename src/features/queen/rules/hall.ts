@@ -1,7 +1,7 @@
 // The queen's hall, deep under the mountain: a wide paved room cut out of the rock, two rows of pillars, braziers along the walls,
 // and her throne at the head of it. The mage comes in at the south. While the duel is on the door is shut, and the way
-// out opens again once she is gone. Ground and props as data (see src/game/area.ts). Nothing in the game leads here yet: the
-// rooms on the way down are still to be built, so for now only the dev tools bring him in.
+// out opens again once she is gone. Ground and props as data (see src/game/area.ts). The rooms on the
+// way down lead here (features/descent/).
 import { newArea, paint, TILE, type Area, type Exit, type Prop } from '../../../game/area';
 
 export const HALL = 'hall';
@@ -40,8 +40,8 @@ export const HER_SPOTS: ReadonlyArray<{ x: number; y: number }> = [
   HER_PLACE, ...[[8, 7], [14, 7], [11, 8.6], [4.6, 5], [17.4, 5], [8.4, 11], [13.6, 11], [4.4, 11.6], [17.6, 11.6]].map(([x = 0, y = 0]) => ({ x: x * TILE, y: y * TILE })),
 ];
 
-/** Until the rooms above it are built, the way out comes up before the mouth of the mine. */
-const OUTSIDE = { area: 'mountain', x: 15 * TILE, y: 6 * TILE } as const;
+/** The way out goes back up to the gallery (features/descent/), just inside its door. */
+const OUTSIDE = { area: 'gallery', x: 11 * TILE, y: 4.4 * TILE } as const;
 const OUT: Exit = { id: 'hall-out', x0: (MID - 1.5) * TILE, y0: ROWS * TILE - 14, x1: (MID + 1.5) * TILE, y1: ROWS * TILE, to: OUTSIDE.area, at: { x: OUTSIDE.x, y: OUTSIDE.y }, dir: 'south' };
 /** The way in, where her barrier stands while the duel is on. */
 export const DOOR = { x: MID * TILE, y: (FLOOR.y1 + 1) * TILE, halfW: 1.5 * TILE } as const;

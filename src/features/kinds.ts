@@ -44,6 +44,8 @@ export interface FeatureContent {
   items?: readonly ItemRow[];
   /** Its areas by id. Each has a slot in every World. */
   areas?: Readonly<Record<string, Area>>;
+  /** Which of its areas lie under a roof or a mountain: no weather comes into them. */
+  under?: readonly string[];
   /** Areas that stand differently from one World to another, by id: the area as it is in this World. Its own, or one of the game's (one feature at most changes each). The same state gives the same Area. */
   areaIn?: Readonly<Record<string, (world: World) => Area>>;
   /** What it stands on areas that are not its own: any area as it is in this World, given back with that on it, or as it came. The same things on the same area give the same Area. */

@@ -62,6 +62,8 @@ The menu lists the page's kept moments first, newest first, then the snapshots, 
 | `trail` | `day-5` | `teach; floor 5; area hill; clock 7:00; tp 16.2 15.2; face w; mana 99`: before the ball of fire by the tower, with every shape and the lift already going to floor 5 |
 | `trail-seal` | `day-5` | `teach; floor 5; mana 99`: on the mine's fifth floor, by the fading seal |
 | `queen` | `day-5` | `teach; give potion-blue 6; give potion-red 6; area hall; mana 999`: at the door of the mage queen's hall, with every shape, both rune slots and potions |
+| `way-seal` | `day-6` | `teach; give potion-blue 6; give potion-red 6; way 0; floor 5; mana 999`, with `floor 5` six times over, since the sixth layout has the seal in the middle of the map: on the mine's fifth floor, beside the seal with the spire's light on it |
+| `way-camp`, `way-stones`, `way-gallery` | `day-6` | The same with `way 1; area camp`, `way 2; area four-stones` and `way 6; area gallery`: just inside each room on the way down to the mage queen, with nothing in it done |
 | `meadow` | `day-2` | `area town; teach; regrow; job tobin-plots; clock 10:00; tp 15 16.8; face w; mana 100`: beside the tall grass at Tobin's farm, with every shape, both rune slots and his plots to water |
 | `wildfire` | `day-3` | `area forest; teach; regrow; clock 13:00; tp 27.6 11.8; face e; mana 100`: before the forest's far clearing, its monsters standing in tall grass |
 | `mage-moves` | `day-3` | `area forest; teach; regrow; clock 10:00; tp 25.5 11.8; face s; mana 100; give bread 9; bar bread 2; hold staff; monster bramble-imp 30.5 11.8`: a forest path with every spell, bread in the second slot and one Bramble Imp to lock onto, for looking at the mage's own animations in every direction |

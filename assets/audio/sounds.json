@@ -191,5 +191,15 @@
   "queen-stage": { "file": "audio/sfx/queen-stage.mp3", "volume": 0.85 },
   "queen-falls": { "file": "audio/sfx/queen-broken.mp3", "volume": 0.9, "rate": 0.6 },
   "queen-crack": { "file": "audio/sfx/queen-crack.mp3", "volume": 0.8 },
-  "queen-dust": { "file": "audio/sfx/queen-dust.mp3", "volume": 0.7 }
+  "queen-dust": { "file": "audio/sfx/queen-dust.mp3", "volume": 0.7 },
+  "way-call": { "file": "audio/sfx/way-call.mp3", "volume": 0.6 },
+  "stair-open": { "file": "audio/sfx/stair-open.mp3", "volume": 0.75 },
+  "slab-rise": { "file": "audio/sfx/slab-rise.mp3", "volume": 0.7 },
+  "trial-no": { "file": "audio/sfx/trial-no.mp3", "volume": 0.7 },
+  "bridge-rise": { "file": "audio/sfx/bridge-rise.mp3", "volume": 0.95 },
+  "stones-ring": { "file": "audio/sfx/stones-ring.mp3", "volume": 0.5 },
+  "stones-dull": { "file": "audio/sfx/stones-ring.mp3", "volume": 0.32, "rate": 0.72 },
+  "roots-wither": { "file": "audio/sfx/roots-wither.mp3", "volume": 0.95 },
+  "stream-dam": { "file": "audio/sfx/stream-dam.mp3", "volume": 0.85 },
+  "foes-rise": { "file": "audio/sfx/foes-rise.mp3", "volume": 0.7 }
 }
