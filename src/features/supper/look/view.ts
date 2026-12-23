@@ -5,22 +5,20 @@ import type { GameEvent } from '../../../game/events';
 import { villagerRow } from '../../../game/data/villagers';
 import type { World } from '../../../game/world';
 import { drawBody } from '../../../scenes/characterView';
+import { ELEMENT_BURN, ELEMENT_GLOW, ELEMENT_RUNE } from '../../../scenes/elements';
 import type { HdView } from '../../../scenes/hdView';
 import { cell } from '../../../engine/gfx';
 import type { Film, MemoryScene, Speaker } from '../../../scenes/overlays/cutscene';
 import type { ParticleFx } from '../../../scenes/particleFx';
-import type { Mark } from '../../../scenes/requestView';
+import { markBob, noteMark, type Mark } from '../../../scenes/requestView';
 import type { Shot } from '../../../scenes/shots';
 import { icon } from '../../../scenes/ui';
 import type { FeatureView } from '../../kinds';
 import type { TableLine } from '../rules/events';
 import { allOut, guest, hostOf, seatOf, SQUARE } from '../rules/reading';
-import { BELL_AT, LAMPS, MAGE_SEAT, SEATS, TABLE, type Element } from '../rules/tables';
+import { BELL_AT, LAMPS, MAGE_SEAT, SEATS, TABLE } from '../rules/tables';
 import { EndingOverlay } from './ending';
 
-const RUNE: Record<Element, string> = { fire: 'rune_ember_20', water: 'rune_tide_20', earth: 'rune_root_20', wind: 'rune_gale_20' };
-const BURN = { fire: 'stone-burn-fire', water: 'stone-burn-water', earth: 'stone-burn-earth', wind: 'stone-burn-wind' } as const;
-const GLOW: Record<Element, readonly [number, number, number]> = { fire: [1.3, 0.6, 0.25], water: [0.35, 0.8, 1.3], earth: [0.5, 1.1, 0.4], wind: [0.9, 1.1, 1.2] };
 /** How near he must be to a dark lantern for its rune to show, in pixels, and where the two candles stand along the table. */
 const NEAR = 260, CANDLES = [-58, 54];
 
@@ -64,17 +62,17 @@ export class SupperView implements FeatureView {
 
   step(world: World, parts: ParticleFx): void {
     if (world.mage.area !== SQUARE || !allOut(world)) return;
-    LAMPS.forEach((l, i) => { if (world.supper.lit[i]) parts.hold(`supper:${i}`, BURN[l.element], l.x, l.y + 1); });
+    LAMPS.forEach((l, i) => { if (world.supper.lit[i]) parts.hold(`supper:${i}`, ELEMENT_BURN[l.element], l.x, l.y + 1); });
   }
 
   marks(world: World): readonly Mark[] {
-    const m = world.mage, s = world.supper, bob = Math.round(Math.sin(world.step / 14) * 1.5), out: Mark[] = [];
+    const m = world.mage, s = world.supper, bob = markBob(world), out: Mark[] = [];
     if (m.area !== SQUARE || !s.first) return out;
     const host = hostOf(world), a = !s.asked && !s.been && world.time.minutes < BELL_AT && host !== undefined ? guest(world, host) : undefined;
-    if (a) out.push({ x: a.x, y: a.y, draw: c => icon(c, 'marker_request', Math.round(a.x) - 9, Math.round(a.y) - 66 + bob) });
-    if (s.phase === 'on') { const at = seatOf(MAGE_SEAT); out.push({ ...at, draw: c => icon(c, 'marker_request', at.x - 9, at.y - 42 + bob) }); }
+    if (a) out.push(noteMark(a.x, a.y, 66, bob));
+    if (s.phase === 'on') { const at = seatOf(MAGE_SEAT); out.push(noteMark(at.x, at.y, 42, bob)); }
     if (allOut(world) && (s.phase === 'laid' || s.phase === 'on')) LAMPS.forEach((l, i) => {
-      if (!s.lit[i] && Math.hypot(l.x - m.x, l.y - m.y) <= NEAR) out.push({ x: l.x, y: l.y, draw: c => icon(c, RUNE[l.element], l.x - 10, l.y - 82 + bob) });
+      if (!s.lit[i] && Math.hypot(l.x - m.x, l.y - m.y) <= NEAR) out.push({ x: l.x, y: l.y, draw: c => icon(c, ELEMENT_RUNE[l.element], l.x - 10, l.y - 82 + bob) });
     });
     return out;
   }
@@ -86,7 +84,7 @@ export class SupperView implements FeatureView {
     if (s.phase !== 'laid') CANDLES.forEach((dx, i) => { const k = 0.9 + 0.1 * Math.sin(world.step * 0.23 + i * 2); v.light(TABLE.x + dx, TABLE.y - 10, 40, 120, 1.05 * k, 0.7 * k, 0.34 * k); });
     LAMPS.forEach((l, i) => {
       if (!s.lit[i] || s.pieces < i + 2) return;
-      const [r, g, b] = GLOW[l.element], k = 0.93 + 0.07 * Math.sin(world.step * 0.2 + i);
+      const [r, g, b] = ELEMENT_GLOW[l.element], k = 0.93 + 0.07 * Math.sin(world.step * 0.2 + i);
       v.light(l.x, l.y + 8, 46, 130, r * k, g * k, b * k);
       v.halo(l.x, l.y + 1, 54, 22, 0.5 * r * k, 0.5 * g * k, 0.5 * b * k);
     });

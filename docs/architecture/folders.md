@@ -93,7 +93,8 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/sound.ts` | Events to sounds and music |
 | `src/scenes/toasts.ts` | Events to lines of text at the top of the screen, wrapped, and kept under the panels up there |
 | `src/scenes/answerMark.ts` | The answer to a spell that something waits for, at the mage's feet: what he cast, the right parts lit and the wrong ones struck through |
-| `src/scenes/requestView.ts` | Props a request has changed, the fallen tree, the marks over villagers and the board |
+| `src/scenes/elements.ts` | How each element looks: its rune's icon, its colour, the light it gives and the effect that burns with it |
+| `src/scenes/requestView.ts` | Props a request has changed, the fallen tree, the marks over villagers and the board, and `noteMark`, the note a feature hangs over something |
 | `src/scenes/questView.ts` | The quest tracker under the clock: `currentQuest`, the one quest it follows, and `QuestTracker`, the moment a quest just done stays on show |
 | `src/scenes/requestText.ts` | A request's reward in words, and `talkTag`, the line over the talk box while a villager talks about a request |
 | `src/scenes/saving.ts` | The save slot |
