@@ -3,13 +3,14 @@
 // the page the player reads before stepping out into it.
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { GameEvent } from '../../game/events';
-import { featureMorning } from '../../features/looks';
+import { featureGrowth, featureMorning } from '../../features/looks';
 import { daysToDefense } from '../../game/calendar';
 import { lines } from '../../game/script';
 import type { World } from '../../game/world';
+import type { DayGrowth } from '../../features/kinds';
 import type { UiInput } from '../controls';
 import { nameOfVillager } from '../requestText';
-import { inRect, icon, label, panel, type Rect } from '../ui';
+import { gauge, inRect, icon, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 
 type DayEnded = Extract<GameEvent, { type: 'day-ended' }>;
@@ -22,11 +23,14 @@ export class DaySummaryOverlay implements Overlay {
   private lines: string[];
   private day: number;
   private title = '';
+  /** What grew over the day (the town's level), if anything does. It takes a row of its own. */
+  private grew: DayGrowth | null;
 
   /** `night` is how the defense night went, when the day that ended was one. `next` is the button's words when another page follows this one. */
   constructor(private ended: DayEnded, world: World, night?: NightEnded | null, private next?: string) {
     const t = world.time, left = daysToDefense(t.day);
     this.day = t.day;
+    this.grew = featureGrowth(world);
     if (ended.reason === 'defended' || ended.reason === 'overrun') {
       const won = ended.reason === 'defended';
       this.title = won ? 'The inn held!' : 'The inn has fallen';
@@ -50,8 +54,9 @@ export class DaySummaryOverlay implements Overlay {
     ];
   }
 
-  private box(): Rect { return { x: Math.round(view.w / 2) - 150, y: H / 2 - 90, w: 300, h: 180 }; }
-  private button(): Rect { const b = this.box(); return { x: b.x + 75, y: b.y + 136, w: 150, h: 28 }; }
+  private box(): Rect { const h = 180 + this.extra(); return { x: Math.round(view.w / 2) - 150, y: H / 2 - h / 2, w: 300, h }; }
+  private extra(): number { return this.grew ? 28 : 0; }
+  private button(): Rect { const b = this.box(); return { x: b.x + 75, y: b.y + 136 + this.extra(), w: 150, h: 28 }; }
 
   update(ui: UiInput): 'close' | void {
     if (this.t < FADE) { this.t++; return; }
@@ -65,6 +70,8 @@ export class DaySummaryOverlay implements Overlay {
     const b = this.box();
     panel(c, 'panel_parchment', b);
     icon(c, 'icon_coin', b.x + 86, b.y + 52);
+    const g = this.grew;
+    if (g) { icon(c, g.icon, b.x + 62, b.y + 75); gauge(c, b.x + 98, b.y + 76, 110, g.amount); }
     panel(c, 'button_primary', this.button());
   }
 
@@ -74,7 +81,12 @@ export class DaySummaryOverlay implements Overlay {
     label(c, this.title || `Day ${this.ended.day} is done`, mid, b.y + 36, { size: 32, align: 'center' });
     label(c, `${this.ended.gold} gold`, b.x + 102, b.y + 62, {});
     label(c, `${this.ended.xp} experience`, b.x + 168, b.y + 62, {});
-    this.lines.forEach((line, i) => label(c, line, mid, b.y + 92 + i * 20, { align: 'center' }));
+    const g = this.grew;
+    if (g) {
+      label(c, String(g.level), b.x + 88, b.y + 86, { size: 20, align: 'center' });
+      if (g.gained) label(c, `+${g.gained}`, b.x + 216, b.y + 86);
+    }
+    this.lines.forEach((line, i) => label(c, line, mid, b.y + 92 + this.extra() + i * 20, { align: 'center' }));
     label(c, this.next ?? `Start day ${this.day}`, btn.x + btn.w / 2, btn.y + 19, { align: 'center', color: 'cream' });
   }
 }

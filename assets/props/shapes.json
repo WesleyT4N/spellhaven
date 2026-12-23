@@ -151,6 +151,7 @@
  "props/tower-room-ruin": { "shape": "model" },
  "props/tower-ruin-sky": { "shape": "decal" },
  "props/tower-plans": { "shape": "model" },
+ "props/town-plans": { "shape": "model" },
  "props/tower-stone": { "shape": "card" },
  "props/tower-stone-fire": { "shape": "card" },
  "props/tower-stone-fire-lit": { "shape": "card" },

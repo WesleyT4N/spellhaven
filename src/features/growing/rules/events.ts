@@ -4,6 +4,8 @@ import type { GameEvent } from '../../../game/events';
 import type { BoonId, Element } from './tables';
 
 export type GrowingEvent =
+  /** The town reached a level. */
+  | { type: 'town-level'; level: number }
   /** A load of stone was set down on the square. */
   | { type: 'stones-came'; x: number; y: number }
   /** Stones were laid for a building; `villager` is whose it is. */
@@ -25,7 +27,7 @@ export type GrowingEvent =
 
 /** Every one of them, by type. */
 export const GROWING_EVENTS: Readonly<Record<GrowingEvent['type'], true>> = {
-  'stones-came': true, 'site-opened': true, 'course-raised': true, 'building-raised': true, 'travellers-came': true, 'newcomer-settled': true,
+  'town-level': true, 'stones-came': true, 'site-opened': true, 'course-raised': true, 'building-raised': true, 'travellers-came': true, 'newcomer-settled': true,
   'patch-cleared': true, 'building-woke': true, bathed: true,
 };
 export const isGrowingEvent = (e: GameEvent): e is GrowingEvent => e.type in GROWING_EVENTS;
