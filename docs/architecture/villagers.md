@@ -22,7 +22,7 @@ flowchart TD
 - A villager at zero HP is removed with every other dead actor, and their record is marked dead on the same or the next step. `villagerAlive(world, id)` is what requests should ask.
 - Friendship is points, shown as hearts: 100 points a heart, five hearts. `addFriendship` is the only way it changes, and requests should pay through it. Hearts give nothing yet (decided for the MVP).
 
-![Old Fen in the talk box, with two hearts, and a hurt Isolde walking home](../media/talk.png)
+![Maren in the talk box: her portrait stands on it, with her name, what she does and her hearts, all still empty, inside](../media/talk.png)
 
 What the interact key reaches is worked out by `reachOf` (`reach.ts`; `reachTarget` gives the same without where the thing is): the nearest actor, usable prop or garden plot to a point `REACH` (16) pixels in front of the mage, within `REACH_RADIUS` (26) of it, measured to an actor's feet, a prop's blocked ground (or its base point if it blocks none) and a plot's middle. When nothing is in that circle, the nearest such thing within `REACH_AROUND` (30, about a tile) of the mage himself is reached instead, whichever way he faces, so a herb beside or behind him is picked without turning to it first. Anything in front always wins over anything only around him. When the key reaches something that way, `stepInteract` turns him to face it (`dirToward`) before reporting the `interact` event, so he is seen picking it; locked onto a foe, he uses it without turning. The numbers are placeholders.
 

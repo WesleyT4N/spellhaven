@@ -98,7 +98,7 @@ for (const at of [1, 40, 100, 200]) {
 }
 {
   // the last mage: a press writes her line out, the next one moves on; she fades as the view goes back
-  const host: CutHost = { cut: null }, who = { x: 0, y: 0, lines: ['A line long enough to take a while to say.', 'Bye.'], name: 'The Last Mage', speaker: 'last-mage', draw: () => {}, face: () => {} };
+  const host: CutHost = { cut: null }, who = { x: 0, y: 0, lines: ['A line long enough to take a while to say.', 'Bye.'], name: 'The Last Mage', speaker: 'last-mage', draw: () => {}, bust: () => undefined };
   const o = new MemoryOverlay(host, who, memoryShots(2, { x: 0, y: 0 }, { x: 60, y: 0 }));
   while (!o.saying) o.update(NO_UI);
   o.update(NO_UI);

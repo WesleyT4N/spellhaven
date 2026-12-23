@@ -17,13 +17,13 @@ import { nextHint } from '../menu';
 import { Rig, type Shot } from '../shots';
 import { Babbler, voiceFor } from '../sound';
 import { fitWrap, label, lineH, panel, uiFont, type Rect } from '../ui';
-import { drawPortrait, drawSaid, LINE_H, talkBox, TEXT_SIZE } from './talk';
+import { type Bust, drawBust, drawSaid, LINE_H, talkBox, TEXT_SIZE } from './talk';
 import type { Overlay } from './overlay';
 
 /** Someone who is only a memory, as the play scene draws them: where they stand, how long they have been there in steps, how far they have come into sight, 0 to 1, whether they are talking, and for how many steps they have been or not been. */
 export interface Ghost { actor?: string; x: number; y: number; t: number; shown: number; talking: boolean; been: number; draw: (c: Ctx, g: Ghost) => void }
-/** A scene with one: where they stand, what they say, the name over it, whose voice it is (a row of assets/audio/voices.json), how they are drawn, and their face for the talk box's portrait (48 by 48, its top left at x, y), with `back` the colour behind it if they are not under the sky. With `actor`, they are no memory: they are that actor of the World, who talks and is drawn as solid as ever; `tall` is how many pixels taller than a person they are, for the camera. */
-export interface MemoryScene { actor?: string; tall?: number; x: number; y: number; lines: readonly string[]; name: string; speaker: string; draw: Ghost['draw']; face: (c: Ctx, x: number, y: number) => void; back?: string }
+/** A scene with one: where they stand, what they say, the name over it, whose voice it is (a row of assets/audio/voices.json), how they are drawn, and their portrait on the talk box (none while its picture is not there). With `actor`, they are no memory: they are that actor of the World, who talks and is drawn as solid as ever; `tall` is how many pixels taller than a person they are, for the camera. */
+export interface MemoryScene { actor?: string; tall?: number; x: number; y: number; lines: readonly string[]; name: string; speaker: string; draw: Ghost['draw']; bust: () => Bust | undefined }
 
 /** What the play scene draws for a cutscene: the camera's shot, how far the view has left the one of play for it (0 to 1), and who stands there. */
 export interface Cut { shot: Shot; away: number; extras: Actor[]; ghost?: Ghost }
@@ -186,8 +186,8 @@ export class MemoryOverlay extends CutsceneOverlay {
     return over;
   }
 
-  /** A villager's talk in every way: the same box, her face in the portrait's frame, her name, and the line typed out under it. */
+  /** A villager's talk in every way: the same box, her portrait standing on it, her name, and the line typed out under it. */
   protected override place(): Rect { return talkBox(); }
-  protected override drawFrame(c: Ctx, b: Rect): void { super.drawFrame(c, b); drawPortrait(c, b, this.who.face, this.who.back); }
+  protected override drawFrame(c: Ctx, b: Rect): void { const bust = this.who.bust(); if (bust) drawBust(c, b, bust); super.drawFrame(c, b); }
   protected override drawLine(c: Ctx, b: Rect): void { drawSaid(c, b, { name: this.who.name, line: this.line(), shown: this.said }); }
 }
