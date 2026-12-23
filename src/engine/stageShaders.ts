@@ -208,12 +208,14 @@ void main(){ ${UNPACK}
   vec3 col = texAA(uGround, px, w0, uArea).rgb;
   // raised ground (stageRise.ts) hands on how fast it rises along x and y (vUV). Where it is as steep as a wall it is the face
   // of a ledge, which wears a picture of its own by how high it is, with the turf hanging ragged over its lip (vMisc.z is
-  // how far up the face this is)
+  // how far up the face this is, vMisc.w the steepest it gets there: where the ledge gives way to a slope its face runs out in a point)
   vec2 slope = vUV; float grade = length(slope), level = 1.0 - smoothstep(0.12, 0.6, grade), face = 0.0;
   if (grade > 0.95) {
     vec2 on = floor(vec2(abs(slope.y) > abs(slope.x) * 0.8 ? m.x : m.y, -vMap.z));
-    float lip = 0.86 - 0.16 * hash(vec2(floor(on.x / 3.0), 3.0)) - 0.1 * hash(vec2(floor(on.x / 7.0), 5.0));
-    float foot = 0.05 + 0.06 * hash(vec2(floor(on.x / 5.0), 9.0));
+    // only turf hangs: sand and earth end in a line that is nearly even
+    float hangs = mix(0.3, 1.0, step(col.r, col.g)), ends = 1.0 - smoothstep(1.0, 1.65, vMisc.w);
+    float lip = mix(0.88 - hangs * (0.16 * hash(vec2(floor(on.x / 3.0), 3.0)) + 0.1 * hash(vec2(floor(on.x / 7.0), 5.0))), 0.45, ends);
+    float foot = mix(0.05 + 0.06 * hash(vec2(floor(on.x / 5.0), 9.0)), 0.4, ends);
     face = step(vMisc.z, lip) * step(foot, vMisc.z);
     vec3 bank = textureLod(uBank, (on + 0.5) / uBankSize, 0.0).rgb;
     // dark under the hanging turf, and at the foot

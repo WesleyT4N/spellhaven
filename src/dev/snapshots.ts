@@ -74,6 +74,9 @@ export const RECIPES: Recipe[] = [
   { id: 'hill-path', topic: 'hills', label: 'The path up to the tower', from: 'day-3', script: 'unwild; area hill; clock 16:30; tp 21.4 16.2; face n; mana 100' },
   { id: 'hill-ledge', topic: 'hills', label: 'The ledge over the garden', from: 'day-3', script: 'unwild; area hill; teach; clock 9:00; plot 13 15 herb 2; plot 14 15 shroom 3; plot 13 16 herb 1; tp 16.5 15.6; face n; mana 100' },
   { id: 'hill-dark', topic: 'hills', label: 'On the high ground after dark', from: 'day-3', script: 'unwild; area hill; clock 21:00; tp 21.5 13; face s; wait 2' },
+  { id: 'forest-ledge', topic: 'hills', label: 'Under the forest\'s ledge', from: 'day-3', script: 'area forest; teach; clock 15:30; calm; tp 12.6 18.4; face n; mana 100' },
+  { id: 'forest-climb', topic: 'hills', label: 'The climb in the forest', from: 'day-3', script: 'area forest; teach; clock 16:30; tp 25.6 11.6; face e; mana 100' },
+  { id: 'beach-bluff', topic: 'hills', label: 'The road down to the beach', from: 'day-3', script: 'area beach; clock 9:00; tp 22 5; face s; mana 100' },
 ];
 
 export interface Snapshot {

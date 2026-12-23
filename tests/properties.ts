@@ -445,7 +445,7 @@ check('standing looks only at the props near a point, and says the same as check
     const s = must(p.solid, 'its box');
     const y = p.y + (fy < 0 ? fy * (s.up + feet.halfD + 2) : fy * (s.down + feet.halfD + 2)), reach = s.halfW + feet.halfW + 2;
     for (let x = p.x - reach + fx; x <= p.x + reach; x++) {
-      const plain = !(x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) && !['water', 'rock'].includes(terrainAtPx(a, x, y)) &&
+      const plain = !(x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) && !['water', 'rock'].includes(terrainAtPx(a, x, y)) && !steepAt(a, x, y) &&
         a.props.every(q => !q.solid || !(Math.abs(x - q.x) < q.solid.halfW + feet.halfW && y + feet.halfD > q.y - q.solid.up && y - feet.halfD < q.y + q.solid.down));
       assert.equal(canStand(a, x, y, feet), plain, `${a.id} at (${x}, ${y}) by ${p.id}`);
     }

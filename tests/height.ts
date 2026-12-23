@@ -3,13 +3,17 @@
 // seeds, and that a game saved while the ground was flat is put right.
 import assert from 'node:assert/strict';
 import { WALKER_FEET } from '../src/game/actors';
-import { areaH, areaW, canStand, newArea, patch, standable, terrainAtPx, TILE } from '../src/game/area';
+import { areaH, areaW, canStand, newArea, patch, standable, terrainAtPx, TERRAINS, TILE, type Area } from '../src/game/area';
 import { AREAS, areaOf } from '../src/game/areas';
+import { beach } from '../src/game/areas/beach';
+import { forest } from '../src/game/areas/forest';
 import { hill } from '../src/game/areas/hill';
+import { covered, HIGH_LEVEL } from '../src/game/areas/sea';
 import { level, sinkWater, swell, terrace } from '../src/game/areas/shaping';
 import { canPlot, plotKey } from '../src/game/garden';
 import { heightAt, pointsAcross, pointsDown, RISE, steepAt, steepIn } from '../src/game/height';
 import { LAND } from '../src/game/data/land';
+import { WEATHER } from '../src/game/data/skies';
 import { landCell, tallMask } from '../src/game/land';
 import { loadSave, saveText } from '../src/game/save';
 import { builtArea } from '../src/game/here';
@@ -44,6 +48,10 @@ assert.equal(heightAt(shelf, 5.5 * TILE, 6.5 * TILE), 12, 'levelled');
 patch(shelf, 'water', 4, 1, 9, 5);
 sinkWater(shelf);
 assert.equal(heightAt(shelf, 6 * TILE, 3 * TILE), 0, 'water lies at 0');
+const shore = newArea('shore', 12, 10);
+swell(shore, 6, 5, 6, 5, 30);
+sinkWater(shore, 1, [5 * 13 + 6]);
+assert.equal(heightAt(shore, 6 * TILE, 5 * TILE), 0, 'and so does what is only water at times');
 
 // ---- what every map keeps to
 let raised = 0;
@@ -74,7 +82,17 @@ for (const area of Object.values(AREAS)) {
   const free = standable(area, WALKER_FEET);
   for (let y = 16; y < areaH(area); y += 5) for (let x = 3; x < areaW(area); x += 7) assert.equal(free[y * (areaW(area) + 1) + x] === 1, canStand(area, x, y, WALKER_FEET), `${area.id} at ${x},${y}`);
 }
-assert.ok(raised >= 1);
+assert.ok(raised >= 3);
+// all that a storm's high water covers lies as low as the sea does
+const wet: Area = { ...beach, corners: beach.corners.slice() };
+for (const k of covered(beach, HIGH_LEVEL + WEATHER.surge)) wet.corners[k] = TERRAINS.indexOf('water');
+let under = 0;
+for (let y = 4; y < areaH(beach); y += 4) for (let x = 4; x < areaW(beach); x += 4) {
+  if (terrainAtPx(wet, x, y) !== 'water') continue;
+  under++;
+  assert.ok(heightAt(beach, x, y) < 0.01, `beach: the tide at ${x},${y} stands at ${heightAt(beach, x, y)}`);
+}
+assert.ok(under > 5000);
 
 // ---- the tower's hill: the tower stands high, the pond and the way to the town lie low, and the path is the way up
 const high = heightAt(hill, 16 * TILE, 12 * TILE);
@@ -85,6 +103,17 @@ assert.ok(w.mage.y > 14 * TILE && heightAt(hill, w.mage.x, w.mage.y) < 8, 'walki
 play(w, 'tp 22.5 16.2; walk nw 130; walk w 60');
 assert.ok(heightAt(hill, w.mage.x, w.mage.y) > 40, `and by the path he comes up to the tower (${w.mage.x / TILE},${w.mage.y / TILE})`);
 
+// ---- the forest: the path runs along a shelf over the grove, and climbs to the far clearing. The beach: the road comes down a bluff
+play(w, 'area forest; calm; tp 17 19; walk n 200');
+assert.ok(w.mage.y > 16 * TILE && heightAt(forest, w.mage.x, w.mage.y) < 6, 'the grove lies under a ledge');
+play(w, 'tp 12.4 19; walk n 260');
+assert.ok(w.mage.y < 14 * TILE && heightAt(forest, w.mage.x, w.mage.y) > 24, 'which the footpath climbs');
+assert.ok(heightAt(forest, 33 * TILE, 11 * TILE) > heightAt(forest, 5 * TILE, 11.5 * TILE) + 20);
+play(w, 'area beach; clock 7:00; tp 12 8.5; walk n 200');
+assert.ok(w.mage.y > 4.5 * TILE, 'the bluff is a wall');
+play(w, 'tp 22.3 9; walk n 110');
+assert.ok(w.mage.y < 4 * TILE && heightAt(beach, w.mage.x, w.mage.y) > 50, 'but for the road');
+
 // what a new game adds to the hill (the rubble and weeds, the rune stones round the tower, the plans) stands clear of the ledges too, and so do its patches
 for (const p of builtArea(newGame(3), 'hill').props) {
   const r = p.solid?.halfW ?? 6;
@@ -93,9 +122,11 @@ for (const p of builtArea(newGame(3), 'hill').props) {
 for (const row of WILDS) for (const [kind, tx, ty] of row.pieces) assert.ok(!steepAt(hill, tx * TILE, ty * TILE), `${row.id}: ${kind} at ${tx}, ${ty}`);
 
 // nothing is planted or dug on the face of a ledge
-const tall = tallMask(hill);
+for (const a of [hill, forest]) {
+  const tall = tallMask(a);
+  for (let y = LAND.cell / 2; y < areaH(a); y += LAND.cell) for (let x = LAND.cell / 2; x < areaW(a); x += LAND.cell) if (steepAt(a, x, y)) assert.ok(!tall?.[landCell(a, x, y)]);
+}
 for (let ty = 0; ty < hill.rows; ty++) for (let tx = 0; tx < hill.cols; tx++) if (canPlot(hill, tx, ty)) assert.ok(!steepIn(hill, tx * TILE, ty * TILE, (tx + 1) * TILE, (ty + 1) * TILE));
-for (let y = LAND.cell / 2; y < areaH(hill); y += LAND.cell) for (let x = LAND.cell / 2; x < areaW(hill); x += LAND.cell) if (steepAt(hill, x, y)) assert.ok(!tall?.[landCell(hill, x, y)]);
 
 // ---- a game saved while the hill was flat: he steps off the ledge, and his plots move with what grows in them
 w = newWorld(3);
