@@ -1,6 +1,6 @@
 // The runes. Decided: fire, water, earth and wind, named plainly (Wes, 2026-12-15).
 // Decided (Wes, 2026-12-15): the mage starts a new game with all four, and with one rune slot, so a spell holds
-// one rune until the second slot opens. It is the skill tree's first skill (Twin runes, data/skills.ts;
+// one rune until the second slot opens. That is a later skill of the tree (Twin runes, data/skills.ts;
 // a world with no story starts with it). Runes added later are to be discovered: a row with an `unlock` flag is
 // locked until something grants it. No row has one today. Stream A owns this table.
 import type { Tag } from '../effects';

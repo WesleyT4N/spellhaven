@@ -568,3 +568,11 @@ console.log('requests: ok');
   assert.equal(status(w, 'daily-washing'), 'failed');
   assert.equal(propStage(w, 'town', 'washing'), 2, 'the washing is scorched');
 }
+
+// nothing asked of him needs a spell of two runes, which his staff holds only from the middle of the game (data/skills.ts)
+{
+  const oneRune = new Set<string>(SPELLS.filter(s => s.runes.length === 1).flatMap(s => s.effects.map(e => e.tag)));
+  const within = (g: Goal): boolean =>
+    g.kind === 'tag' ? oneRune.has(g.tag) : g.kind === 'any' ? g.of.some(within) : g.kind === 'all' ? g.of.every(within) : true;
+  for (const r of ALL_REQUESTS) assert.ok(within(r.goal), `${r.id} can be done with one rune`);
+}

@@ -27,6 +27,7 @@ import { nightNumber } from '../game/calendar';
 import { CutsceneOverlay, MemoryOverlay, SpokenOverlay, type Cut, type CutActor, type Film } from './overlays/cutscene';
 import { newGame, stepWorld, type World } from '../game/world';
 import { areaHere, stateHere } from '../game/here';
+import { heightAt } from '../game/height';
 import { touchActive } from '../engine/input';
 import { drawBody, drawMage, drawStandee, staffTip } from './characterView';
 import { readControls, type Controls } from './controls';
@@ -516,13 +517,13 @@ export class PlayScene implements Scene {
     return m;
   }
 
-  /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. An area smaller than the screen (the tower's room) is centred, sideways on the screen and up and down in the space above the bars at the bottom, so they do not cover its door. */
+  /** The top-left corner of the screen in map pixels: centred on the mage, stopped at the map's edges. An area smaller than the screen (the tower's room) is centred, sideways on the screen and up and down in the space above the bars at the bottom, so they do not cover its door. On a hill it stands higher by as much as the ground there does. */
   private camera(): { x: number; y: number } {
     const area = areaHere(this.world), m = this.gazed();
     const clamp = (v: number, max: number, taken = 0): number => Math.round(max < 0 ? Math.min(0, (max + taken) / 2) : Math.max(0, Math.min(max, v)));
     // (a feature may have it look a little past the top edge, at something that tall)
     const over = 'past' in m ? Math.round(Math.max(0, Math.min(m.past ?? 0, H / 2 - m.y))) : 0;
-    return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H, BOTTOM_BARS) - over };
+    return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H, BOTTOM_BARS) - over - Math.round(heightAt(area, m.x, m.y)) };
   }
 
   /** How much closer than outdoors the camera stands in the area he is in: more than 1 in a room. */
@@ -535,7 +536,7 @@ export class PlayScene implements Scene {
     const { shot, away: k } = cut, mix = (a: number, b: number): number => a + (b - a) * k;
     const zoom = rest.zoom * Math.pow(shot.zoom, k), w = view.w / zoom, h = H / zoom;
     // the talk box covers the foot of the screen, so what a shot looks at is held in the middle of what is left above it
-    const x = mix(rest.x + view.w / rest.zoom / 2, shot.x), y = mix(rest.y + H / rest.zoom / 2, shot.y + (H - talkBox().y) / 2 / zoom);
+    const x = mix(rest.x + view.w / rest.zoom / 2, shot.x), y = mix(rest.y + H / rest.zoom / 2, shot.y - heightAt(areaHere(this.world), shot.x, shot.y) + (H - talkBox().y) / 2 / zoom);
     return { x: x - w / 2, y: y - h / 2, zoom, lens: { pitch: mix(PITCH, shot.pitch), turn: shot.turn * k, rest: rest.zoom } };
   }
 
@@ -727,7 +728,7 @@ export class PlayScene implements Scene {
     v.air = this.weather.air;
     v.end(minutes, cam);
     c.clearRect(0, 0, view.w, H);
-    this.weather.veil(c, { x: (focus.x - cam.x) * zoom, y: (focus.y - 14 - cam.y) * zoom }, skyColour(minutes));
+    this.weather.veil(c, { x: (focus.x - cam.x) * zoom, y: (focus.y - 14 - heightAt(area, focus.x, focus.y) - cam.y) * zoom }, skyColour(minutes));
     return true;
   }
 

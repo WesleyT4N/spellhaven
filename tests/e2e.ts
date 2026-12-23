@@ -577,7 +577,7 @@ try {
     await game.hook(r => r.title());
     await game.run('ui down; ui down; ui confirm; shot jump-menu');
     assert.equal(await game.hook(r => r.scene()), 'title', 'the Jump menu is open over the title');
-    await game.run('ui right; ui down; ui down; ui confirm; shot jump-beach');
+    await game.run('ui right; ui down; ui down; ui down; ui confirm; shot jump-beach');
     assert.equal(await game.hook(r => r.scene()), 'title', "the beach's moments are listed");
     await game.run('ui cancel; shot jump-back; ui confirm; ui confirm');
     const dawn = await game.hook(r => [r.scene(), r.world.time.day, r.world.mage.area, r.world.step]);

@@ -40,10 +40,10 @@ export const storeAlchemy: Section = {
     scene({
       say: 'You can grow what you need. Earth opens a plot on the hill, a seed goes in, and water keeps it going. By morning it is a day older.',
       cuts: [
-        { setup: `${PLOTS}; tp 13.5 16.2; face n; wait 2`, keys: press(spell(56, ['earth'])), look: () => ({ x: 13.6 * TILE, y: 15.2 * TILE, zoom: 1.6 }) },
-        { on: 'seed', setup: `${PLOTS}; plot 13 14 herb; plot 14 14 shroom; plot 12 14 herb; tp 13.5 16.2; face n; wait 2`, look: () => ({ x: 13.6 * TILE, y: 15.2 * TILE, zoom: 1.6 }), keys: press(spell(56, ['water', 'water'])) },
-        { on: 'morning', setup: `${PLOTS}; clock 6:20; plot 13 14 herb 1; plot 14 14 shroom 1; plot 12 14 herb 1; tp 13.5 16.2; face n; wait 2`, look: () => ({ x: 13.6 * TILE, y: 15.2 * TILE, zoom: 1.6 }) },
-        { on: 'older', setup: `${PLOTS}; clock 6:20; plot 13 14 herb 3; plot 14 14 shroom 3; plot 12 14 herb 3; tp 13.5 16.2; face n; wait 2`, look: () => ({ x: 13.6 * TILE, y: 15.2 * TILE, zoom: 1.6 }) },
+        { setup: `${PLOTS}; tp 13.5 17.2; face n; wait 2`, keys: press(spell(56, ['earth'])), look: () => ({ x: 13.6 * TILE, y: 16.2 * TILE, zoom: 1.6 }) },
+        { on: 'seed', setup: `${PLOTS}; plot 13 15 herb; plot 14 15 shroom; plot 12 15 herb; tp 13.5 17.2; face n; wait 2`, look: () => ({ x: 13.6 * TILE, y: 16.2 * TILE, zoom: 1.6 }), keys: press(spell(56, ['water', 'water'])) },
+        { on: 'morning', setup: `${PLOTS}; clock 6:20; plot 13 15 herb 1; plot 14 15 shroom 1; plot 12 15 herb 1; tp 13.5 17.2; face n; wait 2`, look: () => ({ x: 13.6 * TILE, y: 16.2 * TILE, zoom: 1.6 }) },
+        { on: 'older', setup: `${PLOTS}; clock 6:20; plot 13 15 herb 3; plot 14 15 shroom 3; plot 12 15 herb 3; tp 13.5 17.2; face n; wait 2`, look: () => ({ x: 13.6 * TILE, y: 16.2 * TILE, zoom: 1.6 }) },
       ],
       tail: 1.6,
     }),
