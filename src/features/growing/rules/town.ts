@@ -1,11 +1,12 @@
 // The growing town. A new game starts with four huts where the homes are, a ruin for a tower and a hill gone wild,
 // and the mage's own spells and deeds bring them back:
 //
-// - A home. Every finished request counts, whoever asked (`jobs`). Enough of them bring a load of stone to the square,
-//   and there he picks whose home it goes to ('lay'). The stones are laid at once in the hut's place; earth spells on
+// - The town's levels. Every finished request, whoever asked, and every won defense night is town XP (`xp`), and each
+//   level it makes brings one building (levels.ts).
+// - A home. A level brings a load of stone to the square, and there he picks whose home it goes to ('lay'). The stones are laid at once in the hut's place; earth spells on
 //   them raise the walls and a wind spell sets the roof.
-// - The newcomers. Once two homes are stone, two travellers wait on the square. He says who builds first ('welcome');
-//   the other waits, and has stones laid too once the first building stands. Both are raised the same way.
+// - The newcomers. Once every home is stone, the next level brings two travellers to the square. He says who builds first
+//   ('welcome'); the other waits for the level after it, and for the first building to stand. Both are raised the same way.
 // - What a finished building is for. The right spell on it wakes it until the next morning (`boons`): see tables.ts.
 // - The hill. Each wild patch is cleared for good by one spell of its element (`cleared`). The tower's look follows the
 //   floors that stand (grown.ts, `towerLook`): raising them is features/raising/.
@@ -15,9 +16,10 @@
 import { mend } from '../../../game/actors';
 import { roomNear } from '../../../game/area';
 import { LOAD, patchOf, SITES, stonesWait } from './grown';
+import { buildingsDue, townLevel } from './levels';
 import { nightOn } from '../../../game/defense/state';
 import { boonOn } from './boons';
-import { BATHE_USE, BOON, COURSES, HOMES, JOBS_PER_LOAD, HOMES_FOR_TRAVELLERS, newcomerRow, NEWCOMERS, STONES_USE, WILDS, type BoonId, type BoonRow, type Element, type NewcomerRow } from './tables';
+import { BATHE_USE, BOON, COURSES, HOMES, newcomerRow, NEWCOMERS, STONES_USE, TOWN_XP, WILDS, type BoonId, type BoonRow, type Element, type NewcomerRow } from './tables';
 import { eventsOf, type GameEvent } from '../../../game/events';
 import { actorsHere, areaIn, stateIn } from '../../../game/here';
 import type { Intent } from '../../../game/intent';
@@ -36,8 +38,11 @@ export interface TownState {
   /** Does the town grow in this game? False in a plain World, where everything stands finished. */
   growing: boolean;
   homes: Record<string, Site>;
-  /** Requests finished and not yet spent on a home: JOBS_PER_LOAD of them are a load of stone on the square. */
-  jobs: number;
+  /** Town XP, all told: it is only counted, never spent (levels.ts). */
+  xp: number;
+  /** How much of it came today so far, and how much the day before, for the page between two days. */
+  gained: number;
+  yesterday: number;
   /** The two travellers and what they build, by their id. */
   newcomers: Record<string, Site>;
   /** The buildings whose magic is awake, and the day it was woken: it lasts that day. `tag` is the element that did it. */
@@ -53,7 +58,7 @@ export interface TownState {
 const YARD = 150;
 
 export const newTown = (): TownState => ({
-  growing: false, homes: Object.fromEntries(HOMES.map(h => [h.id, { look: 'stone', raised: 0 }])), jobs: 0,
+  growing: false, homes: Object.fromEntries(HOMES.map(h => [h.id, { look: 'stone', raised: 0 }])), xp: 0, gained: 0, yesterday: 0,
   newcomers: Object.fromEntries(NEWCOMERS.map(n => [n.id, { look: 'away', raised: 0 }])), boons: {}, pool: 'dry', way: null, cleared: [],
 });
 /** Switch the growing town on: every home a hut, the tower a ruin, the hill wild. */
@@ -71,8 +76,8 @@ export function layBlock(world: World, home: string): 'items' | 'done' | 'closed
   if (nightOn(world)) return 'closed';
   return home === 'inn' && propStage(world, 'town', 'cat-roof') !== 0 ? 'busy' : null;
 }
-/** Is it still open which of the travellers builds first? */
-export const travellersAsk = (world: World): boolean => NEWCOMERS.every(n => world.town.newcomers[n.id]?.look === 'waiting');
+/** Is it still open which of the travellers builds first, with a level of the town's to build from? */
+export const travellersAsk = (world: World): boolean => buildingsDue(world.town) > 0 && NEWCOMERS.every(n => world.town.newcomers[n.id]?.look === 'waiting');
 
 /** What spell a building or a wild patch of the mage's area is waiting for, and how far along it is; null for a prop that waits for none. */
 export function wants(world: World, prop: string): { element: Element; done: number; of: number } | null {
@@ -105,10 +110,14 @@ export function boonOf(world: World, prop: string): BoonRow | null {
 function stepTown(world: World, intent: Intent, events: GameEvent[]): void {
   const t = world.town;
   if (!t.growing) return;
-  const waited = stonesWait(t);
-  t.jobs += eventsOf(events, 'request-done').length;
+  const waited = stonesWait(t), was = townLevel(t.xp);
+  const earned = TOWN_XP.job * eventsOf(events, 'request-done').length + TOWN_XP.night * eventsOf(events, 'night-ended').filter(e => e.result === 'won').length;
+  t.xp += earned;
+  t.gained += earned;
+  const level = townLevel(t.xp);
+  if (level > was) events.push({ type: 'town-level', level });
   if (!waited && stonesWait(t)) { events.push({ type: 'stones-came', x: LOAD.x, y: LOAD.y }); clearGround(world); }
-  if (events.some(e => e.type === 'day-started')) { t.pool = 'dry'; t.way = null; }
+  if (events.some(e => e.type === 'day-started')) { t.pool = 'dry'; t.way = null; t.yesterday = t.gained; t.gained = 0; }
   openNext(world, events);
   if (intent.act?.kind === 'lay') lay(world, events, intent.act.home);
   if (intent.act?.kind === 'welcome') welcome(world, events, intent.act.who);
@@ -126,13 +135,13 @@ function stepTown(world: World, intent: Intent, events: GameEvent[]): void {
 
 const element = (tag: string): Element | null => tag === 'fire' || tag === 'water' || tag === 'earth' || tag === 'wind' ? tag : null;
 
-/** While he is out of town and no fight is on: bring the travellers, or lay the second one's stones once the first one's building stands. */
+/** While he is out of town and no fight is on, and the town has a level to build from: bring the travellers, or lay the second one's stones once the first one's building stands. */
 function openNext(world: World, events: GameEvent[]): void {
   const t = world.town;
-  if (world.mage.area === 'town' || nightOn(world)) return;
+  if (world.mage.area === 'town' || nightOn(world) || buildingsDue(t) === 0) return;
   const built = NEWCOMERS.some(n => t.newcomers[n.id]?.look === 'stone'), next = NEWCOMERS.find(n => t.newcomers[n.id]?.look === 'waiting');
   if (built && next) settle(world, events, next);
-  if (NEWCOMERS.every(n => t.newcomers[n.id]?.look === 'away') && HOMES.filter(h => t.homes[h.id]?.look === 'stone').length >= HOMES_FOR_TRAVELLERS) {
+  if (NEWCOMERS.every(n => t.newcomers[n.id]?.look === 'away') && HOMES.every(h => t.homes[h.id]?.look === 'stone')) {
     for (const n of NEWCOMERS) t.newcomers[n.id] = { look: 'waiting', raised: 0 };
     events.push({ type: 'travellers-came' });
     clearGround(world);
@@ -149,7 +158,6 @@ function clearGround(world: World): void {
 function lay(world: World, events: GameEvent[], home: string): void {
   const t = world.town, no = !t.homes[home] ? 'unknown' : !nearUse(world, STONES_USE) ? 'far' : layBlock(world, home);
   if (no) { events.push({ type: 'act-refused', act: 'lay', reason: no }); return; }
-  t.jobs -= JOBS_PER_LOAD;
   t.homes[home] = { look: 'laid', raised: 0 };
   events.push({ type: 'site-opened', building: home, villager: ownerOf(home) });
   clearGround(world);

@@ -147,6 +147,20 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   29: world => {
     if (isObject(world.siege) && isObject(world.defense) && (world.siege.phase === 'dawn' || world.siege.phase === 'opens' || world.siege.phase === 'over')) world.defense.over = true;
   },
+  // 30 to 31: the town's levels (features/growing/). Every request finished and every night won so far counts as town XP, and
+  // a town keeps what it has built, and its travellers if they had come: it is at least at the level those take. A load of stone the old count had
+  // brought is gone unless the XP pays for it. (30 XP for the second level and 15 for each after it, up to the seventh.)
+  30: world => {
+    const town = world.town;
+    if (!isObject(town) || town.growing !== true) return;
+    const looks = (of: unknown): unknown[] => (isObject(of) ? Object.values(of).map(s => (isObject(s) ? s.look : null)) : []);
+    const built = [...looks(town.homes), ...looks(town.newcomers)].filter(l => l === 'laid' || l === 'stone').length;
+    const waiting = looks(town.newcomers).some(l => l === 'waiting') ? 1 : 0, paid = Math.min(6, built + waiting);
+    const jobs = isObject(world.floors) && isNumber(world.floors.jobs) ? world.floors.jobs : 0;
+    const nights = isObject(world.memory) && isObject(world.memory.tally) && isNumber(world.memory.tally['held-night']) ? world.memory.tally['held-night'] : 0;
+    town.xp = Math.max(jobs + 10 * nights, paid ? 30 + 15 * (paid - 1) : 0);
+    delete town.jobs;
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
