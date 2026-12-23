@@ -67,5 +67,5 @@ for (const [name, glsl] of placing) assert.doesNotMatch(String(glsl), /sampler|t
 
 // and nothing on the stage reads or makes a shadow map: that chip's driver loses the graphics, or the whole app, over them
 for (const [name, glsl] of Object.entries(shaders)) assert.doesNotMatch(String(glsl), /shadowmap|ShadowCoord|getShadow|getPointShadow/i, `${name} reads a shadow map`);
-assert.doesNotMatch(readFileSync(new URL('../src/engine/diorama.ts', import.meta.url), 'utf8'), /shadowMap|castShadow/, 'the stage makes a shadow map');
+for (const name of ['diorama', 'stageLists', 'stageMaterials', 'stageGround']) assert.doesNotMatch(readFileSync(new URL(`../src/engine/${name}.ts`, import.meta.url), 'utf8'), /shadowMap|castShadow/, `${name}.ts makes a shadow map`);
 console.log('meadow ok');
