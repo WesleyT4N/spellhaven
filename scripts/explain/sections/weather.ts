@@ -6,7 +6,7 @@ import { near, note, press, raidDay, scene, sheet, spell, strip, while_ } from '
 import type { Section } from '../section';
 import { H, W, type Shot } from '../shot';
 
-const PLOTS = 'plot 13 14 herb 2; plot 14 14 shroom 2; plot 12 14 herb 3; plot 13 15 shroom 1; plot 14 15 herb 2';
+const PLOTS = 'plot 13 15 herb 2; plot 14 15 shroom 2; plot 12 15 herb 3; plot 13 16 shroom 1; plot 14 16 herb 2';
 const FOREST = 'day 4; wait 2; teach; mana 999; area forest; clock 11:00; tp 25.5 11.8; face e';
 const GLASS = `day 5; wait 2; teach; mana 999; floors 3; ${UPGRADES.map(u => `upgrade ${u.id}; wait 2`).join('; ')}; area tower-top; clock 16:00; tp 4.7 5.6; face n; weather clear; forecast clear; mana 999; wait 2`;
 const beside = (s: Shot): { x: number; y: number; h: number; zoom: number } => ({ x: s.world.mage.x + 50, y: s.world.mage.y, h: 14, zoom: 1.5 });
@@ -31,7 +31,7 @@ export const weather: Section = {
     scene({
       say: 'Rain waters every plot and fills every ditch. It puts fires out, too, and makes fire spells weaker.',
       cuts: [
-        { setup: `day 4; wait 2; teach; unwild; floors 3; area hill; clock 9:00; ${PLOTS}; tp 13.5 16.9; face n; weather rain; wait 200`, look: () => ({ x: 13.6 * TILE, y: 15.4 * TILE, zoom: 1.6 }) },
+        { setup: `day 4; wait 2; teach; unwild; floors 3; area hill; clock 9:00; ${PLOTS}; tp 13.5 17.9; face n; weather rain; wait 200`, look: () => ({ x: 13.6 * TILE, y: 16.4 * TILE, zoom: 1.6 }) },
         { on: 'fires', setup: `${FOREST}; weather rain; wait 200`, ready: s => { near(s, ['bramble-imp', 3.4, 0]); s.world.monsters.calm = true; }, look: beside, keys: press({ 1: { lock: true }, ...spell(6, ['fire']), ...spell(80, ['fire']) }) },
       ],
       over: s => { note(s, { x: W / 2, y: H - 70 }, 'fire: 40% less damage', while_(s, ['weaker']), { size: 36 }); },

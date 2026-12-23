@@ -67,10 +67,10 @@ const ICON_SCALE = 3, ICON_GAP = 3;
  * words. `cam` is the top-left corner of the screen in map pixels; `at` puts a map point on the screen when the HD
  * stage draws the world.
  */
-export function drawNotesText(c: Ctx, list: readonly Note[], cam: { x: number; y: number }, at?: (x: number, y: number) => { x: number; y: number }): void {
+export function drawNotesText(c: Ctx, list: readonly Note[], cam: { x: number; y: number }, at?: (x: number, y: number, by?: number) => { x: number; y: number }): void {
   c.font = uiFont(16);
   for (const n of list) {
-    const p = at ? at(n.x, n.y - rise(n)) : { x: n.x - cam.x, y: n.y - rise(n) - cam.y };
+    const p = at ? at(n.x, n.y - rise(n), n.y) : { x: n.x - cam.x, y: n.y - rise(n) - cam.y };
     const img = assetImage(kitSprite(n.icon)), iw = img ? img.width * ICON_SCALE : 0;
     const left = Math.round(p.x - (iw + ICON_GAP + c.measureText(n.text).width) / 2), y = Math.round(p.y);
     if (img) iconCentred(c, n.icon, left + iw / 2, y - 5, ICON_SCALE);

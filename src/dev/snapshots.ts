@@ -58,7 +58,7 @@ export const RECIPES: Recipe[] = [
   { id: 'slag-golem', topic: 'monsters', label: 'Boss: the Slag Golem', from: 'day-5', script: 'unwild; area hill; teach; clock 11:00; mana 999; give potion-blue 9; give potion-red 9; tp 23 12.9; face ne; monster slag-golem 27.2 10.6' },
   { id: 'nets', topic: 'beach', label: 'Wall off the rising tide', from: 'day-5', script: 'area beach; teach; job daily-nets; clock 13:00; tp 36 15.6; face s; mana 999; give potion-blue 9' },
   { id: 'high-tide', topic: 'beach', label: 'High tide', from: 'day-3', script: 'area beach; clock 18:30; tp 22 15.4; face s' },
-  { id: 'garden', topic: 'garden', label: 'Dry, growing and ripe plots', from: 'day-5', script: 'unwild; area hill; clock 8:00; plot 12 14; plot 13 14 herb; plot 14 14 shroom 1; plot 12 15 herb 1; plot 13 15 herb 2; plot 14 15 shroom 3; tp 13.5 16.6; face n; mana 999; give herb-seed 6; give shroom-spore 6; give potion-blue 6' },
+  { id: 'garden', topic: 'garden', label: 'Dry, growing and ripe plots', from: 'day-5', script: 'unwild; area hill; clock 8:00; plot 12 15; plot 13 15 herb; plot 14 15 shroom 1; plot 12 16 herb 1; plot 13 16 herb 2; plot 14 16 shroom 3; tp 13.5 17.6; face n; mana 999; give herb-seed 6; give shroom-spore 6; give potion-blue 6' },
   { id: 'store', topic: 'brewing', label: 'Trading at the store', from: 'day-5', script: 'gold 200; give herb 8; give shroom 8; give shell 5; give potion-red 2; area town; tp 28.8 12.4; face n; clock 9:00' },
   { id: 'bench', topic: 'brewing', label: 'Mend the old bench', from: 'day-2', script: 'floors 1; gold 100; give herb 8; give shroom 6; give honey 3; give salt 3; area tower; tp 1.9 5.6; face n' },
   { id: 'wood', topic: 'forest', label: 'Fell trees with wind', from: 'day-3', script: 'area forest; teach; clock 9:00; tp 8 10; face n; mana 999; give potion-blue 6' },
@@ -68,6 +68,9 @@ export const RECIPES: Recipe[] = [
   { id: 'gossip', topic: 'villagers', label: 'News going round', from: 'day-2', script: 'area forest; wait 2; recall beat bramble-imp 2; recall felled; area town; tp 22.5 15.5; face n; clock 8:00; wait 2' },
   { id: 'cutscenes', topic: 'looks', label: 'Cutscenes: day of a raid', from: 'day-3', script: 'day 1; area tower' },
   { id: 'town-dark', topic: 'looks', label: 'Town after dark', from: 'day-2', script: 'area town; tp 8 16; face e; clock 21:00; wait 2' },
+  { id: 'hill-path', topic: 'hills', label: 'The path up to the tower', from: 'day-3', script: 'unwild; area hill; clock 16:30; tp 21.4 16.2; face n; mana 100' },
+  { id: 'hill-ledge', topic: 'hills', label: 'The ledge over the garden', from: 'day-3', script: 'unwild; area hill; teach; clock 9:00; plot 13 15 herb 2; plot 14 15 shroom 3; plot 13 16 herb 1; tp 16.5 15.6; face n; mana 100' },
+  { id: 'hill-dark', topic: 'hills', label: 'On the high ground after dark', from: 'day-3', script: 'unwild; area hill; clock 21:00; tp 21.5 13; face s; wait 2' },
 ];
 
 export interface Snapshot {

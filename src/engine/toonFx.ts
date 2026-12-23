@@ -113,12 +113,12 @@ void main(){
 
 // what lies on the ground: rings, dashed rings and puddles, each a square around its middle
 const GROUND_VERT = `
-in vec3 iPos; in vec4 iG; in vec4 iCol; in float iGlow;
+in vec3 iPos; in vec4 iG; in vec4 iCol; in float iGlow; in vec2 iLean;
 out vec2 vM; out vec4 vG; out vec4 vCol; out float vGlow;
 void main(){
   float R = iG.x + iG.y * 0.5 + 2.0;
   vM = position.xy * R;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(vM, 0.0), 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos + vec3(vM, dot(vM, iLean)), 1.0);
   vG = iG; vCol = iCol; vGlow = iGlow;
 }`;
 const GROUND_FRAG = HEAD + `
@@ -272,7 +272,7 @@ function runeTexture(): DataTexture {
 
 const MESH_SPEC = [['iPos', 3], ['iQ', 4], ['iS', 3], ['iCol', 4], ['iGlow', 1]] as const;
 const FLAT_SPEC = [['iPos', 3], ['iVel', 3], ['iCol', 4], ['iP', 4], ['iGlow', 1]] as const;
-const GROUND_SPEC = [['iPos', 3], ['iG', 4], ['iCol', 4], ['iGlow', 1]] as const;
+const GROUND_SPEC = [['iPos', 3], ['iG', 4], ['iCol', 4], ['iGlow', 1], ['iLean', 2]] as const;
 const DOME_SPEC = [['iPos', 3], ['iD', 4], ['iCol', 4], ['iGlow', 1]] as const;
 const TRAIL_SPEC = [['iA', 3], ['iB', 3], ['iW', 2], ['iCA', 4], ['iCB', 4], ['iGlow', 1]] as const;
 
@@ -286,7 +286,11 @@ export class ToonFx {
   /** The tall grass of the area, which stands until it is planted again. */
   readonly tallGrass: TallGrass;
 
-  constructor(stretch: Matrix4) {
+  /**
+   * `ground` says how high the ground stands at a point of the map: everything handed over is at a height above that. `aside`
+   * gives the x a thing there is drawn at, so it stays over what stands beside it (Diorama's own `aside`).
+   */
+  constructor(stretch: Matrix4, private readonly lieOf: (x: number, y: number) => number, private readonly aside: (x: number, y: number) => number) {
     const root = new Group();
     root.matrixAutoUpdate = false; root.matrix.copy(stretch); root.matrixWorldNeedsUpdate = true;
     this.scene.add(root);
@@ -317,7 +321,7 @@ export class ToonFx {
     order.push(this.flats, this.trails, this.haze, this.domes);
     this.all = order;
     for (const it of order) root.add(...it.meshes);
-    this.tallGrass = new TallGrass(root, this.view);
+    this.tallGrass = new TallGrass(root, this.view, lieOf);
     // every mesh stays where it is, in map pixels: only its instances move
     this.scene.updateMatrixWorld();
     this.scene.matrixWorldAutoUpdate = false;
@@ -333,7 +337,7 @@ export class ToonFx {
     const it = this.solids[kind], i = it.next();
     if (i < 0) return;
     const c = it.cols;
-    put(c[0], i, x, y, h); put(c[1], i, qx, qy, qz, qw); put(c[2], i, sx, sy, sz); put(c[3], i, r, g, b, 1); put(c[4], i, glow);
+    put(c[0], i, this.aside(x, y), y, h + this.lieOf(x, y)); put(c[1], i, qx, qy, qz, qw); put(c[2], i, sx, sy, sz); put(c[3], i, r, g, b, 1); put(c[4], i, glow);
   }
 
   /** A flat bit facing the camera (`STAR`, `RUNE` + glyph, or 0 a round blob), `size` game pixels across at the middle of the screen, turned by `rot`, stretched by `stretch` along the way it moves. See-through (`a` under 1) ones are haze: drawn last, uninked. */
@@ -341,7 +345,7 @@ export class ToonFx {
     const it = a < 0.99 ? this.haze : this.flats, i = it.next();
     if (i < 0) return;
     const c = it.cols;
-    put(c[0], i, x, y, h); put(c[1], i, vx, vy, vh); put(c[2], i, r, g, b, a); put(c[3], i, size, rot, shape, stretch); put(c[4], i, glow);
+    put(c[0], i, this.aside(x, y), y, h + this.lieOf(x, y)); put(c[1], i, vx, vy, vh); put(c[2], i, r, g, b, a); put(c[3], i, size, rot, shape, stretch); put(c[4], i, glow);
   }
 
   /** Something lying on the ground at (x, y), `h` above it: a ring of radius `radius` and band `thick` (`RING`, `DASHED`, turned by `rot`) or a puddle (`PUDDLE`). */
@@ -349,7 +353,10 @@ export class ToonFx {
     const it = this.ground, i = it.next();
     if (i < 0) return;
     const c = it.cols;
-    put(c[0], i, x, y, h); put(c[1], i, radius, thick, shape, rot); put(c[2], i, r, g, b, a); put(c[3], i, glow);
+    // it lies as the ground does
+    const at = this.lieOf(x, y), far = Math.max(4, radius * 0.7);
+    put(c[0], i, this.aside(x, y), y, h + at); put(c[1], i, radius, thick, shape, rot); put(c[2], i, r, g, b, a); put(c[3], i, glow);
+    put(c[4], i, (this.lieOf(x + far, y) - this.lieOf(x - far, y)) / (2 * far), (this.lieOf(x, y + far) - this.lieOf(x, y - far)) / (2 * far));
   }
 
   /** A see-through dome standing on the ground at (x, y), `h` above it, `radius` across its foot from the middle and that high, or higher by the share `tall`; `time` (seconds) moves the sheen up its skin. */
@@ -357,14 +364,14 @@ export class ToonFx {
     const it = this.domes, i = it.next();
     if (i < 0) return;
     const c = it.cols;
-    put(c[0], i, x, y, h); put(c[1], i, radius, time, tall, 0); put(c[2], i, r, g, b, a); put(c[3], i, glow);
+    put(c[0], i, this.aside(x, y), y, h + this.lieOf(x, y)); put(c[1], i, radius, time, tall, 0); put(c[2], i, r, g, b, a); put(c[3], i, glow);
   }
 
   /** One straight streak from a to b in one solid colour, `wa` and `wb` pixels wide at its ends: a piece of a lightning bolt. In ink, then in colour. */
   streak(ax: number, ay: number, ah: number, bx: number, by: number, bh: number, wa: number, wb: number, r: number, g: number, b: number, glow: number): void {
     const it = this.trails, c = it.cols, i = it.next();
     if (i < 0) return;
-    put(c[0], i, ax, ay, ah); put(c[1], i, bx, by, bh); put(c[2], i, wa, wb); put(c[3], i, r, g, b, 1); put(c[4], i, r, g, b, 1); put(c[5], i, glow);
+    put(c[0], i, this.aside(ax, ay), ay, ah + this.lieOf(ax, ay)); put(c[1], i, this.aside(bx, by), by, bh + this.lieOf(bx, by)); put(c[2], i, wa, wb); put(c[3], i, r, g, b, 1); put(c[4], i, r, g, b, 1); put(c[5], i, glow);
   }
 
   /**
@@ -376,7 +383,8 @@ export class ToonFx {
     for (let p = 1, k = 3; p < n; p++, k += 3) {
       const i = it.next(), from = (p - 1) / (n - 1), to = p / (n - 1), dim = 0.75 + 0.25 * from; // how far along the trail the two ends are
       if (i < 0) return;
-      put(c[0], i, at[k - 3] ?? 0, at[k - 2] ?? 0, at[k - 1] ?? 0); put(c[1], i, at[k] ?? 0, at[k + 1] ?? 0, at[k + 2] ?? 0);
+      const ax = at[k - 3] ?? 0, ay = at[k - 2] ?? 0, bx = at[k] ?? 0, by = at[k + 1] ?? 0;
+      put(c[0], i, this.aside(ax, ay), ay, (at[k - 1] ?? 0) + this.lieOf(ax, ay)); put(c[1], i, this.aside(bx, by), by, (at[k + 2] ?? 0) + this.lieOf(bx, by));
       put(c[2], i, width * (0.25 + 0.75 * from), width * (0.25 + 0.75 * to));
       put(c[3], i, r * dim, g * dim, b * dim, a * from); put(c[4], i, r, g, b, a * to); put(c[5], i, glow);
     }
