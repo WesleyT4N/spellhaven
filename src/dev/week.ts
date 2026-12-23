@@ -317,7 +317,8 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
           const st = w.requests.byId['wick-lantern'];
           if (st?.status === 'open' && st.taken) attempt('light the lantern', () => bot.shootProp('town', 'lantern', FIRE));
           else attempt('talk to Wick', () => !!bot.talk('wick'));
-        } else if (beat === 'follow-wick') follow('wick', beat);
+        } else if (beat === 'ask-maren') attempt('ask Maren the way to the tower', () => !!bot.talk('maren'));
+        else if (beat === 'follow-wick') follow('wick', beat);
         else break;
       }
       sleep();
