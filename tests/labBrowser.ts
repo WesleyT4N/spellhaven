@@ -11,7 +11,7 @@ import { EFFECTS } from '../src/game/fx';
 import type { LabHook } from '../src/dev/lab';
 import { LEFT_W, RIGHT_W } from '../src/dev/lab/stage';
 import { H, within } from '../src/engine/gfx';
-import { hotbarSlot, runeSlot } from '../src/scenes/layout';
+import { hotbarSlot, runeSlot, shapeSlot } from '../src/scenes/layout';
 import type { Rect } from '../src/scenes/ui';
 
 const ASSETS = new URL('../assets/', import.meta.url).pathname;
@@ -158,7 +158,7 @@ try {
   // the aim lock key takes a dummy as its target
   await game.page.keyboard.press('KeyL');
   await game.page.waitForFunction(() => window.spellhavenLab.log().some((l: string) => l.includes('lock-on target=lab:dummy')), undefined, { timeout: 5000 });
-  // a click presses what is drawn under it, though the HUD is laid out in the space between the panels: a rune, then an empty hotbar slot
+  // a click presses what is drawn under it, though the HUD is laid out in the space between the panels: a rune, a shape, then an empty hotbar slot
   const clickSlot = async (slot: () => Rect): Promise<void> => {
     const cv = await game.page.locator('#game').boundingBox();
     if (!cv) throw new Error('the game canvas is not on the page');
@@ -169,6 +169,8 @@ try {
   };
   await clickSlot(() => runeSlot(0));
   await game.page.waitForFunction(() => window.spellhavenLab.log().some((l: string) => l.includes('rune-pressed rune=fire')), undefined, { timeout: 5000 });
+  await clickSlot(() => shapeSlot(2));
+  await game.page.waitForFunction(() => window.spellhavenLab.log().some((l: string) => l.includes('shape-pressed shape=ring')), undefined, { timeout: 5000 });
   await clickSlot(() => hotbarSlot(3));
   await game.page.waitForFunction(() => window.spellhavenLab.world?.bag.held === 3, undefined, { timeout: 5000 });
   await clickSlot(() => hotbarSlot(0));
