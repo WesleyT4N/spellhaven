@@ -9,7 +9,7 @@ import { heldAction } from '../game/hotbar';
 import { itemRow } from '../game/data/items';
 import { recipeRow } from '../game/data/recipes';
 import { runeKnown, shapeKnown, spellKnown, spellPressed } from '../game/runes';
-import { manaCost } from '../game/skills';
+import { manaCost, nextFree } from '../game/skills';
 import { levelFill, levelOf, skillPoints } from '../game/progress';
 import type { World } from '../game/world';
 import { hintFor, RUNE_ACTIONS, SHAPE_ACTIONS, slotKeyFree } from './settings';
@@ -197,7 +197,7 @@ export function drawHudText(c: Ctx, world: World, news: HudNews): void {
   hudPart('spell');
   // with a keyboard the name shows for a moment after a rune or a shape is pressed; on a touch screen it stays, with what the spell costs
   if (staff && (touch || news.naming)) {
-    if (spell && spellKnown(world, spell.id)) spellLine(c, touch ? `${spell.name}  (${manaCost(world, spell.mana)} mana)` : spell.name, touch);
+    if (spell && spellKnown(world, spell.id)) spellLine(c, touch ? `${spell.name}  (${nextFree(world) ? 0 : manaCost(world, spell.mana)} mana)` : spell.name, touch);
     else if (s.shape && (!s.spent || s.reshaped)) spellLine(c, shapeRow(s.shape).name, touch);
   }
   // the hotbar: how many of each

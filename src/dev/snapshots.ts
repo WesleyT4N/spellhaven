@@ -46,9 +46,12 @@ export const RECIPES: Recipe[] = [
   { id: 'raid-fog', topic: 'weather', label: 'A raid in fog', from: 'day-7-evening', script: 'area town; weather fog; clock 20:50' },
   { id: 'tower-rich', topic: 'tower', label: "Upgrades at the smith's book", from: 'day-8', script: 'gold 900; give wood 20; give stone 20; give ore 20; give firewood 10; give thorn 10; give shroom 6; give crystal 6; area town; tp 33.7 11; face n; clock 9:00' },
   { id: 'furniture', topic: 'tower', label: 'Moving the furniture', from: 'day-3', script: 'area tower; tp 6.2 5; face n' },
+  { id: 'request-board', topic: 'villagers', label: 'Notes on the request board', from: 'day-2', script: 'area town; clock 9:00; tp 26.7 12.7; face n' },
   { id: 'jobs', topic: 'villagers', label: 'Jobs from everyone', from: 'day-5', script: 'area town; teach; gold 50; job wick-cat; job tobin-beetles; job maren-hearth; job daily-washing; job daily-trough; job isolde-forge; tp 26.5 12.8; face n; clock 9:00; mana 999' },
   { id: 'reactions', topic: 'spells', label: 'Every shape, on calm monsters', from: 'day-3', script: 'area forest; teach; regrow; clock 11:00; calm; tp 31 11.6; face e; mana 999; give potion-blue 9; monster bramble-imp 33.4 11.6' },
-  { id: 'skills', topic: 'mage', label: 'Skill points to spend', from: 'day-5', script: 'area town; xp 700; clock 9:00; wait 2' },
+  { id: 'skills', topic: 'mage', label: 'Skill points to spend', from: 'day-5', script: 'area town; xp 150; wait 2; learn thick-cloak; learn deep-well; clock 9:00; wait 2' },
+  { id: 'skills-late', topic: 'mage', label: 'Nearly every skill learned', from: 'day-5', script: 'area town; xp 1000; wait 2; learn green-thumb; learn thrift; learn deep-well; learn walking-words; learn fresh-spring; learn nimble; learn thick-cloak; learn power; learn woodcraft; learn good-neighbour; learn rock-reader; clock 9:00; wait 2' },
+  { id: 'skills-fight', topic: 'mage', label: 'Second breath in a fight', from: 'day-5', script: 'unwild; area hill; teach; xp 1000; wait 2; learn thrift; learn walking-words; learn free-magic; learn nimble; learn power; learn second-breath; clock 11:00; mana 999; give potion-blue 9; tp 23 12.9; face ne; hp 12; monster bramble-imp 29 11.4; monster bramble-imp 29.5 12.8; monster lantern-shade 30 12' },
   { id: 'monster-row', topic: 'monsters', label: 'One of every kind, calm', from: 'day-3', script: 'unwild; area hill; teach; clock 11:00; calm; tp 25 13.4; face n; mana 999; give potion-blue 9; give potion-red 9; monster bramble-imp 22.0 10; monster capling 23.4 10; monster lantern-shade 24.8 10; monster shell-crab 26.2 10; monster dusk-moth 27.6 10; monster bark-ram 22.4 11.6; monster balm-toad 24.0 11.6; monster rubble-mite 25.6 11.6; monster drip-slime 27.2 11.6' },
   { id: 'briar-mother', topic: 'monsters', label: 'Boss: the Briar Mother', from: 'day-5', script: 'unwild; area hill; teach; clock 11:00; mana 999; give potion-blue 9; give potion-red 9; tp 23 12.9; face ne; monster briar-mother 27.2 10.6' },
   { id: 'slag-golem', topic: 'monsters', label: 'Boss: the Slag Golem', from: 'day-5', script: 'unwild; area hill; teach; clock 11:00; mana 999; give potion-blue 9; give potion-red 9; tp 23 12.9; face ne; monster slag-golem 27.2 10.6' },
@@ -63,6 +66,7 @@ export const RECIPES: Recipe[] = [
   { id: 'looks', topic: 'looks', label: 'Town in the late sun', from: 'day-2', script: 'area town; tp 25 19; clock 17:10' },
   { id: 'gossip', topic: 'villagers', label: 'News going round', from: 'day-2', script: 'area forest; wait 2; recall beat bramble-imp 2; recall felled; area town; tp 22.5 15.5; face n; clock 8:00; wait 2' },
   { id: 'cutscenes', topic: 'looks', label: 'Cutscenes: day of a raid', from: 'day-3', script: 'day 1; area tower' },
+  { id: 'town-dark', topic: 'looks', label: 'Town after dark', from: 'day-2', script: 'area town; tp 8 16; face e; clock 21:00; wait 2' },
 ];
 
 export interface Snapshot {

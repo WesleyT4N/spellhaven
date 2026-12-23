@@ -1,6 +1,6 @@
 # The quest tracker and the quest log
 
-`src/scenes/questView.ts` and the log half of `src/scenes/overlays/requests.ts`, with one field in the rules: `world.requests.tracked`. Decided by Wes (2026-12-17): the play screen shows one quest at a time, with no line of instructions at the top of the screen. How to do a story goal is written only in the quest log.
+`src/scenes/questView.ts` and `src/scenes/overlays/requests.ts` (the side that shows one request is `requestDetail.ts` beside it, which the request board uses too), with one field in the rules: `world.requests.tracked`. Decided by Wes (2026-12-17): the play screen shows one quest at a time, with no line of instructions at the top of the screen. How to do a story goal is written only in the quest log.
 
 ```mermaid
 flowchart LR

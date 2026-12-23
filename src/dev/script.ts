@@ -143,6 +143,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   calm: { takes: '[off]', does: 'monsters stand still and ignore everyone from here on; `calm off` wakes them (an edit)', run: ({ a }, out) => { const on = a !== 'off'; out.edit(w => { w.monsters.calm = on; }); } },
   weather: { takes: '<sky>', does: "make it clear, rain, fog or storm for the rest of today (an edit)", run: ({ a, line }, out) => { const sky = skyWord(a, line); out.edit(w => { w.weather.today = sky; }); } },
   forecast: { takes: '<sky>', does: "make it clear, rain, fog or storm tomorrow, unless the stormglass says otherwise (an edit)", run: ({ a, line }, out) => { const sky = skyWord(a, line); out.edit(w => { w.weather.coming = sky; }); } },
+  hp: { takes: '<n>', does: "set the mage's health, at least 1 (an edit)", run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.mage.hp = Math.max(1, Math.min(w.mage.maxHp, n)); }); } },
   mana: { takes: '<n>', does: "set the mage's mana (an edit)", run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.mage.mana = Math.max(0, Math.min(w.mage.maxMana, n)); }); } },
   pickup: { takes: '', does: "every piece lying in the mage's area goes into the bag at once, as if he had walked to each (an edit)", run: (_, out) => { out.edit(pickUpAll); } },
   xp: { takes: '<n>', does: 'add XP (an edit; a rune unlocked by XP opens on the next step)', run: ({ a, line }, out) => { const n = num(a, line); out.edit(w => { w.progress.xp += n; }); } },

@@ -46,6 +46,7 @@ export interface Mage extends Actor {
 export const WALK_SPEED = 96;
 /** How fast he walks while casting, as a share of his walking speed (decided: slowly; placeholder: how slowly). */
 export const CAST_WALK = 0.4;
+const castWalk = (world: World): number => CAST_WALK * skillTimes(world, 'castWalk');
 /** How long eating or drinking takes, and how fast he can walk meanwhile, as a share of his walking speed. Placeholders. */
 export const USE_STEPS = Math.round(0.6 * STEP_HZ), USE_WALK = 0.4;
 /** Steps to reach top speed from a standstill, and to slide to a stop once the direction is released. */
@@ -236,7 +237,7 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
   if (m.dodgeCd > 0) m.dodgeCd--;
   // a mage with no HP left does nothing and goes nowhere
   if (m.hp <= 0) { m.vx = m.vy = 0; m.castQueued = false; m.using = null; m.lock = null; return; }
-  regenMana(m, manaSteps(world, regenSteps(world, MANA_REGEN_STEPS)));
+  regenMana(m, manaSteps(world, regenSteps(world, MANA_REGEN_STEPS * skillTimes(world, 'manaRest'))));
   stepLock(world, intent, events);
   // locked on, he faces his target whatever else he does, except through a dodge, which keeps its own direction
   if (m.state !== 'dodge' || m.t >= DODGE_STEPS) faceLock(world);
@@ -260,7 +261,7 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
       return;
     }
     // casting slows him to a shuffle (the design's cast-time risk); he keeps facing the way he aimed
-    steer(world, intent, WALK_SPEED * CAST_WALK, false);
+    steer(world, intent, WALK_SPEED * castWalk(world), false);
     return;
   }
   // the action key casts only with the staff in hand; with anything else it is hotbar.ts's to answer
@@ -283,7 +284,7 @@ export function stepMage(world: World, intent: Intent, events: GameEvent[]): voi
     if (row) {
       m.state = 'cast'; m.t = 0; m.casting = row.id; m.castSteps = castTime(world, row.castSteps);
       // whatever speed he had drops to the shuffle at once, so a cast never carries him further than it should
-      const most = WALK_SPEED * CAST_WALK / STEP_HZ, v = Math.hypot(m.vx, m.vy);
+      const most = WALK_SPEED * castWalk(world) / STEP_HZ, v = Math.hypot(m.vx, m.vy);
       if (v > most) { m.vx *= most / v; m.vy *= most / v; }
       events.push({ type: 'cast-start', actor: m.id, spell: row.id, x: m.x, y: m.y, steps: m.castSteps });
       return;

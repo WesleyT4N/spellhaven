@@ -23,7 +23,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/game/runes.ts`, `spells.ts`, `effects.ts`, `fx.ts` | Rune presses, the combination, fizzles, the grimoire and unlocks; what a cast does; the one effect pipeline; effect-sheet frame maths |
 | `src/game/useHint.ts` | What the interact key would do from where the mage stands (talk, pick, read, sleep, shop, brew, take, sow, harvest, lift a piece of furniture, or set down the one in the air), for the touch screen's big button to name |
 | `src/game/progress.ts`, `bag.ts`, `gather.ts`, `hotbar.ts` | Gold, XP, unlocks and `grant()`, the level XP makes (`levelOf`, `levelFill`) and the skill points it gives (`skillPoints`); item stacks, what was gathered this trip, and the hotbar's slots; picking gathering spots (`ripe`, `ripeOn`, `stepGather`); the hotbar's rules (which item is in hand and what the action key does with it) |
-| `src/game/skills.ts` | The skill tree: learning a skill with a point (`learn`, `learnBlock`), and what learned skills change, read by each system through `skillTimes`, `skillMore`, `skillSlots`, `manaCost` and `castTime`; see [Levels and the skill tree](skills.md) |
+| `src/game/skills.ts` | The skill tree: learning a skill with points (`learn`, `learnBlock`), and what learned skills change, read by each system through `skillTimes`, `skillMore`, `skillSlots`, `manaCost`, `castTime`, `nextFree`, `sellPrice` and `catchBreath`; see [Levels and the skill tree](skills.md) |
 | `src/game/drops.ts` | Drops: what is taken from the world is spilled as pieces that arc out, bounce and settle on the ground, then fly to the mage once he is near and go into the bag (`spill`, `stepDrops`, `dropsIn`, `canPull`, `restSpot`); see [Drops](drops.md) |
 | `src/game/flights.ts` | `dropFlights`: the shots and globs in the air are dropped whenever the mage is taken somewhere else (an exit, the morning, the night's call to the square, the script's `area`) |
 | `src/game/monsters.ts`, `hitFeel.ts` | Monster behaviour: the state machine, globs and boulders, fliers (`flying`), menders, a boss's moves and calls; hit tiers, the hit pause, slow motion and the mage's knockout |
@@ -55,7 +55,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/hud.ts` | The HUD over the world: bars, hotbar, runes and buttons |
 | `src/scenes/day.ts` | The sky's colour for the hour, which lights the HD stage, and the clock |
 | `src/scenes/controls.ts` | Keys and touch to `Intent` |
-| `src/scenes/settings.ts` | The player's keys and volumes, kept in storage |
+| `src/scenes/settings.ts` | The player's keys, volumes and resolution, kept in storage |
 | `src/scenes/touch.ts` | Where the touch buttons sit and which one a finger is on |
 | `src/scenes/hudParts.ts` | The names the HUD's parts say as they are drawn, for the overlap check |
 | `src/scenes/hudNews.ts` | `HudNews`: what on the HUD has just changed, for the spell's name, which shows for a moment |
@@ -101,17 +101,19 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/devSeam.ts` | Where the dev build's Jump to menu plugs into the title screen and its Start again, Jump to and Cheats buttons into the pause menu, the Cheats menu's auto dash switch, which `controls.ts` reads, the dev overlay's text, and `beforeStep`, told each step's intent for the recorder; empty in the player build |
 | `src/scenes/menus.ts` | Which key opens and shuts which menu |
 | `src/scenes/scrollList.ts` | A list longer than its box, for the store: which rows show, and how the keys, the wheel and a finger move them |
-| `src/scenes/menu.ts` | What menus share: the wash, a column of buttons, list moves, closing on a tap outside, the close hint |
+| `src/scenes/menu.ts` | What menus share: the wash, a column of buttons, list moves, closing on a tap outside, the close hint, the keycap at a button's corner |
 | `src/scenes/menuFeel.ts` | How a menu's highlight pops and dips |
 | `src/scenes/ui.ts` | Parchment drawing helpers, `uiFont`, the UI's font for a size, and the bigger touch text: `textScale`, `lineH`, `fitWrap`, `fitSize` |
 | `src/scenes/storyView.ts` | The story's markers and the arrow at the screen's edge, and `objectiveText`, a goal and its how-to line in their keyboard or touch form |
 | `src/scenes/overlays/overlay.ts` | The stack |
 | `src/scenes/overlays/pause.ts` | The pause menu |
-| `src/scenes/overlays/options.ts` | The options menu: volumes, the HD-2D switch and keys |
+| `src/scenes/overlays/options.ts` | The options menu: volumes, resolution and keys |
 | `src/scenes/overlays/bag.ts` | The bag screen |
 | `src/scenes/overlays/grimoire.ts` | A book of two pages: the spells found so far, and the skill tree |
 | `src/scenes/overlays/talk.ts` | The talk box, and how anyone's words are written in it, in a cutscene too |
-| `src/scenes/overlays/requests.ts` | The request board and the quest log |
+| `src/scenes/overlays/board.ts` | The request board: the notes as a list, and the one picked beside it |
+| `src/scenes/overlays/requests.ts` | The quest log |
+| `src/scenes/overlays/requestDetail.ts` | One request as the board and the quest log both show it: who asks, the days left, the note, the ways to do it as icons (`questWays`), progress and reward |
 | `src/scenes/overlays/store.ts` | The store's buy and sell screen |
 | `src/scenes/overlays/bench.ts` | The alchemy bench's screen |
 | `src/scenes/overlays/orders.ts` | Isolde's order book, for the tower upgrades |
@@ -136,6 +138,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/meadow.ts` | Where the lawns' grass stands, read off the picture of the ground, pure |
 | `src/engine/toonFx.ts` | `ToonFx`, the toon effects' particles as small inked 3D shapes on the stage, see [Spell effects](spells.md#spell-effects) |
 | `src/engine/tallGrass.ts` | `TallGrass`, tall grass on the stage as instanced blades: swaying, parted by feet, laid over by a breeze, burned from the tip down |
+| `src/engine/keyboardRoom.ts` | The size the game keeps while a phone's own keyboard is open, and how much of the screen is in sight then, see [Loop and screen](loop.md) |
 | `src/engine/input.ts` | Keys, the touch stick, taps, and the text field a naming screen types into |
 | `src/engine/audio.ts` | Sound, music and ambience playback |
 | `src/engine/storage.ts` | Text kept between visits |

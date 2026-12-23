@@ -159,6 +159,8 @@ let inkQueue: string[] = [];
 let scratch: { cv: HTMLCanvasElement; g: CanvasRenderingContext2D } | null = null;
 /** How long one sitting of inking in the background may take, in milliseconds, and the wait before the next. */
 const INK_SLICE_MS = 4, INK_REST_MS = 16;
+/** The longest a sitting waits for the browser to have time to spare; after that one image is inked anyway. */
+const INK_PATIENCE_MS = 100;
 
 /** Make the inked copy of one loaded image: the art on a canvas one pixel bigger on every side, with the outline around it. */
 function inkOne(path: string, rule: InkRule): Drawable | undefined {
@@ -186,15 +188,24 @@ function inkOne(path: string, rule: InkRule): Drawable | undefined {
   return d;
 }
 
-/** Ink a few of the images still waiting, then come back for the rest: the page never stops for the whole job. */
-function inkSome(): void {
-  const rule = inkRule, until = performance.now() + INK_SLICE_MS;
-  while (rule && performance.now() < until) {
+/**
+ * Ink a few of the images still waiting, then come back for the rest: the page never stops for the whole job. Where the browser
+ * can say what a frame leaves over (`spare`, in milliseconds), only that is used, so a phone that needs all of a frame for the game keeps it.
+ */
+function inkSome(spare = INK_SLICE_MS): void {
+  const rule = inkRule, until = performance.now() + Math.min(INK_SLICE_MS, spare);
+  let some = false;
+  while (rule && (!some || performance.now() < until)) {
     const path = inkQueue.pop();
     if (path === undefined) break;
-    if (!inked.has(path)) inkOne(path, rule);
+    if (!inked.has(path)) { inkOne(path, rule); some = true; }
   }
-  if (inkQueue.length) setTimeout(inkSome, INK_REST_MS);
+  if (inkQueue.length) inkLater();
+}
+function inkLater(): void {
+  // (Safari has no idle callback)
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(idle => { inkSome(idle.timeRemaining()); }, { timeout: INK_PATIENCE_MS });
+  else setTimeout(inkSome, INK_REST_MS);
 }
 
 /**
@@ -208,7 +219,7 @@ export function inkImages(rule: InkRule | undefined): void {
   inkRule = typeof document === 'undefined' ? undefined : rule;
   if (!inkRule) return;
   for (const path of new Set([...images.keys(), ...packed.keys()])) if (inks(inkRule, path)) inkQueue.push(path);
-  setTimeout(inkSome, INK_REST_MS);
+  inkLater();
 }
 
 /** Whether a picture's pixels never change: a loaded image, a sprite cut out of a packed one, or an inked copy. A canvas drawn on during play is not. */

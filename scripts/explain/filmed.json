@@ -1,33 +1,33 @@
 {
   "loop-world-step": {
-    "loop.md": "755e2883629e",
+    "loop.md": "05650c6733db",
     "world.md": "19f0a930615a",
-    "events.md": "cab3d931fc40",
+    "events.md": "436052984eed",
     "saves.md": "85ae9042f0f7"
   },
   "world-time": {
     "day-loop.md": "39abf7826a78",
     "areas.md": "a999636cb21c",
     "tide.md": "baaf5acecdbe",
-    "land.md": "6bf3dedf87f8",
+    "land.md": "4f4b9c537947",
     "saves.md": "85ae9042f0f7"
   },
   "mage-spells": {
-    "mage.md": "e00727ac9ee5",
-    "runes.md": "22c9eb0a25a9",
-    "spells.md": "890373b2b949",
+    "mage.md": "9e6c135be9f6",
+    "runes.md": "84258916c662",
+    "spells.md": "014248ffc537",
     "states.md": "10290fb88d57",
-    "skills.md": "d21503298b01"
+    "skills.md": "57304b7b5420"
   },
   "gameplay": {
-    "content-tables.md": "0afbe30a099f",
+    "content-tables.md": "d2d18c32c939",
     "features.md": "44358c4d3406",
     "plugging-in.md": "6204a3a93075"
   },
   "villagers-requests": {
     "villagers.md": "86741636713c",
-    "requests.md": "fc47b35fb893",
-    "quests.md": "234e8ec500bf"
+    "requests.md": "86ef48823407",
+    "quests.md": "f1afa97ca4a4"
   },
   "store-alchemy": {
     "store.md": "e8d7ae031d4d",
@@ -51,11 +51,11 @@
   },
   "scenes-input": {
     "scenes.md": "0e00b3c6e741",
-    "input.md": "93f785e29c2a",
-    "settings.md": "ae61b9948f0a"
+    "input.md": "9233e1a35a5d",
+    "settings.md": "89ed956b62e8"
   },
   "story-week": {
-    "story.md": "4244b275146e"
+    "story.md": "77b317f8a9c3"
   },
   "last-mages-trail": {
     "trail.md": "ec24fe278170"
@@ -74,10 +74,10 @@
   },
   "assets": {
     "assets.md": "5b833c25f66d",
-    "hd-stage.md": "3b4d3116c8eb",
-    "ink-outlines.md": "2933cef319fe",
+    "hd-stage.md": "bfc3fc887b84",
+    "ink-outlines.md": "04662e02f6a3",
     "ground-shadows.md": "7732cf6f6d40",
-    "sound.md": "78436a015d9e",
+    "sound.md": "cade97ea364d",
     "asset-lab.md": "70457ca64db4"
   },
   "overview": {
@@ -88,9 +88,9 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "6f3cc3fa7e49",
+    "testing.md": "de8011648b54",
     "releases.md": "de8cf10cd77c",
-    "verification-tools.md": "aacdac8e9525"
+    "verification-tools.md": "aa135985d4b9"
   },
   "stand-ins": {
     "not-here-yet.md": "85f5bca647f0"
@@ -99,6 +99,6 @@
     "weather.md": "27d500c72f07"
   },
   "raising-tower": {
-    "raising-the-tower.md": "96cad95a1131"
+    "raising-the-tower.md": "6792b8a77234"
   }
 }

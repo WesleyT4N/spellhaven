@@ -4,7 +4,8 @@ import type { InkRule } from './engine/ink';
 import { initAudio } from './engine/audio';
 import { H, setView, view, type Ctx } from './engine/gfx';
 import { HeldCanvas } from './engine/heldDraw';
-import { endStep, initInput, releaseAll } from './engine/input';
+import { endStep, initInput, releaseAll, touchTyping } from './engine/input';
+import { roomFor, setShownRows, type Room } from './engine/keyboardRoom';
 import { dev, installDevHook } from './dev/hook';
 import { installDevMenus, openingWorld } from './dev/devMenus';
 import { installLab } from './dev/lab';
@@ -12,6 +13,7 @@ import { DEV_TOOLS } from './flags';
 import { STEP_HZ } from './game/clock';
 import { getScene, setScene } from './scenes/scene';
 import { applyVolumes } from './scenes/sound';
+import { settings } from './scenes/settings';
 import { feelFrame, feelStill } from './scenes/menuFeel';
 import { PlayScene } from './scenes/play';
 import { TitleScene } from './scenes/title';
@@ -37,9 +39,17 @@ let scale = 1;
 /** The most rows of pixels the HD stage was last sized for (the dev build can change it: dev/hook.ts). */
 let stageRows = 1600;
 
+/** The size the game was last laid out for. */
+let room: Room | null = null;
+/** Is a name being typed on a touch screen? */
+let typing = false;
+
 // The screen takes the window's shape (between 4:3 and 21:9) and shows more of the town instead of black bars.
+// A phone's keyboard does not make the game smaller (engine/keyboardRoom.ts).
 function fit(): void {
-  const vw = window.innerWidth, vh = window.innerHeight;
+  const seen = Math.min(window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
+  room = roomFor(room, { w: window.innerWidth, h: window.innerHeight, seen }, typing);
+  const vw = room.w, vh = room.h;
   setView(vw / vh);
   if (layerCanvas.width !== view.w || layerCanvas.height !== H) {
     layerCanvas.width = view.w; layerCanvas.height = H;
@@ -48,6 +58,10 @@ function fit(): void {
   const cw = Math.floor(view.w * s), ch = Math.floor(H * s);
   canvas.style.width = `${cw}px`;
   canvas.style.height = `${ch}px`;
+  // with the keyboard up the game is held at the top of the window, and its foot runs on under the keyboard
+  document.body.style.alignItems = room.covered ? 'flex-start' : '';
+  if (window.scrollY) window.scrollTo(0, 0);
+  setShownRows(room.covered ? seen / s : H);
   const dpr = window.devicePixelRatio || 1;
   const backW = Math.max(1, Math.round(cw * dpr)), backH = Math.max(1, Math.round(ch * dpr));
   if (canvas.width !== backW || canvas.height !== backH) { canvas.width = backW; canvas.height = backH; }
@@ -59,10 +73,10 @@ function fit(): void {
 /**
  * Lay the HD stage's canvas over the part of the screen the scene shows its world in: all of it, or what
  * `worldPart` says. The stage fills its canvas, so a canvas wider than the view it draws would stretch the world.
- * It draws at the screen's own resolution, up to a limit.
+ * It draws at the screen's own resolution, up to a limit, or at the share of that the player picked in the options.
  */
 function placeStage(part: { x: number; w: number } | null): void {
-  const { x, w } = part ?? { x: 0, w: view.w }, k = Math.min(1, stageRows / canvas.height);
+  const { x, w } = part ?? { x: 0, w: view.w }, k = Math.min(1, stageRows / canvas.height) * settings().resolution;
   const hw = Math.max(1, Math.round(canvas.width * w / view.w * k)), hh = Math.max(1, Math.round(canvas.height * k));
   if (hdCanvas.width !== hw || hdCanvas.height !== hh) { hdCanvas.width = hw; hdCanvas.height = hh; }
   const left = `${x / view.w * 100}%`, width = `${w / view.w * 100}%`;
@@ -189,6 +203,7 @@ function frame(now: number): void {
   const began = DEV_TOOLS && dev.timing ? performance.now() : 0;
   if (DEV_TOOLS && dev.timing) { watch(); between.calls++; }
   if (DEV_TOOLS && dev.stageRows !== stageRows) fit();
+  if (touchTyping(now) !== typing) { typing = !typing; fit(); }
   while (owed >= STEP_MS - 0.001) {
     // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
     // the Cheats menu's fast-forward takes several steps for each one owed; a key press counts in the first only
@@ -222,6 +237,7 @@ async function boot(): Promise<void> {
   initAudio(pictures);
   applyVolumes();
   window.addEventListener('resize', fit);
+  window.visualViewport?.addEventListener('resize', () => { if (typing) fit(); });
   // a hidden or closing page is the player leaving: let go of the keys and let the scene save
   document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); getScene()?.leave?.(); } else stale = true; });
   for (const cv of [canvas, layerCanvas]) cv.addEventListener('contextrestored', () => { stale = true; });

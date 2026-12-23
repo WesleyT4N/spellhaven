@@ -32,6 +32,7 @@ import { PlansOverlay } from '../src/features/raising/look/plans';
 import { RaisingView } from '../src/features/raising/look/view';
 import { ParticleFx } from '../src/scenes/particleFx';
 import { canStock, needs } from '../src/features/raising/rules/needs';
+import { line } from '../src/game/script';
 import { asks, awake, isLit, lightLeft, lightReady, nextFloor } from '../src/features/raising/rules/reading';
 import { stoneAt, stoneId } from '../src/features/raising/rules/stands';
 import { ASKS, DEEPSTONE, FLOOR_ROWS, HEART, LIT_STEPS, PLANS_USE, RUBBLE, SEAL_MENDED, STONES, type Element } from '../src/features/raising/rules/tables';
@@ -243,6 +244,9 @@ assert.ok(roofShift(1, 1) > 0 && roofShift(2, 1) < roofShift(2, 2) && roofShift(
   const o = new PlansOverlay(w, a => asked.push(a));
   o.update({ ...NO_UI, confirm: true });
   assert.deepEqual(asked, []);
+  // (pressed too early the button closes nothing; every need has its line, and its row can be picked)
+  assert.equal(o.update({ ...NO_UI, confirm: true }), undefined);
+  for (const up of [1, 2]) for (const n of needs(raising(`floors ${up}`))) assert.ok(line(`raise.how.${n.item ?? 'jobs'}`).length > 0);
   play(w, `helped 6; ${goods(1)}`);
   assert.equal(o.update({ ...NO_UI, confirm: true }), 'close');
   assert.deepEqual(asked, [{ kind: 'stock' }]);

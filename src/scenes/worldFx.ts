@@ -76,6 +76,8 @@ export function fxFromEvents(parts: ParticleFx, events: readonly GameEvent[]): v
       parts.burst('crop-grow', e.x, e.y);
     } else if (e.type === 'repaired') {
       parts.burst('mend-burst', e.x, e.y);
+    } else if (e.type === 'second-breath') {
+      parts.burst('second-breath', e.x, e.y);
     } else if (e.type === 'item-used') {
       // crumbs at the mouth for food; hearts or drops over the head for a potion, by what it restores
       const row = itemRow(e.item);

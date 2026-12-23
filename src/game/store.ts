@@ -8,6 +8,7 @@ import { ITEMS, itemRow, type ItemRow } from './data/items';
 import type { GameEvent } from './events';
 import { grant } from './progress';
 import { nearUse } from './reach';
+import { sellPrice } from './skills';
 import type { World } from './world';
 
 /** The prop `use` of the store's stall. */
@@ -61,7 +62,8 @@ export function sell(world: World, events: GameEvent[], id: string): boolean {
   const no = shut(world);
   if (no) return refuse(events, 'sell', no);
   if (!removeItem(world.bag, row.id, 1)) return refuse(events, 'sell', 'items');
-  events.push({ type: 'sold', item: row.id, gold: row.sell });
-  grant(world, events, { gold: row.sell });
+  const gold = sellPrice(world, row.sell);
+  events.push({ type: 'sold', item: row.id, gold });
+  grant(world, events, { gold });
   return true;
 }

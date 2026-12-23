@@ -10,6 +10,7 @@ import { BAR_SLOTS, countItem } from '../../game/bag';
 import { ITEMS, itemRow, type ItemRow } from '../../game/data/items';
 import { canHold, keepsSlot } from '../../game/hotbar';
 import type { Act } from '../../game/intent';
+import { sellPrice } from '../../game/skills';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
 import { closeHint, dim, keysOnly, tappedOutside } from '../menu';
@@ -280,7 +281,7 @@ export class BagOverlay implements Overlay {
     if (usable) label(c, chosen.row.consume === 'drink' ? 'Drink' : 'Eat', use.x + use.w / 2, use.y + 15, { align: 'center', color: 'cream' });
     // what can be held says how it gets onto the bar
     if (this.act && canHold(chosen.row)) label(c, 'Drag to a slot', usable ? use.x + use.w + 6 : side.x + 10, use.y + 15, { color: 'text_muted' });
-    if (!chosen.row.keep) label(c, `Sells for ${chosen.row.sell} gold`, side.x + 10, side.y + side.h - 12, { color: 'text_muted' });
+    if (!chosen.row.keep) label(c, `Sells for ${sellPrice(this.world, chosen.row.sell)} gold`, side.x + 10, side.y + side.h - 12, { color: 'text_muted' });
     this.drawDragged(c);
   }
 

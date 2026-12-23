@@ -3,11 +3,11 @@
 // the rules in game/store.ts decide. What came of it comes back through onEvents. Works by key and by tap. What the store
 // will have at the town's next level is at the end of the list, faint, with that level in place of its price.
 import { H, view, type Ctx } from '../../engine/gfx';
-import { touchActive } from '../../engine/input';
 import { countItem } from '../../game/bag';
 import type { ItemRow } from '../../game/data/items';
 import type { GameEvent } from '../../game/events';
 import type { Act } from '../../game/intent';
+import { sellPrice } from '../../game/skills';
 import { sellable, stock, type Good } from '../../game/store';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
@@ -15,7 +15,7 @@ import { ScrollList } from '../scrollList';
 import { fitSize, fitWrap, icon, iconCentred, inRect, label, panel, type Rect } from '../ui';
 import type { Overlay } from './overlay';
 import { hintFor } from '../settings';
-import { dim, tappedOutside } from '../menu';
+import { dim, keycap, keycapText, tappedOutside } from '../menu';
 
 const ROW_H = 24, ROWS = 8, LIST_W = 214, SIDE_W = 160, PAD = 10;
 
@@ -38,7 +38,7 @@ export class StoreOverlay implements Overlay {
 
   constructor(private world: World, private act: (a: Act) => void) {}
 
-  private rows(): Good[] { return this.tab === 'buy' ? stock(this.world) : sellable(this.world).map(row => ({ row, price: row.sell })); }
+  private rows(): Good[] { return this.tab === 'buy' ? stock(this.world) : sellable(this.world).map(row => ({ row, price: sellPrice(this.world, row.sell) })); }
   private box(): Rect {
     const w = PAD * 3 + LIST_W + SIDE_W, h = 56 + ROWS * ROW_H + PAD * 2 + 16;
     return { x: Math.round((view.w - w) / 2), y: Math.round((H - h) / 2) - 6, w, h };
@@ -48,7 +48,6 @@ export class StoreOverlay implements Overlay {
   private listBox(): Rect { const b = this.box(); return { x: b.x + PAD, y: b.y + 56, w: LIST_W, h: ROWS * ROW_H + PAD }; }
   private sideBox(): Rect { const l = this.listBox(); return { x: l.x + l.w + PAD, y: l.y, w: SIDE_W, h: l.h }; }
   private button(): Rect { const s = this.sideBox(); return { x: s.x + 12, y: s.y + s.h - 34, w: s.w - 24, h: 24 }; }
-  private keycap(r: Rect, key: string): Rect { const w = key.length > 1 ? 24 : 14; return { x: r.x - w + 6, y: r.y + r.h - 9, w, h: 12 }; }
 
   private setTab(tab: 'buy' | 'sell'): void { if (tab !== this.tab) { this.tab = tab; this.list.reset(); this.message = ''; } }
   private trade(): void {
@@ -86,7 +85,7 @@ export class StoreOverlay implements Overlay {
     panel(c, this.tab === 'buy' ? 'button_primary' : 'button_secondary', this.tabBox(0));
     panel(c, this.tab === 'sell' ? 'button_primary' : 'button_secondary', this.tabBox(1));
     panel(c, 'button_secondary', close);
-    if (!touchActive()) panel(c, 'keycap', this.keycap(close, 'Esc'));
+    keycap(c, close, 'Esc');
     panel(c, 'panel_parchment_flat', this.listBox());
     panel(c, 'panel_parchment_flat', side);
     icon(c, 'icon_coin', side.x + 4, b.y + 37);
@@ -111,7 +110,7 @@ export class StoreOverlay implements Overlay {
     const btn = this.button();
     if (!chosen.from) {
       panel(c, 'button_primary', btn);
-      if (!touchActive()) panel(c, 'keycap', this.keycap(btn, hintFor('interact')));
+      keycap(c, btn, hintFor('interact'));
     }
     iconCentred(c, chosen.from?.icon ?? 'icon_coin', btn.x + btn.w / 2 + (chosen.from ? -10 : 8), btn.y + 12, chosen.from ? 2 : 1);
   }
@@ -122,7 +121,7 @@ export class StoreOverlay implements Overlay {
     label(c, 'General store', b.x + PAD + 4, b.y + 22, { size: 24, color: 'cream', outline: true });
     label(c, String(w.progress.gold), side.x + 17, b.y + 46, { color: 'cream', outline: true });
     label(c, 'X', close.x + close.w / 2, close.y + 16, { size: 20, align: 'center', color: 'cream', outline: true });
-    if (!touchActive()) this.keyText(c, close, 'Esc');
+    keycapText(c, close, 'Esc');
     (['Buy', 'Sell'] as const).forEach((name, i) => { const t = this.tabBox(i); label(c, name, t.x + t.w / 2, t.y + 15, { align: 'center', color: (i === 0) === (this.tab === 'buy') ? 'cream' : 'text' }); });
     rows.forEach((good, i) => {
       if (!this.list.shown(i)) return;
@@ -144,10 +143,9 @@ export class StoreOverlay implements Overlay {
       else {
         label(c, this.tab === 'buy' ? 'Buy' : 'Sell', btn.x + btn.w / 2 - 2, btn.y + 16, { align: 'right', color: 'cream' });
         label(c, String(chosen.price), btn.x + btn.w / 2 + 16, btn.y + 16, { color: 'cream' });
-        if (!touchActive()) this.keyText(c, btn, hintFor('interact'));
+        keycapText(c, btn, hintFor('interact'));
       }
     }
     label(c, this.message, b.x + PAD + 4, b.y + b.h - 8, { color: 'cream', outline: true });
   }
-  private keyText(c: Ctx, r: Rect, key: string): void { const k = this.keycap(r, key); label(c, key, k.x + k.w / 2 + 0.5, k.y + 9, { size: 12, align: 'center' }); }
 }
