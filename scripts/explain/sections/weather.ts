@@ -1,6 +1,7 @@
 // "The weather": the skies, what each does to both sides, and the stormglass. Tab "The weather" of the shareable doc.
 import { TILE } from '../../../src/game/area';
 import { UPGRADES } from '../../../src/game/data/upgrades';
+import { forecast } from '../../../src/game/sky';
 import { near, note, press, raidDay, scene, sheet, spell, strip, while_ } from '../cuts';
 import type { Section } from '../section';
 import { H, W, type Shot } from '../shot';
@@ -16,15 +17,15 @@ export const weather: Section = {
   pages: ['weather.md'],
   scenes: [
     scene({
-      say: 'Each day has one sky: clear, rain, fog or a thunderstorm. It is rolled a day ahead, so the screen can show you tomorrow\'s.',
+      say: 'Each day has one sky: clear, rain, fog or a thunderstorm. It is rolled a day ahead, so tomorrow\'s is already decided.',
       cuts: [
         { setup: 'day 4; wait 2; area town; clock 11:00; tp 24 17; face n; weather clear; forecast rain; wait 120' },
         { on: 'rain', setup: 'day 4; wait 2; area town; clock 11:00; tp 24 17; face n; weather rain; wait 240' },
         { on: 'fog', setup: 'day 4; wait 2; area town; clock 11:00; tp 24 17; face n; weather fog; wait 240' },
         { on: 'thunderstorm', setup: 'day 4; wait 2; area town; clock 11:00; tp 24 17; face n; weather storm; wait 240' },
-        { on: 'ahead', setup: 'day 4; wait 2; area town; clock 11:00; tp 24 17; face n; weather clear; forecast rain; wait 120', hud: 1, look: s => ({ x: s.world.mage.x + 460, y: s.world.mage.y - 320, zoom: 1.7 }) },
+        { on: 'ahead', setup: 'day 4; wait 2; area town; clock 11:00; tp 24 17; face n; weather clear; forecast rain; wait 120' },
       ],
-      over: (s, i) => { if (i < 4) note(s, { x: W / 2, y: H - 70 }, i === 0 ? 'clear' : NAMES[s.world.weather.today], i === 0 ? while_(s, ['clear']) : 1, { size: 40 }); },
+      over: (s, i) => { note(s, { x: W / 2, y: H - 70 }, i === 4 ? `tomorrow: ${NAMES[forecast(s.world)]}` : NAMES[s.world.weather.today], i === 0 ? while_(s, ['clear']) : i === 4 ? while_(s, ['tomorrow\'s']) : 1, { size: 40 }); },
       tail: 1.6,
     }),
     scene({

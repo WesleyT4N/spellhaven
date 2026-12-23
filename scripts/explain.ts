@@ -169,7 +169,7 @@ async function film(s: Section, lines: VoiceLine[]): Promise<void> {
     add('assets/audio/music/town-day.mp3', `volume=0.1,afade=t=in:d=1,afade=t=out:st=${(at - 1.5).toFixed(2)}:d=1.5`);
     const all = mix.map((_, i) => `[a${i + 1}]`).join('');
     await run('ffmpeg', ['-y', '-f', 'concat', '-safe', '0', '-i', `${dir}/list`, ...inputs, '-filter_complex', `${mix.join(';')};${all}amix=inputs=${mix.length}:normalize=0:duration=longest,loudnorm=I=-16:TP=-1.5:LRA=11[a]`,
-      '-map', '0:v', '-map', '[a]', '-t', at.toFixed(3), '-r', String(FPS), '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-movflags', '+faststart', `${OUT}/${s.id}.mp4`]);
+      '-map', '0:v', '-map', '[a]', '-t', at.toFixed(3), '-r', String(FPS), '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-maxrate', '1300k', '-bufsize', '2600k', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-movflags', '+faststart', `${OUT}/${s.id}.mp4`]);
     await run('ffmpeg', ['-y', '-ss', '1', '-i', `${OUT}/${s.id}.mp4`, '-frames:v', '1', '-q:v', '3', `${OUT}/${s.id}.jpg`]);
     writeFileSync(`${OUT}/${s.id}.vtt`, captions(s, lines, starts));
     console.log(`${OUT}/${s.id}.mp4: ${at.toFixed(1)} s, scenes at ${starts.map(t => t.toFixed(1)).join(', ')}, ${takes.reduce((n, t) => n + t.sounds.length, 0)} game sounds`);

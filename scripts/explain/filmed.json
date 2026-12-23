@@ -21,7 +21,7 @@
   },
   "gameplay": {
     "content-tables.md": "0afbe30a099f",
-    "features.md": "e9fa2dbe341e",
+    "features.md": "360b4e8a4c31",
     "plugging-in.md": "6204a3a93075"
   },
   "villagers-requests": {
@@ -48,5 +48,48 @@
   },
   "growing-town": {
     "growing-town.md": "678f83e78b26"
+  },
+  "scenes-input": {
+    "scenes.md": "af57575343fd",
+    "input.md": "46fdceeac9ad",
+    "settings.md": "3f3c85887ffc"
+  },
+  "story-week": {
+    "story.md": "4244b275146e"
+  },
+  "last-mages-trail": {
+    "trail.md": "ec24fe278170"
+  },
+  "way-down": {
+    "the-way-down.md": "c108f48da38b"
+  },
+  "mage-queen": {
+    "the-duel.md": "3b54898d5971"
+  },
+  "night-she-attacks": {
+    "the-last-attack.md": "ca2968dd14e3"
+  },
+  "supper": {
+    "the-supper.md": "92037b6da292"
+  },
+  "assets": {
+    "assets.md": "5b833c25f66d",
+    "hd-stage.md": "0e0d382f4dd1",
+    "ink-outlines.md": "2933cef319fe",
+    "ground-shadows.md": "7732cf6f6d40",
+    "sound.md": "78436a015d9e",
+    "asset-lab.md": "70457ca64db4"
+  },
+  "overview": {
+    "../ARCHITECTURE.md": "1459829817a5"
+  },
+  "the-script": {
+    "script.md": "11ead511cf08"
+  },
+  "build-testing": {
+    "build.md": "fab3ad05e61a",
+    "testing.md": "fe5940f4b1f1",
+    "releases.md": "de8cf10cd77c",
+    "verification-tools.md": "ef1d62feb748"
   }
 }
