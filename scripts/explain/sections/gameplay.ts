@@ -59,7 +59,7 @@ export const gameplay: Section = {
       say: "The old mage's trail came in the same way. So did the growing town, and the queen under the mine.",
       cuts: [
         { setup: 'day 5; teach; floor 5; area hill; clock 7:00; tp 16.2 15.2; face w; mana 99; wait 2', keys: press({ 40: { rune: 0 }, 50: { cast: true } }) },
-        { on: 'growing', setup: 'day 5; grow; build inn stone; build farmhouse stone; build smithy stone; jobs 2; unwild; build bathhouse stone; area town; clock 10:00; tp 35 19.4; face e; wait 2', keys: () => ({ x: 1 }) },
+        { on: 'growing', setup: 'day 5; grow; build inn stone; build farmhouse stone; build smithy stone; townlevel 6; unwild; build bathhouse stone; area town; clock 10:00; tp 35 19.4; face e; wait 2', keys: () => ({ x: 1 }) },
         { on: 'queen', setup: 'day 7; teach; area hall', ready: s => { s.world.duel.met = true; s.hook.run('walk n 100; wait 150'); }, look: s => ({ x: s.world.mage.x, y: s.world.mage.y, h: 60, zoom: 1.1 }) },
       ],
       over: (s, i) => { sheet(s, -50, 60, 'src/features/', folders(contentList).map(f => ({ text: `${f}/`, lit: f === ['trail', 'growing', 'queen'][i] })), 1); },

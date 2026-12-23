@@ -1,13 +1,13 @@
 // How the growing town shows (../rules/town.ts): a course of wall rising under a spell, the roof coming down on the
 // finished walls, the marks that say which spell a building or a wild patch is waiting for, and what a building
-// looks like while its magic is awake. What each state of a building is made of is the area's props (../rules/grown.ts); this
-// file only plays the change from one to the next. Using the load of stone or a traveller opens the choices (homes.ts,
+// looks like while its magic is awake, and how far the town is to its next level. What each state of a building is made of is the area's props (../rules/grown.ts); this
+// file only plays the change from one to the next. Using the load of stone, the town's plans or a traveller opens the choices (homes.ts,
 // travellers.ts). Looks only: the play scene owns one, and it is not saved.
 import type { Model } from '../../../engine/modelFile';
 import { sprite } from '../../../engine/gfx';
 import type { Prop } from '../../../game/area';
 import { patchOf, SITES } from '../rules/grown';
-import { COURSES, HOMES, JOBS_PER_LOAD, STONES_USE, TRAVELLER_USE, type Element } from '../rules/tables';
+import { COURSES, STONES_USE, TOWN_PLANS_USE, TRAVELLER_USE, type Element } from '../rules/tables';
 import type { GameEvent } from '../../../game/events';
 import { boonOn } from '../rules/boons';
 import { boonOf, travellersAsk, wants } from '../rules/town';
@@ -25,6 +25,7 @@ import { icon, panel } from '../../../scenes/ui';
 import type { SteadyName } from '../../../scenes/worldRecipes';
 import type { FeatureView, Hands } from '../../kinds';
 import { HomesOverlay } from './homes';
+import { levelMark } from './level';
 import { TravellersOverlay } from './travellers';
 
 /** Steps a course takes to rise, a roof to come down, and how far up it starts. */
@@ -100,7 +101,7 @@ export class GrowingView implements FeatureView {
       // which of the travellers builds first, and a word from either once that is settled
       if (travellersAsk(world)) hands.open(new TravellersOverlay(prop, hands.ask));
       else hands.say(prop, newcomerLine(world, prop));
-    } else if (use === STONES_USE && !nightOn(world)) hands.open(new HomesOverlay(world, hands.ask));
+    } else if ((use === STONES_USE || use === TOWN_PLANS_USE) && !nightOn(world)) hands.open(new HomesOverlay(world, hands.ask));
   }
   takeMemory(): null { return null; }
   marks(world: World): readonly Mark[] { return growthMarks(world); }
@@ -164,8 +165,8 @@ function runes(out: Mark[], els: readonly Element[], x: number, y: number, h: nu
 
 /**
  * The marks of the growing town: over a building site the rune of the spell it waits for, with a stone for each
- * course up; over a wild patch near the mage the rune that clears it; over a hut near him how far the next load of
- * stone is, in stones; over a finished building near him the runes that wake it; and a note over the load on the square, and over the
+ * course up; over a wild patch near the mage the rune that clears it; over a hut or the town's plans near him how far the
+ * town is to its next level; over a finished building near him the runes that wake it; and a note over the load on the square, and over the
  * travellers while they wait to hear who builds first.
  */
 function growthMarks(world: World): Mark[] {
@@ -193,8 +194,7 @@ function growthMarks(world: World): Mark[] {
       continue;
     }
     if (!near(p, NEAR_HOME)) continue;
-    const home = HOMES.find(h => h.id === p.id);
-    if (home && t.homes[p.id]?.look === 'hut') { out.push({ x: p.x, y: p.y, draw: c => pips(c, 'icon_stone', p.x, p.y - 86, Math.min(t.jobs, JOBS_PER_LOAD), JOBS_PER_LOAD) }); continue; }
+    if (p.use === TOWN_PLANS_USE || t.homes[p.id]?.look === 'hut') { out.push({ x: p.x, y: p.y, draw: c => levelMark(c, world, p.x, p.y - (p.use === TOWN_PLANS_USE ? 78 : 86)) }); continue; }
     const boon = boonOf(world, p.id);
     if (!boon || boonOn(world, boon.id)) continue;
     const next = boon.id === 'bath' ? (t.pool === 'dry' ? ['water' as const] : t.pool === 'full' ? ['fire' as const] : []) : boon.id === 'way' ? boon.wakes.filter(e => e !== t.way) : boon.wakes;
@@ -216,6 +216,8 @@ function pips(c: Parameters<typeof sprite>[0], name: string, x: number, y: numbe
 
 /** What a newcomer says when spoken to: while the other builds first, while their own building goes up, and once it stands. */
 function newcomerLine(world: World, who: string): string {
+  // (both still waiting, and the stones went to a home)
+  if (Object.values(world.town.newcomers).every(s => s.look === 'waiting')) return line('growth.travellers.wait');
   const look = world.town.newcomers[who]?.look;
   return line(`growth.${who}.${look === 'stone' ? 'home' : look === 'laid' ? 'site' : 'next'}`);
 }

@@ -2,6 +2,7 @@
 // script editor (script.ts) and what the bot does about it (errands.ts).
 import { num } from '../../../dev/commands';
 import type { FeatureTools } from '../../kinds';
+import { xpFor } from '../rules/levels';
 import { HOMES, NEWCOMERS, WILDS } from '../rules/tables';
 import { beginTown } from '../rules/town';
 import { growingErrands } from './errands';
@@ -10,9 +11,13 @@ import { growingPreview, growingScript } from './script';
 export const growingTools: FeatureTools = {
   commands: {
     grow: { takes: '', does: "start the growing town over: four huts, the tower's hill gone wild (an edit)", run: (_, out) => { out.edit(beginTown); } },
-    jobs: { takes: '<n>', does: 'the mage has n finished requests to spend on the growing town: two are a load of stone on the square (an edit)', run: ({ a, line }, out) => {
+    townxp: { takes: '<n>', does: 'the growing town has n town XP, all told (an edit)', run: ({ a, line }, out) => {
       const n = num(a, line);
-      out.edit(w => { w.town.jobs = n; });
+      out.edit(w => { w.town.xp = n; });
+    } },
+    townlevel: { takes: '<n>', does: 'the growing town has just reached level n: each level after the first is one building to begin (an edit)', run: ({ a, line }, out) => {
+      const n = num(a, line);
+      out.edit(w => { w.town.xp = xpFor(n); });
     } },
     lay: { takes: '<home>', does: "give the load of stone beside the mage to a home, as the list does", run: ({ a }, out) => { out.press({ act: { kind: 'lay', home: a ?? '' } }); } },
     build: { takes: '<building> <hut|0-3|stone>', does: 'put a home of the growing town at a stage: a hut, its stones laid with so many courses up, or finished; `bathhouse` and `waygate` belong to the newcomers (an edit)', run: ({ a, b, line }, out) => {
@@ -31,11 +36,12 @@ export const growingTools: FeatureTools = {
     } },
   },
   recipes: [
-    // the growing town: a load of stone to give to a home at once, and gold for the tower's first repairs; then the same
-    // town a good deal later, with the first newcomer's building up, and with both
-    { id: 'growing-town', topic: 'growing', label: 'The first stones', from: 'day-2', script: 'grow; build farmhouse stone; jobs 2; gold 400; give firewood 12; give ore 12; give thorn 8; give shroom 6; area town; tp 26.6 18.3; face n' },
-    { id: 'growing-bath', topic: 'growing', label: 'With a bathhouse', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; jobs 2; build bathhouse stone; build waygate 0; upgrade pot; unwild fallen; unwild door-weeds; unwild briars; gold 300; give ore 12; area town; tp 36.2 19.4; face e' },
-    { id: 'growing-gate', topic: 'growing', label: 'With bath and way gate', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; build cottage stone; build bathhouse stone; build waygate stone; unwild; gold 300; give ore 12; area town; tp 43 18.6; face n' },
+    // the growing town: a job away from its first level, at Maren's cold hearth with fire ready; a load of stone to give to
+    // a home at once, and gold for the tower's first repairs; then the same town a good deal later, with the first newcomer's building up, and with both
+    { id: 'town-level', topic: 'growing', label: 'A job from the first level', from: 'day-2', script: 'grow; townxp 29; area town; job maren-hearth; take maren-hearth; tp 18.2 13.6; face n; mana 999' },
+    { id: 'growing-town', topic: 'growing', label: 'The first stones', from: 'day-2', script: 'grow; build farmhouse stone; townlevel 3; gold 400; give firewood 12; give ore 12; give thorn 8; give shroom 6; area town; tp 26.6 18.3; face n' },
+    { id: 'growing-bath', topic: 'growing', label: 'With a bathhouse', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; townlevel 7; build bathhouse stone; build waygate 0; upgrade pot; unwild fallen; unwild door-weeds; unwild briars; gold 300; give ore 12; area town; tp 36.2 19.4; face e' },
+    { id: 'growing-gate', topic: 'growing', label: 'With bath and way gate', from: 'day-5', script: 'grow; build inn stone; build farmhouse stone; build smithy stone; build cottage stone; townlevel 7; build bathhouse stone; build waygate stone; unwild; gold 300; give ore 12; area town; tp 43 18.6; face n' },
   ],
   script: growingScript,
   preview: growingPreview,

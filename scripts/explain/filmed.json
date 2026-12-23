@@ -1,16 +1,16 @@
 {
   "loop-world-step": {
     "loop.md": "755e2883629e",
-    "world.md": "e4387e007615",
-    "events.md": "edb8cd601737",
-    "saves.md": "b878326fbc49"
+    "world.md": "19f0a930615a",
+    "events.md": "cab3d931fc40",
+    "saves.md": "85ae9042f0f7"
   },
   "world-time": {
     "day-loop.md": "39abf7826a78",
     "areas.md": "a999636cb21c",
     "tide.md": "baaf5acecdbe",
     "land.md": "6bf3dedf87f8",
-    "saves.md": "b878326fbc49"
+    "saves.md": "85ae9042f0f7"
   },
   "mage-spells": {
     "mage.md": "e00727ac9ee5",
@@ -21,7 +21,7 @@
   },
   "gameplay": {
     "content-tables.md": "0afbe30a099f",
-    "features.md": "360b4e8a4c31",
+    "features.md": "59afd9282347",
     "plugging-in.md": "6204a3a93075"
   },
   "villagers-requests": {
@@ -88,9 +88,9 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "50d6fe42aca8",
+    "testing.md": "cc6088421003",
     "releases.md": "de8cf10cd77c",
-    "verification-tools.md": "ef1d62feb748"
+    "verification-tools.md": "aa2f98e7d01a"
   },
   "stand-ins": {
     "not-here-yet.md": "85f5bca647f0"

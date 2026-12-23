@@ -4,7 +4,8 @@
 // state gives one Area object, kept, because the scene and the walkers compare areas by identity.
 import { blob, TILE, type Area, type Exit, type Prop } from '../../../game/area';
 import type { World } from '../../../game/world';
-import { HOMES, BATHE_USE, JOBS_PER_LOAD, NEWCOMERS, POND, STONES_USE, TOWER_LOOKS, TRAVELLER_USE, WAYS, WILDS, type WildKind } from './tables';
+import { allBegun, begun, buildingsDue } from './levels';
+import { HOMES, BATHE_USE, NEWCOMERS, POND, STONES_USE, TOWER_LOOKS, TOWN_PLANS_USE, TRAVELLER_USE, WAYS, WILDS, type WildKind } from './tables';
 import type { Site, TownState } from './town';
 import { floorsUp, roofShift } from '../../../game/areas/floors';
 import { hill } from '../../../game/areas/hill';
@@ -17,13 +18,16 @@ const at = (id: string, sprite: string, tx: number, ty: number, w: number, h: nu
 const spot = (tx: number, ty: number): { x: number; y: number } => ({ x: Math.round(tx * TILE), y: Math.round(ty * TILE) });
 /** Where each newcomer builds: the baths south-east of the square by the pond, the gate below the road to the forest. */
 export const SITES: Readonly<Record<string, { x: number; y: number }>> = { bathhouse: spot(34.2, 18.6), waygate: spot(43, 17) };
-/** Where a load of stone is set down: the south-east corner of the square. */
+/** Where a load of stone is set down, and the town's plans stand until one comes: the south-east corner of the square. */
 export const LOAD = spot(26.6, 17.4);
 /** Where the two travellers wait on the square. */
 const WAIT: Record<string, { tx: number; ty: number }> = { sela: { tx: 28.4, ty: 16.1 }, orrin: { tx: 30.8, ty: 15.8 } };
 
-/** Is there a load of stone on the square: enough requests finished, and a hut left to spend it on? */
-export const stonesWait = (t: TownState): boolean => t.growing && t.jobs >= JOBS_PER_LOAD && HOMES.some(h => t.homes[h.id]?.look === 'hut');
+/** Is there a load of stone on the square: a level of the town's not yet spent, and a hut left to spend it on? */
+export const stonesWait = (t: TownState): boolean => t.growing && buildingsDue(t) > 0 && HOMES.some(h => t.homes[h.id]?.look === 'hut');
+
+/** Do the town's plans stand on the square: while there is something left to build, and no load of stone in their place? */
+const plansStand = (t: TownState): boolean => t.growing && !stonesWait(t) && !allBegun(t);
 
 /** The newcomers' buildings: their pictures' size, foot and blocked ground. */
 const BUILT: Record<string, Pick<Prop, 'w' | 'h' | 'foot' | 'solid'>> = {
@@ -42,8 +46,6 @@ const stacks = (id: string, x: number, y: number, halfW: number): Prop[] => [-1,
 
 /** The part of a building that shows of it at this point: its walls so far, or the whole house. */
 const look = (kind: string, site: { look: string }, whole: string): string => `props/${site.look === 'stone' ? whole : `walls-${kind}`}.png`;
-
-const begun = (site: Site | undefined): boolean => site?.look === 'laid' || site?.look === 'stone';
 
 function townNow(t: TownState): Area {
   const props: Prop[] = [];
@@ -65,6 +67,7 @@ function townNow(t: TownState): Area {
     } else props.push(p);
   }
   if (stonesWait(t)) props.push({ id: 'stone-load', sprite: 'props/stone-stack.png', ...LOAD, w: 58, h: 40, foot: { x: 29, y: 38 }, solid: { halfW: 26, up: 14, down: 1 }, use: STONES_USE });
+  else if (plansStand(t)) props.push({ id: 'town-plans', sprite: 'props/town-plans.png', ...LOAD, w: 44, h: 50, foot: { x: 22, y: 47 }, solid: { halfW: 17, up: 5, down: 1 }, use: TOWN_PLANS_USE });
   const exits: Exit[] = [...town.exits];
   for (const n of NEWCOMERS) {
     const site = must(t.newcomers[n.id], n.id), stands = { solid: { halfW: 8, up: 4, down: 2 }, use: TRAVELLER_USE };
@@ -147,7 +150,7 @@ export function townHere(world: World): Area {
   const t = world.town;
   if (!t.growing) return town;
   const s = (x: Site): string => `${x.look}${x.raised}`;
-  return keep(`town ${[...HOMES.map(h => s(must(t.homes[h.id], h.id))), ...NEWCOMERS.map(n => s(must(t.newcomers[n.id], n.id)))].join(' ')} ${stonesWait(t)} ${t.pool} ${t.way}`, () => townNow(t));
+  return keep(`town ${[...HOMES.map(h => s(must(t.homes[h.id], h.id))), ...NEWCOMERS.map(n => s(must(t.newcomers[n.id], n.id)))].join(' ')} ${stonesWait(t)} ${plansStand(t)} ${t.pool} ${t.way}`, () => townNow(t));
 }
 /** The tower's hill as it stands in this World. */
 export function hillHere(world: World): Area {
