@@ -1,5 +1,5 @@
 // The skill tree and levels: XP makes levels, each level after the first is a point, a skill costs one
-// to three points and opens after a skill above it, and each skill changes what it says. Also the save upgrade, and the grimoire's skills page.
+// to three points and, but for the first of each branch, opens after a skill above it, and each skill changes what it says. Also the save upgrade, and the grimoire's skills page.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
 import { BRANCHES, levelCost, MAX_LEVEL, SKILLS, TWIN_RUNES } from '../src/game/data/skills';
@@ -23,17 +23,16 @@ import { obj, parseObj } from './helpers/json';
 const refusals = (events: GameEvent[]): string[] => eventsOf(events, 'act-refused').map(e => `${e.act}:${e.reason}`);
 const learned = (events: GameEvent[]): string[] => eventsOf(events, 'skill-learned').map(e => e.skill);
 
-// ---- the table: one root, every other skill on a branch, each opened by one just above it on its side
+// ---- the table: three branches, each skill but a branch's first opened by one just above it on its side
 assert.equal(new Set(SKILLS.map(s => s.id)).size, SKILLS.length);
-const roots = SKILLS.filter(s => !s.needs.length);
-assert.deepEqual(roots.map(s => s.id), [TWIN_RUNES], 'Twin runes is the only root');
+assert.deepEqual(SKILLS.filter(s => !s.needs.length).map(s => s.branch), BRANCHES.map(b => b.id), 'each branch has one skill open from the start');
 for (const s of SKILLS) {
   assert.ok(Number.isInteger(s.cost) && s.cost >= 1 && s.cost <= 3, `${s.id} costs one to three points`);
-  if (!s.needs.length) { assert.equal(s.branch, null); assert.equal(s.tier, 0); continue; }
+  if (!s.needs.length) assert.equal(s.tier, 1);
   for (const id of s.needs) {
     const above = must(SKILLS.find(x => x.id === id), `${s.id} needs a skill that exists`);
     assert.equal(s.tier, above.tier + 1, `${s.id} sits one below ${above.id}`);
-    assert.ok(s.branch && (above.branch === null || above.branch === s.branch), `${s.id} stays on its branch`);
+    assert.ok(above.branch === s.branch, `${s.id} stays on its branch`);
     assert.ok(!s.side || !above.side || s.side === above.side, `${s.id} stays on its side of the branch`);
     assert.ok(above.cost <= s.cost, `${s.id} costs no less than what opens it`);
   }
@@ -41,8 +40,13 @@ for (const s of SKILLS) {
 }
 for (const b of BRANCHES) {
   const places = SKILLS.filter(s => s.branch === b.id).map(s => `${s.tier}${s.side ?? ''}`).sort();
-  assert.deepEqual(places, ['1', '2left', '2right', '3left', '3right', '4'], `${b.name} is one skill, two pairs and one at the foot`);
+  assert.deepEqual(places, ['1', '2left', '2right', '3left', '3right', '4', ...(b.id === 'magic' ? ['5'] : [])], `${b.name} is one skill, two pairs and one at the foot, and Magic has one more`);
 }
+// Twin runes, the second rune slot, comes in the middle of the game (Wes): last on its branch, and more XP away than the first week pays (about 250)
+const wayTo = (id: string): number => { const s = must(skillRow(id), id); return s.cost + (s.needs.length ? Math.min(...s.needs.map(wayTo)) : 0); };
+assert.ok(SKILLS.every(s => !s.needs.includes(TWIN_RUNES)), 'nothing waits for Twin runes');
+assert.equal(wayTo(TWIN_RUNES), 11);
+assert.ok(levelStart(1 + wayTo(TWIN_RUNES)) > 300, 'not in the first week');
 
 // ---- levels: a short first one, then 25 XP and 30 from there on, up to the level where every skill has been paid for
 assert.deepEqual([levelOf(0), levelOf(levelCost(1) - 1), levelOf(levelCost(1)), levelOf(levelCost(1) + levelCost(2))], [1, 1, 2, 3]);
@@ -64,7 +68,7 @@ assert.deepEqual([levelOf(w.progress.xp), skillPoints(w.progress), w.progress.sk
 assert.deepEqual([newWorld().progress.skills, skillPoints(newWorld().progress), runeSlots(newWorld())], [[TWIN_RUNES], 0, MAX_RUNES]);
 
 // with no point, nothing can be learned
-assert.deepEqual(refusals(play(w, `learn ${TWIN_RUNES}`)), ['learn:points']);
+assert.deepEqual(refusals(play(w, 'learn green-thumb')), ['learn:points']);
 // XP paid out levels him up once, says how many points he has, and a grant that crosses two levels says the last
 let events: GameEvent[] = [];
 grant(w, events, { xp: levelCost(1) - 1 });
@@ -75,14 +79,12 @@ events = [];
 grant(w, events, { xp: levelCost(2) + levelCost(3) });
 assert.deepEqual(eventsOf(events, 'level-up'), [{ type: 'level-up', level: 4, points: 3 }]);
 
-// the tree's first skill is the only one open: the rest wait for it
-for (const s of SKILLS.filter(x => x.needs.length)) assert.equal(learnBlock(w, s.id), 'locked', `${s.id} waits for Twin runes`);
-assert.deepEqual(refusals(play(w, 'learn sturdy; learn nothing')), ['learn:locked', 'learn:unknown']);
-events = play(w, `learn ${TWIN_RUNES}`);
-assert.deepEqual(learned(events), [TWIN_RUNES]);
-assert.deepEqual(eventsOf(events, 'skill-learned')[0], { type: 'skill-learned', skill: TWIN_RUNES, points: 2 });
-assert.equal(runeSlots(w), MAX_RUNES, 'Twin runes is the second rune slot');
-assert.deepEqual(refusals(play(w, `learn ${TWIN_RUNES}`)), ['learn:done']);
+// the first of each branch is open: the rest wait for one above them
+for (const s of SKILLS) assert.equal(learnBlock(w, s.id), s.needs.length ? 'locked' : null, s.id);
+assert.deepEqual(refusals(play(w, `learn ${TWIN_RUNES}; learn nothing`)), ['learn:locked', 'learn:unknown']);
+events = play(w, 'learn green-thumb');
+assert.deepEqual(eventsOf(events, 'skill-learned'), [{ type: 'skill-learned', skill: 'green-thumb', points: 2 }]);
+assert.deepEqual(refusals(play(w, 'learn green-thumb')), ['learn:done']);
 // a branch goes in order: its second skill waits for its first
 assert.deepEqual(refusals(play(w, 'learn nimble')), ['learn:locked']);
 assert.deepEqual(learned(play(w, 'learn sturdy')), ['sturdy']);
@@ -92,6 +94,16 @@ assert.deepEqual(refusals(play(w, 'learn nimble')), ['learn:points']);
 grant(w, [], { xp: levelCost(4) });
 assert.deepEqual(eventsOf(play(w, 'learn nimble'), 'skill-learned'), [{ type: 'skill-learned', skill: 'nimble', points: 0 }]);
 assert.equal(w.progress.spent, 4);
+// the way down Magic ends at Twin runes, which is the second rune slot
+{
+  const x = newGame();
+  play(x, 'wait 90');
+  x.progress.xp = levelStart(1 + wayTo(TWIN_RUNES));
+  assert.deepEqual(learned(play(x, 'learn quick-casting; learn deep-well; learn fresh-spring; learn free-magic')).length, 4);
+  assert.deepEqual([skillPoints(x.progress), runeSlots(x)], [3, 1]);
+  assert.deepEqual(learned(play(x, `learn ${TWIN_RUNES}`)), [TWIN_RUNES]);
+  assert.deepEqual([skillPoints(x.progress), runeSlots(x)], [0, MAX_RUNES]);
+}
 // one side of a branch is enough to reach its foot, and the other side stays shut to that side
 {
   const x = newWorld(3);
@@ -131,7 +143,7 @@ assert.equal(all.mage.dodgeCd, DODGE_STEPS + Math.round(DODGE_REST / 2));
 assert.deepEqual([skillTimes(all, 'damage'), skillMore(all, 'harvest'), skillMore(all, 'logs'), skillTimes(all, 'requestGold')], [1.25, 1, 1, 1.5]);
 assert.deepEqual([skillTimes(none, 'damage'), skillMore(none, 'harvest'), skillMore(none, 'logs'), skillTimes(none, 'requestGold')], [1, 0, 0, 1]);
 assert.ok(hasSkill(all, TWIN_RUNES) && all.progress.skills.length === SKILLS.length);
-assert.equal(skillPoints(all.progress), 1, 'the top level pays for every skill: a plain world had Twin runes free, so one is left');
+assert.equal(skillPoints(all.progress), must(skillRow(TWIN_RUNES), 'Twin runes').cost, 'the top level pays for every skill: a plain world had Twin runes free, so its points are left');
 
 // a Power fireball hits harder than a plain one, on the same dummy
 const hitFor = (x: World): number => {
@@ -207,7 +219,7 @@ assert.deepEqual([befriend(all, 10), befriend(none, 10), befriend(all, -4)], [15
 
 // ---- a save keeps the skills and the points spent; an older save with the second slot keeps it as Twin runes
 const loaded = must(loadSave(saveText(w)), 'a save');
-assert.deepEqual([loaded.progress.skills, loaded.progress.spent, runeSlots(loaded)], [[TWIN_RUNES, 'sturdy', 'nimble'], 4, MAX_RUNES]);
+assert.deepEqual([loaded.progress.skills, loaded.progress.spent, runeSlots(loaded)], [['green-thumb', 'sturdy', 'nimble'], 4, 1]);
 const old = parseObj(saveText(newWorld()));
 const oldWorld = obj(old.world), oldProgress = obj(oldWorld.progress);
 old.version = 15; oldWorld.version = 15;
@@ -226,19 +238,21 @@ w.progress.xp = levelStart(2);
 const book = new GrimoireOverlay(w, a => asked.push(a));
 book.update({ ...NO_UI, right: true }); // to the skills page
 assert.equal(book.page, 'skills');
-book.update({ ...NO_UI, confirm: true }); // the root is chosen first
-assert.deepEqual(asked, [{ kind: 'learn', skill: TWIN_RUNES }]);
+book.update({ ...NO_UI, confirm: true }); // the first skill on the left is chosen as it opens
+assert.deepEqual(asked, [{ kind: 'learn', skill: 'quick-casting' }]);
 assert.equal(w.progress.skills.length, 0, 'the page changes nothing by itself');
 // the arrows go down a branch and across its pairs, and left from the edge turns back to the spells
 const walk = (...keys: Array<'up' | 'down' | 'left' | 'right'>): string => { for (const k of keys) book.update({ ...NO_UI, [k]: true }); return book.chosen; };
-assert.equal(walk('down'), 'sturdy');
+assert.equal(walk('right'), 'sturdy');
+assert.equal(walk('up'), 'sturdy');
 assert.equal(walk('down'), 'nimble');
 assert.equal(walk('right'), 'thick-cloak');
 assert.equal(walk('right'), 'woodcraft');
 assert.equal(walk('left', 'down'), 'keen-eye');
 assert.equal(walk('down'), 'second-breath');
 assert.equal(walk('down', 'left'), 'free-magic');
-assert.equal(walk('up', 'up', 'up', 'up'), TWIN_RUNES);
+assert.equal(walk('down'), TWIN_RUNES);
+assert.equal(walk('up', 'up', 'up', 'up'), 'quick-casting');
 walk('left');
 assert.equal(book.page, 'spells');
 // a tap picks a skill, and a tap on the X shuts the book

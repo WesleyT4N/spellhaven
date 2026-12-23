@@ -272,7 +272,7 @@
   "villager.fen.day": [
     "That tower's stood through worse than you'd think. Don't let the cracks fool you.",
     "Woods are quiet in the day. It's the nights you want to watch.",
-    "Put two runes together sometime. See what comes of it. The last one tried every pair she could think of."
+    "The last one could put two runes in one spell. Took her long enough to learn. Then she tried every pair she could think of."
   ],
   "villager.fen.peace": [
     "Walked the wood after dark. Heard an owl. Just an owl.",
@@ -497,10 +497,10 @@
     "Fen's old wound is aching again. See what you can do for it."
   ],
   "request.fen-wound.ask": [
-    "Old wound. Aches when the weather turns. The last mage did something for it with water and earth."
+    "Old wound. Aches when the weather turns. The last mage used water and earth together. A red potion does it too."
   ],
   "request.fen-wound.remind": [
-    "Still aching. Water and earth, she used. Or a red potion, if you ever brew one."
+    "Still aching. A red potion would ease it. Or water and earth in one spell, if you can hold both."
   ],
   "request.fen-wound.thanks": [
     "Ah. Hasn't felt this good in years. Listen. Seventh night, they go for the inn. Guard its door."
@@ -2008,16 +2008,16 @@
     "Mend a hurt neighbour"
   ],
   "asked.mend.note": [
-    "Somebody was hurt when the door went. Use healing magic on them."
+    "Somebody was hurt when the door went. Use healing magic on them, or bring a healing potion."
   ],
   "asked.mend.ask": [
-    "{who} got hurt last night and won't say how badly. Would you use that healing magic of yours?"
+    "{who} got hurt last night and won't say how badly. Would you see to it?"
   ],
   "asked.mend.heard": [
-    "{who} got hurt last night and won't say how badly. Would you use that healing magic of yours?"
+    "{who} got hurt last night and won't say how badly. Would you see to it?"
   ],
   "asked.mend.remind": [
-    "It's {who} that needs seeing to. A healing spell would do it."
+    "It's {who} that needs seeing to. A healing spell would do it, or a red potion."
   ],
   "asked.mend.thanks": [
     "Up and about already! Thank you. We'd all been worried."

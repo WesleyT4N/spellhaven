@@ -43,5 +43,5 @@ export const ASKS: AskRow[] = [
   ask('knees', 'fen', { deed: 'healed', not: 'fen' }, 14, { kind: 'any', of: [{ kind: 'tag', tag: 'heal', target: actor('fen') }, { kind: 'items', item: 'potion-red', count: 1 }] }, { waitsFor: 'fen-wound' }),
   ask('trophy', 'wick', { deed: 'beat-boss' }, 5, { kind: 'items', item: 'thorn', count: 1 }),
   // --- after a night that was lost: whoever was hurt, asked for by somebody else
-  ...VILLAGERS.map(v => ask(`mend-${v.id}`, v.id === 'maren' ? 'wick' : 'maren', { deed: 'hurt-night', about: v.id, words: 'mend', often: true }, 10, { kind: 'tag', tag: 'heal', target: actor(v.id) })),
+  ...VILLAGERS.map(v => ask(`mend-${v.id}`, v.id === 'maren' ? 'wick' : 'maren', { deed: 'hurt-night', about: v.id, words: 'mend', often: true }, 10, { kind: 'any', of: [{ kind: 'tag', tag: 'heal', target: actor(v.id) }, { kind: 'items', item: 'potion-red', count: 1 }] })),
 ];
