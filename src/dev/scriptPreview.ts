@@ -26,7 +26,7 @@ import type { GameEvent } from '../game/events';
 import { newsLine, type Happening } from '../game/memory';
 import { leaves } from '../game/requests';
 import { featurePreview } from '../features/tools';
-import { FEATURE_FACES } from '../features/views';
+import { FEATURE_SPEAKERS } from '../features/views';
 import { fill, withTown } from '../game/script';
 import { HEART_POINTS } from '../game/villagers';
 import { newGame, type World } from '../game/world';
@@ -198,9 +198,9 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
   const teller = family === 'memory' ? 'last-mage' : family === 'queen' ? 'mage-queen' : null;
   if (teller) {
     // her lines beside her face, as they type out; she herself is the play scene's to draw
-    const line = lines[at] ?? '', face = must(FEATURE_FACES[teller], `the portrait of ${teller}`);
+    const line = lines[at] ?? '', who = must(FEATURE_SPEAKERS[teller], `the name and portrait of ${teller}`);
     return { backdrop: 'tower', parts: [quick => {
-      const overlay = new MemoryOverlay({ cut: null }, { x: 0, y: 0, lines: [line], speaker: teller, draw: () => {}, face }, NOWHERE);
+      const overlay = new MemoryOverlay({ cut: null }, { x: 0, y: 0, lines: [line], speaker: teller, draw: () => {}, ...who }, NOWHERE);
       while (!overlay.saying) overlay.update(NO_UI);
       if (quick) { overlay.update(press()); for (let i = 0; i < 25; i++) overlay.update(NO_UI); }
       return { overlay };

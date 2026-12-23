@@ -13,12 +13,13 @@ import type { Overlay } from './overlay';
 
 /** Letters shown per step while the line types out: 45 a second, slow enough to hear it said. */
 const TYPE_SPEED = 0.75;
-const TEXT_SIZE = 16, LINE_H = 15;
+/** What is said: the size of its letters, and the gap between its rows. */
+export const TEXT_SIZE = 16, LINE_H = 15;
 
 /** Where the talk box is on the screen: the cutscenes' lines stand in the same one. */
 export function talkBox(): Rect { const w = Math.min(view.w - 24, 520); return { x: Math.round((view.w - w) / 2), y: H - 100, w, h: 92 }; }
 /** How far into the box what is said begins, beside the portrait. */
-export const TALK_X = 74;
+const TALK_X = 74;
 /** The portrait at the left of the box: the kit's frame, and in it the picture `face` draws with its top left where it is told. */
 export function drawPortrait(c: Ctx, b: Rect, face: (c: Ctx, x: number, y: number) => void): void {
   panel(c, 'portrait_frame_32', { x: b.x + 10, y: b.y + 10, w: 52, h: 52 });
@@ -35,6 +36,29 @@ export function wrapText(measure: (s: string) => number, text: string, width: nu
   }
   if (line) lines.push(line);
   return lines;
+}
+
+/** Somebody's words in the talk box: their name, what they do or (instead) a short line for the top right corner, the line and how many of its letters are written. */
+export interface Said { name: string; role?: string; tag?: string; line: string; shown: number }
+/** The words beside the portrait: the name over the line, and the "next" hint once the line is written out. Everyone who speaks in a talk box is written by this, in a cutscene too. */
+export function drawSaid(c: Ctx, b: Rect, { name, role, tag, line, shown }: Said): void {
+  const x = b.x + TALK_X;
+  label(c, name, x, b.y + 24, { size: 20 });
+  const nameW = c.measureText(name).width;
+  if (role && !tag) label(c, role, x + nameW + 8, b.y + 24, { color: 'text_muted' });
+  if (tag) label(c, tag, b.x + b.w - 14, b.y + 24, { align: 'right', color: 'text_muted' });
+  // two lines take the box's width; a third runs along the bottom beside the "next" hint, so a long line is wrapped
+  // short of it (and, with the bigger touch text, a little smaller if it needs to be to stay on three lines)
+  c.font = uiFont(TEXT_SIZE);
+  const hintW = c.measureText(nextHint()).width + 10;
+  const two = fitWrap(c, line, b.w - TALK_X - 16, TEXT_SIZE, 2);
+  const { lines, size } = two.lines.join(' ') === line ? two : fitWrap(c, line, b.w - TALK_X - 16 - hintW, TEXT_SIZE, 3);
+  let left = Math.floor(shown);
+  lines.forEach((text, i) => {
+    if (left > 0) label(c, text.slice(0, left), x, b.y + 42 + i * lineH(LINE_H), { size });
+    left -= text.length + 1;
+  });
+  if (shown >= line.length) label(c, nextHint(), b.x + b.w - 16, b.y + b.h - 12, { align: 'right', color: 'text_muted' });
 }
 
 export class TalkOverlay implements Overlay {
@@ -75,23 +99,6 @@ export class TalkOverlay implements Overlay {
   }
 
   drawText(c: Ctx): void {
-    const b = talkBox(), x = b.x + TALK_X;
-    label(c, this.row?.name ?? this.villager, x, b.y + 24, { size: 20 });
-    c.font = uiFont(20);
-    const nameW = c.measureText(this.row?.name ?? this.villager).width;
-    if (this.row && !this.tag) label(c, this.row.role, x + nameW + 8, b.y + 24, { color: 'text_muted' });
-    if (this.tag) label(c, this.tag, b.x + b.w - 14, b.y + 24, { align: 'right', color: 'text_muted' });
-    // two lines take the box's width; a third runs along the bottom beside the "next" hint, so a long line is wrapped
-    // short of it (and, with the bigger touch text, a little smaller if it needs to be to stay on three lines)
-    c.font = uiFont(16);
-    const hintW = c.measureText(nextHint()).width + 10;
-    const two = fitWrap(c, this.line, b.w - TALK_X - 16, TEXT_SIZE, 2);
-    const { lines, size } = two.lines.join(' ') === this.line ? two : fitWrap(c, this.line, b.w - TALK_X - 16 - hintW, TEXT_SIZE, 3);
-    let left = Math.floor(this.shown);
-    lines.forEach((text, i) => {
-      if (left > 0) label(c, text.slice(0, left), x, b.y + 42 + i * lineH(LINE_H), { size });
-      left -= text.length + 1;
-    });
-    if (this.shown >= this.line.length) label(c, nextHint(), b.x + b.w - 16, b.y + b.h - 12, { align: 'right', color: 'text_muted' });
+    drawSaid(c, talkBox(), { name: this.row?.name ?? this.villager, role: this.row?.role, tag: this.tag, line: this.line, shown: this.shown });
   }
 }

@@ -21,7 +21,7 @@ import type { FeatureView } from '../../kinds';
 import { herself } from '../rules/duel';
 import { DOOR, HALL, hallOpen, ROOM } from '../rules/hall';
 import { doorShut, isOpen, stageOf } from '../rules/reading';
-import { QUEEN, SPIKES, STAGES, STONES, WAVE, type Element } from '../rules/tables';
+import { QUEEN, QUEEN_ROW, SPIKES, STAGES, STONES, WAVE, type Element } from '../rules/tables';
 import { BALL_H, STONE_H } from './look';
 
 /** Her row of assets/audio/voices.json. */
@@ -130,7 +130,7 @@ export class QueenView implements FeatureView {
     if (!m || m.t < WAIT) return null;
     this.meets = null;
     return {
-      actor: m.actor, tall: 44, x: m.x, y: m.y, lines: lines('queen.asks'), speaker: QUEEN_VOICE, face: queenFace,
+      actor: m.actor, tall: 44, x: m.x, y: m.y, lines: lines('queen.asks'), name: QUEEN_ROW.name, speaker: QUEEN_VOICE, face: queenFace,
       draw: (c, g) => { this.talk++; drawMonsterClip(c, QUEEN, g.talking ? 'talk' : 'idle', g.talking ? g.been : g.t, g.x, g.y); },
     };
   }
