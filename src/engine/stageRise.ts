@@ -12,7 +12,7 @@ export interface Rise { w: number; h: number; step: number; at: (x: number, y: n
 /** A part of the map with no ground (a stairwell), in map pixels. */
 export interface Hole { x0: number; y0: number; x1: number; y1: number }
 
-/** Numbers for each corner: its place (x, y, h), how fast the ground rises along x and y there, and four more: 0, 0, how far up a ledge's face it is (0 to 1), 0. */
+/** Numbers for each corner: its place (x, y, h), how fast the ground rises along x and y there, and four more: 0, 0, how far up a ledge's face it is (0 to 1), and the steepest that face gets, straight up and down from there. */
 const FLOATS = 9;
 /** How far the ground runs on beyond the map, as high as it is at the edge: to the haze at the sides and the back, and out of the view in front. */
 const BEYOND = 2600, IN_FRONT = 300;
@@ -67,6 +67,12 @@ export class StageRise implements Drawn {
       if (g > 0.3) {
         const top = rise.at(x + gx / g * LEDGE, y + gy / g * LEDGE), foot = rise.at(x - gx / g * LEDGE, y - gy / g * LEDGE);
         a[o + 7] = Math.max(0, Math.min(1, (h - foot) / Math.max(1, top - foot)));
+        for (let d = -LEDGE; d <= LEDGE; d += 4) a[o + 8] = Math.max(a[o + 8] ?? 0, Math.hypot(...this.slope(x + gx / g * d, y + gy / g * d)));
+      } else {
+        // level ground beside a ledge is its top or its foot: without this the face would come back in bits past its lip
+        let top = h, foot = h;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const v = rise.at(x + dx * LEDGE, y + dy * LEDGE); top = Math.max(top, v); foot = Math.min(foot, v); }
+        a[o + 7] = h - foot > top - h ? 1 : 0;
       }
       const x1 = xs[i + 1], y1 = ys[j + 1];
       if (x1 === undefined || y1 === undefined) return;

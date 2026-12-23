@@ -3,8 +3,11 @@
 //
 // The layout, where it joins the town and what grows here are stand-ins: the design leaves them open. The forest
 // floor is thick with trees; the grass is clearings, joined by a dirt path. Herbs grow in the clearings and redcaps
-// under the trees.
+// under the trees. The ground steps up from the south: the grove lies lowest, a ledge above it is the shelf the path runs
+// along, and the far clearing and the woods in the north-west stand higher still. The pond lies in a hollow of that shelf.
 import { blob, cornerAt, newArea, paint, patch, stroke, TILE, type Area, type Prop } from '../area';
+import { steepIn } from '../height';
+import { ease, sinkWater, terrace } from './shaping';
 
 export const COLS = 40;
 export const ROWS = 24;
@@ -23,6 +26,15 @@ stroke(forest, 'dirt', [[0, 11.5], [3, 11.6], [7, 12.4], [12, 11], [18, 12.2], [
 stroke(forest, 'dirt', [[18.4, 11.8], [19.2, 8.5], [18, 6.5], [19.5, 4.8]], 1.6);                   // a footpath north to the pond
 stroke(forest, 'dirt', [[12.4, 11.2], [13.2, 15], [12, 17.5], [12.8, 19.6]], 1.6);                  // a footpath south to the grove
 blob(forest, 'water', 24.5, 3.5, 2.1, 1.9);                                                           // the pond
+
+// the shelf the path runs along, over the south grove: the footpath goes down to it, and there is a way at each end
+terrace(forest, (x, y) => 16.5 + 2.9 * ease((x - 23) / 4) + 0.26 * Math.sin(x * 1.15) + 0.12 * Math.sin(x * 2.7) - y, 28,
+  [{ x: 12.3, y: 16.4, r: 3.4, run: 3.6 }, { x: 0, y: 16.4, r: 4, run: 3.6 }, { x: 24.5, y: 17.6, r: 3.6, run: 3.6 }]);
+// the far clearing, where the monsters are: a long slope up from the path, and a ledge along its south
+terrace(forest, (x, y) => Math.min(x - 28.4, 18.1 + 0.2 * Math.sin(x * 1.5) - y), 26, [{ x: 28, y: 9, r: 10, run: 3.6 }, { x: 27.5, y: 17.5, r: 4.5, run: 3.6 }]);
+// the woods north of the west glade, climbed from the pond's clearing
+terrace(forest, (x, y) => Math.min(4.9 + 0.26 * Math.sin(x * 1.2 + 1) + 0.12 * Math.sin(x * 2.6) - y, 16 - x), 30, [{ x: 16, y: 3, r: 5, run: 4.5 }]);
+sinkWater(forest, 4.2);
 
 const at = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid']): Prop =>
   ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid });
@@ -50,12 +62,13 @@ const hash = (tx: number, ty: number, salt: number): number => {
 };
 
 // Trees fill the forest floor: one on about half of the tiles whose four corners are all forest floor, a little
-// off-centre. A tree blocks only its trunk, so there is always a way between them.
+// off-centre. A tree blocks only its trunk, so there is always a way between them. None stands on a ledge.
 const trees: Prop[] = [];
 for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
   const deep = ([[0, 0], [1, 0], [0, 1], [1, 1]] as const).every(([dx, dy]) => cornerAt(forest, tx + dx, ty + dy) === 'forest');
   if (!deep || hash(tx, ty, 1) > 0.5) continue;
   const x = tx + 0.5 + (hash(tx, ty, 2) - 0.5) * 0.4, y = Math.max(1.2, ty + 0.75 + (hash(tx, ty, 3) - 0.5) * 0.3);
+  if (steepIn(forest, x * TILE - 10, y * TILE - 10, x * TILE + 10, y * TILE + 6)) continue;
   trees.push(hash(tx, ty, 4) < 0.55 ? pine(`pine-${tx}-${ty}`, x, y) : oak(`oak-${tx}-${ty}`, x, y));
 }
 
