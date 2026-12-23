@@ -61,9 +61,9 @@ export const worldTime: Section = {
     scene({
       say: 'Go to bed, and a new day starts. What you planted has grown, the herbs are back, and the whole world is saved.',
       cuts: [
-        { setup: 'day 4; unwild; plot 12 14; plot 13 14 herb 1; plot 14 14 shroom 2; plot 12 15 herb 1; plot 13 15 herb 1; plot 14 15 shroom 2; area tower; clock 22:30; tp 6.4 7.2; face e; wait 2', keys: n => (n < 14 ? { x: 1 } : {}) },
-        { on: 'starts', setup: 'day 5; unwild; clock 6:10; plot 12 14 herb; plot 13 14 herb; plot 14 14 shroom; plot 12 15 herb; plot 13 15 shroom; plot 14 15 herb; area hill; tp 13.5 16.6; face n; wait 2', look: () => ({ x: 13.6 * TILE, y: 15.6 * TILE, h: 10, zoom: 1.35 }) },
-        { on: 'grown', setup: 'day 5; unwild; clock 6:10; plot 12 14 herb 3; plot 13 14 herb 3; plot 14 14 shroom 3; plot 12 15 herb 3; plot 13 15 shroom 3; plot 14 15 herb 3; area hill; tp 13.5 16.6; face n; wait 2', look: () => ({ x: 13.6 * TILE, y: 15.6 * TILE, h: 10, zoom: 1.35 }) },
+        { setup: 'day 4; unwild; plot 12 15; plot 13 15 herb 1; plot 14 15 shroom 2; plot 12 16 herb 1; plot 13 16 herb 1; plot 14 16 shroom 2; area tower; clock 22:30; tp 6.4 7.2; face e; wait 2', keys: n => (n < 14 ? { x: 1 } : {}) },
+        { on: 'starts', setup: 'day 5; unwild; clock 6:10; plot 12 15 herb; plot 13 15 herb; plot 14 15 shroom; plot 12 16 herb; plot 13 16 shroom; plot 14 16 herb; area hill; tp 13.5 17.6; face n; wait 2', look: () => ({ x: 13.6 * TILE, y: 16.6 * TILE, h: 10, zoom: 1.35 }) },
+        { on: 'grown', setup: 'day 5; unwild; clock 6:10; plot 12 15 herb 3; plot 13 15 herb 3; plot 14 15 shroom 3; plot 12 16 herb 3; plot 13 16 shroom 3; plot 14 16 herb 3; area hill; tp 13.5 17.6; face n; wait 2', look: () => ({ x: 13.6 * TILE, y: 16.6 * TILE, h: 10, zoom: 1.35 }) },
         { on: 'herbs', setup: 'day 5; area forest; clock 6:20; tp 12 12; face e; wait 2', keys: () => ({ x: 1 }) },
       ],
       over: (s, i) => { if (i === 3) over(s, { x: s.world.mage.x, y: s.world.mage.y, h: 50 }, 'save', [{ text: `day ${s.world.time.day}`, lit: true }], while_(s, ['whole']), 90); },

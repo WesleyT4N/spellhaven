@@ -10,6 +10,7 @@
 // 'wall-raised' events. An earth bolt also digs under itself as it flies.
 import { alive, isPillar, type Actor } from './actors';
 import { cornerAt, spotHash, terrainAtPx, TILE, type Area, type Prop } from './area';
+import { steepIn } from './height';
 import { areaOf } from './areas';
 import { LAND, LAND_AREAS, TALL_GRASS } from './data/land';
 import { spellRow, type SpellRow } from './data/spells';
@@ -86,6 +87,7 @@ function layOf(a: Area): Lay {
     const { x, y } = cellMiddle(a, i), ground = terrainAtPx(a, x, y);
     if (ground === 'water') { lay.water[i] = 1; continue; }
     if (ground === 'cobble' || ground === 'planks' || ground === 'stone' || ground === 'rock') continue;
+    if (steepIn(a, x - LAND.cell / 2, y - LAND.cell / 2, x + LAND.cell / 2, y + LAND.cell / 2)) continue;
     if (a.exits.some(e => x >= e.x0 - TILE && x <= e.x1 + TILE && y >= e.y0 - TILE && y <= e.y1 + TILE)) continue;
     if (a.props.some(p => (p.solid || isPlot(p)) && propNear(p, x, y, isPlot(p) ? LAND.cell / 2 - 1 : LAND.cell / 2 - 2))) continue;
     lay.dig[i] = 1;
