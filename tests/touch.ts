@@ -6,13 +6,14 @@
 import assert from 'node:assert/strict';
 import { H, MAX_ASPECT, MIN_ASPECT, setView, view } from '../src/engine/gfx';
 import { RUNES } from '../src/game/data/runes';
+import { SHAPE_IDS } from '../src/game/data/spells';
 import { setTouchSeen } from '../src/engine/input';
 import { play } from '../src/dev/script';
 import { BAR_SLOTS } from '../src/game/bag';
 import { useHint } from '../src/game/useHint';
 import { newWorld } from '../src/game/world';
 import { stateIn } from '../src/game/here';
-import { hotbarPlace, hotbarSlot, hotbarSlotAt, quickSlot, runeSlot, tapTarget } from '../src/scenes/layout';
+import { hotbarPlace, hotbarSlot, hotbarSlotAt, quickSlot, runeSlot, shapeSlot, tapTarget } from '../src/scenes/layout';
 import { clearShown, fanShown, FLICK_DIST, flickCast, flickShape, FLICKS, isRuneButton, mainButtonUse, touchButtonAt, touchButtons, TOUCH_SLOP, USE_NAME } from '../src/scenes/touch';
 import { must } from '../src/must';
 
@@ -84,15 +85,17 @@ for (let aspect = MIN_ASPECT; aspect <= MAX_ASPECT + 0.001; aspect += 0.02) {
   for (let i = 0; i < BAR_SLOTS; i++) for (const p of corners(hotbarSlot(i))) assert.deepEqual(tapTarget(p, touch), { on: 'hotbar', slot: i }, `hotbar slot ${i} on a ${view.w} wide screen`);
   for (let i = 0; i < 2; i++) for (const p of corners(quickSlot(i))) assert.deepEqual(tapTarget(p, touch), { on: 'quick', slot: i }, `quick slot ${i} on a ${view.w} wide screen`);
   for (let i = 0; i < RUNES.length; i++) assert.notEqual(tapTarget(mid(runeSlot(i)), touch)?.on, 'rune');
+  for (let i = 0; i < SHAPE_IDS.length; i++) assert.notEqual(tapTarget(mid(shapeSlot(i)), touch)?.on, 'shape');
   const clear = must(all.find(b => b.id === 'clear'), "all.find(b => b.id === 'clear')");
   assert.notEqual(tapTarget(clear, { touch: true, clear: false })?.on, 'button', 'a clear button that is not shown takes no touch');
   assert.equal(tapTarget({ x: 40, y: H - 120 }, touch), null, 'bare ground');
   setTouchSeen(false);
   assert.equal(hotbarPlace().gap, 3);
-  // and with a mouse: no touch buttons, so the rune bar's slots are clicked, and each bar's slots are their own
+  // and with a mouse: no touch buttons, so the spell bar's slots are clicked, and each bar's slots are their own
   const mouse = { touch: false, clear: false };
   for (const b of all) assert.notEqual(tapTarget(b, mouse)?.on, 'button', 'no touch buttons without a touch');
   for (let i = 0; i < RUNES.length; i++) for (const p of corners(runeSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'rune', slot: i });
+  for (let i = 0; i < SHAPE_IDS.length; i++) for (const p of corners(shapeSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'shape', slot: i });
   for (let i = 0; i < BAR_SLOTS; i++) for (const p of corners(hotbarSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'hotbar', slot: i });
   for (let i = 0; i < 2; i++) for (const p of corners(quickSlot(i))) assert.deepEqual(tapTarget(p, mouse), { on: 'quick', slot: i });
   assert.equal(tapTarget({ x: view.w / 2, y: H / 2 }, mouse), null);

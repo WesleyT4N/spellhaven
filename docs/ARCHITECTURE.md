@@ -20,7 +20,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 
 **Screen, sound and input.** [Scenes, overlays and HUD](architecture/scenes.md) · [The HD stage](architecture/hd-stage.md) · [Ground shadows](architecture/ground-shadows.md) · [Ink outlines](architecture/ink-outlines.md) · [Sound](architecture/sound.md) · [Input and controls](architecture/input.md) · [Settings and the options menu](architecture/settings.md)
 
-**Tools, tests and builds.** [Verification tools](architecture/verification-tools.md) · [Playtest menus, snapshots, moments and replays](architecture/playtest-tools.md) · [Asset lab](architecture/asset-lab.md) · [Testing and CI](architecture/testing.md) · [Build and publish](architecture/build.md) · [Releases and the apps](architecture/releases.md)
+**Tools, tests and builds.** [Verification tools](architecture/verification-tools.md) · [Playtest menus, snapshots, moments and replays](architecture/playtest-tools.md) · [Asset lab](architecture/asset-lab.md) · [Explainer videos](architecture/explainers.md) · [Testing and CI](architecture/testing.md) · [Build and publish](architecture/build.md) · [Releases and the apps](architecture/releases.md)
 
 **What is missing.** [Not here yet](architecture/not-here-yet.md)
 

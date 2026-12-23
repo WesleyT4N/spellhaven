@@ -9,6 +9,10 @@ import { openGame } from '../scripts/drive';
 import { serveBuild } from '../scripts/serve';
 import { EFFECTS } from '../src/game/fx';
 import type { LabHook } from '../src/dev/lab';
+import { LEFT_W, RIGHT_W } from '../src/dev/lab/stage';
+import { H, within } from '../src/engine/gfx';
+import { hotbarSlot, runeSlot, shapeSlot } from '../src/scenes/layout';
+import type { Rect } from '../src/scenes/ui';
 
 const ASSETS = new URL('../assets/', import.meta.url).pathname;
 const walk = (dir: string): string[] => readdirSync(join(ASSETS, dir), { withFileTypes: true })
@@ -28,6 +32,29 @@ const stage = (): Promise<{ colours: number; hash: number }> => game.page.evalua
   for (let i = 0; i < px.length; i += 4) { const v = ((px[i] ?? 0) << 16) | ((px[i + 1] ?? 0) << 8) | (px[i + 2] ?? 0); seen.add(v); hash = (hash * 31 + v) | 0; }
   return { colours: seen.size, hash };
 });
+/** Where the 3D stage's canvas lies across the window, and how much wider than tall it shows one of its own pixels. */
+const stagePlace = (): Promise<{ left: number; right: number; window: number; squeeze: number }> => game.page.evaluate(async () => {
+  // it is put in its place as a frame is drawn, so let the next one through first
+  await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  const cv = document.getElementById('hd');
+  if (!(cv instanceof HTMLCanvasElement)) throw new Error('no canvas with the id "hd"');
+  const r = cv.getBoundingClientRect();
+  return { left: r.left, right: r.right, window: window.innerWidth, squeeze: (r.width / cv.width) / (r.height / cv.height) };
+});
+/** How many pixels of two screenshots of the same size plainly differ. */
+const changed = (a: Buffer, b: Buffer): Promise<number> => game.page.evaluate(async pics => {
+  const [p, q] = await Promise.all(pics.map(async pic => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${pic}`)).blob());
+    const c = new OffscreenCanvas(img.width, img.height).getContext('2d');
+    if (!c) throw new Error('no 2D canvas');
+    c.drawImage(img, 0, 0);
+    return c.getImageData(0, 0, img.width, img.height).data;
+  }));
+  if (!p || !q || p.length !== q.length) throw new Error('the two pictures are not the same size');
+  let n = 0;
+  for (let i = 0; i < p.length; i += 4) if ([0, 1, 2].some(k => Math.abs((p[i + k] ?? 0) - (q[i + k] ?? 0)) > 8)) n++;
+  return n;
+}, [a.toString('base64'), b.toString('base64')]);
 try {
   // F2 opens it over the game and shows the two panels
   assert.equal(await lab(l => l.isOpen()), false);
@@ -105,13 +132,22 @@ try {
   await game.run('labcast steam; labstep 60; shot lab-ground');
   assert.ok((await lab(l => l.log())).some(line => line.includes('spell-cast actor=mage spell=steam')), 'the spell went off');
   assert.ok((await stage()).colours > 30, 'the town is drawn between the panels');
+  // the 3D stage fills its canvas, so its canvas lies between the panels alone: any wider and the world is stretched
+  const gap = await stagePlace();
+  assert.ok(Math.abs(gap.left - LEFT_W) <= 2 && Math.abs(gap.right - (gap.window - RIGHT_W)) <= 2, `the stage lies between the panels: ${JSON.stringify(gap)}`);
+  assert.ok(Math.abs(gap.squeeze - 1) < 0.01, `its pixels are square: ${JSON.stringify(gap)}`);
   await game.run('labcast fireball; labstep 80');
   assert.ok(await lab(l => l.world?.areas.town?.actors.some(a => a.hp < a.maxHp && a.kind === 'monster')), 'the fireball hurt the dummy he faces');
   // the Hitboxes switch draws the dev boxes over the test ground and lists what the colours mean
+  // (no step between the pictures, so nothing but the boxes can differ)
   const noBoxes = await game.page.locator('#game').screenshot();
-  await game.run('labview boxes=true; labstep 1; shot lab-hitboxes');
+  await game.run('labview boxes=false');
+  const still = await changed(noBoxes, await game.page.locator('#game').screenshot());
+  assert.ok(still < 100, `the picture holds still while the game does: ${still} pixels changed`);
+  await game.run('labview boxes=true; shot lab-hitboxes');
   assert.ok(await game.page.locator('.lab', { hasText: 'hurt box: spells land here' }).count() > 0, 'the legend is in the panel');
-  assert.ok(!noBoxes.equals(await game.page.locator('#game').screenshot()), 'the boxes are drawn');
+  const boxed = await changed(noBoxes, await game.page.locator('#game').screenshot());
+  assert.ok(boxed > 5000, `the boxes are drawn over the world: ${boxed} pixels changed`);
   await game.run('labview boxes=false');
   // real keys at quarter speed, on the game's own clock: a quick tap is not lost between two slow steps
   await lab(l => l.view({ speed: 0.25 }));
@@ -122,11 +158,31 @@ try {
   // the aim lock key takes a dummy as its target
   await game.page.keyboard.press('KeyL');
   await game.page.waitForFunction(() => window.spellhavenLab.log().some((l: string) => l.includes('lock-on target=lab:dummy')), undefined, { timeout: 5000 });
+  // a click presses what is drawn under it, though the HUD is laid out in the space between the panels: a rune, a shape, then an empty hotbar slot
+  const clickSlot = async (slot: () => Rect): Promise<void> => {
+    const cv = await game.page.locator('#game').boundingBox();
+    if (!cv) throw new Error('the game canvas is not on the page');
+    const k = cv.height / H;
+    let at = slot();
+    within({ x: 0, w: Math.round((cv.width - LEFT_W - RIGHT_W) / k) }, () => { at = slot(); });
+    await game.page.mouse.click(LEFT_W + (at.x + at.w / 2) * k, cv.y + (at.y + at.h / 2) * k);
+  };
+  await clickSlot(() => runeSlot(0));
+  await game.page.waitForFunction(() => window.spellhavenLab.log().some((l: string) => l.includes('rune-pressed rune=fire')), undefined, { timeout: 5000 });
+  await clickSlot(() => shapeSlot(2));
+  await game.page.waitForFunction(() => window.spellhavenLab.log().some((l: string) => l.includes('shape-pressed shape=ring')), undefined, { timeout: 5000 });
+  await clickSlot(() => hotbarSlot(3));
+  await game.page.waitForFunction(() => window.spellhavenLab.world?.bag.held === 3, undefined, { timeout: 5000 });
+  await clickSlot(() => hotbarSlot(0));
+  await game.page.waitForFunction(() => window.spellhavenLab.world?.bag.held === 0, undefined, { timeout: 5000 });
   await game.hook(r => r.manual(true));
   await lab(l => l.view({ speed: 1 }));
   // the game the lab was opened over did not move
   await game.page.keyboard.press('F2');
   assert.equal(await game.hook(r => r.world.step), under);
+  await game.run('wait 1'); // draws a frame of the game
+  const whole = await stagePlace();
+  assert.ok(whole.left === 0 && whole.right === whole.window && Math.abs(whole.squeeze - 1) < 0.01, `back in the game the stage has the whole screen: ${JSON.stringify(whole)}`);
   await game.page.keyboard.press('F2');
   assert.deepEqual(game.errors, []);
 

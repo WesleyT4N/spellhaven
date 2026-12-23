@@ -127,20 +127,22 @@ export const wasPressed = (...codes: string[]): boolean => anyPressed(codes);
 export const pressedKeys = (): string[] => [...pressed];
 /** Which way the mouse wheel turned since the last step: 1 down, -1 up, 0 not at all. */
 export const wheelTurn = (): 1 | -1 | 0 => (wheel > 0 ? 1 : wheel < 0 ? -1 : 0);
+/** A point the pointer was at, as the part of the screen in use measures it (`within` in gfx.ts): the pointer is followed across the whole window. */
+const inView = <P extends { x: number }>(p: P): P => (view.x ? { ...p, x: p.x - view.x } : p);
 /** Every tap and click since the last step, oldest first. */
-export const taps = (): readonly Tap[] => tapList;
+export const taps = (): readonly Tap[] => (view.x ? tapList.map(inView) : tapList);
 /** The fingers (not the walk stick) let go since the last step, and how far each slid. */
 export const lifts = (): readonly Lift[] => liftList;
 /** Each finger that is down (not the walk stick): its pointer id, where it went down, and how far it has slid since (dx, dy), in game pixels. */
 export const fingersDown = (): Array<{ id: number; x: number; y: number; dx: number; dy: number }> =>
-  [...fingers.entries()].map(([id, f]) => ({ id, x: f.x0, y: f.y0, dx: f.x - f.x0, dy: f.y - f.y0 }));
+  [...fingers.entries()].map(([id, f]) => ({ id, x: f.x0 - view.x, y: f.y0, dx: f.x - f.x0, dy: f.y - f.y0 }));
 /** Where the screen was first tapped or clicked this step, in game pixels, or null. */
-export const tapped = (): { x: number; y: number } | null => tapList[0] ?? null;
+export const tapped = (): { x: number; y: number } | null => taps()[0] ?? null;
 
 /** Where the pointer that is held down is now, in game pixels, or null while none is down. */
-export const pointerHeld = (): { x: number; y: number } | null => (drag.id < 0 ? null : { x: drag.x, y: drag.y });
+export const pointerHeld = (): { x: number; y: number } | null => (drag.id < 0 ? null : { x: drag.x - view.x, y: drag.y });
 /** Where a held pointer was let go this step, in game pixels, or null. */
-export const pointerDropped = (): { x: number; y: number } | null => dropList[0] ?? null;
+export const pointerDropped = (): { x: number; y: number } | null => { const p = dropList[0]; return p ? inView(p) : null; };
 
 /** How far the thumb must travel (CSS pixels) before the stick counts as pushed. */
 const STICK_DEAD = 10;
@@ -189,8 +191,8 @@ function fieldEl(canvas: HTMLCanvasElement): HTMLInputElement {
  */
 export function textField(r: { x: number; y: number; w: number; h: number }, value: string, max: number): string | null {
   if (!host) return null;
-  const el = fieldEl(host), box = host.getBoundingClientRect(), kx = box.width / view.w, ky = box.height / view.h;
-  Object.assign(el.style, { left: `${box.left + r.x * kx}px`, top: `${box.top + r.y * ky}px`, width: `${r.w * kx}px`, height: `${r.h * ky}px`, display: 'block' });
+  const el = fieldEl(host), box = host.getBoundingClientRect(), k = box.height / view.h; // game pixels are square, and the height is never narrowed (`within`)
+  Object.assign(el.style, { left: `${box.left + (view.x + r.x) * k}px`, top: `${box.top + r.y * k}px`, width: `${r.w * k}px`, height: `${r.h * k}px`, display: 'block' });
   el.maxLength = max;
   const typed = field.edited ? el.value : null;
   field.edited = false;

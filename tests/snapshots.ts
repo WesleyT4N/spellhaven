@@ -50,7 +50,7 @@ assert.ok(nightOn(night), 'the bell rings within half a minute');
 const ROOT = resolve(import.meta.dirname, '..');
 /** Pages about how the game is built, how it is drawn or worked, or its tools: there is no moment of play to show for them. */
 const NOTHING_TO_PLAY = [
-  'areas', 'asset-lab', 'assets', 'build', 'content-tables', 'events', 'features', 'folders', 'input', 'loop', 'not-here-yet',
+  'areas', 'asset-lab', 'assets', 'build', 'content-tables', 'events', 'explainers', 'features', 'folders', 'input', 'loop', 'not-here-yet',
   'playtest-tools', 'plugging-in', 'releases', 'saves', 'script', 'settings', 'sound', 'testing', 'verification-tools', 'world',
 ];
 const pages = readdirSync(join(ROOT, 'docs/architecture')).map(f => f.replace(/\.md$/, '')), shown = TOPICS.flatMap(t => t.pages);

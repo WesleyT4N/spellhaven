@@ -35,6 +35,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run test:e2e` | The dev build, its HUD and asset lab, and the script editor page in a headless browser (run `npm run build` and `npm run build:editor` first) |
 | `npm run sim -- "walk e 60; rune 1; cast; wait 60"` | Play the rules from a terminal and print what happened (`--map`, `--json`, `--seed n`) |
 | `npm run drive -- "rune 1; cast; wait 40; shot cast"` | Drive the dev build in a headless browser and save screenshots to `shots/` (run `npm run build` first) |
+| `npm run explain` | List the architecture doc's explainer videos and which may be out of date; `-- <section>` films one into `films/` (run `npm run build` first; needs ffmpeg and the recorded narration, see `docs/architecture/explainers.md`) |
 | `npm run same` | Play the same games on this checkout and on the commit the branch left `main` at (`--base <ref>` for another), step for step, and stop at the first difference: the check for a change that should leave the game alone |
 | `npm run replay -- <file or code>` | Play a recording copied from the dev build's Cheats menu and print what happened (`--from <seconds>`, `--map`, `--json`) |
 | `npm run perf` | Measure frame time, canvas calls, allocations and load time of the build in a headless browser, on a desktop and a phone profile (`--only <scene>`, `--profile`, `--json <file>`, `--sites` to name allocations by place, `--load` for how the page opens over a phone's network; run `npm run build` first). For comparing builds on one machine |

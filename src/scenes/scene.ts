@@ -10,6 +10,9 @@ export interface Scene {
   /** Draw text straight onto the screen, at the screen's own resolution so it stays sharp. `scale` is screen
    *  pixels per game pixel; the context is already scaled, so coordinates are still game pixels. */
   drawText?(c: Ctx, scale: number): void;
+  /** The part of the screen's width its world is shown in, in game pixels, when that is not all of it: the HD stage's
+   *  canvas is laid over that part alone (the asset lab's test ground, between the panels). */
+  worldPart?(): { x: number; w: number } | null;
   /** The page is being hidden or closed. The play scene saves here. */
   leave?(): void;
 }

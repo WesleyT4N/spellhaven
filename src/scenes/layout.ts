@@ -8,6 +8,7 @@ import { H, view } from '../engine/gfx';
 import { touchActive } from '../engine/input';
 import { BAR_SLOTS } from '../game/bag';
 import { RUNES } from '../game/data/runes';
+import { SHAPE_IDS } from '../game/data/spells';
 import type { World } from '../game/world';
 import { inRect, type Rect } from './ui';
 import { touchButtonAt, touchButtons, type TouchButtonId } from './touch';
@@ -15,7 +16,7 @@ import { touchButtonAt, touchButtons, type TouchButtonId } from './touch';
 type Point = { x: number; y: number };
 
 /**
- * Where the hotbar sits: bottom middle, under the rune bar. With touch buttons on screen it is in the same place
+ * Where the hotbar sits: bottom middle, under the spell bar. With touch buttons on screen it is in the same place
  * and its slots are tapped. On a narrow screen it would run under the dodge button, so there it closes up and
  * slides left to stay clear of the buttons (tests/touch.ts).
  */
@@ -33,12 +34,23 @@ export function hotbarPlace(): { x: number; gap: number } {
 /** The box of hotbar slot i. */
 export const hotbarSlot = (i: number): Rect => { const p = hotbarPlace(); return { x: p.x + i * (BAR + p.gap), y: BAR_Y, w: BAR, h: BAR }; };
 
-/** The rune bar: four slots, bottom middle, above the hotbar. It shows while the staff is in hand. */
-export const RUNE_SLOT = 34, RUNE_Y = H - 80;
-const RUNE_GAP = 40;
+/**
+ * The spell bar, bottom middle, above the hotbar: the four rune slots, then the four shape slots, a little smaller.
+ * It shows while the staff is in hand. Where the screen is too narrow for it between the keys in the two bottom
+ * corners (the asset lab's test ground in a small window), it closes up.
+ */
+export const RUNE_SLOT = 34, RUNE_Y = H - 80, SHAPE_SLOT = 30;
+const CORNERS = 132;
+function spellBar(): { x: number; gap: number; shapes: number } {
+  const runes = (gap: number): number => RUNES.length * (RUNE_SLOT + gap) + gap;
+  const width = (gap: number): number => runes(gap) + SHAPE_IDS.length * (SHAPE_SLOT + gap) - gap;
+  const gap = width(6) <= view.w - CORNERS ? 6 : 2, x = Math.round(view.w / 2) - width(gap) / 2;
+  return { x, gap, shapes: x + runes(gap) };
+}
 /** The box of rune slot i. */
-export const runeSlot = (i: number): Rect =>
-  ({ x: Math.round(view.w / 2) - (RUNES.length * RUNE_GAP - 6) / 2 + i * RUNE_GAP, y: RUNE_Y, w: RUNE_SLOT, h: RUNE_SLOT });
+export const runeSlot = (i: number): Rect => { const b = spellBar(); return { x: b.x + i * (RUNE_SLOT + b.gap), y: RUNE_Y, w: RUNE_SLOT, h: RUNE_SLOT }; };
+/** The box of shape slot i, in the order of SHAPE_IDS. */
+export const shapeSlot = (i: number): Rect => { const b = spellBar(); return { x: b.shapes + i * (SHAPE_SLOT + b.gap), y: RUNE_Y + (RUNE_SLOT - SHAPE_SLOT) / 2, w: SHAPE_SLOT, h: SHAPE_SLOT }; };
 
 /** The walk stick, bottom left, on a touch screen. */
 export const STICK: Rect = { x: 24, y: H - 99, w: 83, h: 83 };
@@ -60,6 +72,8 @@ const slotAt = (p: Point, n: number, box: (i: number) => Rect): number | null =>
 export const hotbarSlotAt = (p: Point): number | null => slotAt(p, BAR_SLOTS, hotbarSlot);
 /** Which rune slot a point of the screen is on (0 to 3), or null. */
 export const runeSlotAt = (p: Point): number | null => slotAt(p, RUNES.length, runeSlot);
+/** Which shape slot a point of the screen is on (0 to 3), or null. */
+export const shapeSlotAt = (p: Point): number | null => slotAt(p, SHAPE_IDS.length, shapeSlot);
 /** Which quick slot a point of the screen is on (0 or 1), or null. */
 export const quickSlotAt = (p: Point): number | null => slotAt(p, 2, quickSlot);
 
@@ -67,6 +81,7 @@ export const quickSlotAt = (p: Point): number | null => slotAt(p, 2, quickSlot);
 export type TapTarget =
   | { on: 'button'; id: TouchButtonId }
   | { on: 'rune'; slot: number }
+  | { on: 'shape'; slot: number }
   | { on: 'hotbar'; slot: number }
   | { on: 'quick'; slot: number };
 
@@ -81,7 +96,8 @@ export interface TapScreen {
 /**
  * The one thing a tap or click at this point presses, or null for bare ground. The order things claim it in:
  * a touch button first, while the touch buttons are on screen (one that is not shown takes no touch); then a
- * slot of the rune bar, which takes clicks only without touch buttons (with them the rune buttons do that job);
+ * slot of the spell bar, a rune or a shape, which takes clicks only without touch buttons (with them the rune
+ * buttons and the flick fan do that job);
  * then a hotbar slot; then a quick slot.
  */
 export function tapTarget(p: Point, screen: TapScreen): TapTarget | null {
@@ -89,6 +105,8 @@ export function tapTarget(p: Point, screen: TapScreen): TapTarget | null {
   if (b && (b.id !== 'clear' || screen.clear)) return { on: 'button', id: b.id };
   const rune = screen.touch ? null : runeSlotAt(p);
   if (rune !== null) return { on: 'rune', slot: rune };
+  const shape = screen.touch ? null : shapeSlotAt(p);
+  if (shape !== null) return { on: 'shape', slot: shape };
   const bar = hotbarSlotAt(p);
   if (bar !== null) return { on: 'hotbar', slot: bar };
   const quick = quickSlotAt(p);
