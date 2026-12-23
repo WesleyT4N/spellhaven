@@ -15,7 +15,7 @@
   "knockout": { "sheet": "characters/mage/knockout.png", "frames": 7, "fps": 10, "note": "falling forward onto his belly when his HP runs out, the staff down beside him: played once, then he lies on its last frame until he wakes" },
   "cast": { "sheet": "characters/mage/cast.png", "frames": 6, "fps": 10, "note": "the throw, for spells that fly (fireball, magma shot); the hand is empty: the spell's own particles show what is thrown" },
   "staffTip": {
-    "across": { "south": 43, "east": 41, "north": 19, "west": 22, "south-east": 44, "north-east": 21, "north-west": 21, "south-west": 43 },
+    "across": { "south": 43, "east": 41, "north": 19, "west": 22, "south-east": 42, "north-east": 21, "north-west": 21, "south-west": 43 },
     "held": 32,
     "note": "where the tip of his staff is in a cell, by the way he faces; a clip that lifts the staff gives its height frame by frame in its own tip list. The glow of a charging spell sits on it"
   },
