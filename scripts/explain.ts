@@ -19,6 +19,7 @@ import { build } from 'esbuild';
 import { isList, isRecord, isStrings } from '../src/guards';
 import { must } from '../src/must';
 import { openGame, type Game } from './drive';
+import { takeScreens } from './explain/screens';
 import type { Section, VoiceLine } from './explain/section';
 
 const FPS = 30, W = 1280, H = 720, PAGES = 'docs/architecture', FILMED = 'scripts/explain/filmed.json';
@@ -71,11 +72,11 @@ const run = (cmd: string, a: string[]): Promise<void> => new Promise((done, fail
 interface Take { frames: number; sounds: Array<{ t: number; path: string }> }
 /** Play one scene in a browser of its own; `stills` keeps only those seconds of it. */
 async function shoot(s: Section, i: number, line: VoiceLine, code: string, dir: string, stills?: number[]): Promise<Take> {
-  const g: Game = await openGame({ width: W, height: H });
+  const screens = await takeScreens(must(s.scenes[i], 'a scene').screens ?? {}), g: Game = await openGame({ width: W, height: H });
   try {
     await g.page.addScriptTag({ content: code });
     const only = stills?.map(t => Math.round(t * FPS)) ?? null;
-    const frames = await g.page.evaluate(([id, n, l, o]) => window.filming.open(id, n, l, o), [s.id, i, line, only] as const);
+    const frames = await g.page.evaluate(([id, n, l, o, p]) => window.filming.open(id, n, l, o, p), [s.id, i, line, only, screens] as const);
     for (const f of only?.filter(n => n < frames) ?? Array.from({ length: frames }, (_, n) => n)) {
       const jpeg = await g.page.evaluate(n => window.filming.frame(n), f);
       writeFileSync(stills ? `${OUT}/${s.id}-${i + 1}-${(f / FPS).toFixed(1)}.jpg` : `${dir}/${i}-${String(f).padStart(4, '0')}.jpg`, Buffer.from(jpeg, 'base64'));

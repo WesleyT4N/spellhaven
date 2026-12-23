@@ -4,5 +4,49 @@
     "world.md": "e4387e007615",
     "events.md": "edb8cd601737",
     "saves.md": "b878326fbc49"
+  },
+  "world-time": {
+    "day-loop.md": "04648367d8ed",
+    "areas.md": "a80c963b0130",
+    "tide.md": "baaf5acecdbe",
+    "land.md": "6bf3dedf87f8",
+    "saves.md": "4d0f47060cc8"
+  },
+  "mage-spells": {
+    "mage.md": "e00727ac9ee5",
+    "runes.md": "22c9eb0a25a9",
+    "spells.md": "890373b2b949",
+    "states.md": "10290fb88d57",
+    "skills.md": "d21503298b01"
+  },
+  "gameplay": {
+    "content-tables.md": "0afbe30a099f",
+    "features.md": "e9fa2dbe341e",
+    "plugging-in.md": "6204a3a93075"
+  },
+  "villagers-requests": {
+    "villagers.md": "19bc70aadbf8",
+    "requests.md": "d391f0051ff4",
+    "quests.md": "234e8ec500bf"
+  },
+  "store-alchemy": {
+    "store.md": "2011f4fdf38b",
+    "garden.md": "554a8814a701",
+    "drops.md": "580491817b21",
+    "tower-upgrades.md": "90e6716e6513"
+  },
+  "monsters-night": {
+    "monsters.md": "183b3ed2488f",
+    "defense-night.md": "6af15c81e6f7",
+    "hit-feel.md": "f935ec8cda56"
+  },
+  "the-mine": {
+    "mine.md": "ff001a05266a"
+  },
+  "towns-memory": {
+    "memory.md": "e551820a2fb4"
+  },
+  "growing-town": {
+    "growing-town.md": "678f83e78b26"
   }
 }
