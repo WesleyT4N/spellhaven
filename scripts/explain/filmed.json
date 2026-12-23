@@ -37,7 +37,7 @@
   },
   "monsters-night": {
     "monsters.md": "183b3ed2488f",
-    "defense-night.md": "ecfa0577c355",
+    "defense-night.md": "3cd2baa3679d",
     "hit-feel.md": "f935ec8cda56"
   },
   "the-mine": {
@@ -50,7 +50,7 @@
     "growing-town.md": "6cd5353925a5"
   },
   "scenes-input": {
-    "scenes.md": "f506f95cabf4",
+    "scenes.md": "8cbb4f11e56d",
     "input.md": "9233e1a35a5d",
     "settings.md": "89ed956b62e8"
   },
@@ -88,7 +88,7 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "12631fd33be0",
+    "testing.md": "e31bbc880ffc",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "a8d5e4e0e7fb"
   },

@@ -1,26 +1,11 @@
 // "Monsters and defense night": how a monster thinks and hits, and the raids. Tab "Monsters and defense night" of the shareable doc.
 import { TILE } from '../../../src/game/area';
-import { wayToInn } from '../../../src/game/defense';
-import { GATES } from '../../../src/game/data/waves';
-import { near, press, raidDay, scene, spell, strip, while_ } from '../cuts';
+import { near, press, raidDay, scene, spell, strip } from '../cuts';
 import type { Section } from '../section';
-import { COLORS, type Shot } from '../shot';
+import type { Shot } from '../shot';
 
 const GLADE = 'day 2; area forest; teach; clock 11:00; mana 999; tp 25.5 11.8; face e; wait 2';
 const foe = (s: Shot): { state: string; x: number; y: number } | undefined => s.world.areas[s.world.mage.area]?.actors.find(a => a.id.startsWith('dev:'));
-
-/** The road each gate's monsters take to the inn's door, as the raid's own map of the ground gives it, drawn in dots. */
-function roads(s: Shot, k: number): void {
-  if (k <= 0) return;
-  const c = s.c;
-  for (const gate of Object.values(GATES)) {
-    let at: { x: number; y: number } | null = { x: gate.x, y: gate.y };
-    for (let n = 0; at && n < 160; n++) {
-      if (n % 2 === 0 && n / 90 < k) { const p = s.spot(at.x, at.y), r = 7 + 2 * Math.sin(s.t * 7 - n * 0.5); c.fillStyle = COLORS.ink; c.beginPath(); c.arc(p.x, p.y, r + 3, 0, 7); c.fill(); c.fillStyle = COLORS.gold; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill(); }
-      at = wayToInn(s.world, at.x, at.y);
-    }
-  }
-}
 
 export const monstersNight: Section = {
   id: 'monsters-night', title: 'Monsters and defense night', tab: 'Monsters and defense night',
@@ -49,9 +34,13 @@ export const monstersNight: Section = {
       ],
     }),
     scene({
-      say: "Every third night, at nine, they come for the town. The ground is marked with the shortest way to the inn's door, and they all follow it.",
-      cuts: [{ ready: s => { raidDay(s, 'clock 20:59; tp 28 15.4; face w; wait 200; wave 3; wait 300'); }, speed: 1.2, look: (_, t) => ({ x: 25 * TILE, y: (13.4 + Math.min(2, t * 0.3)) * TILE, zoom: 1 }) }],
-      over: s => { roads(s, while_(s, ['marked']) * Math.min(1, (s.t - s.at('marked')) / 1.6 + 0.2)); },
+      say: 'Every third night, at nine, they come for the town. Red arrows on the roads show the way they will take, so you know where to set your defenses.',
+      cuts: [
+        { ready: s => { raidDay(s, 'clock 20:59; tp 28 15.4; face w; wait 200; wave 3; wait 300'); }, speed: 1.2, look: (_, t) => ({ x: 25 * TILE, y: (13.4 + Math.min(2, t * 0.3)) * TILE, zoom: 1 }) },
+        { on: 'Red', ready: s => { raidDay(s, 'clock 12:00; give barrier 2; tp 32 13.6; face e; wait 2; hold barrier; wait 30'); }, look: (_, t) => ({ x: (28 + Math.min(4, t * 1.2)) * TILE, y: 14 * TILE, zoom: 1 }) },
+        // the arrows bend round the dome's ring as it is set down
+        { on: 'set', keys: press({ 1: { cast: true } }), look: () => ({ x: 32 * TILE, y: 14 * TILE, zoom: 1 }) },
+      ],
       tail: 1.8,
     }),
     scene({
