@@ -49,10 +49,11 @@ export function level(a: Area, cx: number, cy: number, rx: number, ry: number, h
   });
 }
 
-/** Lay the ground under an area's water, and `run` tiles of its banks, down at 0. */
-export function sinkWater(a: Area, run = 1.5): void {
-  const water = TERRAINS.indexOf('water'), at: Array<[number, number]> = [];
-  a.corners.forEach((t, k) => { if (t === water) at.push([k % (a.cols + 1), Math.floor(k / (a.cols + 1))]); });
+/** Lay the ground under an area's water, and `run` tiles of its banks, down at 0. `more` names corner points that are water only at times (what the tide covers). */
+export function sinkWater(a: Area, run = 1.5, more: readonly number[] = []): void {
+  const water = TERRAINS.indexOf('water'), at: Array<[number, number]> = [], put = (k: number): void => { at.push([k % (a.cols + 1), Math.floor(k / (a.cols + 1))]); };
+  a.corners.forEach((t, k) => { if (t === water) put(k); });
+  more.forEach(put);
   if (!at.length) return;
   shape(a, (x, y, had) => {
     let near = Infinity;

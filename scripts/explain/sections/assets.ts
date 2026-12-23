@@ -1,4 +1,4 @@
-// "Assets": a drawing a file, how they are packed, flat ground and standing people, the light, and the asset lab. Tab "Assets".
+// "Assets": a drawing a file, how they are packed, the ground, models and standing people, the light, and the asset lab. Tab "Assets".
 import { TILE } from '../../../src/game/area';
 import { keysOf } from '../../../src/guards';
 import { scene, strip, while_ } from '../cuts';
@@ -70,9 +70,9 @@ export const assets: Section = {
     }),
     scene({
       screens: frames('m', MODEL_TURNS, () => ({ page: 'lab', tab: 'models', entry: 'models/props/cottage.glb#0', steps: 4, view: { zoom: 2 } })),
-      say: 'The ground lies flat in a three dimensional world. Buildings are real models. People are drawings standing up, always facing you.',
+      say: 'The ground is a real surface, with hills and rocky ledges. Buildings are real models. People are drawings standing up, always facing you.',
       cuts: [
-        { setup: TOWN, look: (_, t) => ({ x: (22 + t * 0.7) * TILE, y: 17 * TILE, zoom: 1.15 }), keys: () => ({ x: 0.5 }) },
+        { setup: 'unwild; area hill; clock 9:30; tp 19.8 16.8; face n; wait 2', look: (_, t) => ({ x: (17 + t * 0.5) * TILE, y: 13.5 * TILE, zoom: 1.25 }), keys: () => ({ y: -1 }) },
         { on: 'buildings', setup: TOWN },
         { on: 'people', setup: `${TOWN}; tp 22 13.6; face n`, look: s => ({ x: s.world.mage.x, y: s.world.mage.y, h: 16, zoom: 1.9 }), keys: n => { const turn = n * Math.PI / 60; return { x: Math.cos(turn), y: Math.sin(turn) }; } },
       ],

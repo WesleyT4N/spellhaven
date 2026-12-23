@@ -74,7 +74,7 @@
   },
   "assets": {
     "assets.md": "5b833c25f66d",
-    "hd-stage.md": "bfc3fc887b84",
+    "hd-stage.md": "5b69062533f6",
     "ink-outlines.md": "04662e02f6a3",
     "ground-shadows.md": "7732cf6f6d40",
     "sound.md": "cade97ea364d",
@@ -88,7 +88,7 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "e31bbc880ffc",
+    "testing.md": "d03cc2e64684",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "a8d5e4e0e7fb"
   },

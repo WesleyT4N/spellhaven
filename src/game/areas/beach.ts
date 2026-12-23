@@ -9,7 +9,9 @@
 // The layout and what is gathered here are stand-ins: seashells (to sell; the ones out on the flats only at low
 // tide), salt crusts on the rocks (the store's Moon salt) and driftwood (firewood).
 import { blob, newArea, paint, patch, stroke, TILE, type Area, type Prop } from '../area';
-import { carve, hollow, seaHeights } from './sea';
+import { WEATHER } from '../data/skies';
+import { carve, covered, HIGH_LEVEL, hollow, seaHeights } from './sea';
+import { ease, shape, sinkWater, terrace } from './shaping';
 
 export const COLS = 44;
 export const ROWS = 26;
@@ -35,6 +37,14 @@ const heights = seaHeights(beach);
 hollow(beach, heights, NET_FLAT.x, NET_FLAT.y, 2.8, 1.5, 1.6);
 carve(beach, heights, [[35.6, 15.6], [CREEK_NECK.x, CREEK_NECK.y], [36.4, 19], [37.2, 21.4], [37.6, 23]], 1.2, 3.5);
 beach.sea = heights;
+
+// How high the land stands: dunes rise from the high-water line to the foot of a bluff, which the grass and the trees are on
+// top of. The road comes down through a gap in it, and in the east it reaches out over the sand as the headland. All that a
+// thunderstorm's high water covers lies at 0, as every water does.
+shape(beach, (x, y) => (24 + 5 * Math.sin(x * 0.9)) * ease((13.5 - y) / 8));
+terrace(beach, (x, y) => 5.7 - 1.7 * Math.exp(-(((x - 9) / 3.6) ** 2)) - 1.8 * Math.exp(-(((x - 31) / 4) ** 2)) + 4.6 * ease((x - 36.4) / 2.4)
+  + 0.24 * Math.sin(x * 1.3) + 0.12 * Math.sin(x * 2.9) - y, 36, [{ x: 22.3, y: 5.6, r: 4.6, run: 5 }]);
+sinkWater(beach, 2, covered(beach, HIGH_LEVEL + WEATHER.surge));
 
 const at = (id: string, sprite: string, tx: number, ty: number, w: number, h: number, footY: number, solid?: Prop['solid']): Prop =>
   ({ id, sprite: `props/${sprite}.png`, x: Math.round(tx * TILE), y: Math.round(ty * TILE), w, h, foot: { x: w / 2, y: footY }, solid });
