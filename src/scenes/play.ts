@@ -177,8 +177,8 @@ export class PlayScene implements Scene {
   private warmFor: Area | null = null;
   /** This frame's props that stand still, and the ink id each one's model got when the still scenery was recorded (in the same order). */
   private stills: Prop[] = []; private stillIds: number[] = [];
-  /** The HD stage's sheets and atlases for this scene's world (hdView.ts). */
-  private hdView = new HdView();
+  /** The HD stage's sheets and atlases for this scene's world (hdView.ts). The dev hook asks it where things are on the screen. */
+  readonly hdView = new HdView();
   /** This frame's world went onto the HD stage, not onto the flat layer. */
   private onStage = false;
   private showDebug = false;

@@ -187,6 +187,8 @@ function makeHook() {
     },
     /** The touch buttons and where they are on this screen. */
     touchButtons: (): TouchButton[] => touchButtons(),
+    /** Where a point `h` pixels above a spot of the map is on the screen, in game pixels, as the last frame was drawn. */
+    spot: (x: number, y: number, h = 0): { x: number; y: number } => play().hdView.spot(x, y, h),
     /** The size of the screen in game pixels. */
     screen: (): { w: number; h: number } => ({ ...view }),
     /** Every two parts of the HUD drawn over each other as the game stands, with these messages showing too, and what runs off the screen (hudCheck.ts). */
@@ -226,6 +228,6 @@ export type DevHook = ReturnType<typeof makeHook>;
 
 export function installDevHook(): void {
   // a redraw is asked for by every member but these, which only read
-  const reads = ['world', 'touchButtons', 'screen', 'hudClashes', 'toasts', 'describe', 'map', 'areaShot', 'overlays', 'notes', 'fx', 'kick', 'audio'] as const;
+  const reads = ['world', 'touchButtons', 'screen', 'spot', 'hudClashes', 'toasts', 'describe', 'map', 'areaShot', 'overlays', 'notes', 'fx', 'kick', 'audio'] as const;
   Object.assign(window, { spellhaven: watched(makeHook(), reads) });
 }

@@ -68,6 +68,7 @@
     "replay": "tsx scripts/replay.ts",
     "perf": "tsx scripts/perf.ts",
     "drive": "tsx scripts/drive.ts",
+    "explain": "tsx scripts/explain.ts",
     "script:check": "tsx scripts/scriptsync.ts check",
     "script:list": "tsx scripts/scriptsync.ts list",
     "script:status": "tsx scripts/scriptsync.ts status",

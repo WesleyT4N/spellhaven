@@ -217,6 +217,14 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/same.ts` | `npm run same`: plays the same games on this checkout and on another version, step for step |
 | `scripts/replay.ts` | `npm run replay`: plays a recording's code from a terminal |
 | `scripts/drive.ts` | Drive the built game in a headless browser |
+| `scripts/explain.ts` | `npm run explain`: films the [explainer videos](explainers.md) from the built game, and says which may be out of date |
+| `scripts/explain/section.ts` | What a video is made of: a section, its scenes, the narration's lines and words |
+| `scripts/explain/sections/index.ts` | The list of videos |
+| `scripts/explain/sections/loop-world-step.ts` | The six scenes of "The loop, the World and the step" |
+| `scripts/explain/shot.ts` | One scene being filmed: its clock, the camera over the game's picture, and the labels, rings, keys and arrows drawn on it |
+| `scripts/explain/page.ts` | The part of the film script that runs inside the game's page |
+| `scripts/explain/voice/` | The recorded narration's words and when each is said (the recordings are not in the repo) |
+| `scripts/explain/filmed.json` | What the docs pages said when each video was filmed, as a short print of each |
 | `scripts/perf.ts` | Measure frame time, canvas calls, allocations and load time of the built game in a headless browser |
 | `scripts/models.ts` | Writes the HD stage's models from `art-src/models/` into glTF files in `assets/models/`, and reads them back in Node for tests |
 | `scripts/gltf-validator.d.ts` | Types for the glTF validator the model test runs |
