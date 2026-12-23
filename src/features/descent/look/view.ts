@@ -4,8 +4,7 @@ import { areaHere } from '../../../game/here';
 import type { World } from '../../../game/world';
 import type { HdView } from '../../../scenes/hdView';
 import type { ParticleFx } from '../../../scenes/particleFx';
-import type { Mark } from '../../../scenes/requestView';
-import { icon } from '../../../scenes/ui';
+import { markBob, noteMark, type Mark } from '../../../scenes/requestView';
 import type { FeatureView } from '../../kinds';
 import { wayShines } from '../rules/reading';
 
@@ -23,8 +22,8 @@ export class DescentView implements FeatureView {
   marks(world: World): readonly Mark[] {
     const lift = world.mage.area === 'mountain' && wayShines(world) ? areaHere(world).props.find(q => q.id === 'mine-lift') : undefined;
     if (!lift) return [];
-    const { x, y } = lift, bob = Math.round(Math.sin(world.step / 14) * 1.5);
-    return [{ x, y, draw: c => icon(c, 'marker_request', x - 9, y - 76 + bob) }];
+    const { x, y } = lift;
+    return [noteMark(x, y, 76, markBob(world))];
   }
 
   lights(v: HdView, world: World): void {

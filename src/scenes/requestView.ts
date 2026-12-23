@@ -60,20 +60,25 @@ export const MARK_HALF = 32;
 /** How far in front of the foot of what it marks a mark stands: clear of the board's roof, which reaches a little forward. */
 export const MARK_FRONT = 4;
 
+/** How far the marks have bobbed up or down now, in pixels: all of them together. */
+export const markBob = (world: World): number => Math.round(Math.sin(world.step / 14) * 1.5);
+/** The request note over something that stands at (x, y), its top `up` pixels above that. */
+export const noteMark = (x: number, y: number, up: number, bob: number): Mark => ({ x, y, draw: c => icon(c, 'marker_request', Math.round(x) - NOTE_HALF, Math.round(y) - up + bob) });
+
 /** The marks over heads: a note over a villager who will ask or take something, a heart over one with thanks to give, a note over the board. */
 export function requestMarks(world: World): Mark[] {
-  const here = world.mage.area, bob = Math.round(Math.sin(world.step / 14) * 1.5), out: Mark[] = [];
+  const here = world.mage.area, bob = markBob(world), out: Mark[] = [];
   for (const row of VILLAGERS) {
     if (row.area !== here) continue;
     const mark = villagerMark(world, row.id), a = mark && villagerActor(world, row);
     if (!a) continue;
     const x = Math.round(a.x), y = Math.round(a.y);
     if (mark === 'thanks') out.push({ x, y, draw: c => icon(c, 'icon_heart', x - 4, y - 58 + bob) });
-    else out.push({ x, y, draw: c => icon(c, 'marker_request', x - NOTE_HALF, y - 48 - NOTE_TALL + bob) });
+    else out.push(noteMark(x, y, 48 + NOTE_TALL, bob));
   }
   if (boardRequests(world).some(r => !must(world.requests.byId[r.id], `request ${r.id}`).taken)) {
     for (const p of builtArea(world, here).props) {
-      if (p.use === 'board') out.push({ x: p.x, y: p.y, draw: c => icon(c, 'marker_request', p.x - NOTE_HALF, p.y - p.foot.y - NOTE_TALL + bob) });
+      if (p.use === 'board') out.push(noteMark(p.x, p.y, p.foot.y + NOTE_TALL, bob));
     }
   }
   return out;
