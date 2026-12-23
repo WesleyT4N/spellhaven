@@ -1,5 +1,5 @@
 // The mine: floors laid out from room pieces and a seed, every room and both ways down within reach of the ladder,
-// earth spells chipping and breaking rock for what it holds, the hidden hole under its rock, the far hole once every
+// earth spells chipping and breaking rock for what it holds, the hidden holes under their rocks, the far hole once every
 // monster is beaten, going down floor by floor, the lift at every fifth floor, and the state surviving a save.
 import assert from 'node:assert/strict';
 import { play } from '../src/dev/script';
@@ -34,6 +34,7 @@ for (const b of BANDS) {
   assert.ok(b.monsters.length >= 2 && b.monsters.length <= 3, `${b.id} has two or three monsters`);
   for (const k of Object.keys(b.mix)) rockRow(k);
   assert.ok(b.count[0] >= 1 && b.count[1] >= b.count[0]);
+  assert.ok(b.holes > 0 && b.holes < 1);
 }
 assert.equal(bandOf(1).id, 'upper');
 assert.equal(bandOf(5).id, 'upper');
@@ -92,13 +93,18 @@ for (const [floor, seed] of [[1, 1], [1, 2], [2, 77], [3, 1234], [5, 9], [6, 313
   assert.equal(a.cols, SIZE);
   // the edge is all rock: nothing walks off a floor
   for (let i = 0; i <= SIZE; i++) for (const [x, y] of [[i, 0], [i, SIZE], [0, i], [SIZE, i]] as const) assert.equal(cornerAt(a, x, y), 'rock');
-  assert.ok(f.rocks.some(r => r.id === f.hidden), 'the hidden hole is under one of its rocks');
   const band = bandOf(floor);
   assert.ok(f.monsters.length >= 1 && f.monsters.length <= band.count[1], `floor ${floor}: ${f.monsters.length} monsters`);
   for (const m of f.monsters) assert.ok(band.monsters.includes(m.row));
   const entry = Math.floor(a.start.y / TILE / CELL) * GRID + Math.floor(a.start.x / TILE / CELL);
   const roomOf = (p: { x: number; y: number }): number => Math.floor(p.y / TILE / CELL) * GRID + Math.floor(p.x / TILE / CELL);
-  assert.notEqual(roomOf(must(f.rocks.find(r => r.id === f.hidden), 'the hidden rock')), entry, 'the hidden hole is not in the entry room');
+  // hidden holes: under rocks, none in the entry room, one at least in every other room that has a rock, and no more than its share
+  for (const id of f.holes) assert.notEqual(roomOf(must(f.rocks.find(r => r.id === id), 'a rock over a hole')), entry, 'no hidden hole in the entry room');
+  for (let r = 0; r < GRID * GRID; r++) {
+    const here = f.rocks.filter(o => roomOf(o) === r), holes = here.filter(o => f.holes.has(o.id)).length;
+    if (r === entry || !here.length) continue;
+    assert.ok(holes >= 1 && holes <= Math.max(1, Math.round(here.length * band.holes)), `floor ${floor}/${seed}: room ${r} hides ${holes} holes under ${here.length} rocks`);
+  }
   for (const m of f.monsters) assert.notEqual(roomOf(m), entry, 'no monster starts in the entry room');
   // every rock standing: the ladder, every monster, the far hole and every room's middle are within reach of the start
   const seen = reach(a, a.start.x, a.start.y), ladder = must(a.exits[0], 'the ladder exit');
@@ -125,7 +131,7 @@ assert.ok(!mountain.exits.includes(LIFT_EXIT) && mountainWithLift.exits.includes
   assert.equal(nextFloor(w, LIFT_EXIT.id), LIFT_EVERY);
   assert.equal(nextFloor(w, 'mine-in'), 1);
   w.mine.floor = 7;
-  assert.equal(nextFloor(w, 'mine-down:dug'), 8);
+  assert.equal(nextFloor(w, 'mine-down:rock-3'), 8);
 }
 
 // ---- walking in: from the town up the path, then into the mouth
@@ -152,6 +158,16 @@ assert.ok(!mountain.exits.includes(LIFT_EXIT) && mountainWithLift.exits.includes
   assert.ok(Math.hypot(w.mage.x - 15 * TILE, w.mage.y - 6 * TILE) < 40, 'out at the mouth');
 }
 
+// ---- a game saved behind the mouth or the lift, where there was room before the mountain stood there: he wakes beside the rock, free to walk
+for (const [x, y] of [[500, 118], [660, 125]] as const) {
+  const w = newWorld(3);
+  play(w, `calm; area ${MOUNTAIN}; wait 1`);
+  w.mage.x = x; w.mage.y = y;
+  assert.ok(!canStand(mountain, x, y, w.mage.feet));
+  const back = must(loadSave(saveText(w)), 'the save');
+  assert.ok(canStand(mountain, back.mage.x, back.mage.y, back.mage.feet) && Math.hypot(back.mage.x - x, back.mage.y - y) < 80, `from (${x}, ${y}) to (${back.mage.x}, ${back.mage.y})`);
+}
+
 // ---- breaking rock
 /** A world on a fresh floor with no monsters about, and mana to spare. */
 function down(seed: number, floor = 1): World {
@@ -159,10 +175,10 @@ function down(seed: number, floor = 1): World {
   play(w, `calm; xp 30; wait 1; floor ${floor}; mana 99`);
   return w;
 }
-/** A rock of a kind with floor to stand on just west of it and no other rock within the big earth spell's reach. */
+/** A rock of a kind with floor to stand on just west of it and no other rock within the big earth spell's reach, and no hole under it. */
 function loneRock(w: World, kind: string): { id: string; x: number; y: number } | null {
   const f = mineFloor(w.mine.floor, w.mine.seed), a = areaHere(w);
-  return f.rocks.find(r => r.rock === kind && canStand(a, r.x - 28, r.y, feet) && f.rocks.every(o => o === r || Math.hypot(o.x - r.x - 20, o.y - r.y) > 80)) ?? null;
+  return f.rocks.find(r => r.rock === kind && !f.holes.has(r.id) && canStand(a, r.x - 28, r.y, feet) && f.rocks.every(o => o === r || Math.hypot(o.x - r.x - 20, o.y - r.y) > 80)) ?? null;
 }
 const EARTH = 3;
 const sprout = `rune ${EARTH}; cast; wait 70; mana 99`, overgrowth = `rune ${EARTH}; rune ${EARTH}; cast; wait 70; mana 99`;
@@ -218,10 +234,10 @@ const sprout = `rune ${EARTH}; cast; wait 70; mana 99`, overgrowth = `rune ${EAR
   assert.equal(must(ob[0], 'ore broke').item, 'ore');
 }
 
-// ---- the hidden hole: breaking its rock opens a way down
+// ---- a hidden hole: breaking the rock over it opens a way down
 {
   const w = down(21), f = mineFloor(w.mine.floor, w.mine.seed);
-  const hid = must(f.rocks.find(r => r.id === f.hidden), 'the hidden rock');
+  const hid = must(f.rocks.find(r => f.holes.has(r.id)), 'a rock over a hole');
   assert.ok(!areaHere(w).exits.some(e => e.id.startsWith('mine-down')), 'no way down at first');
   w.areas[MINE] = { ...stateIn(w, MINE), props: { [hid.id]: { chips: rockRow(hid.rock).toughness - 1 } } };
   const events = play(w, `tp ${(hid.x - 28) / TILE} ${hid.y / TILE}; face e; ${sprout}`);
@@ -232,7 +248,9 @@ const sprout = `rune ${EARTH}; cast; wait 70; mana 99`, overgrowth = `rune ${EAR
   } else assert.equal(b.hole, true);
   const hole = must(exitAt(mineHere(w), hid.x, hid.y), 'a hole where the rock stood');
   assert.ok(hole.id.startsWith('mine-down'));
-  assert.ok(areaHere(w).props.some(p => p.id === 'hole-dug'));
+  assert.ok(areaHere(w).props.some(p => p.id === `hole-${hid.id}`));
+  const open = areaHere(w).exits.filter(e => e.id.startsWith('mine-down')).map(e => e.id), dug = f.rocks.filter(r => f.holes.has(r.id) && !areaHere(w).props.some(p => p.id === r.id));
+  assert.deepEqual(open, dug.map(r => `mine-down:${r.id}`), 'a way down for each hole uncovered, and no other');
   // dropping through it is the next floor, fresh, with its own monsters
   const seed = w.mine.seed;
   const ev = play(w, `tp ${hid.x / TILE} ${(hid.y + 14) / TILE}; walk n 6; wait 50`);

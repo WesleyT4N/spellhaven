@@ -101,8 +101,15 @@
     "Here we are, the square. That's my inn, and the board by the well is where folk pin up whatever they need doing.",
     "Go on and say hello to everyone. There's only five of us, so it won't take long. Wick's been asking about you since sunup."
   ],
+  "story.askGran": [
+    "Oh! And Gran said to send you over once it was lit. She's by the inn. Go on, go and see her! It's about your TOWER!"
+  ],
+  "story.sendOff": [
+    "Well, look at that lantern! It's been dark for years. You'll do nicely, {name}. Now then, you'll be wanting to see your tower. It's up on the hill, off the west lane.",
+    "Wick! Show {name} the way up, would you, love? As far as the sign and not one step further. You hear me?"
+  ],
   "story.wickLeads": [
-    "Come on, {name}! Gran says I can show you where your tower is. Follow me! Keep up!"
+    "Yes, Gran! Come on, {name}, it's this way! Keep up!"
   ],
   "story.lane": [
     "Here! It's up that path, past the sign. Gran says I can't go any further than this. Come back and tell me what it's like inside!"
@@ -156,6 +163,11 @@
   "beat.lantern.told": [
     "Tell Wick the lantern is lit"
   ],
+  "beat.ask-maren.goal": [
+    "Ask Maren about your tower"
+  ],
+  "beat.ask-maren.hint": [],
+  "beat.ask-maren.touch": [],
   "beat.follow-wick.goal": [
     "Follow Wick"
   ],
@@ -272,7 +284,7 @@
   "villager.fen.day": [
     "That tower's stood through worse than you'd think. Don't let the cracks fool you.",
     "Woods are quiet in the day. It's the nights you want to watch.",
-    "Put two runes together sometime. See what comes of it. The last one tried every pair she could think of."
+    "The last one could put two runes in one spell. Took her long enough to learn. Then she tried every pair she could think of."
   ],
   "villager.fen.peace": [
     "Walked the wood after dark. Heard an owl. Just an owl.",
@@ -497,10 +509,10 @@
     "Fen's old wound is aching again. See what you can do for it."
   ],
   "request.fen-wound.ask": [
-    "Old wound. Aches when the weather turns. The last mage did something for it with water and earth."
+    "Old wound. Aches when the weather turns. The last mage used water and earth together. A red potion does it too."
   ],
   "request.fen-wound.remind": [
-    "Still aching. Water and earth, she used. Or a red potion, if you ever brew one."
+    "Still aching. A red potion would ease it. Or water and earth in one spell, if you can hold both."
   ],
   "request.fen-wound.thanks": [
     "Ah. Hasn't felt this good in years. Listen. Seventh night, they go for the inn. Guard its door."
@@ -2008,16 +2020,16 @@
     "Mend a hurt neighbour"
   ],
   "asked.mend.note": [
-    "Somebody was hurt when the door went. Use healing magic on them."
+    "Somebody was hurt when the door went. Use healing magic on them, or bring a healing potion."
   ],
   "asked.mend.ask": [
-    "{who} got hurt last night and won't say how badly. Would you use that healing magic of yours?"
+    "{who} got hurt last night and won't say how badly. Would you see to it?"
   ],
   "asked.mend.heard": [
-    "{who} got hurt last night and won't say how badly. Would you use that healing magic of yours?"
+    "{who} got hurt last night and won't say how badly. Would you see to it?"
   ],
   "asked.mend.remind": [
-    "It's {who} that needs seeing to. A healing spell would do it."
+    "It's {who} that needs seeing to. A healing spell would do it, or a red potion."
   ],
   "asked.mend.thanks": [
     "Up and about already! Thank you. We'd all been worried."

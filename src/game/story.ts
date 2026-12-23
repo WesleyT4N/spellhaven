@@ -5,12 +5,12 @@
 // of the screen and a marker over what it points at, and it ends when the thing it asks for happens. Beats never
 // lock anything: every one can be ignored, and a night clears whatever is left of the day's. Three things here do
 // change the game: the mage starts a new game with one rune slot (the second is earned with XP, see runes.ts), the
-// player names him as the game begins and he names the town, and during the arrival two villagers walk ahead of him (Maren to the square, Wick to the tower's lane).
+// player names him as the game begins and he names the town, and during the arrival two villagers walk ahead of him (Maren to the square, then Wick, when she tells him to, to the tower's lane).
 //
 // Only a world started with newGame (world.ts) is guided. A plain newWorld has no story: the town is already
 // named, both rune slots are open and nothing below runs. Tests and the dev tools use that.
 import { alive, dirOf, setState, type Actor, type Dir } from './actors';
-import { canStand } from './area';
+import { canStand, feetMeet } from './area';
 import { AREAS, areaOf } from './areas';
 import { benchAt } from './areas/floors';
 import { STEP_HZ } from './clock';
@@ -63,8 +63,8 @@ export interface StoryState {
 export const newStory = (): StoryState =>
   ({ guided: false, beat: '', town: DEFAULT_TOWN, mage: DEFAULT_MAGE, named: true, walkIn: 0, lead: null, done: [], day: 1, tally: { monsters: 0, gold: 0 } });
 
-/** Placeholders: how fast a leading villager walks (px/s), how far behind the mage may fall before they wait, and how near he must be at the end. */
-export const LEAD = { speed: 78, wait: 116, near: 76 };
+/** Placeholders: how fast a leading villager walks (px/s), how far behind the mage may fall before they wait, how near he must be at the end, and how many steps they stand before a mage who blocks their way before they squeeze past. */
+export const LEAD = { speed: 78, wait: 116, near: 76, patience: 40 };
 
 /** One of PATHS: a lead's path, by its key. */
 const pathOf = (id: string): { villager: string; points: Array<{ x: number; y: number }> } => must(PATHS[id], `the story path ${id}`);
@@ -236,17 +236,19 @@ function stepLead(world: World, events: GameEvent[]): void {
     if (gap <= LEAD.near) arrived(world, events, lead, a);
     return;
   }
-  // the mage has fallen behind (a way off, and further from the end of the walk than they are): stand and look back at him
-  const end = pointOf(path, last);
-  if (!lead.back && gap > LEAD.wait && Math.hypot(end.x - m.x, end.y - m.y) > Math.hypot(end.x - a.x, end.y - a.y)) { wait(); return; }
   const reach = LEAD.speed / STEP_HZ, arrive = d <= reach;
   const nx = arrive ? p.x : a.x + dx / d * reach, ny = arrive ? p.y : a.y + dy / d * reach;
-  // never into the mage: he would be stuck inside them
-  if (!canStand(builtArea(world, row.area), nx, ny, a.feet, here ? [m] : [], a)) {
-    wait();
+  // the mage has fallen behind (a way off, further from the end of the walk than they are, and this step would leave him further still):
+  // stand and look back at him
+  const end = pointOf(path, last);
+  if (!lead.back && gap > LEAD.wait && Math.hypot(nx - m.x, ny - m.y) >= gap && Math.hypot(end.x - m.x, end.y - m.y) > Math.hypot(end.x - a.x, end.y - a.y)) { wait(); return; }
+  // the mage is in the way
+  if (here && !canStand(builtArea(world, row.area), nx, ny, a.feet, [m], a)) {
+    const ends = lead.next === (lead.back ? 0 : last), idle = a.state === 'idle' && a.t > LEAD.patience;
     // he is standing where the walk ends: this is near enough
-    if (!lead.back && lead.next === last && d <= LEAD.near) arrived(world, events, lead, a);
-    return;
+    if (ends && !lead.back && d <= LEAD.near) { wait(); arrived(world, events, lead, a); return; }
+    // they stop for him, and if he does not move they squeeze past, but never stop on top of him
+    if (!(idle || feetMeet(a.x, a.y, a.feet, m, 1)) || (ends && feetMeet(p.x, p.y, a.feet, m, 1))) { wait(); return; }
   }
   a.dir = dirToward(dx, dy) ?? a.dir;
   a.x = nx; a.y = ny;
@@ -262,6 +264,8 @@ export function stepStory(world: World, intent: Intent, events: GameEvent[]): vo
   if (world.time.day !== s.day) newDay(world, events);
   if (intent.act?.kind === 'name') nameTown(world, events, intent.act.name);
   if (s.walkIn > 0) s.walkIn--;
+  // Maren has just told Wick to show the way (storyTalk): he answers once her talk box is shut, and sets off
+  if (s.beat === 'follow-wick' && s.lead && !s.lead.go && leader(world)) { say(world, events, 'wick', 'wickLeads'); s.lead.go = true; }
   stepLead(world, events);
 }
 
@@ -275,6 +279,12 @@ export const RING_LESSON_HEARTS = 1;
 export function storyTalk(world: World, events: GameEvent[], villager: string): string[] | null {
   const s = world.story;
   if (s.guided && s.beat === 'arrive' && villager === 'maren') { setBeat(world, events, 'name'); return pages(world, 'welcome'); }
+  if (s.guided && s.beat === 'ask-maren' && villager === 'maren') {
+    // she calls Wick over to show him the way (stepStory sends him off on the next step), from wherever the hour has him on his own route
+    s.lead = { path: 'lane', next: 1, go: false, back: false };
+    setBeat(world, events, 'follow-wick');
+    return pages(world, 'sendOff');
+  }
   if (s.guided && s.beat === 'fen-warning' && villager === 'fen') { finish(world, events, 'fen-warning'); return pages(world, 'fenWarning'); }
   // once he is a friend, Old Fen teaches the Ring shape, guided or not (the forest's rune stone teaches Wall: lessons.ts)
   if (villager === 'fen' && !shapeKnown(world, 'ring') && hearts(world, 'fen') >= RING_LESSON_HEARTS) {
@@ -302,14 +312,17 @@ export function storyAfter(world: World, events: GameEvent[]): void {
       // no lantern to light any more, or nobody to light it for: straight on to the tower
       if (!villagerAlive(world, 'wick') || !st || (st.status !== 'open' && st.status !== 'done')) { setBeat(world, events, 'tower'); break; }
       if (st.status !== 'done') break;
-      // Wick's thanks runs on into his offer to show the way
+      // Wick's thanks runs on into sending him to Maren, who knows about the tower
       const thanks = eventsOf(events, 'talk').find(e => e.villager === 'wick' && e.request === 'wick-lantern' && e.about === 'thanks');
-      if (thanks) thanks.more = [...(thanks.more ?? []), ...pages(world, 'wickLeads')];
+      if (thanks) thanks.more = [...(thanks.more ?? []), ...pages(world, 'askGran')];
       else if (!st.thanked) break;
-      s.lead = { path: 'lane', next: 0, go: true, back: false };
-      setBeat(world, events, 'follow-wick');
+      setBeat(world, events, 'ask-maren');
       break;
     }
+    case 'ask-maren':
+      // nobody to ask, or nobody for her to send: straight on to the tower
+      if (!villagerAlive(world, 'maren') || !villagerAlive(world, 'wick')) setBeat(world, events, 'tower');
+      break;
     case 'follow-wick':
       // the mage went on ahead, or lost his guide: the tower is the next thing either way
       if (m.area !== 'town' || !s.lead) {

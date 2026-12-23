@@ -35,8 +35,8 @@ export interface TimeState {
   dawnXp: number;
 }
 
-/** Steps per game minute. 19 makes a full day, 6 AM to 1 AM, last 6 minutes 1 second (decided: about 6). */
-export const STEPS_PER_MINUTE = 19;
+/** Steps per game minute. 25 makes a full day, 6 AM to 1 AM, last 7 minutes 55 seconds (decided: about 8). */
+export const STEPS_PER_MINUTE = 25;
 /** A full day in real seconds. */
 export const DAY_SECONDS = (DAY_END - DAY_START) * STEPS_PER_MINUTE / STEP_HZ;
 /**

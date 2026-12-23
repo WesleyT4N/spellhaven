@@ -42,6 +42,7 @@ flowchart LR
 
 | Point | When |
 | --- | --- |
+| `lantern-lit` | Day 1, once Wick has thanked him for the lantern (the story's beat is `ask-maren`) |
 | `arrived` | Day 1, once the arrival is done (the story's beat is `tower`) |
 | `day-2` to `day-8` | Each `day-started`: the morning, at home |
 | `day-N-evening` | 6 PM of a defense day (day 7 in the first week), with the day's preparing done and the night still to come |
@@ -61,6 +62,7 @@ Opened from the title screen, a jumped game is played like any other and saves i
 
 | Snapshot | Starts from | What its script does |
 | --- | --- | --- |
+| `tower-guide` | `lantern-lit` | `clear; tp 21.3 13.4; face n; wait 2`: in front of Maren, who calls to Wick to show him the way to the tower as soon as he talks to her |
 | `town-morning` | `day-2` | `area town`: the square on a free morning |
 | `forest` | `day-3` | `area forest` |
 | `beach` | `day-3` | `area beach`, at the morning's low tide |
@@ -119,7 +121,8 @@ Opened from the title screen, a jumped game is played like any other and saves i
 | `reactions` | `day-3` | `area forest; teach; regrow; clock 11:00; calm; tp 31 11.6; face e; mana 999; give potion-blue 9; monster bramble-imp 33.4 11.6`: before a Bramble Imp and the others of the clearing, all standing still, with every shape, for trying shapes, states and reactions |
 | `spell-crowd` | `day-3` | `unwild; area hill; teach; xp 1000; wait 2; clock 11:00; calm; tp 25 13.4; face e; mana 999; give potion-blue 9; monster capling 26.6 13.4; monster bramble-imp 27.6 12.8; monster capling 27.8 14.1; monster bramble-imp 25.6 11.7; monster capling 23.2 12.6; monster bramble-imp 23.3 14.2; monster capling 25.2 15.2`: by the tower's fence with seven monsters standing still around him, some ahead and some behind, for seeing how many a spray, a ring or a wall catches |
 | `skills` | `day-5` | `area town; xp 150; wait 2; learn thick-cloak; learn deep-well; clock 9:00; wait 2`: on the square with five skills learned and three points to spend: the grimoire opens on the skill tree |
-| `skills-late` | `day-5` | `area town; xp 1000; wait 2; learn green-thumb; learn thrift; learn deep-well; learn walking-words; learn fresh-spring; learn nimble; learn thick-cloak; learn power; learn woodcraft; learn good-neighbour; learn rock-reader; clock 9:00; wait 2`: the skill tree nearly full, with the points for the rest of it |
+| `twin-runes` | `day-8` | `area town; xp 130; wait 2; learn thrift; learn walking-words; learn free-magic; clock 9:00; mana 999; wait 2`: on the square with the Magic branch walked down to its last skill and the points for it: learn Twin runes and cast two runes together |
+| `skills-late` | `day-5` | `area town; xp 1000; wait 2; learn green-thumb; learn thrift; learn deep-well; learn walking-words; learn fresh-spring; learn free-magic; learn nimble; learn thick-cloak; learn power; learn woodcraft; learn good-neighbour; learn rock-reader; clock 9:00; wait 2`: the skill tree nearly full, with the points for the rest of it |
 | `skills-fight` | `day-5` | `unwild; area hill; teach; xp 1000; wait 2; learn thrift; learn walking-words; learn free-magic; learn nimble; learn power; learn second-breath; clock 11:00; mana 999; give potion-blue 9; tp 23 12.9; face ne; hp 12; monster bramble-imp 29 11.4; monster bramble-imp 29.5 12.8; monster lantern-shade 30 12`: on the hill with little health left and three monsters coming, with Second breath and Free magic learned |
 | `monster-row` | `day-3` | `unwild; area hill; teach; clock 11:00; calm; tp 25 13.4; face n; mana 999; give potion-blue 9; give potion-red 9; monster bramble-imp 22.0 10; monster capling 23.4 10; monster lantern-shade 24.8 10; monster shell-crab 26.2 10; monster dusk-moth 27.6 10; monster bark-ram 22.4 11.6; monster balm-toad 24.0 11.6; monster rubble-mite 25.6 11.6; monster drip-slime 27.2 11.6`: by the tower's fence, before one of every kind of monster but the bosses, all standing still (Cheats wakes them) |
 | `briar-mother` | `day-5` | `unwild; area hill; teach; clock 11:00; mana 999; give potion-blue 9; give potion-red 9; tp 23 12.9; face ne; monster briar-mother 27.2 10.6`: the boss alone on the hill, in daylight |

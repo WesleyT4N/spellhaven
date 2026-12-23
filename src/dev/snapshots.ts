@@ -28,6 +28,7 @@ export interface Recipe {
 
 /** The recipes, in the menu's order within each topic. */
 export const RECIPES: Recipe[] = [
+  { id: 'tower-guide', topic: 'week', label: 'Maren sends Wick to lead you', from: 'lantern-lit', script: 'clear; tp 21.3 13.4; face n; wait 2' },
   { id: 'town-morning', topic: 'villagers', label: 'A free morning in town', from: 'day-2', script: 'area town' },
   { id: 'forest', topic: 'forest', label: 'Gathering', from: 'day-3', script: 'area forest' },
   { id: 'beach', topic: 'beach', label: 'Low tide', from: 'day-3', script: 'area beach' },
@@ -51,7 +52,8 @@ export const RECIPES: Recipe[] = [
   { id: 'reactions', topic: 'spells', label: 'Every shape, on calm monsters', from: 'day-3', script: 'area forest; teach; regrow; clock 11:00; calm; tp 31 11.6; face e; mana 999; give potion-blue 9; monster bramble-imp 33.4 11.6' },
   { id: 'spell-crowd', topic: 'spells', label: 'Spray and ring, in a crowd', from: 'day-3', script: 'unwild; area hill; teach; xp 1000; wait 2; clock 11:00; calm; tp 25 13.4; face e; mana 999; give potion-blue 9; monster capling 26.6 13.4; monster bramble-imp 27.6 12.8; monster capling 27.8 14.1; monster bramble-imp 25.6 11.7; monster capling 23.2 12.6; monster bramble-imp 23.3 14.2; monster capling 25.2 15.2' },
   { id: 'skills', topic: 'mage', label: 'Skill points to spend', from: 'day-5', script: 'area town; xp 150; wait 2; learn thick-cloak; learn deep-well; clock 9:00; wait 2' },
-  { id: 'skills-late', topic: 'mage', label: 'Nearly every skill learned', from: 'day-5', script: 'area town; xp 1000; wait 2; learn green-thumb; learn thrift; learn deep-well; learn walking-words; learn fresh-spring; learn nimble; learn thick-cloak; learn power; learn woodcraft; learn good-neighbour; learn rock-reader; clock 9:00; wait 2' },
+  { id: 'twin-runes', topic: 'mage', label: 'About to learn Twin runes', from: 'day-8', script: 'area town; xp 130; wait 2; learn thrift; learn walking-words; learn free-magic; clock 9:00; mana 999; wait 2' },
+  { id: 'skills-late', topic: 'mage', label: 'Nearly every skill learned', from: 'day-5', script: 'area town; xp 1000; wait 2; learn green-thumb; learn thrift; learn deep-well; learn walking-words; learn fresh-spring; learn free-magic; learn nimble; learn thick-cloak; learn power; learn woodcraft; learn good-neighbour; learn rock-reader; clock 9:00; wait 2' },
   { id: 'skills-fight', topic: 'mage', label: 'Second breath in a fight', from: 'day-5', script: 'unwild; area hill; teach; xp 1000; wait 2; learn thrift; learn walking-words; learn free-magic; learn nimble; learn power; learn second-breath; clock 11:00; mana 999; give potion-blue 9; tp 23 12.9; face ne; hp 12; monster bramble-imp 29 11.4; monster bramble-imp 29.5 12.8; monster lantern-shade 30 12' },
   { id: 'monster-row', topic: 'monsters', label: 'One of every kind, calm', from: 'day-3', script: 'unwild; area hill; teach; clock 11:00; calm; tp 25 13.4; face n; mana 999; give potion-blue 9; give potion-red 9; monster bramble-imp 22.0 10; monster capling 23.4 10; monster lantern-shade 24.8 10; monster shell-crab 26.2 10; monster dusk-moth 27.6 10; monster bark-ram 22.4 11.6; monster balm-toad 24.0 11.6; monster rubble-mite 25.6 11.6; monster drip-slime 27.2 11.6' },
   { id: 'briar-mother', topic: 'monsters', label: 'Boss: the Briar Mother', from: 'day-5', script: 'unwild; area hill; teach; clock 11:00; mana 999; give potion-blue 9; give potion-red 9; tp 23 12.9; face ne; monster briar-mother 27.2 10.6' },

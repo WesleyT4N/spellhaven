@@ -38,8 +38,8 @@ assert.equal(night.innMax, DEFENSE.innHp);
 assert.ok(night.innHp >= DEFENSE.innHp * 0.5, `the inn kept most of its door (${night.innHp} of ${night.innMax})`);
 assert.equal(must(report.days[6], 'report.days[6]').reason, 'defended');
 
-// the first night, on day 4: a small one behind a boss at half her health, won with a good part of the door and something set down for it
-// (how the boss's few blows at it fall varies a lot by game: over 16 seeds it is left with 436 to 989)
+// the first night, on day 4: a small one behind a boss at half her health, won with a good part of the door left and something set down for it
+// (how the boss's few blows at it fall varies a lot by game: over 16 seeds it is left with 442 to 989, with the 6 minute day before it too)
 assert.deepEqual(report.nights.map(n => n.day), [4, 7]);
 const first = must(report.nights[0], 'report.nights[0]');
 assert.equal(first.result, 'won');

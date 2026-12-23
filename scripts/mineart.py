@@ -12,6 +12,7 @@ game reads:
   assets/props/mine-ladder.png      the ladder back up, in the room each floor starts in
   assets/props/mine-lift.png        the lift on the mountain, down to the deepest fifth floor reached
   assets/props/mine-mouth.png       the mine's mouth on the mountain
+  assets/props/mountain.png         the rock the mountain's model wears: the cliff's face above, its ledges below, each laid as tiles
   assets/monsters/rubble-mite/, drip-slime/   the two monsters of the upper floors: one strip per action and a
                                     layout like the other monsters', cut from PixelLab animations (56px cells, one
                                     action per row, each row starting with the still frame, on a flat background)
@@ -121,6 +122,62 @@ for y in range(hole.height):
 save(trimmed(hole, 0), 'props/mine-hole.png')
 for name in ('ladder', 'lift', 'mouth'):
     save(trimmed(Image.open(SRC / f'{name}.png').convert('RGBA')), f'props/mine-{name}.png')
+
+
+# --- the mountain's rock -------------------------------------------------------------------------------------------
+def seam(a: Image.Image, b: Image.Image) -> list[int]:
+    """Where to cut from `a` over to `b`, two pictures of the same strip: for each row the column where they are most alike, never more than one along from the row above."""
+    w, h = a.size
+    pa, pb = a.load(), b.load()
+    cost = [[sum((pa[x, y][k] - pb[x, y][k]) ** 2 for k in range(3)) for x in range(w)] for y in range(h)]
+    for y in range(1, h):
+        for x in range(w):
+            cost[y][x] += min(cost[y - 1][max(0, x - 1):x + 2])
+    x = min(range(w), key=lambda i: cost[h - 1][i])
+    cuts = [x]
+    for y in range(h - 2, -1, -1):
+        x = min(range(max(0, x - 1), min(w, x + 2)), key=lambda i: cost[y][i])
+        cuts.append(x)
+    return cuts[::-1]
+
+
+def looped(im: Image.Image, lap: int) -> Image.Image:
+    """The picture made to repeat from side to side: its last `lap` columns laid over its first ones, cut along the line where the two are most alike."""
+    w = im.width - lap
+    out = im.crop((0, 0, w, im.height))
+    end = im.crop((w, 0, im.width, im.height))
+    for y, cut in enumerate(seam(end, im.crop((0, 0, lap, im.height)))):
+        if cut:
+            out.paste(end.crop((0, y, cut, y + 1)), (0, y))
+    return out
+
+
+def looped_both(im: Image.Image, lap: int) -> Image.Image:
+    side = looped(im, lap)
+    return looped(side.transpose(Image.Transpose.TRANSPOSE), lap).transpose(Image.Transpose.TRANSPOSE)
+
+
+# PixelLab's slate is a night blue: lifted and greyed to sit with the stone of the shelf
+ROCK = {'23263a': '2b2d3c', '33384e': '464a5c', '454b63': '5e6375', '575e78': '7a7f8f', '6b7289': '9296a2', '81889c': 'adb0b8', '9aa0b0': 'c6c8cc'}
+CLIFF_LAP = 24  # so a tile of the cliff is 104 by 72 (art-src/models/mountain.ts)
+
+
+def lifted(im: Image.Image) -> Image.Image:
+    to = {rgb(a): rgb(b) for a, b in ROCK.items()}
+    out = im.convert('RGBA')
+    out.putdata([to.get(p, p) for p in out.get_flattened_data()])
+    return out
+
+
+cliff = looped_both(lifted(Image.open(SRC / 'cliff.png')), CLIFF_LAP)
+ledge = Image.open(SRC / 'ledge.png').convert('RGBA')
+rock = Image.new('RGBA', (cliff.width * 2, cliff.height * 2 + ledge.height * 2), (0, 0, 0, 0))
+for ty in range(2):
+    for tx in range(2):
+        rock.paste(cliff, (tx * cliff.width, ty * cliff.height))
+    for tx in range(5):
+        rock.paste(ledge, (tx * ledge.width, cliff.height * 2 + ty * ledge.height))
+save(rock, 'props/mountain.png')
 
 
 # --- the monsters ------------------------------------------------------------------------------------------------

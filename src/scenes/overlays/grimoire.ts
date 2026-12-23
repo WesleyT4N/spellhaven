@@ -7,7 +7,7 @@
 // Opened with G; Esc, G again, the X or a tap outside shuts it. The craft key, or left from the tree's left edge, turns the page.
 // Its height follows the spell table: 14 rows and the shapes' heading fit the 384 pixel screen with 20 to spare.
 import { H, view, type Ctx } from '../../engine/gfx';
-import { BRANCHES, SKILLS, TWIN_RUNES, type SkillRow } from '../../game/data/skills';
+import { BRANCHES, SKILLS, type SkillRow } from '../../game/data/skills';
 import { RUNES } from '../../game/data/runes';
 import { everySpell, SHAPES, SPELLS, spellFor, wordOf, type ShapeId } from '../../game/data/spells';
 import type { Act } from '../../game/intent';
@@ -23,8 +23,10 @@ import { hintFor } from '../settings';
 import { must } from '../../must';
 
 const ROW_H = 20, TOP = 36;
-/** The tree: a tile's size, the root's middle from the panel's corner, how far down each tier and across each branch is, and how far from its branch's middle a skill of a pair stands. */
-const TILE = 36, ROOT = { x: 164, y: 64 }, TIER_H = 59, BRANCH_W = 108, PAIR = 24;
+/** The tree: a tile's size, the middle of the middle branch's first tile from the panel's corner, how far down each tier and across each branch is, and how far from its branch's middle a skill of a pair stands. */
+const TILE = 36, TREE = { x: 164, y: 64 }, TIER_H = 59, BRANCH_W = 108, PAIR = 24;
+/** The skill chosen as the page opens: the first one on the left. */
+const FIRST = must(SKILLS[0], 'a skill').id;
 /** How long the path to a skill just learned takes to grow, in milliseconds. */
 const GROW_MS = 450;
 type Spot = readonly [x: number, y: number];
@@ -64,7 +66,7 @@ const fill = (c: Ctx, color: string, r: Rect): void => { c.fillStyle = kitColor(
 export class GrimoireOverlay implements Overlay {
   page: GrimoirePage;
   /** The skill chosen on the skills page. */
-  chosen = TWIN_RUNES;
+  chosen = FIRST;
   /** The skills seen learned so far, and the one the page has just seen learned: its path grows from then. */
   private had: Set<string>;
   private grown: { id: string; born: number } | null = null;
@@ -82,28 +84,28 @@ export class GrimoireOverlay implements Overlay {
   private closeBox(): Rect { const b = this.box(); return { x: b.x + b.w - 40, y: b.y + 9, w: 28, h: 24 }; }
   private side(): Rect { const b = this.box(); return { x: b.x + b.w - 144, y: b.y + 50, w: 130, h: b.h - 68 }; }
   private learnButton(): Rect { const s = this.side(); return { x: s.x + 10, y: s.y + s.h - 44, w: s.w - 20, h: 34 }; }
-  /** Where a skill's tile sits: the root over the middle branch, each branch a column under it, a tier's two skills side by side. */
+  /** Where a skill's tile sits: each branch a column, a tier's two skills side by side. */
   node(row: SkillRow): Rect {
-    const b = this.box(), col = row.branch === null ? 1 : BRANCHES.findIndex(br => br.id === row.branch);
-    const x = ROOT.x + (col - 1) * BRANCH_W + (row.side === 'left' ? -PAIR : row.side === 'right' ? PAIR : 0);
-    return { x: b.x + x - TILE / 2, y: b.y + ROOT.y + row.tier * TIER_H - TILE / 2, w: TILE, h: TILE };
+    const b = this.box(), col = BRANCHES.findIndex(br => br.id === row.branch);
+    const x = TREE.x + (col - 1) * BRANCH_W + (row.side === 'left' ? -PAIR : row.side === 'right' ? PAIR : 0);
+    return { x: b.x + x - TILE / 2, y: b.y + TREE.y + (row.tier - 1) * TIER_H - TILE / 2, w: TILE, h: TILE };
   }
   /** Where a tap picks a skill: its tile, a little taller for the stones under it. */
   private touchBox(row: SkillRow): Rect { const n = this.node(row); return { x: n.x - 5, y: n.y - 7, w: TILE + 10, h: TILE + 14 }; }
 
-  private turn(page: GrimoirePage): void { if (page !== this.page) { this.page = page; this.chosen = TWIN_RUNES; } }
+  private turn(page: GrimoirePage): void { if (page !== this.page) { this.page = page; this.chosen = FIRST; } }
   private learn(): void { if (!learnBlock(this.world, this.chosen)) this.act({ kind: 'learn', skill: this.chosen }); }
 
-  /** Move round the tree: up and down to the nearest skill of the next tier on the branch (the root is over every branch), left and right to the next one on the tier. */
+  /** Move round the tree: up and down to the nearest skill of the next tier on the branch, left and right to the next one on the tier. */
   private move(ui: UiInput): void {
-    const at = skillRow(this.chosen) ?? must(skillRow(TWIN_RUNES), 'the root skill'), x = this.node(at).x;
+    const at = must(skillRow(this.chosen), 'the chosen skill'), x = this.node(at).x;
     const away = (s: SkillRow): number => Math.abs(this.node(s).x - x);
     const nearest = (rows: SkillRow[]): SkillRow | undefined => rows.reduce<SkillRow | undefined>((best, s) => (best && away(best) <= away(s) ? best : s), undefined);
     let next: SkillRow | undefined;
-    if (ui.up || ui.down) next = nearest(SKILLS.filter(s => s.tier === at.tier + (ui.up ? -1 : 1) && (!s.branch || !at.branch || s.branch === at.branch)));
+    if (ui.up || ui.down) next = nearest(SKILLS.filter(s => s.tier === at.tier + (ui.up ? -1 : 1) && s.branch === at.branch));
     else if (ui.left || ui.right) {
       next = nearest(SKILLS.filter(s => s.tier === at.tier && (ui.left ? this.node(s).x < x : this.node(s).x > x)));
-      // left from the tree's left edge, or from the root, turns back to the spells
+      // left from the tree's left edge turns back to the spells
       if (!next && ui.left) { this.turn('spells'); return; }
     }
     if (next) this.chosen = next.id;
@@ -267,7 +269,7 @@ export class GrimoireOverlay implements Overlay {
 
   private drawSkillText(c: Ctx): void {
     const b = this.box(), side = this.side(), mid = side.x + side.w / 2;
-    BRANCHES.forEach((br, i) => label(c, br.name, b.x + ROOT.x + (i - 1) * BRANCH_W, b.y + b.h - 18, { align: 'center', color: 'text_muted' }));
+    BRANCHES.forEach((br, i) => label(c, br.name, b.x + TREE.x + (i - 1) * BRANCH_W, b.y + b.h - 18, { align: 'center', color: 'text_muted' }));
     const row = must(skillRow(this.chosen), 'the chosen skill');
     label(c, row.name, mid, side.y + 98, { align: 'center', size: fitSize(c, row.name, side.w - 24, 20) });
     const about = fitWrap(c, row.about, side.w - 20, 16, 5);

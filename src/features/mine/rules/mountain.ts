@@ -2,7 +2,7 @@
 // and the lift beside it. Walking into the mouth goes down to the mine's first floor; the lift goes down to the
 // deepest of every fifth floor the mage has reached (mine.ts), and has no way in until he has reached one. Its
 // ground and props as data (see src/game/area.ts). Nothing spawns here. The layout is a stand-in.
-import { blob, newArea, patch, stroke, TILE, type Area, type Exit, type Prop } from '../../../game/area';
+import { blob, newArea, paint, patch, stroke, TILE, type Area, type Exit, type Prop } from '../../../game/area';
 import { MINE, mineFloor, MOUTH_FRONT } from './floor';
 
 export const MOUNTAIN = 'mountain';
@@ -13,9 +13,11 @@ const mountain: Area = newArea(MOUNTAIN, COLS, ROWS);
 // the stony shelf under the cliff, then the cliff itself: stone always lies between the cave rock and the grass
 patch(mountain, 'stone', 0, 0, COLS, 7);
 blob(mountain, 'stone', 15, 8, 9, 3.2);
-patch(mountain, 'rock', 0, 0, COLS, 3);
-blob(mountain, 'rock', 4, 3, 4, 1.6);
-blob(mountain, 'rock', 26, 3, 4.5, 1.8);
+/** The mountain's foot: how many rows down the rock reaches at each corner point from west to east. It comes down either side of the shelf, and steps back west of the mouth, where the old stair lies under a boulder (features/descent). */
+const FOOT = [8, 7, 6, 6, 5, 4, 4, 4, 5, 5, 4, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 4, 5, 5, 6, 7, 8] as const;
+FOOT.forEach((rows, x) => paint(mountain, 'rock', x, 0, x, rows));
+mountain.rockStands = true;
+mountain.skyline = 72;
 // the footpath up from the town, worn into the grass and then the stone
 stroke(mountain, 'dirt', [[15, ROWS], [14.4, 17], [15.6, 14], [15, 11], [15, 8]], 2);
 patch(mountain, 'forest', 0, 15, 5, ROWS);
@@ -29,10 +31,16 @@ const bush = (n: number, tx: number, ty: number): Prop => prop(`bush-${n}`, 'bus
 
 /** The mine's mouth, set into the foot of the cliff. Its two timber posts block the ground; the dark between them is the way in. */
 const mouth = prop('mine-mouth', 'mine-mouth', 15, 4.7, 66, 62, 33, 60);
+/** Where the mouth stands. */
+export const MOUTH_AT = { x: mouth.x, y: mouth.y } as const;
 /** The lift: a cage on a rope under a timber frame. */
-const lift = prop('mine-lift', 'mine-lift', 20.6, 5, 46, 56, 23, 54, { halfW: 18, up: 10, down: 2 });
+const lift = prop('mine-lift', 'mine-lift', 20.6, 5.4, 46, 56, 23, 54, { halfW: 18, up: 10, down: 2 });
+
+/** Where the mountain's model is set down (art-src/models/mountain.ts writes it from here). What it stands on is rock on the map, so it blocks nothing itself. */
+export const ROCK_AT = { x: COLS / 2 * TILE, y: 4.5 * TILE } as const;
 
 mountain.props = [
+  { id: 'mountain', sprite: 'props/mountain.png', ...ROCK_AT, w: 240, h: 240, foot: { x: 120, y: 240 } },
   mouth, lift,
   // the posts of the mouth, as two blocks either side of the way in
   { id: 'edge-mouth-w', sprite: '', x: mouth.x - 26, y: mouth.y, w: 1, h: 1, foot: { x: 0, y: 0 }, solid: { halfW: 7, up: 12, down: 0 } },

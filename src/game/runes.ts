@@ -17,7 +17,7 @@ export const FIZZLE_MANA = 3;
 export const DISCOVERY_XP = 3, SHAPE_XP = 1;
 /** Can the mage press this rune yet? */
 export const runeKnown = (world: World, rune: RuneRow): boolean => !rune.unlock || unlocked(world, rune.unlock);
-/** How many runes one of his spells holds now: START_SLOTS until a skill (Twin runes, the tree's first) gives more, at most MAX_RUNES. */
+/** How many runes one of his spells holds now: START_SLOTS until a skill (Twin runes) gives more, at most MAX_RUNES. */
 export const runeSlots = (world: World): number => Math.min(MAX_RUNES, skillSlots(world) ?? START_SLOTS);
 /** Has the mage cast this spell before? */
 export const spellKnown = (world: World, spell: string): boolean => world.spells.known.includes(spell);

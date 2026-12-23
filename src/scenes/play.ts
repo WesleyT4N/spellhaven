@@ -524,7 +524,9 @@ export class PlayScene implements Scene {
     const area = areaHere(this.world), m = this.gazed();
     const clamp = (v: number, max: number, taken = 0): number => Math.round(max < 0 ? Math.min(0, (max + taken) / 2) : Math.max(0, Math.min(max, v)));
     // (a feature may have it look a little past the top edge, at something that tall)
-    const over = 'past' in m ? Math.round(Math.max(0, Math.min(m.past ?? 0, H / 2 - m.y))) : 0;
+    const past = 'past' in m ? Math.max(0, Math.min(m.past ?? 0, H / 2 - m.y)) : 0;
+    // (and so near a tall edge: the further up the map he comes, the more of it is seen, until he is as far up as the middle of the screen)
+    const tall = area.skyline ?? 0, over = Math.round(Math.max(past, Math.min(tall, (H / 2 + tall * 2 - m.y) / 2)));
     return { x: clamp(m.x - view.w / 2, areaW(area) - view.w), y: clamp(m.y - H / 2, areaH(area) - H, BOTTOM_BARS) - over - Math.round(heightAt(area, m.x, m.y)) };
   }
 
@@ -837,6 +839,12 @@ export class PlayScene implements Scene {
       const k = (0.45 + 0.55 * night) * flick;
       v.light(p.x, p.y + 6, 14, 120, 1.5 * k, 0.75 * k, 0.3 * k, night > 0.05 ? { x: p.x, y: p.y, r: 28 } : undefined);
       v.halo(p.x, p.y + 1, 16, 26, 0.7 * k, 0.32 * k, 0.1 * k);
+    } else if (path === 'props/mine-mouth.png' && night > 0.05) {
+      // the lantern hanging from the timbers of the mine's mouth
+      const k = night * flick, x = p.x + 20, h = 37;
+      v.light(x, p.y + 12, h, 150, 1.35 * k, 0.88 * k, 0.38 * k);
+      v.halo(x, p.y + 6, h, 18, 0.6 * k, 0.4 * k, 0.17 * k);
+      v.halo(x, p.y + 6, h, 5, 1.1 * k, 0.9 * k, 0.5 * k);
     } else if (path.startsWith('props/mine-crystal')) {
       // a crystal in the mine glows a cold blue, slowly breathing
       const k = 0.85 + 0.15 * Math.sin(world.step * 0.04 + p.x);

@@ -1,6 +1,7 @@
 // "Mage and spells": his moves, and how a spell is put together and lands. Tab "Mage and spells" of the shareable doc.
 import { spellFor, type ShapeId } from '../../../src/game/data/spells';
 import { RESIST_DAMAGE, WEAK_DAMAGE } from '../../../src/game/data/monsters';
+import { TWIN_RUNES } from '../../../src/game/data/skills';
 import { TILE } from '../../../src/game/area';
 import { alone, near, note, over, press, scene, spell, strip, type Rune } from '../cuts';
 import type { Section } from '../section';
@@ -82,7 +83,8 @@ export const mageSpells: Section = {
         {
           // the skill tree partly walked, and one more skill learned as he says so
           on: 'level', setup: 'day 4; area town; xp 330; wait 2; learn sturdy; learn thick-cloak; learn quick-casting; learn deep-well; clock 9:00; wait 2', hud: 1,
-          ready: s => { s.hook.grimoire(); s.hook.ui({ down: true }); s.hook.ui({ down: true }); },
+          // (the film's world has Twin runes given free; a player this far on has not got down to it yet)
+          ready: s => { s.world.progress.skills = s.world.progress.skills.filter(id => id !== TWIN_RUNES); s.hook.grimoire(); s.hook.ui({ down: true }); },
           each: s => { if (said(s, 'spend')) s.hook.ui({ confirm: true }); },
         },
       ],
