@@ -33,7 +33,9 @@ const stage = (): Promise<{ colours: number; hash: number }> => game.page.evalua
   return { colours: seen.size, hash };
 });
 /** Where the 3D stage's canvas lies across the window, and how much wider than tall it shows one of its own pixels. */
-const stagePlace = (): Promise<{ left: number; right: number; window: number; squeeze: number }> => game.page.evaluate(() => {
+const stagePlace = (): Promise<{ left: number; right: number; window: number; squeeze: number }> => game.page.evaluate(async () => {
+  // it is put in its place as a frame is drawn, so let the next one through first
+  await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
   const cv = document.getElementById('hd');
   if (!(cv instanceof HTMLCanvasElement)) throw new Error('no canvas with the id "hd"');
   const r = cv.getBoundingClientRect();
