@@ -29,6 +29,7 @@ import { EVENING_START } from '../game/calendar';
 import { UPGRADES } from '../game/data/upgrades';
 import { hasUpgrade, orderBlock, ordersOpen } from '../game/upgrades';
 import { TWIN_RUNES } from '../game/data/skills';
+import { runeSlots } from '../game/runes';
 import { hasSkill, learnBlock } from '../game/skills';
 import { Bot, type Shot, type Tally } from './bot';
 import { must } from '../must';
@@ -61,8 +62,8 @@ type Point = { x: number; y: number };
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** The order the bot spends skill points in (data/skills.ts). */
-const LEARN_ORDER = [TWIN_RUNES, 'sturdy', 'quick-casting', 'green-thumb', 'thrift', 'nimble', 'power', 'woodcraft', 'good-neighbour', 'deep-well', 'thick-cloak', 'walking-words', 'keen-eye',
-  'free-magic', 'second-breath', 'dear-friend', 'fresh-spring', 'rock-reader', 'haggler'];
+const LEARN_ORDER = ['sturdy', 'quick-casting', 'green-thumb', 'thrift', 'nimble', 'walking-words', 'free-magic', TWIN_RUNES, 'power', 'woodcraft', 'good-neighbour', 'deep-well', 'thick-cloak', 'keen-eye',
+  'second-breath', 'dear-friend', 'fresh-spring', 'rock-reader', 'haggler'];
 
 export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
   const w = bot.world, m = bot.mage;
@@ -275,6 +276,12 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (want && have(want.item) >= want.count) attempt(`hand in ${r.id}`, () => !!bot.talk(r.from));
     }
   }
+  /** Old Fen's wound: healed by magic once his staff holds the two runes it takes, or eased with a healing potion. */
+  function mendFen(): void {
+    if (!open('fen-wound')) return;
+    if (have('potion-red')) attempt('take Old Fen a potion', () => !!bot.talk('fen'));
+    else if (runeSlots(w) >= HEAL.length) attempt('mend Old Fen', () => { const fen = bot.villager('fen'); bot.rest(20); return !!fen && bot.walk(p => dist(p, fen) <= 30 && dist(p, fen) >= 12, { moving: true }) && bot.cast(HEAL); });
+  }
   /** Order the first tower upgrade he can pay for, keeping back the gold the bench's repair and the night's food need. */
   function orderUpgrade(): void {
     if (opts.lazy || w.tower.upgrades.order || !ordersOpen(w)) return;
@@ -284,7 +291,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     if (!bot.use('town', 'orders')) { note('could not reach the order book'); return; }
     if (bot.act({ kind: 'order', upgrade: row.id })) bot.note(`ordered the ${row.name}`);
   }
-  /** Spend every skill point he has, in a fixed order: the second rune slot first, then round the branches. */
+  /** Spend every skill point he has, in a fixed order: the first of each branch, then down Magic to the second rune slot, then the rest. */
   function learnSkills(): void {
     for (const id of LEARN_ORDER) {
       if (hasSkill(w, id)) continue;
@@ -359,7 +366,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       attempt('talk to Wick', () => !!bot.talk('wick'));
       if (open('wick-cat')) { const c = must(builtArea(w, 'town').props.find(p => p.id === 'cat-roof'), 'the cat on the roof'); attempt('coax the cat down', () => bot.castAt('town', { x: c.x, y: c.y }, EARTH, 34)); }
       attempt('talk to Old Fen', () => !!bot.talk('fen'));
-      if (open('fen-wound')) attempt('mend Old Fen', () => { const fen = bot.villager('fen'); bot.rest(20); return !!fen && bot.walk(p => dist(p, fen) <= 30 && dist(p, fen) >= 12, { moving: true }) && bot.cast(HEAL); });
+      mendFen();
       thorns(!opts.lazy);
       chores();
       if (!opts.lazy) atStore(() => { if (canBrew(w)) { buy('honey', 1); buy('salt', 1); } });
@@ -372,7 +379,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       sleep();
     },
     6: () => {
-      if (!opts.lazy) { collect(); brew(have('shroom') >= 2 && have('salt') ? 'mana' : 'healing'); }
+      if (!opts.lazy) { collect(); mendFen(); brew(have('shroom') >= 2 && have('salt') ? 'mana' : 'healing'); }
       takeBoard();
       thorns(!opts.lazy);
       chores();
@@ -392,6 +399,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       chores();
       if (!opts.lazy) {
         collect();
+        mendFen();
         atStore(() => { while (w.progress.gold >= 18 && have('pie') < 3) buy('pie', 1); while (w.progress.gold >= 8 && have('bread') < 2) buy('bread', 1); });
       }
       night();

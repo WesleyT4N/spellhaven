@@ -4,7 +4,7 @@
 
 Only a world made by `newGame()` is guided, which is what the title screen's New game starts. A plain `newWorld()` has `story.guided` false: the town is already named, both rune slots are open and nothing in this section runs. Tests, `npm run sim` and the dev hook's `reset` use the plain world, so they start on the square as before.
 
-The story changes the game in three ways. The mage starts a new game at noon on day 1, at the bottom of the south road, with all four runes and one rune slot (the second is the skill tree's first skill, see [Levels and the skill tree](skills.md)). The player names the mage as the game begins (`world.story.mage`, read with `mageName`), and the mage names the town (`world.story.town`, read with `townName`). `told(world, text)` puts both into a line of the script where it says `{name}` and `{town}`. And during the arrival two villagers walk ahead of him along `PATHS`: Maren from the road to the square, then Wick, when she tells him to, along the west lane to the sign for the tower's hill.
+The story changes the game in three ways. The mage starts a new game at noon on day 1, at the bottom of the south road, with all four runes and one rune slot (the second is a later skill, see [Levels and the skill tree](skills.md)). The player names the mage as the game begins (`world.story.mage`, read with `mageName`), and the mage names the town (`world.story.town`, read with `townName`). `told(world, text)` puts both into a line of the script where it says `{name}` and `{town}`. And during the arrival two villagers walk ahead of him along `PATHS`: Maren from the road to the square, then Wick, when she tells him to, along the west lane to the sign for the tower's hill.
 
 ```mermaid
 flowchart TD
