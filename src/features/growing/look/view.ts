@@ -25,7 +25,6 @@ import { icon, panel } from '../../../scenes/ui';
 import type { SteadyName } from '../../../scenes/worldRecipes';
 import type { FeatureView, Hands } from '../../kinds';
 import { HomesOverlay } from './homes';
-import { levelMark } from './level';
 import { TravellersOverlay } from './travellers';
 
 /** Steps a course takes to rise, a roof to come down, and how far up it starts. */
@@ -165,9 +164,9 @@ function runes(out: Mark[], els: readonly Element[], x: number, y: number, h: nu
 
 /**
  * The marks of the growing town: over a building site the rune of the spell it waits for, with a stone for each
- * course up; over a wild patch near the mage the rune that clears it; over a hut or the town's plans near him how far the
- * town is to its next level; over a finished building near him the runes that wake it; and a note over the load on the square, and over the
- * travellers while they wait to hear who builds first.
+ * course up; over a wild patch near the mage the rune that clears it; over a finished building near
+ * him the runes that wake it; and a note over the load on the square, and over the travellers while they wait to hear who
+ * builds first. A hut has none: a bar over it would read as its own health.
  */
 function growthMarks(world: World): Mark[] {
   const t = world.town, out: Mark[] = [], here = world.mage.area, m = world.mage;
@@ -194,7 +193,6 @@ function growthMarks(world: World): Mark[] {
       continue;
     }
     if (!near(p, NEAR_HOME)) continue;
-    if (p.use === TOWN_PLANS_USE || t.homes[p.id]?.look === 'hut') { out.push({ x: p.x, y: p.y, draw: c => levelMark(c, world, p.x, p.y - (p.use === TOWN_PLANS_USE ? 78 : 86)) }); continue; }
     const boon = boonOf(world, p.id);
     if (!boon || boonOn(world, boon.id)) continue;
     const next = boon.id === 'bath' ? (t.pool === 'dry' ? ['water' as const] : t.pool === 'full' ? ['fire' as const] : []) : boon.id === 'way' ? boon.wakes.filter(e => e !== t.way) : boon.wakes;
