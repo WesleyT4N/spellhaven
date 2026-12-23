@@ -2,7 +2,7 @@
   "loop-world-step": {
     "loop.md": "755e2883629e",
     "world.md": "e4387e007615",
-    "events.md": "edb8cd601737",
+    "events.md": "8ff3eb9db541",
     "saves.md": "b878326fbc49"
   },
   "world-time": {
@@ -13,14 +13,14 @@
     "saves.md": "b878326fbc49"
   },
   "mage-spells": {
-    "mage.md": "e00727ac9ee5",
-    "runes.md": "22c9eb0a25a9",
-    "spells.md": "890373b2b949",
+    "mage.md": "9e6c135be9f6",
+    "runes.md": "84258916c662",
+    "spells.md": "014248ffc537",
     "states.md": "10290fb88d57",
-    "skills.md": "d21503298b01"
+    "skills.md": "57304b7b5420"
   },
   "gameplay": {
-    "content-tables.md": "0afbe30a099f",
+    "content-tables.md": "d2d18c32c939",
     "features.md": "360b4e8a4c31",
     "plugging-in.md": "6204a3a93075"
   },
@@ -77,7 +77,7 @@
     "hd-stage.md": "0e0d382f4dd1",
     "ink-outlines.md": "2933cef319fe",
     "ground-shadows.md": "7732cf6f6d40",
-    "sound.md": "78436a015d9e",
+    "sound.md": "cade97ea364d",
     "asset-lab.md": "70457ca64db4"
   },
   "overview": {
@@ -88,7 +88,7 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "fe5940f4b1f1",
+    "testing.md": "6a82a34dd497",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "ef1d62feb748"
   },
