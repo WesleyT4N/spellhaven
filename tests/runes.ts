@@ -138,13 +138,13 @@ assert.deepEqual(eventsOf(events, 'rune-pressed').map(e => e.combo), [['fire'], 
 events = play(w, 'rune 2; cast; wait 40; rune 3; cast; wait 40; rune 4; cast; wait 30; rune 1; cast; wait 40');
 assert.deepEqual(cast(events), ['sprinkle', 'sprout', 'gust', 'fireball'], 'the four plain spells are his from the start');
 // the four of them alone reach level 2 (a first cast pays 3), but XP alone opens no slot: the second slot
-// is the skill tree's first skill (tests/skills.ts), bought with the point level 2 gives
+// is a later skill, at the foot of Magic (tests/skills.ts)
 const plain = SPELLS.filter(s => s.runes.length === 1);
 assert.ok(plain.length * DISCOVERY_XP >= levelCost(1) && w.progress.xp === plain.length * DISCOVERY_XP);
 play(w, 'xp 500; wait 2');
 assert.equal(runeSlots(w), 1);
-events = play(w, `learn ${TWIN_RUNES}`);
-assert.deepEqual(eventsOf(events, 'skill-learned').map(e => e.skill), [TWIN_RUNES]);
+events = play(w, `learn quick-casting; learn thrift; learn walking-words; learn free-magic; learn ${TWIN_RUNES}`);
+assert.equal(eventsOf(events, 'skill-learned').at(-1)?.skill, TWIN_RUNES);
 assert.ok(runeSlots(w) === MAX_RUNES);
 // (Steam is a ring, which a new game has not learned yet: tests/lessons.ts; as a bolt it casts)
 events = play(w, 'mana 99; rune 1; rune 2; shape bolt; cast; wait 50');
