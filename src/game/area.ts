@@ -9,6 +9,7 @@
 // ground.ts. Roads and patches are laid with `stroke`, `blob` and `patch` below, which wobble their edges so
 // nothing on a map is a ruler-straight box; `paint` fills an exact block.
 import { alive, hurtBox, type Actor, type Dir, type Feet } from './actors';
+import { steepAt } from './height';
 import { must } from '../must';
 
 export const TILE = 32;
@@ -129,6 +130,8 @@ export interface Area {
    * areas/sea.ts builds it. The tide (areas/sea.ts, tide.ts) covers the sand lower than its level that the sea can reach.
    */
   sea?: Float32Array;
+  /** How high the ground stands, in map pixels, on a grid finer than the tiles (height.ts). An area without it is flat. */
+  heights?: Float32Array;
   /** The mage's defenses can be set down here (defense/placing.ts): the town, and the mine. */
   wards?: true;
   /** Its rock is a cliff that stands up as a model (the mountain), not the mine's walls painted into the ground: the ground under it is plain stone. */
@@ -270,13 +273,13 @@ export const hitBox = (p: Prop): Prop['solid'] => p.hit ?? p.solid;
 const walkable = (ground: Terrain): boolean => ground !== 'water' && ground !== 'rock';
 
 /**
- * Can feet be centred at (x, y)? Blocked by the map edge, water, the mine's rock, solid props, and the living actors in
+ * Can feet be centred at (x, y)? Blocked by the map edge, water, the mine's rock, the face of a ledge, solid props, and the living actors in
  * `others` (pass the actors of the area; `self` is skipped).
  */
 export function canStand(a: Area, x: number, y: number, feet: Feet, others: readonly Actor[] = [], self?: Actor): boolean {
   if (x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) return false;
   const ground = terrainAtPx(a, x, y);
-  if (!walkable(ground)) return false;
+  if (!walkable(ground) || steepAt(a, x, y)) return false;
   const columns = columnsOf(solidOf, a.props, solidBox), last = Math.floor((x + feet.halfW) / COLUMN);
   for (let c = Math.floor((x - feet.halfW) / COLUMN); c <= last; c++) {
     for (const p of columns[c] ?? NONE) {
@@ -311,6 +314,7 @@ export function standable(a: Area, feet: Feet): Uint8Array {
     // the pixels nearest this corner point, as terrainAtPx rounds
     if (walkable(ground)) free.fill(1, y * w + Math.max(x0, (cx - 0.5) * TILE), y * w + Math.max(x0, Math.min(x1 + 1, (cx + 0.5) * TILE)));
   }
+  if (a.heights) for (let y = HEAD_ROOM; y <= y1; y++) for (let x = x0; x <= x1; x++) if (free[y * w + x] && steepAt(a, x, y)) free[y * w + x] = 0;
   for (const p of a.props) {
     const s = p.solid;
     if (!s) continue;

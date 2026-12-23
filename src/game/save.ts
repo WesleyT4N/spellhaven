@@ -3,11 +3,14 @@
 //
 // Reading a save never throws. Text that is not a save, or a save this build cannot bring up to date, comes back
 // as null and the game offers no Continue.
-import { roomNear, terrainAtPx } from './area';
+import { roomNear, terrainAtPx, TILE } from './area';
 import { AREAS } from './areas';
 import { BAR_SLOTS } from './bag';
 import { STAFF } from './data/items';
 import { clearStairs } from './furniture';
+import { canPlot, plotKey } from './garden';
+import { steepAt, steepIn } from './height';
+import { areaIn } from './here';
 import { newWorld, WORLD_VERSION, type World } from './world';
 
 const GAME = 'spellhaven';
@@ -185,6 +188,7 @@ export function loadSave(text: string): World | null {
   // furniture laid out for a room that has since changed (a piece now stands where something new is) goes back where the room first had it
   clearStairs(world);
   outOfRock(world);
+  offLedges(world);
   return world;
 }
 
@@ -192,6 +196,28 @@ export function loadSave(text: string): World | null {
 function outOfRock(world: World): void {
   const m = world.mage, area = AREAS[m.area];
   if (area?.rockStands && terrainAtPx(area, m.x, m.y) === 'rock') Object.assign(m, roomNear(area, m.x, m.y, m.feet));
+}
+
+/** Ground that was flat when a game was saved may be a ledge now: whoever stood there steps beside it, and a garden plot there moves, with what grows in it, to the nearest open tile. */
+function offLedges(world: World): void {
+  const m = world.mage;
+  for (const [id, state] of Object.entries(world.areas)) {
+    const area = areaIn(world, id), here = m.area === id ? [m, ...state.actors] : state.actors;
+    if (area.heights) for (const a of here) if (steepAt(area, a.x, a.y)) Object.assign(a, roomNear(area, a.x, a.y, a.feet, here, a));
+  }
+  const plots = world.garden.plots;
+  for (const [key, p] of Object.entries(plots)) {
+    const area = areaIn(world, p.area);
+    if (!steepIn(area, p.tx * TILE, p.ty * TILE, (p.tx + 1) * TILE, (p.ty + 1) * TILE)) continue;
+    let best: { tx: number; ty: number; far: number } | null = null;
+    for (let ty = 0; ty < area.rows; ty++) for (let tx = 0; tx < area.cols; tx++) {
+      const far = Math.hypot(tx - p.tx, ty - p.ty);
+      if ((!best || far < best.far) && !plots[plotKey(p.area, tx, ty)] && canPlot(area, tx, ty)) best = { tx, ty, far };
+    }
+    if (!best) continue;
+    delete plots[key];
+    plots[plotKey(p.area, best.tx, best.ty)] = { ...p, tx: best.tx, ty: best.ty };
+  }
 }
 
 /**

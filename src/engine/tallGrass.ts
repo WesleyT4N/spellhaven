@@ -10,11 +10,11 @@ const MOST = 4096, BLADES = 6;
 
 const VERT = `precision highp float;
 uniform float uTime; uniform vec2 uFeet; uniform vec3 uBreeze; uniform float uInkPass;
-in vec4 aBlade; in vec4 iTuft; in float iOwn;
+in vec4 aBlade; in vec4 iTuft; in vec2 iOwn;
 out float vUp; out float vShade; out float vBurnt; out float vOwn;
 void main(){
   // position.x is the side of the blade (-1 to 1, 0 at its tip), position.y how far up it
-  float up = position.y, tall = iTuft.z * (0.72 + 0.28 * aBlade.w), own = iOwn * 6.2832;
+  float up = position.y, tall = iTuft.z * (0.72 + 0.28 * aBlade.w), own = iOwn.x * 6.2832;
   float half_ = (1.0 - up * up) * 1.5 + uInkPass * 1.0;
   vec2 root = iTuft.xy + aBlade.xy;
   // it sways in long waves that cross the meadow, and lies over in a breeze
@@ -27,10 +27,10 @@ void main(){
   // short growth is stiff
   bend *= min(1.0, tall / 12.0);
   float h = up * (tall * (1.0 - press * 0.45) + uInkPass);
-  vec3 p = vec3(root + vec2(position.x * half_, 0.0) + bend * up * up, h);
+  vec3 p = vec3(root + vec2(position.x * half_, 0.0) + bend * up * up, h + iOwn.y);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   gl_Position.z += uInkPass * 0.0012 * gl_Position.w;
-  vUp = up; vShade = aBlade.w; vBurnt = iTuft.w; vOwn = iOwn;
+  vUp = up; vShade = aBlade.w; vBurnt = iTuft.w; vOwn = iOwn.x;
 }`;
 const FRAG = `precision highp float;
 uniform vec3 uAmb; uniform vec3 uInk; uniform float uInkPass;
@@ -56,13 +56,13 @@ export class TallGrass {
   shown = false;
   private n = 0;
   private readonly g = new InstancedBufferGeometry();
-  private readonly tufts = new Float32Array(MOST * 4); private readonly owns = new Float32Array(MOST);
-  private readonly tuftAttr = new InstancedBufferAttribute(this.tufts, 4); private readonly ownAttr = new InstancedBufferAttribute(this.owns, 1);
+  private readonly tufts = new Float32Array(MOST * 4); private readonly owns = new Float32Array(MOST * 2);
+  private readonly tuftAttr = new InstancedBufferAttribute(this.tufts, 4); private readonly ownAttr = new InstancedBufferAttribute(this.owns, 2);
   private readonly moving = { uTime: { value: 0 }, uFeet: { value: new Vector2(-999, -999) }, uBreeze: { value: [0, 0, 0] } };
   private readonly meshes: Mesh[];
 
-  /** `shared` holds the toon particles' own uniforms for the ink colour and the light in the open. */
-  constructor(root: Group, shared: { uAmb: IUniform; uInk: IUniform }) {
+  /** `shared` holds the toon particles' own uniforms for the ink colour and the light in the open, and `lieOf` says how high the ground stands at a point of the map. */
+  constructor(root: Group, shared: { uAmb: IUniform; uInk: IUniform }, private readonly lieOf: (x: number, y: number) => number) {
     const pos: number[] = [], blade: number[] = [], index: number[] = [];
     for (let b = 0; b < BLADES; b++) {
       // spread round the middle of the tuft, those at its sides leaning out
@@ -96,7 +96,7 @@ export class TallGrass {
     if (this.n >= MOST) return;
     const i = this.n++ * 4;
     this.tufts[i] = x; this.tufts[i + 1] = y; this.tufts[i + 2] = tall; this.tufts[i + 3] = burnt;
-    this.owns[i / 4] = own;
+    this.owns[i / 2] = own; this.owns[i / 2 + 1] = this.lieOf(x, y);
   }
   done(): void {
     this.g.instanceCount = this.n;
