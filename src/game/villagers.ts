@@ -13,6 +13,7 @@ import { sheltering } from './defense/state';
 import type { World } from './world';
 import { areaIn, stateIn } from './here';
 import { takenUp } from '../features/content';
+import { skillTimes } from './skills';
 import { speedShare } from './states';
 import { must } from '../must';
 
@@ -93,7 +94,7 @@ export function addFriendship(world: World, events: GameEvent[], id: string, poi
   const rec = world.villagers.byId[id];
   if (!rec || rec.dead) return;
   const before = rec.friendship;
-  rec.friendship = Math.max(0, Math.min(MAX_HEARTS * HEART_POINTS, before + points));
+  rec.friendship = Math.max(0, Math.min(MAX_HEARTS * HEART_POINTS, before + (points > 0 ? Math.round(points * skillTimes(world, 'friendship')) : points)));
   if (rec.friendship !== before) events.push({ type: 'friendship', villager: id, gained: rec.friendship - before, points: rec.friendship, hearts: hearts(world, id) });
 }
 

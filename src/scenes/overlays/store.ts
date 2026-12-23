@@ -6,6 +6,7 @@ import { countItem } from '../../game/bag';
 import type { ItemRow } from '../../game/data/items';
 import type { GameEvent } from '../../game/events';
 import type { Act } from '../../game/intent';
+import { sellPrice } from '../../game/skills';
 import { sellable, stock } from '../../game/store';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
@@ -115,7 +116,7 @@ export class StoreOverlay implements Overlay {
       const r = this.rowBox(i), have = countItem(w.bag, row.id);
       label(c, row.name, r.x + 28, r.y + 16);
       if (have) label(c, `x${have}`, r.x + r.w - 54, r.y + 16, { align: 'right', color: 'text_muted' });
-      label(c, String(this.tab === 'buy' ? row.buy : row.sell), r.x + r.w - 6, r.y + 16, { align: 'right' });
+      label(c, String(this.tab === 'buy' ? row.buy : sellPrice(this.world, row.sell)), r.x + r.w - 6, r.y + 16, { align: 'right' });
     });
     if (!rows.length) label(c, 'Nothing in your pack to sell.', this.listBox().x + 12, this.listBox().y + 24, { color: 'text_muted' });
     const chosen = rows[this.selected];
@@ -125,7 +126,7 @@ export class StoreOverlay implements Overlay {
       c.font = uiFont(16);
       const lines = wrap(`${chosen.about} ${this.tab === 'buy' ? '' : useLine(chosen)}`.trim(), side.w - 20, s => c.measureText(s).width);
       lines.slice(0, 5).forEach((line, i) => label(c, line, side.x + 10, side.y + 72 + i * 14));
-      const btn = this.button(), price = this.tab === 'buy' ? chosen.buy : chosen.sell;
+      const btn = this.button(), price = this.tab === 'buy' ? chosen.buy : sellPrice(this.world, chosen.sell);
       label(c, `${this.tab === 'buy' ? 'Buy' : 'Sell'} one for ${price}`, btn.x + btn.w / 2, btn.y + 16, { align: 'center', color: 'cream' });
     }
     label(c, this.message || keysOnly(`${hintFor('left')} ${hintFor('right')}: buy or sell     ${hintFor('up')} ${hintFor('down')}: choose     Enter: trade one`), b.x + PAD + 4, b.y + b.h - 10, { color: 'cream', outline: true });

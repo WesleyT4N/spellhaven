@@ -70,6 +70,8 @@ export type GameEvent =
   // XP filled the bar: a new level, and the skill points he now has to spend; a point spent on a skill (skills.ts)
   | { type: 'level-up'; level: number; points: number }
   | { type: 'skill-learned'; skill: string; points: number }
+  /** The Second breath skill: a blow that would have knocked the mage out left him standing with this much health. */
+  | { type: 'second-breath'; actor: string; hp: number; x: number; y: number }
   | { type: 'shape-refused'; shape: ShapeId }
   | { type: 'shape-learned'; shape: ShapeId; from: 'fen' | 'stone' }
   | { type: 'brambles-burned'; area: string; prop: string; x: number; y: number }
