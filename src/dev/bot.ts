@@ -148,15 +148,16 @@ export class Bot {
       }
     }
     const free = (cx: number, cy: number): boolean => cx >= 0 && cy >= 0 && cx < cols && cy < rows && open[cy * cols + cx] === 1;
-    // start from the free cell nearest his feet (he is rarely dead on one)
+    // start from the free cell nearest his feet (he is rarely dead on one) that he can walk straight to: the nearest of all may be round a corner
     let sx = Math.round(m.x / CELL), sy = Math.round(m.y / CELL);
     if (!free(sx, sy)) {
-      let best = Infinity, bx = sx, by = sy;
+      const near: Array<{ cx: number; cy: number; d: number }> = [];
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
-        const d = Math.hypot((sx + dx) * CELL - m.x, (sy + dy) * CELL - m.y);
-        if (d < best && free(sx + dx, sy + dy)) { best = d; bx = sx + dx; by = sy + dy; }
+        if (free(sx + dx, sy + dy)) near.push({ cx: sx + dx, cy: sy + dy, d: Math.hypot((sx + dx) * CELL - m.x, (sy + dy) * CELL - m.y) });
       }
-      sx = bx; sy = by;
+      near.sort((a, b) => a.d - b.d);
+      const pick = near.find(c => this.straightTo(area, { x: c.cx * CELL, y: c.cy * CELL }, others)) ?? near[0];
+      if (pick) { sx = pick.cx; sy = pick.cy; }
     }
     const from = new Int32Array(cols * rows).fill(-1);
     const start = sy * cols + sx;
@@ -186,6 +187,22 @@ export class Bot {
       edge = next;
     }
     return null;
+  }
+
+  /** Would walking at a point as `toward` pushes him bring the mage there, sliding along what is in the way as he does? */
+  private straightTo(area: Area, p: Point, others: Actor[]): boolean {
+    const m = this.mage;
+    let { x, y } = m;
+    for (let n = 0; n < 60; n++) {
+      const dx = Math.abs(p.x - x) >= 1 ? Math.sign(p.x - x) : 0, dy = Math.abs(p.y - y) >= 1 ? Math.sign(p.y - y) : 0;
+      if (!dx && !dy) return true;
+      const goX = dx !== 0 && canStand(area, x + dx, y, m.feet, others, m);
+      if (goX) x += dx;
+      const goY = dy !== 0 && canStand(area, x, y + dy, m.feet, others, m);
+      if (goY) y += dy;
+      if (!goX && !goY) return false;
+    }
+    return false;
   }
 
   /** The eight-way push that takes the mage toward a point. */

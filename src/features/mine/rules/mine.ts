@@ -9,7 +9,7 @@
 // Earth spells break rock the way wind spells cut trees (timber.ts): every effect with a `chip` that lands on a rock
 // chips it that much, and it breaks once its chips reach its toughness. A small earth spell chips, the big one
 // breaks a plain stone at once; ore and crystal take more. A broken rock pays out what it holds on the ground
-// (drops.ts), and the one the floor's hidden hole lies under shows the hole. A chip lands like a hit in a fight: the
+// (drops.ts), and one with a hidden hole under it shows the hole. A chip lands like a hit in a fight: the
 // world holds still a moment (hitFeel.ts).
 import { DOWN, MINE, floorOf, liftStop, mineFloor, CHIPS, chipsOf } from './floor';
 import { LIFT_EXIT } from './mountain';
@@ -97,7 +97,7 @@ export function stepMine(world: World, events: GameEvent[]): void {
     }
     const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1)) + skillMore(world, 'rocks');
     spill(world, events, row.item, count, rock.x, rock.y - 6);
-    events.push({ type: 'rock-broken', prop: id, rock: row.id, item: row.item, count, hole: id === plan.hidden, x: rock.x, y: rock.y, pause: mine ? pauseFor(world, BREAK_TIER) : 0 });
+    events.push({ type: 'rock-broken', prop: id, rock: row.id, item: row.item, count, hole: plan.holes.has(id), x: rock.x, y: rock.y, pause: mine ? pauseFor(world, BREAK_TIER) : 0 });
   }
   if (!world.mine.cleared && !stateIn(world, MINE).actors.some(a => a.kind === 'monster' && alive(a))) {
     world.mine.cleared = true;

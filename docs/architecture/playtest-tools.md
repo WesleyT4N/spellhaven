@@ -42,6 +42,7 @@ flowchart LR
 
 | Point | When |
 | --- | --- |
+| `lantern-lit` | Day 1, once Wick has thanked him for the lantern (the story's beat is `ask-maren`) |
 | `arrived` | Day 1, once the arrival is done (the story's beat is `tower`) |
 | `day-2` to `day-8` | Each `day-started`: the morning, at home |
 | `day-N-evening` | 6 PM of a defense day (day 7 in the first week), with the day's preparing done and the night still to come |
@@ -61,6 +62,7 @@ Opened from the title screen, a jumped game is played like any other and saves i
 
 | Snapshot | Starts from | What its script does |
 | --- | --- | --- |
+| `tower-guide` | `lantern-lit` | `clear; tp 21.3 13.4; face n; wait 2`: in front of Maren, who calls to Wick to show him the way to the tower as soon as he talks to her |
 | `town-morning` | `day-2` | `area town`: the square on a free morning |
 | `forest` | `day-3` | `area forest` |
 | `beach` | `day-3` | `area beach`, at the morning's low tide |
