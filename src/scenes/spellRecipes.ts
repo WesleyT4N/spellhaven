@@ -135,9 +135,9 @@ const ROWS: Array<{ id: string; fx: Emitter[]; hit?: Emitter[] }> = [
       { at: 'hit', n: 1, kind: 'light', r: [20, 38], grow: 0.08, life: [0.5, 0.5], ramp: 'magma', rampFrom: 2, rampTo: 3, a: 0.75, glow: 0.8 },
       { at: 'hit', n: 1, kind: 'disc', ground: true, r: [4, 14], grow: 0.2, life: [1.8, 1.8], ramp: 'magma', rampFrom: 1, a: 1 },
       { at: 'hit', n: 1, kind: 'ring', ground: true, r: [3, 24], thick: [3, 0.5], life: [0.35, 0.35], ramp: 'earth', rampFrom: 1, rampTo: 1, glow: 0.3 },
-      { at: 'hit', n: 14, kind: 'rock', shape: { sphere: 4 }, spread: 70, up: [50, 100], grav: 320, size: [3.5, 2.5], life: [0.9, 1.3], ramp: 'crust', floor: 'bounce', spin: [4, 9] },
+      { at: 'hit', n: 12, kind: 'rock', shape: { sphere: 4 }, spread: 70, up: [50, 100], grav: 320, size: [3, 1.6], life: [0.7, 1.1], ramp: 'magma', rampFrom: 1, rampTo: 3, glow: 1.5, floor: 'bounce', spin: [4, 9] },
       { at: 'hit', n: 22, kind: 'drop', shape: { sphere: 3 }, spread: 90, up: [40, 90], grav: 300, size: [2, 2], life: [2, 2], ramp: 'magma', rampFrom: 1, rampTo: 3, glow: 1.8, stretch: 1, floor: 'splash', splash: 'magma', splashSize: 0.7 },
-      { at: 'hit', t: 0.05, n: 10, kind: 'puff', shape: { sphere: 4 }, radial: [10, 30], spread: 12, up: [15, 30], drag: 1.4, size: [4, 9], life: [0.7, 1], ramp: 'smoke', a: 0.9 },
+      { at: 'hit', t: 0.05, n: 10, kind: 'puff', shape: { sphere: 4 }, radial: [10, 30], spread: 12, up: [15, 30], drag: 1.4, size: [4, 9], life: [0.7, 1], ramp: 'smoke', a: 0.6 },
     ],
   },
   {

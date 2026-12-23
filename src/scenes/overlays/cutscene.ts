@@ -25,8 +25,8 @@ export interface Ghost { actor?: string; x: number; y: number; t: number; shown:
 /** A scene with one: where they stand, what they say, whose voice it is (a row of assets/audio/voices.json), how they are drawn, and their face for the talk box's portrait (48 by 48, its top left at x, y). With `actor`, they are no memory: they are that actor of the World, who talks and is drawn as solid as ever; `tall` is how many pixels taller than a person they are, for the camera. */
 export interface MemoryScene { actor?: string; tall?: number; x: number; y: number; lines: readonly string[]; speaker: string; draw: Ghost['draw']; face: (c: Ctx, x: number, y: number) => void }
 
-/** What the play scene draws for a cutscene: the camera's shot, how far the view has left the one of play for it (0 to 1), and who stands there. */
-export interface Cut { shot: Shot; away: number; extras: Actor[]; ghost?: Ghost }
+/** What the play scene draws for a cutscene: the camera's shot, how far the view has left the one of play for it (0 to 1), and who stands there. In a `vision` the mage is not there, and nobody has signs over their heads. */
+export interface Cut { shot: Shot; away: number; extras: Actor[]; ghost?: Ghost; vision?: boolean }
 /** The scene's side of it: the slot the cutscene fills while it runs. */
 export interface CutHost { cut: Cut | null }
 
@@ -42,6 +42,8 @@ export interface CutScene {
   opens: 'away' | 'here' | 'dark';
   /** The last line stays until it is read: a page of the story. Otherwise every line moves on by itself in the end. */
   waits?: boolean;
+  /** It is a look in on somewhere else (vision.ts): it goes back to black instead of to the view of play. */
+  vision?: boolean;
 }
 
 /** Steps: the way out to a shot, before the first line when the camera has nowhere to go, coming up from black, the least a line stays, a line by itself, running off, the way back. */
@@ -67,12 +69,14 @@ export class CutsceneOverlay implements Overlay {
 
   private shot(): Shot { const s = this.scene.shots; return s[Math.min(this.page, s.length - 1)] ?? { x: 0, y: 0, zoom: 1, pitch: 36, turn: 0 }; }
   private next(phase: CutsceneOverlay['phase']): void { this.phase = phase; this.t = 0; if (phase === 'back') this.turned = this.gone; }
+  /** Which line is up, or was last, from 0. */
+  get at(): number { return this.page; }
   protected line(): string { return this.scene.lines[this.page] ?? ''; }
   private wait(): number { return this.scene.opens === 'away' ? OUT : this.scene.opens === 'dark' ? DARK : SOON; }
 
   update(ui: UiInput): 'close' | void {
     // on its first step and not before: it may have lain under another page (the day's summary), with the view as it was
-    const cast = this.scene.cast ?? [], cut = this.host.cut ??= { shot: this.rig.now, away: 0, extras: cast.map(c => c.actor) };
+    const cast = this.scene.cast ?? [], cut = this.host.cut ??= { shot: this.rig.now, away: 0, extras: cast.map(c => c.actor), ...(this.scene.vision ? { vision: true } : {}) };
     this.t++; this.age++;
     for (const c of cast) c.actor.t++;
     const press = ui.confirm || ui.tap !== null;
@@ -92,7 +96,7 @@ export class CutsceneOverlay implements Overlay {
         if (this.t >= FLEE) this.next('back');
         break;
       case 'back':
-        this.gone = this.turned * (1 - part(this.t, BACK));
+        if (!this.scene.vision) this.gone = this.turned * (1 - part(this.t, BACK));
         if (this.t >= BACK) { this.host.cut = null; return 'close'; }
     }
     this.frame = Math.max(0, Math.min(1, this.frame + (this.phase === 'lines' ? 1 : -1) / FRAME_IN));
@@ -109,8 +113,9 @@ export class CutsceneOverlay implements Overlay {
   protected box(): Rect { const b = talkBox(); return { ...b, y: b.y + Math.round((1 - ease(this.frame)) * FRAME_UP) }; }
 
   draw(c: Ctx): void {
-    if (this.scene.opens === 'dark' && this.age < DARK) {
-      c.fillStyle = `rgba(12, 10, 24, ${1 - ease(part(this.age, DARK))})`;
+    const coming = this.scene.opens === 'dark' ? 1 - ease(part(this.age, DARK)) : 0, going = this.scene.vision && this.phase === 'back' ? ease(part(this.t, BACK - 6)) : 0;
+    if (coming > 0 || going > 0) {
+      c.fillStyle = `rgba(12, 10, 24, ${Math.max(coming, going)})`;
       c.fillRect(0, 0, view.w, H);
     }
     if (this.frame <= 0) return;

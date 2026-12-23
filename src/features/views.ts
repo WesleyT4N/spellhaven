@@ -5,10 +5,11 @@ import type { FeatureView } from './kinds';
 import type { MemoryScene } from '../scenes/overlays/cutscene';
 import { QUEEN_VOICE, queenFace, QueenView } from './queen/look/view';
 import { RaisingView } from './raising/look/view';
+import { SiegeView } from './siege/look/view';
 import { LAST_MAGE, lastMageFace, TrailView } from './trail/look/view';
 
 /** The features' views for a new game on screen. */
-export const newViews = (): FeatureView[] => [new TrailView(), new GrowingView(), new RaisingView(), new QueenView(), new DescentView()];
+export const newViews = (): FeatureView[] => [new TrailView(), new GrowingView(), new RaisingView(), new QueenView(), new DescentView(), new SiegeView()];
 
 /** The portraits of the people the features bring who speak in a scene of their own, by the voice they speak in (`MemoryScene.speaker`). */
 export const FEATURE_FACES: Readonly<Record<string, MemoryScene['face']>> = { [LAST_MAGE]: lastMageFace, [QUEEN_VOICE]: queenFace };

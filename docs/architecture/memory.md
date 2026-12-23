@@ -27,6 +27,8 @@ flowchart TD
 
 On screen, what is called out and told shows over the speaker's head (`scenes/remarks.ts`, see [Villagers and talk](villagers.md)).
 
+**Walking back.** `walkBack` sends any villager to their daytime spot by the same steps as the way home from a visit. The morning after [the night the queen attacks](the-last-attack.md) they leave the inn that way.
+
 To try it: the snapshot `gossip` (see [Playtest menus](playtest-tools.md)), and the script command `recall <deed> [about] [count]`, which puts a deed in the town's memory where the mage stands.
 
 Placeholders, all Claude's picks: every number and hour, which deeds there are and who finds them out, who asks what and what it pays, and every line.

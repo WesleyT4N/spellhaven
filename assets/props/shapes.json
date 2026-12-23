@@ -164,22 +164,6 @@
  "props/hall-pillar": { "shape": "model" },
  "props/hall-brazier": { "shape": "model" },
  "props/hall-throne": { "shape": "model" },
- "props/stone-door": { "shape": "card" },
- "props/stone-door-open": { "shape": "card" },
- "props/camp-kettle": { "shape": "card" },
- "props/camp-books": { "shape": "card" },
- "props/camp-slate": { "shape": "card" },
- "props/orb-stone": { "shape": "card" },
- "props/orb-stone-lit": { "shape": "card" },
- "props/small-stone": { "shape": "card" },
- "props/small-stone-lit": { "shape": "card" },
- "props/root-wall": { "shape": "card" },
- "props/root-wall-dead": { "shape": "card" },
- "props/stone-dam": { "shape": "card" },
- "props/camp-bed": { "shape": "flat" },
  "props/way-down": { "shape": "flat" },
- "props/camp-chalk": { "shape": "flat" },
- "props/stone-ring": { "shape": "flat" },
- "props/chasm": { "shape": "flat" },
- "props/stone-bridge": { "shape": "flat" }
+ "props/hall-chalk": { "shape": "flat" }
 }

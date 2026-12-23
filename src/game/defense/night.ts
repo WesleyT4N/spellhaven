@@ -30,6 +30,22 @@ function shelter(world: World, events: GameEvent[], a: Actor): void {
   events.push({ type: 'villager-sheltered', villager: a.id, x: a.x, y: a.y });
 }
 
+/** Everybody who is outside goes in, wherever they are, with nobody watching. */
+export function shelterAll(world: World): void {
+  for (const a of townActors(world).filter(a => a.kind === 'villager' && alive(a))) shelter(world, [], a);
+}
+/** The next living villager in the inn comes out at its door. Null once nobody is left inside. */
+export function letOut(world: World): Actor | null {
+  const inside = world.defense.sheltered;
+  for (let a = inside.shift(); a; a = inside.shift()) {
+    if (!alive(a)) continue;
+    a.x = DOORS.inn.x; a.y = DOORS.inn.y; a.dir = 'south'; setState(a, 'idle');
+    townActors(world).push(a);
+    return a;
+  }
+  return null;
+}
+
 /** Between the bell and the night: every villager walks to the inn's door and goes in. Nobody watching, they are simply inside. */
 export function stepShelter(world: World, events: GameEvent[]): void {
   const d = world.defense;
@@ -185,8 +201,7 @@ function endNight(world: World, events: GameEvent[], n: Night): void {
   removeMonsters(world, TOWN, isNightMonster);
   area.actors = area.actors.filter(a => !isDefenseActor(a));
   // barriers that were never broken sink back and wait for the next night; the living villagers come out
-  for (const a of d.sheltered) if (alive(a)) { a.x = DOORS.inn.x; a.y = DOORS.inn.y; setState(a, 'idle'); area.actors.push(a); }
-  d.sheltered = [];
+  while (letOut(world));
   d.doneDay = n.day;
   d.last = n.phase === 'won' ? 'won' : 'lost';
   d.night = null;

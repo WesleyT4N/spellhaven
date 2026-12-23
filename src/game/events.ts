@@ -77,7 +77,7 @@ export type GameEvent =
   | { type: 'spell-discovered'; spell: string }
   | { type: 'spell-hinted'; spell: string }
   // day loop and save (stream B)
-  | { type: 'day-ended'; day: number; reason: 'slept' | 'passed-out' | 'defended' | 'overrun'; minutes: number; gold: number; xp: number }
+  | { type: 'day-ended'; day: number; reason: 'slept' | 'passed-out' | 'defended' | 'overrun' | 'dawn'; minutes: number; gold: number; xp: number }
   | { type: 'day-started'; day: number; late: boolean }
   // villagers and talk (stream C)
   /** A spell left a villager Wet or Muddy and they say so over their head; `feels` is how they take it. */

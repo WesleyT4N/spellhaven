@@ -2,7 +2,7 @@
 
 The last boss: a queen from long ago who built the mage's tower, and wants it back. She stands before her throne in a hall deep under the mountain, with four magic stones circling her. Wes decided what she is on cards (2026-12-22): an evil mage from long ago, who sends the monsters to take back a stolen tower, looks like a queen with four magic stones, is beaten by blocking her spells with the opposite element, and is gone for good afterwards. The whole ending is in the design doc [Spellhaven: the last boss](https://claude.ai/artifact/4ZRhAkTTRgU2zuFoDHmB1w), of which this is the first step; [the way down to her](the-way-down.md) is the second. It has a folder of its own, `src/features/queen/` (see [Features](features.md)): in `rules/` the tables are `tables.ts`, the hall `hall.ts`, the duel `duel.ts`, her spells once they have left her `spells.ts` and plain readers `reading.ts`; how it shows and sounds is `look/`, its dev tools `dev/`. Every number and sound is Claude's placeholder.
 
-The mage comes in from the gallery above, and the way out leads back there. The night the town's attack is only for show and the ending are still to be built (see [Not here yet](not-here-yet.md)), so nothing in the game changes yet once she is gone.
+The mage comes down the old stair to the door of her hall, and the way out comes up on the mountain. On the floor inside lies what the last mage drew there: which element stops which. While he is in the hall her monsters are at the town (see [The night the queen attacks](the-last-attack.md)). The ending is still to be built (see [Not here yet](not-here-yet.md)).
 
 ```mermaid
 stateDiagram-v2
@@ -59,7 +59,7 @@ stateDiagram-v2
 
 **What it costs to lose.** What a knock-out costs anywhere: he wakes by the door of the hall with full health. She is back before her throne with all of hers (`settleHer`), and asks again without her speech. The day's clock stands still while the door is shut (`holdsClock`), so nobody passes out in the middle of it. A real player is meant to need two to three minutes: `Duelist` (`dev/player.ts`), a player made of code who answers a little over half a second after a stone lights, takes 2:04 to 2:42 on six seeds.
 
-**Her end.** When her health runs out the four stones crack one after another and drop, she comes apart into pale dust, and the hall is quiet with the way out open. `world.duel.phase` stays `over`, in the save too.
+**Her end.** When her health runs out the four stones crack one after another and drop, she comes apart into pale dust, and the hall is quiet with the way out open. `world.duel.phase` stays `over`, in the save too. When he leaves the hall it is morning (see [The night the queen attacks](the-last-attack.md)).
 
 **The state.** `world.duel` holds the phase, what she is doing and for how long (`act`, `actT`), the stage, the stone that is lit, the row so far, and her spells on their way. Her actor is a monster with the row `mage-queen`, marked `own`: `stepMonsters` leaves it alone, and `stepDuel` moves her, as the feature's `foes` step just before it. Her actor's state is the name of the clip she shows (see [Monsters](monsters.md)).
 

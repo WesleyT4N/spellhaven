@@ -251,6 +251,8 @@ export class Diorama {
   private toCards: Batch; private toPanels: Batch; private toShadows: Batch; private toCasters: Batch;
   /** Who recorded the still scenery now held, and what it was of: the scene that drew it compares this to know whether it is still right. */
   scenery: unknown = null;
+  /** Who drew the last frame. The pictures the stage holds are theirs, so whoever draws next and is not the same one hands over all of their own. */
+  drawnBy: unknown = null;
   /** Bytes of pictures sent to the graphics card since the stage was made (`info.sent`): the frame timer and `npm run perf` show it a frame. */
   private sentBytes = 0;
   private lights: DioramaLight[] = [];

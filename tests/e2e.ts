@@ -226,6 +226,21 @@ try {
     });
     assert.ok(climb.area === 'tower-workshop' && climb.steps > 60, `he climbed to the workshop (${climb.area}, ${climb.steps} steps)`);
     assert.deepEqual(climb.kicks, [], 'the picture holds still on the stairs');
+
+    // a look in on somewhere else gives the stage back: the mage comes into the queen's hall, one frame of it is drawn, the town is
+    // shown in its place, and after it he stands on the hall's blue stone again and not on the town's grass and roads
+    await game.run('way 1; siege before; area hall; live 1; shot hall-first');
+    await game.run('live 1; live 200; shot look-in; ui cancel; live 100; shot hall-again');
+    assert.deepEqual(await game.hook(r => [r.world.mage.area, r.world.siege.shown, r.overlays()]), ['hall', true, 0], 'the look in on the town came and went');
+    const floor = await game.page.evaluate(async shot => {
+      const pic = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob()), cv = new OffscreenCanvas(pic.width, pic.height), ctx = cv.getContext('2d');
+      if (!ctx) throw new Error('no 2D canvas');
+      ctx.drawImage(pic, 0, 0);
+      const px = ctx.getImageData(pic.width * 0.3, pic.height * 0.47, pic.width * 0.1, pic.height * 0.13).data, sum = { r: 0, g: 0, b: 0 };
+      for (let i = 0; i < px.length; i += 4) { sum.r += px[i] ?? 0; sum.g += px[i + 1] ?? 0; sum.b += px[i + 2] ?? 0; }
+      return sum;
+    }, (await game.page.screenshot()).toString('base64'));
+    assert.ok(floor.b > floor.g && floor.b > floor.r, `the hall has its own floor after the look in (${JSON.stringify(floor)})`);
   });
 
   await part('keys', async () => {

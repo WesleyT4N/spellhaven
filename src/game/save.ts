@@ -127,9 +127,21 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 26 to 27: the mage queen's hall (features/queen/). A game saved before it has not met her: the area and the duel's state
   // are filled in as a new world's.
   26: () => {},
-  // 27 to 28: the way down to her (features/descent/). A game saved before it has not opened the seal: its rooms and their state
-  // are filled in as a new world's.
+  // 27 to 28: the way down to her (features/descent/). A game saved before it has not opened the seal: the state is filled in as a
+  // new world's.
   27: () => {},
+  // 28 to 29: the night she attacks (features/siege/). Where she was beaten before it was built, it is long over. The
+  // three rooms that lay between the old stair and her hall are gone: whoever was saved in one stands on the mountain, in front of the
+  // stair.
+  28: world => {
+    const m = world.mage;
+    for (const room of ['camp', 'four-stones', 'gallery']) {
+      if (isObject(m) && m.area === room) { m.area = 'mountain'; m.x = 387; m.y = 194; m.state = 'idle'; m.casting = null; m.lock = null; }
+      if (isObject(world.areas)) delete world.areas[room];
+    }
+    if (isObject(world.descent)) world.descent = { told: world.descent.told === true, open: world.descent.open === true };
+    if (isObject(world.duel) && world.duel.phase === 'over') world.siege = { phase: 'over', shown: true, wait: 0 };
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */
