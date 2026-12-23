@@ -44,7 +44,9 @@ const cell = (sheet: string, index: number): GroundLayer => ({ sheet, sx: (index
 
 /** The four corner terrains of a tile: NW, NE, SW, SE. */
 export const tileCorners = (a: Area, tx: number, ty: number): [Terrain, Terrain, Terrain, Terrain] =>
-  [cornerAt(a, tx, ty), cornerAt(a, tx + 1, ty), cornerAt(a, tx, ty + 1), cornerAt(a, tx + 1, ty + 1)];
+  [drawnAt(a, tx, ty), drawnAt(a, tx + 1, ty), drawnAt(a, tx, ty + 1), drawnAt(a, tx + 1, ty + 1)];
+/** What a corner point is drawn as: its terrain, or bare stone under rock that stands up as a model. */
+const drawnAt = (a: Area, cx: number, cy: number): Terrain => { const t = cornerAt(a, cx, cy); return t === 'rock' && a.rockStands ? 'stone' : t; };
 
 /**
  * The shore: a tile whose corners are only sand and water, with both. Its cell in shore.png (and in each frame of

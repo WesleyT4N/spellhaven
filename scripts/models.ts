@@ -13,6 +13,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GROWTH_SOURCES } from '../art-src/models/growth';
 import { HALL_SOURCES } from '../art-src/models/hall';
+import { MOUNTAIN_SOURCES } from '../art-src/models/mountain';
 import { HINGE, SOURCES as MADE, boxOf } from '../art-src/models/models';
 import { AREAS } from '../src/game/areas';
 import { TABLE_SIZE, TABLE_SPRITE } from '../src/features/supper/rules/tables';
@@ -57,7 +58,7 @@ export function boxSizes(): Map<string, { w: number; h: number; fx: number; fy: 
 }
 
 /** Every hand-made model, by sprite. */
-export const SOURCES = { ...MADE, ...GROWTH_SOURCES, ...HALL_SOURCES };
+export const SOURCES = { ...MADE, ...GROWTH_SOURCES, ...HALL_SOURCES, ...MOUNTAIN_SOURCES };
 
 /** Every model file as it should be: its path under assets/models/ and its bytes. */
 export function bake(): Map<string, Uint8Array> {
