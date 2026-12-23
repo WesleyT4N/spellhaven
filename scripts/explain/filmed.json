@@ -15,7 +15,7 @@
   "mage-spells": {
     "mage.md": "9e6c135be9f6",
     "runes.md": "9e32a30fdb63",
-    "spells.md": "014248ffc537",
+    "spells.md": "c34268caa7be",
     "states.md": "10290fb88d57",
     "skills.md": "3dd5b87c5943"
   },
@@ -78,7 +78,7 @@
     "ink-outlines.md": "04662e02f6a3",
     "ground-shadows.md": "7732cf6f6d40",
     "sound.md": "cade97ea364d",
-    "asset-lab.md": "70457ca64db4"
+    "asset-lab.md": "9b0effcfa401"
   },
   "overview": {
     "../ARCHITECTURE.md": "a82ee15c8f0e"
@@ -88,7 +88,7 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "d03cc2e64684",
+    "testing.md": "f955937c9687",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "a8d5e4e0e7fb"
   },

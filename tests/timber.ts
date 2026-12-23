@@ -47,7 +47,7 @@ for (const s of SPELLS) assert.equal(cutOf(s.runes) > 0, s.runes.includes('wind'
 const feet = newWorld(1).mage.feet;
 const lone = (a: typeof forest, kind: string): Prop => {
   const p = a.props.find(t => t.tree === kind && canStand(a, t.x - 26, t.y, feet)
-    && a.props.every(o => o === t || !o.tree || Math.hypot(o.x - (t.x + 8), o.y - t.y) > 60));
+    && a.props.every(o => o === t || !o.tree || Math.hypot(o.x - (t.x + 26), o.y - t.y) > 60));
   assert.ok(p, `a lone ${kind} in ${a.id}`);
   return must(p, 'p');
 };

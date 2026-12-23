@@ -32,6 +32,7 @@ import { loadSave } from '../game/save';
 import { loadGame } from '../scenes/saving';
 import { iconCentred, label, panel, type Rect } from '../scenes/ui';
 import { dev } from './hook';
+import { openSpellLab } from './lab';
 import { jumpWorld, makeJumps, type Jump } from './jumps';
 import { makeSnapshots, snapshotInLink, snapshotWorld, type Snapshot } from './snapshots';
 import { TOPICS, WEEK, type TopicId } from './topics';
@@ -207,7 +208,7 @@ const unlock = (w: World, flag: string): void => { if (!w.progress.unlocks.inclu
 /** What a cheat may ask of the play scene. */
 type CheatScene = Pick<PlayScene, 'sleepSoon'>;
 /** What a cheat leaves to the menu: shut every menu and play on, or do something with the last minutes (replays.ts). */
-type CheatDid = 'play' | 'watch' | 'copy' | 'paste';
+type CheatDid = 'play' | 'watch' | 'copy' | 'paste' | 'lab';
 interface Cheat { label: (w: World) => string; run: (w: World, scene: CheatScene) => void | CheatDid }
 
 /** Start a game that is a look and not the player's own: it does not save (a jump from inside a game, a pasted moment). */
@@ -250,6 +251,8 @@ export const CHEATS: Cheat[] = [
   { label: () => 'Copy the last minutes', run: () => 'copy' },
   { label: () => 'Paste a code', run: () => 'paste' },
   { label: () => 'Forget kept moments', run: () => { removeText(MOMENTS); } },
+  // the asset lab's test ground, where a spell's reach and area can be changed while playing (lab/reach.ts)
+  { label: () => 'Spell lab', run: () => 'lab' },
   { label: () => 'Gold +100', run: w => { w.progress.gold += 100; } },
   { label: () => '5 of every item', run: w => { for (const row of ITEMS) if (row.id !== STAFF) addItem(w.bag, row.id, 5); } },
   { label: () => 'Unlock runes, bench, defenses', run: w => { for (const r of RUNES) if (r.unlock) unlock(w, r.unlock); unlock(w, BREWING); unlock(w, DEFENSES_UNLOCK); } },
@@ -296,6 +299,7 @@ export class CheatsOverlay implements Overlay {
     if (did === 'watch') { watchLast(this.scene); return; }
     if (did === 'copy') { void copyBox(this.scene); return; }
     if (did === 'paste') { pasteBox(this.scene); return; }
+    if (did === 'lab') { openSpellLab(); return; }
     if (did === 'play') this.scene.overlays.clear();
   }
   draw(c: Ctx): void { this.grid.draw(c); }

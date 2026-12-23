@@ -24,7 +24,9 @@ import { BURSTS, STEADY } from '../../scenes/worldRecipes';
 import { buildCatalogue, effectProblems, getAt, type Catalogue } from './catalogue';
 import { button, check, choice, h, row, targetOf } from './dom';
 import { saveButton, settingsForm, type Entry, type FormHost } from './settingsForm';
-import { drawTab, fpsOf, onStage, stageRect, type Background, type Shown } from './stage';
+import { SpellReach } from './reach';
+import { reachForm, spellPicker, type ReachHost } from './reachForm';
+import { drawTab, fpsOf, LEFT_W, onStage, panels, RIGHT_W, SMALL_W, stageRect, type Background, type Shown } from './stage';
 import { FX, SHAPE, TestGround } from './testGround';
 import { INK_JSON, Tweaks } from './tweaks';
 
@@ -34,7 +36,12 @@ const TAB_NAMES: Record<Tab, string> = { sprites: 'Sprites', anims: 'Animations'
 /** One thing in a tab's list. */
 interface Item { key: string; text: string; group?: boolean }
 
-export class LabScene implements Scene, FormHost {
+/** The spell the test ground starts on, where there is no list to pick one from. */
+const FIRST_SPELL = 'sprinkle';
+/** A screen with no room for both panels beside the game: a phone, or a small window. */
+const smallScreen = (): boolean => window.innerWidth < 1000;
+
+export class LabScene implements Scene, FormHost, ReachHost {
   catalogue: Catalogue = buildCatalogue(assetPaths(''), Object.fromEntries(assetDataPaths('').map(p => [p, assetData(p)])));
   tab: Tab = 'fx';
   /** The picked entry of each tab. */
@@ -75,6 +82,11 @@ export class LabScene implements Scene, FormHost {
   readonly tweaks = new Tweaks(this.catalogue);
   /** The Test ground tab's game. */
   readonly ground = new TestGround();
+  /** How far the spells reach, being changed on the Test ground tab. */
+  readonly reach = new SpellReach();
+  /** On a small screen the test ground has one panel, and it folds away to leave the game the whole screen. */
+  folded = false;
+  private opener = h('button', { class: 'lab-open', onclick: () => this.fold(false) }, 'Spells');
   private left = h('div', { class: 'lab left' });
   private right = h('div', { class: 'lab right' });
   /** Stops the sound being played from the list. */
@@ -84,6 +96,8 @@ export class LabScene implements Scene, FormHost {
     // typing in a panel must not reach the game's keys (which also swallow Space and the arrows); F2 still closes
     for (const el of [this.left, this.right]) el.addEventListener('keydown', e => { if (e.code !== 'F2') e.stopPropagation(); });
     for (const tab of TABS) this.pick[tab] = tab === 'play' ? '' : this.items(tab).find(i => !i.group)?.key ?? '';
+    this.ground.onCast = spell => { if (this.tab === 'play' && this.pick.play !== spell && !this.pick.play.startsWith(FX)) this.choose(spell, false); };
+    window.addEventListener('resize', () => { if (this.right.isConnected) this.layOut(); });
     // only the dev server (`npm run dev`) can save; a built page, served or opened from disk, has nothing to ask
     if (import.meta.env.DEV) {
       fetch('/__lab/ping').then(r => r.json()).then((j: unknown) => { this.canSave = isRecord(j) && !!j.ok; }, () => { this.canSave = false; }).then(() => this.buildRight());
@@ -92,10 +106,39 @@ export class LabScene implements Scene, FormHost {
 
   // ---- opening, closing, picking ----
 
-  show(): void { document.body.append(this.left, this.right); this.refresh(); }
+  show(): void { document.body.append(this.left, this.right, this.opener); this.refresh(); }
   /** Rebuild both panels from the lab's state. */
-  refresh(): void { this.buildLeft(); this.buildRight(); }
-  hide(): void { this.left.remove(); this.right.remove(); this.hush(); }
+  refresh(): void { this.layOut(); this.buildLeft(); this.buildRight(); }
+  hide(): void { this.left.remove(); this.right.remove(); this.opener.remove(); this.hush(); }
+
+  /** The test ground on a small screen: one panel, for a thumb, and no list. It is on the right, or under the game on a phone held upright. */
+  private get small(): boolean { return this.tab === 'play' && smallScreen(); }
+  /** Give the panels their places for this tab and screen, and the picture what is left. */
+  private layOut(): void {
+    const small = this.small, away = small && this.folded, under = small && window.innerWidth < window.innerHeight;
+    panels.left = small ? 0 : LEFT_W;
+    panels.right = away || under ? 0 : small ? SMALL_W : RIGHT_W;
+    this.left.hidden = small;
+    this.right.hidden = away;
+    this.right.classList.toggle('small', small);
+    this.right.style.width = under ? '100%' : `${panels.right}px`;
+    this.right.style.top = under ? `${Math.round(document.getElementById('game')?.getBoundingClientRect().bottom ?? window.innerHeight / 2)}px` : '0';
+    this.opener.hidden = !away;
+  }
+  /** Fold a small screen's panel away, or bring it back. */
+  fold(away: boolean): void { this.folded = away; this.refresh(); }
+
+  // ---- the picked spell (reachForm.ts) ----
+
+  get spell(): string { return this.pick.play; }
+  /** Pick a spell on the test ground, and cast it if asked. The list keeps its place. */
+  choose(spell: string, cast: boolean): void {
+    this.pick.play = spell;
+    this.ground.open(spell, cast);
+    for (const el of this.left.querySelectorAll('.list button')) el.classList.toggle('on', el.getAttribute('title') === spell);
+    this.buildRight();
+    this.onPick();
+  }
 
   /** Everything a tab lists, in order. Group rows open a view of the whole folder. */
   items(tab: Tab): Item[] {
@@ -132,13 +175,13 @@ export class LabScene implements Scene, FormHost {
     this.tab = tab;
     if (key !== undefined && this.items(tab).some(i => i.key === key)) this.pick[tab] = key;
     // picking a spell from the list casts it; picking an effect plays it beside the mage
+    if (tab === 'play' && !this.pick.play && smallScreen()) this.pick.play = FIRST_SPELL;
     if (tab === 'play') this.ground.open(this.pick.play, key !== undefined && this.pick.play === key);
     this.t = 0;
     this.along.clear();
     this.status = '';
     if (tab === 'sprites') this.grid = this.pick.sprites.startsWith('tiles/') && !this.pick.sprites.endsWith('*') ? TILE : 0;
-    this.buildLeft();
-    this.buildRight();
+    this.refresh();
     this.onPick();
   }
 
@@ -204,10 +247,15 @@ export class LabScene implements Scene, FormHost {
   private buildRight(): void {
     const redo = <T>(set: (v: T) => void) => (v: T): void => { set(v); this.buildRight(); };
     const kids: Array<Node | false> = [
-      h('div', { class: 'row' }, button('Back to the game (F2)', this.onClose)),
+      h('div', { class: 'row' }, button(this.small ? 'Back to the game' : 'Back to the game (F2)', this.onClose), this.small && button('Hide', () => this.fold(true))),
     ];
     if (this.tab === 'play') {
-      const ground = this.ground;
+      const ground = this.ground, picked = findSpell(this.pick.play), form = reachForm(this.reach, this);
+      ground.spell = picked ? picked.id : '';
+      if (form.length) kids.push(
+        h('h2', {}, `Spell reach: ${picked?.name ?? ''}`), ...(this.small ? spellPicker(this) : []), ...form,
+        row('Outline', check('show where it lands', ground.area, redo(v => { ground.area = v; }))),
+      );
       kids.push(
         h('h2', {}, 'Test ground'),
         row('Speed', ...choice<number>([[0.1, '0.1x'], [0.25, '1/4'], [0.5, '1/2'], [1, '1x']], this.speed > 1 ? 1 : this.speed, redo(v => { this.speed = v; }))),
