@@ -155,8 +155,8 @@ export interface FeatureTools {
   commands?: Readonly<Record<string, Command>>;
   /** Areas that `area <id>` cannot simply stand the mage in: put him there. */
   enter?: Readonly<Record<string, (world: World) => void>>;
-  /** Recipes a preview page can open in (dev/snapshots.ts). */
-  recipes?: readonly Recipe[];
+  /** Moments to try it from at once, in the Jump to menu and by link (dev/snapshots.ts). Never empty: a feature comes with a quick way to play it. */
+  recipes: readonly [Recipe, ...Recipe[]];
   /** Letters it adds to the text map of the mage's area (dev/ascii.ts), at map pixels. */
   marks?(world: World): ReadonlyArray<{ x: number; y: number; ch: string }>;
   /** Its entries of the script (script/script.json), for the script editor and the checks. */

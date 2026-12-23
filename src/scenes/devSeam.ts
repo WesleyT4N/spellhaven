@@ -10,8 +10,8 @@ import type { PlayScene } from './play';
 export const devSeam: {
   /** The title screen's "Jump to" menu. `go` starts play in the World of the point that was chosen. */
   jump?: (go: (world: World) => void) => Overlay;
-  /** The pause menu's "Cheats" menu, for the game being played. */
-  cheats?: (scene: PlayScene) => Overlay;
+  /** The buttons the dev build adds to the pause menu, for the game being played: start its moment again, jump to another, cheat. */
+  pause?: (scene: PlayScene) => ReadonlyArray<{ label: string; run: () => void }>;
   /** The Cheats menu's auto dash: he dodges whenever he can, with no button pressed (to tell a slow dash from slow taps on a phone). */
   autoDash?: boolean;
   /** Told each step's intent just before a scene's World takes it: the dev build keeps the last minutes of the game (dev/replays.ts). */

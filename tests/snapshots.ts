@@ -1,10 +1,17 @@
 // The snapshots a preview page can open in (src/dev/snapshots.ts): every recipe plays on its jump point, loads
 // as a save, is where it says, and can be played on from. A recipe that names a missing point or has a bad
-// script line fails here, naming itself.
+// script line fails here, naming itself. And every part of the game has one: a system's page, a feature's folder, an
+// area or a kind of monster that no snapshot shows fails here, so nothing new comes without a quick way to try it.
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { grouped } from '../src/dev/devMenus';
 import { makeJumps } from '../src/dev/jumps';
 import { makeSnapshot, makeSnapshots, RECIPES, snapshotInLink, snapshotWorld } from '../src/dev/snapshots';
 import { momentCode, momentFromCode, momentOf, momentsFrom, momentsText, MOMENTS_KEPT, withMoment, type Moment } from '../src/dev/moments';
+import { TOPICS } from '../src/dev/topics';
+import { AREAS } from '../src/game/areas';
+import { MONSTERS } from '../src/game/data/monsters';
 import { nightOn } from '../src/game/defense';
 import { IDLE } from '../src/game/intent';
 import { loadSave, saveText } from '../src/game/save';
@@ -38,9 +45,35 @@ const night = at('raid-night');
 for (let i = 0; i < 60 * 30 && !nightOn(night); i++) stepWorld(night, { ...IDLE });
 assert.ok(nightOn(night), 'the bell rings within half a minute');
 
+// Every part of the game can be tried at once. A failure here means: add a recipe that shows the new thing
+// (RECIPES in src/dev/snapshots.ts, or `recipes` of the feature's dev tools), under a topic of src/dev/topics.ts.
+const ROOT = resolve(import.meta.dirname, '..');
+/** Pages about how the game is built, how it is drawn or worked, or its tools: there is no moment of play to show for them. */
+const NOTHING_TO_PLAY = [
+  'areas', 'asset-lab', 'assets', 'build', 'content-tables', 'events', 'features', 'folders', 'input', 'loop', 'not-here-yet',
+  'playtest-tools', 'plugging-in', 'releases', 'saves', 'script', 'settings', 'sound', 'testing', 'verification-tools', 'world',
+];
+const pages = readdirSync(join(ROOT, 'docs/architecture')).map(f => f.replace(/\.md$/, '')), shown = TOPICS.flatMap(t => t.pages);
+assert.deepEqual(pages.filter(p => !shown.includes(p) && !NOTHING_TO_PLAY.includes(p)), [], 'every page about something to play is named by a topic of src/dev/topics.ts, with a snapshot to try it from');
+assert.deepEqual([...shown, ...NOTHING_TO_PLAY].filter(p => !pages.includes(p)), [], 'the topics and the list above name no page that is gone');
+assert.equal(new Set([...shown, ...NOTHING_TO_PLAY]).size, shown.length + NOTHING_TO_PLAY.length, 'no page twice');
+for (const g of grouped(shots, jumps)) {
+  assert.ok(g.entries.length > 0, `there is nothing to start from under "${g.label}"`);
+  assert.ok(g.entries.length <= 20, `the moments under "${g.label}" fit one screen`);
+  assert.ok(g.label.length <= 24, `"${g.label}" fits its button beside its icon`);
+  assert.ok(existsSync(join(ROOT, `assets/ui/kit/${g.icon}.png`)), `"${g.label}" has an icon`);
+}
+// a feature with no recipe does not compile (FeatureTools.recipes); a folder whose dev tools are not in the list is caught here
+const tools = readFileSync(join(ROOT, 'src/features/tools.ts'), 'utf8');
+const folders = readdirSync(join(ROOT, 'src/features'), { withFileTypes: true }).filter(f => f.isDirectory()).map(f => f.name);
+assert.deepEqual(folders.filter(f => !tools.includes(`from './${f}/dev`)), [], 'src/features/tools.ts lists the dev tools of every feature folder');
+const starts = shots.map(s => { const w = snapshotWorld(s); stepWorld(w, { ...IDLE }); return w; });
+assert.deepEqual(Object.keys(AREAS).filter(a => !starts.some(w => w.mage.area === a)), [], 'some snapshot starts in every area');
+assert.deepEqual(MONSTERS.map(m => m.id).filter(id => !starts.some(w => w.areas[w.mage.area]?.actors.some(a => a.row === id))), [], 'some snapshot starts by every kind of monster');
+
 // a recipe that cannot be made says which one
-assert.throws(() => makeSnapshot({ id: 'lost', label: 'Lost', from: 'day-99', script: '' }, jumps), /snapshot lost .*day-99/);
-assert.throws(() => makeSnapshot({ id: 'typo', label: 'Typo', from: 'day-2', script: 'aera town' }, jumps), /snapshot typo/);
+assert.throws(() => makeSnapshot({ id: 'lost', topic: 'week', label: 'Lost', from: 'day-99', script: '' }, jumps), /snapshot lost .*day-99/);
+assert.throws(() => makeSnapshot({ id: 'typo', topic: 'week', label: 'Typo', from: 'day-2', script: 'aera town' }, jumps), /snapshot typo/);
 
 assert.equal(snapshotInLink('#snapshot-raid-eve'), 'raid-eve');
 assert.equal(snapshotInLink('#snapshot=raid-eve'), 'raid-eve');

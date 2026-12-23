@@ -95,7 +95,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/questView.ts` | The quest tracker under the clock: `currentQuest`, the one quest it follows, and `QuestTracker`, the moment a quest just done stays on show |
 | `src/scenes/requestText.ts` | A request's reward in words, and `talkTag`, the line over the talk box while a villager talks about a request |
 | `src/scenes/saving.ts` | The save slot |
-| `src/scenes/devSeam.ts` | Where the dev build's Jump to and Cheats menus plug into the title screen and the pause menu, the Cheats menu's auto dash switch, which `controls.ts` reads, the dev overlay's text, and `beforeStep`, told each step's intent for the recorder; empty in the player build |
+| `src/scenes/devSeam.ts` | Where the dev build's Jump to menu plugs into the title screen and its Start again, Jump to and Cheats buttons into the pause menu, the Cheats menu's auto dash switch, which `controls.ts` reads, the dev overlay's text, and `beforeStep`, told each step's intent for the recorder; empty in the player build |
 | `src/scenes/menus.ts` | Which key opens and shuts which menu |
 | `src/scenes/menu.ts` | What menus share: the wash, a column of buttons, list moves, closing on a tap outside, the close hint |
 | `src/scenes/menuFeel.ts` | How a menu's highlight pops and dips |
@@ -160,6 +160,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/dev/hudCheck.ts` | The overlap check: every two parts of the HUD that paint the same pixels, and what runs off the screen |
 | `src/dev/jumps.ts` | The Jump to menu's starting points, made by playing the week with the bot |
 | `src/dev/snapshots.ts` | The snapshots a preview page can open in: `RECIPES`, each a jump point and a dev script run on it |
+| `src/dev/topics.ts` | The parts of the game the Jump to menu is sorted by, the newest first, and the pages of `docs/architecture/` each stands for |
 | `src/dev/moments.ts` | Moments: the game being played kept under a name, the list a page keeps, and the code a moment travels as, pure |
 | `src/dev/momentBox.ts` | The page's text box a code is copied from and pasted into |
 | `src/dev/codes.ts` | A text packed as one line to copy, gzip in base64 |
@@ -168,7 +169,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/dev/replayScene.ts` | The scene a recording is watched in |
 | `src/dev/build.ts` | The commit the build was made from |
 | `src/dev/debugText.ts` | The dev overlay's text |
-| `src/dev/devMenus.ts` | The dev build's Jump to and Cheats menus, and `openingWorld`, the snapshot a page opens in |
+| `src/dev/devMenus.ts` | The dev build's Jump to and Cheats menus and Start again, and `openingWorld`, the snapshot a page opens in |
 | `src/dev/lab/` | The asset lab, dev build only |
 | `src/dev/lab/catalogue.ts` | What it lists and how tweaks are written back, pure |
 | `src/dev/lab/lab.ts` | The lab scene's settings and its two side panels |

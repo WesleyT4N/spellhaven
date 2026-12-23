@@ -139,10 +139,7 @@ export class PlayScene implements Scene {
   overlays = new OverlayStack();
   /** The menus the player opens: how each is built. Which key opens and shuts which is in menus.ts. */
   private menus = new Menus(this.overlays, {
-    pause: () => {
-      const cheats = devSeam.cheats;
-      return new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay()), cheats && (() => this.overlays.push(cheats(this))));
-    },
+    pause: () => new PauseOverlay(() => this.quit(), () => this.overlays.push(new OptionsOverlay()), devSeam.pause?.(this)),
     bag: () => new BagOverlay(this.world, this.ask),
     craft: () => new BagOverlay(this.world, this.ask, 'craft'),
     // with skill points to spend it opens on the skill tree

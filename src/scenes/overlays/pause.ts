@@ -10,11 +10,11 @@ export class PauseOverlay implements Overlay {
   private menu = { index: 0 };
   /**
    * `onQuit` is called when the player chooses to save and leave, `onOptions` when they ask for the options menu.
-   * `onCheats` is the dev build's: given one, the menu has a fourth button that opens the Cheats menu.
+   * `more` is the dev build's: buttons of its own under the three (devSeam.ts). They leave this menu open.
    */
-  constructor(private onQuit: () => void = () => {}, private onOptions: () => void = () => {}, private onCheats?: () => void) {}
+  constructor(private onQuit: () => void = () => {}, private onOptions: () => void = () => {}, private more: ReadonlyArray<{ label: string; run: () => void }> = []) {}
 
-  private labels(): string[] { return ['Back to the game', 'Options', 'Save and quit', ...(this.onCheats ? ['Cheats'] : [])]; }
+  private labels(): string[] { return ['Back to the game', 'Options', 'Save and quit', ...this.more.map(m => m.label)]; }
   private box(): Rect { const n = this.labels().length; return { x: Math.round(view.w / 2) - 90, y: H / 2 - 69 - (n - 3) * 17, w: 180, h: 172 + (n - 3) * 34 }; }
   private buttons(): Rect[] { const b = this.box(); return this.labels().map((_, i) => ({ x: b.x + 25, y: b.y + 58 + i * 34, w: 130, h: 28 })); }
 
@@ -24,7 +24,7 @@ export class PauseOverlay implements Overlay {
     if (chosen === null) return;
     // the options menu opens over this one, which is still here when it shuts
     if (chosen === 1) { this.onOptions(); return; }
-    if (chosen === 3) { this.onCheats?.(); return; }
+    if (chosen > 2) { this.more[chosen - 3]?.run(); return; }
     if (chosen === 2) this.onQuit();
     return 'close';
   }

@@ -11,11 +11,14 @@ import type { World } from '../game/world';
 import { must } from '../must';
 import { jumpWorld, type Jump } from './jumps';
 import { play } from './script';
+import type { TopicId } from './topics';
 
 export interface Recipe {
   /** Its name in a link and a build: lower case words joined by dashes. */
   id: string;
-  /** What the menu calls it. */
+  /** The part of the game it is for: the Jump to menu lists it there (topics.ts). */
+  topic: TopicId;
+  /** What the menu calls it, under its topic. */
   label: string;
   /** The jump point it starts from (jumps.ts): `arrived`, `day-3`, `day-7-evening` ... */
   from: string;
@@ -23,31 +26,47 @@ export interface Recipe {
   script: string;
 }
 
-/** The recipes, in the menu's order. */
+/** The recipes, in the menu's order within each topic. */
 export const RECIPES: Recipe[] = [
-  { id: 'town-morning', label: 'Town: a free morning', from: 'day-2', script: 'area town' },
-  { id: 'forest', label: 'Forest: gathering', from: 'day-3', script: 'area forest' },
-  { id: 'beach', label: 'Beach: low tide', from: 'day-3', script: 'area beach' },
+  { id: 'town-morning', topic: 'villagers', label: 'A free morning in town', from: 'day-2', script: 'area town' },
+  { id: 'forest', topic: 'forest', label: 'Gathering', from: 'day-3', script: 'area forest' },
+  { id: 'beach', topic: 'beach', label: 'Low tide', from: 'day-3', script: 'area beach' },
   ...FEATURE_RECIPES, // the features' own (src/features/): the mine's two, the trail's and the growing town's
-  { id: 'meadow', label: 'Fire and water: the farm', from: 'day-2', script: 'area town; teach; regrow; job tobin-plots; clock 10:00; tp 15 16.8; face w; mana 100' },
-  { id: 'wildfire', label: 'Fire and water: the forest', from: 'day-3', script: 'area forest; teach; regrow; clock 13:00; tp 27.6 11.8; face e; mana 100' },
-  { id: 'mage-moves', label: 'The mage: every move', from: 'day-3', script: 'area forest; teach; regrow; clock 10:00; tp 25.5 11.8; face s; mana 100; give bread 9; bar bread 2; hold staff; monster bramble-imp 30.5 11.8' },
-  { id: 'raid-meadow', label: 'Fire and water: a raid', from: 'day-7-evening', script: 'area town; teach; regrow; clock 20:56; tp 38.4 14.6; face e; mana 100' },
-  { id: 'raid-eve', label: 'Raid: the evening before', from: 'day-7-evening', script: 'area town' },
-  { id: 'raid-night', label: 'Raid: the bell rings', from: 'day-7-evening', script: 'area town; clock 20:58' },
-  { id: 'raid-domes', label: 'Raid: barrier domes', from: 'day-7-evening', script: 'area town; give barrier 2; tp 33 16; clock 20:50' },
-  { id: 'stormglass', label: 'Weather: the stormglass', from: 'day-6', script: 'floors 3; upgrade pot; wait 2; upgrade crystal; wait 2; upgrade rack; wait 2; upgrade still; wait 2; upgrade door; wait 2; upgrade stormglass; wait 2; area tower-top; tp 4.7 5.6; face n; mana 999; give potion-blue 6; weather clear; forecast clear' },
-  { id: 'weather-rain', label: 'Weather: a rainy morning', from: 'day-6', script: 'area forest; weather rain; forecast fog; clock 9:00' },
-  { id: 'raid-storm', label: 'Weather: a raid in a storm', from: 'day-7-evening', script: 'area town; weather storm; clock 20:50' },
-  { id: 'raid-fog', label: 'Weather: a raid in fog', from: 'day-7-evening', script: 'area town; weather fog; clock 20:50' },
-  { id: 'tower-rich', label: 'Tower: stocked up', from: 'day-8', script: 'gold 500; give wood 20; give stone 20' },
-  { id: 'looks', label: 'Town: late sun', from: 'day-2', script: 'area town; tp 25 19; clock 17:10' },
-  { id: 'gossip', label: 'Town: news going round', from: 'day-2', script: 'area forest; wait 2; recall beat bramble-imp 2; recall felled; area town; tp 22.5 15.5; face n; clock 8:00; wait 2' },
-  { id: 'cutscenes', label: 'Cutscenes: day of a raid', from: 'day-3', script: 'day 1; area tower' },
+  { id: 'meadow', topic: 'spells', label: 'Tall grass at the farm', from: 'day-2', script: 'area town; teach; regrow; job tobin-plots; clock 10:00; tp 15 16.8; face w; mana 100' },
+  { id: 'wildfire', topic: 'spells', label: 'Wildfire in the forest', from: 'day-3', script: 'area forest; teach; regrow; clock 13:00; tp 27.6 11.8; face e; mana 100' },
+  { id: 'mage-moves', topic: 'mage', label: 'Every move', from: 'day-3', script: 'area forest; teach; regrow; clock 10:00; tp 25.5 11.8; face s; mana 100; give bread 9; bar bread 2; hold staff; monster bramble-imp 30.5 11.8' },
+  { id: 'raid-meadow', topic: 'raids', label: 'Through the tall grass', from: 'day-7-evening', script: 'area town; teach; regrow; clock 20:56; tp 38.4 14.6; face e; mana 100' },
+  { id: 'raid-eve', topic: 'raids', label: 'The evening before', from: 'day-7-evening', script: 'area town' },
+  { id: 'raid-night', topic: 'raids', label: 'The bell rings', from: 'day-7-evening', script: 'area town; clock 20:58' },
+  { id: 'raid-domes', topic: 'raids', label: 'Barrier domes', from: 'day-7-evening', script: 'area town; give barrier 2; tp 33 16; clock 20:50' },
+  { id: 'stormglass', topic: 'weather', label: 'The stormglass', from: 'day-6', script: 'floors 3; upgrade pot; wait 2; upgrade crystal; wait 2; upgrade rack; wait 2; upgrade still; wait 2; upgrade door; wait 2; upgrade stormglass; wait 2; area tower-top; tp 4.7 5.6; face n; mana 999; give potion-blue 6; weather clear; forecast clear' },
+  { id: 'weather-rain', topic: 'weather', label: 'A rainy morning', from: 'day-6', script: 'area forest; weather rain; forecast fog; clock 9:00' },
+  { id: 'raid-storm', topic: 'weather', label: 'A raid in a storm', from: 'day-7-evening', script: 'area town; weather storm; clock 20:50' },
+  { id: 'raid-fog', topic: 'weather', label: 'A raid in fog', from: 'day-7-evening', script: 'area town; weather fog; clock 20:50' },
+  { id: 'tower-rich', topic: 'tower', label: "Upgrades at the smith's book", from: 'day-8', script: 'gold 900; give wood 20; give stone 20; give ore 20; give firewood 10; give thorn 10; give shroom 6; give crystal 6; area town; tp 33.7 11; face n; clock 9:00' },
+  { id: 'furniture', topic: 'tower', label: 'Moving the furniture', from: 'day-3', script: 'area tower; tp 6.2 5; face n' },
+  { id: 'jobs', topic: 'villagers', label: 'Jobs from everyone', from: 'day-5', script: 'area town; teach; gold 50; job wick-cat; job tobin-beetles; job maren-hearth; job daily-washing; job daily-trough; job isolde-forge; tp 26.5 12.8; face n; clock 9:00; mana 999' },
+  { id: 'reactions', topic: 'spells', label: 'Every shape, on calm monsters', from: 'day-3', script: 'area forest; teach; regrow; clock 11:00; calm; tp 31 11.6; face e; mana 999; give potion-blue 9; monster bramble-imp 33.4 11.6' },
+  { id: 'skills', topic: 'mage', label: 'Skill points to spend', from: 'day-5', script: 'area town; xp 700; clock 9:00; wait 2' },
+  { id: 'monster-row', topic: 'monsters', label: 'One of every kind, calm', from: 'day-3', script: 'unwild; area hill; teach; clock 11:00; calm; tp 25 13.4; face n; mana 999; give potion-blue 9; give potion-red 9; monster bramble-imp 22.0 10; monster capling 23.4 10; monster lantern-shade 24.8 10; monster shell-crab 26.2 10; monster dusk-moth 27.6 10; monster bark-ram 22.4 11.6; monster balm-toad 24.0 11.6; monster rubble-mite 25.6 11.6; monster drip-slime 27.2 11.6' },
+  { id: 'briar-mother', topic: 'monsters', label: 'Boss: the Briar Mother', from: 'day-5', script: 'unwild; area hill; teach; clock 11:00; mana 999; give potion-blue 9; give potion-red 9; tp 23 12.9; face ne; monster briar-mother 27.2 10.6' },
+  { id: 'slag-golem', topic: 'monsters', label: 'Boss: the Slag Golem', from: 'day-5', script: 'unwild; area hill; teach; clock 11:00; mana 999; give potion-blue 9; give potion-red 9; tp 23 12.9; face ne; monster slag-golem 27.2 10.6' },
+  { id: 'nets', topic: 'beach', label: 'Wall off the rising tide', from: 'day-5', script: 'area beach; teach; job daily-nets; clock 13:00; tp 36 15.6; face s; mana 999; give potion-blue 9' },
+  { id: 'high-tide', topic: 'beach', label: 'High tide', from: 'day-3', script: 'area beach; clock 18:30; tp 22 15.4; face s' },
+  { id: 'garden', topic: 'garden', label: 'Dry, growing and ripe plots', from: 'day-5', script: 'unwild; area hill; clock 8:00; plot 12 14; plot 13 14 herb; plot 14 14 shroom 1; plot 12 15 herb 1; plot 13 15 herb 2; plot 14 15 shroom 3; tp 13.5 16.6; face n; mana 999; give herb-seed 6; give shroom-spore 6; give potion-blue 6' },
+  { id: 'store', topic: 'brewing', label: 'Trading at the store', from: 'day-5', script: 'gold 200; give herb 8; give shroom 8; give shell 5; give potion-red 2; area town; tp 28.8 12.4; face n; clock 9:00' },
+  { id: 'bench', topic: 'brewing', label: 'Mend the old bench', from: 'day-2', script: 'floors 1; gold 100; give herb 8; give shroom 6; give honey 3; give salt 3; area tower; tp 1.9 5.6; face n' },
+  { id: 'wood', topic: 'forest', label: 'Fell trees with wind', from: 'day-3', script: 'area forest; teach; clock 9:00; tp 8 10; face n; mana 999; give potion-blue 6' },
+  { id: 'raid-first', topic: 'raids', label: 'The first raid, day 4', from: 'day-4', script: 'area town; teach; mana 999; clock 20:55' },
+  { id: 'raid-boss', topic: 'raids', label: 'The last wave and its boss', from: 'day-7-evening', script: 'area town; teach; give potion-blue 9; give potion-red 9; clock 20:59; wait 90; wave 5; mana 999' },
+  { id: 'looks', topic: 'looks', label: 'Town in the late sun', from: 'day-2', script: 'area town; tp 25 19; clock 17:10' },
+  { id: 'gossip', topic: 'villagers', label: 'News going round', from: 'day-2', script: 'area forest; wait 2; recall beat bramble-imp 2; recall felled; area town; tp 22.5 15.5; face n; clock 8:00; wait 2' },
+  { id: 'cutscenes', topic: 'looks', label: 'Cutscenes: day of a raid', from: 'day-3', script: 'day 1; area tower' },
 ];
 
 export interface Snapshot {
   id: string;
+  topic: TopicId;
   label: string;
   /** The World at that moment, as save text (game/save.ts). */
   save: string;
@@ -59,7 +78,7 @@ export function makeSnapshot(recipe: Recipe, jumps: Jump[]): Snapshot {
   if (!from) throw new Error(`the snapshot ${recipe.id} starts from "${recipe.from}", which is not a jump point`);
   const world = jumpWorld(from);
   try { play(world, recipe.script); } catch (e) { throw new Error(`the snapshot ${recipe.id}: ${e instanceof Error ? e.message : String(e)}`); }
-  return { id: recipe.id, label: recipe.label, save: saveText(world) };
+  return { id: recipe.id, topic: recipe.topic, label: recipe.label, save: saveText(world) };
 }
 
 /** Every recipe played, in order. */
