@@ -45,7 +45,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/game/defense.ts` | The defense night: making, placing and taking back defenses, the way monsters walk to the inn, the evening the villagers shelter, the raid's waves and its boss, and how the night is won and lost. This file is the step, which the scenes and dev tools import from (inside the rules only `world.ts` does; other systems import the part they read); the parts are in `src/game/defense/` |
 | `src/game/defense/` | `state.ts` (the night's numbers, what is saved, and readers such as `nightAhead`, `bossActor` and `clockHeld`), `placing.ts` (making, placing and taking back a defense, a barrier rising), `field.ts` (the flow field to the inn and `marchOn`), `moat.ts` (earth on a frost ward's ground making a mud moat, `stepMoats`), `night.ts` (the bell, the waves, winning, losing and the morning after) |
 | `src/game/script.ts` | Reads the script (`script/script.json`): `lines`, `line` and `maybe` hand out an entry's lines, `scriptIds` lists the entries, `fill` and `withTown` put words into a line's braces |
-| `src/game/story.ts` | The story: the guided arrival on day 1, the beat each later day of the first week points at, the town's name, villagers leading the way, and what the screen marks |
+| `src/game/story.ts` | The story: the guided arrival on day 1, the beat each later day of the first week points at, the town's name and the mage's (`told` fills them into a line), villagers leading the way, and what the screen marks |
 | `src/game/data/` | Content tables: `land` (where tall grass grows, and the living ground's numbers), `skies` (the four skies, what the stormglass makes of each mix, and the weather's numbers), `runes`, `skills`, `spells`, `items`, `plants`, `crops`, `trees`, `monsters`, `villagers`, `requests`, `requestProps` (the props and stages the request tables share), `deeds` (what villagers can remember), `asks` (what they ask because of it), `mischief` (what magic does to the town's things), `recipes`, `repairs`, `upgrades`, `wards`, `waves`, `story` |
 | `src/scenes/scene.ts` | The `Scene` interface, and `toTitle`, the way back to the title screen, which `title.ts` hands it at load so the play scene need not import the screen that opens it |
 | `src/scenes/title.ts` | The title screen |
@@ -114,7 +114,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/overlays/daySummary.ts` | The page between two days |
 | `src/scenes/overlays/craft.ts` | The Craft tab of the bag screen |
 | `src/scenes/overlays/wrap.ts` | Word wrap for the menus |
-| `src/scenes/overlays/nameTown.ts` | The naming screen |
+| `src/scenes/overlays/naming.ts` | The naming screens: the mage's, as a new game begins, and the town's |
 | `src/scenes/overlays/weekSummary.ts` | The page at the end of a week |
 | `src/scenes/overlays/cutscene.ts` | The cutscenes: a shot of the camera for each line, the line in the talk box's frame, and who is seen there. The story's pages and the signs of a defense night. `MemoryOverlay` is the same with someone who is only a memory, whose lines type out in their own voice |
 | `src/engine/assets.ts` | The registry, the inked copies of sprites, the model files, read at boot: `loadModels`, `assetModel`, and `assetBytes`, a file's bytes, out of its pack or a data URL decoded without a fetch |
@@ -127,7 +127,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/meadow.ts` | Where the lawns' grass stands, read off the picture of the ground, pure |
 | `src/engine/toonFx.ts` | `ToonFx`, the toon effects' particles as small inked 3D shapes on the stage, see [Spell effects](spells.md#spell-effects) |
 | `src/engine/tallGrass.ts` | `TallGrass`, tall grass on the stage as instanced blades: swaying, parted by feet, laid over by a breeze, burned from the tip down |
-| `src/engine/input.ts` | Keys, the touch stick, taps |
+| `src/engine/input.ts` | Keys, the touch stick, taps, and the text field a naming screen types into |
 | `src/engine/audio.ts` | Sound, music and ambience playback |
 | `src/engine/storage.ts` | Text kept between visits |
 | `src/dev/` | Tools for checking the game |

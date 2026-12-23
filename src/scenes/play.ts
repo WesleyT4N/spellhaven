@@ -19,6 +19,7 @@ import { liveSteps } from '../game/hitFeel';
 import { skillPoints, unlocked } from '../game/progress';
 import { CARDS, omenCard } from '../game/data/story';
 import { line } from '../game/script';
+import { told } from '../game/story';
 import { closesWeek, weekOf } from '../game/calendar';
 import { BED_USE, canRest } from '../game/time';
 import { bossOf, castOf, GATES } from '../game/data/waves';
@@ -59,7 +60,7 @@ import { DaySummaryOverlay } from './overlays/daySummary';
 import { OptionsOverlay } from './overlays/options';
 import { PauseOverlay } from './overlays/pause';
 import { SleepOverlay } from './overlays/sleep';
-import { NameTownOverlay } from './overlays/nameTown';
+import { NameOverlay } from './overlays/naming';
 import { WeekSummaryOverlay } from './overlays/weekSummary';
 import { hudCovers } from './hudRoom';
 import { drawStoryEdge, storyMarks } from './storyView';
@@ -320,9 +321,9 @@ export class PlayScene implements Scene {
   private storyPages(): void {
     const s = this.world.story;
     if (!s.guided || this.overlays.open) return;
-    const opening = CARDS.opening;
+    const opening = CARDS.opening?.map(l => told(this.world, l));
     if (opening && !this.opened && s.beat === 'arrive' && this.world.step === 0) this.overlays.push(new CutsceneOverlay(this, { lines: opening, shots: this.inside(arrivalShots(opening.length, this.world.mage, TOWN_VIEW)), opens: 'dark', waits: true }));
-    else if (s.beat === 'name' && this.pendingAct?.kind !== 'name') this.overlays.push(new NameTownOverlay(name => this.ask({ kind: 'name', name })));
+    else if (s.beat === 'name' && this.pendingAct?.kind !== 'name') this.overlays.push(new NameOverlay('town', name => this.ask({ kind: 'name', name })));
     this.opened = true;
   }
 
@@ -373,7 +374,7 @@ export class PlayScene implements Scene {
     // a new area: nothing playing follows him there, and the circle that closed on him opens again
     if (events.some(e => e.type === 'area-changed')) { this.fx.length = 0; this.particles.clear(); this.notes.length = 0; this.remarks.length = 0; for (const v of this.views) v.clear(); this.iris = IRIS_OPEN_STEPS; }
     for (const e of eventsOf(events, 'talk')) this.overlays.push(new TalkOverlay(this.world, e.villager, e.line, e.request && e.about ? talkTag(e.about, requestTitle(e.request)) : undefined, e.more ? [...e.more] : [])); // C
-    for (const e of eventsOf(events, 'story-card')) { const card = CARDS[e.card]; if (card) this.overlays.push(this.roomPage(card, ['bench', 'bed'])); } // K
+    for (const e of eventsOf(events, 'story-card')) { const card = CARDS[e.card]; if (card) this.overlays.push(this.roomPage(card.map(l => told(this.world, l)), ['bench', 'bed'])); } // K
     // G: using the board opens it, and whatever a request clears off the map goes in a puff of dust
     if (events.some(e => e.type === 'interact' && e.use === 'board')) this.menus.open('board');
     for (const e of eventsOf(events, 'request-cleared')) this.particles.burst('death-puff', e.x, e.y);
@@ -429,7 +430,7 @@ export class PlayScene implements Scene {
    * one of every kind that is about to come in, its boss standing behind them.
    */
   private omen(omen: 'morning' | 'scout' | 'dusk', day: number): void {
-    const lines = CARDS[omenCard(omen, day)] ?? [];
+    const lines = (CARDS[omenCard(omen, day)] ?? []).map(l => told(this.world, l));
     if (!lines.length) return;
     if (omen === 'morning') { this.overlays.pushUnder(this.roomPage(lines, ['mat', ''])); return; }
     const gate = must(GATES.east, 'the east gate'), first = nightNumber(day) <= 1;

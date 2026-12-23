@@ -1,7 +1,7 @@
 {
   "card.opening": [
     "Three days of walking, and the letter is still in your pocket.",
-    "\"We've got a tower and no mage to put in it. If you'll have us, do come. Maren, at the inn\"",
+    "\"{name}, we've got a tower and no mage to put in it. If you'll have us, do come. Maren, at the inn\"",
     "At the end of the road there's a small town, its chimneys smoking."
   ],
   "card.home": [
@@ -84,7 +84,7 @@
     "You'll be fine. You got this far, and I didn't even leave a note. Oh, and the tower roof leaks over the bed. Sorry."
   ],
   "story.welcome": [
-    "Oh, you came! I'm Maren, I run the inn. I'm the one who wrote to you. We'd half given up on anyone answering, to be honest.",
+    "Oh, you came! You'll be {name}, then. I'm Maren, I run the inn. I'm the one who wrote to you. We'd half given up on anyone answering, to be honest.",
     "Now, the old mage had some name for this place, and none of us can remember it. So you'd better pick a new one. What'll you call us?"
   ],
   "story.named": [
@@ -95,7 +95,7 @@
     "Go on and say hello to everyone. There's only five of us, so it won't take long. Wick's been asking about you since sunup."
   ],
   "story.wickLeads": [
-    "Come on! Gran says I can show you where your tower is. Follow me! Keep up!"
+    "Come on, {name}! Gran says I can show you where your tower is. Follow me! Keep up!"
   ],
   "story.lane": [
     "Here! It's up that path, past the sign. Gran says I can't go any further than this. Come back and tell me what it's like inside!"
@@ -106,7 +106,7 @@
     "Keep them off the inn's door. Hold it till the small hours and they give up and go home."
   ],
   "story.ringLesson": [
-    "You've been good to an old man, mage, so here's a trick the last mage never had the patience for. Stop throwing every spell out in front of you.",
+    "You've been good to an old man, {name}, so here's a trick the last mage never had the patience for. Stop throwing every spell out in front of you.",
     "Hold it close, then let it go all at once, round you like a ripple on a pond. A ring. Handy when they come at you from every side.",
     "Steam, mist, sand, healing: those all want to come out round, not straight. Now they can. Go on, try it."
   ],
@@ -231,8 +231,11 @@
     "Tidewell",
     "Rootdale"
   ],
+  "names.mage": [
+    "Wyll"
+  ],
   "villager.maren.hello": [
-    "So you're the new mage! I'm Maren. I run the inn, and most days the rest of the town as well. Welcome, welcome."
+    "There you are, {name}! I'm Maren. I run the inn, and most days the rest of the town as well. Welcome, welcome."
   ],
   "villager.maren.day": [
     "If anyone needs a hand, they pin a note on the board by the well. Have a look when you get a minute.",
@@ -240,7 +243,7 @@
     "Wick's told everyone we've got a real mage now. Everyone. Twice. Don't let him follow you into the woods."
   ],
   "villager.maren.evening": [
-    "Supper's on. Eat something, then get yourself to bed. You look done in."
+    "Supper's on, {name}. Eat something, then get yourself to bed. You look done in."
   ],
   "villager.maren.hurt": [
     "Oh, it's only a scratch. Give me a few days off my feet and I'll be back behind the counter."
@@ -272,7 +275,7 @@
     "Haven't been this muddy since my roving days."
   ],
   "villager.isolde.hello": [
-    "Isolde. I run the forge. You're the mage? Good. Don't touch anything, it's all hot."
+    "Isolde. I run the forge. You'll be {name}, the mage? Good. Don't touch anything, it's all hot."
   ],
   "villager.isolde.day": [
     "Gate hinges are next. They're older than me, and they sound it.",
@@ -297,7 +300,8 @@
   "villager.wick.day": [
     "Do the fire one again! Not near me. Over there. Further!",
     "Gran says I'm not allowed in the woods. I wasn't going to go anyway. Probably.",
-    "When I'm big I'm going to live in a tower too. A bigger one. No offence."
+    "When I'm big I'm going to live in a tower too. A bigger one. No offence.",
+    "Is {name} your real name or your magic name? If I had a magic name it'd have lightning in it."
   ],
   "villager.wick.evening": [
     "Gran says it's bedtime. It's not even properly dark!"
@@ -320,7 +324,7 @@
     "Rain when I want it and none when I don't. You couldn't manage that, could you? No. Didn't think so."
   ],
   "villager.tobin.evening": [
-    "Up with the sun tomorrow. Night, mage."
+    "Up with the sun tomorrow. Night, {name}."
   ],
   "villager.tobin.hurt": [
     "Field won't tend itself, but I can barely lift the hoe like this."
@@ -389,7 +393,7 @@
     "Those beetles are still chewing. A puff of wind or a good wash ought to shift them. No fire, mind!"
   ],
   "request.tobin-beetles.thanks": [
-    "Not a beetle left! And the leaves are all fine. Tidy work, mage."
+    "Not a beetle left! And the leaves are all fine. Tidy work, {name}."
   ],
   "request.tobin-beetles.spoiled": [
     "My cabbages! I said no fire! Well... the beetles are gone, I'll give you that."
@@ -452,7 +456,7 @@
     "Pepper's still up there! She likes fish. And climbing things. She doesn't like wind much, but it might work?"
   ],
   "request.wick-cat.thanks": [
-    "Pepper! You got her down! She's purring, look! You're the best mage there ever was. Ever!"
+    "Pepper! You got her down! She's purring, look! {name}, you're the best mage there ever was. Ever!"
   ],
   "request.fen-wound.title": [
     "Fen's old wound"
@@ -525,6 +529,9 @@
   ],
   "spell.sandstorm.hint": [
     "Wind with earth in it scours everything nearby."
+  ],
+  "screen.mage.title": [
+    "Your name"
   ],
   "screen.name.title": [
     "Name the town"
@@ -796,13 +803,13 @@
     "Two of Tobin's hay bales are on fire at his farm. Put them out before it spreads to the third."
   ],
   "request.daily-hay.ask": [
-    "Mage! My hay's caught! Put it out, quick, before it gets to the last bale. And no wind, mind. It only feeds it!"
+    "{name}! My hay's caught! Put it out, quick, before it gets to the last bale. And no wind, mind. It only feeds it!"
   ],
   "request.daily-hay.remind": [
     "The hay's still burning! Water will do it, or a good fistful of earth. Just don't go fanning it."
   ],
   "request.daily-hay.thanks": [
-    "Out, every last spark. I'd have lost the lot. Thank you, mage. I'll stack them further apart from now on."
+    "Out, every last spark. I'd have lost the lot. Thank you, {name}. I'll stack them further apart from now on."
   ],
   "request.daily-brambles.title": [
     "Clear the forest path"
@@ -1435,60 +1442,60 @@
     "{teller} says {who} is staying. More mouths. More turnips sold. Could be worse."
   ],
   "gossip.lit-lantern": [
-    "The mage lit the lantern! From miles off!"
+    "{name} lit the lantern! From miles off!"
   ],
   "gossip.lantern-out": [
-    "The mage watered the lantern. The lantern!"
+    "{name} watered the lantern. The lantern!"
   ],
   "gossip.hearth-out": [
-    "The mage put out Maren's hearth!",
-    "The mage put out my hearth!"
+    "{name} put out Maren's hearth!",
+    "{name} put out my hearth!"
   ],
   "gossip.forge-out": [
-    "The mage drowned Isolde's forge!",
-    "The mage drowned my forge!"
+    "{name} drowned Isolde's forge!",
+    "{name} drowned my forge!"
   ],
   "gossip.burnt-washing": [
-    "The mage set fire to the washing!"
+    "{name} set fire to the washing!"
   ],
   "gossip.burnt-crop": [
-    "The mage roasted Tobin's cabbages!",
-    "The mage roasted my cabbages!"
+    "{name} roasted Tobin's cabbages!",
+    "{name} roasted my cabbages!"
   ],
   "gossip.lit-hay": [
-    "Tobin's hay went up. It was the mage!",
-    "My hay went up. It was the mage!"
+    "Tobin's hay went up. It was {name}!",
+    "My hay went up. It was {name}!"
   ],
   "gossip.watered-field": [
-    "The mage made it rain on the turnips!"
+    "{name} made it rain on the turnips!"
   ],
   "gossip.soaked": [
-    "The mage got {who}. Soaked through!",
-    "The mage got me. Soaked through!"
+    "{name} got {who}. Soaked through!",
+    "{name} got me. Soaked through!"
   ],
   "gossip.muddied": [
-    "{who}! Mud, head to toe! The mage did it!",
-    "Look at me! Mud! The mage did it!"
+    "{who}! Mud, head to toe! {name} did it!",
+    "Look at me! Mud! {name} did it!"
   ],
   "gossip.healed": [
-    "The mage patched {who} right up.",
-    "The mage patched me right up."
+    "{name} patched {who} right up.",
+    "{name} patched me right up."
   ],
   "gossip.helped": [
-    "The mage did {who} a good turn.",
-    "The mage did me a good turn."
+    "{name} did {who} a good turn.",
+    "{name} did me a good turn."
   ],
   "gossip.beat": [
-    "The mage beat {count} out there!"
+    "{name} beat {count} out there!"
   ],
   "gossip.felled": [
-    "The mage knocked down {count}!"
+    "{name} knocked down {count}!"
   ],
   "gossip.dug-deep": [
-    "The mage went {count} down!"
+    "{name} went {count} down!"
   ],
   "gossip.fainted": [
-    "The mage fell flat out. Snoring!"
+    "{name} fell flat out. Snoring!"
   ],
   "gossip.beat-boss": [
     "The {who}'s gone. Our mage did that."

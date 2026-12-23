@@ -4,8 +4,8 @@
 // The story is a string of beats. One beat is current at a time (world.story.beat); it shows as a line at the top
 // of the screen and a marker over what it points at, and it ends when the thing it asks for happens. Beats never
 // lock anything: every one can be ignored, and a night clears whatever is left of the day's. Three things here do
-// change the game: the mage starts a new game with one rune slot (the second is earned with XP, see runes.ts), he names
-// the town, and during the arrival two villagers walk ahead of him (Maren to the square, Wick to the tower's lane).
+// change the game: the mage starts a new game with one rune slot (the second is earned with XP, see runes.ts), the
+// player names him as the game begins and he names the town, and during the arrival two villagers walk ahead of him (Maren to the square, Wick to the tower's lane).
 //
 // Only a world started with newGame (world.ts) is guided. A plain newWorld has no story: the town is already
 // named, both rune slots are open and nothing below runs. Tests and the dev tools use that.
@@ -14,12 +14,12 @@ import { canStand } from './area';
 import { AREAS, areaOf } from './areas';
 import { benchAt } from './areas/floors';
 import { STEP_HZ } from './clock';
-import { AGAIN, ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, NAME_MIN, PATHS, type Aim } from './data/story';
+import { AGAIN, ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_MAGE, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, NAME_MIN, PATHS, type Aim } from './data/story';
 import { VILLAGERS, villagerRow } from './data/villagers';
 import { eventsOf, type GameEvent } from './events';
 import { IDLE, type Intent } from './intent';
 import { unlocked } from './progress';
-import { fill, withTown } from './script';
+import { fill } from './script';
 import { learnShape, shapeKnown } from './runes';
 import { hearts, villagerActor, villagerAlive } from './villagers';
 import type { World } from './world';
@@ -45,6 +45,8 @@ export interface StoryState {
   beat: string;
   /** What the town is called. */
   town: string;
+  /** What the mage is called: the name the player gave him as the game began, or the script's `names.mage` (DEFAULT_MAGE). */
+  mage: string;
   /** The mage has named it (or a night passed before he did, and it kept the name it had). */
   named: boolean;
   /** Steps left of the walk into town that opens a new game: he walks north by himself. */
@@ -59,7 +61,7 @@ export interface StoryState {
 }
 
 export const newStory = (): StoryState =>
-  ({ guided: false, beat: '', town: DEFAULT_TOWN, named: true, walkIn: 0, lead: null, done: [], day: 1, tally: { monsters: 0, gold: 0 } });
+  ({ guided: false, beat: '', town: DEFAULT_TOWN, mage: DEFAULT_MAGE, named: true, walkIn: 0, lead: null, done: [], day: 1, tally: { monsters: 0, gold: 0 } });
 
 /** Placeholders: how fast a leading villager walks (px/s), how far behind the mage may fall before they wait, and how near he must be at the end. */
 export const LEAD = { speed: 78, wait: 116, near: 76 };
@@ -71,10 +73,14 @@ const pointOf = (path: { points: Array<{ x: number; y: number }> }, i: number): 
 
 /** The town's name. */
 export const townName = (world: World): string => world.story.town;
+/** The mage's name. */
+export const mageName = (world: World): string => world.story.mage;
+/** A line of the script as this world says it: `{town}` becomes the town's name and `{name}` the mage's. */
+export const told = (world: World, text: string): string => fill(text, { town: world.story.town, name: world.story.mage });
 /** Is the arrival still going on? */
 export const inIntro = (world: World): boolean => world.story.guided && INTRO.some(b => b.id === world.story.beat);
 
-/** A name as the town can carry it: letters, spaces, apostrophes and hyphens, a capital first, NAME_MIN to NAME_MAX long. Null if nothing usable is left. */
+/** A name as the town or the mage can carry it: letters, spaces, apostrophes and hyphens, a capital first, NAME_MIN to NAME_MAX long. Null if nothing usable is left. */
 export function cleanName(raw: string): string | null {
   const s = raw.replace(/[^A-Za-z' -]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
   return s.length < NAME_MIN ? null : s.charAt(0).toUpperCase() + s.slice(1);
@@ -82,11 +88,12 @@ export function cleanName(raw: string): string | null {
 
 /**
  * Turn a fresh World into the start of a new game: noon on day 1, the mage at the bottom of the south road with one
- * rune slot, and Maren waiting for him a little way up it. Called by newGame.
+ * rune slot, and Maren waiting for him a little way up it. `name` is what the player called him (cleaned as a name is;
+ * DEFAULT_MAGE if nothing usable is left). Called by newGame.
  */
-export function beginStory(world: World): void {
+export function beginStory(world: World, name: string = DEFAULT_MAGE): void {
   const s = world.story, m = world.mage;
-  Object.assign(s, newStory(), { guided: true, beat: 'arrive', named: false, walkIn: ARRIVE_STEPS, day: world.time.day });
+  Object.assign(s, newStory(), { guided: true, beat: 'arrive', mage: cleanName(name) ?? DEFAULT_MAGE, named: false, walkIn: ARRIVE_STEPS, day: world.time.day });
   world.progress.skills = []; // the second rune slot is the skill tree's first skill, bought with his first level
   world.time.minutes = ARRIVE_MINUTES;
   m.area = 'town'; m.x = ARRIVE_AT.x; m.y = ARRIVE_AT.y; m.dir = 'north';
@@ -101,7 +108,7 @@ export const storyIntent = (world: World, intent: Intent): Intent =>
 
 // --- small tools ---------------------------------------------------------------------------------------------
 
-const pages = (world: World, key: keyof typeof LINES): string[] => LINES[key].map(l => withTown(l, world.story.town));
+const pages = (world: World, key: keyof typeof LINES): string[] => LINES[key].map(l => told(world, l));
 
 function setBeat(world: World, events: GameEvent[], beat: string): void {
   if (world.story.beat === beat) return;

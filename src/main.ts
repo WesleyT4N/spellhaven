@@ -182,8 +182,9 @@ function frame(now: number): void {
     // the dev hook can stop the clock and step the game itself (src/dev/hook.ts)
     // the Cheats menu's fast-forward takes several steps for each one owed; a key press counts in the first only
     for (let n = DEV_TOOLS ? dev.speed : 1; n > 0; n--) {
-      if (!(DEV_TOOLS && dev.manual)) getScene()?.update();
-      endStep();
+      const stepping = !(DEV_TOOLS && dev.manual);
+      if (stepping) getScene()?.update();
+      endStep(stepping);
     }
     owed -= STEP_MS;
     stepped = true; steps++;
