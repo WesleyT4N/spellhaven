@@ -19,9 +19,9 @@ export function echoAt(e: EchoRow, area: Area): { x: number; y: number } {
   return { x: Math.round(from.x + e.tx * TILE), y: Math.round(from.y + e.ty * TILE) };
 }
 
-/** It stands in this area: still running, or a mended seal. */
+/** It stands in this area: still running, or a mended seal that nobody has opened (features/descent/). */
 const stands = (world: World, e: EchoRow, area: string): boolean =>
-  e.area === area && (e.floor === undefined || e.floor === world.mine.floor) && (!!e.seal || !echoDone(world, e.id));
+  e.area === area && (e.floor === undefined || e.floor === world.mine.floor) && (e.seal ? !world.descent.open : !echoDone(world, e.id));
 /** The old spells standing in an area. */
 export const echoesIn = (world: World, area: string): EchoRow[] => ECHOES.filter(e => stands(world, e, area));
 

@@ -16,11 +16,11 @@ import { areaHere } from '../../../game/here';
 import { lines } from '../../../game/script';
 import type { World } from '../../../game/world';
 import { STEP_HZ } from '../../../game/clock';
+import { answerMark, TOLD } from '../../../scenes/answerMark';
 import type { Ghost, MemoryScene } from '../../../scenes/overlays/cutscene';
 import type { ParticleFx } from '../../../scenes/particleFx';
 import type { Mark } from '../../../scenes/requestView';
 import { pillarLook } from '../../../scenes/spellBuilder';
-import { iconCentred, kitColor } from '../../../scenes/ui';
 import type { FeatureView } from '../../kinds';
 
 /** Her folder under assets/characters/, and her row of assets/audio/voices.json. */
@@ -28,12 +28,10 @@ export const LAST_MAGE = 'last-mage';
 /** What she says at each old spell, by its id: an entry of the script each. */
 const MEMORIES: Record<string, string[]> = Object.fromEntries(ECHOES.map(e => [e.id, lines(`memory.${e.id}`)]));
 
-/** How long the answer to a wrong spell shows, and the wait before she appears, in steps. */
-const TOLD = 150, WAIT = 70;
-/** How high the ball of fire hangs, and how high over his feet the answer does. */
-const FIRE_H = 24, TOLD_H = 58;
-/** From one part of the answer to the next, in pixels. */
-const APART = 30;
+/** The wait before she appears, in steps. */
+const WAIT = 70;
+/** How high the ball of fire hangs. */
+const FIRE_H = 24;
 
 export class TrailView implements FeatureView {
   private told: { echo: string; cast: string; t: number } | null = null;
@@ -67,8 +65,8 @@ export class TrailView implements FeatureView {
         const key = keys[i], x = at.x + p.dx, y = at.y + p.dy;
         if (!key) return;
         if (e.shape === 'bolt') parts.hold(key.part, 'old-fire', x, y, FIRE_H);
-        // a fading seal has only half its ring left
-        else if (look && (!e.seal || done || i % 2 === 0)) parts.parts.hold(key.part, look.stand, { x, y, h: 0 });
+        // a fading seal has only half its ring left, and a spell she never finished has only half of its own
+        else if (look && (i % 2 === 0 || (e.seal ? done : !e.half))) parts.parts.hold(key.part, look.stand, { x, y, h: 0 });
         if (!e.seal && i % 4 === 0) parts.hold(key.old, 'old-magic', x, y);
       });
     }
@@ -93,8 +91,7 @@ export class TrailView implements FeatureView {
       return { icon: `${RUNES.find(x => x.id === r)?.icon ?? ''}_30`, right: i >= 0 };
     });
     parts.push({ icon: `shape_${cast.shape.kind}`, right: right.shape });
-    const x = Math.round(world.mage.x), y = Math.round(world.mage.y), up = Math.min(1, told.t / 10), a = Math.min(1, (TOLD - told.t) / 20);
-    return [{ x, y, draw: c => parts.forEach((p, i) => drawPart(c, p.icon, p.right, x + Math.round((i - (parts.length - 1) / 2) * APART), y - TOLD_H - Math.round(up * 8), a)) }];
+    return [answerMark(world, parts, told.t)];
   }
 }
 
@@ -131,23 +128,4 @@ function heldAs(e: EchoRow): Held {
   let h = held.get(e.id);
   if (!h) held.set(e.id, h = { look: lookOf(e.id), keys: e.parts.map((_, i) => ({ part: `echo:${e.id}:${i}`, old: `echo:${e.id}:${i}:old` })) });
   return h;
-}
-
-/** One part of the answer: lit on a gold disc when it is right, dim and struck through when it is not. */
-function drawPart(c: Ctx, name: string, right: boolean, x: number, y: number, a: number): void {
-  c.globalAlpha = a;
-  c.fillStyle = kitColor('ink');
-  c.beginPath(); c.arc(x, y, 14, 0, Math.PI * 2); c.fill();
-  c.fillStyle = right ? '#ffe37a' : '#54435a';
-  c.beginPath(); c.arc(x, y, 12.5, 0, Math.PI * 2); c.fill();
-  c.globalAlpha = a * (right ? 1 : 0.55);
-  iconCentred(c, name, x, y);
-  c.globalAlpha = a;
-  if (!right) {
-    for (const [color, w] of [[kitColor('ink'), 5], [kitColor('hp', '#c8352f'), 3]] as const) {
-      c.strokeStyle = color; c.lineWidth = w;
-      c.beginPath(); c.moveTo(x - 8, y + 8); c.lineTo(x + 8, y - 8); c.stroke();
-    }
-  }
-  c.globalAlpha = 1;
 }

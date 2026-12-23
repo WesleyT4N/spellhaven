@@ -5,6 +5,8 @@ import type { Exit } from '../game/area';
 import type { GameEvent } from '../game/events';
 import type { Intent } from '../game/intent';
 import type { World } from '../game/world';
+import { descentRules } from './descent/rules/descent';
+import { newDescent, type DescentState } from './descent/rules/reading';
 import { growingRules, newTown, type TownState } from './growing/rules/town';
 import type { FeatureRules } from './kinds';
 import { mineRules, newMine, type MineState } from './mine/rules/mine';
@@ -23,12 +25,14 @@ export interface FeatureSlots {
   floors: FloorsState;
   /** The duel with the mage queen: how far it is, what she is doing, and her spells on their way. */
   duel: DuelState;
+  /** The way down to her: whether the seal is open, what has given way in its rooms, and the gallery's fight. */
+  descent: DescentState;
 }
 
 /** Each slot as a new World starts with it. */
-export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown(), floors: newFloors(), duel: newDuel() });
+export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown(), floors: newFloors(), duel: newDuel(), descent: newDescent() });
 
-const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules, raisingRules, queenRules];
+const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules, raisingRules, queenRules, descentRules];
 
 /** A new game starts (not a bare World). */
 export function beginFeatures(world: World): void {

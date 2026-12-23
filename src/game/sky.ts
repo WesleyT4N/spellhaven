@@ -1,13 +1,13 @@
 // The weather as the rest of the rules read it: today's sky, whether a place is under it, and what it does to sight,
 // fire and the wind. Plain readers that change nothing, apart from weather.ts for the same reason here.ts is apart
 // from world.ts: the monsters, the mage's aim and the effect pipeline read them without importing the weather's step.
+import { FEATURE_UNDER } from '../features/content';
 import { FLOORS } from './areas/floors';
 import { SKIES, skyOf, WEATHER, type SkyId } from './data/skies';
 import type { World } from './world';
 
-/** The areas with a roof (or a mountain) over them. */
-const INDOORS: readonly string[] = [...FLOORS, 'mine'];
-export const outdoors = (area: string): boolean => !INDOORS.includes(area);
+/** An area with no roof (or mountain) over it. */
+export const outdoors = (area: string): boolean => !FLOORS.includes(area) && !FEATURE_UNDER.includes(area);
 
 /** Today's weather. */
 export const weatherNow = (world: World): SkyId => world.weather.today;

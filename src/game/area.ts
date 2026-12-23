@@ -15,9 +15,9 @@ export const TILE = 32;
 
 /**
  * Every kind of ground. Stone is the bare rock floor of the mountain and the mine; rock is the solid cave rock of
- * the mine's walls, which nothing walks or flies through. New kinds go at the end: a map's corners are indices here.
+ * the mine's walls, which nothing walks or flies through; a gap is a drop in a stone floor, which nothing walks over and shots fly across. New kinds go at the end: a map's corners are indices here.
  */
-export const TERRAINS = ['grass', 'dirt', 'cobble', 'water', 'forest', 'planks', 'sand', 'stone', 'rock'] as const;
+export const TERRAINS = ['grass', 'dirt', 'cobble', 'water', 'forest', 'planks', 'sand', 'stone', 'rock', 'gap'] as const;
 export type Terrain = typeof TERRAINS[number];
 
 /**
@@ -260,14 +260,17 @@ const solidBox = (p: Prop): Prop['solid'] => p.solid;
 /** The ground a spell must reach to land on a prop: its `hit` box when it has one, else its `solid` box, else nothing. */
 export const hitBox = (p: Prop): Prop['solid'] => p.hit ?? p.solid;
 
+/** Ground feet can stand on. */
+const walkable = (ground: Terrain): boolean => ground !== 'water' && ground !== 'rock' && ground !== 'gap';
+
 /**
- * Can feet be centred at (x, y)? Blocked by the map edge, water, the mine's rock, solid props, and the living actors in
+ * Can feet be centred at (x, y)? Blocked by the map edge, water, a gap, the mine's rock, solid props, and the living actors in
  * `others` (pass the actors of the area; `self` is skipped).
  */
 export function canStand(a: Area, x: number, y: number, feet: Feet, others: readonly Actor[] = [], self?: Actor): boolean {
   if (x < feet.halfW || y < HEAD_ROOM || x > areaW(a) - feet.halfW || y > areaH(a) - feet.halfD) return false;
   const ground = terrainAtPx(a, x, y);
-  if (ground === 'water' || ground === 'rock') return false;
+  if (!walkable(ground)) return false;
   const columns = columnsOf(solidOf, a.props, solidBox), last = Math.floor((x + feet.halfW) / COLUMN);
   for (let c = Math.floor((x - feet.halfW) / COLUMN); c <= last; c++) {
     for (const p of columns[c] ?? NONE) {
@@ -300,7 +303,7 @@ export function standable(a: Area, feet: Feet): Uint8Array {
   for (let y = HEAD_ROOM; y <= y1; y++) for (let cx = 0; cx <= a.cols; cx++) {
     const ground = cornerAt(a, cx, Math.round(y / TILE));
     // the pixels nearest this corner point, as terrainAtPx rounds
-    if (ground !== 'water' && ground !== 'rock') free.fill(1, y * w + Math.max(x0, (cx - 0.5) * TILE), y * w + Math.max(x0, Math.min(x1 + 1, (cx + 0.5) * TILE)));
+    if (walkable(ground)) free.fill(1, y * w + Math.max(x0, (cx - 0.5) * TILE), y * w + Math.max(x0, Math.min(x1 + 1, (cx + 0.5) * TILE)));
   }
   for (const p of a.props) {
     const s = p.solid;

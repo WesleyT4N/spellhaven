@@ -8,6 +8,7 @@ import { MINE_ITEMS, MINE_MONSTERS } from './rules/tables';
 export const mineContent: FeatureContent = {
   monsters: MINE_MONSTERS,
   items: MINE_ITEMS,
+  under: ['mine'],
   areas: {
     [MOUNTAIN]: mountain,
     // the floors are made from a seed as the mage goes down (`mineHere`): this is the first floor as the seed 1 lays it

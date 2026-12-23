@@ -127,6 +127,9 @@ const UPGRADES: Record<number, (world: Json) => void> = {
   // 26 to 27: the mage queen's hall (features/queen/). A game saved before it has not met her: the area and the duel's state
   // are filled in as a new world's.
   26: () => {},
+  // 27 to 28: the way down to her (features/descent/). A game saved before it has not opened the seal: its rooms and their state
+  // are filled in as a new world's.
+  27: () => {},
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

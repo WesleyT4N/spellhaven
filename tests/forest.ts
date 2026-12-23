@@ -67,7 +67,7 @@ for (const area of Object.values(AREAS)) {
 }
 assert.ok(forest.props.filter(p => p.plant === 'herb-patch').length >= 6 && forest.props.filter(p => p.plant === 'shroom-ring').length >= 6);
 // exits come in pairs: walking back through where he arrived leads to where he left
-for (const area of Object.values(AREAS)) if (area.id !== 'hall') for (const e of area.exits) { // (nothing leads to the mage queen's hall yet)
+for (const area of Object.values(AREAS)) for (const e of area.exits) if (e.id !== 'camp-out') { // (the old stair leads to the camp once it is open: tests/descent.ts)
   assert.ok(areaOf(e.to).exits.some(back => back.to === area.id), `${area.id}: ${e.id} has a way back`);
 }
 

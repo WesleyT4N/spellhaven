@@ -7,6 +7,8 @@ import type { ItemRow } from '../game/data/items';
 import type { MonsterRow } from '../game/data/monsters';
 import type { Tag } from '../game/effects';
 import type { World } from '../game/world';
+import { descentContent } from './descent/content';
+import { DESCENT_USES } from './descent/rules/tables';
 import { growingContent } from './growing/content';
 import { GROWING_USES } from './growing/rules/tables';
 import type { FeatureContent } from './kinds';
@@ -16,10 +18,11 @@ import { raisingContent } from './raising/content';
 import { RAISING_USES } from './raising/rules/tables';
 import { trailContent } from './trail/content';
 
-const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent, queenContent];
+const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent, queenContent, descentContent];
 
 export const FEATURE_MONSTERS: readonly MonsterRow[] = CONTENT.flatMap(c => c.monsters ?? []);
 export const FEATURE_ITEMS: readonly ItemRow[] = CONTENT.flatMap(c => c.items ?? []);
+export const FEATURE_UNDER: readonly string[] = CONTENT.flatMap(c => c.under ?? []);
 export const FEATURE_AREAS: Readonly<Record<string, Area>> = Object.fromEntries(CONTENT.flatMap(c => Object.entries(c.areas ?? {})));
 /** Areas that stand differently from one World to another (here.ts, `builtArea`): a feature's own, or one of the game's that it changes. */
 export const FEATURE_AREA_IN: Readonly<Record<string, ((world: World) => Area) | undefined>> = Object.fromEntries(CONTENT.flatMap(c => Object.entries(c.areaIn ?? {})));
@@ -33,7 +36,7 @@ const NAMES: Readonly<Record<string, string>> = Object.fromEntries(CONTENT.flatM
 export const featureName = (id: string): string | undefined => NAMES[id];
 
 /** What the interact key does at the features' props, by the prop's `use`: the word for it on the touch screen's button (useHint.ts, touch.ts). */
-export const FEATURE_USES = { ...GROWING_USES, ...RAISING_USES } as const;
+export const FEATURE_USES = { ...GROWING_USES, ...RAISING_USES, ...DESCENT_USES } as const;
 export type FeatureUse = keyof typeof FEATURE_USES;
 
 /** How many times its damage a spell of the mage's does, by its element (effects.ts). */
