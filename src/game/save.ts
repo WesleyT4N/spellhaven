@@ -3,7 +3,7 @@
 //
 // Reading a save never throws. Text that is not a save, or a save this build cannot bring up to date, comes back
 // as null and the game offers no Continue.
-import { roomNear, TILE } from './area';
+import { roomNear, terrainAtPx, TILE } from './area';
 import { AREAS } from './areas';
 import { BAR_SLOTS } from './bag';
 import { STAFF } from './data/items';
@@ -187,19 +187,29 @@ export function loadSave(text: string): World | null {
   if (!sound(world)) return null;
   // furniture laid out for a room that has since changed (a piece now stands where something new is) goes back where the room first had it
   clearStairs(world);
+  outOfRock(world);
   offLedges(world);
   return world;
+}
+
+/** A mage saved on ground the mountain has since come to stand on (it once left room behind the mine's mouth and the lift) is set down on the nearest free spot. */
+function outOfRock(world: World): void {
+  const m = world.mage, area = AREAS[m.area];
+  if (area?.rockStands && terrainAtPx(area, m.x, m.y) === 'rock') Object.assign(m, roomNear(area, m.x, m.y, m.feet));
 }
 
 /** Ground that was flat when a game was saved may be a ledge now: whoever stood there steps beside it, and a garden plot there moves, with what grows in it, to the nearest open tile. */
 function offLedges(world: World): void {
   const m = world.mage;
   for (const [id, state] of Object.entries(world.areas)) {
+    // (a damaged save may name an area there is none of, or have lost who was in one)
+    if (!AREAS[id]?.heights || !isObject(state) || !isList(state.actors)) continue;
     const area = areaIn(world, id), here = m.area === id ? [m, ...state.actors] : state.actors;
-    if (area.heights) for (const a of here) if (steepAt(area, a.x, a.y)) Object.assign(a, roomNear(area, a.x, a.y, a.feet, here, a));
+    for (const a of here) if (steepAt(area, a.x, a.y)) Object.assign(a, roomNear(area, a.x, a.y, a.feet, here, a));
   }
   const plots = world.garden.plots;
   for (const [key, p] of Object.entries(plots)) {
+    if (!AREAS[p.area]?.heights) continue;
     const area = areaIn(world, p.area);
     if (!steepIn(area, p.tx * TILE, p.ty * TILE, (p.tx + 1) * TILE, (p.ty + 1) * TILE)) continue;
     let best: { tx: number; ty: number; far: number } | null = null;
@@ -244,12 +254,13 @@ function unbrained(w: Json): void {
  */
 function sound(w: unknown): w is World {
   if (!isObject(w)) return false;
-  const m = w.mage, t = w.time, areas = w.areas;
+  const m = w.mage, t = w.time, areas = w.areas, upgrades = isObject(w.tower) ? w.tower.upgrades : null;
   if (!isObject(m) || !isObject(areas) || typeof m.area !== 'string') return false;
   const here = areas[m.area];
   return isNumber(w.step) && isObject(w.rng)
     && isNumber(m.x) && isNumber(m.y) && isNumber(m.hp) && isNumber(m.mana) && m.area in AREAS
     && isObject(here) && isList(here.actors)
     && isObject(t) && isNumber(t.day) && t.day >= 1 && isNumber(t.minutes) && isNumber(t.tick)
-    && isObject(w.spells) && isList(w.spells.shots) && isObject(w.progress) && isObject(w.bag);
+    && isObject(w.spells) && isList(w.spells.shots) && isObject(w.progress) && isObject(w.bag)
+    && isObject(upgrades) && isList(upgrades.built);
 }
