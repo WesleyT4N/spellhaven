@@ -8,13 +8,13 @@ import { MAX_RUNES, spellFor, spellRow, type ShapeId, type SpellRow } from './da
 import type { FizzleReason, GameEvent } from './events';
 import type { Intent } from './intent';
 import { grant, unlocked } from './progress';
-import { manaCost, skillSlots } from './skills';
+import { countCast, manaCost, nextFree, skillSlots } from './skills';
 import type { World } from './world';
 
 /** Mana lost when a combination means nothing (decided: a failed spell wastes a small bit of mana). Placeholder amount. */
 export const FIZZLE_MANA = 3;
-/** XP for the first cast of a spell. Placeholder. */
-export const DISCOVERY_XP = 5;
+/** XP for the first cast of a combination of runes, and for its first cast in each further shape. Placeholders. */
+export const DISCOVERY_XP = 3, SHAPE_XP = 1;
 /** Can the mage press this rune yet? */
 export const runeKnown = (world: World, rune: RuneRow): boolean => !rune.unlock || unlocked(world, rune.unlock);
 /** How many runes one of his spells holds now: START_SLOTS until a skill (Twin runes, the tree's first) gives more, at most MAX_RUNES. */
@@ -93,9 +93,10 @@ export function beginCast(world: World, events: GameEvent[]): SpellRow | null {
   }
   // runes whose own spell is in a shape he has not learned yet (a ring before Fen's lesson) wait for it
   if (!shapeKnown(world, row.shape.kind)) return fizzle('shape');
-  const cost = manaCost(world, row.mana);
+  const cost = nextFree(world) ? 0 : manaCost(world, row.mana);
   if (m.mana < cost) return fizzle('mana');
   m.mana -= cost;
+  countCast(world);
   s.spent = true; s.reshaped = false;
   return row;
 }
@@ -105,7 +106,9 @@ export function noteCast(world: World, events: GameEvent[], spell: string): void
   if (spellKnown(world, spell)) return;
   world.spells.known.push(spell);
   events.push({ type: 'spell-discovered', spell });
-  grant(world, events, { xp: DISCOVERY_XP });
+  // the same runes in another shape are a smaller find
+  const mix = spellRow(spell).runes.join(), before = world.spells.known.slice(0, -1).some(id => spellRow(id).runes.join() === mix);
+  grant(world, events, { xp: before ? SHAPE_XP : DISCOVERY_XP });
 }
 
 /**

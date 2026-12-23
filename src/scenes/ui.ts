@@ -76,8 +76,28 @@ export function iconCentred(c: Ctx, name: string, cx: number, cy: number, scale 
   if (img) c.drawImage(img, Math.round(cx - img.width * scale / 2), Math.round(cy - img.height * scale / 2), img.width * scale, img.height * scale);
 }
 
+const shapes = new Map<string, HTMLCanvasElement>();
+/** A kit sprite's outline filled with one kit colour, centred on a point: something not his yet. */
+export function shapeCentred(c: Ctx, name: string, cx: number, cy: number, color: string): void {
+  const img = assetImage(kitSprite(name)), key = `${name}:${color}`;
+  if (!img) return;
+  let made = shapes.get(key);
+  if (!made) {
+    made = document.createElement('canvas');
+    made.width = img.width; made.height = img.height;
+    const d = made.getContext('2d');
+    if (!d) return;
+    d.drawImage(img, 0, 0);
+    d.globalCompositeOperation = 'source-in';
+    d.fillStyle = kitColor(color);
+    d.fillRect(0, 0, made.width, made.height);
+    shapes.set(key, made);
+  }
+  c.drawImage(made, Math.round(cx - made.width / 2), Math.round(cy - made.height / 2));
+}
+
 /** The kit pieces that mark the selected item. They move as menuFeel.ts says: a pop on landing, a dip when chosen. */
-const HIGHLIGHTS = new Set(['select_ring_30', 'button_primary']);
+const HIGHLIGHTS = new Set(['select_ring_30', 'select_ring_cream', 'button_primary']);
 
 /** A stretchy kit piece (panel_parchment, button_primary, slot_34 ...) drawn to fill a rectangle. */
 export function panel(c: Ctx, name: string, r: Rect): void {

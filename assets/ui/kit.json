@@ -15,6 +15,9 @@
   "parchment_shade": "#dd9a55",
   "wood": "#a8642f",
   "wood_shade": "#6a3d1f",
+  "wood_light": "#d08a45",
+  "bark": "#3b2014",
+  "faded": "#b98a5a",
   "cream": "#fff6e6",
   "hp": "#c8352f",
   "mana": "#2f6fc0",
@@ -534,6 +537,51 @@
    "h": 28,
    "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
   },
+  "skill_fresh_spring": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_walking_words": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_free_magic": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_thick_cloak": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_keen_eye": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_second_breath": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_rock_reader": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_haggler": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
+  "skill_dear_friend": {
+   "w": 28,
+   "h": 28,
+   "note": "skill tree node icon (data/skills.ts); PixelLab pixen, art-src/skills/"
+  },
   "bar_fill_xp_2": {
    "w": 4,
    "h": 2,
@@ -638,6 +686,60 @@
   "gem_empty": {
    "w": 13,
    "h": 13
+  },
+  "slot_36": {
+   "w": 36,
+   "h": 36,
+   "slice": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "9-slice; the skill tree's tile of a skill he can learn next, a slot that fits a 28 pixel icon"
+  },
+  "slot_36_lit": {
+   "w": 36,
+   "h": 36,
+   "slice": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "9-slice; the skill tree's tile of a learned skill: the same frame round lit paper"
+  },
+  "slot_36_pale": {
+   "w": 36,
+   "h": 36,
+   "slice": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "9-slice; the skill tree's tile of a skill still out of reach: flat and faded"
+  },
+  "select_ring_cream": {
+   "w": 24,
+   "h": 24,
+   "slice": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   },
+   "note": "9-slice; the ring round the chosen skill, cream with a dark edge, 4 pixels outside its tile"
+  },
+  "skill_check": {
+   "w": 15,
+   "h": 15,
+   "note": "The green check on the corner of a learned skill"
+  },
+  "skill_point": {
+   "w": 9,
+   "h": 9,
+   "note": "One skill point: the gold stone under a skill for each point it costs"
   }
  }
 }

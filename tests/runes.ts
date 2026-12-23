@@ -10,7 +10,7 @@ import { hasSkill } from '../src/game/skills';
 import { MAX_RUNES, SPELLS, spellFor, spellRow } from '../src/game/data/spells';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { unlocked } from '../src/game/progress';
-import { DISCOVERY_XP, FIZZLE_MANA, giveHint, runeKnown, runeSlots } from '../src/game/runes';
+import { DISCOVERY_XP, SHAPE_XP, FIZZLE_MANA, giveHint, runeKnown, runeSlots } from '../src/game/runes';
 import { MANA_REGEN_STEPS } from '../src/game/mage';
 import { newGame, newWorld } from '../src/game/world';
 import { actorsHere, stateIn } from '../src/game/here';
@@ -95,6 +95,12 @@ events = play(w, 'rune 1; cast; wait 40; cast; wait 40');
 assert.deepEqual(eventsOf(events, 'spell-discovered').map(e => e.spell), ['fireball']);
 assert.deepEqual(w.spells.known, ['fireball']);
 assert.equal(w.progress.xp, DISCOVERY_XP);
+// the same runes in another shape are a new spell too, but a smaller find
+play(w, 'shape spray; cast; wait 50');
+assert.equal(w.spells.known.length, 2);
+assert.equal(w.progress.xp, DISCOVERY_XP + SHAPE_XP);
+w = newWorld();
+play(w, 'rune 1; cast; wait 50');
 
 // a hint is kept until the spell is cast; hinting a spell he knows, or twice, does nothing
 const ev: GameEvent[] = [];
@@ -131,7 +137,7 @@ events = play(w, 'rune 1; rune 2');
 assert.deepEqual(eventsOf(events, 'rune-pressed').map(e => e.combo), [['fire'], ['water']]);
 events = play(w, 'rune 2; cast; wait 40; rune 3; cast; wait 40; rune 4; cast; wait 30; rune 1; cast; wait 40');
 assert.deepEqual(cast(events), ['sprinkle', 'sprout', 'gust', 'fireball'], 'the four plain spells are his from the start');
-// the four of them alone reach level 2 (the plain spells pay 5 each), but XP alone opens no slot: the second slot
+// the four of them alone reach level 2 (a first cast pays 3), but XP alone opens no slot: the second slot
 // is the skill tree's first skill (tests/skills.ts), bought with the point level 2 gives
 const plain = SPELLS.filter(s => s.runes.length === 1);
 assert.ok(plain.length * DISCOVERY_XP >= levelCost(1) && w.progress.xp === plain.length * DISCOVERY_XP);

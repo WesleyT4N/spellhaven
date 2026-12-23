@@ -19,7 +19,7 @@ import { liveSteps } from '../game/hitFeel';
 import { IDLE, type Act, type Intent } from '../game/intent';
 import { lockTarget } from '../game/mage';
 import { runeKnown, runeSlots } from '../game/runes';
-import { manaCost } from '../game/skills';
+import { manaCost, nextFree } from '../game/skills';
 import { stepWorld, type World } from '../game/world';
 import { sightShare } from '../game/sky';
 import { areaIn, stateIn } from '../game/here';
@@ -354,7 +354,7 @@ export class Bot {
   /** Can he cast this combination now, in this shape if one is given (runes known, slots enough, mana enough)? */
   canCast(runes: string[], shape?: ShapeId): boolean {
     const row = spellFor(runes, shape);
-    return !!row && this.knows(runes) && this.mage.mana >= manaCost(this.world, row.mana);
+    return !!row && this.knows(runes) && (nextFree(this.world) || this.mage.mana >= manaCost(this.world, row.mana));
   }
   /** Does he have the runes and the slots for this combination (mana aside)? */
   private knows(runes: string[]): boolean {

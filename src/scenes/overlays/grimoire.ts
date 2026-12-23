@@ -1,7 +1,10 @@
 // The grimoire, a book with two pages. Spells: a row for each combination of runes and a column for each shape, with
-// what each spell he has cast costs, and the hints he has been given for the ones he has not. Skills: the skill tree (data/skills.ts), his level and the points he has to spend, where a point
-// buys a skill. It only asks: learning is a `learn` act handed to the play scene, and skills.ts decides.
-// Opened with G; Esc, G again or a tap outside shuts it. The craft key, or left from the tree's left edge, turns the page.
+// what each spell he has cast costs, and the hints he has been given for the ones he has not. Skills: the skill tree
+// (data/skills.ts) as tiles joined by paths, and beside it the chosen skill and the button that learns it. A learned
+// skill is lit with a green check, and a wooden path joins it to the learned skills round it; one he can learn next is
+// a dark tile, and one still out of reach a faded shape at the end of a dotted line. The gold stones under a skill are
+// the points it costs. It only asks: learning is a `learn` act handed to the play scene, and skills.ts decides.
+// Opened with G; Esc, G again, the X or a tap outside shuts it. The craft key, or left from the tree's left edge, turns the page.
 // Its height follows the spell table: 14 rows and the shapes' heading fit the 384 pixel screen with 20 to spare.
 import { H, view, type Ctx } from '../../engine/gfx';
 import { BRANCHES, SKILLS, TWIN_RUNES, type SkillRow } from '../../game/data/skills';
@@ -12,12 +15,19 @@ import { levelOf, skillPoints } from '../../game/progress';
 import { hasSkill, learnBlock, manaCost, skillRow } from '../../game/skills';
 import type { World } from '../../game/world';
 import type { UiInput } from '../controls';
-import { fitSize, fitWrap, iconCentred, icon, inRect, kitColor, label, panel, type Rect } from '../ui';
+import { fitSize, fitWrap, iconCentred, icon, inRect, kitColor, label, lineH, panel, shapeCentred, type Rect } from '../ui';
 import type { Overlay } from './overlay';
-import { closeHint, dim, tappedOutside } from '../menu';
+import { dim, keycap, keycapText, tappedOutside } from '../menu';
+import { feelNow, feelThrough } from '../menuFeel';
+import { hintFor } from '../settings';
 import { must } from '../../must';
 
-const ROW_H = 20, TOP = 36, PAD = 10, SIDE_W = 150, NODE = 34;
+const ROW_H = 20, TOP = 36;
+/** The tree: a tile's size, the root's middle from the panel's corner, how far down each tier and across each branch is, and how far from its branch's middle a skill of a pair stands. */
+const TILE = 36, ROOT = { x: 164, y: 64 }, TIER_H = 59, BRANCH_W = 108, PAIR = 24;
+/** How long the path to a skill just learned takes to grow, in milliseconds. */
+const GROW_MS = 450;
+type Spot = readonly [x: number, y: number];
 /** The shapes' heading over the spell table, and where each shape's column starts. */
 const HEAD = 14, SHAPE_X = 150, SHAPE_W = 46;
 /** How tall the panel is, in game pixels. tests/runes.ts holds it inside the screen. */
@@ -27,55 +37,80 @@ const iconOf = (rune: string): string => `${RUNES.find(r => r.id === rune)?.icon
 export type GrimoirePage = 'spells' | 'skills';
 const PAGES: ReadonlyArray<{ id: GrimoirePage; name: string }> = [{ id: 'spells', name: 'Spells' }, { id: 'skills', name: 'Skills' }];
 
-/** Why a skill cannot be learned, in a few words for the side panel. */
-const BLOCKED = { done: 'Learned', locked: 'Learn the one above first', points: 'No skill points', unknown: '' } as const;
+/** The turns a path takes from the foot of one tile to the head of another below it. */
+function pathOf(from: Rect, to: Rect): Spot[] {
+  const x0 = from.x + TILE / 2, x1 = to.x + TILE / 2, y0 = from.y + TILE, y1 = to.y, mid = Math.round((y0 + y1) / 2);
+  return x0 === x1 ? [[x0, y0], [x1, y1]] : [[x0, y0], [x0, mid], [x1, mid], [x1, y1]];
+}
+/** The straight pieces of a path, each a rectangle `width` thick, up to a share of its length. Pieces overlap at a turn, so the corner is filled. */
+function piecesOf(path: readonly Spot[], width: number, share = 1): Rect[] {
+  const legs = path.slice(1).map((to, i) => ({ from: path[i] ?? to, to }));
+  const long = ({ from, to }: { from: Spot; to: Spot }): number => Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
+  let left = legs.reduce((n, l) => n + long(l), 0) * share;
+  const out: Rect[] = [], half = width / 2;
+  legs.forEach((leg, i) => {
+    if (left <= 0) return;
+    const { from, to } = leg, k = Math.min(1, left / long(leg));
+    left -= long(leg);
+    const x = Math.round(from[0] + (to[0] - from[0]) * k), y = Math.round(from[1] + (to[1] - from[1]) * k);
+    // a leg across reaches past its turns by half the path's width; one down stops where it ends
+    if (from[1] === to[1]) out.push({ x: Math.min(from[0], x) - half, y: y - half, w: Math.abs(x - from[0]) + width, h: width });
+    else out.push({ x: x - half, y: from[1] - (i > 0 ? half : 0), w: width, h: y - from[1] + (i > 0 ? half : 0) });
+  });
+  return out;
+}
+const fill = (c: Ctx, color: string, r: Rect): void => { c.fillStyle = kitColor(color); c.fillRect(r.x, r.y, r.w, r.h); };
 
 export class GrimoireOverlay implements Overlay {
   page: GrimoirePage;
   /** The skill chosen on the skills page. */
   chosen = TWIN_RUNES;
+  /** The skills seen learned so far, and the one the page has just seen learned: its path grows from then. */
+  private had: Set<string>;
+  private grown: { id: string; born: number } | null = null;
 
   constructor(private world: World, private act: (a: Act) => void = () => {}, page: GrimoirePage = 'spells') {
     this.page = page;
+    this.had = new Set(world.progress.skills);
   }
 
   private box(): Rect {
     const w = Math.min(480, view.w - 24), h = grimoireHeight();
     return { x: Math.round((view.w - w) / 2), y: Math.round((H - h) / 2), w, h };
   }
-  private tabBox(i: number): Rect { const b = this.box(); return { x: b.x + 122 + i * 74, y: b.y + 9, w: 70, h: 22 }; }
-  private button(): Rect { const b = this.box(); return { x: b.x + b.w - 84, y: b.y + b.h - 34, w: 68, h: 24 }; }
-  private side(): Rect { const b = this.box(); return { x: b.x + b.w - PAD - SIDE_W, y: b.y + TOP + 4, w: SIDE_W, h: b.h - TOP - 46 }; }
-  private learnButton(): Rect { const s = this.side(); return { x: s.x + 10, y: s.y + s.h - 32, w: s.w - 20, h: 24 }; }
-  /** The tree's own width: the box less the side panel. */
-  private treeBox(): Rect { const b = this.box(), s = this.side(); return { x: b.x + PAD, y: s.y, w: s.x - b.x - PAD * 2, h: s.h }; }
-  /** Where a skill's node sits: the root over the middle, each branch a column under it. */
+  private tabBox(i: number): Rect { const b = this.box(); return { x: b.x + 14 + i * 78, y: b.y + 9, w: 74, h: 24 }; }
+  private closeBox(): Rect { const b = this.box(); return { x: b.x + b.w - 40, y: b.y + 9, w: 28, h: 24 }; }
+  private side(): Rect { const b = this.box(); return { x: b.x + b.w - 144, y: b.y + 50, w: 130, h: b.h - 68 }; }
+  private learnButton(): Rect { const s = this.side(); return { x: s.x + 10, y: s.y + s.h - 44, w: s.w - 20, h: 34 }; }
+  /** Where a skill's tile sits: the root over the middle branch, each branch a column under it, a tier's two skills side by side. */
   node(row: SkillRow): Rect {
-    const t = this.treeBox(), col = row.branch === null ? 1 : BRANCHES.findIndex(br => br.id === row.branch);
-    const cx = t.x + Math.round(t.w * (col * 2 + 1) / 6), y = row.tier === 0 ? t.y + 6 : t.y + 72 + (row.tier - 1) * 62;
-    return { x: cx - NODE / 2, y, w: NODE, h: NODE };
+    const b = this.box(), col = row.branch === null ? 1 : BRANCHES.findIndex(br => br.id === row.branch);
+    const x = ROOT.x + (col - 1) * BRANCH_W + (row.side === 'left' ? -PAIR : row.side === 'right' ? PAIR : 0);
+    return { x: b.x + x - TILE / 2, y: b.y + ROOT.y + row.tier * TIER_H - TILE / 2, w: TILE, h: TILE };
   }
+  /** Where a tap picks a skill: its tile, a little taller for the stones under it. */
+  private touchBox(row: SkillRow): Rect { const n = this.node(row); return { x: n.x - 5, y: n.y - 7, w: TILE + 10, h: TILE + 14 }; }
 
   private turn(page: GrimoirePage): void { if (page !== this.page) { this.page = page; this.chosen = TWIN_RUNES; } }
   private learn(): void { if (!learnBlock(this.world, this.chosen)) this.act({ kind: 'learn', skill: this.chosen }); }
 
-  /** Move round the tree: up and down a branch (the root is over every branch), left and right across them. */
+  /** Move round the tree: up and down to the nearest skill of the next tier on the branch (the root is over every branch), left and right to the next one on the tier. */
   private move(ui: UiInput): void {
-    const at = skillRow(this.chosen) ?? must(skillRow(TWIN_RUNES), 'the root skill');
-    const col = at.branch === null ? 1 : BRANCHES.findIndex(br => br.id === at.branch);
-    const find = (c: number, tier: number): string | undefined => SKILLS.find(s => s.tier === tier && (tier === 0 || s.branch === BRANCHES[c]?.id))?.id;
-    let next: string | undefined;
-    if (ui.up) next = at.tier <= 1 ? TWIN_RUNES : find(col, at.tier - 1);
-    else if (ui.down) next = find(col, at.tier + 1);
-    else if (ui.left && at.tier > 0) next = col > 0 ? find(col - 1, at.tier) : undefined;
-    else if (ui.right && at.tier > 0) next = find(col + 1, at.tier);
-    // left from the tree's left edge, or from the root, turns back to the spells
-    if (ui.left && !next && (at.tier === 0 || col === 0)) { this.turn('spells'); return; }
-    if (next) this.chosen = next;
+    const at = skillRow(this.chosen) ?? must(skillRow(TWIN_RUNES), 'the root skill'), x = this.node(at).x;
+    const away = (s: SkillRow): number => Math.abs(this.node(s).x - x);
+    const nearest = (rows: SkillRow[]): SkillRow | undefined => rows.reduce<SkillRow | undefined>((best, s) => (best && away(best) <= away(s) ? best : s), undefined);
+    let next: SkillRow | undefined;
+    if (ui.up || ui.down) next = nearest(SKILLS.filter(s => s.tier === at.tier + (ui.up ? -1 : 1) && (!s.branch || !at.branch || s.branch === at.branch)));
+    else if (ui.left || ui.right) {
+      next = nearest(SKILLS.filter(s => s.tier === at.tier && (ui.left ? this.node(s).x < x : this.node(s).x > x)));
+      // left from the tree's left edge, or from the root, turns back to the spells
+      if (!next && ui.left) { this.turn('spells'); return; }
+    }
+    if (next) this.chosen = next.id;
   }
 
   update(ui: UiInput): 'close' | void {
-    if (ui.cancel || (ui.tap && inRect(ui.tap, this.button())) || tappedOutside(ui, this.box())) return 'close';
+    if (ui.cancel || (ui.tap && inRect(ui.tap, this.closeBox())) || tappedOutside(ui, this.box())) return 'close';
     if (ui.tab) { this.turn(this.page === 'spells' ? 'skills' : 'spells'); return; }
     const tap = ui.tap;
     if (tap) {
@@ -91,7 +126,7 @@ export class GrimoireOverlay implements Overlay {
     if (ui.confirm) this.learn();
     if (tap) {
       if (inRect(tap, this.learnButton())) this.learn();
-      else for (const s of SKILLS) if (inRect(tap, this.node(s))) this.chosen = s.id;
+      else for (const s of SKILLS) if (inRect(tap, this.touchBox(s))) this.chosen = s.id;
     }
   }
 
@@ -100,7 +135,12 @@ export class GrimoireOverlay implements Overlay {
     const b = this.box();
     panel(c, 'panel_parchment', b);
     PAGES.forEach((p, i) => panel(c, p.id === this.page ? 'button_primary' : 'button_secondary', this.tabBox(i)));
-    panel(c, 'button_secondary', this.button());
+    const close = this.closeBox();
+    panel(c, 'button_secondary', close);
+    keycap(c, close, 'Esc');
+    const other = this.tabBox(this.page === 'spells' ? 1 : 0);
+    keycap(c, other, hintFor('craft'));
+    icon(c, 'skill_point', b.x + b.w - 92, b.y + 17);
     if (this.page === 'spells') this.drawSpells(c);
     else this.drawSkills(c);
   }
@@ -118,47 +158,78 @@ export class GrimoireOverlay implements Overlay {
     });
   }
 
+  /** How far the path to a skill has grown: all the way, but for the one just learned. */
+  private growth(id: string): number { return this.grown?.id === id ? feelThrough(this.grown.born, GROW_MS) : 1; }
+
   private drawSkills(c: Ctx): void {
-    const w = this.world, root = must(skillRow(TWIN_RUNES), 'the root skill');
-    // the lines between skills: lit gold where the skill below is learned
-    const line = (x: number, y: number, lw: number, lh: number, lit: boolean): void => {
-      c.fillStyle = kitColor(lit ? 'highlight' : 'wood_shade');
-      c.fillRect(x, y, lw, lh);
-    };
-    const r = this.node(root), midY = r.y + NODE + 13;
-    const cols = BRANCHES.map(br => this.node(must(SKILLS.find(s => s.branch === br.id && s.tier === 1), `the first ${br.name} skill`)));
-    const first = must(cols[0], 'the first branch'), last = must(cols[cols.length - 1], 'the last branch');
-    line(r.x + NODE / 2 - 1, r.y + NODE, 2, midY - r.y - NODE, hasSkill(w, TWIN_RUNES));
-    line(first.x + NODE / 2 - 1, midY, last.x - first.x + 2, 2, hasSkill(w, TWIN_RUNES));
-    for (const s of SKILLS) {
-      if (!s.needs) continue;
-      const n = this.node(s), above = this.node(must(skillRow(s.needs), 'the skill above'));
-      const top = s.tier === 1 ? midY : above.y + NODE;
-      line(n.x + NODE / 2 - 1, top, 2, n.y - top, hasSkill(w, s.id));
+    const w = this.world;
+    for (const id of w.progress.skills) if (!this.had.has(id)) { this.had.add(id); this.grown = { id, born: feelNow() }; }
+    // every way from a skill to one it opens: a dotted line, or a wooden path once both are learned
+    const ways = SKILLS.flatMap(s => s.needs.map(id => {
+      const above = must(skillRow(id), 'the skill above');
+      return { path: pathOf(this.node(above), this.node(s)), share: Math.min(this.growth(s.id), this.growth(id)), walked: hasSkill(w, s.id) && hasSkill(w, id) };
+    }));
+    for (const way of ways) if (!way.walked || way.share < 1) this.dots(c, way.path);
+    const walked = ways.filter(way => way.walked);
+    // edge first and wood after, for all of them, so paths that meet run into each other
+    for (const [color, width] of [['bark', 10], ['wood', 6]] as const) for (const way of walked) for (const r of piecesOf(way.path, width, way.share)) fill(c, color, r);
+    for (const way of walked) for (const r of piecesOf(way.path, 2, way.share)) fill(c, 'wood_light', { ...r, x: r.x - 1, y: r.y - 1 });
+    for (const s of SKILLS) this.drawTile(c, s);
+    const side = this.side(), row = must(skillRow(this.chosen), 'the chosen skill'), mid = side.x + side.w / 2;
+    panel(c, 'panel_parchment_flat', side);
+    iconCentred(c, row.icon, mid, side.y + 42, 2);
+    const button = this.learnButton(), block = learnBlock(w, row.id);
+    if (block === 'done') { iconCentred(c, 'skill_check', mid, button.y + 16, 1); return; }
+    // the button shows what the skill costs, and is faded while it cannot be learned
+    if (block) c.globalAlpha = 0.55;
+    panel(c, block ? 'button_secondary' : 'button_primary', button);
+    for (let i = 0; i < row.cost; i++) iconCentred(c, 'skill_point', mid + 18 - (row.cost - 1) * 6 + 6 + i * 11, button.y + 17);
+    c.globalAlpha = 1;
+    if (!block) keycap(c, button, hintFor('interact'));
+  }
+
+  private dots(c: Ctx, path: readonly Spot[]): void {
+    for (const r of piecesOf(path, 2)) {
+      const across = r.w > r.h, length = across ? r.w : r.h;
+      for (let d = 2; d < length; d += 8) fill(c, 'faded', across ? { x: r.x + d, y: r.y, w: 3, h: 2 } : { x: r.x, y: r.y + d, w: 2, h: 3 });
     }
-    for (const s of SKILLS) {
-      const n = this.node(s), open = hasSkill(w, s.id) || !learnBlock(w, s.id);
-      if (s.id === this.chosen) panel(c, 'select_ring_30', { x: n.x - 2, y: n.y - 2, w: NODE + 4, h: NODE + 4 });
-      panel(c, 'slot_34', n);
-      // a skill not learned yet is faded; one that can be learned now is less so
-      c.globalAlpha = hasSkill(w, s.id) ? 1 : open ? 0.7 : 0.3;
-      iconCentred(c, s.icon, n.x + NODE / 2, n.y + NODE / 2, 1);
-      c.globalAlpha = 1;
+  }
+
+  private drawTile(c: Ctx, s: SkillRow): void {
+    const n = this.node(s), x = n.x + TILE / 2, y = n.y + TILE / 2, has = hasSkill(this.world, s.id), block = learnBlock(this.world, s.id);
+    if (s.id === this.chosen) panel(c, 'select_ring_cream', { x: n.x - 4, y: n.y - 4, w: TILE + 8, h: TILE + 8 });
+    if (has && this.growth(s.id) >= 1) {
+      panel(c, 'slot_36_lit', n);
+      iconCentred(c, s.icon, x, y);
+      iconCentred(c, 'skill_check', n.x + TILE - 2, n.y + 3);
+      return;
     }
-    panel(c, 'panel_parchment_flat', this.side());
-    if (!learnBlock(w, this.chosen)) panel(c, 'button_primary', this.learnButton());
+    // out of reach until a skill above it is learned; until he has the points too, it is only dimmed
+    if (block === 'locked') {
+      panel(c, 'slot_36_pale', n);
+      c.globalAlpha = 0.35;
+      shapeCentred(c, s.icon, x, y, 'wood_shade');
+    } else {
+      panel(c, 'slot_36', n);
+      c.globalAlpha = block === 'points' ? 0.45 : 0.75;
+      iconCentred(c, s.icon, x, y);
+    }
+    c.globalAlpha = 1;
+    if (!has) for (let i = 0; i < s.cost; i++) iconCentred(c, 'skill_point', x + (i - (s.cost - 1) / 2) * 11, n.y + TILE);
   }
 
   drawText(c: Ctx): void {
-    const b = this.box(), btn = this.button(), w = this.world;
-    label(c, 'Grimoire', b.x + 18, b.y + 27, { size: 24 });
-    const points = skillPoints(w.progress);
+    const b = this.box(), w = this.world, close = this.closeBox();
     PAGES.forEach((p, i) => {
-      const t = this.tabBox(i), name = p.id === 'skills' && points > 0 ? `${p.name} (${points})` : p.name;
-      label(c, name, t.x + t.w / 2, t.y + 15, { align: 'center', color: p.id === this.page ? 'cream' : 'text' });
+      const t = this.tabBox(i);
+      label(c, p.name, t.x + t.w / 2, t.y + 16, { align: 'center', color: p.id === this.page ? 'cream' : 'text' });
     });
-    label(c, closeHint('grimoire'), b.x + b.w - 18, b.y + 25, { align: 'right', color: 'text_muted' });
-    label(c, 'Close', btn.x + btn.w / 2, btn.y + 16, { align: 'center' });
+    keycapText(c, this.tabBox(this.page === 'spells' ? 1 : 0), hintFor('craft'));
+    label(c, 'X', close.x + close.w / 2, close.y + 17, { size: 20, align: 'center', color: 'cream', outline: true });
+    keycapText(c, close, 'Esc');
+    // his level, and the points he has to spend beside their gold stone
+    label(c, `Level ${levelOf(w.progress.xp)}`, b.x + b.w - 104, b.y + 26, { align: 'right', color: 'text_muted' });
+    label(c, String(skillPoints(w.progress)), b.x + b.w - 80, b.y + 26);
     if (this.page === 'spells') this.drawSpellText(c);
     else this.drawSkillText(c);
   }
@@ -195,20 +266,15 @@ export class GrimoireOverlay implements Overlay {
   }
 
   private drawSkillText(c: Ctx): void {
-    const b = this.box(), w = this.world, side = this.side(), t = this.treeBox();
-    BRANCHES.forEach((br, i) => {
-      const n = this.node(must(SKILLS.find(s => s.branch === br.id && s.tier === 3), `the last ${br.name} skill`));
-      label(c, br.name, t.x + Math.round(t.w * (i * 2 + 1) / 6), n.y + NODE + 15, { align: 'center', color: 'text_muted' });
-    });
-    const points = skillPoints(w.progress);
-    label(c, `Level ${levelOf(w.progress.xp)}    ${points} skill point${points === 1 ? '' : 's'}`, b.x + 18, b.y + b.h - 17, { color: points ? 'good' : 'text_muted' });
-    const row = skillRow(this.chosen);
-    if (!row) return;
-    label(c, row.name, side.x + 10, side.y + 22, { size: 20 });
+    const b = this.box(), side = this.side(), mid = side.x + side.w / 2;
+    BRANCHES.forEach((br, i) => label(c, br.name, b.x + ROOT.x + (i - 1) * BRANCH_W, b.y + b.h - 18, { align: 'center', color: 'text_muted' }));
+    const row = must(skillRow(this.chosen), 'the chosen skill');
+    label(c, row.name, mid, side.y + 98, { align: 'center', size: fitSize(c, row.name, side.w - 24, 20) });
     const about = fitWrap(c, row.about, side.w - 20, 16, 5);
-    about.lines.forEach((l, i) => label(c, l, side.x + 10, side.y + 44 + i * 14, { size: about.size }));
-    const block = learnBlock(w, row.id), lb = this.learnButton();
-    if (block) label(c, BLOCKED[block], lb.x + lb.w / 2, lb.y + 16, { align: 'center', color: block === 'done' ? 'good' : 'text_muted' });
-    else label(c, 'Learn', lb.x + lb.w / 2, lb.y + 16, { align: 'center', color: 'cream' });
+    about.lines.forEach((l, i) => label(c, l, mid, side.y + 122 + i * lineH(15), { align: 'center', size: about.size }));
+    const block = learnBlock(this.world, row.id), button = this.learnButton();
+    if (block === 'done') return;
+    label(c, 'Learn', button.x + button.w / 2 + 12 - row.cost * 6, button.y + 21, { align: 'right', color: block ? 'text_muted' : 'cream' });
+    if (!block) keycapText(c, button, hintFor('interact'));
   }
 }

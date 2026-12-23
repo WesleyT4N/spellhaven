@@ -39,6 +39,15 @@ export function closeHint(key?: ActionId, verb = 'close'): string {
   return key ? `Esc or ${hintFor(key)}: ${verb}` : `Esc: ${verb}`;
 }
 
+/** The keycap with the key that presses a button, on the button's lower left corner. Drawn in draw() by keycap and in drawText() by keycapText, and only for a keyboard. */
+const keycapBox = (r: Rect, key: string): Rect => { const w = key.length > 3 ? 30 : key.length > 1 ? 24 : 14; return { x: r.x - w + 6, y: r.y + r.h - 9, w, h: 12 }; };
+export function keycap(c: Ctx, r: Rect, key: string): void { if (!touchActive()) panel(c, 'keycap', keycapBox(r, key)); }
+export function keycapText(c: Ctx, r: Rect, key: string): void {
+  if (touchActive()) return;
+  const k = keycapBox(r, key);
+  label(c, key, k.x + k.w / 2 + 0.5, k.y + 9, { size: 12, align: 'center' });
+}
+
 /** One step of input for a list of buttons. Returns the index of the button that was chosen, or null. */
 export function menuInput(state: { index: number }, ui: UiInput, rects: Rect[]): number | null {
   if (ui.up) state.index = (state.index + rects.length - 1) % rects.length;

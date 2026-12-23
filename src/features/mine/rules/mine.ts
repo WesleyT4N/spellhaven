@@ -21,6 +21,7 @@ import { alive } from '../../../game/actors';
 import { packUp } from '../../../game/defense/placing';
 import { removeMonsters, spawnMonster } from '../../../game/monsters';
 import { rand } from '../../../game/rng';
+import { skillMore } from '../../../game/skills';
 import { areaHere, stateIn } from '../../../game/here';
 import type { World } from '../../../game/world';
 import type { FeatureRules } from '../../kinds';
@@ -94,7 +95,7 @@ export function stepMine(world: World, events: GameEvent[]): void {
       events.push({ type: 'rock-chipped', prop: id, rock: row.id, chips, of: row.toughness, x: rock.x, y: rock.y, pause: mine ? pauseFor(world, CHIP_TIER) : 0 });
       continue;
     }
-    const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1));
+    const count = row.min + Math.floor(rand(world.rng) * (row.max - row.min + 1)) + skillMore(world, 'rocks');
     spill(world, events, row.item, count, rock.x, rock.y - 6);
     events.push({ type: 'rock-broken', prop: id, rock: row.id, item: row.item, count, hole: id === plan.hidden, x: rock.x, y: rock.y, pause: mine ? pauseFor(world, BREAK_TIER) : 0 });
   }

@@ -15,7 +15,8 @@
 | `rune-pressed`, `rune-locked` | A rune key added to the combination, or was pressed before its rune is unlocked |
 | `rune-unlocked` | The XP total a rune needs was reached (no rune has one today) |
 | `level-up` | A reward's XP moved the mage up a level, with the level and the skill points he now has |
-| `skill-learned` | A skill point was spent on a skill (the second rune slot is one), with the points left |
+| `skill-learned` | Skill points were spent on a skill (the second rune slot is one), with the points left |
+| `second-breath` | The Second breath skill got the mage up from a knockout, with the health he has now |
 | `spell-fizzled` | Cast was pressed and no cast began: no runes (`empty`), a combination that means nothing (`unknown`), or too little mana (`mana`) |
 | `spell-discovered`, `spell-hinted` | The mage cast a spell for the first time; he was given a hint for one |
 | `dodge-start` | The mage begins a dodge step |

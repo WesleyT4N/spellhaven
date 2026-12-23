@@ -13,6 +13,10 @@ and each ring gets its colour (outline, lit or shaded wood, inner line, paper). 
 - assets/ui/kit/button_secondary.png and button_primary.png: a button, and the chosen button in toasted brown.
 - assets/ui/kit/slot_30.png, slot_34.png and slot_42.png: item slots, thin wood round a dark hollow, drawn at each
   size so a slot is never stretched.
+- assets/ui/kit/slot_36.png, slot_36_lit.png and slot_36_pale.png: a skill's tile on the skill tree, dark for one he can
+  learn next, lit paper for one he has learned, and flat and faded for one still out of reach.
+- assets/ui/kit/skill_check.png, skill_point.png and select_ring_cream.png: the green check on a learned skill, the gold
+  stone that is one skill point, and the ring round the chosen skill.
 - assets/ui/kit/bubble.png and bubble_tail.png: the box over a villager's head as they speak, plain paper with a thin
   outline, and its tail, laid over the box's bottom edge so the paper runs on into it.
 
@@ -53,6 +57,13 @@ TOAST = hexc('#9a5428')
 TOAST_SH = hexc('#7e4220')
 HOLLOW = hexc('#3a2a22')
 HOLLOW_SH = hexc('#2a1c16')
+FADED = hexc('#e6c48f')
+FADED_EDGE = hexc('#b98a5a')
+CREAM = hexc('#fff6e6')
+CHECK = hexc('#2f8a4a')
+CHECK_HI = hexc('#58b56c')
+GOLD = hexc('#e59a1c')
+GOLD_HI = hexc('#ffd24a')
 
 # pixels cut from each corner, row by row, for a corner of radius r
 CORNERS = {2: [2, 1], 3: [3, 1, 1]}
@@ -158,6 +169,45 @@ def bubble_tail() -> Image.Image:
     return im.crop(((w - cut) // 2, h - TAIL_UP, (w + cut) // 2, im.height))
 
 
+def pale_tile() -> Image.Image:
+    """The tile of a skill still out of reach: a flat square with a thin edge, two pixels smaller all round than a tile with a frame."""
+    im = Image.new('RGBA', (36, 36), (0, 0, 0, 0))
+    im.paste(FADED_EDGE, (2, 2, 34, 34))
+    im.paste(FADED, (3, 3, 33, 33))
+    return im
+
+
+def cream_ring() -> Image.Image:
+    """The ring round the chosen skill: outline, then three pixels of cream, open in the middle."""
+    im = Image.new('RGBA', (24, 24), BARK)
+    im.paste(CREAM, (1, 1, 23, 23))
+    im.paste((0, 0, 0, 0), (4, 4, 20, 20))
+    return im
+
+
+def check_badge() -> Image.Image:
+    """A white check on a small green badge."""
+    im = Image.new('RGBA', (15, 15), (0, 0, 0, 0))
+    for y, row in enumerate(rings(rounded(15, 15, 2))):
+        for x, k in enumerate(row):
+            if k >= 0:
+                im.putpixel((x, y), BARK if k < 2 else CHECK_HI if y < 4 else CHECK)
+    for x, y in ((4, 7), (5, 8), (6, 9), (7, 8), (8, 7), (9, 6), (10, 5)):
+        im.paste(CREAM, (x, y - 1, x + 1, y + 2))
+    return im
+
+
+def point_stone() -> Image.Image:
+    """One skill point: a small gold stone, cut to a point at each side."""
+    im = Image.new('RGBA', (9, 9), (0, 0, 0, 0))
+    for y in range(9):
+        half = 4 - abs(4 - y)
+        im.paste(BARK, (4 - half, y, 5 + half, y + 1))
+        if half > 0:
+            im.paste(GOLD_HI if y < 4 else GOLD, (5 - half, y, 4 + half, y + 1))
+    return im
+
+
 def slice_of(n: int) -> dict[str, int]:
     return {'left': n, 'top': n, 'right': n, 'bottom': n}
 
@@ -177,6 +227,10 @@ def pieces() -> dict[str, tuple[Image.Image, int, str]]:
     out['portrait_frame_32'] = (portrait_frame(), 4, '9-slice; portrait art goes inside, inset 2px: paper a shade darker than the box')
     for size in (30, 34, 42):
         out[f'slot_{size}'] = (wood_box(size, size, 2, 2, HOLLOW, HOLLOW_SH), 6, '9-slice; an item slot, thin wood round a dark hollow')
+    out['slot_36'] = (wood_box(36, 36, 2, 2, HOLLOW, HOLLOW_SH), 6, "9-slice; the skill tree's tile of a skill he can learn next, a slot that fits a 28 pixel icon")
+    out['slot_36_lit'] = (wood_box(36, 36, 2, 2, PAPER_HI, PAPER_SH), 6, "9-slice; the skill tree's tile of a learned skill: the same frame round lit paper")
+    out['slot_36_pale'] = (pale_tile(), 6, "9-slice; the skill tree's tile of a skill still out of reach: flat and faded")
+    out['select_ring_cream'] = (cream_ring(), 5, '9-slice; the ring round the chosen skill, cream with a dark edge, 4 pixels outside its tile')
     return out
 
 
@@ -212,6 +266,11 @@ def main() -> None:
     tail.save(KIT / 'bubble_tail.png')
     kit['sprites']['bubble_tail'] = {'w': tail.width, 'h': tail.height, 'note': f'The point under bubble, laid {TAIL_UP} pixels up over its bottom edge'}
     print(f'assets/ui/kit/bubble_tail.png {tail.width}x{tail.height}')
+    for name, im, note in (('skill_check', check_badge(), 'The green check on the corner of a learned skill'),
+                           ('skill_point', point_stone(), 'One skill point: the gold stone under a skill for each point it costs')):
+        im.save(KIT / f'{name}.png')
+        kit['sprites'][name] = {'w': im.width, 'h': im.height, 'note': note}
+        print(f'assets/ui/kit/{name}.png {im.width}x{im.height}')
     kit['style'] = 'Cozy wooden frames: honey wood round cream paper, drawn by scripts/uiart.py'
     kit['fonts'] = {'heading': 'Pixelify Sans SemiBold, 24px and up', 'body': 'Pixelify Sans Medium', 'keycap': 'Silkscreen at 8px',
                     'license': 'SIL Open Font License'}

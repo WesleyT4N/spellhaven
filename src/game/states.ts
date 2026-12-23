@@ -11,6 +11,7 @@ import { areaOf } from './areas';
 import type { Tag } from './effects';
 import type { GameEvent } from './events';
 import { actorsHere, findActor } from './here';
+import { catchBreath } from './skills';
 import { monsterRow, MONSTERS } from './data/monsters';
 import type { World } from './world';
 import { STEP_HZ } from './clock';
@@ -287,6 +288,7 @@ export function stepStates(world: World, events: GameEvent[]): void {
     if (held.id === 'burning' && held.left % BURN_EVERY === 0 && held.team !== a.team && a.invuln <= 0) {
       const amount = hurt(a, BURN_DAMAGE);
       if (amount > 0) events.push({ type: 'actor-hurt', actor: a.id, amount, hp: a.hp, tag: 'fire', source: held.by, x: a.x, y: a.y, dot: true });
+      if (a === world.mage) catchBreath(world, events);
       if (a.hp <= 0) {
         events.push({ type: 'actor-died', actor: a.id, kind: a.kind, row: a.row, source: held.by, x: a.x, y: a.y });
         delete world.states.actors[id];

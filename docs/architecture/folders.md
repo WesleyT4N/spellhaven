@@ -23,7 +23,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/game/runes.ts`, `spells.ts`, `effects.ts`, `fx.ts` | Rune presses, the combination, fizzles, the grimoire and unlocks; what a cast does; the one effect pipeline; effect-sheet frame maths |
 | `src/game/useHint.ts` | What the interact key would do from where the mage stands (talk, pick, read, sleep, shop, brew, take, sow, harvest, lift a piece of furniture, or set down the one in the air), for the touch screen's big button to name |
 | `src/game/progress.ts`, `bag.ts`, `gather.ts`, `hotbar.ts` | Gold, XP, unlocks and `grant()`, the level XP makes (`levelOf`, `levelFill`) and the skill points it gives (`skillPoints`); item stacks, what was gathered this trip, and the hotbar's slots; picking gathering spots (`ripe`, `ripeOn`, `stepGather`); the hotbar's rules (which item is in hand and what the action key does with it) |
-| `src/game/skills.ts` | The skill tree: learning a skill with a point (`learn`, `learnBlock`), and what learned skills change, read by each system through `skillTimes`, `skillMore`, `skillSlots`, `manaCost` and `castTime`; see [Levels and the skill tree](skills.md) |
+| `src/game/skills.ts` | The skill tree: learning a skill with points (`learn`, `learnBlock`), and what learned skills change, read by each system through `skillTimes`, `skillMore`, `skillSlots`, `manaCost`, `castTime`, `nextFree`, `sellPrice` and `catchBreath`; see [Levels and the skill tree](skills.md) |
 | `src/game/drops.ts` | Drops: what is taken from the world is spilled as pieces that arc out, bounce and settle on the ground, then fly to the mage once he is near and go into the bag (`spill`, `stepDrops`, `dropsIn`, `canPull`, `restSpot`); see [Drops](drops.md) |
 | `src/game/flights.ts` | `dropFlights`: the shots and globs in the air are dropped whenever the mage is taken somewhere else (an exit, the morning, the night's call to the square, the script's `area`) |
 | `src/game/monsters.ts`, `hitFeel.ts` | Monster behaviour: the state machine, globs and boulders, fliers (`flying`), menders, a boss's moves and calls; hit tiers, the hit pause, slow motion and the mage's knockout |
@@ -99,7 +99,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/saving.ts` | The save slot |
 | `src/scenes/devSeam.ts` | Where the dev build's Jump to menu plugs into the title screen and its Start again, Jump to and Cheats buttons into the pause menu, the Cheats menu's auto dash switch, which `controls.ts` reads, the dev overlay's text, and `beforeStep`, told each step's intent for the recorder; empty in the player build |
 | `src/scenes/menus.ts` | Which key opens and shuts which menu |
-| `src/scenes/menu.ts` | What menus share: the wash, a column of buttons, list moves, closing on a tap outside, the close hint |
+| `src/scenes/menu.ts` | What menus share: the wash, a column of buttons, list moves, closing on a tap outside, the close hint, the keycap at a button's corner |
 | `src/scenes/menuFeel.ts` | How a menu's highlight pops and dips |
 | `src/scenes/ui.ts` | Parchment drawing helpers, `uiFont`, the UI's font for a size, and the bigger touch text: `textScale`, `lineH`, `fitWrap`, `fitSize` |
 | `src/scenes/storyView.ts` | The story's markers and the arrow at the screen's edge, and `objectiveText`, a goal and its how-to line in their keyboard or touch form |

@@ -33,6 +33,10 @@ export function feelPress(): void { pressed = now; }
 let still = false;
 export function feelStill(on: boolean): void { still = on; }
 
+/** How far along something is that a menu started at `born` (a time from feelNow) and that takes `ms`: 0 to 1, and 1 at once while menus are held still. */
+export const feelThrough = (born: number, ms: number): number => (still ? 1 : Math.max(0, Math.min(1, (now - born) / ms)));
+export const feelNow = (): number => now;
+
 /** Forget everything (tests). */
 export function feelReset(): void { frame = 0; now = 0; pressed = -Infinity; seen = new Map(); still = false; }
 

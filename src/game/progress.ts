@@ -15,6 +15,9 @@ export interface Progress {
   skills: string[];
   /** Skill points spent so far. A skill given away (the plain world's Twin runes) costs none. */
   spent: number;
+  /** Spells cast since he learned Free magic, and the day Second breath last caught him. Missing until then. */
+  casts?: number;
+  breathDay?: number;
 }
 export const newProgress = (): Progress => ({ gold: 0, xp: 0, unlocks: [], skills: [], spent: 0 });
 

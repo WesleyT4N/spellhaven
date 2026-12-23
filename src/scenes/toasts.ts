@@ -40,6 +40,7 @@ export function toastFor(e: GameEvent): string | null {
   if (e.type === 'rune-locked') return 'That rune is still dark.';
   if (e.type === 'level-up') return `Level ${e.level}!`;
   if (e.type === 'skill-learned' && e.skill === TWIN_RUNES) return 'Your staff holds two runes now.';
+  if (e.type === 'second-breath') return 'Second breath!';
   if (e.type === 'rune-unlocked') return `A new rune wakes: ${RUNES.find(r => r.id === e.rune)?.name ?? e.rune}.`;
   if (e.type === 'brew-ready') return `Your ${itemRow(recipeRow(e.recipe)?.makes ?? '')?.name.toLowerCase() ?? 'potion'} is ready at the bench.`;
   if (e.type === 'upgrade-built') return `Isolde built your ${upgradeRow(e.upgrade)?.name.toLowerCase() ?? 'order'} overnight.`;
