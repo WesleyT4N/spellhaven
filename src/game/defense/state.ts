@@ -42,8 +42,10 @@ export const DEFENSE = {
   gateNear: 240,
   /** Monsters of the night only turn aside for someone this share of their usual notice distance away. */
   notice: 0.5,
-  /** How long a detour a monster takes before it breaks a barrier instead, in half-tiles. */
+  /** How long a detour by road a monster takes before it breaks a barrier instead, in half-tiles. */
   barrierCost: 40,
+  /** How many half-tiles of road one half-tile off it is worth to a monster on the march: dear enough that it breaks a barrier that closes its road, and does not step round it over the grass. */
+  offRoad: 12,
   /** Holding the inn pays this, and this much friendship with every villager. */
   reward: NIGHT_REWARD, rewardFriendship: 100,
   /** Placeholder: the small first night pays less. */

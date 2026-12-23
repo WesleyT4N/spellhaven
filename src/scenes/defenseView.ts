@@ -8,7 +8,7 @@ import { cell, H, view, type Ctx } from '../engine/gfx';
 import type { Actor } from '../game/actors';
 import { STEP_HZ } from '../game/clock';
 import { wardRow } from '../game/data/wards';
-import { waveCount, wavesOf } from '../game/data/waves';
+import { waveCount } from '../game/data/waves';
 import { monsterRow, type MonsterRow } from '../game/data/monsters';
 import { elementPip } from './monsterView';
 import { heldItem } from '../game/bag';
@@ -22,6 +22,7 @@ import { stateHere } from '../game/here';
 import type { HdView } from './hdView';
 import type { HitFeelView } from './hitFeelView';
 import { hudPart } from './hudParts';
+import { raidGates } from './raidWaysView';
 import { chargeTab, drawBarFill, drawCharge } from './shieldView';
 import { fitSize, icon, iconCentred, kitColor, label, panel, type Rect } from './ui';
 
@@ -208,12 +209,11 @@ function drawGates(c: Ctx, world: World): void {
   const n = world.defense.night;
   if (!n || n.phase !== 'fight') return;
   hudPart('gates');
-  const wave = Math.max(1, n.wave), gates = GATE_ORDER.filter(g => wavesOf(n.day).some(r => r.wave === wave && r.gate === g));
+  const gates = raidGates(world);
   const w = gates.length * 14 + 8, { x, y } = tabPlace(panelsBottom(world))(w);
   panel(c, 'panel_parchment_flat', { x, y, w, h: 22 });
   gates.forEach((g, i) => iconCentred(c, `gate_${g.charAt(0)}`, x + 11 + i * 14, y + 11));
 }
-const GATE_ORDER = ['west', 'north', 'south', 'east'];
 
 /** The tab of the stones charged for the shield, before the night: where the night's panel will be. */
 const stonesTab = (world: World): Rect | null => { const b = hudBox(); return chargeTab(world, b.x + b.w / 2, b.y); };

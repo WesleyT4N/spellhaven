@@ -35,6 +35,7 @@ export const RECIPES: Recipe[] = [
   { id: 'meadow', topic: 'spells', label: 'Tall grass at the farm', from: 'day-2', script: 'area town; teach; regrow; job tobin-plots; clock 10:00; tp 15 16.8; face w; mana 100' },
   { id: 'wildfire', topic: 'spells', label: 'Wildfire in the forest', from: 'day-3', script: 'area forest; teach; regrow; clock 13:00; tp 27.6 11.8; face e; mana 100' },
   { id: 'mage-moves', topic: 'mage', label: 'Every move', from: 'day-3', script: 'area forest; teach; regrow; clock 10:00; tp 25.5 11.8; face s; mana 100; give bread 9; bar bread 2; hold staff; monster bramble-imp 30.5 11.8' },
+  { id: 'raid-ways', topic: 'raids', label: 'Where the monsters will walk', from: 'day-4', script: 'area town; teach; clock 9:00; mana 100; give trap 3; give ward 3; give barrier 4; tp 31 16; face n; wait 2; hold barrier' },
   { id: 'raid-meadow', topic: 'raids', label: 'Through the tall grass', from: 'day-7-evening', script: 'area town; teach; regrow; clock 20:56; tp 38.4 14.6; face e; mana 100' },
   { id: 'raid-day', topic: 'raids', label: 'The morning of a raid day', from: 'day-4', script: 'area town; teach; clock 6:20; tp 20 17; face s; mana 99; wait 2; rune 1; rune 2; wait 2' },
   { id: 'raid-eve', topic: 'raids', label: 'The evening before', from: 'day-7-evening', script: 'area town' },
