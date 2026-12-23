@@ -106,7 +106,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/overlays/options.ts` | The options menu: volumes, the HD-2D switch and keys |
 | `src/scenes/overlays/bag.ts` | The bag screen |
 | `src/scenes/overlays/grimoire.ts` | A book of two pages: the spells found so far, and the skill tree |
-| `src/scenes/overlays/talk.ts` | The talk box |
+| `src/scenes/overlays/talk.ts` | The talk box, and how anyone's words are written in it, in a cutscene too |
 | `src/scenes/overlays/requests.ts` | The request board and the quest log |
 | `src/scenes/overlays/store.ts` | The store's buy and sell screen |
 | `src/scenes/overlays/bench.ts` | The alchemy bench's screen |

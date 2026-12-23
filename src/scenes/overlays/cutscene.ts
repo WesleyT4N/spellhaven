@@ -16,14 +16,14 @@ import type { UiInput } from '../controls';
 import { nextHint } from '../menu';
 import { Rig, type Shot } from '../shots';
 import { Babbler, voiceFor } from '../sound';
-import { fitWrap, label, panel, uiFont, type Rect } from '../ui';
-import { drawPortrait, TALK_X, talkBox } from './talk';
+import { fitWrap, label, lineH, panel, uiFont, type Rect } from '../ui';
+import { drawPortrait, drawSaid, LINE_H, talkBox, TEXT_SIZE } from './talk';
 import type { Overlay } from './overlay';
 
 /** Someone who is only a memory, as the play scene draws them: where they stand, how long they have been there in steps, how far they have come into sight, 0 to 1, whether they are talking, and for how many steps they have been or not been. */
 export interface Ghost { actor?: string; x: number; y: number; t: number; shown: number; talking: boolean; been: number; draw: (c: Ctx, g: Ghost) => void }
-/** A scene with one: where they stand, what they say, whose voice it is (a row of assets/audio/voices.json), how they are drawn, and their face for the talk box's portrait (48 by 48, its top left at x, y). With `actor`, they are no memory: they are that actor of the World, who talks and is drawn as solid as ever; `tall` is how many pixels taller than a person they are, for the camera. */
-export interface MemoryScene { actor?: string; tall?: number; x: number; y: number; lines: readonly string[]; speaker: string; draw: Ghost['draw']; face: (c: Ctx, x: number, y: number) => void }
+/** A scene with one: where they stand, what they say, the name over it, whose voice it is (a row of assets/audio/voices.json), how they are drawn, and their face for the talk box's portrait (48 by 48, its top left at x, y). With `actor`, they are no memory: they are that actor of the World, who talks and is drawn as solid as ever; `tall` is how many pixels taller than a person they are, for the camera. */
+export interface MemoryScene { actor?: string; tall?: number; x: number; y: number; lines: readonly string[]; name: string; speaker: string; draw: Ghost['draw']; face: (c: Ctx, x: number, y: number) => void }
 
 /** What the play scene draws for a cutscene: the camera's shot, how far the view has left the one of play for it (0 to 1), and who stands there. */
 export interface Cut { shot: Shot; away: number; extras: Actor[]; ghost?: Ghost }
@@ -48,7 +48,8 @@ export interface CutScene {
 const OUT = 80, SOON = 16, DARK = 70, LINE_MIN = 14, LINE_AUTO = 260, FLEE = 56, BACK = 56;
 /** Steps the frame takes to rise into place and to leave, how far it rises, and how long a line takes to come in. */
 const FRAME_IN = 12, FRAME_UP = 14, LINE_IN = 14;
-const TEXT_SIZE = 18, LINE_H = 20, SPEECH_SIZE = 16, SPEECH_H = 17, MOST = 3;
+/** The story's own lines: the most rows one takes, how far in from the frame's sides they are written, and from its top and bottom to the first row's and the last row's foot. */
+const MOST = 3, SIDE = 16, TOP = 24, FOOT = 14;
 const ease = (k: number): number => k * k * (3 - 2 * k);
 const part = (t: number, of: number): number => Math.max(0, Math.min(1, t / of));
 
@@ -105,8 +106,18 @@ export class CutsceneOverlay implements Overlay {
     return (press && this.t >= LINE_MIN) || (this.t >= LINE_AUTO && !(this.scene.waits && this.page === this.scene.lines.length - 1));
   }
 
-  /** The talk box's own place, a little lower while it comes and goes. */
-  protected box(): Rect { const b = talkBox(); return { ...b, y: b.y + Math.round((1 - ease(this.frame)) * FRAME_UP) }; }
+  /** Where the frame is: the talk box's place, a little lower while it comes and goes. */
+  private box(c: Ctx): Rect { const b = this.place(c); return { ...b, y: b.y + Math.round((1 - ease(this.frame)) * FRAME_UP) }; }
+  /** The story telling itself has no face and no name to show, so its frame is the talk box's width and stands at its foot, and is only as tall as the longest of its lines needs: it keeps its size from the first line to the last. */
+  protected place(c: Ctx): Rect {
+    const b = talkBox(), rows = Math.max(1, ...this.scene.lines.map(l => this.rows(c, l).lines.length)), h = TOP + (rows - 1) * lineH(LINE_H) + FOOT;
+    return { ...b, y: b.y + b.h - h, h };
+  }
+  /** A line in rows, all of them short of the "next" hint at the end of the last. */
+  private rows(c: Ctx, line: string): { lines: string[]; size: number } {
+    c.font = uiFont(TEXT_SIZE);
+    return fitWrap(c, line, talkBox().w - SIDE * 2 - c.measureText(nextHint()).width - 10, TEXT_SIZE, MOST);
+  }
 
   draw(c: Ctx): void {
     if (this.scene.opens === 'dark' && this.age < DARK) {
@@ -115,31 +126,28 @@ export class CutsceneOverlay implements Overlay {
     }
     if (this.frame <= 0) return;
     c.globalAlpha = this.frame;
-    this.drawFrame(c, this.box());
+    this.drawFrame(c, this.box(c));
     c.globalAlpha = 1;
   }
   protected drawFrame(c: Ctx, b: Rect): void { panel(c, 'panel_parchment', b); }
 
   drawText(c: Ctx): void {
     if (this.frame <= 0) return;
-    const b = this.box();
     c.globalAlpha = this.frame;
-    this.drawLine(c, b);
-    if (this.phase === 'lines') label(c, nextHint(), b.x + b.w - 16, b.y + b.h - 12, { align: 'right', color: 'text_muted' });
+    this.drawLine(c, this.box(c));
     c.globalAlpha = 1;
   }
 
-  /** The story telling itself: the whole line at once, in the middle of the frame. */
+  /** The whole line at once, written as what a villager says is. */
   protected drawLine(c: Ctx, b: Rect): void {
-    if (this.phase === 'lines') c.globalAlpha = Math.min(this.frame, part(this.t, LINE_IN));
-    const { lines, size, gap } = fitWrap(c, this.line(), b.w - 72, TEXT_SIZE, MOST, LINE_H), top = rowsFrom(b, lines.length, gap);
-    lines.forEach((row, i) => label(c, row, b.x + b.w / 2, top + i * gap, { size, align: 'center' }));
+    if (this.phase !== 'lines') return;
+    label(c, nextHint(), b.x + b.w - SIDE, b.y + b.h - FOOT, { align: 'right', color: 'text_muted' });
+    c.globalAlpha = Math.min(this.frame, part(this.t, LINE_IN));
+    const { lines, size } = this.rows(c, this.line());
+    lines.forEach((row, i) => label(c, row, b.x + SIDE, b.y + TOP + i * lineH(LINE_H), { size }));
     c.globalAlpha = this.frame;
   }
 }
-
-/** Where the first of `n` rows of text is written so that they sit in the middle of the frame. */
-const rowsFrom = (b: Rect, n: number, gap: number): number => Math.round(b.y + (b.h - (n - 1) * gap) / 2) + 5;
 
 /** How fast she talks, in letters a step, and how long a finished line stays by itself, in steps. */
 const MEMORY_SPEED = 0.7, MEMORY_REST = 200;
@@ -178,18 +186,8 @@ export class MemoryOverlay extends CutsceneOverlay {
     return over;
   }
 
-  /** As a villager's talk: her face in the portrait's frame. */
+  /** A villager's talk in every way: the same box, her face in the portrait's frame, her name, and the line typed out under it. */
+  protected override place(): Rect { return talkBox(); }
   protected override drawFrame(c: Ctx, b: Rect): void { super.drawFrame(c, b); drawPortrait(c, b, this.who.face); }
-
-  /** Typed out beside it. The line is laid out whole, so no word jumps to the next row as it is written. */
-  protected override drawLine(c: Ctx, b: Rect): void {
-    c.font = uiFont(SPEECH_SIZE);
-    const width = b.w - TALK_X - 16 - c.measureText(nextHint()).width - 10;
-    const { lines, size, gap } = fitWrap(c, this.line(), width, SPEECH_SIZE, MOST, SPEECH_H), top = rowsFrom(b, lines.length, gap);
-    let left = Math.floor(this.said);
-    lines.forEach((row, i) => {
-      if (left > 0) label(c, row.slice(0, left), b.x + TALK_X, top + i * gap, { size });
-      left -= row.length + 1;
-    });
-  }
+  protected override drawLine(c: Ctx, b: Rect): void { drawSaid(c, b, { name: this.who.name, line: this.line(), shown: this.said }); }
 }

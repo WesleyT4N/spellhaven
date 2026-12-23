@@ -25,6 +25,8 @@ import type { FeatureView } from '../../kinds';
 
 /** Her folder under assets/characters/, and her row of assets/audio/voices.json. */
 export const LAST_MAGE = 'last-mage';
+/** What her talk box calls her: she never says her own name. */
+export const LAST_MAGE_NAME = 'The Last Mage';
 /** What she says at each old spell, by its id: an entry of the script each. */
 const MEMORIES: Record<string, string[]> = Object.fromEntries(ECHOES.map(e => [e.id, lines(`memory.${e.id}`)]));
 
@@ -77,7 +79,7 @@ export class TrailView implements FeatureView {
     const m = this.memory;
     if (!m || m.t < WAIT) return null;
     this.memory = null;
-    return { x: m.x, y: m.y, lines: [...(MEMORIES[m.echo] ?? [])], speaker: LAST_MAGE, draw: drawLastMage, face: lastMageFace };
+    return { x: m.x, y: m.y, lines: [...(MEMORIES[m.echo] ?? [])], name: LAST_MAGE_NAME, speaker: LAST_MAGE, draw: drawLastMage, face: lastMageFace };
   }
 
   /** The answer to a wrong spell, over the head of the mage who cast it. */
