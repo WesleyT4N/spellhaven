@@ -109,10 +109,10 @@ export function readControls(state: TouchState = { use: false, clear: false, fan
   const axis = moveAxis({ up: keysFor('up'), down: keysFor('down'), left: keysFor('left'), right: keysFor('right') });
   touchStep();
   // once a touch has been seen the touch buttons are on screen, and a tap on one presses it. Without them, a
-  // click on a slot of the rune bar presses that rune. A tap or click on a hotbar slot takes it in hand either way.
+  // click on a slot of the spell bar presses that rune or shape. A tap or click on a hotbar slot takes it in hand either way.
   const all = taps(), screen = { touch: touchActive(), clear: state.clear };
   const on = new Set<TouchButtonId>();
-  let slot: number | null = null, hold: number | null = null, quickTap: number | null = null;
+  let slot: number | null = null, shapeTap: number | null = null, hold: number | null = null, quickTap: number | null = null;
   // what each tap landed on is layout.ts's to say; the first tap on a bar wins it
   for (const t of all) {
     const hit = tapTarget(t, screen);
@@ -120,6 +120,7 @@ export function readControls(state: TouchState = { use: false, clear: false, fan
     if (hit?.on === 'button' && hit.id === 'cast' && state.fan && t.touch) { armCast(t.id); notePush(hit.id); }
     else if (hit?.on === 'button') { on.add(hit.id); notePush(hit.id); }
     else if (hit?.on === 'rune') slot ??= hit.slot;
+    else if (hit?.on === 'shape') shapeTap ??= hit.slot;
     else if (hit?.on === 'hotbar') hold ??= hit.slot;
     else if (hit?.on === 'quick') quickTap ??= hit.slot;
   }
@@ -138,7 +139,7 @@ export function readControls(state: TouchState = { use: false, clear: false, fan
   }
   keepArmed(fingersDown());
   const learned = flicked !== null && (state.fan ?? []).includes(flicked);
-  const shape = SHAPE_IDS[firstPressed(SHAPE_ACTIONS) ?? -1] ?? flicked ?? undefined;
+  const shape = SHAPE_IDS[firstPressed(SHAPE_ACTIONS) ?? shapeTap ?? -1] ?? flicked ?? undefined;
   return {
     intent: {
       x: axis.x, y: axis.y,

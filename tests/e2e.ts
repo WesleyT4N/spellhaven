@@ -13,6 +13,8 @@ import { newWorld, type World } from '../src/game/world';
 import { stateIn } from '../src/game/here';
 import { must } from '../src/must';
 import { list, num, parseObj, str } from './helpers/json';
+import { within } from '../src/engine/gfx';
+import { runeSlot } from '../src/scenes/layout';
 
 /** Watch a new game's opening to the end: coming up from black, its three lines, each read for a moment and pressed past, and the camera's way back. */
 const PAST_CARD = 'live 90; ui confirm; live 20; ui confirm; live 20; ui confirm; live 60';
@@ -246,7 +248,9 @@ try {
     await game.page.waitForFunction(() => window.spellhaven.world.spells.combo.join() === 'water', undefined, { timeout: 5000 });
     const box = must(await game.page.locator('#game').boundingBox(), 'the canvas on the page');
     const scale = box.height / 384;
-    await game.page.mouse.click(box.x + (w / 2 - 77 + 2 * 40 + 17) * scale, box.y + (384 - 80 + 17) * scale);
+    let slot = runeSlot(2);
+    within({ x: 0, w }, () => { slot = runeSlot(2); });
+    await game.page.mouse.click(box.x + (slot.x + slot.w / 2) * scale, box.y + (slot.y + slot.h / 2) * scale);
     await game.page.waitForFunction(() => window.spellhaven.world.spells.combo.join() === 'water,earth', undefined, { timeout: 5000 });
     await game.page.keyboard.press('KeyK');
     // a cast takes its wind-up in game steps, and a frame owes at most 100 ms of them: on CI's software GL a frame takes

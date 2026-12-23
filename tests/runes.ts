@@ -222,12 +222,16 @@ assert.deepEqual(eventsOf(shaped, 'cast-start').map(e => e.spell), ['sprinkle:bo
 w = newWorld();
 shaped = play(w, 'rune 1; shape bolt; cast');
 assert.deepEqual(eventsOf(shaped, 'cast-start').map(e => e.spell), ['fireball'], 'its own shape is the named spell');
-// after a cast the parts stay loaded, so cast repeats it; the next press of either starts a new spell
+// after a cast the parts stay loaded, so cast repeats it. A shape then keeps the runes, and the next rune starts a new spell
 w = newWorld();
 play(w, 'rune 2; shape ring; cast; wait 60');
 assert.deepEqual(eventsOf(play(w, 'cast'), 'cast-start').map(e => e.spell), ['sprinkle:ring'], 'cast repeats it');
 play(w, 'wait 60; shape bolt');
-assert.deepEqual([w.spells.combo, w.spells.shape], [[], 'bolt'], 'a shape after a cast starts afresh');
+assert.deepEqual([w.spells.combo, w.spells.shape], [['water'], 'bolt'], 'a shape after a cast keeps the runes');
+assert.deepEqual(eventsOf(play(w, 'cast'), 'cast-start').map(e => e.spell), ['sprinkle:bolt'], 'and cast sends them in it');
+play(w, 'wait 60; shape spray; rune 1');
+assert.deepEqual([w.spells.combo, w.spells.shape], [['fire'], 'spray'], 'a rune after that starts afresh, in the shape pressed since the cast');
+play(w, 'clear; shape bolt');
 assert.deepEqual(eventsOf(play(w, 'cast'), 'spell-fizzled').map(e => e.reason), ['empty'], 'a shape alone is no spell');
 play(w, 'rune 1; cast; wait 60; rune 2');
 assert.deepEqual([w.spells.combo, w.spells.shape], [['water'], null], 'a rune after a cast starts afresh too');

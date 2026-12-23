@@ -3,11 +3,11 @@
 import { view } from '../engine/gfx';
 import { touchActive } from '../engine/input';
 import { BAR_SLOTS } from '../game/bag';
-import { RUNES } from '../game/data/runes';
+import { SHAPE_IDS } from '../game/data/spells';
 import type { World } from '../game/world';
 import { clockBox } from './day';
 import { nightPanels } from './defenseView';
-import { hotbarSlot, leftBottom, runeSlot, STICK } from './layout';
+import { hotbarSlot, leftBottom, runeSlot, shapeSlot, STICK } from './layout';
 import { touchButtons } from './touch';
 import type { Rect } from './ui';
 
@@ -26,8 +26,8 @@ export function hudCovers(world: World, quest: Rect | null, r: Rect, more: Reado
     span(hotbarSlot(0), hotbarSlot(BAR_SLOTS - 1)),
     ...[quest, ...more].filter(b => b !== null),
     ...(night ? [{ ...night, x: night.x - 67, w: night.w + 67 }] : []),
-    // the stick, or the rune bar with the spell over it and the keys in the two bottom corners
-    ...(touch ? [STICK] : [{ ...span(runeSlot(0), runeSlot(RUNES.length - 1)), y: runeSlot(0).y - 46, h: 80 }, { x: 0, y: 280, w: 60, h: 104 }, { x: view.w - 66, y: 268, w: 66, h: 116 }]),
+    // the stick, or the spell bar with the spell over it and the keys in the two bottom corners
+    ...(touch ? [STICK] : [{ ...span(runeSlot(0), shapeSlot(SHAPE_IDS.length - 1)), y: runeSlot(0).y - 46, h: 80 }, { x: 0, y: 280, w: 60, h: 104 }, { x: view.w - 66, y: 268, w: 66, h: 116 }]),
     ...(touch ? touchButtons().map(b => ({ x: b.x - b.r, y: b.y - b.r, w: b.r * 2, h: b.r * 2 })) : []),
   ];
   return boxes.some(b => meet(b, r));

@@ -32,27 +32,25 @@ export function readRunes(world: World, intent: Intent, events: GameEvent[]): vo
     }
   }
   // clear drops the runes and the shape pressed so far, cast already or not. A cast under way is not touched
-  if (intent.clear && (s.combo.length || s.shape)) { s.combo = []; s.shape = null; s.spent = false; events.push({ type: 'combo-cleared' }); }
+  if (intent.clear && (s.combo.length || s.shape)) { s.combo = []; s.shape = null; s.spent = s.reshaped = false; events.push({ type: 'combo-cleared' }); }
   if (intent.rune === null && intent.shape === undefined) return;
   // runes and shapes are pressed on the staff: with something else in hand the press does nothing
   if (!holdingStaff(world)) { events.push({ type: 'no-staff' }); return; }
-  // the parts of a spell go in any order. After a cast, the next press of either starts a new spell
-  const fresh = (): void => { if (s.spent) { s.combo = []; s.shape = null; s.spent = false; } };
+  // the parts of a spell go in any order. A shape never drops the runes, cast already or not: the same runes go
+  // again in the new shape. After a cast the next rune starts a new spell, in the shape pressed since if there is one
   if (intent.shape !== undefined) {
     // a shape he has not learned yet (lessons.ts) is not pressed
     if (!shapeKnown(world, intent.shape)) { events.push({ type: 'shape-refused', shape: intent.shape }); return; }
-    // a shape pressed with cast in the same step (a flick of the touch cast button) casts the runes loaded in
-    // it, even ones cast already: it reshapes the spell rather than starting a new one
-    if (!intent.cast) fresh();
     s.shape = intent.shape; // a second shape replaces the first
+    s.reshaped = s.spent;
     events.push({ type: 'shape-pressed', shape: intent.shape });
   }
   if (intent.rune === null) return;
   const rune = RUNES[intent.rune];
   if (!rune) return;
   if (!runeKnown(world, rune)) { events.push({ type: 'rune-locked', rune: rune.id }); return; }
+  if (s.spent) { s.combo = []; if (!s.reshaped) s.shape = null; s.spent = s.reshaped = false; }
   // a combination that is full starts over with this rune, keeping its shape
-  fresh();
   if (s.combo.length >= runeSlots(world)) s.combo = [];
   s.combo.push(rune.id);
   events.push({ type: 'rune-pressed', rune: rune.id, combo: [...s.combo] });
@@ -72,6 +70,9 @@ export function learnShape(world: World, events: GameEvent[], shape: ShapeId, fr
 /** The spell the parts pressed so far make, if they make one: the runes in the shape pressed, or in their own. */
 export const spellPressed = (world: World): SpellRow | undefined => spellFor(world.spells.combo, world.spells.shape ?? undefined);
 
+/** The shape cast would use now: the one pressed, or else the runes' own. Null with neither pressed. */
+export const shapeSet = (world: World): ShapeId | null => world.spells.shape ?? spellPressed(world)?.shape.kind ?? null;
+
 /**
  * Cast was pressed. Returns the spell to start casting, with its mana already spent, or null if it fizzled.
  * The combination stays loaded after a cast, so cast can be pressed again to repeat the spell.
@@ -87,7 +88,7 @@ export function beginCast(world: World, events: GameEvent[]): SpellRow | null {
   if (!row) {
     fizzle('unknown');
     m.mana = Math.max(0, m.mana - FIZZLE_MANA);
-    s.combo = []; s.shape = null; s.spent = false;
+    s.combo = []; s.shape = null; s.spent = s.reshaped = false;
     return null;
   }
   // runes whose own spell is in a shape he has not learned yet (a ring before Fen's lesson) wait for it
@@ -95,7 +96,7 @@ export function beginCast(world: World, events: GameEvent[]): SpellRow | null {
   const cost = manaCost(world, row.mana);
   if (m.mana < cost) return fizzle('mana');
   m.mana -= cost;
-  s.spent = true;
+  s.spent = true; s.reshaped = false;
   return row;
 }
 
