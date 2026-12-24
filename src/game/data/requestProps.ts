@@ -14,5 +14,9 @@ export const BRAMBLES = [1, 2, 3, 4].map(n => `brambles-${n}`);
 export const BURNED = 1;
 /** The washing line's stages: damp, and once fire has scorched Maren's washing (areas/town.ts). */
 export const DAMP = 1, SCORCHED = 2;
+/** The boulder on Isolde's doorstep, and how many earth spells break it. It stands there only while her request is open (features/primer). */
+export const BOULDER = 'boulder', BOULDER_BREAKS = 2;
+/** Old Fen's targets, and the deeds of hitting them as he asks: the far one, and the middle one of the three close together. */
+export const TARGET_BOLT = 'target-bolt', TARGET_SPRAY = 'target-spray';
 /** The cabbages' stage once fire has burnt them. */
 export const BURNT = 2;

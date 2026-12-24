@@ -180,6 +180,14 @@ export function requestProgress(world: World, id: string): { done: number; of: n
   return row && st ? measure(world, row.area, row.goal, st.counts) : { done: 0, of: 1 };
 }
 
+/** The props of its area an open request still wants something of, in the order its goal lists them: a spell on each. (A deed is named after the prop it is done to, where there is one.) */
+export function questsLeft(world: World, id: string): string[] {
+  const row = requestRow(id), st = world.requests.byId[id];
+  if (!row || st?.status !== 'open') return [];
+  return leaves(row.goal).flatMap((g, i) => g.kind === 'tag' && g.target.kind === 'prop' && (st.counts[i] ?? 0) < need(g) ? [g.target.id]
+    : g.kind === 'deed' && !world.requests.deeds.includes(g.deed) ? [g.deed] : []);
+}
+
 /** The last day a request can still be done: it runs out on the morning after. */
 export const lastDay = (row: RequestRow, st: RequestState): number => st.opened + row.openDays - 1;
 

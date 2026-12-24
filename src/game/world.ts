@@ -47,7 +47,7 @@ import { newVillagers, placeVillagers, stepVillagers, type VillagersState } from
 import { stepRemarks, stepTalk } from './talk';
 
 /** Bump when the World's shape changes, so an older save can be upgraded by its version. */
-export const WORLD_VERSION = 31;
+export const WORLD_VERSION = 32;
 
 /** What changes on one area during play. */
 export interface AreaState {
@@ -114,7 +114,7 @@ export function newWorld(seed = 1): World {
 
 /**
  * The World a new game starts with: a newWorld with the story switched on (story.ts). The mage walks in along the
- * south road at noon with one rune slot, and the first week's beats run from there. The town is four huts and the
+ * south road at nine in the morning with one rune slot, and the first week's beats run from there. The town is four huts and the
  * tower a ruin on a wild hill (features/growing/). `name` is what the player called the mage on the title's naming
  * screen; left out, he has the script's name for him (DEFAULT_MAGE).
  */

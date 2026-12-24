@@ -42,6 +42,7 @@ flowchart LR
 | `way-call`; `stair-open` | The way down to the mage queen, from `features/descent/look/look.ts`: the light reaching the seal; the old stair opening |
 | `siege-gathers`; `siege-thud`; `siege-goes`; `siege-ends`; `inn-opens` | The night the queen attacks: her monsters at the gates, in the look in on the town and as he goes down again; a blow on the shield, heard under the mountain (`SiegeView.takeThud`); the monsters leaving; the shield going down; each villager coming out of the inn. From `features/siege/look/`. The blows on the shield in the looks in are the defense night's `shield-hit` |
 | `supper-set`; `supper-toast` | [Supper in the square](the-supper.md): each piece of the table set down in front of him, and mugs together as he sits down with them. The bell is the inn's `bell`, and a lantern that catches rings the tower stones' chimes. From `features/supper/look/look.ts` |
+| `target-break`, `dummy-knock`; `dummy-up`; `target-thud` | Old Fen's targets, from `features/primer/look/look.ts`: the straw one bursting and a dummy flopping over (`target-down`), a dummy springing up, and one that only shook. The boulder at the smithy is heard as the mine's rocks are, `rock-chip` and `rock-break` |
 | `monster-notice`, or `crab-tuck` for a monster with a shell | `monster-noticed`: a monster turns to look, or a Shell Crab shuts itself in as it notices |
 | `monster-windup` | `monster-windup` |
 | `spit-splat`, or `boulder-land` | `spit-landed`: a glob comes down; one wider than 22 pixels is a boss's boulder and smashes |

@@ -201,5 +201,9 @@
   "siege-ends": { "file": "audio/sfx/siege-ends.mp3", "volume": 0.65 },
   "inn-opens": { "file": "audio/sfx/inn-opens.mp3", "volume": 0.45 },
   "supper-set": { "file": "audio/sfx/supper-set.mp3", "volume": 0.6 },
-  "supper-toast": { "file": "audio/sfx/supper-toast.mp3", "volume": 0.6 }
+  "supper-toast": { "file": "audio/sfx/supper-toast.mp3", "volume": 0.6 },
+  "target-break": { "file": "audio/sfx/target-break.mp3", "volume": 0.6 },
+  "target-thud": { "file": "audio/sfx/target-thud.mp3", "volume": 0.6 },
+  "dummy-knock": { "file": "audio/sfx/dummy-knock.mp3", "volume": 0.5 },
+  "dummy-up": { "file": "audio/sfx/dummy-up.mp3", "volume": 0.4 }
 }

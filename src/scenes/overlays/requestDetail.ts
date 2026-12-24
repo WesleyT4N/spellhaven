@@ -7,6 +7,7 @@ import type { Tag } from '../../game/effects';
 import { ITEMS } from '../../game/data/items';
 import { MONSTERS } from '../../game/data/monsters';
 import type { Goal, RequestRow } from '../../game/data/requests';
+import { TARGET_BOLT, TARGET_SPRAY } from '../../game/data/requestProps';
 import { RUNES } from '../../game/data/runes';
 import { villagerRow } from '../../game/data/villagers';
 import { lastDay, requestProgress } from '../../game/requests';
@@ -114,7 +115,9 @@ export function questWays(goal: Goal): WayPart[][] {
     case 'items': { const item = ITEMS.find(i => i.id === goal.item); return item ? [[{ kind: 'icon', name: item.icon, scale: 2, n: goal.count }]] : []; }
     case 'defeat': { const m = MONSTERS.find(x => x.id === goal.monster); return m ? [[{ kind: 'monster', sprite: m.sprite, n: goal.count }]] : []; }
     case 'push': return [runes('wind')];
-    case 'deed': return goal.deed.startsWith('ward') ? [[{ kind: 'icon', name: 'icon_ward_barrier', scale: 2, n: 1 }]] : [];
+    // (a target of Old Fen's asks for a shape)
+    case 'deed': return goal.deed === TARGET_BOLT || goal.deed === TARGET_SPRAY ? [[{ kind: 'icon', name: goal.deed === TARGET_BOLT ? 'shape_bolt' : 'shape_spray', scale: 1, n: 1 }]]
+      : goal.deed.startsWith('ward') ? [[{ kind: 'icon', name: 'icon_ward_barrier', scale: 2, n: 1 }]] : [];
     case 'stage': return goal.by ? [runes(goal.by)] : [];
     case 'quench': return [runes('water')];
     case 'tide': return [runes('earth')];

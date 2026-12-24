@@ -20,7 +20,7 @@ import { STEP_HZ } from '../game/clock';
 import { ASKED, REQUESTS, requestRow } from '../game/data/requests';
 import { deedRow, isDeedId, type DeedId } from '../game/data/deeds';
 import { SPELLS } from '../game/data/spells';
-import { beatRow, LANTERN_GOALS, TOWN_NAMES } from '../game/data/story';
+import { beatRow, LESSONS, TOWN_NAMES } from '../game/data/story';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
 import { newsLine, type Happening } from '../game/memory';
@@ -74,7 +74,10 @@ function setEntry(id: string, lines: readonly string[]): void {
   if (id === 'names.town') {
     const names = lines.filter(n => n.trim());
     TOWN_NAMES.splice(0, TOWN_NAMES.length, ...(names.length ? names : ['']));
-  } else if (family === 'beat' && key === 'lantern' && (part === 'ask' || part === 'told')) LANTERN_GOALS[part] = first;
+  } else if (family === 'beat' && (part === 'ask' || part === 'told')) {
+    const row = LESSONS.find(l => l.beat === key);
+    if (row) row[part] = first;
+  }
   else if (family === 'beat') {
     const row = beatRow(key);
     if (!row) return;
@@ -265,8 +268,9 @@ function sceneFor(id: string, o: ShowOptions): Scene | null {
     world.story.guided = true;
     world.story.beat = key;
     if (key === 'meet') VILLAGERS.slice(2).forEach(v => { must(world.villagers.byId[v.id], `the record of ${v.id}`).met = false; });
-    if (key === 'lantern') {
-      const st = world.requests.byId['wick-lantern'];
+    const lesson = LESSONS.find(l => l.beat === key);
+    if (lesson) {
+      const st = world.requests.byId[lesson.request];
       if (st) { st.taken = part !== 'ask'; if (part === 'told') st.status = 'done'; }
     }
     const touch = o.touch === true || part === 'touch';

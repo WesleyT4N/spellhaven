@@ -6,7 +6,8 @@ import { WALKER_FEET } from '../src/game/actors';
 import { canStand, TILE } from '../src/game/area';
 import { AREAS, areaOf } from '../src/game/areas';
 import { RUNES } from '../src/game/data/runes';
-import { ARRIVE_MINUTES, beatRow, CARDS, DAYS, DEFAULT_MAGE, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, PATHS, TOWN_NAMES } from '../src/game/data/story';
+import { ARRIVE_MINUTES, beatRow, CARDS, DAYS, DEFAULT_MAGE, DEFAULT_TOWN, INTRO, LESSONS, LINES, NAME_MAX, PATHS, TOWN_NAMES } from '../src/game/data/story';
+import { requestRow } from '../src/game/data/requests';
 import { villagerRow } from '../src/game/data/villagers';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { IDLE } from '../src/game/intent';
@@ -26,6 +27,12 @@ const beats = (events: GameEvent[]): string[] => eventsOf(events, 'story-beat').
 const talks = (events: GameEvent[]): string[] => eventsOf(events, 'talk').map(e => e.villager);
 /** Stand just below a villager's day spot, facing them. */
 const SPOT: Record<string, string> = { wick: 'tp 20.1 17.1', tobin: 'tp 7.5 23.1', maren: 'tp 21.3 13', fen: 'tp 25.4 13.8', isolde: 'tp 34.66 10.66' };
+/** Just south of Isolde's boulder, facing it. */
+const BOULDER_SPOT = 'tp 37.6 13.4; face n';
+/** Tobin's field, in two spells, and Maren's washing. */
+const WATER_FIELD = 'tp 5.4 21.6; face e; mana 100; rune 2; cast; wait 90; tp 5.4 23.4; face e; rune 2; cast; wait 90', DRY_WASHING = 'tp 17.2 11; face n; rune 4; cast; wait 90';
+/** A lesson's goals beside its own: before its villager has asked, and once it is done. */
+const goals = (beat: string) => must(LESSONS.find(l => l.beat === beat), `the lesson ${beat}`);
 const talkTo = (id: string): string => `${SPOT[id]}; face n; interact; wait 1`;
 
 /** Walk just behind Wick (he heads west) until the story moves on from following him (or he takes far too long). */
@@ -200,24 +207,39 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
 
   // meeting the rest, Wick last
   events = play(w, ['fen', 'isolde', 'tobin'].map(talkTo).join('; '));
+  // the ones with a first job for him ask it in the same breath as hello
+  const asked = eventsOf(events, 'talk').map(e => [e.villager, e.about, e.more?.length ?? 0]);
+  assert.deepEqual(asked, [['fen', undefined, 0], ['isolde', 'ask', 1], ['tobin', 'ask', 1]]);
   assert.equal(must(objective(w), 'objective(w)').goal, fill(must(beatRow('meet'), "beatRow('meet')").goal, { n: 4, of: 5 }));
   events = play(w, talkTo('wick'));
   assert.deepEqual(beats(events), ['lantern']);
-  assert.deepEqual([must(objective(w), 'objective(w)').goal, must(must(objective(w), 'objective(w)').spots[0], 'objective(w).spots[0]').villager], [LANTERN_GOALS.ask, 'wick']);
-  // he asks for the lantern; lighting it is the first spell
-  play(w, talkTo('wick'));
+  assert.equal(w.requests.byId['wick-lantern']?.taken, true, 'he asks for the lantern at once; lighting it is the first spell');
   o = must(objective(w), 'objective(w)');
   assert.deepEqual([o.goal, o.hint, o.spots.length], [must(beatRow('lantern'), "beatRow('lantern')").goal, must(beatRow('lantern'), "beatRow('lantern')").hint, 1]);
   events = play(w, 'tp 19 16.4; face n; rune 1; cast; wait 90');
   assert.ok(events.some(e => e.type === 'request-done' && e.request === 'wick-lantern'));
-  assert.equal(must(objective(w), 'objective(w)').goal, LANTERN_GOALS.told);
+  assert.equal(must(objective(w), 'objective(w)').goal, goals('lantern').told);
   assert.equal(w.story.beat, 'lantern');
 
-  // his thanks runs on into sending him to Maren: Wick does not show the way until she says so
+  // his thanks ends the first lesson, and the story points at the next one in the table: the field, where water soaks all it reaches
   events = play(w, talkTo('wick'));
-  const thanks = must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]");
-  assert.deepEqual([thanks.about, thanks.more], ['thanks', LINES.askGran.map(l => told(w, l))]);
-  assert.deepEqual(beats(events), ['ask-maren']);
+  assert.equal(must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]").about, 'thanks');
+  assert.deepEqual(beats(events), ['field']);
+  assert.deepEqual([must(objective(w), 'objective(w)').goal, must(objective(w), 'objective(w)').spots.length], [must(beatRow('field'), "beatRow('field')").goal, 1]);
+  // they can be done in any order: the boulder first, and then the field, which leads on past it to the washing
+  events = play(w, `${BOULDER_SPOT}; rune 3; cast; wait 90`);
+  assert.ok(events.some(e => e.type === 'boulder-cracked') && w.story.beat === 'field');
+  events = play(w, `${BOULDER_SPOT}; rune 3; cast; wait 90`);
+  assert.ok(events.some(e => e.type === 'request-done' && e.request === 'isolde-boulder') && w.story.beat === 'field');
+  events = play(w, WATER_FIELD);
+  assert.ok(events.some(e => e.type === 'request-done' && e.request === 'tobin-plots'), `the field is watered: ${JSON.stringify(w.requests.byId['tobin-plots'])}`);
+  assert.deepEqual(beats(events), ['washing']);
+  // Maren met him on the road, before any of this: she still has to ask
+  assert.deepEqual([must(objective(w), 'objective(w)').goal, must(must(objective(w), 'objective(w)').spots[0], 'its spot').villager], [goals('washing').ask, 'maren']);
+  assert.equal(must(eventsOf(play(w, talkTo('maren')), 'talk')[0], 'her words').about, 'ask');
+  events = play(w, DRY_WASHING);
+  assert.ok(events.some(e => e.type === 'request-done' && e.request === 'maren-washing'));
+  assert.deepEqual(beats(events), ['ask-maren'], 'with every element used once, Maren is the one to see: Wick does not show the way until she says so');
   assert.ok(!leading(w, 'wick'));
   assert.deepEqual([must(objective(w), 'objective(w)').goal, must(objective(w), 'objective(w)').spots.map(s => s.villager)], [must(beatRow('ask-maren'), "beatRow('ask-maren')").goal, ['maren']]);
   events = play(w, `wait 300; ${talkTo('wick')}; area hill; area tower; wait 2; area town; wait 2`);
@@ -226,7 +248,8 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   // Maren calls to Wick; once her words are read he answers, and sets off, first toward the mage and then down the lane
   events = play(w, `${SPOT.maren}; face n; interact`);
   const send = must(eventsOf(events, 'talk')[0], "eventsOf(events, 'talk')[0]");
-  assert.deepEqual([send.villager, [send.line, ...(send.more ?? [])]], ['maren', LINES.sendOff.map(l => told(w, l))]);
+  assert.deepEqual([send.villager, [send.line, ...(send.more ?? [])]], ['maren', [must(requestRow('maren-washing'), 'her job').thanks, ...LINES.sendOff].map(l => told(w, l))], 'thanks for the washing comes first');
+  assert.equal(w.requests.byId['maren-washing']?.thanked, true);
   assert.deepEqual([beats(events), talks(events)], [['follow-wick'], ['maren']]);
   assert.ok(leading(w, 'wick'));
   assert.deepEqual(loadSave(saveText(w)), w, 'a save between the two of them reads back the same');
@@ -262,16 +285,20 @@ assert.equal(cleanName("o'brien <b>"), "O'brien b");
   // a save in the middle of the story reads back the same
   assert.deepEqual(loadSave(saveText(w)), w);
 
-  // sleeping ends the arrival; day 2 begins with the board, and nothing more is asked that day
+  // sleeping ends the arrival; day 2 begins with the board
   events = play(w, 'tp 6.3 5.9; face e; sleep; wait 1');
   assert.ok(!inIntro(w));
   assert.deepEqual([w.time.day, w.story.beat], [2, 'board']);
   events = play(w, 'area town; tp 26.7 12.8; face n; interact; wait 1');
-  assert.deepEqual(beats(events), ['']);
-  assert.equal(objective(w), null);
-  // Old Fen has nothing of the story's to say on day 2
+  // then Old Fen's targets, a shape for each (what they do is in tests/primer.ts)
+  assert.deepEqual(beats(events), ['practice']);
+  assert.deepEqual([must(objective(w), 'objective(w)').goal, must(must(objective(w), 'objective(w)').spots[0], 'its spot').villager], [goals('practice').ask, 'fen']);
   events = play(w, talkTo('fen'));
   assert.ok(eventsOf(events, 'talk').length === 1 && !beats(events).length && runeSlots(w) === 1);
+  assert.equal(must(objective(w), 'objective(w)').goal, must(beatRow('practice'), "beatRow('practice')").goal);
+  events = play(w, 'deed target-bolt; deed target-spray; wait 2');
+  assert.deepEqual(beats(events), ['']);
+  assert.equal(objective(w), null, 'nothing more is asked that day');
 }
 
 // --- the arrival can be walked away from ---------------------------------------------------------------------------
@@ -313,7 +340,7 @@ for (const [x, y, clock] of [[20.1, 15.5, 0], [20.5, 14.4, 0], [19.6, 14.4, 0], 
   const w = newGame(5);
   play(w, `wait 90; tp 24.2 24.1; face n; interact; wait 1; name Tidewell; wait 2; tp 21.3 13.2; wait 900`);
   assert.equal(w.story.beat, 'meet', `standing where she is headed, she stops beside him and the walk is over: ${describe(w)}`);
-  play(w, `${['fen', 'isolde', 'tobin', 'wick', 'wick'].map(talkTo).join('; ')}; tp 19 16.4; face n; rune 1; cast; wait 90; ${talkTo('wick')}; ${talkTo('maren')}`);
+  play(w, `${['fen', 'isolde', 'tobin', 'wick', 'maren'].map(talkTo).join('; ')}; tp 19 16.4; face n; rune 1; cast; wait 90; ${talkTo('wick')}; ${BOULDER_SPOT}; rune 3; cast; wait 90; rune 3; cast; wait 90; ${WATER_FIELD}; ${DRY_WASHING}; ${talkTo('maren')}`);
   assert.equal(w.story.beat, 'follow-wick');
   const events = play(w, 'wait 30; area hill; wait 2');
   assert.deepEqual(beats(events), ['tower']);

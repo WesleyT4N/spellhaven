@@ -13,8 +13,8 @@ export const EVENING_START = 18 * 60, NIGHT_START = 21 * 60;
 /** Decided: the MVP is one week. */
 export const WEEK_DAYS = 7;
 /**
- * Decided: a defense night comes every third day. The first is day 4 (day 1 is only the afternoon he arrives, so
- * three whole days pass before it), then day 7, which closes the first week, and so on.
+ * Decided: a defense night comes every third day. The first is day 4 (day 1 is the day he arrives, so
+ * three days pass before it), then day 7, which closes the first week, and so on.
  */
 export const DEFENSE_EVERY = 3, FIRST_DEFENSE_DAY = 4;
 

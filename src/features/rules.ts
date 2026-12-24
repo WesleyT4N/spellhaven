@@ -10,6 +10,8 @@ import { newDescent, type DescentState } from './descent/rules/reading';
 import { growingRules, newTown, type TownState } from './growing/rules/town';
 import type { FeatureRules } from './kinds';
 import { mineRules, newMine, type MineState } from './mine/rules/mine';
+import { primerRules } from './primer/rules/primer';
+import { newPrimer, type PrimerState } from './primer/rules/reading';
 import { newDuel, queenRules, type DuelState } from './queen/rules/duel';
 import { newFloors, raisingRules } from './raising/rules/raise';
 import type { FloorsState } from './raising/rules/reading';
@@ -35,12 +37,14 @@ export interface FeatureSlots {
   siege: SiegeState;
   /** Supper in the square: the day of the first, what stands on the square tonight, and how many he has sat down to. */
   supper: SupperState;
+  /** The casting lessons: which of Old Fen's targets are down, and a shape he has just learned. */
+  primer: PrimerState;
 }
 
 /** Each slot as a new World starts with it. */
-export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown(), floors: newFloors(), duel: newDuel(), descent: newDescent(), siege: newSiege(), supper: newSupper() });
+export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown(), floors: newFloors(), duel: newDuel(), descent: newDescent(), siege: newSiege(), supper: newSupper(), primer: newPrimer() });
 
-const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules, raisingRules, queenRules, descentRules, siegeRules, supperRules];
+const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules, raisingRules, queenRules, descentRules, siegeRules, supperRules, primerRules];
 
 /** A new game starts (not a bare World). */
 export function beginFeatures(world: World): void {

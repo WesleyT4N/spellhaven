@@ -1,5 +1,5 @@
 // "Story and first week": beats, the week's plan and the cutscenes. Tab "Story and first week" of the shareable doc.
-import { fresh, knows, note, press, raidDay, scene, spell, weekPage, while_ } from '../cuts';
+import { fresh, knows, note, press, raidDay, scene, settle, spell, weekPage, while_ } from '../cuts';
 import type { Section } from '../section';
 import { COLORS, H, W, type Shot } from '../shot';
 
@@ -14,12 +14,20 @@ function week(s: Shot, lit: ReadonlyArray<readonly [day: number, on: readonly [s
   }
 }
 
+/** A new game past its arrival, at one of the casting lessons. */
+function first(s: Shot, script: string): void {
+  fresh(s, '');
+  s.world.story.walkIn = 0; s.world.story.lead = null; s.world.story.named = true;
+  s.hook.run(`calm; area town; mana 100; ${script}; wait 2`);
+  settle(s, true);
+}
+
 export const storyWeek: Section = {
   id: 'story-week', title: 'Story and first week', tab: 'Story and first week',
-  pages: ['story.md'],
+  pages: ['story.md', 'lessons.md'],
   scenes: [
     scene({
-      say: 'A new game starts at noon on the first day. The mage walks up the road, and someone is waiting there.',
+      say: 'A new game starts at nine in the morning. The mage walks up the road, and someone is waiting there.',
       cuts: [
         { ready: s => { s.hook.newGame(1); }, shown: true },
         { on: 'walks', ready: s => { fresh(s, ''); s.world.mage.x += 38; }, look: s => ({ x: s.world.mage.x, y: s.world.mage.y - 50, zoom: 1.25 }) },
@@ -40,6 +48,18 @@ export const storyWeek: Section = {
         { on: 'morning', setup: 'day 1; area town; clock 6:20; tp 24 19; face n; wait 2', keys: () => ({ y: -1 }) },
       ],
       over: (s, i) => { if (i === 0) note(s, { x: 230, y: H - 70 }, `beat: ${s.world.story.beat || 'done'}`, 1, { size: 34 }); },
+    }),
+    scene({
+      say: "Four villagers each ask for one small spell that day. So by the time you see your tower, you have used every element. The next morning, Old Fen's targets show you what a shape is for.",
+      cuts: [
+        { ready: s => { first(s, 'lesson lantern; clock 10:00; tp 19 17.4; face n'); }, hud: 1, keys: press(spell(50, ['fire'])) },
+        { on: 'small', ready: s => { first(s, 'lesson field; clock 10:40; tp 5 22.3; face e'); }, hud: 1, keys: press(spell(40, ['water'])) },
+        { on: 'time', ready: s => { first(s, 'lesson boulder; clock 11:20; tp 37.6 13.8; face n'); }, hud: 1, keys: press({ ...spell(20, ['earth']), 70: { cast: true } }) },
+        { on: 'used', ready: s => { first(s, 'lesson washing; clock 12:00; tp 17 11; face n'); }, hud: 1, keys: press(spell(30, ['wind'])) },
+        { on: 'next', ready: s => { first(s, 'day 1; wait 1; area town; lesson practice; clock 9:00; tp 27.6 18.2; face e'); }, hud: 1, keys: press(spell(50, ['fire'], 'bolt')) },
+        { on: 'shape', ready: s => { first(s, 'day 1; wait 1; area town; lesson practice; clock 9:00; tp 26.9 22.7; face n'); }, hud: 1, keys: press(spell(30, ['fire'], 'spray')) },
+      ],
+      tail: 1.8,
     }),
     scene({
       say: 'The first week has a plan. The job board on day two. The forest on day three. Monsters on day four, and again on day seven.',

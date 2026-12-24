@@ -99,10 +99,7 @@
   ],
   "story.square": [
     "Here we are, the square. That's my inn, and the board by the well is where folk pin up whatever they need doing.",
-    "Go on and say hello to everyone. There's only five of us, so it won't take long. Wick's been asking about you since sunup."
-  ],
-  "story.askGran": [
-    "Oh! And Gran said to send you over once it was lit. She's by the inn. Go on, go and see her! It's about your TOWER!"
+    "Go on and say hello to everyone. There's only five of us, and they've all been saving up jobs for a mage. Wick's been asking about you since sunup."
   ],
   "story.sendOff": [
     "Well, look at that lantern! It's been dark for years. You'll do nicely, {name}. Now then, you'll be wanting to see your tower. It's up on the hill, off the west lane.",
@@ -163,6 +160,42 @@
   "beat.lantern.told": [
     "Tell Wick the lantern is lit"
   ],
+  "beat.field.goal": [
+    "Water Tobin's field"
+  ],
+  "beat.field.hint": [
+    "Press [rune1] for Water, then [cast]"
+  ],
+  "beat.field.touch": [
+    "Tap the Water rune, then Cast"
+  ],
+  "beat.field.ask": [
+    "Talk to Tobin"
+  ],
+  "beat.boulder.goal": [
+    "Break the boulder by the forge"
+  ],
+  "beat.boulder.hint": [
+    "Press [rune2] for Earth, then [cast]"
+  ],
+  "beat.boulder.touch": [
+    "Tap the Earth rune, then Cast"
+  ],
+  "beat.boulder.ask": [
+    "Talk to Isolde"
+  ],
+  "beat.washing.goal": [
+    "Dry Maren's washing"
+  ],
+  "beat.washing.hint": [
+    "Press [rune3] for Wind, then [cast]"
+  ],
+  "beat.washing.touch": [
+    "Tap the Wind rune, then Cast"
+  ],
+  "beat.washing.ask": [
+    "Talk to Maren"
+  ],
   "beat.ask-maren.goal": [
     "Ask Maren about your tower"
   ],
@@ -188,6 +221,16 @@
   ],
   "beat.board.hint": [],
   "beat.board.touch": [],
+  "beat.practice.goal": [
+    "Knock down Old Fen's targets"
+  ],
+  "beat.practice.hint": [
+    "Bolt for the far one, spray for the three"
+  ],
+  "beat.practice.touch": [],
+  "beat.practice.ask": [
+    "Talk to Old Fen"
+  ],
   "beat.forest.goal": [
     "Visit the forest, east of town"
   ],
@@ -386,7 +429,7 @@
     "Wick wants to see some real magic. Light the lantern in the square."
   ],
   "request.wick-lantern.ask": [
-    "Prove it, then! Light the old lantern in the square. Nobody's lit it in ages and ages."
+    "Prove it, then! Light the old lantern in the square with a fire spell! Nobody's lit it in ages and ages."
   ],
   "request.wick-lantern.remind": [
     "It's the lantern by the well! Go on, light it! I'll watch from here."
@@ -398,16 +441,61 @@
     "Water the field"
   ],
   "request.tobin-plots.note": [
-    "Field's bone dry and my back's no better. Could the mage water all six plots? Tobin"
+    "Tobin's field is bone dry. Water all six plots with a water spell."
   ],
   "request.tobin-plots.ask": [
-    "Field's bone dry. If you could water all six plots, I'd be ever so grateful."
+    "Field's bone dry, and my back's no better. Could you put some water on it? There's six plots, and they all need it."
   ],
   "request.tobin-plots.remind": [
-    "All six plots need water, mage. A spell that spreads wide would save you some walking."
+    "All six plots need water, mage. A spell wets a good wide patch, so you can do a few at once."
   ],
   "request.tobin-plots.thanks": [
     "Look at them drink! Best the field's looked all month. Take these. And thank you."
+  ],
+  "request.isolde-boulder.title": [
+    "Break the boulder"
+  ],
+  "request.isolde-boulder.note": [
+    "A boulder has rolled up to Isolde's door. Break it with an earth spell."
+  ],
+  "request.isolde-boulder.ask": [
+    "Since you're here. That boulder came down off the mountain in the last storm and stopped at my door. Earth magic breaks rock. Would you?"
+  ],
+  "request.isolde-boulder.remind": [
+    "It's still there. Earth breaks rock, so use earth. One hit won't be enough."
+  ],
+  "request.isolde-boulder.thanks": [
+    "Clean break. I've been walking round that thing for a month. Here, for your trouble."
+  ],
+  "request.maren-washing.title": [
+    "Dry the washing"
+  ],
+  "request.maren-washing.note": [
+    "The inn's washing won't dry on the line. Blow it dry with a wind spell."
+  ],
+  "request.maren-washing.ask": [
+    "While I've got you, love. The washing's been out since yesterday and it's still dripping. Could you blow a bit of wind through it?"
+  ],
+  "request.maren-washing.remind": [
+    "The line's round the side of the inn, love. One good gust of wind, that's all it needs."
+  ],
+  "request.maren-washing.thanks": [
+    "Oh, that's lovely. Dry in one go, and nothing on the roof! Here, love, you've earned this."
+  ],
+  "request.fen-targets.title": [
+    "Target practice"
+  ],
+  "request.fen-targets.note": [
+    "Old Fen has put up some targets. Hit the straw one with a bolt, and all three dummies with one spray."
+  ],
+  "request.fen-targets.ask": [
+    "Morning, mage. I've put up some targets. The straw one's for a bolt, so stand well back. The three dummies, get them all with one spray."
+  ],
+  "request.fen-targets.remind": [
+    "A bolt goes far and hits one thing. A spray's short, but it's wide. Use the right one for each, mage."
+  ],
+  "request.fen-targets.thanks": [
+    "There. Same rune, two shapes. Took the last mage a week to see the use of that. Here."
   ],
   "request.maren-hearth.title": [
     "Relight the hearth"

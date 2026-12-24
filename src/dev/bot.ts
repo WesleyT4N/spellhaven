@@ -386,11 +386,12 @@ export class Bot {
   }
 
   /** Press the runes and cast, the way he faces, and wait for the spell to go off. False if it did not start. */
-  cast(runes: string[]): boolean {
-    if (!this.hold(STAFF) || !this.canCast(runes)) return false;
+  cast(shot: Shot): boolean {
+    const { runes, shape } = shotOf(shot);
+    if (!this.hold(STAFF) || !this.canCast(runes, shape)) return false;
     this.wait(60, () => this.mage.state === 'idle' || this.mage.state === 'walk');
     this.load(runes);
-    const events = this.step({ cast: true });
+    const events = this.step(shape ? { cast: true, shape } : { cast: true });
     if (!events.some(e => e.type === 'cast-start')) return false;
     this.wait(90, () => this.mage.state !== 'cast');
     this.step();
@@ -398,11 +399,11 @@ export class Bot {
   }
 
   /** Stand by a point, face it and cast. `reach` is how near to stand. */
-  castAt(area: string, at: Point, runes: string[], reach = 30): boolean {
+  castAt(area: string, at: Point, shot: Shot, reach = 30): boolean {
     if (!this.travel(area)) return false;
     if (!this.walk(p => { const d = dist(p, at); return d <= reach && d >= reach - 14; })) return false;
     this.face(at);
-    return this.cast(runes);
+    return this.cast(shot);
   }
 
   /** Shuffle onto a point to within `tol` pixels: short taps, since he coasts a little after each. */
@@ -422,9 +423,9 @@ export class Bot {
    * Throw a shot at a prop: stand square on to it (shots fly one of eight ways and a prop is not aimed at for
    * him), with nothing in between, and cast. True once an effect of the spell has landed on the prop.
    */
-  shootProp(area: string, propId: string, runes: string[]): boolean {
+  shootProp(area: string, propId: string, shot: Shot): boolean {
     if (!this.travel(area)) return false;
-    const a = areaIn(this.world, area), p = a.props.find(q => q.id === propId), row = spellFor(runes);
+    const a = areaIn(this.world, area), p = a.props.find(q => q.id === propId), { runes, shape } = shotOf(shot), row = spellFor(runes, shape);
     if (!p || !row || row.shape.kind !== 'bolt') return false;
     const s = p.solid ?? { halfW: 6, up: 6, down: 0 }, mid = { x: p.x, y: p.y - (s.up - s.down) / 2 };
     const clear = (from: Point): boolean => {
@@ -442,7 +443,7 @@ export class Bot {
       this.face(mid);
       if (!this.settle(stand, 2, vx ? 'y' : 'x')) continue;
       this.face(mid);
-      if (!this.cast(runes)) return false;
+      if (!this.cast(shot)) return false;
       let hit = false;
       this.wait(80, () => { if (this.last.some(e => e.type === 'effect-landed' && e.target.kind === 'prop' && e.target.id === propId)) hit = true; return hit || (!this.world.spells.shots.length && this.mage.state !== 'cast'); });
       if (hit) return true;

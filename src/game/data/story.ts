@@ -1,6 +1,6 @@
 // The story of the first week as a table: the arrival, and one or two things each day points the mage at.
-// Stream K (week script) owns it. Decided: the week as drafted (day 1 arrive, name the town, four runes in one slot and Wick's
-// lantern; day 2 the board fills; day 3 Old Fen's warning, the forest and the defenses;
+// Stream K (week script) owns it. Decided: the week as drafted (day 1 arrive, name the town, four runes in one slot and a small
+// job for each; day 2 the board fills and Old Fen teaches the shapes; day 3 Old Fen's warning, the forest and the defenses;
 // day 4 the first, small defense night; day 5 the bench; day 6 prepare; day 7 the second night). Every line of text is in the script (script/script.json, see ../script.ts), not here; who says what, the paths
 // villagers walk and the hour the mage arrives are placeholders for Wes to edit. How a beat starts and ends is in ../story.ts.
 import { TILE } from '../area';
@@ -20,8 +20,8 @@ export const DEFAULT_MAGE = line('names.mage');
 /** The shortest and longest a name can be: the town's or the mage's. */
 export const NAME_MIN = 2, NAME_MAX = 14;
 
-/** Placeholder: the mage walks into town at noon on day 1, so the first day is a short one. */
-export const ARRIVE_MINUTES = 12 * 60;
+/** Placeholder: the mage walks into town at nine on day 1, with time for the villagers' first four jobs before dark. */
+export const ARRIVE_MINUTES = 9 * 60;
 /** Where he comes in: the bottom of the south road, walking north for this many steps before the player has him. */
 export const ARRIVE_AT = at(24.2, 27.2), ARRIVE_STEPS = 80;
 
@@ -46,7 +46,6 @@ export const LINES = {
   welcome: lines('story.welcome'),
   named: lines('story.named'),
   square: lines('story.square'),
-  askGran: lines('story.askGran'),
   sendOff: lines('story.sendOff'),
   wickLeads: lines('story.wickLeads'),
   lane: lines('story.lane'),
@@ -94,8 +93,29 @@ const beat = (id: string, aim?: Aim): BeatRow => {
   return row;
 };
 
-/** The lantern beat's goal before Wick has asked for it, and once it is lit (the script's `beat.lantern.ask` and `.told`). */
-export const LANTERN_GOALS = { ask: line('beat.lantern.ask'), told: line('beat.lantern.told') };
+/** A beat that is a villager's request: it runs from asking for it to the request's end. */
+export interface LessonRow {
+  /** The beat's id, whose words are the script's: `beat.<id>.goal` once he has the job, and `.ask` before that. */
+  beat: string;
+  request: string;
+  villager: string;
+  ask: string;
+  /** Its goal once the job is done, until the villager has said thanks (`beat.<id>.told`). Without one the beat ends with the job. */
+  told?: string;
+}
+const lesson = (id: string, request: string, villager: string): LessonRow => {
+  const told = maybe(`beat.${id}.told`);
+  return { beat: id, request, villager, ask: line(`beat.${id}.ask`), ...(told ? { told } : {}) };
+};
+/**
+ * The jobs that teach casting. On the first day four villagers ask for one small spell each, so he has used every
+ * element once (decided: Wes, 2026-12-23): fire lights, water soaks, earth breaks rock and wind
+ * dries. On the second Old Fen shows him the two shapes, a target for each (decided too).
+ */
+export const LESSONS: readonly LessonRow[] = [
+  lesson('lantern', 'wick-lantern', 'wick'), lesson('field', 'tobin-plots', 'tobin'), lesson('boulder', 'isolde-boulder', 'isolde'), lesson('washing', 'maren-washing', 'maren'),
+  lesson('practice', 'fen-targets', 'fen'),
+];
 
 /** The arrival, in order. Each leads to the next; a night ends whatever is left of it. */
 export const INTRO: BeatRow[] = [
@@ -103,7 +123,7 @@ export const INTRO: BeatRow[] = [
   beat('name'),
   beat('follow-maren', { villager: 'maren' }),
   beat('meet'),
-  beat('lantern', { area: 'town', prop: 'lantern' }),
+  beat('lantern'), beat('field'), beat('boulder'), beat('washing'),
   beat('ask-maren', { villager: 'maren' }),
   beat('follow-wick', { villager: 'wick' }),
   beat('tower', { area: 'tower' }),
@@ -115,7 +135,7 @@ const PLACE = beat('place'), READY = beat('ready');
 
 /** What each later day points at, in order. A day's beats end with the day, done or not. */
 export const DAYS: Record<number, BeatRow[]> = {
-  2: [beat('board', { area: 'town', prop: 'board' })],
+  2: [beat('board', { area: 'town', prop: 'board' }), beat('practice')],
   3: [beat('fen-warning', { villager: 'fen' }), beat('forest', { area: 'forest' }), beat('gather'), beat('craft')],
   4: [PLACE, READY],
   5: [beat('bench', { area: 'tower', prop: 'bench' }), beat('brew', { area: 'tower', prop: 'bench' })],

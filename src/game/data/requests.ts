@@ -8,7 +8,7 @@ import type { Tag, Target } from '../effects';
 import type { Reward } from '../progress';
 import { line } from '../script';
 import { ASKS, type Because } from './asks';
-import { actor, BRAMBLES, BURNED, HAY, PLOTS, prop, SCORCHED } from './requestProps';
+import { actor, BOULDER, BOULDER_BREAKS, BRAMBLES, BURNED, DAMP, HAY, PLOTS, prop, SCORCHED, TARGET_BOLT, TARGET_SPRAY } from './requestProps';
 
 /** A small condition. 'any' is what gives a request more than one solution. */
 export type Goal =
@@ -117,11 +117,32 @@ const ROWS: Bare[] = [
     goal: { kind: 'tag', tag: 'fire', target: prop('lantern'), stage: 1 },
     reward: { gold: 10, xp: XP }, hearts: 1,
   },
+  // the other three elements' first jobs (story.ts, LESSONS): each shows what one element is good for
   {
-    id: 'tobin-plots', from: 'tobin', source: 'board', day: 2, openDays: 3, area: 'town',
-    hintSpell: 'mist',
+    id: 'tobin-plots', from: 'tobin', source: 'talk', day: 1, openDays: 4, area: 'town',
+    hintSpell: 'sprinkle',
     goal: { kind: 'all', of: PLOTS.map((id): Goal => ({ kind: 'tag', tag: 'water', target: prop(id), stage: 1 })) },
     reward: { gold: 20, xp: XP, items: [{ item: 'turnip', count: 3 }] }, hearts: 1,
+  },
+  {
+    id: 'isolde-boulder', from: 'isolde', source: 'talk', day: 1, openDays: 3, area: 'town',
+    hintSpell: 'sprout',
+    goal: { kind: 'tag', tag: 'earth', target: prop(BOULDER), count: BOULDER_BREAKS },
+    reward: { gold: 10, xp: XP }, hearts: 1,
+  },
+  {
+    // (fire does not spoil this one, as it does the daily job on the same line: he may be casting it for the second time in his life)
+    id: 'maren-washing', from: 'maren', source: 'talk', day: 1, openDays: 3, area: 'town',
+    hintSpell: 'gust',
+    goal: { kind: 'tag', tag: 'wind', target: prop('washing'), stage: 0 },
+    reward: { gold: 10, xp: XP }, hearts: 1,
+    opens: [{ prop: 'washing', stage: DAMP }], after: [{ prop: 'washing', stage: 0 }],
+  },
+  {
+    // Old Fen's target practice (features/primer): a far target for a bolt, and three close together for a spray
+    id: 'fen-targets', from: 'fen', source: 'talk', day: 2, openDays: 2, area: 'town',
+    goal: { kind: 'all', of: [{ kind: 'deed', deed: TARGET_BOLT }, { kind: 'deed', deed: TARGET_SPRAY }] },
+    reward: { gold: 15, xp: XP }, hearts: 1,
   },
   {
     id: 'maren-hearth', from: 'maren', source: 'board', day: 2, openDays: 2, area: 'town',
@@ -196,7 +217,7 @@ function worded(row: Bare): RequestRow {
   return full;
 }
 
-/** The ten requests of the first week. */
+/** The requests of the first week. */
 export const REQUESTS: RequestRow[] = ROWS.map(worded);
 
 /** Placeholders: the first day with daily jobs (day 1 is the arrival), and what one pays beside its gold. */
@@ -232,9 +253,9 @@ const DAILY_ROWS: Bare[] = [
     { waitsFor: 'isolde-forge', opens: [{ prop: 'forge', stage: 0 }], after: [{ prop: 'forge', stage: 1 }] }),
   daily('lantern', 'wick', 'talk', 'town', 8, { kind: 'tag', tag: 'fire', target: prop('lantern'), stage: 1 },
     { waitsFor: 'wick-lantern', opens: [{ prop: 'lantern', stage: 0 }] }),
-  // the two chores with a prop of their own, so they can come up from the first morning
+  // the washing line waits for Maren's first job on it; the trough has nothing else to wait for
   daily('washing', 'maren', 'talk', 'town', 8, { kind: 'tag', tag: 'wind', target: prop('washing'), stage: 0 },
-    { opens: [{ prop: 'washing', stage: 1 }], spoil: { tag: 'fire', target: prop('washing'), after: [{ prop: 'washing', stage: SCORCHED }] } }),
+    { waitsFor: 'maren-washing', opens: [{ prop: 'washing', stage: DAMP }], spoil: { tag: 'fire', target: prop('washing'), after: [{ prop: 'washing', stage: SCORCHED }] } }),
   daily('trough', 'tobin', 'talk', 'town', 8, { kind: 'tag', tag: 'water', target: prop('trough'), stage: 0 }, { opens: [{ prop: 'trough', stage: 1 }] }),
   // chores made for lasting states (states.ts): two bales of Tobin's hay burning, to put out with water or earth (wind
   // fans the fire onto the third), and Fen's brambles on the forest path, to burn away (fire, then wind to spread it)
@@ -255,7 +276,7 @@ export const ASKED: RequestRow[] = ASKS.map(row => {
   return { ...row, title: say('title'), text: say('note'), ask: say('ask'), heard: say('heard'), remind: say('remind'), thanks: say('thanks') };
 });
 
-/** Every request there is: the week's ten, the daily jobs and what is asked because of something that happened. */
+/** Every request there is: the week's, the daily jobs and what is asked because of something that happened. */
 export const ALL_REQUESTS: RequestRow[] = [...REQUESTS, ...DAILIES, ...ASKED];
 
 export const requestRow = (id: string): RequestRow | undefined => ALL_REQUESTS.find(r => r.id === id);

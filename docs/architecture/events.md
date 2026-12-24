@@ -58,6 +58,8 @@
 | `floor-entered`, `floor-cleared` | The mage came onto a fresh floor of the mine, with its number, whether it is the deepest yet (`reached`), whether it is a new lift stop (`lift`) and how he came (`by`: the mouth, the lift or a hole); every monster on the floor is beaten, with where the far hole opened |
 | `echo-struck`, `echo-answered` | A spell of the mage's landed on one of the last mage's old ones without being the same, with the spell he cast; the same spell undid it, or mended it (`seal`) |
 | `town-level` | The growing town reached a level, with which |
+| `boulder-cracked`, `boulder-broken` | An earth spell cracked the boulder at the smithy and it still stands, with the hits so far and how many it takes; it broke ([Learning to cast](lessons.md)) |
+| `target-down`, `target-up`, `target-shaken` | One of Old Fen's targets went down, with the shape it is for and `back`, whether it will spring up again; one sprang up; one was hit in the wrong shape and only shook |
 | `stones-came`, `site-opened` | A load of stone was set down on the square; stones were laid for a building of the growing town, with whose it is |
 | `course-raised`, `building-raised` | An earth spell raised a course of its walls; the wind set its roof, and it is finished |
 | `travellers-came`, `newcomer-settled` | The two travellers are on the square; one of them started to build |

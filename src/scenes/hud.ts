@@ -252,6 +252,26 @@ const BUBBLE_R = 26, FAN_OUT = 94;
 /** How much bigger the bubble the finger leans toward is. */
 const LIT_GROW = 1.2;
 
+/** The middle of the fan about the cast button `b`, and how far out its bubbles sit: the button's own, moved in from the screen's edges so that every bubble shows whole. */
+function fanPlace(b: TouchButton): { x: number; y: number; out: number } {
+  const out = b.r + FAN_OUT, edge = BUBBLE_R * LIT_GROW + 4;
+  const reach = (f: (a: number) => number): number => Math.max(0, ...FLICKS.map(w => f(w.deg * Math.PI / 180))) * out;
+  return { x: Math.min(b.x, view.w - edge - reach(Math.cos)), y: Math.max(b.y, edge + reach(Math.sin)), out };
+}
+/** Where a shape's bubble stands in the fan about the cast button: its middle and its radius. */
+export function fanBubble(b: TouchButton, shape: ShapeId): { x: number; y: number; r: number } {
+  const p = fanPlace(b), a = (FLICKS.find(f => f.shape === shape)?.deg ?? 90) * Math.PI / 180;
+  return { x: p.x + Math.cos(a) * p.out, y: p.y - Math.sin(a) * p.out, r: BUBBLE_R };
+}
+/** One bubble of the fan: a shape's picture on a round of paper. `rim` rings it, for the one picked. */
+export function shapeBubble(c: Ctx, shape: ShapeId, x: number, y: number, r: number, rim = false): void {
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
+  c.fillStyle = kitColor(rim ? 'wood' : 'parchment'); c.fill();
+  c.lineWidth = 2; c.strokeStyle = kitColor('ink'); c.stroke();
+  if (rim) { c.beginPath(); c.arc(x, y, r + 3, 0, Math.PI * 2); c.strokeStyle = kitColor('highlight'); c.stroke(); }
+  iconCentred(c, `shape_${shape}`, x, y);
+}
+
 /**
  * The flick fan of the held cast button: a dark disc that sinks the other buttons, and a round bubble for each
  * shape with its picture and its name, each the way its flick goes. The fan keeps its directions but slides in
@@ -259,9 +279,7 @@ const LIT_GROW = 1.2;
  * `name` is what the button says.
  */
 function flickFan(c: Ctx, world: World, b: TouchButton, aim: ShapeId | 'own' | null, name: string): void {
-  const out = b.r + FAN_OUT, edge = BUBBLE_R * LIT_GROW + 4;
-  const reach = (f: (a: number) => number): number => Math.max(0, ...FLICKS.map(w => f(w.deg * Math.PI / 180))) * out;
-  const ox = Math.min(b.x, view.w - edge - reach(Math.cos)), oy = Math.max(b.y, edge + reach(Math.sin));
+  const { x: ox, y: oy, out } = fanPlace(b);
   c.save();
   c.globalAlpha = 0.62; c.fillStyle = kitColor('ink');
   c.beginPath(); c.arc(ox, oy, out + 40, 0, Math.PI * 2); c.fill();
@@ -272,15 +290,11 @@ function flickFan(c: Ctx, world: World, b: TouchButton, aim: ShapeId | 'own' | n
   for (const way of FLICKS) {
     const learned = world.spells.shapes.includes(way.shape);
     const look = !learned ? 'unknown' : aim === 'own' ? 'shown' : aim === way.shape ? 'lit' : 'faded';
-    const a = way.deg * Math.PI / 180, x = ox + Math.cos(a) * out, y = oy - Math.sin(a) * out;
+    const { x, y } = fanBubble(b, way.shape);
     const r = BUBBLE_R * (look === 'lit' ? LIT_GROW : 1);
     c.save();
     c.globalAlpha = look === 'unknown' ? 0.35 : look === 'faded' ? 0.7 : 1;
-    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
-    c.fillStyle = kitColor(look === 'lit' ? 'wood' : 'parchment'); c.fill();
-    c.lineWidth = 2; c.strokeStyle = kitColor('ink'); c.stroke();
-    if (look === 'lit') { c.beginPath(); c.arc(x, y, r + 3, 0, Math.PI * 2); c.strokeStyle = kitColor('highlight'); c.stroke(); }
-    iconCentred(c, `shape_${way.shape}`, x, y);
+    shapeBubble(c, way.shape, x, y, r, look === 'lit');
     c.restore();
     // the name on a solid dark tab, so the buttons under the fan never show through it; faint letters for a shape
     // not learned yet
