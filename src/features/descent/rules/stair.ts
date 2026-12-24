@@ -1,6 +1,7 @@
 // The old stair down to the queen's hall, on maps that are not this feature's: the mine's fifth floor, where it lies under the last mage's
 // seal, and the mountain, where a boulder lay on it. `descentStands` puts it there (see src/game/area.ts for exits and props).
 import { TILE, type Area, type Exit, type Prop } from '../../../game/area';
+import { AreaVariants } from '../../../game/areaVariants';
 import type { World } from '../../../game/world';
 import { wayShines } from './reading';
 import { SEAL, SEAL_USE } from './tables';
@@ -21,14 +22,8 @@ const picture = (id: string, p: Spot): Prop => ({ id, sprite: 'props/way-down.pn
 /** The strip in the middle of it that goes down. */
 const down = (id: string, p: Spot): Exit => ({ id, x0: p.x - 14, y0: p.y - 12, x1: p.x + 14, y1: p.y + 10, to: TO.area, at: { x: TO.x, y: TO.y }, dir: 'north' });
 
-const standing = new WeakMap<Area, Map<string, Area>>();
-function stand(area: Area, key: string, make: () => Area): Area {
-  let byKey = standing.get(area);
-  if (!byKey) { byKey = new Map(); standing.set(area, byKey); }
-  let a = byKey.get(key);
-  if (!a) byKey.set(key, a = make());
-  return a;
-}
+const standing = new AreaVariants();
+const stand = (area: Area, how: string, make: () => Area): Area => standing.on(area).by(how).known() ?? standing.keep(make());
 
 /** The seal's floor and the mountain, with the way down on them: the seal to open while the light is on it, and the stair once it is open. */
 export function descentStands(world: World, area: Area): Area {

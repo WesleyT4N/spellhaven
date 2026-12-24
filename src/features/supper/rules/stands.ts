@@ -2,6 +2,7 @@
 // waits on the square is moved aside while they are there. A plain reader over whatever town it is given: the same state on the
 // same area gives the same Area.
 import type { Area, Prop } from '../../../game/area';
+import { AreaVariants } from '../../../game/areaVariants';
 import type { World } from '../../../game/world';
 import { SQUARE } from './reading';
 import { ASIDE, LAMPS, PIECES, SUPPER_USE, TABLE, TABLE_SIZE, TABLE_SPRITE } from './tables';
@@ -21,17 +22,12 @@ export const piecesOf = (lit: readonly boolean[], sits: boolean): Prop[] => [
   })),
 ];
 
-const kept = new WeakMap<Area, Map<string, Area>>();
+const laid = new AreaVariants();
 export function supperStands(world: World, area: Area): Area {
   const s = world.supper;
   if (area.id !== SQUARE || !s.pieces) return area;
-  const sits = s.phase === 'on' && s.pieces >= PIECES, key = `${s.pieces} ${sits} ${s.lit.map(Number).join('')}`;
-  let byKey = kept.get(area);
-  if (!byKey) { byKey = new Map(); kept.set(area, byKey); }
-  let out = byKey.get(key);
-  if (!out) {
-    out = { ...area, props: [...area.props.map(p => { const to = ASIDE[p.id]; return to ? { ...p, ...to } : p; }), ...piecesOf(s.lit, sits).slice(0, s.pieces)] };
-    byKey.set(key, out);
-  }
-  return out;
+  const sits = s.phase === 'on' && s.pieces >= PIECES;
+  laid.on(area).by(s.pieces).by(sits);
+  for (const lit of s.lit) laid.by(lit);
+  return laid.known() ?? laid.keep({ ...area, props: [...area.props.map(p => { const to = ASIDE[p.id]; return to ? { ...p, ...to } : p; }), ...piecesOf(s.lit, sits).slice(0, s.pieces)] });
 }
