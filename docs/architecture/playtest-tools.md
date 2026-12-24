@@ -104,6 +104,9 @@ Opened from the title screen, a jumped game is played like any other and saves i
 | `forest-ledge` | `day-3` | `area forest; teach; clock 15:30; calm; tp 12.6 18.4; face n; mana 100`: in the south grove, with the ledge over it on both sides of the footpath and calm monsters round him |
 | `forest-climb` | `day-3` | `area forest; teach; clock 16:30; tp 25.6 11.6; face e; mana 100`: on the path where it climbs to the far clearing, with the monsters above him |
 | `beach-bluff` | `day-3` | `area beach; clock 9:00; tp 22 5; face s; mana 100`: where the road comes down through the bluff onto the sand |
+| `town-ledges` | `day-3` | `area town; teach; clock 10:00; tp 24 22.4; face n; mana 100`: on the south road where it climbs to the square, with the ledge over the farm on his left and its end on his right |
+| `town-shelf` | `day-3` | `area town; teach; clock 16:00; tp 9.4 7; face n; mana 100`: on the path up to the shelf behind the houses |
+| `town-slope` | `day-3` | `area town; teach; clock 9:00; tp 31.5 16.6; face s; mana 100`: at the top of the green slope from the square to the pond |
 | `town-level` | `day-2` | `grow; townxp 29`, Maren's cold hearth asked for and taken, `area town; tp 18.2 13.6; face n; mana 999`: before the hearth, and one fire spell on it is the job that takes the town to level 2 |
 | `town-store` | `day-5` | `grow`, three homes stone, `townlevel 4; gold 400; clock 10:00; area town; tp 28.8 12.6; face n`: at the stall, with the goods of levels 2 to 4 for sale and the next level's at the foot of the list |
 | `town-streets` | `day-5` | `grow`, everything built, `townlevel 7; gold 400; clock 17:30; area town; tp 25 16.6; face s`: on the square of the finished town before dusk, its roads cobbled and its lamps about to light |

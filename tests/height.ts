@@ -8,8 +8,11 @@ import { AREAS, areaOf } from '../src/game/areas';
 import { beach } from '../src/game/areas/beach';
 import { forest } from '../src/game/areas/forest';
 import { hill } from '../src/game/areas/hill';
+import { DOORS, town } from '../src/game/areas/town';
 import { covered, HIGH_LEVEL } from '../src/game/areas/sea';
 import { level, sinkWater, swell, terrace } from '../src/game/areas/shaping';
+import { VILLAGERS } from '../src/game/data/villagers';
+import { walkLength, wayTo } from '../src/game/defense/field';
 import { canPlot, plotKey } from '../src/game/garden';
 import { heightAt, pointsAcross, pointsDown, RISE, steepAt, steepIn } from '../src/game/height';
 import { LAND } from '../src/game/data/land';
@@ -82,7 +85,7 @@ for (const area of Object.values(AREAS)) {
   const free = standable(area, WALKER_FEET);
   for (let y = 16; y < areaH(area); y += 5) for (let x = 3; x < areaW(area); x += 7) assert.equal(free[y * (areaW(area) + 1) + x] === 1, canStand(area, x, y, WALKER_FEET), `${area.id} at ${x},${y}`);
 }
-assert.ok(raised >= 3);
+assert.ok(raised >= 4);
 // all that a storm's high water covers lies as low as the sea does
 const wet: Area = { ...beach, corners: beach.corners.slice() };
 for (const k of covered(beach, HIGH_LEVEL + WEATHER.surge)) wet.corners[k] = TERRAINS.indexOf('water');
@@ -114,6 +117,39 @@ assert.ok(w.mage.y > 4.5 * TILE, 'the bluff is a wall');
 play(w, 'tp 22.3 9; walk n 110');
 assert.ok(w.mage.y < 4 * TILE && heightAt(beach, w.mage.x, w.mage.y) > 50, 'but for the road');
 
+// ---- the town: the square stands over the farm, and the ground behind the houses over the square
+play(w, 'area town; clock 9:00; tp 11 21; walk n 200');
+assert.ok(w.mage.y > 18.4 * TILE && heightAt(town, w.mage.x, w.mage.y) < 4, 'the farm lies under a ledge');
+play(w, 'tp 24.2 25; walk n 320');
+assert.ok(w.mage.y < 17 * TILE && heightAt(town, w.mage.x, w.mage.y) > 24, 'which the south road climbs to the square');
+play(w, 'tp 31.2 21; walk n 200');
+assert.ok(w.mage.y < 16 * TILE && heightAt(town, w.mage.x, w.mage.y) > 10, 'and so does the green slope from the pond');
+play(w, 'tp 18 8.6; walk n 120');
+assert.ok(w.mage.y > 6.5 * TILE, 'there is a ledge behind the houses');
+play(w, 'tp 9.5 9; walk n 130');
+assert.ok(w.mage.y < 5 * TILE && heightAt(town, w.mage.x, w.mage.y) > 50, 'but for the path to the mountain');
+// a villager finds a way round the ledges between any two of their places, and none of it leads over one
+const places = [DOORS.inn, ...VILLAGERS.flatMap(v => v.route)];
+for (const from of places) for (const to of places) {
+  assert.ok(walkLength(w, to, from.x, from.y) < 45 * TILE, `from ${from.x},${from.y} to ${to.x},${to.y}`);
+  let at = from;
+  for (let next = wayTo(w, to, at.x, at.y); next; at = next, next = wayTo(w, to, at.x, at.y)) {
+    for (let k = 0; k <= 1; k += 0.25) assert.ok(!steepAt(town, at.x + (next.x - at.x) * k, at.y + (next.y - at.y) * k), `the way from ${from.x},${from.y} to ${to.x},${to.y} goes over a ledge at ${at.x},${at.y}`);
+  }
+}
+// whatever the town grows to, each building, lamp and flower bed stands level and clear of the ledges
+for (const homes of ['hut', '0', 'stone']) for (const level of [1, 7]) {
+  const grown = newGame(3);
+  play(grown, `area town; calm; ${['inn', 'cottage', 'smithy', 'farmhouse', 'bathhouse', 'waygate'].map(b => `build ${b} ${homes}`).join('; ')}; townlevel ${level}`);
+  for (const p of builtArea(grown, 'town').props) {
+    const { halfW, up, down } = p.solid ?? { halfW: 6, up: 4, down: 1 }, name = `${p.id} (${p.x / TILE}, ${p.y / TILE}) at level ${level}, homes ${homes}`;
+    assert.ok(!steepIn(town, p.x - halfW, p.y - up, p.x + halfW, p.y + down), `${name} stands on a ledge`);
+    if (halfW < 40) continue;
+    const under = [[-halfW, -up], [halfW, -up], [-halfW, down], [halfW, down]].map(([dx = 0, dy = 0]) => heightAt(town, p.x + dx, p.y + dy));
+    assert.ok(Math.max(...under) - Math.min(...under) < 2, `${name} stands level (${under.join(', ')})`);
+  }
+}
+
 // what a new game adds to the hill (the rubble and weeds, the rune stones round the tower, the plans) stands clear of the ledges too, and so do its patches
 for (const p of builtArea(newGame(3), 'hill').props) {
   const r = p.solid?.halfW ?? 6;
@@ -122,7 +158,7 @@ for (const p of builtArea(newGame(3), 'hill').props) {
 for (const row of WILDS) for (const [kind, tx, ty] of row.pieces) assert.ok(!steepAt(hill, tx * TILE, ty * TILE), `${row.id}: ${kind} at ${tx}, ${ty}`);
 
 // nothing is planted or dug on the face of a ledge
-for (const a of [hill, forest]) {
+for (const a of [hill, forest, town]) {
   const tall = tallMask(a);
   for (let y = LAND.cell / 2; y < areaH(a); y += LAND.cell) for (let x = LAND.cell / 2; x < areaW(a); x += LAND.cell) if (steepAt(a, x, y)) assert.ok(!tall?.[landCell(a, x, y)]);
 }

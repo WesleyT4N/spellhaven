@@ -1,10 +1,11 @@
 # Hills and ledges
 
-Areas can have ground that stands higher in some places than in others. An area's `heights` say how high, `src/game/height.ts` reads them, and the [HD stage](hd-stage.md) lifts the ground and everything on it. Three areas have them:
+Areas can have ground that stands higher in some places than in others. An area's `heights` say how high, `src/game/height.ts` reads them, and the [HD stage](hd-stage.md) lifts the ground and everything on it. Four areas have them:
 
 - **The tower's hill.** The tower stands on high ground that drops to the garden and the pond in a rocky ledge, the path climbs to its door by a slope, a second ledge runs along the back east of the tower, and the woods behind rise further.
 - **The forest.** The path runs along a shelf. South of it a ledge drops to the grove, which the footpath goes down to, the pond lies in a hollow of it, the woods in the north-west stand on a ledge over the west glade, and the path climbs a long slope to the far clearing.
 - **The beach.** The grass and the trees are on top of a bluff that the road comes down through. Dunes fall from its foot to the high-water line, and in the east it reaches out over the sand as the headland.
+- **The town.** It steps down from the north. Behind the houses a ledge holds up a green shelf, which the path to the mountain climbs and which falls away to the forest road in the east. The square and the roads west and east lie below it. South of the square a second ledge drops to Tobin's farm, and the south road comes up through it; east of the road it gives way to one green slope from the square to the pond.
 
 Every other area is flat, has no `heights`, and is drawn and played as if this page did not exist.
 
@@ -26,7 +27,7 @@ flowchart TD
 
 - **The heights.** `heights` is a grid of numbers, `RISE` (8) pixels apart, four squares to a tile, so a ledge can be a sharp step. Each is a height in map pixels above the lowest ground, which is 0. `heightAt(area, x, y)` gives the height of any point, evenly between the grid's points; past the edge of the map it stays what it is at the edge. They are part of the fixed map and never saved.
 - **Play is still flat.** A place in the World is still an x and a y. Walking takes no longer uphill, a shot flies over a ledge as over level ground, and reach and hit boxes do not know of height.
-- **But a ledge is a wall to feet.** Ground that rises `STEEP` (1.3) pixels or more for each pixel across the map is the face of a ledge. `canStand` and `standable` refuse it, so the mage, villagers, monsters and pushed or dodging bodies all go round by the slope, and anything that finds its way by those two does so by itself. No garden plot, ditch or tall grass goes there either.
+- **But a ledge is a wall to feet.** Ground that rises `STEEP` (1.3) pixels or more for each pixel across the map is the face of a ledge. `canStand` and `standable` refuse it, so the mage, villagers, monsters and pushed or dodging bodies all go round by the slope, and anything that finds its way by those two does so by itself. A ledge is thinner than the half-tile cells of the town's [flow field](defense-night.md), so that closes every cell with any of a ledge in it. No garden plot, ditch or tall grass goes there either.
 - **Older saves.** `offLedges` in `save.ts` runs on every load: whoever stands on what is now a ledge's face is put beside it (`roomNear`), and a garden plot there moves to the nearest open tile with what grows in it. So giving another area hills needs no new save version.
 
 ## Shaping a map
@@ -41,7 +42,7 @@ The tools in `src/game/areas/shaping.ts` work on an area as `stroke` and `blob` 
 | `level(area, cx, cy, rx, ry, h)` | A flat place, for a building |
 | `sinkWater(area, run, more)` | Last: brings the ground under water, and `run` tiles of its banks, down to 0. `more` names corner points that are water only at times: the beach gives it all that a thunderstorm's high water covers |
 
-`tests/height.ts` holds every map with heights to the rules the stage counts on: water lies at 0 (it is drawn flat, with what stands round it upside down in it), and so does all that the tide ever covers; buildings stand level; nothing stands on the face of a ledge; and ground never climbs toward the viewer so fast that it would hide who is behind it, so ledges face south, west or east and never north. `tests/forest.ts` checks that every exit, spawn and thing to use can still be walked to.
+`tests/height.ts` holds every map with heights to the rules the stage counts on: water lies at 0 (it is drawn flat, with what stands round it upside down in it), and so does all that the tide ever covers; buildings stand level (in the town, whatever it has grown to); nothing stands on the face of a ledge; and ground never climbs toward the viewer so fast that it would hide who is behind it, so ledges face south, west or east and never north. `tests/forest.ts` checks that every exit, spawn and thing to use can still be walked to.
 
 ## On the stage
 
@@ -53,4 +54,4 @@ The tools in `src/game/areas/shaping.ts` work on an area as `stroke` and `blob` 
 - **The effect sheets** (plots, rings, waves) lie on the hills as a cloth would.
 - **Rain** makes no pools on a slope.
 
-Stand-ins: the shapes and heights of all three areas are Claude's pick, and every ledge has the same rock face.
+Stand-ins: the shapes and heights of all four areas are Claude's pick, and every ledge has the same rock face.

@@ -25,7 +25,7 @@ export const worldTime: Section = {
       say: "The world is a handful of places: the town, the tower's hill, the forest, the beach, the mountain, and the mine inside it. Each is a grid of tiles with things standing on it.",
       cuts: [
         { setup: place('town', 'tp 22 20; face n'), keys: () => ({ y: -1 }) },
-        { on: "tower's", setup: place('hill', 'tp 16 16; face n'), keys: () => ({ y: -1 }) },
+        { on: "tower's", setup: place('hill', 'tp 22.4 16.2; face w'), keys: () => ({ x: -0.7, y: -0.7 }) },
         { on: 'forest', setup: place('forest', 'tp 26 11.8; face w'), keys: () => ({ x: -1 }) },
         { on: 'beach', setup: place('beach', 'tp 24 9; face s'), keys: () => ({ y: 1 }) },
         { on: 'mountain', setup: `day 4; floor 5; ${place('mountain', 'clock 9:00; tp 10 9.6; face n')}`, keys: () => ({ y: -1 }) },

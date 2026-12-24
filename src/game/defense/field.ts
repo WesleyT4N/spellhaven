@@ -4,8 +4,9 @@
 // gate, for the arrows the player plans his defenses by (scenes/raidWaysView.ts).
 // Fields are worked out from the World and never saved. wayTo is the same for a villager walking to anybody in town, by the shortest way.
 import { alive, isPillar, type Actor, type Feet } from '../actors';
-import { areaH, areaW, canStand, terrainAtPx, type Area } from '../area';
+import { areaH, areaW, canStand, PERSONAL_SPACE, terrainAtPx, type Area } from '../area';
 import { DOORS } from '../areas/town';
+import { steepIn } from '../height';
 import type { MonsterRow } from '../data/monsters';
 import { sightShare } from '../sky';
 import type { World } from '../world';
@@ -20,7 +21,7 @@ interface Field {
   cols: number; rows: number;
   /** What the way to the inn's door costs from each cell: its length in cells, with ground off the road and barriers dearer. Infinity where nobody can stand. */
   dist: Float64Array;
-  /** The next cell on that way; -1 at the door, and where there is none. */
+  /** The next cell on that way; -1 at its end, and where there is none. */
   next: Int32Array;
   /** 0 open ground, 1 never walkable, 2 covered by a raised barrier. */
   kind: Uint8Array;
@@ -66,7 +67,8 @@ function groundOf(area: Area): Ground {
   if (!g) {
     const cols = Math.ceil(areaW(area) / CELL), rows = Math.ceil(areaH(area) / CELL), blocked = new Uint8Array(cols * rows);
     for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-      if (!canStand(area, (cx + 0.5) * CELL, (cy + 0.5) * CELL, MONSTER_FEET)) blocked[cy * cols + cx] = 1;
+      // (a ledge is thinner than a cell, so it is looked for in all of it)
+      if (!canStand(area, (cx + 0.5) * CELL, (cy + 0.5) * CELL, MONSTER_FEET) || steepIn(area, cx * CELL, cy * CELL, (cx + 1) * CELL, (cy + 1) * CELL)) blocked[cy * cols + cx] = 1;
     }
     g = { id: towns++, blocked, rough: roughness(area, cols, rows, blocked) };
     grounds.set(area, g);
@@ -104,9 +106,7 @@ function buildField(area: Area, walls: readonly Wall[], to: { x: number; y: numb
   }
   const dist = new Float64Array(cols * rows).fill(Infinity);
   // Dijkstra outward from the goal (the inn's doorstep), over eight neighbours, never cutting a corner
-  const start = Math.floor(to.y / CELL) * cols + Math.floor(to.x / CELL);
-  const heap: Array<[number, number]> = [[0, start]];
-  dist[start] = 0;
+  const gx = Math.floor(to.x / CELL), gy = Math.floor(to.y / CELL), heap: Array<[number, number]> = [];
   const key = (k: number): number => heap[k]?.[0] ?? Infinity;
   const swap = (a: number, b: number): void => { const x = heap[a], y = heap[b]; if (x && y) { heap[a] = y; heap[b] = x; } };
   const push = (d: number, i: number): void => {
@@ -128,6 +128,15 @@ function buildField(area: Area, walls: readonly Wall[], to: { x: number; y: numb
     }
     return top;
   };
+  const from = (cx: number, cy: number, d: number): void => { const i = cy * cols + cx; dist[i] = d; push(d, i); };
+  if (kind[gy * cols + gx] !== 1) from(gx, gy, 0);
+  // the goal is in a tight spot (a seat between the table and the well): the ways end in the open cells he can walk to it from in a straight line
+  else for (let cy = Math.max(0, gy - 2); cy <= Math.min(rows - 1, gy + 2); cy++) for (let cx = Math.max(0, gx - 2); cx <= Math.min(cols - 1, gx + 2); cx++) {
+    const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, d = Math.hypot(to.x - x, to.y - y);
+    let open = kind[cy * cols + cx] !== 1;
+    for (let k = 0; open && k <= d; k += 4) open = canStand(area, x + (to.x - x) * k / d, y + (to.y - y) * k / d, MONSTER_FEET);
+    if (open) from(cx, cy, d / CELL);
+  }
   while (heap.length) {
     const [d, i] = pop();
     if (d > (dist[i] ?? Infinity)) continue;
@@ -156,9 +165,12 @@ export function wayToInn(world: World, x: number, y: number, over = false): { x:
 
 /**
  * The next half-tile on the way from a point in town to another, round everything that stands still. Null once in the
- * goal's own half-tile (walk straight there), or where there is no way. Barriers are not looked at: by day none is up.
+ * goal's own half-tile, or beside it if nobody can stand in the middle of that (walk straight there), or where there is no way.
+ * Barriers are not looked at: by day none is up. `past`: somebody to keep clear of on the way (the mage), with the room villagers leave him.
  */
-export function wayTo(world: World, to: { x: number; y: number }, x: number, y: number): { x: number; y: number } | null { return nextOn(fieldTo(world, to), x, y); }
+export function wayTo(world: World, to: { x: number; y: number }, x: number, y: number, past?: { x: number; y: number; feet: Feet }): { x: number; y: number } | null {
+  return nextOn(fieldTo(world, to, past), x, y);
+}
 
 /** Walking distance from a point in town to another, in pixels; Infinity where there is no way. */
 export function walkLength(world: World, to: { x: number; y: number }, x: number, y: number): number {
@@ -166,12 +178,15 @@ export function walkLength(world: World, to: { x: number; y: number }, x: number
   return near < 0 ? Infinity : (f.dist[near] ?? Infinity) * CELL;
 }
 
-function fieldTo(world: World, to: { x: number; y: number }): Field {
-  const area = town(world), key = `${groundOf(area).id} to ${Math.floor(to.x / CELL)},${Math.floor(to.y / CELL)}`;
+function fieldTo(world: World, to: { x: number; y: number }, past?: { x: number; y: number; feet: Feet }): Field {
+  // (to the nearest quarter tile, so it is not worked out again for every step of his)
+  const round = (v: number): number => Math.round(v / (CELL / 2)) * (CELL / 2);
+  const walls = past ? [{ x: round(past.x), y: round(past.y), feet: { halfW: past.feet.halfW + PERSONAL_SPACE.halfW, halfD: past.feet.halfD + PERSONAL_SPACE.halfD } }] : [];
+  const area = town(world), key = `${groundOf(area).id} to ${Math.floor(to.x / CELL)},${Math.floor(to.y / CELL)} past ${walls.map(w => `${w.x},${w.y}`).join()}`;
   let f = fields.get(key);
   if (!f) {
     if (fields.size > 32) fields.clear();
-    f = buildField(area, [], to, null);
+    f = buildField(area, walls, to, null);
     fields.set(key, f);
   }
   return f;

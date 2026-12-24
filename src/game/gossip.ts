@@ -33,6 +33,8 @@ export const GOSSIP = {
   tell: 7 * STEP_HZ, reply: 2.5 * STEP_HZ, back: 4 * STEP_HZ,
   /** How near counts as beside them, when the mage stands in the last of the way. */
   near: 56,
+  /** How near him somebody walking goes by a way that leads round him. */
+  sees: 80,
   /** A walk that has taken this many times as long as it should is given up. */
   late: 3,
   /** The most asks open at once, because of anything. */
@@ -201,7 +203,9 @@ function turnBack(world: World, v: Visit, a: Actor, home: { x: number; y: number
 export function walkOn(world: World, a: Actor, v: Pick<Visit, 'x' | 'y'> & { phase?: Visit['phase'] }): boolean {
   const left = Math.hypot(v.x - a.x, v.y - a.y), s = (VILLAGER_SPEED / STEP_HZ) * speedShare(world, a.id);
   if (left <= Math.max(s, 1)) { a.x = v.x; a.y = v.y; return true; }
-  const next = (left > 20 ? wayTo(world, v, a.x, a.y) : null) ?? v;
+  // (if he stands about in front of them, round him)
+  const m = world.mage, near = Math.hypot(m.x - a.x, m.y - a.y) < GOSSIP.sees;
+  const next = (left > 20 ? wayTo(world, v, a.x, a.y, near ? m : undefined) : null) ?? v;
   const dx = next.x - a.x, dy = next.y - a.y, len = Math.hypot(dx, dy) || 1, go = Math.min(len, s);
   // villagers pass each other, as on their own routes, and step round the mage
   const others = [world.mage, ...townActors(world).filter(o => o.kind !== 'villager')];

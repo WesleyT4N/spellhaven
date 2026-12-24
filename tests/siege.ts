@@ -165,6 +165,7 @@ for (const day of [0, 5, 20]) {
   assert.equal(count(opens, 'shield-raised'), 1, 'the shield opens with the second line');
   assert.equal(villagersOut(v.world), 0, 'with everybody inside');
   const holds = show(v, 2, 1500), shield = must(innShield(v.world), 'the shield');
+  v.play(v.world, 2, 1500, HAND); // (it is made whole before each step, so what the last one took is still off it)
   assert.equal(shield.hp, shield.maxHp, 'it holds');
   assert.ok(eventsOf(holds, 'hit').some(e => e.actor === INN_SHIELD.id), 'they do hit it');
   assert.equal(count(holds, 'shield-broken') + count(holds, 'actor-died') + count(holds, 'day-ended'), 0);
