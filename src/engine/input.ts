@@ -121,7 +121,6 @@ export function anyPressed(codes: readonly string[]): boolean {
 }
 /** Was this one key pressed since the last step? */
 export const keyPressed = (code: string): boolean => pressed.has(code);
-export const isHeld = (...codes: string[]): boolean => anyHeld(codes);
 export const wasPressed = (...codes: string[]): boolean => anyPressed(codes);
 /** Every key pressed since the last step, as key codes: for a menu that asks the player to press the key they want. */
 export const pressedKeys = (): string[] => [...pressed];

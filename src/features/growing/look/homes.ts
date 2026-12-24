@@ -7,7 +7,7 @@
 import { assetImage } from '../../../engine/assets';
 import { cell, H, view, type Ctx } from '../../../engine/gfx';
 import { touchActive } from '../../../engine/input';
-import { HOMES, TOP_LEVEL, TOWN_XP, type Element, type HomeRow } from '../rules/tables';
+import { HOMES, TOP_LEVEL, TOWN_XP, type HomeRow } from '../rules/tables';
 import { itemRow } from '../../../game/data/items';
 import { villagerRow } from '../../../game/data/villagers';
 import { HOME_ICON, shelf, townLevel, townProgress } from '../rules/levels';
@@ -17,6 +17,7 @@ import type { Act } from '../../../game/intent';
 import { line } from '../../../game/script';
 import type { World } from '../../../game/world';
 import type { UiInput } from '../../../scenes/controls';
+import { ELEMENT_RUNE } from '../../../scenes/elements';
 import { dim, listMove, tappedOutside } from '../../../scenes/menu';
 import { hintFor } from '../../../scenes/settings';
 import { fitWrap, gauge, icon, iconCentred, inRect, label, panel, type Rect } from '../../../scenes/ui';
@@ -24,7 +25,6 @@ import type { Overlay } from '../../../scenes/overlays/overlay';
 import { must } from '../../../must';
 
 const W = 440, HIGH = 322, HEAD = 34, FOOT = 38, PAD = 12, GAP = 8, LIST_W = 150, ROW_H = 56;
-const RUNE: Record<Element, string> = { fire: 'rune_ember_20', water: 'rune_tide_20', earth: 'rune_root_20', wind: 'rune_gale_20' };
 /** What each home's magic is good for, as icons. */
 const GIVES: Record<string, readonly string[]> = { inn: ['icon_pie', 'icon_heart'], smithy: ['icon_staff'], farmhouse: ['icon_seed_herb', 'icon_seed_shroom'], cottage: ['icon_ward_barrier'] };
 
@@ -93,7 +93,7 @@ export class HomesOverlay implements Overlay {
       c.drawImage(art, Math.round(d.x + d.w / 2 - w / 2), Math.round(d.y + 121 - h), w, h);
     }
     const { runes, all } = this.gives(home), x = Math.round(d.x + (d.w - all) / 2), y = d.y + 170;
-    home.boon.wakes.forEach((el, k) => icon(c, RUNE[el], x + k * 22, y - 2));
+    home.boon.wakes.forEach((el, k) => icon(c, ELEMENT_RUNE[el], x + k * 22, y - 2));
     (GIVES[home.id] ?? []).forEach((name, k) => icon(c, name, x + runes + 22 + k * 20, y + 1));
     if (layBlock(this.world, home.id) !== null) return;
     const b = this.button();
