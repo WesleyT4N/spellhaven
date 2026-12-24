@@ -82,7 +82,7 @@ const intoDefense = fromGame.filter(i => i.to === 'game/defense' && !i.typeOnly)
 assert.deepEqual(intoDefense.map(i => i.from), ['game/world'], 'in the rules only world.ts imports defense.ts for more than its types (systems import the part of defense/ they read)');
 
 const BASE = ['game/bag', 'game/here', 'game/clock', 'game/calendar'];
-const tables = (to: string): boolean => inside(to, 'game/data') || inside(to, 'game/areas') || ['game/areas', 'game/area', 'game/actors', 'features/content', 'must'].includes(to);
+const tables = (to: string): boolean => inside(to, 'game/data') || inside(to, 'game/areas') || ['game/areas', 'game/area', 'game/areaVariants', 'game/actors', 'features/content', 'must'].includes(to);
 for (const i of fromGame.filter(i => BASE.includes(i.from) && !i.typeOnly)) {
   assert.ok(tables(i.to), `src/${i.from}.ts imports src/${i.to}.ts: the bag, here.ts, the clock and the calendar import only the maps and tables`);
 }

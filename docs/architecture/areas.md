@@ -54,7 +54,7 @@ The tower is not in the town. It stands on its own map, the hill (`areas/hill.ts
 
 **The tower's room.** The floor is a rectangle from (32, 64) to (256, 264) (`ROOM`), with a straight brick back wall 64 pixels tall above it. The side walls and the front wall show only as thin strips of wall top, and the front one has a doorway 32 pixels wide in its middle (`DOOR` is half that). Five unseen solid props (`edge-top`, `edge-w`, `edge-e`, `edge-sw`, `edge-se`) block everything outside the floor and leave the doorway open. `scripts/tower.py` draws `assets/props/tower-room.png` (288 by 288) from the same numbers, with no window or fireplace in it. In the middle of the back wall stands the fireplace (`FIREPLACE`, its base point), with a window either side (`WINDOWS`, the top-left corner of each window's 32 by 48 picture), the two mirror images about the room's centre line. The alchemy bench is by the wall on the left (`BENCH`) until the workshop stands, a plant left of the door, the bookshelf in the back-right corner, the bed lower right, a rug in front of the fire with an armchair to its right and a tea table beside the armchair, and the doormat at the door. The rug and the doormat lie flat: their ground line is their top edge, so anyone standing on them draws over them. The windows and the fire are not props: `scenes/towerView.ts` draws them, as described under [The day loop](day-loop.md) and [The store, the alchemy bench and eating](store.md). The layout is a stand-in and Claude's pick. That is where each piece first stands: the player can move and turn the rug, armchair, plant, bookshelf, bench, bed and tea table (see [Moving the furniture](furniture.md)); the fireplace, windows, doormat and walls stay put. The back-left corner is kept for the stairs to the workshop. What the three rooms of the tower share, the floor's rectangle, the walls, the stairs, the hole they come up through and the ways to place furniture, is in `areas/room.ts`.
 
-**The tower's workshop** (`areas/workshop.ts`, id `tower-workshop`) is the middle floor, the same size as the home, with a stone floor and no doorway. He comes up through a railed hole on the right (`WORK_HATCH`), and once the top floor stands its stairs climb the back wall on the left. The alchemy bench (`workbench`) stands under two windows (`WORK_WINDOWS`), with the copper still beside it once that is built, a shelf of jars on its left, an iron stove that is always lit on its right, and a worktable and crates of materials on the floor. The stove and the stairs stay put; the rest can be moved. `scripts/workshop.py` draws the room (`tower-workshop-room.png`), its windows are the home's picture for the hour, and the stove's fire, light and crackle are the scene's (`propFx.ts`, `play.ts`, `sound.ts`). The layout is a stand-in and Claude's pick.
+**The tower's workshop** (`areas/workshop.ts`, id `tower-workshop`) is the middle floor, the same size as the home, with a stone floor and no doorway. He comes up through a railed hole on the right (`WORK_HATCH`), and once the top floor stands its stairs climb the back wall on the left. The alchemy bench (`workbench`) stands under two windows (`WORK_WINDOWS`), with the copper still beside it once that is built, a shelf of jars on its left, an iron stove that is always lit on its right, and a worktable and crates of materials on the floor. The stove and the stairs stay put; the rest can be moved. `scripts/workshop.py` draws the room (`tower-workshop-room.png`), its windows are the home's picture for the hour, and the stove's fire, light and crackle are the scene's (`propFx.ts`, `propStage.ts`, `sound.ts`). The layout is a stand-in and Claude's pick.
 
 **The tower's top floor** (`areas/towerTop.ts`, id `tower-top`) is the same size, on the same numbers (`TOP_ROOM`), with no doorway: he comes up through a railed hole in the floor (`hatch`, `STAIRWELL` wide and deep). The stairs climb away from the viewer in every room (`FLIGHT` is their size), so he comes out at the hole's far edge facing north and goes down it from there. Both are models with real steps: the hatch has an `opening`, where the stage lays no ground, the room's model leaves its floor out there too, and the steps in it go down into the dark. The stormglass stands on a brass star in the middle, with a telescope, a star globe, a chart desk and a plant round it, none of which can be moved or used. `scripts/towertop.py` draws the room (`tower-top-room.png`), and the three tall windows' picture is drawn over its back wall for the hour and the sky (see [The weather](weather.md)). After dark the stormglass lights the room. The layout is a stand-in and Claude's pick.
 
@@ -76,6 +76,23 @@ flowchart LR
   town <-- "east road / forest path" --> forest["forest<br/>gathering spots, monsters"]
   town <-- "south road / beach road" --> beach["beach<br/>gathering spots, Shell Crabs"]
 ```
+
+## The area as it stands now
+
+`areaIn(world, id)` in `here.ts` hands out an area as this World has it: the town with the homes built so far, the tower with its open floors, the beach with the sea where it is. Two things hold for whatever it hands out. The same state gives the very same `Area` object, because the walkers, the ground's picture and the still scenery all go by which `Area` it is. And asking again while nothing has changed is cheap, because the rules ask 6 to 9 times a step.
+
+`AreaVariants` (`src/game/areaVariants.ts`) sees to both. Whatever changes an area has one of its own and tells it the parts of the state that its answer hangs on. The parts are compared one by one with those of the last ask, so nothing is put together until one of them differs.
+
+```mermaid
+flowchart LR
+  ask["on(base).by(part).by(part)..."] --> same{"the same area and<br/>parts as last time?"}
+  same -- "yes" --> last["the last answer"]
+  same -- "no" --> made{"known(): made<br/>for this state before?"}
+  made -- "yes" --> kept["the Area kept then"]
+  made -- "no" --> make["the caller makes it,<br/>keep(area)"]
+```
+
+The town and the hill (`growing/rules/grown.ts`), the tower while it is raised (`raising/rules/stands.ts`), rooms without what is not built yet and spots without what has burned (`here.ts`), the tide (`areas/sea.ts`), the supper's table, the old spells and the way down each have one. The mine's floor and the moved furniture keep theirs by the floor and the layout they come from.
 
 ## The crossing and its circle
 

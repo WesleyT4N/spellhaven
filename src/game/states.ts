@@ -18,7 +18,6 @@ import { STEP_HZ } from './clock';
 
 export const STATE_IDS = ['wet', 'burning', 'muddy', 'baked'] as const;
 export type StateId = typeof STATE_IDS[number];
-export const isStateId = (s: string): s is StateId => STATE_IDS.some(id => id === s);
 
 /** How long each state lasts when it is first left, in steps (placeholders from the design: 20, 4, 8 and 3 seconds). */
 export const STATE_STEPS: Readonly<Record<StateId, number>> = { wet: 20 * STEP_HZ, burning: 4 * STEP_HZ, muddy: 8 * STEP_HZ, baked: 3 * STEP_HZ };

@@ -4,6 +4,7 @@
 import { TILE, type Area, type Prop } from '../../../game/area';
 import { HOME_FLOOR } from '../../../game/areas/floors';
 import { ROOM } from '../../../game/areas/room';
+import { AreaVariants } from '../../../game/areaVariants';
 import type { World } from '../../../game/world';
 import { must } from '../../../must';
 import { asks, awake, isLit, lightReady, nextFloor } from './reading';
@@ -61,22 +62,18 @@ function ruin(area: Area): Area {
   return { ...area, props: [...props, ...FALLEN] };
 }
 
-const kept = new WeakMap<Area, Map<string, Area>>();
-function keep(area: Area, key: string, make: () => Area): Area {
-  let byKey = kept.get(area);
-  if (!byKey) { byKey = new Map(); kept.set(area, byKey); }
-  let a = byKey.get(key);
-  if (!a) { a = make(); byKey.set(key, a); }
-  return a;
-}
+const hills = new AreaVariants(), ruins = new AreaVariants();
 
 /** An area with what raising the tower stands on it in this World. */
 export function raisingStands(world: World, area: Area): Area {
   const f = world.floors;
+  if (area.id === HOME_FLOOR) return f.ruined && f.up === 0 ? ruins.on(area).known() ?? ruins.keep(ruin(area)) : area;
+  if (area.id !== 'hill') return area;
   // (a tower that never was a ruin gets its stones once the spire can be lit)
   if (!f.ruined && !f.light && !lightReady(world)) return area;
   // (with the attacks over the stones have done their work, and are carried down to the square: features/supper/)
-  if (area.id === 'hill' && f.light && world.defense.over) return area;
-  if (area.id === 'hill') return keep(area, `${f.up} ${f.layers} ${f.stocked} ${awake(world)} ${f.light} ${STONES.map((_, i) => asks(world, i) + (isLit(world, i) ? 1 : 0)).join('')}`, () => onHill(world, area));
-  return area.id === HOME_FLOOR && f.ruined && f.up === 0 ? keep(area, 'ruin', () => ruin(area)) : area;
+  if (f.light && world.defense.over) return area;
+  hills.on(area).by(f.up).by(f.layers).by(f.stocked).by(awake(world)).by(f.light);
+  for (let i = 0; i < STONES.length; i++) hills.by(asks(world, i)).by(isLit(world, i));
+  return hills.known() ?? hills.keep(onHill(world, area));
 }

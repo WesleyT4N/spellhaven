@@ -16,6 +16,7 @@
 // and here.ts imports only maps and tables (tests/layers.ts).
 import { alive, isPillar, pillarSpell, type Actor } from '../actors';
 import { TERRAINS, terrainAtPx, TILE, type Area } from '../area';
+import { AreaVariants } from '../areaVariants';
 import { WEATHER } from '../data/skies';
 import { findSpell } from '../data/spells';
 import type { World } from '../world';
@@ -161,23 +162,16 @@ export function covered(a: Area, level: number, dams: ReadonlySet<number> = new 
 }
 
 /** The area with these corner points turned to water, without the gathering spots they cover. Kept by which corners, so the same tide gives the same Area (and the ground is not drawn again). */
-const flooded = new WeakMap<Area, Map<string, Area>>();
+const flooded = new AreaVariants(48); // a day's tide passes through a few dozen of them; older ones are not asked for again
 function withSea(base: Area, wet: readonly number[]): Area {
   if (!wet.length) return base;
-  const key = wet.join(',');
-  let byKey = flooded.get(base);
-  if (!byKey) { byKey = new Map(); flooded.set(base, byKey); }
-  let area = byKey.get(key);
-  if (!area) {
-    const corners = base.corners.slice();
-    for (const i of wet) corners[i] = WATER;
-    const sea: Area = { ...base, corners };
-    // the gathering spots out on the flats go under with them: out of reach and not drawn until the sea goes out
-    area = { ...sea, props: base.props.filter(p => !(p.plant && terrainAtPx(sea, p.x, p.y) === 'water')) };
-    if (byKey.size > 48) byKey.clear(); // a day's tide passes through a few dozen of them; older ones are not asked for again
-    byKey.set(key, area);
-  }
-  return area;
+  const known = flooded.on(base).by(wet.join(',')).known();
+  if (known) return known;
+  const corners = base.corners.slice();
+  for (const i of wet) corners[i] = WATER;
+  const sea: Area = { ...base, corners };
+  // the gathering spots out on the flats go under with them: out of reach and not drawn until the sea goes out
+  return flooded.keep({ ...sea, props: base.props.filter(p => !(p.plant && terrainAtPx(sea, p.x, p.y) === 'water')) });
 }
 
 /** Each tide area's sand heights, every one once and lowest first: the levels at which what the sea covers changes. */

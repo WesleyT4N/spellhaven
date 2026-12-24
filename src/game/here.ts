@@ -6,6 +6,7 @@
 import { FEATURE_AREA_IN, withStanding } from '../features/content';
 import type { Actor } from './actors';
 import { faced, type Area, type Exit, type Prop } from './area';
+import { AreaVariants } from './areaVariants';
 import { areaOf } from './areas';
 import { tower } from './areas/tower';
 import { floorOpen } from './areas/floors';
@@ -25,11 +26,11 @@ const isSpot = (v: unknown): v is Spot => typeof v === 'object' && v !== null &&
 
 /** What of an area may be missing from it (`withBuilt`), picked out once: most areas have nothing, and this is asked many times a step. */
 const waiting = new WeakMap<Area, { props: Prop[]; exits: Exit[] }>();
-const builtOn = new WeakMap<Area, Map<string, Area>>();
+const builtOn = new AreaVariants();
 /**
  * An area without what is still to come and would change where he can walk: the solid pieces of upgrades not built yet
  * (the stormglass), the stairs and ways out to floors of the tower that are not open, and what has left for a floor that
- * is (floors.ts). Kept by which of them are missing.
+ * is (floors.ts). Kept by which of them are missing; with none missing it is the area itself.
  */
 function withBuilt(world: World, base: Area): Area {
   let may = waiting.get(base);
@@ -38,17 +39,18 @@ function withBuilt(world: World, base: Area): Area {
     waiting.set(base, may);
   }
   if (!may.props.length && !may.exits.length) return base;
-  const shutOff = (floor: string | undefined): boolean => floor !== undefined && !floorOpen(world, floor);
-  const gone = may.props.filter(p => shutOff(p.floor) || (p.until !== undefined && floorOpen(world, p.until)) || (p.upgrade !== undefined && p.solid !== undefined && !world.tower.upgrades.built.includes(p.upgrade)));
-  const shut = may.exits.filter(e => shutOff(e.floor));
-  if (!gone.length && !shut.length) return base;
-  const key = [...gone, ...shut].map(p => p.id).join(',');
-  let byKey = builtOn.get(base);
-  if (!byKey) { byKey = new Map(); builtOn.set(base, byKey); }
-  let area = byKey.get(key);
-  if (!area) { area = { ...base, props: base.props.filter(p => !gone.includes(p)), exits: base.exits.filter(e => !shut.includes(e)) }; byKey.set(key, area); }
-  return area;
+  builtOn.on(base);
+  for (const p of may.props) builtOn.by(propMissing(world, p));
+  for (const e of may.exits) builtOn.by(shutOff(world, e.floor));
+  const known = builtOn.known();
+  if (known) return known;
+  const gone = may.props.filter(p => propMissing(world, p)), shut = may.exits.filter(e => shutOff(world, e.floor));
+  return builtOn.keep(gone.length || shut.length ? { ...base, props: base.props.filter(p => !gone.includes(p)), exits: base.exits.filter(e => !shut.includes(e)) } : base);
 }
+/** Is this the way to a floor that is not open yet? */
+const shutOff = (world: World, floor: string | undefined): boolean => floor !== undefined && !floorOpen(world, floor);
+const propMissing = (world: World, p: Prop): boolean =>
+  shutOff(world, p.floor) || (p.until !== undefined && floorOpen(world, p.until)) || (p.upgrade !== undefined && p.solid !== undefined && !world.tower.upgrades.built.includes(p.upgrade));
 
 /** The furnished rooms by layout, each with the room it was laid out in: that changes when the stairs come. */
 const laid = new WeakMap<Layout, Map<string, { base: Area; area: Area }>>();
@@ -101,7 +103,7 @@ export const findActor = (world: World, id: string): Actor | undefined =>
 
 /** Per area, its props that can burn away (`catches.burnsTo`), and the area without each set of them that is gone. */
 const burnable = new WeakMap<Area, Prop[]>();
-const standing = new WeakMap<Area, Map<string, Area>>();
+const unburnt = new AreaVariants();
 
 /**
  * The mage's area as spells see it: without the props whose fire has burned them away (the forest path's
@@ -113,12 +115,8 @@ export function spellArea(world: World): Area {
   if (!list) { list = base.props.filter(p => p.catches?.burnsTo !== undefined); burnable.set(base, list); }
   if (!list.length) return base;
   const props = stateHere(world).props;
-  const gone = list.filter(p => (props[p.id]?.['stage'] ?? 0) === p.catches?.burnsTo);
-  if (!gone.length) return base;
-  const key = gone.map(p => p.id).join(',');
-  let byKey = standing.get(base);
-  if (!byKey) { byKey = new Map(); standing.set(base, byKey); }
-  let area = byKey.get(key);
-  if (!area) { area = { ...base, props: base.props.filter(p => !gone.includes(p)) }; byKey.set(key, area); }
-  return area;
+  const burned = (p: Prop): boolean => (props[p.id]?.['stage'] ?? 0) === p.catches?.burnsTo;
+  unburnt.on(base);
+  for (const p of list) unburnt.by(burned(p));
+  return unburnt.known() ?? unburnt.keep(list.some(burned) ? { ...base, props: base.props.filter(p => !(list.includes(p) && burned(p))) } : base);
 }
