@@ -14,6 +14,7 @@ The docs are maintained, not written once. Every PR that changes what they descr
 | Changes how a system works (data flow, state machine, draw order, the loop, input, collision) | That system's page and its diagram |
 | Adds, replaces or removes anything under `assets/` or `art-src/`, or changes a placeholder's status | The table in `docs/ASSETS.md` (and the PixelLab ids list for new PixelLab art) |
 | Adds a prop, furniture or building sprite | Its entry in `assets/props/shapes.json` (and a hand-made model in `art-src/models/models.ts` if its shape is `model`), then `npm run models` to write its model file to `assets/models/` if it is a `model` or `box`; see "The asset pipeline" in `docs/ASSETS.md` |
+| Adds or changes a character's or monster's sprites | Its row in `art-src/faces.json`, then `npm run faces`, which builds the sheets with one steady face and checks every frame; see "Steady faces" in `docs/ASSETS.md` |
 | Changes a model or a box (`art-src/models/`, a box entry in `shapes.json`, a box sprite's size or foot point) | `npm run models`, and commit the changed files in `assets/models/` |
 | Changes an npm script, the build, or CI | `docs/architecture/build.md` or `testing.md`, and the command table in `README.md` |
 | Adds or changes a test file | The test table in `docs/architecture/testing.md` |

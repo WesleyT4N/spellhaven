@@ -51,6 +51,8 @@
     "defenseart": "python3 scripts/defenseart.py",
     "carry": "python3 scripts/carry.py",
     "mage": "python3 scripts/mage.py",
+    "villagers": "python3 scripts/villagers.py",
+    "faces": "npm run mage && npm run carry && npm run villagers && npm run trailart && npm run queenart && tsx tests/faces.ts",
     "storyart": "python3 scripts/storyart.py",
     "markart": "python3 scripts/markart.py",
     "uiart": "python3 scripts/uiart.py",

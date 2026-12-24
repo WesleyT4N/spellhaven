@@ -30,6 +30,7 @@ export interface Recipe {
 export const RECIPES: Recipe[] = [
   { id: 'tower-guide', topic: 'week', label: 'Maren sends Wick to lead you', from: 'first-jobs', script: 'clear; tp 21.3 13.4; face n; wait 2' },
   { id: 'town-morning', topic: 'villagers', label: 'A free morning in town', from: 'day-2', script: 'area town' },
+  { id: 'walk-home', topic: 'villagers', label: 'Everyone walks home', from: 'day-2', script: 'area town; clock 17:58; tp 24 17; face s; wait 2' },
   { id: 'forest', topic: 'forest', label: 'Gathering', from: 'day-3', script: 'area forest' },
   { id: 'beach', topic: 'beach', label: 'Low tide', from: 'day-3', script: 'area beach' },
   ...FEATURE_RECIPES, // the features' own (src/features/): the mine's two, the trail's and the growing town's

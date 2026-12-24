@@ -12,7 +12,6 @@ import type { GameEvent } from '../game/events';
 import { anchorOf, EFFECTS, fxFrame, type EffectName, type Fx } from '../game/fx';
 import type { ParticleFx } from './particleFx';
 import { STAFF_H } from '../game/spells';
-import { mageScale } from './characterView';
 import { anyHeld, propStateOf, stateOf, type Reaction, type StateId } from '../game/states';
 import { actorsHere, areaHere } from '../game/here';
 import { raining } from '../game/sky';
@@ -20,7 +19,7 @@ import type { World } from '../game/world';
 import type { BurstName, SteadyName } from './worldRecipes';
 
 /** How far above his feet the mage's mouth and the top of his hat are. */
-const MOUTH_H = 24, HEAD_H = 40;
+const MOUTH_H = 27, HEAD_H = 45;
 
 /** The burst for each reaction between a spell and a lasting state. Longer (the same element again) shows only the spell's own hit. */
 const REACTION_BURST: Record<Reaction, BurstName | null> = {
@@ -81,8 +80,8 @@ export function fxFromEvents(parts: ParticleFx, events: readonly GameEvent[]): v
     } else if (e.type === 'item-used') {
       // crumbs at the mouth for food; hearts or drops over the head for a potion, by what it restores
       const row = itemRow(e.item);
-      if (row?.consume === 'eat') parts.burst('eat-crumbs', e.x, e.y, MOUTH_H * mageScale());
-      else parts.burst(row?.use?.some(f => f.heal) ? 'drink-heal' : 'drink-mana', e.x, e.y, HEAD_H * mageScale());
+      if (row?.consume === 'eat') parts.burst('eat-crumbs', e.x, e.y, MOUTH_H);
+      else parts.burst(row?.use?.some(f => f.heal) ? 'drink-heal' : 'drink-mana', e.x, e.y, HEAD_H);
     }
   }
 }

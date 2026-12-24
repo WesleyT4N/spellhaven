@@ -56,7 +56,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/propStage.ts` | How a prop stands on the HD stage: its picture for now (`propSprite`), its shape or model (`propShape`), a tree being cut (`cutTree`) and the light it gives (`propLights`) |
 | `src/scenes/storyPages.ts` | Which story page opens by itself, and what follows it: the arrival, the signs of a raid, a finished room, an old memory, a cutscene |
 | `src/scenes/groundView.ts` | The picture kept of the area's ground, and which part of it the camera sees |
-| `src/scenes/characterView.ts` | The mage's clips, drawn around his feet at the `scale` in `mage.json`, the villagers, and the one frame and health bar of anything without a sheet |
+| `src/scenes/characterView.ts` | The mage's clips, the villagers, and the one frame and health bar of anything without a sheet |
 | `src/scenes/hud.ts` | The HUD over the world: bars, hotbar, runes and buttons |
 | `src/scenes/day.ts` | The sky's colour for the hour, which lights the HD stage, and the clock |
 | `src/scenes/controls.ts` | Keys and touch to `Intent` |
@@ -264,7 +264,9 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/labSave.ts` | The dev server's endpoint that writes a tweaked JSON asset to disk |
 | `scripts/menubuttons.py` | Builds the small menu buttons of the keyboard HUD |
 | `scripts/mage.py` | Builds the mage's sheets with the staff in hand from the frames in `art-src/mage/clips/`, facing west mirrored from facing east |
-| `scripts/carry.py` | Cuts the mage's carry and levitate sprites from the PixelLab sources |
+| `scripts/carry.py` | Builds the mage's carry and levitate sprites from the PixelLab sources |
+| `scripts/villagers.py` | `npm run villagers`: builds the villagers' standing and walking sheets from `art-src/villagers/`, with the standing frame's head in every step |
+| `scripts/steady.py` | Used by the scripts that build characters: finds a face in a frame and puts the standing frame's there, and makes the mage larger without touching his eyes, mouth or staff |
 | `scripts/defenseart.py` | Builds the defenses' sprites and their icons from `art-src/defenses/` |
 | `scripts/upgradeart.py` | Builds the tower upgrades' sprites and the order book from `art-src/upgrades/`, leaving out the stew pot's fire and the smoke over its chimney, which are toon effects |
 | `scripts/storyart.py` | Draws the story's marker and edge arrow |
