@@ -42,7 +42,8 @@ flowchart LR
 
 | Point | When |
 | --- | --- |
-| `lantern-lit` | Day 1, once Wick has thanked him for the lantern (the story's beat is `ask-maren`) |
+| `square` | Day 1, once Maren has let him loose in the square (the story's beat is `meet`) |
+| `first-jobs` | Day 1, once the villagers' first jobs are done (the story's beat is `ask-maren`) |
 | `arrived` | Day 1, once the arrival is done (the story's beat is `tower`) |
 | `day-2` to `day-8` | Each `day-started`: the morning, at home |
 | `day-N-evening` | 6 PM of a defense day (day 7 in the first week), with the day's preparing done and the night still to come |
@@ -62,7 +63,14 @@ Opened from the title screen, a jumped game is played like any other and saves i
 
 | Snapshot | Starts from | What its script does |
 | --- | --- | --- |
-| `tower-guide` | `lantern-lit` | `clear; tp 21.3 13.4; face n; wait 2`: in front of Maren, who calls to Wick to show him the way to the tower as soon as he talks to her |
+| `tower-guide` | `first-jobs` | `clear; tp 21.3 13.4; face n; wait 2`: in front of Maren, who calls to Wick to show him the way to the tower as soon as he talks to her |
+| `lessons` | `square` | `clear`: the first day from the square, with everybody still to meet and the four jobs still to be asked |
+| `lesson-fire` | `first-jobs` | `lesson lantern; clock 10:00; tp 19 17.4; face n; mana 100; wait 2`: before Wick's dark lantern, with the job taken and the marker on the Fire rune |
+| `lesson-water` | `first-jobs` | `lesson field; clock 10:40; tp 5 22.3; face e; mana 100; wait 2`: beside Tobin's dry field |
+| `lesson-earth` | `first-jobs` | `lesson boulder; clock 11:20; tp 37.6 13.8; face n; mana 100; wait 2`: before the boulder at the smithy |
+| `lesson-wind` | `first-jobs` | `lesson washing; clock 12:00; tp 17 11; face n; mana 100; wait 2`: before Maren's wet washing |
+| `lesson-shapes` | `day-2` | `area town; lesson practice; clock 9:00; tp 27.6 18.2; face e; mana 100; wait 2`: among Old Fen's targets, facing the straw one |
+| `lesson-new-shape` | `day-3` | `area town; clock 9:00; learnt ring; tp 20 17; face s; mana 100; wait 2`: with Ring just learned and its button pointed out |
 | `town-morning` | `day-2` | `area town`: the square on a free morning |
 | `forest` | `day-3` | `area forest` |
 | `beach` | `day-3` | `area beach`, at the morning's low tide |

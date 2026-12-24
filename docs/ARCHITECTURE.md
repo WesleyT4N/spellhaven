@@ -14,7 +14,7 @@ It follows [Spell VS Steel](https://github.com/WesleyT4N/spell-vs-steel)'s layou
 
 **The mage and magic.** [Actors and the mage](architecture/mage.md) · [Runes and the grimoire](architecture/runes.md) · [Levels and the skill tree](architecture/skills.md) · [Spells and the effect pipeline](architecture/spells.md) · [Lasting states and reactions](architecture/states.md)
 
-**Town life.** [Villagers and talk](architecture/villagers.md) · [The town's memory and gossip](architecture/memory.md) · [Requests](architecture/requests.md) · [The story and the first week](architecture/story.md) · [The last mage's trail](architecture/trail.md) · [The growing town](architecture/growing-town.md) · [Raising the tower](architecture/raising-the-tower.md) · [The quest tracker and the quest log](architecture/quests.md) · [The store, the alchemy bench and eating](architecture/store.md) · [Moving the furniture](architecture/furniture.md) · [Tower upgrades](architecture/tower-upgrades.md)
+**Town life.** [Villagers and talk](architecture/villagers.md) · [The town's memory and gossip](architecture/memory.md) · [Requests](architecture/requests.md) · [The story and the first week](architecture/story.md) · [Learning to cast](architecture/lessons.md) · [The last mage's trail](architecture/trail.md) · [The growing town](architecture/growing-town.md) · [Raising the tower](architecture/raising-the-tower.md) · [The quest tracker and the quest log](architecture/quests.md) · [The store, the alchemy bench and eating](architecture/store.md) · [Moving the furniture](architecture/furniture.md) · [Tower upgrades](architecture/tower-upgrades.md)
 
 **Danger.** [Monsters](architecture/monsters.md) · [The defense night](architecture/defense-night.md) · [The way down to the mage queen](architecture/the-way-down.md) · [The duel with her](architecture/the-duel.md) · [The night she attacks](architecture/the-last-attack.md) · [Supper in the square, the ending](architecture/the-supper.md) · [Hit feel and the knockout](architecture/hit-feel.md)
 
@@ -49,7 +49,7 @@ flowchart LR
     systems --> data
     data --> words
   end
-  features["Features in folders of their own<br/>features/: the mine, the last mage's trail, the growing town, raising the tower, the mage queen's duel, the way down to her, the night she attacks"] -- "its rules: content.ts, rules.ts, events.ts" --> rules
+  features["Features in folders of their own<br/>features/: the mine, the last mage's trail, the growing town, raising the tower, the mage queen's duel, the way down to her, the night she attacks, supper in the square, the casting lessons"] -- "its rules: content.ts, rules.ts, events.ts" --> rules
   features -- "its look: looks.ts, views.ts" --> draw
   scriptfile["script/script.json<br/>every line the player reads"] --> words
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]

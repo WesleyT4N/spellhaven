@@ -117,10 +117,12 @@ const session: fc.Arbitrary<Intent[]> = fc.array(stretch, { minLength: 1, maxLen
 }));
 const seed = fc.integer({ min: 0, max: 0xffffffff });
 const dir = fc.constantFrom<Dir>(...DIRS);
+/** The town as it stands in a World of day 1: with what a job has put there (the boulder at the smithy). */
+const townNow = areaIn(newWorld(1), 'town');
 /** A point somewhere in the town where a walker can stand. */
 const standableIn = (x0: number, y0: number, x1: number, y1: number): fc.Arbitrary<{ x: number; y: number }> =>
   fc.record({ x: fc.integer({ min: x0 * 8, max: x1 * 8 }).map(v => v / 8), y: fc.integer({ min: y0 * 8, max: y1 * 8 }).map(v => v / 8) })
-    .filter(p => canStand(town, p.x, p.y, WALKER_FEET));
+    .filter(p => canStand(townNow, p.x, p.y, WALKER_FEET));
 const standable = standableIn(0, 0, areaW(town), areaH(town));
 
 const playAll = (w: World, steps: Intent[]): GameEvent[] => steps.flatMap(i => stepWorld(w, i));
@@ -881,7 +883,7 @@ check('what the use hint promises is what the interact key does: it talks, picks
     const near = must(things[pick % things.length], 'things[pick % things.length]');
     const x = near.x + dx, y = near.y + dy;
     w.mage.area = areaId;
-    fc.pre(canStand(area, x, y, w.mage.feet, stateIn(w, areaId).actors));
+    fc.pre(canStand(areaIn(w, areaId), x, y, w.mage.feet, stateIn(w, areaId).actors));
     fc.pre(!exitAt(area, x, y));
     w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.mage.vx = w.mage.vy = 0;
     const hint = useHint(w);
@@ -1299,7 +1301,7 @@ check('requests keep their books: each ends once and stays ended, pays exactly i
     for (const op of ops) {
       if (op.kind === 'cast' || op.kind === 'talk') {
         const [tx, ty, d] = must(requestSpots[op.spot], 'a request spot');
-        if (canStand(town, tx * 32, ty * 32, w.mage.feet, stateIn(w, 'town').actors)) { w.mage.area = 'town'; w.mage.x = tx * 32; w.mage.y = ty * 32; }
+        if (canStand(areaIn(w, 'town'), tx * 32, ty * 32, w.mage.feet, stateIn(w, 'town').actors)) { w.mage.area = 'town'; w.mage.x = tx * 32; w.mage.y = ty * 32; }
         w.mage.dir = d;
         w.mage.mana = w.mage.maxMana;
         if (op.kind === 'talk') run([{ ...IDLE, interact: true }, ...wait(2)]);
@@ -1923,7 +1925,7 @@ check('wood cutting keeps its books: cuts only ever go up to a tree\'s toughness
       // stand near a tree, facing some way, and play; some visits end with a night going by
       const trees = area === 'forest' ? forestTrees : areaOf(area).props.filter(p => p.tree), t = must(trees[pick % trees.length], 'trees[pick % trees.length]');
       const x = t.x + dx, y = t.y + dy;
-      if (w.mage.hp > 0 && w.mage.state !== 'cast' && canStand(areaOf(area), x, y, w.mage.feet, stateIn(w, area).actors)) { w.mage.area = area; w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.spells.shots = []; }
+      if (w.mage.hp > 0 && w.mage.state !== 'cast' && canStand(areaIn(w, area), x, y, w.mage.feet, stateIn(w, area).actors)) { w.mage.area = area; w.mage.x = x; w.mage.y = y; w.mage.dir = d; w.spells.shots = []; }
       steps.forEach(i => step(i));
       if (night) step({ ...IDLE }, true);
     }

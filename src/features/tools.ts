@@ -9,13 +9,14 @@ import type { FeaturePreview, FeatureTools } from './kinds';
 import { descentTools } from './descent/dev/tools';
 import { growingTools } from './growing/dev/tools';
 import { mineTools } from './mine/dev';
+import { primerTools } from './primer/dev/tools';
 import { queenTools } from './queen/dev/tools';
 import { raisingTools } from './raising/dev/tools';
 import { siegeTools } from './siege/dev/tools';
 import { supperTools } from './supper/dev/tools';
 import { trailTools } from './trail/dev';
 
-const TOOLS: readonly FeatureTools[] = [mineTools, trailTools, growingTools, raisingTools, queenTools, descentTools, siegeTools, supperTools];
+const TOOLS: readonly FeatureTools[] = [mineTools, trailTools, growingTools, raisingTools, queenTools, descentTools, siegeTools, supperTools, primerTools];
 
 export const FEATURE_COMMANDS: Readonly<Record<string, Command>> = Object.fromEntries(TOOLS.flatMap(t => Object.entries(t.commands ?? {})));
 export const FEATURE_RECIPES: readonly Recipe[] = TOOLS.flatMap(t => [...t.recipes]);

@@ -22,8 +22,10 @@ export interface Jump {
 
 /** The story beat the arrival ends on: the mage has met the town and is free to walk. */
 const ARRIVED = 'tower';
-/** The beat before Maren has Wick show him the way to the tower. */
-const LANTERN_LIT = 'ask-maren';
+/** The beat that lets him loose in the square: from it he meets the villagers, each with a first job for him. */
+const LET_LOOSE = 'meet';
+/** The beat before Maren has Wick show him the way to the tower: the villagers' first jobs are done. */
+const JOBS_DONE = 'ask-maren';
 
 /** Play the week once and keep a save at each jump point, in the order they are reached. */
 export function makeJumps(seed = 1): Jump[] {
@@ -32,7 +34,8 @@ export function makeJumps(seed = 1): Jump[] {
   let arrived = false, evening = 0;
   playWeek(bot, {
     watch: events => {
-      if (w.story.beat === LANTERN_LIT) keep('lantern-lit', 'Day 1: the lantern lit');
+      if (w.story.beat === LET_LOOSE) keep('square', 'Day 1: in the square');
+      if (w.story.beat === JOBS_DONE) keep('first-jobs', 'Day 1: the first jobs done');
       if (!arrived && w.time.day === 1 && w.story.beat === ARRIVED) { arrived = true; keep('arrived', 'Day 1: arrival done'); }
       for (const e of events) if (e.type === 'day-started') keep(`day-${e.day}`, isDefenseDay(e.day) ? `Day ${e.day}: morning (raid)` : `Day ${e.day}: morning`);
       // the evening of a defense night, with the day's preparing done and the night still to come

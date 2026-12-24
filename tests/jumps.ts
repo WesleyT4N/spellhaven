@@ -16,7 +16,7 @@ import { must } from '../src/must';
 const jumps = makeJumps();
 const ids = jumps.map(j => j.id);
 assert.equal(new Set(ids).size, ids.length, 'no point twice');
-assert.deepEqual(ids.slice(0, 2), ['lantern-lit', 'arrived'], 'the first points are the lantern lit and the end of the arrival');
+assert.deepEqual(ids.slice(0, 3), ['square', 'first-jobs', 'arrived'], 'the first points are the square, the villagers\' first jobs done and the end of the arrival');
 for (let day = 2; day <= 8; day++) assert.ok(ids.includes(`day-${day}`), `the morning of day ${day} is there`);
 assert.ok(ids.includes('day-7-evening'), 'the evening before the defense night is there');
 
@@ -33,7 +33,8 @@ for (const j of jumps) {
     assert.ok(isDefenseDay(w.time.day) && w.time.minutes >= EVENING_START && !nightOn(w), `${j.id} is the evening of a night still to come`);
     assert.ok(w.defense.placed.length >= 3, `${j.id} has the defenses set (${w.defense.placed.length})`);
   }
-  if (j.id === 'lantern-lit') assert.deepEqual([w.time.day, w.story.beat], [1, 'ask-maren'], 'Maren is the one to see next');
+  if (j.id === 'square') assert.deepEqual([w.time.day, w.story.beat], [1, 'meet'], 'the villagers are still to be met');
+  if (j.id === 'first-jobs') assert.deepEqual([w.time.day, w.story.beat], [1, 'ask-maren'], 'Maren is the one to see next');
   if (j.id === 'arrived') {
     assert.equal(w.time.day, 1);
     assert.ok(w.story.guided && must(w.villagers.byId.maren, 'w.villagers.byId.maren').met, 'the arrival is behind him');

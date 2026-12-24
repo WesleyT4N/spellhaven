@@ -2,31 +2,31 @@
   "loop-world-step": {
     "loop.md": "05650c6733db",
     "world.md": "19f0a930615a",
-    "events.md": "c8ef8e6a62b6",
-    "saves.md": "315a9891a604"
+    "events.md": "2ea446148d0f",
+    "saves.md": "9c5e7d6146f2"
   },
   "world-time": {
-    "day-loop.md": "c5608e52c754",
+    "day-loop.md": "bdea1e73838c",
     "areas.md": "d7062a633217",
     "tide.md": "baaf5acecdbe",
     "land.md": "4f4b9c537947",
-    "saves.md": "315a9891a604"
+    "saves.md": "9c5e7d6146f2"
   },
   "mage-spells": {
     "mage.md": "9e6c135be9f6",
-    "runes.md": "9e32a30fdb63",
+    "runes.md": "d64ecdc7a3e2",
     "spells.md": "c34268caa7be",
     "states.md": "10290fb88d57",
     "skills.md": "3dd5b87c5943"
   },
   "gameplay": {
-    "content-tables.md": "c754b2a89788",
-    "features.md": "44358c4d3406",
-    "plugging-in.md": "6204a3a93075"
+    "content-tables.md": "c9c3e6844839",
+    "features.md": "dcb1762cde03",
+    "plugging-in.md": "553b8d3c2701"
   },
   "villagers-requests": {
     "villagers.md": "86741636713c",
-    "requests.md": "86ef48823407",
+    "requests.md": "46f6477b61af",
     "quests.md": "f1afa97ca4a4"
   },
   "store-alchemy": {
@@ -55,7 +55,8 @@
     "settings.md": "89ed956b62e8"
   },
   "story-week": {
-    "story.md": "3c887087cbed"
+    "story.md": "dee9d6875209",
+    "lessons.md": "6cca62717e2d"
   },
   "last-mages-trail": {
     "trail.md": "ec24fe278170"
@@ -77,20 +78,20 @@
     "hd-stage.md": "5b69062533f6",
     "ink-outlines.md": "04662e02f6a3",
     "ground-shadows.md": "7732cf6f6d40",
-    "sound.md": "cade97ea364d",
+    "sound.md": "e6a9ac49d2ba",
     "asset-lab.md": "9b0effcfa401"
   },
   "overview": {
-    "../ARCHITECTURE.md": "a82ee15c8f0e"
+    "../ARCHITECTURE.md": "9bf2e2842fa9"
   },
   "the-script": {
-    "script.md": "11ead511cf08"
+    "script.md": "e34a0b7b22e7"
   },
   "build-testing": {
-    "build.md": "fab3ad05e61a",
-    "testing.md": "2b093fc3af4b",
+    "build.md": "c9de07d66e08",
+    "testing.md": "bc08d1802f82",
     "releases.md": "de8cf10cd77c",
-    "verification-tools.md": "a8d5e4e0e7fb"
+    "verification-tools.md": "bea765d7f3a1"
   },
   "stand-ins": {
     "not-here-yet.md": "85f5bca647f0"

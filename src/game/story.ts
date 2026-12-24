@@ -14,16 +14,18 @@ import { canStand, feetMeet } from './area';
 import { AREAS, areaOf } from './areas';
 import { benchAt } from './areas/floors';
 import { STEP_HZ } from './clock';
-import { AGAIN, ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_MAGE, DEFAULT_TOWN, INTRO, LANTERN_GOALS, LINES, NAME_MAX, NAME_MIN, PATHS, type Aim } from './data/story';
+import { AGAIN, ARRIVE_AT, ARRIVE_MINUTES, ARRIVE_STEPS, beatRow, DAYS, DEFAULT_MAGE, DEFAULT_TOWN, INTRO, LESSONS, type LessonRow, LINES, NAME_MAX, NAME_MIN, PATHS, type Aim } from './data/story';
 import { VILLAGERS, villagerRow } from './data/villagers';
-import { eventsOf, type GameEvent } from './events';
+import type { GameEvent } from './events';
 import { IDLE, type Intent } from './intent';
 import { unlocked } from './progress';
 import { fill } from './script';
 import { learnShape, shapeKnown } from './runes';
 import { hearts, villagerActor, villagerAlive } from './villagers';
 import type { World } from './world';
-import { builtArea } from './here';
+import { areaIn, builtArea } from './here';
+import { questsLeft } from './requests';
+import { requestRow } from './data/requests';
 import { must } from '../must';
 
 /** A villager walking ahead of the mage along one of PATHS. */
@@ -87,7 +89,7 @@ export function cleanName(raw: string): string | null {
 }
 
 /**
- * Turn a fresh World into the start of a new game: noon on day 1, the mage at the bottom of the south road with one
+ * Turn a fresh World into the start of a new game: nine in the morning of day 1, the mage at the bottom of the south road with one
  * rune slot, and Maren waiting for him a little way up it. `name` is what the player called him (cleaned as a name is;
  * DEFAULT_MAGE if nothing usable is left). Called by newGame.
  */
@@ -139,13 +141,31 @@ function say(world: World, events: GameEvent[], villager: string, key: keyof typ
 
 // --- the beats -----------------------------------------------------------------------------------------------
 
+/** The lesson a beat is, if it is one (data/story.ts, LESSONS). */
+const lessonOf = (beat: string): LessonRow | undefined => LESSONS.find(l => l.beat === beat);
+
+/** Is there nothing more to a lesson: its job has ended one way or another (and he has heard the thanks, where the beat waits for them), or nobody is left to ask it? */
+function lessonOver(world: World, l: LessonRow): boolean {
+  const st = world.requests.byId[l.request];
+  if (!villagerAlive(world, l.villager)) return true;
+  // (a job whose day has only just begun is opened a moment after the day's beats are)
+  return st !== undefined && st.status !== 'open' && !(st.status === 'done' && l.told !== undefined && !st.thanked);
+}
+
+/** The arrival's next lesson that is not over (he may do them in any order), or on to Maren and the tower. */
+function nextLesson(world: World, events: GameEvent[]): void {
+  const next = LESSONS.find(l => INTRO.some(b => b.id === l.beat) && !lessonOver(world, l));
+  setBeat(world, events, next?.beat ?? 'ask-maren');
+}
+
 /** Is there nothing left for this beat to ask for, before it has even begun? Such a beat is passed over. */
 function moot(world: World, beat: string): boolean {
   if (beat === 'fen-warning') return !villagerAlive(world, 'fen');
   if (beat === 'bench') return unlocked(world, 'brewing');
   if (beat === 'brew') return world.tower.brew !== null;
   if (beat === 'place' || beat === 'ready') return world.defense.over;
-  return false;
+  const l = lessonOf(beat);
+  return l !== undefined && lessonOver(world, l);
 }
 
 /** Move on to the day's next beat that still means something, or to none. */
@@ -270,7 +290,7 @@ export function stepStory(world: World, intent: Intent, events: GameEvent[]): vo
 }
 
 /** Hearts of friendship with Old Fen before he teaches the Ring shape. Placeholder. */
-export const RING_LESSON_HEARTS = 1;
+export const RING_LESSON_HEARTS = 2;
 
 /**
  * Called by stepTalk (talk.ts) before a villager picks a line of their own: what the story has them say to
@@ -283,7 +303,11 @@ export function storyTalk(world: World, events: GameEvent[], villager: string): 
     // she calls Wick over to show him the way (stepStory sends him off on the next step), from wherever the hour has him on his own route
     s.lead = { path: 'lane', next: 1, go: false, back: false };
     setBeat(world, events, 'follow-wick');
-    return pages(world, 'sendOff');
+    // her washing may have been the last of the jobs: thanks for it comes first
+    const washing = world.requests.byId['maren-washing'], row = requestRow('maren-washing');
+    const owed = washing?.status === 'done' && !washing.thanked && row ? [told(world, row.thanks)] : [];
+    if (washing && owed.length) washing.thanked = true;
+    return [...owed, ...pages(world, 'sendOff')];
   }
   if (s.guided && s.beat === 'fen-warning' && villager === 'fen') { finish(world, events, 'fen-warning'); return pages(world, 'fenWarning'); }
   // once he is a friend, Old Fen teaches the Ring shape, guided or not (the forest's rune stone teaches Wall: lessons.ts)
@@ -302,23 +326,13 @@ export function storyAfter(world: World, events: GameEvent[]): void {
     if (e.type === 'granted' && e.reward.gold) s.tally.gold += e.reward.gold;
   }
   if (!s.guided) return;
+  const now = lessonOf(s.beat);
+  if (now && lessonOver(world, now)) { if (INTRO.some(b => b.id === now.beat)) nextLesson(world, events); else finish(world, events, now.beat); return; }
   const has = (type: GameEvent['type']): boolean => events.some(e => e.type === type);
   switch (s.beat) {
     case 'meet':
-      if (VILLAGERS.every(v => world.villagers.byId[v.id]?.dead || world.villagers.byId[v.id]?.met)) setBeat(world, events, 'lantern');
+      if (VILLAGERS.every(v => world.villagers.byId[v.id]?.dead || world.villagers.byId[v.id]?.met)) nextLesson(world, events);
       break;
-    case 'lantern': {
-      const st = world.requests.byId['wick-lantern'];
-      // no lantern to light any more, or nobody to light it for: straight on to the tower
-      if (!villagerAlive(world, 'wick') || !st || (st.status !== 'open' && st.status !== 'done')) { setBeat(world, events, 'tower'); break; }
-      if (st.status !== 'done') break;
-      // Wick's thanks runs on into sending him to Maren, who knows about the tower
-      const thanks = eventsOf(events, 'talk').find(e => e.villager === 'wick' && e.request === 'wick-lantern' && e.about === 'thanks');
-      if (thanks) thanks.more = [...(thanks.more ?? []), ...pages(world, 'askGran')];
-      else if (!st.thanked) break;
-      setBeat(world, events, 'ask-maren');
-      break;
-    }
     case 'ask-maren':
       // nobody to ask, or nobody for her to send: straight on to the tower
       if (!villagerAlive(world, 'maren') || !villagerAlive(world, 'wick')) setBeat(world, events, 'tower');
@@ -333,7 +347,7 @@ export function storyAfter(world: World, events: GameEvent[]): void {
     case 'tower':
       if (m.area === 'tower') { setBeat(world, events, 'home'); events.push({ type: 'story-card', card: 'home' }); }
       break;
-    case 'board': if (events.some(e => e.type === 'interact' && e.use === 'board') || has('request-taken')) finish(world, events, 'board'); break;
+    case 'board': if (events.some(e => (e.type === 'interact' && e.use === 'board') || (e.type === 'request-taken' && requestRow(e.request)?.source === 'board'))) finish(world, events, 'board'); break;
     case 'forest': if (m.area === 'forest') finish(world, events, 'forest'); break;
     case 'gather': if (has('gathered')) finish(world, events, 'gather'); break;
     case 'bench': if (has('repaired') || unlocked(world, 'brewing')) finish(world, events, 'bench'); break;
@@ -365,8 +379,8 @@ function spotOf(world: World, aim: Aim): Spot | null {
   }
   // (the bench goes up to the workshop with that floor)
   if (aim.prop === 'bench') aim = benchAt(world);
-  const area = AREAS[aim.area], p = aim.prop ? area?.props.find(q => q.id === aim.prop) : undefined;
-  if (!area) return null;
+  if (!AREAS[aim.area]) return null;
+  const area = areaIn(world, aim.area), p = aim.prop ? area.props.find(q => q.id === aim.prop) : undefined;
   return p ? { area: area.id, x: p.x, y: p.y, up: p.foot.y + 6 } : { area: area.id, x: area.start.x, y: area.start.y, up: 0 };
 }
 
@@ -379,10 +393,13 @@ export function objective(world: World): Objective | null {
     const left = VILLAGERS.filter(v => !world.villagers.byId[v.id]?.dead && !world.villagers.byId[v.id]?.met);
     goal = fill(goal, { n: VILLAGERS.length - left.length, of: VILLAGERS.length });
     aims = left.map(v => ({ villager: v.id }));
-  } else if (row.id === 'lantern') {
-    const st = world.requests.byId['wick-lantern'];
-    if (st?.status === 'done') { goal = LANTERN_GOALS.told; hint = undefined; aims = [{ villager: 'wick' }]; }
-    else if (!st?.taken) { goal = LANTERN_GOALS.ask; hint = undefined; aims = [{ villager: 'wick' }]; }
+  }
+  const l = lessonOf(row.id);
+  if (l) {
+    const st = world.requests.byId[l.request];
+    if (st?.status === 'done') { goal = l.told ?? goal; hint = undefined; aims = [{ villager: l.villager }]; }
+    else if (!st?.taken) { goal = l.ask; hint = undefined; aims = [{ villager: l.villager }]; }
+    else aims = questsLeft(world, l.request).slice(0, 1).map(prop => ({ area: 'town', prop }));
   }
   return { beat: row.id, goal, hint, spots: aims.map(a => spotOf(world, a)).filter((p): p is Spot => p !== null) };
 }

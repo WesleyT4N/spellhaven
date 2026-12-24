@@ -18,6 +18,7 @@ export interface Topic {
 export const WEEK = 'week';
 
 const topics = {
+  lessons: { label: 'Learning to cast', icon: 'rune_ember_20', pages: ['lessons'] },
   hills: { label: 'Hills and ledges', icon: 'icon_stone', pages: ['height'] },
   queen: { label: 'The mage queen', icon: 'icon_boss', pages: ['the-way-down', 'the-duel', 'the-last-attack', 'the-supper'] },
   tower: { label: 'The tower', icon: 'icon_deepstone', pages: ['raising-the-tower', 'tower-upgrades', 'furniture'] },

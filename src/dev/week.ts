@@ -2,7 +2,7 @@
 // villagers' requests each day, trips to the forest, the bench, the defenses and the night. It follows what the
 // game points at (the story's beat, the open requests) and keeps books on the way. `npm run week` prints them.
 // Two players: a prepared one who brews, crafts and sets defenses, and a lazy one who only shows up for the night.
-import { builtArea } from '../game/here';
+import { areaIn, builtArea } from '../game/here';
 import { runErrands } from '../features/tools';
 import { propStateOf } from '../game/states';
 import { alive, vecOf, type Dir } from '../game/actors';
@@ -19,8 +19,10 @@ import { DEFENSE, INN_DOOR, innHealth, nightOn, placeSpot } from '../game/defens
 import type { GameEvent } from '../game/events';
 import { ripe } from '../game/gather';
 import { unlocked } from '../game/progress';
-import { boardRequests, handIn, leaves, openRequests } from '../game/requests';
+import { boardRequests, handIn, leaves, openRequests, questsLeft } from '../game/requests';
+import { BOULDER, TARGET_BOLT, TARGET_SPRAY } from '../game/data/requestProps';
 import { REQUESTS, type RequestRow } from '../game/data/requests';
+import { LESSONS } from '../game/data/story';
 import { VILLAGERS } from '../game/data/villagers';
 import { hearts } from '../game/villagers';
 import { storeOpen } from '../game/store';
@@ -276,6 +278,20 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
       if (want && have(want.item) >= want.count) attempt(`hand in ${r.id}`, () => !!bot.talk(r.from));
     }
   }
+  /** One of the casting lessons: ask for the job, then the small spell it takes. */
+  function lesson(beat: string): void {
+    const l = must(LESSONS.find(o => o.beat === beat), `the lesson ${beat}`), st = w.requests.byId[l.request];
+    if (st?.status !== 'open' || !st.taken) { attempt(`talk to ${l.villager}`, () => !!bot.talk(l.villager)); if (beat !== 'practice' || !open(l.request)) return; }
+    const target = (id: string): Point => must(areaIn(w, 'town').props.find(p => p.id === id), `the prop ${id}`);
+    if (beat === 'lantern') attempt('light the lantern', () => bot.shootProp('town', 'lantern', FIRE));
+    if (beat === 'field') for (const id of questsLeft(w, l.request)) { if (!questsLeft(w, l.request).includes(id)) continue; bot.rest(10); attempt(`water ${id}`, () => bot.castAt('town', target(id), WATER, 30)); }
+    if (beat === 'boulder') attempt('break the boulder', () => bot.castAt('town', target(BOULDER), EARTH, 50));
+    if (beat === 'washing') attempt('dry the washing', () => bot.castAt('town', target('washing'), WIND, 50));
+    if (beat === 'practice') {
+      attempt('hit the straw target', () => bot.shootProp('town', TARGET_BOLT, { runes: WIND, shape: 'bolt' }));
+      attempt('knock the dummies down', () => bot.castAt('town', target(TARGET_SPRAY), { runes: WIND, shape: 'spray' }, 60));
+    }
+  }
   /** Old Fen's wound: healed by magic once his staff holds the two runes it takes, or eased with a healing potion. */
   function mendFen(): void {
     if (!open('fen-wound')) return;
@@ -313,11 +329,8 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
         else if (beat === 'name') bot.act({ kind: 'name', name: 'Elm Bay' });
         else if (beat === 'follow-maren') follow('maren', beat);
         else if (beat === 'meet') { const left = VILLAGERS.find(v => !must(w.villagers.byId[v.id], `the record of ${v.id}`).met); if (left) attempt(`meet ${left.id}`, () => !!bot.talk(left.id)); }
-        else if (beat === 'lantern') {
-          const st = w.requests.byId['wick-lantern'];
-          if (st?.status === 'open' && st.taken) attempt('light the lantern', () => bot.shootProp('town', 'lantern', FIRE));
-          else attempt('talk to Wick', () => !!bot.talk('wick'));
-        } else if (beat === 'ask-maren') attempt('ask Maren the way to the tower', () => !!bot.talk('maren'));
+        else if (LESSONS.some(l => l.beat === beat)) lesson(beat);
+        else if (beat === 'ask-maren') attempt('ask Maren the way to the tower', () => !!bot.talk('maren'));
         else if (beat === 'follow-wick') follow('wick', beat);
         else break;
       }
@@ -326,7 +339,7 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     2: () => {
       takeBoard();
       attempt('talk to Old Fen', () => !!bot.talk('fen'));
-      if (open('tobin-plots')) for (const p of builtArea(w, 'town').props.filter(q => q.id.startsWith('plot-'))) { bot.rest(10); attempt(`water ${p.id}`, () => bot.castAt('town', p, WATER, 30)); }
+      lesson('practice');
       if (open('maren-hearth')) attempt('light the hearth', () => bot.shootProp('town', 'hearth', FIRE));
       chores();
       if (!opts.lazy) { forest(hunting(), EVENING_START); handIns(); }

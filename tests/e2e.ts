@@ -181,7 +181,7 @@ try {
     // requests: on day 2 the board holds notes, confirm takes the first, and the log (J) lists it once the world steps
     await game.hook(r => r.reset(5));
     await game.run('calm; day 1; wait 1; tp 26.7 12.8; face n; interact; ui confirm; shot board-taken; ui cancel; wait 2');
-    assert.ok(await game.hook(r => r.world.time.day === 2 && r.world.requests.byId['tobin-plots']?.taken === true), 'the first note on the board was taken');
+    assert.ok(await game.hook(r => r.world.time.day === 2 && r.world.requests.byId['maren-hearth']?.taken === true), 'the first note on the board was taken');
     await game.run('requests; shot request-log');
     assert.equal(await game.hook(r => r.overlays()), 1);
     await game.run('requests');

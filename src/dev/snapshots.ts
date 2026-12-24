@@ -28,7 +28,7 @@ export interface Recipe {
 
 /** The recipes, in the menu's order within each topic. */
 export const RECIPES: Recipe[] = [
-  { id: 'tower-guide', topic: 'week', label: 'Maren sends Wick to lead you', from: 'lantern-lit', script: 'clear; tp 21.3 13.4; face n; wait 2' },
+  { id: 'tower-guide', topic: 'week', label: 'Maren sends Wick to lead you', from: 'first-jobs', script: 'clear; tp 21.3 13.4; face n; wait 2' },
   { id: 'town-morning', topic: 'villagers', label: 'A free morning in town', from: 'day-2', script: 'area town' },
   { id: 'forest', topic: 'forest', label: 'Gathering', from: 'day-3', script: 'area forest' },
   { id: 'beach', topic: 'beach', label: 'Low tide', from: 'day-3', script: 'area beach' },

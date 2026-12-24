@@ -499,6 +499,8 @@ function oakStump(): Model { const k = new Kit(14, 20); k.wall(0, 12, 26, 23, -3
 function pineStump(): Model { const k = new Kit(8, 10); k.drum(6, 2, 0, 0, 7, 6).lid(1, 0, 15, 4, 7); return k.m; }
 export function bush(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 8, 4, 0.6); return k.m; }
 function rock(): Model { const k = new Kit(16, 27); k.puff(0, 0, 32, 31, -2, 6, 4); return k.m; }
+/** The boulder on Isolde's doorstep, whole or cracked: a rock three times the size. */
+function boulder(): Model { const k = new Kit(24, 41); k.puff(0, 0, 48, 47, -3, 11, 6); return k.m; }
 
 /** The pieces of the picture of the stairs up that the steps of both stairs wear: a tread, dark at the back and light along its worn front edge, and the riser under it. */
 const STEP = { path: 'props/tower-stairs.png', tread: T(8, 48, 20, 3), riser: T(9, 51.1, 16, 0.8) } as const;
@@ -633,6 +635,7 @@ export const SOURCES: Readonly<Record<string, Model[]>> = {
   'props/trees/pine-stump.png': [pineStump()],
   'props/bush.png': [bush()],
   'props/rock.png': [rock()],
+  'props/boulder.png': [boulder()], 'props/boulder-cracked.png': [boulder()],
   'props/tower-room.png': [room()], 'props/tower-room-ruin.png': [room()],
   'props/tower-top-room.png': [room(holeAt(HATCH))], 'props/tower-workshop-room.png': [room(holeAt(WORK_HATCH))],
   'props/tower-stairs.png': [stairsUp()],

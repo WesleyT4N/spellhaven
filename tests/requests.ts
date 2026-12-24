@@ -6,13 +6,14 @@ import { AREAS, areaOf } from '../src/game/areas';
 import { countItem } from '../src/game/bag';
 import { ITEMS } from '../src/game/data/items';
 import { MONSTERS } from '../src/game/data/monsters';
+import { LESSONS } from '../src/game/data/story';
 import { ALL_REQUESTS, ASKED, DAILIES, DAILY, REQUESTS, requestRow, type Goal } from '../src/game/data/requests';
 import { SPELLS } from '../src/game/data/spells';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import {
-  boardRequests, handIn, lastDay, leaves, noteDeed, openRequests, propStage, requestProgress, stepRequests, takenRequests, trackedRequest, villagerMark,
+  boardRequests, handIn, lastDay, leaves, noteDeed, openRequest, openRequests, propStage, requestProgress, stepRequests, takenRequests, trackedRequest, villagerMark,
 } from '../src/game/requests';
 import { landEffect } from '../src/game/effects';
 import { IDLE } from '../src/game/intent';
@@ -20,7 +21,7 @@ import { propStateOf, STATE_STEPS } from '../src/game/states';
 import { hearts, HEART_POINTS } from '../src/game/villagers';
 import { loadSave, saveText } from '../src/game/save';
 import { newGame, newWorld, WORLD_VERSION, type World } from '../src/game/world';
-import { spellArea, stateIn } from '../src/game/here';
+import { areaIn, spellArea, stateIn } from '../src/game/here';
 import { must } from '../src/must';
 import { obj, parseObj } from './helpers/json';
 
@@ -39,7 +40,7 @@ const meet = (who: string): string => `${SPOT[who]}; face n; interact; wait 2`;
 const talk = (who: string): string => `${SPOT[who]}; face n; interact; wait 2`;
 
 // --- the table ------------------------------------------------------------------------------------------------
-assert.equal(REQUESTS.length, 10, 'the ten requests of the first week');
+assert.equal(REQUESTS.length, 13, 'the requests of the first week');
 assert.equal(new Set(REQUESTS.map(r => r.id)).size, REQUESTS.length, 'request ids are unique');
 for (const v of VILLAGERS) assert.ok(REQUESTS.some(r => r.from === v.id), `${v.id} asks for something`);
 for (const r of REQUESTS) {
@@ -52,7 +53,11 @@ for (const r of REQUESTS) {
   assert.ok(r.hearts >= 1 && (r.reward.gold ?? 0) > 0 && (r.reward.xp ?? 0) > 0, `${r.id}: pays gold, XP and hearts`);
   for (const i of r.reward.items ?? []) assert.ok(ITEMS.some(x => x.id === i.item), `${r.id}: reward item ${i.item} exists`);
   if (r.hintSpell) assert.ok(SPELLS.some(s => s.id === r.hintSpell), `${r.id}: hints at a real spell`);
-  const propIds = new Set(town.props.map(p => p.id));
+  // (what a job stands in the town itself is there once he has it)
+  const own = newWorld(1);
+  openRequest(own, [], r.id);
+  must(own.requests.byId[r.id], r.id).taken = true;
+  const propIds = new Set([...town.props, ...areaIn(own, r.area).props].map(p => p.id));
   const checkTarget = (t: Goal & { kind: 'tag' } | NonNullable<typeof r.spoil>): void => {
     // a request the sea spoils (a 'tide' goal) has no tag or target to its spoil
     const target = t.target;
@@ -85,9 +90,9 @@ for (const r of REQUESTS) {
   assert.ok(!nested(r.goal, false), `${r.id}: no items goal under 'all'`);
   if (r.spawn) assert.ok(canStand(town, r.spawn.x, r.spawn.y, r.spawn.feet), `${r.id}: what it puts on the map has room`);
 }
-// every request but the one that waits on the defense night has at least two ways to solve it, as the design asks
+// every request but the lessons and the one that waits on the defense night has at least two ways to solve it, as the design asks
 for (const r of REQUESTS) {
-  if (r.id === 'isolde-thorns' || r.id === 'fen-wards' || r.id === 'wick-lantern' || r.id === 'tobin-plots') continue;
+  if (r.id === 'isolde-thorns' || r.id === 'fen-wards' || LESSONS.some(l => l.request === r.id)) continue;
   assert.ok(r.goal.kind === 'any' && r.goal.of.length >= 2, `${r.id} can be solved more than one way`);
 }
 // the thorns Isolde wants drop from the monster her note names, and firewood grows in the forest
@@ -98,14 +103,14 @@ assert.ok(areaOf('forest').props.filter(p => p.plant === 'deadwood').length >= 3
 {
   const w = newWorld(1);
   assert.deepEqual(play(w, 'wait 1'), [], 'a new world has its first day\'s requests open already');
-  assert.deepEqual(openRequests(w).map(r => r.id), ['wick-lantern']);
+  assert.deepEqual(openRequests(w).map(r => r.id), ['wick-lantern', 'tobin-plots', 'isolde-boulder', 'maren-washing']);
   assert.equal(villagerMark(w, 'wick'), 'ask', 'Wick has something to ask');
-  assert.equal(villagerMark(w, 'maren'), null);
+  assert.equal(villagerMark(w, 'fen'), null);
   assert.deepEqual(boardRequests(w), [], 'the board is empty on day 1');
   // the next morning the board fills
   const morning = play(w, 'day 1; wait 1');
-  assert.ok(has(morning, 'request-opened', 'tobin-plots') && has(morning, 'request-opened', 'maren-hearth'));
-  assert.deepEqual(boardRequests(w).map(r => r.id), ['tobin-plots', 'maren-hearth']);
+  assert.ok(has(morning, 'request-opened', 'fen-targets') && has(morning, 'request-opened', 'maren-hearth'));
+  assert.deepEqual(boardRequests(w).map(r => r.id), ['maren-hearth']);
   assert.equal(propStage(w, 'town', 'hearth'), 1, 'the hearth is cold while Maren\'s request is open');
   assert.deepEqual(play(w, 'wait 30').filter(e => e.type.startsWith('request')), [], 'nothing more happens until something is done');
 }
@@ -171,7 +176,7 @@ assert.ok(areaOf('forest').props.filter(p => p.plant === 'deadwood').length >= 3
   // Sprinkle wets the plot in front of him
   const one = play(w, 'tp 3.8 21.5; face e; rune 2; cast; wait 60');
   assert.deepEqual(eventsOf(one, 'request-progress').map(e => [e.request, e.done, e.of]), [['tobin-plots', 1, 6]]);
-  assert.ok(has(one, 'request-taken', 'tobin-plots'), 'making a start takes a board request');
+  assert.ok(has(one, 'request-taken', 'tobin-plots'), 'making a start takes a request nobody has asked him for yet');
   assert.equal(propStage(w, 'town', 'plot-1'), 1);
   assert.equal(propStage(w, 'town', 'plot-2'), 0);
   assert.deepEqual(requestProgress(w, 'tobin-plots'), { done: 1, of: 6 });
@@ -193,7 +198,7 @@ assert.ok(areaOf('forest').props.filter(p => p.plant === 'deadwood').length >= 3
   assert.equal(countItem(w.bag, 'stew'), 1);
 }
 {
-  const w = worldOn(2, meet('maren'));
+  const w = worldOn(2, `${meet('maren')}; ${talk('maren')}`); // (the second talk is about her washing)
   play(w, 'give firewood 2');
   assert.equal(villagerMark(w, 'maren'), null, 'two bundles are not enough');
   assert.deepEqual(requestProgress(w, 'maren-hearth'), { done: 2, of: 3 }, 'the log counts what is in the bag');
@@ -232,7 +237,7 @@ for (const [name, runes] of [['wind', 'rune 4'], ['water', 'rune 2']] as const) 
 
 // --- request 5: thorns handed in ------------------------------------------------------------------------------
 {
-  const w = worldOn(3, meet('isolde'));
+  const w = worldOn(3, `${meet('isolde')}; ${talk('isolde')}`); // (the second talk is about her boulder)
   assert.deepEqual(handIn(must(requestRow('isolde-thorns'), "requestRow('isolde-thorns')").goal), { kind: 'items', item: 'thorn', count: 3 });
   play(w, 'take isolde-thorns; give thorn 3');
   assert.equal(villagerMark(w, 'isolde'), 'give');

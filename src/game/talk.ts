@@ -74,7 +74,9 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     const request = !story && !injured(a) && rec.met ? requestTalk(world, events, row.id) : null;
     // what they have seen the mage do, or been told he did: before a reminder, the time of day and small talk
     const news = !story && !injured(a) && rec.met && (!request || request.about === 'remind') ? newsTalk(world, row.id) : null;
-    const asked = news === null ? request : null;
+    // the villagers who have a first job for him ask it as they meet him (story.ts, LESSONS)
+    const first = !story && !injured(a) && !rec.met && world.story.guided ? requestTalk(world, events, row.id) : null;
+    const asked = first ?? (news === null ? request : null);
     if (story) line = must(story[0], 'a story line');
     else if (injured(a)) line = row.talk.hurt;
     else if (!rec.met) line = row.talk.hello;
@@ -85,7 +87,8 @@ export function stepTalk(world: World, events: GameEvent[]): void {
     rec.met = true;
     // any line of the script may name the town and the mage
     line = told(world, line);
-    events.push(asked ? { type: 'talk', villager: row.id, line, request: asked.request, about: asked.about }
+    events.push(first ? { type: 'talk', villager: row.id, line, more: [told(world, first.line)], request: first.request, about: first.about }
+      : asked ? { type: 'talk', villager: row.id, line, request: asked.request, about: asked.about }
       : story && story.length > 1 ? { type: 'talk', villager: row.id, line, more: story.slice(1) } : { type: 'talk', villager: row.id, line });
     if (rec.talkedDay !== world.time.day) {
       rec.talkedDay = world.time.day;

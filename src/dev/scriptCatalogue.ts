@@ -2,7 +2,7 @@
 // Worked out from the game's own tables, so a new villager, request, spell or story beat brings its entries with
 // it. The tests check script/script.json against this list (tests/script.ts), scripts/scriptsync.ts sends it to
 // the script editor page with the words, and checkScript() is what both use to say what is wrong with a script.
-import { INTRO, DAYS, LINES, CARDS, NAME_MAX, NAME_MIN } from '../game/data/story';
+import { INTRO, DAYS, LESSONS, LINES, CARDS, NAME_MAX, NAME_MIN } from '../game/data/story';
 import { ALL_REQUESTS, ASKED } from '../game/data/requests';
 import { DEEDS, type DeedId } from '../game/data/deeds';
 import { SPELLS } from '../game/data/spells';
@@ -16,12 +16,11 @@ const STORY: Record<keyof typeof LINES, { who: string; group: string; label: str
   welcome: { who: 'maren', group: 'The arrival', label: 'Maren meets the mage', note: 'On the south road, the first time the mage talks to her. The naming screen opens after the last page.' },
   named: { who: 'maren', group: 'The arrival', label: 'Maren hears the name', note: 'Right after the town is named. She then walks to the square.' },
   square: { who: 'maren', group: 'The arrival', label: 'Maren in the square', note: 'When she and the mage reach the square.' },
-  askGran: { who: 'wick', group: 'The arrival', label: 'Wick sends the mage to Maren', note: 'Added after his thanks for the lantern. The next goal is to talk to Maren.' },
   sendOff: { who: 'maren', group: 'The arrival', label: 'Maren has Wick show the way', note: 'When the mage talks to her after the lantern. The last page is said to Wick, who answers next.' },
   wickLeads: { who: 'wick', group: 'The arrival', label: 'Wick sets off to lead', note: 'His answer, right after Maren tells him to show the mage the way. He then runs ahead up the lane.' },
   lane: { who: 'wick', group: 'The arrival', label: 'Wick at the end of the lane', note: 'Where he stops, by the sign for the tower.' },
   fenWarning: { who: 'fen', group: 'Later days', label: 'Fen warns of the first night', note: 'Day 3, the day before the first defense night, when the defenses unlock. A night comes every third day.' },
-  ringLesson: { who: 'fen', group: 'Later days', label: 'Fen teaches the Ring shape', note: 'The first time the mage talks to Fen once they are friends (one heart). The mage learns the Ring shape as it opens: spells spread out all around him. Steam, Heal, Mist and Sandstorm are rings by nature and wait for it.' },
+  ringLesson: { who: 'fen', group: 'Later days', label: 'Fen teaches the Ring shape', note: 'The first time the mage talks to Fen once they are good friends (two hearts: his target practice on day 2 gives the first). The mage learns the Ring shape as it opens: spells spread out all around him. Steam, Heal, Mist and Sandstorm are rings by nature and wait for it.' },
 };
 const SPEAKERS: Partial<Record<string, { who: string }>> = STORY;
 /** The villager who says one of the story's speeches (a key of LINES), by id. */
@@ -88,9 +87,11 @@ export function scriptCatalogue(): ScriptEntry[] {
     add({ id: `beat.${b.id}.hint`, section: 'Story', group, label: `Goal "${b.id}": how`, note: 'How to do it, under the goal in the quest log. Leave it empty for none. A word in square brackets becomes the key for that action.', max: 44, min: 0, tokens: keys });
     add({ id: `beat.${b.id}.touch`, section: 'Story', group, label: `Goal "${b.id}": how, on a touch screen`, note: 'Shown instead of the line above on a phone or tablet, where there are buttons and no keys. Leave it empty to reuse the line above when it names no key.', max: 44, min: 0 });
   }
-  const lantern = { section: 'Story', group: 'Goals: the arrival', max: 40 };
-  add({ ...lantern, id: 'beat.lantern.ask', label: 'Goal "lantern", before Wick has asked', note: 'Stands in for the lantern goal until the mage has talked to Wick.' });
-  add({ ...lantern, id: 'beat.lantern.told', label: 'Goal "lantern", once it is lit', note: 'Stands in for the lantern goal after the lantern is lit, until Wick has said thanks.' });
+  for (const l of LESSONS) {
+    const who = nameOf(l.villager), goal = { section: 'Story', group: INTRO.some(b => b.id === l.beat) ? 'Goals: the arrival' : 'Goals: day 2', max: 40 };
+    add({ ...goal, id: `beat.${l.beat}.ask`, label: `Goal "${l.beat}", before ${who} has asked`, note: `Stands in for the ${l.beat} goal until the mage has talked to ${who}.` });
+    if (l.told !== undefined) add({ ...goal, id: `beat.${l.beat}.told`, label: `Goal "${l.beat}", once it is done`, note: `Stands in for the ${l.beat} goal after the job is done, until ${who} has said thanks.` });
+  }
   add({ id: 'names.town', section: 'Story', group: 'Town names', label: 'Names the naming screen offers', note: `One name per line, ${NAME_MIN} to ${NAME_MAX} letters. The first is what the town is called if the player never names it.`, max: NAME_MAX, most: 10 });
   add({ id: 'names.mage', section: 'Story', group: 'The mage\'s name', label: 'The mage\'s name', note: `${NAME_MIN} to ${NAME_MAX} letters. Written in on the naming screen as a new game begins: it is the mage's name unless the player types another, and in a game that is not a new one. Lines say {name} wherever it goes.`, max: NAME_MAX });
 

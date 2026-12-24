@@ -88,6 +88,8 @@ export function assertRoom(w: World): void {
   for (const p of furniture(w)) assert.equal(placeRefusal(w, p.id, { x: p.x, y: p.y }), null, `${p.id} fits its own spot`);
   // an untouched room is the one its upgrades have made
   assert.equal(areaIn(w, 'tower'), roomAsBuilt(w));
+  // (the town too, once nothing of the first days' lessons stands in it)
+  play(w, 'day 9; wait 1');
   assert.equal(areaIn(w, 'town'), areaOf('town'));
 }
 

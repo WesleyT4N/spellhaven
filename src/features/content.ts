@@ -13,6 +13,7 @@ import { growingContent } from './growing/content';
 import { GROWING_USES } from './growing/rules/tables';
 import type { FeatureContent, ShelfRow } from './kinds';
 import { mineContent } from './mine/content';
+import { primerContent } from './primer/content';
 import { queenContent } from './queen/content';
 import { raisingContent } from './raising/content';
 import { RAISING_USES } from './raising/rules/tables';
@@ -21,7 +22,7 @@ import { supperContent } from './supper/content';
 import { SUPPER_USES } from './supper/rules/tables';
 import { trailContent } from './trail/content';
 
-const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent, queenContent, descentContent, siegeContent, supperContent];
+const CONTENT: readonly FeatureContent[] = [mineContent, trailContent, growingContent, raisingContent, queenContent, descentContent, siegeContent, supperContent, primerContent];
 
 export const FEATURE_MONSTERS: readonly MonsterRow[] = CONTENT.flatMap(c => c.monsters ?? []);
 export const FEATURE_ITEMS: readonly ItemRow[] = CONTENT.flatMap(c => c.items ?? []);

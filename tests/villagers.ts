@@ -135,6 +135,7 @@ assert.ok(canStand(areaOf('town'), maren.x, maren.y, maren.feet, [w.mage]), 'Mar
 
 // talking: the first line is a hello, later ones go round the daytime lines, and the villager turns to the mage
 w = newWorld();
+must(w.requests.byId['maren-washing'], 'her first job').status = 'closed'; // (she would ask that first)
 events = play(w, 'tp 20.5 12.4; face e; interact');
 const row = must(villagerRow('maren'), "villagerRow('maren')");
 assert.deepEqual(eventsOf(events, 'talk'), [{ type: 'talk', villager: 'maren', line: told(w, row.talk.hello) }]);

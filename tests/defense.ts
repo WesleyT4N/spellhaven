@@ -413,7 +413,7 @@ for (const row of MONSTERS.filter(m => !m.own)) {
 {
   /** Whether a point is on a road (dirt or cobbles), or within a few pixels of one at a bend. */
   const onRoad = (x: number, y: number): boolean => [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]].some(([dx = 0, dy = 0]) => { const t = terrainAtPx(town, x + dx, y + dy); return t === 'dirt' || t === 'cobble'; });
-  const gates = Object.keys(GATES), ways = raidWays(fresh('calm; day 6'), gates);
+  const gates = Object.keys(GATES), ways = raidWays(fresh('calm; day 6; wait 1'), gates);
   assert.deepEqual(ways.map(w => w.gate), gates);
   for (const { gate, points } of ways) {
     const from = must(GATES[gate], gate), end = must(points.at(-1), 'its end');

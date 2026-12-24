@@ -42,6 +42,7 @@ CUTS = {
     "rock-chip": (0.4, 1.5), "rock-break": (0.0, 2.4), "mite-lunge": (0.0, 1.2), "slime-spit": (0.0, 1.45),
     "hole-open": (0.0, 2.6), "mine-ladder": (0.0, 2.2), "mine-lift": (0.1, 2.4),
     "boss-arrive": (0.0, 2.4), "hit-weak": (0.0, 0.5),
+    "target-break": (0.0, 0.5), "target-thud": (0.72, 1.3), "dummy-knock": (0.48, 1.4), "dummy-up": (0.0, 0.8),
 }
 # A generated effect whose take was right but sat too low or too high: an ffmpeg audio filter run on the download first.
 FILTERS = {

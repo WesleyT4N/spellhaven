@@ -165,6 +165,15 @@ const UPGRADES: Record<number, (world: Json) => void> = {
     town.xp = Math.max(jobs + 10 * nights, paid ? 30 + 15 * (paid - 1) : 0);
     delete town.jobs;
   },
+  // 31 to 32: the casting lessons (features/primer/). What their targets hold is filled in as a new world's. The jobs of days that
+  // have already begun were never asked, so they count as let go: the story goes past them, and what waits for them can come.
+  31: world => {
+    const rs = world.requests, day = isObject(world.time) && isNumber(world.time.day) ? world.time.day : 1;
+    if (!isObject(rs) || !isObject(rs.byId)) return;
+    for (const id of ['tobin-plots', 'isolde-boulder', 'maren-washing', ...(day > 1 ? ['fen-targets'] : [])]) {
+      if (!isObject(rs.byId[id])) rs.byId[id] = { status: 'expired', taken: false, counts: [], opened: 1, ended: 1, thanked: true };
+    }
+  },
 };
 
 /** Read save text back into a World, brought up to this build's version. Null if it cannot be. */

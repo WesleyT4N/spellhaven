@@ -10,6 +10,7 @@ import { DESCENT_BURSTS, DESCENT_STEADY, descentLook } from './descent/look/look
 import { GROWING_BURSTS, GROWING_STEADY, growingLook } from './growing/look/look';
 import type { Blow, Bursts, DayGrowth, FeatureLook } from './kinds';
 import { MINE_BURSTS, mineLook } from './mine/look';
+import { PRIMER_BURSTS, primerLook } from './primer/look/look';
 import { QUEEN_BURSTS, QUEEN_STEADY, queenLook } from './queen/look/look';
 import { RAISING_BURSTS, RAISING_STEADY, raisingLook } from './raising/look/look';
 import { SIEGE_BURSTS, siegeLook } from './siege/look/look';
@@ -28,10 +29,10 @@ const look = <E extends FeatureEvent>(l: FeatureLook<E>) => ({
   grew: (world: World): DayGrowth | null => l.grew?.(world) ?? null,
 });
 
-const LOOKS = [look(mineLook), look(trailLook), look(growingLook), look(raisingLook), look(queenLook), look(descentLook), look(siegeLook), look(supperLook)];
+const LOOKS = [look(mineLook), look(trailLook), look(growingLook), look(raisingLook), look(queenLook), look(descentLook), look(siegeLook), look(supperLook), look(primerLook)];
 
 /** The features' effects, by name: the ones that play once, and the ones that go on while they are held. */
-export const FEATURE_BURSTS = { ...MINE_BURSTS, ...TRAIL_BURSTS, ...GROWING_BURSTS, ...RAISING_BURSTS, ...QUEEN_BURSTS, ...DESCENT_BURSTS, ...SIEGE_BURSTS, ...SUPPER_BURSTS } satisfies Bursts;
+export const FEATURE_BURSTS = { ...MINE_BURSTS, ...TRAIL_BURSTS, ...GROWING_BURSTS, ...RAISING_BURSTS, ...QUEEN_BURSTS, ...DESCENT_BURSTS, ...SIEGE_BURSTS, ...SUPPER_BURSTS, ...PRIMER_BURSTS } satisfies Bursts;
 export const FEATURE_STEADY = { ...TRAIL_STEADY, ...GROWING_STEADY, ...RAISING_STEADY, ...QUEEN_STEADY, ...DESCENT_STEADY } satisfies Bursts;
 export const FEATURE_STRIKES: Readonly<Record<string, SoundName>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.strikes)));
 export const FEATURE_MUSIC: Readonly<Record<string, MusicName>> = Object.fromEntries(LOOKS.flatMap(l => Object.entries(l.music)));

@@ -77,11 +77,16 @@ for (const r of ASKED) {
 // magic in plain sight: a fireball at the washing scorches it, and somebody watching says so once
 {
   const w = gossipTown();
-  play(w, 'tp 17.2 11; face n');
+  must(w.requests.byId['maren-washing'], 'her first job').status = 'closed'; // (it is on the line, wet)
+  play(w, 'stage town washing 0; tp 17.2 11; face n');
   const events: GameEvent[] = [];
   for (let i = 0; i < 2; i++) events.push(...play(w, 'rune 1; cast; wait 90'));
   assert.equal(timesDone(w, 'burnt-washing'), 1, 'it burns once');
   const said = eventsOf(events, 'witnessed');
+  // while it is Maren's first job, fire does nothing to it, and nobody has anything to say
+  const first = gossipTown();
+  play(first, 'tp 17.2 11; face n; rune 1; cast; wait 90');
+  assert.deepEqual([propStage(first, 'town', 'washing'), timesDone(first, 'burnt-washing')], [1, 0]);
   assert.equal(said.length, 1);
   assert.equal(said[0]?.line, lines(`villager.${said[0]?.villager ?? ''}.saw.bad`)[0]);
 }
@@ -218,6 +223,7 @@ assert.deepEqual([0, 1, 2, 3].map(n => toldCount(2, n)), [2, 6, 10, 14], 'two be
   }
   // scorched washing is clean on the line again the next morning
   const w = gossipTown();
+  must(w.requests.byId['maren-washing'], 'her first job').status = 'closed';
   setPropStage(w, 'town', 'washing', 2);
   w.time.minutes = 20 * 60;
   play(w, 'area tower; tp 6.3 5.9; face e; sleep');
