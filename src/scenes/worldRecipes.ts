@@ -15,7 +15,7 @@ const impact = (ramp: Emitter['ramp'], bits: Emitter['kind']): Emitter[] => [
   { at: 'hit', n: 7, kind: bits, shape: { sphere: 2 }, spread: 90, up: [10, 40], grav: 220, drag: 1.5, size: [2.5, 1], life: [0.3, 0.5], ramp, rampFrom: 1, spin: [6, 12], floor: 'bounce' },
 ];
 
-/** A fire burning steadily, `k` times the size of the hearth's. Its light is the prop's own (play.ts), not a particle's. */
+/** A fire burning steadily, `k` times the size of the hearth's. Its light is the prop's own (propStage.ts), not a particle's. */
 const fire = (k: number): Emitter[] => [
   // tongues of flame licking up and shrinking away, spread side by side: big orange ones, smaller white-hot ones inside
   { at: 'hit', rate: 18 * k, dur: HELD, kind: 'flame', shape: { box: [4.5 * k, 1.5, 0] }, up: [6 * k, 12 * k], spread: 2, size: [11 * k, 2], sj: 0.25, life: [0.45, 0.7], ramp: 'fire', rampFrom: 2, rampTo: 1, glow: 1.3 },

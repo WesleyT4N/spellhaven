@@ -7,8 +7,8 @@
   },
   "world-time": {
     "day-loop.md": "c5608e52c754",
-    "areas.md": "d7062a633217",
-    "tide.md": "baaf5acecdbe",
+    "areas.md": "a4a899317856",
+    "tide.md": "ea39ef7e7e58",
     "land.md": "4f4b9c537947",
     "saves.md": "315a9891a604"
   },
@@ -33,15 +33,15 @@
     "store.md": "e8d7ae031d4d",
     "garden.md": "d6aa3a74e686",
     "drops.md": "580491817b21",
-    "tower-upgrades.md": "90e6716e6513"
+    "tower-upgrades.md": "9cb18c94f292"
   },
   "monsters-night": {
     "monsters.md": "183b3ed2488f",
-    "defense-night.md": "21357409a55b",
+    "defense-night.md": "6368f3ecc3da",
     "hit-feel.md": "f935ec8cda56"
   },
   "the-mine": {
-    "mine.md": "625cb6d481c0"
+    "mine.md": "219e53b3f480"
   },
   "towns-memory": {
     "memory.md": "ecb3d48bf1db"
@@ -74,7 +74,7 @@
   },
   "assets": {
     "assets.md": "5b833c25f66d",
-    "hd-stage.md": "5b69062533f6",
+    "hd-stage.md": "2e01135ce892",
     "ink-outlines.md": "04662e02f6a3",
     "ground-shadows.md": "7732cf6f6d40",
     "sound.md": "cade97ea364d",
@@ -88,7 +88,7 @@
   },
   "build-testing": {
     "build.md": "fab3ad05e61a",
-    "testing.md": "2b093fc3af4b",
+    "testing.md": "b4f4a06cc2b5",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "a8d5e4e0e7fb"
   },
