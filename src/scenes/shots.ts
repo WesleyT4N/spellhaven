@@ -1,7 +1,7 @@
 // The camera of the cutscenes (overlays/cutscene.ts): where each looks, how close, from how high and from which side,
 // line by line. A shot is asked for and the camera eases over to it (`Rig`), so a line read quickly never makes it jump,
 // and while it holds one it keeps creeping closer. The play scene turns what the rig gives into the stage's camera
-// (PlayScene.drawWorldHd), blended with the view of ordinary play, which every cutscene starts and ends on.
+// (`filmed` in playCamera.ts), blended with the view of ordinary play, which every cutscene starts and ends on.
 //
 // Looks only. The shots are Claude's picks.
 

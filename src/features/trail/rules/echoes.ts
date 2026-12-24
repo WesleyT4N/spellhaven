@@ -3,6 +3,7 @@
 // what blocks the way and what a spell lands on. here.ts's `areaIn` puts them on every area it hands out, through the
 // feature's content.ts, so this imports only maps and tables.
 import { TILE, type Area, type Prop } from '../../../game/area';
+import { AreaVariants } from '../../../game/areaVariants';
 import { ECHOES, type EchoRow } from './tables';
 import type { World } from '../../../game/world';
 
@@ -25,7 +26,7 @@ const stands = (world: World, e: EchoRow, area: string): boolean =>
 /** The old spells standing in an area. */
 export const echoesIn = (world: World, area: string): EchoRow[] => ECHOES.filter(e => stands(world, e, area));
 
-const withEchoes = new WeakMap<Area, Map<number, Area>>();
+const withEchoes = new AreaVariants();
 /**
  * The area with its old spells standing on it. Kept per set of them, so the same ones give the same Area. The rules ask
  * for the area many times a step, so which ones stand is a number, a bit for each, and a list is made only for a new set.
@@ -34,13 +35,8 @@ export function echoArea(world: World, base: Area): Area {
   let set = 0;
   for (let i = 0; i < ECHOES.length; i++) { const e = ECHOES[i]; if (e && stands(world, e, base.id)) set |= 1 << i; }
   if (!set) return base;
-  let bySet = withEchoes.get(base);
-  if (!bySet) { bySet = new Map(); withEchoes.set(base, bySet); }
-  let area = bySet.get(set);
-  if (!area) {
-    const props = echoesIn(world, base.id).map((e): Prop => ({ id: echoKey(e.id), sprite: '', ...echoAt(e, base), w: 0, h: 0, foot: { x: 0, y: 0 }, solid: e.box, hit: e.box }));
-    area = { ...base, props: [...base.props, ...props] };
-    bySet.set(set, area);
-  }
-  return area;
+  const known = withEchoes.on(base).by(set).known();
+  if (known) return known;
+  const props = echoesIn(world, base.id).map((e): Prop => ({ id: echoKey(e.id), sprite: '', ...echoAt(e, base), w: 0, h: 0, foot: { x: 0, y: 0 }, solid: e.box, hit: e.box }));
+  return withEchoes.keep({ ...base, props: [...base.props, ...props] });
 }

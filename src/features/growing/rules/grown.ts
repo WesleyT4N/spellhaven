@@ -7,8 +7,9 @@ import { blob, TILE, type Area, type Exit, type Prop } from '../../../game/area'
 import type { World } from '../../../game/world';
 import { allBegun, begun, buildingsDue, streetLevel } from './levels';
 import { HOMES, BATHE_USE, NEWCOMERS, POND, STONES_USE, STREETS, TOWER_LOOKS, TOWN_PLANS_USE, TRAVELLER_USE, WAYS, WILDS, type WildKind } from './tables';
-import type { Site, TownState } from './town';
+import type { TownState } from './town';
 import { floorsUp, roofShift } from '../../../game/areas/floors';
+import { AreaVariants } from '../../../game/areaVariants';
 import { hill } from '../../../game/areas/hill';
 import { town } from '../../../game/areas/town';
 import { must } from '../../../must';
@@ -180,20 +181,25 @@ function hillNow(cleared: readonly string[], up: number, shift: number): Area {
   return dry;
 }
 
-const kept = new Map<string, Area>();
-const keep = (key: string, make: () => Area): Area => { let a = kept.get(key); if (!a) { a = make(); kept.set(key, a); } return a; };
+const towns = new AreaVariants(), hills = new AreaVariants();
 
 /** The town as it stands in this World. */
 export function townHere(world: World): Area {
   const t = world.town;
   if (!t.growing) return town;
-  const s = (x: Site): string => `${x.look}${x.raised}`;
-  return keep(`town ${[...HOMES.map(h => s(must(t.homes[h.id], h.id))), ...NEWCOMERS.map(n => s(must(t.newcomers[n.id], n.id)))].join(' ')} ${stonesWait(t)} ${plansStand(t)} ${streetLevel(t)} ${t.pool} ${t.way}`, () => townNow(t));
+  towns.on(town);
+  for (const h of HOMES) { const s = must(t.homes[h.id], h.id); towns.by(s.look).by(s.raised); }
+  for (const n of NEWCOMERS) { const s = must(t.newcomers[n.id], n.id); towns.by(s.look).by(s.raised); }
+  const load = stonesWait(t);
+  towns.by(load).by(!load && plansStand(t)).by(streetLevel(t)).by(t.pool).by(t.way);
+  return towns.known() ?? towns.keep(townNow(t));
 }
 /** The tower's hill as it stands in this World. */
 export function hillHere(world: World): Area {
   const t = world.town, f = world.floors;
   if (!t.growing) return hill;
   const up = f.ruined ? floorsUp(world) : TOWER_LOOKS.length - 1, shift = f.ruined ? roofShift(up, f.layers) : 0;
-  return keep(`hill ${[...t.cleared].sort().join(' ')} ${up} ${shift}`, () => hillNow(t.cleared, up, shift));
+  hills.on(hill).by(up).by(shift);
+  for (const patch of t.cleared) hills.by(patch);
+  return hills.known() ?? hills.keep(hillNow(t.cleared, up, shift));
 }

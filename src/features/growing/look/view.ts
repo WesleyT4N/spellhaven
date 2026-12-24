@@ -16,10 +16,11 @@ import type { Tier } from '../../../game/hitFeel';
 import { areaHere } from '../../../game/here';
 import { line } from '../../../game/script';
 import type { World } from '../../../game/world';
+import { ELEMENT_GLOW, ELEMENT_RUNE } from '../../../scenes/elements';
 import { modelFor, type V } from '../../../scenes/hdModels';
 import type { HdView } from '../../../scenes/hdView';
 import type { ParticleFx } from '../../../scenes/particleFx';
-import type { Mark } from '../../../scenes/requestView';
+import { markBob, noteMark, type Mark } from '../../../scenes/requestView';
 import type { SoundName } from '../../../scenes/sound';
 import { icon, panel } from '../../../scenes/ui';
 import type { SteadyName } from '../../../scenes/worldRecipes';
@@ -31,11 +32,9 @@ import { TravellersOverlay } from './travellers';
 const RISE = 26, FALL = 30, DROP = 54;
 /** How near the mage must be for a mark that is not over a building site to show: a wild patch, a hut, a finished building asleep. */
 const NEAR_PATCH = 150, NEAR_HOME = 120;
-/** The runes' names in the UI kit, by element. */
-const RUNE: Record<Element, string> = { fire: 'rune_ember_20', water: 'rune_tide_20', earth: 'rune_root_20', wind: 'rune_gale_20' };
+/** What drifts over a building whose magic is awake, and in the lit gate, by the element that woke it. */
 const MOTES: Record<Element, SteadyName> = { fire: 'awake-fire', water: 'awake-water', earth: 'awake-earth', wind: 'awake-wind' };
 const PORTAL: Record<Element, SteadyName> = { fire: 'way-fire', water: 'way-water', earth: 'way-earth', wind: 'way-wind' };
-const GLOW: Record<Element, readonly [number, number, number]> = { fire: [1.3, 0.6, 0.25], water: [0.35, 0.8, 1.3], earth: [0.5, 1.1, 0.4], wind: [0.9, 1.1, 1.2] };
 
 interface Move { what: 'course' | 'roof'; t: number }
 
@@ -124,7 +123,7 @@ export class GrowingView implements FeatureView {
   lights(v: HdView, world: World): void {
     const way = world.town.way, at = SITES['waygate'];
     if (!way || !at || world.mage.area !== 'town') return;
-    const k = 0.9 + 0.1 * Math.sin(world.step * 0.07), [r, g, b] = GLOW[way];
+    const k = 0.9 + 0.1 * Math.sin(world.step * 0.07), [r, g, b] = ELEMENT_GLOW[way];
     v.light(at.x, at.y + 10, 50, 170, r * k, g * k, b * k);
     v.halo(at.x, at.y, 62, 30, 0.45 * r * k, 0.45 * g * k, 0.45 * b * k);
   }
@@ -159,7 +158,7 @@ export class GrowingView implements FeatureView {
 
 /** A row of runes over a point: `h` up from the foot of what it marks. */
 function runes(out: Mark[], els: readonly Element[], x: number, y: number, h: number): void {
-  els.forEach((el, i) => { const at = Math.round(x + (i - (els.length - 1) / 2) * 24); out.push({ x: at, y, draw: c => icon(c, RUNE[el], at - 10, Math.round(y - h)) }); });
+  els.forEach((el, i) => { const at = Math.round(x + (i - (els.length - 1) / 2) * 24); out.push({ x: at, y, draw: c => icon(c, ELEMENT_RUNE[el], at - 10, Math.round(y - h)) }); });
 }
 
 /**
@@ -171,7 +170,7 @@ function runes(out: Mark[], els: readonly Element[], x: number, y: number, h: nu
 function growthMarks(world: World): Mark[] {
   const t = world.town, out: Mark[] = [], here = world.mage.area, m = world.mage;
   if (!t.growing || (here !== 'town' && here !== 'hill') || world.defense.night) return out;
-  const bob = Math.round(Math.sin(world.step / 14) * 1.5), near = (p: { x: number; y: number }, d: number): boolean => Math.hypot(p.x - m.x, p.y - m.y) < d;
+  const bob = markBob(world), near = (p: { x: number; y: number }, d: number): boolean => Math.hypot(p.x - m.x, p.y - m.y) < d;
   if (here === 'hill') {
     const seen = new Set<string>();
     for (const p of areaHere(world).props) {
@@ -184,7 +183,7 @@ function growthMarks(world: World): Mark[] {
     return out;
   }
   for (const p of areaHere(world).props) {
-    if (p.use === STONES_USE || (p.use === TRAVELLER_USE && travellersAsk(world))) { const h = p.use === STONES_USE ? 56 : 74; out.push({ x: p.x, y: p.y, draw: c => icon(c, 'marker_request', p.x - 9, p.y - h + bob) }); continue; }
+    if (p.use === STONES_USE || (p.use === TRAVELLER_USE && travellersAsk(world))) { out.push(noteMark(p.x, p.y, p.use === STONES_USE ? 56 : 74, bob)); continue; }
     const want = wants(world, p.id);
     if (want) {
       runes(out, [want.element], p.x, p.y + 24, 106 - bob);

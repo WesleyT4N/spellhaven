@@ -28,7 +28,9 @@ export function townProgress(xp: number): { done: number; of: number } {
 export const begun = (site: Site | undefined): boolean => site?.look === 'laid' || site?.look === 'stone';
 /** Buildings the town's levels have brought and that are not begun yet. */
 export function buildingsDue(t: TownState): number {
-  const have = HOMES.filter(h => begun(t.homes[h.id])).length + NEWCOMERS.filter(n => begun(t.newcomers[n.id])).length;
+  let have = 0; // (counted without a list: the town's area hangs on it, and is asked for many times a step)
+  for (const h of HOMES) if (begun(t.homes[h.id])) have++;
+  for (const n of NEWCOMERS) if (begun(t.newcomers[n.id])) have++;
   return Math.max(0, townLevel(t.xp) - 1 - have);
 }
 /** Is every building of the town begun? */

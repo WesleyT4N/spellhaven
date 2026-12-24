@@ -60,7 +60,7 @@ flowchart LR
 - **The shape.** Each column of the cliff is one spot of the foot with a run of points above it, each higher and further back, moved a little by a fixed hash of its place; a flat piece of rock is laid between every four. The picture is laid as tiles that run on from one piece to the next. Only the lowest row of the first wall throws a shadow on the shelf. The rock runs on past the sides and the top of the map.
 - **The ground under it.** `Area.rockStands` says this area's rock stands up as a model, so `tileCorners` draws bare stone there and not the mine's painted walls (`cave.png`).
 - **The mouth.** `props/mine-mouth.png` has a model of its own, `mouth`: the rock as drawn round an arched opening, the timbers and the lantern standing in front of it, and a floor running back into the dark. The spur of rock it is cut into belongs to the mountain's model. At night the lantern lights the rock and the ground before it (`propLights`).
-- **Looking up at it.** `Area.skyline` is how far past the top edge of the map the camera may look, 72 pixels here. The nearer the mage comes to the cliff, the more of it is seen (`PlayScene.camera`).
+- **Looking up at it.** `Area.skyline` is how far past the top edge of the map the camera may look, 72 pixels here. The nearer the mage comes to the cliff, the more of it is seen (`playCorner` in `scenes/playCamera.ts`).
 - **The old stair.** The cliff steps back west of the mouth, where the old stair to the queen's hall opens (see [The way down to the mage queen](the-way-down.md)); until then a boulder lies there.
 - **Older saves.** There used to be room to stand behind the mouth and the lift. A mage saved there is set down on the nearest free spot (`outOfRock` in `save.ts`).
 

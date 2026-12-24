@@ -32,7 +32,7 @@ export const nextFloor = (world: World): FloorRow | null => (world.floors.ruined
 
 /** The tower is finished, with every upgrade built and the seal below the mine mended: the spire waits for its light. */
 export const lightReady = (world: World): boolean =>
-  !world.floors.light && floorsUp(world) === FLOORS.length && UPGRADES.every(u => world.tower.upgrades.built.includes(u.id)) && world.story.done.includes(SEAL_MENDED);
+  !world.floors.light && world.story.done.includes(SEAL_MENDED) && floorsUp(world) === FLOORS.length && UPGRADES.every(u => world.tower.upgrades.built.includes(u.id));
 
 /** Are the stones awake: the next floor has all it takes and waits for his spells, or the spire does, or the light on it burns and they feed the shield? */
 export function awake(world: World): boolean {
@@ -44,8 +44,8 @@ export function awake(world: World): boolean {
 
 /** What a stone asks for on the layer being raised; on a finished tower, for the spire's light, and then for the shield, new after every raid. */
 export function asks(world: World, stone: number): Element {
-  const raids = world.floors.light && world.defense.doneDay ? nightNumber(world.defense.doneDay) : 0;
-  const before = raids + FLOOR_ROWS.slice(0, world.floors.up).reduce((n, f) => n + f.layers, 0) + world.floors.layers;
+  let before = world.floors.layers + (world.floors.light && world.defense.doneDay ? nightNumber(world.defense.doneDay) : 0);
+  for (let i = 0; i < world.floors.up; i++) before += FLOOR_ROWS[i]?.layers ?? 0;
   return must(ASKS[before % ASKS.length]?.[stone], 'what a stone asks for');
 }
 /** Does a stone burn: for its while, or charged for the shield until the raid? */
