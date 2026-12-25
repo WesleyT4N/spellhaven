@@ -1,7 +1,7 @@
 // Villager remarks: the short line a villager says over their head when a spell leaves them Wet or Muddy
 // ('villager-remark', talk.ts), and what they say to each other as they pass news on ('gossip', gossip.ts), and what one
 // who saw the mage do something makes of it ('witnessed'). It types out with their babble voice, follows them as they walk, and fades.
-// Looks only: the play scene owns the list, and it is not part of the World or saved.
+// Looks only: worldLooks.ts keeps the list, and it is not part of the World or saved.
 import { H, view, type Ctx } from '../engine/gfx';
 import type { GameEvent } from '../game/events';
 import type { Actor } from '../game/actors';

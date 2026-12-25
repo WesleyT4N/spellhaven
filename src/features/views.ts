@@ -1,4 +1,4 @@
-// What every feature shows from frame to frame (see kinds.ts), for play.ts and the script editor's previews. A new feature adds its view to `newViews`.
+// What every feature shows from frame to frame (see kinds.ts), for worldLooks.ts, which makes them, and the script editor's previews. A new feature adds its view to `newViews`.
 import { DescentView } from './descent/look/view';
 import { GrowingView } from './growing/look/view';
 import type { FeatureView } from './kinds';

@@ -1,5 +1,5 @@
-// Sheet effects (hits, pickups, brewing, defenses and the like; spells are particles, see src/scenes/spellFx.ts):
-// which sheets are playing, where, and for how long. The list belongs to the play scene, not to
+// Sheet effects (hits, pickups, brewing, defenses and the like; spells are particles, see src/scenes/particleFx.ts):
+// which sheets are playing, where, and for how long. The list belongs to the play scene (src/scenes/worldLooks.ts), not to
 // the World (effects are looks, not rules, and are not saved); src/scenes/worldFx.ts fills and draws it. This
 // file is pure so the frame maths can be tested in Node. The sheets and their layout come from assets/fx/effects.json.
 import sheet from '../../assets/fx/effects.json';

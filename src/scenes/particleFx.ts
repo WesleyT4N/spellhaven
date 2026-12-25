@@ -1,5 +1,5 @@
 // The toon particle effects: which recipe plays for what the rules report, where, and how each particle goes on the
-// stage. The play scene owns one; like the effect sheets it is looks only, not saved. The spells' (spellRecipes.ts):
+// stage. worldLooks.ts keeps one; like the effect sheets it is looks only, not saved. The spells' (spellRecipes.ts):
 //   cast-start  the rune circle and the staff's glow, riding along with the mage until his cast ends
 //   spell-cast  the spell's own effect at his feet, his staff or the middle of a spray, turned the way he faces
 //   a new shot  its trail, which stays on the shot while it flies

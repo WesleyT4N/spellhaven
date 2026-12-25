@@ -7,22 +7,22 @@
   },
   "world-time": {
     "day-loop.md": "bdea1e73838c",
-    "areas.md": "a4a899317856",
+    "areas.md": "d5d9cff8bfa0",
     "tide.md": "ea39ef7e7e58",
     "land.md": "4f4b9c537947",
     "saves.md": "9c5e7d6146f2"
   },
   "mage-spells": {
-    "mage.md": "9e6c135be9f6",
+    "mage.md": "555fbc55a353",
     "runes.md": "d64ecdc7a3e2",
-    "spells.md": "c34268caa7be",
+    "spells.md": "92c2780f7a0f",
     "states.md": "10290fb88d57",
     "skills.md": "3dd5b87c5943"
   },
   "gameplay": {
     "content-tables.md": "c9c3e6844839",
-    "features.md": "dcb1762cde03",
-    "plugging-in.md": "553b8d3c2701"
+    "features.md": "80160fa22680",
+    "plugging-in.md": "22eeab015172"
   },
   "villagers-requests": {
     "villagers.md": "86741636713c",
@@ -30,15 +30,15 @@
     "quests.md": "f1afa97ca4a4"
   },
   "store-alchemy": {
-    "store.md": "e8d7ae031d4d",
+    "store.md": "50685df5d2b2",
     "garden.md": "d6aa3a74e686",
     "drops.md": "580491817b21",
     "tower-upgrades.md": "9cb18c94f292"
   },
   "monsters-night": {
-    "monsters.md": "183b3ed2488f",
-    "defense-night.md": "6368f3ecc3da",
-    "hit-feel.md": "f935ec8cda56"
+    "monsters.md": "a732f7cdbc38",
+    "defense-night.md": "89809926c2d1",
+    "hit-feel.md": "b223e157cc26"
   },
   "the-mine": {
     "mine.md": "219e53b3f480"
@@ -50,7 +50,7 @@
     "growing-town.md": "6cd5353925a5"
   },
   "scenes-input": {
-    "scenes.md": "f4c62d4dde75",
+    "scenes.md": "321f238bbd96",
     "input.md": "9233e1a35a5d",
     "settings.md": "89ed956b62e8"
   },
@@ -75,14 +75,14 @@
   },
   "assets": {
     "assets.md": "5b833c25f66d",
-    "hd-stage.md": "2e01135ce892",
+    "hd-stage.md": "db76731483f9",
     "ink-outlines.md": "04662e02f6a3",
     "ground-shadows.md": "7732cf6f6d40",
-    "sound.md": "e6a9ac49d2ba",
-    "asset-lab.md": "9b0effcfa401"
+    "sound.md": "117ae66a0684",
+    "asset-lab.md": "79d938c9e0cd"
   },
   "overview": {
-    "../ARCHITECTURE.md": "9bf2e2842fa9"
+    "../ARCHITECTURE.md": "94d9552a4fc0"
   },
   "the-script": {
     "script.md": "e34a0b7b22e7"

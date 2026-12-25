@@ -1,6 +1,7 @@
 // What the casting lessons stand in the town: the boulder before the smithy and Old Fen's targets on the lawn. A plain reader
 // over whatever town it is given: the same state on the same area gives the same Area.
 import type { Area, Prop } from '../../../game/area';
+import { AreaVariants } from '../../../game/areaVariants';
 import type { World } from '../../../game/world';
 import { boulderHits, practiceOut } from './reading';
 import { BOULDER_CRACKED, BOULDER_LOOK, BOULDER_PROP, TARGET_LOOKS, TARGETS, TOWN, type TargetRow } from './tables';
@@ -15,18 +16,12 @@ export function targetProp(row: TargetRow, down: boolean): Prop {
   return down ? { ...at, sprite: look.down } : { ...at, sprite: look.up, solid: look.solid, hit: look.hit };
 }
 
-const kept = new WeakMap<Area, Map<string, Area>>();
+const taught = new AreaVariants();
 export function primerStands(world: World, area: Area): Area {
   if (area.id !== TOWN) return area;
-  const hits = boulderHits(world), out = practiceOut(world);
+  const hits = boulderHits(world), out = practiceOut(world), { down } = world.primer;
   if (hits === null && !out) return area;
-  const key = `${hits ?? '-'} ${out ? world.primer.down.map(d => (d ? 1 : 0)).join('') : ''}`;
-  let byKey = kept.get(area);
-  if (!byKey) { byKey = new Map(); kept.set(area, byKey); }
-  let now = byKey.get(key);
-  if (!now) {
-    now = { ...area, props: [...area.props, ...(hits === null ? [] : [boulder(hits)]), ...(out ? TARGETS.map((t, i) => targetProp(t, (world.primer.down[i] ?? 0) !== 0)) : [])] };
-    byKey.set(key, now);
-  }
-  return now;
+  taught.on(area).by(hits).by(out);
+  if (out) for (const d of down) taught.by(d !== 0);
+  return taught.known() ?? taught.keep({ ...area, props: [...area.props, ...(hits === null ? [] : [boulder(hits)]), ...(out ? TARGETS.map((t, i) => targetProp(t, (down[i] ?? 0) !== 0)) : [])] });
 }

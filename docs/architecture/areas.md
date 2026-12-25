@@ -16,10 +16,10 @@ flowchart LR
   stones --> tiles
   decal --> tiles
   tiles --> ground["GroundCache<br/>the area's ground as one picture"]
-  ground --> drawGround["PlayScene.drawGround"]
+  ground --> shown["WorldStage<br/>draw, each frame, and drawMap"]
   corners --> waveL["waveLayer(area, tx, ty, t)<br/>a shore tile's wave cell for this moment"]
   waveL --> waves["GroundCache.waves<br/>each frame, over the kept picture"]
-  waves --> drawGround
+  waves --> shown
   corners --> canStand["canStand(area, x, y, feet, others)<br/>map edge, water, ledges, solid props, living actors"]
   heights["area.heights, if it has any<br/>height.ts: see Hills and ledges"] --> canStand
   heights --> standable
@@ -34,11 +34,11 @@ flowchart LR
   spawns -- "marked returns" --> back["returnMonsters (monsters.ts)<br/>each morning"]
 ```
 
-Apart from the waves on the shore, the beach's tide and what is burned or dug (drawn over it, see [The living ground](land.md)), the ground never changes during play, so it is drawn once and kept. The tide changes which corners are water a couple of dozen times a day; each time `areaIn` gives a new `Area` (see [The tide](tide.md)), and the cache draws it afresh as it would a new area. `GroundCache` (`src/scenes/groundView.ts`) draws the whole ground of an area with `drawGroundTiles` (each tile's layers, then the cream paving stones, then the details) and the straw under tall grass (`drawStraw`) onto a canvas the size of the area. Each frame `drawWorldHd` asks `GroundCache.of(area)` for that picture and hands it to `HdView.begin`, which sends it to the [HD stage](hd-stage.md) as the ground plane's picture only when the area or the picture has changed. The cache holds one area at a time: walking into another area draws that one afresh. The dev build's `drawAreaMap` (the drive tool's `mapshot`) goes through the same cache with `PlayScene.drawGround`, which copies a window of the picture with one `drawImage`; `windowOn` works out that window: one that hangs over the picture's edge is cut to what is there, and one that misses it copies nothing. It is pure, and `tests/groundView.ts` checks it. In Node, where there are no canvases, nothing is kept and the tiles are drawn straight. The waves are the one part drawn every frame: `GroundCache.waves` with `world.step`, which lists the area's shore tiles once (when the area changes) and draws the `waveLayer` cell of each one inside the part of the map the screen sees, onto the stage's `lit` sheet over the ground. An area with no shore draws nothing more. The picture and the waves are looks only and are not saved.
+Apart from the waves on the shore, the beach's tide and what is burned or dug (drawn over it, see [The living ground](land.md)), the ground never changes during play, so it is drawn once and kept. The tide changes which corners are water a couple of dozen times a day; each time `areaIn` gives a new `Area` (see [The tide](tide.md)), and the cache draws it afresh as it would a new area. `GroundCache` (`src/scenes/groundView.ts`) draws the whole ground of an area with `drawGroundTiles` (each tile's layers, then the cream paving stones, then the details) and the straw under tall grass (`drawStraw`) onto a canvas the size of the area. Each frame `WorldStage.draw` asks `GroundCache.of(area)` for that picture and hands it to `HdView.begin`, which sends it to the [HD stage](hd-stage.md) as the ground plane's picture only when the area or the picture has changed. The cache holds one area at a time: walking into another area draws that one afresh. The dev build's `WorldStage.drawMap` (the drive tool's `mapshot`) goes through the same cache with `GroundCache.draw`, which copies a window of the picture with one `drawImage`; `windowOn` works out that window: one that hangs over the picture's edge is cut to what is there, and one that misses it copies nothing. It is pure, and `tests/groundView.ts` checks it. In Node, where there are no canvases, nothing is kept and the tiles are drawn straight. The waves are the one part drawn every frame: `GroundCache.waves` with `world.step`, which lists the area's shore tiles once (when the area changes) and draws the `waveLayer` cell of each one inside the part of the map the screen sees, onto the stage's `lit` sheet over the ground. An area with no shore draws nothing more. The picture and the waves are looks only and are not saved.
 
 ```mermaid
 flowchart LR
-  frame["drawWorldHd, each frame<br/>GroundCache.of(area)"] --> held{"is this area's<br/>picture held?"}
+  frame["WorldStage.draw, each frame<br/>GroundCache.of(area)"] --> held{"is this area's<br/>picture held?"}
   held -- "no: a new area" --> redraw["drawGroundTiles over the whole area<br/>onto a canvas the area's size"]
   redraw --> pic
   held -- "yes" --> pic["the picture"]

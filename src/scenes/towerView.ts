@@ -1,6 +1,6 @@
 // How the tower's room looks beyond its props. The alchemy bench: broken until it is mended, then bubbling while a
 // brew is on and glinting once the potion is ready. The windows, which show the sky for the time of day. (The room's
-// light is the HD stage's: hdView.ts; the fire in the fireplace is toon particles, held by play.ts with the other
+// light is the HD stage's: hdView.ts; the fire in the fireplace is toon particles, held by worldLooks.ts with the other
 // props' fires.) It reads the World and holds no state. The colours and strengths are Claude's picks.
 import { cell, type Ctx } from '../engine/gfx';
 import { BENCH_USE, canBrew } from '../game/alchemy';

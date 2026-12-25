@@ -2,7 +2,7 @@
 // this draws the tower between two of its looks, out of the models of both: the workshop's walls go up under the ruin's
 // mended roof, which rides on them, and the top floor's spire comes up out of the battlements. It also holds what burns
 // on a lit rune stone, sends its light up to the spire, holds the light that burns there and sweeps its beam over the
-// country at night, and draws the marks over the stones and the plans. Looks only: the play scene owns one, and it
+// country at night, and draws the marks over the stones and the plans. Looks only: worldLooks.ts keeps one, and it
 // is not saved.
 import type { Model } from '../../../engine/modelFile';
 import type { Prop } from '../../../game/area';
@@ -11,6 +11,7 @@ import { ROOF_RIDE, roofShift } from '../../../game/areas/floors';
 import type { GameEvent } from '../../../game/events';
 import type { Tier } from '../../../game/hitFeel';
 import type { World } from '../../../game/world';
+import { ease } from '../../../scenes/easing';
 import { ELEMENT_BURN, ELEMENT_COLOR, ELEMENT_GLOW, ELEMENT_RUNE } from '../../../scenes/elements';
 import { modelFor, type V } from '../../../scenes/hdModels';
 import { nightOf, type HdView } from '../../../scenes/hdView';
@@ -60,8 +61,6 @@ const crownOf = (m: Model): Model => part(m, 'crown', low => low >= 100);
 /** The finished tower's spire. */
 const spireOf = (m: Model): Model => part(m, 'spire', low => low >= 205);
 
-/** Slow to start, quick through the middle, and settling at the end: something very heavy. */
-const heave = (k: number): number => k * k * (3 - 2 * k);
 const up = (h: number, shake = 0) => (q: V): V => [q[0] + shake, q[1], q[2] + h];
 
 export class RaisingView implements FeatureView {
@@ -96,7 +95,7 @@ export class RaisingView implements FeatureView {
     if (this.look !== null && ++this.look >= (this.atSpire ? LOOK_UP : LOOK).back) this.look = null;
     if (world.mage.area !== 'hill') return;
     for (const c of this.climbs) {
-      const from = stoneAt(c.stone), k = heave(Math.min(1, ++c.t / CLIMB)), bow = Math.sin(Math.PI * k) * 26 * Math.sign(from.x - TIP.x);
+      const from = stoneAt(c.stone), k = ease(Math.min(1, ++c.t / CLIMB)), bow = Math.sin(Math.PI * k) * 26 * Math.sign(from.x - TIP.x);
       if (c.t < CLIMB) { fx.hold(`climb:${c.stone}`, CLIMBS[c.el], from.x + (TIP.x - from.x) * k + bow, from.y + (TIP.y - from.y) * k, 52 + (TIP.h - 52) * k); continue; }
       if (!c.lights) { fx.burst('spire-feed', TIP.x, TIP.y, TIP.h); this.caught ??= 'fed'; }
       else if (this.caught !== 'lit') { fx.burst('spire-catch', TIP.x, TIP.y, TIP.h); this.caught = 'lit'; }
@@ -113,7 +112,7 @@ export class RaisingView implements FeatureView {
   gaze(): { x: number; y: number; k: number; past?: number } | null {
     const t = this.look, l = this.atSpire ? LOOK_UP : LOOK;
     if (t === null) return null;
-    return { ...(this.atSpire ? SPIRE : TOP), k: heave(t < l.there ? t / l.there : t < l.stay ? 1 : 1 - (t - l.stay) / (l.back - l.stay)) };
+    return { ...(this.atSpire ? SPIRE : TOP), k: ease(t < l.there ? t / l.there : t < l.stay ? 1 : 1 - (t - l.stay) / (l.back - l.stay)) };
   }
 
   takeThud(): { tier: Tier; sound: SoundName } | null {
@@ -148,7 +147,7 @@ export class RaisingView implements FeatureView {
     const look = (name: string): { path: string; model: Model } | null => { const path = `props/${name}.png`, model = modelFor(path, p.id); return model ? { path, model } : null; };
     const mended = look('tower-mended'), open = look('tower-open'), whole = look('tower');
     if (!mended || !open || !whole) return false;
-    const m = this.move, k = m ? heave(m.t / RISE) : 1, shake = m ? Math.sin(m.t * 1.7) * (1 - m.t / RISE) * 1.4 : 0;
+    const m = this.move, k = m ? ease(m.t / RISE) : 1, shake = m ? Math.sin(m.t * 1.7) * (1 - m.t / RISE) * 1.4 : 0;
     // where it was, and how far it has come toward where it is
     const from = m ?? { up: this.now.up, layers: this.now.layers - 1 };
     if (p.solid) v.contact(p.x - p.solid.halfW - 4, p.y - p.solid.up - 3, p.x + p.solid.halfW + 4, p.y + p.solid.down + 6);

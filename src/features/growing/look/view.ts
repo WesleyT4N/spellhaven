@@ -2,7 +2,7 @@
 // finished walls, the marks that say which spell a building or a wild patch is waiting for, and what a building
 // looks like while its magic is awake, and how far the town is to its next level. What each state of a building is made of is the area's props (../rules/grown.ts); this
 // file only plays the change from one to the next. Using the load of stone, the town's plans or a traveller opens the choices (homes.ts,
-// travellers.ts). Looks only: the play scene owns one, and it is not saved.
+// travellers.ts). Looks only: worldLooks.ts keeps one, and it is not saved.
 import type { Model } from '../../../engine/modelFile';
 import { sprite } from '../../../engine/gfx';
 import type { Prop } from '../../../game/area';
@@ -16,6 +16,7 @@ import type { Tier } from '../../../game/hitFeel';
 import { areaHere } from '../../../game/here';
 import { line } from '../../../game/script';
 import type { World } from '../../../game/world';
+import { easeOut } from '../../../scenes/easing';
 import { ELEMENT_GLOW, ELEMENT_RUNE } from '../../../scenes/elements';
 import { modelFor, type V } from '../../../scenes/hdModels';
 import type { HdView } from '../../../scenes/hdView';
@@ -52,7 +53,6 @@ function roofOf(house: Model, walls: number): Model {
   if (!r) { r = { ...house, faces: house.faces.filter(f => f.p.some(q => q[2] > walls + 1)), windows: [] }; roofs.set(house, r); }
   return r;
 }
-const easeOut = (k: number): number => 1 - (1 - k) * (1 - k);
 
 export class GrowingView implements FeatureView {
   private moves = new Map<string, Move>();

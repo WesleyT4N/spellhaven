@@ -109,7 +109,7 @@ const LIVE_FULL = 512;
 
 /** The air of a clear day. */
 const STILL_AIR = { rain: 0, fog: 0, wind: 0, flash: 0 } as const;
-/** One frame of a world on the stage. The play scene owns one and calls it in the order it used to paint. */
+/** One frame of a world on the stage. The world stage (worldStage.ts) owns one and fills it. */
 export class HdView {
   private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedSent = false;
   // the parts of the fixed atlas that new sprites were put on since it was last sent
@@ -422,7 +422,7 @@ export class HdView {
     if (!cell) return;
     const st = this.stage, u0 = cell.u + 1, v0 = cell.v + 1;
     for (const f of m.windows) {
-      st.panel(0, eachCorner(f.p, q => [ox + q[0], oy - q[1] + 0.8, q[2] + 0.2] as const), eachCorner(f.uv, t => [u0 + t[0], v0 + t[1]] as const), { glow: 1 + lit, id, foot: [ox, oy] });
+      st.face(f.p, f.uv, ox, oy, 0.2, u0, v0, 1 + lit, undefined, 0, id, false, 0.8);
       const a = f.p[0], b = f.p[3];
       st.glow(ox + (a[0] + b[0]) / 2, oy - a[1] + 3, (a[2] + b[2]) / 2, Math.abs(b[0] - a[0]) * 0.9, 0.5 * lit, 0.3 * lit, 0.1 * lit);
     }

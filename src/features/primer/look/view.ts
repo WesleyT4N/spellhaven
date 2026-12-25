@@ -7,6 +7,7 @@ import { TARGET_SPRAY } from '../../../game/data/requestProps';
 import { SHAPE_IDS, spellFor, type ShapeId } from '../../../game/data/spells';
 import type { GameEvent } from '../../../game/events';
 import type { World } from '../../../game/world';
+import { ease, share } from '../../../scenes/easing';
 import { fanBubble, shapeBubble } from '../../../scenes/hud';
 import { hudPart } from '../../../scenes/hudParts';
 import { hotbarSlot, runeSlot, shapeSlot, spellCardPlace } from '../../../scenes/layout';
@@ -92,7 +93,7 @@ export class PrimerView implements FeatureView {
     if (fingersDown().some(f => castHeld(f.id))) { this.over(c, world, { x: to.x - to.r, y: to.y - to.r, w: to.r * 2, h: to.r * 2 }); return; }
     if (!FLICKS.some(f => f.shape === shape)) return;
     shapeBubble(c, shape, to.x, to.y, to.r);
-    const t = Math.min(1, (world.step % (SLIDE + REST)) / SLIDE), k = t * t * (3 - 2 * t);
+    const k = ease(share(world.step % (SLIDE + REST), SLIDE));
     const x = b.x + (to.x - b.x) * k, y = b.y - 8 + (to.y - to.r - (b.y - 8)) * k;
     sprite(c, MARKER, Math.round(x) - 6, Math.round(y) - MARK);
   }
