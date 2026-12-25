@@ -14,6 +14,7 @@
 import { H, view, type Ctx } from '../../engine/gfx';
 import type { Actor } from '../../game/actors';
 import type { UiInput } from '../controls';
+import { ease, share } from '../easing';
 import { nextHint } from '../menu';
 import { Rig, type Shot } from '../shots';
 import { Babbler, voiceFor } from '../sound';
@@ -55,8 +56,6 @@ const OUT = 80, SOON = 16, DARK = 70, LINE_MIN = 14, LINE_AUTO = 260, FLEE = 56,
 const FRAME_IN = 12, FRAME_UP = 14, LINE_IN = 14;
 /** The story's own lines: the most rows one takes, how far in from the frame's sides they are written, and from its top and bottom to the first row's and the last row's foot. */
 const MOST = 3, SIDE = 16, TOP = 24, FOOT = 14;
-const ease = (k: number): number => k * k * (3 - 2 * k);
-const part = (t: number, of: number): number => Math.max(0, Math.min(1, t / of));
 
 export class CutsceneOverlay implements Overlay {
   protected phase: 'out' | 'lines' | 'flee' | 'back' = 'out';
@@ -85,7 +84,7 @@ export class CutsceneOverlay implements Overlay {
     this.t++; this.age++;
     for (const c of cast) c.actor.t++;
     const press = ui.confirm || ui.tap !== null;
-    if (this.phase !== 'back') this.gone = this.scene.opens === 'dark' ? 1 : part(this.age, OUT);
+    if (this.phase !== 'back') this.gone = this.scene.opens === 'dark' ? 1 : share(this.age, OUT);
     // the cancel key cuts it short: straight to the way back
     if (ui.cancel && (this.phase === 'out' || this.phase === 'lines')) this.next('back');
     switch (this.phase) {
@@ -101,7 +100,7 @@ export class CutsceneOverlay implements Overlay {
         if (this.t >= FLEE) this.next('back');
         break;
       case 'back':
-        if (!this.darkens) this.gone = this.turned * (1 - part(this.t, BACK));
+        if (!this.darkens) this.gone = this.turned * (1 - share(this.t, BACK));
         if (this.t >= BACK) { this.host.cut = null; return 'close'; }
     }
     this.frame = Math.max(0, Math.min(1, this.frame + (this.phase === 'lines' ? 1 : -1) / FRAME_IN));
@@ -128,7 +127,7 @@ export class CutsceneOverlay implements Overlay {
   }
 
   draw(c: Ctx): void {
-    const coming = this.scene.opens === 'dark' ? 1 - ease(part(this.age, DARK)) : 0, going = this.darkens && this.phase === 'back' ? ease(part(this.t, BACK - 6)) : 0;
+    const coming = this.scene.opens === 'dark' ? 1 - ease(share(this.age, DARK)) : 0, going = this.darkens && this.phase === 'back' ? ease(share(this.t, BACK - 6)) : 0;
     if (coming > 0 || going > 0) {
       c.fillStyle = `rgba(12, 10, 24, ${Math.max(coming, going)})`;
       c.fillRect(0, 0, view.w, H);
@@ -151,7 +150,7 @@ export class CutsceneOverlay implements Overlay {
   protected drawLine(c: Ctx, b: Rect): void {
     if (this.phase !== 'lines') return;
     label(c, nextHint(), b.x + b.w - SIDE, b.y + b.h - FOOT, { align: 'right', color: 'text_muted' });
-    c.globalAlpha = Math.min(this.frame, part(this.t, LINE_IN));
+    c.globalAlpha = Math.min(this.frame, share(this.t, LINE_IN));
     const { lines, size } = this.rows(c, this.line());
     lines.forEach((row, i) => label(c, row, b.x + SIDE, b.y + TOP + i * lineH(LINE_H), { size }));
     c.globalAlpha = this.frame;

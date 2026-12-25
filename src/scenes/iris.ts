@@ -2,6 +2,7 @@
 // how far it has closed is read from the World's `crossing` count, and how far it has opened is the play scene's.
 import type { Ctx } from '../engine/gfx';
 import { CROSS_STEPS } from '../game/crossing';
+import { ease } from './easing';
 
 /** How many steps the circle takes to open again after he arrives. */
 export const IRIS_OPEN_STEPS = 38;
@@ -11,8 +12,6 @@ const PEEK = 22;
 const CLOSE = { shrunk: 0.58, shut: 0.8 };
 /** Opening: popping out to the peek until here, holding, then growing from here. */
 const OPEN = { popped: 0.16, grow: 0.36 };
-
-const ease = (k: number): number => k * k * (3 - 2 * k);
 
 /**
  * The circle's radius in game pixels, or null when the whole screen shows. `crossing` is the World's count of

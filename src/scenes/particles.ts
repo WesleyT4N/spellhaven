@@ -8,6 +8,7 @@
 // something asks for it, frame after frame, and stops soon after they stop asking. Places
 // are map pixels: x east, y south, h up. Recipes are written for a caster facing east; a play turns them to its
 // facing. A particle may stay on its anchor (`follow`), ride along as the anchor moves (`carry`), or fly free.
+import { easeOut } from './easing';
 
 /** What a particle is drawn as: a solid toon shape, a flat star, rune or heart, a trail with no head, or something on the ground. */
 export type Kind = 'spark' | 'ember' | 'core' | 'puff' | 'drop' | 'grain' | 'rock' | 'leaf' | 'plus' | 'flame' | 'star' | 'rune' | 'heart' | 'streak' | 'ring' | 'light' | 'disc' | 'dome';
@@ -148,7 +149,6 @@ export interface Look { f: number; size: number; r: number; g: number; b: number
 
 const TAU = Math.PI * 2;
 const WHITE: Rgb = [1, 1, 1];
-const ease = (f: number): number => 1 - (1 - f) * (1 - f);
 
 /** The particles playing, and the plays that put them out. */
 export class Particles {
@@ -390,7 +390,7 @@ export const noLook = (): Look => ({ f: 0, size: 0, r: 0, g: 0, b: 0, a: 0, radi
 export function look(p: Particle, out: Look = noLook()): Look {
   const f = Math.min(1, p.age / p.life);
   const g = p.grow ? Math.min(1, p.age / p.grow) : f;
-  const size = p.s0 + (p.s1 - p.s0) * (p.grow ? ease(g) : f);
+  const size = p.s0 + (p.s1 - p.s0) * (p.grow ? easeOut(g) : f);
   const n = p.ramp.length, x = f * (n - 1), i = Math.max(0, Math.min(n - 2, Math.floor(x))), t = n > 1 ? x - i : 0;
   const c0 = p.ramp[i] ?? WHITE, c1 = p.ramp[Math.min(n - 1, i + 1)] ?? c0;
   let a = p.a;
@@ -398,6 +398,6 @@ export function look(p: Particle, out: Look = noLook()): Look {
   else if (p.fade === 'inout') a *= Math.min(1, f * 6, (1 - f) * 3);
   out.f = f; out.size = Math.max(0, size);
   out.r = c0[0] + (c1[0] - c0[0]) * t; out.g = c0[1] + (c1[1] - c0[1]) * t; out.b = c0[2] + (c1[2] - c0[2]) * t; out.a = Math.max(0, a);
-  out.radius = p.r0 + (p.r1 - p.r0) * ease(g); out.thick = p.t0 + (p.t1 - p.t0) * f;
+  out.radius = p.r0 + (p.r1 - p.r0) * easeOut(g); out.thick = p.t0 + (p.t1 - p.t0) * f;
   return out;
 }

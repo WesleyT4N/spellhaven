@@ -16,6 +16,7 @@ import type { Tier } from '../../../game/hitFeel';
 import { areaHere } from '../../../game/here';
 import { line } from '../../../game/script';
 import type { World } from '../../../game/world';
+import { easeOut } from '../../../scenes/easing';
 import { ELEMENT_GLOW, ELEMENT_RUNE } from '../../../scenes/elements';
 import { modelFor, type V } from '../../../scenes/hdModels';
 import type { HdView } from '../../../scenes/hdView';
@@ -52,7 +53,6 @@ function roofOf(house: Model, walls: number): Model {
   if (!r) { r = { ...house, faces: house.faces.filter(f => f.p.some(q => q[2] > walls + 1)), windows: [] }; roofs.set(house, r); }
   return r;
 }
-const easeOut = (k: number): number => 1 - (1 - k) * (1 - k);
 
 export class GrowingView implements FeatureView {
   private moves = new Map<string, Move>();

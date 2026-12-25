@@ -9,6 +9,7 @@ import { told } from '../../../game/story';
 import { hearts } from '../../../game/villagers';
 import type { World } from '../../../game/world';
 import type { UiInput } from '../../../scenes/controls';
+import { ease, share } from '../../../scenes/easing';
 import type { CutHost } from '../../../scenes/overlays/cutscene';
 import type { Overlay } from '../../../scenes/overlays/overlay';
 import { Rig, type Shot } from '../../../scenes/shots';
@@ -17,7 +18,7 @@ import { fitSize, icon, inRect, label, panel, type Rect } from '../../../scenes/
 const LOGO = 'ui/title/logo.png';
 /** Steps it takes to come up out of the dark, and before the page itself is there and can be closed. */
 const DARK = 90, READY = 130, RISE = 24;
-const part = (t: number, of: number): number => { const k = Math.max(0, Math.min(1, t / of)); return k * k * (3 - 2 * k); };
+const part = (t: number, of: number): number => ease(share(t, of));
 
 export class EndingOverlay implements Overlay {
   private t = 0;
