@@ -105,8 +105,8 @@ export class TestGround {
   /** The picked world effect, a little east of the mage and as high as a hit: a burst every 1.5 s, a steady one held. */
   private playEffect(scene: PlayScene): void {
     const name = this.effect, m = scene.world.mage;
-    if (isBurstName(name)) { if (this.fxT++ % Math.round(1.5 * STEP_HZ) === 0) scene.particles.burst(name, m.x + 36, m.y, 16); }
-    else if (isSteadyName(name)) scene.particles.hold(`lab:${name}`, name, m.x + 36, m.y, 8);
+    if (isBurstName(name)) { if (this.fxT++ % Math.round(1.5 * STEP_HZ) === 0) scene.looks.particles.burst(name, m.x + 36, m.y, 16); }
+    else if (isSteadyName(name)) scene.looks.particles.hold(`lab:${name}`, name, m.x + 36, m.y, 8);
   }
 
   draw(c: Ctx): void {

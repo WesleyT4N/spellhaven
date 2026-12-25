@@ -188,7 +188,7 @@ function makeHook() {
     /** The touch buttons and where they are on this screen. */
     touchButtons: (): TouchButton[] => touchButtons(),
     /** Where a point `h` pixels above a spot of the map is on the screen, in game pixels, as the last frame was drawn. */
-    spot: (x: number, y: number, h = 0): { x: number; y: number } => play().hdView.spot(x, y, h),
+    spot: (x: number, y: number, h = 0): { x: number; y: number } => play().stage.view.spot(x, y, h),
     /** The size of the screen in game pixels. */
     screen: (): { w: number; h: number } => ({ ...view }),
     /** Every two parts of the HUD drawn over each other as the game stands, with these messages showing too, and what runs off the screen (hudCheck.ts). */
@@ -207,17 +207,17 @@ function makeHook() {
     areaShot(): string {
       const area = areaHere(play().world), canvas = document.createElement('canvas');
       canvas.width = areaW(area); canvas.height = areaH(area);
-      play().drawAreaMap(must(canvas.getContext('2d'), 'a 2D canvas'));
+      play().stage.drawMap(must(canvas.getContext('2d'), 'a 2D canvas'), play().world);
       return canvas.toDataURL('image/png');
     },
     /** How many overlays are open. */
     overlays: (): number => play().overlays.count,
     /** How many pickup notes are showing. */
-    notes: (): number => play().notes.length,
+    notes: (): number => play().looks.notes.length,
     /** How many effects are playing: sheets, and toon particles. */
-    fx: (): number => play().fx.length + play().particles.parts.list.length,
+    fx: (): number => play().looks.fx.length + play().looks.particles.parts.list.length,
     /** How far the picture is shifted right now by a blow's kick or shudder, in map pixels. */
-    kick: (): { x: number; y: number } => play().feel.offset(),
+    kick: (): { x: number; y: number } => play().looks.feel.offset(),
     /** Where sound stands: whether audio is running, the music, and the last sounds asked for (engine/audio.ts). */
     audio: audioState,
     /** One step with the mute key pressed. */

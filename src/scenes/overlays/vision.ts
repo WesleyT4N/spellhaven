@@ -33,7 +33,7 @@ export interface VisionScene extends CutHost {
   readonly world: World;
   readonly overlays: OverlayStack;
   readonly sound: { play(name: SoundName): void; inMenu(world: World, ui: UiInput, closed: boolean): void };
-  readonly particles: { burst(name: BurstName, x: number, y: number): void; hold(key: string, name: SteadyName, x: number, y: number): void };
+  readonly looks: { readonly particles: { burst(name: BurstName, x: number, y: number): void; hold(key: string, name: SteadyName, x: number, y: number): void } };
   advance(intent: Intent): unknown;
   draw(c: Ctx): void;
   drawText(c: Ctx): void;
@@ -49,7 +49,7 @@ export class VisionOverlay implements Overlay {
 
   constructor(private scene: VisionScene, private vision: Vision) {
     this.film = new CutsceneOverlay(scene, { lines: vision.lines, shots: vision.shots, opens: 'dark', vision: true });
-    this.hand = { sound: name => scene.sound.play(name), burst: (name, x, y) => scene.particles.burst(name, x, y), hold: (key, name, x, y) => scene.particles.hold(key, name, x, y) };
+    this.hand = { sound: name => scene.sound.play(name), burst: (name, x, y) => scene.looks.particles.burst(name, x, y), hold: (key, name, x, y) => scene.looks.particles.hold(key, name, x, y) };
     scene.overlays.push(this.film);
   }
 
