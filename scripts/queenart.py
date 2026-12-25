@@ -21,6 +21,7 @@ Needs Pillow. Running it again gives the same files.
 import json
 from pathlib import Path
 from PIL import Image
+from steady import copy_over, find, inside
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'art-src' / 'queen'
@@ -116,6 +117,29 @@ clips += [
     ('rise', sink[::-1], 14, 7, f'getting up again (the fall, backwards): {ONCE}'),
     ('death', [crumbled(kneel[0], i / 11) for i in range(12)], 9, 11, 'coming apart into dust, played once by the scene where she fell, after `open` has gone on for `after.steps`'),
 ]
+# PixelLab left her mouth out of some frames, so it came and went as she stood. One frame's face goes on every frame she
+# stands or glides in, and on the few of her other clips where the mouth was lost; elsewhere her face is meant to change.
+FACE, EYES, MOUTH = inside([(50, 30, 61, 39)]), inside([(51, 31, 60, 35)]), inside([(52, 36, 59, 38)])
+ACROSS = range(-1, 2)
+frames_of = {name: frames for name, frames, *_ in clips}
+calm = frames_of['idle'][3].copy()
+
+
+def steady(name: str, at: list[int], face: Img, features: list[tuple[int, int]], reach: int = 7) -> None:
+    for i in at:
+        im = frames_of[name][i]
+        _, dx, dy = find(face, im, EYES, reach, ACROSS)
+        frames_of[name][i] = copy_over(face, im, features, (dx, dy))
+
+
+steady('idle', [0, 1, 2, 3], calm, FACE)
+steady('walk', [0, 1, 2, 3, 4, 5], calm, FACE)
+steady('talk', [3, 7], calm, FACE)
+steady('wind-attack', [0], calm, MOUTH)
+steady('earth-attack', [2, 3, 4, 5], calm, MOUTH)
+shout = frames_of['water-windup'][1].copy()
+steady('water-windup', [2, 5], shout, inside([(51, 31, 60, 38)]))
+
 data: dict = {
     'note': f'The mage queen, the last boss, facing south only. PixelLab picture and animations (art-src/queen/), cut into strips by scripts/queenart.py. The feet sit at {FOOT} in a {CELL}px cell. One strip per action, frames left to right. `from` is the frame a clip goes round again from once it has played through.',
     'cell': CELL, 'foot': {'x': FOOT[0], 'y': FOOT[1]}, 'rows': ['south'],

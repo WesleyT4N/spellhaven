@@ -72,6 +72,7 @@ Opened from the title screen, a jumped game is played like any other and saves i
 | `lesson-shapes` | `day-2` | `area town; lesson practice; clock 9:00; tp 27.6 18.2; face e; mana 100; wait 2`: among Old Fen's targets, facing the straw one |
 | `lesson-new-shape` | `day-3` | `area town; clock 9:00; learnt ring; tp 20 17; face s; mana 100; wait 2`: with Ring just learned and its button pointed out |
 | `town-morning` | `day-2` | `area town`: the square on a free morning |
+| `walk-home` | `day-2` | `area town; clock 17:58; tp 24 17; face s`: the square two minutes before the villagers leave work, with room to walk every way: the place to look at faces while everyone moves |
 | `forest` | `day-3` | `area forest` |
 | `beach` | `day-3` | `area beach`, at the morning's low tide |
 | `mine` | `day-5` | `area mine`: a fresh floor 1 |

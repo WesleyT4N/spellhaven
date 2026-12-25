@@ -48,7 +48,8 @@ export function spriteCentred(c: Ctx, path: string, x: number, y: number): void 
 
 /**
  * Draw one cell of a sheet asset. An inked sheet's outlines stay inside each cell. `k` draws it larger or smaller
- * (nearest pixel, so at a size that is not a whole multiple some rows and columns of pixels come out a pixel wider).
+ * (nearest pixel, so at a size that is not a whole multiple some rows and columns of pixels come out a pixel wider, and
+ * which ones can change from cell to cell with the graphics card: never for something that is animated).
  */
 export function cell(c: Ctx, path: string, sx: number, sy: number, w: number, h: number, x: number, y: number, k = 1): void {
   const d = drawable(path);

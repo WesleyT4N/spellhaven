@@ -53,6 +53,8 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run icons` | Redraw the store's item icons in the UI kit (needs Python with Pillow) |
 | `npm run mage` | Rebuild the mage's sheets with the staff in hand from `art-src/mage/clips/` (needs Python with Pillow) |
 | `npm run carry` | Rebuild the mage's carry and levitate sprites from `art-src/mage/` (needs Python with Pillow) |
+| `npm run villagers` | Rebuild the villagers' standing and walking sheets from `art-src/villagers/` (needs Python with Pillow) |
+| `npm run faces` | Rebuild every character and check that each face is the same in every frame (needs Python with Pillow) |
 | `npm run menubuttons` | Rebuild the small menu buttons of the keyboard HUD from the touch buttons (needs Python with Pillow) |
 | `npm run storyart` | Redraw the story's marker and edge arrow (needs Python with Pillow) |
 | `npm run markart` | Rebuild the two "!" marks (a monster noticing, a villager's request) from `art-src/marks/` (needs Python with Pillow) |

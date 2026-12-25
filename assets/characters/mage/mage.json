@@ -1,12 +1,11 @@
 {
-  "note": "PixelLab character c48ffc83-a9c7-4810-b610-631bc2b2dbfa (white hair, blue robe). The feet sit at (32, 52) in a 64px cell. The clips with the staff in hand are built by scripts/mage.py from art-src/mage/clips/, and their west row is the east row mirrored.",
-  "cell": 64,
-  "foot": { "x": 32, "y": 52 },
-  "scale": 1.125,
+  "note": "PixelLab character c48ffc83-a9c7-4810-b610-631bc2b2dbfa (white hair, blue robe). The feet sit at (36, 59) in a 72px cell. The clips with the staff in hand are built by scripts/mage.py from art-src/mage/clips/, and their west row is the east row mirrored; carrying and levitating by scripts/carry.py. Both draw him larger than PixelLab did and give every frame the same face (scripts/steady.py).",
+  "cell": 72,
+  "foot": { "x": 36, "y": 59 },
   "idle": {
     "sheet": "characters/mage/idle.png",
-    "cell": 48,
-    "note": "one 48px frame per direction, in a row; drawn centred in the 64px cell",
+    "cell": 54,
+    "note": "one 54px frame per direction, in a row; drawn centred in the 72px cell",
     "columns": ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"]
   },
   "rows": ["south", "east", "north", "west", "south-east", "north-east", "north-west", "south-west"],
@@ -15,8 +14,8 @@
   "knockout": { "sheet": "characters/mage/knockout.png", "frames": 7, "fps": 10, "note": "falling forward onto his belly when his HP runs out, the staff down beside him: played once, then he lies on its last frame until he wakes" },
   "cast": { "sheet": "characters/mage/cast.png", "frames": 6, "fps": 10, "note": "the throw, for spells that fly (fireball, magma shot); the hand is empty: the spell's own particles show what is thrown" },
   "staffTip": {
-    "across": { "south": 43, "east": 41, "north": 19, "west": 22, "south-east": 42, "north-east": 21, "north-west": 21, "south-west": 43 },
-    "held": 32,
+    "across": { "south": 48, "east": 46, "north": 21, "west": 25, "south-east": 47, "north-east": 24, "north-west": 24, "south-west": 48 },
+    "held": 36,
     "note": "where the tip of his staff is in a cell, by the way he faces; a clip that lifts the staff gives its height frame by frame in its own tip list. The glow of a charging spell sits on it"
   },
   "channel": {
@@ -24,7 +23,7 @@
     "frames": 6,
     "fps": 10,
     "hold": true,
-    "tip": [32, 29, 22, 18, 20, 20],
+    "tip": [36, 33, 25, 20, 23, 23],
     "note": "staff raised, for sprays and auras; plays once and holds its last frame"
   },
   "wallCast": {
@@ -32,22 +31,22 @@
     "frames": 6,
     "fps": 10,
     "hold": true,
-    "tip": [29, 22, 20, 20, 32, 32],
+    "tip": [33, 25, 23, 23, 36, 36],
     "note": "raising a wall: he lifts the staff and drives it into the ground, then holds it planted; plays once and holds its last frame"
   },
   "castWalk": { "sheet": "characters/mage/cast-walk.png", "frames": 6, "fps": 10, "note": "the slow walk forward while a cast is running" },
   "castStrafe": { "sheet": "characters/mage/cast-strafe.png", "frames": 6, "fps": 10, "note": "sidestepping or backing away while a cast is running, still facing the way the spell will go" },
   "carryIdle": {
     "sheet": "characters/mage/carry-idle.png",
-    "cell": 48,
+    "cell": 54,
     "note": "standing with something other than the staff in hand: no staff, both hands up, the item is drawn over his head by the play scene. PixelLab state a61ba224-31b6-4d97-9975-42b18d793542. Same layout as idle.",
     "columns": ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"]
   },
   "carryWalk": { "sheet": "characters/mage/carry-walk.png", "frames": 6, "fps": 10, "note": "walking with the item held up" },
-  "carryAt": { "y": 37, "note": "the bottom of the held item's icon is this many pixels above his feet, so it rests on the tip of his hat" },
+  "carryAt": { "y": 42, "note": "the bottom of the held item's icon is this many pixels above his feet, so it rests on the tip of his hat" },
   "levitateIdle": {
     "sheet": "characters/mage/levitate-idle.png",
-    "cell": 48,
+    "cell": 54,
     "note": "standing with a piece of furniture floating in front of him: no staff, both arms held out toward it, a pale glow on his hands. PixelLab state 8f11cf78-2a44-4d33-900f-afcd2694e63f. Same layout as idle.",
     "columns": ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"]
   },

@@ -4,13 +4,13 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { inflateSync } from 'node:zlib';
 import fc from 'fast-check';
 import { inkOutline, stripOutline, inkRgb, inkStyle, inks, type InkRule, type InkStyle } from '../src/engine/ink';
 import { must } from '../src/must';
 import inkFile from '../assets/ink.json';
 import { isRecord } from '../src/guards';
 import { num, parseObj } from './helpers/json';
+import { readPng } from './helpers/png';
 
 const INK: [number, number, number] = [23, 18, 28];
 const flat = (corners: boolean): InkStyle => ({ color: '#17121c', corners, tint: 0 });
@@ -112,31 +112,6 @@ for (const s of rule.skip) { readFileSync(join(ASSETS, s)); assert.ok(rule.folde
 assert.ok(inks(rule, 'characters/mage/walk.png') && inks(rule, 'props/tree.png'));
 assert.ok(!inks(rule, 'props/tower-room.png') && !inks(rule, 'fx/warn-ring-large.png') && !inks(rule, 'tiles/dirt.png') && !inks(rule, 'ui/kit/panel.png'));
 
-/** The alpha of every pixel of an 8-bit RGBA PNG (what PixelLab and our scripts write). */
-function pngAlpha(path: string): { w: number; h: number; alpha: Uint8Array } {
-  const b = readFileSync(join(ASSETS, path));
-  const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
-  assert.deepEqual([b[24], b[25], b[28]], [8, 6, 0], `${path} should be an 8-bit RGBA PNG, not interlaced`);
-  const idat: Buffer[] = [];
-  for (let at = 8; at < b.length;) {
-    const len = b.readUInt32BE(at), type = b.toString('latin1', at + 4, at + 8);
-    if (type === 'IDAT') idat.push(b.subarray(at + 8, at + 8 + len));
-    at += len + 12;
-  }
-  const raw = inflateSync(Buffer.concat(idat)), stride = w * 4, out = new Uint8Array(h * stride), alpha = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    const filter = raw[y * (stride + 1)] ?? 0, line = y * (stride + 1) + 1;
-    for (let i = 0; i < stride; i++) {
-      const left = i >= 4 ? out[y * stride + i - 4] ?? 0 : 0, up = y ? out[(y - 1) * stride + i] ?? 0 : 0, corner = y && i >= 4 ? out[(y - 1) * stride + i - 4] ?? 0 : 0;
-      const p = left + up - corner, pa = Math.abs(p - left), pb = Math.abs(p - up), pc = Math.abs(p - corner);
-      const guess = [0, left, up, (left + up) >> 1, pa <= pb && pa <= pc ? left : pb <= pc ? up : corner][filter] ?? 0;
-      out[y * stride + i] = ((raw[line + i] ?? 0) + guess) & 255;
-    }
-    for (let x = 0; x < w; x++) alpha[y * w + x] = out[y * stride + x * 4 + 3] ?? 0;
-  }
-  return { w, h, alpha };
-}
-
 /** Every sheet a character file names, with the size of its frames. */
 function sheets(): Array<{ path: string; cell: number }> {
   const out: Array<{ path: string; cell: number }> = [];
@@ -151,6 +126,7 @@ function sheets(): Array<{ path: string; cell: number }> {
   };
   read('characters/mage/mage.json', []);
   const villagers = readdirSync(join(ASSETS, 'villagers'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => `villagers/${e.name}`);
+  read('characters/last-mage/last-mage.json', []);
   read('villagers/villagers.json', villagers);
   for (const e of readdirSync(join(ASSETS, 'monsters'), { withFileTypes: true })) if (e.isDirectory()) read(`monsters/${e.name}/${e.name}.json`, []);
   return out;
@@ -159,11 +135,11 @@ const all = sheets();
 assert.ok(all.length >= 30, 'found the character sheets');
 for (const { path, cell } of all) {
   if (!inks(rule, path)) continue;
-  const { w, h, alpha } = pngAlpha(path);
+  const { w, h, px } = readPng(join(ASSETS, path));
   assert.ok(w % cell === 0 && h % cell === 0, `${path} is whole ${cell}px frames`);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const onBorder = x % cell === 0 || x % cell === cell - 1 || y % cell === 0 || y % cell === cell - 1;
-    if (onBorder && alpha[y * w + x]) assert.fail(`${path}: the frame at (${Math.floor(x / cell)}, ${Math.floor(y / cell)}) touches its edge at (${x}, ${y}), so its ink outline would be cut off or leak into the next frame`);
+    if (onBorder && px[(y * w + x) * 4 + 3]) assert.fail(`${path}: the frame at (${Math.floor(x / cell)}, ${Math.floor(y / cell)}) touches its edge at (${x}, ${y}), so its ink outline would be cut off or leak into the next frame`);
   }
 }
 
