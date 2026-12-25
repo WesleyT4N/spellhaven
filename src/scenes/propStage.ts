@@ -1,6 +1,6 @@
 // How a prop stands on the HD stage (hdView.ts): which sprite it shows now, the shape shapes.json gives that sprite,
-// the light it gives, and a tree on its way down. The play scene says which props are here and which of them stand still
-// (PlayScene.drawWorldHd); a new prop that lights up gets its light here. What burns, smokes or drips is propFx.ts's.
+// the light it gives, and a tree on its way down. The world stage says which props are here and which of them stand still
+// (worldStage.ts, `drawStills`); a new prop that lights up gets its light here. What burns, smokes or drips is propFx.ts's.
 import type { Prop } from '../game/area';
 import { plantRow } from '../game/data/plants';
 import { ripe } from '../game/gather';
@@ -49,10 +49,24 @@ export function propShape(v: HdView, p: Prop, path: string, up = 0): number {
   return id;
 }
 
+type Glow = 'lamp' | 'fire' | 'mouth' | 'crystal' | '';
+/** Which light a sprite gives, by its name: worked out once for each sprite, since every prop in sight asks each frame. */
+const glows = new Map<string, Glow>();
+function glowOf(path: string): Glow {
+  let g = glows.get(path);
+  if (g === undefined) {
+    g = /lamp\.png|lantern-lit/.test(path) ? 'lamp' : /forge-hot|hearth\.png/.test(path) ? 'fire' : path === 'props/mine-mouth.png' ? 'mouth' : path.startsWith('props/mine-crystal') ? 'crystal' : '';
+    glows.set(path, g);
+  }
+  return g;
+}
+/** How a flame at this prop flickers now, about 1. */
+const flicker = (world: World, p: Prop): number => 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
+
 /**
  * What a prop adds each frame on top of its shape: the light it gives if it is a lamp, a fire or a house at night,
  * its lit windows (`id` is its model's ink id) and what plays over it in the tower's room. What burns, smokes or
- * drips on it is held from the step (PlayScene.holdSteady).
+ * drips on it is held from the step (WorldLooks.holdSteady).
  */
 export function propLights(v: HdView, world: World, p: Prop, path: string, night: number, id: number): void {
   if (!path) return;
@@ -88,23 +102,23 @@ export function propLights(v: HdView, world: World, p: Prop, path: string, night
     v.light(p.x, p.y + 12, 34, 130, 0.75 * k, 0.8 * k, 1.05 * k, { x: p.x, y: p.y, r: 30 });
   }
   if (p.id === ROOM_PROP) v.drawn({ x: 0, y: 0, w: p.w, h: 64 }, 64.4, g => drawOnProp(g, world, p), { glow: 0.7 });
-  const flick = 1 + 0.08 * Math.sin(world.step * 0.31 + p.x) + 0.05 * Math.sin(world.step * 0.83 + p.y);
-  if (/lamp\.png|lantern-lit/.test(path) && night > 0.05) {
-    const k = night * flick, top = p.foot.y - 8;
+  const glow = glowOf(path);
+  if (glow === 'lamp' && night > 0.05) {
+    const k = night * flicker(world, p), top = p.foot.y - 8;
     v.light(p.x, p.y + 6, top, 190, 1.55 * k, 1.04 * k, 0.46 * k, { x: p.x, y: p.y, r: 12 });
     v.halo(p.x, p.y + 1, top, 22, 0.6 * k, 0.4 * k, 0.17 * k);
     v.halo(p.x, p.y + 1, top, 6, 1.2 * k, 1.0 * k, 0.6 * k);
-  } else if (/forge-hot|hearth\.png/.test(path)) {
-    const k = (0.45 + 0.55 * night) * flick;
+  } else if (glow === 'fire') {
+    const k = (0.45 + 0.55 * night) * flicker(world, p);
     v.light(p.x, p.y + 6, 14, 120, 1.5 * k, 0.75 * k, 0.3 * k, night > 0.05 ? { x: p.x, y: p.y, r: 28 } : undefined);
     v.halo(p.x, p.y + 1, 16, 26, 0.7 * k, 0.32 * k, 0.1 * k);
-  } else if (path === 'props/mine-mouth.png' && night > 0.05) {
+  } else if (glow === 'mouth' && night > 0.05) {
     // the lantern hanging from the timbers of the mine's mouth
-    const k = night * flick, x = p.x + 20, h = 37;
+    const k = night * flicker(world, p), x = p.x + 20, h = 37;
     v.light(x, p.y + 12, h, 150, 1.35 * k, 0.88 * k, 0.38 * k);
     v.halo(x, p.y + 6, h, 18, 0.6 * k, 0.4 * k, 0.17 * k);
     v.halo(x, p.y + 6, h, 5, 1.1 * k, 0.9 * k, 0.5 * k);
-  } else if (path.startsWith('props/mine-crystal')) {
+  } else if (glow === 'crystal') {
     // a crystal in the mine glows a cold blue, slowly breathing
     const k = 0.85 + 0.15 * Math.sin(world.step * 0.04 + p.x);
     v.light(p.x, p.y + 4, 14, 80, 0.35 * k, 0.7 * k, 1.25 * k);

@@ -416,11 +416,11 @@ export class Diorama {
   /**
    * One face of a model, without making anything: its corners `p` (each [x, y back, h]) set down at (ox, oy) and
    * raised by `lift`, wearing its `uv` moved by (du, dv). `glow`, `sway`, `fade` and `id` are as for `panel`; with
-   * `shadow` it throws one too.
+   * `shadow` it throws one too. `ahead` brings it that much nearer the viewer, off a face it would lie in.
    */
-  face(p: Four<Corner>, uv: Four<AtlasPoint>, ox: number, oy: number, lift: number, du: number, dv: number, glow: number, sway: Four<number> | undefined, fade: number, id: number, shadow: boolean): void {
+  face(p: Four<Corner>, uv: Four<AtlasPoint>, ox: number, oy: number, lift: number, du: number, dv: number, glow: number, sway: Four<number> | undefined, fade: number, id: number, shadow: boolean, ahead = 0): void {
     const a = p[0], b = p[1], c = p[2], d = p[3], t = uv[0], u = uv[1], v = uv[2], w = uv[3], s = sway ?? STILL;
-    const ax = ox + a[0], ay = oy - a[1], ah = a[2] + lift, bx = ox + b[0], by = oy - b[1], bh = b[2] + lift, cx = ox + c[0], cy = oy - c[1], ch = c[2] + lift, dx = ox + d[0], dy = oy - d[1], dh = d[2] + lift;
+    const ax = ox + a[0], ay = oy - a[1] + ahead, ah = a[2] + lift, bx = ox + b[0], by = oy - b[1] + ahead, bh = b[2] + lift, cx = ox + c[0], cy = oy - c[1] + ahead, ch = c[2] + lift, dx = ox + d[0], dy = oy - d[1] + ahead, dh = d[2] + lift;
     const u0 = du + t[0], v0 = dv + t[1], u1 = du + u[0], v1 = dv + u[1], u2 = du + v[0], v2 = dv + v[1], u3 = du + w[0], v3 = dv + w[1];
     this.toPanels.base = this.rise.at(ox, oy);
     this.toPanels.quad(ax, ay, ah, bx, by, bh, cx, cy, ch, dx, dy, dh, u0, v0, u1, v1, u2, v2, u3, v3, 4 * id, s[0], s[1], s[2], s[3], glow, fade);

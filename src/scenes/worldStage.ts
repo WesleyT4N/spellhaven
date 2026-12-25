@@ -82,8 +82,8 @@ export class WorldStage {
   private land = new LandView();
   /** The area whose sprites have all been put on the stage's atlas. */
   private warmFor: Area | null = null;
-  /** This frame's props that stand still, and the ink id each one's model got when the still scenery was recorded (in the same order). */
-  private stills: Prop[] = []; private stillIds: number[] = [];
+  /** This frame's props that stand still, the sprite each shows, and the ink id each one's model got when the still scenery was recorded (all in the same order). */
+  private stills: Prop[] = []; private stillPaths: string[] = []; private stillIds: number[] = [];
 
   constructor(private looks: WorldLooks) {}
 
@@ -169,17 +169,26 @@ export class WorldStage {
    * changes. Gives back the others, to be drawn each frame.
    */
   private drawStills({ world, night }: Frame, held: string | undefined): Prop[] {
-    const { view: v, stills, looks } = this, moving: Prop[] = [];
-    stills.length = 0;
-    for (const p of [...propsHere(world), ...cropProps(world, world.mage.area)]) {
-      if (inGround(propSprite(world, p))) continue; // painted with the ground
-      if (p.id === held || looks.views.some(x => x.busy?.(p)) || looks.timber.pose(world, world.mage.area, p)) { moving.push(p); continue; }
-      v.still(p.id, propSprite(world, p), p.x, p.y, p.course);
-      stills.push(p);
-    }
-    if (v.stale) v.scenery(() => { this.stillIds.length = 0; for (const p of stills) this.stillIds.push(propShape(v, p, propSprite(world, p))); });
-    stills.forEach((p, i) => propLights(v, world, p, propSprite(world, p), night, this.stillIds[i] ?? 0));
+    const { view: v, stills, stillPaths, stillIds } = this, moving: Prop[] = [];
+    stills.length = 0; stillPaths.length = 0;
+    const sort = (p: Prop): void => {
+      const path = propSprite(world, p);
+      if (inGround(path)) return; // painted with the ground
+      if (p.id === held || this.busy(world, p)) { moving.push(p); return; }
+      v.still(p.id, path, p.x, p.y, p.course);
+      stills.push(p); stillPaths.push(path);
+    };
+    propsHere(world).forEach(sort);
+    cropProps(world, world.mage.area).forEach(sort);
+    if (v.stale) v.scenery(() => { stillIds.length = 0; stills.forEach((p, i) => { stillIds.push(propShape(v, p, stillPaths[i] ?? '')); }); });
+    stills.forEach((p, i) => { propLights(v, world, p, stillPaths[i] ?? '', night, stillIds[i] ?? 0); });
     return moving;
+  }
+
+  /** Is this prop on the move: a tree being cut, or one a feature's view is playing something on? */
+  private busy(world: World, p: Prop): boolean {
+    for (const x of this.looks.views) if (x.busy?.(p)) return true;
+    return this.looks.timber.busy(world, world.mage.area, p);
   }
 
   /**

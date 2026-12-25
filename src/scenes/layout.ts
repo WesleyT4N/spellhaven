@@ -21,18 +21,25 @@ type Point = { x: number; y: number };
  * slides left to stay clear of the buttons (tests/touch.ts).
  */
 export const BAR = 30, BAR_Y = H - 38;
-/** The left edge of the hotbar and the gap between its slots. */
-export function hotbarPlace(): { x: number; gap: number } {
+/** The left edge of the hotbar and the gap between its slots. Kept until the screen's width or the touch buttons change: every slot asks several times a frame. */
+export function hotbarPlace(): { readonly x: number; readonly gap: number } {
+  const touch = touchActive();
+  if (!bar || bar.w !== view.w || bar.touch !== touch) bar = { w: view.w, touch, ...placeBar(touch) };
+  return bar;
+}
+let bar: { w: number; touch: boolean; x: number; gap: number } | null = null;
+function placeBar(touch: boolean): { x: number; gap: number } {
   const width = (gap: number): number => BAR_SLOTS * (BAR + gap) - gap;
   const centred = Math.round(view.w / 2) - Math.floor(width(3) / 2);
-  if (!touchActive()) return { x: centred, gap: 3 };
+  if (!touch) return { x: centred, gap: 3 };
   // the furthest left a touch button reaches, with its slop and a little air
   const edge = Math.min(...touchButtons().filter(b => b.y + b.hit > BAR_Y).map(b => b.x - b.hit)) - 4;
   const gap = centred + width(3) > edge && width(3) > edge - 114 ? 1 : 3;
   return { x: Math.min(centred, edge - width(gap)), gap };
 }
-/** The box of hotbar slot i. */
-export const hotbarSlot = (i: number): Rect => { const p = hotbarPlace(); return { x: p.x + i * (BAR + p.gap), y: BAR_Y, w: BAR, h: BAR }; };
+/** The left edge of hotbar slot i, and its box. */
+export const hotbarX = (i: number): number => { const p = hotbarPlace(); return p.x + i * (BAR + p.gap); };
+export const hotbarSlot = (i: number): Rect => ({ x: hotbarX(i), y: BAR_Y, w: BAR, h: BAR });
 
 /** How big the card of the spell being made is, frame and all. */
 export const CARD = 34;

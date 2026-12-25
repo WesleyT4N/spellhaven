@@ -15,7 +15,7 @@ import type { World } from '../game/world';
 import { hintFor, RUNE_ACTIONS, SHAPE_ACTIONS, slotKeyFree } from './settings';
 import { hudPart } from './hudParts';
 import type { HudNews } from './hudNews';
-import { BAR, BAR_Y, BUTTON, STICK, hotbarSlot, QUICK, QUICK_Y, quickSlot, runeSlot, shapeSlot, spellCardPlace } from './layout';
+import { BAR, BAR_Y, BUTTON, STICK, hotbarX, QUICK, QUICK_Y, quickSlot, runeSlot, shapeSlot, spellCardPlace } from './layout';
 import { drawSpellCard } from './spellCard';
 import { liftablePiece } from '../game/furniture';
 import { castHeld, clearShown, FLICKS, flickCast, isPushed, mainButtonUse, touchButtonAt, touchButtons, USE_NAME, type TouchButton } from './touch';
@@ -27,7 +27,7 @@ import { must } from '../must';
 const ACTION_NAME = { cast: 'Cast', place: 'Place', eat: 'Eat', drink: 'Drink' } as const;
 
 // Where the bars sit is layout.ts's to say; these are short names for drawing at those places.
-const barX = (i: number): number => hotbarSlot(i).x, quickBox = quickSlot;
+const barX = hotbarX, quickBox = quickSlot;
 /** "2:10" for 130 game minutes, and for 121: time left is shown in ten-minute steps, rounded up, as the clock is. */
 function hoursText(minutes: number): string {
   const m = roughMinutes(minutes);

@@ -188,15 +188,21 @@ function raiseWall(world: World, events: GameEvent[], caster: Actor, row: SpellR
  * step). A pillar banked against the sea is the tide's to take down (tide.ts).
  */
 function stepWalls(world: World, events: GameEvent[]): void {
-  for (const st of Object.values(world.areas)) {
+  const here = stateHere(world);
+  for (const id in world.areas) {
+    const st = world.areas[id];
+    if (!st) continue;
+    let fallen = false;
     for (const a of st.actors) {
-      if (!isPillar(a) || !alive(a) || a.state === BANKED) continue;
+      if (!isPillar(a)) continue;
+      if (!alive(a)) { fallen = true; continue; }
+      if (a.state === BANKED) continue;
       if (++a.t < WALL_STEPS) continue;
-      a.hp = 0;
+      a.hp = 0; fallen = true;
       events.push({ type: 'wall-fell', id: a.id, spell: pillarSpell(a), x: a.x, y: a.y });
     }
     // the sweep at the end of the step takes the fallen ones out of the mage's own area; this takes them out of the rest
-    if (st !== stateHere(world) && st.actors.some(a => isPillar(a) && !alive(a))) st.actors = st.actors.filter(a => !isPillar(a) || alive(a));
+    if (fallen && st !== here) st.actors = st.actors.filter(a => !isPillar(a) || alive(a));
   }
 }
 
