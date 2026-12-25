@@ -1,6 +1,6 @@
 // Drawing the mage and the villagers: the mage has a clip per action (assets/characters/mage/mage.json), a villager
 // stands or walks (assets/villagers/villagers.json), and anything without a sheet is its one frame. Everything is
-// read from the World each frame, except how the mage moved this step, which the play scene works out and passes in.
+// read from the World each frame, except how the mage moved this step, which worldLooks.ts works out.
 import { assetData, assetImage } from '../engine/assets';
 import { cell, sprite, type Ctx } from '../engine/gfx';
 import type { Actor, Dir } from '../game/actors';

@@ -1,5 +1,5 @@
 // Toasts: short lines of text that appear at the top of the screen for a moment when something worth telling the
-// player happens (a fizzle, a new spell, a rune unlocking). The list belongs to the play scene, like the effects:
+// player happens (a fizzle, a new spell, a rune unlocking). The list belongs to the play scene:
 // it is not part of the World and is not saved. Another system adds its own lines to toastFor. (notes.ts is the pickup
 // notes that float over the world.)
 import { view, type Ctx } from '../engine/gfx';

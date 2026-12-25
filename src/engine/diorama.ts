@@ -380,7 +380,7 @@ export class Diorama {
    */
   card(atlas: 0 | 1, u: number, v: number, w: number, h: number, x: number, y: number, footY: number, o: { sway?: number; glow?: number; lift?: number; mid?: number } = {}): void {
     const list = this.toCards;
-    // on a whole pixel, as the camera is (play.ts), or whoever walks up a slope would tremble
+    // on a whole pixel, as the camera is (playCamera.ts), or whoever walks up a slope would tremble
     list.base = Math.round(this.rise.at(o.mid ?? x + w / 2, footY));
     const up = Math.max(0, Math.min(h, footY - y)), sway = o.sway ?? 0, glow = o.glow ?? 0, lift = o.lift ?? 0;
     const L = lift, x1 = x + w, tex = atlas + 4 * CARD;
@@ -400,23 +400,12 @@ export class Diorama {
   }
 
   /**
-   * A flat piece of an atlas set anywhere on the stage: four corners (top left, top right, bottom left, bottom
-   * right), each [x, y, h] with its [u, v]. Walls and roofs are made of these. `glow` is as for a card; below 0
-   * darkens it (a wall turned from the light), above 1 lights it like a window. With `shadow` it throws one.
-   * `sway` moves each corner in the wind, and `fade` (0 to 1) dissolves it. `id` (1 to 255) says which model it is part
-   * of: the ink outlines each model against its neighbours. It is lifted by the ground at `foot`.
-   */
-  panel(atlas: 0 | 1, p: Four<Corner>, uv: Four<AtlasPoint>, o: { glow?: number; shadow?: boolean; sway?: Four<number>; fade?: number; id?: number; foot?: readonly [number, number] } = {}): void {
-    const tex = atlas + 4 * (o.id ?? 1), sway = o.sway ?? STILL;
-    this.toPanels.base = o.foot ? this.rise.at(o.foot[0], o.foot[1]) : 0;
-    this.toPanels.quadOf(p, uv, tex, sway, o.glow ?? 0, o.fade ?? 0);
-    if (o.shadow) this.toCasters.quadOf(p, uv, tex, sway, 0, 0);
-  }
-
-  /**
    * One face of a model, without making anything: its corners `p` (each [x, y back, h]) set down at (ox, oy) and
-   * raised by `lift`, wearing its `uv` moved by (du, dv). `glow`, `sway`, `fade` and `id` are as for `panel`; with
-   * `shadow` it throws one too. `ahead` brings it that much nearer the viewer, off a face it would lie in.
+   * raised by `lift`, wearing its `uv` moved by (du, dv). `glow` is as for a card; below 0 darkens it (a wall turned
+   * from the light), above 1 lights it like a window. `sway` moves each corner in the wind, and `fade` (0 to 1)
+   * dissolves it. `id` (1 to 255) says which model it is part of: the ink outlines each model against its neighbours.
+   * With `shadow` it throws one. `ahead` brings it that much nearer the viewer, off a face it would lie in. It is
+   * lifted by the ground at (ox, oy).
    */
   face(p: Four<Corner>, uv: Four<AtlasPoint>, ox: number, oy: number, lift: number, du: number, dv: number, glow: number, sway: Four<number> | undefined, fade: number, id: number, shadow: boolean, ahead = 0): void {
     const a = p[0], b = p[1], c = p[2], d = p[3], t = uv[0], u = uv[1], v = uv[2], w = uv[3], s = sway ?? STILL;

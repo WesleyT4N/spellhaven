@@ -1,5 +1,5 @@
 // Pickup notes: the small "+2 Herb" that floats up over the mage as what he picked up goes into his bag. Looks
-// only: the play scene owns the list, and it is not part of the World or saved.
+// only: worldLooks.ts keeps the list, and it is not part of the World or saved.
 import type { Ctx } from '../engine/gfx';
 import { ITEMS } from '../game/data/items';
 import type { GameEvent } from '../game/events';

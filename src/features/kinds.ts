@@ -7,7 +7,7 @@
 //   rules.ts     its slot in the World, its steps, its arrivals   read by world.ts
 //   events.ts    what its step reports, what he may ask of it     read by events.ts, intent.ts and the scenes
 //   looks.ts     its effects, sounds, music, blows and toasts     read by the scenes
-//   views.ts     what it shows from frame to frame                read by the play scene
+//   views.ts     what it shows from frame to frame                read by worldLooks.ts
 //   tools.ts     its dev commands, snapshots, map marks, script   read by the dev tools
 //
 // They are six lists and not one because the game's tables are read by the very modules a feature's rules are built
@@ -132,7 +132,7 @@ export interface Hands {
   say(who: string, line: string): void;
 }
 
-/** What a feature shows that lasts longer than an event: the play scene makes one with each game and asks it every frame. Looks only; nothing here changes the World. */
+/** What a feature shows that lasts longer than an event: each game makes one (scenes/worldLooks.ts) and asks it every frame. Looks only; nothing here changes the World. */
 export interface FeatureView {
   onEvents(events: readonly GameEvent[], parts: ParticleFx, world: World): void;
   /** One step of the scene: hold what stands in the mage's area, and age what is showing. */

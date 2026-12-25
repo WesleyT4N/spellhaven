@@ -91,7 +91,7 @@ flowchart LR
 
 While a defense night is on, `musicFor` plays the `defense-night` track whatever the hour.
 | `tree-chop`, `tree-crack` | `tree-cut` plays the chop; `tree-felled` plays the chop and the crack of the trunk giving way |
-| `tree-crash` | A felled tree's crown hits the ground, a moment after `tree-felled`. The play scene plays it when `TimberView` reports the fall's crash frame, not from an event |
+| `tree-crash` | A felled tree's crown hits the ground, a moment after `tree-felled`. `WorldLooks` has it played when `TimberView` reports the fall's crash frame, not from an event |
 
 `ambientSounds(world)` is for things that move with no event of their own. Like the footsteps it reads the World each step and gives each sound at most once. The director plays what it gives only on a live step (`liveSteps` changed, see [The World and the step](world.md)), so a hit pause, which holds every actor's clock still, does not repeat one.
 

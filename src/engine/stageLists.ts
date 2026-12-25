@@ -98,11 +98,6 @@ export class QuadList extends Batch {
     a[n++] = x3; a[n++] = y3; a[n++] = h3; a[n++] = u3; a[n++] = v3; a[n++] = tex; a[n++] = s3; a[n++] = glow; a[n++] = sh; a[n++] = g;
     this.length = n;
   }
-  /** One quad, from its four corners and their places on the atlas. */
-  quadOf(p: Four<Corner>, uv: Four<AtlasPoint>, tex: number, sway: Four<number>, glow: number, sh: number): void {
-    const a = p[0], b = p[1], c = p[2], d = p[3], t = uv[0], u = uv[1], v = uv[2], w = uv[3];
-    this.quad(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2], t[0], t[1], u[0], u[1], v[0], v[1], w[0], w[1], tex, sway[0], sway[1], sway[2], sway[3], glow, sh);
-  }
 }
 
 /** The soft balls of light: each a square that its shader turns to the camera. */

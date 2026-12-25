@@ -1,5 +1,5 @@
 // How every feature looks and sounds (see kinds.ts), for the scenes: sound.ts, worldFx.ts, worldRecipes.ts, hitFeelView.ts,
-// toasts.ts, propFx.ts and play.ts. A new feature adds itself to LOOKS, and its effects to FEATURE_BURSTS
+// toasts.ts, propFx.ts, daySummary.ts and worldStage.ts. A new feature adds itself to LOOKS, and its effects to FEATURE_BURSTS
 // or FEATURE_STEADY.
 import type { World } from '../game/world';
 import type { ParticleFx } from '../scenes/particleFx';

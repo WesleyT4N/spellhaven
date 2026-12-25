@@ -1,6 +1,6 @@
 // Drawing the floating spell that moves the furniture of the tower's rooms (game/furniture.ts): the room's grid on the
 // floor while a piece is in the air, the square of floor the piece would take (pale where it may stand, red where
-// it may not), how high it hangs, and the line that says which key does what. The play scene draws the piece itself,
+// it may not), how high it hangs, and the line that says which key does what. worldStage.ts draws the piece itself,
 // with the other props, and the mage's own clip is characterView.ts's.
 import type { Ctx } from '../engine/gfx';
 import { touchActive } from '../engine/input';

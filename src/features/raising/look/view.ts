@@ -2,7 +2,7 @@
 // this draws the tower between two of its looks, out of the models of both: the workshop's walls go up under the ruin's
 // mended roof, which rides on them, and the top floor's spire comes up out of the battlements. It also holds what burns
 // on a lit rune stone, sends its light up to the spire, holds the light that burns there and sweeps its beam over the
-// country at night, and draws the marks over the stones and the plans. Looks only: the play scene owns one, and it
+// country at night, and draws the marks over the stones and the plans. Looks only: worldLooks.ts keeps one, and it
 // is not saved.
 import type { Model } from '../../../engine/modelFile';
 import type { Prop } from '../../../game/area';

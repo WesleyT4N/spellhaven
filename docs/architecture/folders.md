@@ -51,7 +51,9 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/game/data/` | Content tables: `land` (where tall grass grows, and the living ground's numbers), `skies` (the four skies, what the stormglass makes of each mix, and the weather's numbers), `runes`, `skills`, `spells`, `items`, `plants`, `crops`, `trees`, `monsters`, `villagers`, `requests`, `requestProps` (the props and stages the request tables share), `deeds` (what villagers can remember), `asks` (what they ask because of it), `mischief` (what magic does to the town's things), `recipes`, `repairs`, `upgrades`, `wards`, `waves`, `story` |
 | `src/scenes/scene.ts` | The `Scene` interface, and `toTitle`, the way back to the title screen, which `title.ts` hands it at load so the play scene need not import the screen that opens it |
 | `src/scenes/title.ts` | The title screen |
-| `src/scenes/play.ts` | The play scene: steps the World, answers its events, and draws it with everything else in this table |
+| `src/scenes/play.ts` | The play scene: steps the World, answers its events, opens the menus and the cutscenes, and draws the HUD. What plays in the World beside it is `worldLooks.ts`, and showing it on the HD stage is `worldStage.ts` |
+| `src/scenes/worldLooks.ts` | `WorldLooks`, everything that plays beside the World and is not saved: effects, toon particles, pickup notes, remarks, monsters' remains, hit feel, trees being cut, the domes, the weather, the features' views and how the mage moves his feet. `onEvents` starts what a step's events call for and `step` moves it all on |
+| `src/scenes/worldStage.ts` | `WorldStage`, which puts a frame on the HD stage (`draw`): the ground, everything standing on it, the marks and the effects. Also `drawMap`, the dev build's flat picture of a whole area |
 | `src/scenes/playCamera.ts` | Where the camera looks: following the mage (`playCorner`), closer in a room and on the stairs (`playView`), and a cutscene's shots (`filmed`, `fitShots`) |
 | `src/scenes/propStage.ts` | How a prop stands on the HD stage: its picture for now (`propSprite`), its shape or model (`propShape`), a tree being cut (`cutTree`) and the light it gives (`propLights`) |
 | `src/scenes/storyPages.ts` | Which story page opens by itself, and what follows it: the arrival, the signs of a raid, a finished room, an old memory, a cutscene |
@@ -91,6 +93,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/timberView.ts` | A tree being cut: its cut stills, its shake, its fall and its stump, and `pose`, the same for a tree's model on the HD stage |
 | `src/scenes/dropView.ts` | The pieces of a drop on the HD stage: each one its item's icon at twice its size as a small card, hovering while it rests |
 | `src/scenes/iris.ts` | The circle that closes on the mage as he walks out of an area and opens on him in the next: `irisRadius`, `irisFull`, `drawIris`, `IRIS_OPEN_STEPS` |
+| `src/scenes/easing.ts` | The curves that what moves on the screen by steps goes by: `share`, how far through it is, and `ease` and `easeOut`, how far along that puts it |
 | `src/scenes/shots.ts` | The cutscenes' camera: `Rig`, which eases it from one shot to the next, and the shots of each cutscene, line by line |
 | `src/scenes/hdView.ts` | `HdView`, the go-between that puts the world on the HD stage: the atlases, the three effect sheets, models, lights and the look for the hour; `hdFor`, `nightOf` |
 | `src/scenes/hdSheets.ts` | What keeps the effect sheets from being sent more than they must: `Patches`, the few rectangles of a sheet drawn on, and `Print`, a fingerprint of how it was drawn, which takes a kept canvas too if it says when it is painted on (`repainted`) |

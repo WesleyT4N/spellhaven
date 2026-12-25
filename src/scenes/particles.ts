@@ -1,5 +1,5 @@
 // The particles the toon effects are made of (the spells', and the world's: hits, smoke, fires, drips): where each one is, how it moves and what it looks like as it ages.
-// Looks only, like the effect sheets: the play scene owns the list, nothing here is saved or read by the rules, and
+// Looks only, like the effect sheets: worldLooks.ts keeps the list, nothing here is saved or read by the rules, and
 // it draws from its own random numbers, never the World's. Plain numbers and no drawing, so it runs in Node for tests.
 //
 // An effect is a `Play`: a few emitters (spellRecipes.ts, worldRecipes.ts) that start at set times and put out particles

@@ -109,7 +109,7 @@ const LIVE_FULL = 512;
 
 /** The air of a clear day. */
 const STILL_AIR = { rain: 0, fog: 0, wind: 0, flash: 0 } as const;
-/** One frame of a world on the stage. The play scene owns one and calls it in the order it used to paint. */
+/** One frame of a world on the stage. The world stage (worldStage.ts) owns one and fills it. */
 export class HdView {
   private fixed = sheet(2048, 2048); private fixedShelves = new Shelves(2048, 2048); private fixedCells = new Map<string, Cell | null>(); private fixedSent = false;
   // the parts of the fixed atlas that new sprites were put on since it was last sent
