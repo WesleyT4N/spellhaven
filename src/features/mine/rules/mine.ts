@@ -6,7 +6,7 @@
 // onto a floor (down the mouth, the lift or a hole) it is a fresh floor: a new seed from the World's dice, its rocks
 // whole and its monsters standing.
 //
-// Earth spells break rock the way wind spells cut trees (timber.ts): every effect with a `chip` that lands on a rock
+// Earth spells break rock the way wind spells cut trees (features/timber/): every effect with a `chip` that lands on a rock
 // chips it that much, and it breaks once its chips reach its toughness. A small earth spell chips, the big one
 // breaks a plain stone at once; ore and crystal take more. A broken rock pays out what it holds on the ground
 // (drops.ts), and one with a hidden hole under it shows the hole. A chip lands like a hit in a fight: the

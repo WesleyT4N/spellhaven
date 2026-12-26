@@ -1,5 +1,5 @@
 // How a prop stands on the HD stage (hdView.ts): which sprite it shows now, the shape shapes.json gives that sprite,
-// the light it gives, and a tree on its way down. The world stage says which props are here and which of them stand still
+// and the light it gives. The world stage says which props are here and which of them stand still
 // (worldStage.ts, `drawStills`); a new prop that lights up gets its light here. What burns, smokes or drips is propFx.ts's.
 import type { Prop } from '../game/area';
 import { plantRow } from '../game/data/plants';
@@ -7,11 +7,10 @@ import { ripe } from '../game/gather';
 import { hasUpgrade } from '../game/upgrades';
 import type { World } from '../game/world';
 import { ROOM_PROP } from './furnitureView';
-import { hingeOf, modelFor, modelOf, type V } from './hdModels';
+import { modelFor } from './hdModels';
 import { nightOf, type HdView } from './hdView';
 import { stagedSprite } from './requestView';
 import { shapeOf } from './shapes';
-import type { TreePose } from './timberView';
 import { benchSprite, daylight, drawOnProp } from './towerView';
 
 /** The sprite a prop shows now; '' for nothing. A gathering spot shows its plant, or what is left while it grows back; a crop (gardenView.ts) comes with its own. Anything else has one sprite, or one for each stage a request puts it in. */
@@ -126,16 +125,4 @@ export function propLights(v: HdView, world: World, p: Prop, path: string, night
     // a house at night: the light of its windows spills out at the door
     v.light(p.x, p.y + 14, 20, 130, 0.75 * night, 0.55 * night, 0.28 * night);
   }
-}
-
-/** A tree being cut: its model with the cuts in its trunk, rocking at each one, then hinging over above the stump and dissolving where it lies. False if there is no model to do it with. */
-export function cutTree(v: HdView, path: string, p: Prop, pose: TreePose): boolean {
-  if (!path) return true;
-  const model = modelFor(path, p.id), stump = modelOf(pose.stump);
-  if (!model || !stump) return false;
-  const hinge = hingeOf(path) ?? 12, c = Math.cos(pose.lean), s = Math.sin(pose.lean) * pose.side;
-  const turn = (q: V): V => (q[2] <= hinge ? q : [q[0] * c + (q[2] - hinge) * s, q[1], Math.max(pose.down ? 1.5 : -99, hinge + (q[2] - hinge) * c - q[0] * s)]);
-  if (pose.down) v.model(pose.stump, p.x, p.y, stump);
-  if (pose.fade < 1) v.model(path, p.x, p.y, model, { tex: pose.tex, turn: pose.lean ? turn : undefined, still: true, fade: pose.fade });
-  return true;
 }

@@ -64,7 +64,7 @@ The game opens on a title screen: Enter starts a new game, or continues the save
 | `npm run gardenart` | Redraw the garden's soil sheets and the two seed icons, and copy the sown mounds, the young redcaps and the turnips from `art-src/garden/` (needs Python with Pillow) |
 | `npm run landart`, `npm run landsfx` | Redraw the sheet of ditches, water, ash and flowers the living ground is drawn from (needs Python with Pillow), and rebuild its sounds and the loop of a grass fire (needs Python with numpy, and ffmpeg) |
 | `npm run weatherart`, `npm run weathersfx` | Redraw the stormglass, and rebuild the sounds of rain, storms, fog and the stormglass (need Python with Pillow, or numpy and ffmpeg) |
-| `npm run treeart` | Rebuild the trees' cut, shake and fall sheets and stumps in `assets/props/trees/` from `art-src/trees/`, and draw the Wood icon (needs Python with Pillow) |
+| `npm run treeart` | Rebuild the pictures of the trees' cut trunks and their stumps in `assets/props/trees/`, and draw the Wood icon (needs Python with Pillow) |
 | `npm run tuftart` | Draw the grass tufts that stand on the lawns, `assets/stage/tufts.png` (needs Python with Pillow) |
 | `npm run mineart` | Rebuild the mine's rocks and their cracked looks, the hole, ladder, lift and mouth, the Rubble Mite's and Drip Slime's strips, and the Stone and Crystal icons from `art-src/mine/` (needs Python with Pillow) |
 | `npm run trailart`, `npm run trailsfx` | Rebuild the last mage's clips from `art-src/trail/` (needs Python with Pillow), and the sounds of her old spells (needs Python with numpy, and ffmpeg) |

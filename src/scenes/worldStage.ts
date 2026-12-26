@@ -5,6 +5,7 @@
 // (playCamera.ts). How a prop stands, and the light it gives, is propStage.ts's.
 import { H, sprite, view, type Ctx } from '../engine/gfx';
 import { DEV_TOOLS } from '../flags';
+import type { FeatureView } from '../features/kinds';
 import { isDark } from '../features/looks';
 import { isPillar, type Actor } from '../game/actors';
 import { areaH, areaW, type Area, type Prop } from '../game/area';
@@ -30,7 +31,7 @@ import { LandGround, LandView } from './landView';
 import { drawLock, drawMonster, drawMonsterBody, drawRemains, drawWarnings } from './monsterView';
 import type { Cut } from './overlays/cutscene';
 import { filmed, playView } from './playCamera';
-import { cutTree, propLights, propShape, propSprite } from './propStage';
+import { propLights, propShape, propSprite } from './propStage';
 import { drawRaidWays } from './raidWaysView';
 import { drawObstacle, drawObstacleBody, MARK_FRONT, MARK_HALF, requestMarks } from './requestView';
 import { isIndoors } from './shadows';
@@ -85,7 +86,10 @@ export class WorldStage {
   /** This frame's props that stand still, the sprite each shows, and the ink id each one's model got when the still scenery was recorded (all in the same order). */
   private stills: Prop[] = []; private stillPaths: string[] = []; private stillIds: number[] = [];
 
-  constructor(private looks: WorldLooks) {}
+  /** The features' views that play something on a prop. */
+  private movers: readonly FeatureView[];
+
+  constructor(private looks: WorldLooks) { this.movers = looks.views.filter(x => x.busy); }
 
   /** Another World is shown in this one's place: its sprites are put on the atlas afresh. */
   clear(): void { this.warmFor = null; }
@@ -185,24 +189,16 @@ export class WorldStage {
     return moving;
   }
 
-  /** Is this prop on the move: a tree being cut, or one a feature's view is playing something on? */
-  private busy(world: World, p: Prop): boolean {
-    for (const x of this.looks.views) if (x.busy?.(p)) return true;
-    return this.looks.timber.busy(world, world.mage.area, p);
-  }
+  /** Is this prop on the move: does a feature's view play something on it (a tree being cut, a roof coming down)? */
+  private busy(world: World, p: Prop): boolean { return this.movers.some(x => x.busy?.(p, world)); }
 
   /**
    * One prop that is not still scenery, in the shape shapes.json gives its sprite: a model, a box fitted to it, an
    * upright card, or lying flat. With the light it gives if it is a lamp, a fire or a house at night. `up` holds it off the ground.
    */
   private drawProp({ world, night }: Frame, p: Prop, up: number): void {
-    const { view: v, looks } = this, path = propSprite(world, p), pose = looks.timber.pose(world, world.mage.area, p);
-    if (pose) {
-      // with no model of it there is only its picture
-      if (!cutTree(v, path, p, pose)) v.drawn({ x: Math.round(p.x) - 128, y: Math.round(p.y) - 168, w: 256, h: 192 }, p.y, g => looks.feel.actor(g, p, q => this.paintProp(q, world, p)), { shadow: true });
-    }
-    else if (looks.views.some(x => x.busy?.(p) && x.draw?.(v, p, path))) return;
-    else propLights(v, world, p, path, night, propShape(v, p, path, up));
+    const v = this.view, path = propSprite(world, p);
+    if (!this.movers.some(x => x.busy?.(p, world) && x.draw?.(v, p, path, world))) propLights(v, world, p, path, night, propShape(v, p, path, up));
   }
 
   private drawMage({ world, cut, climb }: Frame): void {
@@ -255,7 +251,7 @@ export class WorldStage {
     }
   }
 
-  /** Dev tools: the whole of the area the mage is in, ground and props, painted flat onto a canvas the size of the area. */
+  /** Dev tools: the whole of the area the mage is in, ground and props as their sprites, painted flat onto a canvas the size of the area. */
   drawMap(c: Ctx, world: World): void {
     const area = areaHere(world), corner = { x: 0, y: 0 }, w = areaW(area), h = areaH(area);
     this.ground.draw(c, area, corner, w, h);
@@ -263,13 +259,8 @@ export class WorldStage {
     drawPlots(c, world, area.id, groundProps(world));
     for (const p of [...area.props, ...cropProps(world, area.id)].sort((a, b) => a.y - b.y)) {
       if (inGround(propSprite(world, p))) continue;
-      this.paintProp(c, world, p); drawOnProp(c, world, p, area.id);
+      sprite(c, propSprite(world, p), p.x - p.foot.x, p.y - p.foot.y); drawOnProp(c, world, p, area.id);
     }
-  }
-
-  /** A prop as a flat picture: a tree that has been cut, is falling or is a stump is the timber view's to draw; anything else is its sprite. */
-  private paintProp(c: Ctx, world: World, p: Prop): void {
-    if (!this.looks.timber.draw(c, world, world.mage.area, p)) sprite(c, propSprite(world, p), p.x - p.foot.x, p.y - p.foot.y);
   }
 }
 

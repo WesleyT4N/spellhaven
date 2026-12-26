@@ -65,7 +65,6 @@ export const RECIPES: Recipe[] = [
   { id: 'garden', topic: 'garden', label: 'Dry, growing and ripe plots', from: 'day-5', script: 'unwild; area hill; clock 8:00; plot 12 15; plot 13 15 herb; plot 14 15 shroom 1; plot 12 16 herb 1; plot 13 16 herb 2; plot 14 16 shroom 3; tp 13.5 17.6; face n; mana 999; give herb-seed 6; give shroom-spore 6; give potion-blue 6' },
   { id: 'store', topic: 'brewing', label: 'Trading at the store', from: 'day-5', script: 'gold 200; give herb 8; give shroom 8; give shell 5; give potion-red 2; area town; tp 28.8 12.4; face n; clock 9:00' },
   { id: 'bench', topic: 'brewing', label: 'Mend the old bench', from: 'day-2', script: 'floors 1; gold 100; give herb 8; give shroom 6; give honey 3; give salt 3; area tower; tp 1.9 5.6; face n' },
-  { id: 'wood', topic: 'forest', label: 'Fell trees with wind', from: 'day-3', script: 'area forest; teach; clock 9:00; tp 8 10; face n; mana 999; give potion-blue 6' },
   { id: 'raid-first', topic: 'raids', label: 'The first raid, day 4', from: 'day-4', script: 'area town; teach; mana 999; clock 20:55' },
   { id: 'raid-boss', topic: 'raids', label: 'The last wave and its boss', from: 'day-7-evening', script: 'area town; teach; give potion-blue 9; give potion-red 9; clock 20:59; wait 90; wave 5; mana 999' },
   { id: 'looks', topic: 'looks', label: 'Town in the late sun', from: 'day-2', script: 'area town; tp 25 19; clock 17:10' },

@@ -12,7 +12,6 @@ import { spawnFx, type Fx } from '../game/fx';
 import type { ParticleFx } from './particleFx';
 import { isBurstName } from './worldRecipes';
 import type { Tier } from '../game/hitFeel';
-import { CUT_TIER, FELL_TIER } from '../game/timber';
 import { iconCentred, kitColor, label } from './ui';
 import { isBoss, monsterRow } from '../game/data/monsters';
 import { must } from '../must';
@@ -28,8 +27,6 @@ const FLASH: PerTier = [5, 8, 11, 14];
 const NUMBER_SIZE: PerTier = [16, 16, 24, 32];
 /** How high above an actor's feet a hit lands. */
 const BODY = 16;
-/** How high above a tree's foot a cut lands. */
-const TRUNK = 12;
 const NUMBER_STEPS = 42;
 
 interface Struck { flash: number; t: number; rx: number; ry: number }
@@ -78,18 +75,10 @@ export class HitFeelView {
         // a light hit does not kick, but it still sets which way the pause shudders
         if (e.dx || e.dy) { if (tier > 0 || this.kickT >= KICK_STEPS) this.dir = { x: e.dx, y: e.dy }; }
         if (tier > 0 && (KICK[tier] >= this.kick || this.kickT > KICK_STEPS / 2)) { this.kick = KICK[tier]; this.kickT = 0; }
-      } else if (e.type === 'tree-cut' || e.type === 'tree-felled') {
-        // the wind biting into a tree lands like a blow: the tree flashes and rocks away, sparks fly from the cut, the cuts
-        // so far pop up like a damage number, and the mage's own cut kicks the screen
-        const tier: Tier = e.type === 'tree-felled' ? FELL_TIER : CUT_TIER;
-        this.struck.set(e.prop, { flash: FLASH[tier], t: 0, rx: e.away * RECOIL[tier], ry: 0 });
-        parts.burst('hit-spark-wind', e.x - e.away * 4, e.y, TRUNK);
-        if (e.type === 'tree-cut') this.pops.push({ text: `${e.cuts}/${e.of}`, x: e.x, y: e.y - 44, t: 0, tier, mine: false, weak: false, side: e.away });
-        if (e.pause > 0 || tier >= 2) this.jolt(e.away, 0, tier);
       } else if (isFeatureEvent(e)) {
-        // a feature's own blow (a rock breaking in the mine) lands like a cut: what it says pops up like a damage number, and the screen kicks
+        // a feature's own blow (wind cutting into a tree, a rock breaking in the mine) lands like a hit: what it says pops up like a damage number, to the side the blow goes, and the screen kicks
         const b = featureBlow(e);
-        if (b?.pop !== undefined) this.pops.push({ text: b.pop, x: b.x, y: b.y, t: 0, tier: b.tier, mine: false, weak: false, side: this.pops.length % 2 ? 1 : -1 });
+        if (b?.pop !== undefined) this.pops.push({ text: b.pop, x: b.x, y: b.y, t: 0, tier: b.tier, mine: false, weak: false, side: b.dx || (this.pops.length % 2 ? 1 : -1) });
         if (b?.kicks) this.jolt(b.dx, b.dy, b.tier);
       } else if (e.type === 'monster-noticed') spawnFx(fx, 'notice-mark', e.x, e.y - 44);
       else if (e.type === 'spit-landed') { if (e.radius > 22) { parts.burst('boulder-break', e.x, e.y, 2); this.thud(0, 1, 1); } else if (!e.hit) parts.burst('hit-light', e.x, e.y, 2); }
@@ -110,7 +99,7 @@ export class HitFeelView {
     this.kick = Math.max(this.kickT < KICK_STEPS ? this.kick : 0, KICK[tier]); this.kickT = 0;
   }
 
-  /** A thud that is nobody's blow (a felled tree's crown hitting the ground): kick the screen that way. */
+  /** A thud that is nobody's blow (a felled tree's crown hitting the ground, a roof landing): kick the screen that way. */
   thud(dx: number, dy: number, tier: Tier): void {
     this.dir = { x: dx, y: dy };
     this.kick = KICK[tier]; this.kickT = 0;

@@ -26,7 +26,6 @@ import { propSprite } from './propStage';
 import { remarksFromEvents, stepRemarks, type Remark } from './remarks';
 import { ShieldView } from './shieldView';
 import type { SoundName } from './sound';
-import { TimberView } from './timberView';
 import { brewFx } from './towerView';
 import { WeatherView } from './weatherFx';
 import { fxFromEvents, statesFx } from './worldFx';
@@ -58,8 +57,6 @@ export class WorldLooks implements MageMove {
   readonly remains: Remains[] = [];
   /** The screen kick, flashes, recoil and damage numbers. */
   readonly feel = new HitFeelView();
-  /** Trees being cut: which are shaking or falling. */
-  readonly timber = new TimberView();
   readonly weather = new WeatherView();
   /** What the features show from frame to frame (src/features/): the last mage's old spells and her scenes, and so on. */
   readonly views: readonly FeatureView[] = newViews();
@@ -76,7 +73,7 @@ export class WorldLooks implements MageMove {
   clear(): void {
     this.stopEffects();
     this.notes.length = 0; this.remarks.length = 0; this.remains.length = 0;
-    this.feel.clear(); this.timber.clear();
+    this.feel.clear(); for (const v of this.views) v.clear();
     this.barriers = new BarrierView(); this.shield = new ShieldView();
   }
   private stopEffects(): void { this.fx.length = 0; this.particles.clear(); }
@@ -91,7 +88,6 @@ export class WorldLooks implements MageMove {
     this.shield.onEvents(events, this.particles);
     for (const v of this.views) v.onEvents(events, this.particles, world);
     this.feel.onEvents(events, this.fx, this.particles, world.mage.id);
-    this.timber.onEvents(events, this.particles);
     remainsFromEvents(this.remains, events);
     notesFromEvents(this.notes, events);
     remarksFromEvents(this.remarks, events);
@@ -121,12 +117,12 @@ export class WorldLooks implements MageMove {
     this.feel.step(frozen && !how.crossing); // on his way through an exit the world stands still too, but nobody was struck: the picture must not shudder
     if (frozen) return;
     stepRemains(this.remains, this.particles);
-    this.timber.step(world, this.particles);
     this.barriers.step(world, this.particles);
     this.shield.step(world, this.particles);
-    // a tree coming down: its crown lands with a thud that kicks the screen
-    for (const crash of this.timber.takeCrashes()) { this.feel.thud(crash.side, 0, 2); around.play('tree-crash'); }
-    for (const v of this.views) { const thud = v.takeThud?.(); if (thud) { this.feel.thud(0, 1, thud.tier); around.play(thud.sound); } }
+    // what came down (a tree's crown, a roof, a layer of the tower) lands with a thud that kicks the screen
+    for (const v of this.views) {
+      for (let thud = v.takeThud?.(); thud; thud = v.takeThud?.()) { this.feel.thud(thud.side ?? 0, thud.side ? 0 : 1, thud.tier); around.play(thud.sound); }
+    }
   }
 
   /** A step of what goes on even while the World stands still for a cutscene: what burns and smokes, and the wind. */

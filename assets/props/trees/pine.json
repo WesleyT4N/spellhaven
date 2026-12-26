@@ -1,5 +1,5 @@
 {
- "note": "The pine as a wind spell cuts it down (src/game/data/trees.ts, drawn by src/scenes/timberView.ts). Laid out like a character sheet so the asset lab plays it: square cells, one row, facing a tree that falls east; the game mirrors it for one that falls west. The foot is where the trunk meets the ground. Whole, the tree is the prop's own picture (props/pine.png). Built by scripts/treeart.py from PixelLab animations.",
+ "note": "The pine as a wind spell cuts it down (src/features/timber/): its trunk with the cuts in it, laid on its model, and its stump. Laid out like a character sheet so the asset lab shows it: one square cell each. The foot is where the trunk meets the ground. Whole, the tree is the prop's own picture (props/pine.png). Built by scripts/treeart.py.",
  "cell": 160,
  "foot": {
   "x": 36,
@@ -19,24 +19,6 @@
   "frames": 1,
   "fps": 1,
   "note": "standing with two cuts"
- },
- "shake1": {
-  "sheet": "props/trees/pine-shake1.png",
-  "frames": 6,
-  "fps": 12,
-  "note": "played once as the first cut lands"
- },
- "shake2": {
-  "sheet": "props/trees/pine-shake2.png",
-  "frames": 6,
-  "fps": 12,
-  "note": "played once as the second cut lands"
- },
- "fall": {
-  "sheet": "props/trees/pine-fall.png",
-  "frames": 12,
-  "fps": 12,
-  "note": "played once as it comes down; the last frame blinks out and leaves the stump"
  },
  "stump": {
   "file": "props/trees/pine-stump.png",

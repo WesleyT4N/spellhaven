@@ -38,7 +38,7 @@ flowchart LR
   subgraph rules ["Rules (game/), no drawing, no DOM"]
     world["World and stepWorld<br/>world.ts"]
     readers["Shared readers<br/>here.ts, reach.ts"]
-    systems["mage, runes, spells, effects, bag, drops, store,<br/>alchemy, furniture, upgrades, garden, land, weather, timber, monsters, hit feel, villagers, memory, gossip, requests,<br/>one file per system"]
+    systems["mage, runes, spells, effects, bag, drops, store,<br/>alchemy, furniture, upgrades, garden, land, weather, monsters, hit feel, villagers, memory, gossip, requests,<br/>one file per system"]
     areas["Areas<br/>area.ts, height.ts, areas/"]
     data["Content tables<br/>data/"]
     words["The script's reader<br/>script.ts"]
@@ -49,11 +49,11 @@ flowchart LR
     systems --> data
     data --> words
   end
-  features["Features in folders of their own<br/>features/: the mine, the last mage's trail, the growing town, raising the tower, the mage queen's duel, the way down to her, the night she attacks, supper in the square, the casting lessons"] -- "its rules: content.ts, rules.ts, events.ts" --> rules
+  features["Features in folders of their own<br/>features/: wood cutting, the mine, the last mage's trail, the growing town, raising the tower, the mage queen's duel, the way down to her, the night she attacks, supper in the square, the casting lessons"] -- "its rules: content.ts, rules.ts, events.ts" --> rules
   features -- "its look: looks.ts, views.ts" --> draw
   scriptfile["script/script.json<br/>every line the player reads"] --> words
   scene -- "top overlay takes input" --> overlays["Overlay stack<br/>scenes/overlays/"]
-  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, worldLooks.ts, worldStage.ts, propStage.ts, groundView.ts, characterView.ts, hud.ts, day.ts, worldFx.ts, monsterView.ts,<br/>hitFeelView.ts, requestView.ts, towerView.ts, furnitureView.ts, gardenView.ts, landView.ts, weatherFx.ts, timberView.ts, dropView.ts, iris.ts,<br/>particleFx.ts (spells and world effects as toon particles: particles.ts,<br/>spellRecipes.ts, spellBuilder.ts, worldRecipes.ts, propFx.ts), engine/gfx.ts"]
+  rules -. "read each frame" .-> draw["Drawing<br/>play.ts, worldLooks.ts, worldStage.ts, propStage.ts, groundView.ts, characterView.ts, hud.ts, day.ts, worldFx.ts, monsterView.ts,<br/>hitFeelView.ts, requestView.ts, towerView.ts, furnitureView.ts, gardenView.ts, landView.ts, weatherFx.ts, dropView.ts, iris.ts,<br/>particleFx.ts (spells and world effects as toon particles: particles.ts,<br/>spellRecipes.ts, spellBuilder.ts, worldRecipes.ts, propFx.ts), engine/gfx.ts"]
   draw -- "the world, every frame" --> stage["The HD stage<br/>scenes/hdView.ts, hdSheets.ts, hdModels.ts, shapes.ts,<br/>engine/diorama.ts, stageLists.ts,<br/>stageMaterials.ts, stageGround.ts, stageRise.ts, stageShaders.ts,<br/>meadow.ts, toonFx.ts, tallGrass.ts (Three.js)"]
   models["assets/models/*.glb<br/>the models, glTF files"] -- "read at boot<br/>(engine/modelFile.ts)" --> stage
   title["TitleScene<br/>scenes/title.ts"] -- "new game, Continue,<br/>or Jump to (dev build)" --> scene
@@ -77,7 +77,7 @@ flowchart LR
   src --> game["game/<br/>the rules"]
   game --> gdata["data/<br/>content tables"]
   game --> gareas["areas/<br/>maps as data"]
-  src --> features["features/<br/>parts of the game in folders of their own (mine/, trail/, growing/, raising/, queen/, descent/),<br/>and the lists they add themselves to"]
+  src --> features["features/<br/>parts of the game in folders of their own (timber/, mine/, trail/, growing/, raising/, queen/, descent/),<br/>and the lists they add themselves to"]
   features -. "content, rules, events" .-> game
   features -. "looks" .-> scenes
   features -. "tools" .-> dev

@@ -68,7 +68,7 @@ export interface Prop {
   stages?: string[];
   /** A building going up (features/growing/): how many courses of its walls stand, which is the shape of its model file it is drawn with. */
   course?: number;
-  /** Makes it a tree a wind spell can cut down where trees can be cut: a row id in data/trees.ts (see timber.ts). */
+  /** Makes it a tree a wind spell can cut down where trees can be cut: a row id of the tree table (features/timber/). */
   tree?: string;
   /** A tower upgrade's id (data/upgrades.ts): the prop is part of the tower's look and is drawn only once that upgrade is built. A solid one is not on its area at all until then (here.ts). */
   upgrade?: string;

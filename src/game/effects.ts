@@ -33,7 +33,7 @@ export interface Effect {
   push?: number;
   /** Steps an actor on the other side walks slowly for (monsters only; a ward carries it). */
   slow?: number;
-  /** How deep it bites into a tree it lands on (timber.ts): a tree falls once its cuts reach its toughness. The wind spells carry it. */
+  /** How deep it bites into a tree it lands on (features/timber/): a tree falls once its cuts reach its toughness. The wind spells carry it. */
   cut?: number;
   /** How hard it chips a rock in the mine it lands on (mine.ts): a rock breaks once its chips reach its toughness. The earth spells carry it. */
   chip?: number;

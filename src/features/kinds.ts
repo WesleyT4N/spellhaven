@@ -120,6 +120,9 @@ export interface FeatureLook<E extends FeatureEvent> {
   dark?: readonly string[];
 }
 
+/** Something heavy coming down: how hard it kicks the screen, and its sound. It kicks straight down, or to the `side` it fell to (1 east, -1 west). */
+export interface Thud { tier: Tier; sound: SoundName; side?: 1 | -1 }
+
 /** Effects by name, for the burst table (worldRecipes.ts). */
 export type Bursts = Readonly<Record<string, readonly Emitter[]>>;
 
@@ -149,12 +152,12 @@ export interface FeatureView {
   clear(): void;
   /** The mage used a prop (`use` is its `Prop.use`). It answers for its own. */
   used?(world: World, use: string, prop: string, hands: Hands): void;
-  /** Something heavy came down since this was last asked: how hard it kicks the screen, and its sound. */
-  takeThud?(): { tier: Tier; sound: SoundName } | null;
+  /** Something heavy that came down since this was last asked. Asked until it has no more. */
+  takeThud?(): Thud | null;
   /** Is this prop changing now, so that `draw` draws it in place of the scene? */
-  busy?(p: Prop): boolean;
+  busy?(p: Prop, world: World): boolean;
   /** Draw a busy prop on the stage. False if it cannot, and the scene draws it as it stands. */
-  draw?(v: HdView, p: Prop, sprite: string): boolean;
+  draw?(v: HdView, p: Prop, sprite: string, world: World): boolean;
   /** The light its things give. */
   lights?(v: HdView, world: World): void;
   /** Whatever else it stands on the stage that is neither a prop nor an actor. */
@@ -168,6 +171,9 @@ export interface FeatureView {
   /** People of its own in the mage's area who can say a line over their heads and are not actors. */
   speakers?(world: World): ReadonlyArray<Pick<Actor, 'id' | 'x' | 'y'>>;
 }
+
+/** What the week's bot does while it is out for something: how it fights what comes near, and where it writes down what it could not do. */
+export interface Outing { fight(): void; note(text: string): void }
 
 export type FeaturePreview = (() => Overlay) | 'toast' | 'page' | { by(line: number): string | null };
 export interface FeatureTools {
@@ -185,4 +191,6 @@ export interface FeatureTools {
   preview?(id: string): FeaturePreview | null;
   /** What the bot does about it each morning of its week (dev/week.ts). `attempt` runs a job and notes it if it fails. */
   errands?(bot: Bot, attempt: (what: string, run: () => boolean) => boolean): void;
+  /** How the bot gets an item only this feature gives, by the item's id: go and get it until he carries `want` of it, or the clock says `until`. */
+  fetch?: Readonly<Record<string, (bot: Bot, want: number, until: number, out: Outing) => void>>;
 }

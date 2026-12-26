@@ -3,7 +3,7 @@
 // game points at (the story's beat, the open requests) and keeps books on the way. `npm run week` prints them.
 // Two players: a prepared one who brews, crafts and sets defenses, and a lazy one who only shows up for the night.
 import { areaIn, builtArea } from '../game/here';
-import { runErrands } from '../features/tools';
+import { fetchItem, runErrands } from '../features/tools';
 import { propStateOf } from '../game/states';
 import { alive, vecOf, type Dir } from '../game/actors';
 import { areaOf } from '../game/areas';
@@ -26,7 +26,6 @@ import { LESSONS } from '../game/data/story';
 import { VILLAGERS } from '../game/data/villagers';
 import { hearts } from '../game/villagers';
 import { storeOpen } from '../game/store';
-import { felled } from '../game/timber';
 import { EVENING_START } from '../game/calendar';
 import { UPGRADES } from '../game/data/upgrades';
 import { hasUpgrade, orderBlock, ordersOpen } from '../game/upgrades';
@@ -164,22 +163,8 @@ export function playWeek(bot: Bot, opts: WeekOptions = {}): WeekReport {
     }
   }
 
-  /** Cut trees by the forest path with the wind until he carries `want` wood (the barrier dome is built of it). Nothing happens before the wind rune wakes. */
-  function chop(want: number, until: number): void {
-    if (have('wood') >= want || !bot.canCast(WIND) || !bot.travel('forest')) return;
-    const area = areaOf('forest');
-    const skip = new Set<string>();
-    for (let n = 0; n < 6 && have('wood') < want && w.time.minutes < until; n++) {
-      if (bot.foes().some(f => dist(m, f) < 190)) { bot.fight(SHOTS, { reach: 230 }); continue; }
-      const tree = area.props.filter(p => p.tree && !skip.has(p.id) && !felled(w, 'forest', p) && p.x < 900).sort((a, b) => dist(m, a) - dist(m, b))[0];
-      if (!tree) break;
-      for (let cut = 0; cut < 4 && !felled(w, 'forest', tree); cut++) {
-        bot.rest(12, 600);
-        if (!bot.castAt('forest', tree, WIND, 30)) { skip.add(tree.id); break; }
-      }
-      if (felled(w, 'forest', tree)) { bot.note(`felled ${tree.id}`); bot.collect(); } else if (!skip.has(tree.id)) { note(`could not fell ${tree.id}`); skip.add(tree.id); }
-    }
-  }
+  /** Out for wood (the barrier dome is built of it). */
+  const chop = (want: number, until: number): void => fetchItem('wood', bot, want, until, { fight: () => { bot.fight(SHOTS, { reach: 230 }); }, note });
 
   /** Make as many of a defense as the bag allows, up to `most`. */
   function make(ward: string, most: number): number {
